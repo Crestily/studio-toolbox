@@ -1,0 +1,240 @@
+{
+  "name": "anime_head",
+  "note": "A head as numbers only: cross-sections from the chin (z=0) to the crown (z=0.26), a list of facets and lumps applied after them, the numbers the result must hit, and the block it is carved out of. No image, no scan. Front is -x, up is +z, sides are +/-y.",
+  "start": {
+    "lo": [
+      -0.15,
+      -0.15,
+      -0.02
+    ],
+    "hi": [
+      0.15,
+      0.15,
+      0.28
+    ],
+    "r": 0.004
+  },
+  "power": 2.6,
+  "sections": [
+    {
+      "z": 0.0,
+      "name": "chin",
+      "w": 0.022,
+      "d": 0.024
+    },
+    {
+      "z": 0.018,
+      "name": "jaw",
+      "w": 0.044,
+      "d": 0.048
+    },
+    {
+      "z": 0.045,
+      "name": "mouth",
+      "w": 0.064,
+      "d": 0.064
+    },
+    {
+      "z": 0.08,
+      "name": "cheek",
+      "w": 0.08,
+      "d": 0.078
+    },
+    {
+      "z": 0.12,
+      "name": "cheek2",
+      "w": 0.092,
+      "d": 0.09
+    },
+    {
+      "z": 0.16,
+      "name": "eye",
+      "w": 0.1,
+      "d": 0.098
+    },
+    {
+      "z": 0.2,
+      "name": "temple",
+      "w": 0.098,
+      "d": 0.1
+    },
+    {
+      "z": 0.23,
+      "name": "brow",
+      "w": 0.086,
+      "d": 0.092
+    },
+    {
+      "z": 0.26,
+      "name": "crown",
+      "w": 0.046,
+      "d": 0.056
+    }
+  ],
+  "brush": [
+    {
+      "note": "jaw facet: a flat plane from under the ear down to the chin, both sides",
+      "kind": "plane",
+      "normal": [
+        0.0,
+        0.81,
+        -0.59
+      ],
+      "offset": 0.0176,
+      "bevel": 0.004,
+      "mirror": true
+    },
+    {
+      "note": "cheek facet: flat plane on the front corner of the cheek, both sides",
+      "kind": "plane",
+      "normal": [
+        -0.72,
+        0.6,
+        0.1
+      ],
+      "offset": 0.104,
+      "bevel": 0.004,
+      "mirror": true
+    },
+    {
+      "note": "eye socket: recess under the brow, both sides",
+      "kind": "cut",
+      "at": [
+        -0.092,
+        0.05,
+        0.13
+      ],
+      "size": [
+        0.034,
+        0.026
+      ],
+      "axis": "x",
+      "amount": 0.012,
+      "power": 2.0,
+      "rim": 0.006,
+      "rim_h": 0.001,
+      "mirror": true
+    },
+    {
+      "note": "brow ridge: a low ridge over the socket, both sides",
+      "kind": "add",
+      "at": [
+        -0.09,
+        0.045,
+        0.168
+      ],
+      "size": [
+        0.04,
+        0.01
+      ],
+      "axis": "x",
+      "amount": 0.009,
+      "power": 2.2,
+      "rim": 0.012,
+      "mirror": true
+    },
+    {
+      "note": "nose: a narrow wedge up the centre of the face",
+      "kind": "add",
+      "at": [
+        -0.098,
+        0.0,
+        0.092
+      ],
+      "size": [
+        0.01,
+        0.017
+      ],
+      "axis": "x",
+      "amount": 0.011,
+      "power": 2.4,
+      "rim": 0.014
+    },
+    {
+      "note": "mouth line: one shallow crease",
+      "kind": "cut",
+      "at": [
+        -0.09,
+        0.0,
+        0.052
+      ],
+      "size": [
+        0.02,
+        0.005
+      ],
+      "axis": "x",
+      "amount": 0.007,
+      "power": 2.0,
+      "rim": 0.004
+    },
+    {
+      "note": "chin: a small point pushed forward",
+      "kind": "add",
+      "at": [
+        -0.078,
+        0.0,
+        0.02
+      ],
+      "size": [
+        0.02,
+        0.014
+      ],
+      "axis": "x",
+      "amount": 0.008,
+      "power": 2.4,
+      "rim": 0.014
+    }
+  ],
+  "eyes": {
+    "x": -0.087,
+    "y": 0.052,
+    "z": 0.13,
+    "radii": [
+      0.006,
+      0.03,
+      0.021
+    ]
+  },
+  "measure": [
+    {
+      "name": "chin_w",
+      "kind": "width",
+      "z": 0.02,
+      "band": 0.006,
+      "want": 0.086
+    },
+    {
+      "name": "jaw_w",
+      "kind": "width",
+      "z": 0.06,
+      "band": 0.008,
+      "want": 0.142
+    },
+    {
+      "name": "cheek_w",
+      "kind": "width",
+      "z": 0.12,
+      "band": 0.008,
+      "want": 0.184
+    },
+    {
+      "name": "temple_w",
+      "kind": "width",
+      "z": 0.2,
+      "band": 0.008,
+      "want": 0.196
+    },
+    {
+      "name": "depth",
+      "kind": "depth",
+      "z": 0.14,
+      "band": 0.01,
+      "want": 0.19
+    },
+    {
+      "name": "height",
+      "kind": "height",
+      "want": 0.26
+    }
+  ]
+}

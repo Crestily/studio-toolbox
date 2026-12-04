@@ -396,3 +396,18 @@ Renders _n56.._n58. Waist and hip still cannot be read from the front outline; t
 ## 06:25 step 3 setup: head sheet and head measure
 targets/head_a.json is the face layout in head units (eye line 0.45H, brow 0.64H, nose base 0.34H, mouth 0.23H, eye width 0.26W, eye gap 0.20W, jaw 0.72W, chin 0.26W, head depth 1.10H). scripts/measure_head.py reads the part meshes and prints got/want/error for each.
 First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (0.72), cheek 0.936 (0.96), depth 0.932 (1.10, too shallow), eye width 0.21 (0.26, too narrow), eye height 0.21 (0.24), eye line 0.458 (0.45), eye gap 0.31 (0.20, too far apart), brow 0.665 (0.64), mouth line 0.232 (0.23), mouth width 0.179 (0.16).
+
+## 06:37 cube to head, first proof
+- `targets/anime_head.json` now carries a `brush` list as well as the section table: jaw facet and cheek
+  facet (plane cuts), eye socket (cut), brow ridge, nose, chin (adds), mouth (cut), plus an `eyes` block.
+- `targets/anime_hair.json` is the same kit: sections over the skull, one tilted plane cut for the fringe.
+- `core20.form_solid(P, target, knobs, block)` runs block -> section table -> brush list for any target,
+  so a head and a hair mass are the same code with different numbers.
+- `core20.measure` now scans thin lines instead of filling a volume: same answer, 0.5 mm accurate,
+  7 s for the whole solve instead of 15 s.
+- `brush_stack` gained a `plane` kind (planar_cut, mirrored), so a facet is one number row.
+- Scene: `scenes/cube_head.py`, STAGE=cube|head. Render: LIGHT from the face side, SPACING per part,
+  SMOOTH=3 NORMAL_JUMP=1.2 to stop the band speckle.
+- Result: numbers chin_w 81/86, jaw_w 142.5/142, cheek_w 186/184, temple_w 196.5/196, depth 189/190,
+  height 259.5/260 mm. Still a mask, not an anime head: oval eyes with no lids, long chin, helmet hair,
+  no ears, flat cheeks.

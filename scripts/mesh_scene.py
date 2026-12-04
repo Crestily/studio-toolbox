@@ -92,8 +92,9 @@ for view in sys.argv[3].split(','):
     if os.environ.get('TOON'):
         from core16 import toon_render
         from PIL import Image
-        kw = {k: eval(os.environ[k.upper()]) for k in ('band_edges', 'outline', 'depth_jump', 'normal_jump') if os.environ.get(k.upper())}
-        img = toon_render(V, Nn, COL, GRP, m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), (0.5, -0.45, 0.8), spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
+        kw = {k: eval(os.environ[k.upper()]) for k in ('band_edges', 'outline', 'depth_jump', 'normal_jump', 'smooth') if os.environ.get(k.upper())}
+        LD = tuple(float(v) for v in os.environ.get('LIGHT', '0.5,-0.45,0.8').split(','))
+        img = toon_render(V, Nn, COL, GRP, m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD, spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
         Image.fromarray((img * 255).astype('uint8')).save('%s_%s.png' % (prefix, view)); print(view, 'toon', flush=True); continue
     develop(mesh_render(V, Nn, m.VIEWS[view], 280, 520, l, spacing=SPC, ss=SS), '%s_%s.png' % (prefix, view))
     print(view, 'draw %.1f s' % (time.time() - t), flush=True)
