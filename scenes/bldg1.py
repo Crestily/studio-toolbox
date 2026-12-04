@@ -241,10 +241,11 @@ def envelope(i, diag=False, stone=False):
         diagrid(v)
         return v
     k = m['level']
-    if WINDOWS and m['role'] == 'main' and k in WINDOW_LEVELS:
-        # a solid envelope with real openings cut into it: the reveal is what catches the shadow line
-        facade(v, mod=2.6, floor=4.2, fins=False, bands=False, fin_w=0.18)
-        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.7, h=2.4, depth=0.6))
+    if WINDOWS and ((m['role'] == 'main' and k in WINDOW_LEVELS) or (m['role'] == 'secondary' and k == 3)):
+        # a solid envelope with real openings: deep reveal relative to the opening, cut in groups, staggered per floor
+        facade(v, mod=2.6, floor=4.2, fins=False, bands=False, inset=1.7, fin_w=0.18)
+        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.9, h=3.0, depth=1.5,
+                                  group=3 + (k % 2), pier=1, stagger=1 + (k % 2)))
         return v
     facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
            floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
@@ -265,6 +266,7 @@ def cage(i, h=16.0, bays=2, tiers=3):
 
 
 def wing(i, side=1, out=1.0, h=None):
+    """A projected box off one face of MASSES[i]. `i` is an index into MASSES, never a level number."""
     """A projected box growing out of a mass's face, sized from the mass it grows from."""
     m = MASSES[i]
     h = h or (m['z1'] - m['z0']) * 0.55
@@ -313,7 +315,7 @@ for k in range(5):
     plates(MAIN)
 cage(MAIN, h=17.0)
 for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1), (3, -1), (4, 1)):
-    wing(k, side=side)
+    wing(MAIN_IDS[k], side=side)   # explicit: MAIN_IDS holds MASSES indices, never a level number
 # secondary stack: four levels off the same root and the same spine, its own exoskeleton at the base
 SEC = mass('secondary', POD, dx=(SPINE['cx'] - 29.0) - MASSES[POD]['cx'], dy=-8.0,
            wf=0.46, df=0.58, h=48.0, z0=20.0)
@@ -325,8 +327,8 @@ for k in range(3):
     envelope(SEC)
     plates(SEC)
 cage(SEC, h=12.0)
-wing(2, side=-1)
-wing(3, side=1)
+wing(SEC_IDS[2], side=-1)
+wing(SEC_IDS[3], side=1)
 # connector: a braced mass off the root that joins both stacks to the spine
 CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-20.0, wf=0.34, df=0.85, h=36.0, z0=20.0)
 envelope(CON, diag=True)

@@ -1401,3 +1401,14 @@ core module by file path to avoid the circular import.
 _b57_three4.png 64.4 (sil 45.7, edge 79.6, colour 52.9, fine 75.2, layout 77.3), score1 v1.4 #16b355bb.
 Bands 15-19 went from 0.83 0.80 0.79 0.54 0.16 to 0.66 0.64 0.62 0.45 0.16 against the reference's 0.86 0.71 0.54
 0.25 0.25, and the left tower now stands from band 2 like the reference instead of band 3.
+
+## pass 18 (13:00 PST): wing() indices corrected, grouped window openings with a deep reveal
+_b60_three4.png 64.2 (sil 45.9, edge 79.0, colour 53.3, fine 74.4, layout 77.3), score1 v1.4 #16b355bb.
+BUG, mine: the two calls after the secondary stack were wing(2, side=-1) and wing(3, side=1). wing(i) indexes MASSES,
+not a level number, so those hung two wings on main-stack levels 2 and 3 and none on the secondary stack. The
+secondary wings are now wing(SEC_IDS[2]) and wing(SEC_IDS[3]), and the main-stack loop calls wing(MAIN_IDS[k]).
+wing() now documents that its argument is a MASSES index. This is why the mid-left of the building had no projecting
+box on the secondary tower while the main stack had duplicates.
+Windows: openings are 1.9 x 3.0 m with a 1.5 m reveal, cut in groups of 3-4 bays with one solid bay between groups
+and each floor's groups staggered, so the field is not a uniform grid. The glazing behind them is inset 1.7 m so it
+sits behind the reveals instead of painting over them.
