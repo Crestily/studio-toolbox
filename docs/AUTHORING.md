@@ -65,7 +65,7 @@ Caveats, stated plainly:
 
 ## 5. After meshing
 
-Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**, then `bool1.check`; do not assume it is clean. (1e-7 finds nothing. In my recipe meshes a 0.15-cell weld still left 1 non-manifold and 2 flipped edges, so validate every time. `bool1` raises `InputError` naming the fault and never repairs silently.) For per-part colour use `own1.channels(fields, V, k)` on the **final** vertices. For a marking that crosses parts use `own1.Marking` with one piece per part.
+Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**, then `bool1.check`; do not assume it is clean. (1e-7 finds nothing. `bool1` raises `InputError` naming the fault and never repairs silently.) The one systematic defect seen here was the surface-nets checkerboard pinch: a grid face whose corners alternate in/out makes the extractor stack 4 triangles on one edge (bool1.check: 1 non-manifold + 2 flipped), most likely at a flat cap lying near a grid plane, and it comes and goes with the voxel size h. `fuse` repairs it by default (`pinch=True`, see `core41.fix_pinch`: re-pairs the 4 triangles across the other diagonal, chosen by the field value, kept only if the mesh is still closed, oriented and same-volume; `pinch=False` gives the raw extractor output). If you mesh through `core12.mesh_extract` directly you do not get the repair: weld and validate every time. For per-part colour use `own1.channels(fields, V, k)` on the **final** vertices. For a marking that crosses parts use `own1.Marking` with one piece per part.
 
 ## 6. Failure signatures: what you see, and what is missing
 

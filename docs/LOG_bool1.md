@@ -88,3 +88,26 @@ Parked: seam_map (user priority is shape), sweep_field arbitrary section outline
 
 ### Render-side confirmation of sample1 (from the render agent, via main)
 Resampling the same meshes through sample_mesh_blue at a density matched to the splat disc radius resolves both a thin tube and a punched wall with no renderer change: the raw punched wall reads as white dots, blue-sampled it is a solid wall with a clean opening. Renderer densification alone fixes the tube but leaves the wall a hollow wireframe. Density must come from the disc radius at view depth (about 2 px spacing); a coarser density brings the gaps back; the +15% slope allowance was the right correction.
+
+## The identical 1 non-manifold + 2 flipped in the recipe meshes: the surface-nets pinch
+Root cause: not the weld, not the cap plane alignment, not the author. A grid face whose 4 corners alternate
+inside/outside (checkerboard) is ambiguous, and core12.mesh_extract (naive surface nets, no decider) then puts
+4 quads on the dual edge of that face: the edge ends with 4 triangles, 2 wound each way = bool1.check's
+1 non-manifold + 2 flipped. Any isosurface mesher without an ambiguity decider does this; it is a real defect,
+not a convention. Evidence on the leg recipe (k=0, h=0.004): identical counts at weld 0 / 1e-9 / 0.05 / 0.15 /
+0.3 of a cell (weld-independent); the bad edge sits at the flat start cap, 4 faces, normals in two opposite
+pairs; shifting the path endpoints in z by 0.13-1 mm does not move it; changing h to 0.0041 or 0.0037 removes
+it (grid-phase dependent: you need a checkerboard face with both diagonal cell pairs active, most likely where
+the surface is near-tangent to the grid, e.g. a flat cap near a grid plane). It is in core12.mesh_extract, so
+every agent's meshes go through the path that makes it; the other agents' clean validations either ran at an h
+that dodged it or welded/validated in a way that hid it. Nothing in my recipe path creates it.
+Fix: core41.fix_pinch (fuse does it by default, pinch=True). For each edge with 4 triangles in two orientation
+pairs it re-pairs them into two sheets joined by the other diagonal (the dual edge disappears), choosing the
+pairing by the field value at the candidate diagonal midpoints (asymptotic decider), and it keeps the result
+only if the mesh is still closed, every half-edge matched, and volume moved < 0.1% (else returns the input,
+kept=False). Results (fuse k=0, weld 0.15 cell, bool1.check): leg h=0.004 1/2 -> 0/0, ear h=0.003 1/2 -> 0/0,
+head h=0.004 1/2 -> 0/0; head at h=0.0041 had 6 pinches, all 6 repaired to 0/0. Volume delta 1e-6 relative or
+less; worst aspect unchanged (leg 11.9, 1 tri over 10, pre-existing sliver); face count unchanged. A cut_plane
+on the repaired welded leg runs closed and manifold, 0/0. own1.fuse_owned route passes pinch through
+(regression: own1_coords_test unchanged). Anyone meshing through core12.mesh_extract directly still sees the
+pinch; the central fix belongs there if wanted.
