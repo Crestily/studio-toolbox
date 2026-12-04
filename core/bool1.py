@@ -771,6 +771,7 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
     it did not break the mesh is not taken), and keep the cleanest result. If defects remain the result is still returned
     but a UserWarning names the three counts separately and LAST['defects'] is set: it is never silent. Set
     STRICT_OUTPUT = True to raise OutputError instead."""
+    LAST.pop('reweld_mult', None); LAST.pop('fins_dropped', None); LAST.pop('retry_how', None)
     best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0
     if bd == 0: LAST['retries'] = 0; LAST.pop('defects', None); return _trust(best) if len(best[1]) else best
     first = best; v_first = volume(first)
@@ -779,7 +780,7 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
         cand = _compact(Vf, Ff) if '_compact' in globals() else (Vf, Ff)
         if _defects(cand) == 0 and abs(volume(cand) - v_first) <= 1e-9 * max(abs(v_first), 1e-300):
             LAST['retries'] = 0; LAST['defects'] = 0; LAST['fins_dropped'] = nf
-            if _verify_inner is False: _auto_verify(A, B, op, cand, tol)
+            if _verify_inner is False: _note_retry(op, 'fin drop (%d pairs)' % nf, v_first, cand, A, B, bd); _auto_verify(A, B, op, cand, tol)
             return _trust(cand)
     Bm = _asmesh(B); rng = np.random.default_rng(7); sc = _scale(_asmesh(A), Bm)
     for k in range(retries):
@@ -798,6 +799,7 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
         if STRICT_OUTPUT: raise OutputError(msg)
         warnings.warn(msg)
     elif _verify_inner is False:
+        _note_retry(op, ('re-weld x%s' % LAST['reweld_mult']) if 'reweld_mult' in LAST and LAST.get('retries') and LAST.get('defects') == 0 and LAST.get('reweld_mult') else 'nudge retry k=%d' % LAST.get('retries', 0), v_first, best, A, B, _defects(first))
         _auto_verify(A, B, op, best, tol)      # the result came through a retry: it is suspect, so pay for the volume check here
     return _trust(best) if (len(best[1]) and not bd) else best
 
@@ -807,6 +809,19 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
 # 1.1e-4, 6.4e-5, 1.8e-5, 2.4e-5, 3.7e-5 (docs/LOG_bool1.md). The largest, 1.1e-4, is the clean nudge's own effect; the constant is
 # 2.7x that. Re-derive it if a second stack gives a larger clean value.
 AUTO_VERIFY_TOL = 3e-4
+
+
+QUIET_RETRY = False   # False: every retry that changed a result prints one line to stderr with its volume cost
+
+
+def _note_retry(op, how, v_before, res, A, B, d_before):
+    """A nudge, re-weld or fin drop is a silent geometric change made to make a mesh valid. State it, with its volume cost as a
+    fraction of the larger operand next to AUTO_VERIFY_TOL, in LAST and (unless QUIET_RETRY) on stderr, on every call."""
+    import sys
+    rel = abs(volume(res) - v_before) / max(abs(volume(A)), abs(volume(B)), 1e-300)
+    LAST['retry_how'] = how; LAST['retry_volume_change_rel'] = rel; LAST['retry_volume_tol'] = AUTO_VERIFY_TOL
+    if not QUIET_RETRY:
+        print('bool1.%s: %s applied to clear %d defect edges; volume change %.2e of the larger operand (AUTO_VERIFY_TOL %.0e)' % (op, how, d_before, rel, AUTO_VERIFY_TOL), file=sys.stderr)
 
 
 def _auto_verify(A, B, op, res, tol):
