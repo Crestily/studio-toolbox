@@ -28,7 +28,13 @@ _BASE = lambda P: form_solid(P, HEAD, KNOBS, block)
 # clay: material added on top of the carved face, placed where the face under it is
 CLAY = json.load(open(os.path.join(ROOT, 'targets', 'clay_face.json')))
 _LUMPS = C21.resolve_lumps(_BASE, CLAY['lumps'], LO, HI)
-SDF = block if STAGE == 'cube' else (lambda P: C21.clay_pass(_BASE, P, dict(CLAY, lumps=_LUMPS), LO, HI))
+_PASS0 = lambda P: C21.clay_pass(_BASE, P, dict(CLAY, lumps=_LUMPS), LO, HI)
+BIG = json.load(open(os.path.join(ROOT, 'targets', 'face_pass_big.json')))
+_BIG = dict(BIG, lumps=C21.resolve_lumps(_PASS0, BIG['lumps'], LO, HI))
+# pass 1 is off by default until it stops regressing: it punched slits at the cheeks and drew a ring
+# around the nose. BIGPASS=1 turns it on for the next attempt.
+SDF = block if STAGE == 'cube' else ((lambda P: C21.clay_pass(_PASS0, P, _BIG, LO, HI))
+                                    if os.environ.get('BIGPASS') == '1' else _PASS0)
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
 E = {'x':-0.080,'y':0.052,'z':0.1414,'radii':[0.010,0.012,0.011]}
 def eyesdf(P):

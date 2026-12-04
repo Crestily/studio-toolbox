@@ -712,3 +712,8 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   planes, mouth barrel, chin, wings; small: lips, lids, creases, nostrils). One sheet per pass:
   our front, three-quarter and profile over the real head with its measured landmarks marked.
   scripts/pass_sheet.py builds that sheet. _pass1.png is the baseline before pass 1.
+- Pass 1, first attempt, regressed and is gated off (BIGPASS=1 to turn it on). Three faults, all real:
+  the capsule that was meant to be the nose mass starts inside the brow mass, so its blend shows as a
+  ring on the forehead; the two cheek lumps thin the wall in front of the eyeball, so the white eye shows
+  through as a slit on each cheek; and the nose mass sits at the eye line instead of the nose base.
+  The head stays at the known state (fe8092a baseline) until pass 1 beats it on the sheet.

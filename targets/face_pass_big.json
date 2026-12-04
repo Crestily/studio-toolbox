@@ -1,0 +1,112 @@
+{
+ "name": "face_pass_big",
+ "note": "Pass 1: the big forms of one face as clay on one mass. Nothing here names a body part; each lump is a station (y,z) with a size, a proud distance and a blend radius.",
+ "lumps": [
+  {
+   "kind": "capsule",
+   "at": [
+    -0.096,
+    0.0,
+    0.16
+   ],
+   "to": [
+    0.0,
+    0.0,
+    -0.074
+   ],
+   "size": [
+    0.0055,
+    0,
+    0
+   ],
+   "r1": 0.0095,
+   "out": 0.0,
+   "k": 0.02,
+   "note": "one mass flowing from the brow line down to the nose tip, 74 mm long, 11 mm thick at the brow, 19 mm at the tip"
+  },
+  {
+   "at": [
+    -0.088,
+    0.056,
+    0.108
+   ],
+   "size": [
+    0.012,
+    0.02,
+    0.02
+   ],
+   "out": -0.001,
+   "k": 0.018,
+   "note": "cheek volume, left"
+  },
+  {
+   "at": [
+    -0.088,
+    -0.056,
+    0.108
+   ],
+   "size": [
+    0.012,
+    0.02,
+    0.02
+   ],
+   "out": -0.001,
+   "k": 0.018,
+   "note": "cheek volume, right"
+  },
+  {
+   "at": [
+    -0.09,
+    0.0,
+    0.012
+   ],
+   "size": [
+    0.012,
+    0.026,
+    0.016
+   ],
+   "out": -0.002,
+   "k": 0.016,
+   "note": "chin mass"
+  }
+ ],
+ "brush": [
+  {
+   "kind": "cut",
+   "at": [
+    -0.08,
+    0.064,
+    0.03
+   ],
+   "size": [
+    0.02,
+    0.03
+   ],
+   "axis": "x",
+   "amount": 0.006,
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   },
+   "note": "jaw narrowed 6 mm at each side: the photo jaw is 0.53 of the head width, ours was wider"
+  },
+  {
+   "kind": "cut",
+   "at": [
+    -0.09,
+    0.0,
+    0.15
+   ],
+   "size": [
+    0.03,
+    0.02
+   ],
+   "axis": "x",
+   "amount": 0.004,
+   "snap": {
+    "off": 0.0
+   },
+   "note": "brow line pushed back 4 mm so the nose mass can flow out of it"
+  }
+ ]
+}
