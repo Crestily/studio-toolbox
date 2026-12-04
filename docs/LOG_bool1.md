@@ -269,3 +269,30 @@ join1.grid_coincidences / join(declared=...) / tangent_planes: warns when a decl
 the fuse grid (origin = min field box minus max k, spacing h). Test: child wall y=+-0.1 flags at h=0.0025 (the 1358-aspect
 case) and not at 0.003. Limit: only declared planes are checked. junction_worst_aspect caveat (2k band, not crease-tight)
 is now in the module docstring.
+
+### bool1 on the eagle's ten crossing blades: a silent defective output, and a "volume loss" that was not one
+Pinned test: core/test_bool1_stack.py (self-contained copy of the scene's blade generator; grids 28x10, 32x10, 64x18 at lift
+1.6 vane thicknesses, plus 28x10 at 5.0 as the no-contact control).
+1. The volume. A chained union of the ten blades is 6.20-6.21% below the sum of the blades apart at every grid. That is the
+   overlap counted once, not a loss: V(A u B) = V(A) + V(B) - V(A n B) holds to 1e-12 for the pairs (0,1), (1,2), (0,2),
+   and the worst residual along the whole chain with union(verify=True) is 8.6e-5 of the volume (64x18). The union that
+   "absorbed the overlap" was right about the volume. What was wrong was the next point.
+2. The fault. bool1.union returned a defective mesh and said nothing, at all three grids: after 3 blades at 28x10 (1
+   non-manifold edge, 2 edges with inconsistent winding), after 6 blades at 64x18; the next union then refused it as an
+   input (InputError). The two counts are two faces of one defect: four faces on one 6e-6..5e-4 m edge, of which two are the
+   same three vertices with opposite orientation (a zero-thickness double-sided triangle pair) plus a near-duplicate vertex
+   about 4e-6 m away that the weld (3e-6 x scene scale 0.5 = 1.5e-6) did not merge. Order dependent: (0,1,2) and (0,2,1)
+   fail, (2,1,0) and (1,2,0) pass. The existing nudge retry returned its best result even when defects remained.
+3. Fixes (core/bool1.py), all only on the failure path (a clean result is returned exactly as before):
+   drop_fins() removes back-to-back duplicate faces (exactly volume preserving); taken only if the result then has zero
+   defects and volume moved < 1e-9. Then the old nudge retries, then a coarser-weld ladder (x3, x10, x30, x100) accepted
+   only with zero defects AND volume within OUTPUT_TOL_VOL = 1e-4 of the defective result (the ladder is not monotone: x3
+   fixes one case, x10 another, x30 breaks it again, so it is a search with a proof, not a setting). If defects remain the
+   result is still returned but a UserWarning names the non-manifold, flipped and boundary counts separately;
+   bool1.STRICT_OUTPUT = True raises OutputError instead. union(verify=True) / union_many(verify=True) /
+   volume_identity(A, B) check the volume identity (one extra intersect; off by default so the common case is not slower).
+4. Honest gaps. The nudge retry moves the second operand by up to 4 x 1e-5 x scale (about 2e-5 m on 1.2 mm vanes), which is
+   where the 2.7e-5 .. 8.6e-5 identity residuals come from; 1e-4 is therefore a tight tolerance on this stack. Defects the
+   fin drop and the ladder cannot fix still return a defective mesh with a warning (default) rather than raising.
+   Fin pairs explain the cases examined (28x10 step 3, 64x18 step 6); other retried steps (64x18 steps 3, 5, 8, 9) were
+   fixed by the nudge and I did not examine their defect shape.

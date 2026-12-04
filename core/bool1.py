@@ -14,6 +14,7 @@ coplanar same/opposite); kept pieces are welded and T-junctions are repaired so 
 Limits: inputs must be closed and outward oriented per shell (orient() fixes sign per shell); cutters in a list should
 not overlap each other unless union_many is used first (done automatically when their boxes overlap).
 """
+import warnings
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix
@@ -588,11 +589,11 @@ def quality(M, thresh=10.0):
     return dict(worst=float(asp.max()), over=int((asp > thresh).sum()), thresh=thresh, p99=float(np.percentile(asp, 99)), tris=len(F))
 
 
-def _bool_once(A, B, op, tol=None):
+def _bool_once(A, B, op, tol=None, wmult=1.0):
     import time
     t0 = time.time()
     A = orient(weld(_asmesh(A), 1e-12 + 0)); B = orient(weld(_asmesh(B), 1e-12 + 0))
-    scale = _scale(A, B); tol = tol or TOL_REL * scale; wtol = max(WTOL_REL * scale, 2 * tol)   # tol: side tests, wtol: weld / T-junction merge
+    scale = _scale(A, B); tol = tol or TOL_REL * scale; wtol = max(WTOL_REL * wmult * scale, 2 * tol)   # tol: side tests, wtol: weld / T-junction merge
     A = weld(A, tol); B = weld(B, tol)
     PA, PB = A[0][A[1]], B[0][B[1]]
     ia, ib = _pairs(PA, PB, tol)
@@ -627,12 +628,52 @@ def _defects(M):
     c = check(M); return c['boundary_edges'] + c['nonmanifold_edges'] + c['flipped_edges']
 
 
+def drop_fins(M):
+    """Remove back-to-back duplicate faces: two faces on the same three vertices with opposite orientation enclose zero volume
+    (a zero-thickness double-sided sheet) and make every edge they touch carry four faces. Removing both is exactly
+    volume-preserving. Returns (V, F, n_pairs_removed); the input is returned untouched when there are none."""
+    V, F = _asmesh(M)
+    if len(F) == 0: return V, F, 0
+    srt = np.sort(F, axis=1)
+    # orientation parity of each face relative to its sorted vertex order: even permutation = +1
+    par = np.where(((F[:, 0] > F[:, 1]) ^ (F[:, 1] > F[:, 2]) ^ (F[:, 0] > F[:, 2])), -1, 1)
+    key = (srt[:, 0] * len(V) + srt[:, 1]) * len(V) + srt[:, 2]
+    o = np.argsort(key, kind='stable'); ks = key[o]
+    same = np.nonzero(ks[1:] == ks[:-1])[0]
+    drop = np.zeros(len(F), bool); n = 0
+    for s_ in same:
+        i, j = o[s_], o[s_ + 1]
+        if par[i] != par[j] and not drop[i] and not drop[j]:
+            drop[i] = drop[j] = True; n += 1
+    if not n: return V, F, 0
+    return V, F[~drop], n
+
+
+OUTPUT_TOL_VOL = 1e-4   # a re-weld candidate is accepted only if its volume is within this (relative) of the defective result's
+
+
+def _describe(M):
+    c = check(M)
+    return '%d non-manifold edges (>2 faces on an edge), %d edges with inconsistent winding (flipped faces), %d boundary edges (holes)' % (
+        c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges'])
+
+
 def _bool2(A, B, op, tol=None, retries=4):
     validate(A, 'operand A'); validate(B, 'operand B (cutter)')
     """Run the boolean; if the result is not closed and manifold, retry with the second operand nudged by ~1e-5 of the scene
-    size (moves a seam off a near-degenerate vertex) and keep the cleanest result."""
+    size (moves a seam off a near-degenerate vertex), then with a coarser weld (x3, x10, x30, x100: a candidate counts only
+    if it has zero defects AND its volume is within OUTPUT_TOL_VOL of the defective result, so a repair that cannot prove
+    it did not break the mesh is not taken), and keep the cleanest result. If defects remain the result is still returned
+    but a UserWarning names the three counts separately and LAST['defects'] is set: it is never silent. Set
+    STRICT_OUTPUT = True to raise OutputError instead."""
     best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0
-    if bd == 0: LAST['retries'] = 0; return best
+    if bd == 0: LAST['retries'] = 0; LAST.pop('defects', None); return best
+    first = best; v_first = volume(first)
+    Vf, Ff, nf = drop_fins(best)
+    if nf:
+        cand = _compact(Vf, Ff) if '_compact' in globals() else (Vf, Ff)
+        if _defects(cand) == 0 and abs(volume(cand) - v_first) <= 1e-9 * max(abs(v_first), 1e-300):
+            LAST['retries'] = 0; LAST['defects'] = 0; LAST['fins_dropped'] = nf; return cand
     Bm = _asmesh(B); rng = np.random.default_rng(7); sc = _scale(_asmesh(A), Bm)
     for k in range(retries):
         off = rng.normal(size=3); off = off / np.linalg.norm(off) * 1e-5 * sc * (k + 1)
@@ -640,25 +681,59 @@ def _bool2(A, B, op, tol=None, retries=4):
         if d < bd: best, bd = r, d
         if bd == 0: break
     LAST['retries'] = k + 1; LAST['defects'] = bd
+    if bd:
+        for m in (3, 10, 30, 100):
+            r = _bool_once(A, B, op, tol, wmult=m)
+            if len(r[1]) and _defects(r) == 0 and abs(volume(r) - v_first) <= OUTPUT_TOL_VOL * max(abs(v_first), 1e-300):
+                best, bd = r, 0; LAST['defects'] = 0; LAST['reweld_mult'] = m; break
+    if bd:
+        msg = 'bool1.%s result is not a valid solid after retries: %s. Do not feed it to another boolean.' % (op, _describe(best))
+        if STRICT_OUTPUT: raise OutputError(msg)
+        warnings.warn(msg)
     return best
+
+
+class OutputError(ValueError):
+    """Raised (when STRICT_OUTPUT is True) for a boolean result that is not closed and manifold."""
+
+
+STRICT_OUTPUT = False
+
+
+def volume_identity(A, B, tol=None):
+    """Check union volume against the inputs: V(A u B) must equal V(A) + V(B) - V(A n B). Returns dict(union, a, b, inter,
+    residual, rel) with rel = |residual| / union. A union that silently loses or gains volume shows up here, and a union
+    that is merely smaller than the sum (the overlap counted once) shows up as agreeing."""
+    u = union(A, B, tol); i = intersect(A, B, tol)
+    va, vb, vu = volume(A), volume(B), volume(u); vi = volume(i) if len(i[1]) else 0.0
+    res = vu - (va + vb - vi)
+    return dict(union=vu, a=va, b=vb, inter=vi, residual=res, rel=abs(res) / max(abs(vu), 1e-300))
 
 
 def _bboxes_overlap(a, b):
     return bool((a[0].min(0) <= b[0].max(0)).all() and (a[0].max(0) >= b[0].min(0)).all())
 
 
-def union(A, B, tol=None):
-    return _bool2(A, B, 'union', tol)
+def union(A, B, tol=None, verify=False, verify_tol=1e-4):
+    """verify=True also checks V(A u B) = V(A) + V(B) - V(A n B) (costs one extra intersect) and warns when the relative
+    residual exceeds verify_tol; the residual is stored in LAST['volume_residual_rel']."""
+    u = _bool2(A, B, 'union', tol)
+    if verify:
+        i = _bool2(A, B, 'intersect', tol); va, vb, vu = volume(A), volume(B), volume(u); vi = volume(i) if len(i[1]) else 0.0
+        rel = abs(vu - (va + vb - vi)) / max(abs(vu), 1e-300); LAST['volume_residual_rel'] = rel
+        if rel > verify_tol:
+            warnings.warn('bool1.union volume check failed: union %.6e vs a + b - inter = %.6e (relative residual %.2e > %.1e); the union lost or gained volume that the intersection does not explain' % (vu, va + vb - vi, rel, verify_tol))
+    return u
 
 
 def intersect(A, B, tol=None):
     return _bool2(A, B, 'intersect', tol)
 
 
-def union_many(Ms, tol=None):
+def union_many(Ms, tol=None, verify=False):
     Ms = [_asmesh(m) for m in Ms]
     while len(Ms) > 1:
-        Ms = [union(Ms[i], Ms[i + 1], tol) if i + 1 < len(Ms) else Ms[i] for i in range(0, len(Ms), 2)]
+        Ms = [union(Ms[i], Ms[i + 1], tol, verify=verify) if i + 1 < len(Ms) else Ms[i] for i in range(0, len(Ms), 2)]
     return Ms[0]
 
 
