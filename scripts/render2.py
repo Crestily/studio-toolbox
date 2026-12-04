@@ -30,6 +30,9 @@ MATCH = '--no-match' not in sys.argv   # match foreground brightness to the old 
 spec = importlib.util.spec_from_file_location('m', sp_file)
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 PARTS = m.PARTS
+if '--no-densify' in sys.argv:
+    for _p in PARTS:
+        _p.pop('faces', None)
 CAM = m.CAM
 LIGHTS = getattr(m, 'LIGHTS', None)
 ENV = getattr(m, 'ENV', {})
