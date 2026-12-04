@@ -1931,3 +1931,21 @@ BLUE=name[,..] (+BLUE_DENS or scene BLUE_DENSITY dict) routing a group through s
   a curved stripe (u = 0.60 + 0.06 sin 3(theta - 1.05), half width 0.015) asked as a box: precision 5%, recall 25%.
   Asked as a PredicateRegion: precision 100%, recall 100%, du +0.000, numeric boundary mean 0.0062, p95 0.0126,
   worst 0.040.
+
+
+## pass 33 (13:33 PST): sample1 twigs (dots fixed) + massed leaf clusters; the confetti read addressed two ways
+renders/tree_p33_de2979db.png 61.2 (sil 57.9, edge 66.1, color 41.7, fine 61.1, layout 82.7), score1 v1.6 #02d9389e,
+fixed mask; p32 re-scored same pass: 63.0. The -1.8 is REAL and named: solid wood reads darker than dotted wood
+(colour -4.4) and loses the spurious edge energy the dots were contributing (edge -2.7). Taken anyway: the dotted
+render was the artifact, this is the shape.
+1) sample1 on the twig mesh (SAMPSP 0.03, curvature_gain 1, each sample a micro-triangle on its normal): the dotted
+   chains are GONE, twigs read as solid wood. The dots were a sampling-distribution problem, not the renderer's
+   shading. Memory: full-density sampling (0.004) needs ~23M points over 375 m2 of twig surface and OOMs; 0.03 m
+   spacing (1.25M verts) + fine clumps (0.05) fits. Knobs: SAMPSP, NOSAMP, CLUMPD.
+2) Leaf distribution, the four numbers (current program): attachment 35% of leaves within 0.2 m of a twig (65%
+   within 0.3); overlap: median NN 0.106 m vs median leaf 0.124 m, 64% overlap a NEIGHBOUR (within-clump); size and
+   tilt FLAT with depth (mean scale 0.94-0.97 in every bin) - no depth gradient; 51.5% of crown-interior voxels
+   (0.5 m grid) have no leaf within 0.5 m. The wrong one: leaves were spread uniformly thin, holes between every
+   fleck. Fix: each clump's 9 leaves contracted toward the clump centre (CLUSTER=0.45) - foliage now masses in
+   clusters with air BETWEEN them; attachment rose to 43% within 0.2 m. No leaves added.
+Porosity now 7.1% in 28 holes, largest 0.8%. Base line: 0.211 at 88%, trunk 0.162 vs ref 0.144 (engine refit pending).

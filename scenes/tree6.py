@@ -34,7 +34,7 @@ def bisect(V, F, emax):
         F = np.vstack([F[~big], np.stack([i0, mi, i2], 1), np.stack([mi, i1, i2], 1)])
     return V, F
 
-DENS = {'base': 0.06, 'trunk': 0.06, 'trunkpath': 0.06, 'limb': 0.06, 'twig': float(os.environ.get('TWIGD', 0.08)), 'clumps': 0.05}
+DENS = {'base': 0.06, 'trunk': 0.06, 'trunkpath': 0.06, 'limb': 0.06, 'twig': float(os.environ.get('TWIGD', 0.08)), 'clumps': float(os.environ.get('CLUMPD', 0.05))}
 parts = {}
 for it in items:
     if os.environ.get('NOLEAVES') and it['tag'] in ('clumps', 'leaves'):
@@ -44,6 +44,12 @@ for it in items:
     elif it['kind'] == 'inst':
         M = it['M']; V0 = np.asarray(it['V'], float); n0 = len(V0)
         if it['tag'] in ('clumps', 'leaves') and not os.environ.get('NOVARY'):
+            # pass 33: massed clusters - contract each clump's 9 leaves toward the clump centre so foliage
+            # reads as clusters with air BETWEEN them, not evenly spread flecks with holes between every fleck.
+            _k = float(os.environ.get('CLUSTER', 0.45))
+            _n9 = len(M) // 9
+            _c = M[:_n9*9, :3, 3].reshape(_n9, 9, 3).mean(1)
+            M[:_n9*9, :3, 3] = _c.repeat(9, 0) + (M[:_n9*9, :3, 3] - _c.repeat(9, 0)) * _k
             import vary1 as VX
             light = (-0.5, -0.6, 0.8)
             chs = [VX.scale((0.6, 1.7), rule=VX.facing(light, 1.3) * 0.7 + VX.noise_field(1.1, 2) * 0.3, noise=0.15),   # bigger toward the light
@@ -66,6 +72,26 @@ for tag, lst in parts.items():
     V = np.vstack(vs); F = np.vstack(fs)
     MESHES[tag] = bisect(V, F, DENS.get(tag, 0.02))
 print('engine meshes', {k: (len(v[0]), len(v[1])) for k, v in MESHES.items()})
+
+# pass 33: area-uniform sampling for thin members (sample1) - the dots test. SAMP=1 replaces twig/limb mesh
+# vertices with sample1 points (each becomes a micro-triangle on its own normal), density from the tag's splat spacing.
+if not os.environ.get('NOSAMP'):
+    import sample1
+    _SPC0 = {'twig': float(os.environ.get('SAMPSP', 0.03))}
+    for _tag, _sp in _SPC0.items():
+        if _tag not in MESHES: continue
+        _V, _F = MESHES[_tag]
+        _d = 1.0 / (_sp * _sp)
+        _sm = sample1.sample_mesh(_V, _F, _d, curvature_gain=1.0, seed=3)
+        _P, _N = _sm['P'], _sm['N']
+        _r = _sp * 0.9
+        _t1 = np.cross(_N, np.where(np.abs(_N[:, 2:3]) < 0.9, np.array([0., 0., 1.]), np.array([1., 0., 0.])))
+        _t1 /= np.linalg.norm(_t1, axis=1, keepdims=True); _t2 = np.cross(_N, _t1)
+        _V2 = np.repeat(_P, 3, 0); _V2[0::3] += _t1 * _r; _V2[1::3] -= (_t1 * 0.5 - _t2 * 0.866) * _r; _V2[2::3] -= (_t1 * 0.5 + _t2 * 0.866) * _r
+        _F2 = (np.arange(len(_P) * 3)).reshape(-1, 3)
+        MESHES[_tag] = (_V2, _F2)
+        print('sample1 %s: %d points from %d verts' % (_tag, len(_P), len(_V)))
+
 
 objs = []
 lights = T.lights; BBOX = ((-8.4, -8.4, 0.0), (8.4, 8.4, 11.5))   # tree_v3 bounds: crown top 11.4, roots sink below 0
