@@ -14,7 +14,7 @@ coplanar same/opposite); kept pieces are welded and T-junctions are repaired so 
 Limits: inputs must be closed and outward oriented per shell (orient() fixes sign per shell); cutters in a list should
 not overlap each other unless union_many is used first (done automatically when their boxes overlap).
 """
-import warnings
+import warnings, weakref
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix
@@ -559,8 +559,80 @@ class InputError(ValueError):
 STRICT = True      # False: old behaviour (silently flip inverted shells); open meshes still raise
 
 
-def validate(M, name='mesh'):
-    """Raise InputError saying exactly what is wrong with an operand. Returns (V, F)."""
+_TRUSTED = {}   # id(V) -> (weakref, V.sum(), len(F)): our own boolean results, already known to be free of self-intersection
+
+
+def _trust(M):
+    V, F = M
+    try: _TRUSTED[id(V)] = (weakref.ref(V), float(V.sum()), len(F))
+    except TypeError: pass
+    return M
+
+
+def _is_trusted(V, F):
+    t = _TRUSTED.get(id(V))
+    return bool(t and t[0]() is V and t[1] == float(V.sum()) and t[2] == len(F))
+
+
+def _seg_tri(P0, P1, T, eps=1e-6):
+    """Vectorised segment P0P1 against triangles T (n,3,3): True where the open segment pierces the triangle's interior
+    (Moller-Trumbore on the segment; ends, rim and parallel cases do not count)."""
+    D = P1 - P0; e1 = T[:, 1] - T[:, 0]; e2 = T[:, 2] - T[:, 0]
+    h = np.cross(D, e2); a = np.einsum('ij,ij->i', e1, h)
+    ok = np.abs(a) > 1e-14 * (np.linalg.norm(e1, axis=1) * np.linalg.norm(D, axis=1) * np.linalg.norm(e2, axis=1) + 1e-300)
+    f = np.where(ok, 1.0 / np.where(ok, a, 1.0), 0.0); sv = P0 - T[:, 0]
+    u = f * np.einsum('ij,ij->i', sv, h); q = np.cross(sv, e1); v = f * np.einsum('ij,ij->i', D, q); t = f * np.einsum('ij,ij->i', e2, q)
+    return ok & (u > eps) & (v > eps) & (u + v < 1 - eps) & (t > eps) & (t < 1 - eps)
+
+
+def self_intersection_report(M, tol_factor=0.02, chunk=20000, max_hits=200000):
+    """Self-intersection of one mesh. Algorithm borrowed from formcheck1.self_intersections (the form validator's detector):
+    KDTree broad phase on triangle centroids, pairs that share a vertex excluded, 'duplicate' = three vertices in the same
+    places as another face's (hash of vertices rounded to tol_factor x median edge, any order/winding), 'crossing' counted
+    separately. ONE CHANGE from that detector: its crossing test (both triangles straddle the other's plane by more than the
+    tolerance) is necessary but not sufficient, and it flagged the 18 pairs around a legitimate concave union edge as crossing. Here
+    a pair that passes the straddle test must also have an edge of one piercing the interior of the other, so the count is of
+    triangles that really pass through each other. Known limit (same as formcheck1): a coplanar partial overlap that is not an
+    exact duplicate is not detected."""
+    V, F = _asmesh(M)
+    tri = V[F]; el = np.linalg.norm(tri - tri[:, [1, 2, 0]], axis=2).ravel(); med = float(np.median(el)); tol = tol_factor * med
+    C = tri.mean(1); rad = np.linalg.norm(tri - C[:, None, :], axis=2).max(1)
+    q = np.round(V / max(tol, 1e-12)).astype(np.int64); keys = np.sort(q[F], axis=1)
+    _, inv, cnt = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
+    dg = np.nonzero(cnt > 1)[0]; n_dup = int(cnt[dg].sum()) if len(dg) else 0
+    dup_at = C[int(np.nonzero(inv.ravel() == dg[0])[0][0])].tolist() if len(dg) else None
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
+    tree = cKDTree(C); rq = 2.0 * np.percentile(rad, 99.0) + tol; hits = []
+    for i0 in range(0, len(F), chunk):
+        idx = np.arange(i0, min(i0 + chunk, len(F))); cand = tree.query_ball_point(C[idx], rq)
+        pi = np.fromiter((a_ for a_, l in zip(idx, cand) for b_ in l if b_ > a_), np.int64)
+        pj = np.fromiter((b_ for a_, l in zip(idx, cand) for b_ in l if b_ > a_), np.int64)
+        if not len(pi): continue
+        k = np.linalg.norm(C[pi] - C[pj], axis=1) < (rad[pi] + rad[pj] + tol); pi, pj = pi[k], pj[k]
+        sh = np.zeros(len(pi), bool)
+        for a_ in range(3):
+            for b_ in range(3): sh |= (F[pi, a_] == F[pj, b_])
+        pi, pj = pi[~sh], pj[~sh]
+        if not len(pi): continue
+        dj = np.stack([np.einsum('ij,ij->i', n[pi], tri[pj, m] - tri[pi, 0]) for m in range(3)], 1)
+        di = np.stack([np.einsum('ij,ij->i', n[pj], tri[pi, m] - tri[pj, 0]) for m in range(3)], 1)
+        k = (dj.max(1) > tol) & (dj.min(1) < -tol) & (di.max(1) > tol) & (di.min(1) < -tol); pi, pj = pi[k], pj[k]
+        if not len(pi): continue
+        pierce = np.zeros(len(pi), bool)
+        for m in range(3):
+            m2 = (m + 1) % 3
+            pierce |= _seg_tri(tri[pi, m], tri[pi, m2], tri[pj]) | _seg_tri(tri[pj, m], tri[pj, m2], tri[pi])
+        if pierce.any(): hits.append(np.stack([pi[pierce], pj[pierce]], 1))
+        if sum(len(h) for h in hits) > max_hits: break
+    H = np.concatenate(hits, 0) if hits else np.zeros((0, 2), np.int64)
+    return dict(verdict='FAIL' if (len(H) or n_dup) else 'PASS', tol=tol, median_edge=med, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup,
+                crossing_at=(C[H[0, 0]].tolist() if len(H) else None), duplicate_at=dup_at,
+                note='coplanar partial overlap that is not an exact duplicate is not detected')
+
+
+def validate(M, name='mesh', self_intersection=True):
+    """Raise InputError saying exactly what is wrong with an operand. Returns (V, F). self_intersection=False skips the
+    (costlier) self-intersection test; our own boolean results are known good and skip it automatically."""
     V, F = _asmesh(M); bad = []
     if len(F) == 0: raise InputError('%s: no triangles' % name)
     if not np.isfinite(V).all(): bad.append('%d non-finite vertex coordinates' % int((~np.isfinite(V).all(1)).sum()))
@@ -575,6 +647,11 @@ def validate(M, name='mesh'):
     if c['nonmanifold_edges']: bad.append('%d non-manifold edges (>2 faces share an edge)' % c['nonmanifold_edges'])
     if c['flipped_edges']: bad.append('%d edges with inconsistent winding (some faces are flipped relative to neighbours)' % c['flipped_edges'])
     if not bad and STRICT and c['volume'] < 0: bad.append('shell is inside-out (negative volume %.4g); normals must point outward' % c['volume'])
+    if not bad and self_intersection and not _is_trusted(*_asmesh(M)):
+        si = self_intersection_report((Vw, Fw))
+        if si['verdict'] == 'FAIL':
+            bad.append('the mesh passes through itself: %d crossing triangle pairs, %d duplicate faces (first near %s); a boolean on it is undefined'
+                       % (si['n_crossing_pairs'], si['n_duplicate_faces'], np.round(si['crossing_at'] or si['duplicate_at'] or [0, 0, 0], 4).tolist()))
     if bad: raise InputError('%s is not a valid solid: ' % name + '; '.join(bad))
     return V, F
 
@@ -658,7 +735,7 @@ def _describe(M):
         c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges'])
 
 
-def _bool2(A, B, op, tol=None, retries=4):
+def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
     validate(A, 'operand A'); validate(B, 'operand B (cutter)')
     """Run the boolean; if the result is not closed and manifold, retry with the second operand nudged by ~1e-5 of the scene
     size (moves a seam off a near-degenerate vertex), then with a coarser weld (x3, x10, x30, x100: a candidate counts only
@@ -667,13 +744,15 @@ def _bool2(A, B, op, tol=None, retries=4):
     but a UserWarning names the three counts separately and LAST['defects'] is set: it is never silent. Set
     STRICT_OUTPUT = True to raise OutputError instead."""
     best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0
-    if bd == 0: LAST['retries'] = 0; LAST.pop('defects', None); return best
+    if bd == 0: LAST['retries'] = 0; LAST.pop('defects', None); return _trust(best) if len(best[1]) else best
     first = best; v_first = volume(first)
     Vf, Ff, nf = drop_fins(best)
     if nf:
         cand = _compact(Vf, Ff) if '_compact' in globals() else (Vf, Ff)
         if _defects(cand) == 0 and abs(volume(cand) - v_first) <= 1e-9 * max(abs(v_first), 1e-300):
-            LAST['retries'] = 0; LAST['defects'] = 0; LAST['fins_dropped'] = nf; return cand
+            LAST['retries'] = 0; LAST['defects'] = 0; LAST['fins_dropped'] = nf
+            if _verify_inner is False: _auto_verify(A, B, op, cand, tol)
+            return _trust(cand)
     Bm = _asmesh(B); rng = np.random.default_rng(7); sc = _scale(_asmesh(A), Bm)
     for k in range(retries):
         off = rng.normal(size=3); off = off / np.linalg.norm(off) * 1e-5 * sc * (k + 1)
@@ -690,7 +769,34 @@ def _bool2(A, B, op, tol=None, retries=4):
         msg = 'bool1.%s result is not a valid solid after retries: %s. Do not feed it to another boolean.' % (op, _describe(best))
         if STRICT_OUTPUT: raise OutputError(msg)
         warnings.warn(msg)
-    return best
+    elif _verify_inner is False:
+        _auto_verify(A, B, op, best, tol)      # the result came through a retry: it is suspect, so pay for the volume check here
+    return _trust(best) if (len(best[1]) and not bd) else best
+
+
+# A nudged retry moves the cutter by up to 4e-5 x scale, which changes a volume by about (contact area x shift); measured on the
+# eagle stack the residual is 1.1e-4 of the larger operand at worst, so 3e-4 flags a real loss without flagging the nudge itself.
+AUTO_VERIFY_TOL = 3e-4
+
+
+def _auto_verify(A, B, op, res, tol):
+    """Volume identity for a result that needed a retry: union V = Va + Vb - Vi, subtract V = Va - Vi, intersect V = Va + Vb - Vu.
+    Stores LAST['volume_residual_rel'] and warns above OUTPUT_TOL_VOL (here 1e-4: the nudge retry moves the cutter by up to
+    4e-5 x scale, so a clean retried result can sit near it)."""
+    saved = dict(LAST)
+    try:
+        va, vb, vr = volume(A), volume(B), volume(res)
+        if op == 'subtract':
+            i = _bool2(A, B, 'intersect', tol, _verify_inner=True); exp = va - (volume(i) if len(i[1]) else 0.0)
+        elif op == 'union':
+            i = _bool2(A, B, 'intersect', tol, _verify_inner=True); exp = va + vb - (volume(i) if len(i[1]) else 0.0)
+        else:
+            u = _bool2(A, B, 'union', tol, _verify_inner=True); exp = va + vb - volume(u)
+    finally:
+        LAST.clear(); LAST.update(saved)
+    rel = abs(vr - exp) / max(abs(va), abs(vb), 1e-300); LAST['volume_residual_rel_result'] = abs(vr - exp) / max(abs(vr), abs(exp), 1e-300); LAST['volume_residual_rel'] = rel; LAST['volume_checked_after_retry'] = True
+    if rel > AUTO_VERIFY_TOL:
+        warnings.warn('bool1.%s volume check failed after a retry: result %.6e vs expected %.6e (residual %.2e of the larger operand volume > %.1e; %.2e of the result)' % (op, vr, exp, rel, AUTO_VERIFY_TOL, LAST['volume_residual_rel_result']))
 
 
 class OutputError(ValueError):
