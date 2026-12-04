@@ -58,7 +58,7 @@ class Lobes:                  # crown lobes: a ring round the axis, hashed radiu
     RAD = 3.0
 
 
-RIDGES = 5                    # buttress lobes; the roots leave on these azimuths
+RIDGES = int(os.environ.get('RIDGE_N', '7'))   # buttress lobes = the root azimuths; there are no root solids
 ROOTS = int(os.environ.get('ROOTS', '7'))   # root arms: more and thinner than the lobes, so the base is not a star of five clubs
 RIDGE_PHI = 0.35
 PIPE_N = 1.60                 # pipe-model exponent (area preserving is 2.0; a slimmer network needs less)
@@ -508,7 +508,7 @@ def surfaces(net, verbose=True):
     _bh = float(_os.environ.get('BUMP_H', '0.12'))
     _bw = float(_os.environ.get('BUMP_W', '1.8'))
     if _bh > 0:
-        _nb = net.bump_departures(h=_bh, w=_bw)
+        _nb = net.bump_departures(h=_bh, w=_bw, min_ratio=float(_os.environ.get('BUMP_MIN_R', '0.25')))
         print('  radius bumps at %d departures (h %.2f, width %.1f parent radii)' % (_nb, _bh, _bw))
     if _os.environ.get('COLLAR_SKIP') or _os.environ.get('COLLARS', '0') == '0':
         coll = []

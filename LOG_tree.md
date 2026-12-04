@@ -740,3 +740,44 @@ attach to it as separate branches, and the fix is the one the parent named: the 
 smoothly to the ground as a flare, and the roots must be RIDGES on that flare rather than tubes attached to it.
 The test of success is the base's radius profile continuing to increase all the way down with no local maximum,
 and the roots showing as angular ridges in the cross-section rather than as tubes in the silhouette.
+
+## The base: roots are ridges in the flare's section, not solids (p44)
+
+CONSTRUCTION. r(s, theta) = taper(s) * flare(s) * (1 + max_k h_k(s) * exp(-((theta - theta_k)/w)^2)), the same
+maximum-of-Gaussians as the departure bump turned ninety degrees. h_k(s) = H * clip((Z_TOP - z)/(Z_TOP + 0.55),
+0, 1)^1.05 with Z_TOP = 2.90 m, so the ridges are gone above the root zone and at full height at the ground. No
+ridge solid, no fillet, no union: one tube.
+
+ROOT SOLIDS REMOVED. ROOT_TUBES=0. Branch kinds now stem 1, primary 7, secondary 49, twig 147, fine 690; no
+root kind. Lowest mesh point by kind: stem -1.287 m, primary 4.071, secondary 4.676, twig 5.193, fine 5.623.
+The lowest non-stem vertex is 5.36 m above the stem's bottom, so the base contains one tube and nothing else -
+zero separate components below 4 m, by construction rather than by welding.
+
+BASE RADIUS PROFILE (section-max radius, 1200 stations, base = lowest mesh point). Local maxima below 3 m: 0.
+Whole stem: 0. r at 0.06 / 0.20 / 0.45 / 1.00 / 2.00 / 3.00 m = 1.030 / 1.015 / 0.983 / 0.905 / 0.770 / 0.655 m
+at H 0.35. At H 0.80: 1.41 max, 0.71 min at the same stations. Monotone down, no bulge, no bead.
+
+SECTION READS AS RIDGES ONLY IF THE ANGULAR WIDTH IS SMALL. Ridge covers a fraction of the 51.4 deg gap
+between 7 ridges: w 0.34 rad covers 76% of the gap, max/min 1.23 - fluting, a scalloped column; w 0.22 covers
+49%, 1.49; w 0.15 covers 33%, 1.67; w 0.11 covers 25%, 1.83. Chosen: H 0.80, w 0.15.
+
+THE DEFAULT MESH RESOLUTION COULD NOT SHOW THEM. SWEEP_MAXSIDES 22 resolves 67 sides per ring: max/min 1.23.
+SWEEP_MAXSIDES 96 resolves 289 sides: 1.36 at H 0.35, 1.97 at H 0.80. The ridge amplitude was being averaged
+away by the ring, not by the law. Cross-section outlines drawn from the nearest ring agree with the section law
+to about 2% at 289 sides.
+
+min_ratio SENSITIVITY (0.15 / 0.25 / 0.35): departures bumped 892 / 887 / 886; largest bump above the pure
+taper on the stem 0.062 / 0.048 / 0.000 m; stem radius at 1 m 0.708 in all three, at 2 m 0.666 in all three,
+base 0.763 in all three. Reason for a threshold at all: a twig does not thicken the limb it grows from, so a
+child below the ratio contributes no bump. At 0.35 the stem loses every bump of its own, because its primaries
+sit at 0.31-0.34 of its radius - the threshold is above the real attachment ratio, so it is not a free knob.
+Declared bump: 0.048 m at 9.06 m height, and it produces no local maximum in the radius profile because the
+taper falls faster than 0.048 m over that span.
+
+SWEEP PATH: the tree mesh comes from Network.sweep, this engine's own ring extrusion, not core41.sweep_field.
+sweep_field is reached only when COLLARS>0, and COLLARS=0, so the fast path's 2.3 mm median / 17 mm max section
+distance error is not in any number above. The section here is 7-lobed, not wide-flat.
+
+WHAT STILL READS WRONG. The fins are symmetric round-topped Gaussians, so in silhouette the base is a trumpet
+skirt with folds rather than roots running out along the ground; and the round bottom cap closes the flare with
+a flat disc at the ground plane. Both are geometry choices, not measurement faults.
