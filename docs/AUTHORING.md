@@ -121,3 +121,23 @@ The hard limit is memory, not time: the sampler oversample kd-tree costs about 1
 points. Above BLUE_MAX (default 1M points per group) mesh_scene.py keeps raw sampling and prints a
 loud skip; set BLUE_DENSITY explicitly only when the group fits the budget at the density the
 formula gives. A few hundred thousand triangles in one call is fine (416k verts sampled in 1.9 s).
+
+## Displaced surfaces: two rules (a regular dotted pattern is never noise)
+
+A regular ladder or grid of dots on a displaced, bisected or subdivided surface is a lattice artifact. It cost four agents
+time across a trunk, a mountain and a tree before it was named. Two rules prevent it. Both are measured on the trunk relief
+mesh (`scenes/relief_trunk.py`, `core/relief1.py`).
+
+1. **Weld before normals.** Any mesh that has been bisected or subdivided must be welded (`relief1.weld`) before normals are
+   computed. Split triangles that each add their own midpoint leave duplicate positions. Duplicates get different normals
+   (p90 7 deg, max 90 deg on the trunk), so displacing along each one pulls the copies apart and a crack opens at every
+   midpoint, spaced at the edge length. Count duplicate positions first: on the relief mesh 49 percent of 1.34M verts were
+   duplicates (678k unique). After welding: same triangles, half the verts, no cracks.
+2. **A sharp fold needs a width of at least 3 times the point spacing, per octave.** A crease finer than the lattice aliases
+   into evenly spaced dots along every crest. Same 3-points-per-wavelength rule as the octave band limit. In `relief1.field` the
+   ridged fold is a soft abs with eps = min_period * spacing / octave wavelength. Test: set ridge to 0; if the dots vanish, the
+   fold was the cause.
+
+Check both whenever a surface shows a regular pattern. Do not raise amplitude to cover a weak relief: a softer true relief beats a
+strong false one. Real fine relief needs density (adaptive), not amplitude. At 0.018 m spacing the finest feature is 0.054 m.
+Note: the section "Sampler density: the formula" above appears twice in this file (merge duplicate, content differs slightly).
