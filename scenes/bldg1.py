@@ -170,14 +170,14 @@ for zl in (7.0, 14.0):
     add('slab', box_mesh((7.0, 0.0, zl), (21.0, 16.5, 0.35), STEP, faces='z+'))
 add('slab', box_mesh((7.0, 0.0, 22.6), (26.0, 21.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
 # the base is one continuous mass: a low stone bar carrying the secondary tower, joined to the lobby
-facade((-34.0, -4.0, 34.0, 13.0, 0.0, 20.0), mod=4.6, floor=10.0, fin=0.45, fin_w=0.26, spandrel=0.9,
+facade((-36.0, -4.0, 36.0, 13.0, 0.0, 20.0), mod=4.6, floor=10.0, fin=0.45, fin_w=0.26, spandrel=0.9,
        sp_out=0.1, gkey='lobby')
-add('slab', box_mesh((-34.0, -4.0, 20.4), (35.0, 14.0, 0.7), STEP, faces='z+,x-,x+,y-,y+'))
+add('slab', box_mesh((-36.0, -4.0, 20.4), (37.0, 14.0, 0.7), STEP, faces='z+,x-,x+,y-,y+'))
 colonnade([(x, -24.5) for x in np.arange(-25.0, 30.0, 7.5)], 0.0, 22.2, r=0.85)
-colonnade([(x, -17.6) for x in np.arange(-64.0, -4.0, 7.5)], 0.0, 20.0, r=0.85)
+colonnade([(x, -17.6) for x in np.arange(-68.0, -4.0, 7.5)], 0.0, 20.0, r=0.85)
 colonnade([(-28.0, y) for y in np.arange(-14.0, 15.0, 7.5)], 0.0, 22.2, r=0.85)
 colonnade([(32.0, y) for y in np.arange(-14.0, 15.0, 7.5)], 0.0, 22.2, r=0.85)
-colonnade([(-69.0, y) for y in np.arange(-15.0, 8.0, 7.5)], 0.0, 20.0, r=0.85)
+colonnade([(-71.0, y) for y in np.arange(-15.0, 8.0, 7.5)], 0.0, 20.0, r=0.85)
 for px in (-5.0, 9.0):
     add('col', rods([((px, -21.0, 0.0), (px, -21.0, 22.2), 1.25)], STEP, 12))
 add('slab', box_mesh((2.0, -21.0, 21.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,y-,y+'))
@@ -206,28 +206,28 @@ for pv in PROJ:
     tray(pv[0], pv[1], pv[2] + 1.6, pv[3] + 1.6, pv[4] - 0.9, t=0.7)
     add('slab', box_mesh((pv[0], pv[1], 0.5 * (pv[4] + pv[5])), (pv[2] - 0.4, pv[3] - 0.4, 0.30), STEP, faces='z+'))
     add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.2, pv[3] + 1.2, 0.5), STEP, faces='z+'))
-crown(11.0, -2.0, 5.5, 4.8, 144.0, 154.0, bays=3, tiers=2, bar=0.26, mast_h=13.0, masts=2)
+crown(11.0, -2.0, 6.4, 5.2, 144.0, 160.0, bays=3, tiers=3, bar=0.28, mast_h=11.0, masts=2)
 
 # secondary tower
-B = [(-46.0, -8.0, 10.0, 9.0, 20.0, 78.0),
-     (-52.0, -8.0, 8.5, 8.0, 72.0, 100.0),
-     (-45.0, -8.0, 7.0, 7.0, 94.0, 118.0),
-     (-50.0, -9.0, 6.0, 6.0, 112.0, 134.0)]
+B = [(-48.0, -8.0, 13.0, 10.5, 20.0, 82.0),
+     (-55.0, -8.0, 11.0, 9.5, 76.0, 106.0),
+     (-47.0, -8.0, 9.0, 8.0, 100.0, 126.0),
+     (-53.0, -9.0, 7.5, 7.0, 120.0, 144.0)]
 diagrid(B[0])
 facade(B[1], mod=2.2, fin=0.65, spandrel=0.75, fin_w=0.18)
 facade(B[2], mod=1.8, fin=0.80, spandrel=0.50, floor=4.5, fin_w=0.18)
 facade(B[3], mod=2.4, fin=0.60, spandrel=0.60, fin_w=0.18)
 for (cx0, cy0, hx0, hy0, z0, z1) in B[1:]:
     tray(cx0, cy0, hx0 + 0.7, hy0 + 0.7, z0 - 0.8, t=0.8)
-for pv in [(-58.0, -8.0, 5.5, 5.5, 80.0, 90.0)]:
+for pv in [(-63.0, -8.0, 6.0, 6.0, 84.0, 96.0)]:
     facade(pv, fin=0.50)
     tray(pv[0], pv[1], pv[2] + 1.5, pv[3] + 1.5, pv[4] - 0.9, t=0.7)
     add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.1, pv[3] + 1.1, 0.5), STEP, faces='z+'))
-crown(-50.0, -9.0, 4.4, 3.8, 134.0, 144.0, bays=2, tiers=2, bar=0.26, mast_h=9.0, masts=1)
+crown(-53.0, -9.0, 5.6, 4.6, 144.0, 158.0, bays=3, tiers=2, bar=0.26, mast_h=10.0, masts=1)
 
 # skybridges: from the secondary tower to the main tower
-bridge(-44.0, 6.5, -4.0, 80.0, 5.4, 7.0, panels=8)
-bridge(-38.0, -0.5, -6.0, 106.0, 4.8, 6.4, panels=8)
+bridge(-48.0, 6.5, -4.0, 84.0, 5.4, 7.0, panels=8)
+bridge(-41.0, -0.5, -6.0, 110.0, 4.8, 6.4, panels=8)
 
 # ------------------------------------------------------------------ assemble
 MESHES = {}
@@ -236,11 +236,11 @@ for k, parts in G.items():
         MESHES[k] = merge(parts)
         print(k, stats(*MESHES[k]))
 
-BBOX = ((-88.0, -55.0, -1.0), (72.0, 45.0, 163.0))
+BBOX = ((-96.0, -55.0, -1.0), (72.0, 45.0, 176.0))
 scene = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 scene_form = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 
-COLORS = {'glass': (0.09, 0.14, 0.21), 'lobby': (0.58, 0.62, 0.67), 'stone': (0.94, 0.92, 0.87),
+COLORS = {'glass': (0.09, 0.14, 0.21), 'lobby': (0.46, 0.51, 0.58), 'stone': (0.94, 0.92, 0.87),
           'frame': (0.15, 0.17, 0.20), 'band': (0.95, 0.94, 0.91), 'fin': (0.56, 0.56, 0.55),
           'diag': (0.62, 0.65, 0.70), 'slab': (0.88, 0.87, 0.83), 'truss': (0.64, 0.67, 0.72),
           'col': (0.90, 0.88, 0.84), 'crown': (0.66, 0.69, 0.74), 'mast': (0.24, 0.25, 0.27),
@@ -252,7 +252,7 @@ MATERIALS_OF = {'lobby': 'glass', 'glass': 'glass', 'stone': 'matte', 'accent': 
                 'slab': 'matte', 'truss': 'metal', 'col': 'matte', 'crown': 'metal', 'mast': 'metal'}
 DEFAULT_COLOR = (0.72, 0.72, 0.74)
 SPACING = {k: 0.45 for k in G}
-VIEWS = {'three4': dict(pos=(-300.0, 268.0, 26.0), target=(0.0, 0.0, 76.0), fov=26),
+VIEWS = {'three4': dict(pos=(-306.0, 274.0, 26.0), target=(-4.0, 0.0, 82.0), fov=26),
          'front': dict(pos=(0.0, -440.0, 55.0), target=(0.0, 0.0, 76.0), fov=26),
          'side': dict(pos=(-440.0, 0.0, 55.0), target=(0.0, 0.0, 76.0), fov=26)}
 LIGHT = (-0.45, 0.55, 0.72)

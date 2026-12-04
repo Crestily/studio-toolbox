@@ -1405,3 +1405,13 @@ score1 versioning (12:42): every score and panel now carries "score1 v<version> 
 current scorer so its delta is valid; --history refuses to print a delta across scorer ids. If you pulled main between two
 scores, the scorer may have changed: re-score the old image with the new scorer, do not subtract old numbers.
 Scorer ids: v1.0 (290a2cb, unstamped), v1.1 (palette masks, 582b52f, unstamped), v1.1 stamped from here on.
+
+## pass 11 (12:43 PST): wider secondary tower kept, scored 66.6 direct
+Rebuilt the variant I had wrongly reverted. The scoring confusion was mine: I had been scoring side-by-side composites,
+whose gutter shifts the panel split, which reads about 13 points low. Scored direct with --ref/--ours, the committed
+pass 10 scene is 64.4 on _b27_three4.png, and this pass is 66.6 on _b34_three4.png under score1 v1.1 #036565d0.
+Secondary tower is wider and taller (four volumes, 13 m half-width at the base, crown at 158), its projected box and
+both bridges moved out with it, the base bar and colonnade extended to carry it.
+Crown core-removed test: with the solid core gone the crowns still read as solid light blocks with small triangular
+holes. So the cage members exist and are not hidden, they are too many and too thick for the cage's size and merge
+at render scale. That is a modelling fix (fewer bays, thinner members, open top), not a depth or group fix.
