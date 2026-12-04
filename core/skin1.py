@@ -163,7 +163,7 @@ class Network:
     groove   bend-driven fold line at the crook: 0 = off, 1 = a groove one half joint radius wide at 90 degrees
     """
     def __init__(self, bones, h=0.006, fillet=0.75, reach=4.0, muscle=0.0, groove=0.0, cap='round', pose=None,
-                 blend='fillet'):
+                 blend='fillet', joint_k=None):
         self.bones0 = list(bones)
         self.h = float(h)
         self.fillet = float(fillet)
@@ -172,6 +172,11 @@ class Network:
         self.groove = float(groove)
         self.cap = cap
         self.blend = blend
+        # joint_k: the blend radius the CALLER sets, {bone name: radius} or a scalar multiplier on the derived
+        # default. Precedence is Bone.k (on the bone) > joint_k (on the network) > fillet x the smaller radius.
+        # The default comes from the section radius at the joint and cannot know what the junction needs, so
+        # anything that is not a plain limb-to-trunk joint should set this.
+        self.joint_k = joint_k
         self.pose(pose or {})
 
     # -- forward kinematics -------------------------------------------------
@@ -222,7 +227,15 @@ class Network:
             Pp = self.paths[i]
             uj = float(np.argmin(np.linalg.norm(Pp - q, axis=1))) / max(len(Pp) - 1, 1)
             rp, rc = _radius(self.bones[i].section, uj), _radius(b.section, 0.0)
-            rho = (b.k if b.k is not None else self.fillet * min(rp, rc))
+            if b.k is not None:
+                rho = b.k
+            elif self.joint_k is not None:
+                if isinstance(self.joint_k, dict):
+                    rho = self.joint_k.get(b.name, self.fillet * min(rp, rc))
+                else:
+                    rho = float(self.joint_k) * self.fillet * min(rp, rc)
+            else:
+                rho = self.fillet * min(rp, rc)
             tp = _tangent(self.bones[i].ctrl, uj)
             tc = _tangent(b.ctrl, 0.0)
             ang = math.degrees(math.acos(float(np.clip(tp @ tc, -1.0, 1.0))))

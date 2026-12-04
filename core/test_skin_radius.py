@@ -18,8 +18,8 @@ import skin1 as S
 def ear(k, h, rp=0.10, rc=0.015, ang=45.0):
     par = S.Bone('skull', [(0.0, 0, 0), (0.20, 0, 0)], lambda u: (rp, rp, 2.0))
     ch = S.Bone('ear', [(0.10, 0, 0), (0.10 + 0.12 * np.cos(np.radians(ang)), 0.12 * np.sin(np.radians(ang)), 0)],
-                lambda u: (rc, rc * 0.6, 2.5), parent='skull', k=k)
-    net = S.Network([par, ch], h=h, cap='round')
+                lambda u: (rc, rc * 0.6, 2.5), parent='skull')
+    net = S.Network([par, ch], h=h, cap='round', joint_k=k)
     V, F = net.mesh()
     j = net.joints[0]
     q, rm = j[3], j[7]
@@ -29,9 +29,10 @@ def ear(k, h, rp=0.10, rc=0.015, ang=45.0):
     return float(c.max()), 100.0 * float(np.mean(c > 20)), j[2]
 
 
-print('ear 0.015 on skull 0.10, 45 deg, default rho would be 0.0112')
-print('%8s %8s %9s %9s' % ('k', 'h', 'max', '%>20deg'))
-for k in (None, 0.020, 0.030, 0.045, 0.060):
+print('ear 0.015 on skull 0.10, 45 deg. joint_k is a MULTIPLIER on the derived default (0.0067 here);')
+print('a dict {bone name: radius} sets an absolute radius instead. Bone.k on the bone beats both.')
+print('%8s %8s %9s %9s' % ('joint_k', 'h', 'max', '%>20deg'))
+for k in (None, 2.0, 4.0, 8.0):
     for h in (0.004, 0.006):
         mx, frac, rho = ear(k, h)
         print('%8s %8.3f %8.1f  %8.1f%%' % ('default' if k is None else '%.3f' % k, h, mx, frac))
