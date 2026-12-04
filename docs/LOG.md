@@ -39,3 +39,21 @@
   * revolve: surface of revolution from a profile, optional wall thickness.
   * taper_capsule promoted into the core chain.
 - core/test_core11.py: 24 cases, all finite, gradmax <= 1.22, no failures.
+
+## 23:3x - PHASE 3: the character rebuilt on core11
+- scenes/naruto_before.py: the original construction, verbatim (stacked ellipsoids, one capsule
+  mouth line, bead eyes, cone spikes), rendered through the same renderer so the comparison is fair.
+- scenes/naruto2.py: the rebuild. Head is one lofted stack of sections (loft_sections) with a jaw
+  facet and cheek planes (planar_cut), eye sockets and a mouth (cavity), brows and cheekbones (dome),
+  a nose (swept_sheet); hair is swept tapered sheets plus a shell cap; the band and plate are shells
+  of the head itself so they follow it instead of floating; the torso is one lofted section; the
+  jacket is a shell_offset of that torso with a hem rim; hands are jointed_chain fingers with crease
+  rings; trousers are a lofted hip plus jointed legs with cuff openings.
+- scripts/naruto_cmp.py renders the same view of both at the same size and camera.
+- Renders: refs/naruto_head_cmp.png, refs/naruto_body_cmp.png (before left, after right).
+- Bug found and fixed while building: swept_sheet used the signed axial coordinate, so any point
+  before the start of the sweep came out slightly negative and painted a thin shell across the whole
+  scene (that was the floating debris). Fixed, and core/test_core11.py now has a far-field check:
+  every shape tool must be positive on a shell 1.5-2.2 m out. 13/13 clean, 24/24 gradient cases.
+- Honest state: the head is a real structural step up. The body is still a first pass and reads as
+  tubes: no shoulder mass, the jacket is a thin skin with no folds, the neck join is abrupt.
