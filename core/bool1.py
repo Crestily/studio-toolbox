@@ -821,6 +821,19 @@ def coincident_triangles(M, tol_factor=0.02):
     return int(si['n_duplicate_faces'])
 
 
+def _edge_multiplicities(M):
+    """Histogram of face counts on the over-used edges: {3: n_edges_shared_by_3_faces, 4: ...}. An edge shared by exactly three
+    faces is three sheets meeting along it, which has NO manifold resolution: any output that claims to be manifold there has moved
+    the geometry. Refuse that configuration rather than repair it (main's ruling, 4 Dec)."""
+    V, F = _asmesh(M)
+    e = np.sort(F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), 1)
+    k = e[:, 0] * len(V) + e[:, 1]
+    u, c = np.unique(k, return_counts=True)
+    out = {}
+    for n in np.unique(c[c > 2]): out[int(n)] = int((c == n).sum())
+    return out
+
+
 def _defect_sites(M, k=4):
     """Coordinates of the first bad edges of a defective result: list of (midpoint, edge length, how many bad edges share that
     midpoint). Used in the error message so a defect names a place, not only a count."""
@@ -850,7 +863,8 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     but a UserWarning names the three counts separately and LAST['defects'] is set: it is never silent. Set
     STRICT_OUTPUT = True to raise OutputError instead."""
     LAST.pop('reweld_mult', None); LAST.pop('fins_dropped', None); LAST.pop('retry_how', None)
-    best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0
+    best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0; bd_raw = bd   # raw = before any repair; every
+    # report quotes BOTH from here on: a filter reported as a fix makes the queue look shorter than it is.
     if bd == 0: LAST['retries'] = 0; LAST.pop('defects', None); return _trust(best) if len(best[1]) else best
     first = best; v_first = volume(first)
     Vf, Ff, nf = drop_fins(best)
@@ -866,7 +880,7 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
         r = _bool_once(A, (Bm[0] + off, Bm[1]), op, tol); d = _defects(r) if len(r[1]) else 0
         if d < bd: best, bd = r, d
         if bd == 0: break
-    LAST['retries'] = k + 1; LAST['defects'] = bd
+    LAST['retries'] = k + 1; LAST['defects'] = bd; LAST['defects_raw'] = bd_raw
     if bd:
         for m in (3, 10, 30, 100):
             r = _bool_once(A, B, op, tol, wmult=m)
@@ -875,6 +889,11 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     if bd:
         msg = 'bool1.%s result is not a valid solid after retries: %s. Do not feed it to another boolean.' % (op, _describe(best))
         if len(best[1]):
+            mult = _edge_multiplicities(best)
+            if mult:
+                msg += (' Over-used edges by face count %s: an edge carrying %d or more faces is sheets meeting along it, which has NO '
+                        'manifold resolution - no weld, nudge or re-weld can close it, only moving a sheet by a real distance or accepting '
+                        'the defect with allow_defect=True.' % (mult, min(mult)))
             sites = _defect_sites(best)
             if sites: msg += ' First bad edge near %s (edge %.3g, %d more at the same point).' % (sites[0][0].tolist(), sites[0][1], sites[0][2])
         strict = STRICT_OUTPUT if allow_defect is None else (not allow_defect)
@@ -903,7 +922,8 @@ def _note_retry(op, how, v_before, res, A, B, d_before):
     rel = abs(volume(res) - v_before) / max(abs(volume(A)), abs(volume(B)), 1e-300)
     LAST['retry_how'] = how; LAST['retry_volume_change_rel'] = rel; LAST['retry_volume_tol'] = AUTO_VERIFY_TOL
     if not QUIET_RETRY:
-        print('bool1.%s: %s applied to clear %d defect edges; volume change %.2e of the larger operand (AUTO_VERIFY_TOL %.0e)' % (op, how, d_before, rel, AUTO_VERIFY_TOL), file=sys.stderr)
+        print('bool1.%s: %s applied to clear %d defect edges (raw defect %s, after ladder %s); volume change %.2e of the larger operand (AUTO_VERIFY_TOL %.0e)'
+              % (op, how, d_before, LAST.get('defects_raw', d_before), LAST.get('defects'), rel, AUTO_VERIFY_TOL), file=sys.stderr)
 
 
 def _auto_verify(A, B, op, res, tol):
@@ -985,9 +1005,11 @@ def union_many(Ms, tol=None, verify=False):
             if c['nonmanifold_edges'] or c['flipped_edges'] or c['boundary_edges']:
                 sites = _defect_sites(r) if len(r[1]) else []
                 where = (' First bad edge near %s (edge %.3g, %d bad edges at that point).' % (sites[0][0].tolist(), sites[0][1], sites[0][2])) if sites else ''
+                mult = _edge_multiplicities(r) if len(r[1]) else {}
+                three = (' Over-used edges by face count %s: sheets meeting along an edge have no manifold resolution.' % mult) if mult else ''
                 raise OutputError('bool1.union_many: step at level %d, operands %s (%d faces) + %s (%d faces) produced a mesh with %d non-manifold edges, %d flipped edges, '
                                   '%d boundary edges (%d faces out). Earlier steps were clean: %s.%s' % (level, ids[i], len(Ms[i][1]), ids[i + 1], len(Ms[i + 1][1]),
-                                  c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges'], len(r[1]), 'all' if len(MANY_TRACE) == 1 else '%d steps' % (len(MANY_TRACE) - 1), where))
+                                  c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges'], len(r[1]), 'all' if len(MANY_TRACE) == 1 else '%d steps' % (len(MANY_TRACE) - 1), where + three))
             nxt.append(r); nid.append(ids[i] + ids[i + 1])
         Ms, ids = nxt, nid; level += 1
     return Ms[0]
