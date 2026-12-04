@@ -10,7 +10,9 @@
 import math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-sys.path[:0] = [HERE, os.path.join(ROOT, 'core')]
+# core BEFORE scenes: a scene file whose name matches a core module (scenes/bool1.py exists) otherwise shadows it,
+# and `import bool1` then loads another agent's scene instead of the boolean library
+sys.path[:0] = [os.path.join(ROOT, 'core'), HERE]
 from core import *
 from core3 import Lights3
 from adv1 import merge, stats, box_mesh
@@ -332,3 +334,63 @@ def _report():
 
 
 _report()
+
+
+# ---------------------------------------------------------------- the opening
+# One opening, cut out of the envelope with a mesh boolean. The cutter is a prism placed on the surface normal at the
+# middle of the flattest run of wall facing the camera: an opening that straddles a corner gets a shallow reveal at its
+# edges, which is a placement fault rather than a cutter fault.
+CUT = os.environ.get('CUT') == '1'
+PIER = 0.60                      # metres of wall between openings. The module is the design intent and the opening
+                                 # is narrower than it, so a row of openings leaves a pier instead of butting up
+OPEN_W, OPEN_H = PANEL_W - PIER, 1.20   # metres: one opening at the 3.00 m module, 1.20 m tall, 0.60 m pier
+OPEN_Z = 33.0                    # metres: 3 m above the z=30 terrace, in the shaft wall of the drum above it
+OPEN_DEEP, OPEN_PROUD = 0.60, 0.25   # metres inside the wall, and metres the cutter's outer face stands proud
+def _cut_openings():
+    import bool1 as B          # imported here, after every module is loaded: importing it at module level hits a
+                               # partially initialised module through the core import chain
+    _lo = _loop(OPEN_Z / H)
+    _nn = rail1.loop_normals(_lo)
+    _seg = np.linalg.norm(np.roll(_lo, -1, 0) - _lo, axis=1)
+    _arc = np.r_[0.0, np.cumsum(_seg)[:-1]]
+    _per = float(_arc[-1] + _seg[-1])
+    _dev = np.zeros(len(_lo))
+    for _i in range(len(_lo)):
+        _d = np.abs(((_arc - _arc[_i] + _per / 2) % _per) - _per / 2)
+        _j = _d < 1.6
+        _dev[_i] = np.degrees(np.arccos(np.clip(_nn[_j] @ _nn[_i], -1.0, 1.0))).max()
+    _dev = np.where((_nn @ np.array([0.0, -1.0, 0.0])) > 0.5, _dev, 999.0)
+    _k = int(np.argmin(_dev))
+    _P0, _n0 = _lo[_k], _nn[_k]
+    _tan = np.cross(np.array([0.0, 0.0, 1.0]), _n0); _tan /= np.linalg.norm(_tan)
+    _poly = np.array([(-OPEN_W / 2, -OPEN_H / 2), (OPEN_W / 2, -OPEN_H / 2),
+                      (OPEN_W / 2, OPEN_H / 2), (-OPEN_W / 2, OPEN_H / 2)])
+    _cut = B.prism(_poly, _P0 - _n0 * OPEN_DEEP, _P0 + _n0 * OPEN_PROUD, up=(0.0, 0.0, 1.0))
+    _V0, _F0 = G['stone'][0]
+    _v0 = B.volume((_V0, _F0))
+    G['stone'][0] = B.subtract((_V0, _F0), _cut)
+    _chk = B.check(G['stone'][0])
+    print('[open] one opening %.2f x %.2f m (module %.2f m, pier %.2f m) at z=%.1f, flat run deviation %.2f deg, '
+          'tris %d, closed %s, manifold %s, boundary edges %d, non-manifold %d, volume %.2f -> %.2f (drop %.3f)'
+          % (OPEN_W, OPEN_H, PANEL_W, PIER, OPEN_Z, _dev[_k], len(G['stone'][0][1]), _chk.get('closed'),
+             _chk.get('manifold'), _chk.get('boundary_edges', -1), _chk.get('nonmanifold_edges', -1), _v0,
+             B.volume(G['stone'][0]), _v0 - B.volume(G['stone'][0])))
+    # The reveal, measured as the depth from the outer wall face to the opening's inner edge, at four points inset from
+    # the rim so that all four are comparable: at the rim itself a jamb point meets solid at zero and measures nothing.
+    _ins = 0.15
+    _rev = []
+    for _nm, _sx, _sy in (('top', 0.0, 1.0), ('bottom', 0.0, -1.0), ('left jamb', -1.0, 0.0), ('right jamb', 1.0, 0.0)):
+        _q = _P0 + _tan * ((OPEN_W / 2 - _ins) * _sx) + np.array([0.0, 0.0, (OPEN_H / 2 - _ins) * _sy])
+        _j = int(np.argmin(np.linalg.norm(_lo[:, :2] - _q[:2], axis=1)))
+        _nq = _nn[_j]
+        _ts = np.arange(0.05, -1.2, -0.01)   # start outside the wall: a point exactly on the surface can classify either way
+        _in = B.inside(G['stone'][0], _q[None, :] + _ts[:, None] * _nq[None, :])
+        _d = abs(_ts[int(np.argmax(_in))]) if _in.any() else float('nan')
+        _rev.append((_nm, round(float(_d), 2)))
+    _dd = [v for _, v in _rev if v == v]
+    print('[open] reveal depth at four points inset %.2f m from the rim: %s  spread %.0f%% of the deepest'
+          % (_ins, _rev, 100.0 * (max(_dd) - min(_dd)) / max(_dd) if _dd else float('nan')))
+
+if CUT:
+    _cut_openings()
+    MESHES = {k: merge(p) for k, p in G.items() if p}

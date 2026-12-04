@@ -280,3 +280,32 @@ Recipe from here: 0.10 m spacing with SS=2 for the record set, 0.45 m only for l
   mirror maps azimuth a to 180-a and lands up to 61.6 degrees away from the true far side.
 - STEP MODE, not count mode. The 3.00 m module is the design intent, so the spacing is kept exact and the end margin is
   reported. Count mode would shorten every step by the rounding, which is 1.53 per cent on a 10.34 m row.
+
+### twr pass 14 - the opening in the scene, and a filename that shadows a core module
+
+**The opening, wired into the scene.** `CUT=1` cuts one opening out of the envelope with bool1 and rebuilds MESHES, so the
+picture and the numbers come from the same build. Numbers at build time: 2.40 x 1.20 m opening at z=33 m, module 3.00 m,
+pier 0.60 m, flat-run deviation 0.00 degrees, 240 174 triangles, closed True, manifold True, boundary edges 0,
+non-manifold 0, volume 81 560.16 to 81 558.42, a drop of 1.740 against a cutter volume of 2.40 x 1.20 x 0.60 = 1.728
+(the 0.7 per cent over is the curved wall the cutter passes through).
+
+**Pier, decided.** The module is the design intent and the opening is narrower than it: OPEN_W = PANEL_W - PIER with
+PIER = 0.60 m. A row of openings at a 3.00 m module therefore leaves a 0.60 m pier instead of butting openings against
+each other.
+
+**The reveal instrument is still wrong at the jambs.** Top and bottom read 0.61 m, which is right. Left and right jamb
+read 0.00 m even after the points were inset 0.15 m from the rim and the march was started 0.05 m outside the wall, so
+the first sample is being classified inside the solid at a point that is in the void. That is an instrument fault, not a
+geometry fault, and it is not yet isolated: the fix is to test `B.inside` against the cutter's own volume at those points
+rather than against the result, or to march from the void side with a finer step. Do not read the 0.00 as a shallow
+reveal.
+
+**The opening reads weakly in clay.** In the front view at 0.10 m spacing the recess is a faint rectangle on the second
+drum: a 0.60 m blind recess in a flat wall under a soft key light casts almost no shadow. It is there and it is cut, but
+a picture of record will need either the light at a lower angle or a deeper reveal.
+
+**A scene filename shadows a core module.** `scenes/bool1.py` - another agent's boolean proof sheet - is on the same
+sys.path entry list as `core/`, and my scene put `HERE` (scenes) first, so `import bool1` loaded their SCENE instead of
+the boolean library and failed with "partially initialized module". Fixed in my scene by putting `core` before `HERE`.
+Any scene that imports a core module whose name matches a scene file has the same trap, and the failure looks like a
+circular import rather than a name collision.
