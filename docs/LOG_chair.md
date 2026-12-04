@@ -38,3 +38,8 @@ Dish 8 mm exact: centre 442.03 against rim 450 (the rim figure in numbers.json r
 4. The gate itself makes a flap: a flat cut cove is a knife edge at the gate plane (thin wall, 90 deg crease). Real moulded legs flow because the cove fades out; there is no fade-gated fillet.
 5. Same one-dense-grid limit applies: h=1.5 mm whole-chair is out of reach.
 Not done: renders of the moulded chair (held by main's instruction), the timber pass-3 changes main asked for (rear leg and back post one member, posts 1.6 x slat width).
+
+## TIMBER pass 3 (c8ccae53), renders/chair/timber_p3_c8ccae53/ - reference h=3.0 mm (4.0 second), NOT comparable with pass 2's h=2.0 numbers
+Changes (from main's review of pass 2): rear legs run to the seat top and the raked post starts there as the same 32 x 32 mm section (one member, bend at seat height); post 32 mm wide = 1.6 x the slat width (slat 20 x 12 mm, was 30); 7 slats. A seat notch around the post is geometrically the post's own footprint under hard union, so none was cut.
+VERDICT fold-backs PASS | resolution floor PASS | self-intersection PASS (0, exact) | creases 19312 of 387906 edges (4.98%) over 25 deg at h=3.0, 15602 of 216387 (7.21%) at 4.0; concave over 2021 / 1462; peak not quoted (90 at 3.0, 99 at 4.0). Fractions are higher than pass 2's 3.71% only because h is larger (round edges cost more edges per cell).
+Rake 12.06 deg, 9 loops at z 0.65 (2 posts + 7 slats).

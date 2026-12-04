@@ -11,17 +11,17 @@ P = dict(
     seat_h=0.450, seat_w=0.46, seat_d=0.44, seat_t=0.032, r_top=0.006, r_under=0.003, dish=0.008, dish_half=0.20,
     leg_top=0.032, leg_foot=0.024, leg_in_x=0.200, leg_in_y=0.190, r_leg=0.002,
     str_z=0.16, str_sec=0.020, r_str=0.002,
-    rake=12.0, back_top=0.85, post_w=0.028, post_t=0.024, post_base_z=0.40, r_back=0.002,
-    rail_top=0.052, rail_t=0.020, rail_low_z=0.50, rail_low_h=0.040, n_slat=5, slat_w=0.030, slat_t=0.012,
+    rake=12.0, back_top=0.85, post_w=0.032, post_t=0.032, post_base_z=0.446, r_back=0.002,
+    rail_top=0.052, rail_t=0.020, rail_low_z=0.50, rail_low_h=0.040, n_slat=7, slat_w=0.020, slat_t=0.012,
 )
 A = lambda *v: np.array(v, float)
 
 def rbox(c, h, r):
     return lambda Q: K.box(Q, A(*c), A(*h), r)
 
-def leg(cx, cy):
+def leg(cx, cy, to_seat_top=False):
     z1 = P['seat_h'] - P['seat_t']            # seat underside
-    zt = z1 + 0.012                           # runs 12 mm into the seat so the joint is a true overlap
+    zt = P['seat_h'] if to_seat_top else z1 + 0.012   # rear legs run to the seat top and the raked post starts there: one member                           # runs 12 mm into the seat so the joint is a true overlap
     s1, s0 = 1.0, P['leg_foot'] / P['leg_top']
     hw = P['leg_top'] / 2
     zc = zt / 2
@@ -75,7 +75,7 @@ def back():
     return world
 
 def build():
-    legs = [leg(sx * P['leg_in_x'], sy * P['leg_in_y']) for sx in (-1, 1) for sy in (-1, 1)]
+    legs = [leg(sx * P['leg_in_x'], sy * P['leg_in_y'], to_seat_top=(sy > 0)) for sx in (-1, 1) for sy in (-1, 1)]
     zs = P['str_z']; x, y = P['leg_in_x'], P['leg_in_y']
     strs = [stretcher((-x, -y, zs), (x, -y, zs)), stretcher((-x, y, zs), (x, y, zs)),
             stretcher((-x, -y, zs), (-x, y, zs)), stretcher((x, -y, zs), (x, y, zs)),
