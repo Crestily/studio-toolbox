@@ -438,12 +438,15 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
     return np.where(fgm[..., None], tonemap(out, exposure, gamma), np.clip(out, 0, 1))
 
 
-def _densify(v, attrs, faces, cam, W, H, ss):
-    """Subdivide triangle edges whose screen length exceeds ~1.2 supersampled pixels, so thin
-    geometry covers as a continuous line instead of a chain of dots (a twig tube keeps vertices
-    only at its two ring ends, several screen pixels apart, and a ~1px splat footprint leaves
-    gaps between them). attrs: per-vertex arrays interpolated the same way; the caller
-    renormalizes normals. Sampled precheck skips dense meshes cheaply."""
+def _densify(v, attrs, faces, cam, W, H, ss, budget=3_000_000):
+    """Subdivide triangle edges whose screen length exceeds what the splat discs of their two
+    endpoints can bridge (disc radii rv from the same rule splat_cam uses), so thin geometry
+    covers as a continuous line instead of a chain of dots. Edges the discs already cover are
+    left alone - densifying those only fattens them. New points get spacing = world segment
+    length / subdivisions, so their splat radius clamps to the densified spacing instead of
+    inheriting the coarse mesh's fat disc. attrs: per-vertex arrays interpolated the same way
+    (spacing, the last one, is recomputed, not interpolated); the caller renormalizes normals.
+    Sampled precheck skips dense meshes cheaply; a point budget keeps peak memory bounded."""
     f = np.asarray(faces)
     if len(f) == 0 or len(v) == 0:
         return (v,) + tuple(attrs)
@@ -454,17 +457,24 @@ def _densify(v, attrs, faces, cam, W, H, ss):
     zc = vv @ fw
     px = (vv @ rt) / np.maximum(zc, 1e-9) / sc * Hf
     py = (vv @ up) / np.maximum(zc, 1e-9) / sc * Hf
+    spv = np.broadcast_to(np.asarray(attrs[-1], float), (len(v),))
+    rv = np.maximum(1, np.ceil(spv * 0.9 / (np.maximum(zc, 1e-9) * sc / Hf)).astype(np.int64))
+    rv = np.minimum(rv, 24)
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]).astype(np.int64)
     samp = e[np.linspace(0, len(e) - 1, min(len(e), 100000)).astype(np.int64)]
     dl = np.hypot(px[samp[:, 0]] - px[samp[:, 1]], py[samp[:, 0]] - py[samp[:, 1]])
-    if np.percentile(dl, 95) <= 1.4:
+    if np.percentile(dl - (rv[samp[:, 0]] + rv[samp[:, 1]]), 95) <= 0.5:
         return (v,) + tuple(attrs)
     keep_e, keep_ns = [], []
     for s0 in range(0, len(e), 2_000_000):
         ee = e[s0:s0 + 2_000_000]
         vis = (zc[ee[:, 0]] > 0.1) & (zc[ee[:, 1]] > 0.1)
         ee = ee[vis]
+        if len(ee) == 0:
+            continue
         d = np.hypot(px[ee[:, 0]] - px[ee[:, 1]], py[ee[:, 0]] - py[ee[:, 1]])
+        need = d > (rv[ee[:, 0]] + rv[ee[:, 1]] + 0.5)
+        ee = ee[need]; d = d[need]
         ns = np.ceil(d / 1.2).astype(np.int64)
         m = ns > 1
         keep_e.append(ee[m]); keep_ns.append(ns[m])
@@ -472,17 +482,31 @@ def _densify(v, attrs, faces, cam, W, H, ss):
         return (v,) + tuple(attrs)
     e2 = np.concatenate(keep_e); ns = np.concatenate(keep_ns)
     counts = ns - 1
+    total = int(counts.sum())
+    if total > budget:                                   # keep the longest edges, they cause the gaps
+        order = np.argsort(-ns, kind='stable')
+        cut = int(np.searchsorted(np.cumsum(counts[order]), budget)) + 1
+        sel = order[:cut]
+        e2 = e2[sel]; ns = ns[sel]; counts = ns - 1
+        total = int(counts.sum())
     ei = np.repeat(np.arange(len(ns)), counts)
-    k = np.arange(int(counts.sum())) - (np.cumsum(counts) - counts)[ei]
-    t1 = (k + 1) / ns[ei]
+    k = np.arange(total) - (np.cumsum(counts) - counts)[ei]
+    t1 = ((k + 1) / ns[ei])[:, None]
     a, b = e2[ei, 0], e2[ei, 1]
-    out = [np.concatenate([v, v[a] * (1 - t1)[:, None] + v[b] * t1[:, None]])]
-    for arr in attrs:
-        if arr.ndim == 1:
-            newa = arr[a] * (1 - t1) + arr[b] * t1
+    out = [np.empty((len(v) + total, 3), np.float64)]
+    out[0][:len(v)] = v
+    out[0][len(v):] = v[a] * (1 - t1) + v[b] * t1
+    seg = (np.linalg.norm(v[e2[:, 1]] - v[e2[:, 0]], axis=1) / ns)[ei]   # world length per new sample
+    for j, arr in enumerate(attrs):
+        o = np.empty((len(arr) + total,) + arr.shape[1:], np.float64 if arr.ndim > 1 else arr.dtype)
+        o[:len(arr)] = arr
+        if j == len(attrs) - 1:
+            o[len(arr):] = seg                           # spacing recomputed, not interpolated
+        elif arr.ndim == 1:
+            o[len(arr):] = arr[a] * (1 - t1[:, 0]) + arr[b] * t1[:, 0]
         else:
-            newa = arr[a] * (1 - t1)[:, None] + arr[b] * t1[:, None]
-        out.append(np.concatenate([arr, newa]))
+            o[len(arr):] = arr[a] * (1 - t1) + arr[b] * t1
+        out.append(o)
     return tuple(out)
 
 
