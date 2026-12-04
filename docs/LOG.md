@@ -291,3 +291,6 @@
 
 ## 03:37 mesh extraction (core12)
 mesh_extract / mesh_smooth / mesh_render + scripts/mesh_view.py. Naruto: 92.7k verts, extract 46 s once, each view 0.5 s (field render 35-55 s per view). Mesh looks softer, no floor or backdrop yet, lighter occlusion.
+
+## 03:47 mesh displace + consolidation
+mesh_displace, mesh_curvature, mesh_wrinkle added. Curvature-gated wrinkles at 6 mm mesh: no visible change at thumbnail. Archived 10 wrapper tools. See docs/CONSOLIDATION.md.

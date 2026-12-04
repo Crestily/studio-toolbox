@@ -71,32 +71,9 @@ def polygon_prism(P, pts, plane='xz', inset=0.0):
     return d
 
 
-@tool('shape')
-def view_solid(P, side_pts, top_pts, side_plane='xz', top_plane='xy'):
-    """Shape from two curves: a side-view profile intersected with a top-view outline.
-    Two views cut against each other give a wide flat face with sharp corners, not a dome."""
-    return np.maximum(polygon_prism(P, side_pts, side_plane), polygon_prism(P, top_pts, top_plane))
 
 
 # ---------------- 3. arch cutter: wheel opening, lip, inner barrel, flare ----------------
-@tool('shape')
-def arch_cut(d, P, c, r_open=0.372, r_well=0.352, depth=0.26, lip=0.010, lip_h=0.004,
-             flare=0.0, flare_r=(0.372, 0.52), axis='y'):
-    """Wheel opening with a rolled lip and an inner barrel. flare>0 raises a fender bulge
-    around the opening between flare_r[0] and flare_r[1]."""
-    c = np.asarray(c, float)
-    u, v, w = _axis_uv(P, c, axis)
-    rad = np.sqrt(u * u + v * v)
-    out = d
-    if flare:
-        band = smoothstep(flare_r[0], flare_r[0] + 0.04, rad) * (1.0 - smoothstep(flare_r[1] - 0.10, flare_r[1], rad))
-        out = out - flare * band
-    opening = np.maximum(rad - r_open, np.abs(w) - depth)
-    out = smax_safe(out, -opening, 0.004)                          # clean opening
-    ring = np.maximum(np.abs(rad - r_open) - lip, np.abs(np.abs(w) - depth * 0.62) - lip_h)
-    out = np.minimum(out, ring)                                    # lip
-    barrel = np.maximum(rad - r_well, np.abs(w) - depth * 0.95)
-    return np.minimum(out, barrel)
 
 
 # ---------------- 4. panel gap: a thin even slot along a curve ----------------
@@ -115,33 +92,9 @@ def panel_gap(d, P, pts, width=0.0035, depth=0.008, project=None, bevel=0.0012, 
 
 
 # ---------------- 5. deep cut: depth, wall angle and bevel ----------------
-@tool('shape')
-def deep_cut(d, P, c, normal, dirv, length, width, depth, wall=0.22, bevel=0.004, tip=0.35):
-    """A real pocket cut, not a sticker: walls lean by `wall`, the rim gets a small bevel,
-    the ends taper. Use it for lamps, intakes and grille pockets."""
-    c = np.asarray(c, float)
-    n = vnorm(np.asarray(normal, float)[None])[0]; dv = vnorm(np.asarray(dirv, float)[None])[0]
-    side = np.cross(n, dv); side /= max(np.linalg.norm(side), 1e-9)
-    s = vdot(P - c[None], np.broadcast_to(n, P.shape))
-    t = vdot(P - c[None], np.broadcast_to(dv, P.shape))
-    w = vdot(P - c[None], np.broadcast_to(side, P.shape))
-    taper = clamp((length * (1.0 - tip) - np.abs(t)) / max(length * tip, 1e-6))
-    wid = width * (0.45 + 0.55 * taper)
-    depth_at = depth * taper
-    wallf = clamp(1.0 - (s / np.maximum(depth_at, 1e-6)) * wall)     # walls lean inward
-    cut = np.maximum(s - depth_at, (np.abs(w) - wid * wallf) * 0.6)
-    cut = cut - bevel * np.exp(-((np.abs(w) - wid) / max(bevel, 1e-6)) ** 2)
-    return smax_safe(d, -cut, 0.0015)
 
 
 # ---------------- 6. window surround and flush glass ----------------
-@tool('shape')
-def flush_glass(d, P, glass, inset=0.004, gap=0.0035, project=None):
-    """Sit a glass shell flush: cut a shallow recess the size of the glass plus a gap,
-    so the glass drops in with an even surround instead of sitting on top of the body."""
-    grown = glass - (inset + gap)
-    out = smax_safe(d, -(-grown + 0.0), 0.002)
-    return out
 
 
 # ---------------- 8. reference overlay and contours ----------------

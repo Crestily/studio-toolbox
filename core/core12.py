@@ -231,3 +231,37 @@ def mesh_render(verts, normals, cam, W, H, lights, albedo=(0.42, 0.42, 0.44), sp
     # downsample
     img = img.reshape(H, ss, W, ss, 3).mean((1, 3))
     return img.astype(np.float64)
+
+
+# ---- displacement on a mesh (general: any mesh, any scalar function) ----
+def mesh_displace(verts, normals, fn):
+    """Move every vertex along its normal by fn(verts, normals) (metres, signed). Any pattern is a fn."""
+    return verts + normals * np.asarray(fn(verts, normals), float)[:, None]
+
+
+def mesh_curvature(verts, faces, iters=6):
+    """Signed mean curvature proxy: how far the Laplacian-smoothed point sits behind (+, concave) or in front of (-) the
+    surface. Metres. Larger iters = broader scale."""
+    sm = mesh_smooth(verts, faces, iters=iters, lam=0.5)
+    n = mesh_normals(verts, faces)
+    return np.sum((sm - verts) * n, 1)
+
+
+def mesh_wrinkle(verts, faces, normals, direction, freq, amp, mask=None, curv_gain=None, curv_iters=6, seed=0):
+    """Ridges across `direction` (unit vector the ridges travel along, wavelength 1/freq), broken by low noise.
+    Strength = mask(verts) (0..1) times, if curv_gain is set, how concave the surface is (cloth bunching in a bend)."""
+    d = np.asarray(direction, float); d = d / np.linalg.norm(d)
+    rng = np.random.RandomState(seed)
+    # bend the phase by a smooth random field so ridges are not parallel rulers
+    k = rng.randn(3, 3) * 14.0; ph = rng.rand(3) * 6.28
+    wob = sum(np.sin(verts @ k[i] + ph[i]) for i in range(3)) / 3.0
+    phase = (verts @ d) * freq * 2 * np.pi + wob * 1.6
+    ridge = np.sin(phase) * 0.5 + 0.5
+    ridge = ridge ** 1.5
+    w = np.ones(len(verts))
+    if mask is not None:
+        w = w * np.asarray(mask(verts), float)
+    if curv_gain is not None:
+        c = mesh_curvature(verts, faces, curv_iters)
+        w = w * np.clip(c * curv_gain, 0, 1)
+    return mesh_displace(verts, normals, lambda P, N: amp * w * (ridge - 0.5) * 2)

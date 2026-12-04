@@ -25,13 +25,6 @@ def crease_join(d, other, sharp=0.0, mode='max'):
     return smax_safe(d, other, sharp) if mode == 'max' else smin_safe(d, other, sharp)
 
 
-@tool('shape')
-def chamfer_edge(d, P, n, offset, width=0.01, depth=0.004, sign=1.0):
-    """Chamfer along a plane edge: a V band cut into the surface just inside the edge
-    where the plane n.P = offset meets the body. Keeps the edge sharp but not razor thin."""
-    s = sign * (vdot(P, np.array(n, float)[None]) - offset)
-    prof = clamp(1.0 - np.abs(s + width) / max(width, 1e-6))
-    return d + depth * prof
 
 
 # ---------------- 2. character line: a curve drawn along the body ----------------
@@ -86,32 +79,9 @@ def dome(d, P, c, radii, height, axis='z', power=4.0, rim=0.012, rim_h=0.0035):
     return out
 
 
-@tool('shape')
-def recess_frame(d, P, c, radii, depth, axis='z', power=4.0, frame=0.012, frame_h=0.004):
-    """Sunken pocket with a raised frame around it: grille bezels, vents, lamp wells."""
-    u, v, w = _axis_uv(P, c, axis)
-    ru, rv = radii
-    rho = (np.abs(u / ru) ** power + np.abs(v / rv) ** power) ** (1.0 / power)
-    pocket = depth * clamp(1.0 - rho)
-    out = d + pocket
-    out = out - frame_h * np.exp(-((rho - 1.0 - frame / ru) / max(frame * 0.8, 1e-6)) ** 2)
-    return out
 
 
 # ---------------- 4. blade cut: angled thin prism with a sharp tip ----------------
-@tool('shape')
-def blade_cut(d, P, c, normal, dirv, length, width, depth, tip=0.35):
-    """Thin angled prism cut with a sharp tip: lamps, intakes, vent slots.
-    normal points out of the surface, dirv runs along the blade, length is half-length."""
-    c = np.asarray(c, float)
-    n = vnorm(np.asarray(normal, float)[None])[0]; dv = vnorm(np.asarray(dirv, float)[None])[0]
-    side = np.cross(n, dv); side /= max(np.linalg.norm(side), 1e-9)
-    s = vdot(P - c[None], np.broadcast_to(n, P.shape))
-    t = vdot(P - c[None], np.broadcast_to(dv, P.shape))
-    w = vdot(P - c[None], np.broadcast_to(side, P.shape))
-    tri = clamp((length * (1.0 - tip) - np.abs(t)) / max(length * tip, 1e-6))
-    cut = np.maximum(s - depth * tri, np.abs(w) - width * (0.35 + 0.65 * tri))
-    return smax_safe(d, -cut, 0.0015)
 
 
 # ---------------- 5. plan view: width, taper and corner shape from above ----------------
@@ -154,42 +124,8 @@ def spoked_wheel(P, c, rim_r=0.235, tyre_w=0.10, n=5, split=2, dish=0.022,
 
 
 # ---------------- 7. curved glass: raked canopy with tumblehome ----------------
-@tool('shape')
-def canopy_shell(P, x_front, x_rear, z_belt, z_roof, w_belt, w_roof, tumble=0.10,
-                 rake_front=0.35, rake_rear=0.55, thick=0.008, roof_flat=0.35):
-    """A curved, raked glasshouse: the belt line and roof line are separate widths, the sides
-    lean in (tumblehome), the front and rear edges are raked. Returns a thin shell."""
-    x, y, z = P[:, 0], P[:, 1], P[:, 2]
-    t = clamp((z - z_belt) / max(z_roof - z_belt, 1e-6))          # 0 at belt, 1 at roof
-    w = w_belt + (w_roof - w_belt) * t - tumble * t * t            # tumblehome
-    zf = z_roof - (z_roof - z_belt) * 0.0
-    xf = x_front - rake_front * (z_roof - z) / max(z_roof - z_belt, 1e-6) * (z_roof - z_belt)
-    xr = x_rear + rake_rear * (z_roof - z) / max(z_roof - z_belt, 1e-6) * (z_roof - z_belt)
-    flat = np.maximum(np.abs(z - z_roof) - roof_flat * 0.0, 0.0)
-    outer = np.maximum(np.abs(y) - w, np.maximum(x - xf, xr - x))
-    outer = np.maximum(outer, np.maximum(z_belt - z, z - z_roof))
-    inner = np.maximum(np.abs(y) - (w - thick), np.maximum(x - (xf - thick), (xr + thick) - x))
-    inner = np.maximum(inner, np.maximum(z_belt + thick - z, z - (z_roof - thick)))
-    return np.maximum(outer, -inner)
 
 
 # ---------------- 8. lip and sill: thin flat blades ----------------
-@tool('shape')
-def lip_blade(P, c, size, tilt=0.0, tilt_axis='y'):
-    """Thin flat blade: splitter, side skirt, edge lip. tilt is in radians about tilt_axis."""
-    q = P - np.asarray(c, float)[None]
-    ca, sa = np.cos(tilt), np.sin(tilt)
-    if tilt_axis == 'y': u, v, w = q[:, 0] * ca + q[:, 2] * sa, q[:, 1], -q[:, 0] * sa + q[:, 2] * ca
-    elif tilt_axis == 'x': u, v, w = q[:, 0], q[:, 1] * ca + q[:, 2] * sa, -q[:, 1] * sa + q[:, 2] * ca
-    else: u, v, w = q[:, 0] * ca - q[:, 1] * sa, q[:, 0] * sa + q[:, 1] * ca, q[:, 2]
-    hx, hy, hz = size
-    return np.maximum(np.abs(u) - hx, np.maximum(np.abs(v) - hy, np.abs(w) - hz))
 
 
-@tool('shape')
-def blade_sweep(P, pts, half_h, half_t, taper=0.0, axis='z'):
-    """A thin blade swept along a polyline (skirt, splitter edge, window trim)."""
-    d_line = polyline_dist(P, pts)
-    k = np.linspace(0.0, 1.0, len(pts))
-    prof = half_h * (1.0 - taper * k.mean())
-    return np.maximum(d_line - half_t, np.abs(P[:, 2] - np.mean(np.array(pts)[:, 2])) - prof)
