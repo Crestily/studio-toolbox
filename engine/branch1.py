@@ -636,6 +636,43 @@ class Network:
             out.append((V, F, b))
         return out
 
+    def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25):
+        """A COLLAR IS A LOCAL INCREASE IN THE PARENT'S OWN RADIUS, NOT A SEPARATE SOLID. Unioning a fillet
+        solid onto a parent and child leaves two radii meeting at a corner, and the union of two tubes is a
+        swelling whatever the fillet is - measured: 13 collar components on a trunk with 7 attachments, visible as
+        a string of beads, unchanged when the fillet was halved. Bumping the parent's radius along its own arc
+        length keeps the stem ONE surface.
+
+        The bump is the MAXIMUM of the departures' Gaussians, not their product: overlapping departures near the
+        base must not compound (measured when they did: 455 departures compounded the stem radius at 1 m from
+        0.68 to 1.32). A departure counts only when the child is a real fraction of the parent's radius, so twig
+        attachments do not thicken a limb. Returns the number of departures that produced a bump."""
+        prof = {}
+        n = 0
+        for b, br in enumerate(self.branches):
+            p = self.bparent[b]
+            if p < 0:
+                continue
+            node = br['start']
+            pn = int(self.parent[node])
+            ppath = self.branches[p]['path']
+            if pn not in ppath:
+                continue
+            rp = float(self.r[pn])
+            rc = float(self.r[node])
+            if rp <= 0 or rc / rp < float(min_ratio):
+                continue
+            k = ppath.index(pn)
+            Q = self.P[ppath]
+            s_ = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
+            width = max(1e-9, float(w) * rp)
+            g = np.exp(-((s_ - float(s_[k])) / width) ** 2)
+            prof[p] = g if p not in prof else np.maximum(prof[p], g)
+            n += 1
+        for b, g in prof.items():
+            self.r[self.branches[b]['path']] *= (1.0 + float(h) * g)
+        return n
+
     def collars(self, min_radius=0.035, fillet=0.75, h_rel=4.0, sides_up=(0, 0, 1), max_depth=3, max_count=64):
         """Fillet-union collars at the forks, through core/skin1.py (the skinning engine's operator, not a
         second blend). For a fork whose branches are thick enough to show a crease, the parent and child are

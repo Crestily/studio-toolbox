@@ -491,7 +491,12 @@ def surfaces(net, verbose=True):
     t_c = time.time()
     if verbose:
         print('swept: %d verts' % sum(len(v) for g in groups.values() for v, f in g))
-    if _os.environ.get('COLLAR_SKIP'):
+    _bh = float(_os.environ.get('BUMP_H', '0.12'))
+    _bw = float(_os.environ.get('BUMP_W', '1.8'))
+    if _bh > 0:
+        _nb = net.bump_departures(h=_bh, w=_bw)
+        print('  radius bumps at %d departures (h %.2f, width %.1f parent radii)' % (_nb, _bh, _bw))
+    if _os.environ.get('COLLAR_SKIP') or _os.environ.get('COLLARS', '0') == '0':
         coll = []
     else:
         coll = net.collars(min_radius=float(_os.environ.get('COLLAR_MIN_R', 0.050)), fillet=_f, h_rel=_h,

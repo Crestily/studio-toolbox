@@ -711,3 +711,22 @@ taper at each height, and its local maxima. That is the next measurement.
 
 The median moves 8 degrees and the p90 moves 6 across that range while the top slab fills from 0.090 to 0.102, so
 the rate bends the tips rather than the whole limb, which is the signature of curvature rather than angle.
+
+## The collar is a radius bump in the parent, not a solid (p39, p40)
+
+CONTROL FIRST. With the collar solids removed (COLLAR_SKIP=1) the trunk is one smooth column and the beads are
+gone (p39). The stem mesh's own radial deviation from its taper is within +/-0.013 m at every height (2 per cent
+of the stem radius) with no local maximum above 0.02 m. So the taper was never the fault and the collar solids
+were.
+
+THE CONSTRUCTION. `Network.bump_departures(h, w, min_ratio)` multiplies the PARENT's radius by
+1 + h*exp(-((s-s0)/w)^2) along its own arc length at each departure, where s0 is the departure's arc position,
+w is a width in parent radii and h is a stated height. The bump is the MAXIMUM of the departures' Gaussians and
+not their product, because overlapping departures near the base compounded when multiplied: 455 departures took
+the stem radius at 1 m from 0.68 to 1.32 m. A departure counts only when the child is at least `min_ratio`
+(0.25) of the parent's radius, so twig attachments do not thicken a limb.
+
+RESULT at h 0.12, w 1.8, min_ratio 0.25: 442 departures bumped, zero collar solids, and the stem radius by
+height 0.659 (1 m), 0.606 (2), 0.565 (3), 0.522 (4), 0.488 (5), 0.455 (6), 0.436 (7), 0.437 (8), 0.367 (9),
+0.348 (9.5) with exactly ONE local maximum, the deliberate bump at 8 m. The stem is now one surface from the
+ground to the crown with no junction in it (p40).
