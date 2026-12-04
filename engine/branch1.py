@@ -970,6 +970,7 @@ if __name__ == '__main__':
 def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764, apical=0.75,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
+              bias_rate=0.05, length_vigour=0.0, plane='golden',
               max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6):
     """THE OTHER GROWTH MODE: no attractors, no target volume. Every tip carries a direction, a length
     increment and a vigour; a tip forks at a DECLARED angle in a plane that turns by a fixed irrational angle
@@ -1007,18 +1008,28 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
                 continue
             out = np.array([P[i][0], P[i][1], 0.0])
             out = out / max(1e-9, float(np.linalg.norm(out)))
-            # the biases are per metre, not per step, so a short step and a long step feel the same pull
-            d = _unit(d + (up_bias * np.array([0.0, 0.0, 1.0]) + out_bias * out) * step)
+            # THE BIASES MUST NOT ACCUMULATE. Added as a vector every step they integrate over the whole path:
+            # at 0.07 per metre a tip that travels 20 m accumulates 1.4 units of outward pull, which swamps the
+            # declared fork angle and flattens the whole crown into one plane (measured: 0.89 of the branch
+            # length inside a 60-degree azimuth band, and 0.95 of it on one side of the trunk). A bias is a
+            # fixed angular pull per step toward a declared target direction, so it converges instead of piling up.
+            _tgt = up_bias * np.array([0.0, 0.0, 1.0]) + out_bias * out
+            if float(np.linalg.norm(_tgt)) > 1e-9:
+                d = _unit(d + bias_rate * (_unit(_tgt) - d))
             # the LENGTH INCREMENT is the third thing a tip carries: a vigorous tip reaches further, a weak one
             # makes short twigs, which is what puts long shoots outside and short twigs inside a crown
-            adv = step * (0.35 + 0.65 * min(1.0, vig))
+            # VIGOUR CHANGES REACH, NOT LENGTH SPENT. Scaling the segment length by vigour puts the long
+            # segments at the rim, where competition has killed the neighbours and the survivors are vigorous,
+            # so branch mass piles up at the outer edge of the crown (measured: outer three shells 0.50 of the
+            # length). The length increment stays fixed; vigour decides survival, forking and where a tip gets.
+            adv = step * (1.0 - length_vigour * (1.0 - min(1.0, vig)))
             acc += adv
             if acc >= fork_len and order < max_order and len(P) + 2 < max_nodes:
                 axis = np.cross(d, np.array([0.0, 0.0, 1.0]))
                 if np.linalg.norm(axis) < 1e-6:
                     axis = np.array([1.0, 0.0, 0.0])
                 axis = _unit(axis)
-                a = np.radians(golden) * fc
+                a = np.radians(golden) * fc if plane == 'golden' else float(rng.random() * 2.0 * np.pi)
                 axis = _unit(axis * np.cos(a) + np.cross(d, axis) * np.sin(a))
                 dl = _unit(d * np.cos(np.radians(angle)) + axis * np.sin(np.radians(angle)))
                 for dd, vv, oo in ((d, vig * apical, order), (dl, vig * lateral_share * (order_decay ** order),

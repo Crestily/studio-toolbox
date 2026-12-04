@@ -445,3 +445,32 @@ The crown is one-sided (p32 front shows nearly all mass to the left of the stem)
 the outermost three shells hold 0.50 of the length, so competition plus order decay has made a shell again,
 this time from the inside rather than from a target surface. The stem is still a lumpy column with a bulbous
 foot and tentacle roots, which is the root flare being tubes rather than a taper.
+
+## The one-sided crown: azimuth diagnosis (p33)
+
+The tips mode's crown was one-sided. Measured as the azimuth distribution of branch length in 30-degree bins,
+weighted by segment length, and as the fraction of length on the +x side of the trunk:
+
+| change | azimuth concentration | +x share | nodes |
+|---|---|---|---|
+| as built | 0.89 of length inside a 60 deg band | 0.947 | 26,408 |
+| sockets evenly spaced (6 sockets at 60 deg apart) | 0.90 inside the band | 0.947 | 26,408 |
+| attraction modifier off (attr_w 0) | identical | 0.947 | 26,408 |
+| golden turn replaced by a RANDOM plane turn | 0.85 inside the band | - | 19,717 |
+| no apical dominance at all (apical 1.0, share 1.0, decay 1.0) | 0.78 inside the band | - | 3,062 |
+| biases no longer accumulate, vigour no longer sets segment length | 0.76 inside the band | 0.811 | 31,555 |
+
+So it is not the sockets, not the attraction modifier, not the golden-angle implementation (a random plane turn
+is no better), and not apical dominance. Branches are produced at many azimuths (directions run from -129 deg
+upward) but the LENGTH piles into one fan, which puts the fault in how length is budgeted per tip rather than in
+how angles are declared.
+
+One real bug was found and fixed on the way: the up and out biases were added as a vector at every step, so they
+integrated over the whole path. At 0.07 per metre a tip that travels 20 m accumulates 1.4 units of outward pull,
+which swamps the declared fork angle. A bias is now a fixed angular pull per step toward a declared target
+direction, so it converges instead of piling up.
+
+Second fix, as directed: vigour no longer sets the segment length (it decides survival, forking and reach), and
+the node count went from 9,926 to 31,555 on the same settings. The radial curve moved from rising to the rim
+(0.107 at 5.0-5.5, 0.066 at the rim) to a plateau (0.152, 0.163, 0.162, 0.138), but it has not yet peaked at
+mid-crown, so the outer-shell concentration is reduced and not solved.

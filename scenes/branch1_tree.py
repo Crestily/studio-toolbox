@@ -77,8 +77,15 @@ CROWN = dict(centre=(0.0, 0.0), z0=float(os.environ.get('CROWN_Z0', '5.20')),
     [0.560, 5.85], [0.670, 5.40], [0.780, 4.50], [0.880, 3.30], [0.950, 2.00], [1.000, 0.40]], wobble=0.06)
 
 # primaries leave the stem along its length, every 0.9 m of usable height, not from one fork point
-Z_SOCKETS = [(4.20, 34, 0.5), (5.10, 36, 2.1), (6.00, 38, 3.6), (6.90, 40, 5.1), (7.80, 42, 1.4), (8.70, 44, 2.9),
-             (9.60, 88, 4.4)]
+if os.environ.get('SOCKET_EVEN', '0') == '1':
+    # azimuths evenly spaced: the hand-listed ones lean 4 of 7 sockets into the same half, which biases the whole
+    # crown before a single branch grows
+    Z_SOCKETS = [(z, el, 0.40 + 2.0 * np.pi * k / 6.0)
+                 for k, (z, el) in enumerate([(4.20, 34), (5.10, 36), (6.00, 38), (6.90, 40), (7.80, 42),
+                                              (8.70, 44)])] + [(9.60, 88, 0.40)]
+else:
+    Z_SOCKETS = [(4.20, 34, 0.5), (5.10, 36, 2.1), (6.00, 38, 3.6), (6.90, 40, 5.1), (7.80, 42, 1.4),
+                 (8.70, 44, 2.9), (9.60, 88, 4.4)]
 
 
 def _flare(z):
@@ -272,6 +279,13 @@ def build(verbose=True):
         runs = [dict(run=_runT, hosts=hostA, src=-1)]
 
     if _MODE_TIPS:
+        _P = np.asarray(_runT['P'], float)
+        _sg = np.linalg.norm(_P - _P[np.maximum(_runT['parent'], 0)], axis=1)
+        _sg[np.asarray(_runT['parent']) < 0] = 0.0
+        _az = np.degrees(np.arctan2(_P[:, 1], _P[:, 0]))
+        _h, _ = np.histogram(_az, bins=np.arange(-180.0, 181.0, 30.0), weights=_sg)
+        _f = _h / max(1e-12, _h.sum())
+        print('  tips azimuth: ' + ' '.join('%.0f:%.3f' % (-180 + 30 * i, _f[i]) for i in range(len(_f))))
         print('  tips: %d nodes, %d branches, declared angle %s deg, apical 0.78, competition 0.05' % (
             len(_runT['P']), int((_runT['parent'] < 0).sum()), os.environ.get('TIP_ANGLE', '38')))
     sB, hB = laterals(runA, 2, spread=0.9)
@@ -367,6 +381,13 @@ def build(verbose=True):
     _f = _h / max(1e-12, _h.sum())
     print('  radial mass: ' + ' '.join('%.1f-%.1fm %.3f' % (_bins[i], _bins[i + 1], _f[i])
                                        for i in range(len(_f))))
+    _az = np.degrees(np.arctan2(_PP[:, 1], _PP[:, 0]))
+    _ah, _ = np.histogram(_az, bins=np.arange(-180.0, 181.0, 30.0), weights=_seg)
+    _af = _ah / max(1e-12, _ah.sum())
+    print('  azimuth of branch length, 30 deg bins from -180: ' + ' '.join('%.0f:%.3f' % (
+        -180 + 30 * i, _af[i]) for i in range(len(_af))))
+    _xw = np.where(_PP[:, 0] >= 0, _seg, 0.0).sum() / max(1e-12, _seg.sum())
+    print('  crown balance: %.3f of branch length on the +x side, %.3f on the -x side' % (_xw, 1.0 - _xw))
     _cum = np.cumsum(_f)
     print('  radial mass: %d of %d shells hold 80%% of the length; median radius %.2f m, p90 %.2f m' % (
         int(np.searchsorted(_cum, 0.80)) + 1, len(_f),
