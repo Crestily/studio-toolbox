@@ -401,27 +401,40 @@ def teeth_tri(T, r0, depth, sharp=1.0):
 
 
 # ---------------- smooth union of swept volumes (general: any set of tubes, beams, ribs, branches)
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True):
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
-    Same arguments as sweep(). Ends are flat. Carries .bmin/.bmax so fuse() can size its grid.
-    Distance is exact on the surface and a first-order estimate away from it."""
+    Same arguments as sweep(). Ends are flat. Carries .bmin/.bmax so fuse() can size its grid, and
+    .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
+    section (0 = +side axis), so a pattern can be a function of where on the sweep a point is.
+    Distance is exact on the surface and a first-order estimate away from it.
+    pieces>1: the path is cut into that many overlapping runs (overlap = fraction of the path shared at each
+    cut) and the solid is their union. One nearest-point lookup cannot represent a sweep that passes close to
+    itself (a coil whose turns overlap, a path that doubles back); each run has its own lookup, so it can."""
     from scipy.spatial import cKDTree
     C = np.asarray(ctrl, float)
     P = spline(C, ds) if (smooth_path and len(C) > 2) else _resample(C, ds)[0]
-    u = np.linspace(0, 1, len(P))
+    n_all = len(P)
+    u = np.linspace(0, 1, n_all)
     w, h, n, dx, dy = _sect(section, u)
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
     T, B, N = _frames(P, up)
-    tree = cKDTree(P)
-    last = len(P) - 1
+    pieces = max(1, int(pieces))
+    ov = int(round(overlap * n_all)) if pieces > 1 else 0
+    edges = np.linspace(0, n_all, pieces + 1).astype(int)
+    runs = []
+    for k in range(pieces):
+        i0 = max(0, edges[k] - ov); i1 = min(n_all, edges[k + 1] + ov)
+        sl = slice(i0, i1)
+        runs.append(dict(i0=i0, P=P[sl], T=T[sl], B=B[sl], N=N[sl], w=w[sl], h=h[sl], n=n[sl], dx=dx[sl], dy=dy[sl],
+                         tree=cKDTree(P[sl]), last=i1 - i0 - 1))
 
-    def f(Q):
-        Q = np.asarray(Q, float)
-        _, i = tree.query(Q)
-        r = Q - P[i]
-        a = (r * T[i]).sum(1)
-        b = np.abs((r * B[i]).sum(1) - dx[i]); c = np.abs((r * N[i]).sum(1) - dy[i])
-        wi, hi, ni = w[i], h[i], n[i]
+    def one(R, Q):
+        _, i = R['tree'].query(Q)
+        r = Q - R['P'][i]
+        a = (r * R['T'][i]).sum(1)
+        pb = (r * R['B'][i]).sum(1) - R['dx'][i]; pc = (r * R['N'][i]).sum(1) - R['dy'][i]
+        b = np.abs(pb); c = np.abs(pc)
+        wi, hi, ni = R['w'][i], R['h'][i], R['n'][i]
         xb = b / wi; xc = c / hi
         qn = xb ** ni + xc ** ni
         q = np.maximum(qn, 1e-9) ** (1.0 / ni)
@@ -429,12 +442,68 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True):
         g = np.sqrt(gb ** 2 + gc ** 2) / np.maximum(q ** (ni - 1), 1e-9)
         ds_ = (q - 1.0) / np.maximum(g, 1e-9)
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
-        e = np.where(i == 0, -a, np.where(i == last, a, -1e9))
+        e = np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
         out = (ds_ > 0) & (e > 0)
-        return np.where(out, np.hypot(ds_, e), np.maximum(ds_, e))
+        d = np.where(out, np.hypot(ds_, e), np.maximum(ds_, e))
+        return d, i + R['i0'], np.arctan2(pc / hi, pb / wi)
+
+    def ev(Q):
+        Q = np.asarray(Q, float)
+        best = None
+        for R in runs:
+            d, i, ph = one(R, Q)
+            if best is None:
+                best = [d, i, ph]
+            else:
+                m = d < best[0]
+                best = [np.where(m, d, best[0]), np.where(m, i, best[1]), np.where(m, ph, best[2])]
+        return best
+
+    f = lambda Q: ev(Q)[0]
+    def coords(Q):
+        _, i, ph = ev(Q)
+        return i / max(n_all - 1, 1), ph
+    f.coords = coords
+    def evaluate(Q):
+        d, i, ph = ev(Q)
+        return d, i / max(n_all - 1, 1), ph
+    f.eval = evaluate                       # distance, u and phi from one lookup
+    f.length = float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))
     m = float(np.max(np.maximum(w, h) * 1.0 + np.hypot(np.abs(dx), np.abs(dy))))
     f.bmin = P.min(0) - m; f.bmax = P.max(0) + m
     return f
+
+
+def modulate(field, fn):
+    """Raise (fn>0) or cut (fn<0) the surface of a sweep_field by fn(u, phi) metres: ribs, growth lines, flutes,
+    any relief that depends on where along the sweep and where round the section. Keeps .bmin/.bmax/.coords
+    (bounds widen by the largest displacement sampled). Displacement shifts the level set; it is exact for
+    small fn relative to the section size."""
+    def g(Q):
+        u, ph = field.coords(Q)
+        return field(Q) - np.asarray(fn(u, ph), float)
+    g.coords = field.coords
+    def ev(Q):
+        d, u, ph = field.eval(Q)
+        return d - np.asarray(fn(u, ph), float), u, ph
+    g.eval = ev
+    g.length = field.length
+    uu = np.linspace(0, 1, 200); pp = np.linspace(-np.pi, np.pi, 64)
+    m = float(np.max(np.abs(fn(*[x.ravel() for x in np.meshgrid(uu, pp)]))))
+    g.bmin = field.bmin - m; g.bmax = field.bmax + m
+    return g
+
+
+def film_tint(normals, view, base=(0.9, 0.88, 0.85), depth=1.0, gain=0.22, phase=(0.0, 0.33, 0.67)):
+    """Angle-dependent interference colour (thin-film look): the tint cycles with 1-|n.view| through the three
+    channels at the given phases. normals (N,3), view: unit vector from surface to eye, or (N,3) per point.
+    Returns (N,3) albedo. Baked for one view: a renderer with no view-dependent material needs this."""
+    nrm = np.asarray(normals, float); v = np.asarray(view, float)
+    v = v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+    c = 1.0 - np.abs((nrm * v).sum(-1))
+    ph = np.asarray(phase, float)
+    tint = 0.5 + 0.5 * np.cos(2 * np.pi * (depth * c[:, None] + ph[None]))
+    return np.clip(np.asarray(base, float)[None] * (1 - gain) + gain * tint * 1.2 * np.asarray(base, float)[None] + gain * 0.1, 0, 1)
 
 
 def _smin(a, b, k):

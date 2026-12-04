@@ -1754,3 +1754,9 @@ Naming rule adopted: renders now hashed and parked under renders/tree_p<N>_<hash
 - docs/mark1_sheet.png shows the four u-theta cases with the asked box drawn, so the numbers can be checked by eye.
 - The caller needs per-point (u, theta) and colour. Until the renderer emits a (u, theta) buffer there is no CLI; the
   entry point is the Python API, and the same numbers would come from a render the moment that channel exists.
+
+
+## spiral solid test (bike agent, 13:18): closed solid swept along a log-spiral, grown section, ribs, hollow open end
+scenes/spiral_solid.py (not named after a core module), render scenes/renders/spiral_p5_40d9d6d4.png (render2, EXPO 1.35, judged by eye, NOT scored: no reference).
+Extended core41 (no fork): `sweep_field(..., pieces=, overlap=)` union of overlapping runs so a path that passes near itself (coil turns) is a valid solid; the field now also carries `.coords(P)->(u,phi)`, `.eval(P)->(d,u,phi)`, `.length`. New `modulate(field, fn(u,phi))` (ribs/flutes/growth lines by position on the sweep) and `film_tint(normals, view, ...)` (view-baked interference tint). Frame check: `_frames` on a 3-turn rising spiral stays orthonormal and keeps B within 0.04 of the up axis, no flip.
+Used existing: core14/core8 smooth max, core12.mesh_extract. Trap found: round_cut and plane tests are half-spaces and cut every turn of a coil, so ends/septa of a swept solid are cut by the sweep parameter u (a wedge), not a plane.
