@@ -1540,6 +1540,12 @@ Approach: scalar field u on the mesh (heat-method geodesic distance from sources
 `by`: any per-point numbers or a Rule (ranked, so scale is irrelevant). `zone` 0..1 steers variants by `by` (1 = strict zones, 0 = ignore). `mix` 0..1 spatial anti-clustering (assigned in random order, avoiding excess of a variant among nearest neighbours; shares kept on target by a deficit term).
 Report states what was PRODUCED: counts/shares vs wanted (FAIL beyond tol), same-variant neighbour pairs vs the random expectation (FAIL above cluster_limit when mix>0), largest single-variant patch. 22k points in about 0.5 s.
 Measured: weights 60/30/10 -> 60/30/10, clustering 0.78x random; zone=0.5 by x gives 1.58x (FAIL, zones are clustered by design); zone=1, mix=0 -> clean strips.
+
+## engine tree_v1 vs scored tree5, same renderer (bike agent, 13:04)
+scenes/engine_tree.py (my conversion; engine untouched) realises engine/programs/tree_v1.json with engine.realize(g,'full', prog['realize']) and renders it through scripts/mesh_scene.py CLAY=1 W=1500 H=1007 SS=1, view three4, with tree5's own lights, CLAY_KW, LIGHT, VIEWS, colours, materials and SPACING (dumped read-only by scenes/_tree5_settings.py). Conversion: tris -> one mesh per tag, instances baked per matrix, long triangles bisected only so the vertex-splat renderer has vertices (geometry unchanged). Reference tree_reference-c4490de3.png, scorer score1 v1.4 #16b355bb, --trim --margin 0.05, raw renders only.
+- scored scene (tree5 via scenes/leaf_order.py LEAVES=scatter): _lf_scatter_three4.png 60.9 (sil 42.6 edge 84.1 color 41.4 fine 69.2 layout 74.8), void 8.4%, largest gap 1.4%
+- engine tree_v1: _eng_tree_three4.png 58.2 (sil 36.5 edge 83.6 color 48.6 fine 67.3 layout 63.4), void 14.1%, largest gap 1.4% (reference void 16.6%, largest 3.0%). Denser twig sampling (TWIGD=0.04, _eng_tree_d_three4.png) 56.0.
+Differences that explain it: the engine crown spreads wider than tree5's fixed camera frame (its right side touches the image edge, hurting sil and layout); its trunk is a short plain cylinder on a flat base with no flare, cords, roots or bark relief; no colour rules or tint (colour is uniform per tag, which helps its colour score); 13.9k small leaves vs tree5's 34k. Engine program not tuned.
 ## pass 20 (agent: advanced buildings) - rigid window grid, and a repo rule for every agent
 
 1. Rigid grid. Per-instance variation of opening width and height destroyed the facade grid and made the openings read as noise. A real facade keeps one floor height and one bay width across a whole block and varies what fills each cell. adv1.windows takes group/pier as the cell-fill variation and no per-instance size jitter; the scene calls it with group=3+(k%2), pier=1, stagger=0, no vary_w/vary_h. Cut depth 2.6 with the glazing sheet at inset 1.7: the cutter passes the glass plane so an opening shows the glass back instead of a lit stone dimple, and the reveal walls are the same stone as the wall.
@@ -1580,3 +1586,16 @@ the margin crop cutting the render itself.
   the bottom 12% of the silhouette, luminance above 0.35 in a mask whose tyres are below 0.25). Removing it takes the
   bike from 72.3 to 70.8, so 72.3 does NOT hold: the record is 70.8 under bike_ref#8cd4a03d and score1 v1.5
   #c2baac13. Both numbers are on record here because the yardstick must be stable and honest, not just stable.
+
+## pass 27 (13:06 PST): tree swapped onto the engine's tree_v2 skeleton, read-only
+_t27_three4.png 57.2 (sil 39.0, edge 77.3, color 39.7, fine 69.2, layout 68.4), score1 v1.5 #9e225fa4, raw, --margin 0.05 --pockets.
+Rendered through scenes/engine_tree.py (PROGRAM=engine/programs/tree_v2.json): engine graph untouched, tree5's
+camera/lights/clay/colours. tree_v2 already binds clumps to twigs by order (Distribute along twig where strahler<=1,
+density by crown field, spacing 0.35), so the leaf-binding rule now lives in the engine's program.
+Porosity (v1.5, reference-free): 9.5% hole fraction, 51 holes, largest 1.25%, dominant share 15.9% - many small gaps,
+no dominant gap, but still under the 15-20% target band. v1.5 claims no reference figure, so cross-scorer
+comparison to the old 11.5% mask reading is closed.
+Gaps: twig tubes render as dotted chains (thin triangles bisected for the splat renderer; needs finer twig sampling
+or thicker twigs); leaves read as specks at twig tips rather than clusters; crown bottom band (band 20) far too
+narrow, 0.47 vs ref 1.35 - the silhouette lacks the low skirt. My leaf/variation work (vary1 wiring, leaf size vs
+gap size, rim cleanup) continues on this skeleton next pass.
