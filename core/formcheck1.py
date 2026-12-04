@@ -24,6 +24,7 @@ the same per-edge angle is returned here for every edge, then edges above the th
 chains and short chains (noise from mesh dimpling) are dropped. test_formcheck1.py checks the per-edge angle
 against the original function by executing its source.
 """
+import os
 import numpy as np
 from scipy import sparse
 from scipy.sparse.csgraph import connected_components
@@ -1104,8 +1105,11 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         x, y = (i % 3) * cell, (i // 3) * cell + 40
         # DITHER before quantising: a shallow gradient (a back panel at 26 levels) bands into visible stripes at 8 bits,
         # and the stripes are the picture's, not the model's. Half a grey level of deterministic noise removes them.
-        _rng = np.random.default_rng(12345)
-        im = np.clip(imgs[v] * 255.0 + (_rng.random(imgs[v].shape) - 0.5), 0, 255).astype(np.uint8)
+        if os.environ.get('DITHER', '1') == '0':
+            im = (imgs[v] * 255).astype(np.uint8)
+        else:
+            _rng = np.random.default_rng(12345)
+            im = np.clip(imgs[v] * 255.0 + (_rng.random(imgs[v].shape) - 0.5), 0, 255).astype(np.uint8)
         cellim = Image.fromarray(im)
         cd = ImageDraw.Draw(cellim)
         if v in ('front', 'left', 'back', 'right'):
