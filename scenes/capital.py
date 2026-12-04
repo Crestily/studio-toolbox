@@ -80,6 +80,8 @@ def volutes():
     """ONE volute built on the +x axis (corner_deg 0), repeated four times about z by core.polar_fold, the general field-level radial array.
     phase = -45 deg puts the first copy on the 45 deg diagonal; no hand-rotated spines."""
     one = volute(0)
+    if not fold:
+        return one
     def f(P):
         return one(K.polar_fold(np.asarray(P, float), 'z', 4, phase=-np.pi / 4))
     R = ABACUS_W / 2 * 2 ** 0.5
@@ -104,7 +106,7 @@ def leaf_outline(m=100, thick=LEAF_THICK, cup=LEAF_CUP):
     return np.stack([x, np.concatenate([top, bot])], 1)
 
 
-def leaf(row):
+def leaf(row, fold=True):
     pts, w0, lobes, off = LEAF_ROWS[row]
     ctrl = np.array([[r, 0.0, z] for r, z in pts])
     def section(u):
@@ -113,6 +115,8 @@ def leaf(row):
         w = w0 * env * (1 + 0.16 * np.cos(2 * np.pi * lobes * u))                              # scalloped edge: `lobes` lobes along the rail
         return w, np.full(np.shape(u), LEAF_CUP), np.full(np.shape(u), 2.0)
     one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap='round', shape=leaf_outline())
+    if not fold:
+        return one
     def f(P):
         return one(K.polar_fold(np.asarray(P, float), 'z', 8, phase=-np.radians(off)))
     R = 0.75
@@ -147,3 +151,15 @@ if __name__ == '__main__':
     out = sys.argv[2] if len(sys.argv) > 2 else '/tmp/capital_h%g.npz' % (h * 1e3)
     np.savez(out, V=V, F=Fc)
     print(out, len(V), len(Fc), V.min(0), V.max(0))
+
+
+ENVELOPE = ((-0.525, -0.525, 0.0), (0.525, 0.525, 0.90))   # declared capital box: abacus half 0.525, base z 0, top z 0.90 (volute reach is inside the abacus corner)
+
+
+def envelope_check(V, h):
+    """Print the excess of the mesh bbox outside ENVELOPE in mm and in cells; returns the max excess in metres."""
+    lo, hi = np.array(ENVELOPE[0]), np.array(ENVELOPE[1])
+    ex = np.maximum(lo - V.min(0), 0).tolist() + np.maximum(V.max(0) - hi, 0).tolist()
+    worst = max(ex)
+    print('envelope excess (mm, cells): -x %.1f -y %.1f -z %.1f +x %.1f +y %.1f +z %.1f ; worst %.1f mm = %.2f cells at h %g' % (*[e * 1e3 for e in ex], worst * 1e3, worst / h, h))
+    return worst

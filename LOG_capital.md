@@ -43,3 +43,9 @@ RULE ADOPTED (Main 3:27): a fold count is reported with the closest approach in 
 - Fails at both cells, so it is not a cell artefact. Structure-only (p05) was closed at 3.5 mm; adding the two leaf fields to fillet_fuse broke closure. Cause not yet isolated (suspects: sweep_field sheet section with 10 mm thickness used as a distance field, polar_fold of a sheet at the +-x seam, lower leaf base at z=0.02 with 10 mm under the base z).
 - Leaf bbox z reaches -0.010, below the column base: a placement bug to fix.
 - Capability gap to confirm: no sheet primitive with a true thin-shell distance; sheet1 produces point/quads meshes (open, "not for bool1"), not a field. Leaves may need a field from a shell, not a swept crescent.
+
+## p06 isolation (numbers only, h 4.5 mm, lower row)
+- ONE leaf, no fold, fillet_fuse alone: 17,025 verts, 34,284 faces, boundary 4, non-manifold 6 (nearly closed; defects at r 0.455-0.507, z 0.023-0.160, i.e. near the leaf base, not on an axis). So the swept 10 mm crescent is almost a valid solid.
+- Same leaf with polar_fold x8: boundary 0, non-manifold 668. The fold removes the boundary edges but creates non-manifold ones: neighbouring leaves touch (half width 0.155 x2 = 0.31 against 0.39 chord at r 0.5). Fold cutting at the seam is ruled out (no boundary on radial lines). Whole-build p06's 234 boundary edges were therefore from the fuse of rows/other masses, location not yet measured.
+- The earlier -0.010 z: single leaf min z -0.010, a rail/section placement issue. scenes/capital.py now has ENVELOPE and envelope_check(V, h) printing excess in mm and cells.
+- Not yet asked: offset1 state from the form agent (Main says it is being built; I did not write a sheet primitive).
