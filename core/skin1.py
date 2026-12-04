@@ -189,13 +189,12 @@ class Network:
             if name in out:
                 return out[name]
             b = by[name]
+            ax, deg = self._pose.get(name, (None, 0.0))
+            R = np.eye(4) if ax is None else _rot_about(np.asarray(b.ctrl[0], float), ax, deg)
             if b.parent is None or depth > 64:
-                Mx = np.eye(4)
+                Mx = R                      # a root bone's own rotation counts: a rig can be tilted as a whole
             else:
-                p = get(b.parent, depth + 1)
-                ax, deg = self._pose.get(name, (None, 0.0))
-                R = np.eye(4) if ax is None else _rot_about(np.asarray(b.ctrl[0], float), ax, deg)
-                Mx = p @ R
+                Mx = get(b.parent, depth + 1) @ R
             out[name] = Mx
             return Mx
         for b in self.bones0:

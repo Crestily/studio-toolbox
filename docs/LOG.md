@@ -2496,3 +2496,28 @@ The tower flow: bool1.subtract cuts one opening -> face_array gives the placemen
   varies with the parameter. The angular rule is valid only for a radially scaled circle.
 
 ## 15:08 - chair exam, TIMBER pass 2 (3881f7eb): see docs/LOG_chair.md. formcheck self-intersection test corrected (false FAIL on a sphere).
+
+### A rig needs the transform, not just the bone - and skin1 had it, minus the root
+
+**The gap, stated so it goes in the toolbox:** a part attached to a bone has to be able to follow that bone through a
+pose, which means the rig must hand back THE TRANSFORM A BONE WAS GIVEN, not only the bone's posed geometry. Anything
+else leaves every rig a pile of parts that happens to line up in one pose.
+
+**skin1 already has it.** `Network.transforms()` returns a world 4x4 per bone for the current pose, composed down the
+parent chain, and it agrees with the built geometry to 0.000000 m (checked: a child bone posed 40 degrees about x, the
+hand tip by transform and by built control point are the same point). So this is not a missing capability; it is an
+undocumented one, and the earlier claim in this LOG that "nothing hands back the transform" was wrong. The eagle is the
+first caller: `scenes/eagle_wing.py` carries the ten primaries with `transforms()['handR']`, so the row follows whatever
+the hand bone is given rather than being rebuilt for each pose.
+
+**What WAS broken: a root bone's pose was silently ignored.** `transforms()` returned before reading a bone's own
+rotation when the bone had no parent:
+
+    posed {'a': (x, 40 deg)} on a two-bone rig, hand tip:
+      before the fix   [0, 0.200, 0.000]   unrotated: the pose was accepted and dropped
+      after the fix    [0, 0.153, 0.129]   the rotation the pose asked for
+
+A rig could not be tilted as a whole, and nothing said so: the pose dictionary was accepted, the build ran, and the
+geometry came back unrotated. Fixed in `core/skin1.py` by reading the bone's own rotation before the parent branch, so a
+root bone's rotation counts and its children inherit it. Both cases now agree with the built geometry to 0.000000 m.
+This is the same class as everything else this week: a value accepted in one place and dropped in another, silently.

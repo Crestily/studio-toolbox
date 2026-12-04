@@ -156,7 +156,7 @@ def main():
         lay = []
         for (Vx, Fx) in (getattr(m, 'LAYERS', None) or []):
             Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
-            ox = sample_mesh_blue(Vx2, Fx2, dens)
+            ox = sample_mesh_blue(Vx2, Fx2, dens * 0.25)   # layers are thin sheets over a base that is already sampled
             if box:
                 kk = ((ox['P'] > lo - 0.004) & (ox['P'] < hi + 0.004)).all(1)
                 ox = dict(P=ox['P'][kk], N=ox['N'][kk])

@@ -15,7 +15,22 @@ sys.path[:0] = [os.path.join(ROOT, 'core'), ROOT, HERE]
 import eagle as E            # noqa: E402
 import eagle_nest as EN      # noqa: E402
 
-ROW = EN.LAYERS                                             # one mesh per blade, right side, far to near
+M = E.NET.transforms()                                      # the transform each bone was GIVEN, in world space
+
+
+def carry(meshes, bone):
+    """Attach a part to a bone: apply the transform that bone received, so a pose carries the part with it.
+    This is the general answer to a row built on one pose's bone and drawn in another - the row does not need to know
+    the pose, it needs the transform the bone was given, and Network.transforms() is where skin1 keeps it."""
+    Mx = M[bone]
+    out = []
+    for (Vv, Ff) in meshes:
+        V4 = np.c_[np.asarray(Vv, float), np.ones(len(Vv))] @ Mx.T
+        out.append((V4[:, :3], np.asarray(Ff, int)))
+    return out
+
+
+ROW = carry(EN.LAYERS, 'handR')                             # one mesh per blade, carried by the posed hand bone
 
 
 def mirror(meshes):
