@@ -1104,3 +1104,40 @@ BUT THE COUNT MOVED WITH IT: tips 895 -> 449. The spacing rule (fork_len / p) le
 of the parent and the total count fell by half, so the improvement is not yet attributable to the distribution
 alone. The next run must hold the count fixed - scale fork_len so the tip count returns to about 895 - and repeat,
 before this counts as evidence that the departure law filled the core.
+
+## The departure law as a construction, not a tuning
+
+n = rate * parent_length, forks at the QUANTILES of p's own CDF, h_i = F^-1((i+0.5)/n). The distribution
+decides only where; no change to a or b can move the count. The multiplicative version (fork interval / p) made
+the count emergent (tips 895 -> 449 when a went 0 -> 2), which is the defect this replaces.
+
+Two bugs found by instrumenting rather than by argument:
+1. A LATERAL INHERITED THE PARENT'S FORK COUNT. Four fork generations down, a new lineage demanded the fifth
+   quantile of its own density at birth and never forked again (measured: 0.4 forks per order-1 lineage where
+   the law declared 4). A lateral now starts travelled = 0, mass = 0, nf = 0.
+2. THE NORMALISING LENGTH IS ENDOGENOUS. The parent's length is not known when the forks are placed, and the
+   measured order-1 lineage length is 8.2 m against a declared 5.3 m, so h saturates at 1 and the density stops
+   producing forks beyond it. The count is exact only while the declared length is at or above the achieved one;
+   the honest form is a fixed point (measure, re-place, re-measure), which is what the iteration does.
+
+RADIAL, length-weighted, all at a = b = 2 unless named, 41.4 px/m, geometry unclamped:
+  control (no law)         inner 0.063  outer 0.509  ratio 0.12  peak 0.229  tips 897
+  rate 0.40 / m            inner 0.213  outer 0.584  ratio 0.37  peak 0.235  tips 274
+  rate 0.80 / m            inner 0.094  outer 0.758  ratio 0.12  peak 0.321  tips 485
+  rate 1.60 / m            inner 0.036  outer 0.762  ratio 0.05  peak 0.275  tips 943
+  a 1.5 b 1.0 rate 0.60    inner 0.165  outer 0.657  ratio 0.25  peak 0.289  tips 355
+  a 1.0 b 2.0 rate 0.80    inner 0.047  outer 0.663  ratio 0.07  peak 0.184  tips 524
+  Targets: ratio at least 0.25, peak bin at most 0.20.
+  The core fills (0.063 -> 0.213 at rate 0.40) and the peak bin is above target at every setting tried.
+  The count and the core move together because the rate sets both, which is the next thing to separate.
+
+## No geometric minimum radius; what is sub-pixel instead
+
+The r_min clamp is gone. The geometry keeps its declared radii; the renderer draws a sub-pixel branch as a 1 px
+line and the header reports the thinness. At 41.4 px/m, a = b = 2, rate 0.40:
+  total branch length under 1 px: 0.767
+  order 1 median r 0.0077 m -> 1 px at 65.0 px/m, 0.586 of length sub-pixel
+  order 2 median r 0.0101 m -> 1 px at 49.3 px/m, 0.172
+  order 3 median r 0.0517 m -> 1 px at  9.7 px/m, 0.010
+  order 4 median r 0.4576 m -> 1 px at  1.1 px/m, 0.000
+The npz now carries V, F and R (per-vertex radius, -1 on the ground plane) for the renderer's report.

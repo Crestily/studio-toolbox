@@ -26,7 +26,9 @@ them at growth time.
 
 Run the self-test:  python3 -m engine.branch1
 """
+import math, os as _os
 import numpy as np
+_DEPDBG = bool(_os.environ.get('DEBUG_DEP'))
 from scipy.spatial import cKDTree
 
 # ------------------------------------------------------------------------------------------ spatial attraction
@@ -1017,7 +1019,7 @@ def _selftest():
 if __name__ == '__main__':
     _selftest()
 
-def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, trop_sd=0.0, trop_sd_order=0.0, droop=0.0, droop_order=0.0, dep_a=0.0, dep_b=0.0, dep_scale=0.0, golden=137.507764, apical=0.75,
+def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, trop_sd=0.0, trop_sd_order=0.0, droop=0.0, droop_order=0.0, dep_a=0.0, dep_b=0.0, dep_scale=0.0, dep_rate=1.0, dep_len_decay=0.30, dep_len=None, golden=137.507764, apical=0.75,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
@@ -1038,7 +1040,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
     for pos, d in seeds:
         d = _unit(np.asarray(d, float))
         P.append(np.asarray(pos, float)); par.append(-1); dirs.append(d); ORD.append(0); VIG.append(float(vigour0))
-        tips.append([len(P) - 1, d.copy(), float(vigour0), 0, 0.0, 0, 0, 0.0])
+        tips.append([len(P) - 1, d.copy(), float(vigour0), 0, 0.0, 0, 0, 0.0, 0.0])
     up_bias_tip = up_bias if up_bias_tip is None else float(up_bias_tip)
     A = None if points is None else np.asarray(points, float).reshape(-1, 3)
     kdA = None if A is None else cKDTree(A)
@@ -1057,7 +1059,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
                     t[2] *= 1.0 + attr_w * (float(((v @ d) > 0).mean()) - 0.5)
         nxt = []
         for t in tips:
-            i, d, vig, order, acc, fc, nf, travelled = t
+            i, d, vig, order, acc, fc, nf, travelled, cmass = t
             if vig < vigour_min:
                 continue
             out = np.array([P[i][0], P[i][1], 0.0])
@@ -1112,12 +1114,24 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
             # WHERE A LATERAL DEPARTS ALONG ITS PARENT IS A DECLARED DISTRIBUTION. Measured: order-1 laterals
             # left nothing below 0.3 of trunk height and 0.21 in the top tenth, which empties the crown core.
             # p(h) proportional to h^a (1-h)^b on the parent's normalised length.
+            # THE COUNT AND THE PLACEMENT ARE TWO INDEPENDENT DECLARED QUANTITIES, BY CONSTRUCTION.
+            # n = rate * parent_length is how many laterals a parent has; the forks sit at the QUANTILES of
+            # the density's own CDF, h_i = F^-1((i + 0.5) / n). The distribution then decides only WHERE they
+            # go and can never move the count, and no change to a or b can move it either. The previous version
+            # divided the fork interval by p(h), which made the count an emergent property of the distribution
+            # (measured: tips 895 -> 449 when a went 0 -> 2), the same conflation of two properties into one knob.
+            # The parent of a lateral is the segment since the last fork, so travelled and cmass reset there.
             _fl = fork_len * (internode_decay ** order)
             if dep_a > 0 and dep_scale > 0:
-                _h = min(0.999, max(0.001, travelled / float(dep_scale)))
-                _peak = (dep_a ** dep_a) * (dep_b ** dep_b) / max(1e-12, (dep_a + dep_b) ** (dep_a + dep_b))
-                _w = (_h ** dep_a) * ((1.0 - _h) ** dep_b) / max(1e-12, _peak)
-                _fl = _fl / max(0.20, _w)
+                _L = (float(dep_len[order]) if (dep_len is not None and order < len(dep_len)
+                                               and dep_len[order] > 0) else
+                      float(dep_scale) * (float(dep_len_decay) ** order))
+                _n = max(1.0, float(dep_rate) * _L)
+                _B = math.exp(math.lgamma(dep_a + 1.0) + math.lgamma(dep_b + 1.0)
+                              - math.lgamma(dep_a + dep_b + 2.0))
+                _h = min(0.9995, max(0.0005, travelled / _L))
+                cmass += ((_h ** dep_a) * ((1.0 - _h) ** dep_b) / _B) * (adv / _L)
+                _fl = 0.0 if cmass >= (nf + 0.5) / _n else 1e9
             if (acc >= _fl and order < max_order and nf < forks_per_tip
                     and len(P) + 2 < max_nodes):
                 axis = np.cross(d, np.array([0.0, 0.0, 1.0]))
@@ -1140,15 +1154,21 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
                 # way along the parent's own extension, so the parent always claims some length before any child
                 # exists, and that fraction is what sets how much length a lineage can take before it has to hand
                 # some over. Declared, not inferred: if the radial peak lands too early the fraction is too large.
-                for dd, vv, oo, back in ((d, vig * apical, order, 1.0),
-                                         (dl, vig * lateral_share * (order_decay ** order), order + 1,
-                                          lateral_at)):
+                # THE APICAL CONTINUES THE SAME PARENT LINEAGE, so it keeps the travelled distance and the
+                # accumulated density mass; only the lateral starts a fresh parent of its own.
+                # A LATERAL STARTS ITS OWN LINEAGE: travelled, density mass and fork count all begin at zero,
+                # because the quantiles are taken on ITS parent's length, not on the stem's. Inheriting nf made a
+                # lateral four fork-generations down demand the fifth quantile of its own density at birth and
+                # never fork again (measured: 0.4 forks per order-1 lineage where the law declared 4).
+                for dd, vv, oo, back, _tr, _cm, _nf in ((d, vig * apical, order, 1.0, travelled + adv, cmass, nf + 1),
+                                                        (dl, vig * lateral_share * (order_decay ** order), order + 1,
+                                                         lateral_at, 0.0, 0.0, 0)):
                     P.append(P[i] + dd * adv + d * (adv * (back - 1.0) if back < 1.0 else 0.0))
                     par.append(i); dirs.append(dd); ORD.append(oo); VIG.append(float(vv))
-                    nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1, nf + 1, 0.0])
+                    nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1, _nf, _tr, _cm])
                 continue
             P.append(P[i] + d * adv); par.append(i); dirs.append(d); ORD.append(order); VIG.append(float(vig))
-            nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc, nf, travelled + adv])
+            nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc, nf, travelled + adv, cmass])
         tips = nxt
     return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float),
                 order=np.array(ORD, int), vigour=np.array(VIG, float))

@@ -272,7 +272,7 @@ def build(verbose=True):
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     if _MODE_TIPS:
         _runT = B.grow_tips(seedsA, step=float(os.environ.get('TIP_STEP', '0.15')),
-                            fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '26')), angle_order=float(os.environ.get('TIP_ANGLE_ORDER', '6.0')), angle_sd=float(os.environ.get('TIP_ANGLE_SD', '5.0')), angle_sd_order=float(os.environ.get('TIP_ANGLE_SD_ORDER', '0.6')), trop_sd=float(os.environ.get('TIP_TROP_SD', '0.25')), trop_sd_order=float(os.environ.get('TIP_TROP_SD_ORDER', '0.8')), droop=float(os.environ.get('TIP_DROOP', '0.8')), droop_order=float(os.environ.get('TIP_DROOP_ORDER', '1.2')), dep_a=float(os.environ.get('TIP_DEP_A', '0.0')), dep_b=float(os.environ.get('TIP_DEP_B', '0.0')), dep_scale=float(os.environ.get('TIP_DEP_SCALE', '10.85')),
+                            fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '26')), angle_order=float(os.environ.get('TIP_ANGLE_ORDER', '6.0')), angle_sd=float(os.environ.get('TIP_ANGLE_SD', '5.0')), angle_sd_order=float(os.environ.get('TIP_ANGLE_SD_ORDER', '0.6')), trop_sd=float(os.environ.get('TIP_TROP_SD', '0.25')), trop_sd_order=float(os.environ.get('TIP_TROP_SD_ORDER', '0.8')), droop=float(os.environ.get('TIP_DROOP', '0.8')), droop_order=float(os.environ.get('TIP_DROOP_ORDER', '1.2')), dep_a=float(os.environ.get('TIP_DEP_A', '0.0')), dep_b=float(os.environ.get('TIP_DEP_B', '0.0')), dep_scale=float(os.environ.get('TIP_DEP_SCALE', '10.85')), dep_rate=float(os.environ.get('TIP_DEP_RATE', '1.0')), dep_len=([float(v) for v in os.environ['TIP_DEP_L'].split(',')] if os.environ.get('TIP_DEP_L') else None),
                             apical=float(os.environ.get('TIP_APICAL', '0.78')),
                             lateral_share=float(os.environ.get('TIP_SHARE', '0.62')),
                             order_decay=0.80, competition_k=float(os.environ.get('TIP_K', '0.05')),
@@ -501,18 +501,38 @@ def build(verbose=True):
     net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine'))
     if STEM_END_RATIO < 0.999:
         net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER)
-    # A DECLARED MINIMUM VISIBLE RADIUS. Measured: 896 of 897 branches had a tip radius below 6 mm, and at 41 px
-    # per metre a 4 mm twig is 0.16 px wide, so it drew as a row of sample points - the dotted line in p60. The
-    # minimum is a declared render constant, not an emergent one.
-    # r_min IS DERIVED, NOT CHOSEN: r_min = target_px / (2 * px_per_metre). A 6 mm radius chosen first was
-    # 0.50 px at 41.4 px/m and still dotted, which is a guess dressed as a declaration. Both numbers print.
+    # NO GEOMETRIC MINIMUM RADIUS. A clamp changes the object to make a picture: at 41.4 px/m a 6 mm twig is
+    # 0.49 px, and raising the radius to 12.1 mm to reach one pixel rewrote the radius profile that every other
+    # measurement in this log is about. The geometry keeps its declared radii; the renderer draws a sub-pixel
+    # branch as a 1 px line and the header reports how much of the tree is sub-pixel instead of hiding it.
+    # The honest replacement for r_min, per order: the px/m at which that order's median radius reaches 1 px,
+    # and the share of total branch length thinner than 1 px at the declared scale.
     _pxm = float(os.environ.get('PX_PER_M', '41.4'))
-    _tpx = float(os.environ.get('MIN_VIS_TARGET_PX', '1.0'))
-    _minr = float(os.environ.get('MIN_VIS_R', str(_tpx / (2.0 * _pxm))))
-    print('  minimum visible radius %.4f m = %.2f px at %.1f px/m (target %.2f px)' % (
-        _minr, _minr * 2.0 * _pxm, _pxm, _tpx))
-    if _minr > 0:
-        net.r = np.maximum(net.r, _minr)
+    _par = np.asarray(net.parent)
+    _seg = np.zeros(len(net.P))
+    _m = _par >= 0
+    _seg[_m] = np.linalg.norm(net.P[_m] - net.P[_par[_m]], axis=1)
+    _ordv = None
+    if hasattr(net, 'order'):
+        _ordv = np.zeros(len(net.P), int)
+        for _b, _br in enumerate(net.branches):
+            _ordv[list(_br['path'])] = int(net.order[_b])
+    _tot = float(_seg.sum())
+    _thin = float(_seg[net.r * 2.0 * _pxm < 1.0].sum()) / max(1e-9, _tot)
+    print('  sub-pixel: %.3f of total branch length is under 1 px at %.1f px/m (geometry unclamped)' % (
+        _thin, _pxm))
+    if _ordv is not None:
+        _rows = []
+        for _o in sorted(set(_ordv.tolist())):
+            _msk = _ordv == _o
+            if not _msk.any():
+                continue
+            _rm = float(np.median(net.r[_msk]))
+            _rows.append('order %d median r %.4f m -> 1 px at %.1f px/m, %.3f of length sub-pixel' % (
+                _o, _rm, 1.0 / max(1e-9, 2.0 * _rm), float(_seg[_msk & (net.r * 2.0 * _pxm < 1.0)].sum())
+                / max(1e-9, _tot)))
+        for _r in _rows:
+            print('  ' + _r)
     _ln = int(globals().get('_LEADER_N', 0))
     if _ln:
         _sb = [b for b in range(len(net.branches)) if net.system[net.branches[b]['start']] == 'stem']
@@ -672,11 +692,23 @@ def surfaces(net, verbose=True):
         MESHES['ground'] = (np.asarray(_V, float), np.asarray(_F, int))
         print('ground plane at z %.3f m, radius %.1f m' % (_zg, _rr))
     if _os.environ.get('BRANCH1_NPZ'):
-        Vs, Fs, off = [], [], 0
+        # PER-VERTEX RADIUS. A per-triangle width is meaningless on a tube: every facet is a sub-pixel strip
+        # whether the tube is 1 px or 5 px wide, so the only honest pixel measure comes from the declared radius.
+        # Each vertex is assigned the radius of its own station, found as the nearest node of the branch network.
+        from scipy.spatial import cKDTree as _KD
+        Vs, Fs, Rs, off = [], [], [], 0
+        _kd = _KD(np.asarray(net.P, float))
         for k, (V, F) in MESHES.items():
             Vs.append(V); Fs.append(np.asarray(F) + off); off += len(V)
-        np.savez(_os.environ['BRANCH1_NPZ'], V=np.vstack(Vs), F=np.vstack(Fs))
-        print('wrote %s: %d verts %d tris' % (_os.environ['BRANCH1_NPZ'], off, sum(len(f) for f in Fs)))
+            if k == 'ground':
+                Rs.append(np.full(len(V), -1.0))
+            else:
+                _, _ni = _kd.query(np.asarray(V, float), k=1)
+                Rs.append(np.asarray(net.r, float)[_ni])
+        R = np.concatenate(Rs)
+        np.savez(_os.environ['BRANCH1_NPZ'], V=np.vstack(Vs), F=np.vstack(Fs), R=R)
+        print('wrote %s: %d verts %d tris, R %.4f-%.4f m' % (
+            _os.environ['BRANCH1_NPZ'], off, sum(len(f) for f in Fs), R[R > 0].min(), R.max()))
     if verbose:
         for k, (V, F) in MESHES.items():
             print('  %-10s %7d verts %7d tris' % (k, len(V), len(F)))
