@@ -1,0 +1,22 @@
+"""A/B projected vs surface-area sampling on a saved mesh npz (<name>_V/<name>_F pairs). usage: projected_ab_npz.py file.npz proj|area W H [budget] [save.png]"""
+import sys, os, numpy as np
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [ROOT + '/core']
+import shade1
+z = np.load(sys.argv[1]); names = sorted({k[:-2] for k in z.files if k.endswith('_V')})
+parts = []
+for nm in names:
+    V = z[nm + '_V'].astype(float); F = z[nm + '_F'].astype(np.int64)
+    n = np.zeros_like(V); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    for k in range(3): np.add.at(n, F[:, k], fn)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    parts.append(dict(verts=V, normals=n, colors=(0.72, 0.72, 0.72), faces=F))
+allv = np.concatenate([p['verts'] for p in parts]); lo, hi = allv.min(0), allv.max(0); c = (lo + hi) / 2; ext = float((hi - lo).max())
+cam = dict(pos=tuple(c + np.array([0.9, -1.6, 0.35]) * ext * 1.15), target=tuple(c), fov=30)
+shade1.PROJECTED_SAMPLING = sys.argv[2] == 'proj'
+W, H = int(sys.argv[3]), int(sys.argv[4]); B = int(float(sys.argv[5])) if len(sys.argv) > 5 else 1_500_000
+print('parts', names, [len(p['verts']) for p in parts], 'extent', ext)
+lin, hit = shade1.render_parts(parts, cam, W, H, ss=1, point_budget=B, report=True, max_relax=1e9, return_linear=True, bloom=0.0,
+    lights=[dict(dir=(0.55, -0.45, 0.8), color=(1, 1, 1), intensity=2.0, shadow=False)])
+if len(sys.argv) > 6:
+    from PIL import Image
+    Image.fromarray((shade1.tonemap(lin, 0.63) * 255).astype(np.uint8)).save(sys.argv[6])
