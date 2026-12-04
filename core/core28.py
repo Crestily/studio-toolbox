@@ -88,3 +88,37 @@ def frame(bbox, aspect=1.5, fov=34.0, azimuth=50.0, elevation=8.0, margin=1.08):
     az, el = np.radians(azimuth), np.radians(elevation)
     pos = c + dist * np.array([np.sin(az) * np.cos(el), np.cos(az) * np.cos(el), np.sin(el)])
     return dict(pos=tuple(pos), target=tuple(c), fov=fov)
+
+
+def plane(P, z=0.0, radius=14.0, thick=0.03, undulate=0.0, scale=2.5):
+    """A flat disc as a field: top surface at z (with optional gentle undulation), thickness `thick`."""
+    P = np.asarray(P, float)
+    zz = z + undulate * (np.sin(P[:, 0] / scale) * np.sin(P[:, 1] / (scale * 1.3)) + 0.5 * np.sin(P[:, 0] / (scale * 0.37) + P[:, 1] / scale))
+    d_side = np.hypot(P[:, 0], P[:, 1]) - radius
+    d_z = np.maximum(P[:, 2] - zz, zz - thick - P[:, 2])
+    return np.maximum(d_z, d_side)
+
+
+def speckle(V, scale=0.35, seed=0.0):
+    """Cheap multi-frequency value in 0..1 from position, for colour variation."""
+    a = np.sin(V[:, 0] / scale + seed) * np.sin(V[:, 1] / scale * 1.3 - seed) + 0.6 * np.sin(V[:, 0] / (scale * 0.31) + V[:, 2] * 3.0) * np.sin(V[:, 1] / (scale * 0.27))
+    return np.clip(0.5 + 0.35 * a, 0, 1)
+
+
+def shade_rule(light_dir, lo, hi, base=None, tone=None, strength=0.6, soft=2.0, res=700, bias=0.35):
+    """A paint-rule function: optional base colour variation (tone(V) -> 0..1 between two colours), then
+    multiplied by visibility from the light. The light depth buffer is built once from all vertices."""
+    from core25 import shadow_visibility
+    cache = {}
+    def fn(V, N, C, mask):
+        C = C.copy(); idx = np.where(mask)[0]
+        key = (len(V), float(V[:1000].sum()))
+        if key not in cache:
+            cache[key] = shadow_visibility(V, N, lo, hi, light_dir, res=res, spacing=0.02, soft=soft, strength=1.0, bias=bias)
+        vis = cache[key][idx]
+        col = C[idx]
+        if base is not None:
+            t = tone(V[idx])[:, None]; col = np.array(base[0])[None] * (1 - t) + np.array(base[1])[None] * t
+        sh = 1.0 - strength * (1.0 - vis)
+        C[idx] = col * sh[:, None]; return C
+    return fn
