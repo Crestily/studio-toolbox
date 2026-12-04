@@ -1359,6 +1359,7 @@ is left open, so no facade runs its fins the whole way across.
 - 20,163 connected branches (828 field + 19,335 tubed), 10 generations.
 - Honest gaps: the two low limbs on the left are still bare snakes - their tips sit below the lowest leaf tier; leaves too dark/yellow-poor vs the reference (colour 0.44); bright sunlit tones nearly absent (tone2 area 0.04); silhouette still 0.62 IoU.
 
+<<<<<<< HEAD
 ## score1 (12:35 PST): scoring tool, core/score1.py + scripts/score.py (numpy + PIL only, 0.4 s per pair)
 Use it instead of judging by eye. Reference is the yardstick only; nothing is copied from it.
   python scripts/score.py PAIR.png --margin 0.05          # side-by-side, reference LEFT, ours RIGHT (--split tb for top/bottom)
@@ -1391,3 +1392,25 @@ Scored the pair with scripts/score.py: 49.0 -> 51.6 -> 52.5 -> 55.1.
   which composites as a layer over the opaque pass, so it painted the braces out; and once the backing was opaque
   it sat at 0.30 m inside the face, inside the braces' own depth, so it swallowed them in the depth test. The
   backing is now an opaque dark wall 1.7 m behind the face and the braces stand clear in front of it.
+## 12:40 Dec 4 - shade1 render-look module (render agent)
+- core/shade1.py: soft-shadow material renderer on the shared splat pipeline (imports core16.splat_buffers,
+  does not touch core16). Adds, against core16.soft_render:
+  * real cast shadows: one orthographic depth map per shadowed light, 9-tap PCF penumbra (shadow_soft),
+    slope-scaled bias. L points TOWARD the light; the map keeps the LARGEST depth per texel.
+  * screen-space AO: world-space spiral taps reprojected into the depth buffer (ao, ao_radius, ao_samples).
+  * material channels per vertex: albedo (colors), rough, metal, emissive, opacity. Metals tint highlights
+    and reflect the sky/ground hemisphere; emissive adds light and blooms (bloom).
+  * depth-tested transparency: glass splats tested against the opaque depth buffer and composited
+    back-to-front in up to glass_layers layers - the old layers= compositing had no depth test and painted
+    panes over bars/fins standing in front of them. Fresnel lifts alpha at grazing angles.
+  * light setup: list of dict(dir, color, intensity, shadow) + sky/ground hemisphere, filmic tonemap + gamma.
+- scripts/render2.py: CLI. python3 scripts/render2.py scenes/foo.py out_prefix [W H] [--ss N] [--old].
+  Scene exposes PARTS = [dict(verts, normals, colors, rough=, metal=, emissive=, opacity=, spacing=)],
+  CAM = dict(pos, target, fov), optional LIGHTS, ENV = dict(sky=, ground=), EXPOSURE.
+  Writes out_prefix_new.png and out_prefix_cmp.png (old left, new right) unless --old.
+- scenes/shade1_demo.py: numbers-only proof scene (slab, pedestal, metal ball, columns, overhang,
+  glass wall with bars in front, emissive strip). Renders in ~10 s at 1000x640 ss=2 on this box.
+  Proof sheet: shade1_cmp.png at repo root.
+- Known gaps: gamma-corrected output is brighter than core16 (retune exposure, default 0.85-1.0);
+  silhouette scalloping comes from the shared splat radius rule, unchanged; shadows are directional-only,
+  no glass attenuation of light; AO is single-view screen space; glass has no refraction, 2 layers max.

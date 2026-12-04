@@ -1,0 +1,317 @@
+"""core/shade1.py: material renderer with soft shadows, ambient occlusion and depth-correct glass.
+
+A better-look pass over the shared splat pipeline (core16.splat_buffers does the rasterising).
+General: any sampled surface = point cloud + normals + per-vertex colour. Numbers only, no object names.
+
+What this adds over core16.soft_render:
+  1. real shadows between parts: an orthographic depth map per shadowed light, sampled with
+     percentage-closer filtering, so a slab shades what stands under it with a soft penumbra.
+  2. ambient occlusion from world-space sample taps against the depth buffer (screen-space AO):
+     contact darkening in corners and under parts, instead of a single-scale depth blur.
+  3. material channels: per-vertex albedo (the colour array), roughness, metalness, emissive and
+     opacity. Metals tint their highlights and lose diffuse; emissive adds light and blooms.
+  4. depth-tested transparency: glass splats are tested against the opaque depth buffer and
+     composited back to front in up to K layers, so a pane no longer paints over bars, fins or
+     mullions standing in front of it (the old `layers=` compositing had no depth test).
+  5. light setup: any number of directional lights with direction, colour, intensity and a
+     shadow flag, plus a sky/ground hemisphere. Filmic tonemap + gamma on top.
+
+render(verts, normals, colors, cam, W, H, ...) -> HxWx3 float in [0,1]
+render_parts(parts, cam, W, H, ...)           -> same; parts = list of dicts (see below)
+"""
+
+import numpy as np
+from scipy import ndimage
+from core16 import splat_buffers
+
+
+def _n(x):
+    x = np.asarray(x, float)
+    return x / max(np.linalg.norm(x), 1e-12)
+
+
+def _per(v, n, ch=1):
+    a = np.asarray(v, np.float32)
+    shape = (n,) + (() if ch == 1 else (ch,))
+    if a.ndim == 0:
+        return np.full(shape, a, np.float32)
+    return a.reshape(shape) if len(a.reshape(-1, ch) if ch > 1 else a) == n else np.broadcast_to(a, shape).copy()
+
+
+def _project(P, pos, fw, rt, up, sc, Wf, Hf):
+    """World points -> splat pixel coords and camera depth (same convention as core16.splat_buffers)."""
+    v = P - pos
+    zc = v @ fw
+    px = (v @ rt) / np.maximum(zc, 1e-9) / sc * Hf + Wf / 2 - 0.5
+    py = Hf / 2 - 0.5 - (v @ up) / np.maximum(zc, 1e-9) / sc * Hf
+    return px, py, zc
+
+
+def _splat_min(px, py, zz, rv, Hf, Wf, zcap=None, budget=2_000_000):
+    """Nearest-depth round splats with per-point pixel radius rv, chunked like core16.splat_buffers,
+    optional per-pixel depth cap (glass behind opaque is dropped). Returns zbuf, vid (index into the
+    input arrays, -1 where empty)."""
+    zb = np.full(Hf * Wf, np.inf)
+    vid = np.full(Hf * Wf, -1, np.int64)
+    cap = np.full(Hf * Wf, np.inf) if zcap is None else zcap.ravel()
+    pxi = np.round(px).astype(np.int64); pyi = np.round(py).astype(np.int64)
+    for rr in np.unique(rv):
+        g = np.nonzero(rv == rr)[0]
+        step = max(1, int(budget // max(1, (2 * int(rr) + 1) ** 2)))
+        for s0 in range(0, len(g), step):
+            gg = g[s0:s0 + step]
+            gx, gy, gz = pxi[gg], pyi[gg], zz[gg]
+            for dy in range(-rr, rr + 1):
+                for dx in range(-rr, rr + 1):
+                    if dx * dx + dy * dy > rr * rr + 0.5:
+                        continue
+                    x, y = gx + dx, gy + dy
+                    ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
+                    idx = y[ok] * Wf + x[ok]; z = gz[ok]; src = gg[ok]
+                    m = (z < zb[idx]) & (z < cap[idx])
+                    zb[idx[m]] = z[m]; vid[idx[m]] = src[m]
+    return zb.reshape(Hf, Wf), vid.reshape(Hf, Wf)
+
+
+def _shadow_map(verts, sp, L, res):
+    """Orthographic nearest-depth map looking along light direction L (casters = opaque surface).
+    Returns (zb, frame); frame = (centre, right, up, L, origin_xy, texel, znear)."""
+    L = _n(L)
+    a = np.array([0.0, 0.0, 1.0])
+    if abs(L @ a) > 0.9:
+        a = np.array([1.0, 0.0, 0.0])
+    rt = _n(np.cross(L, a)); up = np.cross(rt, L)
+    c = (verts.min(0) + verts.max(0)) / 2
+    x = (verts - c) @ rt; y = (verts - c) @ up; z = (verts - c) @ L
+    x0, x1 = x.min(), x.max(); y0, y1 = y.min(), y.max()
+    span = max(x1 - x0, y1 - y0) * 1.05
+    texel = span / res
+    ox, oy = (x0 + x1 - span) / 2, (y0 + y1 - span) / 2
+    px = (x - ox) / texel; py = (y - oy) / texel
+    znear = z.min() - 4 * texel
+    # nearest to the light = LARGEST depth along L (L points toward the light), so splat the max
+    zz = z - znear
+    zb = np.full(res * res, -np.inf)
+    rv = np.maximum(1, np.ceil(np.asarray(sp, float) * 0.9 / texel).astype(int)); rv = np.minimum(rv, 8)
+    pxi = np.round(px).astype(np.int64); pyi = np.round(py).astype(np.int64)
+    for rr in np.unique(rv):
+        g = np.nonzero(rv == rr)[0]
+        step = max(1, int(2_000_000 // max(1, (2 * int(rr) + 1) ** 2)))
+        for s0 in range(0, len(g), step):
+            gg = g[s0:s0 + step]
+            gx, gy, gz = pxi[gg], pyi[gg], zz[gg]
+            for dy in range(-rr, rr + 1):
+                for dx in range(-rr, rr + 1):
+                    if dx * dx + dy * dy > rr * rr + 0.5:
+                        continue
+                    xx, yy = gx + dx, gy + dy
+                    ok = (xx >= 0) & (xx < res) & (yy >= 0) & (yy < res)
+                    idx = yy[ok] * res + xx[ok]; zv = gz[ok]
+                    m = zv > zb[idx]
+                    zb[idx[m]] = zv[m]
+    return zb.reshape(res, res), (c, rt, up, L, np.array([ox, oy]), texel, znear)
+
+
+_PCF = np.array([(0.0, 0.0), (0.94, 0.34), (-0.34, 0.94), (-0.94, -0.34), (0.34, -0.94),
+                 (0.65, 0.76), (-0.76, 0.65), (-0.65, -0.76), (0.76, -0.65)])
+
+
+def _shadow_vis(P, ndl, frame, zb_map, soft, spacing):
+    """PCF shadow factor per pixel: 1 lit, 0 occluded. soft = penumbra radius in texels,
+    bias grows on grazing angles so a surface does not shadow itself."""
+    c, rt, up, L, o, texel, znear = frame
+    res = zb_map.shape[0]
+    d = P - c
+    lx = (d @ rt - o[0]) / texel; ly = (d @ up - o[1]) / texel; lz = d @ L - znear
+    bias = 1.5 * spacing + 4.0 * spacing * (1.0 - np.clip(ndl, 0, 1))
+    vis = np.zeros(lz.shape, np.float32)
+    # nearest to the light = largest depth along L; a pixel is lit when nothing in the map is nearer
+    for jx, jy in _PCF:
+        tx = np.clip(np.round(lx + jx * soft).astype(np.int64), 0, res - 1)
+        ty = np.clip(np.round(ly + jy * soft).astype(np.int64), 0, res - 1)
+        vis += (lz + bias >= zb_map[ty, tx]) | ~np.isfinite(zb_map[ty, tx])
+    return vis / len(_PCF)
+
+
+def _ssao(P, N, zb, pos, fw, rt, up, sc, Hf, Wf, radius, strength, spacing, samples=12):
+    """World-space sample taps reprojected into the camera depth buffer: a tap buried under the
+    recorded surface means the pixel sits in a pocket. Deterministic spiral, one radius band per tap."""
+    occ = np.zeros((Hf, Wf), np.float32)
+    band = np.linspace(0.35, 1.0, samples)
+    golden = 2.399963
+    for i in range(samples):
+        t = (i + 0.5) / samples
+        ang = i * golden
+        d = np.array([np.cos(ang) * np.sqrt(max(1 - t * t, 0)), np.sin(ang) * np.sqrt(max(1 - t * t, 0)), t])
+        s = d * (radius * band[i])
+        flip = (N * s).sum(2) < 0
+        S = P + np.where(flip[..., None], -s[None, None, :], s[None, None, :])
+        px, py, zc = _project(S, pos, fw, rt, up, sc, Wf, Hf)
+        tx = np.clip(np.round(px).astype(np.int64), 0, Wf - 1)
+        ty = np.clip(np.round(py).astype(np.int64), 0, Hf - 1)
+        zg = zb[ty, tx]
+        buried = np.isfinite(zg) & (zc > zg + 1.5 * spacing) & (zc - zg < 2.5 * radius)
+        occ += buried
+    return np.clip(1.0 - strength * (occ / samples), 0.0, 1.0)
+
+
+def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
+           rough=0.55, metal=0.0, emissive=None, opacity=None,
+           lights=None, sky=(0.50, 0.58, 0.74), ground=(0.32, 0.30, 0.27),
+           exposure=1.0, gamma=2.2, ao=0.65, ao_radius=None, ao_samples=12,
+           shadow=True, shadow_soft=2.5, shadow_res=1024,
+           smooth=1.2, bg=None, glass_layers=2, bloom=0.35):
+    """verts/normals/colors: (n,3) sampled surface. rough/metal/opacity scalars or (n,), emissive
+    scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1]."""
+    verts = np.asarray(verts, float); normals = np.asarray(normals, float); colors = np.asarray(colors, float)
+    n = len(verts)
+    rough = _per(rough, n); metal = _per(metal, n)
+    emissive = np.zeros((n, 3), np.float32) if emissive is None else _per(emissive, n, 3)
+    opacity = np.ones(n, np.float32) if opacity is None else _per(opacity, n)
+    sp = np.broadcast_to(np.asarray(spacing, float), (n,)).copy()
+    if lights is None:
+        lights = [dict(dir=(0.55, -0.45, 0.80), color=(1.0, 0.97, 0.92), intensity=1.0, shadow=True),
+                  dict(dir=(-0.6, 0.5, 0.35), color=(0.55, 0.65, 0.85), intensity=0.25, shadow=False)]
+    if ao_radius is None:
+        ao_radius = max(0.04 * float(np.max(np.ptp(verts, axis=0))), 1e-4)
+    op = opacity >= 0.999
+    f32 = np.float32
+
+    # shadow maps: one per shadowed light, opaque surface as casters
+    shmaps = []
+    if shadow:
+        for lt in lights:
+            if lt.get('shadow', True):
+                shmaps.append((id(lt),) + _shadow_map(verts[op], sp[op], lt.get('dir', (0.55, -0.45, 0.8)), shadow_res))
+    shmaps = {k: (f, m) for k, f, m in shmaps}
+
+    zb, vid, (pos, fw, rt, up, sc) = splat_buffers(verts[op], normals[op], cam, W, H, sp[op], ss)
+    Hf, Wf = zb.shape
+    hit = vid >= 0
+    gy, gx = np.mgrid[0:Hf, 0:Wf].astype(f32)
+    xu = (gx + 0.5 - Wf / 2) * sc / Hf
+    yu = (Hf / 2 - 0.5 - gy) * sc / Hf
+    D = fw[None, None, :] + xu[..., None] * rt[None, None, :] + yu[..., None] * up[None, None, :]
+    D /= np.maximum(np.linalg.norm(D, axis=2, keepdims=True), 1e-9)
+    del gx, gy, xu, yu
+    zsafe = np.where(hit, zb, 0.0)
+    P = (pos[None, None, :] + zsafe[..., None] * D).astype(f32)
+    vi = np.where(hit, vid, 0)
+    N = normals[op][vi].astype(f32)
+    for k in range(3):
+        N[..., k] = ndimage.gaussian_filter(N[..., k] * hit, ss * smooth)
+    N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
+    alb = colors[op][vi].astype(f32)
+    rgh = rough[op][vi].astype(f32)
+    mtl = metal[op][vi].astype(f32)
+    emi = emissive[op][vi].astype(f32)
+    sph = float(np.median(sp[op]))
+
+    aof = _ssao(P, N, np.where(hit, zb, np.inf), pos, fw, rt, up, sc, Hf, Wf,
+                ao_radius, ao, sph, ao_samples) if ao > 0 else np.ones((Hf, Wf), f32)
+    aof = aof * hit + (~hit)
+
+    def shade(Px, Nx, albx, rghx, mtlx, emix, aox, use_shadow_maps):
+        col = np.zeros(Px.shape, f32)
+        hemi = np.clip(0.5 + 0.5 * Nx[..., 2], 0, 1)[..., None]
+        amb = (np.asarray(ground, f32)[None, None] +
+               (np.asarray(sky, f32) - np.asarray(ground, f32))[None, None] * hemi)
+        col += albx * amb * aox[..., None] * (1 - 0.75 * mtlx[..., None])
+        Vv = -(Px - pos[None, None, :]) / np.maximum(np.linalg.norm(Px - pos[None, None, :], axis=2, keepdims=True), 1e-9)
+        for lt in lights:
+            L = _n(lt.get('dir', (0.55, -0.45, 0.8)))
+            lc = np.asarray(lt.get('color', (1, 1, 1)), f32) * lt.get('intensity', 1.0)
+            ndl = (Nx * L).sum(2)
+            sm = shmaps.get(id(lt))
+            if sm is not None:
+                vis = _shadow_vis(Px, ndl, sm[1], sm[0], shadow_soft, sph)
+            else:
+                vis = np.ones(ndl.shape, f32)
+            lam = np.clip(ndl, 0, 1) * vis
+            F0 = 0.04 * (1 - mtlx[..., None]) + albx * mtlx[..., None]
+            Hv = L[None, None, :] + Vv
+            Hv /= np.maximum(np.linalg.norm(Hv, axis=2, keepdims=True), 1e-9)
+            power = np.clip(2.0 / np.maximum(rghx, 1e-3) ** 2, 4.0, 512.0)
+            spec = F0 * (np.clip((Nx * Hv).sum(2), 0, 1)[..., None] ** power[..., None]) * \
+                ((power + 2) / 8)[..., None] * lam[..., None]
+            col += (albx * (1 - mtlx[..., None]) * lam[..., None] + spec) * lc[None, None, :]
+        # metals get their look back from the environment, not from diffuse: reflect the view ray
+        # into the sky/ground hemisphere, fresnel-weighted, dimmed by roughness and occlusion
+        ndv = np.clip((Nx * Vv).sum(2), 0, 1)
+        R = 2.0 * ndv[..., None] * Nx - Vv
+        te = np.clip(0.5 + 0.5 * R[..., 2], 0, 1)[..., None]
+        env = (np.asarray(ground, f32)[None, None] +
+               (np.asarray(sky, f32) - np.asarray(ground, f32))[None, None] * te)
+        col += env * (albx * mtlx[..., None]) * ((1 - rghx[..., None]) * (0.25 + 0.75 * (1 - ndv[..., None]) ** 3)) * aox[..., None]
+        col += emix
+        return col
+
+    col = shade(P, N, alb, rgh, mtl, emi, aof, True)
+
+    # transparent pass: nearest-to-farthest glass layers, each depth-tested against the opaque
+    # buffer and the layers in front of it, composited back to front.
+    if (~op).any():
+        tv = verts[~op]; tn = normals[~op].copy(); tcol = colors[~op]
+        tsp = sp[~op]; tal = opacity[~op]; trgh = rough[~op]; tmtl = metal[~op]; temi = emissive[~op]
+        vv = tv - pos
+        tn *= np.where((tn * -vv).sum(1) < 0, -1.0, 1.0)[:, None]     # two-sided panes
+        px, py, zc = _project(tv, pos, fw, rt, up, sc, Wf, Hf)
+        near = np.zeros((Hf, Wf), f32)
+        layers = []
+        for _ in range(glass_layers):
+            keep = zc > near[np.clip(np.round(py).astype(np.int64), 0, Hf - 1),
+                             np.clip(np.round(px).astype(np.int64), 0, Wf - 1)] + 0.5 * tsp
+            keep &= zc > 0.05
+            if not keep.any():
+                break
+            rv = np.maximum(1, np.ceil(tsp[keep] * 0.9 / (np.maximum(zc[keep], 1e-6) * sc / Hf)).astype(int))
+            rv = np.minimum(rv, 8)
+            tzb, tvid = _splat_min(px[keep], py[keep], zc[keep], rv, Hf, Wf,
+                                   zcap=np.where(hit, zb, np.inf))
+            g = tvid >= 0
+            if not g.any():
+                break
+            idx = np.where(g, tvid, 0)
+            src = np.nonzero(keep)[0]
+            lN = tn[src[idx]].astype(f32)
+            lP = (pos[None, None, :] + np.where(g, tzb, 0.0)[..., None] * D).astype(f32)
+            lalb = tcol[src[idx]].astype(f32)
+            lrgh = trgh[src[idx]].astype(f32); lmtl = tmtl[src[idx]].astype(f32)
+            lemi = temi[src[idx]].astype(f32); lal = tal[src[idx]].astype(f32)
+            ndv = np.clip(np.abs((lN * -D).sum(2)), 0, 1)
+            lal = lal + (1 - lal) ** 2 * (1 - ndv) ** 4                     # fresnel edge pickup
+            lc = shade(lP, lN, lalb, lrgh, lmtl, lemi, aof, False)
+            layers.append((lc, np.where(g, lal, 0.0)[..., None]))
+            near = np.where(g, tzb, near)
+        for lc, la in reversed(layers):
+            col = lc * la + col * (1 - la)
+
+    if bloom > 0:
+        col = col + ndimage.gaussian_filter(np.clip(col - 1.0, 0, None), ss * 2.0) * bloom
+    if bg is None:
+        t = np.clip(0.5 + 0.5 * D[..., 2], 0, 1)[..., None]
+        back = np.asarray(ground, f32)[None, None] + (np.asarray(sky, f32) - np.asarray(ground, f32))[None, None] * t
+    else:
+        back = np.asarray(bg, f32)[None, None] * np.ones((Hf, Wf, 3), f32)
+    out = np.where(hit[..., None] | (col.sum(2, keepdims=True) > 0), col, back)
+    out = 1.0 - np.exp(-np.clip(out, 0, None) * exposure)
+    out = out ** (1.0 / gamma)
+    out = out.reshape(H, ss, W, ss, 3).mean((1, 3))
+    return np.clip(out, 0, 1)
+
+
+def render_parts(parts, cam, W, H, **kw):
+    """parts: list of dicts with verts, normals, colors (n,3 or (3,)), and optional rough, metal,
+    emissive, opacity, spacing (scalars or per-vertex). Concatenates and renders in one call."""
+    V, Nv, C, R, M, E, O, S = [], [], [], [], [], [], [], []
+    for p in parts:
+        v = np.asarray(p['verts'], float); nn = len(v)
+        V.append(v); Nv.append(np.asarray(p['normals'], float))
+        C.append(_per(p.get('colors', (0.7, 0.7, 0.7)), nn, 3))
+        R.append(_per(p.get('rough', 0.55), nn)); M.append(_per(p.get('metal', 0.0), nn))
+        E.append(_per(p.get('emissive', 0.0), nn, 3)); O.append(_per(p.get('opacity', 1.0), nn))
+        S.append(_per(p.get('spacing', kw.get('spacing', 0.005)), nn))
+    kw.pop('spacing', None)
+    return render(np.concatenate(V), np.concatenate(Nv), np.concatenate(C), cam, W, H,
+                  spacing=np.concatenate(S), rough=np.concatenate(R), metal=np.concatenate(M),
+                  emissive=np.concatenate(E), opacity=np.concatenate(O), **kw)
