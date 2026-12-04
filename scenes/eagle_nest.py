@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), ROOT, HERE]
 import nest1 as N           # noqa: E402
+import inherit1 as INH      # noqa: E402
 import bool1 as B           # noqa: E402
 
 NB = int(os.environ.get('NB', '10'))          # blades in the row
@@ -33,6 +34,8 @@ CUP = float(os.environ.get('CUP', '0.10'))      # across-cup as a fraction of th
 CLEAR = 0.0002          # 0.2 mm face gap (nest1's clearance is in metres, absolute)
 U_FREE = 0.15
 NU, NV = int(os.environ.get('NU', '28')), int(os.environ.get('NV', '10'))
+INHERIT = int(os.environ.get('INHERIT', '2'))   # 1: each blade rides on the one below (inherit1); 0: a lift per rank
+GAP = float(os.environ.get('GAP', '0.0002'))
 
 # the hand bone, from scenes/eagle.py: wrist -> hand tip
 BONE_P0 = np.array([0.022, 0.430, 0.318])
@@ -81,12 +84,55 @@ def law():
 
 def build_row():
     rows = law()
+    if INHERIT:                                      # no lift at all: the surface relation replaces it
+        for r in rows:
+            r['lift'] = 0.0
     grids = []
     for r in rows:
         P, U, V = blade_local(L_B, r['W'])
         W3 = (r['root'][None, None, :] + r['d'][None, None, :] * P[..., 1:2]
               + r['c'][None, None, :] * P[..., 0:1] + r['n'][None, None, :] * (P[..., 2:3] + r['lift']))
         grids.append((W3, U, V))
+    if INHERIT == 2:
+        # one carrier surface for the whole row: polar about the row's apex, parameterised by (radius, arc length),
+        # so a constant-width vane is a rectangle on the carrier and the fan is a set of rectangles in it
+        apex = BONE_P0 - BD * 0.20
+        rho_max = float(np.linalg.norm(rows[0]['root'] + rows[0]['d'] * L_B - apex))
+        half = 0.5 * W0 * 1.6
+        S = half + float(np.sum([SPACE * 0.5 * (rows[k]['W'] + rows[k + 1]['W']) for k in range(NB - 1)])) + half
+        nrho, ns = 64, 96
+        rr = np.linspace(0.15, 1.0, nrho)          # not from the apex: at rho=0 the polar grid folds
+        ss = np.linspace(-S, S, ns)
+        R, Sm = np.meshgrid(rr, ss, indexing='ij')
+        ang0 = np.arctan2(rows[0]['d'][1], rows[0]['d'][0])
+        rho = R * rho_max
+        phi = ang0 + Sm / np.maximum(rho, 1e-4)
+        Pc = np.stack([apex[0] + rho * np.cos(phi), apex[1] + rho * np.sin(phi), apex[2] + CURL * R ** 2], -1)
+        car = dict(P=Pc, T=TH)
+        rects = []
+        for r in rows:
+            s_i = float(np.dot(r['root'] - apex, np.array([-np.sin(ang0), np.cos(ang0), 0.0])))
+            rects.append((0.0, 1.0, (s_i - 0.5 * r['W'] + S) / (2 * S), (s_i + 0.5 * r['W'] + S) / (2 * S)))
+        gs, rep = INH.from_carrier(car, rects, gap=GAP, nu=NU, nv=NV)
+        print('== inherit1.from_carrier: %d blades on one carrier, %d x %d grid, vane %.1f mm, gap %.2f mm'
+              % (rep['n'], NU, NV, 1000 * TH, 1000 * GAP))
+        print('   stack height %.1f mm = 9 x (%.1f mm + %.2f mm); the same row needed 54.0 mm with a lift per rank'
+              % (1000 * rep['height'], 1000 * TH, 1000 * GAP))
+        grids = [(gs[i]['P'], gs[i]['U'], gs[i]['V']) for i in range(NB)]
+        for r, g in zip(rows, gs):
+            r['lift'] = g['lift']
+    elif INHERIT:
+        sheets = [dict(P=g[0], T=TH, U=g[1], V=g[2]) for g in grids]
+        order = list(range(len(grids) - 1, -1, -1))
+        Ps, reps = INH.chain(sheets, gap=GAP, order=order, band=0.12)
+        print('== inherit1: each blade placed on the offset surface of the one below, gap %.2f mm' % (1000 * GAP))
+        for r in reps:
+            print('   blade %d rides on blade %d: %d of %d points ridden, move p50 %.2f mm max %.2f mm, realised gap %.3f..%.3f mm'
+                  % (r['above'], r['below'], r['n_ridden'], r['n_points'], 1000 * r['move_p50'], 1000 * r['move_max'],
+                     1000 * r['gap_min'], 1000 * r['gap_max']))
+        grids = [(Ps[i], grids[i][1], grids[i][2]) for i in range(len(grids))]
+        zt = [float(g[0][..., 2].max()) for g in grids]
+        print('   stack height %.1f mm' % (1000 * (max(zt) - min(zt))))
     return rows, grids
 
 
@@ -151,10 +197,10 @@ def main():
 
     M = [np.eye(4) for _ in range(NB)]
     t0 = time.time()
-    SIDE = int(os.environ.get('SIDE', '1'))
+    SIDE = int(os.environ.get('SIDE', '-1' if INHERIT == 2 else '1'))
     ORD = os.environ.get('ORD', 'asc')          # 'asc': blade 1 first, so blade 1 is over blade 2 (side +1 = above)
     order = list(range(NB)) if ORD == 'asc' else list(range(NB - 1, -1, -1))
-    r = N.nest(NB, make, M, order=order, side=SIDE, clearance=CLEAR, u_free=U_FREE, solve=False)
+    r = N.nest(NB, make, M, order=order, side=SIDE, clearance=((0.9 * GAP) if INHERIT else CLEAR), u_free=U_FREE, solve=False)
     print('== nest1, measured arrangement, solve=False, nothing moved (%.1f s)' % (time.time() - t0))
     print(r.message())
     fin = r.final

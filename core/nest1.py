@@ -178,6 +178,9 @@ def nest(n, make, M, shape=None, pose=None, order=None, clearance=0.008, side=-1
                         '' if nfail == 0 else '; %d NOT cleared: %s' % (nfail, '; '.join('sheet %d from %.4f to %.4f too close/crossed (alone, range doubled: %s)' % (f['sheet'], f['before'], f['after'], ', '.join('%s %s' % (k, ('%.3g' % v) if v is not None else 'cannot') for k, v in f['alone'].items())) for f in failed[:8])))),
            dict(name='nest_final_check', ok=chk['bad_pairs'] == 0, worst=chk['worst'], pairs=bad,
                 message='independent check, full resolution, every overlapping pair: %d pairs, %d violating (%d points inside the needed gap, %d crossing edges, worst %.4f)%s' % (chk['pairs'], chk['bad_pairs'], chk['points'], chk['crossing_edges'], chk['worst'], '' if not bad else '; worst (outer, inner, depth, crossings): ' + ', '.join('(%d,%d,%.4f,%d)' % b for b in sorted(bad, key=lambda b: -b[2])[:5])))]
+    if not solve:                                                       # a check that cannot pass is worse than no check
+        rep[1] = dict(name='nest_measured', ok=True, worst=0.0,
+                      message='solve=False: no sheet was moved, so there is nothing to clear; %d sheets overlap as given and the arrangement is what nest_final_check measures' % overlapped)
     return Result(nfail == 0 and chk['bad_pairs'] == 0, rep, mats=np.stack([M[i] @ geo[i]['xf'] for i in range(n)]), state=cur, failed_sheets=failed, final=chk, before=before, after=after, grids=[g['d'] for g in geo])
 
 

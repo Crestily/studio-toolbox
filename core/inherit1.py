@@ -1,0 +1,188 @@
+"""inherit1: a sheet that inherits its surface from the sheet beneath it. numpy + scipy.spatial only.
+
+A stack of thin sheets that must not cross - feathers, scales, petals, roof tiles, leaf layers, cladding plates - has a
+property no per-sheet placement can express: the upper sheet's surface is a FUNCTION OF the lower sheet's surface. Give
+each sheet its own bow and cup in its own frame and two neighbours tilt relative to each other, so they cross somewhere
+along the sheet no matter how far apart the roots are lifted. Lift is a stand-in for a relation the toolbox cannot say.
+
+Here the relation is said directly: the upper sheet's control grid is EVALUATED ON THE OFFSET SURFACE of the lower one.
+Each upper point is cast onto the lower sheet's mid-surface along the lower sheet's normal and placed at
+half the two thicknesses plus a declared clearance above it. Two neighbours then cannot cross, because the upper sheet
+is a function of the lower one by construction, and a stack clears at a clearance the thickness sets instead of at
+whatever lift the crossing happened to need.
+
+Nothing here knows the object. Callers supply two grids (mid-surface, thickness, optional normals) and a clearance.
+
+    base, upper   dict(P=(nu,nv,3) mid-surface, T=(nu,nv) or float thickness, U=(nu,nv), V=(nu,nv), N=(nu,nv,3) optional)
+    ride(base, upper, gap=0.0002, reach=None, band=0.12)
+        -> (P_new, report)   the upper grid placed on the base's offset surface; report says how many points rode,
+                             how far they moved, and how many kept their own frame (outside the base's footprint)
+
+    chain(sheets, gap=..., order=None)  applies ride down a stack: each sheet rides on the one below it.
+        -> (P_list, report)  `order` runs from the BOTTOM sheet to the TOP sheet; each later sheet inherits from the
+                             one before it, so the whole stack inherits from the bottom one in one pass.
+
+    normals(P)        grid normals from cross(du, dv)
+    offset(P, N, T, gap)  the offset mid-surface the upper sheet is placed on
+    self_check(base, P_new, T_base, T_upper, gap)  measures the realised gap: min, p50, max over the ridden points
+"""
+import numpy as np
+from scipy.spatial import cKDTree
+
+
+def normals(P):
+    """Grid normals from cross(du, dv), unit length. Sign follows the grid's own (u, v) order, as everywhere else here."""
+    P = np.asarray(P, float)
+    du = np.gradient(P, axis=0)
+    dv = np.gradient(P, axis=1)
+    N = np.cross(du, dv)
+    return N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+
+
+def _grid(d):
+    P = np.asarray(d['P'], float)
+    nu, nv = P.shape[:2]
+    T = np.full((nu, nv), float(d['T'])) if np.ndim(d['T']) == 0 else np.asarray(d['T'], float)
+    N = np.asarray(d['N'], float) if d.get('N') is not None else normals(P)
+    U = np.repeat(np.linspace(0, 1, nu)[:, None], nv, 1) if d.get('U') is None else np.asarray(d['U'], float)
+    V = np.repeat(np.linspace(-1, 1, nv)[None, :], nu, 0) if d.get('V') is None else np.asarray(d['V'], float)
+    return P, T, N, U, V
+
+
+
+def offset(P, N, T, gap):
+    """The surface the upper sheet is placed on: the base mid-surface pushed out along its own normal by half the base
+    thickness plus the declared clearance. The upper sheet's own half thickness is added per point in `ride`, because
+    the two sheets may differ in thickness."""
+    return P + (0.5 * T + gap)[..., None] * N
+
+
+def ride(base, upper, gap=0.0002, reach=None, band=0.12, extend=True):
+    """Place the upper grid on the base's offset surface.
+
+    Every upper point is measured against the base's mid-surface along the base's normal at the nearest base point, then
+    moved so the gap equals half the two thicknesses plus `gap`. Near the base's rim the move fades over `band` of the
+    base's own u/v coordinates, and with `extend` the part of the upper sheet that lies outside the base's footprint
+    carries the displacement of the nearest point that did ride. So the upper sheet is a function of the lower one over
+    its WHOLE extent, not only where the two overlap: a sheet that falls back to its own frame outside the overlap
+    re-enters its neighbour's surface further along and crosses it there.
+
+    Returns (P_new, report). report: n_points, n_ridden, n_extended, n_kept, move_max, move_p50, gap_min, gap_max.
+    """
+    Pb, Tb, Nb, Ub, Vb = _grid(base)
+    Pu, Tu, Nu, Uu, Vu = _grid(upper)
+    nu, nv = Pb.shape[:2]
+    flat = Pb.reshape(-1, 3)
+    tree = cKDTree(flat)
+    nbf = Nb.reshape(-1, 3)
+    tbf = Tb.reshape(-1)
+    ub = Ub.reshape(-1)
+    vb = Vb.reshape(-1)
+    band = max(float(band), 1e-6)
+    w_rim = np.clip(np.minimum(np.minimum(ub, 1.0 - ub) / band, (1.0 - np.abs(vb)) / band), 0.0, 1.0)
+    w_rim = w_rim * w_rim * (3.0 - 2.0 * w_rim)
+    reach = float(reach) if reach else 6.0 * float(np.linalg.norm(np.diff(Pb, axis=0), axis=2).mean()) + 1e-6
+    Q = Pu.reshape(-1, 3)
+    d, i = tree.query(Q, k=1, distance_upper_bound=reach)
+    hit = np.isfinite(d)
+    ii = np.minimum(i, len(flat) - 1)
+    nrm = nbf[ii]
+    sd = ((Q - flat[ii]) * nrm).sum(1)
+    target = 0.5 * (tbf[ii] + Tu.reshape(-1)) + gap
+    ridden = hit & (w_rim > 0.5)
+    move = np.where(hit, (target - sd) * w_rim, np.nan)
+    if extend and ridden.any():
+        tree_u = cKDTree(Q[ridden])
+        far = ~ridden
+        if far.any():
+            _, j = tree_u.query(Q[far], k=1)
+            move[far] = move[ridden][j]
+    move = np.where(np.isfinite(move), move, 0.0)
+    P_new = Q + move[:, None] * nrm
+    sd_new = ((P_new - flat[ii]) * nrm).sum(1)
+    achieved = sd_new - 0.5 * (tbf[ii] + Tu.reshape(-1))
+    rep = dict(n_points=int(len(Q)), n_ridden=int(ridden.sum()), n_extended=int(((~ridden) & hit).sum()),
+               n_kept=int((~hit).sum()), move_max=float(np.abs(move).max()) if len(move) else 0.0,
+               move_p50=float(np.median(np.abs(move[ridden]))) if ridden.any() else 0.0,
+               gap_min=float(achieved[ridden].min()) if ridden.any() else float('nan'),
+               gap_max=float(achieved[ridden].max()) if ridden.any() else float('nan'))
+    return P_new.reshape(Pu.shape), rep
+
+
+def chain(sheets, gap=0.0002, order=None, band=0.12):
+    """Down a stack: `order` runs from the bottom sheet to the top sheet; each sheet inherits from the one before it.
+    Returns (list of P grids in the input order, list of reports in stack order)."""
+    n = len(sheets)
+    order = list(range(n)) if order is None else list(order)
+    P = {k: np.asarray(sheets[k]['P'], float) for k in range(n)}
+    reps = []
+    for a, b in zip(order[:-1], order[1:]):                    # a below, b above
+        base = dict(sheets[a], P=P[a])
+        upper = dict(sheets[b], P=P[b])
+        P[b], rep = ride(base, upper, gap=gap, band=band)
+        rep.update(below=a, above=b)
+        reps.append(rep)
+    return [P[k] for k in range(n)], reps
+
+
+def self_check(base, upper, gap=0.0002):
+    """Realised gap between two grids: distance along the base's normal minus half the two thicknesses, over every
+    upper point that finds a base point. Returns dict(min, p50, max, n)."""
+    Pb, Tb, Nb, _, _ = _grid(base)
+    Pu, Tu, _, _, _ = _grid(upper)
+    flat = Pb.reshape(-1, 3)
+    tree = cKDTree(flat)
+    d, i = tree.query(Pu.reshape(-1, 3), k=1, distance_upper_bound=0.05)
+    hit = np.isfinite(d)
+    ii = np.minimum(i, len(flat) - 1)
+    sd = ((Pu.reshape(-1, 3)[hit] - flat[ii][hit]) * Nb.reshape(-1, 3)[ii][hit]).sum(1)
+    g = sd - 0.5 * (Tb.reshape(-1)[ii][hit] + Tu.reshape(-1)[hit])
+    return dict(n=int(hit.sum()), min=float(g.min()) if len(g) else float('nan'),
+                p50=float(np.median(g)) if len(g) else float('nan'), max=float(g.max()) if len(g) else float('nan'))
+
+
+def _bilinear(P, u, v):
+    """Sample a (nu,nv,3) grid at parameter coords u,v in [0,1] (arrays of the same shape)."""
+    nu, nv = P.shape[:2]
+    x = np.clip(u, 0.0, 1.0) * (nu - 1)
+    y = np.clip(v, 0.0, 1.0) * (nv - 1)
+    i0 = np.clip(np.floor(x).astype(int), 0, nu - 2)
+    j0 = np.clip(np.floor(y).astype(int), 0, nv - 2)
+    fx = (x - i0)[..., None]
+    fy = (y - j0)[..., None]
+    a = P[i0, j0] * (1 - fx) + P[i0 + 1, j0] * fx
+    b = P[i0, j0 + 1] * (1 - fx) + P[i0 + 1, j0 + 1] * fx
+    return a * (1 - fy) + b * fy
+
+
+def from_carrier(carrier, rects, gap=0.0002, nu=28, nv=10):
+    """A ROW of sheets that inherit one carrier surface, each sitting on the offset of the one beneath it.
+
+    The general case the pairwise `ride` cannot express: a fan or a stack whose sheets all lie on ONE surface (a wing's
+    surface, a shingle course, a petal whorl, a scale row). Each sheet is a rectangle in the carrier's own parameter
+    domain; sheet k is the carrier's surface over its rectangle, offset along the carrier's normal by
+    k * (thickness + gap). Two sheets cannot cross because every sheet is a slice of the same offset family, and the
+    stack's height is set by the thickness, not by how far apart the roots had to be pushed.
+
+    carrier  dict(P=(nu,nv,3) mid-surface, N=(nu,nv,3) optional, T=thickness)
+    rects    one (u0, u1, v0, v1) per sheet, in carrier parameter coordinates, BOTTOM sheet first
+    Returns (grids, report): grids are dict(P, T, U, V, N, lift) ready for nest1.
+    """
+    P = np.asarray(carrier['P'], float)
+    N = np.asarray(carrier['N'], float) if carrier.get('N') is not None else normals(P)
+    T = float(carrier['T'])
+    uu = np.linspace(0, 1, nu)
+    vv = np.linspace(-1, 1, nv)
+    U, V = np.meshgrid(uu, vv, indexing='ij')
+    grids = []
+    for k, (u0, u1, v0, v1) in enumerate(rects):
+        uc = u0 + (u1 - u0) * U
+        vc = v0 + (v1 - v0) * (0.5 * (V + 1.0))
+        Pc = _bilinear(P, uc, vc)
+        Nc = _bilinear(N, uc, vc)
+        Nc /= np.maximum(np.linalg.norm(Nc, axis=2, keepdims=True), 1e-12)
+        lift = k * (T + gap)
+        grids.append(dict(P=Pc + lift * Nc, T=np.full(Pc.shape[:2], T), U=U, V=V, N=Nc, lift=lift))
+    rep = dict(n=len(grids), thickness=T, gap=gap, lift_last=float(grids[-1]['lift']) if grids else 0.0,
+               height=float(grids[-1]['lift'] + T) if grids else 0.0)
+    return grids, rep

@@ -2409,3 +2409,45 @@ quoted only when it survives a second cell size.
 
 Fold-backs and self-intersection are untouched by this: both count something topological, which the mesh either does or does not do, and
 neither depends on resolution. That is why they belong on the verdict line and an angle does not.
+
+## inherit1: a sheet that inherits its surface, and why the third element of the row law is not a lift (agent: eagle exam)
+
+**The third element of the row law is not a lift.** A row of ten primaries on a 108 mm hand bone cleared `nest1` only
+when each rank was lifted 6.0 mm, five times the 1.2 mm vane: a 54 mm stack, against a folded wing whose vanes touch.
+The cause is not the spacing and not the thickness. Each blade carried its own bow and cup in its own frame, so
+neighbours tilted relative to one another and crossed somewhere along the vane, and the lift was only a stand-in for a
+relation the toolbox could not express: the upper sheet's surface is a FUNCTION OF the lower sheet's surface.
+
+`core/inherit1.py` says the relation directly, in two forms, neither of which knows the object:
+
+    ride(base, upper, gap, band, extend)      two sheets: every upper point is measured against the base's mid-surface
+                                              along the base's normal and moved to half the two thicknesses plus `gap`.
+                                              With `extend` the part outside the base's footprint carries the nearest
+                                              ridden displacement, so the upper sheet is a function of the lower one over
+                                              its whole extent, not only where they overlap.
+    from_carrier(carrier, rects, gap)         a row on ONE carrier surface: each sheet is a rectangle in the carrier's
+                                              parameter domain, and sheet k is the carrier offset by k*(T+gap). Nothing
+                                              can cross, because every sheet is a slice of one offset family.
+
+The eagle is the first caller (`scenes/eagle_nest.py`, `INHERIT=2`). Same ten blades, same bone, same law, vane 1.2 mm:
+
+    placement                                   pairs  violating  crossings  stack height
+    lift per rank, 1.92 mm (1.6x the vane)        45       17         95       17.3 mm
+    lift per rank, 6.00 mm (5.0x the vane)        45        0          0       54.0 mm
+    ride(), pairwise                              45       12          8       69.5 mm
+    from_carrier(), gap 0.20 mm                   45        0          0       13.8 mm
+
+The pairwise `ride` is not enough for a fan: where two blades diverge, "the nearest point on the sheet below" is
+ambiguous, the displacements pile up (69.5 mm) and the check still finds 8 crossings. A fan needs the carrier form,
+where every blade is a rectangle in one surface. The row then clears at a clearance the thickness sets - 9 x (1.2 +
+0.20) mm = 13.8 mm, four times shallower than the lift that only just passed, and 3.9 times shallower than the lift
+that failed.
+
+**Overlap order is not geometry.** Do not ask a union to carry it. At a passing lift `bool1` returns the ten shells
+concatenated because nothing touches: correct, and a no-op. At a crossing lift it fuses into one shell whose volume is
+6.2% below the same blades apart, and nothing in the result says which blade is over which. Rank is DATA on the blade:
+a blade knows its rank, the renderer draws in rank order, and the boolean is not the tool for this.
+
+`nest1` also loses a check that could never pass: with `solve=False` the solver never moves a sheet, so `nest_cleared`
+read FAIL on every measured arrangement. It is now `nest_measured` (OK) in that case and says plainly that the number to
+read is `nest_final_check`.
