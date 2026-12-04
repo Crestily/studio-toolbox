@@ -435,10 +435,14 @@ for k in range(3):
     SEC = level(SEC, 'secondary', h=(26.0, 22.0, 18.0)[k], shrink=(0.055, 0.06, 0.14)[k], toward=(0.10, 0.14, 0.40)[k])
     SEC_IDS.append(SEC)
 
-CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-20.0, wf=0.34, df=0.85, h=36.0, z0=20.0)
-CON2 = level(CON, 'connector', h=14.0, shrink=0.14, toward=0.30)
-CON3 = level(CON2, 'connector', h=22.0, shrink=0.16, toward=0.24)
-CON4 = level(CON3, 'connector', h=16.0, shrink=0.18, toward=0.20)
+# the connector was one 36 m box, and a single blank plane that tall in the middle of the composition is a massing
+# fault before it is a material one: it catches the key flat on and reads as the weakest surface in the frame. It is
+# now four stacked bands of about 18 m each, alternating in and out in plan, so every break carries a tray and no
+# plane runs the full height. Total height is unchanged.
+CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-20.0, wf=0.34, df=0.85, h=18.0, z0=20.0)
+CON2 = level(CON, 'connector', h=18.0, shrink=0.10, toward=0.30)
+CON3 = level(CON2, 'connector', h=18.0, shrink=-0.08, toward=0.24)
+CON4 = level(CON3, 'connector', h=18.0, shrink=0.14, toward=0.20)
 
 RIGHT = mass('secondary', POD, dx=18.0, dy=-6.0, wf=0.22, df=0.42, h=48.0, z0=24.0)
 RIGHT_IDS = [RIGHT]
@@ -499,12 +503,12 @@ cage(SEC_IDS[-1], h=12.0)
 if os.environ.get('WINGS', '1') == '1':
     wing(SEC_IDS[2], side=-1)
     wing(SEC_IDS[3], side=1)
-envelope(CON, stone=True)
+envelope(CON, stone=True); plates(CON)
 add('slab', box_mesh((MASSES[CON]['cx'], MASSES[CON]['cy'], MASSES[CON]['z1'] + 0.4),
                      (MASSES[CON]['hx'] + 1.0, MASSES[CON]['hy'] + 1.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
-envelope(CON2, stone=True)
-envelope(CON3, stone=True)
-envelope(CON4, stone=True)
+envelope(CON2, stone=True); plates(CON2)
+envelope(CON3, stone=True); plates(CON3)
+envelope(CON4, stone=True); plates(CON4)
 envelope(RIGHT_IDS[0])
 for i in RIGHT_IDS[1:]:
     envelope(i); plates(i)
@@ -569,3 +573,17 @@ def _guard():
 
 
 _guard()
+
+
+# ---------------------------------------------------------------- what this render is
+# A render has to state its own inputs. Two passes were lost to an unknown flag default, so every flag that changes
+# the image is printed with the build: frame, supersample, sampling spacing, the clay switch, the material sampler,
+# the optional fusions, and the view.
+def _inputs():
+    import os
+    keys = ('W', 'H', 'SS', 'SP', 'SPS', 'CLAY', 'BLUE', 'BLUE_DENS', 'FUSE', 'WINGS', 'GLASS')
+    vals = ['%s=%s' % (k, os.environ[k]) for k in keys if k in os.environ]
+    print('[render] %s' % ' '.join(vals))
+
+
+_inputs()

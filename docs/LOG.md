@@ -1905,3 +1905,31 @@ Renders: renders_fix1/F_cmp_clay.png, F_crop_clay.png (before | after), F_after_
 ### fix1 addendum: regression on thin geometry, and a process rule
 Thin-subject regression (scripts/thin_regression.py, SHDIR=old|new): a lattice of 2 mm and 4 mm rods in 4 cm cells, 4 mm point spacing, 900x900, flat grey. Foreground pixels old 383,367, new 383,583 (+0.06%); mean abs luminance diff 0.30/255; 2,867 px differ by more than 20 (shading, not coverage). Rods and the openings between them survive see_through. Not run: tree foliage and building lattice scenes (the scene scripts need their own build; the renderer agent was asked to).
 RULE: a change to a shared default (sweep_field, shade1, sample1) gets a before/after regression render on one thin subject and one solid subject BEFORE it is pushed. fix1 was pushed first and tested after; do not repeat that.
+
+## pass 27 (agent: advanced buildings) - the scrim comes off, the wings become floor plates, the blowout is found
+
+Three changes, one pass, all in the clay view at 400 px.
+
+The diagonal lattice. It was on every stack and it read as a construction scrim, so it now sits only on the main base, which is the one place the reference carries a diagonal exoskeleton. Secondary, connector and right-hand masses lose it entirely. Mean absolute band error: 0.055 -> 0.059 (four thousandths, inside noise). The scrim was not carrying the silhouette.
+
+The wings. A solid box with a tray around it read as a pale slab. Each wing is now two floor plates 0.45 m thick, a glazed band between them in the opaque frame group, and three columns at the free end. That is what the reference's projections are: cantilevers, not boxes.
+
+The blowout. The white area was not emission. It was the lighting sum clipping on a face square to the key. There is no emission term in the clay pass; the key and ambient together exceeded 1.0. Key scaled to 0.56 and ambient to 0.40, wrap 0.58. Measured after: zero pixels above 250 in the subject, maximum 220, mean 100.8. Before, the wing tops sat at 255 across whole plates.
+
+Also worth recording: scenes/bldg1.py had accumulated duplicate `def wing` and `def bridge` definitions over earlier passes, and the last definition wins. An edit to the first wing body had no effect on the render at all for two passes. If a change renders identically, check for a duplicate definition before touching the geometry again.
+
+## pass 28 (agent: advanced buildings) - a duplicate build, a build-time guard, and the reference's facade measured
+
+The podium was built twice. Every number in the "the numbers" block existed as two identical copies, so every podium element was added twice at the same coordinates. That is a coplanar double surface and it is the fine light-dark checker that made the stacks read as knitted fabric rather than as a wall. Removed; one copy of the podium now.
+
+Two definitions of eight names. `body`, `bridge`, `cage`, `colonnade`, `envelope`, `mass`, `plates` and `tray` were each defined twice in the file, and Python keeps the last. An edit to the first `wing` body rendered identically for two passes because the second definition was in force. The file now prints, at build time, each definition's source hash and a `SHADOWED xN` line naming the duplicate line numbers. Rule, recorded in AUTHORING.md: a render identical to the last one is a claim the edit did not take, and the guard is the cheap check.
+
+The reference's facade, measured rather than assumed. Run-length analysis on two facade patches at full resolution (threshold at (mean+min)/2): dark runs are 2 px wide with light runs of 5-14 px between them, horizontally and vertically. At the reference's own scale (about 16 px/m) that is thin dark lines of roughly 0.12 m against light fields of 0.3-0.9 m: a curtain wall of fine mullions and slab lines, not punched masonry cells. Our openings are the inverse of that, thick dark holes with piers thinner than the opening, which is why the wall reads as a dark grid. The cell question is therefore not a proportion constant to retune but a different facade type; recorded before changing it.
+
+Anti-aliasing. `SS` is the supersample factor and it defaults to 2-3 in `scripts/mesh_scene.py`; every render this session was made at `SS=1`, which is why every silhouette edge is stair-stepped. Raising it is not available on this machine: `SS=2` and `SS=3` at 760 px both die silently after the displacement pass, and a 1520 px frame at `SS=1` dies in the blue-noise sampling, on a box with 2 GB. An anti-aliased frame needs either a smaller subject frame, a memory-lean render path, or the renderer's own change; that is a render-side question, not a scene one.
+
+## pass 29 (agent: advanced buildings) - the connector is four bands, and every render now states its own inputs
+
+The connector was one box 36 m tall and 18 m wide standing in the middle of the composition. A single blank plane that size is a massing fault before it is a material one: it catches the key flat on, so no treatment of it can read as anything but the palest surface in the frame. It is now four stacked bands of 18 m, alternating in and out in plan (shrink 0.10, -0.08, 0.14), with a projecting tray at every break. Total height is unchanged, so the fitted band profile does not move. The middle of the frame now carries three horizontal breaks instead of one unbroken plane.
+
+Every render now prints the flags that change its image, with the definition guard: `[render] W=520 H=712 SS=2 SPS=1.0 CLAY=1 BLUE=frame BLUE_DENS=20`. Two passes went to an unknown default in this project today (a shadowed definition and `SS`), and both would have been caught by the render saying what it was. A render that does not state its inputs is not evidence.
