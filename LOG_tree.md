@@ -1349,3 +1349,17 @@ Also corrected: the render filename hash is a PARAMETER fingerprint, not a geome
 produced the same filename hash while their vertex arrays differ (checked directly in the npz), so an identical
 filename hash does NOT prove a change had no effect. The no-effect detector is two settings against the vertex
 hash, which is exactly the liveness check.
+
+## The fat limb is a codominant fork, not a taper artefact
+
+Branches with median radius >= 0.04 m (r, start z, end z, system, kind, nodes, start distance from the axis):
+  0.454  -1.20 18.01  stem  5  191  0.04
+  0.230   9.90 18.90  stem  1   31  0.07
+  0.070   4.15 12.21  crown 4  117  0.06   (and six siblings at 0.067)
+The limb that reads as a fat finger is the APICAL CONTINUATION from a fork at z 9.90: it carries a median radius
+of 0.230 m against the trunk's 0.454 m, and it is classified as a primary limb (kind 1) rather than as the stem,
+so it is drawn as a limb half the trunk's thickness running beside it. That is a codominant fork, and the cause
+is the share split at order 0: apical 0.78 and lateral_share 0.70 give the lateral nearly the apical's vigour, so
+neither wins. Nothing to do with the taper.
+Next: make the order-0 fork dominant - the apical keeps the axis and the radius, the lateral takes a declared
+smaller share - and then re-run the axis table, which should stop depending on which chain the taper follows.
