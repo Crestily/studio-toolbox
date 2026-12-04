@@ -1775,3 +1775,39 @@ engine's density rule (1+0.8*field('crown') falls toward the boundary); flagged,
 Leaf set vs engine's at 7ebf17e: identical count (22,626, same instance matrices, no subsampling); my vary scale
 is 0.6-1.7 (mean ~1.15) against the engine's 1.0, so my leaves are slightly LARGER, not smaller. My 20-30% bare-twig
 claim was a visual read exaggerated by the dotted-twig artifact; the graph measure (~6% at q90/q95) stands.
+
+### Tree trunk and proportions, measured on the reference and on tree_v3 (82ddc762)
+- Method, same on both: silhouette from the registered mask (reference, tree_ref#6a6d00df) or the foreground mask
+  (render); widths are runs of subject containing the trunk centreline, divided by that image's own silhouette height.
+- TRUNK WIDTH by height, as a fraction of silhouette height:
+
+| height up | reference | engine tree_v3_82ddc762 |
+| --- | --- | --- |
+| 10% | 0.190 (buttress zone) | 0.232 |
+| 30% | 0.095 (clean trunk) | 0.173 |
+| 60% | crown, not trunk | crown, not trunk |
+
+  So the engine's trunk is 1.8x the reference at 30% up. If the 11.6 m height assumption holds, the reference trunk
+  there is 1.10 m across and the engine's 1.7 m is 1.55x it; the 1.8x ratio does not depend on that assumption.
+- TAPER: width at 20% up over width at 30% up is 1.24 in the reference and 0.96 in the engine. The reference widens
+  going down; the engine's is parallel.
+- JUNCTION: the reference flares continuously, 0.095 at 30% up to 0.190 from 6% to 16% up, a 2.0x widening spread
+  over 20% of the height, and still 0.10 to 0.11 at the very bottom rows. The engine steps: 0.173 at 30%, 0.196 at
+  15%, 0.232 at 10%, 0.454 at 6% (a 9x jump in 2% of the height) then 0.03 to 0.05 below it. That is a detached
+  horizontal blade, not a flare.
+- PROPORTIONS, same two images:
+
+| measure | reference | engine |
+| --- | --- | --- |
+| crown width at its widest | 1.33 x H | 1.07 x H |
+| crown height (15% rule) | 0.65 x H | 0.65 x H |
+| crown height / crown width | 0.48 | 0.61 |
+| trunk-only height | 0.36 x H | 0.35 x H |
+
+- Trunk-only height is threshold sensitive, so the curve: the height where green first covers 2/5/10/15/25% of the
+  crown width is 6/36/36/36/48% in the reference and 29/32/34/35/43% in the engine. The two agree from 5% up within
+  4 points; the reference's 6% row is a stray green patch at 2% coverage.
+- Reading: the "pot under a crown" look is a thick trunk (1.8x) under a narrow crown (0.80x). Both are numbers now and
+  they are separate fixes. The engine's own model figure of 1.33 for crown width over height equals the reference's
+  apparent width, while its render reads 1.07, which a 3/4 camera would explain as roughly cos 37 degrees of
+  foreshortening; unconfirmed, because the reference photo's own view angle is unknown.
