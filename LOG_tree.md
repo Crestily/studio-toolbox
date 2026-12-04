@@ -1264,3 +1264,19 @@ is not the change that moves it. n is small at orders 1 to 3 (15 to 155), so par
 order 4 with 753 laterals moves 2.23 -> 2.66, which is the one comparison with enough samples to trust.
 Next run: keep the parameter (TIP_AZ_WORLD, default 0) and leave it off, and measure where the tips diverge from
 their laterals' azimuths - between the fork and the tip - rather than at the fork.
+
+## The clumping is real and four candidate causes are eliminated
+
+The tip azimuth measure is sound: tip radius percentiles 10/50/90 are 3.73 / 5.23 / 5.93 m and only 0.01 of tips
+sit under 1 m, so no tip has a meaningless azimuth. Ratio by radius cut: all tips 8.52, r >= 1 m 8.82, r >= 2 m
+10.00 - the clumping is real and gets stronger outward.
+Controls, tip azimuth max/min among occupied sectors (working config = 8.52):
+  TIP_TROP_SD 0.0           8.96   the per-branch tropism noise is not the cause
+  TIP_AZ_WORLD 1            13.79  the world-azimuth reference makes it clearly worse, so it stays off
+  TIP_AZ_WORLD 1, TROP_SD 0 13.57  same, so the two are not compensating
+  TIP_K 0.02                8.97   competition strength is not the cause
+  TIP_RC 1.2 / 3.2          7.92 / 9.55  competition radius is not the cause
+Eliminated so far: the attractor field (even to 5 per cent and disconnected, ATTR_W 0), competition strength,
+competition radius, tropism noise, and the fork azimuth reference. Departures are even at the trunk (0 to 3 per
+sector against 1.8 even) and the tips are not, so the unevenness accumulates along the paths rather than being
+injected at the fork.
