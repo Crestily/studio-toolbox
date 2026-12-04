@@ -1729,3 +1729,28 @@ Naming rule adopted: renders now hashed and parked under renders/tree_p<N>_<hash
   split reads 72.4 and is the same render with a bad crop.
 - The panel grew 62 px so the hash line fits without overlapping the hints. That is a drawing change and does not move
   the id.
+
+### mark1: a ruler for markings in a part's own (u, theta) space
+- core/mark1.py + scripts/test_mark1.py. No reference image: the ground truth is the (u, theta) region the caller asked
+  for, so the measurement works on any swept part and cannot be tuned to a picture.
+- Three numbers, kept apart because they are different failures: PLACEMENT (du, dtheta, and a distance using a radius
+  if the caller gives one), BOUNDARY (per-bin edge against the asked edge, reported as rms = bias plus spread, with a
+  jaggedness term for high-frequency raggedness), COVERAGE (precision = how much of the marking is inside the asked
+  region, recall = how much of the asked region got marked).
+- Empty cases are answers, never a division by zero: "asked region owns zero vertices", "no point carries the marking
+  colour" (with the nearest u), "marking lands entirely outside the asked region" (with the range it does occupy and
+  the du). Boundary metrics are suppressed in the last case, because an edge distance with nothing in range reads as
+  roughness when it is displacement.
+- Proof, seven cases on a synthetic swept tube with exact answers (scripts/test_mark1.py, all pass):
+  exact band: du 0.000, precision 1.00, boundary rms 0.008 which is quantisation only, jaggedness 0.
+  band painted 0.05 low: du -0.050, precision and recall 0.75 (the overlap is 0.15 of 0.20).
+  band in place with a 0.02 step: du +0.004, boundary spread 0.008 and rms 0.019, so the edge is visibly ragged while
+  the placement is right. That is the separation the metric exists for.
+  nothing painted: status reported, precision None, no crash.
+  asked beyond the part: "asked region owns zero vertices".
+  the donkey case (asked u above 0.93, painted 0.41 to 0.58): status "marking lands entirely outside the asked
+  region", zero points in range, du -0.466. One number instead of counting weights by hand.
+  theta patch painted 0.20 rad late on a 180-angle tube: dtheta 0.209, theta boundary rms 0.227.
+- docs/mark1_sheet.png shows the four u-theta cases with the asked box drawn, so the numbers can be checked by eye.
+- The caller needs per-point (u, theta) and colour. Until the renderer emits a (u, theta) buffer there is no CLI; the
+  entry point is the Python API, and the same numbers would come from a render the moment that channel exists.
