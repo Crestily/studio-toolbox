@@ -43,7 +43,7 @@ _FACETS = [(_pt(0.30, 0.00, 0.09), (1, 0, -0.55), 0.020),   # chin plane
            (_pt(0.26, -0.60, 0.26), (0.60, -0.80, -0.10), 0.026),
            (_pt(0.36, 0.00, 0.66), (1, 0, 0.10), 0.010),       # brow plane
            (_pt(-0.30, 0.00, 0.86), (-0.7, 0, 0.7), 0.014)]    # crown plane
-_EYE_W, _EYE_H, _EYE_D = 0.024, 0.028, 0.030      # half sizes: across, up, out
+_EYE_W, _EYE_H, _EYE_D = 0.024, 0.028, 0.024      # half sizes: across, up, out
 def _face_at(p):                        # a world point on the face as _pt fractions
     return _pt(0.34, p[1] / W, (p[2] - chin_z) / H)
 _JAW = (chin_z - 0.010, chin_z + 0.56 * H, 0.94, 1.0)
@@ -72,7 +72,8 @@ def _region(P, lo=None, hi=None, ball=None):
     return r
 JK_OFF, SL_OFF, PT_OFF = 0.022, 0.024, 0.014
 _JK_EASE = 0.026
-_YOKE = L['shoulder_joint'][1] + L['radii']['upper_arm'] + 0.007
+_YOKE = L['shoulder_joint'][1] + L['radii']['upper_arm'] + 0.012
+_CTOP = chin_z - 0.10 * H          # where a collar or jacket top sits, measured from the chin
 def _shoulders(P):                     # the torso only: the sleeve covers the deltoid
     return torso(P)
 def jacket_shell(P):
@@ -85,19 +86,19 @@ def pants_seat(P):
 def jacket_loft(P):
     hw = lambda k: L[k + '_w'] / 2 + _JK_EASE
     hd = lambda k: L[k + '_d'] / 2 + _JK_EASE
-    st = [(L['hip'][2] - 0.110, 0.0, 0.0, hd('hip') * 1.02, hw('hip') * 1.02, 2.4),
+    st = [(L['hip'][2] - 0.110, 0.0, 0.0, hd('hip') * 1.06, hw('hip') * 1.07, 2.4),
           (L['hip'][2] + 0.010, 0.0, 0.0, hd('hip'), hw('hip'), 2.4),
           (L['waist'][2], -0.004, 0.0, hd('waist') * 0.97, hw('waist') * 0.97, 2.2),
           (L['chest'][2], 0.006, 0.0, hd('chest'), hw('chest'), 2.5),
           (L['shoulder'][2] - 0.022, 0.0, 0.0, hd('shoulder') * 1.02, _YOKE, 2.6),
           (L['shoulder'][2] + 0.030, 0.0, 0.0, hd('neck') * 2.0, hw('neck') * 1.75, 2.2),
-          (L['neck'][2] - 0.006, 0.0, 0.0, hd('neck') * 1.22, hw('neck') * 1.26, 2.2)]
+          (_CTOP - 0.014, 0.0, 0.0, hd('neck') * 1.22, hw('neck') * 1.26, 2.2)]
     return loft_sections(P, 'z', st, power=2.4, cap=0.020)
 def collar_loft(P):
     hw, hd = L['neck_w'] / 2 + 0.020, L['neck_d'] / 2 + 0.018
-    st = [(L['neck'][2] - 0.050, 0.0, 0.0, hd * 1.24, hw * 1.24, 2.2),
-          (L['neck'][2] - 0.010, 0.0, 0.0, hd * 1.12, hw * 1.12, 2.2),
-          (L['neck'][2] + 0.010, 0.0, 0.0, hd * 1.05, hw * 1.05, 2.2)]
+    st = [(_CTOP - 0.060, 0.0, 0.0, hd * 1.24, hw * 1.24, 2.2),
+          (_CTOP - 0.020, 0.0, 0.0, hd * 1.12, hw * 1.12, 2.2),
+          (_CTOP + 0.006, 0.0, 0.0, hd * 1.05, hw * 1.05, 2.2)]
     return loft_sections(P, 'z', st, power=2.2, cap=0.010)
 def sleeve_loft(sy):
     ch = [np.array(L['shoulder_joint']) * np.array([1, sy, 1]), np.array(L['elbow']) * np.array([1, sy, 1]), np.array(L['wrist']) * np.array([1, sy, 1])]
@@ -112,18 +113,18 @@ def pants_all(P):
 def pants_loft(P):
     hw = lambda k: L[k + '_w'] / 2 + 0.018
     hd = lambda k: L[k + '_d'] / 2 + 0.018
-    wl = L['hip_joint'][1] + L['radii']['thigh'] + 0.012
+    wl = L['hip_joint'][1] + L['radii']['thigh'] + 0.004
     st = [(L['crotch_z'] - 0.060, 0.0, 0.0, hd('hip') * 1.10, wl, 2.6),
-          (L['hip'][2] - 0.075, 0.0, 0.0, hd('hip') * 1.08, wl, 2.6),
-          (L['hip'][2] - 0.020, 0.0, 0.0, hd('hip') * 1.04, hw('hip') * 1.12, 2.4),
+          (L['hip'][2] - 0.075, 0.0, 0.0, hd('hip') * 1.04, wl, 2.6),
+          (L['hip'][2] - 0.020, 0.0, 0.0, hd('hip') * 1.02, hw('hip') * 1.00, 2.4),
           (L['waist'][2] - 0.010, -0.002, 0.0, hd('waist'), hw('waist'), 2.2)]
     return loft_sections(P, 'z', st, power=2.4, cap=0.0)
 def pantleg_loft(sy):
     p0 = np.array(L['hip_joint']) * np.array([1, sy, 1]); p1 = np.array(L['knee_joint']) * np.array([1, sy, 1]); p2 = np.array(L['ankle_joint']) * np.array([1, sy, 1])
     r = L['radii']
     def f(P):
-        return jointed_chain(P, [tuple(p0 + np.array([0, 0, 0.02])), tuple(p1), tuple(p2 + np.array([0, 0, 0.02]))],
-                             [r['thigh'] + 0.020, r['knee'] + 0.020, r['calf'] + 0.018, r['ankle'] + 0.016], k=0.016)
+        return jointed_chain(P, [tuple(p0 + np.array([0, 0, 0.02])), tuple(p1), tuple(p2 + np.array([0, 0, -0.030]))],
+                             [r['thigh'] + 0.020, r['knee'] + 0.020, r['calf'] + 0.018, r['ankle'] + 0.020], k=0.016)
     return f
 def jacket(P): return shell_offset(torso(P), P, JK_OFF, _region(P, lo=L['hip'][2] + 0.05, hi=L['neck'][2] - 0.02), rim=0.0, rim_h=0.0)
 def collar(P): return shell_offset(torso(P), P, JK_OFF + 0.006, _region(P, lo=L['neck'][2] - 0.05, hi=L['neck'][2] + 0.02), rim=0.0, rim_h=0.0)
@@ -132,11 +133,11 @@ _NAPE = 1.7                              # how far the hairline drops toward the
 def hairline(P):                        # the hair's lower edge: at the brow in front, at the nape behind
     return _BROWZ + 0.062 - _NAPE * np.maximum(0.0, hc[0] - P[:, 0])
 def hair_shell(P):                      # the hair mass: a shell over the skull, cut at its hairline
-    return shell_offset(rig_head_loft(P, RIG, power=2.8), P, 0.011, np.maximum(-1.0, hairline(P) - P[:, 2]), rim=0.0, rim_h=0.0)
+    return shell_offset(rig_head_loft(P, RIG, power=2.8), P, 0.011, np.maximum(-1.0, hairline(P) - P[:, 2]), rim=0.0, rim_h=0.0, inner=0.004)
 def band(P):                            # headband: a slab over the hair shell at the brow
-    return np.maximum(np.abs(rig_head(P, RIG) - 0.010) - 0.005, np.abs(P[:, 2] - (_BROWZ + 0.040)) - 0.013)
+    return np.maximum(np.abs(rig_head_loft(P, RIG) - 0.002) - 0.006, np.abs(P[:, 2] - (_BROWZ + 0.040)) - 0.013)
 def plate(P):                           # the metal plate at the front of the band
-    return np.maximum(np.abs(rig_head(P, RIG) - 0.019) - 0.005,
+    return np.maximum(np.abs(rig_head_loft(P, RIG) - 0.010) - 0.006,
                       np.maximum(np.abs(P[:, 1]) - 0.042, np.abs(P[:, 2] - (_BROWZ + 0.038)) - 0.013))
 def sleeve(sy):
     ch = [np.array(L['shoulder_joint']) * np.array([1, sy, 1]), np.array(L['elbow']) * np.array([1, sy, 1]), np.array(L['wrist']) * np.array([1, sy, 1])]
@@ -165,7 +166,7 @@ def eyes(P):
     fp = rig_face_points(RIG); out = None
     for c in fp['eye']:
         xf = _face_x(c[1], c[2])
-        e = ellipsoid(P, V3(xf - _EYE_D * 0.20, c[1], c[2] + 0.002), V3(_EYE_D / 2, _EYE_W, _EYE_H))
+        e = ellipsoid(P, V3(xf - _EYE_D * 0.34, c[1], c[2] + 0.002), V3(_EYE_D / 2, _EYE_W, _EYE_H))
         out = e if out is None else np.minimum(out, e)
     return out
 def _fp(y, z, off=0.0015):              # a point on the face surface, pushed out along +x
@@ -195,7 +196,7 @@ def ears(P):
     out = None
     for sy in (1, -1):
         y = sy * (L['head_w'] / 2 - 0.004); z = chin_z + 0.50 * H
-        e = ellipsoid(P, V3(hc[0] - 0.012, y, z), V3(0.014, 0.008, 0.024))
+        e = ellipsoid(P, V3(hc[0] - 0.012, y - sy * 0.014, z), V3(0.014, 0.008, 0.024))
         out = e if out is None else np.minimum(out, e)
     return out
 
@@ -273,6 +274,24 @@ EXTRACT = {'eyes': dict(lo=(0.03, -0.13, _hz - 0.09), hi=(0.16, 0.13, _hz + 0.09
            'whiskers': dict(lo=(0.02, -0.13, _zm), hi=(0.16, 0.13, _zm + 0.07), h=0.0018),
            'sandals': dict(lo=(-0.12, -0.20, -0.005), hi=(0.28, 0.20, 0.13), h=0.0022),
            'hands': dict(lo=(-0.06, -0.40, 0.55), hi=(0.12, 0.40, 0.90), h=0.0025)}
+
+# ---- what each part must sit on: checked by scripts/check_parts.py
+CONTACTS = [dict(a='sleeveL', b='jacket', at=L['shoulder_joint'], radius=0.05, want='inside', margin=0.004),
+            dict(a='sleeveR', b='jacket', at=[L['shoulder_joint'][0], -L['shoulder_joint'][1], L['shoulder_joint'][2]],
+                 radius=0.05, want='inside', margin=0.004),
+            dict(a='hands', b='sleeveL', at=L['wrist'], radius=0.03, want='inside', margin=0.006),
+            dict(a='collar', b='jacket', at=L['neck'], radius=0.04, want='outside', margin=0.002),
+            dict(a='body', b='collar', at=[L['neck'][0], 0.0, _CTOP - 0.030], radius=0.03, want='inside', margin=0.002),
+            dict(a='pants', b='jacket', at=[0.0, L['hip_w'] / 2, L['hip'][2] - 0.09], radius=0.035, want='inside', margin=0.004),
+            dict(a='sandals', b='pants', at=[L['ankle_joint'][0], L['ankle_joint'][1], L['ankle_joint'][2]],
+                 radius=0.03, want='inside', margin=0.002),
+            dict(a='eyes', b='head', at=[float(_EP['eye'][0][0]), float(_EP['eye'][0][1]), float(_EP['eye'][0][2])], radius=0.02, want='outside', margin=0.001),
+            dict(a='band', b='head', at=[_face_x(0.0, _BROWZ + 0.040), 0.0, _BROWZ + 0.040], radius=0.02, want='inside', margin=0.001, pick='min'),
+            dict(a='plate', b='band', at=[hc[0] + 0.10, 0.0, _BROWZ + 0.038], radius=0.02, want='inside', margin=0.002),
+            dict(a='hair', b='head', at=[hc[0] - 0.02, 0.0, hc[2] + 0.10], radius=0.03, want='inside', margin=0.0),
+            dict(a='ears', b='head', at=[hc[0] - 0.012, L['head_w'] / 2 - 0.004, chin_z + 0.50 * H], radius=0.02, want='inside', margin=0.002),
+            dict(a='body', b='head', at=[hc[0], 0.0, chin_z + 0.020], radius=0.03, want='inside', margin=0.002)]
+
 BBOX = ((-0.55, -0.55, -0.02), (0.55, 0.55, 1.90))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.26, floor_gloss=0.20)
 scene_form = Scene(objs, lights_form, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)

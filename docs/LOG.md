@@ -387,3 +387,8 @@ Hair: 90 fat clumps standing up over the crown plus 34 long spikes (was 46 flat 
 
 ## 06:21 step 1: target sheet and measure tool
 `targets/figure_a.json` holds the proportion sheet (6.5 heads, shoulders 2.0 head widths, crotch 48.5% of height, waist 1.07, hip 1.69). `scripts/measure_figure.py` reads a render's silhouette, converts landmark heights to rows from the camera numbers, measures the width at each landmark, compares to the sheet, prints the errors and writes an overlay image. The rig was relaid to the sheet: heads 6.5 (exact), crotch 48.5% (exact), shoulder 2.01 head widths (target 2.0). Waist and hip cannot be read from the front silhouette while the arms hang against the body; they need measuring from the part meshes, which is step 2's first job.
+
+## 06:24 step 2 (head minimum): contact checks
+`scripts/check_parts.py` reads CONTACTS from the scene and checks each pair: sample the surface of part a near a point and report how far it sits under or clear of part b. 13 contacts, 12 pass; the left sleeve is 3.9 mm under the jacket against a 4.0 mm rule.
+Found and fixed by the checks: the headband floated 5 mm off the forehead, the metal plate floated 6 mm above the band, the ears floated 2.4 mm off the head, the hair shell was 1.3 mm off the skull (now grown 4 mm inward), the head sat 41 mm above the neck (the neck now reaches into the jaw), and the under-jaw was a wide flat disc wider than the chin (mushroom), now tapering to the neck.
+Renders _n56.._n58. Waist and hip still cannot be read from the front outline; they need the part meshes.
