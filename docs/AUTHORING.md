@@ -286,6 +286,7 @@ A metre spacing grew the error with zoom (3.8 -> 13.8 -> 20.7 px). If you must h
 calling a thin feature a mesh fault, render it at 3x the magnification: if the artefact grew, it is the renderer.
 
 ### Point budget (draft vs record)
+(PIXEL_RULE=1 on scripts/mesh_scene.py CLAY renders resamples mesh groups with the same sampler, `shade1.resample_faces_for_screen`; posed or instanced scenes are refused.)
 `render_parts` resamples mesh parts at 0.9 px, spending `point_budget` on VISIBLE triangles only (a coarse depth-tested sample drops hidden ones).
 `report=True` prints part, screen share, demand, budget, points, pitch. When the budget binds, every part coarsens by the SAME factor
 (`allocation='uniform'`); a limit of 1.5x (`MAX_RELAX`) is declared, past it `RenderBudgetError` names the budget needed. A draft at

@@ -635,6 +635,21 @@ def spacing_for_pixels(cam, W, H, ss, depth, px=0.9):
     return float(px) * np.asarray(depth, float) * sc / (H * ss)
 
 
+PROJECTED_SAMPLING = True
+COS_FLOOR = 0.15   # a triangle seen more edge-on than this is sampled as if it were at this cosine (see _tri_cos)
+
+
+def _tri_cos(a, b, c, pos, floor=None):
+    """|cos| between a triangle's normal and the direction to the camera. Sampling one point per 0.9 px of SURFACE area oversamples a
+    foreshortened triangle by 1/cos on screen (measured: nn pitch 0.35 px against 0.64 px on a flat plate, same target), which spends
+    the budget on grazing surface and makes the screen pitch vary with the angle. Sampling per px of PROJECTED area puts the points
+    uniformly on the screen. The floor keeps near edge-on triangles (silhouettes, thin tube sides) from being starved."""
+    n = np.cross(b - a, c - a); nl = np.linalg.norm(n, axis=1)
+    d = pos - (a + b + c) / 3.0; dl = np.linalg.norm(d, axis=1)
+    cs = np.abs((n * d).sum(1)) / np.maximum(nl * dl, 1e-30)
+    return np.maximum(cs, COS_FLOOR if floor is None else floor)
+
+
 class RenderBudgetError(RuntimeError):
     """Raised instead of silently degrading: the render cannot be produced honestly within the point budget or memory."""
 
@@ -642,7 +657,7 @@ class RenderBudgetError(RuntimeError):
 MAX_RELAX = 1.5     # declared limit: the achieved pitch may be at most this factor above the 0.9 px target; beyond it, refuse
 
 
-def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000, tri_mask=None, max_relax=None, part=None):
+def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000, tri_mask=None, max_relax=None, part=None, keep_originals=False, projected=True):
     """Scale-free point set for a triangle mesh. Every triangle is area-sampled at one point per target_px x target_px SS-pixels at
     its NEAREST vertex depth (R2 low-discrepancy, stochastic rounding), the mesh's own vertices are kept, and every point's spacing
     is set from the pixel rule (target_px * pixel footprint at its own depth), so its splat radius is ceil(0.9 * target_px) = 1 px
@@ -669,6 +684,7 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
     a, b, c = v[ft[:, 0]], v[ft[:, 1]], v[ft[:, 2]]
     area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
     zmin = np.maximum(zc[ft].min(1), 0.1)
+    if PROJECTED_SAMPLING and projected: area = area * _tri_cos(a, b, c, pos)
     scale_px = target_px
     for _ in range(4):
         pitch = scale_px * zmin * sc / Hf
@@ -686,13 +702,14 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
                                     'a coarser pitch knowingly.' % (int(need / max(budget, 1) * budget * 1.0 + 0), scale_px / target_px))
         warnings.warn(msg)
     _PITCH['last'] = scale_px
+    _PITCH['originals_kept'] = len(v) if keep_originals else 0
     rng = np.random.RandomState(0)
     n = np.floor(k).astype(np.int64) + (rng.rand(len(k)) < (k - np.floor(k)))
     ti = np.repeat(np.arange(len(ft)), n)
     ii = np.arange(len(ti)); uu = (0.5 + _R2A1 * ii) % 1.0; vv2 = (0.5 + _R2A2 * ii) % 1.0
     fl = uu + vv2 > 1; uu[fl] = 1 - uu[fl]; vv2[fl] = 1 - vv2[fl]; ww = 1 - uu - vv2
     P = ww[:, None] * a[ti] + uu[:, None] * b[ti] + vv2[:, None] * c[ti]
-    allv = np.concatenate([v, P])
+    allv = np.concatenate([v, P]) if keep_originals else P
     zall = np.maximum((allv - pos) @ fw, 0.1)
     sp_new = scale_px * zall * sc / Hf
     res = [allv]
@@ -704,8 +721,11 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
             nv = ww * arr[ft[ti, 0]] + uu * arr[ft[ti, 1]] + vv2 * arr[ft[ti, 2]]
         else:
             nv = ww[:, None] * arr[ft[ti, 0]] + uu[:, None] * arr[ft[ti, 1]] + vv2[:, None] * arr[ft[ti, 2]]
-        res.append(np.concatenate([arr, nv]).astype(np.float32))
+        res.append((np.concatenate([arr, nv]) if keep_originals else nv).astype(np.float32))
     return tuple(res)
+
+
+resample_faces_for_screen = _pixel_resample   # the ONE sampler: render_parts and scripts/mesh_scene.py (PIXEL_RULE=1) both call it
 
 
 def _demand_and_cover(parts_idx, parts, cam, W, H, ss, sample_px):
@@ -731,6 +751,7 @@ def _demand_and_cover(parts_idx, parts, cam, W, H, ss, sample_px):
         a, b, c = v[ft[:, 0]], v[ft[:, 1]], v[ft[:, 2]]
         area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
         zmin = np.maximum(zc[ft].min(1), 0.1)
+        if PROJECTED_SAMPLING: area = area * _tri_cos(a, b, c, pos)
         pitch = C * zmin * sc / Hf
         k = np.maximum(1, np.minimum(np.ceil(area / pitch ** 2), 64)).astype(np.int64)
         ti = np.repeat(np.arange(len(ft)), k); ii = np.arange(len(ti))
@@ -826,7 +847,7 @@ def _check_memory(parts, bud, W, H, ss, point_budget, mem_limit_mb=None, headroo
     """Refuse loudly, with a number, instead of being OOM-killed (SIGKILL leaves no traceback and the scene looks like it ran)."""
     lim = mem_limit_mb or _mem_limit_mb()
     if not lim: return
-    n_orig = sum(len(p['verts']) for p in parts)
+    n_orig = sum(len(p['verts']) for p in parts)   # still held in memory by the scene while render_parts runs, even if the resample replaces them
     n_new = sum(bud.values()) if bud else 0
     est = estimate_peak_mb(n_orig + n_new, W, H, ss)
     if est <= lim * headroom: return

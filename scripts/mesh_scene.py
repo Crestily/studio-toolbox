@@ -85,6 +85,7 @@ for _nm, (_v, _f) in getattr(m, 'MESHES', {}).items():
 RECIPE = getattr(m, 'DISPLACE', {})
 from core17 import pose_points, pose_normals
 POSE_SPEC = None if os.environ.get('NOPOSE') else (m.DS.spec.get('mesh_pose') if hasattr(m, 'DS') else None)
+MESHSRC = {}
 RV = []; RN = []; V = []; Nn = []; SPC = []; COL = []; GRP = []; t = time.time()
 _C = getattr(m, 'COLORS', {}); _DC = getattr(m, 'DEFAULT_COLOR', (0.7, 0.7, 0.7))
 from core13 import build_strands
@@ -125,6 +126,7 @@ for name, (v, f) in meshes.items():
     # Opt out per group (BLUE_OFF=name1,name2) or globally (NOBLUE=1) to prove something with
     # raw sampling. Density: scene BLUE_DENSITY={name: d} or BLUE_DENS env; default matches the
     # mesh's own vertex density so point count and cost stay the same.
+    MESHSRC[name] = (v, f, n)      # the finished surface, for the PIXEL_RULE resample at render time
     _BLUE_OFF = set(os.environ.get('BLUE_OFF', '').split(',')) - {''}
     _copy_of = None
     _sp_blue = None
@@ -181,9 +183,40 @@ COL = apply_paint(np.concatenate(RV), np.concatenate(RN), COL, lambda o: GRP == 
 if POSE_SPEC and GROUND_NAME in meshes and not os.environ.get('NOGROUND'):
     _gm = GRP == _gi[GROUND_NAME]; _dz = np.concatenate(RV)[_gm, 2].min() - V[_gm, 2].min(); V[:, 2] += _dz; print('ground shift %.3f' % _dz)
 SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
+_ORIG = (V, Nn, COL, COL0, GRP, SPC)
+
+
+def _pixel_rule_arrays(view_cam, W, H, ss):
+    """PIXEL_RULE=1: replace each mesh group's blue-noise points by shade1.resample_faces_for_screen (the SAME sampler render_parts uses:
+    0.9 px of projected area per point, splat radius 1 px at any zoom). Colour, paint rules and spacing are recomputed on the new points;
+    strands and other non-mesh groups are kept. Look unchanged, sampling changed. Refuses posed / instanced scenes (their points carry
+    per-point pose and copy state that a resample would drop)."""
+    import shade1
+    if POSE_SPEC or INST_COPIES:
+        print('[render path] PIXEL_RULE refused: scene is posed or instanced; point sampling kept (metre spacing, NO pixel rule)'); return _ORIG
+    V0, N0, C0, CC0, G0, S0 = _ORIG
+    keepm = np.ones(len(V0), bool); nV, nN, nC, nG, nS = [], [], [], [], []
+    budget = int(float(os.environ.get('PIXEL_BUDGET', 1_500_000))); tot = 0
+    for nm, (mv, mf, mn) in MESHSRC.items():
+        if len(mf) == 0 or nm not in _gi: continue
+        keepm &= G0 != _gi[nm]
+        col = np.tile(_C.get(nm, _DC), (len(mv), 1)).astype(float)
+        sp = np.zeros(len(mv))
+        pv, pn, pc, psp = shade1.resample_faces_for_screen(np.asarray(mv, float), [np.asarray(mn, float), col, sp], mf, view_cam, W, H, ss,
+                                                            0.9, budget=max(50_000, budget // max(1, len(MESHSRC))), max_relax=2.0, part=nm)
+        pn = pn / np.maximum(np.linalg.norm(pn, axis=1, keepdims=True), 1e-9)
+        nV.append(pv); nN.append(pn); nC.append(pc); nG.append(np.full(len(pv), _gi[nm])); nS.append(psp); tot += len(pv)
+    Vn = np.concatenate([V0[keepm]] + nV); Nn_ = np.concatenate([N0[keepm]] + nN); Gn = np.concatenate([G0[keepm]] + nG)
+    Sn = np.concatenate([S0[keepm]] + nS); Cn0 = np.concatenate([CC0[keepm]] + nC)
+    Cn = apply_paint(Vn, Nn_, Cn0.copy(), lambda o: Gn == _gi[o], getattr(m, 'COLOR_RULES', []))
+    print('[render path] PIXEL_RULE: mesh groups resampled at the pixel rule (%d points), %d non-mesh points kept' % (tot, int(keepm.sum())))
+    return Vn, Nn_, Cn, Cn0, Gn, Sn
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights
     SS = int(os.environ.get('SS', 2)); SP = float(os.environ.get('SP', 0.0045))
+    V, Nn, COL, COL0, GRP, SPC = _ORIG
+    if os.environ.get('PIXEL_RULE') and os.environ.get('CLAY'):
+        V, Nn, COL, COL0, GRP, SPC = _pixel_rule_arrays(m.VIEWS[view], int(os.environ.get('W', 280 * int(os.environ.get('UP', 2)))), int(os.environ.get('H', 520 * int(os.environ.get('UP', 2)))), SS)
     if os.environ.get('CLAY'):
         # soft shaded clay: smooth gradient, no bands, ink off unless asked for
         from core16 import soft_render
