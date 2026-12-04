@@ -21,11 +21,11 @@ lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.3
 from core29 import walk, bundle, member_field, Members, crack_colour
 from core28 import fill, fill_clumps, rig, frame, plane, speckle, shade_rule, translucent_rule, depth_rule
 ENV = dict(centre=(0.0, 0.0, 7.0), radii=(10.5, 10.5, 3.4), power=2.4, wobble=0.08, seed=1.0)
-_p, _r = walk((0, 0, 0), (0, 0, 1), [dict(length=2.7, bend=6, radius=0.74, wobble=0.012)], pieces=11, radius0=1.05)
+_p, _r = walk((0, 0, 0.22), (0, 0, 1), [dict(length=2.55, bend=6, radius=0.74, wobble=0.012)], pieces=11, radius0=0.95)
 CORDS = bundle(_p, _r, count=10, spread=((0, 0.78), (0.2, 0.55), (0.5, 0.42), (0.8, 0.30), (1, 0.24)), twist=0.30, share=0.45, vary=0.25, seed=2.0)
 SUBS = []; LIMB_PATHS = []
-TIERS = [dict(centre=(0.0, 0.0, 6.4), radii=(4.6, 4.6, 3.2), power=2.2, wobble=0.12, seed=9.0),
-         dict(centre=(0.0, 0.0, 4.7), radii=(6.0, 6.0, 2.1), power=2.4, wobble=0.10, seed=1.0),
+TIERS = [dict(centre=(0.0, 0.0, 6.6), radii=(4.6, 4.6, 2.9), power=2.2, wobble=0.12, seed=9.0),
+         dict(centre=(0.0, 0.0, 5.2), radii=(6.0, 6.0, 1.7), power=2.4, wobble=0.10, seed=1.0),
          dict(centre=(0.0, 0.0, 7.4), radii=(5.2, 5.2, 2.2), power=2.4, wobble=0.10, seed=2.0),
          dict(centre=(0.0, 0.0, 9.2), radii=(3.1, 3.1, 1.4), power=2.4, wobble=0.10, seed=3.0),
          dict(centre=(4.0, 2.7, 6.2), radii=(2.5, 2.5, 1.8), power=2.4, wobble=0.10, seed=4.0),
@@ -35,10 +35,10 @@ TIERS = [dict(centre=(0.0, 0.0, 6.4), radii=(4.6, 4.6, 3.2), power=2.2, wobble=0
 # three side limbs at even spacing plus one leader continuing the trunk line
 LIMBS = [(np.cos(a) * 0.8, np.sin(a) * 0.8, 0.8) for a in (0.6, 2.7, 4.8)] + [(0.28, 0.12, 1.0)]
 SIDE = dict(forks=2, laterals=1, fork_angle=46.0, lateral_angle=60.0, length=2.6, length_share=0.76, share=0.70,
-            min_radius=0.012, pieces=4, curvature=0.14, gravity=0.06, light_seek=0.07, openness=0.55, jitter=0.16, max_members=12000)
+            min_radius=0.012, pieces=4, curvature=0.14, gravity=0.04, light_seek=0.12, openness=0.55, jitter=0.16, max_members=12000)
 LEAD = dict(SIDE, length=2.2, length_share=0.72, min_radius=0.020)
 for k, d0 in enumerate(LIMBS):
-    q, rr = walk(_p[-1], d0, [dict(length=1.1, bend=-22, bend_dir=0, radius=0.34, wobble=0.05), dict(length=0.9, bend=16, bend_dir=40, radius=0.26, wobble=0.05)], pieces=10, radius0=0.46, seed=30 + k)
+    q, rr = walk(_p[-1], d0, [dict(length=1.0, bend=-22, bend_dir=0, radius=0.34, wobble=0.05), dict(length=0.8, bend=16, bend_dir=40, radius=0.26, wobble=0.05)], pieces=10, radius0=0.44, seed=30 + k)
     CORDS += bundle(q, rr, count=6, spread=((0, 0.26), (1, 0.12)), twist=0.2, share=0.55, vary=0.2, seed=40 + k)
     h = q[-1] - q[-2]
     SUBS.append(grow_tree(ENV, origin=q[-1], direction=h, radius=0.27, seed=3.0 + k, rules=LEAD if k == 3 else SIDE))
@@ -47,9 +47,14 @@ for k, d0 in enumerate(LIMBS):
     print('limb', k, 'members', len(SUBS[-1]), 'thin', thin_k)
     LIMB_PATHS += [(q[i_], q[i_ + 1]) for i_ in range(len(q) - 1)]
 _n0 = sum(len(sub) for sub in SUBS)
-SUBS = [prune_outside(sub, TIERS, max_radius=0.07) for sub in SUBS]   # no bare thin tips past the crown boundary
+SUBS = [prune_outside(sub, TIERS, max_radius=0.09) for sub in SUBS]   # no bare thin tips past the crown boundary
 print('pruned', _n0 - sum(len(sub) for sub in SUBS), 'bare tips')
 SEGS = [s_ for sub in SUBS for s_ in sub]
+for k in range(8):                                   # root flares: the trunk stands on roots, not a melted blob
+    a = 0.785 * k + 0.3
+    q, rr = walk((np.cos(a) * 0.38, np.sin(a) * 0.38, 0.72), (np.cos(a) * 1.05, np.sin(a) * 1.05, -0.85),
+                 [dict(length=1.05, bend=8, radius=0.22, wobble=0.05)], pieces=6, radius0=0.26, seed=70 + k)
+    CORDS.append((q, rr, 10.0 + k))
 for k in range(7):
     a = 2.4 * k + 0.5; z0 = 0.9 + 0.35 * k
     q, rr = walk((np.cos(a) * 0.42, np.sin(a) * 0.42, z0), (np.cos(a), np.sin(a), 0.35), [dict(length=0.28, bend=25, radius=0.05, wobble=0.03)], pieces=4, radius0=0.13, seed=60 + k)
@@ -72,26 +77,17 @@ LEAF_AT = []; LEAF_AIM = []
 # clump budget follows each limb's thin-member count, so foliage mass is even across the crown
 thin_of = [sum(1 for s_ in sub if s_[3] < 0.045) for sub in SUBS]
 for k, sub in enumerate(SUBS):
-    at, aim = fill_clumps(sub, TIERS, clumps=int(1700 * thin_of[k] / sum(thin_of)), per=10, radius=0.55, flat=0.6, thin=0.045, seed=7.0 + k)
+    at, aim = fill_clumps(sub, TIERS, clumps=int(3800 * thin_of[k] / sum(thin_of)), per=9, radius=0.30, thin=0.045, seed=7.0 + k)
     LEAF_AT.append(at); LEAF_AIM.append(aim)
 LEAF_AT = np.vstack(LEAF_AT); LEAF_AIM = np.vstack(LEAF_AIM)
 def leafcard(P):
-    # a cluster of three broad lobed leaves off one stalk, each with its own tilt and spin
-    d = None
-    for az, rx, tw, ox in ((0.0, 0.0, 0.35, 0.0), (125.0, 35.0, -0.30, 0.015), (245.0, 28.0, 0.25, -0.012)):
-        ca, sa = np.cos(np.radians(az)), np.sin(np.radians(az)); c, s_ = np.cos(np.radians(rx)), np.sin(np.radians(rx))
-        Rz = np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]]); Rx = np.array([[1, 0, 0], [0, c, -s_], [0, s_, c]])
-        Q2 = (P - np.array([ox, 0.0, 0.0])) @ (Rz @ Rx)
-        lb = leaf_blade(Q2, length=0.125, width=0.060, curl=0.30, cup=0.50, stalk=0.020, stalk_r=0.003, thick=0.0018,
-                        twist=tw, lobes=4, lobe_depth=0.50)
-        lb = np.minimum(lb, midrib(Q2, length=0.125, rise=0.004, thick=0.0013))
-        d = lb if d is None else np.minimum(d, lb)
-    return d
+    return leaf_blade(P, length=0.135, width=0.068, curl=0.30, cup=0.50, stalk=0.022, stalk_r=0.003,
+                      thick=0.0018, twist=0.30, lobes=4, lobe_depth=0.50)
 
 def ground(P): return plane(P, z=0.0, radius=16.0, thick=0.5, undulate=0.06)
 objs = [Obj('trunk', trunk, None), Obj('leafcard', leafcard, None)]
 MESHES = {'twigs': tubes(THIN, sides=5)}
-INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(0.7, 1.7), seed=3.0,
+INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(0.6, 1.3), seed=3.0,
                             spin=True, tilt=0.9, jitter=0.006)}
 BBOX = ((-8.4, -8.4, -0.06), (8.4, 8.4, 10.2))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
@@ -101,7 +97,7 @@ _P = np.array([s_[1] for s_ in THICK] + [s_[0] for s_ in THICK]); _XY = float(np
 EXTRACT = {'trunk': [dict(lo=[-1.15, -1.15, -0.06], hi=[1.15, 1.15, 3.0], h=0.011),
                      dict(lo=[-_XY, -_XY, 2.9], hi=[_XY, _XY, 4.8], h=0.036),
                      dict(lo=[-_XY, -_XY, 4.7], hi=[_XY, _XY, _ZT], h=0.042)],
-           'leafcard': dict(lo=[-0.075, -0.085, -0.010], hi=[0.095, 0.085, 0.160], h=0.0150)}
+           'leafcard': dict(lo=[-0.085, -0.095, -0.012], hi=[0.105, 0.095, 0.175], h=0.022)}
 COLORS = {'trunk': (0.44, 0.36, 0.28), 'twigs': (0.42, 0.35, 0.28), 'leaves': (0.40, 0.54, 0.22), 'leafcard': (0.40, 0.54, 0.22)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 MATERIALS = {'bark': dict(alpha=1.0, spec=0.04, rough=0.9), 'leaf': dict(alpha=1.0, spec=0.22, rough=0.5)}
