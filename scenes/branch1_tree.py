@@ -563,7 +563,15 @@ def trunk_section(net, u, th, Bv, Nv):
     for k in range(RIDGES):
         a_k = RIDGE_PHI + 2 * np.pi * k / RIDGES
         d = np.arctan2(np.sin(phi - a_k), np.cos(phi - a_k))
-        amp = np.maximum(amp, h * np.exp(-np.abs(d / max(1e-6, w_k)) ** _p))
+        # THE CREST HAS A DECLARED ROUNDING. With a plain Gaussian flank the crest is a corner - measured tip
+        # radius of curvature 0.000 m at p 1.0 and 0.003 m at p 1.3, which is what makes the ridges read as fins
+        # and gives the lower trunk its twisted look. p 2.0 rounds it to 0.23-0.31 m but convexes the flank and
+        # loses the concave trough. So the exponent is quadratic near the crest and linear away from it, joined
+        # where both value and slope agree: f(u) = u*u/(2*uc) + uc/2 for u < uc, f(u) = u above.
+        _u = np.abs(d) / max(1e-6, w_k)
+        _uc = float(os.environ.get('RIDGE_UC', '0.35'))
+        _f = np.where(_u < _uc, _u * _u / (2.0 * _uc) + _uc / 2.0, _u)
+        amp = np.maximum(amp, h * np.exp(-_f ** _p))
     return 1.0 + amp
 
 

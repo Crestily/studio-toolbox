@@ -987,3 +987,23 @@ not the clumping.
 SHEET LABEL: the title printed "w None -> 0.26 rad" because the label reads RIDGE_WT, a name that stopped existing
 when the width became RIDGE_WG. The value used was 0.26 from the environment and 0.26 is also the scene's
 declared default, so nothing downstream used an undeclared default - the LABEL was wrong, and it was mine.
+
+## The dotted line, the leader's drift, and the crest rounding (p60 measurements)
+
+THE DOTTED VERTICAL LINE is not a stray node chain: 896 of 897 branches have a tip radius below 6 mm (the taper's
+tip_radius is 2.8 mm). At 41 px per metre a 4 mm twig is 0.16 px wide, so it is drawn as a row of sample points
+and reads as dots. It is a sub-pixel branch, not missing geometry. Fix is a declared minimum visible radius, or a
+minimum line width in the renderer, and it should be declared rather than emergent.
+
+THE LEADER'S LATERAL DRIFT, offset from the base axis:
+  0.60 H 0.151 m (0.3 x trunk radius)   0.70 H 0.035 m   0.80 H 0.533 m   0.90 H 2.070 m   0.99 H 4.132 m
+So it is not tropism pulling the leader - it is my own extension: the trunk's top direction already leans, and I
+continued along that heading for 5.7 m of run, which multiplies a small lean into 4.1 m. The fix is a damped
+heading that relaxes toward vertical with height, as a leader property.
+
+CREST ROUNDING, tip radius of curvature against lobe length, at 0.45 / 0.20 m above the base:
+  plain Gaussian flank (p 1.0, no rounding):  0.000 / 0.003 m   ratio 0.00   (a corner: the fins)
+  p 2.0 (rounded but convex flanks):          0.228 / 0.306 m   ratio 0.27 / 0.32
+  quadratic crest joined to linear flank, uc 0.35: 0.160 / 0.212 m   ratio 0.26 / 0.32
+The joined profile keeps the concave trough and gets the rounding, so it is the one kept: crest radius 0.26 to
+0.32 of the lobe length, declared by uc, not by taste.
