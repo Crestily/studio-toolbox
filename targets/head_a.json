@@ -1,0 +1,7 @@
+{
+  "name": "head_a",
+  "note": "face layout, every number in head units (H = head height, W = head width) measured from the chin. eye_line 0.45H, brow 0.64H, nose base 0.34H, mouth 0.23H. eye width 0.26W, gap between eyes 0.20W. jaw corner width 0.72W, chin 0.26W.",
+  "eye_line": 0.45, "brow_line": 0.64, "nose_base": 0.34, "mouth_line": 0.23,
+  "eye_w": 0.26, "eye_gap": 0.20, "eye_h": 0.24,
+  "jaw_w": 0.72, "chin_w": 0.26, "cheek_w": 0.96, "head_d": 1.10
+}

@@ -392,3 +392,7 @@ Hair: 90 fat clumps standing up over the crown plus 34 long spikes (was 46 flat 
 `scripts/check_parts.py` reads CONTACTS from the scene and checks each pair: sample the surface of part a near a point and report how far it sits under or clear of part b. 13 contacts, 12 pass; the left sleeve is 3.9 mm under the jacket against a 4.0 mm rule.
 Found and fixed by the checks: the headband floated 5 mm off the forehead, the metal plate floated 6 mm above the band, the ears floated 2.4 mm off the head, the hair shell was 1.3 mm off the skull (now grown 4 mm inward), the head sat 41 mm above the neck (the neck now reaches into the jaw), and the under-jaw was a wide flat disc wider than the chin (mushroom), now tapering to the neck.
 Renders _n56.._n58. Waist and hip still cannot be read from the front outline; they need the part meshes.
+
+## 06:25 step 3 setup: head sheet and head measure
+targets/head_a.json is the face layout in head units (eye line 0.45H, brow 0.64H, nose base 0.34H, mouth 0.23H, eye width 0.26W, eye gap 0.20W, jaw 0.72W, chin 0.26W, head depth 1.10H). scripts/measure_head.py reads the part meshes and prints got/want/error for each.
+First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (0.72), cheek 0.936 (0.96), depth 0.932 (1.10, too shallow), eye width 0.21 (0.26, too narrow), eye height 0.21 (0.24), eye line 0.458 (0.45), eye gap 0.31 (0.20, too far apart), brow 0.665 (0.64), mouth line 0.232 (0.23), mouth width 0.179 (0.16).
