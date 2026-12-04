@@ -1651,3 +1651,17 @@ Process: ten shell blocks plus ten cutter passes plus a full-size render exceede
 - tree_v3 low_mass 0.29 at 93% of the height against the engine's 0.64 at 75%, so the drooping limb is gone; its
   trunk_width is 0.08 against the reference's 0.14.
 - docs/SCORING.md added: the one page on what a number means, what it cannot see, and which comparisons are valid.
+
+
+## pass 29 (13:13 PST): tree_v3 skeleton (limb fix) imported, reframed, leaf colour matched to the photo
+_t29c_three4.png 60.4 (sil 56.2, edge 68.9, color 43.7, fine 54.8, layout 83.2), score1 v1.5 #c66e3c22, fixed mask.
+Deltas from pass 28, same scorer and mask: silhouette +7.0, layout +12.3 (the engine's tree_v3 limb fix: low socket
+elevation 78 deg falling to 26, the drooping limb is gone), edge -8.6 then partly recovered, fine -7.4, colour +2.0.
+Base line: ours 0.158 at 89% vs ref 0.195 at 92% - the low mass is FIXED. New flag: ours_trunk 0.032 vs ref 0.144,
+the tree_v3 trunk reads thin mid-height (its taper is the engine's geometry; flagged, not chased).
+Leaf colour matched to the reference greens by sampling: ref green pixels mean (0.241, 0.296, 0.140), ours were
+(0.210, 0.257, 0.102) - too dark and too yellow. Paint fn now brightness 0.88+0.55t by height, mottle 0.85+0.3h,
+blue bias 1.18; ours now (0.234, 0.286, 0.127). A brighter/wider variant (0.94/0.38) scored 0.1 worse; kept this.
+BBOX refit to tree_v3 bounds ((-8.4,-8.4,0.0),(8.4,8.4,11.5)): crown top and roots were out of frame; score-neutral
+(the scorer aligns by bbox) but the render was visually cropped. Porosity on v3: 11.8% in 55 gaps, largest 0.92%,
+dominant share 11.2% - many small gaps, none dominant, open crown held.

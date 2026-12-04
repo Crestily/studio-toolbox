@@ -15,7 +15,7 @@ if not os.path.exists('/tmp/tree5_settings.pkl'):
 T = types.SimpleNamespace(**pickle.load(open('/tmp/tree5_settings.pkl', 'rb')))
 from core import Scene
 from engine import run_program, load_program, realize
-PROG = os.environ.get('PROGRAM', os.path.join(ROOT, 'engine', 'programs', 'tree_v1.json'))
+PROG = os.environ.get('PROGRAM', os.path.join(ROOT, 'engine', 'programs', 'tree_v3.json'))
 prog = load_program(PROG)
 g = run_program(prog)
 items = realize(g, 'full', prog.get('realize'))
@@ -66,7 +66,7 @@ for tag, lst in parts.items():
 print('engine meshes', {k: (len(v[0]), len(v[1])) for k, v in MESHES.items()})
 
 objs = []
-lights = T.lights; BBOX = T.BBOX
+lights = T.lights; BBOX = ((-8.4, -8.4, 0.0), (8.4, 8.4, 11.5))   # tree_v3 bounds: crown top 11.4, roots sink below 0
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 BARK = T.COLORS['trunk']; TWIG = T.COLORS['twigs']; LEAF = T.COLORS['leaves']
@@ -84,9 +84,10 @@ def _leaf_paint(verts, normals, colors, mask):
     idx = np.where(mask)[0]
     if len(idx) == 0: return colors
     z = verts[idx, 2]; t = np.clip((z - 2.0) / 8.0, 0, 1)[:, None]        # darker low, brighter high
-    g = 0.72 + 0.5 * t
+    g = 0.88 + 0.55 * t
     h = np.sin(verts[idx, 0] * 5.3 + verts[idx, 1] * 7.1) * np.sin(verts[idx, 1] * 4.7 + z * 3.9)
-    g = g * (0.9 + 0.2 * h[:, None])                                       # mottle
+    g = g * (0.85 + 0.3 * h[:, None])                                      # mottle: sun/shadow spread of a real crown
+    g = g * np.array([[[1.0, 1.0, 1.18]]])                                 # hue toward the photo's green (ours read too yellow)
     colors[idx] = colors[idx] * g
     return colors
 COLOR_RULES = [dict(object='clumps', kind='fn', fn=_leaf_paint)]
