@@ -77,11 +77,16 @@ REF is the reference panel cropped to a single view. For a photo reference add `
 `scripts/make_mask.py` builds one. Pass `--json` and read `overall`, `metrics`, `bands`, `porosity`, `base`, `parts`,
 `hints` and `scorer`.
 
-For a glued side by side, pass the sheet itself plus `--cuts` (for example `--cuts 0.333,0.667`). That is pair mode and
-it is the only place `--margin` does anything.
+For a glued side by side, pass the sheet itself plus `--cuts`, and put the cut on the FAR edge of the gutter. A cut
+through the middle of a gutter leaves gutter pixels in the render panel, which becomes a dark band on its left edge and
+moves the number: the bike reads 70.8 with the gutter excluded (panels cropped 0..900 and 926..1800 of a 1800 px sheet)
+and 72.4 when the split is taken at 0.5. 70.8 is the record. When in doubt, crop the two panels yourself and pass
+`--ref` and `--ours`. Do not combine `--margin` with `--cuts`: the margin crops first and the cuts are then fractions
+of the cropped image, so the split lands in the wrong place.
 
 Registered masks live in `docs/refmasks/index.json` and each one has an id of the form `name#hash`, printed on every
-run as `ref_mask_used`. Current: `tree_ref#6a6d00df`, `bike_ref#8cd4a03d`, `building_ref#94d56377`. Each mask is
+run as `ref_mask_used`. When you pass `--ref-mask` yourself the run prints `given` instead, so say which registered mask
+file you passed. Current: `tree_ref#6a6d00df`, `bike_ref#8cd4a03d`, `building_ref#94d56377`. Each mask is
 stored at ten uniform margin crops and the stored mask is cropped by the matched margin, so a mask and a render from
 different margins still line up.
 

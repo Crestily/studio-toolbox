@@ -1665,3 +1665,14 @@ blue bias 1.18; ours now (0.234, 0.286, 0.127). A brighter/wider variant (0.94/0
 BBOX refit to tree_v3 bounds ((-8.4,-8.4,0.0),(8.4,8.4,11.5)): crown top and roots were out of frame; score-neutral
 (the scorer aligns by bbox) but the render was visually cropped. Porosity on v3: 11.8% in 55 gaps, largest 0.92%,
 dominant share 11.2% - many small gaps, none dominant, open crown held.
+### Bike yardstick: 70.8 confirmed under the live id, and the pair-split trap that produces 72.4
+- Re-scored under score1 v1.5 #c66e3c22 with bike_ref#8cd4a03d: the bike reads 70.8 when the render panel is cropped
+  clear of the gutter (panels 0..900 and 926..1800 of the 1800 px sheet). It reads 72.4 when the pair is split at
+  --cuts 0.5, because that leaves the 26 px gutter in the render panel and it becomes a dark band on the left edge.
+  70.8 is the record and 72.4 is the same render with a bad crop, not a change in the yardstick.
+- The old code (#c2baac13) and the current code (#c66e3c22) both give 72.4 on the bad crop and 70.8 on the good one,
+  so the diagnostic-line change did not move the bike.
+- tree pass 20 and pass 22 re-verified under the live id: 54.6 and 56.6, matching the numbers on record. No
+  restatement needed for either.
+- docs/SCORING.md now carries this: cut on the far edge of the gutter, never combine --margin with --cuts, and a mask
+  passed by hand prints as "given" rather than its registered id.
