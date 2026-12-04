@@ -33,6 +33,13 @@ PARTS = m.PARTS
 if '--no-densify' in sys.argv:
     for _p in PARTS:
         _p.pop('faces', None)
+if '--clay' in sys.argv:                      # shape-only view: one grey albedo, no emission, no metal
+    for _p in PARTS:
+        _p['colors'] = (0.7, 0.7, 0.7)
+        for _k in ('icolors', 'iemissive'):
+            _p.pop(_k, None)
+        _p['emissive'] = 0.0
+        _p['metal'] = 0.0
 CAM = m.CAM
 LIGHTS = getattr(m, 'LIGHTS', None)
 ENV = getattr(m, 'ENV', {})
@@ -42,7 +49,12 @@ import shade1
 from core16 import soft_render
 
 t = time.time()
-lin, hitm = shade1.render_parts(PARTS, CAM, W, H, ss=SS, lights=LIGHTS, return_linear=True, **ENV)
+kw = dict(ENV)
+if '--flat-bg' in sys.argv:                   # shape-only rule: flat neutral background
+    kw['bg'] = (0.5, 0.5, 0.5)
+if '--no-bloom' in sys.argv:                  # shape-only rule: no post-processing
+    kw['bloom'] = 0.0
+lin, hitm = shade1.render_parts(PARTS, CAM, W, H, ss=SS, lights=LIGHTS, return_linear=True, **kw)
 print('new(linear) %.1f s' % (time.time() - t), flush=True)
 
 old = None
