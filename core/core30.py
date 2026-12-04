@@ -66,21 +66,30 @@ def grow_tree(env, origin=(0, 0, 0), direction=(0, 0, 1), radius=0.25, rules=Non
 
 def check_connected(segs, extra=(), tol=1e-3):
     """Every member except those starting at a root must start on another member. `extra` are (a, b) pairs
-    (for example the polyline a subtree is grafted on) that count as parents. Raises AssertionError."""
+    (for example the polyline a subtree is grafted on) that count as parents. Raises AssertionError.
+    Children start exactly on a parent's endpoint, so the common case is an O(n) endpoint lookup;
+    anything that misses falls back to a point-to-segment distance check (which also catches grafts)."""
+    key = lambda p: tuple(np.round(np.asarray(p, float), 6))
+    endset = set()
+    for s in segs: endset.add(key(s[1]))
+    for a, b in extra:
+        endset.add(key(a)); endset.add(key(b))
+    need = [i for i, s in enumerate(segs) if key(s[0]) not in endset]
+    if not need:
+        return []
     A = np.array([s[0] for s in segs], float); B = np.array([s[1] for s in segs], float)
     for a, b in extra:
         A = np.vstack([A, np.asarray(a, float)[None]]); B = np.vstack([B, np.asarray(b, float)[None]])
-    S = np.array([s[0] for s in segs], float)
-    bad = []
     V = B - A; L2 = np.maximum((V * V).sum(1), 1e-12)
-    for i, p in enumerate(S):
+    bad = []
+    for i in need:
+        p = np.asarray(segs[i][0], float)
         t = np.clip(((p - A) * V).sum(1) / L2, 0, 1)
         d = np.linalg.norm(A + V * t[:, None] - p, axis=1)
-        if i < len(segs): d[i] = 1e9                     # not its own parent
+        d[i] = 1e9                                            # not its own parent
         if d.min() > tol:
             bad.append((i, float(d.min())))
-    roots = [b for b in bad]
-    return roots                                          # members that start on nothing (the true roots show here)
+    return bad
 
 
 def assert_connected(segs, extra=(), max_roots=0, tol=1e-3):
@@ -100,3 +109,27 @@ def assert_covered(segs, regions, margin=0.0):
         ok |= ((P >= lo) & (P <= hi)).all(1)
     if not ok.all():
         raise AssertionError('%d member ends lie outside every extraction region, first at %s' % ((~ok).sum(), np.round(P[~ok][0], 2)))
+
+
+def prune_outside(segs, env, max_radius=0.05, q_max=1.0):
+    """Cut thin members (end radius <= max_radius) whose end lies outside the boundary, and everything
+    downstream of them, so no bare tips poke past the foliage and the rest stays connected. Children
+    start exactly on a parent's end, so a parent lookup by endpoint is exact."""
+    from core28 import _q
+    B = np.array([s[1] for s in segs], float)
+    out = (_q(B, env) > q_max) & (np.array([s[3] for s in segs]) <= max_radius)
+    end_of = {}
+    for i, s in enumerate(segs):
+        end_of[tuple(np.round(s[1], 6))] = i
+    keep = np.ones(len(segs), bool)
+    changed = True
+    while changed:
+        changed = False
+        for i, s in enumerate(segs):
+            if not keep[i]: continue
+            if out[i]:
+                keep[i] = False; changed = True; continue
+            p = end_of.get(tuple(np.round(s[0], 6)))
+            if p is not None and p != i and not keep[p]:
+                keep[i] = False; changed = True
+    return [s for i, s in enumerate(segs) if keep[i]]

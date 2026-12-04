@@ -77,6 +77,11 @@ for _nm, _sp in getattr(m, 'INSTANCES', {}).items():
     print(_nm, len(_V), 'verts from', len(_sp['at']), 'copies of', _sp['base'], '%.1f s' % (time.time() - _t), flush=True)
 for _nm, _sp in getattr(m, 'INSTANCES', {}).items():
     meshes.pop(_sp['base'], None)
+# pre-built meshes the scene hands us directly (no field extraction): thin swept members and the like
+for _nm, (_v, _f) in getattr(m, 'MESHES', {}).items():
+    if os.environ.get('ONLY') and _nm not in set(os.environ['ONLY'].split(',')): continue
+    meshes[_nm] = (np.asarray(_v, float), np.asarray(_f, int)); O[_nm] = Obj(_nm, None, None)
+    print(_nm, len(meshes[_nm][0]), 'verts direct mesh', flush=True)
 RECIPE = getattr(m, 'DISPLACE', {})
 from core17 import pose_points, pose_normals
 POSE_SPEC = None if os.environ.get('NOPOSE') else (m.DS.spec.get('mesh_pose') if hasattr(m, 'DS') else None)

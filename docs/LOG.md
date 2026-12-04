@@ -1300,3 +1300,12 @@ four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the h
 - Trunk cords stay apart longer mid-height (spread keys through the middle, share 0.45).
 - Members 2590, generations 9, connectivity assert passes, coverage assert passes.
 - Honest gaps: branch tips poke out bare past the leaf boundary (spiky claws at mid-left and top-left); foliage still reads as separate blobs rather than one continuous canopy; trunk base melts into a rounded blob at ground level; thin-member renderer still needed for 10+ generations.
+
+## pass 15/16 (tree5, 12:21) - thin-member renderer
+- The root cause of blob-and-spike crowns: the field extractor has a cell size, and any member thinner than about one cell (0.03 m) silently vanished, so deep generations of twigs never rendered. Fixed with a new general tool, core31: `tubes` sweeps every thin member into a real tapered tube with its true start and end radii, and `split_thin` parts a skeleton at the radius where the field stops seeing members. mesh_scene.py now takes a scene-level MESHES dict of pre-built meshes that skip extraction entirely.
+- With thin members out of the field, crown extraction cells went UP (0.036/0.042, faster) while twigs render finer than the old cells ever could. The limit inverted: the smaller the member, the cheaper it is.
+- check_connected rewritten O(n): children start exactly on a parent's endpoint, so the common case is an endpoint-dict lookup; misses fall back to the point-to-segment distance check (grafts). Connectivity is still enforced on every render.
+- min_radius dropped 0.032 -> 0.012 (leader 0.020): 11 generations now. This pass: 22,527 members grown, 6,452 bare tips pruned by core30.prune_outside, 16,075 branches rendered (2,050 through the field + 14,025 tubed twigs). Scene build 2.5 s.
+- Memory: 21,576 leaf copies OOM-killed the clay render (exit 137). Rendered at 17k copies / 3.0M leaf verts. Leaf budget is now the binding limit, not branches.
+- Limb walks shortened and thinned so the bare thick claws stay inside the foliage; prune max_radius 0.07.
+- Honest gaps: trunk base still melts into a rounded blob at ground level; two short bare stubs still poke past foliage at the left rim; canopy underside hangs as a leaf curtain that hides the big limbs (the reference shows the limbs reaching up into the crown); edge texture still reads as clumps rather than fine spray.
