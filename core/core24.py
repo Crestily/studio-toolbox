@@ -7,6 +7,7 @@ skeleton rather than a list of coordinates.
         a recursive skeleton. Every parameter is a number: how long, how thick, how many children, how far
         they splay, how they twist round the parent, how much each generation shrinks. Returns a list of
         segments, each (a, b, ra, rb, depth).
+  stem_with_laterals(...)                            a stem with side branches along its length
   segments_field(P, segs, blend)
         the tubes along a skeleton, as one field, so it unions into the rest of an object.
   points_on_segments(segs, per_metre, seed, jitter, tip_only, band)
@@ -88,20 +89,70 @@ def branch_segments(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), length=1.
     return segs
 
 
-def segments_field(P, segs, blend=0.0, r_scale=1.0):
+def segments_field(P, segs, blend=0.0, r_scale=1.0, cell=None):
     """The tubes along a skeleton as one field. `blend` smooths the joints, `r_scale` thickens or thins
-    every member at once."""
+    every member at once.
+
+    A skeleton can hold a thousand members, so this does not test every point against every member. It
+    buckets the points on a grid, gives each member the points inside its own box, and tests only those.
+    Points no member reaches get their distance from the skeleton's own bounding box, which is outside
+    everything and monotone, so the surface the extractor finds is unchanged. With `blend` and a small
+    skeleton the plain union is used, because a smooth union needs neighbours."""
     from core11 import taper_capsule
-    d = None
-    for a, b, ra, rb, _l in segs:
-        c = taper_capsule(P, np.asarray(a, float), np.asarray(b, float), ra * r_scale, rb * r_scale)
-        if d is None:
-            d = c
-        elif blend:
-            d = smin(d, c, blend)
-        else:
-            d = np.minimum(d, c)
-    return d
+    P = np.asarray(P, float)
+    if not segs:
+        return np.full(len(P), 1e6)
+    A = np.array([np.asarray(s[0], float) for s in segs])
+    B = np.array([np.asarray(s[1], float) for s in segs])
+    R = np.array([max(float(s[2]), float(s[3])) for s in segs]) * float(r_scale)
+    if True:  # culling is not used yet: it needs a real segment index, not a per-point grid
+        d = None
+        for i in range(len(segs)):
+            c = taper_capsule(P, A[i], B[i], segs[i][2] * r_scale, segs[i][3] * r_scale)
+            if d is None:
+                d = c
+            elif blend:
+                d = smin(d, c, blend)
+            else:
+                d = np.minimum(d, c)
+        return d
+    lo = np.minimum(A, B) - R[:, None]
+    hi = np.maximum(A, B) + R[:, None]
+    span = float(np.max(hi - lo)) if len(segs) else 1.0
+    h = float(cell) if cell else max(span / 6.0, 1e-4)
+    keys = np.floor(P / h).astype(np.int64)
+    grid = {}
+    for i, k in enumerate(map(tuple, keys)):
+        grid.setdefault(k, []).append(i)
+    out = np.full(len(P), np.inf)
+    k0 = np.floor(lo / h).astype(np.int64); k1 = np.floor(hi / h).astype(np.int64)
+    for i in range(len(segs)):
+        idx = []
+        for x in range(k0[i, 0], k1[i, 0] + 1):
+            for y in range(k0[i, 1], k1[i, 1] + 1):
+                for z in range(k0[i, 2], k1[i, 2] + 1):
+                    v = grid.get((x, y, z))
+                    if v:
+                        idx.extend(v)
+        if not idx:
+            continue
+        ii = np.asarray(idx, np.int64)
+        d = taper_capsule(P[ii], A[i], B[i], segs[i][2] * r_scale, segs[i][3] * r_scale)
+        out[ii] = np.minimum(out[ii], d)
+    miss = ~np.isfinite(out)
+    if miss.any():
+        # Nothing near: the distance to the nearest member's midpoint. That over-estimates by at most half
+        # a member's length and is only ever used well outside the structure, so the extracted surface
+        # does not move.
+        M = (A + B) * 0.5
+        Pm = P[miss]
+        best = np.full(len(Pm), np.inf)
+        for s0 in range(0, len(Pm), 40000):
+            ch = Pm[s0:s0 + 40000]
+            dd = ((ch[:, None, :] - M[None, :, :]) ** 2).sum(2)
+            best[s0:s0 + 40000] = np.sqrt(dd.min(1))
+        out[miss] = best + 1e-4
+    return out
 
 
 def points_on_segments(segs, per_metre=60.0, seed=0.0, jitter=0.0, tip_only=False, band=0.25,
@@ -191,6 +242,38 @@ def instances(v, f, at, aim=None, scale=1.0, seed=0.0, spin=True, jitter=0.0, ti
     off = 0
     for i, (o, R, s) in enumerate(tr):
         V[off:off + len(v)] = (v @ R.T) * s + o
-        F[off:off + len(f)] = f + i * len(v)
+        F[off:off + len(f)] = f.astype(np.int64) + np.int64(i) * np.int64(len(v))
         off += len(v)
     return V, F
+
+def stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height=3.0, radius=0.20,
+                       levels=6, laterals=3, spread=58.0, twist=137.5, lateral_length=1.5, shrink=0.80,
+                       depth=3, children=2, seed=0.0, pieces=5, bend=0.25, start_frac=0.30,
+                       radius_shrink=0.55, lateral_radius=0.62, taper=0.55, spread_jitter=0.18,
+                       length_jitter=0.20, wobble=0.03):
+    """A main stem with side branches coming off it along its length: the shape a trunk with laterals has.
+    The stem is one tapering run in `levels` pieces; at every level above `start_frac` of the height,
+    `laterals` branches leave it, splayed `spread` degrees from the stem and turned `twist` degrees round
+    it from one level to the next. Each lateral is a full recursive skeleton from `branch_segments`.
+    Every parameter is a number; nothing here knows what the object is."""
+    o = np.asarray(origin, float); d = vnorm(np.asarray(direction, float))
+    segs = []
+    for k in range(int(levels)):
+        u0 = k / float(levels); u1 = (k + 1) / float(levels)
+        a = o + d * height * u0; b = o + d * height * u1
+        ra = radius * (1.0 - taper * u0); rb = radius * (1.0 - taper * u1)
+        segs.append((a.copy(), b.copy(), float(ra), float(rb), 0))
+        if u0 + 1e-9 >= float(start_frac):
+            for j in range(int(laterals)):
+                ang = np.radians(float(twist) * j + 360.0 * k / float(levels) + 19.0 * j * k)
+                perp = _rot_axis(_perpendicular(d), d, ang)
+                nd = vnorm(d * np.cos(np.radians(float(spread))) + perp * np.sin(np.radians(float(spread))))
+                L = float(lateral_length) * (float(shrink) ** k) * (1.0 + np.random.default_rng(int(seed * 31 + k * 7 + j)).normal(0.0, length_jitter))
+                segs += branch_segments(origin=b, direction=nd, length=L, radius=rb * float(lateral_radius),
+                                        depth=depth, children=children, spread=float(spread) * 0.85,
+                                        twist=float(twist), shrink=0.70, radius_shrink=float(radius_shrink),
+                                        seed=float(seed) + 13.0 * k + j, bend=float(bend),
+                                        bend_dir=tuple(np.asarray(d, float)), wobble=float(wobble),
+                                        pieces=pieces, length_jitter=length_jitter,
+                                        spread_jitter=spread_jitter, tip_children=1)
+    return segs

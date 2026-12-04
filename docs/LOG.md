@@ -995,3 +995,17 @@ Tree rebuilt with it: skeleton of 40 branches from one recursive call, six root 
 tool laid almost flat for the flare, 8412 instanced leaves (2.19 M vertices) built in 0.6 s. The old
 crown-of-blobs is gone. Still wrong: the canopy is two vertical antler masses, the leaves clump on the
 branch lines instead of filling a volume, bark relief is barely visible, and the leaves are too round.
+
+## 2026-12-04 10:19  stem with laterals; cache key covers the code
+- `core24.stem_with_laterals(origin, direction, height, radius, levels, laterals, spread, twist,
+  lateral_length, shrink, depth, children, ...)`: a main stem in `levels` pieces with `laterals` side
+  branches leaving it at every level above `start_frac`, each a full recursive skeleton. This is the shape
+  a trunk with side branches has; the earlier single split gave two leaders and a V crown.
+- `segments_field` now takes `cell=`; the culled path is written but NOT used: its far-point fallback
+  filled the whole box, and its point grid needs a real segment index. Plain union for now.
+- `instances` face offset overflowed int32; now int64 explicitly.
+- mesh cache key now hashes every core/*.py too. Without that a code fix kept rendering the old mesh
+  (it cost two renders to notice).
+Tree now: 5 stem levels, 3 laterals each, depth 2, 9740 leaves. Reads as a tree with a spreading crown.
+Still wrong: the trunk is speckled (bark noise finer than the 26 mm extract cell), the crown top is flat,
+leaf density is uneven at the edges.

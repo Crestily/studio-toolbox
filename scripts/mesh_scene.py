@@ -18,6 +18,9 @@ for _t in sorted(os.listdir('/downloads/targets')):
     _p = os.path.join('/downloads/targets', _t)
     if _p.endswith('.json') and os.path.isfile(_p):
         _h.update(open(_p, 'rb').read())
+for _c in sorted(os.listdir('/downloads/core')):
+    if _c.endswith('.py'):
+        _h.update(open(os.path.join('/downloads/core', _c), 'rb').read())
 _h.update(json.dumps(getattr(m, 'EXTRACT', {}), sort_keys=True, default=str).encode())
 _h.update(repr(sorted((k, v) for k, v in os.environ.items() if k in ('HFORM', 'RELAX', 'FINE', 'LIMBS', 'SLACK', 'SUBDIV'))).encode())
 CKEY = _h.hexdigest()[:10]
