@@ -291,7 +291,7 @@ def stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height
                        levels=6, laterals=3, spread=58.0, twist=137.5, lateral_length=1.5, shrink=0.80,
                        depth=3, children=2, seed=0.0, pieces=5, bend=0.25, start_frac=0.30,
                        radius_shrink=0.55, lateral_radius=0.62, taper=0.55, spread_jitter=0.18,
-                       length_jitter=0.20, wobble=0.03):
+                       length_jitter=0.20, wobble=0.03, spread_profile=None, length_profile=None):
     """A main stem with side branches coming off it along its length: the shape a trunk with laterals has.
     The stem is one tapering run in `levels` pieces; at every level above `start_frac` of the height,
     `laterals` branches leave it, splayed `spread` degrees from the stem and turned `twist` degrees round
@@ -305,11 +305,13 @@ def stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height
         ra = radius * (1.0 - taper * u0); rb = radius * (1.0 - taper * u1)
         segs.append((a.copy(), b.copy(), float(ra), float(rb), 0))
         if u0 + 1e-9 >= float(start_frac):
+            sp_k = float(spread) * (float(spread_profile[k]) if spread_profile else 1.0)
             for j in range(int(laterals)):
                 ang = np.radians(float(twist) * j + 360.0 * k / float(levels) + 19.0 * j * k)
                 perp = _rot_axis(_perpendicular(d), d, ang)
-                nd = vnorm(d * np.cos(np.radians(float(spread))) + perp * np.sin(np.radians(float(spread))))
-                L = float(lateral_length) * (float(shrink) ** k) * (1.0 + np.random.default_rng(int(seed * 31 + k * 7 + j)).normal(0.0, length_jitter))
+                nd = vnorm(d * np.cos(np.radians(sp_k)) + perp * np.sin(np.radians(sp_k)))
+                lm = float(length_profile[k]) if length_profile else (float(shrink) ** k)
+                L = float(lateral_length) * lm * (1.0 + np.random.default_rng(int(seed * 31 + k * 7 + j)).normal(0.0, length_jitter))
                 segs += branch_segments(origin=b, direction=nd, length=L, radius=rb * float(lateral_radius),
                                         depth=depth, children=children, spread=float(spread) * 0.85,
                                         twist=float(twist), shrink=0.70, radius_shrink=float(radius_shrink),

@@ -1046,3 +1046,22 @@ Tree rebuilt with 7 stem levels, 3 laterals each, depth 3: 907 members, 16720 in
 render 16 s. Crown is now a full mass of individual leaves on visible branches.
 Still wrong: bark relief invisible at a 30 mm cell, lower branches bare, crown a round blob rather than a
 wide flat one.
+
+## 2026-12-04 10:29  relief and small forms; tree rebuilt against the oak yardstick
+New `core/core26.py`, general, parameters only:
+  ridge_disp(d, P, axis, scale, amp, sharp, stretch, seed)  relief whose ridges run along an axis: the
+      noise is squashed along the axis and folded 1-|2n-1| so the valleys are sharp and the ridges long
+  flare(P, base, height, radius, ribs, rib_amp, rib_sharp, taper, seed)  a widening at the foot of a
+      vertical form with radial ribs, fading out at `height`
+  leaf_blade(P, length, width, curl, cup, stalk, stalk_r, thick, twist)  a blade on a stalk that widens,
+      tapers, bends along its length and cups across its width
+  midrib(P, length, rise, thick)  a raised line down a blade
+`stem_with_laterals` gained `spread_profile` and `length_profile`, so a crown can be wide and flat instead of
+a ball: a per-level multiplier on spread and on branch length.
+
+Tree rebuilt: 7 stem levels with profiles (lowest laterals 1.35x long and 1.3x wider spread), depth 4
+(1867 members), flared buttressed base with 7 ribs, two scales of ridge relief on the trunk, leaves as
+curled cupped blades with stalks and midribs, 12835 instances. Crown is now 7.5 m wide against 5.9 m tall.
+Still wrong against the oak: the crown is a shell of leaves with gaps and no interior, the trunk is a smooth
+tapered pole with a skirt of roots rather than a massive ridged multi-stem, the limbs are whorled and
+straight where the oak's fork irregularly and arch, and the bark relief does not show at a 20 mm cell.
