@@ -1065,3 +1065,11 @@ curled cupped blades with stalks and midribs, 12835 instances. Crown is now 7.5 
 Still wrong against the oak: the crown is a shell of leaves with gaps and no interior, the trunk is a smooth
 tapered pole with a skirt of roots rather than a massive ridged multi-stem, the limbs are whorled and
 straight where the oak's fork irregularly and arch, and the bark relief does not show at a 20 mm cell.
+
+## Tree pass 8: flared ribbed foot, two-scale ridge relief, three-region trunk cell
+- `core26.flare` + `ridge_disp` wired into `scenes/tree.py` trunk; `EXTRACT['trunk']` split into
+  three regions (16 mm below 2.3 m, 30 mm to 4.1 m, 55 mm above) so the trunk cell stays fine where
+  the relief is.
+- Visible: the flared ribbed foot and the six roots now read at the base.
+- Still wrong: bark relief is invisible at this camera distance; the crown came out sparser than
+  pass 5, with a bare fork region and stubby perpendicular laterals. No gain in the crown this pass.
