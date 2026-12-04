@@ -46,3 +46,22 @@ Report the closest approach between facing sheets beside the fold-back count, ev
 - Section flags: pinch at 40 percent of axis (area 0.32 of the lower neighbouring peak), bulge at 11 percent (4.99 of the higher neighbouring trough), bulge at 77 percent (3.09).
 - Closest approach at the ear root at h=1.6 mm: 2.43 mm (1.52 cells), 0 fold-backs.
 - Second cell size (h=0.8 mm) is queued, not done: the ray probe is O(verts x triangles) and the h=0.8 build plus probe runs past two minutes. scripts/ear_sheets.py now takes EAR_PROBE_STEP to subsample the query vertices, and the next run gets the h=0.8 number with it.
+
+## RETIRED: the 2.95 shoulder section ratio
+The 2.95 plate section ratio is retired, not corrected. It was measured on the p14 mesh, which had 6,200 crossing triangle pairs, so the number came from a broken mesh and means nothing now. Do not re-derive it or quote it.
+
+## section aspect ratio: convention, and the table
+CONVENTION, stated before any number: width = the x extent of the section at that height (left to right), depth = the y extent of the section at that height (front to back), ratio = width / depth. Ten evenly spaced heights from chin to crown, ears excluded, head height 224.2 mm:
+  z -90.0 mm  width 102.4  depth 154.7  w/d 0.66
+  z -67.6 mm  width 119.7  depth 172.0  w/d 0.70
+  z -45.1 mm  width 133.3  depth 174.0  w/d 0.77
+  z -22.7 mm  width 142.1  depth 198.1  w/d 0.72
+  z  -0.3 mm  width 139.9  depth 200.9  w/d 0.70
+  z  22.1 mm  width 147.4  depth 198.8  w/d 0.74
+  z  44.5 mm  width 152.0  depth 191.0  w/d 0.80
+  z  66.9 mm  width 147.4  depth 178.8  w/d 0.82
+  z  89.4 mm  width 128.4  depth 157.4  w/d 0.82
+  z 111.8 mm  width  83.7  depth 105.9  w/d 0.79
+- Against the target (about 1.0 at the chin and jaw, 0.9 through the cheek, 0.78 to 0.80 at the widest skull): the skull is right at 0.80 to 0.82. The cheek at -22.7 is 0.72 against 0.9. The jaw at -67.6 is 0.70 and at -90 is 0.66 against about 1.0. So the lower face is too NARROW for its depth, which is the opposite of a slab, and it is the same fault the front view shows as a heavy but flat-sided jaw.
+- Caveat on the bottom two rows: below the chin the section includes the nape, so those depths are jaw-plus-nape rather than the jaw. The 0.66 at -90 should be read as "the jaw is narrow against the whole head depth there", not as a mandible ratio.
+- The formcheck section pinch/bulge flags are AREA ratios between neighbouring sections along the axis (area 4.99 of the higher neighbouring trough at 11 percent of the axis), not aspect ratios. They say the section area changes abruptly at those heights; they do not say a section is 5 wide per 1 deep.
