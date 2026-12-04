@@ -161,14 +161,7 @@ def mesh_save_obj(path, verts, faces, normals=None):
             np.savetxt(fh, faces + 1, fmt='f %d %d %d')
 
 
-def _cam(W, H, pos, target, fov):
-    pos = np.array(pos, float)
-    fw = np.array(target, float) - pos
-    fw /= np.linalg.norm(fw)
-    rt = np.cross(fw, [0, 0, 1])
-    rt /= np.linalg.norm(rt)
-    up = np.cross(rt, fw)
-    return pos, fw, rt, up, np.tan(np.radians(fov) / 2) * 2
+from cam import _cam   # moved to core/cam.py (numpy only); still importable from here
 
 
 @tool('mesh')

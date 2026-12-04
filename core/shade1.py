@@ -59,7 +59,7 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True):
     """Camera splats: depth + vertex-id buffers, same radius rule and chunking as core16.splat_buffers.
     two_sided=True keeps edge-on and back-facing points (flipping their normals at gather time), which
     is what removes the scalloped silhouette edges the facing cull leaves behind."""
-    from core12 import _cam
+    from cam import _cam
     pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
     Wf, Hf = W * ss, H * ss
     v = np.asarray(verts, np.float64) - pos
@@ -447,7 +447,7 @@ def _densify(v, attrs, faces, cam, W, H, ss):
     f = np.asarray(faces)
     if len(f) == 0 or len(v) == 0:
         return (v,) + tuple(attrs)
-    from core12 import _cam
+    from cam import _cam
     pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
     Hf = H * ss
     vv = v.astype(np.float64) - pos

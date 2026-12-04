@@ -5,7 +5,7 @@
                       silhouette and inner lines. Numbers only: bands, band edges, shadow tint, line widths, thresholds."""
 import numpy as np
 from scipy import ndimage
-from core12 import _cam
+from cam import _cam
 
 
 SPLAT_BUDGET = 2_000_000      # scratch cells one splat chunk may use; see splat_buffers
