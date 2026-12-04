@@ -384,3 +384,24 @@ Verdict at h 0.0035: fold-backs PASS, resolution floor PASS (no opposite-facing 
 creases 0 chains, closed, 41,892 verts, volume 0.00549 m3. Preconditions: curvature radius 0.1177 m against outline reach
 0.0474 m (ratio 2.48, required 1.50); pitch 0.100 m against section axial extent 0.068 m. Sections show one pinch at 53% of the
 axis (area 0.48 of the lower neighbouring peak) - a real waist in the sweep, reported, not a fault.
+
+## 15:9t - NEXT: offset / thickening, and exactly where it starts
+Not started. State of the ground it stands on:
+- core/offset1.py already provides the three pieces a wall needs, from another agent's work: redistance() for a TRUE distance
+  field (so an offset means what it says), wall_budget(t, wall, core) which checks a two-sided hollow wall BEFORE building, and
+  cell_coincidence(value, h) which refuses a declared thickness that coincides with the cell. Read all three before writing a
+  scene; do not re-derive a distance field.
+- The scene to write: scripts/form1_offset.py. Load renders/form1/freeform.npz, declare a wall thickness and an offset, refuse
+  on wall_budget and cell_coincidence with both numbers, build, then judge with formcheck1.analyse exactly as the other three
+  scenes do. The first question is not "does it look right" but "at what wall thickness does the shell stop being resolvable",
+  and the answer is a table over thickness against the closest opposite-facing approach in cells, two refinements per row
+  (15:9v).
+- The precondition to state in the scene before the mesh exists: the wall thickness against the cell, and the wall against the
+  thinnest section of the mass it is hollowing (the helix's 14 mm section is the case that taught this at h 0.006).
+
+## 15:9s - WITHDRAWN: "the fuse warning does not track h". It does. My copy was stale.
+core41.py:939 prints the message with h in it ('... under a %.2f mm cell ...' % (mf*1e3, h*1e3)), so the identical "15.00 mm"
+string I saw at h 0.006 and h 0.0035 came from a stale core41.py in my working tree, not from the kernel. Main measured the same
+warning tracking correctly on the 1.2 mm vane ("0.60 mm under a 3.50 mm cell" at h 0.0035, "0.60 mm under a 6.00 mm cell" at
+h 0.006). The lesson is not about the kernel: an identical number at two different cells is a reason to check WHICH copy of the
+code produced it before writing a finding about the code.
