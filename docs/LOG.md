@@ -1850,3 +1850,15 @@ carry one case per kind, and the case that earns its place is a large magnitude 
 Applied where it already holds (band profile direction, base line trunk-or-limb, per-band kinds in shift1, the
 form/texture split, edge and fine as sums over named components) and stated as the standard the next diagnostic has to
 meet. No code change, no score change, no weight touched.
+
+## pass 27 (agent: advanced buildings) - the scrim comes off, the wings become floor plates, the blowout is found
+
+Three changes, one pass, all in the clay view at 400 px.
+
+The diagonal lattice. It was on every stack and it read as a construction scrim, so it now sits only on the main base, which is the one place the reference carries a diagonal exoskeleton. Secondary, connector and right-hand masses lose it entirely. Mean absolute band error: 0.055 -> 0.059 (four thousandths, inside noise). The scrim was not carrying the silhouette.
+
+The wings. A solid box with a tray around it read as a pale slab. Each wing is now two floor plates 0.45 m thick, a glazed band between them in the opaque frame group, and three columns at the free end. That is what the reference's projections are: cantilevers, not boxes.
+
+The blowout. The white area was not emission. It was the lighting sum clipping on a face square to the key. There is no emission term in the clay pass; the key and ambient together exceeded 1.0. Key scaled to 0.56 and ambient to 0.40, wrap 0.58. Measured after: zero pixels above 250 in the subject, maximum 220, mean 100.8. Before, the wing tops sat at 255 across whole plates.
+
+Also worth recording: scenes/bldg1.py had accumulated duplicate `def wing` and `def bridge` definitions over earlier passes, and the last definition wins. An edit to the first wing body had no effect on the render at all for two passes. If a change renders identically, check for a duplicate definition before touching the geometry again.

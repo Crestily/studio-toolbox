@@ -273,16 +273,149 @@ def wing(i, side=1, out=1.0, h=None):
     pv = (m['cx'], m['cy'] + side * (m['hy'] + m['hy'] * 0.55 * out), m['hx'] * 0.62,
           m['hy'] * 0.55 * out, z0, z0 + h)
     WINGS.append(pv)
-    tw = max(0.7, min(2.4, pv[3] * 0.4))     # one wall language: the wing wears the same punched wall as the stacks
-    add('stone', adv1.windows(pv, mod=3.2, floor=4.2, w=1.6, h=2.6, depth=tw, wall=tw,
-                              group=3, pier=1, stagger=0))
-    bx, by = pv[2] - tw - 0.2, pv[3] - tw - 0.2
-    if bx > 0.4 and by > 0.4:                 # the back plane is opaque, never 'glass' - see LOG pass 23
-        add('frame', box_mesh((pv[0], pv[1], 0.5 * (pv[4] + pv[5])), (bx, by, 0.5 * (pv[5] - pv[4] - 0.5)),
-                              STEP, faces='x-,x+,y-,y+'))
-    tray(pv[0], pv[1], pv[2] + 1.6, pv[3] + 1.6, pv[4] - 0.9, t=0.7)
-    add('slab', box_mesh((pv[0], pv[1], 0.5 * (pv[4] + pv[5])), (pv[2] - 0.4, pv[3] - 0.4, 0.30), STEP, faces='z+'))
-    add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.2, pv[3] + 1.2, 0.5), STEP, faces='z+'))
+    # a cantilever reads as two floor plates with a glazed band between them and columns at the free end, which is
+    # what the reference's projections are. A solid box with a tray around it reads as a white slab and blows out.
+    for zz in (pv[4], pv[5]):
+        add('slab', box_mesh((pv[0], pv[1], zz - 0.45 if zz == pv[5] else zz + 0.45),
+                             (pv[2] + 0.7, pv[3] + 0.7, 0.45), STEP, faces='z+,z-,x-,x+,y-,y+'))
+    add('frame', box_mesh((pv[0], pv[1], 0.5 * (pv[4] + pv[5])),
+                          (pv[2] - 0.25, pv[3] - 0.25, 0.5 * (pv[5] - pv[4]) - 1.1), STEP, faces='x-,x+,y-,y+'))
+    for sx in (-0.85, 0.0, 0.85):
+        add('col', box_mesh((pv[0] + sx * pv[2], pv[1] + side * pv[3] * 0.85, 0.5 * (pv[4] + pv[5])),
+                            (0.26, 0.26, 0.5 * (pv[5] - pv[4]) - 0.9), STEP, faces='x-,x+,y-,y+'))
+
+
+def bridge(x0, x1, cy, z, width, depth, panels=7, bar=0.36, chords=0.32):
+    """A braced skybridge: four chords, posts and X webs on the side faces, a floor, glazed sides."""
+    hw = width * 0.5; hd = depth * 0.5
+    for sy in (-1, 1):
+        for sz in (-1, 1):
+            add('truss', rods([((x0, cy + sy * hw, z + sz * hd), (x1, cy + sy * hw, z + sz * hd), chords)], STEP, 6))
+    for sy in (-1, 1):
+        n = np.array([0.0, sy, 0.0])
+        for i in range(panels + 1):
+            x = x0 + (x1 - x0) * i / panels
+            add('truss', ribbons([np.stack([(x, cy + sy * hw, z - hd), (x, cy + sy * hw, z + hd)])], bar, n, STEP))
+        for i in range(panels):
+            xa = x0 + (x1 - x0) * i / panels
+            xb = x0 + (x1 - x0) * (i + 1) / panels
+            add('truss', ribbons([np.stack([(xa, cy + sy * hw, z - hd), (xb, cy + sy * hw, z + hd)])], bar, n, STEP))
+            add('truss', ribbons([np.stack([(xa, cy + sy * hw, z + hd), (xb, cy + sy * hw, z - hd)])], bar, n, STEP))
+        add('glass', sheet((x0, cy + sy * hw, z - hd), (x1 - x0, 0.0, 0.0), (0.0, 0.0, 2 * hd), STEP))
+    for sz in (-1, 1):
+        n = np.array([0.0, 0.0, float(sz)])
+        for i in range(panels + 1):
+            x = x0 + (x1 - x0) * i / panels
+            add('truss', ribbons([np.stack([(x, cy - hw, z + sz * hd), (x, cy + hw, z + sz * hd)])], bar, n, STEP))
+    add('slab', sheet((x0, cy - hw, z - hd), (x1 - x0, 0.0, 0.0), (0.0, 2 * hw, 0.0), STEP))
+
+
+def colonnade(pts, z0, z1, r=1.0):
+    """A row of round columns from a list of ground points."""
+    for p in pts:
+        add('col', rods([((p[0], p[1], z0), (p[0], p[1], z1), r)], STEP, 10))
+
+
+def tray(cx, cy, hx, hy, z, t=0.7, rail=1.1):
+    """A cantilevered floor plate with a rail: the thin projecting tray that reads as a shadow gap."""
+    add('slab', box_mesh((cx, cy, z), (hx, hy, t * 0.5), STEP, faces='z+,x-,x+,y-,y+'))
+    for o, u, n in faces(cx, cy, hx, hy, z + t * 0.5):
+        o = np.asarray(o, float); u = np.asarray(u, float); n = np.asarray(n, float)
+        add('frame', ribbons([np.stack([o + np.array([0, 0, rail]), o + u + np.array([0, 0, rail])])], 0.09, n, STEP))
+        add('frame', ribbons([np.stack([o, o + np.array([0, 0, rail])])], 0.09, n, STEP))
+
+
+# ------------------------------------------------------------------ the numbers
+# podium: a colonnade over a glazed lobby, a slim roof plate, and a heavy entrance portal
+facade((7.0, 0.0, 23.0, 22.0, 0.0, 22.0), mod=4.2, floor=11.0, fin=0.22, fin_w=0.18, spandrel=1.1, sp_out=0.1, gkey='lobby')
+for zl in (7.0, 14.0):
+    add('slab', box_mesh((7.0, 0.0, zl), (21.0, 16.5, 0.35), STEP, faces='z+'))
+add('slab', box_mesh((7.0, 0.0, 22.6), (26.0, 28.0, 1.1), STEP, faces='z+,x-,x+,y-,y+'))
+# the base is one continuous mass: a low stone bar carrying the secondary tower, joined to the lobby
+facade((-36.0, -4.0, 36.0, 16.0, 0.0, 20.0), mod=4.6, floor=10.0, fin=0.45, fin_w=0.26, spandrel=0.9,
+       sp_out=0.1, gkey='lobby')
+add('slab', box_mesh((-36.0, -4.0, 20.4), (37.0, 17.0, 0.7), STEP, faces='z+,x-,x+,y-,y+'))
+colonnade([(x, y) for x in (-67.0, -56.0, -45.0) for y in (-16.0, 4.0)], 0.0, 19.9, r=0.80)
+add('slab', box_mesh((-56.0, -6.0, 19.6), (12.0, 10.0, 0.35), STEP, faces='z-'))
+colonnade([(x, -27.0) for x in np.arange(-24.0, 32.0, 12.0)], 0.0, 22.2, r=1.75)
+add('stone', box_mesh((7.0, -21.0, 9.0), (25.0, 1.2, 9.0), STEP, faces='z+,x-,x+,y-,y+'))
+colonnade([(x, -17.6) for x in np.arange(-70.0, -4.0, 12.0)], 0.0, 20.0, r=1.45)
+colonnade([(-31.5, y) for y in np.arange(-20.0, 21.0, 12.0)], 0.0, 22.2, r=1.75)
+colonnade([(35.5, y) for y in np.arange(-20.0, 21.0, 12.0)], 0.0, 22.2, r=1.75)
+colonnade([(-73.0, y) for y in np.arange(-20.0, 12.0, 12.0)], 0.0, 20.0, r=1.45)
+for px in (-5.0, 9.0):
+    add('col', rods([((px, -21.0, 0.0), (px, -21.0, 22.2), 1.25)], STEP, 12))
+add('slab', box_mesh((2.0, -21.0, 21.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,y-,y+'))
+add('slab', box_mesh((2.0, -26.0, 22.2), (24.0, 6.5, 0.6), STEP, faces='z+,x-,x+,y-,y+'))
+add('slab', box_mesh((2.0, -23.0, 21.4), (26.0, 3.4, 0.35), STEP, faces='z-'))   # portico soffit
+
+# ------------------------------------------------------------------ massing tree
+# The building is a hierarchy, not a list of boxes. A root mass divides into a main stack, a secondary
+# stack and a connector; every level derives its plan from the level below it (offset, width factor,
+# depth factor, height) and every envelope derives its rhythm from its position in that tree. Nothing
+# below is a hand-set box: the numbers are the derivation.
+MASSES = []
+
+
+WINGS = []
+
+
+def mass(role, parent=None, dx=0.0, dy=0.0, wf=1.0, df=1.0, h=20.0, z0=None, overlap=6.0,
+         cx=None, cy=None, hx=None, hy=None):
+    if parent is None:
+        m = dict(role=role, level=0, cx=cx, cy=cy, hx=hx, hy=hy, z0=z0, z1=z0 + h)
+    else:
+        p = MASSES[parent]
+        base = p['z1'] - overlap if z0 is None else z0
+        m = dict(role=role, level=p['level'] + 1, cx=p['cx'] + dx, cy=p['cy'] + dy,
+                 hx=p['hx'] * wf, hy=p['hy'] * df, z0=base, z1=base + h)
+    MASSES.append(m)
+    return len(MASSES) - 1
+
+
+def body(ids, k=3.0, h=1.0):
+    """Fuse the structural masses into one solid with a fillet at every junction."""
+    fs = []
+    for i in ids:
+        m = MASSES[i]
+        fs.append(sweep_field([(m['cx'], m['cy'], m['z0']), (m['cx'], m['cy'], m['z1'])],
+                              (m['hx'] - 0.35, m['hy'] - 0.35, 9.0), ds=1.5))
+    for pv in WINGS:
+        fs.append(sweep_field([(pv[0], pv[1], pv[4]), (pv[0], pv[1], pv[5])], (pv[2], pv[3], 9.0), ds=1.5))
+    V, F = fuse(fs, k=k, h=h, coarse=4)
+    add('stone', (V, F))
+    print('fused body', len(V), 'verts', len(fs), 'solids')
+
+
+def envelope(i, diag=False, stone=False):
+    """The envelope of one mass, its rhythm taken from the mass's level in the tree."""
+    m = MASSES[i]
+    v = (m['cx'], m['cy'], m['hx'], m['hy'], m['z0'], m['z1'])
+    if diag:
+        diagrid(v)
+        return v
+    k = m['level']
+    if WINDOWS and ((m['role'] == 'main' and k in WINDOW_LEVELS) or (m['role'] == 'secondary' and k == 3)):
+        # a solid envelope with real openings: deep reveal relative to the opening, cut in groups, staggered per floor
+        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.7, h=3.0, depth=1.1, wall=1.1,
+                                  group=3 + (k % 2), pier=1, stagger=0))
+        return v
+    facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
+           floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
+           slot=0.82, slot_pitch=3.4)
+    return v
+
+
+def plates(i):
+    m = MASSES[i]
+    if m['level']:
+        tray(m['cx'], m['cy'], m['hx'] + 0.7, m['hy'] + 0.7, m['z0'] - 0.8, t=0.8)
+
+
+def cage(i, h=16.0, bays=2, tiers=3):
+    m = MASSES[i]
+    crown(m['cx'], m['cy'], m['hx'] * 0.58, m['hy'] * 0.58, m['z1'], m['z1'] + h,
+          bays=bays, tiers=tiers, bar=0.15, mast_h=h * 0.7, masts=2 if m['hx'] > 8 else 1)
 
 
 # the datum every mass references: one vertical axis through the composition, and one ground plane.
@@ -383,20 +516,20 @@ cage(MAIN_IDS[-1], h=17.0)
 if os.environ.get('WINGS', '1') == '1':
     for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1), (3, -1), (4, 1)):
         wing(MAIN_IDS[k], side=side)   # explicit: MAIN_IDS holds MASSES indices, never a level number
-envelope(SEC_IDS[0], diag=True)
+envelope(SEC_IDS[0])
 for i in SEC_IDS[1:]:
     envelope(i); plates(i)
 cage(SEC_IDS[-1], h=12.0)
 if os.environ.get('WINGS', '1') == '1':
     wing(SEC_IDS[2], side=-1)
     wing(SEC_IDS[3], side=1)
-envelope(CON, diag=True)
+envelope(CON)
 add('slab', box_mesh((MASSES[CON]['cx'], MASSES[CON]['cy'], MASSES[CON]['z1'] + 0.4),
                      (MASSES[CON]['hx'] + 1.0, MASSES[CON]['hy'] + 1.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
 envelope(CON2)
-envelope(CON3, diag=True)
+envelope(CON3)
 envelope(CON4)
-envelope(RIGHT_IDS[0], diag=True)
+envelope(RIGHT_IDS[0])
 for i in RIGHT_IDS[1:]:
     envelope(i); plates(i)
 cage(RIGHT_IDS[-1], h=10.0)
@@ -434,7 +567,7 @@ VIEWS = {'three4': dict(pos=(-306.0, 274.0, 26.0), target=(-4.0, 0.0, 82.0), fov
          'front': dict(pos=(0.0, -440.0, 55.0), target=(0.0, 0.0, 76.0), fov=26),
          'side': dict(pos=(-440.0, 0.0, 55.0), target=(0.0, 0.0, 76.0), fov=26)}
 LIGHT = (-0.45, 0.55, 0.72)
-CLAY_KW = {'wrap': 0.58, 'ambient': 0.54, 'key': 0.78, 'fill': 0.16, 'fill_dir': (0.70, -0.40, 0.20),
+CLAY_KW = {'wrap': 0.58, 'ambient': 0.40, 'key': 0.56, 'fill': 0.16, 'fill_dir': (0.70, -0.40, 0.20),
            'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
            'ao_radius': 6.0, 'rim': 0.10, 'smooth': 1.6, 'ink': 0.0,
            'bg': (0.93, 0.94, 0.96), 'bg_bottom': (0.88, 0.89, 0.91)}
