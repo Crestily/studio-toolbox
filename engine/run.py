@@ -52,5 +52,7 @@ def main():
         for vn, v in views.items():
             cam = camera(lo, hi, v.get('az', 35), v.get('el', 10), 1.0)
             t0 = time.time(); img = render(items, cam, v.get('W', 900), v.get('H', 900), look, ss=v.get('ss', 1), color_by=prog.get('color_by'), line_scale=v.get('line_scale', 1.0), ground=None)
-            img.save('%s_%s_%s.png' % (out, mode, vn)); print('wrote %s_%s_%s.png %.1fs' % (out, mode, vn, time.time() - t0))
+            tmp = '%s_%s_%s.tmp.png' % (out, mode, vn); img.save(tmp)
+            import hashlib; h = hashlib.sha256(open(tmp, 'rb').read()).hexdigest()[:8]; fin = '%s_%s_%s_%s.png' % (out, mode, vn, h)    # never reuse a name: the file bytes name the file
+            os.replace(tmp, fin); print('wrote %s %.1fs' % (fin, time.time() - t0))
 main()

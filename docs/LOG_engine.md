@@ -67,3 +67,9 @@ Plane report: below-plane 85/79/64/0/0 %, max height above 0.50 to 0.78 m. Reads
 - Roots: dir z -0.55, floor -0.1, 5 chains. Plane report: below ground 83/77/64/0/0 %, max height above 0.50 to 0.78. Two chains are still fully above ground (their descent is too short to reach the floor), so the target 30-70 % for all five is NOT met. Chains are 3.0 to 5.8 m long, flat on the ground.
 - Leaf protos b and c now have the same footprint as leaf a (v1 leaf), variation is rim shape and curl only. Clumps 9 leaves each. Counts 622/377/244 = 1243 clumps (v1 1547, v3 first cut 1097). Not scored by me.
 - Trunk radius profile 0.36 + 0.10(1-t)^2.5 + 0.22 exp(-5t), base seg r1 0.68: thicker mid trunk and a fuller waist than the first profile (0.30 + ...exp(-12t)). Not scored by me.
+
+## Capability 11 (13:16 PST): derived roots, trunk from the measured ratio, clump density x2, hashed render names
+- Roots: socket direction z = -(start height + 0.15)/1.5 so every chain reaches the floor (-0.15) 1.5 m from the trunk; step-0 length scale = path length to that point; ground run 1.2 x scale ~1.9 m. Plane report: below ground 74/74/71/62/71 %, length 4.4-4.7 m (cap of 3.5 not applied yet: forks add length), all five reach the floor.
+- Trunk: radius 0.84 + 0.10(1-t)^2.5 + 0.22 exp(-5t), base r0 1.3 r1 1.16. Derived from "trunk width 0.144 of silhouette height" assuming silhouette height = bounds height 11.6-13 m, i.e. diameter ~1.7 m. UNVERIFIED: the picture shows a very heavy trunk; I could not sample the reference here.
+- Leaf clump density 1.0 -> 2.0 (per unit length, crown field factor kept): 1259/759/496 = 2514 clumps.
+- Renders now named <prefix>_<mode>_<view>_<sha8>.png and never overwritten; old unhashed tree_v3 PNGs removed.
