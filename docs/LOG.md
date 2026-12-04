@@ -481,3 +481,13 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   groove between them now, not two 2 mm ridges.
 - Head numbers unchanged: chin 68.2/68, jaw 124.5/126, cheek 186.7/182, temple 168/168, depth 192.7/192,
   height 261/262.
+
+## 06:55 a hand from a block, same kit
+- `form_solid` blend entries can now be a `part` (a capsule, ball, box) as well as another target, so a
+  finger is one line of numbers blended onto a palm.
+- `targets/hand.json`: palm from four cross-sections, four fingers and a thumb as tapered capsules.
+  `scenes/hand.py` builds it from a plain block. 35k verts, extract 0.4 s.
+- Hand numbers: palm 52/52 at z=0.060, knuckle 69.3/75, palm depth 41.5/42, length 189.5/190.
+- Lesson: a width measure is only as good as what sits at that height. palm_w read 94.9 mm until the
+  thumb was out of the band, because the thumb was inside it. A measure needs a clear band, not just a height.
+- Cup numbers: height 95.2/100, rim 88.2/90, base 81.6/82.

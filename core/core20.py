@@ -145,8 +145,9 @@ def form_solid(P, target, knobs=None, block=None):
         r = float(target['start'].get('r', 0.004))
         block = lambda Q: box(Q, (lo + hi) / 2.0, (hi - lo) / 2.0, r)
     d = np.maximum(block(P), section_field(P, target, knobs))
-    for bp in target.get('blend', []):                     # a feature built from its own target, blended on
-        d = blend(d, form_solid(P, load_target(bp['target']), bp.get('knobs')), float(bp.get('k', 0.010)))
+    for bp in target.get('blend', []):                     # a feature blended on: its own target, or a part
+        f = form_solid(P, load_target(bp['target']), bp.get('knobs')) if bp.get('target') else part_solid(P, bp['part'])
+        d = blend(d, f, float(bp.get('k', 0.010)))
     for sp in target.get('subtract', []):                  # hollow: remove another target's volume
         d = np.maximum(d, -form_solid(P, load_target(sp['target']), sp.get('knobs')))
     if target.get('brush'): d = brush_stack(d, P, target['brush'])
