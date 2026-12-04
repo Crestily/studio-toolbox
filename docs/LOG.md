@@ -1716,3 +1716,187 @@ So the answer to "how many could not be cleared and why": at least the 9 innermo
 - CALLA through self_clearance (its own sheet, 200x160, clearance 0.008, 6 s): penetration at the stem join confirmed and slightly worse than its own estimate at finer sampling: min face gap -0.0058 in u 0.00..0.08, still negative to u 0.33 (-0.0011 in 0.25..0.33). Clear with margin from u 0.42..0.66 (gap 0.0091..0.0097). NEW failing band it did not report: u 0.67..0.75, min gap 0.0032, 491 points inside the needed gap. Clear again from u 0.75. No exact surface crossings anywhere: the mid-surfaces never pass through each other; the faces interpenetrate by thickness only.
 - Controls kept as a test: core/test_nest1.py (spiral face gap 0.0199 vs 0.0200 and -0.0048 vs -0.0050; 9 never-clearing pairs on the flower law; zero offset where tilt already clears).
 - self_clearance memory bounded (chunked k-nearest pair collection and chunked ball queries; 2 GB box).
+renders_adv1/_test_block.py is a bench, not a scene: three blocks, same punched wall, one variable each - shell wall 1.1, shell wall 2.4, solid block cut 2.6 - at 760 px, front view, nothing else in frame. Run it with `python3 scripts/mesh_scene.py renders_adv1/_test_block.py /tmp/bench front`, and OPAQUE_BACK=1 to put the back plane in the opaque 'frame' group.
+
+What it proved, in order:
+- All three constructions read as a dark field with light dots when the back plane is in the transparent 'glass' group. The glass paints over the stone wall with no depth test, so the wall disappears and only the opening rims show.
+- With the back plane in an opaque group the wall comes back: light wall, dark rectangular openings with a dark rim, at 760 px, on all three constructions. The construction is sound; the compositing group was the problem.
+- The same fix applied to the full building still dots on the large masses, so something else in the full scene also paints over the wall.
+
+Verdict for anyone building a wall: the back plane behind a punched wall must be an OPAQUE group. Never 'glass'.
+### mark1: a ruler for markings in a part's own (u, theta) space
+- core/mark1.py + scripts/test_mark1.py. No reference image: the ground truth is the (u, theta) region the caller asked
+  for, so the measurement works on any swept part and cannot be tuned to a picture.
+- Three numbers, kept apart because they are different failures: PLACEMENT (du, dtheta, and a distance using a radius
+  if the caller gives one), BOUNDARY (per-bin edge against the asked edge, reported as rms = bias plus spread, with a
+  jaggedness term for high-frequency raggedness), COVERAGE (precision = how much of the marking is inside the asked
+  region, recall = how much of the asked region got marked).
+- Empty cases are answers, never a division by zero: "asked region owns zero vertices", "no point carries the marking
+  colour" (with the nearest u), "marking lands entirely outside the asked region" (with the range it does occupy and
+  the du). Boundary metrics are suppressed in the last case, because an edge distance with nothing in range reads as
+  roughness when it is displacement.
+- Proof, seven cases on a synthetic swept tube with exact answers (scripts/test_mark1.py, all pass):
+  exact band: du 0.000, precision 1.00, boundary rms 0.008 which is quantisation only, jaggedness 0.
+  band painted 0.05 low: du -0.050, precision and recall 0.75 (the overlap is 0.15 of 0.20).
+  band in place with a 0.02 step: du +0.004, boundary spread 0.008 and rms 0.019, so the edge is visibly ragged while
+  the placement is right. That is the separation the metric exists for.
+  nothing painted: status reported, precision None, no crash.
+  asked beyond the part: "asked region owns zero vertices".
+  the donkey case (asked u above 0.93, painted 0.41 to 0.58): status "marking lands entirely outside the asked
+  region", zero points in range, du -0.466. One number instead of counting weights by hand.
+  theta patch painted 0.20 rad late on a 180-angle tube: dtheta 0.209, theta boundary rms 0.227.
+- docs/mark1_sheet.png shows the four u-theta cases with the asked box drawn, so the numbers can be checked by eye.
+- The caller needs per-point (u, theta) and colour. Until the renderer emits a (u, theta) buffer there is no CLI; the
+  entry point is the Python API, and the same numbers would come from a render the moment that channel exists.
+
+
+## spiral solid test (bike agent, 13:18): closed solid swept along a log-spiral, grown section, ribs, hollow open end
+scenes/spiral_solid.py (not named after a core module), render scenes/renders/spiral_p5_40d9d6d4.png (render2, EXPO 1.35, judged by eye, NOT scored: no reference).
+Extended core41 (no fork): `sweep_field(..., pieces=, overlap=)` union of overlapping runs so a path that passes near itself (coil turns) is a valid solid; the field now also carries `.coords(P)->(u,phi)`, `.eval(P)->(d,u,phi)`, `.length`. New `modulate(field, fn(u,phi))` (ribs/flutes/growth lines by position on the sweep) and `film_tint(normals, view, ...)` (view-baked interference tint). Frame check: `_frames` on a 3-turn rising spiral stays orthonormal and keeps B within 0.04 of the up axis, no flip.
+Used existing: core14/core8 smooth max, core12.mesh_extract. Trap found: round_cut and plane tests are half-spaces and cut every turn of a coil, so ends/septa of a swept solid are cut by the sweep parameter u (a wedge), not a plane.
+## pass 31 (13:17 PST): doubled clump density - canopy test and the small-leaf retest
+renders/tree_p31_3a0fe4a7.png 62.2 (sil 55.8, edge 68.4, color 47.4, fine 61.0, layout 84.0), score1 v1.5 #c66e3c22,
+fixed mask, same pass as the small-leaf variant renders/tree_p31small_6c382fa0.png 61.1 (color 43.8, fine 58.6).
+Against p30's 60.3 same id and mask: +1.9 overall (colour +3.7, fine +6.3) - above the noise band, the density is real.
+Small-leaf retest at doubled density: still 1.1 under full size, colour -3.6 - my earlier prediction was wrong, small
+leaves still pay in colour even when dense, because the gaps between them read dark. Full size stays.
+Canopy closure: porosity 6.1% in 27 holes, largest 0.54% (was 11.8/55/0.92). The interior canopy CLOSES BY ITSELF at
+doubled density; no clump-edge overlap needed there.
+Clump distribution, measured on the graph: 22,626 clumps; radial bins 0-6 hold 21,233, r 6-7 holds 1,187, r 7-8
+holds 202, r 8-9 holds 4; twigs reach r 8.54. The outer crown is bare not for want of count but because the
+distribution is weighted to the interior - doubling scaled every bin equally and the rim stayed thin. That is the
+engine's density rule (1+0.8*field('crown') falls toward the boundary); flagged, not edited.
+Leaf set vs engine's at 7ebf17e: identical count (22,626, same instance matrices, no subsampling); my vary scale
+is 0.6-1.7 (mean ~1.15) against the engine's 1.0, so my leaves are slightly LARGER, not smaller. My 20-30% bare-twig
+claim was a visual read exaggerated by the dotted-twig artifact; the graph measure (~6% at q90/q95) stands.
+
+### Tree trunk and proportions, measured on the reference and on tree_v3 (82ddc762)
+- Method, same on both: silhouette from the registered mask (reference, tree_ref#6a6d00df) or the foreground mask
+  (render); widths are runs of subject containing the trunk centreline, divided by that image's own silhouette height.
+- TRUNK WIDTH by height, as a fraction of silhouette height:
+
+| height up | reference | engine tree_v3_82ddc762 |
+| --- | --- | --- |
+| 10% | 0.190 (buttress zone) | 0.232 |
+| 30% | 0.095 (clean trunk) | 0.173 |
+| 60% | crown, not trunk | crown, not trunk |
+
+  So the engine's trunk is 1.8x the reference at 30% up. If the 11.6 m height assumption holds, the reference trunk
+  there is 1.10 m across and the engine's 1.7 m is 1.55x it; the 1.8x ratio does not depend on that assumption.
+- TAPER: width at 20% up over width at 30% up is 1.24 in the reference and 0.96 in the engine. The reference widens
+  going down; the engine's is parallel.
+- JUNCTION: the reference flares continuously, 0.095 at 30% up to 0.190 from 6% to 16% up, a 2.0x widening spread
+  over 20% of the height, and still 0.10 to 0.11 at the very bottom rows. The engine steps: 0.173 at 30%, 0.196 at
+  15%, 0.232 at 10%, 0.454 at 6% (a 9x jump in 2% of the height) then 0.03 to 0.05 below it. That is a detached
+  horizontal blade, not a flare.
+- PROPORTIONS, same two images:
+
+| measure | reference | engine |
+| --- | --- | --- |
+| crown width at its widest | 1.33 x H | 1.07 x H |
+| crown height (15% rule) | 0.65 x H | 0.65 x H |
+| crown height / crown width | 0.48 | 0.61 |
+| trunk-only height | 0.36 x H | 0.35 x H |
+
+- Trunk-only height is threshold sensitive, so the curve: the height where green first covers 2/5/10/15/25% of the
+  crown width is 6/36/36/36/48% in the reference and 29/32/34/35/43% in the engine. The two agree from 5% up within
+  4 points; the reference's 6% row is a stray green patch at 2% coverage.
+- Reading: the "pot under a crown" look is a thick trunk (1.8x) under a narrow crown (0.80x). Both are numbers now and
+  they are separate fixes. The engine's own model figure of 1.33 for crown width over height equals the reference's
+  apparent width, while its render reads 1.07, which a 3/4 camera would explain as roughly cos 37 degrees of
+  foreshortening; unconfirmed, because the reference photo's own view angle is unknown.
+
+### mark1 v2: closed regions, wrapped theta, and a length scale (the donkey's three findings)
+- CLOSED BY DEFAULT. Region bounds were half-open [lo, hi) and the first version silently dropped a ring sitting at
+  exactly the upper bound: a hoof asked for u 0.935 to 1.0 read precision 61% because the end cap is at exactly u 1.0.
+  Regions are now closed at both ends (with a 1e-6 tolerance) and every report prints the bracket it used, so
+  "u [0.935 to 1.000]" is a promise and not a guess. `closed="none"|"lo"|"hi"` is available when half-open is meant.
+  Before/after on the same synthetic cap: precision 75% -> 100%, asked points 144 -> 192 (the 48-point cap ring).
+- WRAPPED AND SIGNED THETA. The angular edge was measured against raw theta, so a caller supplying [-pi, pi] got an
+  rms of about 7.5 radians, and a marking crossing theta zero was nonsense rather than an error. The angular edge is
+  now measured in the region's own rotated frame: 0 means the asked lower edge, whatever the caller's zero is, and a
+  region whose normalised lower bound exceeds its upper bound is treated as wrapping. Before/after: a stripe crossing
+  theta zero given in [-pi, pi] reads dtheta 0.000 and boundary rms 0.0167 rad (quantisation), and the same data
+  shifted by +pi gives identical numbers, so the shift-theta workaround is no longer needed.
+  Also fixed while there: the angular edge was being binned along theta instead of along u, which made every bin see
+  the whole patch. That was the reason case 7 read 0.97 rad instead of 0.20.
+- LENGTH SCALE. u is a path fraction, so a region that is round in (u, theta) is a different shape on every part and
+  a round marking comes out as a tall oval. measure() now takes `u_length` (the part's length, same units as
+  `radius`), reports du and dtheta in metres as well as fractions, and reports SHAPE: the asked aspect ratio, the
+  actual aspect ratio in metres, and a roundness number. circular_region(centre_u, centre_theta, diameter, u_length,
+  radius) returns the (u, theta) rectangle that is a circle on that part, so a caller asks in metres.
+  Before/after on a 4 m part with a 0.5 m radius, painting a real 0.20 m circle: asked in fractions the region is
+  4.00 times longer than wide and roundness reads 0.20; asked through circular_region the aspect is 1.00 and
+  roundness 0.82, the remaining 0.18 being the point lattice rather than the marking. Placement in metres 0.000.
+- scripts/test_mark1.py now has ten cases, all passing: the original seven plus the cap, the wrapped stripe and the
+  round eye.
+
+## pass 22 (agent: advanced buildings) - unifying the facade at ten levels: three negative results
+
+Goal: one wall language on every stack level (Main's top item). Tall punched cells, 1.8 m wide x 2.75 m high on a 3.2 m bay, wall 2.4 m, glass plane inside. Tried on all ten main/secondary levels plus the wings. Three renders, all worse than the committed three-level version, so all reverted.
+
+1. Ten shell levels, wall 1.1: the large blocks read as a field of white dots, not openings. The smaller secondary blocks with the identical call read correctly (light wall, dark openings). So the construction is fine and the failure is scale-dependent in the render, not in the geometry.
+2. Glass plane inside the wall: the field went dark but the dots stayed bright, so the openings are showing light from behind the glass, not the glass itself. Transparent groups composite as layers with no depth test against the opaque pass - the same class of problem logged at pass 19.
+3. Render sampling test: SPS=0.62 instead of 1.0 removed the speckle noise but turned the openings into a regular dot grid. That confirms the dots are the splat discs at the opening rim, not stray geometry, and that thin walls at this scale are near the renderer's sampling limit. Verdict: do not judge a wall from a 400 px frame, and do not thin a wall below about 2.4 m on the big masses.
+
+Process: every render now goes to renders_adv1/ with the pass number and the first eight characters of the file hash (adv1_p25_6cef413c_three4.png). Two agents cannot then score the same filename.
+
+
+## pass 32 (13:21 PST): clump distribution re-measured on the current program; stale-measurement correction
+My pass-31 radial histogram was measured on tree_v3.json at 7ebf17e (the density-2.0 program) and counted LEAF
+INSTANCES (2,514 clumps x 9 leaves = 22,626), not clumps. On the current program at 3347243, clump level, the
+engine's own bins (0-2, 2-4, 4-6, 6-7, 7-8, 8-9, 9+): [450, 836, 520, 226, 83, 10, 5], max r 9.48, n=2130 - against
+the engine's [203, 946, 616, 222, 127, 16, 0], max 8.75 at 7f9cfe3. Beyond r6: 15.1% (mine) vs 17.1% (engine) - the
+distributions AGREE on the rim share; the bin-shape differences are commit skew (3347243 changed the trunk between
+the two measurements). Correction: the pass-31 'interior-weighted distribution' conclusion was stale-program and is
+withdrawn; on the current program the clump distribution reaches the rim and the thin-rim cause lies elsewhere.
+renders/tree_p32_1d093454.png 63.0 (sil 58.8, edge 68.8, color 46.1, fine 62.5, layout 83.0), score1 v1.6 #02d9389e,
+fixed mask; p31 re-scored in the same pass under v1.6: 62.2. Delta +0.8 (sil +3.0) is inside the noise band overall;
+the scorer id moved to v1.6 and all v1.5 comparisons are closed. Note: the 3347243 trunk renders as a bulbous vase
+(mid-trunk bulge from the fitted flare profile); crown now carries foliage to the silhouette on most of the rim.
+## spiral solid: stripes through own1, ruled with mark1 (bike agent, 13:27)
+scenes/spiral_solid.py: stripes are now an own1.paint marking in the part's own (u, phi) (own1.channels([f0], V)), 48 per radian of coil, hard-ish edge (EDGE 0.05 rad of phase), wavy with phi, only on the outer side, ending before the lip. Renders: scenes/renders/spiral_p7__new_e16c99d7.png (colour) and spiral_p7_c_new_37773d26.png (clay: one grey 0.72, rough .55, no metal, no tint). Judged by eye, not scored.
+mark1 (PROVE=1 python3 scripts/render2.py scenes/spiral_solid.py ...): a box asked at u 0.80-0.84, phi 0.3-1.3: precision 100%, recall 100%, du +0.000, u-edge rms 0.0002, theta-edge rms 0.0003-0.0012 (9503 vertices). One real stripe (no. 120 at phi 1.0, asked u 0.557-0.561): recall 100%, du +0.000, dtheta +0.4 deg, u-edge rms 0.0006; precision 30% only because the stripe is wider in phi than the asked +-0.05 band while my measurement window was +-0.15, so that number is my window, not placement. Stripe is 0.004 of u wide (about 6 vertices at h 0.007): edges are ragged in the render because of mesh h, not because of the rule.
+Two general tools the shell needed that do not exist; do not hand-build them again:
+1. TRIM A SWEPT SOLID AT A PARAMETER VALUE. Plane and core14.round_cut are half-spaces: on a coil they slice every turn. Cut with the sweep parameter: `d, u, _ = field.eval(P); smax_safe(d, (u - u_end) * field.length, r)` (core41 sweep_field/modulate now return eval and length). Wants to be one function `trim_sweep(field, u_lo, u_hi, round)`.
+2. CLOSING WALL INSIDE A HOLLOW RUN THAT DOES NOT EAT THE EARLIER TURN. Cavity = max(field + wall(u), (u_sep - u)*length) then max(cavity, -earlier_turn_solid), where earlier_turn_solid is a second sweep_field over the path up to the wall. Wants to be `hollow_run(field, wall, u_from, u_to, protect)`. The wall thickness scaling with the section (WALL * R(u)) is the hand-tuned part.
+Known gap: the interior reads as a flat pale sheet with no depth cue.
+
+## Trap: bead ladder on thin rims is the octave count, not resolution (flower agent, Dec 4)
+core.fbm and vnoise at 3 octaves leave a bead ladder along thin sheet rims: a regular row of beads along every rim, plus ladder-shaped shadows cast on the surfaces below. Sampling was ruled out first (0.76M to 1.9M points and supersampling 2 to 4 changed nothing), as were thickness and face culling. Cause: value noise on a lattice doubles frequency about 2.03x per octave, so at fine scale the top octave's lattice period is a few samples long and shows as regular bumps. The lever is the octave count, not the resolution. With one octave the rim is smooth.
+
+## Packaging (Dec 4)
+core/cam.py holds _cam (numpy only); core12, core16 and shade1 import it from there. scripts/commit.sh and bootstrap.sh work from a fresh anonymous clone (README top). Hybrid path: docs/HYBRID.md.
+### mark1: coverage measured by weight as well as by argmax (the donkey's shoulder stripe)
+- A stripe in a fillet read 8% recall while it was painting across the seam at partial weight: argmax counting gives
+  the vertex to the neighbouring part, so the paint on it is invisible. measure() now takes `weights` (the marking
+  part's blend weight per point), `alpha` (painted strength, default 1 where the colour rule says marked) and
+  `weight_thr` (default 0.5), and reports COVERAGE TWO WAYS side by side:
+    argmax     = the share of the asked region that is painted AND owned by the marking's part (weight >= threshold);
+    by_weight  = sum(W * alpha) over the asked region divided by sum(W) over it.
+  A gap of more than 15 points carries a note saying it is a seam at partial weight, not a placement failure.
+  The weighted precision (how much of the paint landed inside the asked region, weighted the same way) is reported too.
+- Proof, synthetic seam stripe (scripts/test_mark1.py case 11): 92% of the stripe handed to the neighbour part at
+  weight 0.45, the rest at 0.55. Argmax 7%, by weight 100%, gap 93 points, note printed. Without weights supplied the
+  two numbers agree exactly, so the report says so rather than implying a seam.
+## Dec 4 calla lily (sheet + spadix, no petals) - test of one complex part
+scenes/calla.py, scenes/calla_check.py, scripts/render_calla.py. One spathe = ONE sheet1.sheet; spadix = core41.sweep_field(cap='round') meshed by fuse; stem = core13.strands_to_cloud.
+Added to sheet1 (general, default off, old sheets unchanged): `wrap` (roll the cross-section round the spine as an arc, number or f(u), radius = 2*width/wrap, spine becomes the axis, +z face inside), `wrap_pitch` (radial gap per turn, so a sheet that wraps past one turn spirals and its layers sit at a set clearance), `follow` (offsets taken along the spine normal, so a curled spine carries its section).
+Reused: sheet1 width/curl/edge/ruffle/thickness/edge_thin, sheet1.ramp, Sheet.skin(side), transmit1 backlight, shade1.render_parts.
+Overlap (numbers, scenes/calla_check.py): wrap 2.5 pi at the base closing to open at u~0.4. Layers clear by the spiral, not by a solver, from u=0.12 up (gap 0.009 to 0.07 against 0.008 needed). Below u=0.12 the tube radius is 0.010 to 0.018 against thickness 0.012 and the layers PENETRATE by up to 0.0034 (u=0). Hidden at the stem join, not fixed. Gap above u=0.2 is wider than contact (spiral keeps opening), so "clean contact" holds only where pitch*turn ~ thickness, from about u 0.12 to 0.2.
+Colour: per-face colour works with existing tools (skin(side) returns each face with (u, v); colour is f(u, v, side), ramp for the gradient). No part ids needed. Limitation: a face is a side of the sheet, not inside/outside the funnel after the overlap: the outer face of the inner layer is "outside" colour but sits inside the funnel (not visible, but wrong if it were).
+Spadix: easy. sweep_field with round caps and a section function, 5 lines. sweep() (mesh) has flat caps, so the club needed sweep_field+fuse; a finding about core41.sweep, not a calla need.
+Hand-tuned that a tool should derive: wrap(u) and width(u) tables (flare shape), curl, pitch (= 1.15 x thickness x wrap/2pi would let it derive from thickness), spadix start height (chosen by eye so it clears: the tube is too narrow below u~0.4; clearance check says spadix surface 0.022 from the sheet, 0.006 needed).
+Wrong, not fixed: tip is a short stub, not the long curled acumen; sheet outline is an even leaf shape (real spathe front lip is lower than the back); the rim has no wave to speak of; the seam below the stem is a hard ring where the stem tube meets the sheet; the base-of-funnel crease reads as a V because the tube is thin there. Render has two lights and flat grey background; ambient sky=ground grey. No background or ground carried the picture.
+
+## Dec 4: fiber1 procedural fiber engine (fiber agent) - guide/interpolation/clump coat, render-scale numbers
+- core/fiber1.py: guides (sample1 roots, density maps, blue-noise), comb direction fields (callables (P,N),
+  tilt/blend helpers), growth (gravity/wave/curl, every parameter scalar or callable), strands interpolated
+  between the k nearest guides, clumping that closes to a tuft, layered coats (underfur + guard) through
+  build_coat -> a render2 PARTS entry with per-point spacing. Tests: scripts/test_fiber1.py, 15/15.
+- Render-scale rule, measured from the splat radius code, not assumed: a strand resolves at >= ~1.2 output px,
+  so width >= ~1.3 * world_per_px. At full-body framing (2.5 mm/px) real 0.1 mm hair is 0.04 px and can never
+  resolve at any strand count; stylised widths (1.5-3 mm) are required. resolve_report() prints this per layer.
+- Exam render (scenes/fiber_test.py, bent tube, 2 layers, 3 comb zones): renders_fiber/fiber_p2_color_d2860281.png
+  and fiber_p2_clay_0ef04c30.png. 2.66M points, shade1 8.8 s at 1000x640 ss2. p1 daisy-clump failure and fix in
+  docs/FIBER.md.
