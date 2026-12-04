@@ -491,3 +491,11 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Lesson: a width measure is only as good as what sits at that height. palm_w read 94.9 mm until the
   thumb was out of the band, because the thumb was inside it. A measure needs a clear band, not just a height.
 - Cup numbers: height 95.2/100, rim 88.2/90, base 81.6/82.
+
+## 06:56 eyelids as curve ridges, and an eye close-up view
+- The old upper lid was a flat `add` pad; it read as a bump, not a fold. Replaced with two `curve`
+  ridges: one along the top arc of the eye opening (7 mm wide, 4.5 mm high), one soft under the
+  lower edge (2.5 mm). The opening is 30 x 18 mm now.
+- New view `eye` on the head scene, so a lid can be judged at 15 deg fov instead of in a full face.
+- Still wrong: the eye opening is a dark almond with no lid thickness at its edge, so it reads as a
+  painted hole rather than an eye set behind lids.
