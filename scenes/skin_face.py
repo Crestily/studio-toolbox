@@ -15,26 +15,6 @@ def S(x, z, r=0.003):                                          # the front-most 
     i = np.where(m)[0][np.argmin(_HV[m, 1])]; return _HV[i].copy()
 EX = np.eye(3)
 
-def macro_regions():
-    R = []
-    # jaw / chin: pull lower face narrow and forward, cranium stays wide
-    R.append((Region((0, -0.01, -0.085), EX, (0.09, 0.09, 0.05), 'smooth'), A.scale((0.72, 0.95, 1.0))))
-    R.append((Region(S(0, -0.11), EX, (0.03, 0.03, 0.03), 'smooth'), A.expand(0.006)))                     # chin
-    # brow ridge, nose bridge and nose: expansion along the normal, anisotropic radii
-    R.append((Region(S(0, 0.040), EX, (0.07, 0.02, 0.012), 'smooth'), A.expand(0.007)))
-    R.append((Region(S(0, -0.005), EX, (0.010, 0.02, 0.030), 'smooth'), A.expand(0.008)))
-    R.append((Region(S(0, -0.030) + [0, -0.004, 0], EX, (0.013, 0.02, 0.014), 'smooth'), A.expand(0.012)))   # nose tip
-    R.append((Region(S(0.017, -0.030), EX, (0.009, 0.014, 0.010), 'smooth'), A.expand(0.007)))              # alae
-    R.append((Region(S(-0.017, -0.030), EX, (0.009, 0.014, 0.010), 'smooth'), A.expand(0.007)))
-    for sx in (-1, 1):
-        R.append((Region(S(sx * 0.030, 0.012), EX, (0.020, 0.02, 0.013), 'smooth'), A.expand(-0.007)))      # eye socket: contraction
-        R.append((Region(S(sx * 0.045, -0.032), EX, (0.025, 0.03, 0.022), 'smooth'), A.expand(0.007)))      # cheek mass
-        R.append((Region(S(sx * 0.052, -0.008), EX, (0.012, 0.03, 0.030), 'smooth'), A.expand(-0.004)))     # temple hollow
-    R.append((Region(S(0, -0.063), EX, (0.027, 0.02, 0.007), 'smooth'), A.expand(0.004)))                   # lips
-    R.append((Region(S(0, -0.052), EX, (0.020, 0.02, 0.004), 'smooth'), A.expand(-0.004)))                  # mouth line groove
-    R.append((Region(S(0, -0.080), EX, (0.025, 0.02, 0.010), 'smooth'), A.expand(-0.004)))                  # mentolabial sulcus
-    return R
-
 AGE = float(os.environ.get('MSC_AGE', '0.45'))      # 0 young .. 1 old: scales fold depth together; softness grows as age falls
 _a = AGE ** 1.4; _soft = 1.0 + 1.2 * (1 - AGE)
 
@@ -79,8 +59,6 @@ def PORE_AREA(P):
 def make(layers=('macro', 'meso', 'micro'), h_coarse=0.012, ppf=3.0, pore=0.00035):
     V, F = _HV, _HF
     Ls = []
-    def macro_apply(V_, N_, F_):
-        return A.deform(V_, F_, macro_regions(), mode='add', preserve_curvature=0)
     mreg = meso_regions()
     def meso_apply(V_, N_, F_):
         return A.deform(V_, F_, mreg, mode='add')
@@ -88,11 +66,6 @@ def make(layers=('macro', 'meso', 'micro'), h_coarse=0.012, ppf=3.0, pore=0.0003
         w = np.zeros(len(P))
         for R, _ in mreg: w = np.maximum(w, (R.weight(P) > 1e-3) * 1.0)
         return w
-    def macro_act(P):
-        w = np.zeros(len(P))
-        for R, _ in macro_regions_cache: w = np.maximum(w, (R.weight(P) > 1e-3) * 1.0)
-        return w
-    macro_regions_cache = macro_regions()
     def micro_apply(V_, N_, F_):
         import relief1
         P2, d, info = relief1.relief(V_, N_, feature=0.0025, amplitude=pore, spacing=0.00067, ridged=0.5, seed=3, mask=PORE_AREA)
