@@ -540,10 +540,17 @@ def _repair(V, F, wtol, max_loop=24, rounds=6):
     return F
 
 
+NEEDLE_H = 0.0   # EXPERIMENT: drop faces whose smallest height (2 x area / longest edge) is under NEEDLE_H x tol, before the T-junction pass (0 = off)
+
+
 def _cleanup(V, F, tol):
     V, F = weld((V, F), tol)
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     F = F[ar > tol * tol]
+    if NEEDLE_H > 0:
+        p = V[F]; cr = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+        le = np.linalg.norm(p - p[:, [1, 2, 0]], axis=2).max(1)
+        F = F[cr / np.maximum(le, 1e-300) > NEEDLE_H * tol]       # cr = 2 x area, so cr / longest edge = smallest height
     V, F = _fix_tjunctions(V, F, tol)
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     F = F[ar > tol * tol * 0.01]
