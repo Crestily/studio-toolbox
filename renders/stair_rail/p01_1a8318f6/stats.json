@@ -1,0 +1,1480 @@
+{
+ "pass_no": 1,
+ "hash8": "1a8318f6",
+ "created": "2026-12-04 15:33",
+ "subject": "spiral staircase handrail: helical rail 0.90 m above the nosing on 16 vertical posts",
+ "solid": {
+  "coarse": {
+   "verts": 15926,
+   "tris": 31910,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "components": 1,
+   "volume": 0.5810942243066528,
+   "area": 29.281365554513744,
+   "median_edge": 0.043660560835045416,
+   "exact_self": {
+    "n": 3,
+    "aabb": 425745,
+    "straddle": 13996,
+    "seconds": 0.9
+   },
+   "house_self": {
+    "n": null,
+    "n_dup": null,
+    "verdict": null
+   },
+   "resolution": {
+    "verdict": "measured from the gap table, not the house test",
+    "tol": null,
+    "median_edge": 0.043660560835045416
+   },
+   "creases": {
+    "refused": true,
+    "reason": "mesh is not a closed manifold: 0 boundary edges, 9 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.",
+    "threshold_deg": 25.0
+   },
+   "folds": [],
+   "zero_area": 56,
+   "nonmanifold_edges": {
+    "n": 9,
+    "at": [
+     [
+      0.1719,
+      1.0437,
+      0.475
+     ],
+     [
+      -1.0944,
+      -0.4925,
+      1.7986
+     ],
+     [
+      -1.0354,
+      -0.6236,
+      1.8271
+     ],
+     [
+      -1.072,
+      -0.5374,
+      1.7881
+     ],
+     [
+      -1.0484,
+      -0.5805,
+      1.7857
+     ],
+     [
+      -0.5884,
+      -0.922,
+      3.1972
+     ],
+     [
+      -0.9963,
+      -0.7,
+      3.0989
+     ],
+     [
+      1.0628,
+      0.0533,
+      3.6085
+     ],
+     [
+      1.0767,
+      -0.4771,
+      3.5265
+     ]
+    ],
+    "lengths": [
+     1.09006,
+     0.10801,
+     0.1993,
+     0.04447,
+     0.10027,
+     1.04399,
+     0.1025,
+     1.10899,
+     0.00093
+    ],
+    "counts": [
+     4
+    ]
+   },
+   "quality": {
+    "over": 25929,
+    "worst": 1140871343083194.2
+   },
+   "junction": {
+    "per_junction": [
+     {
+      "i": 0,
+      "fold": 2,
+      "above": 82,
+      "n_edges": 459,
+      "nonmanifold": 0,
+      "nm_closest": 1.5551444415360103
+     },
+     {
+      "i": 1,
+      "fold": 0,
+      "above": 81,
+      "n_edges": 467,
+      "nonmanifold": 0,
+      "nm_closest": 0.933056527921337
+     },
+     {
+      "i": 2,
+      "fold": 2,
+      "above": 82,
+      "n_edges": 495,
+      "nonmanifold": 0,
+      "nm_closest": 1.1047825467298333
+     },
+     {
+      "i": 3,
+      "fold": 0,
+      "above": 82,
+      "n_edges": 447,
+      "nonmanifold": 0,
+      "nm_closest": 0.8891356555985651
+     },
+     {
+      "i": 4,
+      "fold": 0,
+      "above": 83,
+      "n_edges": 475,
+      "nonmanifold": 0,
+      "nm_closest": 0.0827222422979898
+     },
+     {
+      "i": 5,
+      "fold": 5,
+      "above": 86,
+      "n_edges": 487,
+      "nonmanifold": 0,
+      "nm_closest": 1.1626609076256087
+     },
+     {
+      "i": 6,
+      "fold": 0,
+      "above": 79,
+      "n_edges": 464,
+      "nonmanifold": 0,
+      "nm_closest": 1.3621959728316715
+     },
+     {
+      "i": 7,
+      "fold": 2,
+      "above": 80,
+      "n_edges": 476,
+      "nonmanifold": 0,
+      "nm_closest": 1.2521434332684391
+     },
+     {
+      "i": 8,
+      "fold": 0,
+      "above": 78,
+      "n_edges": 492,
+      "nonmanifold": 0,
+      "nm_closest": 1.6050041086020361
+     },
+     {
+      "i": 9,
+      "fold": 0,
+      "above": 81,
+      "n_edges": 470,
+      "nonmanifold": 0,
+      "nm_closest": 1.774369321972854
+     },
+     {
+      "i": 10,
+      "fold": 5,
+      "above": 78,
+      "n_edges": 472,
+      "nonmanifold": 0,
+      "nm_closest": 0.8233302753122975
+     },
+     {
+      "i": 11,
+      "fold": 0,
+      "above": 81,
+      "n_edges": 492,
+      "nonmanifold": 0,
+      "nm_closest": 0.19607707337421174
+     },
+     {
+      "i": 12,
+      "fold": 2,
+      "above": 79,
+      "n_edges": 459,
+      "nonmanifold": 0,
+      "nm_closest": 0.8923191962896972
+     },
+     {
+      "i": 13,
+      "fold": 0,
+      "above": 83,
+      "n_edges": 493,
+      "nonmanifold": 1,
+      "nm_closest": 0.01038604792643626
+     },
+     {
+      "i": 14,
+      "fold": 2,
+      "above": 84,
+      "n_edges": 478,
+      "nonmanifold": 0,
+      "nm_closest": 0.5454438757275396
+     },
+     {
+      "i": 15,
+      "fold": 3,
+      "above": 81,
+      "n_edges": 475,
+      "nonmanifold": 0,
+      "nm_closest": 1.4842921741974646
+     }
+    ],
+    "fold_total": 69,
+    "fold_at_junctions": 23,
+    "nonmanifold_total": 9,
+    "fold_elsewhere": 46,
+    "elsewhere_at": [
+     [
+      -1.183,
+      0.101,
+      2.09
+     ],
+     [
+      -1.183,
+      0.077,
+      2.09
+     ],
+     [
+      -1.182,
+      0.077,
+      2.09
+     ],
+     [
+      -1.182,
+      0.077,
+      2.09
+     ],
+     [
+      -1.18,
+      0.078,
+      2.521
+     ],
+     [
+      -1.18,
+      0.078,
+      2.522
+     ]
+    ]
+   }
+  },
+  "fine": {
+   "verts": 25903,
+   "tris": 51868,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "components": 1,
+   "volume": 0.5818806316100614,
+   "area": 29.293932409661966,
+   "median_edge": 0.040945844243037904,
+   "exact_self": {
+    "n": 0,
+    "aabb": 553941,
+    "straddle": 11181,
+    "seconds": 1.4
+   },
+   "house_self": {
+    "n": null,
+    "n_dup": null,
+    "verdict": null
+   },
+   "resolution": {
+    "verdict": "measured from the gap table, not the house test",
+    "tol": null,
+    "median_edge": 0.040945844243037904
+   },
+   "creases": {
+    "refused": true,
+    "reason": "mesh is not a closed manifold: 0 boundary edges, 3 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.",
+    "threshold_deg": 25.0
+   },
+   "folds": [],
+   "zero_area": 92,
+   "nonmanifold_edges": {
+    "n": 3,
+    "at": [
+     [
+      -0.638,
+      1.0163,
+      1.9
+     ],
+     [
+      -0.7875,
+      -0.8992,
+      3.1324
+     ],
+     [
+      0.1507,
+      -0.6947,
+      3.3221
+     ]
+    ],
+    "lengths": [
+     0.0175,
+     0.00919,
+     1.95834
+    ],
+    "counts": [
+     4
+    ]
+   },
+   "quality": {
+    "over": 42802,
+    "worst": 473640619191143.25
+   },
+   "junction": {
+    "per_junction": [
+     {
+      "i": 0,
+      "fold": 1,
+      "above": 91,
+      "n_edges": 618,
+      "nonmanifold": 0,
+      "nm_closest": 2.2446200749921603
+     },
+     {
+      "i": 1,
+      "fold": 1,
+      "above": 95,
+      "n_edges": 620,
+      "nonmanifold": 0,
+      "nm_closest": 1.4818985398967217
+     },
+     {
+      "i": 2,
+      "fold": 4,
+      "above": 95,
+      "n_edges": 632,
+      "nonmanifold": 0,
+      "nm_closest": 0.5498106316342521
+     },
+     {
+      "i": 3,
+      "fold": 0,
+      "above": 90,
+      "n_edges": 645,
+      "nonmanifold": 0,
+      "nm_closest": 0.8477001574901436
+     },
+     {
+      "i": 4,
+      "fold": 0,
+      "above": 93,
+      "n_edges": 641,
+      "nonmanifold": 0,
+      "nm_closest": 1.3473140123653815
+     },
+     {
+      "i": 5,
+      "fold": 0,
+      "above": 94,
+      "n_edges": 626,
+      "nonmanifold": 0,
+      "nm_closest": 1.384847983620605
+     },
+     {
+      "i": 6,
+      "fold": 0,
+      "above": 93,
+      "n_edges": 618,
+      "nonmanifold": 0,
+      "nm_closest": 1.3717815321938445
+     },
+     {
+      "i": 7,
+      "fold": 0,
+      "above": 94,
+      "n_edges": 634,
+      "nonmanifold": 0,
+      "nm_closest": 1.6976270500914046
+     },
+     {
+      "i": 8,
+      "fold": 0,
+      "above": 93,
+      "n_edges": 643,
+      "nonmanifold": 0,
+      "nm_closest": 1.2677713815607035
+     },
+     {
+      "i": 9,
+      "fold": 0,
+      "above": 97,
+      "n_edges": 650,
+      "nonmanifold": 0,
+      "nm_closest": 0.8665473275743171
+     },
+     {
+      "i": 10,
+      "fold": 2,
+      "above": 93,
+      "n_edges": 620,
+      "nonmanifold": 0,
+      "nm_closest": 1.0792419257687784
+     },
+     {
+      "i": 11,
+      "fold": 1,
+      "above": 89,
+      "n_edges": 623,
+      "nonmanifold": 1,
+      "nm_closest": 0.01791117172140247
+     },
+     {
+      "i": 12,
+      "fold": 2,
+      "above": 92,
+      "n_edges": 624,
+      "nonmanifold": 0,
+      "nm_closest": 0.4773904863925405
+     },
+     {
+      "i": 13,
+      "fold": 0,
+      "above": 93,
+      "n_edges": 662,
+      "nonmanifold": 0,
+      "nm_closest": 0.9815470727674251
+     },
+     {
+      "i": 14,
+      "fold": 0,
+      "above": 88,
+      "n_edges": 644,
+      "nonmanifold": 0,
+      "nm_closest": 1.6052486992430233
+     },
+     {
+      "i": 15,
+      "fold": 0,
+      "above": 93,
+      "n_edges": 653,
+      "nonmanifold": 0,
+      "nm_closest": 1.9631221535884904
+     }
+    ],
+    "fold_total": 161,
+    "fold_at_junctions": 11,
+    "nonmanifold_total": 3,
+    "fold_elsewhere": 150,
+    "elsewhere_at": [
+     [
+      -1.197,
+      0.09,
+      2.09
+     ],
+     [
+      -1.196,
+      0.085,
+      2.09
+     ],
+     [
+      -1.193,
+      0.098,
+      2.09
+     ],
+     [
+      -1.193,
+      0.098,
+      2.09
+     ],
+     [
+      -1.192,
+      0.098,
+      2.09
+     ],
+     [
+      -1.192,
+      0.098,
+      2.09
+     ]
+    ]
+   }
+  }
+ },
+ "sub": {
+  "rail_alone": {
+   "verts": 8642,
+   "tris": 17280,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "components": 1,
+   "volume": 0.033269065366898935,
+   "area": 2.7185420627957644,
+   "median_edge": 0.09585725006301912,
+   "exact_self": {
+    "n": 0,
+    "aabb": 268176,
+    "straddle": 1982,
+    "seconds": 0.4
+   },
+   "house_self": {
+    "n": null,
+    "n_dup": null,
+    "verdict": null
+   },
+   "resolution": {
+    "verdict": "measured from the gap table, not the house test",
+    "tol": null,
+    "median_edge": 0.09585725006301912
+   },
+   "creases": {
+    "n_edges": 25920,
+    "n_concave": 0,
+    "frac": 0.0,
+    "n_chains": 0,
+    "peak": 4.512681265696027,
+    "n_fold_edges": 0,
+    "n_fold_chains": 0,
+    "verdict": "PASS",
+    "n_convex": 96
+   },
+   "folds": [],
+   "zero_area": 0,
+   "nonmanifold_edges": {
+    "n": 0,
+    "at": [],
+    "lengths": [],
+    "counts": []
+   },
+   "quality": {
+    "over": 17184,
+    "worst": 26.445667918928528
+   },
+   "junction": {
+    "per_junction": [
+     {
+      "i": 0,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 182,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 1,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 2,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 162,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 3,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 153,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 4,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 5,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 158,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 6,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 7,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 8,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 159,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 9,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 10,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 164,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 11,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 160,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 12,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 13,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 186,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 14,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 15,
+      "fold": 0,
+      "above": 0,
+      "n_edges": 144,
+      "nonmanifold": 0,
+      "nm_closest": null
+     }
+    ],
+    "fold_total": 0,
+    "fold_at_junctions": 0,
+    "nonmanifold_total": 0,
+    "fold_elsewhere": 0,
+    "elsewhere_at": []
+   }
+  },
+  "rail_posts": {
+   "verts": 11194,
+   "tris": 22384,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "components": 1,
+   "volume": 0.03954686246846198,
+   "area": 3.774610321287078,
+   "median_edge": 0.09539489405348528,
+   "exact_self": {
+    "n": 1,
+    "aabb": 325212,
+    "straddle": 10702,
+    "seconds": 0.6
+   },
+   "house_self": {
+    "n": null,
+    "n_dup": null,
+    "verdict": null
+   },
+   "resolution": {
+    "verdict": "measured from the gap table, not the house test",
+    "tol": null,
+    "median_edge": 0.09539489405348528
+   },
+   "creases": {
+    "n_edges": 33336,
+    "n_concave": 1175,
+    "frac": 0.03524718022558195,
+    "n_chains": 17,
+    "peak": 128.89086146680827,
+    "n_fold_edges": 35,
+    "n_fold_chains": 13,
+    "verdict": "FAIL",
+    "n_convex": 581
+   },
+   "folds": [
+    {
+     "edges": 4,
+     "length": 0.0065109031570042405,
+     "max_deg": 179.999999999974,
+     "mean_deg": 179.99650090549542,
+     "at": [
+      -1.1745964781834004,
+      0.0951557952650912,
+      2.954236407060441
+     ],
+     "centroid": [
+      -1.1748392287942913,
+      0.09551249984062632,
+      2.953760969153912
+     ],
+     "bbox_min": [
+      -1.1752377829714047,
+      0.09503343974470987,
+      2.9530156106904126
+     ],
+     "bbox_max": [
+      -1.1744406746171778,
+      0.09599155993654278,
+      2.9545063276174113
+     ],
+     "mean_edge": 0.0016277257892510601,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 3,
+     "length": 0.004151604517276877,
+     "max_deg": 179.99999999827065,
+     "mean_deg": 179.99999999667315,
+     "at": [
+      0.26359709258327624,
+      -1.1706865701590183,
+      3.323490302285633
+     ],
+     "centroid": [
+      0.262950897927674,
+      -1.170868296837554,
+      3.323379648470668
+     ],
+     "bbox_min": [
+      0.2626118802911037,
+      -1.170965754584631,
+      3.323321783956894
+     ],
+     "bbox_max": [
+      0.26359709258327624,
+      -1.1706865701590183,
+      3.323490302285633
+     ],
+     "mean_edge": 0.0013838681724256258,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 1,
+     "length": 0.003390711372550743,
+     "max_deg": 179.9979633854401,
+     "mean_deg": 179.9979633854401,
+     "at": [
+      1.136050110949125,
+      0.3197758840157834,
+      2.3845906048174115
+     ],
+     "centroid": [
+      1.136050110949125,
+      0.3197758840157834,
+      2.3845906048174115
+     ],
+     "bbox_min": [
+      1.136050110949125,
+      0.3197758840157834,
+      2.3845906048174115
+     ],
+     "bbox_max": [
+      1.136050110949125,
+      0.3197758840157834,
+      2.3845906048174115
+     ],
+     "mean_edge": 0.003390711372550743,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 5,
+     "length": 1.7672537554833125,
+     "max_deg": 179.9387135587818,
+     "mean_deg": 176.67810187985418,
+     "at": [
+      -0.024131553379256272,
+      -1.1814829594419691,
+      2.0018811428675845
+     ],
+     "centroid": [
+      -0.02420576144163898,
+      -1.181653333499345,
+      1.8260392253676425
+     ],
+     "bbox_min": [
+      -0.02528541087937831,
+      -1.1829456480167064,
+      1.5609302988773208
+     ],
+     "bbox_max": [
+      -0.023521544647499042,
+      -1.1799810036518321,
+      2.0038308881357363
+     ],
+     "mean_edge": 0.3534507510966625,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 3,
+     "length": 0.0036708765550094585,
+     "max_deg": 179.9206770211601,
+     "mean_deg": 179.8703552239721,
+     "at": [
+      0.13083333076646564,
+      1.1795767330655347,
+      3.8988506038053377
+     ],
+     "centroid": [
+      0.13097524652261788,
+      1.1806594318172854,
+      3.8981198946483464
+     ],
+     "bbox_min": [
+      0.13083333076646564,
+      1.1795767330655347,
+      3.897299933620201
+     ],
+     "bbox_max": [
+      0.13113397377666508,
+      1.1818745681366096,
+      3.8988506038053377
+     ],
+     "mean_edge": 0.0012236255183364862,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 3,
+     "length": 1.769268966227985,
+     "max_deg": 179.8730211054709,
+     "mean_deg": 174.95546689782236,
+     "at": [
+      -1.1783703793468234,
+      0.0786009051473058,
+      2.953643762602397
+     ],
+     "centroid": [
+      -1.1794383273400963,
+      0.078121383120636,
+      2.6590958417349313
+     ],
+     "bbox_min": [
+      -1.180133200598442,
+      0.0777592302250047,
+      2.5113735245915816
+     ],
+     "bbox_max": [
+      -1.1783703793468234,
+      0.0786009051473058,
+      2.953643762602397
+     ],
+     "mean_edge": 0.589756322075995,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 2,
+     "length": 0.0032578444980897077,
+     "max_deg": 179.75763905734038,
+     "mean_deg": 179.7571285184859,
+     "at": [
+      -0.3759135276521074,
+      1.1250304887714186,
+      1.4291168927306093
+     ],
+     "centroid": [
+      -0.3761617950733865,
+      1.1256318604247362,
+      1.4286269318761242
+     ],
+     "bbox_min": [
+      -0.3764100624946656,
+      1.1250304887714186,
+      1.4281369710216394
+     ],
+     "bbox_max": [
+      -0.3759135276521074,
+      1.1262332320780535,
+      1.4291168927306093
+     ],
+     "mean_edge": 0.0016289222490448538,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 2,
+     "length": 0.003364214465316071,
+     "max_deg": 179.45906987426926,
+     "mean_deg": 179.4588930336063,
+     "at": [
+      1.1807647717585321,
+      0.029370170247766798,
+      1.053304889357325
+     ],
+     "centroid": [
+      1.1812172057911723,
+      0.02971771697865116,
+      1.0526869207131808
+     ],
+     "bbox_min": [
+      1.1807647717585321,
+      0.029370170247766798,
+      1.052068952069037
+     ],
+     "bbox_max": [
+      1.1816696398238125,
+      0.030065263709535522,
+      1.053304889357325
+     ],
+     "mean_edge": 0.0016821072326580356,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 2,
+     "length": 0.002264053030264818,
+     "max_deg": 179.15866733146225,
+     "mean_deg": 172.43554162084058,
+     "at": [
+      1.0336097199148409,
+      0.5992509256016894,
+      3.704993579651415
+     ],
+     "centroid": [
+      1.033203025413776,
+      0.5992026658609108,
+      3.705159412415137
+     ],
+     "bbox_min": [
+      1.0327963309127113,
+      0.5991544061201322,
+      3.704993579651415
+     ],
+     "bbox_max": [
+      1.0336097199148409,
+      0.5992509256016894,
+      3.705325245178859
+     ],
+     "mean_edge": 0.001132026515132409,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 2,
+     "length": 0.001984784999551346,
+     "max_deg": 177.72499926407625,
+     "mean_deg": 172.45057084786254,
+     "at": [
+      1.1573911194285909,
+      0.30923268756730604,
+      2.3718286154348798
+     ],
+     "centroid": [
+      1.1574630228492722,
+      0.3096539804082006,
+      2.3719171782727013
+     ],
+     "bbox_min": [
+      1.1573911194285909,
+      0.30923268756730604,
+      2.3718286154348798
+     ],
+     "bbox_max": [
+      1.1575349262699537,
+      0.3100752732490952,
+      2.372005741110523
+     ],
+     "mean_edge": 0.000992392499775673,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 3,
+     "length": 1.7536588218532834,
+     "max_deg": 175.3392827261574,
+     "mean_deg": 172.8088109874623,
+     "at": [
+      -0.9779439446424565,
+      -0.6674276848240337,
+      1.806159729479111
+     ],
+     "centroid": [
+      -0.9769041352681036,
+      -0.6672900721046574,
+      1.5141064863194071
+     ],
+     "bbox_min": [
+      -0.9779439446424565,
+      -0.6674276848240337,
+      1.367747924743466
+     ],
+     "bbox_max": [
+      -0.9763774307900128,
+      -0.6672192917081703,
+      1.806159729479111
+     ],
+     "mean_edge": 0.5845529406177611,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 2,
+     "length": 0.0017681075743723347,
+     "max_deg": 172.56150607646526,
+     "mean_deg": 169.46769039895338,
+     "at": [
+      -0.0384876492557581,
+      -1.1989422159607679,
+      1.9924018247264024
+     ],
+     "centroid": [
+      -0.038076049364735576,
+      -1.1990065478739933,
+      1.9924834218678813
+     ],
+     "bbox_min": [
+      -0.0384876492557581,
+      -1.1990708797872187,
+      1.9924018247264024
+     ],
+     "bbox_max": [
+      -0.03766444947371305,
+      -1.1989422159607679,
+      1.9925650190093602
+     ],
+     "mean_edge": 0.0008840537871861674,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    },
+    {
+     "edges": 3,
+     "length": 1.754380450685509,
+     "max_deg": 150.70455445390417,
+     "mean_deg": 150.67573477278947,
+     "at": [
+      0.41994621613898875,
+      1.1133574190553326,
+      2.5667813256306204
+     ],
+     "centroid": [
+      0.42057475156900587,
+      1.114175421310409,
+      2.274520883753747
+     ],
+     "bbox_min": [
+      0.41994621613898875,
+      1.1133574190553326,
+      2.1281889495138517
+     ],
+     "bbox_max": [
+      0.42088915662095705,
+      1.1145859250545365,
+      2.5667813256306204
+     ],
+     "mean_edge": 0.5847934835618364,
+     "host_component": 0,
+     "host_radius": 0.02095373960725921,
+     "host_closed": true
+    }
+   ],
+   "zero_area": 1,
+   "nonmanifold_edges": {
+    "n": 0,
+    "at": [],
+    "lengths": [],
+    "counts": []
+   },
+   "quality": {
+    "over": 20303,
+    "worst": 76949350694354.73
+   },
+   "junction": {
+    "per_junction": [
+     {
+      "i": 0,
+      "fold": 2,
+      "above": 82,
+      "n_edges": 458,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 1,
+      "fold": 0,
+      "above": 79,
+      "n_edges": 470,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 2,
+      "fold": 2,
+      "above": 82,
+      "n_edges": 496,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 3,
+      "fold": 0,
+      "above": 80,
+      "n_edges": 441,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 4,
+      "fold": 1,
+      "above": 84,
+      "n_edges": 466,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 5,
+      "fold": 5,
+      "above": 85,
+      "n_edges": 481,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 6,
+      "fold": 0,
+      "above": 79,
+      "n_edges": 461,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 7,
+      "fold": 3,
+      "above": 82,
+      "n_edges": 477,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 8,
+      "fold": 1,
+      "above": 76,
+      "n_edges": 479,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 9,
+      "fold": 0,
+      "above": 84,
+      "n_edges": 475,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 10,
+      "fold": 5,
+      "above": 76,
+      "n_edges": 463,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 11,
+      "fold": 0,
+      "above": 80,
+      "n_edges": 492,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 12,
+      "fold": 3,
+      "above": 78,
+      "n_edges": 457,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 13,
+      "fold": 0,
+      "above": 84,
+      "n_edges": 491,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 14,
+      "fold": 2,
+      "above": 83,
+      "n_edges": 470,
+      "nonmanifold": 0,
+      "nm_closest": null
+     },
+     {
+      "i": 15,
+      "fold": 3,
+      "above": 84,
+      "n_edges": 474,
+      "nonmanifold": 0,
+      "nm_closest": null
+     }
+    ],
+    "fold_total": 35,
+    "fold_at_junctions": 27,
+    "nonmanifold_total": 0,
+    "fold_elsewhere": 8,
+    "elsewhere_at": [
+     [
+      -1.18,
+      0.078,
+      2.511
+     ],
+     [
+      -1.18,
+      0.078,
+      2.512
+     ],
+     [
+      -0.976,
+      -0.667,
+      1.368
+     ],
+     [
+      -0.976,
+      -0.667,
+      1.368
+     ],
+     [
+      -0.024,
+      -1.183,
+      1.561
+     ],
+     [
+      -0.024,
+      -1.183,
+      1.561
+     ]
+    ]
+   }
+  }
+ },
+ "build": {
+  "coarse": {
+   "res": "coarse",
+   "rail": {
+    "npath": 180,
+    "nsec": 16,
+    "length": 17.400671258070076
+   },
+   "n_posts": 16,
+   "z_rail_first": 1.0650000000000002,
+   "z_rail_last": 3.915,
+   "rise_per_turn": 1.2790770089615584,
+   "dz_dth": 0.20357142857142854,
+   "height_to_top": 0.9,
+   "rail_r": 0.025,
+   "post_r": 0.012,
+   "setback": 0.02,
+   "th_span": 14.000000000000002,
+   "turns": 2.228169203286535
+  },
+  "fine": {
+   "res": "fine",
+   "rail": {
+    "npath": 300,
+    "nsec": 24,
+    "length": 17.40355747240862
+   },
+   "n_posts": 16,
+   "z_rail_first": 1.0650000000000002,
+   "z_rail_last": 3.915,
+   "rise_per_turn": 1.2790770089615584,
+   "dz_dth": 0.20357142857142854,
+   "height_to_top": 0.9,
+   "rail_r": 0.025,
+   "post_r": 0.012,
+   "setback": 0.02,
+   "th_span": 14.000000000000002,
+   "turns": 2.228169203286535
+  }
+ },
+ "stage": "render",
+ "gaps": {
+  "rail_to_tread": 0.1468180477710497,
+  "open_riser": 0.15,
+  "post_penetration": 0.009999999999999787,
+  "post_penetration_min": 0.009999999999999787,
+  "n_posts_inside_rail": 16,
+  "n_posts": 16,
+  "post_to_post": 1.12,
+  "cells": 0.043660560835045416,
+  "rail_to_tread_cells": 3.362715571285148,
+  "open_riser_cells": 3.4355948968845618,
+  "post_penetration_cells": 0.22903965979229926,
+  "survives_cell_change": false
+ },
+ "pitch": {
+  "section_height": 0.05,
+  "pitch": 1.2790770089615584,
+  "margin_analytic": 1.2290770089615584,
+  "closest_measured": 1.261360198959026,
+  "median_gap": 1.261947278529707,
+  "turns": 4,
+  "n_pairs": 96,
+  "verdict": "PASS"
+ },
+ "height": {
+  "per_post": [
+   {
+    "i": 0,
+    "measured": 0.8631
+   },
+   {
+    "i": 1,
+    "measured": 0.8636
+   },
+   {
+    "i": 2,
+    "measured": 0.8645
+   },
+   {
+    "i": 3,
+    "measured": 0.8656
+   },
+   {
+    "i": 4,
+    "measured": 0.8642
+   },
+   {
+    "i": 5,
+    "measured": 0.8645
+   },
+   {
+    "i": 6,
+    "measured": 0.8631
+   },
+   {
+    "i": 7,
+    "measured": 0.8659
+   },
+   {
+    "i": 8,
+    "measured": 0.8643
+   },
+   {
+    "i": 9,
+    "measured": 0.865
+   },
+   {
+    "i": 10,
+    "measured": 0.901
+   },
+   {
+    "i": 11,
+    "measured": 0.864
+   },
+   {
+    "i": 12,
+    "measured": 0.8631
+   },
+   {
+    "i": 13,
+    "measured": 0.9001
+   },
+   {
+    "i": 14,
+    "measured": 0.864
+   },
+   {
+    "i": 15,
+    "measured": 0.8646
+   }
+  ],
+  "n": 16,
+  "min": 0.8631,
+  "max": 0.901,
+  "median": 0.8644000000000001,
+  "asked": 0.9
+ },
+ "seconds_build": 14.1,
+ "gaps_fine": {
+  "rail_to_tread": 0.1466240882551628,
+  "open_riser": 0.15,
+  "post_penetration": 0.009999999999999787,
+  "post_penetration_min": 0.009999999999999787,
+  "n_posts_inside_rail": 16,
+  "n_posts": 16,
+  "post_to_post": 1.12,
+  "cells": 0.040945844243037904,
+  "rail_to_tread_cells": 3.580927221450405,
+  "open_riser_cells": 3.6633754358479194,
+  "post_penetration_cells": 0.24422502905652274,
+  "survives_cell_change": false
+ },
+ "rendered": {
+  "front": {
+   "cell": 800,
+   "scale": 147.00785295750913,
+   "seconds": 4.9
+  },
+  "three_quarter": {
+   "cell": 800,
+   "scale": 147.00785295750913,
+   "seconds": 5.0
+  },
+  "section_rail": {
+   "cell": 800,
+   "z_cut": 1.3,
+   "seconds": 1.0
+  }
+ }
+}

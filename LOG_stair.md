@@ -105,3 +105,42 @@ Committed as c9dd37b on main (plain pull --rebase, no -X theirs, no conflict). W
 shipped 9bd0900 "rasterise returns face ids", so gap 7 above is already closed upstream: formcheck1.rasterise now
 returns the face id per pixel and my local copy of the rasteriser is redundant from here on. Recorded rather than
 rewritten - the gap was real when measured, and it is now fixed by the agent that owns it.
+
+## handrail pass 01 - hash 1a8318f6
+
+Built as scenes/stair_rail.py, measured and rendered by scripts/stair_rail_pass.py. Rail: one helix at constant
+radius 1.200 m from the axis, 2.2282 turns, 17.4007 m, section dia 0.050, same pitch and same turn as the nosing
+line offset vertically, centreline z 1.0650 to 3.9150 so the rail TOP is 0.900 above the nosing. Posts: 16, vertical
+(not normal to the helix), dia 0.024, set back 0.020 from each nosing, base 20 mm inside the tread, top 10 mm inside
+the rail. Three numbers the brief does not give are choices and are stated as choices: 50 mm rail, 24 mm post, and
+0.90 measured to the top of the rail rather than its centreline.
+
+VERDICT: fold-backs REFUSED | resolution floor FAIL | self-intersection FAIL | creases refused | pitch check PASS.
+
+- PITCH CHECK PASS: section 0.050 m against a 1.2791 m pitch, analytic margin 1.2291 m, measured phase by phase on
+  the mesh 1.2614 m minimum (median 1.2619, 96 phase/turn pairs) = 29 cells. Run because a check that has only ever
+  been seen failing is not a check.
+- THE DEFECT IS THE JUNCTION: 9 non-manifold edges coarse, 3 fine, every one shared by 4 faces. The rail alone is
+  clean (17280 tris, closed, 0 non-manifold, 0 fold-backs) and rail plus its 16 posts is clean too; the 4-face edges
+  appear only when that assembly is unioned into the stair. formcheck1.creases refuses to score creases on it and
+  gives its reason: no outward side on a 4-face edge. No crease fraction is invented.
+- Exact self-intersection 3 pairs coarse, 0 fine.
+- Cell margins: rail to tread 0.1468 m = 3.4 cells; open riser 0.1500 m = 3.4 cells; post into rail 0.0100 m =
+  0.23 cells. The junction is a quarter of a cell, so no count there survives a cell change. The rail's own 3.4-cell
+  margin is why its zero fold-back count does mean something.
+- Height read off the mesh: 0.864 to 0.901 across the 16 posts, median 0.864, against 0.900 asked. NOT QUOTABLE: the
+  16-point section samples the crown only every 22.5 deg, so the mesh cannot resolve the height better than the facet
+  sagitta (about 0.025 m). Built value is 0.900 by construction and all 16 post tops are inside the rail solid.
+
+### instrument faults, recorded
+- the house straddle self-intersection test exhausts memory at 32k and 52k triangles on this 1 GB box (process
+  killed). Only the exact segment-triangle test ran; the resolution floor is measured from the gap table instead.
+- the first pitch check binned the rail by z, which cuts the tube itself, and reported a 3 mm clearance and a FAIL.
+  Corrected to phase/turn binning against the centreline, which is what the check means.
+- the first height measurement sampled a 0.02 rad window and returned 0.888; the tighter 0.004 rad window returned
+  0.864. Both are section sampling, not geometry. The honest state is that this needs the fine cell or a denser
+  section before it is a number.
+
+### still open
+right, back and left views and the colour sheet for the handrail pass; the height measured properly; the four views
+judged together; the junction blend is the junction-blend agent's, with these numbers as its acceptance case.
