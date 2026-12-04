@@ -45,8 +45,12 @@ def neck_section(u):
 
 def head_section(u):
     u = np.asarray(u, float)
-    dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18)
-    wid = 0.068 - 0.028 * u + 0.014 * _g(u, 0.36, 0.20)
+    # A collar at the root: the head's proximal end is FATTER than the neck it leaves, so the child emerges from
+    # the parent's surface with a feature size worth blending instead of a knife edge. This is the
+    # thicken-the-child-into-the-parent fix, in its cheapest form - no new bone, no new operator.
+    collar = np.exp(-(u / 0.09) ** 2)
+    dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18) + 0.030 * collar
+    wid = 0.068 - 0.028 * u + 0.014 * _g(u, 0.36, 0.20) + 0.026 * collar
     return (dep, wid, 2.30)
 
 

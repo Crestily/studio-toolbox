@@ -181,3 +181,33 @@ joint_k / Bone.k) exists for junction types this sweep did not cover, not to cor
 Rod against tab, same junction, looked like a radius effect (22.8 at rho 0.0112 against 6.2 at rho 0.0067) and was
 actually section shape AND radius, attributed to one. Same fault shape as a relayed number: a value nobody isolated,
 and something downstream trusted it. Isolate one variable or the result is not a measurement.
+
+### Thickening the child into the parent: the head-neck fix that worked (measured)
+
+The horse's head leaves the neck as a thin child on a coincident cap, and the junction folded five times (5 edges
+over 150 degrees at h 0.010) with 1.31% of its edges over 25 degrees. A fillet cannot fix it: the intersection
+curve there has a minimum curvature radius near 0.009 m, so a fillet capped at half of that would be 0.005 m, too
+small to do anything. (The curve instrument recovers only 40-70% of the curve's points, so the true minimum is
+smaller and the cap smaller still - the bias runs in the direction that makes the conclusion stronger.)
+
+The fix that works is to give the child a collar at its root, so it emerges from the parent FATTER than the parent's
+surface and the junction has a feature size worth blending. One term in the head's section:
+
+    collar = exp(-(u / 0.09)^2);  dep += 0.030 * collar;  wid += 0.026 * collar
+
+At h 0.010, ear roots at (0.968, +-0.048, 1.642), fast sweep path (2.3 mm median rim error):
+
+    head-neck: 64 -> 33 edges over 25 (1.31% -> 0.73%), peak 179.0 -> 41.6, fold-backs 5 -> 0
+    ears:      32 -> 13 edges over 25 (1.20% -> 0.41%), peak 44.8 -> 38.7, fold-backs 0 -> 0
+    whole mesh fold-backs: 5 -> 0
+
+Both measures improved together, which is the test: a junction that improves on one and worsens on the other has
+not improved.
+
+### Construction rule: why a buried root does not fold
+
+A buried root with a caller-set blend does not fold because the two surfaces never come inside a cell. A shallow
+fused mass folds when the fillet exceeds roughly half the child's half-axis, because at that point the fillet
+occupies the gap instead of the corner. The face agent's sweep is the evidence: ear-to-head fillet 2 mm and 3 mm
+leave the sheets 2.16 mm apart with 6 fold-backs; 4 mm leaves them 2.18 mm apart with 0; 6 mm closes the gap to
+0.69 mm with 7 fold-backs; 8 mm is 0.96 mm with 9. Past the point where the fillet fits, growing it closes the gap.
