@@ -120,8 +120,21 @@ for name, (v, f) in meshes.items():
             n = mesh_normals(v, f)
     _gap = getattr(m, 'LAYER_GAP', {}).get(name, 0.0)      # separate layers: lift each part off what is under it along its own normals
     if _gap and not os.environ.get('NOGAP'): v = v + n * _gap; n = mesh_normals(v, f)
+    _BLUE = set(os.environ.get('BLUE', '').split(',')) - {''}
+    _copy_of = None
+    _sp_blue = None
+    if name in _BLUE:       # route this group through the area-uniform blue-noise sampler (core/sample1.py)
+        from sample1 import sample_mesh_blue
+        _bd = float(getattr(m, 'BLUE_DENSITY', {}).get(name, os.environ.get('BLUE_DENS', 16000)))
+        _out = sample_mesh_blue(v, f, _bd)
+        if name in INST_COPIES:
+            _nc0, _ = INST_COPIES[name]
+            _copy_of = _out['tri'] // max(1, len(f) // _nc0)
+        v, n = _out['P'], _out['N']
+        _sp_blue = float((_bd * float(_out['achieved'])) ** -0.5)
+        print(name, 'blue', len(v), 'pts, density %.0f achieved %.2f' % (_bd, float(_out['achieved'])), flush=True)
     RV.append(v); RN.append(n)
-    if POSE_SPEC: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
+    if POSE_SPEC and name not in _BLUE: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
     if len(v) == 0:
         print(name, 'EMPTY MESH'); continue
     if name in DRAPE_OBJECTS:
@@ -132,12 +145,12 @@ for name, (v, f) in meshes.items():
     if _tt and name in INST_COPIES:
         from core24 import instance_tint
         _nc, _per = INST_COPIES[name]
-        _col = _col * np.repeat(instance_tint(_nc, **_tt), _per, axis=0)[:len(v)]
+        _col = (_col * instance_tint(_nc, **_tt)[_copy_of]) if _copy_of is not None else (_col * np.repeat(instance_tint(_nc, **_tt), _per, axis=0)[:len(v)])
         print(name, 'per-copy tint %.2f..%.2f' % (_col[:, 1].min(), _col[:, 1].max()))
     COL.append(_col); GRP.append(np.full(len(v), len(GRP)))
     _ts = getattr(m, 'TOON_SMOOTH', {}).get(name, 0)
     if os.environ.get('TOON') and _ts: n = mesh_normals(mesh_smooth(v, f, iters=_ts, lam=0.5), f)
-    V.append(v); Nn.append(n); SPC.append(np.full(len(v), getattr(m, 'SPACING', {}).get(name, 0.0045)))
+    V.append(v); Nn.append(n); SPC.append(np.full(len(v), _sp_blue if _sp_blue is not None else getattr(m, 'SPACING', {}).get(name, 0.0045)))
 COL = np.concatenate(COL); GRP = np.concatenate(GRP); V = np.concatenate(V); Nn = np.concatenate(Nn)
 _names = list(meshes.keys())
 from core16 import apply_paint
