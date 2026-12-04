@@ -79,3 +79,8 @@ window1.window(points, centre, radius, label) / window_mask(keep, label, total) 
 Three precedents, three agents, one night, all in the docstring: the 510% coverage denominator, the arc-length azimuth window that gave a uniform and 19 mm-low 0.8810 m, and the horse head-neck crease window where only 20 of 106 creases were within 3 cells of the curve and a conclusion was drawn and withdrawn. "20 of 106" would have stopped it.
 RULE for every module: any metric that counts something inside a window prints fraction_line beside the count.
 Pinned in core/test_window1.py (the 20-of-106 case, mask form, zero-population guard, order-independent dedupe).
+
+## Dec 4 15:52 PST: core/liveness1.py - parameter liveness, a machine-catchable class
+liveness1.check(build, params): varies each declared parameter on its own and compares a content hash of the geometry (V, F rounded to 1e-9), reporting LIVE or DEAD. A parameter whose hash does not change is not connected to the geometry, and it looks exactly like one connected with a small effect - which is why nobody finds it by looking. scan_module(mod, builder='mesh') does the same over a scene module's ALL_CAPS numeric constants (restored afterwards; the caller imports the module, because some scenes render on import).
+Measured precedent in the docstring: the tree's taper written to the first stem branch while the measured axis came from the stem system - LEADER_TIP_FRAC 0.0164 and 0.05 moved the taper's own print from 0.012 to 0.037 m and left the measured axis identical at every height.
+Guards pinned in core/test_liveness1.py: float noise does not fake liveness (hash rounds), a builder that rejects a value is not evidence of liveness, and the dead case reproduces as two identical hashes.
