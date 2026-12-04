@@ -88,3 +88,13 @@ written and was reverted for time: it made the build 30x slower and was not meas
     fillet 0.75  h_rel 3.5   47.8 deg   121,466               3.6 s
     fillet 0.75  h_rel 7.0   23.5 deg   485,167              17.0 s
   A finer h halves the crease and quadruples the collar mesh; affordable for a final pass, not for iteration.
+
+## pass 16 - extents and crown density
+- Crown ring radius 2.6-4.8 m, lobe radius 3.0 m, heights 5.4-8.2, centre lobe 7.6; primary sockets lowered to
+  14/22/30/40/54/86 deg so the limbs leave the trunk outward instead of climbing.
+- Roots: attractor volume cut from +-5.2 m to +-1.95 m, floor -0.85, step 0.14, straighter (0.62).
+- Crown twig density is now a printed number: shell (outer 25%) vs core node density, 13.5:1 at the current
+  weight exponent 3.0. It is computed from the terminal run's field depth, not from the picture.
+- BLOCKER: net.collars() SIGKILLs (exit 137) on the 1 GB box with the wide-crown geometry - every node count,
+  fillet on or off, min_radius 0.05 or 0.14. The sweep finishes (104,589 verts); collars() never returns.
+  p16 renders are COLLAR_SKIP=1, so they carry no fillet unions at all.

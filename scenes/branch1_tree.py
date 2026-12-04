@@ -35,12 +35,12 @@ R_STEM = 0.355                # stem radius well above the flare; the flare tabl
 class Lobes:                  # crown lobes: a ring round the axis, hashed radius and height
     RING = 6
     PHASE = 0.35
-    R_MIN = 1.9
-    R_MAX = 3.1
-    Z_MIN = 5.9
-    Z_MAX = 8.9
-    Z_MID = 8.3
-    RAD = 2.5
+    R_MIN = 2.6
+    R_MAX = 4.8
+    Z_MIN = 5.4
+    Z_MAX = 8.2
+    Z_MID = 7.6
+    RAD = 3.0
 
 
 RIDGES = 5                    # buttress lobes; the roots leave on these azimuths
@@ -60,7 +60,7 @@ CROWN = dict(centre=(0.0, 0.0), z0=2.90, z1=11.10, table=[
     [0.000, 0.90], [0.040, 2.10], [0.090, 3.30], [0.160, 4.30], [0.260, 5.10], [0.380, 5.60],
     [0.520, 5.65], [0.660, 5.20], [0.780, 4.30], [0.880, 3.10], [0.950, 1.90], [1.000, 0.40]], wobble=0.06)
 
-Z_SOCKETS = [(3.15, 32, 0.5), (3.65, 42, 2.1), (4.10, 52, 3.6), (4.55, 62, 5.1), (5.05, 74, 1.4), (5.40, 86, 2.9)]
+Z_SOCKETS = [(3.05, 14, 0.5), (3.55, 22, 2.1), (4.00, 30, 3.6), (4.45, 40, 5.1), (4.95, 54, 1.4), (5.40, 86, 2.9)]
 
 
 def _flare(z):
@@ -91,6 +91,30 @@ def build(verbose=True):
     def stage(points, seeds, step, influence, kill, iters, straight, trop_w):
         return B.grow(seeds, points, step=step, influence=influence, kill=kill, max_iter=iters,
                       straight=straight, tropism=(0, 0, 1), tropism_w=trop_w)
+
+    def trim(run, field, thresh=-0.10):
+        """Cut chains that leave the growth volume. A chain that runs out of attractors keeps stepping on the
+        straight/tropism rule alone, and those are the loose threads that hang off a crown; a node outside the
+        field cannot be carrying the form, so it goes and its children splice onto the nearest kept ancestor."""
+        P, par = run['P'], run['parent']
+        keep = np.asarray(field(P) > thresh)
+        keep |= (np.asarray(par) < 0)                 # a run's seeds stay: they are its hosts' attachment
+        if keep.all():
+            return run
+        ks = np.nonzero(np.asarray(keep))[0]
+        idx = -np.ones(len(P), int)
+        for n, i in enumerate(ks):
+            idx[i] = n
+        newpar = -np.ones(len(P), int)
+        for i in ks:
+            q = int(par[i])
+            while q >= 0 and not keep[q]:
+                q = int(par[q])
+            newpar[i] = -1 if q < 0 else int(idx[q])
+        out = dict(run)
+        out['P'] = np.asarray(P)[ks]
+        out['parent'] = newpar[ks]
+        return out
 
     def laterals(run, every, spread=0.85):
         """Seeds for the next stage: every `every`-th node of a run, alternating off-axis, so the next stage
@@ -152,30 +176,40 @@ def build(verbose=True):
         return best
 
     def cw(P):
-        v = np.clip(cvol(P), 0, 1)
-        under = np.clip((P[:, 2] - zlo) / max(1e-6, 0.22 * (zhi - zlo)), 0.20, 1.0)
-        return np.clip((1.0 - v) / 0.98, 0, 1) * under
+        # density falls steeply toward the core: the fine twigs occupy a shell, the interior keeps only the
+        # structural limbs. s = 1 at the surface of the union, 0 at its centre.
+        s = np.clip(1.0 - np.clip(cvol(P), 0, 1), 0, 1)
+        under = np.clip((P[:, 2] - zlo) / max(1e-6, 0.22 * (zhi - zlo)), 0.30, 1.0)
+        return np.clip(s, 0, 1) ** 3.0 * under
 
-    crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 120000, seed=31, weight=cw)
+    crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 30000, seed=31, weight=cw)
     sB, hB = laterals(runA, 2, spread=0.9)
-    runB = stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.16)
+    runB = trim(stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.16), cvol)
     runs.append(dict(run=runB, hosts=hB, src=0))
     sC, hC = laterals(runB, 2, spread=0.95)
-    runC = stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.42, 0.12)
+    runC = trim(stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.52, 0.12), cvol)
     runs.append(dict(run=runC, hosts=hC, src=1))
     rng = np.random.default_rng(501)
     sD, hD = laterals(runC, 3, spread=1.05)
-    pick = rng.random(len(sD)) < 0.80
+    pick = rng.random(len(sD)) < 0.62
     sD = [sD[j] for j in range(len(sD)) if pick[j]]
     hD = [hD[j] for j in range(len(hD)) if pick[j]]
-    runD = stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.62, 0.08)
+    runD = trim(stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.80, 0.08), cvol, -0.14)
     runs.append(dict(run=runD, hosts=hD, src=2))
     if verbose:
         print('primary    %d nodes; %d lobe runs, %d nodes' % (len(runA['P']), len(runs) - 1,
                                                              sum(len(r['run']['P']) for r in runs[1:])))
+        d = np.clip(cvol(runD['P']), 0, 1)                       # 1 at the core, 0 at the surface
+        n_sh = int((d < 0.25).sum())
+        n_co = int((d > 0.50).sum())
+        v_sh = 1.0 - 0.75 ** 3                                    # volume fraction of the outer 25% shell
+        v_co = 0.5 ** 3
+        ratio = (n_sh / v_sh) / max(1e-9, n_co / v_co)
+        print('crown twig density: outer 25%% shell %d nodes, core %d nodes, shell:core = %.1f:1' % (
+            n_sh, n_co, ratio))
 
     # ---------------------------------------------------------------- roots: the same engine, another volume
-    pR = B.attract(dome_v, (-5.2, -5.2, -1.55), (5.2, 5.2, 0.15), 3600, seed=21, min_dist=0.12,
+    pR = B.attract(dome_v, (-1.95, -1.95, -0.85), (1.95, 1.95, 0.15), 2400, seed=21, min_dist=0.09,
                    weight=lambda P: np.clip(np.hypot(P[:, 0], P[:, 1]) / 4.8, 0.05, 1.0))
     seedsR, hostR = [], []
     for k in range(ROOTS):
@@ -183,8 +217,8 @@ def build(verbose=True):
         seedsR.append((TP[node_at(0.30)] + np.array([np.cos(a) * 0.22, np.sin(a) * 0.22, 0.0]),
                        np.array([np.cos(a) * 0.72, np.sin(a) * 0.72, -0.70])))
         hostR.append(node_at(0.30))
-    runR = B.grow(seedsR, pR, step=0.20, influence=0.90, kill=0.32, max_iter=52, straight=0.46,
-                  tropism=(0, 0, -1), tropism_w=0.85, floor=-1.55)
+    runR = B.grow(seedsR, pR, step=0.14, influence=0.55, kill=0.22, max_iter=34, straight=0.62,
+                  tropism=(0, 0, -1), tropism_w=0.95, floor=-0.85)
     if verbose:
         print('roots      %7d points -> %6d seeds -> %6d nodes' % (len(pR), len(seedsR), len(runR['P'])))
 
@@ -264,13 +298,20 @@ def surfaces(net, verbose=True):
     t0 = time.time()
     groups = {}
     shape = lambda b, u, th, Bv, Nv: trunk_section(net, u, th, Bv, Nv) if b == net.stem_branch else 1.0
-    for V, F, b in net.sweep(facet=0.020, min_sides=4, max_sides=22, shape=shape):
+    _fac = float(os.environ.get('SWEEP_FACET', 0.030))
+    for V, F, b in net.sweep(facet=_fac, min_sides=4, max_sides=22, shape=shape):
         groups.setdefault(net.kind[b], []).append((V, F))
-    import os
-    _f = float(os.environ.get('COLLAR_FILLET', 0.75))
-    _h = float(os.environ.get('COLLAR_HREL', 3.5))
+    import os as _os
+    _f = float(_os.environ.get('COLLAR_FILLET', 0.75))
+    _h = float(_os.environ.get('COLLAR_HREL', 3.5))
     t_c = time.time()
-    coll = net.collars(min_radius=0.050, fillet=_f, h_rel=_h, max_depth=2)
+    if verbose:
+        print('swept: %d verts' % sum(len(v) for g in groups.values() for v, f in g))
+    if _os.environ.get('COLLAR_SKIP'):
+        coll = []
+    else:
+        coll = net.collars(min_radius=float(_os.environ.get('COLLAR_MIN_R', 0.050)), fillet=_f, h_rel=_h,
+                           max_depth=1)
     if verbose:
         print('collar cfg fillet %.2f h_rel %.1f: %d collars %d verts in %.1fs' % (
             _f, _h, len(coll), sum(len(V) for V, F, b in coll), time.time() - t_c))
