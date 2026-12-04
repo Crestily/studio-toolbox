@@ -111,6 +111,8 @@ def main():
         tb = res["base"]
         print("  TRUNK / BASE (diagnostic, not in the overall): widest mass in the lowest quarter is %.2f of silhouette height in ours vs %.2f in the reference, %s"
               % (tb["ours_width"], tb["ref_width"], tb["direction"]))
+        print("    widest run is %s; trunk width at the very bottom: ours %.2f vs ref %.2f of silhouette height"
+              % (tb["where"], tb["ours_trunk_width"], tb["ref_trunk_width"]))
     for w_ in res["warnings"][:3]:
         print("  WARNING:", w_)
     for h in res["hints"]:

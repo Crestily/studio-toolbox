@@ -1541,3 +1541,58 @@ Approach: scalar field u on the mesh (heat-method geodesic distance from sources
 Report states what was PRODUCED: counts/shares vs wanted (FAIL beyond tol), same-variant neighbour pairs vs the random expectation (FAIL above cluster_limit when mix>0), largest single-variant patch. 22k points in about 0.5 s.
 Measured: weights 60/30/10 -> 60/30/10, clustering 0.78x random; zone=0.5 by x gives 1.58x (FAIL, zones are clustered by design); zone=1, mix=0 -> clean strips.
 surfpat1 status (1:08 PM): fields, curvature, geodesic_field, isolines, grid_on_surface work and are checked on hand-calculable surfaces. Cylinder r=1 h=4: geodesic u equals z exactly, |grad u| = 1.000, rows 0.5 apart measured 1.000, circumference 6.283 / step 0.6 -> 10 columns at 0.628 (4.7% off the request, closed exactly). Sphere r=1: geodesic error vs arccos max 3%, mean 1.8%; with height as the field |grad u| = sin(phi), so the share of area outside [0.71, 1.40] must be 1-cos45 = 29.3% and the tool measures 28.9%; 96 points dropped there. Curvature: cylinder k=1.0000, sphere 0.9999 (K 1.0013). Next: tiles, adaptive steps, three-surface scene.
+## pass 20 (agent: advanced buildings) - rigid window grid, and a repo rule for every agent
+
+1. Rigid grid. Per-instance variation of opening width and height destroyed the facade grid and made the openings read as noise. A real facade keeps one floor height and one bay width across a whole block and varies what fills each cell. adv1.windows takes group/pier as the cell-fill variation and no per-instance size jitter; the scene calls it with group=3+(k%2), pier=1, stagger=0, no vary_w/vary_h. Cut depth 2.6 with the glazing sheet at inset 1.7: the cutter passes the glass plane so an opening shows the glass back instead of a lit stone dimple, and the reveal walls are the same stone as the wall.
+
+2. Negative result: turning the glass sheet off on the window block made the facade worse (dense vertical stripes), so the glazing was not the cause of the specks. The specks were the lit stone bottom of a shallow cut.
+
+REPO RULE, every agent on studio-toolbox: a tool file and the scene that calls it go in ONE commit, and on a push conflict save BOTH files before `git reset --hard origin/main` and copy both back.
+### Tree reference mask fixed: the treeline is out, and the tree numbers are corrected again
+- WHAT WAS WRONG. The old tree mask (sky seeds plus a ground line at 0.70 of the height) still included the treeline
+  behind the tree. Its lowest rows were a nearly full-width band of sky gaps and distant trees, which is why the
+  reference's band 20 measured 1.91 times its own silhouette height and why both trees saturated the band line at 0.
+  Cutting the ground line higher did not help: at cuts of 0.66, 0.62 and 0.58 the lowest band read 1.83, 1.87 and
+  2.08, because the treeline sits above the cut and the crown is genuinely wide there.
+- HOW IT IS BUILT NOW. Crown above y=0.60 of the image from sky seeds only, no hard cut; then the trunk below that
+  line, found row by row as the run of "not sky and not green" pixels around the centre, clamped to 1.35 times the
+  trunk's median width so it cannot leak sideways into the treeline. 1.0% of the previously registered silhouette
+  area is excluded overall; what goes is the treeline band and the crown tips below 0.60, and the trunk is kept.
+  The resulting mask is docs/tree_mask_fix.png, registry hash tree_ref#6a6d00df.
+- NUMBERS, and these are corrections, NOT progress: tree pass 20 is 57.3 -> 54.6, tree pass 22 is 61.6 -> 56.6, both
+  at margin 0. The bike is unchanged at 72.3, so the fix touched only the tree. Every tree number before this entry
+  is void. Across margins 0/0.01/0.02/0.05 pass 22 reads 56.6/56.4/56.1/54.6, a 2.0 point spread, the low end being
+the margin crop cutting the render itself.
+- The band line now uses all 20 bands (the mask's bottom is the trunk, not a flat cut), the worst band is 16 in the
+  middle of the crown, and the mean error is 0.39 (pass 20) and 0.43 (pass 22) of the reference's mean band width.
+- NEW RULE, band line: if the reference silhouette's bottom row is a solid straight run covering half its width or
+  more, the silhouette is cut by the frame or by a mask line there, so the lowest band measures the crop and is
+  dropped from the band headline (reported per band, and the panel says so).
+
+### v1.5: trunk/base line, and the bike yardstick restated
+- NEW LINE, diagnostic, not in the overall: trunk_profile(). In the lowest quarter of each silhouette it takes the
+  widest single run of subject pixels on each row and keeps the widest, divided by silhouette height. Reported with
+  the height fraction where it occurs, so the tree agent has a number to aim at instead of a band index. It is a
+  base-width measure, not a trunk detector: on the bike it reports the wheel contact region.
+  Current readings, margin 0: reference 0.19 at 84% of the height. tree pass 20: 0.81 at 75%. tree pass 22: 0.66 at
+  76%. bike: ours 0.87 vs reference 0.93. So our trees carry mass far lower and far wider than the reference, whose
+  lowest quarter is a bare trunk; that is the largest single difference left in the tree.
+- BIKE YARDSTICK RESTATED. The bike mask included the ground shadow under the wheels (7.1% of the mask, all of it in
+  the bottom 12% of the silhouette, luminance above 0.35 in a mask whose tyres are below 0.25). Removing it takes the
+  bike from 72.3 to 70.8, so 72.3 does NOT hold: the record is 70.8 under bike_ref#8cd4a03d and score1 v1.5
+  #c2baac13. Both numbers are on record here because the yardstick must be stable and honest, not just stable.
+
+### Base line split after the tree agent's finding: it was measuring a limb, not a base
+- The tree agent reported that the wide mass at three-quarter height is wood, a limb leaving the trunk around 70% of
+  the height and drooping down beside it. The base line confirms it and now says so itself: the widest run in the
+  lowest quarter is NOT on the trunk centreline in either render. Hand-built: 0.65 of silhouette height at 76% of the
+  height, a limb 0.17 of the width to the LEFT of the base centre. Engine: 0.64 at 75%, a limb 0.14 to the RIGHT.
+  Reference: 0.19 at 84%, on the trunk.
+- So the line is now two numbers, not one, and neither is called a base:
+  low_mass = widest single run in the lowest quarter, with the height where it occurs and whether it sits on the
+  trunk's centreline or is a limb beside it;
+  trunk_width = median width of the run that contains the base centreline over the lowest quarter. Measuring it on the
+  single bottom row was wrong: that row can be a sliver where the trunk meets the ground (the reference read 0.007).
+  Current: reference trunk 0.22, hand-built 0.22, engine 0.22. The trunk widths match the reference already; the
+  difference is the limb hanging beside it.
+- Do not tune the low_mass number as if it were a base. Aim at the limb: it needs to start higher and hang less.

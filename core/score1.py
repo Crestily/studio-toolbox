@@ -609,36 +609,69 @@ def trunk_profile(MR, MO, lo=0.75):
     whatever the camera scale. Returns both widths, the height fraction where each occurs, the ratio, and the error.
     Read it as "the widest mass at the base is X of the silhouette height", not as a trunk measurement on a subject
     that has no trunk."""
+    def runs_of(row):
+        out, c, st = [], 0, 0
+        for i, v in enumerate(row):
+            if v:
+                if c == 0:
+                    st = i
+                c += 1
+            elif c:
+                out.append((st, st + c - 1)); c = 0
+        if c:
+            out.append((st, st + c - 1))
+        return out
+
     def widest(m):
+        """-> (widest run width / height, height fraction where it happens, x centre of that run / width,
+        x centre of the base / width, width of the base run / height, whether the widest run spans the base x)."""
         ys, xs = np.where(m)
         if len(ys) == 0:
-            return 0.0, 0.0
+            return 0.0, 0.0, 0.0, 0.0, 0.0, False
         y0, y1 = ys.min(), ys.max() + 1
         H = max(1, y1 - y0)
-        best, by = 0.0, 0.0
+        W = max(1, int(xs.max() - xs.min() + 1))
+        x0 = int(xs.min())
+        base = runs_of(m[y1 - 1])
+        if not base:
+            return 0.0, 0.0, 0.0, 0.0, 0.0, False
+        b = max(base, key=lambda ab: ab[1] - ab[0])
+        bc = 0.5 * (b[0] + b[1]) / float(W)
+        # the trunk's own width: the run that contains the base centreline, median over the lowest rows. Measuring it
+        # on the single bottom row alone is unreliable - that row can be a sliver where the trunk meets the ground.
+        tw = []
         for y in range(y0 + int(H * lo), y1):
-            row = m[y]
-            runs, c = [], 0
-            for v in row:
-                if v:
-                    c += 1
-                elif c:
-                    runs.append(c); c = 0
-            if c:
-                runs.append(c)
-            if runs:
-                w = max(runs)
-                if w > best:
-                    best, by = w, (y - y0) / float(H)
-        return best / float(H), by
+            rr = runs_of(m[y])
+            if not rr:
+                continue
+            near = [a for a in rr if a[0] <= bc * W <= a[1]] or [min(rr, key=lambda a: abs(0.5 * (a[0] + a[1]) / W - bc))]
+            tw.append((near[0][1] - near[0][0] + 1) / float(H))
+        bw = float(np.median(tw)) if tw else 0.0
+        best, by, bx = 0.0, 0.0, 0.0
+        for y in range(y0 + int(H * lo), y1):
+            rr = runs_of(m[y])
+            if not rr:
+                continue
+            a = max(rr, key=lambda ab: ab[1] - ab[0])
+            w = a[1] - a[0] + 1
+            if w > best:
+                best, by, bx = w, (y - y0) / float(H), 0.5 * (a[0] + a[1]) / float(W)
+        on_trunk = abs(bx - bc) <= 0.5 * max(bw * H / W, 1.0 / W)
+        return best / float(H), by, bx, bc, bw, bool(on_trunk)
 
-    wr, yr = widest(MR)
-    wo, yo = widest(MO)
+    wr, yr, xr, bcr, bwr, onr = widest(MR)
+    wo, yo, xo, bco, bwo, ono = widest(MO)
     return dict(ref_width=float(wr), ours_width=float(wo), ref_at=float(yr), ours_at=float(yo),
+                ref_trunk_width=float(bwr), ours_trunk_width=float(bwo),
+                ref_x=float(xr), ours_x=float(xo), ref_base_x=float(bcr), ours_base_x=float(bco),
+                ref_on_trunk=onr, ours_on_trunk=ono,
                 ratio=float(wo / max(wr, 1e-6)), err=float(abs(wo - wr)),
                 direction=("ours wider" if wo > wr else "ours narrower"),
+                where=("the trunk itself" if ono else "a limb off the trunk, %.2f of the width %s of the base centre"
+                       % (abs(xo - bco), "right" if xo > bco else "left")),
                 note="widest single run of subject in the lowest %d%% of the silhouette, divided by silhouette "
-                     "height; the same run measured on the reference and on our render" % int(100 * (1 - lo)))
+                     "height, with the trunk's own width at the bottom row and whether the widest run sits on the "
+                     "trunk's centreline or is a limb beside it" % int(100 * (1 - lo)))
 
 
 def m_voids(MR_void, MO_void):
@@ -1091,6 +1124,9 @@ def heat_panel(res, scale=1.0, title=""):
     if tb:
         d.text((8, y), "TRUNK / BASE (diagnostic, NOT in the overall): widest mass in the lowest quarter is %.2f of silhouette height in ours vs %.2f in the reference, %s (at %.0f%% vs %.0f%% of the height)" % (
             tb["ours_width"], tb["ref_width"], tb["direction"], 100 * tb["ours_at"], 100 * tb["ref_at"]), fill=(200, 255, 210), font=f)
+        y += 18
+        d.text((8, y), "    that widest run is %s; trunk width at the very bottom: ours %.2f vs ref %.2f of silhouette height" % (
+            tb["where"], tb["ours_trunk_width"], tb["ref_trunk_width"]), fill=(200, 255, 210), font=f)
         y += 18
     for h in res["hints"][:6]:
         d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
