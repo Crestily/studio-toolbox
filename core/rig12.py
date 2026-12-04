@@ -1,0 +1,159 @@
+# rig12.py - a rig is data, not a tool. This module turns a rig into body shapes.
+# Every character number lives in rigs/<name>.json; the shapes built here are general.
+import json, os
+import numpy as np
+from core11 import *
+
+
+def _scale(rig):
+    """metres per head unit"""
+    return float(rig['total_height_m']) / float(rig['head_units'])
+
+
+@tool('data')
+def rig_default():
+    """The general humanoid template: 6.5 heads, shoulders 1.6 head units, waist narrow, legs about half the height.
+    Used when a build has no rig of its own."""
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           'rigs', 'humanoid.json')) as f:
+        return json.load(f)
+
+
+@tool('data')
+def rig_load(path):
+    """Read a rig file: proportions in head units, total_height_m sets the scale."""
+    with open(path) as f:
+        return json.load(f)
+
+
+def rig_landmarks(rig):
+    """Every landmark of a rig in metres: head box, neck, shoulder, chest, waist, hip, joints, radii."""
+    s = _scale(rig)
+    V = lambda v: np.asarray(v, float) * s
+    h = rig['head']
+    hc = V(h['centre'])
+    H = float(h['height']) * s
+    L = {'hu': s, 'head_centre': hc, 'head_h': H,
+         'head_w': float(h['width']) * s, 'head_d': float(h['depth']) * s,
+         'crown': np.array([hc[0], hc[1], hc[2] + H / 2]),
+         'chin': np.array([hc[0], hc[1], hc[2] - H / 2])}
+    for k in ('neck', 'shoulder', 'chest', 'waist', 'hip'):
+        st = rig[k]
+        L[k] = V([st.get('x', 0.0), st.get('y', 0.0), st['z']])
+        L[k + '_w'] = float(st['width']) * s
+        L[k + '_d'] = float(st['depth']) * s
+    L['crotch_z'] = float(rig['crotch_z']) * s
+    for k in ('shoulder_joint', 'elbow', 'wrist', 'hip_joint', 'knee_joint', 'ankle_joint'):
+        L[k] = V(rig[k])
+    L['radii'] = {k: float(v) * s for k, v in rig['radii'].items()}
+    return L
+
+
+def rig_face_points(rig):
+    """Face landmarks in metres, from the head box and the face fractions: eyes, brow, mouth, nose."""
+    L = rig_landmarks(rig)
+    f = rig['face']
+    hc, H, W, D = L['head_centre'], L['head_h'], L['head_w'], L['head_d']
+    chin = L['chin'][2]
+    eyes = [np.array([hc[0] + D * 0.34, hc[1] + sy * W * float(f['eye_sep']) / 2,
+                      chin + H * float(f['eye_z'])]) for sy in (1, -1)]
+    return {'eye': eyes,
+            'brow': np.array([hc[0] + D * 0.36, hc[1], chin + H * float(f['brow_z'])]),
+            'mouth': np.array([hc[0] + D * 0.38, hc[1], chin + H * float(f['mouth_z'])]),
+            'nose': np.array([hc[0] + D * 0.40, hc[1], chin + H * float(f['nose_z'])])}
+
+
+@tool('shape')
+def rig_head(P, rig):
+    """Skull from the rig: one loft from the chin landmark to the crown, sized by head width and depth."""
+    L = rig_landmarks(rig)
+    chin, crown = L['chin'], L['crown']
+    hw, hd = L['head_w'] / 2, L['head_d'] / 2
+    prof = [(0.00, 0.30, 0.40), (0.08, 0.52, 0.60), (0.19, 0.74, 0.80),
+            (0.34, 0.92, 0.94), (0.52, 1.00, 1.00), (0.68, 0.97, 0.97),
+            (0.82, 0.82, 0.86), (0.93, 0.55, 0.60), (1.00, 0.24, 0.28)]
+    sec = []
+    for (t, fw, fd) in prof:
+        z = chin[2] + t * L['head_h']
+        cx = chin[0] + 0.06 * hd * (1.0 - t) ** 2          # chin a little forward of the brow
+        sec.append((z, cx, chin[1], hd * fd, hw * fw))
+    return loft_sections(P, 'z', sec, power=2.3, cap=0.030)
+
+
+@tool('shape')
+def rig_torso(P, rig):
+    """Torso from the rig: one loft from the crotch to the neck, through hip, waist, chest and shoulder."""
+    L = rig_landmarks(rig)
+    z = lambda k: L[k][2]
+    hw = lambda k: L[k + '_w'] / 2
+    hd = lambda k: L[k + '_d'] / 2
+    sec = [(L['crotch_z'], 0.0, 0.0, hd('hip') * 0.86, hw('hip') * 0.88),
+           (z('hip'), 0.0, 0.0, hd('hip'), hw('hip')),
+           (z('waist'), 0.0, 0.0, hd('waist'), hw('waist')),
+           (z('chest'), 0.0, 0.0, hd('chest'), hw('chest')),
+           (z('shoulder'), 0.0, 0.0, hd('shoulder') * 0.94, hw('shoulder') * 0.94),
+           (0.5 * (z('shoulder') + z('neck')), 0.0, 0.0, hd('neck') * 0.95, hw('neck') * 1.30),
+           (z('neck') + 0.02 * L['hu'], 0.0, 0.0, hd('neck') * 0.84, hw('neck') * 0.90)]
+    return loft_sections(P, 'z', sec, power=2.4, cap=0.030)
+
+
+@tool('shape')
+def rig_arm(P, rig, sy=1):
+    """One arm from the rig: a chain from the shoulder joint through the elbow to the wrist."""
+    L = rig_landmarks(rig)
+    r = L['radii']
+    p = lambda k: tuple(np.array(L[k]) * np.array([1.0, sy, 1.0]))
+    return jointed_chain(P, [p('shoulder_joint'), p('elbow'), p('wrist')],
+                         [r['upper_arm'], r['elbow'], r['forearm'], r['wrist']], k=0.014)
+
+
+@tool('shape')
+def rig_leg(P, rig, sy=1):
+    """One leg from the rig: a chain from the hip joint through the knee to the ankle."""
+    L = rig_landmarks(rig)
+    r = L['radii']
+    p = lambda k: tuple(np.array(L[k]) * np.array([1.0, sy, 1.0]))
+    return jointed_chain(P, [p('hip_joint'), p('knee_joint'), p('ankle_joint')],
+                         [r['thigh'], r['knee'], r['calf'], r['ankle']], k=0.014)
+
+
+@tool('shape')
+def rig_hand(P, rig, sy=1):
+    """One hand from the rig: a flat palm under the wrist landmark, four fingers and a thumb,
+    every length a fraction of the head unit so the hand scales with the rig."""
+    L = rig_landmarks(rig)
+    u = L['hu']
+    w = L['wrist'] * np.array([1.0, sy, 1.0])
+    px, py, pz = w[0], w[1], w[2]
+    palm = loft_sections(P, 'z', [
+        (pz - 0.02 * u, px, py, 0.115 * u, 0.120 * u),
+        (pz - 0.16 * u, px + 0.010 * u, py, 0.125 * u, 0.160 * u),
+        (pz - 0.30 * u, px + 0.008 * u, py, 0.115 * u, 0.150 * u)],
+        power=3.0, cap=0.020 * u)
+    d = palm
+    for fy in (-0.105, -0.035, 0.035, 0.105):
+        y0 = py + sy * fy * u
+        d = np.minimum(d, jointed_chain(P, [
+            (px + 0.006 * u, y0, pz - 0.26 * u),
+            (px + 0.012 * u, y0, pz - 0.44 * u),
+            (px + 0.010 * u, y0, pz - 0.58 * u),
+            (px + 0.002 * u, y0, pz - 0.68 * u)],
+            [0.040 * u, 0.036 * u, 0.032 * u, 0.026 * u],
+            crease=0.005 * u, crease_w=0.020 * u))
+    d = np.minimum(d, jointed_chain(P, [
+        (px + 0.010 * u, py - sy * 0.130 * u, pz - 0.10 * u),
+        (px + 0.085 * u, py - sy * 0.170 * u, pz - 0.18 * u),
+        (px + 0.100 * u, py - sy * 0.180 * u, pz - 0.30 * u)],
+        [0.044 * u, 0.038 * u, 0.030 * u], crease=0.005 * u, crease_w=0.020 * u))
+    return d
+
+
+@tool('shape')
+def rig_foot(P, rig, sy=1):
+    """One foot from the rig: a sole at the ankle landmark, pointed along the facing axis."""
+    L = rig_landmarks(rig)
+    u = L['hu']
+    a = L['ankle_joint'] * np.array([1.0, sy, 1.0])
+    sole = box(P, V3(a[0] + 0.14 * u, a[1], 0.030),
+               V3(0.44 * u, 0.16 * u, 0.030), 0.055 * u)
+    return sole

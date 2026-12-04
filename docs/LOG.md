@@ -92,3 +92,22 @@
 - Dome rim grooves removed from the brow, cheek and lower lip: in this core, dome's rim_h adds to the
   field, which cuts a groove, not a raised rim. A 1.2 mm groove ring around each brow read as a mask.
 - Head and body sheets regenerated in refs/.
+
+## 23:55 - rig build (data + builder + template)
+- rigs/humanoid.json is the general template: 6.5 heads, shoulders 1.6 head units, waist narrow,
+  legs about half the height. rigs/naruto.json is the subject: 1.70 m over 6.2 heads.
+- core/rig12.py turns a rig into shapes: rig_head (chin to crown loft), rig_torso (crotch to neck),
+  rig_arm / rig_leg (joint to joint), rig_hand (palm + fingers in head units), rig_foot (sole on the
+  ground), plus rig_landmarks / rig_face_points which convert every number to metres.
+- scenes/naruto3.py builds the character to the rig. Clothing to the same landmarks: jacket shell
+  from hip line to the neck base, sleeves from shoulder joint to wrist, cuff ring at the wrist,
+  hem on the hip line, pants from hip joint to ankle, trouser cuff at the ankle.
+- Face features are placed by probing the skull field along x, so the socket, mouth and nose land on
+  the real surface instead of a guessed x. (The first probe took the back crossing and put the eyes
+  in front of the face.)
+- What the sheet shows: the landmark checks hold (hem on the hip, cuffs at the wrist, arms to
+  mid-thigh, legs half the height, feet on the floor). The silhouette is worse than pass 3: the
+  torso reads as a wide box, the shoulder corners bulge, the arms sit inside the torso outline.
+  Cause is the shoulder station narrowing to the neck over 2.7 cm with a smooth spline, plus the
+  jacket shell wrapping that cliff. Next: spread the trapezius over ~6 cm, take the sleeve's top
+  sphere out of the shoulder, and give the deltoid its own station.

@@ -1,0 +1,23 @@
+{
+  "name": "humanoid",
+  "note": "general 6.5-head humanoid template; every length is in head units, total_height_m sets the scale",
+  "total_height_m": 1.72,
+  "head_units": 6.5,
+  "facing": [1.0, 0.0, 0.0],
+  "head": {"height": 1.00, "width": 0.74, "depth": 0.80, "centre": [0.0, 0.0, 6.00]},
+  "face": {"eye_z": 0.44, "eye_sep": 0.40, "brow_z": 0.56, "mouth_z": 0.20, "nose_z": 0.31},
+  "neck":     {"z": 5.30, "width": 0.40, "depth": 0.38},
+  "shoulder": {"z": 5.02, "width": 1.60, "depth": 0.66},
+  "chest":    {"z": 4.45, "width": 1.28, "depth": 0.78},
+  "waist":    {"z": 3.70, "width": 1.02, "depth": 0.60},
+  "hip":      {"z": 3.10, "width": 1.24, "depth": 0.66},
+  "crotch_z": 2.90,
+  "shoulder_joint": [0.0, 0.62, 4.90],
+  "elbow": [0.03, 0.68, 3.92],
+  "wrist": [0.07, 0.74, 3.06],
+  "hip_joint": [0.0, 0.34, 3.04],
+  "knee_joint": [0.02, 0.36, 1.80],
+  "ankle_joint": [0.0, 0.36, 0.34],
+  "radii": {"neck": 0.21, "upper_arm": 0.24, "elbow": 0.21, "forearm": 0.18, "wrist": 0.13,
+            "thigh": 0.34, "knee": 0.27, "calf": 0.24, "ankle": 0.14}
+}
