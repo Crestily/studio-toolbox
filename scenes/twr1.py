@@ -239,7 +239,7 @@ SPACING = {k: 0.45 for k in G}
 LIGHT = (0.45, -0.55, 0.72)   # the key comes from the front-left so the primary orthographic view is the lit one
 CLAY_KW = {'wrap': 0.58, 'ambient': 0.52, 'key': 0.52, 'fill': 0.34, 'fill_dir': (-0.70, 0.60, 0.20),
            'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
-           'ao_radius': 6.0, 'rim': 0.10, 'smooth': 1.6, 'ink': 0.0,
+           'ao_radius': 6.0, 'rim': 0.10, 'smooth': 0.0, 'ink': 0.0,   # smooth 0: no normal blur, so a slab keeps its arris
            'bg': (0.93, 0.94, 0.96), 'bg_bottom': (0.88, 0.89, 0.91)}
 
 

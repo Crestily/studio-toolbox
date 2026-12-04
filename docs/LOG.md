@@ -2219,3 +2219,18 @@ standing on the roof edge instead of floating above it. The plan view shows a fi
 Open: the floor bands are 0.16 m wide, which is half a pixel at 400 px, so they dither into dots rather than reading as
 lines and need to be thicker or the frame larger. The serration test at twice the resolution has not been run yet, so
 whether it is the mesh or the renderer is still unknown and it stays open rather than called.
+
+## tower pass 05 (agent: advanced buildings) - where the soft edges actually came from
+
+Main asked for a union with radius zero so a terrace is a slab with an arris instead of a collar. The first measurement
+says the fillet is not in a union at all: this scene never unions the plates into the envelope. The plates are separate
+meshes in their own group and the rounding comes from the renderer's normal blur, `smooth` in CLAY_KW, which was 1.6.
+
+Set to 0.0, the same crop shows the plate edges crisper: the collar becomes an edge with a top face and a side face that
+meet at a corner. The lesson is worth recording because it will come back: before adding a union option, check whether the
+softness is in the geometry or in the shading, because a normal blur looks exactly like a fillet in a render and it is one
+parameter, not one engine feature.
+
+When the plates do get unioned (which the openings will force, since an opening has to cut through skin and plate
+together), the sharp union with radius 0 becomes the real question, and the number to measure then is the dihedral angle
+at the plate's edge.
