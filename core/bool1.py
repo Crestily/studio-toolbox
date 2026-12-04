@@ -834,6 +834,54 @@ def _edge_multiplicities(M):
     return out
 
 
+def _face_components(V, F):
+    """Face-connectivity components: faces are joined across edges that exactly two faces share. Over-used edges (3+ faces) are
+    NOT joined across, so a defect cannot fuse two surfaces into one component."""
+    e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    key = np.sort(e, 1); key = key[:, 0] * len(V) + key[:, 1]
+    order = np.argsort(key, kind='stable'); key = key[order]; half = order
+    n = len(F); par = np.arange(n)
+    def find(x):
+        while par[x] != x: par[x] = par[par[x]]; x = par[x]
+        return x
+    start = 0
+    while start < len(key):
+        stop = start + 1
+        while stop < len(key) and key[stop] == key[start]: stop += 1
+        if stop - start == 2:
+            a, b = int(half[start] // 3), int(half[start + 1] // 3)
+            ra, rb = find(a), find(b)
+            if ra != rb: par[ra] = rb
+        start = stop
+    lab = np.array([find(i) for i in range(n)])
+    _, lab = np.unique(lab, return_inverse=True)
+    return lab
+
+
+def _defect_components(M):
+    """For each over-used edge: where its faces sit in face-connectivity components, and what that means. 2+2 over two
+    components = two coincident shells touching along the edge (a placement problem for the scene); all in one component =
+    concurrent sheets of a single surface (the scene cannot be unioned as given); 3+1 or mixed = a self-intersection inside one
+    operand (a third remedy)."""
+    V, F = _asmesh(M); lab = _face_components(V, F)
+    e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    key = np.sort(e, 1); key = key[:, 0] * len(V) + key[:, 1]
+    u, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+    out = []
+    for k in np.nonzero(cnt > 2)[0]:
+        faces = np.unique(np.nonzero(inv == k)[0] // 3)
+        comps = sorted(int(c) for c in lab[faces])
+        i, j = int(u[k] // len(V)), int(u[k] % len(V)); mid = (V[i] + V[j]) / 2.0
+        groups = {}
+        for c in comps: groups[c] = groups.get(c, 0) + 1
+        split = sorted(groups.values(), reverse=True)
+        if len(groups) == 1: verdict = 'concurrent sheets of one surface: this scene cannot be unioned as given'
+        elif len(split) == 2 and split[0] == 2: verdict = 'two coincident shells touching along the edge: a placement problem, move a sheet'
+        else: verdict = 'a self-intersection inside one operand'
+        out.append(dict(mid=mid, k=len(faces), components=comps, verdict=verdict))
+    return out
+
+
 def _defect_sites(M, k=4):
     """Coordinates of the first bad edges of a defective result: list of (midpoint, edge length, how many bad edges share that
     midpoint). Used in the error message so a defect names a place, not only a count."""
@@ -894,6 +942,10 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
                 msg += (' Over-used edges by face count %s: an edge carrying %d or more faces is sheets meeting along it, which has NO '
                         'manifold resolution - no weld, nudge or re-weld can close it, only moving a sheet by a real distance or accepting '
                         'the defect with allow_defect=True.' % (mult, min(mult)))
+                dc = _defect_components(best)
+                if dc:
+                    d0 = dc[0]
+                    msg += (' First such edge %s carries %d faces in components %s: %s.' % (np.round(d0['mid'], 5).tolist(), d0['k'], d0['components'], d0['verdict']))
             sites = _defect_sites(best)
             if sites: msg += ' First bad edge near %s (edge %.3g, %d more at the same point).' % (sites[0][0].tolist(), sites[0][1], sites[0][2])
         strict = STRICT_OUTPUT if allow_defect is None else (not allow_defect)

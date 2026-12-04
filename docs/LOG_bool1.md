@@ -444,3 +444,15 @@ takes it to 1 nm, 2 flipped. Nudging B by 1e-4, 1e-3, 1e-2 of the scene scale (0
 it, and the counts come back the same size. So the three-shell meeting point is a structural configuration, not a coincidence of
 an intersection curve landing on a vertex, and no perturbation of the operands is the fix. The raw defect is 3 and 6, which also
 says the ladder is masking two thirds of it.
+
+## 4 Dec 3:55 PM - the four faces on the bad edge are 2+2 over two components: two coincident shells, a placement problem
+
+Measured, not assumed: the over-used edge at (-0.15303, 0.54678, 0.31725) carries FOUR faces (not three - my earlier "three sheets
+meeting" was an inference from "four blades needed, three not", and it was wrong). Face-connectivity components (faces joined only
+across edges that exactly two faces share, so a defect cannot fuse surfaces) put them at [1, 1, 4, 4]: 2+2 over two components.
+Verdict: two coincident shells touching along that edge, which is a PLACEMENT problem - the scene can fix it by moving a sheet a
+real distance - not a boolean that needs a new repair. The union result as a whole has 5 components, so the four blades were not
+merged into one surface either. _defect_components() prints this in the refusal: coordinate, face count, component ids, verdict.
+
+Also in: every retry line and LAST now carry the RAW defect count next to the post-ladder one ("raw defect 12, after ladder 0"),
+because a filter reported as a fix makes the queue look shorter than it is.
