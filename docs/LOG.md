@@ -1291,3 +1291,12 @@ four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the h
 ## Pass 9 (12:01 PST): tree shape only. Ground, sky and shadows removed from the tree scene (user rule: build only the tree's shape; tools stay in core28 but unused). core28.fill_clumps gathers leaf clusters into flattened clumps on thin members. Gaps: skeleton too sparse in the crown (few fine members), clumps too few and separated, limb joints kinked.
 
 ## Pass 11 (12:09 PST): connected recursive grower (core30). grow_tree: chained pieces, children start exactly on the parent (forks at the end, laterals at a joint), depth driven by radius (min_radius), breadth-first member cap. assert_connected (fails if a member starts on nothing), assert_covered (fails if a member end is outside every extraction region). Scene: 1816 members, 8 generations, both asserts pass. Likely cause of the 'floating branches': the old extraction regions clipped limbs beyond +-2.4 m; regions now come from the member bounds. Leaves only on members thinner than 0.045 (clumps), thick members bare. Gaps: crown lopsided and tall, fine twigs under the mesh cell (min radius 0.032) so not 10+ generations, limbs thin out too early on the right.
+
+## pass 13 (tree5, 12:13)
+- Crown symmetry fix: diagnosed with a histogram, not by eye. Thin members were azimuth-skewed (564 in one 45-degree bin, 0 in two bins): one limb hoarded growth, the starved limb's foliage starved with it.
+- Four limbs now: three side limbs at even 120-degree spacing plus one upright leader continuing the trunk line (leader fills the crown top, weaker rules so it cannot hoard).
+- Leaves per limb, not per tree: each limb's subtree gets its own fill_clumps call with a budget proportional to its thin-member count, placed only on that limb's members. A weak limb can no longer be left bare by a strong one.
+- TIERS rebalanced to a rotationally symmetric crown (side blobs at the same 120-degree spacing).
+- Trunk cords stay apart longer mid-height (spread keys through the middle, share 0.45).
+- Members 2590, generations 9, connectivity assert passes, coverage assert passes.
+- Honest gaps: branch tips poke out bare past the leaf boundary (spiky claws at mid-left and top-left); foliage still reads as separate blobs rather than one continuous canopy; trunk base melts into a rounded blob at ground level; thin-member renderer still needed for 10+ generations.

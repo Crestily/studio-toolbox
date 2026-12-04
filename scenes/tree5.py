@@ -19,20 +19,25 @@ lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.3
 # ---- crown boundary, trunk of cords, three big limbs, grown sub-trees (core27/28/29)
 from core29 import walk, bundle, member_field, Members, crack_colour
 from core28 import fill, fill_clumps, rig, frame, plane, speckle, shade_rule, translucent_rule, depth_rule
-ENV = dict(centre=(0.0, 0.0, 7.0), radii=(8.6, 7.8, 4.0), power=2.4, wobble=0.08, seed=1.0)
-_p, _r = walk((0, 0, 0), (0, 0, 1), [dict(length=2.7, bend=6, radius=0.66, wobble=0.012)], pieces=11, radius0=0.95)
-CORDS = bundle(_p, _r, count=10, spread=((0, 0.64), (0.15, 0.40), (0.6, 0.27), (1, 0.20)), twist=0.30, share=0.50, vary=0.25, seed=2.0)
-SEGS = []; LIMB_PATHS = []
-for k, a in enumerate((0.3, 2.4, 4.3)):
-    q, rr = walk(_p[-1], (np.cos(a) * 0.55, np.sin(a) * 0.55, 1.0), [dict(length=1.4, bend=-22, bend_dir=0, radius=0.40, wobble=0.05), dict(length=1.2, bend=16, bend_dir=40, radius=0.31, wobble=0.05)], pieces=10, radius0=0.55, seed=30 + k)
+ENV = dict(centre=(0.0, 0.0, 7.0), radii=(10.5, 10.5, 3.4), power=2.4, wobble=0.08, seed=1.0)
+_p, _r = walk((0, 0, 0), (0, 0, 1), [dict(length=2.7, bend=6, radius=0.74, wobble=0.012)], pieces=11, radius0=1.05)
+CORDS = bundle(_p, _r, count=10, spread=((0, 0.78), (0.2, 0.55), (0.5, 0.42), (0.8, 0.30), (1, 0.24)), twist=0.30, share=0.45, vary=0.25, seed=2.0)
+SUBS = []; LIMB_PATHS = []
+# three side limbs at even spacing plus one leader continuing the trunk line
+LIMBS = [(np.cos(a) * 0.8, np.sin(a) * 0.8, 0.8) for a in (0.6, 2.7, 4.8)] + [(0.28, 0.12, 1.0)]
+SIDE = dict(forks=2, laterals=1, fork_angle=46.0, lateral_angle=60.0, length=2.6, length_share=0.76, share=0.70,
+            min_radius=0.032, pieces=4, curvature=0.14, gravity=0.06, light_seek=0.07, openness=0.55, jitter=0.16)
+LEAD = dict(SIDE, length=2.2, length_share=0.72, min_radius=0.040)
+for k, d0 in enumerate(LIMBS):
+    q, rr = walk(_p[-1], d0, [dict(length=1.4, bend=-22, bend_dir=0, radius=0.40, wobble=0.05), dict(length=1.2, bend=16, bend_dir=40, radius=0.31, wobble=0.05)], pieces=10, radius0=0.55, seed=30 + k)
     CORDS += bundle(q, rr, count=6, spread=((0, 0.26), (1, 0.12)), twist=0.2, share=0.55, vary=0.2, seed=40 + k)
     h = q[-1] - q[-2]
-    _n0 = len(SEGS)
-    SEGS += grow_tree(ENV, origin=q[-1], direction=h, radius=0.27, seed=3.0 + k,
-                      rules=dict(forks=2, laterals=1, fork_angle=46.0, lateral_angle=60.0, length=2.5, length_share=0.74, share=0.70,
-                                 min_radius=0.032, pieces=4, curvature=0.14, gravity=0.05, light_seek=0.16, openness=0.55, jitter=0.16))
-    assert len(SEGS) - _n0 > 250, 'limb %d grew too little (%d members)' % (k, len(SEGS) - _n0)
+    SUBS.append(grow_tree(ENV, origin=q[-1], direction=h, radius=0.27, seed=3.0 + k, rules=LEAD if k == 3 else SIDE))
+    thin_k = sum(1 for s_ in SUBS[-1] if s_[3] < 0.045)
+    assert len(SUBS[-1]) > 250, 'limb %d grew too little (%d members)' % (k, len(SUBS[-1]))
+    print('limb', k, 'members', len(SUBS[-1]), 'thin', thin_k)
     LIMB_PATHS += [(q[i_], q[i_ + 1]) for i_ in range(len(q) - 1)]
+SEGS = [s_ for sub in SUBS for s_ in sub]
 for k in range(7):
     a = 2.4 * k + 0.5; z0 = 0.9 + 0.35 * k
     q, rr = walk((np.cos(a) * 0.42, np.sin(a) * 0.42, z0), (np.cos(a), np.sin(a), 0.35), [dict(length=0.28, bend=25, radius=0.05, wobble=0.03)], pieces=4, radius0=0.13, seed=60 + k)
@@ -48,13 +53,21 @@ def trunk(P):
     return np.minimum(d, segments_field(P, SEGS, blend=0.05))
 
 # ---- leaves: volume fill through the crown envelope (high-level tool), not a shell on the members
-TIERS = [dict(centre=(0.0, 0.0, 6.4), radii=(4.4, 4.0, 3.2), power=2.2, wobble=0.12, seed=9.0),
-         dict(centre=(0.0, 0.0, 4.6), radii=(5.8, 5.2, 2.0), power=2.4, wobble=0.10, seed=1.0),
-         dict(centre=(0.9, -0.6, 7.2), radii=(5.0, 4.5, 2.0), power=2.4, wobble=0.10, seed=2.0),
-         dict(centre=(-0.7, 0.6, 9.0), radii=(3.3, 3.0, 1.3), power=2.4, wobble=0.10, seed=3.0),
-         dict(centre=(-4.6, 1.2, 6.2), radii=(2.6, 2.4, 1.9), power=2.4, wobble=0.10, seed=4.0),
-         dict(centre=(4.5, 1.5, 6.4), radii=(2.7, 2.3, 1.8), power=2.4, wobble=0.10, seed=5.0)]
-LEAF_AT, LEAF_AIM = fill_clumps(SEGS, TIERS, clumps=1100, per=13, radius=0.42, flat=0.6, thin=0.045, seed=7.0)
+TIERS = [dict(centre=(0.0, 0.0, 6.4), radii=(4.6, 4.6, 3.2), power=2.2, wobble=0.12, seed=9.0),
+         dict(centre=(0.0, 0.0, 4.7), radii=(6.0, 6.0, 2.1), power=2.4, wobble=0.10, seed=1.0),
+         dict(centre=(0.0, 0.0, 7.4), radii=(5.2, 5.2, 2.2), power=2.4, wobble=0.10, seed=2.0),
+         dict(centre=(0.0, 0.0, 9.2), radii=(3.1, 3.1, 1.4), power=2.4, wobble=0.10, seed=3.0),
+         dict(centre=(4.0, 2.7, 6.2), radii=(2.5, 2.5, 1.8), power=2.4, wobble=0.10, seed=4.0),
+         dict(centre=(-4.3, 2.1, 6.2), radii=(2.5, 2.5, 1.8), power=2.4, wobble=0.10, seed=5.0),
+         dict(centre=(0.4, -4.8, 6.2), radii=(2.5, 2.5, 1.8), power=2.4, wobble=0.10, seed=6.0)]
+# equal clump budget per limb, placed on that limb's own thin members: a weak limb cannot starve, a strong one cannot hoard
+LEAF_AT = []; LEAF_AIM = []
+# clump budget follows each limb's thin-member count, so foliage mass is even across the crown
+thin_of = [sum(1 for s_ in sub if s_[3] < 0.045) for sub in SUBS]
+for k, sub in enumerate(SUBS):
+    at, aim = fill_clumps(sub, TIERS, clumps=int(1250 * thin_of[k] / sum(thin_of)), per=12, radius=0.42, flat=0.6, thin=0.045, seed=7.0 + k)
+    LEAF_AT.append(at); LEAF_AIM.append(aim)
+LEAF_AT = np.vstack(LEAF_AT); LEAF_AIM = np.vstack(LEAF_AIM)
 def leafcard(P):
     # a cluster of three broad lobed leaves off one stalk, each with its own tilt and spin
     d = None
