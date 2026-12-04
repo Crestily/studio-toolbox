@@ -112,6 +112,11 @@ Worked example: a 760 px frame of a 91 m subject is 8.35 px/m, so density = (8.3
 or ~20 pts/m2 with the slope allowance. Three agents guessed this by hand in one session and one
 was 35x too high, which burned two 100 s runs - measure the frame, use the formula.
 
+Feed sample1 output (points + normals) straight into the part arrays, never as micro-triangles:
+the renderer eats points+normals natively, and micro-triangles cost 3.5x the memory (4.1 GB vs
+1.2 GB at 23M points) and 3x the splat writes - the density ceiling is a micro-triangle limit,
+not a renderer limit.
+
 The hard limit is memory, not time: the sampler oversample kd-tree costs about 1 GB per million
 points. Above BLUE_MAX (default 1M points per group) mesh_scene.py keeps raw sampling and prints a
 loud skip; set BLUE_DENSITY explicitly only when the group fits the budget at the density the
