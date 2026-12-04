@@ -1,6 +1,7 @@
 """Recursive branching that is connected by construction, with a check that proves it.
 
 grow_tree(env, origin, direction, radius, rules, seed) -> segments (a, b, ra, rb, level)
+    `env` is one boundary dict/callable or a list of them; a point is inside while inside ANY of them.
     A member is a chain of `pieces` segments, each starting exactly where the previous one ended. Children
     start exactly on their parent: forks at its end, laterals at a piece joint along it. Growth is driven by
     radius, not a fixed count: a child takes `share` of its parent's radius and a branch stops when its
@@ -11,6 +12,12 @@ check_connected(segs, roots=None, tol) -> raises if any member does not start on
 import numpy as np
 from collections import deque
 from core27 import envelope_q, _vnorm, _perp, _rot_about
+
+
+def _q1(p, env):
+    if isinstance(env, (list, tuple)):
+        return float(min(envelope_q(p[None], e)[0] for e in env))
+    return float(envelope_q(p[None], env)[0])
 
 DEFAULTS = dict(forks=2, laterals=1, fork_angle=45.0, lateral_angle=62.0, length=2.4, length_share=0.72,
                 share=0.68, min_radius=0.03, pieces=4, curvature=0.12, gravity=0.04, light_seek=0.10,
@@ -29,11 +36,11 @@ def grow_tree(env, origin=(0, 0, 0), direction=(0, 0, 1), radius=0.25, rules=Non
             continue
         members += 1
         n = max(1, int(R['pieces'])); step = L / n; joints = [p.copy()]; dirs = [d.copy()]
-        q_here = float(envelope_q(p[None], env)[0]); cut = False
+        q_here = _q1(p, env); cut = False
         for k in range(n):
             room = float(np.clip(1.0 - q_here / max(1e-6, 1.0 - float(R['openness'])), 0.0, 1.0))
             d = _vnorm(d + up * (float(R['light_seek']) * room - float(R['gravity'])) + rng.normal(0, float(R['wobble']) + float(R['curvature']) * 0.3, 3))
-            q = p + d * step; q_new = float(envelope_q(q[None], env)[0])
+            q = p + d * step; q_new = _q1(q, env)
             if q_new > 1.0 and q_new >= q_here:
                 cut = True; break
             p = q; q_here = q_new; joints.append(p.copy()); dirs.append(d.copy())

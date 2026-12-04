@@ -165,8 +165,10 @@ def fill_clumps(segs, env, clumps=420, per=34, radius=0.55, flat=0.6, thin=0.06,
         if float(ra) <= thin:
             a = np.asarray(a, float); b = np.asarray(b, float)
             cand += [b, a + (b - a) * 0.66, a + (b - a) * 0.33]
-    cand = np.array(cand)
-    cand = cand[_q(cand, env) < 1.05]
+    cand = np.array(cand) if cand else np.zeros((0, 3))
+    cand = cand[_q(cand, env) < 1.05] if len(cand) else cand
+    if not len(cand):
+        return np.zeros((0, 3)), np.zeros((0, 3))
     idx = rng.choice(len(cand), size=min(clumps, len(cand)), replace=len(cand) < clumps)
     C = cand[idx] + rng.normal(0, radius * 0.25, (len(idx), 3))
     R = radius * rng.uniform(0.7, 1.3, len(idx))

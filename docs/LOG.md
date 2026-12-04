@@ -1376,3 +1376,14 @@ trusses, crown), dark masts. Projecting boxes deepened to 16 m and 13 m overall 
 Rendered three views: three4, front and side, and checked all three before reporting.
 Still open: the stack now reads slightly card-like, because each volume is narrower than the tray under it;
 the reference keeps a continuous tower face with cantilevers cut out of it. That is the next thing to fix.
+
+## pass 19/20 (tree5, 12:33) - layered limbs, hollow crown fixed, structural rewrite
+- Limbs rewritten: seven limbs now start LAYERED along the trunk (height fractions 0.60..1.0, golden-angle azimuth stagger), lower ones longer and more horizontal, each S-curved with three bend segments; plus the leader. Fixes "too few limbs, too straight".
+- grow_tree now accepts a LIST of boundary volumes (inside = inside any of them); the tree grows in the crown volume plus a lower skirt, so low limbs have room without the crown going hollow. The pass-18 "hole in the middle of the crown" came from every limb starting at the trunk top; layered starts fill the middle.
+- The three lowest limbs run weaker rules (fewer, thicker members) and shorter walks, so they read as big structural limbs with tufts at their tips instead of sprawling bare snakes (pass 19's failure, caught and fixed within the pass).
+- A low leaf tier (z 4.3) lets low limb tips carry foliage like the reference.
+- Trunk waist: cords stay apart through mid-height (spread keys widened, share 0.45->0.40, twist 0.30->0.22).
+- Speed: the field now carries only members over 0.05 m (split_thin 0.030 -> 0.050), crown cells up to 0.045/0.050 - extraction 109 s -> 76 s while twig count rose.
+- fill_clumps guards empty candidates (a bare limb is valid).
+- 22,439 connected branches (834 field + 21,605 tubed), 10 generations, build 4 s, render 82 s.
+- Honest gaps: the right low limb still reads amputated - its cord bundle ends bluntly where its subtree was pruned; trunk is too short and narrow for the crown it carries (reference trunk stays visible much higher); silhouette edges still confetti in places; crown bottom heavier on the right.
