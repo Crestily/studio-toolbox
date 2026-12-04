@@ -7,7 +7,7 @@ PLUMB, cell 0.50 m / 20 bands
    rows at z 17.58, 19.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
   drum 3: 8 near + 8 far (2 rows x 4 columns), plumb-vs-normal worst 17.84 deg, closest pair 2.23 m, cut+hollow 0.8 s, faces 11686, volume 172.64 m3 of solid 959.63, closed True manifold True components 1
    rows at z 25.58, 27.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  total: 88 openings, 6.5 s, merged 70624 faces 1476.95 m3 closed True manifold True, 4 separate drums
+  total: 88 openings, 6.3 s, merged 70624 faces 1476.95 m3 closed True manifold True, 4 separate drums
   saved scenes/renders/tower_openings_p2_9480c47f.png
   saved scenes/renders/tower_openings_p2_a6119b24_clay.png
 CELL-SIZE CONTROL skipped: one build in this run

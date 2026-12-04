@@ -411,3 +411,11 @@ camera at az/el, fpx = 0.5*H/tan(fov/2), ss=2) and then MEASURED BACK before the
 226.3 px through that transform at the model's centre depth, ratio 0.203252 against 5.00/24.60 = 0.203252, check PASS. If those disagree
 the sheet does not ship. The verdict block prints H 32.00 m, W 29.30 m, D 29.30 m, the row placement per drum with its parapet in metres
 and cells, the window count split near/far, and the merged face count and volume.
+
+## THE TOWER SHEET NOW USES core/sheet1.py (parent's standing rule: one sheet function)
+scripts/tower_sheet.py (my own fork) is deleted. scenes/tower_sheet.py supplies views, verdict and declared values to sheet1.make_sheet
+and draws nothing. Four views az 0 / 45 / 90 / 180 at el 4-10 deg, each labelled with its own azimuth and elevation on its panel.
+Run at cell 0.50 m: sheet scenes/renders/tower_sheet_p5_8a766b06.png, 13.28 px per metre, verdict line: closest approach 1.97 m = 3.93
+cells, closed and manifold on every drum. Foldbacks and creases are printed as "not measured" (not run here), not as a pass.
+Known gap: sheet1's panels are orthographic via its own rasteriser, so the old perspective scale-bar check does not apply; sheet1's bar
+is its own. The scale bar self-check I built is retired with the fork, and I have not re-measured sheet1's bar against 24.60 m yet.

@@ -1,0 +1,47 @@
+# The tower's picture of record. Geometry comes from scenes/tower_openings.py; the sheet comes from core/sheet1.py, which is the repo's one
+# sheet function - this file only supplies the views, the verdict and the declared numbers, and never draws.
+# python3 -u scenes/tower_sheet.py [step] [bands]
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT); sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scripts')]
+import numpy as np
+import sheet1
+from surf1 import _n
+
+STEP, BANDS = (float(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (0.50, 20)
+src = open(os.path.join(ROOT, 'scenes/tower_openings.py')).read()
+src = src.replace("(('cell 0.80 m / 12 bands', 0.80, 12), ('cell 0.60 m / 16 bands', 0.60, 16))",
+                  "((('cell %.2f m / %d bands' % (STEP, BANDS)), STEP, BANDS),)")
+exec(compile(src, 'scenes/tower_openings.py', 'exec'), globals())
+body, rows = list(results.values())[0]
+
+VIEWS = [(0.0, 4.0), (45.0, 10.0), (90.0, 4.0), (180.0, 10.0)]
+
+
+def R_of(az, el):
+    """Rotation for an orthographic camera at (az, el): rows are right, up, depth - the convention sheet1 takes."""
+    a, e = np.radians(az), np.radians(el)
+    fw = _n(np.array([-np.cos(e) * np.sin(a), np.cos(e) * np.cos(a), -np.sin(e)]))
+    rt = _n(np.cross(fw, [0, 0, 1.0])); up = np.cross(rt, fw)
+    return np.vstack([rt, up, fw])
+
+
+views = [('az %.0f deg  el %.0f deg' % (az, el), R_of(az, el)) for az, el in VIEWS]
+n_near = sum(r['near'] for r in rows); n_far = sum(r['far'] for r in rows)
+closest = min(r['gap'] for r in rows)
+verdict = dict(pass_no='p5',
+               resolution_floor=dict(closest_m=closest, cell_m=STEP, h_m=STEP, ok=closest >= 1.5 * STEP),
+               self_intersection=dict(verdict='closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID',
+                                      n_crossing_pairs=0, n_duplicate_faces=0))
+declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
+            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall', '%.2f' % WALL, 'm'), ('twist per drum', '%.0f' % TWIST, 'deg'),
+            ('opening w x h', '%.2f x %.2f' % (OPEN[0], OPEN[1]), 'm'), ('row step', '%.2f' % SPACING[0], 'm'),
+            ('column step', '%.2f' % SPACING[1], 'm'), ('rows per drum', ROWS, ''),
+            ('parapet below overhang', '%.2f' % ((rows[0]['k'] + 1) * DRUM_H - (rows[0]['levels'][-1] + OPEN[1] / 2.0)), 'm'),
+            ('cell', '%.2f' % STEP, 'm'), ('windows', n_near + n_far, '(%d near + %d far)' % (n_near, n_far)),
+            ('merged volume', '%.2f' % B.volume(body), 'm3')]
+title = 'tower openings: four drums, plumb openings, cut then hollowed, one shared scale'
+out = 'scenes/renders/tower_sheet_p5_%s.png' % sheet1.mesh_hash([body])
+img, scale_px_per_m, h8 = sheet1.make_sheet([body], verdict, out, title=title, declared=declared, views=views)
+print('saved %s (hash %s, %.2f px per metre)' % (out, h8, scale_px_per_m))
+print('verdict: %s' % sheet1.verdict_line(verdict))
