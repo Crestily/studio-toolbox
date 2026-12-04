@@ -263,3 +263,9 @@ all. The 0.15 cell weld does not remove these. Same class as the pinch and the s
 coincidences. Mitigation today: choose h so no radius or plane is a multiple of it. junction_report now also gives
 junction_worst_aspect, but its band is generous (2k), so it is not a crease-tight number. Documented in the join1 docstring
 together with the return_owner hole.
+
+### Grid-coincidence check (main's request)
+join1.grid_coincidences / join(declared=...) / tangent_planes: warns when a declared plane is within 0.02 cell of a node of
+the fuse grid (origin = min field box minus max k, spacing h). Test: child wall y=+-0.1 flags at h=0.0025 (the 1358-aspect
+case) and not at 0.003. Limit: only declared planes are checked. junction_worst_aspect caveat (2k band, not crease-tight)
+is now in the module docstring.

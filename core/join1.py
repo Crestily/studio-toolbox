@@ -28,9 +28,11 @@ Known holes (read before you hit them):
     multiple of it, and read junction_worst_aspect (triangles at the junction) separately from worst_aspect (whole mesh).
 
 Honest limits: the fields must be (close to) signed distances near the junction for `band` and maxout to be
-in metres; crease_deg is a mesh-scale measurement (noisy by about 1.5 deg, see LOG_bool1.md); the metric is
+in metres; crease_deg is a mesh-scale measurement (noisy by about 1.5 deg, see LOG_bool1.md); junction_worst_aspect
+uses a generous band (2k default), so it is NOT crease-tight: do not quote it as a crease-local number; the metric is
 masked to the junction because surface nets dimples rounded convex rims (about 33 deg on a lone cylinder).
 """
+import warnings
 import numpy as np
 import core41 as C
 import bool1 as B
@@ -63,14 +65,41 @@ def _check_inputs(fields, k, op, h):
     return ks
 
 
-def join(fields, k, op, h=0.002, weld=True, **fuse_kw):
-    """Blend solids into one welded, validated mesh. Returns V, F, info (info = bool1.check counts + valid + op + k)."""
+def tangent_planes(center, radius):
+    """The six (axis, coordinate) planes a sphere or cylinder of this radius touches: declare them to join()."""
+    c = np.asarray(center, float)
+    return [(a, float(c[a] + s * radius)) for a in range(3) for s in (-1, 1)]
+
+
+def grid_coincidences(declared, fields, k, h, tol=0.02):
+    """Declared (axis, coordinate) surface planes, symmetry planes or radii-as-planes that land within tol*h of a node of the
+    mesher's grid (origin = min of the field boxes minus max k, spacing h). A surface exactly on a node makes sign-tie
+    slivers (aspect in the 1000s) that the weld does not remove. Returns [(axis, coord, offset_in_cells)]."""
+    ks = list(k) if isinstance(k, (list, tuple, np.ndarray)) else [k] * len(fields)
+    origin = np.min([f.bmin for f in fields], 0) - max(ks)
+    bad = []
+    for a, c in declared:
+        cells = (c - origin[a]) / h
+        off = cells - np.round(cells)
+        if abs(off) < tol:
+            bad.append((int(a), float(c), float(off)))
+    return bad
+
+
+def join(fields, k, op, h=0.002, weld=True, declared=(), **fuse_kw):
+    """Blend solids into one welded, validated mesh. Returns V, F, info (info = bool1.check counts + valid + op + k +
+    grid_coincidences). declared: [(axis, coordinate)] planes the surface touches (see tangent_planes); any on a grid node
+    triggers a warning and is listed in info, because that is how the sign-tie slivers are made."""
     ks = _check_inputs(fields, k, op, h)
+    gc = grid_coincidences(declared, fields, ks, h)
+    if gc:
+        warnings.warn("join1: %d declared plane(s) sit on a grid node at h=%g (axis, coord, offset in cells): %s. Expect "
+                      "sliver triangles; change h so no radius or plane is a multiple of it." % (len(gc), h, gc), stacklevel=2)
     V, F = C.fuse(list(fields), k=ks, h=h, op=op, **fuse_kw)
     if weld:
         V, F = B.weld((V, F), WELD * h)
     info = B.check((V, F))
-    info.update(valid=bool(info['closed'] and info['manifold']), op=op, k=ks, h=h)
+    info.update(valid=bool(info['closed'] and info['manifold']), op=op, k=ks, h=h, grid_coincidences=gc)
     return V, F, info
 
 

@@ -25,6 +25,18 @@ for label, call in (("op missing/invalid", lambda: J.join(f2, 0.02, 'bogus')),
     except J.JoinError as e:
         print("validation ok: %-18s -> %s" % (label, e))
 
+# 1b. grid coincidence check: child wall at y=+-0.1 with h=0.0025 must warn (the measured 1358-aspect case), h=0.003 must not
+import warnings
+ff = J._child_in(J._sphere(0.25), 45.0)
+dec = J.tangent_planes((0, 0, 0), 0.1)[2:4]    # the y = -0.1, +0.1 planes of the child wall
+for hh, want in ((0.0025, True), (0.003, False)):
+    gc = J.grid_coincidences(dec, ff, 0.05, hh)
+    print("grid check h=%g: %s" % (hh, gc or 'none'))
+    if bool(gc) != want: fail.append("grid check at h=%g gave %r, wanted coincidence=%s" % (hh, gc, want))
+with warnings.catch_warnings(record=True) as w:
+    warnings.simplefilter('always'); J.join(J._two_cyl(90.0)[:1] + J._two_cyl(90.0)[1:], 0.02, 'round', h=0.01, declared=[(1, 0.05)])
+    print("join() warning raised when declared plane on a node:", any('grid node' in str(x.message) for x in w))
+
 # 2. ground truth and validity
 for name, (build, kk) in J.FIXED_JUNCTIONS.items():
     fields = build()
