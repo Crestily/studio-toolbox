@@ -113,3 +113,44 @@ different margins still line up.
 
 ## Known false-positive classes
 - Dot-stipple inflation (recorded Dec 4, tree pass 32->33): sparse point sampling on a surface that should read smooth renders as isolated dots; the dot edges inflate the edge and colour terms (removing the stipple cost about -1.8 overall, so dots were worth about +1.8 of artifact). The fix belongs in the sampler (area-uniform points, sample1), not in the geometry. A score drop from removing stipple on a smooth-class surface is the scorer rewarding an artifact; keep the clay read as the yardstick there.
+
+(Measured since: of that 1.8, the speckle field alone is worth 1.31 points; the remaining 0.54 is the twig geometry that also changed between those two renders. See the next section.)
+
+## The score pays for sampling sparkle, and it cannot be corrected from the image
+
+A renderer that splats one disc per vertex on a sparsely sampled surface leaves a field of bright specks at the
+sampling scale. They are the sampling, not the object, and the score pays for them.
+
+Measured, not argued (Dec 4, score1 v1.6 #02d9389e, reference `tree_ref#6a6d00df`, 384 px frame, one pass):
+
+    renders/tree_p32 (sparse, speckled)        62.96
+    renders/tree_p33 (same scene, clean)       61.11
+    p33 + p32's speckle field at 1x density    62.42   (+1.31 overall: edge +2.3, colour +4.4, fine +0.5)
+    ... 0.25x  61.48 (+0.37)    0.5x  61.77 (+0.65)    2x  63.87 (+2.76)
+
+The pay-off scales with density and repeats under a second random seed, so it is the artifact and not the draw.
+Reproduce with `python3 scripts/speckle.py --dose renders/tree_p32_1d093454.png --into
+renders/tree_p33_de2979db.png --ref ... --mask docs/refmasks/tree_ref.png`.
+
+Most of that pay-off is TONE, not edges: the bright specks move the luminance histogram toward the reference's. That is
+why a correction aimed at high-frequency energy would miss it.
+
+No correction ships, and the reason is measured. Five tests that would each have to work, none of which does:
+
+1. Spectral peak at a lattice frequency: the speckled render's high-frequency spectrum peaks at 1.3x its median, the
+   clean render's at 1.6x. The artifact is broadband, so there is no lattice frequency to notch out.
+2. Connected-component size: 95% of edge pixels in both renders belong to components of 20 px or more. The specks are
+   chained along twigs, not isolated.
+3. Median filter: a 3x3 median removes 3% of the speckled render's edge pixels.
+4. A common coarser scale: blurring BOTH sides at sigma 1.0 / 1.5 / 2.0 leaves the gap at 1.99 / 1.93 / 1.86 points
+   against 1.85 raw. Tone survives a blur.
+5. A threshold on bright-thin-feature density: the speckled render measures 7.1% of the frame, the clean one 5.0%, and
+   the reference photo 34.3%. Clean and speckled overlap, and the photo is the speckliest of the three, so any
+   threshold that fires on the artifact fires harder on the reference.
+
+So: a gap of about 1.5 points or less can be entirely sampling sparkle. Before believing such a gap, run the dose test,
+and fix the artifact where the sampling is decided.
+
+`core/speckle1.py` holds the measurement (`stats`, `despeck`, `add_from`) with its own test
+(`python3 scripts/test_speckle1.py`), and `scripts/speckle.py` is the command line. Both are diagnostics: no term, no
+weight and no score changed when they were added, and the scorer id stayed `v1.6 #02d9389e`.

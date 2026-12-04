@@ -1720,3 +1720,30 @@ So the answer to "how many could not be cleared and why": at least the 9 innermo
 ## nest1: self_clearance layer-test bug fixed and pinned (1:42 PM)
 BUG (found by the calla agent): self_clearance told layers apart with sv, the arclength across the row from that row's own v=-1 edge. On a sheet whose width changes with u, the sv difference between adjacent rows is the width change, so grid neighbours 0.012 apart read as 0.027 apart and were treated as different layers: false failures that grow with resolution (3 bands at 90x70, 11 at 260x200). Fix: surface separation is computed from GRID INDEX x LOCAL cell size. Same-row pairs use the exact within-row arclength (per-row sv, never compared across rows); different-row pairs use the local row spacing x steps (a width change is not a distance) and the local per-cell across spacing (a row of growing width is not one mean). Pin test in core/test_nest1.py: a tapered rolled sheet, adjacent rows 0.012 apart, must report the same bands at 90x70 and 260x200, in a clear case (hand gap 0.0088..0.020) and a violating case (-0.0008..0.004), both against clearance 0.006. Resolution-dependent band counts are the signature of this bug. After the fix the calla sheet gives the same ok/FAIL band pattern at 90x70 and 260x200 with matching gaps (-0.0058, -0.0028, +0.0032). NOTE: the calla sheet still measures real borderline bands (gaps 0.0027..0.006 against the needed 0.008, bands u 0.25..0.41 and 0.67..0.75), stable across resolutions; those are geometry, not the bug.
 The exact-crossing candidate filter uses the same fixed separation.
+## sampling sparkle is worth 1.3 points, and no image-side correction can reach it (scoring agent)
+
+The tree agent removed the dotted chains on twigs and lost 1.8 points (p32 62.96 -> p33 61.11, edge -2.7, colour -4.4).
+It asked whether the scorer was paying for its own artifact. It was, and here is the measurement.
+
+I painted p32's measured speckle field into the clean p33, at four densities, and scored each in one pass: +0.37 at
+0.25x, +0.65 at 0.5x, +1.31 at 1x, +2.76 at 2x, and the same at 1x under a second seed. At 1x the edge term goes 66.1 ->
+68.4 and colour 41.7 -> 46.1, which lands on p32's own 68.8 and 46.0. So the artifact is worth 1.31 of the 1.85-point
+gap, about 71%, and it is reproducible on demand: scripts/speckle.py --dose.
+
+The corrected numbers: p32 61.65, p33 61.11. p33 does NOT come out above p32. The remaining 0.54 is inside the noise
+band, so the honest reading is that the two renders tie once the sparkle is removed, not that the clean one wins.
+
+Why no correction ships. Five candidate tests, all measured, all fail: no spectral peak (1.3x median in the speckled
+render, 1.6x in the clean one: the artifact is broadband, so there is no lattice frequency); 95% of edge pixels are in
+components of 20 px or more (the specks chain along twigs); a 3x3 median removes 3% of them; blurring both sides at
+sigma 1-2 leaves the gap at 1.99/1.93/1.86; and a density threshold on bright thin features measures 7.1% for the
+speckled render, 5.0% for the clean one and 34.3% for the reference PHOTO, so any threshold that fires on the artifact
+fires harder on the reference. Three quarters of the pay-off is tone, which no high-frequency filter touches.
+
+What ships: core/speckle1.py (stats, despeck, add_from) with scripts/test_speckle1.py, scripts/speckle.py as the
+command line, and the section in docs/SCORING.md. Diagnostic only: no term, no weight, no score moved, and the scorer id
+stayed score1 v1.6 #02d9389e, verified by re-scoring p32 (62.96) and p33 (61.11) after the change.
+
+Also worth recording: p32 and p33 are not a clean A/B of the artifact. 23% of pixels differ by more than 10/255 and the
+crown's twig structure changed (p32 carries many more fine twigs, p33 fewer and chunkier limbs), so part of the 1.85 was
+never the dots.
