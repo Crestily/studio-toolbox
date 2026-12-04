@@ -19,7 +19,7 @@ chk('line carries metres and cells', '1.8 mm' in line and '0.51 cells' in line, 
 chk('sub-1.5-cell PASS flagged UNSUPPORTED', 'UNSUPPORTED' in line)
 v2 = dict(v, resolution_floor=dict(closest_m=0.012, cell_m=0.0035, h_m=0.0035, ok=True))
 chk('supported PASS not flagged', 'UNSUPPORTED' not in sheet1.verdict_line(v2))
-chk('missing measurements say so', 'FOLDBACKS not measured' in sheet1.verdict_line({}))
+chk('missing measurements name themselves once, as PARTIAL', sheet1.verdict_line({}).startswith('PARTIAL, not verified:') and 'FOLDBACKS' in sheet1.verdict_line({}))
 
 # 2. view labels derived from the bbox: widest axis is the span and FRONT looks along it
 ext = np.array([2.0, 8.0, 0.5])                      # y widest -> FRONT along Y
