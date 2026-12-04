@@ -242,7 +242,17 @@ class Network:
             #          The crease only exists on the crook side, so the fillet is gated to it, and switched off
             #          when the joint is nearly straight because there is no crease to fill.
             chain = uj > 0.97
-            gate = _smoothstep((ang - 8.0) / 10.0) if chain else 1.0
+            # The angle gate exists for ONE case: a chain joint whose two round caps coincide (rc ~ rp), where a
+            # straight joint is already smooth and a distance-space fillet would inflate the whole cap (18% on a
+            # straight tube, measured). But a thin child continuing from a fat parent does not sit on its cap: it
+            # PIERCES the parent's surface, and that crossing is a hard circle at any angle - the sphere's normal
+            # is radial, the tube's is across. Gating that case off by angle left a hard line across a throat.
+            # So the gate is conditioned on whether the caps coincide, which is what it was always about.
+            if chain:
+                pierce = rc < 0.85 * rp
+                gate = 1.0 if pierce else _smoothstep((ang - 8.0) / 10.0)
+            else:
+                gate = 1.0
             self.joints.append((i, j, float(rho), q, self.reach * max(rp, rc, rho), float(gate), bis if chain else None, rm))
             if self.muscle > 0 and ang > 1.0:
                 g = self.muscle * min(ang / 90.0, 1.5)
