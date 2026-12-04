@@ -1,0 +1,29 @@
+# LOG_face: the face and head (owner: the face agent). Append only. Nothing else writes here.
+
+Earlier face history (passes 1 to 14, the mass system, rims, cheek, eyes, lids) is in docs/LOG_msc1.md.
+
+## SWEEP PATH: not used by this subject
+The head does not go through core41.sweep_field, so the fast-path section-distance error (2.3 mm median, 17 mm max at w/h 5) does not touch any head number. Every mass is an analytic superellipsoid (E), a capsule tube, or mass1.column, which evaluates its normalised elliptical section directly rather than through a sweep. No build header appears, which is the check. The lip profile numbers below therefore carry no sweep error. The neck-to-shoulder column IS a wide, flat section (half-width 165 mm, half-depth 74 mm, w/h 2.2) and that is the shape of the flat-slab fault, but its distance is analytic.
+
+## the eye read as a hole: the aperture was a tunnel, not margins behind the ball
+- Measured before changing anything, with scripts/eye_cover.py (visible eyeball aperture: frontmost skin per 0.25 mm cell against the ball surface at the same x, z; the ball is visible where it stands in front). Before: 14.8 x 6.8 mm right, 14.2 x 6.2 mm left, 71 and 68 mm2, iris 12.2 mm filling 83 and 86 percent of the width. Adult male palpebral fissure 27.0 x 8.0 mm (Messner et al., PMID 18349663).
+- The stated cause (lid margins sitting beside the ball, ball uncovered) does not survive the measurement: every aperture-rim vertex sat 2.1 to 5.1 mm outside the ball surface, in front of it, none behind its equator. The fault was the other way round. The slot carve was an ellipsoid whose back face stopped at y=-82.0 mm, 2.0 mm in front of the cornea apex at -84.0 and up to 5 mm at the corners, so the aperture was a 2 to 5 mm deep tunnel of skin with the ball at the bottom of it.
+- Fix in two parts. (1) The slot is a tube through the lid along y, 25.6 x 7.2 mm, rim 4.5 mm, opening past the cornea apex so the ball itself caps the opening. (2) The eyeball moved 1.5 mm forward (centre y -71.5 to -73.0) so the cornea sits 1.5 mm under the lid surface instead of 3.0 mm.
+- After: 22.8 x 8.3 mm on both sides (84 percent of the fissure width, 104 percent of its height), 154 and 153 mm2, iris 54 percent of the width.
+
+## mouth and lower lid: both fold-back sites were rims thinner than two cells
+- 6 fold-backs at (-16.1 to -16.5, -87.8 to -88.0, -56.6 to -59.2) mm. Owner found by switching parts off one at a time: the lip tubes are innocent (6 remain with the lower tube removed). The owner is the mouth slit carve, 4.8 mm tall with a 3.5 mm rim, so its two rims nearly met. Slit raised to 6.8 mm tall with a 3.2 mm rim: 6 to 0.
+- Vermilion border tubes tried at 2.5 mm and at 3.3 mm radius, both removed: at 1.6 mm cells a tube laid on the lip surface reads as a torn crust in the preview, frilly with a knife-edge junction.
+- Lower lid was 15.0 x 3.2 mm half-axes, a 3.2 mm tall tip, and the eye-slot carve turned its inner end into 6 fold-backs. Widened to 17.5 x 3.8: 6 to 0.
+
+## pupil boundary, lips standing proud, pass 16
+- Pupil was a faceted octagon because the iris and pupil colours are per-vertex on an icosphere, so the boundary is the vertex ring. Level 6 gives about 48 sides around a 2.24 mm pupil: chord error 0.005 mm against the 0.22 mm allowed. 40,962 verts per globe.
+- Mouth: the lip bodies did not stand proud of the muzzle, which is why no carve gave a vermilion. Upper lip body forward 6 mm (centre y -0.084 to -0.090), lower lip 4 mm, philtrum base back 1 mm, slit cut into the space between the two rolled edges. Profile at x=0, front y mm by z mm: -44 -97.0, -46 -97.8, -48 -99.2, -50 -99.7 (upper lip crest, 2.7 mm proud of the muzzle), -54 -97.2, -56 -95.2 (mouth line, 4.5 mm behind the crest), -60 -95.5, -62 -96.2, -64 -96.4 (lower lip), -70 -94.3, -72 -92.6 (chin). Target is 4 to 5 mm proud; 2.7 mm is short and the corners still end in an edge.
+- Pass 16 in renders_msc/p16_a3e209d2 at 600x600: front, three-quarter, side in clay and colour, the four orthographic clay views, the four layer ablations. At 900x900 render2 is killed with SIGKILL on the first view, so 600 it is. The sheet does not carry the eyeballs (skin_face assembles the head only) and carries no sections.
+
+## ear root: the fold-backs track the ear-to-head fillet radius
+- Hypothesis under test: the ear is a thin child on a thick parent at a near-straight angle, and the 6 mm fillet against a 20 mm ear is what brings the two sheets together. Test: sweep the ear fillet and measure, for each ear-region vertex, the distance along its own inward normal to the facing sheet (scripts/ear_sheets.py), plus the fold-back count.
+- fillet 2 mm: closest sheets 2.16 mm, p5 7.17, fold-backs 6. fillet 3 mm: 2.16, 7.21, 6. fillet 4 mm: 2.18, 7.31, 0. fillet 6 mm: 0.69, 7.74, 7. fillet 8 mm: 0.96, 8.03, 9.
+- So the closest approach is not monotone in the fillet, but the fold-backs are: 0 at 4 mm, and the sheets there are 2.18 mm apart, more than a cell. 4 mm is under half the ear's smallest half-axis (10 mm), which is the skinning agent's cap rule, met by construction.
+- Ear fillet default is now 4 mm (MSC_EAR_FILLET). Whole head at 4 mm: ZERO fold-backs, 152,837 verts. The count has gone 32, 17, 11, 7, 0.
+- The median of that probe (143 mm) is meaningless: those rays cross the skull. Only the minimum and the p5 are about the junction, and the p5 rising with the fillet is the blend widening, not a fault.

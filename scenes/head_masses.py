@@ -10,6 +10,7 @@ EYE_R = 0.0125
 NECK_Z = -0.095 - 0.079 + 0.0   # shoulder line: visible neck 0.079 m below the chin (chin z about -0.095)
 SHOULDER_HW = 0.165
 ASYM = float(os.environ.get('MSC_ASYM', '1.5'))      # millimetres: independent small offsets of eye line, nose bridge, mouth, ear height
+EARF = float(os.environ.get('MSC_EAR_FILLET', '4')) / 1000  # ear-to-head fillet radius, mm; the ear is a thin child on a thick parent      # millimetres: independent small offsets of eye line, nose bridge, mouth, ear height
 
 def asym(a=None):
     """small independent offsets (metres / degrees), same on every call. s = +1 right, -1 left."""
@@ -21,7 +22,7 @@ def eye_center(s, a=None):
     o = asym(a); return (s * 0.031, -0.0730 + o['eye_y'][s], 0.0205 + o['eye_z'][s])
 
 def head(h=0.0016, ears=True):
-    import hashlib; key = hashlib.md5(open(__file__, 'rb').read() + open(os.path.join(ROOT, 'core/mass1.py'), 'rb').read() + (str(h) + str(ears) + str(ASYM)).encode()).hexdigest()[:8]; cf = '/tmp/head_cache_%s.npz' % key  # HEAD_CACHE
+    import hashlib; key = hashlib.md5(open(__file__, 'rb').read() + open(os.path.join(ROOT, 'core/mass1.py'), 'rb').read() + (str(h) + str(ears) + str(ASYM) + str(EARF)).encode()).hexdigest()[:8]; cf = '/tmp/head_cache_%s.npz' % key  # HEAD_CACHE
     if os.path.exists(cf): d = np.load(cf); return d['V'], d['F']
     V, Fc = _head(h, ears); np.savez(cf, V=V, F=Fc); return V, Fc
 
@@ -70,9 +71,9 @@ def _head(h, ears=True):
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
         for s in (1, -1):
             ez = -0.002 + o['ear_z'][s]; ex = s * 0.0690; yw = (0, 0, s * 12)
-            add(E((ex, 0.010, ez + 0.004), (0.0100, 0.0140, 0.0260), yw), 0.006)                           # helix rim, upper part
-            add(E((ex, 0.011, ez - 0.012), (0.0105, 0.0150, 0.0150), yw), 0.006)                           # rim thickens going down
-            add(E((s * 0.0680, 0.012, ez - 0.027), (0.0070, 0.0095, 0.0105)), 0.006)                       # lobe
+            add(E((ex, 0.010, ez + 0.004), (0.0100, 0.0140, 0.0260), yw), EARF)                           # helix rim, upper part
+            add(E((ex, 0.011, ez - 0.012), (0.0105, 0.0150, 0.0150), yw), EARF)                           # rim thickens going down
+            add(E((s * 0.0680, 0.012, ez - 0.027), (0.0070, 0.0095, 0.0105)), EARF)                       # lobe
             carve.append((E((s * 0.0780, 0.004, ez - 0.001), (0.0070, 0.0090, 0.0200), yw), 0.0035))       # concha: front half, deeper
             carve.append((E((s * 0.0770, 0.014, ez + 0.000), (0.0055, 0.0075, 0.0170), yw), 0.0035))       # concha: rear half, shallower
             carve.append((E((s * 0.0800, 0.0005, ez - 0.004), (0.0040, 0.0040, 0.0045)), 0.0035))          # ear canal recess
