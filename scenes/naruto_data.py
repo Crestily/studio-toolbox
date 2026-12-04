@@ -65,6 +65,25 @@ DISPLACE = {
 DISPLACE.update({'jacket_t': [DISPLACE['jacket'][0]] + DISPLACE['jacket'][2:], 'sleeveL': [DISPLACE['jacket'][1]], 'sleeveR': [DISPLACE['jacket'][1]],
                  'pants_t': [DISPLACE['pants'][2]], 'plegL': DISPLACE['pants'][:2], 'plegR': DISPLACE['pants'][:2]})
 
+# Sculpt (core18) on the head mesh, numbers only. front = +x, eyes z 1.5486, nose tip z 1.52, mouth 1.49, chin 1.46.
+_SC = float(os.environ.get('SCK', 1.0))
+def _mir2(pl): return [[p[0], -p[1], p[2]] for p in pl]
+_brow_r = [[0.104, 0.016, 1.5800], [0.108, 0.040, 1.5835], [0.106, 0.066, 1.5760]]
+_jaw = [[0.080, 0.092, 1.5010], [0.098, 0.072, 1.4780], [0.108, 0.040, 1.4620], [0.112, 0.000, 1.4560]]
+_nose = [[0.112, 0.000, 1.5580], [0.118, 0.000, 1.5380], [0.120, 0.000, 1.5220]]
+SCULPT = {'head': [
+    dict(kind='ridge', path=_brow_r, radius=0.016, depth=0.0055 * _SC, width=0.7),
+    dict(kind='ridge', path=_mir2(_brow_r), radius=0.016, depth=0.0055 * _SC, width=0.7),
+    dict(kind='ridge', path=_nose, radius=0.011, depth=0.0060 * _SC, width=0.9),
+    dict(kind='crease', path=_jaw, radius=0.013, depth=0.0070 * _SC, width=0.6, lip=0.30),
+    dict(kind='crease', path=_mir2(_jaw), radius=0.013, depth=0.0070 * _SC, width=0.6, lip=0.30),
+    dict(kind='brush', centre=(0.108, 0.0427, 1.5486), radius=0.020, depth=-0.0016 * _SC),
+    dict(kind='brush', centre=(0.108, -0.0427, 1.5486), radius=0.020, depth=-0.0016 * _SC),
+    dict(kind='press', pt=(0.104, 0.062, 1.5140), n=(1.0, -0.35, 0.10), radius=0.024, depth=0.55, hard=0.0),
+    dict(kind='press', pt=(0.104, -0.062, 1.5140), n=(1.0, 0.35, 0.10), radius=0.024, depth=0.55, hard=0.0),
+    dict(kind='pinch', centre=(0.112, 0.000, 1.4560), radius=0.030, amount=0.35, axis=(1, 0, 0)),
+]}
+
 # Hair from the strand core: numbers only. The mass under it is the hair_mass node (a shell on the skull).
 _C = (0.0, 0.0, 1.56)
 _FACE = ((0.03, -0.2, 1.3), (0.3, 0.2, 1.625))

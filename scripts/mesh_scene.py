@@ -55,6 +55,10 @@ for name, (v, f) in meshes.items():
         elif k == 'folds': v = mesh_folds(v, n, r['region'], r['n'], r['length'], r['width'], r['amp'], r['bias'], r['spread'], seed=r.get('seed', 0))
         else: v = mesh_wrinkle(v, f, n, r['dir'], r['freq'], r['amp'], mask=r['mask'], seed=r.get('seed', 0))
         v = mesh_smooth(v, f, iters=1, lam=0.25); n = mesh_normals(v, f)
+    _sc = getattr(m, 'SCULPT', {}).get(name)          # sculpt: carve/add on the finished mesh, numbers only
+    if _sc and not os.environ.get('NOSCULPT'):
+        from core18 import apply_sculpt
+        v, n = apply_sculpt(v, f, n, _sc)
     _gap = getattr(m, 'LAYER_GAP', {}).get(name, 0.0)      # separate layers: lift each part off what is under it along its own normals
     if _gap and not os.environ.get('NOGAP'): v = v + n * _gap; n = mesh_normals(v, f)
     RV.append(v); RN.append(n)
