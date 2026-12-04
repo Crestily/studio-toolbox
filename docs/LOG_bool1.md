@@ -221,3 +221,12 @@ Results:
    and a true 0.095 fillet there would leave ~7-9 deg, not 48. So either the fillet at that join is
    not acting at its stated radius (k not applied, or a different parameterisation), or the local
    crossing on the curved trunk is far shallower than the global bone angle. Open, with skinning.
+
+### Corrections on record (main's, not mine) and the join policy
+Main's framing was that round's bump was local at 90 deg and would smear into a ridge at shallow angles.
+The part C profiles show it was never local: the apex is a flat ridge along the full outer crease for both
+operators at every angle. Main's contact-length/radius rule (collapse at a fixed L_c/k) was too simple too:
+angle matters on top of the ratio, and penetration moves the plain crease itself. Both corrections are main's.
+Policy (main): no operator fixes a shallow limb junction; use a mass over the root. Where a junction must be
+blended with no mass, round is the choice (lower and shorter ridge at matched crease). smin stays for anything
+built on it. Code default of fuse stays op='smin' so existing scenes do not change; callers pass op='round'.
