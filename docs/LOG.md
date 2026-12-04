@@ -729,3 +729,8 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   cut and the wing crease from targets/clay_face.json cleared every slit on the cheeks; the mouth line,
   lips, philtrum and brow ridge stayed. The chin lump in pass 1 folds the same way at the chin, so pass 1
   stays off until each lump's overlap is checked. The clean head (_pass_clean.png) is the baseline now.
+- Pass 1 attempt 4, first clean one. Chin mass moved to z 0.004 and kept clear of the mouth crease; the
+  folds are gone. Measured off the mesh: jaw width 113.5 mm, cheek width 212.7 mm, nose tip at z 86.2 mm
+  (photo nose base row is 84.7, so 1.5 mm out), chin bottom at z -7.6 mm (photo chin row is 0.0020, so
+  10 mm too low). The jaw narrowing over-corrected: the photo jaw is 138 mm at H = 261 mm and ours is
+  113.5 mm, 24 mm narrow.

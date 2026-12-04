@@ -28,16 +28,16 @@
    "at": [
     -0.09,
     0.0,
-    0.014
+    0.004
    ],
    "size": [
     0.011,
-    0.024,
-    0.014
+    0.022,
+    0.012
    ],
    "out": -0.001,
-   "k": 0.016,
-   "note": "chin mass at z 0.014, the photo chin row is z 0.0020"
+   "k": 0.012,
+   "note": "chin mass at z 0.004 (the photo chin row is z 0.0020), kept clear of the mouth crease so the two do not fold"
   }
  ],
  "brush": [
