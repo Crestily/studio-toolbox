@@ -970,7 +970,7 @@ if __name__ == '__main__':
 def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764, apical=0.75,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
-              bias_rate=0.05, length_vigour=0.0, plane='golden',
+              bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0,
               max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6):
     """THE OTHER GROWTH MODE: no attractors, no target volume. Every tip carries a direction, a length
     increment and a vigour; a tip forks at a DECLARED angle in a plane that turns by a fixed irrational angle
@@ -1032,9 +1032,15 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
                 a = np.radians(golden) * fc if plane == 'golden' else float(rng.random() * 2.0 * np.pi)
                 axis = _unit(axis * np.cos(a) + np.cross(d, axis) * np.sin(a))
                 dl = _unit(d * np.cos(np.radians(angle)) + axis * np.sin(np.radians(angle)))
-                for dd, vv, oo in ((d, vig * apical, order), (dl, vig * lateral_share * (order_decay ** order),
-                                                              order + 1)):
-                    P.append(P[i] + dd * adv); par.append(i); dirs.append(dd)
+                # A LATERAL DOES NOT START AT THE FORK. In a real shoot the lateral bud sits a fraction of the
+                # way along the parent's own extension, so the parent always claims some length before any child
+                # exists, and that fraction is what sets how much length a lineage can take before it has to hand
+                # some over. Declared, not inferred: if the radial peak lands too early the fraction is too large.
+                for dd, vv, oo, back in ((d, vig * apical, order, 1.0),
+                                         (dl, vig * lateral_share * (order_decay ** order), order + 1,
+                                          lateral_at)):
+                    P.append(P[i] + dd * adv + d * (adv * (back - 1.0) if back < 1.0 else 0.0))
+                    par.append(i); dirs.append(dd)
                     nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1])
                 continue
             P.append(P[i] + d * adv); par.append(i); dirs.append(d)

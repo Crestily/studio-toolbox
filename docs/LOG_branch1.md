@@ -474,3 +474,29 @@ Second fix, as directed: vigour no longer sets the segment length (it decides su
 the node count went from 9,926 to 31,555 on the same settings. The radial curve moved from rising to the rim
 (0.107 at 5.0-5.5, 0.066 at the rim) to a plateau (0.152, 0.163, 0.162, 0.138), but it has not yet peaked at
 mid-crown, so the outer-shell concentration is reduced and not solved.
+
+## Lateral placement against competition radius (p34)
+
+A lateral now starts a declared fraction of the way along the parent's new segment (lateral_at), so the parent
+claims some length before any child exists. Measured on one seed, radial curve in twelve 0.5 m shells:
+
+| lateral_at | peak shell | peak radius | node count |
+|---|---|---|---|
+| 1.00 (at the fork) | 9 | 4.75 m | 21,601 |
+| 0.60 | 9 | 4.75 m | 21,702 |
+| 0.30 | 9 | 4.75 m | 21,830 |
+
+The fraction does not move the peak. Competition radius does:
+
+| competition radius | peak radius | node count |
+|---|---|---|
+| 0.4 m | 5.25 m | 30,961 |
+| 0.8 m | 5.25 m | 30,283 |
+| 1.2 m | 4.75 m | 21,702 |
+| 1.8 m | 4.25 m | 12,316 |
+| 2.5 m | 4.25 m | 8,430 |
+| 3.5 m | 4.25 m | 6,528 |
+
+So the outer-shell concentration is the competition radius, not the lateral placement, and the peak saturates at
+4.25 m however large the radius gets. In the scene at radius 2.0 m the curve peaks at 4.0-4.5 m of a crown that
+reaches 6 m: the peak sits at about 75 percent of the crown radius where a real crown peaks at 55 to 70.
