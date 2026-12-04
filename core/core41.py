@@ -468,7 +468,7 @@ import os as _os
 SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path builds one outline per point (bounds peak memory, not results)
 SWEEP_OUTLINE_POINTS = int(_os.environ.get('SWEEP_OUTLINE_POINTS', 128))   # superellipse outline points: 128 holds 0.01 mm against a brute-force reference, 64 about 0.04 mm
 SWEEP_RIM_BAND = float(_os.environ.get('SWEEP_RIM_BAND', 0.0002))   # metres: metric 3 measures EXACTLY within this band of the surface and blends to the cheap form outside it. MEASURED: 0.2 mm gives a surface within 0.046 mm of v2 (median 0.005) at 13% over v1's time, where 6 mm cost 7x v1 and bought 0.000 mm. Also capped per sample at half the section's thin dimension, so a thin vane does not sit entirely inside the band
-SWEEP_CAP_LIMIT = int(_os.environ.get('SWEEP_CAP', 1))   # 1: the round cap IS the sweep's section shrinking to the closing point (tangent at the rim, the section's own corner). 0: the older separate ellipsoid dome
+SWEEP_CAP_LIMIT = int(_os.environ.get('SWEEP_CAP', 0))   # 0 = the separate ellipsoid dome (the accuracy baseline: rim-corner error 2.2 mm). 1 = the cap as the sweep's own limit: it CLOSES the mesh where the dome left it open (712 -> 0 boundary edges for a caller carrying its metric in the outline) but its distance is 25 mm wrong in the last fifth of the cap, because the one-dimensional minimisation over the shrink is too coarse where the surface is steep. Not ready to default; SWEEP_CAP=1 to reproduce either side
 SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 3))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
 _announced = []
 def _announce():
@@ -650,7 +650,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     # times the section it caps, and the box below then cut it in half: the mesh did not close. Symmetric with the bbox rule:
     # size every derived thing from what the outline actually is. For a superellipse outline this is min(w, h) exactly, so
     # nothing that already worked moves.
-    if SHT is not None:
+    if SHT is not None and SWEEP_CAP_LIMIT:
         _OLX = np.abs(SHT[..., 0]).max(1); _OLY = np.abs(SHT[..., 1]).max(1)
         RR = np.minimum(_OLX * w, _OLY * h)
     else:
@@ -780,6 +780,19 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                     slope[nz] = (G2 - G[nz]) / np.maximum((tt2[nz] - tt[nz]) * ca[nz], 1e-9)
                 capd = G / np.sqrt(1.0 + slope ** 2)
                 capd = np.where(tt >= 1.0, np.hypot(G, ec - ca), capd)    # beyond the tip: the nearest surface is the closing point
+                # Near the tip the first-order normalisation is not good enough (measured 39 mm error at w/h 4, n 5 in the last
+                # fifth of the cap, against 1.7 mm elsewhere). There the surface is steep, so take the exact distance instead:
+                # the cap is the union of the scaled outlines at their own heights, so the distance is the minimum over t of
+                # hypot(dist2d(p, s(t) O), e - ca t). Five heights, and only where the cheap form is unreliable.
+                nz2 = np.nonzero(tt > 0.6)[0]
+                if len(nz2):
+                    best = None
+                    for tv in (0.6, 0.7, 0.8, 0.9, 1.0):
+                        sv = max(np.sqrt(max(1.0 - tv * tv, 0.0)), 1e-4)
+                        Gv = _sec_at(np.full(G.shape, sv), sel=nz2)
+                        dv = np.hypot(Gv, ec[nz2] - ca[nz2] * tv)
+                        best = dv if best is None else np.minimum(best, dv)
+                    capd[nz2] = np.sign(capd[nz2]) * best
                 capd = np.maximum(capd, -rr)
             elif smooth_lookup and shape is None:
                 # q3 = sqrt(q^2 + t^2) closes the section with the same exponent; distance = (q3 - 1) / |grad q3|. At e = 0 this
@@ -826,7 +839,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         m = float(np.max(np.maximum(np.abs(SHT[..., 0]).max(1) * w + np.abs(dx), np.abs(SHT[..., 1]).max(1) * h + np.abs(dy))))
     else:
         m = float(np.max(np.maximum(w, h) + np.hypot(np.abs(dx), np.abs(dy))))
-    if cap == 'round':      # the cap sticks out along the axis by its own depth, which nothing above accounted for
+    if cap == 'round' and SWEEP_CAP_LIMIT:      # the cap sticks out along the axis by its own depth, which nothing above accounted for
         _rr = RR if RR is not None else np.minimum(w, h)
         m = max(m, float(np.max(cap_depth * np.asarray(_rr))) if cap_len is None else float(cap_len))
     f.bmin = P.min(0) - m; f.bmax = P.max(0) + m

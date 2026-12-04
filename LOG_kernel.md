@@ -142,3 +142,27 @@ TWO CHANGES, both measured against v2 as the reference surface.
    STILL TO MEASURE: the cap's rim-corner error and the tangent jump at the rim against a brute-force reference to the
    scaled-outline surface, old dome vs new. Until that lands the new cap is the default on the strength of the closing
    test and the freeform, not yet on an accuracy number.
+
+## 15:38 - CORRECTION: the limit cap is NOT the default. It closes the mesh and its distance is 25 mm wrong near the tip
+Measured against a brute-force reference to the scaled-outline surface (dense (t, theta) sampling, KD-tree, query points
+within 3 mm of the surface, 6000 per case, w/h 4 and 1, n 5 and 2, cap_depth 1.0):
+  w/h 4 n 5: old dome rim-corner max 2.233 mm, median 0.015 | sweep limit max 25.533 mm, median 0.064
+  w/h 4 n 2: old dome 2.345 / 0.011 | sweep limit 24.561 / 0.044
+  w/h 1 n 2: old dome 1.840 / 0.004 | sweep limit 10.937 / 0.015
+  tangent jump at the rim (angle between the field gradient 0.6 mm inside and 0.6 mm outside the end plane): 2.0/4.6 deg
+  old dome, 2.1/4.6 sweep limit at w/h 4 - i.e. THE TANGENT JUMP WAS NEVER THE LIMIT CAP'S TO FIX, the old dome already
+  meets the body within 5 deg there, and my earlier framing of it as a defect was wrong.
+The error is not spread out: binned by height it is 1.2-1.7 mm up to t = 0.6 and 25-39 mm at t > 0.6, i.e. the last fifth
+of the cap. Cause: near the tip the surface is steep (dz/dx about 6 at w/h 4) and the distance is a minimum over the
+shrink parameter, which I sample at five heights. At t = 0.85 a point 1 mm outside the section is 0.2 mm from the real
+surface and 7.9 mm by the five-point minimum. A fine enough sampling, or an analytic minimisation, is the fix.
+SO: SWEEP_CAP defaults to 0 (the old dome, the 2.2 mm baseline). SWEEP_CAP=1 reproduces the closing behaviour and the
+25 mm tip error. The outline-based cap sizing and the box margin are gated behind the same switch, so SWEEP_CAP=0 is the
+old behaviour exactly and this commit's only live change is the band.
+WHAT IS STILL OPEN, and it is the caller's defect: a caller that carries its metric in the outline (w = h = 1.0, a0 =
+0.194 m) still gets a cap sized from w and h. With SWEEP_CAP=1 that mesh closes (712 -> 0 boundary edges); with the
+default it does not. The convention that avoids it (keep the coefficients normalized, size in w = h = a0) is undocumented
+in the kernel; it should be in the sweep_field docstring until the cap is fixed.
+REGRESS with SWEEP_CAP=0: 7 arrays changed, max|diff| 0.0122 - horse, flat, round, roll, pieces, pieces_phi, integer.
+That is the BAND, which is deliberate and is the intended change of this commit. With SWEEP_CAP=1 it is 8, the extra one
+being shape_round, which is the cap geometry.
