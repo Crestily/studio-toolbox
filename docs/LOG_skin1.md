@@ -1,0 +1,62 @@
+# skin1: implicit skinning over a skeletal curve network
+
+## What it is
+
+`core/skin1.py`. A body is a skeleton: nodes joined by bones, each bone a path with a per-u section (w, h, n, dx, dy)
+- the same section core41.sweep_field already carries. The surface is ONE field, assembled from the bones:
+
+- bone fields: `sweep_field(ctrl, section, up, cap='round')`, so variable cross sections and curved paths are the
+  same primitive and a joint is a place on a path, not a new part.
+- joint blend: `fillet_union(a, b, r)` - min(a,b) with the concave crease replaced by an arc of radius r tangent to
+  both surfaces. Adds material only inside the corner; both surfaces stay where they were.
+- joint types from the skeleton, because the fillet is only valid on one side of each: *branch* (child leaves the
+  middle of the parent: crease all round, fillet all round) and *chain* (child continues from the end: the crease is
+  only on the crook, so the fillet is gated to the crook and off below an 8 degree bend, where there is no crease).
+- joint mass: a bend-driven mass on the crook (flexor side), zero at rest.
+- fold groove: an optional rounded groove along the crook for the fold line of a closed fold (contact).
+- baselines: `skin(V, W, Ms, 'lbs' | 'dq')` on the same mesh and the same weights, so the comparison is fair.
+- measurement: `section_area` (oriented segment shoelace, holes subtract), `area_profile`, `volume`,
+  `edge_dihedral` (sliver faces dropped - a zero normal has no angle and would otherwise read as a 90 degree crease).
+
+## Measured
+
+### The fillet vs a smooth min, one junction (scenes/skin_junction.py, h=0.004)
+
+| join | sharpest concave near the joint | added volume vs plain union |
+| --- | --- | --- |
+| plain min | 53.6 deg | reference |
+| smooth min (same radius) | 7.5 deg | +2.4% |
+| fillet union | 8.3 deg | +0.6% |
+
+Trunk-only section area at x=-0.08 from the joint: 0.02859 for all three against a nominal 0.02861, so neither
+operator touches the part away from the join; the whole difference is material inside the blend zone.
+
+### Bend, 90 degrees, 2-bone limb, same rest mesh and weights (scenes/skin_elbow.py, h=0.005)
+
+| method | joint-plane area (rest 0.01035) | slab volume (rest 0.002651) | sharpest concave |
+| --- | --- | --- | --- |
+| LBS | 0.00552 (-46.7%) | 0.002268 (-14.4%) | 39.1 deg |
+| DQ | 0.00780 (-24.6%) | 0.002560 (-3.4%) | 30.7 deg |
+| implicit | 0.01155 (+11.6%) | 0.002642 (-0.3%) | 16.9 deg |
+
+Honest reading: at 90 degrees the implicit surface keeps the volume and does not pinch, but it gains 11.6% at the
+joint plane - the fillet plus the crook overlap - and it still carries a 16.9 degree concave line at the crook. That
+is a pass on volume and a partial pass on the crease. DQ is a legitimate baseline and it is not a straw man: it keeps
+volume to -3.4% and its crease is 30.7 degrees, i.e. visibly harder.
+
+## Renders (clay, flat background, no bloom, no ground)
+
+- renders_skin1/body_p1_393fdc13.png - branching body, 7 bones, limbs leaving the trunk at different angles
+- renders_skin1/elbow90_p1_e37aef02.png - LBS | DQ | implicit, 90 degree bend, crook close-up
+- renders_skin1/elbow60_p1_87b41884.png - the same three at 60 degrees
+- renders_skin1/junc_p1_dd8e1dd8.png - junction A/B: plain min | smooth min | fillet union
+
+## Two bugs worth keeping
+
+1. The first fillet formula used was `sqrt((a-r)^2 + (b-r)^2) - r`, the disc around (r,r) in distance space. That is
+   not a rounded union: it fills a large region beyond the corner (it reads as inside wherever both distances are
+   under 2r) and it produced a spurious surface 5 cm outside the limb. The correct operator clamps each distance at
+   r first and then measures to the arc, so the zero set is the arc and nothing else.
+2. The crook side is `tc - tp` (child tangent minus parent tangent), not `tp + tc`. `tp + tc` points at the elbow,
+   the outside of the bend, which is where the two round caps coincide and the surface is already smooth. Gating the
+   fillet there left the actual crease untouched - which is exactly what the first clay render showed.

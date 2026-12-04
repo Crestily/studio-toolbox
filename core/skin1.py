@@ -1,0 +1,482 @@
+"""skin1: implicit skinning over a skeletal curve network. Numbers only, no object names.
+
+A body is a skeleton: nodes joined by bones. A bone is a path plus a per-u section (w, h, n, dx, dy) - exactly what
+sweep_field carries - so a limb is not a tube: it can flare, square, swell and shift along its length, and a joint
+is a place on that path, not a new part.
+
+The surface is ONE field, assembled from the bones:
+
+  bone fields    each bone is a swept solid with round caps (core41.sweep_field): variable cross sections, any path.
+  fillet union   two bones that share a joint are joined by an exact rounded union instead of a polynomial smooth
+                 min:  fillet(a, b, r) = min(a, b, sqrt((a-r)^2 + (b-r)^2) - r).
+                 a and b are true signed distances, so the arc centre sits at (r, r) in distance space and the arc
+                 is TANGENT to both surfaces at a=0 and b=0 whatever the dihedral angle: the join is G1 with no
+                 crease, and the operator adds material ONLY inside the crease. A smooth min instead lifts both
+                 surfaces by up to k/4 along the whole overlap, which is the measured joint inflation, and a plain
+                 min leaves the crease as a sharp concave line, which is the seam.
+  joint volume   a bend-driven mass at the joint (the flexor muscle), placed on the crook side and grown with the
+                 bend angle, so a bent joint keeps its volume instead of pinching. Zero at rest.
+  contact        a union of solids cannot self-intersect, so a fold can never pass through itself. Where a fold
+                 closes, an optional rounded groove marks the fold line instead of leaving a featureless blob.
+
+Nothing here knows an animal. A hoof is four knots on a section curve, a knee is a swell, an ear is a leaf section
+with thickness: those are the caller's numbers. The engine only knows bones, sections, joints and blend radii.
+
+  net = Network([Bone('trunk', ctrl, sec), Bone('limb', ctrl, sec, parent='trunk')], fillet=0.75, muscle=0.5)
+  V, F = net.mesh(h=0.005)                 # rest surface
+  net.pose({'limb': ((0, 1, 0), 60.0)})    # rotate the limb 60 deg about its own root joint
+  V, F = net.mesh(h=0.005)                 # the posed surface, same call
+  W = net.weights(V)                       # per-vertex bone weights, for the mesh-skinning baselines
+  V2 = skin(V, W, net.transforms(), 'dq')  # dual quaternion baseline on the same mesh
+"""
+import math
+import numpy as np
+import core41 as C
+
+
+# ------------------------------------------------------------------ the composition operator
+def fillet_union(a, b, r):
+    """min(a, b) with the concave crease replaced by an arc of radius r (a "cove" that fills the corner).
+
+    a and b are signed distances, so the arc centre sits at (r, r) in distance space and the arc is TANGENT to
+    both surfaces at a = 0 and b = 0 whatever the dihedral angle: the join is G1, there is no crease line, and the
+    operator adds material only inside the corner. Away from the corner it is exactly min(a, b), so neither surface
+    is lifted: a polynomial smooth min instead raises both by up to k/4 over the whole overlap, which is the
+    measured joint inflation. r <= 0 falls back to a plain min.
+
+    Exact for two surfaces crossing at a right angle; at other angles the arc keeps its tangency and only its
+    curvature between the tangency points is approximate. Degenerate when the two surfaces are parallel and
+    coincident (a straight chain), where every point is "corner": callers must gate the fillet to a real joint.
+    """
+    a = np.asarray(a, float)
+    b = np.asarray(b, float)
+    if r is None:
+        return np.minimum(a, b)
+    r = np.asarray(r, float)
+    if r.ndim == 0 and float(r) <= 0.0:
+        return np.minimum(a, b)
+    m = np.minimum(a, b)
+    t = np.sqrt((np.minimum(a, r) - r) ** 2 + (np.minimum(b, r) - r) ** 2)
+    return np.where(m >= r, m, np.minimum(m, r - t))
+
+
+def smooth_min(a, b, k):
+    """The operator the toolbox used before this file: polynomial smooth min. Kept for the A/B measurement."""
+    if k <= 0:
+        return np.minimum(a, b)
+    t = np.clip(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
+    return b + (a - b) * t - k * t * (1.0 - t)
+
+
+def _smoothstep(x):
+    x = np.clip(np.asarray(x, float), 0.0, 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
+def _sec(section, u):
+    s = section(u) if callable(section) else section
+    s = [np.broadcast_to(np.asarray(x, float), np.shape(u)) for x in s]
+    while len(s) < 5:
+        s.append(np.zeros_like(u, dtype=float) if len(s) >= 3 else np.full(np.shape(u), 2.0))
+    return s
+
+
+def _radius(section, u):
+    w, h = _sec(section, np.array([float(u)]))[:2]
+    return float(min(w[0], h[0]))
+
+
+def _rot_about(p, axis, deg):
+    a = np.asarray(axis, float)
+    a = a / max(np.linalg.norm(a), 1e-12)
+    t = math.radians(float(deg))
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    R = np.eye(3) + math.sin(t) * K + (1 - math.cos(t)) * (K @ K)
+    M = np.eye(4)
+    M[:3, :3] = R
+    M[:3, 3] = np.asarray(p, float) - R @ np.asarray(p, float)
+    return M
+
+
+def _tangent(ctrl, u, ds=0.004):
+    P = C.spline(np.asarray(ctrl, float), ds) if len(ctrl) > 2 else C._resample(np.asarray(ctrl, float), ds)[0]
+    i = int(round(np.clip(u, 0, 1) * (len(P) - 1)))
+    i0, i1 = max(0, i - 3), min(len(P) - 1, i + 3)
+    t = P[i1] - P[i0]
+    return t / max(np.linalg.norm(t), 1e-12)
+
+
+# ------------------------------------------------------------------ the skeleton
+class Bone:
+    """A path with a per-u section, hung off a parent bone at its own first control point."""
+    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004):
+        self.name = name
+        self.ctrl = np.asarray(ctrl, float)
+        self.section = section
+        self.up = up
+        self.parent = parent
+        self.k = k                      # fillet radius at this bone's root joint; None = derive from the radii
+        self.ds = ds
+
+    def moved(self, M):
+        b = Bone.__new__(Bone)
+        b.name = self.name
+        b.ctrl = (np.c_[self.ctrl, np.ones(len(self.ctrl))] @ M.T)[:, :3]
+        b.section = self.section
+        b.parent = self.parent
+        b.k = self.k
+        b.ds = self.ds
+        if isinstance(self.up, str):
+            b.up = self.up
+        else:
+            b.up = np.asarray(self.up, float) @ M[:3, :3].T
+        return b
+
+
+class Network:
+    """A skeleton, its rest and posed fields, and the one surface they define.
+
+    fillet   fillet radius as a fraction of the smaller of the two radii at the joint (0.75 default; 0 = plain union)
+    reach    the fillet is gated to a sphere of reach x the joint radius: a fillet belongs at a joint, not between
+             two parts that happen to run close together
+    muscle   bend-driven joint mass: 0 = off, 1 = a mass about one joint radius across at a 90 degree bend
+    groove   bend-driven fold line at the crook: 0 = off, 1 = a groove one half joint radius wide at 90 degrees
+    """
+    def __init__(self, bones, h=0.006, fillet=0.75, reach=4.0, muscle=0.0, groove=0.0, cap='round', pose=None,
+                 blend='fillet'):
+        self.bones0 = list(bones)
+        self.h = float(h)
+        self.fillet = float(fillet)
+        self.reach = float(reach)
+        self.muscle = float(muscle)
+        self.groove = float(groove)
+        self.cap = cap
+        self.blend = blend
+        self.pose(pose or {})
+
+    # -- forward kinematics -------------------------------------------------
+    def transforms(self):
+        """World 4x4 per bone for the current pose (bone-local: a joint rotation applies to the bone and its children)."""
+        by = {b.name: b for b in self.bones0}
+        M, out = {}, {}
+
+        def get(name, depth=0):
+            if name in out:
+                return out[name]
+            b = by[name]
+            if b.parent is None or depth > 64:
+                Mx = np.eye(4)
+            else:
+                p = get(b.parent, depth + 1)
+                ax, deg = self._pose.get(name, (None, 0.0))
+                R = np.eye(4) if ax is None else _rot_about(np.asarray(b.ctrl[0], float), ax, deg)
+                Mx = p @ R
+            out[name] = Mx
+            return Mx
+        for b in self.bones0:
+            get(b.name)
+        return out
+
+    def pose(self, pose):
+        """pose: {bone name: (axis, degrees)} - rotate that bone about the axis through its own root joint."""
+        self._pose = dict(pose or {})
+        self.build()
+        return self
+
+    # -- build --------------------------------------------------------------
+    def build(self):
+        M = self.transforms()
+        self.bones = [b.moved(M[b.name]) for b in self.bones0]
+        self.index = {b.name: i for i, b in enumerate(self.bones)}
+        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=self.cap) for b in self.bones]
+        self.paths = [C.spline(b.ctrl, b.ds) if len(b.ctrl) > 2 else C._resample(b.ctrl, b.ds)[0] for b in self.bones]
+        self.joints = []      # (i, j, rho, centre, reach)
+        self.masses = []      # (centre, radii(3), dir, k)
+        self.cuts = []        # (centre, radii(3), k) - fold grooves
+        for b in self.bones:
+            if b.parent is None:
+                continue
+            i = self.index[b.parent]
+            j = self.index[b.name]
+            q = b.ctrl[0]
+            Pp = self.paths[i]
+            uj = float(np.argmin(np.linalg.norm(Pp - q, axis=1))) / max(len(Pp) - 1, 1)
+            rp, rc = _radius(self.bones[i].section, uj), _radius(b.section, 0.0)
+            rho = (b.k if b.k is not None else self.fillet * min(rp, rc))
+            tp = _tangent(self.bones[i].ctrl, uj)
+            tc = _tangent(b.ctrl, 0.0)
+            ang = math.degrees(math.acos(float(np.clip(tp @ tc, -1.0, 1.0))))
+            # the crook: the side the two limbs close towards, i.e. along the child's direction MINUS the
+            # parent's direction away from the joint. Zero when the joint is straight, which is also when there
+            # is no crease to fill. (tp + tc points the other way: that is the elbow, the outside of the bend.)
+            bis = tc - tp
+            nb = np.linalg.norm(bis)
+            bis = bis / nb if nb > 1e-6 else np.zeros(3)
+            rm = 0.5 * (rp + rc)
+            # Two kinds of joint, and the fillet is only valid on one side of each.
+            #  branch: the child leaves the MIDDLE of the parent (a limb on a trunk). The two surfaces cross
+            #          transversally all round the limb, so the fillet goes all the way round.
+            #  chain:  the child continues from the END of the parent (an elbow, a knee). At rest the two round
+            #          caps coincide, and on the outside of a bend the surfaces meet tangentially. A distance-space
+            #          fillet there inflates the whole cap (measured 18% on a straight tube before this gate).
+            #          The crease only exists on the crook side, so the fillet is gated to it, and switched off
+            #          when the joint is nearly straight because there is no crease to fill.
+            chain = uj > 0.97
+            gate = _smoothstep((ang - 8.0) / 10.0) if chain else 1.0
+            self.joints.append((i, j, float(rho), q, self.reach * max(rp, rc, rho), float(gate), bis if chain else None, rm))
+            if self.muscle > 0 and ang > 1.0:
+                g = self.muscle * min(ang / 90.0, 1.5)
+                c = q + bis * rm * 0.55
+                self.masses.append((c, np.array([rm * (1.0 + 0.9 * g)] * 3) * np.array([1.0, 1.0, 1.0]), bis, 0.6 * rho + 1e-6))
+            if self.groove > 0 and ang > 8.0:
+                g = self.groove * min(ang / 90.0, 1.5)
+                c = q + bis * rm * 0.95
+                self.cuts.append((c, np.array([rm * 0.75 * g] * 3), 0.5 * rho + 1e-6))
+
+    # -- the field ----------------------------------------------------------
+    def dists(self, P):
+        return [f(P) for f in self.fields]
+
+    def field(self, P):
+        P = np.atleast_2d(np.asarray(P, float))
+        D = self.dists(P)
+        d = D[0].copy()
+        for v in D[1:]:
+            np.minimum(d, v, out=d)
+        for (i, j, rho, q, reach, gate, bis, rm) in self.joints:
+            if rho <= 0 or gate <= 1e-3:
+                continue
+            m = _smoothstep((reach - np.linalg.norm(P - q, axis=1)) / max(reach * 0.35, 1e-9)) * gate
+            if bis is not None:
+                m = m * _smoothstep(((P - q) @ bis) / max(0.6 * rm, 1e-9) + 0.5)
+            if self.blend == 'smoothmin':
+                np.minimum(d, smooth_min(D[i], D[j], 2.0 * rho), out=d)
+            else:
+                # the fillet radius tapers with the gate, so the operator is exactly min(a,b) where the gate is 0
+                np.minimum(d, fillet_union(D[i], D[j], rho * m), out=d)
+        for (c, radii, ax, k) in self.masses:
+            v = _ellip(P, c, radii, ax)
+            d = fillet_union(d, v, k)
+        for (c, radii, k) in self.cuts:
+            v = _ellip(P, c, radii, None)
+            t = np.clip(0.5 + 0.5 * (v + d) / k, 0.0, 1.0) if k > 0 else (v > d).astype(float)
+            d = d + (-v - d) * t + k * t * (1 - t)        # smooth subtraction: d minus v, rounded rim
+        return d
+
+    def bounds(self, pad=0.02):
+        bmin = np.min([f.bmin for f in self.fields], 0) - pad
+        bmax = np.max([f.bmax for f in self.fields], 0) + pad
+        return bmin, bmax
+
+    def mesh(self, h=None):
+        from core12 import mesh_extract
+        h = self.h if h is None else float(h)
+        bmin, bmax = self.bounds()
+        V, F, N = mesh_extract(self.field, bmin, bmax, h=h)
+        return np.asarray(V, float), np.asarray(F, int)
+
+    # -- weights for the mesh-skinning baselines ----------------------------
+    def weights(self, V, sharp=3.0, floor=1e-4):
+        """Per-vertex bone weights: inverse distance to each bone's medial axis, normalised. Independent of the
+        blend operator, so LBS, DQ and the implicit surface can be compared on the same skeleton."""
+        from scipy.spatial import cKDTree
+        V = np.asarray(V, float)
+        W = np.zeros((len(V), len(self.paths)))
+        for i, P in enumerate(self.paths):
+            dd, _ = cKDTree(P).query(V)
+            W[:, i] = 1.0 / np.maximum(dd, floor) ** sharp
+        W /= np.maximum(W.sum(1, keepdims=True), 1e-12)
+        return W
+
+
+def _ellip(P, c, radii, axis):
+    q = np.asarray(P, float) - np.asarray(c, float)
+    r = np.maximum(np.asarray(radii, float), 1e-9)
+    if axis is not None:
+        a = np.asarray(axis, float)
+        a = a / max(np.linalg.norm(a), 1e-12)
+        t = q @ a
+        perp = q - t[:, None] * a
+        k = np.sqrt((t / r[0]) ** 2 + (perp * perp).sum(1) / (r[1] * r[2]))
+    else:
+        k = np.sqrt(((q / r[None, :]) ** 2).sum(1))
+    return (k - 1.0) * float(r.min())
+
+
+# ------------------------------------------------------------------ mesh skinning baselines
+def _quat_from_mat(R):
+    tr = R[0, 0] + R[1, 1] + R[2, 2]
+    if tr > 0:
+        s = math.sqrt(tr + 1.0) * 2
+        w = 0.25 * s
+        x = (R[2, 1] - R[1, 2]) / s
+        y = (R[0, 2] - R[2, 0]) / s
+        z = (R[1, 0] - R[0, 1]) / s
+    elif R[0, 0] > R[1, 1] and R[0, 0] > R[2, 2]:
+        s = math.sqrt(1.0 + R[0, 0] - R[1, 1] - R[2, 2]) * 2
+        w = (R[2, 1] - R[1, 2]) / s
+        x = 0.25 * s
+        y = (R[0, 1] + R[1, 0]) / s
+        z = (R[0, 2] + R[2, 0]) / s
+    elif R[1, 1] > R[2, 2]:
+        s = math.sqrt(1.0 + R[1, 1] - R[0, 0] - R[2, 2]) * 2
+        w = (R[0, 2] - R[2, 0]) / s
+        x = (R[0, 1] + R[1, 0]) / s
+        y = 0.25 * s
+        z = (R[1, 2] + R[2, 1]) / s
+    else:
+        s = math.sqrt(1.0 + R[2, 2] - R[0, 0] - R[1, 1]) * 2
+        w = (R[1, 0] - R[0, 1]) / s
+        x = (R[0, 2] + R[2, 0]) / s
+        y = (R[1, 2] + R[2, 1]) / s
+        z = 0.25 * s
+    return np.array([w, x, y, z])
+
+
+def _dq_from_mat(M):
+    """Unit dual quaternion (real 4, dual 4) of a rigid 4x4."""
+    q = _quat_from_mat(np.asarray(M, float)[:3, :3])
+    t = np.asarray(M, float)[:3, 3]
+    w, v = q[0], q[1:]
+    qd = np.concatenate([[-0.5 * float(v @ t)], 0.5 * (w * t + np.cross(t, v))])
+    return q, qd
+
+
+def skin(V, W, Ms, method='lbs'):
+    """Deform a mesh with per-bone transforms Ms (list of 4x4) and per-vertex weights W (nV, nBones)."""
+    V = np.asarray(V, float)
+    W = np.asarray(W, float)
+    Ms = [np.asarray(M, float) for M in Ms]
+    if method == 'lbs':
+        out = np.zeros_like(V)
+        for i, M in enumerate(Ms):
+            out += W[:, i:i + 1] * (V @ M[:3, :3].T + M[:3, 3])
+        return out
+    if method == 'dq':
+        Q = [_dq_from_mat(M) for M in Ms]
+        n = len(V)
+        qr = np.zeros((n, 4))
+        qd = np.zeros((n, 4))
+        ref = None
+        for i in range(len(Ms)):
+            w = W[:, i]
+            m = w > 1e-8
+            if not m.any():
+                continue
+            qi, qdi = Q[i]
+            if ref is None:
+                ref = qi
+            sg = -1.0 if float(qi @ ref) < 0.0 else 1.0
+            qr[m] += (w[m] * sg)[:, None] * qi[None, :]
+            qd[m] += (w[m] * sg)[:, None] * qdi[None, :]
+        ln = np.linalg.norm(qr, axis=1, keepdims=True)
+        qr /= np.maximum(ln, 1e-12)
+        qd /= np.maximum(ln, 1e-12)
+        qd -= (qr * (qr * qd).sum(1, keepdims=True))          # keep the dual part orthogonal to the real part
+        w, v = qr[:, 0], qr[:, 1:]
+        wd, vd = qd[:, 0], qd[:, 1:]
+        t = 2.0 * (w[:, None] * vd + np.cross(v, vd) - wd[:, None] * v)
+        # rotate by qr
+        out = V + 2.0 * np.cross(v, np.cross(v, V) + w[:, None] * V)
+        return out + t
+    raise ValueError(method)
+
+
+# ------------------------------------------------------------------ measurement
+def volume(V, F):
+    V = np.asarray(V, float)
+    F = np.asarray(F, int)
+    return float(np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
+
+
+def section_area(V, F, origin, normal):
+    """Area enclosed by a closed mesh's intersection with a plane, from the oriented intersection segments.
+    Holes come out negative, so a ring section reads as its true annulus area."""
+    V = np.asarray(V, float)
+    F = np.asarray(F, int)
+    n = np.asarray(normal, float)
+    n = n / max(np.linalg.norm(n), 1e-12)
+    d = (V - np.asarray(origin, float)) @ n
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    fn = fn / np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    P, Q = [], []
+    for (a, b) in ((0, 1), (1, 2), (2, 0)):
+        ia, ib = F[:, a], F[:, b]
+        da, db = d[ia], d[ib]
+        m = (da < 0) != (db < 0)
+        if not m.any():
+            continue
+        t = (da[m] / (da[m] - db[m]))[:, None]
+        p = V[ia[m]] + t * (V[ib[m]] - V[ia[m]])
+        P.append((np.nonzero(m)[0], p))
+    if not P:
+        return 0.0
+    # gather two crossings per face, in the order the three edges were visited
+    hits = {}
+    for k, (idx, p) in enumerate(P):
+        for f, q in zip(idx, p):
+            hits.setdefault(int(f), []).append((k, q))
+    segs = [v for v in hits.values() if len(v) == 2]
+    if not segs:
+        return 0.0
+    A = np.array([s[0][1] for s in segs])
+    B = np.array([s[1][1] for s in segs])
+    faceid = np.array([int(f) for f, v in hits.items() if len(v) == 2])
+    dirv = np.cross(fn[faceid], n[None, :])
+    flip = ((B - A) * dirv).sum(1) > 0
+    A2 = np.where(flip[:, None], B, A)
+    B2 = np.where(flip[:, None], A, B)
+    # 2D basis in the plane
+    e1 = np.cross(n, [1.0, 0, 0])
+    if np.linalg.norm(e1) < 1e-6:
+        e1 = np.cross(n, [0, 1.0, 0])
+    e1 = e1 / np.linalg.norm(e1)
+    e2 = np.cross(n, e1)
+    a2 = np.stack([(A2 - origin) @ e1, (A2 - origin) @ e2], 1)
+    b2 = np.stack([(B2 - origin) @ e1, (B2 - origin) @ e2], 1)
+    return float(0.5 * (a2[:, 0] * b2[:, 1] - a2[:, 1] * b2[:, 0]).sum())
+
+
+def area_profile(V, F, origin, axis, s, n=None):
+    """Enclosed area of the mesh on planes perpendicular to `axis` at offsets s from `origin`."""
+    a = np.asarray(axis, float)
+    a = a / np.linalg.norm(a)
+    return np.array([section_area(V, F, np.asarray(origin, float) + a * t, a) for t in np.asarray(s, float)])
+
+
+def edge_dihedral(V, F, min_area=1e-14):
+    """(angle, signed angle, midpoint) per interior edge between two well-formed faces: positive is a crease
+    (concave), negative is a ridge. Degenerate faces are dropped rather than reported as 90 degree creases - surface nets
+    makes slivers, and a zero normal has no angle, which would otherwise read as a hard edge."""
+    V = np.asarray(V, float)
+    F = np.asarray(F, int)
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    area2 = np.linalg.norm(fn, axis=1)
+    good = area2 > min_area
+    fn = fn / np.maximum(area2, 1e-30)[:, None]
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    FID = np.tile(np.arange(len(F)), 3)
+    key = np.sort(E, 1)
+    _, inv = np.unique(key, axis=0, return_inverse=True)
+    order = np.argsort(inv)
+    inv_s = inv[order]
+    starts = np.nonzero(np.r_[True, inv_s[1:] != inv_s[:-1]])[0]
+    counts = np.diff(np.r_[starts, len(inv_s)])
+    two = starts[counts == 2]
+    e0, e1 = order[two], order[two + 1]
+    f0, f1 = FID[e0], FID[e1]
+    keep = good[f0] & good[f1]
+    f0, f1 = f0[keep], f1[keep]
+    cosang = np.clip((fn[f0] * fn[f1]).sum(1), -1.0, 1.0)
+    ang = np.degrees(np.arccos(cosang))
+    cen = V[F].mean(1)
+    conc = ((cen[f1] - cen[f0]) * fn[f0]).sum(1)
+    mid = 0.5 * (V[F[f0, 0]] + V[F[f1, 0]])
+    return ang, np.sign(conc) * ang, mid
+
+
+def nominal_area(section, u):
+    """Exact area of a superellipse section |x/w|^n + |y/h|^n = 1 at path position u."""
+    w, h, n = _sec(section, np.array([float(u)]))[:3]
+    w, h, nn = float(w[0]), float(h[0]), float(n[0])
+    return 4.0 * w * h * math.gamma(1.0 + 1.0 / nn) ** 2 / math.gamma(1.0 + 2.0 / nn)

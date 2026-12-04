@@ -1,3 +1,55 @@
+# Authoring a body: what to use, and the one operator that was wrong
+
+Worked recipes for common forms live with the boolean agent; this page holds the rules that decide whether a fused
+body reads as one skin or as a stack of parts. Every number here was measured in this repo, not estimated.
+
+## Joining two parts: use a rounded union (fillet), not a smooth min
+
+The toolbox joined parts with `smooth_min(a, b, k)` (core41.fuse). That operator is why every fused body inflates at
+the joint. It replaces min(a,b) with a blend that is **below** min(a,b) wherever the two fields are within k of each
+other, by up to k/4, and that lift is applied to the whole overlap, not only to the corner. So both surfaces are
+pushed out across the joint and the part gets fatter where it meets its neighbour.
+
+A rounded union does the opposite. `skin1.fillet_union(a, b, r)` returns min(a,b) everywhere except inside the corner,
+where it returns the distance to an arc of radius r that is **tangent to both surfaces**. Both surfaces stay exactly
+where they were, the corner is filled, and the join is G1 (no crease line). It adds material only inside the crease.
+
+Measured on one junction, one limb leaving one trunk, same skeleton, same camera, same mesher (scenes/skin_junction.py):
+
+| join | sharpest concave edge at the joint | added volume vs the plain union | crease visible in clay |
+| --- | --- | --- | --- |
+| plain min (exact union) | 53.6 deg | 0 (reference) | yes, a hard line |
+| smooth min, same radius | 7.5 deg | **+2.4%** | no, but the trunk swells under the join |
+| fillet union | 8.3 deg | **+0.6%** | no |
+
+Same crease removal, four times less material. The fillet is the default for anything organic.
+
+Rules that come with it:
+
+- **Gate the fillet to a real joint.** The operator is degenerate when the two surfaces are parallel and coincident
+  (a straight chain of two bones): there every point is "corner" and the fillet inflates the whole overlap. skin1
+  detects the two joint kinds from the skeleton: a *branch* (the child leaves the middle of the parent - crease all
+  round, fillet all round) and a *chain* (the child continues from the end of the parent - the crease only exists on
+  the crook side, so the fillet is gated to the crook and switched off when the joint is nearly straight).
+- **Radius from local thickness, not from taste.** `fillet = 0.75 x the smaller of the two radii at the joint` is the
+  default and it is a good one. A fillet much larger than the limb reads as a web.
+- **Sections must be continuous across a joint.** If the parent ends at w=0.05 and the child starts at w=0.04, the
+  round caps no longer coincide and the step shows as a ring. The section is the part's shape; make it continuous.
+- **A crease is not always a fault.** The crook of a bent joint is a real fold. Use `Network(groove=...)` to mark it
+  with a rounded groove rather than trying to smooth it away.
+
+## What the joint costs when it bends (same mesh, same weights)
+
+Two-bone limb, 0.05 m radius, 90 degree bend, `scenes/skin_elbow.py`:
+
+| method | joint-plane area | joint slab volume | sharpest concave edge |
+| --- | --- | --- | --- |
+| linear blend skinning | -46.7% | -14.4% | 39.1 deg |
+| dual quaternions | -24.6% | -3.4% | 30.7 deg |
+| implicit skinning (skin1) | +11.6% | -0.3% | 16.9 deg |
+
+Read the first column before choosing a skinning method for anything that bends: LBS loses half the joint.
+
 # AUTHORING: read this before you build anything
 
 General. No object names. If your subject came out as a sausage, a block or a row of identical tubes, the primitives were not the problem. Almost always the author used one thing: a straight path, `w`, `h`, `n=2` and flat caps. This page says what else exists.
