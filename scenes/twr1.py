@@ -75,6 +75,8 @@ def _interp(keys, u):
     return float(np.interp(u, uu, vv))
 
 
+TERRACE_PROJ = 1.2        # metres the field is queried out to; the plate itself sits within the setback
+PLATE_T = 0.60            # metres, plate thickness
 SETBACK = 2.20            # metres the envelope steps in above every terrace. A walkable terrace is 2.0-2.5 m deep,
                           # and four of those eat 8.8 m of a 29 m plan, which is affordable. Eight would eat 17.6 m and
                           # leave an 11 m plan at the roof, so the choice is four walkable terraces, with the floor grid
@@ -113,6 +115,12 @@ def surface_point(u, theta):
 _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
 _T, _N, _B = rail1.frames(_RAIL)
 V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION)
+_a = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
+_bad = np.where(_a < 1e-9)[0]
+if len(_bad):
+    _ring = _bad // (2 * M_SECTION)
+    print('[mesh] degenerate triangles=%d of %d, ring index %d..%d, u=%.3f..%.3f'
+          % (len(_bad), len(F), _ring.min(), _ring.max(), _ring.min() / (N_RAIL - 1), _ring.max() / (N_RAIL - 1)))
 
 G = {'stone': [] if os.environ.get('PLATES') == '1' else [(V, F)]}
 SECTION_ONLY = os.environ.get('SECTION') == '1'
@@ -154,14 +162,21 @@ def _loop(u, m=M_SECTION):
 
 
 if not SECTION_ONLY:
-    _top = _loop(1.0)
-    _c = _top.mean(0)
-    _V = np.vstack([_top, _c[None, :] + np.array([0.0, 0.0, 0.0])])
-    _F = np.asarray([(i, (i + 1) % len(_top), len(_top)) for i in range(len(_top))], int)
-    add('stone', (_V, _F))                                                # the roof, closed: a filled disc at the top
-    _par = _loop(1.0)
-    add('stone', rail1.ring_band(_par, width=0.9, height=1.6))            # parapet standing on the roof edge
-    add('stone', rail1.ring_band(_loop(0.0), width=1.4, height=2.4))       # plinth
+    # The roof closes inside the rim: the deck's edge is the terrace plate's inner edge, so the deck and the plate
+    # share one boundary instead of crossing, and the deck sits level with the top of the plate. The parapet stands
+    # on the plate, not through it. Every one of these numbers is derived from SETBACK, PLATE_T and TERRACE_Z.
+    _rt = _loop(1.0)
+    _rn = rail1.loop_normals(_rt)
+    _deck = _rt - _rn * SETBACK
+    _roof_z = TERRACE_Z[-1] + PLATE_T * 0.5
+    _deck[:, 2] = _roof_z
+    _c = _deck.mean(0)
+    _V = np.vstack([_deck, _c[None, :]])
+    _F = np.asarray([(i, (i + 1) % len(_deck), len(_deck)) for i in range(len(_deck))], int)
+    add('stone', (_V, _F))                                                # roof deck, closed, level with the plate top
+    _shift = lambda a, dz: a + np.array([0.0, 0.0, dz])
+    add('stone', rail1.ring_band(_shift(_rt, _roof_z - TERRACE_Z[-1]), width=0.9, height=1.6))   # parapet on the rim
+    add('stone', rail1.ring_band(_shift(_loop(0.0), 1.2), width=1.4, height=2.4))                # plinth on the ground
 
 # ---------------------------------------------------------------- the floor rhythm
 # Eight terraces over 120 m is one horizontal every 15 m, and eight bands on a smooth body read as a pot. The floor line
@@ -185,8 +200,6 @@ if _fr:
 # Every terrace is derived from the field, not drawn: the plate's outer edge is the set of points at which the signed
 # distance to the envelope equals TERRACE_PROJ, found by bisection along the radial direction at every angle. If the
 # field is usable for derived geometry at all, this is where it shows.
-TERRACE_PROJ = 1.2        # metres the field is queried out to; the plate itself now sits within the setback
-PLATE_T = 0.60            # metres, plate thickness
 
 
 def _radial(u, p):

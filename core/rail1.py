@@ -61,6 +61,8 @@ def frames(P):
         n0 = np.array([1.0, 0.0, 0.0]) - T[0] * T[0][0]
     N = np.zeros_like(P); B = np.zeros_like(P)
     N[0] = n0 / np.linalg.norm(n0)
+    B[0] = np.cross(T[0], N[0])          # the first binormal, without which ring 0 collapses onto a line and the
+    B[0] /= max(np.linalg.norm(B[0]), 1e-12)   # sweep's first ring, its cap and any band on it are degenerate
     for i in range(1, len(P)):
         v1 = P[i] - P[i - 1]
         c1 = np.dot(v1, v1)
