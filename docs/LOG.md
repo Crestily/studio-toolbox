@@ -1449,6 +1449,7 @@ reference mask and the same crop boxes, and (3) survives a small mask and crop c
 survives a scorer-id change is not a delta.
 
 ## core41.sweep_field + core41.fuse: smooth union with a fillet radius (general)
+STATUS: the fuse tool is proven on the bike frame (rendered, looks right). The two examples below (tree, building) are UNRENDERED: they only prove the code runs and makes vertices. Look at a render before adopting any number from them.
 Use when parts read as separate pieces (tree trunk and branches, wall and roof, any joint).
 - sweep_field(ctrl, section, ds, up): same arguments as core41.sweep(), but returns a signed distance function f(P) (negative inside). Section is (w, h, n[, dx, dy]) per u. Flat ends. Carries .bmin/.bmax.
 - fuse(fields, k, h): polynomial smooth-min of the fields, fillet radius ~k metres where they meet, meshed at spacing h by core12.mesh_extract. k may be a list, one per field (the radius used when that field joins those before it, so k=0 for the first). Returns (verts, faces) like every core41 tool. Cost follows surface area; the frame of the bike (13 solids, 0.85 m, h=2 mm) takes about 10 s.

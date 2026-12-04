@@ -274,7 +274,7 @@ MATERIALS_OF = {k: ('metal' if k in _met else ('rubber' if k in ('tires', 'tape'
 SPACING = {k: 0.0016 for k in MESHES}
 SPACING.update({'tires': 0.0020, 'spokes': 0.0011, 'chain': 0.0009})
 LIGHT = (-0.40, -0.65, 0.65)
-VIEWS = {'side': dict(pos=(0.09, -8.0, 0.50), target=(0.09, 0.0, 0.50), fov=8.5),
+VIEWS = {'side': dict(pos=(0.10, -8.0, 0.50), target=(0.10, 0.0, 0.50), fov=10.0),
          'three4': dict(pos=(3.2, -5.2, 1.5), target=(0.05, 0.0, 0.48), fov=10),
          'gear': dict(pos=(-0.20, -4.0, 0.27), target=(-0.20, 0.0, 0.27), fov=7.5),
          'drive': dict(pos=(-0.15, -4.0, 0.30), target=(-0.15, 0.0, 0.29), fov=3.2),
