@@ -1318,3 +1318,30 @@ four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the h
 - Fine-spray edge: many small single-blade cards at tight clumps give a spray silhouette instead of confetti blobs.
 - 16,014 connected branches (2,028 field + 13,986 tubed), 11 generations, build 2.8 s, render 79 s.
 - Honest gaps: one bare stub still pokes out on the right rim; the root tips fray at the very bottom edge; crown still slightly heavier on the left; individual cards read as confetti at the silhouette in a few spots; bark relief slightly warty mid-trunk.
+
+## core/adv1: hard-surface construction, and the building pair (2026-12-04 12:30 PST)
+The building agent. `scenes/tower.py` was crude for a structural reason: it built the facade through the SDF
+extractor at a 0.35 m cell, so every mullion, fin and truss bar under 0.35 m was erased and every edge came
+back rounded. A building is the opposite of an organic form: thin straight members and flat panels at exact
+dimensions. So core/adv1.py builds surfaces directly, and the extractor is not used at all:
+`sheet` (a flat panel as a vertex grid), `ribbons` (flat members along paths), `grid_bars` (a bar grid over a
+panel), `lattice_bars` (the grid plus X bracing, or bracing alone), `square_bars` (a member with a rectangular
+section that has real depth), `rods` (round members with real radii), `box_mesh` (a box shell, whole or only
+the faces that show), `blade`, `merge`, `steps`, `stats`. Nothing in it knows the word building.
+
+scenes/bldg1.py: two slim towers of stacked cantilevered volumes, an X-diagrid exoskeleton on the lower mass
+(deep square diagonals, no vertical grid, a heavy frame round each face), fin arrays over dark glass with a
+light spandrel at every floor, two braced skybridges, stepped lattice crown cages with masts, a colonnade
+podium over a glazed lobby. 480k verts, 4.4 s at 760x1040, SS=2. Plain background, no ground, no sky: shape only.
+
+Three findings, all general:
+1. Splat sampling: a member sampled coarser than the render's splat spacing comes out as a row of dots. Every
+   rod step must be <= spacing. Masts, chords and columns were dotted until this was fixed.
+2. SS=1 aliases a sub-2-pixel splat into dots. Building renders run SS=2.
+3. A transparent object is composited as a layer with no depth test against the opaque pass, so glazing paints
+   over the fins and mullions standing in front of it and flattens them. Opaque reflective glass keeps them.
+
+Gaps: massing is still too centred (the reference's volumes step and cantilever in plan, not just in height);
+the trays read as thin brims instead of glazed projecting boxes; the podium colonnade is too sparse and the
+podium too tall; the crown cage reads solid from a distance; the bridges are too shallow; material separation
+is still one grey family.
