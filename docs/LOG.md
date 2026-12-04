@@ -245,3 +245,10 @@
 - New 'hand' view for close checks.
 - Still wrong: feet are boxes on ball ankles, no knee in the pants, the jacket hem leaves a pointed
   flap at the left waist, shoulders are square, neck short.
+
+## 02:05 - feet: boxes replaced by a form
+- Heel, instep, toe mass and ankle blended, then cut flat on the ground plane. The box foot and the
+  ball ankle are gone, the foot connects to the leg.
+- Still wrong: it reads as a soft slipper. No toes, no heel definition, no sole edge, no straps, and
+  the sole cut is only visible from the side. Next: a big toe and a toe block, a heel that steps in,
+  a sole plate 10 mm thick.

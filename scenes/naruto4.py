@@ -363,16 +363,23 @@ def pants(P):
     return d
 
 
+def _foot(P, sy):
+    """A foot, not a box: heel, instep and toe mass blended, then cut flat on the ground."""
+    a = _p(L['ankle_joint'], sy)
+    ax, ay, az = a[0], a[1], a[2]
+    heel = ellipsoid(P, V3(ax - 0.062, ay, az - 0.042), V3(0.056, 0.042, 0.050))
+    mid = ellipsoid(P, V3(ax + 0.020, ay, az - 0.040), V3(0.082, 0.046, 0.042))
+    toe = ellipsoid(P, V3(ax + 0.112, ay, az - 0.052), V3(0.070, 0.049, 0.032))
+    d = blend(blend(heel, mid, 0.030), toe, 0.026)
+    d = blend(d, ellipsoid(P, V3(ax, ay, az - 0.018), V3(0.042, 0.040, 0.048)), 0.026)  # ankle
+    return np.maximum(d, 0.004 - P[:, 2])
+
+
 def sandals(P):
     out = None
     for sy in (1, -1):
-        f = rig_foot(P, RIG, sy)
-        a = _p(L['ankle_joint'], sy)
-        cuff = np.maximum(np.abs(ellipsoid(P, V3(a[0], a[1], a[2] - 0.012),
-                                           V3(U * 0.16, U * 0.15, U * 0.15))) - 0.010,
-                          np.abs(P[:, 2] - (a[2] - 0.012)) - 0.024)
-        s = np.minimum(f, cuff)
-        out = s if out is None else np.minimum(out, s)
+        f = _foot(P, sy)
+        out = f if out is None else np.minimum(out, f)
     return out
 
 
@@ -418,6 +425,7 @@ VIEWS = {
     'fullform': dict(pos=(3.20, -2.40, 1.30), target=(0.02, 0.0, 0.86), fov=28),
     'fullsideform': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
     'hand': dict(pos=(0.45, 0.62, 0.78), target=(0.02, 0.21, 0.72), fov=20),
+    'feet': dict(pos=(0.62, 0.40, 0.20), target=(0.03, 0.10, 0.05), fov=26),
 }
 
 if __name__ == '__main__':
