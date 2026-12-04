@@ -37,7 +37,8 @@ def _head(h, ears=True):
     add(E((0, -0.036, -0.066), (0.043, 0.050, 0.041), (0, -16, 0), power=2.6), 0.026)      # mandible body, chin is its front
     for f in sym(lambda s: E((s * 0.040, -0.004, -0.056), (0.014, 0.034, 0.022), (s * 10, -8, s * 10))): add(f, 0.020)   # jaw angles
     add(E((0, -0.066, 0.030), (0.058, 0.022, 0.013)), 0.022)                               # brow ridge
-    for f in sym(lambda s: E((s * 0.0475, -0.048, -0.008), (0.022, 0.028, 0.018), (-s * 30, 0, 0))): add(f, 0.032)       # zygomatics (broad, blended)
+    for f in sym(lambda s: E((s * 0.0455, -0.048, -0.008), (0.022, 0.028, 0.018), (-s * 30, 0, 0))): add(f, 0.032)       # zygomatics (broad, blended)
+    for f in sym(lambda s: E((s * 0.034, -0.040, -0.034), (0.024, 0.032, 0.030), (0, 0, s * 15))): add(f, 0.030)     # buccal fat + masseter: convex mass under the cheekbone
     nx = o['nose_x']
     add(E((nx, -0.086, 0.008), (0.0075, 0.016, 0.022), (-12, 0, 0)), 0.014)                # upper bridge (narrow)
     add(E((nx, -0.094, -0.012), (0.010, 0.016, 0.020), (-14, 0, 0)), 0.012)                # lower bridge (wider)
@@ -62,7 +63,6 @@ def _head(h, ears=True):
     carve += sym(lambda s: (E((nx + s * 0.0085, -0.1085, -0.0345), (0.0045, 0.0065, 0.004)), 0.002))     # nostrils
     carve += sym(lambda s: (E((nx + s * 0.0235, -0.092, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.002))  # alar groove
     carve.append((E((mx, -0.092, -0.0565), (0.019, 0.0075, 0.0024), (0, mr, 0)), 0.0015))                # mouth slit
-    carve += sym(lambda s: (E((s * 0.052, -0.062, -0.030), (0.009, 0.016, 0.014)), 0.006))               # cheek hollow
     if ears:
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
         for s in (1, -1):
