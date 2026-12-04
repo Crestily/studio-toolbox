@@ -66,6 +66,19 @@ def frame_box(lo, hi, aspect=1.0, fov=32.0, azimuth=37.0, elevation=8.0, margin=
     return dict(pos=tuple(c + hi_d * u), target=tuple(c), fov=fov, dist=hi_d)
 
 
+def crop_mesh(V, F, lo, hi, margin=0.0):
+    """Keep only the triangles whose centroid lies in the box. A CROP, not a magnification: the sampler then pays for
+    the crop's area and not the whole model's, which is what makes a 0.07 mm per pixel view possible at all."""
+    V = np.asarray(V, float)
+    C = V[F].mean(1)
+    keep = ((C > np.asarray(lo, float) - margin) & (C < np.asarray(hi, float) + margin)).all(1)
+    F2 = F[keep]
+    used = np.unique(F2)
+    remap = -np.ones(len(V), dtype=np.int64)
+    remap[used] = np.arange(len(used))
+    return V[used], remap[F2]
+
+
 def project(view, P, W, H):
     u = np.asarray(view['pos'], float) - np.asarray(view['target'], float)
     u /= np.linalg.norm(u)
@@ -129,7 +142,8 @@ def main():
         u = _cam_dir(az, el)
         view = dict(pos=tuple(np.asarray(f['target'], float) + dmax * u), target=f['target'], fov=32.0)
         dens = (ppm / 2.0) ** 2 * 1.15
-        out = sample_mesh_blue(V, F, dens)
+        Vc, Fc = (V, F) if not box else crop_mesh(V, F, lo, hi)
+        out = sample_mesh_blue(Vc, Fc, dens)
         P, N = out['P'], out['N']
         if box:
             keep = ((P > lo - 0.004) & (P < hi + 0.004)).all(1)
@@ -139,6 +153,17 @@ def main():
             P = np.vstack([P, ox['P']])
             N = np.vstack([N, ox['N']])
         sp = float((dens * float(out['achieved'])) ** -0.5)
+        lay = []
+        for (Vx, Fx) in (getattr(m, 'LAYERS', None) or []):
+            Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
+            ox = sample_mesh_blue(Vx2, Fx2, dens)
+            if box:
+                kk = ((ox['P'] > lo - 0.004) & (ox['P'] < hi + 0.004)).all(1)
+                ox = dict(P=ox['P'][kk], N=ox['N'][kk])
+            if len(ox['P']) == 0:
+                continue
+            lay.append(dict(verts=ox['P'], normals=ox['N'], colors=np.tile((0.66, 0.66, 0.65), (len(ox['P']), 1)),
+                            alpha=1.0, spacing=sp, rough=0.0))
         sc, _ = project(view, P, W, H)
         mg = (sc[:, 1].min() / H, 1 - sc[:, 1].max() / H, sc[:, 0].min() / W, 1 - sc[:, 0].max() / W)
         print('view %-7s %7d pts  spacing %.4f  margins T/B/L/R %.3f %.3f %.3f %.3f'
@@ -147,7 +172,7 @@ def main():
             print('  WARNING: subject within 3%% of the frame edge')
         t = time.time()
         img = soft_render(P, N, np.tile((0.66, 0.66, 0.65), (len(P), 1)), np.zeros(len(P), int), view, W, H,
-                          LIGHT, spacing=sp, ss=SS, **CLAY_KW)
+                          LIGHT, spacing=sp, ss=SS, layers=lay, **CLAY_KW)
         print('  clay %.1f s' % (time.time() - t), flush=True)
         tmp = os.path.join(outdir, '_tmp.png')
         Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')).save(tmp)

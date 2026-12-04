@@ -2473,3 +2473,28 @@ read is `nest_final_check`.
   is near 0.1 m must pass through themselves on the inside of the bend. The freeform test needs a rail whose curvature
   radius stays above the section half-width, or narrower sections. Recorded so nobody chases a mesher ghost.
 >>>>>>> 70a9a64 (form1 freeform bisected: open stitch follows a non-circular outline, self-intersection is the test case being infeasible; validator-refuses-invalid-mesh added as a house rule)
+
+### Three sentences that belong with inherit1, and the draw that shows the stack
+
+**A sheet that is only a function of its neighbour where they overlap is not a function of its neighbour.** Outside the
+footprint it falls back to its own frame, re-enters the other surface further along and crosses it there. That is the
+failure the first version of `ride` hit, and it is the reason `extend` exists: the displacement of the nearest ridden
+point is carried over the whole upper sheet, so the relation holds everywhere and not only where the two surfaces meet.
+
+**In a fan there is no well-defined sheet below.** Where two blades diverge, "the nearest point on the lower sheet" has
+no unique answer, so a pairwise ride is not merely untidy, it is not well posed: the displacements piled up to a 69.5 mm
+stack and 8 crossings remained. The carrier form is not a tidier version of the same idea; it is the only form that is
+well posed for a fan, and the pairwise numbers are the proof rather than a partial success.
+
+**The eagle is the first caller, not the subject.** `from_carrier` is a row of anything on a carrier surface - feathers,
+scales, tiles, shingles, slates, roof courses, petal whorls - and the caller supplies the carrier and one rectangle per
+sheet. Nothing in `core/inherit1.py` knows a bird.
+
+**The draw.** Rank order is a draw order: each sheet is sampled as its own layer and composited far to near, so a nearer
+blade occludes the one behind it (`LAYERS` in the scene, `layers=` in `core16.soft_render`). And the separation is
+1.4 mm, which at 1295 px/m is under two pixels, so the picture is a CROP and not a magnification: `--box` now keeps only
+the triangles whose centroid is inside the box before sampling, so the sampler pays for the crop's area and not the whole
+model's. `renders/eagle/eagle_edge_p17_side_a9ec5d81.png` is 40 mm of the row's root end at 0.105 mm per pixel, viewed
+along the row's plane: ten vane edges in a stepped stack, in rank order. `eagle_crop_p16_high_9cf78477.png` is the same
+crop from above, and it shows why the earlier panel read as a solid bar: from above, a row that inherits one surface IS
+one surface, and only the staggered edge tells you there are ten sheets.

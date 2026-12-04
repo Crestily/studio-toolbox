@@ -226,6 +226,13 @@ def main():
     Vstack = np.vstack([m[0] for m in meshes])
     Fstack = np.vstack([m[1] + sum(len(mm[0]) for mm in meshes[:k]) for k, m in enumerate(meshes)])
     Funion = Uf + len(Vstack)
+    # one mesh per blade, ordered FAR to NEAR from the camera: the rank order a stack is drawn in
+    LAY = []
+    for i in range(NB):
+        P, U, V = grids[i]
+        LAY.append(solid(P, np.full(P.shape[:2], TH)))
+    LAY.sort(key=lambda m: -float(m[0][:, 1].mean()))
+    globals()['LAYERS'] = LAY
     GROUP = os.environ.get('GROUP', 'both')
     if GROUP == 'stack':
         V, F = Vstack, Fstack
