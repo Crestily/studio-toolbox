@@ -176,10 +176,39 @@ def body(P):
     return d
 
 
+def _hand(P, sy=1):
+    """Palm and fingers as one hand: the fingers are blended into the palm with a short fillet, so
+    the knuckle line is a valley instead of a step, and the fingers are slim enough to leave a gap."""
+    u = L['hu']
+    w = L['wrist'] * np.array([1.0, sy, 1.0])
+    px, py, pz = w[0], w[1], w[2]
+    d = loft_sections(P, 'z', [
+        (pz - 0.02 * u, px, py, 0.100 * u, 0.115 * u),
+        (pz - 0.16 * u, px + 0.010 * u, py, 0.112 * u, 0.150 * u),
+        (pz - 0.30 * u, px + 0.008 * u, py, 0.100 * u, 0.140 * u)],
+        power=2.6, cap=0.018 * u)
+    for fy in (-0.098, -0.033, 0.033, 0.098):
+        y0 = py + sy * fy * u
+        f = jointed_chain(P, [
+            (px + 0.006 * u, y0, pz - 0.26 * u),
+            (px + 0.012 * u, y0, pz - 0.44 * u),
+            (px + 0.010 * u, y0, pz - 0.58 * u),
+            (px + 0.002 * u, y0, pz - 0.68 * u)],
+            [0.033 * u, 0.030 * u, 0.026 * u, 0.021 * u],
+            crease=0.004 * u, crease_w=0.018 * u)
+        d = blend(d, f, 0.006 * u)
+    th = jointed_chain(P, [
+        (px + 0.010 * u, py - sy * 0.120 * u, pz - 0.10 * u),
+        (px + 0.080 * u, py - sy * 0.165 * u, pz - 0.18 * u),
+        (px + 0.095 * u, py - sy * 0.175 * u, pz - 0.30 * u)],
+        [0.040 * u, 0.034 * u, 0.027 * u], crease=0.004 * u, crease_w=0.018 * u)
+    return blend(d, th, 0.007 * u)
+
+
 def hands(P):
     out = None
     for sy in (1, -1):
-        h = rig_hand(P, RIG, sy)
+        h = _hand(P, sy)
         out = h if out is None else np.minimum(out, h)
     return out
 
@@ -302,8 +331,8 @@ def jacket(P):
     band = np.maximum(P[:, 2] - (L['neck'][2] + 0.028), (L['hip'][2] - 0.004) - P[:, 2])
     d = shell_offset(torso(P), P, 0.032, region=band, rim=0.006, rim_h=0.005)
     for sy in (1, -1):
-        a = [x for x in _arm(sy, 0.015) if x[3] >= L['wrist'][2] + 0.030]
-        d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 0.0)), 0.010)
+        a = [x for x in _arm(sy, 0.013) if x[3] >= L['wrist'][2] + 0.030]
+        d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 0.0)), 0.002)
     # standing collar: it closes the jacket at the neck and gives the short neck its line
     coll = swept_loft(P, stations=[(0, -0.002, 0.0, L['neck'][2] - 0.030, 0.082, 0.078, 0, 2.3),
                                    (1, -0.002, 0.0, L['neck'][2] + 0.030, 0.079, 0.075, 0, 2.3),
