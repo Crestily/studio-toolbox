@@ -422,8 +422,12 @@ if os.environ.get('EXPORT'):
     _dir = os.path.join(ROOT, 'exports'); os.makedirs(_dir, exist_ok=True)
     _p = os.path.join(_dir, os.environ.get('EXPORT_NAME', 'twr1_mesh.npz'))
     _arr = {}
-    for _k, (_v, _f) in MESHES.items():
+    for _k, (_v, _f) in MESHES.items():          # merged, for rendering
         _arr[_k + '_V'] = np.asarray(_v, np.float32); _arr[_k + '_F'] = np.asarray(_f, np.int32)
+    for _k, _pieces in G.items():                # per piece, because a merged group is not one closed solid
+        for _i, (_v, _f) in enumerate(_pieces):
+            _arr['%s%d_V' % (_k, _i)] = np.asarray(_v, np.float32)
+            _arr['%s%d_F' % (_k, _i)] = np.asarray(_f, np.int32)
     np.savez_compressed(_p, **_arr)
     print('[export] %s  %.2f MB  groups %s  tris %d' % (_p, os.path.getsize(_p) / 1e6, sorted(MESHES),
           sum(len(_f) for _v, _f in MESHES.values())), flush=True)

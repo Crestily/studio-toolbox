@@ -341,3 +341,23 @@ boolean.
 the render timeout - `bool1.cut_plane` on the same 240 000-triangle solid costs a second boolean's worth of memory and
 time. It is queued behind the export: the section should be cut from the exported mesh in a separate step, not inside the
 scene build.
+
+### twr pass 16 - the export carries per-piece meshes, and the section is a clip
+
+**The export now carries both.** `exports/twr1_mesh.npz` (7.04 MB) holds the merged groups for rendering (stone_V/F,
+slab_V/F, frame_V/F) and every piece separately as `<group><i>_V/_F`. The per-piece arrays matter because a merged group
+is not one closed solid: `bool1.check` refuses the merged stone with 400 open boundary edges, and it is right to - the
+roof deck is a fan disc, which is a sheet, not a solid. The envelope alone is `stone0_V/stone0_F` and it is closed.
+
+**The section, cut as a clip rather than a boolean.** At z=33 the envelope clipped below the plane keeps 62 798 of its
+240 186 triangles in 4.4 s and no memory worth reporting, against `bool1.cut_plane` on the same solid which did not
+finish inside a 115 s timeout. The picture shows the rounded square in plan with the drum above it rotated 36 degrees,
+which is the twist reading in section. It does NOT yet show the recess: the clip leaves an open shell, so the section has
+no filled cap and the 0.60 m reveal is a small notch against a dark inner face. A section drawing needs the plane
+intersection as a closed 2D polygon with the reveal dimensioned, which is the next step and is a drawing job, not a
+boolean job.
+
+**Rules added to the toolbox list:**
+- A prism needs its in-plane frame stated (`up=`), or the opening is rotated against whatever tangent you placed it with.
+- Never cut a boolean inside a scene build: cut once, export, render from the file. The scene builds in 140 MB; the
+  subtraction peaks at 1.4 GB on a 240 000-triangle solid.
