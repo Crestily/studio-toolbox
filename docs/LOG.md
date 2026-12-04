@@ -10,6 +10,7 @@ re-derive.
 - Known unsolved: hood mottling speckle (not dust). Suspect m.wave normal wobble or trace_term noise.
 - Render recipe: python3 car_scene.py W H out.png 1 K (pass K), then without K to combine; CAM env json {"pos","target","fov"}. Side cam: pos(-0.1,-8,0.95) target(-0.1,0,0.62) fov 23.3. Front34: pos(5,-5,1.4) target(-0.1,0,0.58) fov 29. Front: pos(8.5,-1.2,0.75) target(0,0,0.55) fov 20.
 - Progress reports sent: 2:17 (r1-r3), 2:28 (r4-r7)
+- House rule 3: A VALIDATOR THAT SCORES AN INVALID MESH IS MANUFACTURING EVIDENCE. Scoring a mesh whose closure, fold-back or self-intersection precondition failed is the same fault as an instrument that does not fail when the thing it measures is absent. Refuse the numbers and say the precondition failed; never report them with a caveat.
 
 ## 22:55 - REAL originals restored (no more reimplementation)
 - Dropped the parent's two recovery bundles in: 48 source files at their original paths, plus the
@@ -2410,6 +2411,7 @@ quoted only when it survives a second cell size.
 Fold-backs and self-intersection are untouched by this: both count something topological, which the mesh either does or does not do, and
 neither depends on resolution. That is why they belong on the verdict line and an angle does not.
 
+<<<<<<< HEAD
 ## inherit1: a sheet that inherits its surface, and why the third element of the row law is not a lift (agent: eagle exam)
 
 **The third element of the row law is not a lift.** A row of ten primaries on a 108 mm hand bone cleared `nest1` only
@@ -2451,3 +2453,23 @@ a blade knows its rank, the renderer draws in rank order, and the boolean is not
 `nest1` also loses a check that could never pass: with `solve=False` the solver never moves a sheet, so `nest_cleared`
 read FAIL on every measured arrangement. It is now `nest_measured` (OK) in that case and says plainly that the number to
 read is `nest_final_check`.
+=======
+## 14:5x - form1 freeform test: the failures bisected (validator refuses to score, by rule 3 above)
+- The freeform test (rail bending in two planes, five changing sections, keel and ridge fading, roll 0-38 deg) does not
+  close: 292 boundary edges, and self-intersection fails with 1,401 crossing pairs, first at the start cap.
+- Bisected, four builds at h=0.006, k=0.01:
+    straight rail, general sections   boundary 538, self-int FAIL 1987
+    half-curved rail, general sections boundary 294, self-int FAIL 1511
+    full rail, circular sections      CLOSED, boundary 0, self-int FAIL 1278
+    full rail, general sections       boundary 178, self-int FAIL 1644
+  Rail curvature is not the cause of the open stitch; a circular section closes on the same rail.
+- Second sweep isolating the section: A no roll w!=h with bumps: open (180). B roll with w==h with bumps: open (450).
+  C roll with w!=h, no bumps (circle scaled by w,h): CLOSED, boundary 0. So the open stitch follows the OUTLINE BEING
+  NON-CIRCULAR (a radius that varies with the section angle), not roll, not w!=h, not rail curvature, not the cap
+  (cap flat and round both fail). That points at the kernel's handling of a callable shape whose radius varies per
+  station: the ring is stitched as if consecutive stations had matching angular parameter, which a bump breaks.
+- Self-intersection fails even in the closed case C, with a plain scaled circle on this rail: 1,693 pairs. That is the
+  test case being infeasible rather than a mesher bug - sections up to 0.10 m wide on a rail whose radius of curvature
+  is near 0.1 m must pass through themselves on the inside of the bend. The freeform test needs a rail whose curvature
+  radius stays above the section half-width, or narrower sections. Recorded so nobody chases a mesher ghost.
+>>>>>>> 70a9a64 (form1 freeform bisected: open stitch follows a non-circular outline, self-intersection is the test case being infeasible; validator-refuses-invalid-mesh added as a house rule)
