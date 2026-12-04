@@ -429,7 +429,9 @@ def build(verbose=True):
     print('  radial mass: %d of %d shells hold 80%% of the length; median radius %.2f m, p90 %.2f m' % (
         int(np.searchsorted(_cum, 0.80)) + 1, len(_f),
         float(np.interp(0.5, _cum, _bins[:-1])), float(np.interp(0.9, _cum, _bins[:-1]))))
+    _STATE['net'] = None
     net = B.Network(np.vstack(P), np.concatenate(par), np.concatenate(sysname), np.concatenate(lat))
+    _STATE['net'] = net
     net.contract()
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
 

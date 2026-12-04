@@ -683,3 +683,20 @@ UP-BIAS AS A RATE: `up_bias_tip` and `bias_span` make the bias grow from the bra
 up 0.10 with tip 0.45 over a 6 m span, the tip elevation measured from its own socket moves from p10 -2,
 median 22, p90 57 to p10 -1, median 27, p90 61, and the top slabs fill slightly (12:0.123 to 0.131, 13:0.090 to
 0.098). A real effect and a small one at this scale, so the span or the crown's path length is the next lever.
+
+## The beads: the taper is clean, and the first swell measure was contaminated
+
+STEM RADIUS ALONG ITS OWN PATH, 74 nodes, 10.49 m of arc, sampled by height: 0.682 at z 0.6, 0.659 at 1.0, 0.631
+at 1.4, 0.606 at 2.0, 0.565 at 2.9, 0.522 at 4.0, 0.488 at 5.0, 0.455 at 6.0, 0.423 at 6.9, 0.393 at 8.0, 0.364
+at 8.9, 0.348 at 9.5. LOCAL MAXIMA: 0. A monotonic taper has none, and this one has none, so the beads are not
+radius steps between branches.
+
+THE SWELL MEASURE WAS CONTAMINATED. Each collar component's maximum radius from the trunk axis, compared with the
+stem radius at that height: 13%, 13%, 5%, 13%, 23%, 11% on the six stem collars and 9-10% on the seven root
+collars. But the same measurement at fillet 0.5 and h_rel 1.4 - a much smaller blend - returns the IDENTICAL
+percentages (13 13 5 13 23 11 9 9 10 9 9 9 9), which proves the metric is measuring the departing branch's tube
+rather than the swelling. A collar component spans both tubes by construction, so its max radius from the axis is
+the branch's reach, not the bead.
+
+The bead has to be measured on the surface instead: the radial distance of the stem mesh from the ideal monotone
+taper at each height, and its local maxima. That is the next measurement.
