@@ -107,3 +107,36 @@ Two attempts, and they disagree, so no height goes on a sheet this pass:
 The instrument is the problem, not the rail: the designed crown is centre + R*sqrt(1-tz^2) = 0.875 + 0.02465 = 0.8997,
 which the first method finds and the second does not. Next pass measures the crown through `surf1.sweep`'s section
 index rather than by azimuth windows, then quotes it.
+
+## Scale bar: fixed, and checked back out of the file
+
+The first section sheet printed 362 px/m and was delivered at a different size, so a reader measuring it got 273 px/m:
+32 per cent out. Two changes, both in `scripts/stair_section.py`:
+
+- the sheet is now drawn at 1200x840 (about 1 MP), so it is delivered 1:1 instead of being resampled on the way;
+- `check_bar()` reopens the PNG that was just written, measures the drawn bar in its pixels, and raises if it disagrees
+  with the printed scale. Current line: "scale bar measured back: 47 px drawn, 47 px expected in a 1200x840 file".
+  The write fails if that check fails, so a scale bar nobody verified cannot leave the script again.
+
+## Post tops: are posts 8 and 9 inside the rail?
+
+`bool1.inside` against the rail solid, top ring of each post (33 vertices, fine mesh):
+
+    post   top ring inside the rail   z_top     rail centre z   along the post axis, rail spans
+     7     26/33  (79%)               2.3865    2.3984          2.3765 .. 2.4065
+     8     27/33  (82%)               2.5765    2.5884          2.5665 .. 2.5965
+     9     27/33  (82%)               2.7665    2.7784          2.7565 .. 2.7865
+
+So each post top is 10 mm above the rail's underside and 20 mm below its top: the post ends INSIDE the rail, but not
+all of it - 82 per cent of the top ring is inside and 18 per cent is outside, the crescent on the inner side, because
+the post is centred at r = 1.175 which is the rail's inner generator. That is the honest reading: the posts meet the
+rail, they do not disappear into it, and no union is claimed, so the visible sliver stays visible.
+
+The first junction sheet was misleading for a different reason: with bare posts and no treads, the free end you see is
+each post's BOTTOM cap, so a post reads as ending in mid-air. The sheet now includes the two treads and colours the
+components, and the camera looks slightly up with world +z still up in the picture (`camera_below`), so the treads sit
+under the rail instead of over it.
+
+Frame limit on this box: two posts are 1.09 m apart and 0.89 m tall, so at 1 MP the post is 22 px across. A tighter
+junction frame at higher pixel density was attempted and the rasteriser was killed at cell 900, 1100, 1200 and 1400
+with the rail cropped to the junction, so 22 px is what this box gives at a delivered 1:1 size.

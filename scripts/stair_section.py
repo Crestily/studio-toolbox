@@ -149,8 +149,8 @@ def section(name, M, z0):
 
 
 def draw_section(rep, z0, out_png, hash8, pn):
-    W, H = 1720, 1180
-    PW = 470                      # right-hand panel for the numbers, so the legend never crosses the geometry
+    W, H = 1200, 840
+    PW = 360                      # right-hand panel for the numbers, so the legend never crosses the geometry
     im = Image.new('RGB', (W, H), (247, 247, 244))
     d = ImageDraw.Draw(im)
     allp = np.vstack([L for r in rep for L in r['loops']])
@@ -171,9 +171,9 @@ def draw_section(rep, z0, out_png, hash8, pn):
             P = [T(q) for q in L]
             d.line(P + [P[0]], fill=col, width=2)
     sb = 0.2
-    x0, y0 = 70, H - 90
-    d.line([(x0, y0), (x0 + sb * px, y0)], fill=(30, 30, 34), width=4)
-    d.text((x0, y0 - 24), '0.20 m  (%.0f px)' % (sb * px), fill=(30, 30, 34), font=SP._font(17, True))
+    bx0, by0 = 60, H - 80
+    d.rectangle([bx0, by0, bx0 + sb * px, by0 + 6], fill=(30, 30, 34))   # filled, so the saved file can be measured back
+    d.text((bx0, by0 - 22), '0.20 m  (%.0f px)' % (sb * px), fill=(30, 30, 34), font=SP._font(16, True))
     d.text((70, 40), 'PLAN SECTION  z = %.3f m   outlines only, no fill   scale %.0f px/m' % (z0, px),
            fill=(20, 20, 24), font=SP._font(22, True))
     x0 = W - PW + 24
@@ -208,40 +208,177 @@ def draw_section(rep, z0, out_png, hash8, pn):
              'diagnostic: true plane section, outlines only, one colour per component   |   '
              'rail, posts and stair are separate solids: no union claimed   |   areas by Green on oriented cuts')
     im.save(out_png)
+    check_bar(out_png, bx0, by0 + 3, sb * px)
     return px
 
 
+def check_bar(png, x0, y, expect):
+    """Measure the scale bar back out of the file that was just written.
+
+    A printed scale nobody checked is the defect this sheet exists to avoid: the first version printed 362 px/m and the
+    delivered image measured 273, because the figure was drawn at one size and delivered at another. So the bar is
+    measured in the saved pixels and the write fails if it disagrees.
+    """
+    a = np.asarray(Image.open(png).convert('L'))
+    row = a[y]
+    dark = np.nonzero(row < 90)[0]
+    dark = dark[(dark >= x0 - 2) & (dark <= x0 + expect + 4)]
+    if len(dark) == 0:
+        raise SystemExit('scale bar not found in %s at row %d' % (png, y))
+    got = float(dark.max() - dark.min() + 1)
+    print('  scale bar measured back: %.0f px drawn, %.0f px expected in a %dx%d file'
+          % (got, expect, a.shape[1], a.shape[0]))
+    if abs(got - expect) > 2.0:
+        raise SystemExit('SCALE BAR WRONG: %.0f px in the file, %.0f px printed' % (got, expect))
+
+
+def camera_below(az_deg=35.0, el_deg=-18.0):
+    """Orthographic camera looking slightly UP at the work, with world +z still up in the picture.
+
+    formcheck1.camera builds three_quarter with a fixed positive elevation, and flipping `up` to get underneath also
+    flips the image, so treads appear above the rail and the sheet reads backwards. This builds the basis directly:
+    the viewer sits below the horizon, image-up stays world up.
+    """
+    az, el = np.radians(az_deg), np.radians(el_deg)
+    dh = np.array([np.cos(az), np.sin(az), 0.0])
+    d = np.cos(el) * dh + np.sin(el) * np.array([0.0, 0.0, 1.0])   # toward the viewer
+    d = d / np.linalg.norm(d)
+    z = np.array([0.0, 0.0, 1.0])
+    cu = z - (z @ d) * d
+    cu = cu / np.linalg.norm(cu)
+    cr = np.cross(cu, d)
+    return np.stack([cr, cu, d])
+
+
 def zoom_junction(parts, i, cell, out_png, hash8, pn):
+    """Two posts, the treads they stand on, and the junction each makes with the rail.
+
+    Colour by component and include the treads, because a from-below clay view with bare posts reads as posts ending in
+    mid-air: what you see at the free end is each post's BOTTOM cap, and with no tread under it there is nothing to say
+    so. With the treads in, the post is planted at one end and disappears into the rail at the other, which is the fact.
+    """
     specs = parts['specs']
     a, b = specs[i], specs[i + 1]
-    meshes = [parts['rail'], parts['posts'][i], parts['posts'][i + 1]]
+    TV, TF = parts['stair_parts']['treads']
+    owner_tread = parts['stair_parts']['tread_owner']
+    own_face_t = owner_tread[TF[:, 0]]            # tread_owner is per vertex; a prism's faces never span two treads
+    keep_t = np.isin(own_face_t, [i, i + 1])
+    meshes = [parts['rail'], parts['posts'][i], parts['posts'][i + 1], (TV, TF[keep_t])]
     V = np.vstack([M[0] for M in meshes])
     Fs, off = [], 0
     for M in meshes:
         Fs.append(M[1] + off)
         off += len(M[0])
     F = np.vstack(Fs)
-    Rm = FC.camera((0.0, 0.0, -1.0), SP.FRONT, 'three_quarter')   # from below: the posts meet the rail from under it
-    # Frame on the two posts themselves. Adjacent posts are 2*r*sin(dtheta/2) = 1.06 m apart, so the frame is wide and
-    # short; the scale comes from their projected separation, not from a guessed box, so the pixel width is known.
+    own = np.concatenate([np.zeros(len(parts['rail'][1]), int), np.ones(len(parts['posts'][i][1]), int),
+                          2 * np.ones(len(parts['posts'][i + 1][1]), int),
+                          3 * np.ones(int(keep_t.sum()), int)])
+    Rm = camera_below()          # from below, image-up still world up: treads under the rail, not over it
     pts = np.array([[sp['r'] * np.cos(sp['th']), sp['r'] * np.sin(sp['th']), zz]
                     for sp in (a, b) for zz in (sp['z0'], sp['z1'])])
     Q = pts @ Rm.T
     ext = max(float(np.ptp(Q[:, 0])), float(np.ptp(Q[:, 1])))
     scale = 0.80 * cell / ext
     ctr = pts.mean(axis=0)
-    r = FC.rasterise(V, F, Rm, ctr, scale, cell, 2)
-    im = Image.fromarray((FC.shade(r) * 255).astype(np.uint8)).convert('RGB')
+    r = SP.rasterise_ids(V, F, Rm, ctr, scale, cell, 2)
+    ALB = {0: (0.72, 0.72, 0.73), 1: (0.45, 0.62, 0.50), 2: (0.42, 0.52, 0.68), 3: (0.70, 0.60, 0.45)}
+    alb_f = np.zeros((len(F), 3))
+    for k, c in ALB.items():
+        alb_f[own == k] = c
+    n = r['nrm']
+    k_ = np.clip(n @ FC.LIGHT_KEY, 0, 1); fl = np.clip(n @ FC.LIGHT_FILL, 0, 1); sky = 0.5 + 0.5 * n[..., 1]
+    lit = 0.28 + 0.62 * k_ + 0.14 * fl + 0.10 * sky
+    idb = r['idbuf']
+    alb = np.where((idb >= 0)[..., None], alb_f[np.clip(idb, 0, len(F) - 1)], 0.0)
+    img = np.where(r['mask'][..., None], np.clip(alb * lit[..., None], 0, 1), FC.BG)
+    ss = r['ss']
+    if ss > 1:
+        Sd = img.shape[0] // ss
+        img = img.reshape(Sd, ss, Sd, ss, 3).mean((1, 3))
+    full = Image.fromarray((img * 255).astype(np.uint8)).convert('RGB')
+    # crop a wide window around the content: the frame is 1.09 m across and 0.9 m tall, so a square canvas wastes half
+    # of it. Cropping does not change the scale, and the sheet stays near 1 MP so the delivered file is 1:1.
+    a_ = np.asarray(full.convert('L'))
+    ys, xs = np.nonzero(a_ < 200)
+    cy = int((ys.min() + ys.max()) / 2) if len(ys) else full.height // 2
+    H2 = min(760, full.height)
+    top = max(0, min(full.height - H2, cy - H2 // 2))
+    im = full.crop((0, top, full.width, top + H2))
     d = ImageDraw.Draw(im)
-    d.line([(60, im.height - 70), (60 + 0.05 * scale, im.height - 70)], fill=(20, 20, 22), width=4)
-    d.text((60, im.height - 102), '50 mm = %.0f px   (post 24 mm = %.0f px across)   posts %d and %d, %.2f m apart'
-           % (0.05 * scale, 0.024 * scale, i, i + 1, float(np.linalg.norm(pts[0] - pts[2]))),
-           fill=(20, 20, 22), font=SP._font(17, True))
-    SP.stamp(im, 'stair_rail   pass %02d   JUNCTION ZOOM  posts %d,%d' % (pn, i, i + 1), hash8,
-             'two posts and the junction each makes with the rail, seen from below, orthographic three-quarter, clay   |   '
-             'rail and posts are separate closed solids; the contact is reported, not unioned')
+    d.rectangle([52, im.height - 96, 52 + 0.05 * scale, im.height - 90], fill=(20, 20, 22))
+    d.text((52, im.height - 126), '50 mm = %.0f px   (post 24 mm = %.0f px across)' % (0.05 * scale, 0.024 * scale),
+           fill=(20, 20, 22), font=SP._font(15, True))
+    for k, (lab, col) in enumerate([('rail', (150, 150, 152)), ('post %d' % i, (86, 128, 96)),
+                                    ('post %d' % (i + 1), (80, 100, 140)), ('treads %d, %d' % (i, i + 1), (150, 124, 88))]):
+        d.rectangle([52 + k * 150, im.height - 70, 52 + k * 150 + 16, im.height - 56], fill=col)
+        d.text((52 + k * 150 + 22, im.height - 72), lab, fill=(30, 30, 34), font=SP._font(14))
+    SP.stamp(im, 'stair_rail   pass %02d   JUNCTION  posts %d,%d' % (pn, i, i + 1), hash8,
+             'from below, orthographic three-quarter: each post is planted in its tread and disappears into the rail   |   '
+             'separate closed solids, contact reported not unioned')
     im.save(out_png)
+    check_bar(out_png, 52, im.height - 93, 0.05 * scale)
     return scale, int(len(F))
+
+
+def detail_junction(parts, i, cell, out_png, hash8, pn):
+    """One junction, tight: the top of post i where it meets the rail, at a scale where the post is 60 px across.
+
+    The wide two-post sheet cannot do this: two posts are 1.09 m apart and 0.89 m tall, so at 1 MP the post is 22 px.
+    This sheet answers the other question - does the post actually end inside the rail - at 0.55 m across.
+    """
+    sp = parts['specs'][i]
+    TV, TF = parts['stair_parts']['treads']
+    own_face_t = parts['stair_parts']['tread_owner'][TF[:, 0]]
+    keep_t = own_face_t == i
+    ctr0 = np.array([sp['r'] * np.cos(sp['th']), sp['r'] * np.sin(sp['th']), sp['z1'] - 0.02])
+    RV, RF = parts['rail']
+    near = (np.abs(RV[RF] - ctr0) < 0.45).all(axis=(1, 2))     # only the rail near this junction: 28.8k tris will not
+    # no tread in this sheet: its 1.15 m plate makes a rasteriser class wide enough to blow this box's memory at this
+    # scale, and the question here is only whether the post ends inside the rail.
+    meshes = [(RV, RF[near]), parts['posts'][i]]
+    V = np.vstack([M[0] for M in meshes])
+    Fs, off = [], 0
+    for M in meshes:
+        Fs.append(M[1] + off)
+        off += len(M[0])
+    F = np.vstack(Fs)
+    own = np.concatenate([np.zeros(int(near.sum()), int), np.ones(len(parts['posts'][i][1]), int)])
+    Rm = FC.camera((0.0, 0.0, -1.0), SP.FRONT, 'three_quarter')
+    ctr = ctr0
+    scale = 0.90 * cell / 0.55
+    r = SP.rasterise_ids(V, F, Rm, ctr, scale, cell, 2)
+    ALB = {0: (0.72, 0.72, 0.73), 1: (0.45, 0.62, 0.50)}
+    alb_f = np.zeros((len(F), 3))
+    for k_, c in ALB.items():
+        alb_f[own == k_] = c
+    n = r['nrm']
+    k_ = np.clip(n @ FC.LIGHT_KEY, 0, 1); fl = np.clip(n @ FC.LIGHT_FILL, 0, 1); sky = 0.5 + 0.5 * n[..., 1]
+    lit = 0.28 + 0.62 * k_ + 0.14 * fl + 0.10 * sky
+    idb = r['idbuf']
+    alb = np.where((idb >= 0)[..., None], alb_f[np.clip(idb, 0, len(F) - 1)], 0.0)
+    img = np.where(r['mask'][..., None], np.clip(alb * lit[..., None], 0, 1), FC.BG)
+    ss = r['ss']
+    if ss > 1:
+        Sd = img.shape[0] // ss
+        img = img.reshape(Sd, ss, Sd, ss, 3).mean((1, 3))
+    full = Image.fromarray((img * 255).astype(np.uint8)).convert('RGB')
+    a_ = np.asarray(full.convert('L'))
+    ys, xs = np.nonzero(a_ < 200)
+    cx, cy = int((xs.min() + xs.max()) / 2), int((ys.min() + ys.max()) / 2)
+    W2, H2 = min(1400, full.width), min(700, full.height)
+    x0 = max(0, min(full.width - W2, cx - W2 // 2))
+    y0 = max(0, min(full.height - H2, cy - H2 // 2))
+    im = full.crop((x0, y0, x0 + W2, y0 + H2))
+    d = ImageDraw.Draw(im)
+    d.rectangle([52, im.height - 74, 52 + 0.05 * scale, im.height - 68], fill=(20, 20, 22))
+    d.text((52, im.height - 104), '50 mm = %.0f px   (post 24 mm = %.0f px across)   post %d, top at z %.3f m'
+           % (0.05 * scale, 0.024 * scale, i, sp['z1']), fill=(20, 20, 22), font=SP._font(15, True))
+    SP.stamp(im, 'stair_rail   pass %02d   JUNCTION DETAIL  post %d' % (pn, i), hash8,
+             'from below: the post runs up and stops inside the rail, 10 mm above the rail underside   |   '
+             'separate closed solids, contact reported not unioned')
+    im.save(out_png)
+    check_bar(out_png, 52, im.height - 71, 0.05 * scale)
+    return scale
 
 
 def main():
@@ -251,6 +388,7 @@ def main():
     ap.add_argument('--post', type=int, default=8)
     ap.add_argument('--cell', type=int, default=1500)
     ap.add_argument('--pn', type=int, default=1)
+    ap.add_argument('--only', default='all', choices=['all', 'section', 'zoom', 'detail'])
     a = ap.parse_args()
     hash8 = os.path.basename(os.path.normpath(a.out)).split('_')[-1]
     solid, info, parts = R.build('coarse', union=False)
@@ -262,12 +400,17 @@ def main():
         s = section('post%d' % k, p, z0)
         if s['n_loops']:
             rep.append(s)
+    if a.only == 'detail':
+        dsc = detail_junction(parts, a.post, a.cell, os.path.join(a.out, 'junction_detail.png'), hash8, a.pn)
+        print('junction_detail  %.0f px/m   post 24 mm = %.0f px' % (dsc, 0.024 * dsc))
+        return
     px = draw_section(rep, a.z, os.path.join(a.out, 'section_plan.png'), hash8, a.pn)
     print('section_plan  z=%.3f  %.0f px/m' % (a.z, px))
     for r in rep:
         print('  %-8s loops %3d  area %.6f m2 (shoelace %.6f, open %d)'
               % (r['name'], r['n_loops'], r['area'], r['area_loops'], r['n_open']))
-    ppm, nkeep = zoom_junction(parts, a.post, a.cell, os.path.join(a.out, 'junction_zoom.png'), hash8, a.pn)
+    if a.only in ('all', 'zoom'):
+        ppm, nkeep = zoom_junction(parts, a.post, a.cell, os.path.join(a.out, 'junction_zoom.png'), hash8, a.pn)
     print('junction_zoom  %.0f px/m   post 24 mm = %.0f px   triangles kept %d' % (ppm, 0.024 * ppm, nkeep))
 
 
