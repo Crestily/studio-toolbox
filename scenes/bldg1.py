@@ -17,7 +17,7 @@ lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.3
 STEP = 0.38          # vertex step; the render spacing sits just over it so the discs meet
 MOD = 3.20           # fin spacing: wide enough that the dark glass reads between the fins
 FLOOR = 4.20         # floor to floor
-G = {k: [] for k in ('glass', 'frame', 'band', 'fin', 'diag', 'slab', 'truss', 'col', 'crown', 'mast')}
+G = {k: [] for k in ('glass', 'lobby', 'frame', 'band', 'fin', 'diag', 'slab', 'truss', 'col', 'crown', 'mast')}
 
 
 def add(key, mesh):
@@ -32,8 +32,8 @@ def faces(cx, cy, hx, hy, z0):
             ((cx + hx, cy - hy, z0), (0.0, 2 * hy, 0.0), (1.0, 0.0, 0.0))]
 
 
-def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0.75, sp_out=0.12,
-           glass=True, fins=True, bands=True):
+def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0.70, sp_out=0.06,
+           glass=True, fins=True, bands=True, gkey='glass'):
     """A curtain wall as the reference reads it: dark glass set back, a deep vertical fin at every bay,
     a light spandrel band at every floor, a thin transom on its head, and a slab edge at the top."""
     cx, cy, hx, hy, z0, z1 = v
@@ -44,7 +44,7 @@ def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0
         nu = steps(np.linalg.norm(u), mod)
         nv = steps(h, floor)
         if glass:
-            add('glass', sheet(o - n * inset, u, up, STEP))
+            add(gkey, sheet(o - n * inset, u, up, STEP))
         if bands:
             for j in range(1, nv):
                 a = o + n * sp_out + up * (j / nv) - np.array([0.0, 0.0, spandrel * 0.5])
@@ -98,6 +98,7 @@ def crown(cx, cy, hx, hy, z0, z1, bays=3, tiers=2, bar=0.34, mast_h=0.0, masts=2
         o = np.asarray(o, float); u = np.asarray(u, float); n = np.asarray(n, float)
         add('crown', lattice_bars(o, u, up, bays, tiers, bar, n, STEP))
         add('crown', ribbons([np.stack([o, o + u])], 0.55, (0.0, 0.0, 1.0), STEP))
+    add('mast', box_mesh((cx, cy, 0.5 * (z0 + z1)), (hx * 0.80, hy * 0.80, 0.5 * (z1 - z0) - 0.6), STEP, faces='x-,x+,y-,y+'))
     for sx in (-1, 1):
         for sy in (-1, 1):
             p = np.array([cx + sx * hx, cy + sy * hy, z0])
@@ -151,7 +152,9 @@ def tray(cx, cy, hx, hy, z, t=0.7, rail=1.1):
 
 # ------------------------------------------------------------------ the numbers
 # podium: a colonnade over a glazed lobby, a slim roof plate, and a heavy entrance portal
-facade((2.0, 0.0, 27.0, 18.0, 0.0, 22.0), mod=4.2, floor=11.0, fin=0.22, fin_w=0.18, spandrel=1.1, sp_out=0.1)
+facade((2.0, 0.0, 27.0, 18.0, 0.0, 22.0), mod=4.2, floor=11.0, fin=0.22, fin_w=0.18, spandrel=1.1, sp_out=0.1, gkey='lobby')
+for zl in (7.0, 14.0):
+    add('slab', box_mesh((2.0, 0.0, zl), (25.0, 16.5, 0.35), STEP, faces='z+'))
 add('slab', box_mesh((2.0, 0.0, 22.6), (30.0, 21.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
 colonnade([(x, -22.0) for x in np.arange(-25.0, 30.0, 7.5)], 0.0, 22.2, r=0.85)
 colonnade([(-28.0, y) for y in np.arange(-14.0, 15.0, 7.5)], 0.0, 22.2, r=0.85)
@@ -167,9 +170,9 @@ A = [(12.0, 2.0, 11.5, 9.5, 24.0, 64.0),
      (10.0, -3.0, 9.5, 8.0, 92.0, 116.0),
      (14.0, 2.0, 8.5, 7.5, 116.0, 138.0)]
 diagrid(A[0])
-facade(A[1], fin=0.75)
-facade(A[2], fin=0.55)
-facade(A[3], fin=0.90)
+facade(A[1], fin=0.95)
+facade(A[2], fin=0.75)
+facade(A[3], fin=1.05)
 tray(16.0, 2.0, 12.0, 10.5, 63.2, t=0.8)
 tray(10.0, -3.0, 11.0, 9.5, 91.2, t=0.8)
 tray(14.0, 2.0, 10.0, 8.8, 115.2, t=0.8)
@@ -188,9 +191,9 @@ crown(14.0, 2.0, 4.5, 4.0, 148.0, 156.0, bays=2, tiers=1, bar=0.24, mast_h=12.0,
 B = [(-44.0, -10.0, 8.0, 7.0, 24.0, 78.0),
      (-47.0, -10.0, 7.0, 6.5, 78.0, 102.0),
      (-45.0, -10.0, 5.5, 5.5, 102.0, 118.0)]
-facade(B[0], fin=0.55)
-facade(B[1], fin=0.75)
-facade(B[2], fin=0.50)
+facade(B[0], fin=0.70)
+facade(B[1], fin=0.90)
+facade(B[2], fin=0.65)
 tray(-47.0, -10.0, 8.6, 8.0, 77.2, t=0.8)
 tray(-45.0, -10.0, 7.2, 6.8, 101.2, t=0.8)
 for pv in [(-52.5, -10.0, 5.0, 5.0, 90.0, 100.0)]:
@@ -214,22 +217,22 @@ BBOX = ((-75.0, -55.0, -1.0), (65.0, 45.0, 180.0))
 scene = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 scene_form = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 
-COLORS = {'glass': (0.26, 0.34, 0.44), 'frame': (0.15, 0.17, 0.20), 'band': (0.87, 0.86, 0.83),
+COLORS = {'glass': (0.26, 0.34, 0.44), 'lobby': (0.62, 0.66, 0.70), 'frame': (0.15, 0.17, 0.20), 'band': (0.87, 0.86, 0.83),
           'fin': (0.52, 0.54, 0.58), 'diag': (0.84, 0.85, 0.87), 'slab': (0.86, 0.85, 0.82),
           'truss': (0.76, 0.77, 0.79), 'col': (0.88, 0.87, 0.84), 'crown': (0.56, 0.58, 0.62),
           'mast': (0.24, 0.25, 0.27)}
 MATERIALS = {'glass': dict(alpha=1.0, spec=0.85, rough=0.06, refl=0.55, fres=3.0),
              'matte': dict(alpha=1.0, spec=0.10, rough=0.62),
              'metal': dict(alpha=1.0, spec=0.45, rough=0.30, refl=0.12)}
-MATERIALS_OF = {'glass': 'glass', 'frame': 'metal', 'band': 'matte', 'fin': 'matte', 'diag': 'metal',
+MATERIALS_OF = {'lobby': 'glass', 'glass': 'glass', 'frame': 'metal', 'band': 'matte', 'fin': 'matte', 'diag': 'metal',
                 'slab': 'matte', 'truss': 'metal', 'col': 'matte', 'crown': 'metal', 'mast': 'metal'}
 DEFAULT_COLOR = (0.72, 0.72, 0.74)
 SPACING = {k: 0.45 for k in G}
 VIEWS = {'three4': dict(pos=(-300.0, 268.0, 26.0), target=(0.0, 0.0, 84.0), fov=26),
          'front': dict(pos=(0.0, -440.0, 60.0), target=(0.0, 0.0, 84.0), fov=26),
          'side': dict(pos=(-440.0, 0.0, 60.0), target=(0.0, 0.0, 84.0), fov=26)}
-LIGHT = (-0.52, 0.50, 0.78)
-CLAY_KW = {'wrap': 0.55, 'ambient': 0.50, 'key': 0.74, 'fill': 0.16, 'fill_dir': (0.70, -0.40, 0.20),
-           'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.34, 'ao_scale': 1.4,
+LIGHT = (-0.45, 0.55, 0.72)
+CLAY_KW = {'wrap': 0.55, 'ambient': 0.42, 'key': 0.80, 'fill': 0.16, 'fill_dir': (0.70, -0.40, 0.20),
+           'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
            'ao_radius': 6.0, 'rim': 0.14, 'smooth': 1.6, 'ink': 0.0,
            'bg': (0.93, 0.94, 0.96), 'bg_bottom': (0.88, 0.89, 0.91)}

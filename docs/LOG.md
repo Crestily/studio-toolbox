@@ -1355,3 +1355,12 @@ brim. Skybridges deepened to 7.0 and 6.4 m. Crown cages thinned to 0.24-0.26 bar
 beam, so sky reads through them. Podium lowered to 22 m with slimmer columns at 7.5 m centres.
 Still open: the projecting boxes read a little thin, the crown is still dense at this scale, the lobby behind
 the colonnade is dark, and the facade grid is closer to punched windows than to the reference's fin rhythm.
+
+## pass 4 (12:32 PST): deeper fins, solid crown cores, lit lobby, stronger tonal range
+Fins deepened (0.65-1.05 m) with the spandrel pulled back to 0.06 m proud, so the verticals dominate the
+facade and it stops reading as punched windows. Each crown cage now wraps a solid dark core at 0.8 of its
+footprint, so the cage reads as a lattice screen round a mass instead of a hollow box. The podium glazing is
+its own lighter group with two floor plates behind it, so the base reads lit and deep behind the colonnade.
+Shading: ambient 0.42, key 0.80, ao 0.50 at a 2.6 m scale, light from the camera side.
+Still open: massing is less dramatic than the reference, the facade still reads a little even, material
+separation is one grey family, and the projecting boxes want more depth and a visible floor line inside them.
