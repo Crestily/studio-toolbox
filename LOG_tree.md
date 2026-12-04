@@ -1218,3 +1218,13 @@ taper overwritten by apply_profile).
   MESH CHECK: 5 kind groups, 997 branches, 66350 verts 129488 tris, every group non-empty: True
   STAGE ASSERTION: radii at the mesh ba6f1e16, last stage to write radii "bumps"  PASS
 The mesh check's group count is kinds, not branches; it says what it verified and no more.
+
+## The gap on the left is coverage at the tips, not at the trunk
+
+TIP AZIMUTH, 30 deg sectors, share of tips / share of tip length (even = 0.083):
+  -180:0.025  -150:0.102  -120:0.023  -90:0.026  -60:0.155  -30:0.197  0:0.050  30:0.121  60:0.026
+  90:0.115  120:0.055  150:0.103     max/min count ratio 8.52
+TRUNK DEPARTURE AZIMUTHS, 21 laterals: -150 -117 -109 -89 -81 -51 -47 -45 -24 -11 -4 9 17 40 67 69 74
+  103 105 131 174; sectors -180:0 -150:1 -120:2 -90:2 -60:3 -30:3 0:2 30:1 60:3 90:2 120:1 150:1, even = 1.8.
+So the departures from the trunk are spread and the tips are not: the clumping happens after departure, in the
+attraction and competition stage, and the gap in the picture is coverage rather than density.
