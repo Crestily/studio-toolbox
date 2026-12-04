@@ -1,4 +1,4 @@
-# Universal Form Authoring: design (nothing built yet, interface pending with the surface kernel)
+# Universal Form Authoring: design (form1.py not yet written; next run starts at test 2 below)
 
 Rule: no object-specific tools. The toolbox is the product, objects are exams. Judge every shape with `scripts/formcheck.py`
 (six clay views, sections, creases, folds) before calling it done.
@@ -34,6 +34,16 @@ Finding: phase-aware blending of modes does NOT create a rotation out of two sha
 explicit number on the key (variant C: shape blended in the key's own frame, roll blended as an angle, mode k turned by k x roll).
 So the design is: key = shape modes + roll; modes blend linearly in the key frame (a keel on one key and none on the next FADES, it does not
 step); roll blends as an angle. Open: whether the kernel's own interpolation can take a per-key roll (question with the kernel agent).
+
+## The general finding (not specific to keels)
+
+A blend can only cross-fade between features that are the same feature. Two features that differ by a rotation are not one feature moved,
+they are two features, and no interpolation scheme can tell a rotation from a change of shape. Anything that is a rotation must be carried
+as its own declared number. Phase-aware blending of modes was tried (row B) and does not rescue it. Same lesson as a tree level inferred
+from depth, or a silent sampling default: a value nobody declared, trusted downstream. Do not try phase-aware blending again for this; if it
+is tried, run `python3 scripts/blend_roll_test.py` first and beat row C.
+Layer boundary: if the kernel's keys carry a roll, use it; if not, the roll lives in `core/form1.py` and the kernel stays dumb. The layer is the
+same shape either way.
 
 ## Face targets, with their derivations (so nobody inherits a number from nowhere)
 
