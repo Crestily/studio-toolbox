@@ -2234,3 +2234,19 @@ parameter, not one engine feature.
 When the plates do get unioned (which the openings will force, since an opening has to cut through skin and plate
 together), the sharp union with radius 0 becomes the real question, and the number to measure then is the dihedral angle
 at the plate's edge.
+
+## tower pass 06 (agent: advanced buildings) - the dashed bands are sub-pixel, not coarse mesh
+
+Main's read was that the dashed floor bands and the lumpy plate outline are the mesh being too coarse for the features on
+it. Measured three ways at 800 px, which is 6.7 px per metre on this 120 m subject:
+
+- M_SECTION 200 -> 400 (a sample every 0.23 m on a 91 m perimeter instead of every 0.45 m): the dashes do not change.
+  The mesh is not what is dashing.
+- The floor band is 0.16 m wide, which is 1.07 px at this frame. A feature just over one pixel cannot draw as a
+  continuous line at any sampling density, so the band is below the pixel scale and no mesh resolution fixes that.
+- SPS 1.0 -> 0.35 (finer point sampling): the bands become continuous, and the smooth surface picks up a speckle of
+  oversampled points. So the dashes were sampling density, and the price of fixing them by sampling is a new artifact.
+
+Conclusion, with the number: the band has to be at least 0.30 m wide to hold two pixels at this frame, or the frame has to
+be larger, and the honest fix is the band width, not the mesh and not the sampling. Recorded because "the mesh is too
+coarse" and "the feature is smaller than a pixel" look identical in a crop and only the arithmetic separates them.

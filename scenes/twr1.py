@@ -48,7 +48,8 @@ R_KEYS = tuple(sorted([(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for 
                       + [(0.0, R_TERRACE[0] / H * 1.01), (1.0, R_ROOF / H)]))
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
              (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
-M_SECTION = 200                   # section samples
+M_SECTION = 400                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
+                                  # band's outline dithers: this is a mesh resolution choice, not a render setting
 N_RAIL = 300                      # rail samples
 
 
