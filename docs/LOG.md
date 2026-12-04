@@ -1396,3 +1396,8 @@ The score is 0.7 under pass 15 and I kept the change anyway: the band measuremen
   in the middle, which is the next correction.
 Note: scenes/bool1.py shadows core/bool1.py on the import path when a scene imports bool1; adv1.windows loads the
 core module by file path to avoid the circular import.
+
+## pass 17 (12:58 PST): right stack's upper levels narrowed, left tower out one bay
+_b57_three4.png 64.4 (sil 45.7, edge 79.6, colour 52.9, fine 75.2, layout 77.3), score1 v1.4 #16b355bb.
+Bands 15-19 went from 0.83 0.80 0.79 0.54 0.16 to 0.66 0.64 0.62 0.45 0.16 against the reference's 0.86 0.71 0.54
+0.25 0.25, and the left tower now stands from band 2 like the reference instead of band 3.

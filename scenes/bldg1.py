@@ -315,7 +315,7 @@ cage(MAIN, h=17.0)
 for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1), (3, -1), (4, 1)):
     wing(k, side=side)
 # secondary stack: four levels off the same root and the same spine, its own exoskeleton at the base
-SEC = mass('secondary', POD, dx=(SPINE['cx'] - 22.0) - MASSES[POD]['cx'], dy=-8.0,
+SEC = mass('secondary', POD, dx=(SPINE['cx'] - 29.0) - MASSES[POD]['cx'], dy=-8.0,
            wf=0.46, df=0.58, h=48.0, z0=20.0)
 envelope(SEC, diag=True)
 SEC_IDS = [SEC]
@@ -342,10 +342,10 @@ if FUSE:
     body(MAIN_IDS + SEC_IDS + [CON, CON2], k=3.0, h=1.0)
 
 # a right-hand stack: the reference still carries real mass high up on the right, ours fell away
-RIGHT = mass('secondary', POD, dx=18.0, dy=-6.0, wf=0.22, df=0.42, h=62.0, z0=24.0)
+RIGHT = mass('secondary', POD, dx=18.0, dy=-6.0, wf=0.22, df=0.42, h=48.0, z0=24.0)
 envelope(RIGHT, diag=True)
 for k in range(3):
-    RIGHT = level(RIGHT, 'secondary', h=(22.0, 18.0, 14.0)[k], shrink=0.05, toward=0.05)
+    RIGHT = level(RIGHT, 'secondary', h=(16.0, 12.0, 10.0)[k], shrink=0.05, toward=0.05)
     envelope(RIGHT)
     plates(RIGHT)
 cage(RIGHT, h=10.0)
