@@ -1403,3 +1403,8 @@ Layout/repeat/instancing/symmetry/parametric graph. numpy only, imports nothing 
 - `between(a,b,radius)`: matrix fitting a unit rod to a segment (spokes, struts, rods).
 - `Graph(**numbers)`: `derive`, `part(name, build, parent, at, anchor)`, `anchors`, `set(...)`, `mesh()`. Change a number, call mesh(): children follow.
 Gaps: Graph has no automatic dirty-tracking per part (rebuilds all); a child inherits its parent's `at` (so offsets on a parent move children too); no constraint solver (no "keep distance"), only forward attach; no surface-conforming scatter yet.
+
+## pass 7 (12:35 PST): overlapping volumes, fin breaks
+Each volume now starts 3.5 m below the joint above it, so a tower face reads continuous and a cantilever reads
+as a cut out of it instead of a box resting on a plate. A share of the fin bays (18 per cent, seeded per face)
+is left open, so no facade runs its fins the whole way across.

@@ -33,7 +33,7 @@ def faces(cx, cy, hx, hy, z0):
 
 
 def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0.70, sp_out=0.06,
-           glass=True, fins=True, bands=True, gkey='glass', mode='glass', slot=0.9, slot_pitch=4.4):
+           glass=True, fins=True, bands=True, gkey='glass', mode='glass', slot=0.9, slot_pitch=4.4, fin_break=0.18):
     """A curtain wall as the reference reads it: dark glass set back, a deep vertical fin at every bay,
     a light spandrel band at every floor, a thin transom on its head, and a slab edge at the top."""
     cx, cy, hx, hy, z0, z1 = v
@@ -63,7 +63,11 @@ def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0
         if fins and mode != 'stone':
             un = u / np.linalg.norm(u)          # a fin's half-width is a distance, not a share of the face
             half = np.abs(n) * (fin * 0.5) + np.abs(un) * (fin_w * 0.5) + np.array([0.0, 0.0, h * 0.5])
+            rs = np.random.RandomState(int(31 + round(np.linalg.norm(u) * 7 + h)))
+            drop = rs.rand(nu + 1) < fin_break
             for i in range(nu + 1):
+                if drop[i]:
+                    continue
                 c = o + u * (i / nu) + n * (fin * 0.5) + np.array([0.0, 0.0, h * 0.5])
                 add('fin', box_mesh(c, half, STEP, faces='x-,x+,y-,y+'))
         a = o + n * 0.55 + up
@@ -176,10 +180,10 @@ add('slab', box_mesh((2.0, -23.0, 21.4), (26.0, 3.4, 0.35), STEP, faces='z-'))  
 
 # main tower: four slim volumes, each cantilevered off the one below, the lowest wearing the exoskeleton
 A = [(12.0, 2.0, 11.5, 9.5, 24.0, 62.0),
-     (17.0, 3.0, 10.5, 9.0, 62.0, 88.0),
-     (9.0, -5.0, 9.5, 8.0, 88.0, 108.0),
-     (15.0, 1.0, 8.5, 7.5, 108.0, 130.0),
-     (11.0, -2.0, 7.0, 6.0, 130.0, 144.0)]
+     (17.0, 3.0, 10.5, 9.0, 58.5, 88.0),
+     (9.0, -5.0, 9.5, 8.0, 84.5, 108.0),
+     (15.0, 1.0, 8.5, 7.5, 104.5, 130.0),
+     (11.0, -2.0, 7.0, 6.0, 126.5, 144.0)]
 diagrid(A[0])
 facade(A[1], mod=2.6, fin=0.95, spandrel=0.65)
 facade(A[2], mod=3.6, fin=0.75, spandrel=1.05, floor=3.9, mode='stone', slot_pitch=4.6)
@@ -200,8 +204,8 @@ crown(11.0, -2.0, 5.5, 4.8, 144.0, 154.0, bays=3, tiers=2, bar=0.26, mast_h=13.0
 
 # secondary tower
 B = [(-46.0, -8.0, 8.0, 7.5, 24.0, 72.0),
-     (-50.0, -8.0, 6.5, 6.5, 72.0, 96.0),
-     (-44.0, -8.0, 5.5, 5.5, 96.0, 112.0)]
+     (-50.0, -8.0, 6.5, 6.5, 68.5, 96.0),
+     (-44.0, -8.0, 5.5, 5.5, 92.5, 112.0)]
 facade(B[0], mod=3.2, fin=0.70, spandrel=0.9)
 facade(B[1], mod=2.4, fin=0.90, spandrel=0.6, floor=4.5)
 facade(B[2], mod=3.8, fin=0.65, spandrel=0.75)
