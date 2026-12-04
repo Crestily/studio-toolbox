@@ -1268,3 +1268,5 @@ got a `fn` rule kind). core28.fill got clump / min_q (hollow interior, sky gaps)
 splitting into 3 limb bundles, each continuing as a grown sub-tree, 8 short roots; rig('overcast') and frame()
 set light and camera. Gaps: shadows not wired, limbs are hidden under leaves, leaf colour flat dark, leaves
 too uniform in size, trunk still short and a bit uniform in plate size.
+
+## tree5 pass 2 (11:29 PST): thicker taller trunk (3.2 m, radius 0.78 to 0.52), bigger limb bundles (5 cords), brighter leaves with wider size and tint spread (0.8 to 2.5 scale, tint 0.32). Sub-trees thinner (radius 0.23, 5 generations) after thick blunt tips showed. Still: shadows and ground not wired, limbs still thin in the crown.
