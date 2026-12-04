@@ -3,12 +3,12 @@ columns (cx cy cz lu lv lw r0 r1 and every numeric property), functions are nump
 import ast
 import numpy as np
 
-_FUNCS = dict(sin=np.sin, cos=np.cos, tan=np.tan, sqrt=lambda a: np.sqrt(np.maximum(a, 0)), exp=np.exp, log=lambda a: np.log(np.maximum(a, 1e-12)),
+_FUNCS = dict(interp=lambda x, xs, ys: np.interp(x, xs, ys), sin=np.sin, cos=np.cos, tan=np.tan, sqrt=lambda a: np.sqrt(np.maximum(a, 0)), exp=np.exp, log=lambda a: np.log(np.maximum(a, 1e-12)),
               abs=np.abs, minimum=np.minimum, maximum=np.maximum, clip=np.clip, where=np.where, floor=np.floor, ceil=np.ceil,
               pow=np.power, pi=np.pi, min=np.minimum, max=np.maximum, round=np.round,
               pick=lambda i, *v: np.array(v, float)[np.clip(np.asarray(i).astype(int), 0, len(v) - 1)],
               smooth=lambda a, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((a - lo) / np.maximum(hi - lo, 1e-12), 0, 1)))
-_OK = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Compare, ast.BoolOp, ast.IfExp, ast.Call, ast.Name, ast.Load, ast.Constant,
+_OK = (ast.List, ast.Tuple, ast.Expression, ast.BinOp, ast.UnaryOp, ast.Compare, ast.BoolOp, ast.IfExp, ast.Call, ast.Name, ast.Load, ast.Constant,
        ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.USub, ast.UAdd, ast.Not, ast.And, ast.Or, ast.Lt, ast.Gt, ast.LtE,
        ast.GtE, ast.Eq, ast.NotEq, ast.BitAnd, ast.BitOr, ast.FloorDiv, ast.Tuple)
 _CACHE = {}

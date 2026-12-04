@@ -96,3 +96,10 @@ Files: engine/renders/tree_v3_full_front_clay_63eec17b.png, tree_v3_full_three4_
 ## Capability 16 (13:29 PST): derived side count
 Program keys `facet` (target facet width) and `max_sides`: rod sides = ceil(2 pi r / facet), min 5, bucketed per batch. Sweep op also accepts `facet`, `max_sides` (used by the mesh sweep adapter, not by fuse). Limbs went from 5 sides to up to 24 and now read round. The fused trunk is a marching-cubes surface at h=0.08, not a 16-sided sweep, so it never had facets; the 16 only applies if a sweep is drawn unfused.
 Measured (mine): fused trunk radius vs the profile used as input, by z: z=1.5 1.13 vs 1.08; z=2.0 1.00 vs 0.91; z=2.5 0.84 vs 0.72; z=3 0.77 vs 0.61; z=4 0.81 vs 0.55 (rmax of vertices in a 0.12 m slab; includes limb sockets above z~2.5). Union inflation at the root join is <=0.1 m (5-10%); the belly is the profile itself (r 1.14 flat to z=1.5, halves by z=3).
+
+## Capability 17 (13:31 PST): trunk profile from the reference rows; correction on the belly
+Correction on record: main read the belly as smooth-union inflation at the root join. Measured (mine): the fused trunk is within 0.1 m of the profile I feed it (5-10%), no larger at the root than above. The belly was the profile, a sigmoid column with a shoulder.
+Expression language gained `interp(x, xs, ys)` and list literals. Trunk radius is now interp over the tree agent's reference rows (docs/LOG.md, "Tree trunk and proportions", fractions of silhouette height, Hs=11.0): f 0.30 -> 0.095, 0.20 -> 0.118, 0.16..0.06 -> 0.19 (the 0.19 plateau is the reference's buttress zone).
+Mine, fused base mesh width vs target d at z: 1.0 2.12/2.09, 1.8 1.98/2.02, 2.2 1.40/1.30, 2.6 1.21/1.21, 3.3 1.06/1.04.
+Mine, front silhouette width/silhouette height at f=0.30 / 0.20 / 0.16 / 0.14: 0.099/0.170/0.176/0.177 (reference 0.095/0.118/0.19/0.19). The 0.20 row is 0.05 wide of the mesh target: something else in the silhouette (not the base mesh) sits at that height. At f 0.06..0.10 my roots make the silhouette 0.5 wide against 0.19 in the reference.
+Files: engine/renders/tree_v3_full_front_clay_c26eb7f6.png, tree_v3_full_three4_clay_dcaad28d.png.
