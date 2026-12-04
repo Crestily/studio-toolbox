@@ -699,7 +699,12 @@ class Network:
             # child at 0.26 of its parent gets a collar and one at 0.24 gets none. The size ramps from zero
             # instead, with a declared exponent, so every junction of the same ratio swells the same amount and
             # the collar disappears smoothly as the child does. min_ratio is now the scale of the ramp, not a gate.
-            _ramp = float(np.clip((rc / max(1e-9, rp) / max(1e-9, float(min_ratio))) ** float(ramp_power), 0.0, 1.0))
+            # LIVENESS: BUMP_RAMP_OFF=1 sets the clip to a constant 1.0 with everything else fixed, which is the
+            # only way to show whether the clip changes the output at all.
+            if _os.environ.get('BUMP_RAMP_OFF'):
+                _ramp = 1.0
+            else:
+                _ramp = float(np.clip((rc / max(1e-9, rp) / max(1e-9, float(min_ratio))) ** float(ramp_power), 0.0, 1.0))
             k = ppath.index(pn)
             Q = self.P[ppath]
             s_ = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
@@ -715,6 +720,15 @@ class Network:
             n += 1
         for b, g in prof.items():
             self.r[self.branches[b]['path']] *= (1.0 + g)
+        if _os.environ.get('BUMP_NPZ') and prof:
+            import hashlib as _hl
+            _keys = sorted(prof)
+            _flat = np.concatenate([prof[b] for b in _keys])
+            np.savez(_os.environ['BUMP_NPZ'], keys=np.array(_keys), flat=np.round(_flat, 9),
+                     r=np.asarray(self.r, float), P=np.asarray(self.P, float))
+            print('  bump gains: %d junctions, %d prof points, md5 %s, max gain %.4f, r md5 %s'
+                  % (n, len(_flat), _hl.md5(np.ascontiguousarray(np.round(_flat, 6)).tobytes()).hexdigest()[:8],
+                     float(_flat.max()), _hl.md5(np.ascontiguousarray(np.round(np.asarray(self.r, float), 6)).tobytes()).hexdigest()[:8]))
         # THE COLLAR'S SIZE AT THE MEDIAN RATIO, printed so the number exists instead of being argued about: the
         # ramp makes the collar a function of the child/parent ratio, so the median ratio is where half the
         # junctions sit and its contribution is what the typical junction actually gains.

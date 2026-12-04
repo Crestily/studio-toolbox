@@ -1471,3 +1471,19 @@ ratio. The thickest child at that node carries 111 tips and the thinner one carr
 node are not what the pipe law says they are, and the candidate modifiers are the ones applied after `pipe()`:
 axial taper along the stem, the stem profile, TRUNK_SCALE, the leader taper, and the collar bumps. This is the
 first structural explanation offered for the blunt top: the axis ends thick because the tip-heavy child leaves thin.
+
+## Liveness of the collar clip, measured
+BUMP_RAMP_OFF=1 sets the clip to a constant 1.0 with everything else fixed. Same build, same seed:
+gains md5 8706a7c0 -> 00e13d09; radii md5 d04e88a9 -> 2e144f16. 160 of 4134 profile points and 160 of 15803 radii
+change; 110 junctions change by more than 1% of the parent radius, none by more than 10%, largest 8.23% on a node
+28 px thick (z 9.65, r 0.3680 off / 0.3384 on). Max gain is 0.1200 on both sides. Reading: min(h, k*ratio) sets the
+bulk and the clip sets the tail; the clip is live and stays, on that evidence rather than on its shape.
+
+## The pipe pass is bottom-up on realised counts, so the z 8.76 anomaly is not a clamp
+`pipe()` runs after growth, walks the final node graph in reverse topological order, leaf radius = tip_radius,
+r_parent^n = sum(r_child^n). A bottom-up pass cannot produce a child thicker than its parent, so the "asked 3.06"
+in the previous entry was my own inverse arithmetic from the tip share, not a request the law made. What the gap
+really shows is that the two radii at that fork did not both come out of the same pipe pass. The candidates are the
+three sub-steps inside pipe() that run after the bottom-up pass (per-branch smoothing, np.minimum.accumulate along
+each branch, axial_taper) plus TRUNK_SCALE, the leader taper and the flare. Test: dump r after the bottom-up pass,
+diff against the final r, and print which step changed each node.
