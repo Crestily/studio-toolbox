@@ -60,3 +60,31 @@ volume to -3.4% and its crease is 30.7 degrees, i.e. visibly harder.
 2. The crook side is `tc - tp` (child tangent minus parent tangent), not `tp + tc`. `tp + tc` points at the elbow,
    the outside of the bend, which is where the two round caps coincide and the surface is already smooth. Gating the
    fillet there left the actual crease untouched - which is exactly what the first clay render showed.
+
+## The crease angle is the mesh, not the geometry (measured)
+
+One straight chain joint, child radius 0.90 x parent, no bend. Sharpest concave dihedral against cell size:
+
+    h 0.0080 -> 15.4 deg      h 0.0025 -> 4.2 deg
+    h 0.0050 ->  7.6 deg      h 0.0018 -> 3.3 deg
+    h 0.0035 ->  5.9 deg
+
+It does not converge to a value: it falls almost linearly with the cell and extrapolates to zero. A real crease is
+a discontinuity and would hold its angle under refinement. So the sharpest concave angle is measuring the
+FACETING of a smooth surface, which is proportional to the cell size.
+
+Consequences, and they invalidate most of the crease numbers quoted in this log before today:
+
+- a peak concave angle is not a crease unless it survives refinement, so every such number needs a second h;
+- the usable signal is the FRACTION of junction edges over a threshold, at a stated h, and the fraction here is
+  0.0% at every h - the joint is clean at all five cell sizes while the peak moves by a factor of 4.7;
+- the horse's head-neck (1.6-1.8% of edges over 25 deg at h 0.010-0.012) is a real defect, and the hip
+  (0.25% at h 0.012) is a mild one. Those fractions are comparable across h in a way the peaks are not.
+
+House rules from today, in order of how much they cost to learn:
+1. A concave-angle maximum at a single cell size is not evidence. Measure at two, and quote the h with the number.
+2. A rule in a document is a hope; a check in a test is a guarantee.
+3. A limb's proximal cap terminates inside the parent mass.
+4. On a symmetric model measure both sides and quote the difference as the noise floor.
+5. A chain joint is only already-smooth when the two caps are equal; at every other radius ratio it creases 8-37
+   degrees and the fillet is doing the work. The gate belongs on cap equality, not on the bend angle.
