@@ -1,0 +1,201 @@
+"""blend1: a concave junction blend between two arbitrary solids, with the radius bounded by measured feature size.
+
+  blend(A, B, r, h, policy='refuse') -> V, F, info
+      A, B: solids as fields f(P)->signed distance (negative inside) with .bmin/.bmax, or a list of fields (their union).
+            mesh_field(V, F, h) turns a closed mesh into such a field.
+      r: requested blend radius (m). The junction is located (points where both fields are within a band of zero),
+         the local feature size is MEASURED there (thickness of each solid along its inward normal, min over both
+         solids and over the junction), and r is compared with CAP_FRACTION * feature size (0.5).
+         policy='refuse'  r above the cap raises BlendRefused naming r, the cap, the feature size and where.
+         policy='cap'     r is lowered to the cap, and info says so (info['capped'] True, info['r_requested']).
+      Also refused: no junction found (A and B do not touch), and r < MIN_CELLS * h (a radius the grid cannot carry:
+      the fillet would be a cell wide and read as a crease again).
+      The blend is the rounded union (tangent arc, adds material only inside the crease, leaves both flat faces where they were),
+      so a face away from the junction by more than r is untouched.
+  feature_size(A, B, h) -> dict(lfs_min, lfs_p10, n_pts, where): the measurement alone.
+  crease_pop(V, F, thr, mask) -> (count, n_edges): edges whose dihedral exceeds thr degrees.
+  mesh_report(V, F) -> dict(components, nonmanifold_edges, boundary_edges, volume)
+  pappus_arc_volume(r, R, theta): analytic added volume of a 90 deg concave fillet of radius r running as a circular arc
+      of radius R (measured to the wall the fillet leans on) over theta radians.
+Honest limits: fields must be close to signed distance near the junction; thickness is measured along the normal, so a
+solid that is thin only in an oblique direction is over-estimated; the cap is global (the minimum over the junction),
+not a per-point radius field.
+"""
+import numpy as np
+from scipy import ndimage
+import core41 as C
+import bool1 as BOOL
+
+CAP_FRACTION = 0.5
+MIN_CELLS = 3.5   # a 90 deg arc needs >= 6 surface-net segments to stay under ~16 deg per edge (measured: r=2 cells leaves creases over 25)
+
+
+class BlendRefused(ValueError):
+    """The blend cannot be expressed; the message carries the numbers."""
+
+
+def _union(fs):
+    fs = list(fs) if isinstance(fs, (list, tuple)) else [fs]
+    def f(P):
+        o = fs[0](P)
+        for g in fs[1:]:
+            o = np.minimum(o, g(P))
+        return o
+    f.bmin = np.min([g.bmin for g in fs], 0); f.bmax = np.max([g.bmax for g in fs], 0)
+    return f
+
+
+def _grad(f, P, e):
+    g = np.zeros_like(P)
+    for i in range(3):
+        d = np.zeros(3); d[i] = e
+        g[:, i] = (f(P + d) - f(P - d)) / (2 * e)
+    return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+
+
+def _thickness(f, P, h, tmax=5.0):
+    """Distance from the surface of f, through the solid along the inward normal, to the far side."""
+    d = f(P); n = _grad(f, P, 0.5 * h)
+    S = P - d[:, None] * n
+    t = np.full(len(P), np.nan)
+    # a projection that does not land on the surface (inexact field at an edge) is dropped, not read as thin
+    bad = (np.abs(f(S)) > 0.25 * h) | (f(S - 0.5 * h * n) >= 0)
+    live = ~bad
+    step = 0.25 * h
+    s = 1.5 * step                      # first sample strictly inside
+    prev = np.full(len(P), -1.0)
+    while live.any() and s < tmax:
+        idx = np.nonzero(live)[0]
+        v = f(S[idx] - s * n[idx])
+        out = v >= 0
+        pv = prev[idx]
+        # linear interpolation of the zero crossing between the last inside sample and this one
+        t[idx[out]] = (s - step) + step * (-pv[out]) / np.maximum(v[out] - pv[out], 1e-12)
+        live[idx[out]] = False
+        prev[idx[~out]] = v[~out]
+        s += step
+    return t
+
+
+def junction_points(A, B, h, band=None, max_pts=4000):
+    band = 1.5 * h if band is None else band
+    lo = np.maximum(A.bmin, B.bmin) - band; hi = np.minimum(A.bmax, B.bmax) + band
+    if np.any(hi <= lo):
+        return np.zeros((0, 3))
+    n = np.maximum(np.ceil((hi - lo) / (0.5 * h)).astype(int) + 1, 2)
+    if np.prod(n) > 6e7:
+        raise BlendRefused('junction search grid too large (%d points): pass a smaller h domain' % np.prod(n))
+    ax = [lo[i] + np.arange(n[i]) * 0.5 * h for i in range(3)]
+    pts = []
+    for x in ax[0]:
+        G = np.stack(np.meshgrid([x], ax[1], ax[2], indexing='ij'), -1).reshape(-1, 3)
+        m = (np.abs(A(G)) < band) & (np.abs(B(G)) < band)
+        if m.any():
+            pts.append(G[m])
+    if not pts:
+        return np.zeros((0, 3))
+    P = np.concatenate(pts)
+    if len(P) > max_pts:
+        P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
+    return P
+
+
+def feature_size(A, B, h, band=None):
+    A, B = _union(A), _union(B)
+    P = junction_points(A, B, h, band)
+    if len(P) == 0:
+        return dict(lfs_min=np.inf, lfs_p10=np.inf, n_pts=0, where=None)
+    tA, tB = _thickness(A, P, h), _thickness(B, P, h)
+    t = np.fmin(tA, tB)
+    ok = np.isfinite(t)
+    # thickness is measured at the projection of a junction point onto each surface; a point whose projection
+    # misses (nan) is dropped and counted
+    i = np.nanargmin(np.where(ok, t, np.nan))
+    return dict(lfs_min=float(t[ok].min()), lfs_p10=float(np.percentile(t[ok], 10)), n_pts=int(len(P)),
+                n_dropped=int((~ok).sum()), thick_A_min=float(np.nanmin(tA)), thick_B_min=float(np.nanmin(tB)),
+                where=[float(x) for x in P[i]])
+
+
+def blend(A, B, r, h, policy='refuse', coarse=4):
+    if policy not in ('refuse', 'cap'):
+        raise BlendRefused("policy must be 'refuse' or 'cap'")
+    fs = feature_size(A, B, h)
+    if fs['n_pts'] == 0:
+        raise BlendRefused('no junction: A and B are not within %.4g m of each other' % (1.5 * h))
+    cap = CAP_FRACTION * fs['lfs_min']
+    info = dict(r_requested=float(r), cap=cap, lfs=fs, capped=False, h=h)
+    if r > cap * (1 + 1e-3):
+        if policy == 'refuse':
+            raise BlendRefused('radius %.4g m exceeds the cap %.4g m = %.2f x measured local feature size %.4g m (thinnest '
+                               'solid at the junction, at %s)' % (r, cap, CAP_FRACTION, fs['lfs_min'], np.round(fs['where'], 4).tolist()))
+        r, info['capped'] = cap, True
+    if r < MIN_CELLS * h:
+        raise BlendRefused('radius %.4g m is %.2f cells at h=%.4g: the grid cannot carry a fillet under %.1f cells' % (r, r / h, h, MIN_CELLS))
+    info['r'] = float(r)
+    a, b = _union(A), _union(B)
+    def d(Q):
+        return C._runion(a(Q), b(Q), r)
+    from core12 import mesh_extract
+    bmin = np.minimum(a.bmin, b.bmin) - r; bmax = np.maximum(a.bmax, b.bmax) + r
+    V, F = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)[:2]
+    V, F = np.asarray(V, float), np.asarray(F, int)
+    V, F, _ = C.fix_pinch(V, F, field=d)
+    V, F = BOOL.weld((V, F), 0.15 * h)
+    info['mesh'] = mesh_report(V, F)
+    return V, F, info
+
+
+def plain_union(A, B, h, coarse=4):
+    a, b = _union(A), _union(B)
+    from core12 import mesh_extract
+    d = lambda Q: np.minimum(a(Q), b(Q))
+    V, F = mesh_extract(d, np.minimum(a.bmin, b.bmin) - h, np.maximum(a.bmax, b.bmax) + h, h=h, coarse=coarse)[:2]
+    V, F = np.asarray(V, float), np.asarray(F, int)
+    V, F, _ = C.fix_pinch(V, F, field=d)
+    return BOOL.weld((V, F), 0.15 * h)
+
+
+def mesh_report(V, F):
+    F = np.asarray(F)
+    E = np.sort(F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), 1)
+    _, cnt = np.unique(E[:, 0] * len(V) + E[:, 1], return_counts=True)
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    used = np.unique(F)
+    g = coo_matrix((np.ones(len(E)), (E[:, 0], E[:, 1])), shape=(len(V), len(V)))
+    nc, lab = connected_components(g, directed=False)
+    ncomp = len(np.unique(lab[used]))
+    vol = float(np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6)
+    return dict(components=int(ncomp), nonmanifold_edges=int((cnt > 2).sum()), boundary_edges=int((cnt == 1).sum()), volume=vol)
+
+
+def edge_dihedrals(V, F):
+    """Per interior edge: (signed angle deg, midpoint). Negative = concave on an outward-wound mesh (join1.signed_dihedral_min)."""
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+    E = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    key = np.minimum(E[:, 0], E[:, 1]) * len(V) + np.maximum(E[:, 0], E[:, 1])
+    order = np.argsort(key, kind='stable'); ks = key[order]
+    first = np.nonzero((ks[1:] == ks[:-1]))[0]
+    r1, r2 = order[first], order[first + 1]
+    f1, f2 = r1 // 3, r2 // 3
+    ed = V[E[r1, 1]] - V[E[r1, 0]]
+    ed /= np.maximum(np.linalg.norm(ed, axis=1, keepdims=True), 1e-30)
+    ang = np.degrees(np.arctan2(np.einsum('ij,ij->i', np.cross(n[f1], n[f2]), ed), np.einsum('ij,ij->i', n[f1], n[f2])))
+    mid = 0.5 * (V[E[r1, 0]] + V[E[r1, 1]])
+    return ang, mid
+
+
+def crease_pop(V, F, thr=25.0, mask=None, kind='any'):
+    """Edges over thr degrees: kind 'any' (|angle|), 'concave' (angle < -thr) or 'convex' (angle > thr)."""
+    ang, mid = edge_dihedrals(V, F)
+    if mask is not None:
+        ang = ang[mask(mid)]
+    hit = {'any': np.abs(ang) > thr, 'concave': ang < -thr, 'convex': ang > thr}[kind]
+    return int(hit.sum()), int(len(ang))
+
+
+def pappus_arc_volume(r, R, theta):
+    """Added volume of a 90 deg concave fillet radius r along a circular arc: the corner area (1-pi/4) r^2 swept by
+    Pappus about the axis. R = radius of the wall the fillet leans on; its centroid is 0.2234 r outside that wall."""
+    return (1 - np.pi / 4) * r * r * (R + (10 - 3 * np.pi) / (3 * (4 - np.pi)) * r) * theta
