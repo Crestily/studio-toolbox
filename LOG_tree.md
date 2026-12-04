@@ -840,3 +840,29 @@ ground rather than hanging below a line nobody drew.
 
 STILL WRONG: the base's underside reads as a hole where it meets the ground (the cut is not capped), and the
 ground plane reads as an outline rather than a surface at 4 degrees elevation.
+
+## Departure angle is a constant; the crown is genuinely 3D (p53)
+
+DEPARTURE ANGLE BY CHILD ORDER, angle between the child's first 3 nodes and the parent's tangent at the junction:
+  order 1  n 624  median 34.6  p10 33.2  p90 37.0
+  order 2  n 168  median 34.8  p10 33.7  p90 36.2
+  order 3  n  42  median 34.4  p10 33.1  p90 36.6
+  order 4  n  14  median 35.4  p10 34.8  p90 63.7
+A CONSTANT to within 1 degree across four orders, with a 4-degree spread. The declared fork angle is applied the
+same way at every order, so the angle was never a function of anything. That is the defect, and it is the same
+class as every other one tonight: a value nobody declared as a function.
+
+CROWN 3D SPREAD - the fan is a projection artefact, not planar branching:
+  height band   x extent (m)  y extent (m)  depth/width
+  0.45-0.55        7.75          5.88          0.76
+  0.55-0.65        9.99          7.57          0.76
+  0.65-0.75        8.81          9.83          1.11
+  0.75-0.85        9.34          7.40          0.79
+  0.85-0.95        6.70          7.41          1.11
+First-order branch azimuths: 20, 24, 81, 143, 200, 262, 326 deg; resultant length R 0.15 (1 = one azimuth,
+0 = evenly spread). So the first-order branches are spread round the trunk and the crown's depth is comparable
+to its width in every band. The front view's fan is what a 3D crown looks like in one projection.
+
+BASE HOLE: the domed base cap left an open notch where the ground plane grazed the tip. Reverted to the flat
+fan, and the ground plane terminates the base: the notch is gone. The ground plane still reads as a thin arc at
+4 degrees elevation, which is a render choice and not yet fixed.
