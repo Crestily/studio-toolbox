@@ -2509,3 +2509,40 @@ surface that grows with the box and then saturates is real surface the box was c
 - Also in: an arc-length outline sampler behind SWEEP_OUTLINE_DS (default 0, off, inert on this case, 3x cost) with the
   rule in its docstring: sampled by arc length at a declared spacing fine enough for its own fastest feature, never by a
   fixed angular count, and correspondence between sections by arc-length fraction.
+
+### shade1: splat radius follows the pixel, not the metre (Dec 4, after twr pass 8)
+Fault, found by the buildings agent: a part handed to the renderer with `spacing` in metres (0.45 m for the buildings) gets splat discs
+`ceil(0.9 * spacing / pixel footprint)` px wide. That is a fixed size in metres, so a thin feature is bulged past its silhouette by
+that many metres at EVERY zoom, and the bulge in pixels grows with magnification. Measured (scripts/slab_edge_test.py, box slab meshed at
+0.45 m vertex pitch, edge-on, outline deviation from the true edge in px, mean over the central rows):
+
+| slab | 6.7 px/m before | 31.8 before | 100 before | 6.7 after | 31.8 after | 100 after |
+|------|-----|------|------|-----|-----|-----|
+| 0.60 m | 3.79 | 13.75 | 20.65 | 2.49 | 1.96 | 2.50 |
+| 0.32 m | 3.73 | 14.20 | 20.65 | 2.43 | 2.41 | 2.50 |
+| 0.10 m | 3.47 | 13.70 | 20.65 | 2.17 | 1.91 | 2.50 |
+
+(20.65 at 100 px/m is the 24 px radius clamp; unclamped it would be about 40.) After: flat across magnification and across thickness, about
+2 px of growth, which is the 1 px minimum splat radius plus the half-pixel of the disc centre. Raggedness is no longer a function of zoom.
+Fix, core/shade1.py `render_parts`: a part with `faces` is resampled by `_pixel_resample` at one point per 0.9 x 0.9 SS-pixels at each
+triangle's nearest depth (R2 low-discrepancy), its vertices kept, and EVERY point's spacing is set from the same rule
+(`spacing_for_pixels`), so the splat radius is 1 px at any scale. The metre `spacing` on such a part is ignored and warns once
+(DeprecationWarning). A part without faces cannot be resampled; its splat radius is capped at `max_splat_px` (default 4) px and a
+warning reports the share of points capped. `point_budget` (default 1.5M, shared across parts by triangle count) bounds memory; over
+budget the pitch relaxes and a warning says to what (the buildings frame at 640x800 relaxes several parts to 1.0-2.0 px, which shows as
+grain on dark glass; use a tighter view or a smaller frame, do not raise the budget past the 2 GB box). Cost on the buildings scene at
+640x800: 6.1 s and 1.5 GB peak, against 3.6 s and 1.0 GB. The roof lattice, which drew as solid coins, now draws as members.
+Not covered: `shade1.render()` called directly with a metre spacing array (the mountain and the trunk do this) is unchanged; it is
+correct only while the spacing is within about 3 px of the pixel. Convert those callers to `render_parts` with faces, or sample with
+`spacing_for_pixels`.
+
+Judgements made on the artefact. Read none of these as mesh findings until they are re-rendered with the pixel rule:
+- twr pass 7: the "crumb" on the terrace collars and the teeth on the floor bands (pass 8 already traced these to the splat radius).
+- Floor band widths 0.16 m and 0.32 m called a mesh fault or "sub-pixel"; any width under about 3 px of the frame was drawn as a row of
+  discs wider than the feature, so the dashing was the renderer, not the band.
+- Terrace plate outlines called lumpy, and the plate/envelope coincidence hypothesis (tested by a 5 mm offset, correctly found
+  unchanged): the lumps were disc edges.
+- Every collar and thin-slab silhouette reading taken at the 0.45 m default (building facade slabs 0.6 m, fins, mullions, railings).
+- Any thin-feature diagnosis in scenes that pass `spacing` in metres to render_parts with faces. List of callers: scenes/shade1_building.py
+  (bldg1.SPACING), scenes/shade1_bike.py, scenes/shade1_tree.py, scenes/shade1_demo.py.
+Same class as the speck diagnosis earlier today: the instrument was reporting itself.

@@ -279,3 +279,8 @@ call. That is a contract, not an implementation detail.
   asserts the four are bit-identical. `OLD=1` runs the pre-fix code as an expected-fail control (it fails at all four u values).
 - Every new curve of u (a profile, a radius, a taper, a roll) gets the same test. Put the probe u INSIDE the sorted array: appended
   at the end it passes on a broken curve, because the old code pinned the last element.
+## Splat radius is a pixel quantity, never a metre quantity (shade1)
+Pass `faces` with every mesh part and do not pass a `spacing` in metres: `render_parts` samples at the pixel footprint and sizes the
+splat from it, so a feature's silhouette error stays near 2 px at 6.7, 31.8 and 100 px/m (slab test, scripts/slab_edge_test.py).
+A metre spacing grew the error with zoom (3.8 -> 13.8 -> 20.7 px). If you must hand point clouds, use `shade1.spacing_for_pixels`. Before
+calling a thin feature a mesh fault, render it at 3x the magnification: if the artefact grew, it is the renderer.

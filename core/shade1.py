@@ -618,7 +618,78 @@ def _densify(v, attrs, faces, cam, W, H, ss, budget=3_000_000):
     return tuple(out)
 
 
-def render_parts(parts, cam, W, H, **kw):
+_R2A1 = 0.7548776662466927; _R2A2 = 0.5698402909980532
+
+
+_WARNED = {}
+
+
+def spacing_for_pixels(cam, W, H, ss, depth, px=0.9):
+    """Metres between points that gives `px` SS-pixels at `depth` (camera distance along the view axis). THE sampling rule:
+    a scene that builds its own points asks the renderer, never fixes a spacing in metres."""
+    from cam import _cam
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    return float(px) * np.asarray(depth, float) * sc / (H * ss)
+
+
+def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000):
+    """Scale-free point set for a triangle mesh. Every triangle is area-sampled at one point per target_px x target_px SS-pixels at
+    its NEAREST vertex depth (R2 low-discrepancy, stochastic rounding), the mesh's own vertices are kept, and every point's spacing
+    is set from the pixel rule (target_px * pixel footprint at its own depth), so its splat radius is ceil(0.9 * target_px) = 1 px
+    at any magnification. A spacing in metres cannot do this: a splat that is 0.45 m wide is 3 px at 6.7 px/m and 45 px at
+    100 px/m, so a 0.6 m slab grew coins that grew with the zoom. attrs: per-vertex arrays interpolated like _densify, the LAST is
+    the spacing (recomputed, never interpolated). Triangles wholly outside the frame (plus 24 px) or behind the camera are skipped.
+    Over `budget` points the target is relaxed and a warning says by how much."""
+    import warnings
+    from cam import _cam
+    f = np.asarray(faces, np.int64)
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Wf, Hf = W * ss, H * ss
+    vv = v.astype(np.float64) - pos; zc = vv @ fw
+    zs = np.maximum(zc, 1e-9)
+    px = (vv @ rt) / zs / sc * Hf + Wf / 2 - 0.5; py = Hf / 2 - 0.5 - (vv @ up) / zs / sc * Hf
+    m = 24
+    t = f
+    out_l = (px[t] < -m).all(1); out_r = (px[t] > Wf + m).all(1); out_t = (py[t] < -m).all(1); out_b = (py[t] > Hf + m).all(1)
+    behind = (zc[t] < 0.1).all(1)
+    keep = ~(out_l | out_r | out_t | out_b | behind)
+    ft = t[keep]
+    a, b, c = v[ft[:, 0]], v[ft[:, 1]], v[ft[:, 2]]
+    area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    zmin = np.maximum(zc[ft].min(1), 0.1)
+    scale_px = target_px
+    for _ in range(4):
+        pitch = scale_px * zmin * sc / Hf
+        k = area / np.maximum(pitch, 1e-12) ** 2
+        if k.sum() <= budget:
+            break
+        scale_px *= (k.sum() / budget) ** 0.5 * 1.05
+    if scale_px > target_px * 1.001:
+        warnings.warn('shade1: point budget %d reached, sample pitch relaxed from %.2f to %.2f px; render smaller or in a tighter view'
+                      % (budget, target_px, scale_px))
+    rng = np.random.RandomState(0)
+    n = np.floor(k).astype(np.int64) + (rng.rand(len(k)) < (k - np.floor(k)))
+    ti = np.repeat(np.arange(len(ft)), n)
+    ii = np.arange(len(ti)); uu = (0.5 + _R2A1 * ii) % 1.0; vv2 = (0.5 + _R2A2 * ii) % 1.0
+    fl = uu + vv2 > 1; uu[fl] = 1 - uu[fl]; vv2[fl] = 1 - vv2[fl]; ww = 1 - uu - vv2
+    P = ww[:, None] * a[ti] + uu[:, None] * b[ti] + vv2[:, None] * c[ti]
+    allv = np.concatenate([v, P])
+    zall = np.maximum((allv - pos) @ fw, 0.1)
+    sp_new = scale_px * zall * sc / Hf
+    res = [allv]
+    for j, arr in enumerate(attrs):
+        if j == len(attrs) - 1:
+            res.append(sp_new.astype(np.float32)); continue
+        arr = np.asarray(arr)
+        if arr.ndim == 1:
+            nv = ww * arr[ft[ti, 0]] + uu * arr[ft[ti, 1]] + vv2 * arr[ft[ti, 2]]
+        else:
+            nv = ww[:, None] * arr[ft[ti, 0]] + uu[:, None] * arr[ft[ti, 1]] + vv2[:, None] * arr[ft[ti, 2]]
+        res.append(np.concatenate([arr, nv]).astype(np.float32))
+    return tuple(res)
+
+
+def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget=1_500_000, **kw):
     """parts: list of dicts with verts, normals, colors (n,3 or (3,)), and optional rough, metal,
     emissive, opacity, spacing (scalars or per-vertex). Per-instance attributes: a part may carry
     icolors (k,3) and/or iemissive (k,3) with iid (n,) mapping each vertex to its instance; the
@@ -641,9 +712,26 @@ def render_parts(parts, cam, W, H, **kw):
         o = _per(p.get('opacity', 1.0), nn)
         s = _per(p.get('spacing', kw.get('spacing', 0.005)), nn)
         if p.get('faces') is not None and len(v):
-            v, nv, c, r, m_, e_, o, s = _densify(v, [nv, c, r, m_, e_, o, s],
-                                                 p['faces'], cam, W, H, kw.get('ss', 2))
+            # PIXEL RULE: a mesh part is resampled at the pixel footprint and its declared spacing (metres) is ignored. A
+            # splat radius in metres bulges past a thin feature's silhouette by that many metres at every zoom.
+            if p.get('spacing') is not None and not _WARNED.get('metres'):
+                import warnings
+                _WARNED['metres'] = 1
+                warnings.warn('shade1: spacing in metres is ignored for parts with faces (pixel rule: one point per %.1f px, '
+                              'splat radius 1 px). Pass faces; drop spacing.' % sample_px, DeprecationWarning, stacklevel=2)
+            v, nv, c, r, m_, e_, o, s = _pixel_resample(v, [nv, c, r, m_, e_, o, s], p['faces'], cam, W, H, kw.get('ss', 2), sample_px,
+                                                                  budget=max(50_000, int(point_budget * len(p['faces']) / max(1, sum(len(q['faces']) for q in parts if q.get('faces') is not None)))))
             nv /= np.maximum(np.linalg.norm(nv, axis=1, keepdims=True), 1e-9)
+        if p.get('faces') is None and len(v) and max_splat_px:
+            from cam import _cam
+            _pos, _fw, _rt, _up, _sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+            cap = max_splat_px * np.maximum((v - _pos) @ _fw, 0.1) * _sc / (H * kw.get('ss', 2)) / 0.9
+            clamp = s > cap
+            if clamp.any():
+                import warnings
+                warnings.warn('shade1: %.1f%% of a point-cloud part has spacing wider than %.1f px at its depth; splat radius capped. '
+                              'Resample those points at spacing_for_pixels(...) or pass faces.' % (100 * clamp.mean(), max_splat_px))
+                s = np.minimum(s, cap)
         V.append(v); Nv.append(nv); C.append(c); R.append(r); M.append(m_); E.append(e_)
         O.append(o); S.append(s)
     kw.pop('spacing', None)
