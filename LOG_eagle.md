@@ -211,3 +211,24 @@ a blade knows its rank, the renderer draws in rank order, and the boolean is not
 
 `nest1` also loses a check that could never pass: with `solve=False` the solver never moves a sheet, so `nest_cleared`
 read FAIL on every measured arrangement. It is now `nest_measured` (OK) in that case and says plainly that the number to
+
+## The four views of the bird with the row in it, and my read of all four
+
+`renders/eagle/sheet_wing2_p24.png`. One scale, 800 px per view, rendered one view per run and composed afterwards.
+Build header: SWEEP PATH v1 FAST, rim error 2.3 mm median / 17 mm max at w/h 5 and |grad| down to 0 - not valid for a
+quoted distance, displacement or normal. Of the eagle's sections only the TAIL is wide and flat (w/h up to 8.4: 9.5 mm
+thick, 80 mm wide); the trunk is about 1.6, the beak 1.5, the wings round. So every tail number here is provisional and
+the body and wing numbers are close to round-section, where the fast path is far less affected.
+
+What I see, view by view:
+- side: wings read as two thin bars with the blade rows as speckled strips along them. The body is a rounded mass; the
+  head does not separate from the neck at this scale; the legs are two thin stubs with no foot reading.
+- front: the beak reads, the body reads, and the row on the near wing reads as a dark speckled strip. The far wing is a
+  thin bar with no thickness to it. One leg visible, one hidden behind the other.
+- three4: body a blob, both wings thin, the row a strip. No wing surface to speak of.
+- top: the plan is the clearest: body, a pointed tail fan, and two long bars for the wings with the rows as flat plates.
+  The ten blades do not read as ten from above, which is the same result as the row panel and for the same reason.
+
+So the row is placed and carried correctly, and the bird cannot yet carry it: the wings are bars with no surface, the
+body is a blob, and the layers are under-sampled at a quarter density so they speckle. The next piece is the bird's own
+body and wings, which is what this exam has left standing between it and a picture of record.
