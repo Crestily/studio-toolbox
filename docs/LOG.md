@@ -818,3 +818,12 @@ meets the jaw corner.
 - `HFORM` in the skull scene sets the extraction cell, so an iteration pass can mesh at 2 mm instead of
   1.2 mm and still be worth looking at.
 - Amounts backed out to the 10 / 7 / 12 / 6 mm set.
+
+## The nose reads as a mass again, as a lump and not an offset
+- The nose built from offsets on the flat plane came out as a thin blade in the three-quarter view:
+  raised patches on a flat face make a fin, not a volume. Backed out.
+- Put back as one lump: a tapered capsule from the brow to the tip, 11 mm thick at the bridge, 19 mm at
+  the tip, 12 mm proud, 62.8 mm long, blended in with a 20 mm seam. It reads as a nose in the
+  three-quarter view now, with its own shadow edge down one side.
+- So the kit has two ways to add form and they do different jobs: a lump is a volume joined to the mass
+  (a nose, a lip, a cheekbone), an offset moves the surface of the mass (a plane, a hollow, a crease).

@@ -16,6 +16,28 @@
    "out": 0.004,
    "k": 0.012,
    "note": "nose tip: 28 mm wide under the 34.6 mm wings, 36 mm of the 62.8 mm length, 10 mm proud"
+  },
+  {
+   "kind": "capsule",
+   "at": [
+    -0.102,
+    0.0,
+    0.1475
+   ],
+   "to": [
+    0.0,
+    0.0,
+    -0.0595
+   ],
+   "size": [
+    0.0055,
+    0.0055,
+    0.0055
+   ],
+   "r1": 0.0095,
+   "k": 0.02,
+   "out": 0.0,
+   "note": "nose: one mass from the brow down to the tip, 11 mm thick at the bridge and 19 mm at the tip"
   }
  ],
  "brush": [
