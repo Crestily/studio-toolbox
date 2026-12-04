@@ -393,7 +393,22 @@ def two_view_loft(P, axis='z', stations=None, cap=0.0, smooth=2, safety=0.6):
 
 # ================= PHASE 5  swept_loft =================
 @tool('shape')
-def swept_loft(P, stations=None, cap=0.0, safety=0.55, samples=64, dome=(0.0, 0.0)):
+def _catmull(arr, u, deriv=False):
+    """Catmull-Rom through a table of rows at parameter u (0..len-1), or its derivative in u."""
+    arr = np.asarray(arr, float)
+    n = len(arr)
+    i1 = np.clip(np.floor(u).astype(int), 0, n - 2)
+    fv = (u - i1)[:, None]
+    a0 = arr[np.clip(i1 - 1, 0, n - 1)]; a1 = arr[i1]
+    a2 = arr[np.clip(i1 + 1, 0, n - 1)]; a3 = arr[np.clip(i1 + 2, 0, n - 1)]
+    if deriv:
+        return 0.5 * ((-a0 + a2) + 2.0 * (2.0 * a0 - 5.0 * a1 + 4.0 * a2 - a3) * fv +
+                      3.0 * (-a0 + 3.0 * a1 - 3.0 * a2 + a3) * fv * fv)
+    return 0.5 * (2.0 * a1 + (-a0 + a2) * fv + (2.0 * a0 - 5.0 * a1 + 4.0 * a2 - a3) * fv ** 2 +
+                  (-a0 + 3.0 * a1 - 3.0 * a2 + a3) * fv ** 3)
+
+
+def swept_loft(P, stations=None, cap=0.0, safety=0.55, samples=160, dome=(0.0, 0.0)):
     """Sweep a varying cross-section along a 3D path. Each station is
     (t, cx, cy, cz, half_u, half_v, roll_deg, power): the centre on the path, the two half-sizes of
     the section in the plane perpendicular to the path, its roll about the path, and the section
@@ -405,45 +420,44 @@ def swept_loft(P, stations=None, cap=0.0, safety=0.55, samples=64, dome=(0.0, 0.
     Q = st[:, 4:8].copy()
     Q[:, 3] = np.maximum(Q[:, 3], 1.2)
     n = len(st)
-    # Resample the path and every section value on a smooth spline: no crease at a station, and a
-    # dense path keeps the field free of the ripple a coarse polyline leaves behind.
-    us = np.linspace(0.0, n - 1.0, samples)
-    i0 = np.clip(np.floor(us).astype(int), 0, n - 1)
-    f0 = (us - i0)[:, None]
-    def cr(a):
-        a0 = a[np.clip(i0 - 1, 0, n - 1)]; a1 = a[i0]
-        a2 = a[np.clip(i0 + 1, 0, n - 1)]; a3 = a[np.clip(i0 + 2, 0, n - 1)]
-        return 0.5 * (2.0 * a1 + (-a0 + a2) * f0 + (2.0 * a0 - 5.0 * a1 + 4.0 * a2 - a3) * f0 ** 2 +
-                      (-a0 + 3.0 * a1 - 3.0 * a2 + a3) * f0 ** 3)
-    DS = cr(C)
-    DQ = cr(Q)
+    # Sample the path at even distances along it, not at even steps of the station index: the
+    # sections then change at a steady rate along the surface, and the field has no ripple where
+    # one sample hands over to the next.
+    uf = np.linspace(0.0, n - 1.0, 401)
+    DSf = _catmull(C, uf)
+    cum = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(DSf, axis=0), axis=1))])
+    tot = max(cum[-1], 1e-6)
+    ut = np.interp(np.linspace(0.0, tot, samples), cum, uf)
+    DS = _catmull(C, ut)
+    DQ = _catmull(Q, ut)
     DQ[:, 0] = np.maximum(DQ[:, 0], 1e-3)
     DQ[:, 1] = np.maximum(DQ[:, 1], 1e-3)
-    DT = np.gradient(DS, axis=0)
+    DT = _catmull(C, ut, deriv=True)
     DT = DT / np.maximum(np.linalg.norm(DT, axis=1), 1e-9)[:, None]
-    hs = np.maximum(np.linalg.norm(np.diff(DS, axis=0), axis=1), 1e-6)
+    h = tot / (samples - 1.0)
     # nearest sample, then the position along the path between the samples either side of it, so the
     # field stays continuous where the nearest sample changes
     j = np.argmin((DS * DS).sum(1)[None, :] - 2.0 * (P @ DS.T), axis=1)
-    off = np.einsum('ij,ij->i', P - DS[j], DT[j]) / hs[np.clip(j, 0, samples - 2)]
+    off = np.einsum('ij,ij->i', P - DS[j], DT[j]) / h
     s = np.clip(j + np.clip(off, -0.5, 0.5), 0.0, samples - 1.0)
-    i1 = np.minimum(np.floor(s).astype(int), samples - 2)
-    fr = (s - i1)[:, None]
-    cp = DS[i1] + (DS[i1 + 1] - DS[i1]) * fr
-    T = DT[i1] + (DT[i1 + 1] - DT[i1]) * fr
+    # the spline runs through the arc-length knots themselves, so the path parameter and the shape
+    # parameter are the same number: one rate all the way along, and no crease where knots hand over
+    cp = _catmull(DS, s)
+    T = _catmull(DS, s, deriv=True)
     T = T / np.maximum(np.linalg.norm(T, axis=1), 1e-9)[:, None]
-    QQ = DQ[i1] + (DQ[i1 + 1] - DQ[i1]) * fr
-    HU, HV, RL, PW = QQ[:, 0], QQ[:, 1], np.radians(QQ[:, 2]), QQ[:, 3]
+    QQ = _catmull(DQ, s)
+    HU = np.maximum(QQ[:, 0], 1e-3); HV = np.maximum(QQ[:, 1], 1e-3)
+    RL, PW = np.radians(QQ[:, 2]), np.maximum(QQ[:, 3], 1.2)
     ref = np.where((np.abs(T[:, 2]) > 0.9)[:, None], np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0]))
-    u = np.cross(ref, T)
-    u = u / np.maximum(np.linalg.norm(u, axis=1), 1e-9)[:, None]
-    v = np.cross(T, u)
+    uu = np.cross(ref, T)
+    uu = uu / np.maximum(np.linalg.norm(uu, axis=1), 1e-9)[:, None]
+    vv = np.cross(T, uu)
     ca, sa = np.cos(RL), np.sin(RL)
-    uu = u * ca[:, None] + v * sa[:, None]
-    vv = -u * sa[:, None] + v * ca[:, None]
+    U = uu * ca[:, None] + vv * sa[:, None]
+    V = -uu * sa[:, None] + vv * ca[:, None]
     r = P - cp
-    cu = np.einsum('ij,ij->i', r, uu)
-    cv = np.einsum('ij,ij->i', r, vv)
+    cu = np.einsum('ij,ij->i', r, U)
+    cv = np.einsum('ij,ij->i', r, V)
     rho = (np.abs(cu / HU) ** PW + np.abs(cv / HV) ** PW) ** (1.0 / PW)
     d = (rho - 1.0) * np.minimum(HU, HV) * safety
     e0 = C[1] - C[0]
@@ -453,14 +467,11 @@ def swept_loft(P, stations=None, cap=0.0, safety=0.55, samples=64, dome=(0.0, 0.
     dome = np.broadcast_to(np.asarray(dome, float), (2,))
     r0 = dome[0] * min(st[0, 4], st[0, 5])
     r1 = dome[1] * min(st[-1, 4], st[-1, 5])
-    # an end can be cut flat (the section plane) or rounded to a dome of the section's own radius,
-    # which meets the side exactly tangent, so a limb can end in a shoulder or a fingertip
     # past the end plane AND outside the end sphere: the plane cuts the rest of the limb, the sphere
-    # rounds the part past the end
+    # rounds the part past the end. The sphere term carries the side field's scale, so the dome meets
+    # the side with no crease where the two are tangent.
     e_0 = -((P - C[0]) @ e0)
     e_1 = (P - C[-1]) @ e1
-    # the sphere term carries the same scale as the side field, so the dome meets the side with no
-    # crease where the two are tangent
     if r0 > 0: e_0 = np.minimum(e_0, safety * (np.linalg.norm(P - C[0], axis=1) - r0))
     if r1 > 0: e_1 = np.minimum(e_1, safety * (np.linalg.norm(P - C[-1], axis=1) - r1))
     ends = np.maximum(e_0, e_1)
@@ -468,3 +479,25 @@ def swept_loft(P, stations=None, cap=0.0, safety=0.55, samples=64, dome=(0.0, 0.
     if cap > 0:
         d = smax_safe(d, ends, cap)
     return d
+
+
+@tool('shape')
+def bound_field(f, centre, radius, margin=0.05):
+    """Wrap a field with its own bounding sphere. Far from that sphere the wrapper returns the
+    distance to the sphere, which is a true lower bound on the shape, so a scene evaluating many
+    parts per ray skips the expensive one instead of paying for it everywhere. The field itself is
+    only evaluated inside the sphere, so the bound must enclose the whole shape."""
+    c = np.asarray(centre, float)
+    r = float(radius)
+    m = float(margin)
+    def g(P):
+        d0 = np.linalg.norm(P - c, axis=1) - r
+        near = d0 < m
+        if not near.any():
+            return d0
+        out = d0.copy()
+        idx = np.nonzero(near)[0]
+        out[idx] = np.maximum(f(P[idx]), d0[idx])
+        return out
+    g.bound = (c, r)
+    return g
