@@ -119,14 +119,15 @@ def diagrid(v, cell=14.5, bar=(2.6, 1.0), frame_bar=0.26):
             add('band', ribbons([np.stack([a, a + u])], 1.1, n, STEP))
 
 
-def crown(cx, cy, hx, hy, z0, z1, bays=2, tiers=3, bar=0.15, mast_h=0.0, masts=2):
+def crown(cx, cy, hx, hy, z0, z1, bays=2, tiers=3, bar=0.15, mast_h=0.0, masts=2, core=0.62, core_key='stone'):
     """An open lattice cage on the roof: braced faces, perimeter beams, corner posts, masts."""
     up = np.array([0.0, 0.0, z1 - z0])
     for o, u, n in faces(cx, cy, hx, hy, z0):
         o = np.asarray(o, float); u = np.asarray(u, float); n = np.asarray(n, float)
         add('crown', lattice_bars(o, u, up, bays, tiers, bar, n, STEP))
         add('crown', ribbons([np.stack([o, o + u])], 0.30, (0.0, 0.0, 1.0), STEP))
-    add('mast', box_mesh((cx, cy, 0.5 * (z0 + z1)), (hx * 0.42, hy * 0.42, 0.5 * (z1 - z0) - 0.6), STEP, faces='x-,x+,y-,y+'))
+    add(core_key, box_mesh((cx, cy, 0.5 * (z0 + z1)), (hx * core, hy * core, 0.5 * (z1 - z0) - 0.6), STEP,
+                           faces='x-,x+,y-,y+'))
     for sx in (-1, 1):
         for sy in (-1, 1):
             p = np.array([cx + sx * hx, cy + sy * hy, z0])
@@ -217,7 +218,7 @@ def body(ids, k=3.0, h=1.0):
 
 
 # one block of numbers for the facade, so the build can print exactly what it built
-WIN = dict(mod=2.4, floor=4.2, w=2.1, h=3.6, depth=0.5, wall=0.5, zfill=0.86, group=0, pier=0, stagger=0)
+WIN = dict(mod=2.4, floor=4.2, w=2.1, h=3.6, depth=0.24, wall=0.24, zfill=0.86, group=0, pier=0, stagger=0)
 
 
 def envelope(i, diag=False, stone=False):
@@ -234,6 +235,11 @@ def envelope(i, diag=False, stone=False):
         # light glazed fields of 0.3-0.9 m, with a slab band at each floor. So the opening is nearly the whole bay and
         # the pier is the mullion: w = mod - 0.4 leaves a 0.4 m mullion, zfill 0.86 leaves a 0.6 m slab band.
         add('stone', adv1.windows(v, **WIN))
+        # a glazed plane just behind the openings, at the inner face of a 0.24 m wall: without it the opening is a hole
+        # into a hollow block and reads as a black void, and the reveal swallows the mullion
+        for o, u, n in faces(m['cx'], m['cy'], m['hx'], m['hy'], m['z0']):
+            add('glass', sheet(np.asarray(o, float) - np.asarray(n, float) * (WIN['wall'] + 0.02),
+                               u, np.array([0.0, 0.0, m['z1'] - m['z0']]), STEP))
         return v
     facade(v, mod=1.9 - 0.2 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
            floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
@@ -460,7 +466,9 @@ DEFAULT_COLOR = (0.72, 0.72, 0.74)
 SPACING = {k: 0.45 for k in G}
 VIEWS = {'three4': dict(pos=(-306.0, 274.0, 26.0), target=(-4.0, 0.0, 82.0), fov=26),
          'front': dict(pos=(0.0, -440.0, 55.0), target=(0.0, 0.0, 76.0), fov=26),
-         'side': dict(pos=(-440.0, 0.0, 55.0), target=(0.0, 0.0, 76.0), fov=26)}
+         'side': dict(pos=(-440.0, 0.0, 55.0), target=(0.0, 0.0, 76.0), fov=26),
+         'back': dict(pos=(0.0, 440.0, 55.0), target=(0.0, 0.0, 76.0), fov=26),
+         'top': dict(pos=(0.0, -0.001, 560.0), target=(0.0, 0.0, 76.0), fov=26)}
 LIGHT = (-0.45, 0.55, 0.72)
 CLAY_KW = {'wrap': 0.58, 'ambient': 0.40, 'key': 0.56, 'fill': 0.16, 'fill_dir': (0.70, -0.40, 0.20),
            'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
