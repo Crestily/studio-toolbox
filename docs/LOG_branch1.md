@@ -730,3 +730,13 @@ RESULT at h 0.12, w 1.8, min_ratio 0.25: 442 departures bumped, zero collar soli
 height 0.659 (1 m), 0.606 (2), 0.565 (3), 0.522 (4), 0.488 (5), 0.455 (6), 0.436 (7), 0.437 (8), 0.367 (9),
 0.348 (9.5) with exactly ONE local maximum, the deliberate bump at 8 m. The stem is now one surface from the
 ground to the crown with no junction in it (p40).
+
+## The base: a bulb with eight tentacles is not a flare with buttresses
+
+Measured on the stem mesh: the mean radius per 0.4 m slab minus the taper radius is -0.028 at -0.7 m, +0.007 at
+-0.3, +0.009 at 0.1, +0.006 at 0.5 and within +/-0.013 everywhere above, so the stem's own section is a clean
+taper from the ground up. What reads as a bulb is therefore the flare's own shape plus the seven root tubes that
+attach to it as separate branches, and the fix is the one the parent named: the radius must keep increasing
+smoothly to the ground as a flare, and the roots must be RIDGES on that flare rather than tubes attached to it.
+The test of success is the base's radius profile continuing to increase all the way down with no local maximum,
+and the roots showing as angular ridges in the cross-section rather than as tubes in the silhouette.
