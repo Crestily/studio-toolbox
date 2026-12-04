@@ -1280,3 +1280,24 @@ Eliminated so far: the attractor field (even to 5 per cent and disconnected, ATT
 competition radius, tropism noise, and the fork azimuth reference. Departures are even at the trunk (0 to 3 per
 sector against 1.8 even) and the tips are not, so the unevenness accumulates along the paths rather than being
 injected at the fork.
+
+## Leader tables
+
+TABLE 1, axis radius against height (working config, 41.4 px/m):
+  h     z m     r m     r px   laterals within +-0.25 m
+  0.05  -0.18  0.6980   57.79   0
+  0.10   0.99  0.6649   55.06   0
+  0.20   3.06  0.6111   50.60   0
+  0.30   5.12  0.5665   46.91   1
+  0.40   7.24  0.5266   43.60   0
+  0.50   9.44  0.4745   39.29   0
+  0.60  11.50  0.3622   29.99   0
+  0.70  13.66  0.0332    2.75   1
+  0.80  15.78  0.0141    1.16   1
+  0.90  17.85  0.0067    0.56   1
+  0.97  19.38  0.0039    0.32   0
+TABLE 2, appended axis: 31 nodes, 2.70 m arc, z 17.31 -> 20.01 (13% of a 21.21 m height), r 0.007 -> 0.0024 m.
+The table's finding: the axis radius falls by a factor of 11 between h 0.60 and h 0.70 (0.362 to 0.033 m) and the
+whole upper third of the axis is under 3 px wide, most of it under 1 px. That is the leader taper reaching
+LEADER_TIP_R 0.012 m at z 12.14 while the tree is 21 m tall - the taper is written for a shorter tree than the
+one that now exists. The upper axis is a needle, and the crown hangs off a needle.
