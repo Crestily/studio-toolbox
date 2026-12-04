@@ -1099,7 +1099,7 @@ def heat_panel(res, scale=1.0, title=""):
     heat = 0.45 * luma(O)[..., None] + 0.55 * _heat(g)
     tiles = [R, O, sil, heat]
     W = S * 4
-    txt_h = 440   # room for the bands, trunk, the form/texture split, up to four hints, and the inputs/crop/hash lines without overlap
+    txt_h = 458   # room for the bands, trunk, where the mass sits, the form/texture split, up to four hints, and the inputs/crop/hash lines without overlap
     canvas = Image.new("RGB", (W, S + 24 + txt_h), (18, 18, 22))
     d = ImageDraw.Draw(canvas)
     f, fb = _font(13), _font(16)
@@ -1140,6 +1140,18 @@ def heat_panel(res, scale=1.0, title=""):
         y += 18
         d.text((8, y), "    that widest run is %s; trunk width at the very bottom: ours %.2f vs ref %.2f of silhouette height" % (
             tb["where"], tb["ours_trunk_width"], tb["ref_trunk_width"]), fill=(200, 255, 210), font=f)
+        y += 18
+    sh = res.get("shift")
+    if sh and sh.get("ok"):
+        if sh["n_shifted"]:
+            _wb = [b for b in sh["bands"] if b["band"] == sh["worst_band"]][0]
+            _tail = "%d of %d bands moved as a whole; widest is band %d, %+.2f of width (%s)" % (
+                sh["n_shifted"], sh["n"], sh["worst_band"], sh["worst_offset"], _wb["kind"])
+        else:
+            _tail = "no band moved as a whole (widest centroid difference, band %d at %+.2f, is a width or mass-distribution difference, not a displacement)" % (
+                sh["worst_band"], sh["worst_offset"])
+        d.text((8, y), "WHERE THE MASS SITS (diagnostic, NOT in the overall): %s; %s" % (sh["verdict"], _tail),
+               fill=(215, 200, 255), font=f)
         y += 18
     ft = res.get("form_texture")
     if ft is None:

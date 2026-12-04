@@ -70,7 +70,12 @@ def main():
         inputs["mask_sha1"] = file_sha1(a.ref_mask)
     res = score(ref, ours, inputs=inputs, ref_mask=rm, ours_mask=om, **kw)
     from core import formtex1 as _FT
+    from core import shift1 as _SH
     res["form_texture"] = _FT.split(res["metrics"], res["detail"], res["weights"])
+    # attached HERE, not inside score(): the scorer id hashes the body of score(), so a diagnostic computed there
+    # would move the id without moving a single score. This is a measurement, not a term.
+    _A = res["_arrays"]
+    res["shift"] = _SH.profile(_A["MR"], _A["MO"])
     panel = heat_panel(res, title=a.tag if a.tag != "default" else "")
     panel.save(os.path.join(a.out, "score_panel.png"))
     out = jsonable(res)
@@ -118,6 +123,10 @@ def main():
               % (tb["ours_width"], tb["ref_width"], tb["direction"]))
         print("    widest run is %s; trunk width at the very bottom: ours %.2f vs ref %.2f of silhouette height"
               % (tb["where"], tb["ours_trunk_width"], tb["ref_trunk_width"]))
+    if res.get("shift", {}).get("ok"):
+        from core import shift1 as _SH2
+        for _l in _SH2.report_lines(res["shift"]):
+            print(_l)
     for w_ in res["warnings"][:3]:
         print("  WARNING:", w_)
     for h in res["hints"]:

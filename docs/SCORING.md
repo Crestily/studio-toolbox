@@ -197,3 +197,61 @@ Form is 0.87 apart, inside the noise band: the same shape, the twig change havin
 point. Texture is 3.21 apart, and the dose test says the speckle field alone is worth 1.31 of the 1.85. So these two
 renders are the same form, and once the sparkle is discounted, the same texture: the raw gap is a texture difference
 that the artifact supplied.
+
+## Where the mass sits: wrong shape, or in the wrong place? (diagnostic, NOT in the overall)
+
+A render can be the right shape and in the wrong place. The silhouette term is overlap-based and the band profile
+measures WIDTH per height, so a lopsided crown or a limb carrying too much weight scores well on both while the error
+is a horizontal offset that neither number names. `core/shift1.py` measures it.
+
+    both silhouettes cut into 10 equal horizontal bands over the reference's own bounding box
+    per band: horizontal centroid of the subject, IN FRAME COORDINATES
+    crown: the same centroid over the top 40% of the reference's bounding box
+    vertical: the subject's centroid row, in frame heights
+    offsets in fractions of the reference's MEAN silhouette width (mean width = subject area / occupied rows)
+
+### Every band is classified, because a centroid difference is not always a displacement
+
+The first version of this reported band 7 of the tree at -0.41 of width, which reads as "the trunk sits 0.4 widths too
+far left". The edges say otherwise: that band covers the same ground in both silhouettes (0.88 of frame width against
+0.95) and only the WEIGHT inside it sits on the other side. So each band carries a kind:
+
+    shifted        both edges moved the same way by a similar amount. The ONLY kind that is a placement difference.
+    wider          ours extends past the reference on both sides
+    narrower       ours falls inside the reference on both sides
+    lopsided       one edge moved, the other stayed
+    distribution   same ground, same width, weight on the other side (the case above)
+    aligned        nothing moved
+
+Only `shifted` bands are averaged into a placement number; the others are shape or density differences that the
+silhouette and the band profile already measure. The panel line and the CLI print say which kind the widest band is,
+so a density difference can never be read as a moved trunk.
+
+### What it says about the tree, pass 32 and pass 33 against the reference
+
+score1 v1.6 #02d9389e, mask docs/refmasks/tree_ref.png, 384 px, one pass each:
+
+    p32  crown +0.012 of its own width to the RIGHT   whole-subject centroid -0.063   vertical 0.000
+    p33  crown +0.010 of its own width to the RIGHT   whole-subject centroid -0.069   vertical 0.000
+    no band moved as a whole in either render
+    widest centroid difference, band 7 of 10: -0.405 / -0.420, kind distribution (same ground, weight on the left)
+    band 8: ours 0.46 of frame width against the reference's 0.16 (extra mass on the left, low down)
+
+So: the tree is not displaced. The crown sits within 1.2% of its own width of where the reference's sits, vertically
+it is exact, and every large per-band centroid difference is mass sitting on a different side of the same extent,
+which is a shape statement, not a placement one. The extra mass on the left low down (band 8) is the one that is
+worth acting on, and it is the same region the silhouette panel shows as blue.
+
+### The limit of this number, stated plainly
+
+Both silhouettes are compared AFTER bounding-box alignment, and the two inputs have unrelated framing (a photograph
+with a field and a sky, a render on a plain background), so the alignment is what makes any comparison possible at
+all. The consequence is that a whole-subject translation is normalised away by design: this measures how the mass
+sits INSIDE the aligned silhouette, not where the subject sits in its own frame. A render that is entirely in the
+wrong place in frame is invisible here and always will be, because the frame is not shared. What it can catch, and
+does, is the part the alignment cannot remove: a crown that leans, a limb on the wrong side, weight that has moved
+from one side of the subject to the other at one height.
+
+Not in the overall, no weight changed by its existence, and it is attached in `scripts/score.py` rather than inside
+`score()`, because the scorer id hashes the body of `score()` and a diagnostic computed there would move the id
+without moving a single score.

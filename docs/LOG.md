@@ -1748,3 +1748,88 @@ The branch system is being rebuilt on a new engine (Prusinkiewicz 2007 space col
 4. TOOLING: band profile = score.py --pockets (20 bands, width/silhouette height, diagnostic not scored); fixed mask docs/refmasks/tree_ref.png; SCORING.md records the dot-stipple false-positive class.
 5. REFERENCE SCENE: scenes/tree6.py + engine/programs/tree_v3.json at this commit is the fractal baseline. Its known wrongness: recursion with a generation counter gives no branch KINDS (primary/secondary/twig/fine-twig are one object at different scales), and leaves are sprinkled at twig tips belonging to no branch, which is why the crown masses. The no-leaves test can be run against it (NOSAMP=1 or the sample1 path both render; GREY=1 for clay).
  3fdfc09 (tree pass 36: root flare = profile opening + diving buttresses, band 18 0.41->0.09; inheritance LOG for the new engine)
+
+Why no correction ships. Five candidate tests, all measured, all fail: no spectral peak (1.3x median in the speckled
+render, 1.6x in the clean one: the artifact is broadband, so there is no lattice frequency); 95% of edge pixels are in
+components of 20 px or more (the specks chain along twigs); a 3x3 median removes 3% of them; blurring both sides at
+sigma 1-2 leaves the gap at 1.99/1.93/1.86; and a density threshold on bright thin features measures 7.1% for the
+speckled render, 5.0% for the clean one and 34.3% for the reference PHOTO, so any threshold that fires on the artifact
+fires harder on the reference. Three quarters of the pay-off is tone, which no high-frequency filter touches.
+
+What ships: core/speckle1.py (stats, despeck, add_from) with scripts/test_speckle1.py, scripts/speckle.py as the
+command line, and the section in docs/SCORING.md. Diagnostic only: no term, no weight, no score moved, and the scorer id
+stayed score1 v1.6 #02d9389e, verified by re-scoring p32 (62.96) and p33 (61.11) after the change.
+
+Also worth recording: p32 and p33 are not a clean A/B of the artifact. 23% of pixels differ by more than 10/255 and the
+crown's twig structure changed (p32 carries many more fine twigs, p33 fewer and chunkier limbs), so part of the 1.85 was
+never the dots.
+
+## pass 26 (agent: advanced buildings) - the massing is driven by the reference band table
+
+Not hand-placed. The scene now holds the reference's own silhouette width per twentieth of height (band 1 at the top, from the scorer's band line) and a fit pass that scales each stack's plan about the silhouette centre until the stack's width at its mid height matches the table. Widths only: heights and stacking order are untouched, so the tree cannot break.
+
+  REF_BAND_W = 0.06 0.17 0.20 0.21 0.47 0.50 0.52 0.54 0.54 0.57 0.55 0.57 0.59 0.56 0.56 0.56 0.57 0.62 0.62 0.73
+
+Three things that matter if you reuse this:
+- The normalising base must be the width of the whole composition, not the podium. With the podium the base every band above it came out too narrow.
+- One pass is not enough, because scaling one stack changes the silhouette the next is measured against. Damped iteration converges: k = 1 + 0.6 (target/current - 1), clamped to 0.78..1.30, eight passes.
+- A full step per pass diverges: the first version reached k = 1.8 per pass and pushed bands 3-4 to 0.59 against the reference's 0.28.
+
+Measured, mean absolute band error: 0.090 before, 0.055 after. Best bands are 8-15, all within 0.04. Worst are band 4 (+0.21, the crown zone) and band 16 (-0.15, the base).
+
+Wings: they now wear the same punched wall as the stacks with an opaque back plane, and the crown cage is narrowed to 0.58 of its mass (it was 0.92 and it was what held band 4 wide). Wings help the profile - with WINGS=0 the mean error goes to 0.074 - so they stay.
+
+## tree pass 35: crown_grow was the band-6 filler; shelf pancake replaces it
+Socket-height test (t_range 0.68->0.78): limb low extent shrank (+-1.5 -> +-0.9 m) but band 14 (score.py, from top; = 30-35% from bottom) did not move (0.71 vs 0.69 error). Per-tag x-extent by z slice showed the band is TWIGS (x -6.2..1.7 at z 3.45-4.0), not limbs or sockets. prune_tips max_radius 0.09->0.26: zero change, the wide low twigs are mid-members, not tips. Cause: crown_grow contained growth inside two fat ellipsoids (z 3.9, radii [9.5,9.5,1.9]) - far below and wider than the crown profile, and only tips get pruned back. Fix: crown_grow = crown profile + one shelf ellipsoid (centre z 4.5, radii [8.5,8.5,0.8]) so twigs fill the shelf shoulder but cannot grow below it. Band profile [score1 v1.6 #02d9389e, mask docs/refmasks/tree_ref.png, cam three4, clay GREY]: mean error 0.27 -> 0.09 of silhouette height (34% -> 12% of ref mean band width); band 14: 0.69 -> 0.07; shelf band 13: 0.23 -> 0.22; worst remaining is band 18 (root flare zone, 0.41, trunk refit territory). Overall 64.5 colour (sil 63.0 edge 66.8 color 43.4 fine 62.5 layout 91.2) vs 65.2 engine-refit baseline on the old crown_grow: -0.7, inside noise; the bands were the target. Mid bands 7-13 closed with the shelf pancake (errors <= 0.1 except band 13 at 0.22), so the leash test is deferred - the mid deficit was twigs drooping below the envelope, not clumps held short of it. Leaf note from main: LEAFSAMP 0.030 = 24 pts/leaf is the box's memory ceiling, not where the leaf reads; the leaf reads at 174 pts (0.010). Renderer taking points+normals directly is the change to ask for when leaf density OOMs (3.5x, in AUTHORING.md).
+
+## form and texture reported separately, always (scoring agent)
+
+The score is one number over five terms and a texture difference reads exactly like a form difference. Three passes
+today died of that: the tree's dots, the sunflower's dark gradient, the fox's ground shadow were texture pretending to
+be form. So every score now carries two labelled numbers, decomposed from the terms that already exist.
+
+  FORM    silhouette, layout, the 8x8 edge distribution correlation, the fine term's per-scale spatial agreement
+  TEXTURE edge density, strength and orientation mix, the colour term, the fine term's energy ratios
+
+No weight changed: each component keeps the weight it had, and the overall is exactly 0.58 x form + 0.42 x texture,
+0.58 and 0.42 being the weight mass in each bucket. core/formtex1.py, scripts/formtex.py, scripts/test_formtex1.py
+(which also rebuilds m_edge and m_fine from their own parts, so the split's constants fail loudly if those formulas
+ever move), two lines on the panel, and the section in docs/SCORING.md. Scorer id unchanged (score1 v1.6 #02d9389e) and
+the overall values are bit-identical: p32 62.96, p33 61.11 re-scored after the change.
+
+The tree, p32 vs p33, in one pass:
+
+  p32  overall 62.96   FORM 63.1   TEXTURE 62.8
+  p33  overall 61.11   FORM 62.2   TEXTURE 59.6
+  gap +1.85 = form +0.50 (27%) + texture +1.35 (73%)
+
+Form 0.87 apart (same shape, inside the noise band), texture 3.21 apart, and the dose test says the speckle alone is
+worth 1.31 of the 1.85. Same form; same texture once the sparkle is discounted. The rule that follows is in SCORING.md:
+a texture-carried difference is a statement about how photographic the render looks, not about the object, and it is to
+be ignored rather than corrected.
+
+## where the mass sits, per band: is the tree in the wrong place or the wrong shape? (scoring agent)
+
+Main asked for a placement number to sit beside the heatmap: crown or mass centroid against the reference, per band,
+because "a render can be the right shape and in the wrong place". core/shift1.py, scripts/test_shift1.py (6 cases, 24
+checks, 0 failures), and scripts/score.py prints it; one line on the panel. Diagnostic only: NOT in the overall, no
+weight touched, scorer id unchanged (score1 v1.6 #02d9389e), p32 62.96 and p33 61.11 bit-identical after the change.
+
+The first version of the number was wrong in the way that matters, and the test suite did not catch it because the
+synthetic cases were too kind. It reported band 7 of the tree at -0.41 of width, which reads as a trunk 0.4 widths
+too far left. The edges in that band are the same in both silhouettes (0.88 of frame width against 0.95): the band
+covers the same ground, only the weight inside it is on the other side. So every band is now classified - shifted /
+wider / narrower / lopsided / distribution / aligned - and only "shifted" (both edges moving together) counts as
+placement. Case 6 of the test is that exact shape: a bar added on one side must be called a width difference and must
+not move the placement number.
+
+What it says about the tree (p32 / p33 against tree_ref#6a6d00df): crown +0.012 / +0.010 of its own width to the
+right, whole-subject centroid -0.063 / -0.069, vertical 0.000, no band moved as a whole in either render. Widest
+centroid difference is band 7 at -0.405 / -0.420, kind distribution. Band 8 is where the real difference is: ours
+0.46 of frame width against the reference's 0.16, extra mass on the left low down - the same region the silhouette
+panel shows blue.
+
+Stated limit, in SCORING.md as well: the comparison is bbox-aligned, so a whole-subject translation is normalised
+away by design and this number measures mass distribution inside the silhouette, not position in the frame. Overfit
+caveat as always: n=2 renders on one scene, so the offsets are a description of these two renders, not a calibrated
+threshold.
