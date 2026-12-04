@@ -11,6 +11,24 @@ from cam import _cam
 SPLAT_BUDGET = 2_000_000      # scratch cells one splat chunk may use; see splat_buffers
 
 
+PATH_NOTE = {}   # what the last splat_buffers call did; soft_render/toon_render print it as the render's path line
+
+
+def _path_line(sp_px, n, path='core16.splat_buffers'):
+    """One line that says HOW a picture was drawn: this path splats POINT CLOUDS at the declared metre spacing and has no pixel rule
+    (no faces, no resampling, no radius cap). A splat wider than a few pixels turns a thin feature into a blob and cannot show
+    one smaller than itself; the shade1.render_parts path resamples mesh parts at 0.9 px instead."""
+    import sys
+    big = float((sp_px > 4).mean()) if len(sp_px) else 0.0
+    msg = ('[render path] %s: %d point-cloud points, metre spacing as declared by the scene, NO pixel rule. splat radius px: '
+           'median %.1f, p95 %.1f, max %.1f; %.1f%% of points wider than 4 px%s' % (
+        path, n, float(np.median(sp_px)) if len(sp_px) else 0, float(np.percentile(sp_px, 95)) if len(sp_px) else 0,
+        float(sp_px.max()) if len(sp_px) else 0, 100 * big,
+        ' (UNDER-SAMPLED: features thinner than the splat cannot be resolved; use spacing_for_pixels or shade1.render_parts with faces)' if big > 0.02 else ''))
+    PATH_NOTE['last'] = msg
+    print(msg, file=sys.stderr, flush=True)
+
+
 def splat_buffers(verts, normals, cam, W, H, spacing=0.005, ss=2):
     pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'], cam.get('up'))
     Wf, Hf = W * ss, H * ss
@@ -24,6 +42,7 @@ def splat_buffers(verts, normals, cam, W, H, spacing=0.005, ss=2):
     sel, px, py, z = sel[order], px[order], py[order], z[order]
     sp = np.broadcast_to(np.asarray(spacing, float), (len(verts),))[sel]
     rv = np.maximum(1, np.ceil(sp * 0.9 / (z * sc / Hf)).astype(int))
+    _path_line(rv / ss, len(rv))
     zbuf = np.full(Hf * Wf, np.inf); vid = np.full(Hf * Wf, -1, np.int64)
     # Splats are written in vertex chunks. One chunk costs about SPLAT_BUDGET int64 cells at its widest
     # offset; writing every vertex of a multi-million point cloud in one pass needs gigabytes of scratch

@@ -286,9 +286,10 @@ A metre spacing grew the error with zoom (3.8 -> 13.8 -> 20.7 px). If you must h
 calling a thin feature a mesh fault, render it at 3x the magnification: if the artefact grew, it is the renderer.
 
 ### Point budget (draft vs record)
-`render_parts` spends `point_budget` by PROJECTED SCREEN AREA with a depth-tested coarse sample: a part covering 40% of the frame is
-given 40% of the points, a part that needs fewer returns the rest (water-filling), and triangles hidden behind other surfaces get none.
-Pass `report=True` for the table (part, screen %, demand, budget, points, pitch). The budget counts resampled points only; a part's
-original vertices are kept on top, so `points` can exceed `budget` for dense meshes.
-A draft can use `point_budget=500_000`: the pixel rule still holds because every part coarsens UNIFORMLY (same pitch). Picture of
-record: 1.5M, about 6-8 s and 1.5 GB at 640x800 on the 2 GB box.
+`render_parts` resamples mesh parts at 0.9 px, spending `point_budget` on VISIBLE triangles only (a coarse depth-tested sample drops hidden ones).
+`report=True` prints part, screen share, demand, budget, points, pitch. When the budget binds, every part coarsens by the SAME factor
+(`allocation='uniform'`); a limit of 1.5x (`MAX_RELAX`) is declared, past it `RenderBudgetError` names the budget needed. A draft at
+`point_budget=500_000` on the building needs `max_relax=2`; the record picture (1.5M) is about 10 s and 1.5 GB at 640x800. The
+budget counts resampled points; a part's original vertices stay on top, so `points` can exceed `budget`. Estimated peak memory is checked
+first and the render is refused with a suggested budget instead of being killed (set STUDIO_MEM_MB to pin the limit). Every render
+prints a `[render path]` line: shade1.render_parts has the pixel rule; core16.splat_buffers (soft_render, toon_render) does not.

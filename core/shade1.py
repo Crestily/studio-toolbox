@@ -635,7 +635,14 @@ def spacing_for_pixels(cam, W, H, ss, depth, px=0.9):
     return float(px) * np.asarray(depth, float) * sc / (H * ss)
 
 
-def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000, tri_mask=None):
+class RenderBudgetError(RuntimeError):
+    """Raised instead of silently degrading: the render cannot be produced honestly within the point budget or memory."""
+
+
+MAX_RELAX = 1.5     # declared limit: the achieved pitch may be at most this factor above the 0.9 px target; beyond it, refuse
+
+
+def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000, tri_mask=None, max_relax=None, part=None):
     """Scale-free point set for a triangle mesh. Every triangle is area-sampled at one point per target_px x target_px SS-pixels at
     its NEAREST vertex depth (R2 low-discrepancy, stochastic rounding), the mesh's own vertices are kept, and every point's spacing
     is set from the pixel rule (target_px * pixel footprint at its own depth), so its splat radius is ceil(0.9 * target_px) = 1 px
@@ -670,8 +677,14 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
             break
         scale_px *= (k.sum() / budget) ** 0.5 * 1.05
     if scale_px > target_px * 1.001:
-        warnings.warn('shade1: point budget %d reached, sample pitch relaxed from %.2f to %.2f px; render smaller or in a tighter view'
-                      % (budget, target_px, scale_px))
+        need = int((area / np.maximum(target_px * zmin * sc / Hf, 1e-12) ** 2).sum())
+        lim = MAX_RELAX if max_relax is None else max_relax
+        msg = ('shade1: part %s: demand %d points at %.2f px exceeds its budget %d; pitch relaxed to %.2f px (x%.2f, limit x%.2f). '
+               'A part needs budget >= %d to hold %.2f px.' % (part, need, target_px, budget, scale_px, scale_px / target_px, lim, need, target_px))
+        if scale_px > target_px * lim:
+            raise RenderBudgetError(msg + ' REFUSED: raise point_budget to about %d, render smaller, or pass max_relax=%.1f to accept '
+                                    'a coarser pitch knowingly.' % (int(need / max(budget, 1) * budget * 1.0 + 0), scale_px / target_px))
+        warnings.warn(msg)
     _PITCH['last'] = scale_px
     rng = np.random.RandomState(0)
     n = np.floor(k).astype(np.int64) + (rng.rand(len(k)) < (k - np.floor(k)))
@@ -747,7 +760,7 @@ def _demand_and_cover(parts_idx, parts, cam, W, H, ss, sample_px):
     return demand, cover, vis
 
 
-def _allocate_budget(parts, cam, W, H, ss, sample_px, total):
+def _allocate_budget(parts, cam, W, H, ss, sample_px, total, mode='uniform'):
     """Split the point budget by PROJECTED SCREEN AREA (water-filling: a part that needs fewer points than its share gives the rest
     back). Pay for what is in the frame, not for what is in the model."""
     idx = [i for i, p in enumerate(parts) if p.get('faces') is not None and len(p['verts'])]
@@ -760,7 +773,15 @@ def _allocate_budget(parts, cam, W, H, ss, sample_px, total):
     bud = {}; left = float(total); active = [i for i in idx if demand[i] > 0]
     for i in idx:
         if demand[i] <= 0: bud[i] = 1000
-    for _ in range(8):
+    dsum = sum(demand[i] for i in active)
+    if mode == 'uniform':
+        # Every part gets demand x (budget / total demand): when the budget binds the pitch coarsens by the SAME factor on every
+        # part. Splitting by screen share instead gave a 3% part 4x coarser than a 33% part on the building: grain is where
+        # the pitch varies inside the picture, not where it is coarse (see LOG_render.md).
+        k = min(1.0, total / dsum) if dsum else 1.0
+        for i in active: bud[i] = int(demand[i] * k) + 1
+        active = []; left = 0.0
+    for _ in range(8 if active else 0):
         ws = sum(share[i] for i in active) or 1.0
         done = [i for i in active if demand[i] <= left * share[i] / ws]
         if not done: break
@@ -776,14 +797,93 @@ def _allocate_budget(parts, cam, W, H, ss, sample_px, total):
     return bud
 
 
-def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget=1_500_000, report=False, **kw):
+def _mem_limit_mb():
+    """Memory the process may use: STUDIO_MEM_MB, else the cgroup limit, else MemAvailable."""
+    import os
+    if os.environ.get('STUDIO_MEM_MB'): return float(os.environ['STUDIO_MEM_MB'])
+    for f in ('/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes'):
+        try:
+            x = open(f).read().strip()
+            if x.isdigit() and int(x) < 1 << 50: return int(x) / 2 ** 20
+        except OSError: pass
+    try:
+        for ln in open('/proc/meminfo'):
+            if ln.startswith('MemAvailable'): return int(ln.split()[1]) / 1024
+    except OSError: pass
+    return None
+
+
+# peak MB = base + per-point + per-SS-megapixel. Fit to measured peaks (trunk 720x760 SS1/2/3: 892/1114/1594 MB with 1.59M points;
+# building 640x800 SS2, 2.76M points: 1553 MB); the fit sits 15-20% above every measured peak on purpose.
+MEM_BASE_MB, MEM_PER_POINT_B, MEM_PER_MPX_MB = 200.0, 480.0, 150.0
+
+
+def estimate_peak_mb(n_points, W, H, ss):
+    return MEM_BASE_MB + n_points * MEM_PER_POINT_B / 2 ** 20 + W * H * ss * ss / 1e6 * MEM_PER_MPX_MB
+
+
+def _check_memory(parts, bud, W, H, ss, point_budget, mem_limit_mb=None, headroom=0.85):
+    """Refuse loudly, with a number, instead of being OOM-killed (SIGKILL leaves no traceback and the scene looks like it ran)."""
+    lim = mem_limit_mb or _mem_limit_mb()
+    if not lim: return
+    n_orig = sum(len(p['verts']) for p in parts)
+    n_new = sum(bud.values()) if bud else 0
+    est = estimate_peak_mb(n_orig + n_new, W, H, ss)
+    if est <= lim * headroom: return
+    fixed = MEM_BASE_MB + W * H * ss * ss / 1e6 * MEM_PER_MPX_MB + n_orig * MEM_PER_POINT_B / 2 ** 20
+    room = lim * headroom - fixed
+    sugg = int(max(room, 0) * 2 ** 20 / MEM_PER_POINT_B)
+    ss_ok = max([k for k in (1, 2, 3, 4) if estimate_peak_mb(n_orig + n_new, W, H, k) <= lim * headroom] or [0])
+    raise RenderBudgetError('shade1: estimated peak %.0f MB (%d original + %d resampled points, %dx%d at ss=%d) exceeds %.0f%% of the %.0f MB '
+                            'available. REFUSED rather than risk a silent SIGKILL. %s%s' % (
+        est, n_orig, n_new, W, H, ss, 100 * headroom, lim,
+        ('Lower point_budget to about %d (currently %d)' % (min(sugg, point_budget), point_budget)) if sugg > 0 else
+        'The original vertices and frame alone do not fit: reduce ss or the frame size',
+        ('; or use ss=%d.' % ss_ok) if ss_ok and ss_ok < ss else '.'))
+
+
+def screen_pitch_stats(v, cam, W, H, ss, block=32, max_pts=1_000_000):
+    """GRAIN METRIC. Screen-space spacing of a part's points (SS pixels): nearest-neighbour distance among the FRONT points
+    (within a depth slack of the part's own nearest surface per pixel). Returns dict(nn_mean, nn_std, cv, region_std, n):
+    grain shows where the pitch VARIES inside a part, so region_std (std of block-mean nn over block x block px cells, cells
+    with >= 20 points) is the number that tracks it; nn_mean says how coarse the part is overall."""
+    from cam import _cam
+    from scipy.spatial import cKDTree
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Hf, Wf = H * ss, W * ss
+    q = np.asarray(v, float) - pos; z = q @ fw; ok = z > 0.1
+    zz = np.maximum(z, 1e-9)
+    x = (q @ rt) / zz / sc * Hf + Wf / 2; y = Hf / 2 - (q @ up) / zz / sc * Hf
+    ok &= (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
+    x, y, z = x[ok], y[ok], z[ok]
+    if len(x) < 50: return None
+    cell = y.astype(np.int64) * Wf + x.astype(np.int64)
+    zb = np.full(Hf * Wf, np.inf); np.minimum.at(zb, cell, z)
+    front = z <= zb[cell] + 0.01 * z + 2.0 * z * sc / Hf
+    x, y = x[front], y[front]
+    if len(x) > max_pts:
+        return None
+    d = cKDTree(np.c_[x, y]).query(np.c_[x, y], k=2)[0][:, 1]
+    bi = (y // block).astype(np.int64) * (Wf // block + 2) + (x // block).astype(np.int64)
+    cnt = np.bincount(bi); sm = np.bincount(bi, d)
+    good = cnt >= 20
+    rs = float((sm[good] / cnt[good]).std()) if good.sum() > 2 else float('nan')
+    return dict(nn_mean=float(d.mean()), nn_std=float(d.std()), cv=float(d.std() / max(d.mean(), 1e-9)), region_std=rs, n=int(len(x)))
+
+
+def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget=1_500_000, report=False, allocation='uniform', max_relax=None, mem_limit_mb=None, **kw):
     """parts: list of dicts with verts, normals, colors (n,3 or (3,)), and optional rough, metal,
     emissive, opacity, spacing (scalars or per-vertex). Per-instance attributes: a part may carry
     icolors (k,3) and/or iemissive (k,3) with iid (n,) mapping each vertex to its instance; the
     per-instance value then replaces colors/emissive. That is how a scene lights individual
     windows or tints individual leaves without splitting parts. Concatenates and renders in one call."""
     V, Nv, C, R, M, E, O, S = [], [], [], [], [], [], [], []
-    bud = _allocate_budget(parts, cam, W, H, kw.get('ss', 2), sample_px, point_budget)
+    import sys
+    _nf = sum(1 for p in parts if p.get('faces') is not None and len(p['verts']))
+    print('[render path] shade1.render_parts: %d parts, %d with faces (pixel rule: %.1f px sampling, 1 px splats), %d point clouds '
+          '(metre spacing, radius capped at %.0f px)' % (len(parts), _nf, sample_px, len(parts) - _nf, max_splat_px or 0), file=sys.stderr, flush=True)
+    bud = _allocate_budget(parts, cam, W, H, kw.get('ss', 2), sample_px, point_budget, allocation)
+    _check_memory(parts, bud, W, H, kw.get('ss', 2), point_budget, mem_limit_mb)
     for pi, p in enumerate(parts):
         v = np.asarray(p['verts'], float); nn = len(v)
         nv = np.asarray(p['normals'], float)
@@ -808,9 +908,12 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
                 warnings.warn('shade1: spacing in metres is ignored for parts with faces (pixel rule: one point per %.1f px, '
                               'splat radius 1 px). Pass faces; drop spacing.' % sample_px, DeprecationWarning, stacklevel=2)
             v, nv, c, r, m_, e_, o, s = _pixel_resample(v, [nv, c, r, m_, e_, o, s], p['faces'], cam, W, H, kw.get('ss', 2), sample_px,
-                                                                  budget=bud.get(pi, 50_000), tri_mask=_VIS.get(pi))
+                                                                  budget=bud.get(pi, 50_000), tri_mask=_VIS.get(pi),
+                                                                  max_relax=max_relax, part=pi)
             for row in LAST_ALLOCATION:
-                if row['part'] == pi: row['pitch_px'] = _PITCH.get('last'); row['points'] = len(v)
+                if row['part'] == pi:
+                    row['pitch_px'] = _PITCH.get('last'); row['points'] = len(v)
+                    if report: row['grain'] = screen_pitch_stats(v, cam, W, H, kw.get('ss', 2))
             nv /= np.maximum(np.linalg.norm(nv, axis=1, keepdims=True), 1e-9)
         if p.get('faces') is None and len(v) and max_splat_px:
             from cam import _cam
@@ -827,9 +930,11 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
     kw.pop('spacing', None)
     if report and LAST_ALLOCATION:
         tp = sum(r.get('points', 0) for r in LAST_ALLOCATION) or 1
-        print('part  verts  screen%  demand   budget   points  points%  pitch_px')
+        print('part  verts  screen%  demand   budget   points  points%  pitch_px  nn_mean nn_std  cv  region_std')
         for r in LAST_ALLOCATION:
-            print('%4d %6d %7.1f %8d %8d %8d %7.1f  %s' % (r['part'], r['verts'], 100 * r['screen_share'], r['demand'], r['budget'], r.get('points', 0), 100 * r.get('points', 0) / tp, '%.2f' % r['pitch_px'] if r.get('pitch_px') else '-'))
+            print('%4d %6d %7.1f %8d %8d %8d %7.1f  %s' % (r['part'], r['verts'], 100 * r['screen_share'], r['demand'], r['budget'], r.get('points', 0), 100 * r.get('points', 0) / tp, '%.2f' % r['pitch_px'] if r.get('pitch_px') else '-'), end='')
+            g = r.get('grain')
+            print('  %.2f %.2f %.2f %.3f' % (g['nn_mean'], g['nn_std'], g['cv'], g['region_std']) if g else '  -')
     return render(np.concatenate(V), np.concatenate(Nv), np.concatenate(C), cam, W, H,
                   spacing=np.concatenate(S), rough=np.concatenate(R), metal=np.concatenate(M),
                   emissive=np.concatenate(E), opacity=np.concatenate(O), **kw)
