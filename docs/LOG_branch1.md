@@ -550,3 +550,20 @@ Raising the sample density on the twig and fine groups (twig 4x to 12x, fine 6x 
 203,390) turns the dots into continuous threads, which is the picture the sub-pixel rule is asking for. The
 renderer does not yet have a dedicated line rasteriser: what makes the twigs read as lines is that the samples
 now sit closer together than a pixel along the branch.
+
+## Forks per tip: the second half of the order budget
+
+Lateral vigour decay with order does not invert the budget on its own: order 2 held 0.336, 0.463 and 0.518 of
+the total length at order_decay 0.80, 0.60 and 0.45. The tip count doubles at every fork, so no vigour decay can
+outrun it. A tip now forks a declared number of times in its life (forks_per_tip):
+
+| forks_per_tip | order shares 0..4 | nodes |
+|---|---|---|
+| 99 (unlimited) | 0.050 0.206 0.411 0.292 0.040 | 3,461 |
+| 4 | 0.069 0.271 0.405 0.251 0.004 | 40,008 |
+| 2 | 0.250 0.500 0.250 | 40,001 |
+
+At two forks per tip the budget is geometric: the trunk holds a quarter of the total length and order 1 holds
+half, which is the shape a real tree has. The peak radius moves back out to 5.75 m at that setting because the
+crown is then a binary tree with long limbs and few twigs, so forks_per_tip and the twig orders have to be
+tuned together.

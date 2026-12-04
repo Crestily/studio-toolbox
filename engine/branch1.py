@@ -971,6 +971,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
+              forks_per_tip=99,
               max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6):
     """THE OTHER GROWTH MODE: no attractors, no target volume. Every tip carries a direction, a length
     increment and a vigour; a tip forks at a DECLARED angle in a plane that turns by a fixed irrational angle
@@ -986,7 +987,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
     for pos, d in seeds:
         d = _unit(np.asarray(d, float))
         P.append(np.asarray(pos, float)); par.append(-1); dirs.append(d); ORD.append(0); VIG.append(float(vigour0))
-        tips.append([len(P) - 1, d.copy(), float(vigour0), 0, 0.0, 0])
+        tips.append([len(P) - 1, d.copy(), float(vigour0), 0, 0.0, 0, 0])
     A = None if points is None else np.asarray(points, float).reshape(-1, 3)
     kdA = None if A is None else cKDTree(A)
     while tips and len(P) < max_nodes:
@@ -1004,7 +1005,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
                     t[2] *= 1.0 + attr_w * (float(((v @ d) > 0).mean()) - 0.5)
         nxt = []
         for t in tips:
-            i, d, vig, order, acc, fc = t
+            i, d, vig, order, acc, fc, nf = t
             if vig < vigour_min:
                 continue
             out = np.array([P[i][0], P[i][1], 0.0])
@@ -1029,7 +1030,11 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
             # the lower orders claim the length before the higher ones exist. Without it the length budget
             # inverts (measured: order 2 held 0.202 of the total length and order 3 held 0.342, a ratio of 1.70,
             # where a real tree has each order holding half to two thirds of the one below).
-            if acc >= fork_len * (internode_decay ** order) and order < max_order and len(P) + 2 < max_nodes:
+            # A TIP FORKS A DECLARED NUMBER OF TIMES IN ITS LIFE, not once per internode forever. Without this
+            # the tip count doubles at every fork and the length budget explodes at order 2 whatever the vigour
+            # decay does (measured: order 2 held 0.46 to 0.52 of the total length at every decay tried).
+            if (acc >= fork_len * (internode_decay ** order) and order < max_order and nf < forks_per_tip
+                    and len(P) + 2 < max_nodes):
                 axis = np.cross(d, np.array([0.0, 0.0, 1.0]))
                 if np.linalg.norm(axis) < 1e-6:
                     axis = np.array([1.0, 0.0, 0.0])
@@ -1046,10 +1051,10 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
                                           lateral_at)):
                     P.append(P[i] + dd * adv + d * (adv * (back - 1.0) if back < 1.0 else 0.0))
                     par.append(i); dirs.append(dd); ORD.append(oo); VIG.append(float(vv))
-                    nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1])
+                    nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1, nf + 1])
                 continue
             P.append(P[i] + d * adv); par.append(i); dirs.append(d); ORD.append(order); VIG.append(float(vig))
-            nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc])
+            nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc, nf])
         tips = nxt
     return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float),
                 order=np.array(ORD, int), vigour=np.array(VIG, float))
