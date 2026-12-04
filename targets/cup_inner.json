@@ -1,0 +1,36 @@
+{
+  "name": "cup_inner",
+  "note": "The hollow of the cup: a smaller solid subtracted from the outer one, so the wall is the gap.",
+  "start": {
+    "lo": [
+      -0.06,
+      -0.06,
+      0.004
+    ],
+    "hi": [
+      0.06,
+      0.06,
+      0.13
+    ],
+    "r": 0.002
+  },
+  "power": 2.0,
+  "cap": 0.006,
+  "sections": [
+    {
+      "z": 0.008,
+      "w": 0.036,
+      "d": 0.036
+    },
+    {
+      "z": 0.05,
+      "w": 0.039,
+      "d": 0.039
+    },
+    {
+      "z": 0.11,
+      "w": 0.041,
+      "d": 0.041
+    }
+  ]
+}

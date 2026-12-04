@@ -19,7 +19,7 @@ def section_field(P, target, knobs=None):
     for s in target['sections']:
         hw = s['w'] * k.get('w', 1.0) * k.get(s.get('name', ''), 1.0)
         hd = s['d'] * k.get('d', 1.0) * k.get(s.get('name', '') + '_d', 1.0)
-        st.append((s['z'], s.get('cx', 0.0), s.get('cy', 0.0), hd, hw, s.get('p', 2.6)))
+        st.append((s['z'], s.get('cx', 0.0), s.get('cy', 0.0), hd, hw, s.get('p', target.get('power', 2.6))))
     return loft_sections(P, target.get('axis', 'z'), st, power=target.get('power', 2.6),
                          cap=target.get('cap', 0.01))
 
@@ -147,6 +147,8 @@ def form_solid(P, target, knobs=None, block=None):
     d = np.maximum(block(P), section_field(P, target, knobs))
     for bp in target.get('blend', []):                     # a feature built from its own target, blended on
         d = blend(d, form_solid(P, load_target(bp['target']), bp.get('knobs')), float(bp.get('k', 0.010)))
+    for sp in target.get('subtract', []):                  # hollow: remove another target's volume
+        d = np.maximum(d, -form_solid(P, load_target(sp['target']), sp.get('knobs')))
     if target.get('brush'): d = brush_stack(d, P, target['brush'])
     if target.get('despike'): d = despike(d, P, float(target['despike']))
     return d

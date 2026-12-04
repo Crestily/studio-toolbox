@@ -467,3 +467,10 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   ridges. On the ear: a helix rim ring around the concha. The ear reads as a rim with a bowl now.
 - Numbers still pass: chin 68.2/68, jaw 124.5/126, cheek 186.7/182, temple 168/168, depth 192.7/192,
   height 261/262.
+
+## 06:53 hollow by subtraction, and the same kit on a cup
+- `form_solid` accepts a `subtract` list: another target's volume is removed. That is the hollow the kit
+  was missing. A cup is now outer sections minus inner sections, wall 4 mm, in `targets/cup.json` +
+  `targets/cup_inner.json`, scene `scenes/cup.py`. Same code path as the head, different numbers.
+- Section power now defaults to the target's own `power`, so a round form is round without repeating it
+  on every station.

@@ -1,0 +1,67 @@
+{
+  "name": "cup",
+  "note": "A cup from numbers only: an outer wall that widens to the rim, hollowed by subtracting an inner target.",
+  "start": {
+    "lo": [
+      -0.06,
+      -0.06,
+      -0.01
+    ],
+    "hi": [
+      0.06,
+      0.06,
+      0.12
+    ],
+    "r": 0.003
+  },
+  "power": 2.0,
+  "cap": 0.008,
+  "sections": [
+    {
+      "z": 0.0,
+      "w": 0.04,
+      "d": 0.04
+    },
+    {
+      "z": 0.006,
+      "w": 0.041,
+      "d": 0.041
+    },
+    {
+      "z": 0.05,
+      "w": 0.043,
+      "d": 0.043
+    },
+    {
+      "z": 0.098,
+      "w": 0.045,
+      "d": 0.045
+    }
+  ],
+  "subtract": [
+    {
+      "target": "targets/cup_inner.json"
+    }
+  ],
+  "measure": [
+    {
+      "name": "height",
+      "kind": "height",
+      "want": 0.1
+    },
+    {
+      "name": "rim_w",
+      "kind": "width",
+      "z": 0.096,
+      "band": 0.003,
+      "want": 0.09
+    },
+    {
+      "name": "base_w",
+      "kind": "width",
+      "z": 0.004,
+      "band": 0.003,
+      "want": 0.082
+    }
+  ]
+}
