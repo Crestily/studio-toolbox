@@ -131,7 +131,7 @@ if os.environ.get('PROVE'):
     xx = STR * tt + 0.9 * np.sin(2.0 * ph0 + 0.8) + 0.5 * np.sin(5.0 * ph0 + 11 * tt)
     k = np.where(np.abs(xx - 2 * np.pi * j) <= 0.75)[0]
     ulo, uhi = float(uu[k[0]]), float(uu[k[-1]])
-    sel = (np.abs(T1 - ph0) < 0.15) & (U1 > ulo - 0.004) & (U1 < uhi + 0.004)          # this stripe and its neighbours' gaps only
+    sel = (np.abs(T1 - ph0) < float(os.environ.get("PW", 0.15))) & (U1 > ulo - 0.004) & (U1 < uhi + 0.004)          # this stripe and its neighbours' gaps only
     cs = np.where(mask[sel, None] > 0.5, brown[None], cream[None])
     r2 = mark1.measure(U1[sel], T1[sel], cs, mark1.Region((ulo, uhi), (ph0 - 0.05, ph0 + 0.05), 'stripe %d at phi 1.0' % j), brown)
     print('\n'.join(mark1.report_lines(r2)))
