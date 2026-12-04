@@ -65,19 +65,22 @@ def rig_face_points(rig):
 
 @tool('shape')
 def rig_head(P, rig):
-    """Skull from the rig: one loft from the chin landmark to the crown, sized by head width and depth."""
+    """Skull from the rig's two outlines: the front view gives half-width per height, the side view
+    gives half-depth and its own x centre (chin forward, skull back), and the exponent changes from a
+    flat face at the eye line to a round crown. Every station is a fraction of the head box."""
     L = rig_landmarks(rig)
-    chin, crown = L['chin'], L['crown']
+    chin = L['chin']
     hw, hd = L['head_w'] / 2, L['head_d'] / 2
-    prof = [(0.00, 0.30, 0.40), (0.08, 0.52, 0.60), (0.19, 0.74, 0.80),
-            (0.34, 0.92, 0.94), (0.52, 1.00, 1.00), (0.68, 0.97, 0.97),
-            (0.82, 0.82, 0.86), (0.93, 0.55, 0.60), (1.00, 0.24, 0.28)]
-    sec = []
-    for (t, fw, fd) in prof:
-        z = chin[2] + t * L['head_h']
-        cx = chin[0] + 0.06 * hd * (1.0 - t) ** 2          # chin a little forward of the brow
-        sec.append((z, cx, chin[1], hd * fd, hw * fw))
-    return loft_sections(P, 'z', sec, power=2.3, cap=0.030)
+    prof = [(0.00, 0.30, 0.40, 0.10, 2.2), (0.10, 0.56, 0.62, 0.06, 2.3),
+            (0.25, 0.78, 0.82, 0.03, 2.5), (0.42, 0.94, 0.96, 0.00, 2.7),
+            (0.60, 0.99, 1.00, -0.02, 2.6), (0.75, 0.94, 0.95, -0.04, 2.4),
+            (0.88, 0.78, 0.82, -0.05, 2.2), (0.97, 0.48, 0.55, -0.05, 2.1),
+            (1.00, 0.22, 0.28, -0.05, 2.0)]
+    st = []
+    for (t, fw, fd, cx, pw) in prof:
+        st.append((chin[2] + t * L['head_h'], chin[0] + cx * hd, chin[1],
+                   hd * fd, hw * fw, pw))
+    return two_view_loft(P, 'z', st, cap=0.030, smooth=1)
 
 
 def _interp1(x, xs, ys):

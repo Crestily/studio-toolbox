@@ -130,15 +130,24 @@ def plate(P):
 
 
 # ------------------------------------------------------------------ body: all from the rig
+CHEST_X = _surface_x(lambda Q: rig_torso(Q, RIG), 0.050, L['chest'][2])
+BACK_X = _surface_x(lambda Q: rig_torso(Q, RIG), -0.050, L['chest'][2])
+
+
 def torso(P):
     d = rig_torso(P, RIG)
-    for sy in (1, -1):                                        # deltoid
-        d = rig_mass(P, d, RIG, 'shoulder_joint', (-0.010, 0.085, -0.030), (0.062, 0.055, 0.042),
-                     k=0.022, bound=0.085, sy=sy)
-        d = rig_mass(P, d, RIG, 'chest', (0.400, 0.030, 0.032), (0.085, 0.058, 0.042),
-                     k=0.020, bound=0.075, sy=sy)             # pectoral
-        d = rig_mass(P, d, RIG, 'shoulder', (-0.300, 0.020, 0.020), (0.060, 0.048, 0.032),
-                     k=0.020, bound=0.075, sy=sy)             # shoulder blade
+    for sy in (1, -1):                                        # pectoral: a plane, not a bump
+        d = dome(d, P, (CHEST_X - 0.010, sy * 0.052, L['chest'][2] + 0.006), (0.070, 0.050),
+                 0.009, axis='x', power=2.4, rim=0.010, rim_h=0.0)
+        d = cavity(d, P, (CHEST_X - 0.002, sy * 0.052, L['chest'][2] - 0.032), (0.056, 0.005),
+                   0.004, axis='x', power=2.0)                 # crease under the pectoral
+        d = dome(d, P, (-BACK_X + 0.010, sy * 0.045, L['chest'][2] + 0.030), (0.058, 0.055),
+                 0.007, axis='x', power=2.4, rim=0.012, rim_h=0.0)   # shoulder blade
+    d = dome(d, P, (CHEST_X - 0.014, 0.0, L['waist'][2] + 0.070), (0.040, 0.030), 0.005,
+             axis='x', power=2.2, rim=0.010, rim_h=0.0)         # sternum
+    for sy in (1, -1):                                        # deltoid: the corner of the shoulder
+        d = rig_mass(P, d, RIG, 'shoulder_joint', (-0.006, 0.060, 0.026), (0.070, 0.060, 0.055),
+                     k=0.020, bound=0.080, sy=sy)
     d = rig_mass(P, d, RIG, 'hip', (0.330, 0.0, 0.010), (0.110, 0.078, 0.050),
                  k=0.024, bound=0.095)                        # pelvis
     return d
