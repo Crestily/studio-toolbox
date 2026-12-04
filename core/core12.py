@@ -114,14 +114,21 @@ def field_normals(verts, sdf, e=0.0006):
     n = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
     return n.astype(np.float32)
 
-def mesh_normals(verts, faces):
-    """Area weighted vertex normals."""
+def mesh_normals(verts, faces, chunk=400_000):
+    """Area weighted vertex normals. Faces are summed in chunks, so a mesh with millions of faces
+    (many repeated copies of one shape) costs a fixed scratch buffer instead of one buffer per face."""
     v = np.asarray(verts, np.float64)
-    f = faces
-    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-    nrm = np.zeros_like(v)
-    for k in range(3):
-        np.add.at(nrm, f[:, k], fn)
+    f = np.asarray(faces)
+    n = len(v)
+    acc = [np.zeros(n), np.zeros(n), np.zeros(n)]
+    for s0 in range(0, len(f), int(chunk)):
+        fc = f[s0:s0 + int(chunk)]
+        fn = np.cross(v[fc[:, 1]] - v[fc[:, 0]], v[fc[:, 2]] - v[fc[:, 0]])
+        for k in range(3):
+            idx = fc[:, k]
+            for ax in range(3):
+                acc[ax] += np.bincount(idx, weights=fn[:, ax], minlength=n)
+    nrm = np.stack(acc, 1)
     ln = np.linalg.norm(nrm, axis=1, keepdims=True)
     return (nrm / np.maximum(ln, 1e-12)).astype(np.float32)
 

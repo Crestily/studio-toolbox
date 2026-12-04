@@ -284,11 +284,14 @@ def instances(v, f, at, aim=None, scale=1.0, seed=0.0, spin=True, jitter=0.0, ti
     v = np.asarray(v, float); f = np.asarray(f, np.int64)
     tr = transforms if transforms is not None else instance_transforms(at, aim, scale, seed, spin, jitter, tilt, up)
     V = np.empty((len(tr) * len(v), 3), float)
-    F = np.empty((len(tr) * len(f), 3), np.int64)
+    # face indices stay 32 bit whenever the copy count allows it: a hundred thousand copies of a small
+    # shape is tens of millions of faces, and the wider dtype alone is hundreds of megabytes
+    _idx_t = np.int64 if len(tr) * len(v) > 2 ** 31 - 1 else np.int32
+    F = np.empty((len(tr) * len(f), 3), _idx_t)
     ov = of = 0
     for i, (o, R, s) in enumerate(tr):
         V[ov:ov + len(v)] = (v @ R.T) * s + o
-        F[of:of + len(f)] = f.astype(np.int64) + np.int64(i) * np.int64(len(v))
+        F[of:of + len(f)] = f.astype(_idx_t) + _idx_t(i * len(v))
         ov += len(v); of += len(f)
     return V, F
 

@@ -43,7 +43,7 @@ def trunk(P):
     return d
 
 # ---- leaves: attach points on the outer branches, one leaf shape repeated there
-LEAF_AT, LEAF_AIM = points_on_segments(SEGS, per_metre=380.0, seed=7.0, tip_only=False, band=1.0,
+LEAF_AT, LEAF_AIM = points_on_segments(SEGS, per_metre=560.0, seed=7.0, tip_only=False, band=1.0,
                                        min_level=1, jitter=0.05, radius_weight=0.5)
 _r = np.random.default_rng(11)
 LEAF_AT = LEAF_AT + _r.normal(0.0, 0.19, LEAF_AT.shape)

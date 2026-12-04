@@ -8,6 +8,9 @@ from scipy import ndimage
 from core12 import _cam
 
 
+SPLAT_BUDGET = 2_000_000      # scratch cells one splat chunk may use; see splat_buffers
+
+
 def splat_buffers(verts, normals, cam, W, H, spacing=0.005, ss=2):
     pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
     Wf, Hf = W * ss, H * ss
@@ -22,15 +25,23 @@ def splat_buffers(verts, normals, cam, W, H, spacing=0.005, ss=2):
     sp = np.broadcast_to(np.asarray(spacing, float), (len(verts),))[sel]
     rv = np.maximum(1, np.ceil(sp * 0.9 / (z * sc / Hf)).astype(int))
     zbuf = np.full(Hf * Wf, np.inf); vid = np.full(Hf * Wf, -1, np.int64)
+    # Splats are written in vertex chunks. One chunk costs about SPLAT_BUDGET int64 cells at its widest
+    # offset; writing every vertex of a multi-million point cloud in one pass needs gigabytes of scratch
+    # and the whole render dies, which is why the point count used to be capped by memory rather than by
+    # the shape. Chunking touches the same buffers and gives exactly the same image.
     for rr in np.unique(rv):
-        g = rv == rr; gpx, gpy, gz, gsel = px[g], py[g], z[g], sel[g]
-        for dy in range(-rr, rr + 1):
-            for dx in range(-rr, rr + 1):
-                if dx * dx + dy * dy > rr * rr + 0.5: continue
-                x, y = gpx + dx, gpy + dy
-                ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
-                idx = y[ok] * Wf + x[ok]; zz = gz[ok]; m = zz < zbuf[idx]
-                zbuf[idx[m]] = zz[m]; vid[idx[m]] = gsel[ok][m]
+        g = np.nonzero(rv == rr)[0]
+        step = max(1, int(SPLAT_BUDGET // max(1, (2 * int(rr) + 1) ** 2)))
+        for s0 in range(0, len(g), step):
+            gg = g[s0:s0 + step]
+            gpx, gpy, gz, gsel = px[gg], py[gg], z[gg], sel[gg]
+            for dy in range(-rr, rr + 1):
+                for dx in range(-rr, rr + 1):
+                    if dx * dx + dy * dy > rr * rr + 0.5: continue
+                    x, y = gpx + dx, gpy + dy
+                    ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
+                    idx = y[ok] * Wf + x[ok]; zz = gz[ok]; m = zz < zbuf[idx]
+                    zbuf[idx[m]] = zz[m]; vid[idx[m]] = gsel[ok][m]
     return zbuf.reshape(Hf, Wf), vid.reshape(Hf, Wf), (pos, fw, rt, up, sc)
 
 
@@ -112,17 +123,21 @@ def _soft_single(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.4
     zb, vid, _ = splat_buffers(verts, normals, cam, W, H, spacing, ss)
     hit = vid >= 0; Hf, Wf = hit.shape
     vi = np.where(hit, vid, 0)
-    N = normals[vi].astype(float)
+    # The picture is built in single precision: every array here is one cell per output pixel, and at
+    # twice the output size that is millions of cells each. float64 doubles all of them for no visible
+    # difference, and the cost of that is what used to cap how many repeated copies a render could hold.
+    _f = np.float32
+    N = normals[vi].astype(_f)
     for k in range(3): N[..., k] = ndimage.gaussian_filter(N[..., k] * hit, ss * smooth)
     N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
-    L = np.asarray(light_dir, float); L /= np.linalg.norm(L)
-    F = np.asarray(fill_dir, float); F /= np.linalg.norm(F)
+    L = np.asarray(light_dir, _f); L /= np.linalg.norm(L)
+    F = np.asarray(fill_dir, _f); F /= np.linalg.norm(F)
     ndl = (N * L).sum(2)
     diff = np.clip((ndl + wrap) / (1.0 + wrap), 0, 1) ** 1.15
     ndf = np.clip((N * F).sum(2), 0, 1)
     hemi = np.clip(0.5 + 0.5 * N[..., 2], 0, 1)[..., None]
-    ambc = np.asarray(ground, float)[None, None] + (np.asarray(sky, float) - np.asarray(ground, float))[None, None] * hemi
-    alb = colors[vi].astype(float)
+    ambc = np.asarray(ground, _f)[None, None] + (np.asarray(sky, _f) - np.asarray(ground, _f))[None, None] * hemi
+    alb = colors[vi].astype(_f)
     shade = alb * (ambc * ambient + diff[..., None] * key + fill * ndf[..., None])
     # crease darkening: a pixel further from the camera than its neighbourhood sits in a hollow
     zf = np.where(hit, zb, np.nan)
@@ -135,8 +150,8 @@ def _soft_single(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.4
         pos, fw, rt, up, sc = _
         v = np.asarray(verts, np.float64) - pos
         d = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
-        cosv = np.clip(-(N * d[vi]).sum(2), 0, 1)
-        shade += (rim * (1.0 - cosv) ** rim_power)[..., None] * np.asarray(sky, float)[None, None]
+        cosv = np.clip(-(N * d[vi].astype(_f)).sum(2), 0, 1)
+        shade += (rim * (1.0 - cosv) ** rim_power)[..., None].astype(_f) * np.asarray(sky, _f)[None, None]
     if spec is not None:
         pos, fw, rt, up, sc = _
         v = np.asarray(verts, np.float64) - pos
@@ -144,26 +159,26 @@ def _soft_single(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.4
         Hv = L[None, None] + V[vi]
         Hv /= np.maximum(np.linalg.norm(Hv, axis=2, keepdims=True), 1e-9)
         sp = np.asarray(spec, float)
-        sp = np.full(vi.shape, float(sp)) if sp.ndim == 0 else sp[vi]
-        rg = np.asarray(rough, float) if rough is not None else np.full(vi.shape, 0.35)
-        rg = np.full(vi.shape, float(rg)) if np.ndim(rg) == 0 else rg[vi]
+        sp = np.full(vi.shape, float(sp), _f) if sp.ndim == 0 else sp[vi].astype(_f)
+        rg = np.asarray(rough, _f) if rough is not None else np.full(vi.shape, 0.35, _f)
+        rg = np.full(vi.shape, float(rg), _f) if np.ndim(rg) == 0 else rg[vi].astype(_f)
         power = np.clip(2.0 / np.maximum(rg, 1e-3), 4.0, 400.0)
-        shade = shade + (sp * np.clip((N * Hv).sum(2), 0, 1) ** power)[..., None] * np.asarray(sky, float)[None, None]
+        shade = shade + (sp * np.clip((N * Hv).sum(2), 0, 1) ** power)[..., None].astype(_f) * np.asarray(sky, _f)[None, None]
     if refl is not None:
         # reflection: what the surface sees of a plain sky/ground environment, weighted by how oblique the
         # view is (fresnel). Two numbers, no map: this is what makes a polished surface read as polished.
         pos, fw, rt, up, sc = _
         v = np.asarray(verts, np.float64) - pos
         V = -v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
-        Vn = V[vi]
+        Vn = V[vi].astype(_f)
         rv = np.asarray(refl, float)
-        rv = np.full(vi.shape, float(rv)) if rv.ndim == 0 else rv[vi]
+        rv = np.full(vi.shape, float(rv), _f) if rv.ndim == 0 else rv[vi].astype(_f)
         R = 2.0 * (N * Vn).sum(2, keepdims=True) * N - Vn
         t = np.clip(0.5 + 0.5 * R[..., 2], 0, 1)[..., None]
-        env = np.asarray(ground, float)[None, None] + (np.asarray(sky, float) - np.asarray(ground, float))[None, None] * t
+        env = np.asarray(ground, _f)[None, None] + (np.asarray(sky, _f) - np.asarray(ground, _f))[None, None] * t.astype(_f)
         cosv = np.clip((N * Vn).sum(2), 0, 1)
         fv = np.asarray(fres, float)
-        fv = np.full(vi.shape, float(fv)) if fv.ndim == 0 else fv[vi]
+        fv = np.full(vi.shape, float(fv), _f) if fv.ndim == 0 else fv[vi].astype(_f)
         fr = (1.0 - cosv) ** fv
         shade = shade * (1.0 - 0.35 * rv[..., None]) + (rv * (0.15 + 0.85 * fr))[..., None] * env
     out = shade

@@ -1088,3 +1088,17 @@ straight where the oak's fork irregularly and arch, and the bark relief does not
   first fork and its crown is wider than it is tall. Bark relief still not visible.
 - Ceiling found: the render dies above about 3 million leaf vertices (2 GB machine), so leaf count is
   capped by renderer memory, not by the tools.
+
+## Renderer memory: three fixes that removed the copy ceiling; tree crown pass 10
+- `core16.splat_buffers` writes splats in vertex chunks against the same depth buffers instead of one
+  pass over the whole cloud. Verified pixel identical on the previous tree render.
+- `core12.mesh_normals` sums face normals in chunks with bincount instead of three full face gathers
+  and `np.add.at`. Checked against the old definition: exact match.
+- `core24.instances` keeps face indices 32 bit when the copy count allows it.
+- `core16._soft_single` builds the picture in single precision (every one of those arrays is one cell
+  per output pixel at twice the output size).
+- Result: 3.49 M leaf vertices render where 2.9 M was the ceiling before, and the crown now carries
+  39706 leaves at 88 verts each.
+- Tree: crown is now a wide dome, wider than tall, with a filled interior. Still wrong: the two thick
+  limbs stay bare between the fork and the crown, the crown top is ragged rather than smooth-domed,
+  and bark relief is still not visible.
