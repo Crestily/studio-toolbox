@@ -19,8 +19,11 @@ def build(taper=1.0, unused=1.0, height=2.0, **extra):   # view/style constants 
 
 res = L.check(build, dict(taper=[0.5, 2.0], unused=[1.0, 5.0], height=[2.0, 3.0], VIEW_SCALE=[1.0, 2.0], LABEL_PAD=[0.0, 0.5]), verbose=False)
 chk('live parameter reported LIVE', res['taper']['changed'] and res['height']['changed'])
-chk('dead geometry parameter named in the partition', res['partition']['dead_geometry'] == ['unused'], str(res['partition']))
-chk('view/style constants land in non_geometry', sorted(res['partition']['non_geometry']) == ['LABEL_PAD', 'VIEW_SCALE'], str(res['partition']['non_geometry']))
+res_a = L.check(build, dict(taper=[0.5, 2.0], unused=[1.0, 5.0], height=[2.0, 3.0], VIEW_SCALE=[1.0, 2.0], LABEL_PAD=[0.0, 0.5]), non_geometry=['VIEW_SCALE', 'LABEL_PAD'], verbose=False)
+chk('dead geometry parameter named in the partition, declared constants excluded', res_a['partition']['dead_geometry'] == ['unused'] and sorted(res_a['partition']['non_geometry']) == ['LABEL_PAD', 'VIEW_SCALE'], str(res_a['partition']))
+chk('unknown names default to GEOMETRY, never filtered by name', sorted(res['partition']['dead_geometry']) == ['LABEL_PAD', 'VIEW_SCALE', 'unused'], str(res['partition']))
+r3 = L.check(build, dict(unused=[1.0, 5.0], VIEW_SCALE=[1.0, 2.0]), non_geometry=['VIEW_SCALE'], verbose=False)
+chk('the allowlist is the only way out, and it works', r3['partition']['non_geometry'] == ['VIEW_SCALE'] and r3['partition']['dead_geometry'] == ['unused'], str(r3['partition']))
 chk('float noise does not fake liveness', L.default_hash(build(taper=1.0)) == L.default_hash(build(taper=1.0 + 1e-12)))
 def rejecting(v=1.0):
     if v > 1.5:

@@ -89,3 +89,16 @@ Guards pinned in core/test_liveness1.py: float noise does not fake liveness (has
 window1.range_line(inner, outer, label): the range version of the same discipline - "back panel grey span: 25.8 of 137 (18.8% of the population range)". Fourth precedent in the docstring: the chair's back panel read as if the 137-level view span were the panel's own range. Pinned.
 liveness1 now partitions before reporting, because a dead list nobody reads is worse than none: dead_geometry (the find, named individually), non_geometry (the scene's own NON_GEOMETRY allowlist or a view/style prefix - the scene owns the claim, not the checker), rejected (a value the builder raised on: not evidence either way, never LIVE), live. The limit is stated in the docstring: it catches a parameter that does nothing at any value; it does NOT catch a parameter that is connected but not the controlling one (the face agent's lead taper moved its own print while the measured axis stayed fixed) - no automatic test catches that.
 Pins extended: view/style constants land in non_geometry, a rejected value is its own bucket, and the dead geometry list names the parameter.
+
+## 15:5x - liveness1: prefix classifier DROPPED, allowlist only
+Parent correction, and it pointed the wrong way: a prefix rule is a name-based classifier, and names lying is
+the reason liveness1 exists (poly_x_axis, "duplicate faces" meaning two tests, a taper on the wrong branch).
+WIDTH is the failure case - WIDTH_MM is geometry, WIDTH_PX is a render constant, so the prefix rule would have
+filed the first as non-geometry and kept it out of the dead list: a false negative in the one list that is
+supposed to be the find. NON_GEOMETRY_PREFIXES and the prefix branch of _is_non_geometry are gone.
+
+Default now: unknown means geometry, reported as dead, triaged by a person. A scene that wants a constant
+excluded names it in NON_GEOMETRY and owns the claim in writing. First run is noisier on purpose.
+
+Pins: declared-constants case (allowlist excludes, dead list holds only the real dead one); unknown-names case
+(VIEW_SCALE, LABEL_PAD land in dead_geometry); allowlist-only case. ALL OK.

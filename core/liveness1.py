@@ -17,9 +17,11 @@ THREE-WAY PARTITION, because a dead list nobody reads is worse than none. Every 
 constants that legitimately do not touch geometry; if they are mixed in with the real finds, the real finds die
 with them:
   dead_geometry   ALL_CAPS numeric parameters that do not move the hash - the find, named individually
-  non_geometry    names in the scene's own NON_GEOMETRY allowlist, or matching a non-geometry prefix (VIEW_,
-                  RENDER_, STYLE_, LABEL_, FONT_, COLOUR_/COLOR_, WIDTH, HEIGHT, DPI). The SCENE owns the claim,
-                  not the checker guessing.
+  non_geometry    names listed in the scene's own NON_GEOMETRY allowlist, and NOTHING ELSE. There is no prefix
+                  rule: a name-based classifier is exactly the kind of guess this module exists to catch - WIDTH_MM
+                  is geometry in some scenes and WIDTH_PX is a render constant, and a prefix rule would file the
+                  first as non-geometry and keep it out of the dead list, a false negative in the one list that is
+                  supposed to be the find. Unknown means geometry: it is reported as dead, and a person triages.
   rejected        a value the builder raised on: not evidence either way, never counted as LIVE
   live            moved the hash at least once with no error
 
@@ -40,11 +42,9 @@ def default_hash(geom):
     return hashlib.sha256(np.round(np.asarray(geom, float), 9).tobytes()).hexdigest()[:12]
 
 
-NON_GEOMETRY_PREFIXES = ('VIEW_', 'RENDER_', 'STYLE_', 'LABEL_', 'FONT_', 'COLOUR_', 'COLOR_', 'WIDTH', 'HEIGHT', 'DPI')
-
-
 def _is_non_geometry(name, allow=()):
-    return name in set(allow) or name.upper().startswith(NON_GEOMETRY_PREFIXES)
+    """Allowlist only. No naming convention: unknown means geometry, so it is reported."""
+    return name in set(allow)
 
 
 def check(build, params, hashfn=None, base=None, non_geometry=(), verbose=True):
@@ -77,7 +77,7 @@ def check(build, params, hashfn=None, base=None, non_geometry=(), verbose=True):
             part['live'].append(n)
     if verbose:
         print('DEAD GEOMETRY PARAMETERS (%d): %s' % (len(part['dead_geometry']), ', '.join(part['dead_geometry']) or 'none'))
-        print('non-geometry by convention or allowlist (%d): %s' % (len(part['non_geometry']), ', '.join(part['non_geometry']) or 'none'))
+        print('non-geometry, declared in the scene allowlist (%d): %s' % (len(part['non_geometry']), ', '.join(part['non_geometry']) or 'none'))
         if part['rejected']:
             print('REJECTED at a test value, not evidence either way (%d): %s' % (len(part['rejected']), ', '.join(part['rejected'])))
     out['partition'] = part
