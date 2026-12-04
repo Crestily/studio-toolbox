@@ -21,7 +21,9 @@ from core28 import rig                              # noqa: E402
 from sample1 import sample_mesh_blue                # noqa: E402
 
 MARGIN = 1.18
-ANG = {'side': (90.0, 2.0), 'front': (0.0, 2.0), 'back': (180.0, 2.0), 'three4': (40.0, 12.0),
+# _cam_dir(az, el) = (sin az, cos az, sin el) * cos el, so az 0 puts the camera on +y: THE SIDE VIEW. az 90 is +x: the
+# FRONT. The old table had these two swapped, which is why a sheet asked for 'side' printed a front view.
+ANG = {'side': (0.0, 2.0), 'front': (90.0, 2.0), 'back': (180.0, 2.0), 'three4': (40.0, 12.0),
        'three4b': (140.0, 12.0), 'top': (0.0, 89.0), 'low': (55.0, -8.0), 'high': (40.0, 30.0)}
 
 
@@ -106,6 +108,7 @@ def main():
     W = int(opt.get('--w', 900))
     H = int(opt.get('--h', 900))
     SS = int(opt.get('--ss', 2))
+    PPX = float(opt.get('--ppx', os.environ.get('PPX', '4')))
     tag = opt.get('--tag', '')
     box = opt.get('--box')
     outdir = os.path.join(ROOT, 'renders', 'eagle')
@@ -141,7 +144,13 @@ def main():
         f = frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
         u = _cam_dir(az, el)
         view = dict(pos=tuple(np.asarray(f['target'], float) + dmax * u), target=f['target'], fov=32.0)
-        dens = (ppm / 2.0) ** 2 * 1.15
+        # DENSITY IS DECLARED, THE COUNT IS DERIVED: PPX points per pixel each way at the render scale, so the point
+        # count follows from the span and the scale and does not have to be re-tuned when the subject's size changes.
+        # (A fixed count is a guess the moment the subject gets bigger: 17667 points over 1.1 m left holes bigger
+        # than the cell.)
+        s_m = 1.0 / (ppm * np.sqrt(PPX))
+        dens = 1.0 / (s_m * s_m)
+        print('density: %.1f points per pixel -> spacing %.4f m; count derived from the frame, not set' % (PPX, s_m))
         Vc, Fc = (V, F) if not box else crop_mesh(V, F, lo, hi)
         out = sample_mesh_blue(Vc, Fc, dens)
         P, N = out['P'], out['N']
@@ -156,7 +165,8 @@ def main():
         lay = []
         for (Vx, Fx) in (getattr(m, 'LAYERS', None) or []):
             Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
-            ox = sample_mesh_blue(Vx2, Fx2, dens * 0.25)   # layers are thin sheets over a base that is already sampled
+            ox = sample_mesh_blue(Vx2, Fx2, dens)   # layers at the same declared density as the base: at a quarter
+            # density a 1.2 mm vane is sampled sparser than its own thickness and the row reads as speckle
             if box:
                 kk = ((ox['P'] > lo - 0.004) & (ox['P'] < hi + 0.004)).all(1)
                 ox = dict(P=ox['P'][kk], N=ox['N'][kk])
