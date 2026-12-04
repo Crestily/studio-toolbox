@@ -1285,3 +1285,5 @@ core27.taper_tips (unsupported member ends become thin points). core28.depth_rul
 Limb walk is two stages with S-curve (bend -22 then +16); first try with bend -45 bent limbs down and collapsed the crown, so bend
 sign and size matter. Trunk 2.7 m, radius 0.8 to 0.56; 7 knot stubs on the trunk as short members; crown has a central round tier plus
 four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the horizon, leaves still dotty, plates and knots subtle.
+
+## Pass 8 (11:57 PST): buttressed base (10 wider roots), ground brightened with a cap and shadows limited to 9 m. Gaps as in pass 7: leaves dotty, ground flat.

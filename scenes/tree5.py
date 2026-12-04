@@ -29,9 +29,9 @@ for k, a in enumerate((0.3, 2.4, 4.3)):
     SEGS += grow(ENV, rules=dict(generations=5, forks=3, fork_angle=50.0, length=2.6, length_share=0.68, pieces=4, curvature=0.30,
                                  gravity=0.07, light_seek=0.10, openness=0.70, wobble=0.06, jitter=0.16, turn=137.5),
                  girth=dict(radius=0.25, radius_share=0.58, girth_power=2.0), origin=q[-1], direction=h, seed=3.0 + k)
-for k in range(8):
-    a = 2 * np.pi * k / 8 + 0.3
-    q, rr = walk((np.cos(a) * 0.38, np.sin(a) * 0.38, 0.45), (np.cos(a), np.sin(a), -0.30), [dict(length=0.6, bend=60, radius=0.06, wobble=0.02)], pieces=5, radius0=0.14, seed=20 + k)
+for k in range(10):
+    a = 2 * np.pi * k / 10 + 0.3
+    q, rr = walk((np.cos(a) * 0.46, np.sin(a) * 0.46, 0.60), (np.cos(a), np.sin(a), -0.30), [dict(length=1.0, bend=65, radius=0.07, wobble=0.03)], pieces=6, radius0=0.24, seed=20 + k)
     CORDS.append((q, rr, 1.0 + k))
 for k in range(7):
     a = 2.4 * k + 0.5; z0 = 0.9 + 0.35 * k
@@ -101,10 +101,10 @@ if CLOSE:
 _LD = (0.85, -0.05, 0.50); _LO, _HI = (-13, -13, -0.2), (13, 13, 10.8)
 def _fade(V, C, m):
     C = C.copy(); r = np.hypot(V[m, 0], V[m, 1]); t = np.clip((r - 7.0) / 8.0, 0, 1)[:, None] ** 1.5
-    C[m] = C[m] * (1 - t) + np.array((0.86, 0.92, 0.97))[None] * t; return C
+    C[m] = np.minimum(C[m] * 1.5, np.array((0.50, 0.70, 0.26))[None]) * (1 - t) + np.array((0.86, 0.92, 0.97))[None] * t; return C
 
 COLOR_RULES = [dict(object='trunk', kind='fn', fn=crack_colour(MEM, RELIEF)),
-               dict(object='ground', kind='fn', fn=shade_rule(_LD, _LO, _HI, base=((0.58, 0.76, 0.24), (0.86, 0.98, 0.40)), tone=lambda V: 0.55 * speckle(V, 0.5, 2.0) + 0.45 * speckle(V, 0.09, 7.0), strength=0.75, soft=5.0)),
+               dict(object='ground', kind='fn', fn=shade_rule(_LD, _LO, _HI, base=((0.58, 0.76, 0.24), (0.86, 0.98, 0.40)), tone=lambda V: 0.55 * speckle(V, 0.5, 2.0) + 0.45 * speckle(V, 0.09, 7.0), strength=0.75, soft=5.0, limit=9.0)),
                dict(object='ground', kind='fn', fn=lambda V, N, C, m: _fade(V, C, m)),
                dict(object='trunk', kind='fn', fn=shade_rule(_LD, _LO, _HI, strength=0.3, soft=3.0)),
                dict(object='leaves', kind='fn', fn=shade_rule(_LD, _LO, _HI, strength=0.35, soft=4.0)),
