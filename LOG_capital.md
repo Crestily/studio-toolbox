@@ -1,0 +1,16 @@
+# LOG_capital: Corinthian capital exam (owned by the capital agent; nobody else edits this file)
+
+## p01 (structure only), 4 Dec 2026
+Bell + abacus + four swept-tube volutes, tools only. Verdict at h 5 and 3.5 mm: fold-backs FAIL (tube/cone crotch, same places at both h), resolution floor FAIL, creases scored (peak 120.1 at 5 mm vs 67.8 at 3.5: does not survive, not quoted). The validator's self-intersection FAIL was plane-straddle candidates (13,430 / 22,186), exact test gives 0 (scripts/exact_crossings.py); fixed on main by the chair agent. Full report: renders/capital/p01_df081ed5/REPORT.md.
+Killed: volutes hung from the abacus with a 60 mm air gap to the bell (section drawn). form1.Mass polygon section on the tube folded at 5 mm where the superellipse did not.
+
+## FAULT NAMED: form1.Mass sections are a 96-point polygon distance (found on the capital, p00/p01)
+A plain round tube swept through form1.Mass folds at its underside at h 5 mm (thinnest opposite pair 4.35 mm) and the same tube through the kernel superellipse section (n=2) does not; at h 8 mm both fold (0.78 mm pair). Whether the polygon's own vertices show as a crease depends on the cell size: the sampler class of defect. A circle should not be a polygon. Not fixed here; capital.volute() uses the superellipse path.
+
+## p02: kalathos flare, one volute x4 by core.polar_fold, volute reaches the abacus corner
+CORRECTION TO THE BRIEFED DIMENSION: bell was briefed 0.90 -> 0.72; the 0.72 was an error in the brief (Main). Bell now 0.90 -> 1.00. Reach gap to abacus corner 68 mm -> 2.4 mm; eye 66 mm / outer 348 mm = 0.19. h 3.5 mm: all three validity checks PASS; h 5 mm: fold-back FAIL at the inner-turn underside of each volute (24 edges, 4 chains), absent at 3.5: CELL DEPENDENT, faceting, recorded and not chased. Crease peak 54.5 / 59.7 deg at 5 / 3.5 mm. renders/capital/p02_9bfd657e/REPORT.md.
+Chosen numbers, one line each: eye 0.19 of outer diameter because the eye is what makes a volute read at a distance; 1.5 turns because that is what makes it read as a spiral rather than a circle.
+Check on the sheet: the corner gap between bell top (r 0.50) and abacus corner (0.742) is 242 mm and the volute outer diameter is 348 mm, so the volute fills the gap by design; the flare and the volute are one requirement.
+
+## p03: concave-sided abacus
+Section options in the order asked: superellipse n<1 = four-pointed star on the axes (rejected); n=4 = rounded convex sides, no corner radius (rejected); caller-supplied 100-point outline via sweep_field shape= works (sag 40 mm, clip 35 mm). That is the general answer; the kernel already took it. Meshing at h 3.5 mm needs ~2 GB (5 mm peaks 1008 MB, 8 mm 382 MB) and was OOM-killed on this box, so p03 ran at 5 and 8 mm. Fold at the volute underside present at 5 and 8 mm (different places), absent at 3.5 in p02: cell dependent, recorded not chased. Crease peak 54.5 (5 mm) vs 111.5 (8 mm): does not survive, not quoted. renders/capital/p03_eedd6edf/REPORT.md.

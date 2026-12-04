@@ -27,11 +27,28 @@ def bell():
     return mass1.column(zs, [r(z) for z in zs], [r(z) for z in zs], [0.0, 0.0])
 
 
+ABACUS_SAG, ABACUS_CLIP = 0.040, 0.035   # concave side: mid-face 40 mm in from the straight face; corners clipped 35 mm
+
+
+def abacus_outline(m=100, sag=ABACUS_SAG, clip=ABACUS_CLIP, half=ABACUS_W / 2):
+    """Plan of the abacus as a caller-supplied closed outline (m points, unit section coordinates, extremes about 1): four sides bowed
+    inward by `sag` at mid-face, each side ending `clip` short of the corner, so the corner is clipped. Section options tried in
+    docs: superellipse n<1 gives a four-pointed star (corners on the axes, no sag control), n=4 gives rounded sides (no concave, no
+    corner radius argument). Only a supplied outline gave both."""
+    pts = []; c = clip / half
+    for k in range(4):
+        a = np.pi / 2 * k; R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+        t = np.linspace(-(1 - c), (1 - c), m // 4, endpoint=False)
+        side = np.stack([np.ones_like(t) - sag / half * (1 - (t / (1 - c)) ** 2), t], 1)
+        pts.append(side @ R.T)
+    return np.vstack(pts)
+
+
 def abacus():
-    c = np.array([0.0, 0.0, H_TOTAL - ABACUS_T / 2]); half = np.array([ABACUS_W / 2, ABACUS_W / 2, ABACUS_T / 2])
-    f = lambda P: K.box(np.asarray(P, float), c, half, 0.004)
-    f.bmin = c - half - 1e-3; f.bmax = c + half + 1e-3
-    return f
+    half = ABACUS_W / 2
+    ctrl = np.array([[0, 0, Z_ABACUS], [0, 0, H_TOTAL]], float)
+    sec = lambda u: (np.full(np.shape(u), half), np.full(np.shape(u), half), np.full(np.shape(u), 2.0))
+    return K41.sweep_field(ctrl, sec, up=(1, 0, 0), cap='flat', shape=abacus_outline())
 
 
 def spiral_ctrl(corner_deg, n=72):

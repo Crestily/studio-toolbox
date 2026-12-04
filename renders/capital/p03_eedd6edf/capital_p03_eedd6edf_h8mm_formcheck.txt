@@ -1,0 +1,117 @@
+FORM CHECK  capital_p03_eedd6edf_h8mm
+mesh: 94256 verts, 188540 faces, 1 components, closed, boundary edges 0, non-manifold edges 0
+      bbox diag 1.746, volume 0.6795, surface area 4.959, median edge 0.00802
+
+VERDICT   fold-backs: FAIL   |   resolution floor: FAIL   |   self-intersection: PASS   |   creases: scored
+          0 crossing triangle pairs, 0 faces in the same place as another, tolerance 0.16 mm
+          thinnest opposite-facing pair 0.808 mm at [-0.425, -0.424, 0.582], against a 8.02 mm median edge (60 pairs under it, 120000 samples at 6.4 mm spacing)
+          the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases.
+
+2  SILHOUETTE, front against side (orthographic, same scale)
+   height 0.902 | front width 1.057 (1.172 of height) | side width 1.057 (1.172 of height) | front/side width 1.000
+   silhouette area front 0.8831  side 0.8831  ratio 1.000
+   width by height band, top first (front span / side span / ratio):
+     band  1     1.045     1.045    1.00
+     band  2     1.045     1.045    1.00
+     band  3     1.045     1.045    1.00
+     band  4     1.006     1.006    1.00
+     band  5     1.045     1.045    1.00
+     band  6      1.06      1.06    1.00
+     band  7      1.06      1.06    1.00
+     band  8     1.045     1.045    1.00
+     band  9     1.014     1.014    1.00
+     band 10    0.9598    0.9598    1.00
+     band 11    0.9598    0.9598    1.00
+     band 12    0.9521    0.9521    1.00
+     band 13    0.9444    0.9444    1.00
+     band 14    0.9366    0.9366    1.00
+     band 15    0.9366    0.9366    1.00
+     band 16    0.9289    0.9289    1.00
+     band 17    0.9211    0.9211    1.00
+     band 18    0.9173    0.9173    1.00
+     band 19    0.9134    0.9134    1.00
+     band 20    0.9056    0.9056    1.00
+
+5  CROSS SECTIONS along up axis [0.0, 0.0, 1.0], 24 planes, extent 0.902
+   pos%%   area        loops   step ratio
+      3       0.641     1   
+      7      0.6477     1     1.01
+     11      0.6545     1     1.01
+     15      0.6613     1     1.01
+     19      0.6681     1     1.01
+     23       0.675     1     1.01
+     28      0.6819     1     1.01
+     32      0.6888     1     1.01
+     36      0.6958     1     1.01
+     40      0.7028     1     1.01
+     44      0.7098     1     1.01
+     48      0.7169     1     1.01
+     52       0.724     1     1.01
+     56      0.7509     5     1.04
+     60       0.751     5     1.00
+     64      0.7582     9     1.01
+     68      0.7628     9     1.01
+     72       0.772     9     1.01
+     77      0.7867     7     1.02
+     81      0.7842     5     1.00
+     85      0.8036     5     1.02
+     89       1.006     1     1.25
+     93      0.9932     1     0.99
+     97      0.9924     1     1.00
+   largest rise x1.25 at 87%; largest drop x0.99 at 91%; max/min area 1.6
+   pinches: none
+   bulges:  none
+
+   LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset 0 from bbox centre)
+   max 0.02083 (1.19% of diag) at [0.523, -0.487, 0.815] on the left | p99 0.67% | p95 0.52% | mean 0.26% | sample spacing 0.0091
+
+THRESHOLDS (core/formcheck1.py top): crease > 25 deg, fold-back > 150 deg, chains < 4 edges dropped, left-right flag 2% of diagonal, pinch < 0.80, bulge > 1.25, thin = host radius < 1.0 x edge
+
+4  FOLD-BACKS (a mesh fault: adjacent faces folded over each other, |signed dihedral| > 150 deg) 40 edges in 9 chains
+   F1   176.5 deg     6 edges  length 0.0561  at (-0.414, -0.407, 0.709)  host radius 0.274
+   F2   173.6 deg     6 edges  length 0.0489  at (0.410, 0.416, 0.709)  host radius 0.274
+   F3   173.4 deg     3 edges  length 0.0278  at (-0.423, 0.416, 0.580)  host radius 0.274
+   F4   173.4 deg     3 edges  length 0.0278  at (0.416, -0.423, 0.580)  host radius 0.274
+   F5   171.2 deg     6 edges  length 0.0629  at (0.418, 0.424, 0.581)  host radius 0.274
+   F6   171.1 deg     3 edges  length 0.0291  at (0.345, 0.345, 0.523)  host radius 0.274
+   F7   168.4 deg     6 edges  length 0.052  at (-0.422, -0.417, 0.581)  host radius 0.274
+   F8   168.2 deg     6 edges  length 0.0507  at (-0.431, -0.425, 0.581)  host radius 0.274
+   F9   164.7 deg     1 edges  length 0.0156  at (0.351, 0.351, 0.527)  host radius 0.274
+
+4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave 25 to 150 deg)
+   SCORE IS THE POPULATION, not the peak: 1582 concave edges of 282810 (0.559%) above the threshold, in 55 chains. The peak angle is a faceting measurement: on a smooth joint it falls with cell size, so quote 111.5 deg only against a second cell size.
+   4920 convex edges above threshold; 0 thin-geometry chains set aside, 498 short chains dropped as noise
+   #1    85.1 deg max (mean  50.9)    34 edges  length 0.225  at (-0.472, -0.441, 0.772)
+   #2    75.2 deg max (mean  42.3)    87 edges  length 0.521  at (-0.468, 0.473, 0.774)
+   #3    75.2 deg max (mean  42.3)    87 edges  length 0.521  at (0.473, -0.468, 0.774)
+   #4    73.4 deg max (mean  51.0)    33 edges  length 0.207  at (0.473, 0.469, 0.774)
+   #5    68.6 deg max (mean  42.0)    27 edges  length 0.147  at (-0.390, -0.390, 0.774)
+   #6    61.3 deg max (mean  40.3)   179 edges  length 1.03  at (0.334, 0.377, 0.772)
+   #7    60.9 deg max (mean  41.0)    10 edges  length 0.0597  at (-0.384, 0.326, 0.772)
+   #8    60.9 deg max (mean  41.0)    10 edges  length 0.0597  at (0.326, -0.384, 0.772)
+   #9    55.8 deg max (mean  38.7)     8 edges  length 0.05  at (-0.415, 0.290, 0.774)
+   #10   55.8 deg max (mean  38.7)     8 edges  length 0.05  at (0.290, -0.415, 0.774)
+   #11   54.9 deg max (mean  41.0)    10 edges  length 0.0585  at (-0.329, 0.382, 0.772)
+   #12   54.9 deg max (mean  41.0)    10 edges  length 0.0585  at (0.382, -0.329, 0.772)
+   #13   53.6 deg max (mean  38.6)     4 edges  length 0.0262  at (-0.431, 0.266, 0.774)
+   #14   53.6 deg max (mean  38.6)     4 edges  length 0.0262  at (0.266, -0.431, 0.774)
+   #15   51.1 deg max (mean  39.0)     4 edges  length 0.0253  at (-0.464, 0.199, 0.773)
+   #16   51.1 deg max (mean  39.0)     4 edges  length 0.0253  at (0.199, -0.464, 0.773)
+   #17   49.8 deg max (mean  37.9)     5 edges  length 0.0365  at (-0.349, 0.345, 0.525)
+   #18   49.8 deg max (mean  37.9)     5 edges  length 0.0365  at (0.345, -0.349, 0.525)
+   #19   48.9 deg max (mean  35.0)     5 edges  length 0.027  at (-0.249, 0.438, 0.772)
+   #20   48.9 deg max (mean  35.0)     5 edges  length 0.027  at (0.438, -0.249, 0.772)
+   #21   48.4 deg max (mean  40.2)     6 edges  length 0.036  at (-0.298, 0.407, 0.772)
+   #22   48.4 deg max (mean  40.2)     6 edges  length 0.036  at (0.407, -0.298, 0.772)
+   #23   48.3 deg max (mean  36.8)    16 edges  length 0.0895  at (0.202, 0.464, 0.774)
+   #24   48.3 deg max (mean  36.8)    16 edges  length 0.0895  at (0.464, 0.202, 0.774)
+   #25   47.8 deg max (mean  35.5)    10 edges  length 0.076  at (-0.347, -0.351, 0.525)
+   ... 30 more in the json
+
+IMAGES FOR THE EYE: 1 basic form without texture, 3 three-quarter no deformity -> *_sheet.png; 4 masses not cut -> *_creases.png;
+                    6 local edits -> run with --against AFTER_MESH to get *_edit.png
+
+FLAGS
+  - FOLD-BACK: FAIL - the surface is inside out across 40 edges in 9 chains. Volume, normals and any downstream boolean are wrong until they are gone; the crease numbers below are separate and not comparable to this.
+  - 1582 concave edges of 282810 (0.559%) above 25 deg in 55 chains; peak 85.1 deg is a faceting number, quote it only against a second cell size
+  - RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 0.808 mm apart at [-0.425, -0.424, 0.582], under the 8.02 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change.
