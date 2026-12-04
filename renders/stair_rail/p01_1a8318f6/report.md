@@ -140,3 +140,16 @@ under the rail instead of over it.
 Frame limit on this box: two posts are 1.09 m apart and 0.89 m tall, so at 1 MP the post is 22 px across. A tighter
 junction frame at higher pixel density was attempted and the rasteriser was killed at cell 900, 1100, 1200 and 1400
 with the rail cropped to the junction, so 22 px is what this box gives at a delivered 1:1 size.
+
+## post9's "(+22 open)" explained: the extraction, not the solid
+
+post 9's base sits at z0 = 1.8800 m exactly, and the sheet was cut at z = 1.880. The plane therefore coincides with
+that post's bottom cap, and every triangle of the cap lies in the plane: the extraction gets no clean crossing there and
+22 segments do not stitch. It is a plane-on-a-face degeneracy in the extraction, not a hole in the post.
+
+Evidence that the solid is fine: the section area at z = 1.880 still came out 0.000447 m2 by the Green sum over
+oriented cut segments, which is exactly the 24-gon area at r = 0.012, and the post's own check is closed, manifold,
+0 boundary edges, 0 non-manifold edges, 0 flipped edges.
+
+The sheet is now cut at z = 1.885 m, five millimetres above that cap and still inside tread 9's plate (1.86 .. 1.90).
+All six posts the plane crosses read one loop, 0 open segments, 0.000447 m2 each. Nothing else on the sheet changed.

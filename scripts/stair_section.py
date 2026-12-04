@@ -279,7 +279,7 @@ def zoom_junction(parts, i, cell, out_png, hash8, pn):
     Q = pts @ Rm.T
     ext = max(float(np.ptp(Q[:, 0])), float(np.ptp(Q[:, 1])))
     scale = 0.80 * cell / ext
-    ctr = pts.mean(axis=0)
+    ctr = pts.mean(axis=0) + np.array([0.0, 0.0, 0.10])   # up 100 mm: the junction was landing on the top edge
     r = SP.rasterise_ids(V, F, Rm, ctr, scale, cell, 2)
     ALB = {0: (0.72, 0.72, 0.73), 1: (0.45, 0.62, 0.50), 2: (0.42, 0.52, 0.68), 3: (0.70, 0.60, 0.45)}
     alb_f = np.zeros((len(F), 3))
@@ -411,7 +411,8 @@ def main():
               % (r['name'], r['n_loops'], r['area'], r['area_loops'], r['n_open']))
     if a.only in ('all', 'zoom'):
         ppm, nkeep = zoom_junction(parts, a.post, a.cell, os.path.join(a.out, 'junction_zoom.png'), hash8, a.pn)
-    print('junction_zoom  %.0f px/m   post 24 mm = %.0f px   triangles kept %d' % (ppm, 0.024 * ppm, nkeep))
+    if a.only in ('all', 'zoom'):
+        print('junction_zoom  %.0f px/m   post 24 mm = %.0f px   triangles kept %d' % (ppm, 0.024 * ppm, nkeep))
 
 
 if __name__ == '__main__':
