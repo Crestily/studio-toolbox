@@ -226,3 +226,21 @@ radius 2.6-5.8 m, so a node inside the crown is pulled outward and across, never
 upward light preference, and a tropism weight that grows with height), not a tighter turn bound.
 Metric note: path/climb is unstable for short fine branches because dz sits on a 0.05 m floor; levels 3-4 read
 3.8-4.4 at every setting and must not be read as a trend. Heading from vertical is the primary metric from now on.
+
+## PROCEDURE: measure the direction the generator is asked to grow in, separately from the direction it grows
+When a shape is wrong, the fault is usually in the request, not the response. Every pass before this one measured
+only the output - the silhouette, the band widths, the taper - and none of them could see that the crown's
+attractor field was pointing 98 degrees from vertical at level 1, i.e. pulling the crown into the ground. Print
+both columns on every build from now on: mean branch heading from vertical per level, and mean attraction heading
+from vertical per level. When they agree, the field is right and the integrator is right. When they diverge, the
+gap says which one to look at.
+
+## first try at the field fix: tropism weight alone is not enough (measured)
+Raising the upward tropism weight (level 1 0.16 -> 0.45, level 2 0.12 -> 0.40, level 3 0.08 -> 0.35) moved the
+branch headings but not the attraction and cost most of the crown:
+  level 2 branch 61.7 -> 54.6 deg,  level 3 74.9 -> 60.2 deg,  level 4 78.3 -> 67.5 deg
+  attraction unchanged at 85-95 deg, and the tree fell from 38,185 nodes to 7,524.
+The reason is structural: the weight scales how hard the up-vector pulls, but the mean direction to the nearest
+attractors is sideways by construction, because the cloud is a ring. Chains that follow the up-vector leave the
+cloud and die. The field's SHAPE has to change - the points must sit above and outside each node rather than
+level with it - or the up-preference must be a direction field with exposure weighting, not a constant vector.

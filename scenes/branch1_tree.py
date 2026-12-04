@@ -149,7 +149,7 @@ def build(verbose=True):
                                    seed=11 + n % 7, weight=w)
 
     pA = volume(160, 6, 1.4, shell=0.05)
-    runA = stage(pA, seedsA, 0.52, 2.30, 0.95, 34, 0.45, 0.12)
+    runA = stage(pA, seedsA, 0.52, 2.30, 0.95, 34, 0.45, 0.30)
 
     # ---- the crown: one volume, not a disc. Each limb carries its own patch of light, so the crown volume is the
     # union of one lumpy sphere per limb. The spheres overlap, so the masses meet without a gap; the limb centres
@@ -189,17 +189,17 @@ def build(verbose=True):
     crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 30000, seed=31, weight=cw)
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     sB, hB = laterals(runA, 2, spread=0.9)
-    runB = trim(stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.16), cvol)
+    runB = trim(stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.45), cvol)
     runs.append(dict(run=runB, hosts=hB, src=0))
     sC, hC = laterals(runB, 2, spread=0.95)
-    runC = trim(stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.52, 0.12), cvol)
+    runC = trim(stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.52, 0.40), cvol)
     runs.append(dict(run=runC, hosts=hC, src=1))
     rng = np.random.default_rng(501)
     sD, hD = laterals(runC, 3, spread=1.05)
     pick = rng.random(len(sD)) < 0.62
     sD = [sD[j] for j in range(len(sD)) if pick[j]]
     hD = [hD[j] for j in range(len(hD)) if pick[j]]
-    runD = trim(stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.80, 0.08), cvol, -0.14)
+    runD = trim(stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.80, 0.35), cvol, -0.14)
     runs.append(dict(run=runD, hosts=hD, src=2))
     _STATE['crown_field'] = crown_field
     if verbose:
