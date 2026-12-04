@@ -30,8 +30,8 @@ add('skull', op='sweep', stations=N._head_stations())
 import os
 if os.environ.get('NOFACET'): _sk = 'skull'
 else:
-    _D = [((1, 0, 0.6), .008), ((1, 0, 0.1), .005), ((0.7, 1, -0.3), .008), ((0.7, -1, -0.3), .008), ((0.2, 1, 0.25), .008), ((0.2, -1, 0.25), .008),
-          ((0.3, 1, -0.8), .008), ((0.3, -1, -0.8), .008), ((1, 0, -0.7), .006), ((0.5, 0, 1), .008), ((0, 1, 0.9), .008), ((0, -1, 0.9), .008), ((-1, 0, 0.3), .008), ((-0.6, 0.8, 0.3), .008), ((-0.6, -0.8, 0.3), .008)]
+    _D = [((1, 0, 0.6), .008), ((1, 0, 0.1), .005), ((0.7, 1, -0.3), .012), ((0.7, -1, -0.3), .012), ((0.2, 1, 0.25), .008), ((0.2, -1, 0.25), .008),
+          ((0.3, 1, -0.8), .016), ((0.3, -1, -0.8), .016), ((0.6, 1, -1.0), .014), ((0.6, -1, -1.0), .014), ((1, 0, -0.7), .012), ((0.5, 0, 1), .008), ((0, 1, 0.9), .008), ((0, -1, 0.9), .008), ((-1, 0, 0.3), .008), ((-0.6, 0.8, 0.3), .008), ((-0.6, -0.8, 0.3), .008)]
     add('skull_f', op='facets', **{'in': 'skull'}, center=[0.0, 0.0, 1.56], dirs=[list(d) for d, _ in _D], depths=[x for _, x in _D], k=0.012)
     _sk = 'skull_f'
 add('head_skin', op='sculpt', **{'in': _sk}, ops=N.HEAD_OPS)
@@ -161,14 +161,14 @@ Y = (0, 1, 0)
 _A = lambda sg: (1, sg, 0.125, 0.06); _Lg = lambda sg: (1, sg, 0.0, 0.05)
 if not os.environ.get('NOJOINTS'):
     mp['joints'] = []
-    def _J(piv, ang, n, a, b, rad, soft=0.1, ls=0.03, only=None): mp['joints'].append(dict(pivot=piv, axis=Y, angle=ang, n=n, soft=soft, limit=[a, b, rad, ls], only=only, radius_by={'body': rad * 0.6, 'hands': rad * 1.5}))
+    def _J(piv, ang, n, a, b, rad, soft=0.1, ls=0.03, only=None, bk=0.6): mp['joints'].append(dict(pivot=piv, axis=Y, angle=ang, n=n, soft=soft, limit=[a, b, rad, ls], only=only, radius_by={'body': rad * bk, 'hands': rad * 1.5}))
     ARM = ['body', 'jacket', 'hands', 'plate']; LEG = ['body', 'pants', 'sandals']
     D = [0, 0, -1]
     for sg, (ae, as_, ke, ks, he, hs) in ((1, (-45, -28, 45, -30, 0, 0)), (-1, (15, 35, 20, 12, 0, 0))):   # forearm, upper arm, shin, thigh angles
         _J([0.008, sg * 0.165, 1.056], ae, D, [0.008, sg * 0.165, 1.056], [0.1, sg * 0.182, 0.74], 0.115, only=ARM)
         _J([0.0, sg * 0.151, 1.305], as_, D, [0.0, sg * 0.151, 1.305], [0.1, sg * 0.182, 0.74], 0.115, only=ARM)
-        _J([0.005, sg * 0.11, 0.472], ke, D, [0.005, sg * 0.11, 0.472], [0.0, sg * 0.11, 0.0], 0.15, soft=0.12, only=LEG)
-        _J([0.0, sg * 0.099, 0.834], as_ * 0 + hs + (-30 if sg == 1 else 12), D, [0.0, sg * 0.1, 0.834], [0.0, sg * 0.11, 0.0], 0.15, soft=0.10, only=LEG)
+        _J([0.005, sg * 0.11, 0.472], ke, D, [0.005, sg * 0.11, 0.472], [0.0, sg * 0.11, 0.0], 0.15, soft=0.12, only=LEG, bk=0.9)
+        _J([0.0, sg * 0.099, 0.834], as_ * 0 + hs + (-30 if sg == 1 else 12), D, [0.0, sg * 0.1, 0.834], [0.0, sg * 0.11, 0.0], 0.15, soft=0.10, only=LEG, bk=0.9)
     mp['joints'] += [dict(pivot=[0.0, 0.0, 1.40], axis=Y, angle=-8, n=[0, 0, 1], soft=0.08), dict(pivot=[0.0, 0.0, 0.9], axis=Y, angle=12, n=[0, 0, 1], soft=0.10)]
 if not os.environ.get('NOWARPS'):
     mp['warps'] = [dict(kind='half', n=[0, 0, 1], offset=1.43, soft=0.05, scale=1.2),          # larger head

@@ -70,6 +70,8 @@ from core16 import apply_paint
 _gi = {nm: len(getattr(m, 'STRANDS', {})) + i for i, nm in enumerate(_names)}
 _gi.update({h: 100 + i for i, h in enumerate(getattr(m, 'STRANDS', {}))})
 COL = apply_paint(np.concatenate(RV), np.concatenate(RN), COL, lambda o: GRP == _gi[o], getattr(m, 'COLOR_RULES', []))
+if POSE_SPEC and 'sandals' in meshes and not os.environ.get('NOGROUND'):
+    _gm = GRP == _gi['sandals']; _dz = np.concatenate(RV)[_gm, 2].min() - V[_gm, 2].min(); V[:, 2] += _dz; print('ground shift %.3f' % _dz)
 SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights
