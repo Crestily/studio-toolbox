@@ -1,3 +1,9 @@
+**Where the engine's weakness actually is.** The mass-and-blend machinery handles soft organic junctions well.
+On the horse, the jaw reads 0.00% of edges over 25 degrees and the muzzle 0.25%, at h 0.012 - the two junctions a
+face is usually hardest at are the two this head already gets right. What fails on this animal fails at PLACEMENT,
+not at blending: ears rooted on the head's corner, a femur root sitting on the trunk's surface. The opposite of
+what everyone assumed at the start of the day.
+
 # skin1: implicit skinning over a skeletal curve network
 
 ## What it is
