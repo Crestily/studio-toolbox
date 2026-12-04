@@ -65,3 +65,10 @@ CONVENTION, stated before any number: width = the x extent of the section at tha
 - Against the target (about 1.0 at the chin and jaw, 0.9 through the cheek, 0.78 to 0.80 at the widest skull): the skull is right at 0.80 to 0.82. The cheek at -22.7 is 0.72 against 0.9. The jaw at -67.6 is 0.70 and at -90 is 0.66 against about 1.0. So the lower face is too NARROW for its depth, which is the opposite of a slab, and it is the same fault the front view shows as a heavy but flat-sided jaw.
 - Caveat on the bottom two rows: below the chin the section includes the nape, so those depths are jaw-plus-nape rather than the jaw. The 0.66 at -90 should be read as "the jaw is narrow against the whole head depth there", not as a mandible ratio.
 - The formcheck section pinch/bulge flags are AREA ratios between neighbouring sections along the axis (area 4.99 of the higher neighbouring trough at 11 percent of the axis), not aspect ratios. They say the section area changes abruptly at those heights; they do not say a section is 5 wide per 1 deep.
+
+## mandible: the honest denominator flips the sign of the fault
+Two denominators, side by side, same mesh, same height.
+- Against the WHOLE HEAD DEPTH at that height: width 121.6 mm, depth 172.3 mm, ratio 0.71. Reads as "the jaw is too narrow for its depth".
+- Against CHIN-TO-ANGLE DEPTH, the honest denominator: gonion (widest point of the lower face) at x -60.6, y +4.2, z -65.1 mm; chin front at y -87.4 mm; jaw width 121.1 mm; chin-to-angle depth 91.6 mm; ratio 1.32. Reads as "the jaw is wide".
+The two disagree in sign, and the honest one is the second: the first divides the jaw by a depth that includes the nape. So I am NOT widening the lower face. At 1.32 the jaw is already wide against its own depth, and the front view's heavy flat-sided jaw is a shape fault in the side wall, not a width fault.
+- No cited bigonial mean is in the project's table. ANSUR II (Gordon et al., TR-15-007, the public PDF at mreed.umtri.umich.edu) carries bigonial breadth; pull the male mean from it before moving the jaw at all. Until then 1.32 is measured but not judged against a reference.
