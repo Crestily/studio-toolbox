@@ -7,7 +7,7 @@
 #
 # Real dimensions. Every length in this file is in metres and the derived values are printed at build time so the
 # model can be checked against the numbers rather than the other way round.
-import math, os, sys
+import math, os, sys, resource
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 # core BEFORE scenes: a scene file whose name matches a core module (scenes/bool1.py exists) otherwise shadows it,
@@ -17,6 +17,11 @@ from core import *
 from core3 import Lights3
 from adv1 import merge, stats, box_mesh
 import rail1
+
+def _rss(tag):
+    """Peak resident memory so far, in MB. A build that cannot be measured cannot be made to fit a box."""
+    print('[mem] %-28s peak %6.0f MB' % (tag, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0), flush=True)
+
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 
@@ -137,6 +142,7 @@ def surface_point(u, theta):
 _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
 _T, _N, _B = rail1.frames(_RAIL)
 V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION)
+_rss('envelope swept')
 _a = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
 _bad = np.where(_a < 1e-9)[0]
 if len(_bad):
@@ -214,6 +220,7 @@ if not SECTION_ONLY and not PLATES_ONLY and not NOBAND:
         _fr.append(rail1.loop_curvature(_lb)[0])
 
 
+_rss('floor bands + plates')
 if _fr:
     print('[frame] min loop curvature radius over all 31 floor bands=%.2f m vs half width=%.2f m  %s'
           % (min(_fr), FLOOR_BAND_W * 0.5, 'OK' if min(_fr) > FLOOR_BAND_W * 0.5 else 'FOLDS'))
@@ -277,6 +284,7 @@ if not SECTION_ONLY:
 
 
 MESHES = {k: merge(p) for k, p in G.items() if p}
+_rss('MESHES merged')
 BBOX = ((-70.0, -70.0, -2.0), (70.0, 70.0, 126.0))
 scene = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 
@@ -341,6 +349,8 @@ _report()
 # middle of the flattest run of wall facing the camera: an opening that straddles a corner gets a shallow reveal at its
 # edges, which is a placement fault rather than a cutter fault.
 CUT = os.environ.get('CUT') == '1'
+SCUT = os.environ.get('SCUT') == '1'      # a horizontal section through the opening: the reveal as a dimensioned distance
+SECZ = float(os.environ.get('SECZ', OPEN_Z if 'OPEN_Z' in dir() else 33.0))
 PIER = 0.60                      # metres of wall between openings. The module is the design intent and the opening
                                  # is narrower than it, so a row of openings leaves a pier instead of butting up
 OPEN_W, OPEN_H = PANEL_W - PIER, 1.20   # metres: one opening at the 3.00 m module, 1.20 m tall, 0.60 m pier
@@ -365,10 +375,13 @@ def _cut_openings():
     _tan = np.cross(np.array([0.0, 0.0, 1.0]), _n0); _tan /= np.linalg.norm(_tan)
     _poly = np.array([(-OPEN_W / 2, -OPEN_H / 2), (OPEN_W / 2, -OPEN_H / 2),
                       (OPEN_W / 2, OPEN_H / 2), (-OPEN_W / 2, OPEN_H / 2)])
-    _cut = B.prism(_poly, _P0 - _n0 * OPEN_DEEP, _P0 + _n0 * OPEN_PROUD, up=(0.0, 0.0, 1.0))
+    # up=_tan sets the cutter's own x axis to the wall's tangent: prism picks its frame from the axis otherwise, and an
+    # opening rotated in-plane puts its jambs where the reveal points are not
+    _cut = B.prism(_poly, _P0 - _n0 * OPEN_DEEP, _P0 + _n0 * OPEN_PROUD, up=_tan)
     _V0, _F0 = G['stone'][0]
     _v0 = B.volume((_V0, _F0))
     G['stone'][0] = B.subtract((_V0, _F0), _cut)
+    _rss('after the boolean')
     _chk = B.check(G['stone'][0])
     print('[open] one opening %.2f x %.2f m (module %.2f m, pier %.2f m) at z=%.1f, flat run deviation %.2f deg, '
           'tris %d, closed %s, manifold %s, boundary edges %d, non-manifold %d, volume %.2f -> %.2f (drop %.3f)'
@@ -393,4 +406,24 @@ def _cut_openings():
 
 if CUT:
     _cut_openings()
+    if SCUT:
+        import bool1 as _B2
+        _z = float(os.environ.get('SECZ', 33.0))
+        G['stone'][0] = _B2.cut_plane(G['stone'][0], (0.0, 0.0, _z), (0.0, 0.0, 1.0), keep='below', cap=True)
+        G['slab'] = []; G['frame'] = []
+        _c2 = _B2.check(G['stone'][0])
+        print('[section] horizontal cut at z=%.2f m: closed %s, manifold %s, boundary %d, tris %d'
+              % (_z, _c2.get('closed'), _c2.get('manifold'), _c2.get('boundary_edges', -1), len(G['stone'][0][1])))
     MESHES = {k: merge(p) for k, p in G.items() if p}
+    _rss('MESHES after the cut')
+
+if os.environ.get('EXPORT'):
+    # A saved mesh so another agent can render the tower without building it: the scene build is what costs the box.
+    _dir = os.path.join(ROOT, 'exports'); os.makedirs(_dir, exist_ok=True)
+    _p = os.path.join(_dir, os.environ.get('EXPORT_NAME', 'twr1_mesh.npz'))
+    _arr = {}
+    for _k, (_v, _f) in MESHES.items():
+        _arr[_k + '_V'] = np.asarray(_v, np.float32); _arr[_k + '_F'] = np.asarray(_f, np.int32)
+    np.savez_compressed(_p, **_arr)
+    print('[export] %s  %.2f MB  groups %s  tris %d' % (_p, os.path.getsize(_p) / 1e6, sorted(MESHES),
+          sum(len(_f) for _v, _f in MESHES.values())), flush=True)

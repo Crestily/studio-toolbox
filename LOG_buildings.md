@@ -309,3 +309,35 @@ sys.path entry list as `core/`, and my scene put `HERE` (scenes) first, so `impo
 the boolean library and failed with "partially initialized module". Fixed in my scene by putting `core` before `HERE`.
 Any scene that imports a core module whose name matches a scene file has the same trap, and the failure looks like a
 circular import rather than a name collision.
+
+### twr pass 15 - the reveal measured properly, and where the memory actually goes
+
+**The jamb measurement was the cutter's frame, not the wall's curvature.** All four reveal points now read 0.60 m, spread
+0 per cent, after one change: `bool1.prism(..., up=_tan)`. Without `up`, prism picks its own in-plane frame from the
+extrusion axis, so the opening was rotated in-plane relative to the wall tangent and the two jamb probe points fell on
+solid wall - which is why they marched to solid at t=0 and reported 0.00. Main's hypothesis was that the cutter's side
+planes go tangent to a curved wall at some azimuth; that is not the cause here. The left and right cutter planes are the
+JAMBS, not the reveals: the reveal is measured along the wall normal to the cutter's inner face, and that distance is
+0.60 m at every azimuth. The lesson is smaller and more useful: a prism's in-plane frame must be stated, or the opening
+is rotated by however the axis happened to be oriented.
+
+**Where the memory goes, measured at each stage (peak RSS):**
+- envelope swept: 140 MB
+- floor bands and plates: 140 MB
+- MESHES merged: 140 MB
+- after the opening boolean: 1394 MB
+- MESHES rebuilt after the cut: 1394 MB
+
+So the scene build costs 140 MB and the boolean costs 1.25 GB. That is the OOM the point renderer is hitting at about 20
+seconds: it is not the scene, not the face array, not the merged duplicates - it is `bool1.subtract` on a 240 000-triangle
+solid. The scene is fine; the subtraction is what needs a box.
+
+**The exported mesh.** `CUT=1 EXPORT=1` writes `exports/twr1_mesh.npz`: 3.51 MB compressed, groups stone/slab/frame,
+470 986 triangles, with the opening already cut. Arrays are `<group>_V` (float32) and `<group>_F` (int32). That file is
+committed so another agent can render the tower without building it, and so the morning catalogue never has to run the
+boolean.
+
+**Section through the opening: attempted, not finished.** The horizontal cut at z=33 (`SCUT=1`) did not complete inside
+the render timeout - `bool1.cut_plane` on the same 240 000-triangle solid costs a second boolean's worth of memory and
+time. It is queued behind the export: the section should be cut from the exported mesh in a separate step, not inside the
+scene build.
