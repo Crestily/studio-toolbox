@@ -1412,3 +1412,15 @@ box on the secondary tower while the main stack had duplicates.
 Windows: openings are 1.9 x 3.0 m with a 1.5 m reveal, cut in groups of 3-4 bays with one solid bay between groups
 and each floor's groups staggered, so the field is not a uniform grid. The glazing behind them is inset 1.7 m so it
 sits behind the reveals instead of painting over them.
+
+## pass 19 (13:02 PST): vary1 on the openings, and a repo break repaired
+core/adv1.py is the committed source of truth for windows(); the pass-18 scene called it with group/pier/stagger
+while the committed adv1.py still had the pass-16 signature, because a `git reset --hard origin/main` in a push
+fallback reverted the uncommitted tool. Both files are committed together now and the call is verified by a render.
+windows(v, mod, floor, w, h, depth, group, pier, stagger, vary_w, vary_h, seed): openings in groups of bays with
+solid piers between and the groups staggered per floor; vary_w/vary_h scale each opening through core/vary1, a
+smooth noise field giving patches of wider openings and white noise the per-window jitter, so groups vary as well as
+instances. Block of 23 x 27 x 38 m with ~140 openings: 3.2 s, closed and manifold.
+SYMPTOM TO REMEMBER: the glass group composites over the opaque pass, so a glazing sheet in front of a cut opening
+paints the reveals out and the openings read as white specks on a dark slab. Fix: inset the glazing behind the
+reveal (inset 1.7 m here), never in front of it.

@@ -260,12 +260,20 @@ def square_bars(segs, w, d, facing, step=0.5):
     return merge(parts)
 
 
-def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+', div=3.0):
+def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+', div=3.0,
+            group=3, pier=1, stagger=1, vary_w=None, vary_h=None, seed=3):
     """A solid envelope block with real window openings cut into its faces.
 
-    v is (cx, cy, hx, hy, z0, z1). Each opening is a rectangular hole with a reveal `depth` deep, spaced `mod`
-    across the face and `floor` up it. Returns a closed (V, F) solid: the block minus every cutter, one boolean
-    pass over a list of cutters and one simplify at the end, as bool1 asks. Numbers in, mesh out.
+    v is (cx, cy, hx, hy, z0, z1). Openings are rectangular holes with a reveal `depth` deep, spaced `mod` across
+    the face and `floor` up it, cut in groups of `group` bays with `pier` solid bays between groups, and each
+    floor's groups shifted by `stagger` bays so the field is not a uniform grid. A reveal deeper than the opening
+    is wide is what makes an opening read as a window: the side wall catches shadow.
+
+    vary_w / vary_h take a (lo, hi) range and scale each opening with core/vary1: a smooth noise field gives patches
+    of wider openings and white noise gives the per-window jitter, so groups vary as well as instances.
+
+    Returns a closed (V, F) solid: the block minus every cutter, one boolean pass over a list of cutters and one
+    simplify at the end, as bool1 asks. Numbers in, mesh out.
     """
     import os as _os, sys as _sys
     _here = _os.path.dirname(_os.path.abspath(__file__))
@@ -278,8 +286,10 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
         B = _iu.module_from_spec(_sp); _sp.loader.exec_module(B)
     cx, cy, hx, hy, z0, z1 = v
     zc = 0.5 * (z0 + z1)
-    block = B.box((cx, cy, zc), (2 * hx, 2 * hy, z1 - z0), div=(max(1, int(2 * hx / div)), max(1, int(2 * hy / div)), max(1, int((z1 - z0) / div))))
+    block = B.box((cx, cy, zc), (2 * hx, 2 * hy, z1 - z0),
+                  div=(max(1, int(2 * hx / div)), max(1, int(2 * hy / div)), max(1, int((z1 - z0) / div))))
     cuts = []
+    spots = []
     for s in sides.split(','):
         axis, sgn = s[0], (1.0 if s[1] == '+' else -1.0)
         if axis in 'xy':
@@ -291,6 +301,8 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
             for i in range(n):
                 a = other - span / 2 + (i + 0.5) * span / n
                 for j in range(nz):
+                    if group > 0 and ((i + stagger * j) % (group + pier)) >= group:
+                        continue
                     zz = z0 + (j + 0.5) * (z1 - z0) / nz
                     if axis == 'x':
                         c = (cx + sgn * (half - depth * 0.5), a, zz)
@@ -298,6 +310,25 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
                     else:
                         c = (a, cy + sgn * (half - depth * 0.5), zz)
                         sz = (min(w, span / n * 0.6), depth, min(h, (z1 - z0) / nz * 0.6))
-                    cuts.append(B.box(c, sz, div=(1, 1, 1)))
+                    cuts.append([c, sz])
+                    spots.append(c)
+    if cuts and (vary_w or vary_h):
+        import vary1 as V
+        M4 = np.repeat(np.eye(4)[None], len(spots), 0)
+        M4[:, :3, 3] = np.asarray(spots)
+        ch = []
+        if vary_w:
+            ch.append(V.value('w', vary_w, rule=V.noise_field(0.55, seed=seed), noise=0.45))
+        if vary_h:
+            ch.append(V.value('h', vary_h, noise=0.7))
+        out = V.vary(M4, seed=seed, channels=ch, pos=np.asarray(spots))
+        for k, (c, sz) in enumerate(cuts):
+            if vary_w:
+                sz = (sz[0] * out.attrs['w'][k], sz[1], sz[2])
+            if vary_h:
+                sz = (sz[0], sz[1], sz[2] * out.attrs['h'][k])
+            cuts[k] = B.box(c, sz, div=(1, 1, 1))
+    else:
+        cuts = [B.box(c, sz, div=(1, 1, 1)) for c, sz in cuts]
     M = B.run('subtract', block, cuts) if cuts else block
     return B.run('simplify', M)
