@@ -676,3 +676,8 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - First proof on the head: the nose is now a lump of clay on the carved face rather than only a carved ridge.
   targets/clay_face.json holds it: one lump at the bridge station, 22 x 24 x 42 mm, 4 mm proud, 12 mm blend.
   In the side view the nose stands out of the face; in the front it has a wing and a nostril.
+- Non-head proof of the clay: the cup's handle is a coil of 11 tapered capsules rolled along an 85 degree arc
+  of 30 mm radius, each 5.8 mm thick, joined to the wall with a 5 mm blend. No seam where it meets the cup.
+- Two things the proofs caught: a lump outside the form's own extraction box is silently clipped (the handle
+  lost its middle until the box was widened), and the decal paint only draws on vertices whose normal faces
+  the projection, so a line on the face needs proj_dir -x.
