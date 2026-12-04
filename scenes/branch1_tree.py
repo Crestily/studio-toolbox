@@ -29,6 +29,8 @@ from core28 import rig, frame                        # noqa: E402
 
 # ------------------------------------------------------------------ numbers (metres)
 H = 11.0                      # silhouette height, the unit the reference is quoted in
+_STATE = {}
+
 Z_TRUNK_TOP = 5.40            # where the trunk stops being a stem and the crown takes over
 TRUNK_W = 0.145 * H           # widest trunk mass, as a fraction of silhouette height (reference: 0.14)
 MAX_TURN = 10.0               # degrees of heading change per METRE, in the integrator both hierarchies share
@@ -185,6 +187,7 @@ def build(verbose=True):
         return np.clip(s, 0, 1) ** 3.0 * under
 
     crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 30000, seed=31, weight=cw)
+    crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     sB, hB = laterals(runA, 2, spread=0.9)
     runB = trim(stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.16), cvol)
     runs.append(dict(run=runB, hosts=hB, src=0))
@@ -198,6 +201,7 @@ def build(verbose=True):
     hD = [hD[j] for j in range(len(hD)) if pick[j]]
     runD = trim(stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.80, 0.08), cvol, -0.14)
     runs.append(dict(run=runD, hosts=hD, src=2))
+    _STATE['crown_field'] = crown_field
     if verbose:
         print('primary    %d nodes; %d lobe runs, %d nodes' % (len(runA['P']), len(runs) - 1,
                                                              sum(len(r['run']['P']) for r in runs[1:])))
@@ -393,6 +397,40 @@ def report(net):
             L.append(line.strip())
     except Exception as e:
         print('  root hierarchy failed: %r' % (e,))
+    try:
+        from scipy.spatial import cKDTree as _KD
+        F = _STATE.get('crown_field')
+        if F is not None and len(F):
+            kd = _KD(F)
+            print('  HEADING  level  mean branch angle from vertical  mean attraction angle from vertical')
+            L.append('HEADING level branch_deg attraction_deg')
+            for d in range(5):
+                bs = [b for b in range(len(net.branches)) if int(net.depth[b]) == d
+                      and net.system[net.branches[b]['start']] != 'root']
+                if not bs:
+                    continue
+                hb, ha = [], []
+                for b in bs:
+                    pth = net.P[net.branches[b]['path']]
+                    if len(pth) < 2:
+                        continue
+                    v = pth[-1] - pth[0]
+                    nv = float(np.linalg.norm(v))
+                    if nv > 1e-9:
+                        hb.append(float(np.degrees(np.arccos(np.clip(v[2] / nv, -1, 1)))))
+                    mid = pth[len(pth) // 2]
+                    _dd, ii = kd.query(mid, k=8)
+                    a_ = F[np.atleast_1d(ii)].mean(0) - mid
+                    na = float(np.linalg.norm(a_))
+                    if na > 1e-9:
+                        ha.append(float(np.degrees(np.arccos(np.clip(a_[2] / na, -1, 1)))))
+                line = '  level %d  branch %5.1f deg   attraction %5.1f deg   (%d branches)' % (
+                    d, float(np.mean(hb)) if hb else float('nan'),
+                    float(np.mean(ha)) if ha else float('nan'), len(bs))
+                print(line)
+                L.append(line.strip())
+    except Exception as e:
+        print('  heading report failed: %r' % (e,))
     try:
         law = B.LevelLaw()
         for line in law.table(5):

@@ -210,3 +210,19 @@ constraint bounds the turn but the mean attraction direction still pulls the cha
 the direction preference itself (tropism weight), not a tighter bound. Note also that path/climb is unstable for
 short fine branches (dz near the 0.05 m floor), so levels 3-4 read 3.8-4.4 at every setting and should not be
 read as a trend.
+
+## the attraction is nearly horizontal: the field is wrong, not the integrator
+Mean heading from vertical, per level, same build (branch direction vs the mean direction to the eight nearest
+crown attractor points at the branch's midpoint):
+  level 0   branch   0.1 deg   attraction   6.5 deg
+  level 1   branch  44.8 deg   attraction  98.4 deg
+  level 2   branch  61.7 deg   attraction  77.9 deg
+  level 3   branch  74.9 deg   attraction  93.7 deg
+  level 4   branch  78.3 deg   attraction  90.7 deg
+The attraction itself is horizontal to slightly downward at every crown level. The integrator is not damping the
+turn: the branches come out at 45-78 deg while being pulled at 78-98 deg, so the constraint is already doing
+work against a field that points the wrong way. The cause is the crown field's shape: it is a ring of spheres at
+radius 2.6-5.8 m, so a node inside the crown is pulled outward and across, never up. The fix is the field (an
+upward light preference, and a tropism weight that grows with height), not a tighter turn bound.
+Metric note: path/climb is unstable for short fine branches because dz sits on a 0.05 m floor; levels 3-4 read
+3.8-4.4 at every setting and must not be read as a trend. Heading from vertical is the primary metric from now on.
