@@ -20,6 +20,7 @@ BOX = dict(headneck=(np.array([0.70, -0.10, 1.30]), np.array([1.24, 0.10, 1.82])
 
 
 def build(name, box, h, collar):
+    # collar is the MULTIPLIER on the head-root collar: 1.0 = the shipped 0.040 collar, 0.0 = collar off.
     HH.COLLAR = collar
     net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap='round', joint_k=HH.JOINT_K)
     pose, soles = HH.plant(net)
@@ -33,8 +34,8 @@ def build(name, box, h, collar):
     print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f' % (p, len(V), len(F), h, collar), flush=True)
 
 
-build('horse_headneck_collar_on', 'headneck', 0.010, 0.040)
+build('horse_headneck_collar_on', 'headneck', 0.010, 1.0)
 build('horse_headneck_collar_off', 'headneck', 0.010, 0.0)
-build('horse_ear', 'ear', 0.004, 0.040)
+build('horse_ear', 'ear', 0.004, 1.0)
 sys.stdout.flush()
 os._exit(0)
