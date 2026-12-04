@@ -157,6 +157,12 @@ _sp = os.path.join(D, TAG + '_sheet.png')
 if os.path.exists(_sp):
     _im = _I.open(_sp).convert('RGB')
     _note = os.environ.get('CELLNOTE', '')
+    if not _note:
+        _ss = rep['sheets']
+        if _ss.get('min_separation'):
+            _note = ('CELL RANGE: thinnest opposed pair %.2f mm = %.2f cells at h=%.1f mm (the finest cell on this sheet); '
+                     'second cell h=%.1f mm. A PASS holds only over the cells it was measured at.' % (
+                         1000 * _ss['min_separation'], _ss.get('min_separation_cells') or 0.0, 1000 * href, 1000 * max(HS)))
     _parts = textwrap.wrap(line, 148) + ([_note] if _note else [])
     _bh = 20 * len(_parts) + 14
     _out = _I.new('RGB', (_im.width, _im.height + _bh), (252, 252, 252))
