@@ -681,3 +681,9 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Two things the proofs caught: a lump outside the form's own extraction box is silently clipped (the handle
   lost its middle until the box was widened), and the decal paint only draws on vertices whose normal faces
   the projection, so a line on the face needs proj_dir -x.
+- Hair is out of every head render: it was still being built as its own object in the scene.
+- The nose lump is now sized from the photo rather than by eye: 28 mm wide under the 34.6 mm wings,
+  36 mm of the 62.8 mm bridge-to-base length, tip 10 mm proud (was 24 x 42 mm, 15 mm proud).
+- A smoothing stroke on the meshed face broke the toon: the ink pass reads a normal field, and moving
+  vertices leaves that field noisy, so the whole face speckles black. Push, pull, smooth and pinch are
+  therefore not proved yet - the deformers must rebuild the normal field after they move the surface.

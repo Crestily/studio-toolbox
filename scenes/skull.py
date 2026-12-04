@@ -41,8 +41,6 @@ def BB(f, lo, hi, m=0.01):
     return lambda P: np.maximum(f(P), np.linalg.norm(P - c, axis=1) - r)
 objs = [Obj('form', BB(SDF, LO, HI), CLAY)]
 SHOW_EYES = os.environ.get('EYES', '0') == '1'
-if STAGE != 'cube':
-    objs += [Obj('hair', BB(HAIRSDF, HAIR['start']['lo'], HAIR['start']['hi']), CLAY)]
 if STAGE != 'cube' and SHOW_EYES:
     objs += [Obj('eye', BB(eyesdf, [-0.11, -0.09, 0.09], [-0.07, 0.09, 0.18]), CLAY)]
     for pt in []:
