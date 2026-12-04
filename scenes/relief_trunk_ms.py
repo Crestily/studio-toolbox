@@ -15,7 +15,7 @@ def activity(P):   # where fissures belong: the stem band, smooth edges one feat
     w = 0.25; return np.clip((P[:, 2] - Z0) / w, 0, 1) * np.clip((Z1 - P[:, 2]) / w, 0, 1)
 INFO = {}
 def apply(V, N, F):
-    V2, d, info = R.relief(V, N, FEAT, AMP, SPF, axis=AXIS, stretch=float(os.environ.get('STRETCH', 5.0)), ridged=float(os.environ.get('RIDGE', 0.7)), seed=3, mask=activity)
+    V2, d, info = R.relief(V, N, FEAT, AMP, SPF, axis=AXIS, stretch=float(os.environ.get('STRETCH', 5.0)), ridged=float(os.environ.get('RIDGE', 0.7)), seed=3, mask=activity, gain=float(os.environ.get('GAIN', 0.5)))
     INFO.update(info); INFO['d'] = d; return V2
 cache = '/tmp/trunk_ms_%s_%s_%s_%s.npz' % (FINE, PPF, Z0, Z1)
 layer = M.Layer('bark', 'micro', apply, activity=activity, feature=FINE)

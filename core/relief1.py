@@ -79,9 +79,9 @@ def field(P, feature, spacing, axis=None, stretch=1.0, ridged=0.0, seed=0, warp=
     return out, info
 
 
-def relief(P, N, feature, amplitude, spacing, axis=None, stretch=1.0, ridged=0.0, seed=0, mask=None, warp=0.35, min_period=3.0):
+def relief(P, N, feature, amplitude, spacing, axis=None, stretch=1.0, ridged=0.0, seed=0, mask=None, warp=0.35, min_period=3.0, gain=0.5):
     P = np.asarray(P, float); N = np.asarray(N, float)
-    f, info = field(P, feature, spacing, axis, stretch, ridged, seed, warp, min_period)
+    f, info = field(P, feature, spacing, axis, stretch, ridged, seed, warp, min_period, gain=gain)
     m = np.ones(len(P)) if mask is None else np.asarray(mask(P), float)
     d = amplitude * f * m
     info.update(amplitude=float(amplitude), feature=float(feature), spacing=float(spacing), rms=float(np.sqrt(np.mean(d ** 2))),
