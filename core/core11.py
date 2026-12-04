@@ -363,3 +363,29 @@ def revolve(P, axis='z', c=(0.0, 0.0, 0.0), profile=None, wall=0.0, twist=0.0):
         rho = rho * (1.0 + 0.06 * np.sin(ang))
     d = _poly2d(rho, t, profile)
     return np.abs(d) - wall if wall > 0 else d
+
+
+# ================= PHASE 4  two_view_loft =================
+@tool('shape')
+def two_view_loft(P, axis='z', stations=None, cap=0.0, smooth=2, safety=0.6):
+    """A body from its two outlines. stations: (t, u_centre, v_centre, half_u, half_v, power)
+    along `axis`; half_u is the outline seen down one view, half_v the outline seen down the other,
+    and the section exponent varies station by station so a chest can be flat where a waist is round.
+    General: any form that has a front outline and a side outline."""
+    i = 'xyz'.index(axis)
+    j, k = [n for n in range(3) if n != i]
+    sec = np.asarray(stations, float)
+    sec = sec[np.argsort(sec[:, 0])]
+    ts = sec[:, 0]
+    t = P[:, i]
+    cu = _interp_smooth(t, ts, sec[:, 1], smooth)
+    cv = _interp_smooth(t, ts, sec[:, 2], smooth)
+    hu = _interp_smooth(t, ts, sec[:, 3], smooth)
+    hv = _interp_smooth(t, ts, sec[:, 4], smooth)
+    pw = _interp_smooth(t, ts, sec[:, 5], smooth)
+    du = (P[:, j] - cu) / np.maximum(hu, 1e-6)
+    dv = (P[:, k] - cv) / np.maximum(hv, 1e-6)
+    rho = (np.abs(du) ** pw + np.abs(dv) ** pw) ** (1.0 / pw)
+    d = (rho - 1.0) * np.minimum(hu, hv) * safety
+    ends = np.maximum(ts[0] - t, t - ts[-1])
+    return smax_safe(d, ends, cap) if cap > 0 else np.maximum(d, ends)

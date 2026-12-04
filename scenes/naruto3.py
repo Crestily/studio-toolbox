@@ -158,7 +158,7 @@ def skin(P):
 def jacket(P):
     t = torso(P)
     reg = np.maximum(P[:, 2] - (L['neck'][2] + 0.030), L['hip'][2] - P[:, 2])
-    d = shell_offset(t, P, 0.014, region=reg, rim=0.008, rim_h=0.004)
+    d = shell_offset(t, P, 0.011, region=reg, rim=0.004, rim_h=0.003)
     r = L['radii']
     for sy in (1, -1):
         sj = np.array(L['shoulder_joint']) * np.array([1.0, sy, 1.0])

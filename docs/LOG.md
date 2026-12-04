@@ -111,3 +111,17 @@
   Cause is the shoulder station narrowing to the neck over 2.7 cm with a smooth spline, plus the
   jacket shell wrapping that cliff. Next: spread the trapezius over ~6 cm, take the sleeve's top
   sphere out of the shoulder, and give the deltoid its own station.
+
+## 00:00 - two_view_loft (step a) and the torso rebuilt from it (step b)
+- core11 gained two_view_loft: stations are (t, u_centre, v_centre, half_u, half_v, power). half_u
+  is the outline seen down one view, half_v the other, and the exponent interpolates station by
+  station, so the chest can be flat where the waist is round. Same safety factor as loft_sections.
+- rig_torso now calls two_view_loft with the rig's own half-width (front outline) and half-depth
+  (side outline) at crotch, hip, waist, chest, shoulder, trapezius and neck. The per-station exponent
+  lives in the rig as torso_power: hip 2.5, waist 2.0, chest 3.1, shoulder 2.8, neck 2.2.
+- What the two views show: the waist taper reads now and the arms sit outside the torso, so the
+  front is no longer a slab. The side view is still a plank: the side outline is nearly a straight
+  vertical line from hip to shoulder, with no chest curve and no back curve, and the head in profile
+  is a sphere with a nose cone. Shoulders are still a hard trapezoid and the hem is a hard step.
+- Next: give the side outline its own stations (chest forward, shoulder blade back, lumbar in), then
+  the anatomy masses (c) and the design breaks (d).
