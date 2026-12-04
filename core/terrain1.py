@@ -198,7 +198,7 @@ def flow_area(h, cell):
 
 # ---------------------------------------------------------------- erosion
 def erode(h, cell, iters=20, K=0.35, m=0.5, erod=None, Kc=2.5, mc=0.9, kd=0.5, talus_deg=(34.0, 62.0),
-          hard=None, diffuse=0.004, fill_passes=40, uplift=None, callback=None, max_cut=0.45, dep_max=3.0, dep_smooth=1.2, incision_width=0.0, width_area=None):
+          hard=None, diffuse=0.004, fill_passes=40, uplift=None, callback=None, max_cut=0.45, dep_max=3.0, dep_smooth=1.2, incision_width=0.0, width_area=None, head_area=None):
     """Hydraulic erosion. Per iteration: route D8 flow on a pit-filled copy; cut each cell by
     K*erod*A^m*slope (A = upstream cells, so channels deepen and widen downhill), clamped to max_cut of the drop
     to its receiver; carry the sediment downstream and drop it where transport capacity K*Kc*A^mc*slope (Kc = capacity per unit detachment, so it exceeds local cutting on steep ground and drops below the load only where slope falls) falls below
@@ -222,6 +222,8 @@ def erode(h, cell, iters=20, K=0.35, m=0.5, erod=None, Kc=2.5, mc=0.9, kd=0.5, t
         di = np.abs(recv // nx_ - ridx // nx_); dj = np.abs(recv % nx_ - ridx % nx_)
         dist = cell * np.where(di + dj == 2, 1.41421356, 1.0)
         F = (K * np.broadcast_to(er, h.shape).ravel() * Af / dist)
+        if head_area is not None:    # channel head: no cutting until the upstream area (cells) reaches head_area (scalar or per-cell array); varying it per catchment breaks the phase between neighbouring gullies
+            F = F * np.clip(A / np.broadcast_to(head_area, h.shape).ravel(), 0, 1) ** 2
         F = np.where(border | (recv == ridx), 0.0, F).tolist()
         hl = h.ravel().tolist(); hn = hl[:]
         for i in order.tolist()[::-1]:

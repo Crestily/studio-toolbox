@@ -31,14 +31,23 @@ per['rounding'] = np.maximum(per['rounding'], 3 * cell)
 print('sharp>0.6: %d of %d ridges' % ((sharp > 0.6).sum(), nb), 'rounding m %.0f..%.0f' % (per['rounding'].min(), per['rounding'].max()), flush=True)
 h, own = RN.rasterize(X, Y, segs, base=0, side_slope=SS, rounding=float(os.environ.get('ROUND', 120)), per_branch=per)
 h = np.maximum(h, 0)
+RT = float(os.environ.get('RTILT', 0))      # apron tilt: base rises toward the massif so water has somewhere to go (only the apron, the ridges dominate where they exist)
+if RT:
+    base = base + RT * np.clip(1 - np.hypot(X, Y) / 15000.0, 0, 1)
 h = np.maximum(base, h + 0.25 * base)
 h = h + 70 * T.fbm2(Xw, Yw, 700, 4, seed=21, ridged=True) * np.clip(h / 1500, 0, 1)   # small breakup, not the form
 print('field', h.min(), h.max(), '%.0fs' % (time.time() - t0), flush=True)
 h0 = h.copy()
 def bed_hard(hh): return T.strata(X, Y, hh, **STRATA)['hard']
+head = None
+if os.environ.get('PHASE'):
+    from scipy import ndimage
+    pr = np.random.default_rng(5); lut = np.exp(pr.normal(0, float(os.environ.get('PHASE')), int(segs[:, 7].max()) + 2))
+    lab = np.where(own >= 0, segs[np.maximum(own, 0), 7].astype(int), 0)
+    head = ndimage.gaussian_filter(float(os.environ.get('HEAD0', 25)) * lut[lab], 3.0)   # per-ridge channel-head area
 if ITERS > 0:
     h, info = T.erode(h, cell, iters=ITERS, K=float(os.environ.get('K', 3)), Kc=2.5, kd=0.6, erod=lambda hh: T.erodibility(bed_hard(hh)),
-                      hard=bed_hard, talus_deg=(33, 64), incision_width=1.2, width_area=(1.2, float(os.environ.get('WBIG',4.0)), 30, 3000) if os.environ.get('WA') else None)
+                      hard=bed_hard, talus_deg=(33, 64), incision_width=1.2, width_area=(1.2, float(os.environ.get('WBIG',4.0)), 30, 3000) if os.environ.get('WA') else None, head_area=head)
     ero, dep = info['erosion'], info['deposit']
 else:
     ero = dep = np.zeros_like(h)

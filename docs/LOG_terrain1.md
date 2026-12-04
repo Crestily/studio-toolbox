@@ -55,3 +55,15 @@ Normal swing vs 3x3 mean >30 deg: 0 cells. So not bad normals on the field. Cell
 width_area=(sigma_small, sigma_large, A_small, A_large): the incision spread sigma is log-interpolated from drainage area (cells), 1.2 cells at A<=30 to 4.0 at A>=3000 (hand-picked), volume conserved. Same seed, same 12 iterations: top n5 constant width, middle n6b area-driven, bottom n6a area-driven plus ridge spurs run down to z_stop 450 (different layout, the draw order changed).
 Measured gully spacing (peaks of detrended row heights through the massif) did NOT separate them: median 721 m, CV 0.58 for all three. The metric is probably dominated by the ridges themselves, so no numeric claim of improvement; by eye only.
 Apron: still a smooth plane in n6a. Spurs reach it but erosion does not cut it.
+
+## Pass 6 (final): phase break, apron tilt, final render
+Command (seed 11 frozen, same as comparison panels): WA=1 ZSTOP=750 LCURVE=0.12 K=6 RTILT=450 PHASE=1.0 python3 scenes/mountain_build2.py 1000 933 12 out.npz; render CLAY=1 SUNI=1.7 STEEP=54 AO=0.6 FOV=42 EXPO=0.7 CPOS=-1.2,-13,2.6 CTGT=0.3,0,1.7 SHRES=4096, args 1200 675 2 1.2. (SS=1 UP=2 and STEEP 40 were OOM-killed at this size, box limit about 2 GB.)
+- Phase break: erode(head_area=...) holds cutting until upstream area reaches a per-cell threshold; the threshold is drawn per ridge (lognormal sigma 1.0, smoothed 3 cells), so gullies start at different heights on neighbouring ridges. By eye, rows are broken up (panel b vs a in p_cmp). No metric.
+- Apron: base rises radially toward the massif by 450 m over 15 km (about 1.7 deg) before routing. Faint rills appear on the apron (panel c); it is still mostly smooth.
+- Final render checks: subject saturation 0; dark-dot detector count in the report message.
+
+## State of the toolbox from this subject
+General (parameterized, no mountain-specific code): terrain1 (grid, fbm2, warp, strata, erosion incl. incision_width, width_area, head_area, extra_samples, cover_mask), ridgenet1 (grow with two-scale curvature and per-ridge descent, rasterize with per-ridge character, crest_samples, visible_fraction).
+Hand-tuned, should be derived: summit heights and positions, beta(0.7,2.2) sharpness and its maps to slope and rounding, branch_descent 9-30, LCURVE 0.12, K 6, width_area ends (1.2/4.0 cells, A 30/3000), PHASE sigma 1.0, HEAD0 25, RTILT 450, STRATA values, snow line, camera.
+Strata, honest state: hardness currently drives erosion rate and talus only. It does not displace the surface, so strata are invisible as form (no ledges or crags). This is the known gap, not something I finished.
+Other open: shape-only drops the atmospheric depth of the brief; far ranges read by silhouette only. Apron still mostly smooth. Dots reduced only by density, coverage is render side. Core noise refactor (one vnoise + fbm) not done. Duplicate: terrain1.fbm2 forks core.fbm / vary1.noise_field.
