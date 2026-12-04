@@ -469,7 +469,12 @@ SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path build
 SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 1))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
 _announced = []
 def _announce():
-    if not _announced: _announced.append(1); print('[core41 sweep metric v%d: %s]' % (SWEEP_METRIC_VERSION, 'exact distance in metres' if SWEEP_METRIC_VERSION >= 2 else 'OLD first-order superellipse distance'))
+    if not _announced:
+        _announced.append(1)
+        if SWEEP_METRIC_VERSION >= 2:
+            print('[core41 sweep metric v2 - exact distance in metres (0.01 mm median against a brute-force reference); the path to quote]')
+        else:
+            print('[core41 sweep metric v1 - FAST, rim error 2.3 mm median / 17 mm max at w/h 5 and |grad| down to 0, NOT valid for a quoted distance, a displacement or a normal; set SWEEP_METRIC=2 for the exact distance]')
 
 
 def _superellipse_outlines(n, m=128):
