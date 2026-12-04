@@ -37,3 +37,7 @@
 ## Trunk specks: settled, a detector border artefact
 - relief_trunk_ms.py, CAMD=3.2, 720x760: 6 specks (2 components) in rows 4-6. Re-rendered with 40 px of padding on every side at the same pixel scale (fov rescaled): 0 specks inside the original window, and 1 speck appears at the padded frame's own row 4 (original -36). The specks follow the IMAGE border, not the object. CAMD 4.5 and 6 cannot frame the trunk with a margin (the point cloud fills the frame at both), so the padded-frame test was used instead.
 - Fix for the detector, not the mesh: erode the hit mask by more than 4 px at the image border, or mask a 8 px frame edge. Not applied to scripts/speck_detect.py yet.
+
+## Decision: PIXEL_RULE stays opt-in tonight, default tomorrow
+- scripts/mesh_scene.py PIXEL_RULE=1 changes the sampling of every CLAY scene. Other agents are comparing renders across passes tonight; a silent sampling change would invalidate those comparisons. Flip it to the default when nothing is mid-comparison (tomorrow), and say so in the LOG of that day.
+- scripts/speck_detect.py: `interior()` now masks an 8 px margin as well as the 4 px erosion (EDGE_MARGIN). The trunk border artefact above is the reason.
