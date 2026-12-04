@@ -1,0 +1,109 @@
+FORM CHECK  face_p14
+mesh: 169975 verts, 339954 faces, 1 components, closed, boundary edges 0, non-manifold edges 0
+      bbox diag 0.5876, volume 0.008117, surface area 0.2767, median edge 0.00153
+
+2  SILHOUETTE, front against side (orthographic, same scale)
+   height 0.433 | front width 0.33 (0.762 of height) | side width 0.2211 (0.511 of height) | front/side width 1.493
+   silhouette area front 0.07078  side 0.0638  ratio 1.109
+   width by height band, top first (front span / side span / ratio):
+     band  1    0.1071    0.1325    0.81
+     band  2    0.1377    0.1678    0.82
+     band  3    0.1501    0.1827    0.82
+     band  4    0.1521    0.1951    0.78
+     band  5    0.1597    0.2027    0.79
+     band  6    0.1588     0.207    0.77
+     band  7    0.1573    0.2047    0.77
+     band  8    0.1511     0.196    0.77
+     band  9    0.1167    0.1736    0.67
+     band 10    0.1119     0.164    0.68
+     band 11    0.1004    0.1492    0.67
+     band 12   0.09755    0.1109    0.88
+     band 13   0.09755   0.09994    0.98
+     band 14     0.109    0.1028    1.06
+     band 15    0.1855    0.1181    1.57
+     band 16    0.2735    0.1363    2.01
+     band 17    0.3252    0.1473    2.21
+     band 18    0.3299    0.1478    2.23
+     band 19    0.3299    0.1478    2.23
+     band 20    0.3079     0.143    2.15
+
+5  CROSS SECTIONS along up axis [0.0, 0.0, 1.0], 24 planes, extent 0.433
+   pos%%   area        loops   step ratio
+      3     0.02483     1   
+      7     0.03836     1     1.54
+     11     0.03836     1     1.00
+     15     0.03749     1     0.98
+     19       0.031     1     0.83
+     23     0.02115     1     0.68
+     28     0.01225     1     0.58
+     32     0.00772     1     0.63
+     36    0.007694     1     1.00
+     40    0.007703     1     1.00
+     44    0.008234     1     1.07
+     48     0.01019     1     1.24
+     52     0.01319     1     1.29
+     56     0.01505     1     1.14
+     60     0.01587     1     1.05
+     64     0.01727     4     1.09
+     68     0.02068     1     1.20
+     72     0.02205     1     1.07
+     77      0.0227     1     1.03
+     81      0.0226     1     1.00
+     85     0.02097     1     0.93
+     89     0.01874     1     0.89
+     93     0.01438     1     0.77
+     97    0.007436     1     0.52
+   largest rise x1.54 at 5%; largest drop x0.52 at 95%; max/min area 5.2
+   pinches: 36% (x0.34)
+   bulges:  11% (x1.54), 77% (x2.95)
+
+   LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset 0 from bbox centre)
+   max 0.004468 (0.76% of diag) at [-0.065, -0.027, -0.016] on the right | p99 0.44% | p95 0.36% | mean 0.19% | sample spacing 0.0021
+
+THRESHOLDS (core/formcheck1.py top): crease > 20 deg, fold-back > 150 deg, chains < 4 edges dropped, left-right flag 2% of diagonal, pinch < 0.80, bulge > 1.25, thin = host radius < 1.0 x edge
+
+4  FOLD-BACKS (a mesh fault: adjacent faces folded over each other, |signed dihedral| > 150 deg) 17 edges in 5 chains
+   F1   178.6 deg     6 edges  length 0.0104  at (-0.073, 0.023, 0.025)  host radius 0.0587
+   F2   178.4 deg     6 edges  length 0.011  at (-0.054, -0.046, -0.031)  host radius 0.0587
+   F3   172.1 deg     3 edges  length 0.00516  at (0.072, -0.001, -0.021)  host radius 0.0587
+   F4   157.7 deg     1 edges  length 0.0016  at (-0.077, 0.016, -0.015)  host radius 0.0587
+   F5   156.8 deg     1 edges  length 0.00265  at (0.073, -0.000, -0.020)  host radius 0.0587
+
+4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave 20 to 150 deg)
+   509931 edges, 1322 concave above threshold, 2272 convex above threshold; sharpest concave 140.2 deg; 41 chains listed, 0 thin-geometry chains set aside, 363 short chains dropped as noise
+   #1   140.2 deg max (mean  42.5)    55 edges  length 0.0737  at (-0.076, 0.017, -0.015)
+   #2    87.6 deg max (mean  37.2)    88 edges  length 0.0799  at (0.002, -0.085, -0.057)
+   #3    70.2 deg max (mean  36.9)    48 edges  length 0.0636  at (0.074, 0.014, -0.018)
+   #4    62.7 deg max (mean  34.6)   102 edges  length 0.128  at (0.056, 0.004, -0.020)
+   #5    54.7 deg max (mean  36.5)    13 edges  length 0.0171  at (-0.072, 0.001, 0.001)
+   #6    53.7 deg max (mean  32.2)   107 edges  length 0.136  at (0.029, -0.074, 0.020)
+   #7    53.3 deg max (mean  32.4)   123 edges  length 0.155  at (-0.057, 0.016, -0.023)
+   #8    48.3 deg max (mean  31.2)    83 edges  length 0.105  at (-0.039, -0.076, 0.019)
+   #9    47.2 deg max (mean  32.5)    22 edges  length 0.0296  at (-0.060, -0.003, -0.010)
+   #10   44.6 deg max (mean  32.4)     4 edges  length 0.00688  at (-0.073, -0.003, 0.002)
+   #11   42.8 deg max (mean  34.1)     4 edges  length 0.00745  at (0.139, 0.071, -0.285)
+   #12   42.4 deg max (mean  31.4)     5 edges  length 0.00521  at (-0.073, 0.007, -0.019)
+   #13   41.5 deg max (mean  32.2)     8 edges  length 0.0116  at (0.071, 0.002, -0.009)
+   #14   41.3 deg max (mean  29.9)     6 edges  length 0.0116  at (0.074, -0.005, -0.011)
+   #15   40.6 deg max (mean  33.3)     4 edges  length 0.00557  at (0.058, 0.021, -0.021)
+   #16   39.9 deg max (mean  29.4)     5 edges  length 0.00934  at (0.157, 0.052, -0.285)
+   #17   39.6 deg max (mean  26.2)     7 edges  length 0.00963  at (0.072, 0.006, -0.022)
+   #18   38.0 deg max (mean  28.4)     8 edges  length 0.0098  at (-0.056, 0.011, -0.023)
+   #19   36.7 deg max (mean  29.1)    10 edges  length 0.0078  at (0.008, -0.103, -0.034)
+   #20   36.6 deg max (mean  30.0)     5 edges  length 0.00655  at (0.061, 0.026, -0.015)
+   #21   36.4 deg max (mean  27.2)    11 edges  length 0.015  at (-0.063, -0.003, -0.007)
+   #22   36.2 deg max (mean  30.3)    18 edges  length 0.034  at (0.147, 0.064, -0.285)
+   #23   35.5 deg max (mean  27.5)     4 edges  length 0.00503  at (-0.037, -0.075, 0.020)
+   #24   34.2 deg max (mean  24.8)    10 edges  length 0.0148  at (-0.022, -0.086, -0.033)
+   #25   33.4 deg max (mean  28.9)     5 edges  length 0.00874  at (-0.076, 0.010, -0.017)
+   ... 16 more in the json
+
+IMAGES FOR THE EYE: 1 basic form without texture, 3 three-quarter no deformity -> *_sheet.png; 4 masses not cut -> *_creases.png;
+                    6 local edits -> run with --against AFTER_MESH to get *_edit.png
+
+FLAGS
+  - 5 FOLD-BACK chains (adjacent faces folded over each other, |dihedral| > 150 deg), worst 179 deg at [-0.073, 0.023, 0.025]: mesh fault, not a crease
+  - 41 concave crease chains above 20 deg, sharpest 140.2 deg
+  - section pinch at 36% of axis, area 0.34 of the lower neighbouring peak
+  - section bulge at 11% of axis, area 1.54 of the higher neighbouring trough
+  - section bulge at 77% of axis, area 2.95 of the higher neighbouring trough

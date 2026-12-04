@@ -1,0 +1,50 @@
+FORMCHECK p14 FACE  -  the four places, crease and fold-back numbers
+Mesh: the p14 mesh rebuilt from scenes/skin_face.py in this clone; md5 of the mesh matches the pass folder name ec02ae6b, so these are
+pass-14 numbers. 169,975 verts, 339,954 faces, 1 component, closed, 0 boundary edges, 0 non-manifold edges, median edge 1.53 mm,
+bbox diagonal 0.5876 m. Thresholds (core/formcheck1.py top): crease > 20 deg, fold-back > 150 deg, chains under 4 edges dropped.
+
+IMAGES
+  face_p14_head6.png     six orthographic clay views framed on the head, one scale, one light (front, left, back, right, top, 3/4)
+  face_p14_sheet.png     the same six views of the whole mesh (head plus neck and shoulder plate)
+  face_p14_creases.png   close-ups of the two worst fold-back chains and the worst crease chains
+  face_p14_sections.png  section outlines and the area progression along +z
+  face_p14_places.png    one close-up per place below, red = concave edge above 20 deg, blue = fold-back above 150 deg
+  face_p14_report.txt / .json   the full report, all 41 crease chains with position, angle, edge count and length
+
+THE FOUR PLACES (numbers are for the boxes in face_p14_places.json, mm, world frame: +x right, -y front, +z up)
+                                   crease max   p99    edges>20  edges>30   fold-back in box
+  cheek under zygomatic, right        60.4      29.2      67        26        none
+  cheek under zygomatic, left         47.2      26.1      51        18        6 edges, 178.4 deg
+  eyelid slot, right                  53.7      41.1     134        61        none
+  eyelid slot, left                   48.3      36.1     108        54        none
+  ear root, right                    132.6      39.8     252        86        4 edges, 172.1 deg
+  ear root, left                     140.2      43.5     284       124        7 edges, 178.6 deg
+  mouth slit                          87.6      34.7     110        61        none
+
+  The rim under the cheekbone is OVER the threshold: 60.4 deg on the right, about three times the 20 deg limit, at (61.3, -2.9, -8.2) mm.
+  It is not a stray edge: the longest crease chain on the face runs along that rim, 62.7 deg max, 102 edges, 128 mm long, centroid
+  (58.5, 2.8, -15.6) mm, with its mirror on the left at 53.3 deg, 123 edges, 155 mm, centroid (-60.5, 17.0, -16.0) mm. A crease that long
+  and that open is a fillet or mass problem, not a resolution artifact.
+  The left cheek also carries a FOLD-BACK (two adjacent faces folded through each other, 178.4 deg, 6 edges, 11 mm, at
+  (-53.9, -46.2, -30.7) mm). A fillet cannot fix that: it is a mesh fault and it sits where the right side has the 60 deg rim, so the two
+  sides are not the same fault class.
+
+FOLD-BACKS, whole mesh: 17 edges in 5 chains
+  F1 178.6 deg   6 edges  10.4 mm  at (-73.3, 22.5, 24.8) mm   left ear, upper root
+  F2 178.4 deg   6 edges  11.0 mm  at (-53.9, -46.2, -30.7) mm left cheek below the eye
+  F3 172.1 deg   3 edges   5.2 mm  at ( 71.7, -1.3, -21.4) mm right ear root
+  F4 157.7 deg   1 edge    1.6 mm  at (-77.1, 16.2, -15.4) mm  left ear
+  F5 156.8 deg   1 edge    2.7 mm  at ( 72.5, -0.3, -20.0) mm  right ear
+
+LEFT-RIGHT DEVIATION (mirror across the plane normal to the front view's right axis, at the bbox centre)
+  max 4.47 mm = 0.76% of the diagonal, at (-65, -27, -16) mm on the right; p99 0.44%, p95 0.36%, mean 0.19%. Under the 2% flag.
+  The fold-back asymmetry above is not visible in this number: a fold is a local mesh fault, not a displacement.
+
+SECTIONS along +z, 24 planes over 0.433 m
+  largest rise x1.54 at 5% of the axis (top of the skull), largest drop x0.52 at 95% (chin into neck), max/min area 5.2.
+  pinch at 36% of the axis, area 0.34 of the lower neighbouring peak: the neck.
+  bulges at 11% (x1.54, skull) and 77% (x2.95, the shoulder flare). The shoulder plate dominates every whole-body number; the
+  head-framed sheet exists because of that.
+
+ALSO VISIBLE IN THE CLAY SHEET, not measured here: a separate oval pad floating on each cheek below the hollow, the ear reading as a
+flap with a rim and a hole rather than a form joined to the skull, and the neck joining the shoulder plate with a hard rim.
