@@ -95,6 +95,25 @@ class DataScene:
             return d
         return f
 
+    def op_loft_sections(self, n):
+        sec = [list(r) for r in n['sections']]
+        return lambda P: loft_sections(P, n.get('axis', 'z'), sec, power=n.get('power', 2.0), cap=n.get('cap', 0.0))
+
+    def op_jointed_chain(self, n):
+        return lambda P: jointed_chain(P, [tuple(p) for p in n['pts']], n['radii'], crease=n.get('crease', 0.0),
+                                       crease_w=n.get('crease_w', 0.0))
+
+    def op_shell_slab(self, n):
+        base = self._in(n)
+        return lambda P: np.maximum(np.abs(base(P) - n['offset']) - n['thick'], np.abs(P[:, 2] - n['z']) - n['z_half'])
+
+    def op_shell_window(self, n):
+        base = self._in(n); (c1, c2), (h1, h2), e = n['centre'], n['half'], n.get('exp', 4.0)
+        def f(P):
+            win = ((np.abs((P[:, 1] - c1) / h1) ** e + np.abs((P[:, 2] - c2) / h2) ** e) ** (1.0 / e) - 1.0) * n['scale']
+            return shell_offset(base(P), P, n['offset'], region=win, rim=n.get('rim', 0.004), rim_h=n.get('rim_h', 0.004))
+        return f
+
     def objects(self, material):
         out = []
         for o in self.spec['objects']:

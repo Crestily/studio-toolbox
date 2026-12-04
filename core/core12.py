@@ -319,3 +319,52 @@ def check_flat(verts, normals, cell=0.04, max_spread=0.0015, min_verts=15):
     ok = (cnt >= min_verts) & (spread < max_spread)
     return {'cells': int(((cnt >= min_verts)).sum()), 'flat_cells': int(ok.sum()),
             'flat_area_frac': float(cnt[ok].sum() / len(verts)), 'centres': np.round(ctr[ok], 2).tolist()[:12]}
+
+
+# ---- more displacement tools (general) ----
+def mesh_bumps(verts, normals, bumps):
+    """Soft one-sided bumps on a mesh: each bump is (centre, radii(3), amount metres, signed). Distance is 3D, so a bump on a
+    front face does not push the back face. Use for grooves (negative), ridges, sags, plates."""
+    d = np.zeros(len(verts))
+    for c, r, a in bumps:
+        q = np.sum(((verts - np.asarray(c)) / np.asarray(r)) ** 2, 1)
+        u = np.clip(1 - q, 0, 1)
+        d += a * u * u
+    return verts + normals * d[:, None]
+
+
+def mesh_folds(verts, normals, region, n, length=(0.06, 0.14), width=(0.006, 0.012), amp=(0.006, 0.012),
+               bias=(0, 0, 1), spread=0.7, pair=0.5, pair_angle=(0.25, 0.6), seed=0):
+    """Irregular folds: n ridges, each with its own random root (picked where region(verts) is high), direction (bias turned by up
+    to +-spread rad inside the surface), length, width and height, a shallow valley beside it, and with probability `pair` a second
+    ridge from the same root at a small angle so the two meet (cloth pulled from one point). Ridges taper to nothing at the tip."""
+    rng = np.random.RandomState(seed)
+    w = np.asarray(region(verts), float)
+    idx = np.nonzero(w > 0.25)[0]
+    if len(idx) == 0:
+        return verts
+    prob = w[idx] / w[idx].sum()
+    b = np.asarray(bias, float); b = b / np.linalg.norm(b)
+    out = np.zeros(len(verts))
+    folds = []
+    for _ in range(n):
+        r = idx[rng.choice(len(idx), p=prob)]
+        folds.append((r, rng.uniform(-spread, spread)))
+        if rng.rand() < pair:
+            folds.append((r, folds[-1][1] + rng.choice([-1, 1]) * rng.uniform(*pair_angle)))
+    for r, ang in folds:
+        nr = normals[r]; t = b - nr * (b @ nr)
+        if np.linalg.norm(t) < 1e-6: continue
+        t /= np.linalg.norm(t); s = np.cross(nr, t)
+        dd = np.cos(ang) * t + np.sin(ang) * s; sd = np.cross(nr, dd)
+        L_ = rng.uniform(*length); W_ = rng.uniform(*width); A_ = rng.uniform(*amp)
+        rel = verts - verts[r]
+        near = np.nonzero(np.sum(rel * rel, 1) < (L_ + 4 * W_) ** 2)[0]
+        rl = rel[near]; al = rl @ dd; pp = rl @ sd; hh = rl @ nr
+        ok = (np.abs(hh) < 0.05)
+        tt = np.clip(al / L_, 0, 1)
+        env = np.where((al > -W_) & (al < L_), np.sin(np.pi * np.clip(tt, 0, 1) ** 0.5) ** 1.0 * (1 - tt) ** 0.6 + 0.0, 0.0)
+        env = np.clip(env, 0, 1)
+        prof = np.exp(-(pp / W_) ** 2) - 0.45 * np.exp(-((np.abs(pp) - 2.2 * W_) / (0.9 * W_)) ** 2)
+        out[near] += np.where(ok, A_ * env * prof, 0.0)
+    return verts + normals * out[:, None]

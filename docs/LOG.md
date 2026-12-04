@@ -300,3 +300,6 @@ mesh_displace, mesh_curvature, mesh_wrinkle added. Curvature-gated wrinkles at 6
 - core12 checks: check_floating, check_intersections (layers declared in the scene), check_flat. scripts/check_scene.py, 25 s. Result: no floating parts, no bad intersections, 10% of the surface flat at 4 mrad (back of the jacket).
 - scripts/mesh_scene.py: per-object mesh (cloth at 3.5 mm), displacement recipes in the scene. Extract 66 s once, displace + draw 1.3 s.
 - Wrinkles at 2.5x amplitude show but read as regular rings.
+
+## 03:57 irregular folds, back, hands/band/plate as data
+mesh_folds (random root, direction, length, width, height, paired folds), mesh_bumps (one-sided 3D bumps). Jacket back: spine groove, shoulder blades, drape sag as a bumps recipe. Hands (loft_sections + jointed_chain + place), band (shell_slab), plate (shell_window + cavity) are now nodes in rigs/naruto_scene.json (70 nodes). Band and plate now sit on the figure's own skull (before they used the older rig skull; 23 to 43 mm different in places).

@@ -11,12 +11,12 @@ DS = DataScene(os.path.join(HERE, '..', 'rigs', 'naruto_scene.json'))
 CLAY = N.CLAY
 objs = DS.objects(CLAY)
 B = N.B
-LEGACY = [Obj('hands', B(N.hands, (0, 0, 0.78), 0.32), CLAY), Obj('band', B(N.band, (0, 0, 1.60), 0.18), CLAY),
-          Obj('plate', B(N.plate, (0, 0, 1.60), 0.16), CLAY)]
+LEGACY = []
 objs = objs + LEGACY
 scene = Scene(objs, N.lights, bbox=N.BBOX, floor_pool=0.26, floor_gloss=0.20)
 scene_form = Scene(objs, N.lights_form, bbox=N.BBOX, floor_pool=0.10, floor_gloss=0.06)
-VIEWS = N.VIEWS
+VIEWS = dict(N.VIEWS)
+VIEWS['fullbackform'] = dict(pos=(-4.0, -0.10, 1.00), target=(0.02, 0.0, 0.86), fov=28)
 # Layers that are meant to bury each other (inner part, then what covers it). The intersection check skips these.
 UNDER = {'body': ['jacket', 'pants', 'head', 'hair'], 'head': ['hair', 'body', 'jacket', 'plate'], 'hair': ['head', 'band', 'plate', 'body', 'jacket'],
          'jacket': ['body', 'pants', 'head', 'hair'], 'pants': ['body', 'jacket'], 'band': ['hair', 'head'], 'plate': ['band', 'head', 'hair']}
@@ -31,10 +31,33 @@ def _near(points, r):
 _el = [N._arm_chain(sy)[1] for sy in (1, -1)]
 _kn = [N._leg_chain(sy)[1] for sy in (1, -1)]
 _an = [(N._leg_chain(sy)[2][0], N._leg_chain(sy)[2][1], N.L['ankle_joint'][2] + 0.075) for sy in (1, -1)]
+def _back_bumps(V):
+    """Jacket back: a spine groove, shoulder-blade ridges, a drape sag each side. Placed on the real back surface."""
+    def xb(y, z):
+        m = (np.abs(V[:, 1] - y) < 0.012) & (np.abs(V[:, 2] - z) < 0.02) & (V[:, 0] < 0)
+        return float(V[m, 0].min()) if m.any() else -0.12
+    out = []
+    for z in (1.04, 1.12, 1.20, 1.28):
+        out.append(((xb(0, z), 0, z), (0.035, 0.012, 0.05), -0.009))
+    for sy in (1, -1):
+        out.append(((xb(sy * 0.065, 1.24), sy * 0.065, 1.24), (0.04, 0.05, 0.06), 0.011))
+        out.append(((xb(sy * 0.10, 1.02), sy * 0.10, 1.02), (0.04, 0.035, 0.07), 0.013))
+        out.append(((xb(sy * 0.045, 1.05), sy * 0.045, 1.05), (0.035, 0.015, 0.05), -0.009))
+    return out
+
+
+def _back_region(V):
+    u = np.clip((-V[:, 0] - 0.05) / 0.04, 0, 1) * np.clip(1 - np.abs(V[:, 2] - 1.12) / 0.20, 0, 1)
+    return u * (np.abs(V[:, 1]) < 0.17)
+
+
+K = float(os.environ.get('AMPK', 1))
 DISPLACE = {
-    'jacket': [dict(dir=(0, 0, 1), freq=1 / 0.030, amp=0.007*float(os.environ.get('AMPK',1)), mask=_near(_el, 0.13), seed=1),
-               dict(dir=(0.3, 0.9, 0.3), freq=1 / 0.045, amp=0.009*float(os.environ.get('AMPK',1)), mask=_near([(0.02, 0.0, N.L['hip'][2] + 0.12)], 0.17), seed=2)],
-    'pants': [dict(dir=(0, 0, 1), freq=1 / 0.032, amp=0.008*float(os.environ.get('AMPK',1)), mask=_near(_kn, 0.14), seed=3),
-              dict(dir=(0, 0, 1), freq=1 / 0.026, amp=0.007*float(os.environ.get('AMPK',1)), mask=_near(_an, 0.09), seed=4),
-              dict(dir=(0.5, 0.8, 0.2), freq=1 / 0.05, amp=0.008*float(os.environ.get('AMPK',1)), mask=_near([(0.02, 0.0, N.L['hip'][2] + 0.0)], 0.2), seed=5)],
+    'jacket': [dict(kind='bumps', fn=_back_bumps),
+               dict(kind='folds', region=_near(_el, 0.13), n=14, length=(0.05, 0.11), width=(0.005, 0.010), amp=(0.006 * K, 0.011 * K), bias=(0, 0, 1), spread=0.9, seed=1),
+               dict(kind='folds', region=_near([(0.02, 0.0, N.L['hip'][2] + 0.12)], 0.17), n=9, length=(0.10, 0.20), width=(0.006, 0.010), amp=(0.005 * K, 0.009 * K), bias=(0.2, 0.0, -1.0), spread=0.6, pair=0.7, seed=2),
+               dict(kind='folds', region=_back_region, n=9, length=(0.10, 0.20), width=(0.006, 0.011), amp=(0.005 * K, 0.010 * K), bias=(0, 0, -1), spread=0.6, pair=0.7, seed=6)],
+    'pants': [dict(kind='folds', region=_near(_kn, 0.14), n=16, length=(0.05, 0.12), width=(0.006, 0.011), amp=(0.006 * K, 0.012 * K), bias=(0, 0, 1), spread=0.9, seed=3),
+              dict(kind='folds', region=_near(_an, 0.09), n=12, length=(0.04, 0.09), width=(0.005, 0.009), amp=(0.005 * K, 0.010 * K), bias=(0, 0, 1), spread=0.9, seed=4),
+              dict(kind='folds', region=_near([(0.02, 0.0, N.L['hip'][2])], 0.2), n=9, length=(0.10, 0.20), width=(0.007, 0.012), amp=(0.005 * K, 0.010 * K), bias=(0.0, 0.0, -1.0), spread=0.6, pair=0.7, seed=5)],
 }

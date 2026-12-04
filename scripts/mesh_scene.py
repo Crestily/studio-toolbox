@@ -22,8 +22,14 @@ V = []; Nn = []; t = time.time()
 for name, (v, f) in meshes.items():
     n = mesh_normals(v, f)
     for r in RECIPE.get(name, []):
-        v = mesh_wrinkle(v, f, n, r['dir'], r['freq'], r['amp'], mask=r['mask'], seed=r.get('seed', 0))
+        k = r.get('kind', 'wrinkle')
+        if k == 'bumps': v = mesh_bumps(v, n, r['fn'](v))
+        elif k == 'folds': v = mesh_folds(v, n, r['region'], r['n'], r['length'], r['width'], r['amp'], r['bias'], r['spread'], seed=r.get('seed', 0))
+        else: v = mesh_wrinkle(v, f, n, r['dir'], r['freq'], r['amp'], mask=r['mask'], seed=r.get('seed', 0))
         v = mesh_smooth(v, f, iters=1, lam=0.25); n = mesh_normals(v, f)
+    if name in ('jacket', 'pants'):
+        v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
+        print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))
     V.append(v); Nn.append(n)
 V = np.concatenate(V); Nn = np.concatenate(Nn); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):

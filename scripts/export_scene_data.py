@@ -86,7 +86,34 @@ for sy in (1, -1):
     b = add('foot_b%d' % sy, op='blob_cluster', blobs=bl, k=0.016, cut=((0, 0, 0.003), (0, 0, -1)))
     fs.append(add('foot%d' % sy, op='place', **{'in': b}, src=a, dst=a + dx, axis='y', deg=0.0))
 add('sandals', op='union', **{'in': fs}, bound=[[0, 0, 0.10], 0.30])
-objs = [{'name': n, 'node': n} for n in ['body', 'head', 'hair', 'eyes', 'jacket', 'pants', 'sandals']]
+
+# band, plate
+import naruto3 as N3
+zb = N.FP['brow'][2] + 0.032
+add('band', op='shell_slab', **{'in': 'skull'}, offset=0.004, thick=0.004, z=zb, z_half=0.014, bound=[[0, 0, 1.60], 0.18])
+add('plate_s', op='shell_window', **{'in': 'skull'}, offset=0.013, centre=(0.0, zb), half=(L['head_w'] * 0.30, 0.023), exp=4.0, scale=0.028)
+add('plate', op='cavity', **{'in': 'plate_s'}, at=(N.HX['eye'] + 0.020, 0.0, zb), size=(0.018, 0.009), depth=0.004, rim=0.004, bound=[[0, 0, 1.60], 0.16])
+# hands
+u = L['hu']; hs = []
+for sy in (1, -1):
+    w = L['wrist'] * np.array([1.0, sy, 1.0]); px, py, pz = w[0], w[1] + sy * N.ARM_OUT, w[2]
+    parts = []
+    parts.append(add('palm%d' % sy, op='loft_sections', axis='z', power=2.6, cap=0.020 * u, sections=[
+        (pz + 0.030 * u, px, py, 0.080 * u, 0.096 * u), (pz - 0.10 * u, px + 0.008 * u, py, 0.098 * u, 0.150 * u),
+        (pz - 0.24 * u, px + 0.010 * u, py, 0.090 * u, 0.152 * u)]))
+    parts.append(add('thumb%d' % sy, op='jointed_chain', pts=[(px + 0.010 * u, py - sy * 0.110 * u, pz - 0.06 * u),
+        (px + 0.070 * u, py - sy * 0.150 * u, pz - 0.14 * u), (px + 0.085 * u, py - sy * 0.160 * u, pz - 0.24 * u)],
+        radii=[0.040 * u, 0.034 * u, 0.027 * u], crease=0.004 * u, crease_w=0.016 * u))
+    for fi, fy in enumerate((-0.090, -0.030, 0.030, 0.090)):
+        y0 = py + sy * fy * u
+        parts.append(add('fing%d_%d' % (sy, fi), op='jointed_chain', pts=[(px + 0.008 * u, y0, pz - 0.22 * u), (px + 0.030 * u, y0, pz - 0.36 * u),
+            (px + 0.044 * u, y0, pz - 0.45 * u), (px + 0.048 * u, y0, pz - 0.52 * u)],
+            radii=[0.040 * u, 0.037 * u, 0.033 * u, 0.027 * u], crease=0.004 * u, crease_w=0.016 * u))
+    hb = add('handb%d' % sy, op='blend_all', **{'in': parts}, k=0.008 * u)
+    w0 = w + np.array([0.0, sy * N.ARM_OUT, 0.0]); w1 = N._arm_chain(sy)[2] + np.array([0.0, sy * N.ARM_OUT, 0.0])
+    hs.append(add('hand%d' % sy, op='place', **{'in': hb}, src=w0, dst=w1, axis='y', deg=N.ELBOW_DEG))
+add('hands', op='union', **{'in': hs}, bound=[[0, 0, 0.78], 0.32])
+objs = [{'name': n, 'node': n} for n in ['body', 'hands', 'head', 'hair', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']]
 for o in objs: nd[o['node']]['margin'] = 0.03
 json.dump({'nodes': nd, 'objects': objs}, open('rigs/naruto_scene.json', 'w'))
 print(len(nd), 'nodes')
