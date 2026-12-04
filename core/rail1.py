@@ -146,26 +146,75 @@ def field(Q, P, N, B, sec, chunk=4096):
     return out
 
 
+def loop_normals(pts, up=(0.0, 0.0, 1.0)):
+    """Outward horizontal direction at every point of a closed loop, taken from the tangent, not from the centroid.
+
+    A radius that changes with angle - a lobe - moves the centroid away from the local centre, so the direction from
+    the centroid is not the surface normal. A band built on that direction skews every section and the two inner
+    corners of neighbouring sections cross, which is a mesh that is not a valid surface: a boolean on it is
+    undefined, a volume is wrong and a renderer fights itself.
+    """
+    P = np.asarray(pts, float)
+    U = np.asarray(up, float) / max(np.linalg.norm(up), 1e-12)
+    T = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+    T -= U * (T @ U)[:, None]
+    N = np.cross(np.broadcast_to(U, T.shape), T)
+    ln = np.linalg.norm(N, axis=1)
+    good = ln > 1e-9
+    N[good] /= ln[good][:, None]
+    c = P.mean(0)
+    rad = P - c
+    rad -= U * (rad @ U)[:, None]
+    bad = ~good
+    if bad.any():                                    # a repeated point has no tangent: fall back to the centroid
+        rl = np.linalg.norm(rad[bad], axis=1)
+        N[bad] = rad[bad] / np.maximum(rl, 1e-12)[:, None]
+    flip = np.einsum('ij,ij->i', N, rad) < 0.0
+    N[flip] *= -1.0
+    return N
+
+
+def loop_curvature(pts, up=(0.0, 0.0, 1.0)):
+    """Smallest radius of curvature around a closed loop, in metres.
+
+    A band of width w folds at its inner corner wherever w/2 exceeds this number, so this is the check to run before
+    choosing a width, not after a render. Returns (min_radius, at_point_index).
+    """
+    P = np.asarray(pts, float)
+    U = np.asarray(up, float) / max(np.linalg.norm(up), 1e-12)
+    d = np.roll(P, -1, 0) - P
+    d -= U * (d @ U)[:, None]
+    ln = np.linalg.norm(d, axis=1)
+    a = np.roll(P, -1, 0) - P
+    b = np.roll(P, -2, 0) - np.roll(P, -1, 0)
+    a -= U * (a @ U)[:, None]
+    b -= U * (b @ U)[:, None]
+    cosang = np.einsum('ij,ij->i', a, b) / np.maximum(np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1), 1e-12)
+    ang = np.arccos(np.clip(cosang, -1.0, 1.0))
+    R = np.maximum(ln, 1e-12) / np.maximum(ang, 1e-12)
+    k = int(np.argmin(R))
+    return float(R[k]), k
+
+
 def ring_band(pts, width, height, up=(0.0, 0.0, 1.0)):
     """A closed band swept along a closed polyline: a parapet, a plinth, a floor edge, a terrace rim.
 
     `pts` is a closed loop of points (the last point is not repeated). The band's section is a rectangle of `width`
     radially and `height` vertically, so the same call makes a 0.6 m parapet or a 3 m base band. This is the closed-loop
     case of the sweep, and it is the shape every horizontal edge on a swept envelope needs.
+
+    One vertex ring per loop point, shared by the four walls, so no two triangles share a place. The width is taken
+    along the loop's own normal, per vertex, so a changing radius cannot skew the section into itself.
     """
     P = np.asarray(pts, float)
     U = np.asarray(up, float) / max(np.linalg.norm(up), 1e-12)
-    c = P.mean(0)
+    N = loop_normals(P, U)
     n = len(P)
     V = np.zeros((n, 4, 3))
-    for i in range(n):
-        r = P[i] - c
-        r -= U * np.dot(r, U)
-        r /= max(np.linalg.norm(r), 1e-12)
-        V[i, 0] = P[i] - r * (width * 0.5) - U * (height * 0.5)
-        V[i, 1] = P[i] + r * (width * 0.5) - U * (height * 0.5)
-        V[i, 2] = P[i] + r * (width * 0.5) + U * (height * 0.5)
-        V[i, 3] = P[i] - r * (width * 0.5) + U * (height * 0.5)
+    V[:, 0] = P - N * (width * 0.5) - U * (height * 0.5)
+    V[:, 1] = P + N * (width * 0.5) - U * (height * 0.5)
+    V[:, 2] = P + N * (width * 0.5) + U * (height * 0.5)
+    V[:, 3] = P - N * (width * 0.5) + U * (height * 0.5)
     Vf = V.reshape(-1, 3)
     F = []
     for i in range(n):

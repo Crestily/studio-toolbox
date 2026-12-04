@@ -116,7 +116,9 @@ V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION)
 
 G = {'stone': [] if os.environ.get('PLATES') == '1' else [(V, F)]}
 SECTION_ONLY = os.environ.get('SECTION') == '1'
-PLATES_ONLY = os.environ.get('PLATES') == '1'   # the plates and bands alone, to see whether the crumb is in their own mesh
+PLATES_ONLY = os.environ.get('PLATES') == '1'
+NOBAND = os.environ.get('NOBAND') == '1'
+PLATE_OUT = float(os.environ.get('PLATE_OUT', 0.005))   # metres the plate's outer edge stands proud of the envelope   # drop the floor bands, to see whether the terrace teeth are their lip   # the plates and bands alone, to see whether the crumb is in their own mesh
 
 # terrace levels, in metres: every TERRACE_EVERY floors
 TERRACE_Z = [TERRACE_EVERY * k * FLOOR_H for k in range(1, TERRACES + 1)]
@@ -167,10 +169,17 @@ if not SECTION_ONLY:
 FLOOR_BAND_W = 0.32       # metres proud of the surface: at 6.7 px per metre this is 2.1 px, the minimum that draws as a
                           # line rather than a dash. A 0.16 m band is 1.07 px and cannot be continuous at any sampling
 FLOOR_BAND_H = 0.24       # metres tall
-if not SECTION_ONLY and not PLATES_ONLY:
+_fr = []
+if not SECTION_ONLY and not PLATES_ONLY and not NOBAND:
     for _f in range(1, FLOORS):
-        add('frame', rail1.ring_band(_loop(_f * FLOOR_H / H), width=FLOOR_BAND_W, height=FLOOR_BAND_H))
+        _lb = _loop(_f * FLOOR_H / H)
+        add('frame', rail1.ring_band(_lb, width=FLOOR_BAND_W, height=FLOOR_BAND_H))
+        _fr.append(rail1.loop_curvature(_lb)[0])
 
+
+if _fr:
+    print('[frame] min loop curvature radius over all 31 floor bands=%.2f m vs half width=%.2f m  %s'
+          % (min(_fr), FLOOR_BAND_W * 0.5, 'OK' if min(_fr) > FLOOR_BAND_W * 0.5 else 'FOLDS'))
 
 # ---------------------------------------------------------------- the terraces
 # Every terrace is derived from the field, not drawn: the plate's outer edge is the set of points at which the signed
@@ -222,7 +231,11 @@ if not SECTION_ONLY:
         _c = _out[:, :2].mean(0)
         _d = _out[:, :2] - _c
         _d /= np.maximum(np.linalg.norm(_d, axis=1), 1e-12)[:, None]
-        _out = np.column_stack([_out[:, :2] + _d * 0.005, _out[:, 2]])
+        _out = np.column_stack([_out[:, :2] + _d * PLATE_OUT, _out[:, 2]])
+        _rmin, _ri = rail1.loop_curvature(_out)
+        print('[plate] z=%5.1f m  min loop curvature radius=%.2f m at point %d  half width=%.2f m  %s'
+              % (_z, _rmin, _ri, (SETBACK + 0.05) * 0.5,
+                 'OK' if _rmin > (SETBACK + 0.05) * 0.5 else 'FOLDS'))
         add('slab', rail1.ring_band(_out, width=SETBACK + 0.05, height=PLATE_T))
         _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
     print('[terrace] level z, field at the plate edge (should equal %.2f): %s' % (TERRACE_PROJ, _terrace_check))
@@ -241,13 +254,20 @@ VIEWS = {'front': dict(pos=(0.0, -_D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
          'top': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
          'section': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
          'three4': dict(pos=(-_D * 0.72, _D * 0.68, 60.0 + _D * 0.12), target=(0.0, 0.0, 60.0), fov=_F)}
+# A long-lens detail view: the same near-orthographic camera at a chosen height and a narrow field, so a 0.3 m band is
+# 10 px instead of 2. This is how a sub-pixel fault becomes a measured one.
+_DZ = float(os.environ.get('DZ', 60.0))
+_DFOV = float(os.environ.get('DFOV', _F))
+VIEWS['detail'] = dict(pos=(0.0, -_D, _DZ), target=(0.0, 0.0, _DZ), fov=_DFOV)
+
 COLORS = {'stone': (0.94, 0.92, 0.87), 'section': (0.30, 0.32, 0.36)}
 DEFAULT_COLOR = (0.72, 0.72, 0.74)
 MATERIALS_OF = {'stone': 'matte', 'section': 'matte'}
 SPACING = {k: 0.45 for k in G}
 LIGHT = (0.45, -0.55, 0.72)   # the key comes from the front-left so the primary orthographic view is the lit one
+AO = float(os.environ.get('AO', 0.50))   # ambient occlusion strength, so a suspected shading artefact can be turned off and looked at
 CLAY_KW = {'wrap': 0.58, 'ambient': 0.52, 'key': 0.52, 'fill': 0.34, 'fill_dir': (-0.70, 0.60, 0.20),
-           'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
+           'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': AO, 'ao_scale': 2.6,
            'ao_radius': 6.0, 'rim': 0.10, 'smooth': 0.0, 'ink': 0.0,   # smooth 0: no normal blur, so a slab keeps its arris
            'bg': (0.93, 0.94, 0.96), 'bg_bottom': (0.88, 0.89, 0.91)}
 
