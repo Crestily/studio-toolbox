@@ -78,6 +78,11 @@ Consequences, and they invalidate most of the crease numbers quoted in this log 
 - a peak concave angle is not a crease unless it survives refinement, so every such number needs a second h;
 - the usable signal is the FRACTION of junction edges over a threshold, at a stated h, and the fraction here is
   0.0% at every h - the joint is clean at all five cell sizes while the peak moves by a factor of 4.7;
+- the fraction needs the ABSOLUTE COUNT beside it. A fraction has a denominator, and a short real crease inside a
+  large junction can score near zero while being exactly the thing we care about. Count and fraction together;
+- the peak is still the cleanest DISCRIMINATOR: a real crease is a C1 discontinuity and its dihedral does not move
+  when the mesh refines, while faceting scales with h. So the peak is the test and the population is the
+  measurement, and every report should say which of the two it is quoting and why;
 - the horse's head-neck (1.6-1.8% of edges over 25 deg at h 0.010-0.012) is a real defect, and the hip
   (0.25% at h 0.012) is a mild one. Those fractions are comparable across h in a way the peaks are not.
 
@@ -88,3 +93,14 @@ House rules from today, in order of how much they cost to learn:
 4. On a symmetric model measure both sides and quote the difference as the noise floor.
 5. A chain joint is only already-smooth when the two caps are equal; at every other radius ratio it creases 8-37
    degrees and the fillet is doing the work. The gate belongs on cap equality, not on the bend angle.
+6. WHEN A METRIC FALLS TO ZERO AS THE MESH REFINES, THE METRIC WAS THE MESHER. The dihedral peak did exactly that
+   (15.4 -> 3.3 across a 4.4x refinement), and it produced three wrong diagnoses in one session: a 178 degree hip
+   fold that vanished at a finer cell, a head-neck fold that was a crease, and an ear crease that was faceting.
+
+### Why a fold-back count stands where the angles around it do not
+
+A fold-back is topological: the mesher either bridged two sheets closer than a cell or it did not, and that is a
+count of something the mesh does. It does not scale with h in a way that can be mistaken for geometry, so the
+32 -> 17 -> 11 sequence is evidence on its own. An angle is a continuous quantity sampled by a discrete mesh, so
+it always carries the cell size, and a sequence of angles measured at one h is a sequence of cell sizes wearing
+geometry's clothes. Prefer the count where a count exists.
