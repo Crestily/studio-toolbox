@@ -93,6 +93,7 @@ for view in sys.argv[3].split(','):
         from core16 import toon_render
         from PIL import Image
         kw = {k: eval(os.environ[k.upper()]) for k in ('band_edges', 'outline', 'depth_jump', 'normal_jump', 'smooth') if os.environ.get(k.upper())}
+        kw.update(getattr(m, 'TOON_KW', {}))   # any toon parameter, by numbers, from the scene
         LD = tuple(float(v) for v in os.environ.get('LIGHT', '0.5,-0.45,0.8').split(','))
         img = toon_render(V, Nn, COL, GRP, m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD, spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
         Image.fromarray((img * 255).astype('uint8')).save('%s_%s.png' % (prefix, view)); print(view, 'toon', flush=True); continue

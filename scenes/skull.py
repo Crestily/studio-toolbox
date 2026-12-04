@@ -56,6 +56,8 @@ SPACING = {'form': 0.0016, 'hair': 0.0022, 'eye': 0.0010}
 COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 COLOR_RULES = []
+# toon: warm shadow bands on skin instead of the default cool ones, so the face does not go mauve
+TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06)}
 HZ = 0.135
 VIEWS = dict(N.VIEWS)
 VIEWS['front'] = dict(pos=(-1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)

@@ -619,3 +619,17 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   (0.005 thick, 0.006 wide). The ball now sits inside a rim instead of on a plate.
 - Honest: the lid is still lumpy, the ball still reads as a dark oval rather than an eye, and the eye
   close-up view is too tight to judge.
+- The hair was hand-typed and wrong by 4 cm a side: at the temple it was 233 mm wide against a 168 mm
+  skull, and 263 mm deep against a 200 mm head. That was the mushroom in every view.
+- New tool `scripts/fit_shell.py`: a shell target is built from the form's own measured cross-sections
+  plus a margin, so a hair mass, a cap, a sleeve or a skin sits on the thing under it. Above the form's
+  crown it keeps the template's own taper instead of guessing.
+- Hair as a shell of the skull at 18 mm: 205.5 mm wide and 200.3 mm deep at z = 0.2, against 232.9 and
+  263.5 before. The numbers are the skull's plus the margin, by construction.
+- The fringe plane was grazing the crown and leaving a slit of skull showing through it; the plane now
+  carries a gate at the face front, so it can only cut where the fringe is.
+- The toon palette was never broken, the shadow bands were: the renderer's default tints are cool
+  (0.62, 0.52, 0.66) and multiply cream skin into mauve. Toon parameters can now come from the scene as
+  numbers (`TOON_KW`); the skull scene uses warm tints (0.74, 0.62, 0.58) and the face paints as skin.
+- Still wrong: the face is a flat mask, the chin comes to a point, the eyes are white slits with no ball
+  in the toon, the hair is a smooth cap with a scalloped edge and no locks, and there is no neck.
