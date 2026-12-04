@@ -19,19 +19,21 @@ def silhouette(view, scene=None):
     o, D = camera_rays(W, H, cam['pos'], cam['target'], cam['fov'])
     t = (scene or MOD.scene).march(o, D)
     m = np.isfinite(t).reshape(H, W)
+    P3 = (o[None] + D * np.where(np.isfinite(t), t, 0.0)[:, None]).reshape(H, W, 3)
     dist = float(np.linalg.norm(np.asarray(cam['pos'], float) - np.asarray(cam['target'], float)))
     mpp = 2.0 * dist * np.tan(np.radians(cam['fov']) / 2) / H
-    return m, mpp, float(cam['target'][2])
+    return m, mpp, float(cam['target'][2]), P3
 
 
 def measured(view, scene=None):
-    m, mpp, zc = silhouette(view, scene)
+    m, mpp, zc, P3 = silhouette(view, scene)
     prof = {}
     for row in range(H):
-        z = zc + (H / 2 - row) * mpp
         xs = np.nonzero(m[row])[0]
         if xs.size:
-            prof[round(z, 4)] = (xs[-1] - xs[0] + 1) * mpp / 2.0
+            a = P3[row, xs[0]]
+            b = P3[row, xs[-1]]
+            prof[round(0.5 * (a[2] + b[2]), 4)] = 0.5 * float(np.linalg.norm(b - a))
     return prof, mpp
 
 
@@ -88,7 +90,7 @@ def expected_side(z):
         lz = [L['ankle_joint'][2], L['knee_joint'][2], L['hip_joint'][2]]
         lr = [L['radii']['ankle'] + 0.016, L['radii']['knee'] + 0.018, L['radii']['thigh'] + 0.020]
         parts.append(_interp(z, lz, lr))
-    if z <= L['ankle_joint'][2] + 0.02:
+    if z <= 0.06:
         parts.append(0.58 * L['hu'])
     return max(parts) if parts else 0.0
 
@@ -139,7 +141,7 @@ def cuff_ridge():
 
 def steps(prof):
     hem = width_at(MOD.jacket, L['hip'][2] + 0.006) - width_at(MOD.pants, L['hip'][2] - 0.006)
-    cuff = width_at(MOD.jacket, L['wrist'][2] + 0.012) - width_at(MOD.jacket, L['wrist'][2] - 0.005)
+    cuff = width_at(MOD.jacket, L['wrist'][2] + 0.012) - width_at(MOD.jacket, L['wrist'][2] - 0.030)
     return hem, cuff
 
 

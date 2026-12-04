@@ -104,7 +104,7 @@ def rig_torso(P, rig):
              (z('waist'), hw('waist'), p('waist', 2.0)),
              (z('chest'), hw('chest'), p('chest', 3.0)),
              (z('shoulder'), hw('shoulder') * 0.94, p('shoulder', 2.8)),
-             (0.5 * (z('shoulder') + z('neck')), hw('neck') * 1.55, p('neck', 2.2)),
+             (0.5 * (z('shoulder') + z('neck')), hw('neck') * 2.45, p('neck', 2.2)),
              (z('neck') + 0.02 * L['hu'], hw('neck') * 0.90, p('neck', 2.2))]
     side = rig.get('side_outline')
     if side:
