@@ -154,6 +154,8 @@ COLOR_RULES = [
     dict(object='jacket', kind='box', lo=(None, None, 1.385), hi=(None, None, None), color=(0.12, 0.22, 0.55)),
 ]
 
-SUBDIV = {'head': 2}
+SUBDIV = {'head': 2, 'jacket': 1, 'pants': 1, 'body': 1, 'sandals': 1, 'hands': 1}
 TOON_SMOOTH = {'jacket': 6, 'pants': 6, 'body': 3}
 SPACING = dict(globals().get('SPACING', {}), head=0.0025)
+
+VIEWS['full34form'] = dict(pos=(3.4, 2.4, 1.1), target=(0.02, 0.0, 0.85), fov=28)

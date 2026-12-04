@@ -17,7 +17,7 @@ class DataScene:
     def field(self, nid):
         n = self.nodes[nid]
         f = getattr(self, 'op_' + n['op'])(n)
-        if 'bound' in n:
+        if 'bound' in n and not self.spec.get('joints'):      # bounds are for the rest pose; a posed figure leaves them
             c, r = n['bound']
             f = bound_field(f, tuple(c), r, **({'margin': n['margin']} if 'margin' in n else {}))
         return f
@@ -140,6 +140,12 @@ class DataScene:
         out = []
         for o in self.spec['objects']:
             fld = self.field(o['node'])
+            for j in self.spec.get('joints', []):
+                from core17 import joint_bend
+                fld = joint_bend(fld, j['pivot'], j['axis'], j['angle'], j['n'], j.get('soft', 0.04), tuple(j['side']) if j.get('side') else None, tuple(j['limit']) if j.get('limit') else None)
+            if self.spec.get('warps'):
+                from core17 import region_warp
+                fld = region_warp(fld, self.spec['warps'])
             if 'pose' in self.spec and o['name'] not in self.spec.get('pose_skip', []):
                 from core15 import pose_warp
                 fld = pose_warp(fld, self.spec['pose'])

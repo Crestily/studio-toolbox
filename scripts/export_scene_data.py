@@ -155,6 +155,26 @@ for o in objs: nd[o['node']]['margin'] = 0.03
 POSE = None if os.environ.get('NOPOSE') else {'z': [0, 0.5, 0.95, 1.25, 1.45, 1.65], 'dx': [0, 0, 0.004, 0.0, -0.004, -0.006], 'dy': [0, 0.004, 0.02, 0.010, 0.004, 0.012],
         'twist': [0, 0, 3.0, -2.0, -3.0, 4.0], 'roll': [0, 0, -2.0, 1.5, 2.0, 5.0], 'roll_center': 1.45}
 spec = {'nodes': nd, 'objects': objs}
-if POSE: spec['pose'] = POSE
+mp = {}
+if POSE: mp['shear'] = POSE
+Y = (0, 1, 0)
+_A = lambda sg: (1, sg, 0.125, 0.06); _Lg = lambda sg: (1, sg, 0.0, 0.05)
+if not os.environ.get('NOJOINTS'):
+    mp['joints'] = []
+    def _J(piv, ang, n, a, b, rad, soft=0.1, ls=0.03, only=None): mp['joints'].append(dict(pivot=piv, axis=Y, angle=ang, n=n, soft=soft, limit=[a, b, rad, ls], only=only))
+    ARM = ['body', 'jacket', 'hands', 'plate']; LEG = ['body', 'pants', 'sandals']
+    D = [0, 0, -1]
+    for sg, (ae, as_, ke, ks, he, hs) in ((1, (-22, -38, 45, -30, 0, 0)), (-1, (15, 35, 20, 12, 0, 0))):   # forearm, upper arm, shin, thigh angles
+        _J([0.008, sg * 0.165, 1.056], ae, D, [0.008, sg * 0.165, 1.056], [0.1, sg * 0.182, 0.74], 0.14, only=ARM)
+        _J([0.0, sg * 0.151, 1.305], as_, D, [0.0, sg * 0.151, 1.305], [0.1, sg * 0.182, 0.74], 0.14, only=ARM)
+        _J([0.005, sg * 0.11, 0.472], ke, D, [0.005, sg * 0.11, 0.472], [0.0, sg * 0.11, 0.0], 0.15, soft=0.12, only=LEG)
+        _J([0.0, sg * 0.099, 0.834], as_ * 0 + hs + (-30 if sg == 1 else 12), D, [0.0, sg * 0.1, 0.834], [0.0, sg * 0.11, 0.0], 0.15, soft=0.10, only=LEG)
+    mp['joints'] += [dict(pivot=[0.0, 0.0, 1.40], axis=Y, angle=-8, n=[0, 0, 1], soft=0.08), dict(pivot=[0.0, 0.0, 0.9], axis=Y, angle=12, n=[0, 0, 1], soft=0.10)]
+if not os.environ.get('NOWARPS'):
+    mp['warps'] = [dict(kind='half', n=[0, 0, 1], offset=1.43, soft=0.05, scale=1.2),          # larger head
+                     dict(kind='sphere', center=[0.117, 0.051, 1.572], radius=0.05, scale=1.35, shift=[0, 0.006, 0]),     # bigger, wider-set eyes
+                     dict(kind='sphere', center=[0.117, -0.051, 1.572], radius=0.05, scale=1.35, shift=[0, -0.006, 0]),
+                     dict(kind='sphere', center=[0, 0, 1.0], radius=0.22, scale=[1, 0.86, 1])]   # narrower waist
+spec['mesh_pose'] = mp
 json.dump(spec, open('rigs/naruto_scene.json', 'w'))
 print(len(nd), 'nodes')

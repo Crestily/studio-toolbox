@@ -17,7 +17,7 @@ for o in sc.objs:
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     else:
         t = time.time(); ex = getattr(m, 'EXTRACT', {}).get(o.name)
-        v, f, n = mesh_extract(o.sdf, ex['lo'] if ex else sc.bmin, ex['hi'] if ex else sc.bmax, h=ex['h'] if ex else H.get(o.name, DEF)); np.savez(cp, v=v, f=f)
+        v, f, n = mesh_extract(o.sdf, ex['lo'] if ex else sc.bmin, ex['hi'] if ex else sc.bmax, h=ex['h'] if ex else H.get(o.name, DEF), slack=float(os.environ.get('SLACK', 1.25))); np.savez(cp, v=v, f=f)
         print(o.name, len(v), 'extract %.1f s' % (time.time() - t), flush=True)
     if os.environ.get('RELAX'):
         rp = cp.replace('.npz', '_rx.npy')
@@ -31,7 +31,9 @@ for o in sc.objs:
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     meshes[o.name] = (v, f)
 RECIPE = getattr(m, 'DISPLACE', {})
-V = []; Nn = []; SPC = []; COL = []; GRP = []; t = time.time()
+from core17 import pose_points, pose_normals
+POSE_SPEC = None if os.environ.get('NOPOSE') else (m.DS.spec.get('mesh_pose') if hasattr(m, 'DS') else None)
+RV = []; RN = []; V = []; Nn = []; SPC = []; COL = []; GRP = []; t = time.time()
 _C = getattr(m, 'COLORS', {}); _DC = getattr(m, 'DEFAULT_COLOR', (0.7, 0.7, 0.7))
 from core13 import build_strands
 for host, sp_ in getattr(m, 'STRANDS', {}).items():
@@ -40,6 +42,8 @@ for host, sp_ in getattr(m, 'STRANDS', {}).items():
     ko = (lambda P, fs=fs: np.min(np.stack([f(P) for f in fs], 0), 0)) if fs else None
     sv2, sn2 = build_strands(sv, sf, sp_['style'], keep_out=ko, seed=3)
     COL.append(np.tile(_C.get(host, _DC), (len(sv2), 1))); GRP.append(np.full(len(sv2), len(GRP) + 100))
+    RV.append(sv2); RN.append(sn2)
+    if POSE_SPEC: sn2 = pose_normals(sv2, sn2, POSE_SPEC, name=host); sv2 = pose_points(sv2, POSE_SPEC, host)
     V.append(sv2); Nn.append(sn2); SPC.append(np.full(len(sv2), float(sp_.get('spacing', 0.0016)))); print('strands', len(sv2), 'points', flush=True)
 for name, (v, f) in meshes.items():
     for _ in range(getattr(m, 'SUBDIV', {}).get(name, 0)):
@@ -51,6 +55,8 @@ for name, (v, f) in meshes.items():
         elif k == 'folds': v = mesh_folds(v, n, r['region'], r['n'], r['length'], r['width'], r['amp'], r['bias'], r['spread'], seed=r.get('seed', 0))
         else: v = mesh_wrinkle(v, f, n, r['dir'], r['freq'], r['amp'], mask=r['mask'], seed=r.get('seed', 0))
         v = mesh_smooth(v, f, iters=1, lam=0.25); n = mesh_normals(v, f)
+    RV.append(v); RN.append(n)
+    if POSE_SPEC: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
     if name in ('jacket', 'pants'):
         v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
         print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))
@@ -63,7 +69,7 @@ _names = list(meshes.keys())
 from core16 import apply_paint
 _gi = {nm: len(getattr(m, 'STRANDS', {})) + i for i, nm in enumerate(_names)}
 _gi.update({h: 100 + i for i, h in enumerate(getattr(m, 'STRANDS', {}))})
-COL = apply_paint(V, Nn, COL, lambda o: GRP == _gi[o], getattr(m, 'COLOR_RULES', []))
+COL = apply_paint(np.concatenate(RV), np.concatenate(RN), COL, lambda o: GRP == _gi[o], getattr(m, 'COLOR_RULES', []))
 SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights
