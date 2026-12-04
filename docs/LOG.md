@@ -1358,3 +1358,24 @@ is left open, so no facade runs its fins the whole way across.
 - Score (scripts/score.py, margin 0.05): OVERALL 54.3, +7.8 vs pass 20 (46.5). Weakest regions bottom-left 40, bottom-right 45, top-left 49. Weakest measures: silhouette IoU 0.62, colour palette overlap 0.44, tone2 (bright sunlit) area 0.04 vs reference. Bottom regions are hurt by the bare low limbs and by the reference's grass (we build shape only, no ground).
 - 20,163 connected branches (828 field + 19,335 tubed), 10 generations.
 - Honest gaps: the two low limbs on the left are still bare snakes - their tips sit below the lowest leaf tier; leaves too dark/yellow-poor vs the reference (colour 0.44); bright sunlit tones nearly absent (tone2 area 0.04); silhouette still 0.62 IoU.
+
+## score1 (12:35 PST): scoring tool, core/score1.py + scripts/score.py (numpy + PIL only, 0.4 s per pair)
+Use it instead of judging by eye. Reference is the yardstick only; nothing is copied from it.
+  python scripts/score.py PAIR.png --margin 0.05          # side-by-side, reference LEFT, ours RIGHT (--split tb for top/bottom)
+  python scripts/score.py --ref REF.png --ours NEW.png --prev OLD.png    # did the edit help? prints delta + verdict
+  python scripts/score.py PAIR.png --history /tmp/h.jsonl --tag tree     # logs a row per run, prints delta vs last run of same tag
+  python scripts/score.py PAIR.png --part trunk=0.3,0.5,0.7,1.0          # your own part boxes (normalised x0,y0,x1,y1)
+Output: OVERALL 0-100; sil (outline IoU + boundary distance), edge (density, spread, orientation), color (lum
+histogram, spread, palette), fine (band-pass energy at 1,2,4,8,16 px: ratio + where), layout (mass map, centroid).
+Per part: 3x3 grid regions plus tone classes (colour clusters found on the reference). Plain-language hints list
+the biggest gaps. Writes OUT/score.json and OUT/score_panel.png: reference | ours | silhouette diff (red = ours is
+missing it, blue = extra) | gap heatmap on ours (hot = biggest gap).
+From python: from core.score1 import score, heat_panel, compare, split_pair.
+Cautions: each image is cropped to its foreground box first (shape and proportion judged, not scale/offset); the
+foreground is "differs from the border colour", so keep a plain/gradient background and cut text labels off with
+--margin; side-by-sides with more than 2 panels will score nonsense. Scores compare images, they do not say what to
+build: use the hints and the heatmap to choose, then re-score. A rise of under 1 point is noise.
+score1 update (12:37): masks now learn the border palette (sky, grass, studio grey) with a connected flood, so photo
+backgrounds work; masks are computed on the original image and carried through the crop. New: --cuts 0.34,0.67 picks
+panels of a 3-panel sheet (first = reference, second = ours). --pockets (off by default) also treats enclosed see-through
+holes as background. Tested on tree, building and bike pairs: tree 59, building 59, bike 78 (pass numbers at 12:37).

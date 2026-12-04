@@ -49,14 +49,21 @@ def _trim_uniform(a, tol=0.02):
     return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
-def split_pair(img, mode="auto", gutter=0.0, trim=False, margin=0.0):
+def split_pair(img, mode="auto", gutter=0.0, trim=False, margin=0.0, cuts=None):
     """Split a side-by-side image. mode lr|tb|auto. gutter = fraction of the split axis dropped at the seam.
     auto: wide images split left/right, tall images top/bottom. Reference is first (left/top)."""
     a = load(img)
     h, w = a.shape[:2]
     if mode == "auto":
         mode = "lr" if w >= h * 1.15 else "tb"
-    if mode == "lr":
+    if cuts:   # fractions along the split axis where panels start/end: first panel = ref, second = ours, rest ignored
+        n = w if mode == "lr" else h
+        e = [0.0] + list(cuts) + [1.0]
+        pan = [(int(e[i] * n), int(e[i + 1] * n)) for i in range(len(e) - 1)]
+        sl = lambda t: a[:, t[0]:t[1]] if mode == "lr" else a[t[0]:t[1]]
+        A, B = sl(pan[0]), sl(pan[1])
+        gutter = 0.0
+    elif mode == "lr":
         g = int(w * gutter / 2)
         A, B = a[:, : w // 2 - g], a[:, w // 2 + g:]
     else:
@@ -141,8 +148,14 @@ def _otsu(v, bins=64):
 
 
 # ---------------------------------------------------------------- foreground / frame
-def foreground(a, thr=None):
-    """Mask of what differs from the border background colour. thr: colour distance, default Otsu."""
+def foreground(a, thr=None, method="palette"):
+    """Mask of what differs from the border background. method 'palette' (default, handles photos: sky, grass,
+    gradients) or 'simple' (single border colour / per-row colour; thr = colour distance, default Otsu)."""
+    if method == "palette":
+        m = foreground_palette(a)
+        if 0.01 < m.mean() < 0.97:
+            return m
+
     h, w = a.shape[:2]
     b = max(2, min(h, w) // 40)
     border = np.concatenate([a[:b].reshape(-1, 3), a[-b:].reshape(-1, 3),
@@ -161,6 +174,60 @@ def foreground(a, thr=None):
     return m
 
 
+
+def _flood_from_border(cand):
+    """Pixels of cand connected (4-neighbour) to the image border."""
+    seed = np.zeros_like(cand)
+    seed[0], seed[-1], seed[:, 0], seed[:, -1] = cand[0], cand[-1], cand[:, 0], cand[:, -1]
+    cur = seed
+    for _ in range(max(cand.shape)):
+        p = np.pad(cur, 1)
+        nxt = (p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & cand
+        if (nxt == cur).all():
+            break
+        cur = nxt
+    return cur
+
+
+POCKETS = False   # opt-in: enclosed see-through holes also count as background (fragile on pale facades)
+
+
+def foreground_palette(a, k=6, tau=None):
+    """Photo-safe foreground: learn the border colours (sky, grass, studio grey) with k-means in Lab, call a
+    pixel background if it is near one of them AND connected to the border through such pixels."""
+    h, w = a.shape[:2]
+    b = max(2, min(h, w) // 25)
+    L = _rgb2lab(blur(a, 1.0))
+    border = np.concatenate([L[:b].reshape(-1, 3), L[-b:].reshape(-1, 3), L[:, :b].reshape(-1, 3), L[:, -b:].reshape(-1, 3)])
+    cen = _kmeans(border, min(k, max(1, len(border) // 50)))
+    lab = np.argmin(np.linalg.norm(border[:, None, :] - cen[None], axis=-1), axis=-1)
+    share = np.bincount(lab, minlength=len(cen)) / len(lab)
+    keep = share >= 0.06          # a subject touching the frame edge must not become "background"
+    if keep.any():
+        cen = cen[keep]
+        border = border[keep[lab]]
+    d = np.min(np.linalg.norm(L[..., None, :] - cen[None, None], axis=-1), axis=-1)
+    # local tolerance: spread of the border around its nearest centre, clamped
+    if tau is None:
+        bd = np.min(np.linalg.norm(border[:, None, :] - cen[None], axis=-1), axis=-1)
+        tau = float(np.clip(np.percentile(bd, 90) * 1.15 + 3, 7, 22))
+    near = d < tau
+    bg = _flood_from_border(near)
+    # enclosed see-through pockets (sky between two bridges): smooth, palette-coloured and wide enough to survive an opening
+    gx, gy = sobel(L[..., 0] / 100.0)
+    smooth = blur(np.hypot(gx, gy), 1.5) < 0.012
+    pocket = (d < 0.5 * tau) & smooth & ~bg
+    r = max(4, min(h, w) // 30)
+    if POCKETS:
+        pocket = _dilate(_erode(pocket, r), r)
+        bg = bg | pocket
+    m = ~bg
+    m = _dilate(_erode(m, 1), 1)
+    m = _erode(_dilate(m, 2), 2)
+    # drop tiny islands: keep components bigger than 0.2% of the frame via bg flood of the inverse
+    return m
+
+
 def _bbox(m, pad=0.02):
     ys, xs = np.where(m)
     if len(ys) == 0:
@@ -171,39 +238,42 @@ def _bbox(m, pad=0.02):
 
 
 def to_frame(ref, ours, size=384, align="bbox", mask_thr=None):
-    """Return refF, oursF (size x size-ish, same shape), maskR, maskO, info. 'bbox': each image cropped to
-    its foreground box (aspect kept, centred on a common canvas scaled by the larger box); 'none': plain
-    resize of both to the reference aspect."""
+    """Return refF, oursF (same shape), maskR, maskO, info. Masks are computed on the ORIGINAL images and carried
+    through the crop (never recomputed on the padded canvas, where a subject touching the frame would vanish).
+    'bbox': each image cropped to its foreground box (own aspect kept, one canvas); 'none': plain resize."""
     mr, mo = foreground(ref, mask_thr), foreground(ours, mask_thr)
     info = {}
+    S = size
     if align == "bbox":
         br, bo = _bbox(mr), _bbox(mo)
         cr, co = ref[br[1]:br[3], br[0]:br[2]], ours[bo[1]:bo[3], bo[0]:bo[2]]
+        kr, ko = mr[br[1]:br[3], br[0]:br[2]], mo[bo[1]:bo[3], bo[0]:bo[2]]
         ar, ao = cr.shape[1] / cr.shape[0], co.shape[1] / co.shape[0]
         info["aspect_ref"], info["aspect_ours"] = float(ar), float(ao)
-        # one shared scale: fit the larger aspect box in the canvas; each crop keeps its own aspect
-        # so aspect differences remain a visible silhouette error.
-        S = size
-        def place(c, asp, scale_h):
-            hh = int(S * scale_h)
+        def place(c, k, asp):
+            hh = S
             ww = max(1, int(hh * asp))
             if ww > S:
                 ww = S
                 hh = max(1, int(ww / asp))
             im = _resize(c, (ww, hh), Image.LANCZOS)
+            km = _resize_f(k.astype(np.float32), (ww, hh)) > 0.5
+            # background of the canvas: the mask's own outside colour (median of non-foreground pixels)
+            outside = c[~k] if (~k).sum() > 20 else c.reshape(-1, 3)
             canvas = np.empty((S, S, 3), np.float32)
-            canvas[:] = np.median(np.concatenate([c[0], c[-1]]), axis=0)
+            canvas[:] = 0.5
+            mask = np.zeros((S, S), bool)
             y0, x0 = (S - hh) // 2, (S - ww) // 2
             canvas[y0:y0 + hh, x0:x0 + ww] = im
-            return canvas
-        # normalise by height of the foreground box (bboxes are the shape; width is judged by aspect)
-        R, O = place(cr, ar, 1.0), place(co, ao, 1.0)
+            mask[y0:y0 + hh, x0:x0 + ww] = km
+            return canvas, mask
+        (R, MR), (O, MO) = place(cr, kr, ar), place(co, ko, ao)
     else:
-        S = size
         asp = ref.shape[1] / ref.shape[0]
         sz = (S, max(1, int(S / asp)))
         R, O = _resize(ref, sz, Image.LANCZOS), _resize(ours, sz, Image.LANCZOS)
-    MR, MO = foreground(R, mask_thr), foreground(O, mask_thr)
+        MR = _resize_f(mr.astype(np.float32), sz) > 0.5
+        MO = _resize_f(mo.astype(np.float32), sz) > 0.5
     return R, O, MR, MO, info
 
 
@@ -569,7 +639,7 @@ def heat_panel(res, scale=1.0, title=""):
     heat = 0.45 * luma(O)[..., None] + 0.55 * _heat(g)
     tiles = [R, O, sil, heat]
     W = S * 4
-    txt_h = 190
+    txt_h = 215
     canvas = Image.new("RGB", (W, S + 24 + txt_h), (18, 18, 22))
     d = ImageDraw.Draw(canvas)
     f, fb = _font(13), _font(16)
@@ -578,9 +648,10 @@ def heat_panel(res, scale=1.0, title=""):
         canvas.paste(Image.fromarray(u8(t)), (i * S, 24))
         d.text((i * S + 6, 4), lb, fill=(230, 230, 230), font=f)
     y = S + 30
-    d.text((8, y), "%sOVERALL %.1f" % (title + "  " if title else "", res["overall"]), fill=(255, 220, 90), font=fb)
+    d.text((8, y), "%sOVERALL %.1f" % (title[:40] + "  " if title else "", res["overall"]), fill=(255, 220, 90), font=fb)
     m = res["metrics"]
-    d.text((330, y), "  ".join("%s %.0f" % (k, v) for k, v in m.items()), fill=(200, 230, 255), font=fb)
+    y += 22
+    d.text((8, y), "   ".join("%s %.0f" % (k, v) for k, v in m.items()), fill=(200, 230, 255), font=fb)
     y += 26
     pr = sorted(res["parts"].items(), key=lambda kv: kv[1]["score"])
     d.text((8, y), "parts (worst first): " + "   ".join("%s %.0f" % (k, v["score"]) for k, v in pr[:6]), fill=(255, 170, 150), font=f)

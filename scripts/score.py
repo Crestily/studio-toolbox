@@ -21,15 +21,18 @@ def main():
     ap.add_argument("pair", nargs="?")
     ap.add_argument("--ref"); ap.add_argument("--ours"); ap.add_argument("--prev")
     ap.add_argument("--split", default="auto"); ap.add_argument("--gutter", type=float, default=0.0)
-    ap.add_argument("--trim", action="store_true"); ap.add_argument("--margin", type=float, default=0.0)
+    ap.add_argument("--trim", action="store_true"); ap.add_argument("--cuts", help="comma fractions: panel boundaries, e.g. 0.34,0.67 -> ref=first panel, ours=second, rest ignored"); ap.add_argument("--margin", type=float, default=0.0)
     ap.add_argument("--size", type=int, default=384); ap.add_argument("--align", default="bbox")
     ap.add_argument("--out", default="/tmp/score"); ap.add_argument("--part", action="append", default=[])
     ap.add_argument("--history"); ap.add_argument("--tag", default="default")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--pockets", action="store_true", help="count enclosed see-through holes as background")
     a = ap.parse_args()
+    if a.pockets:
+        import core.score1 as _c; _c.POCKETS = True
     os.makedirs(a.out, exist_ok=True)
     if a.pair:
-        ref, ours = split_pair(a.pair, a.split, a.gutter, a.trim, a.margin)
+        ref, ours = split_pair(a.pair, a.split, a.gutter, a.trim, a.margin, [float(x) for x in a.cuts.split(",")] if a.cuts else None)
     elif a.ref and a.ours:
         ref, ours = load(a.ref), load(a.ours)
     else:
