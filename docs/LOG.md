@@ -294,3 +294,9 @@ mesh_extract / mesh_smooth / mesh_render + scripts/mesh_view.py. Naruto: 92.7k v
 
 ## 03:47 mesh displace + consolidation
 mesh_displace, mesh_curvature, mesh_wrinkle added. Curvature-gated wrinkles at 6 mm mesh: no visible change at thumbnail. Archived 10 wrapper tools. See docs/CONSOLIDATION.md.
+
+## 03:53 scene as data, auto checks, mesh wrinkles
+- core/scene_data.py: DataScene interprets rigs/naruto_scene.json (50 nodes: sweep, sculpt, blend, folds, place, cavity, blob_cluster, shell_region, strands, union). Body, head, hair, eyes, jacket, pants, sandals match naruto4 (max field diff 0 except body 1.5 mm). Hands, band, plate still code (legacy).
+- core12 checks: check_floating, check_intersections (layers declared in the scene), check_flat. scripts/check_scene.py, 25 s. Result: no floating parts, no bad intersections, 10% of the surface flat at 4 mrad (back of the jacket).
+- scripts/mesh_scene.py: per-object mesh (cloth at 3.5 mm), displacement recipes in the scene. Extract 66 s once, displace + draw 1.3 s.
+- Wrinkles at 2.5x amplitude show but read as regular rings.

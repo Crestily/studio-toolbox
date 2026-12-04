@@ -265,3 +265,57 @@ def mesh_wrinkle(verts, faces, normals, direction, freq, amp, mask=None, curv_ga
         c = mesh_curvature(verts, faces, curv_iters)
         w = w * np.clip(c * curv_gain, 0, 1)
     return mesh_displace(verts, normals, lambda P, N: amp * w * (ridge - 0.5) * 2)
+
+
+# ---- automatic checks on a mesh (no reference needed) ----
+def mesh_components(faces, n):
+    """Connected component label per vertex, and the size of each component (vertices)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    f = np.asarray(faces)
+    a = np.r_[f[:, 0], f[:, 1], f[:, 2]]; b = np.r_[f[:, 1], f[:, 2], f[:, 0]]
+    g = coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n))
+    k, lab = connected_components(g, directed=False)
+    return lab, np.bincount(lab, minlength=k)
+
+
+def check_floating(verts, faces, min_frac=0.02):
+    """Pieces that are not attached to the main surface: components smaller than min_frac of the largest."""
+    lab, sz = mesh_components(faces, len(verts))
+    big = sz.max(); out = []
+    for c in np.argsort(-sz):
+        if sz[c] < big * min_frac and sz[c] > 0:
+            p = verts[lab == c]
+            out.append({'verts': int(sz[c]), 'centre': np.round(p.mean(0), 3).tolist(), 'size_m': np.round(p.max(0) - p.min(0), 3).tolist()})
+    return {'components': int((sz > 0).sum()), 'floating': out}
+
+
+def check_intersections(parts, tol=0.008):
+    """parts: {name: (verts, field)}. Reports how deep each part's surface sits inside every other part.
+    A cloth over a body is expected to bury the body; flag only where depth > tol and say which pair."""
+    out = []
+    names = list(parts)
+    for a in names:
+        va = parts[a][0]
+        for b in names:
+            if a == b: continue
+            d = parts[b][1](va)
+            m = d < -tol
+            if m.sum() > 20:
+                out.append({'inside': a, 'of': b, 'verts': int(m.sum()), 'max_depth_mm': round(float(-d.min() * 1000), 1),
+                            'centre': np.round(va[m].mean(0), 3).tolist()})
+    return out
+
+
+def check_flat(verts, normals, cell=0.04, max_spread=0.0015, min_verts=15):
+    """Patches where the normal barely turns inside a cell: flat plates. spread = 1 - |mean normal|."""
+    key = np.floor(verts / cell).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.ravel(); k = inv.max() + 1
+    cnt = np.bincount(inv, minlength=k)
+    mn = np.stack([np.bincount(inv, normals[:, i], minlength=k) for i in range(3)], 1) / np.maximum(cnt, 1)[:, None]
+    spread = 1 - np.linalg.norm(mn, axis=1)
+    ctr = np.stack([np.bincount(inv, verts[:, i], minlength=k) for i in range(3)], 1) / np.maximum(cnt, 1)[:, None]
+    ok = (cnt >= min_verts) & (spread < max_spread)
+    return {'cells': int(((cnt >= min_verts)).sum()), 'flat_cells': int(ok.sum()),
+            'flat_area_frac': float(cnt[ok].sum() / len(verts)), 'centres': np.round(ctr[ok], 2).tolist()[:12]}

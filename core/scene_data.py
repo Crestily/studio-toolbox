@@ -1,0 +1,102 @@
+"""A scene as data. A scene is a JSON dict {"nodes": {id: node}, "objects": [{name, node}]}.
+Each node is {"op": <name>, ...args}; inputs are other node ids (strings). The ops are the general
+tools, nothing else: sweep, sculpt, blend, blend_all, folds, place, ellipsoid, cavity, blob_cluster,
+shell_region, strands, union, bound. A figure is a list of these calls, not a new function."""
+import json
+import numpy as np
+from core11 import *
+
+def _t(x):
+    return tuple(x) if isinstance(x, list) else x
+
+class DataScene:
+    def __init__(self, spec):
+        self.spec = spec if isinstance(spec, dict) else json.load(open(spec))
+        self.nodes = self.spec['nodes']
+
+    def field(self, nid):
+        n = self.nodes[nid]
+        f = getattr(self, 'op_' + n['op'])(n)
+        if 'bound' in n:
+            c, r = n['bound']
+            f = bound_field(f, tuple(c), r, **({'margin': n['margin']} if 'margin' in n else {}))
+        return f
+
+    def _in(self, n, key='in'):
+        v = n[key]
+        return [self.field(i) for i in v] if isinstance(v, list) else self.field(v)
+
+    def op_sweep(self, n):
+        st = [tuple(s) for s in n['stations']]
+        dome = tuple(n['dome']) if 'dome' in n else None
+        kw = {'dome': dome} if dome else {}
+        return lambda P: swept_loft(P, stations=st, safety=n.get('safety', 0.85), **kw)
+
+    def op_sculpt(self, n):
+        base = self._in(n); ops = [dict(o, at=tuple(o['at']), size=tuple(o['size'])) for o in n['ops']]
+        return lambda P: sculpt(base(P), P, ops)
+
+    def op_blend(self, n):
+        fs = self._in(n)
+        def f(P):
+            d = fs[0](P)
+            for g in fs[1:]:
+                d = blend(d, g(P), n['k'])
+            return d
+        return f
+
+    def op_blend_all(self, n):
+        fs = self._in(n)
+        return lambda P: blend_all([g(P) for g in fs], n['k'])
+
+    def op_union(self, n):
+        fs = self._in(n)
+        return lambda P: np.min(np.stack([g(P) for g in fs], 0), 0)
+
+    def op_folds(self, n):
+        base = self._in(n)
+        return lambda P: gather_folds(base(P), P, tuple(n['at']), tuple(n['axis']), spacing=n['spacing'],
+                                      amp=n['amp'], radius=n['radius'],
+                                      **({'side': tuple(n['side'])} if 'side' in n else {}))
+
+    def op_place(self, n):
+        base = self._in(n)
+        return lambda P: place_field(lambda Q: base(Q), np.array(n['src']), np.array(n['dst']),
+                                     n.get('axis', 'y'), n.get('deg', 0.0))(P)
+
+    def op_ellipsoid(self, n):
+        return lambda P: ellipsoid(P, V3(*n['at']), V3(*n['radii']))
+
+    def op_cavity(self, n):
+        base = self._in(n)
+        return lambda P: cavity(base(P), P, tuple(n['at']), tuple(n['size']), n['depth'], axis=n.get('axis', 'x'),
+                                power=n.get('power', 2.0), rim=n.get('rim', 0.0), rim_h=n.get('rim_h', 0.0))
+
+    def op_blob_cluster(self, n):
+        bl = [(tuple(a), tuple(b)) for a, b in n['blobs']]
+        cut = (tuple(n['cut'][0]), tuple(n['cut'][1])) if 'cut' in n else None
+        return lambda P: blob_cluster(P, bl, k=n['k'], cut=cut)
+
+    def op_shell_region(self, n):
+        base = self._in(n)
+        return lambda P: shell_offset(base(P), P, n['offset'],
+                                      region=np.minimum(P[:, 0] - n['x_min'], n['z_max'] - P[:, 2]),
+                                      rim=n.get('rim', 0.004), rim_h=n.get('rim_h', 0.002))
+
+    def op_strands(self, n):
+        base = self._in(n)
+        S = [(tuple(a), tuple(b), tuple(c), w, tw, tuple(up)) if not np.isscalar(up) else (tuple(a), tuple(b), tuple(c), w, tw, up)
+             for a, b, c, w, tw, up in n['strands']]
+        def f(P):
+            d = base(P)
+            for (root, mid, tip, w, tw, up) in S:
+                d = blend(d, swept_sheet(P, [root, mid, tip], half_w=0.040 * w, half_t=0.024,
+                                         taper=(1.0, 0.30), twist=tw, up=up, r=0.006), n['k'])
+            return d
+        return f
+
+    def objects(self, material):
+        out = []
+        for o in self.spec['objects']:
+            out.append(Obj(o['name'], self.field(o['node']), material))
+        return out
