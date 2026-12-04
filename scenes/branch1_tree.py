@@ -59,7 +59,7 @@ class Lobes:                  # crown lobes: a ring round the axis, hashed radiu
 
 
 RIDGES = 5                    # buttress lobes; the roots leave on these azimuths
-ROOTS = 7                     # root arms: more and thinner than the lobes, so the base is not a star of five clubs
+ROOTS = int(os.environ.get('ROOTS', '7'))   # root arms: more and thinner than the lobes, so the base is not a star of five clubs
 RIDGE_PHI = 0.35
 PIPE_N = 1.60                 # pipe-model exponent (area preserving is 2.0; a slimmer network needs less)
 Z_RIDGE_TOP = 2.90            # the ridges are gone above this height
@@ -375,6 +375,7 @@ def build(verbose=True):
         seedsR.append((TP[node_at(0.30)] + np.array([np.cos(a) * 0.22, np.sin(a) * 0.22, 0.0]),
                        np.array([np.cos(a) * 0.72, np.sin(a) * 0.72, -0.70])))
         hostR.append(node_at(0.30))
+    _root_tubes = int(os.environ.get('ROOT_TUBES', '0'))
     runR = B.grow(seedsR, pR, step=0.14, influence=0.55, kill=0.22, max_iter=34, straight=0.62,
                   tropism=(0, 0, -1), tropism_w=0.95, floor=-0.85, max_turn=MAX_TURN)
     if verbose:
@@ -406,7 +407,8 @@ def build(verbose=True):
     for k, r in enumerate(runs):
         base = 0 if r['src'] < 0 else roff[r['src']]
         roff[k] = add(r['run'], [h + base for h in r['hosts']], 'crown')
-    add(runR, hostR, 'root')
+    if _root_tubes:
+        add(runR, hostR, 'root')
 
     if verbose: print('  assemble %d nodes' % sum(len(x) for x in P), flush=True)
     _PP = np.vstack(P); _PAR = np.concatenate(par)
@@ -470,10 +472,22 @@ def trunk_section(net, u, th, Bv, Nv):
     flare bolted on the bottom."""
     i = int(round(u * (len(net.branches[net.stem_branch]['path']) - 1)))
     z = net.P[net.branches[net.stem_branch]['path'][i]][2]
-    amp = 0.50 * np.clip((Z_RIDGE_TOP - z) / (Z_RIDGE_TOP + 0.55), 0, 1) ** 1.05
+    # THE ROOTS ARE THE FLARE, NOT THINGS ON IT. r(s, theta) = flare(s) * (1 + sum_k h_k(s) * exp(-((theta -
+    # theta_k)/w_k)^2)): the same maximum-of-Gaussians construction as the departure bump, turned ninety degrees.
+    # h_k rises from zero at the top of the root zone to its full height at the ground, so the section goes from
+    # near-circular above the zone to a lobed star at the ground with the lobes at the root azimuths - which is
+    # what a buttress is, and it needs no separate root solid.
+    hgt = np.clip((Z_RIDGE_TOP - z) / (Z_RIDGE_TOP + 0.55), 0, 1) ** float(os.environ.get('RIDGE_POW', '1.05'))
     w = np.cos(th)[:, None] * Bv + np.sin(th)[:, None] * Nv
     phi = np.arctan2(w[:, 1], w[:, 0])
-    return 1.0 + amp * np.cos(RIDGES * (phi - RIDGE_PHI))
+    amp = np.zeros_like(phi)
+    _a = float(os.environ.get('RIDGE_AMP', '0.50'))
+    _w = float(os.environ.get('RIDGE_W', '0.34'))
+    for k in range(RIDGES):
+        a_k = RIDGE_PHI + 2 * np.pi * k / RIDGES
+        d = np.arctan2(np.sin(phi - a_k), np.cos(phi - a_k))
+        amp = np.maximum(amp, _a * hgt * np.exp(-(d / max(1e-6, _w)) ** 2))
+    return 1.0 + amp
 
 
 def surfaces(net, verbose=True):

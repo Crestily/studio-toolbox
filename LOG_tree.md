@@ -1,0 +1,742 @@
+# branch1: the branching growth engine (engine/branch1.py) and its tree scene
+
+Replaces the recursive branch system: a generation counter with a branch probability and a length/radius ramp
+per generation is a fractal, and in a fractal every branch is the same object at a different scale. This engine
+grows a network by space colonisation (Prusinkiewicz, Lane and Runions, Eurographics 2007) and derives its
+hierarchy from the graph.
+
+## What the engine is
+
+`engine/branch1.py`, general, no object names:
+
+| stage | call | what it does |
+| --- | --- | --- |
+| spatial attraction | `attract`, `attract_clustered` | points in a growth volume (a field), uniform or in clumps; optional clearance |
+| 2 growth | `grow` | colonisation: a node advances one step toward the mean direction of the points within `influence`, points within `kill` are consumed. Tropism, a direction field, a floor, and `branch_min` (how many points a node needs to advance) are all parameters |
+| graph | `Network` | nodes + one parent per node; `contract` derives branches (the axis runs through a fork, every lateral is its own branch; a node flagged `lateral` always starts one) |
+| hierarchy | `kinds` | kind = depth from the axis, capped at the last name. Nothing is typed at growth time |
+| 3 taper | `pipe` | r_parent^n = sum(r_child^n) at every node, then smoothed along the axis and made monotone toward the tip. `base_radius` scales the whole network (the graph fixes the distribution, the scene the size) |
+| 4 mechanics | `mechanics` | load droop: theta = droop*load*L^2/(E*r^4) accumulated down the graph, then collision resolution between members above a radius |
+| 5 surface | `sweep`, `collars` | variable-radius sweeps (sides from the radius), and fillet-union collars at the forks through core/skin1.py |
+| 6 sites | `sites` | one attachment per terminal of a chosen kind, so a foliage or capillary layer binds to the graph |
+
+Self-test: `python3 -m engine.branch1`.
+
+## The scene: scenes/branch1_tree.py, rendered by scenes/branch1_render.py
+
+Four colonisation stages of decreasing step, each seeded from the previous stage's nodes: 0.52 / 0.28 / 0.15 /
+0.085 m. The crown volume is a `profile` field (engine/fields.py) with the attraction points in its outer shell,
+in clumps, so the interior keeps its old limbs and the light - and the twigs - is at the outside. Roots are the
+same engine in another volume below the collar, with a downward tropism and a floor.
+
+## Pass 1 (Dec 4, 14:01 PST): first bare tree, no leaves
+
+Renders (renders/branch1/, clay, margin 1.20, 820x1100, ss 2):
+
+- `tree_b1_p07_side_clay_ad325d8b.png` - margins T/B/L/R 0.209/0.193/0.147/0.143
+- `tree_b1_p07_three4_clay_3f373a09.png` - margins 0.274/0.247/0.202/0.214
+
+Graph: 28,350 nodes, 2,587 branches.
+
+| kind | branches | length | m each |
+| --- | --- | --- | --- |
+| stem | 1 | 5.5 m | 5.5 |
+| primary | 10 | 76 m | 7.6 |
+| secondary | 47 | 217 m | 4.6 |
+| twig | 462 | 755 m | 1.6 |
+| fine | 2,067 | 1,435 m | 0.7 |
+
+Depth distribution (branches per fork level): 1, 10, 47, 462, 2067. No branch is typed: the kinds are the depth
+from the axis in the contracted branch tree.
+
+Taper: pipe model, exponent 1.60 (area preserving is 2.0; a 1.6 exponent is what a network with a few thousand
+terminals needs to reach a 0.14-of-height stem without 22 mm twigs), tip radius 4.5 mm, scaled so the stem base
+is 0.355 m before the flare. Stem base 0.763 m after the flare table, finest 2.7 mm, taper 278:1.
+
+Junctions: 9 fused through `skin1.fillet_union`. At the thickest one (r_parent 0.277 m, r_child 0.195 m, fillet
+0.147 m, h 0.056 m) the sharpest concave crease within 2.5 child radii of the fork is **158.4 deg for a plain
+union and 35.3 deg for the fillet** on the same two tubes at the same h. The fillet is not a smooth blend at
+this resolution: 35 deg is still a visible line, and the mesh h (min radius / 3.5) is the limit, not the operator.
+
+Trunk: widest mass below 0.35 m height is **0.139 of silhouette height** against the reference target of about
+0.14. The flare is a table over the stem's own height, not a solid bolted on the bottom, and the buttress lobes
+are a section modulation whose amplitude grows toward the collar in world azimuth, so the ridges line up with
+the root arms. On this pass the roots are too few, too fat and lie on the ground: they read as snakes, and the
+collar between them and the stem still reads as a bulge. Not fixed.
+
+Crown: a network with visible limbs and gaps, not a solid mass - but the twigs are evenly spread through the
+shell, so it reads as a lace with no lobes. The next pass is one crown lobe per primary limb (the code for it is
+written and was reverted for time: it made the build 30x slower and was not measured).
+
+## Render rules held here
+
+- Every render is clay and colour, pass number and 8-char content hash in the name, own directory under
+  `renders/`, never reused.
+- The frame carries a margin on all four sides, and the four margins are printed with every render
+  (`scenes/branch1_render.py`, MARGIN = 1.20). A number measured next to a cut edge is not a number.
+- Shape only: no ground, no sky, no haze, no post.
+
+## pass 15 - the crown as one volume
+- The crown was one lace disc because the attractor cloud was a single ellipsoid with a shell weight; the lobe
+  variant (one cloud per limb) left gaps and runaway chains where the spheres did not overlap.
+- Now the crown volume is the union of seven overlapping spheres: a ring of six at hashed radius 1.9-3.1 and
+  height 5.9-8.9, plus one in the middle at 8.3 so the plan has no hole. One shared point cloud, one weight
+  field, one set of stages. The limbs grow into it from wherever they leave the trunk.
+- Renderer gained back (180,4) and top (0,88); every report is four orthographic views at one scale.
+- Collar crease cost, same tree, 10 junctions, h = min_radius/h_rel:
+    plain union  h_rel 3.5   57.5 deg   121,416 collar verts   3.6 s
+    fillet 0.75  h_rel 3.5   47.8 deg   121,466               3.6 s
+    fillet 0.75  h_rel 7.0   23.5 deg   485,167              17.0 s
+  A finer h halves the crease and quadruples the collar mesh; affordable for a final pass, not for iteration.
+
+## pass 16 - extents and crown density
+- Crown ring radius 2.6-4.8 m, lobe radius 3.0 m, heights 5.4-8.2, centre lobe 7.6; primary sockets lowered to
+  14/22/30/40/54/86 deg so the limbs leave the trunk outward instead of climbing.
+- Roots: attractor volume cut from +-5.2 m to +-1.95 m, floor -0.85, step 0.14, straighter (0.62).
+- Crown twig density is now a printed number: shell (outer 25%) vs core node density, 13.5:1 at the current
+  weight exponent 3.0. It is computed from the terminal run's field depth, not from the picture.
+- BLOCKER: net.collars() SIGKILLs (exit 137) on the 1 GB box with the wide-crown geometry - every node count,
+  fillet on or off, min_radius 0.05 or 0.14. The sweep finishes (104,589 verts); collars() never returns.
+  p16 renders are COLLAR_SKIP=1, so they carry no fillet unions at all.
+
+## pass 17-20 - collars back, and the band mapping settled
+- COLLARS FIXED, root cause found: the collar's voxel size had a floor of h = 0.004 m while its box is
+  span = 3 x max radius across, so one thick fork asked for 135,005,697 samples and the box OOM-killed it.
+  h is now also bounded by span/110 (<= ~1.3 M samples per collar). collars() returns in 5 s at full crown
+  size: 10 junctions, 167 k verts. The group-merge rewrite was not needed.
+- BAND MAPPING, settled from the reference's own numbers rather than from the label: band 1 is the BOTTOM.
+  score.py prints "band 1 = TOP", but the reference's widest band is 13 (1.36 of silhouette height) and the
+  oak is trunk-only in the top fifth, so 13 must be 60-65% UP from the ground. Band edges in metres for p20
+  (height 11.22 m, base -0.98 m): band k spans z = -0.98 + (k-1) x 0.561 to -0.98 + k x 0.561. Band 1 is the
+  roots, band 4 the trunk base, band 10 z 4.07-4.63, band 13 z 5.75-6.31.
+- FORM, front camera, same reference and mask every time: p16 36.3, p17 47.5, p18 49.4, p19 39.7, p20 49.9.
+  p19 overshot the crown downward (weeping, band 14 at 0.83 vs 0.24); p20 pulls it back and widens it.
+- What the band errors say now, band 1 = bottom: 1-4 too WIDE by 0.25/0.23/0.20/0.14 (roots and buttress),
+  7-13 too NARROW, worst 13 at 0.92 vs 1.36, width/height 1.18 vs 1.40. So the crown still needs to come down
+  and out around 5.5-6.5 m and the base needs to come in.
+
+## the branching law, measured (engine: Net.hierarchy)
+The engine now prints, for six levels: branch count, branching ratio (children per parent), radius ratio
+(child start radius / parent's), length ratio, and the measured radius in metres; plus the area ratio at every
+fork (sum of child cross-sections / parent cross-section, 1.0 = conserves area).
+
+  level 0      1 branch   13.00 children   -       -      0.7632 m
+  level 1     13          4.00            0.132   0.891  0.1006 m (0.0021-0.1871)
+  level 2     52         12.98            0.148   1.18e5 0.0233 m (0.0021-0.0506)
+  level 3    675          4.62            0.133   0.390  0.0059 m (0.0021-0.0104)
+  level 4   3121          0.00            0.332   0.300  0.0021 m (tip floor)
+  area ratio at forks: median 1.000, mean 1.005, over 3,691 forks.
+
+So the pipe model DOES conserve area. The missing hierarchy is not a non-conserving radius law; it is the
+branching ratio: 13 children at the trunk where a tree wants 3-6, 13 again at level 2, and a level-1 radius of
+0.132 of trunk where the target is 0.3-0.5, level 2 at 0.031 where the target is 0.1-0.2. The level-2 length
+ratio of 1.18e5 is a division by a zero-length parent branch: laterals exist that start and end on one node.
+
+DEFECT CLASS (recorded for the validator too): an unclamped derived quantity in a sampling or scaling context.
+Two instances today: the collar voxel floor h >= 0.004 making a 135 M sample box, and a child radius allowed
+to exceed its parent at a fork (now clamped, with a printed count and worst overshoot - 1,759 nodes, x1.32).
+
+## where the thirteen comes from (measured)
+Level 1 is 13 branches, and they are three different things counted as one level:
+  7 root arms starting at z = 0.35 m on the trunk, radius 0.105 m each (kind "primary" only because kinds are
+    assigned by depth, so the roots land in the same bucket as the crown primaries);
+  3 crown primaries at z = 4.88/5.18/5.48 m, radius 0.187/0.174/0.159 m = 0.245/0.228/0.208 of trunk radius;
+  3 stray laterals at z = 4.59/4.28/3.88 m, radius 0.048/0.002/0.002 m.
+So the number is a placement artefact of the scene, not a law: six sockets were placed, three produced limbs, and
+the 86 deg leader socket did not continue the axis - there is no leader. The crown's three primaries sit at about
+0.23 of trunk radius against a 0.3-0.5 target.
+
+## preconditions recorded
+- formcheck is only meaningful on a closed manifold. On the open tree mesh it reports 8,283 concave chains above
+  20 deg with a 180 deg maximum, which is measuring the branch stubs where they end inside another branch, not
+  the shape. An open mesh should be refused, not scored with a caveat: a caveated number still gets quoted.
+- a lateral that starts and ends on the same node (zero-length parent branch, length ratio 1.18e5) must be
+  refused when it is created.
+- the apical rule is missing from the level law: one child continues the parent axis at 0.7-0.9 of the parent
+  radius, the rest are laterals at a much smaller ratio. Its absence is why level 1 spans two orders of
+  magnitude in radius.
+
+## defect class: an inferred classification
+Placement is deciding topology and the level is being inferred from the result. The scene places sockets, the
+generator grows what it can from them, and then the depth number is read back as if it were a declared level.
+Same family as the silent default, the shadowed definition, the grid coincidence and the unclamped derived
+quantity: a value nobody declared, that something downstream trusted.
+
+## the 86 degree socket: it grew, and that is worse
+The leader socket is not suppressed by a direction limit. Branch 6 starts at z 5.48 and ends at z 7.59, so it
+climbs 2.11 m - over a path of 15.00 m in 33 nodes, which is a chain that wanders and doubles back. It tapers
+from 0.159 m to 0.0021 m, i.e. it dies in the crown. So the axis exists and is not a path to the top.
+
+## the pipe model does not taper an unbranched chain (measured)
+The seven root arms are 35 nodes, 4.4-4.6 m long, and every node is at 0.105 m: r_start 0.105, r_end 0.105.
+That is not a scaling accident. The pipe law sets a node's radius from what hangs on it, so a chain with one
+child per node has r_i = r_child at every node and the radius is constant. Taper appears only where laterals
+exist. Real trees taper along the axis whether or not they branch, so the level law needs an explicit axial
+taper term; the pipe model cannot supply it alone.
+
+## path over climb, and axial taper (measured)
+Path length divided by climb, per level, printed beside the law targets:
+  level 0 (trunk)  1.01      straight
+  level 1          3.84 med, 9.53 max      (the leader branch 6 is 7.1)
+  level 2          3.58 med, 139.92 max
+  level 3          3.63 med, 60.88 max
+  level 4          4.21 med, 22.83 max
+Target for a leader is 1.05-1.3. The crown's axes travel three to four metres for every metre they climb, and
+the worst chains are 20 to 140. That is the visual fault: the axis is not going anywhere.
+
+Axial taper is now a pipe() argument, axial_taper = radius lost along a branch's own length, 0.55 in the scene,
+applied after the pipe distribution. It gives the roots the taper the pipe cannot (a one-child chain has
+r_i = r_child and comes out a cylinder). Side effect to report, not to gate: the area ratio at forks moves from
+median 1.000 to 1.098, because the taper shrinks a parent along its length while its child's start radius keeps
+the pipe value. The pipe conserves area; the taper deliberately does not.
+
+## roots reported as their own hierarchy (last measurement added)
+  ROOT HIERARCHY: 7 arms, radius 0.105 -> 0.053 m (taper 0.50), length 4.43 m, path/descent 3.84 med 3.86 max
+Axial taper gives the root arms the 50% taper the pipe could not; the descent is still 3.84 m of path per metre
+of drop, so the roots wander as much as the crown does and the curvature rule is still to be written.
+
+## the curvature constraint, in the shared integrator (measured)
+grow() takes max_turn, in DEGREES PER METRE of heading change (not per step, so runs with different steps feel
+the same limit). Both hierarchies inherit it because both go through grow(). Same tree, three settings:
+
+  max_turn    crown level 1 path/climb    roots path/descent
+  none        3.84 med, 9.53 max          3.84 med, 3.86 max
+  25 deg/m    3.03 med                    3.03 med
+  10 deg/m    2.37 med                    2.62 med
+
+Both move together, so the wander is in the integrator and not in the crown or root stages - which is what the
+two hierarchies sharing 3.84 said before any code was written. The target of 1.05-1.3 is not reached: the
+constraint bounds the turn but the mean attraction direction still pulls the chain sideways, so the next lever is
+the direction preference itself (tropism weight), not a tighter bound. Note also that path/climb is unstable for
+short fine branches (dz near the 0.05 m floor), so levels 3-4 read 3.8-4.4 at every setting and should not be
+read as a trend.
+
+## the attraction is nearly horizontal: the field is wrong, not the integrator
+Mean heading from vertical, per level, same build (branch direction vs the mean direction to the eight nearest
+crown attractor points at the branch's midpoint):
+  level 0   branch   0.1 deg   attraction   6.5 deg
+  level 1   branch  44.8 deg   attraction  98.4 deg
+  level 2   branch  61.7 deg   attraction  77.9 deg
+  level 3   branch  74.9 deg   attraction  93.7 deg
+  level 4   branch  78.3 deg   attraction  90.7 deg
+The attraction itself is horizontal to slightly downward at every crown level. The integrator is not damping the
+turn: the branches come out at 45-78 deg while being pulled at 78-98 deg, so the constraint is already doing
+work against a field that points the wrong way. The cause is the crown field's shape: it is a ring of spheres at
+radius 2.6-5.8 m, so a node inside the crown is pulled outward and across, never up. The fix is the field (an
+upward light preference, and a tropism weight that grows with height), not a tighter turn bound.
+Metric note: path/climb is unstable for short fine branches because dz sits on a 0.05 m floor; levels 3-4 read
+3.8-4.4 at every setting and must not be read as a trend. Heading from vertical is the primary metric from now on.
+
+## PROCEDURE: measure the direction the generator is asked to grow in, separately from the direction it grows
+When a shape is wrong, the fault is usually in the request, not the response. Every pass before this one measured
+only the output - the silhouette, the band widths, the taper - and none of them could see that the crown's
+attractor field was pointing 98 degrees from vertical at level 1, i.e. pulling the crown into the ground. Print
+both columns on every build from now on: mean branch heading from vertical per level, and mean attraction heading
+from vertical per level. When they agree, the field is right and the integrator is right. When they diverge, the
+gap says which one to look at.
+
+## first try at the field fix: tropism weight alone is not enough (measured)
+Raising the upward tropism weight (level 1 0.16 -> 0.45, level 2 0.12 -> 0.40, level 3 0.08 -> 0.35) moved the
+branch headings but not the attraction and cost most of the crown:
+  level 2 branch 61.7 -> 54.6 deg,  level 3 74.9 -> 60.2 deg,  level 4 78.3 -> 67.5 deg
+  attraction unchanged at 85-95 deg, and the tree fell from 38,185 nodes to 7,524.
+The reason is structural: the weight scales how hard the up-vector pulls, but the mean direction to the nearest
+attractors is sideways by construction, because the cloud is a ring. Chains that follow the up-vector leave the
+cloud and die. The field's SHAPE has to change - the points must sit above and outside each node rather than
+level with it - or the up-preference must be a direction field with exposure weighting, not a constant vector.
+
+## order-coloured skeleton renders (the first deliverable of the branching spec)
+ORDER_COLOURS=1 switches COLORS to an order palette (stem red, primary orange, secondary yellow, twig green,
+fine blue), and the renderer's ONLY env lists the kinds to draw, so four cumulative order renders come out of one
+build:
+  ONLY=stem                          order 1
+  ONLY=stem,primary                  order 2
+  ONLY=stem,primary,secondary        order 3
+  ONLY=stem,primary,secondary,twig   order 4
+Read: at order 2 the tree is a red trunk, orange root arms and three or four long whips that barely branch; at
+order 4 the crown is a basket of straight sticks with short yellow stubs. Orders 2 and 3 are nearly empty, so the
+crown jumps from primaries to twigs. That is the hierarchy fault without the crown mass hiding it.
+
+## attractors ARE consumed
+grow() deletes every attraction point within kill distance of each new node, so the cloud empties from the inside
+out and the growth front always moves into fresh points. The 98 deg attraction reading is therefore not stale
+points: the ring's shape is the fault. A filled volume, denser at the top and thinner at the edges, is the fix.
+
+## targets for the next run (from measurement, agreed with main)
+- SECOND ORDER: ours 25 secondaries for a 16 m crown with 6 primaries. A real tree that size carries 10-20 per
+  primary, so 60-120 in total, attached along the primary roughly every 5-10% of its length and thinning toward
+  the tip. The secondaries we have are long (mean 2.97 m), so this is a COUNT and ATTACHMENT problem, not a
+  viability one. The minimum-length refusal stays only for genuine zero-length laterals.
+- TRUNK PROFILE: base radius 0.713 m at 5% of height, 0.400 at 25%, 0.125 at 50%, i.e. 0.18 of base at half
+  height against a real 0.5-0.6. The flare length is right (5-25% of height); the taper above it collapses too
+  fast. The radius profile along a branch belongs in the law as a declared term (slow at the trunk base, fast on
+  the roots), not whatever the pipe distribution happens to produce.
+- CROWN VOLUME: attractors are consumed, so the 98 deg attraction reading is the ring's shape. Replace with a
+  filled volume, denser at the top, thinner at the edges, so an interior node's nearest unreached points are above
+  and outward.
+
+## TASK B: trunk taper law (before -> after, same measurement)
+apply_profile(kinds=('stem',), end_ratio=0.45, power=0.70) in the engine; the stem's own radius profile is now a
+declared law term, applied after the pipe, then the graph re-clamped so no child starts thicker than its parent.
+Radius at fractions of total height (13.30 m), before -> after:
+  z  5%   0.713 -> 0.684 m   (flare preserved)
+  z 10%   0.665 -> 0.645 m
+  z 25%   0.400 -> 0.509 m   (+27%)
+  z 50%   0.125 -> 0.121 m   (unchanged, and this is the finding)
+Stem top: radius 0.343 m = 0.45 of base at z 5.54 m, which is 48% of total height. So the stem ends BELOW half
+height, and the 50% measurement lands on a primary (0.121 m, 0.177 of base), not on the trunk. Task B's target
+"0.50 at half height" cannot be met by a taper law until the trunk continues into the crown; what the law can do,
+and now does, is hold 0.45 of base at the stem's own top.
+Confound to state: MAX_TURN = 10 deg/m from the direction experiment is still active in this build, which starved
+the crown (9,791 nodes against 38,185). Revert before Task A so the baseline count is comparable.
+
+## THE STEM CONTINUES INTO THE CROWN (the architecture fault behind every tree so far)
+Z_TRUNK_TOP 5.40 -> 9.60, the stem control polyline extended to it, the flare table remapped from a fraction of
+the stem to a fixed 2.95 m of height so a taller stem cannot stretch it, and the primaries moved from one fork
+point to seven attachments along the stem. Before -> after, same measurements:
+  stem top / height        48%  -> 87%   (9.70 m of 12.21 m)
+  primary attachments      1 point at 5.40 -> 4.18, 5.15, 6.00, 6.96, 7.80, 8.77, 9.74 m
+  attachment gap           n/a -> mean 0.93 m (target 0.67-1.33)
+  secondaries              24 (4.0 per primary) -> 77 (11.0 per primary, target 10-20)
+  trunk radius z 10%       0.684 -> 0.690 m
+  trunk radius z 25%       0.509 -> 0.600 m
+  trunk radius z 50%       0.121 -> 0.478 m   (0.69 of the 10% value; target 0.5; was 0.18)
+  level 1 heading          80.4 deg -> 89.4 deg branch vs 66.0 deg attraction
+  level 2 heading         108.1 deg -> 87.7 deg branch vs 73.7 deg attraction
+The half-height measurement now lands on the stem and it moves, as predicted. The direction fault remains and is
+now measurable against a real axis: the primaries leave horizontally while being pulled at 66 deg.
+
+## the twigs are below the resolution floor (measured)
+  finest twig tip radius: 1.1 mm (median, min; 2,837 fine branches, 704 twig branches)
+  mesh cell (sweep facet): 30 mm  -> a 2.2 mm twig is 0.07 cells across, against the 1.2-cell rule
+  render sampling on the fine group: ~12.7 mm -> 11.5x the twig radius, so a twig renders as a dotted line
+Both are below the floor, and neither is a tree fault. Three options, to be decided: a coarser twig that exists,
+a separate higher-resolution crown mesh, or a line representation below the floor.
+
+## the direction blend, instrumented (asked vs produced, per stage)
+grow() now records, per node: the angle between the blended request and the attraction it came from, and the
+angle between the previous heading and that same attraction. Printed per stage:
+  stage A step 0.520 straight 0.45 trop 0.12: blend turns the request 15.5 deg off the attraction; the attraction
+                                              sits 88.6 deg from the heading the branch arrived on
+  stage B step 0.240 straight 0.34 trop 0.16: 13.7 deg / 53.4 deg
+  stage C step 0.150 straight 0.52 trop 0.12: 19.4 deg / 64.8 deg
+  stage D step 0.085 straight 0.80 trop 0.08: 32.8 deg / 79.7 deg
+So the blend is not inverted and the weights are not wrong: it turns the request 14-33 deg off the attraction, in
+the direction the tropism asks for. The fault is upstream of the blend - the attraction itself sits 53 to 89 deg
+from the heading the branch arrived on, i.e. the cloud asks for a near-perpendicular turn at every step. A crown
+whose nearest unreached points are level with a branch cannot produce a branch that climbs, whatever the blend
+does with it.
+
+## The crown is a shell, and the claim count is the second half (p27/p28)
+
+The claim was instrumented first. Every grown node now reports the number of attractors inside its influence
+radius, the angle from vertical of the SUM of their directions, and the angle of the single NEAREST one.
+Direction field off, 54,144 nodes, filled crown:
+
+| stage (step m) | attractors claimed | SUM from vertical | NEAREST from vertical | produced heading |
+|---|---|---|---|---|
+| A 0.520 | 6.8 | 93.8 | 84.1 | 105.1 (level 1) |
+| B 0.240 | 381.1 | 96.8 | 88.1 | 100.1 (level 2) |
+| C 0.150 | 30.4 | 93.8 | 90.2 | - |
+| D 0.085 | 9.4 | 93.6 | 90.3 | - |
+
+The rule is the SUM, not the nearest point, and the two agree within 4 to 10 degrees at every stage, so the
+rule is not the fault. The fault is the volume: a node standing inside a filled ball has points on every side,
+the vertical components cancel, and the sum is dead horizontal at every stage including the 381-point claim.
+A filled volume can never ask a branch to go up. Only a surface can. The p27 front view shows the result of
+that arithmetic as a picture: a mushroom with a hard crown edge and a flat underside.
+
+The crown field is now a shell of declared depth (SHELL_DEPTH, 0.30), which keeps 56,214 of 60,000 attractors.
+
+### The influence radius is a claim count, not a length
+
+A radius in metres claims a different number of attractors in every stage because the stages' clouds have
+different densities: 2.30 m claimed 6.8 points at level 1 while 1.10 m claimed 381 at level 2. The size of the
+crowd is what decides whether the sum means anything, so the radius is now derived from the cloud's own
+nearest-neighbour spacing and a target claim count (CLAIM_TARGET), and the kill distance is a fraction of it
+(KILL_FRAC 0.32). That is scale-free: a 1 mm build and a 1 m build claim the same number.
+
+| config | claims A/B/C/D | SUM at level 2 | produced L1 | produced L2 | nodes |
+|---|---|---|---|---|---|
+| filled, radii as before | 6.8 / 381 / 30 / 9 | 96.8 | 105.1 | 100.1 | 54,144 |
+| shell 0.30, radii as before | 6.8 / 2004 / 85 / 35 | 100.4 | 108.6 | 102.8 | 16,048 |
+| shell, claim target 30 | 4.3 / 6.8 / 6.7 / 6.3 | 90.2 | 120.9 | 70.1 | 17,598 |
+| shell, claim target 30 + forward hemisphere | 3.6 / 3.4 / 3.0 / 3.0 | 61.9 | 62.0 | 48.8 | 615 |
+| shell, claim target 60 + forward hemisphere | 4.3 / 5.6 / 5.9 / 5.9 | 61.5 | 82.6 | 35.4 | 3,105 |
+| shell, claim target 250 + forward hemisphere | 5.9 / 21.5 / 19.2 / 13.0 | 71.6 | 101.3 | 51.5 | 10,610 |
+
+Direction and survival pull opposite ways. Direction needs the local claim set down to single figures; survival
+needs it in the tens. At 3.4 claims the level-2 sum comes down from 100.4 to 61.9 degrees and the produced
+level-2 heading from 102.8 to 48.8, but the tree falls to 615 nodes because a four-point patch cannot sustain a
+crown. Lowering the kill distance (0.32 to 0.15 to 0.07) barely moved the node count (2,180 to 2,289), so the
+starvation is in the claim set, not in consumption. A denser cloud at the same claim target (374,953 points)
+does not help: the radius shrinks with the density and the claim count is unchanged at 3.4.
+
+### Tip-to-hull distance (claim target 60, forward hemisphere)
+
+269 tips: p10 0.022 m, median 0.055 m, p90 2.031 m, max 3.451 m. Most tips stop within 2 to 5 cm of the hull on
+a 12 m tree, which is the vine signature: branches are hugging the surface rather than approaching it and
+stopping. The tail that stops 2 m out is the minority.
+
+### The mesh refinement, measured and rejected
+
+Identical geometry (3,105 nodes), two sweep settings: facet 0.030 with no axial resampling gives 141,492
+vertices (24,455 swept + 117,037 collar); facet 0.012 with 6 mm stations gives 880,755 vertices (763,718 swept
++ 117,037 collar). 6.2 times the vertices for no change in the picture. A twig 2.2 mm across on a 12 m tree at
+44.4 px/m is 0.098 of a pixel wide, so it cannot be drawn as a tube at this frame at any sampling density.
+BELOW ONE PIXEL, GEOMETRY SHOULD NOT BE MESHED AT ALL: the sub-pixel group belongs to a line representation.
+The eagle reached the same conclusion from the other side with a 1.2 mm feather vane at a 3.5 mm cell.
+
+### What is still wrong
+
+Level 1 leaves at 82 to 130 degrees from vertical in every configuration, and the level-1 cloud is only 160
+clustered points whose lobes sit level with the trunk top, so from a socket at 4.2 to 9.6 m the nearest
+attractors are out to the sides at socket height. The crown mass has to sit above the sockets before level 1
+can climb. That is a scene parameter, not an engine rule.
+
+## Second growth mode: tips with vigour and competition (p30-p32)
+
+FILLED GIVES A MUSHROOM, SHELL GIVES A VINE. The tip-to-hull distribution measured it: 269 tips, median
+distance to the hull 0.055 m on a 12 m tree, p10 0.022, p90 2.031. A tip that stops at the surface has
+arrived, so attraction to a surface makes the crown a skin of strands with an empty interior. Both ends are one
+wrong primitive: the attraction field makes the crown a TARGET when a crown is a CONSEQUENCE.
+
+So there is a second growth mode beside the first, `grow_tips` in engine/branch1.py, sharing the same scene,
+camera and mesh pipeline. Every tip carries a direction, a length increment and a vigour:
+
+- APICAL DOMINANCE: at a fork the continuing child keeps `apical` (0.78) of the parent's vigour and the lateral
+  takes `lateral_share` (0.62) times `order_decay` (0.80) to the power of its order.
+- DECLARED BRANCH ANGLE: children leave at `angle` (38 deg) in a plane that turns by the golden angle
+  (137.507764 deg) at every fork, so successive forks do not stack in one plane.
+- COMPETITION: every tip's vigour decays as exp(-k * (n-1) * step) where n is the number of tips within
+  `competition_radius`. This is the engine of shape: it kills some tips and lets others take over.
+- LENGTH INCREMENT scales with vigour (0.35 + 0.65*vigour), so vigorous tips reach and weak ones make short twigs.
+- UP AND OUT BIAS are per metre, not per step, so two step lengths feel the same pull.
+- The attraction field remains only as a MODIFIER on vigour (a tip with attractors ahead keeps more), with the
+  forward-hemisphere rule unchanged.
+
+### The radial distribution of branch mass, both modes, same scene
+
+| shell from the trunk axis | attract mode | tips mode |
+|---|---|---|
+| 0.0-0.5 m | 0.299 | 0.055 |
+| 0.5-1.0 m | 0.380 | 0.029 |
+| 1.0-1.5 m | 0.175 | 0.034 |
+| 1.5-2.0 m | 0.034 | 0.054 |
+| 2.0-2.5 m | 0.030 | 0.068 |
+| 2.5-3.0 m | 0.011 | 0.035 |
+| 3.0-3.5 m | 0.021 | 0.045 |
+| 3.5-4.0 m | 0.021 | 0.081 |
+| 4.0-4.5 m | 0.010 | 0.103 |
+| 4.5-5.0 m | 0.013 | 0.152 |
+| 5.0-5.5 m | 0.006 | 0.166 |
+| 5.5-6.0 m | 0.000 | 0.178 |
+| shells holding 80% of the length | 3 of 12 | 11 of 12 |
+| median radius of branch length | 0.26 m | 3.98 m |
+
+The attract mode puts 85% of its branch length inside 1.5 m of the axis: mass at one radius, which is the vine
+signature. The tips mode has mass at every radius, which is what a tree does. Node counts are not comparable
+yet (3,105 against 24,592): the attract mode's count comes from four chained stages, the tips mode from one
+run of seven seeds.
+
+### What the tips mode still gets wrong
+
+The crown is one-sided (p32 front shows nearly all mass to the left of the stem) and sparse at the interior:
+the outermost three shells hold 0.50 of the length, so competition plus order decay has made a shell again,
+this time from the inside rather than from a target surface. The stem is still a lumpy column with a bulbous
+foot and tentacle roots, which is the root flare being tubes rather than a taper.
+
+## The one-sided crown: azimuth diagnosis (p33)
+
+The tips mode's crown was one-sided. Measured as the azimuth distribution of branch length in 30-degree bins,
+weighted by segment length, and as the fraction of length on the +x side of the trunk:
+
+| change | azimuth concentration | +x share | nodes |
+|---|---|---|---|
+| as built | 0.89 of length inside a 60 deg band | 0.947 | 26,408 |
+| sockets evenly spaced (6 sockets at 60 deg apart) | 0.90 inside the band | 0.947 | 26,408 |
+| attraction modifier off (attr_w 0) | identical | 0.947 | 26,408 |
+| golden turn replaced by a RANDOM plane turn | 0.85 inside the band | - | 19,717 |
+| no apical dominance at all (apical 1.0, share 1.0, decay 1.0) | 0.78 inside the band | - | 3,062 |
+| biases no longer accumulate, vigour no longer sets segment length | 0.76 inside the band | 0.811 | 31,555 |
+
+So it is not the sockets, not the attraction modifier, not the golden-angle implementation (a random plane turn
+is no better), and not apical dominance. Branches are produced at many azimuths (directions run from -129 deg
+upward) but the LENGTH piles into one fan, which puts the fault in how length is budgeted per tip rather than in
+how angles are declared.
+
+One real bug was found and fixed on the way: the up and out biases were added as a vector at every step, so they
+integrated over the whole path. At 0.07 per metre a tip that travels 20 m accumulates 1.4 units of outward pull,
+which swamps the declared fork angle. A bias is now a fixed angular pull per step toward a declared target
+direction, so it converges instead of piling up.
+
+Second fix, as directed: vigour no longer sets the segment length (it decides survival, forking and reach), and
+the node count went from 9,926 to 31,555 on the same settings. The radial curve moved from rising to the rim
+(0.107 at 5.0-5.5, 0.066 at the rim) to a plateau (0.152, 0.163, 0.162, 0.138), but it has not yet peaked at
+mid-crown, so the outer-shell concentration is reduced and not solved.
+
+## Lateral placement against competition radius (p34)
+
+A lateral now starts a declared fraction of the way along the parent's new segment (lateral_at), so the parent
+claims some length before any child exists. Measured on one seed, radial curve in twelve 0.5 m shells:
+
+| lateral_at | peak shell | peak radius | node count |
+|---|---|---|---|
+| 1.00 (at the fork) | 9 | 4.75 m | 21,601 |
+| 0.60 | 9 | 4.75 m | 21,702 |
+| 0.30 | 9 | 4.75 m | 21,830 |
+
+The fraction does not move the peak. Competition radius does:
+
+| competition radius | peak radius | node count |
+|---|---|---|
+| 0.4 m | 5.25 m | 30,961 |
+| 0.8 m | 5.25 m | 30,283 |
+| 1.2 m | 4.75 m | 21,702 |
+| 1.8 m | 4.25 m | 12,316 |
+| 2.5 m | 4.25 m | 8,430 |
+| 3.5 m | 4.25 m | 6,528 |
+
+So the outer-shell concentration is the competition radius, not the lateral placement, and the peak saturates at
+4.25 m however large the radius gets. In the scene at radius 2.0 m the curve peaks at 4.0-4.5 m of a crown that
+reaches 6 m: the peak sits at about 75 percent of the crown radius where a real crown peaks at 55 to 70.
+
+## Two diagnoses: the out-bias direction, and the length budget by order
+
+THE OUT-BIAS IS RADIAL, NOT A WORLD VECTOR. The bias target printed at four tips on four azimuths:
+
+| tip azimuth | bias target direction |
+|---|---|
+| 0 deg | (0.573, 0.000, 0.819) |
+| 90 deg | (0.000, 0.573, 0.819) |
+| 180 deg | (-0.573, 0.000, 0.819) |
+| 270 deg | (-0.000, -0.573, 0.819) |
+
+Four different vectors, each pointing away from the trunk at that tip's own azimuth, so a fixed world lean is
+ruled out. The remaining one-sidedness is therefore not in the bias target.
+
+THE LENGTH BUDGET BY ORDER IS INVERTED. Total branch length by order as a fraction of the whole, one seed:
+
+| order | share of length | nodes |
+|---|---|---|
+| 0 | 0.011 | 121 |
+| 1 | 0.065 | 691 |
+| 2 | 0.202 | 2,137 |
+| 3 | 0.342 | 3,654 |
+| 4 | 0.285 | 3,091 |
+| 5 | 0.089 | 1,004 |
+| 6 | 0.005 | 69 |
+
+Order 3 holds 1.70 times order 2, so the budget rises with order before it falls. A real tree has each order
+holding half to two thirds of the one below, with the trunk carrying a large share. This is why the radial peak
+sits at 70 to 85 percent of the crown radius whatever the competition radius is: the length is being spent at
+the rim by construction.
+
+FIRST FIX, INTERNODE LENGTH SCALES WITH ORDER (internode_decay): a trunk makes long internodes, a twig short
+ones, so the lower orders claim length before the higher ones exist.
+
+| internode_decay | order shares (0..5) | peak radius |
+|---|---|---|
+| 1.00 | 0.032 0.164 0.390 0.341 0.070 0.002 | 5.25 m |
+| 0.80 | 0.043 0.183 0.378 0.317 0.074 0.005 | 4.75 m |
+| 0.70 | 0.053 0.198 0.360 0.298 0.083 0.008 | 4.25 m |
+
+It moves the peak inward but the order shares still peak at order 2, so it is a partial fix and the decay of
+lateral vigour with order is the other half.
+
+## The sub-pixel rule in practice (p35)
+
+Raising the sample density on the twig and fine groups (twig 4x to 12x, fine 6x to 18x, 299,868 points against
+203,390) turns the dots into continuous threads, which is the picture the sub-pixel rule is asking for. The
+renderer does not yet have a dedicated line rasteriser: what makes the twigs read as lines is that the samples
+now sit closer together than a pixel along the branch.
+
+## Forks per tip: the second half of the order budget
+
+Lateral vigour decay with order does not invert the budget on its own: order 2 held 0.336, 0.463 and 0.518 of
+the total length at order_decay 0.80, 0.60 and 0.45. The tip count doubles at every fork, so no vigour decay can
+outrun it. A tip now forks a declared number of times in its life (forks_per_tip):
+
+| forks_per_tip | order shares 0..4 | nodes |
+|---|---|---|
+| 99 (unlimited) | 0.050 0.206 0.411 0.292 0.040 | 3,461 |
+| 4 | 0.069 0.271 0.405 0.251 0.004 | 40,008 |
+| 2 | 0.250 0.500 0.250 | 40,001 |
+
+At two forks per tip the budget is geometric: the trunk holds a quarter of the total length and order 1 holds
+half, which is the shape a real tree has. The peak radius moves back out to 5.75 m at that setting because the
+crown is then a binary tree with long limbs and few twigs, so forks_per_tip and the twig orders have to be
+tuned together.
+
+## DEAD PARAMETER: the attraction modifier was never read, and it is the one-sidedness
+
+The parent caught it from three identical rows. `ATTR_W` was not an environment variable the scene read: attr_w
+was hardcoded at 0.30 in the tips run, so "attraction modifier off" changed nothing and its identical node count
+and identical 0.947 share were a parameter that named an effect it never had, not a null result. The socket row
+in that table was also mislabelled: evenly spaced sockets gave 26,408 nodes against 24,911 for the hand-listed
+ones, not the same count.
+
+Wired properly, the modifier is the largest single effect measured in this mode:
+
+| attr_w | azimuth spread (30 deg bins, min to max) | +x share | nodes |
+|---|---|---|---|
+| 0.30 | 0.028 to 0.262 | 0.770 | 17,877 |
+| 0.00 | 0.061 to 0.137 | 0.604 | 75,407 |
+
+With the attraction modifier off, the azimuth distribution is nearly uniform across all twelve bins (0.061 to
+0.137) and the crown balance is 0.604 against 0.770. THE ONE-SIDEDNESS WAS THE ATTRACTION MODIFIER. It survives
+as a declared modifier (attr_w), and it is off in the tips mode's default scene settings.
+
+Scene at attr_w 0, 45,000 nodes: radial curve 0.006 0.005 0.008 0.016 0.032 0.055 0.097 0.151 0.184 0.182
+0.159 0.104, peaking at 4.0-4.5 m and falling to the rim; balance 0.579.
+
+Two other parameters were confirmed read rather than assumed: the socket list reaches grow_tips (three seeds
+printed with their directions) and the bias target is radial at every azimuth.
+
+## rail1's first-ring fix does not reach branch1, and the pull slowed the build
+
+rail1.frames left B[0] at the zero vector, collapsing ring 0 of every sweep onto a line. Checked against the
+tree: scenes/branch1_tree.py imports core41, not rail1, and both frame functions the tree does use set the first
+binormal with a fallback - engine/branch1.py `_frames` does `B[0] = _unit(cross(T[0], up))` with a cross against
+[1,0,0] when the tangent is parallel to up, and core41 `_frames` does the same with the up vector projected. So
+the collapsed first ring cannot be the bulbous foot or the tentacle roots.
+
+Rebuilt after pulling main, same settings: stem base 0.763 m, root base 0.105 m, widest mass below 0.35 m 0.139
+of height - identical to the pre-pull build to three decimals, which is what "not in the pipeline" looks like.
+
+The pull did change cost: a 45,000-node build took 43 s before it and a 6,000-node build takes 79 s after it, so
+something in the shared core got slower per node by roughly an order of magnitude. Worth a look before the next
+long build.
+
+## Component audit: no strays in the trunk, the primaries, or the collars
+
+| group | verts | tris | components | smallest component |
+|---|---|---|---|---|
+| stem | 1,674 | 3,344 | 1 | the stem itself, bbox (-1.07, -0.97, -0.79) to (1.04, 1.12, 10.01) |
+| collar | 148,402 | 296,752 | 13 | one per fused junction, about 14,400 verts each |
+| primary | 15,382 | 30,708 | 14 | 712 verts, extent 4.19 x 1.80 x 3.55 m |
+| secondary | 11,760 | 23,352 | 42 | 26 verts (a capped tube) |
+| twig | 11,270 | 22,120 | 105 | 26 verts |
+| fine | 14,308 | 27,440 | 294 | 26 verts |
+
+Every primary component spans metres: 5.47 x 1.56 x 2.46, 1.07 x 5.53 x 2.55, 4.52 x 3.46 x 2.52,
+5.42 x 1.45 x 2.61, 0.95 x 5.46 x 2.72, 4.80 x 2.79 x 2.67, 4.19 x 1.80 x 3.55, and seven root arms at
+z -0.95 to 0.34 with extents of 1.2 to 1.9 m. There is no centimetre-scale component anywhere in the trunk
+region, so the six specks the renderer reported are not in the stem, the collars or the primaries as separate
+mesh pieces.
+
+## The crown's empty lower elevation bands, and the first fix
+
+Tip grid before the fix (azimuth rows of 60 degrees against elevation columns 0-22, 22-45, 45-67, 67-90):
+
+| azimuth | 0-22 | 22-45 | 45-67 | 67-90 |
+|---|---|---|---|---|
+| -180 | 0.000 | 0.000 | 0.055 | 0.080 |
+| -120 | 0.000 | 0.000 | 0.032 | 0.097 |
+| -60 | 0.000 | 0.000 | 0.070 | 0.162 |
+| 0 | 0.000 | 0.000 | 0.113 | 0.093 |
+| +60 | 0.000 | 0.000 | 0.098 | 0.045 |
+| +120 | 0.000 | 0.000 | 0.089 | 0.066 |
+
+No tip sits below 45 degrees of elevation in any azimuth: that is the flat underside and the missing lower lobe
+in one table. The declared biases were the cause - up 0.10 against out 0.07 pulls every tip up.
+
+At up 0.04 and out 0.12 the bands begin to fill: the 22-45 band is no longer empty in three of six rows
+(0.004, 0.013, 0.018), but the 0-22 band is still empty everywhere and the crown has traded its flat underside
+for long horizontal limbs (p37). The lower sockets still cannot reach downward, so socket elevation is the next
+lever rather than the bias.
+
+## The right measure: elevation from the socket, and vertical mass by height
+
+Elevation measured from the TRUNK BASE cannot fall below 22 degrees for any tree-shaped crown: a tip 4 m out
+and 8 m up reads asin(8/8.94) = 63.5 degrees, and a tip would have to sit 2.5 times further out than it is high
+to read 22. So the empty 0-22 band was the coordinate, not the crown. Lowering the socket elevations from 34-44
+to 18-38 changed nothing in that band, which confirms it.
+
+The two measures that do describe the crown, at up 0.10 / out 0.07:
+
+- tip elevation measured from each tip's own socket: p10 -2 deg, median 22 deg, p90 57 deg. Tips do run below
+  horizontal; the crown is not flat underneath.
+- vertical mass of branch length by height (m): 4:0.003 5:0.011 6:0.042 7:0.106 8:0.155 9:0.163 10:0.155
+  11:0.151 12:0.123 13:0.090. The mass peaks at 9 m, which is the stem top, and falls away above and below.
+
+So the crown sits from 4 m to 13 m on a 9.6 m stem, with its mass centred on the stem's top. The flat underside
+in the picture is the crown's lower surface seen in silhouette, not an absence of downward branches.
+
+## Slab profile, azimuth table, collar rule, and the up-bias as a rate
+
+SLAB PROFILE of branch length by height (m), tips mode, up 0.10 / out 0.07:
+4:0.003 5:0.011 6:0.042 7:0.106 8:0.155 9:0.163 10:0.155 11:0.151 12:0.123 13:0.090. The crown sits from
+4 m to 13 m on a 9.6 m stem and the mass peaks at the stem top. No sharp cutoff at the top, so the crown is not
+flat-topped in the slab sense.
+
+AZIMUTH of tip length, 30 degree bins: 0.069 0.056 0.067 0.060 0.109 0.135 0.105 0.092 0.074 0.064 0.075 0.095.
+Twelve bins between 0.056 and 0.135 with no opposite pair carrying the mass, so the tree is NOT a fan; the
++x share of 0.574 against 0.426 is the residual of the attraction-modifier era and is close to uniform.
+
+COLLAR RULE: a collar now requires a departing lateral (`self.lateral[node]`). The count did not change - 13
+collars at 13 lateral departures - so the beads in the picture are not collars at non-departing junctions. They
+are the collar swells themselves (h_rel 3.5, fillet 0.75) or the radius profile at the junctions, and that is
+the next thing to measure rather than assume.
+
+UP-BIAS AS A RATE: `up_bias_tip` and `bias_span` make the bias grow from the branch's base to its tip. At
+up 0.10 with tip 0.45 over a 6 m span, the tip elevation measured from its own socket moves from p10 -2,
+median 22, p90 57 to p10 -1, median 27, p90 61, and the top slabs fill slightly (12:0.123 to 0.131, 13:0.090 to
+0.098). A real effect and a small one at this scale, so the span or the crown's path length is the next lever.
+
+## The beads: the taper is clean, and the first swell measure was contaminated
+
+STEM RADIUS ALONG ITS OWN PATH, 74 nodes, 10.49 m of arc, sampled by height: 0.682 at z 0.6, 0.659 at 1.0, 0.631
+at 1.4, 0.606 at 2.0, 0.565 at 2.9, 0.522 at 4.0, 0.488 at 5.0, 0.455 at 6.0, 0.423 at 6.9, 0.393 at 8.0, 0.364
+at 8.9, 0.348 at 9.5. LOCAL MAXIMA: 0. A monotonic taper has none, and this one has none, so the beads are not
+radius steps between branches.
+
+THE SWELL MEASURE WAS CONTAMINATED. Each collar component's maximum radius from the trunk axis, compared with the
+stem radius at that height: 13%, 13%, 5%, 13%, 23%, 11% on the six stem collars and 9-10% on the seven root
+collars. But the same measurement at fillet 0.5 and h_rel 1.4 - a much smaller blend - returns the IDENTICAL
+percentages (13 13 5 13 23 11 9 9 10 9 9 9 9), which proves the metric is measuring the departing branch's tube
+rather than the swelling. A collar component spans both tubes by construction, so its max radius from the axis is
+the branch's reach, not the bead.
+
+The bead has to be measured on the surface instead: the radial distance of the stem mesh from the ideal monotone
+taper at each height, and its local maxima. That is the next measurement.
+
+## Up-bias tip value: curvature shows at the tip, not the median
+
+| up_bias_tip | tip elevation from its own socket (p10 / median / p90) | top slab (13 m) |
+|---|---|---|
+| 0.10 (constant) | -2 / 22 / 57 | 0.090 |
+| 0.45 | -1 / 27 / 61 | 0.098 |
+| 0.80 | -1 / 30 / 63 | 0.102 |
+
+The median moves 8 degrees and the p90 moves 6 across that range while the top slab fills from 0.090 to 0.102, so
+the rate bends the tips rather than the whole limb, which is the signature of curvature rather than angle.
+
+## The collar is a radius bump in the parent, not a solid (p39, p40)
+
+CONTROL FIRST. With the collar solids removed (COLLAR_SKIP=1) the trunk is one smooth column and the beads are
+gone (p39). The stem mesh's own radial deviation from its taper is within +/-0.013 m at every height (2 per cent
+of the stem radius) with no local maximum above 0.02 m. So the taper was never the fault and the collar solids
+were.
+
+THE CONSTRUCTION. `Network.bump_departures(h, w, min_ratio)` multiplies the PARENT's radius by
+1 + h*exp(-((s-s0)/w)^2) along its own arc length at each departure, where s0 is the departure's arc position,
+w is a width in parent radii and h is a stated height. The bump is the MAXIMUM of the departures' Gaussians and
+not their product, because overlapping departures near the base compounded when multiplied: 455 departures took
+the stem radius at 1 m from 0.68 to 1.32 m. A departure counts only when the child is at least `min_ratio`
+(0.25) of the parent's radius, so twig attachments do not thicken a limb.
+
+RESULT at h 0.12, w 1.8, min_ratio 0.25: 442 departures bumped, zero collar solids, and the stem radius by
+height 0.659 (1 m), 0.606 (2), 0.565 (3), 0.522 (4), 0.488 (5), 0.455 (6), 0.436 (7), 0.437 (8), 0.367 (9),
+0.348 (9.5) with exactly ONE local maximum, the deliberate bump at 8 m. The stem is now one surface from the
+ground to the crown with no junction in it (p40).
+
+## The base: a bulb with eight tentacles is not a flare with buttresses
+
+Measured on the stem mesh: the mean radius per 0.4 m slab minus the taper radius is -0.028 at -0.7 m, +0.007 at
+-0.3, +0.009 at 0.1, +0.006 at 0.5 and within +/-0.013 everywhere above, so the stem's own section is a clean
+taper from the ground up. What reads as a bulb is therefore the flare's own shape plus the seven root tubes that
+attach to it as separate branches, and the fix is the one the parent named: the radius must keep increasing
+smoothly to the ground as a flare, and the roots must be RIDGES on that flare rather than tubes attached to it.
+The test of success is the base's radius profile continuing to increase all the way down with no local maximum,
+and the roots showing as angular ridges in the cross-section rather than as tubes in the silhouette.
