@@ -370,6 +370,22 @@ def report(net):
         L.append(line)
         print('  ' + line)
     try:
+        law = B.LevelLaw()
+        for line in law.table(5):
+            print('  ' + line)
+            L.append(line)
+        chk = net.check_law(law, 5)
+        print('  LAW CHECK  level  branches  children(meas/law)  leader ratio(meas/law)  median ratio(meas/law)  spread')
+        L.append('LAW CHECK level branches children leader median spread')
+        for rw in chk:
+            line = ('  level %d  %5d   %5.2f/%.2f   %6.3f/%.2f   %6.3f/%.2f   %.3f-%.3f'
+                    % (rw['level'], rw['count'], rw['kids'], rw['kids_t'], rw['lead'], rw['lead_t'],
+                       rw['lat'], rw['lat_t'], rw['spread'][0], rw['spread'][1]))
+            print(line)
+            L.append(line.strip())
+    except Exception as e:
+        print('  law check failed: %r' % (e,))
+    try:
         rows = net.hierarchy(6)
         print('  HIERARCHY LAW  level  count  branch_ratio  radius_ratio  length_ratio  radius_m')
         L.append('HIERARCHY LAW  level count branch_ratio radius_ratio length_ratio radius_m')

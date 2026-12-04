@@ -155,3 +155,21 @@ the 86 deg leader socket did not continue the axis - there is no leader. The cro
 - the apical rule is missing from the level law: one child continues the parent axis at 0.7-0.9 of the parent
   radius, the rest are laterals at a much smaller ratio. Its absence is why level 1 spans two orders of
   magnitude in radius.
+
+## defect class: an inferred classification
+Placement is deciding topology and the level is being inferred from the result. The scene places sockets, the
+generator grows what it can from them, and then the depth number is read back as if it were a declared level.
+Same family as the silent default, the shadowed definition, the grid coincidence and the unclamped derived
+quantity: a value nobody declared, that something downstream trusted.
+
+## the 86 degree socket: it grew, and that is worse
+The leader socket is not suppressed by a direction limit. Branch 6 starts at z 5.48 and ends at z 7.59, so it
+climbs 2.11 m - over a path of 15.00 m in 33 nodes, which is a chain that wanders and doubles back. It tapers
+from 0.159 m to 0.0021 m, i.e. it dies in the crown. So the axis exists and is not a path to the top.
+
+## the pipe model does not taper an unbranched chain (measured)
+The seven root arms are 35 nodes, 4.4-4.6 m long, and every node is at 0.105 m: r_start 0.105, r_end 0.105.
+That is not a scaling accident. The pipe law sets a node's radius from what hangs on it, so a chain with one
+child per node has r_i = r_child at every node and the radius is constant. Taper appears only where laterals
+exist. Real trees taper along the axis whether or not they branch, so the level law needs an explicit axial
+taper term; the pipe model cannot supply it alone.

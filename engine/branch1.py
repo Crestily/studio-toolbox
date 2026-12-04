@@ -188,6 +188,45 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
 
 
 # ------------------------------------------------------------------------------------------ the graph
+class LevelLaw:
+    """The branching law, stated rather than implied: per level, how many children a parent leaves, and how the
+    children compare with the parent. One child continues the axis (the leader) at 0.7-0.9 of the parent's
+    radius and most of its length; the rest are laterals, much thinner and shorter. The first split is the
+    biggest and each level divides less than the one before it. That single apical term is what produces a
+    visible path from the ground to the top of the crown, and with it the taper and the hierarchy arrive
+    together. Area conservation is checked, not assumed: leader^2 + laterals * lateral^2 should come to 1."""
+
+    def __init__(self, branch_ratio=(4, 3, 3, 2, 2), leader_radius=(0.80, 0.78, 0.76, 0.74, 0.72),
+                 lateral_radius=(0.42, 0.38, 0.34, 0.31, 0.28), lateral_length=(0.72, 0.68, 0.64, 0.60, 0.56),
+                 leader_length=(0.86, 0.84, 0.82, 0.80, 0.78)):
+        self.branch_ratio = list(branch_ratio)
+        self.leader_radius = list(leader_radius)
+        self.lateral_radius = list(lateral_radius)
+        self.lateral_length = list(lateral_length)
+        self.leader_length = list(leader_length)
+
+    def at(self, level):
+        i = min(level, len(self.branch_ratio) - 1)
+        return dict(branch_ratio=self.branch_ratio[i], leader_radius=self.leader_radius[i],
+                    lateral_radius=self.lateral_radius[i], lateral_length=self.lateral_length[i],
+                    leader_length=self.leader_length[i])
+
+    def area_residual(self, level):
+        """How far a level's radii are from conserving area: 1.0 conserves, <1 thins too fast, >1 thickens."""
+        t = self.at(level)
+        return float(t['leader_radius'] ** 2 + max(0, t['branch_ratio'] - 1) * t['lateral_radius'] ** 2)
+
+    def table(self, levels=5):
+        lines = []
+        for d in range(levels):
+            t = self.at(d)
+            lines.append('law level %d: %d children (1 leader + %d laterals), leader radius %.2f, lateral radius '
+                         '%.2f, lateral length %.2f, leader length %.2f, area %.2f'
+                         % (d, t['branch_ratio'], max(0, t['branch_ratio'] - 1), t['leader_radius'],
+                            t['lateral_radius'], t['lateral_length'], t['leader_length'], self.area_residual(d)))
+        return lines
+
+
 class Network:
     """A branching network: nodes, one parent per node, and everything derived from that.
 
@@ -602,6 +641,35 @@ class Network:
                 continue
             if len(F):
                 out.append((V, F, b))
+        return out
+
+    def check_law(self, law, levels=5):
+        """Measure the tree against a LevelLaw. Per level: children per parent against the law's count, the
+        thickest child's radius ratio against the law's leader, the median child's against its laterals, and
+        the spread of child radii at that level. A level whose spread spans an order of magnitude is a mixture
+        of two different things wearing one level number, which is the signature of placement deciding
+        topology instead of the law."""
+        nb = len(self.branches)
+        kids = np.zeros(nb, int)
+        for b in range(nb):
+            q = int(self.bparent[b])
+            if q >= 0:
+                kids[q] += 1
+        r0 = np.array([float(self.r[self.branches[b]['path'][0]]) for b in range(nb)])
+        out = []
+        for d in range(levels):
+            bs = [b for b in range(nb) if int(self.depth[b]) == d]
+            if not bs:
+                continue
+            ratios = np.array([r0[b] / max(1e-9, r0[int(self.bparent[b])]) for b in bs if int(self.bparent[b]) >= 0])
+            tgt = law.at(d)
+            out.append(dict(level=d, count=len(bs), kids=float(np.mean([kids[b] for b in bs])),
+                            kids_t=tgt['branch_ratio'],
+                            lead=float(ratios.max()) if len(ratios) else float('nan'),
+                            lead_t=tgt['leader_radius'],
+                            lat=float(np.median(ratios)) if len(ratios) else float('nan'),
+                            lat_t=tgt['lateral_radius'],
+                            spread=(float(ratios.min()), float(ratios.max())) if len(ratios) else (0, 0)))
         return out
 
     def hierarchy(self, levels=6):
