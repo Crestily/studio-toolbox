@@ -1207,7 +1207,8 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                           creases='scored' if not cr.get('refused') else 'REFUSED',
                           resolution_floor=rep['sheets']['verdict'],
                           self_intersection=rep['self_intersections']['verdict'],
-                          note=cr.get('verdict_note', '') or ('crease numbers are refused: ' + cr.get('reason', '')))
+                          note=(cr.get('verdict_note', '') if not cr.get('refused')
+                                else 'crease numbers are refused: ' + str(cr.get('reason', 'no reason given'))))
     if rep['verdict']['fold_backs'] == 'FAIL':
         fl.insert(0, 'FOLD-BACK: FAIL - the surface is inside out across %d edges in %d chains. Volume, normals and any downstream '
                      'boolean are wrong until they are gone; the crease numbers below are separate and not comparable to this.'

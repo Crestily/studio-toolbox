@@ -12,7 +12,7 @@ sys.path[:0] = [ROOT + '/core']
 import form1 as F, form2 as E, formcheck1 as K
 
 OUT = ROOT + '/renders/form1'
-H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.005
+H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0035   # the cell that resolves the 14 mm thin end; 0.006 folds on a cell artefact
 TURNS, R, PITCH = 1.75, 0.16, 0.10
 MARGIN = 1.5
 
@@ -41,6 +41,13 @@ axial = 2.0 * max(k.h for k in m.keys)
 print('pitch %.4f m vs section axial extent %.4f m: %s' % (PITCH, axial, 'OK' if PITCH > axial else 'OVERLAP'))
 if PITCH <= axial:
     raise SystemExit('REFUSED: the pitch is smaller than the section axial extent, so neighbouring turns intersect')
+# THE CELL PRECONDITION, stated before the mesh exists: the thinnest section must be resolved by the cell, or every fold and
+# crease number that follows is the cell's and not the shape's (measured: this build folds at h 0.006 and h 0.0045, clean at
+# h 0.0035). Refuse with both numbers rather than reporting a verdict the cell manufactured.
+thin = 2.0 * min(min(k.w for k in m.keys), min(k.h for k in m.keys))
+if H > thin / 2.5:
+    raise SystemExit('REFUSED: the thinnest section is %.1f mm and h = %.1f mm (cell %.1f mm) does not resolve it by 2.5x; '
+                     'build at h <= %.1f mm or thicken the section' % (1000 * thin, 1000 * H, 2500 * H, 1000 * thin / 2.5))
 if Rmin / reach < MARGIN:
     raise SystemExit('REFUSED: the helix turns tighter than %g x the outline reach; widen it or thin the section' % MARGIN)
 

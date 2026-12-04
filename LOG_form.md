@@ -363,3 +363,24 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   build is what settled it.
 - The lesson that belongs in the toolbox, and it is main's rule arriving from the fourth side: a fold count with no closest
   approach beside it said FAIL at two cells and PASS at a third. The count was never the verdict; the distance in cells was.
+
+## 15:9v - THE CONVERGENCE RULE (main, 15:9v): refine twice and watch the trend
+A real self-intersection converges to a NONZERO gap under refinement; a mesher artefact shrinks and then vanishes. One finer
+cell is not a convergence test. The three numbers that establish it on the helix build:
+    h 0.0060 -> fold FAIL, closest opposite-facing approach 1.56 mm = 0.27 cells
+    h 0.0045 -> fold FAIL, closest 0.83 mm = 0.19 cells
+    h 0.0035 -> fold PASS, no opposite-facing pair inside 3 cells, 0 self-intersections
+The gap shrank with the cell and then the fault disappeared, which is the artefact signature, not the shape signature. This is
+the rule from here on: any fold, crease or thinness verdict is quoted only after two refinements, with the closest approach at
+each cell.
+
+## 15:9u - helix rail sweep DELIVERED at the cell that resolves it
+scripts/form1_helix.py now defaults to h = 0.0035 (cell 8.75 mm) and REFUSES before building when the cell does not resolve
+the thinnest section by 2.5x, with both numbers in the message. That refusal is the shared precondition, stated once:
+"the thinnest section is 14.0 mm and h = 6.0 mm (cell 15.0 mm) does not resolve it by 2.5x; build at h <= 5.6 mm or thicken
+the section". A fixed minimum feature size was rejected as the form of the check: it would refuse a build that is fine at
+h 0.0035, so the number belongs to the cell and the section, not to the shape.
+Verdict at h 0.0035: fold-backs PASS, resolution floor PASS (no opposite-facing pair inside 3 cells), self-intersection PASS,
+creases 0 chains, closed, 41,892 verts, volume 0.00549 m3. Preconditions: curvature radius 0.1177 m against outline reach
+0.0474 m (ratio 2.48, required 1.50); pitch 0.100 m against section axial extent 0.068 m. Sections show one pinch at 53% of the
+axis (area 0.48 of the lower neighbouring peak) - a real waist in the sweep, reported, not a fault.
