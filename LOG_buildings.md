@@ -380,3 +380,38 @@ visible. It is a better picture of record for this feature than any render, beca
 
 **Still to do on the section:** the 0.60 m depth annotated as a dimension line. The notch is visible but nothing on the
 sheet states its depth yet.
+
+### twr pass 18 - the roof is a slab, the height audit, and the edge-length distribution
+
+**The roof deck is now a solid slab.** A fan disc is a sheet: 400 open boundary edges, not a solid, and it made the whole
+stone group non-manifold for volume and boolean work. The deck is now top fan, soffit fan and a rim wall between them,
+ROOF_T = 0.30 m thick, with the winding set from the signed volume. After the change, on the merged groups:
+
+    stone  closed True  manifold True  boundary 0  non-manifold 0  254 584 tris
+    slab   closed True  manifold True  boundary 0  non-manifold 0   19 200 tris
+    frame  closed True  manifold True  boundary 0  non-manifold 0  198 400 tris
+
+**The height audit, as asked.** u is not linear in z, because the rail is sampled by index through catmull with control
+points at u = 0, 0.35, 0.70, 1.00. Every placement made as z/H is therefore at the wrong height:
+
+    terrace nominal 30.0 m -> achieved 31.50 m  (+1.50)
+    terrace nominal 60.0 m -> achieved 63.21 m  (+3.21)
+    terrace nominal 90.0 m -> achieved 92.92 m  (+2.92)
+    terrace nominal 120.0 m -> achieved 120.00 m ( 0.00)
+
+So the terrace levels have been 1.5 to 3.2 m high all along, the floor bands with them, and the section plane at H/2 was
+2.9 m off. Withdrawn: every "z = 30/60/90 m" in my earlier reports means 31.5/63.2/92.9 m as built. The opening is the
+first placement to go through `u_at_z`. Everything else is next.
+
+**Edge lengths in stone0** (720 552 edges, the envelope with the opening):
+min 0.000462, p1 0.1075, p5 0.1495, p25 0.2813, median 0.4026, p75 0.453, p95 0.524, p99 1.452, max 21.90 m.
+Below 1 mm: 28 edges (0.004 per cent). Below 1 cm: 64. Below 5 cm: 98. Below 0.1 m: 2 708 (0.38 per cent).
+
+The sub-millimetre edges are the boolean's T-junction repair at the opening's rim - 28 of them, created by the subtract,
+not by the envelope. The envelope's own p1 is 0.1075 m. The 21.9 m maximum is a coarse fan edge on the roof deck. So the
+47 000:1 ratio is 28 rim edges against one roof fan, not a sliver-ridden surface.
+
+**Boolean memory on current main.** Peak RSS 1 446 MB, build plus cut 68.7 s, subtract itself about 2-3 s. That is
+unchanged from before the per-size-class broad phase, so either the fix is not on main yet or it does not help this case.
+The mesh is 89 per cent of edges under 0.5 m and 0.4 per cent under 0.1 m, which is the mixed-size trigger the boolean
+agent described.

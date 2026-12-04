@@ -88,6 +88,7 @@ def _interp(keys, u):
 
 TERRACE_PROJ = 1.2        # metres the field is queried out to; the plate itself sits within the setback
 PLATE_T = 0.60            # metres, plate thickness
+ROOF_T = 0.30            # metres, the roof deck's own thickness: a deck is a slab, not a sheet
 RIM_PLATE = 0.06         # metres, the cut on every corner of a terrace plate: the plate's inner top corner is the
                          # one that made a collar read as a disc lying on a shaft, and the rim is required by the builder
 RIM_THIN = 0.02          # metres, the cut on a 0.32 x 0.24 m floor band: half its height, so the band reads as a bead
@@ -212,11 +213,23 @@ if not SECTION_ONLY:
     _rn = rail1.loop_normals(_rt)
     _deck = _rt - _rn * SETBACK
     _roof_z = TERRACE_Z[-1] + PLATE_T * 0.5
-    _deck[:, 2] = _roof_z
-    _c = _deck.mean(0)
-    _V = np.vstack([_deck, _c[None, :]])
-    _F = np.asarray([(i, (i + 1) % len(_deck), len(_deck)) for i in range(len(_deck))], int)
-    add('stone', (_V, _F))                                                # roof deck, closed, level with the plate top
+    # A roof deck is a SLAB, not a sheet: a fan disc has 400 open boundary edges, is not a solid, and makes the whole
+    # stone group non-manifold for volume and boolean work. Top fan, soffit fan, and a rim wall between them.
+    _n = len(_deck)
+    _top = _deck.copy(); _top[:, 2] = _roof_z
+    _bot = _deck.copy(); _bot[:, 2] = _roof_z - ROOF_T
+    _ct, _cb = _top.mean(0), _bot.mean(0)
+    _V = np.vstack([_top, _ct[None, :], _bot, _cb[None, :]])
+    _F = []
+    for _i in range(_n):
+        _j = (_i + 1) % _n
+        _F += [(_i, _j, _n), (_n + 1 + _j, _n + 1 + _i, 2 * _n + 1),
+               (_i, _n + 1 + _i, _n + 1 + _j), (_i, _n + 1 + _j, _j)]
+    _F = np.asarray(_F, int)
+    _vol = np.einsum('ij,ij->i', _V[_F[:, 0]], np.cross(_V[_F[:, 1]], _V[_F[:, 2]])).sum() / 6.0
+    if _vol < 0.0:
+        _F = _F[:, ::-1]
+    add('stone', (_V, _F))                                                # roof deck: a closed slab with a soffit
     _shift = lambda a, dz: a + np.array([0.0, 0.0, dz])
     add('stone', rail1.ring_band(_shift(_rt, _roof_z - TERRACE_Z[-1]), width=0.9, height=1.6, rim=RIM_WIDE))   # parapet on the rim
     add('stone', rail1.ring_band(_shift(_loop(0.0), 1.2), width=1.4, height=2.4, rim=RIM_WIDE))                # plinth on the ground
@@ -351,6 +364,13 @@ def _report():
     _c2 = _lp[:, :2].mean(0)
     print('[plan] width across the flats %.2f m, across the corners %.2f m (from the loop centroid)'
           % (2 * radius(0.5), 2 * float(np.linalg.norm(_lp[_k, :2] - _c2))))
+    _aud = []
+    for _z in TERRACE_Z:
+        _u = _z / H
+        _got = float(_loop(_u, 24)[:, 2].mean())
+        _aud.append((_z, round(_got, 2), round(_got - _z, 2)))
+    print('[audit] terrace level: nominal z, achieved z at u=z/H, error (m):', _aud)
+    print('[audit] every placement must go through u_at_z(z); height/H is wrong because catmull samples the rail by index')
     print('[frame] twist deg by terrace height:', [(round(z, 1), rail1.frame_twist(_T, _N, _B, at=(z / H,))[0][1])
                                                    for z in TERRACE_Z])
     print('[mesh] verts=%d faces=%d' % (V.shape[0], F.shape[0]))
