@@ -23,3 +23,8 @@ A caller CAN get a concave-sided clipped-corner square: sweep_field shape= takes
 2. Declared minimum feature size (tells whether 3.5 mm resolves the 24 mm tube end).
 3. Leaves (fiber engine exam).
 Rules kept: no renders until Main says the box is quiet; second cell size before any peak is quoted.
+
+## p04 / p05: second cell size via slabbed meshing; symmetry measured
+core/slab1.py: mesh_extract_slabs = the whole-grid surface-nets mesh built in slabs (ownership by max vertex cell index, ghost pad 3, coarse-aligned), memory /2 to /3 (1008 -> 433 MB at 5 mm with 8 slabs, 3.5 mm 580 MB). Tested face for face (core/test_slab1.py). Test pitfall found: a field face exactly on a grid node (h 0.013, x=0.35) gives different signs of 0 vs 1e-17 on different grids, a 14 vertex mismatch that is not a slab bug. mass1.fillet_fuse(slabs=) uses it; capital.build(slabs=).
+p05 verdict: 3.5 mm all PASS with closest opposed pair 16.71 mm = 4.76 cells; 5 mm open mesh (11 boundary edges) + floor FAIL, closest 2.15 mm = 0.43 cell: the cell-dependent volute-underside fault. SWEEP_METRIC=2 changes nothing in the mesh. Symmetry: D4 to under one cell (max 2.74 mm at 3.54 mm cells), via scripts/symmetry_check.py. formcheck left-right max is sample-spacing noise (spacing 9.1 mm, max 17.6 mm).
+RULE ADOPTED (Main 3:27): a fold count is reported with the closest approach in metres AND cells; under about 1.5 cells the verdict does not survive a cell change. p02's 3.5 mm PASS was reported without it; p05 supplies it for the same geometry (4.76 cells).

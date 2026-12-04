@@ -38,7 +38,7 @@ def abacus_outline(m=100, sag=ABACUS_SAG, clip=ABACUS_CLIP, half=ABACUS_W / 2):
     pts = []; c = clip / half
     for k in range(4):
         a = np.pi / 2 * k; R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
-        t = np.linspace(-(1 - c), (1 - c), m // 4, endpoint=False)
+        t = np.linspace(-(1 - c), (1 - c), m // 4)          # both ends included: the side, and so the corner clip, is mirror symmetric (p04: endpoint=False shifted every side by half a step, 20 mm left-right deviation at both h)
         side = np.stack([np.ones_like(t) - sag / half * (1 - (t / (1 - c)) ** 2), t], 1)
         pts.append(side @ R.T)
     return np.vstack(pts)
@@ -101,15 +101,15 @@ def clearances():
             'reach_gap_to_corner_mm': float(1e3 * (ABACUS_W / 2 * 2 ** 0.5 - s_out.max())), 'eye_over_outer_diameter': float(2 * (V_R1 - V_TUBE1) / (2 * (V_R0 + V_TUBE0))), 'eye_clear_diameter_mm': float(1e3 * 2 * (V_R1 - V_TUBE1)), 'outer_diameter_mm': float(1e3 * 2 * (V_R0 + V_TUBE0)), 'top_of_tube_z_m': float((c[:, 2] + r).max()), 'abacus_underside_z_m': Z_ABACUS}
 
 
-def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025):
+def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1):
     fs = fields()
     radii = [0, fillet_bell_abacus, fillet_volute]
-    return mass1.fillet_fuse(fs, radii, h=h)
+    return mass1.fillet_fuse(fs, radii, h=h, slabs=slabs)
 
 
 if __name__ == '__main__':
     h = float(sys.argv[1]) if len(sys.argv) > 1 else 0.006
-    V, Fc = build(h=h)
+    V, Fc = build(h=h, slabs=int(os.environ.get("SLABS", "1")))
     out = sys.argv[2] if len(sys.argv) > 2 else '/tmp/capital_h%g.npz' % (h * 1e3)
     np.savez(out, V=V, F=Fc)
     print(out, len(V), len(Fc), V.min(0), V.max(0))

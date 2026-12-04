@@ -1,0 +1,7 @@
+median edge 3.536 mm, 495426 vertices
+mirror x     median 1.38 mm (0.39 cells)  p99 2.11 mm  max 2.74 mm (0.78 cells) at [-0.417, 0.209, 0.264]
+mirror y     median 1.38 mm (0.39 cells)  p99 2.11 mm  max 2.74 mm (0.78 cells) at [0.209, -0.417, 0.264]
+mirror x=y   median 0.00 mm (0.00 cells)  p99 0.00 mm  max 1.75 mm (0.49 cells) at [-0.522, 0.493, 0.786]
+mirror x=-y  median 1.57 mm (0.44 cells)  p99 2.23 mm  max 2.68 mm (0.76 cells) at [0.417, 0.424, 0.708]
+rot 90       median 1.38 mm (0.39 cells)  p99 2.11 mm  max 2.74 mm (0.78 cells) at [0.209, -0.417, 0.264]
+rot 180      median 1.57 mm (0.44 cells)  p99 2.23 mm  max 2.68 mm (0.76 cells) at [0.417, 0.424, 0.708]
