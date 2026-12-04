@@ -1379,3 +1379,68 @@ fine 77.6, layout 72.6). So the score is flat and the defects are gone; both fac
 Trade-off worth naming: closing the hole turned the front into one continuous stepped mass, which costs the
 two-tower read the reference has. Next step is a connection that is narrow in plan but deep in y, so the front
 stays open while nothing shows through.
+
+## pass 11 (12:43 PST): wider secondary tower kept, scored 66.6 direct
+Rebuilt the variant I had wrongly reverted. The scoring confusion was mine: I had been scoring side-by-side composites,
+whose gutter shifts the panel split, which reads about 13 points low. Scored direct with --ref/--ours, the committed
+pass 10 scene is 64.4 on _b27_three4.png, and this pass is 66.6 on _b34_three4.png under score1 v1.1 #036565d0.
+Secondary tower is wider and taller (four volumes, 13 m half-width at the base, crown at 158), its projected box and
+both bridges moved out with it, the base bar and colonnade extended to carry it.
+Crown core-removed test: with the solid core gone the crowns still read as solid light blocks with small triangular
+holes. So the cage members exist and are not hidden, they are too many and too thick for the cage's size and merge
+at render scale. That is a modelling fix (fewer bays, thinner members, open top), not a depth or group fix.
+
+## pass 12 (12:45 PST): all four gaps in one pass, scored 69.1 direct
+_b37_three4.png 69.1 (sil 57.6, edge 82.3, colour 50.4, fine 76.2, layout 84.5), score1 v1.1 #036565d0, up from 66.6.
+1. Depth: every volume is roughly twice as deep in y (13.5 m half-depth at the base), the podium is 44 m deep, and
+   five projected boxes hang off the towers, three of them away from the camera. The side elevation now steps instead
+   of standing as a sliver.
+2. Crowns as geometry: two bays, three tiers, 0.15 m members, 0.30 m perimeter beams, the dark core reduced to 0.42 of
+   the cage half-width so the cage reads open with the core visible inside it, and the top left open.
+3. Podium: the roof plate projects 28 m over a 44 m deep lobby and the colonnade stands 5 m clear of the glass.
+4. The gap between the towers: a central braced mass (diagrid, 28 m wide, z 20-56) with a finned volume above it joins
+   the podium to both towers, so the front elevation reads as one body instead of an H.
+
+### General lesson for every scene, not just buildings
+A lattice reads as a solid block when its members are thin and its gaps are near the render spacing: the splats fill
+the gaps. The diagnostic is to delete the solid core and re-render once. If the lattice still reads solid, the member
+count or member width is wrong for the scale, and the fix is fewer bays and thinner members, not moving the group.
+Applies to any cage, truss, railing, grating or open frame.
+
+## pass 12b: leaf-free massing view
+`MASSING=1 python3 scripts/mesh_scene.py scenes/bldg1.py out three4,front,side` renders the scene with the envelope
+stripped: facade() draws the bare mass and returns, while diagrids, trays, bridges, slabs and crowns stay. Use it to
+judge massing and structural relations without fins hiding them.
+
+## score1 v1.2 (12:46): handoff fixes + fixed reference masks
+Scorer id now "score1 v1.2 #b2dc9890". Panels and score.json carry the input file, how the split was made and the pixel
+boxes of both halves. Pair mode splits exactly at a detected glue gutter. Composites passed to --ref/--ours are refused.
+Photo references get a FIXED subject mask (scripts/make_mask.py, --ref-mask): a border-palette mask drifted 16%->43%->27%
+coverage on the tree photo from 1%-margin changes, so tree scores before v1.2 were partly an accident of the crop.
+WHAT COUNTS AS A REAL DELTA: a score change is real only if it (1) is measured with the same scorer id, (2) uses the same
+reference mask and the same crop boxes, and (3) survives a small mask and crop change (re-score with --margin 0.0 and
+0.01 and with the mask boundary moved; if the delta flips sign or shrinks under 1 point it is noise). A delta that only
+survives a scorer-id change is not a delta.
+
+## core41.sweep_field + core41.fuse: smooth union with a fillet radius (general)
+STATUS: the fuse tool is proven on the bike frame (rendered, looks right). The two examples below (tree, building) are UNRENDERED: they only prove the code runs and makes vertices. Look at a render before adopting any number from them.
+Use when parts read as separate pieces (tree trunk and branches, wall and roof, any joint).
+- sweep_field(ctrl, section, ds, up): same arguments as core41.sweep(), but returns a signed distance function f(P) (negative inside). Section is (w, h, n[, dx, dy]) per u. Flat ends. Carries .bmin/.bmax.
+- fuse(fields, k, h): polynomial smooth-min of the fields, fillet radius ~k metres where they meet, meshed at spacing h by core12.mesh_extract. k may be a list, one per field (the radius used when that field joins those before it, so k=0 for the first). Returns (verts, faces) like every core41 tool. Cost follows surface area; the frame of the bike (13 solids, 0.85 m, h=2 mm) takes about 10 s.
+- Any f(P) with .bmin/.bmax can go in, so a sphere or box SDF from another core file also works.
+- Choose k about the radius you want the fillet to read as (about the thickest joining part / 2 reads as moulded; 0 gives a hard crease). Choose h <= k/4 or the fillet turns blocky. A thin part (half-width below h) will break up: lower h.
+Worked example, not a bike: scenes/fuse_example.py. Tree: trunk with a root flare plus three branches in one fuse call (k 0.06, h 0.02), 15k verts. Building: four walls, a roof slab and a chimney as flat sweeps (exponent 8 gives near-square sections), k 0.05, h 0.04, 174k verts. Run `python3 scenes/fuse_example.py`. I checked that it builds and counts verts; I have not rendered those two, so look at them before relying on the proportions.
+Limits: the distance is exact on the surface and approximate away from it, so fillets are slightly uneven around very flat sections; ends are flat (overlap parts instead of relying on end caps); sections cannot twist back on themselves.
+
+## score1 v1.3 (12:48): fixed reference masks are the default
+docs/refmasks/ holds an eye-checked subject mask per photo reference (tree_ref, bike_ref, building_ref, each with a
+.preview.png) plus index.json. score.py recognises the reference by image CONTENT (16x16 thumbnail match), not filename,
+so it works on pairs, raw refs and any crop/margin. A reference with no mask prints a red warning that it is on the
+unstable path. Add one: python scripts/make_mask.py REF.png --box x0,y0,x1,y1 --seed x,y ... --tol 12 --close 3 --out
+docs/refmasks/NAME.png --register NAME (then look at the preview). Mask name+hash is on every panel and in history; a
+delta across a different mask is refused. Stability check (same scorer, margin 0 / .01 / .02): tree pass 22 = 58.8/58.9/58.5,
+pass 20 = 54.5/54.5/54.4. Bike 72.3/71.4/76.2 swings because our bike render touches the left image edge, so a margin cuts
+the wheel: re-render with the subject inside the frame, do not trust deltas under 3 points on it until then.
+
+## bike: closed, what is still wrong (honest record, 12:53)
+Accepted by the user as good enough; no more passes. Known wrong: the tyres read flat (plain torus, no sidewall, tread or bead, same dark grey as the rim so the wheel looks like one band); seat tube/saddle sit about 5 to 8 px of a 384 px panel off the reference and the top tube was never matched to its overlay (silhouette IoU 0.67, top-centre region 0.01); hoods and levers are blobs; cassette cogs have no spiders or ramps, derailleur and calipers are simple forms; no logos, relief or carbon weave; tubes are straight sections, not the reference's moulded shell. Scores: clay _bike17_side.png 74.1, render2 _r2c_new.png 72.9 and _r2d_new.png 71.6 (all score1 v1.3 #1e410d70, raw renders vs bike_ref.png). The black render did not raise the colour score: palette overlap fell from 0.46 to 0.33 when the bike went dark (the reference carbon reads mid grey, so darker albedo moved away from it, 0.085 albedo scored worse than 0.045 on colour 44 vs 52). The render2 scene (scenes/race_bike_r2.py) works around a shade1 bug: render() paints every pixel the splats miss with the albedo of vertex 0, so the bg= argument is never used; the scene feeds vertex 0 a far-away point carrying the backdrop tone. The reference photo itself touches its left edge, so the scorer's framing warning cannot be cleared from our side.
