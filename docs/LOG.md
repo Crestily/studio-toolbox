@@ -1287,3 +1287,5 @@ sign and size matter. Trunk 2.7 m, radius 0.8 to 0.56; 7 knot stubs on the trunk
 four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the horizon, leaves still dotty, plates and knots subtle.
 
 ## Pass 8 (11:57 PST): buttressed base (10 wider roots), ground brightened with a cap and shadows limited to 9 m. Gaps as in pass 7: leaves dotty, ground flat.
+
+## Pass 9 (12:01 PST): tree shape only. Ground, sky and shadows removed from the tree scene (user rule: build only the tree's shape; tools stay in core28 but unused). core28.fill_clumps gathers leaf clusters into flattened clumps on thin members. Gaps: skeleton too sparse in the crown (few fine members), clumps too few and separated, limb joints kinked.

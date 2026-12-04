@@ -153,3 +153,27 @@ def depth_rule(env, dark=0.55, power=1.0):
         q = np.clip(_q(V[idx], env), 0, 1) ** power
         C[idx] = C[idx] * (dark + (1 - dark) * q)[:, None]; return C
     return fn
+
+
+def fill_clumps(segs, env, clumps=420, per=34, radius=0.55, flat=0.6, thin=0.06, seed=0.0, shell=0.5, up=0.25):
+    """Elements gathered into separate clumps on the thin ends of a skeleton, so the mass reads as layered balls
+    with gaps between them. Clump centres sit on members thinner than `thin` (ends and middles) inside `env`;
+    each clump is a flattened shell (`flat` squashes it vertically) of `per` elements aimed outward."""
+    rng = np.random.default_rng(int(abs(seed) * 977 + 17))
+    cand = []
+    for a, b, ra, rb, lv in segs:
+        if float(ra) <= thin:
+            a = np.asarray(a, float); b = np.asarray(b, float)
+            cand += [b, a + (b - a) * 0.66, a + (b - a) * 0.33]
+    cand = np.array(cand)
+    cand = cand[_q(cand, env) < 1.05]
+    idx = rng.choice(len(cand), size=min(clumps, len(cand)), replace=len(cand) < clumps)
+    C = cand[idx] + rng.normal(0, radius * 0.25, (len(idx), 3))
+    R = radius * rng.uniform(0.7, 1.3, len(idx))
+    u = rng.normal(0, 1, (len(idx), per, 3)); u /= np.maximum(np.linalg.norm(u, axis=2, keepdims=True), 1e-9)
+    r = R[:, None] * (1.0 - shell * rng.random((len(idx), per))) ** 1.0
+    sq = np.array([1.0, 1.0, flat])
+    P = C[:, None, :] + u * r[..., None] * sq
+    A = u * np.array([1.0, 1.0, 1.0]) + np.array([0, 0, up])
+    A /= np.maximum(np.linalg.norm(A, axis=2, keepdims=True), 1e-9)
+    return P.reshape(-1, 3), A.reshape(-1, 3)
