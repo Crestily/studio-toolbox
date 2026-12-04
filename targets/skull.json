@@ -57,18 +57,18 @@
  "blend": [
   {
    "note": "cranium: one ball for the skull above the brow",
-   "k": 0.02,
+   "k": 0.024,
    "part": {
     "kind": "ball",
     "at": [
      -0.004,
      0.0,
-     0.205
+     0.192
     ],
     "size": [
-     0.092,
-     0.086,
-     0.072
+     0.09,
+     0.085,
+     0.07
     ]
    }
   },
@@ -92,15 +92,42 @@
      0.02,
      0.02
     ],
-    "r0": 0.018,
-    "r1": 0.011,
+    "r0": 0.015,
+    "r1": 0.008,
     "mirror": true
+   }
+  },
+  {
+   "note": "nasal ridge: the nose as part of the mass, a wedge from the brow down to the tip",
+   "k": 0.01,
+   "part": {
+    "kind": "capsule",
+    "at": [
+     -0.088,
+     0.0,
+     0.14
+    ],
+    "to": [
+     -0.012,
+     0.0,
+     -0.052
+    ],
+    "size": [
+     0.009,
+     0.009,
+     0.009
+    ],
+    "r0": 0.008,
+    "r1": 0.012
    }
   }
  ],
  "facets": [
   {
    "target": "targets/anime_brow_step.json"
+  },
+  {
+   "target": "targets/face_carve.json"
   }
  ],
  "measure": [
@@ -143,6 +170,42 @@
    "name": "height",
    "kind": "height",
    "want": 0.262
+  },
+  {
+   "name": "nose_tip",
+   "kind": "at",
+   "centre": [
+    -0.105,
+    0.0,
+    0.086
+   ],
+   "radius": 0.025,
+   "axis": "x",
+   "side": -1
+  },
+  {
+   "name": "brow",
+   "kind": "at",
+   "centre": [
+    -0.098,
+    0.0,
+    0.145
+   ],
+   "radius": 0.018,
+   "axis": "x",
+   "side": -1
+  },
+  {
+   "name": "chin_front",
+   "kind": "at",
+   "centre": [
+    -0.03,
+    0.0,
+    0.012
+   ],
+   "radius": 0.012,
+   "axis": "x",
+   "side": -1
   }
  ]
 }

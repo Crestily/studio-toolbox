@@ -585,3 +585,17 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   the scene. Both are next.
 - The jaw horn was a kit bug: `part_solid` mirrored a capsule's `at` but not its `to`, so the mirrored
   copy pointed the wrong way. Fixed; the skull is symmetric now and the jaw wedges run to the chin.
+
+## 07:14 carve-first: the features go into the mass
+- `targets/face_carve.json` is a facets-only file: the nose sides as two 14 mm grooves, an under-nose
+  cut, a nostril at each wing, the eye sockets as almond dishes with a rim, the mouth line and the
+  mentolabial groove. `targets/anime_brow_step.json` carries the forehead step.
+- The mass needed a nose to carve around, so the skull now has a nasal ridge as part of the mass (a
+  wedge from the brow down to the tip), not a welded feature. Carving alone can only remove, so the
+  nose has to be in the mass and the grooves are what make it read.
+- Numbers: chin 85.5/68, jaw 130.5/126, cheek 183/182, temple 168/168, depth 189/192, height 261/262.
+- Profile: nose tip -0.1092, brow -0.098, so the nose now stands 11 mm in front of the brow. On the old
+  welded head the same probes read nose -0.081 against brow -0.094: 13 mm behind. The profile has a
+  nose now, and it is a measured change, not an impression.
+- Honest: the cranium overhangs the back of the skull, the chin comes to a point, the face is a wedge
+  in three-quarter, and there are no ears, hair or lids in this scene yet.

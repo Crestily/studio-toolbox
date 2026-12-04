@@ -1,0 +1,141 @@
+{
+ "name": "face_carve",
+ "note": "Features carved into a base mass instead of welded onto it: the face is cut back either side of the bridge so the nose is what remains, the nose is freed underneath, nostrils are cut, the eye sockets are dished, the mouth line and the mentolabial groove are cut. Facets only.",
+ "brush": [
+  {
+   "note": "nose sides: a deep groove down each side of the bridge, so the bridge is what remains",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.09,
+     0.01,
+     0.142
+    ],
+    [
+     -0.092,
+     0.014,
+     0.115
+    ],
+    [
+     -0.088,
+     0.02,
+     0.09
+    ]
+   ],
+   "width": 0.009,
+   "amount": 0.014,
+   "mirror": true
+  },
+  {
+   "note": "under the nose: a cut that frees the nose from the lip area",
+   "kind": "plane",
+   "normal": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "offset": -0.078,
+   "bevel": 0.004,
+   "gate": {
+    "at": [
+     -0.09,
+     0.0,
+     0.075
+    ],
+    "size": [
+     0.03,
+     0.026,
+     0.012
+    ]
+   }
+  },
+  {
+   "note": "nostrils: a cavity at each wing, opening down",
+   "kind": "cut",
+   "at": [
+    -0.088,
+    0.011,
+    0.081
+   ],
+   "size": [
+    0.005,
+    0.005,
+    0.004
+   ],
+   "amount": 0.004,
+   "mirror": true
+  },
+  {
+   "note": "eye socket: an almond dish, skin deep, with a rim",
+   "kind": "almond",
+   "at": [
+    -0.09,
+    0.052,
+    0.13
+   ],
+   "size": [
+    0.03,
+    0.018
+   ],
+   "axis": "x",
+   "amount": 0.014,
+   "up": 0.85,
+   "dn": 0.55,
+   "power": 2.0,
+   "rim": 0.004,
+   "rim_h": 0.002,
+   "band": 0.018,
+   "tilt": -5,
+   "mirror": true
+  },
+  {
+   "note": "mouth line: a groove where the lips meet",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.062,
+     -0.02,
+     0.049
+    ],
+    [
+     -0.066,
+     0.0,
+     0.05
+    ],
+    [
+     -0.062,
+     0.02,
+     0.049
+    ]
+   ],
+   "width": 0.004,
+   "amount": 0.003
+  },
+  {
+   "note": "mentolabial groove: the line between the lower lip and the chin",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.052,
+     -0.016,
+     0.036
+    ],
+    [
+     -0.056,
+     0.0,
+     0.037
+    ],
+    [
+     -0.052,
+     0.016,
+     0.036
+    ]
+   ],
+   "width": 0.006,
+   "amount": 0.0022
+  }
+ ]
+}

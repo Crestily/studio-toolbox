@@ -34,7 +34,8 @@ def BB(f, lo, hi, m=0.01):
     c = (lo + hi) / 2.0; r = float(np.linalg.norm(hi - c)) + m
     return lambda P: np.maximum(f(P), np.linalg.norm(P - c, axis=1) - r)
 objs = [Obj('form', BB(SDF, LO, HI), CLAY)]
-if STAGE != 'cube':
+SHOW_EYES = os.environ.get('EYES', '0') == '1'
+if STAGE != 'cube' and SHOW_EYES:
     objs += [Obj('hair', BB(HAIRSDF, HAIR['start']['lo'], HAIR['start']['hi']), CLAY),
              Obj('eye', BB(eyesdf, [-0.11, -0.09, 0.09], [-0.07, 0.09, 0.18]), CLAY)]
     for pt in []:
@@ -52,9 +53,7 @@ FIELD_NORMALS = True
 SPACING = {'form': 0.0016, 'hair': 0.0022, 'eye': 0.0010}
 COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97), 'ear': (0.84, 0.82, 0.78), 'neck': (0.83, 0.81, 0.77)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
-COLOR_RULES = [{'object': 'eye', 'kind': 'rings', 'axis': [-1.0, 0.0, 0.0], 'split': 1,
-                'rings': [[1.45, [0.13, 0.12, 0.19]], [3.2, [0.96, 0.95, 0.97]]],
-                'spot': [0.55, 0.10, [1.0, 1.0, 1.0]]}]
+COLOR_RULES = []
 HZ = 0.135
 VIEWS = dict(N.VIEWS)
 VIEWS['front'] = dict(pos=(-1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)
