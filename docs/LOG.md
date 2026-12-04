@@ -1019,3 +1019,12 @@ First pass was wrong: terraces 19 m wide against a 13.5 m mass (wedding cake), m
 radius outside the facade (wires). Second pass: terraces 15.2 x 12.6 m every 24 m, members 0.95 m at a
 radius that follows the facade. Better, still not right: the members read as hoops, the terraces as rings
 without railings, and the colonnade is nearly hidden by the podium.
+
+## 2026-12-04 10:21  bicycle detail: chain, cranks, pedals, tread
+Three objects added to the bicycle scene, general tools only:
+  chain   one closed `tube_path` round the chainring and the rear cog
+  cranks  two opposed arms, pedals, a five-arm spider to the chainring
+  tread   one small block scattered round each tyre, aimed out of the rim (56 per wheel)
+Real gain: the wheels read as spoked wheels with treaded tyres, and there is a drivetrain.
+Still wrong: the chain is a smooth tube, not links; the cranks read as a grey cross; the handlebar is too
+thin; the mudguards are barely there.
