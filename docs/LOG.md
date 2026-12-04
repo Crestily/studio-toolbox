@@ -1379,3 +1379,15 @@ score1 update (12:37): masks now learn the border palette (sky, grass, studio gr
 backgrounds work; masks are computed on the original image and carried through the crop. New: --cuts 0.34,0.67 picks
 panels of a 3-panel sheet (first = reference, second = ours). --pockets (off by default) also treats enclosed see-through
 holes as background. Tested on tree, building and bike pairs: tree 59, building 59, bike 78 (pass numbers at 12:37).
+
+## pass 8-10 (12:37 PST): massing width, finer rhythm, exoskeleton made visible
+Scored the pair with scripts/score.py: 49.0 -> 51.6 -> 52.5 -> 55.1.
+- The complex was too narrow (width/height 0.60 against the reference's 0.72) and stood on a small tray. The base
+  is now one continuous mass: a long glazed podium bar under the secondary tower joined to the lobby block, with
+  the colonnade running its whole length. The secondary tower gained a fourth volume and is taller and wider.
+- Fin pitch is finer everywhere (1.7-2.4 m) with thinner blades and spandrels, so the facade reads as vertical
+  fins over dark glass instead of horizontal banding.
+- The X-exoskeleton was invisible. Two causes, both real: the glazed backing sheet was drawn in the glass group,
+  which composites as a layer over the opaque pass, so it painted the braces out; and once the backing was opaque
+  it sat at 0.30 m inside the face, inside the braces' own depth, so it swallowed them in the depth test. The
+  backing is now an opaque dark wall 1.7 m behind the face and the braces stand clear in front of it.
