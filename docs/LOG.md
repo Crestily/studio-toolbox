@@ -799,3 +799,12 @@ meets the jaw corner.
 - It also looks worse in one way: the shading breaks into hard-edged patches. With one band edge at
   0.25 and a 10 mm bump on a 200 mm face, the slope crosses the threshold in blotches instead of
   grading, so the cheek reads as a stain rather than a plane. That is the renderer, not the shape.
+
+## Band structure: three edges is worse, heavy blur is clean but flat
+- Three band edges with a light blur turned the whole face into mottling: every small bump became a
+  patch. Clearly worse, backed out.
+- One band edge with the band normal field blurred hard (smooth 16) is clean, but the cheek plane no
+  longer reads at all: the blur removes the noise and the form together.
+- So the band field cannot carry a 10 mm plane on a 200 mm face. Either the form has to be bigger than
+  the blur, or the band field has to come from something smoother than the surface normal. That is the
+  next renderer job, and it is what stops the face reading as a face at this size.

@@ -76,8 +76,11 @@ COLOR_RULES = [
      'color': (0.21, 0.15, 0.16), 'proj_dir': (-1, 0, 0)},
 ]
 # toon: warm shadow bands on skin instead of the default cool ones, so the face does not go mauve
+# One band edge, and the normal field for the bands blurred hard: graded bands over a surface with
+# small bumps made every bump a patch (tried three edges, clearly worse). The bands follow the big
+# form only; the ink keeps its own barely-blurred field for the lip line and the lids.
 TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06),
-           'band_edges': (0.25,), 'smooth': 10.0, 'line_smooth': 0.9, 'outline': (2.5, 1.4),
+           'band_edges': (0.25,), 'smooth': 16.0, 'line_smooth': 0.9, 'outline': (2.5, 1.4),
            'normal_jump': 0.30}
 HZ = 0.135
 VIEWS = dict(N.VIEWS)
