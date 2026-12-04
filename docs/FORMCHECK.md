@@ -1,0 +1,35 @@
+# formcheck: the multi-view form validator
+
+One command, any mesh (`.npz` with V, F, or `.obj`):
+
+    python3 scripts/formcheck.py MESH --out DIR [--up 0,0,1] [--front 0,-1,0] [--axis auto|up|x,y,z] [--crease 20] [--against AFTER]
+
+`up` and `front` are the only facts about the object it is given (the object faces along +front). Code: `core/formcheck1.py`,
+tests: `python3 core/test_formcheck1.py` (analytic cases: sphere, torus, tube with waist, one-sided bump, crossing tubes against the
+original `dihedral_sharpest_concave`, a box).
+
+| Bare Form criterion | how it is reported |
+| --- | --- |
+| basic form without texture | `*_sheet.png`: clay only, no colour or material channel exists in the renderer |
+| front and side silhouette proportional | numbers: height, front width, side width, ratios, silhouette areas, width per height band |
+| three-quarter shows no deformity | `*_sheet.png` three-quarter cell, orthographic, same scale and light |
+| connections do not look cut | numbers: every concave crease chain above the threshold, angle and location; `*_creases.png` close-ups |
+| cross sections proportional | `*_sections.png` outlines at one scale with area printed; numbers: area progression, pinches, bulges, loop counts |
+| local edits do not corrupt neighbours | `--against AFTER`: `*_edit.png` before / after / difference in four views, for the eye |
+| left-right deviation | number: mirror distance between halves, max and percentiles, with the location of the max |
+
+## Reading the numbers (limits, measured)
+
+- Views are orthographic, share one scale (0.96 x cell / bounding diagonal), one camera-fixed light and one flat background.
+  Faint guide lines at bbox top, 25, 50, 75 percent and bottom are the same in every side view.
+- Crease angle is the signed dihedral of `core/test_fuse_join.py`. That function takes a junction mask for a KNOWN junction. A
+  universal tool has none, so every edge is measured, edges above the threshold are chained, chains under 4 edges are dropped
+  as dimpling noise and counted. A 180 degree chain is a fold-back (two faces on top of each other), often a sheet or a tube
+  thinner than the mesh edge. Open sheets have no outward side, so their crease sign is not reported.
+- Section area is a shoelace sum over the cut segments, oriented by face normals: holes subtract, no chaining needed. It is
+  exact only for closed outward components. With many overlapping components (an unfused tree) the area is a per-component sum
+  and says so. With under 90 percent of faces in closed components the progression is run on outline length and says so.
+- Pinch and bulge are judged only where the loop count is the same on both neighbours (branching is not a pinch).
+- Left-right deviation: the mirror plane is searched within 5 percent of the width around the bounding box centre for the best
+  fit, so a shape built off-centre is not punished for it. A shape that is asymmetric on purpose will report the asymmetry.
+- Section axis defaults to the PCA axis of the surface. It can be oblique (the horse). `--axis up` slices level.

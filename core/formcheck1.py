@@ -1,0 +1,721 @@
+"""formcheck1: multi-view form validator. The ruler for Bare Form Acceptance, not a deliverable that makes shapes.
+
+Takes any triangle mesh (V, F), never a scene or a subject, and returns numbers plus clay images. Nothing in this
+file knows what the object is. Orientation is two vectors the caller gives (up, front); everything else is measured.
+
+Criteria it answers (the user's six):
+  1 basic form without texture           IMAGE   clay contact sheet (no colour, no material, no texture channel exists)
+  2 front and side silhouette proportional NUMBER  widths, depth, height, per-band width ratio, silhouette areas
+  3 three-quarter view shows no deformity IMAGE   same sheet, orthographic three-quarter at the same scale
+  4 connections between masses not cut    NUMBER+IMAGE  concave junction creases (location, angle) + clay close-ups
+  5 cross sections proportional           NUMBER+IMAGE  section areas along the principal axis, outlines on one sheet
+  6 local edits do not corrupt neighbours IMAGE   compare() puts before and after side by side; the eye decides
+
+Also reported as numbers: largest left-right deviation between the two halves (mirror distance, with location).
+
+Conventions. World is whatever the mesh is in. `up` and `front` are unit vectors: the object faces along +front, a
+viewer in the front view sits at +front looking back. Viewer's right is up x front. All views are orthographic, share
+one scale (pixels per world unit) and one light fixed to the camera, over one flat background.
+
+Crease metric. The signed dihedral is the one in core/test_fuse_join.py (dihedral_sharpest_concave): per interior
+edge atan2(e . (n1 x n2), n1 . n2), e the shared edge as wound in face 1, negative = concave on an outward mesh.
+That function returns one scalar and takes a mask for a known junction; a universal tool has no known junction, so
+the same per-edge angle is returned here for every edge, then edges above the threshold are grouped into connected
+chains and short chains (noise from mesh dimpling) are dropped. test_formcheck1.py checks the per-edge angle
+against the original function by executing its source.
+"""
+import numpy as np
+from scipy import sparse
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+# ----------------------------------------------------------------------------------------------------- thresholds
+CREASE_DEG = 20.0        # concave dihedral above this is listed. Plain union of crossing tubes 54 deg, fillet ~8 deg (AUTHORING.md)
+CHAIN_MIN_EDGES = 4      # a crease chain shorter than this many edges is dimpling noise, counted but not listed
+LR_FLAG = 0.02           # left-right deviation above 2% of the bounding diagonal is flagged
+PINCH_FLAG = 0.80        # a local minimum in the section area below this fraction of the lower neighbouring peak
+BULGE_FLAG = 1.25        # a local maximum above this multiple of the higher neighbouring trough
+
+
+# ---------------------------------------------------------------------------------------------------- mesh hygiene
+def weld(V, F, tol):
+    """Merge vertices closer than tol (grid snap), drop degenerate faces and unused vertices."""
+    V = np.asarray(V, float)
+    F = np.asarray(F, np.int64)
+    q = np.round(V / tol).astype(np.int64)
+    _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
+    inv = inv.reshape(-1)
+    V2 = V[first]
+    F2 = inv[F]
+    ok = (F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])
+    F2 = F2[ok]
+    used = np.zeros(len(V2), bool)
+    used[F2.ravel()] = True
+    remap = -np.ones(len(V2), np.int64)
+    remap[used] = np.arange(used.sum())
+    return V2[used], remap[F2]
+
+
+def face_normals(V, F, unit=True):
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    if unit:
+        n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+    return n
+
+
+def components(F, nv):
+    """Face component id by shared vertices."""
+    A = sparse.coo_matrix((np.ones(F.size), (np.repeat(np.arange(len(F)), 3), F.ravel())), shape=(len(F), nv)).tocsr()
+    g = (A @ A.T)
+    n, lab = connected_components(g, directed=False)
+    return n, lab
+
+
+def edge_table(F):
+    """Undirected edge table: (edge key rows, count per edge, face-of-row, first/second rows of 2-face edges)."""
+    nv = int(F.max()) + 1
+    E = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    key = np.minimum(E[:, 0], E[:, 1]) * nv + np.maximum(E[:, 0], E[:, 1])
+    uk, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+    face_of = np.arange(len(E)) // 3
+    order = np.argsort(inv, kind='stable')
+    inv_s = inv[order]
+    slots2 = np.nonzero(cnt == 2)[0]
+    start = np.searchsorted(inv_s, slots2)
+    return dict(E=E, cnt=cnt, inv=inv, face_of=face_of, r1=order[start], r2=order[start + 1], nv=nv)
+
+
+class Mesh:
+    """Cleaned mesh with per-component orientation. closed[c] is True for a component whose every edge has two faces."""
+
+    def __init__(self, V, F, weld_tol=None):
+        V = np.asarray(V, float)
+        F = np.asarray(F, np.int64)
+        self.diag = float(np.linalg.norm(V.max(0) - V.min(0)))
+        tol = weld_tol if weld_tol is not None else 1e-5 * self.diag
+        V, F = weld(V, F, tol)
+        self.n_comp, lab = components(F, len(V))
+        self.edges = edge_table(F)
+        cnt = self.edges['cnt']
+        # a component is closed when none of its edges has fewer or more than 2 faces
+        bad_rows = np.nonzero(cnt[self.edges['inv']] != 2)[0]
+        bad_face = np.unique(self.edges['face_of'][bad_rows])
+        self.comp_closed = np.ones(self.n_comp, bool)
+        self.comp_closed[np.unique(lab[bad_face])] = False
+        # orient each closed component outward by signed volume
+        flip = np.zeros(len(F), bool)
+        tri = V[F]
+        vol_f = np.einsum('ij,ij->i', tri[:, 0], np.cross(tri[:, 1], tri[:, 2])) / 6.0
+        self.comp_volume = np.bincount(lab, weights=vol_f, minlength=self.n_comp)
+        for c in range(self.n_comp):
+            if self.comp_closed[c] and self.comp_volume[c] < 0:
+                flip |= (lab == c)
+        F = F.copy()
+        F[flip] = F[flip][:, [0, 2, 1]]
+        self.comp_volume = np.abs(self.comp_volume)
+        self.V, self.F, self.face_comp = V, F, lab
+        self.edges = edge_table(F)
+        self.n_boundary_edges = int((self.edges['cnt'] == 1).sum())
+        self.n_nonmanifold_edges = int((self.edges['cnt'] > 2).sum())
+        self.face_closed = self.comp_closed[lab]
+        self.bmin, self.bmax = V.min(0), V.max(0)
+        self.centre = 0.5 * (self.bmin + self.bmax)
+        a = 0.5 * np.linalg.norm(face_normals(V, F, unit=False), axis=1)
+        self.area = float(a.sum())
+        self.face_area = a
+        self.volume = float(self.comp_volume[self.comp_closed].sum())
+        el = np.linalg.norm(V[F[:, [0, 1, 2]]] - V[F[:, [1, 2, 0]]], axis=2).ravel()
+        self.edge_median = float(np.median(el))
+        self.all_closed = bool(self.comp_closed.all())
+
+
+def sample_surface(M, n, seed=0):
+    """Area-weighted uniform surface samples (points, face ids)."""
+    rng = np.random.default_rng(seed)
+    p = M.face_area / M.face_area.sum()
+    f = rng.choice(len(M.F), size=n, p=p)
+    u, v = rng.random(n), rng.random(n)
+    s = np.sqrt(u)
+    a, b, c = M.V[M.F[f, 0]], M.V[M.F[f, 1]], M.V[M.F[f, 2]]
+    P = (1 - s)[:, None] * a + (s * (1 - v))[:, None] * b + (s * v)[:, None] * c
+    return P, f
+
+
+# ------------------------------------------------------------------------------------------------------- frames
+def unit(v):
+    v = np.asarray(v, float)
+    return v / np.linalg.norm(v)
+
+
+def frame(up, front):
+    u = unit(up)
+    f = unit(np.asarray(front, float) - u * (np.asarray(front, float) @ u))
+    r = np.cross(u, f)
+    return u, f, r
+
+
+def camera(up, front, view):
+    """Camera basis (x_c right, y_c up, z_c toward the viewer) for a named orthographic view."""
+    u, f, r = frame(up, front)
+    ang = {'front': 0, 'left': 90, 'back': 180, 'right': 270}   # r = up x front is the viewer's right in the front view, so the object's LEFT
+    if view == 'top':
+        d, cu = u, -f
+    elif view == 'three_quarter':
+        az, el = np.radians(35.0), np.radians(20.0)
+        dh = np.cos(az) * f + np.sin(az) * r
+        d = np.cos(el) * dh + np.sin(el) * u
+        cu = u - (u @ d) * d
+        cu = unit(cu)
+    else:
+        a = np.radians(ang[view])
+        d = np.cos(a) * f + np.sin(a) * r
+        cu = u
+    d = unit(d)
+    cr = np.cross(cu, d)
+    return np.stack([cr, cu, d])          # rows: x_c, y_c, z_c
+
+
+# --------------------------------------------------------------------------------------------------- rasteriser
+BG = 0.94
+CLAY = 0.80
+LIGHT_KEY = unit([-0.45, 0.55, 0.70])      # in camera space: upper left, toward the viewer. Same in every view.
+LIGHT_FILL = unit([0.60, -0.20, 0.50])
+
+
+def rasterise(V, F, R, centre, scale, size, ss=2):
+    """Orthographic z-buffer. R rows are camera axes. scale = pixels per world unit at final size. Returns dict(mask,
+    zbuf, nrm) at size*ss. nrm is the camera-space face normal turned toward the viewer."""
+    S = size * ss
+    s = scale * ss
+    P = (V - centre) @ R.T
+    px = S / 2 + s * P[:, 0]
+    py = S / 2 - s * P[:, 1]
+    pz = P[:, 2]
+    tri_x, tri_y, tri_z = px[F], py[F], pz[F]
+    x0 = np.floor(tri_x.min(1)).astype(int)
+    y0 = np.floor(tri_y.min(1)).astype(int)
+    x1 = np.floor(tri_x.max(1)).astype(int)
+    y1 = np.floor(tri_y.max(1)).astype(int)
+    keep = (x1 >= 0) & (y1 >= 0) & (x0 < S) & (y0 < S)
+    wid = np.maximum(x1 - x0, y1 - y0) + 1
+    nrm_f = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    nrm_f = nrm_f / np.maximum(np.linalg.norm(nrm_f, axis=1, keepdims=True), 1e-30)
+    nrm_f = np.where((nrm_f[:, 2] < 0)[:, None], -nrm_f, nrm_f)
+    zbuf = np.full(S * S, -np.inf)
+    idbuf = np.full(S * S, -1, np.int64)
+    cls = np.ceil(np.log2(np.maximum(wid, 1))).astype(int)
+    for c in np.unique(cls[keep]):
+        sel = np.nonzero(keep & (cls == c))[0]
+        w = 1 << int(c)
+        per = max(1, int(3_000_000 // (w * w)))
+        gy, gx = np.meshgrid(np.arange(w), np.arange(w), indexing='ij')
+        gx, gy = gx.ravel(), gy.ravel()
+        for i in range(0, len(sel), per):
+            t = sel[i:i + per]
+            X = x0[t][:, None] + gx[None]
+            Y = y0[t][:, None] + gy[None]
+            cx, cy = X + 0.5, Y + 0.5
+            ax, ay = tri_x[t, 0][:, None], tri_y[t, 0][:, None]
+            bx, by = tri_x[t, 1][:, None], tri_y[t, 1][:, None]
+            qx, qy = tri_x[t, 2][:, None], tri_y[t, 2][:, None]
+            d = (by - qy) * (ax - qx) + (qx - bx) * (ay - qy)
+            ok_d = np.abs(d) > 1e-12
+            d = np.where(ok_d, d, 1.0)
+            l0 = ((by - qy) * (cx - qx) + (qx - bx) * (cy - qy)) / d
+            l1 = ((qy - ay) * (cx - qx) + (ax - qx) * (cy - qy)) / d
+            l2 = 1 - l0 - l1
+            e = -1e-7
+            ins = ok_d & (l0 >= e) & (l1 >= e) & (l2 >= e) & (X >= 0) & (X < S) & (Y >= 0) & (Y < S)
+            z = l0 * tri_z[t, 0][:, None] + l1 * tri_z[t, 1][:, None] + l2 * tri_z[t, 2][:, None]
+            ti, pi = np.nonzero(ins)
+            if not len(ti):
+                continue
+            pix = Y[ti, pi] * S + X[ti, pi]
+            zz = z[ti, pi]
+            o = np.lexsort((-zz, pix))          # per pixel, nearest (largest z) first
+            pix_o, z_o, t_o = pix[o], zz[o], t[ti[o]]
+            first = np.r_[True, pix_o[1:] != pix_o[:-1]]
+            pix_o, z_o, t_o = pix_o[first], z_o[first], t_o[first]
+            better = z_o > zbuf[pix_o]
+            zbuf[pix_o[better]] = z_o[better]
+            idbuf[pix_o[better]] = t_o[better]
+    mask = (idbuf >= 0).reshape(S, S)
+    nrm = np.zeros((S * S, 3))
+    hit = idbuf >= 0
+    nrm[hit] = nrm_f[idbuf[hit]]
+    return dict(mask=mask, zbuf=zbuf.reshape(S, S), nrm=nrm.reshape(S, S, 3), ss=ss, size=size, scale=scale)
+
+
+def shade(r):
+    """Clay: one grey, key plus fill plus a little sky. Returns float image (size, size) in 0..1, flat background."""
+    n = r['nrm']
+    k = np.clip(n @ LIGHT_KEY, 0, 1)
+    fl = np.clip(n @ LIGHT_FILL, 0, 1)
+    sky = 0.5 + 0.5 * n[..., 1]
+    v = CLAY * (0.28 + 0.62 * k + 0.14 * fl + 0.10 * sky)
+    img = np.where(r['mask'], np.clip(v, 0, 1), BG)
+    ss = r['ss']
+    if ss > 1:
+        S = img.shape[0] // ss
+        img = img.reshape(S, ss, S, ss).mean((1, 3))
+    return img
+
+
+# ---------------------------------------------------------------------------------------------------- silhouettes
+def silhouette_numbers(M, up, front, masks, scale, nbands=20):
+    """Front against side, from the SAME-scale masks. Widths in world units."""
+    u, f, r = frame(up, front)
+    P = M.V
+    H = float(np.ptp(P @ u))
+    Wf = float(np.ptp(P @ r))        # width seen in the front view
+    Ds = float(np.ptp(P @ f))        # width seen in the side view (depth)
+    out = dict(height=H, front_width=Wf, side_width=Ds,
+               front_w_over_h=Wf / H, side_w_over_h=Ds / H, front_over_side_width=Wf / max(Ds, 1e-30))
+    ss = masks['front']['ss']
+    s = masks['front']['scale'] * ss
+    area = {}
+    prof = {}
+    for v in ('front', 'right'):
+        m = masks[v]['mask']
+        area[v] = float(m.sum()) / s ** 2
+        rows = np.nonzero(m.any(1))[0]
+        r0, r1 = rows.min(), rows.max() + 1
+        edges = np.linspace(r0, r1, nbands + 1).astype(int)
+        span, solid = [], []
+        for b in range(nbands):
+            blk = m[edges[b]:edges[b + 1]]
+            cols = np.nonzero(blk.any(0))[0]
+            span.append(float(cols.max() - cols.min() + 1) / s if len(cols) else 0.0)
+            solid.append(float(blk.sum()) / max(blk.shape[0], 1) / s)
+        prof[v] = (span, solid)
+    out['front_silhouette_area'] = area['front']
+    out['side_silhouette_area'] = area['right']
+    out['area_ratio_front_over_side'] = area['front'] / max(area['right'], 1e-30)
+    out['band_span_front'] = prof['front'][0]
+    out['band_span_side'] = prof['right'][0]
+    out['band_ratio_front_over_side'] = [a / b if b > 0 else float('nan') for a, b in zip(prof['front'][0], prof['right'][0])]
+    out['band_solid_front'] = prof['front'][1]
+    out['band_solid_side'] = prof['right'][1]
+    out['bands_top_first'] = nbands
+    return out
+
+
+# -------------------------------------------------------------------------------------------------- cross sections
+def principal_axis(M, seed=0):
+    P, _ = sample_surface(M, 30000, seed)
+    P = P - P.mean(0)
+    w, v = np.linalg.eigh(np.cov(P.T))
+    a = v[:, -1]
+    k = np.argmax(np.abs(a))
+    return a * np.sign(a[k]), np.sqrt(np.maximum(w[::-1], 0))
+
+
+def plane_basis(a):
+    a = unit(a)
+    t = np.array([1.0, 0, 0]) if abs(a[0]) < 0.9 else np.array([0, 1.0, 0])
+    e1 = unit(np.cross(a, t))
+    e2 = np.cross(a, e1)
+    return e1, e2
+
+
+def section(M, a, t):
+    """Slice by the plane a . x = t. Returns segment endpoints (n,2,3), area of closed components, outline length,
+    loop count. Area is the shoelace sum over segments oriented by the face normal, so holes subtract and no chaining
+    is needed. It is exact only for closed outward components; open components add outline length but no area."""
+    V, F = M.V, M.F
+    d = V @ a - t
+    dd = d[F]
+    pos = dd > 0
+    cross = pos.any(1) & (~pos).any(1)
+    # a vertex exactly on the plane counts as below, so the cut is never degenerate
+    idx = np.nonzero(cross)[0]
+    if not len(idx):
+        return dict(seg=np.zeros((0, 2, 3)), area=0.0, length=0.0, loops=0, open_length=0.0)
+    Fi = F[idx]
+    dI = dd[idx]
+    pI = pos[idx]
+    lone_pos = pI.sum(1) == 1
+    # the lone vertex (on its own side) and the two others
+    lone = np.where(lone_pos, np.argmax(pI, 1), np.argmax(~pI, 1))
+    o1, o2 = (lone + 1) % 3, (lone + 2) % 3
+    r_ = np.arange(len(idx))
+    vl, v1, v2 = Fi[r_, lone], Fi[r_, o1], Fi[r_, o2]
+    dl, d1, d2 = dI[r_, lone], dI[r_, o1], dI[r_, o2]
+    t1 = dl / (dl - d1)
+    t2 = dl / (dl - d2)
+    p1 = V[vl] + (V[v1] - V[vl]) * t1[:, None]
+    p2 = V[vl] + (V[v2] - V[vl]) * t2[:, None]
+    n = face_normals(V, Fi)
+    T = np.cross(a[None], n)                 # travel direction for counter-clockwise seen from +a
+    flip = np.einsum('ij,ij->i', p2 - p1, T) < 0
+    pa = np.where(flip[:, None], p2, p1)
+    pb = np.where(flip[:, None], p1, p2)
+    seg = np.stack([pa, pb], 1)
+    closed = M.face_closed[idx]
+    ar = 0.5 * np.einsum('ij,j->i', np.cross(pa, pb), a)
+    length = np.linalg.norm(pb - pa, axis=1)
+    area = float(ar[closed].sum())
+    # loops: segments joined through the mesh edge they cut
+    nv = len(V)
+    ea = np.minimum(vl, v1) * nv + np.maximum(vl, v1)
+    eb = np.minimum(vl, v2) * nv + np.maximum(vl, v2)
+    ek, inv = np.unique(np.r_[ea, eb], return_inverse=True)
+    m = len(idx)
+    g = sparse.coo_matrix((np.ones(m), (inv[:m], inv[m:])), shape=(len(ek), len(ek)))
+    nl, _ = connected_components(g, directed=False)
+    return dict(seg=seg, area=area, length=float(length.sum()), loops=int(nl), open_length=float(length[~closed].sum()))
+
+
+def section_series(M, a, n=24, margin=0.03):
+    a = unit(a)
+    pr = M.V @ a
+    lo, hi = pr.min(), pr.max()
+    ts = np.linspace(lo + margin * (hi - lo), hi - margin * (hi - lo), n)
+    rows = []
+    for t in ts:
+        s = section(M, a, t)
+        s['t'] = float(t)
+        s['frac'] = float((t - lo) / (hi - lo))
+        rows.append(s)
+    return rows, lo, hi
+
+
+def area_progression(rows):
+    A = np.array([r['area'] for r in rows])
+    out = dict(areas=A.tolist(), fractions=[r['frac'] for r in rows], loops=[r['loops'] for r in rows])
+    ratio = A[1:] / np.maximum(A[:-1], 1e-6 * max(A.max(), 1e-30))
+    out['step_ratios'] = ratio.tolist()
+    if len(ratio):
+        j = int(np.argmax(ratio))
+        k = int(np.argmin(ratio))
+        out['largest_rise'] = dict(ratio=float(ratio[j]), at_fraction=float(0.5 * (rows[j]['frac'] + rows[j + 1]['frac'])))
+        out['largest_drop'] = dict(ratio=float(ratio[k]), at_fraction=float(0.5 * (rows[k]['frac'] + rows[k + 1]['frac'])))
+    # pinches and bulges: local extrema measured against the nearest peak/trough on each side
+    pinches, bulges = [], []
+    lp = out['loops']
+    for i in range(1, len(A) - 1):
+        if not (lp[i - 1] == lp[i] == lp[i + 1]):
+            continue            # the section topology changes here (a branch starts or ends): not judged as a pinch or bulge
+        if A[i] <= A[i - 1] and A[i] <= A[i + 1] and (A[i] < A[i - 1] or A[i] < A[i + 1]):
+            L = A[:i + 1].max()
+            R_ = A[i:].max()
+            ref = min(L, R_)
+            if ref > 0 and A[i] / ref < PINCH_FLAG:
+                pinches.append(dict(at_fraction=rows[i]['frac'], area=float(A[i]), ratio_to_lower_peak=float(A[i] / ref)))
+        if A[i] >= A[i - 1] and A[i] >= A[i + 1] and (A[i] > A[i - 1] or A[i] > A[i + 1]):
+            L = A[:i + 1].min()
+            R_ = A[i:].min()
+            ref = max(L, R_)
+            if ref > 0 and A[i] / ref > BULGE_FLAG and 0 < i < len(A) - 1:
+                bulges.append(dict(at_fraction=rows[i]['frac'], area=float(A[i]), ratio_to_higher_trough=float(A[i] / ref)))
+    out['pinches'] = pinches
+    out['bulges'] = bulges
+    out['max_over_min_area'] = float(A.max() / max(A[A > 0].min(), 1e-30)) if (A > 0).any() else float('nan')
+    return out
+
+
+# ---------------------------------------------------------------------------------------------- symmetry halves
+def left_right_deviation(M, up, front, n=60000, seed=1):
+    """Mirror the surface across the plane normal to the viewer's right axis. The plane offset is searched within +-5%
+    of the width around the bounding-box centre for the smallest median mirror distance (so a shape built off-centre
+    is not punished for it). Deviation = distance from each mirrored sample to the nearest original surface sample;
+    floor is the sample spacing. Returns max, p99, p95, mean, as fractions of the bounding diagonal, plus location."""
+    u, f, r = frame(up, front)
+    P, _ = sample_surface(M, n, seed)
+    tree = cKDTree(P)
+    pr = P @ r
+    c0 = 0.5 * (M.V @ r).min() + 0.5 * (M.V @ r).max()
+    ext = np.ptp(M.V @ r)
+    sub = P[::max(1, n // 12000)]
+    best = None
+    for dc in np.linspace(-0.05, 0.05, 21) * ext:
+        c = c0 + dc
+        Q = sub - 2 * ((sub @ r) - c)[:, None] * r[None]
+        d = tree.query(Q)[0]
+        m = np.median(d)
+        if best is None or m < best[0]:
+            best = (m, c)
+    c = best[1]
+    Q = P - 2 * ((P @ r) - c)[:, None] * r[None]
+    d = tree.query(Q)[0]
+    j = int(np.argmax(d))
+    spacing = float(np.sqrt(M.area / n))
+    D = M.diag
+    return dict(plane_offset_along_right=float(c), offset_from_bbox_centre=float(c - c0),
+                max=float(d.max()), p99=float(np.quantile(d, 0.99)), p95=float(np.quantile(d, 0.95)), mean=float(d.mean()),
+                max_frac_diag=float(d.max() / D), p99_frac_diag=float(np.quantile(d, 0.99) / D),
+                p95_frac_diag=float(np.quantile(d, 0.95) / D), mean_frac_diag=float(d.mean() / D),
+                sample_spacing=spacing, max_at=P[j].tolist(), max_side='left' if (P[j] @ r) > c else 'right')
+
+
+# ------------------------------------------------------------------------------------------------------- creases
+def edge_dihedrals(M):
+    """Signed dihedral per interior (two-face) edge, degrees, and edge midpoints. Same formula as
+    core/test_fuse_join.dihedral_sharpest_concave: atan2(e . (n1 x n2), n1 . n2), e the shared edge as wound in face 1.
+    Returns ang, mid, a, b (vertex ids of the edge), signed_ok (False on edges of open components: orientation of an
+    open sheet is arbitrary, so the sign there is not a concavity)."""
+    V, F, ed = M.V, M.F, M.edges
+    nn = face_normals(V, F)
+    r1, r2 = ed['r1'], ed['r2']
+    f1, f2 = ed['face_of'][r1], ed['face_of'][r2]
+    E = ed['E']
+    edir = V[E[r1, 1]] - V[E[r1, 0]]
+    edir = edir / np.maximum(np.linalg.norm(edir, axis=1, keepdims=True), 1e-30)
+    cross_n = np.cross(nn[f1], nn[f2])
+    ang = np.degrees(np.arctan2(np.einsum('ij,ij->i', cross_n, edir), np.einsum('ij,ij->i', nn[f1], nn[f2])))
+    mid = 0.5 * (V[E[r1, 0]] + V[E[r1, 1]])
+    return ang, mid, E[r1, 0], E[r1, 1], M.face_closed[f1] & M.face_closed[f2]
+
+
+def creases(M, thr=CREASE_DEG, min_edges=CHAIN_MIN_EDGES, junction_mask=None):
+    """Concave edge chains above thr. junction_mask(mid)->bool array optionally restricts edges by midpoint, as the
+    original metric does. Returns the list (largest angle first) and counts."""
+    ang, mid, a, b, sok = edge_dihedrals(M)
+    conc = -ang
+    sel = (conc > thr) & sok
+    if junction_mask is not None:
+        sel &= junction_mask(mid)
+    n_sel = int(sel.sum())
+    n_convex = int(((ang > thr) & sok).sum())
+    n_unsigned = int(((np.abs(ang) > thr) & ~sok).sum())
+    out = dict(threshold_deg=thr, n_edges=len(ang), n_concave_edges=n_sel, n_convex_edges_above=n_convex,
+               n_open_sheet_edges_above_unsigned=n_unsigned,
+               sharpest_concave=float(max(0.0, conc[sok].max())) if sok.any() else 0.0, chains=[], dropped_chains=0)
+    if not n_sel:
+        return out
+    ia, ib = a[sel], b[sel]
+    nv = len(M.V)
+    g = sparse.coo_matrix((np.ones(len(ia)), (ia, ib)), shape=(nv, nv))
+    nc, lab = connected_components(g, directed=False)
+    el = np.linalg.norm(M.V[ia] - M.V[ib], axis=1)
+    cl = lab[ia]
+    cnt = np.bincount(cl, minlength=nc)
+    chains = []
+    for c in np.nonzero(cnt)[0]:
+        e = np.nonzero(cl == c)[0]
+        if cnt[c] < min_edges:
+            out['dropped_chains'] += 1
+            continue
+        m = mid[sel][e]
+        angs = conc[sel][e]
+        j = int(np.argmax(angs))
+        chains.append(dict(edges=int(cnt[c]), length=float(el[e].sum()), max_deg=float(angs.max()), mean_deg=float(angs.mean()),
+                           at=m[j].tolist(), centroid=m.mean(0).tolist(), bbox_min=m.min(0).tolist(), bbox_max=m.max(0).tolist()))
+    chains.sort(key=lambda c: -c['max_deg'])
+    out['chains'] = chains
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- the sheets
+def _font(size):
+    from PIL import ImageFont
+    for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/dejavu/DejaVuSans.ttf'):
+        try:
+            return ImageFont.truetype(p, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+VIEW_ORDER = [('front', 'FRONT'), ('left', 'LEFT'), ('back', 'BACK'),
+              ('right', 'RIGHT'), ('top', 'TOP'), ('three_quarter', 'THREE-QUARTER')]
+
+
+def contact_sheet(M, up, front, cell=640, ss=2, title=''):
+    """Six orthographic clay views at one scale and one light on one flat background. Returns (PIL image, masks, scale)."""
+    from PIL import Image, ImageDraw
+    D = M.diag
+    scale = 0.96 * cell / D
+    u, f, r = frame(up, front)
+    ss_ = ss if len(M.F) < 1_500_000 else 1
+    masks, imgs = {}, {}
+    for v, _ in VIEW_ORDER:
+        R = camera(up, front, v)
+        rr = rasterise(M.V, M.F, R, M.centre, scale, cell, ss_)
+        masks[v] = rr
+        imgs[v] = shade(rr)
+    sheet = Image.new('L', (3 * cell, 2 * cell + 40), int(BG * 255))
+    d = ImageDraw.Draw(sheet)
+    ft = _font(15)
+    for i, (v, lab) in enumerate(VIEW_ORDER):
+        x, y = (i % 3) * cell, (i // 3) * cell + 40
+        im = (imgs[v] * 255).astype(np.uint8)
+        cellim = Image.fromarray(im)
+        cd = ImageDraw.Draw(cellim)
+        # faint height guides on the side views, identical in all of them: bbox top, bottom, quarter lines
+        if v in ('front', 'left', 'back', 'right'):
+            for q in (0, 0.25, 0.5, 0.75, 1.0):
+                z = M.bmin @ u + q * np.ptp(M.V @ u)
+                yy = cell / 2 - scale * (z - M.centre @ u)
+                cd.line([(0, yy), (cell, yy)], fill=int(0.84 * 255), width=1)
+        sheet.paste(cellim, (x, y))
+        d.rectangle([x, y, x + cell - 1, y + cell - 1], outline=int(0.72 * 255))
+        d.text((x + 8, y + 6), lab, fill=40, font=ft)
+    bar = 0.1 * D
+    bx0, by0 = 8, 14
+    d.text((8, 4), title or 'clay, orthographic, one scale, one light', fill=30, font=ft)
+    d.text((cell * 3 - 380, 4), 'scale bar 10%% of bbox diagonal = %.4g units; guides: bbox top, 25/50/75%%, bottom' % bar, fill=60, font=_font(12))
+    x1 = 3 * cell - 12
+    sheet_sb_y = 2 * cell + 30
+    d.line([(x1 - scale * bar, sheet_sb_y), (x1, sheet_sb_y)], fill=30, width=3)
+    return sheet, masks, scale
+
+
+def sections_sheet(M, rows, a, lo, hi, prog, path, title='', ncol=6):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    e1, e2 = plane_basis(a)
+    allpts = np.concatenate([r['seg'].reshape(-1, 3) for r in rows if len(r['seg'])])
+    cx = 0.5 * (allpts @ e1).min() + 0.5 * (allpts @ e1).max()
+    cy = 0.5 * (allpts @ e2).min() + 0.5 * (allpts @ e2).max()
+    half = 0.52 * max(np.ptp(allpts @ e1), np.ptp(allpts @ e2))
+    n = len(rows)
+    nrow = int(np.ceil(n / ncol))
+    fig = plt.figure(figsize=(2.6 * ncol, 2.9 * nrow + 3.2), dpi=100)
+    gs = fig.add_gridspec(nrow + 1, ncol, height_ratios=[2.9] * nrow + [3.0], hspace=0.28, wspace=0.05)
+    for i, r in enumerate(rows):
+        ax = fig.add_subplot(gs[i // ncol, i % ncol])
+        if len(r['seg']):
+            s2 = np.stack([r['seg'][:, :, :] @ e1 - cx, r['seg'][:, :, :] @ e2 - cy], -1)
+            ax.add_collection(LineCollection(s2, colors='k', linewidths=0.6))
+        ax.set_xlim(-half, half)
+        ax.set_ylim(-half, half)
+        ax.set_aspect('equal')
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_color('0.7')
+        extra = '' if not r['open_length'] else ' (open)'
+        ax.set_title('%.0f%%  A=%.4g  loops %d%s' % (100 * r['frac'], r['area'], r['loops'], extra), fontsize=8)
+    ax = fig.add_subplot(gs[nrow, :])
+    fr = np.array(prog['fractions']) * 100
+    ax.plot(fr, prog['areas'], 'ko-', ms=3)
+    for p in prog['pinches']:
+        ax.axvline(100 * p['at_fraction'], color='0.5', ls='--')
+        ax.text(100 * p['at_fraction'], ax.get_ylim()[1] * 0.9, 'pinch %.2f' % p['ratio_to_lower_peak'], fontsize=7, rotation=90, va='top')
+    ax.set_xlabel('position along axis (0 to 100% of extent)')
+    ax.set_ylabel('section ' + prog.get('metric', 'area'))
+    ax.set_ylim(bottom=0)
+    ax.grid(alpha=0.3)
+    ax.set_title('area progression  (axis %s)  all panels at one scale, panel width %.4g units' % (np.round(a, 3).tolist(), 2 * half), fontsize=9)
+    fig.suptitle(title or 'cross sections', fontsize=11, y=0.995)
+    fig.savefig(path, dpi=100, facecolor='white')
+    plt.close(fig)
+
+
+def crease_closeups(M, up, front, chains, path, k=6, cell=360, ss=2):
+    from PIL import Image, ImageDraw
+    if not chains:
+        return False
+    use = chains[:k]
+    D = M.diag
+    R = camera(up, front, 'three_quarter')
+    sheet = Image.new('L', (3 * cell, 2 * cell if len(use) > 3 else cell), int(BG * 255))
+    d = ImageDraw.Draw(sheet)
+    for i, c in enumerate(use):
+        ctr = np.array(c['at'])
+        win = max(0.05 * D, 14 * M.edge_median)
+        near = (np.linalg.norm(M.V - ctr, axis=1) < win * 1.8)
+        fm = near[M.F].any(1)
+        scale = 0.92 * cell / (2 * win)
+        rr = rasterise(M.V, M.F[fm], R, ctr, scale, cell, ss)
+        im = Image.fromarray((shade(rr) * 255).astype(np.uint8))
+        x, y = (i % 3) * cell, (i // 3) * cell
+        sheet.paste(im, (x, y))
+        d.rectangle([x, y, x + cell - 1, y + cell - 1], outline=int(0.72 * 255))
+        d.ellipse([x + cell / 2 - 4, y + cell / 2 - 4, x + cell / 2 + 4, y + cell / 2 + 4], outline=0)
+        d.text((x + 6, y + 4), '#%d  %.0f deg at (%.3g, %.3g, %.3g)  window %.3g' % (i + 1, c['max_deg'], *ctr, 2 * win), fill=30, font=_font(12))
+    sheet.save(path)
+    return True
+
+
+def compare(Ma, Mb, up, front, path, cell=480, ss=2):
+    """Local-edit check for the eye: BEFORE and AFTER in four views, same frame and scale, plus a grey difference row
+    (|clay_after - clay_before|, brighter = more changed). The eye decides whether neighbours were disturbed."""
+    from PIL import Image, ImageDraw
+    allV = np.concatenate([Ma.V, Mb.V])
+    centre = 0.5 * (allV.min(0) + allV.max(0))
+    D = float(np.linalg.norm(allV.max(0) - allV.min(0)))
+    scale = 0.96 * cell / D
+    views = ['front', 'right', 'top', 'three_quarter']
+    sheet = Image.new('L', (4 * cell, 3 * cell + 30), int(BG * 255))
+    d = ImageDraw.Draw(sheet)
+    for j, v in enumerate(views):
+        R = camera(up, front, v)
+        ia = shade(rasterise(Ma.V, Ma.F, R, centre, scale, cell, ss))
+        ib = shade(rasterise(Mb.V, Mb.F, R, centre, scale, cell, ss))
+        diff = np.clip(np.abs(ia - ib) * 4.0, 0, 1)
+        for i, im in enumerate((ia, ib, 1 - diff * 0.9)):
+            sheet.paste(Image.fromarray((im * 255).astype(np.uint8)), (j * cell, 30 + i * cell))
+        d.text((j * cell + 8, 8), v.upper(), fill=30, font=_font(14))
+    for i, lab in enumerate(('BEFORE', 'AFTER', 'DIFFERENCE')):
+        d.text((8, 30 + i * cell + 6), lab, fill=30, font=_font(14))
+    sheet.save(path)
+    # an aid, not the criterion: displacement of each side's surface from the other
+    Pa, _ = sample_surface(Ma, 30000, 2)
+    Pb, _ = sample_surface(Mb, 30000, 3)
+    da = cKDTree(Pb).query(Pa)[0]
+    db = cKDTree(Pa).query(Pb)[0]
+    return dict(before_to_after_max=float(da.max()), after_to_before_max=float(db.max()),
+                frac_surface_moved_over_0p5pct_diag=float((np.r_[da, db] > 0.005 * D).mean()))
+
+
+# ----------------------------------------------------------------------------------------------------------- run
+def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, crease_deg=CREASE_DEG, cell=640,
+            junction_mask=None, out_prefix=None, title=''):
+    """Full validation of one mesh. Writes <out_prefix>_sheet.png, _sections.png, _creases.png and returns the numbers."""
+    M = Mesh(V, F)
+    rep = dict(mesh=dict(vertices=len(M.V), faces=len(M.F), components=int(M.n_comp), closed=M.all_closed,
+                         boundary_edges=M.n_boundary_edges, nonmanifold_edges=M.n_nonmanifold_edges,
+                         volume=M.volume, area=M.area, bbox_min=M.bmin.tolist(), bbox_max=M.bmax.tolist(),
+                         diag=M.diag, median_edge=M.edge_median))
+    sheet, masks, scale = contact_sheet(M, up, front, cell=cell, title=title)
+    if out_prefix:
+        sheet.save(out_prefix + '_sheet.png')
+    rep['silhouette'] = silhouette_numbers(M, up, front, masks, scale)
+    if axis == 'auto':
+        a, sd = principal_axis(M)
+        rep['axis'] = dict(mode='principal (PCA of surface samples)', vector=a.tolist(), spread=sd.tolist())
+    elif axis == 'up':
+        a = unit(up)
+        rep['axis'] = dict(mode='up', vector=a.tolist())
+    else:
+        a = unit(axis)
+        rep['axis'] = dict(mode='given', vector=a.tolist())
+    rows, lo, hi = section_series(M, a, n_sections)
+    metric = 'area'
+    if M.face_closed.mean() < 0.9:
+        # fewer than 90% of faces sit in closed components: an area is not trustworthy, so the progression runs on outline length and says so
+        metric = 'outline length'
+        rows = [dict(r, area=r['length']) for r in rows]
+    prog = area_progression(rows)
+    prog['metric'] = metric
+    prog['closed_components'] = int(M.comp_closed.sum())
+    prog['overlap_note'] = ('%d closed components: area is the sum over components, so overlapping components count twice and a '
+                            'component with inconsistent winding can subtract' % int(M.comp_closed.sum())) if M.comp_closed.sum() > 1 else ''
+    prog['axis_extent'] = float(hi - lo)
+    prog['open_components_present'] = (not M.all_closed)
+    rep['sections'] = prog
+    if out_prefix:
+        sections_sheet(M, rows, a, lo, hi, prog, out_prefix + '_sections.png', title=title)
+    rep['left_right'] = left_right_deviation(M, up, front)
+    cr = creases(M, crease_deg, junction_mask=junction_mask)
+    rep['creases'] = cr
+    if out_prefix:
+        rep['creases']['closeup_sheet'] = bool(crease_closeups(M, up, front, cr['chains'], out_prefix + '_creases.png'))
+    fl = []
+    if not M.all_closed:
+        fl.append('mesh has open components: section areas count closed components only, crease sign is unreliable on open sheets')
+    if cr['chains']:
+        fl.append('%d concave crease chains above %.0f deg, sharpest %.1f deg' % (len(cr['chains']), crease_deg, cr['chains'][0]['max_deg']))
+    for p in prog['pinches']:
+        fl.append('section pinch at %.0f%% of axis, area %.2f of the lower neighbouring peak' % (100 * p['at_fraction'], p['ratio_to_lower_peak']))
+    for b in prog['bulges']:
+        fl.append('section bulge at %.0f%% of axis, area %.2f of the higher neighbouring trough' % (100 * b['at_fraction'], b['ratio_to_higher_trough']))
+    if rep['left_right']['max_frac_diag'] > LR_FLAG:
+        fl.append('left-right deviation max %.1f%% of diagonal at %s' % (100 * rep['left_right']['max_frac_diag'],
+                                                                     np.round(rep['left_right']['max_at'], 3).tolist()))
+    rep['flags'] = fl
+    return rep, M

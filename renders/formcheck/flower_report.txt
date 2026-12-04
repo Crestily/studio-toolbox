@@ -1,0 +1,102 @@
+FORM CHECK  flower
+mesh: 314114 verts, 628370 faces, 55 components, OPEN, boundary edges 0, non-manifold edges 158
+      bbox diag 4.559, volume 0.009847, surface area 34.7, median edge 0.0123
+
+2  SILHOUETTE, front against side (orthographic, same scale)
+   height 0.7604 | front width 3.222 (4.238 of height) | side width 3.134 (4.121 of height) | front/side width 1.028
+   silhouette area front 1.55  side 1.505  ratio 1.030
+   width by height band, top first (front span / side span / ratio):
+     band  1    0.7345     1.258    0.58
+     band  2     1.365     1.532    0.89
+     band  3     1.847     1.677    1.10
+     band  4     2.022     1.929    1.05
+     band  5     1.992     2.148    0.93
+     band  6     2.178     2.382    0.91
+     band  7     2.526     2.582    0.98
+     band  8     2.534      2.69    0.94
+     band  9     2.526     2.742    0.92
+     band 10     2.693     2.797    0.96
+     band 11     2.771      2.89    0.96
+     band 12     2.849     2.975    0.96
+     band 13     3.005     3.027    0.99
+     band 14     3.068     2.938    1.04
+     band 15     3.127      2.96    1.06
+     band 16     2.905     2.764    1.05
+     band 17     2.942     2.779    1.06
+     band 18     2.968     2.126    1.40
+     band 19     2.916     1.985    1.47
+     band 20     1.566     1.451    1.08
+
+5  CROSS SECTIONS along principal (PCA of surface samples) axis [0.944, -0.329, 0.009], 24 planes, extent 3.116
+   NOTE: open components present, areas count closed components only
+   NOTE: no closed component, so the column below is section OUTLINE LENGTH, not area
+   NOTE: 6 closed components: area is the sum over components, so overlapping components count twice and a component with inconsistent winding can subtract
+   pos%%   area        loops   step ratio
+      3       1.034     2   
+      7       2.817     3     2.72
+     11        3.99     3     1.42
+     15       6.115     6     1.53
+     19       8.628     7     1.41
+     23       11.16     9     1.29
+     28       9.517    11     0.85
+     32       9.584    11     1.01
+     36       11.17    14     1.17
+     40       10.98    11     0.98
+     44       14.45    16     1.32
+     48       17.91    24     1.24
+     52       16.47    19     0.92
+     56       15.08    18     0.92
+     60       12.78    12     0.85
+     64       16.01    12     1.25
+     68       12.32    11     0.77
+     72       11.11     9     0.90
+     77       10.04     8     0.90
+     81       7.587     6     0.76
+     85       5.192     4     0.68
+     89       3.531     3     0.68
+     93       2.102     2     0.60
+     97      0.9621     1     0.46
+   largest rise x2.72 at 5%; largest drop x0.46 at 95%; max/min area 18.6
+   pinches: none
+   bulges:  none
+
+   LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset -0.0644 from bbox centre)
+   max 0.3311 (7.26% of diag) at [1.628, 0.196, 0.197] on the left | p99 4.62% | p95 3.07% | mean 1.18% | sample spacing 0.024
+
+4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave > 20 deg)
+   942232 edges, 2780 concave above threshold, 4491 convex above threshold; sharpest concave 180.0 deg; 111 chains listed, 191 short chains dropped as noise
+   58369 edges above threshold on OPEN sheets, sign meaningless there, not listed
+   #1   180.0 deg max (mean 101.0)   118 edges  length 1.02  at (-0.476, -0.276, 0.026)
+   #2   180.0 deg max (mean  98.5)   147 edges  length 1.32  at (-0.476, -0.276, 0.027)
+   #3   180.0 deg max (mean 107.8)   101 edges  length 0.96  at (-0.196, 0.212, 0.039)
+   #4   180.0 deg max (mean 116.1)    73 edges  length 0.621  at (-0.196, 0.211, 0.039)
+   #5   180.0 deg max (mean  93.9)    97 edges  length 0.994  at (-0.022, 0.475, 0.031)
+   #6   180.0 deg max (mean 104.6)    48 edges  length 0.484  at (-0.022, 0.475, 0.031)
+   #7   180.0 deg max (mean  93.3)    42 edges  length 0.399  at (-0.021, 0.475, 0.032)
+   #8   180.0 deg max (mean  87.3)    29 edges  length 0.256  at (0.033, -0.039, 0.049)
+   #9   180.0 deg max (mean  96.3)    39 edges  length 0.348  at (0.034, -0.039, 0.049)
+   #10  180.0 deg max (mean 126.2)    50 edges  length 0.42  at (0.033, -0.039, 0.049)
+   #11  180.0 deg max (mean  93.0)    55 edges  length 0.492  at (0.033, -0.040, 0.049)
+   #12  180.0 deg max (mean  92.7)    59 edges  length 0.568  at (0.188, -0.143, 0.042)
+   #13  180.0 deg max (mean  90.2)    21 edges  length 0.201  at (0.188, -0.143, 0.042)
+   #14  180.0 deg max (mean  85.1)    55 edges  length 0.545  at (0.188, -0.143, 0.042)
+   #15  180.0 deg max (mean  98.8)    17 edges  length 0.128  at (0.188, -0.143, 0.041)
+   #16  180.0 deg max (mean  99.4)     8 edges  length 0.0472  at (0.188, -0.143, 0.042)
+   #17  180.0 deg max (mean 106.8)    36 edges  length 0.312  at (0.344, -0.343, 0.030)
+   #18  180.0 deg max (mean  79.5)    56 edges  length 0.61  at (0.344, -0.343, 0.030)
+   #19  180.0 deg max (mean  78.5)    33 edges  length 0.317  at (0.345, -0.343, 0.030)
+   #20  180.0 deg max (mean 142.7)    27 edges  length 0.234  at (-0.022, 0.475, 0.031)
+   #21  180.0 deg max (mean 127.4)    24 edges  length 0.213  at (0.188, -0.143, 0.042)
+   #22  180.0 deg max (mean 147.7)    21 edges  length 0.181  at (-0.196, 0.211, 0.039)
+   #23  180.0 deg max (mean 107.2)    29 edges  length 0.269  at (0.345, -0.343, 0.030)
+   #24  180.0 deg max (mean  78.7)    46 edges  length 0.518  at (0.344, -0.343, 0.030)
+   #25  180.0 deg max (mean 110.1)     6 edges  length 0.0289  at (0.034, -0.040, 0.049)
+   ... 86 more in the json
+
+IMAGES FOR THE EYE: 1 basic form without texture, 3 three-quarter no deformity -> *_sheet.png; 4 masses not cut -> *_creases.png;
+                    6 local edits -> run with --against AFTER_MESH to get *_edit.png
+
+FLAGS
+  - mesh has open components: section areas count closed components only, crease sign is unreliable on open sheets
+  - 111 concave crease chains above 20 deg, sharpest 180.0 deg
+  - left-right deviation max 7.3% of diagonal at [1.628, 0.196, 0.197]

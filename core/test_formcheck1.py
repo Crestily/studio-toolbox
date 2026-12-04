@@ -1,0 +1,105 @@
+"""Tests for formcheck1 on shapes with known answers. Run: python3 core/test_formcheck1.py
+Each metric has one case where the right answer is known analytically or from the original function."""
+import ast, os, sys
+import numpy as np
+from skimage import measure
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+import formcheck1 as FC
+
+
+def mesh_of(f, lo, hi, h):
+    ax = [np.arange(lo[i], hi[i], h) for i in range(3)]
+    X, Y, Z = np.meshgrid(*ax, indexing='ij')
+    g = f(np.stack([X, Y, Z], -1))
+    v, fc, _, _ = measure.marching_cubes(g, 0.0, spacing=(h, h, h))
+    return v + np.array(lo), fc
+
+
+def ok(name, cond, info=''):
+    print(('PASS ' if cond else 'FAIL ') + name + ('  ' + info if info else ''))
+    assert cond, name
+
+
+# 1 sphere: section area pi (R^2 - t^2), no crease, symmetric
+R = 0.5
+V, F = mesh_of(lambda P: np.linalg.norm(P, axis=-1) - R, (-.6,) * 3, (.6,) * 3, 0.02)
+M = FC.Mesh(V, F)
+rows, lo, hi = FC.section_series(M, np.array([0, 0, 1.0]), 11)
+err = max(abs(r['area'] - np.pi * (R ** 2 - (r['t']) ** 2)) / (np.pi * R ** 2) for r in rows)
+ok('sphere section areas match pi(R^2-t^2)', err < 0.02, 'max error %.3f%% of the equator area' % (100 * err))
+cr = FC.creases(M)
+ok('sphere has no concave crease above 20 deg', cr['sharpest_concave'] < 20, 'sharpest %.1f' % cr['sharpest_concave'])
+lr = FC.left_right_deviation(M, (0, 0, 1), (0, -1, 0))
+ok('sphere left-right deviation is at sampling level', lr['max'] < 3 * lr['sample_spacing'], 'max %.4f spacing %.4f' % (lr['max'], lr['sample_spacing']))
+V2 = V.copy(); F2 = F[:, [0, 2, 1]]
+r2 = FC.section(FC.Mesh(V2, F2), np.array([0, 0, 1.0]), 0.0)
+ok('flipped winding gives the same area', abs(r2['area'] - np.pi * R ** 2) / (np.pi * R ** 2) < 0.02)
+
+# 2 torus: a plane through the axis cuts two discs; a plane at the equator cuts an annulus whose hole subtracts
+Rt, rt = 0.4, 0.12
+def torus(P):
+    q = np.hypot(P[..., 0], P[..., 1]) - Rt
+    return np.hypot(q, P[..., 2]) - rt
+V, F = mesh_of(torus, (-.6, -.6, -.2), (.6, .6, .2), 0.015)
+Mt = FC.Mesh(V, F)
+s = FC.section(Mt, np.array([0, 1.0, 0]), 0.0)
+ok('torus meridian section is two discs', abs(s['area'] - 2 * np.pi * rt ** 2) / (2 * np.pi * rt ** 2) < 0.03 and s['loops'] == 2, 'area %.5f loops %d' % (s['area'], s['loops']))
+s = FC.section(Mt, np.array([0, 0, 1.0]), 0.0)
+want = np.pi * ((Rt + rt) ** 2 - (Rt - rt) ** 2)
+ok('torus equator section is an annulus (hole subtracts)', abs(s['area'] - want) / want < 0.03 and s['loops'] == 2, 'area %.5f want %.5f' % (s['area'], want))
+
+# 3 per-edge dihedral equals the original function. Executes the source of dihedral_sharpest_concave from test_fuse_join.py
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test_fuse_join.py')).read()
+fn = [n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == 'dihedral_sharpest_concave'][0]
+ns = {'np': np}
+exec(compile(ast.Module([fn], []), 'test_fuse_join', 'exec'), ns)
+ref = ns['dihedral_sharpest_concave']
+r_, L_ = 0.05, 0.4
+def cyl(ax):
+    ax = np.asarray(ax, float)
+    def f(P):
+        u = P @ ax; w = P - np.outer(u, ax) if P.ndim == 2 else P - u[..., None] * ax
+        dr = np.linalg.norm(w, axis=-1) - r_; dz = np.abs(u) - L_ / 2
+        return np.minimum(np.maximum(dr, dz), 0) + np.hypot(np.maximum(dr, 0), np.maximum(dz, 0))
+    return f
+c1, c2 = cyl((1, 0, 0)), cyl((0, 0, 1))
+V, F = mesh_of(lambda P: np.minimum(c1(P), c2(P)), (-.3, -.1, -.3), (.3, .1, .3), 0.004)
+Mc = FC.Mesh(V, F)
+mask = lambda em: (np.hypot(em[:, 1], em[:, 2]) < r_ + 0.025) & (np.hypot(em[:, 0], em[:, 1]) < r_ + 0.025)
+a_ref = ref(Mc.V, Mc.F, em_mask=mask)
+cr = FC.creases(Mc, 20.0, junction_mask=mask)
+ok('junction-masked sharpest concave equals test_fuse_join', abs(cr['sharpest_concave'] - a_ref) < 1e-6, 'ref %.3f ours %.3f' % (a_ref, cr['sharpest_concave']))
+ok('plain union of crossing tubes is a real crease (>40 deg)', a_ref > 40)
+cr_all = FC.creases(Mc, 20.0)
+ok('unmasked list finds the junction chain at the crossing', cr_all['chains'] and np.hypot(*cr_all['chains'][0]['at'][1:3]) < 0.12 and cr_all['chains'][0]['max_deg'] >= a_ref - 1e-6)
+
+# 4 left-right deviation: sphere plus a bump on one side only
+def bumped(P):
+    s = np.linalg.norm(P, axis=-1) - R
+    b = np.linalg.norm(P - np.array([0.5, 0, 0]), axis=-1) - 0.12
+    return np.minimum(s, b)
+V, F = mesh_of(bumped, (-.7,) * 3, (.7,) * 3, 0.02)
+lr = FC.left_right_deviation(FC.Mesh(V, F), (0, 0, 1), (0, -1, 0))
+ok('one-sided bump shows as left-right deviation ~ 0.12 on the +x (object left) side', 0.05 < lr['max'] < 0.14 and lr['max_at'][0] > 0.3, 'max %.3f at %s' % (lr['max'], np.round(lr['max_at'], 2).tolist()))
+
+# 5 pinch: a tube with a waist
+def waist(P):
+    z = P[..., 2]
+    rad = 0.2 - 0.14 * np.exp(-((z - 0.0) / 0.12) ** 2)
+    return np.maximum(np.hypot(P[..., 0], P[..., 1]) - rad, np.abs(z) - 0.5)
+V, F = mesh_of(waist, (-.4, -.4, -.6), (.4, .4, .6), 0.015)
+Mw = FC.Mesh(V, F)
+rows, lo, hi = FC.section_series(Mw, np.array([0, 0, 1.0]), 24)
+prog = FC.area_progression(rows)
+ok('waist is reported as a pinch near the middle', len(prog['pinches']) == 1 and abs(prog['pinches'][0]['at_fraction'] - 0.5) < 0.06, str(prog['pinches']))
+
+# 6 renderer: orthographic, one scale. A cube seen from the front is the same width in every side view
+box = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float) * [1, 0.5, 0.25]
+bf = np.array([[0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5]])
+rep, Mb = FC.analyse(box, bf, up=(0, 0, 1), front=(0, -1, 0), n_sections=8)
+s = rep['silhouette']
+ok('box silhouette: front width 1, side width 0.5, height 0.25', abs(s['front_width'] - 1) < 1e-6 and abs(s['side_width'] - 0.5) < 1e-6 and abs(s['height'] - 0.25) < 1e-6)
+ok('box silhouette area ratio front/side = 2 within a pixel', abs(s['area_ratio_front_over_side'] - 2.0) < 0.03, '%.3f' % s['area_ratio_front_over_side'])
+ok('box volume 0.125, closed', abs(rep['mesh']['volume'] - 0.125) < 1e-9 and rep['mesh']['closed'])
+ok('box has 90 deg convex edges, no concave', rep['creases']['sharpest_concave'] == 0 and rep['creases']['n_convex_edges_above'] > 0)
+print('all passed')
