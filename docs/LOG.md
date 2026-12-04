@@ -1910,3 +1910,24 @@ BLUE=name[,..] (+BLUE_DENS or scene BLUE_DENSITY dict) routing a group through s
   quotes were 62.2 (under v1.5) and 63.0 (under v1.6), so pass 32 reproduces exactly and pass 31 differs by 0.1,
   which is the id change and rounding. Both are on record with the file hashes in renders/.
 (spiral solid, 13:33) stripe precision 30% explained: the stripe is slanted in (u, phi) by design (phase = 48 t + 0.9 sin(2 phi + .8) + 0.5 sin(5 phi + 11 t); it moves 0.09 to -0.46 rad of phase over phi 0.95-1.15, against a half width of 0.75), so a rectangle asked at the u interval for phi=1.0 cannot contain it. Same stripe, same vertices: precision 30% with a phi window +-0.15, 91% at +-0.05, 100% at +-0.02, du 0.000 in all three, u-edge rms 0.0006. The edge softness is 0.05 rad of PHASE, i.e. about 0.0004 in u, and is not a phi width. A region that describes a slanted stripe would be a parallelogram; mark1 regions are boxes. Set PW=0.05 in scenes/spiral_solid.py to change the measuring window.
+
+### mark1: slanted and curved regions (the bike agent's open item)
+- Two new region types, so a marking that does not follow the parameter axes can be ruled honestly:
+  Parallelogram(centre_u, centre_theta, half_width, slope, half_theta): a band along u = centre_u + slope*(theta -
+  centre_theta), with its width in U UNITS and its extent in RADIANS, so a width expressed in phase cannot be confused
+  with a width in u. Boundary metrics come from the band's own coordinate v = u - centre - slope*dtheta, so a slanted
+  stripe gets a real edge number instead of a box's.
+  PredicateRegion(pred, name, centre, u_extent, theta_extent): any callable on (u, theta), for a stripe that follows a
+  curve. Boundary error is measured numerically: the region is rasterised at 160x160, its boundary cells found, and the
+  chamfer distance from the marking's own edge to that boundary is reported as mean, p95 and worst. The unit is metres
+  when u_length and radius are supplied, otherwise raw u and radians and the report says so.
+- Proof, scripts/test_mark1.py cases 12 and 13 (thirteen cases now, all passing):
+  a stripe slanting at 0.5 u per radian, asked as the box a caller would write (u +-0.02, theta +-0.15): precision 27%,
+  recall 100%, so the box cuts the paint. Asked as the stripe's own parallelogram: precision 100%, recall 100%,
+  du +0.0005, edge rms 0.0036.
+  the sharper case: a stripe 3x too wide asked as a box wide enough to hold it reads 100% / 100% and says nothing; asked
+  as the parallelogram it reads precision 33% and catches the width. A box that fits a slanted stripe is also wide
+  enough to hide a fat one.
+  a curved stripe (u = 0.60 + 0.06 sin 3(theta - 1.05), half width 0.015) asked as a box: precision 5%, recall 25%.
+  Asked as a PredicateRegion: precision 100%, recall 100%, du +0.000, numeric boundary mean 0.0062, p95 0.0126,
+  worst 0.040.

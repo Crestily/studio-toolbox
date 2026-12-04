@@ -10,7 +10,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, ".")
-from core.mark1 import Region, circular_region, measure, report_lines, swept_tube  # noqa: E402
+from core.mark1 import (Parallelogram, PredicateRegion, Region, circular_region, measure,  # noqa: E402
+                        report_lines, swept_tube)
 
 BASE = [0.50, 0.50, 0.50]
 MARK = [0.80, 0.10, 0.10]
@@ -168,6 +169,61 @@ check("argmax counting misses the seam", with_w["coverage"]["argmax"], 0.08, 0.0
 check("weighted coverage sees it", with_w["coverage"]["by_weight"], 1.0, 0.01)
 check("the gap is named", with_w["coverage"]["gap"], 0.92, 0.05)
 check("no weights supplied: the two agree", no_w["coverage"]["argmax"] - no_w["coverage"]["by_weight"], 0.0, 1e-9)
+
+
+print("\n12. a stripe that slants across the parameter space: a box is the wrong shape for it")
+ts = swept_tube(nu=160, nt=320)
+SLOPE, CU, CT0, HW, WIN = 0.50, 0.60, 1.05, 0.02, 0.15
+dth = np.mod(ts["theta"] - CT0 + math.pi, 2 * math.pi) - math.pi
+inside_window = np.abs(dth) <= WIN
+stripe = inside_window & (np.abs(ts["u"] - (CU + SLOPE * dth)) <= HW)
+col = [MARK if m else BASE for m in stripe]
+box_tight = Region((CU - HW, CU + HW), (CT0 - WIN, CT0 + WIN))
+par = Parallelogram(CU, CT0, HW, slope=SLOPE, half_theta=WIN)
+rb = measure(ts["u"], ts["theta"], col, box_tight, MARK)
+rp = measure(ts["u"], ts["theta"], col, par, MARK)
+print("  asked as a box the caller would write (u %.3f-%.3f, theta +-%.2f): precision %.0f%%, recall %.0f%%"
+      % (CU - HW, CU + HW, WIN, 100 * rb["precision"], 100 * rb["recall"]))
+print("  asked as the stripe's own parallelogram        : precision %.0f%%, recall %.0f%%, du %+.4f, edge rms %.4f"
+      % (100 * rp["precision"], 100 * rp["recall"], rp["placement"]["du"], rp["boundary"]["u"]["lo"]["rms"]))
+check("box: it cuts the slanted paint (precision)", rb["precision"], 0.27, 0.08)
+check("parallelogram: precision", rp["precision"], 1.0, 1e-9)
+check("parallelogram: recall", rp["recall"], 1.0, 1e-9)
+check("parallelogram: placement", rp["placement"]["du"], 0.0, 0.01)
+check("parallelogram: boundary rms", rp["boundary"]["u"]["lo"]["rms"], 0.0, 0.01)
+
+fat = inside_window & (np.abs(ts["u"] - (CU + SLOPE * dth)) <= 3 * HW)
+col_fat = [MARK if m else BASE for m in fat]
+box_hold = Region((CU - (SLOPE * WIN + 3 * HW), CU + (SLOPE * WIN + 3 * HW)), (CT0 - WIN, CT0 + WIN))
+rf_box = measure(ts["u"], ts["theta"], col_fat, box_hold, MARK)
+rf_par = measure(ts["u"], ts["theta"], col_fat, par, MARK)
+print("  a stripe 3x too wide, asked as a box that holds it : precision %.0f%%, recall %.0f%%  (silent)"
+      % (100 * rf_box["precision"], 100 * rf_box["recall"]))
+print("  the same stripe, asked as the parallelogram        : precision %.0f%%, recall %.0f%%  (caught)"
+      % (100 * rf_par["precision"], 100 * rf_par["recall"]))
+check("box: blind to the width", rf_box["precision"], 1.0, 0.05)
+check("parallelogram: catches the width", rf_par["precision"], 0.34, 0.10)
+
+print("\n13. a stripe that curves: no box and no parallelogram describes it, so give a predicate")
+tc = swept_tube(nu=160, nt=320)
+dth = np.mod(tc["theta"] - CT0 + math.pi, 2 * math.pi) - math.pi
+curve = CU + 0.06 * np.sin(3 * dth)
+band = np.abs(tc["u"] - curve) <= 0.015
+col = [MARK if m else BASE for m in band]
+pred = PredicateRegion(lambda u, t: np.abs(u - (CU + 0.06 * np.sin(3 * (np.mod(t - CT0 + math.pi, 2 * math.pi) - math.pi)))) <= 0.015,
+                       name="sinusoidal stripe (3 waves)", centre=(CU, CT0), u_extent=(0.0, 1.0))
+box = Region((CU - 0.06, CU + 0.06), (CT0 - 0.15, CT0 + 0.15))
+rb = measure(tc["u"], tc["theta"], col, box, MARK)
+rp = measure(tc["u"], tc["theta"], col, pred, MARK)
+print("  box: precision %.0f%%, recall %.0f%%" % (100 * rb["precision"], 100 * rb["recall"]))
+print("  predicate: precision %.0f%%, recall %.0f%%, placement du %+.4f"
+      % (100 * rp["precision"], 100 * rp["recall"], rp["placement"]["du"]))
+print("  predicate boundary (numeric): %s" % (rp["boundary"].get("numeric")))
+check("box: a curved stripe does not fit (precision)", rb["precision"], 0.05, 0.10)
+check("box: a curved stripe does not fit (recall)", rb["recall"], 0.25, 0.20)
+check("predicate: precision", rp["precision"], 1.0, 0.02)
+check("predicate: recall", rp["recall"], 1.0, 0.02)
+check("predicate: a numeric boundary is reported", 1 if rp["boundary"].get("numeric") else 0, 1, 0)
 
 print("\n%d failure(s)" % len(fails))
 if fails:

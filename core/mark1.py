@@ -16,7 +16,8 @@ import math
 
 import numpy as np
 
-__all__ = ["Region", "measure", "colour_mask", "swept_tube", "report_lines", "circular_region"]
+__all__ = ["Region", "Parallelogram", "PredicateRegion", "measure", "colour_mask", "swept_tube",
+           "report_lines", "circular_region"]
 
 # Regions are CLOSED by default: a caller who asks for u 0.935 to 1.0 means to include the end cap that sits at
 # exactly u 1.0. Half-open was the first version and it silently dropped that ring (precision 61% for a marking that
@@ -98,6 +99,169 @@ class Region:
         return (self.name + ": " if self.name else "") + ", ".join(bits)
 
 
+class Parallelogram:
+    """A slanted band in (u, theta): u = centre_u + slope * (theta - centre_theta), within +-half_width.
+
+    An axis-aligned box is the wrong shape for a stripe that slants across the parameter space, and a box around a
+    slanted stripe reads a low precision however perfect the marking is (the bike agent measured 30% at a +-0.15
+    window, 91% at +-0.05 and 100% at +-0.02 for one stripe). This region has the stripe's own shape, so the same
+    marking reads 100% at every window. half_theta optionally limits how far round the part it runs.
+    """
+
+    def __init__(self, centre_u, centre_theta, half_width, slope=0.0, half_theta=None, name=""):
+        if half_width <= 0:
+            raise ValueError("half_width must be positive")
+        self.centre_u, self.centre_theta = float(centre_u), float(centre_theta)
+        self.half_width, self.slope, self.half_theta = float(half_width), float(slope), half_theta
+        self.name = name
+        self.u_range = None
+        self.theta_range = None
+        self.closed = "both"
+
+    @property
+    def wraps(self):
+        return True
+
+    def _dtheta(self, theta):
+        return np.mod(np.asarray(theta, float) - self.centre_theta + math.pi, 2 * math.pi) - math.pi
+
+    def v(self, u, theta):
+        """Coordinate across the stripe: 0 on the stripe's centre line, +-half_width at its edges."""
+        return np.asarray(u, float) - self.centre_u - self.slope * self._dtheta(theta)
+
+    def contains(self, u, theta):
+        ok = np.abs(self.v(u, theta)) <= self.half_width + EPS
+        if self.half_theta is not None:
+            ok &= np.abs(self._dtheta(theta)) <= self.half_theta + EPS
+        return ok
+
+    def centre(self):
+        return self.centre_u, self.centre_theta
+
+    def span_theta(self):
+        return (2 * self.half_theta) if self.half_theta else 2 * math.pi
+
+    def boundary_spec(self, which, u, theta):
+        if which != "u":
+            return None
+        key = np.mod(np.asarray(theta, float) - self.centre_theta, 2 * math.pi)
+        span = self.span_theta()
+        return dict(val=self.v(u, theta), key=key, span=span, t_lo=-self.half_width, t_hi=self.half_width,
+                    frame="v = u - centre - slope*dtheta")
+
+    def describe(self):
+        s = "%su = %.3f + %.3f*(theta - %.2f), half width %.4f" % (
+            (self.name + ": ") if self.name else "", self.centre_u, self.slope, self.centre_theta, self.half_width)
+        if self.half_theta:
+            s += ", theta within %.2f rad" % self.half_theta
+        return s
+
+
+class PredicateRegion:
+    """A region given as a predicate on (u, theta), for markings that follow a curve.
+
+    A slanted stripe is a parallelogram, but the bike agent's stripes move by 0.9*sin(2*phi) + 0.5*sin(5*phi + 11t),
+    which no box and no parallelogram describes. Pass any callable that takes (u, theta) arrays and returns a bool
+    array. Boundary error is then measured numerically: the region is rasterised, its boundary cells are found, and
+    the marked points on the marking's own edge are measured against the distance to that boundary.
+    """
+
+    def __init__(self, pred, name="", centre=None, u_extent=None, theta_extent=(0.0, 2 * math.pi)):
+        self.pred = pred
+        self.name = name or "predicate region"
+        self._centre = centre
+        self.u_extent = u_extent
+        self.theta_extent = theta_extent
+        self.u_range = None
+        self.theta_range = None
+        self.closed = "both"
+
+    @property
+    def wraps(self):
+        return True
+
+    def contains(self, u, theta):
+        return np.asarray(self.pred(np.asarray(u, float), np.asarray(theta, float)), bool)
+
+    def centre(self):
+        return (self._centre if self._centre else (None, None))
+
+    def span_theta(self):
+        return float(self.theta_extent[1] - self.theta_extent[0])
+
+    def boundary_spec(self, which, u, theta):
+        return None
+
+    def describe(self):
+        return self.name
+
+
+def _numeric_boundary(region, marked, u, theta, nbins=160, u_length=None, radius=None):
+    """Distance from the marking's own edge to the region's edge, on a grid over the data.
+
+    Chamfer distance (3-4) on the rasterised region boundary, sampled at the marked points that sit on the marking's
+    edge. Reported in metres when u_length and radius are given, otherwise in a mixed unit and flagged as such."""
+    u = np.asarray(u, float)
+    t = np.mod(np.asarray(theta, float), 2 * math.pi)
+    u_lo, u_hi = region.u_extent if region.u_extent else (float(u.min()), float(u.max()))
+    t_lo, t_hi = region.theta_extent
+    gu = np.linspace(u_lo, u_hi, nbins)
+    gt = np.linspace(t_lo, t_hi, nbins)
+    GU, GT = np.meshgrid(gu, gt, indexing="ij")
+    R = region.contains(GU.ravel(), GT.ravel()).reshape(nbins, nbins)
+    if not R.any():
+        return None
+    inner = R.copy()
+    inner[1:-1, 1:-1] = R[1:-1, 1:-1] & R[:-2, 1:-1] & R[2:, 1:-1] & R[1:-1, :-2] & R[1:-1, 2:]
+    edge = R & ~inner
+    if not edge.any():
+        return None
+    INF = 1e9
+    d = np.where(edge, 0.0, INF)
+    su = (u_hi - u_lo) / (nbins - 1) * (u_length or 1.0)
+    st = (t_hi - t_lo) / (nbins - 1) * (radius or 1.0)
+    for _ in range(2):
+        for i in range(nbins):
+            for j in range(nbins):
+                v = d[i, j]
+                if i > 0:
+                    v = min(v, d[i - 1, j] + su)
+                if j > 0:
+                    v = min(v, d[i, j - 1] + st)
+                if i > 0 and j > 0:
+                    v = min(v, d[i - 1, j - 1] + math.hypot(su, st))
+                if i > 0 and j < nbins - 1:
+                    v = min(v, d[i - 1, j + 1] + math.hypot(su, st))
+                d[i, j] = v
+        for i in range(nbins - 1, -1, -1):
+            for j in range(nbins - 1, -1, -1):
+                v = d[i, j]
+                if i < nbins - 1:
+                    v = min(v, d[i + 1, j] + su)
+                if j < nbins - 1:
+                    v = min(v, d[i, j + 1] + st)
+                if i < nbins - 1 and j < nbins - 1:
+                    v = min(v, d[i + 1, j + 1] + math.hypot(su, st))
+                if i < nbins - 1 and j > 0:
+                    v = min(v, d[i + 1, j - 1] + math.hypot(su, st))
+                d[i, j] = v
+    # marked points on the marking's own edge: their grid cell has a neighbour that is not marked
+    M = np.zeros((nbins, nbins), bool)
+    iu = np.clip(((u - u_lo) / max(1e-12, u_hi - u_lo) * (nbins - 1)).astype(int), 0, nbins - 1)
+    it = np.clip(((t - t_lo) / max(1e-12, t_hi - t_lo) * (nbins - 1)).astype(int), 0, nbins - 1)
+    M[iu[marked], it[marked]] = True
+    edge_m = M & ~(np.roll(M, 1, 0) & np.roll(M, -1, 0) & np.roll(M, 1, 1) & np.roll(M, -1, 1))
+    if not edge_m.any():
+        return None
+    dist = d[edge_m]
+    dist = dist[dist < INF]
+    if dist.size == 0:
+        return None
+    return dict(mean=float(dist.mean()), p95=float(np.percentile(dist, 95)), max=float(dist.max()),
+                unit=("metres" if (u_length and radius) else "grid units (u x 1, theta x 1)"),
+                n_points=int(dist.size))
+
+
 def colour_mask(colour, mark_colour, tol=0.06, space="lab"):
     """Which points carry the marking colour. Returns a bool array.
 
@@ -151,6 +315,29 @@ def _arc_extent(theta, base=0.0):
         return 0.0
     gaps = np.diff(np.concatenate([k, [k[0] + 2 * math.pi]]))
     return float(2 * math.pi - gaps.max())
+
+
+def _boundary_from_spec(marked, spec, nbins=64):
+    """Boundary metrics from a region that supplies its own edge coordinate (a parallelogram, for a slanted stripe)."""
+    val, key, span = spec["val"], spec["key"], spec["span"]
+    idx = np.clip(np.floor(key / span * nbins).astype(int), 0, nbins - 1)
+    out = {}
+    for tag, fn, target in (("lo", np.min, spec["t_lo"]), ("hi", np.max, spec["t_hi"])):
+        curve = np.full(nbins, np.nan)
+        for b in range(nbins):
+            sel = marked & (idx == b)
+            if sel.any():
+                curve[b] = fn(val[sel])
+        got = ~np.isnan(curve)
+        if got.sum() == 0:
+            out[tag] = None
+            continue
+        err = curve[got] - target
+        second = np.abs(np.diff(curve[got], 2)) if got.sum() >= 3 else np.array([0.0])
+        out[tag] = dict(rms=float(np.sqrt((err ** 2).mean())), bias=float(err.mean()), spread=float(err.std()),
+                        jaggedness=float(second.mean()), covered=float(got.mean()), n_bins=int(got.sum()),
+                        frame=spec.get("frame", "region frame"), curve=curve)
+    return out
 
 
 def _boundary(marked, u, theta, region, nbins=64, which="u"):
@@ -326,7 +513,7 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
                             theta_max=float(np.mod(theta[marked], 2 * math.pi).max()))
 
     # shape: is the marking the shape that was asked for, in physical units? Only meaningful with both scales.
-    if u_length and radius:
+    if u_length and radius and (region.u_range or region.theta_range):
         aw_u = (region.u_range[1] - region.u_range[0]) * u_length if region.u_range else None
         aw_t = region.span_theta() * radius if region.theta_range else None
         mu_u = (float(u[marked].max()) - float(u[marked].min())) * u_length
@@ -351,10 +538,17 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
                                                  res["placement"]["u_min"], res["placement"]["u_max"],
                                                  res["placement"]["theta_min"], res["placement"]["theta_max"]))
         return res
-    if region.u_range:
+    spec = region.boundary_spec("u", u, theta) if hasattr(region, "boundary_spec") else None
+    if spec is not None:
+        b["u"] = _boundary_from_spec(marked, spec, nbins=nbins)
+    elif region.u_range:
         b["u"] = _boundary(marked, u, theta, region, nbins=nbins, which="u")
     if region.theta_range:
         b["theta"] = _boundary(marked, u, theta, region, nbins=nbins, which="theta")
+    if not b and isinstance(region, PredicateRegion):
+        nb = _numeric_boundary(region, marked, u, theta, u_length=u_length, radius=radius)
+        if nb:
+            b["numeric"] = nb
     res["boundary"] = {k: v for k, v in b.items() if v}
 
     if both == 0:
@@ -397,6 +591,11 @@ def report_lines(r, unit="u"):
         out.append("placement: " + ", ".join(bits) + ("   (units: u and radians; distance uses radius %.3f)" % r["radius"]
                                                       if r["radius"] else ""))
     for which, v in (r.get("boundary") or {}).items():
+        if which == "numeric":
+            out.append("boundary (numeric, region given as a predicate): the marking's edge sits %.4f from the asked "
+                       "edge on average, %.4f at the 95th percentile, worst %.4f  [%s]"
+                       % (v["mean"], v["p95"], v["max"], v["unit"]))
+            continue
         for tag in ("lo", "hi"):
             e = v.get(tag)
             if not e:
