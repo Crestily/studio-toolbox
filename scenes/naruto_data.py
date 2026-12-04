@@ -62,6 +62,8 @@ DISPLACE = {
               dict(kind='folds', region=_near([(0.02, 0.0, N.L['hip'][2])], 0.2), n=9, length=(0.10, 0.20), width=(0.007, 0.012), amp=(0.005 * K, 0.010 * K), bias=(0.0, 0.0, -1.0), spread=0.6, pair=0.7, seed=5)],
 }
 
+DISPLACE.update({'jacket_t': [DISPLACE['jacket'][0]] + DISPLACE['jacket'][2:], 'sleeveL': [DISPLACE['jacket'][1]], 'sleeveR': [DISPLACE['jacket'][1]],
+                 'pants_t': [DISPLACE['pants'][2]], 'plegL': DISPLACE['pants'][:2], 'plegR': DISPLACE['pants'][:2]})
 
 # Hair from the strand core: numbers only. The mass under it is the hair_mass node (a shell on the skull).
 _C = (0.0, 0.0, 1.56)
@@ -136,6 +138,10 @@ COLORS = {'body': (0.96, 0.78, 0.62), 'head': (0.98, 0.80, 0.64), 'hands': (0.96
           'band': (0.12, 0.22, 0.55), 'plate': (0.72, 0.75, 0.82), 'eyes': (0.12, 0.35, 0.85), 'lids': (0.96, 0.76, 0.6),
           'jacket': (0.98, 0.52, 0.10), 'pants': (0.98, 0.52, 0.10), 'sandals': (0.12, 0.18, 0.45)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
+_OR = (0.98, 0.52, 0.10)
+COLORS.update({'jacket_t': _OR, 'sleeveL': _OR, 'sleeveR': _OR, 'pants_t': _OR, 'plegL': _OR, 'plegR': _OR, 'collar_p': (0.12, 0.22, 0.55)})
+# separate layers: each part is its own surface; gap (m) lifts it off what is under it along its normals. Draw order = overlap order.
+LAYER_GAP = {'jacket_t': 0.004, 'sleeveL': 0.007, 'sleeveR': 0.007, 'collar_p': 0.006, 'pants_t': 0.003, 'plegL': 0.005, 'plegR': 0.005, 'band': 0.003, 'hair_mass': 0.004}
 
 # paint rules (kind: rings | curves | box | gradient). Face coordinates: front = +x, eyes at y +-0.0427, z 1.5486, nose tip z 1.52.
 INK = (0.07, 0.04, 0.07)
@@ -151,11 +157,11 @@ COLOR_RULES = [
     dict(object='head', kind='curves', polylines=[[[0.1, -0.006, 1.514], [0.1, 0.0, 1.511], [0.1, 0.006, 1.514]]], width=0.0013, color=(0.6, 0.3, 0.25)),
     dict(object='head', kind='curves', polylines=_wh + [_mir(w) for w in _wh], width=0.0012, color=(0.45, 0.2, 0.15)),
     dict(object='hair_mass', kind='gradient', axis=(0, 0, 1), v0=1.38, v1=1.72, c0=(0.88, 0.62, 0.08), c1=(1.0, 0.93, 0.38)),
-    dict(object='jacket', kind='box', lo=(None, None, 1.385), hi=(None, None, None), color=(0.12, 0.22, 0.55)),
+    dict(object='jacket_t', kind='box', lo=(None, None, 1.385), hi=(None, None, None), color=(0.12, 0.22, 0.55)),
 ]
 
-SUBDIV = {'head': 2, 'jacket': 1, 'pants': 1, 'body': 1, 'sandals': 1, 'hands': 1}
-TOON_SMOOTH = {'jacket': 6, 'pants': 6, 'body': 3}
+SUBDIV = {'jacket_t': 1, 'sleeveL': 1, 'sleeveR': 1, 'collar_p': 1, 'pants_t': 1, 'plegL': 1, 'plegR': 1, 'head': 2, 'jacket': 1, 'pants': 1, 'body': 1, 'sandals': 1, 'hands': 1}
+TOON_SMOOTH = {'jacket_t': 6, 'sleeveL': 6, 'sleeveR': 6, 'plegL': 6, 'plegR': 6, 'pants_t': 6, 'jacket': 6, 'pants': 6, 'body': 3}
 SPACING = dict(globals().get('SPACING', {}), head=0.0025)
 
 VIEWS['full34form'] = dict(pos=(3.4, 2.4, 1.1), target=(0.02, 0.0, 0.85), fov=28)

@@ -67,6 +67,12 @@ for sy, s in ((1, 'L'), (-1, 'R')):
 cst = N.offset_sections([(0, -0.002, 0.0, L['neck'][2] - 0.040, 0.082, 0.078, 0, 2.3), (1, -0.002, 0.0, L['neck'][2] + 0.006, 0.079, 0.075, 0, 2.3), (2, 0.000, 0.0, L['neck'][2] + 0.020, 0.074, 0.070, 0, 2.3)], N.SWAY)
 add('collar', op='sweep', stations=N.bump_sections(cst, [(L['neck'][2] + 0.018, 0.010, 0.009, 0.010)]))
 add('jacket', op='blend', **{'in': [prev, 'collar']}, k=0.014, bound=[[0, 0, 1.12], 0.42])
+# separate layers (no blend): torso jacket, sleeves, collar are their own nodes
+for sy, s_ in ((1, 'L'), (-1, 'R')):
+    ch = N._arm_chain(sy)
+    add('sleeve' + s_, op='folds', **{'in': 'sl' + s_}, at=ch[1], axis=(0, 0, 1), spacing=0.026, amp=0.006, radius=0.09, side=(0.8, 0.0, -0.3))
+nd['collar_p'] = dict(nd['collar'], bound=[[0, 0, 1.40], 0.16])
+nd['jacket_t'] = dict(nd['jk0'], bound=[[0, 0, 1.12], 0.42])
 # pants
 add('pt_sw', op='sweep', stations=N.grow_sections(N._torso(zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100, sway=False), 0.040), dome=[0.0, 0.0])
 prev = 'pt_sw'
@@ -80,6 +86,11 @@ for sy, s in ((1, 'L'), (-1, 'R')):
     add('pa' + s, op='folds', **{'in': 'pk' + s}, at=(ch[2][0], ch[2][1], az + 0.075), axis=(0, 0, 1), spacing=0.024, amp=0.006, radius=0.07)
     prev = 'pa' + s
 nd['pants'] = dict(nd[prev], bound=[[0, 0, 0.52], 0.52])
+for sy, s_ in ((1, 'L'), (-1, 'R')):
+    ch = N._leg_chain(sy); az = L['ankle_joint'][2]
+    k_ = add('plk' + s_, op='folds', **{'in': 'pl' + s_}, at=ch[1], axis=(0, 0, 1), spacing=0.030, amp=0.007, radius=0.10, side=(1.0, 0.0, 0.0))
+    add('pleg' + s_, op='folds', **{'in': k_}, at=(ch[2][0], ch[2][1], az + 0.075), axis=(0, 0, 1), spacing=0.024, amp=0.006, radius=0.07)
+nd['pants_t'] = dict(nd['pt_sw'], bound=[[0, 0, 0.80], 0.30])
 # sandals
 import inspect
 fs = []
@@ -150,7 +161,9 @@ for sy in (1, -1):
     hb2 = add('handc%d' % sy, op='blend_chain', **{'in': [ph] + fl}, ks=[0.012 * u, 0.012 * u, 0.012 * u, 0.012 * u])
     hl.append(add('handp%d' % sy, op='place', **{'in': hb2}, src=nd['hand%d' % sy]['src'], dst=nd['hand%d' % sy]['dst'], axis='y', deg=N.ELBOW_DEG))
 add('hands_limb', op='union', **{'in': hl}, bound=[[0, 0, 0.78], 0.32], margin=0.03)
-objs = [{'name': n, 'node': n} for n in ['body', 'hands', 'head', 'hair_mass', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']]
+_ALL = ['body', 'hands', 'head', 'hair_mass', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']
+_SEP = ['body', 'hands', 'head', 'hair_mass', 'band', 'plate', 'eyes', 'jacket_t', 'sleeveL', 'sleeveR', 'collar_p', 'pants_t', 'plegL', 'plegR', 'sandals']
+objs = [{'name': n, 'node': n} for n in (_ALL if os.environ.get('FUSED') else _SEP)]
 for o in objs: nd[o['node']]['margin'] = 0.03
 POSE = None if os.environ.get('NOPOSE') else {'z': [0, 0.5, 0.95, 1.25, 1.45, 1.65], 'dx': [0, 0, 0.004, 0.0, -0.004, -0.006], 'dy': [0, 0.004, 0.02, 0.010, 0.004, 0.012],
         'twist': [0, 0, 3.0, -2.0, -3.0, 4.0], 'roll': [0, 0, -2.0, 1.5, 2.0, 5.0], 'roll_center': 1.45}
@@ -162,7 +175,7 @@ _A = lambda sg: (1, sg, 0.125, 0.06); _Lg = lambda sg: (1, sg, 0.0, 0.05)
 if not os.environ.get('NOJOINTS'):
     mp['joints'] = []
     def _J(piv, ang, n, a, b, rad, soft=0.1, ls=0.03, only=None, bk=0.6): mp['joints'].append(dict(pivot=piv, axis=Y, angle=ang, n=n, soft=soft, limit=[a, b, rad, ls], only=only, radius_by={'body': rad * bk, 'hands': rad * 1.5}))
-    ARM = ['body', 'jacket', 'hands', 'plate']; LEG = ['body', 'pants', 'sandals']
+    ARM = ['body', 'jacket', 'hands', 'plate', 'jacket_t', 'sleeveL', 'sleeveR']; LEG = ['body', 'pants', 'sandals', 'pants_t', 'plegL', 'plegR']
     D = [0, 0, -1]
     for sg, (ae, as_, ke, ks, he, hs) in ((1, (-45, -28, 45, -30, 0, 0)), (-1, (15, 35, 20, 12, 0, 0))):   # forearm, upper arm, shin, thigh angles
         ch = [np.array(q, float) for q in N._arm_chain(sg)]; tip = (ch[2] + (ch[2] - ch[1]) * 0.45).tolist()

@@ -6,7 +6,7 @@ sys.path[:0] = ['core', 'subjects', 'scenes']
 from core12 import *
 from core import develop
 sp, prefix = sys.argv[1], sys.argv[2]
-H = {'jacket': 0.0035, 'pants': 0.0035}; DEF = 0.005
+H = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}; DEF = 0.005
 spec = importlib.util.spec_from_file_location('m', sp); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sc = m.scene; meshes = {}; O = {o.name: o for o in sc.objs}
 for o in sc.objs:
@@ -55,6 +55,8 @@ for name, (v, f) in meshes.items():
         elif k == 'folds': v = mesh_folds(v, n, r['region'], r['n'], r['length'], r['width'], r['amp'], r['bias'], r['spread'], seed=r.get('seed', 0))
         else: v = mesh_wrinkle(v, f, n, r['dir'], r['freq'], r['amp'], mask=r['mask'], seed=r.get('seed', 0))
         v = mesh_smooth(v, f, iters=1, lam=0.25); n = mesh_normals(v, f)
+    _gap = getattr(m, 'LAYER_GAP', {}).get(name, 0.0)      # separate layers: lift each part off what is under it along its own normals
+    if _gap and not os.environ.get('NOGAP'): v = v + n * _gap; n = mesh_normals(v, f)
     RV.append(v); RN.append(n)
     if POSE_SPEC: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
     if name in ('jacket', 'pants'):

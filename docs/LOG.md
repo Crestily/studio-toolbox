@@ -338,3 +338,6 @@ Next: A-pose rest for arms (arm chain landmarks abducted) so sleeve and torso ar
 
 ## 05:27 A-pose rest + slim proportions
 naruto4 ABDUCT_DEG (env ABDUCT, default 26): arm chain abducted in the rest pose so sleeve and torso are separate surfaces; arm joints take pivots and capsules from the chain (limb direction normals). No more skin patch or flap. Proportions: global slim warp (x0.92, y0.80; env SLIM), head x1.12 with y x1.2, eyes placed by running the same warps on the eye centre, waist y x0.9. User note (msg 58545162): the figure is too fat in head, body and hair, and nothing outside the one figure (no effects). Open: hair is still a helmet cap with cone spikes, jacket is baggy, hands are blocks (wrist joint on hands made flat wedges, removed), legs short.
+
+## 05:33 separate parts (user msg 58564580)
+Jacket torso, two sleeves, collar, pants waist and two legs are now their own nodes and meshes (no blend). mesh_scene LAYER_GAP (data, metres): each part is lifted off what is under it along its own normals; part-change ink lines come from toon_render. FUSED=1 restores the old single jacket/pants; NOGAP=1 turns the lift off. Open: pants waist piece shows below the jacket hem as a flap; hair shell still wraps the face; no sculpt brush yet (next: carve/add along curve, push/pull by landmark, crease, measure).
