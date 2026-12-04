@@ -66,7 +66,7 @@ A part is a **path** plus a **section that changes along it**.
 
 Axis convention (verified with `section_axes`): B = the part of `up` perpendicular to the tangent T; N = T x B. phi (the angle `.coords` returns) is 0 on the +B side, +pi/2 on the +N side. Tangent +x with up=(0,0,1): B = +z (top), N = -y. N flips when the tangent reverses. Never guess a side from the sign of phi; call `section_axes(ctrl, up)`. A near-vertical member needs a different `up` than a horizontal one: pass `up='auto'` (it fails for a member that bends from horizontal to vertical: pass `up` yourself).
 
-Parts are `sweep_field`s. `fuse(fields, k, h)` unions them with a rounded fillet (smooth min, radius about k). `fuse` only unions: concave things use `carve`.
+Parts are `sweep_field`s. `fuse(fields, k, h)` unions them with a smooth-min blend (radius about k). Measured (bool1, `core/test_fuse_join.py`, crossing cylinders r=0.05): smooth min lifts both surfaces by up to k/4 across the whole overlap, so the fused body inflates: +0.25% enclosed volume at k=0.01 and +1.17% at k=0.02, max outward exactly k/4. The alternative `fuse(..., op='round')` is the tangent-arc fillet (iq's opUnionRound): it leaves both flanks exact outside the crease band, but at equal k its fillet apex sticks out further (about 0.30k) and it encloses slightly more volume (+0.35% at k=0.01, +1.52% at k=0.02). Both remove the plain-union crease (89 deg sharp -> 8 to 18 deg mesh-scale residual, falling as k grows). Default is smooth min. `fuse` only unions: concave things use `carve`.
 
 ## 2. Recipes (numbers are starting points; all run in `scenes/authoring_recipes.py`)
 

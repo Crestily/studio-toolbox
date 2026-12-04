@@ -595,7 +595,16 @@ def _smin(a, b, k):
     return b + (a - b) * t - k * t * (1 - t)
 
 
-def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=False, carve=None, pinch=True):
+def _runion(a, b, k):
+    """Rounded union (iq's opUnionRound): a fillet arc of radius k tangent to both surfaces inside the
+    crease. Away from the crease (either field deeper than k from the join) the zero set is exactly the
+    plain union's; the flat surfaces are not lifted."""
+    if k <= 0:
+        return np.minimum(a, b)
+    return np.maximum(k, np.minimum(a, b)) - np.hypot(np.maximum(k - a, 0), np.maximum(k - b, 0))
+
+
+def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=False, carve=None, pinch=True, op='smin'):
     """Blend solids into one with a fillet of radius ~k where they meet (polynomial smooth min), then
     mesh it. fields: sweep_field()s or any f(P) with .bmin/.bmax. k: one radius, or one per field
     (the radius used when that field joins the others). carve=[(field, k), ...] subtracts those solids from the fused result with a
@@ -604,7 +613,10 @@ def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=Fal
     return_owner=True: returns (verts, faces, owner, blend, W) from own1 (owner index per vertex, its weight, optional
     full weights with full_weights=True, else W is None). Costs nothing when False.
     pinch=True repairs the rare surface-nets checkerboard pinch (one 4-triangle edge) via fix_pinch
-    before returning; set False for the raw extractor output."""
+    before returning; set False for the raw extractor output.
+    op: 'smin' (default) the polynomial smooth min, which lifts both surfaces by up to k/4 near the join;
+    'round' the rounded union (_runion), a tangent-arc fillet that leaves both surfaces where they were
+    and adds material only inside the crease. See core/test_fuse_join.py for the measured difference."""
     import sys, os
     if return_owner:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -615,10 +627,12 @@ def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=Fal
     ks = list(k) if isinstance(k, (list, tuple)) else [k] * len(fields)
     kmax = max(ks)
 
+    join = _smin if op == 'smin' else _runion
+
     def d(Q):
         out = fields[0](Q)
         for f, kk in zip(fields[1:], ks[1:]):
-            out = _smin(out, f(Q), kk)
+            out = join(out, f(Q), kk)
         if carve:   # smooth subtraction: remove each carve field from the union, rim rounded by its radius (smax = -smin of negatives)
             for cf, ck in carve:
                 out = -_smin(-out, cf(Q), ck)

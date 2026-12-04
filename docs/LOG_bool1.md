@@ -127,3 +127,42 @@ clean 44k-face mesh. Verified on the three recipe meshes plus head at h=0.0041 (
 counts unchanged, volume delta 1e-6 or less, own1_coords_test unchanged. AUTHORING.md section 5 now treats
 the pinch as a property of older meshes, not a standing obligation; the duplicated sampler-density section
 was merged (kept the micro-triangles paragraph).
+
+### Join operators measured: plain min vs smooth min vs rounded-union fillet (main's request, same day)
+Permanent test: core/test_fuse_join.py. Two exact capped-cylinder SDFs, r=0.05, L=0.4, axes x and z
+crossing at right angles, meshed at h=0.002, welded at 0.15 of a cell before metrics (see the sign-tie
+note below). Analytic union volume 5.616519e-03 (2*pi*r^2*L - 16*r^3/3, Steinmetz intersection).
+
+  method          volume      vs analytic   max outward   junction concave deg
+  min             5.611218e-03  -0.09%       8.252e-04      88.9 (the armpit crease)
+  smin k=0.01     5.630597e-03  +0.25%       2.567e-03      17.9
+  smin k=0.02     5.682120e-03  +1.17%       5.039e-03      10.7
+  round k=0.01    5.635999e-03  +0.35%       2.991e-03      14.8
+  round k=0.02    5.701846e-03  +1.52%       5.880e-03       7.8
+
+smin = polynomial smooth min in core41.fuse; round = core41._runion, iq's opUnionRound
+(max(k, min(a,b)) - hypot(max(k-a,0), max(k-b,0))), exposed as fuse(op='round'). Gate: plain union
+meshes within 2% of analytic (-0.09%).
+
+What the numbers say:
+- smin max outward is k/4 exactly (2.567e-03 at k=0.01), confirming the skinning agent's k/4 figure
+  for smooth min on the nose.
+- opUnionRound IS the tangent-arc fillet: it leaves both flanks exact outside the crease band and
+  adds material only inside the crease. But its fillet apex sticks out about 0.30k from either
+  original surface, further than smin's k/4, so at equal k round encloses slightly MORE volume
+  (+0.35% vs +0.25% at k=0.01, +1.52% vs +1.17% at k=0.02). The honest tradeoff: smin = lower total
+  inflation but flanks lifted across the whole blend band; round = flanks exact but a fatter crease.
+- Both operators genuinely remove the crease: 89 deg sharp for plain min, 8-18 deg mesh-scale
+  residual for both blends, falling as k grows.
+
+Two metric findings worth keeping:
+1. Sign-tie slivers: exact field zeros at grid nodes (here a Pythagorean coincidence, (0.03, 0.04,
+   0.05), puts exact zeros on a grid-aligned cylinder wall) produce sign-tie degenerate slivers:
+   zero-area faces and duplicate-position vertices with garbage normals, stable across h. Weld at
+   0.15 of a cell removes them; dihedral metrics on an unwelded mesh are noise. This is the second
+   distinct grid-coincidence defect of naive surface nets, after the checkerboard pinch.
+2. Concavity metric: the centroid-side sign test misreads rounded CONVEX rim bands as concave
+   (~47 deg on the capped ends), and even the correct half-edge signed test
+   (atan2(e . (n1 x n2), n1 . n2), negative = concave, calibrated on a box and an L-union) shows
+   ~33 deg of spurious concavity on a lone exact cylinder's rims (surface-nets dimpling on the
+   rounded band). The test therefore reports junction-region concavity only, and says so.
