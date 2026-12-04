@@ -2,7 +2,7 @@
 # Snapshot the studio: commit everything and push to GitHub.
 # Usage: bash commit.sh "what changed"     (run from anywhere)
 set -e
-DEST="${STUDIO_DIR:-/downloads/studio}"
+DEST="${STUDIO_DIR:-/downloads}"
 MSG="${1:-studio backup $(date +%H%M)}"
 TOKEN_FILE="${STUDIO_GH_TOKEN:-/tmp/github_pat}"
 

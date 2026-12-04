@@ -18,3 +18,24 @@
   character_line(project=...) from 8:36, region_box(sym_y=...) and rake/dish from the core5 listing.
 - GLS scene rebuilt from the 10:00 body listing + the 10:01 dlo refinement + the 8:29 tail, and it RENDERS:
   gls_sheet.png, 7 angles. 148 tools.
+
+## 23:2x - PHASE 1 and PHASE 2 tools (core11)
+- core/core11.py on top of core10: 172 tools total, nothing object-specific.
+- Phase 1, upgrades that apply everywhere:
+  * blend(a,b,k,profile,mode) with five edge characters: round, tight, sharp, chamfer, wide.
+    The old smin was the only join available, which is why every union looked like melted wax.
+  * bound_blend(a,b,k,bound): smooth join limited by a third field, so two limbs can round into
+    each other where you allow it and keep a hard edge everywhere else.
+  * warps: warp_twist, warp_bend, warp_taper, warp_shear, warp_chain, plus warp_taper_scale and
+    warp_bend_scale to keep distance honest when a warp shrinks space.
+  * repeat(P,cell,count,stagger) domain repetition and repeat_field for a bounded lattice.
+- Phase 2, general shape tools:
+  * loft_sections: a body from a table of cross-sections (one lofted torso, not stacked blobs).
+  * cavity: hollow with depth + rim (mouth, vent, intake, scoop, recessed panel).
+  * swept_sheet: flat section swept along a curve with taper, twist, thickness (hair, fins, folds).
+  * shell_offset: a slab on a body with a rim at the trim edge (cloth, panels).
+  * jointed_chain: tapered capsules along a path with per-joint radii and crease rings (fingers).
+  * planar_cut: a flat facet cut into a curved surface, gated and depth-limited (brow, cheek, jaw).
+  * revolve: surface of revolution from a profile, optional wall thickness.
+  * taper_capsule promoted into the core chain.
+- core/test_core11.py: 24 cases, all finite, gradmax <= 1.22, no failures.
