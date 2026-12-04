@@ -1364,3 +1364,15 @@ its own lighter group with two floor plates behind it, so the base reads lit and
 Shading: ambient 0.42, key 0.80, ao 0.50 at a 2.6 m scale, light from the camera side.
 Still open: massing is less dramatic than the reference, the facade still reads a little even, material
 separation is one grey family, and the projecting boxes want more depth and a visible floor line inside them.
+
+## pass 5 (12:33 PST): unequal rhythm, three material families, asymmetric massing, second and third views
+The evenness was the complaint and it was fair. Now: the main tower is five volumes instead of four, offset in
+both axes and of unequal height, with one small volume on top; the secondary tower is shorter and slimmer; the
+skybridges reconnect to the new faces at 78 and 102 m. Every volume carries its own rhythm: fin pitch 2.2 to
+3.8 m, spandrel 0.55 to 1.05 m, floor height 3.9 to 4.6 m. One volume (the third) is a stone wall with deep
+slot windows instead of a curtain wall, which is what breaks the glass monotony. Materials are now three
+families plus an accent: light stone (bands, trays, columns, the stone volume), dark glass, mid steel (diagrid,
+trusses, crown), dark masts. Projecting boxes deepened to 16 m and 13 m overall with a floor plate inside each.
+Rendered three views: three4, front and side, and checked all three before reporting.
+Still open: the stack now reads slightly card-like, because each volume is narrower than the tray under it;
+the reference keeps a continuous tower face with cantilevers cut out of it. That is the next thing to fix.
