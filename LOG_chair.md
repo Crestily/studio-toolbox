@@ -144,3 +144,7 @@ Direction changes along four scanlines through the cove window, no dither, 720 p
 Predicted from the cell: 75 mm cove, quarter turn 118 mm of arc = 29.5 rows at 4.0 mm; 60 deg turn 79 mm = 19.6 rows; 50 mm radius quarter turn = 19.6 rows.
 The two deeper scanlines (21) sit on the 19.6 prediction, under the 29.5, consistent with a 300 px window covering part of the cove. Right order, not proof: the next measurement is the arc the scanline itself crosses, from the mesh, against its own band count.
 Dish, from the mesh with a window clear of the cove: seat top centre 442.05 mm, rim 450.07 mm at |x| 150-180 mm and |y| < 100 mm, dish 8.02 mm = the design value. The 452.5 mm rim and 10.4 mm dish in numbers.json are cove-window artefacts (the seat top reaches 467 mm inside that window) and must not be quoted without it.
+
+## Rule for the shading work: the split angle IS the crease angle
+The crease metric counts edges over a stated angle at a stated h; a smoothing split is the same quantity. If they are set differently the picture shows creases the metric does not count, or hides creases it does. So the split angle is taken from the same parameter the crease count uses (formcheck1.CREASE_DEG; chair_measure's THR is 25.0, so they already agree), both are printed on the sheet, and the hard-edge fraction in the picture is the metric's own number.
+Sheet title form: "shading split <angle> deg, N edges hard of M (f%)" - the same sentence as the metric, so a reader can check a crease against the count instead of taking either on trust.
