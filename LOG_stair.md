@@ -99,3 +99,9 @@ No render was killed, so nothing was downscaled and no retry was needed.
   the newel. Mine, not the toolbox's.
 - a plan drawn from the top-face outlines was unreadable (16 tops overlaid plus their triangulations). Dropped. The
   section at z = 1.14 m does the job with no drawing code at all.
+
+### after the push
+Committed as c9dd37b on main (plain pull --rebase, no -X theirs, no conflict). While I was pushing, the form agent
+shipped 9bd0900 "rasterise returns face ids", so gap 7 above is already closed upstream: formcheck1.rasterise now
+returns the face id per pixel and my local copy of the rasteriser is redundant from here on. Recorded rather than
+rewritten - the gap was real when measured, and it is now fixed by the agent that owns it.
