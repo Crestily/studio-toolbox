@@ -180,11 +180,12 @@ facade((-36.0, -4.0, 36.0, 16.0, 0.0, 20.0), mod=4.6, floor=10.0, fin=0.45, fin_
 add('slab', box_mesh((-36.0, -4.0, 20.4), (37.0, 17.0, 0.7), STEP, faces='z+,x-,x+,y-,y+'))
 colonnade([(x, y) for x in (-67.0, -56.0, -45.0) for y in (-16.0, 4.0)], 0.0, 19.9, r=0.80)
 add('slab', box_mesh((-56.0, -6.0, 19.6), (12.0, 10.0, 0.35), STEP, faces='z-'))
-colonnade([(x, -27.0) for x in np.arange(-25.0, 30.0, 7.5)], 0.0, 22.2, r=0.95)
-colonnade([(x, -17.6) for x in np.arange(-68.0, -4.0, 7.5)], 0.0, 20.0, r=0.85)
-colonnade([(-29.5, y) for y in np.arange(-18.0, 19.0, 7.5)], 0.0, 22.2, r=0.95)
-colonnade([(33.5, y) for y in np.arange(-18.0, 19.0, 7.5)], 0.0, 22.2, r=0.95)
-colonnade([(-71.0, y) for y in np.arange(-18.0, 10.0, 7.5)], 0.0, 20.0, r=0.85)
+colonnade([(x, -27.0) for x in np.arange(-24.0, 32.0, 12.0)], 0.0, 22.2, r=1.75)
+add('stone', box_mesh((7.0, -21.0, 9.0), (25.0, 1.2, 9.0), STEP, faces='z+,x-,x+,y-,y+'))
+colonnade([(x, -17.6) for x in np.arange(-70.0, -4.0, 12.0)], 0.0, 20.0, r=1.45)
+colonnade([(-31.5, y) for y in np.arange(-20.0, 21.0, 12.0)], 0.0, 22.2, r=1.75)
+colonnade([(35.5, y) for y in np.arange(-20.0, 21.0, 12.0)], 0.0, 22.2, r=1.75)
+colonnade([(-73.0, y) for y in np.arange(-20.0, 12.0, 12.0)], 0.0, 20.0, r=1.45)
 for px in (-5.0, 9.0):
     add('col', rods([((px, -21.0, 0.0), (px, -21.0, 22.2), 1.25)], STEP, 12))
 add('slab', box_mesh((2.0, -21.0, 21.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,y-,y+'))
@@ -290,7 +291,7 @@ def level(parent, role, h, shrink=0.10, toward=0.25):
 
 
 # root: the podium, sized around the spine so the whole composition stands on one datum
-POD = mass('podium', cx=SPINE['cx'] + 23.0, cy=SPINE['cy'] + 2.0, hx=23.0, hy=22.0, z0=0.0, h=22.0)
+POD = mass('podium', cx=SPINE['cx'] + 23.0, cy=SPINE['cy'] + 2.0, hx=27.0, hy=24.0, z0=0.0, h=22.0)
 # main stack: five levels off the root, the lowest wearing the exoskeleton
 MAIN = POD
 MAIN_IDS = [POD]
@@ -303,23 +304,23 @@ for k in range(5):
     envelope(MAIN, diag=(k == 0), stone=(k == 3))
     plates(MAIN)
 cage(MAIN, h=17.0)
-for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1)):
+for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1), (3, -1), (4, 1)):
     wing(k, side=side)
 # secondary stack: four levels off the same root and the same spine, its own exoskeleton at the base
-SEC = mass('secondary', POD, dx=(SPINE['cx'] - 32.0) - MASSES[POD]['cx'], dy=-8.0,
-           wf=0.565, df=0.636, h=62.0, z0=20.0)
+SEC = mass('secondary', POD, dx=(SPINE['cx'] - 22.0) - MASSES[POD]['cx'], dy=-8.0,
+           wf=0.46, df=0.58, h=48.0, z0=20.0)
 envelope(SEC, diag=True)
 SEC_IDS = [SEC]
 for k in range(3):
-    SEC = level(SEC, 'secondary', h=(30.0, 26.0, 24.0)[k], shrink=0.055, toward=0.22)
+    SEC = level(SEC, 'secondary', h=(26.0, 22.0, 18.0)[k], shrink=0.055, toward=0.10)
     SEC_IDS.append(SEC)
     envelope(SEC)
     plates(SEC)
-cage(SEC, h=14.0)
+cage(SEC, h=12.0)
 wing(2, side=-1)
 wing(3, side=1)
 # connector: a braced mass off the root that joins both stacks to the spine
-CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-12.0, wf=0.50, df=0.50, h=36.0, z0=20.0)
+CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-20.0, wf=0.34, df=0.85, h=36.0, z0=20.0)
 envelope(CON, diag=True)
 add('slab', box_mesh((MASSES[CON]['cx'], MASSES[CON]['cy'], MASSES[CON]['z1'] + 0.4),
                      (MASSES[CON]['hx'] + 1.0, MASSES[CON]['hy'] + 1.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
@@ -331,6 +332,15 @@ CON4 = level(CON3, 'connector', h=16.0, shrink=0.18, toward=0.20)
 envelope(CON4)
 if FUSE:
     body(MAIN_IDS + SEC_IDS + [CON, CON2], k=3.0, h=1.0)
+
+# a right-hand stack: the reference still carries real mass high up on the right, ours fell away
+RIGHT = mass('secondary', POD, dx=34.0, dy=-6.0, wf=0.26, df=0.42, h=46.0, z0=24.0)
+envelope(RIGHT, diag=True)
+for k in range(3):
+    RIGHT = level(RIGHT, 'secondary', h=(22.0, 18.0, 14.0)[k], shrink=0.05, toward=0.05)
+    envelope(RIGHT)
+    plates(RIGHT)
+cage(RIGHT, h=10.0)
 
 # skybridges: from the secondary stack to the main stack, at two heights taken from the masses
 bridge(MASSES[SEC]['cx'] + MASSES[SEC]['hx'], MASSES[MAIN]['cx'] - MASSES[MAIN]['hx'] + 1.0, -4.0, 84.0, 5.4, 7.0, panels=8)
