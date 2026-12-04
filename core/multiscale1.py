@@ -156,7 +156,9 @@ def build(base, layers, h_coarse, ppf=3.0, max_tris=600000, _keep_mesh=None, h_m
             h = np.minimum(h, h_coarse + (hl - h_coarse) * a * (a > 0.02))
         return h
     if _keep_mesh is not None: V1, F1 = _keep_mesh
-    else: V1, F1 = refine(V, F, size, max_tris=max_tris)
+    else:
+        V1, F1 = refine(V, F, size, max_tris=max_tris)
+        V1, F1 = weld_short(V1, F1, 0.12 * (h_min or 0.0008))      # slivers from the 2-edge split pattern
     order = {'macro': 0, 'meso': 1, 'micro': 2}
     cur = V1; per = {}
     for l in sorted(layers, key=lambda l: order.get(l.scale, 3)):
@@ -202,3 +204,28 @@ def density_report(V, F):
     area = a.sum()
     return dict(area_m2=float(area), verts=int(len(V)), fine_per_m2=float(fine), coarse_per_m2=float(coarse),
                 ratio=float(fine / coarse), uniform_fine_verts=int(area * fine), saving=float(area * fine / len(V)))
+
+
+def weld_short(V, F, tol):
+    """Collapse every edge shorter than tol (union-find, merged vertex at the mean) and drop faces that degenerate or duplicate.
+    Removes the zero-length-edge slivers that surface nets leaves, so edge_min and density percentiles describe real triangles."""
+    V = np.asarray(V, float); F = np.asarray(F, int)
+    for _ in range(4):
+        e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); L = np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1)
+        s = e[L < tol]
+        if not len(s): break
+        par = np.arange(len(V))
+        def find(x):
+            while par[x] != x: par[x] = par[par[x]]; x = par[x]
+            return x
+        for a, b in s:
+            ra, rb = find(a), find(b)
+            if ra != rb: par[rb] = ra
+        root = np.array([find(i) for i in range(len(V))])
+        cnt = np.bincount(root, minlength=len(V)); S = np.zeros_like(V); np.add.at(S, root, V)
+        keep = cnt > 0; newV = V.copy(); newV[keep] = S[keep] / cnt[keep, None]
+        G = root[F]; ok = (G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 2] != G[:, 0]); G = G[ok]
+        used = np.unique(G); remap = -np.ones(len(V), int); remap[used] = np.arange(len(used))
+        V, F = newV[used], remap[G]
+        k = np.sort(F, axis=1); _, idx = np.unique(k, axis=0, return_index=True); F = F[np.sort(idx)]
+    return V, F

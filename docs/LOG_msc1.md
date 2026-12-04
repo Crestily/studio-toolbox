@@ -35,3 +35,21 @@ Files: core/aniso1.py, core/multiscale1.py, core/test_msc1.py (4 checks pass), s
   edge_min is 9 um (surface-nets slivers in the macro mesh): not fixed, it skews the finest percentile.
 - Faults left: jagged creases at the mouth corners where marionette/nasolabial folds meet the carved mouth line, and the pores are
   nearly invisible at 0.35 mm (0.9 mm read as blotches, p6, so they were backed off). Mouth area is the weakest part of the face.
+
+## Pass 9 (renders_msc/p9_a5776155): eyes, nose, lips, ear landmarks, slivers
+- Eyes: eyeball solids (scenes/eyes.py: sphere, cornea bump, iris/pupil as vertex colour) seated at (+-0.031, -0.075, 0.0205), radius 12.5 mm.
+  Lids are rim masses (upper r_z 7 mm, lower 5.5 mm) fillet-joined, with an almond slot carved through them (half height 4.2 mm so the
+  upper margin covers the top third of the iris). The upper-lid fold above is a meso displacement fold. Eyeballs render as separate parts;
+  in clay they take the same grey.
+- Nose: narrow upper bridge, wider lower bridge, round tip ball, two alae with an alar groove carved, nostrils carved.
+- Lips: upper and lower lip masses plus a mouth slit carved between them (slit thickness 4.8 mm: a 2.2 mm slit is under the 2.5 mm cell
+  and does not resolve). Folds end before the lips.
+- Ear landmarks as a constraint, measured on the mesh: ear z range -0.0358 .. +0.0287; brow ridge z 0.0303, alae bottom z -0.0385.
+  Top within 2 mm of the brow, bottom within 3 mm of the nose base. Ear z span is derived from BROW_Z and NOSE_BASE_Z in head_masses.py.
+- Slivers: mass1 output weld_short(0.15 h) and multiscale1.build welds after refine. Shortest edge 0.16 mm (was 9 um), 0.5th percentile
+  0.34 mm, mesh closed and manifold (every edge shared by 2 faces). The density percentiles now describe real triangles.
+- Density (mesh measurements, not scorer numbers): 94,102 verts, finest 5.78M/m2, coarsest 157k/m2, ratio 36.8x, uniform at the finest 0.97M
+  verts, 10.3x fewer.
+- PORES ARE NOT A DISPLACEMENT JOB. At 0.35 mm amplitude they are invisible, at 0.9 mm they read as blotches (p6). On a head this size a pore is
+  about 1/600 of the height; what makes one read is shading turning over inside it plus a colour change. That is a colour and micro-normal
+  problem. relief1 stays at 0.35 mm here as barely-there texture. Do not tune amplitude to make pores visible.
