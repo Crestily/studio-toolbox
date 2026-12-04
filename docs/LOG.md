@@ -542,3 +542,12 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   head render went from 49 s to 14 s.
 - Tried and reverted: pushing the nose 10 mm forward at the base. It put needle spikes on the nose and
   the profile barely changed, so the number is not the fix; the blend is.
+
+## 07:08 needles on the nose, and why the profile stays flat
+- `despike: 0.0015` on the head: the needle artifacts around the nostrils and the eye corners are gone.
+  They were not geometry, they were thin slivers left where a blended feature meets the base at a
+  shallow angle.
+- Pushing the nose 10 mm forward was tried a second time with the despike on: the needles come back as
+  torn edges, and the profile barely moves. So the flat profile is not a number that is too small, it
+  is the blend: two solids meeting at a shallow angle leave a crease, and the head has no brow or cheek
+  plane to measure the nose against yet.
