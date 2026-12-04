@@ -77,6 +77,12 @@ def _interp(keys, u):
 
 TERRACE_PROJ = 1.2        # metres the field is queried out to; the plate itself sits within the setback
 PLATE_T = 0.60            # metres, plate thickness
+RIM_PLATE = 0.06         # metres, the cut on every corner of a terrace plate: the plate's inner top corner is the
+                         # one that made a collar read as a disc lying on a shaft, and the rim is required by the builder
+RIM_THIN = 0.02          # metres, the cut on a 0.32 x 0.24 m floor band: half its height, so the band reads as a bead
+RIM_WIDE = 0.10          # metres, the cut on the parapet and the plinth
+DRUM_TAPER = 0.05        # each drum narrows by this fraction of its own radius from its bottom to its top, so the
+                         # silhouette is a stepped taper rather than four cylinders: the step is a change of rate
 SETBACK = 2.20            # metres the envelope steps in above every terrace. A walkable terrace is 2.0-2.5 m deep,
                           # and four of those eat 8.8 m of a 29 m plan, which is affordable. Eight would eat 17.6 m and
                           # leave an 11 m plan at the roof, so the choice is four walkable terraces, with the floor grid
@@ -92,7 +98,8 @@ def radius(u):
     envelope is a clean curve, where a plate offset into empty space inherits the lobe's variation.
     """
     k = min(TERRACES, int(u * FLOORS // TERRACE_EVERY))
-    return _interp(R_KEYS, u) * H - SETBACK * k + SETBACK
+    frac = min(1.0, max(0.0, (u * FLOORS - k * TERRACE_EVERY) / TERRACE_EVERY))   # 0 at the drum's foot, 1 at its top
+    return (_interp(R_KEYS, u) * H - SETBACK * k + SETBACK) * (1.0 - DRUM_TAPER * frac)
 
 
 def rail_point(u):
@@ -175,8 +182,8 @@ if not SECTION_ONLY:
     _F = np.asarray([(i, (i + 1) % len(_deck), len(_deck)) for i in range(len(_deck))], int)
     add('stone', (_V, _F))                                                # roof deck, closed, level with the plate top
     _shift = lambda a, dz: a + np.array([0.0, 0.0, dz])
-    add('stone', rail1.ring_band(_shift(_rt, _roof_z - TERRACE_Z[-1]), width=0.9, height=1.6))   # parapet on the rim
-    add('stone', rail1.ring_band(_shift(_loop(0.0), 1.2), width=1.4, height=2.4))                # plinth on the ground
+    add('stone', rail1.ring_band(_shift(_rt, _roof_z - TERRACE_Z[-1]), width=0.9, height=1.6, rim=RIM_WIDE))   # parapet on the rim
+    add('stone', rail1.ring_band(_shift(_loop(0.0), 1.2), width=1.4, height=2.4, rim=RIM_WIDE))                # plinth on the ground
 
 # ---------------------------------------------------------------- the floor rhythm
 # Eight terraces over 120 m is one horizontal every 15 m, and eight bands on a smooth body read as a pot. The floor line
@@ -188,7 +195,7 @@ _fr = []
 if not SECTION_ONLY and not PLATES_ONLY and not NOBAND:
     for _f in range(1, FLOORS):
         _lb = _loop(_f * FLOOR_H / H)
-        add('frame', rail1.ring_band(_lb, width=FLOOR_BAND_W, height=FLOOR_BAND_H))
+        add('frame', rail1.ring_band(_lb, width=FLOOR_BAND_W, height=FLOOR_BAND_H, rim=RIM_THIN))
         _fr.append(rail1.loop_curvature(_lb)[0])
 
 
@@ -249,7 +256,7 @@ if not SECTION_ONLY:
         print('[plate] z=%5.1f m  min loop curvature radius=%.2f m at point %d  half width=%.2f m  %s'
               % (_z, _rmin, _ri, (SETBACK + 0.05) * 0.5,
                  'OK' if _rmin > (SETBACK + 0.05) * 0.5 else 'FOLDS'))
-        add('slab', rail1.ring_band(_out, width=SETBACK + 0.05, height=PLATE_T))
+        add('slab', rail1.ring_band(_out, width=SETBACK + 0.05, height=PLATE_T, rim=RIM_PLATE))
         _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
     print('[terrace] level z, field at the plate edge (should equal %.2f): %s' % (TERRACE_PROJ, _terrace_check))
 

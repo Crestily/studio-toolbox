@@ -2306,3 +2306,15 @@ coarse" and "the feature is smaller than a pixel" look identical in a crop and o
 That is why the four drums read as four objects: the step is the whole of the taper. Two parameterised ways to change it, both one number: a proportional setback (SETBACK as a fraction of the local radius, so each terrace takes the same proportion in and the taper reads continuous), or fewer terraces at a larger step. Neither is applied yet; the silhouette as built is recorded here first.
 
 **The seam.** The plate's top face meets the setback wall at a 90 degree internal corner with no radius, which is what makes each collar read as a disc lying on a shaft rather than the shaft stepping. A rim radius on the plate's inner corner is the fix, and it is the same rule as the required rim radius elsewhere.
+
+### twr pass 11 - a continuous taper per drum, and the rim radius made required
+
+**The taper.** Each drum now narrows by DRUM_TAPER = 0.05 of its own radius from its foot to its top, applied in `radius(u)` as a fraction of the drum's height, on top of the 2.20 m setback at each terrace. The four terraces stay and the step stays; what changes is that the step is now a change of rate rather than the whole of the taper.
+
+Mean radius at each drum's foot: 14.50, 12.30, 10.10, 7.95 m. At each drum's top: 13.78, 11.69, 9.60, 7.55 m. Width across, mean, foot to top of each drum: 29.00 to 27.55, 24.60 to 23.37, 20.20 to 19.19, 15.90 to 15.09 m. The roof is 52% of the base width and the height over width goes from 4.14 at the base to 7.95 at the roof.
+
+**The rim radius, required rather than remembered.** `rail1.band_section(width, height, rim)` builds a rectangle with every corner cut by `rim`, and `ring_band` takes `rim` as a required argument with no default, so a caller cannot forget it. A negative rim raises. The scene's values: RIM_PLATE 0.06 m on the terrace plates, RIM_THIN 0.02 m on the 0.32 x 0.24 m floor bands, RIM_WIDE 0.10 m on the parapet and plinth. Every band is now an eight-sided section instead of four, so each band is 6400 triangles instead of 3200.
+
+**Validity after both changes:** 38 pieces, every one at zero-area 0, exact duplicates 0, near duplicates 0.
+
+**The renderer fix has not landed.** `git diff HEAD origin/main -- scripts/mesh_scene.py` is empty and the only commit on main since 0b29d4f is an eye scene. So the splat radius is still 0.45 m and the floor bands still read as fuzzy dashes. The band judgement stays open on purpose: it cannot be made until that change lands, and a raised camera angle would only hide it.

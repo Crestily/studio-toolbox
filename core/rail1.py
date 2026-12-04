@@ -201,32 +201,45 @@ def loop_curvature(pts, up=(0.0, 0.0, 1.0)):
     return float(R[k]), k
 
 
-def ring_band(pts, width, height, up=(0.0, 0.0, 1.0)):
+def band_section(width, height, rim):
+    """The section of a band, as offsets (radial, vertical) round a rectangle with every corner cut by `rim`.
+
+    The rim is not decoration: a band whose top face meets a wall at a 90 degree corner reads as a disc lying on a
+    surface rather than as part of it, and the corner is where a renderer's edge and a boolean's rim both land.
+    `rim` is required - there is no default - because omitting it is how the corner gets forgotten.
+    """
+    if rim < 0.0:
+        raise ValueError('band_section: rim must be >= 0, got %r' % (rim,))
+    r = min(float(rim), 0.5 * min(width, height))
+    a = width * 0.5; b = height * 0.5
+    return np.array([(a, -b + r), (a - r, -b), (-a + r, -b), (-a, -b + r),
+                     (-a, b - r), (-a + r, b), (a - r, b), (a, b - r)], float)
+
+
+def ring_band(pts, width, height, rim, up=(0.0, 0.0, 1.0)):
     """A closed band swept along a closed polyline: a parapet, a plinth, a floor edge, a terrace rim.
 
-    `pts` is a closed loop of points (the last point is not repeated). The band's section is a rectangle of `width`
-    radially and `height` vertically, so the same call makes a 0.6 m parapet or a 3 m base band. This is the closed-loop
-    case of the sweep, and it is the shape every horizontal edge on a swept envelope needs.
-
-    One vertex ring per loop point, shared by the four walls, so no two triangles share a place. The width is taken
-    along the loop's own normal, per vertex, so a changing radius cannot skew the section into itself.
+    `pts` is a closed loop of points (the last point is not repeated). The section is a rectangle of `width` radially
+    and `height` vertically with every corner cut by `rim` (see band_section; rim is required). One vertex ring per
+    loop point per section point, so no two triangles share a place, and the width is taken along the loop's own
+    normal, per vertex, so a changing radius cannot skew the section into itself.
     """
     P = np.asarray(pts, float)
     U = np.asarray(up, float) / max(np.linalg.norm(up), 1e-12)
     N = loop_normals(P, U)
+    S = band_section(width, height, rim)
+    ns = len(S)
     n = len(P)
-    V = np.zeros((n, 4, 3))
-    V[:, 0] = P - N * (width * 0.5) - U * (height * 0.5)
-    V[:, 1] = P + N * (width * 0.5) - U * (height * 0.5)
-    V[:, 2] = P + N * (width * 0.5) + U * (height * 0.5)
-    V[:, 3] = P - N * (width * 0.5) + U * (height * 0.5)
+    V = np.zeros((n, ns, 3))
+    for k, (a, b) in enumerate(S):
+        V[:, k] = P + N * a + U * b
     Vf = V.reshape(-1, 3)
     F = []
     for i in range(n):
         j = (i + 1) % n
-        for k in range(4):
-            a = i * 4 + k; b = i * 4 + (k + 1) % 4
-            c2 = j * 4 + (k + 1) % 4; d = j * 4 + k
+        for k in range(ns):
+            a = i * ns + k; b = i * ns + (k + 1) % ns
+            c2 = j * ns + (k + 1) % ns; d = j * ns + k
             F.append((a, b, c2)); F.append((a, c2, d))
     F = np.asarray(F, int)
     vol = np.einsum('ij,ij->i', Vf[F[:, 0]], np.cross(Vf[F[:, 1]], Vf[F[:, 2]])).sum() / 6.0
