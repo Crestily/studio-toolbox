@@ -892,6 +892,44 @@ def screen_pitch_stats(v, cam, W, H, ss, block=32, max_pts=1_000_000):
     return dict(nn_mean=float(d.mean()), nn_std=float(d.std()), cv=float(d.std() / max(d.mean(), 1e-9)), region_std=rs, n=int(len(x)))
 
 
+LAST_THIN = []   # rows of the last sub-pixel report (parts that declare a radius)
+
+
+def radius_report(parts, cam, W, H, ss, thin_px=0.9, out=True):
+    """Thinness as a PRINTED PROPERTY of the object. A part may declare `radius`: a scalar, or a per-vertex array in metres (the generator's own
+    taper). For each such part this converts the declared radius to a width in splat-grid px at the vertex's own depth (width = 2 r Hf / (z sc))
+    and reports the declared radius (min/median/max), the median width in px, and the share of the part's visible vertices narrower than
+    thin_px. Vertex share stands for length share on a tube mesh (rings carry equal vertex counts). Rendering is unchanged: the geometry is
+    not thickened and the pixel rule draws a sub-pixel member as a 1 px line; this report says how much of the picture that is. px are
+    SS px (the splat grid), ss is printed. Returns (rows, total_share)."""
+    import sys
+    from cam import _cam
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Hf = H * ss; rows = []; tn = td = 0
+    for i, p in enumerate(parts):
+        if p.get('radius') is None or not len(p['verts']): continue
+        v = np.asarray(p['verts'], float); r = np.broadcast_to(np.asarray(p['radius'], float), (len(v),))
+        z = np.maximum((v - pos) @ fw, 0.1)
+        vis = np.ones(len(v), bool)
+        if p.get('faces') is not None and _VIS.get(i) is not None:
+            vis = np.zeros(len(v), bool); vis[np.asarray(p['faces'])[_VIS[i]].ravel()] = True
+        if not vis.any(): continue
+        w = 2.0 * r[vis] * Hf / (z[vis] * sc)
+        n_thin = int((w < thin_px).sum()); tn += n_thin; td += int(vis.sum())
+        rows.append(dict(part=i, r_min=float(r[vis].min()), r_med=float(np.median(r[vis])), r_max=float(r[vis].max()),
+                         px_med=float(np.median(w)), px_min=float(w.min()), thin_share=n_thin / int(vis.sum()), n=int(vis.sum())))
+    LAST_THIN.clear(); LAST_THIN.extend(rows)
+    share = tn / td if td else 0.0
+    if out and rows:
+        zc = float(np.median([(np.asarray(p['verts'], float).mean(0) - pos) @ fw for p in parts if p.get('radius') is not None]))
+        print('[render path] sub-pixel report: scale %.0f px/m at the declared parts (ss=%d, splat-grid px), target %.1f px; %.1f%% of the visible declared-radius '
+              'vertices are narrower than the target; geometry is NOT thickened' % (Hf / (max(zc, 0.1) * sc), ss, thin_px, 100 * share), file=sys.stderr, flush=True)
+        for r_ in rows:
+            print('[render path]   part %3d: radius %.4f/%.4f/%.4f m (min/med/max), width %.2f px median (min %.2f), %.1f%% of %d visible vertices under %.1f px' % (
+                r_['part'], r_['r_min'], r_['r_med'], r_['r_max'], r_['px_med'], r_['px_min'], 100 * r_['thin_share'], r_['n'], thin_px), file=sys.stderr, flush=True)
+    return rows, share
+
+
 def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget=1_500_000, report=False, allocation='uniform', max_relax=None, mem_limit_mb=None, **kw):
     """parts: list of dicts with verts, normals, colors (n,3 or (3,)), and optional rough, metal,
     emissive, opacity, spacing (scalars or per-vertex). Per-instance attributes: a part may carry
@@ -905,6 +943,7 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
           '(metre spacing, radius capped at %.0f px)' % (len(parts), _nf, sample_px, len(parts) - _nf, max_splat_px or 0), file=sys.stderr, flush=True)
     bud = _allocate_budget(parts, cam, W, H, kw.get('ss', 2), sample_px, point_budget, allocation)
     _check_memory(parts, bud, W, H, kw.get('ss', 2), point_budget, mem_limit_mb)
+    radius_report(parts, cam, W, H, kw.get('ss', 2))
     for pi, p in enumerate(parts):
         v = np.asarray(p['verts'], float); nn = len(v)
         nv = np.asarray(p['normals'], float)

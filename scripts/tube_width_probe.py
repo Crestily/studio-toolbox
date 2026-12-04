@@ -10,5 +10,5 @@ def tube(r,L,n=26,m=40):
 for r in (0.003,0.0125):
     V,N,F=tube(r,1.0)
     cam=dict(pos=(0,-4.0,0.5),target=(0,0,0.5),fov=30)   # 400 px height over ~2.1 m -> about 190 px/m
-    shade1.render_parts([dict(verts=V,normals=N,colors=(0.7,0.7,0.7),faces=F)],cam,300,400,ss=1,point_budget=1_500_000,bloom=0.0,lights=[dict(dir=(0.5,-0.5,0.7),color=(1,1,1),intensity=2.0,shadow=False)],return_linear=True)
+    shade1.render_parts([dict(verts=V,normals=N,colors=(0.7,0.7,0.7),faces=F,radius=np.full(len(V),r)*(1-0.5*V[:,2]))],cam,300,400,ss=1,point_budget=1_500_000,bloom=0.0,lights=[dict(dir=(0.5,-0.5,0.7),color=(1,1,1),intensity=2.0,shadow=False)],return_linear=True)
     print('^^ radius',r,'m (diameter px at ~',round(400/ (2*4.0*np.tan(np.radians(15))),0),'px/m:',round(2*r*400/(2*4.0*np.tan(np.radians(15))),2),')')

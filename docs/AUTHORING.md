@@ -294,3 +294,10 @@ calling a thin feature a mesh fault, render it at 3x the magnification: if the a
 budget counts resampled points; a part's original vertices stay on top, so `points` can exceed `budget`. Estimated peak memory is checked
 first and the render is refused with a suggested budget instead of being killed (set STUDIO_MEM_MB to pin the limit). Every render
 prints a `[render path]` line: shade1.render_parts has the pixel rule; core16.splat_buffers (soft_render, toon_render) does not.
+
+### Declared radius and the sub-pixel report
+A part may carry `radius` (metres): a scalar, or one value per vertex (the generator's own taper; export it beside V/F). `render_parts` converts it to
+px at each vertex's depth and prints, per part, the declared radius (min/median/max), the median width in px and the share of visible vertices
+under 0.9 px, plus a header with the scale (px/m), ss, the target and the total share. Rendering is unchanged: the geometry is never thickened and the
+pixel rule draws a sub-pixel member as a 1 px line. The report is how a reader knows how much of a picture that is. px are splat-grid (SS) px.
+Check with scripts/tube_width_probe.py (tapered tube, radius 1.5 to 3 mm at 187 px/m: 60% under 0.9 px; 6 to 12.5 mm: 0%).
