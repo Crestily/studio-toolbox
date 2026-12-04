@@ -673,18 +673,18 @@
    "op": "Distribute",
    "mode": "along",
    "on": "base",
-   "count": 7,
+   "count": 5,
    "t_range": [
-    0.1,
-    0.8
+    0.55,
+    0.95
    ],
    "jitter": 0.0,
    "into": "rootsock",
    "layer": "skeleton",
    "dir_expr": [
-    "=cos(0.9*k+0.4*sin(2.3*k))",
-    "=sin(0.9*k+0.4*sin(2.3*k))",
-    "=-0.05"
+    "=cos(1.25*k+0.5)",
+    "=sin(1.25*k+0.5)",
+    "=-0.5"
    ]
   },
   {
@@ -692,25 +692,24 @@
    "mode": "turtle",
    "from_points": "rootsock",
    "tag": "root",
-   "pieces": 4,
-   "radius": "=0.5*exp(-0.5*k)+0.1",
-   "scale": "=1.0*exp(-0.3*k)+0.6",
+   "pieces": 5,
+   "radius": "=0.5*exp(-0.45*k)+0.12",
+   "scale": "=1.5*exp(-0.5*k)+0.8",
    "steps": [
     {
-     "length": 1.0,
-     "bend": 8,
-     "bend_dir": 0,
-     "radius_frac": 0.6,
-     "wobble": 0.04,
-     "sink": 0.02
+     "length": 0.8,
+     "bend": 0,
+     "radius_frac": 0.7,
+     "wobble": 0.03,
+     "sink": 0.0
     },
     {
-     "length": 1.0,
-     "bend": 10,
-     "bend_dir": 50,
-     "radius_frac": 0.38,
-     "wobble": 0.05,
-     "sink": 0.015
+     "length": 1.8,
+     "bend": 6,
+     "bend_dir": 40,
+     "radius_frac": 0.4,
+     "wobble": 0.04,
+     "sink": -0.1
     }
    ]
   },

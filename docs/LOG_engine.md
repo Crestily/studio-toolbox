@@ -57,3 +57,7 @@ Cutter elements are hidden from the default draw (hide_cutters). Building with b
   tree_v3 roots with plane z=0: 7 chains, below-plane fractions 73/61/55/22/0/0/0 %, max height above 0.09 to 0.80 m.
 - Instance accepts `proto: [..]` + `variant: {by, weights, zone, mix, seed}`: calls core/vary1.assign_variants, one InstanceSet per variant (clumps_v0..2), report entry 'variants' in graph.reports. tree_v3: 3 clump protos (3 leaf shapes), 552/328/217 = 50/30/20 %, clustering 1.14x random, ok.
 - Limb aim: socket elevation = 78 deg at the lowest socket falling to 26 deg at the highest (one expression of k), limb length scale 0.55 + 0.45 k/6. Subtract-test strip fixed (pier, opening, pier split).
+
+## Capability 9 (13:12 PST): buttress roots
+tree_v3 roots: 5 sockets high on the base (t 0.55..0.95), initial direction z -0.5, step 1 steeply down-out then step 2 flattens with a negative `sink` (lift) of -0.1, heavy-tailed size exp(-0.5k).
+Plane report: below-plane 85/79/64/0/0 %, max height above 0.50 to 0.78 m. Reads as a buttressed trunk with one flat arm at left; right side is a cone, not separate arms from this camera.
