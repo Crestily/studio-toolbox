@@ -1,0 +1,109 @@
+"""Skin and face detail exam for multiscale1 + aniso1. Only general calls: a sphere, anisotropic regions, ridge/fold fields,
+band noise. No face tool exists; every number below is a region centre, radius or amplitude. x right, y toward back (face at -y), z up.
+Env: MSC_LAYERS = comma list of layers to keep (macro,meso,micro); default all."""
+import os, sys, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path[:0] = [os.path.join(ROOT, 'core')]
+import aniso1 as A, multiscale1 as M
+from aniso1 import Region, CurveRegion
+
+RX, RY, RZ = 0.075, 0.092, 0.115                              # base ellipsoid (m): the macro layer starts from this
+def S(x, z):                                                  # a point on the base surface in front, for placing regions
+    y = -RY * np.sqrt(max(1 - (x / RX) ** 2 - (z / RZ) ** 2, 0)); return np.array([x, y, z])
+EX = np.eye(3)
+
+def macro_regions():
+    R = []
+    # jaw / chin: pull lower face narrow and forward, cranium stays wide
+    R.append((Region((0, -0.01, -0.085), EX, (0.09, 0.09, 0.05), 'smooth'), A.scale((0.72, 0.95, 1.0))))
+    R.append((Region(S(0, -0.11), EX, (0.03, 0.03, 0.03), 'smooth'), A.expand(0.006)))                     # chin
+    # brow ridge, nose bridge and nose: expansion along the normal, anisotropic radii
+    R.append((Region(S(0, 0.040), EX, (0.07, 0.02, 0.012), 'smooth'), A.expand(0.007)))
+    R.append((Region(S(0, -0.005), EX, (0.010, 0.02, 0.030), 'smooth'), A.expand(0.008)))
+    R.append((Region(S(0, -0.030) + [0, -0.004, 0], EX, (0.013, 0.02, 0.014), 'smooth'), A.expand(0.012)))   # nose tip
+    R.append((Region(S(0.017, -0.030), EX, (0.009, 0.014, 0.010), 'smooth'), A.expand(0.007)))              # alae
+    R.append((Region(S(-0.017, -0.030), EX, (0.009, 0.014, 0.010), 'smooth'), A.expand(0.007)))
+    for sx in (-1, 1):
+        R.append((Region(S(sx * 0.030, 0.012), EX, (0.020, 0.02, 0.013), 'smooth'), A.expand(-0.007)))      # eye socket: contraction
+        R.append((Region(S(sx * 0.045, -0.032), EX, (0.025, 0.03, 0.022), 'smooth'), A.expand(0.007)))      # cheek mass
+        R.append((Region(S(sx * 0.052, -0.008), EX, (0.012, 0.03, 0.030), 'smooth'), A.expand(-0.004)))     # temple hollow
+    R.append((Region(S(0, -0.063), EX, (0.027, 0.02, 0.007), 'smooth'), A.expand(0.004)))                   # lips
+    R.append((Region(S(0, -0.052), EX, (0.020, 0.02, 0.004), 'smooth'), A.expand(-0.004)))                  # mouth line groove
+    R.append((Region(S(0, -0.080), EX, (0.025, 0.02, 0.010), 'smooth'), A.expand(-0.004)))                  # mentolabial sulcus
+    return R
+
+def meso_regions():
+    R = []; rng = np.random.RandomState(4)
+    jit = lambda P: 0.25 * M.value_noise(P, 0.03, 9)
+    # forehead lines: ridge pattern in the region frame, across = z, region is an anisotropic slab on the forehead
+    R.append((Region(S(0, 0.075), EX, (0.052, 0.03, 0.026), 'cos'), A.ridge(0.0016, 0.0085, sharp=2.5, axis=2, jitter=jit)))
+    # glabella: two vertical frown creases between the brows
+    for sx in (-0.007, 0.007):
+        c = CurveRegion([S(sx, 0.050), S(sx * 1.2, 0.036), S(sx * 1.1, 0.026)], 0.009, up=(0, -1, 0), end_fade=0.3)
+        R.append((c, A.fold(0.0022, 0.3, 0.0030)))
+    for sx in (-1, 1):
+        # nasolabial fold from nose wing to mouth corner
+        c = CurveRegion([S(sx * 0.024, -0.040), S(sx * 0.034, -0.054), S(sx * 0.038, -0.071)], 0.016, up=(0, 0, 1) if sx > 0 else (0, 0, -1), end_fade=0.2)
+        R.append((c, A.fold(0.0050, 0.5, 0.0045)))
+        # crow's feet: fan of short creases at the eye corner
+        for ang in (-0.5, -0.2, 0.1, 0.4):
+            a = np.array([sx * 0.052, 0, 0.012]); ca, sa = np.cos(ang), np.sin(ang)
+            d = np.array([sx * ca, 0, sa]); p0 = S(*(a + d * 0.004)[[0, 2]]); p1 = S(*(a + d * 0.020)[[0, 2]])
+            c = CurveRegion([p0, p1], 0.0045, up=(0, 0, 1), end_fade=0.3)
+            R.append((c, A.fold(0.0011, 0.2, 0.0016)))
+        # lower lid bag and under-eye crease
+        c = CurveRegion([S(sx * 0.018, 0.0), S(sx * 0.030, -0.006), S(sx * 0.045, -0.002)], 0.010, up=(0, 0, 1), end_fade=0.25)
+        R.append((c, A.fold(0.0020, 0.6, 0.0032)))
+        # upper lid fold above eye
+        c = CurveRegion([S(sx * 0.015, 0.026), S(sx * 0.031, 0.030), S(sx * 0.047, 0.020)], 0.008, up=(0, 0, -1), end_fade=0.2)
+        R.append((c, A.fold(0.0018, 0.5, 0.0026)))
+        # lip lines on both lips, vertical ridges
+    R.append((Region(S(0, -0.063), EX, (0.020, 0.02, 0.013), 'cos'), A.ridge(0.0007, 0.0030, sharp=3, axis=0)))
+    # mouth corners: marionette lines
+    for sx in (-1, 1):
+        c = CurveRegion([S(sx * 0.030, -0.064), S(sx * 0.031, -0.077), S(sx * 0.026, -0.090)], 0.010, up=(0, 0, 1) if sx > 0 else (0, 0, -1), end_fade=0.2)
+        R.append((c, A.fold(0.0025, 0.4, 0.0030)))
+    return R
+
+PORE_AREA = lambda P: np.clip(1.0 - (np.abs(P[:, 0]) / 0.06) ** 2, 0, 1) * (P[:, 1] < -0.03) * np.clip((0.02 - P[:, 2]) / 0.02, 0, 1) * np.clip((P[:, 2] + 0.095) / 0.02, 0, 1)
+
+def make(layers=('macro', 'meso', 'micro'), h_coarse=0.012, ppf=3.0, pore=0.00035):
+    base = M.icosphere(3, 1.0); V, F = base; V = V * np.array([RX, RY, RZ])
+    Ls = []
+    def macro_apply(V_, N_, F_):
+        return A.deform(V_, F_, macro_regions(), mode='add', preserve_curvature=0)
+    mreg = meso_regions()
+    def meso_apply(V_, N_, F_):
+        return A.deform(V_, F_, mreg, mode='add')
+    def meso_act(P):
+        w = np.zeros(len(P))
+        for R, _ in mreg: w = np.maximum(w, (R.weight(P) > 1e-3) * 1.0)
+        return w
+    def macro_act(P):
+        w = np.zeros(len(P))
+        for R, _ in macro_regions_cache: w = np.maximum(w, (R.weight(P) > 1e-3) * 1.0)
+        return w
+    macro_regions_cache = macro_regions()
+    def micro_apply(V_, N_, F_):
+        a = PORE_AREA(V_)
+        n = M.band_noise(V_, 0.0012, 0.0050, amp_rel=pore / 0.003, seed=2)
+        # pores: sharp dimples where the noise is lowest, band limited, scale relative
+        d = np.minimum(n, 0) * 1.6 + 0.2 * np.maximum(n, 0)
+        return V_ + N_ * (d * (0.4 + 0.6 * a))[:, None]
+    # activity: macro features want ~8 mm, meso folds ~3 mm features, micro pores ~1.2 mm only on a mask
+    if 'macro' in layers: Ls.append(M.Layer('macro', 'macro', macro_apply, macro_act, 0.020))
+    if 'meso' in layers: Ls.append(M.Layer('meso', 'meso', meso_apply, meso_act, 0.0075))
+    if 'micro' in layers: Ls.append(M.Layer('micro', 'micro', micro_apply, lambda P: (PORE_AREA(P) > 0.15) * 1.0, 0.0030))
+    return M.build((V, F), Ls, h_coarse=h_coarse, ppf=ppf, max_tris=int(os.environ.get('MSC_MAX', '900000')), h_min=0.0012)
+
+keep = tuple(os.environ.get('MSC_LAYERS', 'macro,meso,micro').split(','))
+R = make(keep)
+_PV, _PN = M.sample_points(R.V, R.F, 0.0005)
+_P = dict(verts=_PV, normals=_PN, colors=(0.72, 0.60, 0.52), spacing=0.0010, rough=0.55)
+PARTS = [_P]
+_c = lambda az, el=0.0, d=0.62: (d * np.sin(az) * np.cos(el), -d * np.cos(az) * np.cos(el), d * np.sin(el))
+VIEW = os.environ.get('MSC_VIEW', 'front')
+_az = dict(front=0.0, three=0.7, side=1.45)[VIEW]
+CAM = dict(pos=_c(_az, 0.05), target=(0, -0.01, 0.0), fov=22)
+LIGHTS = [dict(dir=(0.35, -0.7, 0.6), color=(1.0, 0.97, 0.92), intensity=1.0, shadow=True), dict(dir=(-0.6, -0.4, 0.2), color=(0.7, 0.7, 0.75), intensity=0.35, shadow=False)]; ENV = {}; EXPOSURE = 1.0
+if __name__ == '__main__': print(R.stats); print(M.density_report(R.V, R.F))
