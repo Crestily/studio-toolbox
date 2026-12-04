@@ -185,3 +185,90 @@ def spoked_wheel(P, c, r_rim=0.34, r_hub=0.07, n=5, spoke_w=0.018, rim_w=0.028, 
     spoke = np.maximum(np.maximum(np.abs(across) - sw, along - r_rim + rim_w), -along + r_hub * 0.6)
     spoke = np.maximum(spoke, np.abs(w + dish * np.clip(along / max(r_rim, 1e-6), 0, 1)) - thick * 0.22)
     return np.minimum(np.minimum(ring, hub), spoke)
+
+
+# ================= structure tools, second batch =================
+@tool('shape')
+def section_loft(P, axis, lo, hi, top, bottom, half_width, radius, lean=None, roof_r=None,
+                 corner=0.010, **kw):
+    """core.loft plus two controls a car cabin needs: `lean` = (z0, z1, w0, w1) narrows the body
+    above z0 so the sides tumble home, and `roof_r` rounds the convex edges so the roof gets a real
+    edge instead of a dome. General: any lofted body with a tapered upper section."""
+    d = loft(P, axis, lo, hi, top, bottom, half_width, radius, **kw)
+    if lean is not None:
+        z0, z1, w0, w1 = lean
+        d = plan_taper_above(d, P, z0, z1, w0, w1, corner)
+    if roof_r:
+        d = round_edges(d, roof_r)
+    return d
+
+
+@tool('shape')
+def canopy_shell(P, x0, x1, z0, z1, w0, w1, t=0.020, n=2.6, axis='x'):
+    """A hollow tapered cabin shell: the greenhouse volume, hollowed by `t` so it reads as a frame
+    whose window openings are cut later. w0/w1 are half-widths at the two ends, z0/z1 the belt and
+    roof heights. General: any canopy, cockpit tub, helmet visor frame."""
+    ai, wi, hi = {'x': (0, 1, 2), 'y': (1, 0, 2), 'z': (2, 0, 1)}[axis]
+    u, v, w = P[:, ai], P[:, wi], P[:, hi]
+    tf = clamp((u - x0) / max(x1 - x0, 1e-6), 0.0, 1.0)
+    hv = 0.5 * (w1 + (w0 - w1) * tf)
+    hu = 0.5 * (z1 - z0) * (0.60 + 0.40 * np.sin(np.pi * tf) ** 0.5)
+    zc = 0.5 * (z0 + z1)
+    r = np.minimum(np.minimum(hv, hu) * 0.55, 0.10)
+    qv = np.abs(v) - np.maximum(hv - r, 1e-6)
+    qw = np.abs(w - zc) - np.maximum(hu - r, 1e-6)
+    outer = np.hypot(np.maximum(qv, 0.0), np.maximum(qw, 0.0)) + np.minimum(np.maximum(qv, qw), 0.0) - r
+    outer = np.maximum(outer, np.abs(u - 0.5 * (x0 + x1)) - 0.5 * (x1 - x0))
+    return shell(outer, t)
+
+
+@tool('shape')
+def recess_frame(d, P, shape, depth=0.012, border=0.018, corner=0.002):
+    """Recess only a frame-shaped band of a surface: the area where `shape` sits within `border` of
+    its own edge. General: grille surrounds, badge seats, any recessed panel with a raised rim."""
+    band = np.maximum(shape, -(shape + border))
+    return skin_inset(d, P, band, depth, corner)
+
+
+@tool('op')
+def blade_cut(d, P, n, offset, width=0.020, depth=0.030, gate=None, corner=0.002):
+    """Cut a thin blade-shaped slot along a plane (lamp blades, vent slats). Only a skin layer of
+    `depth` is removed, so it can never tunnel through a body."""
+    n = np.asarray(n, float); n = n / max(np.linalg.norm(n), 1e-9)
+    dist = (P - np.asarray(offset, float)) @ n
+    layer = np.maximum(d, -d - depth)
+    slot = np.abs(dist) - width * 0.5
+    if gate is not None:
+        slot = np.maximum(slot, -np.asarray(gate, float) * 1e3)
+    return smax_safe(d, -np.maximum(layer, slot), corner)
+
+
+@tool('shape')
+def lip_blade(P, pts, thick=0.014, height=0.030, z_base=None, taper=0.05):
+    """A thin upright blade that follows a plan polyline: splitter lip, spoiler lip, gutter.
+    z_base defaults to the lowest z on the line; the blade stands `height` above it."""
+    pts = np.asarray(pts, float)
+    plan = pts.copy(); plan[:, 2] = 0.0
+    q = P.copy(); q[:, 2] = 0.0
+    dist = polyline_dist(q, plan)
+    z0 = float(pts[:, 2].min()) if z_base is None else float(z_base)
+    return np.maximum(dist - thick * 0.5, np.maximum(z0 - P[:, 2], P[:, 2] - (z0 + height)))
+
+
+@tool('material')
+def tinted_glass(color=(0.010, 0.012, 0.014), rough=0.03, coat=True):
+    """Dark automotive glass: a tinted dielectric with an optional clear coat."""
+    return glass(tint=color, rough=rough, coat=coat)
+
+
+class Lights3:
+    """Light rig that also accepts 7-item softboxes (a 7th value is kept as an unused tag), so scenes
+    written against the later rig keep loading. Same math as core.Lights."""
+
+    def __init__(self, boxes, ambient=0.03, floor=0.015):
+        norm = [tuple(b[:6]) for b in boxes]
+        self._inner = Lights(norm, ambient=ambient, floor=floor)
+        self.boxes = boxes
+
+    def __getattr__(self, k):
+        return getattr(self._inner, k)

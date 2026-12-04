@@ -39,3 +39,19 @@ for k, f in cases.items():
     bad += (not ok)
     print('%-16s finite=%-5s min=%7.3f max=%6.3f gradmax=%5.2f %s' % (k, np.isfinite(d).all(), d.min(), d.max(), gm, 'OK' if ok else 'CHECK'))
 print('\n%d/%d ok, tools=%d' % (len(cases) - bad, len(cases), C.tool_report()[0]))
+
+# second batch
+line2 = [(0.0, -0.5, 0.5), (0.0, 0.0, 0.55), (0.0, 0.5, 0.5)]
+more = {
+ 'section_loft':  lambda Q: C.section_loft(Q, 'x', -1.2, 1.2, C.curve([(-1.2, 0.9), (1.2, 0.9)]), C.curve([(-1.2, 0.0), (1.2, 0.0)]), C.curve([(-1.2, 0.6), (1.2, 0.4)]), 0.05, lean=(0.5, 1.0, 0.55, 0.30), roof_r=0.03),
+ 'canopy_shell':  lambda Q: C.canopy_shell(Q, -0.6, 0.6, 0.5, 1.1, 0.7, 0.5, 0.02),
+ 'recess_frame':  lambda Q: C.recess_frame(body, Q, C.box(Q, C.V3(0, 0.5, 0.7), C.V3(0.25, 0.1, 0.2), 0.02), 0.012, 0.02),
+ 'blade_cut':     lambda Q: C.blade_cut(body, Q, (0, 1, 0), (0, 0.45, 0.7), 0.03, 0.03),
+ 'lip_blade':     lambda Q: C.lip_blade(Q, line2, 0.014, 0.03),
+}
+for k, f in more.items():
+    d = f(P); gm = gradmax(f)
+    print('%-16s finite=%-5s min=%7.3f max=%6.3f gradmax=%5.2f %s' % (k, np.isfinite(d).all(), d.min(), d.max(), gm, 'OK' if (np.isfinite(d).all() and gm < 3) else 'CHECK'))
+print('tools now', C.tool_report()[0])
+lg = C.Lights3([(0.2, 1.25, 0.9, 0.38, 5.0, 1, 0.55), (0.0, 0.2, 0.3, 0.2, 1.0, -1)])
+print('Lights3 ok, boxes', len(lg.boxes))
