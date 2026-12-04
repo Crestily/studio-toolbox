@@ -115,12 +115,15 @@ PARTS = [_P]
 import eyes as _EY
 from scipy.spatial import cKDTree as _KD
 for _s in (1, -1):
-    _EV, _EF, _EC = _EY.eyeball((_s * HM.EYE_C[0], HM.EYE_C[1], HM.EYE_C[2]), HM.EYE_R)
+    _EV, _EF, _EC = _EY.eyeball(HM.eye_center(_s), HM.EYE_R)
     _EP, _EN = M.sample_points(_EV, _EF, 0.0004)
     PARTS.append(dict(verts=_EP, normals=_EN, colors=_EC[_KD(_EV).query(_EP)[1]], spacing=0.0006, rough=0.15))
 _c = lambda az, el=0.0, d=0.62: (d * np.sin(az) * np.cos(el), -d * np.cos(az) * np.cos(el), d * np.sin(el))
 VIEW = os.environ.get('MSC_VIEW', 'front')
-_az = dict(front=0.0, three=0.7, side=1.45)[VIEW]
-CAM = dict(pos=_c(_az, 0.05), target=(0, -0.01, 0.0), fov=22)
+_az = dict(front=0.0, three=0.7, side=1.45, o_front=0.0, o_side=1.5708, o_back=3.1416, o_top=0.0)[VIEW]
+if VIEW.startswith('o_'):   # near-orthographic: camera 4 m away, fov scaled so the head has the same scale in all four views (0.30 m across)
+    _el = 1.5 if VIEW == 'o_top' else 0.0
+    CAM = dict(pos=_c(_az, _el, 4.0), target=(0, -0.01, -0.02), fov=2.6)
+else: CAM = dict(pos=_c(_az, 0.05), target=(0, -0.01, 0.0), fov=22)
 LIGHTS = [dict(dir=(0.35, -0.7, 0.6), color=(1.0, 0.97, 0.92), intensity=1.0, shadow=True), dict(dir=(-0.6, -0.4, 0.2), color=(0.7, 0.7, 0.75), intensity=0.35, shadow=False)]; ENV = {}; EXPOSURE = 1.0
 if __name__ == '__main__': print(R.stats); print(M.density_report(R.V, R.F))

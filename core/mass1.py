@@ -10,21 +10,25 @@ def rot(euler_deg):
     Ry = np.array([[np.cos(c), 0, np.sin(c)], [0, 1, 0], [-np.sin(c), 0, np.cos(c)]])
     return Rz @ Rx @ Ry
 
-def ellipsoid(center, radii, euler_deg=(0, 0, 0), power=2.0):
-    c = np.asarray(center, float); r = np.asarray(radii, float); R = rot(euler_deg); m = r.min()
+def ellipsoid(center, radii, euler_deg=(0, 0, 0), power=2.0, taper=None):
+    c = np.asarray(center, float); r0 = np.asarray(radii, float); r = r0; R = rot(euler_deg); m = r0.min()
     def f(P):
         p = ((np.asarray(P) - c) @ R)
-        if power == 2.0:                                  # iq's ellipsoid distance bound: much closer to a true distance than |q|-1
+        r = r0
+        if taper is not None:                              # taper=(src, dst, k): radius along dst scales by 1 + k * p[src]/r[src]
+            sa, da, k = taper; r = np.tile(r0, (len(p), 1)); r[:, da] = r0[da] * np.clip(1 + k * p[:, sa] / r0[sa], 0.25, 2.0)
+        if power == 2.0 and taper is None:                                  # iq's ellipsoid distance bound: much closer to a true distance than |q|-1
             k0 = np.linalg.norm(p / r, axis=1); k1 = np.linalg.norm(p / (r * r), axis=1)
             return np.where(k1 > 1e-12, k0 * (k0 - 1.0) / np.maximum(k1, 1e-12), -r.min())
         q = np.abs(p / r)
+        if power == 2.0: return ((q ** 2).sum(1) ** 0.5 - 1.0) * m
         return ((q ** power).sum(1) ** (1.0 / power) - 1.0) * m
-    ext = np.abs(R) @ r
+    ext = np.abs(R) @ r0 * (1.4 if taper is not None else 1.0)
     f.bmin = c - ext - 1e-3; f.bmax = c + ext + 1e-3
     return f
 
 
-def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4):
+def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4, post=None):
     """Union fields in order with skin1.fillet_union (exact rounded union, adds material only in the crease, no seam) and
     mesh. radii[i] is the fillet radius where fields[i] joins the union of fields[:i] (radii[0] unused). carve=[(field, k)] subtracts
     with a rounded rim (core41 smooth subtraction). Returns (V, F)."""
@@ -34,9 +38,11 @@ def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4):
         out = fields[0](Q)
         for f, r in zip(fields[1:], radii[1:]): out = skin1.fillet_union(out, f(Q), r)
         for cf, ck in (carve or []): out = -C._smin(-out, cf(Q), ck)
+        for pf, pr in (post or []): out = skin1.fillet_union(out, pf(Q), pr)      # masses added after the carve (ridges inside a bowl)
         return out
     kmax = max(radii)
-    bmin = np.min([f.bmin for f in fields], 0) - kmax; bmax = np.max([f.bmax for f in fields], 0) + kmax
+    allf = list(fields) + [p for p, _ in (post or [])]
+    bmin = np.min([f.bmin for f in allf], 0) - kmax; bmax = np.max([f.bmax for f in allf], 0) + kmax
     r = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)
     V, F = np.asarray(r[0], float), np.asarray(r[1], int)
     V, F, _ = C.fix_pinch(V, F, field=d)

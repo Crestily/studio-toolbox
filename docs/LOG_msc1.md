@@ -67,3 +67,9 @@ Files: core/aniso1.py, core/multiscale1.py, core/test_msc1.py (4 checks pass), s
   uniform at the finest 1.03M verts, 10.9x fewer.
 - Ear landmark z not re-measured after the move (the vertex filter picks up the cranium side). The derivation from BROW_Z / NOSE_BASE_Z is
   unchanged; re-measure with a tighter filter before quoting.
+
+## pass 12 (renders_msc/p12_c003cb87)
+- Cranium tapered toward the face (one mass, no wide sphere meeting a narrow face), brow fillet 0.022, asymmetry parameter MSC_ASYM (1.5 mm: eye line, nose, mouth, ear height), 60 mm ear with helix, lobe, concha, antihelix, tragus. Ear measured against the ear-less head (verts > 1.5 mm off it): top 4.3 / 2.7 mm below BROW_Z, bottom 0.0 / 2.0 mm from NOSE_BASE_Z (R/L), height 67 mm incl. lobe.
+- scripts/junction_measure.py: junction-masked signed skin1.edge_dihedral, hard min vs smooth min vs fillet, no carves, same mesher. Run at h=0.003 (comparable to the connection engine table) and 0.002. Mask = both mass fields within fillet radius + 1 mm.
+- Near-ortho views o_front/o_side/o_back/o_top (camera 4 m, fov 2.6) and section_p12.png. Faults: framing crops the head, lower-face skin lumpy, back view is a plain egg (no occiput/nape).
+- 138,175 verts, 276,359 tris, edge min 0.16 mm max 2.9 mm. No scorer.

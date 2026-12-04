@@ -19,6 +19,7 @@ def run(tag, layers, view, clay):
     os.replace(pre + '_new.png', pre + '.png')
 for view in ('front', 'three', 'side'):
     for clay in (True, False): run('all', 'macro,meso,micro', view, clay)
+for view in ('o_front', 'o_side', 'o_back', 'o_top'): run('all', 'macro,meso,micro', view, True)
 for tag, L in (('macro_only', 'macro'), ('macro_meso', 'macro,meso')):
     run(tag, L, 'front', True); run(tag, L, 'three', True)
 print(out)
