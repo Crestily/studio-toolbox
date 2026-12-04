@@ -62,7 +62,7 @@ def midrib(P, length=0.09, rise=0.004, thick=0.0016):
 
 
 def leaf_blade(P, length=0.095, width=0.042, curl=0.35, cup=0.45, stalk=0.020, stalk_r=0.0032,
-               thick=0.0022, twist=0.0, tip_round=0.55):
+               thick=0.0022, twist=0.0, tip_round=0.55, lobes=0, lobe_depth=0.0):
     """A leaf as one field: a blade that starts at a stalk, widens, then tapers to a tip, bending along its
     length (`curl`), cupping across its width (`cup`), optionally twisting (`twist`). Local +z runs from the
     stalk end to the tip, +y across the blade, +x through its thickness. The stalk is part of the same
@@ -71,6 +71,8 @@ def leaf_blade(P, length=0.095, width=0.042, curl=0.35, cup=0.45, stalk=0.020, s
     x = P[:, 0]; y = P[:, 1]; z = P[:, 2] - float(stalk)
     s = np.clip(z / max(float(length), 1e-9), 0.0, 1.0)
     w = float(width) * (np.sin(np.pi * np.clip(s, 0.0, 1.0) ** 0.62) ** 0.85)
+    if lobes:
+        w = w * (1.0 - float(lobe_depth) * (0.5 - 0.5 * np.cos(2.0 * np.pi * float(lobes) * s)))
     w = w * (1.0 - float(tip_round) * 0.25 * np.clip((s - 0.85) / 0.15, 0.0, 1.0))
     bx = float(curl) * float(length) * (s ** 2) + float(cup) * float(width) * (y / max(float(width), 1e-9)) ** 2
     t = float(thick) * (1.0 - 0.45 * s)

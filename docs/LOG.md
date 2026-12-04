@@ -1270,3 +1270,12 @@ set light and camera. Gaps: shadows not wired, limbs are hidden under leaves, le
 too uniform in size, trunk still short and a bit uniform in plate size.
 
 ## tree5 pass 2 (11:29 PST): thicker taller trunk (3.2 m, radius 0.78 to 0.52), bigger limb bundles (5 cords), brighter leaves with wider size and tint spread (0.8 to 2.5 scale, tint 0.32). Sub-trees thinner (radius 0.23, 5 generations) after thick blunt tips showed. Still: shadows and ground not wired, limbs still thin in the crown.
+
+## All-gaps pass (11:52 PST): tree5 with massive visible limbs, lobed leaf clusters, tiered crown, sky, ground, shadows, graded plates
+core26.leaf_blade got lobes/lobe_depth. core28: fill takes a list of envelopes (tiers) and `clear` (keeps leaves off thick members),
+plane (ground), speckle, shade_rule (core25 shadows as a paint rule, with `limit`), translucent_rule. core29: relief `grade` (cracks get
+finer with height). Scene: three big limb bundles + grown sub-trees, 5 leaf tiers, 14.5k leaf clusters of three lobed blades,
+sky via CLAY_KW bg, ground radius 16 faded into the horizon colour. Lesson: a big ground plane makes the splat render exceed
+2 minutes (splat footprint grows with spacing); keep ground vertex spacing near 0.05 and fade it out instead.
+Render ~57 s (trunk extraction is the cost when the scene changes). Gaps: limb ends blunt in places, shadows on ground
+hard-edged and blotchy near the horizon, grass flat, leaves still dotty, crown still flat-topped.

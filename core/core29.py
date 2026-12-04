@@ -158,6 +158,7 @@ def member_field(P, members, blend=0.03, lobes=0, lobe_amp=0.0, relief=None, k=1
             sel = np.where(near)[0]; j0 = best[0][1][sel]; th0 = best[0][2][sel]
             u = M.ARC[j0] + 3.1 * M.ID[j0]; v = th0 * M.R[j0].mean() * 1.0 + 0.0
             v = th0 * np.maximum(M.R[j0], 0.03)
+            g_ = 1.0 + relief.get('grade', 0.0) * np.maximum(P[sel, 2], 0.0); u = u * g_; v = v * g_
             c = fissure(u, v, scales=relief.get('scales', ((0.30, 1.0, 5.0), (0.11, 0.45, 4.0), (0.04, 0.18, 3.0))),
                         width=relief.get('width', 0.16), warp=relief.get('warp', 0.35), seed=relief.get('seed', 0.0))
             d = d.copy(); d[sel] = d[sel] + relief['depth'] * c
@@ -170,6 +171,7 @@ def crack_at(P, members, relief):
     P = np.asarray(P, float); dist, j = M.tree.query(P)
     rel = P - M.S[j]; th = np.arctan2(np.einsum('nc,nc->n', rel, M.B2[j]), np.einsum('nc,nc->n', rel, M.B1[j]))
     u = M.ARC[j] + 3.1 * M.ID[j]; v = th * np.maximum(M.R[j], 0.03)
+    g_ = 1.0 + relief.get('grade', 0.0) * np.maximum(P[:, 2], 0.0); u = u * g_; v = v * g_
     return fissure(u, v, scales=relief.get('scales'), width=relief.get('width', 0.16), warp=relief.get('warp', 0.35), seed=relief.get('seed', 0.0))
 
 

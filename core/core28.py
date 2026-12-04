@@ -26,21 +26,30 @@ def _members(segs, step=0.12):
     return np.array(pts), np.array(dirs), np.array(rad)
 
 
-def fill(segs, env, count=26000, reach=1.1, shell_bias=1.6, min_q=0.0, seed=0.0, outward=0.5, scatter=0.0, clump=0.0, clump_scale=1.6):
+def _q(P, env):
+    envs = env if isinstance(env, (list, tuple)) else [env]
+    return np.min([envelope_q(P, e) for e in envs], axis=0)
+
+
+def fill(segs, env, count=26000, reach=1.1, shell_bias=1.6, min_q=0.0, seed=0.0, outward=0.5, scatter=0.0, clump=0.0, clump_scale=1.6, clear=0.0, clear_min_r=0.1):
     """Sample `count` elements inside `env` (q < 1). Acceptance = shell weight q**shell_bias times a
     falloff in the distance to the nearest member, so the crown surface is denser than its middle and
     nothing floats farther than `reach` from wood. Returns positions and unit aim vectors."""
     rng = np.random.default_rng(int(abs(seed) * 977 + 5))
     M, D, R = _members(segs)
     tree = cKDTree(M)
-    lo = np.asarray(env['centre']) - np.asarray(env['radii']) * 1.1
-    hi = np.asarray(env['centre']) + np.asarray(env['radii']) * 1.1
+    envs = env if isinstance(env, (list, tuple)) else [env]
+    lo = np.min([np.asarray(e['centre']) - np.asarray(e['radii']) * 1.1 for e in envs], axis=0)
+    hi = np.max([np.asarray(e['centre']) + np.asarray(e['radii']) * 1.1 for e in envs], axis=0)
+    ctr = np.mean([np.asarray(e['centre']) for e in envs], axis=0)
     out_p = []; have = 0
     while have < count:
         P = rng.uniform(lo, hi, (count * 3, 3))
-        q = envelope_q(P, env)
+        q = _q(P, env)
         d, i = tree.query(P)
         w = np.clip(q, 0, 1) ** shell_bias * np.exp(-(d / reach) ** 2)
+        if clear:
+            Rm = R[i]; w = w * np.where(Rm > clear_min_r, np.clip((d - Rm * clear) / (Rm * 2.0), 0.03, 1.0), 1.0)
         if clump:
             c = P / clump_scale + seed
             nz = np.sin(c[:, 0] * 2.1 + np.sin(c[:, 1] * 1.3)) * np.sin(c[:, 1] * 1.9 + np.sin(c[:, 2] * 1.7)) * np.sin(c[:, 2] * 2.3 + np.sin(c[:, 0] * 1.1))
@@ -49,7 +58,7 @@ def fill(segs, env, count=26000, reach=1.1, shell_bias=1.6, min_q=0.0, seed=0.0,
         sel = P[ok]; out_p.append(sel); have += len(sel)
     P = np.concatenate(out_p)[:count]
     d, i = tree.query(P)
-    away = P - np.asarray(env['centre']); away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
+    away = P - ctr; away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
     aim = D[i] * rng.normal(0, 0.6, (len(P), 1)) + away * float(outward) + rng.normal(0, 0.55, P.shape)
     aim /= np.maximum(np.linalg.norm(aim, axis=1, keepdims=True), 1e-9)
     if scatter: P = P + rng.normal(0, scatter, P.shape)
@@ -105,20 +114,33 @@ def speckle(V, scale=0.35, seed=0.0):
     return np.clip(0.5 + 0.35 * a, 0, 1)
 
 
-def shade_rule(light_dir, lo, hi, base=None, tone=None, strength=0.6, soft=2.0, res=700, bias=0.35):
+def shade_rule(light_dir, lo, hi, base=None, tone=None, strength=0.6, soft=2.0, res=700, bias=0.35, limit=13.0):
     """A paint-rule function: optional base colour variation (tone(V) -> 0..1 between two colours), then
     multiplied by visibility from the light. The light depth buffer is built once from all vertices."""
     from core25 import shadow_visibility
     cache = {}
     def fn(V, N, C, mask):
+        import time; _t = time.time()
         C = C.copy(); idx = np.where(mask)[0]
         key = (len(V), float(V[:1000].sum()))
         if key not in cache:
             cache[key] = shadow_visibility(V, N, lo, hi, light_dir, res=res, spacing=0.02, soft=soft, strength=1.0, bias=bias)
         vis = cache[key][idx]
+        vis = np.where((np.abs(V[idx, 0]) > limit) | (np.abs(V[idx, 1]) > limit), 1.0, vis)
         col = C[idx]
         if base is not None:
             t = tone(V[idx])[:, None]; col = np.array(base[0])[None] * (1 - t) + np.array(base[1])[None] * t
         sh = 1.0 - strength * (1.0 - vis)
-        C[idx] = col * sh[:, None]; return C
+        C[idx] = col * sh[:, None]; print('shade_rule %.1fs n=%d' % (time.time() - _t, len(idx)), flush=True); return C
+    return fn
+
+
+def translucent_rule(light_dir, gain=0.6, tint=(1.0, 0.95, 0.45)):
+    """Paint-rule function: surfaces facing away from the light glow with a warm tint (light through thin parts)."""
+    L = np.asarray(light_dir, float); L = L / np.linalg.norm(L)
+    def fn(V, N, C, mask):
+        C = C.copy(); idx = np.where(mask)[0]
+        back = np.clip(-(N[idx] @ L), 0, 1)[:, None]
+        C[idx] = C[idx] * (1 + gain * back * np.array(tint)[None])
+        return np.clip(C, 0, 1.4)
     return fn
