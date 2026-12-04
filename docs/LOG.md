@@ -57,3 +57,14 @@
   every shape tool must be positive on a shell 1.5-2.2 m out. 13/13 clean, 24/24 gradient cases.
 - Honest state: the head is a real structural step up. The body is still a first pass and reads as
   tubes: no shoulder mass, the jacket is a thin skin with no folds, the neck join is abrupt.
+
+## 23:5x - pass 2 on the six items, and the tools inventory
+- Root cause of the "body regression": the jacket region field had its sign wrong, so the shell was
+  never built and the figure had NO torso at all. That is why the arms looked detached and the neck
+  had a gap. Fixed; the torso and shoulders exist now.
+- Head: jaw narrowed, band raised to sit above the eyes, plate smaller and higher; eyes pushed 10mm
+  back into deeper sockets with a lid shell; mouth got a lip band, corners and a lower lip.
+- Hands: bigger, fingers with knuckle creases.
+- loft_sections gained a `smooth` parameter (default 2) so a station table stops creasing at every
+  station. No other new tools.
+- tools_inventory.md at the repo root: 172 tools, 72 called from a scene, 100 not called from one.

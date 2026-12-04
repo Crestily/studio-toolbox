@@ -17,9 +17,9 @@ HIPY = 0.078
 # (z, centre x, centre y, half x, half y): the skull, jaw and cheek from a single table
 HEAD_SEC = [
     (1.440, 0.014, 0.0, 0.040, 0.032),
-    (1.468, 0.026, 0.0, 0.054, 0.044),
-    (1.500, 0.026, 0.0, 0.070, 0.062),
-    (1.530, 0.018, 0.0, 0.082, 0.076),
+    (1.468, 0.026, 0.0, 0.046, 0.038),
+    (1.500, 0.026, 0.0, 0.060, 0.054),
+    (1.530, 0.018, 0.0, 0.074, 0.068),
     (1.562, 0.010, 0.0, 0.090, 0.088),
     (1.596, 0.004, 0.0, 0.094, 0.096),
     (1.630, 0.002, 0.0, 0.090, 0.094),
@@ -43,14 +43,18 @@ def skull(P):
         d = dome(d, P, (0.0, sy * 0.040, 1.596), (0.028, 0.024), 0.0045, axis='x', power=2.2,
                  rim=0.010, rim_h=0.0012)
     for sy in (1, -1):
-        d = cavity(d, P, (0.086, sy * EYE_C[1], EYE_C[2]), (0.034, 0.026), 0.011, axis='x',
-                   power=2.1, rim=0.004, rim_h=0.0008)
+        d = cavity(d, P, (0.086, sy * EYE_C[1], EYE_C[2]), (0.032, 0.025), 0.017, axis='x',
+                   power=2.1, rim=0.005, rim_h=0.0010)
         d = planar_cut(d, P, (0.26, 0.0, 0.97), 0.26 * 0.078 + 0.97 * 1.585, gate=_eye_gate(P, sy),
                        bevel=0.0012)
         d = planar_cut(d, P, (0.26, 0.0, -0.97), 0.26 * 0.078 - 0.97 * 1.549, gate=_eye_gate(P, sy),
                        side=-1.0, bevel=0.0012)
-    d = cavity(d, P, (0.096, 0.0, 1.500), (0.026, 0.009), 0.014, axis='x', power=2.3,
-               rim=0.006, rim_h=0.0028)
+    d = cavity(d, P, (0.096, 0.0, 1.500), (0.023, 0.008), 0.013, axis='x', power=2.4,
+               rim=0.010, rim_h=0.0028)
+    for sy in (1, -1):
+        d = cavity(d, P, (0.094, sy * 0.023, 1.501), (0.004, 0.004), 0.009, axis='x', power=2.0)
+    d = dome(d, P, (0.0, 0.0, 1.489), (0.020, 0.006), 0.0022, axis='x', power=2.2,
+             rim=0.008, rim_h=0.0008)
     d = cavity(d, P, (0.0, 0.0, 1.424), (0.044, 0.050), 0.010, axis='z', power=2.6,
                rim=0.010, rim_h=0.0)
     for sy in (1, -1):
@@ -69,10 +73,12 @@ def skull(P):
 def eyes(P):
     out = None
     for sy in (1, -1):
-        c = (0.060, sy * EYE_C[1], EYE_C[2])
-        ball, iris_r, pupil_r, lid = eye(P, c, 0.0175, look=(1.0, sy * 0.05, 0.02),
+        c = (0.050, sy * EYE_C[1], EYE_C[2])
+        ball, iris_r, pupil_r, lid = eye(P, c, 0.0170, look=(1.0, sy * 0.05, 0.02),
                                         iris_r=0.60, pupil_r=0.28, lid=0.92)
-        out = ball if out is None else np.minimum(out, ball)
+        cap = shell_offset(ball, P, 0.0032, region=(P[:, 2] - (c[2] + 0.004)))
+        b = np.minimum(ball, cap)
+        out = b if out is None else np.minimum(out, b)
     return out
 
 
@@ -130,13 +136,13 @@ def hair(P):
 
 def band(P):
     sk = skull(P)
-    return np.maximum(np.abs(sk - 0.004) - 0.004, np.abs(P[:, 2] - 1.638) - 0.016)
+    return np.maximum(np.abs(sk - 0.004) - 0.004, np.abs(P[:, 2] - 1.652) - 0.013)
 
 
 def plate(P):
-    win = ((np.abs(P[:, 1] / 0.056) ** 4 + np.abs((P[:, 2] - 1.638) / 0.030) ** 4) ** 0.25 - 1.0) * 0.030
+    win = ((np.abs(P[:, 1] / 0.050) ** 4 + np.abs((P[:, 2] - 1.654) / 0.022) ** 4) ** 0.25 - 1.0) * 0.026
     d = shell_offset(skull(P), P, 0.012, region=win, rim=0.004, rim_h=0.004)
-    d = cavity(d, P, (0.108, 0.0, 1.638), (0.018, 0.010), 0.004, axis='x', power=2.0, rim=0.004)
+    d = cavity(d, P, (0.106, 0.0, 1.654), (0.016, 0.008), 0.004, axis='x', power=2.0, rim=0.004)
     return d
 
 
@@ -158,16 +164,21 @@ def torso(P):
 
 
 def jacket(P):
-    reg = np.maximum(P[:, 2] - 1.372, 1.900 - P[:, 2])                       # below the collar
-    d = shell_offset(torso(P), P, 0.016, region=reg, rim=0.014, rim_h=0.007)  # cloth over the body
+    reg = np.maximum(P[:, 2] - 1.372, 0.880 - P[:, 2])
+    d = shell_offset(torso(P), P, 0.018, region=reg, rim=0.022, rim_h=0.008)
     hem = np.maximum(np.abs(torso(P) - 0.016) - 0.004, np.abs(P[:, 2] - 0.930) - 0.010)
     d = np.minimum(d, hem)                                                    # hem band
     for sy in (1, -1):                                                        # sleeves
         d = blend(d, jointed_chain(P, [(0.0, sy * 0.150, 1.330), (0.006, sy * 0.198, 1.170),
                                        (0.012, sy * 0.220, 1.020), (0.018, sy * 0.232, 0.872)],
                                    [0.056, 0.048, 0.042, 0.036], k=0.012), 0.022)
+    for sy in (1, -1):                                                        # shoulder mass
+        d = dome(d, P, (0.0, sy * 0.146, 1.326), (0.064, 0.060), 0.020, axis='z', power=2.2,
+                 rim=0.024, rim_h=0.0016)
+        d = crease_ring(d, P, 'z', (0.010, sy * 0.218, 1.020), 0.042, 0.006, 0.0022)   # elbow crease
     collar = F.belt(P, V3(0.004, 0, 1.392), V3(0.076, 0.086, 0.062), 0.008, 1.392, 0.026)
     d = blend(d, collar, 0.012)
+    d = blend(d, taper_capsule(P, V3(0.004, 0, 1.330), V3(0.008, 0, 1.410), 0.062, 0.052), 0.020)
     return d
 
 
@@ -192,15 +203,15 @@ def hands(P):
                                       (0.828, 0.028, sy * 0.234, 0.034, 0.028),
                                       (0.856, 0.028, sy * 0.234, 0.030, 0.026)], power=3.0, cap=0.010)
         h = palm
-        for i, fy in enumerate((-0.030, -0.010, 0.010, 0.030)):          # four fingers
-            y0 = sy * (0.238 + fy)
-            h = np.minimum(h, jointed_chain(P, [(0.030, y0, 0.800), (0.034, y0, 0.775),
-                                                (0.032, y0, 0.752), (0.026, y0, 0.735)],
-                                            [0.0115, 0.0105, 0.0095, 0.0080],
-                                            crease=0.0016, crease_w=0.006))
-        h = np.minimum(h, jointed_chain(P, [(0.030, sy * 0.220, 0.830), (0.050, sy * 0.214, 0.812),
-                                            (0.058, sy * 0.208, 0.795)],
-                                        [0.0135, 0.0120, 0.0095], crease=0.0016, crease_w=0.006))
+        for i, fy in enumerate((-0.036, -0.012, 0.012, 0.036)):
+            y0 = sy * (0.234 + fy)
+            h = np.minimum(h, jointed_chain(P, [(0.030, y0, 0.800), (0.036, y0, 0.770),
+                                                (0.034, y0, 0.740), (0.026, y0, 0.718)],
+                                            [0.0145, 0.0132, 0.0118, 0.0098],
+                                            crease=0.0018, crease_w=0.007))
+        h = np.minimum(h, jointed_chain(P, [(0.028, sy * 0.208, 0.836), (0.052, sy * 0.200, 0.816),
+                                            (0.062, sy * 0.194, 0.796)],
+                                        [0.0165, 0.0148, 0.0115], crease=0.0018, crease_w=0.007))
         out = h if out is None else np.minimum(out, h)
     return out
 

@@ -180,8 +180,20 @@ def taper_capsule(P, a, b, r0, r1=None):
     return vlen(P - (a + t[:, None] * ab)) - (r0 + (r1 - r0) * t)
 
 
+def _interp_smooth(t, ts, vals, passes=2):
+    """Interpolate a station table through a smoothed dense curve, so the body does not crease at
+    every station. passes=0 is plain linear interpolation (visible bands at each station)."""
+    if passes <= 0 or len(ts) < 3: return np.interp(t, ts, vals)
+    n = max(96, 16 * len(ts))
+    tt = np.linspace(ts[0], ts[-1], n); vv = np.interp(tt, ts, vals)
+    for _ in range(passes):
+        vm = np.concatenate([[vv[0]], vv[:-1]]); vp = np.concatenate([vv[1:], [vv[-1]]])
+        vv = 0.25 * vm + 0.5 * vv + 0.25 * vp
+    return np.interp(t, tt, vv)
+
+
 @tool('shape')
-def loft_sections(P, axis='z', sections=None, power=2.0, cap=0.0, shear=0.0):
+def loft_sections(P, axis='z', sections=None, power=2.0, cap=0.0, shear=0.0, smooth=2):
     """A body swept through a table of cross-sections: one lofted torso instead of stacked blobs.
     Each section is (t, u, v, hu, hv): position t along `axis`, centre (u, v) in the two other
     coordinates, half-sizes hu and hv. Between stations the section is a superellipse of exponent
@@ -191,8 +203,10 @@ def loft_sections(P, axis='z', sections=None, power=2.0, cap=0.0, shear=0.0):
     sec = sec[np.argsort(sec[:, 0])]
     ts = sec[:, 0]
     t = P[:, i] + shear * (P[:, j] - sec[:, 1].mean())
-    cu = np.interp(t, ts, sec[:, 1]); cv = np.interp(t, ts, sec[:, 2])
-    hu = np.interp(t, ts, sec[:, 3]); hv = np.interp(t, ts, sec[:, 4])
+    cu = _interp_smooth(t, ts, sec[:, 1], smooth)
+    cv = _interp_smooth(t, ts, sec[:, 2], smooth)
+    hu = _interp_smooth(t, ts, sec[:, 3], smooth)
+    hv = _interp_smooth(t, ts, sec[:, 4], smooth)
     du = (P[:, j] - cu) / np.maximum(hu, 1e-6)
     dv = (P[:, k] - cv) / np.maximum(hv, 1e-6)
     rho = (np.abs(du) ** power + np.abs(dv) ** power) ** (1.0 / power)
