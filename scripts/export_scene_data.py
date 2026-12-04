@@ -161,12 +161,12 @@ Y = (0, 1, 0)
 _A = lambda sg: (1, sg, 0.125, 0.06); _Lg = lambda sg: (1, sg, 0.0, 0.05)
 if not os.environ.get('NOJOINTS'):
     mp['joints'] = []
-    def _J(piv, ang, n, a, b, rad, soft=0.1, ls=0.03, only=None): mp['joints'].append(dict(pivot=piv, axis=Y, angle=ang, n=n, soft=soft, limit=[a, b, rad, ls], only=only))
+    def _J(piv, ang, n, a, b, rad, soft=0.1, ls=0.03, only=None): mp['joints'].append(dict(pivot=piv, axis=Y, angle=ang, n=n, soft=soft, limit=[a, b, rad, ls], only=only, radius_by={'body': rad * 0.6, 'hands': rad * 1.5}))
     ARM = ['body', 'jacket', 'hands', 'plate']; LEG = ['body', 'pants', 'sandals']
     D = [0, 0, -1]
-    for sg, (ae, as_, ke, ks, he, hs) in ((1, (-22, -38, 45, -30, 0, 0)), (-1, (15, 35, 20, 12, 0, 0))):   # forearm, upper arm, shin, thigh angles
-        _J([0.008, sg * 0.165, 1.056], ae, D, [0.008, sg * 0.165, 1.056], [0.1, sg * 0.182, 0.74], 0.14, only=ARM)
-        _J([0.0, sg * 0.151, 1.305], as_, D, [0.0, sg * 0.151, 1.305], [0.1, sg * 0.182, 0.74], 0.14, only=ARM)
+    for sg, (ae, as_, ke, ks, he, hs) in ((1, (-45, -28, 45, -30, 0, 0)), (-1, (15, 35, 20, 12, 0, 0))):   # forearm, upper arm, shin, thigh angles
+        _J([0.008, sg * 0.165, 1.056], ae, D, [0.008, sg * 0.165, 1.056], [0.1, sg * 0.182, 0.74], 0.115, only=ARM)
+        _J([0.0, sg * 0.151, 1.305], as_, D, [0.0, sg * 0.151, 1.305], [0.1, sg * 0.182, 0.74], 0.115, only=ARM)
         _J([0.005, sg * 0.11, 0.472], ke, D, [0.005, sg * 0.11, 0.472], [0.0, sg * 0.11, 0.0], 0.15, soft=0.12, only=LEG)
         _J([0.0, sg * 0.099, 0.834], as_ * 0 + hs + (-30 if sg == 1 else 12), D, [0.0, sg * 0.1, 0.834], [0.0, sg * 0.11, 0.0], 0.15, soft=0.10, only=LEG)
     mp['joints'] += [dict(pivot=[0.0, 0.0, 1.40], axis=Y, angle=-8, n=[0, 0, 1], soft=0.08), dict(pivot=[0.0, 0.0, 0.9], axis=Y, angle=12, n=[0, 0, 1], soft=0.10)]

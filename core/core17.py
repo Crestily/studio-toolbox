@@ -88,7 +88,9 @@ def pose_points(V, spec, name=None):
     for j in spec.get('joints', []):
         if j.get('only') and name not in j['only']: W.append(None); continue
         w = _smooth(((rest - np.asarray(j['pivot'])) @ (np.asarray(j['n']) / np.linalg.norm(j['n']))) / j.get('soft', 0.04) + 0.5)
-        if j.get('limit'): w = w * _capsule_gate(rest, j['limit'])
+        if j.get('limit'):
+            lim = list(j['limit']); lim[2] = j.get('radius_by', {}).get(name, lim[2])     # an inner layer needs a thinner capsule than the cloth over it
+            w = w * _capsule_gate(rest, lim)
         W.append(w)
     for j, w in zip(spec.get('joints', []), W):
         if w is None: continue

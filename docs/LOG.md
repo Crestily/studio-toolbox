@@ -327,3 +327,7 @@ splat_buffers + toon_render: flat colour, N hard light bands (band_edges, shadow
 
 ## 05:11 look track batch 2 (core16): decals and paint rules
 paint_curves (projected decal lines), paint_box, paint_gradient, apply_paint (rule list), SUBDIV (per object mesh subdivision so thin lines resolve), TOON_SMOOTH (smoother normals for cel bands on cloth). Rules are data in scenes/naruto_data.py COLOR_RULES. Face: brows, lid lines, mouth, nose, whisker marks. Collar colour box.
+
+## 05:22 structure track (core17): mesh-level pose
+joint_bend / region_warp as field warps shredded the cloth (the blend zone distorts the field, and arms overlap the torso). Switched to forward point transforms on the finished meshes: pose_points(V, spec, name) = proportion warps (region scale/shift), joints (child first, weights from rest, capsule gate per joint, per-object radius, `only` object list), then the shear gesture. Spec lives in rigs/naruto_scene.json 'mesh_pose' (exporter). Rest meshes are cached, so a new pose costs about 20 s for 3 views. Face paint runs on rest positions, then the pose moves it. Naruto: head x1.2, eyes x1.35 and wider, waist y x0.86, torso lean 12, head counter tilt, one arm forward bent, one back, knees bent. Views: full34form. NOPOSE=1 off.
+Known: a skin patch shows at the right hip and a jacket flap near the forward hand (arm and torso share one cloth surface at rest). Fix is a rest pose with arms apart (A pose), then pose from that.
