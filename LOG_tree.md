@@ -1228,3 +1228,19 @@ TRUNK DEPARTURE AZIMUTHS, 21 laterals: -150 -117 -109 -89 -81 -51 -47 -45 -24 -1
   103 105 131 174; sectors -180:0 -150:1 -120:2 -90:2 -60:3 -30:3 0:2 30:1 60:3 90:2 120:1 150:1, even = 1.8.
 So the departures from the trunk are spread and the tips are not: the clumping happens after departure, in the
 attraction and competition stage, and the gap in the picture is coverage rather than density.
+
+## The attractor field is even; the tips are not; attraction is not even connected
+
+Sector, attractor share / tip share, 30 deg (even = 0.083):
+  -180 0.082/0.025  -150 0.083/0.102  -120 0.084/0.023  -90 0.086/0.026
+   -60 0.083/0.155   -30 0.084/0.197     0 0.083/0.050   30 0.084/0.121
+    60 0.083/0.026    90 0.082/0.115   120 0.081/0.055  150 0.085/0.103
+  attractor max/min 1.05, tips max/min 8.52.
+ATTR_W is 0.0 in the working configuration, so attraction is not connected at all: the point field is not the
+source, and the clumping comes from competition and the fork azimuth rule. Two controls agree:
+  TIP_K 0.02 at the same radius: core 0.48, 1286 tips, azimuth ratio 8.97 (no better)
+  TIP_RC 1.2 / 2.0 / 3.2: azimuth ratio 7.92 / 8.52 / 9.55 (widening makes it worse)
+So competition is not the source either. The remaining candidate is the azimuth rule: at a fork
+a = radians(137.507764) * fc about an axis perpendicular to the parent's own direction, and that local axis
+rotates with the parent, so a golden sequence about local perpendiculars does not project to an even spread about
+the vertical.

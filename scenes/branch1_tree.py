@@ -270,6 +270,7 @@ def build(verbose=True):
         len(crown_pts), SHELL_DEPTH))
     cvol = fvol
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
+    globals()['_CROWN_PTS'] = np.asarray(crown_pts, float).reshape(-1, 3)
     if _MODE_TIPS:
         _runT = B.grow_tips(seedsA, step=float(os.environ.get('TIP_STEP', '0.15')),
                             fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '26')), angle_order=float(os.environ.get('TIP_ANGLE_ORDER', '6.0')), angle_sd=float(os.environ.get('TIP_ANGLE_SD', '5.0')), angle_sd_order=float(os.environ.get('TIP_ANGLE_SD_ORDER', '0.6')), trop_sd=float(os.environ.get('TIP_TROP_SD', '0.25')), trop_sd_order=float(os.environ.get('TIP_TROP_SD_ORDER', '0.8')), droop=float(os.environ.get('TIP_DROOP', '0.8')), droop_order=float(os.environ.get('TIP_DROOP_ORDER', '1.2')), dep_a=float(os.environ.get('TIP_DEP_A', '0.0')), dep_b=float(os.environ.get('TIP_DEP_B', '0.0')), dep_scale=float(os.environ.get('TIP_DEP_SCALE', '10.85')), dep_rate=float(os.environ.get('TIP_DEP_RATE', '1.0')), dep_len=([float(v) for v in os.environ['TIP_DEP_L'].split(',')] if os.environ.get('TIP_DEP_L') else None),
