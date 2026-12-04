@@ -3,11 +3,21 @@
 Two capped cylinders, radius 0.05, length 0.4, axes x and z, crossing at their midpoints at a
 right angle. Each method fuses the SAME two exact fields; meshes are welded at 0.15 of a cell
 first (the standard post-extraction step: exact field zeros on grid nodes leave degenerate
-slivers whose normals are noise). Per method three numbers:
+slivers whose normals are noise). Per method five numbers:
   1. enclosed volume vs the analytic union volume (2*pi*r^2*L - 16*r^3/3, Steinmetz intersection)
   2. max outward displacement of any mesh vertex from BOTH original surfaces (exact capped-cylinder
      SDFs): how far the fused skin sits outside the union of the two parts
-  3. sharpest concave dihedral angle on the mesh (degrees from flat; 0 = no concave edge)
+  3. sharpest concave dihedral angle in the junction region (degrees from flat; 0 = no concave edge)
+  4. lift area: the fraction of the surface that sits more than a fifth of max outward outside the
+     union. A tight bump and a broad flank lift can share the same peak; this separates them.
+
+Two comparisons, on two different axes:
+  A. equal k: the raw cost of each operator at the same radius parameter. This axis OVERCHARGES
+     the rounded union: at equal k it removes more crease (smaller residual concave angle), so a
+     bigger volume delta is partly work done, not waste.
+  B. matched crease: sweep k for each operator, pick the k that lands each on the SAME residual
+     concave angle, and measure the volume and lift at that k (the volume is measured at the
+     matched k, never interpolated). This is the fair axis: same job, compare cost.
 
 Formulas under test (both in core41): smin is the polynomial smooth min (lifts both surfaces by up
 to k/4 where they meet); _runion is iq's opUnionRound, a tangent-arc fillet of radius k that adds
@@ -79,23 +89,68 @@ def in_junction(em):
     return (np.hypot(em[:, 1], em[:, 2]) < JUNCTION_R) & (np.hypot(em[:, 0], em[:, 1]) < JUNCTION_R)
 
 
+def meshed(op, kk):
+    V, F = C.fuse([c1, c2], k=kk, h=h, op=op)
+    return B.weld((V, F), 0.15 * h)
+
+
+def measure(V, F):
+    """The four numbers for one mesh."""
+    vol = float(np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
+    out = np.minimum(c1(V), c2(V))                        # signed distance from the union surface
+    maxout = float(out.max())
+    conc = dihedral_sharpest_concave(V, F, em_mask=in_junction)
+    p = V[F]
+    area = 0.5 * np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+    lift = float(area[out[F].mean(1) > 0.2 * maxout].sum() / area.sum()) if maxout > 0 else 0.0
+    return dict(vol=vol, dvol=(vol - V_analytic) / V_analytic * 100, maxout=maxout, conc=conc, lift=lift)
+
+
+def row(name, m):
+    print(f"{name:<22}{m['vol']:>12.6e} {m['dvol']:>10.2f}% {m['maxout']:>11.3e} {m['conc']:>10.1f} {m['lift'] * 100:>9.1f}%")
+
+
 print(f"analytic union volume: {V_analytic:.6e}   (cylinders r={r}, L={L}, right angle, meshed at h={h})")
-print(f"{'method':<16}{'volume':>12} {'vs analytic':>12} {'max outward':>12} {'concave deg':>12}")
+print()
+print("A. equal k (raw cost at the same radius parameter; overcharges round, see docstring)")
+print(f"{'method':<22}{'volume':>12} {'vs analytic':>11} {'max outward':>12} {'concave':>11} {'lift area':>10}")
 for name, kk, op in (("min", 0.0, 'smin'),
                      ("smin k=0.01", 0.01, 'smin'),
                      ("smin k=0.02", 0.02, 'smin'),
                      ("round k=0.01", 0.01, 'round'),
                      ("round k=0.02", 0.02, 'round')):
-    V, F = C.fuse([c1, c2], k=kk, h=h, op=op)
-    V, F = B.weld((V, F), 0.15 * h)
-    vol = float(np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
-    outward_signed = float(np.minimum(c1(V), c2(V)).max())
-    conc = dihedral_sharpest_concave(V, F, em_mask=in_junction)
-    print(f"{name:<16}{vol:>12.6e} {(vol - V_analytic) / V_analytic * 100:>11.2f}% {outward_signed:>12.3e} {conc:>11.1f}")
+    row(name, measure(*meshed(op, kk)))
 
 # sanity gates: the plain union should mesh within 2% of analytic, and every method must enclose it
-V0, F0 = C.fuse([c1, c2], k=0.0, h=h)
-V0, F0 = B.weld((V0, F0), 0.15 * h)
-v0 = float(np.einsum('ij,ij->i', V0[F0[:, 0]], np.cross(V0[F0[:, 1]], V0[F0[:, 2]])).sum() / 6.0)
-assert abs(v0 - V_analytic) / V_analytic < 0.02, f"plain union volume off by {abs(v0 - V_analytic) / V_analytic:.2%}"
-print("gates: plain union within 2% of analytic volume: OK")
+m0 = measure(*meshed('smin', 0.0))
+assert abs(m0['dvol']) < 2, f"plain union volume off by {abs(m0['dvol']):.2f}%"
+print("gate: plain union within 2% of analytic volume: OK")
+
+print()
+print("B. matched crease (same residual concave angle, cost measured at the matched k)")
+SWEEP = (0.006, 0.008, 0.010, 0.012, 0.015, 0.018, 0.021, 0.024, 0.028, 0.032)
+curves = {}
+for op in ('smin', 'round'):
+    curves[op] = [(kk, measure(*meshed(op, kk))['conc']) for kk in SWEEP]
+    print(f"{op} angle(k): " + "  ".join(f"{kk:g}->{a:.1f}" for kk, a in curves[op]))
+
+
+def k_for_angle(op, target):
+    """Interpolate the k that lands this operator on the target angle, from its measured sweep. The
+    volume is then MEASURED at that k, not interpolated."""
+    pts = sorted(curves[op])
+    for (k1, a1), (k2, a2) in zip(pts, pts[1:]):
+        if (a1 - target) * (a2 - target) <= 0 and a1 != a2:
+            return k1 + (k2 - k1) * (a1 - target) / (a1 - a2)
+    return None
+
+
+for target in (16.0, 11.0, 8.0):
+    for op in ('smin', 'round'):
+        kk = k_for_angle(op, target)
+        if kk is None:
+            print(f"target {target:g} deg, {op}: outside measured sweep, skipped")
+            continue
+        m = measure(*meshed(op, kk))
+        row(f"{op} k={kk:.4f} (ang {m['conc']:.1f})", m)
+    print()

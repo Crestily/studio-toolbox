@@ -166,3 +166,24 @@ Two metric findings worth keeping:
    (atan2(e . (n1 x n2), n1 . n2), negative = concave, calibrated on a box and an L-union) shows
    ~33 deg of spurious concavity on a lone exact cylinder's rims (surface-nets dimpling on the
    rounded band). The test therefore reports junction-region concavity only, and says so.
+
+### Correction: matched-crease axis, not equal k (main's catch, same day)
+My equal-k table above charges round for work it did that smin did not: at equal k round removes more
+crease (14.8 deg vs smin's 17.9 at k=0.01). The fair axis is matched residual crease angle. The test
+now sweeps k for each operator, picks the k that lands each on the same angle (k interpolated from
+its own measured curve, volume MEASURED at that k, never interpolated), and adds a lift-area column:
+the fraction of the surface sitting above a fifth of the method's own max outward. Result, round
+wins at every matched crease on all three axes:
+
+  matched angle   smin k     dvol     maxout    lift    round k    dvol     maxout    lift
+  ~15.6 deg       0.0137     +0.54%   3.50e-3   6.2%    0.0089     +0.28%   2.67e-3   4.6%
+  ~12.5 deg       0.0172     +0.87%   4.34e-3   7.5%    0.0131     +0.65%   3.89e-3   6.4%
+  ~8 deg          0.0271     +2.14%   6.80e-3  11.2%    0.0176     +1.19%   5.19e-3   8.3%
+
+(The angle(k) curves are noisy at the mesh scale, so matched pairs land within about 1.5 deg of
+each other; the gaps are larger than that noise.) And the lift-area number is the one that matters
+for a silhouette: smin spreads its inflation over a BROAD flank band (11.2% of the surface lifted
+at the 8-degree match), round keeps a tight bump at the crease (8.3%). A broad lift is what makes
+a limb read inflated along its length; a tight bump at a joint is invisible. So the skinning
+agent's direction (fillet better) is right, and its factor (4x) was too big: about 1.3x to 1.8x on
+volume at matched crease in this case. smin remains the fuse default until main rules.
