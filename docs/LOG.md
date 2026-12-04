@@ -180,3 +180,11 @@
   Still wrong: the chest planes read as two small buttons rather than a plane, the front silhouette
   from shoulder to hem is a straight slab because the arms cover the waist, the hands are blobs and
   the head is unchanged.
+- Measured after the render, not guessed: the pec plane is in the geometry. The front surface at
+  chest height goes from x 0.1175 at y = 0.05 to 0.1318 with the sculpt on, a 13 cm plane that
+  stands 14 mm proud. It still reads as two small buttons in the render, so the problem is the
+  light, not the shape: the studio HDRI is almost shadowless from the front. Next: a raking key
+  light (low, from one side) for form checks, and judge form on that image.
+- Side view before/after: still a plank. In profile the near arm covers the torso's side, and the
+  chest only projects 6 cm past it, so the outline is nearly a straight line. The chest and the seat
+  need to project further, and the arm needs to sit slightly forward of the waist.
