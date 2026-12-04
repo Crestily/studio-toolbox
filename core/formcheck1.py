@@ -43,6 +43,7 @@ CHAIN_MIN_EDGES = 4      # a crease chain shorter than this many edges is dimpli
 LR_FLAG = 0.02           # left-right deviation above 2% of the bounding diagonal is flagged
 PINCH_FLAG = 0.80        # a local minimum in the section area below this fraction of the lower neighbouring peak
 BULGE_FLAG = 1.25        # a local maximum above this multiple of the higher neighbouring trough
+WIDE = 3.0               # how far past the resolution threshold the closest-approach number is searched
 SHEET_FACTOR = 1.0       # two OPPOSITE-FACING sheets closer than this x the mesh's median edge are thinner than the mesh can resolve
 SHEET_OPPOSED = -0.5     # normals must be at least this opposed (dot) to count as two sheets rather than one surface
 
@@ -598,21 +599,58 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
     n_eff = max(n_eff, 2000)
     P, fid = sample_surface(M, n_eff, seed)
     N = face_normals(M.V, M.F)[fid]
-    pr = cKDTree(P).query_pairs(thr, output_type='ndarray')
+    # faces that share a vertex are the same sheet one ring apart, not two sheets: exclude them before any distance is read
+    nbr = _face_neighbours(M)
+    pr = cKDTree(P).query_pairs(WIDE * thr, output_type='ndarray')
     out = dict(threshold=thr, factor=factor, median_edge=M.edge_median, samples=n_eff,
                sample_spacing=float(np.sqrt(M.area / max(n_eff, 1))), pairs_within_threshold=int(len(pr)),
-               n_pairs=0, min_separation=None, at=None)
+               n_pairs=0, min_separation=None, at=None, searched_to=WIDE * thr)
     if len(pr):
-        d = np.linalg.norm(P[pr[:, 0]] - P[pr[:, 1]], axis=1)
-        dot = np.einsum('ij,ij->i', N[pr[:, 0]], N[pr[:, 1]])
-        thin = (dot < opposed) & (d < thr)
-        out['n_pairs'] = int(thin.sum())
-        if thin.any():
-            j = int(np.argmin(d[thin]))
-            i0, i1 = pr[thin][j]
-            out.update(min_separation=float(d[thin][j]), at=(0.5 * (P[i0] + P[i1])).tolist(), normals_dot=float(dot[thin][j]))
+        i0, i1 = pr[:, 0], pr[:, 1]
+        keep = ~_is_neighbour(nbr, len(M.F), fid[i0], fid[i1])
+        i0, i1 = i0[keep], i1[keep]
+        d = np.linalg.norm(P[i0] - P[i1], axis=1)
+        dot = np.einsum('ij,ij->i', N[i0], N[i1])
+        opp = dot < opposed
+        out['n_pairs'] = int((opp & (d < thr)).sum())
+        # THE NUMBER BESIDE THE COUNT: closest approach between two opposite-facing sheets, searched out to WIDE x the
+        # threshold, so a clean mesh still carries a distance instead of a None. A count with no distance beside it cannot
+        # tell "clean" from "not yet resolved" (the ear case: 0 fold-backs with the sheets 0.83 of a cell apart).
+        if opp.any():
+            j = int(np.argmin(d[opp]))
+            j0, j1 = i0[opp][j], i1[opp][j]
+            out.update(min_separation=float(d[opp][j]), min_separation_cells=float(d[opp][j] / M.edge_median),
+                       at=(0.5 * (P[j0] + P[j1])).tolist(), normals_dot=float(dot[opp][j]))
+        if (opp & (d < thr)).any():
+            j = int(np.argmin(d[opp & (d < thr)]))
+            j0, j1 = i0[opp & (d < thr)][j], i1[opp & (d < thr)][j]
+            out['thin_at'] = (0.5 * (P[j0] + P[j1])).tolist()
     out['verdict'] = 'FAIL' if out['n_pairs'] else 'PASS'
     return out
+
+
+def _face_neighbours(M):
+    """Sorted int64 keys (fa * n_f + fb) for every pair of faces that share a vertex. Two faces one ring apart are the same
+    sheet, so their distance is the cell size, not a separation. Sparse throughout: 200k faces would need 160 GB as a dense
+    boolean matrix."""
+    nf = len(M.F)
+    A = sparse.csr_matrix((np.ones(M.F.size), (M.F.reshape(-1), np.repeat(np.arange(nf), 3))),
+                          shape=(int(M.F.max()) + 1, nf))
+    C = (A.T @ A).tocoo()
+    k = C.row != C.col
+    return np.sort(C.row[k].astype(np.int64) * nf + C.col[k])
+
+
+def _is_neighbour(nbr, nf, fa, fb):
+    """Which of the (fa, fb) pairs are one-ring neighbours, against the sorted key array from _face_neighbours."""
+    if nbr is None or len(nbr) == 0:
+        return np.zeros(len(fa), bool)
+    key = fa.astype(np.int64) * nf + fb
+    i = np.searchsorted(nbr, key)
+    hit = np.zeros(len(key), bool)
+    ok = i < len(nbr)
+    hit[ok] = nbr[i[ok]] == key[ok]
+    return hit
 
 
 def _intervals_overlap(Ta, Tb, Na, Nb, db_on_a, da_on_b, tol):
@@ -1122,11 +1160,24 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         fl.append('left-right deviation max %.1f%% of diagonal at %s' % (100 * rep['left_right']['max_frac_diag'],
                                                                      np.round(rep['left_right']['max_at'], 3).tolist()))
     rep['sheets'] = sheet_separation(M)
+    _sh = rep['sheets']
+    if _sh.get('min_separation') is not None and _sh['verdict'] == 'PASS' and _sh.get('min_separation_cells', 9) < 1.5:
+        fl.append('RESOLUTION FLOOR: PASS but UNSUPPORTED - closest approach between opposite-facing sheets is %.2f mm = %.2f cells '
+                  '(median edge %.2f mm) at %s. Under ~1.5 cells the count cannot tell clean from not-yet-resolved: this verdict does '
+                  'not survive a cell change.' % (1000 * _sh['min_separation'], _sh['min_separation_cells'],
+                                                   1000 * _sh['median_edge'], np.round(_sh['at'], 3).tolist()))
+    elif _sh.get('min_separation') is not None and _sh['verdict'] == 'PASS':
+        fl.append('resolution floor PASS with margin: closest opposite-facing approach %.2f mm = %.2f cells at %s' % (
+            1000 * _sh['min_separation'], _sh['min_separation_cells'], np.round(_sh['at'], 3).tolist()))
+    elif _sh['verdict'] == 'PASS' and not _sh.get('not_meaningful'):
+        fl.append('resolution floor PASS with no opposite-facing pair inside %.1f cells: the closest approach is at least that, '
+                  'so the zero count is supported here' % (WIDE,))
     if rep['sheets']['verdict'] == 'FAIL':
-        fl.append('RESOLUTION FLOOR: FAIL - two opposite-facing sheets are %.3g mm apart at %s, under the %.3g mm median edge: '
+        fl.append('RESOLUTION FLOOR: FAIL - two opposite-facing sheets are %.3g mm = %.2f cells apart at %s, under the %.3g mm median edge: '
                   'the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, '
                   'the representation or a declared minimum feature size has to change.'
-                  % (1000 * rep['sheets']['min_separation'], np.round(rep['sheets']['at'], 3).tolist(), 1000 * rep['sheets']['threshold']))
+                  % (1000 * rep['sheets']['min_separation'], rep['sheets'].get('min_separation_cells', float('nan')),
+                     np.round(rep['sheets']['at'], 3).tolist(), 1000 * rep['sheets']['threshold']))
     rep['curvature'] = curvature_steps(M)   # EXPERIMENTAL, deliberately NOT on the verdict line: see docs/LOG.md 15:4x
     rep['self_intersections'] = self_intersections(M)
     if rep['self_intersections']['verdict'] == 'FAIL':

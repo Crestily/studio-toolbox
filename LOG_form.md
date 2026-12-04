@@ -277,3 +277,28 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   curvature (a straight line), which removes the frame from the question entirely.
 - formcheck1.rasterise now returns fid, the face id per pixel, so instance-coloured views can be built on the house
   rasteriser instead of a copy (the stair agent needed it and had to fork the function).
+
+## 15:9y - the fold needs a TURNING spine, and it survives a cell change (rule change: a count never travels without a distance)
+- The straight-spine control. Same keys, same rolls, spine straight (constant frame, same 0.175 m length):
+    roll 0, taper PASS | roll 40, taper PASS | roll 0, no taper PASS | roll 40, no taper PASS   (all four clean)
+  So roll + taper on a straight spine is harmless: a turning spine is the third ingredient. On a straight spine a roll is a
+  static rotation of the section, not a twist, which is exactly why it cannot fold.
+- Thresholds on the helix, one variable at a time:
+    full taper, roll 0/10/20 clean, roll 30/40 FAIL (1 chain, peak 178.1 / 178.4) -> roll threshold between 20 and 30 deg
+    roll 40, growth 1.00/1.27/1.55/1.83 clean, growth 2.10 FAIL (peak 178.4)   -> the full taper is needed; 1.83x is clean
+- NOT a cell artefact. The failing build at three cells:
+    h .0060 round cap: 1 chain, peak 178.4, closest opposite-facing approach 1.564 mm = 0.27 cells
+    h .0045 round cap: 2 chains, peak 178.5, closest 0.830 mm = 0.19 cells
+    h .0060 FLAT cap:  1 chain, peak 178.4 at the same point [0.053, 0.155, -0.014], closest 0.969 mm = 0.16 cells
+  The fold survives a finer cell and survives the cap being removed, at the same location, so it is geometry rather than a
+  resolution floor or a cap construction fault. What is still unknown is which geometric quantity reverses there; the fold
+  sits in the first span where the section nearly doubles (0.016 -> 0.034) and the keel appears.
+- RULE CHANGE APPLIED (main, 15:9x): a fold-back or crease count is not a pass on its own. sheet_separation now searches out to
+  3x the resolution threshold and excludes faces that share a vertex (one ring apart is the same sheet, not a second one), so
+  every build carries a closest approach in metres AND in cells, PASS or FAIL. A PASS under 1.5 cells is now flagged
+  UNSUPPORTED; a PASS with no opposite-facing pair inside 3 cells says so in those words.
+- Envelope margin shortfall, measured and written into the tests: the requested margin is not the achieved clearance. 0.88x on
+  the freeform (0.0088 m against 0.010 m) and 0.90x on the straight case, because contains() measures to the nearest surface
+  point and the fit solves for a radial gap. The tests now assert 0.85x and print the ratio; closing the gap in fit() is a job,
+  not a test tweak. The committed freeform.npz was also stale against the current script (25 752 verts on disk vs 57 966
+  rebuilt), so the containment test had been running against old geometry; the rebuilt data is committed with this entry.
