@@ -40,7 +40,7 @@ def faces(cx, cy, hx, hy, z0):
 
 def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0.70, sp_out=0.06,
            glass=True, fins=True, bands=True, gkey='glass', mode='glass', slot=0.9, slot_pitch=4.4, fin_break=0.18,
-           mull=0.85, mull_w=0.09):
+           mull=0.62, mull_w=0.08):
     """A curtain wall as the reference reads it: dark glass set back, a deep vertical fin at every bay,
     a light spandrel band at every floor, a thin transom on its head, and a slab edge at the top."""
     cx, cy, hx, hy, z0, z1 = v
@@ -217,7 +217,7 @@ def body(ids, k=3.0, h=1.0):
 
 
 # one block of numbers for the facade, so the build can print exactly what it built
-WIN = dict(mod=3.4, floor=4.2, w=3.0, h=3.6, depth=0.5, wall=0.5, zfill=0.86, group=0, pier=0, stagger=0)
+WIN = dict(mod=2.4, floor=4.2, w=2.1, h=3.6, depth=0.5, wall=0.5, zfill=0.86, group=0, pier=0, stagger=0)
 
 
 def envelope(i, diag=False, stone=False):
@@ -235,7 +235,7 @@ def envelope(i, diag=False, stone=False):
         # the pier is the mullion: w = mod - 0.4 leaves a 0.4 m mullion, zfill 0.86 leaves a 0.6 m slab band.
         add('stone', adv1.windows(v, **WIN))
         return v
-    facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
+    facade(v, mod=1.9 - 0.2 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
            floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
            slot=0.82, slot_pitch=3.4)
     return v
