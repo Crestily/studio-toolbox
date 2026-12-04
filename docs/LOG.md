@@ -381,3 +381,6 @@ Still wrong: the face is blotchy (too many facet planes), the chin is round, the
 ## 06:13 head from a section table
 `rig_head_loft` builds the skull from a table of sections (under-jaw, chin, jaw, mouth, cheekbone, eye, brow, crown) with power 2.8, so the sides of the face are flat planes instead of a sphere with small cuts. The face reads cleanly now (the blotches are gone except around the nose). Ears smaller, neck narrower, nose bumps shallower. Renders _n51, _n52.
 Still wrong: the head is wide and potato-shaped in silhouette, the face's centre is still patchy around the nose, the hair sits as a spiky crown on a smooth cap, the neck is a straight cylinder.
+
+## 06:14 hair mass taller
+Hair: 90 fat clumps standing up over the crown plus 34 long spikes (was 46 flat clumps), base cap thinner. The silhouette is a spiky crown now, but the back of the head below the band is still bare and the profile is shallow. Renders _n53.

@@ -129,7 +129,7 @@ def jacket(P): return shell_offset(torso(P), P, JK_OFF, _region(P, lo=L['hip'][2
 def collar(P): return shell_offset(torso(P), P, JK_OFF + 0.006, _region(P, lo=L['neck'][2] - 0.05, hi=L['neck'][2] + 0.02), rim=0.0, rim_h=0.0)
 _BROWZ = chin_z + float(RIG['face']['brow_z']) * H
 def hair_shell(P):                      # the hair mass: a shell over the skull, cut at the brow
-    return shell_offset(rig_head(P, RIG), P, 0.014, _region(P, lo=_BROWZ + 0.062), rim=0.0, rim_h=0.0)
+    return shell_offset(rig_head_loft(P, RIG, power=2.8), P, 0.011, _region(P, lo=_BROWZ + 0.062), rim=0.0, rim_h=0.0)
 def band(P):                            # headband: a slab over the hair shell at the brow
     return np.maximum(np.abs(rig_head(P, RIG) - 0.010) - 0.005, np.abs(P[:, 2] - (_BROWZ + 0.040)) - 0.013)
 def plate(P):                           # the metal plate at the front of the band
@@ -252,12 +252,12 @@ _BACK = ((-1, 0, 0), -0.01)
 _PLZ = _BROWZ + 0.040
 _PLATE_BOX = ((hc[0] - 0.02, -0.060, _PLZ - 0.024), (hc[0] + 0.30, 0.060, _PLZ + 0.024))
 STRANDS = {'hair': dict(surface='hair', keep_out=['head', 'body', 'jacket'], style=[
-    dict(roots=dict(n=46, include=[((0, 0, 1), _BROWZ + 0.055)], exclude=[_PLATE_BOX]),
-         grow=dict(length=0.058, lead=0.50, out=0.85, gravity=0.35, curl=0.0, centre=_C, noise=0.02),
-         clump=dict(children=3, radius=0.030, tighten=0.90), shape=dict(width=0.042, taper=0.92, flat=0.55)),
-    dict(roots=dict(n=26, include=[((0, 0, 1), _BROWZ + 0.13)]),
-         grow=dict(length=0.150, lead=0.30, up=1.0, out=0.30, centre=_C, length_var=0.35),
-         clump=dict(children=3, radius=0.034, tighten=0.95), shape=dict(width=0.048, taper=1.0, flat=0.6)),
+    dict(roots=dict(n=90, include=[((0, 0, 1), _BROWZ + 0.040)], exclude=[_PLATE_BOX]),
+         grow=dict(length=0.085, lead=0.45, up=0.55, out=0.70, gravity=0.30, curl=0.0, centre=_C, noise=0.02),
+         clump=dict(children=3, radius=0.028, tighten=0.90), shape=dict(width=0.040, taper=0.94, flat=0.55)),
+    dict(roots=dict(n=34, include=[((0, 0, 1), _BROWZ + 0.10)]),
+         grow=dict(length=0.165, lead=0.28, up=1.0, out=0.34, centre=_C, length_var=0.40),
+         clump=dict(children=3, radius=0.032, tighten=0.95), shape=dict(width=0.046, taper=1.0, flat=0.6)),
     dict(roots=dict(n=22, include=[((0, 0, 1), _BROWZ + 0.030)], exclude=[_PLATE_BOX]),
          grow=dict(length=0.040, lead=0.60, up=0.15, out=0.75, gravity=0.35, centre=_C),
          clump=dict(children=3, radius=0.020, tighten=0.88), shape=dict(width=0.030, taper=0.95, flat=0.5)),
