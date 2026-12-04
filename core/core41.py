@@ -450,6 +450,49 @@ def _poly_sdf(x, y, poly, chunk=60000):
     return out
 
 
+def _poly_sdf_var(x, y, A, chunk=20000):
+    """Like _poly_sdf, but every point has its own closed polygon A[i] (n, m, 2): the outline changes along the sweep."""
+    out = np.empty(len(x)); b_ = np.roll(A, -1, axis=1); E = b_ - A; EL2 = np.maximum((E * E).sum(-1), 1e-18)
+    for s0 in range(0, len(x), chunk):
+        sl = slice(s0, s0 + chunk); a = A[sl]; b = b_[sl]; e = E[sl]; el2 = EL2[sl]; px = x[sl, None]; py = y[sl, None]
+        wx = px - a[..., 0]; wy = py - a[..., 1]
+        t = np.clip((wx * e[..., 0] + wy * e[..., 1]) / el2, 0, 1)
+        d = np.sqrt(((wx - t * e[..., 0]) ** 2 + (wy - t * e[..., 1]) ** 2).min(1))
+        cross = ((a[..., 1] <= py) != (b[..., 1] <= py)) & (px < (b[..., 0] - a[..., 0]) * (py - a[..., 1]) / np.where(e[..., 1] == 0, 1e-18, e[..., 1]) + a[..., 0])
+        out[sl] = np.where((cross.sum(1) % 2) == 1, -d, d)
+    return out
+
+
+def _parse_shape_keys(shape):
+    """None when `shape` is a plain (m,2) outline or None. Otherwise a list of keys (u, outline) or (u, outline, w, h): returns
+    (us, outlines (K,m,2), ws or None, hs or None). Loud on a mismatch: no silent resampling, no mixing keys with and without w,h."""
+    if shape is None: return None
+    if not (isinstance(shape, (list, tuple)) and len(shape) > 0 and isinstance(shape[0], (list, tuple)) and len(shape[0]) in (2, 4)
+            and hasattr(shape[0][1], '__len__')): return None
+    us = []; outs = []; ws = []; hs = []
+    for k in shape:
+        if len(k) not in (2, 4): raise ValueError('shape key must be (u, outline) or (u, outline, w, h), got length %d' % len(k))
+        us.append(float(k[0])); o = np.asarray(k[1], float)
+        if o.ndim != 2 or o.shape[1] != 2: raise ValueError('shape key outline must be (m,2), got %s' % (o.shape,))
+        outs.append(o); ws.append(k[2] if len(k) == 4 else None); hs.append(k[3] if len(k) == 4 else None)
+    if len({o.shape for o in outs}) != 1: raise ValueError('shape keys must all have the same point count, got %s (resample them yourself: a silent resample would hide a mistake)' % sorted({o.shape[0] for o in outs}))
+    if len({w is None for w in ws}) != 1: raise ValueError('shape keys must either all carry w,h or none of them')
+    if np.any(np.diff(us) <= 0): raise ValueError('shape key u values must be strictly increasing, got %s' % us)
+    if us[0] < 0 or us[-1] > 1: raise ValueError('shape key u must lie in [0, 1]')
+    return np.array(us), np.stack(outs), (None if ws[0] is None else np.array(ws, float)), (None if hs[0] is None else np.array(hs, float))
+
+
+def _interp_keys(keys, u):
+    """Outlines (len(u), m, 2) and w, h (or None) at path positions u: monotone cubic (PCHIP) in the normalised unit space, clamped
+    outside the key range. C1 at the keys, no overshoot, so a keel that fades does not also bulge or drift."""
+    from scipy.interpolate import PchipInterpolator
+    us, outs, ws, hs = keys; uc = np.clip(u, us[0], us[-1])
+    if len(us) == 1: O = np.broadcast_to(outs[0], (len(u),) + outs[0].shape).copy()
+    else: O = PchipInterpolator(us, outs.reshape(len(us), -1), axis=0)(uc).reshape((len(u),) + outs.shape[1:])
+    f = lambda v: None if v is None else (np.full(len(u), v[0]) if len(us) == 1 else PchipInterpolator(us, v)(uc))
+    return O, f(ws), f(hs)
+
+
 def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
     Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
@@ -469,6 +512,12 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
     cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. KNOWN LIMIT: the round cap is
     exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.
+    shape (CALLABLE): shape(u) with u an array of path positions in [0, 1] returns outlines (len(u), m, 2) in unit section space; the kernel interpolates nothing
+    except linearly between adjacent path samples (ds apart), w, h, dx, dy still come from the section.
+    shape (KEYS): a list of keys, each (u, outline) or (u, outline, w, h), u strictly increasing in [0, 1], all outlines (m,2) with the same
+    m (a mismatch raises ValueError). The outline, and w and h when the keys carry them, are interpolated along the path in unit section
+    space (PCHIP: C1, no overshoot, clamped outside the first and last key), so one bone can carry a chest, a waist and a hindquarter,
+    or a keel that fades out. When the keys carry w,h they replace the section's w,h; the section still supplies n (ignored), dx, dy.
     shape: None (superellipse w,h,n), or a closed 2D outline (m,2) in unit section coordinates (x along B, y along N, counter-clockwise,
     about 1 at the extremes); at every u it is scaled by (w, h) and moved by (dx, dy), so any asymmetric profile (flat sole, teardrop, egg,
     cupped blade) follows the same per-u curves. n is ignored. Distance is the exact 2D polygon distance in unit space times min(w, h): exact on
@@ -490,13 +539,21 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     n_all = len(P)
     u = np.linspace(0, 1, n_all)
     w, h, n, dx, dy = _sect(section, u)
+    SHT = None
+    if callable(shape):     # shape(u) -> (len(u), m, 2): the caller owns the blending between sections (phase-aware modes, anything)
+        SHT = np.asarray(shape(u), float); KEYS = 'callable'
+        if SHT.ndim != 3 or SHT.shape[0] != len(u) or SHT.shape[2] != 2: raise ValueError('shape(u) must return (len(u), m, 2), got %s for %d path samples' % (SHT.shape, len(u)))
+    else: KEYS = _parse_shape_keys(shape)
+    if KEYS is not None and SHT is None:
+        SHT, kw_, kh_ = _interp_keys(KEYS, u)
+        if kw_ is not None: w, h = kw_, kh_
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
     T, B, N = _frames(P, up)
     if roll is not None:     # twist the section about the path: roll(u) in radians (array or scalar), same sense as B -> N
         rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))
         cr_, sr_ = np.cos(rr_)[:, None], np.sin(rr_)[:, None]
         B, N = B * cr_ + N * sr_, -B * sr_ + N * cr_
-    SH = None if shape is None else np.asarray(shape, float)
+    SH = None if (shape is None or KEYS is not None) else np.asarray(shape, float)
     pieces = max(1, int(pieces))
     ov = int(round(overlap * n_all)) if pieces > 1 else 0
     edges = np.linspace(0, n_all, pieces + 1).astype(int)
@@ -541,7 +598,12 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         pb = (r * Bc).sum(1) - dxi; pc = (r * Nc).sum(1) - dyi
         b = np.abs(pb); c = np.abs(pc)
         xb = b / wi; xc = c / hi
-        if shape is not None:
+        if KEYS is not None:
+            g_ = np.clip(s_ + R['i0'], 0, n_all - 1); j0 = np.floor(g_).astype(int); j1 = np.minimum(j0 + 1, n_all - 1); fr_ = (g_ - j0)[:, None, None]
+            # exact metric distance: scale each point's outline by its own (w, h) and measure in metres. (The plain shape= path keeps the older
+            # unit-space distance times min(w, h), whose gradient is not 1 when w != h; it is left alone so old results do not move.)
+            ds_ = _poly_sdf_var(pb, pc, (SHT[j0] * (1 - fr_) + SHT[j1] * fr_) * np.stack([wi, hi], 1)[:, None, :])
+        elif shape is not None:
             ds_ = _poly_sdf(pb / wi, pc / hi, SH) * np.minimum(wi, hi)
         else:
             qn = xb ** ni + xc ** ni

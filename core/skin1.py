@@ -109,7 +109,7 @@ def _tangent(ctrl, u, ds=0.004):
 # ------------------------------------------------------------------ the skeleton
 class Bone:
     """A path with a per-u section, hung off a parent bone at its own first control point."""
-    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None):
+    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None, shape=None, cap_depth=None, roll=None):
         self.name = name
         self.ctrl = np.asarray(ctrl, float)
         self.section = section
@@ -118,6 +118,21 @@ class Bone:
         self.k = k                      # fillet radius at this bone's root joint; None = derive from the radii
         self.cap = cap                  # per-bone end cap ('flat' for a hoof sole); None = the network's
         self.ds = ds
+        # asymmetric sections, forwarded unchanged to core41.sweep_field (None = the old superellipse behaviour):
+        #   shape      a closed (m,2) outline, or a list of keys (u, outline) / (u, outline, w, h) interpolated along the path
+        #   cap_depth  round-cap depth as a multiple of min(w, h); roll(u) twists the section about the path
+        # With keys that carry w and h, sweep_field uses THEM for the field; `section` is still what joints, fillets and
+        # nominal_area read, so keep it consistent with the keys.
+        self.shape = shape
+        self.cap_depth = cap_depth
+        self.roll = roll
+
+    def _sweep_kw(self):
+        kw = {}
+        if getattr(self, 'shape', None) is not None: kw['shape'] = self.shape
+        if getattr(self, 'cap_depth', None) is not None: kw['cap_depth'] = self.cap_depth
+        if getattr(self, 'roll', None) is not None: kw['roll'] = self.roll
+        return kw
 
     def moved(self, M):
         b = Bone.__new__(Bone)
@@ -128,6 +143,7 @@ class Bone:
         b.k = self.k
         b.cap = self.cap
         b.ds = self.ds
+        b.shape = getattr(self, 'shape', None); b.cap_depth = getattr(self, 'cap_depth', None); b.roll = getattr(self, 'roll', None)
         if isinstance(self.up, str):
             b.up = self.up
         else:
@@ -190,7 +206,7 @@ class Network:
         M = self.transforms()
         self.bones = [b.moved(M[b.name]) for b in self.bones0]
         self.index = {b.name: i for i, b in enumerate(self.bones)}
-        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap) for b in self.bones]
+        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap, **b._sweep_kw()) for b in self.bones]
         self.paths = [C.spline(b.ctrl, b.ds) if len(b.ctrl) > 2 else C._resample(b.ctrl, b.ds)[0] for b in self.bones]
         self.joints = []      # (i, j, rho, centre, reach)
         self.masses = []      # (centre, radii(3), dir, k)
