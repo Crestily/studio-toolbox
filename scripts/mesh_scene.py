@@ -13,6 +13,8 @@ for o in sc.objs:
     cp = '/tmp/mc_%s%s.npz' % (o.name, ('_fine' if os.environ.get('FINE') else '') + ('_limbs' if os.environ.get('LIMBS') else ''))
     if os.path.exists(cp) and not os.environ.get('FRESH'):
         d = np.load(cp); v, f = d['v'], d['f']
+        if 'c' in d and os.environ.get('STRAINW'):
+            n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     else:
         t = time.time(); ex = getattr(m, 'EXTRACT', {}).get(o.name)
         v, f, n = mesh_extract(o.sdf, ex['lo'] if ex else sc.bmin, ex['hi'] if ex else sc.bmax, h=ex['h'] if ex else H.get(o.name, DEF)); np.savez(cp, v=v, f=f)
@@ -25,6 +27,8 @@ for o in sc.objs:
             print(o.name, 'relax %.1f s' % (time.time() - t), flush=True)
     if os.environ.get('DRAPE') and o.name in ('jacket', 'pants'):
         d = np.load('/tmp/dr_%s.npz' % o.name); v, f = d['v'], d['f']
+        if 'c' in d.files and os.environ.get('STRAINW'):
+            n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     meshes[o.name] = (v, f)
 RECIPE = getattr(m, 'DISPLACE', {})
 V = []; Nn = []; SPC = []; t = time.time()

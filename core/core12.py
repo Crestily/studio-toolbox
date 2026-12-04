@@ -412,8 +412,8 @@ def mesh_subdivide(verts, faces):
 
 
 def drape(verts, faces, pinned, body_grid, thickness=0.012, frames=160, gravity=-9.8, dt=0.012, iters=6,
-          damping=0.985, bend=0.04, friction=0.3, pull=None, compress_limit=None, compress_soft=0.08):
-    """Position-based cloth. `pinned` is a bool mask of fixed vertices. Edge lengths are kept, the body (a sampled field) pushes the
+          damping=0.985, bend=0.04, friction=0.3, pull=None, compress_limit=None, compress_soft=0.08, rest_scale=None):
+    """Position-based cloth. rest_scale: optional per-vertex pattern ease (>1 = the panel is cut larger than the surface it covers, so it must fold). `pinned` is a bool mask of fixed vertices. Edge lengths are kept, the body (a sampled field) pushes the
     cloth out to `thickness`, a little Laplacian term resists crumpling (bend), and tangential motion on contact is damped (friction).
     pull: optional (mask, targets, strength) drags some vertices toward target points (a cinched hem, a tied cuff)."""
     X = verts.astype(float).copy(); Xp = X.copy(); fx = X.copy()
@@ -421,6 +421,7 @@ def drape(verts, faces, pinned, body_grid, thickness=0.012, frames=160, gravity=
     e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0)
     i0, i1 = e[:, 0], e[:, 1]
     rest = np.linalg.norm(X[i0] - X[i1], axis=1)
+    if rest_scale is not None: rest = rest * 0.5 * (rest_scale[i0] + rest_scale[i1])
     n = len(X); deg = np.bincount(np.r_[i0, i1], minlength=n).astype(float)
     free = ~pinned
     nb0 = np.stack([np.bincount(i0, X[i1, k], minlength=n) + np.bincount(i1, X[i0, k], minlength=n) for k in range(3)], 1) / np.maximum(deg, 1)[:, None]
@@ -484,13 +485,14 @@ def mesh_relax(verts, faces, field=None, iters=4, lam=0.5, mu=-0.53, e=0.003):
     return X
 
 
-def mesh_strain(rest, cur, faces):
+def mesh_strain(rest, cur, faces, rest_scale=None):
     """Per vertex: compression c = 1 - mean(current/rest edge length) (>0 when squeezed), and the unit direction of the most
     compressed incident edges (smoothed over neighbours). Returns c, direction."""
     f = np.asarray(faces); n = len(cur)
     e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0)
     i0, i1 = e[:, 0], e[:, 1]
     r = np.linalg.norm(rest[i0] - rest[i1], axis=1) + 1e-12
+    if rest_scale is not None: r = r * 0.5 * (rest_scale[i0] + rest_scale[i1])
     d = cur[i1] - cur[i0]; l = np.linalg.norm(d, axis=1) + 1e-12
     ratio = l / r
     deg = np.maximum(np.bincount(np.r_[i0, i1], minlength=n), 1).astype(float)
@@ -573,3 +575,11 @@ def mesh_pass(verts, normals, cam, W, H, mode='planes', spacing=0.0045, buckets=
     if mode == 'squint':
         k = max(1, H // 64); h2 = (H // k) * k; img = img[:h2].reshape(h2 // k, k, W // k * k // k if False else W, 1).mean(1) if False else img[:h2, :W // k * k].reshape(h2 // k, k, W // k, k).mean((1, 3))
     return img, stat
+
+
+def subdivide_attr(a, faces):
+    """Carry a per-vertex attribute through mesh_subdivide (midpoints get the mean of their two ends)."""
+    f = np.asarray(faces)
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1)
+    u = np.unique(e, axis=0)
+    return np.concatenate([a, 0.5 * a[u[:, 0]] + 0.5 * a[u[:, 1]]])
