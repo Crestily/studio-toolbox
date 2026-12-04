@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core11 import *
 from rig12 import *
-from naruto3 import skull, hair, band, plate, eyes, FACE_X, head as head3
+from naruto3 import skull, hair, band, plate, eyes, FACE_X, head as head3, _surface_x
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIG = rig_load(os.path.join(HERE, '..', 'rigs', 'naruto.json'))
@@ -141,8 +141,34 @@ _TORSO_F = bound_field(lambda P: swept_loft(P, stations=_torso(), safety=0.85), 
 _NECK_F = bound_field(lambda P: swept_loft(P, stations=_neck(), safety=0.85), (0.0, 0.0, 1.40), 0.12)
 
 
+CHEST_X = _surface_x(lambda Q: _TORSO_F(Q), 0.050, L['chest'][2])
+BACK_X = _surface_x(lambda Q: _TORSO_F(Q), -0.050, L['chest'][2])
+
+# The medium form on the torso: the same moves a hand makes on the base mesh, driven by the rig's
+# landmarks. Pec plane, the crease under it, the shoulder blade, the sternum, the waist pinch.
+TORSO_OPS = [
+    {'kind': 'add', 'at': (CHEST_X - 0.008, sy * 0.050, L['chest'][2] + 0.002),
+     'size': (0.080, 0.066), 'axis': 'x', 'amount': 0.009, 'power': 2.6, 'rim': 0.020}
+    for sy in (1, -1)] + [
+    {'kind': 'cut', 'at': (CHEST_X - 0.002, sy * 0.052, L['chest'][2] - 0.034),
+     'size': (0.052, 0.005), 'axis': 'x', 'amount': 0.004, 'power': 2.0}
+    for sy in (1, -1)] + [
+    {'kind': 'add', 'at': (-BACK_X + 0.012, sy * 0.045, L['chest'][2] + 0.030),
+     'size': (0.055, 0.052), 'axis': 'x', 'amount': 0.008, 'power': 2.4, 'rim': 0.012}
+    for sy in (1, -1)] + [
+    {'kind': 'add', 'at': (CHEST_X - 0.014, 0.0, L['waist'][2] + 0.070),
+     'size': (0.036, 0.028), 'axis': 'x', 'amount': 0.005, 'power': 2.2, 'rim': 0.010},
+    {'kind': 'cut', 'at': (0.0, 0.0, L['waist'][2] + 0.010), 'size': (0.100, 0.090),
+     'axis': 'y', 'amount': 0.004, 'power': 3.0},
+]
+
+
+def torso(P):
+    return sculpt(_TORSO_F(P), P, TORSO_OPS)
+
+
 def body(P):
-    d = _TORSO_F(P)
+    d = torso(P)
     d = blend(d, _NECK_F(P), 0.028)
     for sy in (1, -1):
         d = blend(d, _ARM_F[sy](P), 0.020)
@@ -179,7 +205,7 @@ def jacket(P):
     arm, joined with a narrow blend so the shoulder reads as a seam instead of one slab. The armpit
     stays open, which is what gives the arm its own shadow against the body."""
     band = np.maximum(P[:, 2] - (L['neck'][2] + 0.028), (L['hip'][2] - 0.004) - P[:, 2])
-    d = shell_offset(_TORSO_F(P), P, 0.014, region=band, rim=0.004, rim_h=0.003)
+    d = shell_offset(torso(P), P, 0.014, region=band, rim=0.004, rim_h=0.003)
     for sy in (1, -1):
         a = [x for x in _arm(sy, 0.015) if x[3] >= L['wrist'][2] + 0.030]
         d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 0.0)), 0.010)

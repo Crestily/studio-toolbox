@@ -158,3 +158,25 @@
   the top and flat at the wrist. The chain gives a tube with one bulge at the elbow.
 - Still missing on the sweep: no hand, the bicep swell is weak, the arm is straight (no elbow bend),
   and the top is a ball rather than a deltoid that flows into a torso.
+
+## 00:52 - the whole body from sweeps, and a sculpt layer
+- scenes/naruto4.py: torso, neck, each arm and each leg are one swept surface each, joined with a
+  soft union. Same rig, same clothes to the same lines as naruto3, so the two figures compare.
+- Two field fixes that mattered more than the shapes: the sweep now samples the path at even
+  distances along it and runs its spline through those knots, so the shape parameter and the path
+  parameter are the same number. Before that the surface had a crease at every sample, which showed
+  as fine horizontal banding on the chest and read as a texture. Measured: the normal jumped 0.12
+  between 5 mm steps on the chest, now 0.003.
+- bound_field: every part carries its own bounding sphere, so a ray far from the head does not pay
+  for the head. The figure renders in 21 s instead of 90 s.
+- sculpt: a list of soft blobs (add / cut / ball) applied to a field, driven by the rig's landmarks.
+  The torso now has the pec plane, the crease under it, the shoulder blades, the sternum and a waist
+  pinch, all as data.
+- Cloth: the jacket is a shell on the torso's own field plus a sleeve tube per arm joined with a
+  narrow blend, cut at hem, collar and cuff. The armpit stays open, which is what gives the arm its
+  own shadow. The pants are a shell over the seat and legs, cut at the waist and above the ankle.
+- Against the capsule figure: shoulders and sleeves are continuous instead of two blobs stuck on the
+  sides, the legs taper instead of running as tubes, and the crotch is a crotch instead of a block.
+  Still wrong: the chest planes read as two small buttons rather than a plane, the front silhouette
+  from shoulder to hem is a straight slab because the arms cover the waist, the hands are blobs and
+  the head is unchanged.

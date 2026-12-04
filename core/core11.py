@@ -501,3 +501,30 @@ def bound_field(f, centre, radius, margin=0.05):
         return out
     g.bound = (c, r)
     return g
+
+
+@tool('shape')
+def sculpt(d, P, ops):
+    """Apply a list of soft blobs to a field, in order. One entry is one move a modeller makes:
+    {'kind': 'add' | 'cut' | 'ball', 'at': centre, 'size': (half_u, half_v), 'axis': 'x'|'y'|'z',
+     'amount': how far the surface moves, 'power', 'rim', 'rim_h', 'soft'}. 'add' raises a plane
+    with a crease at its edge (a pectoral, a cheekbone), 'cut' hollows one (a socket, a crease),
+    'ball' joins a soft mass (a muscle belly). The list can come from a rig, so the same moves work
+    on any subject."""
+    out = d
+    for op in ops:
+        kind = op.get('kind', 'add')
+        at = tuple(op['at'])
+        size = tuple(op['size'])
+        amt = float(op.get('amount', 0.008))
+        axis = op.get('axis', 'x')
+        power = float(op.get('power', 2.4))
+        rim = float(op.get('rim', 0.010))
+        rim_h = float(op.get('rim_h', 0.0))
+        if kind == 'add':
+            out = dome(out, P, at, size, amt, axis=axis, power=power, rim=rim, rim_h=rim_h)
+        elif kind == 'cut':
+            out = cavity(out, P, at, size, amt, axis=axis, power=power, rim=rim, rim_h=rim_h)
+        elif kind == 'ball':
+            out = blend(out, ellipsoid(P, V3(*at), V3(size[0], size[1], size[1])), amt)
+    return out
