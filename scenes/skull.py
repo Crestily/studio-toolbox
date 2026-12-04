@@ -25,7 +25,7 @@ print('numbers', ROWS)
 STAGE = os.environ.get('STAGE', 'cube')
 SDF = block if STAGE == 'cube' else (lambda P: form_solid(P, HEAD, KNOBS, block))
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
-E = {'x':-0.078,'y':0.052,'z':0.13,'radii':[0.006,0.019,0.015]}
+E = {'x':-0.080,'y':0.052,'z':0.1275,'radii':[0.010,0.012,0.011]}
 def eyesdf(P):
     r = np.asarray(E['radii'], float); c = np.array([E['x'], E['y'], E['z']], float)
     a = ellipsoid(P, c, r); b = ellipsoid(P, c * np.array([1, -1, 1]), r)

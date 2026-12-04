@@ -633,3 +633,15 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   numbers (`TOON_KW`); the skull scene uses warm tints (0.74, 0.62, 0.58) and the face paints as skin.
 - Still wrong: the face is a flat mask, the chin comes to a point, the eyes are white slits with no ball
   in the toon, the hair is a smooth cap with a scalloped edge and no locks, and there is no neck.
+- The face was a wedge because the section table tapered the front from -0.096 at the brow to -0.030 at
+  the chin: 66 mm of slope in one straight line, which is a mask, not a profile. Each section now carries
+  a front and a back, so the lower face stands forward (chin front -0.078, mouth -0.085, brow -0.096) and
+  only the back of the jaw comes in toward the ear. The chin came forward 45 mm.
+- `fit_shell` now dilates the form instead of adding a margin to its width: each cross-section is the set
+  of points within the margin of the form at that height. A margin added horizontally closes a sphere
+  into a cone; dilation keeps it round. Heights are also walked over the crown, which was what made the
+  first shell a truncated cone with a flat top.
+- The eye assembly was 60 x 36 mm, which is a hole the size of the face. Opening 31 x 17 mm, ball 24 mm,
+  lid ring and folds scaled to match. In the front view the eyes now read as eyes instead of white slits.
+- Still wrong: the socket rim is lumpy and the ball is a flat white oval with a hard edge, the mouth and
+  brows do not read at all at thumbnail size, the hair has no locks, there is no neck.
