@@ -95,16 +95,17 @@ def _axes(meshes):
 
 
 def _views(ext, order):
-    """Four orthographic cameras derived from the axes. Returns list of (label, R, note) with R rows = right, up, depth."""
-    span, second, small = int(order[0]), int(order[1]), int(order[2])
+    """Default view set: one per axis (widest first) plus one angled orthographic. Labels state ONLY which axis
+    the view looks along, never a role (front/side/top): a bbox cannot know which way is front, and a label that
+    claims one is a judgement the picture cannot support. Z is called (plan) because the repo builds Z up."""
+    names = 'XYZ'
     def R_for(right, up, depth):
         return np.stack([np.eye(3)[right], np.eye(3)[up], np.eye(3)[depth]])
-    names = 'XYZ'
-    out = [
-        ('FRONT (along %s, the span)' % names[span], R_for(second, small, span)),
-        ('SIDE (along %s)' % names[second], R_for(span, small, second)),
-        ('TOP (along %s)' % names[small], R_for(span, second, small)),
-    ]
+    out = []
+    for ax in order:
+        others = [a for a in range(3) if a != ax]
+        label = 'along +%s' % names[ax] + (' (plan)' if ax == 2 else '')
+        out.append((label, R_for(others[0], others[1], int(ax))))
     d = np.array([1.0, 1.0, 0.6]); d /= np.linalg.norm(d)
     rt = np.cross(d, [0, 0, 1.0]); rt /= np.linalg.norm(rt)
     up = np.cross(rt, d)
@@ -112,8 +113,14 @@ def _views(ext, order):
     return out
 
 
-def make_sheet(meshes, verdict, path, title='', declared=None, cell=CELL, ss=2, root=None, commit=None):
-    """Draw the sheet and save it. Returns (PIL image, scale pixels-per-metre, hash8)."""
+def make_sheet(meshes, verdict, path, title='', declared=None, views=None, sections=None,
+               cell=CELL, ss=2, cols=2, root=None, commit=None):
+    """Draw the sheet and save it. Returns (PIL image, scale pixels-per-metre, hash8).
+
+    views:    optional list of (label, R) with R rows = right, up, depth. Default: one view per axis plus ISO.
+    sections: optional list of dict(img=<PIL image or HxW or HxWx3 array>, caption=str, area=(w, h)). Pre-rendered
+              only: sheet1 places them in the grid and prints their captions; it never computes a section.
+    """
     if isinstance(meshes, tuple):
         meshes = [meshes]
     meshes = [(np.asarray(V, float), np.asarray(F, np.int64)) for V, F in meshes]
@@ -121,7 +128,8 @@ def make_sheet(meshes, verdict, path, title='', declared=None, cell=CELL, ss=2, 
     F = np.vstack([m[1] + off for m, off in zip(meshes, np.cumsum([0] + [len(m[0]) for m in meshes[:-1]]))])
     lo, hi, ext, order = _axes(meshes)
     centre = (lo + hi) / 2
-    views = _views(ext, order)
+    views = views or _views(ext, order)
+    sections = sections or []
     # one shared scale from the largest projected extent of every view
     big = 0.0
     for lab, R in views:
@@ -136,7 +144,9 @@ def make_sheet(meshes, verdict, path, title='', declared=None, cell=CELL, ss=2, 
         imgs.append(FC.shade(r))
     hdr_h = 120 + 18 * max(1, len(declared or []))
     ftr_h = 54
-    W, H = 2 * cell, 2 * cell + hdr_h + ftr_h
+    npanel = len(views) + len(sections)
+    rows = int(np.ceil(npanel / cols))
+    W, H = cols * cell, rows * cell + hdr_h + ftr_h
     sheet = Image.new('RGB', (W, H), (int(BG * 255),) * 3)
     d = ImageDraw.Draw(sheet)
     ft, fn, fs = _font(16), _font(13), _font(12)
@@ -150,12 +160,25 @@ def make_sheet(meshes, verdict, path, title='', declared=None, cell=CELL, ss=2, 
     for name, value, unit in (declared or []):
         d.text((8, y), '%-26s %s %s' % (name, value, unit), fill=(70, 70, 70), font=fs); y += 14
     top = hdr_h
-    for i, (lab, img) in enumerate(zip([v[0] for v in views], imgs)):
-        x, yy = (i % 2) * cell, top + (i // 2) * cell
-        sheet.paste(Image.fromarray((img * 255).astype(np.uint8), 'L').convert('RGB'), (x, yy))
+    panels = [(lab, 'view', img) for (lab, _R), img in zip(views, imgs)] + \
+             [(sec.get('caption', 'section'), 'section', sec) for sec in sections]
+    for i, (lab, kind, payload) in enumerate(panels):
+        x, yy = (i % cols) * cell, top + (i // cols) * cell
+        if kind == 'view':
+            sheet.paste(Image.fromarray((payload * 255).astype(np.uint8), 'L').convert('RGB'), (x, yy))
+        else:
+            img = payload['img']
+            if not isinstance(img, Image.Image):
+                arr = np.asarray(img)
+                img = Image.fromarray((arr * 255).astype(np.uint8) if arr.dtype != np.uint8 else arr)
+            if img.mode != 'RGB':
+                img = img.convert('RGB')
+            aw, ah = payload.get('area', (cell, cell))
+            sheet.paste(img.resize((aw, ah)), (x, yy))
         d.rectangle([x, yy, x + cell - 1, yy + cell - 1], outline=(190, 190, 190))
         d.text((x + 8, yy + 6), lab, fill=(30, 30, 30), font=fn)
-        d.text((x + 8, yy + cell - 20), 'x %.3g   y %.3g   z %.3g m' % tuple(ext), fill=(90, 90, 90), font=fs)
+        if kind == 'view':
+            d.text((x + 8, yy + cell - 20), 'x %.3g   y %.3g   z %.3g m' % tuple(ext), fill=(90, 90, 90), font=fs)
     # scale bar: a round number of metres about a fifth of the panel
     target = 0.2 * cell / scale
     mag = 10 ** np.floor(np.log10(max(target, 1e-9)))
