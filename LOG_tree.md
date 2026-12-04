@@ -966,3 +966,24 @@ AXIS WANDER: lateral offset of the stem path from its base point, metres:
   0.55 H (z 8.99) 0.120 m, radius 0.380
 At most 0.12 m, 32% of the local radius and 12% of the trunk's diameter - so there is no trunk-width S in the axis
 and what reads as an S in the silhouette is the flare ridges, not the path.
+
+## The leader reaches the crown, and two silent overwrites caught by hash (p60)
+
+LEADER: 16 nodes appended to the stem chain, top now z 15.30 m = 100% of the 16.60 m height, tapered from
+r 0.458 m at z 9.10 to 0.012 m at z 15.15. The blunt pale cap at 58% of the height is gone; the axis continues
+into the crown and ends as a twig among the branches.
+
+TWO SILENT OVERWRITES, both caught the same way as the bump:
+- p57, p58 and p59 rendered BYTE-IDENTICAL at hash 42dbd0a7 while the code changed twice. Cause: the leader
+  taper ran before net.apply_profile(kinds=('stem',), end_ratio=0.45), and the profile rewrites every stem
+  radius, so the taper was overwritten with no error and no warning. Fixed by moving the taper after the profile;
+  p60 is 90e5985e.
+- Same class as bump_departures running after the sweep. Two instances in one night of "a later stage resets what
+  an earlier stage wrote". The hash is what catches them, not reading the code.
+
+OCCUPANCY after the leader: unchanged, emptiest/fullest still 0.00 in all five bands. The leader fixes the axis,
+not the clumping.
+
+SHEET LABEL: the title printed "w None -> 0.26 rad" because the label reads RIDGE_WT, a name that stopped existing
+when the width became RIDGE_WG. The value used was 0.26 from the environment and 0.26 is also the scene's
+declared default, so nothing downstream used an undeclared default - the LABEL was wrong, and it was mine.

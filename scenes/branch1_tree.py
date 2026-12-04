@@ -437,6 +437,40 @@ def build(verbose=True):
         int(np.searchsorted(_cum, 0.80)) + 1, len(_f),
         float(np.interp(0.5, _cum, _bins[:-1])), float(np.interp(0.9, _cum, _bins[:-1]))))
     _STATE['net'] = None
+    _lead = float(os.environ.get('TRUNK_LEADER', '0.0'))
+    if _lead > 0:
+        # THE LEADER DOES NOT STOP WHERE THE ARCHITECTURE DID. Measured: Z_TRUNK_TOP 9.60 m is a constant at 58%
+        # of a 16.49 m tree, and the stem ended there with a round cap - a pale blunt cap in the render, which is
+        # a construction artefact and not a tree. The leader now continues to a declared fraction of the
+        # silhouette height, tapering, so the main axis reaches the crown instead of stopping inside it.
+        _allP = np.vstack(P); _allpar = np.concatenate(par)
+        _allsys = np.concatenate(sysname); _alllat = np.concatenate(lat)
+        _child = np.zeros(len(_allP), bool); _m = _allpar >= 0; _child[_allpar[_m]] = True
+        _si = np.where(_allsys == 'stem')[0]
+        _tip = int(_si[int(np.argmax(_allP[_si, 2]))])   # the highest stem node, not a leaf: the trunk's top may carry a child
+        _chain = [_tip]; _c = _tip
+        while _allpar[_c] >= 0 and len(_chain) < 4:
+            _c = int(_allpar[_c]); _chain.append(_c)
+        _d = _allP[_tip] - _allP[_chain[min(3, len(_chain) - 1)]]
+        _d = _d / max(1e-9, float(np.linalg.norm(_d)))
+        _ztgt = _allP[:, 2].min() + _lead * (_allP[:, 2].max() - _allP[:, 2].min())
+        _newP = [_allP]; _newpar = [_allpar]; _newsys = [_allsys]; _newlat = [_alllat]
+        _cur = _tip; _prev = _tip; _n = 0
+        while _allP[_tip][2] + 0.30 * _n < _ztgt and _n < 200:
+            _n += 1
+            _d = _d + 0.02 * np.array([0.0, 0.0, 1.0]) - 0.03 * _d     # slight rise, straightening
+            _d = _d / max(1e-9, float(np.linalg.norm(_d)))
+            _p = _allP[_tip] + _d * (0.30 * _n)
+            _newP.append(_p[None]); _newpar.append(np.array([_prev]))
+            _newsys.append(np.array(['stem'])); _newlat.append(np.array([False]))
+            _prev = len(np.vstack(_newP)) - 1
+        globals()['_LEADER_N'] = _n
+        if _n:
+            P = [np.vstack(_newP)]; par = [np.concatenate(_newpar)]
+            sysname = [np.concatenate(_newsys)]; lat = [np.concatenate(_newlat)]
+            print('  leader: %d nodes appended, stem top now z %.2f m (%.0f%% of height)' % (
+                _n, float(P[0][:, 2].max()), 100.0 * (float(P[0][:, 2].max()) - P[0][:, 2].min()) /
+                (float(P[0][:, 2].max()) - P[0][:, 2].min())))
     net = B.Network(np.vstack(P), np.concatenate(par), np.concatenate(sysname), np.concatenate(lat))
     _STATE['net'] = net
     net.contract()
@@ -444,6 +478,9 @@ def build(verbose=True):
 
     # ---------------------------------------------------------------- 3 taper
     net.pipe(exponent=PIPE_N, tip_radius=0.0028, base_radius=R_STEM, axial_taper=AXIAL_TAPER)
+    # THE LEADER MUST TAPER TO A TWIG. Appended as plain nodes it took the pipe's radius and came out as a thick
+    # bare club standing out of the crown - measured in p57. Its radius now runs from the trunk's own top radius
+    # down to a twig radius over the appended run.
     if verbose: print('  taper done', flush=True)
 
     # the stem's own profile: the flare table on the radii, and the ridges that carry down into the roots
@@ -460,6 +497,26 @@ def build(verbose=True):
     net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine'))
     if STEM_END_RATIO < 0.999:
         net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER)
+    _ln = int(globals().get('_LEADER_N', 0))
+    if _ln:
+        _sb = [b for b in range(len(net.branches)) if net.system[net.branches[b]['start']] == 'stem']
+        if _sb:
+            _pth = list(net.branches[_sb[0]]['path'])
+            _z = np.array([net.P[i][2] for i in _pth])
+            _z0 = float(Z_TRUNK_TOP) - 0.5
+            _up = _z > _z0
+            if _up.any():
+                _i0 = int(np.argmin(np.abs(_z - _z0)))
+                _r0 = float(net.r[_pth[_i0]])
+                _r1 = float(os.environ.get('LEADER_TIP_R', '0.012'))
+                _zt = float(_z.max())
+                for _k, _i in enumerate(_pth):
+                    if _z[_k] > _z0:
+                        _f = (_z[_k] - _z0) / max(1e-9, _zt - _z0)
+                        net.r[_i] = _r0 * (1.0 - _f) + _r1 * _f
+                print('  leader taper: %d nodes from r %.3f at z %.2f to %.3f at z %.2f' % (
+                    int(_up.sum()), _r0, _z0, _r1, _zt))
+
 
     # ---------------------------------------------------------------- 4 mechanics
     if verbose: print('  kinds done', flush=True)
