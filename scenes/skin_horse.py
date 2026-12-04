@@ -107,7 +107,7 @@ def bones():
                     head_section, parent='neck'))
     b.append(S.Bone('jaw', [(0.960, 0, 1.548), (1.060, 0, 1.470), (1.165, 0, 1.408)], jaw_section, parent='head'))
     for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
-        b.append(S.Bone('ear' + sfx, [(0.930, s * 0.046, 1.668), (0.900, s * 0.058, 1.745), (0.885, s * 0.066, 1.808)],
+        b.append(S.Bone('ear' + sfx, [(0.968, s * 0.048, 1.642), (0.936, s * 0.060, 1.722), (0.918, s * 0.068, 1.788)],
                         ear_section, up=(0, 1, 0), parent='head'))
     b.append(S.Bone('tail', [(-0.665, 0, 1.310), (-0.762, 0, 1.185), (-0.820, 0, 1.000)], tail_section, parent='trunk'))
 
