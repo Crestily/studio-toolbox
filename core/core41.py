@@ -586,6 +586,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
       tangent +z, up=(1,0,0): B=+x,        N=+y   -> phi 0 = +x side, +pi/2 = +y side
       tangent -z, up=(1,0,0): B=+x,        N=-y   -> N FLIPS when the tangent reverses: the same marking is mirrored on a reversed member
     So never guess a side from the sign of phi: call section_axes(ctrl, up) and read B and N, or probe with one point on the side you want.
+    CAP SIZING, the convention you must follow until the cap is sized from the outline: the round cap is sized from
+    min(w, h), so a caller that carries its metric inside the outline (w = h = 1.0, a0 = the real radius) gets a cap as big
+    as w and h and the mesh does not close. Keep the coefficients normalized and put the size in w = h = a0, which is what
+    form1 does. Fixing the cap itself is queued; until then this is a rule, and rules callers have to remember are defects.
     cap_len: None, or the round cap's along-axis depth in METRES (additive: cap_depth keeps its meaning, times min(w, h), and is ignored when cap_len is
     given). A flat fan (h tiny) gets a knife-edge cap from cap_depth * min(w, h); cap_len gives it a real depth.
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
@@ -935,6 +939,14 @@ def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=Fal
         print('[fuse] section thickness %.2f mm under a %.2f mm cell - UNDER-RESOLVED: this cell cannot resolve it, so the surface and any crease or fold count from it are the cell\'s, not the shape\'s' % (mf * 1e3, h * 1e3))
     r = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)
     V, F = np.asarray(r[0], float), np.asarray(r[1], int)
+    if len(V) == 0:
+        # EMPTY PROPAGATES: downstream this reads as "no geometry here", not "the cell could not see it". Refuse instead,
+        # with both numbers, and name the cell that would work. Same precondition as the warning above, so the union, the
+        # sweep and the extractor all fail in the same place with the same words.
+        raise ValueError('nothing extracted: the thinnest feature is %.2f mm and the cell is %.2f mm (%.2f cells across, '
+                         'needs two). This is under-resolution, not an empty scene - use a cell under %.2f mm, or a thicker '
+                         'feature. Mesh extent %.3f x %.3f x %.3f m.'
+                         % (mf * 1e3, h * 1e3, mf / h, mf * 1e3 / 2.0, bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]))
     if pinch:
         V, F, _ = fix_pinch(V, F, field=d)
     return V, F
