@@ -1,7 +1,7 @@
 """Spatial fields: continuous variation over a volume. A field is data: {type, ...}. Evaluating at points P (N,3)
 gives (N,) scalars or (N,3) vectors. Roles are names for how a field is used (density, direction, scale, orientation,
 curvature, influence); every role is the same object, so any field can steer any operation.
-types: const, noise, gradient, ellipsoid, box, plane, influence, curl, toward, swirl, grad_of, remap, combine, expr, vec"""
+types: const, noise, gradient, ellipsoid, profile, box, plane, influence, curl, toward, swirl, grad_of, remap, combine, expr, vec"""
 import numpy as np
 
 
@@ -62,6 +62,15 @@ class Fields:
             c = np.asarray(s['centre'], float); r = np.asarray(s['radii'], float); p = s.get('power', 2.0)
             q = np.abs((P - c) / r)
             nq = (q ** p).sum(1) ** (1.0 / p)
+            if s.get('wobble', 0):
+                nq = nq * (1 + s['wobble'] * value_noise(P, s.get('wobble_scale', 1.6), s.get('seed', 0.0)))
+            return 1.0 - nq
+        if t == 'profile':        # solid of revolution: radius by height from a table [[h, r], ...], h normalised 0..1 over z0..z1.
+            c = np.asarray(s.get('centre', (0, 0)), float); z0 = float(s['z0']); z1 = float(s['z1'])
+            tb = np.asarray(s['table'], float); h = (P[:, 2] - z0) / (z1 - z0)
+            r = np.maximum(np.interp(h, tb[:, 0], tb[:, 1]), 1e-3)
+            rho = np.hypot(P[:, 0] - c[0], P[:, 1] - c[1])
+            nq = np.maximum(rho / r, np.where(h < 0, -h * (z1 - z0) / r.max() * 4 + 1, np.where(h > 1, (h - 1) * (z1 - z0) / r.max() * 4 + 1, 0.0)))
             if s.get('wobble', 0):
                 nq = nq * (1 + s['wobble'] * value_noise(P, s.get('wobble_scale', 1.6), s.get('seed', 0.0)))
             return 1.0 - nq
