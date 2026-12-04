@@ -11,7 +11,7 @@
   "head": {
     "height": 1.0,
     "width": 0.86,
-    "depth": 0.96,
+    "depth": 1.1,
     "centre": [
       0.0,
       0.0,
@@ -20,8 +20,8 @@
   },
   "face": {
     "eye_z": 0.45,
-    "eye_sep": 0.52,
-    "brow_z": 0.64,
+    "eye_sep": 0.46,
+    "brow_z": 0.615,
     "mouth_z": 0.23,
     "nose_z": 0.34
   },

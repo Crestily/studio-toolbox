@@ -201,11 +201,14 @@ def rig_head_loft(P, rig, power=2.8):
     L = rig_landmarks(rig)
     hc, H, W, D = L['head_centre'], L['head_h'], L['head_w'], L['head_d']
     z0 = hc[2] - H / 2.0
-    tab = [(-0.10, 0.10, 0.10, 0.06), (0.00, 0.20, 0.17, 0.26), (0.08, 0.36, 0.30, 0.14),
-           (0.18, 0.44, 0.38, 0.07), (0.32, 0.47, 0.44, 0.03), (0.46, 0.50, 0.47, 0.0),
-           (0.62, 0.50, 0.48, 0.0), (0.78, 0.46, 0.45, 0.0), (0.90, 0.37, 0.35, 0.0),
-           (0.99, 0.19, 0.18, 0.0)]
-    st = [(z0 + f * H, hc[0] + cf * D * 0.5, hc[1], df * D, wf * W, power) for f, df, wf, cf in tab]
+    # (height fraction, front fraction of the head's depth, back fraction, half width, exponent)
+    # the front is held at one number across the face so the face is a wall, not a bulge
+    tab = [(-0.10, 0.20, 0.02, 0.06, 2.0), (0.00, 0.46, 0.06, 0.10, 2.1), (0.08, 0.50, 0.24, 0.22, 2.6),
+           (0.18, 0.52, 0.38, 0.34, 3.1), (0.32, 0.53, 0.45, 0.42, 3.3), (0.46, 0.53, 0.50, 0.47, 3.0),
+           (0.62, 0.53, 0.50, 0.48, 2.6), (0.78, 0.50, 0.47, 0.45, 2.3), (0.90, 0.42, 0.38, 0.35, 2.1),
+           (0.99, 0.24, 0.20, 0.18, 2.0)]
+    st = [(z0 + f * H, hc[0] + (fr - bk) * 0.5 * D, hc[1], (fr + bk) * 0.5 * D, wf * W, pw)
+          for f, fr, bk, wf, pw in tab]
     return loft_sections(P, 'z', st, power=power, cap=0.016 * H)
 
 

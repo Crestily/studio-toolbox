@@ -38,12 +38,14 @@ hc, H, W, D = L['head_centre'], L['head_h'], L['head_w'], L['head_d']
 chin_z = L['chin'][2]
 def _pt(x, y, z):  # face point: x forward from the head centre, y side, z from the chin in head heights
     return (hc[0] + x * D, y * W, chin_z + z * H)
-_FACETS = [(_pt(0.30, 0.00, 0.09), (1, 0, -0.55), 0.020),   # chin plane
-           (_pt(0.26, 0.60, 0.26), (0.60, 0.80, -0.10), 0.026),  # jaw plane left
-           (_pt(0.26, -0.60, 0.26), (0.60, -0.80, -0.10), 0.026),
-           (_pt(0.36, 0.00, 0.66), (1, 0, 0.10), 0.010),       # brow plane
-           (_pt(-0.30, 0.00, 0.86), (-0.7, 0, 0.7), 0.014)]    # crown plane
-_EYE_W, _EYE_H, _EYE_D = 0.024, 0.028, 0.024      # half sizes: across, up, out
+_FACETS = [(_pt(0.30, 0.00, 0.09), (1, 0, -0.55), 0.030),   # chin plane
+           (_pt(0.26, 0.58, 0.26), (0.62, 0.78, -0.10), 0.045),  # jaw plane left
+           (_pt(0.26, -0.58, 0.26), (0.62, -0.78, -0.10), 0.045),
+           (_pt(0.34, 0.54, 0.42), (0.88, 0.46, 0.05), 0.030),   # cheek plane left
+           (_pt(0.34, -0.54, 0.42), (0.88, -0.46, 0.05), 0.030),
+           (_pt(0.36, 0.00, 0.66), (1, 0, 0.10), 0.014),        # brow plane
+           (_pt(-0.30, 0.00, 0.86), (-0.7, 0, 0.7), 0.014)]     # crown plane
+_EYE_W, _EYE_H, _EYE_D = 0.030, 0.031, 0.024      # half sizes: across, up, out
 def _face_at(p):                        # a world point on the face as _pt fractions
     return _pt(0.34, p[1] / W, (p[2] - chin_z) / H)
 _JAW = (chin_z - 0.010, chin_z + 0.56 * H, 0.94, 1.0)
@@ -58,7 +60,7 @@ _HEAD_SC += [
 ]
 def _skull(P):
     return rig_head_loft(P, RIG, power=2.8)
-_HEAD_F = facet_cut(_skull, hc, [f[1] for f in _FACETS], [f[2] for f in _FACETS], k=0.024)
+_HEAD_F = facet_cut(_skull, hc, [f[1] for f in _FACETS], [f[2] for f in _FACETS], k=0.012)
 def head(P):
     return sculpt(_HEAD_F(P), P, _HEAD_SC)
 
@@ -177,7 +179,7 @@ def _ribbon(pl, half_w, half_t=0.0035, off=0.0010):
                                                                taper=(0.55, 0.35), up=(1, 0, 0), r=0.0006)
 _zb = float(_EP['brow'][2]); _zm = float(_EP['mouth'][2]); _ye = float(_EP['eye'][0][1])
 _BROW = [[(_ye - 0.030, _zb + 0.002), (_ye + 0.002, _zb + 0.010), (_ye + 0.034, _zb + 0.004)]]
-_MOUTH = [[(-0.021, _zm + 0.002), (0.0, _zm - 0.001), (0.021, _zm + 0.002)]]
+_MOUTH = [[(-0.019, _zm + 0.002), (0.0, _zm - 0.001), (0.019, _zm + 0.002)]]
 _WHISK = [[[(0.032, _zm + 0.044), (0.054, _zm + 0.050)]],
           [[(0.030, _zm + 0.030), (0.052, _zm + 0.035)]],
           [[(0.030, _zm + 0.016), (0.050, _zm + 0.019)]]]

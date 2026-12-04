@@ -209,7 +209,8 @@ def loft_sections(P, axis='z', sections=None, power=2.0, cap=0.0, shear=0.0, smo
     hv = _interp_smooth(t, ts, sec[:, 4], smooth)
     du = (P[:, j] - cu) / np.maximum(hu, 1e-6)
     dv = (P[:, k] - cv) / np.maximum(hv, 1e-6)
-    rho = (np.abs(du) ** power + np.abs(dv) ** power) ** (1.0 / power)
+    pw = _interp_smooth(t, ts, sec[:, 5], smooth) if sec.shape[1] > 5 else np.full(len(P), float(power))
+    rho = (np.abs(du) ** pw + np.abs(dv) ** pw) ** (1.0 / np.maximum(pw, 1e-6))
     d = (rho - 1.0) * np.minimum(hu, hv) * safety
     ends = np.maximum(ts[0] - t, t - ts[-1])
     return smax_safe(d, ends, cap) if cap > 0 else np.maximum(d, ends)
