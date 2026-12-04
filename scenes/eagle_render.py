@@ -22,7 +22,7 @@ from sample1 import sample_mesh_blue                # noqa: E402
 
 MARGIN = 1.18
 ANG = {'side': (90.0, 2.0), 'front': (0.0, 2.0), 'back': (180.0, 2.0), 'three4': (40.0, 12.0),
-       'three4b': (140.0, 12.0), 'top': (0.0, 89.0), 'low': (55.0, -8.0)}
+       'three4b': (140.0, 12.0), 'top': (0.0, 89.0), 'low': (55.0, -8.0), 'high': (40.0, 30.0)}
 
 
 def _cam_dir(az, el):
@@ -158,11 +158,13 @@ def main():
         panels.append((vn, img))
 
     # the sheet: one scale, so the panels are directly comparable
-    if len(panels) == 4:
-        sheet = Image.new('RGB', (2 * W, 2 * H), (250, 250, 250))
+    if len(panels) >= 1:
+        cols = 1 if len(panels) == 1 else 2
+        rows = (len(panels) + cols - 1) // cols
+        sheet = Image.new('RGB', (cols * W, rows * H), (250, 250, 250))
         d = ImageDraw.Draw(sheet)
         for k, (vn, img) in enumerate(panels):
-            x, y = (k % 2) * W, (k // 2) * H
+            x, y = (k % cols) * W, (k // cols) * H
             sheet.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')), (x, y))
             d.text((x + 12, y + 10), '%s  %.1f px/m' % (vn, ppm), fill=(40, 40, 40))
         sp_path = os.path.join(outdir, 'sheet%s_p%02d.png' % (('_' + tag) if tag else '', int(pas)))

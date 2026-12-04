@@ -2343,3 +2343,52 @@ itself. The tower's terrace bands had caps and side walls built from the same lo
 and it read as a crumb in the render through two passes of being explained as resolution and then as coincident surfaces; rendering the
 plates without the envelope is what found it. It joins fold-backs and the resolution floor on the verdict line, PASS or FAIL, before any
 score.
+
+## nest1 on the wing: a row of blades along a bone, and what a union cannot carry (agent: eagle exam)
+
+The wing's last question was placement. A fan of ten primaries on the hand bone needs three things no single engine has:
+a root position along the bone parameterised by the BONE's own length, a spacing that is a fraction of each BLADE's own
+width, and an overlap ORDER. `scenes/eagle_nest.py` writes all three by hand and hands the row to `nest1` with
+`solve=False`, so the arrangement is measured rather than fixed.
+
+The row, on the hand bone of `scenes/eagle.py` (wrist to hand tip, 108.0 mm):
+
+    i   root t (of bone)  offset mm  own width mm  gap to next mm  lift mm
+    0   0.0000             0.0        50.0          12.3            54.0
+    1   0.1135            12.3        48.1          11.8            48.0
+    ...
+    9   0.8594            92.8        32.5           -               0.0
+
+The ten roots fill 85.9% of the bone; spacing is 0.25 x the blade's own width, so neighbours overlap by 75% of a width.
+Vane thickness 1.2 mm, blade length 0.42 m, lift = LIFT x the thickness per rank.
+
+**The sign convention, in units.** nest1's `side` is measured along the sheet's own mid-surface normal N, which for a
+grid with u along the blade and v across is `cross(du,dv)`; in this scene that normal points DOWN in world z. So with
+`order` ascending (blade 0 innermost), `side=+1` puts a sheet ABOVE the sheets inside it and `side=-1` below. Get the
+sign wrong and the check does not report a marginal miss: every pair reads as a violation of the whole lift,
+0.0117 to 0.0193 m, on 37 to 45 of the 45 pairs. `nest_cleared` still reads FAIL with `solve=False` because nothing was
+moved; the number that measures the arrangement is `nest_final_check`.
+
+**Before and after the lift.** Same ten blades, same law, only the lift changes:
+
+    lift per rank   pairs  violating  crossing edges  worst
+    1.92 mm (1.6x)    45       17            95        3.88 mm
+    6.00 mm (5.0x)    45        0             0        0
+
+A thickness-sized lift is not enough, and the reason is not the thickness: each blade carries its own bow and cup in its
+own frame, so neighbouring blades tilt relative to each other and the surfaces cross somewhere along the vane. Clearing
+the row takes a lift five times the vane thickness, which is a stack 54 mm deep on a 108 mm bone. The third part of the
+law is therefore not a lift at all: a blade's surface has to follow the surface of the blade it sits on, and nothing in
+the toolbox inherits a shape along an order.
+
+**The union.** `bool1` takes the same ten closed solids. At the passing lift the union returns 5 600 verts and 11 160
+faces, exactly the ten shells concatenated (no blade touches another), volume 0.00019706 m3. At the crossing lift it
+returns one fused shell, 23 600 faces, volume 0.00018483 m3, which is 6.2% less than the same blades apart: the overlap
+is absorbed into the surface and nothing in the result says which blade is over which. On the finer blade grid (64 x 18)
+the union does not compute at all: it stops at the sixth blade with one non-manifold edge and 2 edges with inconsistent
+winding.
+
+`renders/eagle/sheet_nest_cmp_p14.png` puts the ordered stack and the union in one camera at one scale (586 px/m, so
+1 px is 1.7 mm). The two panels look the same, and that is the finding rather than a failure of the render: a union of
+ten thin shells differs from the ten shells only at the crossings, and at this scale the crossings are sub-pixel. The
+evidence for the gap is the pair of numbers above, not the picture.
