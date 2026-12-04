@@ -1,0 +1,174 @@
+"""Four orthographic views of the eagle scene, one scale, clay. Same harness rule as scenes/branch1_render.py:
+the frame carries a margin on all four sides, the margins are printed, and every view shares ONE px/m so panels
+are directly comparable.
+
+  python3 scenes/eagle_render.py scenes/eagle.py 1 side,front,three4,top [--w 900] [--h 900] [--ss 2] [--tag body]
+"""
+import os
+import sys
+import time
+import hashlib
+import importlib.util
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [ROOT, HERE, os.path.join(ROOT, 'core')]
+
+from core16 import soft_render                      # noqa: E402
+from core28 import rig                              # noqa: E402
+from sample1 import sample_mesh_blue                # noqa: E402
+
+MARGIN = 1.18
+ANG = {'side': (90.0, 2.0), 'front': (0.0, 2.0), 'back': (180.0, 2.0), 'three4': (40.0, 12.0),
+       'three4b': (140.0, 12.0), 'top': (0.0, 89.0), 'low': (55.0, -8.0)}
+
+
+def _cam_dir(az, el):
+    az, el = np.radians(az), np.radians(el)
+    return np.array([np.sin(az) * np.cos(el), np.cos(az) * np.cos(el), np.sin(el)])
+
+
+def _basis(u):
+    fwd = -u
+    wup = (0, 0, 1.0) if abs(float(fwd[2])) < 0.95 else (0, 1.0, 0.0)
+    right = np.cross(fwd, wup)
+    right /= max(np.linalg.norm(right), 1e-9)
+    up = np.cross(right, fwd)
+    return fwd, right, up
+
+
+def frame_box(lo, hi, aspect=1.0, fov=32.0, azimuth=37.0, elevation=8.0, margin=MARGIN):
+    lo = np.asarray(lo, float)
+    hi = np.asarray(hi, float)
+    c = 0.5 * (lo + hi)
+    corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    u = _cam_dir(azimuth, elevation)
+    _, right, up = _basis(u)
+    hv = np.tan(np.radians(fov) / 2.0)
+    hh = hv * aspect
+
+    def ok(d):
+        q = corners - (c + d * u)
+        z = -(q @ u)
+        if (z <= 0.01).any():
+            return False
+        return (np.abs(q @ right) <= z * hh / margin).all() and (np.abs(q @ up) <= z * hv / margin).all()
+
+    lo_d, hi_d = 0.05, 400.0
+    for _ in range(48):
+        mid = 0.5 * (lo_d + hi_d)
+        if ok(mid):
+            hi_d = mid
+        else:
+            lo_d = mid
+    return dict(pos=tuple(c + hi_d * u), target=tuple(c), fov=fov, dist=hi_d)
+
+
+def project(view, P, W, H):
+    u = np.asarray(view['pos'], float) - np.asarray(view['target'], float)
+    u /= np.linalg.norm(u)
+    _, right, up = _basis(u)
+    q = np.asarray(P, float) - np.asarray(view['pos'], float)
+    z = -(q @ u)
+    s = (H / 2.0) / (np.maximum(z, 1e-6) * np.tan(np.radians(view['fov']) / 2.0))
+    return np.stack([W / 2 + (q @ right) * s, H / 2 - (q @ up) * s], 1), z
+
+
+def main():
+    argv = sys.argv[1:]
+    args, opt = [], {}
+    i = 0
+    while i < len(argv):
+        t = argv[i]
+        if t.startswith('--'):
+            opt[t] = argv[i + 1]
+            i += 1
+        else:
+            args.append(t)
+        i += 1
+    scene, pas = args[0], args[1]
+    views = (args[2] if len(args) > 2 else 'side,front,three4,top').split(',')
+    W = int(opt.get('--w', 900))
+    H = int(opt.get('--h', 900))
+    SS = int(opt.get('--ss', 2))
+    tag = opt.get('--tag', '')
+    box = opt.get('--box')
+    outdir = os.path.join(ROOT, 'renders', 'eagle')
+    os.makedirs(outdir, exist_ok=True)
+
+    spec = importlib.util.spec_from_file_location('eagle', scene)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    t = time.time()
+    V, F = m.V, m.F
+    print('mesh %d verts %d faces  built in %.1f s' % (len(V), len(F), time.time() - t))
+    lo, hi = V.min(0), V.max(0)
+    if box:
+        q = [float(t) for t in box.split(',')]
+        lo = np.array(q[0::2]); hi = np.array(q[1::2])
+    print('bounds %s .. %s  size %s' % (lo.round(3), hi.round(3), (hi - lo).round(3)))
+
+    # ONE scale: the largest fitted distance over all views, used by every view
+    dists = []
+    for vn in views:
+        az, el = ANG.get(vn, (37.0, 8.0))
+        dists.append(frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)['dist'])
+    dmax = max(dists)
+    ppm = H / (2 * dmax * np.tan(np.radians(32.0) / 2))
+    print('one scale: %.1f px/m at %dx%d for every view' % (ppm, W, H))
+
+    _L = rig('overcast')
+    LIGHT = _L['light']
+    CLAY_KW = dict(_L['clay'])
+    panels = []
+    for vn in views:
+        az, el = ANG.get(vn, (37.0, 8.0))
+        f = frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
+        u = _cam_dir(az, el)
+        view = dict(pos=tuple(np.asarray(f['target'], float) + dmax * u), target=f['target'], fov=32.0)
+        dens = (ppm / 2.0) ** 2 * 1.15
+        out = sample_mesh_blue(V, F, dens)
+        P, N = out['P'], out['N']
+        if box:
+            keep = ((P > lo - 0.004) & (P < hi + 0.004)).all(1)
+            P, N = P[keep], N[keep]
+        for (Vx, Fx) in getattr(m, 'EXTRA_PARTS', []):
+            ox = sample_mesh_blue(Vx, Fx, dens * 4.0)
+            P = np.vstack([P, ox['P']])
+            N = np.vstack([N, ox['N']])
+        sp = float((dens * float(out['achieved'])) ** -0.5)
+        sc, _ = project(view, P, W, H)
+        mg = (sc[:, 1].min() / H, 1 - sc[:, 1].max() / H, sc[:, 0].min() / W, 1 - sc[:, 0].max() / W)
+        print('view %-7s %7d pts  spacing %.4f  margins T/B/L/R %.3f %.3f %.3f %.3f'
+              % (vn, len(P), sp, *mg), flush=True)
+        if min(mg) < 0.03:
+            print('  WARNING: subject within 3%% of the frame edge')
+        t = time.time()
+        img = soft_render(P, N, np.tile((0.66, 0.66, 0.65), (len(P), 1)), np.zeros(len(P), int), view, W, H,
+                          LIGHT, spacing=sp, ss=SS, **CLAY_KW)
+        print('  clay %.1f s' % (time.time() - t), flush=True)
+        tmp = os.path.join(outdir, '_tmp.png')
+        Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')).save(tmp)
+        h8 = hashlib.sha256(open(tmp, 'rb').read()).hexdigest()[:8]
+        nm = 'eagle%s_p%02d_%s_%s.png' % (('_' + tag) if tag else '', int(pas), vn, h8)
+        os.replace(tmp, os.path.join(outdir, nm))
+        print('  wrote %s' % nm, flush=True)
+        panels.append((vn, img))
+
+    # the sheet: one scale, so the panels are directly comparable
+    if len(panels) == 4:
+        sheet = Image.new('RGB', (2 * W, 2 * H), (250, 250, 250))
+        d = ImageDraw.Draw(sheet)
+        for k, (vn, img) in enumerate(panels):
+            x, y = (k % 2) * W, (k // 2) * H
+            sheet.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')), (x, y))
+            d.text((x + 12, y + 10), '%s  %.1f px/m' % (vn, ppm), fill=(40, 40, 40))
+        sp_path = os.path.join(outdir, 'sheet%s_p%02d.png' % (('_' + tag) if tag else '', int(pas)))
+        sheet.save(sp_path)
+        print('wrote %s' % os.path.basename(sp_path))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,301 @@
+"""A bird of prey, built from the general skeletal curve network in core/skin1.py. No object tool: every bone is a
+path with a per-u section, every form is a section curve or a joint rule. Numbers are the scene's; the structure
+is the engine's.
+
+Why this subject: it is the first subject in the repo that is not a quadruped. Two legs and no front ones, a limb
+whose skeleton is one bone chain with a fan of stiff elements off it, a hard beak meeting soft skin, a body shaped
+by flight. It is a test of whether the body plan generalises, not a bird tool.
+
+Proportions are a male golden eagle (Aquila chrysaetos), mid-range, from published standard measurements:
+  body length 0.78 m (bill tip to tail tip)   tail 0.326   exposed culmen 0.041   bill from gape 0.06
+  tarsus 0.111 (width 0.016)   middle toe 0.0605 (no claw)   hallux claw 0.048   wing chord 0.593
+  half span 1.01 (wingspan 2.02)   wing skeleton: humerus 0.17, forearm 0.22, hand 0.11
+  (Birds of the World appendix, North American golden eagle, male means; Wikipedia: size section.)
+
+Renderer world is z-up, x forward, y lateral, metres. Stance is a standing bird: torso axis 30 deg head-up, legs
+under the centre of mass, tail sloping back and down.
+
+  STAGE=1 python3 scenes/eagle.py       body: trunk, neck, tail, leg to the ankle
+  STAGE=2 ... head: skull, upper and lower mandible, cere
+  STAGE=3 ... wings: arm chain, WING=spread|folded
+  STAGE=4 ... feet and talons
+  STAGE=5 ... all of it
+"""
+import os
+import sys
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [ROOT, HERE, os.path.join(ROOT, 'core')]
+
+import core41 as C          # noqa: E402
+import skin1 as S           # noqa: E402
+
+H = float(os.environ.get('EH', '0.0035'))
+FILLET = float(os.environ.get('EFILLET', '0.75'))
+STAGE = int(os.environ.get('STAGE', '5'))
+WING = os.environ.get('WING', 'spread')
+MUSCLE = float(os.environ.get('EMUSCLE', '0.0'))
+GROOVE = float(os.environ.get('EGROOVE', '0.0'))
+# beak length multiplier: the local-edit test (criterion 6) changes this one number and nothing else
+BEAK_SCALE = float(os.environ.get('EBEAK', '1.0'))
+CERE = int(os.environ.get('ECERE', '1'))
+RING = int(os.environ.get('ERING', '1'))
+SOCKET = float(os.environ.get('ESOCKET', '0.0'))
+EYE_Y = 0.026
+TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
+
+
+def _g(u, c, w):
+    return np.exp(-((np.asarray(u, float) - c) / w) ** 2)
+
+
+# ------------------------------------------------------------------ sections: (w along B, h along N, n, dx, dy)
+# The frame is set by the bone's `up`: for a body bone with up=(0,0,1), B is up perpendicular to the path (so for a
+# forward-going bone B points up-and-back) and N = T x B (lateral). w is therefore the sagittal half-size and h the
+# lateral one on the torso, and w/h swap meaning on a vertical member - see each section's own comment.
+def trunk_section(u):
+    """Sagittal half-size w (deep at the chest), lateral half-size h, near-elliptical: no ridge to break the back."""
+    u = np.asarray(u, float)
+    w = 0.068 + 0.038 * _g(u, 0.70, 0.28) - 0.030 * _g(u, 0.30, 0.22) - 0.020 * _g(u, 0.02, 0.24)
+    h = 0.060 + 0.012 * _g(u, 0.80, 0.30) - 0.020 * _g(u, 0.02, 0.26)
+    n = 2.02
+    return (w, h, n)
+
+
+def neck_section(u):
+    u = np.asarray(u, float)
+    w = 0.048 - 0.012 * u
+    h = 0.043 - 0.011 * u
+    return (w, h, 2.05)
+
+
+def skull_section(u):
+    u = np.asarray(u, float)
+    w = 0.030 - 0.009 * u + 0.004 * _g(u, 0.25, 0.3)
+    h = 0.027 - 0.009 * u + 0.003 * _g(u, 0.30, 0.3)
+    return (w, h, 2.15)
+
+
+def beak_section(u):
+    """Upper mandible: deep at the cere, thin at the tomium, hooked at the tip. n < 2 puts a hard edge top and bottom."""
+    u = np.asarray(u, float)
+    w = 0.019 - 0.014 * u ** 0.7
+    h = 0.013 - 0.010 * u ** 0.8
+    return (w, h, 1.35)
+
+
+def lower_beak_section(u):
+    u = np.asarray(u, float)
+    w = 0.009 - 0.005 * u
+    h = 0.012 - 0.009 * u
+    return (w, h, 1.5)
+
+
+def tail_section(u):
+    """A fan: thin sagittally (w), wide laterally (h), widening towards the tip."""
+    u = np.asarray(u, float)
+    w = 0.0095 - 0.004 * u
+    h = (0.038 + 0.042 * u ** 0.9) * (1.0 - 0.62 * np.clip((u - 0.86) / 0.14, 0, 1) ** 1.5)
+    return (w, h, 2.0)
+
+
+def tarsus_section(u):
+    u = np.asarray(u, float)
+    r = 0.0105 - 0.002 * u
+    return (r, r * 0.95, 2.2)
+
+
+def tibia_section(u):
+    u = np.asarray(u, float)
+    r = 0.046 - 0.016 * u
+    return (r, r, 2.1)
+
+
+def toe_section(u):
+    """A toe with knuckles: two gaussian swells where the phalanges meet, ending BLUNT - the claw sheath covers
+    the end, so the bone must not taper to a point of its own."""
+    u = np.asarray(u, float)
+    r = 0.0095 - 0.0040 * u
+    r = r * (1.0 + 0.20 * _g(u, 0.36, 0.09) + 0.16 * _g(u, 0.70, 0.08))
+    r = np.minimum(r, 0.0062)
+    return (r, r * 0.96, 2.1)
+
+
+def claw_section(u):
+    """The sheath, not the bone: its root is WIDER than the toe's end so its rim sits proud over the toe, and it
+    tapers to the smallest tip the cell will hold."""
+    u = np.asarray(u, float)
+    r = 0.0105 * (1.0 - 0.95 * u ** 1.25)
+    return (np.maximum(r, 0.0008), np.maximum(r, 0.0008) * 0.75, 2.3)
+
+
+def cere_section(u):
+    u = np.asarray(u, float)
+    r = 0.0115 - 0.002 * u
+    return (r, r * 0.92, 2.1)
+
+
+def ring_section(u):
+    """A ring: w is the radial half-size (the tube's thickness off the skull), h the axial one."""
+    u = np.asarray(u, float)
+    return (0.0048, 0.0062, 2.0)
+
+
+def wing_section(r0, r1, n=2.2):
+    def f(u):
+        u = np.asarray(u, float)
+        r = r0 + (r1 - r0) * u
+        return (r, r, n)
+    return f
+
+
+# ------------------------------------------------------------------ the skeleton
+# torso axis 30 deg head-up; feet under the centre of mass (x ~ 0), tail sloping back and down
+TAIL_BASE = (-0.095, 0.0, 0.235)
+SHOULDER = (0.105, 0.0, 0.335)
+FOOT_X = -0.005
+ANKLE_Z = 0.140
+WING_ROOT = dict(shoulder=(0.060, 0.050, 0.330), elbow=(0.048, 0.215, 0.326), wrist=(0.022, 0.430, 0.318),
+                 hand=(-0.018, 0.530, 0.310))
+
+
+def bones():
+    b = []
+    b.append(S.Bone('trunk', [(-0.095, 0, 0.235), (-0.010, 0, 0.283), (0.060, 0, 0.315), (0.105, 0, 0.335)],
+                    trunk_section))
+    b.append(S.Bone('neck', [(0.092, 0, 0.328), (0.122, 0, 0.372), (0.146, 0, 0.410)],
+                    neck_section, parent='trunk'))
+    tp = np.array([(-0.093, 0, 0.237), (-0.250, 0, 0.178), (-0.410, 0, 0.108)])
+    tp = tp[0] + (tp - tp[0]) * TAIL_SCALE
+    b.append(S.Bone('tail', tp,
+                    tail_section, parent='trunk'))
+
+    if STAGE >= 2:
+        b.append(S.Bone('skull', [(0.138, 0, 0.412), (0.180, 0, 0.428), (0.218, 0, 0.430)],
+                        skull_section, parent='neck'))
+        L = BEAK_SCALE
+        # upper mandible: straight culmen, then the hook turns down. Scaled along its own axis by BEAK_SCALE.
+        pts = np.array([[0.212, 0, 0.426], [0.250, 0, 0.422], [0.286, 0, 0.414],
+                        [0.308, 0, 0.398], [0.302, 0, 0.384]])
+        base = pts[0].copy()
+        pts = base + (pts - base) * L
+        b.append(S.Bone('beak', pts, beak_section, parent='skull'))
+        lp = np.array([[0.216, 0, 0.404], [0.252, 0, 0.401], [0.288, 0, 0.396]])
+        b.append(S.Bone('beakLower', lp[0] + (lp - lp[0]) * L, lower_beak_section, parent='skull'))
+        if CERE:
+            b.append(S.Bone('cere', [(0.202, 0, 0.420), (0.216, 0, 0.423)], cere_section, parent='skull'))
+        if RING:
+            for s2, sfx in ((1.0, 'R'), (-1.0, 'L')):
+                cy, cz, rr = s2 * 0.026, 0.431, 0.0135
+                th = np.linspace(0, 2 * np.pi, 9)
+                ctrl = np.stack([0.196 + rr * np.sin(th), np.full(9, cy), cz + rr * np.cos(th)], 1)
+                b.append(S.Bone('ring' + sfx, ctrl, ring_section, up=(0, 1, 0), parent='skull'))
+
+    if STAGE >= 3:
+        for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+            sh = np.array([WING_ROOT['shoulder'][0], s * WING_ROOT['shoulder'][1], WING_ROOT['shoulder'][2]])
+            el = np.array([WING_ROOT['elbow'][0], s * WING_ROOT['elbow'][1], WING_ROOT['elbow'][2]])
+            wr = np.array([WING_ROOT['wrist'][0], s * WING_ROOT['wrist'][1], WING_ROOT['wrist'][2]])
+            hd = np.array([WING_ROOT['hand'][0], s * WING_ROOT['hand'][1], WING_ROOT['hand'][2]])
+            b.append(S.Bone('humerus' + sfx, [sh, 0.5 * (sh + el) + np.array([0, 0, 0.006]), el],
+                            wing_section(0.028, 0.019), up=(0, 0, 1), parent='trunk'))
+            b.append(S.Bone('forearm' + sfx, [el, 0.5 * (el + wr) + np.array([0.004, 0, 0.004]), wr],
+                            wing_section(0.021, 0.013), up=(0, 0, 1), parent='humerus' + sfx))
+            b.append(S.Bone('hand' + sfx, [wr, hd], wing_section(0.012, 0.005), up=(0, 0, 1),
+                            parent='forearm' + sfx))
+
+    if STAGE >= 1:
+        for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+            y = s * 0.048
+            b.append(S.Bone('tibia' + sfx, [(0.000, y, 0.255), (0.000, y, 0.195), (FOOT_X, y, ANKLE_Z)],
+                            tibia_section, up=(0, 1, 0), parent='trunk'))
+            b.append(S.Bone('tarsus' + sfx, [(FOOT_X, y, ANKLE_Z), (FOOT_X, y, 0.088), (FOOT_X, y, 0.034)],
+                            tarsus_section, up=(0, 1, 0), parent='tibia' + sfx))
+
+    if STAGE >= 4:
+        for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+            y = s * 0.048
+            foot = np.array([FOOT_X, y, 0.032])
+            for ang, ln, nm in ((0.0, 0.062, 'toeMid'), (26.0, 0.050, 'toeIn'), (-26.0, 0.048, 'toeOut')):
+                a = np.radians(ang)
+                tip = foot + np.array([np.cos(a) * ln, np.sin(a) * ln * s, -0.018])
+                mid = foot + np.array([np.cos(a) * ln * 0.5, np.sin(a) * ln * 0.5 * s, -0.005])
+                b.append(S.Bone(nm + sfx, [foot, mid, tip], toe_section, up=(0, 0, 1), parent='tarsus' + sfx))
+                c1 = tip + np.array([np.cos(a) * 0.014, np.sin(a) * 0.014 * s, -0.008])
+                c2 = tip + np.array([np.cos(a) * 0.020, np.sin(a) * 0.020 * s, -0.019])
+                back = foot + np.array([np.cos(a) * ln * 0.86, np.sin(a) * ln * 0.86 * s, -0.014])
+                b.append(S.Bone('claw' + nm + sfx, [back, c1, c2], claw_section, up=(0, 0, 1),
+                                parent=nm + sfx))
+            tip = foot + np.array([-0.048, 0, -0.012])
+            b.append(S.Bone('hallux' + sfx, [foot, foot + np.array([-0.026, 0, -0.004]), tip], toe_section,
+                            up=(0, 0, 1), parent='tarsus' + sfx))
+            back = foot + np.array([-0.041, 0, -0.009])
+            b.append(S.Bone('clawHallux' + sfx, [back, tip + np.array([-0.016, 0, -0.014]),
+                                                 tip + np.array([-0.020, 0, -0.032])], claw_section,
+                            up=(0, 0, 1), parent='hallux' + sfx))
+    return b
+
+
+def wing_pose(fold):
+    if fold is None:
+        return {}
+    e, w = fold
+    p = {}
+    for sfx in ('R', 'L'):
+        sgn = 1.0 if sfx == 'R' else -1.0
+        p['forearm' + sfx] = ((0, 0, 1), sgn * e)
+        p['hand' + sfx] = ((0, 0, 1), sgn * w)
+    return p
+
+
+def build(stage=None, wing=None, h=None, fold=None):
+    stage = STAGE if stage is None else stage
+    net = S.Network(bones(), h=h or H, fillet=FILLET, muscle=MUSCLE, groove=GROOVE, cap='round')
+    if stage >= 3:
+        wing = WING if wing is None else wing
+        if wing == 'folded':
+            net.pose(wing_pose((148.0, 120.0) if fold is None else fold))
+    V, F = net.mesh()
+    return net, V, F
+
+
+def eye_parts():
+    """The eyeball as its own object (a separate mesh part, as an eye is), and - if SOCKET > 0 - a socket carved
+    into the skull through Network.cuts, which is the only subtraction skin1 exposes and it is internal state."""
+    out = []
+    for s2 in (1.0, -1.0):
+        c = np.array([0.196, s2 * EYE_Y, 0.431])
+        r = 0.0095
+        u = np.linspace(0, np.pi, 12)
+        v = np.linspace(0, 2 * np.pi, 24)
+        Vb = np.stack([np.outer(np.sin(u), np.cos(v)), np.outer(np.sin(u), np.sin(v)),
+                       np.outer(np.cos(u), np.ones_like(v))], -1).reshape(-1, 3) * r + c
+        Fb = []
+        for i in range(len(u) - 1):
+            for j in range(len(v)):
+                a = i * len(v) + j
+                b2 = i * len(v) + (j + 1) % len(v)
+                Fb.append([a, b2, a + len(v)])
+                Fb.append([b2, b2 + len(v), a + len(v)])
+        out.append((Vb, np.array(Fb, int)))
+    return out
+
+
+NET, V, F = build()
+EXTRA_PARTS = eye_parts() if STAGE >= 2 else []
+if SOCKET > 0 and STAGE >= 2:
+    for s2 in (1.0, -1.0):
+        NET.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),
+                         np.array([SOCKET, SOCKET, SOCKET]), 0.003))
+    V, F = NET.mesh()
+
+if __name__ == '__main__':
+    net = NET
+    print('stage %d wing %s: %d bones, %d verts, %d faces, volume %.5f m3, build h %.4f'
+          % (STAGE, WING, len(net.bones0), len(V), len(F), S.volume(V, F), H))
+    lo, hi = V.min(0), V.max(0)
+    print('  bbox x %+.3f..%+.3f  y %+.3f..%+.3f  z %+.3f..%+.3f' % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+    print('  length %.3f  height %.3f  width %.3f  length/height %.2f'
+          % (hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1], (hi[0] - lo[0]) / (hi[2] - lo[2])))
