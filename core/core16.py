@@ -96,6 +96,76 @@ def toon_render(verts, normals, colors, group, cam, W, H, light_dir, spacing=0.0
     return np.clip(out, 0, 1)
 
 
+def soft_render(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45, 0.80), spacing=0.005, ss=3,
+                wrap=0.60, ambient=0.46, key=0.58, fill=0.16, fill_dir=(-0.75, 0.45, 0.20),
+                sky=(0.60, 0.66, 0.78), ground=(0.62, 0.56, 0.50),
+                ao=0.55, ao_scale=0.010, ao_radius=7.0, rim=0.0, rim_power=3.0, smooth=2.0,
+                ink=0.0, ink_width=1.0, ink_color=(0.24, 0.19, 0.18),
+                bg=(0.94, 0.93, 0.91), bg_bottom=None):
+    """Soft shaded clay: smooth lighting gradient, no bands and no hard edges. Any mesh cloud with
+    normals and per-vertex colour.
+    Light is a hemisphere plus a wrapped key and a weak fill, so the surface turns from light to
+    shadow gradually instead of stepping. Creases are darkened from the depth buffer (ao, ao_scale in
+    world units, ao_radius in pixels), which is what keeps a mouth line or a lid readable without ink.
+    rim adds a thin bright edge to lift the silhouette off the background. ink=0 draws no line at all;
+    ink>0 mixes a thin contour in at that strength. smooth blurs the normal field for shading only."""
+    zb, vid, _ = splat_buffers(verts, normals, cam, W, H, spacing, ss)
+    hit = vid >= 0; Hf, Wf = hit.shape
+    vi = np.where(hit, vid, 0)
+    N = normals[vi].astype(float)
+    for k in range(3): N[..., k] = ndimage.gaussian_filter(N[..., k] * hit, ss * smooth)
+    N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
+    L = np.asarray(light_dir, float); L /= np.linalg.norm(L)
+    F = np.asarray(fill_dir, float); F /= np.linalg.norm(F)
+    ndl = (N * L).sum(2)
+    diff = np.clip((ndl + wrap) / (1.0 + wrap), 0, 1) ** 1.15
+    ndf = np.clip((N * F).sum(2), 0, 1)
+    hemi = np.clip(0.5 + 0.5 * N[..., 2], 0, 1)[..., None]
+    ambc = np.asarray(ground, float)[None, None] + (np.asarray(sky, float) - np.asarray(ground, float))[None, None] * hemi
+    alb = colors[vi].astype(float)
+    shade = alb * (ambc * ambient + diff[..., None] * key + fill * ndf[..., None])
+    # crease darkening: a pixel further from the camera than its neighbourhood sits in a hollow
+    zf = np.where(hit, zb, np.nan)
+    fillv = np.nanmax(zf) if np.isfinite(zf).any() else 0.0
+    zz = np.where(hit, zb, fillv)
+    zblur = ndimage.gaussian_filter(zz, ss * ao_radius)
+    occ = np.clip((zz - zblur) / max(ao_scale, 1e-6), 0, 1) * ao
+    shade *= (1.0 - occ)[..., None]
+    if rim:
+        pos, fw, rt, up, sc = _
+        v = np.asarray(verts, np.float64) - pos
+        d = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+        cosv = np.clip(-(N * d[vi]).sum(2), 0, 1)
+        shade += (rim * (1.0 - cosv) ** rim_power)[..., None] * np.asarray(sky, float)[None, None]
+    out = shade
+    if ink > 0:
+        zj = np.zeros((Hf, Wf), bool); nj = np.zeros((Hf, Wf), bool); sj = np.zeros((Hf, Wf), bool)
+        for dy, dx in ((0, 1), (1, 0)):
+            a = (slice(dy, Hf), slice(max(dx, 0), Wf)); b = (slice(0, Hf - dy), slice(0, Wf - dx))
+            both = hit[a] & hit[b]
+            rel = np.abs(zz[a] - zz[b]) / np.maximum(np.minimum(zz[a], zz[b]), 1e-3)
+            ed = both & (rel > 0.030); nd = both & ((1 - (N[a] * N[b]).sum(2)) > 0.55)
+            sg = hit[a] != hit[b]
+            for tgt, m in ((zj, ed), (nj, nd), (sj, sg)):
+                tgt[a] |= m; tgt[b] |= m
+        line = sj | zj | nj
+        w = ink_width * ss
+        if w > 1:
+            line = ndimage.maximum_filter(line, footprint=np.hypot(*np.mgrid[-int(w // 2):int(w // 2) + 1,
+                                                                     -int(w // 2):int(w // 2) + 1]) <= w / 2)
+        a = (line & hit)[..., None] * float(ink)
+        out = out * (1 - a) + np.asarray(ink_color, float)[None, None] * a
+    bgc = np.asarray(bg, float)
+    if bg_bottom is not None:
+        t = np.linspace(0, 1, Hf)[:, None, None]
+        back = bgc[None, None] * (1 - t) + np.asarray(bg_bottom, float)[None, None] * t
+    else:
+        back = bgc[None, None] * np.ones((Hf, Wf, 1))
+    out = np.where(hit[..., None], out, back)
+    out = out.reshape(H, ss, W, ss, 3).mean((1, 3))
+    return np.clip(out, 0, 1)
+
+
 def paint_rings(verts, colors, mask, axis, rings, split=None, spot=None):
     """Colour by angle from an axis around each centre: rings = [(max angle in radians, colour), ...] ascending, the last should
     be large. A target, an eye, a flower head, a button. Centres are the mean of the masked vertices, one per side when `split`

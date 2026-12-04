@@ -860,3 +860,22 @@ meets the jaw corner.
   reads as a tab because its bowl, lobe and rim do not read at all. Those ops exist in the ear target;
   they are the next job on the ear.
 - The ear close-up camera was aimed at where the ear used to be, so it showed empty skin; retargeted.
+
+## Soft clay render, and the ear made proud of the skull
+- The two-band ink render hides form and the flat dark one made it unreadable, so the renderer now has a
+  third mode, general for any mesh cloud: `core16.soft_render`. Hemisphere ambient plus a wrapped key and
+  a weak fill, so the surface turns gradually; creases darkened from the depth buffer instead of inked;
+  optional thin contour at a set strength, off by default. Numbers live in `CLAY_KW` in the scene
+  (wrap, ambient, key, fill, sky, ground, ao, ao_scale, rim, ink, paint_mix, bg).
+- The old toon render is untouched and still runs with `TOON=1`; `CLAY=1` is the new path in
+  `scripts/mesh_scene.py`. A `paint_mix` number shows the paint at partial strength, so brows do not
+  come out as black slabs in a clay view.
+- `scripts/pass_sheet.py` now trims each render to what was drawn before it lays out the sheet, so the
+  head fills its frame instead of sitting in a field of background.
+- The ear was invisible because it sat inside the skull: its sweep stations were at y 0.070-0.082 while
+  the head's own half width at the ear's height is 80-86 mm. Stations moved to 0.078 / 0.086 / 0.090 /
+  0.084 and the three brush ops to y 0.088 / 0.082 / 0.086, so the ear now stands 2-4 mm proud.
+- What the clay render shows plainly: cheek plane and jaw read, ear reads as an ear in the side view.
+  Still wrong: brows too heavy, eyes read as dark hollows with no lid form, the mouth is a wide slot with
+  lumpy lips and sits low, cheek/jaw corner has a step blob, nose is a long wedge with a hard ridge and
+  no nostrils, and the profile is the weakest view (ball skull, flat back, weak chin).

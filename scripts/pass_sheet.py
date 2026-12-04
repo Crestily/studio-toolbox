@@ -31,7 +31,21 @@ for name, x0, x1, col in [('nostrils', px['nostril_x'][0], px['nostril_x'][1], (
     d.line([(x0, 0), (x0, H)], fill=col, width=2)
     d.line([(x1, 0), (x1, H)], fill=col, width=2)
 
-shots = [Image.open('%s_%s.png' % (prefix, v)).convert('RGB') for v in views]
+def trim(img, margin=0.04):
+    # crop to what was drawn: the background is one flat colour at the corners
+    import numpy as np
+    a = np.asarray(img, float)
+    bgc = np.median(np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3), a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)]), 0)
+    m = (np.abs(a - bgc).max(2) > 10)
+    ys, xs = np.nonzero(m)
+    if len(ys) == 0:
+        return img
+    pad = int(max(ys.max() - ys.min(), xs.max() - xs.min()) * margin)
+    box = (max(xs.min() - pad, 0), max(ys.min() - pad, 0), min(xs.max() + pad + 1, img.width), min(ys.max() + pad + 1, img.height))
+    return img.crop(box)
+
+
+shots = [trim(Image.open('%s_%s.png' % (prefix, v)).convert('RGB')) for v in views]
 head = 720
 scale = head / float(im.height)
 im = im.resize((int(im.width * scale), head), Image.LANCZOS)

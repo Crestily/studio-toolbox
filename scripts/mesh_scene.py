@@ -88,6 +88,7 @@ _names = list(meshes.keys())
 from core16 import apply_paint
 _gi = {nm: len(getattr(m, 'STRANDS', {})) + i for i, nm in enumerate(_names)}
 _gi.update({h: 100 + i for i, h in enumerate(getattr(m, 'STRANDS', {}))})
+COL0 = COL.copy()   # before the paint rules, so a clay render can show the paint at partial strength
 COL = apply_paint(np.concatenate(RV), np.concatenate(RN), COL, lambda o: GRP == _gi[o], getattr(m, 'COLOR_RULES', []))
 if POSE_SPEC and 'sandals' in meshes and not os.environ.get('NOGROUND'):
     _gm = GRP == _gi['sandals']; _dz = np.concatenate(RV)[_gm, 2].min() - V[_gm, 2].min(); V[:, 2] += _dz; print('ground shift %.3f' % _dz)
@@ -95,6 +96,21 @@ SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights
     SS = int(os.environ.get('SS', 2)); SP = float(os.environ.get('SP', 0.0045))
+    if os.environ.get('CLAY'):
+        # soft shaded clay: smooth gradient, no bands, ink off unless asked for
+        from core16 import soft_render
+        from PIL import Image
+        kw = dict(getattr(m, 'CLAY_KW', {}))
+        for k in ('wrap', 'ambient', 'key', 'fill', 'ao', 'ao_scale', 'ao_radius', 'rim', 'rim_power',
+                  'smooth', 'ink', 'ink_width'):
+            if os.environ.get(k.upper()):
+                kw[k] = float(os.environ[k.upper()])
+        LD = tuple(float(v) for v in os.environ.get('LIGHT', '0.55,-0.45,0.80').split(','))
+        pm = float(kw.pop('paint_mix', 1.0))
+        CL = COL if pm >= 1.0 else (COL0 * (1.0 - pm) + COL * pm)
+        img = soft_render(V, Nn, CL, GRP, m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD,
+                          spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
+        Image.fromarray((img * 255).astype('uint8')).save('%s_%s.png' % (prefix, view)); print(view, 'clay', flush=True); continue
     if os.environ.get('TOON'):
         from core16 import toon_render
         from PIL import Image

@@ -84,6 +84,12 @@ COLOR_RULES = [
 TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06),
            'band_edges': (0.25,), 'smooth': 16.0, 'line_smooth': 0.9, 'outline': (2.5, 1.4),
            'normal_jump': 0.30}
+# clay: one matte material under a soft hemisphere plus a wrapped key from the front left, so the
+# form turns gradually. Numbers only; any scene can carry its own set.
+CLAY_KW = {'wrap': 0.60, 'ambient': 0.42, 'key': 0.60, 'fill': 0.14, 'fill_dir': (0.75, 0.35, 0.15),
+           'sky': (0.74, 0.75, 0.82), 'ground': (0.76, 0.68, 0.58),
+           'ao': 0.50, 'ao_scale': 0.010, 'ao_radius': 7.0, 'rim': 0.10, 'rim_power': 3.0,
+           'smooth': 2.0, 'ink': 0.0, 'paint_mix': 0.45, 'bg': (0.96, 0.95, 0.93), 'bg_bottom': (0.90, 0.89, 0.87)}
 HZ = 0.135
 VIEWS = dict(N.VIEWS)
 VIEWS['front'] = dict(pos=(-1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)
