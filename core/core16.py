@@ -96,12 +96,12 @@ def toon_render(verts, normals, colors, group, cam, W, H, light_dir, spacing=0.0
     return np.clip(out, 0, 1)
 
 
-def soft_render(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45, 0.80), spacing=0.005, ss=3,
+def _soft_single(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45, 0.80), spacing=0.005, ss=3,
                 wrap=0.60, ambient=0.46, key=0.58, fill=0.16, fill_dir=(-0.75, 0.45, 0.20),
                 sky=(0.60, 0.66, 0.78), ground=(0.62, 0.56, 0.50),
                 ao=0.55, ao_scale=0.010, ao_radius=7.0, rim=0.0, rim_power=3.0, smooth=2.0,
                 ink=0.0, ink_width=1.0, ink_color=(0.24, 0.19, 0.18),
-                bg=(0.94, 0.93, 0.91), bg_bottom=None):
+                bg=(0.94, 0.93, 0.91), bg_bottom=None, spec=None, rough=None):
     """Soft shaded clay: smooth lighting gradient, no bands and no hard edges. Any mesh cloud with
     normals and per-vertex colour.
     Light is a hemisphere plus a wrapped key and a weak fill, so the surface turns from light to
@@ -137,6 +137,18 @@ def soft_render(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45
         d = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
         cosv = np.clip(-(N * d[vi]).sum(2), 0, 1)
         shade += (rim * (1.0 - cosv) ** rim_power)[..., None] * np.asarray(sky, float)[None, None]
+    if spec is not None:
+        pos, fw, rt, up, sc = _
+        v = np.asarray(verts, np.float64) - pos
+        V = -v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+        Hv = L[None, None] + V[vi]
+        Hv /= np.maximum(np.linalg.norm(Hv, axis=2, keepdims=True), 1e-9)
+        sp = np.asarray(spec, float)
+        sp = np.full(vi.shape, float(sp)) if sp.ndim == 0 else sp[vi]
+        rg = np.asarray(rough, float) if rough is not None else np.full(vi.shape, 0.35)
+        rg = np.full(vi.shape, float(rg)) if np.ndim(rg) == 0 else rg[vi]
+        power = np.clip(2.0 / np.maximum(rg, 1e-3), 4.0, 400.0)
+        shade = shade + (sp * np.clip((N * Hv).sum(2), 0, 1) ** power)[..., None] * np.asarray(sky, float)[None, None]
     out = shade
     if ink > 0:
         zj = np.zeros((Hf, Wf), bool); nj = np.zeros((Hf, Wf), bool); sj = np.zeros((Hf, Wf), bool)
@@ -164,6 +176,41 @@ def soft_render(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45
     out = np.where(hit[..., None], out, back)
     out = out.reshape(H, ss, W, ss, 3).mean((1, 3))
     return np.clip(out, 0, 1)
+
+
+def soft_render(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45, 0.80), spacing=0.005, ss=3,
+                wrap=0.60, ambient=0.46, key=0.58, fill=0.16, fill_dir=(-0.75, 0.45, 0.20),
+                sky=(0.60, 0.66, 0.78), ground=(0.62, 0.56, 0.50),
+                ao=0.55, ao_scale=None, ao_radius=7.0, rim=0.0, rim_power=3.0, smooth=2.0,
+                ink=0.0, ink_width=1.0, ink_color=(0.24, 0.19, 0.18),
+                bg=(0.94, 0.93, 0.91), bg_bottom=None, spec=None, rough=None,
+                layers=None):
+    """Soft shaded clay, plus optional layers drawn over it with their own colour, specular and alpha.
+    A layer is a dict: verts, normals, colors, and optionally alpha, spec, rough, spacing. Layers are
+    composited far to near, each drawn with a NaN background so untouched pixels are known exactly; that
+    is what lets a transparent part (glass, a window, a bottle) sit over an opaque one and still show it.
+    ao_scale defaults to 3 per cent of the model's own size, so the same call suits a 200 mm head and a
+    130 m tower without a per-subject number."""
+    kw = dict(light_dir=light_dir, spacing=spacing, ss=ss, wrap=wrap, ambient=ambient, key=key, fill=fill,
+              fill_dir=fill_dir, sky=sky, ground=ground, ao=ao, ao_scale=ao_scale, ao_radius=ao_radius,
+              rim=rim, rim_power=rim_power, smooth=smooth, ink=ink, ink_width=ink_width,
+              ink_color=ink_color, bg=bg, bg_bottom=bg_bottom)
+    if ao_scale is None:
+        ext = float(np.max(np.ptp(np.asarray(verts, float), axis=0)))
+        kw['ao_scale'] = max(0.03 * ext, 1e-4)
+    img = _soft_single(verts, normals, colors, group, cam, W, H, spec=spec, rough=rough, **kw)
+    for L in (layers or []):
+        if len(L['verts']) == 0:
+            continue
+        sub = _soft_single(np.asarray(L['verts'], float), np.asarray(L['normals'], float),
+                           np.asarray(L['colors'], float), group, cam, W, H,
+                           spec=L.get('spec'), rough=L.get('rough'),
+                           **dict(kw, spacing=L.get('spacing', spacing), bg=(np.nan, np.nan, np.nan),
+                                  bg_bottom=None))
+        m = np.isfinite(sub).all(2)
+        a = float(L.get('alpha', 0.4))
+        img = np.where(m[..., None], img * (1.0 - a) + np.nan_to_num(sub) * a, img)
+    return np.clip(img, 0, 1)
 
 
 def paint_rings(verts, colors, mask, axis, rings, split=None, spot=None):

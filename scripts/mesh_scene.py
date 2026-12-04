@@ -1,6 +1,6 @@
 # Per-object mesh path with displacement. python3 scripts/mesh_scene.py scenes/naruto_data.py out_prefix
 # Each object is extracted at its own cell size (cloth finer), cached, displaced by its recipe, then all are drawn together.
-import os, sys, time, json, importlib.util
+import os, sys, time, json, hashlib, importlib.util
 import numpy as np
 sys.path[:0] = ['core', 'subjects', 'scenes']
 from core12 import *
@@ -10,6 +10,17 @@ DEF = 0.005          # per-object cell sizes, drape objects and the ground objec
                      #   CELL = {name: metres}, DRAPE_OBJECTS = (names,), GROUND_NAME = name
 spec = importlib.util.spec_from_file_location('m', sp); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sc = m.scene
+# The cache key covers everything that can change the mesh: the scene file, every target file it reads,
+# the extraction table and the cell-size environment. A stale cache can no longer be picked up silently.
+_h = hashlib.md5(open(sp, 'rb').read())
+for _t in sorted(os.listdir('/downloads/targets')):
+    _p = os.path.join('/downloads/targets', _t)
+    if _p.endswith('.json') and os.path.isfile(_p):
+        _h.update(open(_p, 'rb').read())
+_h.update(json.dumps(getattr(m, 'EXTRACT', {}), sort_keys=True, default=str).encode())
+_h.update(repr(sorted((k, v) for k, v in os.environ.items() if k in ('HFORM', 'RELAX', 'FINE', 'LIMBS', 'SLACK', 'SUBDIV'))).encode())
+CKEY = _h.hexdigest()[:10]
+print('cache key', CKEY)
 CELL = dict(getattr(m, 'CELL', {}))              # per-object cell size in metres, by name
 DRAPE_OBJECTS = tuple(getattr(m, 'DRAPE_OBJECTS', ()))
 GROUND_NAME = getattr(m, 'GROUND_NAME', None)
@@ -18,15 +29,25 @@ if os.environ.get('ONLY'):                      # render a subset of objects, fo
     sc.objs = [o for o in sc.objs if o.name in keep]
 meshes = {}; O = {o.name: o for o in sc.objs}
 for o in sc.objs:
-    cp = '/tmp/mc_%s%s.npz' % (o.name, ('_fine' if os.environ.get('FINE') else '') + ('_limbs' if os.environ.get('LIMBS') else ''))
+    cp = '/tmp/mc_%s_%s%s.npz' % (o.name, CKEY, ('_fine' if os.environ.get('FINE') else '') + ('_limbs' if os.environ.get('LIMBS') else ''))
     if os.path.exists(cp) and not os.environ.get('FRESH'):
         d = np.load(cp); v, f = d['v'], d['f']
         if 'c' in d and os.environ.get('STRAINW'):
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     else:
         t = time.time(); ex = getattr(m, 'EXTRACT', {}).get(o.name)
-        v, f, n = mesh_extract(o.sdf, ex['lo'] if ex else sc.bmin, ex['hi'] if ex else sc.bmax, h=ex['h'] if ex else CELL.get(o.name, DEF), slack=float(os.environ.get('SLACK', 1.25))); np.savez(cp, v=v, f=f)
-        print(o.name, len(v), 'extract %.1f s' % (time.time() - t), flush=True)
+        regions = ex if isinstance(ex, list) else [ex]
+        vs, fs = [], []
+        for rg in regions:
+            hh = rg['h'] if rg else CELL.get(o.name, DEF)
+            lo_ = rg['lo'] if rg else sc.bmin; hi_ = rg['hi'] if rg else sc.bmax
+            vv, ff, nn = mesh_extract(o.sdf, lo_, hi_, h=hh, slack=float(os.environ.get('SLACK', 1.25)))
+            fs.append(ff + (sum(len(x) for x in vs)))
+            vs.append(vv)
+        v = np.concatenate(vs) if vs else np.zeros((0, 3))
+        f = np.concatenate(fs) if fs else np.zeros((0, 3), int)
+        np.savez(cp, v=v, f=f)
+        print(o.name, len(v), 'extract %.1f s' % (time.time() - t), ('%d regions' % len(regions)) if len(regions) > 1 else '', flush=True)
     if os.environ.get('RELAX'):
         rp = cp.replace('.npz', '_rx.npy')
         if os.path.exists(rp): v = np.load(rp)
@@ -105,6 +126,8 @@ for view in sys.argv[3].split(','):
         from core16 import soft_render
         from PIL import Image
         kw = dict(getattr(m, 'CLAY_KW', {}))
+        MATS = getattr(m, 'MATERIALS', {}) or {}
+        MOF = getattr(m, 'MATERIALS_OF', {}) or {}
         for k in ('wrap', 'ambient', 'key', 'fill', 'ao', 'ao_scale', 'ao_radius', 'rim', 'rim_power',
                   'smooth', 'ink', 'ink_width'):
             if os.environ.get(k.upper()):
@@ -112,8 +135,29 @@ for view in sys.argv[3].split(','):
         LD = tuple(float(v) for v in os.environ.get('LIGHT', '0.55,-0.45,0.80').split(','))
         pm = float(kw.pop('paint_mix', 1.0))
         CL = COL if pm >= 1.0 else (COL0 * (1.0 - pm) + COL * pm)
-        img = soft_render(V, Nn, CL, GRP, m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD,
-                          spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
+        al = np.ones(len(V)); spv = np.zeros(len(V)); rgv = np.full(len(V), 0.5)
+        for nm, gid in _gi.items():
+            mt = MATS.get(MOF.get(nm), {})
+            msk = GRP == gid
+            if not msk.any(): continue
+            al[msk] = float(mt.get('alpha', 1.0)); spv[msk] = float(mt.get('spec', 0.0)); rgv[msk] = float(mt.get('rough', 0.5))
+        opq = al >= 0.999
+        if not opq.any():
+            opq = np.ones(len(V), bool)
+        layers = []
+        if (~opq).any():
+            _pos = np.array(m.VIEWS[view]['pos'], float)
+            for nm, gid in _gi.items():
+                msk = (~opq) & (GRP == gid)
+                if not msk.any(): continue
+                layers.append(dict(verts=V[msk], normals=Nn[msk], colors=CL[msk],
+                                   alpha=float(al[msk][0]), spec=spv[msk], rough=rgv[msk],
+                                   spacing=(SPC * float(os.environ.get('SPS', 1.0)))[msk],
+                                   depth=float(np.mean(np.linalg.norm(V[msk] - _pos, axis=1)))))
+            layers.sort(key=lambda L: -L['depth'])
+        img = soft_render(V[opq], Nn[opq], CL[opq], GRP[opq], m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD,
+                          spacing=(SPC * float(os.environ.get('SPS', 1.0)))[opq], ss=int(os.environ.get('SS', 3)),
+                          spec=spv[opq] if spv.any() else None, rough=rgv[opq], layers=layers, **kw)
         Image.fromarray((img * 255).astype('uint8')).save('%s_%s.png' % (prefix, view)); print(view, 'clay', flush=True); continue
     if os.environ.get('TOON'):
         from core16 import toon_render

@@ -945,3 +945,23 @@ Also added this run, general and unrelated to the head: `core22.py` (path read/w
 profile measurement, goal error, coordinate fitting) and `scripts/fit_profile.py` (fits a scene's profile
 goals from its own target file), plus `scripts/profile_scan.py` (front/back/depth per height, from the
 field). The face profile pass was paused before the fit finished; the loop runs and reports before/after.
+
+## 2026-12-04 09:57  Seven universality gaps fixed, all general
+New file `core/core23.py` (assembly + detail), rewritten `soft_render` in `core/core16.py`, mesh cache in
+`scripts/mesh_scene.py`. No object or body-part name anywhere in the tools; every scene change is numbers.
+
+1 assembly      `frame`, `orient`, `place_along` (copies of a field along a curve, each aimed along it), `array_between`
+2 materials     scene `MATERIALS` / `MATERIALS_OF`: per-part alpha, spec, rough; transparent parts composited
+                as separate layers, far to near, over the opaque pass
+3 organic       `noise_disp(d, P, scale, amp, seed)`: fractal noise displacement, no mask; `scatter`,
+                `points_near_surface`
+4 thin detail   `EXTRACT[name]` may be a list of regions, each with its own `lo/hi/h`, meshed separately
+5 repeat        `array_along(P, axis, count, period, jitter, seed)`, semantics in the docstring
+6 crease        `soft_render(ao_scale=None)` -> 3% of model extent, so crease size follows object size
+7 cache         cache key = md5(scene file + every targets/*.json + EXTRACT + HFORM/RELAX/FINE/LIMBS/SLACK/SUBDIV);
+                path `/tmp/mc_<obj>_<CKEY>.npz`, key printed every run. A stale mesh can no longer be picked up.
+
+Tested by rebuilding the exam's three objects with changed scenes only:
+tree    bark noise 0.11/0.016, crown noise 0.20/0.075, twigs placed along each limb
+tower   mullions by `array_along` (10/2.4, 9/2.2, 7/2.0), glass skin `shell(...,0.25)` alpha 0.42 spec 0.9
+bicycle spokes by `scatter` round the hub, aimed radially; wheels meshed as two regions at 2.2 mm

@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'subjects')]
 from core import *
 from core11 import taper_capsule
+from core23 import scatter
 from core3 import Lights3
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
@@ -19,11 +20,11 @@ def wheel(P, c):
     d = torus(P, 'y', c, RW - WR, WR)
     d = union(d, torus(P, 'y', c, RW - 2 * WR - 0.004, 0.007))
     d = union(d, cylinder(P, 'y', c, 0.030, half=0.022))
-    for k in range(SPOKES):
-        a = 2 * np.pi * k / SPOKES
-        rim = c + np.array([np.cos(a) * (RW - 2 * WR - 0.006), 0.0, np.sin(a) * (RW - 2 * WR - 0.006)])
-        d = union(d, capsule(P, c + np.array([0.0, (0.012 if k % 2 else -0.012), 0.0]), rim, 0.0018))
-    return d
+    ang = 2 * np.pi * np.arange(SPOKES) / SPOKES
+    pts = c + np.stack([np.cos(ang) * 0.02, np.zeros(SPOKES), np.sin(ang) * 0.02], 1)
+    aims = np.stack([np.cos(ang), np.zeros(SPOKES), np.sin(ang)], 1)
+    SPOKE = lambda Q: capsule(Q, np.array([0.0, 0.0, 0.0]), np.array([RW - 2 * WR - 0.006, 0.0, 0.0]), 0.0018)
+    return union(d, scatter(SPOKE, pts, scale=1.0, aim=aims)(P))
 
 def wheels(P):
     return union(wheel(P, FRONT), wheel(P, REAR))
@@ -69,7 +70,8 @@ objs = [Obj('wheels', wheels, None), Obj('frame', frame, None), Obj('guards', gu
 BBOX = ((-0.95, -0.30, -0.05), (0.95, 0.30, 1.05))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
-EXTRACT = {'wheels': dict(lo=[-0.90, -0.06, -0.02], hi=[0.90, 0.06, 0.70], h=0.0030),
+EXTRACT = {'wheels': [dict(lo=[-0.90, -0.06, -0.02], hi=[-0.15, 0.06, 0.70], h=0.0022),
+                      dict(lo=[0.15, -0.06, -0.02], hi=[0.90, 0.06, 0.70], h=0.0022)],
            'frame': dict(lo=[-0.75, -0.28, 0.40], hi=[0.55, 0.28, 1.02], h=0.0030),
            'guards': dict(lo=[-0.90, -0.06, 0.30], hi=[0.90, 0.06, 0.70], h=0.0030)}
 COLORS = {'wheels': (0.20, 0.19, 0.19), 'frame': (0.34, 0.16, 0.13), 'guards': (0.62, 0.61, 0.58)}
