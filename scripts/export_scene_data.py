@@ -114,6 +114,20 @@ for sy in (1, -1):
     hs.append(add('hand%d' % sy, op='place', **{'in': hb}, src=w0, dst=w1, axis='y', deg=N.ELBOW_DEG))
 add('hands', op='union', **{'in': hs}, bound=[[0, 0, 0.78], 0.32])
 nd['hair_mass'] = dict(nd['hair_cap'], bound=[[0, 0, 1.60], 0.26], margin=0.03)
+# fine detail: eyelids as thin rounded shells; hand without fingers (fingers come from the strand core)
+lids = []
+for sy in (1, -1):
+    c = (N.HX['eye'] - 0.006, sy * N.FP['eye'][0][1], N.FP['eye'][0][2])
+    ball = add('lidball%d' % sy, op='ellipsoid', at=c, radii=(0.0126, 0.0206, 0.0166))
+    sh = add('lidsh%d' % sy, op='thin_shell', **{'in': ball}, offset=0.0, thickness=0.0012)
+    u_ = add('lidU%d' % sy, op='round_cut', **{'in': sh}, normal=(0, 0, -1), offset=-(c[2] + 0.0035), r=0.0004)
+    l_ = add('lidL%d' % sy, op='round_cut', **{'in': sh}, normal=(0, 0, 1), offset=(c[2] - 0.0058), r=0.0004)
+    lids += [u_, l_]
+add('lids', op='union', **{'in': lids}, bound=[[0, 0, 1.57], 0.16], margin=0.03)
+hb = []
+for sy in (1, -1):
+    pass
+add('hands_base', op='union', **{'in': [add('hbase%d' % sy, op='place', **{'in': add('hbb%d' % sy, op='blend_all', **{'in': ['palm%d' % sy, 'thumb%d' % sy]}, k=0.008 * u), 'bound': None} if False else {'in': nd['handb%d' % sy]['in'][:2] and add('hbb%d' % sy, op='blend_all', **{'in': ['palm%d' % sy, 'thumb%d' % sy]}, k=0.008 * u)}, src=nd['hand%d' % sy]['src'], dst=nd['hand%d' % sy]['dst'], axis='y', deg=N.ELBOW_DEG) for sy in (1, -1)]}, bound=[[0, 0, 0.78], 0.32], margin=0.03)
 objs = [{'name': n, 'node': n} for n in ['body', 'hands', 'head', 'hair_mass', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']]
 for o in objs: nd[o['node']]['margin'] = 0.03
 json.dump({'nodes': nd, 'objects': objs}, open('rigs/naruto_scene.json', 'w'))

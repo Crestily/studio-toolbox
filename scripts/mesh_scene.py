@@ -10,24 +10,31 @@ H = {'jacket': 0.0035, 'pants': 0.0035}; DEF = 0.005
 spec = importlib.util.spec_from_file_location('m', sp); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sc = m.scene; meshes = {}; O = {o.name: o for o in sc.objs}
 for o in sc.objs:
-    cp = '/tmp/mc_%s.npz' % o.name
+    cp = '/tmp/mc_%s%s.npz' % (o.name, '_fine' if os.environ.get('FINE') else '')
     if os.path.exists(cp) and not os.environ.get('FRESH'):
         d = np.load(cp); v, f = d['v'], d['f']
     else:
-        t = time.time(); v, f, n = mesh_extract(o.sdf, sc.bmin, sc.bmax, h=H.get(o.name, DEF)); np.savez(cp, v=v, f=f)
+        t = time.time(); ex = getattr(m, 'EXTRACT', {}).get(o.name)
+        v, f, n = mesh_extract(o.sdf, ex['lo'] if ex else sc.bmin, ex['hi'] if ex else sc.bmax, h=ex['h'] if ex else H.get(o.name, DEF)); np.savez(cp, v=v, f=f)
         print(o.name, len(v), 'extract %.1f s' % (time.time() - t), flush=True)
+    if os.environ.get('RELAX'):
+        rp = cp.replace('.npz', '_rx.npy')
+        if os.path.exists(rp): v = np.load(rp)
+        else:
+            t = time.time(); v = mesh_relax(v, f, o.sdf, iters=int(os.environ.get('RELAX')), e=0.5 * (getattr(m, 'EXTRACT', {}).get(o.name, {}).get('h') or H.get(o.name, DEF))); np.save(rp, v)
+            print(o.name, 'relax %.1f s' % (time.time() - t), flush=True)
     if os.environ.get('DRAPE') and o.name in ('jacket', 'pants'):
         d = np.load('/tmp/dr_%s.npz' % o.name); v, f = d['v'], d['f']
     meshes[o.name] = (v, f)
 RECIPE = getattr(m, 'DISPLACE', {})
-V = []; Nn = []; t = time.time()
+V = []; Nn = []; SPC = []; t = time.time()
 from core13 import build_strands
 for host, sp_ in getattr(m, 'STRANDS', {}).items():
     sv, sf = meshes[sp_['surface']]
     fs = [O[k].sdf for k in sp_['keep_out']]
-    ko = lambda P, fs=fs: np.min(np.stack([f(P) for f in fs], 0), 0)
+    ko = (lambda P, fs=fs: np.min(np.stack([f(P) for f in fs], 0), 0)) if fs else None
     sv2, sn2 = build_strands(sv, sf, sp_['style'], keep_out=ko, seed=3)
-    V.append(sv2); Nn.append(sn2); print('strands', len(sv2), 'points', flush=True)
+    V.append(sv2); Nn.append(sn2); SPC.append(np.full(len(sv2), float(sp_.get('spacing', 0.0016)))); print('strands', len(sv2), 'points', flush=True)
 for name, (v, f) in meshes.items():
     n = mesh_normals(v, f)
     for r in ([] if os.environ.get('DRAPE') and name in ('jacket', 'pants') else RECIPE.get(name, [])):
@@ -39,9 +46,10 @@ for name, (v, f) in meshes.items():
     if name in ('jacket', 'pants'):
         v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
         print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))
-    V.append(v); Nn.append(n)
-V = np.concatenate(V); Nn = np.concatenate(Nn); print('displace %.1f s' % (time.time() - t))
+    V.append(v); Nn.append(n); SPC.append(np.full(len(v), getattr(m, 'SPACING', {}).get(name, 0.0045)))
+V = np.concatenate(V); Nn = np.concatenate(Nn); SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights
-    develop(mesh_render(V, Nn, m.VIEWS[view], 280, 520, l, spacing=0.0045), '%s_%s.png' % (prefix, view))
+    SS = int(os.environ.get('SS', 2)); SP = float(os.environ.get('SP', 0.0045))
+    develop(mesh_render(V, Nn, m.VIEWS[view], 280, 520, l, spacing=SPC, ss=SS), '%s_%s.png' % (prefix, view))
     print(view, 'draw %.1f s' % (time.time() - t), flush=True)

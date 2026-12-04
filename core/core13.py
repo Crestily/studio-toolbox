@@ -82,7 +82,7 @@ def clump_strands(guides, children=5, radius=0.012, tighten=0.8, length_shrink=0
     return np.concatenate(out, 0)
 
 
-def strands_to_cloud(curves, width=0.008, taper=0.9, flat=0.4, sides=8, step=0.003, ref=(0, 0, 1)):
+def strands_to_cloud(curves, width=0.008, taper=0.9, flat=0.4, sides=8, step=0.003, ref=(0, 0, 1), tip=0.0):
     """Thick curves as dense surface points with normals (a ribbon of half-width `width` and half-thickness width*flat that
     tapers to (1-taper) of its width at the tip). flat=1 gives a round tube. Returns verts, normals, strand id per vertex."""
     n, m, _ = curves.shape
@@ -96,6 +96,8 @@ def strands_to_cloud(curves, width=0.008, taper=0.9, flat=0.4, sides=8, step=0.0
     Bi = _unit(B[:, i0] * (1 - fr) + B[:, i0 + 1] * fr); Ni = _unit(N[:, i0] * (1 - fr) + N[:, i0 + 1] * fr)
     t = (u / (m - 1))[None, :, None]
     w = width * (1 - taper * t ** 1.3)
+    if tip > 0:                       # round tip: the last `tip` of the length closes like a hemisphere
+        q = np.clip((t - (1 - tip)) / tip, 0, 1); w = w * np.sqrt(np.clip(1 - q * q, 0, 1))
     V, Nn, S = [], [], []
     for th in np.linspace(0, 2 * np.pi, sides, endpoint=False):
         ct, st = np.cos(th), np.sin(th)
@@ -112,6 +114,15 @@ def build_strands(surface_v, surface_f, style, keep_out=None, seed=0):
     layers = style if isinstance(style, list) else [style]
     V, N = [], []
     for i, st in enumerate(layers):
+        if 'curves' in st:               # explicit guides: a finger, a stem, a wire
+            from core14 import curve_guides
+            g = curve_guides(st['curves'], st.get('steps', 12))
+            if 'place' in st:
+                pl = st['place']; from core11 import _rot
+                Ri = _rot(pl['axis'], -pl['deg']); src = np.asarray(pl['src']); dst = np.asarray(pl['dst'])
+                g = (g - src) @ Ri + dst
+            if st.get('clump'): g = clump_strands(g, seed=seed + 7 * i, **st['clump'])
+            v, n, _ = strands_to_cloud(g, **st['shape']); V.append(v); N.append(n); continue
         r = st['roots']
         P, Nr = sample_surface(surface_v, surface_f, r['n'], r.get('include', ()), r.get('exclude', ()), seed=seed + i)
         if len(P) == 0: continue

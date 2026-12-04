@@ -114,6 +114,14 @@ class DataScene:
             return shell_offset(base(P), P, n['offset'], region=win, rim=n.get('rim', 0.004), rim_h=n.get('rim_h', 0.004))
         return f
 
+    def op_thin_shell(self, n):
+        from core14 import thin_shell
+        return thin_shell(self._in(n), n['offset'], n['thickness'])
+
+    def op_round_cut(self, n):
+        from core14 import round_cut
+        return round_cut(self._in(n), tuple(n['normal']), n['offset'], n['r'])
+
     def objects(self, material):
         out = []
         for o in self.spec['objects']:

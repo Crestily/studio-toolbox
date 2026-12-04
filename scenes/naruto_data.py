@@ -82,3 +82,43 @@ if os.environ.get('OLDHAIR'):          # the earlier hair: blade strands blended
     STRANDS = {}
     scene = Scene(objs, N.lights, bbox=N.BBOX, floor_pool=0.26, floor_gloss=0.20)
     scene_form = Scene(objs, N.lights_form, bbox=N.BBOX, floor_pool=0.10, floor_gloss=0.06)
+
+
+# ---- fine mode (FINE=1): hair, fingers and eyelids from the fine/thin capability only ----
+EXTRACT = {}
+if os.environ.get('FINE'):
+    u = N.L['hu']
+    objs = [o for o in objs if o.name not in ('hands', 'eyes', 'hair_mass')]
+    objs += [Obj('hands', DS.field('hands_base'), CLAY), Obj('eyes', DS.field('eyes'), CLAY), Obj('lids', DS.field('lids'), CLAY),
+             Obj('hair_mass', DS.field('hair_mass'), CLAY)]
+    scene = Scene(objs, N.lights, bbox=N.BBOX, floor_pool=0.26, floor_gloss=0.20)
+    scene_form = Scene(objs, N.lights_form, bbox=N.BBOX, floor_pool=0.10, floor_gloss=0.06)
+    EXTRACT = {'eyes': dict(lo=(0.06, -0.07, 1.54), hi=(0.13, 0.07, 1.60), h=0.0007),
+               'lids': dict(lo=(0.06, -0.07, 1.54), hi=(0.13, 0.07, 1.60), h=0.0006)}
+    # fingers: guide curves through the knuckle points, tapered round tubes with a round tip, placed with the posed hand
+    _fing = []
+    for sy in (1, -1):
+        w = N.L['wrist'] * np.array([1.0, sy, 1.0]); px, py, pz = w[0], w[1] + sy * N.ARM_OUT, w[2]
+        w0 = w + np.array([0.0, sy * N.ARM_OUT, 0.0]); w1 = N._arm_chain(sy)[2] + np.array([0.0, sy * N.ARM_OUT, 0.0])
+        lens = (0.95, 1.0, 1.04, 0.80)             # index, middle, ring, little: not equal
+        for fi, fy in enumerate((-0.090, -0.030, 0.030, 0.090)):
+            y0 = py + sy * fy * u; k = lens[fi if sy == 1 else 3 - fi]
+            pts = [(px + 0.008 * u, y0, pz - 0.22 * u), (px + 0.030 * u, y0, pz - (0.36 * k) * u), (px + 0.044 * u, y0, pz - (0.45 * k) * u),
+                   (px + 0.048 * u, y0, pz - (0.52 * k) * u)]
+            _fing.append(dict(curves=[pts], steps=14, place=dict(axis='y', deg=N.ELBOW_DEG, src=w0.tolist(), dst=w1.tolist()),
+                              shape=dict(width=0.036 * u, taper=0.38, flat=1.0, sides=14, step=0.0012, tip=0.18)))
+    HAIR_FINE = [dict(roots=dict(n=900, include=[((0, 0, 1), 1.52), ((-1, 0, 0), -0.02)], exclude=[_FACE]),
+                      grow=dict(length=0.11, lead=0.5, out=0.45, gravity=0.9, centre=_C, noise=0.03),
+                      clump=dict(children=4, radius=0.012, tighten=0.8), shape=dict(width=0.0014, taper=0.8, flat=0.7, sides=6, step=0.0015, tip=0.15)),
+                 dict(roots=dict(n=60, include=[((0, 0, 1), 1.60)]),
+                      grow=dict(length=0.17, lead=0.45, up=0.55, out=0.4, centre=_C, length_var=0.3),
+                      clump=dict(children=8, radius=0.015, tighten=0.92), shape=dict(width=0.0030, taper=0.95, flat=0.7, sides=6, step=0.0015, tip=0.1)),
+                 dict(roots=dict(n=90, include=[((0, 0, 1), 1.63), ((1, 0, 0), 0.0)]),
+                      grow=dict(length=0.06, lead=0.6, up=0.15, out=0.25, gravity=0.3, centre=_C),
+                      clump=dict(children=4, radius=0.009, tighten=0.85), shape=dict(width=0.0014, taper=0.9, flat=0.7, sides=6, step=0.0015, tip=0.12))]
+    STRANDS = {'hair_mass': dict(surface='head', keep_out=['head', 'body'], style=HAIR_FINE),
+               'hands': dict(surface='head', keep_out=[], style=_fing)}
+
+SPACING = {'eyes': 0.0009, 'lids': 0.0009} if os.environ.get('FINE') else {}
+VIEWS['handclose'] = dict(pos=(0.80, 0.60, 0.80), target=(0.11, 0.21, 0.74), fov=14)
+VIEWS['handcloseform'] = VIEWS['handclose']

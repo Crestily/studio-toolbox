@@ -309,3 +309,6 @@ PBD cloth, numpy only, body = sampled field, pins and a shape-memory pull. Jacke
 
 ## 04:09 taxonomy + strand core
 docs/TAXONOMY.md, scripts/family_map.py. core13 (strands): sample_surface, grow_guides, clump_strands, strands_to_cloud, build_strands. Hair rebuilt from three style layers, numbers only. Sheet core (open-sheet garment) next.
+
+## 04:17 fine and thin detail (core14) + playbook batch 1 pieces
+core14: thin_shell, round_cut, rounded, extract_local, mesh_thickness, check_thin, curve_guides, render_fine. core13: tip= round tip, explicit curves. mesh_render: per-vertex splat radius (thin parts and body parts in one image). core12: mesh_relax (Taubin + projection), mesh_strain, strain_wrinkles, drape(compress_limit, compress_soft). Fine test (FINE=1): hair = 3 layers of fine strands (about 2.6M points, 1.4 to 3 mm wide), eyelids = 1.2 mm thin shells with 0.4 mm rounded edge at h 0.6 mm, fingers = round tubes with round tips from explicit guide curves. Not yet: strain wrinkles on cloth, open-sheet garment, planes pass.

@@ -172,20 +172,25 @@ def mesh_render(verts, normals, cam, W, H, lights, albedo=(0.42, 0.42, 0.44), sp
     order = np.argsort(-z)
     sel, px, py, z = sel[order], px[order], py[order], z[order]
     pix_world = np.median(z) * sc / Hf
-    r = int(np.ceil(spacing * 0.9 / pix_world))
+    sp_arr = np.broadcast_to(np.asarray(spacing, float), (len(verts),))[sel]
+    rv = np.maximum(1, np.ceil(sp_arr * 0.9 / (z * sc / Hf)).astype(int))     # splat radius in pixels, per vertex
+    r = int(np.ceil(np.median(rv)))
     zbuf = np.full(Hf * Wf, np.inf)
     vid = np.full(Hf * Wf, -1, np.int64)
-    for dy in range(-r, r + 1):
-        for dx in range(-r, r + 1):
-            if dx * dx + dy * dy > r * r + 0.5:
-                continue
-            x, y = px + dx, py + dy
-            ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
-            idx = y[ok] * Wf + x[ok]
-            zz = z[ok]
-            m = zz < zbuf[idx]
-            zbuf[idx[m]] = zz[m]
-            vid[idx[m]] = sel[ok][m]
+    for rr in np.unique(rv):
+        g = rv == rr
+        gpx, gpy, gz, gsel = px[g], py[g], z[g], sel[g]
+        for dy in range(-rr, rr + 1):
+            for dx in range(-rr, rr + 1):
+                if dx * dx + dy * dy > rr * rr + 0.5:
+                    continue
+                x, y = gpx + dx, gpy + dy
+                ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
+                idx = y[ok] * Wf + x[ok]
+                zz = gz[ok]
+                m = zz < zbuf[idx]
+                zbuf[idx[m]] = zz[m]
+                vid[idx[m]] = gsel[ok][m]
     hit = vid >= 0
     N = np.zeros((Hf * Wf, 3))
     N[hit] = normals[vid[hit]]
@@ -407,7 +412,7 @@ def mesh_subdivide(verts, faces):
 
 
 def drape(verts, faces, pinned, body_grid, thickness=0.012, frames=160, gravity=-9.8, dt=0.012, iters=6,
-          damping=0.985, bend=0.04, friction=0.3, pull=None):
+          damping=0.985, bend=0.04, friction=0.3, pull=None, compress_limit=None, compress_soft=0.08):
     """Position-based cloth. `pinned` is a bool mask of fixed vertices. Edge lengths are kept, the body (a sampled field) pushes the
     cloth out to `thickness`, a little Laplacian term resists crumpling (bend), and tangential motion on contact is damped (friction).
     pull: optional (mask, targets, strength) drags some vertices toward target points (a cinched hem, a tied cuff)."""
@@ -428,7 +433,12 @@ def drape(verts, faces, pinned, body_grid, thickness=0.012, frames=160, gravity=
         X[pinned] = fx[pinned]
         for it in range(iters):
             d = X[i1] - X[i0]; L_ = np.linalg.norm(d, axis=1) + 1e-12
-            corr = ((L_ - rest) / L_)[:, None] * d * 0.5
+            dev = L_ - rest
+            if compress_limit is not None:      # two-step stiffness: weak push-back up to the limit, full beyond it
+                lim = -compress_limit * rest
+                soft = compress_soft
+                dev = np.where(dev >= 0, dev, np.where(dev >= lim, soft * dev, soft * lim + (dev - lim)))
+            corr = (dev / L_)[:, None] * d * 0.5
             dx = np.stack([np.bincount(i0, corr[:, k], minlength=n) - np.bincount(i1, corr[:, k], minlength=n) for k in range(3)], 1)
             X += dx / np.maximum(deg, 1)[:, None] * 1.6 * free[:, None]
             val, grad = grid_sample(body_grid, X)
@@ -450,3 +460,71 @@ def drape(verts, faces, pinned, body_grid, thickness=0.012, frames=160, gravity=
             tang = step - g * np.sum(step * g, 1)[:, None]
             X[c] -= tang * friction
     return X
+
+
+# ---- playbook batch 1: relax, two-step compression, strain wrinkles ----
+def mesh_relax(verts, faces, field=None, iters=4, lam=0.5, mu=-0.53, e=0.003):
+    """Taubin smoothing (lambda then mu, so the mesh does not shrink), then each pass projects every vertex back onto the
+    field's zero set: p -= f(p) * unit gradient (tetrahedron gradient). Removes stair steps without drifting off the shape."""
+    f = np.asarray(faces); n = len(verts)
+    a = np.r_[f[:, 0], f[:, 1], f[:, 2]]; b = np.r_[f[:, 1], f[:, 2], f[:, 0]]
+    ii = np.r_[a, b]; jj = np.r_[b, a]
+    deg = np.maximum(np.bincount(ii, minlength=n), 1).astype(float)
+    X = verts.astype(float).copy()
+    k = np.array([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], float)
+    for it in range(iters):
+        for s in (lam, mu):
+            nb = np.stack([np.bincount(ii, X[jj, c], minlength=n) for c in range(3)], 1) / deg[:, None]
+            X = X + s * (nb - X)
+        if field is not None:
+            v = _eval_chunks(field, X)
+            g = sum(k[i] * _eval_chunks(field, X + k[i] * e)[:, None] for i in range(4))
+            g = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+            X = X - np.clip(v, -0.006, 0.006)[:, None] * g
+    return X
+
+
+def mesh_strain(rest, cur, faces):
+    """Per vertex: compression c = 1 - mean(current/rest edge length) (>0 when squeezed), and the unit direction of the most
+    compressed incident edges (smoothed over neighbours). Returns c, direction."""
+    f = np.asarray(faces); n = len(cur)
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0)
+    i0, i1 = e[:, 0], e[:, 1]
+    r = np.linalg.norm(rest[i0] - rest[i1], axis=1) + 1e-12
+    d = cur[i1] - cur[i0]; l = np.linalg.norm(d, axis=1) + 1e-12
+    ratio = l / r
+    deg = np.maximum(np.bincount(np.r_[i0, i1], minlength=n), 1).astype(float)
+    mean = (np.bincount(i0, ratio, minlength=n) + np.bincount(i1, ratio, minlength=n)) / deg
+    c = np.clip(1 - mean, 0, 1)
+    w = np.clip(1 - ratio, 0, 1) ** 2
+    u = d / l[:, None]
+    T = np.zeros((n, 3, 3))
+    for a in range(3):
+        for b in range(3):
+            val = w * u[:, a] * u[:, b]
+            T[:, a, b] = np.bincount(i0, val, minlength=n) + np.bincount(i1, val, minlength=n)
+    for _ in range(3):
+        Tn = np.zeros_like(T)
+        for a in range(3):
+            for b in range(3):
+                Tn[:, a, b] = (np.bincount(i0, T[i1, a, b], minlength=n) + np.bincount(i1, T[i0, a, b], minlength=n)) / deg
+        T = 0.5 * T + 0.5 * Tn
+    T = T + np.eye(3) * 1e-12
+    w_, v_ = np.linalg.eigh(T)
+    return c, v_[:, :, -1]
+
+
+def strain_wrinkles(cur, normals, c, direction, c_min=0.01, c_max=0.06, wavelength=0.035, amp=0.006, radius=0.012, seed=0):
+    """Playbook item 3: folds where cloth is compressed. Ridges run across the compression direction, wavelength set by the
+    fabric, phase hashed from position (no lockstep), a second octave at 0.4 wavelength, amplitude gated by compression
+    (smoothstep c_min..c_max), and every vertex capped at `radius` from its base position."""
+    t = np.clip((c - c_min) / max(c_max - c_min, 1e-9), 0, 1); gate = t * t * (3 - 2 * t)
+    nrm = normals
+    dirt = direction - nrm * np.sum(direction * nrm, 1)[:, None]
+    dirt = dirt / np.maximum(np.linalg.norm(dirt, axis=1, keepdims=True), 1e-12)
+    s = np.sum(cur * dirt, 1)
+    rng = np.random.RandomState(seed); k = rng.randn(3) * 18.0
+    ph = np.sin(cur @ k) * 2.0 + np.sin(cur @ rng.randn(3) * 11.0) * 1.3
+    h = np.sin(2 * np.pi * s / wavelength + ph) + 0.35 * np.sin(2 * np.pi * s / (0.4 * wavelength) + ph * 1.7)
+    disp = np.clip(amp * gate * h, -radius, radius)
+    return cur + nrm * disp[:, None], gate
