@@ -1437,3 +1437,29 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         sh2, _, _ = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=full)
         sh2.save(out_prefix + '_sheet.png')
     return rep, M
+
+
+def corner_normals(M, angle_deg=30.0):
+    """Per-CORNER normals with smoothing groups split at a declared angle, ORDER-INDEPENDENT by construction.
+    For each corner (triangle t, vertex v) the normal is the average of the normals of the faces incident to v whose
+    normal is within `angle_deg` of face t's own normal. No clustering and no visiting order, so shuffling the faces
+    cannot change the result; hard edges fall out exactly where the angle exceeds the threshold. A greedy per-vertex
+    cluster would be order-dependent (the fault that bit the skinning and blend agents), which is why this is
+    per-corner. Returns Nc, shape (3*n_faces, 3), aligned to F.ravel()."""
+    F = M.F
+    fn = face_normals(M.V, F)
+    inc = {}
+    for t, f in enumerate(F):
+        for v in f:
+            inc.setdefault(int(v), []).append(t)
+    cosang = float(np.cos(np.radians(angle_deg)))
+    Nc = np.zeros((3 * len(F), 3))
+    for t, f in enumerate(F):
+        for i, v in enumerate(f):
+            acc = np.zeros(3)
+            for u in inc[int(v)]:
+                if float(fn[u] @ fn[t]) >= cosang:
+                    acc += fn[u]
+            n = np.linalg.norm(acc)
+            Nc[3 * t + i] = acc / n if n > 1e-30 else fn[t]
+    return Nc
