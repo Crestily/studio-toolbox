@@ -533,3 +533,12 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Honest, from the smooth render: the face is still a flat plate. No brow ridge break, no flat cheek
   under the cheekbone, no jaw corner, and the eye opening is a 60 x 36 mm oval with no lid thickness.
   Those are the structural numbers the realistic head has to supply.
+
+## 07:06 the solver is nine times faster
+- `measure` collected every probe of every measure and evaluates the field once per call. Same numbers
+  (checked on head, hand, cup, shoe), one build instead of seven.
+- `solve` now searches on a coarse grid (7 lines, 201 samples) and prints the final table at full
+  resolution (13 lines, 401). A seven-round solve of the head went from 35 s to 3.9 s; a three-view
+  head render went from 49 s to 14 s.
+- Tried and reverted: pushing the nose 10 mm forward at the base. It put needle spikes on the nose and
+  the profile barely changed, so the number is not the fix; the blend is.

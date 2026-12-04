@@ -205,40 +205,75 @@ def _bases(lo, hi, scan, fix, fix_val, band=0.0, n=15):
             P = np.concatenate([P + np.eye(3)[fi] * dz for dz in np.linspace(-band, band, 5)], 0)
     return P
 
-def measure(field, target, lo, hi, n=13):
+def _line_points(axis, base, lo, hi, n=401):
+    """The points of a thin line scan: one line along `axis` through each base point."""
+    i = 'xyz'.index(axis)
+    ts = np.linspace(lo[i], hi[i], n)
+    B = np.asarray(base, float)
+    P = np.repeat(B, n, 0); P[:, i] = np.tile(ts, len(B))
+    return P, ts
+
+def measure(field, target, lo, hi, n=13, res=401):
     """Measure a field by scanning thin lines, not by filling a volume: width and depth at heights,
-    the surface point at a landmark, overall height. Returns {name: value} in metres."""
-    out = {}
+    the surface point at a landmark, overall height. Returns {name: value} in metres.
+    Every probe of every measure is collected first and the field is evaluated once, so a table of
+    ten measures costs one build, not ten."""
+    jobs, chunks = [], []
     for q in target['measure']:
         kind = q.get('kind', 'width'); band = q.get('band', 0.0); z = q.get('z')
         if kind == 'height':
             base = _bases(lo, hi, 'z', None, 0.0, 0.0, n=9)
-            a, b = _spans(field, 'z', base, lo, hi)
-            out[q['name']] = None if a is None else float(b.max() - a.min())
+            P, ts = _line_points('z', base, lo, hi, res)
+            jobs.append((q, kind, len(base), ts, None)); chunks.append(P)
         elif kind in ('width', 'depth'):
             axis = 'y' if kind == 'width' else 'x'
             base = _bases(lo, hi, axis, 'z', float(z), float(band), n=n)
             if q.get('window'):                      # measure inside a box, not across the whole body
                 wl = np.asarray(q['window']['lo'], float); wh = np.asarray(q['window']['hi'], float)
-                keep = np.all((base >= wl) & (base <= wh), axis=1)
-                base = base[keep]
-            a, b = _spans(field, axis, base, lo, hi)
-            out[q['name']] = None if a is None else float((b - a).max())
-        elif kind == 'at':
-            c = np.asarray(q['centre'], float); r = float(q.get('radius', 0.02)); ax = 'xyz'.index(q.get('axis', 'x'))
+                base = base[np.all((base >= wl) & (base <= wh), axis=1)]
+            P, ts = _line_points(axis, base, lo, hi, res)
+            jobs.append((q, kind, len(base), ts, None)); chunks.append(P)
+        else:                                        # 'at': the surface point nearest a landmark
+            c = np.asarray(q['centre'], float); r = float(q.get('radius', 0.02))
             g = [np.linspace(c[k] - r, c[k] + r, 13) for k in range(3)]
             P = np.stack(np.meshgrid(*g, indexing='ij'), -1).reshape(-1, 3)
-            m = np.linalg.norm(P - c, axis=1) <= r
-            v = field(P[m]) < 0
-            out[q['name']] = None if not v.any() else float(P[m][v][:, ax].max() if q.get('side', 1) > 0 else P[m][v][:, ax].min())
+            P = P[np.linalg.norm(P - c, axis=1) <= r]
+            jobs.append((q, kind, None, None, c)); chunks.append(P)
+    vals = field(np.concatenate(chunks)) if chunks else np.array([])
+    out, at = {}, 0
+    for q, kind, nb, ts, c in jobs:
+        k = len(q.get('_P', [])) if False else (nb * len(ts) if nb else None)
+        if kind == 'height':
+            v = vals[at:at + nb * len(ts)].reshape(nb, len(ts)); at += nb * len(ts)
+            ins = v < 0
+            lo_a = np.where(ins, ts[None, :], np.inf).min(1); hi_a = np.where(ins, ts[None, :], -np.inf).max(1)
+            ok = np.isfinite(lo_a) & np.isfinite(hi_a)
+            out[q['name']] = None if not ok.any() else float(hi_a[ok].max() - lo_a[ok].min())
+        elif kind in ('width', 'depth'):
+            v = vals[at:at + nb * len(ts)].reshape(nb, len(ts)); at += nb * len(ts)
+            ins = v < 0
+            lo_a = np.where(ins, ts[None, :], np.inf).min(1); hi_a = np.where(ins, ts[None, :], -np.inf).max(1)
+            ok = np.isfinite(lo_a) & np.isfinite(hi_a)
+            out[q['name']] = None if not ok.any() else float((hi_a - lo_a)[ok].max())
+        else:
+            m = np.linalg.norm(c - c)  # placeholder to keep the slice obvious
+            r = float(q.get('radius', 0.02))
+            g = [np.linspace(c[i] - r, c[i] + r, 13) for i in range(3)]
+            P = np.stack(np.meshgrid(*g, indexing='ij'), -1).reshape(-1, 3)
+            keep = np.linalg.norm(P - c, axis=1) <= r
+            v = vals[at:at + int(keep.sum())]; at += int(keep.sum())
+            ax = 'xyz'.index(q.get('axis', 'x'))
+            ins = v < 0
+            out[q['name']] = None if not ins.any() else float(P[keep][ins][:, ax].max() if q.get('side', 1) > 0
+                                                              else P[keep][ins][:, ax].min())
     return out
 
 def solve(build, target, knobs, lo, hi, rounds=5, steps=None, verbose=True):
     """Coordinate descent on the knobs: build, measure, compare with the target, step the knob that
     owns the worst number. Stops when every number is inside its tolerance or the rounds run out."""
     steps = dict(steps or {k: 0.10 for k in knobs})
-    def evaluate(kn):
-        got = measure(build(kn), target, lo, hi)
+    def evaluate(kn, n=13, res=401):
+        got = measure(build(kn), target, lo, hi, n=n, res=res)
         rows, err = [], 0.0
         for q in target['measure']:
             g = got.get(q['name'])
@@ -249,14 +284,14 @@ def solve(build, target, knobs, lo, hi, rounds=5, steps=None, verbose=True):
                          None if g is None else round(g - w, 4)))
             err += 1e4 if g is None else ((g - w) / max(abs(w), 1e-6)) ** 2
         return err, rows
-    best, rows = evaluate(knobs)
+    best, rows = evaluate(knobs, 7, 201)
     hist = [(dict(knobs), best)]
     for r in range(rounds):
         moved = False
         for k in list(knobs):
             for sgn in (1, -1):
                 trial = dict(knobs); trial[k] = knobs[k] * (1.0 + sgn * steps[k])
-                e, rw = evaluate(trial)
+                e, rw = evaluate(trial, 7, 201)
                 if e < best - 1e-9:
                     best, knobs, rows, moved = e, trial, rw, True
         steps = {k: v * 0.55 for k, v in steps.items()}
@@ -264,4 +299,5 @@ def solve(build, target, knobs, lo, hi, rounds=5, steps=None, verbose=True):
         if verbose:
             print('round %d  error %.5f  knobs %s' % (r + 1, best, {k: round(v, 4) for k, v in knobs.items()}))
         if not moved: break
-    return knobs, best, rows, hist
+    err, rows = evaluate(knobs)                     # the table is printed at full resolution
+    return knobs, err, rows, hist
