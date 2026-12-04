@@ -369,3 +369,26 @@ def snap_features(v, f, sdf, angle=28.0, iters=2, eps=None, clamp=1.0):
             newv[i] = P[i] + d * min(1.0, lim / L) if L > 1e-12 else P[i]
         v = newv
     return v
+
+
+# ---------------------------------------------------------------- parts: ownership and mirroring
+def merge_owned(parts):
+    """Merge meshes into one and keep who owns what. parts: list of (V, F). Returns V, tri F, owner (per vertex part index),
+    and face_owner (per face). Colour, material and 'which surface did this rule land on' become one array lookup."""
+    Vs, Fs, ow, fo, o = [], [], [], [], 0
+    for k, (V, F) in enumerate(parts):
+        T = tri(F); Vs.append(V); Fs.append(T + o); ow.append(np.full(len(V), k)); fo.append(np.full(len(T), k)); o += len(V)
+    return np.concatenate(Vs), np.concatenate(Fs), np.concatenate(ow), np.concatenate(fo)
+
+
+def mirror(V, F, axis=2, plane=0.0):
+    """Reflect a mesh across the plane axis=plane, flipping winding so normals stay outward."""
+    V2 = np.array(V, float); V2[:, axis] = 2 * plane - V2[:, axis]
+    return V2, np.asarray(F)[:, ::-1].copy()
+
+
+def ring_loft(centres, axes_a, axes_b, outlines, samples=1, caps='both'):
+    """Loft rings built from explicit per-station frames: ring_i = centre_i + x*axes_a_i + y*axes_b_i with the per-station
+    2D outline (n,2) (stations, n, 2). Use when a caller already owns its frames; sweep() is the all-in-one."""
+    rings = [centres[i] + outlines[i][:, 0:1] * axes_a[i] + outlines[i][:, 1:2] * axes_b[i] for i in range(len(centres))]
+    return loft(rings, samples=samples, caps=caps)
