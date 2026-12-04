@@ -1210,3 +1210,16 @@ points/m. Also `girth_profile` and `member_count` for checking a girth law witho
 
 Next: rebuild the oak as a boundary plus rules (this is what should fix the lopsided crown), then the
 relief tool with automatic per-member resolution, the volume fill, the lighting rig and the framing.
+
+## Oak rebuilt on the grower (scenes/tree2.py)
+The hand-listed skeleton is gone. The scene now states a boundary and growth rules and gets a whole
+skeleton back in six lines:
+  ENV = dict(centre=(0,0,5.9), radii=(6.0,5.2,3.1), power=2.4, wobble=0.07, seed=1.0)
+  SEGS = grow(ENV, rules=dict(generations=5, forks=3, fork_angle=52, length=3.4, length_share=0.66,
+                              curvature=0.30, gravity=0.07, light_seek=0.10, openness=0.70,
+                              wobble=0.06, jitter=0.16, turn=137.5),
+              girth=dict(radius=0.36, radius_share=0.60, girth_power=2.0), seed=3.0)
+286 members, crown 12.6 m wide and 5.8 m deep over a 2.9 m trunk, 26k leaves at 325 points/m.
+Visible: the crown is now wide and even and the limbs fork low and arch, which the hand-tuned version
+never managed. Still wrong: the trunk is a smooth pole with no visible bark relief, there is a hole in
+the top of the crown, only three heavy limbs show, and there are no shadows on the ground.
