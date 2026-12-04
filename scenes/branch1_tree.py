@@ -539,7 +539,24 @@ def build(verbose=True):
     if _ln:
         _sb = [b for b in range(len(net.branches)) if net.system[net.branches[b]['start']] == 'stem']
         if _sb:
-            _pth = list(net.branches[_sb[0]]['path'])
+            # THE TAPER RUNS ALONG THE AXIS CHAIN, NOT ALONG ONE BRANCH. Measured: the taper was written to the
+            # first stem branch, which ends at z 17.77, while the appended leader is a separate branch, so
+            # LEADER_TIP_FRAC 0.0164 vs 0.05 left the measured axis identical (0.0332 / 0.0141 / 0.0067 m at
+            # h 0.70 / 0.80 / 0.90) and the upper third stayed a needle whatever the taper said. The axis is a
+            # chain through the parent graph; the taper has to follow the chain.
+            # AND IT MUST STAY ON THE STEM. Taking the highest node in the tree walks down through whichever
+            # lateral happens to reach highest, so the taper gave that one lateral the trunk's radii: measured as
+            # a fat blunt finger at the upper left of p69, and it also pulled the whole radius distribution down
+            # (sub-pixel share 0.769 -> 0.818, order-1 median 0.0077 -> 0.0034 m). The chain is the stem system
+            # only, from its own highest node down.
+            _sys = np.asarray(net.system)
+            _stem_nodes = np.where(_sys == 'stem')[0]
+            _top = int(_stem_nodes[int(np.argmax(net.P[_stem_nodes, 2]))])
+            _pth = [_top]
+            _c = _top
+            while net.parent[_c] >= 0 and _sys[int(net.parent[_c])] == 'stem' and len(_pth) < len(net.P):
+                _c = int(net.parent[_c]); _pth.append(_c)
+            _pth = _pth[::-1]
             _z = np.array([net.P[i][2] for i in _pth])
             # A TAPER MUST BE SCALE-FREE. Written as an absolute tip radius (0.012 m) and an absolute start
             # height (Z_TRUNK_TOP - 0.5), it was correct for the tree it was written for and wrong for the next

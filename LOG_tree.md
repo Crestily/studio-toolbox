@@ -1315,3 +1315,18 @@ So the taper is written to a stem branch that is not on the axis chain; the appe
 and the pipe law alone sets its radius, which is why the upper third stays a needle whatever the taper says.
 The needle is therefore not a taper parameter at all: it is the pipe law on a stretch that carries almost no tips.
 Next: either taper the appended leader explicitly, or put laterals up there so the pipe law gives it mass.
+
+## Taper follows the axis chain now; the needle is gone and a new defect appeared
+
+LEADER_TIP_FRAC 0.0164, taper from z 8.91 to the axis top at 20.01, axis radius against height:
+  h 0.60 0.3847 m (31.9 px) | h 0.70 0.2909 (24.1) | h 0.80 0.1966 (16.3) | h 0.90 0.1063 (8.8) | h 0.97 0.0395 (3.3)
+Against the previous 0.0332 / 0.0141 / 0.0067 / 0.0039 (2.8 / 1.2 / 0.6 / 0.3 px): the needle is gone and the
+parameter now has an effect (0.0164 vs 0.05 differ where before they did not).
+
+BUT: the chain follows the STEM SYSTEM, and the stem system includes the apical continuation, which bends far to
+the left. That limb therefore carries the trunk's radii and reads as a fat blunt finger at the upper left of p69
+and p70, and the whole radius distribution moved with it: sub-pixel share 0.769 -> 0.818, finest class median
+radius 0.0077 -> 0.0034 m.
+So the taper is now on the right chain by label and the wrong chain by geometry. Next: follow the axis by
+GEOMETRY - the chain that stays nearest the vertical - and taper to a fraction of the base radius at the axis top
+with a declared power rather than a straight line to the tip of a bent apical.
