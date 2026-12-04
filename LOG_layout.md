@@ -1,0 +1,217 @@
+# LOG_layout: layout, repeat, constraints, variation, surface patterns, nesting
+
+Owner: the layout agent. These are my modules and my numbers: core/layout1.py, core/constrain1.py, core/vary1.py, core/surfpat1.py, core/nest1.py.
+Nobody else writes to this file, and I no longer write to docs/LOG.md. Append at the end; never rewrite an entry already here.
+
+The entries below were written into the shared docs/LOG.md during 4 Dec and are copied here verbatim so the record survives there. docs/LOG.md keeps its own copies; for these modules this file is the one that cannot be lost to somebody else's rebase.
+
+## INCIDENT (4 Dec 15:1x): what I deleted from docs/LOG.md, and what I restored
+- Cause: `git pull --rebase -X theirs`. Inside a rebase, `-X theirs` favours the commit being replayed (mine), not the upstream, so any upstream text in the same region disappears with no conflict marker and no trace in the tree. It reports success.
+- Deleted by me in commit f5b4c4a, all three restored within the hour: "### twr pass 12 - the plan is a rounded square, and the twist has corners to move" (advanced buildings), the skin1 rig-tilt fix paragraph ("A rig could not be tilted as a whole"), and "## 15:2x - THE FREEFORM PASSES, and the crossing pairs were the detector" (form/freeform). Restored by taking aa8e648's LOG.md and re-appending my own sections on top of it. twr pass 12 was still missing after the other restorations, so it is also appended verbatim at the end of docs/LOG.md under a RESTORED heading.
+- Deleted from me by an earlier rebase of somebody else's, and now back: my own "## ARRAY-ON-FACE API" section from commit 8955791.
+- Seen but not touched, because they are not mine: docs/LOG.md carries "pass 27/28/29" (advanced buildings) three times over, which has the same shape as this fault from an earlier rebase. The buildings agent should check whether it lost anything.
+- Rule I follow from here: plain `git pull --rebase` only, and every note goes into this file.
+
+## layout1 (core/layout1.py, scenes/layout1.py)
+Layout/repeat/instancing/symmetry/parametric graph. numpy only, imports nothing from other cores (scene uses surf1 for sweeps).
+- `Instances(mesh, mats)`: one base + (N,4,4). `.bake()`, `.chunks(per)` (bounded memory), `.nest(outer)`, `.transformed(M)`, `.select(mask)`.
+- Placement: `grid`, `radial` (angle/sweep/tilt/helix), `along_curve` (n | spacing | density fn; closed; roll fn; parallel-transport frames), `along_line`, `on_points`. Rules are numbers or fn(i,t,n): scale, rot(deg), offset, skip, plus `jit=dict(pos,rot,scale,seed)`.
+- Symmetry: `mirror`, `mirrored` (welded seam), `rotational` (n-fold), `symmetrize_matrices`.
+- `between(a,b,radius)`: matrix fitting a unit rod to a segment (spokes, struts, rods).
+- `Graph(**numbers)`: `derive`, `part(name, build, parent, at, anchor)`, `anchors`, `set(...)`, `mesh()`. Change a number, call mesh(): children follow.
+Gaps: Graph has no automatic dirty-tracking per part (rebuilds all); a child inherits its parent's `at` (so offsets on a parent move children too); no constraint solver (no "keep distance"), only forward attach; no surface-conforming scatter yet.
+
+layout1 v2: Graph `part(..., inherit=False)` (child ignores parent's own `at`, fixes the rim offset), per-part dirty tracking (only parts whose numbers changed rebuild; `g.rebuilt` lists them), `scatter_surface(mesh, V, F, n, seed, min_dist)` (area-weighted, face-normal aligned, dart-throw spacing). Still open: constraint solver, collision-aware spacing.
+
+## constrain1 (core/constrain1.py, scenes/constrain1.py)
+Pure functions, numpy only, no imports from other cores. Each returns Result(ok, report, points|mats); report entries: name, ok, worst, failed indices, message. Failures are reported, never dropped.
+- `SpatialHash(cell)`: build/query/pairs_within.  `min_distance(P, r, fixed, iters, plane)`: collision-aware spacing (2000 pts in 3 s).
+- `inside(P, sdf, margin)`; regions: sdf_sphere, sdf_box, sdf_polygon (concave ok, optional z extrusion), sdf_union, sdf_diff.
+- `even_along_path(path, n, closed, weights, min_gap)`: points, tangents, arclengths; reports path too short.
+- `align(M, target, axis, tol_deg, strength)`: target = vector | array | fn(points) | ('point'|'away', p); reports zero/missed directions.
+- `solve(P, [dict(kind=min_distance|inside|pin, ...)], rounds)`: alternates constraints; last-pass report.
+Gaps: min_distance is relaxation, can stop slightly short on dense packings (reported as FAIL with the shortfall); no along-surface constraint; solve order matters (later wins).
+
+## CONSTRAINT OPERATION API (for the construction engine): core/constrain1.py, numpy only
+All return `Result`: `.ok`, `.report` (list of dict: name, ok, worst, failed, message), `.points`, `.mats` (N,4,4), plus extras. `.failed()` = failed entries, `.message()` = one line. Meshes are (V (m,3), F (k,3|4)); placements are (N,4,4) with local x tangent/along, z normal/up.
+- `min_distance(P, r, fixed=None, iters=60, relax=0.5, plane=None, seed=0)` -> points moved so no pair is closer than r. report: pairs still too close.
+- `inside(P, sdf, margin=0.0, fixed=None, iters=30)` -> points inside region sdf<0 with margin. Regions: `sdf_sphere(c,r)`, `sdf_box(lo,hi)`, `sdf_polygon(poly_xy, zlo=None, zhi=None)`, `sdf_union(*fs)`, `sdf_diff(a,b)`.
+- `even_along_path(path (k,3), n, closed=False, weights=None, min_gap=0.0, start=0, end=1)` -> points, tangents, arclength, length. weights = fn(t)->relative gap.
+- `align(M (N,4,4), target, axis=0, tol_deg=1.0, strength=1.0)` target: vector | (N,3) | fn(points)->(N,3) | ('point',p) | ('away',p) -> mats.
+- `solve(P, [dict(kind='min_distance', r=, plane=) | dict(kind='inside', sdf=, margin=) | dict(kind='pin', idx=[..], pos=(..))], rounds=8)` -> points; report of last pass.
+- `on_surface(V, F, n, min_dist=0.0, seed=0, direction=None, normal_side=None, density=None, fixed_points=None, patience=40)` -> points, normals, mats, face. min_dist: number or fn(points)->(N,). Distance is 3D, so folded/curved-back surfaces keep spacing across gaps. direction: vector or fn(points, normals) (projected to tangent). normal_side: vector | ('away'|'toward', centre). density: fn(points)->[0,1]. report has requested, placed, coverage, saturated, area, capacity_upper_bound; ok False when placed < requested (never piles up). Random placement jams near 55-65% of the hex-packing bound.
+Placement companions in layout1.py: `Instances`, `grid`, `radial`, `along_curve`, `on_points`, `scatter_surface` (no spacing guarantee), `mirror*`, `Graph`.
+
+## VARIATION API (core/vary1.py, scenes/vary1.py): numpy only, imports nothing
+`vary(M (N,4,4), seed=0, channels=[...], pos=None) -> Varied(.mats, .attrs{'colour' (N,3), named values}, .u{channel tag: (N,)})`; `Varied.instances(inst)`, `Varied.vertex_colours(inst)`.
+Channels (value = lo + (hi-lo)*clip(rule + noise*(white-.5), so noise is the total width: 1.0 with const 0.5 fills the whole range uniformly, 0, 1); noise defaults 1.0 with no rule, 0.0 with a rule):
+`scale(range, rule, noise, axes=(1,1,1))`, `rotate(axis 'x'|'y'|'z'|vec, range_deg, rule, noise, space='local'|'world')`, `offset(direction, range, rule, noise, space)`, `colour(c0, c1, rule, noise)` (several multiply), `value(name, range, rule, noise)`.
+Rules (Rule objects, combine with + - * ): `const`, `white(name)`, `by_index(fn(i,n))`, `by_position(fn(pos))`, `gradient(dir, p0, p1, power)`, `radial(centre, r0, r1, axis, power)`, `facing(dir, power)` (local z toward dir), `along(dir)` (local x), `noise_field(freq, seed, octaves)` (smooth), `one_minus`, `remap(rule, lo, hi, power)`.
+Deterministic: per-channel random stream keyed by seed and channel tag; adding a channel does not change others. Scale is tracked apart from the rigid frame so rotate/offset act on clean axes.
+Proof: docs/vary1_sheet.png (same count and placement in every panel: leaf dome A/B/C, window facade D/E/F).
+
+## VARIATION API addendum: variants, report, tilt limit (core/vary1.py)
+- `variant(K, rule=None, noise=None, weights=None, name='variant')`: a channel like any other; u is cut into K bins (equal or by weights) -> `out.attrs[name]` ints. Gradient rule = zones, noise = random mix, noise_field = patches.
+- `out.report(tol=0.15)` / `out.message()` / `out.ok()`: variant counts vs expected share (FAIL if any off by > tol), channels whose u collapsed (std < .02), frame health (flipped past 90 deg, max tilt). Never skipped.
+- `out.bake(bases, shared_colour=None)` -> V, F, per-vertex colour, choosing bases[variant] per instance.
+- `vary(..., tilt_limit=deg)`: caps how far local z may turn from its starting z.
+- Change: noise is now total width (u = clip(rule + noise*(white-.5))), so noise=1 on const .5 is uniform over the range (earlier it clipped to the ends).
+Frames check (scene vary1): on_surface frames 773/773 outward, det > 0, z == surface normal to 4e-16; after variation 0 flipped, min z.normal 0.19 in panel C (tilted, not inverted).
+
+## CONSTRAINT OPERATION API addendum: leash (host binding) (core/constrain1.py)
+- `leash(P, origin, max_move)`: check-only; FAIL names each point past its limit and by how much.
+- `min_distance(..., origin=None, max_move=None)` and `inside(..., origin=None, max_move=None)`: max_move (scalar or (N,)) clamps every iteration; the FAIL message says which points wanted to move past their limit.
+- `solve(P, [..., dict(kind='leash', max_move=scalar|(N,), origin=None, mode='clamp'|'report')])`: clamp (default): points never leave their ball; the final report re-measures each constraint on the clamped result and names which constraint the leash kept from being met and each point (#i wanted X, limit Y). report: points move freely, FAIL names every point past its limit.
+
+## IN PROGRESS: core/surfpat1.py (surface parameterisation + curvature adaptation) [plan, written before building]
+Approach: scalar field u on the mesh (heat-method geodesic distance from sources, or a coordinate), iso-lines at chosen levels = rows, points along each row by arclength = columns (closed rows close exactly: n=round(L/step), spacing L/n). Distortion = |grad u| per triangle (1 = true distance) plus measured row gap / column spacing vs requested, with offenders listed and optionally dropped. Curvature (cotan mean + angle-deficit Gaussian, principal k1 k2) sampled at any surface point; adaptive row/column steps from a curvature function. Tiles = grid quads subdivided and projected on the surface so neighbours share edges exactly. Test: colonnade / tile skin / ribbed shell through the SAME calls, only numbers change. numpy + scipy.sparse, imports nothing from other cores.
+
+## VARIATION API addendum 2: assign_variants (core/vary1.py)
+`assign_variants(points (N,3), K, by=None|array|Rule, weights=None, zone=0.0, mix=1.0, neighbours=8, seed=0, tol=0.1, cluster_limit=1.35, M=None) -> Assignment`
+`.index` = plain int64 array in input order (bind straight to an instance column); `.report` / `.message()` / `.ok`.
+`by`: any per-point numbers or a Rule (ranked, so scale is irrelevant). `zone` 0..1 steers variants by `by` (1 = strict zones, 0 = ignore). `mix` 0..1 spatial anti-clustering (assigned in random order, avoiding excess of a variant among nearest neighbours; shares kept on target by a deficit term).
+Report states what was PRODUCED: counts/shares vs wanted (FAIL beyond tol), same-variant neighbour pairs vs the random expectation (FAIL above cluster_limit when mix>0), largest single-variant patch. 22k points in about 0.5 s.
+Measured: weights 60/30/10 -> 60/30/10, clustering 0.78x random; zone=0.5 by x gives 1.58x (FAIL, zones are clustered by design); zone=1, mix=0 -> clean strips.
+surfpat1 status (1:08 PM): fields, curvature, geodesic_field, isolines, grid_on_surface work and are checked on hand-calculable surfaces. Cylinder r=1 h=4: geodesic u equals z exactly, |grad u| = 1.000, rows 0.5 apart measured 1.000, circumference 6.283 / step 0.6 -> 10 columns at 0.628 (4.7% off the request, closed exactly). Sphere r=1: geodesic error vs arccos max 3%, mean 1.8%; with height as the field |grad u| = sin(phi), so the share of area outside [0.71, 1.40] must be 1-cos45 = 29.3% and the tool measures 28.9%; 96 points dropped there. Curvature: cylinder k=1.0000, sphere 0.9999 (K 1.0013). Next: tiles, adaptive steps, three-surface scene.
+
+## SURFACE PATTERN API (core/surfpat1.py, scenes/surfpat1.py): numpy + scipy.sparse, imports nothing from other cores
+All measurements report what was PRODUCED; failures name the items, the numbers and the fix. Report items: name, ok, worst, message.
+
+- `mesh_data(V, F) -> V, T, area_t, Nf` : triangulated faces, areas, unit face normals.
+- `components(T, nv) -> label per vertex` : connected components (a multi-part mesh is measured and gridded per part).
+- `cotan_laplacian(V, T) -> sparse L` ; `curvature(V, F, smooth=1) -> dict(mean H, gauss K, k1, k2, kmax, normal)` per vertex. Checked: cylinder k=1.0000, sphere k=0.9999.
+- `bary/sample/closest_on_mesh` : evaluate any per-vertex field at arbitrary surface points; closest point + face + normal for arbitrary 3D points.
+- `height_field(V, direction)` : a coordinate as the field. `low_sources(V, F, direction, band)` / `boundary_sources(V, F)` : source vertex sets.
+- `geodesic_field(V, F, sources, t_scale=1.0) -> u per vertex` : heat-method distance along the surface, per-component source centring, clamped at 0. Sphere check vs arccos: max err 3%.
+- `distortion(V, F, u, lo=0.7, hi=1.4, sources=None) -> Report, per-face |grad u|` : 1.0 = du is a true length. Reports area-weighted mean, range, and the FRACTION OF AREA outside [lo, hi]; faces made only of source vertices are excluded (u = 0 there by definition) and the exclusion is stated.
+- `isolines(V, F, f, level) -> list of chains` : exact edge-crossing polylines of f == level, closed flagged.
+- `grid_on_surface(V, F, field, u_step, v_step, levels=None, u_range=None, u_start=0.5, curvature_field=None, u_step_fn=None, v_step_fn=None, n_cols=None, v_ref=(1,0,0), stagger=False, min_cols=2, max_stretch=1.4, drop_stretched=True, row_band=0.75, sources=None) -> Grid`
+  Rows = iso-lines of the field at levels spaced u_step (or u_step_fn(local curvature)); columns = arclength spacing v_step (or v_step_fn), closed rows close exactly (n=round(L/step)). Grid carries points, face, normal, tangent, u, v, row, col, step_u, step_v, k, speed, real_gap, mats (one 4x4 frame per point, columns = along-row, row-to-row, surface normal), rows, chains, report.
+  Report items: parameterisation (distortion), rows, columns (spacing error mean/worst; rows too short for even one column are listed with the fix: fewer columns via v_step_fn/n_cols, accept a fan min_cols=1, or u_range), row_gap (independent measurement: distance to the next level set, same component only; median, 95th percentile, worst WITH LOCATION - a lone worst far from the median is one ring converging, not a systematic error), stretched (points where |grad u| is outside [1/max_stretch, max_stretch]: dropped and listed, never silently placed).
+- `tiles(grid, subdiv=4, shrink=0.0, project=True, weld_tol=1e-7) -> dict(V, F, report)` : every grid cell becomes a quad subdivided and projected onto the surface; neighbours share edges exactly through canonical corner keys, so the seam gap before welding is 0.
+
+BUG (found by the sphere-with-height test, fixed): the heat method underflowed on long surfaces - with the textbook time step (mean edge length squared), the heat flow underflows to exactly 0 far from the sources, the normalised gradient is then 0/0, and the Poisson solve returns NaN or a frozen field. Fix: heat step = t_scale * max(mean edge, mesh diagonal / 9)^2, which keeps the flow above underflow everywhere; accuracy unchanged on the hand-check surfaces (cylinder still 1.000, sphere still 3%).
+
+Three-surface proof (scenes/surfpat1.py, docs/surfpat1_sheet.png, 9.2 s): ONE pattern() call with only numbers changed, no per-object branch. Distortion reported BEFORE looks are judged:
+- colonnade (6 tubes + slab, sources=low, u 0.45, v 0.5, k_gain 0.6): |grad u| mean 0.997, 1.0% of area outside [0.71,1.40] (1440 source-only faces excluded); columns mean err 1.5% worst 14.6%; row gap median 1.000, p95 28%; worst 1300% is one ring converging on the flat slab top, located at row 8 near (0.12,-0.15,4.90); 18 points dropped as stretched and listed.
+- repeated skin (undulating sheet, touching tiles, sources=low, n_cols=11 forced): 0.2% outside; column err 19.5%/23.2% is the price of forcing 11 columns on rows that wanted another count - reported, not hidden; 90 tiles, seam gap 0, weld 1517 pts.
+- ribbed shell (doubly curved bump, sources=boundary, k_gain 3.0, depth grows with k): 5.5% of area outside [0.71,1.40] - a doubly curved surface cannot be gridded without stretch (parent: do not force it to zero), the stretched fraction is reported and tiles are placed where stretch is acceptable; the 0.00 end of the range is the faces just past the boundary sources; ribs bunch at the high-curvature rim and element depth grows with k as designed.
+
+## nest1 follow-up: the joint tilt solve is ruled out, the radial offset is the answer, the calla exam (1:36 PM)
+- NO joint tilt solve, by arithmetic, and this is on record so nobody tries it: 9 adjacent layer pairs have tilt step x length under the needed gap at EVERY u (stack_capacity). No pose and no shape can clear them; a joint solve only distributes the failure.
+- stack_capacity is an AUTHORING-TIME check, not a post-mortem: run it with (layer count, tilt law, lengths, thickness, gap) before placing anything; it says whether the stack can clear at all and from what u it starts to. It costs milliseconds; the 302 s solve is the wrong time to find out.
+- hub_radius corrected: feed the width WHERE THE SHEETS MEET. On the flower, the width at the hub boundary (u=0.3) is already 0.98 of the full width, so the corrected figure is 4.32, essentially the 4.37 from full widths: at u=0.3 the 55 petals carry 27.1 of width, and no hub radius can seat them side by side (circumference at the scene's attach radius 0.03..0.08 is 0.19..0.50). Even the BASE widths (u=0, about 0.03..0.064 each, sum 2.77) need radius 0.44. So the hub is not fixable by a radius: the petals must STACK in projection, which is expected, and clearance must come from tilt spacing plus radial offsets.
+- RADIAL OFFSET CONFIRMED arithmetically as the real fix, and it is in the tool: nest1.stack_offsets(tilts, lengths, thickness_fn, clearance, u_free) -> per-layer attachment radii. On the flower law: offsets 0.0089..0.0161 per layer, total receptacle span 0.643 over 55 layers, and with those radii EVERY one of the 54 pairs clears from u 0.30, including the 9 that tilt can never clear. (At u_free=0.3, tilt alone clears 0 of 54.) A real flower's receptacle has a span; that is why its petals can overlap in projection without colliding.
+- CALLA through self_clearance (its own sheet, 200x160, clearance 0.008, 6 s): penetration at the stem join confirmed and slightly worse than its own estimate at finer sampling: min face gap -0.0058 in u 0.00..0.08, still negative to u 0.33 (-0.0011 in 0.25..0.33). Clear with margin from u 0.42..0.66 (gap 0.0091..0.0097). NEW failing band it did not report: u 0.67..0.75, min gap 0.0032, 491 points inside the needed gap. Clear again from u 0.75. No exact surface crossings anywhere: the mid-surfaces never pass through each other; the faces interpenetrate by thickness only.
+- Controls kept as a test: core/test_nest1.py (spiral face gap 0.0199 vs 0.0200 and -0.0048 vs -0.0050; 9 never-clearing pairs on the flower law; zero offset where tilt already clears).
+- self_clearance memory bounded (chunked k-nearest pair collection and chunked ball queries; 2 GB box).
+
+## nest1: self_clearance layer-test bug fixed and pinned (1:42 PM)
+BUG (found by the calla agent): self_clearance told layers apart with sv, the arclength across the row from that row's own v=-1 edge. On a sheet whose width changes with u, the sv difference between adjacent rows is the width change, so grid neighbours 0.012 apart read as 0.027 apart and were treated as different layers: false failures that grow with resolution (3 bands at 90x70, 11 at 260x200). Fix: surface separation is computed from GRID INDEX x LOCAL cell size. Same-row pairs use the exact within-row arclength (per-row sv, never compared across rows); different-row pairs use the local row spacing x steps (a width change is not a distance) and the local per-cell across spacing (a row of growing width is not one mean). Pin test in core/test_nest1.py: a tapered rolled sheet, adjacent rows 0.012 apart, must report the same bands at 90x70 and 260x200, in a clear case (hand gap 0.0088..0.020) and a violating case (-0.0008..0.004), both against clearance 0.006. Resolution-dependent band counts are the signature of this bug. After the fix the calla sheet gives the same ok/FAIL band pattern at 90x70 and 260x200 with matching gaps (-0.0058, -0.0028, +0.0032). NOTE: the calla sheet still measures real borderline bands (gaps 0.0027..0.006 against the needed 0.008, bands u 0.25..0.41 and 0.67..0.75), stable across resolutions; those are geometry, not the bug.
+The exact-crossing candidate filter uses the same fixed separation.
+
+## nest1: sector_clearance (lateral / azimuth crossings) (1:47 PM)
+`sector_clearance(azimuths_deg, radii, half_widths, clearance=0.008, thickness=0.0, pairs='all'|'sequence'|'azimuth'|list, radial_gate=True) -> Result`
+Rule: two blades dphi apart at radius r have centrelines 2 r sin(dphi/2) apart; they cross laterally when w_i + w_j exceeds that, need = clearance + thickness more. radii and half_widths are per sheet or per (sheet, band), so a flaring sheet is checked where it flares. radial_gate: a pair stacked >= need apart in radius at that band passes over itself and is exempt (this is what makes stacked layers legal; without it every sorted-adjacency pair fails and the rule is useless). Control: 12 sheets at 30 deg, r=1: limit tan(15) = 0.2679; w=0.2 clears, w=0.3 fails both sides.
+CROSS-CHECK on the flower's repo 34-petal build (scenes/sector1_flower.py), against nest's exact edge-triangle crossing test on the same build, measure only:
+- sector flags 12 pairs, all consecutive inner sheets (21-22 .. 32-33, 137.5 deg apart, band u=0.3 where r is smallest), sheets 21..33.
+- exact check: crossing edges in sequence pairs (25,26),(26,27),(28,29),(29,30),(30,31),(31,32),(32,33); sequence pairs (21,22)..(24,25) are inside the needed gap but NOT crossing. Agreement on the failing range 21..33, sector slightly conservative at the hub band.
+- LIMIT, stated plainly: the exact check also finds crossing pairs the sector rule cannot see: (k,k+2),(k,k+3),(k,k+5),(k,k+8) (85, 52.5, 32.5, 20 deg), because the blades curl, so the surface leaves its centreline radius. The sector rule assumes straight blades. Use it as the authoring-time warning; the exact crossing test is the arbiter.
+- The flower agent's stated form (w vs r / tan(half the gap)) and this one (w_i + w_j vs 2 r sin(half the gap)) differ by a factor of about 2.4 at 137.5 deg: mine fails at w > 0.93 r per sheet, its at w > 0.39 r. Which is right depends on whether the blades hinge at the axis or beside it; the exact test is the arbiter and the disagreement is recorded for the comparison.
+- The flower's repo scene does NOT include its adopted stack_offsets build (its r0 ramp is its own, HUB=1.5, SEARCH=0); this comparison is against the repo scene, not its production numbers.
+
+## The two lateral-clearance formulas, side by side (so the next derivation knows which one the exact test backs)
+- nest1 (chord form): sheets i, j cross laterally where w_i + w_j > 2 r sin(dphi/2), r the radius of the band, dphi the azimuth gap.
+- the other derivation (reciprocal-tangent form): a sheet crosses where w > r / tan(dphi/2).
+- At dphi = 137.5 deg the first fails at w > 0.93 r per sheet, the second at w > 0.39 r: a factor of 2.4. On the 34-petal flower the exact edge-triangle test's crossings start where the CHORD form predicts (consecutive pairs 25-26 onward), so the chord form is the one the exact test backs, on one case so far.
+- Framing (also in AUTHORING.md): the sector rule is the authoring-time warning, the exact crossing test is the arbiter. The sector rule assumes straight blades on their centrelines; a curled blade leaves its centreline radius and the radial gate exempts pairs that in fact cross. Do not make the sector rule exact; its conservatism is the feature.
+
+## The four-way check on the flower's real production build (1:53 PM) - the chord form's backing does NOT survive curled geometry
+Build: the flower agent's own scene (committed unchanged), NPETALS=34 WF=0.7 Q=0.9 ATTACH=nest (nest1.stack_offsets radii) CUPK=1 CLAW=0.5 CLEAR=0.008, without and with WSX_FILE=out/wsx.npy (the per-petal width table, evidence only). Radii, azimuths and half-widths for sector_clearance MEASURED ON THE BUILT SHEETS per u band (8 bands from u 0.3), not reconstructed from the law. scenes/sector1_prod.py.
+WITHOUT the width table: exact edge-triangle crossings in 5 pairs: (18,21),(29,31),(30,32),(31,33),(32,33) (32 edges). The flower's cell rule (core/sector1.sector_check) flags 7 pairs: all 5 real ones plus (27,29),(28,30). My chord rule flags only (32,33). So on the real curled build the chord rule UNDER-WARNS 4 of 5 and the cell rule over-warns by 2 and catches all 5.
+WITH the width table (the zero-crossing build): exact_only (the flower's standalone, which calls nest1._crossings) and my exact test agree: 0 crossing edges. Each sector rule keeps one conservative flag at the innermost tips near the axis (chord: (32,33) at u~0.95, r=0.013; cell: (30,32)); neither crosses. My signed test still finds 10 pairs inside the needed gap WITHOUT crossing (worst 0.109): petals sitting inside each other's cups near the bud. The width table zeroes crossings, not contact.
+VERDICT on the two lateral formulas, third check, now on the production build: the chord form 2 r sin(dphi/2) was backed by the exact test on the repo scene with LAW-derived straight-blade inputs. On the real curled build, with radii and widths measured on the sheets, the chord rule misses 4 of 5 true crossing pairs: the straight-blade assumption is doing the work, exactly the limit the LOG warned about. The flower's cell rule (angular extents in real radius x height cells) is the better warning on curved sheets. Guidance for the gap term the flower is building: the chord form is fine as the straight-blade approximation for the LAW at authoring time; the warning on the BUILT shape should be the cell rule or the exact test.
+
+## ARRAY-ON-FACE API (core/surfpat1.py face_array) + mirror path, tested ahead of the tower openings (3:08 PM)
+`face_array(V, F, side, up=(0,0,1), spacing=(row_step, col_step), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False) -> Grid`
+Repeats one element (an opening cutter, a panel, a boss) across ONE face of an envelope. The face is selected by its outward side (mesh faces within acos(side_cos) of `side`); rows follow `up`, columns run along the face; spacing is equal or a per-curvature function. Grid.mats: x along the row, y row-to-row, z the local surface normal (per-instance orientation from the surface, not from one plane). Mirror with `layout1.symmetrize_matrices(mats, normal, point)` for the opposite face (exact reflected placements; use with a mirrored cutter). Count and positions are IN the report.
+Proof (scenes/face_array_test.py, scenes/renders/face_array_p1_32db5307.png, clay):
+- flat plate 10x6, spacing 0.5: 240 placements (12 rows x 20 columns, cell-centred), column step error 0.0%, |grad u| = 1.000, placement z vs surface normal 0.00 deg.
+- curved envelope (half-cylinder r=5, h=8): 336 placements, z-vs-normal 0.00 deg, column error 1.5%, |grad u| = 1.000.
+- mirror across the tower's symmetry plane (y=0): mirrored positions match the exact reflection to 0.
+- wavy plate with v_step_fn = 0.5/(1+3k): 612 placements, columns denser where the surface turns, orientation still exact.
+The tower flow: bool1.subtract cuts one opening -> face_array gives the placements -> Instances bakes the cutter per placement (or the opening mesh, mirrored for the back face) -> the report carries the count and the positions.
+
+## 15:1x - THE 1.5% IS THE INTEGER COLUMN COUNT, NOT PARAMETER SPACING; face_array takes a face direction that TURNS with height
+`face_array(V, F, side, up=(0,0,1), spacing=(row, col), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5) -> Grid`
+`grid_on_surface(..., step_fit='count', min_chain=0.35)` (the rest of both signatures unchanged)
+- `side` is now a constant direction OR a FUNCTION `side(height) -> direction`, evaluated at each mesh face's own centroid height along `up`. A function is what a twisting envelope needs: every face is judged against the direction its own height asks for, so the band spirals with the form instead of lying on one plane. Per-instance orientation is unchanged, still from the local surface normal.
+- `step_fit='count'` (default) keeps n = round(length/step) and the step becomes length/n; `step_fit='step'` keeps the step exactly, drops the column that does not fit and splits the leftover between the row ends, reported as the end margin.
+- `weld=1e-7` merges coincident vertices of the selected patch before rows are cut, `min_chain=0.35` drops selection slivers, `u_start` sets the row phase (0.5 cell centres, 0 on the low edge).
+
+### WHICH 1.5% IT IS (the question asked directly)
+It is the integer column count. It is NOT parameter-space spacing and NOT the surface's own deviation.
+- Columns sit at equal shares of the arc-length density along the row. With a constant step that is exactly equal arc spacing on the wall: measured within-row spread of the placed step 3.6e-13 per cent over 16 rows, i.e. equal to machine precision.
+- The residual is n: the row is 10.3390 m long, 10.3390 / 0.5 = 20.678 steps, n = round = 21, step = 10.3390 / 21 = 0.4923 m, 1.53 per cent short of the 0.5 requested. Every row on that half-cylinder is the same 10.3390 m and the same 1.53 per cent.
+- If a caller needs the step itself, `step_fit='step'` gives 0.00 per cent (0.5000 placed) with a mean end margin of 0.1695 m. Both are honest; the default keeps the count and the report says which.
+- New report entry `column_step` states requested mean, placed mean, worst row and the within-row spread, so this can never be read as a spacing error again.
+
+### THE TURNING FACE (the tower's case): orientation exact, tracking bounded by the selection, column error as above
+Cylinder r = 5, h = 8, 0.5 spacing, side rotating 32 deg bottom to top. The half-cylinder is not usable for this: the band is 120 deg wide, so at the top it runs past the 144 deg mesh edge and the row centre is pulled in. The test uses a full ring (the tower is a closed body).
+- 336 placements, 16 rows x 21 columns, n_cols='auto'. Orientation: placement z vs local normal worst 0.00 deg in count, step and auto modes. The turning face does not cost orientation.
+- Column error: count mode 1.16 per cent (330 placements, rows of 20 and 21 columns because the row length jitters where the selection edge is), step mode 0.06 per cent, auto 0.59 per cent mean and 2.38 per cent worst row. Within-row spread 0.027 per cent (chord vs arc: on R=5 a 0.5 step has chord/arc 0.999583).
+- Band tracking (band centre azimuth against the direction the height asks for): worst 0.89 deg with 3.79 deg of azimuth per mesh face, 0.38 deg with 1.88 deg per face. It halves when the faces halve, so it is the selection boundary quantising to whole faces, not a lag in the direction. On the flat face of the rounded-square tower it is 0.01 deg.
+- Opposite face: a second call with the side turned 180 deg lands 1.89 deg off 180 on every row (same quantisation). A MIRROR IS NOT THE FAR SIDE ONCE THE BAND TURNS: mirroring across the plane through the axis maps azimuth a to 180 - a, so the mirrored band sits 2a(z) from the back band - 1.9 deg at the bottom, 61.6 deg at the top on a 32 deg twist, only 6 of 336 placements within 1 cm. Mirror stays correct for an envelope that does not turn with height (tested before, exact).
+- Two faults found and fixed on the way, both silent before:
+  - A closed envelope's seam splits a band that crosses it into two short rows: the 180 deg band came out at 5, 6 and 11 columns before the weld. After welding coincident patch vertices it is 21 columns on every row.
+  - A selection edge cut by a row made a 0.012 m chain that became a one-column row and pushed the column error to 28.7 per cent mean and 97.6 per cent worst. Chains under 0.35 of a step are now listed as slivers and not placed (the report names them).
+
+### THE REAL PLAN: rounded square, corner radius 0.18 w, twisting
+w = 6, h = 8, corner radius 1.08, twist 32 deg, side_cos 0.9 (the flat face), spacing 0.5, n_cols='auto': 160 placements, 16 rows x 10 columns, band tracking 0.01 deg, orientation 0.00 deg, placed step 0.477 against 0.5 (4.59 per cent: the row is 4.78 m, 9.56 steps, so 10 columns). Step mode gives 0.5000 exactly with a 0.137 m end margin at each end of the row.
+Drum by drum, 8 deg per drum, side a step function of height - the side has to match the build:
+- Rigid drums (each drum its own prism rotated 8k deg): band centre 0.00 deg off its drum's face, 10 columns on every row, and rows landing exactly on the joints (z = 2, 4, 6) are clean because no face straddles a joint.
+- One continuously twisted mesh with the same step side: the body turns inside the drum while the side does not, so the band's footprint slides across the face, up to 4.89 deg within a drum. Same tool, different build.
+So: four rigid drums -> side is a step, rows may sit on the joints. Continuously twisted body -> side must be a ramp (that is the 0.01 deg case above).
+Renders (clay included, shape only): scenes/renders/face_array_turn_p1_31c0a15b.png, face_array_tower_p1_75a2fb8f.png. Scene: scenes/face_array_turn_test.py. The earlier face_array_test.py still reports the same numbers.
+**Twist, reported as asked.** TWIST_PER_FLOOR = 4.5 degrees, so 36 degrees per drum (eight floors) and 144 degrees from base to top. That is well above the 20 degree threshold where corners barely move between terraces, so no change was needed and none was made.
+
+**The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
+
+**Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.
+    posed {'a': (x, 40 deg)} on a two-bone rig, hand tip:
+      before the fix   [0, 0.200, 0.000]   unrotated: the pose was accepted and dropped
+      after the fix    [0, 0.153, 0.129]   the rotation the pose asked for
+
+A rig could not be tilted as a whole, and nothing said so: the pose dictionary was accepted, the build ran, and the
+geometry came back unrotated. Fixed in `core/skin1.py` by reading the bone's own rotation before the parent branch, so a
+root bone's rotation counts and its children inherit it. Both cases now agree with the built geometry to 0.000000 m.
+This is the same class as everything else this week: a value accepted in one place and dropped in another, silently.
+
+## 15:3x - the tower's "twr pass 12" entry was deleted from docs/LOG.md by a rebase: what happened, and what I restored
+- The section below was in aa8e648 and is not in the current file. It was dropped by `git pull --rebase -X theirs`: inside a rebase, `-X theirs` resolves conflicts in favour of the commit being replayed, not the upstream, so LOG text added upstream in the same region disappears with no conflict marker. I caused one of these myself tonight and my own ARRAY-ON-FACE section had already been dropped the same way by someone else's rebase (it is back).
+- For docs/LOG.md use a plain `git pull --rebase` and resolve by hand, or only append at the end and never rewrite an existing section. A line lost here is an agent's night of measurements gone, and nothing in the tree records that it happened.
+- Restored verbatim below; if the tower agent has moved past pass 12, this is history, not a request to revert anything.
+(The tower agent's "twr pass 12" entry that this note refers to was restored verbatim into docs/LOG.md, not copied here: it is not mine to host.)
+
+## 15:4x - FOUR DRUMS, 36 DEG PER DRUM: the side is a ramp per drum, and a row on a terrace is the failure case (measured)
+The parent's description: four drums, 36 deg per drum, 36 deg step at each terrace. That sentence has two readings and their arithmetic differs, so both are measured on a full ring r=5, h=8, four 2 m drums, spacing 0.5, n_cols='auto'. Scene: scenes/face_array_terrace_test.py.
+- Reading A, ramp+step: 36 deg ramp inside each drum and a 36 deg step at each terrace. That totals 252 deg, not 144.
+- Reading B, one ramp: the next drum starts where the last ended, so the side is one continuous 144 deg ramp and there is no step in the side at all. The terrace is then a 2.20 m setback in the geometry only.
+Measured tracking error (band centre against the direction the row's height asks for), orientation exact in every run (z vs local normal 0.00 deg):
+- A, rows at cell centres: 336 placements, 16 rows x 21 columns, worst 1.66 deg, 1.18 deg at rows within 0.5 m of a terrace.
+- A, rows starting on the low edge (rows exactly on z = 2.00, 4.00, 6.00): worst 36.47 deg. The three terrace rows read 36.47, 17.05 and 0.47 deg: a row on a terrace is a MIXED row, its faces are selected by two different directions, so it is off by up to one whole step.
+- B, rows at cell centres: 336 placements, 16 rows x 21 columns, worst 1.42 deg, 0.83 deg at terraces. B with rows exactly on the terraces: worst 1.42 deg, and the row at z = 4.00 reads 0.00 deg. No boundary failure, because there is no boundary in the side.
+- Per-drum calls (the construction that cannot mix rows): four calls, one per drum, each with its own ramp. 4 x 84 = 336 placements, 21 columns in every drum, worst tracking 0.71 deg.
+So: if the tower's twist really is 144 deg over four drums, the side is ONE ramp (B) and the terrace is geometry; a single call works and no row is mixed. If the side really steps 36 deg at each terrace, do not make one call over the stepped side: make four calls, one per drum, and no row can land on a mixed terrace (A's 36.47 deg row is what a single call does). Per-drum calls are also where the drums' different radii belong, since each drum then gets its own column count instead of one count shared across a taper.
+Render (clay included, shape only): scenes/renders/face_array_terrace_p1_9ab17f0f.png. The four strips stepping 36 deg at each terrace are the step reading; that picture is what reading A looks like.
+SETTLED (parent, 15:17): the azimuth is continuous (reading B, 144 deg, no step) and the RADIUS is not - each drum narrows 5 per cent of its own radius on top of a 2.20 m setback, so the surface steps 2.20 m sideways at every terrace and no single row can cross it. The build is FOUR CALLS, one per drum, each its own 36 deg ramp segment starting where the last ended, its own radius, taper and column count: 336 placements, 21 columns per drum, worst tracking 0.71 deg, no mixed terrace rows. The 36.47 deg row stays here as the reason per-drum calls exist: it is what one call over a stepped side costs, a whole step on one row in sixteen.
+
+## FLOWER clearance exam, recovered (it was left inside another agent's section by a rebase)
+Copied from docs/LOG.md, where it sits under the render agent's shade1 v7 entry. This is the block my sheet-clearance report quoted.
+
+FLOWER, 55 petals, clearance 0.008, hub u<0.3 exempt (5782 points), side -1, nothing hand-excluded:
+- measured as built (no solve): 54 of 55 petals overlap, 576 of 1485 sheet pairs violate, worst 0.089.
+- tilt only (6 deg, the flower's own cap), my solver: 0 of 54 cleared. Tilt cannot clear even the innermost pair (53 vs 54) even with the cap lifted five times.
+- pose + shape (curl +-0.8, cup +-0.6, width -35%..+15%, tilt 10, slide 5%), nest(): 0 of 54 cleared. Violation of each sheet drops (53: 0.093 to 0.064, 24: 0.073 to 0.021) but none reaches zero. Final exact check: 377 of 1481 pairs still violate, 56323 points, 2944 crossing edges, worst 0.111. 302 s. Each single parameter alone, range doubled, cannot clear any sheet.
+- `stack_capacity` on the flower's own tilt law (5 + 72 t^1.2, lengths 0.5+0.55 t^0.8, thickness 0.012 thinning 35% by the tip): of 54 adjacent layer pairs, 0 clear inside the hub, 45 clear only beyond u 0.55..0.99, and 9 NEVER clear (the 9 innermost: tilt steps 5.00 to 5.60, 5.60 to 6.38 ... 9.14 to 10.16 degrees; step x length is under the needed gap at every u). A linear law over 100 degrees clears all pairs by u 0.84; 140 degrees by u 0.66.
+So the answer to "how many could not be cleared and why": at least the 9 innermost layers cannot clear by pose or shape because the tilt law gives them under 1 degree between neighbours; the other 45 clear only past u 0.55. The fix is the placement law (more tilt room, or fewer layers, or a radial offset per layer), not a solver. Not yet tried: letting the solver choose tilt for ALL layers jointly (it only moves a sheet against the sheets before it).
