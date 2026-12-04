@@ -154,3 +154,13 @@ def violations(points, inner_points, inner_normals, clearance, near=3.0):
     tree = cKDTree(inner_points); d, j = tree.query(points)
     sgn = ((points - inner_points[j]) * inner_normals[j]).sum(1)
     return (d < clearance) | ((sgn > 0.5 * clearance) & (d < near * clearance))
+
+
+def grid_spacing(Pg):
+    """Per-point sampling spacing of a (nu,nv,3) grid: the largest distance to a grid neighbour. A splat radius below this leaves gaps,
+    above it blurs. Replaces one global cell size when the grid is anisotropic or its steps vary (base, tip, rim)."""
+    s = np.zeros(Pg.shape[:2])
+    du = np.linalg.norm(np.diff(Pg, axis=0), axis=2); dv = np.linalg.norm(np.diff(Pg, axis=1), axis=2)
+    s[:-1] = np.maximum(s[:-1], du); s[1:] = np.maximum(s[1:], du)
+    s[:, :-1] = np.maximum(s[:, :-1], dv); s[:, 1:] = np.maximum(s[:, 1:], dv)
+    return s

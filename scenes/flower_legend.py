@@ -157,18 +157,36 @@ def build():
         for i in range(n): WS[i] *= min(1.0, CONEK * (r_att[i] + R_MIN * 0) / RP[i]['wmax'])
     for i in range(n):
         sh = make_sheet(i, t[i], RP[i], WS[i] * (WSX[i] if WSX is not None else 1.0), int(80 * Q * (0.6 + 0.6 * t[i])), int(40 * Q))
+        sh.idx, sh.rp, sh.ws = i, RP[i], WS[i] * (WSX[i] if WSX is not None else 1.0)
         skins.append((sh, mats[i], t[i], A['hue'][i]))
     return V, skins, t
 
 def assemble():
     V, skins, t = build()
     P, N, C, S, GL = [], [], [], [], []
+    RIMD = float(os.environ.get('RIMDENSE', 1))      # dense boundary row on/off
     for (sh, M, ti, hue) in skins:
+        sc_ = np.linalg.norm(M[:3, 0])
         for side in (1, -1):
             p, nn, uv, T = sh.skin(side, M)
-            vis = _vis(p, nn)            # keep the face that looks at the camera (thin-sheet z-fight fix)
-            p, nn, uv = p[vis], nn[vis], uv[vis]
-            P.append(p); N.append(nn); C.append(petal_colour(uv, ti, hue, side)); GL.append(vein_glow(uv, ti)); S.append(sh.cell * np.linalg.norm(M[:3, 0]) * (0.85 - RIMR * smoothstep(0.8, 1.0, np.abs(uv[:, 1]))))
+            Sg = sheet1.grid_spacing(p.reshape(sh.P.shape)) if os.environ.get('SPACING', 'grid') == 'grid' else np.full(sh.P.shape[:2], sh.cell * sc_ * 0.85)
+            if RIMD:
+                keep = np.ones(sh.P.shape[:2], bool); keep[:, 0] = False; keep[:, -1] = False      # outermost column replaced by the dense row
+            else: keep = np.ones(sh.P.shape[:2], bool)
+            vis = _vis(p, nn) & keep.reshape(-1)
+            P.append(p[vis]); N.append(nn[vis]); C.append(petal_colour(uv[vis], ti, hue, side)); GL.append(vein_glow(uv[vis], ti)); S.append(Sg.reshape(-1)[vis])
+            if RIMD:
+                et = float(T.min()); ds = max(et / 3.0, 0.0015)
+                rim_len = float(np.linalg.norm(np.diff(sh.P[:, 0], axis=0), axis=1).sum()) * sc_ * 1.2
+                nf = int(np.clip(rim_len / ds, 50, 1500))
+                fine = make_sheet(sh.idx, ti, sh.rp, sh.ws, nf, sh.P.shape[1])
+                for col in (0, -1):
+                    Pc = fine.P[:, col][:, None].repeat(1, 1); sk_ = fine.skin(side, M)
+                    ii = np.arange(fine.P.shape[0]) * fine.P.shape[1] + (col % fine.P.shape[1])
+                    pp, nq, uq = sk_[0][ii], sk_[1][ii], sk_[2][ii]
+                    dd = np.linalg.norm(np.diff(pp, axis=0), axis=1); sp_ = np.maximum(np.r_[dd, dd[-1]], np.r_[dd[0], dd]) * 1.0
+                    v2 = _vis(pp, nq)
+                    P.append(pp[v2]); N.append(nq[v2]); C.append(petal_colour(uq[v2], ti, hue, side)); GL.append(vein_glow(uq[v2], ti)); S.append(sp_[v2])
     P = np.concatenate(P); N = np.concatenate(N); C = np.concatenate(C); S = np.concatenate(S); GL = np.concatenate(GL)
     gap = transmit1.depth_gap(P, LIGHT)
     E = transmit1.backlight(P, N, C, LIGHT, light_color=(1.0, 0.93, 0.85), gain=2.0, sigma=7.0, own_thickness=0.03, tint_pow=1.3, gap=gap)
