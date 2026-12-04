@@ -368,3 +368,6 @@ Hair is now a dense clump mass above the band line (4 layers: mass, spikes, frin
 Read `_cmp_new3.png` (old on top, new below, plus a head close): the new figure is cleaner and every part is separate, the head reads as Naruto (spiky mass, blue band, plate, big eyes, whiskers).
 Still wrong: the jacket reads as a poncho (flat shoulder line, sleeves start below the shoulder), hair is a mop rather than spikes, hands are mitts, feet small, no visible neck, face flat.
 Next: jacket with a real shoulder and a sleeve that starts at the shoulder, hands from limb fingers, feet with a sole and toe, hair spikes with a pointed tip, neck.
+
+## 06:01 new figure, jacket/pants seam
+Swapped pants_seat for a loft as wide as the legs and lowered the jacket hem (_n35, _n36). Result: the flap under the jacket is still there, only its shape changed. No gain at thumbnail size. Next: let the leg shells run up to the waist so no separate seat piece is needed; fingers; feet; neck.

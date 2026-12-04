@@ -70,13 +70,10 @@ def _region(P, lo=None, hi=None, ball=None):
     return r
 JK_OFF, SL_OFF, PT_OFF = 0.022, 0.024, 0.014
 _JK_EASE = 0.026
-def _shoulders(P):                     # the torso plus the top of both arms, so the jacket covers the deltoids
-    d = torso(P)
-    for sy in (1, -1):
-        d = np.minimum(d, np.maximum(armf[sy](P), (L['elbow'][2] + 0.030) - P[:, 2]))
-    return d
+def _shoulders(P):                     # the torso only: the sleeve covers the deltoid
+    return torso(P)
 def jacket_shell(P):
-    return shell_offset(_shoulders(P), P, 0.024, np.maximum(_region(P, lo=L['hip'][2] - 0.185, hi=L['neck'][2] - 0.030), _neck_hole(P)), rim=0.0, rim_h=0.0)
+    return shell_offset(_shoulders(P), P, 0.024, np.maximum(_region(P, lo=L['hip'][2] - 0.185, hi=L['shoulder'][2] - 0.010), _neck_hole(P)), rim=0.0, rim_h=0.0)
 def pants_shell(P):
     legs = np.minimum(legf[1](P), legf[-1](P))
     return shell_offset(legs, P, 0.020, _region(P, lo=L['ankle_joint'][2] + 0.055, hi=L['hip'][2] + 0.030), rim=0.0, rim_h=0.0)
@@ -85,7 +82,7 @@ def pants_seat(P):
 def jacket_loft(P):
     hw = lambda k: L[k + '_w'] / 2 + _JK_EASE
     hd = lambda k: L[k + '_d'] / 2 + _JK_EASE
-    st = [(L['hip'][2] - 0.070, 0.0, 0.0, hd('hip') * 1.00, hw('hip') * 1.00, 2.4),
+    st = [(L['hip'][2] - 0.110, 0.0, 0.0, hd('hip') * 1.10, hw('hip') * 1.16, 2.4),
           (L['hip'][2] + 0.010, 0.0, 0.0, hd('hip'), hw('hip'), 2.4),
           (L['waist'][2], -0.004, 0.0, hd('waist') * 0.97, hw('waist') * 0.97, 2.2),
           (L['chest'][2], 0.006, 0.0, hd('chest'), hw('chest'), 2.5),
@@ -103,18 +100,19 @@ def sleeve_loft(sy):
     ch = [np.array(L['shoulder_joint']) * np.array([1, sy, 1]), np.array(L['elbow']) * np.array([1, sy, 1]), np.array(L['wrist']) * np.array([1, sy, 1])]
     r = L['radii']
     def f(P):
-        top = ch[0] + np.array([0.0, 0.0, 0.030])
+        top = ch[0] + np.array([0.0, 0.0, 0.020])
         return jointed_chain(P, [tuple(top), tuple(ch[0]), tuple(ch[1]), tuple(ch[2])],
-                             [r['upper_arm'] + 0.014, r['upper_arm'] + 0.010, r['elbow'] + 0.010, r['forearm'] + 0.008, r['wrist'] + 0.006], k=0.016)
+                             [r['upper_arm'] + 0.016, r['upper_arm'] + 0.010, r['elbow'] + 0.008, r['forearm'] + 0.006, r['wrist'] + 0.005], k=0.016)
     return f
 def pants_all(P):
     return np.minimum(pantleg_loft(1)(P), np.minimum(pantleg_loft(-1)(P), pants_loft(P)))
 def pants_loft(P):
     hw = lambda k: L[k + '_w'] / 2 + 0.018
     hd = lambda k: L[k + '_d'] / 2 + 0.018
-    st = [(L['crotch_z'] - 0.060, 0.0, 0.0, hd('hip') * 1.00, hw('hip') * 1.00, 2.6),
-          (L['hip'][2] - 0.075, 0.0, 0.0, hd('hip') * 1.00, hw('hip') * 1.00, 2.6),
-          (L['hip'][2] - 0.030, 0.0, 0.0, hd('hip'), hw('hip'), 2.4),
+    wl = L['hip_joint'][1] + L['radii']['thigh'] + 0.012
+    st = [(L['crotch_z'] - 0.060, 0.0, 0.0, hd('hip') * 1.10, wl, 2.6),
+          (L['hip'][2] - 0.075, 0.0, 0.0, hd('hip') * 1.08, wl, 2.6),
+          (L['hip'][2] - 0.020, 0.0, 0.0, hd('hip') * 1.04, hw('hip') * 1.12, 2.4),
           (L['waist'][2] - 0.010, -0.002, 0.0, hd('waist'), hw('waist'), 2.2)]
     return loft_sections(P, 'z', st, power=2.4, cap=0.0)
 def pantleg_loft(sy):
@@ -205,12 +203,12 @@ objs = [Obj('body', B(body, (0, 0, 0.88), 0.95), CLAY),
         Obj('head', B(head, (0, 0, L['head_centre'][2]), 0.20), CLAY),
         Obj('eyes', B(eyes, (0, 0, rig_face_points(RIG)['eye'][0][2]), 0.14), CLAY),
         Obj('ears', B(ears, (0, 0, chin_z + 0.50 * H), 0.16), CLAY),
-        Obj('jacket', B(jacket_shell, (0, 0, L['chest'][2]), 0.42), CLAY),
+        Obj('jacket', B(jacket_loft, (0, 0, L['chest'][2]), 0.42), CLAY),
         Obj('sleeveL', B(sleeve_loft(1), (0.03, 0.26, 1.10), 0.34), CLAY),
         Obj('sleeveR', B(sleeve_loft(-1), (0.03, -0.26, 1.10), 0.34), CLAY),
         Obj('collar', B(collar_loft, (0, 0, L['neck'][2]), 0.13), CLAY),
         Obj('pants', B(pants_shell, (0, 0, 0.55), 0.75), CLAY),
-        Obj('pants_seat', B(pants_seat, (0, 0, L['hip'][2]), 0.24), CLAY),
+        Obj('pants_seat', B(pants_loft, (0, 0, L['hip'][2]), 0.26), CLAY),
         Obj('sandals', B(sandals, (0, 0, 0.10), 0.28), CLAY),
         Obj('hair', B(hair_shell, (0, 0, L['head_centre'][2]), 0.22), CLAY),
         Obj('band', B(band, (0, 0, _BROWZ + 0.02), 0.16), CLAY),
