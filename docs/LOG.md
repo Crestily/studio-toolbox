@@ -1596,3 +1596,17 @@ the margin crop cutting the render itself.
   Current: reference trunk 0.22, hand-built 0.22, engine 0.22. The trunk widths match the reference already; the
   difference is the limb hanging beside it.
 - Do not tune the low_mass number as if it were a base. Aim at the limb: it needs to start higher and hang less.
+
+## pass 28 (13:10 PST): vary1 leaf variation on the engine's clumps, scenes/tree6.py
+_t28_three4.png 60.1 (sil 49.2, edge 77.5, color 45.5, fine 62.2, layout 70.9), score1 v1.5 #c66e3c22, raw,
+--margin 0.05 --pockets --ref-mask docs/refmasks/tree_ref.png (the fixed mask; pass 27 re-scored on it: 60.0, so
+pass 28 is +0.1 overall with colour 41.2 -> 45.5, fine 63.0 -> 62.2, same scorer id and mask).
+scenes/tree6.py = the engine conversion plus a vary1 pass on the clump instance matrices (10,566 clumps): scale
+(0.6-1.7) bigger toward the light (facing rule + noise field), z spin, x twist growing toward the rim (radial rule),
+small z offset, tilt_limit 80. vary1 report printed at build; colour by height + mottle via a paint fn (per-instance
+colour channel deliberately not plumbed: the bisect pass appends verts and breaks the vertex->instance map).
+Porosity: 9.05% holes, 44 gaps, largest 1.54%, dominant share 21.4% (pass 27: 9.5/51/1.25/15.9) - leaves grew, the
+crown held its openness; mean gap 0.21% of silhouette, gaps sit between clusters not inside them.
+Base line on the fixed mask: ref 0.195 at 92% (trunk 0.144), ours 0.68 at 77% (trunk 0.20) - 3.5x, the drooping
+low limb, confirmed the engine agent's edit. Trunk itself 0.20 vs 0.14, mildly wide. No TWIGD change (dots are a
+renderer bug, reported separately).
