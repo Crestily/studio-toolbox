@@ -341,3 +341,31 @@ The report now prints the suggested face_extent (the flat run length) so the ext
 
 NEXT (parent's order): the four-view sheet of the tower with the openings and the verdict line on it; then the same control on the real
 side and spacing when the buildings agent's numbers land.
+
+## CORRECTION: THE BOOLEAN MEMORY WALL IS GONE (supersedes the limit stated above)
+The 6000-face ceiling and the 1770 MB wall recorded earlier are SUPERSEDED and must not be quoted. The boolean agent landed a chunking
+fix (bool1.inside's 3,000,000-pair batch, chunked at 250,000) and on HEAD f981ade the identical command that was killed at exit 137
+above 1770 MB now runs:
+  probe_bool1_capacity.py 0.5 20 1 -> solid 7360 faces, cut peak 393 MB, hollow peak 489 MB, 26866 faces, volume 585.57 m3,
+  closed True manifold True, 2.5 s total.
+That is roughly a 4x reduction in peak. My earlier 394 MB was measured at commit bac26d8, BEFORE the fix, on a 2784-face operand at cell
+0.80 m - a different case on a different commit, so the two numbers were never the same measurement. The SHAPE of the finding stands
+(peak set by operand A, batching cutters does not help); the constant does not.
+
+## CAPABILITY, NOT A BLOCKER: SLAB THE TUBE
+A tube segment (outer wall, inner wall reversed, annular cap at each end, no floor, no ceiling) is a valid solid, so it can be cut, and
+splitting a hollow body into segments costs no material - unlike splitting the SOLID, which needs a floor and a ceiling at every boundary
+and turned a 585.62 m3 drum into 1326.86 m3. Measured at cell 0.60 m, three segments: 77.74 / 63.51 / 72.06 m3, each closed True manifold
+True, peak 130 MB against 1073 MB for the whole-drum cut, union 24516 faces 213.31 m3 closed True manifold True with no flipped or
+boundary edges (B.merge welds the coincident annular ring, so the coincident-face class did not bite here).
+KNOWN LIMITATION, exact: a tube has walls only, 240.55 m3 for the whole drum against 248 m3 by hand (perimeter 88.5 x wall 0.35 x height
+8), while the hollow drum is 585.62 m3 because it also carries its own floor and roof slabs, 2 x inner area 557 m2 x 0.35 m = 390 m3. The
+end disks are the fix; the naive version (annulus plus a disk) leaves every inner-ring edge with three faces, and the correct version needs
+the floor built as a plug (outer outline at z0, inner outline at z0+WALL, inner wall between them) - not done yet. This is a capability for
+later, NOT a blocker for tonight, because the boolean fix removed the need.
+
+## PRECONDITION: A PLACEMENT SURFACE MUST BE SINGLE-SIDED
+face_array on a closed SHELL places twice as many elements as on the solid: the inner wall on the far side faces the same direction as the
+outer wall on the near side, so the far-face call selects it too. Measured on the tube: 24 windows per segment instead of 12. Always pass
+the outer surface (or a plain prism of the same plan) to face_array, and report both counts when the surface is a shell. Same family as the
+sub-cell and coincident-wall preconditions: a declared input that is silently the wrong surface.
