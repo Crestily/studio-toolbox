@@ -10,8 +10,10 @@ Fold-backs PASS. Resolution floor PASS, thinnest opposed pair 5.92 mm = 1.97 cel
 **MOULDED, honest build, pass 9, hash b5d41330, h=4.0 mm.**
 Fold-backs PASS. Resolution floor PASS, thinnest opposed pair 6.62 mm = 1.66 cells at the 4.0 mm cell; resolved for cells of 4.0 mm and finer, and it FAILS at 5.0 mm (1 pair at 3.68 mm), which is the cell where it stops being true. Self-intersection PASS, 0 crossing pairs exact (plane-straddle-only 306). Creases 7161 of 430620 edges (1.66%) over 25 deg at h=4.0 mm; concave over 5445; peak not quoted (80 deg at 4.0 mm). One closed manifold, 0 non-manifold edges. It carries a visible step at the seat-back junction, which is gap 4 below.
 
-**MOULDED, fade workaround for gap 4, hash c0a79256, h=4.0 mm.** Not the exam result; the picture the brief asks for, with the gap still open.
-Fold-backs PASS. Resolution floor PASS, 8.77 mm = 2.19 cells. Self-intersection PASS, 0 exact (plane-straddle-only 216). Creases 5986 of 428454 (1.40%) over 25 deg; peak 75 deg, not quoted. The step is gone as an edge and reads as a soft change of curvature.
+**MOULDED, fade workaround for gap 4, hashes 4257e8ca (12 mm) and c0a79256 (40 mm), h=4.0 mm.** Not the exam result. The workaround fails at both ends, and that failure is the finding.
+At 12 mm (4257e8ca): fold-backs PASS, resolution floor PASS at 7.54 mm = 1.89 cells, self-intersection PASS (0 exact, plane-straddle-only 241), creases 6760 of 430284 (1.57%), peak 81 deg not quoted. The step is still visible.
+At 40 mm (c0a79256): fold-backs PASS, resolution floor PASS at 8.77 mm = 2.19 cells, self-intersection PASS (0 exact, plane-straddle-only 216), creases 5986 of 428454 (1.40%), peak 75 deg not quoted. The step is gone and so is the seat's edge: the seat reads as a rounded lens in side view and its front edge no longer reads as an edge.
+There is no fade value where the step goes and the form holds, which is what a smoothstep on a gate field with no curvature control should be expected to do: one knob, trading joint against form.
 
 ## 1. Timber: the toolbox can do this chair
 Every edge a small round, every joint a visible boolean (hard union, no fillet). Four legs 32 mm square tapering to 24 mm, stretchers 20 mm, flat seat 32 mm with a 6 mm round on the top edge and 3 mm underneath, seven vertical slats 20 x 12 mm, rear leg and raked post one member bent at seat height.
@@ -21,10 +23,10 @@ The whole chair is a boolean expression over rounded boxes. Nothing had to be wo
 ## 2. Moulded: the toolbox can do the shell, not the joint
 Seat and back are one shell: a single blended solid (fillet_union, seat-back radius 75 mm, leg radius 50 mm), then a two-sided wall of 12 mm as a band of the distance field, open at the feet. Legs flow into the seat with no joint line; the shell is one closed manifold.
 It cannot make the seat-back cove disappear. The cove has to be gated, because ungated fillet_union flares outside both parts at the end of the crease curve (measured: 22 mm each side at r = 75 mm, width 505 mm against 460), and a gate cut on a plane leaves a step: a flat cut cove is a knife edge with a 90 deg crease, and it is visible in every view and in the side section at y 0.21 to 0.24.
-The fade workaround replaces the plane cut with a smoothstep over the gate field. It works, and the numbers improve monotonically with the fade: thinnest opposed pair 6.62 -> 7.54 -> 8.77 mm and creases 1.66% -> 1.57% -> 1.40% at fade 0, 12 and 40 mm. It is a scene expression on an existing blend, not a toolbox primitive, and it does not close the gap.
+The fade workaround replaces the plane cut with a smoothstep over the gate field. Its numbers improve monotonically with the fade: thinnest opposed pair 6.62 -> 7.54 -> 8.77 mm and creases 1.66% -> 1.57% -> 1.40% at fade 0, 12 and 40 mm. But the numbers improve while the form degrades: at 40 mm the fade is more than three times the wall, and it smooths the design rather than the joint. The workaround cannot remove the step without removing the seat's edge, so it is not a substitute for the primitive. It is a scene expression on an existing blend, not a toolbox primitive.
 
 ## The gap, in one sentence
-The toolbox has no fade-gated fillet: a cove that must be gated to stop it flaring can only be cut flat, which leaves a visible step and a knife edge, so a moulded chair with no visible joint cannot be built from it yet.
+The toolbox has no fade-gated fillet: a cove that must be gated to stop it flaring can only be cut flat, which leaves a visible step and a knife edge, and a scene-level fade can only remove that step by also removing the seat's own edge, so a moulded chair with no visible joint cannot be built from it yet.
 
 ## Dimensions, both chairs
 | | timber (b6e65c5b) | moulded (b5d41330) |
