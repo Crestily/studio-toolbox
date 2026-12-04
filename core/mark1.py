@@ -262,6 +262,16 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
 
     res["precision"] = both / n_marked
     res["recall"] = both / n_asked
+    # name the two one-sided cases, because they are routinely misread as each other: precision counts PAINT that
+    # landed outside the region (the marking is too wide), recall counts REGION that got no paint (the marking is too
+    # narrow or short). Neither is a property of the measurement window.
+    if res["precision"] < 0.85 and res["recall"] > 0.90:
+        res["notes"].append("the marking is WIDER than the asked region: %.0f%% of the paint landed outside it, while "
+                            "the region itself is fully painted. This is the marking's extent, not the window it was "
+                            "measured in." % (100 * (1 - res["precision"])))
+    if res["recall"] < 0.85 and res["precision"] > 0.90:
+        res["notes"].append("the marking sits inside the asked region but covers only %.0f%% of it: the region is "
+                            "larger than the marking." % (100 * res["recall"]))
 
     # coverage two ways: argmax (the part wins the vertex or it does not) and by weight (sum of W * alpha over sum of W).
     # They answer different questions, so both are reported and a large gap is named.

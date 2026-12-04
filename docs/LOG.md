@@ -1898,3 +1898,14 @@ leaves the wall a hollow wireframe (wall_raw_v7_16ee6f04.png) - it cannot invent
 samples. Answer: the failure is upstream in point arrangement; blue-noise area sampling at
 disc-matched density resolves both cases with no renderer change. mesh_scene.py gained
 BLUE=name[,..] (+BLUE_DENS or scene BLUE_DENSITY dict) routing a group through sample_mesh_blue.
+
+### mark1: precision and recall are named in words, because they were misread
+- The bike agent's spiral stripe reported precision 30% and was read as an artefact of the measurement window. It is
+  not: precision counts PAINT that landed outside the asked region, so a low precision with a high recall means the
+  marking is wider than what was asked. The report now says that in words, and says the mirror case too (low recall
+  with high precision: the region is bigger than the marking). Proof on a band painted 0.55 to 0.85 against a region
+  asked 0.60 to 0.80: precision 67%, recall 100%, note "the marking is WIDER than the asked region: 33% of the paint
+  landed outside it", and the boundary bias of -0.042 on the lower edge and +0.042 on the upper names the amount.
+- Also re-scored the tree agent's pass 31 and pass 32 renders under the live id: pass 31 62.1, pass 32 63.0. Its own
+  quotes were 62.2 (under v1.5) and 63.0 (under v1.6), so pass 32 reproduces exactly and pass 31 differs by 0.1,
+  which is the id change and rounding. Both are on record with the file hashes in renders/.
