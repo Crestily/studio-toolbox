@@ -1821,3 +1821,17 @@ Goal: one wall language on every stack level (Main's top item). Tall punched cel
 3. Render sampling test: SPS=0.62 instead of 1.0 removed the speckle noise but turned the openings into a regular dot grid. That confirms the dots are the splat discs at the opening rim, not stray geometry, and that thin walls at this scale are near the renderer's sampling limit. Verdict: do not judge a wall from a 400 px frame, and do not thin a wall below about 2.4 m on the big masses.
 
 Process: every render now goes to renders_adv1/ with the pass number and the first eight characters of the file hash (adv1_p25_6cef413c_three4.png). Two agents cannot then score the same filename.
+
+
+## pass 32 (13:21 PST): clump distribution re-measured on the current program; stale-measurement correction
+My pass-31 radial histogram was measured on tree_v3.json at 7ebf17e (the density-2.0 program) and counted LEAF
+INSTANCES (2,514 clumps x 9 leaves = 22,626), not clumps. On the current program at 3347243, clump level, the
+engine's own bins (0-2, 2-4, 4-6, 6-7, 7-8, 8-9, 9+): [450, 836, 520, 226, 83, 10, 5], max r 9.48, n=2130 - against
+the engine's [203, 946, 616, 222, 127, 16, 0], max 8.75 at 7f9cfe3. Beyond r6: 15.1% (mine) vs 17.1% (engine) - the
+distributions AGREE on the rim share; the bin-shape differences are commit skew (3347243 changed the trunk between
+the two measurements). Correction: the pass-31 'interior-weighted distribution' conclusion was stale-program and is
+withdrawn; on the current program the clump distribution reaches the rim and the thin-rim cause lies elsewhere.
+renders/tree_p32_1d093454.png 63.0 (sil 58.8, edge 68.8, color 46.1, fine 62.5, layout 83.0), score1 v1.6 #02d9389e,
+fixed mask; p31 re-scored in the same pass under v1.6: 62.2. Delta +0.8 (sil +3.0) is inside the noise band overall;
+the scorer id moved to v1.6 and all v1.5 comparisons are closed. Note: the 3347243 trunk renders as a bulbous vase
+(mid-trunk bulge from the fitted flare profile); crown now carries foliage to the silhouette on most of the rim.
