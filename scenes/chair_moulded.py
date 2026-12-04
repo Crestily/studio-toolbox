@@ -88,6 +88,9 @@ BMIN = A(-0.30, -0.28, -0.002); BMAX = A(0.30, 0.40, 0.87)
 def mesh(h, coarse=4, box=None, return_normals=False):
     lo, hi = (BMIN, BMAX) if box is None else (A(*box[0]), A(*box[1]))
     d, _ = shell()
+    if not callable(P['wall']):
+        import offset1 as _o1
+        _o1.cell_coincidence(P['wall'], h, 'wall')      # a wall that divides evenly by the cell lands on grid nodes
     r = mesh_extract(d, lo, hi, h=h, coarse=coarse)
     V, F = np.asarray(r[0], float), np.asarray(r[1], int)
     if os.environ.get('PINCH', '1') == '1':    # surface-nets checkerboard pinch (core41.fix_pinch); kept only if non-manifold/flipped counts do not grow

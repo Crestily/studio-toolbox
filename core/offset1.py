@@ -48,3 +48,16 @@ def wall_budget(t, wall, core=0.008):
         raise ValueError('wall budget refused: t = %.2f mm, wall = %.2f mm leaves a core of %.2f mm, under the %.2f mm minimum; '
                          'a two-sided wall here must be <= (t - core)/2 = %.2f mm' % (1000*t, 1000*wall, 1000*c, 1000*core, 1000*(t-core)/2.0))
     return c
+
+def cell_coincidence(value, h, what='offset', tol=1e-6):
+    """Say it at the point of declaration, before the field is built: a declared value (a wall thickness, an offset)
+    that is an EXACT multiple of the cell puts the isosurface through grid nodes. That is a degenerate configuration
+    the mesher must not be asked to assume generic position for; mesh_extract nudges crossings off the nodes, but the
+    honest thing is not to declare it. Returns the multiple (a float) when it coincides, else None."""
+    r = value / h
+    if abs(r - round(r)) < tol:
+        msg = ('%s = %.4g mm is exactly %d cells at h = %.4g mm, so the isosurface lands on grid nodes; '
+               'prefer a value that is not an exact multiple of the cell' % (what, 1000 * value, round(r), 1000 * h))
+        print('WARNING: ' + msg, flush=True)
+        return float(round(r))
+    return None

@@ -1,0 +1,1 @@
+VERDICT pass 8 8534839b | fold-backs: PASS | resolution floor: FAIL | self-intersection: PASS (0 pairs, exact test) | creases: 6255 of 275880 edges (2.27%) over 25 deg at h=5.0 mm, 6255 of 275880 (2.27%) at h=5.0 mm; concave over 4405 / 4405; peaks 89 / 89 deg

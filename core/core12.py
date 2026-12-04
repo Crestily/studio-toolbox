@@ -16,7 +16,12 @@ def _eval_chunks(field, P, chunk=200000):
     return out
 
 
+_T_EPS = 0.02          # keep a surface-nets crossing off the grid nodes (see the note in the edge loop)
+
+
 @tool('mesh')
+
+
 def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
     """Turn any field into a triangle mesh with surface nets (one vertex per cell the surface
     crosses, placed at the mean of the edge crossings, quads for every crossed grid edge).
@@ -67,6 +72,12 @@ def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
         vb = V[ci[:, 0] + pb[0], ci[:, 1] + pb[1], ci[:, 2] + pb[2]].astype(np.float64)
         m = (va < 0) != (vb < 0)
         t = np.where(m, va / np.where(m, va - vb, 1.0), 0.0)
+        # A declared offset that is an exact multiple of h puts the isosurface exactly through grid NODES, so
+        # t lands on 0 or 1 and the cell vertices around an edge coincide: zero-area faces and 180 deg edges
+        # (measured: h=0.0015, wall 12 mm = 8.000 cells, 2712 degenerate faces, 4 non-manifold edges, all on
+        # the plane z=0.438). Nudge the parameter off the nodes; only crossings within 2% of a node move, and
+        # by at most 2% of a cell, so generic geometry is untouched.
+        t = np.clip(t, _T_EPS, 1.0 - _T_EPS)
         acc += m[:, None] * (pa[None] + t[:, None] * (pb - pa)[None])
         cnt += m
     verts = bmin + (ci + acc / np.maximum(cnt, 1)[:, None]) * h
