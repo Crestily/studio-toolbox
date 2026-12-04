@@ -279,7 +279,10 @@ class Network:
             d = fillet_union(d, v, k)
         for (c, radii, k) in self.cuts:
             v = _ellip(P, c, radii, None)
-            t = np.clip(0.5 + 0.5 * (v + d) / k, 0.0, 1.0) if k > 0 else (v > d).astype(float)
+            # d minus v, rounded. t must be 0 far from the cutter (leave d alone) and 1 inside it (return -v);
+            # the sign of the (v + d) term is what decides which end of the blend is which, and it was inverted:
+            # with 0.5 + 0.5 * (v + d) / k a point 0.09 m outside the body came back solid at -v.
+            t = np.clip(0.5 - 0.5 * (v + d) / k, 0.0, 1.0) if k > 0 else (v > d).astype(float)
             d = d + (-v - d) * t + k * t * (1 - t)        # smooth subtraction: d minus v, rounded rim
         return d
 
