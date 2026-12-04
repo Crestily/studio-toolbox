@@ -122,6 +122,40 @@ class Mass:
                            Sr[:, :, None] * np.sin(_KT[None, :, :] * _T[None, None, :])).sum(1)
         return np.stack([r * np.cos(_T)[None], r * np.sin(_T)[None]], -1)
 
+    def min_curvature_radius(self, ds=0.002):
+        """Smallest radius of curvature along the spine, in metres. R = |P'|^3 / |P' x P''|."""
+        P = np.asarray(C.spline(np.asarray(self.ctrl, float), ds=ds), float)
+        d1 = np.gradient(P, axis=0)
+        d2 = np.gradient(d1, axis=0)
+        sp = np.linalg.norm(d1, axis=1)
+        cr = np.linalg.norm(np.cross(d1, d2), axis=1)
+        R = np.where(cr > 1e-12, sp ** 3 / np.maximum(cr, 1e-12), np.inf)
+        return float(np.min(R))
+
+    def feasibility(self):
+        """Minimum curvature radius against the largest section half-width in the bending plane.
+
+        A sweep whose section is wider than the rail's radius of curvature passes through itself on the
+        inside of the bend at every resolution, so it is not a meshing problem and no h fixes it. The
+        construction is refused rather than built and then reported as a self-intersection, for the same
+        reason the rim radius and the coincident cap are refused: a construction that cannot be expressed
+        cannot be got wrong. Conservative: the widest half-extent of the section over the whole rail.
+        """
+        u = np.linspace(0.0, 1.0, 129)
+        w, h = self.wh(u)
+        half = 0.5 * max(float(np.max(w)), float(np.max(h)))
+        R = self.min_curvature_radius()
+        return R, half, R / half if half > 0 else np.inf
+
+    def check_feasible(self):
+        R, half, ratio = self.feasibility()
+        if ratio < 1.0:
+            raise ValueError(
+                'infeasible sweep: smallest radius of curvature %.4f m is below the section half-width '
+                '%.4f m (ratio %.2f). Widen the bend or narrow the section; no cell size can fix this.'
+                % (R, half, ratio))
+        return R, half, ratio
+
     def field(self):
         def section(u):
             w, h = self.wh(u)
@@ -129,6 +163,8 @@ class Mass:
             return w, h, np.full(np.shape(w), 2.0), self._lin(j, t, [k.dx for k in self.keys]), self._lin(j, t, [k.dy for k in self.keys])
         return C.sweep_field(self.ctrl, section, up=self.up, cap=self.cap, shape=self.outline)
 
-    def mesh(self, h=0.005, k=0.01):
+    def mesh(self, h=0.005, k=0.01, feasible=True):
+        if feasible:
+            self.check_feasible()
         f = self.field()
         return C.fuse([f], k=k, h=h)
