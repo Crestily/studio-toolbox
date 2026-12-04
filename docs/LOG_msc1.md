@@ -15,3 +15,13 @@ Files: core/aniso1.py, core/multiscale1.py, core/test_msc1.py (4 checks pass), s
   influenced by sliver triangles (edge_min 0.15 mm), so the ratio is optimistic; no scorer was used, these are mesh measurements.
 - Honest state of the face: layer separation reads (forehead lines appear only with meso, pores only with micro) but the macro head
   is crude (ball-like nose wings, hollow under nose, shallow folds in clay). It exercises the engines; it is not a good face.
+
+## Pass 4 (renders_msc/p4_09326ad1): macro rebuilt as masses
+- core/mass1.py (oriented superellipsoid fields), scenes/head_masses.py: cranium, maxilla, mandible, chin, brow, zygomatics, jaw angles,
+  ears, nose masses, neck fused with fillets; eye sockets, nostrils, mouth line, ear cups, cheek hollows by carve. Macro layer in
+  skin_face is now this mesh (no sphere deformation). Meso (displacement) owns forehead lines, frown, lids, nasolabial, crow's feet,
+  marionette, lip lines; micro owns pores on the cheeks and nose. Carve and displacement never touch the same feature.
+- Density, mesh measurements, not scorer numbers: 92,407 verts; finest 5.83M/m2 (0.41 mm), coarsest 157k/m2 (2.5 mm), ratio 37x;
+  uniform at the finest level would be 1.00M verts, so 10.8x fewer. Slivers still skew the finest percentile: quote the vertex ratio.
+- Clay reads as a head from front, three-quarter and side. Remaining faults: zygomatic masses stand out as a shelf, chin is a blob, pores
+  are lumpy rather than crisp, folds are low contrast under this light. Relief tool not used on the face by instruction.
