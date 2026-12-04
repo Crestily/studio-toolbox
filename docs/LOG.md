@@ -615,3 +615,7 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Skull numbers with its knobs: chin 70.5/68, jaw 136.5/126, cheek 192.8/182, temple 168/168,
   depth 200/192, height 261/262. Jaw and cheek stay over because the ear and the jaw capsules add width
   that a section knob cannot take away.
+- Eye round: the socket got deeper (amount 0.020, band 0.022, rim 0.005 x 0.003) and the lid taller
+  (0.005 thick, 0.006 wide). The ball now sits inside a rim instead of on a plate.
+- Honest: the lid is still lumpy, the ball still reads as a dark oval rather than an eye, and the eye
+  close-up view is too tight to judge.

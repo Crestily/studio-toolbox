@@ -25,7 +25,7 @@ print('numbers', ROWS)
 STAGE = os.environ.get('STAGE', 'cube')
 SDF = block if STAGE == 'cube' else (lambda P: form_solid(P, HEAD, KNOBS, block))
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
-E = {'x':-0.086,'y':0.052,'z':0.13,'radii':[0.006,0.019,0.015]}
+E = {'x':-0.078,'y':0.052,'z':0.13,'radii':[0.006,0.019,0.015]}
 def eyesdf(P):
     r = np.asarray(E['radii'], float); c = np.array([E['x'], E['y'], E['z']], float)
     a = ellipsoid(P, c, r); b = ellipsoid(P, c * np.array([1, -1, 1]), r)
@@ -65,7 +65,7 @@ VIEWS['nosef'] = dict(pos=(-0.62, 0.0, 0.095), target=(-0.085, 0.0, 0.088), fov=
 VIEWS['nose34'] = dict(pos=(-0.50, 0.30, 0.130), target=(-0.085, 0.0, 0.090), fov=16)
 VIEWS['ear'] = dict(pos=(-0.10, 0.55, 0.150), target=(-0.004, 0.092, 0.116), fov=14)
 VIEWS['mouth'] = dict(pos=(-0.45, 0.0, 0.060), target=(-0.085, 0.0, 0.060), fov=15)
-VIEWS['eye'] = dict(pos=(-0.38, 0.14, 0.155), target=(-0.086, 0.050, 0.130), fov=14)
+VIEWS['eye'] = dict(pos=(-0.34, 0.12, 0.150), target=(-0.082, 0.050, 0.130), fov=16)
 VIEWS['mouth34'] = dict(pos=(-0.40, 0.22, 0.085), target=(-0.085, 0.0, 0.060), fov=16)
 VIEWS['ear34'] = dict(pos=(-0.40, 0.42, 0.160), target=(-0.010, 0.088, 0.116), fov=16)
 EXTRACT = {'form': dict(lo=LO, hi=HI, h=0.0015),
