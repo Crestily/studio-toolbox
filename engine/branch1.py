@@ -138,6 +138,7 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
     dirs = [_unit(s[1]) for s in seeds]
     gen = [0] * len(seeds)
     active = list(range(len(seeds)))
+    SUMANG, NEARANG, NCLAIM = [], [], []
     BLEND = []          # per node: (angle between the blended request and the attraction it came from,
     #                                    angle between the previous heading and that same attraction)
     alive = np.asarray(points, float).reshape(-1, 3)
@@ -190,6 +191,17 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
                         d0 = _unit(prev * np.cos(lim) + u * np.sin(lim))
                     else:
                         d0 = prev
+            # the deciding question, answered per node: the SUM of every claimed point's direction, and the
+            # NEAREST single point's direction. If they differ, a nearest-point rule would drag a branch
+            # sideways through a succession of neighbours even though the volume says otherwise.
+            _own = claimed[owner == j]
+            if len(_own):
+                _sum_d = _unit(_own.mean(0) - P[i])
+                _near = _own[int(np.argmin(np.linalg.norm(_own - P[i], axis=1)))]
+                _near_d = _unit(_near - P[i])
+                SUMANG.append(float(np.degrees(np.arccos(np.clip(_sum_d[2], -1, 1)))))
+                NEARANG.append(float(np.degrees(np.arccos(np.clip(_near_d[2], -1, 1)))))
+                NCLAIM.append(len(_own))
             _ca = float(np.clip(np.dot(d_attr, d0), -1.0, 1.0))
             _ca2 = float(np.clip(np.dot(d_attr, dirs[i]), -1.0, 1.0))
             BLEND.append((np.degrees(np.arccos(_ca)), np.degrees(np.arccos(_ca2))))
@@ -211,7 +223,10 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
     return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float),
                 gen=np.array(gen, int),
                 blend_dev=float(bl[:, 0].mean()) if len(bl) else float('nan'),
-                attr_vs_heading=float(bl[:, 1].mean()) if len(bl) else float('nan'))
+                attr_vs_heading=float(bl[:, 1].mean()) if len(bl) else float('nan'),
+                sum_deg=float(np.mean(SUMANG)) if SUMANG else float('nan'),
+                near_deg=float(np.mean(NEARANG)) if NEARANG else float('nan'),
+                n_claim=float(np.mean(NCLAIM)) if NCLAIM else float('nan'))
 
 
 # ------------------------------------------------------------------------------------------ the graph

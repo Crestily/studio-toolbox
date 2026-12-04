@@ -35,6 +35,8 @@ Z_TRUNK_TOP = 9.60            # where the trunk stops being a stem and the crown
 TRUNK_W = 0.145 * H           # widest trunk mass, as a fraction of silhouette height (reference: 0.14)
 STEM_END_RATIO = 0.45        # radius at the top of the stem as a fraction of its base: the trunk's own taper law
 STEM_PROFILE_POWER = 0.70    # the curve of that taper; below 1 keeps the lower trunk thick and thins it late
+DIR_W = 0.0                   # direction field off: the sum test showed the points already agree with it
+DIR_OUT = 0.9                 # how much of that direction is outward at the crown's edge
 MAX_TURN = None               # degrees of heading change per METRE, in the integrator both hierarchies share
 AXIAL_TAPER = 0.55            # radius lost along a branch's own length, independent of its laterals
 R_STEM = 0.355                # stem radius well above the flare; the flare table multiplies it
@@ -98,12 +100,24 @@ def build(verbose=True):
     # Each stage colonises the same crown volume with finer points and a shorter step, seeded from the
     # previous stage's nodes. Competition does the rest: a seed whose neighbourhood is already claimed does
     # not grow, and a chain that runs out of points dies where it is.
+    def crown_dir(P):
+        """Where a branch should be heading, independent of where the points happen to be: up, and outward
+        with distance from the axis, so a branch climbs and spreads and flattens only at the crown's edge. The
+        attractors then decide density and termination, not direction."""
+        P = np.atleast_2d(P)
+        rr = np.maximum(np.hypot(P[:, 0], P[:, 1]), 1e-6)
+        out = np.stack([P[:, 0] / rr, P[:, 1] / rr, np.zeros(len(P))], axis=1)
+        spread = np.clip(rr / 4.0, 0.0, 1.0)[:, None]
+        return np.tile(np.array([0.0, 0.0, 1.0]), (len(P), 1)) + DIR_OUT * spread * out
+
     def stage(points, seeds, step, influence, kill, iters, straight, trop_w):
         out = B.grow(seeds, points, step=step, influence=influence, kill=kill, max_iter=iters,
-                     straight=straight, tropism=(0, 0, 1), tropism_w=trop_w, max_turn=MAX_TURN)
-        print('  stage step %.3f straight %.2f trop %.2f: blend turns the request %.1f deg from the attraction; '
-              'the attraction sits %.1f deg from the heading it arrived on' % (
-                  step, straight, trop_w, out.get('blend_dev', float('nan')), out.get('attr_vs_heading', float('nan'))))
+                     straight=straight, tropism=(0, 0, 1), tropism_w=trop_w, max_turn=MAX_TURN,
+                     direction_field=crown_dir, direction_w=DIR_W)
+        print('  stage step %.3f: %.1f points claimed per node; SUM direction %.1f deg from vertical, '
+              'NEAREST direction %.1f deg; blend turns %.1f deg off the sum' % (
+                  step, out.get('n_claim', float('nan')), out.get('sum_deg', float('nan')),
+                  out.get('near_deg', float('nan')), out.get('blend_dev', float('nan'))))
         return out
 
     def trim(run, field, thresh=-0.10):
@@ -329,7 +343,9 @@ def surfaces(net, verbose=True):
     groups = {}
     shape = lambda b, u, th, Bv, Nv: trunk_section(net, u, th, Bv, Nv) if b == net.stem_branch else 1.0
     _fac = float(os.environ.get('SWEEP_FACET', 0.030))
-    for V, F, b in net.sweep(facet=_fac, min_sides=4, max_sides=22, shape=shape):
+    _st = float(os.environ.get('SWEEP_STATION', '0.0'))
+    _ms = int(os.environ.get('SWEEP_MAXSIDES', '22'))
+    for V, F, b in net.sweep(facet=_fac, min_sides=4, max_sides=_ms, station=_st, shape=shape):
         groups.setdefault(net.kind[b], []).append((V, F))
     import os as _os
     _f = float(_os.environ.get('COLLAR_FILLET', 0.75))
