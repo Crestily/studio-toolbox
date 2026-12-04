@@ -1,3 +1,6 @@
+**Start here (3 lines).** Clone: `git clone https://github.com/Crestily/studio-toolbox.git` (public, no login). Push: `bash scripts/commit.sh "what changed" [branch]` (needs the push token: in the box where `tools` works run `tools vault write-file --name "GitHub PAT studio-toolbox push" --key password --return-channel none`, then `STUDIO_GH_TOKEN=<printed path> bash scripts/commit.sh ...`).
+If a push fails: exit 2 = no token (the script prints the fix), 3 = rebase conflict (keep both sides of docs/LOG.md, `git add`, `GIT_EDITOR=true git rebase --continue`, rerun), 4 = token refused (401/403: re-run write-file; if `sandbox_not_allowed`, hand its approval_url to your parent). Never put the token in a remote URL.
+
 # Studio toolbox
 
 A text model drives a box of general 3D tools. Every tool is general (a loft, a crease, a groove,

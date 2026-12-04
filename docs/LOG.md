@@ -1858,3 +1858,9 @@ Two general tools the shell needed that do not exist; do not hand-build them aga
 1. TRIM A SWEPT SOLID AT A PARAMETER VALUE. Plane and core14.round_cut are half-spaces: on a coil they slice every turn. Cut with the sweep parameter: `d, u, _ = field.eval(P); smax_safe(d, (u - u_end) * field.length, r)` (core41 sweep_field/modulate now return eval and length). Wants to be one function `trim_sweep(field, u_lo, u_hi, round)`.
 2. CLOSING WALL INSIDE A HOLLOW RUN THAT DOES NOT EAT THE EARLIER TURN. Cavity = max(field + wall(u), (u_sep - u)*length) then max(cavity, -earlier_turn_solid), where earlier_turn_solid is a second sweep_field over the path up to the wall. Wants to be `hollow_run(field, wall, u_from, u_to, protect)`. The wall thickness scaling with the section (WALL * R(u)) is the hand-tuned part.
 Known gap: the interior reads as a flat pale sheet with no depth cue.
+
+## Trap: bead ladder on thin rims is the octave count, not resolution (flower agent, Dec 4)
+core.fbm and vnoise at 3 octaves leave a bead ladder along thin sheet rims: a regular row of beads along every rim, plus ladder-shaped shadows cast on the surfaces below. Sampling was ruled out first (0.76M to 1.9M points and supersampling 2 to 4 changed nothing), as were thickness and face culling. Cause: value noise on a lattice doubles frequency about 2.03x per octave, so at fine scale the top octave's lattice period is a few samples long and shows as regular bumps. The lever is the octave count, not the resolution. With one octave the rim is smooth.
+
+## Packaging (Dec 4)
+core/cam.py holds _cam (numpy only); core12, core16 and shade1 import it from there. scripts/commit.sh and bootstrap.sh work from a fresh anonymous clone (README top). Hybrid path: docs/HYBRID.md.
