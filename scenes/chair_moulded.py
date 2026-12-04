@@ -62,8 +62,15 @@ def body():
         return d
     return f
 
+_G = {}
 def shell():
     f = body()
+    REDIST = os.environ.get('REDIST', '1') == '1'
+    if REDIST:
+        if 'g' not in _G:
+            import offset1
+            _G['g'] = offset1.redistance(f, (-0.30, -0.28, -0.06), (0.30, 0.40, 0.87), h_surface=float(os.environ.get('HSURF', '0.002')))
+        f = _G['g']                       # a true distance: the wall is the declared thickness at coves and corners, not only on the flats
     def d(Q):
         fb = f(Q)
         return np.maximum(np.maximum(fb, -(fb + wall_at(Q))), -Q[:, 2] - 0.0)    # wall band, open at the feet (z >= 0)

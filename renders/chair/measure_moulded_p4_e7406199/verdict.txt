@@ -1,0 +1,1 @@
+VERDICT pass 4 e7406199 | fold-backs: PASS | resolution floor: PASS | self-intersection: PASS (0 pairs, exact test) | creases: 7866 of 431298 edges (1.82%) over 25 deg at h=4.0 mm, 6860 of 276684 (2.48%) at h=5.0 mm; concave over 5437 / 4214; peaks 80 / 135 deg

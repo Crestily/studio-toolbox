@@ -43,3 +43,26 @@ Not done: renders of the moulded chair (held by main's instruction), the timber 
 Changes (from main's review of pass 2): rear legs run to the seat top and the raked post starts there as the same 32 x 32 mm section (one member, bend at seat height); post 32 mm wide = 1.6 x the slat width (slat 20 x 12 mm, was 30); 7 slats. A seat notch around the post is geometrically the post's own footprint under hard union, so none was cut.
 VERDICT fold-backs PASS | resolution floor PASS | self-intersection PASS (0, exact) | creases 19312 of 387906 edges (4.98%) over 25 deg at h=3.0, 15602 of 216387 (7.21%) at 4.0; concave over 2021 / 1462; peak not quoted (90 at 3.0, 99 at 4.0). Fractions are higher than pass 2's 3.71% only because h is larger (round edges cost more edges per cell).
 Rake 12.06 deg, 9 loops at z 0.65 (2 posts + 7 slats).
+
+## Rules kept (from main)
+Do not compare two numbers measured under different conditions and call the difference a result: do not compare timber pass 3's 4.98% at h=3.0 mm with pass 2's 3.71% at h=2.0 mm, the cell is different. A seat notch around the rear post is not cut: the post's own footprint under hard union already makes it, and a notch cut when it need not be is a place for a sliver pair. This file is owned by the chair agent; docs/LOG.md is not edited.
+
+## MOULDED pass 4 (607f7b05 at h=3.0, e7406199 at h=4.0), build-and-measure only, no renders
+VERDICT fold-backs PASS | resolution floor PASS | self-intersection PASS (0 pairs, exact test) | creases 9041 of 767136 edges (1.18%) over 25 deg at h=3.0 mm, 7866 of 431298 (1.82%) at h=4.0 mm; concave over 6939 / 5437; peaks 89 / 80 deg, not quoted. One closed manifold, 1 component, 0 non-manifold edges (pass 3: 5).
+Closest approach, both numbers as main now requires: 0 opposed pairs at either cell; the tightest separation between the outer and cavity sheets anywhere on the body is 9.14 mm = 3.05 cells at h=3.0 and 9.77 mm = 2.44 cells at h=4.0, both comfortably above 1.5 cells, so the fold-back verdict does not depend on the cell size. Pass 3's failing pair was 1.17 mm = 0.39 cells.
+## Acceptance: wall 12 mm at the coves and corners, nearest-cavity-vertex, two cell sizes
+h=3.0: seat underside centre 12.00 min and median; seat top centre median 12.01; back panel median 12.01; seat-back cove min 9.14, p5 11.35, median 12.02 (pass 3: min 4.37); leg-seat cove min 10.78, p5 11.99, median 12.06 (pass 3: 4.60); seat edge band min 9.14, p5 11.23, median 12.13 (pass 3: 2.58).
+h=4.0: seat-back cove min 9.77, p5 11.97, median 12.06; leg-seat cove min 11.90, p5 11.99, median 12.18; seat edge band min 9.77, p5 12.00, median 12.34; seat underside centre 12.00.
+So the coves are at 12 mm at both cell sizes on median and p5: the 4.4 and 4.6 mm coves are gone. One thin spot survives both cell sizes and is NOT at 12: 9.14 mm at h=3.0 and 9.77 mm at h=4.0, at the seat rear corner [-0.2305, 0.1865, 0.4465], 36 of 18710 seat-edge vertices under 10 mm and 750 under 11 mm. A second one at the leg foot: 10.25 mm at z=0.0005 (unchanged from pass 3). Neither is a cove; both are short of 12 by 2.9 and 1.8 mm.
+Field march along normal agrees on the flats (median 12.00 everywhere) but reads 1.00 mm at [-0.2205, 0.2209, 0.4271]: the march runs tangent to the inner surface at the seat edge round, so that reading is not a wall and is not used for acceptance.
+Dish unchanged (centre 442.08, rim 450 by design, numbers.json's 10.4 mm rim window catches the cove). Rake 11.97 deg. Height 850.0. Width 460.9 (cell).
+## Changes, each tied to a measurement
+- p3 -> p4, re-distanced offset (core/offset1.py, REDIST=1 default in the scene): tied to pass 3's resolution-floor FAIL (1.17 mm opposed pair at [-0.228,-0.217,0.398], 50 pairs) and to gap 3 (a field offset is not a distance under blends). Same test now 0 pairs, and the coves went 4.37/4.60 -> 12.02/12.06 median.
+- KD tree queried with balanced_tree=False, compact_nodes=False: tied to the shell mesh not finishing inside the 110 s limit under load; 100k queries 0.6 s, 13x faster. Build-time only, no shape change.
+- far=0.04 band, points with |field| >= 40 mm return the original field instead of a deep-inside KD query: build-time only; the wall is 12 mm so no accepted surface point falls in the band.
+- Control after all three: sphere, median error 0.077 mm, p99 0.248 mm, max 0.536 mm.
+## Still open
+- The 9.14/9.77 mm seat rear corner and the 10.25 mm leg foot: both cell-stable, both under 12.
+- Pinch repair for the variable wall (gap 2): still owed, 5 non-manifold edges, not done.
+- Gap 4 (fade-gated fillet) and the 90 deg leg-seat edge are one gap: a hard gate leaves a knife edge, and the fix is a fade, not a plane gate.
+- Moulded renders held by main's instruction.

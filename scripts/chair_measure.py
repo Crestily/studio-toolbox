@@ -51,9 +51,15 @@ regions = {
  'back panel (z>0.6)': outer & (z > 0.60) & (z < 0.80),
  'back top edge (z>0.80)': outer & (z > 0.80),
  'all outer vertices': outer}
-def st(a): a = a[~np.isnan(a)]; return dict(n=int(len(a)), min=1000 * float(a.min()), p5=1000 * float(np.percentile(a, 5)), median=1000 * float(np.median(a)), p95=1000 * float(np.percentile(a, 95)), max=1000 * float(a.max())) if len(a) else dict(n=0)
-R['wall_mm_nearest_cavity_vertex'] = {k: st(np.where(m, dnn, np.nan)) for k, m in regions.items()}
-R['wall_mm_field_march_along_normal'] = {k: st(np.where(m, tm, np.nan)) for k, m in regions.items()}
+def st(a, X=None):
+    k = np.nonzero(~np.isnan(a))[0]
+    if not len(k): return dict(n=0)
+    v = a[k]; d = dict(n=int(len(k)), min=1000 * float(v.min()), p5=1000 * float(np.percentile(v, 5)), median=1000 * float(np.median(v)), p95=1000 * float(np.percentile(v, 95)), max=1000 * float(v.max()),
+                    n_below_10mm=int((v < 0.010).sum()), n_below_11mm=int((v < 0.011).sum()))
+    if X is not None: d['min_at'] = [round(float(c), 4) for c in X[k[int(np.argmin(v))]]]
+    return d
+R['wall_mm_nearest_cavity_vertex'] = {k: st(np.where(m, dnn, np.nan), V) for k, m in regions.items()}
+R['wall_mm_field_march_along_normal'] = {k: st(np.where(m, tm, np.nan), V) for k, m in regions.items()}
 # declared dimensions
 P = S.P; rim = V[(z > 0.40) & (z < 0.47) & (np.abs(x) > 0.12) & (np.abs(x) < 0.17) & (np.abs(y) < 0.12)]; ctr = V[(z > 0.40) & (z < 0.47) & (np.abs(x) < 0.01) & (np.abs(y) < 0.01)]
 R['measured'] = dict(max_z_mm=1000 * z.max(), seat_top_rim_z_mm=1000 * rim[:, 2].max(), seat_top_centre_z_mm=1000 * ctr[:, 2].max(), dish_mm=1000 * (rim[:, 2].max() - ctr[:, 2].max()),
