@@ -6,13 +6,15 @@ from scipy import ndimage
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path[:0] = [os.path.join(R, 'core')]
 import terrain1 as T
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mountain_params import STRATA
 import shade1
 from core12 import _cam
 from core import smoothstep
 from PIL import Image
 
 npz, OUT, W, H, SS, UP = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), float(sys.argv[6])
-d = np.load(npz); h = d['h']; cell0 = float(d['cell']); XR = tuple(d['XR']); YR = tuple(d['YR'])
+d = np.load(npz); h = d[os.environ.get('HKEY', 'h')]; cell0 = float(d['cell']); XR = tuple(d['XR']); YR = tuple(d['YR'])
 t0 = time.time()
 # resample to render resolution (cubic), then every colour rule runs at that resolution
 ny0, nx0 = h.shape
@@ -24,11 +26,11 @@ ny, nx = h.shape
 X, Y, cell = T.grid(nx, ny, XR, YR)
 SEED = 4
 # fine relief from rules: ledge-and-slope terracing on rock follows the bed hardness (hard beds stand proud)
-S = T.strata(X, Y, h, thickness=(45, 160), seed=SEED)
+S = T.strata(X, Y, h, **STRATA)
 S2 = T.strata(X, Y, h, thickness=(7, 22), dip_deg=14.0, seed=SEED + 50)
 slope = T.slope_deg(h, cell)
 rockw = smoothstep(30, 50, slope)
-h = h + rockw * ((S['hard'] - 0.5) * 3.0 * (S['t'] - 0.5))
+h = h + float(os.environ.get('LEDGE', 1.0)) * rockw * ((S['hard'] - 0.5) * 3.0 * (S['t'] - 0.5))
 nrm = T.normals(h, cell); slope = T.slope_deg(h, cell)
 
 pal = np.array([(0.40, 0.37, 0.34), (0.47, 0.41, 0.34), (0.36, 0.35, 0.35), (0.55, 0.49, 0.41),
@@ -58,7 +60,11 @@ snow = T.cover_mask(h, cell, line=float(os.environ.get('SNOWL',2000)), line_band
                     aspect_shift=300, X=X, Y=Y, wobble=140, wavelength=900, seed=3)
 snow = smoothstep(0.25, 0.75, snow)
 alb = alb * (1 - snow[..., None]) + np.array([0.90, 0.92, 0.96]) * snow[..., None]
+if os.environ.get('CLAY'):
+    alb = np.full_like(alb, 0.62)
 rough = 0.85 - 0.25 * snow
+if os.environ.get('CLAY'):
+    rough = np.full_like(rough, 0.85)
 print('fields %.0fs' % (time.time() - t0), 'snow cover mean %.3f' % snow.mean(), flush=True)
 
 V, N = T.surface_points(X, Y, h, nrm, 1e-3)
@@ -86,27 +92,8 @@ lin, hit = shade1.render(V, N, C, CAM, W, H, spacing=sp, ss=SS, rough=Rg, lights
 print('render %.0fs' % (time.time() - t0), flush=True)
 EXPO = float(os.environ.get('EXPO', 1.0))
 img = np.where(hit[..., None], shade1.tonemap(lin, EXPO, 1.0), 0.0)
-# depth along each pixel ray from the same splat pipeline at 1x
-zb, vid, _ = shade1.splat_cam(V, N, CAM, W, H, sp, 1)
-zb = zb[:H, :W]
-yy, xx = np.mgrid[0:H, 0:W]
-xu = (xx + 0.5 - W / 2) * sc / H; yu = (H / 2 - 0.5 - yy) * sc / H
-rays = fw[None, None] + xu[..., None] * rt + yu[..., None] * up
-rn = np.linalg.norm(rays, axis=2, keepdims=True); rays = rays / rn
-dist = zb * rn[..., 0] * 1000.0   # metres along ray
-hit1 = np.isfinite(zb)
-if (~hit1).any() and hit1.any():
-    ii = ndimage.distance_transform_edt(~hit1, return_distances=False, return_indices=True)
-    zb = np.where(hit1, zb, zb[ii[0], ii[1]]); hit1 = np.isfinite(zb)
-hz = np.array([0.70, 0.78, 0.90])
-# sky gradient by ray elevation
-el = np.clip(rays[..., 2] * 3.0, 0, 1)[..., None]
-sky = (1 - el) * np.array([0.80, 0.86, 0.94]) + el * np.array([0.30, 0.48, 0.80])
-img = np.where(hit[..., None], img, sky)
-dist = np.where(hit[..., None][..., 0] & hit1, dist, np.inf)
-cam_m = np.array(CAM['pos']) * 1000.0
-DEN = float(os.environ.get('HAZE', 1 / 10000.0))
-img, Tm = T.aerial_perspective(img, np.where(np.isfinite(dist), dist, 1e6), cam_m, rays, hz, density=DEN, height_falloff=1 / 2600.0)
-img = np.clip(img, 0, 1) ** (1 / float(os.environ.get('GAM', 1.0)))
-Image.fromarray((img * 255).astype(np.uint8)).save(OUT)
-print('saved', OUT, 'T range %.2f..%.2f' % (Tm[hit].min(), Tm[hit].max()), '%.0fs' % (time.time() - t0))
+# shape only: flat neutral background, no haze, no sky, no post
+BG = 0.5
+img = np.where(hit[..., None], img, BG)
+Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(OUT)
+print('saved', OUT, '%.0fs' % (time.time() - t0))

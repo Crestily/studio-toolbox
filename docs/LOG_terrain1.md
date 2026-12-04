@@ -11,3 +11,12 @@ Lessons (measured):
 - Explicit stream-power erosion pits and churns. The implicit Braun-Willett step cannot cut below the receiver.
 - Erosion invisible at 60 m cells shows as gullies, ridges and base fans at 30 m cells. The two-cell rule holds.
 - Height-field samples are 1/cos(slope) sparse on steep faces; splats leave black dashes. extra_samples fixes it.
+
+## Pass 2
+- peak(profile='exp'): the cone profile ended in a ~50 degree ramp at the foot (slope at r=1 is height*power/radius). exp profile flattens to a toe.
+- strata(folds=, group=, heavy_tail=): sinusoidal folds with amplitude several bed thicknesses, formations share hue, massive beds. One STRATA dict (scenes/mountain_params.py) feeds both erosion and colour, so ledges and bands coincide (pass 1 used two different bed sets).
+- Render is shape only: flat grey background, no sky, no haze (aerial_perspective stays in the module, unused). CLAY=1 gives uniform albedo 0.62.
+Repro: RS=0.75 KK=2.6 FA=700 K=6 KC=4 python3 scenes/mountain_build.py 1000 933 16 f4.npz (112 s here) ; env [CLAY=1 SUNI=1.7 EXPO=0.7] STEEP=54 AO=0.6 FOV=40 EXPO=0.75 CPOS=-1.2,-8.8,1.9 CTGT=0.3,0,1.8 SNOWL=1750 SHRES=4096 python3 scenes/mountain_render.py f4.npz out.png 1200 675 2 1.2
+
+## Ladder test (pass 3, open)
+Bead ladders along gully ridges and black pits in the clay are NOT noise octaves and NOT the render path: the same scene rendered from the pre-erosion field (h0, same fbm octaves, same sampling, same splats) has neither. They come from erode(). Spreading deposit with a gaussian (dep_smooth) did not remove them, so deposit is not the cause. Unresolved suspects: implicit cut pulses, pit-fill (40 local passes) re-routing, talus slump. Field has 8898 one-cell closed pits (median 0.28 m deep, 99th pct 1.6 m) in 933k cells. dep_smooth stays as a parameter (default 1.2, no visible effect).

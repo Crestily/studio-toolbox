@@ -55,12 +55,17 @@ def warp(X, Y, amp, wavelength, seed=0):
 
 
 # ---------------------------------------------------------------- shapes
-def peak(X, Y, cx, cy, height, radius, power=1.6, aspect=1.0, angle=0.0):
-    """Height above base of one summit: height * (1 - r/radius)^power, r elliptical (aspect, angle in radians)."""
+def peak(X, Y, cx, cy, height, radius, power=1.6, aspect=1.0, angle=0.0, profile='cone', k=2.6):
+    """Height above base of one summit. r is elliptical (aspect, angle in radians), normalised to radius.
+    profile='cone': height*(1-r)^power; it reaches zero height at r=1 with a slope of height*power/radius, so it ends in a
+    hard foot. profile='exp': height*(exp(-k r)-exp(-k))/(1-exp(-k)), steep at the top and flattening to a toe
+    (slope at r=1 is ~height*k*e^-k/radius), which is how mountain feet and valley floors actually meet."""
     c, s = np.cos(angle), np.sin(angle)
     u = (X - cx) * c + (Y - cy) * s; v = -(X - cx) * s + (Y - cy) * c
-    r = np.sqrt(u * u + (v * aspect) ** 2) / radius
-    return height * np.clip(1 - r, 0, 1) ** power
+    r = np.clip(np.sqrt(u * u + (v * aspect) ** 2) / radius, 0, 1)
+    if profile == 'exp':
+        return height * (np.exp(-k * r) - np.exp(-k)) / (1 - np.exp(-k))
+    return height * (1 - r) ** power
 
 
 def ridge_line(X, Y, p0, p1, h0, h1, width, power=1.4):
@@ -82,21 +87,29 @@ def blend(fields, k):
 
 # ---------------------------------------------------------------- layers
 def strata(X, Y, Z, thickness=(25.0, 90.0), dip_deg=14.0, dip_azimuth=0.6, fold_amp=140.0,
-           fold_wavelength=5000.0, seed=0, n_max=400):
-    """Bedding from a tilted, folded coordinate s = dot(p, bed normal) + fold noise; beds are the intervals
-    of s between random thicknesses. Returns dict: id (bed index), t (0..1 position inside bed), hard (0..1 per bed),
-    hue (0..1 per bed), s. Beds follow height AND tilt: outcrop lines on a face slope the way the dip does."""
+           fold_wavelength=5000.0, folds=(), group=1, heavy_tail=0.0, seed=0, n_max=400):
+    """Bedding from a tilted, folded coordinate s = dot(p, bed normal) + folds; beds are the intervals of s between random
+    thicknesses. folds: sequence of (amplitude m, wavelength m, azimuth rad) sinusoidal folds (anticline/syncline pairs
+    running across azimuth), added to s, plus the noise fold (fold_amp, fold_wavelength). Amplitude must be several bed
+    thicknesses or the outcrop reads as flat stripes. group: beds per formation (hue is shared inside a formation, 70%).
+    heavy_tail 0..1 stretches some beds to massive layers. Returns dict: id, t (0..1 in bed), hard (0..1 per bed),
+    hue (0..1 per bed), s. Beds follow height AND tilt AND fold."""
     d = np.radians(dip_deg)
     n = np.array([np.sin(d) * np.cos(dip_azimuth), np.sin(d) * np.sin(dip_azimuth), np.cos(d)])
     s = X * n[0] + Y * n[1] + Z * n[2]
     s = s + (fbm2(X, Y, fold_wavelength, 3, seed=seed + 5) - 0.5) * 2 * fold_amp
+    for amp, wl, az in folds:
+        s = s + amp * np.sin(2 * np.pi * (X * np.cos(az) + Y * np.sin(az)) / wl + 1.7 * np.sin(az))
     rng = np.random.default_rng(seed)
     th = rng.uniform(thickness[0], thickness[1], n_max)
+    if heavy_tail:
+        th = th * np.where(rng.random(n_max) < 0.15, 1 + 3 * heavy_tail, 1.0)
     edges = np.concatenate([[0.0], np.cumsum(th)])
     edges = edges - edges[n_max // 2] + 0.5 * (s.min() + s.max())     # centre the stack on the data
     idx = np.clip(np.searchsorted(edges, s, side='right') - 1, 0, n_max - 1)
     t = (s - edges[idx]) / (edges[idx + 1] - edges[idx])
-    hard = rng.random(n_max); hue = rng.random(n_max)
+    hard = rng.random(n_max)
+    hue = 0.7 * rng.random(n_max // group + 1)[np.arange(n_max) // group] + 0.3 * rng.random(n_max)
     return dict(id=idx, t=np.clip(t, 0, 1), hard=hard[idx], hue=hue[idx], s=s)
 
 
@@ -185,7 +198,7 @@ def flow_area(h, cell):
 
 # ---------------------------------------------------------------- erosion
 def erode(h, cell, iters=20, K=0.35, m=0.5, erod=None, Kc=2.5, mc=0.9, kd=0.5, talus_deg=(34.0, 62.0),
-          hard=None, diffuse=0.004, fill_passes=40, uplift=None, callback=None, max_cut=0.45, dep_max=3.0):
+          hard=None, diffuse=0.004, fill_passes=40, uplift=None, callback=None, max_cut=0.45, dep_max=3.0, dep_smooth=1.2):
     """Hydraulic erosion. Per iteration: route D8 flow on a pit-filled copy; cut each cell by
     K*erod*A^m*slope (A = upstream cells, so channels deepen and widen downhill), clamped to max_cut of the drop
     to its receiver; carry the sediment downstream and drop it where transport capacity K*Kc*A^mc*slope (Kc = capacity per unit detachment, so it exceeds local cutting on steep ground and drops below the load only where slope falls) falls below
@@ -229,6 +242,8 @@ def erode(h, cell, iters=20, K=0.35, m=0.5, erod=None, Kc=2.5, mc=0.9, kd=0.5, t
             if r != i:
                 Q[r] += q
         e = e.reshape(h.shape); dep = np.array(dep).reshape(h.shape)
+        if dep_smooth > 0:
+            dep = ndimage.gaussian_filter(dep, dep_smooth)    # deposit spread over neighbours: per-cell deposit makes a bead every 2-3 cells along a channel
         h = h - e + dep
         tot_e += e; tot_d += dep
         if uplift is not None:
