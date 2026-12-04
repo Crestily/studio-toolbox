@@ -1437,3 +1437,13 @@ Applies to any cage, truss, railing, grating or open frame.
 `MASSING=1 python3 scripts/mesh_scene.py scenes/bldg1.py out three4,front,side` renders the scene with the envelope
 stripped: facade() draws the bare mass and returns, while diagrids, trays, bridges, slabs and crowns stay. Use it to
 judge massing and structural relations without fins hiding them.
+
+## score1 v1.2 (12:46): handoff fixes + fixed reference masks
+Scorer id now "score1 v1.2 #b2dc9890". Panels and score.json carry the input file, how the split was made and the pixel
+boxes of both halves. Pair mode splits exactly at a detected glue gutter. Composites passed to --ref/--ours are refused.
+Photo references get a FIXED subject mask (scripts/make_mask.py, --ref-mask): a border-palette mask drifted 16%->43%->27%
+coverage on the tree photo from 1%-margin changes, so tree scores before v1.2 were partly an accident of the crop.
+WHAT COUNTS AS A REAL DELTA: a score change is real only if it (1) is measured with the same scorer id, (2) uses the same
+reference mask and the same crop boxes, and (3) survives a small mask and crop change (re-score with --margin 0.0 and
+0.01 and with the mask boundary moved; if the delta flips sign or shrinks under 1 point it is noise). A delta that only
+survives a scorer-id change is not a delta.
