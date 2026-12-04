@@ -430,3 +430,12 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - New numbers, got / want, mm: chin 69/68, jaw 126/126, cheek 183/182, temple 168/168, depth 189/192,
   height 261/262. Every one inside 3 mm.
 - Jaw facet bevel widened to 8 mm so the jaw edge is a soft plane, not a crease. Cheekbone mass added.
+
+## 06:43 render: the band blotches were the normal smoothing, not the form
+- The mottled face came from the toon normal field being smoothed over only ~8 mm, so the band edges
+  wandered with the mesh. SMOOTH=12 (sigma ~20 mm) gives clean cel bands. RELAX=8 keeps the surface smooth.
+- Eye moved back to x=-0.091 so the ball sits inside the socket instead of proud of it; upper lid fold added.
+- Hair got 10 mm more depth at z=0.15-0.20 for volume behind the skull.
+- Render command that works:
+  LIGHT=-0.55,-0.45,0.75 STAGE=head TOON=1 UP=2 SS=2 RELAX=8 SMOOTH=12 \
+    python3 scripts/mesh_scene.py scenes/cube_head.py /downloads/_cb_head front,three4,side

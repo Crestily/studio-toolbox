@@ -213,14 +213,32 @@
       "amount": 0.008,
       "power": 2.4,
       "rim": 0.014
+    },
+    {
+      "note": "upper lid: a fold over the top of the eye opening, both sides",
+      "kind": "add",
+      "at": [
+        -0.094,
+        0.052,
+        0.15
+      ],
+      "size": [
+        0.03,
+        0.007
+      ],
+      "axis": "x",
+      "amount": 0.005,
+      "power": 2.2,
+      "rim": 0.01,
+      "mirror": true
     }
   ],
   "eyes": {
-    "x": -0.083,
+    "x": -0.091,
     "y": 0.052,
     "z": 0.13,
     "radii": [
-      0.009,
+      0.006,
       0.03,
       0.021
     ]
