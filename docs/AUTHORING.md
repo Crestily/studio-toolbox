@@ -68,6 +68,8 @@ Axis convention (verified with `section_axes`): B = the part of `up` perpendicul
 
 Parts are `sweep_field`s. `fuse(fields, k, h)` unions them with a rounded fillet (smooth min, radius about k). `fuse` only unions: concave things use `carve`.
 
+Shallow joins (measured, same test, parts C and D): both operators leave a uniform-height ridge along the OUTER crease for the full length of the contact (round's is ~0.30k high, smin's ~k/4 at equal k; at matched crease round's is lower). The ridge is as long as the contact line L_c: 2r/sin(a/2) for two r cylinders crossing at angle a, so a shallow limb join carries a long ridge. And no fillet rounds a long contact: the residual crease falls roughly with k/L_c but also with the angle - keeping it under ~15 deg needs k >= L_c/7 down to 45 deg crossings, and at 30-20 deg even k = L_c/7 leaves 20-30 deg. Set k from the contact length, not from the part radius: estimate L_c = 2r/sin(a/2) (longer when the child axis runs deep inside the parent), and if the needed k would distort the part, expect a visible crease and say so.
+
 ## 2. Recipes (numbers are starting points; all run in `scenes/authoring_recipes.py`)
 
 All sizes in metres, for a member about 0.5 to 1 m long. Scale with the subject.

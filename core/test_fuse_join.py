@@ -18,6 +18,14 @@ Two comparisons, on two different axes:
   B. matched crease: sweep k for each operator, pick the k that lands each on the SAME residual
      concave angle, and measure the volume and lift at that k (the volume is measured at the
      matched k, never interpolated). This is the fair axis: same job, compare cost.
+  C. shallow crossings (20, 30, 45 degrees, plus 90 for reference): round's apex sticks out ~0.30k
+     from both original surfaces; at a right angle that is a compact, harmless corner bump, but at
+     a shallow crossing the outer crease runs the length of the join, and an apex that stays high
+     along that length is a RIDGE down the limb. Matched crease per angle; report the apex height
+     above the original surfaces as a PROFILE along the join (a single max cannot show a ridge).
+     Cylinder length grows at shallow angles so the caps stay clear of the overlap; analytic union
+     volume is 2*pi*r^2*L - 16*r^3/(3*sin(alpha)) (Steinmetz generalised; cross-checked by Monte
+     Carlo in the test).
 
 Formulas under test (both in core41): smin is the polynomial smooth min (lifts both surfaces by up
 to k/4 where they meet); _runion is iq's opUnionRound, a tangent-arc fillet of radius k that adds
@@ -29,20 +37,26 @@ import bool1 as B
 r, L, h = 0.05, 0.4, 0.002
 
 
-def cyl(axis):
-    """Exact capped-cylinder SDF: radius r, length L, centred at the origin, along `axis`."""
+def cyl(axis, L=L, offset=(0.0, 0.0, 0.0)):
+    """Exact capped-cylinder SDF: radius r, length L, centred at `offset`, along `axis`."""
     ax = np.asarray(axis, float)
+    off = np.asarray(offset, float)
 
     def f(P):
-        P = np.asarray(P, float)
+        P = np.asarray(P, float) - off
         u = P @ ax                       # along-axis
         w = P - np.outer(u, ax)          # across
         dr = np.linalg.norm(w, axis=1) - r
         dz = np.abs(u) - L / 2
         return np.minimum(np.maximum(dr, dz), 0.0) + np.hypot(np.maximum(dr, 0), np.maximum(dz, 0))
 
-    f.bmin = np.minimum(-np.abs(ax) * L / 2, -np.abs(ax) * 0 - r)
-    f.bmax = np.maximum(np.abs(ax) * L / 2, np.abs(ax) * 0 + r)
+    # exact bbox of a capped cylinder: |a_i|*L/2 for the segment, r*sqrt(1-a_i^2) for the disc radius
+    # around it (plain |a|*L/2 vs r clips the caps of any non grid-aligned axis)
+    ext = np.abs(ax) * L / 2 + r * np.sqrt(1.0 - np.minimum(ax * ax, 1.0))
+    f.bmin = off - ext
+    f.bmax = off + ext
+    f.axis = ax
+    f.offset = off
     return f
 
 
@@ -154,3 +168,144 @@ for target in (16.0, 11.0, 8.0):
         m = measure(*meshed(op, kk))
         row(f"{op} k={kk:.4f} (ang {m['conc']:.1f})", m)
     print()
+
+# ---------------------------------------------------------------- part C: shallow crossings
+print()
+print("C. shallow crossings: matched crease per angle, apex height PROFILED along the join")
+SWEEP_C = (0.008, 0.011, 0.014, 0.017, 0.020, 0.023, 0.027, 0.032)
+rng = np.random.default_rng(3)
+
+for alpha_deg in (90.0, 45.0, 30.0, 20.0):
+    alpha = np.radians(alpha_deg)
+    a2 = np.array([np.cos(alpha), 0.0, np.sin(alpha)])
+    La = max(0.4, 2 * (r / np.sin(alpha / 2) + 0.1))
+    ca, cb = cyl((1, 0, 0), La), cyl(a2, La)
+    v_int = 16 * r ** 3 / (3 * np.sin(alpha))
+    v_an = 2 * np.pi * r ** 2 * La - v_int
+
+    # Monte Carlo cross-check of the generalised Steinmetz intersection volume
+    P = rng.random((2_000_000, 3)) * (ca.bmax - ca.bmin) + ca.bmin
+    mc = float(((ca(P) < 0) & (cb(P) < 0)).mean() * np.prod(ca.bmax - ca.bmin))
+    assert abs(mc - v_int) / v_int < 0.02, f"alpha={alpha_deg:g}: MC intersection {mc:.6e} vs formula {v_int:.6e}"
+
+    b = a2 + np.array([1.0, 0.0, 0.0]); b /= np.linalg.norm(b)   # join direction (axis bisector)
+    s_max = r / np.sin(alpha / 2)
+
+    def junction_mask(em):
+        return ((np.linalg.norm(em - np.outer(em @ np.array([1., 0, 0]), [1., 0, 0]), axis=1) < r + 0.03)
+                & (np.linalg.norm(em - np.outer(em @ a2, a2), axis=1) < r + 0.03))
+
+    def measure_c(V, F):
+        vol = float(np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
+        out = np.minimum(ca(V), cb(V))
+        conc = dihedral_sharpest_concave(V, F, em_mask=junction_mask)
+        return dict(vol=vol, dvol=(vol - v_an) / v_an * 100, maxout=float(out.max()), conc=conc), out
+
+    def meshed_c(op, kk):
+        V, F = C.fuse([ca, cb], k=kk, h=h, op=op)
+        return B.weld((V, F), 0.15 * h)
+
+    m_min, _ = measure_c(*meshed_c('smin', 0.0))
+    assert abs(m_min['dvol']) < 2, f"alpha={alpha_deg:g}: plain union off by {abs(m_min['dvol']):.2f}%"
+
+    curves_c = {}
+    for op in ('smin', 'round'):
+        curves_c[op] = [(kk, measure_c(*meshed_c(op, kk))[0]['conc']) for kk in SWEEP_C]
+
+    # pick the target angle closest to 10 deg that BOTH operators bracket in their sweep
+    def k_for(op, target):
+        pts = sorted(curves_c[op])
+        for (k1, a1), (k2_, a2_) in zip(pts, pts[1:]):
+            if (a1 - target) * (a2_ - target) <= 0 and a1 != a2_:
+                return k1 + (k2_ - k1) * (a1 - target) / (a1 - a2_)
+        return None
+    target = next((t for t in (10, 12, 14, 16, 18, 20, 8, 6) if k_for('smin', t) and k_for('round', t)), None)
+
+    print(f"alpha={alpha_deg:g}  L={La:.2f}  analytic union {v_an:.6e}  (MC intersection check OK)  "
+          f"plain union {m_min['dvol']:+.2f}% vs analytic, crease {m_min['conc']:.1f} deg")
+    for op in ('smin', 'round'):
+        print(f"   {op} angle(k): " + "  ".join(f"{kk:g}->{a:.1f}" for kk, a in curves_c[op]))
+    if target is None:
+        print("   no common matched angle inside the sweeps, skipped"); continue
+
+    edges = np.linspace(-s_max, s_max, 13)
+    for op in ('smin', 'round'):
+        kk = k_for(op, target)
+        V, F = meshed_c(op, kk)
+        m, out = measure_c(V, F)
+        s = V @ b
+        jun = (np.linalg.norm(V - np.outer(V @ np.array([1., 0, 0]), [1., 0, 0]), axis=1) < r + 0.03) \
+              & (np.linalg.norm(V - np.outer(V @ a2, a2), axis=1) < r + 0.03)
+        prof = []
+        for lo, hi in zip(edges, edges[1:]):
+            sel = jun & (s >= lo) & (s < hi)
+            prof.append(float(out[sel].max()) * 1e3 if sel.any() else float('nan'))
+        print(f"   {op} k={kk:.4f} (ang {m['conc']:.1f}, target {target:g})  dvol {m['dvol']:+.2f}%  "
+              f"maxout {m['maxout']:.3e}")
+        print(f"      apex profile (mm, max outward per 1/12 of the join, s from {-s_max:.3f} to {s_max:.3f}): "
+              + " ".join(f"{v:.2f}" for v in prof))
+    print()
+
+# ---------------------------------------------------------------- part D: contact length vs radius
+print()
+print("D. crease vs (contact length / fillet radius): angle and penetration varied independently")
+print("   (skinning-agent hypothesis via main: the collapse tracks the ratio, not the angle.")
+print("    Contact length L_c measured per config from the plain-min mesh: extent along the join")
+print("    of vertices lying on BOTH surfaces. Penetration = perpendicular offset d of the two")
+print("    axes: d=0 full crossing, d->r grazing. Ground truth per config: Monte Carlo union volume.)")
+AX1 = np.array([1.0, 0.0, 0.0])
+for alpha_deg in (90.0, 45.0, 30.0, 20.0):
+    alpha = np.radians(alpha_deg)
+    a2 = np.array([np.cos(alpha), 0.0, np.sin(alpha)])
+    b = a2 + AX1; b /= np.linalg.norm(b)
+    La = max(0.4, 2 * (r / np.sin(alpha / 2) + 0.1))
+    for d in (0.0, 0.025, 0.04):
+        off = np.array([0.0, d, 0.0])
+        ca, cb = cyl(AX1, La), cyl(a2, La, offset=off)
+        bmin = np.minimum(ca.bmin, cb.bmin); bmax = np.maximum(ca.bmax, cb.bmax)
+        bvol = float(np.prod(bmax - bmin))
+        P = rng.random((2_000_000, 3)) * (bmax - bmin) + bmin
+        v_mc = float(((ca(P) < 0) | (cb(P) < 0)).mean() * bvol)
+
+        def dist_axes(Pv):
+            Q = Pv - off
+            return (np.linalg.norm(Pv - np.outer(Pv @ AX1, AX1), axis=1),
+                    np.linalg.norm(Q - np.outer(Q @ a2, a2), axis=1))
+
+        def junction_mask(em):
+            d1, d2 = dist_axes(em)
+            return (d1 < r + 0.03) & (d2 < r + 0.03)
+
+        def meshed_d(op, kk):
+            V, F = C.fuse([ca, cb], k=kk, h=h, op=op)
+            return B.weld((V, F), 0.15 * h)
+
+        V0, F0 = meshed_d('smin', 0.0)
+        v0 = float(np.einsum('ij,ij->i', V0[F0[:, 0]], np.cross(V0[F0[:, 1]], V0[F0[:, 2]])).sum() / 6.0)
+        assert abs(v0 - v_mc) / v_mc < 0.02, f"a={alpha_deg:g} d={d}: plain {v0:.6e} vs MC {v_mc:.6e}"
+        crease = (np.abs(ca(V0)) < 3 * h) & (np.abs(cb(V0)) < 3 * h)
+        s = V0 @ b
+        L_c = float(np.percentile(s[crease], 99) - np.percentile(s[crease], 1))
+        conc0 = dihedral_sharpest_concave(V0, F0, em_mask=junction_mask)
+        print(f"alpha={alpha_deg:g} d={d:g}  L_c={L_c:.3f}  plain: {(v0 - v_mc) / v_mc * 100:+.2f}% vs MC, crease {conc0:.1f} deg")
+        s_lim = float(np.percentile(s[crease], 99))
+        edges = np.linspace(-s_lim, s_lim, 13)
+        for op in ('smin', 'round'):
+            for kk in (0.01, 0.02, 0.04):
+                V, F = meshed_d(op, kk)
+                vol = float(np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
+                out = np.minimum(ca(V), cb(V))
+                conc = dihedral_sharpest_concave(V, F, em_mask=junction_mask)
+                line = (f"   {op:<6} k={kk:<5g} L_c/k={L_c / kk:5.1f}  crease {conc:6.1f} deg  "
+                        f"maxout {out.max():.3e}  dvol {(vol - v_mc) / v_mc * 100:+.2f}%")
+                if kk == 0.02:      # apex profile along the join at the middle radius
+                    d1, d2 = dist_axes(V)
+                    jun = (d1 < r + 0.03) & (d2 < r + 0.03)
+                    sv = V @ b
+                    prof = []
+                    for lo, hi in zip(edges, edges[1:]):
+                        sel = jun & (sv >= lo) & (sv < hi)
+                        prof.append(float(out[sel].max()) * 1e3 if sel.any() else float('nan'))
+                    line += "\n      apex profile (mm along join): " + " ".join(f"{v:.2f}" for v in prof)
+                print(line)
+        print()

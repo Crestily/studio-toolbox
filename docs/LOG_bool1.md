@@ -187,3 +187,37 @@ at the 8-degree match), round keeps a tight bump at the crease (8.3%). A broad l
 a limb read inflated along its length; a tight bump at a joint is invisible. So the skinning
 agent's direction (fillet better) is right, and its factor (4x) was too big: about 1.3x to 1.8x on
 volume at matched crease in this case. smin remains the fuse default until main rules.
+
+### Shallow crossings and the contact-length/radius hypothesis (main's two questions, same day)
+test_fuse_join.py part C: matched crease at 90/45/30/20 deg with the apex height PROFILED along the
+join. Part D: angle (90/45/30/20) and penetration (axis offset d = 0, 0.025, 0.04 on r=0.05) varied
+independently; contact length L_c measured per config from the plain-min mesh (extent along the
+join of vertices on both surfaces); ground truth per config: Monte Carlo union volume (the analytic
+Steinmetz formula does not cover offset axes; the generalised 16r^3/(3 sin a) was MC-verified for
+d=0 and is used in part C's gates).
+
+Found while building it: cyl()'s bounding box was wrong for any non grid-aligned axis (it clipped
+the rotated cylinder's caps: |a|*L/2 vs r is not the cylinder's extent; the exact box is
+|a_i|*L/2 + r*sqrt(1-a_i^2)). Grid-aligned rigs (everything before part C) were unaffected.
+
+Results:
+1. Apex profile: FLAT along the join at every angle, both operators. The bump was never local: the
+   apex runs the full length of the outer crease at uniform height (round ~5.86 mm and smin ~5.00
+   mm at k=0.02, over the whole join, from end to end). What changes with the crossing angle is
+   the LENGTH of the ridge (L_c: 0.144 at 90 deg, 0.267 at 45, 0.396 at 30, 0.590 at 20), not its
+   height. On a limb the ridge is exactly as long as the contact. At MATCHED crease round's ridge
+   is the lower one (4.46 vs 5.44 mm at the 90 deg match).
+2. The ratio hypothesis is NOT confirmed as stated. Crease does not collapse at a fixed L_c/k:
+   at L_c/k about 13-14 the residual is 17.9 deg (90 deg crossing), 25-26 (45), 30.5 (20); at
+   L_c/k about 7 it is 10.7 (90), 13.2 (45), ~21 (30 extrapolated), ~31 (20). Both the angle and
+   the ratio matter. Penetration moves the plain crease itself (at 45 deg: 118 deg at d=0, 152 at
+   d=0.025), so part of what looks like a ratio effect is the geometry changing. Rough rule from
+   the table: keeping the crease under ~15 deg needs k >= L_c/7 down to 45 deg crossings; at 30
+   and 20 deg even k = L_c/7 leaves 20-30 deg, and matched 10 deg is unreachable for k <= 0.64r.
+3. The horse does not sit on the rig's curve. Skinning's femur-trunk: fillet radius 0.095, contact
+   0.47 (L_c/k = 4.9), crease 48.1 deg. Nowhere in the rig does L_c/k ~ 5 give a crease over ~13
+   deg (at 45 deg, ratio 6.7 gives 13.2; at 90, ratio 3.6 gives 5.6). To get 48 deg the rig needs
+   L_c/k ~ 29 (20 deg, k=0.02). If the femur r is about 0.1 m its contact is like the 45 deg rig,
+   and a true 0.095 fillet there would leave ~7-9 deg, not 48. So either the fillet at that join is
+   not acting at its stated radius (k not applied, or a different parameterisation), or the local
+   crossing on the curved trunk is far shallower than the global bone angle. Open, with skinning.
