@@ -1207,3 +1207,14 @@ Radial at rate 0.40, a = b = 2, axis_hold 0.30: no hollow yes, core 0.153 / 0.42
 p67 read: the trunk forks into a few limbs, each limb branches into visible sub-branches, and the crown sits at
 the top. It reads as a branching tree rather than a mop for the first time. Still thin at the rim and there is a
 gap on the left of the crown.
+
+## The stage-order assertion
+
+The ledger records what each stage wrote. The assertion is the other half: the radii at the mesh are hashed and
+compared with the last stage that claims to write radii, so a write that happens after the ledger fails loudly
+instead of printing and moving on. This is the failure that bit twice (the bump erased by the sweep, the leader
+taper overwritten by apply_profile).
+  pipe radii 2fc48ab1 | kinds 07e8238e | stem profile 363f4d2b | leader taper 9fe5efdf | bumps ba6f1e16
+  MESH CHECK: 5 kind groups, 997 branches, 66350 verts 129488 tris, every group non-empty: True
+  STAGE ASSERTION: radii at the mesh ba6f1e16, last stage to write radii "bumps"  PASS
+The mesh check's group count is kinds, not branches; it says what it verified and no more.

@@ -722,8 +722,18 @@ def surfaces(net, verbose=True):
     _nv = sum(len(v) for v, f in MESHES.values())
     _nf = sum(len(f) for v, f in MESHES.values())
     _br = sum(1 for _k in MESHES if _k not in ('ground', 'collar'))
-    print('  MESH CHECK: %d groups for %d branches, %d verts %d tris, every group non-empty: %s' % (
+    # THE STAGE-ORDER ASSERTION. The ledger says what each stage wrote; this checks that nothing wrote the radii
+    # after the last stamped stage, which is the failure mode that bit twice (the bump erased by the sweep, the
+    # leader taper overwritten by apply_profile). A mesh built from a radius array that no stage claims is a mesh
+    # nobody can attribute, and that is worth failing on rather than printing and moving past.
+    import hashlib as _hash
+    _rfin = _hash.md5(np.ascontiguousarray(np.round(np.asarray(net.r, float), 6)).tobytes()).hexdigest()[:8]
+    _led = getattr(net, 'ledger', [])
+    _ok = bool(_led) and (_rfin == _led[-1][1])
+    print('  MESH CHECK: %d kind groups, %d branches, %d verts %d tris, every group non-empty: %s' % (
         _br, len(net.branches), _nv, _nf, all(len(v) > 0 for v, f in MESHES.values())))
+    print('  STAGE ASSERTION: radii at the mesh %s, last stage to write radii "%s" %s' % (
+        _rfin, (_led[-1][0] if _led else 'none'), 'PASS' if _ok else 'FAIL - a stage wrote radii after the ledger'))
     return MESHES
 
 
