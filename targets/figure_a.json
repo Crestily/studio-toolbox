@@ -1,0 +1,6 @@
+{
+  "name": "figure_a",
+  "note": "proportion sheet. 6.5 heads tall, shoulders 2.0 head widths, crotch at 48.5% of height, waist 1.07 heads, hip 1.69 heads.",
+  "view": {"dist": 4.4, "fov": 26.0, "tz": 0.84},
+  "expect": {"heads": 6.5, "legs_pct": 48.5, "shoulder": 2.0, "waist": 1.07, "hip": 1.69, "chin": 0.7}
+}

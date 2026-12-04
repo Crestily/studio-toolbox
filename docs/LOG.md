@@ -384,3 +384,6 @@ Still wrong: the head is wide and potato-shaped in silhouette, the face's centre
 
 ## 06:14 hair mass taller
 Hair: 90 fat clumps standing up over the crown plus 34 long spikes (was 46 flat clumps), base cap thinner. The silhouette is a spiky crown now, but the back of the head below the band is still bare and the profile is shallow. Renders _n53.
+
+## 06:21 step 1: target sheet and measure tool
+`targets/figure_a.json` holds the proportion sheet (6.5 heads, shoulders 2.0 head widths, crotch 48.5% of height, waist 1.07, hip 1.69). `scripts/measure_figure.py` reads a render's silhouette, converts landmark heights to rows from the camera numbers, measures the width at each landmark, compares to the sheet, prints the errors and writes an overlay image. The rig was relaid to the sheet: heads 6.5 (exact), crotch 48.5% (exact), shoulder 2.01 head widths (target 2.0). Waist and hip cannot be read from the front silhouette while the arms hang against the body; they need measuring from the part meshes, which is step 2's first job.

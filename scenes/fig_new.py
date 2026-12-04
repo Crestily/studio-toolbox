@@ -128,8 +128,11 @@ def pantleg_loft(sy):
 def jacket(P): return shell_offset(torso(P), P, JK_OFF, _region(P, lo=L['hip'][2] + 0.05, hi=L['neck'][2] - 0.02), rim=0.0, rim_h=0.0)
 def collar(P): return shell_offset(torso(P), P, JK_OFF + 0.006, _region(P, lo=L['neck'][2] - 0.05, hi=L['neck'][2] + 0.02), rim=0.0, rim_h=0.0)
 _BROWZ = chin_z + float(RIG['face']['brow_z']) * H
-def hair_shell(P):                      # the hair mass: a shell over the skull, cut at the brow
-    return shell_offset(rig_head_loft(P, RIG, power=2.8), P, 0.011, _region(P, lo=_BROWZ + 0.062), rim=0.0, rim_h=0.0)
+_NAPE = 1.7                              # how far the hairline drops toward the back of the head
+def hairline(P):                        # the hair's lower edge: at the brow in front, at the nape behind
+    return _BROWZ + 0.062 - _NAPE * np.maximum(0.0, hc[0] - P[:, 0])
+def hair_shell(P):                      # the hair mass: a shell over the skull, cut at its hairline
+    return shell_offset(rig_head_loft(P, RIG, power=2.8), P, 0.011, np.maximum(-1.0, hairline(P) - P[:, 2]), rim=0.0, rim_h=0.0)
 def band(P):                            # headband: a slab over the hair shell at the brow
     return np.maximum(np.abs(rig_head(P, RIG) - 0.010) - 0.005, np.abs(P[:, 2] - (_BROWZ + 0.040)) - 0.013)
 def plate(P):                           # the metal plate at the front of the band
