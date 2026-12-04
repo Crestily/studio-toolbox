@@ -59,7 +59,7 @@ def _head(h, ears=True):
     hw[-2:] *= (0.8, 0.45); hd[-2:] *= (0.9, 0.6)
     add(mass1.column(zz, hw, hd, yc), 0.030)                                              # neck + shoulders
     carve = []; post = []
-    carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0195 + o['eye_z'][s]), (0.0135, 0.013, 0.0046), (0, 0, s * 6)), 0.003))   # eye slot
+    carve += sym(lambda s: (E((eye_center(s)[0], -0.092, 0.0195 + o['eye_z'][s]), (0.0195, 0.010, 0.0065), (0, 0, s * 6)), 0.002))   # eye slot: slit, floor at y=-0.082 (2 mm behind the cornea apex at -0.084)
     carve += sym(lambda s: (E((nx + s * 0.0085, -0.1085, -0.0345), (0.0045, 0.0065, 0.004)), 0.002))     # nostrils
     carve += sym(lambda s: (E((nx + s * 0.0235, -0.092, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.002))  # alar groove
     carve.append((E((mx, -0.092, -0.0565), (0.019, 0.0075, 0.0024), (0, mr, 0)), 0.0015))                # mouth slit
