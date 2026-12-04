@@ -478,6 +478,40 @@ def _superellipse_outlines(n, m=128):
     return np.stack([np.sign(c) * np.abs(c) ** e, np.sign(sn) * np.abs(sn) ** e], -1)
 
 
+SWEEP_OUTLINE_DS = float(_os.environ.get('SWEEP_OUTLINE_DS', 0.0))   # metres of ARC LENGTH between outline points, at most half the extraction cell. 0 = off (keep the outline as given) until the fast path lands
+
+
+def _resample_closed(A, spacing):
+    """Resample closed outlines (n, m, 2) by ARC LENGTH at `spacing` (same units as A), all rows to a common point count.
+
+    THE RULE, for every outline in this module: an outline is sampled by arc length at a declared spacing, fine enough
+    for its own fastest feature, never by a fixed angular count and never by "whatever the caller handed in".
+    Correspondence between sections is then by ARC-LENGTH FRACTION: point i of one ring is the same fraction of the
+    perimeter on the next, whatever their angular positions. A fixed angular count is a resolution in the wrong units:
+    96 points put a 24 degree bump on 6.4 vertices and gave one ring's points 1.6 mm to 11.8 mm of spacing, coarser than
+    the 6 mm cell it fed, which broke the field's zero set into open edges and crossings.
+    """
+    A = np.asarray(A, float)
+    n, m, _ = A.shape
+    if spacing <= 0:        # declared spacing off: keep the outline exactly as the caller gave it
+        return A
+    nxt = np.roll(A, -1, axis=1)
+    cum = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(nxt - A, axis=-1), axis=1)], 1)
+    per = cum[:, -1]
+    m2 = int(max(8, np.ceil(per.max() / max(spacing, 1e-9)))) if per.max() > 0 else m
+    if not (m * 0.9 <= m2 <= m * 1.1):      # resample only when the declared spacing differs from the input's own
+        out = np.empty((n, m2, 2))
+        for i in range(n):
+            if per[i] <= 0:
+                out[i] = A[i, 0]; continue
+            s_ = np.arange(m2) / m2 * per[i]
+            j = np.clip(np.searchsorted(cum[i], s_, side='right') - 1, 0, m - 1)
+            fr = (s_ - cum[i, j]) / np.maximum(cum[i, j + 1] - cum[i, j], 1e-18)
+            out[i] = A[i, j] * (1 - fr)[:, None] + A[i, np.minimum(j + 1, m - 1)] * fr[:, None]
+        return out
+    return A
+
+
 def _poly_sdf_var(x, y, A, chunk=20000):
     """Like _poly_sdf, but every point has its own closed polygon A[i] (n, m, 2): the outline changes along the sweep."""
     out = np.empty(len(x)); b_ = np.roll(A, -1, axis=1); E = b_ - A; EL2 = np.maximum((E * E).sum(-1), 1e-18)
@@ -519,6 +553,11 @@ def _interp_keys(keys, u):
     else: O = PchipInterpolator(us, outs.reshape(len(us), -1), axis=0)(uc).reshape((len(u),) + outs.shape[1:])
     f = lambda v: None if v is None else (np.full(len(u), v[0]) if len(us) == 1 else PchipInterpolator(us, v)(uc))
     return O, f(ws), f(hs)
+
+
+def _ol_spacing(w, h):
+    """Outline spacing in UNIT section space: the declared metres divided by the largest section, so every section is at least as fine."""
+    return SWEEP_OUTLINE_DS / max(float(np.max(w)), float(np.max(h)), 1e-9)
 
 
 def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True, cap_len=None):
@@ -575,16 +614,17 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     w, h, n, dx, dy = _sect(section, u)
     SHT = None
     if callable(shape):     # shape(u) -> (len(u), m, 2): the caller owns the blending between sections (phase-aware modes, anything)
-        SHT = np.asarray(shape(u), float); KEYS = 'callable'
+        SHT = _resample_closed(np.asarray(shape(u), float), _ol_spacing(w, h)); KEYS = 'callable'
         if SHT.ndim != 3 or SHT.shape[0] != len(u) or SHT.shape[2] != 2: raise ValueError('shape(u) must return (len(u), m, 2), got %s for %d path samples' % (SHT.shape, len(u)))
     else:
         KEYS = _parse_shape_keys(shape)
         _announce()
         if shape is None and SWEEP_METRIC_VERSION >= 2:    # the superellipse default measured exactly: densely sampled outline per path sample, same distance code as shape=
-            SHT = _superellipse_outlines(n); KEYS = 'superellipse'
+            SHT = _resample_closed(_superellipse_outlines(n, 256), _ol_spacing(w, h)); KEYS = 'superellipse'
         if KEYS is None and shape is not None:   # a plain (m,2) outline = one key: same exact-metric distance as keys (the old unit-space * min(w,h) form had |grad| != 1 when w != h)
-            o_ = np.asarray(shape, float); KEYS = (np.array([0.0]), o_[None], None, None)
+            o_ = _resample_closed(np.asarray(shape, float)[None], _ol_spacing(w, h))[0]; KEYS = (np.array([0.0]), o_[None], None, None)
     if isinstance(KEYS, tuple) and SHT is None:
+        KEYS = (KEYS[0], _resample_closed(KEYS[1], _ol_spacing(w, h)), KEYS[2], KEYS[3])   # keys: resample each key's outline by arc length first
         SHT, kw_, kh_ = _interp_keys(KEYS, u)
         if kw_ is not None: w, h = kw_, kh_
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
@@ -700,7 +740,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         return d, i / max(n_all - 1, 1), ph
     f.eval = evaluate                       # distance, u and phi from one lookup
     f.length = float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))
-    m = float(np.max(np.maximum(w, h) * 1.0 + np.hypot(np.abs(dx), np.abs(dy))))
+    if SHT is not None:    # the box must cover the OUTLINE's reach, not max(w, h): a bump of 2.1x the section half-extent left the real surface outside the box
+        m = float(np.max(np.maximum(np.abs(SHT[..., 0]).max(1) * w + np.abs(dx), np.abs(SHT[..., 1]).max(1) * h + np.abs(dy))))
+    else:
+        m = float(np.max(np.maximum(w, h) + np.hypot(np.abs(dx), np.abs(dy))))
     f.bmin = P.min(0) - m; f.bmax = P.max(0) + m
     return f
 

@@ -2290,3 +2290,222 @@ coarse" and "the feature is smaller than a pixel" look identical in a crop and o
 **Validity after both fixes, per piece:** envelope 240 000 triangles, min area 1.58e-02, zero-area 0, exact duplicates 0, near duplicates 0. Roof deck 400 triangles, min area 0.238. Parapet 3200, min area 4.92e-02. Plinth 3200, min area 0.163. Each terrace plate 3200, min area 5.01e-02 to 6.85e-02. Each floor band 3200, min area 1.04e-02 to 2.04e-02. Nothing in the model has two triangles in one place any more.
 
 **The check itself** (standalone, one build): zero-area triangles; exact duplicates by sorted vertex key; near duplicates by triangle centroid within 2 mm in a 5 cm cell hash; and `rail1.loop_curvature` against half the band width, which is the folding test. Exact duplicates alone would have missed the roof-through-parapet crossing, because those triangles cross without sharing vertices - that is why the near-duplicate band is there.
+## self-intersection is a validity fault, not a score
+
+A mesh with two triangles passing through each other is not a surface: a boolean on it is undefined, a volume is wrong, a renderer fights
+itself. The tower's terrace bands had caps and side walls built from the same loop, so the triangles overlapped along the inner corner,
+and it read as a crumb in the render through two passes of being explained as resolution and then as coincident surfaces; rendering the
+plates without the envelope is what found it. It joins fold-backs and the resolution floor on the verdict line, PASS or FAIL, before any
+score.
+
+## nest1 on the wing: a row of blades along a bone, and what a union cannot carry (agent: eagle exam)
+
+The wing's last question was placement. A fan of ten primaries on the hand bone needs three things no single engine has:
+a root position along the bone parameterised by the BONE's own length, a spacing that is a fraction of each BLADE's own
+width, and an overlap ORDER. `scenes/eagle_nest.py` writes all three by hand and hands the row to `nest1` with
+`solve=False`, so the arrangement is measured rather than fixed.
+
+The row, on the hand bone of `scenes/eagle.py` (wrist to hand tip, 108.0 mm):
+
+    i   root t (of bone)  offset mm  own width mm  gap to next mm  lift mm
+    0   0.0000             0.0        50.0          12.3            54.0
+    1   0.1135            12.3        48.1          11.8            48.0
+    ...
+    9   0.8594            92.8        32.5           -               0.0
+
+The ten roots fill 85.9% of the bone; spacing is 0.25 x the blade's own width, so neighbours overlap by 75% of a width.
+Vane thickness 1.2 mm, blade length 0.42 m, lift = LIFT x the thickness per rank.
+
+**The sign convention, in units.** nest1's `side` is measured along the sheet's own mid-surface normal N, which for a
+grid with u along the blade and v across is `cross(du,dv)`; in this scene that normal points DOWN in world z. So with
+`order` ascending (blade 0 innermost), `side=+1` puts a sheet ABOVE the sheets inside it and `side=-1` below. Get the
+sign wrong and the check does not report a marginal miss: every pair reads as a violation of the whole lift,
+0.0117 to 0.0193 m, on 37 to 45 of the 45 pairs. `nest_cleared` still reads FAIL with `solve=False` because nothing was
+moved; the number that measures the arrangement is `nest_final_check`.
+
+**Before and after the lift.** Same ten blades, same law, only the lift changes:
+
+    lift per rank   pairs  violating  crossing edges  worst
+    1.92 mm (1.6x)    45       17            95        3.88 mm
+    6.00 mm (5.0x)    45        0             0        0
+
+A thickness-sized lift is not enough, and the reason is not the thickness: each blade carries its own bow and cup in its
+own frame, so neighbouring blades tilt relative to each other and the surfaces cross somewhere along the vane. Clearing
+the row takes a lift five times the vane thickness, which is a stack 54 mm deep on a 108 mm bone. The third part of the
+law is therefore not a lift at all: a blade's surface has to follow the surface of the blade it sits on, and nothing in
+the toolbox inherits a shape along an order.
+
+**The union.** `bool1` takes the same ten closed solids. At the passing lift the union returns 5 600 verts and 11 160
+faces, exactly the ten shells concatenated (no blade touches another), volume 0.00019706 m3. At the crossing lift it
+returns one fused shell, 23 600 faces, volume 0.00018483 m3, which is 6.2% less than the same blades apart: the overlap
+is absorbed into the surface and nothing in the result says which blade is over which. On the finer blade grid (64 x 18)
+the union does not compute at all: it stops at the sixth blade with one non-manifold edge and 2 edges with inconsistent
+winding.
+
+`renders/eagle/sheet_nest_cmp_p14.png` puts the ordered stack and the union in one camera at one scale (586 px/m, so
+1 px is 1.7 mm). The two panels look the same, and that is the finding rather than a failure of the render: a union of
+ten thin shells differs from the ten shells only at the crossings, and at this scale the crossings are sub-pixel. The
+evidence for the gap is the pair of numbers above, not the picture.
+KNOWN HOLE IN THAT CHECK, stated so it is not trusted further than it goes: it finds crossing triangles and exactly duplicated faces, but a COPLANAR PARTIAL OVERLAP is not detected without a 2D polygon clip. That is exactly what a badly-built band produces, because caps and walls built from the same loop overlap partially rather than exactly, so the tower own fault would have passed this check. The duplicated-and-reversed-face test covers the smallest version of it, not the general one.
+
+## the crease peak angle is a faceting measurement, so the old crease scores are WITHDRAWN, not superseded
+
+The skinning agent measured a ratio-0.90 chain joint at six cell sizes: the sharpest concave angle falls with the cell, 15.4 deg at
+8 mm, 7.6 at 5, 5.9 at 3.5, 4.2 at 2.5, 3.3 at 1.8, extrapolating to zero, while the fraction of junction edges over 20 deg is 0.0% at
+every one of those sizes. A real crease is a C1 discontinuity and holds its angle under refinement. That one does not, so the peak angle
+was measuring the mesh, not the shape.
+
+Every crease number formcheck has reported so far is therefore WITHDRAWN rather than superseded. Do not compare a new crease number with
+an old one; the old ones were scoring cell size. The score is now the population: how many edges sit over the threshold, what fraction of
+the region's edges they are, and how many chains they form, at a stated h. The absolute count is reported beside the fraction because a
+fraction lets a short real crease hide behind a large denominator. The peak is printed separately and marked as a faceting number, to be
+quoted only when it survives a second cell size.
+
+Fold-backs and self-intersection are untouched by this: both count something topological, which the mesh either does or does not do, and
+neither depends on resolution. That is why they belong on the verdict line and an angle does not.
+
+## inherit1: a sheet that inherits its surface, and why the third element of the row law is not a lift (agent: eagle exam)
+
+**The third element of the row law is not a lift.** A row of ten primaries on a 108 mm hand bone cleared `nest1` only
+when each rank was lifted 6.0 mm, five times the 1.2 mm vane: a 54 mm stack, against a folded wing whose vanes touch.
+The cause is not the spacing and not the thickness. Each blade carried its own bow and cup in its own frame, so
+neighbours tilted relative to one another and crossed somewhere along the vane, and the lift was only a stand-in for a
+relation the toolbox could not express: the upper sheet's surface is a FUNCTION OF the lower sheet's surface.
+
+`core/inherit1.py` says the relation directly, in two forms, neither of which knows the object:
+
+    ride(base, upper, gap, band, extend)      two sheets: every upper point is measured against the base's mid-surface
+                                              along the base's normal and moved to half the two thicknesses plus `gap`.
+                                              With `extend` the part outside the base's footprint carries the nearest
+                                              ridden displacement, so the upper sheet is a function of the lower one over
+                                              its whole extent, not only where they overlap.
+    from_carrier(carrier, rects, gap)         a row on ONE carrier surface: each sheet is a rectangle in the carrier's
+                                              parameter domain, and sheet k is the carrier offset by k*(T+gap). Nothing
+                                              can cross, because every sheet is a slice of one offset family.
+
+The eagle is the first caller (`scenes/eagle_nest.py`, `INHERIT=2`). Same ten blades, same bone, same law, vane 1.2 mm:
+
+    placement                                   pairs  violating  crossings  stack height
+    lift per rank, 1.92 mm (1.6x the vane)        45       17         95       17.3 mm
+    lift per rank, 6.00 mm (5.0x the vane)        45        0          0       54.0 mm
+    ride(), pairwise                              45       12          8       69.5 mm
+    from_carrier(), gap 0.20 mm                   45        0          0       13.8 mm
+
+The pairwise `ride` is not enough for a fan: where two blades diverge, "the nearest point on the sheet below" is
+ambiguous, the displacements pile up (69.5 mm) and the check still finds 8 crossings. A fan needs the carrier form,
+where every blade is a rectangle in one surface. The row then clears at a clearance the thickness sets - 9 x (1.2 +
+0.20) mm = 13.8 mm, four times shallower than the lift that only just passed, and 3.9 times shallower than the lift
+that failed.
+
+**Overlap order is not geometry.** Do not ask a union to carry it. At a passing lift `bool1` returns the ten shells
+concatenated because nothing touches: correct, and a no-op. At a crossing lift it fuses into one shell whose volume is
+6.2% below the same blades apart, and nothing in the result says which blade is over which. Rank is DATA on the blade:
+a blade knows its rank, the renderer draws in rank order, and the boolean is not the tool for this.
+
+`nest1` also loses a check that could never pass: with `solve=False` the solver never moves a sheet, so `nest_cleared`
+read FAIL on every measured arrangement. It is now `nest_measured` (OK) in that case and says plainly that the number to
+read is `nest_final_check`.
+## 14:5x - form1 freeform test: the failures bisected (validator refuses to score, by rule 3 above)
+- The freeform test (rail bending in two planes, five changing sections, keel and ridge fading, roll 0-38 deg) does not
+  close: 292 boundary edges, and self-intersection fails with 1,401 crossing pairs, first at the start cap.
+- Bisected, four builds at h=0.006, k=0.01:
+    straight rail, general sections   boundary 538, self-int FAIL 1987
+    half-curved rail, general sections boundary 294, self-int FAIL 1511
+    full rail, circular sections      CLOSED, boundary 0, self-int FAIL 1278
+    full rail, general sections       boundary 178, self-int FAIL 1644
+  Rail curvature is not the cause of the open stitch; a circular section closes on the same rail.
+- Second sweep isolating the section: A no roll w!=h with bumps: open (180). B roll with w==h with bumps: open (450).
+  C roll with w!=h, no bumps (circle scaled by w,h): CLOSED, boundary 0. So the open stitch follows the OUTLINE BEING
+  NON-CIRCULAR (a radius that varies with the section angle), not roll, not w!=h, not rail curvature, not the cap
+  (cap flat and round both fail). That points at the kernel's handling of a callable shape whose radius varies per
+  station: the ring is stitched as if consecutive stations had matching angular parameter, which a bump breaks.
+- Self-intersection fails even in the closed case C, with a plain scaled circle on this rail: 1,693 pairs. That is the
+  test case being infeasible rather than a mesher bug - sections up to 0.10 m wide on a rail whose radius of curvature
+  is near 0.1 m must pass through themselves on the inside of the bend. The freeform test needs a rail whose curvature
+  radius stays above the section half-width, or narrower sections. Recorded so nobody chases a mesher ghost.
+
+## 15:0x - CORRECTION: the freeform case was NOT infeasible. The crossings are a stitching fault.
+- The 14:5x entry said the freeform test was infeasible because the section was too wide for the bend. The
+  arithmetic does not support that and the claim is WITHDRAWN. Measured on the rail as built:
+    smallest radius of curvature 0.1459 m; largest section half-extent 0.0499 m; ratio 2.92
+  A sweep of that section round that bend does not have to pass through itself at any resolution.
+- Where the crossings actually are (build C, closed, 1,693 pairs, scripts/probe_freeform_crossings.py):
+    ring gap between the two triangles: 5th/50th/95th percentile 0.3/1.0/1.3 ring spacings
+    ALL 1,693 pairs are on the same ring or on adjacent rings; 193 of them are within one ring
+    u distribution: 57/8/26/10/45 in the first half, 312/366/335/260/274 in the second
+    local curvature radius at the crossings: median 0.65 m (5th 0.24, 95th 5.1) - nowhere near the bound
+    section frame rotation: max 2.21 rad/m, that is 126.9 deg/m and 0.76 deg per 6 mm ring
+  So the crossings are not a fold of the shape and not twist from roll. They are inside the stitch: faces
+  within one ring band passing through each other. That is the same fault family as the open mesh with a
+  bump, which is a correspondence fault: consecutive rings are joined by angular parameter, and once the
+  radius varies with the parameter the joined points are not corresponding points. Arc-length fraction of
+  the outline is the fix, and it is a kernel rule (core41), not something this module can patch.
+- The curvature precondition stays in the builder anyway (form1.Mass.check_feasible, raises when the
+  smallest curvature radius is below the section half-extent), because an infeasible sweep should be
+  refused at construction rather than reported as a self-intersection afterwards. It is necessary, not
+  sufficient, and it does not catch this case. Recorded so nobody reads a PASS from it as a promise.
+
+## 14:57 - curve1d is pure; sweep metric v2 measures the superellipse exactly
+- `curve1d` smoothing moved onto a fixed grid of its own: 5-tap binomial (1 4 6 4 1)/16, taps 0.01 apart in u, odd
+  reflection at the end knots. It used to smooth over whatever sample array the caller handed in, so u = 0.5 read
+  0.17348 with 101 samples and 0.18268 with 9. Every section built with curve1d moved about 0.5 mm. The contract is in
+  the docstring; `scenes/curve_pure_test.py` pins it (probe u INSIDE the sorted array, `OLD=1` as a failing control).
+- Nothing else in core41, skin1 or engine had that fault shape: a scan of roll/convolve/gradient/cumsum/median/mean/max/
+  min/sort inside functions that take u found no hits, and the np.gradient and max calls in the frames and the sweep are
+  path-based.
+- `SWEEP_METRIC_VERSION` 2 is the default (`SWEEP_METRIC=1` restores v1, bit-identical on the regress set). The
+  superellipse default now measures the exact distance to its outline: 0.01 mm against a brute-force reference and
+  |grad| 1.000 at w/h 1.2 / 2.5 / 5 and n 2 / 2.6 / 3.2 / 5, where v1 was 2.3 mm median, 17 mm max and |grad| 0 to 4.2.
+  Flat caps: max 0.5 mm within 3 mm of the end plane. RENDERS BEFORE V2 AND AFTER ARE NOT COMPARABLE.
+- Known limit, unchanged by v2: the round cap's rim corner (dome meeting the section) is a blend, not a distance, up to
+  13 mm wrong within 3 mm of the cap surface at w/h 4. The seam at the end plane is exact (0.0000 mm jump).
+- The exact path built a (n, 128, 2) outline array for the whole query set, 391 MB at 200k points, which OOM-killed the
+  horse build (skin_horse meshes at import). Chunked at 8192 points now; the v1 regress check after the change is still
+  all 15 arrays identical.
+- NEXT, top of queue: rings must stitch by ARC-LENGTH FRACTION of the outline, not by angular parameter. One cause, two
+  symptoms: open boundary edges and crossings confined to a ring band, both appearing only when the outline's radius
+  varies with the parameter. The angular rule is valid only for a radially scaled circle.
+
+### The renderer rule, and the placement check that found the row behind the wrist
+
+**A renderer should pay for what is in the frame, not for what is in the model.** `--box` in `scenes/eagle_render.py`
+now keeps only the triangles whose centroid lies inside the box BEFORE sampling, and the sampler's density is then spent
+on the crop's area. That is what makes a detail view at 0.105 mm per pixel possible: the same view sampled over the
+whole model needs 20 million points and dies, and the crop needs 200 thousand and takes eleven seconds. Every detail
+view in the project needs this rule.
+
+**The row was built on one pose's hand bone and drawn in another.** In the wing panel the ten primaries read as a dark
+strip across the shoulder instead of a row along the hand. The check that finds it, in world space at the current pose:
+
+    blade root (before)   y 0.338   z 0.333      the hand bone runs from y 0.430 to 0.530
+    blade root (after)    y 0.429   z 0.336      the row starts at the wrist, 18 to 32 mm off the bone line (the lift)
+    row bounds (after)    y 0.420 .. 0.807       along the wing, not across the body
+
+The cause was in the carrier's parameter range: it started at 15 per cent of the row's radius, which is 93 mm BEHIND the
+wrist, so every blade's root sat inboard of the bone it belongs to. The fix is not to move the row into place by hand; it
+is to build it in the same frame the wing is built in, so that any future pose carries the feathers with it. For the
+spread pose that frame is the rest frame, which is why the fix is a parameter range and not a transform. A POSED wing is
+a different matter: the row would have to be given the transform the wing's own geometry received, and nothing in the
+toolbox hands back the transform a bone was given. That is the next gap in this line, not a bug in the row.
+
+## 15:05 - the freeform's 178 boundary edges: the extraction box was smaller than the outline's reach
+METHOD, reuse it: read the MESH EXTENT down a padding column. A surface clipped at the box face sits at a fixed place; a
+surface that grows with the box and then saturates is real surface the box was cutting.
+- pad 0 / 50 / 100 / 200 mm: 194 / 142 / 34 / 0 boundary edges, mesh z max 0.240 / 0.286 / 0.332 / 0.335, 1 component
+  throughout. Closed at 200 mm, so the fault is the box, not the field's topology.
+- Four hypotheses measured and killed before that, each cheap, none guessed: outline sampling (arc-length resample at a
+  declared spacing: still 178 boundary edges, same 23,949 verts); section density (path ds 0.012 / 0.006 / 0.003 /
+  0.0015 m: 178, 178, 178, 178, i.e. invariant across 8x); the weld (welding off, weld_tol 1e-12: 142 both ways, same
+  vert count); the section seam (field walked in 0.1 mm steps along the path at 152 points near the surface: max jump
+  0.07 mm, median 0.027 mm, none over the 6 mm cell).
+- CAUSE: sweep_field sized its bbox from max(w, h) + offsets. form1's outline reaches 2.1x the section half-extent (a0
+  plus the keel and ridge harmonics), so the real surface sat outside the box and the box cut it. A far-field probe along
+  +z read a plateau at exactly -h, which is the section distance's floor for an interior point, not a spurious sheet: the
+  point was inside a bump 2.1x taller than the section said.
+- FIX: the box margin is the outline's own reach, per path sample. Freeform at h = 0.006 now: 27,030 verts, 54,056 faces,
+  0 boundary edges, 0 non-manifold, 1 component.
+- RULE: a bounding box sized from the section is wrong for any outline that exceeds the section. The outline decides the
+  reach, and any code that sizes a grid, a padding or a cull from w and h has the same bug.
+- Also in: an arc-length outline sampler behind SWEEP_OUTLINE_DS (default 0, off, inert on this case, 3x cost) with the
+  rule in its docstring: sampled by arc length at a declared spacing fine enough for its own fastest feature, never by a
+  fixed angular count, and correspondence between sections by arc-length fraction.
