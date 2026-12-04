@@ -10,7 +10,7 @@ from core12 import mesh_extract
 
 P = dict(
     seat_h=0.450, seat_w=0.46, seat_d=0.44, seat_t=0.044, r_edge=0.014, dish=0.008, dish_half=0.19, dish_k=0.03,
-    leg_top=0.056, leg_foot=0.036, leg_in_x=0.202, leg_in_y=0.192, r_leg=0.012, leg_fillet=0.050,
+    leg_top=0.056, leg_foot=0.036, leg_in_x=0.202, leg_in_y=0.192, r_leg=0.016, leg_fillet=0.050,
     rake=12.0, back_top=0.85, back_w=0.46, back_t=0.046, back_base_z=0.43, r_back=0.014, back_fillet=0.075,
     wall=0.012,
 )
