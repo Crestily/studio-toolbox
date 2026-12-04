@@ -64,3 +64,18 @@ def column(zs, hw, hd, yc, xc=None):
     wmax = hw.max(); dmax = hd.max()
     f.bmin = np.array([-wmax, (yc - hd).min(), zs[0]]) - 1e-3; f.bmax = np.array([wmax, (yc + hd).max(), zs[-1]]) + 1e-3
     return f
+
+
+def tube(points, radius, closed=False):
+    """Capsule chain: distance to a polyline minus radius. A rolled edge or a cord of tissue, closed form, so the mesher resolves its diameter
+    (about 1.2 cells) and not two sheets. Returns a field with bmin/bmax."""
+    P = np.asarray(points, float)
+    if closed: P = np.vstack([P, P[:1]])
+    A, B = P[:-1], P[1:]; AB = B - A; L2 = np.maximum((AB * AB).sum(1), 1e-18)
+    def f(Q):
+        Q = np.asarray(Q); d2 = np.full(len(Q), np.inf)
+        for a, ab, l2 in zip(A, AB, L2):
+            t = np.clip(((Q - a) @ ab) / l2, 0, 1); d2 = np.minimum(d2, ((Q - (a + t[:, None] * ab)) ** 2).sum(1))
+        return np.sqrt(d2) - radius
+    f.bmin = P.min(0) - radius - 1e-3; f.bmax = P.max(0) + radius + 1e-3
+    return f
