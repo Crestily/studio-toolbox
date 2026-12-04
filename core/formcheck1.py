@@ -491,6 +491,95 @@ def edge_dihedrals(M):
     return ang, mid, E[r1, 0], E[r1, 1], M.face_closed[f1] & M.face_closed[f2]
 
 
+CURV_STEP = 2.0        # a curvature step is flagged when it exceeds this multiple of the surface's median edge curvature
+CURV_CHAIN = 4         # a chain shorter than this many edges is dimpling noise, counted but not listed
+SIGN_DEG = 1.0         # a step must move the dihedral by more than this across one edge to count at all
+
+
+def curvature_steps(M, ratio_thr=CURV_STEP, min_edges=CURV_CHAIN):
+    """CURVATURE DISCONTINUITY, the row a crease angle cannot see.
+
+    A crease angle is a C0 measure: it reports a jump in the TANGENT. A ridge between two key windows is a jump in
+    CURVATURE - the surface is continuous, the tangent is continuous, and the curvature steps - and it is plainly visible
+    as a band while every dihedral angle stays under 20 degrees. The envelope of a solved key fit scored zero creases and
+    showed four visible bands, which is how this row came to exist.
+
+    Measure: each interior edge carries a normal curvature k = dihedral / edge length. Its neighbours are the edges that
+    share a face with it. A step is |k_e - mean(k of its neighbours)|, reported as a multiple of the surface's MEDIAN |k|,
+    so the number is scale free: 1 is "same curvature as everywhere else", 2 is "the curvature doubles across one edge".
+    Reported as a count and a fraction of interior edges, the longest chain, and the worst multiple. PASS or FAIL on chains
+    at or above min_edges, so a single noisy edge cannot fail a surface and a real band cannot hide.
+    """
+    ang, mid, a, b, ok = edge_dihedrals(M)
+    V, ed = M.V, M.edges
+    E = ed['E']
+    ne = len(E)
+    L = np.linalg.norm(V[E[:, 0]] - V[:, :][E[:, 1]], axis=1)
+    D = V[E[:, 1]] - V[E[:, 0]]
+    D = D / np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-30)
+    kk = np.full(ne, np.nan)
+    kk[ed['r1']] = np.radians(ang) / np.maximum(L[ed['r1']], 1e-12)
+    # neighbour pairs through shared faces, kept only where the two edges run PARALLEL: a curvature step shows up between
+    # neighbouring rings, and averaging across the band as well as along it cancels the very thing being measured
+    eid = ed['inv'].reshape(-1, 3)
+    src = np.r_[eid[:, 0], eid[:, 0], eid[:, 1]]
+    dst = np.r_[eid[:, 1], eid[:, 2], eid[:, 2]]
+    perp = np.abs(np.einsum('ij,ij->i', D[src], D[dst])) < 0.4     # ACROSS the band, not along it
+    src, dst = src[perp], dst[perp]
+    valid = ~np.isnan(kk[src]) & ~np.isnan(kk[dst])
+    src, dst = src[valid], dst[valid]
+    num = np.bincount(src, weights=kk[dst], minlength=ne)
+    cnt = np.bincount(src, minlength=ne).astype(float)
+    absn = np.bincount(src, weights=np.abs(kk[dst]), minlength=ne)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        nbr_mean = np.where(cnt > 0, num / np.maximum(cnt, 1), np.nan)
+        nbr_scale = np.where(cnt > 0, absn / np.maximum(cnt, 1), np.nan)
+    interior = ~np.isnan(kk)
+    global_scale = float(np.nanmedian(np.abs(kk[interior]))) if interior.any() else 1.0
+    local = np.maximum(nbr_scale, max(global_scale, 1e-9))
+    step = np.abs(kk - nbr_mean)
+    ratio = np.where(interior, step / local, 0.0)
+    significant = (step * L) > np.radians(SIGN_DEG)
+    hot = interior & significant & (ratio > ratio_thr)
+    out = dict(verdict='NOT VALIDATED', ratio_threshold=ratio_thr, sign_deg=SIGN_DEG, scale=global_scale, n_edges=int(interior.sum()),
+               n_hot=int(hot.sum()), frac_hot=float(hot.sum()) / max(int(interior.sum()), 1),
+               max_ratio=float(np.nanmax(np.where(hot, ratio, 0.0))) if hot.any() else 0.0, at=None, chains=[])
+    midall = np.zeros((ne, 3))
+    midall[:] = 0.5 * (V[E[:, 0]] + V[E[:, 1]])
+    if hot.any():
+        # chains: connected runs of hot edges
+        lab = -np.ones(ne, np.int64)
+        hot_ids = np.nonzero(hot)[0]
+        adj = {}
+        for s_, d_ in zip(src, dst):
+            if hot[s_] and hot[d_]:
+                adj.setdefault(int(s_), []).append(int(d_))
+        seen = set()
+        for h0 in hot_ids:
+            if int(h0) in seen:
+                continue
+            stack, comp = [int(h0)], []
+            seen.add(int(h0))
+            while stack:
+                e = stack.pop()
+                comp.append(e)
+                for n_ in adj.get(e, []):
+                    if n_ not in seen:
+                        seen.add(n_)
+                        stack.append(n_)
+            lab[comp] = len(out['chains'])
+            out['chains'].append(dict(edges=len(comp), max_ratio=float(np.max(ratio[comp])),
+                                      at=midall[comp[int(np.argmax(ratio[comp]))]].tolist()))
+        out['chains'] = [c for c in out['chains'] if c['edges'] >= min_edges]
+        out['chains'].sort(key=lambda c: -c['edges'])
+        if out['chains']:
+            out['verdict'] = 'FAIL'
+            out['at'] = out['chains'][0]['at']
+    if out['at'] is not None:
+        out['at'] = list(np.asarray(out['at']).ravel())
+    return out
+
+
 def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, seed=0):
     """THE RESOLUTION FLOOR. Minimum distance between two OPPOSITE-FACING sheets of the surface, against the mesh's own median edge.
     A feature thinner than the cell cannot be meshed: the two sheets get bridged and the mesh folds back on itself, so the fault
@@ -979,6 +1068,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                   'the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, '
                   'the representation or a declared minimum feature size has to change.'
                   % (1000 * rep['sheets']['min_separation'], np.round(rep['sheets']['at'], 3).tolist(), 1000 * rep['sheets']['threshold']))
+    rep['curvature'] = curvature_steps(M)   # EXPERIMENTAL, deliberately NOT on the verdict line: see docs/LOG.md 15:4x
     rep['self_intersections'] = self_intersections(M)
     if rep['self_intersections']['verdict'] == 'FAIL':
         si = rep['self_intersections']

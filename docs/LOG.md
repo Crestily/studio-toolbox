@@ -2528,3 +2528,23 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   round that box, so the clearance is 10x the 10 mm margin asked for, and the max-per-window rule leaves visible ridges at
   the key stations (below the 20 deg crease threshold, so they score zero, but they are there in the clay). The next step is
   a least-squares key fit with the containment as a constraint instead of a max, which should remove both.
+
+## 15:4x - CURVATURE DISCONTINUITY: attempted, and it does NOT pass its own controls. Not on the verdict line.
+- Why the row exists: the envelope scored 0 crease chains and showed four plainly visible bands. Crease angle is a C0
+  measure; a band between two key windows is a curvature step with continuous tangent, so no dihedral threshold can see it.
+- Three formulations were tried on four meshes. The number is a curvature step per edge, |k_e - mean(k neighbours)| divided
+  by a local curvature scale, k = dihedral / edge length, with a significance floor (the dihedral itself must move by more
+  than 1 deg across the edge) and a chain rule (>= 4 connected hot edges).
+    1. neighbours = all edges sharing a face: 34.6 per cent of edges hot on the envelope and 35.6 per cent on the freeform.
+       Noise. The across-band and along-band neighbours cancel each other in the mean.
+    2. neighbours = parallel edges only (along the band): envelope PASS 4.66 per cent, freeform PASS 4.54 per cent, and a
+       deliberate curvature step on a plate read 0.00 per cent. It cannot see the thing it is for.
+    3. neighbours = perpendicular edges only (across the band): envelope 5.22 per cent, freeform 5.57 per cent, smooth sphere
+       0.74 per cent, deliberate band 0.00 per cent, and NO chains anywhere, so the verdict is PASS everywhere. It does not
+       separate the envelope from the freeform either.
+- So the row is NOT on the verdict line and is not reported as a check. An instrument that never fires is worse than no
+  instrument, and shipping one that fails its own positive control would be the exact fault this file keeps recording.
+- What it probably needs: the banding is a step in u, and the kernel already knows u - sweep_field.coords(Q) returns (u, phi)
+  for any point. Measuring curvature along the u direction, on a grid of u, turns the question into a one-dimensional step
+  detection with a known axis instead of an unstructured edge graph. That is the next attempt, and it should be tested on
+  the same four meshes plus a smooth sphere before it goes anywhere near the verdict line.
