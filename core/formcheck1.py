@@ -525,7 +525,35 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
     return out
 
 
-def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000):
+def _intervals_overlap(Ta, Tb, Na, Nb, db_on_a, da_on_b, tol):
+    """Moller's interval test for pairs already known to straddle each other's planes. Ta, Tb: (m,3,3) triangles; db_on_a: (m,3) signed
+    distances of Tb's vertices to Ta's plane, da_on_b: same the other way. Both triangles cross the line L = Na x Nb in an interval;
+    the pair intersects only if the two intervals overlap. Plane straddle alone (the old test) is necessary, not sufficient: two
+    separate, nearly coplanar triangles on a curved surface straddle each other's planes without touching."""
+    D = np.cross(Na, Nb)
+    Dn = np.linalg.norm(D, axis=1, keepdims=True)
+    D = D / np.maximum(Dn, 1e-30)
+    def interval(T, d):
+        p = np.einsum('mkj,mj->mk', T, D)
+        ts = []
+        for a_, b_ in ((0, 1), (1, 2), (2, 0)):
+            da, db = d[:, a_], d[:, b_]
+            cr = (da * db) < 0
+            t = np.where(cr, p[:, a_] + (p[:, b_] - p[:, a_]) * da / np.where(cr, da - db, 1.0), np.nan)
+            ts.append(t)
+        ts = np.stack(ts, 1)
+        # a vertex lying on the plane (|d| tiny) is also an interval end
+        on = np.abs(d) < 1e-12
+        ts = np.concatenate([ts, np.where(on, p, np.nan)], 1)
+        return np.nanmin(ts, 1), np.nanmax(ts, 1)
+    with np.errstate(all='ignore'):
+        a0, a1 = interval(Ta, da_on_b.T.T if False else np.stack([np.einsum('mj,mj->m', Nb, Ta[:, k] - Tb[:, 0]) for k in range(3)], 1))
+        b0, b1 = interval(Tb, np.stack([np.einsum('mj,mj->m', Na, Tb[:, k] - Ta[:, 0]) for k in range(3)], 1))
+    ok = (np.minimum(a1, b1) - np.maximum(a0, b0)) > tol
+    return np.where(np.isnan(ok.astype(float)) | (Dn[:, 0] < 1e-12), False, ok)
+
+
+def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=True):
     """SELF-INTERSECTION, the third validity fault. Two triangles of the same surface that pass through each other, or two faces in
     exactly the same place, make the object invalid: a boolean on it is undefined, a volume is wrong, a renderer fights itself.
     PASS or FAIL, not a score.
@@ -591,6 +619,10 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000):
         straddle_j = (dj.max(1) > tol) & (dj.min(1) < -tol)
         straddle_i = (di.max(1) > tol) & (di.min(1) < -tol)
         hit = np.nonzero(straddle_i & straddle_j)[0]
+        n_plane_only = len(hit)
+        if exact and len(hit):
+            hit = hit[_intervals_overlap(tri[pi[hit]], tri[pj[hit]], N[pi[hit]], N[pj[hit]], dj[hit], di[hit], tol)]
+        plane_only_total = locals().get('plane_only_total', 0) + n_plane_only
         if len(hit):
             hits.append(np.stack([pi[hit], pj[hit]], 1))
         if sum(len(h) for h in hits) > max_hits:
@@ -599,6 +631,7 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000):
     out = dict(verdict='FAIL' if (len(H) or n_dup_faces) else 'PASS', tol=tol, tol_factor=tol_factor,
                median_edge=M.edge_median, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup_faces,
                crossing_at=(C[H[0, 0]].tolist() if len(H) else None), duplicate_at=dup_at,
+               exact=bool(exact), n_plane_straddle_pairs=int(locals().get('plane_only_total', 0)),
                note='coplanar partial overlap that is not an exact duplicate is not detected (needs a 2D polygon clip)')
     return out
 

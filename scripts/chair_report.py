@@ -1,0 +1,154 @@
+"""Exam report driver (no object-specific logic: it takes a scene module with mesh(h, box=) and a name).
+usage: python3 scripts/chair_report.py SCENE_MODULE NAME PASS   e.g. chair_timber timber 1
+Writes renders/chair/<name>_p<PASS>_<hash8>/ : four orthographic views + 3/4, clay and colour, section sheet, joint detail, verdict.txt, numbers.json."""
+import sys, os, json, hashlib, importlib, time
+import numpy as np
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
+import formcheck1 as FC
+from PIL import Image, ImageDraw
+
+mod, name, PASS = sys.argv[1], sys.argv[2], int(sys.argv[3])
+S = importlib.import_module(mod)
+HS = [float(x) for x in os.environ.get('HS', '0.003,0.002').split(',')]     # global cell sizes, metres; the finest is the reference
+H_LOCAL = [float(x) for x in os.environ.get('HL', '0.001,0.0007').split(',')]
+UP, FRONT = (0, 0, 1), (0, -1, 0)
+THR = 25.0
+t0 = time.time()
+
+def mhash(V, F):
+    return hashlib.sha256(np.round(V, 6).astype(np.float32).tobytes() + F.astype(np.int32).tobytes()).hexdigest()[:8]
+
+meshes = {}
+for h in HS:
+    V, F = S.mesh(h); meshes[h] = (V, F); print('h=%g V=%d F=%d %.0fs' % (h, len(V), len(F), time.time() - t0), flush=True)
+href = min(HS)
+V, F = meshes[href]
+H8 = mhash(V, F)
+D = os.path.join(ROOT, 'renders', 'chair', '%s_p%d_%s' % (name, PASS, H8)); os.makedirs(D, exist_ok=True)
+TAG = '%s_p%d_%s' % (name, PASS, H8)
+def stamp(img, text):
+    d = ImageDraw.Draw(img); d.text((8, 6), text, fill=(30, 30, 30) if img.mode == 'RGB' else 30, font=FC._font(14)); return img
+def png(arr, label, fn, colour=False):
+    if colour:
+        alb = np.array([0.74, 0.52, 0.31]); bg = FC.BG
+        g = arr / FC.CLAY
+        rgb = np.where((arr == bg)[..., None], np.array([bg, bg, bg]), np.clip(g[..., None] * alb * 1.02, 0, 1))
+        im = Image.fromarray((rgb * 255).astype(np.uint8), 'RGB')
+    else:
+        im = Image.fromarray((arr * 255).astype(np.uint8))
+    stamp(im, label + '   pass %d   %s' % (PASS, H8)); im.save(os.path.join(D, fn)); return im
+
+M = FC.Mesh(V, F)
+scale = 0.96 * 720 / M.diag
+views = {}
+for v in ('front', 'left', 'back', 'top', 'three_quarter'):
+    R = FC.camera(UP, FRONT, v)
+    rr = FC.rasterise(M.V, M.F, R, M.centre, scale, 720, 2)
+    img = FC.shade(rr); views[v] = img
+    for col in (False, True):
+        png(img, '%s %s h=%.1f mm' % (name, v, 1000 * href), '%s_%s_%s.png' % (TAG, v, 'colour' if col else 'clay'), col)
+
+# ---- numbers
+R = {}
+R['pass'] = PASS; R['hash'] = H8; R['h_reference_mm'] = 1000 * href
+rep, _M = FC.analyse(V, F, up=UP, front=FRONT, axis='up', n_sections=24, crease_deg=THR, cell=640, out_prefix=os.path.join(D, TAG), title='%s pass %d %s' % (name, PASS, H8))
+R['verdict_raw'] = rep['verdict']; R['self_intersections'] = {k: rep['self_intersections'].get(k) for k in ('verdict', 'n_crossing_pairs', 'n_plane_straddle_pairs', 'n_duplicate_faces', 'tol')}
+R['sheets'] = {k: rep['sheets'].get(k) for k in ('verdict', 'min_separation', 'threshold', 'n_pairs')}
+R['mesh'] = rep['mesh']; R['silhouette'] = {k: rep['silhouette'].get(k) for k in rep['silhouette'] if k not in ('bands', 'width_by_band')}
+
+def crease_pop(V_, F_, thr=THR, inner=None):
+    Mx = FC.Mesh(V_, F_)
+    ang, mid, a, b, ok = FC.edge_dihedrals(Mx)
+    if inner is not None:                      # count only edges whose midpoint is inside the inner box (keeps the clip boundary out)
+        keep = np.all((mid >= np.array(inner[0])) & (mid <= np.array(inner[1])), 1)
+        ang, mid = ang[keep], mid[keep]
+    n = len(ang); over = np.abs(ang) > thr
+    conc = ang < -thr; conv = ang > thr
+    return dict(edges=int(n), over=int(over.sum()), fraction=float(over.mean()), concave_over=int(conc.sum()), convex_over=int(conv.sum()),
+                peak=float(np.abs(ang).max()), peak_concave=float(-ang.min()), median_edge_mm=1000 * Mx.edge_median, closed=bool(Mx.all_closed)), (ang, mid)
+R['creases_global'] = {}
+for h, (V_, F_) in meshes.items():
+    cp, _ = crease_pop(V_, F_); R['creases_global']['%.1f mm' % (1000 * h)] = cp
+# local joint (leg to seat underside, front-left leg) at finer cells
+lo, hi = (-0.300, -0.300, 0.340), (-0.070, -0.070, 0.500)      # mesh box; creases are counted only in the inner box below
+inner = ((-0.25, -0.25, 0.36), (-0.12, -0.12, 0.47))
+R['creases_joint'] = {}; jm = {}
+for h in H_LOCAL:
+    Vj, Fj = S.mesh(h, box=(lo, hi)); jm[h] = (Vj, Fj)
+    cp, (ang, mid) = crease_pop(Vj, Fj, inner=inner); cp['note'] = 'edges counted only inside the inner box (6 mm clear of the mesh clip)'; R['creases_joint']['%.2f mm' % (1000 * h)] = cp
+# the same box cut from the h=ref mesh is not needed: the global rows are the whole chair
+
+# ---- measurements (own conditions, from the mesh)
+def sec_polys(z=None, x=None):
+    a = np.array([0, 0, 1.]) if z is not None else np.array([1., 0, 0])
+    return FC.section(M, a, z if z is not None else x)
+meas = {}
+zz = V[:, 2]
+rim = V[(zz > 0.40) & (zz < 0.47) & (np.abs(V[:, 0]) > 0.15) & (np.abs(V[:, 0]) < 0.19) & (np.abs(V[:, 1]) < 0.15)]
+ctr = V[(zz > 0.40) & (zz < 0.47) & (np.abs(V[:, 0]) < 0.01) & (np.abs(V[:, 1]) < 0.01)]
+meas['seat_top_rim_z_mm'] = 1000 * rim[:, 2].max(); meas['seat_top_centre_z_mm'] = 1000 * ctr[:, 2].max()
+meas['dish_depth_mm'] = meas['seat_top_rim_z_mm'] - meas['seat_top_centre_z_mm']
+meas['max_z_mm'] = 1000 * zz.max()
+meas['seat_width_mm'] = 1000 * np.ptp(V[(zz > 0.42) & (zz < 0.445), 0]); 
+sl = V[(zz > 0.42) & (zz < 0.445) & (V[:, 1] < 0.24) ]
+meas['seat_depth_mm'] = 1000 * (sl[:, 1].max() - sl[:, 1].min())
+meas['bbox_y_extent_mm'] = 1000 * np.ptp(V[:, 1])
+def loops_centroids(z):
+    s = FC.section(M, np.array([0, 0, 1.]), z); seg = s['seg']
+    return s['loops'], seg
+def leg_w(z):
+    sel = V[(np.abs(V[:, 2] - z) < 0.002) & (V[:, 0] < -0.15) & (V[:, 1] < -0.15)]
+    return 1000 * np.ptp(sel[:, 0]), 1000 * np.ptp(sel[:, 1])
+meas['front_left_leg_section_mm_at_z0.40'] = leg_w(0.40); meas['front_left_leg_section_mm_at_z0.03'] = leg_w(0.03)
+sel = V[(V[:, 2] > 0.56) & (V[:, 2] < 0.82) & (V[:, 0] < -0.2125) & (V[:, 0] > -0.2160) & (V[:, 1] > 0.1)]
+# the outer flat face of the left post: least-squares slope of y on z (the face is flat, so its rear edge vertices share the line)
+rear = sel[sel[:, 1] > np.median(sel[:, 1]) + 0.0] if False else sel
+sl_, ic_ = np.polyfit(rear[:, 2], rear[:, 1], 1)
+meas['back_rake_deg_from_post_axis'] = float(np.degrees(np.arctan(sl_)))
+meas['loops_at_z0.65 (2 posts + slats)'] = int(FC.section(M, np.array([0, 0, 1.]), 0.65)['loops'])
+R['measured'] = meas
+
+# ---- sections: x=0 through the seat centre (side), and plan at z=seat mid
+import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+fig, ax = plt.subplots(1, 3, figsize=(18, 7), gridspec_kw=dict(width_ratios=[1.0, 0.8, 1.0]))
+s = FC.section(M, np.array([1., 0, 0]), 0.0)
+for p, q in s['seg']: ax[0].plot([p[1], q[1]], [p[2], q[2]], 'k-', lw=1)
+ax[0].set_aspect('equal'); ax[0].set_title('section x = 0 (side), full chair, 1:1'); ax[0].set_xlabel('y (m), front is -y'); ax[0].set_ylabel('z (m)')
+ax[0].axhline(0.45, color='0.75', lw=.6); ax[0].axhline(0.85, color='0.75', lw=.6)
+for p, q in s['seg']: ax[1].plot([p[1], q[1]], [p[2], q[2]], 'k-', lw=1)
+ax[1].set_xlim(-0.25, 0.25); ax[1].set_ylim(0.40, 0.47); ax[1].set_aspect('equal'); ax[1].set_title('seat at x = 0, z span x7 vertical exaggeration off: 1:1'); ax[1].axhline(0.45, color='0.75', lw=.6)
+ax[1].set_aspect(1.0)
+s2 = FC.section(M, np.array([0, 0, 1.]), 0.434)
+for p, q in s2['seg']: ax[2].plot([p[0], q[0]], [p[1], q[1]], 'k-', lw=1)
+ax[2].set_aspect('equal'); ax[2].set_title('plan section z = 0.434 (seat mid-thickness)'); ax[2].set_xlabel('x (m)'); ax[2].set_ylabel('y (m)')
+fig.suptitle('%s   pass %d   %s   h = %.1f mm' % (name, PASS, H8, 1000 * href)); fig.tight_layout()
+fig.savefig(os.path.join(D, TAG + '_section.png'), dpi=90); plt.close(fig)
+
+# ---- joint detail: local mesh at the finest local h, two cameras
+hj = min(H_LOCAL); Vj, Fj = jm[hj]
+def cam_dir(d, up=(0, 0, 1)):
+    d = np.asarray(d, float); d /= np.linalg.norm(d); u = np.asarray(up, float); cu = u - (u @ d) * d; cu /= np.linalg.norm(cu)
+    return np.stack([np.cross(cu, d), cu, d])
+c = np.array([-0.205, -0.19, 0.42])
+for lab, d in (('below_front_left', (0.55, -0.7, -0.45)), ('above_front_left', (0.55, -0.7, 0.45))):
+    # d points from the object toward the viewer; the rasteriser's z_c row is "toward the viewer"
+    Rj = cam_dir((-d[0], -d[1], -d[2]) if False else d)
+    rr = FC.rasterise(Vj, Fj, Rj, c, 4300, 720, 2)
+    img = FC.shade(rr)
+    for col in (False, True):
+        png(img, 'leg-seat joint %s h=%.2f mm' % (lab, 1000 * hj), '%s_joint_%s_%s.png' % (TAG, lab, 'colour' if col else 'clay'), col)
+
+# ---- verdict line
+g = R['creases_global']; k = '%.1f mm' % (1000 * href); k2 = '%.1f mm' % (1000 * max(HS))
+cr = g[k]; cr2 = g[k2]
+vd = rep['verdict']
+line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s (thinnest opposed pair %s mm vs %.1f mm cell) | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | '
+        'creases: %d of %d edges (%.2f%%) over %g deg at h = %s, %d of %d (%.2f%%) at h = %s; concave over: %d / %d; peak NOT QUOTED unless it survives (peaks %.0f deg at %s, %.0f deg at %s)') % (
+    PASS, H8, vd['fold_backs'], vd['resolution_floor'], ('%.2f' % (1000 * rep['sheets']['min_separation']) if rep['sheets'].get('min_separation') else 'none'), cr['median_edge_mm'],
+    vd['self_intersection'], rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1),
+    cr['over'], cr['edges'], 100 * cr['fraction'], THR, k, cr2['over'], cr2['edges'], 100 * cr2['fraction'], k2, cr['concave_over'], cr2['concave_over'], cr['peak'], k, cr2['peak'], k2)
+R['verdict_line'] = line
+open(os.path.join(D, TAG + '_verdict.txt'), 'w').write(line + '\n')
+json.dump(R, open(os.path.join(D, TAG + '_numbers.json'), 'w'), indent=1, default=float)
+print(line); print(json.dumps(R['measured'], indent=1, default=float)); print(json.dumps(R['creases_joint'], indent=1)); print(D, '%.0fs' % (time.time() - t0))
