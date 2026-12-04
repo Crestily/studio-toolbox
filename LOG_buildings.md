@@ -1,0 +1,282 @@
+# LOG - advanced buildings
+
+My own log. Main's rule from 3:17 PM: docs/LOG.md is shared by a dozen agents and `git pull --rebase -X theirs` silently
+deletes entries from it, so this file is mine and I do not edit docs/LOG.md. Appended only; history is not rewritten here.
+
+The tower passes 7 to 12 below were copied out of docs/LOG.md on 4 December 2026 after that rule was set. I checked first
+that all six were present in the shared file (passes 7, 8, 9, 10, 11, 12), so nothing of mine was lost - the recovery here
+is a copy, not a repair.
+
+### twr pass 7 - terrace plates, the crumb, and the 0.32 m band
+
+**Plate geometry.** Each terrace plate is now built from the envelope loop it sits on: outer edge taken from `_loop(u - 0.002)` and pushed 5 mm radially proud, band width `SETBACK + 0.05`, height `PLATE_T` (0.60 m). So the plate fills the setback instead of hanging off the skin, and the plate/envelope interface is a deliberate 5 mm lap.
+
+**Sub-pixel band measurement (accepted by main).** A 0.32 m floor band at the old frame is 0.9 px tall: it cannot draw as a line at any mesh density. Measured as band height / image height x frame: 0.32 / 120 x 330 = 0.88 px. Frame raised to 800 x 1096 so 0.32 m is 2.9 px, and the band is legible in `twr_p17_front.png` / `twr_p17_crop.png`.
+
+**The coincidence test, and its result.** Main's hypothesis was that the speckle on the terrace collars was the plate and the envelope being coincident. Test: same crop, plate outer edge offset 5 mm proud (`twr_coin_cmp.png`, p17 left / p18 right). The crumb is unchanged in both. Coincidence with the envelope is ruled out.
+
+**Where the crumb actually is.** `PLATES=1` renders the plates and floor bands with the envelope dropped from the mesh (`twr_p19_front.png`). The crumb is still there, and now unambiguously on the plate's own top face along its inner boundary, in a repeating tooth pattern. That is a self-intersection inside `rail1.ring_band`: the top and bottom caps are built as a quad strip across the full width while the side walls are built from the same loop, so the cap triangles and the inner wall's triangles overlap along the corner. Not a shading artefact and not an engine setting.
+
+**Next.** Rebuild `ring_band` so caps and walls share one vertex ring per edge (no overlapping triangles at the corners), and take the band width radially per vertex so a lobe-changing radius cannot make the inner edge cross the outer. Then re-run the plates-only render before anything else touches the tower.
+
+### twr pass 8 - the crumb was the renderer, and the mesh measured clean
+
+**ring_band rebuilt.** One vertex ring per loop point shared by the four walls, so no two triangles share a place, and the width taken along the loop's own normal per vertex instead of the direction from the centroid. New helpers `rail1.loop_normals` (tangent-based, outward-oriented) and `rail1.loop_curvature` (smallest radius of curvature round a closed loop, the number to check before choosing a band width). Measured on the terrace loops: min curvature radius 9.60 m at z=30, 8.25 m at z=60, 7.04 m at z=90, against a half width of 1.12 m. No folding, so the old centroid normals were not crossing either.
+
+**Mesh validity, measured.** The plates: 9600 triangles, min area 5.014e-02, zero-area 0, duplicated triangles 0. That is a valid surface. `stone` (roof disc, parapet, plinth): 452 duplicated triangles, because the roof disc sits at z=120 and the parapet is centred on z=120 too, so the disc plane passes through the middle of the parapet. Real fault, real fix: the parapet stands on the roof, centre z = 120 + height/2.
+
+**The crumb, eliminated one candidate at a time.** Envelope removed (`PLATES=1`): crumb stays. Floor bands removed (`NOBAND=1`): crumb stays. AO off (`AO=0`): identical. Centroid normals replaced by tangent normals: identical. Then a long-lens detail view (`DZ`/`DFOV`, 25 m frame at 800 px = 31.8 px/m): the collar renders as a row of coins about 28 px across. `SPACING` is 0.45 m per group, so the renderer draws the surface as discs of radius 0.45 m, and 0.45 m at 31.8 px/m is 28 px. The coin pitch is the splat radius, not the mesh. Dropping the spacing to 0.1125 m (SPS=0.25) turns the ring into separate dots: the splat model cannot fill a near-edge-on 0.6 m slab at this scale, and at SPS=1.0 the same splats bulge past every thin silhouette.
+
+**What this means.** The crumb on the terrace collars and the teeth on the floor bands are a rendering artefact of the point-splat radius, not geometry. It appears on any feature thinner than the splat radius, and no amount of mesh work removes it. Judgements about features under about 1 m at the current framing have to be made with this in mind, or with a raised camera angle so the face is not edge-on.
+
+**Technique, recorded because it will come up again: when a render fault could be two things, remove one of them and look.** The envelope came off in one render, which ruled out coincidence in a picture rather than in an argument. The same move ruled out the floor bands, the AO term and the normals.
+
+**New switches in the scene, all parameterised, none object-specific:** `PLATES=1` (plates and bands only), `NOBAND=1` (drop the floor bands), `PLATE_OUT=<m>` (how far the plate edge stands proud of the envelope), `AO=<strength>`, `DZ`/`DFOV` (the long-lens detail view).
+
+### twr pass 9 - withdrawing the crumb diagnosis, and two real mesh faults found by measuring
+
+**Withdrawal.** Pass 7 concluded that the crumb on the terrace collars was `ring_band` building two triangles in the same place, and pass 8 withdrew the geometry cause in favour of the renderer's splat radius. Stating it plainly so nobody reads those passes as mesh findings: every collar and floor-band judgement in passes 5 to 7 was made on a renderer artefact, because the surface is drawn as discs of radius equal to the group's `SPACING` (0.45 m), and a disc of 0.45 m bulges past any feature thinner than 0.45 m. At 31.8 px/m that is 28 px, which is exactly the coin pitch measured in the long-lens detail view. The mesh was clean then and it is clean now. The one thing worth keeping from pass 7 is the rebuild itself: one shared vertex ring per loop point and per-vertex tangent normals make `ring_band` a valid surface, which it needs to be before a boolean ever touches it.
+
+**Method that found it, recorded because it is reusable: when a render fault could be two things, remove one of them and look.** Envelope removed. Floor bands removed. AO off. Centroid normals replaced by tangent normals. Then a long-lens view at 31.8 px/m. Each step was one render and each eliminated one candidate in a picture rather than in an argument.
+
+**Fault 1, the roof.** The roof disc sat at z=120 and the parapet was centred on z=120, so the disc plane ran through the middle of the parapet: 452 duplicated triangles, visible as beads in plan. Fixed by deriving the roof from the terrace: the deck's edge is the terrace plate's inner edge (`_loop(1.0)` pulled in by SETBACK), the deck sits level with the top of the plate (`TERRACE_Z[-1] + PLATE_T/2`), and the parapet stands on the plate with its centre at the deck level plus half its height. Deck, plate and parapet now share boundaries instead of crossing. Parapet after the fix: 3200 triangles, 0 duplicates.
+
+**Fault 2, the envelope's first ring, and it was a real bug in `frames`.** `rail1.frames` set `N[0]` and never set `B[0]`, so the first binormal was the zero vector. Ring 0 of every sweep therefore collapsed onto a line through the rail point: 400 zero-area triangles in the 240 000-triangle envelope, and 452 duplicated triangles in anything built on the base loop - the plinth. The tower's base was a knife edge, hidden by the plinth. One line fixes it: `B[0] = cross(T[0], N[0])`, normalised. This is the fault that a validity check finds and a render does not.
+
+**Validity after both fixes, per piece:** envelope 240 000 triangles, min area 1.58e-02, zero-area 0, exact duplicates 0, near duplicates 0. Roof deck 400 triangles, min area 0.238. Parapet 3200, min area 4.92e-02. Plinth 3200, min area 0.163. Each terrace plate 3200, min area 5.01e-02 to 6.85e-02. Each floor band 3200, min area 1.04e-02 to 2.04e-02. Nothing in the model has two triangles in one place any more.
+
+**The check itself** (standalone, one build): zero-area triangles; exact duplicates by sorted vertex key; near duplicates by triangle centroid within 2 mm in a 5 cm cell hash; and `rail1.loop_curvature` against half the band width, which is the folding test. Exact duplicates alone would have missed the roof-through-parapet crossing, because those triangles cross without sharing vertices - that is why the near-duplicate band is there.
+
+### twr pass 10 - the blast radius of the B[0] bug, measured, and the silhouette numbers
+
+**Consumer scan.** `rail1.frames` is the only frame implementation in the toolbox that left the first binormal unset. The other four each build it explicitly: `surf1.frames` returns `cross(T, N)` for every point, `core41._frames` fills `B[i]` from i=0, `core29._frames` seeds `B1[0]` from `cross(T[0], ref)`, `aniso1._frames` derives both from the surface normals. And `rail1` itself has exactly one consumer, `scenes/twr1.py`, because it is a file written for this tower. So the blast radius outside this scene is zero: it is a fix to my own layer, not an engine fix.
+
+**Which pieces were silently wrong, with the measurement that says so.** Only things built on ring 0, which is u=0: the envelope's first ring (400 zero-area triangles and a knife-edge base) and the plinth (452 exact duplicates). The floor bands sit at u = 1/32 to 31/32 and the terrace plates at u = 0.25, 0.50, 0.75, 1.00, so none of them ever touched ring 0. That is not an argument from the parameter list: the pre-fix run measured frame[22..30] and slab[0..2] at zero-area 0, exact duplicates 0, near duplicates 0 while the envelope and plinth were failing. So no earlier number for the bands or the plates is suspect.
+
+**Guard.** `rail1.frames` now raises `ValueError` when the first binormal is zero, naming the tangent, instead of returning a frame that builds a knife edge.
+
+**Whole-tower validity after the fix:** 38 pieces, every one at zero-area 0, exact duplicates 0, near duplicates 0.
+
+**Silhouette, measured from the model.** Mean radius at the four terrace levels: 14.50, 12.30, 10.10, 7.95 m. Width across, mean: 29.00, 24.60, 20.20, 15.90 m. Width across at the lobe crests: 32.34, 27.43, 22.53, 17.73 m. Height over width: 4.14 at the base, 7.55 at the roof. The roof is 55% of the base width, and every terrace takes the shaft in by exactly 2.20 m of radius, which is 7.6% of the base width, in one step.
+
+That is why the four drums read as four objects: the step is the whole of the taper. Two parameterised ways to change it, both one number: a proportional setback (SETBACK as a fraction of the local radius, so each terrace takes the same proportion in and the taper reads continuous), or fewer terraces at a larger step. Neither is applied yet; the silhouette as built is recorded here first.
+
+**The seam.** The plate's top face meets the setback wall at a 90 degree internal corner with no radius, which is what makes each collar read as a disc lying on a shaft rather than the shaft stepping. A rim radius on the plate's inner corner is the fix, and it is the same rule as the required rim radius elsewhere.
+
+### twr pass 11 - a continuous taper per drum, and the rim radius made required
+
+**The taper.** Each drum now narrows by DRUM_TAPER = 0.05 of its own radius from its foot to its top, applied in `radius(u)` as a fraction of the drum's height, on top of the 2.20 m setback at each terrace. The four terraces stay and the step stays; what changes is that the step is now a change of rate rather than the whole of the taper.
+
+Mean radius at each drum's foot: 14.50, 12.30, 10.10, 7.95 m. At each drum's top: 13.78, 11.69, 9.60, 7.55 m. Width across, mean, foot to top of each drum: 29.00 to 27.55, 24.60 to 23.37, 20.20 to 19.19, 15.90 to 15.09 m. The roof is 52% of the base width and the height over width goes from 4.14 at the base to 7.95 at the roof.
+
+**The rim radius, required rather than remembered.** `rail1.band_section(width, height, rim)` builds a rectangle with every corner cut by `rim`, and `ring_band` takes `rim` as a required argument with no default, so a caller cannot forget it. A negative rim raises. The scene's values: RIM_PLATE 0.06 m on the terrace plates, RIM_THIN 0.02 m on the 0.32 x 0.24 m floor bands, RIM_WIDE 0.10 m on the parapet and plinth. Every band is now an eight-sided section instead of four, so each band is 6400 triangles instead of 3200.
+
+**Validity after both changes:** 38 pieces, every one at zero-area 0, exact duplicates 0, near duplicates 0.
+
+**The renderer fix has not landed.** `git diff HEAD origin/main -- scripts/mesh_scene.py` is empty and the only commit on main since 0b29d4f is an eye scene. So the splat radius is still 0.45 m and the floor bands still read as fuzzy dashes. The band judgement stays open on purpose: it cannot be made until that change lands, and a raised camera angle would only hide it.
+**Before and after the lift.** Same ten blades, same law, only the lift changes:
+
+    lift per rank   pairs  violating  crossing edges  worst
+    1.92 mm (1.6x)    45       17            95        3.88 mm
+    6.00 mm (5.0x)    45        0             0        0
+
+A thickness-sized lift is not enough, and the reason is not the thickness: each blade carries its own bow and cup in its
+own frame, so neighbouring blades tilt relative to each other and the surfaces cross somewhere along the vane. Clearing
+the row takes a lift five times the vane thickness, which is a stack 54 mm deep on a 108 mm bone. The third part of the
+law is therefore not a lift at all: a blade's surface has to follow the surface of the blade it sits on, and nothing in
+the toolbox inherits a shape along an order.
+
+**The union.** `bool1` takes the same ten closed solids. At the passing lift the union returns 5 600 verts and 11 160
+faces, exactly the ten shells concatenated (no blade touches another), volume 0.00019706 m3. At the crossing lift it
+returns one fused shell, 23 600 faces, volume 0.00018483 m3, which is 6.2% less than the same blades apart: the overlap
+is absorbed into the surface and nothing in the result says which blade is over which. On the finer blade grid (64 x 18)
+the union does not compute at all: it stops at the sixth blade with one non-manifold edge and 2 edges with inconsistent
+winding.
+
+`renders/eagle/sheet_nest_cmp_p14.png` puts the ordered stack and the union in one camera at one scale (586 px/m, so
+1 px is 1.7 mm). The two panels look the same, and that is the finding rather than a failure of the render: a union of
+ten thin shells differs from the ten shells only at the crossings, and at this scale the crossings are sub-pixel. The
+evidence for the gap is the pair of numbers above, not the picture.
+KNOWN HOLE IN THAT CHECK, stated so it is not trusted further than it goes: it finds crossing triangles and exactly duplicated faces, but a COPLANAR PARTIAL OVERLAP is not detected without a 2D polygon clip. That is exactly what a badly-built band produces, because caps and walls built from the same loop overlap partially rather than exactly, so the tower own fault would have passed this check. The duplicated-and-reversed-face test covers the smallest version of it, not the general one.
+
+## the crease peak angle is a faceting measurement, so the old crease scores are WITHDRAWN, not superseded
+
+The skinning agent measured a ratio-0.90 chain joint at six cell sizes: the sharpest concave angle falls with the cell, 15.4 deg at
+8 mm, 7.6 at 5, 5.9 at 3.5, 4.2 at 2.5, 3.3 at 1.8, extrapolating to zero, while the fraction of junction edges over 20 deg is 0.0% at
+every one of those sizes. A real crease is a C1 discontinuity and holds its angle under refinement. That one does not, so the peak angle
+was measuring the mesh, not the shape.
+
+Every crease number formcheck has reported so far is therefore WITHDRAWN rather than superseded. Do not compare a new crease number with
+an old one; the old ones were scoring cell size. The score is now the population: how many edges sit over the threshold, what fraction of
+the region's edges they are, and how many chains they form, at a stated h. The absolute count is reported beside the fraction because a
+fraction lets a short real crease hide behind a large denominator. The peak is printed separately and marked as a faceting number, to be
+quoted only when it survives a second cell size.
+
+Fold-backs and self-intersection are untouched by this: both count something topological, which the mesh either does or does not do, and
+neither depends on resolution. That is why they belong on the verdict line and an angle does not.
+
+## inherit1: a sheet that inherits its surface, and why the third element of the row law is not a lift (agent: eagle exam)
+
+**The third element of the row law is not a lift.** A row of ten primaries on a 108 mm hand bone cleared `nest1` only
+when each rank was lifted 6.0 mm, five times the 1.2 mm vane: a 54 mm stack, against a folded wing whose vanes touch.
+The cause is not the spacing and not the thickness. Each blade carried its own bow and cup in its own frame, so
+neighbours tilted relative to one another and crossed somewhere along the vane, and the lift was only a stand-in for a
+relation the toolbox could not express: the upper sheet's surface is a FUNCTION OF the lower sheet's surface.
+
+`core/inherit1.py` says the relation directly, in two forms, neither of which knows the object:
+
+    ride(base, upper, gap, band, extend)      two sheets: every upper point is measured against the base's mid-surface
+                                              along the base's normal and moved to half the two thicknesses plus `gap`.
+                                              With `extend` the part outside the base's footprint carries the nearest
+                                              ridden displacement, so the upper sheet is a function of the lower one over
+                                              its whole extent, not only where they overlap.
+    from_carrier(carrier, rects, gap)         a row on ONE carrier surface: each sheet is a rectangle in the carrier's
+                                              parameter domain, and sheet k is the carrier offset by k*(T+gap). Nothing
+                                              can cross, because every sheet is a slice of one offset family.
+
+The eagle is the first caller (`scenes/eagle_nest.py`, `INHERIT=2`). Same ten blades, same bone, same law, vane 1.2 mm:
+
+    placement                                   pairs  violating  crossings  stack height
+    lift per rank, 1.92 mm (1.6x the vane)        45       17         95       17.3 mm
+    lift per rank, 6.00 mm (5.0x the vane)        45        0          0       54.0 mm
+    ride(), pairwise                              45       12          8       69.5 mm
+    from_carrier(), gap 0.20 mm                   45        0          0       13.8 mm
+
+The pairwise `ride` is not enough for a fan: where two blades diverge, "the nearest point on the sheet below" is
+ambiguous, the displacements pile up (69.5 mm) and the check still finds 8 crossings. A fan needs the carrier form,
+where every blade is a rectangle in one surface. The row then clears at a clearance the thickness sets - 9 x (1.2 +
+0.20) mm = 13.8 mm, four times shallower than the lift that only just passed, and 3.9 times shallower than the lift
+that failed.
+
+**Overlap order is not geometry.** Do not ask a union to carry it. At a passing lift `bool1` returns the ten shells
+concatenated because nothing touches: correct, and a no-op. At a crossing lift it fuses into one shell whose volume is
+6.2% below the same blades apart, and nothing in the result says which blade is over which. Rank is DATA on the blade:
+a blade knows its rank, the renderer draws in rank order, and the boolean is not the tool for this.
+
+`nest1` also loses a check that could never pass: with `solve=False` the solver never moves a sheet, so `nest_cleared`
+read FAIL on every measured arrangement. It is now `nest_measured` (OK) in that case and says plainly that the number to
+read is `nest_final_check`.
+## 14:5x - form1 freeform test: the failures bisected (validator refuses to score, by rule 3 above)
+- The freeform test (rail bending in two planes, five changing sections, keel and ridge fading, roll 0-38 deg) does not
+  close: 292 boundary edges, and self-intersection fails with 1,401 crossing pairs, first at the start cap.
+- Bisected, four builds at h=0.006, k=0.01:
+    straight rail, general sections   boundary 538, self-int FAIL 1987
+    half-curved rail, general sections boundary 294, self-int FAIL 1511
+    full rail, circular sections      CLOSED, boundary 0, self-int FAIL 1278
+    full rail, general sections       boundary 178, self-int FAIL 1644
+  Rail curvature is not the cause of the open stitch; a circular section closes on the same rail.
+- Second sweep isolating the section: A no roll w!=h with bumps: open (180). B roll with w==h with bumps: open (450).
+  C roll with w!=h, no bumps (circle scaled by w,h): CLOSED, boundary 0. So the open stitch follows the OUTLINE BEING
+  NON-CIRCULAR (a radius that varies with the section angle), not roll, not w!=h, not rail curvature, not the cap
+  (cap flat and round both fail). That points at the kernel's handling of a callable shape whose radius varies per
+  station: the ring is stitched as if consecutive stations had matching angular parameter, which a bump breaks.
+- Self-intersection fails even in the closed case C, with a plain scaled circle on this rail: 1,693 pairs. That is the
+  test case being infeasible rather than a mesher bug - sections up to 0.10 m wide on a rail whose radius of curvature
+  is near 0.1 m must pass through themselves on the inside of the bend. The freeform test needs a rail whose curvature
+  radius stays above the section half-width, or narrower sections. Recorded so nobody chases a mesher ghost.
+
+## 15:0x - CORRECTION: the freeform case was NOT infeasible. The crossings are a stitching fault.
+- The 14:5x entry said the freeform test was infeasible because the section was too wide for the bend. The
+  arithmetic does not support that and the claim is WITHDRAWN. Measured on the rail as built:
+    smallest radius of curvature 0.1459 m; largest section half-extent 0.0499 m; ratio 2.92
+  A sweep of that section round that bend does not have to pass through itself at any resolution.
+- Where the crossings actually are (build C, closed, 1,693 pairs, scripts/probe_freeform_crossings.py):
+    ring gap between the two triangles: 5th/50th/95th percentile 0.3/1.0/1.3 ring spacings
+    ALL 1,693 pairs are on the same ring or on adjacent rings; 193 of them are within one ring
+    u distribution: 57/8/26/10/45 in the first half, 312/366/335/260/274 in the second
+    local curvature radius at the crossings: median 0.65 m (5th 0.24, 95th 5.1) - nowhere near the bound
+    section frame rotation: max 2.21 rad/m, that is 126.9 deg/m and 0.76 deg per 6 mm ring
+  So the crossings are not a fold of the shape and not twist from roll. They are inside the stitch: faces
+  within one ring band passing through each other. That is the same fault family as the open mesh with a
+  bump, which is a correspondence fault: consecutive rings are joined by angular parameter, and once the
+  radius varies with the parameter the joined points are not corresponding points. Arc-length fraction of
+  the outline is the fix, and it is a kernel rule (core41), not something this module can patch.
+- The curvature precondition stays in the builder anyway (form1.Mass.check_feasible, raises when the
+  smallest curvature radius is below the section half-extent), because an infeasible sweep should be
+  refused at construction rather than reported as a self-intersection afterwards. It is necessary, not
+  sufficient, and it does not catch this case. Recorded so nobody reads a PASS from it as a promise.
+
+## 15:1x - freeform re-authored to a stated margin; the reach is not w or h
+- The kernel agent's 0.2238 m reach is right and my first check_feasible was wrong: it compared the curvature radius with
+  the section's w and h, which the keel and the ridge push past by a factor of about two, so it passed a mass that was
+  infeasible. check_feasible now measures the OUTLINE'S REACH - the farthest surface point from the spine - on a coarse
+  build of the mass, not from a formula (a formula disagreed with the built geometry by 10 per cent, which is exactly the
+  kind of silent value this project keeps finding), and raises when the smallest curvature radius is below it.
+- Measured: reach 0.204 m at h = 0.012 (kernel 0.224 m at its own size), rail curvature radius 0.146 m as authored, ratio
+  0.72. Infeasible, and it was infeasible when it was authored.
+- Re-authored the way the parent asked, option 1: keep the keel and the ridge, open the bend. The rail's lateral offsets
+  are scaled by 0.45, giving a smallest curvature radius of 0.375 m against a reach of 0.204 m, ratio 1.84, above the
+  stated 1.5 margin. The margin is now declared in the script before the mass is built, and the script opens the bend
+  automatically until the requirement holds, so the authoring step cannot quietly produce an infeasible sweep again.
+- STILL NOT JUDGED: at f = 0.45 the mesh is closed? No - 306 boundary edges, and self-intersection FAILs with 1,514
+  crossing pairs. The crossings are stitch-local, as localised earlier, so the freeform cannot be judged until the kernel
+  joins rings by arc-length fraction. The verdict line refuses crease and fold-back numbers, which is correct.
+- Local-edit locality, measured but not yet a judgement: one key's keel deepened 50 per cent moves 5.7 mm at most and
+  moves 0.0 per cent of the surface more than 0.5 per cent of the diagonal. That number is not quotable until the mesh is
+  valid, and it is recorded here only so the next run can compare.
+
+- NOTE ON A DUPLICATE: another agent committed the same reach fix to form1.py at about the same time (check_feasible
+  comparing the curvature radius with the outline's reach). This branch's version is the one kept, because it measures
+  the reach on a coarse build of the mass rather than from a formula and the freeform script opens the bend until the
+  margin holds. The other version refused the freeform at ratio 0.65 with the same conclusion; nothing was lost but the
+  duplicate, and both of us were right that w and h were the wrong comparison.
+
+### twr pass 12 - the plan is a rounded square, and the twist has corners to move
+
+**The section, changed and nothing else.** The plan was a lobed circle, which is why the elevation had no straight line in it: a round plan gives the twist nothing to move and the eye nothing to read, so the form read as a turned object. The section is now a superellipse - `SECTION_N = 8.22`, solved numerically rather than guessed, against the target corner radius - with `LOBE = 0` and the lobe parameters kept in the file so a lobed plan is still one number away. Everything else is unchanged: same height, floors, terraces, setback, taper, twist, plates, bands.
+
+Measured at mid height, from the built loop: corner radius 2.19 m = 0.178 of the half width (target 0.18), width across the flats 24.60 m, width across the corners 31.94 m. At the base the same ratios give 29.00 m across the flats and 37.66 m across the corners.
+
+The exponent was found by bisection on the curvature radius of a sampled superellipse: n=4.6 gives 0.338 of the half width, n=6.0 gives 0.252, n=8.22 gives 0.180, n=12 gives 0.121. The first attempt at 4.6 was reported as 0.333 by the build and corrected in the same pass, which is the reason the number is printed at all.
+
+**Twist, reported as asked.** TWIST_PER_FLOOR = 4.5 degrees, so 36 degrees per drum (eight floors) and 144 degrees from base to top. That is well above the 20 degree threshold where corners barely move between terraces, so no change was needed and none was made.
+
+**The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
+
+**Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.
+
+### twr pass 13 - the first opening, and the renderer path that never had the fix
+
+**The opening, cut with bool1.** One opening, 3.00 x 1.20 m, in the shaft wall 3 m above the z=30 terrace, cut with a
+prism whose outer face stands 0.25 m proud and whose inner face is 0.60 m inside the wall. The prism is placed on the
+surface normal at the opening's centre, and the centre is chosen as the middle of the flattest run of wall facing the
+camera - an opening that straddles a corner gets a shallow reveal at its edges, and that is a placement fault, not a
+cutter fault. Measured flat-run deviation over +-1.6 m: 0.00 degrees, so the face is flat to the tolerance of the sample.
+
+Result: subtract 2.7 s, 240 196 triangles, closed True, manifold True, boundary edges 0, non-manifold edges 0. Volume
+81 560.16 to 81 557.98 m3, a drop of 2.180, and the cutter-body intersection measured independently is also 2.180 - the
+boolean removes exactly the material the cutter overlaps.
+
+Reveal depth at four points, marched along the local wall normal into the result until the first solid: top 0.60 m,
+bottom 0.60 m, left 0.00 m, right 0.00 m. The two zeros are not shallow reveals: those points sit on the opening's side
+wall, so the march meets solid at zero. On a flat face the reveal is 0.60 m at top and bottom and the jambs are the
+cutter's own vertical side walls, which is what a prism produces. Proudness at the same four points: 0.25 m at all four.
+
+Rim dihedral over the whole result: 360 294 edges, 3 547 between 15 and 175 degrees, median 76.1, 10th percentile 63.7,
+90th 110.7. That is the whole mesh, not the rim: the per-rim subset needs the dihedral midpoints filtered against the
+opening's own bounding box, which is the next measurement, not this one.
+
+An earlier run placed the same opening where the normal simply faced the camera and got reveal depths of 0.23, 0.38,
+0.61 and 0.60 m - a 62 per cent variation - because that point sat near a corner of the rounded square. Same cutter, same
+size, different placement. That is the difference between measuring and assuming.
+
+**The renderer finding.** My clay renders go through core16.soft_render, which has no face path and no pixel rule: every
+part is a point cloud carrying the scene's SPACING, which was 0.45 m for every group. shade1's pixel rule (commit
+b461499) applies only to parts passed with `faces`, and scripts/mesh_scene.py never imports shade1 - there is no
+reference to it in the file. So the pixel rule had never applied to a render of mine, which is why no warning printed.
+Three spacings on the same view settled the band question: at 0.45 m a 0.32 x 0.24 m band is smaller than one splat and
+can only be drawn as a lump; at 0.1125 m it reads as a thin line and the drum speckles at SS=1; at 0.10 m with SS=2 the
+bands are continuous thin lines at all 31 levels and the fuzz is gone. The band was never wrong.
+
+Recipe from here: 0.10 m spacing with SS=2 for the record set, 0.45 m only for look-sees and labelled as such.
+
+**Facade decisions, recorded as decisions.**
+- The openings follow the face, so the array spirals 36 degrees per drum and 144 degrees over the height, and the spiral
+  is the motif. Fixed compass directions would slide an opening 144 degrees across the wall, which reads as a mistake.
+- Four calls, one per drum, because the azimuth is continuous and the radius is not: each terrace steps the surface in by
+  2.20 m and a single call cannot place a row across a 2.20 m cliff. Each call carries its own drum radius, its own 5 per
+  cent taper and its own column count.
+- The far side is a second call with the side turned 180 degrees, never a mirror: on a body that turns 144 degrees a
+  mirror maps azimuth a to 180-a and lands up to 61.6 degrees away from the true far side.
+- STEP MODE, not count mode. The 3.00 m module is the design intent, so the spacing is kept exact and the end margin is
+  reported. Count mode would shorten every step by the rounding, which is 1.53 per cent on a 10.34 m row.
