@@ -48,8 +48,8 @@ def _head(h, ears=True):
     add(E((mx * 0.5, -0.086, -0.044), (0.016, 0.012, 0.012)), 0.010)                       # philtrum / upper lip base
     add(E((mx, -0.084, -0.0500), (0.020, 0.0100, 0.0068), (0, mr, 0)), 0.006)              # upper lip
     add(E((mx, -0.082, -0.0630), (0.018, 0.0100, 0.0068), (0, mr, 0)), 0.006)              # lower lip
-    for f in sym(lambda s: E((eye_center(s)[0], -0.077, 0.0275 + o['eye_z'][s]), (0.0170, 0.0105, 0.0075))): add(f, 0.007)   # upper lid
-    for f in sym(lambda s: E((eye_center(s)[0], -0.077, 0.0110 + o['eye_z'][s]), (0.0155, 0.0100, 0.0065))): add(f, 0.007)  # lower lid
+    for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0262 + o['eye_z'][s]), (0.0165, 0.0095, 0.0042))): add(f, 0.004)   # upper lid: a thin roll above the slit margin (z 24.5 mm)
+    for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0135 + o['eye_z'][s]), (0.0150, 0.0090, 0.0032))): add(f, 0.004)  # lower lid: thin margin below the slit (z 14.5 mm)
     # neck into shoulders: one swept section. Neck 0.079 m visible below the chin (0.35 head height), then a quick flare to 2x head width over 1/3 head height
     ss = lambda t: t * t * (3 - 2 * t)
     zn, zf = NECK_Z, NECK_Z - 0.076; zb = zf - 0.060

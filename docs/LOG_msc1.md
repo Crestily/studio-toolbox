@@ -103,3 +103,8 @@ Junction table (p95 |signed dihedral|, degrees, h=0.003, hard min / smooth min /
 ## nostrils and iris (preview)
 - Nostrils: slit ellipsoids (2.8 x 8.5 x 6 mm half-axes) on the underside of the nose at z=-0.0385, long axis back and out, yaw 30 degrees, rim 1.5 mm. Were forward-facing round holes at y=-0.1085.
 - Iris: half-angle 0.51 rad, so diameter 0.49 of the ball (11.7 of 24 mm; sin 0.51 = 0.488); pupil 0.18. Cornea width follows the iris, bulge 12% of the radius (1.5 mm). Highlight is a render/material job, not geometry; not done.
+
+## lids as the margin of the slit (preview)
+- The slit already sets the aperture: z 14.5 to 24.5 mm at the surface (iris spans 14.4 to 26.6 at its front), so the upper margin crosses the iris top by about 2 mm and the lower margin meets the iris bottom. The lid masses were the problem: 7.5 mm and 6.5 mm z half-axes lay over it as a roll and a bag. Now upper (16.5, 9.5, 4.2) at z=26.2, lower (15, 9, 3.2) at z=13.5, both y=-79, fillet 4 mm (was 7). Probe right eye, slit/no slit: centre -82.0 / -83.5, 5 mm lateral -81.7 / -82.0, 5 mm up -87.8, 5 mm down -86.8 (was -86.3).
+- Correction to the figure supplied for the cornea: 1.5 mm bulge, not 2.5 (an apex at 2.5 mm would stand in front of the brow-cheek line at y=-87 found by the probe). The geometry wins over the quoted figure.
+- Visible fault: the lid margins look frilly in the preview (thin sliver strips along the carve rim).
