@@ -328,8 +328,15 @@ def jacket(P):
     """The jacket: a shell over the torso, cut at the hem and the collar, and a sleeve tube on each
     arm, joined with a narrow blend so the shoulder reads as a seam instead of one slab. The armpit
     stays open, which is what gives the arm its own shadow against the body."""
-    band = np.maximum(P[:, 2] - (L['neck'][2] + 0.028), (L['hip'][2] - 0.004) - P[:, 2])
-    d = shell_offset(torso(P), P, 0.032, region=band, rim=0.006, rim_h=0.005)
+    # The shell is built from the torso's own section table with a millimetre grow, not by pushing
+    # the field out: shell_offset scales with the field's gradient, and the swept field is smooth
+    # enough there that a 32 mm offset came out at 66 mm, wide enough to swallow the arms.
+    st = _torso(grow=0.034, zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028)
+    z0, cx0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][4], st[0][5], st[0][7]
+    roll = [(0, cx0, 0.0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
+            (1, cx0, 0.0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
+    st = roll + [(i + 2, cx, cy, z, hu, hv, 0, pw) for (i, cx, cy, z, hu, hv, _, pw) in st]
+    d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     for sy in (1, -1):
         a = [x for x in _arm(sy, 0.013) if x[3] >= L['wrist'][2] + 0.030]
         d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 0.0)), 0.002)
