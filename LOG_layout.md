@@ -369,3 +369,11 @@ face_array on a closed SHELL places twice as many elements as on the solid: the 
 outer wall on the near side, so the far-face call selects it too. Measured on the tube: 24 windows per segment instead of 12. Always pass
 the outer surface (or a plain prism of the same plan) to face_array, and report both counts when the surface is a shell. Same family as the
 sub-cell and coincident-wall preconditions: a declared input that is silently the wrong surface.
+
+## THE SINGLE-SIDED CHECK IS IN face_array (parent's precondition, verified both ways)
+`face_array` now reports a `walls` entry first: the number of chains at each level of the placement surface.
+  solid prism of the same plan: ok True, "single-sided: 1 chain at every level (3 rows)", 18 placements.
+  tube with its inner wall reversed: ok False, "NOT single-sided: 2 chains at one level (max over 3 rows) ... the count should be 18,
+  not 36", 36 placements.
+So the doubling is now a reported failure with both numbers, not something to remember. A closed shell must be passed as its outer
+surface only.

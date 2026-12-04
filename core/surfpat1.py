@@ -557,6 +557,21 @@ def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_
                                         flat_rate, flat_window, float(md.mean()), float(cr.mean()), 100 * float(sp.mean()), float(fl.mean()), side_cos)))
     except Exception:
         pass
+    # ---- PRECONDITION: the placement surface must be single-sided. On a closed shell the inner wall on the far side faces the same
+    # direction as the outer wall on the near side, so the far-face call selects it too and the element count doubles silently.
+    try:
+        per = {}
+        for r in g.rows: per.setdefault(round(float(r['level']), 9), 0); per[round(float(r['level']), 9)] += 1
+        nchain = max(per.values()) if per else 1
+        if nchain > 1:
+            g.report.insert(0, dict(name='walls', ok=False, worst=float(nchain),
+                                    message='the placement surface is NOT single-sided: %d chains at one level (max over %d rows), so more than one wall faces this direction and every count on this call is inflated. On a closed shell the inner wall on the far side faces the same way as the outer wall on the near side. Pass the OUTER surface only (or a plain prism of the same plan): the count should be %d, not %d.' % (
+                                        nchain, len(per), int(round(len(g) / nchain)), len(g))))
+        else:
+            g.report.insert(0, dict(name='walls', ok=True, worst=1.0,
+                                    message='placement surface is single-sided: 1 chain at every level (%d rows)' % len(per)))
+    except Exception:
+        pass
     if declared is not None:
         st = np.array([r['step'] for r in g.rows]) if g.rows else np.zeros(1)
         band = float(np.mean([r['length'] for r in g.rows])) if g.rows else 0.0
