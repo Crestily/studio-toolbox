@@ -1244,3 +1244,23 @@ So competition is not the source either. The remaining candidate is the azimuth 
 a = radians(137.507764) * fc about an axis perpendicular to the parent's own direction, and that local axis
 rotates with the parent, so a golden sequence about local perpendiculars does not project to an even spread about
 the vertical.
+
+## Lateral azimuth by parent order, and a fix that did not work
+
+Lateral direction azimuth about the vertical, share per 30 deg sector (even = 0.083), max/min among occupied:
+  parent order 0  n   7  ratio  1.00
+  parent order 1  n  16  ratio  3.00
+  parent order 2  n  34  ratio  6.00
+  parent order 3  n 164  ratio  7.25
+  parent order 4  n 769  ratio  2.23
+Evenness is perfect where the parent is vertical and decays with order, as the rotating-perpendicular mechanism
+predicts.
+
+THE FIX DID NOT WORK. azimuth_world applies the golden increment to the parent's own world azimuth instead of to
+a perpendicular that turns with the parent. Measured, the same table:
+  order 0 1.00, order 1 4.00, order 2 5.00, order 3 13.00, order 4 2.66
+No better at any order, worse at order 3. So either the reference is not the cause, or this implementation of it
+is not the change that moves it. n is small at orders 1 to 3 (15 to 155), so part of the movement is noise, but
+order 4 with 753 laterals moves 2.23 -> 2.66, which is the one comparison with enough samples to trust.
+Next run: keep the parameter (TIP_AZ_WORLD, default 0) and leave it off, and measure where the tips diverge from
+their laterals' azimuths - between the fork and the tip - rather than at the fork.

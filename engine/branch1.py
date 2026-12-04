@@ -1056,7 +1056,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
               up_bias_tip=None, bias_span=6.0,
               forks_per_tip=99,
               max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6,
-              axis_hold=0.0, axis_dir=(0.0, 0.0, 1.0), axis_hold_grow=0.0):
+              axis_hold=0.0, axis_dir=(0.0, 0.0, 1.0), axis_hold_grow=0.0, azimuth_world=False):
     """THE OTHER GROWTH MODE: no attractors, no target volume. Every tip carries a direction, a length
     increment and a vigour; a tip forks at a DECLARED angle in a plane that turns by a fixed irrational angle
     between successive forks; the continuing child keeps most of the parent's vigour and the lateral takes a
@@ -1193,6 +1193,19 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
                 axis = _unit(axis)
                 a = np.radians(golden) * fc if plane == 'golden' else float(rng.random() * 2.0 * np.pi)
                 axis = _unit(axis * np.cos(a) + np.cross(d, axis) * np.sin(a))
+                # A GOLDEN SEQUENCE IS EVEN ONLY ABOUT A FIXED AXIS. Rotating by 137.5 deg about a perpendicular
+                # that turns with the parent traces a curve on the sphere, not a circle about the vertical, so
+                # successive forks project to uneven world azimuths (measured: lateral azimuth max/min 1.00 at
+                # the trunk, 3.00 at order 1, 6.00 at order 2, 7.25 at order 3). With azimuth_world the increment
+                # is applied to the WORLD azimuth of the parent's own direction instead, so the sequence advances
+                # evenly in projection; the departure angle is unchanged because the lateral is still built by
+                # rotating d by _ang toward that world direction.
+                if azimuth_world and plane == 'golden':
+                    _az = np.arctan2(d[1], d[0]) + np.radians(golden) * fc
+                    _u = np.array([np.cos(_az), np.sin(_az), 0.0])
+                    if float(np.linalg.norm(_u - d * float(_u @ d))) < 1e-6:
+                        _u = np.array([1.0, 0.0, 0.0])
+                    axis = _unit(_u - d * float(_u @ d))
                 # THE DEPARTURE ANGLE IS A FUNCTION OF ORDER, WITH A DISTRIBUTION, NOT A CONSTANT. Measured
                 # before this: median 34.6 / 34.8 / 34.4 / 35.4 deg at orders 1..4, a constant to within 1 deg
                 # with a 4 deg spread, so the angle was never declared as a function of anything. Lower orders

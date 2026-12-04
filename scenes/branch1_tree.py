@@ -285,7 +285,7 @@ def build(verbose=True):
                             bias_span=float(os.environ.get('TIP_SPAN', '6.0')),
                             max_order=int(os.environ.get('TIP_ORDER', '6')),
                             max_nodes=int(os.environ.get('TIP_NODES', '60000')), seed_rng=7,
-                            points=crown_pts, attr_w=float(os.environ.get('ATTR_W', '0.30')), attr_radius=1.2, axis_hold=float(os.environ.get('TIP_AXIS_HOLD', '0.0')), axis_hold_grow=float(os.environ.get('TIP_AXIS_GROW', '0.0')))
+                            points=crown_pts, attr_w=float(os.environ.get('ATTR_W', '0.30')), attr_radius=1.2, axis_hold=float(os.environ.get('TIP_AXIS_HOLD', '0.0')), axis_hold_grow=float(os.environ.get('TIP_AXIS_GROW', '0.0')), azimuth_world=bool(int(os.environ.get('TIP_AZ_WORLD','0'))))
         runs = [dict(run=_runT, hosts=hostA, src=-1)]
 
     if _MODE_TIPS:
