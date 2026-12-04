@@ -1,0 +1,101 @@
+# LOG_stair.md - spiral staircase exam
+
+Owner: the stair agent. Nobody else writes here; this agent writes nowhere else in the log.
+Newest entries at the end. Numbers here are measured, not relayed.
+
+## pass 01 - newel + 16 treads, hash e605d5f8
+
+Subject: outer dia 2.40, newel 0.22 dia, 16 risers x 0.19 = 3.04, going 0.28 at the walk line r = 0.30,
+tread 40 mm, handrail 0.90 above the nosing, treads cantilever, no outer stringer.
+
+Build: newel = bool1.cylinder r 0.110, z 0 to 3.040. Treads = one bool1.prism (annular-sector plan polygon,
+40 mm thick) placed 16 times by layout1.along_curve with spacing = the going. One bool1.union(newel, treads).
+
+VERDICT: fold-backs FAIL | resolution floor PASS | self-intersection PASS | creases scored.
+
+### the three numbers
+- going 0.2800 m (min 0.2800, max 0.2801) coarse and fine. asked 0.2800.
+- rise 0.1900 m, coarse and fine. nosings z 0.190 to 3.040: 2.850 m of climb over 16 treads plus the first
+  0.190 riser = 3.040 total.
+- handrail datum 0.90 m above the nosing: z 1.09 at the first nosing to 3.94 at the last, same pitch, same turn.
+  Not built in pass 01.
+
+### crease population (25 deg, both cells)
+614 of 10374 (5.92%) coarse; 1062 of 20259 (5.24%) fine; 16 chains at each cell; peak 93.4 / 91.7 deg.
+The peak does not survive the second cell, so it is a faceting number and is not quoted as a shape number.
+All of them lie inside r = 0.14 m of the axis: masking the crease check to the tread-root region returns the
+same count as the whole model. Every crease in this subject is a tread root.
+
+### the fold-back
+2 edges coarse / 5 fine, all at exactly 180.0 deg, one chain at [0.09, 0.064, 0.15] m, on a sliver pair of face
+areas 1.1e-7 and 6.9e-6 m2 where the union splits tread 0 underside against the newel wall. Zero thickness, not a
+folded surface: volume matches the analytic solid (0.54169 / 0.54194 against 0.5417) and the exact segment-triangle
+self-intersection test is 0 / 0 pairs. A boolean defect, not a stair defect. Reported, not worked around.
+
+### the toolbox gaps this subject found
+1. No mesh-level fillet anywhere. The union of a plate into a cylinder leaves a real 90 deg concave corner at every
+   tread root. There is no primitive or operation that rounds or fades it, so the junction is unbuildable as drawn.
+2. bool1.simplify is not a repair: 6920 -> 5032 triangles, creases 614 -> 312, and folds 2 -> 3. It makes the
+   defect it was applied for worse. Measured, not inferred.
+3. formcheck1.self_intersections is a plane-straddle test with a per-triangle KDTree broad phase. On fan-capped
+   plates it reports 24339 / 51456 pairs where the exact segment-triangle test reports 0 / 0, and it runs out of
+   memory on the full population. It needs the exact narrow phase alongside it before its count means anything.
+4. bool1.prism fan-caps from the polygon centroid, which puts zero-area triangles into the mesh (3 coarse, 5 fine
+   here, all at tread roots). Those are what a fold-back count picks up first.
+5. The angular-parameter ring stitching fault in the sweep path was NOT hit: a tread is a prism, so no sweep ran.
+   Not exercised, not worked around.
+
+### consequences to state, not to correct
+16 treads at a 0.280 going give a pitch of 53.476 deg and a total turn of 855.62 deg (2.377 turns), walk arc 4.48 m.
+Sixteen treads at that going do not come back to 360 deg. That is the arithmetic of the numbers asked for, and
+855.62 deg is not an error to be measured later.
+
+### instruments that were wrong in a way that looked like a result
+- the walk-line section unwrapped theta onto a single 2*pi turn and reported a going of 0.0751 m: aliasing across
+  2.38 turns. Fixed by reading the going per tread (each tread's top face, angular extent at r).
+- the junction line printed a global numerator over a regional denominator (614 over 3538 edges, "25.00%").
+  Fixed by masking the crease check to the region and reporting only counts that share one edge space.
+- the first render framing scaled by the bbox diagonal, which left the elevation at 45% of the sheet. Fixed to
+  scale on the largest single extent, one scale for every view.
+
+### renders
+front_clay.png (pass 01, one scale, clay, flat background, crease population stamped on the sheet).
+One view at a time, on a shared single-CPU box.
+
+## pass 01 - renders (one view at a time, shared single-CPU box)
+
+Rendered from the same build, hash e605d5f8, one scale across every view (0.90 of the frame against the widest
+projection, scale 180.0 px/m at 800 px). Clay views: front, right, back, left, three-quarter; colour three-quarter;
+plan section at z = 1.14 m; walk-line section. Each sheet carries the pass number, the hash and the crease
+population as a fraction at both cell sizes (5.92% / 5.24%).
+
+Timings: front 7.1 s, right 7.5 s, back 7.5 s, left 7.9 s, three-quarter 8.5 s, colour 8.5 s, plan section 1.8 s.
+No render was killed, so nothing was downscaled and no retry was needed.
+
+### what the pictures show
+- front: 16 treads edge-on round the column, 2.400 m wide against 3.040 m tall. The bars differ in projected length
+  because each tread sits at its own angle; that is the projection, not a variation in the going.
+- plan: the true top view is a SOLID DISC of radius 1.20 m, because 2.377 turns of 53.5 deg treads cover the
+  annulus. The plan that carries the shape is the horizontal section at z = 1.14 m: the bottom six treads form a
+  321 deg fan with a 39 deg notch, and that notch is 360 - 6 x 53.476.
+- silhouette, front against side: height 3.0400, width 2.4000 both, ratio 1.000000; area 1.2954 against 1.3067 m2,
+  ratio 0.9913; 20 bands, band ratios 0.78 to 1.30. The widths match because the helix fills the circle in every
+  direction. The bands do not match, because the helix is not symmetric view to view.
+
+### new toolbox gaps from the renders
+6. COINCIDENT FACES SURVIVE THE UNION. The newel runs to z = 3.040 and the top tread's upper face sits at the same
+   z, so the union leaves duplicate coplanar faces at that interface: the house check counts 6 duplicate faces
+   coarse, 51 fine. They z-fight in every render (visible as grey streaks across the top tread) and they are the
+   same defect class as the sliver pair, so they probably share a cause.
+7. formcheck1.rasterise returns mask, zbuf and nrm but NOT the face id per pixel, so a per-instance colour view
+   cannot be built on the house rasteriser at all. I had to copy the rasteriser to get an id buffer. It should
+   return idbuf; that is a one-line change to the house function and it unlocks every colour-by-instance view.
+
+### instrument faults in the render path, recorded
+- the first framing scaled by the bbox diagonal, which left the elevation at 45% of the sheet and later cropped the
+  three-quarter. Now scaled by the widest projected extent over all six views, so one scale and nothing is cropped.
+- the colour view first came out with the newel striped in tread hues: the owner was assigned by nearest source
+  vertex, so newel vertices near a tread root took the tread's colour. Fixed by forcing faces on the newel wall to
+  the newel. Mine, not the toolbox's.
+- a plan drawn from the top-face outlines was unreadable (16 tops overlaid plus their triangulations). Dropped. The
+  section at z = 1.14 m does the job with no drawing code at all.
