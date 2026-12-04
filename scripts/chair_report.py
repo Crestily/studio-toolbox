@@ -150,5 +150,21 @@ line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s (thinnest o
     cr['over'], cr['edges'], 100 * cr['fraction'], THR, k, cr2['over'], cr2['edges'], 100 * cr2['fraction'], k2, cr['concave_over'], cr2['concave_over'], cr['peak'], k, cr2['peak'], k2)
 R['verdict_line'] = line
 open(os.path.join(D, TAG + '_verdict.txt'), 'w').write(line + '\n')
+# ---- print the verdict line and the cell range ON the sheet: a PASS without the cell range it holds over is unsupported
+import textwrap
+from PIL import Image as _I, ImageDraw as _ID
+_sp = os.path.join(D, TAG + '_sheet.png')
+if os.path.exists(_sp):
+    _im = _I.open(_sp).convert('RGB')
+    _note = os.environ.get('CELLNOTE', '')
+    _parts = textwrap.wrap(line, 148) + ([_note] if _note else [])
+    _bh = 20 * len(_parts) + 14
+    _out = _I.new('RGB', (_im.width, _im.height + _bh), (252, 252, 252))
+    _out.paste(_im, (0, _bh))
+    _dr = _ID.Draw(_out); _f = FC._font(13)
+    for _i, _t in enumerate(_parts):
+        _dr.text((10, 7 + 20 * _i), _t, fill=(20, 20, 20), font=_f)
+    _out.save(_sp)
+    print('sheet titled: %s' % _sp, flush=True)
 json.dump(R, open(os.path.join(D, TAG + '_numbers.json'), 'w'), indent=1, default=float)
 print(line); print(json.dumps(R['measured'], indent=1, default=float)); print(json.dumps(R['creases_joint'], indent=1)); print(D, '%.0fs' % (time.time() - t0))
