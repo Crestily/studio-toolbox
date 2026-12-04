@@ -221,3 +221,16 @@
   hem, then the chest planes.
 - Hands: fingers blended into the palm (k=6 mm), slimmed, gap between fingers. Not visible at figure
   scale yet.
+
+## 01:37 - shell_offset over-offsets on swept fields (the real cause of the slab)
+- shell_offset pushes the field out by t, which is only true for a unit-distance field. The swept
+  torso is not one: a 32 mm offset came out at 66 mm at the chest and 108 mm at the waist. The jacket
+  half width was 216 mm against an arm outer edge of 203 mm, so the jacket was wider than the arms and
+  the whole upper body read as one block.
+- Fixed by building the jacket from the torso section table with a millimetre grow (34 mm). Measured
+  after: shell 184 mm, arm 216 mm, so the arm sits 32 mm proud. The armpit gap opens and the waist
+  narrows.
+- The pants have the same bug (they were shell_offset(body, 26 mm)). First try: seat and legs from
+  the section tables with a 26 mm grow. The waist flange goes away, but the legs come out too wide
+  and swallow the hands, and the seat block leaves a lump at the crotch. Reverted for now; needs a
+  smaller grow on the legs (about 16 mm) and the hands moved out from under the hip.
