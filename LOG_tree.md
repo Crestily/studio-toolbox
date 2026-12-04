@@ -1453,3 +1453,21 @@ explained.
 - First fork ratio: TIP_SHARE 0.30 / 0.45 / 0.70 -> ratio 0.01 / 0.01 / 0.01 at z 4.19 (radii 0.491 / 0.005 m; the lateral carries 1 tip of 978). TIP_SHARE is a VIGOUR share, not a radius share; the radius law is the pipe law (n = 1.60) from tip counts, so the ratio is not a function of TIP_SHARE. The declared target 0.55 implies a tip share of 0.55**1.60 = 0.384 at that fork; produced 0.001.
 - The axis chain, found by radius continuity from the thickest root: 74 nodes, 6 forking nodes. Its first forking node is a 1-tip twig, so "the first fork" as a structural event is not the first forking node on the chain.
 - Two silent no-ops found and fixed in this block: a stage-local `_AXIS_CHAIN` that was never assigned printed nothing, and the earlier 0.17 reading came from that dead path. The block now walks the axis itself.
+
+## Every fork on the axis, and a pipe violation at the top of the stem
+Measured at the working config (TIP_SHARE 0.45), axis chain 74 nodes, 6 forking nodes:
+
+    z     cont r  lat r  ratio  tips lat/cont  tip share
+    4.19  0.491   0.005  0.010  1 / 977        0.001
+    5.16  0.485   0.005  0.010  1 / 976        0.001
+    5.95  0.480   0.122  0.255  148 / 828      0.152
+    6.97  0.406   0.032  0.079  21 / 807       0.025
+    7.80  0.385   0.028  0.072  15 / 792       0.019
+    8.76  0.387   0.126  0.325  681 / 111      0.860
+
+The last row breaks the radius law: the pipe law at n = 1.60 with a tip share of 0.860 asks for a ratio of
+(0.860/0.140)**(1/1.60) = 3.06, i.e. a lateral thicker than the continuation; produced 0.325, a factor 9.4 in the
+ratio. The thickest child at that node carries 111 tips and the thinner one carries 681. So the radii above that
+node are not what the pipe law says they are, and the candidate modifiers are the ones applied after `pipe()`:
+axial taper along the stem, the stem profile, TRUNK_SCALE, the leader taper, and the collar bumps. This is the
+first structural explanation offered for the blunt top: the axis ends thick because the tip-heavy child leaves thin.

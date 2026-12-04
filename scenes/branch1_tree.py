@@ -790,6 +790,22 @@ def surfaces(net, verbose=True):
                 _first = _i
                 break
         print('  chain len %d, forking nodes on it %d' % (len(_chain), sum(1 for _i in _chain if len(_kk.get(_i, [])) >= 2)))
+        # EVERY FORK ON THE AXIS, not just the first: the first forking node is a 1-tip twig, so the structural
+        # fork has to be identified by its numbers rather than by its position on the chain.
+        _nt2 = np.zeros(len(net.P), float)
+        for _i in range(len(net.P) - 1, -1, -1):
+            _k3 = _kk.get(_i, [])
+            _nt2[_i] = sum(_nt2[_k3]) if _k3 else 1.0
+        for _i in _chain:
+            _kids = _kk.get(_i, [])
+            if len(_kids) < 2:
+                continue
+            _ch2 = sorted(_kids, key=lambda k: -float(net.r[k]))
+            _ra = float(net.r[_ch2[1]]) / max(1e-9, float(net.r[_ch2[0]]))
+            print('  axis fork z %6.2f  cont r %.3f  lat r %.3f  ratio %.3f  tips %d/%d  tip share %.3f  order %d'
+                  % (float(net.P[_i][2]), float(net.r[_ch2[0]]), float(net.r[_ch2[1]]), _ra,
+                     int(_nt2[_ch2[1]]), int(_nt2[_ch2[0]]), float(_nt2[_ch2[1]]) / max(1e-9, float(_nt2[_ch2[0]] + _nt2[_ch2[1]])),
+                     int(net.order[_ch2[1]]) if hasattr(net, 'order') else -1))
         if _first is not None:
             _ch = sorted(_kk[_first], key=lambda k: -float(net.r[k]))
             _ratio = float(net.r[_ch[1]]) / max(1e-9, float(net.r[_ch[0]]))
