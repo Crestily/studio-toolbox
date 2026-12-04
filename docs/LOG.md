@@ -1987,3 +1987,6 @@ edge is an authoring choice and should not be scored as the marking being too wi
 A marking that covers the whole angular span now has no theta edge and no mean angle. Those were arithmetic on a wrap
 (rms 5.48 rad was printed for a marking covering every angle) and are now left out, with a note saying why.
 
+- Integration order, from main (Dec 4): fur is LAST. The fox's clay showed the picture had been carrying the form
+  (no hock, uneven paws, cone ears); fur is the strongest form-hider we have, so a coat goes only on a surface whose
+  form already reads in clay. fiber1 stays unintegrated until the connection and skin tests pass.

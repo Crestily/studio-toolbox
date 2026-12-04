@@ -35,10 +35,11 @@ The splat renderer (core16/shade1) draws each point as a disc of radius
 So `world_per_output_px = z*sc/H` and a strand of `spacing` s displays `2*rv/ss` output px wide.
 
 - A strand reads as a strand at about **1.2 output px and up**. Rule: `width >= ~1.3 * world_per_px`.
-- Real hair (0.05-0.15 mm) at full-body framing (our test: 2.51 mm/px at 2.7 m depth, fov 33, H 640) is
-  0.02-0.06 px: **a physically-sized groom can never resolve at full-body framing, whatever the strand
-  count.** Stylised widths are required: the test uses 1.5 mm underfur (1 px, texture) and 2.8 mm guard
-  hairs (2 px, readable strands).
+- **Real fur is unrenderable at our framing.** Real hair (0.05-0.15 mm) at full-body framing (our test:
+  2.51 mm/px at 2.7 m depth, fov 33, H 640) is 0.02-0.06 px: a physically-sized groom can never resolve,
+  whatever the strand count. Adding strands does not help; the ceiling is the pixel, not the groom. Widths
+  are stylized by necessity: the test uses 1.5 mm underfur (1 px, reads as texture) and 2.8 mm guard
+  (2 px, reads as strand).
 - Above ~8 px a strand reads as a ribbon, not hair.
 - Point cost: strands x stations, stations = length/(0.7*width). The test coat: 66.7k underfur strands =
   2.00M points, 11.9k guard strands = 0.65M points, total 2.66M. shade1 renders that in 9 s at
@@ -50,10 +51,15 @@ subpixel or ribbon-width. Call it from the scene; do not guess widths.
 ## The exam scene
 
 `scenes/fiber_test.py`: one bent tapered tube (surf1.sweep, no subject) with the two layers and three comb
-zones above. p1 -> p2 fixes: upright mid-zone comb made clumps read as daisies end-on (lay the comb down,
-~40 deg), 179 clump centers made dinner-plate tufts (420 centers), reddish skin showed through (skin colour
-near the underfur root colour). p2 renders: `renders_fiber/fiber_p2_color_d2860281.png`,
-`renders_fiber/fiber_p2_clay_0ef04c30.png`.
+zones above. p1 -> p2 failures, with the numbers, because the next agent will hit both:
+- An upright comb zone (tilt 22 deg from the normal) made every clump read as a daisy end-on: the clump's
+  radial symmetry faces the camera. Fixed by laying the comb down to about 40 deg; the radial pattern
+  disappears into the lay of the coat.
+- 179 clump centers on a 1.1 m2 form (one per guide, clump spacing ~0.055 m) made dinner-plate tufts.
+  Fixed at 420 centers (clump footprint ~5 cm across). Rule of thumb: a clump should read at a few
+  centimeters, not a few decimeters; count centers, not just strength.
+- Reddish skin showed through at grazing angles: keep the skin colour near the underfur root colour.
+p2 renders: `renders_fiber/fiber_p2_color_d2860281.png`, `renders_fiber/fiber_p2_clay_0ef04c30.png`.
 
 Checks: `python3 scripts/test_fiber1.py` (15 cases: density maps, comb tilt exact, guide interpolation
 exact, clump tip closure exact, emit taper, layer split, determinism, resolve_report).
