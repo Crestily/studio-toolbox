@@ -49,25 +49,42 @@
    "z": 0.085,
    "name": "cheek",
    "w": 0.075,
-   "d": 0.0795,
+   "d": 0.078,
    "cx": -0.0095
   },
   {
    "z": 0.12,
    "name": "cheek2",
    "w": 0.088,
-   "d": 0.0895,
+   "d": 0.088,
    "cx": -0.0035
   },
   {
    "z": 0.15,
    "name": "widest",
    "w": 0.094,
-   "d": 0.096,
-   "cx": 0.0
+   "d": 0.093,
+   "cx": -0.002
   }
  ],
  "blend": [
+  {
+   "note": "occiput: an ellipsoid behind the eye line, as wide and as deep as the head there, so the back of the skull curves up to the crown instead of standing as a flat wall",
+   "k": 0.026,
+   "part": {
+    "kind": "ball",
+    "at": [
+     0.004,
+     0.0,
+     0.15
+    ],
+    "size": [
+     0.086,
+     0.092,
+     0.1
+    ]
+   }
+  },
   {
    "note": "cranium: one ball for the skull above the brow, sized so the crown tapers without a waist",
    "k": 0.024,
@@ -255,5 +272,93 @@
   "cheek": 0.945,
   "temple": 1.0,
   "widest": 0.8505
- }
+ },
+ "profile": [
+  {
+   "z": 0.01,
+   "front": -0.08,
+   "back": 0.02
+  },
+  {
+   "z": 0.05,
+   "front": -0.088,
+   "back": 0.05
+  },
+  {
+   "z": 0.1,
+   "front": -0.118,
+   "back": 0.078
+  },
+  {
+   "z": 0.15,
+   "front": -0.098,
+   "back": 0.094
+  },
+  {
+   "z": 0.19,
+   "front": -0.086,
+   "back": 0.088
+  },
+  {
+   "z": 0.23,
+   "front": -0.064,
+   "back": 0.072
+  },
+  {
+   "z": 0.25,
+   "front": -0.046,
+   "back": 0.048
+  }
+ ],
+ "profile_note": "Design goals for the profile, in metres: front is the most forward point at that height, back the most rearward. The photo is turned about 15 degrees, so it cannot measure depth; these numbers come from the head's measured height and its measured depth at the eye line, plus what a skull has to do: the back curves up to the crown, the forehead slopes back above the brow, the chin comes forward under the mouth. They are the weakest-grounded numbers in this file.",
+ "fit": [
+  {
+   "path": "blend.0.part.at.0",
+   "lo": -0.03,
+   "hi": 0.03,
+   "step": 0.004
+  },
+  {
+   "path": "blend.0.part.size.0",
+   "lo": 0.06,
+   "hi": 0.105,
+   "step": 0.004
+  },
+  {
+   "path": "blend.0.part.size.2",
+   "lo": 0.07,
+   "hi": 0.125,
+   "step": 0.005
+  },
+  {
+   "path": "blend.1.part.at.0",
+   "lo": -0.04,
+   "hi": 0.02,
+   "step": 0.004
+  },
+  {
+   "path": "blend.1.part.size.0",
+   "lo": 0.06,
+   "hi": 0.1,
+   "step": 0.004
+  },
+  {
+   "path": "blend.3.part.at.0",
+   "lo": -0.11,
+   "hi": -0.07,
+   "step": 0.003
+  },
+  {
+   "path": "sections.0.cx",
+   "lo": -0.06,
+   "hi": -0.02,
+   "step": 0.003
+  },
+  {
+   "path": "sections.1.cx",
+   "lo": -0.045,
+   "hi": -0.01,
+   "step": 0.003
+  }
+ ]
 }

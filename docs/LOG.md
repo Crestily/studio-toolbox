@@ -914,3 +914,34 @@ meets the jaw corner.
 - Checked after the moves: the head rebuilds to the same numbers (chin 72/68, jaw 136.5/126, cheek
   184.5/182, temple 148.5/168, depth 191.2/192, height 259.5/262), solver error 0.02417, and a clay
   render still comes out.
+
+## Universality exam: a tree, a tower, a bicycle, from scene files only
+No tool was edited, added or renamed for these; each is a scene file of numbers, rendered with the clay
+path. Purpose: find out whether the toolbox is general or whether it was tuned to a head.
+
+- `scenes/tree.py`: `taper_capsule` trunk and limbs, `smooth_union` blending, `ellipsoid` crown. Reads as a
+  tree silhouette; crown is a pile of lobes with visible creases; no leaves; roots read as fins.
+- `scenes/tower.py`: `box` blocks with `smooth_union`, looped floor slabs, looped mullion fins,
+  `cylinder` spire. Reads as a modern setback tower; no glass (materials are ignored by the mesh path),
+  ragged thin edges at a 0.35 m cell, facade reads as ledges.
+- `scenes/bicycle.py`: `torus` tyres, rims, chainring and sprocket, `capsule` spokes, tubes and chain
+  runs, `cylinder` hub, `box` pedals, `ellipsoid` saddle, `intersect`+`halfspace` mudguard arcs. Reads as
+  a bicycle; assembly is wrong (tubes cross, bar is a hook, saddle on a stub, crank arms are blades)
+  because there is no assembly/constraint layer, only primitives.
+
+Gaps found (not patched, as instructed):
+1. No assembly layer: primitives can be placed, but nothing expresses a relationship (a fork angle, a
+   chain line, a mullion spacing that follows a facade). Every joint is hand-written coordinates.
+2. The mesh path ignores materials: no glass, no transparency, no reflection. Colour per object only.
+3. No organic detail primitive: no foliage, no general noise/displacement that works without a
+   hand-written mask function.
+4. Thin features are limited by the cell size; going fine enough for clean edges is roughly 40x vertices.
+5. `repeat_linear` is not usable blind (count/period semantics undocumented), so arrays became Python loops.
+6. The clay render's crease scale (`ao_scale`) is in metres and must be set per subject (10 mm for a head,
+   30 mm for a tree, 1.2 m for a tower).
+7. Stale per-object mesh caches (`/tmp/mc_<name>.npz`) silently survive an EXTRACT change.
+
+Also added this run, general and unrelated to the head: `core22.py` (path read/write on a target dict,
+profile measurement, goal error, coordinate fitting) and `scripts/fit_profile.py` (fits a scene's profile
+goals from its own target file), plus `scripts/profile_scan.py` (front/back/depth per height, from the
+field). The face profile pass was paused before the fit finished; the loop runs and reports before/after.

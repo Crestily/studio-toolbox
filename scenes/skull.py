@@ -35,6 +35,22 @@ _BIG = dict(BIG, lumps=C21.resolve_lumps(_PASS0, BIG['lumps'], LO, HI))
 # around the nose. BIGPASS=1 turns it on for the next attempt.
 SDF = block if STAGE == 'cube' else ((lambda P: C21.clay_pass(_PASS0, P, _BIG, LO, HI))
                                     if os.environ.get('BIGPASS') == '1' else _PASS0)
+# the gate numbers above are measured on the carved mass, before the clay ops add material. The
+# finished surface is what the eye sees, so it is measured and printed too.
+ROWS_FIN = measure(SDF, HEAD, LO, HI)
+print('finished numbers', ROWS_FIN)
+TARGET_PATH = os.path.join(ROOT, 'targets', 'skull.json')
+
+
+def rebuild(target=None):
+    """The finished field from a target dict, so a fitting loop can change numbers and measure again.
+    Any scene can expose this; the fitter only needs the field back."""
+    t = HEAD if target is None else target
+    base = lambda P: form_solid(P, t, KNOBS, block)
+    lumps = C21.resolve_lumps(base, CLAY['lumps'], LO, HI)
+    return lambda P: C21.clay_pass(base, P, dict(CLAY, lumps=lumps), LO, HI)
+
+
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
 # the eye sits further back and flatter in depth, so the lids cover its top and bottom and the ink
 # outline shows an opening instead of a ring around a ball
