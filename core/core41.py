@@ -1,0 +1,350 @@
+"""Direct-mesh construction kit: sweep, lathe, plate, rods, arrays. Numbers only, no object names.
+
+Every tool returns (verts, faces) and takes a target vertex spacing `ds` (metres) so the splat renderer
+sees a dense surface. Nothing here goes through a distance field, so a 1 mm rod is as cheap as a 1 m beam.
+
+spline(ctrl, ds)                 smooth curve through control points, resampled evenly
+sweep(ctrl, section, ...)        a cross-section moved along a curve; section(u) -> (w, h, n[, dx, dy]) arrays,
+                                 any superellipse exponent n, width w, depth h, offset; optional roll and
+                                 polygon shape; capped ends. Tubes, beams, bars, saddles, blades.
+lathe(profile, axis, center)     a closed (r, h) outline revolved about an axis; optional teeth count per row
+plate(outer, inner, thick, ...)  a flat annulus from polar grid cells with outline r(theta) and a keep-mask,
+                                 so teeth and holes come from two functions
+rods(A, B, ra, rb, ds)           many straight tapered members in one call
+merge(*meshes)                   concatenate
+place(mesh, R, t, s)             rigid move; frame(axis, up) builds R; rot(axis, deg)
+array_polar(mesh, n, ...)        copies about an axis
+along_path(mesh, closed_path, pitch, ...) copies riding a curve with orientation from its tangent
+curve_circle / racetrack         point sets for rings and belts around two or more circles
+"""
+import numpy as np
+
+
+def _unit(v):
+    v = np.asarray(v, float)
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
+
+def merge(*ms):
+    ms = [m for m in ms if m is not None and len(m[0])]
+    vs, fs, o = [], [], 0
+    for v, f in ms:
+        vs.append(np.asarray(v, float)); fs.append(np.asarray(f, int) + o); o += len(v)
+    if not vs:
+        return np.zeros((0, 3)), np.zeros((0, 3), int)
+    return np.concatenate(vs), np.concatenate(fs)
+
+
+def _grid(P, wrap=True, flip=False):
+    R, K = P.shape[:2]
+    idx = np.arange(R * K).reshape(R, K)
+    a = idx[:-1]; b = idx[1:]
+    if wrap:
+        a2 = np.roll(a, -1, 1); b2 = np.roll(b, -1, 1)
+    else:
+        a, b, a2, b2 = a[:, :-1], b[:, :-1], a[:, 1:], b[:, 1:]
+    f = np.concatenate([np.stack([a, b2, b], -1).reshape(-1, 3), np.stack([a, a2, b2], -1).reshape(-1, 3)])
+    if flip:
+        f = f[:, ::-1]
+    return P.reshape(-1, 3), f
+
+
+def volume(v, f):
+    return float(np.einsum('ij,ij->i', v[f[:, 0]], np.cross(v[f[:, 1]], v[f[:, 2]])).sum() / 6.0)
+
+
+def _outward(v, f):
+    return (v, f) if volume(v, f) >= 0 else (v, f[:, ::-1].copy())
+
+
+def _resample(P, ds):
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    n = max(2, int(np.ceil(s[-1] / ds)) + 1)
+    t = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(t, s, P[:, k]) for k in range(P.shape[1])], 1), t, s[-1]
+
+
+def spline(ctrl, ds=0.002, closed=False):
+    C = np.asarray(ctrl, float)
+    if closed:
+        C = np.concatenate([C[-1:], C, C[:2]])
+    else:
+        C = np.concatenate([2 * C[:1] - C[1:2], C, 2 * C[-1:] - C[-2:-1]])
+    out = []
+    for i in range(1, len(C) - 2):
+        p0, p1, p2, p3 = C[i - 1], C[i], C[i + 1], C[i + 2]
+        t = np.linspace(0, 1, 40, endpoint=False)[:, None]
+        out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    P = np.concatenate(out + [C[-2:-1]]) if not closed else np.concatenate(out)
+    if closed:
+        P = np.concatenate([P, P[:1]])
+    return _resample(P, ds)[0]
+
+
+def _frames(P, up):
+    T = _unit(np.gradient(P, axis=0))
+    up = _unit(np.asarray(up, float))
+    B = np.zeros_like(T); N = np.zeros_like(T)
+    b = up - (up @ T[0]) * T[0]
+    if np.linalg.norm(b) < 1e-6:
+        b = np.cross(T[0], [1.0, 0, 0]) if abs(T[0][0]) < 0.9 else np.cross(T[0], [0, 1.0, 0])
+    b = _unit(b)
+    for i in range(len(P)):
+        b = b - (b @ T[i]) * T[i]
+        nb = np.linalg.norm(b)
+        if nb < 1e-6:
+            b = np.cross(T[i], [1.0, 0, 0]); nb = np.linalg.norm(b)
+        b = b / nb
+        B[i] = b; N[i] = np.cross(T[i], b)
+    return T, B, N
+
+
+def _sect(section, u):
+    s = section(u) if callable(section) else section
+    s = [np.broadcast_to(np.asarray(x, float), u.shape) for x in s]
+    while len(s) < 5:
+        s.append(np.zeros_like(u) if len(s) >= 3 else np.full_like(u, 2.0))
+    return s
+
+
+def sweep(ctrl, section, ds=0.003, sides=None, up=(0, 1, 0), cap=True, roll=None, shape=None, closed=False,
+          smooth_path=True):
+    """Sweep a section along a curve. section(u): w (half width along the side axis), h (half depth in
+    the path plane), n (superellipse exponent: 2 round, 4 squarish), dx, dy offsets. u runs 0..1."""
+    C = np.asarray(ctrl, float)
+    P = spline(C, ds, closed) if (smooth_path and len(C) > 2) else _resample(C, ds)[0]
+    u = np.linspace(0, 1, len(P))
+    w, h, n, dx, dy = _sect(section, u)
+    wmax = float(np.max(np.maximum(w, h)))
+    nm = float(np.max(n))
+    tf = np.linspace(0, 2 * np.pi, 4001)
+    cf, sf = np.cos(tf), np.sin(tf)
+    px = float(np.max(w)) * np.sign(cf) * np.abs(cf) ** (2.0 / nm); py = float(np.max(h)) * np.sign(sf) * np.abs(sf) ** (2.0 / nm)
+    cum = np.concatenate([[0], np.cumsum(np.hypot(np.diff(px), np.diff(py)))])
+    K = sides or int(np.clip(np.ceil(cum[-1] / ds), 8, 200))
+    if shape is None:
+        th = np.interp(np.arange(K) * cum[-1] / K, cum, tf)          # equal arc length round the section
+        c, s = np.cos(th), np.sin(th)
+        e = 2.0 / n[:, None]
+        X = np.sign(c)[None] * np.abs(c)[None] ** e
+        Y = np.sign(s)[None] * np.abs(s)[None] ** e
+    else:
+        shp = np.asarray(shape, float); K = len(shp)
+        X = np.broadcast_to(shp[:, 0][None], (len(P), K)); Y = np.broadcast_to(shp[:, 1][None], (len(P), K))
+    X = X * w[:, None] + dx[:, None]; Y = Y * h[:, None] + dy[:, None]
+    if roll is not None:
+        r = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), u.shape)
+        cr, sr = np.cos(r)[:, None], np.sin(r)[:, None]
+        X, Y = X * cr - Y * sr, X * sr + Y * cr
+    T, B, N = _frames(P, up)
+    ring = P[:, None, :] + X[:, :, None] * B[:, None, :] + Y[:, :, None] * N[:, None, :]
+    rows = [ring]
+    if cap and not closed:
+        m = max(2, int(np.ceil(wmax / ds)))
+        for end, idx in ((0, 0), (1, -1)):
+            ks = np.linspace(0, 1, m + 1)[:, None, None]
+            base = ring[idx][None]
+            cen = P[idx][None, None] + 0 * base
+            rr = cen + (base - cen) * ks
+            rows.append(rr if end == 0 else rr)
+        # order: start cap (centre -> edge), body, end cap (edge -> centre)
+        start = rows[1]; endc = rows[2][::-1]
+        G = np.concatenate([start, ring, endc])
+    else:
+        G = ring
+    v, f = _grid(G, wrap=True)
+    return _outward(v, f) if (cap and not closed) else (v, f)
+
+
+def lathe(profile, axis=(0, 0, 1), center=(0, 0, 0), ds=0.003, sides=None, row_fn=None, closed_profile=True):
+    """Revolve an outline given as (r, h) points about an axis. row_fn(h, r) -> multiplier on r by angle
+    (callable on angle array) for teeth or flutes: row_fn(theta, row_index) -> factor array."""
+    pr = np.asarray(profile, float)
+    if closed_profile and not np.allclose(pr[0], pr[-1]):
+        pr = np.concatenate([pr, pr[:1]])
+    pr, _, _ = _resample(pr, ds)
+    rmax = float(pr[:, 0].max())
+    K = sides or int(np.clip(np.ceil(2 * np.pi * rmax / ds), 12, 720))
+    th = np.arange(K) * 2 * np.pi / K
+    rr = pr[:, 0][:, None] * np.ones((1, K))
+    if row_fn is not None:
+        rr = rr * row_fn(th, pr)
+    G = np.stack([rr * np.cos(th)[None], rr * np.sin(th)[None], pr[:, 1][:, None] * np.ones((1, K))], -1)
+    v, f = _grid(G, wrap=True)
+    v, f = _outward(v, f)
+    R = frame(axis)
+    return place((v, f), R, np.asarray(center, float))
+
+
+def plate(outer, inner=0.0, thick=0.002, ds=0.002, mask=None, sides=None, bevel=0.0, rmax=None):
+    """A flat ring in the local xy plane, thickness along z. outer(theta) gives the outline radius, `mask(r, theta)`
+    returns True where material stays (holes elsewhere). Faces on both sides plus a wall on the outer edge."""
+    ro = float(np.max(outer(np.linspace(0, 2 * np.pi, 720))) if rmax is None else rmax)
+    K = sides or int(np.clip(np.ceil(2 * np.pi * ro / ds), 24, 1440))
+    nr = max(2, int(np.ceil((ro - inner) / ds)) + 1)
+    th = np.arange(K) * 2 * np.pi / K
+    ou = outer(th)
+    s = np.linspace(0, 1, nr)[:, None]
+    r = inner + (ou[None] - inner) * s
+    G = np.stack([r * np.cos(th)[None], r * np.sin(th)[None]], -1)
+    parts = []
+    for z, flip in ((thick / 2, True), (-thick / 2, False)):
+        P = np.concatenate([G, np.full(G.shape[:2] + (1,), z)], -1)
+        v, f = _grid(P, wrap=True, flip=flip)
+        if mask is not None:
+            rc = r.reshape(-1)[f].mean(1); tc = np.tile(th, nr)[f].mean(1)
+            # centre of the cell: use first vertex angle of the cell (cells wrap) for the mask
+            tcell = np.tile(th, nr)[f[:, 0]] + np.pi / K
+            rcell = r.reshape(-1)[f].mean(1)
+            f = f[mask(rcell, tcell)]
+        parts.append((v, f))
+    # outer and inner walls
+    for rowi in (nr - 1, 0):
+        rim = G[rowi]
+        P = np.stack([np.concatenate([rim, np.full((K, 1), thick / 2)], 1), np.concatenate([rim, np.full((K, 1), -thick / 2)], 1)])
+        parts.append(_grid(P, wrap=True, flip=(rowi != 0)))
+    return merge(*parts)
+
+
+def rods(A, B, ra, rb=None, ds=0.003, sides=6):
+    """Many straight tapered members, each subdivided along its length."""
+    A = np.asarray(A, float).reshape(-1, 3); B = np.asarray(B, float).reshape(-1, 3)
+    n = len(A)
+    ra = np.broadcast_to(np.asarray(ra, float), (n,)); rb = ra if rb is None else np.broadcast_to(np.asarray(rb, float), (n,))
+    L = np.linalg.norm(B - A, axis=1)
+    m = max(2, int(np.ceil(L.max() / ds)) + 1)
+    t = np.linspace(0, 1, m)[None, :]
+    D = _unit(B - A)
+    a = np.where(np.abs(D[:, 0:1]) < 0.9, 1.0, 0.0) * np.array([1.0, 0, 0]) + np.where(np.abs(D[:, 0:1]) < 0.9, 0.0, 1.0) * np.array([0, 1.0, 0])
+    U = _unit(np.cross(D, a)); W = np.cross(D, U)
+    th = np.arange(sides) * 2 * np.pi / sides
+    rad = ra[:, None] + (rb - ra)[:, None] * t                                   # n, m
+    C = A[:, None, :] + (B - A)[:, None, :] * t[:, :, None]                      # n, m, 3
+    ring = C[:, :, None, :] + rad[:, :, None, None] * (np.cos(th)[None, None, :, None] * U[:, None, None, :] + np.sin(th)[None, None, :, None] * W[:, None, None, :])
+    vs, fs = [], []
+    for i in range(n):
+        v, f = _grid(ring[i], wrap=True, flip=False)
+        vs.append(v); fs.append(f + i * len(v))
+    return np.concatenate(vs), np.concatenate(fs)
+
+
+def rot(axis, deg):
+    a = _unit(np.asarray(axis, float)); t = np.radians(deg)
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * (K @ K)
+
+
+def frame(axis, up=None):
+    """Matrix whose columns are local x, y, z with local z on `axis`."""
+    z = _unit(axis)
+    if up is None:
+        up = [1.0, 0, 0] if abs(z[0]) < 0.9 else [0, 1.0, 0]
+    x = np.asarray(up, float) - (np.asarray(up, float) @ z) * z
+    x = _unit(x); y = np.cross(z, x)
+    return np.stack([x, y, z], 1)
+
+
+def place(mesh, R=None, t=(0, 0, 0), s=1.0):
+    v, f = mesh
+    R = np.eye(3) if R is None else R
+    return (np.asarray(v, float) * s) @ R.T + np.asarray(t, float), f
+
+
+def array_polar(mesh, n, axis=(0, 0, 1), center=(0, 0, 0), phase=0.0, span=360.0):
+    v, f = mesh
+    c = np.asarray(center, float)
+    vs, fs = [], []
+    for i in range(n):
+        R = rot(axis, phase + span * i / n)
+        vs.append((v - c) @ R.T + c); fs.append(f + i * len(v))
+    return np.concatenate(vs), np.concatenate(fs)
+
+
+def array_copies(mesh, offsets):
+    v, f = mesh
+    off = np.asarray(offsets, float)
+    return (v[None] + off[:, None, :]).reshape(-1, 3), (f[None] + (np.arange(len(off)) * len(v))[:, None, None]).reshape(-1, 3)
+
+
+def racetrack(circles, ds=0.002):
+    """Closed belt path round circles [(centre_xyz, radius), ...] in the plane normal to y: the outline of their hull. Returns an (n,3) closed polyline."""
+    C = [(np.array([c[0], c[2]]), r) for c, r in circles]
+    y = float(circles[0][0][1])
+    allp = []
+    for c, r in C:
+        t = np.linspace(0, 2 * np.pi, 360, endpoint=False)
+        allp.append(np.stack([c[0] + r * np.cos(t), c[1] + r * np.sin(t)], 1))
+    allp = np.concatenate(allp)
+    hull = _hull(allp)
+    hull = np.concatenate([hull, hull[:1]])
+    P2, _, L = _resample(hull, ds)
+    return np.stack([P2[:, 0], np.full(len(P2), y), P2[:, 1]], 1)
+
+
+def _hull(p):
+    p = p[np.lexsort((p[:, 1], p[:, 0]))]
+    def cross(o, a, b): return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo = []
+    for q in p:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], q) <= 0: lo.pop()
+        lo.append(q)
+    up = []
+    for q in p[::-1]:
+        while len(up) >= 2 and cross(up[-2], up[-1], q) <= 0: up.pop()
+        up.append(q)
+    return np.array(lo[:-1] + up[:-1])
+
+
+def along_path(mesh, path, pitch, up=(0, 1, 0), start=0.0, flip_every=0, closed=True):
+    """Copies of a mesh riding a polyline: local x on the tangent, local y on `up`, spacing `pitch`.
+    flip_every=2 turns every second copy over (alternating pieces)."""
+    P = np.asarray(path, float)
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1); s = np.concatenate([[0], np.cumsum(seg)])
+    total = s[-1]
+    n = int(round((total - start) / pitch))
+    t = start + np.arange(n) * (total - start) / n
+    pos = np.stack([np.interp(t, s, P[:, k]) for k in range(3)], 1)
+    ahead = np.stack([np.interp((t + 0.5 * pitch) % total, s, P[:, k]) for k in range(3)], 1)
+    back = np.stack([np.interp((t - 0.5 * pitch) % total, s, P[:, k]) for k in range(3)], 1)
+    T = _unit(ahead - back)
+    v, f = mesh
+    vs, fs = [], []
+    up = _unit(np.asarray(up, float))
+    for i in range(n):
+        x = T[i]; y = _unit(up - (up @ x) * x); z = np.cross(x, y)
+        R = np.stack([x, y, z], 1)
+        vv = v.copy()
+        if flip_every and i % flip_every == 1:
+            vv = vv * np.array([1.0, 1.0, 1.0])
+        vs.append(vv @ R.T + pos[i]); fs.append(f + i * len(v))
+    return np.concatenate(vs), np.concatenate(fs)
+
+
+def circle_pts(center, radius, n=64, axis='y', a0=0.0, a1=360.0):
+    t = np.radians(np.linspace(a0, a1, n))
+    c = np.asarray(center, float)
+    if axis == 'y':
+        return np.stack([c[0] + radius * np.cos(t), np.full(n, c[1]), c[2] + radius * np.sin(t)], 1)
+    raise ValueError(axis)
+
+
+def curve1d(knots, smooth=True):
+    """Piecewise value over u in 0..1 from (u, value) knots, smoothed. Feeds any section parameter."""
+    k = np.asarray(knots, float)
+    def fn(u):
+        u = np.asarray(u, float)
+        v = np.interp(u, k[:, 0], k[:, 1])
+        if smooth:
+            for _ in range(2):
+                v = 0.25 * np.roll(v, 1) + 0.5 * v + 0.25 * np.roll(v, -1) if v.ndim and len(v) > 2 else v
+            v[0] = np.interp(u[0], k[:, 0], k[:, 1]); v[-1] = np.interp(u[-1], k[:, 0], k[:, 1])
+        return v
+    return fn
+
+
+def mirror_mesh(mesh, axis=1):
+    """Reflect a mesh across the coordinate plane normal to `axis` and keep the faces facing outward."""
+    v, f = mesh
+    v = np.array(v, float); v[:, axis] *= -1
+    return v, np.asarray(f)[:, ::-1].copy()

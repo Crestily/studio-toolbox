@@ -1,0 +1,223 @@
+# A race bicycle from the direct-mesh kit (core41). Numbers only; every part is a sweep, a lathe,
+# a plate, a rod set or a copy array. x forward, y lateral (+y is the side the camera sees), z up. Metres.
+import os, sys
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path[:0] = [HERE, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'subjects')]
+from core import *
+from core3 import Lights3
+from core41 import *
+
+lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
+STEP = float(os.environ.get('STEP', 0.0016))
+PI = np.pi
+def V(*a): return np.array(a, float)
+def lerp(u, a, b): return a + (b - a) * u
+
+# ---------------- geometry numbers
+RT = 0.338                                   # tyre outer radius
+BB = V(0.0, 0.0, RT - 0.070)                 # bottom bracket centre
+REAR = V(-0.410, 0.0, RT); FRONT = V(0.585, 0.0, RT)
+HA = np.radians(72.8); HDIR = V(-np.cos(HA), 0, np.sin(HA))            # head axis, pointing up and back
+HT_TOP = V(0.395, 0.0, BB[2] + 0.575); HT_LEN = 0.155; HT_BOT = HT_TOP - HT_LEN * HDIR
+SA = np.radians(73.5); SDIR = V(-np.cos(SA), 0, np.sin(SA))
+ST_TOP = BB + 0.545 * SDIR
+SIDE = V(0, 1, 0)
+
+# ---------------- frame tubes (aero sections: narrow across, deep along)
+def tube(ctrl, w, h, n=2.6, **k):
+    return sweep(ctrl, lambda u: (w(u) if callable(w) else w, h(u) if callable(h) else h, n), ds=STEP * 1.4, **k)
+
+P_top = [V(0.388, 0, 0.822), V(0.15, 0, 0.805), V(-0.145, 0, 0.752)]
+top = tube(P_top, curve1d([(0, 0.0125), (1, 0.0105)]), curve1d([(0, 0.0240), (0.5, 0.0170), (1, 0.0210)]), 3.0)
+P_down = [HT_BOT + 0.040 * HDIR, V(0.215, 0, 0.490), BB + V(0.006, 0, 0.012)]
+down = tube(P_down, curve1d([(0, 0.0150), (1, 0.0165)]), curve1d([(0, 0.0280), (0.5, 0.0440), (1, 0.0350)]), 3.2)
+seat = tube([BB, BB + 0.30 * SDIR, ST_TOP], 0.0135, curve1d([(0, 0.0260), (1, 0.0200)]), 2.8)
+post_top = ST_TOP + 0.155 * SDIR
+post = tube([ST_TOP - 0.02 * SDIR, post_top], 0.0120, 0.0185, 2.6)
+head_prof = [(0, 0), (0.0310, 0), (0.0295, 0.015), (0.0250, 0.050), (0.0245, 0.110), (0.0275, 0.150), (0.0270, HT_LEN), (0, HT_LEN)]
+head = lathe(head_prof, axis=HDIR, center=HT_BOT, ds=STEP * 1.2)
+chainstays, seatstays = [], []
+for s in (1, -1):
+    chainstays.append(tube([V(-0.012, s * 0.030, 0.268), V(-0.20, s * 0.052, 0.282), REAR + V(0, s * 0.0675, 0)],
+                           curve1d([(0, 0.0110), (1, 0.0085)]), curve1d([(0, 0.0150), (1, 0.0105)]), 2.4))
+    seatstays.append(tube([ST_TOP + V(0.004, s * 0.013, -0.045), V(-0.285, s * 0.040, 0.600), REAR + V(0, s * 0.0675, 0.012)],
+                          curve1d([(0, 0.0065), (1, 0.0055)]), curve1d([(0, 0.0120), (1, 0.0090)]), 2.4))
+bbshell = lathe([(0, -0.0345), (0.0215, -0.0345), (0.0215, 0.0345), (0, 0.0345)], axis=SIDE, center=BB, ds=STEP * 1.2)
+seat_cluster = lathe([(0, -0.030), (0.016, -0.026), (0.019, -0.01), (0.019, 0.02), (0.0125, 0.04), (0, 0.04)], axis=SDIR, center=ST_TOP - 0.03 * SDIR, ds=STEP * 1.2)
+FRAME = merge(top, down, seat, post, head, bbshell, seat_cluster, *chainstays, *seatstays)
+
+# ---------------- fork
+CROWN = HT_BOT - 0.014 * HDIR
+fork_blades = []
+for s in (1, -1):
+    ctrl = [CROWN + V(0, s * 0.047, 0.0), CROWN + V(0.0465, s * 0.048, -0.150), CROWN + V(0.105, s * 0.049, -0.262), FRONT + V(0, s * 0.050, 0.0)]
+    fork_blades.append(tube(ctrl, curve1d([(0, 0.0115), (1, 0.0070)]), curve1d([(0, 0.0200), (0.5, 0.0150), (1, 0.0105)]), 2.8))
+fork_crown = sweep([CROWN + V(0, -0.052, 0), CROWN + V(0, 0, 0.003), CROWN + V(0, 0.052, 0)], (0.0160, 0.0170, 2.6), ds=STEP * 1.4, up=V(0, 0, 1))
+steer = lathe([(0, -0.045), (0.0125, -0.045), (0.0125, 0.0), (0, 0.0)], axis=HDIR, center=HT_TOP + 0.01 * HDIR, ds=STEP * 1.2)
+FORK = merge(fork_crown, *fork_blades)
+
+# ---------------- cockpit
+SPACER = HT_TOP + 0.034 * HDIR
+STEM_END = SPACER + V(0.108, 0, 0.012)
+stem = sweep([SPACER, SPACER + V(0.050, 0, 0.004), STEM_END], lambda u: (0.0170 - 0.003 * u, 0.0165 - 0.002 * u, 2.8), ds=STEP * 1.3)
+stem_cap = lathe([(0, 0), (0.0180, 0), (0.0180, 0.034), (0.0145, 0.034), (0, 0.034)], axis=HDIR, center=HT_TOP, ds=STEP * 1.2)
+clamp = lathe([(0, -0.037), (0.0225, -0.037), (0.0225, 0.037), (0, 0.037)], axis=SIDE, center=STEM_END, ds=STEP * 1.2)
+BC = STEM_END
+def bar_side(s):
+    return [BC + V(0, 0, 0), BC + V(0, s * 0.040, 0), BC + V(0.002, s * 0.075, 0.000), BC + V(0.010, s * 0.106, 0.000),
+            BC + V(0.050, s * 0.112, 0.002), BC + V(0.098, s * 0.109, -0.018), BC + V(0.135, s * 0.105, -0.056), BC + V(0.142, s * 0.101, -0.100),
+            BC + V(0.126, s * 0.098, -0.127), BC + V(0.090, s * 0.097, -0.130), BC + V(0.062, s * 0.097, -0.122)]
+bar_full = bar_side(-1)[::-1][:-1] + bar_side(1)
+BAR = sweep(bar_full, (0.0105, 0.0105, 2.0), ds=STEP * 1.3, up=V(0, 0, 1))
+def tape_side(s):
+    pts = bar_side(s)[3:]
+    L = np.linalg.norm(np.diff(spline(pts, STEP), axis=0), axis=1).sum()
+    nrid = L / 0.0105
+    return sweep(pts, lambda u: (0.0138 * (1 + 0.035 * np.sin(2 * PI * nrid * u)), 0.0138 * (1 + 0.035 * np.sin(2 * PI * nrid * u)), 2.0), ds=STEP * 1.2, up=V(0, 0, 1))
+TAPE = merge(tape_side(1), tape_side(-1))
+hoods, levers = [], []
+for s in (1, -1):
+    h0 = BC + V(0.030, s * 0.109, 0.014)
+    hoods.append(sweep([h0, h0 + V(0.045, 0, 0.004), h0 + V(0.088, 0, -0.012), h0 + V(0.108, 0, -0.048)], lambda u: (0.0175 - 0.002 * u, 0.0270 - 0.008 * u, 2.6, 0, 0.004 * (1 - u)), ds=STEP * 1.3))
+    levers.append(sweep([BC + V(0.135, s * 0.109, -0.040), BC + V(0.152, s * 0.109, -0.075), BC + V(0.150, s * 0.109, -0.122)], lambda u: (0.0055, 0.0085 - 0.003 * u, 2.8), ds=STEP * 1.2))
+HOODS = merge(*hoods); LEVERS = merge(*levers)
+
+# ---------------- saddle and rails
+SP = post_top
+sx0 = SP[0] - 0.150; sx1 = SP[0] + 0.125
+sad_path = [V(sx0, 0, SP[2] + 0.024), V(lerp(0.33, sx0, sx1), 0, SP[2] + 0.018), V(lerp(0.66, sx0, sx1), 0, SP[2] + 0.014), V(sx1, 0, SP[2] + 0.020)]
+def sad_w(u):
+    base = 0.0145 + 0.0545 * np.clip(1 - u, 0, 1) ** 1.5
+    r = np.clip(np.minimum(u / 0.07, (1 - u) / 0.05), 0, 1)
+    return base * np.sqrt(1 - (1 - r) ** 2)
+SADDLE = sweep(sad_path, lambda u: (sad_w(u), 0.0085 + 0.0075 * np.clip(1 - u, 0, 1), 3.2, 0, -0.002), ds=STEP * 1.4)
+rails = []
+for s in (1, -1):
+    rails.append(sweep([V(sx0 + 0.028, s * 0.040, SP[2]), V(SP[0] - 0.05, s * 0.032, SP[2] - 0.011), V(SP[0] + 0.02, s * 0.025, SP[2] - 0.012), V(sx1 - 0.020, s * 0.010, SP[2] + 0.004)], (0.0022, 0.0022, 2.0), ds=STEP * 1.2, up=V(0, 0, 1)))
+SADDLE_ALL = merge(SADDLE, *rails)
+SEATCLAMP = lathe([(0, -0.012), (0.011, -0.012), (0.011, 0.012), (0, 0.012)], axis=SIDE, center=SP + V(0, 0, -0.008), ds=STEP)
+
+# ---------------- wheels
+def wheel_parts(C, rim_inner, side_spokes=14):
+    tire = lathe([(0.3245 + 0.0135 * np.cos(a), 0.0140 * np.sin(a)) for a in np.linspace(0, 2 * PI, 40, endpoint=False)], axis=SIDE, center=C, ds=STEP)
+    rim = lathe([(0.309, -0.0105), (0.309, 0.0105), (0.2995, 0.0135), (0.285, 0.0140), (0.272, 0.0125), (rim_inner, 0.0090), (rim_inner, -0.0090), (0.272, -0.0125), (0.285, -0.0140), (0.2995, -0.0135)], axis=SIDE, center=C, ds=STEP)
+    hub = lathe([(0, -0.050), (0.0075, -0.050), (0.0075, -0.040), (0.0150, -0.036), (0.0150, -0.032), (0.0290, -0.031), (0.0290, -0.028), (0.0130, -0.026), (0.0130, 0.026), (0.0290, 0.028),
+                 (0.0290, 0.031), (0.0150, 0.032), (0.0150, 0.036), (0.0075, 0.040), (0.0075, 0.050), (0, 0.050)], axis=SIDE, center=C, ds=STEP)
+    A, B = [], []
+    for s in (1, -1):
+        for k in range(side_spokes):
+            ah = 2 * PI * k / side_spokes + (0.0 if s > 0 else PI / side_spokes)
+            dr = 1 if k % 2 == 0 else -1
+            ar = ah + dr * 0.90
+            A.append(C + V(0.0285 * np.cos(ah), s * 0.030, 0.0285 * np.sin(ah)))
+            B.append(C + V(rim_inner * 1.004 * np.cos(ar), s * 0.0065, rim_inner * 1.004 * np.sin(ar)))
+    spokes = rods(A, B, 0.0010, 0.0012, ds=0.0009, sides=5)
+    return tire, rim, hub, spokes
+f_tire, f_rim, f_hub, f_spokes = wheel_parts(FRONT, 0.262)
+r_tire, r_rim, r_hub, r_spokes = wheel_parts(REAR, 0.262)
+TIRES = merge(f_tire, r_tire); RIMS = merge(f_rim, r_rim); HUBS = merge(f_hub, r_hub); SPOKES = merge(f_spokes, r_spokes)
+
+# ---------------- brakes
+def rotor(C, y):
+    outer = lambda t: 0.080 + 0.0 * t
+    mask = lambda r, t: (r < 0.0420) | ((r > 0.0420) & (r < 0.0545) & (np.cos(6 * t) > 0.80)) | ((r > 0.0545) & ~((r > 0.0605) & (r < 0.0745) & (np.cos(36 * t) > 0.15)))
+    p = plate(outer, 0.0215, 0.0020, ds=STEP * 1.3, mask=mask, rmax=0.080)
+    return place(p, frame(SIDE), C + V(0, y, 0))
+ROTORS = merge(rotor(FRONT, -0.0425), rotor(REAR, -0.0425))
+def caliper(C, ang, y):
+    a = np.radians(ang); c = C + 0.080 * V(np.cos(a), 0, np.sin(a)); tng = V(-np.sin(a), 0, np.cos(a))
+    return sweep([c + V(0, y, 0) + 0.020 * tng, c + V(0, y, 0) - 0.020 * tng], (0.0160, 0.0165, 3.0), ds=STEP * 1.3)
+CALIPERS = merge(caliper(FRONT, 60, -0.0425), caliper(REAR, 150, -0.0425))
+
+# ---------------- drivetrain
+PITCH = 0.0127
+def gear_r(T): return PITCH * T / (2 * PI)
+def teeth_fn(T, depth=0.0030):
+    r0 = gear_r(T)
+    return lambda t: r0 - 0.0008 + depth * np.clip(np.cos(T * t) * 2.2, -1, 1)
+def sprocket(T, inner, mask=None, thick=0.0016):
+    p = plate(teeth_fn(T), inner, thick, ds=STEP * 1.1, mask=mask, rmax=gear_r(T) + 0.003)
+    return place(p, frame(SIDE), V(0, 0, 0))
+CRANK_ANG = np.radians(-28)
+Y_RING = 0.0535
+big_mask = lambda r, t: (r < 0.046) | (np.cos(5 * t) > 0.86) | (r > 0.0885)
+small_mask = lambda r, t: (r < 0.046) | (np.cos(5 * t) > 0.86) | (r > 0.0560)
+ring50 = place(sprocket(50, 0.020, big_mask), None, BB + V(0, Y_RING, 0))
+ring34 = place(sprocket(34, 0.020, small_mask), None, BB + V(0, Y_RING - 0.0085, 0))
+CHAINRINGS = merge(ring50, ring34)
+TEETH = [32, 28, 24, 21, 19, 17, 15, 14, 13, 12, 11]
+casset = []
+for i, T in enumerate(TEETH):
+    m = None if T < 20 else (lambda r, t, T=T: (r < 0.0235) | (np.cos(5 * t + 0.4) > 0.55) | (r > gear_r(T) - 0.0085))
+    casset.append(place(sprocket(T, 0.019, m, 0.0018), None, REAR + V(0, 0.038 + 0.0036 * i, 0)))
+casset.append(lathe([(0, 0.036), (0.020, 0.036), (0.020, 0.074), (0.0145, 0.077), (0.0145, 0.079), (0, 0.079)], axis=SIDE, center=REAR, ds=STEP))
+CASSETTE = merge(*casset)
+
+CRANKR = 0.1725
+dirc = V(np.cos(CRANK_ANG), 0, np.sin(CRANK_ANG))
+def crank(s, d):
+    y0 = s * 0.064
+    path = [BB + V(0, y0, 0), BB + d * 0.060 + V(0, y0 + s * 0.006, 0), BB + d * CRANKR + V(0, y0 + s * 0.012, 0)]
+    return sweep(path, lambda u: (0.0105 - 0.003 * u, 0.0150 - 0.0075 * u, 3.0), ds=STEP * 1.3)
+CRANKS = merge(crank(1, dirc), crank(-1, -dirc))
+spider = []
+for j in range(5):
+    a = 2 * PI * j / 5 + CRANK_ANG
+    spider.append(sweep([BB + V(0, 0.062, 0) + 0.020 * V(np.cos(a), 0, np.sin(a)), BB + V(0, Y_RING + 0.002, 0) + 0.080 * V(np.cos(a), 0, np.sin(a))],
+                        (0.0035, 0.0085, 2.6), ds=STEP * 1.3))
+SPIDER = merge(*spider)
+pedals = []
+for s, d in ((1, dirc), (-1, -dirc)):
+    pc = BB + d * CRANKR + V(0, s * 0.082, 0)
+    pedals.append(sweep([pc + V(-0.052, 0, 0), pc + V(0.050, 0, 0)], lambda u: (0.0120, 0.0075 + 0.003 * np.sin(PI * u), 3.0), ds=STEP * 1.3))
+    pedals.append(rods([BB + d * CRANKR + V(0, s * 0.070, 0)], [pc + V(0, s * 0.020, 0)], 0.0055, 0.0045, ds=STEP * 2.0, sides=10))
+PEDALS = merge(*pedals)
+axle = rods([BB + V(0, -0.080, 0)], [BB + V(0, 0.080, 0)], 0.0095, 0.0095, ds=STEP * 2.0, sides=14)
+
+# chain: a hull belt over the chainring, cog and the derailleur pulleys; links ride the belt
+PUL1 = V(REAR[0] - 0.008, Y_RING, REAR[2] - 0.045); PUL2 = V(REAR[0] - 0.026, Y_RING, REAR[2] - 0.088)
+belt = racetrack([(BB + V(0, Y_RING, 0), gear_r(50) - 0.0003), (REAR + V(0, Y_RING, 0), gear_r(17) - 0.0003), (PUL1, gear_r(12)), (PUL2, gear_r(12))], ds=STEP * 1.5)
+def link(w_out):
+    plates = [sweep([V(-0.0095, y, 0), V(0.0095, y, 0)], (0.0005, 0.0040, 3.4), ds=0.0007) for y in (w_out, -w_out)]
+    pins = [rods([V(x, -w_out - 0.0004, 0)], [V(x, w_out + 0.0004, 0)], 0.0017, 0.0017, ds=0.0007, sides=8) for x in (-0.0063, 0.0063)]
+    return merge(*plates, *pins)
+CHAIN = merge(along_path(link(0.0033), belt, 2 * PITCH, start=0.0), along_path(link(0.0023), belt, 2 * PITCH, start=PITCH))
+RD = []
+for P in (PUL1, PUL2):
+    RD.append(place(plate(teeth_fn(12, 0.0028), 0.0050, 0.0030, ds=STEP), frame(SIDE), P))
+for y in (-0.0045, 0.0045):
+    RD.append(sweep([PUL1 + V(0, y, 0), PUL2 + V(0, y, 0)], (0.0016, 0.0105, 3.0), ds=STEP * 1.3))
+HANGER = REAR + V(-0.012, 0.0, -0.002)
+RD.append(sweep([V(HANGER[0], 0.0700, HANGER[2]), V(HANGER[0] - 0.004, 0.0640, PUL1[2] + 0.020), PUL1 + V(0, 0.0045, 0.0)], (0.0095, 0.0120, 2.6), ds=STEP * 1.3))
+RD.append(rods([V(HANGER[0] + 0.010, 0.080, HANGER[2] - 0.004)], [V(HANGER[0] - 0.004, 0.072, PUL1[2] + 0.010)], 0.0045, 0.0045, ds=STEP * 2, sides=8))
+REARDER = merge(*RD)
+FRONTDER = merge(*[sweep([BB + V(0.020, Y_RING + o, 0.075), BB + V(0.050, Y_RING + o, 0.115), BB + V(0.0, Y_RING + o, 0.118), BB + V(-0.040, Y_RING + o, 0.090)], (0.0014, 0.0095, 3.0), ds=STEP * 1.3) for o in (-0.0135, 0.0135)])
+
+# ---------------- scene
+MESHES = {'frame': FRAME, 'fork': FORK, 'stem': merge(stem, stem_cap, clamp, steer), 'bar': BAR, 'tape': TAPE, 'hoods': HOODS, 'levers': LEVERS,
+          'saddle': SADDLE_ALL, 'seatclamp': SEATCLAMP, 'tires': TIRES, 'rims': RIMS, 'hubs': merge(HUBS, axle), 'spokes': SPOKES, 'rotors': ROTORS, 'calipers': CALIPERS,
+          'chainrings': merge(CHAINRINGS, SPIDER), 'cassette': CASSETTE, 'cranks': CRANKS, 'pedals': PEDALS, 'chain': CHAIN, 'rearder': REARDER, 'frontder': FRONTDER}
+MESHES = {k: mirror_mesh(m_) for k, m_ in MESHES.items()}      # drive side faces the camera at -y, front of the bike to the right
+objs = []
+BBOX = ((-0.95, -0.30, -0.05), (0.95, 0.30, 1.10))
+scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
+scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
+CARBON = (0.34, 0.34, 0.36); ALU = (0.62, 0.63, 0.66); STEEL = (0.50, 0.51, 0.54)
+COLORS = {'frame': CARBON, 'fork': CARBON, 'stem': (0.31, 0.31, 0.32), 'bar': (0.31, 0.31, 0.32), 'tape': (0.27, 0.27, 0.28), 'hoods': (0.29, 0.29, 0.29), 'levers': (0.32, 0.32, 0.33),
+          'saddle': (0.29, 0.29, 0.29), 'seatclamp': (0.37, 0.37, 0.37), 'tires': (0.28, 0.28, 0.28), 'rims': (0.32, 0.32, 0.32), 'hubs': (0.36, 0.36, 0.37), 'spokes': (0.39, 0.39, 0.41),
+          'rotors': ALU, 'calipers': (0.33, 0.33, 0.34), 'chainrings': (0.33, 0.33, 0.34), 'cassette': STEEL, 'cranks': (0.30, 0.30, 0.31), 'pedals': (0.32, 0.32, 0.33),
+          'chain': STEEL, 'rearder': (0.35, 0.35, 0.35), 'frontder': (0.50, 0.50, 0.53)}
+DEFAULT_COLOR = (0.2, 0.2, 0.2)
+MATERIALS = {'carbon': dict(alpha=1.0, spec=0.35, rough=0.38), 'rubber': dict(alpha=1.0, spec=0.06, rough=0.85), 'metal': dict(alpha=1.0, spec=0.55, rough=0.28, refl=0.15, fres=5.0)}
+_met = ('rotors', 'cassette', 'chain', 'frontder', 'hubs', 'spokes', 'seatclamp')
+MATERIALS_OF = {k: ('metal' if k in _met else ('rubber' if k in ('tires', 'tape', 'saddle', 'hoods') else 'carbon')) for k in MESHES}
+SPACING = {k: 0.0016 for k in MESHES}
+SPACING.update({'tires': 0.0020, 'spokes': 0.0011, 'chain': 0.0009})
+LIGHT = (-0.40, -0.65, 0.65)
+VIEWS = {'side': dict(pos=(0.09, -8.0, 0.50), target=(0.09, 0.0, 0.50), fov=8.5),
+         'three4': dict(pos=(3.2, -5.2, 1.5), target=(0.05, 0.0, 0.48), fov=10),
+         'drive': dict(pos=(-0.15, -4.0, 0.30), target=(-0.15, 0.0, 0.29), fov=3.2),
+         'front': dict(pos=(6.0, 0.0, 0.52), target=(0.0, 0.0, 0.50), fov=9)}
+CLAY_KW = {'wrap': 0.55, 'ambient': 0.42, 'key': 0.60, 'fill': 0.20, 'fill_dir': (0.75, 0.35, 0.15), 'sky': (0.80, 0.82, 0.88), 'ground': (0.70, 0.70, 0.70),
+           'ao': 0.45, 'ao_scale': 0.006, 'ao_radius': 1.0, 'rim': 0.12, 'smooth': 1.0, 'ink': 0.0, 'bg': (0.84, 0.84, 0.85), 'bg_bottom': (0.80, 0.80, 0.81)}

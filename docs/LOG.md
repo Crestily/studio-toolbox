@@ -1310,6 +1310,7 @@ four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the h
 - Limb walks shortened and thinned so the bare thick claws stay inside the foliage; prune max_radius 0.07.
 - Honest gaps: trunk base still melts into a rounded blob at ground level; two short bare stubs still poke past foliage at the left rim; canopy underside hangs as a leaf curtain that hides the big limbs (the reference shows the limbs reaching up into the crown); edge texture still reads as clumps rather than fine spray.
 
+HEAD
 ## pass 17/18 (tree5, 12:25) - all listed gaps in one edit
 - Leaf memory removed as a constraint: the leaf card is now ONE leaf_blade with no midribs, extracted at h=0.022. 36 verts per card, was 177. 34,182 copies = 1.23M leaf verts (was 3.0M at 17k copies). Copy count can now grow ~3x past anything the old card allowed at the same memory.
 - Leaf curtain lifted: twigs climb (gravity 0.06->0.04, light_seek 0.07->0.12) and clumps are small and tight (radius 0.55->0.30, flat 0.7, more of them). The big limbs now show reaching into the crown.
