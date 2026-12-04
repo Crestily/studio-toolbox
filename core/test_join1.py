@@ -46,7 +46,7 @@ for name in J.FIXED_JUNCTIONS:
         r = tab[op][name]
         print("%-20s %-6s %6.3f %8.1f° %+8.2f %10.3e %8.1f%% %7.1f %6d%s" % (
             name, op, r['k'], r['crease_deg'], r['dvol_pct'], r['maxout'], r['lift_area'] * 100,
-            r['worst_aspect'], r['n_aspect_over'], '' if r['valid'] else '  INVALID'))
+            r['worst_aspect'], r['n_aspect_over'], '' if r['valid'] else '  INVALID') + "  junction aspect %.1f (%d over)" % (r['junction_worst_aspect'], r['junction_n_aspect_over']))
         if not r['valid']: fail.append("%s %s: joined mesh not closed and manifold" % (name, op))
 if '--rebaseline' in sys.argv:
     json.dump({op: {n: {k: v for k, v in r.items() if k in ('crease_deg', 'dvol_pct', 'maxout', 'lift_area')}

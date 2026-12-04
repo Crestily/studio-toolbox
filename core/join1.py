@@ -18,6 +18,15 @@ result, validates it and reports the two numbers a junction is judged by.
       surface more than 0.2*maxout outside it.
   FIXED_JUNCTIONS, run_fixed(op)              the fixed set of junctions whose numbers are comparable across runs.
 
+Known holes (read before you hit them):
+  - join() does not wrap fuse's return_owner. For owner channels (own1) call core41.fuse(..., return_owner=True) directly
+    and run bool1.weld / junction_report yourself; join1 is not the only entry point for that case.
+  - Triangle aspect outliers are NOT junction faults: they come from the surface-nets extractor at grid coincidences
+    (a surface tangent to a grid plane at a grid node, e.g. a radius that is an exact multiple of h). They appear in the
+    plain union too, move with h (none over 10 at h=0.003 on the sphere/child plain union, 150 with aspect up to 1358 at
+    h=0.0025 on a child wall at y=0.1), and the 0.15 cell weld does not remove them. Pick h so no radius or plane is a
+    multiple of it, and read junction_worst_aspect (triangles at the junction) separately from worst_aspect (whole mesh).
+
 Honest limits: the fields must be (close to) signed distances near the junction for `band` and maxout to be
 in metres; crease_deg is a mesh-scale measurement (noisy by about 1.5 deg, see LOG_bool1.md); the metric is
 masked to the junction because surface nets dimples rounded convex rims (about 33 deg on a lone cylinder).
@@ -118,9 +127,12 @@ def junction_report(V, F, fields, k, h=0.002, band=None, plain=None):
     area = 0.5 * np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     lift = float(area[out[F].mean(1) > 0.2 * maxout].sum() / area.sum()) if maxout > 0 else 0.0
     wa, na = aspect_stats(V, F)
+    jm = mask(V[F].mean(1))
+    jwa, jna = aspect_stats(V, F[jm]) if jm.any() else (0.0, 0)
     return dict(crease_deg=signed_dihedral_min(V, F, em_mask=mask),
                 dvol_pct=(volume(V, F) - v_plain) / v_plain * 100.0, maxout=maxout, lift_area=lift,
-                worst_aspect=wa, n_aspect_over=na)
+                worst_aspect=wa, n_aspect_over=na,
+                junction_worst_aspect=jwa, junction_n_aspect_over=jna)
 
 
 # ------------------------------------------------------------------ the fixed junction set

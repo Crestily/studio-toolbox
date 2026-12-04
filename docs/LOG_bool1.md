@@ -252,3 +252,14 @@ cyl-cyl 20 58.5/58.6, +5.57/+4.37 (35% / 33% of the surface lifted); child in cy
 Carlo; all joined meshes closed and manifold. Aspect: worst 12.2, 24 triangles over 10 on the sphere junction (round and smin alike).
 Values differ from the h=0.002 research tables (e.g. cyl-cyl 90 round 11.0 vs 7.8) because h and the junction band differ:
 crease is a mesh-scale number, compare only at the same h and band.
+
+### Aspect outliers in the fixed set: extractor artefact at grid coincidences, not a junction pinch
+Probe on 'child in sphere 45': at h=0.003 the 24 triangles over aspect 10 (worst 10.1) sit on the sphere near its
+extreme x=+-0.25, a surface near-tangent to a grid plane; none within 3h of the crease (both fields). The plain union
+(k=0) at h=0.003 has none over 10 on this pair, so the join creates ~24 mild ones by shifting the field there; not
+chased. At h=0.0025 both plain and joined meshes show 120-150 over 10 with aspect up to 1358, all on the child wall at
+y=+-0.1 (0.1 / 0.0025 = 40 exactly: a wall on a grid node, the sign-tie sliver class again), present with no join at
+all. The 0.15 cell weld does not remove these. Same class as the pinch and the sign ties: naive surface nets at grid
+coincidences. Mitigation today: choose h so no radius or plane is a multiple of it. junction_report now also gives
+junction_worst_aspect, but its band is generous (2k), so it is not a crease-tight number. Documented in the join1 docstring
+together with the return_owner hole.
