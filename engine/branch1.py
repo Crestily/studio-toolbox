@@ -415,6 +415,36 @@ class Network:
             stack.extend(self.bchildren[b])
         return out
 
+    # ---- STAGE LEDGER: every stage that writes geometry records what it wrote.
+    def stage(self, name):
+        """Record a fingerprint of the geometry as this stage leaves it. A later stage that silently resets an
+        earlier one shows up as a fingerprint returning to an earlier value, which no amount of reading the code
+        catches reliably: it happened twice in this project (the bump erased after the sweep, the leader taper
+        overwritten by apply_profile)."""
+        import hashlib as _h
+        if not hasattr(self, 'ledger'):
+            self.ledger = []
+        _r = _h.md5(np.ascontiguousarray(np.round(np.asarray(self.r, float), 6)).tobytes()).hexdigest()[:8]
+        _p = _h.md5(np.ascontiguousarray(np.round(np.asarray(self.P, float), 6)).tobytes()).hexdigest()[:8]
+        self.ledger.append((str(name), _r, _p, int(len(self.r))))
+        return self
+
+    def stage_report(self):
+        led = getattr(self, 'ledger', [])
+        if not led:
+            return []
+        out = ['  STAGE LEDGER  stage                     r-hash    P-hash    nodes']
+        seen = {}
+        for k, (nm, rh, ph, n) in enumerate(led):
+            out.append('  %-26s %s  %s  %6d' % (nm, rh, ph, n))
+            if k and rh == led[k - 1][1] and ph == led[k - 1][2]:
+                out.append('    ^ NO EFFECT: identical to the stage before it')
+            for j in range(k - 1):
+                if rh == led[j][1] and ph == led[j][2]:
+                    out.append('    ^ RESET: this stage left the geometry exactly as "%s" did, so "%s" between '
+                               'them was overwritten' % (led[j][0], led[j + 1][0]))
+        return out
+
     # ---- 3 taper: the pipe model over the node graph
     def pipe(self, exponent=2.3, tip_radius=0.004, taper_smooth=0.35, base_radius=None, axial_taper=0.0):
         """r_parent^n = sum(r_child^n), applied at every node: a node's radius is what its subtree has to
@@ -1025,7 +1055,8 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
               up_bias_tip=None, bias_span=6.0,
               forks_per_tip=99,
-              max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6):
+              max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6,
+              axis_hold=0.0, axis_dir=(0.0, 0.0, 1.0), axis_hold_grow=0.0):
     """THE OTHER GROWTH MODE: no attractors, no target volume. Every tip carries a direction, a length
     increment and a vigour; a tip forks at a DECLARED angle in a plane that turns by a fixed irrational angle
     between successive forks; the continuing child keeps most of the parent's vigour and the lateral takes a
@@ -1081,6 +1112,17 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
             # and downward toward its tip. The droop grows with arc length and with order: a first-order limb is
             # stiff, a fourth-order twig hangs.
             _dr = float(droop) * min(1.0, travelled / max(1e-9, bias_span)) * (1.0 + float(droop_order) * order)
+            # THE AXIS IS HELD ALONG ITS WHOLE RUN, NOT ONLY WHERE IT IS EXTENDED. Measured: the stem grown by the
+            # tips engine left the vertical at its base and leaned, and the appended leader had to be damped to
+            # hide it (4.13 m off the base axis, 169 trunk radii). The damping belongs on the axis itself: a
+            # declared pull toward a declared direction, applied every step to order 0 only, so it is a direction
+            # bias and not an accumulating force. axis_hold_grow lets the pull strengthen with arc length, as a
+            # leader's own straightening does near the top.
+            if axis_hold > 0 and order == 0:
+                _ad = np.asarray(axis_dir, float)
+                _ad = _ad / max(1e-9, float(np.linalg.norm(_ad)))
+                _k = float(axis_hold) * (1.0 + float(axis_hold_grow) * min(1.0, travelled / max(1e-9, bias_span)))
+                d = _unit(d + _k * (_ad - d))
             _tgt = _ub * np.array([0.0, 0.0, 1.0]) + out_bias * out - _dr * np.array([0.0, 0.0, 1.0])
             # THE SPREAD COMES FROM TROPISM, NOT FROM THE DECLARED ANGLE. Measured: perturbing the declared fork
             # angle widened the realised spread at order 1 only, because the realised angle is set by tropism and

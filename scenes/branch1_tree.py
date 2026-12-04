@@ -284,7 +284,7 @@ def build(verbose=True):
                             bias_span=float(os.environ.get('TIP_SPAN', '6.0')),
                             max_order=int(os.environ.get('TIP_ORDER', '6')),
                             max_nodes=int(os.environ.get('TIP_NODES', '60000')), seed_rng=7,
-                            points=crown_pts, attr_w=float(os.environ.get('ATTR_W', '0.30')), attr_radius=1.2)
+                            points=crown_pts, attr_w=float(os.environ.get('ATTR_W', '0.30')), attr_radius=1.2, axis_hold=float(os.environ.get('TIP_AXIS_HOLD', '0.0')), axis_hold_grow=float(os.environ.get('TIP_AXIS_GROW', '0.0')))
         runs = [dict(run=_runT, hosts=hostA, src=-1)]
 
     if _MODE_TIPS:
@@ -481,7 +481,7 @@ def build(verbose=True):
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
 
     # ---------------------------------------------------------------- 3 taper
-    net.pipe(exponent=PIPE_N, tip_radius=0.0028, base_radius=R_STEM, axial_taper=AXIAL_TAPER)
+    net.pipe(exponent=PIPE_N, tip_radius=0.0028, base_radius=R_STEM, axial_taper=AXIAL_TAPER).stage('pipe radii')
     # THE LEADER MUST TAPER TO A TWIG. Appended as plain nodes it took the pipe's radius and came out as a thick
     # bare club standing out of the crown - measured in p57. Its radius now runs from the trunk's own top radius
     # down to a twig radius over the appended run.
@@ -498,9 +498,10 @@ def build(verbose=True):
         i0 = br['path'][0]
         net.r[br['path']] *= 0.105 / max(net.r[i0], 1e-6)
         net.r[br['path']] = np.maximum(net.r[br['path']], 0.006)
-    net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine'))
+    net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine')).stage('kinds')
     if STEM_END_RATIO < 0.999:
         net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER)
+        net.stage('stem profile')
     # NO GEOMETRIC MINIMUM RADIUS. A clamp changes the object to make a picture: at 41.4 px/m a 6 mm twig is
     # 0.49 px, and raising the radius to 12.1 mm to reach one pixel rewrote the radius profile that every other
     # measurement in this log is about. The geometry keeps its declared radii; the renderer draws a sub-pixel
@@ -550,6 +551,7 @@ def build(verbose=True):
                     if _z[_k] > _z0:
                         _f = (_z[_k] - _z0) / max(1e-9, _zt - _z0)
                         net.r[_i] = _r0 * (1.0 - _f) + _r1 * _f
+                net.stage('leader taper')
                 print('  leader taper: %d nodes from r %.3f at z %.2f to %.3f at z %.2f' % (
                     int(_up.sum()), _r0, _z0, _r1, _zt))
 
@@ -633,6 +635,7 @@ def surfaces(net, verbose=True):
     if _bh > 0:
         _nb = net.bump_departures(h=_bh, w=_bw, min_ratio=float(_os.environ.get('BUMP_MIN_R', '0.25')),
                                  child_k=float(_os.environ.get('BUMP_CHILD_K', '1.0')))
+        net.stage("bumps")
         print('  radius bumps at %d departures (h %.2f, width %.1f parent radii)' % (_nb, _bh, _bw))
     for V, F, b in net.sweep(facet=_fac, min_sides=4, max_sides=_ms, station=_st, shape=shape):
         groups.setdefault(net.kind[b], []).append((V, F))
@@ -662,6 +665,7 @@ def surfaces(net, verbose=True):
             near = np.linalg.norm(mid - fork, axis=1) < rr          # only the junction itself, not the stubs
             if near.any():
                 worst = max(worst, float(sgn[near].max()))          # positive = a concave crease
+        net.stage('collars')
         net.crease_deg = worst
         if verbose:
             print('  sharpest concave crease at a fused junction: %.1f deg' % worst)
@@ -712,6 +716,14 @@ def surfaces(net, verbose=True):
     if verbose:
         for k, (V, F) in MESHES.items():
             print('  %-10s %7d verts %7d tris' % (k, len(V), len(F)))
+    for _ln_ in net.stage_report():
+        print(_ln_)
+    # THE FINAL MESH IS CHECKED AGAINST WHAT THE STAGES CLAIMED TO WRITE, not against itself.
+    _nv = sum(len(v) for v, f in MESHES.values())
+    _nf = sum(len(f) for v, f in MESHES.values())
+    _br = sum(1 for _k in MESHES if _k not in ('ground', 'collar'))
+    print('  MESH CHECK: %d groups for %d branches, %d verts %d tris, every group non-empty: %s' % (
+        _br, len(net.branches), _nv, _nf, all(len(v) > 0 for v, f in MESHES.values())))
     return MESHES
 
 

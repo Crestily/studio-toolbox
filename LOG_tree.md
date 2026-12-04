@@ -1141,3 +1141,39 @@ line and the header reports the thinness. At 41.4 px/m, a = b = 2, rate 0.40:
   order 3 median r 0.0517 m -> 1 px at  9.7 px/m, 0.010
   order 4 median r 0.4576 m -> 1 px at  1.1 px/m, 0.000
 The npz now carries V, F and R (per-vertex radius, -1 on the ground plane) for the renderer's report.
+
+## Axis held along its whole run; stage ledger; the rim restated
+
+axis_hold is a per-step pull toward the declared axis on order 0 only (a direction bias, not an accumulating
+force). Measured on the parent chain walked from the base to the highest node, not on one branch's path:
+  hold 0.00  max offset 6.58 m (9 radii), chord lean 25.75 deg, top 20% lean 81.65 deg, leader 8 nodes
+  hold 0.15  max offset 1.62 m (2 radii), chord lean  3.85 deg, top 20% lean  4.58 deg, leader 40 nodes
+  hold 0.30  max offset 0.83 m (1 radius),  chord lean  1.97 deg, top 20% lean  2.34 deg, leader 40 nodes
+The 9.52 m / 13-radii figure in the previous entry was a path discontinuity, not a lean: one branch's path is
+not the axis. Walking the parent chain from the base gives 6.58 m for the same build.
+
+THE PEAK-BIN TARGET IS WITHDRAWN and replaced by two targets about the object rather than the histogram:
+  NO HOLLOW (binary): no zero bin between the first and last occupied radial bin.
+  CORE FILL: inner 2 m over outer at least 0.25.
+  The rim is recorded as an envelope fact, not a pass or a fail.
+At rate 0.40, a = b = 2:
+  hold 0.00  no hollow yes, core 0.116 / 0.775 = 0.15, rim 7.0-7.5 m holds 0.254
+  hold 0.15  no hollow yes, core 0.171 / 0.505 = 0.34, rim 0.044
+  hold 0.30  no hollow yes, core 0.213 / 0.386 = 0.55, rim 0.023
+Straightening the axis does most of the core filling: a leaning axis puts the crown to one side, and the
+radial table reads that as a hollow core.
+
+THE STAGE LEDGER. Every stage that writes geometry records an md5 of r and P as it leaves them; the report flags
+a stage identical to the one before it (no effect) and a stage whose fingerprint equals an earlier stage's (a
+later stage was overwritten). Measured on the working build:
+  pipe radii c5c08d44 / 08e82746   kinds b611cb1d   stem profile 65754d45   leader taper da04408e
+  bumps 86fc5b3d / 05c6a8e5 (bumps move nodes as well as radii)
+  no stage reported NO EFFECT and none reported RESET.
+
+## p62: the metrics pass and the picture reads as a weeping tree
+
+Settings: rate 0.40, a = b = 2, axis_hold 0.30, droop 0.30. Core 0.55, no hollow, axis lean 1.97 deg.
+Read of the four views: the axis is straight and the crown is centred, but every order-1 lateral leaves high and
+droops unbroken to the rim, so the silhouette is a mop of hanging strands and the interior shows no subdivision
+- it reads as a weeping form, not a broadleaf tree. At 41.4 px/m the orders below 3 are sub-pixel, so the fine
+structure that would break up the strands is not visible at this scale either.
