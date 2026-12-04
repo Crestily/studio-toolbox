@@ -1017,7 +1017,7 @@ def _selftest():
 if __name__ == '__main__':
     _selftest()
 
-def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, trop_sd=0.0, trop_sd_order=0.0, droop=0.0, droop_order=0.0, golden=137.507764, apical=0.75,
+def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, trop_sd=0.0, trop_sd_order=0.0, droop=0.0, droop_order=0.0, dep_a=0.0, dep_b=0.0, dep_scale=0.0, golden=137.507764, apical=0.75,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
@@ -1109,7 +1109,16 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
             # A TIP FORKS A DECLARED NUMBER OF TIMES IN ITS LIFE, not once per internode forever. Without this
             # the tip count doubles at every fork and the length budget explodes at order 2 whatever the vigour
             # decay does (measured: order 2 held 0.46 to 0.52 of the total length at every decay tried).
-            if (acc >= fork_len * (internode_decay ** order) and order < max_order and nf < forks_per_tip
+            # WHERE A LATERAL DEPARTS ALONG ITS PARENT IS A DECLARED DISTRIBUTION. Measured: order-1 laterals
+            # left nothing below 0.3 of trunk height and 0.21 in the top tenth, which empties the crown core.
+            # p(h) proportional to h^a (1-h)^b on the parent's normalised length.
+            _fl = fork_len * (internode_decay ** order)
+            if dep_a > 0 and dep_scale > 0:
+                _h = min(0.999, max(0.001, travelled / float(dep_scale)))
+                _peak = (dep_a ** dep_a) * (dep_b ** dep_b) / max(1e-12, (dep_a + dep_b) ** (dep_a + dep_b))
+                _w = (_h ** dep_a) * ((1.0 - _h) ** dep_b) / max(1e-12, _peak)
+                _fl = _fl / max(0.20, _w)
+            if (acc >= _fl and order < max_order and nf < forks_per_tip
                     and len(P) + 2 < max_nodes):
                 axis = np.cross(d, np.array([0.0, 0.0, 1.0]))
                 if np.linalg.norm(axis) < 1e-6:

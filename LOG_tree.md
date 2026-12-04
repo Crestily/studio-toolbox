@@ -1084,3 +1084,23 @@ stop rule, and no form needs a new engine.
 RADIAL TARGET to fail against: length-weighted mass in the inner 2 m of a 6.3 m crown radius at least a quarter of
 the mass in the outer 2 m, and no 0.5 m bin above about a fifth of the total. Current: inner 2 m 0.077, outer
 2 m (4.3-6.3) 0.348, peak bin 0.207. Fails both.
+
+## The departure law fills the core (first pass)
+
+p(h) proportional to h^a (1-h)^b on the parent's normalised length; the spacing between forks is scaled by 1/p,
+so more laterals fall where the distribution is dense. a = b = 2, declared, printed in the build header.
+
+ORDER-1 DEPARTURE HEIGHTS, before (uniform arc-length rule): n 14, first 0.33, last 0.98,
+  0.3:0.14 0.4:0.14 0.5:0.07 0.6:0.14 0.7:0.14 0.8:0.14 0.9:0.21, nothing below 0.3
+after (a = b = 2): n 13, first 0.28, last 1.00,
+  0.2:0.08 0.3:0.15 0.4:0.15 0.5:0.15 0.6:0.08 0.7:0.08 0.8:0.15 0.9:0.15
+
+RADIAL, length-weighted, on the same lines as the targets:
+  inner 2 m 0.077 -> 0.221 (target a quarter of the outer 2 m)
+  inner/outer ratio 0.25 -> 0.46 (target 0.25)  PASS
+  peak 0.5 m bin 0.207 -> 0.171 (target at most a fifth)  PASS
+
+BUT THE COUNT MOVED WITH IT: tips 895 -> 449. The spacing rule (fork_len / p) lengthens the intervals at the ends
+of the parent and the total count fell by half, so the improvement is not yet attributable to the distribution
+alone. The next run must hold the count fixed - scale fork_len so the tip count returns to about 895 - and repeat,
+before this counts as evidence that the departure law filled the core.
