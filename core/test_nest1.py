@@ -25,4 +25,17 @@ print('stack_capacity, flower law: %d of 54 adjacent pairs never clear by tilt (
 th2 = 5 + 140 * t; r = N.stack_offsets(th2, L, lambda u: 0.012 * (1 - 0.65 * u), 0.008, 0.5)
 assert r.per_layer.min() == 0.0 and r.per_layer.max() < 0.01
 print('stack_offsets, wide tilt law: offsets %.4f..%.4f OK' % (r.per_layer.min(), r.per_layer.max()))
+# 5. resolution invariance (the sv bug): a TAPERED rolled sheet, adjacent rows 0.012 apart, must report the SAME bands at two resolutions.
+# Taper: the tube radius shrinks with u, so the row widths change across rows; the old cumulative-sv layer test misjudged those neighbours.
+def tapered_spiral(nu, nv, pitch=0.016, r0=0.05, turns=2.0, zlen=0.012):
+    v = np.linspace(0, turns * 2 * np.pi, nv); u = np.linspace(0, 1, nu)
+    r = (r0 + pitch * v / (2 * np.pi)) * (1 - 0.4 * u[:, None])                  # radius tapers with u
+    return np.stack([r * np.cos(v)[None], r * np.sin(v)[None], np.repeat((u * (nu - 1) * zlen)[:, None], nv, 1)], -1)
+for pitch, expect in ((0.028, [True] * 6), (0.012, [False] * 6)):               # hand gap = pitch*(1-0.4u) - thickness: 0.0088..0.020 and -0.0008..0.004, both well clear of the 0.006 clearance
+    bands = []
+    for nu, nv in ((90, 70), (260, 200)):
+        P = tapered_spiral(nu, nv, pitch=pitch); r = N.self_clearance(P, np.full((nu, nv), 0.008), clearance=0.006, rows=6)
+        bands.append([t['ok'] for t in r.table])
+    assert bands[0] == bands[1] == expect, (pitch, bands)
+    print('resolution invariance, tapered rolled sheet, rows 0.012 apart, pitch %.3f: bands %s at 90x70 and 260x200 OK' % (pitch, bands[0]))
 print('all nest1 controls pass')

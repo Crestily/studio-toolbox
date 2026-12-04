@@ -189,8 +189,16 @@ def self_clearance(P, T=None, U=None, clearance=0.008, rows=12, skip=2, sep=None
     P = np.asarray(P, float); nu, nv = P.shape[:2]; T = np.full((nu, nv), 0.01) if T is None else np.asarray(T, float)
     U = np.repeat(np.linspace(0, 1, nu)[:, None], nv, 1) if U is None else np.asarray(U, float)
     X = P.reshape(-1, 3); Tt = T.reshape(-1); Ur = U.reshape(-1); iu = np.repeat(np.arange(nu), nv); iv = np.tile(np.arange(nv), nu)
-    su = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1))]; sv = np.concatenate([np.zeros((nu, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), axis=1)], 1)
+    du_row = np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1)                       # row spacing per u step (local, so a width change across rows cannot inflate it)
+    sv = np.concatenate([np.zeros((nu, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), axis=1)], 1)   # per-row arclength: only ever compared WITHIN one row
+    dvc = np.linalg.norm(np.diff(P, axis=1), axis=2)                                  # per-cell across spacing (local; a row of growing width is not one mean)
+    dv_pt = np.concatenate([dvc[:, :1], 0.5 * (dvc[:, 1:] + dvc[:, :-1]), dvc[:, -1:]], 1)
     sep = float(sep) if sep else 3 * float(Tt.max()) + clearance
+    def _sdist(ia, ja, ib, jb):                                                     # surface separation along the grid. Same row: exact arclength within that row.
+        same = ia == ib                                                             # Different rows: the across-rows term is the local row spacing x steps,
+        du = 0.5 * (du_row[np.minimum(ia, nu - 2)] + du_row[np.minimum(ib, nu - 2)])  # never the arclength difference (a width change is not a distance).
+        dv = 0.5 * (dv_pt[ia, ja] + dv_pt[ib, jb])
+        return np.where(same, np.abs(sv[ia, ja] - sv[ib, jb]), np.maximum(np.abs(ia - ib) * du, np.abs(ja - jb) * dv))
     R = 4 * (float(Tt.max()) + clearance) + 2 * float(np.linalg.norm(np.diff(P, axis=1), axis=2).max())            # search radius: a few thicknesses, so the gap is a number and not just a flag
     tree = cKDTree(X); A_ = []; B_ = []                                            # chunked k-nearest pair collection, bounded memory
     for c0 in range(0, len(X), 1500):
@@ -199,7 +207,7 @@ def self_clearance(P, T=None, U=None, clearance=0.008, rows=12, skip=2, sep=None
             row = i_[r_][np.isfinite(d_[r_])]; row = row[row > c0 + r_]
             A_.append(np.full(len(row), c0 + r_)); B_.append(row)
     pairs = np.stack([np.concatenate(A_), np.concatenate(B_)], 1) if A_ else np.zeros((0, 2), int)
-    a, b = pairs[:, 0], pairs[:, 1]; dsep = np.maximum(np.abs(su[iu[a]] - su[iu[b]]), np.abs(sv[iu[a], iv[a]] - sv[iu[b], iv[b]])); m = dsep > sep; a, b = a[m], b[m]
+    a, b = pairs[:, 0], pairs[:, 1]; dsep = _sdist(iu[a], iv[a], iu[b], iv[b]); m = dsep > sep; a, b = a[m], b[m]
     d = np.linalg.norm(X[a] - X[b], axis=1); gap = d - 0.5 * (Tt[a] + Tt[b]); close_pt = np.zeros(nu * nv, bool); mingap = np.full(nu * nv, np.inf)
     for idx in (a, b): np.minimum.at(mingap, idx, gap)
     need_hit = gap < clearance; close_pt[a[need_hit]] = True; close_pt[b[need_hit]] = True
@@ -217,7 +225,7 @@ def self_clearance(P, T=None, U=None, clearance=0.008, rows=12, skip=2, sep=None
         ei = np.concatenate([np.full(len(l), c0 + k) for k, l in enumerate(nbrs)]).astype(int) if len(nbrs) else np.zeros(0, int); ti = np.concatenate([np.array(l, int) for l in nbrs]) if len(nbrs) else np.zeros(0, int)
         if len(ei) == 0: continue
         keepm = (np.abs(eu[ei] - tiu[ti]) > skip) | (np.abs(ev[ei] - tiv[ti]) > skip)
-        keepm &= np.maximum(np.abs(su[np.minimum(eu[ei], nu - 1)] - su[np.minimum(tiu[ti], nu - 1)]), np.abs(sv[np.minimum(eu[ei], nu - 1), ev[ei]] - sv[np.minimum(tiu[ti], nu - 1), tiv[ti]])) > sep
+        keepm &= _sdist(eu[ei], ev[ei], tiu[ti], tiv[ti]) > sep
         ei_, ti_ = ei[keepm], ti[keepm]
         if len(ei_) == 0: continue
         dv = e1[ei_] - e0[ei_]; E1 = (TB - TA)[ti_]; E2 = (TC - TA)[ti_]; h = np.cross(dv, E2); a_ = (E1 * h).sum(1); ok = np.abs(a_) > 1e-14; f = 1.0 / np.where(ok, a_, 1.0)
