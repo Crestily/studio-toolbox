@@ -42,7 +42,7 @@ cutters = [B.box(c, s) for (c, s), e in zip(cut, ex) if e]
 print('openings', len(cutters), 'of', len(cut), 'candidates')
 t0 = time.time(); M = B.subtract(U, cutters); t_sub = time.time() - t0; L = dict(B.LAST)
 c1 = B.check(M)
-t0 = time.time(); S = B.simplify(M); t_simp = time.time() - t0; c2 = B.check(S)
+t0 = time.time(); S = B.simplify(M, flip=False); t_simp = time.time() - t0; print('quality no flips', B.quality(S)); S0=S; S = B.simplify(M); c2 = B.check(S); print('quality with flips', B.quality(S))
 t0 = time.time(); I = B.intersect(U, B.merge(*cutters)); vol_exp = B.volume(U) - B.volume(I)   # independent route: vol(U) - vol(U n cutters)
 print('independent intersect check %.1fs' % (time.time() - t0))
 print('subtract %.1fs (split %.1f classify %.1f) -> %d tris closed=%s manifold=%s' % (t_sub, L['t_split'], L['t_classify'], len(M[1]), c1['closed'], c1['manifold']))

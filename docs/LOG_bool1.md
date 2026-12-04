@@ -33,3 +33,8 @@ Gaps: cuts over-split (fans of long thin triangles near each seam, output is abo
 
 ## Facade stress test (scenes/bool1_facade.py)
 4 volumes at buildings scale, 649 openings (mod 2.6, floor 4.2): union 5.5k tris, subtract 2.1 s -> 31.7k, simplify 2.0 s -> 10.5k, closed + manifold, volume matches the independent vol(U)-vol(U n cutters) to 4e-11. Dense case 1212 openings: 58.6k -> 20k tris, 4+4.6 s, error 7e-2 on 81.7k.
+
+## Pass 3: cap quality and input policy
+- simplify() now runs fix_degenerate() (removes zero-area collinear fan triangles by splitting the neighbour at the middle vertex) then coplanar Delaunay edge flips (flip=False disables). Geometry, closedness and volume are re-checked and the old result is kept if any check fails.
+- Facade (649 openings): worst aspect 2e302 -> 4138, tris with aspect > 10: 1902 -> 706 of 10.5k, p99 145. Aspect = Lmax^2*sqrt(3)/(4*area), 1 = equilateral; 10 is about a 1:5 needle, where interpolated shading starts to band. Remaining slivers are mostly forced by collinear boundary vertices on long patch edges; fixing needs Steiner points (not done).
+- Inputs are validated, never silently repaired: B.InputError names the problem (open boundary edges, non-manifold edges, inconsistent winding, inside-out shell, bad indices, non-finite coords). Zero-area triangles only warn. B.validate(M) can be called by the caller directly; B.quality(M) reports the aspect numbers.

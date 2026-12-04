@@ -548,6 +548,46 @@ def _cleanup(V, F, tol):
 
 
 # ----------------------------------------------------------------------------- booleans
+import warnings
+
+
+class InputError(ValueError):
+    """Raised when an operand is not a valid closed, outward-oriented solid. The tool never repairs input silently."""
+
+
+STRICT = True      # False: old behaviour (silently flip inverted shells); open meshes still raise
+
+
+def validate(M, name='mesh'):
+    """Raise InputError saying exactly what is wrong with an operand. Returns (V, F)."""
+    V, F = _asmesh(M); bad = []
+    if len(F) == 0: raise InputError('%s: no triangles' % name)
+    if not np.isfinite(V).all(): bad.append('%d non-finite vertex coordinates' % int((~np.isfinite(V).all(1)).sum()))
+    if F.min() < 0 or F.max() >= len(V): raise InputError('%s: face indices out of range [0, %d)' % (name, len(V)))
+    p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+    sc = _scale((V, F))
+    nz = int((ar <= 1e-14 * sc * sc).sum())
+    if nz: warnings.warn('%s has %d degenerate (zero-area) triangles; they are tolerated, call fix_degenerate() to remove them' % (name, nz))
+    Vw, Fw = weld((V, F), 1e-9 * sc)
+    c = check((Vw, Fw))
+    if c['boundary_edges']: bad.append('%d open boundary edges (mesh is not closed; sheets/splat surfaces are not solids)' % c['boundary_edges'])
+    if c['nonmanifold_edges']: bad.append('%d non-manifold edges (>2 faces share an edge)' % c['nonmanifold_edges'])
+    if c['flipped_edges']: bad.append('%d edges with inconsistent winding (some faces are flipped relative to neighbours)' % c['flipped_edges'])
+    if not bad and STRICT and c['volume'] < 0: bad.append('shell is inside-out (negative volume %.4g); normals must point outward' % c['volume'])
+    if bad: raise InputError('%s is not a valid solid: ' % name + '; '.join(bad))
+    return V, F
+
+
+def quality(M, thresh=10.0):
+    """Triangle aspect = longest edge^2 * sqrt(3) / (4 * area): 1 for equilateral, large for slivers.
+    Threshold 10 is about a 1:5 isoceles needle; shading interpolation visibly bands beyond it. Returns worst, count > thresh, p99."""
+    V, F = _asmesh(M); p = V[F]
+    e = np.stack([np.linalg.norm(p[:, 1] - p[:, 0], axis=1), np.linalg.norm(p[:, 2] - p[:, 1], axis=1), np.linalg.norm(p[:, 0] - p[:, 2], axis=1)], 1)
+    ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2
+    asp = e.max(1) ** 2 * np.sqrt(3) / (4 * np.maximum(ar, 1e-300))
+    return dict(worst=float(asp.max()), over=int((asp > thresh).sum()), thresh=thresh, p99=float(np.percentile(asp, 99)), tris=len(F))
+
+
 def _bool_once(A, B, op, tol=None):
     import time
     t0 = time.time()
@@ -588,6 +628,7 @@ def _defects(M):
 
 
 def _bool2(A, B, op, tol=None, retries=4):
+    validate(A, 'operand A'); validate(B, 'operand B (cutter)')
     """Run the boolean; if the result is not closed and manifold, retry with the second operand nudged by ~1e-5 of the scene
     size (moves a seam off a near-degenerate vertex) and keep the cleanest result."""
     best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0
@@ -774,7 +815,7 @@ def _triangulate_polygon(outer, holes, P, eps, seed=11):
     return tris
 
 
-def simplify(M, wtol=None, merge=True):
+def simplify(M, wtol=None, merge=True, flip=True):
     """Merge coplanar triangle fragments into patches and re-triangulate each patch from its boundary loops only
     (interior vertices dropped, straight-through vertices between two clean patches dissolved). Seams stay watertight.
     Typical use: call once on the final result of a chain of booleans. Returns (V, F)."""
@@ -881,8 +922,100 @@ def simplify(M, wtol=None, merge=True):
     V2, F2 = _compact(V, Fn)
     c0, c1 = check((V, F)), check((V2, F2))
     if DEBUG: print('simplify result check', c1['boundary_edges'], c1['nonmanifold_edges'], c1['flipped_edges'], 'dissolved', len(D))
-    if (c1['closed'] and c1['manifold']) or not (c0['closed'] and c0['manifold']): return V2, F2
+    if (c1['closed'] and c1['manifold']) or not (c0['closed'] and c0['manifold']):
+        if flip:
+            V3, Fd = fix_degenerate((V2, F2)); cd = check((V3, Fd))
+            if DEBUG: print('fixdeg', len(F2), len(Fd), cd['closed'], cd['manifold'], cd['volume'], c1['volume'])
+            if not (cd['closed'] and cd['manifold'] and abs(cd['volume'] - c1['volume']) <= 1e-9 * abs(c1['volume'])): Fd = F2
+            F3, nfl = _flip_delaunay(V2, Fd); c3 = check((V2, F3))
+            if DEBUG: print('flips', nfl)
+            if c3['closed'] and c3['manifold'] and abs(c3['volume'] - c1['volume']) <= 1e-9 * max(abs(c1['volume']), 1e-30) + 1e-12: return V2, F3
+        return V2, F2
     return V, F
+
+
+def fix_degenerate(M, rel=1e-9):
+    """Remove collinear (zero-area) triangles by splitting the neighbour across their long edge at the middle vertex (geometry unchanged,
+    stays closed). Returns (V, F)."""
+    V, F = _asmesh(M); F = [tuple(map(int, f)) for f in F]
+    alive = [True] * len(F); edges = {}
+    for i, f in enumerate(F):
+        for k in range(3): edges[(f[k], f[(k + 1) % 3])] = i
+    def area_bad(f):
+        p = V[list(f)]; l = max(np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[2] - p[1]), np.linalg.norm(p[0] - p[2]))
+        return np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])) <= rel * l * l
+    stack = [i for i, f in enumerate(F) if area_bad(f)]
+    def rm(i):
+        alive[i] = False
+        for k in range(3): edges.pop((F[i][k], F[i][(k + 1) % 3]), None)
+    def add(f):
+        F.append(f); alive.append(True); i = len(F) - 1
+        for k in range(3): edges[(f[k], f[(k + 1) % 3])] = i
+        return i
+    guard = 0; gmax = 20 * len(stack) + 100
+    while stack and guard < gmax:
+        guard += 1; i = stack.pop()
+        if not alive[i]: continue
+        f = F[i]; p = V[list(f)]
+        L = [np.linalg.norm(p[(k + 1) % 3] - p[k]) for k in range(3)]; k = int(np.argmax(L))
+        a, c, b = f[k], f[(k + 1) % 3], f[(k + 2) % 3]           # long edge a->c, middle vertex b
+        j = edges.get((c, a))
+        if j is None or j == i: continue
+        g = F[j]; d = [x for x in g if x != a and x != c][0]
+        if (b, d) in edges or (d, b) in edges: continue
+        rm(i); rm(j)
+        for t in ((c, b, d), (b, a, d)):
+            n = add(t)
+            if area_bad(t): stack.append(n)
+    Fo = np.array([f for f, al in zip(F, alive) if al], np.int64).reshape(-1, 3)
+    return V, Fo
+
+
+def _flip_delaunay(V, F, max_pass=30):
+    """Delaunay edge flips restricted to coplanar triangle pairs (geometry is unchanged): flip an interior edge of a flat patch when
+    the two opposite angles sum to more than pi and the quad is strictly convex. Cures long thin cap triangles."""
+    F = F.copy(); nF = len(F)
+    p = V[F]; cr = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); nrm = cr / np.maximum(np.linalg.norm(cr, axis=1), 1e-300)[:, None]
+    scale = _scale((V, F)); ptol = 1e-7 * scale
+    def ang(a, b, c):
+        u = V[b] - V[a]; w = V[c] - V[a]
+        return np.arctan2(np.linalg.norm(np.cross(u, w)), u @ w)
+    edges = {}
+    for f in range(nF):
+        for i in range(3): edges[(int(F[f, i]), int(F[f, (i + 1) % 3]))] = f
+    work = list(edges.keys()); flips = 0
+    for _ in range(max_pass * 4):
+        if not work: break
+        nxt = []
+        for (a, b) in work:
+            f = edges.get((a, b)); g = edges.get((b, a))
+            if f is None or g is None or f == g: continue
+            if F[f, 0] not in (a, b) and F[f, 1] not in (a, b): continue
+            if np.dot(nrm[f], nrm[g]) < 1 - 1e-9: continue
+            if abs(np.dot(V[F[g, 0]] - V[F[f, 0]], nrm[f])) > ptol: continue
+            c = [x for x in F[f] if x != a and x != b][0]; d = [x for x in F[g] if x != a and x != b][0]
+            if (min(c, d), max(c, d)) in ((min(x, y), max(x, y)) for (x, y) in [(c, d)]) and ((c, d) in edges or (d, c) in edges): continue
+            ac = ang(c, a, b); ad = ang(d, b, a)
+            if ac + ad <= np.pi + 1e-9: continue
+            # strict convexity at a and b
+            ok = True
+            for v, o1, o2 in ((a, c, d), (b, d, c)):
+                if np.dot(np.cross(V[o1] - V[v], V[o2] - V[v]), nrm[f]) * (1 if v == a else 1) == 0: ok = False
+            sa = np.dot(np.cross(V[c] - V[a], V[d] - V[a]), nrm[f]); sb = np.dot(np.cross(V[d] - V[b], V[c] - V[b]), nrm[f])
+            if not (sa < -1e-12 * scale ** 2 and sb < -1e-12 * scale ** 2) and not (sa > 1e-12 * scale ** 2 and sb > 1e-12 * scale ** 2): continue
+            # f has (a,b,c) winding, g has (b,a,d): new tris (c,a,d)?? choose by winding of f
+            fi = list(F[f]); ia = fi.index(a)
+            if fi[(ia + 1) % 3] == b: t1 = (c, a, d); t2 = (c, d, b)
+            else: continue
+            for t in (f, g):
+                for i in range(3): edges.pop((int(F[t, i]), int(F[t, (i + 1) % 3])), None)
+            F[f] = t1; F[g] = t2
+            for t in (f, g):
+                for i in range(3): edges[(int(F[t, i]), int(F[t, (i + 1) % 3]))] = t
+            flips += 1
+            nxt += [(c, a), (a, d), (d, b), (b, c)]
+        work = nxt
+    return F, flips
 
 
 def run(op, A, B=None, **kw):
