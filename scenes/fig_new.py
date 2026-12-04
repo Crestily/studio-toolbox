@@ -52,13 +52,12 @@ for _p in _EP['eye']:                   # eye sockets, on the eye landmarks them
     _HEAD_SC.append(dict(kind='cut', at=_face_at((_p[0], _p[1], _p[2] + 0.002)),
                          size=(_EYE_W * 1.34, _EYE_H * 1.24), amount=0.006, axis='x', soft=0.45))
 _HEAD_SC += [
-    dict(kind='add', at=_pt(0.30, 0.00, 0.44), size=(0.016, 0.026), amount=0.007, axis='x'),
-    dict(kind='add', at=_pt(0.30, 0.00, 0.31), size=(0.018, 0.014), amount=0.009, axis='x'),
+    dict(kind='add', at=_pt(0.30, 0.00, 0.44), size=(0.014, 0.022), amount=0.004, axis='x'),
+    dict(kind='add', at=_pt(0.30, 0.00, 0.31), size=(0.016, 0.012), amount=0.006, axis='x'),
     dict(kind='cut', at=_pt(0.29, 0.00, 0.235), size=(0.024, 0.004), amount=0.004, axis='x', soft=0.4),
 ]
 def _skull(P):
-    Wp = warp_taper(P, 'z', _JAW[0], _JAW[1], _JAW[2], _JAW[3], center=(hc[0], hc[1]))
-    return rig_head(Wp, RIG) * warp_taper_scale(P, 'z', _JAW[0], _JAW[1], _JAW[2], _JAW[3])
+    return rig_head_loft(P, RIG, power=2.8)
 _HEAD_F = facet_cut(_skull, hc, [f[1] for f in _FACETS], [f[2] for f in _FACETS], k=0.024)
 def head(P):
     return sculpt(_HEAD_F(P), P, _HEAD_SC)
@@ -193,7 +192,7 @@ def ears(P):
     out = None
     for sy in (1, -1):
         y = sy * (L['head_w'] / 2 - 0.004); z = chin_z + 0.50 * H
-        e = ellipsoid(P, V3(hc[0] - 0.020, y, z), V3(0.020, 0.010, 0.030))
+        e = ellipsoid(P, V3(hc[0] - 0.012, y, z), V3(0.014, 0.008, 0.024))
         out = e if out is None else np.minimum(out, e)
     return out
 

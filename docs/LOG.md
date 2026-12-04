@@ -377,3 +377,7 @@ Found the cause of the waist seam and the hip flap: every part was bounded by a 
 Other changes in the same pass: rig numbers (hips wide enough for the thighs, head 1.04 head units so the figure is ~6.3 heads, longer neck, brow above the eye), eyes built on the eye landmarks with a real iris and pupil, brows and mouth as thin plates on the face, hands scaled to 0.18 m and following the forearm (the pose capsule now reaches the fingers), feet as a heel-to-toe loft, one-piece pants, jacket yoke over the sleeve.
 Renders: _n43.._n50. Comparison: _cmp_new5.png (old front, new front, new 3/4, new head).
 Still wrong: the face is blotchy (too many facet planes), the chin is round, the hair is a spiky mass with a smooth cap and muddy roots, the hands read as paddles at full-body size, the shoulders are wide and square, the pose is stiff.
+
+## 06:13 head from a section table
+`rig_head_loft` builds the skull from a table of sections (under-jaw, chin, jaw, mouth, cheekbone, eye, brow, crown) with power 2.8, so the sides of the face are flat planes instead of a sphere with small cuts. The face reads cleanly now (the blotches are gone except around the nose). Ears smaller, neck narrower, nose bumps shallower. Renders _n51, _n52.
+Still wrong: the head is wide and potato-shaped in silhouette, the face's centre is still patchy around the nose, the hair sits as a spiky crown on a smooth cap, the neck is a straight cylinder.

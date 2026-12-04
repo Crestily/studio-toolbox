@@ -195,6 +195,21 @@ def rig_foot(P, rig, sy=1):
 
 
 @tool('shape')
+def rig_head_loft(P, rig, power=2.8):
+    """A head from a section table: under-jaw, chin, jaw, mouth, cheekbone, eye, brow, crown, each
+    half size a fraction of the head box. power>2 flattens the sides so the face reads as planes."""
+    L = rig_landmarks(rig)
+    hc, H, W, D = L['head_centre'], L['head_h'], L['head_w'], L['head_d']
+    z0 = hc[2] - H / 2.0
+    tab = [(-0.06, 0.34, 0.33, 0.02), (0.00, 0.20, 0.17, 0.26), (0.08, 0.36, 0.30, 0.14),
+           (0.18, 0.44, 0.38, 0.07), (0.32, 0.47, 0.44, 0.03), (0.46, 0.50, 0.47, 0.0),
+           (0.62, 0.50, 0.48, 0.0), (0.78, 0.46, 0.45, 0.0), (0.90, 0.37, 0.35, 0.0),
+           (0.99, 0.19, 0.18, 0.0)]
+    st = [(z0 + f * H, hc[0] + cf * D * 0.5, hc[1], df * D, wf * W, power) for f, df, wf, cf in tab]
+    return loft_sections(P, 'z', st, power=power, cap=0.016 * H)
+
+
+@tool('shape')
 def rig_mass(P, d, rig, at='chest', offset=(0.0, 0.0, 0.0), radii=(0.04, 0.04, 0.04),
              k=0.02, bound=0.06, sy=1):
     """An anatomy mass placed on a rig landmark: an ellipsoid at that landmark plus an offset, blended
