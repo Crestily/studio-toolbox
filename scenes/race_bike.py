@@ -15,12 +15,12 @@ def V(*a): return np.array(a, float)
 def lerp(u, a, b): return a + (b - a) * u
 
 # ---------------- geometry numbers
-RT = 0.338                                   # tyre outer radius
-BB = V(0.0, 0.0, RT - 0.070)                 # bottom bracket centre
+RT = 0.345                                   # tyre outer radius
+BB = V(0.0, 0.0, 0.268)                 # bottom bracket centre
 REAR = V(-0.447, 0.0, RT); FRONT = V(0.650, 0.0, RT)
 HA = np.radians(72.8); HDIR = V(-np.cos(HA), 0, np.sin(HA))            # head axis, pointing up and back
-HT_TOP = V(0.465, 0.0, BB[2] + 0.510); HT_LEN = 0.155; HT_BOT = HT_TOP - HT_LEN * HDIR
-SA = np.radians(73.5); SDIR = V(-np.cos(SA), 0, np.sin(SA))
+HT_TOP = V(0.465, 0.0, BB[2] + 0.525); HT_LEN = 0.155; HT_BOT = HT_TOP - HT_LEN * HDIR
+SA = np.radians(70.5); SDIR = V(-np.cos(SA), 0, np.sin(SA))
 ST_TOP = BB + 0.495 * SDIR
 SIDE = V(0, 1, 0)
 
@@ -28,7 +28,7 @@ SIDE = V(0, 1, 0)
 def tube(ctrl, w, h, n=2.6, sw=0.30, **k):
     return sweep(ctrl, lambda u: ((w(u) if callable(w) else w) * swell(u, 0.10, sw), (h(u) if callable(h) else h) * swell(u, 0.10, sw * 0.8), n), ds=STEP * 1.4, **k)
 
-P_top = [HT_TOP + V(0.004, 0, -0.050), V(0.17, 0, 0.716), V(-0.128, 0, 0.692)]
+P_top = [HT_TOP + V(0.004, 0, -0.040), V(0.17, 0, 0.742), V(-0.150, 0, 0.712)]
 top = tube(P_top, curve1d([(0, 0.0135), (1, 0.0110)]), curve1d([(0, 0.0300), (0.5, 0.0210), (1, 0.0230)]), 3.0)
 P_down = [HT_BOT + 0.040 * HDIR, 0.5 * (HT_BOT + 0.040 * HDIR + BB) + V(0.0, 0, 0.004), BB + V(0.006, 0, 0.012)]
 down = tube(P_down, curve1d([(0, 0.0200), (1, 0.0200)]), curve1d([(0, 0.0380), (0.5, 0.0500), (1, 0.0380)]), 3.2)
@@ -112,7 +112,7 @@ HOODS = merge(*hoods); LEVERS = merge(*levers)
 
 # ---------------- saddle and rails
 SP = post_top
-sx0 = SP[0] - 0.175; sx1 = SP[0] + 0.093
+sx0 = SP[0] - 0.160; sx1 = SP[0] + 0.108
 sad_path = [V(sx0, 0, SP[2] + 0.034), V(lerp(0.25, sx0, sx1), 0, SP[2] + 0.020), V(lerp(0.55, sx0, sx1), 0, SP[2] + 0.012), V(lerp(0.85, sx0, sx1), 0, SP[2] + 0.016), V(sx1, 0, SP[2] + 0.026)]
 def sad_w(u):
     base = 0.0145 + 0.0545 * np.clip(1 - u, 0, 1) ** 1.5
@@ -127,7 +127,7 @@ SEATCLAMP = lathe([(0, -0.012), (0.011, -0.012), (0.011, 0.012), (0, 0.012)], ax
 
 # ---------------- wheels
 def wheel_parts(C, rim_inner, side_spokes=14):
-    tire = lathe([(0.3245 + 0.0135 * np.cos(a), 0.0118 * np.sin(a)) for a in np.linspace(0, 2 * PI, 40, endpoint=False)], axis=SIDE, center=C, ds=STEP)
+    tire = lathe([(0.3265 + 0.0185 * np.cos(a), 0.0135 * np.sin(a)) for a in np.linspace(0, 2 * PI, 40, endpoint=False)], axis=SIDE, center=C, ds=STEP)
     rim = lathe([(0.309, -0.0105), (0.309, 0.0105), (0.2995, 0.0135), (0.285, 0.0140), (0.272, 0.0125), (rim_inner, 0.0090), (rim_inner, -0.0090), (0.272, -0.0125), (0.285, -0.0140), (0.2995, -0.0135)], axis=SIDE, center=C, ds=STEP)
     hub = lathe([(0, -0.050), (0.0075, -0.050), (0.0075, -0.040), (0.0150, -0.036), (0.0150, -0.032), (0.0290, -0.031), (0.0290, -0.028), (0.0130, -0.026), (0.0130, 0.026), (0.0290, 0.028),
                  (0.0290, 0.031), (0.0150, 0.032), (0.0150, 0.036), (0.0075, 0.040), (0.0075, 0.050), (0, 0.050)], axis=SIDE, center=C, ds=STEP)
