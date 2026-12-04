@@ -132,38 +132,40 @@ class Mass:
         R = np.where(cr > 1e-12, sp ** 3 / np.maximum(cr, 1e-12), np.inf)
         return float(np.min(R))
 
-    def feasibility(self):
-        """Minimum curvature radius against the OUTLINE's real reach off the spine.
+    def reach(self):
+        """The outline's reach in metres: the farthest any point of the surface sits from the spine.
 
-        A sweep whose section is wider than the rail's radius of curvature passes through itself on the
-        inside of the bend at every resolution, so it is not a meshing problem and no h fixes it. The
-        construction is refused rather than built and then reported as a self-intersection, for the same
-        reason the rim radius and the coincident cap are refused: a construction that cannot be expressed
-        cannot be got wrong.
-
-        THE QUANTITY MEASURED IS THE OUTLINE'S REACH, NOT w AND h. A check that measures the nominal
-        quantity instead of the real one passes inputs it was built to refuse: on the freeform mass the
-        section half-extent is 0.0500 m and the check read 2.92 (a pass) while the outline reaches
-        0.2238 m, a real ratio of 0.65, and the mesh came out with 1,727 crossing pairs.
+        This is what a bend has to clear. It is NOT the section's w or h: a keel or a ridge pushes the outline past
+        them, and on the freeform mass it reaches about twice the largest half-extent. Measured on a coarse build of
+        the actual mass rather than on the outline formula, because the section scale is the kernel's business and a
+        formula here disagreed with the built geometry by 10 per cent. Cached.
         """
-        u = np.linspace(0.0, 1.0, 129)
-        w, h = self.wh(u)
-        o = self.outline(u)
-        half = float(np.max(np.maximum(np.abs(o[..., 0]).max(1) * w, np.abs(o[..., 1]).max(1) * h)))
-        nominal = 0.5 * max(float(np.max(w)), float(np.max(h)))
+        if getattr(self, '_reach', None) is not None:
+            return self._reach
+        from scipy.spatial import cKDTree
+        V, _ = self.mesh(h=0.015, k=0.01, feasible=False)
+        P = np.asarray(C.spline(np.asarray(self.ctrl, float), ds=0.002), float)
+        self._reach = float(cKDTree(P).query(V)[0].max())
+        return self._reach
+
+    def feasibility(self):
+        """Minimum curvature radius against the outline's actual reach.
+
+        A sweep whose outline reaches further than the rail's radius of curvature passes through itself on the inside
+        of the bend at every resolution, so no cell size fixes it. Measured on the outline, not on w and h: the first
+        version of this check used w and h, passed a mass that was infeasible by a factor of two, and was wrong.
+        """
         R = self.min_curvature_radius()
-        self._feas = (R, half, nominal, R / half if half > 0 else np.inf)
-        return R, half, R / half if half > 0 else np.inf
+        reach = self.reach()
+        return R, reach, (R / reach if reach > 0 else np.inf)
 
     def check_feasible(self):
         R, half, ratio = self.feasibility()
-        nominal = self._feas[2]
         if ratio < 1.0:
             raise ValueError(
-                'infeasible sweep: outline reach %.4f m (section half-extent %.4f m, which is NOT the reach) '
-                'against a smallest curvature radius of %.4f m: feasible ratio %.2f < 1. Widen the bend, narrow '
-                'the section, or lower the outline peaks; no cell size can fix this.'
-                % (half, nominal, R, ratio))
+                'infeasible sweep: smallest radius of curvature %.4f m is below the outline reach '
+                '%.4f m (ratio %.2f). Widen the bend or lower the bumps; no cell size can fix this.'
+                % (R, half, ratio))
         return R, half, ratio
 
     def field(self):
