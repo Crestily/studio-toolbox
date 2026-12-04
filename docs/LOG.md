@@ -1933,3 +1933,14 @@ of pixels >8, visually identical - and the tree is the easy case, since its dots
 problem. A scene with genuinely under-sampled smooth surfaces may move more under match-count
 blue sampling. If a render changes after this default, check the blue-sampling step first
 (BLUE_OFF=name isolates a group, NOBLUE=1 isolates the feature).
+
+
+## pass 25 (agent: advanced buildings) - blue sampling fixed the dots, density from screen scale
+
+The white-dot field was point arrangement, not the disc primitive, and not the facade unification. Recipe that works on this building:
+
+  BLUE=stone,frame BLUE_DENS=20 python3 scripts/mesh_scene.py scenes/bldg1.py OUT three4
+
+Density comes from screen scale, not from taste: 8.35 px per metre at 760 px for this 91 m subject, splat disc about 2 px, so (8.35/2)^2 = 17 to 20 points per square metre, x1.15 for the slope deficit. I first ran 150 and 600 and both died on the clock - 8x and 35x too dense. At 20 the stone group is a few hundred thousand points and the whole render is 45 s.
+
+With that, the punched wall reads as a wall: light piers, dark openings with a dark rim, no dots, no bleed into the hole. Two faults were real and separate - the back plane in a transparent group (pass 23) and the sampling (this pass).
