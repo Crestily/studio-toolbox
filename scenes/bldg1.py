@@ -14,6 +14,7 @@ from adv1 import merge, sheet, ribbons, grid_bars, lattice_bars, square_bars, ro
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 
+MASSING = os.environ.get('MASSING') == '1'
 STEP = 0.38          # vertex step; the render spacing sits just over it so the discs meet
 MOD = 3.20           # fin spacing: wide enough that the dark glass reads between the fins
 FLOOR = 4.20         # floor to floor
@@ -39,6 +40,9 @@ def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0
     cx, cy, hx, hy, z0, z1 = v
     h = z1 - z0
     up = np.array([0.0, 0.0, h])
+    if MASSING:      # leaf-free: the mass alone, no fins, bands, transoms or glazing
+        add('stone', box_mesh((cx, cy, 0.5 * (z0 + z1)), (hx, hy, 0.5 * h), STEP, faces='z+,x-,x+,y-,y+'))
+        return
     for o, u, n in faces(cx, cy, hx, hy, z0):
         o = np.asarray(o, float); u = np.asarray(u, float); n = np.asarray(n, float)
         nu = steps(np.linalg.norm(u), mod)

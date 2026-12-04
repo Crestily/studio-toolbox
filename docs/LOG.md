@@ -1432,3 +1432,8 @@ A lattice reads as a solid block when its members are thin and its gaps are near
 the gaps. The diagnostic is to delete the solid core and re-render once. If the lattice still reads solid, the member
 count or member width is wrong for the scale, and the fix is fewer bays and thinner members, not moving the group.
 Applies to any cage, truss, railing, grating or open frame.
+
+## pass 12b: leaf-free massing view
+`MASSING=1 python3 scripts/mesh_scene.py scenes/bldg1.py out three4,front,side` renders the scene with the envelope
+stripped: facade() draws the bare mass and returns, while diagrids, trays, bridges, slabs and crowns stay. Use it to
+judge massing and structural relations without fins hiding them.
