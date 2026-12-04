@@ -46,9 +46,12 @@ def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0
         if mode == 'stone':
             add('stone', sheet(o - n * 0.02, u, up, STEP))
             ns = steps(np.linalg.norm(u), slot_pitch)
+            rs = np.random.RandomState(int(17 + round(np.linalg.norm(u))))
             for i in range(ns):
-                a = o + u * ((i + 0.5) / ns) - n * 0.12 + up * 0.25
-                add(gkey, sheet(a, u * (slot / np.linalg.norm(u)), up * 0.80, STEP))
+                off = (i + 0.5 + 0.18 * rs.randn()) / ns
+                w = slot * (0.55 + 0.9 * rs.rand())
+                a = o + u * off - n * 0.12 + up * (0.15 + 0.3 * rs.rand())
+                add(gkey, sheet(a, u * (w / np.linalg.norm(u)), up * (0.55 + 0.35 * rs.rand()), STEP))
         elif glass:
             add(gkey, sheet(o - n * inset, u, up, STEP))
         if bands:
@@ -162,13 +165,14 @@ facade((2.0, 0.0, 27.0, 18.0, 0.0, 22.0), mod=4.2, floor=11.0, fin=0.22, fin_w=0
 for zl in (7.0, 14.0):
     add('slab', box_mesh((2.0, 0.0, zl), (25.0, 16.5, 0.35), STEP, faces='z+'))
 add('slab', box_mesh((2.0, 0.0, 22.6), (30.0, 21.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
-colonnade([(x, -22.0) for x in np.arange(-25.0, 30.0, 7.5)], 0.0, 22.2, r=0.85)
+colonnade([(x, -24.5) for x in np.arange(-25.0, 30.0, 7.5)], 0.0, 22.2, r=0.85)
 colonnade([(-28.0, y) for y in np.arange(-14.0, 15.0, 7.5)], 0.0, 22.2, r=0.85)
 colonnade([(32.0, y) for y in np.arange(-14.0, 15.0, 7.5)], 0.0, 22.2, r=0.85)
 for px in (-5.0, 9.0):
     add('col', rods([((px, -21.0, 0.0), (px, -21.0, 22.2), 1.25)], STEP, 12))
 add('slab', box_mesh((2.0, -21.0, 21.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,y-,y+'))
-add('slab', box_mesh((2.0, -26.5, 22.2), (22.0, 4.5, 0.6), STEP, faces='z+,x-,x+,y-,y+'))
+add('slab', box_mesh((2.0, -26.0, 22.2), (24.0, 6.5, 0.6), STEP, faces='z+,x-,x+,y-,y+'))
+add('slab', box_mesh((2.0, -23.0, 21.4), (26.0, 3.4, 0.35), STEP, faces='z-'))   # portico soffit
 
 # main tower: four slim volumes, each cantilevered off the one below, the lowest wearing the exoskeleton
 A = [(12.0, 2.0, 11.5, 9.5, 24.0, 62.0),
@@ -181,10 +185,8 @@ facade(A[1], mod=2.6, fin=0.95, spandrel=0.65)
 facade(A[2], mod=3.6, fin=0.75, spandrel=1.05, floor=3.9, mode='stone', slot_pitch=4.6)
 facade(A[3], mod=2.9, fin=1.05, spandrel=0.55, floor=4.6)
 facade(A[4], mod=2.2, fin=0.65, spandrel=0.85)
-tray(17.0, 3.0, 12.4, 10.9, 61.2, t=0.8)
-tray(9.0, -5.0, 11.0, 9.6, 87.2, t=0.8)
-tray(15.0, 1.0, 10.2, 9.0, 107.2, t=0.8)
-tray(11.0, -2.0, 8.6, 7.6, 129.2, t=0.8)
+for (cx0, cy0, hx0, hy0, z0, z1) in A[1:]:      # the plate belongs to the volume above it
+    tray(cx0, cy0, hx0 + 0.7, hy0 + 0.7, z0 - 0.8, t=0.8)
 # glazed boxes that cantilever out of a tower face: each overlaps the face it grows from
 PROJ = [(26.0, 3.0, 8.0, 7.0, 74.0, 88.0),
         (9.0, -12.0, 8.0, 6.5, 96.0, 108.0),
@@ -203,8 +205,8 @@ B = [(-46.0, -8.0, 8.0, 7.5, 24.0, 72.0),
 facade(B[0], mod=3.2, fin=0.70, spandrel=0.9)
 facade(B[1], mod=2.4, fin=0.90, spandrel=0.6, floor=4.5)
 facade(B[2], mod=3.8, fin=0.65, spandrel=0.75)
-tray(-50.0, -8.0, 8.2, 7.9, 71.2, t=0.8)
-tray(-44.0, -8.0, 7.0, 6.9, 95.2, t=0.8)
+for (cx0, cy0, hx0, hy0, z0, z1) in B[1:]:
+    tray(cx0, cy0, hx0 + 0.7, hy0 + 0.7, z0 - 0.8, t=0.8)
 for pv in [(-55.0, -8.0, 5.0, 5.0, 80.0, 90.0)]:
     facade(pv, fin=0.50)
     tray(pv[0], pv[1], pv[2] + 1.5, pv[3] + 1.5, pv[4] - 0.9, t=0.7)
@@ -227,7 +229,7 @@ scene = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 scene_form = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 
 COLORS = {'glass': (0.15, 0.21, 0.29), 'lobby': (0.58, 0.62, 0.67), 'stone': (0.88, 0.86, 0.81),
-          'frame': (0.15, 0.17, 0.20), 'band': (0.90, 0.89, 0.85), 'fin': (0.80, 0.79, 0.75),
+          'frame': (0.15, 0.17, 0.20), 'band': (0.90, 0.89, 0.85), 'fin': (0.52, 0.52, 0.51),
           'diag': (0.62, 0.65, 0.70), 'slab': (0.88, 0.87, 0.83), 'truss': (0.64, 0.67, 0.72),
           'col': (0.90, 0.88, 0.84), 'crown': (0.60, 0.63, 0.68), 'mast': (0.24, 0.25, 0.27),
           'accent': (0.42, 0.34, 0.26)}

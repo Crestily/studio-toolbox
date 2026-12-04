@@ -1387,3 +1387,10 @@ the reference keeps a continuous tower face with cantilevers cut out of it. That
 - fill_clumps guards empty candidates (a bare limb is valid).
 - 22,439 connected branches (834 field + 21,605 tubed), 10 generations, build 4 s, render 82 s.
 - Honest gaps: the right low limb still reads amputated - its cord bundle ends bluntly where its subtree was pruned; trunk is too short and narrow for the crown it carries (reference trunk stays visible much higher); silhouette edges still confetti in places; crown bottom heavier on the right.
+
+## pass 6 (12:34 PST): plates belong to the volume above, unequal stone slots, a real portico
+The card-like stack came from the trays being sized to the volume below, so every joint showed a wide plate.
+Each plate is now sized to the volume above it (its footprint plus 0.7 m), so it reads as that volume's own
+floor edge instead of a brim. The stone wall's slot windows are now unequal in width, height and position from
+a fixed seed, per face. The colonnade got a soffit, so the base reads as a portico with depth rather than a
+fence in front of a wall. Fin colour dropped to 0.52 so the fins sit between the dark glass and the light stone.
