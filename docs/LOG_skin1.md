@@ -138,3 +138,21 @@ from the face model rather than from this test.
 
 Also worth noting: the round rod's default rho (0.0112) is worse than the tab's (0.0067) at the same junction -
 4.8 against 9.6 at h 0.004 and 6.2 against 22.8 at h 0.006. A bigger blend radius is not monotone in this operator.
+
+### The blend radius has a shallow bowl with its bottom at the default (measured)
+
+Sweeping rho directly on three junction types at h 0.005, sharpest concave and count of edges over 25 degrees:
+
+    branch, round rod 0.015 on a 0.10 mass:  rho 0.002-0.010 -> 0.0 deg, 0 edges; 0.014 -> 2.7; 0.020 -> 5.0
+    chain, 60 deg bend, child 0.05:          0.010 -> 25.1 (1 edge); 0.020 -> 20.2; 0.030 -> 24.4;
+                                             0.0375 -> 18.4; 0.050 -> 20.5; 0.070 -> 22.4
+    chain, straight, child 0.05:             0.010 -> 29.1 (10 edges); 0.020 -> 15.2; 0.030 -> 11.7;
+                                             0.0375 -> 10.0; 0.050 -> 10.8; 0.070 -> 12.1
+
+The bowl is real but shallow, and its bottom is AT the derived default (0.75 x the smaller radius) in both chain
+cases. Too small is a real crease - the only configurations with edges over 25 degrees are rho 0.010 and below.
+Too large is a mild rise at faceting scale. So the default is not past the turning point; it is on it.
+
+The earlier apparent contradiction (round rod at rho 0.0112 scoring 22.8 against a flat tab at rho 0.0067 scoring
+6.2) was CONFOUNDED: the two cases differed in section shape as well as in rho. Same geometry, swept rho, gives the
+bowl above. A comparison that changes two things at once is not a measurement of either.
