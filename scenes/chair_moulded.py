@@ -14,6 +14,11 @@ P = dict(
     rake=12.0, back_top=0.85, back_w=0.46, back_t=0.046, back_base_z=0.43, r_back=0.014, back_fillet=0.075,
     wall=0.012,
 )
+if os.environ.get('WALLVAR') == '1':     # pass 3's variable wall: 12 mm min, 18 mm under the seat centre, 12 on the back
+    def _wallvar(Q):
+        z, r = Q[:, 2], np.hypot(Q[:, 0], Q[:, 1])
+        return 0.012 + 0.006 * np.clip(1 - (r / 0.16) ** 2, 0, 1) * ((z > 0.35) & (z < 0.60))
+    P['wall'] = _wallvar
 A = lambda *v: np.array(v, float)
 WALL = P['wall']
 GATE = os.environ.get('GATE', '1') == '1'
@@ -82,6 +87,10 @@ def mesh(h, coarse=4, box=None, return_normals=False):
     d, _ = shell()
     r = mesh_extract(d, lo, hi, h=h, coarse=coarse)
     V, F = np.asarray(r[0], float), np.asarray(r[1], int)
+    if os.environ.get('PINCH', '1') == '1':    # surface-nets checkerboard pinch (core41.fix_pinch); kept only if non-manifold/flipped counts do not grow
+        import core41
+        V, F, info = core41.fix_pinch(V, F, field=d)
+        if info['repaired']: print('  fix_pinch repaired %d, kept=%s' % (info['repaired'], info['kept']), flush=True)
     return (V, F, np.asarray(r[2], float)) if return_normals else (V, F)
 
 if __name__ == '__main__':

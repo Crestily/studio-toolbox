@@ -1,0 +1,1 @@
+VERDICT pass 5 32cb6cec | fold-backs: PASS | resolution floor: FAIL | self-intersection: PASS (0 pairs, exact test) | creases: 8206 of 428772 edges (1.91%) over 25 deg at h=4.0 mm, 7144 of 275052 (2.60%) at h=5.0 mm; concave over 5737 / 4462; peaks 87 / 135 deg
