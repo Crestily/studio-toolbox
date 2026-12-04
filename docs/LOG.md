@@ -2464,3 +2464,13 @@ read is `nest_final_check`.
   the reach on a coarse build of the mass rather than from a formula and the freeform script opens the bend until the
   margin holds. The other version refused the freeform at ratio 0.65 with the same conclusion; nothing was lost but the
   duplicate, and both of us were right that w and h were the wrong comparison.
+
+## ARRAY-ON-FACE API (core/surfpat1.py face_array) + mirror path, tested ahead of the tower openings (3:08 PM)
+`face_array(V, F, side, up=(0,0,1), spacing=(row_step, col_step), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False) -> Grid`
+Repeats one element (an opening cutter, a panel, a boss) across ONE face of an envelope. The face is selected by its outward side (mesh faces within acos(side_cos) of `side`); rows follow `up`, columns run along the face; spacing is equal or a per-curvature function. Grid.mats: x along the row, y row-to-row, z the local surface normal (per-instance orientation from the surface, not from one plane). Mirror with `layout1.symmetrize_matrices(mats, normal, point)` for the opposite face (exact reflected placements; use with a mirrored cutter). Count and positions are IN the report.
+Proof (scenes/face_array_test.py, scenes/renders/face_array_p1_32db5307.png, clay):
+- flat plate 10x6, spacing 0.5: 240 placements (12 rows x 20 columns, cell-centred), column step error 0.0%, |grad u| = 1.000, placement z vs surface normal 0.00 deg.
+- curved envelope (half-cylinder r=5, h=8): 336 placements, z-vs-normal 0.00 deg, column error 1.5%, |grad u| = 1.000.
+- mirror across the tower's symmetry plane (y=0): mirrored positions match the exact reflection to 0.
+- wavy plate with v_step_fn = 0.5/(1+3k): 612 placements, columns denser where the surface turns, orientation still exact.
+The tower flow: bool1.subtract cuts one opening -> face_array gives the placements -> Instances bakes the cutter per placement (or the opening mesh, mirrored for the back face) -> the report carries the count and the positions.

@@ -421,3 +421,24 @@ def tiles(grid, subdiv=4, shrink=0.0, project=True, weld_tol=1e-7):
                     '' if ok_m else '; %d row pairs not tiled because the column count changes (%s)' % (len(skipped_mis), ', '.join('row %d: %d vs %d' % t for t in skipped_mis[:4])), '' if skipped_bad == 0 else '; %d cells skipped over dropped (stretched) points' % skipped_bad)))
     rep.append(dict(name='tile_fit', ok=float(dist.max()) < 1e-3 + 0.05 * np.mean(su) * 0 + 0.1, worst=float(dist.max()), message='projection onto the surface moved points by up to %.3g (mean %.3g)' % (dist.max(), dist.mean())))
     return dict(V=Vw, F=Tri, tile=Tt, centre=np.array(cen), size_u=np.array(su), size_v=np.array(sv), report=rep)
+
+
+def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False):
+    """Placements for repeating one element (an opening, a panel, a boss) across ONE face of an envelope, orientation following the local
+    surface normal. The face is selected by its outward side (faces whose normal makes less than acos(side_cos) with `side`); rows follow
+    `up` (the height field), columns run along the face; spacing = (row step, column step) or per-curvature functions. Returns the Grid
+    (mats: x along the row, y row-to-row, z the surface normal) with the full report (distortion, column step error, dropped points).
+    The count and the positions are IN the report, not assumed. Mirror the result with layout1.symmetrize_matrices for the opposite face."""
+    V, T, area_t, Nf = mesh_data(V, F); side = _n(np.asarray(side, float))
+    sel = (Nf @ side) > side_cos
+    if not sel.any():
+        r = Report([dict(name='face', ok=False, worst=0.0, message='no face within acos(%.2f) of the side (%.3g, %.3g, %.3g): nothing to array on' % (side_cos, *side))])
+        return Grid(points=np.zeros((0, 3)), report=r, rows=[])
+    keep = np.where(sel)[0]; remap = np.full(len(V), -1); tv = np.unique(T[keep]); remap[tv] = np.arange(len(tv))
+    Vs, Ts = V[tv], remap[T[keep]]
+    k = curvature(Vs, Ts)['kmax'] if (with_curvature or u_step_fn or v_step_fn) else None
+    f = height_field(Vs, up); src = low_sources(Vs, F=Ts, direction=up)
+    g = grid_on_surface(Vs, Ts, f, u_step=spacing[0], v_step=spacing[1], u_range=u_range, n_cols=n_cols, stagger=stagger, max_stretch=max_stretch,
+                        curvature_field=k, u_step_fn=u_step_fn, v_step_fn=v_step_fn, sources=src)
+    g.report.insert(0, dict(name='face', ok=True, worst=0.0, message='face within acos(%.2f) of (%.3g, %.3g, %.3g): %d of %d mesh faces, area %.4g of %.4g' % (side_cos, *side, int(sel.sum()), len(T), float(area_t[sel].sum()), float(area_t.sum()))))
+    return g
