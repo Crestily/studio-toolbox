@@ -45,6 +45,8 @@ def main():
         from .draw import draw; draw(g, out + '_graph.png', os.path.basename(a[0]))
     except Exception: traceback.print_exc()
     look = {k: tuple(v) for k, v in prog.get('look', {}).items()}
+    CLAY = (0.66, 0.66, 0.65)
+    if '--clay' in flags: look = {k: CLAY for k in look}; prog = dict(prog, color_by=None)      # clay: one grey albedo for every tag, no colour columns
     views = prog.get('views', {'three4': dict(az=35, el=10)})
     for mode in (['struct'] if '--struct' in flags else []) + (['full'] if '--full' in flags else []):
         t0 = time.time(); items = realize(g, mode, prog.get('realize'), plane=prog.get('plane')); print(mode, 'realised %.1fs' % (time.time() - t0), [(i['kind'], i['tag']) for i in items][:12])
@@ -52,7 +54,7 @@ def main():
         for vn, v in views.items():
             cam = camera(lo, hi, v.get('az', 35), v.get('el', 10), 1.0)
             t0 = time.time(); img = render(items, cam, v.get('W', 900), v.get('H', 900), look, ss=v.get('ss', 1), color_by=prog.get('color_by'), line_scale=v.get('line_scale', 1.0), ground=None)
-            tmp = '%s_%s_%s.tmp.png' % (out, mode, vn); img.save(tmp)
-            import hashlib; h = hashlib.sha256(open(tmp, 'rb').read()).hexdigest()[:8]; fin = '%s_%s_%s_%s.png' % (out, mode, vn, h)    # never reuse a name: the file bytes name the file
+            tmp = '%s_%s_%s%s.tmp.png' % (out, mode, vn, '_clay' if '--clay' in flags else ''); img.save(tmp)
+            import hashlib; h = hashlib.sha256(open(tmp, 'rb').read()).hexdigest()[:8]; fin = '%s_%s_%s%s_%s.png' % (out, mode, vn, '_clay' if '--clay' in flags else '', h)    # never reuse a name: the file bytes name the file
             os.replace(tmp, fin); print('wrote %s %.1fs' % (fin, time.time() - t0))
 main()

@@ -88,3 +88,7 @@ Result looks like a pot under a crown: the trunk is only 4.2 m tall, the crown's
 - Roots: Distribute along trunkpath t 0.04-0.14 (inside the flare), Branch turtle with descent derived from start height to reach the floor 2.2 m from the axis, then 1 x scale along it, Sweep -> 5 rootpath elements, fuse with the trunk (core41.fuse k 0.25). Heavy-tailed start radius 0.8 exp(-0.45k)+0.25.
 - Views: three4, front (az 0), side (az 90). Silhouette width/height from my render pixels: front 1.30 (vs 1.15-1.25 three-quarter), consistent with the model number 1.33: the crown is not narrow, the camera foreshortens it.
 - Files: engine/renders/tree_v3_full_front_7acc33b6.png (this state), tree_v3_full_three4_31b0d923.png, tree_v3_full_side_27e3a51c.png.
+
+## Capability 15 (13:26 PST): clay renders
+`python3 -m engine.run PROGRAM --full --clay` renders every tag in one grey (0.66), no colour columns; file names carry _clay and the sha8. The preview renderer never had background, sky, ground plane, haze or post-processing: flat (0.96,0.96,0.95) background, one directional light. Nothing in my pictures was carried by a background. Clay shows: the trunk is a bulb widening above the roots then narrowing, thick limbs are visibly faceted (few segments per limb), leaves and wood have no contrast in clay.
+Files: engine/renders/tree_v3_full_front_clay_63eec17b.png, tree_v3_full_three4_clay_39a6d204.png.
