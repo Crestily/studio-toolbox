@@ -129,18 +129,22 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
     lo, hi, ext, order = _axes(meshes)
     centre = (lo + hi) / 2
     views = views or _views(ext, order)
+    views = [v if isinstance(v, dict) else dict(label=v[0], R=v[1]) for v in views]
     sections = sections or []
     # one shared scale from the largest projected extent of every view
     big = 0.0
-    for lab, R in views:
-        P = (V - centre) @ R.T
+    for v in views:
+        P = (V - centre) @ v['R'].T
         big = max(big, np.ptp(P[:, 0]), np.ptp(P[:, 1]))
     scale = 0.90 * cell / max(big, 1e-12)
     imgs = []
-    for lab, R in views:
+    for v in views:
+        R = v['R']
         P = (V - centre) @ R.T
         c = centre + 0.5 * (P[:, 0].min() + P[:, 0].max()) * R[0] + 0.5 * (P[:, 1].min() + P[:, 1].max()) * R[1]
-        r = FC.rasterise(V, F, R, c, scale, cell, ss)
+        ext_v = max(np.ptp(P[:, 0]), np.ptp(P[:, 1]))
+        v['scale'] = 0.90 * cell / max(ext_v, 1e-12) if v.get('own_scale') else scale
+        r = FC.rasterise(V, F, R, c, v['scale'], cell, ss)
         imgs.append(FC.shade(r))
     hdr_h = 120 + 18 * max(1, len(declared or []))
     ftr_h = 54
@@ -160,7 +164,7 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
     for name, value, unit in (declared or []):
         d.text((8, y), '%-26s %s %s' % (name, value, unit), fill=(70, 70, 70), font=fs); y += 14
     top = hdr_h
-    panels = [(lab, 'view', img) for (lab, _R), img in zip(views, imgs)] + \
+    panels = [(v['label'] + (' [own scale]' if v.get('own_scale') else ''), 'view', img) for v, img in zip(views, imgs)] + \
              [(sec.get('caption', 'section'), 'section', sec) for sec in sections]
     for i, (lab, kind, payload) in enumerate(panels):
         x, yy = (i % cols) * cell, top + (i // cols) * cell
@@ -176,6 +180,14 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
             aw, ah = payload.get('area', (cell, cell))
             sheet.paste(img.resize((aw, ah)), (x, yy))
         d.rectangle([x, yy, x + cell - 1, yy + cell - 1], outline=(190, 190, 190))
+        if kind == 'view' and views[i].get('own_scale'):
+            sc = views[i]['scale']
+            tgt = 0.25 * cell / sc
+            mag = 10 ** np.floor(np.log10(max(tgt, 1e-9)))
+            bar = min([m * mag for m in (1, 2, 5, 10)], key=lambda b: abs(b - tgt))
+            bx0, by0 = x + cell - 12 - sc * bar, yy + cell - 34
+            d.line([(bx0, by0), (bx0 + sc * bar, by0)], fill=(30, 30, 30), width=3)
+            d.text((bx0, by0 - 16), '%.3g m' % bar, fill=(40, 40, 40), font=fs)
         d.text((x + 8, yy + 6), lab, fill=(30, 30, 30), font=fn)
         if kind == 'view':
             d.text((x + 8, yy + cell - 20), 'x %.3g   y %.3g   z %.3g m' % tuple(ext), fill=(90, 90, 90), font=fs)

@@ -21,6 +21,14 @@ here computes anything expensive: these are divisions and comparisons on numbers
       4 non-manifold edges and a 180 degree peak; the same field at h 0.0014 m (8.57 cells) is clean.
       Returns the ratio and how far it sits from the nearest integer.
 
+  outline_normalisation(name, outline, w_m, h_m, tol=0.05)
+      REFUSES a callable outline whose sampled half-extent is not 1.0 within tol on either axis. Measured: the
+      eagle's wing was built 6.7x too thin (2.5 mm instead of a declared 34 mm) because its callable outline
+      spanned 0.15 in the thickness axis where the kernel's contract expects +/-1, so the declared (w, h)
+      scaled the wrong thing. The mesh was closed and manifold and its volume agreed with a reference computed
+      from the same wrong coefficients - nothing else could see it. Message prints both measured extents
+      against 1.000, what the declared w and h therefore actually produce, and the factor to fix.
+
   coincident(name_a, name_b, gap_m, cell_m)
       WARNS when two solids' faces are within one cell of each other (gap_m is the signed separation;
       use solid_gap() on two AABBs if that is all the caller has). Coplanar faces at grid resolution
@@ -70,6 +78,42 @@ def wall_on_grid(name, wall_m, cell_m, tol=1e-6):
             'edges, a 180 degree peak; the same field at h 0.0014 m (8.57 cells) is clean. '
             'Move the wall or the cell by >= %g m.' % (name, wall_m, k, cell_m, 0.01 * cell_m))
     return dict(ratio=r, nearest_int=k, off_by_cells=off)
+
+
+def _sample_outline(outline, n=65):
+    """Sample a callable outline in its own parameter domain: outline(u)->(N,2) along a curve, or
+    outline(U,V)->(N,2) over a grid. Returns the (N,2) points."""
+    u = np.linspace(0.0, 1.0, n)
+    try:
+        P = np.asarray(outline(u), float)
+        if P.ndim == 2 and P.shape[1] == 2 and P.shape[0] == len(u):
+            return P
+    except (TypeError, ValueError):
+        pass
+    U, V = np.meshgrid(u, u)
+    P = np.asarray(outline(U.ravel(), V.ravel()), float)
+    return P.reshape(-1, 2)
+
+
+def outline_normalisation(name, outline, w_m, h_m, tol=0.05, n=65):
+    """Refuse an outline whose half-extent is not 1.0 within tol: the kernel's section contract is +/-1, and an
+    outline that spans something else silently rescales the declared (w, h). Returns dict(u, v, factor)."""
+    P = _sample_outline(outline, n)
+    half = (P.max(0) - P.min(0)) / 2.0
+    bad = [i for i in (0, 1) if abs(half[i] - 1.0) > tol]
+    if bad:
+        i = bad[0]
+        factor = 1.0 / max(half[i], 1e-12)
+        raise PreconditionError(
+            '%s: outline half-extent u %.3f, v %.3f (threshold 1.000 +/- %.2f). The declared section w %.4g mm x h %.4g mm '
+            'therefore produce an actual %.4g mm x %.4g mm: the %s axis scales by %.3f of what the kernel expects, so the '
+            'part is %.2fx too %s. Measured case: the eagle wing came out 6.7x too thin (2.5 mm instead of a declared '
+            '34 mm) with a closed, manifold mesh and a volume that agreed with a reference computed from the same wrong '
+            'coefficients. Fix the outline to span +/-1 on both axes (scale that axis by %.3f).'
+            % (name, half[0], half[1], tol, 1000 * w_m, 1000 * h_m, 1000 * w_m * half[0], 1000 * h_m * half[1],
+               'u' if i == 0 else 'v', half[i], factor if half[i] < 1 else 1.0 / max(half[i], 1e-12),
+               'thin' if half[i] < 1 else 'thick', factor))
+    return dict(u=float(half[0]), v=float(half[1]), factor=1.0)
 
 
 def solid_gap(lo_a, hi_a, lo_b, hi_b):

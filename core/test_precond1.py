@@ -36,4 +36,13 @@ with warnings.catch_warnings(record=True) as w:
     chk('faces within one cell warn', len(w) == 1 and '0.40 cells' in str(w[0].message), str(w[0].message)[:70])
     P.coincident('rail', 'post', 0.012, 0.006)
     chk('faces two cells apart silent', len(w) == 1)
+# 4. outline normalisation: an outline spanning +/-1 passes; one spanning 0.15 refuses with the factor printed
+import numpy as _np
+chk('outline spanning +/-1 passes', P.outline_normalisation('ok section', lambda u: _np.stack([_np.cos(2*_np.pi*u), _np.sin(2*_np.pi*u)], 1), 0.034, 0.034)['u'] > 0.99)
+try:
+    P.outline_normalisation('wing section', lambda u: _np.stack([_np.cos(2*_np.pi*u), 0.15*_np.sin(2*_np.pi*u)], 1), 0.034, 0.034)
+    chk('6.7x-thin outline refused', False)
+except P.PreconditionError as e:
+    m = str(e)
+    chk('6.7x-thin outline refused', '0.150' in m and '1.000' in m and '6.67x too thin' in m, m[:100])
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)
