@@ -705,14 +705,14 @@ def validate(M, name='mesh', self_intersection=True):
         # duplicate-face test still runs, so a trusted mesh cannot look identical to a clean one. A and B of the eagle crossing
         # pair carry 25 and 8 duplicate faces that only a cold validate sees; this is what makes them visible in-process.
         import sys
-        nd = _duplicate_faces((Vw, Fw))
+        nd = duplicate_triples((Vw, Fw))
         LAST['trust_skipped_faces'] = len(Fw); LAST['trust_duplicate_faces'] = nd
         if not QUIET_TRUST:
-            print('bool1.validate: %s is a trusted boolean result: crossing test skipped on %d faces, duplicate-face test kept (%d found)'
-                  % (name, len(Fw), nd), file=sys.stderr)
+            print('bool1.validate: %s is a trusted boolean result: crossing test skipped on %d faces; duplicate triples %d; '
+                  'coincident triangles NOT tested (that is the skipped pass)' % (name, len(Fw), nd), file=sys.stderr)
         if nd:
-            warnings.warn('%s: %d duplicate faces (the same vertex triple more than once) on a trusted boolean result; the crossing test '
-                          'was skipped, so this is the only structural check the mesh got' % (name, nd))
+            warnings.warn('%s: %d duplicate triples (identical vertex triples) on a trusted boolean result; coincident triangles were '
+                          'not tested because the crossing pass was skipped, so this is the only structural check the mesh got' % (name, nd))
     elif not bad and self_intersection:
         si = self_intersection_report((Vw, Fw))
         if si['verdict'] == 'FAIL':
@@ -804,13 +804,21 @@ def _describe(M):
 QUIET_TRUST = False   # False: one stderr line whenever validate() skips the crossing test on a trusted result, with the count
 
 
-def _duplicate_faces(M):
-    """Number of vertex triples that appear as more than one face. A cheap hash pass (no geometry), kept running even on
-    trusted meshes because the repair ladder can leave them behind."""
+def duplicate_triples(M):
+    """Number of identical vertex triples appearing as more than one face: an exact index-level duplicate (no geometry, a cheap
+    hash). NOT the same test as coincident_triangles(): distinct vertices can carry coincident triangles, which this does not see."""
     V, F = _asmesh(M)
     s = np.sort(F, axis=1); k = (s[:, 0] * len(V) + s[:, 1]) * len(V) + s[:, 2]
     _, c = np.unique(k, return_counts=True)
     return int((c > 1).sum())
+
+
+def coincident_triangles(M, tol_factor=0.02):
+    """Number of triangle pairs with distinct vertices but coincident geometry (same centroid and normal within tol). This is the
+    geometric duplicate test inside self_intersection_report; it is the one that finds the eagle pair-union operands (25 and 8),
+    while duplicate_triples() finds 0 on those same meshes. Two different questions, two different names."""
+    si = self_intersection_report(M, tol_factor=tol_factor)
+    return int(si['n_duplicate_faces'])
 
 
 def _defect_sites(M, k=4):

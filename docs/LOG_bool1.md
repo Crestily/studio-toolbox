@@ -429,3 +429,18 @@ poly_x_axis, with `up` kept only as a warning alias. Every prism prints its WORL
 ("bool1.prism:<label>: world extents x 1.2, y 1, z 3"), PRISM_REPORT=False to silence. Reproduced their case: wall along y, poly
 3.00 x 1.20, up=(0,0,1) -> z 3.000; poly_x_axis=(1,0,0) -> x 3.000, z 1.200. Third bug the test forced: a poly_x_axis parallel to
 the extrusion axis projected to zero and produced NaN vertices silently; it now raises InputError naming both vectors.
+
+## 4 Dec 3:54 PM - two duplicate tests get two names; the three-shell point is structural, not a coincidence
+
+**Naming (main's correction).** The two tests were both reporting as "duplicate faces" and they answer different questions:
+duplicate_triples(M) counts identical vertex triples (exact index-level duplicates, cheap hash); coincident_triangles(M) counts
+triangle pairs with distinct vertices but coincident geometry (the geometric pass inside self_intersection_report). Measured on
+the eagle pair operands: A = union(blade5, blade6) has duplicate_triples 0 and coincident_triangles 25; B = union(blade7, blade8)
+has 0 and 8. The cold and in-process numbers never disagreed, they were different tests. validate() on a trusted mesh now prints
+"crossing test skipped on N faces; duplicate triples D; coincident triangles NOT tested".
+
+**The point does not move.** Raw boolean (_bool_once, no ladder) on A + B: 3 non-manifold, 6 flipped, 25726 faces. The ladder
+takes it to 1 nm, 2 flipped. Nudging B by 1e-4, 1e-3, 1e-2 of the scene scale (0.502 m) gives 1/2, 3/6, 1/2: no magnitude clears
+it, and the counts come back the same size. So the three-shell meeting point is a structural configuration, not a coincidence of
+an intersection curve landing on a vertex, and no perturbation of the operands is the fix. The raw defect is 3 and 6, which also
+says the ladder is masking two thirds of it.
