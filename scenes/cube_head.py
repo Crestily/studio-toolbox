@@ -63,6 +63,8 @@ VIEWS['side'] = dict(pos=(0.0, 1.55, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), f
 VIEWS['nosef'] = dict(pos=(-0.62, 0.0, 0.095), target=(-0.085, 0.0, 0.088), fov=16)
 VIEWS['nose34'] = dict(pos=(-0.50, 0.30, 0.130), target=(-0.085, 0.0, 0.090), fov=16)
 VIEWS['ear'] = dict(pos=(-0.10, 0.55, 0.150), target=(-0.004, 0.092, 0.116), fov=14)
+VIEWS['mouth'] = dict(pos=(-0.45, 0.0, 0.060), target=(-0.085, 0.0, 0.060), fov=15)
+VIEWS['mouth34'] = dict(pos=(-0.40, 0.22, 0.085), target=(-0.085, 0.0, 0.060), fov=16)
 VIEWS['ear34'] = dict(pos=(-0.40, 0.42, 0.160), target=(-0.010, 0.088, 0.116), fov=16)
 EXTRACT = {'form': dict(lo=LO, hi=HI, h=0.0015),
            'hair': dict(lo=HAIR['start']['lo'], hi=HAIR['start']['hi'], h=0.0018),

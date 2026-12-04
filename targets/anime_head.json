@@ -186,27 +186,6 @@
       "rim": 0.004
     },
     {
-      "note": "mouth: an opening with a fuller lower arc",
-      "kind": "almond",
-      "at": [
-        -0.088,
-        0.0,
-        0.062
-      ],
-      "size": [
-        0.02,
-        0.009
-      ],
-      "axis": "x",
-      "amount": 0.008,
-      "up": 0.55,
-      "dn": 1.0,
-      "power": 2.0,
-      "rim": 0.004,
-      "rim_h": -0.001,
-      "band": 0.009
-    },
-    {
       "note": "chin: a small point pushed forward",
       "kind": "add",
       "at": [
@@ -240,23 +219,6 @@
       "power": 2.2,
       "rim": 0.01,
       "mirror": true
-    },
-    {
-      "note": "lower lip: a small mass under the mouth",
-      "kind": "add",
-      "at": [
-        -0.086,
-        0.0,
-        0.05
-      ],
-      "size": [
-        0.017,
-        0.007
-      ],
-      "axis": "x",
-      "amount": 0.004,
-      "power": 2.2,
-      "rim": 0.008
     },
     {
       "note": "brow ridge: a raised line over each eye",
@@ -307,78 +269,6 @@
       "width": 0.008,
       "amount": 0.0022,
       "mirror": true
-    },
-    {
-      "note": "lip line: a groove where the lips meet",
-      "kind": "curve",
-      "mode": "groove",
-      "pts": [
-        [
-          -0.086,
-          -0.02,
-          0.062
-        ],
-        [
-          -0.088,
-          0.0,
-          0.063
-        ],
-        [
-          -0.086,
-          0.02,
-          0.062
-        ]
-      ],
-      "width": 0.005,
-      "amount": 0.0028
-    },
-    {
-      "note": "upper lip: a raised edge above the lip line",
-      "kind": "curve",
-      "mode": "ridge",
-      "pts": [
-        [
-          -0.086,
-          -0.017,
-          0.067
-        ],
-        [
-          -0.089,
-          0.0,
-          0.068
-        ],
-        [
-          -0.086,
-          0.017,
-          0.067
-        ]
-      ],
-      "width": 0.006,
-      "amount": 0.0022
-    },
-    {
-      "note": "lower lip: a raised edge below the lip line",
-      "kind": "curve",
-      "mode": "ridge",
-      "pts": [
-        [
-          -0.085,
-          -0.016,
-          0.056
-        ],
-        [
-          -0.088,
-          0.0,
-          0.055
-        ],
-        [
-          -0.085,
-          0.016,
-          0.056
-        ]
-      ],
-      "width": 0.007,
-      "amount": 0.0026
     }
   ],
   "eyes": {
@@ -548,6 +438,10 @@
     {
       "target": "targets/anime_ear.json",
       "k": 0.006
+    },
+    {
+      "target": "targets/anime_lips.json",
+      "k": 0.004
     }
   ]
 }

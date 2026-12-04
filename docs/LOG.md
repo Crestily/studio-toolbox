@@ -474,3 +474,10 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   `targets/cup_inner.json`, scene `scenes/cup.py`. Same code path as the head, different numbers.
 - Section power now defaults to the target's own `power`, so a round form is round without repeating it
   on every station.
+
+## 06:54 lips as a feature target
+- `targets/anime_lips.json`: five cross-sections from the bottom of the lower lip to the top of the upper
+  lip, with the lip line cut as a curve groove. Blended on with k=0.004. The lips are two volumes with a
+  groove between them now, not two 2 mm ridges.
+- Head numbers unchanged: chin 68.2/68, jaw 124.5/126, cheek 186.7/182, temple 168/168, depth 192.7/192,
+  height 261/262.
