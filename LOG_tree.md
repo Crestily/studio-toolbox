@@ -812,3 +812,31 @@ base radius, which is where a flat ground contact belongs.
 STILL WRONG: the fins are symmetric about their azimuth, so from the front the flare still reads as a skirt with
 pleats more than as roots reaching out. Asymmetry per root (a lean azimuth, or a longer flank on one side) is a
 term this construction does not have yet.
+
+## p49-p51: bump in the mesh, HP, flare domain, trunk ratio, ground plane
+
+BUG, PROVEN BY HASH: bump_departures ran AFTER net.sweep, so departure bumps never entered the mesh. BUMP_H
+0.12 and BUMP_H 0.0 gave byte-identical renders, md5 ba219c6b87c0fb4c92148b875295ae98. Every render before p49
+was made without bumps, and the p40 "bead removal" was COLLARS=0, not the bump. Fixed: bump before sweep; 888
+departures now in the surface. Bump amplitude is now min(h, child_k * rc/rp) - a swell taller than the child's
+own radius is a pimple by construction (measured: 0.048 m swell under a 0.105 m child on the stem).
+
+HP: the ridge exponent was inverted for a root. d(lobe)/dz along one crest, base-relative height:
+  HP 6.0: 1.59 m -0.202, 1.20 -0.356, 0.70 -0.704, 0.45 -1.042, 0.20 -1.575   (steepest at the ground: a cone)
+  HP 0.5: 1.61 m -0.240, 1.20 -0.235, 0.69 -0.222, 0.45 -0.218                 (steepest at the top: a root)
+  HP 0.4: 1.59 m -0.230 down to -0.202 at 0.45.  0.5 kept.
+Below 0.45 m the stem has one station span of 0.61 m, so dr/dz there is an average and the last two rows repeat:
+the slope acceptance is resolvable from 1.6 m to 0.45 m only.
+
+SECOND CAUSE OF THE CONE: the flare table's z-domain was -0.55..2.40 m, cramming a fall from 0.96 to 0.24 into
+the bottom 0.6 m, so the crest steepened toward the ground whatever the ridge did. Spread over -1.29..2.90 m
+(the stem's own extent) the same table falls over 4.2 m.
+
+TRUNK RATIO, declared as a number: before, trunk diameter just below the first branch 0.990 m on a 17.00 m tree
+= 5.8% of height (real trees 2-3%). TRUNK_SCALE 0.50 gives 0.495 m = 2.9%, and 0.730 m = 4.3% at the ground.
+
+GROUND PLANE at the base's own lowest point (GROUND=1), radius 5.5 m, so the roots are seen to go into the
+ground rather than hanging below a line nobody drew.
+
+STILL WRONG: the base's underside reads as a hole where it meets the ground (the cut is not capped), and the
+ground plane reads as an outline rather than a surface at 4 degrees elevation.

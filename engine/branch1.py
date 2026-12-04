@@ -636,7 +636,7 @@ class Network:
             out.append((V, F, b))
         return out
 
-    def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25):
+    def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25, child_k=1.0):
         """A COLLAR IS A LOCAL INCREASE IN THE PARENT'S OWN RADIUS, NOT A SEPARATE SOLID. Unioning a fillet
         solid onto a parent and child leaves two radii meeting at a corner, and the union of two tubes is a
         swelling whatever the fillet is - measured: 13 collar components on a trunk with 7 attachments, visible as
@@ -667,10 +667,15 @@ class Network:
             s_ = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
             width = max(1e-9, float(w) * rp)
             g = np.exp(-((s_ - float(s_[k])) / width) ** 2)
+            # THE SWELL'S HEIGHT IS CARRIED BY THE CHILD, NOT BY THE PARENT. A bump taller than the child's own
+            # radius is a pimple by construction: the parent bulges and the child never rises out of it.
+            # Measured on the stem: 0.048 m swell where the child is 0.105 m, visible as a knob in silhouette.
+            amp = min(float(h), float(child_k) * rc / rp)
+            g = amp * g
             prof[p] = g if p not in prof else np.maximum(prof[p], g)
             n += 1
         for b, g in prof.items():
-            self.r[self.branches[b]['path']] *= (1.0 + float(h) * g)
+            self.r[self.branches[b]['path']] *= (1.0 + g)
         return n
 
     def collars(self, min_radius=0.035, fillet=0.75, h_rel=4.0, sides_up=(0, 0, 1), max_depth=3, max_count=64):
@@ -941,11 +946,32 @@ def _tube(Q, r, sides, cap='round', shape=None):
     V = np.concatenate(V)
     F = np.concatenate(F)
     nv = len(V)
-    # base cap: a fan to the centre (hidden inside a parent branch)
-    c0 = len(V)
-    V = np.vstack([V, Q[0][None]])
-    base = np.arange(sides)
-    F = np.vstack([F, np.stack([np.roll(base, -1), base, np.full(sides, c0)], 1)])
+    # BASE CAP. A flat fan is hidden inside a parent branch, but on a trunk it is exposed and presents a disc of
+    # the full base radius with a knife edge. Measured on p46: the ground contact read as a cut. Round the rim
+    # with the same two rings the tip cap uses, mirrored along -T, so the disc becomes a shallow dome whose rim
+    # is tangent to the side: the cap is then small and sits between the root tips.
+    if cap == 'round':
+        _rad = float(r[0])
+        _prev = np.arange(sides)
+        _extra = []
+        for f in (0.72, 0.38):
+            ang = np.arccos(f)
+            _extra.append(Q[0] + _rad * (np.sin(ang) * (ct[:, None] * B[0] + st[:, None] * N[0]) - np.cos(ang) * T[0][None]))
+        for ring in _extra:
+            a = _prev
+            b = len(V) + np.arange(sides)
+            V = np.vstack([V, ring])
+            q = np.stack([np.roll(a, -1), a, np.roll(b, -1), b], 1)
+            F = np.vstack([F, np.stack([q[:, [0, 1, 3]], q[:, [0, 3, 2]]], 1).reshape(-1, 3)])
+            _prev = b
+        c0 = len(V)
+        V = np.vstack([V, Q[0] - _rad * T[0][None]])
+        F = np.vstack([F, np.stack([np.roll(_prev, -1), _prev, np.full(sides, c0)], 1)])
+    else:
+        c0 = len(V)
+        V = np.vstack([V, Q[0][None]])
+        base = np.arange(sides)
+        F = np.vstack([F, np.stack([np.roll(base, -1), base, np.full(sides, c0)], 1)])
     if cap == 'round':
         # a hemispherical tip: two extra rings, so a twig ends in a point and not a disc
         rad = float(r[-1])

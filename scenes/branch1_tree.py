@@ -90,7 +90,12 @@ else:
 
 def _flare(z):
     # the flare is a length in metres, not a fraction of the stem: a taller stem must not stretch it
-    return np.interp(z, np.linspace(-0.55, 2.40, len(FLARE)), [v for _, v in FLARE])
+    # THE FLARE IS SPREAD OVER THE WHOLE ROOT ZONE, NOT CRAMMED INTO THE BOTTOM 0.6 m. Measured with the old
+    # domain: the flare fell from 0.96 to 0.24 over the last 0.6 m, so the crest radius steepened toward the
+    # ground whatever the ridge term did - a cone by construction. Anchored to the stem's own extent.
+    _f0 = float(os.environ.get('FLARE_Z0', '-1.29'))
+    _f1 = float(os.environ.get('FLARE_Z1', '2.90'))
+    return np.interp(z, np.linspace(_f0, _f1, len(FLARE)), [v for _, v in FLARE])
 
 
 def build(verbose=True):
@@ -484,7 +489,7 @@ def trunk_section(net, u, th, Bv, Nv):
     # descends. Z_BASE is the stem's own lowest point, so the zone is anchored to the geometry, not to a number.
     _zb = float(np.min(net.P[np.asarray(net.branches[net.stem_branch]['path'])][:, 2]))
     t = np.clip((Z_RIDGE_TOP - z) / max(1e-6, Z_RIDGE_TOP - _zb), 0, 1)
-    _hp = float(os.environ.get('RIDGE_HP', '6.0'))
+    _hp = float(os.environ.get('RIDGE_HP', '0.50'))
     h = float(os.environ.get('RIDGE_AMP', '1.50')) * t ** _hp
     _wt = float(os.environ.get('RIDGE_WT', '0.30'))
     _wg = float(os.environ.get('RIDGE_WG', '0.07'))
@@ -507,6 +512,22 @@ def surfaces(net, verbose=True):
     _fac = float(os.environ.get('SWEEP_FACET', 0.030))
     _st = float(os.environ.get('SWEEP_STATION', '0.0'))
     _ms = int(os.environ.get('SWEEP_MAXSIDES', '22'))
+    import os as _os
+    _ts = float(_os.environ.get('TRUNK_SCALE', '1.0'))
+    if _ts != 1.0:
+        # TRUNK DIAMETER OVER HEIGHT IS A DECLARED RATIO, NOT AN EMERGENT ONE. Measured before this: trunk
+        # diameter just below the first branch 0.990 m on a 17.00 m tree = 5.8% of height, against 2-3% for a
+        # real tree. Scaling every radius keeps every proportion and moves only that ratio.
+        net.r = net.r * _ts
+    # THE BUMP MUST BE IN THE RADIUS BEFORE THE SWEEP. Measured: with the call below the sweep, BUMP_H 0.12
+    # and BUMP_H 0.0 gave byte-identical renders, and 887 departures were 'bumped' in a field the mesh
+    # never read. Any number measured on net.r after the sweep describes a surface the render lacks.
+    _bh = float(_os.environ.get('BUMP_H', '0.12'))
+    _bw = float(_os.environ.get('BUMP_W', '1.8'))
+    if _bh > 0:
+        _nb = net.bump_departures(h=_bh, w=_bw, min_ratio=float(_os.environ.get('BUMP_MIN_R', '0.25')),
+                                 child_k=float(_os.environ.get('BUMP_CHILD_K', '1.0')))
+        print('  radius bumps at %d departures (h %.2f, width %.1f parent radii)' % (_nb, _bh, _bw))
     for V, F, b in net.sweep(facet=_fac, min_sides=4, max_sides=_ms, station=_st, shape=shape):
         groups.setdefault(net.kind[b], []).append((V, F))
     import os as _os
@@ -515,11 +536,6 @@ def surfaces(net, verbose=True):
     t_c = time.time()
     if verbose:
         print('swept: %d verts' % sum(len(v) for g in groups.values() for v, f in g))
-    _bh = float(_os.environ.get('BUMP_H', '0.12'))
-    _bw = float(_os.environ.get('BUMP_W', '1.8'))
-    if _bh > 0:
-        _nb = net.bump_departures(h=_bh, w=_bw, min_ratio=float(_os.environ.get('BUMP_MIN_R', '0.25')))
-        print('  radius bumps at %d departures (h %.2f, width %.1f parent radii)' % (_nb, _bh, _bw))
     if _os.environ.get('COLLAR_SKIP') or _os.environ.get('COLLARS', '0') == '0':
         coll = []
     else:
@@ -549,6 +565,20 @@ def surfaces(net, verbose=True):
     for V, F, b in coll:
         groups.setdefault('collar', []).append((V, F))
     MESHES = {k: B.merge(v) for k, v in groups.items()}
+    if _os.environ.get('GROUND'):
+        # A GROUND PLANE AT THE BASE'S OWN LOWEST POINT, so the roots are seen to go into the ground instead of
+        # hanging below a line nobody drew. The plane cuts the base; it is not decoration.
+        _zg = float(np.min(np.concatenate([m[0][:, 2] for m in MESHES.values()])))
+        _rr = float(_os.environ.get('GROUND_R', '5.5'))
+        _nn = 96; _th = np.linspace(0, 2*np.pi, _nn, endpoint=False)
+        _ring = np.stack([_rr*np.cos(_th), _rr*np.sin(_th)], 1)
+        _V = np.vstack([np.column_stack([_ring, np.full(_nn, _zg)]), np.column_stack([_ring, np.full(_nn, _zg-0.05)])])
+        _F = []
+        for _i in range(_nn):
+            _j = (_i+1) % _nn
+            _F.append([_i, _j, _nn+_j]); _F.append([_i, _nn+_j, _nn+_i])
+        MESHES['ground'] = (np.asarray(_V, float), np.asarray(_F, int))
+        print('ground plane at z %.3f m, radius %.1f m' % (_zg, _rr))
     if _os.environ.get('BRANCH1_NPZ'):
         Vs, Fs, off = [], [], 0
         for k, (V, F) in MESHES.items():
