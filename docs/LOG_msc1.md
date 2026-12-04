@@ -53,3 +53,17 @@ Files: core/aniso1.py, core/multiscale1.py, core/test_msc1.py (4 checks pass), s
 - PORES ARE NOT A DISPLACEMENT JOB. At 0.35 mm amplitude they are invisible, at 0.9 mm they read as blotches (p6). On a head this size a pore is
   about 1/600 of the height; what makes one read is shading turning over inside it plus a colour change. That is a colour and micro-normal
   problem. relief1 stays at 0.35 mm here as barely-there texture. Do not tune amplitude to make pores visible.
+
+## Pass 11 (renders_msc/p11_b483a75f): eyes recessed, age parameter, ears laid back, wider cranium
+- Eyes: eyeball centre y -0.0715, radius 12.5 mm (front pole about 2 mm behind the lid front); slot half height 4.6 mm centred z 0.0195 (outer
+  corner tilted 6 deg lower); lid masses 10 mm / 10.5 mm thick with fillet 7 mm; carve rim 3 mm. Iris 0.40 rad, pupil 0.14 rad (about 1/3 of
+  the iris), sclera (0.74, 0.66, 0.63) not white. Open: the visible iris is small in the clay lighting; no lid caruncle.
+- Age: MSC_AGE in 0..1 (default 0.45) scales every fold and ridge depth by AGE^1.4 and widens fold sigma by 1 + 1.2 (1 - AGE), and forehead ridge
+  sharpness 1 + 1.5 AGE, so young is nearly smooth and old is deep and hard-edged. One parameter drives all of them.
+- Ears: yaw +12 deg (rear edge out, front edge to the skull), placed at x 0.0725 (cranium half width at that height is about 0.067) so they
+  are not swallowed; bowl carve reduced. An earlier -20 yaw made the ear stand forward as a flap in the front view.
+- Cranium: radii (0.080, 0.101, 0.083), power 2.15 (was 0.072, 0.096, 0.084 sphere-like): wider above the ears, more volume behind.
+- Mesh: closed and manifold, shortest edge 0.13 mm, 0.5th percentile 0.34 mm. 94,487 verts; finest 5.86M/m2, coarsest 157k/m2, ratio 37.4x,
+  uniform at the finest 1.03M verts, 10.9x fewer.
+- Ear landmark z not re-measured after the move (the vertex filter picks up the cranium side). The derivation from BROW_Z / NOSE_BASE_Z is
+  unchanged; re-measure with a tighter filter before quoting.
