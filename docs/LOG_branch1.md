@@ -114,3 +114,24 @@ written and was reverted for time: it made the build 30x slower and was not meas
 - What the band errors say now, band 1 = bottom: 1-4 too WIDE by 0.25/0.23/0.20/0.14 (roots and buttress),
   7-13 too NARROW, worst 13 at 0.92 vs 1.36, width/height 1.18 vs 1.40. So the crown still needs to come down
   and out around 5.5-6.5 m and the base needs to come in.
+
+## the branching law, measured (engine: Net.hierarchy)
+The engine now prints, for six levels: branch count, branching ratio (children per parent), radius ratio
+(child start radius / parent's), length ratio, and the measured radius in metres; plus the area ratio at every
+fork (sum of child cross-sections / parent cross-section, 1.0 = conserves area).
+
+  level 0      1 branch   13.00 children   -       -      0.7632 m
+  level 1     13          4.00            0.132   0.891  0.1006 m (0.0021-0.1871)
+  level 2     52         12.98            0.148   1.18e5 0.0233 m (0.0021-0.0506)
+  level 3    675          4.62            0.133   0.390  0.0059 m (0.0021-0.0104)
+  level 4   3121          0.00            0.332   0.300  0.0021 m (tip floor)
+  area ratio at forks: median 1.000, mean 1.005, over 3,691 forks.
+
+So the pipe model DOES conserve area. The missing hierarchy is not a non-conserving radius law; it is the
+branching ratio: 13 children at the trunk where a tree wants 3-6, 13 again at level 2, and a level-1 radius of
+0.132 of trunk where the target is 0.3-0.5, level 2 at 0.031 where the target is 0.1-0.2. The level-2 length
+ratio of 1.18e5 is a division by a zero-length parent branch: laterals exist that start and end on one node.
+
+DEFECT CLASS (recorded for the validator too): an unclamped derived quantity in a sampling or scaling context.
+Two instances today: the collar voxel floor h >= 0.004 making a 135 M sample box, and a child radius allowed
+to exceed its parent at a fork (now clamped, with a printed count and worst overshoot - 1,759 nodes, x1.32).

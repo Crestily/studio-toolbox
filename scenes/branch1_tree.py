@@ -336,6 +336,12 @@ def surfaces(net, verbose=True):
     for V, F, b in coll:
         groups.setdefault('collar', []).append((V, F))
     MESHES = {k: B.merge(v) for k, v in groups.items()}
+    if _os.environ.get('BRANCH1_NPZ'):
+        Vs, Fs, off = [], [], 0
+        for k, (V, F) in MESHES.items():
+            Vs.append(V); Fs.append(np.asarray(F) + off); off += len(V)
+        np.savez(_os.environ['BRANCH1_NPZ'], V=np.vstack(Vs), F=np.vstack(Fs))
+        print('wrote %s: %d verts %d tris' % (_os.environ['BRANCH1_NPZ'], off, sum(len(f) for f in Fs)))
     if verbose:
         for k, (V, F) in MESHES.items():
             print('  %-10s %7d verts %7d tris' % (k, len(V), len(F)))
@@ -352,6 +358,37 @@ def report(net):
             e = st['kinds'][k]
             L.append('  %-10s %5d branches  %6.0f m  %5.1f m each' % (k, e['branches'], e['length'], e['length'] / max(e['branches'], 1)))
     L.append('depth distribution: %s' % st['depth_hist'].tolist())
+    stem_b = [b for b in range(len(net.branches)) if net.kind[b] == 'stem']
+    trunk_r = max([float(net.r[net.branches[b]['path'][0]]) for b in stem_b], default=1.0)
+    for d in range(6):
+        bs = [b for b in range(len(net.branches)) if int(net.depth[b]) == d]
+        if not bs:
+            continue
+        rs = np.array([float(net.r[net.branches[b]['start']]) for b in bs]) / trunk_r
+        line = 'level %d: %4d branches, start radius %.3f of trunk (%.3f-%.3f)' % (
+            d, len(bs), rs.mean(), rs.min(), rs.max())
+        L.append(line)
+        print('  ' + line)
+    try:
+        rows = net.hierarchy(6)
+        print('  HIERARCHY LAW  level  count  branch_ratio  radius_ratio  length_ratio  radius_m')
+        L.append('HIERARCHY LAW  level count branch_ratio radius_ratio length_ratio radius_m')
+        for rw in rows:
+            line = '  level %d  %5d  %6.2f  %6.3f  %6.3f  %.4f m (%.4f-%.4f)' % (
+                rw['level'], rw['count'], rw['branch_ratio'], rw['radius_ratio'], rw['length_ratio'],
+                rw['r_mean'], rw['r_min'], rw['r_max'])
+            print(line)
+            L.append(line.strip())
+        med, mean, nfork = net.area_ratio
+        print('  area ratio at forks: median %.3f mean %.3f over %d forks (1.0 = conserves area)' % (med, mean, nfork))
+        L.append('area ratio at forks: median %.3f mean %.3f over %d forks' % (med, mean, nfork))
+    except Exception as e:
+        print('  hierarchy table failed: %r' % (e,))
+    if getattr(net, 'clamped_nodes', 0):
+        print('  pipe: child radius clamped to parent at %d nodes, worst overshoot x%.2f' % (
+            net.clamped_nodes, net.clamp_worst))
+        L.append('pipe: child radius clamped to parent at %d nodes, worst overshoot x%.2f' % (
+            net.clamped_nodes, net.clamp_worst))
     roots = [b for b in range(len(net.branches)) if net.system[net.branches[b]['start']] == 'root']
     wide = 0.0
     for i in range(net.n):

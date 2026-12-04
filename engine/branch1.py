@@ -343,6 +343,16 @@ class Network:
                 v[1:-1] = (1 - taper_smooth) * v[1:-1] + taper_smooth * 0.5 * (v[:-2] + v[2:])
             v = np.minimum.accumulate(v)
             r[path] = v
+        # a fork can hand a child a radius larger than its parent's, because each branch axis smooths its own
+        # profile; the pipe model says no node carries more than what hangs on it, so clamp down the graph
+        n_clamped, worst = 0, 1.0
+        for i in self._topo_nodes():
+            q = self.parent[i]
+            if q >= 0 and r[i] > r[q]:
+                n_clamped += 1
+                worst = max(worst, float(r[i]) / max(1e-9, float(r[q])))
+                r[i] = r[q]
+        self.clamped_nodes, self.clamp_worst = n_clamped, worst
         if base_radius is not None:
             # the graph fixes the DISTRIBUTION of size (who carries what); the absolute size is a scene number.
             # Scaling every radius keeps the ratios and every taper, and lets a network be built at any scale.
@@ -593,6 +603,45 @@ class Network:
             if len(F):
                 out.append((V, F, b))
         return out
+
+    def hierarchy(self, levels=6):
+        """The branching law, measured rather than assumed: per level, how many children a branch leaves, the
+        child's start radius as a fraction of its parent's, and its length as a fraction of its parent's,
+        with the measured radius in metres. Also the area ratio at every fork: the sum of the children's
+        cross-sections over the parent's. A law that conserves area gives 1.0; a law that thins children
+        faster than the pipe model allows gives less, and a law that thickens them gives more."""
+        nb = len(self.branches)
+        kids = np.zeros(nb, int)
+        for b in range(nb):
+            p = int(self.bparent[b])
+            if p >= 0:
+                kids[p] += 1
+        r0 = np.array([float(self.r[self.branches[b]['path'][0]]) for b in range(nb)])
+        ln = np.array([float(np.sum(np.linalg.norm(np.diff(self.P[self.branches[b]['path']], axis=0), axis=1)))
+                       if len(self.branches[b]['path']) > 1 else 0.0 for b in range(nb)])
+        rows = []
+        for d in range(levels):
+            bs = [b for b in range(nb) if int(self.depth[b]) == d]
+            if not bs:
+                continue
+            par = [b for b in bs if int(self.bparent[b]) >= 0]
+            br = float(np.mean([kids[b] for b in bs])) if bs else 0.0
+            rr = float(np.mean([r0[b] / max(1e-9, r0[int(self.bparent[b])]) for b in par])) if par else float('nan')
+            lr = float(np.mean([ln[b] / max(1e-6, ln[int(self.bparent[b])]) for b in par])) if par else float('nan')
+            rows.append(dict(level=d, count=len(bs), branch_ratio=br, radius_ratio=rr, length_ratio=lr,
+                             r_mean=float(np.mean([r0[b] for b in bs])),
+                             r_min=float(np.min([r0[b] for b in bs])),
+                             r_max=float(np.max([r0[b] for b in bs]))))
+        # area conservation at the forks, node by node
+        area = []
+        for i in range(self.n):
+            ks = self.children[i]
+            if len(ks) < 2:
+                continue
+            area.append(float(np.sum(self.r[ks] ** 2)) / max(1e-18, float(self.r[i]) ** 2))
+        self.area_ratio = (float(np.median(area)) if area else float('nan'),
+                           float(np.mean(area)) if area else float('nan'), len(area))
+        return rows
 
     # ---- 6 attachment sites for a later layer
     def sites(self, kind='fine', per=1, along=0.85):
