@@ -14,7 +14,7 @@ from core12 import mesh_normals
 
 _MAT = {'glass': dict(rough=0.08, metal=0.85),
         'matte': dict(rough=0.65, metal=0.0),
-        'metal': dict(rough=0.30, metal=0.85)}
+        'metal': dict(rough=0.35, metal=0.50)}
 
 PARTS = []
 for name, (v, f) in bldg1.MESHES.items():
@@ -29,5 +29,5 @@ for name, (v, f) in bldg1.MESHES.items():
 CAM = bldg1.VIEWS['three4']
 LIGHTS = [dict(dir=bldg1.LIGHT, color=(1.0, 0.97, 0.92), intensity=1.1, shadow=True),
           dict(dir=(0.70, -0.40, 0.20), color=(0.55, 0.65, 0.85), intensity=0.30, shadow=False)]
-ENV = dict(sky=(0.80, 0.82, 0.88), ground=(0.52, 0.52, 0.55), bg=(0.93, 0.94, 0.96), ao_radius=6.0)
+ENV = dict(sky=(0.80, 0.82, 0.88), ground=(0.52, 0.52, 0.55), bg=(0.93, 0.94, 0.96), ao_radius=6.0, skyline=0.6)
 EXPOSURE = 0.9

@@ -212,6 +212,9 @@ def _shadow_vis(P, ndl, frame, zb_map, soft, spacing):
     return vis / len(_PCF)
 
 
+_SKYLINE_HASH = _hash01(1, 24, 7).ravel()
+
+
 def _ssao(P, N, zb, pos, fw, rt, up, sc, spacing, radius, strength, samples=12, seed=0):
     """P, N: a (bh, Wf, 3) band of shading points; zb: the FULL-frame depth buffer the world-space
     taps are reprojected into, so bands still occlude against the whole scene. A tap buried under
@@ -254,7 +257,7 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
            exposure=0.9, gamma=1.0, ao=0.65, ao_radius=None, ao_samples=12,
            shadow=True, shadow_soft=3.0, shadow_res=1024,
            smooth=1.2, bg=None, glass_layers=2, bloom=0.35,
-           return_linear=False, tile_rows=256):
+           return_linear=False, tile_rows=256, skyline=0.0):
     """verts/normals/colors: (n,3) sampled surface. rough/metal/opacity scalars or (n,), emissive
     scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1].
     tile_rows: shading band height in output pixels. Full-frame buffers are a few depth/id/normal
@@ -361,6 +364,14 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
         R = 2.0 * ndv[..., None] * Nx - Vv
         te = np.clip(0.5 + 0.5 * R[..., 2], 0, 1)[..., None]
         env = (grnd[None, None] + (skyv - grnd)[None, None] * te)
+        if skyline > 0:
+            # cheap city skyline: near the horizon the reflection darkens in blocky azimuth
+            # bins, like building masses of varying height, instead of staying flat sky
+            az = np.arctan2(R[..., 1], R[..., 0])
+            sb = _SKYLINE_HASH[np.floor((az + np.pi) / (2 * np.pi) * 24).astype(np.int64) % 24]
+            silh = 0.06 + 0.22 * sb
+            mask = (R[..., 2] > -0.02) & (R[..., 2] < silh)
+            env = np.where(mask[..., None], env * (1.0 - 0.75 * skyline), env)
         col += env * (albx * mtlx[..., None]) * ((1 - rghx[..., None]) * (0.25 + 0.75 * (1 - ndv[..., None]) ** 3)) * aox[..., None]
         col += emix
         return col

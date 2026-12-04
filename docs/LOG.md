@@ -1488,3 +1488,14 @@ secondary stack pulled in (dx -34 -> -22), shortened (levels 26/22/18, top 0.78 
 Result: aspect 0.718 against the reference's 0.749, and the profile now follows the reference band for band through
 the middle. Podium columns went from a 7.5 m pitch at r 0.85 to a 12 m pitch at r 1.75 with a solid wall behind them,
 so the base reads as mass with columns rather than a fence.
+
+## 13:05 Dec 4 - shade1 v4: softer metal mapping, skyline band (render agent)
+- Parent question: the building diagrid read nearly black in v3. Cause was my material mapping,
+  not the buildings agent's material: their 'metal' is spec 0.45 / refl 0.12 (mostly diffuse with
+  a sheen), and I had mapped it to metal=0.85, which crushes both diffuse and ambient response.
+  Adapter now maps metal -> rough 0.35 / metal 0.50. Real cast shadows still darken the diagrid
+  more than the old shadowless render; that part is the new pipeline working as intended.
+- skyline env band: shade1.render(..., skyline=s) darkens the environment reflection near the
+  horizon in blocky azimuth bins (24 hashed bins, heights 0.06-0.28), a cheap stand-in for city
+  silhouettes in glass and metal. Off by default; the buildings adapter sets skyline=0.6.
+  Cost is a few array ops inside the reflection term, no extra passes.
