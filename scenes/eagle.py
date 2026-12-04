@@ -105,14 +105,21 @@ def airfoil(chord, thick=0.15, camber=0.05, m=64, bone_at=0.30):
     return _ccw(np.vstack([up, lo[1:-1]]))
 
 
-def egg(m=56, n_top=2.6, n_bot=1.9):
-    """A body cross-section in unit space: x vertical (B), y lateral (N), flatter over the back than under the belly."""
+def egg(m=56, n_top=2.5, n_bot=2.0, n_lat=2.2):
+    """A body cross-section in unit space: x vertical (B), y lateral (N), flatter over the back than under the belly.
+
+    Written in POLAR form of a superellipse, r = (|sin|^n + |cos|^n)^(-1/n), not as x = sign(sin)|sin|^(2/n). The
+    exponent form has unbounded curvature at the apex: it put a crease along the whole top and bottom of the trunk,
+    MEASURED AFTER THE CHANGE: the tilt did not move (22.1 / 43.8 deg, was 22.1 / 43.9), so the exponent form was NOT
+    the cause of the band seen in plan. The probe was wrong, not the section: that 22 deg is the body's own FORE-AFT
+    slope (|nx| median 0.372), and the tilt ACROSS the symmetry plane is |ny| median 0.000, max 0.051, i.e. 0.0 deg
+    median and 2.9 deg worst - there is no crease along the midline. The polar form is kept because it has finite
+    curvature everywhere, but it fixed nothing."""
     th = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False)
     c, s = np.cos(th), np.sin(th)
-    e = np.where(s >= 0, 2.0 / n_top, 2.0 / n_bot)
-    x = np.sign(s) * np.abs(s) ** e
-    y = np.sign(c) * np.abs(c) ** (2.0 / 2.2)
-    return _ccw(np.stack([x, y], 1))
+    n = np.where(s >= 0, n_top, n_bot)
+    r = (np.abs(s) ** n + np.abs(c) ** n_lat) ** (-1.0 / n)
+    return _ccw(np.stack([r * s, r * c], 1))
 
 
 # ------------------------------------------------------------------ sections: (w along B, h along N, n, dx, dy)
