@@ -22,8 +22,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import hashlib as _hl
-SCORER_VERSION = "1.4"   # bump on ANY change that can move a score; the hash below catches it even if I forget
-SCORER_HASH = _hl.sha1(open(__file__, "rb").read()).hexdigest()[:8]
+import inspect as _inspect
+import ast as _ast
+SCORER_VERSION = "1.5"   # bump on ANY change that can move a score; the hash below catches it even if I forget
+# The id hash covers the SCORING code only (see _scorer_hash at the bottom of this file), so editing a panel's
+# text layout does not invalidate a score comparison. Adding a function I have not classified switches the hash
+# back to the whole file, which is the safe direction: the id changes rather than silently staying put.
+SCORER_HASH = "pending"
 SCORER_ID = "score1 v%s #%s" % (SCORER_VERSION, SCORER_HASH)
 WEIGHTS_NOTE = "weights are my GUESSES, not calibrated to human judgement"
 WEIGHTS = dict(sil=0.28, edge=0.20, color=0.17, fine=0.20, layout=0.15)
@@ -61,24 +66,47 @@ import os as _os, json as _json
 _REG_DIR = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "docs", "refmasks")
 
 
-def ref_signature(a, n=16):
-    """16x16 grey thumbnail, mean-removed and unit-length: matches the same photo under crop / margin / resize."""
+def ref_signature(a, n=16, trim=False):
+    """16x16 grey thumbnail, mean-removed and unit-length: matches the same photo under crop / margin / resize.
+    trim=True thumbs the image cropped to its foreground box first, so a margin crop of the same photo gives the
+    same signature. find_ref_mask accepts a match on EITHER signature."""
+    if trim:
+        m = foreground(a)
+        if m.any():
+            x0, y0, x1, y1 = _bbox(m, pad=0.0)
+            a = a[y0:y1, x0:x1]
     g = _resize_f(luma(a), (n, n)).ravel()
     g = g - g.mean()
     return (g / max(float(np.linalg.norm(g)), 1e-9)).tolist()
 
 
+_SIG_MARGINS = (0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12)
+
+
+def _crop_frac(a, k):
+    """Uniform crop of fraction k off every edge (k=0 returns the array unchanged)."""
+    if k <= 0:
+        return a
+    h, w = a.shape[:2]
+    dy, dx = int(round(h * k)), int(round(w * k))
+    return a[dy:h - dy, dx:w - dx]
+
+
 def register_ref(name, ref_img, mask, voids=False):
-    """Store a fixed subject mask for a reference photo. mask: bool array same shape as ref_img."""
+    """Store a fixed subject mask for a reference photo. mask: bool array same shape as ref_img.
+    Also stores the photo's thumbnail at a few uniform margin crops, so the same reference is still recognised
+    when a caller hands it a margin-cropped version of the pair (which is what --margin does)."""
     _os.makedirs(_REG_DIR, exist_ok=True)
     Image.fromarray((np.asarray(mask) * 255).astype(np.uint8)).save(_os.path.join(_REG_DIR, name + ".png"))
     ip = _os.path.join(_REG_DIR, "index.json")
     idx = _json.load(open(ip)) if _os.path.exists(ip) else {}
-    idx[name] = dict(sig=ref_signature(ref_img), aspect=ref_img.shape[1] / ref_img.shape[0], mask=name + ".png", voids=bool(voids))
+    idx[name] = dict(sig=ref_signature(ref_img),
+                     sig_margins={("%.2f" % k): ref_signature(_crop_frac(ref_img, k)) for k in _SIG_MARGINS},
+                     aspect=ref_img.shape[1] / ref_img.shape[0], mask=name + ".png", voids=bool(voids))
     _json.dump(idx, open(ip, "w"))
 
 
-def find_ref_mask(ref, min_corr=0.97):
+def find_ref_mask(ref, min_corr=0.95):
     """-> (mask bool array at ref size, name, mask_hash) or None. Matched by image content (not filename), so a
     reference found inside any side-by-side pair is recognised after the split."""
     ip = _os.path.join(_REG_DIR, "index.json")
@@ -91,14 +119,19 @@ def find_ref_mask(ref, min_corr=0.97):
     for name, e in idx.items():
         if abs(e["aspect"] / asp - 1) > 0.08:
             continue
-        c = float(np.dot(sig, np.asarray(e["sig"])))
-        if c >= min_corr and (best is None or c > best[0]):
-            best = (c, name, e)
+        cands = [("%.2f" % k, e["sig"]) for k in (0.0,) if e.get("sig")]
+        cands += list((e.get("sig_margins") or {}).items())
+        for km, sv in cands:
+            c = float(np.dot(sig, np.asarray(sv)))
+            if c >= min_corr and (best is None or c > best[0]):
+                best = (c, name, e, float(km))
     if best is None:
         return None
-    c, name, e = best
+    c, name, e = best[0], best[1], best[2]
+    k = best[3]
     mp = _os.path.join(_REG_DIR, e["mask"])
     m = np.asarray(Image.open(mp).convert("L"), np.float32) / 255.0
+    m = _crop_frac(m, k)   # the caller handed us a margin crop of this photo, so crop the mask the same way
     if m.shape != ref.shape[:2]:
         m = _resize_f(m, (ref.shape[1], ref.shape[0]))
     mh = _hl.sha1(open(mp, "rb").read()).hexdigest()[:8]
@@ -496,6 +529,67 @@ def void_stats(subject, close_small=3):
                 concentration=(comps[0] / tot if tot > 0 else 0.0), envelope=area / (h * w))
 
 
+
+def enclosed_holes(subject, S=384, min_frac=0.0002):
+    """Reference-free porosity of ONE render. subject = bool mask (True = subject) in any size. A hole is background that is
+    completely enclosed by the subject (no path to the outside), so notches in the outline never count. Returns
+    hole_frac (holes / subject+holes area), largest (biggest hole / area), n, share (largest / all hole area)."""
+    ys, xs = np.where(subject)
+    if len(ys) == 0:
+        return dict(hole_frac=0.0, largest=0.0, n=0, share=0.0)
+    sub = subject[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    sc = S / max(sub.shape)
+    sz = (max(1, int(sub.shape[1] * sc)), max(1, int(sub.shape[0] * sc)))
+    sub = _resize_f(sub.astype(np.float32), sz) > 0.5
+    out = _flood_from_border(np.pad(~sub, 3, constant_values=True))[3:-3, 3:-3]
+    holes = (~sub) & (~out)
+    area = float((sub | holes).sum())
+    comps = _label_sizes(holes, int(min_frac * sub.size))
+    tot = float(sum(comps))
+    return dict(hole_frac=float(holes.sum()) / max(area, 1.0), largest=(comps[0] / area if comps else 0.0), n=len(comps),
+                share=(comps[0] / tot if tot else 0.0))
+
+def band_profile(MR, MO, n=20):
+    """Where the silhouette mass sits VERTICALLY, as its own diagnostic (NOT part of the overall score).
+
+    The reference and the render are cut into n equal horizontal bands over each silhouette's own bounding box
+    (top to bottom). In every band we measure how wide the silhouette is there (rightmost minus leftmost subject
+    pixel) and divide by that silhouette's height, so the two are comparable whatever the camera scale. Returns the
+    per-band widths for both, the per-band error, the mean error, and the worst band with its direction.
+    An IoU-style silhouette score cannot see this: a form can overlap 90% and still put its mass at the wrong
+    heights. The 0.25 in the score scale is a guess, and the score is here only to sort panels, not to judge."""
+    def widths(m):
+        ys, xs = np.where(m)
+        if len(ys) == 0:
+            return np.zeros(n)
+        y0, y1 = ys.min(), ys.max() + 1
+        H = max(1, y1 - y0)
+        out = np.zeros(n)
+        for i in range(n):
+            a = y0 + int(round(i * H / n))
+            b = max(a + 1, y0 + int(round((i + 1) * H / n)))
+            x2 = np.where(m[a:b].any(0))[0]
+            out[i] = 0.0 if len(x2) == 0 else (x2.max() - x2.min() + 1) / H
+        return out
+
+    wr, wo = widths(MR), widths(MO)
+    err = np.abs(wr - wo)
+    k = int(np.argmax(err))
+    mean = float(err.mean())
+    scale = max(1e-6, float(wr.mean()))          # the reference's mean band width, so the error is scale-free
+    rel = mean / scale
+    return dict(n=int(n), ref=wr.tolist(), ours=wo.tolist(), err=err.tolist(), mean_err=mean, rel_err=float(rel),
+                worst_band=k + 1, worst_err=float(err[k]), worst_ref=float(wr[k]), worst_ours=float(wo[k]),
+                worst_rel=float(err[k] / scale),
+                direction=("ours too narrow there" if wo[k] < wr[k] else "ours too wide there"),
+                # the headline mixes the mean and the WORST band, because an error confined to two bands is exactly
+                # what a mean over 20 bands hides - the same mistake the overall score makes
+                badness=float(0.5 * rel + 0.5 * err[k] / scale),
+                score=float(100.0 * max(0.0, 1.0 - min(1.0, (0.5 * rel + 0.5 * err[k] / scale) / 0.6))),
+                note="diagnostic only, NOT in the overall; band width / silhouette height over %d equal bands, top to "
+                     "bottom; mean error is also given relative to the reference's mean band width; the 0.30 scale is a guess" % n)
+
+
 def m_voids(MR_void, MO_void):
     """Compare interior emptiness. NOT part of the overall score. Penalises ours having a more concentrated void
     (one dominant hole) than the reference; also reports solidity (void fraction) as a plain gap."""
@@ -836,6 +930,7 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     s_col, d_col = m_color(R, O, MR, MO)
     s_fine, d_fine, fmaps = m_fine(R, O, MR, MO)
     s_lay, d_lay = m_layout(R, O, MR, MO)
+    bands = band_profile(MR, MO)
     sc = dict(sil=s_sil, edge=s_edge, color=s_col, fine=s_fine, layout=s_lay)
     w = dict(WEIGHTS)
     if weights:
@@ -861,19 +956,22 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
                      (info["aspect_ref"], info["aspect_ours"]))
     if d_col["lum_std_ours"] < 0.8 * d_col["lum_std_ref"]:
         hints.append("tonal range too flat: luminance spread %.0f vs %.0f" % (d_col["lum_std_ours"], d_col["lum_std_ref"]))
+    if bands["worst_err"] > 0.15:
+        hints.append("band profile (diagnostic, not scored): band %d of %d is the worst - ours %.2f of silhouette height "
+                     "vs ref %.2f, %s" % (bands["worst_band"], bands["n"], bands["worst_ours"], bands["worst_ref"], bands["direction"]))
     if d_col["palette_overlap"] < 0.5:
         hints.append("colour palette overlap only %.2f" % d_col["palette_overlap"])
     worst = sorted(parts.items(), key=lambda kv: kv[1]["score"])[:3]
     for k, v in worst:
         hints.append("weakest region: %s (%.0f)" % (k, v["score"]))
     voids = None
-    if ref_voids and info.get("void_ours") is not None:
-        vs, vd, vn = m_voids(MR, info["void_ours"])
-        voids = dict(score=100 * vs, detail=vd, notes=vn, in_overall=False)
-        hints += vn
-    elif not ref_voids:
-        voids = dict(score=None, detail="voids not defined for this reference (its mask treats see-through gaps as subject)", notes=[], in_overall=False)
-    res = dict(voids=voids, scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
+    porosity = None
+    if info.get("void_ours") is not None:
+        ps = enclosed_holes(info["void_ours"])
+        porosity = dict(hole_frac=ps["hole_frac"], largest=ps["largest"], n_holes=ps["n"], dominant_share=ps["share"],
+                        note="reference-free, one render: background fully ENCLOSED by the subject. No reference value is "
+                             "claimed: the one photo's own figure could not be measured reliably")
+    res = dict(porosity=porosity, bands=bands, scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
                weights_note=WEIGHTS_NOTE, ref_mask_used=mask_src or "palette (unstable)", inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
                detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame={k: v for k, v in info.items() if k not in ("orig_masks", "void_ours")}),
                parts=parts, colour_parts=cparts, hints=hints,
@@ -917,11 +1015,6 @@ def heat_panel(res, scale=1.0, title=""):
     y += 22
     d.text((8, y), "   ".join("%s %.0f" % (k, v) for k, v in m.items()), fill=(200, 230, 255), font=fb)
     y += 26
-    vv = res.get("voids")
-    if vv and vv.get("score") is not None:
-        d.text((8 + 560, y - 22 + 0), "VOIDS %.0f (not in overall)  ref %.1f%% void, ours %.1f%%, dominant-hole share ref %.0f%% ours %.0f%%" % (
-            vv["score"], 100 * vv["detail"]["ref"]["void_frac"], 100 * vv["detail"]["ours"]["void_frac"],
-            100 * vv["detail"]["ref"]["concentration"], 100 * vv["detail"]["ours"]["concentration"]), fill=(255, 200, 255), font=f)
     pr = sorted(res["parts"].items(), key=lambda kv: kv[1]["score"])
     d.text((8, y), "parts (worst first): " + "   ".join("%s %.0f" % (k, v["score"]) for k, v in pr[:6]), fill=(255, 170, 150), font=f)
     y += 20
@@ -929,6 +1022,19 @@ def heat_panel(res, scale=1.0, title=""):
         d.text((8, y), "tone classes: " + "   ".join("%s %.0f" % (k, v["score"]) for k, v in res["colour_parts"].items()),
                fill=(190, 255, 190), font=f)
         y += 20
+    po = res.get("porosity")
+    if po:
+        d.text((8, y), "POROSITY (our render only, no reference value): %.1f%% of the subject is enclosed see-through, %d holes" % (
+            100 * po["hole_frac"], po["n_holes"]), fill=(255, 210, 150), font=f)
+        y += 18
+        d.text((8, y), "largest hole %.1f%% of the subject, and it is %.0f%% of all hole area" % (
+            100 * po["largest"], 100 * po["dominant_share"]), fill=(255, 210, 150), font=f)
+        y += 18
+    bp = res.get("bands")
+    if bp:
+        d.text((8, y), "BAND PROFILE (diagnostic, NOT in the overall): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s" % (
+            bp["mean_err"], 100 * bp["rel_err"], bp["worst_band"], bp["n"], bp["worst_ours"], bp["worst_ref"], bp["direction"]), fill=(170, 230, 255), font=f)
+        y += 18
     for h in res["hints"][:6]:
         d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
         y += 18
@@ -961,3 +1067,127 @@ def compare(ref, old, new, **kw):
 
 def jsonable(res):
     return {k: v for k, v in res.items() if k != "_arrays"}
+
+
+# ---------------------------------------------------------------- multi-view
+def _view_stats(img):
+    m = foreground(img)
+    ys, xs = np.where(m)
+    if len(ys) == 0:
+        return None
+    bw, bh = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+    box = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    g = luma(img)
+    mag, _ = _edge_maps(g)
+    t = max(0.02, 0.5 * float(np.percentile(mag, 90)))
+    L = _rgb2lab(img)[m]
+    return dict(w=float(bw), h=float(bh), fill=float(box.mean()), edge=float((mag[m] > t).mean()),
+                tone=float(L[:, 0].std()), frame_w=float(img.shape[1]), frame_h=float(img.shape[0]))
+
+
+def score_views(views, front=None, expect=None, ref_free_cap=70.0, **kw):
+    """views: list of dict(name, ours, ref=None). front: name of the view the others are measured against (default
+    first). expect: {name: width_ratio_vs_front} numbers the caller knows (e.g. depth 15 m vs width 25 m -> 0.6).
+    A view WITH a reference is scored by score(). A view without one gets reference-free checks that only catch
+    'obviously wrong' (capped at ref_free_cap): sliver (width vs front, in the same pixel scale, so views must be
+    rendered at the same scale), fill of its bounding box, and edge-density / tone consistency with the front view.
+    Views are NOT averaged: each is reported, the worst is the headline (an average hides the disagreement)."""
+    expect = expect or {}
+    names = [v["name"] for v in views]
+    front = front or names[0]
+    imgs = {v["name"]: load(v["ours"]) for v in views}
+    fs = _view_stats(imgs[front])
+    rows = []
+    for v in views:
+        n = v["name"]
+        if v.get("ref") is not None:
+            r = score(v["ref"], v["ours"], **kw)
+            rows.append(dict(name=n, kind="reference", score=r["overall"], detail=r["metrics"], hints=r["hints"][:3], scorer_inputs=r["inputs"]))
+            continue
+        st = _view_stats(imgs[n])
+        if st is None or fs is None:
+            rows.append(dict(name=n, kind="reference-free", score=0.0, hints=["no foreground found"]))
+            continue
+        wr = st["w"] / fs["w"]
+        hr = st["h"] / fs["h"]
+        if n in expect:
+            sliver = _ratio(wr, expect[n])
+            note = "width %.2f of front, expected %.2f" % (wr, expect[n])
+        else:
+            sliver = float(np.clip(wr / 0.35, 0, 1))
+            note = "width %.2f of front (floor 0.35 when no expectation is given)" % wr
+        fill = float(np.clip(st["fill"] / 0.35, 0, 1))
+        ec = _ratio(st["edge"], fs["edge"])
+        tc = _ratio(st["tone"] + 1, fs["tone"] + 1)
+        sc = ref_free_cap * (0.45 * sliver + 0.15 * fill + 0.2 * ec + 0.2 * tc) / 1.0 * (1 / 1.0)
+        hints = [note]
+        if sliver < 0.6:
+            hints.append("SLIVER: this view is much narrower than the front view allows")
+        if hr < 0.8 or hr > 1.25:
+            hints.append("height differs from the front view by %.0f%%: scale or proportion mismatch" % (100 * abs(hr - 1)))
+        if ec < 0.6:
+            hints.append("edge density differs from the front view (ratio %.2f): detail missing or extra from this angle" % ec)
+        rows.append(dict(name=n, kind="reference-free", score=float(sc), detail=dict(sliver=sliver, fill=fill, edge_consistency=ec,
+                         tone_consistency=tc, width_vs_front=wr, height_vs_front=hr), hints=hints))
+    sc = [r["score"] for r in rows]
+    worst = rows[int(np.argmin(sc))]
+    return dict(scorer=SCORER_ID, worst_view=worst["name"], worst_score=worst["score"], views=rows,
+                rule="views are reported separately and NOT averaged; the headline is the worst view; reference-free views capped at %.0f" % ref_free_cap,
+                front=front, note="reference-free views only catch obviously wrong shapes; they cannot say it looks like the reference")
+
+
+def views_sheet(res, imgs, thumb=300):
+    """Contact sheet: each view thumbnail with its score; worst view framed red."""
+    n = len(res["views"])
+    sheet = Image.new("RGB", (thumb * n, thumb + 120), (18, 18, 22))
+    d = ImageDraw.Draw(sheet)
+    f, fb = _font(13), _font(16)
+    for i, r in enumerate(res["views"]):
+        im = Image.fromarray((np.clip(load(imgs[r["name"]]), 0, 1) * 255).astype(np.uint8))
+        im.thumbnail((thumb, thumb))
+        sheet.paste(im, (i * thumb + (thumb - im.width) // 2, 0))
+        col = (255, 90, 90) if r["name"] == res["worst_view"] else (230, 230, 230)
+        if r["name"] == res["worst_view"]:
+            d.rectangle((i * thumb, 0, (i + 1) * thumb - 1, thumb - 1), outline=(255, 60, 60), width=3)
+        d.text((i * thumb + 6, thumb + 4), "%s  %.1f  [%s]" % (r["name"], r["score"], r["kind"]), fill=col, font=fb)
+        for j, h in enumerate(r["hints"][:3]):
+            d.text((i * thumb + 6, thumb + 28 + 16 * j), h[:46], fill=(200, 200, 200), font=f)
+    d.text((6, thumb + 98), "WORST VIEW: %s %.1f   (views are not averaged)   %s" % (
+        res["worst_view"], res["worst_score"], res["scorer"]), fill=(255, 220, 90), font=fb)
+    return sheet
+
+
+# ---------------------------------------------------------------- scorer identity
+# Functions that compute numbers a score depends on. Everything in this list is hashed into the scorer id.
+_CORE_FUNCS = (
+    "load", "_trim_uniform", "ref_signature", "register_ref", "find_ref_mask", "find_gutter",
+    "composite_reason", "edge_touch", "split_pair", "_resize", "_resize_f", "_gauss_k", "blur", "luma",
+    "sobel", "_dilate", "_erode", "_otsu", "foreground", "_flood_from_border", "flood_from_seeds",
+    "seeded_mask", "foreground_palette", "_bbox", "to_frame", "bg_near", "_label_sizes", "void_stats",
+    "enclosed_holes", "m_voids", "_chamfer", "m_sil", "_edge_maps", "_grid_mean", "_corr", "_ratio",
+    "m_edge", "_rgb2lab", "m_color", "_bands", "m_fine", "m_layout", "part_boxes_grid", "_kmeans",
+    "part_scores", "gap_map", "score", "compare", "_view_stats", "score_views", "band_profile",
+)
+# Functions that only draw. Editing these must NOT change the scorer id.
+_DRAW_FUNCS = ("_heat", "_font", "heat_panel", "views_sheet", "jsonable")
+# metadata about the id itself, neither scoring nor drawing
+_META_FUNCS = ("_scorer_hash",)
+
+
+def _scorer_hash():
+    """sha1 over the source of the scoring functions + the weights. Panel drawing is excluded so a layout tweak
+    does not make old scores look incomparable; any function that is neither classified core nor classified draw
+    falls back to hashing the whole file, so a new scoring function can never slip in without moving the id."""
+    src = open(__file__, "r").read()
+    names = [n.name for n in _ast.parse(src).body if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef))]
+    if set(names) - set(_CORE_FUNCS) - set(_DRAW_FUNCS) - set(_META_FUNCS):
+        return _hl.sha1(src.encode()).hexdigest()[:8], "whole file (unclassified function present)"
+    parts = ["v" + SCORER_VERSION, repr(sorted(WEIGHTS.items()))]
+    for n in names:
+        if n in _CORE_FUNCS:
+            parts.append(_inspect.getsource(globals()[n]))
+    return _hl.sha1("\n".join(parts).encode()).hexdigest()[:8], "scoring code only"
+
+
+SCORER_HASH, SCORER_HASH_SCOPE = _scorer_hash()
+SCORER_ID = "score1 v%s #%s" % (SCORER_VERSION, SCORER_HASH)

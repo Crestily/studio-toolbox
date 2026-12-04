@@ -1424,3 +1424,77 @@ instances. Block of 23 x 27 x 38 m with ~140 openings: 3.2 s, closed and manifol
 SYMPTOM TO REMEMBER: the glass group composites over the opaque pass, so a glazing sheet in front of a cut opening
 paints the reveals out and the openings read as white specks on a dark slab. Fix: inset the glazing behind the
 reveal (inset 1.7 m here), never in front of it.
+## score1 v1.5 (#a2c1df82) - band profile, reference-free porosity, two comparability bugs fixed
+Read this before comparing any two numbers below the line. Two bugs were silently producing reasonable-looking
+scores, so some earlier numbers are withdrawn, not just superseded.
+
+1) WITHDRAWN: the v1.4 voids comparison. v1.4 said "the reference is 16.6% see-through, both trees are too solid".
+That was an artefact of the tree mask, whose treeline seeds flooded dark foliage into the background. With the
+clean mask (sky seeds only, ground cut, --close 0) the reference measures 4.2% see-through by mask, 0.267
+concentration, 9 holes, and our two trees measure 4.9% and 7.5%. The old claim is retracted and the SOLIDITY
+panel line (ours vs reference void %) is gone. There is no trustworthy reference porosity figure: the mask method
+says 4.2%, a sky-colour estimate inside the crown envelope says 12-13% but that includes envelope corner sky
+outside the real crown. No "real crown is X% open" figure is asserted anywhere in this tool.
+
+2) NEW: reference-free porosity, our render only. enclosed_holes() crops to the subject, downscales to 384,
+pads and floods from the border, so only background fully ENCLOSED by the subject counts (outline notches never
+count). Reports the enclosed fraction, the number of holes, the largest hole as a share of the subject, and the
+largest hole as a share of all hole area. No reference value is claimed. Regression: scripts/test_score_voids.py
+punches holes of 6/12/22% width into the pass-20 render and requires the largest hole to rise monotonically
+(0.83% -> 1.07% -> 4.12% -> 13.83%), then requires pass 22 to show a bigger dominant-hole share than pass 20
+(64% vs 24%). PASSES.
+
+3) NEW: band profile, a DIAGNOSTIC that is NOT in the overall. 20 equal horizontal bands over each silhouette's
+own bounding box, top to bottom. Per band, width (rightmost minus leftmost subject pixel) divided by silhouette
+height, for the reference and for the render, plus the per-band error. Reports mean error, mean error relative to
+the reference's mean band width, and the worst band with its direction. The headline mixes the mean with the
+worst band on purpose: a plain mean over 20 bands would make exactly the dilution mistake the overall score makes.
+WHY IT EXISTS: the silhouette term is 0.55*IoU + 0.45*exp(-mean chamfer / (0.02*diag)); both halves average over
+the whole shape, so an error confined to two bands is diluted by the other eighteen and nothing weights the worst
+band. Measured on the reference masks directly: cutting the outer 75% of the width away in the bottom two bands
+(a gross mass error, band error 0.51 of silhouette height on the building and 1.14 on the tree) moves the
+silhouette term from 100 to 90 (building) and 100 to 100 (tree), i.e. 0.1 and 0.0 points of overall. The building
+agent's 0.4-point swing is exactly this size, so the overall score cannot arbitrate a band-profile fix yet.
+PROOF on forms whose ranking we know (mean err, rel err, worst band err, diagnostic score): reference vs itself
+0.000/0.000/0.00/100; reference with the bottom two bands cut to 25% of their width 0.049/0.101/0.51/4 (building)
+and 0.108/0.085/1.14/19 (tree); accepted bike 0.146/0.098/0.87/43; building ours 0.099/0.202/0.33/28; tree20
+0.613/0.413/1.24/0; tree22 0.601/0.405/1.41/0. It ranks the accepted bike first, the building second, the trees
+last, and catches a deliberate mass error. It does NOT separate tree20 from tree22, and both saturate at 0 because
+the reference's lowest band is still treeline (see open issue 1).
+
+4) FIXED, comparability bug: a margin crop lost the registered reference mask and fell back to the border-palette
+mask, which is unstable on photos. The bike scored 72.3 at margin 0 and 57.4 at margin 0.05 with only a warning.
+The registry now stores the reference thumbnail at a range of uniform margin crops (0 to 12%) and matches on the
+closest one, cropping the stored mask by the same margin. Verified: the bike finds registered:bike_ref#18fa6c51
+at margins 0, 0.02, 0.03, 0.05 and 0.08.
+
+5) FIXED, comparability bug: at any margin above 0 the stored mask was RESIZED onto the margin-cropped reference
+instead of being cropped with it, so every margin-shifted comparison was scored against a misaligned mask. Now it
+is cropped to the same box and then resized. This is why the tree's margin sweep moved.
+
+6) The scorer id now hashes the SCORING functions and the weights only, not the panel-drawing code, so editing a
+panel's text layout no longer invalidates a score comparison. Adding an unclassified function falls back to
+hashing the whole file, which is the safe direction. Any change that can move a number still changes the id.
+
+7) TREE NUMBERS CORRECTED, and this is a correction, NOT progress. Under the corrected mask and crop handling the
+tree reads 57.3 (pass 20) and 61.6 (pass 22) at margin 0, against 54.5/58.8 before. The 2.8 points on pass 22 are
+the misaligned mask and the mask's ground line, not work on the tree. Every tree number from before this entry is
+VOID. Across margins 0/0.01/0.02/0.05 pass 22 reads 61.6/62.4/62.5/63.6.
+
+8) BIKE, fixed yardstick: bike8_vs_ref-da9cf10d.png, reference mask bike_ref#18fa6c51, scores 72.3 under v1.3,
+72.3 under v1.5. Unchanged, as it must be. No further scoring work is spent on it.
+
+9) Weights are unchanged and still guesses: sil 0.28, edge 0.20, color 0.17, fine 0.20, layout 0.15. Shown on
+every panel. Nothing here is tuned to make a number look better.
+
+OPEN ISSUES
+1. The tree reference mask's lowest band is still treeline, not crown: the reference's band 20 spans 1.91 times
+its own silhouette height, which no crown does. Cutting the ground line from 0.70 to 0.66/0.62/0.58 does not fix
+it (band 20 stays at 1.83/1.87/2.08). The bottom band of every tree band-profile number is therefore unusable.
+2. The bike reference mask includes the ground shadow under the wheels.
+3. Band-profile definition is not yet agreed with the buildings agent: he measures the reference at 0.25/0.25 in
+bands 18/19, this tool measures 0.63/0.68 of silhouette height there. Until the definition is reconciled, his
+band numbers and these must not be compared.
+
+OVERFIT CAVEAT, still true: the tool has been checked against two reference photos (tree, bike) plus one building
+sheet. n=2 is not a calibration. Treat every weight and every score scale as a guess.

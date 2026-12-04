@@ -39,7 +39,9 @@ def main():
         sinfo = {}
         ref, ours = split_pair(a.pair, a.split, a.gutter, a.trim, a.margin, [float(x) for x in a.cuts.split(",")] if a.cuts else None, sinfo)
         inputs = dict(file=a.pair, **sinfo)
-        print("split:", sinfo["how"], "| ref box", sinfo["ref_box"], "ours box", sinfo["ours_box"])
+        # --json must print ONE json object on stdout, so the split diagnostic goes to stderr in that mode
+        print("split:", sinfo["how"], "| ref box", sinfo["ref_box"], "ours box", sinfo["ours_box"],
+              file=(sys.stderr if a.json else sys.stdout))
     elif a.ref and a.ours:
         if os.path.abspath(a.ref) == os.path.abspath(a.ours):
             sys.exit("REFUSED: --ref and --ours are the same file. Pass the reference photo and the raw render.")
@@ -100,7 +102,12 @@ def main():
         print("  part %-14s %5.1f  iou %.2f edge %.2f fine %.2f col %.2f" % (k, v["score"], v["iou"], v["edge_ratio"], v["fine_ratio"], v["colour"]))
     for k, v in res["colour_parts"].items():
         print("  tone %-14s %5.1f  iou %.2f area %.2f fine %.2f" % (k, v["score"], v["iou"], v["area_ratio"], v["fine_ratio"]))
-    for w_ in res["warnings"]:
+    if res.get("bands"):
+        b = res["bands"]
+        print("  BAND PROFILE (diagnostic, not in the overall): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s"
+              % (b["mean_err"], 100 * b["rel_err"], b["worst_band"], b["n"], b["worst_ours"], b["worst_ref"], b["direction"]))
+        print("  per-band error:", " ".join("%.2f" % e for e in b["err"]))
+    for w_ in res["warnings"][:3]:
         print("  WARNING:", w_)
     for h in res["hints"]:
         print("  -", h)
