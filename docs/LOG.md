@@ -1885,3 +1885,16 @@ Colour: per-face colour works with existing tools (skin(side) returns each face 
 Spadix: easy. sweep_field with round caps and a section function, 5 lines. sweep() (mesh) has flat caps, so the club needed sweep_field+fuse; a finding about core41.sweep, not a calla need.
 Hand-tuned that a tool should derive: wrap(u) and width(u) tables (flare shape), curl, pitch (= 1.15 x thickness x wrap/2pi would let it derive from thickness), spadix start height (chosen by eye so it clears: the tube is too narrow below u~0.4; clearance check says spadix surface 0.022 from the sheet, 0.006 needed).
 Wrong, not fixed: tip is a short stub, not the long curled acumen; sheet outline is an even leaf shape (real spathe front lip is lower than the back); the rim has no wave to speak of; the seam below the stem is a hard ring where the stem tube meets the sheet; the base-of-funnel crease reads as a V because the tube is thin there. Render has two lights and flat grey background; ambient sky=ground grey. No background or ground carried the picture.
+
+## sampler experiment: dots are upstream point arrangement, not the disc primitive (render agent)
+Minimal cases (own files scenes/shade1_test_tube.py, scenes/shade1_test_wall.py), renderer stock
+(densify OFF), opaque group only so the buildings transparent-group bug is not confounding:
+raw mesh vertices -> tube = two dot clusters, wall = white dot field (renders_shade1/
+tube_rawstock_v7_bad09b48.png, wall_rawstock_v7_d6851d7a.png). Same meshes resampled with
+sample1.sample_mesh_blue at density matched to the splat disc radius (+15% slope deficit):
+both render solid, openings clean (tube_blue_v7_b661c0d8.png, wall_blue_v7_012bcc5e.png).
+Renderer-side edge densification alone fixes the tube (edges carry the missing surface) but
+leaves the wall a hollow wireframe (wall_raw_v7_16ee6f04.png) - it cannot invent interior
+samples. Answer: the failure is upstream in point arrangement; blue-noise area sampling at
+disc-matched density resolves both cases with no renderer change. mesh_scene.py gained
+BLUE=name[,..] (+BLUE_DENS or scene BLUE_DENSITY dict) routing a group through sample_mesh_blue.
