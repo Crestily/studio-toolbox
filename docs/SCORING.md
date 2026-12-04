@@ -65,7 +65,9 @@ Not valid, at all:
   before splitting. For separate files quote the frame sweep instead.
 - Averaging views. Multi-view reports each view separately and the headline is the worst view.
 - A render against a number quoted for a different camera.
-- Any number whose run printed a COMPOSITE warning. Fix the cut and score again.
+- Any number whose run printed a COMPOSITE warning, until the cut is checked. A real seam sits on the cut
+  boundary; a plain background strip inside a panel can trip the same warning falsely (the building 3-view sheet
+  does, at columns 663 to 843, which is empty background). Check the columns before throwing the number away.
 
 ## How to get a number
 
