@@ -43,7 +43,7 @@ for name, (v, f) in meshes.items():
     if len(v) == 0:
         continue
     m = _MAT[tree5.MATERIALS_OF.get(name, 'bark')]
-    p = dict(verts=np.asarray(v, float), normals=mesh_normals(v, f),
+    p = dict(verts=np.asarray(v, float), normals=mesh_normals(v, f), faces=np.asarray(f),
              colors=tree5.COLORS.get(name, tree5.DEFAULT_COLOR),
              rough=m['rough'], metal=m['metal'],
              spacing=tree5.SPACING.get(name, 0.005))

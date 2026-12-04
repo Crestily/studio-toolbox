@@ -21,7 +21,7 @@ for name, (v, f) in rb.MESHES.items():
     if len(v) == 0:
         continue
     m = _MAT[rb.MATERIALS_OF.get(name, 'carbon')]
-    PARTS.append(dict(verts=np.asarray(v, float), normals=mesh_normals(v, f),
+    PARTS.append(dict(verts=np.asarray(v, float), normals=mesh_normals(v, f), faces=np.asarray(f),
                       colors=rb.COLORS.get(name, rb.DEFAULT_COLOR),
                       rough=m['rough'], metal=m['metal'],
                       spacing=rb.SPACING.get(name, 0.0016)))

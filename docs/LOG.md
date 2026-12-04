@@ -1616,3 +1616,19 @@ renderer bug, reported separately).
 adv1.windows takes wall=: the block is built as a shell of that thickness, the cut depth is set to the thickness, and the glass plane sits just inside, so the same call works on a 9x6x16 m block and a 24x20x38 m one. The previous version had an unstated precondition - the cut depth (2.6 m) had to be smaller than the block's thickness - and applying it to thinner blocks turned them into sieves (bright speckle storm). Geometry check: the thin block closed with zero open edges, the deep one with three.
 
 Process: ten shell blocks plus ten cutter passes plus a full-size render exceeded a 110 s render timeout twice with nothing written. Build the mesh once, cache it, render from the cache, and verify at about 400 px before full frame.
+
+## 13:25 Dec 4 - shade1 v6: edge densification (dot-chain twig fix) (render agent)
+- Diagnosis of the dot-chain twigs: it was point sampling, not an aliasing threshold. Twig tubes
+  keep vertices only at their two ring ends (10 verts per twig), several screen pixels apart, and
+  the splat footprint there is ~1px, so consecutive samples left gaps. The line that does it is
+  the radius rule in splat_cam: rv = max(1, ceil(sp*0.9/(z*sc/Hf))) - correct per point, but the
+  points themselves are too sparse along the tube axis.
+- Fix: render_parts edge densification. A part may carry faces; edges longer than ~1.2
+  supersampled pixels on screen are subdivided with linear interpolation of position, normal,
+  colour, rough, metal, emissive, opacity, spacing (95th-percentile sample precheck skips dense
+  meshes, chunked loop bounds temporaries). A thin twig then covers as a continuous ~1px line at
+  full shading instead of dots or nothing. All three adapters (tree, building, bike) pass faces.
+  No coverage dimming: the line reads at the material's true brightness, slightly wider than the
+  geometric truth, which is the standard widen-to-a-pixel answer.
+- Proof: shade1_tree_cmp.png refreshed; before/after 1:1 crops sent to main (twig tips and crown
+  rim now continuous). Bonus: bike spokes and building fins get the same fix through their faces.

@@ -438,6 +438,54 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
     return np.where(fgm[..., None], tonemap(out, exposure, gamma), np.clip(out, 0, 1))
 
 
+def _densify(v, attrs, faces, cam, W, H, ss):
+    """Subdivide triangle edges whose screen length exceeds ~1.2 supersampled pixels, so thin
+    geometry covers as a continuous line instead of a chain of dots (a twig tube keeps vertices
+    only at its two ring ends, several screen pixels apart, and a ~1px splat footprint leaves
+    gaps between them). attrs: per-vertex arrays interpolated the same way; the caller
+    renormalizes normals. Sampled precheck skips dense meshes cheaply."""
+    f = np.asarray(faces)
+    if len(f) == 0 or len(v) == 0:
+        return (v,) + tuple(attrs)
+    from core12 import _cam
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Hf = H * ss
+    vv = v.astype(np.float64) - pos
+    zc = vv @ fw
+    px = (vv @ rt) / np.maximum(zc, 1e-9) / sc * Hf
+    py = (vv @ up) / np.maximum(zc, 1e-9) / sc * Hf
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]).astype(np.int64)
+    samp = e[np.linspace(0, len(e) - 1, min(len(e), 100000)).astype(np.int64)]
+    dl = np.hypot(px[samp[:, 0]] - px[samp[:, 1]], py[samp[:, 0]] - py[samp[:, 1]])
+    if np.percentile(dl, 95) <= 1.4:
+        return (v,) + tuple(attrs)
+    keep_e, keep_ns = [], []
+    for s0 in range(0, len(e), 2_000_000):
+        ee = e[s0:s0 + 2_000_000]
+        vis = (zc[ee[:, 0]] > 0.1) & (zc[ee[:, 1]] > 0.1)
+        ee = ee[vis]
+        d = np.hypot(px[ee[:, 0]] - px[ee[:, 1]], py[ee[:, 0]] - py[ee[:, 1]])
+        ns = np.ceil(d / 1.2).astype(np.int64)
+        m = ns > 1
+        keep_e.append(ee[m]); keep_ns.append(ns[m])
+    if not any(len(x) for x in keep_e):
+        return (v,) + tuple(attrs)
+    e2 = np.concatenate(keep_e); ns = np.concatenate(keep_ns)
+    counts = ns - 1
+    ei = np.repeat(np.arange(len(ns)), counts)
+    k = np.arange(int(counts.sum())) - (np.cumsum(counts) - counts)[ei]
+    t1 = (k + 1) / ns[ei]
+    a, b = e2[ei, 0], e2[ei, 1]
+    out = [np.concatenate([v, v[a] * (1 - t1)[:, None] + v[b] * t1[:, None]])]
+    for arr in attrs:
+        if arr.ndim == 1:
+            newa = arr[a] * (1 - t1) + arr[b] * t1
+        else:
+            newa = arr[a] * (1 - t1)[:, None] + arr[b] * t1[:, None]
+        out.append(np.concatenate([arr, newa]))
+    return tuple(out)
+
+
 def render_parts(parts, cam, W, H, **kw):
     """parts: list of dicts with verts, normals, colors (n,3 or (3,)), and optional rough, metal,
     emissive, opacity, spacing (scalars or per-vertex). Per-instance attributes: a part may carry
@@ -447,19 +495,25 @@ def render_parts(parts, cam, W, H, **kw):
     V, Nv, C, R, M, E, O, S = [], [], [], [], [], [], [], []
     for p in parts:
         v = np.asarray(p['verts'], float); nn = len(v)
-        V.append(v); Nv.append(np.asarray(p['normals'], float))
+        nv = np.asarray(p['normals'], float)
         iid = p.get('iid')
         if iid is not None and p.get('icolors') is not None:
-            C.append(np.asarray(p['icolors'], float)[np.asarray(iid)])
+            c = np.asarray(p['icolors'], float)[np.asarray(iid)]
         else:
-            C.append(_per(p.get('colors', (0.7, 0.7, 0.7)), nn, 3))
-        R.append(_per(p.get('rough', 0.55), nn)); M.append(_per(p.get('metal', 0.0), nn))
+            c = _per(p.get('colors', (0.7, 0.7, 0.7)), nn, 3)
+        r = _per(p.get('rough', 0.55), nn); m_ = _per(p.get('metal', 0.0), nn)
         if iid is not None and p.get('iemissive') is not None:
-            E.append(np.asarray(p['iemissive'], float)[np.asarray(iid)])
+            e_ = np.asarray(p['iemissive'], float)[np.asarray(iid)]
         else:
-            E.append(_per(p.get('emissive', 0.0), nn, 3))
-        O.append(_per(p.get('opacity', 1.0), nn))
-        S.append(_per(p.get('spacing', kw.get('spacing', 0.005)), nn))
+            e_ = _per(p.get('emissive', 0.0), nn, 3)
+        o = _per(p.get('opacity', 1.0), nn)
+        s = _per(p.get('spacing', kw.get('spacing', 0.005)), nn)
+        if p.get('faces') is not None and len(v):
+            v, nv, c, r, m_, e_, o, s = _densify(v, [nv, c, r, m_, e_, o, s],
+                                                 p['faces'], cam, W, H, kw.get('ss', 2))
+            nv /= np.maximum(np.linalg.norm(nv, axis=1, keepdims=True), 1e-9)
+        V.append(v); Nv.append(nv); C.append(c); R.append(r); M.append(m_); E.append(e_)
+        O.append(o); S.append(s)
     kw.pop('spacing', None)
     return render(np.concatenate(V), np.concatenate(Nv), np.concatenate(C), cam, W, H,
                   spacing=np.concatenate(S), rough=np.concatenate(R), metal=np.concatenate(M),
