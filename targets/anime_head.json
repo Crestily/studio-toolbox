@@ -97,22 +97,25 @@
       "mirror": true
     },
     {
-      "note": "eye socket: recess under the brow, both sides",
-      "kind": "cut",
+      "note": "eye opening: an almond hole, tall arc above, shallow below, both sides",
+      "kind": "almond",
       "at": [
-        -0.092,
-        0.05,
+        -0.094,
+        0.052,
         0.13
       ],
       "size": [
         0.034,
-        0.026
+        0.027
       ],
       "axis": "x",
-      "amount": 0.012,
+      "amount": 0.011,
+      "up": 1.12,
+      "dn": 0.5,
       "power": 2.0,
-      "rim": 0.006,
+      "rim": 0.005,
       "rim_h": 0.001,
+      "tilt": -5,
       "mirror": true
     },
     {
@@ -186,11 +189,11 @@
     }
   ],
   "eyes": {
-    "x": -0.087,
+    "x": -0.083,
     "y": 0.052,
     "z": 0.13,
     "radii": [
-      0.006,
+      0.009,
       0.03,
       0.021
     ]

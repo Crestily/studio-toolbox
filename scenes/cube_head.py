@@ -40,8 +40,11 @@ BBOX = ((-0.30, -0.30, -0.02), (0.30, 0.30, 0.34))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.20, floor_gloss=0.12)
 scene_form = Scene(objs, lights_form, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 SPACING = {'form': 0.0016, 'hair': 0.0022, 'eye': 0.0010}
-COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.10, 0.10, 0.13)}
+COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
+COLOR_RULES = [{'object': 'eye', 'kind': 'rings', 'axis': [-1.0, 0.0, 0.0], 'split': 1,
+                'rings': [[0.95, [0.13, 0.12, 0.19]], [3.2, [0.96, 0.95, 0.97]]],
+                'spot': [0.42, 0.13, [1.0, 1.0, 1.0]]}]
 HZ = 0.135
 VIEWS = dict(N.VIEWS)
 VIEWS['front'] = dict(pos=(-1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)

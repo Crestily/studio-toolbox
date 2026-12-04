@@ -65,6 +65,37 @@
       ],
       "offset": -0.115,
       "bevel": 0.004
+    },
+    {
+      "note": "fringe lock: one hanging mass at the front edge, mirrored",
+      "kind": "ball",
+      "at": [
+        -0.11,
+        0.042,
+        0.196
+      ],
+      "size": [
+        0.013,
+        0.016,
+        0.03
+      ],
+      "amount": 0.012,
+      "mirror": true
+    },
+    {
+      "note": "fringe lock: one hanging mass at the centre of the front edge",
+      "kind": "ball",
+      "at": [
+        -0.112,
+        0.0,
+        0.2
+      ],
+      "size": [
+        0.014,
+        0.02,
+        0.026
+      ],
+      "amount": 0.012
     }
   ],
   "measure": []

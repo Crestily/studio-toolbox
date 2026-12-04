@@ -3,6 +3,7 @@
 import json
 import numpy as np
 from core11 import *
+from core8 import _axis_uv
 
 @tool('data')
 def form_target(path):
@@ -35,11 +36,39 @@ def brush_stack(d, P, ops):
             o = dict(op); at = list(o.get('at', (0, 0, 0))); at[1] *= sgn
             o['at'] = tuple(at)
             if o.get('mirror') and o.get('normal'): o['normal'] = (o['normal'][0], o['normal'][1] * sgn, o['normal'][2])
-            if o.get('kind') == 'plane':
+            if o.get('kind') == 'almond':
+                out = almond_opening(out, P, o.get('at', (0, 0, 0)), o.get('size', (0.02, 0.01)),
+                                     axis=o.get('axis', 'x'), depth=float(o.get('amount', 0.01)),
+                                     up=float(o.get('up', 1.0)), dn=float(o.get('dn', 0.55)),
+                                     power=float(o.get('power', 2.0)), rim=float(o.get('rim', 0.0)),
+                                     rim_h=float(o.get('rim_h', 0.0)), bevel=float(o.get('bevel', 0.002)),
+                                     tilt=float(o.get('tilt', 0.0)))
+            elif o.get('kind') == 'plane':
                 out = planar_cut(out, P, o.get('normal', (0, 0, 1)), float(o.get('offset', 0.0)),
                                  bevel=float(o.get('bevel', 0.003)), depth=o.get('depth'), side=float(o.get('side', 1.0)))
             else:
                 out = sculpt(out, P, [o])
+    return out
+
+def almond_opening(d, P, c, radii, axis='x', depth=0.012, up=1.0, dn=0.55, power=2.0,
+                   rim=0.0, rim_h=0.0, bevel=0.002, tilt=0.0):
+    """Hollow a surface through an almond-shaped opening: a tall arc above, a shallow arc below, the
+    two meeting at points. up/dn scale each half. One tool for an eye, a leaf, a mouth, a slot."""
+    u, v, w = _axis_uv(P, np.asarray(c, float), axis)
+    if tilt:
+        a = np.radians(tilt); ca, sa = np.cos(a), np.sin(a)
+        u, v = u * ca - v * sa, u * sa + v * ca
+    ru, rv = float(radii[0]), float(radii[1])
+    t = 0.35 * rv
+    blend = clamp(0.5 + 0.5 * v / t)
+    rvv = rv * (dn + (up - dn) * blend)
+    rho = (np.abs(u / ru) ** power + np.abs(v / rvv) ** power) ** (1.0 / power)
+    s = (rho - 1.0) * min(ru, rv)
+    slot = np.maximum(s, np.maximum(-(w + depth), w - 0.02))
+    out = smax_safe(d, -slot, bevel)
+    if rim_h:
+        band = np.exp(-((s - rim * 0.5) / max(rim * 0.5, 1e-6)) ** 2) * clamp(1.0 - np.abs(w) / 0.05)
+        out = out - rim_h * band
     return out
 
 def form_solid(P, target, knobs=None, block=None):
