@@ -67,51 +67,6 @@
   {
    "kind": "add",
    "at": [
-    -0.088,
-    -0.0,
-    0.058
-   ],
-   "size": [
-    0.026,
-    0.005
-   ],
-   "axis": "x",
-   "amount": 0.0035,
-   "note": "upper lip volume"
-  },
-  {
-   "kind": "add",
-   "at": [
-    -0.088,
-    -0.0,
-    0.044
-   ],
-   "size": [
-    0.024,
-    0.006
-   ],
-   "axis": "x",
-   "amount": 0.0045,
-   "note": "lower lip volume"
-  },
-  {
-   "kind": "cut",
-   "at": [
-    -0.088,
-    -0.0,
-    0.051
-   ],
-   "size": [
-    0.029,
-    0.0025
-   ],
-   "axis": "x",
-   "amount": 0.0035,
-   "note": "the mouth line between the lips"
-  },
-  {
-   "kind": "add",
-   "at": [
     -0.093,
     0.0,
     0.163
@@ -123,6 +78,143 @@
    "axis": "x",
    "amount": 0.004,
    "note": "brow ridge"
+  },
+  {
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.086,
+     -0.027,
+     0.0432
+    ],
+    [
+     -0.087,
+     -0.014,
+     0.0418
+    ],
+    [
+     -0.088,
+     0.0,
+     0.0414
+    ],
+    [
+     -0.087,
+     0.014,
+     0.0418
+    ],
+    [
+     -0.086,
+     0.027,
+     0.0432
+    ]
+   ],
+   "width": 0.0095,
+   "amount": 0.0065,
+   "note": "lower lip: a full roll"
+  },
+  {
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.086,
+     -0.027,
+     0.0585
+    ],
+    [
+     -0.087,
+     -0.014,
+     0.0602
+    ],
+    [
+     -0.088,
+     0.0,
+     0.0592
+    ],
+    [
+     -0.087,
+     0.014,
+     0.0602
+    ],
+    [
+     -0.086,
+     0.027,
+     0.0585
+    ]
+   ],
+   "width": 0.0075,
+   "amount": 0.005,
+   "note": "upper lip: ridge with a cupid's bow dip at the centre"
+  },
+  {
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.086,
+     -0.0303,
+     0.0496
+    ],
+    [
+     -0.087,
+     -0.016,
+     0.0518
+    ],
+    [
+     -0.088,
+     0.0,
+     0.0522
+    ],
+    [
+     -0.087,
+     0.016,
+     0.0518
+    ],
+    [
+     -0.086,
+     0.0303,
+     0.0496
+    ]
+   ],
+   "width": 0.0045,
+   "amount": 0.0065,
+   "note": "the mouth line: a real crease in the form"
+  },
+  {
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.09,
+     0.0,
+     0.07
+    ],
+    [
+     -0.09,
+     0.0,
+     0.062
+    ]
+   ],
+   "width": 0.0035,
+   "amount": 0.0022,
+   "note": "philtrum"
+  },
+  {
+   "kind": "cut",
+   "at": [
+    -0.088,
+    0.0303,
+    0.0496
+   ],
+   "size": [
+    0.008,
+    0.006
+   ],
+   "axis": "x",
+   "amount": 0.0,
+   "mirror": true,
+   "note": "mouth corners recessed"
   }
  ]
 }

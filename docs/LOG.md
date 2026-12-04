@@ -702,3 +702,8 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   add 4 mm. Measured off the mesh: lower lip plane -92.5 mm, brow plane -95.3 mm, bridge -102.1 mm, so
   the brow sits behind the bridge as it should. In the render the lips barely read: the mouth area is a
   flat plate and the painted line still carries the mouth.
+- Mouth, tried both ways at close range. A crease in the form plus the paint: the paint is what makes the
+  mouth read, and the crease is ragged at the edges because the groove is 4.5 mm wide against a 1.2 mm
+  extraction. The crease alone with the paint off: the mouth almost disappears, so the paint carries it.
+  Kept the paint. The white slivers at both corners are the groove breaking through the wall at the ends
+  of the mouth, not the corner cut (setting that to zero did not remove them); the groove needs a floor.
