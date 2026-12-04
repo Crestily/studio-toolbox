@@ -703,11 +703,27 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
     keys = np.sort(q[F], axis=1)
     _, inv, cnt = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
     dup_groups = np.nonzero(cnt > 1)[0]
-    n_dup_faces = int(cnt[dup_groups].sum()) if len(dup_groups) else 0
-    dup_at = None
-    if len(dup_groups):
-        i = int(np.nonzero(inv == dup_groups[0])[0][0])
-        dup_at = C[i].tolist()
+    # THE HASH ONLY NOMINATES. A collision is not a duplicate: with a tolerance of 2 per cent of the MEDIAN edge, any mesh
+    # with a wide range of edge sizes puts distinct slivers in the same cell (the boolean agent measured 14 false duplicates
+    # on a clean union). Each nominated group is confirmed against the faces' OWN shortest edge.
+    dup_faces = []
+    for g in dup_groups:
+        idx = np.nonzero(inv == g)[0]
+        if len(idx) < 2:
+            continue
+        tri_g = tri[idx]
+        own = np.linalg.norm(np.stack([tri_g[:, 1] - tri_g[:, 0], tri_g[:, 2] - tri_g[:, 1],
+                                       tri_g[:, 0] - tri_g[:, 2]], 1), axis=2).min(1)
+        order = np.argsort(tri_g.sum(2), axis=1)
+        tri_s = np.take_along_axis(tri_g, order[:, :, None], axis=1)
+        for a_ in range(len(idx)):
+            for b_ in range(a_ + 1, len(idx)):
+                lim = 0.10 * min(own[a_], own[b_])
+                if np.abs(tri_s[a_] - tri_s[b_]).max() <= lim:
+                    dup_faces.extend([idx[a_], idx[b_]])
+    dup_faces = sorted(set(dup_faces))
+    n_dup_faces = len(dup_faces)
+    dup_at = C[dup_faces[0]].tolist() if dup_faces else None
     # crossings
     N = face_normals(V, F)
     d0 = np.einsum('ij,ij->i', N, tri[:, 0, :])

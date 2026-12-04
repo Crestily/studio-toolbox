@@ -237,3 +237,24 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   section: it is the linear blend of keys along u (the curvature of w, h and the coefficients steps at every key). That is a
   property of the Mass, not of the envelope, and the freeform mass has the same one at u 0.778. It is now a shared question
   for the kernel rather than an envelope bug.
+
+## 15:8x - duplicate-face hash now only NOMINATES; the helix sweep and its roll limit
+- Duplicate faces: the hash (tolerance 2 per cent of the MEDIAN edge) was deciding, and on any mesh with a wide range of edge
+  sizes distinct slivers land in one cell - the boolean agent measured 14 false duplicates on a clean union. The hash now
+  nominates and the pair is confirmed against the two faces' OWN shortest edge (10 per cent of it). Controls:
+    single closed box  dup 0  PASS        box duplicated in place  dup 24  FAIL   <- positive control
+    two boxes          dup 0  PASS        freeform / envelope / helix  dup 0  PASS
+- HELIX RAIL SWEEP (scripts/form1_helix.py): 1.75 turns, radius 0.16 m, pitch 0.10 m, five keys with the keel fading and
+  rolling 0 -> 40 deg along the spine. Curvature radius 0.1177 m against an outline reach of 0.0474 m, ratio 2.48.
+- A HELIX HAS A SECOND INFEASIBILITY THE CURVATURE TEST CANNOT SEE: consecutive turns are one PITCH apart along the axis, so
+  a section taller than the pitch passes through its own neighbour a turn away. First run at pitch 0.055 m against a section
+  0.068 m tall: fold-backs FAIL over 500 edges at 147 deg and the resolution floor FAIL, mesh still closed and
+  self-intersection PASS - the fold-backs were the only witness. At pitch 0.10 m those went away and the crease list fell
+  from 19 chains to 1. The check is now in the script: pitch against the section's axial extent, refused when smaller.
+- WHAT REMAINS ON THE HELIX IS ROLL: with roll 0 -> 40 deg along the spine the mass has 6 fold-back edges in 1 chain near
+  [0.053, 0.155, -0.014] and the resolution floor FAILs; the same keys with roll set to zero are clean (0 folds, floor PASS).
+  So a rolled section on a helical spine is where this construction breaks, and it is the one thing the helix item has not
+  settled. Not a validator problem: the fold-backs are real and the mesh is closed.
+- RETIRE THE VOLUME RATIO as an envelope target. A mass that tapers to 24 mm ends has almost no volume there, while an
+  envelope must close its ends with a cap, so the ends dominate the ratio and 1.3-1.4 is unreachable for a structural
+  reason. The clearance distribution is the measure: mode fit median 37 mm, 99th percentile 13 mm, tightest 6.6 mm.
