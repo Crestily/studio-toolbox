@@ -513,3 +513,23 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Numbers: length 275/285, ball 109/104, heel 65.8/64, sole 108.5/108, height 96.3/96, collar 95/96.
 - Honest: it reads as a crude boot at thumbnail size. The vamp is a loaf, the laces read as ribs, the
   collar hole is small. Third subject from the same kit (after hand and cup), not a finished shoe.
+
+## 07:03 landmarks as ratios, and features placed by them
+- `targets/anime_head.json` carries a `proportions` block: chin, head height, and every landmark as a
+  ratio of head height above the chin. Read off the anime portrait with a 5% grid
+  (`scripts/grid_overlay.py`), ear span from the structural read of the realistic head.
+- `scripts/fit_features.py` places a feature between two of those landmarks and scales it to a width:
+  the nose base and bridge, the mouth line and lip height, the mouth width. It normalises a section
+  table to (t, cu, cv, hu, hv) first, so the same code works whichever axis a body runs along.
+- `section_field` now reads that explicit form: a section names its position, its two offsets and its
+  two half-sizes, instead of w/d being reinterpreted by axis. The shoe and the hand still measure the same.
+- `scripts/landmarks.py` prints the landmark table of the built features against the ratios. Now:
+  eye line 0.49/0.49, nose base 0.29/0.29, mouth line 0.182/0.18, nostril width 0.138/0.14,
+  mouth width 0.19/0.20, ear top 0.565/0.55, ear bottom 0.276/0.29.
+- The ear is rebuilt from those two heights: 68 mm tall instead of 41, so its bottom reaches the nose
+  base. Before it was half size and sat up at the eye line.
+- Eyes pulled back into the socket (x -0.086, 34 x 28 mm ball) so the ball stops bulging through the
+  opening.
+- Honest, from the smooth render: the face is still a flat plate. No brow ridge break, no flat cheek
+  under the cheekbone, no jaw corner, and the eye opening is a 60 x 36 mm oval with no lid thickness.
+  Those are the structural numbers the realistic head has to supply.

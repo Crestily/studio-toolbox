@@ -1,479 +1,510 @@
 {
-  "name": "anime_head",
-  "note": "An anime head as numbers only: cross-sections from the chin (z=0) to the crown (z=0.262), widest at the cheek line and narrowing above it, a list of facets and lumps, the numbers the result must hit, and the block it is carved out of. No image, no scan. Front is -x, up is +z, sides are +/-y.",
-  "start": {
-    "lo": [
-      -0.15,
-      -0.15,
-      -0.02
-    ],
-    "hi": [
-      0.15,
-      0.15,
-      0.28
-    ],
-    "r": 0.004
+ "name": "anime_head",
+ "note": "An anime head as numbers only: cross-sections from the chin (z=0) to the crown (z=0.262), widest at the cheek line and narrowing above it, a list of facets and lumps, the numbers the result must hit, and the block it is carved out of. No image, no scan. Front is -x, up is +z, sides are +/-y.",
+ "start": {
+  "lo": [
+   -0.15,
+   -0.15,
+   -0.02
+  ],
+  "hi": [
+   0.15,
+   0.15,
+   0.28
+  ],
+  "r": 0.004
+ },
+ "power": 2.6,
+ "sections": [
+  {
+   "z": 0.0,
+   "name": "chin",
+   "w": 0.022,
+   "d": 0.024
   },
-  "power": 2.6,
-  "sections": [
-    {
-      "z": 0.0,
-      "name": "chin",
-      "w": 0.022,
-      "d": 0.024
-    },
-    {
-      "z": 0.018,
-      "name": "jaw",
-      "w": 0.033,
-      "d": 0.038
-    },
-    {
-      "z": 0.048,
-      "name": "mouth",
-      "w": 0.055,
-      "d": 0.06
-    },
-    {
-      "z": 0.085,
-      "name": "cheek",
-      "w": 0.075,
-      "d": 0.078
-    },
-    {
-      "z": 0.12,
-      "name": "cheek2",
-      "w": 0.088,
-      "d": 0.09
-    },
-    {
-      "z": 0.15,
-      "name": "widest",
-      "w": 0.094,
-      "d": 0.096
-    },
-    {
-      "z": 0.18,
-      "name": "eye",
-      "w": 0.092,
-      "d": 0.096
-    },
-    {
-      "z": 0.21,
-      "name": "temple",
-      "w": 0.084,
-      "d": 0.09
-    },
-    {
-      "z": 0.24,
-      "name": "brow",
-      "w": 0.068,
-      "d": 0.076
-    },
-    {
-      "z": 0.262,
-      "name": "crown",
-      "w": 0.034,
-      "d": 0.044
-    }
-  ],
-  "brush": [
-    {
-      "note": "jaw facet: a flat plane from under the ear down to the chin, both sides",
-      "kind": "plane",
-      "normal": [
-        0.0,
-        0.81,
-        -0.59
-      ],
-      "offset": 0.0176,
-      "bevel": 0.008,
-      "mirror": true,
-      "gate": {
-        "at": [
-          0.0,
-          0.075,
-          0.055
-        ],
-        "size": [
-          0.07,
-          0.055,
-          0.06
-        ]
-      }
-    },
-    {
-      "note": "cheek facet: flat plane on the front corner of the cheek, both sides",
-      "kind": "plane",
-      "normal": [
-        -0.72,
-        0.6,
-        0.1
-      ],
-      "offset": 0.104,
-      "bevel": 0.004,
-      "mirror": true,
-      "gate": {
-        "at": [
-          -0.07,
-          0.072,
-          0.098
-        ],
-        "size": [
-          0.05,
-          0.045,
-          0.036
-        ]
-      }
-    },
-    {
-      "note": "cheekbone: a low mass under the eye, both sides",
-      "kind": "add",
-      "at": [
-        -0.072,
-        0.07,
-        0.112
-      ],
-      "size": [
-        0.032,
-        0.02
-      ],
-      "axis": "x",
-      "amount": 0.006,
-      "power": 2.4,
-      "rim": 0.014,
-      "mirror": true
-    },
-    {
-      "note": "eye opening: an almond hole, tall arc above, shallow below, both sides",
-      "kind": "almond",
-      "at": [
-        -0.094,
-        0.052,
-        0.13
-      ],
-      "size": [
-        0.03,
-        0.018
-      ],
-      "axis": "x",
-      "amount": 0.016,
-      "up": 0.85,
-      "dn": 0.55,
-      "power": 2.0,
-      "rim": 0.005,
-      "rim_h": 0.001,
-      "tilt": -5,
-      "mirror": true,
-      "band": 0.014,
-      "depth": 0.016
-    },
-    {
-      "note": "philtrum: a shallow groove from the nose base to the mouth",
-      "kind": "cut",
-      "at": [
-        -0.089,
-        0.0,
-        0.072
-      ],
-      "size": [
-        0.0035,
-        0.007
-      ],
-      "axis": "x",
-      "amount": 0.002,
-      "power": 2.0,
-      "rim": 0.004
-    },
-    {
-      "note": "chin: a small point pushed forward",
-      "kind": "add",
-      "at": [
-        -0.078,
-        0.0,
-        0.02
-      ],
-      "size": [
-        0.02,
-        0.014
-      ],
-      "axis": "x",
-      "amount": 0.008,
-      "power": 2.4,
-      "rim": 0.014
-    },
-    {
-      "note": "brow ridge: a raised line over each eye",
-      "kind": "curve",
-      "mode": "ridge",
-      "pts": [
-        [
-          -0.092,
-          0.018,
-          0.164
-        ],
-        [
-          -0.095,
-          0.042,
-          0.169
-        ],
-        [
-          -0.092,
-          0.064,
-          0.166
-        ]
-      ],
-      "width": 0.012,
-      "amount": 0.004,
-      "mirror": true
-    },
-    {
-      "note": "nasolabial: a groove from the nose wing down to the mouth corner",
-      "kind": "curve",
-      "mode": "groove",
-      "pts": [
-        [
-          -0.084,
-          0.019,
-          0.096
-        ],
-        [
-          -0.081,
-          0.024,
-          0.082
-        ],
-        [
-          -0.078,
-          0.027,
-          0.068
-        ]
-      ],
-      "width": 0.008,
-      "amount": 0.0022,
-      "mirror": true
-    },
-    {
-      "note": "upper lid: a fold along the top arc of the eye opening",
-      "kind": "curve",
-      "mode": "ridge",
-      "pts": [
-        [
-          -0.093,
-          0.028,
-          0.14
-        ],
-        [
-          -0.096,
-          0.052,
-          0.147
-        ],
-        [
-          -0.093,
-          0.076,
-          0.139
-        ]
-      ],
-      "width": 0.007,
-      "amount": 0.0045,
-      "mirror": true
-    },
-    {
-      "note": "lower lid: a soft edge under the eye opening",
-      "kind": "curve",
-      "mode": "ridge",
-      "pts": [
-        [
-          -0.092,
-          0.03,
-          0.12
-        ],
-        [
-          -0.095,
-          0.052,
-          0.117
-        ],
-        [
-          -0.092,
-          0.074,
-          0.12
-        ]
-      ],
-      "width": 0.006,
-      "amount": 0.0028,
-      "mirror": true
-    }
-  ],
-  "eyes": {
-    "x": -0.091,
-    "y": 0.052,
-    "z": 0.13,
-    "radii": [
-      0.006,
-      0.03,
-      0.021
+  {
+   "z": 0.018,
+   "name": "jaw",
+   "w": 0.033,
+   "d": 0.038
+  },
+  {
+   "z": 0.048,
+   "name": "mouth",
+   "w": 0.055,
+   "d": 0.06
+  },
+  {
+   "z": 0.085,
+   "name": "cheek",
+   "w": 0.075,
+   "d": 0.078
+  },
+  {
+   "z": 0.12,
+   "name": "cheek2",
+   "w": 0.088,
+   "d": 0.09
+  },
+  {
+   "z": 0.15,
+   "name": "widest",
+   "w": 0.094,
+   "d": 0.096
+  },
+  {
+   "z": 0.18,
+   "name": "eye",
+   "w": 0.092,
+   "d": 0.096
+  },
+  {
+   "z": 0.21,
+   "name": "temple",
+   "w": 0.084,
+   "d": 0.09
+  },
+  {
+   "z": 0.24,
+   "name": "brow",
+   "w": 0.068,
+   "d": 0.076
+  },
+  {
+   "z": 0.262,
+   "name": "crown",
+   "w": 0.034,
+   "d": 0.044
+  }
+ ],
+ "brush": [
+  {
+   "note": "jaw facet: a flat plane from under the ear down to the chin, both sides",
+   "kind": "plane",
+   "normal": [
+    0.0,
+    0.81,
+    -0.59
+   ],
+   "offset": 0.0176,
+   "bevel": 0.008,
+   "mirror": true,
+   "gate": {
+    "at": [
+     0.0,
+     0.075,
+     0.055
+    ],
+    "size": [
+     0.07,
+     0.055,
+     0.06
     ]
+   }
   },
-  "measure": [
-    {
-      "name": "chin_w",
-      "kind": "width",
-      "z": 0.02,
-      "band": 0.006,
-      "want": 0.068
-    },
-    {
-      "name": "jaw_w",
-      "kind": "width",
-      "z": 0.06,
-      "band": 0.008,
-      "want": 0.126
-    },
-    {
-      "name": "cheek_w",
-      "kind": "width",
-      "z": 0.13,
-      "band": 0.008,
-      "want": 0.182
-    },
-    {
-      "name": "temple_w",
-      "kind": "width",
-      "z": 0.21,
-      "band": 0.008,
-      "want": 0.168
-    },
-    {
-      "name": "depth",
-      "kind": "depth",
-      "z": 0.15,
-      "band": 0.01,
-      "want": 0.192
-    },
-    {
-      "name": "height",
-      "kind": "height",
-      "want": 0.262
-    },
-    {
-      "name": "nose_tip",
-      "kind": "at",
-      "axis": "x",
-      "side": -1,
-      "centre": [
-        -0.1,
-        0.0,
-        0.096
-      ],
-      "radius": 0.012
-    },
-    {
-      "name": "nose_bridge",
-      "kind": "at",
-      "axis": "x",
-      "side": -1,
-      "centre": [
-        -0.093,
-        0.0,
-        0.14
-      ],
-      "radius": 0.01
-    },
-    {
-      "name": "socket_floor",
-      "kind": "at",
-      "axis": "x",
-      "side": -1,
-      "centre": [
-        -0.082,
-        0.052,
-        0.132
-      ],
-      "radius": 0.016
-    },
-    {
-      "name": "brow",
-      "kind": "at",
-      "axis": "x",
-      "side": -1,
-      "centre": [
-        -0.094,
-        0.045,
-        0.168
-      ],
-      "radius": 0.012
-    },
-    {
-      "name": "cheekbone",
-      "kind": "at",
-      "axis": "x",
-      "side": -1,
-      "centre": [
-        -0.07,
-        0.072,
-        0.112
-      ],
-      "radius": 0.016
-    },
-    {
-      "name": "chin",
-      "kind": "at",
-      "axis": "x",
-      "side": -1,
-      "centre": [
-        -0.045,
-        0.0,
-        0.022
-      ],
-      "radius": 0.014
-    },
-    {
-      "name": "ear_out",
-      "kind": "at",
-      "axis": "y",
-      "side": 1,
-      "centre": [
-        -0.004,
-        0.1,
-        0.118
-      ],
-      "radius": 0.014
-    }
-  ],
-  "parts": [
-    {
-      "name": "neck",
-      "kind": "capsule",
-      "at": [
-        0.018,
-        0.0,
-        0.01
-      ],
-      "to": [
-        0.02,
-        0.0,
-        -0.15
-      ],
-      "size": [
-        0.042,
-        0.04,
-        0.055
-      ],
-      "r0": 0.038,
-      "r1": 0.044
-    }
-  ],
-  "blend": [
-    {
-      "target": "targets/anime_nose.json",
-      "k": 0.01
-    },
-    {
-      "target": "targets/anime_ear.json",
-      "k": 0.006
-    },
-    {
-      "target": "targets/anime_lips.json",
-      "k": 0.004
-    }
+  {
+   "note": "cheek facet: flat plane on the front corner of the cheek, both sides",
+   "kind": "plane",
+   "normal": [
+    -0.72,
+    0.6,
+    0.1
+   ],
+   "offset": 0.104,
+   "bevel": 0.004,
+   "mirror": true,
+   "gate": {
+    "at": [
+     -0.07,
+     0.072,
+     0.098
+    ],
+    "size": [
+     0.05,
+     0.045,
+     0.036
+    ]
+   }
+  },
+  {
+   "note": "cheekbone: a low mass under the eye, both sides",
+   "kind": "add",
+   "at": [
+    -0.072,
+    0.07,
+    0.112
+   ],
+   "size": [
+    0.032,
+    0.02
+   ],
+   "axis": "x",
+   "amount": 0.006,
+   "power": 2.4,
+   "rim": 0.014,
+   "mirror": true
+  },
+  {
+   "note": "eye opening: an almond hole, tall arc above, shallow below, both sides",
+   "kind": "almond",
+   "at": [
+    -0.094,
+    0.052,
+    0.13
+   ],
+   "size": [
+    0.03,
+    0.018
+   ],
+   "axis": "x",
+   "amount": 0.016,
+   "up": 0.85,
+   "dn": 0.55,
+   "power": 2.0,
+   "rim": 0.005,
+   "rim_h": 0.001,
+   "tilt": -5,
+   "mirror": true,
+   "band": 0.014,
+   "depth": 0.016
+  },
+  {
+   "note": "philtrum: a shallow groove from the nose base to the mouth",
+   "kind": "cut",
+   "at": [
+    -0.089,
+    0.0,
+    0.072
+   ],
+   "size": [
+    0.0035,
+    0.007
+   ],
+   "axis": "x",
+   "amount": 0.002,
+   "power": 2.0,
+   "rim": 0.004
+  },
+  {
+   "note": "chin: a small point pushed forward",
+   "kind": "add",
+   "at": [
+    -0.078,
+    0.0,
+    0.02
+   ],
+   "size": [
+    0.02,
+    0.014
+   ],
+   "axis": "x",
+   "amount": 0.008,
+   "power": 2.4,
+   "rim": 0.014
+  },
+  {
+   "note": "brow ridge: a raised line over each eye",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.092,
+     0.018,
+     0.164
+    ],
+    [
+     -0.095,
+     0.042,
+     0.169
+    ],
+    [
+     -0.092,
+     0.064,
+     0.166
+    ]
+   ],
+   "width": 0.012,
+   "amount": 0.004,
+   "mirror": true
+  },
+  {
+   "note": "nasolabial: a groove from the nose wing down to the mouth corner",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.084,
+     0.019,
+     0.096
+    ],
+    [
+     -0.081,
+     0.024,
+     0.082
+    ],
+    [
+     -0.078,
+     0.027,
+     0.068
+    ]
+   ],
+   "width": 0.008,
+   "amount": 0.0022,
+   "mirror": true
+  },
+  {
+   "note": "upper lid: a fold along the top arc of the eye opening",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.093,
+     0.028,
+     0.14
+    ],
+    [
+     -0.096,
+     0.052,
+     0.147
+    ],
+    [
+     -0.093,
+     0.076,
+     0.139
+    ]
+   ],
+   "width": 0.007,
+   "amount": 0.0045,
+   "mirror": true
+  },
+  {
+   "note": "lower lid: a soft edge under the eye opening",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.092,
+     0.03,
+     0.12
+    ],
+    [
+     -0.095,
+     0.052,
+     0.117
+    ],
+    [
+     -0.092,
+     0.074,
+     0.12
+    ]
+   ],
+   "width": 0.006,
+   "amount": 0.0028,
+   "mirror": true
+  }
+ ],
+ "eyes": {
+  "x": -0.086,
+  "y": 0.052,
+  "z": 0.13,
+  "radii": [
+   0.006,
+   0.019,
+   0.015
   ]
+ },
+ "measure": [
+  {
+   "name": "chin_w",
+   "kind": "width",
+   "z": 0.02,
+   "band": 0.006,
+   "want": 0.068
+  },
+  {
+   "name": "jaw_w",
+   "kind": "width",
+   "z": 0.06,
+   "band": 0.008,
+   "want": 0.126
+  },
+  {
+   "name": "cheek_w",
+   "kind": "width",
+   "z": 0.13,
+   "band": 0.008,
+   "want": 0.182
+  },
+  {
+   "name": "temple_w",
+   "kind": "width",
+   "z": 0.21,
+   "band": 0.008,
+   "want": 0.168
+  },
+  {
+   "name": "depth",
+   "kind": "depth",
+   "z": 0.15,
+   "band": 0.01,
+   "want": 0.192
+  },
+  {
+   "name": "height",
+   "kind": "height",
+   "want": 0.262
+  },
+  {
+   "name": "nose_tip",
+   "kind": "at",
+   "axis": "x",
+   "side": -1,
+   "centre": [
+    -0.1,
+    0.0,
+    0.096
+   ],
+   "radius": 0.012
+  },
+  {
+   "name": "nose_bridge",
+   "kind": "at",
+   "axis": "x",
+   "side": -1,
+   "centre": [
+    -0.093,
+    0.0,
+    0.14
+   ],
+   "radius": 0.01
+  },
+  {
+   "name": "socket_floor",
+   "kind": "at",
+   "axis": "x",
+   "side": -1,
+   "centre": [
+    -0.082,
+    0.052,
+    0.132
+   ],
+   "radius": 0.016
+  },
+  {
+   "name": "brow",
+   "kind": "at",
+   "axis": "x",
+   "side": -1,
+   "centre": [
+    -0.094,
+    0.045,
+    0.168
+   ],
+   "radius": 0.012
+  },
+  {
+   "name": "cheekbone",
+   "kind": "at",
+   "axis": "x",
+   "side": -1,
+   "centre": [
+    -0.07,
+    0.072,
+    0.112
+   ],
+   "radius": 0.016
+  },
+  {
+   "name": "chin",
+   "kind": "at",
+   "axis": "x",
+   "side": -1,
+   "centre": [
+    -0.045,
+    0.0,
+    0.022
+   ],
+   "radius": 0.014
+  },
+  {
+   "name": "ear_out",
+   "kind": "at",
+   "axis": "y",
+   "side": 1,
+   "centre": [
+    -0.004,
+    0.1,
+    0.118
+   ],
+   "radius": 0.014
+  }
+ ],
+ "parts": [
+  {
+   "name": "neck",
+   "kind": "capsule",
+   "at": [
+    0.018,
+    0.0,
+    0.01
+   ],
+   "to": [
+    0.02,
+    0.0,
+    -0.15
+   ],
+   "size": [
+    0.042,
+    0.04,
+    0.055
+   ],
+   "r0": 0.038,
+   "r1": 0.044
+  }
+ ],
+ "blend": [
+  {
+   "target": "targets/anime_nose.json",
+   "k": 0.01
+  },
+  {
+   "target": "targets/anime_ear.json",
+   "k": 0.006
+  },
+  {
+   "target": "targets/anime_lips.json",
+   "k": 0.004
+  }
+ ],
+ "proportions": {
+  "note": "Where every landmark sits, as a ratio of head height above the chin. Read off the anime portrait with a 5% grid, and the ear span from the structural read of the realistic head (ear top at the brow line, ear bottom at the nose base). These are the numbers the features are placed by; nothing is positioned by eye. The ear is written straight from those two heights in its own target (t/cu/cv/hu/hv) and checked by scripts/landmarks.py.",
+  "chin": 0.002,
+  "H": 0.261,
+  "landmarks": {
+   "eye_line": 0.49,
+   "brow": 0.55,
+   "nose_base": 0.29,
+   "nose_bridge": 0.5,
+   "mouth_line": 0.18,
+   "lip_h": 0.07,
+   "ear_top": 0.55,
+   "ear_bot": 0.29,
+   "nostril_w": 0.14,
+   "mouth_w": 0.2
+  },
+  "features": [
+   {
+    "target": "targets/anime_nose.json",
+    "z0": "nose_base",
+    "z1": "nose_bridge",
+    "w": "nostril_w"
+   },
+   {
+    "target": "targets/anime_lips.json",
+    "centre": "mouth_line",
+    "h": "lip_h",
+    "w": "mouth_w"
+   }
+  ]
+ }
 }

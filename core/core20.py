@@ -12,25 +12,29 @@ def form_target(path):
     with open(path) as f: return json.load(f)
 
 def section_field(P, target, knobs=None):
-    """The base solid from the target's section table. knobs scale the table: w, d, h, and any station
-    can carry its own key. One table describes any body.
-    A section is (t, cu, cv, hu, hv) inside the loft: the position along the axis, the two centre
-    offsets and the two half-sizes. A target writes its halves as w (across y), d (across x) and
-    h (across z), and they are placed on the loft's two free axes by the body's own axis, so the
-    same table works whichever way the body runs."""
+    """The base solid from the target's section table. One table describes any body.
+    A section is (t, cu, cv, hu, hv): the position along the body's axis, the two centre offsets and
+    the two half-sizes, named outright. A target written the older way can use z for t, cx/cy for the
+    offsets and w/d/h for the halves, and those are placed on the loft's two free axes by the body's
+    own axis. knobs scale the halves: w, h, and any station can carry its own key."""
     k = knobs or {}
     ax = target.get('axis', 'z')
     st = []
     for s in target['sections']:
         nm = s.get('name', '')
-        w = s.get('w', s.get('d')) * k.get('w', 1.0) * k.get(nm, 1.0)
-        d = s.get('d', s.get('w')) * k.get('d', 1.0) * k.get(nm + '_d', 1.0)
-        h = s.get('h', s.get('w')) * k.get('h', 1.0) * k.get(nm + '_h', 1.0)
-        if ax == 'z':   hu, hv = d, w          # loft runs up z: x is depth, y is width
-        elif ax == 'x': hu, hv = w, h          # loft runs along x: y is width, z is height
-        else:           hu, hv = d, h          # loft runs along y: x is depth, z is height
+        if 'hu' in s or 'hv' in s:                     # named halves: no axis guessing
+            hu = float(s.get('hu', s.get('hv'))) * k.get('w', 1.0) * k.get(nm, 1.0)
+            hv = float(s.get('hv', s.get('hu'))) * k.get('h', 1.0) * k.get(nm + '_h', 1.0)
+        else:
+            w = s.get('w', s.get('d')) * k.get('w', 1.0) * k.get(nm, 1.0)
+            d = s.get('d', s.get('w')) * k.get('d', 1.0) * k.get(nm + '_d', 1.0)
+            h = s.get('h', s.get('w')) * k.get('h', 1.0) * k.get(nm + '_h', 1.0)
+            if ax == 'z':   hu, hv = d, w              # loft up z: x is depth, y is width
+            elif ax == 'x': hu, hv = w, h              # loft along x: y is width, z is height
+            else:           hu, hv = d, h              # loft along y: x is depth, z is height
+        t = s.get('t', s.get('z'))
         cu = s.get('cu', s.get('cx', 0.0)); cv = s.get('cv', s.get('cy', 0.0))
-        st.append((s['z'], cu, cv, hu, hv, s.get('p', target.get('power', 2.6))))
+        st.append((t, cu, cv, hu, hv, s.get('p', target.get('power', 2.6))))
     return loft_sections(P, ax, st, power=target.get('power', 2.6), cap=target.get('cap', 0.01))
 
 def carve(block, solid, P):

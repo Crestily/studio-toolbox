@@ -1,22 +1,99 @@
 {
-  "name": "anime_nose",
-  "note": "A nose as its own target: cross-sections from the base up to the bridge, two nostril cavities cut underneath. It is blended onto the face, so it is a shape in numbers like any other.",
-  "start": {"lo": [-0.115, -0.030, 0.080], "hi": [-0.070, 0.030, 0.180], "r": 0.002},
-  "power": 2.4,
-  "cap": 0.006,
-  "sections": [
-    {"z": 0.088, "cx": -0.096, "w": 0.011, "d": 0.008},
-    {"z": 0.096, "cx": -0.099, "w": 0.010, "d": 0.009},
-    {"z": 0.110, "cx": -0.096, "w": 0.008, "d": 0.008},
-    {"z": 0.130, "cx": -0.093, "w": 0.006, "d": 0.007},
-    {"z": 0.150, "cx": -0.091, "w": 0.005, "d": 0.006},
-    {"z": 0.168, "cx": -0.089, "w": 0.004, "d": 0.005}
+ "name": "anime_nose",
+ "note": "A nose as its own target: cross-sections from the base up to the bridge, two nostril cavities cut underneath. It is blended onto the face, so it is a shape in numbers like any other.",
+ "start": {
+  "lo": [
+   -0.115,
+   -0.42020999999999953,
+   0.0716
   ],
-  "brush": [
-    {"note": "nostril: a cavity under each wing, opening downward","kind":"cut",
-     "at": [-0.093, 0.0075, 0.091], "size": [0.0045, 0.0035], "axis": "z", "amount": 0.008,
-     "power": 1.8, "rim": 0.002, "mirror": true},
-    {"note": "under the tip: a shallow crease between the nostrils","kind":"cut",
-     "at": [-0.099, 0.0, 0.089], "size": [0.005, 0.004], "axis": "z", "amount": 0.004, "power": 2.0}
-  ]
+  "hi": [
+   -0.07,
+   0.42020999999999953,
+   0.142244
+  ],
+  "r": 0.002
+ },
+ "power": 2.4,
+ "cap": 0.006,
+ "sections": [
+  {
+   "t": 0.07725151999999999,
+   "cu": -0.096,
+   "cv": 3.905875710320679e-17,
+   "hu": 0.008,
+   "hv": 0.02108333333333331
+  },
+  {
+   "t": 0.08290304,
+   "cu": -0.099,
+   "cv": 3.905875710320679e-17,
+   "hu": 0.009,
+   "hv": 0.019166666666666648
+  },
+  {
+   "t": 0.09279319999999999,
+   "cu": -0.096,
+   "cv": 3.905875710320679e-17,
+   "hu": 0.008,
+   "hv": 0.015333333333333317
+  },
+  {
+   "t": 0.106922,
+   "cu": -0.093,
+   "cv": 3.905875710320679e-17,
+   "hu": 0.007,
+   "hv": 0.011499999999999986
+  },
+  {
+   "t": 0.1210508,
+   "cu": -0.091,
+   "cv": 3.905875710320679e-17,
+   "hu": 0.006,
+   "hv": 0.009583333333333324
+  },
+  {
+   "t": 0.13376672000000003,
+   "cu": -0.089,
+   "cv": 3.905875710320679e-17,
+   "hu": 0.005,
+   "hv": 0.0076666666666666584
+  }
+ ],
+ "brush": [
+  {
+   "note": "nostril: a cavity under each wing, opening downward",
+   "kind": "cut",
+   "at": [
+    -0.093,
+    0.10505249999999994,
+    0.07937083999999998
+   ],
+   "size": [
+    0.0045,
+    0.0034406779661016957
+   ],
+   "axis": "z",
+   "amount": 0.008,
+   "power": 1.8,
+   "rim": 0.002,
+   "mirror": true
+  },
+  {
+   "note": "under the tip: a shallow crease between the nostrils",
+   "kind": "cut",
+   "at": [
+    -0.099,
+    4.851753467531412e-17,
+    0.07795795999999998
+   ],
+   "size": [
+    0.005,
+    0.0039322033898305095
+   ],
+   "axis": "z",
+   "amount": 0.004,
+   "power": 2.0
+  }
+ ]
 }

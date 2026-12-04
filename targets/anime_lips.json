@@ -1,20 +1,83 @@
 {
-  "name": "anime_lips",
-  "note": "Lips as their own target: a band of cross-sections from the bottom of the lower lip to the top of the upper lip, with the lip line cut as a groove. Blended onto the face.",
-  "start": {"lo": [-0.105, -0.035, 0.044], "hi": [-0.065, 0.035, 0.078], "r": 0.002},
-  "axis": "z",
-  "power": 2.2,
-  "cap": 0.003,
-  "sections": [
-    {"z": 0.048, "cx": -0.084, "w": 0.015, "d": 0.003},
-    {"z": 0.054, "cx": -0.088, "w": 0.018, "d": 0.006},
-    {"z": 0.061, "cx": -0.086, "w": 0.019, "d": 0.004},
-    {"z": 0.067, "cx": -0.089, "w": 0.017, "d": 0.005},
-    {"z": 0.073, "cx": -0.085, "w": 0.013, "d": 0.003}
+ "name": "anime_lips",
+ "note": "Lips as their own target: a band of cross-sections from the bottom of the lower lip to the top of the upper lip, with the lip line cut as a groove. Blended onto the face.",
+ "start": {
+  "lo": [
+   -0.105,
+   -0.05046,
+   0.036191
   ],
-  "brush": [
-    {"note": "lip line: the groove where the two lips meet","kind":"curve","mode":"groove",
-     "pts": [[-0.086,-0.019,0.061],[-0.089,0.0,0.062],[-0.086,0.019,0.061]],
-     "width": 0.004, "amount": 0.0025}
-  ]
+  "hi": [
+   -0.065,
+   0.05046,
+   0.062987
+  ],
+  "r": 0.002
+ },
+ "axis": "z",
+ "power": 2.2,
+ "cap": 0.003,
+ "sections": [
+  {
+   "t": 0.03934347058823532,
+   "cu": -0.084,
+   "cv": 1.1564823173178788e-19,
+   "hu": 0.003,
+   "hv": 0.021625714285714283
+  },
+  {
+   "t": 0.044072176470588253,
+   "cu": -0.088,
+   "cv": 1.1564823173178788e-19,
+   "hu": 0.006,
+   "hv": 0.025950857142857137
+  },
+  {
+   "t": 0.04958900000000005,
+   "cu": -0.086,
+   "cv": 1.1564823173178788e-19,
+   "hu": 0.004,
+   "hv": 0.027392571428571426
+  },
+  {
+   "t": 0.054317705882352976,
+   "cu": -0.089,
+   "cv": 1.1564823173178788e-19,
+   "hu": 0.005,
+   "hv": 0.024509142857142854
+  },
+  {
+   "t": 0.05904641176470593,
+   "cu": -0.085,
+   "cv": 1.1564823173178788e-19,
+   "hu": 0.003,
+   "hv": 0.018742285714285715
+  }
+ ],
+ "brush": [
+  {
+   "note": "lip line: the groove where the two lips meet",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.086,
+     -0.027392571428571426,
+     0.04958900000000005
+    ],
+    [
+     -0.089,
+     1.1564823173178788e-19,
+     0.05037711764705887
+    ],
+    [
+     -0.086,
+     0.027392571428571426,
+     0.04958900000000005
+    ]
+   ],
+   "width": 0.004,
+   "amount": 0.0025
+  }
+ ]
 }

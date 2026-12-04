@@ -1,103 +1,112 @@
 {
-  "name": "anime_ear",
-  "note": "An ear as its own target: a flat disc lofted outward from the side of the head, then a bowl cut into its outer face so the leftover edge is the helix, and a lobe added at the bottom. Blended onto the head.",
-  "start": {
-    "lo": [
-      -0.03,
-      0.07,
-      0.08
-    ],
-    "hi": [
-      0.022,
-      0.11,
-      0.16
-    ],
-    "r": 0.002
-  },
-  "axis": "y",
-  "power": 2.2,
-  "cap": 0.006,
-  "sections": [
-    {
-      "z": 0.08,
-      "cx": -0.004,
-      "cy": 0.118,
-      "w": 0.01,
-      "d": 0.022
-    },
-    {
-      "z": 0.088,
-      "cx": -0.004,
-      "cy": 0.118,
-      "w": 0.013,
-      "d": 0.027
-    },
-    {
-      "z": 0.096,
-      "cx": -0.004,
-      "cy": 0.118,
-      "w": 0.011,
-      "d": 0.023
-    },
-    {
-      "z": 0.1,
-      "cx": -0.004,
-      "cy": 0.118,
-      "w": 0.008,
-      "d": 0.018
-    }
+ "name": "ear",
+ "note": "An ear from numbers: a flattened solid swept through the side of the head, a bowl cut into its outer face, a small lobe and a rim ring. Placed so its bottom sits at the nose base and its top at the brow line.",
+ "start": {
+  "lo": [
+   -0.035,
+   0.07,
+   0.065
   ],
-  "brush": [
-    {
-      "note": "concha: the bowl cut into the outer face, leaving the helix as the rim",
-      "kind": "cut",
-      "at": [
-        -0.004,
-        0.101,
-        0.116
-      ],
-      "size": [
-        0.0085,
-        0.015
-      ],
-      "axis": "y",
-      "amount": 0.013,
-      "power": 2.0,
-      "rim": 0.003
-    },
-    {
-      "note": "lobe: a small mass at the bottom of the ear",
-      "kind": "add",
-      "at": [
-        -0.004,
-        0.094,
-        0.098
-      ],
-      "size": [
-        0.009,
-        0.008
-      ],
-      "axis": "y",
-      "amount": 0.006,
-      "power": 2.2,
-      "rim": 0.006
-    },
-    {
-      "note": "helix: a raised rim around the bowl",
-      "kind": "ring",
-      "mode": "ridge",
-      "at": [
-        -0.004,
-        0.1,
-        0.116
-      ],
-      "size": [
-        0.0125,
-        0.023
-      ],
-      "axis": "y",
-      "width": 0.0035,
-      "amount": 0.0035
-    }
-  ]
+  "hi": [
+   0.028,
+   0.112,
+   0.16
+  ],
+  "r": 0.002
+ },
+ "axis": "y",
+ "power": 2.4,
+ "cap": 0.006,
+ "sections": [
+  {
+   "t": 0.078,
+   "cu": -0.004,
+   "cv": 0.1117,
+   "hu": 0.009,
+   "hv": 0.022
+  },
+  {
+   "t": 0.088,
+   "cu": -0.004,
+   "cv": 0.1117,
+   "hu": 0.015,
+   "hv": 0.031
+  },
+  {
+   "t": 0.097,
+   "cu": -0.004,
+   "cv": 0.1117,
+   "hu": 0.018,
+   "hv": 0.034
+  },
+  {
+   "t": 0.104,
+   "cu": -0.004,
+   "cv": 0.1117,
+   "hu": 0.015,
+   "hv": 0.03
+  }
+ ],
+ "brush": [
+  {
+   "note": "concha: the bowl cut into the outer face, leaving the helix as the rim",
+   "kind": "cut",
+   "at": [
+    -0.004,
+    0.103,
+    0.11
+   ],
+   "size": [
+    0.011,
+    0.015
+   ],
+   "axis": "y",
+   "amount": 0.012
+  },
+  {
+   "note": "lobe: a small mass at the bottom of the ear",
+   "kind": "add",
+   "at": [
+    -0.004,
+    0.096,
+    0.083
+   ],
+   "size": [
+    0.01,
+    0.01
+   ],
+   "amount": 0.006
+  },
+  {
+   "note": "helix: a raised rim around the bowl",
+   "kind": "ring",
+   "mode": "ridge",
+   "at": [
+    -0.004,
+    0.1,
+    0.1117
+   ],
+   "size": [
+    0.017,
+    0.031
+   ],
+   "axis": "y",
+   "width": 0.004,
+   "amount": 0.0032
+  }
+ ],
+ "measure": [
+  {
+   "name": "ear_h",
+   "kind": "height",
+   "want": 0.068
+  },
+  {
+   "name": "ear_d",
+   "kind": "depth",
+   "z": 0.1117,
+   "band": 0.01,
+   "want": 0.036
+  }
+ ]
 }
