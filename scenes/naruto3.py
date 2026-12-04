@@ -133,14 +133,14 @@ def plate(P):
 def torso(P):
     d = rig_torso(P, RIG)
     for sy in (1, -1):                                        # deltoid
-        d = rig_mass(P, d, RIG, 'shoulder_joint', (-0.004, 0.006, 0.010), (0.052, 0.050, 0.045),
-                     k=0.022, bound=0.070, sy=sy)
-        d = rig_mass(P, d, RIG, 'chest', (0.040, 0.030, 0.030), (0.040, 0.055, 0.035),
-                     k=0.020, bound=0.062, sy=sy)             # pectoral
-        d = rig_mass(P, d, RIG, 'shoulder', (-0.030, 0.020, 0.030), (0.030, 0.045, 0.030),
-                     k=0.020, bound=0.060, sy=sy)             # shoulder blade
-    d = rig_mass(P, d, RIG, 'hip', (0.010, 0.0, 0.010), (0.050, 0.075, 0.045),
-                 k=0.024, bound=0.080)                        # pelvis
+        d = rig_mass(P, d, RIG, 'shoulder_joint', (-0.010, 0.150, 0.012), (0.070, 0.062, 0.052),
+                     k=0.022, bound=0.085, sy=sy)
+        d = rig_mass(P, d, RIG, 'chest', (0.400, 0.030, 0.032), (0.085, 0.058, 0.042),
+                     k=0.020, bound=0.075, sy=sy)             # pectoral
+        d = rig_mass(P, d, RIG, 'shoulder', (-0.300, 0.020, 0.020), (0.060, 0.048, 0.032),
+                     k=0.020, bound=0.075, sy=sy)             # shoulder blade
+    d = rig_mass(P, d, RIG, 'hip', (0.330, 0.0, 0.010), (0.110, 0.078, 0.050),
+                 k=0.024, bound=0.095)                        # pelvis
     return d
 
 
