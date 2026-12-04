@@ -68,7 +68,11 @@ for i, f in enumerate(F):
     for j in f:
         inc[j].append(i)
 
-dark = (lum < 0.22) & hitm
+if '--margin' in sys.argv:                     # local contrast, the threshold the eye uses
+    _m = float(sys.argv[sys.argv.index('--margin') + 1])
+    dark = hitm & (ndimage.median_filter(lum, size=9) - lum > _m)
+else:
+    dark = (lum < 0.22) & hitm
 lab, n = ndimage.label(dark)
 print('frame %s  dark pixels %d  clusters %d  dark fraction %.4f' % (VIEW, dark.sum(), n, dark.sum() / max(1, hitm.sum())))
 print('size  px(x,y)      part  vertex        pos mm                     n.cam  min-tri-mm2  incident')

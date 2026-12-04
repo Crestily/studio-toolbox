@@ -89,3 +89,29 @@ The two disagree in sign, and the honest one is the second: the first divides th
 - THE TWO BLACK VOIDS either side of the nose root in the from-below view are the eyeballs. Same probe: the dark clusters are part 1 and part 2 (the globes), at (30.9, -86.9, 20.6) and (-31.1, -86.5, 18.8) mm, both facing the camera (+0.49, +0.52). Not holes, not missing geometry: the cornea apex is in complete shadow from below (key is above-front, the only fill is weak and also above), and the socket AO does the rest. A low fill light is the fix, not shape.
 - EYE DEPTH measured, and it is the next real fault: corneal apex y -87.0 mm; the upper lid skin margin is 2.7 mm in front of it (-89.7) and the lower lid margin 0.9 mm in front (-87.9), so the globe-to-lid relationship is sane. But the lateral orbital rim's anterior surface at eye level is only 4.0 mm behind the cornea (y -83.0 at x 38-44 mm; 9.0 mm at x 50-52), against a Hertel norm of 15.5-17 mm. The orbital region is too flat, not the globe too proud. Do not move the globe on this number alone: it would put the cornea at the brow front.
 - Resolution floor: closest approach between opposite-facing sheets 2.33 mm = 1.46 cells at (-0.025, -0.069, 0.021) mm, the lower lid. Still under the 1.5-cell support, so that PASS does not survive a cell change.
+
+## TOOLBOX RULE (project-wide): every number taken from a render prints its calibration
+- A render measurement is only valid if the same frame, measured the same way, gives a dimension that is known by construction. The eyeball is 25.000 mm across; a close-up frame must report measured/declared and refuse if the ratio is not 1.000 within tolerance. It goes in the verdict line beside the numbers it validates, not in a footnote.
+- WHY, and it is my own error: every millimetre I quoted from a render on this head was HALF the true value. I divided by the supersample factor twice, once in the pixel span and once in mm/px. The 25.000 mm globe read 12.3 mm. Direct projection confirms the factor: camera 130 mm from the eye, 26 deg fov, 480 rows = 0.125 mm/px, so a 25 mm globe is 200 px.
+- Every finding from now on is labelled MESH (a measurement of the thing) or RENDER (a measurement of a picture of the thing). The factor-of-two error was entirely in the render column.
+- A close-up frame is derived from the feature's bounding box plus a stated margin, never chosen by hand. The p8 side close-up put the eye at the top edge with most of it outside the image, and that framing fault is what made the eye read as "a brown wedge with no sclera".
+
+## eye, corrected (all RENDER numbers below are calibrated against the 25.000 mm globe; mm/px 0.132 front, 0.313 side)
+- Front: visible globe 23.0 mm inside a 24.0 mm aperture, iris 13.2 mm on screen against 12.22 mm on the mesh (antialiasing), sclera 5.0 mm each side against 5.9 mm implied by a 24.0 mm aperture with a 12.22 mm iris. Sclera mean luma 0.561, iris 0.340, pupil 0.085: the sclera is lit. There is NO canthal shelf: the aperture is essentially the chord it was meant to be. Retracted from the earlier entry: 11.5 mm globe, 2.5 mm sclera, "24.0 mm hole showing only 11.5 mm", and the 4 mm shelf instruction.
+- Side: visible globe 11.6 mm, iris 3.0 mm, sclera 8.2 mm on the far side, sclera luma 0.594. The eye reads narrow from the side because the aperture is only 7.8 mm tall, not because anything is wrong with the ball.
+- MESH: globe 25.0 mm diameter, front at y -87.00; iris 12.22 x 12.19 mm; pupil 4.72 mm; EYE_R 12.5 mm.
+
+## lid margin thickness, MESH, measured across the free edge (front-facing skin to the inner wall, 4 x 10 mm station window)
+- An opposite-facing-pair test does not work on a lid margin: the two faces of a free edge are about 90 deg apart, not 180. The measure is the distance from the last front-facing point to the first inner-wall point.
+- right side, upper: medial 1.44, centre 1.15, lateral 1.08 mm. lower: medial 1.16, centre 1.26, lateral 0.96 mm.
+- left side, upper: medial 2.24, centre 1.21, lateral 1.51 mm. lower: medial 1.82, centre 1.42, lateral 0.91 mm.
+- Against the 1.0-1.5 mm target the free edges are ON TARGET (median 1.2 mm). The fat roll the eye sees is the lid body behind the margin, not the margin itself: the upper lid mass is 19 mm deep in y with its front 4 mm ahead of the globe.
+
+## superior palpebral fold: cannot be built as a mass junction at h 1.6 mm
+- Four constructions tried, each measured on the midline-ish profiles at x 22, 31 and 40 mm and by fold-backs:
+  1. A carve 30 mm wide, 1 mm deep, at z 33.8, rim 3.4 mm: cut a step, not a crease (x 31 went -89.5, -89.4, -88.2, -86.7, -85.8 from z 28 to 36: monotone back). A carve removes material; it can only make a crease where the surface above it comes forward again, and this macro recedes all the way to the brow.
+  2. The same carve tilted 18 deg to follow the surface's recession with x: still monotone, plus 1 fold-back elsewhere.
+  3. An orbital lid mass standing 1 mm proud, fillet 3 mm: the fillet rounds the junction into a smooth bulge (x 31: -89.5, -89.4, -89.7, -90.3, -90.7, -89.9) and there is no local minimum.
+  4. The same mass with fillet 1.5 mm: 7 fold-backs in the eyes, still no local minimum.
+- The reason is a scale clash: the crease the fold needs is about 1 mm deep, and the fillet radius that keeps the junction clean at h 1.6 mm is 3 mm, three times the feature. The fillet that could show a 1 mm crease (1.5 mm) folds the surface back. So the fold does not belong in the mass layer. It belongs in the meso displacement layer, where the feature has its own scale, or in a construction that puts the orbital skin in front of the tarsal lid by more than the fillet radius.
+- Reverted: the tree is back to the pushed macro. Nothing about the fold is committed as geometry.
