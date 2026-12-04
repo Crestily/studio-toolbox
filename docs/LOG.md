@@ -1124,3 +1124,72 @@ straight where the oak's fork irregularly and arch, and the bark relief does not
   flat colour. Visible: the crown now has light and dark leaves mixed through it.
 - The boundary tool is no longer used to trim leaves: it cut the leaf points off the ends of the outer
   limbs and left bare sticks poking out of the crown. It stays available for scenes that want it.
+
+# HANDOFF (written 2026-12-04 10:53 PST)
+
+## Current plan, in order
+1. Finish the oak tree against the oak photograph used as a yardstick only.
+2. Apply the relief and leaf tools to the building and the bicycle (both had a geometry pass only).
+3. Wire the shadow tools (core25: light_camera, light_depth, shadow_visibility, ground_shade) into
+   scripts/mesh_scene.py, then the realism layer: sky and sun, mirror glass, material variation, fog
+   and depth of field.
+Standing rules: general tools only, parameters and numbers, no object names or body-part names in tool
+code; subject numbers live in scenes/, targets/, rigs/; no trained models, no reference image as source;
+build only what a scene uses; keep tools_inventory.md current (python3 scripts/tools_inventory.py);
+commit each step with a log entry; judge by form; never grade a round "better" without saying why.
+
+## The next layer: high-level tools so a tree takes a few lines
+The user's steering (msg 60024641) is to stop hand-tuning one scene and build composable tools above the
+current ones. Design, all parameterized and numbers only:
+
+- `grow(envelope, rules, girth)` -> skeleton. One call returns a full branching structure:
+  rules = fork angle, fork count, taper, curvature per generation, gravity (downward pull), light
+  seeking (upward pull, stronger where the envelope is open), length share per generation, jitter;
+  girth = trunk radius, radius share per generation, and a girth law that keeps the cross-section
+  consistent with the load carried (radius ~ (sum of children radii^p)^(1/p)). The envelope is a
+  superellipsoid (core26.envelope already does the boundary test) or any callable: growth is stopped
+  when a tip reaches the boundary, so the crown shape is a parameter, not a hand-tuned branch list.
+  core24.stem_with_laterals and branch_segments are the pieces to build it on.
+- `relief(sdf, scales)` -> displaced field. Multi-scale ridges and fissures (core26.ridge_disp and
+  flare) driven by a list of (scale, amplitude, sharpness, stretch) that is checked against the render
+  spacing, plus automatic per-member mesh resolution: the extractor cell for a member is chosen from
+  the member's radius and the relief's smallest scale, so relief cannot silently vanish at render size.
+- `fill(envelope, density, size, orient, colour)` -> elements through a volume, not a shell: sample the
+  envelope by local density, per-element size, orientation (following the nearest skeleton member) and
+  colour variation (core24.instance_tint already does per-copy colour). points_on_segments with
+  radius_weight is the current version; the volume version samples inside the boundary with density
+  falling off toward the middle so the surface stays denser than the interior.
+- `rig(preset)` -> lights. Sun direction and colour, sky and ground colours, soft shadow strength,
+  ambient occlusion scale; one name, no numbers in the scene. core25 already has the shadow maths.
+- `frame(bbox, aspect)` -> camera position, target and field of view that fit a stated extent. The
+  W/H frame override in scripts/mesh_scene.py is what made it possible to see a whole wide tree.
+Target: the oak rebuilt as roughly 15 lines of scene that call those five tools.
+
+## What is done
+- core/ holds the modelling and render code; scripts/mesh_scene.py renders a scene with a cache keyed
+  on the scene file, every targets/*.json, every core/*.py, the extract table and the cell sizes.
+- Instancing: core24.instances (face-offset bug fixed), instance_tint, points_on_segments with
+  radius_weight, segments_field (kd-tree member lookup), stem_with_laterals with child_shrink.
+- Relief and leaf forms: core26.ridge_disp, flare, leaf_blade, midrib, envelope.
+- Shadows written but NOT wired in: core25.light_camera, light_depth, shadow_visibility, ground_shade.
+- Renderer memory: chunked splats, chunked normals, 32-bit face indices, single-precision pixel path.
+  Ceiling at a 1040x700 frame with 2x supersampling is about 2.8 M leaf vertices; 3.0 M is killed.
+- Tree state (pass 12): thick trunk (radius 0.36, 0.66 m flared ribbed base, eight roots, three ridge
+  scales), thick limbs forking low, 31.6k leaves with per-copy colour variation. Still wrong: the crown
+  is lopsided with one long bare limb to the upper left, the outline is a fan rather than a dome, and
+  bark relief still does not read at render distance.
+- Render command:
+  cd /downloads && W=1040 H=700 CLAY=1 SS=2 UP=2 SPS=1.2 LIGHT=-0.60,-0.40,0.70 \
+    python3 scripts/mesh_scene.py scenes/tree.py /downloads/_tree_out three4
+
+## What is next, concretely
+1. Build `grow` and rebuild the oak with it; the crown shape becomes an envelope parameter, which is
+   what will fix the lopsided fan and the bare limb.
+2. Build `relief` with automatic per-member resolution so the trunk bark reads.
+3. Build `fill` (volume, not shell) and `rig`/`frame`; then the oak scene is a few lines.
+4. Then the building and bicycle, then the shadow and realism layer.
+
+## Restoring this work
+git clone https://github.com/Crestily/studio-toolbox.git /downloads (branch main).
+Push token for this repository is at ~/.vault/github-pat-studio-toolbox-push-72ac17/password; push with
+https://x-access-token:<token>@github.com/Crestily/studio-toolbox.git HEAD:main and never print it.
