@@ -4,9 +4,10 @@
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'subjects'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'scenes'))
 from core11 import *
-from rig12 import rig_load, rig_landmarks, rig_arm
+from human_rig import rig_load, rig_landmarks, rig_arm
 from core import develop
 from PIL import Image, ImageDraw, ImageFont
 

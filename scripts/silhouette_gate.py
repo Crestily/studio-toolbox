@@ -3,10 +3,11 @@
 import sys, os
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'subjects'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scenes'))
 from core import camera_rays
 import naruto3 as MOD
-from rig12 import rig_landmarks
+from human_rig import rig_landmarks
 
 W, H = 300, 460
 RIG = MOD.RIG

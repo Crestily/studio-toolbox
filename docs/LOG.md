@@ -261,3 +261,9 @@
 - Side view exposes what the three quarter view hides: the ear is a flat plate stuck on the side, the
   jacket back leaves a flap below the waist, the sleeve is one sausage in front of the torso, and the
   foot has no heel. Those are the next four.
+
+## 02:43 - generality audit
+- Moved core/rig12.py to subjects/human_rig.py: a human rig is subject data, not a core tool.
+- New general tools in core11: surface_point (anchor on a surface), grow_sections (exact offset of a section table), bump_sections (pinch or swell profile), blend_all, cut_plane, blob_cluster.
+- Naruto scene now calls them for jacket, pants, knee, foot, hand, face anchors. Render unchanged apart from fillet order in the hand.
+- Second subject scenes/vessel.py (vase with handle) built from the same tools only.

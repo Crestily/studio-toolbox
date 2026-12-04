@@ -529,3 +529,81 @@ def sculpt(d, P, ops):
             rr = size if len(size) == 3 else (size[0], size[1], size[1])
             out = blend(out, ellipsoid(P, V3(*at), V3(*rr)), amt)
     return out
+
+
+# ================= PHASE 3  shape-kind tools, learned from the figure work =================
+# Each of these came out of a body part but none of them names one. A section table, a field, a
+# blob and a plane are the arguments; a torso, a vase or a branch are all just callers.
+_AX = {'x': 0, 'y': 1, 'z': 2}
+
+
+@tool('shape')
+def surface_point(field, axis, u, v, lo=-0.06, hi=0.35, n=600):
+    """Where a field crosses zero along one axis at (u, v) in the other two: the outer surface.
+    axis 'x' scans x and (u, v) is (y, z); 'y' scans y with (x, z); 'z' scans z with (x, y).
+    Returns the outermost crossing, or hi when the ray never leaves the field. Use it to anchor a
+    plane, a pocket or a mark on any surface instead of guessing a coordinate."""
+    other = {'x': (1, 2), 'y': (0, 2), 'z': (0, 1)}[axis]
+    t = np.linspace(lo, hi, n)
+    P = np.zeros((n, 3))
+    P[:, _AX[axis]] = t
+    P[:, other[0]] = u
+    P[:, other[1]] = v
+    val = field(P)
+    idx = np.where((val[:-1] <= 0) & (val[1:] > 0))[0]
+    return float(t[idx[-1] + 1]) if len(idx) else float(hi)
+
+
+@tool('shape')
+def grow_sections(stations, t):
+    """A section table grown by t metres: same centres, same sweep path, every half size plus t.
+    Exact millimetre offset of a table. This is how a garment, a casing or a wall gets its thickness;
+    pushing a field out by t only does the same when the field is a true distance field."""
+    return [(i, cx, cy, z, hu + t, hv + t, sp, pw) for (i, cx, cy, z, hu, hv, sp, pw) in stations]
+
+
+@tool('shape')
+def bump_sections(stations, bumps):
+    """Reshape a section table with smooth bumps along the sweep.
+    bumps: [(z0, d_hu, d_hv, width)] adds d * exp(-((z - z0) / width) ** 2) to each half size.
+    One entry is a pinch or a swell; a list of them is a profile: a knee, a waist, a lip, a belly."""
+    out = []
+    for (i, cx, cy, z, hu, hv, sp, pw) in stations:
+        a = b = 0.0
+        for (z0, d_hu, d_hv, w) in bumps:
+            e = np.exp(-((z - z0) / w) ** 2)
+            a += d_hu * e
+            b += d_hv * e
+        out.append((i, cx, cy, z, hu + a, hv + b, sp, pw))
+    return out
+
+
+@tool('shape')
+def blend_all(fields, k=0.01):
+    """Join a list of fields with one fillet radius, left to right. An empty list gives None."""
+    out = None
+    for f in fields:
+        out = f if out is None else blend(out, f, k)
+    return out
+
+
+@tool('shape')
+def cut_plane(d, P, point, normal=(0.0, 0.0, 1.0)):
+    """Cut a field with a half space: keep what is behind the plane, remove what is in front of it.
+    The removed side is where (p - point) . normal > 0. normal (0, 0, 1) removes everything above
+    the plane, (0, 0, -1) removes everything below: a floor, a table top, a water line."""
+    n = np.asarray(normal, float)
+    n = n / max(np.linalg.norm(n), 1e-9)
+    p = np.asarray(point, float)
+    return np.maximum(d, (P - p) @ n)
+
+
+@tool('shape')
+def blob_cluster(P, blobs, k=0.02, cut=None):
+    """A mass built from ellipsoid blobs joined with one fillet, optionally cut by a plane.
+    blobs: [((x, y, z), (rx, ry, rz)), ...]. cut: (point, normal) passed to cut_plane, or None.
+    Any lumpy mass: a stone, a fruit, a foot, a shoulder."""
+    out = blend_all([ellipsoid(P, V3(*c), V3(*r)) for (c, r) in blobs], k)
+    if cut is not None:
+        out = cut_plane(out, P, cut[0], cut[1])
+    return out

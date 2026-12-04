@@ -5,8 +5,9 @@
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'subjects'))
 from core11 import *
-from rig12 import *
+from human_rig import *
 
 TITLE = 'NARUTO UZUMAKI  -  rig build'
 

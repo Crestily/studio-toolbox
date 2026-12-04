@@ -5,9 +5,10 @@
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'subjects'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core11 import *
-from rig12 import *
+from human_rig import *
 from naruto3 import band, plate, FACE_X, _surface_x, _strands
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -192,6 +193,7 @@ def _hand(P, sy=1):
         (pz - 0.10 * u, px + 0.008 * u, py, 0.076 * u, 0.150 * u),
         (pz - 0.24 * u, px + 0.010 * u, py, 0.070 * u, 0.152 * u)],
         power=2.6, cap=0.020 * u)
+    fingers = []
     for fy in (-0.090, -0.030, 0.030, 0.090):
         y0 = py + sy * fy * u
         f = jointed_chain(P, [
@@ -201,13 +203,13 @@ def _hand(P, sy=1):
             (px - 0.002 * u, y0, pz - 0.54 * u)],
             [0.036 * u, 0.033 * u, 0.029 * u, 0.023 * u],
             crease=0.004 * u, crease_w=0.016 * u)
-        d = blend(d, f, 0.010 * u)
+        fingers.append(f)
     th = jointed_chain(P, [
         (px + 0.010 * u, py - sy * 0.110 * u, pz - 0.06 * u),
         (px + 0.070 * u, py - sy * 0.150 * u, pz - 0.14 * u),
         (px + 0.085 * u, py - sy * 0.160 * u, pz - 0.24 * u)],
         [0.040 * u, 0.034 * u, 0.027 * u], crease=0.004 * u, crease_w=0.016 * u)
-    return blend(d, th, 0.008 * u)
+    return blend_all([d, th] + fingers, 0.008 * u)
 
 
 def hands(P):
@@ -245,7 +247,7 @@ def skull(P):
     return swept_loft(P, stations=_head_stations(), safety=0.85)
 
 
-HX = {k: _surface_x(lambda Q: skull(Q), y, z)
+HX = {k: surface_point(skull, 'x', y, z)
       for k, (y, z) in (('brow', (0.0, FP['brow'][2])), ('eye', (FP['eye'][0][1], FP['eye'][0][2])),
                         ('nose', (0.0, FP['nose'][2])), ('mouth', (0.0, FP['mouth'][2])),
                         ('chin', (0.0, L['chin'][2] + 0.015)),
@@ -336,7 +338,7 @@ def jacket(P):
     # The shell is built from the torso's own section table with a millimetre grow, not by pushing
     # the field out: shell_offset scales with the field's gradient, and the swept field is smooth
     # enough there that a 32 mm offset came out at 66 mm, wide enough to swallow the arms.
-    st = _torso(grow=0.034, zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028)
+    st = grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.034)
     z0, cx0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][4], st[0][5], st[0][7]
     roll = [(0, cx0, 0.0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
             (1, cx0, 0.0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
@@ -355,19 +357,14 @@ def jacket(P):
 
 def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
-    st = _torso(grow=0.022, zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100)
+    st = grow_sections(_torso(zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100), 0.022)
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     kz = L['knee_joint'][2]
     for sy in (1, -1):
-        lg = []
-        for (i, cx, cy, z, hu, hv, sp, pw) in _leg(sy, 0.016):
-            if z < L['ankle_joint'][2] + 0.050:
-                continue
-            t = z - kz
-            hu -= 0.013 * np.exp(-(t / 0.038) ** 2)      # the knee pulls the cloth in
-            hv -= 0.011 * np.exp(-(t / 0.038) ** 2)
-            hu += 0.009 * np.exp(-((t + 0.115) / 0.055) ** 2)   # calf
-            lg.append((i, cx, cy, z, hu, hv, sp, pw))
+        lg = [x for x in _leg(sy) if x[3] >= L['ankle_joint'][2] + 0.050]
+        lg = bump_sections(grow_sections(lg, 0.016),
+                           [(kz, -0.013, -0.011, 0.038),      # the knee pulls the cloth in
+                            (kz - 0.115, 0.009, 0.007, 0.055)])  # calf
         d = blend(d, swept_loft(P, stations=lg, safety=0.85, dome=(1.0, 0.0)), 0.008)
     return d
 
@@ -376,12 +373,12 @@ def _foot(P, sy):
     """A foot, not a box: heel, instep and toe mass blended, then cut flat on the ground."""
     a = _p(L['ankle_joint'], sy)
     ax, ay, az = a[0], a[1], a[2]
-    heel = ellipsoid(P, V3(ax - 0.062, ay, az - 0.042), V3(0.056, 0.042, 0.050))
-    mid = ellipsoid(P, V3(ax + 0.020, ay, az - 0.040), V3(0.082, 0.046, 0.042))
-    toe = ellipsoid(P, V3(ax + 0.112, ay, az - 0.052), V3(0.070, 0.049, 0.032))
-    d = blend(blend(heel, mid, 0.030), toe, 0.026)
-    d = blend(d, ellipsoid(P, V3(ax, ay, az - 0.018), V3(0.042, 0.040, 0.048)), 0.026)  # ankle
-    return np.maximum(d, 0.004 - P[:, 2])
+    return blob_cluster(P, [
+        ((ax - 0.062, ay, az - 0.042), (0.056, 0.042, 0.050)),   # heel
+        ((ax + 0.020, ay, az - 0.040), (0.082, 0.046, 0.042)),   # instep
+        ((ax + 0.112, ay, az - 0.052), (0.070, 0.049, 0.032)),   # toe mass
+        ((ax, ay, az - 0.018), (0.042, 0.040, 0.048))],          # ankle
+        k=0.026, cut=((0.0, 0.0, 0.004), (0.0, 0.0, -1.0)))
 
 
 def sandals(P):
