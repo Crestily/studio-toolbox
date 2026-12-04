@@ -525,6 +525,84 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
     return out
 
 
+def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000):
+    """SELF-INTERSECTION, the third validity fault. Two triangles of the same surface that pass through each other, or two faces in
+    exactly the same place, make the object invalid: a boolean on it is undefined, a volume is wrong, a renderer fights itself.
+    PASS or FAIL, not a score.
+
+    Two classes, because they need different tests:
+      crossing   : the two triangles cross the other's plane with vertices strictly on both sides (a tolerance of tol_factor x the
+                   median edge keeps shared-edge neighbours out: their shared vertices sit on the plane, so they never straddle it).
+      duplicate  : three vertices in the same places as another face's three, in any order and either winding. This is the tower's
+                   terrace fault in miniature and the smallest mesh that can show it.
+    Broad phase is a KDTree on triangle centroids with the radius from the triangle sizes, so it is O(n log n), and the pair tests are
+    vectorised. A coplanar overlap that is NOT an exact duplicate (two faces in the same plane, partly overlapping, different vertices)
+    is not detected: that needs a 2D polygon clip and is stated as a known limit rather than pretended.
+    """
+    V, F = M.V, M.F
+    tol = tol_factor * M.edge_median
+    tri = V[F]
+    C = tri.mean(1)
+    rad = np.linalg.norm(tri - C[:, None, :], axis=2).max(1)
+    # duplicates: round the vertices to the tolerance and hash the sorted triple
+    q = np.round(V / max(tol, 1e-12)).astype(np.int64)
+    keys = np.sort(q[F], axis=1)
+    _, inv, cnt = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
+    dup_groups = np.nonzero(cnt > 1)[0]
+    n_dup_faces = int(cnt[dup_groups].sum()) if len(dup_groups) else 0
+    dup_at = None
+    if len(dup_groups):
+        i = int(np.nonzero(inv == dup_groups[0])[0][0])
+        dup_at = C[i].tolist()
+    # crossings
+    N = face_normals(V, F)
+    d0 = np.einsum('ij,ij->i', N, tri[:, 0, :])
+    hits = []
+    tree = cKDTree(C)
+    rq = 2.0 * np.percentile(rad, 99.0) + tol
+    for i0 in range(0, len(F), chunk):
+        idx = np.arange(i0, min(i0 + chunk, len(F)))
+        cand = tree.query_ball_point(C[idx], rq)
+        pi, pj = [], []
+        for a_, lst in zip(idx, cand):
+            for b_ in lst:
+                if b_ > a_:
+                    pi.append(a_); pj.append(b_)
+        if not pi:
+            continue
+        pi = np.asarray(pi); pj = np.asarray(pj)
+        close = np.linalg.norm(C[pi] - C[pj], axis=1) < (rad[pi] + rad[pj] + tol)
+        pi, pj = pi[close], pj[close]
+        if not len(pi):
+            continue
+        shared = np.zeros(len(pi), bool)
+        for k in range(3):
+            for m in range(3):
+                shared |= (F[pi, k] == F[pj, m])
+        pi, pj = pi[~shared], pj[~shared]
+        if not len(pi):
+            continue
+        dj = np.einsum('ij,ij->i', N[pi], tri[pj, 0, :] - tri[pi, 0, :])       # j's vertices against i's plane
+        di = np.einsum('ij,ij->i', N[pj], tri[pi, 0, :] - tri[pj, 0, :])
+        dj = np.stack([dj, np.einsum('ij,ij->i', N[pi], tri[pj, 1, :] - tri[pi, 0, :]),
+                       np.einsum('ij,ij->i', N[pi], tri[pj, 2, :] - tri[pi, 0, :])], 1)
+        di = np.stack([di, np.einsum('ij,ij->i', N[pj], tri[pi, 1, :] - tri[pj, 0, :]),
+                       np.einsum('ij,ij->i', N[pj], tri[pi, 2, :] - tri[pj, 0, :])], 1)
+        straddle_j = (dj.max(1) > tol) & (dj.min(1) < -tol)
+        straddle_i = (di.max(1) > tol) & (di.min(1) < -tol)
+        hit = np.nonzero(straddle_i & straddle_j)[0]
+        if len(hit):
+            hits.append(np.stack([pi[hit], pj[hit]], 1))
+        if sum(len(h) for h in hits) > max_hits:
+            break
+    H = np.concatenate(hits, 0) if hits else np.zeros((0, 2), np.int64)
+    out = dict(verdict='FAIL' if (len(H) or n_dup_faces) else 'PASS', tol=tol, tol_factor=tol_factor,
+               median_edge=M.edge_median, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup_faces,
+               crossing_at=(C[H[0, 0]].tolist() if len(H) else None), duplicate_at=dup_at,
+               note='coplanar partial overlap that is not an exact duplicate is not detected (needs a 2D polygon clip)')
+    return out
+
+
 def refusal_reason(M):
     nb, nn = M.n_boundary_edges, M.n_nonmanifold_edges
     nopen = int((~M.comp_closed).sum())
@@ -831,9 +909,17 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                   'the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, '
                   'the representation or a declared minimum feature size has to change.'
                   % (1000 * rep['sheets']['min_separation'], np.round(rep['sheets']['at'], 3).tolist(), 1000 * rep['sheets']['threshold']))
+    rep['self_intersections'] = self_intersections(M)
+    if rep['self_intersections']['verdict'] == 'FAIL':
+        si = rep['self_intersections']
+        fl.append('SELF-INTERSECTION: FAIL - %d crossing triangle pairs and %d faces in the same place as another (tolerance %.3g mm). '
+                  'The object is not a surface: a boolean on it is undefined, a volume is wrong. First at %s.'
+                  % (si['n_crossing_pairs'], si['n_duplicate_faces'], 1000 * si['tol'],
+                     np.round(si['crossing_at'] or si['duplicate_at'] or [0, 0, 0], 3).tolist()))
     rep['verdict'] = dict(fold_backs=cr.get('verdict', 'REFUSED') if not cr.get('refused') else 'REFUSED',
                           creases='scored' if not cr.get('refused') else 'REFUSED',
                           resolution_floor=rep['sheets']['verdict'],
+                          self_intersection=rep['self_intersections']['verdict'],
                           note=cr.get('verdict_note', '') or ('crease numbers are refused: ' + cr.get('reason', '')))
     if rep['verdict']['fold_backs'] == 'FAIL':
         fl.insert(0, 'FOLD-BACK: FAIL - the surface is inside out across %d edges in %d chains. Volume, normals and any downstream '

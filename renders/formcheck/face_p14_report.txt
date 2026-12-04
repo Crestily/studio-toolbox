@@ -2,7 +2,8 @@ FORM CHECK  face_p14
 mesh: 169975 verts, 339954 faces, 1 components, closed, boundary edges 0, non-manifold edges 0
       bbox diag 0.5876, volume 0.008117, surface area 0.2767, median edge 0.00153
 
-VERDICT   fold-backs: FAIL   |   resolution floor: FAIL   |   creases: scored
+VERDICT   fold-backs: FAIL   |   resolution floor: FAIL   |   self-intersection: FAIL   |   creases: scored
+          6200 crossing triangle pairs, 0 faces in the same place as another, tolerance 0.0306 mm, first at [-0.165, 0.029, -0.25]
           thinnest opposite-facing pair 0.136 mm at [-0.073, 0.023, 0.025], against a 1.53 mm median edge (27 pairs under it, 120000 samples at 1.5 mm spacing)
           the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases.
 
@@ -112,3 +113,4 @@ FLAGS
   - section bulge at 11% of axis, area 4.99 of the higher neighbouring trough
   - section bulge at 77% of axis, area 2.95 of the higher neighbouring trough
   - RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 0.136 mm apart at [-0.073, 0.023, 0.025], under the 1.53 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change.
+  - SELF-INTERSECTION: FAIL - 6200 crossing triangle pairs and 0 faces in the same place as another (tolerance 0.0306 mm). The object is not a surface: a boolean on it is undefined, a volume is wrong. First at [-0.165, 0.029, -0.25].

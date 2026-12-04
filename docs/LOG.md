@@ -1,4 +1,9 @@
 # Studio LOG (long run, ends 5:30 PM PST Dec 3 2026)
+
+**THIS FILE IS APPEND-ONLY.** Several agents write here. A git conflict is resolved by keeping BOTH sides, never by choosing one:
+put the incoming block first, then your own, and drop the markers. Losing another agent's entry loses a measurement nobody can
+re-derive.
+
 - r3 checkpoint zip untouched: snapshots/studio_r3_tools_only_restore_point.zip
 - core3 (113 tools): light/camera/surface core. core4: eyes loop r1..r7 on old car (rounds/ in core4). Old car exhausted.
 - Next: v1, v2, ... = new body rebuilt from PLAN.md (core4/PLAN.md) with section_loft tool. Folder per version: /downloads/studio/vN/.
@@ -2307,3 +2312,34 @@ parallel to it (a plan view used to normalise a zero vector, return NaN and rend
 surface piecewise-ruled - flat panels with a hard crease at every knot, which reads as a low-poly mesh rather than a
 coarse cell. Profiles must be C1. `core41.curve1d` is not a usable answer because its smoothing depends on the sample
 batch (u=0.5 returns 0.17348 at 101 samples and 0.18268 at 9).
+Wrap the builder, capture the field the mesher itself fuses, and sample it. mass1.fillet_fuse builds its signed distance inside itself
+and returns only the mesh, so a probe replaced that function for one build, rebuilt the same closure from the same masses, radii, carves
+and post ridges, and kept it. Then, for each suspect point, a line along the local surface normal 40 mm long at 10 um steps: count sign
+changes and take a central difference 20 um either side of the crossing for the gradient. One crossing and |grad| near 1 means the field is
+a true distance and the fault is downstream; two or more crossings means the field is folded. It settled the p14 ear in a minute, and it
+also split one fault into two: the ear folds are in the base mesh (mesher, sheets 0.136 mm apart), the cheek fold needs refine followed by
+displacement and is in neither alone.
+
+## house rule: an instrument must be shown to fail when the thing it measures is absent
+
+Every instrument ships with the case that should read zero, and that case runs in its test file. Four instruments reported a true number
+about the wrong thing today, and not one of them was a coding mistake in the arithmetic: the arithmetic was right, the reference was
+wrong.
+
+- formcheck's bulge detector compared each local maximum against the GLOBAL minimum on each side, so a capped solid's caps made every
+  local maximum look like a bulge: a plain capsule reported 1.8x bulges at three places that do not exist. Fixed to the nearest local
+  trough; the capsule is the pinned case.
+- the feline's joint crease measured a neighbouring joint through its ball.
+- the tree's half-height radius measured a primary.
+- Main's own floor band at 1.07 pixels was called a mesh fault when it was a sub-pixel feature.
+
+The rule catches all four: if the instrument cannot be made to read zero on the shape where the thing is absent, the number it reports
+on the shape where the thing is present means nothing.
+
+## self-intersection is a validity fault, not a score
+
+A mesh with two triangles passing through each other is not a surface: a boolean on it is undefined, a volume is wrong, a renderer fights
+itself. The tower's terrace bands had caps and side walls built from the same loop, so the triangles overlapped along the inner corner,
+and it read as a crumb in the render through two passes of being explained as resolution and then as coincident surfaces; rendering the
+plates without the envelope is what found it. It joins fold-backs and the resolution floor on the verdict line, PASS or FAIL, before any
+score.

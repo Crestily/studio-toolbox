@@ -1725,10 +1725,26 @@
   "normals_dot": -0.9911457658109679,
   "verdict": "FAIL"
  },
+ "self_intersections": {
+  "verdict": "FAIL",
+  "tol": 3.0599929260989226e-05,
+  "tol_factor": 0.02,
+  "median_edge": 0.0015299964630494612,
+  "n_crossing_pairs": 6200,
+  "n_duplicate_faces": 0,
+  "crossing_at": [
+   -0.16478289663791656,
+   0.029266666620969772,
+   -0.25049877166748047
+  ],
+  "duplicate_at": null,
+  "note": "coplanar partial overlap that is not an exact duplicate is not detected (needs a 2D polygon clip)"
+ },
  "verdict": {
   "fold_backs": "FAIL",
   "creases": "scored",
   "resolution_floor": "FAIL",
+  "self_intersection": "FAIL",
   "note": "the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases."
  },
  "flags": [
@@ -1737,6 +1753,7 @@
   "section pinch at 36% of axis, area 0.34 of the lower neighbouring peak",
   "section bulge at 11% of axis, area 4.99 of the higher neighbouring trough",
   "section bulge at 77% of axis, area 2.95 of the higher neighbouring trough",
-  "RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 0.136 mm apart at [-0.073, 0.023, 0.025], under the 1.53 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change."
+  "RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 0.136 mm apart at [-0.073, 0.023, 0.025], under the 1.53 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change.",
+  "SELF-INTERSECTION: FAIL - 6200 crossing triangle pairs and 0 faces in the same place as another (tolerance 0.0306 mm). The object is not a surface: a boolean on it is undefined, a volume is wrong. First at [-0.165, 0.029, -0.25]."
  ]
 }

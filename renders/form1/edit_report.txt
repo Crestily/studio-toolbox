@@ -1,0 +1,84 @@
+FORM CHECK  edit
+mesh: 40106 verts, 80208 faces, 1 components, closed, boundary edges 0, non-manifold edges 0
+      bbox diag 1.246, volume 0.06311, surface area 1.032, median edge 0.00601
+
+VERDICT   fold-backs: PASS   |   resolution floor: PASS   |   creases: scored
+          thinnest opposite-facing pair 0 mm at -, against a 6.01 mm median edge (0 pairs under it, 120000 samples at 2.9 mm spacing)
+
+2  SILHOUETTE, front against side (orthographic, same scale)
+   height 0.3021 | front width 1.151 (3.810 of height) | side width 0.3711 (1.229 of height) | front/side width 3.101
+   silhouette area front 0.2601  side 0.08535  ratio 3.047
+   width by height band, top first (front span / side span / ratio):
+     band  1    0.3317    0.1633    2.03
+     band  2    0.5193    0.2313    2.25
+     band  3    0.6897    0.2789    2.47
+     band  4    0.8398    0.3124    2.69
+     band  5    0.9423    0.3378    2.79
+     band  6     1.036     0.354    2.93
+     band  7     1.091    0.3641    3.00
+     band  8     1.118    0.3692    3.03
+     band  9     1.133    0.3682    3.08
+     band 10     1.142    0.3631    3.15
+     band 11     1.147     0.356    3.22
+     band 12     1.149    0.3459    3.32
+     band 13     1.146    0.3317    3.46
+     band 14     1.139    0.3246    3.51
+     band 15     1.128    0.3114    3.62
+     band 16     1.109    0.2972    3.73
+     band 17     1.076    0.2728    3.94
+     band 18     1.016    0.2373    4.28
+     band 19     0.995    0.1876    5.30
+     band 20    0.9545    0.1258    7.59
+
+5  CROSS SECTIONS along given axis [1.0, 0.0, 0.0], 24 planes, extent 1.151
+   pos%%   area        loops   step ratio
+      3     0.02826     1   
+      7     0.04796     1     1.70
+     11     0.06265     1     1.31
+     15     0.06406     1     1.02
+     19     0.06411     1     1.00
+     23     0.06374     1     0.99
+     28     0.06309     1     0.99
+     32     0.06243     1     0.99
+     36     0.06224     1     1.00
+     40     0.06281     1     1.01
+     44     0.06347     1     1.01
+     48     0.06362     1     1.00
+     52     0.06283     1     0.99
+     56     0.06127     1     0.98
+     60     0.05931     1     0.97
+     64     0.05742     1     0.97
+     68     0.05593     1     0.97
+     72      0.0546     1     0.98
+     77     0.05343     1     0.98
+     81     0.05244     1     0.98
+     85     0.05169     1     0.99
+     89     0.05123     1     0.99
+     93     0.04831     1     0.94
+     97     0.02854     1     0.59
+   largest rise x1.70 at 5%; largest drop x0.59 at 95%; max/min area 2.3
+   pinches: none
+   bulges:  none
+
+   LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset 0 from bbox centre)
+   max 0.06195 (4.97% of diag) at [0.669, -0.172, -0.026] on the left | p99 4.79% | p95 4.25% | mean 1.93% | sample spacing 0.0041
+
+THRESHOLDS (core/formcheck1.py top): crease > 20 deg, fold-back > 150 deg, chains < 4 edges dropped, left-right flag 2% of diagonal, pinch < 0.80, bulge > 1.25, thin = host radius < 1.0 x edge
+
+4  FOLD-BACKS (a mesh fault: adjacent faces folded over each other, |signed dihedral| > 150 deg) 0 edges in 0 chains
+
+4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave 20 to 150 deg)
+   120312 edges, 240 concave above threshold, 287 convex above threshold; sharpest concave 83.1 deg; 4 chains listed, 0 thin-geometry chains set aside, 37 short chains dropped as noise
+   #1    83.1 deg max (mean  36.1)   184 edges  length 0.937  at (0.010, 0.044, -0.096)
+   #2    33.8 deg max (mean  28.7)     4 edges  length 0.0227  at (-0.002, 0.144, -0.049)
+   #3    28.8 deg max (mean  24.3)     5 edges  length 0.0288  at (0.022, 0.067, -0.135)
+   #4    26.9 deg max (mean  23.5)     6 edges  length 0.0276  at (0.031, -0.071, -0.123)
+
+IMAGES FOR THE EYE: 1 basic form without texture, 3 three-quarter no deformity -> *_sheet.png; 4 masses not cut -> *_creases.png;
+                    6 local edits -> run with --against AFTER_MESH to get *_edit.png
+
+FLAGS
+  - 4 concave crease chains above 20 deg, sharpest 83.1 deg
+  - left-right deviation max 5.0% of diagonal at [0.669, -0.172, -0.026]
+
+EDIT /tmp/forms/edit_before.npz -> /tmp/forms/edit_after.npz (an aid; the criterion is the picture edit_edit.png): max surface displacement before->after 0.05515, after->before 0.05503, 26.3% of the surface moved more than 0.5% of the diagonal

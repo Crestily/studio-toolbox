@@ -46,8 +46,13 @@ def text_report(name, r):
     vd = r.get('verdict')
     if vd:
         L.append('')
-        L.append('VERDICT   fold-backs: %s   |   resolution floor: %s   |   creases: %s' % (
-            vd['fold_backs'], vd.get('resolution_floor', '-'), vd['creases']))
+        L.append('VERDICT   fold-backs: %s   |   resolution floor: %s   |   self-intersection: %s   |   creases: %s' % (
+            vd['fold_backs'], vd.get('resolution_floor', '-'), vd.get('self_intersection', '-'), vd['creases']))
+        si = r.get('self_intersections') or {}
+        if si:
+            L.append('          %d crossing triangle pairs, %d faces in the same place as another, tolerance %.3g mm%s' % (
+                si['n_crossing_pairs'], si['n_duplicate_faces'], 1000 * si['tol'],
+                (', first at ' + str(np.round(si['crossing_at'], 3).tolist())) if si.get('crossing_at') else ''))
         sh = r.get('sheets') or {}
         if sh:
             L.append('          thinnest opposite-facing pair %.3g mm at %s, against a %.3g mm median edge (%d pairs under it, %d samples at %.2g mm spacing)' % (

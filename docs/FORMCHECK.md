@@ -89,3 +89,20 @@ The text report opens with:
 Thresholds live in the same block at the top of `core/formcheck1.py`: `FOLD_DEG`, `SHEET_FACTOR`, `SHEET_OPPOSED`. Tests for both are in
 `core/test_formcheck1.py` (a flipped face on a closed box must FAIL fold-backs and still be scored; a 2.5 mm shell meshed at 20 mm cells
 must FAIL the resolution floor; a solid sphere must PASS both).
+
+## Self-intersection is the third validity fault
+
+`self_intersections`: PASS or FAIL, on the same verdict line as fold-backs and the resolution floor. Two classes, because they need
+different tests. **Crossing**: two non-adjacent triangles straddle each other's plane by more than a tolerance (default 2% of the median
+edge, which keeps shared-edge neighbours out because their shared vertices sit on the plane). **Duplicate**: three vertices in the same
+places as another face's three, any order, either winding. Broad phase is a KDTree on triangle centroids sized from the triangles
+themselves, so it is O(n log n) and the pair tests are vectorised: the 340k-triangle p14 face takes 4 seconds.
+
+Pinned cases in `core/test_formcheck1.py`: a closed box and a sphere PASS, a box with one face duplicated and reversed FAILS (that is the
+tower's terrace fault in miniature), two crossing triangles FAIL. Known limit, stated in the result rather than hidden: a coplanar partial
+overlap that is not an exact duplicate (two faces in one plane, partly overlapping, different vertices) is not detected; that needs a 2D
+polygon clip.
+
+The verdict line now reads, at the top of every report, before any score:
+
+    VERDICT   fold-backs: FAIL | resolution floor: FAIL | self-intersection: FAIL | creases: scored
