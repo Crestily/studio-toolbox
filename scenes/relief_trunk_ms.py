@@ -51,5 +51,5 @@ else:
 PARTS = [dict(verts=V2, normals=N2, colors=col, rough=0.9, metal=0.0, spacing=SAMP)]
 _t = np.array([0.0, 0.0, 1.6]); _d = np.array([np.sin(np.radians(37)) * np.cos(np.radians(8)), -np.cos(np.radians(37)) * np.cos(np.radians(8)), np.sin(np.radians(8))])
 CAM = dict(pos=tuple(_t + float(os.environ.get('CAMD', 6.5)) * _d), target=tuple(_t), fov=30)
-LIGHTS = [dict(dir=(0.85, -0.05, 0.50), color=(1.0, 0.97, 0.92), intensity=1.1, shadow=True), dict(dir=(-0.6, 0.45, 0.3), color=(0.9, 0.92, 1.0), intensity=0.3, shadow=False)]
+LIGHTS = [dict(dir=(0.85, -0.05, 0.50), color=(1.0, 0.97, 0.92), intensity=1.1, shadow=os.environ.get('SHADOW', '1') == '1'), dict(dir=(-0.6, 0.45, 0.3), color=(0.9, 0.92, 1.0), intensity=0.3, shadow=False)]
 ENV = dict(bg=(0.80, 0.80, 0.80)); EXPOSURE = 1.0
