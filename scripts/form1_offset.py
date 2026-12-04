@@ -67,6 +67,14 @@ footer = ('hollow wall: requested %.2f mm = %.2f cells; core %.1f mm (minimum %.
 rep, M = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                    out_prefix=OUT + '/offset', title='hollow envelope: a %.1f mm wall inside the envelope' % (1000 * WALL),
                    footer=footer, h=H)
+if rep.get('walls'):
+    for w in rep['walls']['pairs']:
+        if w['min'] is not None:
+            print('WALL %s<->%s: closest %s, median %.2f mm, %d/%d vertices facing (%.0f%%)' % (
+                w['role_a'], w['role_b'], K.counts_in_units(w['min'], H, M.edge_median), 1000 * w['median'],
+                w['n'], w['vertices'], 100 * w['facing']))
+print('topology', rep['topology']['components'], 'components, nesting depth', rep['topology']['nesting_depth'],
+      'roles', rep['topology']['roles'], 'material volume %.5f m3' % rep['topology']['volume'])
 print('VERDICT', rep['verdict'])
 print('mesh', rep['mesh'])
 print('flags', rep['flags'][:3])

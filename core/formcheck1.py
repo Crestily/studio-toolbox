@@ -688,6 +688,63 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
     return out
 
 
+def wall_between_components(M, h=None, factor=SHEET_FACTOR):
+    """THIN WALLS BETWEEN COMPONENTS, driven by the geometry instead of by luck.
+
+    Uniform sampling on two independent surfaces cannot be relied on to find a thin wall: at 6.7 mm sample spacing against a 6.5 to
+    9.7 mm wall almost every close pair lies along a sheet rather than across the wall, which is what the old diagnostic showed
+    (275,570 pairs inside 12 mm, median cosine -0.01, no cross-wall pair). So for every vertex of each component take its NEAREST
+    vertex on each other component: linear, and it guarantees a cross-component pair for every vertex, so a wall cannot be missed
+    by luck.
+
+    Whether material lies between the two components is decided by ROLE, the one fact component_roles() determines: the material
+    direction at a vertex is -sign * N, which is inward for a solid skin and outward for a cavity shell. The segment must run along
+    the material direction at BOTH ends. Returns None for a single-component mesh.
+    """
+    if M.n_comp < 2:
+        return None
+    thr = factor * M.edge_median
+    fn = face_normals(M.V, M.F)
+    comps = [np.unique(M.F[M.face_comp == c]) for c in range(M.n_comp)]
+    vn = {}
+    for c in range(M.n_comp):
+        f = M.face_comp == c
+        acc = np.zeros((len(M.V), 3)); cnt = np.zeros(len(M.V))
+        for k in range(3):
+            np.add.at(acc, M.F[f, k], fn[f])
+            np.add.at(cnt, M.F[f, k], 1.0)
+        vn[c] = acc / np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-30)
+    out = dict(threshold=thr, factor=factor, median_edge=M.edge_median, pairs=[])
+    for a in range(M.n_comp):
+        for b in range(M.n_comp):
+            if a == b:
+                continue
+            Pa = M.V[comps[a]]
+            d, j = cKDTree(M.V[comps[b]]).query(Pa)
+            Pb = M.V[comps[b]][j]
+            u = (Pb - Pa) / np.maximum(d, 1e-30)[:, None]
+            ma = -_role_sign(M, a) * vn[a][comps[a]]
+            mb = -_role_sign(M, b) * vn[b][comps[b]][j]
+            along = (np.einsum('ij,ij->i', ma, u) > 0.5) & (np.einsum('ij,ij->i', mb, -u) > 0.5)
+            rec = dict(a=a, b=b, n=int(along.sum()), facing=float(along.mean()), vertices=int(len(Pa)),
+                       role_a=str(M.comp_role[a]), role_b=str(M.comp_role[b]), min=None)
+            if along.any():
+                dd = d[along]
+                k = int(dd.argmin())
+                rec.update(min=float(dd.min()), median=float(np.median(dd)),
+                           at=(0.5 * (Pa[along][k] + Pb[along][k])).tolist(),
+                           under_threshold=int((dd < thr).sum()),
+                           min_cells=(float(dd.min() / h) if h else None),
+                           min_median_edges=float(dd.min() / max(M.edge_median, 1e-30)))
+            out['pairs'].append(rec)
+    return out
+
+
+def _role_sign(M, c):
+    """+1 for solid, -1 for cavity, from the roles component_roles() decided once."""
+    return 1.0 if str(M.comp_role[c]) == 'solid' else -1.0
+
+
 def _face_neighbours(M):
     """Sorted int64 keys (fa * n_f + fb) for every pair of faces that share a vertex. Two faces one ring apart are the same
     sheet, so their distance is the cell size, not a separation. Sparse throughout: 200k faces would need 160 GB as a dense
@@ -1306,6 +1363,21 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                      np.round(rep['sheets']['at'], 3).tolist(), units_line(h, rep['sheets']['median_edge']),
                      1000 * rep['sheets']['threshold']))
     rep['units'] = dict(h=h, cell=h, median_edge=float(M.edge_median), line=units_line(h, M.edge_median))
+    rep['walls'] = wall_between_components(M, h=h)
+    if rep['walls'] is not None:
+        for w in rep['walls']['pairs']:
+            if w['min'] is None:
+                fl.append('wall between components %d (%s) and %d (%s): no vertex pair faces each other along the material '
+                          'direction, so there is no wall to measure there' % (w['a'], w['role_a'], w['b'], w['role_b']))
+                continue
+            fl.append('WALL between components %d (%s) and %d (%s): closest %s at %s over %d of %d facing vertex pairs '
+                      '(%.0f%% of the component faces the other), median %.2f mm; %d pairs under %.0f cells' % (
+                          w['a'], w['role_a'], w['b'], w['role_b'],
+                          counts_in_units(w['min'], h, M.edge_median), np.round(w['at'], 3).tolist(),
+                          w['n'], w['vertices'], 100.0 * w['facing'], 1000 * w['median'], w['under_threshold'], WIDE))
+            if w['min_cells'] is not None and w['min_cells'] < 1.5:
+                fl.append('WALL UNDER 1.5 CELLS: %.2f cells - thinner than the mesh can separate, so the two sheets may be '
+                          'bridged and no wall verdict survives this cell' % w['min_cells'])
     rep['topology'] = dict(components=int(M.n_comp), nesting_depth=[int(x) for x in M.comp_depth],
                            roles=[str(x) for x in M.comp_role], volume=float(M.volume),
                            note=('volume is a signed sum over roles: %d components, nesting depth %s, a cavity subtracts'

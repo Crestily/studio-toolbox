@@ -477,3 +477,22 @@ TWO INSTRUMENT DEFECTS THIS BUILD FOUND, both in formcheck1 and both the same fa
   normals are not what the criterion assumes. NEXT: print the ca/cb distribution for pairs whose two faces are in DIFFERENT
   components - that is a one-line split on face_comp and it will say which of the two it is. Do not quote a hollow verdict until
   this fires on the 9.7 mm wall it currently passes.
+
+## 16:3x - the wall test fires: the failure was the SAMPLING, not the geometry
+- wall_between_components(M, h): for every vertex of each component, its NEAREST vertex on each other component, then the
+  material-between test on the SEGMENT, with the material direction at a vertex = -role_sign * N (inward for a solid skin,
+  outward for a cavity shell). Linear, and it guarantees a cross-component pair for every vertex, so a wall cannot be missed by
+  luck - which is exactly what uniform sampling was doing (275,570 pairs inside 12 mm, median cosine -0.01, no cross-wall pair).
+- Result on the hollow envelope, wall declared 10.00 mm at h = 4.00 mm:
+    solid <-> cavity: closest 6.538 mm = 1.63 cells (1.64 median edges), median 9.83 mm, 85168/85168 vertices facing (100%)
+    cavity <-> solid: closest 6.538 mm = 1.63 cells (1.64 median edges), median 9.81 mm, 77944/77944 vertices facing (100%)
+    topology: 2 components, nesting depth [0, 1], roles [solid, cavity], material volume 0.00844 m3
+  The wall exists, it is 1.63 cells at its thinnest, and the validator now says so. The offset build is judgeable.
+- THE RULE, and it is a rule for every validator in the toolbox, not for this one: a validator that samples two surfaces uniformly
+  will keep missing thin features everywhere it is used. Drive the sampling from the geometry - nearest neighbour across
+  components - and the wall cannot be missed. Note that the failure was the sampling and not the geometry: the mesh was right the
+  whole time and the measurement was wrong, which is the direction that hurts, because it makes a correct design look fine when it
+  might not be.
+- Still open on this item: the 6.538 mm wall is 35% under the 10.00 mm declared, because the wall is built in the envelope field's
+  own units and |grad| is not 1 at a cove. Bounded-band redistance is the fix. Until then the offset scene is honest about the
+  achieved wall and does not claim the declared one.
