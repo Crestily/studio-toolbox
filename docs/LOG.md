@@ -1699,3 +1699,15 @@ and new points get true segment world spacing so rv clamps to the densified spac
 "clamp rv to the densified spacing" step built in, and it also fixed the v6 OOM (leaf edges no
 longer subdivide). Pair: renders_shade1/tree_densify-off_v7_0950c87b.png,
 renders_shade1/tree_densify-on_v7_2a7b65b5.png (pass+hash8 names, own dir).
+
+
+## pass 32b (13:26 PST): shape-only rule adopted - every render now ships with a full-grey clay version
+User standing instruction: shape only, flat neutral background, no ground/sky/haze/post; every render also in clay
+(all albedo one grey, emission off), form judged in clay. tree6.py gained a GREY=1 switch (COLORS all 0.72 grey,
+paint rules off). renders/tree_p32grey_2cd4b05b.png is the p32 clay. My renders were already flat-background clay
+lighting with no ground plane, so the only change is the grey pass. What the grey shows that colour hid: the 3347243
+trunk reads even more clearly as a vase - the bulge's lumpiness is geometry, not paint.
+fbm bead-ladder check (flower agent warning): none in my layers - leaf mottle is sin-product, vary1 noise_field runs
+2 octaves, no regular ladders on leaf rims or the crown envelope. Faint horizontal ridging on the trunk bulge is the
+engine's sweep/displacement, flagged. The dotted twigs are uniform-spaced along every thin member: renderer splat
+sampling (bug already with the render agent), not fbm - ruled out.

@@ -73,6 +73,8 @@ scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 BARK = T.COLORS['trunk']; TWIG = T.COLORS['twigs']; LEAF = T.COLORS['leaves']
 COLORS = {k: (LEAF if k in ('clumps', 'leaves') else (TWIG if k in ('twig', 'limb') else BARK)) for k in MESHES}
+if os.environ.get('GREY'):
+    COLORS = {k: (0.72, 0.72, 0.72) for k in MESHES}   # user rule: judge form in clay, all albedo one grey
 DEFAULT_COLOR = T.DEFAULT_COLOR
 MATERIALS = T.MATERIALS
 MATERIALS_OF = {k: ('leaf' if k in ('clumps', 'leaves') else 'bark') for k in MESHES}
@@ -92,4 +94,4 @@ def _leaf_paint(verts, normals, colors, mask):
     g = g * np.array([[[1.0, 1.0, 1.18]]])                                 # hue toward the photo's green (ours read too yellow)
     colors[idx] = colors[idx] * g
     return colors
-COLOR_RULES = [dict(object='clumps', kind='fn', fn=_leaf_paint)]
+COLOR_RULES = [] if os.environ.get('GREY') else [dict(object='clumps', kind='fn', fn=_leaf_paint)]
