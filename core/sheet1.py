@@ -1,4 +1,9 @@
-"""sheet1: ONE sheet function, so that a picture of record is the same object everywhere.
+"""
+
+OWNER: the toolbox agent. Three agents edited this file in one night and produced a stale pin inside an hour.
+Send the change you need here, or make it and say so in the same message - and update core/test_sheet1.py in the
+SAME commit as the change. A pin that describes a module that no longer exists is worse than no pin.
+sheet1: ONE sheet function, so that a picture of record is the same object everywhere.
 
   import sheet1
   sheet1.make_sheet(meshes, verdict, 'renders/x_sheet.png', title='...', h_m=0.0035)

@@ -1,4 +1,8 @@
-"""precond1: declared numbers checked against the cell, before anything is built.
+"""
+
+OWNER: the toolbox agent. Two agents call this module now. Change it and update core/test_precond1.py in the
+SAME commit, or the next agent's pull fails on a pin that describes a module that no longer exists.
+precond1: declared numbers checked against the cell, before anything is built.
 
 CELL CONVENTION, stated once: the repo uses two, and they differ by 2.5x. The surface kernel's cell EQUALS its h
 (h 0.0035 m -> 3.50 mm cell). The form agent's cell is 2.5 * h (h 0.0035 m -> 8.75 mm cell). Every check here

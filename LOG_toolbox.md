@@ -1,5 +1,10 @@
 # toolbox: shared infrastructure (commit.sh, spatial1, name hygiene)
 
+OWNERSHIP RULE (main, Dec 4): the toolbox agent owns core/sheet1.py and core/precond1.py. Other agents adopt them
+freely - that is the point - but changes go through the owner, or are made and reported in the same message, and the
+module's pin (core/test_sheet1.py, core/test_precond1.py) is updated in the SAME commit as the change. Three authors
+in one night produced a stale pin inside an hour with nobody at fault; one owner and same-commit pins is the fix.
+
 ## Dec 4 15:31 PST: commit.sh stops lying about 401/403, spatial1, scene/core name collisions fixed
 - scripts/commit.sh: on push failure it now reads the actual git error. Non-fast-forward (the common case - the branch moved under the agent) triggers `git -c "url.https://x-access-token:$TOKEN@github.com/.insteadOf=https://github.com/" pull --rebase origin main` and ONE push retry, and says so. The old "401/403 token missing" message only prints when the error actually is auth. Rebase conflicts keep both sides of append-only logs; no -X theirs anywhere. docs/LOG.md staged changes are unstaged with a note (rule: nobody edits docs/LOG.md; append to your own LOG_<subject>.md at root).
 - core/spatial1.py: shared spatial index (PointGrid, TriGrid with query_point/query_aabb/query_segment/nearest_tri, exact point_tri_dist2 and seg_aabb_overlap). For the face agent's probe and the kernel agent's bone AABB prefilter: prefilter with the grid, exact-test the shortlist, never loop the full mesh per query.
