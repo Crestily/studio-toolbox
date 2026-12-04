@@ -84,10 +84,15 @@ def drag_path(centre, direction, length, n=8):
 
 def clay_pass(mass, P, spec, lo, hi):
     """One pass of add and carve on the same mass: lumps first (material placed and joined), then the
-    brush stack (push, pull, cut, groove) on the surface that results. spec = {'lumps': [...], 'brush': [...]}"""
+    brush stack (push, pull, cut, groove) on the surface that results. spec = {'lumps': [...], 'brush': [...]}
+    `floor` keeps a wall of at least that thickness: a groove that would cut through the mass stops at the
+    floor instead, which is what stops a crease from punching a hole in a thin cheek."""
     d = clay_lumps(mass, P, spec.get('lumps') or [], lo, hi)
     ops = spec.get('brush') or []
     if ops:
         host = lambda Q: clay_lumps(mass, Q, spec.get('lumps') or [], lo, hi)
         d = brush_stack(d, P, snap_ops(host, ops, lo, hi))
+    floor = float(spec.get('floor', 0.0) or 0.0)
+    if floor > 0.0:
+        d = np.minimum(d, mass(P) + floor)
     return d

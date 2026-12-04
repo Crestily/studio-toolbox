@@ -717,3 +717,7 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   ring on the forehead; the two cheek lumps thin the wall in front of the eyeball, so the white eye shows
   through as a slit on each cheek; and the nose mass sits at the eye line instead of the nose base.
   The head stays at the known state (fe8092a baseline) until pass 1 beats it on the sheet.
+- A cut needs a floor. `floor` in clay_pass keeps a wall of at least that thickness by unioning the stroked
+  field with the pre-stroke mass grown in by the floor: d = min(d, mass + floor). At 4 mm it closed the
+  hole at the nose bridge and the notch under the mouth. Two slits are still open, one on each cheek and
+  one at the chin; boundary-edge count on the extracted form is in the log line above this one.

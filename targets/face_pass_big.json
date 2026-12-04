@@ -1,18 +1,18 @@
 {
  "name": "face_pass_big",
- "note": "Pass 1: the big forms of one face as clay on one mass. Nothing here names a body part; each lump is a station (y,z) with a size, a proud distance and a blend radius.",
+ "note": "Pass 1: the big forms of one face as clay on one mass. Both ends of the nose mass are computed from the photo rows: bridge at z 0.1475 (row 292), tip at z 0.088, 62.8 mm of length, 12 mm of projection. Stations are (y, z); the surface under each one decides where it starts.",
  "lumps": [
   {
    "kind": "capsule",
    "at": [
-    -0.096,
+    -0.102,
     0.0,
-    0.16
+    0.1475
    ],
    "to": [
+    -0.0025,
     0.0,
-    0.0,
-    -0.074
+    -0.0595
    ],
    "size": [
     0.0055,
@@ -22,52 +22,22 @@
    "r1": 0.0095,
    "out": 0.0,
    "k": 0.02,
-   "note": "one mass flowing from the brow line down to the nose tip, 74 mm long, 11 mm thick at the brow, 19 mm at the tip"
-  },
-  {
-   "at": [
-    -0.088,
-    0.056,
-    0.108
-   ],
-   "size": [
-    0.012,
-    0.02,
-    0.02
-   ],
-   "out": -0.001,
-   "k": 0.018,
-   "note": "cheek volume, left"
-  },
-  {
-   "at": [
-    -0.088,
-    -0.056,
-    0.108
-   ],
-   "size": [
-    0.012,
-    0.02,
-    0.02
-   ],
-   "out": -0.001,
-   "k": 0.018,
-   "note": "cheek volume, right"
+   "note": "the nose as one mass flowing from the bridge row down to the tip: 11 mm thick at the bridge, 19 mm at the tip, 62.8 mm long, tip 12 mm proud"
   },
   {
    "at": [
     -0.09,
     0.0,
-    0.012
+    0.014
    ],
    "size": [
-    0.012,
-    0.026,
-    0.016
+    0.011,
+    0.024,
+    0.014
    ],
-   "out": -0.002,
+   "out": -0.001,
    "k": 0.016,
-   "note": "chin mass"
+   "note": "chin mass at z 0.014, the photo chin row is z 0.0020"
   }
  ],
  "brush": [
@@ -108,5 +78,6 @@
    },
    "note": "brow line pushed back 4 mm so the nose mass can flow out of it"
   }
- ]
+ ],
+ "floor": 0.004
 }
