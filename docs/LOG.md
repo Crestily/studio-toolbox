@@ -1240,3 +1240,12 @@ Trunk splat spacing 0.007 with a 216k-vertex trunk did not finish a detail view 
 over a 0.4 m radius trunk the splat count explodes. So making bark relief read is not just a mesh cell
 question; the splat spacing, the cell size and the shading have to be chosen together, and a close view
 needs a smaller region, not a finer spacing over the whole trunk.
+
+## Successor restore + core28 high-level layer (2026-12-04 11:03 PST)
+Restored from GitHub in a fresh workspace (clone, copy to /downloads, render works; the 2 GB / 1 CPU box
+renders the oak in about 75 s uncached, 8 s cached). Added core/core28.py: `fill` (volume scatter through
+an envelope, density by shell bias and distance to wood, aim from nearest member), `bark` (ridge stack
+from a list of numbers), `rig(preset)` (sun and clay settings, three presets), `frame(bbox, aspect)`
+(camera fit). scenes/tree3.py uses grow + fill: crown is a dome with limbs visible through it, no hole.
+mesh_scene.py now reads LIGHT from the scene when the env var is unset. Not yet: rig and frame are not yet
+wired into the scene end to end, shadows still not called, bark relief still weak at distance.

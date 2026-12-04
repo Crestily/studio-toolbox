@@ -157,7 +157,7 @@ for view in sys.argv[3].split(','):
                   'smooth', 'ink', 'ink_width'):
             if os.environ.get(k.upper()):
                 kw[k] = float(os.environ[k.upper()])
-        LD = tuple(float(v) for v in os.environ.get('LIGHT', '0.55,-0.45,0.80').split(','))
+        LD = tuple(float(v) for v in (os.environ.get('LIGHT') or ','.join(str(x) for x in getattr(m, 'LIGHT', (0.55,-0.45,0.80)))).split(','))
         pm = float(kw.pop('paint_mix', 1.0))
         CL = COL if pm >= 1.0 else (COL0 * (1.0 - pm) + COL * pm)
         al = np.ones(len(V)); spv = np.zeros(len(V)); rgv = np.full(len(V), 0.5)
