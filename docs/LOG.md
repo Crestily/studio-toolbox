@@ -608,3 +608,10 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   rules were cleared when the eye object went away. Smooth render is the judge until that is fixed.
 - Cheek plane and jaw corner are now facets on the carved mass too, and the hair is back in the skull
   scene, so the three views read as a head with hair rather than a skull.
+- A target can carry its solved knobs (`"knobs"` in the target file); the scene and `kit_measure` read
+  them, so a solve is no longer thrown away.
+- The chin number was measuring the jaw: chin_w was read at z = 0.02H, which on this mass is inside the
+  jaw band. Measured at the chin (z = 0.004, band 0.003) it reads 67.5/68.
+- Skull numbers with its knobs: chin 70.5/68, jaw 136.5/126, cheek 192.8/182, temple 168/168,
+  depth 200/192, height 261/262. Jaw and cheek stay over because the ear and the jaw capsules add width
+  that a section knob cannot take away.

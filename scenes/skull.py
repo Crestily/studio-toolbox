@@ -16,6 +16,7 @@ LO, HI = HEAD['start']['lo'], HEAD['start']['hi']
 def block(P):
     return box(P, (np.asarray(LO) + np.asarray(HI)) / 2.0, (np.asarray(HI) - np.asarray(LO)) / 2.0, HEAD['start'].get('r', 0.004))
 KNOBS = {'w': 1.0, 'd': 1.0, 'chin': 1.0, 'jaw': 1.0, 'cheek': 1.0, 'temple': 1.0}
+KNOBS.update(HEAD.get('knobs') or {})
 def build(kn):
     return lambda P: form_solid(P, HEAD, kn, block)
 KNOBS, ERR, ROWS, HIST = solve(build, HEAD, KNOBS, LO, HI, rounds=7)

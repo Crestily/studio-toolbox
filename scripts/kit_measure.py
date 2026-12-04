@@ -13,6 +13,7 @@ lo = np.asarray(T['start']['lo'], float); hi = np.asarray(T['start']['hi'], floa
 def block(P): return box(P, (lo + hi) / 2.0, (hi - lo) / 2.0, float(T['start'].get('r', 0.004)))
 build = lambda kn: (lambda P: form_solid(P, T, kn, block))
 knobs = {k: 1.0 for k in knob_names}
+knobs.update({k: float(v) for k, v in (T.get('knobs') or {}).items() if k in knobs})
 def show(rows, kn):
     print('  %-12s %8s %8s %8s' % ('name', 'got', 'want', 'err'))
     for n, g, w, e in rows:
