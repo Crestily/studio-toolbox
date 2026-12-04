@@ -9,7 +9,7 @@ ok = True
 def chk(name, cond, note=''):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name, note)
 
-def build(taper=1.0, unused=1.0, height=2.0):
+def build(taper=1.0, unused=1.0, height=2.0, **extra):   # view/style constants are accepted and ignored
     n = 24
     z = np.linspace(0, height, n)
     r = taper * (1 - z / height) + 0.1                      # `unused` deliberately not wired to anything
@@ -17,14 +17,15 @@ def build(taper=1.0, unused=1.0, height=2.0):
     F = np.array([[i, (i + 1) % n, (i + 2) % n] for i in range(n - 2)])
     return V, F
 
-res = L.check(build, dict(taper=[0.5, 2.0], unused=[1.0, 5.0], height=[2.0, 3.0]), verbose=False)
+res = L.check(build, dict(taper=[0.5, 2.0], unused=[1.0, 5.0], height=[2.0, 3.0], VIEW_SCALE=[1.0, 2.0], LABEL_PAD=[0.0, 0.5]), verbose=False)
 chk('live parameter reported LIVE', res['taper']['changed'] and res['height']['changed'])
-chk('dead parameter reported DEAD', not res['unused']['changed'], str(res['unused']['hashes']))
+chk('dead geometry parameter named in the partition', res['partition']['dead_geometry'] == ['unused'], str(res['partition']))
+chk('view/style constants land in non_geometry', sorted(res['partition']['non_geometry']) == ['LABEL_PAD', 'VIEW_SCALE'], str(res['partition']['non_geometry']))
 chk('float noise does not fake liveness', L.default_hash(build(taper=1.0)) == L.default_hash(build(taper=1.0 + 1e-12)))
 def rejecting(v=1.0):
     if v > 1.5:
         raise ValueError('out of range')
     return np.zeros((3, 3))
 r2 = L.check(rejecting, dict(v=[1.0, 2.0]), verbose=False)
-chk('a rejected value is not liveness', not r2['v']['changed'] and r2['v']['errors'], str(r2['v']['hashes']))
+chk('rejected is its own bucket, never LIVE', not r2['v']['changed'] and 'v' in r2['partition']['rejected'] and 'v' not in r2['partition']['live'], str(r2['partition']))
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

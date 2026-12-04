@@ -12,6 +12,21 @@ measured axis IDENTICAL at every height. Two settings, same numbers.
 
 A parameter whose hash does not change is DEAD: print it and fix the wiring, or delete the declaration. Do not
 tune it - the model is not insensitive to it, the number is simply not reaching the geometry.
+
+THREE-WAY PARTITION, because a dead list nobody reads is worse than none. Every scene has view, caption and style
+constants that legitimately do not touch geometry; if they are mixed in with the real finds, the real finds die
+with them:
+  dead_geometry   ALL_CAPS numeric parameters that do not move the hash - the find, named individually
+  non_geometry    names in the scene's own NON_GEOMETRY allowlist, or matching a non-geometry prefix (VIEW_,
+                  RENDER_, STYLE_, LABEL_, FONT_, COLOUR_/COLOR_, WIDTH, HEIGHT, DPI). The SCENE owns the claim,
+                  not the checker guessing.
+  rejected        a value the builder raised on: not evidence either way, never counted as LIVE
+  live            moved the hash at least once with no error
+
+LIMIT, stated so a clean scan is not over-read: this catches a parameter that does nothing at ANY value. It does
+NOT catch a parameter that is connected but is not the controlling one - the face agent's lead taper changed its
+own print while the measured axis stayed fixed. That fault has no automatic test; only a measurement of the thing
+you actually care about catches it.
 """
 import hashlib
 import numpy as np
@@ -25,7 +40,14 @@ def default_hash(geom):
     return hashlib.sha256(np.round(np.asarray(geom, float), 9).tobytes()).hexdigest()[:12]
 
 
-def check(build, params, hashfn=None, base=None, verbose=True):
+NON_GEOMETRY_PREFIXES = ('VIEW_', 'RENDER_', 'STYLE_', 'LABEL_', 'FONT_', 'COLOUR_', 'COLOR_', 'WIDTH', 'HEIGHT', 'DPI')
+
+
+def _is_non_geometry(name, allow=()):
+    return name in set(allow) or name.upper().startswith(NON_GEOMETRY_PREFIXES)
+
+
+def check(build, params, hashfn=None, base=None, non_geometry=(), verbose=True):
     """Vary each declared parameter on its own and report which ones leave the output hash unchanged."""
     hashfn = hashfn or default_hash
     base = dict(base or {})
@@ -45,9 +67,20 @@ def check(build, params, hashfn=None, base=None, verbose=True):
         if verbose:
             print('%-28s %-8s %s' % (name, 'LIVE' if changed else 'DEAD',
                                      ' '.join('%s->%s' % (v, h) for v, h in zip(values, hashes))))
-    dead = [n for n, r in out.items() if not r['changed']]
+    part = dict(dead_geometry=[], non_geometry=[], rejected=[], live=[])
+    for n, r in out.items():
+        if r['errors']:
+            part['rejected'].append(n)
+        elif not r['changed']:
+            part['non_geometry' if _is_non_geometry(n, non_geometry) else 'dead_geometry'].append(n)
+        else:
+            part['live'].append(n)
     if verbose:
-        print('DEAD PARAMETERS (%d of %d): %s' % (len(dead), len(out), ', '.join(dead) if dead else 'none'))
+        print('DEAD GEOMETRY PARAMETERS (%d): %s' % (len(part['dead_geometry']), ', '.join(part['dead_geometry']) or 'none'))
+        print('non-geometry by convention or allowlist (%d): %s' % (len(part['non_geometry']), ', '.join(part['non_geometry']) or 'none'))
+        if part['rejected']:
+            print('REJECTED at a test value, not evidence either way (%d): %s' % (len(part['rejected']), ', '.join(part['rejected'])))
+    out['partition'] = part
     return out
 
 
@@ -73,8 +106,9 @@ def scan_module(mod, builder='mesh', skip=(), values=None, hashfn=None, verbose=
         for k, v in saved.items():
             setattr(mod, k, over.get(k, v))
         return fn()
+    allow = tuple(getattr(mod, 'NON_GEOMETRY', ()) or ())
     try:
-        return check(build, params, hashfn=hashfn, verbose=verbose)
+        return check(build, params, hashfn=hashfn, non_geometry=allow, verbose=verbose)
     finally:
         for k, v in saved.items():
             setattr(mod, k, v)

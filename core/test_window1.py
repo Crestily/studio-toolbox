@@ -20,4 +20,7 @@ chk('mask window reports its population', r2['n'] == 3 and r2['total'] == 10 and
 chk('empty population does not divide by zero', 'nan' in W.fraction_line(0, 0))
 a = [5, 3, 5, 1, 3]; b = [3, 1, 5, 3, 5]
 chk('dedupe order-independent', W.sorted_unique(a) == W.sorted_unique(b) == [1, 3, 5], str(W.sorted_unique(a)))
+r3 = W.range_line(25.8, 137.0, 'back panel grey span')
+chk('range carries its share', abs(r3['fraction'] - 25.8/137.0) < 1e-9 and '18.8%' in r3['line'], r3['line'])
+chk('zero population range does not divide by zero', 'nan' in W.range_line(1.0, 0.0)['line'])
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)
