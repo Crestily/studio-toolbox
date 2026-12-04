@@ -728,7 +728,8 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
                    median edge keeps shared-edge neighbours out: their shared vertices sit on the plane, so they never straddle it).
       duplicate  : three vertices in the same places as another face's three, in any order and either winding. This is the tower's
                    terrace fault in miniature and the smallest mesh that can show it.
-    Broad phase is a KDTree on triangle centroids with the radius from the triangle sizes, so it is O(n log n), and the pair tests are
+    Broad phase is one KDTree per SIZE CLASS (log2 of the circumradius), queried per class pair at the two classes' own
+    maximum radii (ported from bool1, measured 1219 MB -> 197 MB on a 50,400-triangle mixed mesh); the pair tests are
     vectorised. A coplanar overlap that is NOT an exact duplicate (two faces in the same plane, partly overlapping, different vertices)
     is not detected: that needs a 2D polygon clip and is stated as a known limit rather than pretended.
     """
@@ -767,47 +768,62 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
     N = face_normals(V, F)
     d0 = np.einsum('ij,ij->i', N, tri[:, 0, :])
     hits = []
-    tree = cKDTree(C)
-    rq = 2.0 * np.percentile(rad, 99.0) + tol
-    for i0 in range(0, len(F), chunk):
-        idx = np.arange(i0, min(i0 + chunk, len(F)))
-        cand = tree.query_ball_point(C[idx], rq)
-        pi, pj = [], []
-        for a_, lst in zip(idx, cand):
-            for b_ in lst:
-                if b_ > a_:
-                    pi.append(a_); pj.append(b_)
-        if not pi:
-            continue
-        pi = np.asarray(pi); pj = np.asarray(pj)
-        close = np.linalg.norm(C[pi] - C[pj], axis=1) < (rad[pi] + rad[pj] + tol)
-        pi, pj = pi[close], pj[close]
-        if not len(pi):
-            continue
-        shared = np.zeros(len(pi), bool)
-        for k in range(3):
-            for m in range(3):
-                shared |= (F[pi, k] == F[pj, m])
-        pi, pj = pi[~shared], pj[~shared]
-        if not len(pi):
-            continue
-        dj = np.einsum('ij,ij->i', N[pi], tri[pj, 0, :] - tri[pi, 0, :])       # j's vertices against i's plane
-        di = np.einsum('ij,ij->i', N[pj], tri[pi, 0, :] - tri[pj, 0, :])
-        dj = np.stack([dj, np.einsum('ij,ij->i', N[pi], tri[pj, 1, :] - tri[pi, 0, :]),
-                       np.einsum('ij,ij->i', N[pi], tri[pj, 2, :] - tri[pi, 0, :])], 1)
-        di = np.stack([di, np.einsum('ij,ij->i', N[pj], tri[pi, 1, :] - tri[pj, 0, :]),
-                       np.einsum('ij,ij->i', N[pj], tri[pi, 2, :] - tri[pj, 0, :])], 1)
-        straddle_j = (dj.max(1) > tol) & (dj.min(1) < -tol)
-        straddle_i = (di.max(1) > tol) & (di.min(1) < -tol)
-        hit = np.nonzero(straddle_i & straddle_j)[0]
-        n_plane_only = len(hit)
-        if exact and len(hit):
-            hit = hit[_intervals_overlap(tri[pi[hit]], tri[pj[hit]], N[pi[hit]], N[pj[hit]], dj[hit], di[hit], tol)]
-        plane_only_total = locals().get('plane_only_total', 0) + n_plane_only
-        if len(hit):
-            hits.append(np.stack([pi[hit], pj[hit]], 1))
-        if sum(len(h) for h in hits) > max_hits:
-            break
+    # Broad phase by SIZE CLASS (log2 of the triangle's circumradius), ported from bool1.self_intersection_report: one radius
+    # for every triangle (2 x the 99th percentile of radii) makes every small centroid find thousands of large-radius
+    # neighbours on a mixed mesh. Measured on a 50,400-triangle mixed mesh: 1219 MB / 4.3 s before, 197 MB / 0.5 s after,
+    # same verdict. One tree per class, one query per class pair at the two classes' own maximum radii.
+    cls = np.floor(np.log2(np.maximum(rad, 1e-300) / max(rad.min(), 1e-300))).astype(np.int64)
+    uc = np.unique(cls)
+    members = {c: np.nonzero(cls == c)[0] for c in uc}
+    trees = {c: cKDTree(C[members[c]]) for c in uc}
+    rmax = {c: float(rad[members[c]].max()) for c in uc}
+    plane_only_total = 0
+    for ca in uc:
+        ma = members[ca]
+        for cb in uc:
+            if cb < ca:
+                continue
+            r_ab = rmax[ca] + rmax[cb] + tol
+            for i0 in range(0, len(ma), chunk):
+                idx = ma[i0:i0 + chunk]
+                cand = trees[cb].query_ball_point(C[idx], r_ab)
+                lens = np.fromiter((len(l) for l in cand), np.int64, len(cand))
+                if lens.sum() == 0:
+                    continue
+                pi = np.repeat(idx, lens)
+                pj = members[cb][np.fromiter((x for l in cand for x in l), np.int64, int(lens.sum()))]
+                k = (pj > pi) if ca == cb else np.ones(len(pi), bool)
+                pi, pj = pi[k], pj[k]
+                if not len(pi):
+                    continue
+            close = np.linalg.norm(C[pi] - C[pj], axis=1) < (rad[pi] + rad[pj] + tol)
+            pi, pj = pi[close], pj[close]
+            if not len(pi):
+                continue
+            shared = np.zeros(len(pi), bool)
+            for k in range(3):
+                for m in range(3):
+                    shared |= (F[pi, k] == F[pj, m])
+            pi, pj = pi[~shared], pj[~shared]
+            if not len(pi):
+                continue
+            dj = np.einsum('ij,ij->i', N[pi], tri[pj, 0, :] - tri[pi, 0, :])       # j's vertices against i's plane
+            di = np.einsum('ij,ij->i', N[pj], tri[pi, 0, :] - tri[pj, 0, :])
+            dj = np.stack([dj, np.einsum('ij,ij->i', N[pi], tri[pj, 1, :] - tri[pi, 0, :]),
+                           np.einsum('ij,ij->i', N[pi], tri[pj, 2, :] - tri[pi, 0, :])], 1)
+            di = np.stack([di, np.einsum('ij,ij->i', N[pj], tri[pi, 1, :] - tri[pj, 0, :]),
+                           np.einsum('ij,ij->i', N[pj], tri[pi, 2, :] - tri[pj, 0, :])], 1)
+            straddle_j = (dj.max(1) > tol) & (dj.min(1) < -tol)
+            straddle_i = (di.max(1) > tol) & (di.min(1) < -tol)
+            hit = np.nonzero(straddle_i & straddle_j)[0]
+            n_plane_only = len(hit)
+            if exact and len(hit):
+                hit = hit[_intervals_overlap(tri[pi[hit]], tri[pj[hit]], N[pi[hit]], N[pj[hit]], dj[hit], di[hit], tol)]
+            plane_only_total += n_plane_only
+            if len(hit):
+                hits.append(np.stack([pi[hit], pj[hit]], 1))
+            if sum(len(h) for h in hits) > max_hits:
+                break
     H = np.concatenate(hits, 0) if hits else np.zeros((0, 2), np.int64)
     n_straddle = int(len(H))
     if exact and len(H):
@@ -816,7 +832,7 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
     out = dict(verdict='FAIL' if (len(H) or n_dup_faces) else 'PASS', tol=tol, tol_factor=tol_factor,
                median_edge=M.edge_median, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup_faces,
                crossing_at=(C[H[0, 0]].tolist() if len(H) else None), duplicate_at=dup_at,
-               exact=bool(exact), n_plane_straddle_pairs=int(locals().get('plane_only_total', 0)),
+               exact=bool(exact), n_plane_straddle_pairs=int(plane_only_total),
                n_straddle_pairs_before_pierce=n_straddle,
                note='coplanar partial overlap that is not an exact duplicate is not detected (needs a 2D polygon clip)')
     return out

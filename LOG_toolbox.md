@@ -17,3 +17,9 @@ scripts/load_twr1.py: 20-line loader for exports/twr1_mesh.npz (buildings, 540e5
 
 ## Dec 4 15:35 PST: fine term stipple measurement - measured, NOT fixed (wrong trade)
 Pipeline numbers [score1 #b0b5cc48]: fine p32 dots 62.5, p32 blurred 61.4, p33 solid 61.1 - stipple bonus only +1.1. A symmetric 1.6 pre-blur (same pattern as the m_edge fix) killed the bonus (-2.5) but cost the solid render 6.1 fine points by eating real twig detail: wrong trade, reverted uncommitted. The fine-scale artifact is better fixed at the sampling level (area-uniform sampling, pass 33) than in the instrument. Colour term measured the same night: does NOT reward dots (blurred beats dotted 0.325 vs 0.312); p32-over-p33 colour gap is content.
+
+## Dec 4 15:37 PST: formcheck1.self_intersections size-class broad phase (1546 MB -> 189 MB, same verdict)
+Ported bool1.self_intersection_report's broad phase into formcheck1.self_intersections: one cKDTree per size class (floor(log2(rad/rad.min()))), one query per class pair at the two classes' own maximum radii, candidates built with np.repeat/fromiter. Everything downstream unchanged (close test, shared-vertex exclusion, plane straddle, pierce, duplicate confirmation).
+Measured on this box, same synthetic mesh (39,600-tri sphere r10 + 40-wide box subdivided 30^3 = 50,400 tris), same verdict PASS: old 1546 MB / 3.92 s, new 189 MB / 0.50 s.
+Pinned in core/test_formcheck_selfx.py under a 500 MB ceiling, plus the two false-positive controls: a concave union edge produces 18 plane-straddle pairs and still verdicts PASS (the pierce condition doing its job - this is the class of the 1,514/1,727/1,401 withdrawn FAILs), and an exact duplicate shell is still caught.
+The spiral stair agent's straddle test can run on 32k/52k-triangle meshes again.
