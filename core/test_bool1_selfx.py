@@ -29,4 +29,10 @@ for n in (1, ):
     t = time.time(); B.validate((V, F), 'x', self_intersection=False); t0 = time.time() - t
     t = time.time(); B.validate((V, F), 'x'); t1 = time.time() - t
     print('cost small mesh: validate %.4fs without, %.4fs with (%d tris)' % (t0, t1, len(F)))
+# memory on a mixed-size mesh (96% small triangles, 4% large): the single-radius broad phase peaked at 1.2 GB here
+import resource
+S = B.sphere((0, 0, 0), 10.0, 200, 100); X = B.box((60, 0, 0), (40, 40, 40), (30, 30, 30)); M = B.merge(S, X)
+r0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024; t = time.time(); rep = B.self_intersection_report(M)
+r1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+chk('mixed-size mesh (50,400 tris) checked within 500 MB peak', r1 < 500 and rep['verdict'] == 'PASS', 'peak %.0f MB (was %.0f before the call), %.2fs' % (r1, r0, time.time() - t))
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

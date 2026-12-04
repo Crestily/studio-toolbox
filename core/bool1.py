@@ -614,28 +614,44 @@ def self_intersection_report(M, tol_factor=0.02, chunk=20000, max_hits=200000):
     n_dup = int(dup_set.sum())
     if n_dup: dup_at = C[int(np.nonzero(dup_set)[0][0])].tolist()
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
-    tree = cKDTree(C); rq = 2.0 * np.percentile(rad, 99.0) + tol; hits = []
-    for i0 in range(0, len(F), chunk):
-        idx = np.arange(i0, min(i0 + chunk, len(F))); cand = tree.query_ball_point(C[idx], rq)
-        pi = np.fromiter((a_ for a_, l in zip(idx, cand) for b_ in l if b_ > a_), np.int64)
-        pj = np.fromiter((b_ for a_, l in zip(idx, cand) for b_ in l if b_ > a_), np.int64)
-        if not len(pi): continue
-        k = np.linalg.norm(C[pi] - C[pj], axis=1) < (rad[pi] + rad[pj] + tol); pi, pj = pi[k], pj[k]
-        sh = np.zeros(len(pi), bool)
-        for a_ in range(3):
-            for b_ in range(3): sh |= (F[pi, a_] == F[pj, b_])
-        pi, pj = pi[~sh], pj[~sh]
-        if not len(pi): continue
-        dj = np.stack([np.einsum('ij,ij->i', n[pi], tri[pj, m] - tri[pi, 0]) for m in range(3)], 1)
-        di = np.stack([np.einsum('ij,ij->i', n[pj], tri[pi, m] - tri[pj, 0]) for m in range(3)], 1)
-        k = (dj.max(1) > tol) & (dj.min(1) < -tol) & (di.max(1) > tol) & (di.min(1) < -tol); pi, pj = pi[k], pj[k]
-        if not len(pi): continue
-        pierce = np.zeros(len(pi), bool)
-        for m in range(3):
-            m2 = (m + 1) % 3
-            pierce |= _seg_tri(tri[pi, m], tri[pi, m2], tri[pj]) | _seg_tri(tri[pj, m], tri[pj, m2], tri[pi])
-        if pierce.any(): hits.append(np.stack([pi[pierce], pj[pierce]], 1))
-        if sum(len(h) for h in hits) > max_hits: break
+    hits = []
+    # Broad phase by SIZE CLASS (log2 of the triangle's circumradius). formcheck1 uses one radius for everything (2 x the 99th percentile
+    # of radii); on a mesh whose small triangles are 96% of the count and whose large ones are 4%, every small centroid then finds
+    # thousands of large-radius neighbours: measured 1.2 GB at 50,400 triangles (a 240,000-triangle tower subtract peaked at 1.25 GB).
+    # Here a pair is looked up with the two classes' own maximum radii, so the candidate count follows real proximity.
+    cls = np.floor(np.log2(np.maximum(rad, 1e-300) / max(rad.min(), 1e-300))).astype(np.int64)
+    uc = np.unique(cls); members = {c: np.nonzero(cls == c)[0] for c in uc}
+    trees = {c: cKDTree(C[members[c]]) for c in uc}; rmax = {c: float(rad[members[c]].max()) for c in uc}
+    for ca in uc:
+        ma = members[ca]
+        for cb in uc:
+            if cb < ca: continue
+            r_ab = rmax[ca] + rmax[cb] + tol
+            for i0 in range(0, len(ma), chunk):
+                idx = ma[i0:i0 + chunk]
+                cand = trees[cb].query_ball_point(C[idx], r_ab)
+                lens = np.fromiter((len(l) for l in cand), np.int64, len(cand))
+                if lens.sum() == 0: continue
+                pi = np.repeat(idx, lens); pj = members[cb][np.fromiter((x for l in cand for x in l), np.int64, int(lens.sum()))]
+                k = (pj > pi) if ca == cb else np.ones(len(pi), bool)
+                pi, pj = pi[k], pj[k]
+                if not len(pi): continue
+                k = np.linalg.norm(C[pi] - C[pj], axis=1) < (rad[pi] + rad[pj] + tol); pi, pj = pi[k], pj[k]
+                sh = np.zeros(len(pi), bool)
+                for a_ in range(3):
+                    for b_ in range(3): sh |= (F[pi, a_] == F[pj, b_])
+                pi, pj = pi[~sh], pj[~sh]
+                if not len(pi): continue
+                dj = np.stack([np.einsum('ij,ij->i', n[pi], tri[pj, m] - tri[pi, 0]) for m in range(3)], 1)
+                di = np.stack([np.einsum('ij,ij->i', n[pj], tri[pi, m] - tri[pj, 0]) for m in range(3)], 1)
+                k = (dj.max(1) > tol) & (dj.min(1) < -tol) & (di.max(1) > tol) & (di.min(1) < -tol); pi, pj = pi[k], pj[k]
+                if not len(pi): continue
+                pierce = np.zeros(len(pi), bool)
+                for m in range(3):
+                    m2 = (m + 1) % 3
+                    pierce |= _seg_tri(tri[pi, m], tri[pi, m2], tri[pj]) | _seg_tri(tri[pj, m], tri[pj, m2], tri[pi])
+                if pierce.any(): hits.append(np.stack([pi[pierce], pj[pierce]], 1))
+                if sum(len(h) for h in hits) > max_hits: break
     H = np.concatenate(hits, 0) if hits else np.zeros((0, 2), np.int64)
     return dict(verdict='FAIL' if (len(H) or n_dup) else 'PASS', tol=tol, median_edge=med, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup,
                 crossing_at=(C[H[0, 0]].tolist() if len(H) else None), duplicate_at=dup_at,
@@ -878,7 +894,13 @@ def subtract(A, B, tol=None):
                 groups.append(union_many([Bs[i] for i in mem], tol) if len(mem) > 1 else Bs[mem[0]])
         else: groups = Bs
         B = merge(*groups)
-    return _bool2(A, B, 'subtract', tol)
+    r = _bool2(A, B, 'subtract', tol)
+    va, vb = volume(A), volume(B); vr = volume(r) if len(r[1]) else 0.0; slack = OUTPUT_TOL_VOL * max(abs(va), 1e-300)
+    if vr > va + slack or vr < va - vb - slack:       # a difference can never be larger than A or smaller than A minus B: refuse, never warn
+        raise OutputError('bool1.subtract result volume %.6g is outside [V(A) - V(B), V(A)] = [%.6g, %.6g] (V(A) %.6g, V(B) %.6g, slack %.2g); the result is not returned. '
+                          'Typical causes: an operand that is not a clean solid (a hollow shell with thin walls, a cutter that crosses itself) or a defect the retries could not clear. defects: %s'
+                          % (vr, va - vb, va, va, vb, slack, _describe(r) if len(r[1]) else 'empty result'))
+    return r
 
 
 def cut_plane(M, point, normal, keep='below', cap=True, tol=None):
