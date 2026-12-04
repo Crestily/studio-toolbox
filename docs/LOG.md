@@ -283,3 +283,8 @@
 - New general tool offset_sections (height-dependent sideways shift of a section table). One SWAY profile drives torso, neck and collar; shoulders and hips follow it.
 - Bug found: hem roll stations were pinned to cy=0 while the shell moved with the sway, which broke the path and made speckle at the hem. Roll stations now copy the first station's centre.
 - Deeper cloth ops, thicker palm and curled fingers, smaller nose and cheeks, torso top lowered 12 mm for a longer neck.
+
+## 03:36 - batch 4: bigger forms
+- Ranking of what separates the figure from a character (my read): 1 jacket and pants are skin-tight, so the silhouette is a mannequin; 2 no cloth gathers at joints; 3 hair is small against the large head; 4 torso and legs are tubes.
+- New general tool gather_folds (ridged rings around a bend or cinch, on the inside of the bend).
+- Jacket 52 mm over the torso, sleeves 34 mm with a closed cuff, hem banded and the waist cinched. Pants 34 mm legs, 40 mm seat, tied at the ankle. Folds at elbows, knees, ankles. Crown spikes 150 mm, fringe 85 mm, hair cap 20 mm.

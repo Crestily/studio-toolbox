@@ -684,3 +684,28 @@ def offset_sections(stations, profile, axis='y'):
         d = float(np.interp(z, zs, vs))
         out.append((i, cx + (d if axis == 'x' else 0.0), cy + (d if axis == 'y' else 0.0), z, hu, hv, sp, pw))
     return out
+
+
+@tool('op')
+def gather_folds(d, P, anchor, axis, spacing=0.022, amp=0.004, radius=0.07, side=None, warp=0.25):
+    """Ridged folds around a point where a surface bunches: a bent elbow, a knee, a cinched waist,
+    a gathered cuff, a tied sack. Rings run perpendicular to `axis` through `anchor`, spaced
+    `spacing` apart, `amp` high, fading out over `radius`. `side` (a vector from the anchor) keeps
+    the folds on the inside of a bend; None gives full rings. `warp` makes the rings wander so
+    they do not read as threads on a screw. Keep amp small against spacing: the surface stays
+    marchable while amp * 2*pi / spacing is about 1 or less."""
+    a = np.asarray(anchor, float)
+    ax = np.asarray(axis, float)
+    ax = ax / np.linalg.norm(ax)
+    r = P - a
+    t = r @ ax
+    dist = np.linalg.norm(r, axis=1)
+    env = np.exp(-(dist / radius) ** 2)
+    if side is not None:
+        sd = np.asarray(side, float)
+        sd = sd / np.linalg.norm(sd)
+        cosang = (r @ sd) / np.maximum(dist, 1e-9)
+        env = env * clamp((cosang + 0.2) / 0.8)
+    wob = warp * spacing * np.sin(6.0 * (r @ np.cross(ax, [0.31, 0.77, 0.55])) / max(radius, 1e-6) * 3.0)
+    ridge = 0.5 - 0.5 * np.cos(2 * np.pi * (t + wob) / spacing)
+    return d - amp * env * ridge

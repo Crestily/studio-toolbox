@@ -354,8 +354,8 @@ def head(P):
 _hc = (L['head_centre'][0], 0.0, L['head_centre'][2] - L['head_h'] * 0.02)
 _hr = (L['head_d'] * 0.45, L['head_w'] * 0.45, L['head_h'] * 0.50)
 _hr2 = (L['head_d'] * 0.40, L['head_w'] * 0.40, L['head_h'] * 0.46)
-_HAIR = (strand_fan(_hc, _hr2, 9, 0.085, polar=(0.30, 0.80), azimuth=(-3.1, 3.1), lean=(-0.01, 0, 0.02), seed=3)
-         + strand_fan(_hc, _hr2, 14, 0.062, polar=(0.15, 0.75), azimuth=(-1.1, 1.1), lean=(0.04, 0, -0.055), seed=5)
+_HAIR = (strand_fan(_hc, _hr2, 10, 0.150, polar=(0.35, 1.00), azimuth=(-3.1, 3.1), lean=(-0.03, 0, 0.03), seed=3)
+         + strand_fan(_hc, _hr2, 14, 0.085, polar=(0.15, 0.75), azimuth=(-1.1, 1.1), lean=(0.05, 0, -0.06), seed=5)
          + strand_fan(_hc, _hr2, 5, 0.062, polar=(0.45, 0.95), azimuth=(1.0, 2.0), lean=(0.0, 0.035, -0.07), seed=8)
          + strand_fan(_hc, _hr2, 5, 0.062, polar=(0.45, 0.95), azimuth=(-2.0, -1.0), lean=(0.0, -0.035, -0.07), seed=9)
          + strand_fan(_hc, _hr2, 6, 0.070, polar=(0.30, 0.90), azimuth=(2.3, 3.1), lean=(-0.05, 0, -0.06), seed=11)
@@ -365,11 +365,11 @@ _HAIR = (strand_fan(_hc, _hr2, 9, 0.085, polar=(0.30, 0.80), azimuth=(-3.1, 3.1)
 def hair(P):
     """A cap on the skull, not an ellipsoid around it: it covers the back and the crown and stops at
     the hairline, so the face is the face."""
-    cap = shell_offset(skull(P), P, 0.011,
+    cap = shell_offset(skull(P), P, 0.020,
                        region=np.minimum(P[:, 0] - 0.008, 1.634 - P[:, 2]), rim=0.004, rim_h=0.002)
     d = cap
     for (root, mid, tip, w, tw, up) in _HAIR:
-        d = blend(d, swept_sheet(P, [root, mid, tip], half_w=0.030 * w, half_t=0.017,
+        d = blend(d, swept_sheet(P, [root, mid, tip], half_w=0.040 * w, half_t=0.024,
                                  taper=(1.0, 0.30), twist=tw, up=up, r=0.006), 0.012)
     return d
 
@@ -387,8 +387,10 @@ def _arm_region(P, r=0.080):
 
 
 def _jst():
-    st = bump_sections(grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.034),
-                       [(L['hip'][2] + 0.02, 0.016, 0.012, 0.075)])      # hem hangs off the hip
+    st = bump_sections(grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.052),
+                       [(L['hip'][2] + 0.02, 0.020, 0.016, 0.075),      # hem hangs off the hip
+                        (L['hip'][2] + 0.12, -0.020, -0.012, 0.050),    # cinched where the cloth gathers
+                        (L['hip'][2] - 0.004, -0.014, -0.010, 0.030)])  # banded hem
     z0, cx0, cy0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][2], st[0][4], st[0][5], st[0][7]
     roll = [(0, cx0, cy0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
             (1, cx0, cy0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
@@ -438,8 +440,12 @@ def jacket(P):
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     d = sculpt(d, P, _JACKET_OPS())
     for sy in (1, -1):
-        a = [x for x in _arm(sy, 0.013) if x[3] >= _arm_chain(sy)[2][2] + 0.008]
-        d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 1.0)), 0.002)
+        a = [x for x in _arm(sy, 0.034) if x[3] >= _arm_chain(sy)[2][2] + 0.008]
+        a = bump_sections(a, [(_arm_chain(sy)[2][2], -0.014, -0.014, 0.085)])      # loose sleeve, closed at the cuff
+        d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 1.0)), 0.004)
+        el = _arm_chain(sy)[1]
+        d = gather_folds(d, P, el, (0.0, 0.0, 1.0), spacing=0.026, amp=0.006, radius=0.09,
+                         side=(0.8, 0.0, -0.3))                                    # cloth bunches in the elbow bend
     # standing collar: it closes the jacket at the neck and gives the short neck its line
     cst = offset_sections([(0, -0.002, 0.0, L['neck'][2] - 0.040, 0.082, 0.078, 0, 2.3),
            (1, -0.002, 0.0, L['neck'][2] + 0.006, 0.079, 0.075, 0, 2.3),
@@ -451,15 +457,21 @@ def jacket(P):
 
 def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
-    st = grow_sections(_torso(zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100, sway=False), 0.022)
+    st = grow_sections(_torso(zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100, sway=False), 0.040)
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     for sy in (1, -1):
         kz = _leg_chain(sy)[1][2]
         lg = [x for x in _leg(sy) if x[3] >= L['ankle_joint'][2] + 0.050]
-        lg = bump_sections(grow_sections(lg, 0.016),
-                           [(kz, -0.013, -0.011, 0.038),      # the knee pulls the cloth in
-                            (kz - 0.115, 0.009, 0.007, 0.055)])  # calf
+        az = L['ankle_joint'][2]
+        lg = bump_sections(grow_sections(lg, 0.034),
+                           [(kz, -0.010, -0.008, 0.040),      # the knee pulls the cloth in
+                            (kz - 0.115, 0.010, 0.008, 0.055),  # calf
+                            (az + 0.060, -0.026, -0.026, 0.060)])   # tied at the ankle, cloth hangs over it
         d = blend(d, swept_loft(P, stations=lg, safety=0.85, dome=(1.0, 0.0)), 0.008)
+        kn = _leg_chain(sy)[1]
+        d = gather_folds(d, P, kn, (0.0, 0.0, 1.0), spacing=0.030, amp=0.007, radius=0.10, side=(1.0, 0.0, 0.0))
+        d = gather_folds(d, P, (_leg_chain(sy)[2][0], _leg_chain(sy)[2][1], az + 0.075), (0.0, 0.0, 1.0),
+                         spacing=0.024, amp=0.006, radius=0.07)       # gathered at the ankle
     return d
 
 
