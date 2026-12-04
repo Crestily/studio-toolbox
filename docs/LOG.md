@@ -142,3 +142,19 @@
 - Side outline with its own stations is in: rigs/naruto.json side_outline gives half-depth and x
   centre per height (chest forward, shoulder blade back, lumbar in), and rig_torso samples both
   outlines at every station of either.
+
+## 00:28 - one arm, two ways
+- swept_loft (core11) is one continuous surface along a path: each station gives the centre, the two
+  half-sizes of the section, its roll and its exponent, and every value interpolates on a Catmull-Rom
+  spline. The field is resampled on a dense path, so the surface has no crease at a station and no
+  ripple where the nearest segment changes. Ends are cut flat or closed with a dome of the section's
+  own radius, which meets the side tangentially.
+- The ripple that showed as faint bands on the first test was the field, not the lighting: the old
+  version took the nearest of nine straight chords and the min switched on a plane at every station.
+  The baked irradiance grid also went from 16x8 to 32x16 normals.
+- Test: rigs/naruto.json shoulder joint to wrist, one panel a chain of capsules through the same
+  joints (rig_arm, what the figure has now), one panel one sweep. Same camera, same size.
+  The sweep gives a deltoid dome, a taper through the upper arm, a narrow elbow, a forearm wide at
+  the top and flat at the wrist. The chain gives a tube with one bulge at the elbow.
+- Still missing on the sweep: no hand, the bicep swell is weak, the arm is straight (no elbow bend),
+  and the top is a ball rather than a deltoid that flows into a torso.

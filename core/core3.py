@@ -29,7 +29,7 @@ def studio_hdri(boxes, ambient=0.03, floor=0.015, W=512, H=256):
     sm = _wrap_gauss(base, 6)[::8, ::8]; h2, w2 = sm.shape[:2]
     a2 = ((np.arange(w2) + 0.5) / w2 * 2 - 1) * np.pi; e2 = (0.5 - (np.arange(h2) + 0.5) / h2) * np.pi; A2, E2 = np.meshgrid(a2, e2)
     D2 = np.stack([np.cos(E2) * np.cos(A2), np.cos(E2) * np.sin(A2), np.sin(E2)], -1).reshape(-1, 3); dw = (np.cos(E2) * (np.pi / h2) * (2 * np.pi / w2)).reshape(-1)
-    Lc = sm.reshape(-1, 3); gu = 16; gv = 8; au = ((np.arange(gu) + 0.5) / gu * 2 - 1) * np.pi; ev = (0.5 - (np.arange(gv) + 0.5) / gv) * np.pi
+    Lc = sm.reshape(-1, 3); gu = 32; gv = 16; au = ((np.arange(gu) + 0.5) / gu * 2 - 1) * np.pi; ev = (0.5 - (np.arange(gv) + 0.5) / gv) * np.pi
     AU, EV = np.meshgrid(au, ev); Nn = np.stack([np.cos(EV) * np.cos(AU), np.cos(EV) * np.sin(AU), np.sin(EV)], -1).reshape(-1, 3)
     irr = (np.clip(Nn @ D2.T, 0, None) * dw[None]) @ Lc / np.pi
     return dict(levels=levels, sig=sig, irr=irr.reshape(gv, gu, 3), W=W, H=H)

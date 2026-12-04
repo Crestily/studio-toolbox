@@ -389,3 +389,82 @@ def two_view_loft(P, axis='z', stations=None, cap=0.0, smooth=2, safety=0.6):
     d = (rho - 1.0) * np.minimum(hu, hv) * safety
     ends = np.maximum(ts[0] - t, t - ts[-1])
     return smax_safe(d, ends, cap) if cap > 0 else np.maximum(d, ends)
+
+
+# ================= PHASE 5  swept_loft =================
+@tool('shape')
+def swept_loft(P, stations=None, cap=0.0, safety=0.55, samples=64, dome=(0.0, 0.0)):
+    """Sweep a varying cross-section along a 3D path. Each station is
+    (t, cx, cy, cz, half_u, half_v, roll_deg, power): the centre on the path, the two half-sizes of
+    the section in the plane perpendicular to the path, its roll about the path, and the section
+    exponent. Between stations every value interpolates on a smooth spline, so a limb can be round
+    at the shoulder, swelled at the bicep and flat at the wrist in one continuous surface.
+    General: any form that runs along a curve with a section that changes as it goes."""
+    st = np.asarray(stations, float)
+    C = st[:, 1:4]
+    Q = st[:, 4:8].copy()
+    Q[:, 3] = np.maximum(Q[:, 3], 1.2)
+    n = len(st)
+    # Resample the path and every section value on a smooth spline: no crease at a station, and a
+    # dense path keeps the field free of the ripple a coarse polyline leaves behind.
+    us = np.linspace(0.0, n - 1.0, samples)
+    i0 = np.clip(np.floor(us).astype(int), 0, n - 1)
+    f0 = (us - i0)[:, None]
+    def cr(a):
+        a0 = a[np.clip(i0 - 1, 0, n - 1)]; a1 = a[i0]
+        a2 = a[np.clip(i0 + 1, 0, n - 1)]; a3 = a[np.clip(i0 + 2, 0, n - 1)]
+        return 0.5 * (2.0 * a1 + (-a0 + a2) * f0 + (2.0 * a0 - 5.0 * a1 + 4.0 * a2 - a3) * f0 ** 2 +
+                      (-a0 + 3.0 * a1 - 3.0 * a2 + a3) * f0 ** 3)
+    DS = cr(C)
+    DQ = cr(Q)
+    DQ[:, 0] = np.maximum(DQ[:, 0], 1e-3)
+    DQ[:, 1] = np.maximum(DQ[:, 1], 1e-3)
+    DT = np.gradient(DS, axis=0)
+    DT = DT / np.maximum(np.linalg.norm(DT, axis=1), 1e-9)[:, None]
+    hs = np.maximum(np.linalg.norm(np.diff(DS, axis=0), axis=1), 1e-6)
+    # nearest sample, then the position along the path between the samples either side of it, so the
+    # field stays continuous where the nearest sample changes
+    j = np.argmin((DS * DS).sum(1)[None, :] - 2.0 * (P @ DS.T), axis=1)
+    off = np.einsum('ij,ij->i', P - DS[j], DT[j]) / hs[np.clip(j, 0, samples - 2)]
+    s = np.clip(j + np.clip(off, -0.5, 0.5), 0.0, samples - 1.0)
+    i1 = np.minimum(np.floor(s).astype(int), samples - 2)
+    fr = (s - i1)[:, None]
+    cp = DS[i1] + (DS[i1 + 1] - DS[i1]) * fr
+    T = DT[i1] + (DT[i1 + 1] - DT[i1]) * fr
+    T = T / np.maximum(np.linalg.norm(T, axis=1), 1e-9)[:, None]
+    QQ = DQ[i1] + (DQ[i1 + 1] - DQ[i1]) * fr
+    HU, HV, RL, PW = QQ[:, 0], QQ[:, 1], np.radians(QQ[:, 2]), QQ[:, 3]
+    ref = np.where((np.abs(T[:, 2]) > 0.9)[:, None], np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0]))
+    u = np.cross(ref, T)
+    u = u / np.maximum(np.linalg.norm(u, axis=1), 1e-9)[:, None]
+    v = np.cross(T, u)
+    ca, sa = np.cos(RL), np.sin(RL)
+    uu = u * ca[:, None] + v * sa[:, None]
+    vv = -u * sa[:, None] + v * ca[:, None]
+    r = P - cp
+    cu = np.einsum('ij,ij->i', r, uu)
+    cv = np.einsum('ij,ij->i', r, vv)
+    rho = (np.abs(cu / HU) ** PW + np.abs(cv / HV) ** PW) ** (1.0 / PW)
+    d = (rho - 1.0) * np.minimum(HU, HV) * safety
+    e0 = C[1] - C[0]
+    e0 = e0 / max(np.linalg.norm(e0), 1e-9)
+    e1 = C[-1] - C[-2]
+    e1 = e1 / max(np.linalg.norm(e1), 1e-9)
+    dome = np.broadcast_to(np.asarray(dome, float), (2,))
+    r0 = dome[0] * min(st[0, 4], st[0, 5])
+    r1 = dome[1] * min(st[-1, 4], st[-1, 5])
+    # an end can be cut flat (the section plane) or rounded to a dome of the section's own radius,
+    # which meets the side exactly tangent, so a limb can end in a shoulder or a fingertip
+    # past the end plane AND outside the end sphere: the plane cuts the rest of the limb, the sphere
+    # rounds the part past the end
+    e_0 = -((P - C[0]) @ e0)
+    e_1 = (P - C[-1]) @ e1
+    # the sphere term carries the same scale as the side field, so the dome meets the side with no
+    # crease where the two are tangent
+    if r0 > 0: e_0 = np.minimum(e_0, safety * (np.linalg.norm(P - C[0], axis=1) - r0))
+    if r1 > 0: e_1 = np.minimum(e_1, safety * (np.linalg.norm(P - C[-1], axis=1) - r1))
+    ends = np.maximum(e_0, e_1)
+    d = np.maximum(d, ends)
+    if cap > 0:
+        d = smax_safe(d, ends, cap)
+    return d
