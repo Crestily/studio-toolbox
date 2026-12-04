@@ -719,6 +719,16 @@ def validate(M, name='mesh', self_intersection=True):
         if si['verdict'] == 'FAIL':
             bad.append('the mesh passes through itself: %d crossing triangle pairs, %d duplicate faces (first near %s); a boolean on it is undefined'
                        % (si['n_crossing_pairs'], si['n_duplicate_faces'], np.round(si['crossing_at'] or si['duplicate_at'] or [0, 0, 0], 4).tolist()))
+    db = debris_report((Vw, Fw))
+    if db:
+        txt = ('%d debris component(s) that cannot be a solid (%s); a fragment of fewer than %d faces or a component below %g of the '
+               'mesh volume is not material' % (len(db), ', '.join('%d faces, volume %.2e at %s' % (x['faces'], x['volume'], x['at']) for x in db[:3]),
+                                                 DEBRIS_FACES, DEBRIS_VOL_REL))
+        LAST['debris'] = db
+        if _is_trusted(*_asmesh(M)):
+            warnings.warn('%s: %s' % (name, txt))       # our own result: reported, not refused (the ladder must be fixed, not the test)
+        else:
+            bad.append(txt)                              # an operand that arrives with debris is refused by name
     if bad: raise InputError('%s is not a valid solid: ' % name + '; '.join(bad))
     return V, F
 
@@ -881,6 +891,25 @@ def _defect_components(M):
         elif len(split) == 2 and split[0] == 2: verdict = 'two coincident shells touching along the edge: a placement problem, move a sheet'
         else: verdict = 'a self-intersection inside one operand'
         out.append(dict(mid=mid, k=len(faces), components=comps, verdict=verdict))
+    return out
+
+
+DEBRIS_FACES = 8        # a component with fewer faces than this is debris (a fragment of a split, not a solid)
+DEBRIS_VOL_REL = 1e-9   # ...or whose |signed volume| is below this fraction of the whole mesh's |volume|
+
+
+def debris_report(M):
+    """Components that cannot be a solid: fewer than DEBRIS_FACES faces, or |signed volume| below DEBRIS_VOL_REL of the mesh's own.
+    The eagle crossing union emits 2, 2, 2 and 4-face fragments with volumes at 1e-19 next to a 25692-face surface; the component
+    COUNT catches those only by accident, this catches them directly at every separation. Returns a list of dicts."""
+    V, F = _asmesh(M); lab = _face_components(V, F)
+    tot = abs(volume((V, F))) or 1.0
+    out = []
+    for c in np.unique(lab):
+        m = lab == c; Fc = F[m]; nf = int(m.sum())
+        v = volume((V, Fc)); idx = np.unique(Fc); mid = V[idx].mean(0)
+        if nf < DEBRIS_FACES or abs(v) < DEBRIS_VOL_REL * tot:
+            out.append(dict(component=int(c), faces=nf, volume=v, at=np.round(mid, 5).tolist()))
     return out
 
 

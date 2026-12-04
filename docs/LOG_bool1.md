@@ -490,3 +490,19 @@ one fault, and it is placement-sensitive. But the component count is NOT monoton
 configurations rather than addressing a cause - the same shape as the nudge sweep. The honest statement for the eagle scene: the
 boolean needs the blades separated by more than a cell, and "separated" has to be checked per configuration, not assumed from a
 distance.
+
+## 4 Dec 3:59 PM - debris detection in validate(); and the two clean results both check out (the face-count inference was backwards)
+
+**Debris detection.** debris_report(M) returns every face-connectivity component that cannot be a solid: fewer than DEBRIS_FACES (8)
+faces, or |signed volume| below DEBRIS_VOL_REL (1e-9) of the mesh's own. validate() refuses an OPERAND that arrives with debris,
+naming each component's faces, volume and position, and WARNS (LAST['debris']) for our own trusted boolean results, so a pipeline
+that predates the check is not broken by it. The eagle crossing union emits 2, 2, 2 and 4-face fragments at 1e-19..1e-16 next to
+its 25692-face surface, and a 28x10 stack intermediate carries a 2-face fragment at -1.9e-21, so this is not eagle-specific.
+test_bool1_stack: ALL OK with the warnings, 64x18 at 28.9 s.
+
+**The face-count puzzle, resolved with volumes.** Main read 27378 faces at dz 0.002 against 24092 at dz 0.010 as "more overlap
+should mean fewer faces, so one of them is wrong". The volumes say both are right: dz 0.002 unions to 6.8663e-05 m3, dz 0.010 to
+7.2485e-05 m3, so the 0.002 case genuinely has less material, as more overlap should. Face count runs the OTHER way because more
+overlap means more cutting work, not less: 27378 > 24092. Independent checks on both: V(A)+V(B)-V(A n B) agrees to 1.6e-4 and
+8e-5 relative, and a 200k-point Monte Carlo over the union bbox (inside() on both operands) gives 6.8467e-05 and 7.3944e-05,
+within its own sampling error of each. So neither clean result is clean-and-wrong, and a face count is not a proxy for volume.
