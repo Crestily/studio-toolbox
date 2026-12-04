@@ -574,18 +574,29 @@ def band_profile(MR, MO, n=20):
 
     wr, wo = widths(MR), widths(MO)
     err = np.abs(wr - wo)
-    k = int(np.argmax(err))
-    mean = float(err.mean())
-    scale = max(1e-6, float(wr.mean()))          # the reference's mean band width, so the error is scale-free
+    # A reference silhouette whose bottom row is a solid straight run is CUT by the frame (or by the mask's ground
+    # line), not shaped that way, so its lowest band measures the crop and not the object. Drop that one band from
+    # the headline and say so, instead of reporting a shape error that is really a crop artefact.
+    ys, xs = np.where(MR)
+    bottom_cut = False
+    if len(ys):
+        run = float(MR[ys.max()].sum()) / max(1, int(xs.max() - xs.min() + 1))
+        bottom_cut = run >= 0.5
+    used = slice(0, n - 1) if (bottom_cut and n > 4) else slice(0, n)
+    eu = err[used]
+    k = int(np.argmax(eu))
+    mean = float(eu.mean())
+    scale = max(1e-6, float(wr[used].mean()))     # the reference's mean band width, so the error is scale-free
     rel = mean / scale
     return dict(n=int(n), ref=wr.tolist(), ours=wo.tolist(), err=err.tolist(), mean_err=mean, rel_err=float(rel),
-                worst_band=k + 1, worst_err=float(err[k]), worst_ref=float(wr[k]), worst_ours=float(wo[k]),
-                worst_rel=float(err[k] / scale),
+                worst_band=k + 1, worst_err=float(eu[k]), worst_ref=float(wr[k]), worst_ours=float(wo[k]),
+                worst_rel=float(eu[k] / scale),
+                bottom_cut=bool(bottom_cut), bands_used=int(n - 1 if (bottom_cut and n > 4) else n),
                 direction=("ours too narrow there" if wo[k] < wr[k] else "ours too wide there"),
                 # the headline mixes the mean and the WORST band, because an error confined to two bands is exactly
                 # what a mean over 20 bands hides - the same mistake the overall score makes
-                badness=float(0.5 * rel + 0.5 * err[k] / scale),
-                score=float(100.0 * max(0.0, 1.0 - min(1.0, (0.5 * rel + 0.5 * err[k] / scale) / 0.6))),
+                badness=float(0.5 * rel + 0.5 * eu[k] / scale),
+                score=float(100.0 * max(0.0, 1.0 - min(1.0, (0.5 * rel + 0.5 * eu[k] / scale) / 0.6))),
                 note="diagnostic only, NOT in the overall; band width / silhouette height over %d equal bands, top to "
                      "bottom; mean error is also given relative to the reference's mean band width; the 0.30 scale is a guess" % n)
 

@@ -1544,3 +1544,23 @@ Differences that explain it: the engine crown spreads wider than tree5's fixed c
 2. Negative result: turning the glass sheet off on the window block made the facade worse (dense vertical stripes), so the glazing was not the cause of the specks. The specks were the lit stone bottom of a shallow cut.
 
 REPO RULE, every agent on studio-toolbox: a tool file and the scene that calls it go in ONE commit, and on a push conflict save BOTH files before `git reset --hard origin/main` and copy both back.
+### Tree reference mask fixed: the treeline is out, and the tree numbers are corrected again
+- WHAT WAS WRONG. The old tree mask (sky seeds plus a ground line at 0.70 of the height) still included the treeline
+  behind the tree. Its lowest rows were a nearly full-width band of sky gaps and distant trees, which is why the
+  reference's band 20 measured 1.91 times its own silhouette height and why both trees saturated the band line at 0.
+  Cutting the ground line higher did not help: at cuts of 0.66, 0.62 and 0.58 the lowest band read 1.83, 1.87 and
+  2.08, because the treeline sits above the cut and the crown is genuinely wide there.
+- HOW IT IS BUILT NOW. Crown above y=0.60 of the image from sky seeds only, no hard cut; then the trunk below that
+  line, found row by row as the run of "not sky and not green" pixels around the centre, clamped to 1.35 times the
+  trunk's median width so it cannot leak sideways into the treeline. 1.0% of the previously registered silhouette
+  area is excluded overall; what goes is the treeline band and the crown tips below 0.60, and the trunk is kept.
+  The resulting mask is docs/tree_mask_fix.png, registry hash tree_ref#6a6d00df.
+- NUMBERS, and these are corrections, NOT progress: tree pass 20 is 57.3 -> 54.6, tree pass 22 is 61.6 -> 56.6, both
+  at margin 0. The bike is unchanged at 72.3, so the fix touched only the tree. Every tree number before this entry
+  is void. Across margins 0/0.01/0.02/0.05 pass 22 reads 56.6/56.4/56.1/54.6, a 2.0 point spread, the low end being
+the margin crop cutting the render itself.
+- The band line now uses all 20 bands (the mask's bottom is the trunk, not a flat cut), the worst band is 16 in the
+  middle of the crown, and the mean error is 0.39 (pass 20) and 0.43 (pass 22) of the reference's mean band width.
+- NEW RULE, band line: if the reference silhouette's bottom row is a solid straight run covering half its width or
+  more, the silhouette is cut by the frame or by a mask line there, so the lowest band measures the crop and is
+  dropped from the band headline (reported per band, and the panel says so).
