@@ -39,6 +39,7 @@ def _head(h, ears=True):
     add(E((0, -0.066, 0.030), (0.058, 0.022, 0.013)), 0.022)                               # brow ridge
     for f in sym(lambda s: E((s * 0.0455, -0.048, -0.008), (0.022, 0.028, 0.018), (-s * 30, 0, 0))): add(f, 0.032)       # zygomatics (broad, blended)
     for f in sym(lambda s: E((s * 0.034, -0.040, -0.034), (0.024, 0.032, 0.030), (0, 0, s * 15))): add(f, 0.030)     # buccal fat + masseter: convex mass under the cheekbone
+    for f in sym(lambda s: E((eye_center(s)[0], -0.073, 0.0055 + o["eye_z"][s]), (0.0200, 0.0135, 0.0085))): add(f, 0.010)   # infraorbital rise: the cheek meets the lower lid margin (surround, not a rim on a recess)
     nx = o['nose_x']
     add(E((nx, -0.086, 0.008), (0.0075, 0.016, 0.022), (-12, 0, 0)), 0.014)                # upper bridge (narrow)
     add(E((nx, -0.094, -0.012), (0.010, 0.016, 0.020), (-14, 0, 0)), 0.012)                # lower bridge (wider)
