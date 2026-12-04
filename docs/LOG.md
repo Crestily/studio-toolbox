@@ -499,3 +499,17 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - New view `eye` on the head scene, so a lid can be judged at 15 deg fov instead of in a full face.
 - Still wrong: the eye opening is a dark almond with no lid thickness at its edge, so it reads as a
   painted hole rather than an eye set behind lids.
+
+## 06:59 a shoe from a block, and sections that name their own axes
+- `section_field` now places each section's halves on the loft's free axes by the body's own axis, so
+  a table written as w (across y), d (across x) and h (across z) works whether the body is swept up z
+  or along x. Before this, a body lofted along x read `w` as its height and came out 94 mm wide at the heel.
+- `measure` takes a `window` box: a width is now measured inside a length band, not across the whole
+  body. That is what made heel width readable at all.
+- `targets/shoe.json` + `scenes/shoe.py`: seven sections from heel to toe, a sole slab blended on, the
+  bottom flattened by a gated plane (normal flipped: the first plane cut removed the whole upper),
+  a welt groove, an ankle opening with a padded collar, three lace ridges. `scripts/kit_measure.py`
+  measures any target file with no scene.
+- Numbers: length 275/285, ball 109/104, heel 65.8/64, sole 108.5/108, height 96.3/96, collar 95/96.
+- Honest: it reads as a crude boot at thumbnail size. The vamp is a loaf, the laces read as ribs, the
+  collar hole is small. Third subject from the same kit (after hand and cup), not a finished shoe.

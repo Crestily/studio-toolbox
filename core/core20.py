@@ -12,16 +12,26 @@ def form_target(path):
     with open(path) as f: return json.load(f)
 
 def section_field(P, target, knobs=None):
-    """The base solid from the target's section table. knobs scale the table: w, d, and any station
-    can carry its own key. One table describes any body."""
+    """The base solid from the target's section table. knobs scale the table: w, d, h, and any station
+    can carry its own key. One table describes any body.
+    A section is (t, cu, cv, hu, hv) inside the loft: the position along the axis, the two centre
+    offsets and the two half-sizes. A target writes its halves as w (across y), d (across x) and
+    h (across z), and they are placed on the loft's two free axes by the body's own axis, so the
+    same table works whichever way the body runs."""
     k = knobs or {}
+    ax = target.get('axis', 'z')
     st = []
     for s in target['sections']:
-        hw = s['w'] * k.get('w', 1.0) * k.get(s.get('name', ''), 1.0)
-        hd = s['d'] * k.get('d', 1.0) * k.get(s.get('name', '') + '_d', 1.0)
-        st.append((s['z'], s.get('cx', 0.0), s.get('cy', 0.0), hd, hw, s.get('p', target.get('power', 2.6))))
-    return loft_sections(P, target.get('axis', 'z'), st, power=target.get('power', 2.6),
-                         cap=target.get('cap', 0.01))
+        nm = s.get('name', '')
+        w = s.get('w', s.get('d')) * k.get('w', 1.0) * k.get(nm, 1.0)
+        d = s.get('d', s.get('w')) * k.get('d', 1.0) * k.get(nm + '_d', 1.0)
+        h = s.get('h', s.get('w')) * k.get('h', 1.0) * k.get(nm + '_h', 1.0)
+        if ax == 'z':   hu, hv = d, w          # loft runs up z: x is depth, y is width
+        elif ax == 'x': hu, hv = w, h          # loft runs along x: y is width, z is height
+        else:           hu, hv = d, h          # loft runs along y: x is depth, z is height
+        cu = s.get('cu', s.get('cx', 0.0)); cv = s.get('cv', s.get('cy', 0.0))
+        st.append((s['z'], cu, cv, hu, hv, s.get('p', target.get('power', 2.6))))
+    return loft_sections(P, ax, st, power=target.get('power', 2.6), cap=target.get('cap', 0.01))
 
 def carve(block, solid, P):
     """Cut a block down to a solid: what is outside the solid is removed, nothing is added."""
@@ -204,6 +214,10 @@ def measure(field, target, lo, hi, n=13):
         elif kind in ('width', 'depth'):
             axis = 'y' if kind == 'width' else 'x'
             base = _bases(lo, hi, axis, 'z', float(z), float(band), n=n)
+            if q.get('window'):                      # measure inside a box, not across the whole body
+                wl = np.asarray(q['window']['lo'], float); wh = np.asarray(q['window']['hi'], float)
+                keep = np.all((base >= wl) & (base <= wh), axis=1)
+                base = base[keep]
             a, b = _spans(field, axis, base, lo, hi)
             out[q['name']] = None if a is None else float((b - a).max())
         elif kind == 'at':
