@@ -136,6 +136,12 @@
   },
   {
    "target": "targets/anime_eye_lid.json"
+  },
+  {
+   "target": "targets/anime_cheek.json"
+  },
+  {
+   "target": "targets/anime_jaw.json"
   }
  ],
  "measure": [

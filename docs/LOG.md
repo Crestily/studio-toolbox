@@ -606,3 +606,5 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   Cheek is wide because the ear now counts in the cheek band.
 - The toon render on this scene is broken: the face paints in mauve blotches because the scene's colour
   rules were cleared when the eye object went away. Smooth render is the judge until that is fixed.
+- Cheek plane and jaw corner are now facets on the carved mass too, and the hair is back in the skull
+  scene, so the three views read as a head with hair rather than a skull.
