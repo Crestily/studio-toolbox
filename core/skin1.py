@@ -109,13 +109,14 @@ def _tangent(ctrl, u, ds=0.004):
 # ------------------------------------------------------------------ the skeleton
 class Bone:
     """A path with a per-u section, hung off a parent bone at its own first control point."""
-    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004):
+    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None):
         self.name = name
         self.ctrl = np.asarray(ctrl, float)
         self.section = section
         self.up = up
         self.parent = parent
         self.k = k                      # fillet radius at this bone's root joint; None = derive from the radii
+        self.cap = cap                  # per-bone end cap ('flat' for a hoof sole); None = the network's
         self.ds = ds
 
     def moved(self, M):
@@ -125,6 +126,7 @@ class Bone:
         b.section = self.section
         b.parent = self.parent
         b.k = self.k
+        b.cap = self.cap
         b.ds = self.ds
         if isinstance(self.up, str):
             b.up = self.up
@@ -188,7 +190,7 @@ class Network:
         M = self.transforms()
         self.bones = [b.moved(M[b.name]) for b in self.bones0]
         self.index = {b.name: i for i, b in enumerate(self.bones)}
-        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=self.cap) for b in self.bones]
+        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap) for b in self.bones]
         self.paths = [C.spline(b.ctrl, b.ds) if len(b.ctrl) > 2 else C._resample(b.ctrl, b.ds)[0] for b in self.bones]
         self.joints = []      # (i, j, rho, centre, reach)
         self.masses = []      # (centre, radii(3), dir, k)

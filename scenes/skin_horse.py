@@ -1,0 +1,287 @@
+"""A horse, built from the general skeletal curve network in core/skin1.py. No object tool: every bone here is a path
+with a per-u section, and every form is either the section curve (hoof flare, knee swell, crest, cheek) or the joint
+rule (branch fillet where a limb leaves the trunk, gated crook fillet where a leg folds). The four hooves are planted
+by solving one DOF each (the fetlock angle) until the sole sits at z = 0 - nothing here types a zero.
+
+Why a horse: it carries the joints the engine claims - a hock that folds backwards at 54 deg at rest, a stifle folding
+the other way at 90, a shoulder branching off the trunk at 90, a jaw and two ears branching off the head - and it is the
+hardest common quadruped. Renderer world is z-up, x forward, y lateral, metres.
+
+  python3 scripts/render2.py scenes/skin_horse.py /tmp/horse 1600 1000 --ss 2 --clay --flat-bg --no-bloom
+"""
+import os, sys, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path[:0] = [os.path.join(ROOT, 'core')]
+import core41 as C, skin1 as S
+
+H = float(os.environ.get('HH', '0.008'))
+FILLET = float(os.environ.get('HFILLET', '0.75'))
+MUSCLE = float(os.environ.get('HMUSCLE', '0.0'))
+VIEW = os.environ.get('HVIEW', 'side')
+
+
+def _g(u, c, w):
+    return np.exp(-((np.asarray(u, float) - c) / w) ** 2)
+
+
+def trunk_section(u):
+    u = np.asarray(u, float)
+    dep = 0.200 + 0.105 * _g(u, 0.93, 0.20) + 0.060 * _g(u, 0.13, 0.22) - 0.035 * _g(u, 0.52, 0.20)
+    wid = 0.150 + 0.050 * _g(u, 0.14, 0.26) + 0.030 * _g(u, 0.95, 0.24) - 0.025 * _g(u, 0.54, 0.22)
+    return (dep, wid, 2.15)
+
+
+def neck_section(u):
+    u = np.asarray(u, float)
+    dep = 0.150 - 0.058 * u + 0.022 * _g(u, 0.28, 0.26)
+    wid = 0.100 - 0.026 * u + 0.012 * _g(u, 0.22, 0.30)
+    return (dep, wid, 2.25)
+
+
+def head_section(u):
+    u = np.asarray(u, float)
+    dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18)
+    wid = 0.068 - 0.028 * u + 0.014 * _g(u, 0.36, 0.20)
+    return (dep, wid, 2.30)
+
+
+def jaw_section(u):
+    u = np.asarray(u, float)
+    r = 0.082 - 0.040 * u
+    return (r, r * 0.92, 2.20)
+
+
+def ear_section(u):
+    u = np.asarray(u, float)
+    w = 0.030 * (1.0 - 0.72 * u) * (1.0 + 0.55 * _g(u, 0.35, 0.30))
+    return (w, 0.55 * w, 2.50)
+
+
+def tail_section(u):
+    u = np.asarray(u, float)
+    r = 0.055 * (1.0 - 0.66 * u) * (1.0 + 0.45 * _g(u, 0.18, 0.30))
+    return (r, r, 2.10)
+
+
+def limb(r0, r1, swell=(), flare=1.0, flare_u=0.90, flat=1.0, n=2.30, powr=1.0):
+    """A leg segment that is never a uniform tube: a taper plus gaussian masses at named u."""
+    def f(u):
+        u = np.asarray(u, float)
+        w = r0 + (r1 - r0) * u ** powr
+        for (c, a, s) in swell:
+            w = w * (1.0 + a * np.exp(-((u - c) / s) ** 2))
+        w = w * (1.0 + (flare - 1.0) * np.clip((u - flare_u) / max(1e-6, 1.0 - flare_u), 0, 1) ** 1.3)
+        return (w, w * flat, n)
+    return f
+
+
+def hoof_section(u):
+    u = np.asarray(u, float)
+    w = 0.047 + 0.020 * u ** 1.2 + 0.004 * _g(u, 0.15, 0.12)
+    return (w, w * 1.12, 2.0 + 1.5 * u)
+
+
+LEGS = {}
+for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+    LEGS[sfx] = dict(
+        fore=dict(
+            shoulder=(0.335, s * 0.150, 1.205), carpus=(0.345, s * 0.145, 0.855),
+            fetlock=(0.335, s * 0.140, 0.315), coronet=(0.352, s * 0.140, 0.112), sole=(0.372, s * 0.140, 0.004)),
+        hind=dict(
+            hip=(-0.520, s * 0.170, 1.255), stifle=(-0.255, s * 0.190, 0.960), hock=(-0.560, s * 0.160, 0.700),
+            fetlock=(-0.530, s * 0.150, 0.315), coronet=(-0.515, s * 0.150, 0.112), sole=(-0.495, s * 0.150, 0.004)))
+
+
+def bones():
+    b = []
+    b.append(S.Bone('trunk', [(-0.680, 0, 1.300), (-0.400, 0, 1.238), (0.000, 0, 1.218),
+                              (0.290, 0, 1.242), (0.450, 0, 1.305)], trunk_section))
+    b.append(S.Bone('neck', [(0.360, 0, 1.312), (0.545, 0, 1.440), (0.745, 0, 1.575), (0.900, 0, 1.660)],
+                    neck_section, parent='trunk'))
+    b.append(S.Bone('head', [(0.900, 0, 1.660), (0.990, 0, 1.632), (1.085, 0, 1.525), (1.190, 0, 1.418)],
+                    head_section, parent='neck'))
+    b.append(S.Bone('jaw', [(0.960, 0, 1.548), (1.060, 0, 1.470), (1.165, 0, 1.408)], jaw_section, parent='head'))
+    for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+        b.append(S.Bone('ear' + sfx, [(0.888, s * 0.050, 1.700), (0.862, s * 0.062, 1.772), (0.848, s * 0.070, 1.835)],
+                        ear_section, up=(0, 1, 0), parent='head'))
+    b.append(S.Bone('tail', [(-0.665, 0, 1.310), (-0.762, 0, 1.185), (-0.820, 0, 1.000)], tail_section, parent='trunk'))
+
+    for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+        f = LEGS[sfx]['fore']
+        sh, ca, fe, co, so = (np.array(f[k], float) for k in ('shoulder', 'carpus', 'fetlock', 'coronet', 'sole'))
+        b.append(S.Bone('foreArm' + sfx, [sh, (0.362, sh[1] + 0.010, 1.030), ca],
+                        limb(0.084, 0.050, swell=((0.28, 0.16, 0.30),)), up=(0, 1, 0), parent='trunk'))
+        b.append(S.Bone('foreCannon' + sfx, [ca, (0.340, ca[1] - 0.002, 0.580), fe],
+                        limb(0.050, 0.037, swell=((0.10, 0.16, 0.12), (0.94, 0.14, 0.10))), up=(0, 1, 0),
+                        parent='foreArm' + sfx))
+        b.append(S.Bone('forePastern' + sfx, [fe, (0.343, fe[1], 0.220), co],
+                        limb(0.042, 0.045, swell=((0.10, 0.10, 0.14),)), up=(0, 1, 0), parent='foreCannon' + sfx))
+        b.append(S.Bone('foreHoof' + sfx, [co, so], hoof_section, up=(0, 1, 0), parent='forePastern' + sfx,
+                        cap='flat'))
+
+        h = LEGS[sfx]['hind']
+        hp, st, hk, fe, co, so = (np.array(h[k], float) for k in ('hip', 'stifle', 'hock', 'fetlock', 'coronet', 'sole'))
+        b.append(S.Bone('hindFemur' + sfx, [hp, (hp + st) / 2 + np.array([0.020, 0, 0.012]), st],
+                        limb(0.118, 0.076, swell=((0.22, 0.14, 0.28),)), up=(0, 1, 0), parent='trunk'))
+        b.append(S.Bone('hindTibia' + sfx, [st, (st + hk) / 2 + np.array([0.030, 0, 0.010]), hk],
+                        limb(0.090, 0.048, swell=((0.18, 0.24, 0.22),)), up=(0, 1, 0), parent='hindFemur' + sfx))
+        b.append(S.Bone('hindCannon' + sfx, [hk, (0.548, hk[1] - 0.004, 0.500), fe],
+                        limb(0.046, 0.036, swell=((0.06, 0.22, 0.10), (0.94, 0.14, 0.10))), up=(0, 1, 0),
+                        parent='hindTibia' + sfx))
+        b.append(S.Bone('hindPastern' + sfx, [fe, (0.522, fe[1], 0.220), co],
+                        limb(0.042, 0.045, swell=((0.10, 0.10, 0.14),)), up=(0, 1, 0), parent='hindCannon' + sfx))
+        b.append(S.Bone('hindHoof' + sfx, [co, so], hoof_section, up=(0, 1, 0), parent='hindPastern' + sfx,
+                        cap='flat'))
+    return b
+
+
+def plant(net, base=None):
+    """Ground constraint: for each leg solve the fetlock angle until that hoof's sole point is at z = 0."""
+    base = dict(base or {})
+    net._pose = dict(base)
+    ctrl = {x.name: x for x in net.bones0}
+    out = {}
+    for sfx in ('R', 'L'):
+        for kind in ('fore', 'hind'):
+            pas, hoo = kind + 'Pastern' + sfx, kind + 'Hoof' + sfx
+            def z(deg):
+                net._pose = dict(base)
+                net._pose[pas] = ((0, 1, 0), deg)
+                M = net.transforms()[hoo]
+                b = ctrl[hoo]
+                p0 = M @ np.r_[b.ctrl[-2], 1.0]
+                p1 = M @ np.r_[b.ctrl[-1], 1.0]
+                T = p1[:3] - p0[:3]
+                T = T / max(np.linalg.norm(T), 1e-12)
+                up = np.array([0.0, 1.0, 0.0])
+                B = up - (up @ T) * T
+                B = B / max(np.linalg.norm(B), 1e-12)
+                N = np.cross(T, B)
+                w, h, _ = b.section(1.0)
+                # the flat sole is a disc of radii w,h across the end tangent: its lowest point, not its centre
+                return float(p1[2] - np.sqrt((float(w) * B[2]) ** 2 + (float(h) * N[2]) ** 2))
+            grid = np.arange(-50.0, 50.1, 2.0)
+            vals = np.array([z(g) for g in grid])
+            cross = np.nonzero(np.sign(vals[:-1]) != np.sign(vals[1:]))[0]
+            if not len(cross):
+                out[hoo] = (0.0, float(vals[len(grid) // 2]))
+                continue
+            lo, hi = float(grid[cross[0]]), float(grid[cross[0] + 1])
+            flo = float(vals[cross[0]])
+            for _ in range(50):
+                mid = 0.5 * (lo + hi)
+                fm = z(mid)
+                if flo * fm <= 0:
+                    hi, fhi = mid, fm
+                else:
+                    lo, flo = mid, fm
+            d = 0.5 * (lo + hi)
+            base[pas] = ((0, 1, 0), d)
+            out[hoo] = (d, z(d))
+    net._pose = dict(base)
+    return base, out
+
+
+def build(h=None, fillet=None):
+    net = S.Network(bones(), h=h or H, fillet=FILLET if fillet is None else fillet,
+                    muscle=MUSCLE, cap='round')
+    pose, soles = plant(net)
+    net.pose(pose)
+    V, F = net.mesh()
+    return net, V, F, pose, soles
+
+
+def _uj(net, i, q):
+    Pp = net.paths[i]
+    return float(np.argmin(np.linalg.norm(Pp - q, axis=1))) / max(len(Pp) - 1, 1)
+
+
+def joint_report(net, V, F, name, span=0.12):
+    j = [x for x in net.joints if net.bones[x[1]].name == name]
+    if not j:
+        return None
+    i, k, rho, q, reach, gate, bis, rm = j[0]
+    out = {'joint': name, 'parent': net.bones[i].name, 'rho': rho, 'gate': gate, 'at': np.round(q, 3)}
+    out['parent_u'] = _uj(net, i, q)
+    ang, ca, mid = S.edge_dihedral(V, F)
+    d = np.linalg.norm(mid - q, axis=1) < 1.2 * max(rm, rho * 2)
+    out['concave'] = float(ca[d].max()) if d.any() else 0.0
+    out['planar'] = float(ang[d].max()) if d.any() else 0.0
+    return out
+
+
+def radius_profile(net, name, us=(0.3, 0.6, 0.9), nphi=40):
+    """The union's own cross-section, cast as rays out from the bone axis: area against the bone's nominal section.
+    A tube that was inflated by a joint rule shows up here; so does one that collapsed."""
+    i = net.index[name]
+    b = net.bones[i]
+    path = net.paths[i]
+    up0 = np.array([0.0, 1.0, 0.0]) if name.startswith(('fore', 'hind')) else np.array([0.0, 0.0, 1.0])
+    rows = []
+    phi = np.linspace(0.0, 2.0 * np.pi, nphi, endpoint=False)
+    for u in us:
+        k = int(round(u * (len(path) - 1)))
+        p = path[k]
+        T = S._tangent(b.ctrl, u)
+        B = up0 - (up0 @ T) * T
+        B = B / max(np.linalg.norm(B), 1e-12)
+        N = np.cross(T, B)
+        D = np.cos(phi)[:, None] * B + np.sin(phi)[:, None] * N
+        lo = np.full(nphi, 2e-3)
+        hi = np.full(nphi, 0.40)
+        for _ in range(40):
+            mid = 0.5 * (lo + hi)
+            inside = net.field(p + mid[:, None] * D) < 0.0
+            lo = np.where(inside, mid, lo)
+            hi = np.where(inside, hi, mid)
+        r = 0.5 * (lo + hi)
+        P = p + r[:, None] * D
+        x = (P - p) @ B
+        y = (P - p) @ N
+        A = 0.5 * abs(float(np.sum(x * np.roll(y, -1) - y * np.roll(x, -1))))
+        a0 = S.nominal_area(b.section, u)
+        rows.append((u, A, a0, 100.0 * (A / a0 - 1.0)))
+    return rows
+
+
+if __name__ == '__main__':
+    net, V, F, pose, soles = build()
+    print('horse: %d bones, %d verts, %d faces, volume %.4f m3' % (len(net.bones0), len(V), len(F), S.volume(V, F)))
+    print('  height %.3f  length %.3f  width %.3f' % (V[:, 2].max() - V[:, 2].min(), V[:, 0].max() - V[:, 0].min(),
+                                                     V[:, 1].max() - V[:, 1].min()))
+    print('  hooves planted by the fetlock solve (angle deg, solved sole z):')
+    for k, (d, z) in soles.items():
+        print('    %-14s %+6.2f deg   z = %+.5f' % (k, d, z))
+    W = net.weights(V)
+    for sfx in ('R', 'L'):
+        for kind in ('fore', 'hind'):
+            hoo = kind + 'Hoof' + sfx
+            m = W[:, net.index[hoo]] > 0.6
+            if m.any():
+                print('    mesh sole %-12s min z %+.5f' % (hoo, V[m][:, 2].min()))
+    for nm in ('foreArmR', 'hindFemurR', 'hindTibiaR', 'hindCannonR', 'neck', 'head', 'earR', 'tail'):
+        r = joint_report(net, V, F, nm)
+        if r:
+            print('  joint %-12s <- %-11s rho %.4f gate %.2f | sharpest concave within 1.2r: %.1f deg'
+                  % (r['joint'], r['parent'], r['rho'], r['gate'], r['concave']))
+    print('  free limb sections against their own nominal (ray cast, stations clear of the trunk):')
+    for nm, us in (('foreArmR', (0.85,)), ('foreCannonR', (0.25, 0.9)), ('hindCannonR', (0.25, 0.9)),
+                   ('neck', (0.6,))):
+        for row in radius_profile(net, nm, us):
+            print('    %-12s u=%.2f  area %.5f  nominal %.5f  %+5.1f%%' % (nm, row[0], row[1], row[2], row[3]))
+
+
+_NET, _V, _F, _POSE, _SOLES = build()
+from core12 import mesh_normals
+PARTS = [dict(verts=_V, normals=mesh_normals(_V, _F), colors=(0.72, 0.72, 0.72), rough=0.6, metal=0.0,
+              spacing=H * 1.05)]
+CAMS = dict(
+    side=dict(pos=(0.15, -4.30, 1.30), target=(0.16, 0.0, 0.86), fov=26),
+    tq=dict(pos=(2.90, -3.30, 1.95), target=(0.10, 0.0, 0.88), fov=28),
+    front=dict(pos=(4.20, -0.55, 1.35), target=(0.15, 0.0, 0.88), fov=26),
+    hind=dict(pos=(-3.60, -2.60, 1.70), target=(-0.15, 0.0, 0.90), fov=28),
+)
+CAM = CAMS.get(VIEW, CAMS['side'])
+LIGHTS = None
+ENV = {}
+EXPOSURE = 1.0
