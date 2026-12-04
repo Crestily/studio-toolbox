@@ -249,7 +249,10 @@ def swept_sheet(P, pts, half_w=0.02, half_t=0.004, taper=(1.0, 1.0), twist=0.0,
     t = clamp(tt)
     upv = vnorm(np.asarray(up, float)[None])[0]
     side = np.cross(TG, upv[None]); sl = vlen(side)
-    side = np.where(sl[:, None] > 1e-6, side / np.maximum(sl, 1e-9)[:, None], np.array([1.0, 0.0, 0.0]))
+    alt = np.cross(TG, np.array([1.0, 0.0, 0.0])[None]); al = vlen(alt)          # fallback up
+    side = np.where((sl > 1e-3)[:, None], side / np.maximum(sl, 1e-9)[:, None],
+                    alt / np.maximum(al, 1e-9)[:, None])
+    sl = np.maximum(sl, al)
     face = np.cross(side, TG)
     q = P - Q
     du = vdot(q, side); dv = vdot(q, face); ax = vdot(q, TG)
@@ -261,7 +264,9 @@ def swept_sheet(P, pts, half_w=0.02, half_t=0.004, taper=(1.0, 1.0), twist=0.0,
     rr = min(r, 0.49 * float(np.min(hw)))
     q1 = np.abs(du) - np.maximum(hw - rr, 1e-6); q2 = np.abs(dv) - np.maximum(ht - rr, 1e-6)
     d2 = np.sqrt(np.maximum(q1, 0) ** 2 + np.maximum(q2, 0) ** 2) + np.minimum(np.maximum(q1, q2), 0) - rr
-    return np.where(d2 > 0, np.sqrt(d2 * d2 + ax * ax), d2)
+    axial = np.abs(ax)
+    return np.where(d2 >= 0, np.sqrt(d2 * d2 + axial * axial),
+                    np.where(axial <= 1e-9, d2, axial))
 
 
 # ================= PHASE 2.3  shell offset =================
