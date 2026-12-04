@@ -115,12 +115,12 @@ def hair(P):
 # ------------------------------------------------------------------ headband and plate
 def band(P):
     sk = skull(P)
-    zb = FP['brow'][2] + 0.020
+    zb = FP['brow'][2] + 0.032
     return np.maximum(np.abs(sk - 0.004) - 0.004, np.abs(P[:, 2] - zb) - 0.014)
 
 
 def plate(P):
-    zb = FP['brow'][2] + 0.020
+    zb = FP['brow'][2] + 0.032
     hw = L['head_w'] * 0.30
     win = ((np.abs(P[:, 1] / hw) ** 4 + np.abs((P[:, 2] - zb) / 0.023) ** 4) ** 0.25 - 1.0) * 0.028
     d = shell_offset(skull(P), P, 0.013, region=win, rim=0.004, rim_h=0.004)

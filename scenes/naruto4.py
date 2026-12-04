@@ -225,9 +225,15 @@ for sy in (1, -1):
                      'size': (0.028, 0.022), 'axis': 'x', 'amount': 0.005, 'power': 2.4, 'rim': 0.012})
 for sy in (1, -1):
     HEAD_OPS.append({'kind': 'cut', 'at': (HX['eye'] + 0.002, sy * FP['eye'][0][1], FP['eye'][0][2]),
-                     'size': (0.022, 0.015), 'axis': 'x', 'amount': 0.011, 'power': 2.0, 'rim': 0.005})
+                     'size': (0.022, 0.015), 'axis': 'x', 'amount': 0.008, 'power': 2.0, 'rim': 0.005})
+for sy in (1, -1):
+    HEAD_OPS.append({'kind': 'add', 'at': (HX['eye'] + 0.000, sy * FP['eye'][0][1], FP['eye'][0][2] + 0.012),
+                     'size': (0.020, 0.010), 'axis': 'x', 'amount': 0.006, 'power': 2.3, 'rim': 0.007})
+for sy in (1, -1):
+    HEAD_OPS.append({'kind': 'add', 'at': (HX['eye'] + 0.001, sy * FP['eye'][0][1], FP['eye'][0][2] - 0.012),
+                     'size': (0.018, 0.005), 'axis': 'x', 'amount': 0.002, 'power': 2.3, 'rim': 0.006})
 HEAD_OPS += [{'kind': 'add', 'at': (HX['nose'] - 0.006, 0.0, FP['nose'][2] + 0.008),
-              'size': (0.012, 0.028), 'axis': 'x', 'amount': 0.012, 'power': 2.2, 'rim': 0.010}]
+              'size': (0.013, 0.030), 'axis': 'x', 'amount': 0.016, 'power': 2.2, 'rim': 0.010}]
 for sy in (1, -1):
     HEAD_OPS.append({'kind': 'ball', 'at': (HX['nose'] - 0.012, sy * 0.014, FP['nose'][2] - 0.005),
                      'size': (0.010, 0.011), 'amount': 0.005})
@@ -250,8 +256,13 @@ def head_skin(P):
 def eyes(P):
     out = None
     for sy in (1, -1):
-        c = (HX['eye'] - 0.009, sy * FP['eye'][0][1], FP['eye'][0][2])
-        e = ellipsoid(P, V3(*c), V3(0.009, 0.016, 0.013))
+        c = (HX['eye'] - 0.006, sy * FP['eye'][0][1], FP['eye'][0][2])
+        e = ellipsoid(P, V3(*c), V3(0.010, 0.016, 0.013))
+        fx = c[0] + 0.010
+        e = cavity(e, P, (fx - 0.0015, c[1], c[2]), (0.0064, 0.0064), 0.0016, axis='x',
+                   power=2.0, rim=0.0016, rim_h=0.0)          # iris edge
+        e = cavity(e, P, (fx - 0.0025, c[1], c[2]), (0.0028, 0.0028), 0.0022, axis='x',
+                   power=2.0, rim=0.0, rim_h=0.0)              # pupil
         out = e if out is None else np.minimum(out, e)
     return out
 
