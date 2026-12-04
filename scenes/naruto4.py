@@ -56,9 +56,9 @@ TORSO = [
     (L['chest'][2], 0.150, 0.115, 0.006, 2.4),
     (1.289, 0.162, 0.104, -0.001, 2.4),
     (L['shoulder'][2], 0.160, 0.093, -0.003, 2.4),
-    (1.362, 0.120, 0.082, -0.003, 2.3),
-    (1.383, 0.088, 0.068, -0.003, 2.2),
-    (L['neck'][2] + 0.004, 0.068, 0.060, -0.002, 2.2),
+    (1.350, 0.120, 0.082, -0.003, 2.3),
+    (1.368, 0.088, 0.068, -0.003, 2.2),
+    (L['neck'][2] - 0.010, 0.066, 0.060, -0.002, 2.2),
 ]
 
 NECK = [
@@ -106,17 +106,22 @@ def _stations(tab, joints, sy=1, grow=0.0, out=0.0):
     return out
 
 
-def _torso(grow=0.0, zmin=None, zmax=None):
+# Weight shift over the left foot: the pelvis moves toward it, the shoulders move back the other way,
+# and the head stays centred. One offset_sections profile drives the torso, the neck and the collar.
+SWAY = [(0.80, 0.010), (0.95, 0.009), (1.15, 0.003), (1.30, -0.008), (1.40, -0.004), (1.52, 0.0)]
+
+
+def _torso(grow=0.0, zmin=None, zmax=None, sway=True):
     out = []
     for i, (z, hu, hv, cx, pw) in enumerate(TORSO):
         if zmin is not None and z < zmin: continue
         if zmax is not None and z > zmax: continue
         out.append((len(out), cx, 0.0, z, hu + grow, hv + grow, 0, pw))
-    return out
+    return offset_sections(out, SWAY) if sway else out
 
 
 def _neck():
-    return [(i, cx, 0.0, z, hu, hv, 0, pw) for i, (z, hu, hv, cx, pw) in enumerate(NECK)]
+    return offset_sections([(i, cx, 0.0, z, hu, hv, 0, pw) for i, (z, hu, hv, cx, pw) in enumerate(NECK)], SWAY)
 
 
 # Pose: the arm chain is bent with the general bend_chain tool: a shoulder turn about z (arms swing
@@ -127,6 +132,9 @@ SHOULDER_TURN = 5.0
 
 def _arm_chain(sy):
     c = [_p(L['shoulder_joint'], sy), _p(L['elbow'], sy), _p(L['wrist'], sy)]
+    d = float(np.interp(c[0][2], [q[0] for q in SWAY], [q[1] for q in SWAY]))
+    c[0] = c[0] + np.array([0.0, sy * d, 0.0])
+    c[1] = c[1] + np.array([0.0, sy * d * 0.6, 0.0])
     c = bend_chain(c, 0, 'z', SHOULDER_TURN * sy)
     return bend_chain(c, 1, 'y', ELBOW_DEG)
 
@@ -149,6 +157,8 @@ KNEE_DEG = {1: 0.0, -1: 26.0}
 def _leg_chain(sy):
     c = [_p(L['hip_joint'], sy), _p(L['knee_joint'], sy), _p(L['ankle_joint'], sy)]
     z0 = c[2][2]
+    c[0] = c[0] + np.array([0.0, sy * 0.015, -0.008 if sy == -1 else 0.0])
+    c[1] = c[1] + np.array([0.0, sy * 0.007, 0.0])
     c = bend_chain(c, 0, 'y', HIP_DEG[sy])
     c = bend_chain(c, 1, 'y', KNEE_DEG[sy])
     c[2] = c[2] + np.array([0.0, 0.0, z0 - c[2][2]])
@@ -219,19 +229,19 @@ def _hand(P, sy=1):
     w = L['wrist'] * np.array([1.0, sy, 1.0])
     px, py, pz = w[0], w[1] + sy * ARM_OUT, w[2]
     d = loft_sections(P, 'z', [
-        (pz + 0.030 * u, px, py, 0.068 * u, 0.096 * u),
-        (pz - 0.10 * u, px + 0.008 * u, py, 0.076 * u, 0.150 * u),
-        (pz - 0.24 * u, px + 0.010 * u, py, 0.070 * u, 0.152 * u)],
+        (pz + 0.030 * u, px, py, 0.080 * u, 0.096 * u),
+        (pz - 0.10 * u, px + 0.008 * u, py, 0.098 * u, 0.150 * u),
+        (pz - 0.24 * u, px + 0.010 * u, py, 0.090 * u, 0.152 * u)],
         power=2.6, cap=0.020 * u)
     fingers = []
     for fy in (-0.090, -0.030, 0.030, 0.090):
         y0 = py + sy * fy * u
         f = jointed_chain(P, [
             (px + 0.008 * u, y0, pz - 0.22 * u),
-            (px + 0.014 * u, y0, pz - 0.36 * u),
-            (px + 0.010 * u, y0, pz - 0.46 * u),
-            (px - 0.002 * u, y0, pz - 0.54 * u)],
-            [0.036 * u, 0.033 * u, 0.029 * u, 0.023 * u],
+            (px + 0.030 * u, y0, pz - 0.36 * u),
+            (px + 0.044 * u, y0, pz - 0.45 * u),
+            (px + 0.048 * u, y0, pz - 0.52 * u)],
+            [0.040 * u, 0.037 * u, 0.033 * u, 0.027 * u],
             crease=0.004 * u, crease_w=0.016 * u)
         fingers.append(f)
     th = jointed_chain(P, [
@@ -290,7 +300,7 @@ HEAD_OPS += [{'kind': 'add', 'at': (HX['brow'] - 0.004, 0.0, FP['brow'][2]),
               'size': (0.076, 0.016), 'axis': 'x', 'amount': 0.006, 'power': 2.6, 'rim': 0.012}]
 for sy in (1, -1):
     HEAD_OPS.append({'kind': 'add', 'at': (HX['cheek'] - 0.004, sy * 0.050, FP['nose'][2] + 0.002),
-                     'size': (0.028, 0.022), 'axis': 'x', 'amount': 0.005, 'power': 2.4, 'rim': 0.012})
+                     'size': (0.034, 0.026), 'axis': 'x', 'amount': 0.003, 'power': 2.4, 'rim': 0.016})
 for sy in (1, -1):
     HEAD_OPS.append({'kind': 'cut', 'at': (HX['eye'] + 0.002, sy * FP['eye'][0][1], FP['eye'][0][2]),
                      'size': (0.026, 0.018), 'axis': 'x', 'amount': 0.009, 'power': 2.0, 'rim': 0.005})
@@ -301,7 +311,7 @@ for sy in (1, -1):
     HEAD_OPS.append({'kind': 'add', 'at': (HX['eye'] + 0.001, sy * FP['eye'][0][1], FP['eye'][0][2] - 0.012),
                      'size': (0.018, 0.005), 'axis': 'x', 'amount': 0.002, 'power': 2.3, 'rim': 0.006})
 HEAD_OPS += [{'kind': 'add', 'at': (HX['nose'] - 0.006, 0.0, FP['nose'][2] + 0.008),
-              'size': (0.013, 0.030), 'axis': 'x', 'amount': 0.016, 'power': 2.2, 'rim': 0.010}]
+              'size': (0.017, 0.027), 'axis': 'x', 'amount': 0.011, 'power': 2.2, 'rim': 0.012}]
 for sy in (1, -1):
     HEAD_OPS.append({'kind': 'ball', 'at': (HX['nose'] - 0.012, sy * 0.014, FP['nose'][2] - 0.005),
                      'size': (0.010, 0.011), 'amount': 0.005})
@@ -379,9 +389,9 @@ def _arm_region(P, r=0.080):
 def _jst():
     st = bump_sections(grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.034),
                        [(L['hip'][2] + 0.02, 0.016, 0.012, 0.075)])      # hem hangs off the hip
-    z0, cx0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][4], st[0][5], st[0][7]
-    roll = [(0, cx0, 0.0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
-            (1, cx0, 0.0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
+    z0, cx0, cy0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][2], st[0][4], st[0][5], st[0][7]
+    roll = [(0, cx0, cy0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
+            (1, cx0, cy0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
     return roll + [(i + 2, cx, cy, z, hu, hv, 0, pw) for (i, cx, cy, z, hu, hv, _, pw) in st[0:0] + st]
 
 
@@ -397,19 +407,19 @@ def _JACKET_OPS():
             return surface_point(base, 'x', y, z, lo=-0.05, hi=0.30)
         zc = 1.10
         _JOPS.extend([
-            {'kind': 'cut', 'at': (fx(0.0, zc) + 0.002, 0.0, zc), 'size': (0.0045, 0.250),
-             'axis': 'x', 'amount': 0.0045, 'power': 2.0, 'rim': 0.006},
-            {'kind': 'add', 'at': (fx(0.012, zc) - 0.002, 0.014, zc), 'size': (0.006, 0.240),
-             'axis': 'x', 'amount': 0.003, 'power': 2.2, 'rim': 0.004},
-            {'kind': 'add', 'at': (fx(-0.012, zc) - 0.002, -0.014, zc), 'size': (0.006, 0.240),
-             'axis': 'x', 'amount': 0.003, 'power': 2.2, 'rim': 0.004}])
+            {'kind': 'cut', 'at': (fx(0.0, zc) + 0.002, 0.0, zc), 'size': (0.0055, 0.250),
+             'axis': 'x', 'amount': 0.010, 'power': 2.0, 'rim': 0.008},
+            {'kind': 'add', 'at': (fx(0.012, zc) - 0.002, 0.014, zc), 'size': (0.008, 0.240),
+             'axis': 'x', 'amount': 0.007, 'power': 2.2, 'rim': 0.006},
+            {'kind': 'add', 'at': (fx(-0.012, zc) - 0.002, -0.014, zc), 'size': (0.008, 0.240),
+             'axis': 'x', 'amount': 0.007, 'power': 2.2, 'rim': 0.006}])
         for sy in (1, -1):
             _JOPS.append({'kind': 'add', 'at': (fx(sy * 0.090, 0.98) - 0.004, sy * 0.090, 0.98),
-                          'size': (0.014, 0.085), 'axis': 'x', 'amount': 0.007, 'power': 2.0, 'rim': 0.016})
+                          'size': (0.024, 0.090), 'axis': 'x', 'amount': 0.016, 'power': 1.8, 'rim': 0.020})
             _JOPS.append({'kind': 'cut', 'at': (fx(sy * 0.060, 1.02) - 0.002, sy * 0.060, 1.02),
-                          'size': (0.010, 0.070), 'axis': 'x', 'amount': 0.006, 'power': 2.0, 'rim': 0.010})
+                          'size': (0.012, 0.075), 'axis': 'x', 'amount': 0.013, 'power': 1.8, 'rim': 0.012})
             _JOPS.append({'kind': 'add', 'at': (fx(sy * 0.125, 1.10) - 0.004, sy * 0.125, 1.10),
-                          'size': (0.016, 0.080), 'axis': 'x', 'amount': 0.006, 'power': 2.0, 'rim': 0.016})
+                          'size': (0.026, 0.085), 'axis': 'x', 'amount': 0.014, 'power': 1.8, 'rim': 0.020})
     return _JOPS
 
 
@@ -421,9 +431,9 @@ def jacket(P):
     # the field out: shell_offset scales with the field's gradient, and the swept field is smooth
     # enough there that a 32 mm offset came out at 66 mm, wide enough to swallow the arms.
     st = _jst()
-    z0, cx0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][4], st[0][5], st[0][7]
-    roll = [(0, cx0, 0.0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
-            (1, cx0, 0.0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
+    z0, cx0, cy0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][2], st[0][4], st[0][5], st[0][7]
+    roll = [(0, cx0, cy0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
+            (1, cx0, cy0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
     st = roll + [(i + 2, cx, cy, z, hu, hv, 0, pw) for (i, cx, cy, z, hu, hv, _, pw) in st]
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     d = sculpt(d, P, _JACKET_OPS())
@@ -431,17 +441,17 @@ def jacket(P):
         a = [x for x in _arm(sy, 0.013) if x[3] >= _arm_chain(sy)[2][2] + 0.008]
         d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 1.0)), 0.002)
     # standing collar: it closes the jacket at the neck and gives the short neck its line
-    cst = [(0, -0.002, 0.0, L['neck'][2] - 0.030, 0.082, 0.078, 0, 2.3),
-           (1, -0.002, 0.0, L['neck'][2] + 0.016, 0.079, 0.075, 0, 2.3),
-           (2, 0.000, 0.0, L['neck'][2] + 0.032, 0.074, 0.070, 0, 2.3)]
-    coll = swept_loft(P, stations=bump_sections(cst, [(L['neck'][2] + 0.030, 0.014, 0.012, 0.012)]),
+    cst = offset_sections([(0, -0.002, 0.0, L['neck'][2] - 0.040, 0.082, 0.078, 0, 2.3),
+           (1, -0.002, 0.0, L['neck'][2] + 0.006, 0.079, 0.075, 0, 2.3),
+           (2, 0.000, 0.0, L['neck'][2] + 0.020, 0.074, 0.070, 0, 2.3)], SWAY)
+    coll = swept_loft(P, stations=bump_sections(cst, [(L['neck'][2] + 0.018, 0.010, 0.009, 0.010)]),
                       safety=0.85)                                   # rolled lip
     return blend(d, coll, 0.014)
 
 
 def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
-    st = grow_sections(_torso(zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100), 0.022)
+    st = grow_sections(_torso(zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100, sway=False), 0.022)
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     for sy in (1, -1):
         kz = _leg_chain(sy)[1][2]

@@ -669,3 +669,18 @@ def strand_fan(centre, radii, n, length, polar=(0.3, 1.2), azimuth=(-3.1, 3.1), 
         out.append((tuple(root), tuple(mid), tuple(tip), rng.uniform(0.9, 1.4),
                     rng.uniform(-0.5, 0.5), up))
     return out
+
+
+@tool('shape')
+def offset_sections(stations, profile, axis='y'):
+    """Shift the centres of a section table sideways by an amount that depends on height.
+    profile: [(z, amount), ...] linearly interpolated, flat beyond the ends. axis 'x' or 'y'.
+    An S curve is a spine or a trunk leaning; one bump is a sway; a ramp is a lean. The
+    sweep's spline smooths the result."""
+    zs = [p[0] for p in profile]
+    vs = [p[1] for p in profile]
+    out = []
+    for (i, cx, cy, z, hu, hv, sp, pw) in stations:
+        d = float(np.interp(z, zs, vs))
+        out.append((i, cx + (d if axis == 'x' else 0.0), cy + (d if axis == 'y' else 0.0), z, hu, hv, sp, pw))
+    return out

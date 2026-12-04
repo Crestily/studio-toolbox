@@ -278,3 +278,8 @@
 - Jacket cloth as sculpt ops anchored with surface_point: zip groove with two ridges, hip folds, rolled collar lip.
 - Hair as a mop (fringe falls forward, side and back tufts, shorter crown spikes), face: larger eyes, upper and lower lips.
 - Preview renders at 200x370; the finals now take ~55 s each at 280x520.
+
+## 03:30 - batch 3
+- New general tool offset_sections (height-dependent sideways shift of a section table). One SWAY profile drives torso, neck and collar; shoulders and hips follow it.
+- Bug found: hem roll stations were pinned to cy=0 while the shell moved with the sway, which broke the path and made speckle at the hem. Roll stations now copy the first station's centre.
+- Deeper cloth ops, thicker palm and curled fingers, smaller nose and cheeks, torso top lowered 12 mm for a longer neck.
