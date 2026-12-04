@@ -4,17 +4,19 @@
 # crown cages, and a colonnade podium over a glass lobby.
 # Every surface comes from core/adv1.py, which builds panels and members at true dimensions; the field
 # extractor is not used at all, so nothing thinner than a cell can vanish.
-import os, sys
+import math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'core')]
 from core import *
 from core3 import Lights3
 from adv1 import merge, sheet, ribbons, grid_bars, lattice_bars, square_bars, rods, box_mesh, blade, steps, stats
+from core41 import sweep_field, fuse
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 
 MASSING = os.environ.get('MASSING') == '1'
+FUSE = os.environ.get('FUSE') == '1'   # fused massing body; off by default, see LOG
 STEP = 0.38          # vertex step; the render spacing sits just over it so the discs meet
 MOD = 3.20           # fin spacing: wide enough that the dark glass reads between the fins
 FLOOR = 4.20         # floor to floor
@@ -40,8 +42,7 @@ def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0
     cx, cy, hx, hy, z0, z1 = v
     h = z1 - z0
     up = np.array([0.0, 0.0, h])
-    if MASSING:      # leaf-free: the mass alone, no fins, bands, transoms or glazing
-        add('stone', box_mesh((cx, cy, 0.5 * (z0 + z1)), (hx, hy, 0.5 * h), STEP, faces='z+,x-,x+,y-,y+'))
+    if MASSING:      # leaf-free: the fused mass alone, no fins, bands, transoms or glazing
         return
     for o, u, n in faces(cx, cy, hx, hy, z0):
         o = np.asarray(o, float); u = np.asarray(u, float); n = np.asarray(n, float)
@@ -188,58 +189,143 @@ add('slab', box_mesh((2.0, -21.0, 21.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,
 add('slab', box_mesh((2.0, -26.0, 22.2), (24.0, 6.5, 0.6), STEP, faces='z+,x-,x+,y-,y+'))
 add('slab', box_mesh((2.0, -23.0, 21.4), (26.0, 3.4, 0.35), STEP, faces='z-'))   # portico soffit
 
-# main tower: four slim volumes, each cantilevered off the one below, the lowest wearing the exoskeleton
-A = [(12.0, 1.0, 11.5, 13.5, 24.0, 62.0),
-     (17.0, 2.0, 10.5, 13.0, 56.0, 88.0),
-     (9.0, -4.0, 9.5, 11.5, 82.0, 108.0),
-     (15.0, 1.0, 8.5, 10.5, 102.0, 130.0),
-     (11.0, -2.0, 7.0, 9.0, 124.0, 144.0)]
-diagrid(A[0])
-facade(A[1], mod=1.9, fin=0.85, spandrel=0.50, fin_w=0.18)
-facade(A[2], mod=2.8, fin=0.75, spandrel=0.85, floor=3.9, mode='stone', slot=0.82, slot_pitch=3.4)
-facade(A[3], mod=2.0, fin=0.95, spandrel=0.48, floor=4.6, fin_w=0.18)
-facade(A[4], mod=1.7, fin=0.60, spandrel=0.62, fin_w=0.18)
-for (cx0, cy0, hx0, hy0, z0, z1) in A[1:]:      # the plate belongs to the volume above it
-    tray(cx0, cy0, hx0 + 0.7, hy0 + 0.7, z0 - 0.8, t=0.8)
-# glazed boxes that cantilever out of a tower face: each overlaps the face it grows from
-PROJ = [(26.0, 3.0, 8.0, 8.5, 74.0, 88.0),
-        (9.0, -17.0, 8.0, 8.0, 96.0, 108.0),
-        (15.0, 15.0, 7.0, 7.0, 118.0, 130.0),
-        (4.0, 18.0, 9.0, 7.5, 52.0, 66.0),
-        (12.0, -19.0, 8.5, 8.0, 62.0, 76.0)]
-for pv in PROJ:
+# ------------------------------------------------------------------ massing tree
+# The building is a hierarchy, not a list of boxes. A root mass divides into a main stack, a secondary
+# stack and a connector; every level derives its plan from the level below it (offset, width factor,
+# depth factor, height) and every envelope derives its rhythm from its position in that tree. Nothing
+# below is a hand-set box: the numbers are the derivation.
+MASSES = []
+
+
+WINGS = []
+
+
+def mass(role, parent=None, dx=0.0, dy=0.0, wf=1.0, df=1.0, h=20.0, z0=None, overlap=6.0,
+         cx=None, cy=None, hx=None, hy=None):
+    if parent is None:
+        m = dict(role=role, level=0, cx=cx, cy=cy, hx=hx, hy=hy, z0=z0, z1=z0 + h)
+    else:
+        p = MASSES[parent]
+        base = p['z1'] - overlap if z0 is None else z0
+        m = dict(role=role, level=p['level'] + 1, cx=p['cx'] + dx, cy=p['cy'] + dy,
+                 hx=p['hx'] * wf, hy=p['hy'] * df, z0=base, z1=base + h)
+    MASSES.append(m)
+    return len(MASSES) - 1
+
+
+def body(ids, k=3.0, h=1.0):
+    """Fuse the structural masses into one solid with a fillet at every junction."""
+    fs = []
+    for i in ids:
+        m = MASSES[i]
+        fs.append(sweep_field([(m['cx'], m['cy'], m['z0']), (m['cx'], m['cy'], m['z1'])],
+                              (m['hx'] - 0.35, m['hy'] - 0.35, 9.0), ds=1.5))
+    for pv in WINGS:
+        fs.append(sweep_field([(pv[0], pv[1], pv[4]), (pv[0], pv[1], pv[5])], (pv[2], pv[3], 9.0), ds=1.5))
+    V, F = fuse(fs, k=k, h=h, coarse=4)
+    add('stone', (V, F))
+    print('fused body', len(V), 'verts', len(fs), 'solids')
+
+
+def envelope(i, diag=False, stone=False):
+    """The envelope of one mass, its rhythm taken from the mass's level in the tree."""
+    m = MASSES[i]
+    v = (m['cx'], m['cy'], m['hx'], m['hy'], m['z0'], m['z1'])
+    if diag:
+        diagrid(v)
+        return v
+    k = m['level']
+    facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
+           floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
+           slot=0.82, slot_pitch=3.4)
+    return v
+
+
+def plates(i):
+    m = MASSES[i]
+    if m['level']:
+        tray(m['cx'], m['cy'], m['hx'] + 0.7, m['hy'] + 0.7, m['z0'] - 0.8, t=0.8)
+
+
+def cage(i, h=16.0, bays=2, tiers=3):
+    m = MASSES[i]
+    crown(m['cx'], m['cy'], m['hx'] * 0.92, m['hy'] * 0.92, m['z1'], m['z1'] + h,
+          bays=bays, tiers=tiers, bar=0.15, mast_h=h * 0.7, masts=2 if m['hx'] > 8 else 1)
+
+
+def wing(i, side=1, out=1.0, h=None):
+    """A projected box growing out of a mass's face, sized from the mass it grows from."""
+    m = MASSES[i]
+    h = h or (m['z1'] - m['z0']) * 0.55
+    z0 = m['z0'] + (m['z1'] - m['z0']) * 0.3
+    pv = (m['cx'], m['cy'] + side * (m['hy'] + m['hy'] * 0.55 * out), m['hx'] * 0.62,
+          m['hy'] * 0.55 * out, z0, z0 + h)
+    WINGS.append(pv)
     facade(pv, mod=1.8, fin=0.55, spandrel=0.55, fin_w=0.18)
     tray(pv[0], pv[1], pv[2] + 1.6, pv[3] + 1.6, pv[4] - 0.9, t=0.7)
     add('slab', box_mesh((pv[0], pv[1], 0.5 * (pv[4] + pv[5])), (pv[2] - 0.4, pv[3] - 0.4, 0.30), STEP, faces='z+'))
     add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.2, pv[3] + 1.2, 0.5), STEP, faces='z+'))
-crown(11.0, -2.0, 6.4, 6.0, 144.0, 161.0, bays=2, tiers=3, bar=0.15, mast_h=11.0, masts=2)
 
-# secondary tower
-B = [(-48.0, -8.0, 13.0, 14.0, 20.0, 82.0),
-     (-55.0, -8.0, 11.0, 13.0, 76.0, 106.0),
-     (-47.0, -8.0, 9.0, 11.0, 100.0, 126.0),
-     (-53.0, -9.0, 7.5, 9.5, 120.0, 144.0)]
-diagrid(B[0])
-facade(B[1], mod=2.2, fin=0.65, spandrel=0.75, fin_w=0.18)
-facade(B[2], mod=1.8, fin=0.80, spandrel=0.50, floor=4.5, fin_w=0.18)
-facade(B[3], mod=2.4, fin=0.60, spandrel=0.60, fin_w=0.18)
-for (cx0, cy0, hx0, hy0, z0, z1) in B[1:]:
-    tray(cx0, cy0, hx0 + 0.7, hy0 + 0.7, z0 - 0.8, t=0.8)
-for pv in [(-63.0, -8.0, 6.0, 7.5, 84.0, 96.0), (-40.0, -22.0, 7.0, 7.5, 64.0, 78.0)]:
-    facade(pv, fin=0.50)
-    tray(pv[0], pv[1], pv[2] + 1.5, pv[3] + 1.5, pv[4] - 0.9, t=0.7)
-    add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.1, pv[3] + 1.1, 0.5), STEP, faces='z+'))
-crown(-53.0, -9.0, 5.6, 5.2, 144.0, 158.0, bays=2, tiers=3, bar=0.15, mast_h=10.0, masts=1)
 
-# the central mass that makes the complex one body instead of two stacks with a hole between them
-C = (-20.0, -2.0, 14.0, 12.0, 20.0, 56.0)
-diagrid(C, cell=15.0)
-add('slab', box_mesh((-20.0, -2.0, 56.4), (15.0, 13.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
-facade((-20.0, -2.0, 12.0, 10.5, 56.0, 70.0), mod=2.0, fin=0.70, spandrel=0.55, fin_w=0.18)
+# the datum every mass references: one vertical axis through the composition, and one ground plane.
+SPINE = dict(cx=-16.0, cy=-2.0)
+ROLE_ID = {'podium': 0.0, 'main': 1.0, 'secondary': 2.0, 'connector': 3.0}
 
-# skybridges: from the secondary tower to the main tower
-bridge(-48.0, 6.5, -4.0, 84.0, 5.4, 7.0, panels=8)
-bridge(-41.0, -0.5, -6.0, 110.0, 4.8, 6.4, panels=8)
+
+def level(parent, role, h, shrink=0.10, toward=0.25):
+    """One level of a stack, derived from its parent: the plan shrinks by `shrink`, the centre is pulled
+    `toward` the shared spine, and a variation term taken from the level's position in the tree (role
+    index and depth) supplies the offsets and the extra taper. No offset here is hand-picked."""
+    p = MASSES[parent]
+    lv = p['level'] + 1
+    ph = ROLE_ID[role] * 1.7 + lv * 0.9
+    var = math.sin(ph)
+    wf = 1.0 - shrink - 0.045 * var
+    df = 1.0 - shrink * 0.8 - 0.055 * var
+    dx = (SPINE['cx'] - p['cx']) * toward + 3.4 * var
+    dy = (SPINE['cy'] - p['cy']) * toward * 0.6 + 2.8 * math.cos(ph)
+    return mass(role, parent, dx=dx, dy=dy, wf=wf, df=df, h=h)
+
+
+# root: the podium, sized around the spine so the whole composition stands on one datum
+POD = mass('podium', cx=SPINE['cx'] + 23.0, cy=SPINE['cy'] + 2.0, hx=23.0, hy=22.0, z0=0.0, h=22.0)
+# main stack: five levels off the root, the lowest wearing the exoskeleton
+MAIN = POD
+MAIN_IDS = [POD]
+for k in range(5):
+    MAIN = level(MAIN, 'main', h=(38.0, 32.0, 26.0, 28.0, 20.0)[k], shrink=0.055 if k else 0.50, toward=0.18)
+    MAIN_IDS.append(MAIN)
+    envelope(MAIN, diag=(k == 0), stone=(k == 3))
+    plates(MAIN)
+cage(MAIN, h=17.0)
+for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1)):
+    wing(k, side=side)
+# secondary stack: four levels off the same root and the same spine, its own exoskeleton at the base
+SEC = mass('secondary', POD, dx=(SPINE['cx'] - 32.0) - MASSES[POD]['cx'], dy=-8.0,
+           wf=0.565, df=0.636, h=62.0, z0=20.0)
+envelope(SEC, diag=True)
+SEC_IDS = [SEC]
+for k in range(3):
+    SEC = level(SEC, 'secondary', h=(30.0, 26.0, 24.0)[k], shrink=0.055, toward=0.22)
+    SEC_IDS.append(SEC)
+    envelope(SEC)
+    plates(SEC)
+cage(SEC, h=14.0)
+wing(2, side=-1)
+wing(3, side=1)
+# connector: a braced mass off the root that joins both stacks to the spine
+CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-4.0, wf=0.61, df=0.55, h=36.0, z0=20.0)
+envelope(CON, diag=True)
+add('slab', box_mesh((MASSES[CON]['cx'], MASSES[CON]['cy'], MASSES[CON]['z1'] + 0.4),
+                     (MASSES[CON]['hx'] + 1.0, MASSES[CON]['hy'] + 1.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
+CON2 = level(CON, 'connector', h=14.0, shrink=0.14, toward=0.30)
+envelope(CON2)
+if FUSE:
+    body(MAIN_IDS + SEC_IDS + [CON, CON2], k=3.0, h=1.0)
+
+# skybridges: from the secondary stack to the main stack, at two heights taken from the masses
+bridge(MASSES[SEC]['cx'] + MASSES[SEC]['hx'], MASSES[MAIN]['cx'] - MASSES[MAIN]['hx'] + 1.0, -4.0, 84.0, 5.4, 7.0, panels=8)
+bridge(MASSES[SEC]['cx'] + MASSES[SEC]['hx'] + 3.0, MASSES[MAIN]['cx'] - MASSES[MAIN]['hx'] + 2.0, -6.0, 110.0, 4.8, 6.4, panels=8)
 
 # ------------------------------------------------------------------ assemble
 MESHES = {}

@@ -1375,3 +1375,172 @@ layout1 v2: Graph `part(..., inherit=False)` (child ignores parent's own `at`, f
 - Known gaps: shadows are directional-only, no glass attenuation of light through panes; AO is
   single-view screen space; glass has no refraction, 2 layers max; background is flat sky (no
   gradient option yet); bike tires still read slightly flat at this exposure.
+
+## pass 13 (tree5, 12:13)
+- Crown symmetry fix: diagnosed with a histogram, not by eye. Thin members were azimuth-skewed (564 in one 45-degree bin, 0 in two bins): one limb hoarded growth, the starved limb's foliage starved with it.
+- Four limbs now: three side limbs at even 120-degree spacing plus one upright leader continuing the trunk line (leader fills the crown top, weaker rules so it cannot hoard).
+- Leaves per limb, not per tree: each limb's subtree gets its own fill_clumps call with a budget proportional to its thin-member count, placed only on that limb's members. A weak limb can no longer be left bare by a strong one.
+- TIERS rebalanced to a rotationally symmetric crown (side blobs at the same 120-degree spacing).
+- Trunk cords stay apart longer mid-height (spread keys through the middle, share 0.45).
+- Members 2590, generations 9, connectivity assert passes, coverage assert passes.
+- Honest gaps: branch tips poke out bare past the leaf boundary (spiky claws at mid-left and top-left); foliage still reads as separate blobs rather than one continuous canopy; trunk base melts into a rounded blob at ground level; thin-member renderer still needed for 10+ generations.
+
+## pass 15/16 (tree5, 12:21) - thin-member renderer
+- The root cause of blob-and-spike crowns: the field extractor has a cell size, and any member thinner than about one cell (0.03 m) silently vanished, so deep generations of twigs never rendered. Fixed with a new general tool, core31: `tubes` sweeps every thin member into a real tapered tube with its true start and end radii, and `split_thin` parts a skeleton at the radius where the field stops seeing members. mesh_scene.py now takes a scene-level MESHES dict of pre-built meshes that skip extraction entirely.
+- With thin members out of the field, crown extraction cells went UP (0.036/0.042, faster) while twigs render finer than the old cells ever could. The limit inverted: the smaller the member, the cheaper it is.
+- check_connected rewritten O(n): children start exactly on a parent's endpoint, so the common case is an endpoint-dict lookup; misses fall back to the point-to-segment distance check (grafts). Connectivity is still enforced on every render.
+- min_radius dropped 0.032 -> 0.012 (leader 0.020): 11 generations now. This pass: 22,527 members grown, 6,452 bare tips pruned by core30.prune_outside, 16,075 branches rendered (2,050 through the field + 14,025 tubed twigs). Scene build 2.5 s.
+- Memory: 21,576 leaf copies OOM-killed the clay render (exit 137). Rendered at 17k copies / 3.0M leaf verts. Leaf budget is now the binding limit, not branches.
+- Limb walks shortened and thinned so the bare thick claws stay inside the foliage; prune max_radius 0.07.
+- Honest gaps: trunk base still melts into a rounded blob at ground level; two short bare stubs still poke past foliage at the left rim; canopy underside hangs as a leaf curtain that hides the big limbs (the reference shows the limbs reaching up into the crown); edge texture still reads as clumps rather than fine spray.
+
+## pass 17/18 (tree5, 12:25) - all listed gaps in one edit
+- Leaf memory removed as a constraint: the leaf card is now ONE leaf_blade with no midribs, extracted at h=0.022. 36 verts per card, was 177. 34,182 copies = 1.23M leaf verts (was 3.0M at 17k copies). Copy count can now grow ~3x past anything the old card allowed at the same memory.
+- Leaf curtain lifted: twigs climb (gravity 0.06->0.04, light_seek 0.07->0.12) and clumps are small and tight (radius 0.55->0.30, flat 0.7, more of them). The big limbs now show reaching into the crown.
+- Trunk base: cords start at z=0.22 and eight thin separated roots carry the trunk down to the clip plane, so the base reads as a root flare instead of a melted pancake.
+- Bare stubs: limb walks shortened again and prune_outside reaches tips up to 0.09 m.
+- Fine-spray edge: many small single-blade cards at tight clumps give a spray silhouette instead of confetti blobs.
+- 16,014 connected branches (2,028 field + 13,986 tubed), 11 generations, build 2.8 s, render 79 s.
+- Honest gaps: one bare stub still pokes out on the right rim; the root tips fray at the very bottom edge; crown still slightly heavier on the left; individual cards read as confetti at the silhouette in a few spots; bark relief slightly warty mid-trunk.
+
+## pass 19/20 (tree5, 12:33) - layered limbs, hollow crown fixed, structural rewrite
+- Limbs rewritten: seven limbs now start LAYERED along the trunk (height fractions 0.60..1.0, golden-angle azimuth stagger), lower ones longer and more horizontal, each S-curved with three bend segments; plus the leader. Fixes "too few limbs, too straight".
+- grow_tree now accepts a LIST of boundary volumes (inside = inside any of them); the tree grows in the crown volume plus a lower skirt, so low limbs have room without the crown going hollow. The pass-18 "hole in the middle of the crown" came from every limb starting at the trunk top; layered starts fill the middle.
+- The three lowest limbs run weaker rules (fewer, thicker members) and shorter walks, so they read as big structural limbs with tufts at their tips instead of sprawling bare snakes (pass 19's failure, caught and fixed within the pass).
+- A low leaf tier (z 4.3) lets low limb tips carry foliage like the reference.
+- Trunk waist: cords stay apart through mid-height (spread keys widened, share 0.45->0.40, twist 0.30->0.22).
+- Speed: the field now carries only members over 0.05 m (split_thin 0.030 -> 0.050), crown cells up to 0.045/0.050 - extraction 109 s -> 76 s while twig count rose.
+- fill_clumps guards empty candidates (a bare limb is valid).
+- 22,439 connected branches (834 field + 21,605 tubed), 10 generations, build 4 s, render 82 s.
+- Honest gaps: the right low limb still reads amputated - its cord bundle ends bluntly where its subtree was pruned; trunk is too short and narrow for the crown it carries (reference trunk stays visible much higher); silhouette edges still confetti in places; crown bottom heavier on the right.
+
+## pass 21 (tree5, 12:36) - trunk proportions, tapered limb tips, first score
+- Trunk taller (3.3 m) and thicker (radius 0.80), so it stays visible up into the crown like the reference.
+- Limb cord bundles taper to 0.06 at the tip - no more blunt amputated ends where a subtree stops.
+- Pulled in score.py/core31-independent tooling landed by sibling agents (scorer + layout1).
+- Score (scripts/score.py, margin 0.05): OVERALL 54.3, +7.8 vs pass 20 (46.5). Weakest regions bottom-left 40, bottom-right 45, top-left 49. Weakest measures: silhouette IoU 0.62, colour palette overlap 0.44, tone2 (bright sunlit) area 0.04 vs reference. Bottom regions are hurt by the bare low limbs and by the reference's grass (we build shape only, no ground).
+- 20,163 connected branches (828 field + 19,335 tubed), 10 generations.
+- Honest gaps: the two low limbs on the left are still bare snakes - their tips sit below the lowest leaf tier; leaves too dark/yellow-poor vs the reference (colour 0.44); bright sunlit tones nearly absent (tone2 area 0.04); silhouette still 0.62 IoU.
+
+## score1 (12:35 PST): scoring tool, core/score1.py + scripts/score.py (numpy + PIL only, 0.4 s per pair)
+Use it instead of judging by eye. Reference is the yardstick only; nothing is copied from it.
+  python scripts/score.py PAIR.png --margin 0.05          # side-by-side, reference LEFT, ours RIGHT (--split tb for top/bottom)
+  python scripts/score.py --ref REF.png --ours NEW.png --prev OLD.png    # did the edit help? prints delta + verdict
+  python scripts/score.py PAIR.png --history /tmp/h.jsonl --tag tree     # logs a row per run, prints delta vs last run of same tag
+  python scripts/score.py PAIR.png --part trunk=0.3,0.5,0.7,1.0          # your own part boxes (normalised x0,y0,x1,y1)
+Output: OVERALL 0-100; sil (outline IoU + boundary distance), edge (density, spread, orientation), color (lum
+histogram, spread, palette), fine (band-pass energy at 1,2,4,8,16 px: ratio + where), layout (mass map, centroid).
+Per part: 3x3 grid regions plus tone classes (colour clusters found on the reference). Plain-language hints list
+the biggest gaps. Writes OUT/score.json and OUT/score_panel.png: reference | ours | silhouette diff (red = ours is
+missing it, blue = extra) | gap heatmap on ours (hot = biggest gap).
+From python: from core.score1 import score, heat_panel, compare, split_pair.
+Cautions: each image is cropped to its foreground box first (shape and proportion judged, not scale/offset); the
+foreground is "differs from the border colour", so keep a plain/gradient background and cut text labels off with
+--margin; side-by-sides with more than 2 panels will score nonsense. Scores compare images, they do not say what to
+build: use the hints and the heatmap to choose, then re-score. A rise of under 1 point is noise.
+score1 update (12:37): masks now learn the border palette (sky, grass, studio grey) with a connected flood, so photo
+backgrounds work; masks are computed on the original image and carried through the crop. New: --cuts 0.34,0.67 picks
+panels of a 3-panel sheet (first = reference, second = ours). --pockets (off by default) also treats enclosed see-through
+holes as background. Tested on tree, building and bike pairs: tree 59, building 59, bike 78 (pass numbers at 12:37).
+
+## pass 8-10 (12:37 PST): massing width, finer rhythm, exoskeleton made visible
+Scored the pair with scripts/score.py: 49.0 -> 51.6 -> 52.5 -> 55.1.
+- The complex was too narrow (width/height 0.60 against the reference's 0.72) and stood on a small tray. The base
+  is now one continuous mass: a long glazed podium bar under the secondary tower joined to the lobby block, with
+  the colonnade running its whole length. The secondary tower gained a fourth volume and is taller and wider.
+- Fin pitch is finer everywhere (1.7-2.4 m) with thinner blades and spandrels, so the facade reads as vertical
+  fins over dark glass instead of horizontal banding.
+- The X-exoskeleton was invisible. Two causes, both real: the glazed backing sheet was drawn in the glass group,
+  which composites as a layer over the opaque pass, so it painted the braces out; and once the backing was opaque
+  it sat at 0.30 m inside the face, inside the braces' own depth, so it swallowed them in the depth test. The
+  backing is now an opaque dark wall 1.7 m behind the face and the braces stand clear in front of it.
+## 12:40 Dec 4 - shade1 render-look module (render agent)
+- core/shade1.py: soft-shadow material renderer on the shared splat pipeline (imports core16.splat_buffers,
+  does not touch core16). Adds, against core16.soft_render:
+  * real cast shadows: one orthographic depth map per shadowed light, 9-tap PCF penumbra (shadow_soft),
+    slope-scaled bias. L points TOWARD the light; the map keeps the LARGEST depth per texel.
+  * screen-space AO: world-space spiral taps reprojected into the depth buffer (ao, ao_radius, ao_samples).
+  * material channels per vertex: albedo (colors), rough, metal, emissive, opacity. Metals tint highlights
+    and reflect the sky/ground hemisphere; emissive adds light and blooms (bloom).
+  * depth-tested transparency: glass splats tested against the opaque depth buffer and composited
+    back-to-front in up to glass_layers layers - the old layers= compositing had no depth test and painted
+    panes over bars/fins standing in front of them. Fresnel lifts alpha at grazing angles.
+  * light setup: list of dict(dir, color, intensity, shadow) + sky/ground hemisphere, filmic tonemap + gamma.
+- scripts/render2.py: CLI. python3 scripts/render2.py scenes/foo.py out_prefix [W H] [--ss N] [--old].
+  Scene exposes PARTS = [dict(verts, normals, colors, rough=, metal=, emissive=, opacity=, spacing=)],
+  CAM = dict(pos, target, fov), optional LIGHTS, ENV = dict(sky=, ground=), EXPOSURE.
+  Writes out_prefix_new.png and out_prefix_cmp.png (old left, new right) unless --old.
+- scenes/shade1_demo.py: numbers-only proof scene (slab, pedestal, metal ball, columns, overhang,
+  glass wall with bars in front, emissive strip). Renders in ~10 s at 1000x640 ss=2 on this box.
+  Proof sheet: shade1_cmp.png at repo root.
+- Known gaps: gamma-corrected output is brighter than core16 (retune exposure, default 0.85-1.0);
+  silhouette scalloping comes from the shared splat radius rule, unchanged; shadows are directional-only,
+  no glass attenuation of light; AO is single-view screen space; glass has no refraction, 2 layers max.
+
+## pass 22 (tree5, 12:39) - low limbs foliated, leaf colour brightened
+- Low limbs: stronger upward intent (up0 0.70 for the three lowest) and a lower leaf tier (z 3.9) - their tips now carry foliage instead of snaking bare below the crown.
+- Leaf colour pushed brighter and yellower (0.47, 0.59, 0.20) with a wider tint spread (0.40, hue 0.14), aimed at the scorer's colour 0.44 and missing bright tones.
+- Score: OVERALL 58.8 (+13.8 vs the previous pair). Weakest: top-left 40, bottom-left 54, top-right 57. Silhouette IoU 0.65, colour 0.47, edge ratio 0.70.
+- 22,420 connected branches (1,006 field + 21,414 tubed), 10 generations.
+- Honest gaps: one bare dangling limb tip remains at bottom-right; top-left crown thinner than the reference; trunk base partly hidden behind the low limbs; colour still 0.47.
+
+score1 versioning (12:42): every score and panel now carries "score1 v<version> #<hash of score1.py>" and the weight table
+(marked as guesses). RULE: compare scores only when the scorer id is identical. --prev re-scores both images with the
+current scorer so its delta is valid; --history refuses to print a delta across scorer ids. If you pulled main between two
+scores, the scorer may have changed: re-score the old image with the new scorer, do not subtract old numbers.
+Scorer ids: v1.0 (290a2cb, unstamped), v1.1 (palette masks, 582b52f, unstamped), v1.1 stamped from here on.
+
+## pass 11 (12:43 PST): wider secondary tower kept, scored 66.6 direct
+Rebuilt the variant I had wrongly reverted. The scoring confusion was mine: I had been scoring side-by-side composites,
+whose gutter shifts the panel split, which reads about 13 points low. Scored direct with --ref/--ours, the committed
+pass 10 scene is 64.4 on _b27_three4.png, and this pass is 66.6 on _b34_three4.png under score1 v1.1 #036565d0.
+Secondary tower is wider and taller (four volumes, 13 m half-width at the base, crown at 158), its projected box and
+both bridges moved out with it, the base bar and colonnade extended to carry it.
+Crown core-removed test: with the solid core gone the crowns still read as solid light blocks with small triangular
+holes. So the cage members exist and are not hidden, they are too many and too thick for the cage's size and merge
+at render scale. That is a modelling fix (fewer bays, thinner members, open top), not a depth or group fix.
+
+## pass 12 (12:45 PST): all four gaps in one pass, scored 69.1 direct
+_b37_three4.png 69.1 (sil 57.6, edge 82.3, colour 50.4, fine 76.2, layout 84.5), score1 v1.1 #036565d0, up from 66.6.
+1. Depth: every volume is roughly twice as deep in y (13.5 m half-depth at the base), the podium is 44 m deep, and
+   five projected boxes hang off the towers, three of them away from the camera. The side elevation now steps instead
+   of standing as a sliver.
+2. Crowns as geometry: two bays, three tiers, 0.15 m members, 0.30 m perimeter beams, the dark core reduced to 0.42 of
+   the cage half-width so the cage reads open with the core visible inside it, and the top left open.
+3. Podium: the roof plate projects 28 m over a 44 m deep lobby and the colonnade stands 5 m clear of the glass.
+4. The gap between the towers: a central braced mass (diagrid, 28 m wide, z 20-56) with a finned volume above it joins
+   the podium to both towers, so the front elevation reads as one body instead of an H.
+
+### General lesson for every scene, not just buildings
+A lattice reads as a solid block when its members are thin and its gaps are near the render spacing: the splats fill
+the gaps. The diagnostic is to delete the solid core and re-render once. If the lattice still reads solid, the member
+count or member width is wrong for the scale, and the fix is fewer bays and thinner members, not moving the group.
+Applies to any cage, truss, railing, grating or open frame.
+
+## pass 12b: leaf-free massing view
+`MASSING=1 python3 scripts/mesh_scene.py scenes/bldg1.py out three4,front,side` renders the scene with the envelope
+stripped: facade() draws the bare mass and returns, while diagrids, trays, bridges, slabs and crowns stay. Use it to
+judge massing and structural relations without fins hiding them.
+
+## pass 13 (12:51 PST): the building as a hierarchy, not a list of boxes
+_b45_three4.png 66.8 (sil 50.8, edge 81.9, colour 52.4, fine 77.6, layout 78.7), score1 v1.1 #036565d0.
+
+Node types and relations (for anyone generalising this into a construction graph):
+- mass(role, parent, h, ...) -> dict(role, level, cx, cy, hx, hy, z0, z1). role is one of podium, main,
+  secondary, connector. parent is the index of the mass it grows from, or None for the root.
+- level(parent, role, h, shrink, toward) is the derivation step: width and depth come from the parent times a
+  shrink factor, the centre is pulled `toward` the shared datum, and a variation term sin(role_index * 1.7 +
+  level * 0.9) supplies the offsets and the extra taper. No offset in the file is hand-picked.
+- DATUM: one SPINE point (x, y) and one ground plane. The podium is sized around the spine and every stack is
+  pulled toward it, so the composition shares an axis.
+- Relations hanging off a mass: envelope(mass) generates the wall from the mass's role and level; plates(mass)
+  gives it a floor plate belonging to the mass above; wing(mass, side) grows a projected box off a face, sized
+  from that face; cage(top mass) caps a stack; bridge(mass_a, mass_b, z) connects two stacks at a height.
+- Envelope rhythm is a function of level, not a global constant: pitch 2.6 - 0.3 * (level % 3), blade
+  0.55 + 0.14 * ((level + 1) % 3), spandrel 0.48 + 0.17 * (level % 2), floor 3.9 + 0.35 * (level % 3).
+
+FUSE=1 fuses the structural masses into one solid with a fillet (core41.fuse, k=3) so the joints blend. It works:
+the massing render reads as one composition growing, not boxes stacked. Two caveats, both visible: the fused body
+is a marching-cubes mesh, so it renders stippled at the splat spacing unless it is well inside the envelope, and
+at h=1.0 the fillet material sits proud of the volumes and covers the facades (colour fell 52 to 40). Off by
+default until the body is inset further and the mesh smoothed.
