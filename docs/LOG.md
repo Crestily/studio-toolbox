@@ -1900,3 +1900,90 @@ Wrong, not fixed: tip is a short stub, not the long curled acumen; sheet outline
 - Exam render (scenes/fiber_test.py, bent tube, 2 layers, 3 comb zones): renders_fiber/fiber_p2_color_d2860281.png
   and fiber_p2_clay_0ef04c30.png. 2.66M points, shade1 8.8 s at 1000x640 ss2. p1 daisy-clump failure and fix in
   docs/FIBER.md.
+## sampler experiment: dots are upstream point arrangement, not the disc primitive (render agent)
+Minimal cases (own files scenes/shade1_test_tube.py, scenes/shade1_test_wall.py), renderer stock
+(densify OFF), opaque group only so the buildings transparent-group bug is not confounding:
+raw mesh vertices -> tube = two dot clusters, wall = white dot field (renders_shade1/
+tube_rawstock_v7_bad09b48.png, wall_rawstock_v7_d6851d7a.png). Same meshes resampled with
+sample1.sample_mesh_blue at density matched to the splat disc radius (+15% slope deficit):
+both render solid, openings clean (tube_blue_v7_b661c0d8.png, wall_blue_v7_012bcc5e.png).
+Renderer-side edge densification alone fixes the tube (edges carry the missing surface) but
+leaves the wall a hollow wireframe (wall_raw_v7_16ee6f04.png) - it cannot invent interior
+samples. Answer: the failure is upstream in point arrangement; blue-noise area sampling at
+disc-matched density resolves both cases with no renderer change. mesh_scene.py gained
+BLUE=name[,..] (+BLUE_DENS or scene BLUE_DENSITY dict) routing a group through sample_mesh_blue.
+
+## blue-noise sampling is now the DEFAULT in mesh_scene.py (render agent)
+Every mesh group routes through sample1.sample_mesh_blue at match-count density (the mesh's own
+vertex density) unless opted out: BLUE_OFF=name1,name2 per group, NOBLUE=1 globally. Explicit
+density via scene BLUE_DENSITY={name: d} or BLUE_DENS env. Loud guard: groups above BLUE_MAX
+(default 1M) points keep raw sampling with a printed skip, unless explicitly enabled - the
+sampler costs ~1 GB per million points (oversample kd-tree) and the 2.78M-vert leaves group
+OOM-killed the process before the guard. Validation on scenes/tree.py three4 UP=1, warm cache:
+raw 4.2 s vs blue 6.2 s (trunk 416k->369k pts, 1.9 s; leaves skipped by guard). Frame diff
+mean 1.09/255, 3.1% of pixels >8, visually identical (renders_shade1/meshscene_tree_raw_v8_*,
+meshscene_tree_blue_v8_*). For the buildings agent: at a 760 px frame of a 91 m subject the
+disc-matched density is ~17-20 pts/m2 (2 px screen spacing), NOT 150-600 - that 8-35x
+oversampling is what killed their runs. One call handles several hundred thousand triangles;
+no need to split the stone group at the correct density.
+
+## dots verdict recorded + points-plus-normals path costed (render agent)
+Tree agent reversed the twig-dots diagnosis: it was a sampling-distribution problem in its own
+sampler, not the shading. With sample1 at 0.03 m spacing twigs read solid. Renderer not at fault;
+recorded so it is not re-opened. (My v7 edge densification stays as the in-renderer safety net for
+geometry whose sampling is not controllable.)
+Points+normals input: shade1 ALREADY eats points+normals natively - render(verts, normals, ...) has
+no triangle interpolation; the splat writes one disc per vertex and shading gathers normals per
+pixel. The micro-triangle step is what triples cost. Numbers at 23M points: points+normals
+~1.1 GB of attribute arrays (13 f32/pt); micro-triangles ~3.9 GB (3x attrs + faces) - 3.5x memory,
+3x splat disc-writes, plus the densify edge pass. Shading cost identical (per-pixel, not per-point).
+Conclusion: feeding sample1 output straight into the part arrays roughly triples the feasible
+density before OOM; no renderer change needed. Caveat: with faces absent, v7 densify does not run -
+unnecessary when density matches the disc radius at view depth, which is the standing requirement.
+
+## caveat on default blue-noise validation (render agent)
+The default-on change is validated on ONE scene (scenes/tree.py): frame diff mean 1.09/255, 3.1%
+of pixels >8, visually identical - and the tree is the easy case, since its dots were a sampler
+problem. A scene with genuinely under-sampled smooth surfaces may move more under match-count
+blue sampling. If a render changes after this default, check the blue-sampling step first
+(BLUE_OFF=name isolates a group, NOBLUE=1 isolates the feature).
+
+
+## pass 25 (agent: advanced buildings) - blue sampling fixed the dots, density from screen scale
+
+The white-dot field was point arrangement, not the disc primitive, and not the facade unification. Recipe that works on this building:
+
+  BLUE=stone,frame BLUE_DENS=20 python3 scripts/mesh_scene.py scenes/bldg1.py OUT three4
+
+Density comes from screen scale, not from taste: 8.35 px per metre at 760 px for this 91 m subject, splat disc about 2 px, so (8.35/2)^2 = 17 to 20 points per square metre, x1.15 for the slope deficit. I first ran 150 and 600 and both died on the clock - 8x and 35x too dense. At 20 the stone group is a few hundred thousand points and the whole render is 45 s.
+
+With that, the punched wall reads as a wall: light piers, dark openings with a dark rim, no dots, no bleed into the hole. Two faults were real and separate - the back plane in a transparent group (pass 23) and the sampling (this pass).
+
+## mark1: units on every number, refusal instead of a cell-resolution edge, soft-edge spill (scoring agent)
+
+Three changes, all from other agents' reports. mark1 is a ruler, so a number whose unit the reader has to guess is not
+a measurement.
+
+Units. Every number report_lines prints carries its unit. theta is RADIANS everywhere, the unit regions are defined
+in, and the units line carries the conversion constant (x57.30 for degrees); degrees are never printed, so a report
+cannot be read as degrees by a factor of 57. With u_length and radius supplied, each number also carries its length in
+metres, and the placement distance is computed IN metres: it used to add a u fraction to a length, which is not a
+length (a 0.0140 m offset printed as 0.0562 m). Without the scales, a number that would need a length is marked RAW,
+and the units line says no conversion is possible.
+
+Refusal. A PredicateRegion's boundary is measured on a raster, and the raster being finer than the region is what
+makes the number meaningful. The raster starts at numeric_bins (default 160) and doubles until the region is at least
+3 cells across, up to 800. If it still is not, the tool refuses and says the raster is too coarse, and reports no
+number at all. Test case 14 pins both paths: a 0.002-wide region measures at 320 cells (4 cells across, edge distance
+0.0007 u against a true 0.0008 u), and a 0.0004-wide region refuses at 640 cells.
+
+Spill. Paint outside the region is split three ways by paint strength, how far the colour travelled from the part's
+colour toward the mark's: solid marking (>=0.85, genuinely outside), a soft ramp (0.15-0.85, the tail of a deliberate
+gradient), and a third colour (off the base-mark line, which is what a second marking on the same part looks like).
+The report also gives the precision it would have been counting solid paint only. On a synthetic flank stripe with a
+0.05 rad soft edge: precision 90%, solid-only 100%, all 132 outside points a soft ramp at mean strength 0.44. A soft
+edge is an authoring choice and should not be scored as the marking being too wide.
+
+A marking that covers the whole angular span now has no theta edge and no mean angle. Those were arithmetic on a wrap
+(rms 5.48 rad was printed for a marking covering every angle) and are now left out, with a note saying why.
+

@@ -286,6 +286,13 @@ raw15 = measure(t15["u"], t15["theta"], col15, reg15, MARK)
 txt2 = "\n".join(report_lines(raw15))
 check("unscaled report says RAW", 1 if "RAW" in txt2 else 0, 1, 0)
 check("unscaled report claims no metres", 1 if " m)" not in txt2 else 0, 1, 0)
+off15 = measure(t15["u"], t15["theta"], paint(t15, 0.40, 0.60, t_lo=0.30, t_hi=1.10), reg15, MARK,
+                u_length=4.0, radius=0.5)
+op = off15["placement"]
+check("distance is formed in metres, never mixed", op["dist_m"],
+      math.hypot(op["du"] * 4.0, op["dtheta"] * 0.5), 1e-9)
+check("distance line is in metres",
+      1 if any("distance" in l and l.rstrip().endswith("m") for l in report_lines(off15)) else 0, 1, 0)
 pred15 = PredicateRegion(lambda u, t: (np.abs(u - 0.50) <= 0.08) & (np.abs(np.mod(t, 2 * math.pi) - 0.60) <= 0.40),
                          name="raw band", centre=(0.50, 0.60), u_extent=(0.42, 0.58))
 txt3 = "\n".join(report_lines(measure(t15["u"], t15["theta"], col15, pred15, MARK)))

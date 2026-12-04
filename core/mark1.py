@@ -559,23 +559,32 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
     mt = _circ_mean(theta[marked])
     du = (mu - cu) if cu is not None else None
     dt = _circ_delta(mt, ct) if (ct is not None and not full_theta) else None
+    # One distance, in one unit. Adding a u fraction to a length is not a length, so with both scales supplied the
+    # distance is computed in metres; with neither it is RAW; with only one it stays on that axis.
+    du_m = du * u_length if (du is not None and u_length) else None
+    dt_m = dt * radius if (dt is not None and radius) else None
     dist = None
-    if du is not None and dt is not None:
-        dist = math.hypot(du, (radius * dt) if radius else dt)
+    dist_m = None
+    dist_raw = False
+    if du_m is not None and dt_m is not None:
+        dist_m = math.hypot(du_m, dt_m)
+        dist = dist_m / u_length
+    elif du_m is not None:
+        dist_m = abs(du_m)
+        dist = abs(du)
+    elif dt_m is not None:
+        dist_m = abs(dt_m)
+        dist = abs(dt)
+    elif du is not None and dt is not None:
+        dist = math.hypot(du, dt)
+        dist_raw = True
     elif du is not None:
         dist = abs(du)
     elif dt is not None:
-        dist = abs(radius * dt) if radius else abs(dt)
-    du_m = du * u_length if (du is not None and u_length) else None
-    dt_m = dt * radius if (dt is not None and radius) else None
-    dist_m = None
-    if du_m is not None and dt_m is not None:
-        dist_m = math.hypot(du_m, dt_m)
-    elif du_m is not None:
-        dist_m = abs(du_m)
-    elif dt_m is not None:
-        dist_m = abs(dt_m)
+        dist = abs(dt)
+        dist_raw = True
     res["placement"] = dict(du=du, dtheta=dt, dist=dist, du_m=du_m, dtheta_m=dt_m, dist_m=dist_m,
+                            dist_raw=dist_raw,
                             mean_u=mu, mean_theta=mt, asked_u=cu, asked_theta=ct,
                             u_min=float(u[marked].min()), u_max=float(u[marked].max()),
                             theta_min=float(np.mod(theta[marked], 2 * math.pi).min()),
@@ -759,10 +768,11 @@ def report_lines(r, unit="u"):
             bits.append("du " + _num(p["du"], "u", su, signed=True))
         if p["dtheta"] is not None:
             bits.append("dtheta " + _num(p["dtheta"], "rad", st, signed=True))
-        if p["dist"] is not None:
-            if p["du"] is not None and p["dtheta"] is not None:
-                bits.append("distance " + _num(p["dist"], "u (u and r*dtheta together)" if st else "RAW (u and rad "
-                                                 "together)", su))
+        if p.get("dist_m") is not None:
+            bits.append("distance " + _num(p["dist_m"], "m"))
+        elif p["dist"] is not None:
+            if p.get("dist_raw"):
+                bits.append("distance " + _num(p["dist"], "RAW (u and rad together)"))
             elif p["du"] is not None:
                 bits.append("distance " + _num(p["dist"], "u", su))
             else:
