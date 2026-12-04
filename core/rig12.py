@@ -184,3 +184,16 @@ def rig_foot(P, rig, sy=1):
     sole = box(P, V3(a[0] + 0.14 * u, a[1], 0.030),
                V3(0.44 * u, 0.16 * u, 0.030), 0.055 * u)
     return sole
+
+
+@tool('shape')
+def rig_mass(P, d, rig, at='chest', offset=(0.0, 0.0, 0.0), radii=(0.04, 0.04, 0.04),
+             k=0.02, bound=0.06, sy=1):
+    """An anatomy mass placed on a rig landmark: an ellipsoid at that landmark plus an offset, blended
+    into the field `d` only inside a sphere of radius `bound`, so it reads as a muscle rather than
+    welding into the body. General: a deltoid, a pectoral, a pelvis, a shoulder blade, a kneecap."""
+    L = rig_landmarks(rig)
+    c = np.array(L[at], float) * np.array([1.0, sy, 1.0]) + np.asarray(offset, float) * L['hu']
+    m = ellipsoid(P, V3(*c), V3(*(np.asarray(radii, float) * L['hu'])))
+    b = sphere(P, V3(*c), float(bound) * L['hu'])
+    return bound_blend(d, m, k * L['hu'], bound=b)
