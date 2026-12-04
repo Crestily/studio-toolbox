@@ -12,7 +12,7 @@ tiles = []; t0 = time.time()
 # 1. loft/sweep: one 3D curve, sections change (circle -> 6-point star -> rounded square -> thin ellipse), scale and twist vary
 path = [(0, 0, 0), (1.2, 0.2, 1.0), (1.6, 1.4, 2.0), (0.4, 2.2, 3.0), (-1.0, 1.6, 4.0), (-1.2, 0.2, 5.0)]
 secs = [S.circle(96, 0.55), S.star(96, 6, 0.8, 0.38, 0.5), S.superellipse(96, 0.6, 0.6, 5.0), S.superellipse(96, 0.9, 0.18, 2.0)]
-V, F = S.sweep(path, secs, scale=lambda s: 1.0 + 0.5 * np.sin(3.1 * s), twist=lambda s: 5.0 * s, stations=60, n=96, samples=3)
+V, F = S.sweep(path, secs, scale=lambda s: 1.0 + 0.5 * np.sin(3.1 * s), twist=lambda s: 1.6 * s, stations=60, n=96, samples=3, hold=0.55)
 tiles.append(('sweep: 4 sections, scale+twist, caps', render(V, F, az=30, el=18, color=(0.74, 0.62, 0.50)), len(V), len(S.tri(F))))
 
 # 2. Catmull-Clark: a cage (L-bracket-like extruded slab with a notch) with creases; shown cage vs level 3
@@ -20,11 +20,11 @@ P = [(0, 0), (3, 0), (3, 1), (1, 1), (1, 3), (0, 3)]
 cv = [(x, y, 0.0) for x, y in P] + [(x, y, 1.0) for x, y in P]
 n = len(P); cf = [list(range(n))[::-1], [n + i for i in range(n)]] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
 cr = {}
-for i in range(n): cr[(i, (i + 1) % n)] = 2; cr[(n + i, n + (i + 1) % n)] = 2          # outline edges crease for two levels
-cr[(3, 4)] = 3; cr[(9, 10)] = 3
+for i in range(n): cr[(i, (i + 1) % n)] = 99; cr[(n + i, n + (i + 1) % n)] = 99          # outline edges crease for two levels
+
 Vc, Fc = S.catmull_clark(np.array(cv, float), cf, cr, levels=3)
 Vn, Fn = S.catmull_clark(np.array(cv, float), cf, {}, levels=3)
-tiles.append(('subdivision: creased cage, level 3', render(Vc, Fc, az=35, el=30, color=(0.66, 0.72, 0.80)), len(Vc), len(S.tri(Fc))))
+tiles.append(('subdivision: infinite creases, level 3', render(Vc, Fc, az=35, el=30, color=(0.66, 0.72, 0.80)), len(Vc), len(S.tri(Fc))))
 
 # 3. NURBS patch: 6x5 net, weights, adaptive tessellation, trimmed by a disc
 net = np.array([[(i * 0.6, j * 0.6, 0.45 * np.sin(1.3 * i) * np.cos(0.9 * j) + (1.2 if (i, j) == (2, 2) else 0) + (0.9 if (i, j) == (3, 1) else 0)) for j in range(5)] for i in range(6)])

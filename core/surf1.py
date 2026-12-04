@@ -127,7 +127,7 @@ def weld(V, F, tol=1e-7):
     return V[first], inv.reshape(-1)[np.asarray(F)]
 
 
-def sweep(path, section, scale=1.0, twist=0.0, offset=None, stations=None, n=48, samples=4, caps='both', closed=False, up=None):
+def sweep(path, section, scale=1.0, twist=0.0, offset=None, stations=None, n=48, samples=4, caps='both', closed=False, up=None, hold=0.0):
     """Carry a section along a 3D path.
     path: (k,3) control points (Catmull-Rom, resampled to `stations` rows by arclength) or already dense.
     section: (m,2) loop, or list of (m_i,2) loops blended along the path (a loop per station position, evenly spaced).
@@ -145,7 +145,7 @@ def sweep(path, section, scale=1.0, twist=0.0, offset=None, stations=None, n=48,
         s = i / (stations - 1 if not closed else stations)
         if K == 1: loop = S[0]
         else:
-            pos = s * (K - 1); a = min(int(pos), K - 2); u = pos - a; u = u * u * (3 - 2 * u)
+            pos = s * (K - 1); a = min(int(pos), K - 2); u = pos - a; u = min(max((u - hold / 2) / max(1 - hold, 1e-6), 0.0), 1.0); u = u * u * (3 - 2 * u)
             loop = (1 - u) * S[a] + u * S[a + 1]
         c, sn = np.cos(f(twist, s)), np.sin(f(twist, s))
         x = loop[:, 0] * c - loop[:, 1] * sn; y = loop[:, 0] * sn + loop[:, 1] * c
@@ -300,8 +300,28 @@ def nurbs_tessellate(P, W=None, U=None, V=None, p=3, q=3, tol=0.004, base=8, max
     idx = np.arange(a * b).reshape(a, b)
     F = np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]], -1).reshape(-1, 4)
     if trim is not None:
-        uc = (0.5 * (us[:-1] + us[1:]))[:, None] * np.ones((1, b - 1)); vc = np.ones((a - 1, 1)) * (0.5 * (vs[:-1] + vs[1:]))[None]
-        keep = np.array([trim(x, y) for x, y in zip(uc.ravel(), vc.ravel())]); F = F[keep]
+        k_ = np.array([[trim(x, y) for y in vs] for x in us]); ck = k_[:-1, :-1].astype(int) + k_[1:, :-1] + k_[1:, 1:] + k_[:-1, 1:]
+        ui, vi = np.meshgrid(np.arange(a - 1), np.arange(b - 1), indexing='ij'); ui, vi = ui.ravel(), vi.ravel(); ck = ck.ravel()
+        Fk = F[ck == 4]; extra_v, extra_f = [], []; base = len(G.reshape(-1, 3))
+        for c_ in np.where((ck > 0) & (ck < 4))[0]:          # border cells: re-cut on a 6x6 sub-grid so the trim edge is fine
+            u0, u1, v0, v1 = us[ui[c_]], us[ui[c_] + 1], vs[vi[c_]], vs[vi[c_] + 1]; m = 6
+            su = np.linspace(u0, u1, m + 1); sv = np.linspace(v0, v1, m + 1)
+            sub = nurbs_surface(P, W, U, V, p, q, us=su, vs=sv).reshape(-1, 3); sid = np.arange((m + 1) ** 2).reshape(m + 1, m + 1)
+            for i in range(m):
+                for j in range(m):
+                    if trim(0.5 * (su[i] + su[i + 1]), 0.5 * (sv[j] + sv[j + 1])):
+                        extra_f.append([sid[i, j], sid[i + 1, j], sid[i + 1, j + 1], sid[i, j + 1]] + [base + len(extra_v) * 0])
+                        extra_f[-1] = (sub, extra_f[-1][:4])
+        pv = [G.reshape(-1, 3)]; pf = [Fk]; off = base
+        for sub, q4 in extra_f:
+            pass
+        # assemble: group the sub-grid faces per cell by vertex offset
+        verts = [G.reshape(-1, 3)]; faces = [Fk]; off = base; cache = {}
+        for sub, q4 in extra_f:
+            key = id(sub)
+            if key not in cache: cache[key] = off; verts.append(sub); off += len(sub)
+            faces.append(np.array([q4]) + cache[key])
+        return np.concatenate(verts), np.concatenate(faces)
     return G.reshape(-1, 3), F
 
 
