@@ -18,7 +18,7 @@ def asym(a=None):
                 eye_y={1: 0.0, -1: 0.25 * mm})
 
 def eye_center(s, a=None):
-    o = asym(a); return (s * 0.031, -0.0715 + o['eye_y'][s], 0.0205 + o['eye_z'][s])
+    o = asym(a); return (s * 0.031, -0.0730 + o['eye_y'][s], 0.0205 + o['eye_z'][s])
 
 def head(h=0.0016, ears=True):
     import hashlib; key = hashlib.md5(open(__file__, 'rb').read() + open(os.path.join(ROOT, 'core/mass1.py'), 'rb').read() + (str(h) + str(ears) + str(ASYM)).encode()).hexdigest()[:8]; cf = '/tmp/head_cache_%s.npz' % key  # HEAD_CACHE
@@ -48,10 +48,11 @@ def _head(h, ears=True):
     for f in sym(lambda s: E((nx + s * 0.0155, -0.094, -0.029), (0.0085, 0.011, 0.0095), (0, 0, s * 15))): add(f, 0.007)   # alae
     mx, mr = o['mouth_x'], o['mouth_roll']
     add(E((mx * 0.5, -0.086, -0.044), (0.016, 0.012, 0.012)), 0.010)                       # philtrum / upper lip base
-    add(E((mx, -0.084, -0.0500), (0.020, 0.0100, 0.0068), (0, mr, 0)), 0.006)              # upper lip
-    add(E((mx, -0.082, -0.0630), (0.018, 0.0100, 0.0068), (0, mr, 0)), 0.006)              # lower lip
+    add(E((mx, -0.084, -0.0500), (0.020, 0.0100, 0.0052), (0, mr, 0)), 0.006)              # upper lip body (thinner than the lower)
+    add(E((mx, -0.082, -0.0640), (0.018, 0.0105, 0.0088), (0, mr, 0)), 0.006)              # lower lip body (fuller)
+    for sg in (1, -1): add(E((mx * 0.5 + sg * 0.0072, -0.0875, -0.0425), (0.0034, 0.0065, 0.0072)), 0.003)     # philtrum columns: the groove is the gap between them
     for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0262 + o['eye_z'][s]), (0.0165, 0.0095, 0.0042))): add(f, 0.004)   # upper lid: a thin roll above the slit margin (z 24.5 mm)
-    for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0135 + o['eye_z'][s]), (0.0150, 0.0090, 0.0032))): add(f, 0.004)  # lower lid: thin margin below the slit (z 14.5 mm)
+    for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0135 + o['eye_z'][s]), (0.0175, 0.0090, 0.0038))): add(f, 0.004)  # lower lid: thin margin below the slit (z 14.5 mm)
     # neck into shoulders: one swept section. Neck 0.079 m visible below the chin (0.35 head height), then a quick flare to 2x head width over 1/3 head height
     ss = lambda t: t * t * (3 - 2 * t)
     zn, zf = NECK_Z, NECK_Z - 0.076; zb = zf - 0.060
@@ -61,10 +62,10 @@ def _head(h, ears=True):
     hw[-2:] *= (0.8, 0.45); hd[-2:] *= (0.9, 0.6)
     add(mass1.column(zz, hw, hd, yc), 0.030)                                              # neck + shoulders
     carve = []; post = []
-    carve += sym(lambda s: (E((eye_center(s)[0], -0.092, 0.0195 + o['eye_z'][s]), (0.0195, 0.010, 0.0065), (0, 0, s * 6)), 0.0035))   # eye slot: slit, floor at y=-0.082 (2 mm behind the cornea apex at -0.084)
+    carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0205 + o['eye_z'][s]), (0.0128, 0.020, 0.0036), (0, 0, s * 6)), 0.0045))   # eye slot: a tube through the lid along y, 25.6 x 8.0 mm, opening past the cornea apex so the ball fills the aperture
     carve += sym(lambda s: (E((nx + s * 0.0095, -0.0955, -0.0385), (0.0028, 0.0085, 0.0060), (0, 0, s * 30)), 0.0035))     # nostrils: slits on the underside, long axis back and out about 30 deg
     carve += sym(lambda s: (E((nx + s * 0.0235, -0.092, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.0035))  # alar groove
-    carve.append((E((mx, -0.092, -0.0565), (0.019, 0.0075, 0.0024), (0, mr, 0)), 0.0035))                # mouth slit
+    carve.append((E((mx, -0.092, -0.0565), (0.019, 0.0075, 0.0034), (0, mr, 0)), 0.0032))                # mouth slit
     if ears:
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
         for s in (1, -1):
