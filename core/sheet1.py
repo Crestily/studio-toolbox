@@ -15,13 +15,6 @@ sampled on it (colour, glow, thickness) without a second parameterisation.
     skew    : asymmetric half-widths, x = v*w*(1 + skew*sign(v))
     sway    : sideways bow of the spine, x += sway*sin(pi*u)
     twist   : rotation of the cross-section about the spine, angle(u) = twist * u
-    wrap    : roll the cross-section round the spine as a circular arc, total angle in radians (number or f(u)). The arc keeps its
-              arc length (2*width), so radius = 2*width/wrap: a cone where width grows, a flare where wrap shrinks. The spine becomes the
-              AXIS of the roll and the +z face is the inside. wrap > 2*pi makes the sheet overlap itself.
-    wrap_pitch: radial gap per full turn (length). Past one turn the sheet spirals outward by this much, so the overlapping layers sit
-              at that clearance and cannot intersect. Set it a little above the thickness for a contact that touches and does not cross.
-    follow  : offsets across the spine (cup, edge, ruffle, wrap) are taken along the spine normal instead of global z, so a spine
-              that bends or curls carries its cross-section round with it. Off by default (old sheets are unchanged).
     thickness: number or f(u, |v|): sheet thickness; thinning to `edge_thin` at the rim is built in
   Sheet.skin(side) -> points, normals, uv for the +z face (side=+1) or the -z face (side=-1), offset by T/2
   Sheet.mesh()     -> (V, F) quads of the mid surface (open, not for bool1)
@@ -82,7 +75,7 @@ class Sheet:
 
 def sheet(spine, width, length_samples=None, nu=90, nv=48, cup=0.0, cup_profile=1.0, edge=0.0, edge_pow=3.0,
           curl=0.0, curl_pow=3.0, ruffle=0.0, ruffle_pow=2.0, ruffle_freq=(3.0, 4.0), twist=0.0,
-          thickness=0.01, edge_thin=0.25, seed=0, spacing=None, ruffle_octaves=3, skew=0.0, sway=0.0, wrap=0.0, wrap_pitch=0.0, follow=False):
+          thickness=0.01, edge_thin=0.25, seed=0, spacing=None, ruffle_octaves=3, skew=0.0, sway=0.0):
     """See module doc. Lengths are in scene units; `width` is half-width, so the sheet is 2*max(width) across (before cup)."""
     sp, L = _arclen_resample(spine, nu)                                 # (nu,2): y, z along the spine
     u = np.linspace(0, 1, nu); v = np.linspace(-1, 1, nv)
@@ -105,21 +98,7 @@ def sheet(spine, width, length_samples=None, nu=90, nv=48, cup=0.0, cup_profile=
     if twist:
         a = twist * U; c, s = np.cos(a), np.sin(a)
         x, dz = x * c - dz * s, x * s + dz * c
-    if wrap is not None and (callable(wrap) or np.any(np.asarray(wrap) != 0)):
-        wr = np.maximum(wrap(u) if callable(wrap) else np.full(nu, float(wrap)), 1e-3)[:, None]
-        R = 2 * w[:, None] / wr
-        if wrap_pitch:
-            turn = (V + 1) / 2 * wr / (2 * np.pi)                       # turns completed at v
-            R = R + wrap_pitch * turn * np.minimum(1.0, R / wrap_pitch)
-        ph = wr * V / 2
-        x, dz = R * np.sin(ph), dz - R * np.cos(ph)
-        E = np.abs(V)
-    if follow:
-        a = np.arctan2(np.gradient(z, axis=0), np.gradient(y, axis=0))
-        y = y - dz * np.sin(a); zz = z + dz * np.cos(a)
-        P = np.stack([x, y, zz], -1)
-    else:
-        P = np.stack([x, y, z + dz], -1)
+    P = np.stack([x, y, z + dz], -1)
     T = thickness(U, E) if callable(thickness) else np.full(U.shape, float(thickness))
     T = T * (1 - (1 - edge_thin) * E ** 3)
     cell = float(np.median([np.linalg.norm(np.diff(P, axis=0), axis=2).mean(), np.linalg.norm(np.diff(P, axis=1), axis=2).mean()])) if spacing is None else spacing

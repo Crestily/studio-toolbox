@@ -13,6 +13,13 @@ GOLD = np.pi * (3 - 5 ** 0.5)                           # golden angle
 NP = int(os.environ.get('NPETALS', 55))
 LIGHT = np.array([-0.55, -0.35, 0.75]); LIGHT = LIGHT / np.linalg.norm(LIGHT)   # toward the key light
 SEARCH = os.environ.get('SEARCH', '0') == '1'     # the tilt/width search did not solve overlap (see report); off by default
+CURL0 = float(os.environ.get('CURL0', 0.35))   # curl of the innermost layer (radians, + is inward)
+WF = float(os.environ.get('WF', 1.0))
+CUPK = float(os.environ.get('CUPK', 1.0)); CUP_IN = float(os.environ.get('CUP_IN', 3.2)); CUP_OUT = float(os.environ.get('CUP_OUT', 1.6))   # cup across the width, inner and outer layers
+DEF = float(os.environ.get('DEF', 1.0))     # scale on every deformation term (cup, edge roll, curl, ruffle, skew, sway, twist); 0 = flat sheets
+CLAW = float(os.environ.get('CLAW', 0.5))      # fraction of the length over which the base narrows to a claw
+ATTACH = os.environ.get('ATTACH', 'nest'); R_MIN = float(os.environ.get('R_MIN', 0.02)); NEST_MSG = ['']
+FILL = float(os.environ.get('FILL', 1.0))
 HUB = float(os.environ.get('HUB', 1.5))
 CLEAR = float(os.environ.get('CLEAR', 0.008))
 CORE = np.array([0, 0, 0.30])
@@ -66,14 +73,20 @@ def make_sheet(i, t_i, rp, ws, nu, nv):
     zb = L * np.array([0, 0.02, 0.05, 0.08]) * (1 - 0.6 * t_i)
     spine = [(0, 0), (0.33 * L, zb[1]), (0.66 * L, zb[2]), (L, zb[3])]
     uu = np.linspace(0, 1, 13); a = 0.62 + 0.2 * t_i; b = 0.45 + 0.35 * (1 - t_i)      # shoulder position and roundness by layer
-    width = (0.10 + 0.90 * np.sin(np.pi * uu ** a) ** b) * rp['wmax'] * ws; width[-1] = 0.0
-    return sheet1.sheet(spine, width, nu=nu, nv=nv, cup=(3.2 - 1.6 * t_i) / max(ws, 0.5) ** 1.0,
+    sm = np.clip(uu / CLAW, 0, 1); width = (0.10 + 0.90 * np.sin(np.pi * uu ** a) ** b) * (sm * sm * (3 - 2 * sm)) * rp['wmax'] * ws; width[-1] = 0.0
+    return sheet1.sheet(spine, width, nu=nu, nv=nv, cup=DEF * CUPK * (CUP_IN + (CUP_OUT - CUP_IN) * t_i) / max(ws, 0.5) ** 1.0,
                         cup_profile=lambda u: 0.3 + 0.7 * np.sin(np.pi * np.minimum(u * 1.1, 1)) ** 0.7,
-                        edge=0.6 * t_i, curl=rp['curl'], curl_pow=3.0,
-                        ruffle=float(os.environ.get('RS', 1.0)) * (0.02 + 0.085 * t_i), ruffle_octaves=int(os.environ.get('ROCT', 1)),
-                        ruffle_freq=(2.5 + 2.5 * t_i, 4.0), ruffle_pow=2.0, skew=rp['skew'], sway=rp['sway'] * L,
-                        twist=0.25 * np.sin(i * 1.7), thickness=lambda u, e: 0.012 * (1 - 0.65 * u),
+                        edge=0.6 * t_i * DEF, curl=rp['curl'] * DEF, curl_pow=3.0,
+                        ruffle=DEF * float(os.environ.get('RS', 1.0)) * (0.02 + 0.085 * t_i), ruffle_octaves=int(os.environ.get('ROCT', 1)),
+                        ruffle_freq=(2.5 + 2.5 * t_i, 4.0), ruffle_pow=2.0, skew=rp['skew'] * DEF, sway=rp['sway'] * L * DEF,
+                        twist=0.25 * np.sin(i * 1.7) * DEF, thickness=lambda u, e: 0.012 * (1 - 0.65 * u),
                         edge_thin=float(os.environ.get('EDGETHIN', 0.25)), seed=rp['seed'])
+
+WSX = (__import__('numpy').load(os.environ['WSX_FILE']) if os.environ.get('WSX_FILE') else None)      # optional per-petal width multiplier (set by the sector-need loop in scripts/apply_sector.py)
+
+def width_at(wmax, t_i, u0):
+    a = 0.62 + 0.2 * t_i; b = 0.45 + 0.35 * (1 - t_i); sm = np.clip(u0 / CLAW, 0, 1)
+    return wmax * (0.10 + 0.90 * np.sin(np.pi * u0 ** a) ** b) * sm * sm * (3 - 2 * sm)
 
 def Rx(a): c, sn = np.cos(a), np.sin(a); M = np.eye(4); M[1, 1], M[1, 2], M[2, 1], M[2, 2] = c, -sn, sn, c; return M
 
@@ -102,8 +115,21 @@ def build():
     for i in range(n):
         ti = t[i]
         L = (0.50 + 0.55 * ti ** 0.8) * A['lenmod'][i] * (1 + 0.14 * ti * (A['lean'][i] - 0.5))
-        RP.append(dict(L=L, wmax=L * (0.27 + 0.06 * ti), curl=(0.35 - 1.1 * ti) + A['curlmod'][i] * (0.3 + 0.7 * ti),
+        RP.append(dict(L=L, wmax=L * (0.27 + 0.06 * ti) * WF, curl=(CURL0 - (CURL0 + 0.75) * ti) + A['curlmod'][i] * (0.3 + 0.7 * ti),
                        skew=A['skew'][i], sway=A['sway'][i], seed=int(A['seed'][i])))
+    # attachment radius derived from the petals' own widths (Vogel packing): each petal claims a square cell of its hub-boundary width,
+    # so attach radius r = c*sqrt(rank from the centre), c = sqrt(mean cell area / pi). Replaces the hand-set HUB scale.
+    wb = np.array([width_at(RP[i]['wmax'], t[i], 0.1) for i in range(n)])
+    cell = (2 * wb) ** 2; c = np.sqrt(cell.mean() / np.pi) * FILL
+    r_att = c * np.sqrt((n - 1 - np.arange(n)) + 0.5)
+    if ATTACH == 'nest':       # per-layer radial offsets from nest1.stack_offsets (layout agent's tool), replaces the Vogel rule
+        import nest1
+        so = nest1.stack_offsets(np.degrees(theta), [RP[i]['L'] for i in range(n)], lambda u: 0.012 * (1 - 0.65 * u), clearance=CLEAR)
+        o = np.argsort(theta); r_att = np.empty(n); r_att[o] = so.radii + R_MIN; NEST_MSG[0] = so.message()
+    for i in range(n):
+        mats[i][:3, 3] = rot('z', phi[i])[:3, :3] @ np.array([r_att[i], 0, 0.02 + 0.03 * (1 - t[i])])
+    global R_ATT; R_ATT = r_att.copy()
+    global HUB_REPORT; HUB_REPORT = dict(attach_span=float(r_att.max() - r_att.min()), vogel_outer_radius=float(r_att.max()), single_ring_radius=float((2 * wb).sum() / (2 * np.pi)), mean_wb=float(wb.mean()), c=float(c))
     # clearance: inner-first search over (outward tilt, width scale), cheapest change that leaves no violation
     order = list(range(n - 1, -1, -1)); done = []; WS = np.ones(n); unresolved = []; chosen = {}
     cands = sorted([(tl / 10.0 + (1 - w) * 2.0, tl, w) for tl in ((0, 1.5, 3, 4.5, 6, 8, 10) if SEARCH else (0,)) for w in ((1.0, 0.92, 0.84, 0.76, 0.68) if SEARCH else (1.0,))])
@@ -126,8 +152,11 @@ def build():
         chosen[i] = (tl, w)
     global CLEAR_REPORT; CLEAR_REPORT = dict(unresolved=unresolved, chosen=chosen, n=n)
     skins = []
+    CONEK = float(os.environ.get('CONEK', 0))     # cone law: half-width of a petal <= CONEK * attach radius (0 = off)
+    if CONEK > 0:
+        for i in range(n): WS[i] *= min(1.0, CONEK * (r_att[i] + R_MIN * 0) / RP[i]['wmax'])
     for i in range(n):
-        sh = make_sheet(i, t[i], RP[i], WS[i], int(80 * Q * (0.6 + 0.6 * t[i])), int(40 * Q))
+        sh = make_sheet(i, t[i], RP[i], WS[i] * (WSX[i] if WSX is not None else 1.0), int(80 * Q * (0.6 + 0.6 * t[i])), int(40 * Q))
         skins.append((sh, mats[i], t[i], A['hue'][i]))
     return V, skins, t
 
