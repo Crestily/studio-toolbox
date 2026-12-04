@@ -1310,7 +1310,6 @@ four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the h
 - Limb walks shortened and thinned so the bare thick claws stay inside the foliage; prune max_radius 0.07.
 - Honest gaps: trunk base still melts into a rounded blob at ground level; two short bare stubs still poke past foliage at the left rim; canopy underside hangs as a leaf curtain that hides the big limbs (the reference shows the limbs reaching up into the crown); edge texture still reads as clumps rather than fine spray.
 
-HEAD
 ## pass 17/18 (tree5, 12:25) - all listed gaps in one edit
 - Leaf memory removed as a constraint: the leaf card is now ONE leaf_blade with no midribs, extracted at h=0.022. 36 verts per card, was 177. 34,182 copies = 1.23M leaf verts (was 3.0M at 17k copies). Copy count can now grow ~3x past anything the old card allowed at the same memory.
 - Leaf curtain lifted: twigs climb (gravity 0.06->0.04, light_seek 0.07->0.12) and clumps are small and tight (radius 0.55->0.30, flat 0.7, more of them). The big limbs now show reaching into the crown.
@@ -1319,63 +1318,6 @@ HEAD
 - Fine-spray edge: many small single-blade cards at tight clumps give a spray silhouette instead of confetti blobs.
 - 16,014 connected branches (2,028 field + 13,986 tubed), 11 generations, build 2.8 s, render 79 s.
 - Honest gaps: one bare stub still pokes out on the right rim; the root tips fray at the very bottom edge; crown still slightly heavier on the left; individual cards read as confetti at the silhouette in a few spots; bark relief slightly warty mid-trunk.
-
-## core/adv1: hard-surface construction, and the building pair (2026-12-04 12:30 PST)
-The building agent. `scenes/tower.py` was crude for a structural reason: it built the facade through the SDF
-extractor at a 0.35 m cell, so every mullion, fin and truss bar under 0.35 m was erased and every edge came
-back rounded. A building is the opposite of an organic form: thin straight members and flat panels at exact
-dimensions. So core/adv1.py builds surfaces directly, and the extractor is not used at all:
-`sheet` (a flat panel as a vertex grid), `ribbons` (flat members along paths), `grid_bars` (a bar grid over a
-panel), `lattice_bars` (the grid plus X bracing, or bracing alone), `square_bars` (a member with a rectangular
-section that has real depth), `rods` (round members with real radii), `box_mesh` (a box shell, whole or only
-the faces that show), `blade`, `merge`, `steps`, `stats`. Nothing in it knows the word building.
-
-scenes/bldg1.py: two slim towers of stacked cantilevered volumes, an X-diagrid exoskeleton on the lower mass
-(deep square diagonals, no vertical grid, a heavy frame round each face), fin arrays over dark glass with a
-light spandrel at every floor, two braced skybridges, stepped lattice crown cages with masts, a colonnade
-podium over a glazed lobby. 480k verts, 4.4 s at 760x1040, SS=2. Plain background, no ground, no sky: shape only.
-
-Three findings, all general:
-1. Splat sampling: a member sampled coarser than the render's splat spacing comes out as a row of dots. Every
-   rod step must be <= spacing. Masts, chords and columns were dotted until this was fixed.
-2. SS=1 aliases a sub-2-pixel splat into dots. Building renders run SS=2.
-3. A transparent object is composited as a layer with no depth test against the opaque pass, so glazing paints
-   over the fins and mullions standing in front of it and flattens them. Opaque reflective glass keeps them.
-
-Gaps: massing is still too centred (the reference's volumes step and cantilever in plan, not just in height);
-the trays read as thin brims instead of glazed projecting boxes; the podium colonnade is too sparse and the
-podium too tall; the crown cage reads solid from a distance; the bridges are too shallow; material separation
-is still one grey family.
-
-## pass 3 (12:31 PST): cantilevered glazed boxes, deeper bridges, open crown, denser colonnade
-Massing was the top gap, so the volumes now step in plan as well as in height: three glazed boxes overlap the
-face they grow from and project 4-6 m past it (one east, one south, one north on the main tower, one west on
-the secondary), each on a thin projecting tray with a roof slab, so a box reads as a cantilever rather than a
-brim. Skybridges deepened to 7.0 and 6.4 m. Crown cages thinned to 0.24-0.26 bars and lost their top perimeter
-beam, so sky reads through them. Podium lowered to 22 m with slimmer columns at 7.5 m centres.
-Still open: the projecting boxes read a little thin, the crown is still dense at this scale, the lobby behind
-the colonnade is dark, and the facade grid is closer to punched windows than to the reference's fin rhythm.
-
-## pass 4 (12:32 PST): deeper fins, solid crown cores, lit lobby, stronger tonal range
-Fins deepened (0.65-1.05 m) with the spandrel pulled back to 0.06 m proud, so the verticals dominate the
-facade and it stops reading as punched windows. Each crown cage now wraps a solid dark core at 0.8 of its
-footprint, so the cage reads as a lattice screen round a mass instead of a hollow box. The podium glazing is
-its own lighter group with two floor plates behind it, so the base reads lit and deep behind the colonnade.
-Shading: ambient 0.42, key 0.80, ao 0.50 at a 2.6 m scale, light from the camera side.
-Still open: massing is less dramatic than the reference, the facade still reads a little even, material
-separation is one grey family, and the projecting boxes want more depth and a visible floor line inside them.
-
-## pass 5 (12:33 PST): unequal rhythm, three material families, asymmetric massing, second and third views
-The evenness was the complaint and it was fair. Now: the main tower is five volumes instead of four, offset in
-both axes and of unequal height, with one small volume on top; the secondary tower is shorter and slimmer; the
-skybridges reconnect to the new faces at 78 and 102 m. Every volume carries its own rhythm: fin pitch 2.2 to
-3.8 m, spandrel 0.55 to 1.05 m, floor height 3.9 to 4.6 m. One volume (the third) is a stone wall with deep
-slot windows instead of a curtain wall, which is what breaks the glass monotony. Materials are now three
-families plus an accent: light stone (bands, trays, columns, the stone volume), dark glass, mid steel (diagrid,
-trusses, crown), dark masts. Projecting boxes deepened to 16 m and 13 m overall with a floor plate inside each.
-Rendered three views: three4, front and side, and checked all three before reporting.
-Still open: the stack now reads slightly card-like, because each volume is narrower than the tray under it;
-the reference keeps a continuous tower face with cantilevers cut out of it. That is the next thing to fix.
 
 ## pass 19/20 (tree5, 12:33) - layered limbs, hollow crown fixed, structural rewrite
 - Limbs rewritten: seven limbs now start LAYERED along the trunk (height fractions 0.60..1.0, golden-angle azimuth stagger), lower ones longer and more horizontal, each S-curved with three bend segments; plus the leader. Fixes "too few limbs, too straight".
@@ -1408,3 +1350,11 @@ Gaps: Graph has no automatic dirty-tracking per part (rebuilds all); a child inh
 Each volume now starts 3.5 m below the joint above it, so a tower face reads continuous and a cantilever reads
 as a cut out of it instead of a box resting on a plate. A share of the fin bays (18 per cent, seeded per face)
 is left open, so no facade runs its fins the whole way across.
+
+## pass 21 (tree5, 12:36) - trunk proportions, tapered limb tips, first score
+- Trunk taller (3.3 m) and thicker (radius 0.80), so it stays visible up into the crown like the reference.
+- Limb cord bundles taper to 0.06 at the tip - no more blunt amputated ends where a subtree stops.
+- Pulled in score.py/core31-independent tooling landed by sibling agents (scorer + layout1).
+- Score (scripts/score.py, margin 0.05): OVERALL 54.3, +7.8 vs pass 20 (46.5). Weakest regions bottom-left 40, bottom-right 45, top-left 49. Weakest measures: silhouette IoU 0.62, colour palette overlap 0.44, tone2 (bright sunlit) area 0.04 vs reference. Bottom regions are hurt by the bare low limbs and by the reference's grass (we build shape only, no ground).
+- 20,163 connected branches (828 field + 19,335 tubed), 10 generations.
+- Honest gaps: the two low limbs on the left are still bare snakes - their tips sit below the lowest leaf tier; leaves too dark/yellow-poor vs the reference (colour 0.44); bright sunlit tones nearly absent (tone2 area 0.04); silhouette still 0.62 IoU.

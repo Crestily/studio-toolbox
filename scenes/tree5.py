@@ -21,7 +21,7 @@ lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.3
 from core29 import walk, bundle, member_field, Members, crack_colour
 from core28 import fill, fill_clumps, rig, frame, plane, speckle, shade_rule, translucent_rule, depth_rule
 ENV = dict(centre=(0.0, 0.0, 7.0), radii=(10.5, 10.5, 3.9), power=2.4, wobble=0.08, seed=1.0)
-_p, _r = walk((0, 0, 0.22), (0, 0, 1), [dict(length=2.55, bend=6, radius=0.74, wobble=0.012)], pieces=11, radius0=0.95)
+_p, _r = walk((0, 0, 0.22), (0, 0, 1), [dict(length=3.3, bend=6, radius=0.80, wobble=0.012)], pieces=13, radius0=1.0)
 CORDS = bundle(_p, _r, count=10, spread=((0, 0.80), (0.2, 0.62), (0.5, 0.50), (0.8, 0.38), (1, 0.28)), twist=0.22, share=0.40, vary=0.25, seed=2.0)
 SUBS = []; LIMB_PATHS = []
 TIERS = [dict(centre=(0.0, 0.0, 6.6), radii=(4.8, 4.8, 3.4), power=2.2, wobble=0.12, seed=9.0),
@@ -53,7 +53,7 @@ for k, (idx, d0) in enumerate(LIMBS):
     wl = 1.0 - 0.35 * low
     q, rr = walk(_p[idx], d0, [dict(length=1.1 * wl, bend=-20, bend_dir=0, radius=0.32, wobble=0.06),
                                dict(length=0.9 * wl, bend=24, bend_dir=35, radius=0.24, wobble=0.06),
-                               dict(length=0.8 * wl, bend=-9, bend_dir=70, radius=0.17, wobble=0.06)], pieces=9, radius0=0.40 - 0.08 * low, seed=30 + k)
+                               dict(length=0.8 * wl, bend=-9, bend_dir=70, radius=0.06, wobble=0.06)], pieces=9, radius0=0.40 - 0.08 * low, seed=30 + k)
     CORDS += bundle(q, rr, count=6, spread=((0, 0.22), (1, 0.07)), twist=0.2, share=0.55, vary=0.2, seed=40 + k)
     h = q[-1] - q[-2]
     rules = LEAD if k == len(LIMBS) - 1 else (dict(SIDE, min_radius=0.022, length=2.0, max_members=2500) if k < 3 else SIDE)
