@@ -11,7 +11,7 @@ Q = rng.random((40000, 3)) * [0.8, 0.5, 0.5] - [0.1, 0.25, 0.25]
 # 1. identical-outline keys == plain shape=
 a = C.sweep_field(ctrl, sec, ds=0.004, up=(0, 0, 1), shape=circ)(Q)
 b = C.sweep_field(ctrl, sec, ds=0.004, up=(0, 0, 1), shape=[(0.0, circ), (1.0, circ)])(Q)
-print('1. two identical keys (exact metric) vs plain shape= (old unit-space distance, w != h here, so they differ by design): max|diff| %.2e' % np.abs(a - b).max())
+print('1. two identical keys vs plain shape= (both exact metric now): max|diff| %.2e' % np.abs(a - b).max())
 # 2. keel fades in then out along u: section at the keel angle, along the path
 f = C.sweep_field(ctrl, sec, ds=0.004, up=(0, 0, 1), shape=[(0.0, circ), (0.5, keel), (1.0, circ)])
 # frame: tangent +x, up=z: B=+z, N=-y. -N side = +y. The keel is on world +y.
@@ -45,7 +45,7 @@ for (w, h) in ((0.15, 0.12), (0.30, 0.12), (0.30, 0.06)):
           % (w, h, w / h, np.median(er), er.max(), gr(fs).min(), gr(fs).max(), np.median(ee), ee.max(), gr(fe).min(), gr(fe).max()))
 # 6. callable shape(u): same result as keys when it returns the keys' PCHIP outlines; and the vertex-space pinch for two rotated keys
 fc = C.sweep_field(ctrl, sec, ds=0.004, up=(0, 0, 1), shape=lambda u: np.broadcast_to(circ, (len(u),) + circ.shape))(Q)
-print('6. callable circle vs plain shape= (same by-design difference): max|diff| %.2e' % np.abs(fc - a).max())
+print('6. callable circle vs plain shape=: max|diff| %.2e' % np.abs(fc - a).max())
 th = np.linspace(0, 2 * np.pi, 96, endpoint=False); R0 = 1 + 0.45 * np.exp(-(((th + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) / 0.30) ** 2)
 k0 = np.stack([R0 * np.cos(th), R0 * np.sin(th)], 1); sh = 48; k90 = np.roll(k0, sh // 2 * 2 * 0 + 24, axis=0)   # same outline, phase rotated by 90 degrees (24 of 96 vertices)
 mid = 0.5 * (k0 + k90); rm = np.hypot(mid[:, 0], mid[:, 1])
@@ -68,3 +68,8 @@ for (w, h) in ((0.15, 0.12), (0.30, 0.12), (0.30, 0.06)):
     near = np.abs(true) < 0.03; er = np.abs(fk(Pm) - true)[near]; P0 = Pm[near][:800]; e = 1e-4
     gk = np.linalg.norm(np.stack([(fk(P0 + np.eye(3)[k] * e) - fk(P0 - np.eye(3)[k] * e)) / (2 * e) for k in range(3)], 1), axis=1)
     print('8. keys path w=%.2f h=%.2f: |field - true| median %.5f max %.5f m, |grad| %.3f..%.3f' % (w, h, np.median(er), er.max(), gk.min(), gk.max()))
+# 9. cap_len: a flat fan (h tiny) with a round cap; how far past the last path point does the solid reach along the axis?
+fan = lambda u: (np.full_like(u, 0.15), np.full_like(u, 0.01), np.full_like(u, 2.0))
+xs = np.linspace(0.6, 0.75, 6000); pts = np.stack([xs, np.zeros_like(xs), np.zeros_like(xs)], 1)
+for name, kw in (('cap_depth=1 (default)', {}), ('cap_depth=3', dict(cap_depth=3.0)), ('cap_len=0.05 m', dict(cap_len=0.05)), ('cap_len=0.05 m and cap_depth=9 (ignored)', dict(cap_len=0.05, cap_depth=9.0))):
+    fc = C.sweep_field(ctrl, fan, ds=0.004, up=(0, 0, 1), cap='round', **kw); d = fc(pts); print('9. fan w=0.15 h=0.01 %-40s cap reaches %.4f m past the end (path ends at x=0.6)' % (name, xs[np.argmin(np.abs(d))] - 0.6))

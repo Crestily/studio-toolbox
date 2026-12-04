@@ -232,3 +232,26 @@ mountain 674 -> 279 (the rest are 1-3 px shadow-terminator pixels, median compon
 (about 3-8 percent), see `scripts/` harness in LOG.md.
 Rule for a new subject: if openings under 3 px matter (a grille seen from far away), render at a higher SS or closer, do not lower the
 width rule, and check with `see_through=False` that the openings were there before the pass.
+
+## Sections that are not symmetric: sweep_field shape (keys, callable) and roll
+
+`core41.sweep_field(..., shape=...)` takes (a) one closed outline (m,2) from `section_polygon(r(theta))`, (b) a list of keys
+`(u, outline)` or `(u, outline, w, h)`, or (c) a callable `shape(u) -> (len(u), m, 2)`. A keel is a bump in r(theta), a belly a flat
+region, an edge a sharp minimum. skin1.Bone forwards `shape`, `cap_depth`, `roll`, `cap_len`. Superellipse is only the default.
+- Keys interpolate the outline in polygon-vertex space (PCHIP per vertex). Two keels 90 degrees apart blend to a keel 35% of its height
+  at the midpoint: a rotation cannot be blended, it must be a number. So do not rotate by blending keys. Use the callable and blend your
+  own way, and carry rotation in `roll`.
+- `roll(u)` (radians) rotates the WHOLE section frame about the path, including the w and h axes. For a round body that equals turning
+  the outline. For w != h the ellipse axes turn too. If you want the outline to turn inside fixed axes, bake the rotation into the
+  outline you return. That is your choice; the kernel does not make it for you.
+- Key lists must have the same point count, strictly increasing u in [0,1], and keys either all carry w,h or none. Mismatches raise ValueError
+  (no silent resampling). Keys that carry w,h replace the section's w,h inside sweep_field only; skin1 joints and fillets still read `section`.
+- `cap_len` (metres) sets a round cap's depth directly. `cap_depth` stays a multiple of min(w, h): a flat fan (h = 0.01) gets a 1 cm cap
+  from cap_depth = 1, a 5 cm cap from cap_len = 0.05.
+
+### A check that only looks at the surface passes a wrong distance
+The old plain shape= distance had correct normals at the surface (median 0 deg error) and wrong distance off it (up to 23 mm, gradient 0.2
+at w/h = 5). Fillet radii, smooth-min blends and offsets work in metres off that distance. Measure the field away from the surface too
+(`scenes/shape_keys_test.py` tests 5, 7, 8: distance and |grad| within 3 cm, normal direction at 2 mm). A measure can be right where you look
+and wrong where you use it. The superellipse default has the same flaw at w/h = 5 (max 21 mm, |grad| 0.59 to 3.2) and is not fixed yet.
+Regression: `python3 scripts/regress_sweep.py check` (bit-exact on the horse network and eight sweep variants; `save` a baseline first).

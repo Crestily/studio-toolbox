@@ -109,7 +109,7 @@ def _tangent(ctrl, u, ds=0.004):
 # ------------------------------------------------------------------ the skeleton
 class Bone:
     """A path with a per-u section, hung off a parent bone at its own first control point."""
-    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None, shape=None, cap_depth=None, roll=None):
+    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None, shape=None, cap_depth=None, roll=None, cap_len=None):
         self.name = name
         self.ctrl = np.asarray(ctrl, float)
         self.section = section
@@ -126,12 +126,14 @@ class Bone:
         self.shape = shape
         self.cap_depth = cap_depth
         self.roll = roll
+        self.cap_len = cap_len           # round-cap depth in metres (additive to cap_depth)
 
     def _sweep_kw(self):
         kw = {}
         if getattr(self, 'shape', None) is not None: kw['shape'] = self.shape
         if getattr(self, 'cap_depth', None) is not None: kw['cap_depth'] = self.cap_depth
         if getattr(self, 'roll', None) is not None: kw['roll'] = self.roll
+        if getattr(self, 'cap_len', None) is not None: kw['cap_len'] = self.cap_len
         return kw
 
     def moved(self, M):
@@ -143,7 +145,7 @@ class Bone:
         b.k = self.k
         b.cap = self.cap
         b.ds = self.ds
-        b.shape = getattr(self, 'shape', None); b.cap_depth = getattr(self, 'cap_depth', None); b.roll = getattr(self, 'roll', None)
+        b.shape = getattr(self, 'shape', None); b.cap_depth = getattr(self, 'cap_depth', None); b.roll = getattr(self, 'roll', None); b.cap_len = getattr(self, 'cap_len', None)
         if isinstance(self.up, str):
             b.up = self.up
         else:

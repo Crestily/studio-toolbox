@@ -493,7 +493,7 @@ def _interp_keys(keys, u):
     return O, f(ws), f(hs)
 
 
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True):
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True, cap_len=None):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
     Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
     .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
@@ -509,9 +509,14 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
       tangent +z, up=(1,0,0): B=+x,        N=+y   -> phi 0 = +x side, +pi/2 = +y side
       tangent -z, up=(1,0,0): B=+x,        N=-y   -> N FLIPS when the tangent reverses: the same marking is mirrored on a reversed member
     So never guess a side from the sign of phi: call section_axes(ctrl, up) and read B and N, or probe with one point on the side you want.
+    cap_len: None, or the round cap's along-axis depth in METRES (additive: cap_depth keeps its meaning, times min(w, h), and is ignored when cap_len is
+    given). A flat fan (h tiny) gets a knife-edge cap from cap_depth * min(w, h); cap_len gives it a real depth.
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
     cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. KNOWN LIMIT: the round cap is
     exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.
+    DISTANCE WITH shape=: every shape path (plain outline, key list, callable) measures exact distance in metres to the outline scaled by (w, h). Before this change a
+    plain outline used unit-space distance times min(w, h), wrong by up to 23 mm (|grad| 0.2) at w/h = 5: shape1_test now gives +0.0100 where it gave +0.0080.
+    The superellipse default (shape=None) still has |grad| != 1 when w != h; it is unchanged so old results do not move.
     shape (CALLABLE): shape(u) with u an array of path positions in [0, 1] returns outlines (len(u), m, 2) in unit section space; the kernel interpolates nothing
     except linearly between adjacent path samples (ds apart), w, h, dx, dy still come from the section.
     shape (KEYS): a list of keys, each (u, outline) or (u, outline, w, h), u strictly increasing in [0, 1], all outlines (m,2) with the same
@@ -543,7 +548,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     if callable(shape):     # shape(u) -> (len(u), m, 2): the caller owns the blending between sections (phase-aware modes, anything)
         SHT = np.asarray(shape(u), float); KEYS = 'callable'
         if SHT.ndim != 3 or SHT.shape[0] != len(u) or SHT.shape[2] != 2: raise ValueError('shape(u) must return (len(u), m, 2), got %s for %d path samples' % (SHT.shape, len(u)))
-    else: KEYS = _parse_shape_keys(shape)
+    else:
+        KEYS = _parse_shape_keys(shape)
+        if KEYS is None and shape is not None:   # a plain (m,2) outline = one key: same exact-metric distance as keys (the old unit-space * min(w,h) form had |grad| != 1 when w != h)
+            o_ = np.asarray(shape, float); KEYS = (np.array([0.0]), o_[None], None, None)
     if KEYS is not None and SHT is None:
         SHT, kw_, kh_ = _interp_keys(KEYS, u)
         if kw_ is not None: w, h = kw_, kh_
@@ -614,7 +622,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
         e = np.where(s_ <= 0.0, -a, np.where(s_ >= R['last'], a, -1e9)) if smooth_lookup else np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
         if cap == 'round':
-            rr = np.minimum(wi, hi); ca = np.maximum(cap_depth * rr, 1e-6); ec = np.maximum(e, 0.0)
+            rr = np.minimum(wi, hi); ca = np.maximum(cap_depth * rr if cap_len is None else cap_len, 1e-6); ec = np.maximum(e, 0.0)
             if smooth_lookup and shape is None:
                 # q3 = sqrt(q^2 + t^2) closes the section with the same exponent; distance = (q3 - 1) / |grad q3|. At e = 0 this
                 # is exactly the section distance (value AND gradient), so the cap meets the body with no seam. The older
