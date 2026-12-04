@@ -2478,6 +2478,7 @@ The exponent was found by bisection on the curvature radius of a sampled superel
 **The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
 
 **Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.
+<<<<<<< HEAD
     posed {'a': (x, 40 deg)} on a two-bone rig, hand tip:
       before the fix   [0, 0.200, 0.000]   unrotated: the pose was accepted and dropped
       after the fix    [0, 0.153, 0.129]   the rotation the pose asked for
@@ -2507,3 +2508,8 @@ This is the same class as everything else this week: a value accepted in one pla
 - Sheet (formcheck1.contact_sheet, shared): each view is now centred on its own projected bounds at ONE shared scale, so
   the subject fills its panel and a front-versus-side size difference is real; proportions are printed beside front, left
   and top; a footer line carries the local-edit number. Every agent's four-view sheet changes with this.
+=======
+
+## FAULT NAMED: form1.Mass sections are a 96-point polygon distance (found on the capital, p00/p01, 4 Dec)
+A plain round tube swept through form1.Mass folds at its underside at h 5 mm (thinnest opposite pair 4.35 mm) and the same tube through the kernel's superellipse section (n=2) does not; at h 8 mm both fold (0.78 mm pair). Whether the polygon's own vertices show as a crease depends on the cell size: the sampler class of defect (128 vs 256). A circle should not be a polygon. Not fixed here; capital.volute() uses the superellipse path.
+>>>>>>> c1174e8 (LOG: form1.Mass polygon section fault named)
