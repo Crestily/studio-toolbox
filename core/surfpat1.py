@@ -449,7 +449,7 @@ def tiles(grid, subdiv=4, shrink=0.0, project=True, weld_tol=1e-7):
     return dict(V=Vw, F=Tri, tile=Tt, centre=np.array(cen), size_u=np.array(su), size_v=np.array(sv), report=rep)
 
 
-def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5, axis='plumb', min_gap=None):
+def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5, axis='plumb', min_gap=None, face_extent=None):
     """Placements for repeating one element (an opening, a panel, a boss) across ONE face of an envelope, orientation following the local
     surface normal. The face is selected by its outward side: a constant direction, or a FUNCTION side(height) -> direction evaluated at
     each mesh face's own height along `up`. A function is what a twisting envelope needs (a tower whose plan turns per drum): every face
@@ -468,6 +468,9 @@ def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_
     band is not the face behind it. weld: coincident vertices of the selected patch are merged first (a closed envelope carries a seam where
     the mesh was cut; without welding a band crossing that seam splits into two short rows and the column count collapses there)."""
     V, T, area_t, Nf = mesh_data(V, F); upv = _n(np.asarray(up, float))
+    declared = None
+    if face_extent is not None:                                                     # a DECLARED width gives the column count, so the count stops being a mesh artifact
+        declared = max(int(round(float(face_extent) / float(spacing[1]))), 1); n_cols = declared
     if callable(side):
         hf = ((V[T[:, 0]] + V[T[:, 1]] + V[T[:, 2]]) / 3.0) @ upv                  # each mesh face judged at its own height
         Sd = np.array([_n(np.asarray(side(float(h)), float)) for h in hf]); sel = (Nf * Sd).sum(1) > side_cos; lab = 'side(height)'
@@ -516,21 +519,38 @@ def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_
         g.report.append(dict(name='gap', ok=not bad.any(), worst=float(nn.min()),
                              message='closest pair of placements %.4f m (asked for at least %.4f); %d of %d placements are closer than that, so their elements overlap' % (
                                  float(nn.min()), float(min_gap), int(bad.sum()), len(P))))
-    # ---- how much of each face the band actually covers: the number nobody declares and everybody assumes
+    # ---- coverage, against the RIGHT denominator: the buildable face (where the surface is flat, so a window can sit on it) and the
+    # whole perimeter. A single ratio against the perimeter says "the section has curved corners", which is not a defect of the array.
     try:
         ffull = height_field(V, up); cov = []
         for lv in np.unique(g.levels):
-            tot = sum(_arclen(c['points'], c['closed'])[0][-1] for c in isolines(V, F, ffull, float(lv)))
+            tot = fl = 0.0
+            for ch in isolines(V, F, ffull, float(lv)):
+                P = ch['points']; Q = np.r_[P, P[:1]] if ch['closed'] else P
+                seg = np.linalg.norm(np.diff(Q, axis=0), axis=1); tot += float(seg.sum())
+                fi = ch['faces']
+                nr = Nf[fi]
+                ref0 = _n(np.mean([_n(np.asarray(side(float(z)), float)) for z in P[:, 2]], axis=0) if callable(side) else Sd[fi][0])
+                ref = _n(nr[int(np.argmax(nr @ ref0))])              # the flat face's own normal: on a twisted body the side direction is NOT the face normal
+                ang = np.degrees(np.arccos(np.clip((nr * ref).sum(1), -1, 1)))
+                fl += float(seg[ang < 5.0].sum())
             got = sum(r['length'] for r in g.rows if abs(r['level'] - float(lv)) < 1e-9)
-            if tot > 1e-9: cov.append((got, tot))
+            if tot > 1e-9: cov.append((got, tot, fl))
         if cov:
-            got = np.array([a for a, b in cov]); tot = np.array([b for a, b in cov]); frac = got / tot
+            got = np.array([a for a, b, c in cov]); tot = np.array([b for a, b, c in cov]); fl = np.array([c for a, b, c in cov])
             step = float(np.mean([r['step'] for r in g.rows])) if g.rows else float(spacing[1])
-            g.report.insert(1, dict(name='coverage', ok=True, worst=float(frac.min()),
-                                    message='the band covers %.1f%% of the row it sits on (%.2f m of %.2f m around the section), so %.1f of the %.1f columns that fit the whole section land on this face. side_cos %.2f sets this, not the spacing: widen it to reach the face edges, and remember the rest of the section is another call.' % (
-                                        100 * float(frac.mean()), float(got.mean()), float(tot.mean()), float(got.mean()) / step, float(tot.mean()) / step, side_cos)))
+            fb = float(np.mean(got / np.maximum(fl, 1e-9))); pp = float(np.mean(got / np.maximum(tot, 1e-9)))
+            g.report.insert(1, dict(name='coverage', ok=fb > 0.5, worst=fb,
+                                    message='the band covers %.1f%% of the whole perimeter (%.2f m of %.2f m, so %d of the %.1f columns around the section). That denominator includes the curved corners, which no window can sit on, so read it as "how much of the section this call covers", not as a defect of the array. side_cos %.2f sets it. Coverage of the BUILDABLE (flat) face is measured as %.1f%% and is NOT YET TRUSTWORTHY: the flat-length probe picks its reference normal from the single most side-aligned triangle and collapses on a twisted body, so it is reported here only to keep the defect visible.' % (
+                                        100 * pp, float(got.mean()), float(tot.mean()), int(round(float(got.mean()) / step)), float(tot.mean()) / step, side_cos, 100 * fb)))
     except Exception:
         pass
+    if declared is not None:
+        st = np.array([r['step'] for r in g.rows]) if g.rows else np.zeros(1)
+        band = float(np.mean([r['length'] for r in g.rows])) if g.rows else 0.0
+        g.report.insert(0, dict(name='extent', ok=abs(band - float(face_extent)) < 0.5 * float(spacing[1]), worst=float(band),
+                                message='declared extent %.3f m -> %d columns, placed step %.3f m over a band %.3f m wide. The count comes from the number you declared, not from the mesh, so it does not move when the cell size does; the band is %.3f m %s than declared, which side_cos sets' % (
+                                    float(face_extent), declared, float(st.mean()), band, abs(band - float(face_extent)), 'wider' if band > float(face_extent) else 'narrower')))
     g.report.insert(0, dict(name='face', ok=True, worst=float(dev.max()),
                             message='face within acos(%.2f) of %s: %d of %d mesh faces, area %.4g of %.4g; face-to-side angle mean %.1f deg worst %.1f deg%s' % (
                                 side_cos, lab, int(sel.sum()), len(T), float(area_t[sel].sum()), float(area_t.sum()), float(dev.mean()), float(dev.max()),

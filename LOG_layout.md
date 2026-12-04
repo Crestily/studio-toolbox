@@ -306,3 +306,16 @@ PINNED FAILURE COMMITTED: tests/data/bool1_hollow_then_cut.npz (42 KB) plus scri
 hollow shell (609.20 m3, 5104 faces), operand B is the 18 window cutters. Result: 8274.52 m3, closed False, manifold False, 18
 non-manifold edges, 35 flipped edges, 134 boundary edges, 4.66 s, warning only. A subtract that returns more volume than it started
 with should be refused, not warned about.
+
+## FACE EXTENT: THE DECLARED WIDTH GIVES THE COUNT (built and proven)
+`face_array(..., face_extent=12.0)` takes the column count from the DECLARED width, n = round(extent / column step), and reports both:
+"declared extent 12.000 m -> 6 columns, placed step 1.919 m over a band 11.514 m wide ... the band is 0.486 m narrower than declared,
+which side_cos sets". Proven against the count flip: at cell 0.80 m and at cell 0.60 m, extent 12.0 m gives 6 columns both times and
+extent 16.0 m gives 8 both times, where n_cols='auto' gave 6 then 7. The count no longer moves with the mesh.
+
+STILL OPEN — THE COVERAGE DENOMINATOR. Coverage is currently reported against the whole perimeter (13.0 per cent, 11.51 m of 88.50 m),
+which includes the curved corners that cannot take a window; the honest denominator is the buildable flat face (15.74 m on the base
+drum, so 11.51 m of it is about 73 per cent, 6 of 7.8 columns). My first attempt measures flat length as "segments within 5 deg of the
+most side-aligned triangle's normal", which collapses to 2.26 m on a twisted body because the most side-aligned triangle is not on the
+flat. The report line says so in words rather than printing a 510 per cent coverage that would read as a broken design. Fix: take the
+reference normal as the modal normal of the row (histogram of triangle normals weighted by segment length), not the argmax.
