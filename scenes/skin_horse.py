@@ -23,6 +23,9 @@ VIEW = os.environ.get('HVIEW', 'side')
 # the head-neck blend is also active. Caller-set radii, measured: head-region edges over 25 deg 90 -> 70 (ear roots
 # moved into the head) -> 65 (these radii) at h 0.012.
 JOINT_K = {'head': 0.090, 'earR': 0.030, 'earL': 0.030}
+# HCOLLAR=0 switches the head-root collar off: the 64-edge, 1.31%, 5-fold-back baseline the junction-blend agent
+# is trying to reach with a general primitive. HCOLLAR=1 (default) is the hand-placed collar: 18 edges, 0.41%, 0.
+COLLAR = float(os.environ.get('HCOLLAR', '1.0'))
 
 
 def _g(u, c, w):
@@ -48,7 +51,7 @@ def head_section(u):
     # A collar at the root: the head's proximal end is FATTER than the neck it leaves, so the child emerges from
     # the parent's surface with a feature size worth blending instead of a knife edge. This is the
     # thicken-the-child-into-the-parent fix, in its cheapest form - no new bone, no new operator.
-    collar = np.exp(-(u / 0.09) ** 2)
+    collar = COLLAR * np.exp(-(u / 0.09) ** 2)
     dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18) + 0.040 * collar
     wid = 0.068 - 0.028 * u + 0.014 * _g(u, 0.36, 0.20) + 0.034 * collar
     return (dep, wid, 2.30)
