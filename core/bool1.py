@@ -588,7 +588,7 @@ def _seg_tri(P0, P1, T, eps=1e-6):
 def self_intersection_report(M, tol_factor=0.02, chunk=20000, max_hits=200000):
     """Self-intersection of one mesh. Algorithm borrowed from formcheck1.self_intersections (the form validator's detector):
     KDTree broad phase on triangle centroids, pairs that share a vertex excluded, 'duplicate' = three vertices in the same
-    places as another face's (hash of vertices rounded to tol_factor x median edge, any order/winding), 'crossing' counted
+    places as another face's (nominated by a hash at tol_factor x median edge, CONFIRMED against the triangles' own edge length; any order/winding), 'crossing' counted
     separately. ONE CHANGE from that detector: its crossing test (both triangles straddle the other's plane by more than the
     tolerance) is necessary but not sufficient, and it flagged the 18 pairs around a legitimate concave union edge as crossing. Here
     a pair that passes the straddle test must also have an edge of one piercing the interior of the other, so the count is of
@@ -598,9 +598,21 @@ def self_intersection_report(M, tol_factor=0.02, chunk=20000, max_hits=200000):
     tri = V[F]; el = np.linalg.norm(tri - tri[:, [1, 2, 0]], axis=2).ravel(); med = float(np.median(el)); tol = tol_factor * med
     C = tri.mean(1); rad = np.linalg.norm(tri - C[:, None, :], axis=2).max(1)
     q = np.round(V / max(tol, 1e-12)).astype(np.int64); keys = np.sort(q[F], axis=1)
-    _, inv, cnt = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
-    dg = np.nonzero(cnt > 1)[0]; n_dup = int(cnt[dg].sum()) if len(dg) else 0
-    dup_at = C[int(np.nonzero(inv.ravel() == dg[0])[0][0])].tolist() if len(dg) else None
+    _, inv, cnt = np.unique(keys, axis=0, return_inverse=True, return_counts=True); inv = inv.ravel()
+    # The hash only NOMINATES: with a 2%-of-median-edge cell, small triangles (intersection slivers on a mesh with a wide edge-size
+    # range) land in one cell without being duplicates (measured: 14 of 14 flagged faces were false in a cylinder/prism union whose
+    # median edge was 0.11 and whose slivers were 1e-3). A nominated pair counts only if one's vertices sit on the other's within
+    # 10% of the shorter triangle's shortest edge, in some vertex order.
+    import itertools
+    n_dup = 0; dup_at = None; dup_set = np.zeros(len(F), bool)
+    for g in np.nonzero(cnt > 1)[0]:
+        mem = np.nonzero(inv == g)[0]
+        for a_, b_ in itertools.combinations(mem[:50], 2):
+            tol_p = 0.1 * min(el.reshape(-1, 3)[a_].min(), el.reshape(-1, 3)[b_].min())
+            if min(np.linalg.norm(tri[a_] - tri[b_][list(p)], axis=1).max() for p in itertools.permutations(range(3))) <= tol_p:
+                dup_set[a_] = dup_set[b_] = True
+    n_dup = int(dup_set.sum())
+    if n_dup: dup_at = C[int(np.nonzero(dup_set)[0][0])].tolist()
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
     tree = cKDTree(C); rq = 2.0 * np.percentile(rad, 99.0) + tol; hits = []
     for i0 in range(0, len(F), chunk):
@@ -774,8 +786,10 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
     return _trust(best) if (len(best[1]) and not bd) else best
 
 
-# A nudged retry moves the cutter by up to 4e-5 x scale, which changes a volume by about (contact area x shift); measured on the
-# eagle stack the residual is 1.1e-4 of the larger operand at worst, so 3e-4 flags a real loss without flagging the nudge itself.
+# BASIS (one stack, n=5 successful nudges, so a thin basis): the nudge moves the cutter by up to 4e-5 x scale. Volume change of the
+# accepted nudged result against the defective one, as a fraction of the larger operand, on the 64x18 eagle stack steps 3,5,8,9:
+# 1.1e-4, 6.4e-5, 1.8e-5, 2.4e-5, 3.7e-5 (docs/LOG_bool1.md). The largest, 1.1e-4, is the clean nudge's own effect; the constant is
+# 2.7x that. Re-derive it if a second stack gives a larger clean value.
 AUTO_VERIFY_TOL = 3e-4
 
 
