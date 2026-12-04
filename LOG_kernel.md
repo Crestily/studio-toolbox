@@ -96,3 +96,19 @@ problem needs, and it keeps a keel at full height where a vertex blend loses 65 
 The planned key-modes helper (after the cap rim tangent work) is a CONVENIENCE so three agents stop hand-rolling the same
 blend, not a new capability: sweep_field's callable already takes any r(theta, u). Its docstring says: the coefficients
 blend, the outline does not.
+
+## 15:22 - metric v3: v1's speed with v2's rim. Default now v3
+The rim is where creases and dihedrals get measured, and v2's cost was all of it spent proving the far field. So v3 runs
+the cheap v1 distance everywhere and the exact outline distance only where |v1 d| <= SWEEP_RIM_BAND (default 6 mm, one
+cell at the 6 mm cell), blended over [band, 2 band] so the two paths meet continuously. v2 stays behind SWEEP_METRIC=2.
+- RIM ERROR, |d| <= 6 mm, against a brute-force reference (w/h 1.0/1.5/2.5/5.0 x n 2/2.6/3.2/5.0): median 0.007 to
+  0.012 mm, max 0.02 to 0.93 mm. The 0.93 mm is w/h 5.0, n 5.0 (0.15 cell); every other cell is under 0.27 mm.
+  OUTSIDE the band the numbers are v1's by construction and unchanged: median 0.000 to 0.48 mm, max up to 13.4 mm at
+  w/h 5.0, n 5.0 - the same far-field error v1 always had, now quoted as what it is instead of as the surface.
+- COST: 37k-point two-point sweep 0.18 s (v1) / 0.62 s (v2) / 0.20 s (v3). Horse build at v3 58.7 s, against 28.2 s at
+  v1 and 261.0 s at v2: 2.1x v1, 4.4x cheaper than v2. v3 costs more than v1 on the horse than on the probe because a
+  thin skin has more of its points inside 6 mm of the surface, which is exactly the work that has to be paid for.
+- The header prints which metric and its band; a render is only comparable to another render with the same header line.
+- Known limit carried forward, NOT fixed by v3: the round cap's rim corner (dome meeting the section) is a blend rather
+  than a distance, up to 13 mm wrong within 3 mm of the cap surface at w/h 4. That is a CAP CONSTRUCTION defect, not a
+  metric one, and v2 was wrong there too. Next item measures it.

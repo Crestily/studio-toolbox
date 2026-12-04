@@ -466,13 +466,17 @@ def _poly_sdf(x, y, poly, chunk=60000):
 
 import os as _os
 SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path builds one outline per point (bounds peak memory, not results)
-SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 1))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
+SWEEP_OUTLINE_POINTS = int(_os.environ.get('SWEEP_OUTLINE_POINTS', 128))   # superellipse outline points: 128 holds 0.01 mm against a brute-force reference, 64 about 0.04 mm
+SWEEP_RIM_BAND = float(_os.environ.get('SWEEP_RIM_BAND', 0.006))   # metres: metric 3 measures EXACTLY within this band of the surface and blends to the cheap form outside it
+SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 3))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
 _announced = []
 def _announce():
     if not _announced:
         _announced.append(1)
-        if SWEEP_METRIC_VERSION >= 2:
-            print('[core41 sweep metric v2 - exact distance in metres (0.01 mm median against a brute-force reference); the path to quote]')
+        if SWEEP_METRIC_VERSION >= 3:
+            print('[core41 sweep metric v3 - cheap distance, EXACT within %.1f mm of the surface (rim error 0.01 mm median, and the rim is where creases and dihedrals measure)]' % (SWEEP_RIM_BAND * 1e3))
+        elif SWEEP_METRIC_VERSION == 2:
+            print('[core41 sweep metric v2 - exact distance in metres everywhere (0.01 mm median against a brute-force reference); the path to quote]')
         else:
             print('[core41 sweep metric v1 - FAST, rim error 2.3 mm median / 17 mm max at w/h 5 and |grad| down to 0, NOT valid for a quoted distance, a displacement or a normal; set SWEEP_METRIC=2 for the exact distance]')
 
@@ -625,7 +629,8 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         KEYS = _parse_shape_keys(shape)
         _announce()
         if shape is None and SWEEP_METRIC_VERSION >= 2:    # the superellipse default measured exactly: densely sampled outline per path sample, same distance code as shape=
-            SHT = _resample_closed(_superellipse_outlines(n, 128), _ol_spacing(w, h)); KEYS = 'superellipse'
+            SHT = _resample_closed(_superellipse_outlines(n, SWEEP_OUTLINE_POINTS), _ol_spacing(w, h))
+            KEYS = 'superellipse' if SWEEP_METRIC_VERSION == 2 else None   # metric 3 keeps the cheap branch and uses SHT only near the surface
         if KEYS is None and shape is not None:   # a plain (m,2) outline = one key: same exact-metric distance as keys (the old unit-space * min(w,h) form had |grad| != 1 when w != h)
             o_ = _resample_closed(np.asarray(shape, float)[None], _ol_spacing(w, h))[0]; KEYS = (np.array([0.0]), o_[None], None, None)
     if isinstance(KEYS, tuple) and SHT is None:
@@ -648,6 +653,16 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         sl = slice(i0, i1)
         runs.append(dict(i0=i0, P=P[sl], T=T[sl], B=B[sl], N=N[sl], w=w[sl], h=h[sl], n=n[sl], dx=dx[sl], dy=dy[sl],
                          tree=cKDTree(P[sl]), last=i1 - i0 - 1))
+
+    def _exact_sd(pb, pc, g_, wi, hi):
+        """Exact distance to the per-point outline, chunked so a (n, m, 2) array for the whole query set never exists."""
+        j0 = np.floor(g_).astype(int); j1 = np.minimum(j0 + 1, n_all - 1); fr = (g_ - j0)[:, None, None]
+        out = np.empty(len(pb))
+        for s0 in range(0, len(pb), SWEEP_OUTLINE_CHUNK):
+            sl = slice(s0, s0 + SWEEP_OUTLINE_CHUNK)
+            A = (SHT[j0[sl]] * (1 - fr[sl]) + SHT[j1[sl]] * fr[sl]) * np.stack([wi[sl], hi[sl]], 1)[:, None, :]
+            out[sl] = _poly_sdf_var(pb[sl], pc[sl], A)
+        return out
 
     def _frac(R, Q):
         """Nearest path sample refined to a fractional index; returns the interpolated centre, frame and section."""
@@ -684,20 +699,28 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         b = np.abs(pb); c = np.abs(pc)
         xb = b / wi; xc = c / hi
         if KEYS is not None:
-            g_ = np.clip(s_ + R['i0'], 0, n_all - 1); j0 = np.floor(g_).astype(int); j1 = np.minimum(j0 + 1, n_all - 1); fr_ = (g_ - j0)[:, None, None]
             # exact metric distance: scale each point's outline by its own (w, h) and measure in metres. (Plain outlines, keys, callables and, from metric v2, the superellipse all use this.)
-            ds_ = np.empty(len(pb))
-            for s0 in range(0, len(pb), SWEEP_OUTLINE_CHUNK):   # per-chunk outlines: a (n, m, 2) array for the whole query set is hundreds of MB on a mesh grid
-                sl = slice(s0, s0 + SWEEP_OUTLINE_CHUNK)
-                A = (SHT[j0[sl]] * (1 - fr_[sl]) + SHT[j1[sl]] * fr_[sl]) * np.stack([wi[sl], hi[sl]], 1)[:, None, :]
-                ds_[sl] = _poly_sdf_var(pb[sl], pc[sl], A)
+            ds_ = _exact_sd(pb, pc, np.clip(s_ + R['i0'], 0, n_all - 1), wi, hi)
         if shape is None:      # first-order superellipse terms: the whole distance in metric v1, and the cap's seam reference in v2
             qn = xb ** ni + xc ** ni
             q = np.maximum(qn, 1e-9) ** (1.0 / ni)
             gb = xb ** (ni - 1) / wi; gc = xc ** (ni - 1) / hi
             g = np.sqrt(gb ** 2 + gc ** 2) / np.maximum(q ** (ni - 1), 1e-9)
             ds1 = (q - 1.0) / np.maximum(g, 1e-9)
-            if KEYS is None: ds_ = ds1
+            if KEYS is None:
+                if SWEEP_METRIC_VERSION >= 3 and SWEEP_RIM_BAND > 0:
+                    # METRIC 3, the default: cheap everywhere, EXACT within the rim band, blended across it so the field
+                    # stays continuous. The rim is where every consumer measures (creases, dihedral, fold-backs) and the
+                    # only place the cheap form's error is larger than a fraction of a cell.
+                    ds_ = ds1.copy()
+                    near = np.abs(ds1) <= 2.0 * SWEEP_RIM_BAND
+                    if near.any():
+                        k = np.nonzero(near)[0]
+                        ex = _exact_sd(pb[k], pc[k], np.clip(s_[k] + R['i0'], 0, n_all - 1), wi[k], hi[k])
+                        t_ = np.clip((np.abs(ds1[k]) - SWEEP_RIM_BAND) / SWEEP_RIM_BAND, 0.0, 1.0)
+                        ds_[k] = ex + t_ * (ds1[k] - ex)
+                else:
+                    ds_ = ds1
         elif KEYS is None:
             ds_ = _poly_sdf(pb / wi, pc / hi, SH) * np.minimum(wi, hi)
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
@@ -710,7 +733,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 # form (|(xb, xc, t)| - 1) * min(w, h) had |grad| = min/w, not 1, when w != h, so every cap had a gradient jump.
                 tt = ec / ca; q3 = np.sqrt(q ** 2 + tt ** 2)
                 capd = (q3 - 1.0) / np.maximum(np.sqrt(q ** 2 * g ** 2 + (tt / ca) ** 2) / np.maximum(q3, 1e-9), 1e-9)
-                if KEYS is not None:   # v2: the cap's increment on top of the EXACT section distance, equal to it at e = 0 (no seam).
+                if KEYS is not None or (shape is None and SWEEP_METRIC_VERSION >= 3):   # v2/v3: the cap's increment on top of the EXACT section distance, equal to it at e = 0 (no seam).
                     # ds1 is the first-order section distance and blows up (to -1e9) where its gradient vanishes: on the section's axis.
                     # Floor it at the same -min(w, h) the exact distance is floored at, so the correction stays bounded there.
                     capd = capd + (ds_ - np.maximum(ds1, -np.minimum(wi, hi)))
