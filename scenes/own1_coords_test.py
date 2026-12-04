@@ -32,3 +32,21 @@ for kc in (0.005, K, 0.08):
     print('colour blend k=%.3f (geometry k=%.3f): mixed-colour vertices %d' % (kc, K, mixed))
 print('verts with 5 mm fillet geometry unchanged by kc: mesh was built once, V identical across the three rows')
 import pickle; pickle.dump((V, F, Cc), open('/tmp/own1_coords.pkl', 'wb'))
+print('--- channels on vertex sets from OTHER meshers')
+sys.path.insert(0, os.path.join(HERE, '..', 'core')); import core12, adapt1, bool1 as B
+lo = np.minimum(tubeA.bmin, tubeB.bmin) - K; hi = np.maximum(tubeA.bmax, tubeB.bmax) + K
+d = lambda Q: core41._smin(tubeA(Q), tubeB(Q), K)
+Vr, Fr, _ = core12.mesh_extract(d, lo, hi, h=0.008)            # raw mesh_extract: no fuse, no owner anywhere in it
+ch = own1.channels(fields, Vr, k=K)
+print('raw mesh_extract: %d verts; owner counts %s; max |field| at verts %.4f; blend>0.98: %.0f%%; u in [0,1]: %s' % (len(Vr), np.bincount(ch['owner']).tolist(), ch['geo_gap'].max(), 100 * (ch['blend'] > .98).mean(), bool(np.nanmin(ch['U']) >= 0 and np.nanmax(ch['U']) <= 1)))
+ref = core41.fuse(fields, k=K, h=0.008, return_owner=True)
+Dn = np.stack([f(Vr) for f in fields], 1); pure = ch['blend'] > .98
+print('  owner == nearest field where blend>0.98: %.1f%%' % (100 * (ch['owner'][pure] == Dn.argmin(1)[pure]).mean()))
+Va_, Fa_, ia = adapt1.fuse_adaptive(fields, [0.02, 0.008], k=K)
+cha = own1.channels(fields, Va_, k=K)
+print('adaptive (clustered, projected) mesh: %d verts; owner counts %s; max |field| %.4f' % (len(Va_), np.bincount(cha['owner']).tolist(), cha['geo_gap'].max()))
+# hybrid half: only tube A built this mesh (subset), indices stay in the original space
+VA = core41.fuse([tubeA], k=K, h=0.008)[0]
+chs = own1.channels(fields, VA, k=K, subset=[0])
+print('subset half: owner values %s (original index space), U finite %s, column 1 NaN %s' % (np.unique(chs['owner']).tolist(), bool(np.isfinite(chs['U'][:, 0]).all()), bool(np.isnan(chs['U'][:, 1]).all())))
+t0 = time.time(); own1.channels(fields, Vr, k=K); print('channels cost on %d verts: %.3fs (%.1f us/vertex, 2 fields)' % (len(Vr), time.time() - t0, 1e6 * (time.time() - t0) / len(Vr)))

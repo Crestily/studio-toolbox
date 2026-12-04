@@ -105,3 +105,43 @@ def count(U, TH, W, i, u=None, theta=None, wmin=0.5):
     if u is not None: m &= (U[:, i] >= u[0]) & (U[:, i] <= u[1])
     if theta is not None: m &= np.abs((TH[:, i] - theta[0] + np.pi) % (2 * np.pi) - np.pi) <= theta[1]
     return int(m.sum())
+
+
+# ----------------------------------------------------------------------------- channels for ANY vertex set (mesh_extract, fuse, adapt1, welded, hybrid halves)
+def channels(fields, V, k=0.01, k_colour=None, subset=None, full=True, wmin=1e-3):
+    """Ownership and (u, theta) at an arbitrary set of vertices V, replayed from the fields. The channel lives in the FIELD, not in the
+    mesher, so it works on the output of core41.fuse, core12.mesh_extract, adapt1.fuse_adaptive, a welded or clustered mesh, or one half of a
+    hybrid. Nothing is carried through the mesher: a vertex is just a point, and the weights are evaluated there.
+    subset: indices (into `fields`) that built THIS mesh, e.g. the thick parts of a hybrid. owner/W/U/TH are returned in the ORIGINAL index
+    space (W and U/TH have one column per field in `fields`; fields outside the subset stay 0 / NaN), so concatenated halves line up.
+    k_colour: separate colour blend width (default = k, the geometric fillet). Returns dict(owner, blend, W, Wc, U, TH, geo_gap):
+    W = geometric weights (what the surface was built from), Wc = colour weights (k_colour), geo_gap = |fused field| at the vertices
+    (how far they are from the surface the weights assume; large means the vertices are not on that fused surface)."""
+    V = np.asarray(V, float); nF = len(fields)
+    sub = list(range(nF)) if subset is None else list(subset)
+    ks = list(k) if isinstance(k, (list, tuple)) else [k] * nF
+    kc = ks if k_colour is None else (list(k_colour) if isinstance(k_colour, (list, tuple)) else [k_colour] * nF)
+    fs = [fields[i] for i in sub]
+    def expand(Ws):
+        W = np.zeros((len(V), nF), np.float32); W[:, sub] = Ws; return W
+    W = expand(ownership(fs, [ks[i] for i in sub], V))
+    Wc = W if k_colour is None else expand(ownership(fs, [kc[i] for i in sub], V))
+    owner = W.argmax(1).astype(np.int32); blend = W[np.arange(len(V)), owner]
+    U, TH = part_coords(fields, V, Wc if k_colour is not None else W, wmin) if subset is None else _coords_sub(fields, V, Wc, sub, wmin)
+    run = fs[0](V)
+    for j in range(1, len(fs)):
+        b = fs[j](V); kk = ks[sub[j]]
+        if kk <= 0: run = np.minimum(run, b)
+        else:
+            t = np.clip(0.5 + 0.5 * (b - run) / kk, 0, 1); run = b + (run - b) * t - kk * t * (1 - t)
+    return dict(owner=owner, blend=blend, W=W if full else None, Wc=Wc if full else None, U=U, TH=TH, geo_gap=np.abs(run))
+
+
+def _coords_sub(fields, V, W, sub, wmin):
+    U = np.full((len(V), len(fields)), np.nan); TH = U.copy()
+    for i in sub:
+        f = fields[i]
+        if not hasattr(f, 'coords'): continue
+        m = W[:, i] >= wmin
+        if m.any(): U[m, i], TH[m, i] = f.coords(V[m])
+    return U, TH
