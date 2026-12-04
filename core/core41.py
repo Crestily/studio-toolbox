@@ -467,7 +467,8 @@ def _poly_sdf(x, y, poly, chunk=60000):
 import os as _os
 SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path builds one outline per point (bounds peak memory, not results)
 SWEEP_OUTLINE_POINTS = int(_os.environ.get('SWEEP_OUTLINE_POINTS', 128))   # superellipse outline points: 128 holds 0.01 mm against a brute-force reference, 64 about 0.04 mm
-SWEEP_RIM_BAND = float(_os.environ.get('SWEEP_RIM_BAND', 0.006))   # metres: metric 3 measures EXACTLY within this band of the surface and blends to the cheap form outside it
+SWEEP_RIM_BAND = float(_os.environ.get('SWEEP_RIM_BAND', 0.0002))   # metres: metric 3 measures EXACTLY within this band of the surface and blends to the cheap form outside it. MEASURED: 0.2 mm gives a surface within 0.046 mm of v2 (median 0.005) at 13% over v1's time, where 6 mm cost 7x v1 and bought 0.000 mm. Also capped per sample at half the section's thin dimension, so a thin vane does not sit entirely inside the band
+SWEEP_CAP_LIMIT = int(_os.environ.get('SWEEP_CAP', 1))   # 1: the round cap IS the sweep's section shrinking to the closing point (tangent at the rim, the section's own corner). 0: the older separate ellipsoid dome
 SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 3))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
 _announced = []
 def _announce():
@@ -644,6 +645,16 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         cr_, sr_ = np.cos(rr_)[:, None], np.sin(rr_)[:, None]
         B, N = B * cr_ + N * sr_, -B * sr_ + N * cr_
     SH = None if (shape is None or KEYS is not None) else np.asarray(shape, float)
+    # The cap's size must come from the OUTLINE's own half-extents in metres, not from the w, h that were passed in. A caller
+    # that carries its metric inside the outline (w = h = 1.0, a0 = the real radius) got a cap as big as w and h, i.e. five
+    # times the section it caps, and the box below then cut it in half: the mesh did not close. Symmetric with the bbox rule:
+    # size every derived thing from what the outline actually is. For a superellipse outline this is min(w, h) exactly, so
+    # nothing that already worked moves.
+    if SHT is not None:
+        _OLX = np.abs(SHT[..., 0]).max(1); _OLY = np.abs(SHT[..., 1]).max(1)
+        RR = np.minimum(_OLX * w, _OLY * h)
+    else:
+        RR = None
     pieces = max(1, int(pieces))
     ov = int(round(overlap * n_all)) if pieces > 1 else 0
     edges = np.linspace(0, n_all, pieces + 1).astype(int)
@@ -713,11 +724,12 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                     # stays continuous. The rim is where every consumer measures (creases, dihedral, fold-backs) and the
                     # only place the cheap form's error is larger than a fraction of a cell.
                     ds_ = ds1.copy()
-                    near = np.abs(ds1) <= 2.0 * SWEEP_RIM_BAND
+                    bnd = np.minimum(SWEEP_RIM_BAND, 0.5 * np.minimum(wi, hi))   # per sample: a thin feature must not sit entirely inside the band
+                    near = np.abs(ds1) <= 2.0 * bnd
                     if near.any():
                         k = np.nonzero(near)[0]
                         ex = _exact_sd(pb[k], pc[k], np.clip(s_[k] + R['i0'], 0, n_all - 1), wi[k], hi[k])
-                        t_ = np.clip((np.abs(ds1[k]) - SWEEP_RIM_BAND) / SWEEP_RIM_BAND, 0.0, 1.0)
+                        t_ = np.clip((np.abs(ds1[k]) - bnd[k]) / np.maximum(bnd[k], 1e-9), 0.0, 1.0)
                         ds_[k] = ex + t_ * (ds1[k] - ex)
                 else:
                     ds_ = ds1
@@ -725,9 +737,51 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
             ds_ = _poly_sdf(pb / wi, pc / hi, SH) * np.minimum(wi, hi)
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
         e = np.where(s_ <= 0.0, -a, np.where(s_ >= R['last'], a, -1e9)) if smooth_lookup else np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
+        def _sec_at(sc, sel=None):
+            """2D distance to the section's outline scaled by sc, i.e. dist(p, sc * O), in metres.
+            The cap is the sweep's OWN section shrinking to the closing point, so its corner and its tangent at the rim are
+            the section's own instead of a separate dome's: that is why one construction replaces three corrections."""
+            if sel is not None:
+                sc = sc[sel]
+                _wi, _hi, _ni = wi[sel], hi[sel], ni[sel]
+                _pb, _pc, _b, _c, _s = pb[sel], pc[sel], b[sel], c[sel], s_[sel]
+            else:
+                _wi, _hi, _ni = wi, hi, ni
+                _pb, _pc, _b, _c, _s = pb, pc, b, c, s_
+            wi2, hi2 = _wi * sc, _hi * sc
+            if KEYS is not None or SH is not None:
+                return _exact_sd(_pb, _pc, np.clip(_s + R['i0'], 0, n_all - 1), wi2, hi2)
+            xb2 = _b / np.maximum(wi2, 1e-12); xc2 = _c / np.maximum(hi2, 1e-12)
+            q2 = np.maximum(xb2 ** _ni + xc2 ** _ni, 1e-9) ** (1.0 / _ni)
+            g2 = np.sqrt((xb2 ** (_ni - 1) / np.maximum(wi2, 1e-12)) ** 2 + (xc2 ** (_ni - 1) / np.maximum(hi2, 1e-12)) ** 2) / np.maximum(q2 ** (_ni - 1), 1e-9)
+            d2 = (q2 - 1.0) / np.maximum(g2, 1e-9)
+            if SWEEP_METRIC_VERSION >= 3 and SWEEP_RIM_BAND > 0 and SHT is not None:   # same rim band as the body
+                bnd2 = np.minimum(SWEEP_RIM_BAND, 0.5 * np.minimum(_wi, _hi))
+                near2 = np.abs(d2) <= 2.0 * bnd2
+                if near2.any():
+                    kk = np.nonzero(near2)[0]
+                    ex2 = _exact_sd(_pb[kk], _pc[kk], np.clip(_s[kk] + R['i0'], 0, n_all - 1), wi2[kk], hi2[kk])
+                    t2 = np.clip((np.abs(d2[kk]) - bnd2[kk]) / np.maximum(bnd2[kk], 1e-9), 0.0, 1.0)
+                    d2 = d2.copy(); d2[kk] = ex2 + t2 * (d2[kk] - ex2)
+            return d2
+
         if cap == 'round':
-            rr = np.minimum(wi, hi); ca = np.maximum(cap_depth * rr if cap_len is None else cap_len, 1e-6); ec = np.maximum(e, 0.0)
-            if smooth_lookup and shape is None:
+            rr = np.minimum(wi, hi) if RR is None else np.where(s_ <= 0.0, RR[0], RR[-1])
+            ca = np.maximum(cap_depth * rr if cap_len is None else cap_len, 1e-6); ec = np.maximum(e, 0.0)
+            if SWEEP_CAP_LIMIT:
+                tt = np.clip(ec / ca, 0.0, 1.0)
+                sc = np.sqrt(np.maximum(1.0 - tt ** 2, 0.0))
+                G = _sec_at(np.maximum(sc, 1e-4))
+                slope = np.zeros_like(G)          # only the points that could be near the cap surface pay for the slope sample
+                nz = np.nonzero(np.abs(G) <= 0.5 * ca)[0]
+                if len(nz):
+                    tt2 = np.minimum(tt + 0.02, 1.0)
+                    G2 = _sec_at(np.maximum(np.sqrt(np.maximum(1.0 - tt2 ** 2, 0.0)), 1e-4), sel=nz)
+                    slope[nz] = (G2 - G[nz]) / np.maximum((tt2[nz] - tt[nz]) * ca[nz], 1e-9)
+                capd = G / np.sqrt(1.0 + slope ** 2)
+                capd = np.where(tt >= 1.0, np.hypot(G, ec - ca), capd)    # beyond the tip: the nearest surface is the closing point
+                capd = np.maximum(capd, -rr)
+            elif smooth_lookup and shape is None:
                 # q3 = sqrt(q^2 + t^2) closes the section with the same exponent; distance = (q3 - 1) / |grad q3|. At e = 0 this
                 # is exactly the section distance (value AND gradient), so the cap meets the body with no seam. The older
                 # form (|(xb, xc, t)| - 1) * min(w, h) had |grad| = min/w, not 1, when w != h, so every cap had a gradient jump.
@@ -772,7 +826,11 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         m = float(np.max(np.maximum(np.abs(SHT[..., 0]).max(1) * w + np.abs(dx), np.abs(SHT[..., 1]).max(1) * h + np.abs(dy))))
     else:
         m = float(np.max(np.maximum(w, h) + np.hypot(np.abs(dx), np.abs(dy))))
+    if cap == 'round':      # the cap sticks out along the axis by its own depth, which nothing above accounted for
+        _rr = RR if RR is not None else np.minimum(w, h)
+        m = max(m, float(np.max(cap_depth * np.asarray(_rr))) if cap_len is None else float(cap_len))
     f.bmin = P.min(0) - m; f.bmax = P.max(0) + m
+    f.min_feature = float(np.min(RR)) if RR is not None else float(np.min(np.minimum(w, h)))
     return f
 
 
@@ -859,6 +917,9 @@ def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=Fal
         return out
     bmin = np.min([f.bmin for f in fields], 0) - kmax
     bmax = np.max([f.bmax for f in fields], 0) + kmax
+    mf = min([getattr(f, 'min_feature', 1e9) for f in fields])
+    if mf < 2.0 * h:      # say it rather than silently under-resolving it: a 1.2 mm vane at a 6 mm cell is a slab, not a vane
+        print('[fuse] section thickness %.2f mm under a %.2f mm cell - UNDER-RESOLVED: this cell cannot resolve it, so the surface and any crease or fold count from it are the cell\'s, not the shape\'s' % (mf * 1e3, h * 1e3))
     r = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)
     V, F = np.asarray(r[0], float), np.asarray(r[1], int)
     if pinch:

@@ -112,3 +112,33 @@ cell at the 6 mm cell), blended over [band, 2 band] so the two paths meet contin
 - Known limit carried forward, NOT fixed by v3: the round cap's rim corner (dome meeting the section) is a blend rather
   than a distance, up to 13 mm wrong within 3 mm of the cap surface at w/h 4. That is a CAP CONSTRUCTION defect, not a
   metric one, and v2 was wrong there too. Next item measures it.
+
+## 15:34 - the rim band is 0.2 mm, not 6 mm; the cap is sized from the outline and built as the sweep's own limit
+TWO CHANGES, both measured against v2 as the reference surface.
+1. SWEEP_RIM_BAND 6 mm -> 0.2 mm, and capped per sample at half the section's thin dimension. Method: build the same
+   section with v1, v2 and v3 at several bands, compare the MESH VERTICES (nearest-neighbour) and time the build.
+   Boxy section (w/h 4, n 5, cell 1.5 mm): v2 18.66 s; v1 1.87 s but the surface sits up to 0.95 mm off v2; v3 at a 6 mm
+   band 13.02 s (nearly v2: at a 1.5 mm cell a 6 mm band covers most of the volume), at 1 mm 3.83 s, at 0.5 mm 2.87 s, at
+   0.2 mm 2.12 s with median 0.005 / p95 0.021 / max 0.046 mm off v2, at 0.05 mm 1.94 s. So 0.2 mm is 6x cheaper than 6 mm
+   and moves the surface 0.046 mm where v1 moves it 0.95 mm. Rim error inside the band (w/h 1 to 5 x n 2 to 5): median
+   0.007 to 0.017 mm, max 0.01 to 0.11 mm - better than the 6 mm band's max because the band edge no longer samples the
+   corner blow-up.
+   COST VS FEATURE THICKNESS at a fixed cell, w/h 5, v3/v1: at a 1.5 mm cell, thickness 1.2 / 3 / 6 / 12 / 25 mm gives
+   1.10 / 2.72 / 1.94 / 1.34 / 1.19. The per-sample cap is what keeps the 1.2 mm vane at v1's cost instead of v2's.
+2. THE CAP. Three faces of one defect: the cap was sized from min(w, h) (a unit-space quantity), it was a separate
+   ellipsoid dome rather than the limit of the sweep, and the box did not cover the cap's axial reach. Now:
+   - the cap's radius is the OUTLINE's own thin half-extent (min(|x|max*w, |y|max*h)), so a caller that carries its metric
+     in the outline (w = h = 1.0, a0 = 0.194 m) gets a 0.194 m cap, not a 1 m one. For a superellipse this is min(w, h)
+     exactly, so nothing that already worked moves.
+   - the box margin now includes the cap's depth.
+   - the cap IS the sweep's section shrinking to the closing point: at e > 0 the section is evaluated with its outline
+     scaled by s = sqrt(1 - (e/ca)^2), which is the sweep's own geometry continued, so it meets the body tangentially by
+     construction (s' = 0 at the rim) and carries the section's own corner instead of a circle's.
+   MEASURED, the caller's case (w = h = 1.0, outline radius 0.194 m, cap round): before, 712 boundary edges and the mesh
+   stopped at x 0.211 of the 0.588 the cap reaches, i.e. the box cut it; after, 0 boundary edges and 0.585. Flat caps
+   unchanged. Freeform scene still closes (0 boundary edges, 1 component, self-intersection PASS).
+   `scripts/regress_sweep.py check` now reports 8 arrays changed, max|diff| 0.056: that is this cap construction, which is
+   a deliberate change of the cap's geometry, not drift. SWEEP_CAP=0 restores the old dome for an A/B.
+   STILL TO MEASURE: the cap's rim-corner error and the tangent jump at the rim against a brute-force reference to the
+   scaled-outline surface, old dome vs new. Until that lands the new cap is the default on the strength of the closing
+   test and the freeform, not yet on an accuracy number.
