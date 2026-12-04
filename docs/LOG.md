@@ -321,3 +321,6 @@ drape(rest_scale=): pattern ease per vertex. mesh_strain(rest_scale=), subdivide
 
 ## 05:06 gesture: pose_warp (core15), spec 'pose'
 One global warp of the assembled figure by height-only curves: dx, dy, twist, roll (head tilt, hip/rib counter tilt, weight shift). Data scene key 'pose' (NOPOSE=1 off). _cmp_pose1.png top before, bottom after.
+
+## 05:09 look track (core16): toon_render, paint_rings
+splat_buffers + toon_render: flat colour, N hard light bands (band_edges, shadow_tints), outline from depth jumps, normal jumps and part changes, separate silhouette/inner widths. paint_rings: colour by angle ring around an axis (eye, target, flower), per side by `split`. Scene data: COLORS, COLOR_RULES in scenes/naruto_data.py. Run: TOON=1 UP=2 SS=3 SPS=1.5 python3 scripts/mesh_scene.py scenes/naruto_data.py /downloads/_t front,... UP=3 runs out of memory.

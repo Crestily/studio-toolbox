@@ -31,13 +31,15 @@ for o in sc.objs:
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     meshes[o.name] = (v, f)
 RECIPE = getattr(m, 'DISPLACE', {})
-V = []; Nn = []; SPC = []; t = time.time()
+V = []; Nn = []; SPC = []; COL = []; GRP = []; t = time.time()
+_C = getattr(m, 'COLORS', {}); _DC = getattr(m, 'DEFAULT_COLOR', (0.7, 0.7, 0.7))
 from core13 import build_strands
 for host, sp_ in getattr(m, 'STRANDS', {}).items():
     sv, sf = meshes[sp_['surface']]
     fs = [O[k].sdf for k in sp_['keep_out']]
     ko = (lambda P, fs=fs: np.min(np.stack([f(P) for f in fs], 0), 0)) if fs else None
     sv2, sn2 = build_strands(sv, sf, sp_['style'], keep_out=ko, seed=3)
+    COL.append(np.tile(_C.get(host, _DC), (len(sv2), 1))); GRP.append(np.full(len(sv2), len(GRP) + 100))
     V.append(sv2); Nn.append(sn2); SPC.append(np.full(len(sv2), float(sp_.get('spacing', 0.0016)))); print('strands', len(sv2), 'points', flush=True)
 for name, (v, f) in meshes.items():
     n = mesh_normals(v, f)
@@ -50,10 +52,23 @@ for name, (v, f) in meshes.items():
     if name in ('jacket', 'pants'):
         v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
         print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))
+    COL.append(np.tile(_C.get(name, _DC), (len(v), 1))); GRP.append(np.full(len(v), len(GRP)))
     V.append(v); Nn.append(n); SPC.append(np.full(len(v), getattr(m, 'SPACING', {}).get(name, 0.0045)))
-V = np.concatenate(V); Nn = np.concatenate(Nn); SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
+COL = np.concatenate(COL); GRP = np.concatenate(GRP); V = np.concatenate(V); Nn = np.concatenate(Nn)
+_names = list(meshes.keys())
+for _r in getattr(m, 'COLOR_RULES', []):
+    from core16 import paint_rings
+    gi = len(getattr(m, 'STRANDS', {})) + _names.index(_r['object'])
+    COL = paint_rings(V, COL, GRP == gi, _r['axis'], _r['rings'], _r.get('split'), _r.get('spot'))
+SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights
     SS = int(os.environ.get('SS', 2)); SP = float(os.environ.get('SP', 0.0045))
+    if os.environ.get('TOON'):
+        from core16 import toon_render
+        from PIL import Image
+        kw = {k: eval(os.environ[k.upper()]) for k in ('band_edges', 'outline', 'depth_jump', 'normal_jump') if os.environ.get(k.upper())}
+        img = toon_render(V, Nn, COL, GRP, m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), (0.5, -0.45, 0.8), spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
+        Image.fromarray((img * 255).astype('uint8')).save('%s_%s.png' % (prefix, view)); print(view, 'toon', flush=True); continue
     develop(mesh_render(V, Nn, m.VIEWS[view], 280, 520, l, spacing=SPC, ss=SS), '%s_%s.png' % (prefix, view))
     print(view, 'draw %.1f s' % (time.time() - t), flush=True)

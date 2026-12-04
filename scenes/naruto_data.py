@@ -130,3 +130,14 @@ if os.environ.get('LIMBS'):          # fingers from the tube controls instead of
 SPACING = {'eyes': 0.0009, 'lids': 0.0009} if os.environ.get('FINE') else {}
 VIEWS['handclose'] = dict(pos=(0.80, 0.60, 0.80), target=(0.11, 0.21, 0.74), fov=14)
 VIEWS['handcloseform'] = VIEWS['handclose']
+
+# colours per object (render data, linear-ish 0..1); anything not listed uses DEFAULT_COLOR
+COLORS = {'body': (0.96, 0.78, 0.62), 'head': (0.98, 0.80, 0.64), 'hands': (0.96, 0.78, 0.62), 'hair_mass': (1.0, 0.85, 0.18),
+          'band': (0.12, 0.22, 0.55), 'plate': (0.72, 0.75, 0.82), 'eyes': (0.12, 0.35, 0.85), 'lids': (0.96, 0.76, 0.6),
+          'jacket': (0.98, 0.52, 0.10), 'pants': (0.98, 0.52, 0.10), 'sandals': (0.12, 0.18, 0.45)}
+DEFAULT_COLOR = (0.7, 0.7, 0.7)
+
+# paint rules: rings around an axis, per eye (split by the sign of y). Angles in radians.
+COLOR_RULES = [dict(object='eyes', axis=(1, 0, 0), split=1,
+                    rings=[(0.20, (0.03, 0.03, 0.08)), (0.55, (0.15, 0.45, 0.95)), (0.72, (0.05, 0.12, 0.4)), (9, (1.0, 1.0, 1.0))],
+                    spot=(0.2, 0.09, (1, 1, 1)))]
