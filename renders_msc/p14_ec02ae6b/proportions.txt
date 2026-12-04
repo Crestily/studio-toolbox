@@ -1,0 +1,28 @@
+crown-chin 218.6 mm
+  z=   -90 mm  width 102.7 mm (0.68 of head width)
+  z=  -100 mm  width  98.7 mm (0.65 of head width)
+  z=  -110 mm  width  98.0 mm (0.64 of head width)
+  z=  -120 mm  width  98.0 mm (0.64 of head width)
+  z=  -130 mm  width  98.0 mm (0.64 of head width)
+  z=  -140 mm  width  98.0 mm (0.64 of head width)
+  z=  -150 mm  width  98.0 mm (0.64 of head width)
+  z=  -160 mm  width  98.0 mm (0.64 of head width)
+  z=  -170 mm  width  98.0 mm (0.64 of head width)
+  z=  -180 mm  width 113.1 mm (0.74 of head width)
+  z=  -190 mm  width 145.6 mm (0.96 of head width)
+  z=  -200 mm  width 187.2 mm (1.23 of head width)
+  z=  -210 mm  width 230.4 mm (1.52 of head width)
+  z=  -220 mm  width 269.6 mm (1.77 of head width)
+  z=  -230 mm  width 301.5 mm (1.98 of head width)
+  z=  -240 mm  width 322.8 mm (2.12 of head width)
+  z=  -250 mm  width 330.0 mm (2.17 of head width)
+  z=  -260 mm  width 330.0 mm (2.17 of head width)
+  z=  -270 mm  width 330.0 mm (2.17 of head width)
+  z=  -280 mm  width 330.0 mm (2.17 of head width)
+  z=  -290 mm  width 308.8 mm (2.03 of head width)
+  z=  -300 mm  width 240.5 mm (1.58 of head width)
+head breadth (max width)       152.0 vs 154.3 mm
+bizygomatic (face, y<-3cm)     142.3 vs 142.6 mm
+head length (brow to back)     200.9 vs 199.5 mm
+menton-sellion                 120.6 vs 122.6 mm
+bizygomatic / head breadth      0.936 vs 0.924

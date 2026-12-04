@@ -7,6 +7,8 @@ from mass1 import ellipsoid as E
 
 BROW_Z, NOSE_BASE_Z = 0.032, -0.040
 EYE_R = 0.0125
+NECK_Z = -0.095 - 0.079 + 0.0   # shoulder line: visible neck 0.079 m below the chin (chin z about -0.095)
+SHOULDER_HW = 0.165
 ASYM = float(os.environ.get('MSC_ASYM', '1.5'))      # millimetres: independent small offsets of eye line, nose bridge, mouth, ear height
 
 def asym(a=None):
@@ -30,12 +32,12 @@ def _head(h, ears=True):
     J = []
     add = lambda f, r: J.append((f, r))
     # one head mass: the cranium narrows toward the face by its own falloff (taper), so there is no shelf where a wide sphere meets a narrow face
-    add(E((0, 0.015, 0.045), (0.081, 0.101, 0.083), power=2.15, taper=(1, 0, 0.34)), 0)
+    add(E((0, 0.010, 0.045), (0.0715, 0.092, 0.078), power=2.15, taper=(1, 0, 0.34)), 0)
     add(E((0, -0.038, -0.028), (0.044, 0.046, 0.044), (0, -10, 0)), 0.030)                 # maxilla / midface
-    add(E((0, -0.036, -0.060), (0.043, 0.050, 0.035), (0, -16, 0), power=2.6), 0.026)      # mandible body, chin is its front
-    for f in sym(lambda s: E((s * 0.040, -0.004, -0.050), (0.014, 0.034, 0.022), (s * 10, -8, s * 10))): add(f, 0.020)   # jaw angles
+    add(E((0, -0.036, -0.066), (0.043, 0.050, 0.041), (0, -16, 0), power=2.6), 0.026)      # mandible body, chin is its front
+    for f in sym(lambda s: E((s * 0.040, -0.004, -0.056), (0.014, 0.034, 0.022), (s * 10, -8, s * 10))): add(f, 0.020)   # jaw angles
     add(E((0, -0.066, 0.030), (0.058, 0.022, 0.013)), 0.022)                               # brow ridge
-    for f in sym(lambda s: E((s * 0.042, -0.048, -0.008), (0.016, 0.020, 0.012), (-s * 30, 0, 0))): add(f, 0.020)       # zygomatics
+    for f in sym(lambda s: E((s * 0.0475, -0.048, -0.008), (0.022, 0.028, 0.018), (-s * 30, 0, 0))): add(f, 0.032)       # zygomatics (broad, blended)
     nx = o['nose_x']
     add(E((nx, -0.086, 0.008), (0.0075, 0.016, 0.022), (-12, 0, 0)), 0.014)                # upper bridge (narrow)
     add(E((nx, -0.094, -0.012), (0.010, 0.016, 0.020), (-14, 0, 0)), 0.012)                # lower bridge (wider)
@@ -47,7 +49,14 @@ def _head(h, ears=True):
     add(E((mx, -0.082, -0.0630), (0.018, 0.0100, 0.0068), (0, mr, 0)), 0.006)              # lower lip
     for f in sym(lambda s: E((eye_center(s)[0], -0.077, 0.0275 + o['eye_z'][s]), (0.0170, 0.0105, 0.0075))): add(f, 0.007)   # upper lid
     for f in sym(lambda s: E((eye_center(s)[0], -0.077, 0.0110 + o['eye_z'][s]), (0.0155, 0.0100, 0.0065))): add(f, 0.007)  # lower lid
-    add(E((0, 0.026, -0.150), (0.049, 0.050, 0.100)), 0.030)                               # neck
+    # neck into shoulders: one swept section. Neck 0.079 m visible below the chin (0.35 head height), then a quick flare to 2x head width over 1/3 head height
+    ss = lambda t: t * t * (3 - 2 * t)
+    zn, zf = NECK_Z, NECK_Z - 0.076; zb = zf - 0.060
+    zz = np.concatenate([[0.0, zn], zn - 0.076 * np.linspace(0, 1, 9)[1:], [zf - 0.035, zb + 0.015, zb]])
+    t = np.clip((zn - zz) / 0.076, 0, 1); sh = ss(t) ** 0.8
+    hw = 0.049 + (SHOULDER_HW - 0.049) * sh; hd = 0.050 + 0.024 * sh; yc = 0.026 + 0.006 * sh
+    hw[-2:] *= (0.8, 0.45); hd[-2:] *= (0.9, 0.6)
+    add(mass1.column(zz, hw, hd, yc), 0.030)                                              # neck + shoulders
     carve = []; post = []
     carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0195 + o['eye_z'][s]), (0.0135, 0.013, 0.0046), (0, 0, s * 6)), 0.003))   # eye slot
     carve += sym(lambda s: (E((nx + s * 0.0085, -0.1085, -0.0345), (0.0045, 0.0065, 0.004)), 0.002))     # nostrils
@@ -57,18 +66,18 @@ def _head(h, ears=True):
     if ears:
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
         for s in (1, -1):
-            ez = -0.002 + o['ear_z'][s]; ex = s * 0.0715; yw = (0, 0, s * 12)
+            ez = -0.002 + o['ear_z'][s]; ex = s * 0.0690; yw = (0, 0, s * 12)
             add(E((ex, 0.010, ez + 0.004), (0.0100, 0.0140, 0.0260), yw), 0.006)                           # helix rim, upper part
             add(E((ex, 0.011, ez - 0.012), (0.0105, 0.0150, 0.0150), yw), 0.006)                           # rim thickens going down
-            add(E((s * 0.0700, 0.012, ez - 0.027), (0.0070, 0.0095, 0.0105)), 0.006)                       # lobe
-            carve.append((E((s * 0.0805, 0.004, ez - 0.001), (0.0070, 0.0090, 0.0200), yw), 0.0025))       # concha: front half, deeper
-            carve.append((E((s * 0.0795, 0.014, ez + 0.000), (0.0055, 0.0075, 0.0170), yw), 0.0025))       # concha: rear half, shallower
-            carve.append((E((s * 0.0825, 0.0005, ez - 0.004), (0.0040, 0.0040, 0.0045)), 0.0015))          # ear canal recess
+            add(E((s * 0.0680, 0.012, ez - 0.027), (0.0070, 0.0095, 0.0105)), 0.006)                       # lobe
+            carve.append((E((s * 0.0780, 0.004, ez - 0.001), (0.0070, 0.0090, 0.0200), yw), 0.0025))       # concha: front half, deeper
+            carve.append((E((s * 0.0770, 0.014, ez + 0.000), (0.0055, 0.0075, 0.0170), yw), 0.0025))       # concha: rear half, shallower
+            carve.append((E((s * 0.0800, 0.0005, ez - 0.004), (0.0040, 0.0040, 0.0045)), 0.0015))          # ear canal recess
             # antihelix: Y ridge inside the bowl (added after the carve)
-            post.append((E((s * 0.0735, 0.0155, ez - 0.0075), (0.0032, 0.0032, 0.0105), (-s * 6, 0, 0)), 0.003))     # stem
-            post.append((E((s * 0.0735, 0.0100, ez + 0.0115), (0.0030, 0.0030, 0.0075), (35, 0, 0)), 0.003))        # superior crus (to front-up)
-            post.append((E((s * 0.0735, 0.0185, ez + 0.0125), (0.0030, 0.0030, 0.0070), (-25, 0, 0)), 0.003))       # inferior crus (to rear-up)
-            post.append((E((s * 0.0750, -0.0030, ez - 0.0040), (0.0034, 0.0042, 0.0058)), 0.0025))          # tragus
+            post.append((E((s * 0.0710, 0.0155, ez - 0.0075), (0.0032, 0.0032, 0.0105), (-s * 6, 0, 0)), 0.003))     # stem
+            post.append((E((s * 0.0710, 0.0100, ez + 0.0115), (0.0030, 0.0030, 0.0075), (35, 0, 0)), 0.003))        # superior crus (to front-up)
+            post.append((E((s * 0.0710, 0.0185, ez + 0.0125), (0.0030, 0.0030, 0.0070), (-25, 0, 0)), 0.003))       # inferior crus (to rear-up)
+            post.append((E((s * 0.0725, -0.0030, ez - 0.0040), (0.0034, 0.0042, 0.0058)), 0.0025))          # tragus
     V, F = mass1.fillet_fuse([f for f, _ in J], [r for _, r in J], h=h, carve=carve, post=post)
     import multiscale1; return multiscale1.weld_short(V, F, 0.15 * h)
 

@@ -80,3 +80,8 @@ Junction table (p95 |signed dihedral|, degrees, h=0.003, hard min / smooth min /
 ## pass 13
 - Lumpy cheeks and chin: macro+meso renders clean, adding the micro layer produced the lumps (relief1 ridged at 2.5 mm feature over the whole lower face). Skin there is the smoothest on the head, so the micro mask (PORE_AREA) is now nose and the crease beside it only. A placement fault, not an amplitude one: the amplitude (0.35 mm) did not change.
 - Ortho views reframed to a 0.36 m field.
+
+## pass 14
+- Proportions held to ANSUR II male means (scripts/proportions.py prints them on the section plot): head breadth 152.0 vs 154.3 mm, bizygomatic 142.3 vs 142.6, head length brow-to-back 200.9 vs 199.5, menton-sellion 120.6 vs 122.6, bizygomatic/head breadth 0.936 vs 0.924. Before: cranium 172 wide, cheeks 120 (ratio 0.70), face 109 mm tall. Cranium narrowed 0.081 to 0.0715 half-width, zygomatics moved out and enlarged and blended with a 32 mm fillet, mandible lengthened. The lengthened face and wide cheeks fixed the 'small face on a big sphere' read.
+- Neck and shoulders are one swept section (core/mass1.column: half-width, half-depth, centre-depth tables over z), not a base mass: neck 98 mm wide for 79 mm visible below the chin (0.35 of head height), then a flare to 330 mm (2.2x head width) over 76 mm (1/3 head height). Spine is straight and vertical; it cannot carry a clavicle or a sloped trapezius. Width by z is in the report (proportions.txt).
+- Eyes still sit proud (not yet done). Ortho field (0.36 m) crops the shoulders.

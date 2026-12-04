@@ -47,3 +47,20 @@ def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4, post=None):
     V, F = np.asarray(r[0], float), np.asarray(r[1], int)
     V, F, _ = C.fix_pinch(V, F, field=d)
     return V, F
+
+
+def column(zs, hw, hd, yc, xc=None):
+    """A swept elliptical section along a straight vertical spine: half-width hw(z), half-depth hd(z), centre depth yc(z), given as tables over z
+    (linearly interpolated, so put the shape in the table). Closed by a flat cut at min(zs) and max(zs). Returns a field with bmin/bmax.
+    This is the neck-into-shoulders tool: shoulders are the section changing quickly, not a mass added at the base."""
+    zs = np.asarray(zs, float); o = np.argsort(zs); zs = zs[o]; hw = np.asarray(hw, float)[o]; hd = np.asarray(hd, float)[o]; yc = np.asarray(yc, float)[o]
+    def f(P):
+        P = np.asarray(P); z = P[:, 2]
+        w = np.interp(z, zs, hw); d = np.interp(z, zs, hd); y = np.interp(z, zs, yc)
+        p = np.stack([P[:, 0] / w, (P[:, 1] - y) / d], 1); q = np.stack([P[:, 0] / w ** 2, (P[:, 1] - y) / d ** 2], 1)
+        k0 = np.linalg.norm(p, axis=1); k1 = np.maximum(np.linalg.norm(q, axis=1), 1e-12)
+        r = np.where(k0 > 1e-9, k0 * (k0 - 1.0) / k1, -np.minimum(w, d))                 # iq distance bound in the section plane
+        return np.maximum(r, np.maximum(zs[0] - z, z - zs[-1]))
+    wmax = hw.max(); dmax = hd.max()
+    f.bmin = np.array([-wmax, (yc - hd).min(), zs[0]]) - 1e-3; f.bmax = np.array([wmax, (yc + hd).max(), zs[-1]]) + 1e-3
+    return f
