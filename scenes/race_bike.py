@@ -51,15 +51,15 @@ FRAME = merge(top, down, seat, post, head, bbshell, seat_cluster, *chainstays, *
 CROWN = HT_BOT - 0.014 * HDIR
 fork_blades = []
 for s in (1, -1):
-    ctrl = [CROWN + V(0, s * 0.047, 0.0), CROWN + V(0.0465, s * 0.048, -0.150), CROWN + V(0.105, s * 0.049, -0.262), FRONT + V(0, s * 0.050, 0.0)]
-    fork_blades.append(tube(ctrl, curve1d([(0, 0.0115), (1, 0.0070)]), curve1d([(0, 0.0200), (0.5, 0.0150), (1, 0.0105)]), 2.8))
+    ctrl = [CROWN + V(0, s * 0.047, 0.0), CROWN + V(0.0465, s * 0.048, -0.150), CROWN + V(0.118, s * 0.049, -0.295), FRONT + V(0, s * 0.050, 0.0)]
+    fork_blades.append(tube(ctrl, curve1d([(0, 0.0120), (1, 0.0075)]), curve1d([(0, 0.0250), (0.5, 0.0200), (1, 0.0120)]), 3.0))
 fork_crown = sweep([CROWN + V(0, -0.052, 0), CROWN + V(0, 0, 0.003), CROWN + V(0, 0.052, 0)], (0.0160, 0.0170, 2.6), ds=STEP * 1.4, up=V(0, 0, 1))
 steer = lathe([(0, -0.045), (0.0125, -0.045), (0.0125, 0.0), (0, 0.0)], axis=HDIR, center=HT_TOP + 0.01 * HDIR, ds=STEP * 1.2)
 FORK = merge(fork_crown, *fork_blades)
 
 # ---------------- cockpit
 SPACER = HT_TOP + 0.034 * HDIR
-STEM_END = SPACER + V(0.108, 0, 0.012)
+STEM_END = SPACER + V(0.120, 0, 0.012)
 stem = sweep([SPACER, SPACER + V(0.050, 0, 0.004), STEM_END], lambda u: (0.0170 - 0.003 * u, 0.0165 - 0.002 * u, 2.8), ds=STEP * 1.3)
 stem_cap = lathe([(0, 0), (0.0180, 0), (0.0180, 0.034), (0.0145, 0.034), (0, 0.034)], axis=HDIR, center=HT_TOP, ds=STEP * 1.2)
 clamp = lathe([(0, -0.037), (0.0225, -0.037), (0.0225, 0.037), (0, 0.037)], axis=SIDE, center=STEM_END, ds=STEP * 1.2)
@@ -85,7 +85,7 @@ HOODS = merge(*hoods); LEVERS = merge(*levers)
 
 # ---------------- saddle and rails
 SP = post_top
-sx0 = SP[0] - 0.150; sx1 = SP[0] + 0.125
+sx0 = SP[0] - 0.150; sx1 = SP[0] + 0.118
 sad_path = [V(sx0, 0, SP[2] + 0.024), V(lerp(0.33, sx0, sx1), 0, SP[2] + 0.018), V(lerp(0.66, sx0, sx1), 0, SP[2] + 0.014), V(sx1, 0, SP[2] + 0.020)]
 def sad_w(u):
     base = 0.0145 + 0.0545 * np.clip(1 - u, 0, 1) ** 1.5
@@ -100,7 +100,7 @@ SEATCLAMP = lathe([(0, -0.012), (0.011, -0.012), (0.011, 0.012), (0, 0.012)], ax
 
 # ---------------- wheels
 def wheel_parts(C, rim_inner, side_spokes=14):
-    tire = lathe([(0.3245 + 0.0135 * np.cos(a), 0.0140 * np.sin(a)) for a in np.linspace(0, 2 * PI, 40, endpoint=False)], axis=SIDE, center=C, ds=STEP)
+    tire = lathe([(0.3245 + 0.0135 * np.cos(a), 0.0118 * np.sin(a)) for a in np.linspace(0, 2 * PI, 40, endpoint=False)], axis=SIDE, center=C, ds=STEP)
     rim = lathe([(0.309, -0.0105), (0.309, 0.0105), (0.2995, 0.0135), (0.285, 0.0140), (0.272, 0.0125), (rim_inner, 0.0090), (rim_inner, -0.0090), (0.272, -0.0125), (0.285, -0.0140), (0.2995, -0.0135)], axis=SIDE, center=C, ds=STEP)
     hub = lathe([(0, -0.050), (0.0075, -0.050), (0.0075, -0.040), (0.0150, -0.036), (0.0150, -0.032), (0.0290, -0.031), (0.0290, -0.028), (0.0130, -0.026), (0.0130, 0.026), (0.0290, 0.028),
                  (0.0290, 0.031), (0.0150, 0.032), (0.0150, 0.036), (0.0075, 0.040), (0.0075, 0.050), (0, 0.050)], axis=SIDE, center=C, ds=STEP)
@@ -207,7 +207,7 @@ for s in (1, -1):
             if k == 0:
                 path += [CROWN + V(0.010, 0.0, 0.004), FRONT + V(0.010, -0.050, 0.140), end]
             else:
-                path += [V(0.20, 0.0, 0.640), BB + V(0.0, 0.0, 0.140), V(-0.20, -0.045, 0.300), end]
+                path += [V(0.215, -0.022, 0.505), BB + V(0.0, -0.034, 0.235), V(-0.20, -0.052, 0.255), end]
             hoses.append(sweep(path, (0.0030, 0.0030, 2.0), ds=0.0012, up=V(0, 0, 1)))
 HOSES = merge(*hoses)
 AXLES = merge(*[rods([C + V(0, -0.062, 0)], [C + V(0, 0.066, 0)], 0.0050, 0.0050, ds=0.002, sides=10) for C in (FRONT, REAR)],
@@ -228,7 +228,7 @@ scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 CARBON = (0.34, 0.34, 0.36); ALU = (0.62, 0.63, 0.66); STEEL = (0.50, 0.51, 0.54)
 COLORS = {'frame': CARBON, 'fork': CARBON, 'stem': (0.31, 0.31, 0.32), 'bar': (0.31, 0.31, 0.32), 'tape': (0.27, 0.27, 0.28), 'hoods': (0.29, 0.29, 0.29), 'levers': (0.32, 0.32, 0.33),
-          'saddle': (0.29, 0.29, 0.29), 'seatclamp': (0.37, 0.37, 0.37), 'tires': (0.28, 0.28, 0.28), 'rims': (0.32, 0.32, 0.32), 'hubs': (0.36, 0.36, 0.37), 'spokes': (0.39, 0.39, 0.41),
+          'saddle': (0.29, 0.29, 0.29), 'seatclamp': (0.37, 0.37, 0.37), 'tires': (0.28, 0.28, 0.28), 'rims': (0.46, 0.46, 0.47), 'hubs': (0.36, 0.36, 0.37), 'spokes': (0.39, 0.39, 0.41),
           'rotors': ALU, 'calipers': (0.33, 0.33, 0.34), 'chainrings': (0.33, 0.33, 0.34), 'cassette': STEEL, 'cranks': (0.30, 0.30, 0.31), 'pedals': (0.32, 0.32, 0.33),
           'chain': STEEL, 'rearder': (0.35, 0.35, 0.35), 'frontder': (0.50, 0.50, 0.53), 'hoses': (0.12, 0.12, 0.13), 'axles': (0.55, 0.55, 0.58), 'fillets': CARBON}
 if os.environ.get('DARK'):
