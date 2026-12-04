@@ -1193,3 +1193,20 @@ Target: the oak rebuilt as roughly 15 lines of scene that call those five tools.
 git clone https://github.com/Crestily/studio-toolbox.git /downloads (branch main).
 Push token for this repository is at ~/.vault/github-pat-studio-toolbox-push-72ac17/password; push with
 https://x-access-token:<token>@github.com/Crestily/studio-toolbox.git HEAD:main and never print it.
+
+## core27: the grower, first of the high-level tools
+`core27.grow` builds a branching skeleton by growing it inside a stated boundary instead of listing
+members by hand. Boundary is a smooth superellipsoid dict (centre, radii, power, wobble, seed) or any
+callable; growth stops where a step would move further out while already outside, so a stem may start at
+the ground and rise into a boundary that only describes the space above it. Rules are numbers: fork
+angle, forks per fork, length share per generation, curvature, gravity, light seeking toward open space,
+openness, wobble, jitter, turn. Girth: base radius, radius share, and a girth law (parent radius follows
+the sum of its children, power 2 = area law). Output is the same segment list the rest of the toolbox
+eats, so a grown skeleton goes straight into segments_field, points_on_segments and the instancing tools.
+
+Checked: 63 members in 0.02 s over 6 generations (1, 2, 4, 8, 16, 32), every member end inside the
+boundary (max q 1.000), base radius 0.34 tapering to a 0.024 tip, and 11.5k leaf points off it at 600
+points/m. Also `girth_profile` and `member_count` for checking a girth law without rendering.
+
+Next: rebuild the oak as a boundary plus rules (this is what should fix the lopsided crown), then the
+relief tool with automatic per-member resolution, the volume fill, the lighting rig and the framing.
