@@ -318,3 +318,6 @@ core12 mesh_pass (planes, sil, squint) + scripts/check_pass.py. core15 limb_sect
 
 ## 05:04 pattern ease + strain on cloth (no gain), facets (core15 facet_cut)
 drape(rest_scale=): pattern ease per vertex. mesh_strain(rest_scale=), subdivide_attr, mesh_scene STRAINW=1 applies strain_wrinkles on draped cloth. Result on the static pose: ease 6% balloons the jacket and gives gravel; ease 2% gives almost no gate (jacket 2%, pants 0%) and pants lose knee gathers. No gain. Strain needs a real flexion (a bent rest vs posed), parked. Facets: facet_cut(field, center, dirs, depths, k) shaves a field with N soft planes, op `facets` in the data scene, 15 planes on the skull before the sculpt (NOFACET=1 turns it off). Visible: cheek, temple, jaw, crown planes. _cmp_head1.png top before, bottom after.
+
+## 05:06 gesture: pose_warp (core15), spec 'pose'
+One global warp of the assembled figure by height-only curves: dx, dy, twist, roll (head tilt, hip/rib counter tilt, weight shift). Data scene key 'pose' (NOPOSE=1 off). _cmp_pose1.png top before, bottom after.

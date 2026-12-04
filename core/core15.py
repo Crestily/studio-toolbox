@@ -53,3 +53,29 @@ def facet_cut(field, center, dirs, depths, k=0.006, reach=0.25):
             out = out * (1 - h) + g * h + k * h * (1 - h)   # polynomial smooth max
         return out
     return f
+
+
+def pose_warp(field, knots):
+    """Gesture: one smooth deformation of a whole assembled figure. `knots` maps a height z to an offset set:
+    {'z': [..], 'dx': [..], 'dy': [..], 'twist': [deg..], 'roll': [deg..]} (any key optional, linear-interpolated, smoothed).
+    Points are shifted sideways, turned about the vertical axis (twist) and tilted about the front axis (roll) by amounts that
+    depend on height only, so a spine curve, a pelvis/ribcage counter-tilt, a weight shift or a head tilt are all a few numbers.
+    Keep z=0 values at 0 to keep the feet planted. Applied by evaluating the field at the inverse-warped point."""
+    z = np.asarray(knots['z'], float)
+    def curve(key):
+        v = np.asarray(knots.get(key, np.zeros(len(z))), float)
+        return lambda h: np.interp(h, z, v)
+    dx, dy, tw, rl = curve('dx'), curve('dy'), curve('twist'), curve('roll')
+    cz = knots.get('roll_center', 1.45)
+    def f(P):
+        Q = np.array(P, float)
+        h = Q[:, 2]
+        Q[:, 0] -= dx(h); Q[:, 1] -= dy(h)
+        a = np.radians(-tw(h)); c, s = np.cos(a), np.sin(a)
+        x, y = Q[:, 0] * c - Q[:, 1] * s, Q[:, 0] * s + Q[:, 1] * c
+        Q[:, 0], Q[:, 1] = x, y
+        b = np.radians(-rl(h)); c, s = np.cos(b), np.sin(b)
+        y, zz = Q[:, 1], Q[:, 2] - cz
+        Q[:, 1], Q[:, 2] = y * c - zz * s, y * s + zz * c + cz
+        return field(Q)
+    return f

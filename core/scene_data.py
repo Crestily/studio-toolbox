@@ -139,5 +139,9 @@ class DataScene:
     def objects(self, material):
         out = []
         for o in self.spec['objects']:
-            out.append(Obj(o['name'], self.field(o['node']), material))
+            fld = self.field(o['node'])
+            if 'pose' in self.spec and o['name'] not in self.spec.get('pose_skip', []):
+                from core15 import pose_warp
+                fld = pose_warp(fld, self.spec['pose'])
+            out.append(Obj(o['name'], fld, material))
         return out

@@ -152,5 +152,9 @@ for sy in (1, -1):
 add('hands_limb', op='union', **{'in': hl}, bound=[[0, 0, 0.78], 0.32], margin=0.03)
 objs = [{'name': n, 'node': n} for n in ['body', 'hands', 'head', 'hair_mass', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']]
 for o in objs: nd[o['node']]['margin'] = 0.03
-json.dump({'nodes': nd, 'objects': objs}, open('rigs/naruto_scene.json', 'w'))
+POSE = None if os.environ.get('NOPOSE') else {'z': [0, 0.5, 0.95, 1.25, 1.45, 1.65], 'dx': [0, 0, 0.004, 0.0, -0.004, -0.006], 'dy': [0, 0.004, 0.02, 0.010, 0.004, 0.012],
+        'twist': [0, 0, 3.0, -2.0, -3.0, 4.0], 'roll': [0, 0, -2.0, 1.5, 2.0, 5.0], 'roll_center': 1.45}
+spec = {'nodes': nd, 'objects': objs}
+if POSE: spec['pose'] = POSE
+json.dump(spec, open('rigs/naruto_scene.json', 'w'))
 print(len(nd), 'nodes')
