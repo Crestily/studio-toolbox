@@ -958,13 +958,17 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         pb[v] = (P[:, 0].min(), P[:, 0].max(), P[:, 1].min(), P[:, 1].max())
     ext = max(max(p[1] - p[0], p[3] - p[2]) for p in pb.values())
     scale = 0.94 * cell / max(ext, 1e-12)
-    masks, imgs, ctr = {}, {}, {}
+    masks, imgs, ctr, graz = {}, {}, {}, {}
     for v, _ in VIEW_ORDER:
         x0, x1, y0, y1 = pb[v]
         ctr[v] = M.centre + 0.5 * (x0 + x1) * Rv[v][0] + 0.5 * (y0 + y1) * Rv[v][1]
         rr = rasterise(M.V, M.F, Rv[v], ctr[v], scale, cell, ss_)
         masks[v] = rr
         imgs[v] = shade(rr)
+        # GRAZING FRACTION: the share of VISIBLE area whose surface is within 15 deg of edge-on to this view. A picture
+        # with a large grazing share cannot be evidence about that surface, and the reader cannot tell that from the image.
+        _c = np.abs(rr['nrm'][..., 2])      # nrm is CAMERA-space and already turned toward the viewer, so the view axis is z
+        graz[v] = float((_c[rr['mask']] < np.sin(np.radians(15.0))).mean()) if rr['mask'].any() else 0.0
     # the footer is wrapped to the sheet's width: a single unwrapped line ran off the right edge and lost the cell range
     import textwrap
     _fw = max(40, int((3 * cell - 20) / 7.2))
@@ -988,6 +992,7 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         sheet.paste(cellim, (x, y))
         d.rectangle([x, y, x + cell - 1, y + cell - 1], outline=int(0.72 * 255))
         d.text((x + 8, y + 6), lab, fill=40, font=ft)
+        d.text((x + 8, y + 24), 'grazing %.0f%% of visible area (within 15 deg of edge-on)' % (100 * graz[v]), fill=60, font=_font(11))
     bar = 0.1 * ext
     d.text((8, 4), title or 'clay, orthographic, one scale, one light', fill=30, font=ft)
     cap = 'scale bar 10%% of largest extent = %.4g units' % bar
@@ -997,6 +1002,7 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
     d.line([(x1 - scale * bar, sheet_sb_y), (x1, sheet_sb_y)], fill=30, width=3)
     for i, line in enumerate(_flines):
         d.text((8, 2 * cell + 44 + 17 * i), line, fill=30, font=_font(14))
+    masks['grazing'] = graz
     return sheet, masks, scale
 
 
