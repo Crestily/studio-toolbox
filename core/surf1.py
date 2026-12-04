@@ -392,3 +392,49 @@ def ring_loft(centres, axes_a, axes_b, outlines, samples=1, caps='both'):
     2D outline (n,2) (stations, n, 2). Use when a caller already owns its frames; sweep() is the all-in-one."""
     rings = [centres[i] + outlines[i][:, 0:1] * axes_a[i] + outlines[i][:, 1:2] * axes_b[i] for i in range(len(centres))]
     return loft(rings, samples=samples, caps=caps)
+
+
+def ring_at(M, centre, tol):
+    """Resolve a mesh station by DISTANCE to its centreline point, never by a parameter window.
+
+    Three silent faults in one build, one class: a theta unwrap read 0.0751 m instead of 0.28 m because azimuths do
+    not advance by the parameter step after resampling; a z-binned pitch check cut a tube by 3 mm and invented a gap;
+    a +-0.004 rad window gave 0.8997..0.9011 at most stations and 0.85 at four, and a +-0.001 rad window gave a
+    uniform 0.8810 m (19 mm low). The correct 0.8996 m came from selecting each ring by distance to its centre.
+
+    Selection: d = |V - centre|; the ring is the shell of vertices within `tol` of the NEAREST distance d_min.
+    Returns (indices, exact, info). exact is False - and indices is EMPTY, never a nearest guess - when the shell is
+    empty, or when the next vertex outside it sits within tol of d_min (the ball holds vertices from two stations,
+    or from none). info carries the two distances that could not be separated, so the caller can print them.
+    A helper that returns something wrong on refusal is worse than one that returns nothing.
+    """
+    V = M[0] if isinstance(M, (tuple, list)) else np.asarray(M)
+    V = np.asarray(V, float)
+    d = np.linalg.norm(V - np.asarray(centre, float), axis=1)
+    if len(d) == 0:
+        print('ring_at: no vertices in the mesh'); return np.zeros(0, int), False, dict(d_ring=None, d_next=None, tol=tol)
+    order = np.argsort(d)
+    ds = d[order]
+    d0 = float(ds[0])
+    sel = order[ds <= d0 + tol]
+    if len(sel) == len(ds):
+        print('ring_at: REFUSED - every vertex is within tol %.6g of the nearest distance %.6f; nothing separates a '
+              'ring here' % (tol, d0))
+        return np.zeros(0, int), False, dict(d_ring=d0, d_next=None, tol=tol)
+    # the shell can still hold two stations whose radii differ by less than tol (two rings 4 mm apart around a
+    # 20 mm tube differ by 0.4 mm radially). A single station ring is PLANAR; a shell that spans a slab is two.
+    if len(sel) > 3:
+        P = V[sel] - V[sel].mean(0)
+        sv = np.linalg.svd(P, compute_uv=False)
+        if sv[2] > 0.05 * max(sv[0], 1e-12):
+            print('ring_at: REFUSED - the shell within tol %.6g of distance %.6f spans %.4g m along its thinnest '
+                  'axis (%.0f%% of the ring diameter): it holds vertices from more than one station. Two rings '
+                  'closer than the tolerance cannot be separated by distance.' % (tol, d0, sv[2], 100 * sv[2] / max(sv[0], 1e-12)))
+            return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol, thickness=float(sv[2]))
+    d_next = float(ds[len(sel)])
+    if d_next - d0 <= tol:
+        print('ring_at: REFUSED - cannot separate two candidate rings: distances %.6f and %.6f m are within tol '
+              '%.6f m (the stations are closer than the tolerance, or the path doubles back). Quoting either would '
+              'be a guess.' % (d0, d_next, tol))
+        return np.zeros(0, int), False, dict(d_ring=d0, d_next=d_next, tol=tol)
+    return np.sort(sel), True, dict(d_ring=d0, d_next=d_next, tol=tol)

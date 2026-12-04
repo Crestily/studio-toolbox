@@ -29,6 +29,14 @@ here computes anything expensive: these are divisions and comparisons on numbers
       from the same wrong coefficients - nothing else could see it. Message prints both measured extents
       against 1.000, what the declared w and h therefore actually produce, and the factor to fix.
 
+  nudge_off_grid(value_m, cell_m, name, frac=0.37)
+      Returns the value, nudged off an exact multiple of the cell by frac of a cell and SAYING SO on the output.
+      Exact coincidence between a declared number and the sampling is a degenerate configuration, not a special
+      case, and it has no answer: the chair's 12 mm wall at exactly 8.000 cells produced 2712 degenerate faces and
+      180-degree edges (8.571 cells was clean); the stair's plan section at z = 1.880 against a post cap at exactly
+      1.8800 produced 22 unstitchable segments (5 mm off gave six clean loops). The nudge is not a fudge - it moves
+      the query to a place that has an answer.
+
   coincident(name_a, name_b, gap_m, cell_m)
       WARNS when two solids' faces are within one cell of each other (gap_m is the signed separation;
       use solid_gap() on two AABBs if that is all the caller has). Coplanar faces at grid resolution
@@ -114,6 +122,20 @@ def outline_normalisation(name, outline, w_m, h_m, tol=0.05, n=65):
                'u' if i == 0 else 'v', half[i], factor if half[i] < 1 else 1.0 / max(half[i], 1e-12),
                'thin' if half[i] < 1 else 'thick', factor))
     return dict(u=float(half[0]), v=float(half[1]), factor=1.0)
+
+
+def nudge_off_grid(value_m, cell_m, name='value', frac=0.37, tol=1e-6):
+    """Move a declared query value off an exact multiple of the cell and say so. Returns the (possibly) nudged value."""
+    r = float(value_m) / float(cell_m)
+    k = round(r)
+    if abs(r - k) <= tol:
+        v2 = float(value_m) + frac * float(cell_m)
+        print('%s: NUDGED off a degenerate configuration - %g m is exactly %g cells at cell %g m; using %g m '
+              '(%.2f cells, %.3g m off). Exact coincidence with the sampling has no answer: measured 2712 '
+              'degenerate faces at a 12 mm wall on exactly 8.000 cells, and 22 unstitchable section segments at a '
+              'plane exactly on a cap z.' % (name, value_m, k, cell_m, v2, r + frac, frac * cell_m))
+        return v2
+    return float(value_m)
 
 
 def solid_gap(lo_a, hi_a, lo_b, hi_b):
