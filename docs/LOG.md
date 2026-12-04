@@ -1009,3 +1009,13 @@ branch lines instead of filling a volume, bark relief is barely visible, and the
 Tree now: 5 stem levels, 3 laterals each, depth 2, 9740 leaves. Reads as a tree with a spreading crown.
 Still wrong: the trunk is speckled (bark noise finer than the 26 mm extract cell), the crown top is flat,
 leaf density is uneven at the edges.
+
+## 2026-12-04 10:20  building geometry: curved members, terraces, colonnade
+Tower scene gained three objects, all from general tools and numbers only:
+  exo      eight members spiralling round the mass, each a `tube_path` through a computed path
+  terraces five cantilevered slabs by `array_along(P, 'z', count, period)`
+  entrance a colonnade by `array_along(P, 'y', ...)` plus a canopy slab
+First pass was wrong: terraces 19 m wide against a 13.5 m mass (wedding cake), members 0.55 m thick at a
+radius outside the facade (wires). Second pass: terraces 15.2 x 12.6 m every 24 m, members 0.95 m at a
+radius that follows the facade. Better, still not right: the members read as hoops, the terraces as rings
+without railings, and the colonnade is nearly hidden by the podium.
