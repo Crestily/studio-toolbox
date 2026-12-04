@@ -93,11 +93,12 @@ def segments_field(P, segs, blend=0.0, r_scale=1.0, cell=None):
     """The tubes along a skeleton as one field. `blend` smooths the joints, `r_scale` thickens or thins
     every member at once.
 
-    A skeleton can hold a thousand members, so this does not test every point against every member. It
-    buckets the points on a grid, gives each member the points inside its own box, and tests only those.
-    Points no member reaches get their distance from the skeleton's own bounding box, which is outside
-    everything and monotone, so the surface the extractor finds is unchanged. With `blend` and a small
-    skeleton the plain union is used, because a smooth union needs neighbours."""
+    A skeleton can hold a thousand members, so this never tests every point against every member. The
+    points are bucketed into cells once; each member then looks up only the cells its own box covers, so
+    the work is proportional to what is actually near each other. Points no member reaches take their
+    distance from the nearest member's midpoint, evaluated once per empty cell: that over-estimates by at
+    most half a member's length and is only used well outside the structure, so the extracted surface does
+    not move. `cell` sets the bucket size; by default it is the structure's own span over 48."""
     from core11 import taper_capsule
     P = np.asarray(P, float)
     if not segs:
@@ -105,7 +106,7 @@ def segments_field(P, segs, blend=0.0, r_scale=1.0, cell=None):
     A = np.array([np.asarray(s[0], float) for s in segs])
     B = np.array([np.asarray(s[1], float) for s in segs])
     R = np.array([max(float(s[2]), float(s[3])) for s in segs]) * float(r_scale)
-    if True:  # culling is not used yet: it needs a real segment index, not a per-point grid
+    if len(segs) <= 48:
         d = None
         for i in range(len(segs)):
             c = taper_capsule(P, A[i], B[i], segs[i][2] * r_scale, segs[i][3] * r_scale)
@@ -118,40 +119,48 @@ def segments_field(P, segs, blend=0.0, r_scale=1.0, cell=None):
         return d
     lo = np.minimum(A, B) - R[:, None]
     hi = np.maximum(A, B) + R[:, None]
-    span = float(np.max(hi - lo)) if len(segs) else 1.0
-    h = float(cell) if cell else max(span / 6.0, 1e-4)
-    keys = np.floor(P / h).astype(np.int64)
-    grid = {}
-    for i, k in enumerate(map(tuple, keys)):
-        grid.setdefault(k, []).append(i)
+    span = float(np.max(hi - lo))
+    h = float(cell) if cell else max(span / 48.0, 1e-4)
+
+    def key_of(x, y, z):
+        return (x + 100000) * np.int64(10000000000) + (y + 100000) * np.int64(100000) + (z + 100000)
+
+    pk = np.floor(P / h).astype(np.int64)
+    pkey = key_of(pk[:, 0], pk[:, 1], pk[:, 2])
+    order = np.argsort(pkey, kind='stable')
+    ks = pkey[order]
+    uniq, first = np.unique(ks, return_index=True)
+    last = np.r_[first[1:], len(ks)]
+    cellmap = {int(u): (int(f0), int(l0)) for u, f0, l0 in zip(uniq, first, last)}
+
     out = np.full(len(P), np.inf)
     k0 = np.floor(lo / h).astype(np.int64); k1 = np.floor(hi / h).astype(np.int64)
     for i in range(len(segs)):
-        idx = []
-        for x in range(k0[i, 0], k1[i, 0] + 1):
-            for y in range(k0[i, 1], k1[i, 1] + 1):
-                for z in range(k0[i, 2], k1[i, 2] + 1):
-                    v = grid.get((x, y, z))
-                    if v:
-                        idx.extend(v)
-        if not idx:
+        idxs = []
+        for x in range(int(k0[i, 0]), int(k1[i, 0]) + 1):
+            for y in range(int(k0[i, 1]), int(k1[i, 1]) + 1):
+                for z in range(int(k0[i, 2]), int(k1[i, 2]) + 1):
+                    sl = cellmap.get(int(key_of(x, y, z)))
+                    if sl:
+                        idxs.append(order[sl[0]:sl[1]])
+        if not idxs:
             continue
-        ii = np.asarray(idx, np.int64)
+        ii = np.concatenate(idxs)
         d = taper_capsule(P[ii], A[i], B[i], segs[i][2] * r_scale, segs[i][3] * r_scale)
         out[ii] = np.minimum(out[ii], d)
+
     miss = ~np.isfinite(out)
     if miss.any():
-        # Nothing near: the distance to the nearest member's midpoint. That over-estimates by at most half
-        # a member's length and is only ever used well outside the structure, so the extracted surface
-        # does not move.
         M = (A + B) * 0.5
-        Pm = P[miss]
-        best = np.full(len(Pm), np.inf)
-        for s0 in range(0, len(Pm), 40000):
-            ch = Pm[s0:s0 + 40000]
-            dd = ((ch[:, None, :] - M[None, :, :]) ** 2).sum(2)
-            best[s0:s0 + 40000] = np.sqrt(dd.min(1))
-        out[miss] = best + 1e-4
+        miss_cells = np.unique(np.floor(P[miss] / h).astype(np.int64), axis=0)
+        table = {}
+        for s0 in range(0, len(miss_cells), 256):
+            ch = miss_cells[s0:s0 + 256].astype(float) * h
+            dd = np.sqrt(((ch[:, None, None, :] - M[None, None, :, :]) ** 2).sum(3))
+            for i in range(len(ch)):
+                table[(int(miss_cells[s0 + i, 0]), int(miss_cells[s0 + i, 1]), int(miss_cells[s0 + i, 2]))] = float(dd[i].min())
+        mc = np.floor(P[miss] / h).astype(np.int64)
+        out[miss] = np.array([table[(int(x), int(y), int(z))] for x, y, z in mc]) + 1e-4
     return out
 
 

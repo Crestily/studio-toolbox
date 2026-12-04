@@ -1028,3 +1028,10 @@ Three objects added to the bicycle scene, general tools only:
 Real gain: the wheels read as spoked wheels with treaded tyres, and there is a drivetrain.
 Still wrong: the chain is a smooth tube, not links; the cranks read as a grey cross; the handlebar is too
 thin; the mudguards are barely there.
+
+## 2026-12-04 10:22  segment index for segments_field
+Members are bucketed, not points: the points are sorted into cells once, and each member looks up only
+the cells its own box covers. Empty cells get one midpoint lookup each, not one per point. Checked:
+a point on a member reads its own radius, a point far away reads a positive distance, and 300k points
+against a 907-member skeleton now take 8.3 s instead of minutes. Still not fast enough for a 12M-point
+extraction grid; the per-member Python loop is the next thing to vectorise.
