@@ -71,7 +71,7 @@ cr = FC.creases(Mc, 20.0, junction_mask=mask)
 ok('junction-masked sharpest concave equals test_fuse_join', abs(cr['sharpest_concave'] - a_ref) < 1e-6, 'ref %.3f ours %.3f' % (a_ref, cr['sharpest_concave']))
 ok('plain union of crossing tubes is a real crease (>40 deg)', a_ref > 40)
 cr_all = FC.creases(Mc, 20.0)
-ok('unmasked list finds the junction chain at the crossing', cr_all['chains'] and np.hypot(*cr_all['chains'][0]['at'][1:3]) < 0.12 and cr_all['chains'][0]['max_deg'] >= a_ref - 1e-6)
+ok("unmasked list finds the junction chain at the crossing", (cr_all["chains"] or cr_all["folds"]) and np.hypot(*cr_all["chains"][0]["at"][1:3]) < 0.12 and cr_all["chains"][0]["max_deg"] >= a_ref - 1e-6)
 
 # 4 left-right deviation: sphere plus a bump on one side only
 def bumped(P):

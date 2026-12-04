@@ -18,6 +18,28 @@ original `dihedral_sharpest_concave`, a box).
 | local edits do not corrupt neighbours | `--against AFTER`: `*_edit.png` before / after / difference in four views, for the eye |
 | left-right deviation | number: mirror distance between halves, max and percentiles, with the location of the max |
 
+## Three fault classes, kept apart (they need different fixes)
+
+1. **Fold-back** (`|signed dihedral| > FOLD_DEG`, 150): two ADJACENT faces lie over each other, the mesh has folded through itself.
+   A mesh fault. It is listed first and never ranked as a crease. Adjacent means they share an edge, so this is not two separate
+   surfaces touching.
+2. **Crease** (concave, `CREASE_DEG` 20 up to 150): a real shape junction. Listed by chain with angle and location.
+3. **Thin geometry**: a chain hosted on a closed component whose estimated radius (2 V / A) is under `THIN_RATIO` x the chain's own
+   edge length. Angles there are mesh resolution, so they are counted, not ranked.
+
+Measured on the unfused tree (first pass): 4701 chains became 2567 creases + 2071 thin; the fixed 4-edge filter and a per-edge
+length scale are the same rule and do not collapse the count. The thin-host test removes 45 percent. The remaining 2567 are mostly
+steep (1948 are 50 deg or more), so the tree list is still not a junction list; it needs the collar mask. Do not read a tree
+crease count as a form measure until it is masked.
+
+## The appendage signature (observed, two shapes, eight places)
+
+Concave chains of 50 to 68 degrees sit at the root of every appendage built as a separate mass: horse ears (62, 56), hip (57),
+shoulder (52); face ears (65, 64), eyelid slots (65, 67). Horse fillet sweep (same shape, `HFILLET`): fillet 0 gives 70 to 150 deg at
+the same junctions, fillet 0.75 gives 52 to 62, fillet 2.0 gives 51 to 68. So blending takes a junction from 70-150 down to the 50-68
+band and then stops: more fillet does not remove it. A crease in that band says "this was added", not "this was shaped badly". It
+is an observation on two shapes, not yet a law.
+
 ## Reading the numbers (limits, measured)
 
 - Views are orthographic, share one scale (0.96 x cell / bounding diagonal), one camera-fixed light and one flat background.

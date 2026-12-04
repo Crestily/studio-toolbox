@@ -30,6 +30,10 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 # ----------------------------------------------------------------------------------------------------- thresholds
+# ALL THRESHOLDS LIVE IN THIS BLOCK. Change a number here and the CLI, the report and the flags all follow.
+FOLD_DEG = 150.0         # |dihedral| above this on an edge shared by two faces = fold-back (faces folded over each other), a mesh fault, not a crease
+THIN_RATIO = 1.0         # a chain hosted on a closed component whose estimated radius (2 V / A) is under THIN_RATIO x the chain's own edge length is thin geometry
+CLOSED_FRACTION_MIN = 0.9  # under this fraction of faces in closed components, sections report outline length instead of area
 CREASE_DEG = 20.0        # concave dihedral above this is listed. Plain union of crossing tubes 54 deg, fillet ~8 deg (AUTHORING.md)
 CHAIN_MIN_EDGES = 4      # a crease chain shorter than this many edges is dimpling noise, counted but not listed
 LR_FLAG = 0.02           # left-right deviation above 2% of the bounding diagonal is flagged
@@ -467,42 +471,68 @@ def edge_dihedrals(M):
     return ang, mid, E[r1, 0], E[r1, 1], M.face_closed[f1] & M.face_closed[f2]
 
 
-def creases(M, thr=CREASE_DEG, min_edges=CHAIN_MIN_EDGES, junction_mask=None):
-    """Concave edge chains above thr. junction_mask(mid)->bool array optionally restricts edges by midpoint, as the
-    original metric does. Returns the list (largest angle first) and counts."""
+def creases(M, thr=CREASE_DEG, min_edges=CHAIN_MIN_EDGES, junction_mask=None, fold_deg=FOLD_DEG, thin_ratio=THIN_RATIO):
+    """Three classes, kept apart because they need different fixes:
+      folds   : edges with |dihedral| > fold_deg. Two adjacent faces lie over each other: the mesh folds through itself.
+      creases : concave edges between thr and fold_deg, chained, short chains dropped. Hosted on a normal component.
+      thin    : chains hosted on a closed component thinner than the mesh edge (estimated radius 2 V / A under thin_ratio x
+                the chain's edge length). Their angles are mesh resolution, not form, so they are counted, not ranked.
+    junction_mask(mid)->bool optionally restricts edges by midpoint, as the original metric does."""
     ang, mid, a, b, sok = edge_dihedrals(M)
+    ed = M.edges
+    f1 = ed['face_of'][ed['r1']]
     conc = -ang
-    sel = (conc > thr) & sok
+    sel_all = (conc > thr) & sok
     if junction_mask is not None:
-        sel &= junction_mask(mid)
-    n_sel = int(sel.sum())
-    n_convex = int(((ang > thr) & sok).sum())
-    n_unsigned = int(((np.abs(ang) > thr) & ~sok).sum())
-    out = dict(threshold_deg=thr, n_edges=len(ang), n_concave_edges=n_sel, n_convex_edges_above=n_convex,
-               n_open_sheet_edges_above_unsigned=n_unsigned,
-               sharpest_concave=float(max(0.0, conc[sok].max())) if sok.any() else 0.0, chains=[], dropped_chains=0)
-    if not n_sel:
-        return out
-    ia, ib = a[sel], b[sel]
-    nv = len(M.V)
-    g = sparse.coo_matrix((np.ones(len(ia)), (ia, ib)), shape=(nv, nv))
-    nc, lab = connected_components(g, directed=False)
-    el = np.linalg.norm(M.V[ia] - M.V[ib], axis=1)
-    cl = lab[ia]
-    cnt = np.bincount(cl, minlength=nc)
-    chains = []
-    for c in np.nonzero(cnt)[0]:
-        e = np.nonzero(cl == c)[0]
-        if cnt[c] < min_edges:
-            out['dropped_chains'] += 1
-            continue
-        m = mid[sel][e]
-        angs = conc[sel][e]
-        j = int(np.argmax(angs))
-        chains.append(dict(edges=int(cnt[c]), length=float(el[e].sum()), max_deg=float(angs.max()), mean_deg=float(angs.mean()),
-                           at=m[j].tolist(), centroid=m.mean(0).tolist(), bbox_min=m.min(0).tolist(), bbox_max=m.max(0).tolist()))
-    chains.sort(key=lambda c: -c['max_deg'])
-    out['chains'] = chains
+        sel_all &= junction_mask(mid)
+    fold_sel = (np.abs(ang) > fold_deg) & sok
+    if junction_mask is not None:
+        fold_sel &= junction_mask(mid)
+    sel = sel_all & ~fold_sel
+    comp_area = np.bincount(M.face_comp, weights=M.face_area, minlength=M.n_comp)
+    comp_r = np.where(M.comp_closed, 2 * M.comp_volume / np.maximum(comp_area, 1e-30), np.nan)
+    out = dict(threshold_deg=thr, fold_deg=fold_deg, n_edges=len(ang), n_concave_edges=int(sel.sum()),
+               n_convex_edges_above=int(((ang > thr) & sok & ~fold_sel).sum()),
+               n_open_sheet_edges_above_unsigned=int(((np.abs(ang) > thr) & ~sok).sum()),
+               sharpest_concave=float(max(0.0, conc[sok & ~fold_sel].max())) if (sok & ~fold_sel).any() else 0.0,
+               chains=[], thin_chains=[], dropped_chains=0, folds=[])
+
+    def chain(selmask, keep_short=False):
+        if not selmask.any():
+            return []
+        ia, ib = a[selmask], b[selmask]
+        nv = len(M.V)
+        g = sparse.coo_matrix((np.ones(len(ia)), (ia, ib)), shape=(nv, nv))
+        nc, lab = connected_components(g, directed=False)
+        el = np.linalg.norm(M.V[ia] - M.V[ib], axis=1)
+        cl = lab[ia]
+        cnt = np.bincount(cl, minlength=nc)
+        res = []
+        m_all, ang_all, f_all = mid[selmask], conc[selmask], f1[selmask]
+        sgn_all = ang[selmask]
+        for c in np.nonzero(cnt)[0]:
+            e = np.nonzero(cl == c)[0]
+            if cnt[c] < min_edges and not keep_short:
+                out['dropped_chains'] += 1
+                continue
+            m = m_all[e]
+            angs = np.abs(sgn_all[e]) if keep_short else ang_all[e]
+            j = int(np.argmax(angs))
+            host = int(np.bincount(M.face_comp[f_all[e]]).argmax())
+            res.append(dict(edges=int(cnt[c]), length=float(el[e].sum()), max_deg=float(angs.max()), mean_deg=float(angs.mean()),
+                            at=m[j].tolist(), centroid=m.mean(0).tolist(), bbox_min=m.min(0).tolist(), bbox_max=m.max(0).tolist(),
+                            mean_edge=float(el[e].mean()), host_component=host, host_radius=float(comp_r[host]),
+                            host_closed=bool(M.comp_closed[host])))
+        res.sort(key=lambda c: -c['max_deg'])
+        return res
+
+    allc = chain(sel)
+    for c in allc:
+        thin = c['host_closed'] and c['host_radius'] < thin_ratio * c['mean_edge']
+        (out['thin_chains'] if thin else out['chains']).append(c)
+    out['n_chains_before_thin_split'] = len(allc)
+    out['folds'] = chain(fold_sel, keep_short=True)
+    out['n_fold_edges'] = int(fold_sel.sum())
     return out
 
 
@@ -686,7 +716,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         rep['axis'] = dict(mode='given', vector=a.tolist())
     rows, lo, hi = section_series(M, a, n_sections)
     metric = 'area'
-    if M.face_closed.mean() < 0.9:
+    if M.face_closed.mean() < CLOSED_FRACTION_MIN:
         # fewer than 90% of faces sit in closed components: an area is not trustworthy, so the progression runs on outline length and says so
         metric = 'outline length'
         rows = [dict(r, area=r['length']) for r in rows]
@@ -704,10 +734,15 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     cr = creases(M, crease_deg, junction_mask=junction_mask)
     rep['creases'] = cr
     if out_prefix:
-        rep['creases']['closeup_sheet'] = bool(crease_closeups(M, up, front, cr['chains'], out_prefix + '_creases.png'))
+        rep['creases']['closeup_sheet'] = bool(crease_closeups(M, up, front, cr['folds'][:2] + cr['chains'], out_prefix + '_creases.png'))
     fl = []
     if not M.all_closed:
         fl.append('mesh has open components: section areas count closed components only, crease sign is unreliable on open sheets')
+    if cr['folds']:
+        fl.append('%d FOLD-BACK chains (adjacent faces folded over each other, |dihedral| > %.0f deg), worst %.0f deg at %s: mesh fault, not a crease' % (
+            len(cr['folds']), cr['fold_deg'], cr['folds'][0]['max_deg'], np.round(cr['folds'][0]['at'], 3).tolist()))
+    if cr['thin_chains']:
+        fl.append('%d chains sit on geometry thinner than the mesh edge (thin geometry, not ranked as creases)' % len(cr['thin_chains']))
     if cr['chains']:
         fl.append('%d concave crease chains above %.0f deg, sharpest %.1f deg' % (len(cr['chains']), crease_deg, cr['chains'][0]['max_deg']))
     for p in prog['pinches']:

@@ -63,40 +63,56 @@ mesh: 314114 verts, 628370 faces, 55 components, OPEN, boundary edges 0, non-man
    LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset -0.0644 from bbox centre)
    max 0.3311 (7.26% of diag) at [1.628, 0.196, 0.197] on the left | p99 4.62% | p95 3.07% | mean 1.18% | sample spacing 0.024
 
-4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave > 20 deg)
-   942232 edges, 2780 concave above threshold, 4491 convex above threshold; sharpest concave 180.0 deg; 111 chains listed, 191 short chains dropped as noise
+THRESHOLDS (core/formcheck1.py top): crease > 20 deg, fold-back > 150 deg, chains < 4 edges dropped, left-right flag 2% of diagonal, pinch < 0.80, bulge > 1.25, thin = host radius < 1.0 x edge
+
+4  FOLD-BACKS (a mesh fault: adjacent faces folded over each other, |signed dihedral| > 150 deg) 1132 edges in 111 chains
+   F1   180.0 deg    41 edges  length 0.449  at (-0.476, -0.276, 0.027)  host radius 0.00573
+   F2   180.0 deg    12 edges  length 0.116  at (-0.476, -0.276, 0.026)  host radius 0.00573
+   F3   180.0 deg    21 edges  length 0.134  at (-0.476, -0.276, 0.027)  host radius 0.00573
+   F4   180.0 deg    15 edges  length 0.167  at (-0.477, -0.276, 0.027)  host radius 0.00573
+   F5   180.0 deg     8 edges  length 0.0806  at (-0.476, -0.276, 0.027)  host radius 0.00573
+   F6   180.0 deg     7 edges  length 0.0814  at (-0.476, -0.276, 0.027)  host radius 0.00573
+   F7   180.0 deg    11 edges  length 0.0801  at (-0.476, -0.276, 0.026)  host radius 0.00573
+   F8   180.0 deg    18 edges  length 0.212  at (-0.196, 0.212, 0.039)  host radius 0.00591
+   F9   180.0 deg    22 edges  length 0.265  at (-0.196, 0.211, 0.039)  host radius 0.00591
+   F10  180.0 deg    11 edges  length 0.129  at (-0.195, 0.212, 0.040)  host radius 0.00591
+
+4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave 20 to 150 deg)
+   942232 edges, 2200 concave above threshold, 3939 convex above threshold; sharpest concave 149.6 deg; 33 chains listed, 145 thin-geometry chains set aside, 294 short chains dropped as noise
    58369 edges above threshold on OPEN sheets, sign meaningless there, not listed
-   #1   180.0 deg max (mean 101.0)   118 edges  length 1.02  at (-0.476, -0.276, 0.026)
-   #2   180.0 deg max (mean  98.5)   147 edges  length 1.32  at (-0.476, -0.276, 0.027)
-   #3   180.0 deg max (mean 107.8)   101 edges  length 0.96  at (-0.196, 0.212, 0.039)
-   #4   180.0 deg max (mean 116.1)    73 edges  length 0.621  at (-0.196, 0.211, 0.039)
-   #5   180.0 deg max (mean  93.9)    97 edges  length 0.994  at (-0.022, 0.475, 0.031)
-   #6   180.0 deg max (mean 104.6)    48 edges  length 0.484  at (-0.022, 0.475, 0.031)
-   #7   180.0 deg max (mean  93.3)    42 edges  length 0.399  at (-0.021, 0.475, 0.032)
-   #8   180.0 deg max (mean  87.3)    29 edges  length 0.256  at (0.033, -0.039, 0.049)
-   #9   180.0 deg max (mean  96.3)    39 edges  length 0.348  at (0.034, -0.039, 0.049)
-   #10  180.0 deg max (mean 126.2)    50 edges  length 0.42  at (0.033, -0.039, 0.049)
-   #11  180.0 deg max (mean  93.0)    55 edges  length 0.492  at (0.033, -0.040, 0.049)
-   #12  180.0 deg max (mean  92.7)    59 edges  length 0.568  at (0.188, -0.143, 0.042)
-   #13  180.0 deg max (mean  90.2)    21 edges  length 0.201  at (0.188, -0.143, 0.042)
-   #14  180.0 deg max (mean  85.1)    55 edges  length 0.545  at (0.188, -0.143, 0.042)
-   #15  180.0 deg max (mean  98.8)    17 edges  length 0.128  at (0.188, -0.143, 0.041)
-   #16  180.0 deg max (mean  99.4)     8 edges  length 0.0472  at (0.188, -0.143, 0.042)
-   #17  180.0 deg max (mean 106.8)    36 edges  length 0.312  at (0.344, -0.343, 0.030)
-   #18  180.0 deg max (mean  79.5)    56 edges  length 0.61  at (0.344, -0.343, 0.030)
-   #19  180.0 deg max (mean  78.5)    33 edges  length 0.317  at (0.345, -0.343, 0.030)
-   #20  180.0 deg max (mean 142.7)    27 edges  length 0.234  at (-0.022, 0.475, 0.031)
-   #21  180.0 deg max (mean 127.4)    24 edges  length 0.213  at (0.188, -0.143, 0.042)
-   #22  180.0 deg max (mean 147.7)    21 edges  length 0.181  at (-0.196, 0.211, 0.039)
-   #23  180.0 deg max (mean 107.2)    29 edges  length 0.269  at (0.345, -0.343, 0.030)
-   #24  180.0 deg max (mean  78.7)    46 edges  length 0.518  at (0.344, -0.343, 0.030)
-   #25  180.0 deg max (mean 110.1)     6 edges  length 0.0289  at (0.034, -0.040, 0.049)
-   ... 86 more in the json
+   #1   149.0 deg max (mean  96.1)     9 edges  length 0.0108  at (-1.120, -0.650, 0.419)
+   #2   148.9 deg max (mean  96.1)     5 edges  length 0.0253  at (0.034, -0.039, 0.049)
+   #3   147.6 deg max (mean  95.3)    10 edges  length 0.0534  at (-0.477, -0.277, 0.034)
+   #4   147.6 deg max (mean  87.1)     5 edges  length 0.0215  at (-0.478, -0.277, 0.033)
+   #5   146.0 deg max (mean 105.0)     5 edges  length 0.0223  at (0.020, -0.025, 0.561)
+   #6   145.5 deg max (mean 106.0)     8 edges  length 0.0248  at (-0.201, 0.217, 0.042)
+   #7   145.1 deg max (mean  94.0)     7 edges  length 0.0289  at (-0.021, 0.472, 0.034)
+   #8   143.8 deg max (mean 106.6)     6 edges  length 0.0342  at (-0.195, 0.215, 0.036)
+   #9   143.8 deg max (mean 104.1)     7 edges  length 0.0404  at (0.031, -0.035, 0.054)
+   #10  143.1 deg max (mean  93.9)    14 edges  length 0.0414  at (-0.388, 0.422, 0.725)
+   #11  142.9 deg max (mean  88.3)     6 edges  length 0.0245  at (0.340, -0.261, 0.703)
+   #12  142.1 deg max (mean  96.5)     9 edges  length 0.0503  at (-0.194, 0.209, 0.047)
+   #13  136.4 deg max (mean  99.3)     5 edges  length 0.0125  at (0.022, -0.023, 0.561)
+   #14  134.7 deg max (mean  92.6)     9 edges  length 0.0476  at (-1.120, -0.648, 0.424)
+   #15  134.2 deg max (mean 113.1)     8 edges  length 0.0152  at (-0.022, 0.482, 0.030)
+   #16  133.4 deg max (mean  79.9)    16 edges  length 0.0692  at (0.037, -0.044, 0.055)
+   #17  131.7 deg max (mean  94.0)    13 edges  length 0.0255  at (-0.055, 1.181, 0.611)
+   #18  130.6 deg max (mean 125.1)     5 edges  length 0.0284  at (0.347, -0.343, 0.026)
+   #19  128.0 deg max (mean  85.7)     4 edges  length 0.0191  at (-0.024, 0.472, 0.033)
+   #20  122.5 deg max (mean  94.1)     6 edges  length 0.0226  at (0.037, -0.044, 0.055)
+   #21  121.6 deg max (mean  84.5)    10 edges  length 0.0558  at (0.346, -0.259, 0.703)
+   #22  118.1 deg max (mean  83.3)     6 edges  length 0.0251  at (0.872, -0.870, 0.592)
+   #23  118.0 deg max (mean  83.8)     4 edges  length 0.0235  at (0.186, -0.140, 0.044)
+   #24  117.9 deg max (mean  84.5)    11 edges  length 0.0179  at (0.873, -0.867, 0.597)
+   #25  114.1 deg max (mean 111.6)     6 edges  length 0.0151  at (0.346, -0.344, 0.024)
+   ... 8 more in the json
 
 IMAGES FOR THE EYE: 1 basic form without texture, 3 three-quarter no deformity -> *_sheet.png; 4 masses not cut -> *_creases.png;
                     6 local edits -> run with --against AFTER_MESH to get *_edit.png
 
 FLAGS
   - mesh has open components: section areas count closed components only, crease sign is unreliable on open sheets
-  - 111 concave crease chains above 20 deg, sharpest 180.0 deg
+  - 111 FOLD-BACK chains (adjacent faces folded over each other, |dihedral| > 150 deg), worst 180 deg at [-0.476, -0.276, 0.027]: mesh fault, not a crease
+  - 145 chains sit on geometry thinner than the mesh edge (thin geometry, not ranked as creases)
+  - 33 concave crease chains above 20 deg, sharpest 149.0 deg
   - left-right deviation max 7.3% of diagonal at [1.628, 0.196, 0.197]

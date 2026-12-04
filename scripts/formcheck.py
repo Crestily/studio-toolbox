@@ -76,9 +76,16 @@ def text_report(name, r):
         lr['max'], 100 * lr['max_frac_diag'], np.round(lr['max_at'], 3).tolist(), lr['max_side'], 100 * lr['p99_frac_diag'],
         100 * lr['p95_frac_diag'], 100 * lr['mean_frac_diag'], lr['sample_spacing']))
     L.append('')
-    L.append('4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave > %.0f deg)' % cr['threshold_deg'])
-    L.append('   %d edges, %d concave above threshold, %d convex above threshold; sharpest concave %.1f deg; %d chains listed, %d short chains dropped as noise' % (
-        cr['n_edges'], cr['n_concave_edges'], cr['n_convex_edges_above'], cr['sharpest_concave'], len(cr['chains']), cr['dropped_chains']))
+    L.append('THRESHOLDS (core/formcheck1.py top): crease > %.0f deg, fold-back > %.0f deg, chains < %d edges dropped, left-right flag %.0f%% of diagonal, pinch < %.2f, bulge > %.2f, thin = host radius < %.1f x edge' % (
+        cr['threshold_deg'], cr['fold_deg'], FC.CHAIN_MIN_EDGES, 100 * FC.LR_FLAG, FC.PINCH_FLAG, FC.BULGE_FLAG, FC.THIN_RATIO))
+    L.append('')
+    L.append('4  FOLD-BACKS (a mesh fault: adjacent faces folded over each other, |signed dihedral| > %.0f deg) %d edges in %d chains' % (cr['fold_deg'], cr['n_fold_edges'], len(cr['folds'])))
+    for i, c in enumerate(cr['folds'][:10]):
+        L.append('   F%-2d %6.1f deg  %4d edges  length %.3g  at (%.3f, %.3f, %.3f)  host radius %.3g' % (i + 1, c['max_deg'], c['edges'], c['length'], *c['at'], c['host_radius']))
+    L.append('')
+    L.append('4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave %.0f to %.0f deg)' % (cr['threshold_deg'], cr['fold_deg']))
+    L.append('   %d edges, %d concave above threshold, %d convex above threshold; sharpest concave %.1f deg; %d chains listed, %d thin-geometry chains set aside, %d short chains dropped as noise' % (
+        cr['n_edges'], cr['n_concave_edges'], cr['n_convex_edges_above'], cr['sharpest_concave'], len(cr['chains']), len(cr['thin_chains']), cr['dropped_chains']))
     if cr['n_open_sheet_edges_above_unsigned']:
         L.append('   %d edges above threshold on OPEN sheets, sign meaningless there, not listed' % cr['n_open_sheet_edges_above_unsigned'])
     for i, c in enumerate(cr['chains'][:25]):
