@@ -4,6 +4,28 @@ The caller asks for a region in parametric coordinates (a stripe, a bib, a ring)
 module reports the distance between the two in the SAME coordinates, so no reference image is involved: the ground
 truth is the region that was asked for.
 
+Two limits worth reading before the numbers.
+
+A box big enough to hold a slanted stripe is also wide enough to hide a fat one. That is why an axis-aligned box was
+never enough for a marking that follows a line or a curve: it under-reports in both directions at once, cutting paint at
+one end while accepting a stripe of any width. Ask with a region that has the marking's own shape (Parallelogram for a
+straight stripe, PredicateRegion for a curved one) and both readings mean something.
+
+Precision is only as good as the region you ask with, so a low number now means either the marking is wrong or the
+region is wrong, and the tool cannot tell you which. When a marking reads badly, first ask whether the region has the
+marking's shape; only then treat the number as a statement about the marking.
+
+Every number this module prints carries its unit. u is in u units, a fraction of the part's length (0..1). theta is
+in RADIANS everywhere, because radians are the unit the regions are defined in, and the report's units line gives the
+conversion constant; the two are never mixed in one report. When u_length and radius are supplied, every number also
+carries its length in metres. When they are not, a number that would need a length is marked RAW rather than left for
+the reader to guess, because a theta number read as degrees instead of radians is wrong by a factor of 57.
+
+Paint that lands outside the region is not all one failure. Some of it is a soft edge, a deliberate ramp that fades
+out over the last few vertices, whose tail any colour threshold puts outside. Some is solid paint in the wrong place.
+Some is a second marking overlapping the same part. The report separates the three and gives the precision it would
+have been counting solid paint only, so a deliberate gradient is not scored as the marking being too wide.
+
 Three numbers, kept separate on purpose:
   placement  - where the middle of the marking ended up against where the middle was asked to be (du, dtheta).
   boundary   - how far the edge of the marking sits from the asked edge, and how ragged that edge is.
@@ -196,7 +218,8 @@ class PredicateRegion:
         return self.name
 
 
-def _numeric_boundary(region, marked, u, theta, nbins=160, u_length=None, radius=None):
+def _numeric_boundary(region, marked, u, theta, nbins=None, u_length=None, radius=None, min_cells_across=3,
+                     max_bins=800):
     """Distance from the marking's own edge to the region's edge, on a grid over the data.
 
     Chamfer distance (3-4) on the rasterised region boundary, sampled at the marked points that sit on the marking's
@@ -205,17 +228,49 @@ def _numeric_boundary(region, marked, u, theta, nbins=160, u_length=None, radius
     t = np.mod(np.asarray(theta, float), 2 * math.pi)
     u_lo, u_hi = region.u_extent if region.u_extent else (float(u.min()), float(u.max()))
     t_lo, t_hi = region.theta_extent
-    gu = np.linspace(u_lo, u_hi, nbins)
-    gt = np.linspace(t_lo, t_hi, nbins)
-    GU, GT = np.meshgrid(gu, gt, indexing="ij")
-    R = region.contains(GU.ravel(), GT.ravel()).reshape(nbins, nbins)
-    if not R.any():
-        return None
-    inner = R.copy()
-    inner[1:-1, 1:-1] = R[1:-1, 1:-1] & R[:-2, 1:-1] & R[2:, 1:-1] & R[1:-1, :-2] & R[1:-1, 2:]
-    edge = R & ~inner
-    if not edge.any():
-        return None
+    # The raster must put at least a few cells across the region's own narrow dimension, or the edge distance it
+    # reports is cell resolution dressed up as a measurement. The narrow dimension is estimated as 2*area/perimeter
+    # in cells, and the raster doubles until it is wide enough. If it still is not, the tool refuses and says so.
+    n = nbins or 160
+    tried = []
+    while True:
+        gu = np.linspace(u_lo, u_hi, n)
+        gt = np.linspace(t_lo, t_hi, n)
+        GU, GT = np.meshgrid(gu, gt, indexing="ij")
+        R = region.contains(GU.ravel(), GT.ravel()).reshape(n, n)
+        if not R.any():
+            # no cell at all means the region is thinner than this raster: try a finer one before refusing
+            if n * 2 <= max_bins:
+                tried.append((n, 0.0))
+                n *= 2
+                continue
+            return dict(status="refused", nbins=n, width_cells=0.0, tried=tried,
+                        reason=("raster too coarse: the region contains no cell at all even at %d cells, so it is "
+                                "thinner than the raster can resolve. Widen the extents, pass a larger numeric_bins, "
+                                "or measure the stripe against a Parallelogram, which has an exact edge." % n))
+        inner = R.copy()
+        inner[1:-1, 1:-1] = R[1:-1, 1:-1] & R[:-2, 1:-1] & R[2:, 1:-1] & R[1:-1, :-2] & R[1:-1, 2:]
+        edge = R & ~inner
+        if not edge.any():
+            return dict(status="refused", reason="the region fills the whole raster, so it has no boundary inside it",
+                        nbins=n)
+        # Width across the region's narrow axis, in cells: area divided by the length along its longer axis. The
+        # 2*area/perimeter estimate saturates at 2 for a stripe thinner than the erosion, which is exactly the case
+        # this check exists for.
+        rows = int(R.any(1).sum())
+        cols = int(R.any(0).sum())
+        width_cells = float(R.sum()) / max(1, max(rows, cols))
+        tried.append((n, round(width_cells, 2)))
+        if width_cells >= min_cells_across or n * 2 > max_bins:
+            break
+        n *= 2
+    if width_cells < min_cells_across:
+        return dict(status="refused", nbins=n, width_cells=float(width_cells),
+                    reason=("raster too coarse: the region is only %.1f cells across at %d cells, and the tool will "
+                            "not report an edge distance at cell resolution. Widen the extents, pass a larger "
+                            "numeric_bins, or measure the stripe against a Parallelogram, which has an exact edge."
+                            % (width_cells, n)), tried=tried)
+    nbins = n
     INF = 1e9
     d = np.where(edge, 0.0, INF)
     su = (u_hi - u_lo) / (nbins - 1) * (u_length or 1.0)
@@ -252,14 +307,21 @@ def _numeric_boundary(region, marked, u, theta, nbins=160, u_length=None, radius
     M[iu[marked], it[marked]] = True
     edge_m = M & ~(np.roll(M, 1, 0) & np.roll(M, -1, 0) & np.roll(M, 1, 1) & np.roll(M, -1, 1))
     if not edge_m.any():
-        return None
+        return dict(status="refused", nbins=int(nbins), width_cells=float(width_cells),
+                    reason=("the marking is thinner than the raster: no marked point lands on a cell of the region at "
+                            "%d cells, so its edge cannot be located. Raise numeric_bins, or pass the marking's own "
+                            "region." % int(nbins)))
     dist = d[edge_m]
     dist = dist[dist < INF]
     if dist.size == 0:
-        return None
+        return dict(status="refused", nbins=int(nbins), width_cells=float(width_cells),
+                    reason="the marking's edge sits on the region's edge everywhere, so there is no distance to measure")
     return dict(mean=float(dist.mean()), p95=float(np.percentile(dist, 95)), max=float(dist.max()),
-                unit=("metres" if (u_length and radius) else "grid units (u x 1, theta x 1)"),
-                n_points=int(dist.size))
+                unit=("metres (u scaled by u_length, theta by radius)"
+                      if (u_length and radius) else
+                      "RAW: u units and radians added together, which is not a length. Supply u_length and radius "
+                      "for metres"),
+                n_points=int(dist.size), nbins=int(nbins), width_cells=float(width_cells))
 
 
 def colour_mask(colour, mark_colour, tol=0.06, space="lab"):
@@ -449,8 +511,13 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
             res["placement"] = dict(du=float(du), dtheta=None, dist=None)
         return res
 
+    full_theta = _covers_full_span(theta[marked]) if n_marked else False
     res["precision"] = both / n_marked
     res["recall"] = both / n_asked
+    if colour is not None:
+        _sp = _spill(colour, marked, asked, mark_colour)
+        if _sp is not None:
+            res["spill"] = _sp
     # name the two one-sided cases, because they are routinely misread as each other: precision counts PAINT that
     # landed outside the region (the marking is too wide), recall counts REGION that got no paint (the marking is too
     # narrow or short). Neither is a property of the measurement window.
@@ -491,7 +558,7 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
     mu = float(u[marked].mean())
     mt = _circ_mean(theta[marked])
     du = (mu - cu) if cu is not None else None
-    dt = _circ_delta(mt, ct) if ct is not None else None
+    dt = _circ_delta(mt, ct) if (ct is not None and not full_theta) else None
     dist = None
     if du is not None and dt is not None:
         dist = math.hypot(du, (radius * dt) if radius else dt)
@@ -545,8 +612,12 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
         b["u"] = _boundary_from_spec(marked, spec, nbins=nbins)
     elif region.u_range:
         b["u"] = _boundary(marked, u, theta, region, nbins=nbins, which="u")
-    if region.theta_range:
+    if region.theta_range and not full_theta:
         b["theta"] = _boundary(marked, u, theta, region, nbins=nbins, which="theta")
+    if full_theta and region.theta_range:
+        res["notes"].append("the marking covers the whole angular span, so it has no theta edge and no meaningful mean "
+                            "angle: the theta boundary and dtheta are left out rather than printed as arithmetic on a "
+                            "wrap")
     if not b and isinstance(region, PredicateRegion):
         nb = _numeric_boundary(region, marked, u, theta, nbins=numeric_bins, u_length=u_length, radius=radius)
         if nb:
@@ -562,10 +633,97 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
     return res
 
 
+def _covers_full_span(theta, thresh=1.9 * math.pi):
+    """True when the angles wrap the whole circle, so there is no edge on that axis and no meaningful mean angle.
+
+    A stripe painted all the way round a flank has no theta edge: the boundary bins and the circular mean are then
+    arithmetic on a wrap, not a measurement, and printing them invites exactly the misreading this guard prevents."""
+    t = np.sort(np.mod(np.asarray(theta, float), 2 * math.pi))
+    if t.size < 3:
+        return False
+    gaps = np.diff(np.concatenate([t, [t[0] + 2 * math.pi]]))
+    return float(2 * math.pi - gaps.max()) >= thresh
+
+
+def _spill(colour, marked, asked, mark_colour, solid_from=0.85, base_to=0.15, off_line=0.35):
+    """Split the paint that landed OUTSIDE the asked region into solid marking, a soft ramp, and a third colour.
+
+    A soft edge is a legitimate authoring choice: the paint fades out over the last few vertices, and any colour
+    threshold puts the tail of that fade outside the region. Folding that into precision punishes the author for the
+    gradient and makes the number mean two different things at once. Paint strength is measured per point: how far the
+    colour has travelled from the part's own colour toward the mark colour (0 = part, 1 = mark). Points well off that
+    line belong to neither colour, which is what a second marking overlapping the same part looks like."""
+    c = np.asarray(colour, float)
+    if c.ndim != 2 or c.shape[1] < 3:
+        return None
+    c = c[:, :3]
+    marked = np.asarray(marked, bool)
+    asked = np.asarray(asked, bool)
+    sel = marked & ~asked
+    d = dict(n_outside=int(sel.sum()), solid=0, ramp=0, other=0, mean_ramp=None, precision_solid=None,
+             solid_from=solid_from, base_to=base_to)
+    if not sel.any():
+        return d
+    base_pts = (~marked) & asked
+    if int(base_pts.sum()) < 3:
+        base_pts = ~marked
+    if not base_pts.any():
+        return d
+    base = c[base_pts].mean(0)
+    m = np.asarray(mark_colour, float)[:3]
+    ax = m - base
+    nrm = float(ax @ ax)
+    if nrm <= 1e-12:
+        return d
+    cc = c[sel]
+    t = np.clip(((cc - base) @ ax) / nrm, 0.0, 1.0)
+    off = np.linalg.norm(cc - (base + np.outer(t, ax)), axis=1) / math.sqrt(nrm)
+    third = off > off_line
+    rest = ~third
+    d["other"] = int(third.sum())
+    d["solid"] = int((rest & (t >= solid_from)).sum())
+    ramp = rest & (t > base_to) & (t < solid_from)
+    d["ramp"] = int(ramp.sum())
+    if ramp.any():
+        d["mean_ramp"] = float(t[ramp].mean())
+    denom = int(marked.sum()) - d["ramp"]
+    if denom > 0:
+        d["precision_solid"] = int((marked & asked).sum()) / denom
+    return d
+
+
+def _num(v, unit, scale=None, signed=False, nd=4):
+    """One number with its unit, plus the same number in metres when a scale makes that possible."""
+    if v is None:
+        return "n/a"
+    out = (("%+.*f" if signed else "%.*f") % (nd, v)) + " " + unit
+    if scale:
+        out += " (" + (("%+.*f" if signed else "%.*f") % (nd, v * scale)) + " m)"
+    return out
+
+
+def _units_line(r):
+    su, st = r.get("u_length"), r.get("radius")
+    line = ("units: u in u units (a fraction of the part's length, 0..1); theta in radians (x57.30 for degrees); "
+            "percentages are shares of points")
+    if su and st:
+        line += ("; numbers are also given in metres wherever a length can be formed (u x %.6g, theta x %.6g)"
+                 % (su, st))
+    else:
+        line += ("; no u_length/radius was supplied, so nothing below converts to a length: numbers that would need "
+                 "one are marked RAW")
+    return line
+
+
 def report_lines(r, unit="u"):
-    """Plain sentences, so the answer can be pasted into a report without interpretation."""
+    """Plain sentences, so the answer can be pasted into a report without interpretation.
+
+    Every number carries its unit. theta is ALWAYS radians, the same unit the regions are defined in, and the units
+    line gives the conversion constant, so a report cannot be misread as degrees by a factor of 57."""
+    su, st = r.get("u_length"), r.get("radius")
     out = ["%s   [%d points, %d asked, %d marked, %d in both]" % (r["region"], r["n_points"], r["n_asked"],
-                                                                 r["n_marked"], r["n_in_both"])]
+                                                                 r["n_marked"], r["n_in_both"]),
+           _units_line(r)]
     if r["status"] != "ok":
         out.append("STATUS: " + r["status"])
     if r["precision"] is not None:
@@ -578,36 +736,61 @@ def report_lines(r, unit="u"):
                       "" if cv.get("weights_supplied") else "  (no weights supplied: the two are the same question)"))
         if cv.get("note"):
             out.append("note: " + cv["note"])
+    sp = r.get("spill")
+    if sp and sp.get("n_outside"):
+        bits = []
+        if sp["solid"]:
+            bits.append("%d solid marking (paint strength >= %.2f, so genuinely outside the region)"
+                        % (sp["solid"], sp["solid_from"]))
+        if sp["ramp"]:
+            bits.append("%d a soft ramp (mean strength %.2f: the tail of a deliberate soft edge)"
+                        % (sp["ramp"], sp["mean_ramp"] or 0.0))
+        if sp["other"]:
+            bits.append("%d a third colour (another marking overlapping this part)" % sp["other"])
+        out.append("outside the region: %d marked points; %s" % (sp["n_outside"], ", ".join(bits)))
+        if sp["ramp"] and sp.get("precision_solid") is not None and r["precision"] is not None:
+            out.append("  counting only solid paint, precision would be %.0f%% instead of %.0f%%: the gap is the soft "
+                       "edge, which is how the marking was painted, not the marking being too wide"
+                       % (100 * sp["precision_solid"], 100 * r["precision"]))
     p = r.get("placement")
     if p:
         bits = []
         if p["du"] is not None:
-            bits.append("du %+.3f" % p["du"])
+            bits.append("du " + _num(p["du"], "u", su, signed=True))
         if p["dtheta"] is not None:
-            bits.append("dtheta %+.1f deg" % math.degrees(p["dtheta"]))
+            bits.append("dtheta " + _num(p["dtheta"], "rad", st, signed=True))
         if p["dist"] is not None:
-            bits.append("distance %.3f" % p["dist"])
-        if p.get("dist_m") is not None:
-            bits.append("in metres: du %.3f, dtheta %.3f, distance %.3f" % (p["du_m"], p["dtheta_m"] or 0.0,
-                                                                            p["dist_m"]))
-        out.append("placement: " + ", ".join(bits) + ("   (units: u and radians; distance uses radius %.3f)" % r["radius"]
-                                                      if r["radius"] else ""))
+            if p["du"] is not None and p["dtheta"] is not None:
+                bits.append("distance " + _num(p["dist"], "u (u and r*dtheta together)" if st else "RAW (u and rad "
+                                                 "together)", su))
+            elif p["du"] is not None:
+                bits.append("distance " + _num(p["dist"], "u", su))
+            else:
+                bits.append("distance " + _num(p["dist"], "rad", st))
+        out.append("placement: " + ", ".join(bits))
     for which, v in (r.get("boundary") or {}).items():
         if which == "numeric":
-            out.append("boundary (numeric, region given as a predicate): the marking's edge sits %.4f from the asked "
-                       "edge on average, %.4f at the 95th percentile, worst %.4f  [%s]"
-                       % (v["mean"], v["p95"], v["max"], v["unit"]))
+            if v.get("status") == "refused":
+                out.append("boundary NOT measured: " + v["reason"])
+            else:
+                uu = "m" if (su and st) else "RAW"
+                out.append("boundary (numeric, region given as a predicate, %d cells across the region): the "
+                           "marking's edge sits %s from the asked edge on average, %s at the 95th percentile, %s at "
+                           "worst  [%s]" % (v.get("nbins", 0), _num(v["mean"], uu), _num(v["p95"], uu),
+                                             _num(v["max"], uu), v["unit"]))
             continue
+        uu = "u" if which == "u" else "rad"
+        sc = su if which == "u" else st
         for tag in ("lo", "hi"):
             e = v.get(tag)
             if not e:
                 continue
-            out.append("boundary (%s edge %s): rms %.4f = bias %+.4f plus spread %.4f, jaggedness %.4f, "
-                       "%d of %d bins reached"
-                       % (which, tag, e["rms"], e["bias"], e["spread"], e["jaggedness"], e["n_bins"], 64))
+            out.append("boundary (%s edge %s): rms %s = bias %s plus spread %s, jaggedness %s, %d of %d bins reached"
+                       % (which, tag, _num(e["rms"], uu, sc), _num(e["bias"], uu, sc, signed=True),
+                          _num(e["spread"], uu, sc), _num(e["jaggedness"], uu, sc), e["n_bins"], 64))
     sh = r.get("shape")
     if sh and sh.get("asked_aspect"):
-        out.append("shape: asked %.2f x longer along the part than round it, got %.2f, roundness %.2f"
+        out.append("shape: asked %.2f x longer along the part than round it, got %.2f, roundness %.2f (ratios, no unit)"
                    % (sh["asked_aspect"], sh["actual_aspect"] or float("nan"), sh["roundness"] or float("nan")))
     for note in r.get("notes", []):
         out.append("note: " + note)

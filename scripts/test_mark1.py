@@ -225,6 +225,107 @@ check("predicate: precision", rp["precision"], 1.0, 0.02)
 check("predicate: recall", rp["recall"], 1.0, 0.02)
 check("predicate: a numeric boundary is reported", 1 if rp["boundary"].get("numeric") else 0, 1, 0)
 
+
+print("\n14. a thin region: the raster adapts to it, and refuses when even the finest cannot resolve it")
+gu = np.linspace(CU - 0.10, CU + 0.10, 901)   # 901 so CU is an exact sample
+gt = np.linspace(0.0, 2 * math.pi, 720)
+GU, GT = np.meshgrid(gu, gt, indexing="ij")
+tu = GU.ravel(); tt = GT.ravel()
+paint_hw = 0.0002                             # the marking is 0.0004 wide everywhere
+col = [MARK if abs(x - CU) <= paint_hw else BASE for x in tu]
+
+
+def band(hw, name):
+    return PredicateRegion(lambda u, t: np.abs(u - CU) <= hw, name=name, centre=(CU, CT0),
+                           u_extent=(CU - 0.10, CU + 0.10))
+
+
+r = measure(tu, tt, col, band(0.001, "1.6-cell stripe"), MARK)
+nb = r["boundary"].get("numeric") or {}
+print("  region 1.6 cells at 160: status %s, raster %d, %.1f cells across, mean %.5f u (truth 0.0008 u)"
+      % (nb.get("status", "ok"), nb.get("nbins", 0), nb.get("width_cells", -1), nb.get("mean", float("nan"))))
+check("thin region: measured, not refused", 1 if nb.get("status", "ok") != "refused" else 0, 1, 0)
+check("thin region: raster grew past the default", nb.get("nbins", 0), 320, 0)
+check("thin region: at least 3 cells across", nb.get("width_cells", 0), 3.2, 1.0)
+check("thin region: edge distance in u units", nb.get("mean", -1), 0.0008, 0.0009)
+
+r2 = measure(tu, tt, col, band(0.0002, "sub-3-cell stripe"), MARK)
+nb2 = r2["boundary"].get("numeric") or {}
+print("  region under 3 cells at 800: status %s, raster %d, reason: %s"
+      % (nb2.get("status"), nb2.get("nbins", 0), (nb2.get("reason") or "")[:110]))
+check("too-coarse region refuses", 1 if nb2.get("status") == "refused" else 0, 1, 0)
+check("refusal names the raster", 1 if "too coarse" in (nb2.get("reason") or "") else 0, 1, 0)
+check("refusal reports no number", 1 if nb2.get("mean") is None else 0, 1, 0)
+
+r3 = measure(tu, tt, col, band(0.00005, "sub-cell stripe"), MARK)
+nb3 = r3["boundary"].get("numeric") or {}
+print("  region thinner than a cell: status %s, reason: %s" % (nb3.get("status"), (nb3.get("reason") or "")[:110]))
+check("sub-cell region refuses", 1 if nb3.get("status") == "refused" else 0, 1, 0)
+check("sub-cell refusal reports no number", 1 if nb3.get("mean") is None else 0, 1, 0)
+
+
+print("\n15. every number carries its unit, and theta is always radians")
+t15 = swept_tube(nu=80, nt=80)
+col15 = paint(t15, 0.40, 0.60)
+reg15 = Region((0.42, 0.58), (0.20, 1.00))
+r15 = measure(t15["u"], t15["theta"], col15, reg15, MARK, u_length=4.0, radius=0.5)
+lines15 = report_lines(r15)
+txt = "\n".join(lines15)
+for line in lines15:
+    print("   " + line)
+check("units line is present", 1 if "theta in radians" in txt else 0, 1, 0)
+import re as _re
+deg_numbers = [l for l in lines15 if _re.search(r"[-+]?\d+(\.\d+)?\s*(deg|\u00b0)", l) and not l.startswith("units:")]
+check("no degree numbers anywhere", 0 if deg_numbers else 1, 1, 0)
+check("wrapped marking: no theta boundary claimed",
+      0 if any(l.startswith("boundary (theta edge") for l in lines15) else 1, 1, 0)
+check("wrapped marking: the note explains it", 1 if "covers the whole angular span" in txt else 0, 1, 0)
+check("metres given when scales are supplied", 1 if " m)" in txt else 0, 1, 0)
+check("boundary rms carries a unit", 1 if "rms " in txt and " u (" in txt else 0, 1, 0)
+raw15 = measure(t15["u"], t15["theta"], col15, reg15, MARK)
+txt2 = "\n".join(report_lines(raw15))
+check("unscaled report says RAW", 1 if "RAW" in txt2 else 0, 1, 0)
+check("unscaled report claims no metres", 1 if " m)" not in txt2 else 0, 1, 0)
+pred15 = PredicateRegion(lambda u, t: (np.abs(u - 0.50) <= 0.08) & (np.abs(np.mod(t, 2 * math.pi) - 0.60) <= 0.40),
+                         name="raw band", centre=(0.50, 0.60), u_extent=(0.42, 0.58))
+txt3 = "\n".join(report_lines(measure(t15["u"], t15["theta"], col15, pred15, MARK)))
+check("numeric boundary is labelled RAW without scales", 1 if "RAW" in txt3 else 0, 1, 0)
+
+
+print("\n16. paint outside the region is split into solid marking, a soft ramp and a third colour")
+gu = np.linspace(0.30, 0.70, 401)
+gt = np.linspace(0.0, 2 * math.pi, 200)
+GU, GT = np.meshgrid(gu, gt, indexing="ij")
+su_ = GU.ravel(); st_ = GT.ravel()
+base = np.array(BASE); mark = np.array(MARK); third = np.array([0.10, 0.30, 0.85])
+strength = np.zeros(su_.size)
+d = su_ - 0.50
+strength[np.abs(d) <= 0.02] = 1.0
+strength[(d < -0.02) & (d >= -0.03)] = 1.0
+ramp = (d > 0.02) & (d <= 0.05)
+strength[ramp] = 1.0 - 0.85 * (d[ramp] - 0.02) / 0.03
+col16 = base[None, :] + strength[:, None] * (mark - base)[None, :]
+oth = (d > 0.05) & (d <= 0.055)
+col16[oth] = third
+marked16 = (strength > 0.15) | oth
+reg16 = Region((0.48, 0.52), (0.0, 2 * math.pi))
+r16 = measure(su_, st_, col16, reg16, MARK, marked=marked16)
+sp = r16.get("spill") or {}
+print("  outside %d: solid %d, ramp %d (mean %.2f), third colour %d; precision %.0f%%, solid-only %.0f%%"
+      % (sp.get("n_outside", 0), sp.get("solid", 0), sp.get("ramp", 0), sp.get("mean_ramp") or 0,
+         sp.get("other", 0), 100 * (r16["precision"] or 0), 100 * (sp.get("precision_solid") or 0)))
+for line in report_lines(r16):
+    if "outside the region" in line or "counting only solid" in line:
+        print("   " + line)
+check("spill: solid overshoot counted", 1 if sp.get("solid", 0) > 0 else 0, 1, 0)
+check("spill: soft ramp counted", 1 if sp.get("ramp", 0) > 0 else 0, 1, 0)
+check("spill: third colour counted", 1 if sp.get("other", 0) > 0 else 0, 1, 0)
+check("spill: ramp is softer than solid", sp.get("mean_ramp") or 1.0, 0.5, 0.35)
+check("spill: solid-only precision is higher",
+      1 if (sp.get("precision_solid") or 0) > (r16["precision"] or 0) else 0, 1, 0)
+check("spill: the report says so", 1 if any("outside the region" in l for l in report_lines(r16)) else 0, 1, 0)
+
+
 print("\n%d failure(s)" % len(fails))
 if fails:
     print("failed:", ", ".join(fails))
