@@ -789,3 +789,13 @@ meets the jaw corner.
   bounded by the wall it sits in, and `clay_pass` `floor` is what keeps a pass from cutting through.
 - Found: an op placed at a (y, z) station outside the silhouette has no surface to snap to, so it does
   nothing and says nothing. Two of the earlier cut measurements were this, not a calibration result.
+
+## First big-form pass with the offset op: some form appears, and the shading turns patchy
+- Four offsets on the one mass: cheek plane 10 mm forward, cheek hollow 7 mm in, chin mass 12 mm
+  forward, brow plane 6 mm forward. Each placed at a station inside the silhouette and snapped to the
+  surface, each amount in millimetres through the gradient-scaled offset.
+- Visible: a cheek plane now reads on each side, a shallow brow shelf, and a little chin. The front
+  silhouette does not change (these push forward, not sideways): 188 at the eye line, 182 at the cheek.
+- It also looks worse in one way: the shading breaks into hard-edged patches. With one band edge at
+  0.25 and a 10 mm bump on a 200 mm face, the slope crosses the threshold in blotches instead of
+  grading, so the cheek reads as a stain rather than a plane. That is the renderer, not the shape.
