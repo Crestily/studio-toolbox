@@ -94,8 +94,10 @@ LEG = [
 ]
 
 
-def _stations(tab, joints, sy=1, grow=0.0):
+def _stations(tab, joints, sy=1, grow=0.0, out=0.0):
     js = [_p(j, sy) for j in joints]
+    if out:
+        js = [j + np.array([0.0, sy * out, 0.0]) for j in js]
     out = []
     for i, (z, hu, hv, pw) in enumerate(tab):
         x, y = _along(z, js)
@@ -116,8 +118,11 @@ def _neck():
     return [(i, cx, 0.0, z, hu, hv, 0, pw) for i, (z, hu, hv, cx, pw) in enumerate(NECK)]
 
 
-def _arm(sy, grow=0.0):
-    return _stations(ARM, [L['shoulder_joint'], L['elbow'], L['wrist']], sy, grow)
+ARM_OUT = 0.024          # the arm hangs clear of the hip, so the hand is not inside the pant leg
+
+
+def _arm(sy, grow=0.0, out=ARM_OUT):
+    return _stations(ARM, [L['shoulder_joint'], L['elbow'], L['wrist']], sy, grow, out)
 
 
 def _leg(sy, grow=0.0):
@@ -181,28 +186,28 @@ def _hand(P, sy=1):
     the knuckle line is a valley instead of a step, and the fingers are slim enough to leave a gap."""
     u = L['hu']
     w = L['wrist'] * np.array([1.0, sy, 1.0])
-    px, py, pz = w[0], w[1], w[2]
+    px, py, pz = w[0], w[1] + sy * ARM_OUT, w[2]
     d = loft_sections(P, 'z', [
-        (pz - 0.02 * u, px, py, 0.100 * u, 0.115 * u),
-        (pz - 0.16 * u, px + 0.010 * u, py, 0.112 * u, 0.150 * u),
-        (pz - 0.30 * u, px + 0.008 * u, py, 0.100 * u, 0.140 * u)],
-        power=2.6, cap=0.018 * u)
-    for fy in (-0.098, -0.033, 0.033, 0.098):
+        (pz + 0.030 * u, px, py, 0.068 * u, 0.096 * u),
+        (pz - 0.10 * u, px + 0.008 * u, py, 0.076 * u, 0.150 * u),
+        (pz - 0.24 * u, px + 0.010 * u, py, 0.070 * u, 0.152 * u)],
+        power=2.6, cap=0.020 * u)
+    for fy in (-0.090, -0.030, 0.030, 0.090):
         y0 = py + sy * fy * u
         f = jointed_chain(P, [
-            (px + 0.006 * u, y0, pz - 0.26 * u),
-            (px + 0.012 * u, y0, pz - 0.44 * u),
-            (px + 0.010 * u, y0, pz - 0.58 * u),
-            (px + 0.002 * u, y0, pz - 0.68 * u)],
-            [0.033 * u, 0.030 * u, 0.026 * u, 0.021 * u],
-            crease=0.004 * u, crease_w=0.018 * u)
-        d = blend(d, f, 0.006 * u)
+            (px + 0.008 * u, y0, pz - 0.22 * u),
+            (px + 0.014 * u, y0, pz - 0.36 * u),
+            (px + 0.010 * u, y0, pz - 0.46 * u),
+            (px - 0.002 * u, y0, pz - 0.54 * u)],
+            [0.036 * u, 0.033 * u, 0.029 * u, 0.023 * u],
+            crease=0.004 * u, crease_w=0.016 * u)
+        d = blend(d, f, 0.010 * u)
     th = jointed_chain(P, [
-        (px + 0.010 * u, py - sy * 0.120 * u, pz - 0.10 * u),
-        (px + 0.080 * u, py - sy * 0.165 * u, pz - 0.18 * u),
-        (px + 0.095 * u, py - sy * 0.175 * u, pz - 0.30 * u)],
-        [0.040 * u, 0.034 * u, 0.027 * u], crease=0.004 * u, crease_w=0.018 * u)
-    return blend(d, th, 0.007 * u)
+        (px + 0.010 * u, py - sy * 0.110 * u, pz - 0.06 * u),
+        (px + 0.070 * u, py - sy * 0.150 * u, pz - 0.14 * u),
+        (px + 0.085 * u, py - sy * 0.160 * u, pz - 0.24 * u)],
+        [0.040 * u, 0.034 * u, 0.027 * u], crease=0.004 * u, crease_w=0.016 * u)
+    return blend(d, th, 0.008 * u)
 
 
 def hands(P):
@@ -338,8 +343,8 @@ def jacket(P):
     st = roll + [(i + 2, cx, cy, z, hu, hv, 0, pw) for (i, cx, cy, z, hu, hv, _, pw) in st]
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     for sy in (1, -1):
-        a = [x for x in _arm(sy, 0.013) if x[3] >= L['wrist'][2] + 0.030]
-        d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 0.0)), 0.002)
+        a = [x for x in _arm(sy, 0.013) if x[3] >= L['wrist'][2] + 0.008]
+        d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 1.0)), 0.002)
     # standing collar: it closes the jacket at the neck and gives the short neck its line
     coll = swept_loft(P, stations=[(0, -0.002, 0.0, L['neck'][2] - 0.030, 0.082, 0.078, 0, 2.3),
                                    (1, -0.002, 0.0, L['neck'][2] + 0.030, 0.079, 0.075, 0, 2.3),
@@ -350,8 +355,12 @@ def jacket(P):
 
 def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
-    reg = np.maximum(P[:, 2] - (L['hip'][2] + 0.028), (L['ankle_joint'][2] + 0.050) - P[:, 2])
-    return shell_offset(body(P), P, 0.026, region=reg, rim=0.005, rim_h=0.004)
+    st = _torso(grow=0.022, zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100)
+    d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
+    for sy in (1, -1):
+        lg = [x for x in _leg(sy, 0.016) if x[3] >= L['ankle_joint'][2] + 0.050]
+        d = blend(d, swept_loft(P, stations=lg, safety=0.85, dome=(1.0, 0.0)), 0.008)
+    return d
 
 
 def sandals(P):
@@ -408,6 +417,7 @@ VIEWS = {
     'fullside': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
     'fullform': dict(pos=(3.20, -2.40, 1.30), target=(0.02, 0.0, 0.86), fov=28),
     'fullsideform': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
+    'hand': dict(pos=(0.45, 0.62, 0.78), target=(0.02, 0.21, 0.72), fov=20),
 }
 
 if __name__ == '__main__':

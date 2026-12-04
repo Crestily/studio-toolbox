@@ -234,3 +234,14 @@
   the section tables with a 26 mm grow. The waist flange goes away, but the legs come out too wide
   and swallow the hands, and the seat block leaves a lump at the crotch. Reverted for now; needs a
   smaller grow on the legs (about 16 mm) and the hands moved out from under the hip.
+
+## 02:04 - pants from sections, arms out, hands visible
+- Pants: seat from the torso sections (grow 22 mm) and each leg from the leg sections (grow 16 mm),
+  blended at the crotch. The flat waist flange is gone. Still baggy at the calf and there is no knee.
+- Arms: the shoulder, elbow and wrist joints are pushed 24 mm outward before the sweep, so the arm
+  hangs clear of the hip and the hand is not buried in the pant leg.
+- Hands: palm flattened (38 mm thick, 82 mm wide instead of 59 x 74), fingers shortened to 0.32 u and
+  thickened, sleeve cut back to the wrist and domed, so the palm shows below the cuff.
+- New 'hand' view for close checks.
+- Still wrong: feet are boxes on ball ankles, no knee in the pants, the jacket hem leaves a pointed
+  flap at the left waist, shoulders are square, neck short.
