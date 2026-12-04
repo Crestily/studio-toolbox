@@ -47,6 +47,6 @@ def cb(i, hh):
     print('iter', i, 'h max %.0f min %.0f  %.0fs' % (hh.max(), hh.min(), time.time() - t0), flush=True)
 
 h2, info = T.erode(h, cell, iters=ITERS, K=float(os.environ.get('K', 0.5)), Kc=float(os.environ.get('KC',2.5)), kd=0.6, erod=erod, hard=bed_hard,
-                   talus_deg=(33, 64), fill_passes=int(os.environ.get('FP', 40)), callback=cb)
+                   talus_deg=(33, 64), fill_passes=int(os.environ.get('FP', 40)), incision_width=float(os.environ.get('IW', 0)), callback=cb)
 np.savez_compressed(OUT, h=h2, h0=h, ero=info['erosion'], dep=info['deposit'], cell=cell, XR=XR, YR=YR)
 print('saved', OUT, 'eroded mean %.1f max %.1f deposit max %.1f' % (info['erosion'].mean(), info['erosion'].max(), info['deposit'].max()))
