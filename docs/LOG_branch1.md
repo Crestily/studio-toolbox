@@ -289,3 +289,19 @@ height, and the 50% measurement lands on a primary (0.121 m, 0.177 of base), not
 and now does, is hold 0.45 of base at the stem's own top.
 Confound to state: MAX_TURN = 10 deg/m from the direction experiment is still active in this build, which starved
 the crown (9,791 nodes against 38,185). Revert before Task A so the baseline count is comparable.
+
+## THE STEM CONTINUES INTO THE CROWN (the architecture fault behind every tree so far)
+Z_TRUNK_TOP 5.40 -> 9.60, the stem control polyline extended to it, the flare table remapped from a fraction of
+the stem to a fixed 2.95 m of height so a taller stem cannot stretch it, and the primaries moved from one fork
+point to seven attachments along the stem. Before -> after, same measurements:
+  stem top / height        48%  -> 87%   (9.70 m of 12.21 m)
+  primary attachments      1 point at 5.40 -> 4.18, 5.15, 6.00, 6.96, 7.80, 8.77, 9.74 m
+  attachment gap           n/a -> mean 0.93 m (target 0.67-1.33)
+  secondaries              24 (4.0 per primary) -> 77 (11.0 per primary, target 10-20)
+  trunk radius z 10%       0.684 -> 0.690 m
+  trunk radius z 25%       0.509 -> 0.600 m
+  trunk radius z 50%       0.121 -> 0.478 m   (0.69 of the 10% value; target 0.5; was 0.18)
+  level 1 heading          80.4 deg -> 89.4 deg branch vs 66.0 deg attraction
+  level 2 heading         108.1 deg -> 87.7 deg branch vs 73.7 deg attraction
+The half-height measurement now lands on the stem and it moves, as predicted. The direction fault remains and is
+now measurable against a real axis: the primaries leave horizontally while being pulled at 66 deg.

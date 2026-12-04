@@ -31,11 +31,11 @@ from core28 import rig, frame                        # noqa: E402
 H = 11.0                      # silhouette height, the unit the reference is quoted in
 _STATE = {}
 
-Z_TRUNK_TOP = 5.40            # where the trunk stops being a stem and the crown takes over
+Z_TRUNK_TOP = 9.60            # where the trunk stops being a stem and the crown takes over
 TRUNK_W = 0.145 * H           # widest trunk mass, as a fraction of silhouette height (reference: 0.14)
 STEM_END_RATIO = 0.45        # radius at the top of the stem as a fraction of its base: the trunk's own taper law
 STEM_PROFILE_POWER = 0.70    # the curve of that taper; below 1 keeps the lower trunk thick and thins it late
-MAX_TURN = 10.0               # degrees of heading change per METRE, in the integrator both hierarchies share
+MAX_TURN = None               # degrees of heading change per METRE, in the integrator both hierarchies share
 AXIAL_TAPER = 0.55            # radius lost along a branch's own length, independent of its laterals
 R_STEM = 0.355                # stem radius well above the flare; the flare table multiplies it
 class Lobes:                  # crown lobes: a ring round the axis, hashed radius and height
@@ -43,9 +43,9 @@ class Lobes:                  # crown lobes: a ring round the axis, hashed radiu
     PHASE = 0.35
     R_MIN = 3.6
     R_MAX = 5.8
-    Z_MIN = 5.6
-    Z_MAX = 7.9
-    Z_MID = 6.9
+    Z_MIN = 6.2
+    Z_MAX = 9.6
+    Z_MID = 8.2
     RAD = 3.0
 
 
@@ -66,11 +66,14 @@ CROWN = dict(centre=(0.0, 0.0), z0=2.90, z1=11.10, table=[
     [0.000, 0.90], [0.040, 2.10], [0.090, 3.30], [0.160, 4.30], [0.260, 5.10], [0.380, 5.60],
     [0.520, 5.65], [0.660, 5.20], [0.780, 4.30], [0.880, 3.10], [0.950, 1.90], [1.000, 0.40]], wobble=0.06)
 
-Z_SOCKETS = [(3.90, 16, 0.5), (4.25, 24, 2.1), (4.55, 32, 3.6), (4.85, 42, 5.1), (5.15, 56, 1.4), (5.40, 86, 2.9)]
+# primaries leave the stem along its length, every 0.9 m of usable height, not from one fork point
+Z_SOCKETS = [(4.20, 34, 0.5), (5.10, 36, 2.1), (6.00, 38, 3.6), (6.90, 40, 5.1), (7.80, 42, 1.4), (8.70, 44, 2.9),
+             (9.60, 88, 4.4)]
 
 
 def _flare(z):
-    return np.interp(z, np.linspace(-0.55, Z_TRUNK_TOP, len(FLARE)), [v for _, v in FLARE])
+    # the flare is a length in metres, not a fraction of the stem: a taller stem must not stretch it
+    return np.interp(z, np.linspace(-0.55, 2.40, len(FLARE)), [v for _, v in FLARE])
 
 
 def build(verbose=True):
@@ -85,7 +88,8 @@ def build(verbose=True):
     dome_v = lambda P: F('dome', P)
 
     # ---------------------------------------------------------------- 1 axis: the stem
-    ctrl = [(0.0, 0.0, -0.55), (0.06, 0.05, 0.9), (-0.07, 0.04, 2.2), (0.03, -0.05, 3.4), (0.0, 0.0, Z_TRUNK_TOP)]
+    ctrl = [(0.0, 0.0, -0.55), (0.06, 0.05, 0.9), (-0.07, 0.04, 2.2), (0.03, -0.05, 3.4), (0.0, 0.0, 5.2),
+            (-0.05, 0.04, 7.0), (0.04, 0.02, 8.4), (0.0, 0.0, Z_TRUNK_TOP)]
     TP = core41.spline(np.asarray(ctrl, float), 0.14)
     trunk_z = TP[:, 2]
     node_at = lambda z: int(np.argmin(np.abs(trunk_z - z)))
@@ -191,7 +195,7 @@ def build(verbose=True):
     crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 30000, seed=31, weight=cw)
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     sB, hB = laterals(runA, 2, spread=0.9)
-    runB = trim(stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.16), cvol)
+    runB = trim(stage(crown_pts, sB, 0.24, 1.10, 0.34, 26, 0.34, 0.16), cvol)
     runs.append(dict(run=runB, hosts=hB, src=0))
     sC, hC = laterals(runB, 2, spread=0.95)
     runC = trim(stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.52, 0.12), cvol)
