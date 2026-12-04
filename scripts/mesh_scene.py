@@ -6,9 +6,13 @@ sys.path[:0] = ['core', 'subjects', 'scenes']
 from core12 import *
 from core import develop
 sp, prefix = sys.argv[1], sys.argv[2]
-H = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}; DEF = 0.005
+DEF = 0.005          # per-object cell sizes, drape objects and the ground object all come from the scene:
+                     #   CELL = {name: metres}, DRAPE_OBJECTS = (names,), GROUND_NAME = name
 spec = importlib.util.spec_from_file_location('m', sp); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sc = m.scene
+CELL = dict(getattr(m, 'CELL', {}))              # per-object cell size in metres, by name
+DRAPE_OBJECTS = tuple(getattr(m, 'DRAPE_OBJECTS', ()))
+GROUND_NAME = getattr(m, 'GROUND_NAME', None)
 if os.environ.get('ONLY'):                      # render a subset of objects, for checking one part alone
     keep = set(os.environ['ONLY'].split(','))
     sc.objs = [o for o in sc.objs if o.name in keep]
@@ -21,15 +25,15 @@ for o in sc.objs:
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     else:
         t = time.time(); ex = getattr(m, 'EXTRACT', {}).get(o.name)
-        v, f, n = mesh_extract(o.sdf, ex['lo'] if ex else sc.bmin, ex['hi'] if ex else sc.bmax, h=ex['h'] if ex else H.get(o.name, DEF), slack=float(os.environ.get('SLACK', 1.25))); np.savez(cp, v=v, f=f)
+        v, f, n = mesh_extract(o.sdf, ex['lo'] if ex else sc.bmin, ex['hi'] if ex else sc.bmax, h=ex['h'] if ex else CELL.get(o.name, DEF), slack=float(os.environ.get('SLACK', 1.25))); np.savez(cp, v=v, f=f)
         print(o.name, len(v), 'extract %.1f s' % (time.time() - t), flush=True)
     if os.environ.get('RELAX'):
         rp = cp.replace('.npz', '_rx.npy')
         if os.path.exists(rp): v = np.load(rp)
         else:
-            t = time.time(); v = mesh_relax(v, f, o.sdf, iters=int(os.environ.get('RELAX')), e=0.5 * (getattr(m, 'EXTRACT', {}).get(o.name, {}).get('h') or H.get(o.name, DEF))); np.save(rp, v)
+            t = time.time(); v = mesh_relax(v, f, o.sdf, iters=int(os.environ.get('RELAX')), e=0.5 * (getattr(m, 'EXTRACT', {}).get(o.name, {}).get('h') or CELL.get(o.name, DEF))); np.save(rp, v)
             print(o.name, 'relax %.1f s' % (time.time() - t), flush=True)
-    if os.environ.get('DRAPE') and o.name in ('jacket', 'pants'):
+    if os.environ.get('DRAPE') and o.name in DRAPE_OBJECTS:
         d = np.load('/tmp/dr_%s.npz' % o.name); v, f = d['v'], d['f']
         if 'c' in d.files and os.environ.get('STRAINW'):
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
@@ -54,7 +58,7 @@ for name, (v, f) in meshes.items():
     for _ in range(getattr(m, 'SUBDIV', {}).get(name, 0)):
         v, f = mesh_subdivide(v, f); v = mesh_smooth(v, f, iters=1, lam=0.3)
     n = field_normals(v, O[name].sdf) if getattr(m, 'FIELD_NORMALS', False) else mesh_normals(v, f)
-    for r in ([] if os.environ.get('DRAPE') and name in ('jacket', 'pants') else RECIPE.get(name, [])):
+    for r in ([] if os.environ.get('DRAPE') and name in DRAPE_OBJECTS else RECIPE.get(name, [])):
         k = r.get('kind', 'wrinkle')
         if k == 'bumps': v = mesh_bumps(v, n, r['fn'](v))
         elif k == 'folds': v = mesh_folds(v, n, r['region'], r['n'], r['length'], r['width'], r['amp'], r['bias'], r['spread'], seed=r.get('seed', 0))
@@ -76,7 +80,7 @@ for name, (v, f) in meshes.items():
     if POSE_SPEC: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
     if len(v) == 0:
         print(name, 'EMPTY MESH'); continue
-    if name in ('jacket', 'pants'):
+    if name in DRAPE_OBJECTS:
         v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
         print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))
     COL.append(np.tile(_C.get(name, _DC), (len(v), 1))); GRP.append(np.full(len(v), len(GRP)))
@@ -90,8 +94,8 @@ _gi = {nm: len(getattr(m, 'STRANDS', {})) + i for i, nm in enumerate(_names)}
 _gi.update({h: 100 + i for i, h in enumerate(getattr(m, 'STRANDS', {}))})
 COL0 = COL.copy()   # before the paint rules, so a clay render can show the paint at partial strength
 COL = apply_paint(np.concatenate(RV), np.concatenate(RN), COL, lambda o: GRP == _gi[o], getattr(m, 'COLOR_RULES', []))
-if POSE_SPEC and 'sandals' in meshes and not os.environ.get('NOGROUND'):
-    _gm = GRP == _gi['sandals']; _dz = np.concatenate(RV)[_gm, 2].min() - V[_gm, 2].min(); V[:, 2] += _dz; print('ground shift %.3f' % _dz)
+if POSE_SPEC and GROUND_NAME in meshes and not os.environ.get('NOGROUND'):
+    _gm = GRP == _gi[GROUND_NAME]; _dz = np.concatenate(RV)[_gm, 2].min() - V[_gm, 2].min(); V[:, 2] += _dz; print('ground shift %.3f' % _dz)
 SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights

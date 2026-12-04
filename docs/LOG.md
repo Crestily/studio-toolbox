@@ -899,3 +899,18 @@ meets the jaw corner.
   scripts/calib_ops.py and calib_offset.py (hardcoded scene path and stations), mesh_scene.py (leftover
   jacket/pants/sandals plumbing), pass_sheet.py (hardcoded target path), and core10.eye()/mouth() which
   are named by body part and unused by the head.
+
+## Audit fixes: no subject paths or body names left in the tools
+- `scripts/calib_offset.py` and `scripts/calib_ops.py` take the scene path as the first argument and the
+  probe stations as `z0:z1:label` after it; the stage comes from the scene or the environment. Nothing
+  in them names this head any more.
+- `scripts/mesh_scene.py` no longer knows any object: the per-object cell sizes, the drape objects and
+  the ground object come from the scene as `CELL`, `DRAPE_OBJECTS`, `GROUND_NAME`. The seven figure
+  scenes that used the old built-in table now carry those numbers themselves.
+- `scripts/pass_sheet.py` takes `--target PATH`, and the landmark rows and columns it draws on the photo
+  are the target's own `photo.sheet_rows` / `photo.sheet_cols`.
+- `core10.eye()` is now `ball_with_lid()`, `core10.mouth()` is now `slot_with_lip()`; the one scene that
+  called them (`scenes/naruto2.py`) is updated. They were the only body-named tools in the library.
+- Checked after the moves: the head rebuilds to the same numbers (chin 72/68, jaw 136.5/126, cheek
+  184.5/182, temple 148.5/168, depth 191.2/192, height 259.5/262), solver error 0.02417, and a clay
+  render still comes out.

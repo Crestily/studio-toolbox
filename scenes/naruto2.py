@@ -5,6 +5,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
 from core11 import *
 import figure_tools as F
 
+# cell sizes, drape targets and the ground object are scene numbers, not renderer knowledge
+CELL = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}
+DRAPE_OBJECTS = ('jacket', 'pants')
+GROUND_NAME = 'sandals'
+
 TITLE = 'NARUTO UZUMAKI  -  structure pass'
 
 # landmarks: figure faces +x, up is +z, height about 1.72
@@ -71,7 +76,7 @@ def eyes(P):
     out = None
     for sy in (1, -1):
         c = (0.048, sy * EYE_C[1], EYE_C[2])
-        ball, iris_r, pupil_r, lid = eye(P, c, 0.0170, look=(1.0, sy * 0.05, 0.02),
+        ball, iris_r, pupil_r, lid = ball_with_lid(P, c, 0.0170, look=(1.0, sy * 0.05, 0.02),
                                         iris_r=0.60, pupil_r=0.28, lid=0.92)
         cap = shell_offset(ball, P, 0.0032, region=(P[:, 2] - (c[2] + 0.004)))
         b = np.minimum(ball, cap)
@@ -89,7 +94,7 @@ def eyes(P):
     out = None
     for sy in (1, -1):
         c = (0.058, sy * 0.044, 1.582)
-        ball, iris_r, pupil_r, lid = eye(P, c, 0.0165, look=(1.0, sy * 0.06, 0.04),
+        ball, iris_r, pupil_r, lid = ball_with_lid(P, c, 0.0165, look=(1.0, sy * 0.06, 0.04),
                                         iris_r=0.62, pupil_r=0.30, lid=0.78)
         b = np.minimum(ball, lid)                                                # the lid cuts the ball
         out = b if out is None else np.minimum(out, b)

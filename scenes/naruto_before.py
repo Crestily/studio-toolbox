@@ -9,6 +9,11 @@ from core11 import *
 import core as C
 import figure_tools as F
 
+# cell sizes, drape targets and the ground object are scene numbers, not renderer knowledge
+CELL = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}
+DRAPE_OBJECTS = ('jacket', 'pants')
+GROUND_NAME = 'sandals'
+
 TITLE = 'NARUTO UZUMAKI  -  smooth mesh'
 
 # --- landmarks (metres; figure faces +x, up is +z, height about 1.72, anime head size)

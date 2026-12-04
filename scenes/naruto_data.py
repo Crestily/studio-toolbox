@@ -7,6 +7,11 @@ sys.path[:0] = [os.path.join(HERE, '..', 'core'), os.path.join(HERE, '..', 'subj
 from scene_data import DataScene
 import naruto4 as N
 from core11 import *
+
+# cell sizes, drape targets and the ground object are scene numbers, not renderer knowledge
+CELL = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}
+DRAPE_OBJECTS = ('jacket', 'pants')
+GROUND_NAME = 'sandals'
 DS = DataScene(os.path.join(HERE, '..', 'rigs', 'naruto_scene.json'))
 CLAY = N.CLAY
 objs = DS.objects(CLAY)

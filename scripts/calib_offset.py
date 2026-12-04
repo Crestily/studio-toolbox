@@ -1,20 +1,21 @@
 # Does a brush amount mean a distance? Ask the surface, not the silhouette: probe how far out the
 # surface is at one station before and after a single op, and compare with the number asked for.
 # A silhouette scan cannot see a local move, because it reports the widest point anywhere along the ray.
-# python3 scripts/calib_offset.py
+# python3 scripts/calib_offset.py [SCENE.py] [STAGE]
 import os, sys
 import numpy as np
 sys.path.insert(0, '/downloads'); sys.path.insert(0, '/downloads/core')
 os.chdir('/downloads')
-os.environ['STAGE'] = 'skull'
+SCENE = sys.argv[1] if len(sys.argv) > 1 else '/downloads/scenes/skull.py'
+os.environ.setdefault('STAGE', sys.argv[2] if len(sys.argv) > 2 else 'skull')
 import importlib.util
-spec = importlib.util.spec_from_file_location('skullscene', '/downloads/scenes/skull.py')
+spec = importlib.util.spec_from_file_location('probe_scene', SCENE)
 M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
 C21 = M.C21
 from core11 import surface_point
 
 LO = np.asarray(M.LO, float); HI = np.asarray(M.HI, float)
-BASE = M._PASS0
+BASE = M._PASS0                       # the scene exposes the mass under its brush ops
 
 
 def surface(field, axis, u, v, lo=-0.001, hi=0.150):

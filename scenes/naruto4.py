@@ -11,6 +11,11 @@ from core11 import *
 from human_rig import *
 from naruto3 import band, plate, FACE_X, _surface_x, _strands
 
+# cell sizes, drape targets and the ground object are scene numbers, not renderer knowledge
+CELL = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}
+DRAPE_OBJECTS = ('jacket', 'pants')
+GROUND_NAME = 'sandals'
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIG = rig_load(os.path.join(HERE, '..', 'rigs', 'naruto.json'))
 L = rig_landmarks(RIG)

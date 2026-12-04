@@ -33,6 +33,11 @@ def body(P):
 
 # ---- head: skull from the rig, then planes and sculpt moves, all numbers
 from core15 import facet_cut
+
+# cell sizes, drape targets and the ground object are scene numbers, not renderer knowledge
+CELL = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}
+DRAPE_OBJECTS = ('jacket', 'pants')
+GROUND_NAME = 'sandals'
 _F = RIG['face']
 hc, H, W, D = L['head_centre'], L['head_h'], L['head_w'], L['head_d']
 chin_z = L['chin'][2]

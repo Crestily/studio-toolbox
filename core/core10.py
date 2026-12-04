@@ -3,9 +3,9 @@
 1. decal()      - mark a surface by colour without adding geometry (whisker marks, mouth line,
                   brows, fabric print, badge faces). Before this every mark had to be a bump, so
                   marks read as gills.
-2. eye()        - an eye assembly: ball, iris, pupil, and a lid shell that can cut over the ball.
+2. ball_with_lid() - a ball with a gaze, an iris/pupil region and a lid shell: ball, iris, pupil, and a lid shell that can cut over the ball.
                   Before this eyes were single beads with no gaze and no lid.
-3. mouth()      - a mouth: interior cavity, lip crease and corner. Before this there was no mouth
+3. slot_with_lip() - a slot with a lip line: interior cavity, lip crease and corner. Before this there was no mouth
                   at all, only a shallow dimple.
 
 All general: nothing here knows about any character.
@@ -60,8 +60,8 @@ def decal(pts=None, width=0.010, color=(0.35, 0.20, 0.12), rough=0.45, project='
 
 
 @tool('shape')
-def eye(P, c, r=0.030, look=(1.0, 0.0, 0.0), iris_r=0.55, pupil_r=0.28, lid=0.62, lid_drop=0.0):
-    """An eye at c looking along `look`: returns (ball, iris_region, pupil_region, lid_cut).
+def ball_with_lid(P, c, r=0.030, look=(1.0, 0.0, 0.0), iris_r=0.55, pupil_r=0.28, lid=0.62, lid_drop=0.0):
+    """A ball at c looking along `look`: returns (ball, iris_region, pupil_region, lid_cut).
     ball is a sphere of radius r; iris/pupil are regions on its front for flat colour layers;
     lid_cut is a half-space shell that can be subtracted to open or half-close the eye.
     General: any eyeball with a gaze and a lid."""
@@ -81,9 +81,9 @@ def eye(P, c, r=0.030, look=(1.0, 0.0, 0.0), iris_r=0.55, pupil_r=0.28, lid=0.62
 
 
 @tool('shape')
-def mouth(P, c, w=0.060, h=0.018, depth=0.014, corner=0.004, curve=0.35):
-    """A mouth at c: returns (cavity, lip_line). cavity is a shallow curved slot you subtract to open
-    the mouth; lip_line is a polyline (x,y,z) to feed decal() for the lip colour.
+def slot_with_lip(P, c, w=0.060, h=0.018, depth=0.014, corner=0.004, curve=0.35):
+    """A slot at c: returns (cavity, lip_line). cavity is a shallow curved slot you subtract to open
+    a gap; lip_line is a polyline (x,y,z) to feed decal() for the lip colour.
     General: any mouth, vent or slot with a lip line."""
     c = np.asarray(c, float)
     q = np.abs(P[:, 0] - c[0]) / max(w * 0.5, 1e-6)

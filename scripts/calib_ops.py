@@ -3,14 +3,16 @@
 # nothing at all. Place ops inside the silhouette.
 # The field is scanned on a slab: for each z, the widest y that still has solid material anywhere along x.
 # That is the width the render would show at that height.
-# python3 scripts/calib_ops.py            -> baseline and one op per line
+# python3 scripts/calib_ops.py [SCENE.py] [z0:z1:label ...]  -> baseline and one op per line
 import os, sys, json
 import numpy as np
 sys.path.insert(0, '/downloads'); sys.path.insert(0, '/downloads/core')
 os.chdir('/downloads')
-os.environ['BIGPASS'] = '0'
+SCENE = sys.argv[1] if len(sys.argv) > 1 else '/downloads/scenes/skull.py'
+os.environ.setdefault('STAGE', 'skull')
+os.environ.setdefault('BIGPASS', '0')
 import importlib.util
-spec = importlib.util.spec_from_file_location('skullscene', '/downloads/scenes/skull.py')
+spec = importlib.util.spec_from_file_location('probe_scene', SCENE)
 M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
 C21 = M.C21
 
@@ -34,12 +36,16 @@ def band(field, z0, z1):
     return max(width(field, z) for z in ZS if z0 <= z <= z1)
 
 base = M._PASS0
-print('baseline  eye %.1f  cheek %.1f  jaw %.1f' % (band(base, 0.130, 0.150), band(base, 0.100, 0.120), band(base, 0.020, 0.035)))
+# stations come from the command line as z0:z1:label, so nothing here belongs to one subject
+STATIONS = [tuple(a.split(':')) for a in sys.argv[2:]] or [('0.130', '0.150', 'eye'), ('0.100', '0.120', 'cheek'), ('0.020', '0.035', 'jaw')]
+def row(field):
+    return '  '.join('%s %.1f' % (lab, band(field, float(z0), float(z1))) for z0, z1, lab in STATIONS)
+print('baseline  ' + row(base))
 
 def try_op(op, label):
     d = C21.clay_pass(base, np.zeros((1, 3)), {'brush': [op]}, LO, HI)
     f = lambda P: C21.clay_pass(base, P, {'brush': [op]}, LO, HI)
-    print('%-28s eye %.1f  cheek %.1f  jaw %.1f' % (label, band(f, 0.130, 0.150), band(f, 0.100, 0.120), band(f, 0.020, 0.035)))
+    print('%-28s %s' % (label, row(f)))
 
 for amt in (0.005, 0.010, 0.020):
     try_op({"kind": "cut", "at": [-0.085, 0.088, 0.138], "size": [0.030, 0.034], "axis": "y", "amount": amt, "mirror": True, "snap": {"off": 0.0}},

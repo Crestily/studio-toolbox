@@ -6,9 +6,13 @@
 import sys, json, os
 from PIL import Image, ImageDraw, ImageFont
 
-out, photo, prefix = sys.argv[1], sys.argv[2], sys.argv[3]
-views = sys.argv[4:] or ['front', 'three4', 'side']
-P = json.load(open('/downloads/targets/anime_head.json'))['proportions']['photo']
+args = [a for a in sys.argv[1:]]
+TARGET = '/downloads/targets/anime_head.json'
+if '--target' in args:
+    i = args.index('--target'); TARGET = args[i + 1]; del args[i:i + 2]
+out, photo, prefix = args[0], args[1], args[2]
+views = args[3:] or ['front', 'three4', 'side']
+P = json.load(open(TARGET))['proportions']['photo']
 px = P['pixels']
 
 try:
@@ -20,14 +24,12 @@ except Exception:
 im = Image.open(photo).convert('RGB')
 W, H = im.size
 d = ImageDraw.Draw(im)
-rows = [('brow', px['brow'], (255, 60, 60)), ('eye line', px['eye_line'], (255, 140, 40)),
-        ('nose base', px['nose_base'], (60, 200, 90)), ('mouth line', px['mouth_line'], (60, 120, 255)),
-        ('chin', px['chin'], (200, 60, 220))]
+# the rows drawn on the photo are the target's own: photo.sheet_rows = [[key, [r, g, b]], ...]
+rows = [(k, px[k], tuple(c)) for k, c in P.get('sheet_rows', [])]
 for name, y, col in rows:
     d.line([(0, y), (W, y)], fill=col, width=2)
     d.text((6, y - 20), name, fill=col, font=F)
-for name, x0, x1, col in [('nostrils', px['nostril_x'][0], px['nostril_x'][1], (60, 200, 90)),
-                          ('mouth', px['lip_x'][0], px['lip_x'][1], (60, 120, 255))]:
+for name, x0, x1, col in [(k, px[k][0], px[k][1], tuple(c)) for k, c in P.get('sheet_cols', [])]:
     d.line([(x0, 0), (x0, H)], fill=col, width=2)
     d.line([(x1, 0), (x1, H)], fill=col, width=2)
 
