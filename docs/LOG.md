@@ -344,3 +344,9 @@ Jacket torso, two sleeves, collar, pants waist and two legs are now their own no
 
 ## 05:35 sculpt brushes (core18) + head craft
 core18: brush, brush_path, crease (V groove with lips), ridge, pinch, smooth_region, plane_press, measure (extent, width, angle, depth), apply_sculpt (data list). Wired into mesh_scene per object (SCULPT dict in the scene data, NOSCULPT=1 off, SCK scales all depths). Head crafted with 10 numbers-only ops: brow ridge, nose bridge, jaw crease both sides, eye socket carve, cheek plane press, chin pinch. Read: brow, nose and jaw line appear; eyes now bulge as white puffs, worse than before. Next: eye socket that holds the eye (lid ring from a carved rim), then hair clumps.
+
+## 05:37 NEW figure, stage 1: rig of numbers + separate parts (scenes/fig_new.py)
+User msg 58595006: stop patching, build a new figure. `rigs/naruto_new.json` is the design: 6.8 heads, legs 51% of height, waist 0.88 hu, shoulders 1.55 hu, skull 0.66 hu wide (smaller than the hair mass will be), arm to wrist 2 hu. `scenes/fig_new.py` builds it from the rig with human_rig fields: body (torso + arms + legs), head (rig skull + 9 facet planes + 8 sculpt moves), jacket / sleeveL / sleeveR / collar / pants as separate shells over the skin with their own trim, hands, sandals, eyes. No blend between parts.
+First render `_n1_all.png` (front, 3/4): proportions read (long legs, narrow waist, small head), sleeves and collar are separate.
+Bugs: a hole in the jacket chest (shell trim), black noise band at the jacket/pants seam, skin strips down the outer thighs, no hair yet, no band/plate, hands are mitts.
+Next: fix the three shell bugs, add hair clumps + band + plate, then sculpt the face and set the pose.
