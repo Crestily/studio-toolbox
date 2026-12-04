@@ -133,27 +133,37 @@ class Mass:
         return float(np.min(R))
 
     def feasibility(self):
-        """Minimum curvature radius against the largest section half-width in the bending plane.
+        """Minimum curvature radius against the OUTLINE's real reach off the spine.
 
         A sweep whose section is wider than the rail's radius of curvature passes through itself on the
         inside of the bend at every resolution, so it is not a meshing problem and no h fixes it. The
         construction is refused rather than built and then reported as a self-intersection, for the same
         reason the rim radius and the coincident cap are refused: a construction that cannot be expressed
-        cannot be got wrong. Conservative: the widest half-extent of the section over the whole rail.
+        cannot be got wrong.
+
+        THE QUANTITY MEASURED IS THE OUTLINE'S REACH, NOT w AND h. A check that measures the nominal
+        quantity instead of the real one passes inputs it was built to refuse: on the freeform mass the
+        section half-extent is 0.0500 m and the check read 2.92 (a pass) while the outline reaches
+        0.2238 m, a real ratio of 0.65, and the mesh came out with 1,727 crossing pairs.
         """
         u = np.linspace(0.0, 1.0, 129)
         w, h = self.wh(u)
-        half = 0.5 * max(float(np.max(w)), float(np.max(h)))
+        o = self.outline(u)
+        half = float(np.max(np.maximum(np.abs(o[..., 0]).max(1) * w, np.abs(o[..., 1]).max(1) * h)))
+        nominal = 0.5 * max(float(np.max(w)), float(np.max(h)))
         R = self.min_curvature_radius()
+        self._feas = (R, half, nominal, R / half if half > 0 else np.inf)
         return R, half, R / half if half > 0 else np.inf
 
     def check_feasible(self):
         R, half, ratio = self.feasibility()
+        nominal = self._feas[2]
         if ratio < 1.0:
             raise ValueError(
-                'infeasible sweep: smallest radius of curvature %.4f m is below the section half-width '
-                '%.4f m (ratio %.2f). Widen the bend or narrow the section; no cell size can fix this.'
-                % (R, half, ratio))
+                'infeasible sweep: outline reach %.4f m (section half-extent %.4f m, which is NOT the reach) '
+                'against a smallest curvature radius of %.4f m: feasible ratio %.2f < 1. Widen the bend, narrow '
+                'the section, or lower the outline peaks; no cell size can fix this.'
+                % (half, nominal, R, ratio))
         return R, half, ratio
 
     def field(self):
