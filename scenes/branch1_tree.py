@@ -275,6 +275,8 @@ def build(verbose=True):
                             vigour_min=float(os.environ.get('TIP_VMIN', '0.03')),
                             up_bias=float(os.environ.get('TIP_UP', '0.10')),
                             out_bias=float(os.environ.get('TIP_OUT', '0.07')),
+                            up_bias_tip=float(os.environ.get('TIP_UP_TIP', '0.0')) or None,
+                            bias_span=float(os.environ.get('TIP_SPAN', '6.0')),
                             max_order=int(os.environ.get('TIP_ORDER', '6')),
                             max_nodes=int(os.environ.get('TIP_NODES', '60000')), seed_rng=7,
                             points=crown_pts, attr_w=float(os.environ.get('ATTR_W', '0.30')), attr_radius=1.2)

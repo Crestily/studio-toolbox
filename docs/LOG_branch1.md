@@ -662,3 +662,24 @@ The two measures that do describe the crown, at up 0.10 / out 0.07:
 
 So the crown sits from 4 m to 13 m on a 9.6 m stem, with its mass centred on the stem's top. The flat underside
 in the picture is the crown's lower surface seen in silhouette, not an absence of downward branches.
+
+## Slab profile, azimuth table, collar rule, and the up-bias as a rate
+
+SLAB PROFILE of branch length by height (m), tips mode, up 0.10 / out 0.07:
+4:0.003 5:0.011 6:0.042 7:0.106 8:0.155 9:0.163 10:0.155 11:0.151 12:0.123 13:0.090. The crown sits from
+4 m to 13 m on a 9.6 m stem and the mass peaks at the stem top. No sharp cutoff at the top, so the crown is not
+flat-topped in the slab sense.
+
+AZIMUTH of tip length, 30 degree bins: 0.069 0.056 0.067 0.060 0.109 0.135 0.105 0.092 0.074 0.064 0.075 0.095.
+Twelve bins between 0.056 and 0.135 with no opposite pair carrying the mass, so the tree is NOT a fan; the
++x share of 0.574 against 0.426 is the residual of the attraction-modifier era and is close to uniform.
+
+COLLAR RULE: a collar now requires a departing lateral (`self.lateral[node]`). The count did not change - 13
+collars at 13 lateral departures - so the beads in the picture are not collars at non-departing junctions. They
+are the collar swells themselves (h_rel 3.5, fillet 0.75) or the radius profile at the junctions, and that is
+the next thing to measure rather than assume.
+
+UP-BIAS AS A RATE: `up_bias_tip` and `bias_span` make the bias grow from the branch's base to its tip. At
+up 0.10 with tip 0.45 over a 6 m span, the tip elevation measured from its own socket moves from p10 -2,
+median 22, p90 57 to p10 -1, median 27, p90 61, and the top slabs fill slightly (12:0.123 to 0.131, 13:0.090 to
+0.098). A real effect and a small one at this scale, so the span or the crown's path length is the next lever.

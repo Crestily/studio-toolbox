@@ -661,6 +661,12 @@ class Network:
             rc = float(self.r[node])
             if min(rp, rc) < min_radius or self.depth[b] > max_depth:
                 continue
+            # A COLLAR BELONGS ONLY WHERE A BRANCH ACTUALLY DEPARTS. A fork in the parent's own chain - a
+            # segment boundary with no lateral leaving - has nothing to blend, and collaring it puts a swelling
+            # at every joint, which is what turns a trunk into a string of beads (13 collar components on a
+            # trunk with 7 real attachments).
+            if not bool(self.lateral[node]):
+                continue
             if len(out) >= max_count:
                 break
             # the two tubes, cut back to a short run either side of the fork
@@ -971,6 +977,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
+              up_bias_tip=None, bias_span=6.0,
               forks_per_tip=99,
               max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6):
     """THE OTHER GROWTH MODE: no attractors, no target volume. Every tip carries a direction, a length
@@ -987,7 +994,8 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
     for pos, d in seeds:
         d = _unit(np.asarray(d, float))
         P.append(np.asarray(pos, float)); par.append(-1); dirs.append(d); ORD.append(0); VIG.append(float(vigour0))
-        tips.append([len(P) - 1, d.copy(), float(vigour0), 0, 0.0, 0, 0])
+        tips.append([len(P) - 1, d.copy(), float(vigour0), 0, 0.0, 0, 0, 0.0])
+    up_bias_tip = up_bias if up_bias_tip is None else float(up_bias_tip)
     A = None if points is None else np.asarray(points, float).reshape(-1, 3)
     kdA = None if A is None else cKDTree(A)
     while tips and len(P) < max_nodes:
@@ -1005,7 +1013,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
                     t[2] *= 1.0 + attr_w * (float(((v @ d) > 0).mean()) - 0.5)
         nxt = []
         for t in tips:
-            i, d, vig, order, acc, fc, nf = t
+            i, d, vig, order, acc, fc, nf, travelled = t
             if vig < vigour_min:
                 continue
             out = np.array([P[i][0], P[i][1], 0.0])
@@ -1015,7 +1023,13 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
             # declared fork angle and flattens the whole crown into one plane (measured: 0.89 of the branch
             # length inside a 60-degree azimuth band, and 0.95 of it on one side of the trunk). A bias is a
             # fixed angular pull per step toward a declared target direction, so it converges instead of piling up.
-            _tgt = up_bias * np.array([0.0, 0.0, 1.0]) + out_bias * out
+            # THE UP BIAS IS A RATE THAT GROWS ALONG THE BRANCH. A real limb leaves steeply and turns
+            # progressively upward as gravitropism accumulates, which is why a tree's outline is convex; a
+            # constant bias sets one angle for the whole limb and produces an umbrella (measured: up 0.04 / out
+            # 0.12 gave long horizontal limbs and a crown whose tips sat in the 45-67 deg band only).
+            _prog = min(1.0, travelled / max(1e-9, bias_span))
+            _ub = up_bias + (up_bias_tip - up_bias) * _prog
+            _tgt = _ub * np.array([0.0, 0.0, 1.0]) + out_bias * out
             if float(np.linalg.norm(_tgt)) > 1e-9:
                 d = _unit(d + bias_rate * (_unit(_tgt) - d))
             # the LENGTH INCREMENT is the third thing a tip carries: a vigorous tip reaches further, a weak one
@@ -1051,10 +1065,10 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
                                           lateral_at)):
                     P.append(P[i] + dd * adv + d * (adv * (back - 1.0) if back < 1.0 else 0.0))
                     par.append(i); dirs.append(dd); ORD.append(oo); VIG.append(float(vv))
-                    nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1, nf + 1])
+                    nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1, nf + 1, 0.0])
                 continue
             P.append(P[i] + d * adv); par.append(i); dirs.append(d); ORD.append(order); VIG.append(float(vig))
-            nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc, nf])
+            nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc, nf, travelled + adv])
         tips = nxt
     return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float),
                 order=np.array(ORD, int), vigour=np.array(VIG, float))
