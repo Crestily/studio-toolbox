@@ -62,7 +62,10 @@ def frames(P):
     N = np.zeros_like(P); B = np.zeros_like(P)
     N[0] = n0 / np.linalg.norm(n0)
     B[0] = np.cross(T[0], N[0])          # the first binormal, without which ring 0 collapses onto a line and the
-    B[0] /= max(np.linalg.norm(B[0]), 1e-12)   # sweep's first ring, its cap and any band on it are degenerate
+    _b0 = np.linalg.norm(B[0])           # sweep's first ring, its cap and any band on it are degenerate
+    if _b0 < 1e-6:                       # a zero-length binormal is a construction error, not a knife edge to hide
+        raise ValueError('rail1.frames: the first binormal is zero (tangent %s); the frame cannot be built' % (T[0],))
+    B[0] /= _b0
     for i in range(1, len(P)):
         v1 = P[i] - P[i - 1]
         c1 = np.dot(v1, v1)
