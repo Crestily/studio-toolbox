@@ -449,7 +449,7 @@ def tiles(grid, subdiv=4, shrink=0.0, project=True, weld_tol=1e-7):
     return dict(V=Vw, F=Tri, tile=Tt, centre=np.array(cen), size_u=np.array(su), size_v=np.array(sv), report=rep)
 
 
-def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5, axis='plumb', min_gap=None, face_extent=None):
+def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5, axis='plumb', min_gap=None, face_extent=None, flat_rate=15.0, flat_window=1.0):
     """Placements for repeating one element (an opening, a panel, a boss) across ONE face of an envelope, orientation following the local
     surface normal. The face is selected by its outward side: a constant direction, or a FUNCTION side(height) -> direction evaluated at
     each mesh face's own height along `up`. A function is what a twisting envelope needs (a tower whose plan turns per drum): every face
@@ -519,30 +519,42 @@ def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_
         g.report.append(dict(name='gap', ok=not bad.any(), worst=float(nn.min()),
                              message='closest pair of placements %.4f m (asked for at least %.4f); %d of %d placements are closer than that, so their elements overlap' % (
                                  float(nn.min()), float(min_gap), int(bad.sum()), len(P))))
-    # ---- coverage, against the RIGHT denominator: the buildable face (where the surface is flat, so a window can sit on it) and the
-    # whole perimeter. A single ratio against the perimeter says "the section has curved corners", which is not a defect of the array.
+    # ---- coverage against BOTH denominators, labelled, and the denominator is the flat RUN the band sits on, not the total flat length
+    # of the row (a four-sided plan has four flat faces; summing them would compare one face's band against all four).
+    # Flatness is the RATE the normal turns over a fixed 1 m arc window: on this twisted drum the flat faces read 5-9 deg/m (the
+    # alternating triangle normals of the faceted band, which is the noise floor) and the corners read 26-30 deg/m, so the threshold sits
+    # between them. A per-segment difference is noise (0.78 m at one cell size, 34.6 m at another) and a fixed 5 deg angular window
+    # measures the twist, not the flatness.
     try:
         ffull = height_field(V, up); cov = []
         for lv in np.unique(g.levels):
-            tot = fl = 0.0
+            best = 0.0; tot = 0.0; med = 0.0; cor = 0.0; spread = 0.0
             for ch in isolines(V, F, ffull, float(lv)):
                 P = ch['points']; Q = np.r_[P, P[:1]] if ch['closed'] else P
                 seg = np.linalg.norm(np.diff(Q, axis=0), axis=1); tot += float(seg.sum())
-                fi = ch['faces']
-                nr = Nf[fi]
-                ref0 = _n(np.mean([_n(np.asarray(side(float(z)), float)) for z in P[:, 2]], axis=0) if callable(side) else Sd[fi][0])
-                ref = _n(nr[int(np.argmax(nr @ ref0))])              # the flat face's own normal: on a twisted body the side direction is NOT the face normal
-                ang = np.degrees(np.arccos(np.clip((nr * ref).sum(1), -1, 1)))
-                fl += float(seg[ang < 5.0].sum())
+                nr = Nf[ch['faces']]; nr = nr / np.maximum(np.linalg.norm(nr, axis=1), 1e-12)[:, None]
+                if len(seg) < 2: continue
+                sc = np.r_[0.0, np.cumsum(seg)]; win = max(float(flat_window), 2.0 * float(np.median(seg)))
+                j = np.clip(np.searchsorted(sc, sc[:-1] + win), 0, len(nr) - 1)
+                rate = np.degrees(np.arccos(np.clip((nr * nr[j]).sum(1), -1, 1))) / np.maximum(sc[j] - sc[:-1], 1e-9)
+                med = float(np.median(rate)); cor = float(np.percentile(rate, 90))
+                within = (nr @ nr.T) > np.cos(np.radians(5.0)); spread = float((within @ seg).max()) / max(float(seg.sum()), 1e-9)
+                flat = rate <= flat_rate                                            # contiguous runs of flat segments, longest wins
+                best = max(best, float(seg[flat].sum()) if flat.all() else float(max(
+                    [float(seg[k].sum()) for k in np.split(np.arange(len(flat)), np.where(np.diff(flat.astype(int)) != 0)[0] + 1) if len(k) and flat[k[0]]] or [0.0])))
             got = sum(r['length'] for r in g.rows if abs(r['level'] - float(lv)) < 1e-9)
-            if tot > 1e-9: cov.append((got, tot, fl))
+            if tot > 1e-9: cov.append((got, tot, best, spread, med, cor))
         if cov:
-            got = np.array([a for a, b, c in cov]); tot = np.array([b for a, b, c in cov]); fl = np.array([c for a, b, c in cov])
+            got = np.array([a for a, b, c, d, e, f2 in cov]); tot = np.array([b for a, b, c, d, e, f2 in cov])
+            fl = np.array([c for a, b, c, d, e, f2 in cov]); sp = np.array([d for a, b, c, d, e, f2 in cov])
+            md = np.array([e for a, b, c, d, e, f2 in cov]); cr = np.array([f2 for a, b, c, d, e, f2 in cov])
             step = float(np.mean([r['step'] for r in g.rows])) if g.rows else float(spacing[1])
             fb = float(np.mean(got / np.maximum(fl, 1e-9))); pp = float(np.mean(got / np.maximum(tot, 1e-9)))
             g.report.insert(1, dict(name='coverage', ok=fb > 0.5, worst=fb,
-                                    message='the band covers %.1f%% of the whole perimeter (%.2f m of %.2f m, so %d of the %.1f columns around the section). That denominator includes the curved corners, which no window can sit on, so read it as "how much of the section this call covers", not as a defect of the array. side_cos %.2f sets it. Coverage of the BUILDABLE (flat) face is measured as %.1f%% and is NOT YET TRUSTWORTHY: the flat-length probe picks its reference normal from the single most side-aligned triangle and collapses on a twisted body, so it is reported here only to keep the defect visible.' % (
-                                        100 * pp, float(got.mean()), float(tot.mean()), int(round(float(got.mean()) / step)), float(tot.mean()) / step, side_cos, 100 * fb)))
+                                    message='BUILDABLE face: the band covers %.1f%% of the longest flat run on its row (%.2f m of %.2f m, so %d of the %.1f columns that fit there). PERIMETER: %.1f%% (%.2f m of %.2f m around the section, so %d of %.1f columns) - that denominator includes the curved corners, which cannot take an element, so read it as how much of the section this call covers, not as a defect. Flatness is the normal turning no faster than %.1f deg/m over a %.1f m arc window; the row reads %.1f deg/m at the median and %.1f deg/m at the 90th percentile, so the flat face sits near the faceting noise and the corners are the rest. Only %.1f%% of the row lies within 5 deg of any single normal, which is the twist talking, not the flat face. face_extent=%.2f fills the flat run at your column step; side_cos %.2f sets how much of it is reached.' % (
+                                        100 * fb, float(got.mean()), float(fl.mean()), int(round(float(got.mean()) / step)), float(fl.mean()) / step,
+                                        100 * pp, float(got.mean()), float(tot.mean()), int(round(float(got.mean()) / step)), float(tot.mean()) / step,
+                                        flat_rate, flat_window, float(md.mean()), float(cr.mean()), 100 * float(sp.mean()), float(fl.mean()), side_cos)))
     except Exception:
         pass
     if declared is not None:

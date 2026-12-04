@@ -319,3 +319,25 @@ drum, so 11.51 m of it is about 73 per cent, 6 of 7.8 columns). My first attempt
 most side-aligned triangle's normal", which collapses to 2.26 m on a twisted body because the most side-aligned triangle is not on the
 flat. The report line says so in words rather than printing a 510 per cent coverage that would read as a broken design. Fix: take the
 reference normal as the modal normal of the row (histogram of triangle normals weighted by segment length), not the argmax.
+
+## THE COVERAGE DENOMINATOR, FIXED: TURN RATE PER METRE, AND THE FLAT RUN THE BAND SITS ON
+Three wrong instruments before the right one. Recorded because each was plausible:
+1. ARGMAX REFERENCE NORMAL. Took the reference as the single most side-aligned triangle. On a twisted body that triangle is not on the
+   flat face at all, so the flat length collapsed to 2.26 m and coverage printed 510 per cent. An argmax is a one-sample estimate of a
+   population property.
+2. MODAL NORMAL, 5 DEG WINDOW. Length-weighted mode is the right idea but the window is not: on this drum only 3.2 to 3.7 per cent of the
+   row lies within 5 deg of ANY single normal, because the flat face's own normal turns with the twist. The window measures the twist.
+3. PER-SEGMENT TURN RATE. Noise on a fine mesh: 0.78 m of "flat" at cell 0.80 and 34.6 m at cell 0.60, from the same geometry.
+4. RIGHT INSTRUMENT, SHIPPED: turn rate over a fixed 1.0 m arc window, flat = no faster than 15 deg/m, and the denominator is the LONGEST
+   CONTIGUOUS FLAT RUN on the row, not the total flat length (a four-sided plan has four flat faces, so summing them compares one face's
+   band against all four). Measured on the base drum: the flat faces read 4.2 to 5.3 deg/m at the median, the corners 18.5 to 21.0 deg/m at
+   the 90th percentile, so the threshold sits between the faceting noise and the curvature. The 4-9 deg/m floor on the flats is the
+   alternating triangle normals of the faceted band, the same faceting the point renderer identified.
+RESULT, stable across cell size: flat run 17.01 m at cell 0.80 and 16.86 m at 0.60; the band covers 68.2 and 70.9 per cent of it, i.e. 6 of
+8.9 and 6 of 8.5 columns. Against the geometric flat of 15.74 m the same band is 73 per cent, so the run over-reads by about 1.2 m, 0.6 m
+at each end where the corner has not yet exceeded 15 deg/m. Report both figures to anyone asking: 68-71 per cent of the measured run,
+73 per cent of the geometric flat. Perimeter figure kept and labelled: 13.0 to 13.5 per cent of 88.50 m, which is the curved corners.
+The report now prints the suggested face_extent (the flat run length) so the extent can be derived rather than eyeballed.
+
+NEXT (parent's order): the four-view sheet of the tower with the openings and the verdict line on it; then the same control on the real
+side and spacing when the buildings agent's numbers land.
