@@ -942,3 +942,27 @@ width rather than collapsing, so the droop did not trade one fault for another; 
 Per-branch tropism perturbation scaled by order (TIP_TROP_SD 0.25, SD_ORDER 0.8): realised angle spread by order
 27.2 / 24.5 / 15.3 / 40.9 deg against 29.3 / 24.0 / 16.0 / 40.6 before - no widening at orders 2 and 3, which
 says the spread is not set by the tropism rate either. Recorded, not claimed as a fix.
+
+## Occupancy, the trunk's top, and axis wander (p56 measurements)
+
+OCCUPANCY - tip count per height band per 45-degree azimuth sector, 894 tips:
+  0.45-0.55  n  95  50 24  2  1  0  0  0 18   emptiest/fullest 0.00
+  0.55-0.65  n 215  37 72 48 36  8  0  0 14   0.00
+  0.65-0.75  n 211   0 17 20 57 70 38  7  2   0.00
+  0.75-0.85  n 195   0  0  0  5 24 68 39 59   0.00
+  0.85-0.95  n 123  28  2  0  0  0  2 12 79   0.00
+Every band has empty sectors, so the crown is clumped and the envelope cannot see it. Extent is not occupancy.
+
+THE TRUNK'S TOP: Z_TRUNK_TOP 9.60 m is a declared constant, 58% of the 16.49 m height, and the stem branch ends
+there with a round cap on its last ring - the pale blunt cap in the render. Nothing continues the leader above it.
+The crown limbs leave from sockets below and above it, so the main axis visibly stops.
+
+AXIS WANDER: lateral offset of the stem path from its base point, metres:
+  0.05 H (z 0.82) 0.055 m, radius 0.687
+  0.15 H (z 2.50) 0.122 m, radius 0.610
+  0.25 H (z 4.15) 0.040 m, radius 0.540
+  0.35 H (z 5.71) 0.020 m, radius 0.485
+  0.45 H (z 7.37) 0.063 m, radius 0.431
+  0.55 H (z 8.99) 0.120 m, radius 0.380
+At most 0.12 m, 32% of the local radius and 12% of the trunk's diameter - so there is no trunk-width S in the axis
+and what reads as an S in the silhouette is the flare ridges, not the path.
