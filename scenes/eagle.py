@@ -76,8 +76,14 @@ def airfoil_unit(thick=0.15, camber=0.05, m=64, bone_at=0.30):
     yt = 5.0 * thick * (0.2969 * np.sqrt(xc) - 0.126 * xc - 0.3516 * xc ** 2
                         + 0.2843 * xc ** 3 - 0.1036 * xc ** 4)
     yc = camber * 4.0 * xc * (1.0 - xc)
-    up = np.stack([2.0 * (yc + yt), 2.0 * (xc - bone_at)], 1)
-    lo = np.stack([2.0 * (yc - yt), 2.0 * (xc - bone_at)], 1)[::-1]
+    # NORMALISED, AND THAT IS THE CONTRACT: the kernel scales the outline by the section's (w, h), so a unit outline
+    # must span +-1 in BOTH axes for those numbers to mean what the section says. The thickness form's peak is
+    # 0.075 chords at 15%, so an un-normalised 2*(yc +- yt) spans only 0.15 and the built wing comes out 6.7x too
+    # thin: 2.5 mm instead of 34 mm, which is below a 6 mm cell and reads as holes in the plan. The chord axis already
+    # spans 2.0 (-0.6 to +1.4), so only the thickness axis needs dividing by its own peak.
+    tk = float(np.max(yt)) if np.max(yt) > 0 else 1.0
+    up = np.stack([(yc + yt) / tk, 2.0 * (xc - bone_at)], 1)
+    lo = np.stack([(yc - yt) / tk, 2.0 * (xc - bone_at)], 1)[::-1]
     return _ccw(np.vstack([up, lo[1:-1]]))
 
 
