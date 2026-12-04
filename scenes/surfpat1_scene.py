@@ -1,4 +1,4 @@
-# Three surfaces, ONE engine (pattern()). Only numbers differ per surface. python3 scenes/surfpat1.py out.png
+# Three surfaces, ONE engine (pattern()). Only numbers differ per surface. python3 scenes/surfpat1_scene.py out.png
 import sys, os, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scripts')]

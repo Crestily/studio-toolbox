@@ -1,4 +1,4 @@
-# Variation proof sheet: same count and placement in every panel. python3 scenes/vary1.py out.png
+# Variation proof sheet: same count and placement in every panel. python3 scenes/vary1_scene.py out.png
 import sys, os, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scripts')]

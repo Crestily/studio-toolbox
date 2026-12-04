@@ -1,4 +1,4 @@
-# Layout/repeat proof sheet. Numbers only. python3 scenes/layout1.py out.png
+# Layout/repeat proof sheet. Numbers only. python3 scenes/layout1_scene.py out.png
 import sys, os, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scripts')]

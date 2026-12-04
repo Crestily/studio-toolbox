@@ -1,4 +1,4 @@
-# Constraint proof sheet (2D plan views). Numbers only. python3 scenes/constrain1.py out.png
+# Constraint proof sheet (2D plan views). Numbers only. python3 scenes/constrain1_scene.py out.png
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core')]
