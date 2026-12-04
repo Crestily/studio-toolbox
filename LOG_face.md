@@ -36,3 +36,13 @@ One line to keep: past the point where a fillet fits the gap between a child's s
 - Extending the lobe DOWN improved the junction rather than hurting it: closest approach between the sheets 2.18 to 2.43 mm (1.52 cells), fold-backs 0, 152,985 verts.
 - Widening the ear toward the 34 to 37 mm target does the opposite. At y half 17.5 mm the closest approach fell to 1.63 mm with 6 fold-backs; at 16.0 to 16.5 mm it was 1.32 mm with 0 fold-backs. So a zero fold-back count is NOT a pass on its own: at 1.32 mm the sheets are 0.83 of a cell apart and one cell-size change from folding. The ear breadth target and the junction separation conflict at a 4 mm fillet, and the way out is the bury and the local thicken, not a wider ear or a smaller fillet.
 - Measurement rule taken from this: report the closest approach alongside the fold-back count every time, because the count alone passes at 0.83 cells.
+
+## RULE: a zero fold-back count is not a pass on its own
+Report the closest approach between facing sheets beside the fold-back count, every time. At 32 to 33 mm ear breadth the count is zero while the sheets are 0.83 of a cell apart, so the geometry passes at h=1.6 mm and folds on the next cell change. A fold count alone says what the mesher did at one cell size; the closest approach says whether it will survive the next one.
+
+## formcheck baseline, ear as it now stands (h = 1.6 mm)
+- FORM CHECK: fold-backs PASS, resolution floor PASS, self-intersection PASS. 0 crossing triangle pairs, 0 faces in the same place, closed, 0 boundary edges, 0 non-manifold edges, 152,985 verts, 305,966 faces, median edge 1.6 mm. The p14 shoulder self-intersection (6,200 crossing pairs) is gone.
+- Concave edges 1625 of 458,949 (0.354 percent) above 20 degrees in 59 chains; peak 71.0 degrees is a faceting number and is quoted only against a second cell size. The ear roots contribute most of the chains.
+- Section flags: pinch at 40 percent of axis (area 0.32 of the lower neighbouring peak), bulge at 11 percent (4.99 of the higher neighbouring trough), bulge at 77 percent (3.09).
+- Closest approach at the ear root at h=1.6 mm: 2.43 mm (1.52 cells), 0 fold-backs.
+- Second cell size (h=0.8 mm) is queued, not done: the ray probe is O(verts x triangles) and the h=0.8 build plus probe runs past two minutes. scripts/ear_sheets.py now takes EAR_PROBE_STEP to subsample the query vertices, and the next run gets the h=0.8 number with it.

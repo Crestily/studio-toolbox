@@ -12,7 +12,8 @@ N = np.zeros_like(V); a = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 
 for i in range(3): np.add.at(N, F[:, i], a)
 N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
 reg = (np.abs(V[:, 0]) > 0.068) & (np.abs(V[:, 2]) < 0.045)
-T = F[reg[F].all(1)]; P = V[reg]; Nn = N[reg]
+STEP = int(os.environ.get('EAR_PROBE_STEP', '1'))   # probe every Nth region vertex; the ray test is O(verts x triangles)
+T = F[reg[F].all(1)]; P = V[reg][::STEP]; Nn = N[reg][::STEP]
 e1, e2 = V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]
 th = []
 for p, n in zip(P, Nn):
