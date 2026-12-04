@@ -99,3 +99,7 @@ Junction table (p95 |signed dihedral|, degrees, h=0.003, hard min / smooth min /
 ## eye slot as a slit (preview, no pass number yet)
 - Carve ellipsoid (0.0195, 0.010, 0.0065) at y=-0.092, rim 2 mm (was (0.0135, 0.013, 0.0046) at y=-0.086, rim 3 mm). Floor at y=-0.082, 2 mm behind the cornea apex (-0.084). Aperture target ~30 x 10 mm (en.wikipedia.org/wiki/Palpebral_fissure; males 27.0 x 8.0 mm, https://pubmed.ncbi.nlm.nih.gov/18349663/).
 - Probe (scripts/eye_probe.py), front y mm, with slot, right eye, before -> after (no slot in brackets): centre -73.8 -> -82.2 (-85.5); 5 mm lateral -75.3 -> -82.6 (-84.8); 10 mm lateral -80.1 -> -82.0 (-83.2); 15 mm lateral -79.9 -> -79.9; 5 mm up -88.0 -> -87.8; 5 mm down -86.3 -> -86.3.
+
+## nostrils and iris (preview)
+- Nostrils: slit ellipsoids (2.8 x 8.5 x 6 mm half-axes) on the underside of the nose at z=-0.0385, long axis back and out, yaw 30 degrees, rim 1.5 mm. Were forward-facing round holes at y=-0.1085.
+- Iris: half-angle 0.51 rad, so diameter 0.49 of the ball (11.7 of 24 mm; sin 0.51 = 0.488); pupil 0.18. Cornea width follows the iris, bulge 12% of the radius (1.5 mm). Highlight is a render/material job, not geometry; not done.
