@@ -8,12 +8,13 @@ import argparse, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
 from PIL import Image
-from core.score1 import load, seeded_mask, _dilate, _erode
+from core.score1 import register_ref, load, seeded_mask, _dilate, _erode
 
 ap = argparse.ArgumentParser()
 ap.add_argument("image"); ap.add_argument("--seed", action="append", default=[]); ap.add_argument("--tol", type=float, default=14)
 ap.add_argument("--below", type=float); ap.add_argument("--above", type=float); ap.add_argument("--out", required=True)
 ap.add_argument("--close", type=int, default=0, help="fill background gaps narrower than 2*close px (envelope)")
+ap.add_argument("--register", help="also store it in the registry under NAME: score.py then finds it by image content")
 ap.add_argument("--box", help="x0,y0,x1,y1 pixels: crop of the image first (e.g. the reference panel of a pair)")
 a = ap.parse_args()
 img = load(a.image)
@@ -36,4 +37,7 @@ edge = m & ~(~_dilate(~m, 1))
 pv = img.copy(); pv[_dilate(m, 1) & ~m] = (1, 0, 0)
 pv[~m] = pv[~m] * 0.45
 Image.fromarray((pv * 255).astype(np.uint8)).save(os.path.splitext(a.out)[0] + ".preview.png")
+if a.register:
+    register_ref(a.register, img, m)
+    print("registered as", a.register)
 print("mask fraction %.2f -> %s (+ .preview.png)" % (m.mean(), a.out))

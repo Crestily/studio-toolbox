@@ -1456,3 +1456,13 @@ Use when parts read as separate pieces (tree trunk and branches, wall and roof, 
 - Choose k about the radius you want the fillet to read as (about the thickest joining part / 2 reads as moulded; 0 gives a hard crease). Choose h <= k/4 or the fillet turns blocky. A thin part (half-width below h) will break up: lower h.
 Worked example, not a bike: scenes/fuse_example.py. Tree: trunk with a root flare plus three branches in one fuse call (k 0.06, h 0.02), 15k verts. Building: four walls, a roof slab and a chimney as flat sweeps (exponent 8 gives near-square sections), k 0.05, h 0.04, 174k verts. Run `python3 scenes/fuse_example.py`. I checked that it builds and counts verts; I have not rendered those two, so look at them before relying on the proportions.
 Limits: the distance is exact on the surface and approximate away from it, so fillets are slightly uneven around very flat sections; ends are flat (overlap parts instead of relying on end caps); sections cannot twist back on themselves.
+
+## score1 v1.3 (12:48): fixed reference masks are the default
+docs/refmasks/ holds an eye-checked subject mask per photo reference (tree_ref, bike_ref, building_ref, each with a
+.preview.png) plus index.json. score.py recognises the reference by image CONTENT (16x16 thumbnail match), not filename,
+so it works on pairs, raw refs and any crop/margin. A reference with no mask prints a red warning that it is on the
+unstable path. Add one: python scripts/make_mask.py REF.png --box x0,y0,x1,y1 --seed x,y ... --tol 12 --close 3 --out
+docs/refmasks/NAME.png --register NAME (then look at the preview). Mask name+hash is on every panel and in history; a
+delta across a different mask is refused. Stability check (same scorer, margin 0 / .01 / .02): tree pass 22 = 58.8/58.9/58.5,
+pass 20 = 54.5/54.5/54.4. Bike 72.3/71.4/76.2 swings because our bike render touches the left image edge, so a margin cuts
+the wheel: re-render with the subject inside the frame, do not trust deltas under 3 points on it until then.

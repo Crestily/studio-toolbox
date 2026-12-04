@@ -79,10 +79,12 @@ def main():
                 r = json.loads(ln)
                 if r.get("tag") == a.tag:
                     prev = r
-        row = dict(t=time.strftime("%Y-%m-%d %H:%M:%S"), tag=a.tag, scorer=res["scorer"], inputs=inputs, overall=res["overall"], metrics=res["metrics"])
+        row = dict(t=time.strftime("%Y-%m-%d %H:%M:%S"), tag=a.tag, scorer=res["scorer"], inputs=inputs, mask=res["ref_mask_used"], overall=res["overall"], metrics=res["metrics"])
         open(a.history, "a").write(json.dumps(row) + "\n")
         if prev and prev.get("scorer") != res["scorer"]:
             out["vs_history"] = dict(incomparable=True, prev_scorer=prev.get("scorer", "unversioned"), now_scorer=res["scorer"])
+        elif prev and prev.get("mask") != res["ref_mask_used"]:
+            out["vs_history"] = dict(incomparable=True, prev_scorer="same scorer but DIFFERENT REFERENCE MASK (%s)" % prev.get("mask"), now_scorer=res["scorer"])
         elif prev and (prev.get("inputs", {}).get("ref_box"), prev.get("inputs", {}).get("ours_box")) != (inputs.get("ref_box"), inputs.get("ours_box")):
             out["vs_history"] = dict(incomparable=True, prev_scorer="same scorer but DIFFERENT CROP BOXES", now_scorer=res["scorer"])
         elif prev:

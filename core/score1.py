@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import hashlib as _hl
-SCORER_VERSION = "1.2"   # bump on ANY change that can move a score; the hash below catches it even if I forget
+SCORER_VERSION = "1.3"   # bump on ANY change that can move a score; the hash below catches it even if I forget
 SCORER_HASH = _hl.sha1(open(__file__, "rb").read()).hexdigest()[:8]
 SCORER_ID = "score1 v%s #%s" % (SCORER_VERSION, SCORER_HASH)
 WEIGHTS_NOTE = "weights are my GUESSES, not calibrated to human judgement"
@@ -53,6 +53,56 @@ def _trim_uniform(a, tol=0.02):
         return a
     return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
+
+
+
+# ---------------------------------------------------------------- fixed reference masks (registry)
+import os as _os, json as _json
+_REG_DIR = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "docs", "refmasks")
+
+
+def ref_signature(a, n=16):
+    """16x16 grey thumbnail, mean-removed and unit-length: matches the same photo under crop / margin / resize."""
+    g = _resize_f(luma(a), (n, n)).ravel()
+    g = g - g.mean()
+    return (g / max(float(np.linalg.norm(g)), 1e-9)).tolist()
+
+
+def register_ref(name, ref_img, mask):
+    """Store a fixed subject mask for a reference photo. mask: bool array same shape as ref_img."""
+    _os.makedirs(_REG_DIR, exist_ok=True)
+    Image.fromarray((np.asarray(mask) * 255).astype(np.uint8)).save(_os.path.join(_REG_DIR, name + ".png"))
+    ip = _os.path.join(_REG_DIR, "index.json")
+    idx = _json.load(open(ip)) if _os.path.exists(ip) else {}
+    idx[name] = dict(sig=ref_signature(ref_img), aspect=ref_img.shape[1] / ref_img.shape[0], mask=name + ".png")
+    _json.dump(idx, open(ip, "w"))
+
+
+def find_ref_mask(ref, min_corr=0.97):
+    """-> (mask bool array at ref size, name, mask_hash) or None. Matched by image content (not filename), so a
+    reference found inside any side-by-side pair is recognised after the split."""
+    ip = _os.path.join(_REG_DIR, "index.json")
+    if not _os.path.exists(ip):
+        return None
+    idx = _json.load(open(ip))
+    sig = np.asarray(ref_signature(ref))
+    asp = ref.shape[1] / ref.shape[0]
+    best = None
+    for name, e in idx.items():
+        if abs(e["aspect"] / asp - 1) > 0.08:
+            continue
+        c = float(np.dot(sig, np.asarray(e["sig"])))
+        if c >= min_corr and (best is None or c > best[0]):
+            best = (c, name, e)
+    if best is None:
+        return None
+    c, name, e = best
+    mp = _os.path.join(_REG_DIR, e["mask"])
+    m = np.asarray(Image.open(mp).convert("L"), np.float32) / 255.0
+    if m.shape != ref.shape[:2]:
+        m = _resize_f(m, (ref.shape[1], ref.shape[0]))
+    mh = _hl.sha1(open(mp, "rb").read()).hexdigest()[:8]
+    return m > 0.5, name, mh, c
 
 
 def find_gutter(a, lo=0.25, hi=0.75, min_w=3, tol=0.03):
@@ -672,11 +722,21 @@ def _heat(g):
 
 
 # ---------------------------------------------------------------- top level
-def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_thr=None, weights=None, inputs=None, ref_mask=None, ours_mask=None):
+def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_thr=None, weights=None, inputs=None, ref_mask=None, ours_mask=None, use_registry=True):
     """ref, ours: path / PIL / array. Returns dict (json-able except the arrays under result['_arrays'])."""
     ref, ours = load(ref), load(ours)
+    mask_src = "given" if ref_mask is not None else None
+    reg_note = None
+    if ref_mask is None and use_registry:
+        hit = find_ref_mask(ref)
+        if hit:
+            ref_mask, rname, rhash, rc = hit
+            mask_src = "registered:%s#%s" % (rname, rhash)
+        else:
+            reg_note = ("reference has NO fixed mask: using the border-palette mask, which is UNSTABLE on photos "
+                        "(coverage swung 16-43% from tiny crop changes). Make one with scripts/make_mask.py --register NAME")
     R, O, MR, MO, info = to_frame(ref, ours, size, align, mask_thr, ref_mask, ours_mask)
-    warns = []
+    warns = [reg_note] if reg_note else []
     for nm, img in (("reference", ref), ("ours", ours)):
         why = composite_reason(img, nm)
         if why:
@@ -725,7 +785,7 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     for k, v in worst:
         hints.append("weakest region: %s (%.0f)" % (k, v["score"]))
     res = dict(scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
-               weights_note=WEIGHTS_NOTE, inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
+               weights_note=WEIGHTS_NOTE, ref_mask_used=mask_src or "palette (unstable)", inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
                detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame={k: v for k, v in info.items() if k != "orig_masks"}),
                parts=parts, colour_parts=cparts, hints=hints,
                _arrays=dict(R=R, O=O, MR=MR, MO=MO, gap=g, comps=comps, edges=edges))
@@ -778,8 +838,9 @@ def heat_panel(res, scale=1.0, title=""):
     for h in res["hints"][:6]:
         d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
         y += 18
-    ins = res.get("inputs") or {}
-    srcs = "  ".join("%s: %s" % (k, str(v)[-70:]) for k, v in ins.items() if k in ("file", "ref", "ours"))
+    ins = dict(res.get("inputs") or {})
+    ins["mask"] = res.get("ref_mask_used")
+    srcs = "  ".join("%s: %s" % (k, str(v)[-70:]) for k, v in ins.items() if k in ("file", "ref", "ours", "mask"))
     box = "  ".join("%s %s" % (k, ins[k]) for k in ("ref_box", "ours_box") if k in ins)
     yw = canvas.height - 40 - 18 * (len(res.get("warnings", [])[:3]) + 2)
     d.text((8, yw), "inputs  " + srcs, fill=(170, 200, 255), font=f)
