@@ -31,6 +31,7 @@ from core28 import rig, frame                        # noqa: E402
 H = 11.0                      # silhouette height, the unit the reference is quoted in
 Z_TRUNK_TOP = 5.40            # where the trunk stops being a stem and the crown takes over
 TRUNK_W = 0.145 * H           # widest trunk mass, as a fraction of silhouette height (reference: 0.14)
+AXIAL_TAPER = 0.55            # radius lost along a branch's own length, independent of its laterals
 R_STEM = 0.355                # stem radius well above the flare; the flare table multiplies it
 class Lobes:                  # crown lobes: a ring round the axis, hashed radius and height
     RING = 6
@@ -256,7 +257,7 @@ def build(verbose=True):
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
 
     # ---------------------------------------------------------------- 3 taper
-    net.pipe(exponent=PIPE_N, tip_radius=0.0028, base_radius=R_STEM)
+    net.pipe(exponent=PIPE_N, tip_radius=0.0028, base_radius=R_STEM, axial_taper=AXIAL_TAPER)
     if verbose: print('  taper done', flush=True)
 
     # the stem's own profile: the flare table on the radii, and the ridges that carry down into the roots
@@ -378,9 +379,9 @@ def report(net):
         print('  LAW CHECK  level  branches  children(meas/law)  leader ratio(meas/law)  median ratio(meas/law)  spread')
         L.append('LAW CHECK level branches children leader median spread')
         for rw in chk:
-            line = ('  level %d  %5d   %5.2f/%.2f   %6.3f/%.2f   %6.3f/%.2f   %.3f-%.3f'
+            line = ('  level %d  %5d   %5.2f/%.2f   %6.3f/%.2f   %6.3f/%.2f   %.3f-%.3f   path/climb %.2f med %.2f max'
                     % (rw['level'], rw['count'], rw['kids'], rw['kids_t'], rw['lead'], rw['lead_t'],
-                       rw['lat'], rw['lat_t'], rw['spread'][0], rw['spread'][1]))
+                       rw['lat'], rw['lat_t'], rw['spread'][0], rw['spread'][1], rw['pc_med'], rw['pc_max']))
             print(line)
             L.append(line.strip())
     except Exception as e:

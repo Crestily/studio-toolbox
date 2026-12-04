@@ -360,7 +360,7 @@ class Network:
         return out
 
     # ---- 3 taper: the pipe model over the node graph
-    def pipe(self, exponent=2.3, tip_radius=0.004, taper_smooth=0.35, base_radius=None):
+    def pipe(self, exponent=2.3, tip_radius=0.004, taper_smooth=0.35, base_radius=None, axial_taper=0.0):
         """r_parent^n = sum(r_child^n), applied at every node: a node's radius is what its subtree has to
         carry, so the trunk is thick because the whole network hangs on it, and the finest twig is thin
         because nothing hangs on it. The branch axis then carries the taper down its own length, which is
@@ -381,6 +381,15 @@ class Network:
             for _ in range(2):
                 v[1:-1] = (1 - taper_smooth) * v[1:-1] + taper_smooth * 0.5 * (v[:-2] + v[2:])
             v = np.minimum.accumulate(v)
+            if axial_taper > 0.0:
+                # taper along the axis itself: the pipe law sets a node's radius from what hangs on it, so an
+                # unbranched chain has r_i = r_child at every node and comes out as a cylinder. A real axis
+                # thins as it goes whether or not it branches, so the law carries that separately.
+                seg = np.linalg.norm(np.diff(self.P[path], axis=0), axis=1)
+                s = np.concatenate([[0.0], np.cumsum(seg)])
+                if s[-1] > 1e-9:
+                    v = v * (1.0 - float(axial_taper) * (s / s[-1]))
+                v = np.maximum(v, tip_radius * 0.5)
             r[path] = v
         # a fork can hand a child a radius larger than its parent's, because each branch axis smooths its own
         # profile; the pipe model says no node carries more than what hangs on it, so clamp down the graph
@@ -663,7 +672,15 @@ class Network:
                 continue
             ratios = np.array([r0[b] / max(1e-9, r0[int(self.bparent[b])]) for b in bs if int(self.bparent[b]) >= 0])
             tgt = law.at(d)
-            out.append(dict(level=d, count=len(bs), kids=float(np.mean([kids[b] for b in bs])),
+            pc = []
+            for b in bs:
+                pth = self.P[self.branches[b]['path']]
+                ln_b = float(np.sum(np.linalg.norm(np.diff(pth, axis=0), axis=1))) if len(pth) > 1 else 0.0
+                dz = abs(float(pth[-1][2] - pth[0][2])) if len(pth) > 1 else 0.0
+                pc.append(ln_b / max(0.05, dz))                 # path length over climb: 1.0 = straight
+            out.append(dict(level=d, count=len(bs), pc_med=float(np.median(pc)) if pc else float('nan'),
+                            pc_max=float(np.max(pc)) if pc else float('nan'),
+                            kids=float(np.mean([kids[b] for b in bs])),
                             kids_t=tgt['branch_ratio'],
                             lead=float(ratios.max()) if len(ratios) else float('nan'),
                             lead_t=tgt['leader_radius'],

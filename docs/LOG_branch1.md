@@ -173,3 +173,19 @@ That is not a scaling accident. The pipe law sets a node's radius from what hang
 child per node has r_i = r_child at every node and the radius is constant. Taper appears only where laterals
 exist. Real trees taper along the axis whether or not they branch, so the level law needs an explicit axial
 taper term; the pipe model cannot supply it alone.
+
+## path over climb, and axial taper (measured)
+Path length divided by climb, per level, printed beside the law targets:
+  level 0 (trunk)  1.01      straight
+  level 1          3.84 med, 9.53 max      (the leader branch 6 is 7.1)
+  level 2          3.58 med, 139.92 max
+  level 3          3.63 med, 60.88 max
+  level 4          4.21 med, 22.83 max
+Target for a leader is 1.05-1.3. The crown's axes travel three to four metres for every metre they climb, and
+the worst chains are 20 to 140. That is the visual fault: the axis is not going anywhere.
+
+Axial taper is now a pipe() argument, axial_taper = radius lost along a branch's own length, 0.55 in the scene,
+applied after the pipe distribution. It gives the roots the taper the pipe cannot (a one-child chain has
+r_i = r_child and comes out a cylinder). Side effect to report, not to gate: the area ratio at forks moves from
+median 1.000 to 1.098, because the taper shrinks a parent along its length while its child's start radius keeps
+the pipe value. The pipe conserves area; the taper deliberately does not.
