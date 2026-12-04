@@ -32,6 +32,13 @@
    "cx": -0.025
   },
   {
+   "z": 0.028,
+   "name": "jaw_corner",
+   "w": 0.05,
+   "d": 0.062,
+   "cx": -0.02
+  },
+  {
    "z": 0.048,
    "name": "mouth",
    "w": 0.055,
@@ -130,7 +137,8 @@
   {
    "note": "ear: the ear as a part of the mass, swept through the side of the skull",
    "k": 0.006,
-   "target": "targets/anime_ear.json"
+   "target": "targets/anime_ear.json",
+   "mirror": true
   }
  ],
  "facets": [
@@ -170,6 +178,13 @@
    "z": 0.06,
    "band": 0.008,
    "want": 0.126
+  },
+  {
+   "name": "jaw_low_w",
+   "kind": "width",
+   "z": 0.028,
+   "band": 0.006,
+   "note": "the photo measures 138 mm at this row on a bearded face; matching it squares the jaw, so it is reported and not solved for"
   },
   {
    "name": "cheek_w",

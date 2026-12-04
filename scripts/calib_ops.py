@@ -14,7 +14,7 @@ C21 = M.C21
 
 LO = np.asarray(M.LO, float); HI = np.asarray(M.HI, float)
 ZS = np.arange(0.010, 0.175, 0.005)
-YS = np.arange(0.040, 0.130, 0.0008)
+YS = np.arange(-0.140, 0.1401, 0.0008)
 XS = np.arange(-0.130, 0.030, 0.0015)
 
 def width(field, z):
@@ -23,7 +23,10 @@ def width(field, z):
     d = field(P).reshape(Y.shape)
     solid = (d < 0).any(axis=1)
     if not solid.any(): return 0.0
-    return float(YS[solid].max() * 2000)
+    # full width, both sides. Doubling the widest half width was wrong: the head is not centred in y,
+    # so it reported 213 mm on a 194 mm head.
+    y = YS[solid]
+    return float((y.max() - y.min()) * 1000)
 
 def band(field, z0, z1):
     return max(width(field, z) for z in ZS if z0 <= z <= z1)

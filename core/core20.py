@@ -204,13 +204,17 @@ def form_solid(P, target, knobs=None, block=None, skip_brush=False):
         block = lambda Q: box(Q, (lo + hi) / 2.0, (hi - lo) / 2.0, r)
     deferred, feats, subs = [], [], []
     for bp in target.get('blend', []):                     # a feature blended on: its own target, or a part
+        k = float(bp.get('k', 0.010))
+        mir = bool(bp.get('mirror'))
         if bp.get('target'):
             ft = load_target(bp['target'])
-            feats.append((lambda Q, ft=ft, kn=bp.get('knobs'): form_solid(Q, ft, kn, skip_brush=bool(ft.get('defer_brush'))), float(bp.get('k', 0.010))))
+            g = (lambda Q, ft=ft, kn=bp.get('knobs'): form_solid(Q, ft, kn, skip_brush=bool(ft.get('defer_brush'))))
+            feats.append((g, k))
+            if mir: feats.append((lambda Q, g=g: g(Q * np.array([1.0, -1.0, 1.0])), k))   # the same feature on the other side
             if ft.get('defer_brush'): deferred += ft.get('brush', [])
         else:
             pt = bp['part']
-            feats.append((lambda Q, pt=pt: part_solid(Q, pt), float(bp.get('k', 0.010))))
+            feats.append((lambda Q, pt=pt: part_solid(Q, pt), k))
     for sp in target.get('subtract', []):                  # hollow: remove another target's volume
         subs.append(lambda Q, sp=sp: -form_solid(Q, load_target(sp['target']), sp.get('knobs')))
     def mass(Q):                                           # the host surface before any brush touches it

@@ -1,6 +1,6 @@
 {
  "name": "ear",
- "note": "An ear from numbers: a flattened solid swept through the side of the head, a bowl cut into its outer face, a small lobe and a rim ring. Placed so its bottom sits at the nose base and its top at the brow line.",
+ "note": "An ear from numbers: a flattened solid swept through the side of the head, a bowl cut into its outer face, a small lobe and a rim ring. It sits inside the measured skull width, so it is a shape on the side of the head and does not change the head's silhouette.",
  "start": {
   "lo": [
    -0.035,
@@ -19,32 +19,32 @@
  "cap": 0.006,
  "sections": [
   {
-   "t": 0.078,
+   "t": 0.066,
    "cu": -0.004,
    "cv": 0.1117,
-   "hu": 0.009,
-   "hv": 0.022
+   "hu": 0.008,
+   "hv": 0.02
   },
   {
-   "t": 0.088,
+   "t": 0.076,
    "cu": -0.004,
    "cv": 0.1117,
-   "hu": 0.015,
-   "hv": 0.031
+   "hu": 0.011,
+   "hv": 0.028
   },
   {
-   "t": 0.097,
+   "t": 0.084,
    "cu": -0.004,
    "cv": 0.1117,
-   "hu": 0.018,
-   "hv": 0.034
-  },
-  {
-   "t": 0.104,
-   "cu": -0.004,
-   "cv": 0.1117,
-   "hu": 0.015,
+   "hu": 0.012,
    "hv": 0.03
+  },
+  {
+   "t": 0.092,
+   "cu": -0.004,
+   "cv": 0.1117,
+   "hu": 0.01,
+   "hv": 0.026
   }
  ],
  "brush": [
@@ -53,7 +53,7 @@
    "kind": "cut",
    "at": [
     -0.004,
-    0.103,
+    0.089,
     0.11
    ],
    "size": [
@@ -68,7 +68,7 @@
    "kind": "add",
    "at": [
     -0.004,
-    0.096,
+    0.082,
     0.083
    ],
    "size": [
@@ -83,7 +83,7 @@
    "mode": "ridge",
    "at": [
     -0.004,
-    0.1,
+    0.086,
     0.1117
    ],
    "size": [

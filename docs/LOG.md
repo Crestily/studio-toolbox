@@ -756,3 +756,23 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - `scenes/skull.py` defaults `STAGE` to `cube` (a block); anything importing the scene for a
   measurement must set `STAGE=skull`.
 - Added a `back` view to the skull scene.
+
+## The head was lopsided by 28 mm, and the width numbers we have been quoting were wrong
+- The measured width was taken as twice the widest half width. The head is not centred in y, so that
+  doubled the wide side: "face 213 mm at the eye line" was a 194 mm head, and 106 of it was one ear.
+- Cause of the lopsidedness: the ear is a blended target feature and blending a target did not support
+  a mirror, so the head had one ear. `core20.form_solid` now takes `mirror` on a blended target and
+  places the same feature on the other side; the ear blend entry in `targets/skull.json` uses it.
+- The ear was also a flap standing 14 mm off the skull, which added 28 mm to the head width and read as
+  a handle. It is smaller now and sits inside the measured skull width, so it is a shape on the side of
+  the head and not something that changes the silhouette.
+- `scripts/calib_ops.py` now reports the full width (max minus min), not twice the half.
+- With those fixed, the front silhouette is 188 mm at the eye line (target 184), 182 at the cheek (184)
+  and 104 at the photo's low jaw row (138). Symmetric, centre 0.0 at every row.
+- The 138 mm row is the beard in the photo, not the skull: solving for it squares the jaw into a box
+  (tried, rendered, worse). It stays in the target table as a watch, reported and not solved for. The
+  jaw profile is now monotonic: 72 at the chin, 84, 100, 110 at the mouth, 150, 176, 188 at the temple.
+
+Still wrong on the front: the face is flat (no cheek plane, no chin mass), the nose reads as two dots,
+the mouth is a faint line, the ears read as tabs at the jaw line, and there is a notch where the ear
+meets the jaw corner.
