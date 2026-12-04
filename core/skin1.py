@@ -249,8 +249,13 @@ class Network:
             # is radial, the tube's is across. Gating that case off by angle left a hard line across a throat.
             # So the gate is conditioned on whether the caps coincide, which is what it was always about.
             if chain:
-                pierce = rc < 0.85 * rp
-                gate = 1.0 if pierce else _smoothstep((ang - 8.0) / 10.0)
+                # A chain joint is only already-smooth in ONE case: the two round caps are the same size and
+                # coincide, so the union is one sphere and a fillet would only inflate it (18% on a straight tube,
+                # measured). At every other radius ratio the surfaces cross in a ring and the crease is 8 to 37
+                # degrees even at a straight joint - worst near 0.9 and 1.2 - so the fillet belongs there at any
+                # angle. Gate on cap equality, not on the bend: the bend is not what makes the crease.
+                coincident = abs(rc - rp) <= 1e-6 * max(rp, rc, 1e-9)
+                gate = 0.0 if coincident else 1.0
             else:
                 gate = 1.0
             self.joints.append((i, j, float(rho), q, self.reach * max(rp, rc, rho), float(gate), bis if chain else None, rm))
