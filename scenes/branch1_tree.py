@@ -758,6 +758,58 @@ def surfaces(net, verbose=True):
     if verbose:
         for k, (V, F) in MESHES.items():
             print('  %-10s %7d verts %7d tris' % (k, len(V), len(F)))
+    # THE FIRST FORK'S RADIUS RATIO, MEASURED AND PRINTED BESIDE ITS TARGET. TIP_SHARE decides how much vigour
+    # the first lateral takes; the radius it ends up with is set by the pipe law from the tips below it, so the
+    # ratio cannot be read off the share. Declaring the target and printing the achieved ratio keeps the two
+    # tied together: if a change upstream moves the ratio, the header says so before anyone looks at a picture.
+    try:
+        _kk = {}
+        for _i in range(len(net.P)):
+            _q = int(net.parent[_i])
+            if _q >= 0:
+                _kk.setdefault(_q, []).append(_i)
+        # THE AXIS IS FOUND HERE, NOT READ FROM A STAGE LOCAL. Two attempts to publish it from the taper walk
+        # left this block silent (measured: 'chain len 0' printed and nothing else), and a silent measurement is
+        # worse than none. The rule is the one that worked: from the thickest root, follow the child carrying
+        # most of the parent's radius, stop below a declared fraction of it.
+        _roots = [_i for _i in range(len(net.P)) if int(net.parent[_i]) < 0]
+        _c = max(_roots, key=lambda k: float(net.r[k])) if _roots else None
+        _chain = []
+        while _c is not None and _c not in _chain:
+            _chain.append(_c)
+            _kids = _kk.get(_c, [])
+            if not _kids:
+                break
+            _best = max(_kids, key=lambda k: float(net.r[k]))
+            if float(net.r[_best]) < 0.20 * max(1e-9, float(net.r[_c])):
+                break
+            _c = _best
+        _first = None
+        for _i in _chain:
+            if len(_kk.get(_i, [])) >= 2:
+                _first = _i
+                break
+        print('  chain len %d, forking nodes on it %d' % (len(_chain), sum(1 for _i in _chain if len(_kk.get(_i, [])) >= 2)))
+        if _first is not None:
+            _ch = sorted(_kk[_first], key=lambda k: -float(net.r[k]))
+            _ratio = float(net.r[_ch[1]]) / max(1e-9, float(net.r[_ch[0]]))
+            # THE PIPE LAW IS THE RADIUS LAW, so the ratio is set by how many tips each child carries, not by the
+            # vigour share directly: r ~ tips**(1/n). Printing the tip share beside the radius ratio and the share
+            # the declared target implies is what ties the declared number to the produced one.
+            _ntip = np.zeros(len(net.P), float)
+            for _i in range(len(net.P) - 1, -1, -1):
+                _k2 = _kk.get(_i, [])
+                _ntip[_i] = sum(_ntip[_k2]) if _k2 else 1.0
+            _tl, _tc = float(_ntip[_ch[1]]), float(_ntip[_ch[0]])
+            _tgt = float(_os.environ.get('FORK_RATIO_TARGET', '0.55'))
+            print('  first fork at z %.2f: radii %.3f / %.3f m, lateral/continuation %.2f (target at most %.2f)'
+                  % (float(net.P[_first][2]), float(net.r[_ch[0]]), float(net.r[_ch[1]]), _ratio, _tgt))
+            print('  first fork tips: lateral %d, continuation %d, tip share %.3f (target ratio implies %.3f at n %.2f);'
+                  ' produced share %.3f; TIP_SHARE %.3f'
+                  % (int(_tl), int(_tc), _tl / max(1e-9, _tl + _tc), _tgt ** PIPE_N, PIPE_N,
+                     (_ratio) ** PIPE_N, float(_os.environ.get('TIP_SHARE', '0.62'))))
+    except Exception as _e:
+        print('  first fork ratio: not measured (%s)' % _e)
     for _ln_ in net.stage_report():
         print(_ln_)
     # THE FINAL MESH IS CHECKED AGAINST WHAT THE STAGES CLAIMED TO WRITE, not against itself.

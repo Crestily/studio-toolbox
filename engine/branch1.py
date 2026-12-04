@@ -668,7 +668,7 @@ class Network:
             out.append((V, F, b))
         return out
 
-    def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25, child_k=1.0):
+    def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25, child_k=1.0, ramp_power=2.0):
         """A COLLAR IS A LOCAL INCREASE IN THE PARENT'S OWN RADIUS, NOT A SEPARATE SOLID. Unioning a fillet
         solid onto a parent and child leaves two radii meeting at a corner, and the union of two tubes is a
         swelling whatever the fillet is - measured: 13 collar components on a trunk with 7 attachments, visible as
@@ -681,6 +681,7 @@ class Network:
         attachments do not thicken a limb. Returns the number of departures that produced a bump."""
         prof = {}
         n = 0
+        _rat, _amp, _rmp = [], [], []
         for b, br in enumerate(self.branches):
             p = self.bparent[b]
             if p < 0:
@@ -692,8 +693,13 @@ class Network:
                 continue
             rp = float(self.r[pn])
             rc = float(self.r[node])
-            if rp <= 0 or rc / rp < float(min_ratio):
+            if rp <= 0 or rc <= 0:
                 continue
+            # A THRESHOLD ON A CONTINUOUS RATIO IS A STEP, and in a picture a step reads as inconsistency: a
+            # child at 0.26 of its parent gets a collar and one at 0.24 gets none. The size ramps from zero
+            # instead, with a declared exponent, so every junction of the same ratio swells the same amount and
+            # the collar disappears smoothly as the child does. min_ratio is now the scale of the ramp, not a gate.
+            _ramp = float(np.clip((rc / max(1e-9, rp) / max(1e-9, float(min_ratio))) ** float(ramp_power), 0.0, 1.0))
             k = ppath.index(pn)
             Q = self.P[ppath]
             s_ = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
@@ -702,12 +708,23 @@ class Network:
             # THE SWELL'S HEIGHT IS CARRIED BY THE CHILD, NOT BY THE PARENT. A bump taller than the child's own
             # radius is a pimple by construction: the parent bulges and the child never rises out of it.
             # Measured on the stem: 0.048 m swell where the child is 0.105 m, visible as a knob in silhouette.
-            amp = min(float(h), float(child_k) * rc / rp)
+            amp = _ramp * min(float(h), float(child_k) * rc / rp)
+            _rat.append(rc / rp); _amp.append(amp); _rmp.append(_ramp)
             g = amp * g
             prof[p] = g if p not in prof else np.maximum(prof[p], g)
             n += 1
         for b, g in prof.items():
             self.r[self.branches[b]['path']] *= (1.0 + g)
+        # THE COLLAR'S SIZE AT THE MEDIAN RATIO, printed so the number exists instead of being argued about: the
+        # ramp makes the collar a function of the child/parent ratio, so the median ratio is where half the
+        # junctions sit and its contribution is what the typical junction actually gains.
+        if _rat:
+            _mr = float(np.median(_rat)); _mrm = float(np.median(_rmp)); _ma = float(np.median(_amp))
+            _full = sum(1 for v in _rmp if v >= 0.999)
+            print('  collar ramp: %d departures, ratio p10/50/90 %.3f/%.3f/%.3f, ramp at median %.3f,'
+                  ' radius gain at median %.2f%%, %d at full ramp, %d below the ramp scale'
+                  % (n, float(np.percentile(_rat, 10)), _mr, float(np.percentile(_rat, 90)), _mrm,
+                     100.0 * _ma, _full, sum(1 for v in _rmp if v <= 0.0)))
         return n
 
     def collars(self, min_radius=0.035, fillet=0.75, h_rel=4.0, sides_up=(0, 0, 1), max_depth=3, max_count=64):

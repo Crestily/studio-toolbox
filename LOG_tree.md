@@ -1445,3 +1445,11 @@ came from the same mistake: attributing a measurement to the wrong pair of build
 The table also says something worth keeping: p71, p73 and p75 are all identical to p72, so three of the taper
 attempts changed nothing in the picture at all, which is exactly what the radius-continuity measurement later
 explained.
+
+## Collar ramp, and the parameter that is not in charge
+- `bump_departures` had a hard `min_ratio` gate (a child at 0.26 got a collar, one at 0.24 got none). Replaced by a smooth ramp: `amp = clip((rc/rp/min_ratio)**ramp_power, 0, 1) * min(h, child_k*rc/rp)`, declared exponent 2.0, `min_ratio` 0.25 now the scale of the ramp, not a gate.
+- Measured at the working config: 1047 departures; child/parent ratio p10/50/90 = 0.248 / 0.600 / 1.000; ramp value at the median ratio 1.000; radius gain at the median ratio 12.00% (= h, so h is in charge in the bulk and the ramp only cuts the tail); 937 of 1047 at full ramp, 0 below the ramp scale. The ramp removes a step and changes 110 junctions; it does not move the median.
+- The fillet-union collar stage produced 0 collars at this setting (COLLAR_MIN_R 0.050): the union path is inert and the collar is a local increase in the parent's own radius, as required.
+- First fork ratio: TIP_SHARE 0.30 / 0.45 / 0.70 -> ratio 0.01 / 0.01 / 0.01 at z 4.19 (radii 0.491 / 0.005 m; the lateral carries 1 tip of 978). TIP_SHARE is a VIGOUR share, not a radius share; the radius law is the pipe law (n = 1.60) from tip counts, so the ratio is not a function of TIP_SHARE. The declared target 0.55 implies a tip share of 0.55**1.60 = 0.384 at that fork; produced 0.001.
+- The axis chain, found by radius continuity from the thickest root: 74 nodes, 6 forking nodes. Its first forking node is a 1-tip twig, so "the first fork" as a structural event is not the first forking node on the chain.
+- Two silent no-ops found and fixed in this block: a stage-local `_AXIS_CHAIN` that was never assigned printed nothing, and the earlier 0.17 reading came from that dead path. The block now walks the axis itself.
