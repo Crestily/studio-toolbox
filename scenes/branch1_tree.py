@@ -477,16 +477,26 @@ def trunk_section(net, u, th, Bv, Nv):
     # h_k rises from zero at the top of the root zone to its full height at the ground, so the section goes from
     # near-circular above the zone to a lobed star at the ground with the lobes at the root azimuths - which is
     # what a buttress is, and it needs no separate root solid.
-    hgt = np.clip((Z_RIDGE_TOP - z) / (Z_RIDGE_TOP + 0.55), 0, 1) ** float(os.environ.get('RIDGE_POW', '1.05'))
+    # A ROOT RUNS OUT ALONG THE GROUND, so the ridge must change shape with height, not just scale: h_k grows
+    # toward the ground and w_k narrows toward it. Constant w is what makes a trumpet skirt - the lobes keep the
+    # same angular width all the way down and read as folds in a cone. Measured ratio of lobe length to lobe
+    # width, 0.45 / 0.20 / 0.02 m above the base: 2.1 / 4.3 / 10.3, so each root turns into a spike as it
+    # descends. Z_BASE is the stem's own lowest point, so the zone is anchored to the geometry, not to a number.
+    _zb = float(np.min(net.P[np.asarray(net.branches[net.stem_branch]['path'])][:, 2]))
+    t = np.clip((Z_RIDGE_TOP - z) / max(1e-6, Z_RIDGE_TOP - _zb), 0, 1)
+    _hp = float(os.environ.get('RIDGE_HP', '6.0'))
+    h = float(os.environ.get('RIDGE_AMP', '1.50')) * t ** _hp
+    _wt = float(os.environ.get('RIDGE_WT', '0.30'))
+    _wg = float(os.environ.get('RIDGE_WG', '0.07'))
+    w_k = _wt + (_wg - _wt) * t
     w = np.cos(th)[:, None] * Bv + np.sin(th)[:, None] * Nv
     phi = np.arctan2(w[:, 1], w[:, 0])
     amp = np.zeros_like(phi)
-    _a = float(os.environ.get('RIDGE_AMP', '0.50'))
-    _w = float(os.environ.get('RIDGE_W', '0.34'))
+    _p = float(os.environ.get('RIDGE_P', '1.0'))
     for k in range(RIDGES):
         a_k = RIDGE_PHI + 2 * np.pi * k / RIDGES
         d = np.arctan2(np.sin(phi - a_k), np.cos(phi - a_k))
-        amp = np.maximum(amp, _a * hgt * np.exp(-(d / max(1e-6, _w)) ** 2))
+        amp = np.maximum(amp, h * np.exp(-np.abs(d / max(1e-6, w_k)) ** _p))
     return 1.0 + amp
 
 

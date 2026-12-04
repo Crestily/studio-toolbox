@@ -781,3 +781,34 @@ distance error is not in any number above. The section here is 7-lobed, not wide
 WHAT STILL READS WRONG. The fins are symmetric round-topped Gaussians, so in silhouette the base is a trumpet
 skirt with folds rather than roots running out along the ground; and the round bottom cap closes the flare with
 a flat disc at the ground plane. Both are geometry choices, not measurement faults.
+
+## h grows and w narrows: the skirt becomes roots (p46)
+
+A trumpet skirt is what vertical fins of CONSTANT angular width give: the lobes stay the same width all the way
+down and read as folds in a cone. A root runs out along the ground, so it must be a broad shallow ridge at the
+top of the root zone and a narrow long spike at the ground. Both knobs are functions of height now:
+
+  t   = clip((Z_TOP - z) / (Z_TOP - Z_BASE), 0, 1)      Z_BASE = the stem's own lowest point
+  h_k = H * t^HP                                        H 1.50, HP 6.0
+  w_k = WT + (WG - WT) * t                              WT 0.30 rad, WG 0.07 rad
+  amp = max_k h_k * exp(-|d/w_k|^P)                      P 1.0 (crest shape: p 2 is a round lobe, p 1 a fin)
+
+LOBE LENGTH OVER LOBE WIDTH, measured on the section law at the station nearest each height:
+
+  0.45 m   r 0.735-1.193   lobe length 0.458 m   width 0.130 m   ratio 3.52
+  0.20 m   r 0.746-1.489   lobe length 0.743 m   width 0.130 m   ratio 5.72
+  0.02 m   r 0.765-1.907   lobe length 1.142 m   width 0.126 m   ratio 9.07
+
+The ratio increases downward by 2.6x, so the three sections are not the same shape at three scales. The width
+is nearly constant in metres while the length grows 2.5x, which is what a spike is: constant angular width is
+the fault, constant linear width with growing length is the fix.
+
+Crest shape: p 2.0 gives convex flanks and max/min 1.67 (a rounded lobe), p 1.0 gives concave flanks and 1.61
+(a fin). p 1.0 chosen; the concave flank is what makes the section read as a web between roots.
+
+The flat disc at the ground is now small and sits between the root tips rather than being a disc of the full
+base radius, which is where a flat ground contact belongs.
+
+STILL WRONG: the fins are symmetric about their azimuth, so from the front the flare still reads as a skirt with
+pleats more than as roots reaching out. Asymmetry per root (a lean azimuth, or a longer flank on one side) is a
+term this construction does not have yet.
