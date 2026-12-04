@@ -156,3 +156,22 @@ Too large is a mild rise at faceting scale. So the default is not past the turni
 The earlier apparent contradiction (round rod at rho 0.0112 scoring 22.8 against a flat tab at rho 0.0067 scoring
 6.2) was CONFOUNDED: the two cases differed in section shape as well as in rho. Same geometry, swept rho, gives the
 bowl above. A comparison that changes two things at once is not a measurement of either.
+
+### The blend radius has a shallow bowl (a property of fillets in this engine, not a defect)
+
+Three sightings from two operators, so record it as behaviour rather than coincidence:
+
+- shallow bowl in rho, with the bottom near the derived default (0.75 x the smaller radius) for plain round joints;
+- the real crease is on the SMALL side: rho 0.010 and below is the only place edges over 25 degrees appear;
+- the large side rises mildly at faceting scale, and the rise is not monotone (0.020 -> 20.2, 0.030 -> 24.4,
+  0.0375 -> 18.4, 0.050 -> 20.5 at the 60 degree chain joint; the boolean agent measured 0.02 -> 34.7,
+  0.095 -> 12.7, 0.05 -> 51.5 on its rig).
+
+Practical consequence: the default is not too large and should not be moved. The caller-set radius (Network
+joint_k / Bone.k) exists for junction types this sweep did not cover, not to correct the default.
+
+### A comparison that changes two things at once is not a measurement of either
+
+Rod against tab, same junction, looked like a radius effect (22.8 at rho 0.0112 against 6.2 at rho 0.0067) and was
+actually section shape AND radius, attributed to one. Same fault shape as a relayed number: a value nobody isolated,
+and something downstream trusted it. Isolate one variable or the result is not a measurement.
