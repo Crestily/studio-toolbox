@@ -419,3 +419,9 @@ Run at cell 0.50 m: sheet scenes/renders/tower_sheet_p5_8a766b06.png, 13.28 px p
 cells, closed and manifold on every drum. Foldbacks and creases are printed as "not measured" (not run here), not as a pass.
 Known gap: sheet1's panels are orthographic via its own rasteriser, so the old perspective scale-bar check does not apply; sheet1's bar
 is its own. The scale bar self-check I built is retired with the fork, and I have not re-measured sheet1's bar against 24.60 m yet.
+
+## sheet1 FIXES FROM THE TOWER SHEET (extended sheet1, no fork)
+1. Verdict-line lengths no longer use %g: "1.97e+03 mm" now prints "1.97 m" (m from 1 m up, mm below, never an exponent); same helper on
+   the h and cell values and the crease h.
+2. A missing check puts "PARTIAL, not verified: <names> not measured" first on the line. The per-check "not measured" words remain.
+3. Margin and scale bar measured on the tower sheet: see the numbers in the report; the bar is its own measure, 10 m.

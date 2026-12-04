@@ -54,6 +54,12 @@ def source_commit(root=None):
         return 'no-git'
 
 
+def _len(m):
+    """A length in plain notation, never scientific: metres from 1 m up, millimetres below, no exponent at any size."""
+    if m != m: return 'nan'
+    return ('%.2f m' % m) if abs(m) >= 1.0 else ('%.1f mm' % (1000 * m))
+
+
 def verdict_line(v):
     """The one sentence every sheet starts with. Same words, every time."""
     folds = v.get('folds')
@@ -67,9 +73,9 @@ def verdict_line(v):
         flag = ''
         if rf.get('ok') and cells_n < 1.5:
             flag = ' UNSUPPORTED'
-        parts.append('RESOLUTION floor: closest approach %.3g mm = %.2f cells (h %.3g mm, cell %.3g mm)%s'
-                     % (1000 * rf['closest_m'], cells_n, 1000 * rf.get('h_m', float('nan')),
-                        1000 * rf['cell_m'], flag))
+        parts.append('RESOLUTION floor: closest approach %s = %.2f cells (h %s, cell %s)%s'
+                     % (_len(rf['closest_m']), cells_n, _len(rf.get('h_m', float('nan'))),
+                        _len(rf['cell_m']), flag))
     else:
         parts.append('RESOLUTION floor: not measured')
     if si:
@@ -78,12 +84,15 @@ def verdict_line(v):
     else:
         parts.append('SELF-INTERSECTION not measured')
     if cr:
-        parts.append('CREASES %.2f%% of edges, %d over %.0f deg at h %.3g mm'
+        parts.append('CREASES %.2f%% of edges, %d over %.0f deg at h %s'
                      % (100 * cr.get('fraction', float('nan')), cr.get('count', -1), cr.get('angle_deg', float('nan')),
-                        1000 * cr.get('h_m', float('nan'))))
+                        _len(cr.get('h_m', float('nan')))))
     else:
         parts.append('CREASES not measured')
-    return '  |  '.join(parts)
+    missing = [n for n, ok in (('FOLDBACKS', folds is not None), ('RESOLUTION floor', bool(rf)),
+                               ('SELF-INTERSECTION', bool(si)), ('CREASES', bool(cr))) if not ok]
+    head = ('PARTIAL, not verified: %s not measured  |  ' % ', '.join(missing)) if missing else ''
+    return head + '  |  '.join(parts)
 
 
 def _axes(meshes):
