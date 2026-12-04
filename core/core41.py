@@ -620,7 +620,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         KEYS = _parse_shape_keys(shape)
         _announce()
         if shape is None and SWEEP_METRIC_VERSION >= 2:    # the superellipse default measured exactly: densely sampled outline per path sample, same distance code as shape=
-            SHT = _resample_closed(_superellipse_outlines(n, 256), _ol_spacing(w, h)); KEYS = 'superellipse'
+            SHT = _resample_closed(_superellipse_outlines(n, 128), _ol_spacing(w, h)); KEYS = 'superellipse'
         if KEYS is None and shape is not None:   # a plain (m,2) outline = one key: same exact-metric distance as keys (the old unit-space * min(w,h) form had |grad| != 1 when w != h)
             o_ = _resample_closed(np.asarray(shape, float)[None], _ol_spacing(w, h))[0]; KEYS = (np.array([0.0]), o_[None], None, None)
     if isinstance(KEYS, tuple) and SHT is None:
