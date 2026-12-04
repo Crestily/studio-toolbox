@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import hashlib as _hl
-SCORER_VERSION = "1.3"   # bump on ANY change that can move a score; the hash below catches it even if I forget
+SCORER_VERSION = "1.4"   # bump on ANY change that can move a score; the hash below catches it even if I forget
 SCORER_HASH = _hl.sha1(open(__file__, "rb").read()).hexdigest()[:8]
 SCORER_ID = "score1 v%s #%s" % (SCORER_VERSION, SCORER_HASH)
 WEIGHTS_NOTE = "weights are my GUESSES, not calibrated to human judgement"
@@ -68,13 +68,13 @@ def ref_signature(a, n=16):
     return (g / max(float(np.linalg.norm(g)), 1e-9)).tolist()
 
 
-def register_ref(name, ref_img, mask):
+def register_ref(name, ref_img, mask, voids=False):
     """Store a fixed subject mask for a reference photo. mask: bool array same shape as ref_img."""
     _os.makedirs(_REG_DIR, exist_ok=True)
     Image.fromarray((np.asarray(mask) * 255).astype(np.uint8)).save(_os.path.join(_REG_DIR, name + ".png"))
     ip = _os.path.join(_REG_DIR, "index.json")
     idx = _json.load(open(ip)) if _os.path.exists(ip) else {}
-    idx[name] = dict(sig=ref_signature(ref_img), aspect=ref_img.shape[1] / ref_img.shape[0], mask=name + ".png")
+    idx[name] = dict(sig=ref_signature(ref_img), aspect=ref_img.shape[1] / ref_img.shape[0], mask=name + ".png", voids=bool(voids))
     _json.dump(idx, open(ip, "w"))
 
 
@@ -102,7 +102,7 @@ def find_ref_mask(ref, min_corr=0.97):
     if m.shape != ref.shape[:2]:
         m = _resize_f(m, (ref.shape[1], ref.shape[0]))
     mh = _hl.sha1(open(mp, "rb").read()).hexdigest()[:8]
-    return m > 0.5, name, mh, c
+    return m > 0.5, name, mh, c, bool(e.get("voids", False))
 
 
 def find_gutter(a, lo=0.25, hi=0.75, min_w=3, tol=0.03):
@@ -419,6 +419,11 @@ def to_frame(ref, ours, size=384, align="bbox", mask_thr=None, ref_mask=None, ou
             mask[y0:y0 + hh, x0:x0 + ww] = km
             return canvas, mask
         (R, MR), (O, MO) = place(cr, kr, ar), place(co, ko, ao)
+        try:
+            kv = (~bg_near(ours))[bo[1]:bo[3], bo[0]:bo[2]]
+            info["void_ours"] = place(co, kv, ao)[1]
+        except Exception:
+            info["void_ours"] = None
     else:
         asp = ref.shape[1] / ref.shape[0]
         sz = (S, max(1, int(S / asp)))
@@ -427,6 +432,82 @@ def to_frame(ref, ours, size=384, align="bbox", mask_thr=None, ref_mask=None, ou
         MO = _resize_f(mo.astype(np.float32), sz) > 0.5
     return R, O, MR, MO, info
 
+
+
+# ---------------------------------------------------------------- voids (interior emptiness), reported separately
+def bg_near(a, k=4):
+    """Background by palette with NO border connectivity: every pixel close to a border colour is background, so a hole
+    inside the subject shows up as background. Valid for renders on a plain/gradient background."""
+    h, w = a.shape[:2]
+    b = max(2, min(h, w) // 25)
+    L = _rgb2lab(blur(a, 1.0))
+    border = np.concatenate([L[:b].reshape(-1, 3), L[-b:].reshape(-1, 3), L[:, :b].reshape(-1, 3), L[:, -b:].reshape(-1, 3)])
+    cen = _kmeans(border, k)
+    lab = np.argmin(np.linalg.norm(border[:, None] - cen[None], axis=-1), axis=-1)
+    cen = cen[np.bincount(lab, minlength=len(cen)) / len(lab) >= 0.06]
+    d = np.min(np.linalg.norm(L[..., None, :] - cen[None, None], axis=-1), axis=-1)
+    bd = np.min(np.linalg.norm(border[:, None] - cen[None], axis=-1), axis=-1)
+    tau = float(np.clip(np.percentile(bd, 90) * 1.15 + 3, 7, 22))
+    return d < tau
+
+
+def _label_sizes(m, minpix):
+    h, w = m.shape
+    seen = np.zeros_like(m)
+    out = []
+    for y, x in zip(*np.nonzero(m)):
+        if seen[y, x]:
+            continue
+        st, n = [(y, x)], 0
+        seen[y, x] = True
+        while st:
+            cy, cx = st.pop()
+            n += 1
+            for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+                if 0 <= ny < h and 0 <= nx < w and m[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    st.append((ny, nx))
+        if n >= minpix:
+            out.append(n)
+    return sorted(out, reverse=True)
+
+
+def void_stats(subject, close_small=3):
+    """subject: bool mask in the working frame where holes are background. envelope = big closing with holes filled;
+    voids = envelope minus subject (tiny gaps closed first). Returns fraction, largest, concentration (largest/total)."""
+    h, w = subject.shape
+    s = subject
+    for _ in range(close_small):
+        s = _dilate(s, 1)
+    for _ in range(close_small):
+        s = _erode(s, 1)
+    r = max(6, int(0.03 * np.hypot(h, w)))
+    e = s
+    for _ in range(r):
+        e = _dilate(e, 1)
+    for _ in range(r):
+        e = _erode(e, 1)
+    e = ~_flood_from_border(~e)
+    v = e & ~s
+    area = max(float(e.sum()), 1.0)
+    comps = _label_sizes(v, int(0.0004 * h * w))
+    tot = float(sum(comps))
+    return dict(void_frac=float(v.sum()) / area, largest=(comps[0] / area if comps else 0.0), n=len(comps),
+                concentration=(comps[0] / tot if tot > 0 else 0.0), envelope=area / (h * w))
+
+
+def m_voids(MR_void, MO_void):
+    """Compare interior emptiness. NOT part of the overall score. Penalises ours having a more concentrated void
+    (one dominant hole) than the reference; also reports solidity (void fraction) as a plain gap."""
+    vr, vo = void_stats(MR_void), void_stats(MO_void)
+    excess = max(0.0, vo["concentration"] - vr["concentration"])
+    sc = float(np.exp(-excess / 0.1))
+    note = []
+    if vo["void_frac"] < 0.6 * vr["void_frac"]:
+        note.append("ours is too SOLID: void fraction %.1f%% vs %.1f%% in the reference" % (100 * vo["void_frac"], 100 * vr["void_frac"]))
+    if excess > 0.03:
+        note.append("ours has ONE dominant void: %.0f%% of its void area is a single hole (reference %.0f%%)" % (100 * vo["concentration"], 100 * vr["concentration"]))
+    return sc, dict(ref=vr, ours=vo, concentration_excess=excess), note
 
 # ---------------------------------------------------------------- metrics
 def _chamfer(ma, mb):
@@ -726,11 +807,12 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     """ref, ours: path / PIL / array. Returns dict (json-able except the arrays under result['_arrays'])."""
     ref, ours = load(ref), load(ours)
     mask_src = "given" if ref_mask is not None else None
+    ref_voids = False
     reg_note = None
     if ref_mask is None and use_registry:
         hit = find_ref_mask(ref)
         if hit:
-            ref_mask, rname, rhash, rc = hit
+            ref_mask, rname, rhash, rc, ref_voids = hit
             mask_src = "registered:%s#%s" % (rname, rhash)
         else:
             reg_note = ("reference has NO fixed mask: using the border-palette mask, which is UNSTABLE on photos "
@@ -784,9 +866,16 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     worst = sorted(parts.items(), key=lambda kv: kv[1]["score"])[:3]
     for k, v in worst:
         hints.append("weakest region: %s (%.0f)" % (k, v["score"]))
-    res = dict(scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
+    voids = None
+    if ref_voids and info.get("void_ours") is not None:
+        vs, vd, vn = m_voids(MR, info["void_ours"])
+        voids = dict(score=100 * vs, detail=vd, notes=vn, in_overall=False)
+        hints += vn
+    elif not ref_voids:
+        voids = dict(score=None, detail="voids not defined for this reference (its mask treats see-through gaps as subject)", notes=[], in_overall=False)
+    res = dict(voids=voids, scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
                weights_note=WEIGHTS_NOTE, ref_mask_used=mask_src or "palette (unstable)", inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
-               detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame={k: v for k, v in info.items() if k != "orig_masks"}),
+               detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame={k: v for k, v in info.items() if k not in ("orig_masks", "void_ours")}),
                parts=parts, colour_parts=cparts, hints=hints,
                _arrays=dict(R=R, O=O, MR=MR, MO=MO, gap=g, comps=comps, edges=edges))
     return res
@@ -828,6 +917,11 @@ def heat_panel(res, scale=1.0, title=""):
     y += 22
     d.text((8, y), "   ".join("%s %.0f" % (k, v) for k, v in m.items()), fill=(200, 230, 255), font=fb)
     y += 26
+    vv = res.get("voids")
+    if vv and vv.get("score") is not None:
+        d.text((8 + 560, y - 22 + 0), "VOIDS %.0f (not in overall)  ref %.1f%% void, ours %.1f%%, dominant-hole share ref %.0f%% ours %.0f%%" % (
+            vv["score"], 100 * vv["detail"]["ref"]["void_frac"], 100 * vv["detail"]["ours"]["void_frac"],
+            100 * vv["detail"]["ref"]["concentration"], 100 * vv["detail"]["ours"]["concentration"]), fill=(255, 200, 255), font=f)
     pr = sorted(res["parts"].items(), key=lambda kv: kv[1]["score"])
     d.text((8, y), "parts (worst first): " + "   ".join("%s %.0f" % (k, v["score"]) for k, v in pr[:6]), fill=(255, 170, 150), font=f)
     y += 20

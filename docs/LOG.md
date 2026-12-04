@@ -1467,3 +1467,16 @@ docs/refmasks/NAME.png --register NAME (then look at the preview). Mask name+has
 delta across a different mask is refused. Stability check (same scorer, margin 0 / .01 / .02): tree pass 22 = 58.8/58.9/58.5,
 pass 20 = 54.5/54.5/54.4. Bike 72.3/71.4/76.2 swings because our bike render touches the left image edge, so a margin cuts
 the wheel: re-render with the subject inside the frame, do not trust deltas under 3 points on it until then.
+
+## score1 v1.4 (12:50): voids term (interior emptiness), reported on its own line, NOT in the overall
+Why: a hole enclosed inside the crown is invisible to the silhouette (the mask counts it as subject). Voids = crown
+envelope (big closing, holes filled) minus the subject (small gaps closed). Ours uses a mask with NO border connectivity
+so enclosed holes count as background. Two numbers: void fraction (solidity) and concentration (largest void / all void
+area). Score = exp(-(ours concentration - ref concentration)/0.1), only penalising ONE dominant hole. Void fraction is a
+plain hint ("too solid").
+Only for references whose fixed mask treats see-through gaps as background (tree_ref; registry flag voids=true). Bike and
+building masks keep wheel interiors and bridge pockets as subject, so voids prints n/a there.
+Regression: python scripts/test_score_voids.py PAIR20.png PAIR22.png  ->  tree20 92.6; with a 6/12/22% hole 48.7/2.1/0.1;
+tree22 47.5. PASS. HONEST CAVEATS: the concentration rule was chosen after looking at these same cases (n=2 plus
+synthetic holes), so it may be overfit; both our trees are far too SOLID (void 5-7% vs 17% in the reference photo, whose
+sky shows through the whole crown). Fraction-only would have ranked 22 above 20, the opposite of the eyes.
