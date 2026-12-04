@@ -156,25 +156,25 @@ def rig_hand(P, rig, sy=1):
     w = L['wrist'] * np.array([1.0, sy, 1.0])
     px, py, pz = w[0], w[1], w[2]
     palm = loft_sections(P, 'z', [
-        (pz - 0.02 * u, px, py, 0.115 * u, 0.120 * u),
-        (pz - 0.16 * u, px + 0.010 * u, py, 0.125 * u, 0.160 * u),
-        (pz - 0.30 * u, px + 0.008 * u, py, 0.115 * u, 0.150 * u)],
-        power=3.0, cap=0.020 * u)
+        (pz - 0.02 * u, px, py, 0.062 * u, 0.125 * u),
+        (pz - 0.15 * u, px + 0.008 * u, py, 0.072 * u, 0.152 * u),
+        (pz - 0.28 * u, px + 0.006 * u, py, 0.064 * u, 0.140 * u)],
+        power=3.2, cap=0.018 * u)
     d = palm
-    for fy in (-0.105, -0.035, 0.035, 0.105):
+    for fy in (-0.072, -0.024, 0.024, 0.072):
         y0 = py + sy * fy * u
         d = np.minimum(d, jointed_chain(P, [
-            (px + 0.006 * u, y0, pz - 0.26 * u),
-            (px + 0.012 * u, y0, pz - 0.44 * u),
-            (px + 0.010 * u, y0, pz - 0.58 * u),
-            (px + 0.002 * u, y0, pz - 0.68 * u)],
-            [0.040 * u, 0.036 * u, 0.032 * u, 0.026 * u],
-            crease=0.005 * u, crease_w=0.020 * u))
+            (px + 0.004 * u, y0, pz - 0.25 * u),
+            (px + 0.010 * u, y0, pz - 0.40 * u),
+            (px + 0.008 * u, y0, pz - 0.53 * u),
+            (px + 0.000 * u, y0, pz - 0.64 * u)],
+            [0.029 * u, 0.026 * u, 0.023 * u, 0.018 * u],
+            crease=0.004 * u, crease_w=0.010 * u))
     d = np.minimum(d, jointed_chain(P, [
-        (px + 0.010 * u, py - sy * 0.130 * u, pz - 0.10 * u),
-        (px + 0.085 * u, py - sy * 0.170 * u, pz - 0.18 * u),
-        (px + 0.100 * u, py - sy * 0.180 * u, pz - 0.30 * u)],
-        [0.044 * u, 0.038 * u, 0.030 * u], crease=0.005 * u, crease_w=0.020 * u))
+        (px + 0.010 * u, py - sy * 0.120 * u, pz - 0.09 * u),
+        (px + 0.070 * u, py - sy * 0.150 * u, pz - 0.16 * u),
+        (px + 0.085 * u, py - sy * 0.158 * u, pz - 0.27 * u)],
+        [0.034 * u, 0.030 * u, 0.023 * u], crease=0.004 * u, crease_w=0.010 * u))
     return d
 
 
@@ -184,9 +184,14 @@ def rig_foot(P, rig, sy=1):
     L = rig_landmarks(rig)
     u = L['hu']
     a = L['ankle_joint'] * np.array([1.0, sy, 1.0])
-    sole = box(P, V3(a[0] + 0.14 * u, a[1], 0.030),
-               V3(0.44 * u, 0.16 * u, 0.030), 0.055 * u)
-    return sole
+    xh, xt = a[0] - 0.13 * u, a[0] + 0.55 * u        # heel back, toe front
+    def sec(x, hy, hz):
+        return (x, a[1], hz, hy, hz)                  # sole sits on the floor
+    st = [sec(xh, 0.105 * u, 0.055 * u),
+          sec(a[0] - 0.01 * u, 0.130 * u, 0.085 * u),
+          sec(a[0] + 0.20 * u, 0.125 * u, 0.062 * u),
+          sec(xt, 0.092 * u, 0.042 * u)]
+    return loft_sections(P, 'x', st, power=2.2, cap=0.0)
 
 
 @tool('shape')

@@ -2,38 +2,38 @@
   "name": "fig_new",
   "note": "deliberate anime proportions, every length in head units; 6.8 heads, long legs, narrow waist, small skull",
   "total_height_m": 1.72,
-  "head_units": 6.2,
+  "head_units": 6.5,
   "facing": [
     1.0,
     0.0,
     0.0
   ],
   "head": {
-    "height": 0.94,
-    "width": 0.84,
-    "depth": 0.92,
+    "height": 1.04,
+    "width": 0.86,
+    "depth": 0.96,
     "centre": [
       0.0,
       0.0,
-      5.7
+      5.98
     ]
   },
   "face": {
-    "eye_z": 0.46,
-    "eye_sep": 0.44,
-    "brow_z": 0.58,
-    "mouth_z": 0.22,
-    "nose_z": 0.33
+    "eye_z": 0.45,
+    "eye_sep": 0.52,
+    "brow_z": 0.64,
+    "mouth_z": 0.23,
+    "nose_z": 0.34
   },
   "neck": {
-    "z": 5.05,
-    "width": 0.34,
-    "depth": 0.34
+    "z": 5.28,
+    "width": 0.3,
+    "depth": 0.3
   },
   "shoulder": {
-    "z": 4.85,
-    "width": 1.42,
-    "depth": 0.6
+    "z": 4.82,
+    "width": 1.6,
+    "depth": 0.62
   },
   "chest": {
     "z": 4.35,
@@ -46,35 +46,35 @@
     "depth": 0.52
   },
   "hip": {
-    "z": 3.1,
-    "width": 1.06,
-    "depth": 0.6
+    "z": 3.05,
+    "width": 1.34,
+    "depth": 0.62
   },
-  "crotch_z": 2.9,
+  "crotch_z": 2.85,
   "shoulder_joint": [
     0.0,
-    0.7,
-    4.72
+    0.72,
+    4.68
   ],
   "elbow": [
     0.03,
     0.9,
-    3.85
+    3.82
   ],
   "wrist": [
     0.06,
     1.0,
-    3.05
+    3.02
   ],
   "hip_joint": [
     0.0,
-    0.42,
-    3.1
+    0.4,
+    3.05
   ],
   "knee_joint": [
     0.02,
-    0.44,
-    1.75
+    0.43,
+    1.72
   ],
   "ankle_joint": [
     0.0,

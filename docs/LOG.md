@@ -371,3 +371,9 @@ Next: jacket with a real shoulder and a sleeve that starts at the shoulder, hand
 
 ## 06:01 new figure, jacket/pants seam
 Swapped pants_seat for a loft as wide as the legs and lowered the jacket hem (_n35, _n36). Result: the flap under the jacket is still there, only its shape changed. No gain at thumbnail size. Next: let the leg shells run up to the waist so no separate seat piece is needed; fingers; feet; neck.
+
+## 06:11 new figure, parts that are whole
+Found the cause of the waist seam and the hip flap: every part was bounded by a hand-written ball, and several balls were too small, so the jacket, pants seat, band, mouth and both hands were being cut off by the ball. `BB(field, lo, hi)` now bounds each part by the ball around its own box.
+Other changes in the same pass: rig numbers (hips wide enough for the thighs, head 1.04 head units so the figure is ~6.3 heads, longer neck, brow above the eye), eyes built on the eye landmarks with a real iris and pupil, brows and mouth as thin plates on the face, hands scaled to 0.18 m and following the forearm (the pose capsule now reaches the fingers), feet as a heel-to-toe loft, one-piece pants, jacket yoke over the sleeve.
+Renders: _n43.._n50. Comparison: _cmp_new5.png (old front, new front, new 3/4, new head).
+Still wrong: the face is blotchy (too many facet planes), the chin is round, the hair is a spiky mass with a smooth cap and muddy roots, the hands read as paddles at full-body size, the shoulders are wide and square, the pose is stiff.
