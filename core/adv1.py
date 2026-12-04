@@ -260,7 +260,7 @@ def square_bars(segs, w, d, facing, step=0.5):
     return merge(parts)
 
 
-def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+', div=3.0,
+def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+', div=3.0, wall=None,
             group=3, pier=1, stagger=1, vary_w=None, vary_h=None, seed=3):
     """A solid envelope block with real window openings cut into its faces.
 
@@ -288,6 +288,11 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
     zc = 0.5 * (z0 + z1)
     block = B.box((cx, cy, zc), (2 * hx, 2 * hy, z1 - z0),
                   div=(max(1, int(2 * hx / div)), max(1, int(2 * hy / div)), max(1, int((z1 - z0) / div))))
+    if wall:                      # a wall of fixed thickness, so one cutter works on a block of any size
+        depth = wall
+        inner = B.box((cx, cy, zc), (max(0.4, 2 * hx - 2 * wall), max(0.4, 2 * hy - 2 * wall), max(0.4, z1 - z0 - 2 * wall)),
+                      div=(1, 1, 1))
+        block = B.run('subtract', block, [inner])
     cuts = []
     spots = []
     for s in sides.split(','):
