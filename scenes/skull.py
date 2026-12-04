@@ -99,7 +99,7 @@ VIEWS['ear34'] = dict(pos=(-0.40, 0.42, 0.160), target=(-0.010, 0.088, 0.116), f
 # millimetres. The silhouette gate fails when a row is off by more than tol_mm.
 SIL = {'tol_mm': 6.0,
        'front': [[141.4, 184.0], [110.0, 184.0], [28.0, 138.0]]}
-EXTRACT = {'form': dict(lo=LO, hi=HI, h=0.0012),
+EXTRACT = {'form': dict(lo=LO, hi=HI, h=float(os.environ.get('HFORM', 0.0012))),
            'hair': dict(lo=HAIR['start']['lo'], hi=HAIR['start']['hi'], h=0.0018),
            'eye': dict(lo=[-0.11, -0.09, 0.09], hi=[-0.07, 0.09, 0.18], h=0.0008),
            'ear': dict(lo=[-0.02, -0.11, 0.08], hi=[0.02, 0.11, 0.16], h=0.0012),

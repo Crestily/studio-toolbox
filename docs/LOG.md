@@ -808,3 +808,13 @@ meets the jaw corner.
 - So the band field cannot carry a 10 mm plane on a 200 mm face. Either the form has to be bigger than
   the blur, or the band field has to come from something smoother than the surface normal. That is the
   next renderer job, and it is what stops the face reading as a face at this size.
+
+## Bigger form does not fix the flat read; the surface has small-scale noise
+- Cheek plane at 20 mm and chin at 18 mm, same bands: still barely reads, and the surface shows ink
+  specks near the mouth and under the eye. So the problem is not the size of the form.
+- The surface carries bumps at a few millimetres. One band edge over a blurred normal hides them by
+  hiding everything; graded bands show them as mottling. Fix the surface first (relaxation and the
+  field's own smoothness), then grade the bands.
+- `HFORM` in the skull scene sets the extraction cell, so an iteration pass can mesh at 2 mm instead of
+  1.2 mm and still be worth looking at.
+- Amounts backed out to the 10 / 7 / 12 / 6 mm set.
