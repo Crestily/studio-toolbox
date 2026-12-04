@@ -677,6 +677,14 @@ def creases(M, thr=CREASE_DEG, min_edges=CHAIN_MIN_EDGES, junction_mask=None, fo
     # A fold-back is not a bad angle, it is a broken object: the surface is inside out across those edges, so its volume, its
     # normals and anything built on it are wrong. Creases are SCORED; fold-backs are PASS or FAIL and are never ranked beside a
     # crease angle. Kept as a separate verdict field so no reader can compare the two numbers.
+    # A crease PEAK ANGLE is a faceting measurement, not a shape measurement: on a smooth joint it falls with the cell size
+    # (15.4 deg at 8 mm, 7.6 at 5, 5.9 at 3.5, 4.2 at 2.5, 3.3 at 1.8, extrapolating to zero, with 0.0% of edges over 20 deg at
+    # every one of those sizes). A real crease is a C1 discontinuity and holds its angle under refinement. So the score is the
+    # POPULATION: how many edges sit over the threshold and what fraction of the region they are. The peak is reported separately
+    # and means something only when it survives a second cell size.
+    out['frac_above'] = float(out['n_concave_edges']) / max(out['n_edges'], 1)
+    out['peak_is_faceting'] = True
+    out['peak_note'] = ('peak angle falls with cell size on a smooth joint: score on the count and the fraction above the threshold, and quote the peak only when it survives a second cell size')
     out['verdict'] = 'FAIL' if out['folds'] else 'PASS'
     out['verdict_note'] = ('the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are '
                            'wrong until they are gone. Fix the fold-back first, then read the creases.') if out['folds'] else ''
@@ -895,7 +903,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         if cr['thin_chains']:
             fl.append('%d chains sit on geometry thinner than the mesh edge (thin geometry, not ranked as creases)' % len(cr['thin_chains']))
         if cr['chains']:
-            fl.append('%d concave crease chains above %.0f deg, sharpest %.1f deg' % (len(cr['chains']), crease_deg, cr['chains'][0]['max_deg']))
+            fl.append('%d concave edges of %d (%.3f%%) above %.0f deg in %d chains; peak %.1f deg is a faceting number, quote it only against a second cell size' % (cr['n_concave_edges'], cr['n_edges'], 100 * cr['frac_above'], crease_deg, len(cr['chains']), cr['chains'][0]['max_deg']))
         for p in prog['pinches']:
             fl.append('section pinch at %.0f%% of axis, area %.2f of the lower neighbouring peak' % (100 * p['at_fraction'], p['ratio_to_lower_peak']))
         for b in prog['bulges']:

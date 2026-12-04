@@ -2392,3 +2392,20 @@ winding.
 1 px is 1.7 mm). The two panels look the same, and that is the finding rather than a failure of the render: a union of
 ten thin shells differs from the ten shells only at the crossings, and at this scale the crossings are sub-pixel. The
 evidence for the gap is the pair of numbers above, not the picture.
+KNOWN HOLE IN THAT CHECK, stated so it is not trusted further than it goes: it finds crossing triangles and exactly duplicated faces, but a COPLANAR PARTIAL OVERLAP is not detected without a 2D polygon clip. That is exactly what a badly-built band produces, because caps and walls built from the same loop overlap partially rather than exactly, so the tower own fault would have passed this check. The duplicated-and-reversed-face test covers the smallest version of it, not the general one.
+
+## the crease peak angle is a faceting measurement, so the old crease scores are WITHDRAWN, not superseded
+
+The skinning agent measured a ratio-0.90 chain joint at six cell sizes: the sharpest concave angle falls with the cell, 15.4 deg at
+8 mm, 7.6 at 5, 5.9 at 3.5, 4.2 at 2.5, 3.3 at 1.8, extrapolating to zero, while the fraction of junction edges over 20 deg is 0.0% at
+every one of those sizes. A real crease is a C1 discontinuity and holds its angle under refinement. That one does not, so the peak angle
+was measuring the mesh, not the shape.
+
+Every crease number formcheck has reported so far is therefore WITHDRAWN rather than superseded. Do not compare a new crease number with
+an old one; the old ones were scoring cell size. The score is now the population: how many edges sit over the threshold, what fraction of
+the region's edges they are, and how many chains they form, at a stated h. The absolute count is reported beside the fraction because a
+fraction lets a short real crease hide behind a large denominator. The peak is printed separately and marked as a faceting number, to be
+quoted only when it survives a second cell size.
+
+Fold-backs and self-intersection are untouched by this: both count something topological, which the mesh either does or does not do, and
+neither depends on resolution. That is why they belong on the verdict line and an angle does not.

@@ -114,8 +114,11 @@ def text_report(name, r):
         L.append('   F%-2d %6.1f deg  %4d edges  length %.3g  at (%.3f, %.3f, %.3f)  host radius %.3g' % (i + 1, c['max_deg'], c['edges'], c['length'], *c['at'], c['host_radius']))
     L.append('')
     L.append('4  JUNCTION CREASES (signed dihedral of core/test_fuse_join.py, concave %.0f to %.0f deg)' % (cr['threshold_deg'], cr['fold_deg']))
-    L.append('   %d edges, %d concave above threshold, %d convex above threshold; sharpest concave %.1f deg; %d chains listed, %d thin-geometry chains set aside, %d short chains dropped as noise' % (
-        cr['n_edges'], cr['n_concave_edges'], cr['n_convex_edges_above'], cr['sharpest_concave'], len(cr['chains']), len(cr['thin_chains']), cr['dropped_chains']))
+    L.append('   SCORE IS THE POPULATION, not the peak: %d concave edges of %d (%.3f%%) above the threshold, in %d chains. The peak '
+             'angle is a faceting measurement: on a smooth joint it falls with cell size, so quote %.1f deg only against a second '
+             'cell size.' % (cr['n_concave_edges'], cr['n_edges'], 100 * cr['frac_above'], len(cr['chains']), cr['sharpest_concave']))
+    L.append('   %d convex edges above threshold; %d thin-geometry chains set aside, %d short chains dropped as noise' % (
+        cr['n_convex_edges_above'], len(cr['thin_chains']), cr['dropped_chains']))
     if cr['n_open_sheet_edges_above_unsigned']:
         L.append('   %d edges above threshold on OPEN sheets, sign meaningless there, not listed' % cr['n_open_sheet_edges_above_unsigned'])
     for i, c in enumerate(cr['chains'][:25]):

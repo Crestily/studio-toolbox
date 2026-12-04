@@ -47,5 +47,7 @@ SECTIONS along +z, 24 planes over 0.433 m
   local trough on each side, so the skull crown reads x4.99 rather than x1.54. The capsule test in core/test_formcheck1.py pins it.) The shoulder plate dominates every whole-body number; the
   head-framed sheet exists because of that.
 
+SELF-INTERSECTION (added after the first report): the p14 mesh is invalid on this check as well. 6,200 crossing triangle pairs, 0 duplicate faces, tolerance 0.031 mm, first at (-0.165, 0.029, -0.250) m on the far left of the shoulder plate. The triangles involved are not slivers (median area 0.78 mm2, 0.1st percentile 0.125 mm2), and the same detector reads zero on a sphere and on a box, so this is not a degenerate-normal artifact. A self-intersecting mesh has no defined volume and no defined boolean, so fix this before reading any crease number: the verdict line is fold-backs FAIL, resolution floor FAIL, self-intersection FAIL, creases scored.
+
 ALSO VISIBLE IN THE CLAY SHEET, not measured here: a separate oval pad floating on each cheek below the hollow, the ear reading as a
 flap with a rim and a hole rather than a form joined to the skull, and the neck joining the shoulder plate with a hard rim.
