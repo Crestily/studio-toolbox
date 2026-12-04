@@ -250,3 +250,15 @@ def extract_bands(segs, lo, hi, relief_scale=0.05, min_h=0.004, max_h=0.06, band
         h = float(np.clip(h, float(min_h), float(max_h)))
         out.append(dict(lo=[float(lo[0]), float(lo[1]), za], hi=[float(hi[0]), float(hi[1]), zb], h=h))
     return out
+
+
+def taper_tips(segs, share=0.3):
+    """Members that nothing grows from end in a thin point instead of a blunt cap: their end radius becomes
+    `share` of their start radius."""
+    ends = {tuple(np.round(np.asarray(s[0], float), 4)) for s in segs}
+    out = []
+    for a, b, ra, rb, lv in segs:
+        if tuple(np.round(np.asarray(b, float), 4)) not in ends:
+            rb = min(float(rb), float(ra) * float(share))
+        out.append((a, b, ra, rb, lv))
+    return out

@@ -144,3 +144,12 @@ def translucent_rule(light_dir, gain=0.6, tint=(1.0, 0.95, 0.45)):
         C[idx] = C[idx] * (1 + gain * back * np.array(tint)[None])
         return np.clip(C, 0, 1.4)
     return fn
+
+
+def depth_rule(env, dark=0.55, power=1.0):
+    """Paint-rule function: colour darkens toward the inside of a volume (q small = deep), so layered masses read."""
+    def fn(V, N, C, mask):
+        C = C.copy(); idx = np.where(mask)[0]
+        q = np.clip(_q(V[idx], env), 0, 1) ** power
+        C[idx] = C[idx] * (dark + (1 - dark) * q)[:, None]; return C
+    return fn
