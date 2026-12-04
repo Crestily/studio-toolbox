@@ -450,7 +450,7 @@ def _poly_sdf(x, y, poly, chunk=60000):
     return out
 
 
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None):
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
     Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
     .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
@@ -476,7 +476,12 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     roll: None, or roll(u) (radians) twisting the section about the path (B -> N sense), for blade twist and curl. No cost when None.
     up: a vector, or 'auto' (see pick_up; the B/N section-axes convention is documented there).
     KNOWN LIMIT of 'auto': pick_up judges a member by its END-TO-END tangent (first to last control point), so a member that
-    bends from near-horizontal to near-vertical (a neck, a tail near the rump) can pick the wrong frame side; pass up explicitly there."""
+    bends from near-horizontal to near-vertical (a neck, a tail near the rump) can pick the wrong frame side; pass up explicitly there.
+    smooth_lookup (default True): the nearest path sample is refined to a FRACTIONAL path position (Newton step along the
+    tangent, then P, T, B, N, w, h, n, dx, dy interpolated there). With the old integer lookup the section, frame and
+    centre jumped by one path step where the nearest sample switched, so the field had a small step across every switch and
+    its finite-difference gradient was wrong there (|grad| 0.2 to 3 instead of 1, wrong normals and offsets). False restores
+    the old integer lookup (bit-compatible with earlier results)."""
     from scipy.spatial import cKDTree
     C = np.asarray(ctrl, float)
     if isinstance(up, str):
@@ -502,13 +507,39 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         runs.append(dict(i0=i0, P=P[sl], T=T[sl], B=B[sl], N=N[sl], w=w[sl], h=h[sl], n=n[sl], dx=dx[sl], dy=dy[sl],
                          tree=cKDTree(P[sl]), last=i1 - i0 - 1))
 
+    def _frac(R, Q):
+        """Nearest path sample refined to a fractional index; returns the interpolated centre, frame and section."""
+        _, i0 = R['tree'].query(Q)
+        last = R['last']
+        if not smooth_lookup or last < 1:
+            i = i0
+            return (R['P'][i], R['T'][i], R['B'][i], R['N'][i], R['w'][i], R['h'][i], R['n'][i], R['dx'][i], R['dy'][i],
+                    i.astype(float), np.zeros(len(Q)), i)
+        stp = np.maximum(np.linalg.norm(np.diff(R['P'], axis=0), axis=1), 1e-12)
+        s_ = i0.astype(float)
+        for _ in range(3):
+            j = np.clip(np.floor(s_).astype(int), 0, last - 1); fr = np.clip(s_ - j, 0.0, 1.0)[:, None]
+            Pc = R['P'][j] * (1 - fr) + R['P'][j + 1] * fr
+            Tc = R['T'][j] * (1 - fr) + R['T'][j + 1] * fr
+            Tc /= np.maximum(np.linalg.norm(Tc, axis=1, keepdims=True), 1e-12)
+            s_ = s_ + ((Q - Pc) * Tc).sum(1) / stp[j]
+            s_ = np.clip(s_, i0 - 1.0, i0 + 1.0)       # stay in the cell the nearest sample owns
+        s_raw = s_
+        s_ = np.clip(s_, 0.0, float(last))
+        j = np.clip(np.floor(s_).astype(int), 0, last - 1); fr = np.clip(s_ - j, 0.0, 1.0)
+        f2 = fr[:, None]
+        L = lambda A: A[j] * (1 - f2) + A[j + 1] * f2
+        L1 = lambda A: A[j] * (1 - fr) + A[j + 1] * fr
+        Pc = L(R['P']); Tc = L(R['T']); Bc = L(R['B']); Nc = L(R['N'])
+        Tc /= np.maximum(np.linalg.norm(Tc, axis=1, keepdims=True), 1e-12)
+        return Pc, Tc, Bc, Nc, L1(R['w']), L1(R['h']), L1(R['n']), L1(R['dx']), L1(R['dy']), s_, s_raw - s_, i0
+
     def one(R, Q):
-        _, i = R['tree'].query(Q)
-        r = Q - R['P'][i]
-        a = (r * R['T'][i]).sum(1)
-        pb = (r * R['B'][i]).sum(1) - R['dx'][i]; pc = (r * R['N'][i]).sum(1) - R['dy'][i]
+        Pc, Tc, Bc, Nc, wi, hi, ni, dxi, dyi, s_, over, i = _frac(R, Q)
+        r = Q - Pc
+        a = (r * Tc).sum(1)
+        pb = (r * Bc).sum(1) - dxi; pc = (r * Nc).sum(1) - dyi
         b = np.abs(pb); c = np.abs(pc)
-        wi, hi, ni = R['w'][i], R['h'][i], R['n'][i]
         xb = b / wi; xc = c / hi
         if shape is not None:
             ds_ = _poly_sdf(pb / wi, pc / hi, SH) * np.minimum(wi, hi)
@@ -519,15 +550,23 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
             g = np.sqrt(gb ** 2 + gc ** 2) / np.maximum(q ** (ni - 1), 1e-9)
             ds_ = (q - 1.0) / np.maximum(g, 1e-9)
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
-        e = np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
+        e = np.where(s_ <= 0.0, -a, np.where(s_ >= R['last'], a, -1e9)) if smooth_lookup else np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
         if cap == 'round':
             rr = np.minimum(wi, hi); ca = np.maximum(cap_depth * rr, 1e-6); ec = np.maximum(e, 0.0)
-            capd = (np.sqrt(xb ** 2 + xc ** 2 + (ec / ca) ** 2) - 1.0) * rr
+            if smooth_lookup and shape is None:
+                # q3 = sqrt(q^2 + t^2) closes the section with the same exponent; distance = (q3 - 1) / |grad q3|. At e = 0 this
+                # is exactly the section distance (value AND gradient), so the cap meets the body with no seam. The older
+                # form (|(xb, xc, t)| - 1) * min(w, h) had |grad| = min/w, not 1, when w != h, so every cap had a gradient jump.
+                tt = ec / ca; q3 = np.sqrt(q ** 2 + tt ** 2)
+                capd = (q3 - 1.0) / np.maximum(np.sqrt(q ** 2 * g ** 2 + (tt / ca) ** 2) / np.maximum(q3, 1e-9), 1e-9)
+                capd = np.maximum(capd, -np.minimum(wi, hi))
+            else:
+                capd = (np.sqrt(xb ** 2 + xc ** 2 + (ec / ca) ** 2) - 1.0) * rr
             d = np.where(e > 0, capd, ds_)
-            return d, i + R['i0'], np.arctan2(pc / hi, pb / wi)
+            return d, s_ + R['i0'], np.arctan2(pc / hi, pb / wi)
         out = (ds_ > 0) & (e > 0)
         d = np.where(out, np.hypot(ds_, e), np.maximum(ds_, e))
-        return d, i + R['i0'], np.arctan2(pc / hi, pb / wi)
+        return d, s_ + R['i0'], np.arctan2(pc / hi, pb / wi)
 
     def ev(Q):
         Q = np.asarray(Q, float)

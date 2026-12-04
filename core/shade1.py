@@ -55,7 +55,7 @@ def _project(P, pos, fw, rt, up, sc, Wf, Hf):
     return px, py, zc
 
 
-def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True):
+def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_through=True, see_through_need=13):
     """Camera splats: depth + vertex-id buffers, same radius rule and chunking as core16.splat_buffers.
     two_sided=True keeps edge-on and back-facing points (flipping their normals at gather time), which
     is what removes the scalloped silhouette edges the facing cull leaves behind."""
@@ -92,26 +92,51 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True):
     # fill small splat holes (grazing faces spread points thinner than the radius cap): an empty
     # pixel ringed by hits takes the nearest neighbour's depth and vertex; two passes, never grows
     # the silhouette outward
-    for _ in range(2):
-        hit = vid >= 0
-        cnt = ndimage.uniform_filter(hit.astype(np.float32), 3) * 9
-        zmin = ndimage.minimum_filter(np.where(hit, zb, np.inf), 3)
-        fill = ~hit & (cnt >= 5) & np.isfinite(zmin)
-        if not fill.any():
-            break
-        zb[fill] = zmin[fill]
-        vidn = ndimage.maximum_filter(np.where(hit, vid + 1, 0), 3)
-        vid[fill] = vidn[fill] - 1
-    for _ in range(2):                                   # wider pass for grazing-angle moire
-        hit = vid >= 0
-        cnt = ndimage.uniform_filter(hit.astype(np.float32), 5) * 25
-        zmin = ndimage.minimum_filter(np.where(hit, zb, np.inf), 5)
-        fill = ~hit & (cnt >= 14) & np.isfinite(zmin)
-        if not fill.any():
-            break
-        zb[fill] = zmin[fill]
-        vidn = ndimage.maximum_filter(np.where(hit, vid + 1, 0), 5)
-        vid[fill] = vidn[fill] - 1
+    for size, need in ((3, 5), (5, 14)):               # 3x3 pass, then a wider pass for grazing-angle moire
+        for _ in range(2):
+            hit = vid >= 0
+            cnt = ndimage.uniform_filter(hit.astype(np.float32), size) * size * size
+            zmin = ndimage.minimum_filter(np.where(hit, zb, np.inf), size)
+            fill = ~hit & (cnt >= need) & np.isfinite(zmin)
+            if not fill.any():
+                break
+            # take depth AND vertex from the SAME neighbour, the nearest one. (A maximum filter over vertex ids picked an
+            # arbitrary neighbour's vertex under the nearest neighbour's depth: a filled pixel could carry the normal and
+            # colour of a different layer, a dark speck.)
+            r = size // 2
+            bz = np.full(zb.shape, np.inf); bv = np.full(vid.shape, -1, np.int64)
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    zs = np.roll(np.where(hit, zb, np.inf), (dy, dx), (0, 1)); vs = np.roll(vid, (dy, dx), (0, 1))
+                    m = zs < bz
+                    bz = np.where(m, zs, bz); bv = np.where(m, vs, bv)
+            zb[fill] = bz[fill]; vid[fill] = bv[fill]
+    if see_through:
+        # A disc of 0.9 spacing leaves pinholes where points are 1.2 to 1.3 spacings apart (the sampler allows that), and the
+        # pixel then shows the FAR side of the model (a back surface, in shadow: a dark speck). A real silhouette gap is
+        # wide; a pinhole has near surface on (almost) every side. So a hit pixel that is much deeper than at least `need` of
+        # its 24 neighbours takes the nearest of those neighbours' depth and vertex.
+        sps = np.broadcast_to(np.asarray(spacing, float), (len(verts),))
+        margin = 2.5 * float(np.median(sps))
+        r = 2
+        for _ in range(2):
+            hit = vid >= 0
+            zh = np.where(hit, zb, np.inf)
+            near_cnt = np.zeros(zb.shape, np.int32)
+            bz = np.full(zb.shape, np.inf); bv = np.full(vid.shape, -1, np.int64)
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if dx == 0 and dy == 0:
+                        continue
+                    zs = np.roll(zh, (dy, dx), (0, 1)); vs = np.roll(vid, (dy, dx), (0, 1))
+                    nb = zs < zb - margin
+                    near_cnt += nb
+                    m = nb & (zs < bz)
+                    bz = np.where(m, zs, bz); bv = np.where(m, vs, bv)
+            pin = hit & (near_cnt >= see_through_need)
+            if not pin.any():
+                break
+            zb[pin] = bz[pin]; vid[pin] = bv[pin]
     return zb, vid, (pos, fw, rt, up, sc)
 
 
@@ -191,7 +216,7 @@ def _hash01(Hf, Wf, seed=0):
     return ((i >> 11).astype(np.float64) / 2 ** 53).astype(np.float32).reshape(Hf, Wf)
 
 
-def _shadow_vis(P, ndl, frame, zb_map, soft, spacing):
+def _shadow_vis(P, ndl, frame, zb_map, soft, spacing, slope_bias=True):
     """PCF shadow factor per pixel: 1 lit, 0 occluded. soft = penumbra radius in texels,
     bias grows on grazing angles so a surface does not shadow itself."""
     c, rt, up, L, o, texel, znear = frame
@@ -199,6 +224,14 @@ def _shadow_vis(P, ndl, frame, zb_map, soft, spacing):
     d = P - c
     lx = (d @ rt - o[0]) / texel; ly = (d @ up - o[1]) / texel; lz = d @ L - znear
     bias = 1.5 * spacing + 4.0 * spacing * (1.0 - np.clip(ndl, 0, 1))
+    if slope_bias:
+        # The map keeps the NEAREST depth among splats within rv texels and the PCF taps wander `soft` texels, so a lit pixel is
+        # compared with surface up to `reach` texels away sideways. On a surface tilted by theta from the light that surface is
+        # reach*texel*tan(theta) nearer the light, which a bias of a few spacings does not cover near the terminator: the
+        # pixel shadows itself in scattered specks (shadow acne). Scale the bias with the slope and the map's own footprint.
+        rvm = np.minimum(np.maximum(1, np.ceil(0.9 * spacing / texel)), 8)
+        tan_t = np.sqrt(np.clip(1.0 - ndl * ndl, 0, 1)) / np.maximum(ndl, 0.05)
+        bias = bias + (soft + rvm) * texel * np.minimum(tan_t, 4.0) * np.clip(ndl / 0.1, 0, 1)
     vis = np.zeros(lz.shape, np.float32)
     # nearest to the light = largest depth along L; a pixel is lit when nothing in the map is nearer.
     # The tap spiral is rotated per pixel so the penumbra dithers instead of banding.
@@ -257,7 +290,7 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
            exposure=0.9, gamma=1.0, ao=0.65, ao_radius=None, ao_samples=12,
            shadow=True, shadow_soft=3.0, shadow_res=1024,
            smooth=1.2, bg=None, glass_layers=2, bloom=0.35,
-           return_linear=False, tile_rows=256, skyline=0.0, wrap=0.55):
+           return_linear=False, tile_rows=256, skyline=0.0, wrap=0.55, tangent_plane=True):
     """verts/normals/colors: (n,3) sampled surface. rough/metal/opacity scalars or (n,), emissive
     scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1].
     wrap: diffuse wrap amount (0 = Lambert, 0.5-0.6 = foliage/fabric); a wrapped term keeps
@@ -396,6 +429,16 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
         hitb = hit[y0:y1]
         vib = vi[y0:y1]
         Pb = (pos[None, None, :] + np.where(hitb, zb[y0:y1], 0.0)[..., None] * Db).astype(f32)
+        if tangent_plane:
+            # The splat stores ONE depth per disc, so a pixel on a tilted disc sits off the true surface by up to
+            # radius*tan(view angle) along the ray. Shadow and AO lookups from there read the model's own neighbours as
+            # occluders (acne: dark specks). Put the shading position on the point's tangent plane instead.
+            Vp = verts[op][vib].astype(f32); Np = normals[op][vib].astype(f32)
+            den = (Db * Np).sum(2)
+            tt = ((Vp - pos[None, None, :]) * Np).sum(2) / np.where(np.abs(den) < 1e-3, 1e-3, den)
+            dz = (tt - np.where(hitb, zb[y0:y1], 0.0)).astype(f32)
+            lim = 1.5 * sp[op][vib].astype(f32)
+            Pb = np.where(hitb[..., None], Pb + np.clip(dz, -lim, lim)[..., None] * Db, Pb).astype(f32)
         Nb = N[y0:y1]
         albb = colors[op][vib].astype(f32)
         rghb = rough[op][vib].astype(f32)
