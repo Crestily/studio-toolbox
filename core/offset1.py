@@ -36,3 +36,15 @@ if __name__ == '__main__':      # control: sphere r=20 mm, field deliberately sc
     rng = np.random.default_rng(0); Q = rng.uniform(-.035, .035, (20000, 3)); true = np.linalg.norm(Q, axis=1) - 0.02
     m = np.abs(true) < 0.012; err = np.abs(g(Q) - true)[m]
     print('sphere control: |error| median %.3f mm, p99 %.3f mm, max %.3f mm (input field was off by %.1f mm median)' % (1e3*np.median(err), 1e3*np.percentile(err,99), 1e3*err.max(), 1e3*np.median(np.abs(0.3*true-true)[m])))
+
+def wall_budget(t, wall, core=0.008):
+    """Two-sided hollow-wall budget, checked BEFORE building. A wall of `wall` metres is that thick from EACH
+    face, so a slab of thickness t leaves a core of t - 2*wall between the two cavity sheets. Refuses (raises
+    ValueError, naming both numbers) when that core is under `core`, which is the case where the two offset
+    sheets meet and the extractor has nothing to resolve. The most a two-sided wall can carry is (t - core)/2.
+    Measured case: seat 37 mm thick under an 8 mm dish, wall 18 mm -> core 1 mm -> 712 opposed pairs at 0.486 mm."""
+    c = t - 2.0 * wall
+    if c < core - 1e-9:   # exactly at the limit is allowed; float 36-2*14 lands a hair under 8
+        raise ValueError('wall budget refused: t = %.2f mm, wall = %.2f mm leaves a core of %.2f mm, under the %.2f mm minimum; '
+                         'a two-sided wall here must be <= (t - core)/2 = %.2f mm' % (1000*t, 1000*wall, 1000*c, 1000*core, 1000*(t-core)/2.0))
+    return c

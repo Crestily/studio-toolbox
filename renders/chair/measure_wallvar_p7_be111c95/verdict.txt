@@ -1,0 +1,1 @@
+VERDICT pass 7 be111c95 | fold-backs: PASS | resolution floor: PASS | self-intersection: PASS (0 pairs, exact test) | creases: 7130 of 432783 edges (1.65%) over 25 deg at h=4.0 mm, 6078 of 277482 (2.19%) at h=5.0 mm; concave over 5340 / 4245; peaks 81 / 135 deg

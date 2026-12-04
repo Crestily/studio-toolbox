@@ -17,8 +17,11 @@ P = dict(
 if os.environ.get('WALLVAR') == '1':     # pass 3's variable wall: 12 mm min, 18 mm under the seat centre, 12 on the back
     def _wallvar(Q):
         z, r = Q[:, 2], np.hypot(Q[:, 0], Q[:, 1])
-        return 0.012 + 0.006 * np.clip(1 - (r / 0.16) ** 2, 0, 1) * ((z > 0.35) & (z < 0.60))
+        return 0.012 + 0.002 * np.clip(1 - (r / 0.16) ** 2, 0, 1) * ((z > 0.35) & (z < 0.60))
     P['wall'] = _wallvar
+    import offset1 as _o1
+    # budget check before building: the seat centre is seat_t less the dish, and the wall is two-sided
+    _o1.wall_budget(P['seat_t'] - P['dish'], 0.014, 0.008)   # 36 mm - 2*14 = 8 mm core, exactly at the limit
 A = lambda *v: np.array(v, float)
 WALL = P['wall']
 GATE = os.environ.get('GATE', '1') == '1'
