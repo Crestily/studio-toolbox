@@ -20,7 +20,12 @@ def bisect(V, F, emax):
         mid = 0.5 * (V[i0] + V[i1]); mi = len(V) + np.arange(len(mid)); V = np.vstack([V, mid])
         F = np.vstack([F[~big], np.stack([i0, mi, i2], 1), np.stack([mi, i1, i2], 1)])
     return V, F
-V1, F1 = bisect(V0, F0, SP)
+BAND = os.environ.get('BAND')   # 'z0,z1': only faces inside this z band are refined to SPACING (a close-up test at higher density); the rest stays at 0.018
+if BAND:
+    z0, z1 = map(float, BAND.split(',')); cz = V0[F0][:, :, 2].mean(1); inb = (cz > z0 - 0.3) & (cz < z1 + 0.3)
+    Va, Fa = bisect(V0, F0[inb], SP); Vb, Fb = bisect(V0, F0[~inb], 0.018)
+    V1 = np.vstack([Va, Vb]); F1 = np.vstack([Fa, Fb + len(Va)])
+else: V1, F1 = bisect(V0, F0, SP)
 if os.environ.get('WELD', '1') == '1': V1, F1 = R.weld(V1, F1)
 def normals(V, F):
     fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V)
@@ -47,6 +52,6 @@ else:
     col = BARK[None] * (0.62 + 0.76 * t)
 PARTS = [dict(verts=V2, normals=N2, colors=col, rough=0.9, metal=0.0, spacing=SP, faces=F1)]
 _t = np.array([0.0, 0.0, 1.6]); _d = np.array([np.sin(np.radians(37)) * np.cos(np.radians(8)), -np.cos(np.radians(37)) * np.cos(np.radians(8)), np.sin(np.radians(8))])
-CAM = dict(pos=tuple(_t + 6.5 * _d), target=tuple(_t), fov=30)
+CAM = dict(pos=tuple(_t + float(os.environ.get('CAMD', 6.5)) * _d), target=tuple(_t), fov=30)
 LIGHTS = [dict(dir=(0.85, -0.05, 0.50), color=(1.0, 0.97, 0.92), intensity=1.1, shadow=True), dict(dir=(-0.6, 0.45, 0.3), color=(0.9, 0.92, 1.0), intensity=0.3, shadow=False)]
 ENV = dict(bg=(0.80, 0.80, 0.80)); EXPOSURE = 1.0
