@@ -12,10 +12,19 @@ Q = float(os.environ.get('Q', '1.0'))                 # point density multiplier
 GOLD = np.pi * (3 - 5 ** 0.5)                           # golden angle
 NP = int(os.environ.get('NPETALS', 55))
 LIGHT = np.array([-0.55, -0.35, 0.75]); LIGHT = LIGHT / np.linalg.norm(LIGHT)   # toward the key light
+SEARCH = os.environ.get('SEARCH', '0') == '1'     # the tilt/width search did not solve overlap (see report); off by default
+HUB = float(os.environ.get('HUB', 1.5))
 CLEAR = float(os.environ.get('CLEAR', 0.008))
 CORE = np.array([0, 0, 0.30])
 
 CAM_POS = np.array([2.0, -3.1, 3.4])
+RIMR = float(os.environ.get('RIMR', 0.0))
+CULL = os.environ.get('CULL', 'hard')
+def _vis(p, nn):
+    d = CAM_POS[None] - p; c = (d * nn).sum(1) / np.linalg.norm(d, axis=1)
+    if CULL == 'none': return np.ones(len(p), bool)
+    if CULL == 'soft': return c > -0.3          # keep both faces near grazing
+    return c > 0
 def smoothstep(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 def basis():  # sheet local (x across, y along, z normal) -> flower frame: y -> up (+Z), z -> toward the axis (-X), x -> -Y
@@ -51,49 +60,75 @@ def vein_glow(UV, t):
     rim = smoothstep(0.88, 1.0, np.abs(v)) * smoothstep(0.4, 0.95, u)
     return (vein + 0.8 * rim) * smoothstep(0.25, 0.9, t) * (0.4 + 0.6 * u)
 
+def make_sheet(i, t_i, rp, ws, nu, nv):
+    """One petal from the rule outputs rp (dict of per-petal numbers) and a width scale ws (clearance search may shrink it)."""
+    L = rp['L']
+    zb = L * np.array([0, 0.02, 0.05, 0.08]) * (1 - 0.6 * t_i)
+    spine = [(0, 0), (0.33 * L, zb[1]), (0.66 * L, zb[2]), (L, zb[3])]
+    uu = np.linspace(0, 1, 13); a = 0.62 + 0.2 * t_i; b = 0.45 + 0.35 * (1 - t_i)      # shoulder position and roundness by layer
+    width = (0.10 + 0.90 * np.sin(np.pi * uu ** a) ** b) * rp['wmax'] * ws; width[-1] = 0.0
+    return sheet1.sheet(spine, width, nu=nu, nv=nv, cup=(3.2 - 1.6 * t_i) / max(ws, 0.5) ** 1.0,
+                        cup_profile=lambda u: 0.3 + 0.7 * np.sin(np.pi * np.minimum(u * 1.1, 1)) ** 0.7,
+                        edge=0.6 * t_i, curl=rp['curl'], curl_pow=3.0,
+                        ruffle=float(os.environ.get('RS', 1.0)) * (0.02 + 0.085 * t_i), ruffle_octaves=int(os.environ.get('ROCT', 1)),
+                        ruffle_freq=(2.5 + 2.5 * t_i, 4.0), ruffle_pow=2.0, skew=rp['skew'], sway=rp['sway'] * L,
+                        twist=0.25 * np.sin(i * 1.7), thickness=lambda u, e: 0.012 * (1 - 0.65 * u),
+                        edge_thin=float(os.environ.get('EDGETHIN', 0.25)), seed=rp['seed'])
+
+def Rx(a): c, sn = np.cos(a), np.sin(a); M = np.eye(4); M[1, 1], M[1, 2], M[2, 1], M[2, 2] = c, -sn, sn, c; return M
+
 def build():
     n = NP; k = np.arange(n)
     t = 1 - k / (n - 1)                                  # k=0 outermost (t=1) ... last is the innermost (t=0)
     phi = k * GOLD
     theta = np.radians(5 + 72 * t ** 1.2)
     M0 = np.stack([rot('z', phi[i]) @ rot('y', theta[i]) @ basis() for i in range(n)])
-    r0 = 0.03 + 0.05 * t
+    r0 = HUB * (0.03 + 0.05 * t)
     for i in range(n):
         M0[i, :3, 3] = rot('z', phi[i])[:3, :3] @ np.array([r0[i], 0, 0.02 + 0.03 * (1 - t[i])])
-    V = vary1.vary(M0, seed=11, channels=[
-        vary1.scale((0.93, 1.07), noise=1.0),
-        vary1.rotate('z', (-4, 4), noise=1.0, space='world'),
-        vary1.rotate('x', (-3, 3), noise=1.0),
-        vary1.value('hue', (-1, 1), noise=1.0),
+    tip = M0[:, :3, 3] + M0[:, :3, 1] * (0.5 + 0.55 * t[:, None] ** 0.8)       # where each petal points: coherent rules read this
+    lean = np.array([np.cos(0.6), np.sin(0.6), 0.0])                           # the bloom leans toward this horizontal direction
+    V = vary1.vary(M0, seed=11, pos=tip, channels=[
+        vary1.value('lenmod', (0.88, 1.12), rule=vary1.noise_field(2.2, seed=1)),
+        vary1.value('lean', (0.0, 1.0), rule=vary1.by_position(lambda P: 0.5 + 0.5 * (P[:, :2] @ lean[:2]) / np.maximum(np.linalg.norm(P[:, :2], axis=1), 1e-6))),
+        vary1.value('skew', (-0.2, 0.2), rule=vary1.noise_field(3.0, seed=2)),
+        vary1.value('sway', (-0.05, 0.05), rule=vary1.noise_field(2.5, seed=3)),
+        vary1.value('curlmod', (-0.35, 0.35), rule=vary1.noise_field(2.0, seed=4)),
+        vary1.value('hue', (-1, 1), rule=vary1.noise_field(2.0, seed=5)),
         vary1.value('seed', (0, 1000), noise=1.0),
     ])
-    mats = V.mats
-    skins = []
+    A = V.attrs; mats = V.mats.copy()
+    RP = []
     for i in range(n):
         ti = t[i]
-        L = 0.50 + 0.55 * ti ** 0.8
-        wmax = 0.15 + 0.17 * ti ** 0.7 + 0.03 * np.sin(i)
-        zb = L * np.array([0, 0.02, 0.05, 0.08]) * (1 - 0.6 * ti)
-        spine = [(0, 0), (0.33 * L, zb[1]), (0.66 * L, zb[2]), (L, zb[3])]
-        uu = np.linspace(0, 1, 13); width = (0.10 + 0.90 * np.sin(np.pi * uu ** 0.72) ** 0.55) * (1 - 0.0 * uu) * wmax * (uu < 1) ; width[-1] = 0.0
-        sh = sheet1.sheet(spine, width, nu=int(80 * Q * (0.6 + 0.6 * ti)), nv=int(40 * Q),
-                          cup=(3.2 - 1.6 * ti), cup_profile=lambda u: 0.3 + 0.7 * np.sin(np.pi * np.minimum(u * 1.1, 1)) ** 0.7,
-                          edge=0.6 * ti, curl=(0.35 - 1.1 * ti), curl_pow=3.0,
-                          ruffle=0.02 + 0.085 * ti, ruffle_freq=(2.5 + 2.5 * ti, 4.0), ruffle_pow=2.0,
-                          twist=0.25 * np.sin(i * 1.7), thickness=lambda u, e: 0.012 * (1 - 0.65 * u),
-                          seed=int(V.attrs['seed'][i]))
-        skins.append((sh, mats[i], ti, V.attrs['hue'][i]))
-    # clearance: rotate each petal outward about its hinge until it clears the (inner) petals it sits outside of
-    def Rx(a): c, sn = np.cos(a), np.sin(a); M = np.eye(4); M[1, 1], M[1, 2], M[2, 1], M[2, 2] = c, -sn, sn, c; return M
-    samp = [(lambda p, uv: p[uv[:, 0] > 0.3][::5])(*sh.skin(1)[::2]) for sh, _, _, _ in skins]   # points past the hub (all sheets must meet at the root)
-    order = list(range(n - 1, -1, -1))                       # inner first
-    def make(j, ang):
-        i = order[j]; M = skins[i][1] @ Rx(-ang); p = samp[i]; return p @ M[:3, :3].T + M[:3, 3]
-    inner_of = [[jj for jj in range(max(0, j - 12), j)] for j in range(n)]   # the 12 petals just inside in the spiral
-    extra, rep = sheet1.push_apart(make, None if False else np.zeros(n), None, inner_of, CLEAR, step_deg=1.0, max_deg=float(os.environ.get('PUSH', 6.0)))
-    for j in range(n):
-        i = order[j]; skins[i] = (skins[i][0], skins[i][1] @ Rx(-extra[j]), skins[i][2], skins[i][3])
-    global CLEAR_REPORT; CLEAR_REPORT = (rep, extra)
+        L = (0.50 + 0.55 * ti ** 0.8) * A['lenmod'][i] * (1 + 0.14 * ti * (A['lean'][i] - 0.5))
+        RP.append(dict(L=L, wmax=L * (0.27 + 0.06 * ti), curl=(0.35 - 1.1 * ti) + A['curlmod'][i] * (0.3 + 0.7 * ti),
+                       skew=A['skew'][i], sway=A['sway'][i], seed=int(A['seed'][i])))
+    # clearance: inner-first search over (outward tilt, width scale), cheapest change that leaves no violation
+    order = list(range(n - 1, -1, -1)); done = []; WS = np.ones(n); unresolved = []; chosen = {}
+    cands = sorted([(tl / 10.0 + (1 - w) * 2.0, tl, w) for tl in ((0, 1.5, 3, 4.5, 6, 8, 10) if SEARCH else (0,)) for w in ((1.0, 0.92, 0.84, 0.76, 0.68) if SEARCH else (1.0,))])
+    clear = CLEAR
+    for i in order:
+        inner = done[-13:]; best = None
+        if inner:
+            IP = np.concatenate([p for p, _ in inner]); IN = np.concatenate([q for _, q in inner])
+        for cost, tl, w in cands:
+            sh = make_sheet(i, t[i], RP[i], w, 48, 24); Mi = mats[i] @ Rx(-np.radians(tl))
+            P0 = sh.P.reshape(-1, 3); uu_ = sh.U.reshape(-1)
+            Pw = P0 @ Mi[:3, :3].T + Mi[:3, 3]; Nw = sh.N.reshape(-1, 3) @ (Mi[:3, :3] / np.linalg.norm(Mi[:3, :3], axis=0)).T
+            sel = uu_ > 0.3
+            nv_ = int(sheet1.violations(Pw[sel], IP, IN, clear).sum()) if inner else 0
+            if best is None or nv_ < best[0]: best = (nv_, tl, w, Pw[sel], Nw[sel])
+            if nv_ == 0: break
+        nv_, tl, w, Pw, Nw = best
+        mats[i] = mats[i] @ Rx(-np.radians(tl)); WS[i] = w; done.append((Pw[::2], Nw[::2]))
+        if nv_ > 0: unresolved.append(dict(petal=i, violating_points=nv_, tilt=tl, wscale=w))
+        chosen[i] = (tl, w)
+    global CLEAR_REPORT; CLEAR_REPORT = dict(unresolved=unresolved, chosen=chosen, n=n)
+    skins = []
+    for i in range(n):
+        sh = make_sheet(i, t[i], RP[i], WS[i], int(80 * Q * (0.6 + 0.6 * t[i])), int(40 * Q))
+        skins.append((sh, mats[i], t[i], A['hue'][i]))
     return V, skins, t
 
 def assemble():
@@ -102,9 +137,9 @@ def assemble():
     for (sh, M, ti, hue) in skins:
         for side in (1, -1):
             p, nn, uv, T = sh.skin(side, M)
-            vis = ((CAM_POS[None] - p) * nn).sum(1) > 0            # keep the face that looks at the camera (thin-sheet z-fight fix)
+            vis = _vis(p, nn)            # keep the face that looks at the camera (thin-sheet z-fight fix)
             p, nn, uv = p[vis], nn[vis], uv[vis]
-            P.append(p); N.append(nn); C.append(petal_colour(uv, ti, hue, side)); GL.append(vein_glow(uv, ti)); S.append(np.full(len(p), sh.cell * 0.85 * np.linalg.norm(M[:3, 0])))
+            P.append(p); N.append(nn); C.append(petal_colour(uv, ti, hue, side)); GL.append(vein_glow(uv, ti)); S.append(sh.cell * np.linalg.norm(M[:3, 0]) * (0.85 - RIMR * smoothstep(0.8, 1.0, np.abs(uv[:, 1]))))
     P = np.concatenate(P); N = np.concatenate(N); C = np.concatenate(C); S = np.concatenate(S); GL = np.concatenate(GL)
     gap = transmit1.depth_gap(P, LIGHT)
     E = transmit1.backlight(P, N, C, LIGHT, light_color=(1.0, 0.93, 0.85), gain=2.0, sigma=7.0, own_thickness=0.03, tint_pow=1.3, gap=gap)

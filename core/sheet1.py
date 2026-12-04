@@ -12,6 +12,8 @@ sampled on it (colour, glow, thickness) without a second parameterisation.
     edge    : extra edge roll (z += edge * |v|^edge_pow * w), negative rolls the other way
     curl    : extra spine rotation toward the end, angle(u) = curl * u^curl_pow (radians) added along the length
     ruffle  : amplitude of wavy edges, weight |v|^ruffle_pow, frequency (fu, fv), seeded
+    skew    : asymmetric half-widths, x = v*w*(1 + skew*sign(v))
+    sway    : sideways bow of the spine, x += sway*sin(pi*u)
     twist   : rotation of the cross-section about the spine, angle(u) = twist * u
     thickness: number or f(u, |v|): sheet thickness; thinning to `edge_thin` at the rim is built in
   Sheet.skin(side) -> points, normals, uv for the +z face (side=+1) or the -z face (side=-1), offset by T/2
@@ -73,7 +75,7 @@ class Sheet:
 
 def sheet(spine, width, length_samples=None, nu=90, nv=48, cup=0.0, cup_profile=1.0, edge=0.0, edge_pow=3.0,
           curl=0.0, curl_pow=3.0, ruffle=0.0, ruffle_pow=2.0, ruffle_freq=(3.0, 4.0), twist=0.0,
-          thickness=0.01, edge_thin=0.25, seed=0, spacing=None):
+          thickness=0.01, edge_thin=0.25, seed=0, spacing=None, ruffle_octaves=3, skew=0.0, sway=0.0):
     """See module doc. Lengths are in scene units; `width` is half-width, so the sheet is 2*max(width) across (before cup)."""
     sp, L = _arclen_resample(spine, nu)                                 # (nu,2): y, z along the spine
     u = np.linspace(0, 1, nu); v = np.linspace(-1, 1, nv)
@@ -85,12 +87,13 @@ def sheet(spine, width, length_samples=None, nu=90, nv=48, cup=0.0, cup_profile=
     ang = ang + curl * (((u[:-1] + u[1:]) / 2) ** curl_pow)
     sp2 = np.vstack([sp[0], sp[0] + np.cumsum(np.stack([ds * np.cos(ang), ds * np.sin(ang)], 1), axis=0)])
     y, z = sp2[:, 0][:, None] * np.ones_like(V), sp2[:, 1][:, None] * np.ones_like(V)
-    x = V * w[:, None]
+    x = V * w[:, None] * (1 + skew * np.sign(V))                      # skew: one side wider than the other
+    x = x + sway * np.sin(np.pi * u)[:, None] * np.ones_like(V)         # sway: the whole sheet bows sideways along its length
     prof = cup_profile(u) if callable(cup_profile) else np.full(nu, float(cup_profile))
     dz = cup * (x ** 2) * prof[:, None] + edge * np.abs(V) ** edge_pow * w[:, None]
     E = np.abs(V)                                                       # 0 centre, 1 rim
     if ruffle:
-        n = smooth_noise(U * ruffle_freq[0] * 2, V * ruffle_freq[1], seed)
+        n = smooth_noise(U * ruffle_freq[0] * 2, V * ruffle_freq[1], seed, ruffle_octaves)
         dz = dz + ruffle * (E ** ruffle_pow) * np.minimum(w[:, None] / max(w.max(), 1e-9) * 2, 1) * n
     if twist:
         a = twist * U; c, s = np.cos(a), np.sin(a)
@@ -141,3 +144,13 @@ def ramp(t, stops):
     vary1.colour only blends two colours; a colour that changes several times across one surface needs this."""
     t = np.clip(np.asarray(t, float), 0, 1); pos = np.array([s[0] for s in stops], float); col = np.array([s[1] for s in stops], float)
     return np.stack([np.interp(t, pos, col[:, k]) for k in range(3)], -1)
+
+
+def violations(points, inner_points, inner_normals, clearance, near=3.0):
+    """Signed sheet-vs-sheet test. `points` (n,3) must lie on the back side of the inner sheets (opposite their normals).
+    A point violates if it is closer than `clearance` to an inner point, or is on the normal side of the nearest inner point
+    within near*clearance (a crossing). Returns a boolean (n,). Distance and sign from the nearest sample only, so it can
+    misjudge at sheet edges; a report of likely contact, not a proof."""
+    tree = cKDTree(inner_points); d, j = tree.query(points)
+    sgn = ((points - inner_points[j]) * inner_normals[j]).sum(1)
+    return (d < clearance) | ((sgn > 0.5 * clearance) & (d < near * clearance))
