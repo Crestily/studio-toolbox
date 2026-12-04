@@ -29,13 +29,13 @@ def tube(ctrl, w, h, n=2.6, sw=0.30, **k):
     return sweep(ctrl, lambda u: ((w(u) if callable(w) else w) * swell(u, 0.10, sw), (h(u) if callable(h) else h) * swell(u, 0.10, sw * 0.8), n), ds=STEP * 1.4, **k)
 
 P_top = [HT_TOP + V(0.004, 0, -0.050), V(0.17, 0, 0.716), V(-0.128, 0, 0.692)]
-top = tube(P_top, curve1d([(0, 0.0135), (1, 0.0110)]), curve1d([(0, 0.0290), (0.5, 0.0170), (1, 0.0210)]), 3.0)
+top = tube(P_top, curve1d([(0, 0.0135), (1, 0.0110)]), curve1d([(0, 0.0300), (0.5, 0.0210), (1, 0.0230)]), 3.0)
 P_down = [HT_BOT + 0.040 * HDIR, 0.5 * (HT_BOT + 0.040 * HDIR + BB) + V(0.0, 0, 0.004), BB + V(0.006, 0, 0.012)]
-down = tube(P_down, curve1d([(0, 0.0170), (1, 0.0180)]), curve1d([(0, 0.0330), (0.5, 0.0420), (1, 0.0330)]), 3.2)
+down = tube(P_down, curve1d([(0, 0.0200), (1, 0.0200)]), curve1d([(0, 0.0380), (0.5, 0.0500), (1, 0.0380)]), 3.2)
 seat = tube([BB, BB + 0.30 * SDIR, ST_TOP], 0.0140, curve1d([(0, 0.0290), (1, 0.0200)]), 2.8)
 post_top = ST_TOP + 0.205 * SDIR
 post = tube([ST_TOP - 0.02 * SDIR, post_top], 0.0125, 0.0215, 2.6)
-head_prof = [(0, 0), (0.0310, 0), (0.0295, 0.015), (0.0250, 0.050), (0.0245, 0.110), (0.0275, 0.150), (0.0270, HT_LEN), (0, HT_LEN)]
+head_prof = [(0, 0), (0.0310, 0), (0.0330, 0.015), (0.0300, 0.050), (0.0300, 0.110), (0.0320, 0.150), (0.0270, HT_LEN), (0, HT_LEN)]
 head = lathe(head_prof, axis=HDIR, center=HT_BOT, ds=STEP * 1.2)
 chainstays, seatstays = [], []
 for s in (1, -1):
@@ -57,8 +57,8 @@ _hp = np.array(head_prof)
 _hr = lambda u: np.interp(u * HT_LEN, _hp[1:-1, 1], _hp[1:-1, 0])
 FK = 0.014
 fields = [
-    tube_f(P_top, curve1d([(0, 0.0135), (1, 0.0110)]), curve1d([(0, 0.0290), (0.5, 0.0170), (1, 0.0210)]), 3.0),
-    tube_f(P_down, curve1d([(0, 0.0170), (1, 0.0180)]), curve1d([(0, 0.0330), (0.5, 0.0420), (1, 0.0330)]), 3.2),
+    tube_f(P_top, curve1d([(0, 0.0135), (1, 0.0110)]), curve1d([(0, 0.0300), (0.5, 0.0210), (1, 0.0230)]), 3.0),
+    tube_f(P_down, curve1d([(0, 0.0200), (1, 0.0200)]), curve1d([(0, 0.0380), (0.5, 0.0500), (1, 0.0380)]), 3.2),
     tube_f([BB, BB + 0.30 * SDIR, ST_TOP], 0.0140, curve1d([(0, 0.0290), (1, 0.0200)]), 2.8),
     tube_f([ST_TOP - 0.02 * SDIR, post_top], 0.0125, 0.0215, 2.6),
     sweep_field([HT_BOT, HT_TOP], lambda u: (_hr(u), _hr(u), 2.0, 0, 0), ds=0.004),
@@ -68,7 +68,7 @@ for s_ in (1, -1):
     fields.append(tube_f([V(-0.012, s_ * 0.030, 0.268), V(-0.22, s_ * 0.052, 0.282), REAR + V(0, s_ * 0.0675, 0)], curve1d([(0, 0.0110), (1, 0.0085)]), curve1d([(0, 0.0150), (1, 0.0105)]), 2.4))
     fields.append(tube_f([ST_TOP + V(0.004, s_ * 0.013, -0.045), V(-0.292, s_ * 0.040, 0.545), REAR + V(0, s_ * 0.0675, 0.012)], curve1d([(0, 0.0065), (1, 0.0055)]), curve1d([(0, 0.0120), (1, 0.0090)]), 2.4))
     fields.append(sweep_field([REAR + V(0.002, s_ * 0.0585, 0.004), REAR + V(0.002, s_ * 0.0765, 0.004)], (0.016, 0.016, 2.0), ds=0.003))
-FRAME = fuse(fields, FK, h=float(os.environ.get('FH', 0.0020)))
+# FRAME is fused below, together with the fork
 
 # ---------------- fork
 CROWN = HT_BOT - 0.014 * HDIR
@@ -77,9 +77,12 @@ for s in (1, -1):
     A_ = CROWN + V(0, s * 0.047, 0.0); B_ = FRONT + V(0, s * 0.050, 0.0); M_ = 0.5 * (A_ + B_) + V(0.006, 0, 0.0)
     ctrl = [A_, M_, B_]
     fork_blades.append(tube(ctrl, curve1d([(0, 0.0095), (1, 0.0065)]), curve1d([(0, 0.0185), (0.5, 0.0140), (1, 0.0095)]), 3.0, sw=0.10))
+    fields.append(tube_f(ctrl, curve1d([(0, 0.0105), (1, 0.0068)]), curve1d([(0, 0.0230), (0.5, 0.0150), (1, 0.0098)]), 3.0, sw=0.10))
 fork_crown = sweep([CROWN + V(0, -0.052, 0), CROWN + V(0, 0, 0.003), CROWN + V(0, 0.052, 0)], (0.0160, 0.0170, 2.6), ds=STEP * 1.4, up=V(0, 0, 1))
 steer = lathe([(0, -0.045), (0.0125, -0.045), (0.0125, 0.0), (0, 0.0)], axis=HDIR, center=HT_TOP + 0.01 * HDIR, ds=STEP * 1.2)
+fields.append(sweep_field([CROWN + V(0, -0.054, 0), CROWN + V(0, 0, 0.003), CROWN + V(0, 0.054, 0)], (0.0185, 0.0215, 2.6), ds=0.003, up=V(0, 0, 1)))
 FORK = merge(fork_crown, *fork_blades)
+FRAME = fuse(fields, FK, h=float(os.environ.get('FH', 0.0020)))
 
 # ---------------- cockpit
 SPACER = HT_TOP + 0.034 * HDIR
@@ -103,8 +106,8 @@ TAPE = merge(tape_side(1), tape_side(-1))
 hoods, levers = [], []
 for s in (1, -1):
     h0 = BC + V(0.030, s * 0.109, 0.014)
-    hoods.append(sweep([h0, h0 + V(0.045, 0, 0.004), h0 + V(0.088, 0, -0.012), h0 + V(0.108, 0, -0.048)], lambda u: (0.0150 - 0.002 * u, 0.0200 - 0.005 * u, 2.6, 0, 0.003 * (1 - u)), ds=STEP * 1.3))
-    levers.append(sweep([BC + V(0.135, s * 0.109, -0.040), BC + V(0.152, s * 0.109, -0.075), BC + V(0.150, s * 0.109, -0.122)], lambda u: (0.0055, 0.0085 - 0.003 * u, 2.8), ds=STEP * 1.2))
+    hoods.append(sweep([h0, h0 + V(0.040, 0, 0.008), h0 + V(0.090, 0, 0.016), h0 + V(0.128, 0, 0.002), h0 + V(0.140, 0, -0.040)], lambda u: (0.0170 + 0.0035 * np.sin(PI * np.minimum(1, u * 1.3)) - 0.004 * u, 0.0230 - 0.009 * u + 0.004 * np.sin(PI * u), 2.5, 0, 0.003 * (1 - u)), ds=STEP * 1.3))
+    levers.append(sweep([BC + V(0.150, s * 0.109, -0.045), BC + V(0.170, s * 0.109, -0.085), BC + V(0.172, s * 0.109, -0.140)], lambda u: (0.0065, 0.0105 - 0.004 * u, 2.8), ds=STEP * 1.2))
 HOODS = merge(*hoods); LEVERS = merge(*levers)
 
 # ---------------- saddle and rails
@@ -229,18 +232,17 @@ FRONTDER = merge(*[sweep([BB + V(0.020, Y_RING + o, 0.075), BB + V(0.050, Y_RING
 
 # ---------------- hoses, axle ends, junction fillets
 hoses = []
+_dt = spline(P_down, 0.01)
+def _dtp(u, y, dz=0.0): p = _dt[int(u * (len(_dt) - 1))]; return V(p[0], y, p[2] + dz)
+_bl = 0.5 * (CROWN + FRONT)
 for s in (1, -1):
-    for k, (lev_y, tgt) in enumerate(((s * 0.109, FRONT), (s * 0.109, REAR))):
-        end = tgt + V(0.0, -0.040 * 0 + (-0.050 if k == 0 else -0.050), 0.080) if False else tgt + V(0.0, -0.0425 + 0.0, 0.082 if k == 0 else 0.070)
-        lev = BC + V(0.150, lev_y, -0.095)
-        if (s == 1 and k == 0) or (s == -1 and k == 1):
-            mid1 = lev + V(-0.060, -s * 0.050, 0.060); mid2 = HT_TOP + V(0.030, 0.0, -0.040)
-            path = [lev, mid1, mid2]
-            if k == 0:
-                path += [CROWN + V(0.010, 0.0, 0.004), FRONT + V(0.010, -0.050, 0.140), end]
-            else:
-                path += [V(0.215, -0.022, 0.505), BB + V(0.0, -0.034, 0.235), V(-0.20, -0.052, 0.255), end]
-            hoses.append(sweep(path, (0.0030, 0.0030, 2.0), ds=0.0012, up=V(0, 0, 1)))
+    lev = BC + V(0.150, s * 0.109, -0.095)
+    mid1 = lev + V(-0.060, -s * 0.050, 0.060); mid2 = HT_TOP + V(0.030, 0.0, -0.040)
+    if s == 1:   # front brake: lever, up the bar, into the head, down the fork leg to the caliper
+        path = [lev, mid1, mid2, HT_TOP - 0.040 * HDIR + V(0.030, -0.020, 0.0), CROWN + V(0.016, -0.045, 0.0), _bl + V(0.010, -0.064, 0.0), FRONT + V(0.012, -0.062, 0.070), FRONT + V(0.0, -0.0425, 0.082)]
+    else:        # rear brake: along the down tube, round the bracket, along the chain stay
+        path = [lev, mid1, mid2, HT_TOP - 0.040 * HDIR + V(0.030, -0.020, 0.0), _dtp(0.10, -0.028, 0.010), _dtp(0.45, -0.036, 0.016), _dtp(0.85, -0.033, 0.012), BB + V(-0.030, -0.040, 0.030), V(-0.13, -0.050, 0.292), V(-0.26, -0.058, 0.298), REAR + V(0.0, -0.0425, 0.070)]
+    hoses.append(sweep(path, (0.0030, 0.0030, 2.0), ds=0.0012, up=V(0, 0, 1)))
 HOSES = merge(*hoses)
 AXLES = merge(*[rods([C + V(0, -0.062, 0)], [C + V(0, 0.066, 0)], 0.0050, 0.0050, ds=0.002, sides=10) for C in (FRONT, REAR)],
               *[rods([C + V(0, -0.072, 0)], [C + V(0, -0.058, 0)], 0.0095, 0.0095, ds=0.002, sides=12) for C in (FRONT, REAR)])
@@ -250,7 +252,7 @@ fillets = merge(
     sweep([ST_TOP - 0.01 * SDIR, ST_TOP - 0.08 * SDIR], (0.0150, 0.0300, 2.6), ds=0.0016))
 
 # ---------------- scene
-MESHES = {'frame': FRAME, 'fork': FORK, 'stem': merge(stem, stem_cap, clamp, steer), 'bar': BAR, 'tape': TAPE, 'hoods': HOODS, 'levers': LEVERS,
+MESHES = {'frame': FRAME, 'stem': merge(stem, stem_cap, clamp, steer), 'bar': BAR, 'tape': TAPE, 'hoods': HOODS, 'levers': LEVERS,
           'saddle': SADDLE_ALL, 'seatclamp': SEATCLAMP, 'tires': TIRES, 'rims': RIMS, 'hubs': merge(HUBS, axle), 'spokes': SPOKES, 'rotors': ROTORS, 'calipers': CALIPERS,
           'chainrings': merge(CHAINRINGS, SPIDER), 'cassette': CASSETTE, 'cranks': CRANKS, 'pedals': PEDALS, 'chain': CHAIN, 'rearder': REARDER, 'frontder': FRONTDER, 'hoses': HOSES, 'axles': AXLES, 'fillets': fillets}
 MESHES = {k: mirror_mesh(m_) for k, m_ in MESHES.items()}      # drive side faces the camera at -y, front of the bike to the right

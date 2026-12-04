@@ -1447,3 +1447,12 @@ WHAT COUNTS AS A REAL DELTA: a score change is real only if it (1) is measured w
 reference mask and the same crop boxes, and (3) survives a small mask and crop change (re-score with --margin 0.0 and
 0.01 and with the mask boundary moved; if the delta flips sign or shrinks under 1 point it is noise). A delta that only
 survives a scorer-id change is not a delta.
+
+## core41.sweep_field + core41.fuse: smooth union with a fillet radius (general)
+Use when parts read as separate pieces (tree trunk and branches, wall and roof, any joint).
+- sweep_field(ctrl, section, ds, up): same arguments as core41.sweep(), but returns a signed distance function f(P) (negative inside). Section is (w, h, n[, dx, dy]) per u. Flat ends. Carries .bmin/.bmax.
+- fuse(fields, k, h): polynomial smooth-min of the fields, fillet radius ~k metres where they meet, meshed at spacing h by core12.mesh_extract. k may be a list, one per field (the radius used when that field joins those before it, so k=0 for the first). Returns (verts, faces) like every core41 tool. Cost follows surface area; the frame of the bike (13 solids, 0.85 m, h=2 mm) takes about 10 s.
+- Any f(P) with .bmin/.bmax can go in, so a sphere or box SDF from another core file also works.
+- Choose k about the radius you want the fillet to read as (about the thickest joining part / 2 reads as moulded; 0 gives a hard crease). Choose h <= k/4 or the fillet turns blocky. A thin part (half-width below h) will break up: lower h.
+Worked example, not a bike: scenes/fuse_example.py. Tree: trunk with a root flare plus three branches in one fuse call (k 0.06, h 0.02), 15k verts. Building: four walls, a roof slab and a chimney as flat sweeps (exponent 8 gives near-square sections), k 0.05, h 0.04, 174k verts. Run `python3 scenes/fuse_example.py`. I checked that it builds and counts verts; I have not rendered those two, so look at them before relying on the proportions.
+Limits: the distance is exact on the surface and approximate away from it, so fillets are slightly uneven around very flat sections; ends are flat (overlap parts instead of relying on end caps); sections cannot twist back on themselves.
