@@ -35,29 +35,23 @@ def _eye_gate(P, sy):
 
 def skull(P):
     d = loft_sections(P, 'z', HEAD_SEC, power=2.3, cap=0.030)
-    d = planar_cut(d, P, (0.87, 0.0, -0.49), -0.6070, gate=(P[:, 2] - 1.535), depth=0.10, bevel=0.006)
-    for sy in (1, -1):
-        d = planar_cut(d, P, (0.90, sy * 0.44, 0.0), 0.90 * 0.072 + 0.44 * 0.048,
-                       gate=(P[:, 2] - 1.545), depth=0.10, bevel=0.006)
+    jaw_gate = np.maximum(P[:, 2] - 1.500, np.abs(P[:, 1]) - 0.055)      # chin only, not the cheek
+    d = planar_cut(d, P, (0.87, 0.0, -0.49), -0.6070, gate=jaw_gate, depth=0.10, bevel=0.006)
+    for sy in (1, -1):                                   # cheekbone: a soft rise, no facet edge
+        d = dome(d, P, (0.0, sy * 0.050, 1.536), (0.028, 0.024), 0.0050, axis='x', power=2.4,
+                 rim=0.012, rim_h=0.0)
     for sy in (1, -1):                                   # brow: a low shelf from a dome, not a plate
         d = dome(d, P, (0.0, sy * 0.040, 1.596), (0.028, 0.024), 0.0045, axis='x', power=2.2,
-                 rim=0.010, rim_h=0.0012)
+                 rim=0.010, rim_h=0.0)
     for sy in (1, -1):
         d = cavity(d, P, (0.086, sy * EYE_C[1], EYE_C[2]), (0.030, 0.021), 0.014, axis='x',
-                   power=2.7, rim=0.004, rim_h=0.0008)                 # almond socket, no flat facet
-        y0 = sy * EYE_C[1]
-        d = blend(d, swept_sheet(P, [(0.086, y0 - 0.026, 1.582), (0.090, y0, 1.591),
-                                     (0.086, y0 + 0.026, 1.584)],
-                                 half_w=0.0042, half_t=0.0024, taper=(1.0, 0.8), up=(0, 0, 1)), 0.006)
-        d = blend(d, swept_sheet(P, [(0.085, y0 - 0.022, 1.550), (0.088, y0, 1.547),
-                                     (0.085, y0 + 0.022, 1.550)],
-                                 half_w=0.0026, half_t=0.0018, taper=(1.0, 0.8), up=(0, 0, 1)), 0.004)
+                   power=2.7, rim=0.0, rim_h=0.0)                      # almond socket, no rim ring
     d = cavity(d, P, (0.096, 0.0, 1.500), (0.023, 0.008), 0.013, axis='x', power=2.4,
                rim=0.010, rim_h=0.0028)
     for sy in (1, -1):
         d = cavity(d, P, (0.094, sy * 0.023, 1.501), (0.004, 0.004), 0.009, axis='x', power=2.0)
     d = dome(d, P, (0.0, 0.0, 1.489), (0.020, 0.006), 0.0022, axis='x', power=2.2,
-             rim=0.008, rim_h=0.0008)
+             rim=0.008, rim_h=0.0)
     d = cavity(d, P, (0.0, 0.0, 1.424), (0.044, 0.050), 0.010, axis='z', power=2.6,
                rim=0.010, rim_h=0.0)
     for sy in (1, -1):
@@ -76,7 +70,7 @@ def skull(P):
 def eyes(P):
     out = None
     for sy in (1, -1):
-        c = (0.050, sy * EYE_C[1], EYE_C[2])
+        c = (0.048, sy * EYE_C[1], EYE_C[2])
         ball, iris_r, pupil_r, lid = eye(P, c, 0.0170, look=(1.0, sy * 0.05, 0.02),
                                         iris_r=0.60, pupil_r=0.28, lid=0.92)
         cap = shell_offset(ball, P, 0.0032, region=(P[:, 2] - (c[2] + 0.004)))

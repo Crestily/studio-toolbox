@@ -193,7 +193,7 @@ def _interp_smooth(t, ts, vals, passes=2):
 
 
 @tool('shape')
-def loft_sections(P, axis='z', sections=None, power=2.0, cap=0.0, shear=0.0, smooth=2):
+def loft_sections(P, axis='z', sections=None, power=2.0, cap=0.0, shear=0.0, smooth=2, safety=0.6):
     """A body swept through a table of cross-sections: one lofted torso instead of stacked blobs.
     Each section is (t, u, v, hu, hv): position t along `axis`, centre (u, v) in the two other
     coordinates, half-sizes hu and hv. Between stations the section is a superellipse of exponent
@@ -210,7 +210,7 @@ def loft_sections(P, axis='z', sections=None, power=2.0, cap=0.0, shear=0.0, smo
     du = (P[:, j] - cu) / np.maximum(hu, 1e-6)
     dv = (P[:, k] - cv) / np.maximum(hv, 1e-6)
     rho = (np.abs(du) ** power + np.abs(dv) ** power) ** (1.0 / power)
-    d = (rho - 1.0) * np.minimum(hu, hv)
+    d = (rho - 1.0) * np.minimum(hu, hv) * safety
     ends = np.maximum(ts[0] - t, t - ts[-1])
     return smax_safe(d, ends, cap) if cap > 0 else np.maximum(d, ends)
 

@@ -79,3 +79,16 @@
 - Next: lower the upper lid band and thin it, put the eyeball 2mm further back, and check whether the
   diagonal seam on the cheek is the jaw plane or the cheek dome rim (one of the two is cutting a
   facet across the cheek).
+
+## 23:46 - the seam was terracing, and it was a tool bug
+- The diagonal seam across the cheek and the horizontal bands over the whole head were NOT geometry.
+  loft_sections returned (rho-1)*min(hu,hv) with no safety factor, and because the section sizes
+  change along the axis the field could overestimate distance, so the marcher overshot and landed at
+  slightly different depths per pixel. That is what the bands and the "mask edge" were.
+- Fix: loft_sections gained safety=0.6 (the same trick section_loft has used all along). Bands gone.
+- The needles near the eyes were the lid swept_sheets: for a lid running along y, up=(0,0,1) puts the
+  sheet's width along x, so they stood out of the face edge-on. Reorienting to up=(1,0,0) fixed the
+  orientation but they still read as slivers, so the lids are out for now.
+- Dome rim grooves removed from the brow, cheek and lower lip: in this core, dome's rim_h adds to the
+  field, which cuts a groove, not a raised rim. A 1.2 mm groove ring around each brow read as a mask.
+- Head and body sheets regenerated in refs/.
