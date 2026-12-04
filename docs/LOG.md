@@ -725,3 +725,7 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   edges, so it is closed, and rendering at 1.2 mm spacing leaves them unchanged. The surface doubles back
   on itself where a lump and a cut meet, and the renderer shows the background through the fold. So the
   fix is overlap, not the floor: less cut where the lump sits, or a wider blend.
+- Folds tracked down: they come from a cut whose walls meet a lump, not from thickness. Removing the wing
+  cut and the wing crease from targets/clay_face.json cleared every slit on the cheeks; the mouth line,
+  lips, philtrum and brow ridge stayed. The chin lump in pass 1 folds the same way at the chin, so pass 1
+  stays off until each lump's overlap is checked. The clean head (_pass_clean.png) is the baseline now.

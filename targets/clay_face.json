@@ -9,13 +9,13 @@
     0.094
    ],
    "size": [
-    0.003,
+    0.006,
     0.014,
     0.018
    ],
-   "out": 0.002,
+   "out": 0.004,
    "k": 0.012,
-   "note": "nose tip: 28 mm wide under the 34.6 mm wings, 36 mm of the 62.8 mm length, set so lump plus stroke lands near 12 mm proud"
+   "note": "nose tip: 28 mm wide under the 34.6 mm wings, 36 mm of the 62.8 mm length, 10 mm proud"
   }
  ],
  "brush": [
@@ -33,42 +33,6 @@
    "axis": "x",
    "amount": 0.002,
    "note": "pull: the nose tip out",
-   "snap": {
-    "off": 0.0
-   }
-  },
-  {
-   "kind": "cut",
-   "at": [
-    -0.095,
-    0.045,
-    0.098
-   ],
-   "size": [
-    0.012,
-    0.01
-   ],
-   "axis": "x",
-   "amount": 0.0025,
-   "note": "push: the wing in, clear of the eye",
-   "snap": {
-    "off": 0.0
-   }
-  },
-  {
-   "kind": "cut",
-   "at": [
-    -0.092,
-    0.02,
-    0.09
-   ],
-   "size": [
-    0.008,
-    0.006
-   ],
-   "axis": "x",
-   "amount": 0.0015,
-   "note": "crease: the wing line",
    "snap": {
     "off": 0.0
    }
