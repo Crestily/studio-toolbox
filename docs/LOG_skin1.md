@@ -104,3 +104,37 @@ count of something the mesh does. It does not scale with h in a way that can be 
 32 -> 17 -> 11 sequence is evidence on its own. An angle is a continuous quantity sampled by a discrete mesh, so
 it always carries the cell size, and a sequence of angles measured at one h is a sequence of cell sizes wearing
 geometry's clothes. Prefer the count where a count exists.
+
+
+### A relayed number is a hypothesis until it is re-measured in your own conditions
+
+Twice in one session a number arrived from another agent's exam and was acted on as though it were a fact about
+ours: the feline 45.6-to-15.1 taper result (which I could not reproduce, and which inverted the sign of the effect
+when I did), and the ear's 132.6 degrees (a peak angle, and peak angles are faceting - the measurement class did
+not even match). A relayed number arrives stripped of its conditions: different geometry, different cell size, and
+sometimes a different class of measurement. Re-measure it before it changes anything.
+
+### The thin round appendage is clean; the ear is a flat tab, and they are different junctions
+
+Measured: a 0.015 round rod leaving a 0.10 mass at 45 degrees, at h 0.004 and 0.006, sharpest concave 0.3 and 0.8
+degrees, zero edges over 25. Raising the blend radius 2x, 4x and 8x made it worse (5.8, 15.7, 9.2). So the default
+blend already handles a thin round appendage and a bigger one adds crease.
+
+That does NOT clear the ear. The ear's section is 0.6 fore-aft at n 2.5 - a flat tab meeting a round head, which
+is a different junction from a round rod meeting a sphere. Any ear number must carry its fore-aft ratio and its
+junction type (branch here, root inside the head) or the next person cannot tell which geometry it belongs to.
+
+### The ear's 132.6 does not reproduce on either reduced geometry
+
+Measured in this engine, branch joint (root inside the parent), 45 degrees, rho from the default:
+
+    flat tab 0.015 x 0.009, ratio 0.6, n 2.5:  max 4.8 / 6.2 / 3.1 at h 0.004 / 0.006 / 0.010, count over 25 = 0
+    round rod 0.015, ratio 1.0:                 max 9.6 / 22.8 at h 0.004 / 0.006, count over 25 = 0
+
+Neither reproduces 132.6. So the ear's number is not a property of a thin appendage, a flat tab, or the blend
+radius rule. It is either faceting at the face mesh's 1.6 mm cell or specific to how the face model builds its ear
+(root placement, the sheet mesher's fold-backs). Two reduced cases cannot see it, and the next person should start
+from the face model rather than from this test.
+
+Also worth noting: the round rod's default rho (0.0112) is worse than the tab's (0.0067) at the same junction -
+4.8 against 9.6 at h 0.004 and 6.2 against 22.8 at h 0.006. A bigger blend radius is not monotone in this operator.
