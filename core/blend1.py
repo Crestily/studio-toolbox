@@ -268,3 +268,24 @@ def pappus_arc_volume(r, R, theta):
     """Added volume of a 90 deg concave fillet radius r along a circular arc: the corner area (1-pi/4) r^2 swept by
     Pappus about the axis. R = radius of the wall the fillet leans on; its centroid is 0.2234 r outside that wall."""
     return (1 - np.pi / 4) * r * r * (R + (10 - 3 * np.pi) / (3 * (4 - np.pi)) * r) * theta
+
+
+def masked_pop(V, F, curve_pts, h, thr=25.0, bands_cells=(0, 1, 2, 3, 5, 8, 12), kind='any', window=None):
+    """Crease population by distance from the intersection curve (curve_pts, e.g. from curve_radii). Reports, per band in cells and
+    metres: creases over thr, edges, and the fraction of ALL window edges that fall in the band, so a metric over a window states
+    how much of its population belongs to the feature under test. window = optional mask(mid) to restrict the population."""
+    from scipy.spatial import cKDTree
+    ang, mid = edge_dihedrals(V, F)
+    if window is not None:
+        m = window(mid); ang, mid = ang[m], mid[m]
+    d = cKDTree(curve_pts).query(mid)[0] / h
+    hit = {'any': np.abs(ang) > thr, 'concave': ang < -thr, 'convex': ang > thr}[kind]
+    rows = []
+    for lo, hi in zip(bands_cells[:-1], bands_cells[1:]):
+        b = (d >= lo) & (d < hi)
+        rows.append(dict(cells=(lo, hi), metres=(lo * h, hi * h), creases=int((hit & b).sum()), edges=int(b.sum()), frac_of_population=float(b.mean())))
+    out = dict(bands=rows, beyond_creases=int((hit & (d >= bands_cells[-1])).sum()), beyond_edges=int((d >= bands_cells[-1]).sum()), total_creases=int(hit.sum()), total_edges=int(len(ang)))
+    near = d < 3
+    out['creases_within_3_cells'] = int((hit & near).sum()); out['edges_within_3_cells'] = int(near.sum())
+    out['share_of_creases_within_3_cells'] = float((hit & near).sum() / max(hit.sum(), 1))
+    return out
