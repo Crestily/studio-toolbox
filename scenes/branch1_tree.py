@@ -458,7 +458,11 @@ def build(verbose=True):
         _cur = _tip; _prev = _tip; _n = 0
         while _allP[_tip][2] + 0.30 * _n < _ztgt and _n < 200:
             _n += 1
-            _d = _d + 0.02 * np.array([0.0, 0.0, 1.0]) - 0.03 * _d     # slight rise, straightening
+            # THE LEADER'S HEADING IS DAMPED TOWARD VERTICAL. Measured in p60: the trunk's top direction already
+            # leans, and continuing along it for 5.7 m put the leader tip 4.13 m off the base axis, 169 trunk
+            # radii out, so the trunk read as the left limb. The damping grows with height, as a leader property.
+            _k = 0.10 + 0.30 * (_n / 16.0)
+            _d = _d + _k * (np.array([0.0, 0.0, 1.0]) - _d)
             _d = _d / max(1e-9, float(np.linalg.norm(_d)))
             _p = _allP[_tip] + _d * (0.30 * _n)
             _newP.append(_p[None]); _newpar.append(np.array([_prev]))
@@ -497,6 +501,12 @@ def build(verbose=True):
     net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine'))
     if STEM_END_RATIO < 0.999:
         net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER)
+    # A DECLARED MINIMUM VISIBLE RADIUS. Measured: 896 of 897 branches had a tip radius below 6 mm, and at 41 px
+    # per metre a 4 mm twig is 0.16 px wide, so it drew as a row of sample points - the dotted line in p60. The
+    # minimum is a declared render constant, not an emergent one.
+    _minr = float(os.environ.get('MIN_VIS_R', '0.006'))
+    if _minr > 0:
+        net.r = np.maximum(net.r, _minr)
     _ln = int(globals().get('_LEADER_N', 0))
     if _ln:
         _sb = [b for b in range(len(net.branches)) if net.system[net.branches[b]['start']] == 'stem']

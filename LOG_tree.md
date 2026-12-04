@@ -1007,3 +1007,32 @@ CREST ROUNDING, tip radius of curvature against lobe length, at 0.45 / 0.20 m ab
   quadratic crest joined to linear flank, uc 0.35: 0.160 / 0.212 m   ratio 0.26 / 0.32
 The joined profile keeps the concave trough and gets the rounding, so it is the one kept: crest radius 0.26 to
 0.32 of the lobe length, declared by uc, not by taste.
+
+## Radial mass distribution (the test a tree has to pass)
+
+Bins of 0.5 m from the trunk axis, normalised so each column sums to 1, mode tips:
+  bin(m)   nodes  length   tips
+  0.0-0.5  0.013  0.021   0.001
+  0.5-1.0  0.010  0.011   0.000
+  1.0-1.5  0.016  0.018   0.000
+  1.5-2.0  0.026  0.027   0.000
+  2.0-2.5  0.050  0.053   0.000
+  2.5-3.0  0.074  0.079   0.001
+  3.0-3.5  0.109  0.114   0.032
+  3.5-4.0  0.154  0.161   0.047
+  4.0-4.5  0.203  0.207   0.130
+  4.5-5.0  0.201  0.193   0.287
+  5.0-5.5  0.119  0.099   0.356
+  5.5-6.0  0.026  0.017   0.143
+  6.0-6.5  0.000  0.000   0.002
+Median radius 3.54 m (nodes and length), 4.50 m for tips, on a 16.6 m tree whose crown reaches 6.3 m.
+So the mass is a single shell peaking at 4.0-5.0 m: 0.60 of the length sits between 3.5 and 5.5 m, the core
+inside 2 m holds 0.077, and the rim falls to zero at 6.0. That is the shape of a vine or a hollow shell, not a
+tree, and it names the clumping better than the occupancy table does.
+
+MINIMUM VISIBLE RADIUS: MIN_VIS_R 0.006 m, declared in the geometry, not in the renderer. It leaves the tip count
+unchanged at 895 (it clamps radii, not nodes) and removes the sub-pixel dotted lines.
+
+LEADER after damping (0.10 + 0.30 * height fraction of the extension): 0.60 H 0.08 m, 0.70 H 0.13 m, 0.80 H 0.87 m,
+0.90 H 2.10 m, 0.99 H 3.30 m, against 0.15 / 0.04 / 0.53 / 2.07 / 4.13 before. Better at the tip, still drifting,
+and the cause is upstream: the stem chain's own top direction leans.
