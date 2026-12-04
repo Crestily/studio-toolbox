@@ -145,3 +145,33 @@ def _coords_sub(fields, V, W, sub, wmin):
         m = W[:, i] >= wmin
         if m.any(): U[m, i], TH[m, i] = f.coords(V[m])
     return U, TH
+
+
+# ----------------------------------------------------------------------------- markings with their own blend width, spanning parts
+class Marking:
+    """A marking written as one piece per part, each in that part's own (u, theta), blended by weights at the MARKING's own colour width.
+    pieces: {field_index: fn(u, theta) -> alpha in 0..1}. k: this marking's blend width (None = the default k_colour of paint_markings).
+    alpha(v) = sum_i Wk_i(v) * alpha_i(u_i, theta_i), Wk = partition of unity at width k. Where two parts both say alpha=1 the marking is
+    1 across their fillet, so a stripe that straddles a seam has no gap; a part with no piece contributes 0."""
+    def __init__(self, pieces, rgb, k=None, name=''):
+        self.pieces = dict(pieces); self.rgb = np.asarray(rgb, float); self.k = k; self.name = name
+
+
+def paint_markings(fields, V, base, markings, k_colour, wmin=1e-3, return_alpha=False):
+    """Colour = base colour (part colours blended at k_colour) with each Marking laid over it at its own width. No world coordinates."""
+    nF = len(fields); V = np.asarray(V, float); base = np.asarray(base, float)
+    ks = [m.k if m.k is not None else k_colour for m in markings]
+    Wb = ownership(fields, [k_colour] * nF if np.isscalar(k_colour) else list(k_colour), V)
+    C = Wb @ base; alphas = []
+    cache = {}
+    for m, km in zip(markings, ks):
+        key = float(km) if np.isscalar(km) else tuple(km)
+        if key not in cache: cache[key] = ownership(fields, [km] * nF if np.isscalar(km) else list(km), V)
+        Wk = cache[key]; al = np.zeros(len(V))
+        for i, fn in m.pieces.items():
+            sel = Wk[:, i] >= wmin
+            if not sel.any(): continue
+            u, th = fields[i].coords(V[sel]); al[sel] += Wk[sel, i] * np.clip(np.nan_to_num(fn(u, th)), 0, 1)
+        al = np.clip(al, 0, 1); alphas.append(al)
+        C = C * (1 - al[:, None]) + m.rgb * al[:, None]
+    return (C, alphas) if return_alpha else C

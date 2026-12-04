@@ -427,7 +427,7 @@ def section_axes(ctrl, up, smooth_path=True, ds=0.003):
     return B[0], N[0]
 
 
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0):
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
     Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
     .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
@@ -446,6 +446,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
     cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. KNOWN LIMIT: the round cap is
     exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.
+    roll: None, or roll(u) (radians) twisting the section about the path (B -> N sense), for blade twist and curl. No cost when None.
     up: a vector, or 'auto' (see pick_up; the B/N section-axes convention is documented there).
     KNOWN LIMIT of 'auto': pick_up judges a member by its END-TO-END tangent (first to last control point), so a member that
     bends from near-horizontal to near-vertical (a neck, a tail near the rump) can pick the wrong frame side; pass up explicitly there."""
@@ -459,6 +460,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     w, h, n, dx, dy = _sect(section, u)
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
     T, B, N = _frames(P, up)
+    if roll is not None:     # twist the section about the path: roll(u) in radians (array or scalar), same sense as B -> N
+        rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))
+        cr_, sr_ = np.cos(rr_)[:, None], np.sin(rr_)[:, None]
+        B, N = B * cr_ + N * sr_, -B * sr_ + N * cr_
     pieces = max(1, int(pieces))
     ov = int(round(overlap * n_all)) if pieces > 1 else 0
     edges = np.linspace(0, n_all, pieces + 1).astype(int)
@@ -559,17 +564,19 @@ def _smin(a, b, k):
     return b + (a - b) * t - k * t * (1 - t)
 
 
-def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=False):
+def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=False, carve=None):
     """Blend solids into one with a fillet of radius ~k where they meet (polynomial smooth min), then
     mesh it. fields: sweep_field()s or any f(P) with .bmin/.bmax. k: one radius, or one per field
-    (the radius used when that field joins the others). Returns (verts, faces).
+    (the radius used when that field joins the others). carve=[(field, k), ...] subtracts those solids from the fused result with a
+    k-rounded rim (eye sockets, nostrils, cheek hollows, ear cups). Carving does not change owner: a vertex on a carved surface keeps the
+    part it was cut from (own1.channels reports geo_gap there). Returns (verts, faces).
     return_owner=True: returns (verts, faces, owner, blend, W) from own1 (owner index per vertex, its weight, optional
     full weights with full_weights=True, else W is None). Costs nothing when False."""
     import sys, os
     if return_owner:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import own1
-        return own1.fuse_owned(fields, k, h, coarse, full=full_weights, fuse_fn=lambda *a, **kw: fuse(*a, **kw))
+        return own1.fuse_owned(fields, k, h, coarse, full=full_weights, fuse_fn=lambda *a, **kw: fuse(*a, carve=carve, **kw))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from core12 import mesh_extract
     ks = list(k) if isinstance(k, (list, tuple)) else [k] * len(fields)
@@ -579,6 +586,9 @@ def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=Fal
         out = fields[0](Q)
         for f, kk in zip(fields[1:], ks[1:]):
             out = _smin(out, f(Q), kk)
+        if carve:   # smooth subtraction: remove each carve field from the union, rim rounded by its radius (smax = -smin of negatives)
+            for cf, ck in carve:
+                out = -_smin(-out, cf(Q), ck)
         return out
     bmin = np.min([f.bmin for f in fields], 0) - kmax
     bmax = np.max([f.bmax for f in fields], 0) + kmax
