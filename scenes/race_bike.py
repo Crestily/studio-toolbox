@@ -25,8 +25,8 @@ ST_TOP = BB + 0.495 * SDIR
 SIDE = V(0, 1, 0)
 
 # ---------------- frame tubes (aero sections: narrow across, deep along)
-def tube(ctrl, w, h, n=2.6, **k):
-    return sweep(ctrl, lambda u: (w(u) if callable(w) else w, h(u) if callable(h) else h, n), ds=STEP * 1.4, **k)
+def tube(ctrl, w, h, n=2.6, sw=0.30, **k):
+    return sweep(ctrl, lambda u: ((w(u) if callable(w) else w) * swell(u, 0.10, sw), (h(u) if callable(h) else h) * swell(u, 0.10, sw * 0.8), n), ds=STEP * 1.4, **k)
 
 P_top = [V(0.393, 0, 0.783), V(0.15, 0, 0.768), V(-0.130, 0, 0.712)]
 top = tube(P_top, curve1d([(0, 0.0125), (1, 0.0105)]), curve1d([(0, 0.0190), (0.5, 0.0125), (1, 0.0165)]), 3.0)
@@ -45,7 +45,13 @@ for s in (1, -1):
                           curve1d([(0, 0.0065), (1, 0.0055)]), curve1d([(0, 0.0120), (1, 0.0090)]), 2.4))
 bbshell = lathe([(0, -0.0345), (0.0215, -0.0345), (0.0215, 0.0345), (0, 0.0345)], axis=SIDE, center=BB, ds=STEP * 1.2)
 seat_cluster = lathe([(0, -0.030), (0.016, -0.026), (0.019, -0.01), (0.019, 0.02), (0.0125, 0.04), (0, 0.04)], axis=SDIR, center=ST_TOP - 0.03 * SDIR, ds=STEP * 1.2)
-FRAME = merge(top, down, seat, post, head, bbshell, seat_cluster, *chainstays, *seatstays)
+bulbs = [blob(HT_TOP - 0.035 * HDIR + V(0.004, 0, -0.012), (0.050, 0.030), HDIR, ds=0.0016),
+         blob(HT_BOT + 0.045 * HDIR + V(0.006, 0, 0.0), (0.050, 0.034), HDIR, ds=0.0016),
+         blob(ST_TOP - 0.045 * SDIR + V(0.004, 0, 0.0), (0.060, 0.024), SDIR, ds=0.0016),
+         blob(BB + V(0.0, 0.0, 0.0), (0.040, 0.030), SIDE, ds=0.0016),
+         blob(BB + 0.06 * SDIR, (0.050, 0.020), SDIR, ds=0.0016),
+         *[blob(REAR + V(0.002, s * 0.0675, 0.004), (0.016, 0.011), SIDE, ds=0.0012) for s in (1, -1)]]
+FRAME = merge(top, down, seat, post, head, bbshell, seat_cluster, *bulbs, *chainstays, *seatstays)
 
 # ---------------- fork
 CROWN = HT_BOT - 0.014 * HDIR
@@ -86,12 +92,12 @@ HOODS = merge(*hoods); LEVERS = merge(*levers)
 # ---------------- saddle and rails
 SP = post_top
 sx0 = SP[0] - 0.150; sx1 = SP[0] + 0.118
-sad_path = [V(sx0, 0, SP[2] + 0.022), V(lerp(0.33, sx0, sx1), 0, SP[2] + 0.018), V(lerp(0.66, sx0, sx1), 0, SP[2] + 0.014), V(sx1, 0, SP[2] + 0.020)]
+sad_path = [V(sx0, 0, SP[2] + 0.034), V(lerp(0.25, sx0, sx1), 0, SP[2] + 0.020), V(lerp(0.55, sx0, sx1), 0, SP[2] + 0.012), V(lerp(0.85, sx0, sx1), 0, SP[2] + 0.016), V(sx1, 0, SP[2] + 0.026)]
 def sad_w(u):
     base = 0.0145 + 0.0545 * np.clip(1 - u, 0, 1) ** 1.5
     r = np.clip(np.minimum(u / 0.07, (1 - u) / 0.05), 0, 1)
     return base * np.sqrt(1 - (1 - r) ** 2)
-SADDLE = sweep(sad_path, lambda u: (sad_w(u), 0.0085 + 0.0075 * np.clip(1 - u, 0, 1), 3.2, 0, -0.002), ds=STEP * 1.4)
+SADDLE = sweep(sad_path, lambda u: (sad_w(u), 0.0080 + 0.0090 * np.clip(1 - 1.4 * u, 0, 1) + 0.002 * np.sin(PI * u), 2.7, 0, -0.003), ds=STEP * 1.4)
 rails = []
 for s in (1, -1):
     rails.append(sweep([V(sx0 + 0.028, s * 0.040, SP[2]), V(SP[0] - 0.05, s * 0.032, SP[2] - 0.011), V(SP[0] + 0.02, s * 0.025, SP[2] - 0.012), V(sx1 - 0.020, s * 0.010, SP[2] + 0.004)], (0.0022, 0.0022, 2.0), ds=STEP * 1.2, up=V(0, 0, 1)))
@@ -127,15 +133,17 @@ def rotor(C, y):
 ROTORS = merge(rotor(FRONT, -0.0425), rotor(REAR, -0.0425))
 def caliper(C, ang, y):
     a = np.radians(ang); c = C + 0.080 * V(np.cos(a), 0, np.sin(a)); tng = V(-np.sin(a), 0, np.cos(a))
-    return sweep([c + V(0, y, 0) + 0.020 * tng, c + V(0, y, 0) - 0.020 * tng], (0.0160, 0.0165, 3.0), ds=STEP * 1.3)
+    body = sweep([c + V(0, y - 0.003, 0) + 0.024 * tng, c + V(0, y - 0.003, 0) - 0.024 * tng], lambda u: (0.0120, 0.0150 + 0.003 * np.sin(PI * u), 3.2), ds=STEP * 1.3)
+    cyl = rods([c + V(0, y - 0.012, 0) + 0.011 * tng], [c + V(0, y - 0.012, 0) + 0.011 * tng + V(0, -0.012, 0)], 0.0075, 0.0075, ds=0.0015, sides=12)
+    ear = [rods([c + V(0, y - 0.003, 0) + o * tng - 0.009 * V(np.cos(a), 0, np.sin(a))], [c + V(0, y - 0.003, 0) + o * tng - 0.025 * V(np.cos(a), 0, np.sin(a))], 0.0038, 0.0038, ds=0.0015, sides=8) for o in (-0.016, 0.016)]
+    return merge(body, cyl, *ear)
 CALIPERS = merge(caliper(FRONT, 60, -0.0425), caliper(REAR, 150, -0.0425))
 
 # ---------------- drivetrain
 PITCH = 0.0127
 def gear_r(T): return PITCH * T / (2 * PI)
-def teeth_fn(T, depth=0.0030):
-    r0 = gear_r(T)
-    return lambda t: r0 - 0.0008 + depth * np.clip(np.cos(T * t) * 2.2, -1, 1)
+def teeth_fn(T, depth=0.0034):
+    return teeth_tri(T, gear_r(T) - 0.0004, depth, 1.2)
 def sprocket(T, inner, mask=None, thick=0.0016):
     p = plate(teeth_fn(T), inner, thick, ds=STEP * 1.1, mask=mask, rmax=gear_r(T) + 0.003)
     return place(p, frame(SIDE), V(0, 0, 0))
@@ -150,7 +158,9 @@ TEETH = [32, 28, 24, 21, 19, 17, 15, 14, 13, 12, 11]
 casset = []
 for i, T in enumerate(TEETH):
     m = None if T < 20 else (lambda r, t, T=T: (r < 0.0235) | (np.cos(5 * t + 0.4) > 0.55) | (r > gear_r(T) - 0.0085))
-    casset.append(place(sprocket(T, 0.019, m, 0.0018), None, REAR + V(0, 0.038 + 0.0036 * i, 0)))
+    casset.append(place(sprocket(T, 0.019, m, 0.0021), None, REAR + V(0, 0.038 + 0.0036 * i, 0)))
+    if i:
+        casset.append(lathe([(0, -0.0018), (0.019 + 0.0006 * i, -0.0018), (0.019 + 0.0006 * i, 0.0018), (0, 0.0018)], axis=SIDE, center=REAR + V(0, 0.038 + 0.0036 * (i - 0.5), 0), ds=STEP))
 casset.append(lathe([(0, 0.036), (0.020, 0.036), (0.020, 0.074), (0.0145, 0.077), (0.0145, 0.079), (0, 0.079)], axis=SIDE, center=REAR, ds=STEP))
 CASSETTE = merge(*casset)
 
@@ -191,6 +201,10 @@ for y in (-0.0045, 0.0045):
 HANGER = REAR + V(-0.012, 0.0, -0.002)
 RD.append(sweep([V(HANGER[0], 0.0700, HANGER[2]), V(HANGER[0] - 0.004, 0.0640, PUL1[2] + 0.020), PUL1 + V(0, 0.0045, 0.0)], (0.0095, 0.0120, 2.6), ds=STEP * 1.3))
 RD.append(rods([V(HANGER[0] + 0.010, 0.080, HANGER[2] - 0.004)], [V(HANGER[0] - 0.004, 0.072, PUL1[2] + 0.010)], 0.0045, 0.0045, ds=STEP * 2, sides=8))
+RD.append(sweep([V(HANGER[0] - 0.004, 0.0785, HANGER[2] - 0.010), V(HANGER[0] - 0.014, 0.0775, PUL1[2] + 0.030)], lambda u: (0.0070, 0.0110 - 0.002 * u, 2.8), ds=STEP * 1.3))
+RD.append(sweep([V(HANGER[0] + 0.014, 0.0745, HANGER[2] - 0.006), V(HANGER[0] + 0.004, 0.0735, PUL1[2] + 0.034)], lambda u: (0.0060, 0.0090, 2.8), ds=STEP * 1.3))
+RD.append(rods([V(PUL1[0], 0.040, PUL1[2])], [V(PUL1[0], 0.064, PUL1[2])], 0.0070, 0.0070, ds=0.0015, sides=12))
+RD.append(rods([V(PUL2[0], 0.040, PUL2[2])], [V(PUL2[0], 0.064, PUL2[2])], 0.0050, 0.0050, ds=0.0015, sides=10))
 REARDER = merge(*RD)
 FRONTDER = merge(*[sweep([BB + V(0.020, Y_RING + o, 0.075), BB + V(0.050, Y_RING + o, 0.115), BB + V(0.0, Y_RING + o, 0.118), BB + V(-0.040, Y_RING + o, 0.090)], (0.0014, 0.0095, 3.0), ds=STEP * 1.3) for o in (-0.0135, 0.0135)])
 

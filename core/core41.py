@@ -376,3 +376,25 @@ def belt(circles, ds=0.002):
     P2 = np.concatenate(out + [out[0][:1]])
     P2, _, _ = _resample(P2, ds)
     return np.stack([P2[:, 0], np.full(len(P2), y), P2[:, 1]], 1)
+
+
+def blob(center, radii, axis=(0, 0, 1), ds=0.002, power=2.0):
+    """A superellipsoid of revolution: radii=(along axis, across). Fillet bulbs that swallow the seam of crossing members."""
+    ta = np.linspace(-np.pi / 2, np.pi / 2, 48)
+    prof = [(radii[1] * np.cos(a) ** (2.0 / power), radii[0] * np.sin(a)) for a in ta]
+    return lathe(prof, axis=axis, center=center, ds=ds, closed_profile=False)
+
+
+def swell(u, lo=0.12, amount=0.35, hi=None):
+    """1 in the middle, rising towards both ends of a sweep: pass as a multiplier on a section."""
+    hi = lo if hi is None else hi
+    return 1 + amount * (np.exp(-(u / lo) ** 2) + np.exp(-((1 - u) / hi) ** 2))
+
+
+def teeth_tri(T, r0, depth, sharp=1.0):
+    """Outline r(theta) with T pointed teeth of the given depth."""
+    def fn(t):
+        ph = (T * t / (2 * np.pi)) % 1.0
+        tri = 1 - np.abs(2 * ph - 1)
+        return r0 + depth * (np.clip(tri * (1 + sharp), 0, 1) - 0.5)
+    return fn
