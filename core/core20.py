@@ -41,6 +41,33 @@ def carve(block, solid, P):
     """Cut a block down to a solid: what is outside the solid is removed, nothing is added."""
     return np.maximum(block(P), solid(P))
 
+
+def offset_brush(d, P, c, size, amount, axis='x', power=2.0):
+    """Move the surface by a number, along the field. A smooth region sinks by `amount` metres when it
+    is positive and rises when it is negative, fading to nothing at the region's rim, so there is no
+    crease at the edge. This is a displacement: ask for 6 mm and the surface moves 6 mm. A cavity is a
+    hole punch, and a dome add is a bump whose size and amount fight each other, so neither can be
+    used to hit a measurement."""
+    i = 'xyz'.index(axis); a, b = [k for k in range(3) if k != i]
+    c = np.asarray(c, float)
+    u = (P[:, a] - c[a]) / max(float(size[0]), 1e-6)
+    v = (P[:, b] - c[b]) / max(float(size[1]), 1e-6)
+    rho = (np.abs(u) ** power + np.abs(v) ** power) ** (1.0 / power)
+    t = np.clip(1.0 - rho, 0.0, 1.0)
+    return d + amount * (t * t * (3.0 - 2.0 * t))
+
+
+def grad_mag(field, p, eps=0.0015):
+    """How steep the field is at one point. A field built by blending is not a true distance field, so
+    one metre of SDF is not one metre of surface: adding `a` to the field moves the surface by a/|grad|,
+    so the offset brush scales an amount by this to make the amount the distance it moves. Six probes,
+    once per op."""
+    p = np.asarray(p, float); g = 0.0
+    for i in range(3):
+        a = p.copy(); b = p.copy(); a[i] -= eps; b[i] += eps
+        g += (float(field(b[None, :])[0]) - float(field(a[None, :])[0])) ** 2
+    return float(np.sqrt(g) / (2.0 * eps))
+
 def brush_stack(d, P, ops):
     """Apply an ordered list of ops to a field. Each op: kind, at, size, amount, axis, soft, mirror,
     mask, normal, offset. Kinds are the existing sculpt ops plus 'plane' (a flat facet cut anywhere),
@@ -68,6 +95,10 @@ def brush_stack(d, P, ops):
                                      power=float(o.get('power', 2.0)), rim=float(o.get('rim', 0.0)),
                                      rim_h=float(o.get('rim_h', 0.0)), bevel=float(o.get('bevel', 0.002)),
                                      tilt=float(o.get('tilt', 0.0)), band=o.get('band'))
+            elif o.get('kind') == 'offset':
+                out = offset_brush(out, P, o.get('at', (0, 0, 0)), o.get('size', (0.01, 0.01)),
+                                   float(o.get('amount', 0.004)) * float(o.get('scale', 1.0)),
+                                   axis=o.get('axis', 'x'), power=float(o.get('power', 2.0)))
             elif o.get('kind') == 'plane':
                 g = None
                 if o.get('gate'):
@@ -181,14 +212,16 @@ def snap_ops(d, ops, lo, hi, n=241):
         for pi, q in enumerate(pts):
             need.append((oi, pi, float(s.get('off', 0.0)), float(s.get('side', -1))))
             stations.append((q[1], q[2]))
-    if not need: return ops
-    xs = surface_x(d, stations, lo, hi, side=-1)
     out = [dict(o) for o in ops]
+    xs = surface_x(d, stations, lo, hi, side=-1) if need else []
     for (oi, pi, off, side), x in zip(need, xs):
         if not np.isfinite(x): continue
         tgt = out[oi]
         if 'pts' in tgt: tgt['pts'] = [list(q) for q in tgt['pts']]; tgt['pts'][pi][0] = float(x + off)
         else: tgt['at'] = [float(x + off)] + list(tgt['at'][1:])
+    for o in out:                                  # an offset amount is a distance only after this
+        if o.get('kind') == 'offset' and 'scale' not in o:
+            o['scale'] = float(np.clip(grad_mag(d, o.get('at', (0, 0, 0))), 0.2, 5.0))
     return out
 
 

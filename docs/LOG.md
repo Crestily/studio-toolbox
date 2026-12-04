@@ -776,3 +776,16 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 Still wrong on the front: the face is flat (no cheek plane, no chin mass), the nose reads as two dots,
 the mouth is a faint line, the ears read as tabs at the jaw line, and there is a notch where the ear
 meets the jaw corner.
+
+## A brush amount is a distance now, for one kind of op
+- Added `offset` to `core20.brush_stack`: a smooth region that sinks (positive) or rises (negative),
+  fading to nothing at its rim, so there is no crease at the edge. Its amount is scaled by the field's
+  gradient at the op centre (`grad_mag`, six probes, once per op), because adding `a` to a field moves
+  the surface by a/|grad| and our fields are not true distance fields.
+- Measured: raise asked 3 / 6 / 12 mm moves the surface 3.5 / 7.1 / 13.1 mm. The dome add moves twice
+  what it is asked for at every amount, and a dome cut does not move the surface at all: it punches a
+  slab. So the offset is the only op of the three that can be tuned by arithmetic.
+- A sink of 12 mm into the temple wall broke through and the probe found the far surface; a sink is
+  bounded by the wall it sits in, and `clay_pass` `floor` is what keeps a pass from cutting through.
+- Found: an op placed at a (y, z) station outside the silhouette has no surface to snap to, so it does
+  nothing and says nothing. Two of the earlier cut measurements were this, not a calibration result.

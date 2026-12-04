@@ -78,3 +78,26 @@ image says where.
 Start from a plain cube, feed the target file for an anime head, run the solver, and show the cube
 becoming the head: front, 3/4, side, plus the error table before and after. Same code, same target
 format, would make any other head from its own numbers.
+
+## Measured factors (scripts/calib_offset.py, scripts/calib_ops.py)
+How far the surface actually moves when an op asks for a number. Probed at one station, before and
+after, because a silhouette scan reports the widest point anywhere along the ray and cannot see a
+local move.
+
+| op | asked | moved | ratio |
+|---|---|---|---|
+| offset raise (axis y) | 3 mm | 3.5 mm | 1.18 |
+| offset raise | 6 mm | 7.1 mm | 1.18 |
+| offset raise | 12 mm | 13.1 mm | 1.09 |
+| dome add | 4 mm | 8.1 mm | 2.02 |
+| dome add | 8 mm | 15.1 mm | 1.89 |
+| dome add | 12 mm | 23.2 mm | 1.93 |
+| dome cut | 3, 6, 12 mm | 0 mm at the probe station | a cavity is a hole punch |
+| dome cut (silhouette) | 5, 10, 20 mm | same silhouette at every amount | the amount is a depth, not a move |
+
+- `offset` is the op to tune with. Its amount is multiplied by the field's gradient at the op centre,
+  so a millimetre asked for is a millimetre moved to within about 20%, and it holds across 3, 6 and 12.
+- A sink is limited by the wall it is in: 12 mm into the temple broke through and the probe found the
+  far surface. `clay_pass` `floor` keeps a pass from cutting through; a bare op has no such guard.
+- An op whose (y, z) station lies outside the silhouette has no surface to snap to and does nothing at
+  all, silently. Place ops inside the shape.

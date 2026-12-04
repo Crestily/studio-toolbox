@@ -1,4 +1,6 @@
 # Measure what a brush op actually does to the silhouette, without meshing or rendering.
+# NOTE: an op whose (y, z) station is outside the shape has no surface to snap to, so it does
+# nothing at all. Place ops inside the silhouette.
 # The field is scanned on a slab: for each z, the widest y that still has solid material anywhere along x.
 # That is the width the render would show at that height.
 # python3 scripts/calib_ops.py            -> baseline and one op per line
@@ -40,10 +42,19 @@ def try_op(op, label):
     print('%-28s eye %.1f  cheek %.1f  jaw %.1f' % (label, band(f, 0.130, 0.150), band(f, 0.100, 0.120), band(f, 0.020, 0.035)))
 
 for amt in (0.005, 0.010, 0.020):
-    try_op({"kind": "cut", "at": [-0.085, 0.100, 0.138], "size": [0.030, 0.034], "axis": "y", "amount": amt, "mirror": True, "snap": {"off": 0.0}},
+    try_op({"kind": "cut", "at": [-0.085, 0.088, 0.138], "size": [0.030, 0.034], "axis": "y", "amount": amt, "mirror": True, "snap": {"off": 0.0}},
            'cut y amt %.3f' % amt)
 for amt in (0.004, 0.008, 0.012):
     try_op({"kind": "add", "at": [-0.080, 0.055, 0.030], "size": [0.022, 0.028], "axis": "y", "amount": amt, "mirror": True, "snap": {"off": 0.0}},
            'add y amt %.3f (jaw)' % amt)
 try_op({"kind": "plane", "normal": [0.0, 1.0, 0.0], "offset": 0.092, "side": 1.0, "bevel": 0.010,
         "gate": {"at": [-0.085, 0.0, 0.118], "size": [0.055, 0.10, 0.062]}, "mirror": True}, 'plane y 0.092 gated')
+
+# a displacement: the surface should move by the number asked for, so 3, 6 and 12 mm give three
+# different widths in the ratio of their amounts. The dome add and the cavity do not.
+for amt in (-0.003, -0.006, -0.012):
+    try_op({"kind": "offset", "at": [-0.060, 0.052, 0.030], "size": [0.020, 0.030], "axis": "y",
+            "amount": amt, "mirror": True}, 'offset raise y amt %+.3f (jaw)' % amt)
+for amt in (0.003, 0.006, 0.012):
+    try_op({"kind": "offset", "at": [-0.085, 0.088, 0.138], "size": [0.030, 0.034], "axis": "y",
+            "amount": amt, "mirror": True}, 'offset sink y amt %+.3f (eye)' % amt)
