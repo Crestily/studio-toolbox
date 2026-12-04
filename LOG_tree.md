@@ -1363,3 +1363,17 @@ is the share split at order 0: apical 0.78 and lateral_share 0.70 give the later
 neither wins. Nothing to do with the taper.
 Next: make the order-0 fork dominant - the apical keeps the axis and the radius, the lateral takes a declared
 smaller share - and then re-run the axis table, which should stop depending on which chain the taper follows.
+
+## The codominant fork was the share split; TIP_SHARE 0.45 gives one trunk
+
+TIP_SHARE 0.70 vs 0.45, everything else fixed:
+  0.70: two thick stem branches - trunk 0.454 m to z 18.01 and an apical continuation 0.230 m to z 18.90
+  0.45: ONE stem branch, 0.457 m, z -1.20 to 19.98, kind 6, 216 nodes; no second thick limb
+So the fork at the top of the trunk was codominant because the lateral took 0.70 of the apical's vigour. At 0.45
+the apical wins and the trunk continues. Axis at h 0.70: 0.4194 m (34.7 px) against 0.0332 (2.8 px).
+Distribution with TIP_SHARE 0.45 (p72): sub-pixel share 0.760 (was 0.818), and the per-order sub-pixel shares are
+spread instead of concentrated - order 1 0.267, order 2 0.292, order 3 0.126, order 4 0.048, order 5 0.026.
+p72 read: the crown is fuller and the limbs are spread over more of the trunk. One defect left in the picture: a
+blunt thick stub at the top, which is the trunk's own end above where the taper chain stops (the steepest-ascent
+chain ends at z 18.90, the trunk runs to 19.98). The taper must reach the axis top, not stop where the chain
+happens to leave the vertical.
