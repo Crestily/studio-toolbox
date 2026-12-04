@@ -1632,3 +1632,22 @@ Process: ten shell blocks plus ten cutter passes plus a full-size render exceede
   geometric truth, which is the standard widen-to-a-pixel answer.
 - Proof: shade1_tree_cmp.png refreshed; before/after 1:1 crops sent to main (twig tips and crown
   rim now continuous). Bonus: bike spokes and building fins get the same fix through their faces.
+### Correction: the reference trunk width is 0.14, not 0.22
+- The v1.5 entry above reads "reference trunk 0.22, hand-built 0.22, engine 0.22. The trunk widths match the
+  reference already". The reference reading in that line is wrong. Re-measured under score1 v1.5 #c66e3c22:
+  reference 0.14, hand-built 0.22, engine 0.22, tree_v3 0.08. So both earlier tree renders carried a trunk 1.6x the
+  reference's, and tree_v3 overshot the other way. Nothing else in that entry changes and the limb reading was right.
+
+### Four tree renders under one id: the shape is working and the surface is not
+- Same reference mask tree_ref#6a6d00df, same three-quarter camera, one pass, size 384 with a 320/384/448 sweep:
+  engine tree_v1 63.1 (spread 0.0), pass 27 with our leaves 59.8 (0.3), tree_v3 59.2 (1.0), hand-built tree5 58.0
+  (1.1).
+- tree_v3 against the engine, term by term: layout 73.9 -> 82.4, band error 0.35 -> 0.20, colour 50.8 -> 57.2,
+  silhouette 51.6 -> 50.7, edge 82.5 -> 60.2, fine detail 62.1 -> 54.5. The whole -3.9 is edge and fine detail.
+- Porosity: engine 14.0% in 74 holes, tree_v3 3.4% in 17, hand-built 5.7% in 13. tree_v3's crown is the most closed of
+  the three and its edge density is 0.20 against the reference's 0.32. Checked against render resolution before
+  drawing the conclusion: the engine render downscaled to tree_v3's subject scale still scores 62.0 with edge 82.6, so
+  the edge gap is content, not pixel count.
+- tree_v3 low_mass 0.29 at 93% of the height against the engine's 0.64 at 75%, so the drooping limb is gone; its
+  trunk_width is 0.08 against the reference's 0.14.
+- docs/SCORING.md added: the one page on what a number means, what it cannot see, and which comparisons are valid.

@@ -1,0 +1,91 @@
+# Reading a score1 number
+
+One page, for every agent quoting a score. A number that is not used the way this page says is not a comparison.
+
+## What the number is
+
+A 0 to 100 similarity between ONE render and ONE reference photograph, after both silhouettes are cropped to their
+bounding box and scaled to a common size. It is not a quality score and it is not closeness to "a real tree". The
+reference photo is a yardstick, never source data.
+
+Five weighted terms, summed:
+
+| term | weight | what it measures | what it cannot see |
+| --- | --- | --- | --- |
+| silhouette | 0.28 | 0.55 x IoU + 0.45 x exp(-chamfer distance), bounding boxes aligned | holes fully enclosed by the subject; whether mass sits on the trunk or on a limb; anything inside the outline |
+| edge | 0.20 | density, strength, distribution and orientation of gradients | which edge is which; a busy interior can match a busy reference by luck |
+| colour | 0.17 | luminance and chroma distributions, palette overlap | where a colour sits; the right palette in the wrong places still scores |
+| fine detail | 0.20 | agreement of detail energy at 1, 2, 4, 8 and 16 px | whether the detail is the right kind of detail |
+| layout | 0.15 | 3x3 mass correspondence, centroid offset, row and column profiles | misplacement inside a block |
+
+The weights are guesses, not calibrated to human judgement. They are printed on every panel. They are never tuned to
+move a number.
+
+## Lines that are reported but are NOT in the number
+
+- **Band profile.** 20 horizontal bands, BAND 1 IS THE TOP. Mean error, relative error, the worst band. Diagnostic.
+  Use it to aim at a height, not to score.
+- **Porosity.** Reference free. The percentage of the silhouette that is background fully enclosed by the subject,
+  plus a hole count. The reference photo's own value could not be measured reliably, so no target value is claimed.
+- **Base line.** `low_mass` is the widest single run in the lowest quarter, with the height where it occurs and
+  whether it sits on the trunk centreline or is a limb beside it. `trunk_width` is the median width of the run that
+  contains the base centreline. A limb and a base need different fixes, so the line says which one it found.
+- **Part grid.** The same terms per 3x3 cell, with the weakest cell named.
+- **Hints.** Plain sentences for the weakest terms.
+
+## What the number cannot see
+
+1. Enclosed holes. The silhouette term is blind to a hole inside the subject. Read porosity for that.
+2. Style. A stylised but self-consistent render scores low against a photo. That is not a defect in the render.
+3. Background. The mask is the subject. The background is ignored except where it changes the mask.
+4. Absolute value. 63 against 60 is not "three points of work". Orderings and large gaps carry meaning; small gaps
+   do not.
+5. Small samples. Two reference photos and guessed weights, so a 1 or 2 point gap can be noise. This caveat stays in
+   the LOG and it is not going away.
+6. Anything the five terms do not measure: structure, story, whether the object is correct.
+
+## Which comparisons are valid
+
+Valid, all at once: same scorer id, same reference mask, same crop and camera framing, and both renders scored in the
+same pass.
+
+- A delta must survive the frame sweep. I score at 320, 384 and 448 and quote the spread beside the delta. Tree
+  renders have come back with spreads up to 1.1 points, so a delta under about 1.5 is inside the noise.
+- A mask change restates the number, and the restatement goes in the LOG with its reason. Bike: 72.3 with the ground
+  shadow in the mask, 70.8 without it. Both numbers are on record.
+- Different render resolutions are not a difference in the model. A 900 px frame against a 1500 px frame is checked
+  by downscaling the larger render to the smaller subject scale before any conclusion is drawn.
+
+Not valid, at all:
+
+- Across scorer ids. Any change to the scoring code moves the hash. Numbers compare only inside one id, and every
+  number is quoted with its id.
+- Across reference masks, or against a number quoted before a mask change.
+- A margin sweep on two separate files. `--margin` applies to pair mode only, where it crops a glued side by side
+  before splitting. For separate files quote the frame sweep instead.
+- Averaging views. Multi-view reports each view separately and the headline is the worst view.
+- A render against a number quoted for a different camera.
+- Any number whose run printed a COMPOSITE warning. Fix the cut and score again.
+
+## How to get a number
+
+    python3 scripts/score.py --ref REF.png --ours RENDER.png --size 384 --out /tmp/out --json
+
+REF is the reference panel cropped to a single view. For a photo reference add `--ref-mask` with the registered mask;
+`scripts/make_mask.py` builds one. Pass `--json` and read `overall`, `metrics`, `bands`, `porosity`, `base`, `parts`,
+`hints` and `scorer`.
+
+For a glued side by side, pass the sheet itself plus `--cuts` (for example `--cuts 0.333,0.667`). That is pair mode and
+it is the only place `--margin` does anything.
+
+Registered masks live in `docs/refmasks/index.json` and each one has an id of the form `name#hash`, printed on every
+run as `ref_mask_used`. Current: `tree_ref#6a6d00df`, `bike_ref#8cd4a03d`, `building_ref#94d56377`. Each mask is
+stored at ten uniform margin crops and the stored mask is cropped by the matched margin, so a mask and a render from
+different margins still line up.
+
+## Rules I keep
+
+- Never tune weights to improve a number.
+- Every change bumps the scorer id and gets a LOG entry, with the old and the new value side by side.
+- The overfit caveat stays in the LOG: the reference set is tiny, so the weights are unvalidated.
+- A number is quoted with its scorer id, its mask id and its camera.
