@@ -229,7 +229,7 @@ WING_ROOT = dict(shoulder=(0.060, 0.050, 0.330), elbow=(0.048, 0.215, 0.326), wr
 _EGG = egg()
 
 
-def wing_plan(c0, c1, k0, k1, cam=0.05, m=32):
+def wing_plan(c0, c1, k0, k1, cam=0.05, m=32, flip=False):
     """One arm bone's wing: chord c0 -> c1 and thickness ratio k0 -> k1 along u. The section scales the unit airfoil
     (w = thickness half, h = chord half); the callable re-solves the outline at each u from those coefficients, so the
     section morphs in its own terms from root to tip."""
@@ -243,7 +243,14 @@ def wing_plan(c0, c1, k0, k1, cam=0.05, m=32):
 
     def shape(u):
         c, k = laws(u)
-        return np.stack([airfoil_unit(thick=float(kk), camber=cam, m=m) for kk in k], 0)
+        o = [airfoil_unit(thick=float(kk), camber=cam, m=m) for kk in k]
+        if flip:
+            # the section frame's N is T x B: for a bone running along -y it points along -x, so the chord coordinate
+            # runs backwards and the section's ASYMMETRY (bone at 30% of the chord) would mirror with it. The
+            # asymmetry is not a property of the side, so flip the chord coordinate on the mirrored wing and keep
+            # the leading edge forward on both.
+            o = [_ccw(np.c_[q[:, 0], -q[:, 1]]) for q in o]
+        return np.stack(o, 0)
 
     return section, shape
 
@@ -301,7 +308,7 @@ def bones():
                     ('forearm', 'humerus' + sfx, CH[1], CH[2], 0.15, 0.12,
                      [el, 0.5 * (el + wr) + np.array([0.004, 0, 0.004]), wr]),
                     ('hand', 'forearm' + sfx, CH[2], CH[3], 0.12, 0.09, [wr, hd])):
-                sec, shp = wing_plan(c0, c1, k0, k1)
+                sec, shp = wing_plan(c0, c1, k0, k1, flip=(sfx == 'L'))
                 # ESHAPE=0 drops the airfoil and leaves the superellipse of the same half-sizes: the control that
                 # separates "the wing plan is wrong" from "the callable section path loses surface".
                 b.append(S.Bone(nm + sfx, ctrl, sec, up=(0, 0, 1), parent=par,

@@ -201,7 +201,12 @@ def main():
         for k, (vn, img) in enumerate(panels):
             x, y = (k % cols) * W, (k // cols) * H
             sheet.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')), (x, y))
-            d.text((x + 12, y + 10), '%s  %.1f px/m' % (vn, ppm), fill=(40, 40, 40))
+            # each label sits on a filled strip at the top of ITS OWN panel, with the panel outlined, so a reader
+            # never has to infer which panel a label belongs to
+            d.rectangle([x, y, x + W - 1, y + H - 1], outline=(205, 205, 205))
+            lab = '%s  %.1f px/m' % (vn, ppm)
+            d.rectangle([x, y, x + W - 1, y + 24], fill=(238, 238, 238))
+            d.text((x + 10, y + 6), lab, fill=(30, 30, 30))
         sp_path = os.path.join(outdir, 'sheet%s_p%02d.png' % (('_' + tag) if tag else '', int(pas)))
         sheet.save(sp_path)
         print('wrote %s' % os.path.basename(sp_path))

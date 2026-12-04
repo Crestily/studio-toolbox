@@ -301,3 +301,32 @@ before this pull are a different measurement regime; re-baseline before comparin
 - Joint fillets at humerus/forearm read as a slight step in plan; not measured yet, and a fold-back count there will
   carry closest approach in metres and in cells.
 - No scorer was run, on instruction.
+
+## The mirrored wing carried a mirrored asymmetry, and the two closure checks
+
+**The left wing's chord was not mirrored, it was offset.** The section frame's N is T x B, so on a bone running along -y
+it points along -x: the chord coordinate runs backwards on the left wing and the section's ASYMMETRY (the bone at 30% of
+the chord) mirrored with it. Measured at mid-forearm (y 0.29-0.35, bone at x 0.0353): right wing chord x -0.0667..+0.0899
+(leading edge 0.055 m ahead, trailing edge 0.102 m behind); left wing chord x -0.0074..+0.1512 (0.116 m ahead, 0.043 m
+behind). The asymmetry is not a property of the side, so the chord coordinate is flipped on the mirrored wing. After the
+flip both wings read leading edge +0.0546 ahead and trailing edge -0.102 / -0.101 behind, spans 0.5344 / 0.5348 m, face
+counts 12803 / 12872 (0.5% apart, from 3%). `renders/eagle/sheet_w7_p29.png`.
+
+**THICKNESS PROBE** - measured thickness at the bone's x in a +-6 mm band, against the declared k(u)*c(u), cell 0.006 m:
+  humerus u 0.25/0.50/0.75   +2.8% / +2.5% / +4.6%   (5.5 / 5.1 / 4.9 cells)
+  forearm u 0.25/0.50/0.75   +2.1% / +4.0% / +6.1%   (4.0 / 3.6 / 3.3 cells)
+  hand    u 0.25/0.50/0.75   +7.0% / +7.4% / +8.2%   (2.6 / 2.3 / 2.0 cells)
+The error tracks CELLS, not the section: +2 to +5% at five cells, +7 to +8% at two. That is the bias a surface sampled
+on a cell grid gives a thin section, and it is the signature of a correct section rather than a uniformly scaled one.
+A first pass of this probe measured the z-extent of every face in the y band and reported +7 to +448%: at the humerus
+root it was reading the fillet, not the section. A thickness probe has to fix the station in BOTH span and chord.
+
+**PLANFORM CLOSURE** - declared 0.07758 m2 (integral of chord du along the three bones), measured 0.07320 / 0.07335 m2
+for right / left: -5.6% / -5.5%, equal to 0.1%, which is the symmetry check passing. The 5.5% is the wing-root band
+excluded by the measurement (faces with |y| > 0.055 only) plus discretisation, and it is the same on both wings.
+A closed shell projects twice its planform area: the measured figure is half the summed projection, and reporting the
+raw sum against a declared area would have shown a 89% error that is not there.
+
+**GRID PERTURBATION** (the parent's test): same wing at cell 0.0060 and 0.0065 moves each wing's planform by 0.8-1.3%,
+while the right/left gap stayed at 3.4% and 3.0% across both cells - so the gap was NOT discretisation, which is what
+sent me looking for the mirrored asymmetry above. The perturbation did its job: it refused the convenient answer.
