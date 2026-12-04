@@ -2478,3 +2478,32 @@ The exponent was found by bisection on the curvature radius of a sampled superel
 **The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
 
 **Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.
+    posed {'a': (x, 40 deg)} on a two-bone rig, hand tip:
+      before the fix   [0, 0.200, 0.000]   unrotated: the pose was accepted and dropped
+      after the fix    [0, 0.153, 0.129]   the rotation the pose asked for
+
+A rig could not be tilted as a whole, and nothing said so: the pose dictionary was accepted, the build ran, and the
+geometry came back unrotated. Fixed in `core/skin1.py` by reading the bone's own rotation before the parent branch, so a
+root bone's rotation counts and its children inherit it. Both cases now agree with the built geometry to 0.000000 m.
+This is the same class as everything else this week: a value accepted in one place and dropped in another, silently.
+
+## 15:2x - THE FREEFORM PASSES, and the crossing pairs were the detector
+- Exact self-intersection test (chair agent's fix) on the re-authored mass, h = 0.006, k = 0.01:
+    128 section samples: 25,750 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,658 pairs
+    256 section samples: 25,760 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,664 pairs
+  So the old plane-straddle test was counting adjacent triangles that merely touch, and every self-intersection FAIL
+  quoted tonight (1,514 here, 1,727 on the earlier mass, 1,401 on the first freeform) is WITHDRAWN with it. The mass at
+  ratio 1.65 is not self-intersecting and is not infeasible. My "the crossings are stitch-local" reading was wrong in
+  cause and right in conclusion: they were not geometry and not the seam, they were the instrument.
+- Freeform verdict line at f = 0.45, h = 6 mm: fold-backs PASS, resolution floor PASS, self-intersection PASS,
+  creases scored. 25,752 verts, 51,500 faces, 1 component, closed, 0 boundary, volume 0.0320 m3, median edge 5.85 mm.
+- Creases: ONE chain, 5 edges, 27.0 deg peak, at the keel root. So the keel is a real (nearly sharp) feature, not a soft
+  swell: the crease criterion is APPLICABLE here and returns a small, located result rather than zero. The earlier "0
+  chains" reading came from a refused/older build.
+- Section-area bulge at 52 per cent, ratio 33.6 against the higher trough. That is the keel/ridge station against the
+  tapered ends, which is the mass as designed, not a fault; it is recorded as expected rather than suppressed.
+- Local-edit locality, now quotable: one key's keel 0.12 -> 0.18 m moves the surface 6.1 mm at most and moves 0.0 per cent
+  of it more than 0.5 per cent of the diagonal (5.8 mm); 25,752 -> 25,870 verts. A local edit stays local.
+- Sheet (formcheck1.contact_sheet, shared): each view is now centred on its own projected bounds at ONE shared scale, so
+  the subject fills its panel and a front-versus-side size difference is real; proportions are printed beside front, left
+  and top; a footer line carries the local-edit number. Every agent's four-view sheet changes with this.

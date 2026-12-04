@@ -739,44 +739,69 @@ VIEW_ORDER = [('front', 'FRONT'), ('left', 'LEFT'), ('back', 'BACK'),
               ('right', 'RIGHT'), ('top', 'TOP'), ('three_quarter', 'THREE-QUARTER')]
 
 
-def contact_sheet(M, up, front, cell=640, ss=2, title=''):
-    """Six orthographic clay views at one scale and one light on one flat background. Returns (PIL image, masks, scale)."""
+def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=None):
+    """Six orthographic clay views at one scale and one light on one flat background. Returns (PIL image, masks, scale).
+
+    Every view is centred on ITS OWN projected bounds and all six share ONE scale, taken from the largest projected
+    extent: the object fills its panel, and because the scale is shared a size difference between front and side is
+    real rather than a crop artefact.
+    """
     from PIL import Image, ImageDraw
-    D = M.diag
-    scale = 0.96 * cell / D
-    u, f, r = frame(up, front)
     ss_ = ss if len(M.F) < 1_500_000 else 1
-    masks, imgs = {}, {}
+    Rv, pb = {}, {}
     for v, _ in VIEW_ORDER:
         R = camera(up, front, v)
-        rr = rasterise(M.V, M.F, R, M.centre, scale, cell, ss_)
+        P = (M.V - M.centre) @ R.T
+        Rv[v] = R
+        pb[v] = (P[:, 0].min(), P[:, 0].max(), P[:, 1].min(), P[:, 1].max())
+    ext = max(max(p[1] - p[0], p[3] - p[2]) for p in pb.values())
+    scale = 0.94 * cell / max(ext, 1e-12)
+    masks, imgs, ctr = {}, {}, {}
+    for v, _ in VIEW_ORDER:
+        x0, x1, y0, y1 = pb[v]
+        ctr[v] = M.centre + 0.5 * (x0 + x1) * Rv[v][0] + 0.5 * (y0 + y1) * Rv[v][1]
+        rr = rasterise(M.V, M.F, Rv[v], ctr[v], scale, cell, ss_)
         masks[v] = rr
         imgs[v] = shade(rr)
-    sheet = Image.new('L', (3 * cell, 2 * cell + 40), int(BG * 255))
+    sheet = Image.new('L', (3 * cell, 2 * cell + 72), int(BG * 255))
     d = ImageDraw.Draw(sheet)
     ft = _font(15)
+    fn = _font(13)
     for i, (v, lab) in enumerate(VIEW_ORDER):
         x, y = (i % 3) * cell, (i // 3) * cell + 40
         im = (imgs[v] * 255).astype(np.uint8)
         cellim = Image.fromarray(im)
         cd = ImageDraw.Draw(cellim)
-        # faint height guides on the side views, identical in all of them: bbox top, bottom, quarter lines
         if v in ('front', 'left', 'back', 'right'):
             for q in (0, 0.25, 0.5, 0.75, 1.0):
-                z = M.bmin @ u + q * np.ptp(M.V @ u)
-                yy = cell / 2 - scale * (z - M.centre @ u)
+                z = M.bmin @ up + q * np.ptp(M.V @ up)
+                yy = cell / 2 - scale * (z - ctr[v] @ up)
                 cd.line([(0, yy), (cell, yy)], fill=int(0.84 * 255), width=1)
+        if notes and v in notes:
+            cd.text((8, cell - 20), notes[v], fill=40, font=fn)
         sheet.paste(cellim, (x, y))
         d.rectangle([x, y, x + cell - 1, y + cell - 1], outline=int(0.72 * 255))
         d.text((x + 8, y + 6), lab, fill=40, font=ft)
-    bar = 0.1 * D
-    bx0, by0 = 8, 14
+    bar = 0.1 * ext
     d.text((8, 4), title or 'clay, orthographic, one scale, one light', fill=30, font=ft)
-    d.text((cell * 3 - 380, 4), 'scale bar 10%% of bbox diagonal = %.4g units; guides: bbox top, 25/50/75%%, bottom' % bar, fill=60, font=_font(12))
+    cap = 'scale bar 10%% of largest extent = %.4g units' % bar
+    d.text((3 * cell - 12 - d.textlength(cap, font=_font(12)), 6), cap, fill=60, font=_font(12))
     x1 = 3 * cell - 12
-    sheet_sb_y = 2 * cell + 30
+    sheet_sb_y = 2 * cell + 26
     d.line([(x1 - scale * bar, sheet_sb_y), (x1, sheet_sb_y)], fill=30, width=3)
+    if footer:
+        d.text((8, 2 * cell + 44), footer, fill=30, font=_font(14))
     return sheet, masks, scale
+
+
+def proportions(M, up, front):
+    """Exact projected extents per named view, for printing on the sheet next to the view they describe."""
+    out = {}
+    for v in ('front', 'left', 'top'):
+        R = camera(up, front, v)
+        P = M.V @ R.T
+        out[v] = (float(np.ptp(P[:, 0])), float(np.ptp(P[:, 1])))
+    return out
 
 
 def sections_sheet(M, rows, a, lo, hi, prog, path, title='', ncol=6):
@@ -882,14 +907,18 @@ def compare(Ma, Mb, up, front, path, cell=480, ss=2):
 
 # ----------------------------------------------------------------------------------------------------------- run
 def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, crease_deg=CREASE_DEG, cell=640,
-            junction_mask=None, out_prefix=None, title=''):
+            junction_mask=None, out_prefix=None, title='', footer=None):
     """Full validation of one mesh. Writes <out_prefix>_sheet.png, _sections.png, _creases.png and returns the numbers."""
     M = Mesh(V, F)
     rep = dict(mesh=dict(vertices=len(M.V), faces=len(M.F), components=int(M.n_comp), closed=M.all_closed,
                          boundary_edges=M.n_boundary_edges, nonmanifold_edges=M.n_nonmanifold_edges,
                          volume=M.volume, area=M.area, bbox_min=M.bmin.tolist(), bbox_max=M.bmax.tolist(),
                          diag=M.diag, median_edge=M.edge_median))
-    sheet, masks, scale = contact_sheet(M, up, front, cell=cell, title=title)
+    pr = proportions(M, up, front)
+    notes = {'front': 'W %.4g x H %.4g   W/H %.3f' % (pr['front'][0], pr['front'][1], pr['front'][0] / max(pr['front'][1], 1e-12)),
+             'left': 'D %.4g x H %.4g   D/H %.3f' % (pr['left'][0], pr['left'][1], pr['left'][0] / max(pr['left'][1], 1e-12)),
+             'top': 'W %.4g x D %.4g   W/D %.3f' % (pr['top'][0], pr['top'][1], pr['top'][0] / max(pr['top'][1], 1e-12))}
+    sheet, masks, scale = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=footer)
     if out_prefix:
         sheet.save(out_prefix + '_sheet.png')
     rep['silhouette'] = silhouette_numbers(M, up, front, masks, scale)

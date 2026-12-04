@@ -95,8 +95,18 @@ V, Fc = m.mesh(h=H, k=0.01)
 os.makedirs(OUT, exist_ok=True)
 np.savez(OUT + '/freeform.npz', V=V, F=Fc)
 print('mesh', len(V), 'verts', len(Fc), 'faces')
+# local-edit locality on the freeform: one key's keel deepened 50%, nothing else touched. Measured BEFORE the sheet so the
+# number is printed on it.
+m2 = F.Mass(SPINE2, keys(keel_mid=0.18), up=(0, 0, 1), cap='round')
+V2, F2 = m2.mesh(h=H, k=0.01)
+d = cKDTree(V).query(V2)[0]
+diag = float(np.linalg.norm(V.max(0) - V.min(0)))
+moved = 100.0 * float((d > 0.005 * diag).mean())
+EDIT = ('local edit (one key keel 0.12 -> 0.18 m): max displacement %.1f mm; %.1f%% of the surface moved more than '
+        '0.5%% of the diagonal (%.1f mm); %d -> %d vertices' % (d.max() * 1000, moved, 0.005 * diag * 1000, len(V), len(V2)))
+print('edit:', EDIT)
 rep, M = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24,
-                   out_prefix=OUT + '/freeform', title='double-curved freeform: opened rail, keel and ridge kept')
+                   out_prefix=OUT + '/freeform', title='double-curved freeform: opened rail, keel and ridge kept', footer=EDIT)
 print('VERDICT', rep['verdict'])
 print('mesh', rep['mesh'])
 print('silhouette', {k: round(v, 4) for k, v in rep['silhouette'].items() if isinstance(v, float)})
@@ -108,10 +118,3 @@ print('creases', len(rep['creases'].get('chains', [])), 'chains;',
 print('left-right', {k: rep['left_right'][k] for k in ('max', 'max_frac_diag', 'p99_frac_diag')})
 print('flags', rep['flags'])
 
-# local-edit locality on the freeform: one key's keel deepened 50%, nothing else touched
-m2 = F.Mass(SPINE2, keys(keel_mid=0.18), up=(0, 0, 1), cap='round')
-V2, F2 = m2.mesh(h=H, k=0.01)
-d = cKDTree(V).query(V2)[0]
-diag = float(np.linalg.norm(V.max(0) - V.min(0)))
-print('edit: verts %d -> %d, max displacement %.4f m, %.1f%% of the surface moved > 0.5%% of the diagonal (%.4f m)'
-      % (len(V), len(V2), d.max(), 100.0 * float((d > 0.005 * diag).mean()), 0.005 * diag))
