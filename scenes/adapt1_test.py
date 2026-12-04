@@ -16,3 +16,9 @@ t0 = time.time(); V, F = core41.fuse(fields, k=K, h=HF); cf = rep('uniform fine 
 for g in (0.4, 0.8):
     t0 = time.time(); V, F, info = adapt1.fuse_adaptive(fields, [HC, HF], k=K, grade=g); rep('adaptive grade %.1f' % g, V, F, time.time() - t0)
     print('   levels', info['levels'], 'foldovers', info['foldovers'], 'ungroup rounds', info['rounds'], 'extracted', info['extracted_verts'], 'verts')
+print('--- sliver reduction')
+V, F, info = adapt1.fuse_adaptive(fields, [HC, HF], k=K, grade=0.6)
+rep('adaptive raw', V, F, 0)
+Vu, Fu = core41.fuse(fields, k=K, h=HF); Vu, Fu = B.weld((Vu, Fu), 1e-7 * B._scale((Vu, Fu))); rep('uniform fine + weld', Vu, Fu, 0); print('   uniform fine + weld aspect>10: %d of %d' % ((adapt1._aspect(Vu, Fu) > 10).sum(), len(Fu)))
+t0 = time.time(); V2, F2, inf2 = adapt1.reduce_slivers(V, F, fields, k=K); rep('adaptive + reduce', V2, F2, time.time() - t0); print('  ', inf2)
+for th in (3, 5, 10, 30): print('   aspect >%d: before %d after %d' % (th, (adapt1._aspect(V, F) > th).sum(), (adapt1._aspect(V2, F2) > th).sum()))
