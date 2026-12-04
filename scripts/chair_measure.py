@@ -64,6 +64,11 @@ R['wall_mm_field_march_along_normal'] = {k: st(np.where(m, tm, np.nan), V) for k
 P = S.P; rim = V[(z > 0.40) & (z < 0.47) & (np.abs(x) > 0.12) & (np.abs(x) < 0.17) & (np.abs(y) < 0.12)]; ctr = V[(z > 0.40) & (z < 0.47) & (np.abs(x) < 0.01) & (np.abs(y) < 0.01)]
 R['measured'] = dict(max_z_mm=1000 * z.max(), seat_top_rim_z_mm=1000 * rim[:, 2].max(), seat_top_centre_z_mm=1000 * ctr[:, 2].max(), dish_mm=1000 * (rim[:, 2].max() - ctr[:, 2].max()),
                      width_mm=1000 * np.ptp(x), y_extent_mm=1000 * np.ptp(y))
+# every window-sensitive number carries its window, beside the number rather than in a log
+R['measured']['windows'] = {
+    'seat_top_rim_z_mm': 'rim window |x| 120-170 mm, |y| < 120 mm, z 400-470 mm. It reaches into the seat-back cove, where the seat top rises to 467 mm, so this is NOT the rim; do not quote it as one.',
+    'dish_mm': 'computed from the rim above, so it inherits that window. The cove-free read is 8.02 mm: centre 442.05 mm, rim 450.07 mm at |x| 150-180 mm and |y| < 100 mm.',
+    'back_rake_deg_rear_face_fit': 'fit over z 600-800 mm, |x| < 150 mm, on the rear face only (normal y > 0.7).'}
 sel = V[(z > 0.60) & (z < 0.80) & (np.abs(x) < 0.15) & (N[:, 1] > 0.7)]   # back panel rear face (normal toward +y)
 sl = np.polyfit(sel[:, 2], sel[:, 1], 1)[0]; R['measured']['back_rake_deg_rear_face_fit'] = float(np.degrees(np.arctan(sl)))
 cg = R['creases_global']; k1, k2 = '%.1f mm' % (1000 * min(HS)), '%.1f mm' % (1000 * max(HS)); a, b = cg[k1], cg[k2]
