@@ -286,6 +286,22 @@ def build(verbose=True):
         _h, _ = np.histogram(_az, bins=np.arange(-180.0, 181.0, 30.0), weights=_sg)
         _f = _h / max(1e-12, _h.sum())
         print('  tips azimuth: ' + ' '.join('%.0f:%.3f' % (-180 + 30 * i, _f[i]) for i in range(len(_f))))
+        # THE GAP, measured rather than seen: tips in a 6 x 4 grid of azimuth against elevation, weighted by the
+        # length they carry. An empty cell is a hole in the crown and it says which sockets are not reaching.
+        _tk = np.zeros(len(_P), bool)
+        _par = np.asarray(_runT['parent'], int)
+        _kids = np.bincount(_par[_par >= 0], minlength=len(_P))
+        _tk[_kids == 0] = True
+        _el = np.degrees(np.arcsin(np.clip(_P[:, 2] / np.maximum(1e-9, np.linalg.norm(_P, axis=1)), -1, 1)))
+        _H = np.zeros((6, 4))
+        for i in np.nonzero(_tk)[0]:
+            ai = min(5, int(((_az[i] + 180.0) % 360.0) // 60.0))
+            ei = min(3, int(max(0.0, _el[i]) // 22.5))
+            _H[ai, ei] += 1.0
+        _H = _H / max(1.0, _H.sum())
+        print('  tip grid (az rows -180..180 in 60 deg steps, cols elevation 0-22-45-67-90):')
+        for r in range(6):
+            print('    %+6.0f deg: %s' % (-180 + 60 * r, ' '.join('%5.3f' % _H[r, c] for c in range(4))))
         print('  tips: %d nodes, %d branches, declared angle %s deg, apical 0.78, competition 0.05' % (
             len(_runT['P']), int((_runT['parent'] < 0).sum()), os.environ.get('TIP_ANGLE', '38')))
     sB, hB = laterals(runA, 2, spread=0.9)
