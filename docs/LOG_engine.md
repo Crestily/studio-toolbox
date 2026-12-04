@@ -73,3 +73,7 @@ Plane report: below-plane 85/79/64/0/0 %, max height above 0.50 to 0.78 m. Reads
 - Trunk: radius 0.84 + 0.10(1-t)^2.5 + 0.22 exp(-5t), base r0 1.3 r1 1.16. Derived from "trunk width 0.144 of silhouette height" assuming silhouette height = bounds height 11.6-13 m, i.e. diameter ~1.7 m. UNVERIFIED: the picture shows a very heavy trunk; I could not sample the reference here.
 - Leaf clump density 1.0 -> 2.0 (per unit length, crown field factor kept): 1259/759/496 = 2514 clumps.
 - Renders now named <prefix>_<mode>_<view>_<sha8>.png and never overwritten; old unhashed tree_v3 PNGs removed.
+
+## Capability 12 (13:18 PST): one clump per terminal tip, by rule
+Leaf placement is Distribute on `{tag: twig, tips: true}` with count 1 at t 0.8-1.0 of the tip segment, replacing density per unit length (which hit 26 % of tips). 2085 tips -> 2085 clumps (variants 1043/633/409, report ok, clustering 1.12x random).
+constrain1 spacing r=0.35 on those points: moved 1433, ok False (8 pairs still within r, worst 0.0009), ids in graph.reports. Measured on the graph before this change: tips ran about 6 % of crown radius past the leaves (q90 6.39 vs 6.04 m), 74 % of tips bare. Render: engine/renders/tree_v3_full_three4_1c7d856e.png.

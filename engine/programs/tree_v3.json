@@ -891,15 +891,20 @@
    "mode": "along",
    "on": {
     "tag": "twig",
-    "where": "=strahler<=1"
+    "tips": true
    },
-   "density": "=2.0*(1+0.8*field('crown'))",
    "into": "clump_pts",
    "layer": "detail",
    "dir": "radial",
    "lean": 50,
    "spread": 0.4,
-   "seed": 21
+   "seed": 21,
+   "count": 1,
+   "t_range": [
+    0.8,
+    1.0
+   ],
+   "jitter": 1.0
   },
   {
    "op": "Constraint",
