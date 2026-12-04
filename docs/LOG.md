@@ -2200,3 +2200,22 @@ the profile is a law or a table.
 
 The field still answers the same way after the change: the bisection for the plate edge reads 1.19-1.21 m at every
 terrace against a target of 1.20.
+
+## tower pass 04 (agent: advanced buildings) - the floor rhythm, four walkable terraces, a closed roof
+
+The object read as a vase because it had almost no horizontals: eight terraces over 120 m is one every 15 m, and nothing
+else in the geometry expressed a floor. The floor line is now on the surface at every one of the 32 levels as a shallow
+band (0.16 m proud, 0.12 m tall), so the same body reads at floor scale. Eight bands on a smooth shape is a pot; 32 lines
+on the same shape is a building, and that was the whole difference.
+
+The terrace fork is settled the way Main inclined: four walkable terraces, not eight ledges. A walkable terrace is
+2.0-2.5 m deep and the setback is 2.20 m, at every eighth floor (z = 30, 60, 90, 120 m). Eight of those would eat 17.6 m
+of a 29 m plan and leave an 11 m plan at the roof; four eat 8.8 m and leave a 16 m plan. The floor grid carries the
+rhythm between them. Stated in the file, not left to a default.
+
+The roof is closed: a filled disc at the top section, generated from the same loop the surface ends on, with the parapet
+standing on the roof edge instead of floating above it. The plan view shows a filled lobed roof inside its parapet.
+
+Open: the floor bands are 0.16 m wide, which is half a pixel at 400 px, so they dither into dots rather than reading as
+lines and need to be thicker or the frame larger. The serration test at twice the resolution has not been run yet, so
+whether it is the mesh or the renderer is still unknown and it stays open rather than called.

@@ -22,7 +22,7 @@ lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.3
 FLOORS = 32                       # storeys
 FLOOR_H = 3.75                    # metres, floor to floor
 H = FLOORS * FLOOR_H              # 120.0 m, the tower's height, not a placeholder
-TERRACE_EVERY = 4                 # a terrace every fourth floor
+TERRACE_EVERY = 8                 # a walkable terrace every eighth floor: four of them, not eight
 TERRACES = FLOORS // TERRACE_EVERY
 PANEL_W = 3.0                     # metres, one glass panel's width on the curve
 
@@ -59,18 +59,25 @@ def _interp(keys, u):
     uu = np.linspace(0.0, 1.0, 2049)
     vv = np.interp(uu, ks, vs)
     d = np.gradient(vv, uu)
-    for i in range(1, len(ks) - 1):
-        a, b = ks[i], ks[i + 1]
+    n = len(uu)
+    for i in range(len(ks) - 1):
+        a, b = float(ks[i]), float(ks[i + 1])
         m = (uu >= a) & (uu <= b)
+        if not m.any():
+            continue
         t = (uu[m] - a) / max(b - a, 1e-12)
-        i0 = np.searchsorted(uu, a); i1 = min(np.searchsorted(uu, b), len(uu) - 1)
+        i0 = min(max(int(np.searchsorted(uu, a)), 0), n - 1)
+        i1 = min(max(int(np.searchsorted(uu, b)), 0), n - 1)
         h00 = 2 * t**3 - 3 * t**2 + 1; h10 = t**3 - 2 * t**2 + t
         h01 = -2 * t**3 + 3 * t**2;    h11 = t**3 - t**2
         vv[m] = h00 * vs[i] + h10 * (b - a) * d[i0] + h01 * vs[i + 1] + h11 * (b - a) * d[i1]
     return float(np.interp(u, uu, vv))
 
 
-SETBACK = 0.45            # metres the envelope steps in above every terrace
+SETBACK = 2.20            # metres the envelope steps in above every terrace. A walkable terrace is 2.0-2.5 m deep,
+                          # and four of those eat 8.8 m of a 29 m plan, which is affordable. Eight would eat 17.6 m and
+                          # leave an 11 m plan at the roof, so the choice is four walkable terraces, with the floor grid
+                          # carrying the rest of the rhythm, rather than eight ledges pretending to be terraces.
 
 
 def radius(u):
@@ -143,15 +150,31 @@ def _loop(u, m=M_SECTION):
 
 
 if not SECTION_ONLY:
-    add('stone', rail1.ring_band(_loop(1.0), width=0.9, height=1.6))       # parapet
+    _top = _loop(1.0)
+    _c = _top.mean(0)
+    _V = np.vstack([_top, _c[None, :] + np.array([0.0, 0.0, 0.0])])
+    _F = np.asarray([(i, (i + 1) % len(_top), len(_top)) for i in range(len(_top))], int)
+    add('stone', (_V, _F))                                                # the roof, closed: a filled disc at the top
+    _par = _loop(1.0)
+    add('stone', rail1.ring_band(_par, width=0.9, height=1.6))            # parapet standing on the roof edge
     add('stone', rail1.ring_band(_loop(0.0), width=1.4, height=2.4))       # plinth
+
+# ---------------------------------------------------------------- the floor rhythm
+# Eight terraces over 120 m is one horizontal every 15 m, and eight bands on a smooth body read as a pot. The floor line
+# is expressed at every one of the 32 levels with a shallow band on the surface, so the same geometry reads as a building.
+FLOOR_BAND_W = 0.16       # metres proud of the surface
+FLOOR_BAND_H = 0.12       # metres tall
+if not SECTION_ONLY:
+    for _f in range(1, FLOORS):
+        add('frame', rail1.ring_band(_loop(_f * FLOOR_H / H), width=FLOOR_BAND_W, height=FLOOR_BAND_H))
+
 
 # ---------------------------------------------------------------- the terraces
 # Every terrace is derived from the field, not drawn: the plate's outer edge is the set of points at which the signed
 # distance to the envelope equals TERRACE_PROJ, found by bisection along the radial direction at every angle. If the
 # field is usable for derived geometry at all, this is where it shows.
 TERRACE_PROJ = 1.2        # metres the field is queried out to; the plate itself now sits within the setback
-PLATE_T = 0.45            # metres, plate thickness
+PLATE_T = 0.60            # metres, plate thickness
 
 
 def _radial(u, p):
@@ -191,7 +214,7 @@ if not SECTION_ONLY:
     for _z in TERRACE_Z[:-1]:
         _u = _z / H
         _out = _outer_loop(_u)
-        add('slab', rail1.ring_band(_out, width=SETBACK + 0.25, height=PLATE_T))
+        add('slab', rail1.ring_band(_out, width=SETBACK + 0.60, height=PLATE_T))
         _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
     print('[terrace] level z, field at the plate edge (should equal %.2f): %s' % (TERRACE_PROJ, _terrace_check))
 
