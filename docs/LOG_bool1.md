@@ -242,3 +242,13 @@ reproduced: nearest rig case is cylinder Rp 0.25 at 45 deg, crease 19.8 (smin) /
 Still open: the femur's trunk is not a cylinder or sphere, and the local crossing may be shallower than 41 deg.
 Caveat: round at Rp=0.25 cyl 45 deg gave 51.5 deg at k=0.05, worse than at k=0.02 and 0.095; one run, not
 chased, possibly mesh-scale (h=0.003) interaction with the saddle crease.
+
+### join1: consolidation (user's order via main: consolidate, prove on the face, stop; no new operators)
+core/join1.py = one entry point (join), one report (junction_report), one fixed set (run_fixed, six junctions at fixed k,
+h=0.003), one suite (core/test_join1.py, ~30 s, baseline core/join1_baseline.json, crease tol 4 deg, dvol tol 0.3 points).
+Fixed-set numbers (round / smin): cyl-cyl 90 crease 11.0/15.7 dvol +1.61/+1.26; cyl-cyl 45 27.4/32.9, +2.40/+1.88;
+cyl-cyl 20 58.5/58.6, +5.57/+4.37 (35% / 33% of the surface lifted); child in cyl 90 5.0/7.0; child in cyl 45 51.5/36.8
+(round worse here, the unexplained non-monotone case); child in sphere 45 3.9/2.9. Plain unions within 0.35% of Monte
+Carlo; all joined meshes closed and manifold. Aspect: worst 12.2, 24 triangles over 10 on the sphere junction (round and smin alike).
+Values differ from the h=0.002 research tables (e.g. cyl-cyl 90 round 11.0 vs 7.8) because h and the junction band differ:
+crease is a mesh-scale number, compare only at the same h and band.
