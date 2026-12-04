@@ -95,3 +95,17 @@
 - Open: body still reads closer to a 2015 Suburban than a 2025 GLS (soft radii, weak nose), 3-point star,
   lamp signature, Mercedes rim, chrome window surround, mirrors are a blob.
 - Mesh path cost per iteration: bake ~5 s + mesh 0.1 s + 4 browser screenshots ~15 s.
+
+## 22:45 - GLS scene loads and renders again on core9 (118 tools)
+- Recovered the GLS scene from the transcript fragment and completed it: the lights list, the Scene and
+  the render block were cut off, and four tools it calls were missing with different signatures than mine.
+- Signatures recovered from how the scene calls them (these are the originals):
+  section_loft(P, lo, hi, top, bottom, wb, ws, szc, wr, cap_h, lean, roof_r, crown, drop),
+  plan_clamp(d, P, wcurve, corner), character_line(..., gate, project='xz', profile),
+  panel_gap(..., project, gate), spoked_wheel(P, c, rim_r, tyre_w, n, split, dish, lip, hub_r, spoke_w, axis, face),
+  rake(d, P, x0, z0, amount, sign).
+- All reimplemented to those signatures. core9.py = 118 tools, and the GLS renders in 9 s at 480x270.
+- HONEST: the body is a slab. My section_loft is a guess at the original's section maths, so the GLS
+  proportions are wrong (no greenhouse break, arches barely cut, wheels look small). It loads and renders,
+  it does not look like the GLS we had. Next: tune section_loft against the GLS numbers (length 5.207,
+  width 2.030, height 1.823, wheelbase 3.135).

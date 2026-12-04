@@ -98,15 +98,24 @@ def polyline_dist(P, pts, return_t=False):
 
 
 @tool('shape')
-def character_line(d, P, pts, width=0.008, depth=0.006, taper=0.06, corner=0.001):
-    """A crisp groove along a 3D polyline that fades out at both ends. General: body character lines,
-    panel shut lines, any drawn crease on a surface."""
-    dist, t = polyline_dist(P, pts, True)
+def character_line(d, P, pts, width=0.008, depth=0.006, taper=0.06, corner=0.001,
+                   gate=None, project=None, profile=2.0):
+    """A crisp groove along a 3D polyline that fades out at both ends. `project='xz'` measures the
+    line in the x-z plane only, so one line serves both sides of a body; `gate` masks where it acts.
+    General: body character lines, belt lines, shut lines, any drawn crease on a surface."""
     pts = np.asarray(pts, float)
+    Q = P
+    if project == 'xz':
+        Q = P.copy(); Q[:, 1] = 0.0
+        pts = pts.copy(); pts[:, 1] = 0.0
+    dist, t = polyline_dist(Q, pts, True)
     total = float(np.sum(np.linalg.norm(np.diff(pts, axis=0), axis=1)))
     tf = clamp(np.minimum(t, total - t) / max(taper, 1e-6))
-    layer = np.maximum(d, -d - depth * tf)
-    return smax_safe(d, -np.maximum(layer, dist - width * (0.35 + 0.65 * tf)), corner)
+    g = 1.0 if gate is None else np.clip(np.asarray(gate, float), 0.0, 1.0)
+    dep = depth * tf * g
+    layer = np.maximum(d, -d - dep)
+    band = np.maximum(layer, dist - width * (0.35 + 0.65 * tf) * (0.6 + 0.4 * g))
+    return smax_safe(d, -band, corner)
 
 
 @tool('op')
@@ -153,9 +162,10 @@ def plan_clamp(d, P, wcurve, lo=None, hi=None, axis='x', corner=0.030):
 
 
 @tool('shape')
-def panel_gap(d, P, pts, width=0.0022, depth=0.004, corner=0.0006):
-    """A thin shut line: a shallow slot of near-zero width along a polyline (door, hood, fuel flap)."""
-    return character_line(d, P, pts, width=width, depth=depth, taper=0.02, corner=corner)
+def panel_gap(d, P, pts, width=0.0022, depth=0.004, corner=0.0006, gate=None, project=None):
+    """A thin shut line: a shallow near-zero-width slot along a polyline (door, hood, fuel flap)."""
+    return character_line(d, P, pts, width=width, depth=depth, taper=0.02, corner=corner,
+                          gate=gate, project=project)
 
 
 @tool('shape')
@@ -169,50 +179,90 @@ def fender_flare(d, P, c, r, amount=0.05, corner=0.01):
 
 
 @tool('shape')
-def spoked_wheel(P, c, r_rim=0.34, r_hub=0.07, n=5, spoke_w=0.018, rim_w=0.028, thick=0.11,
-                 axis='y', dish=0.02):
-    """A wheel: rim ring, hub and n tapered spokes, dished toward the inside. General: any spoked wheel."""
+def spoked_wheel(P, c, rim_r=0.340, tyre_w=0.260, n=5, split=2, dish=0.020, lip=0.014,
+                 hub_r=0.070, spoke_w=0.030, axis='y', face=0.055):
+    """A wheel: barrel and rim lip, hub, and n spokes that may each be split into thin pairs
+    (`split`), dished toward the inside by `dish`. General: any spoked wheel, fan or turbine."""
     c = np.asarray(c, float)
-    if axis == 'y':
-        u, v, w = P[:, 0] - c[0], P[:, 2] - c[1], P[:, 1] - c[2]
-    elif axis == 'x':
-        u, v, w = P[:, 1] - c[1], P[:, 2] - c[2], P[:, 0] - c[0]
-    else:
-        u, v, w = P[:, 0] - c[0], P[:, 1] - c[1], P[:, 2] - c[2]
+    ai = {'x': 0, 'y': 1, 'z': 2}[axis]
+    o1, o2 = [i for i in range(3) if i != ai]
+    u = P[:, o1] - c[o1]; v = P[:, o2] - c[o2]; ax = P[:, ai] - c[ai]
     rad = np.hypot(u, v)
-    ring = np.maximum(np.abs(rad - (r_rim - rim_w * 0.5)) - rim_w * 0.5, np.abs(w) - thick * 0.5)
-    hub = np.maximum(rad - r_hub, np.abs(w) - thick * 0.4)
+    barrel = np.maximum(np.abs(rad - rim_r) - lip, np.abs(ax) - tyre_w * 0.5)
+    lipring = np.maximum(np.abs(rad - (rim_r - lip)) - lip * 0.7, np.abs(ax - face) - lip)
+    hub = np.maximum(rad - hub_r, np.abs(ax - face * 0.8) - face * 0.45)
     th = np.arctan2(v, u) % (2 * np.pi / n)
     th = np.minimum(th, 2 * np.pi / n - th)
     across = rad * np.sin(th)
-    along = rad * np.cos(th)
-    sw = spoke_w * (1.0 - 0.55 * np.clip(along / max(r_rim, 1e-6), 0, 1))
-    spoke = np.maximum(np.maximum(np.abs(across) - sw, along - r_rim + rim_w), -along + r_hub * 0.6)
-    spoke = np.maximum(spoke, np.abs(w + dish * np.clip(along / max(r_rim, 1e-6), 0, 1)) - thick * 0.22)
-    return np.minimum(np.minimum(ring, hub), spoke)
+    sep = spoke_w * 0.95 if split > 1 else 0.0
+    w = spoke_w * 0.5
+    spoke = np.maximum(np.abs(across - sep) - w, rad - (rim_r - lip * 1.5))
+    spoke = np.maximum(spoke, hub_r * 0.55 - rad)
+    spoke = np.maximum(spoke, np.abs(ax - (face - dish * np.clip(rad / max(rim_r, 1e-6), 0, 1))) - face * 0.22)
+    return np.minimum(np.minimum(barrel, lipring), np.minimum(hub, spoke))
 
 
-# ================= structure tools, second batch =================
+@tool('op')
+def rake(d, P, x0, z0, amount=0.10, sign=1, corner=0.020):
+    """Lean a body's end face back: above z0 the face moves in by `amount` per metre of height.
+    sign=+1 for the front face (x grows toward it), -1 for the tail. General: windscreen rake,
+    tailgate lean, any raked end."""
+    plane = sign * (P[:, 0] - x0) + amount * np.maximum(P[:, 2] - z0, 0.0)
+    return smax_safe(d, plane, corner)
+
+
+@tool('material')
+def tinted_glass(color=(0.010, 0.012, 0.014), rough=0.03, coat=True, interior=None):
+    """Dark automotive glass: a tinted dielectric with an optional clear coat and optional interior
+    blobs seen through it (seats, dash). General: any tinted glazing."""
+    return glass(tint=color, rough=rough, coat=coat, interior=interior)
+
+
+class Lights3:
+    """Light rig that also accepts 7-item softboxes (the 7th is kept as an unused tag), so scenes
+    written against the later rig keep loading. Same math as core.Lights."""
+
+    def __init__(self, boxes, ambient=0.03, floor=0.015):
+        norm = [tuple(b[:6]) for b in boxes]
+        self._inner = Lights(norm, ambient=ambient, floor=floor)
+        self.boxes = boxes
+
+    def __getattr__(self, k):
+        return getattr(self._inner, k)
+
+
 @tool('shape')
-def section_loft(P, axis, lo, hi, top, bottom, half_width, radius, lean=None, roof_r=None,
-                 corner=0.010, **kw):
-    """core.loft plus two controls a car cabin needs: `lean` = (z0, z1, w0, w1) narrows the body
-    above z0 so the sides tumble home, and `roof_r` rounds the convex edges so the roof gets a real
-    edge instead of a dome. General: any lofted body with a tapered upper section."""
-    d = loft(P, axis, lo, hi, top, bottom, half_width, radius, **kw)
-    if lean is not None:
-        z0, z1, w0, w1 = lean
-        d = plan_taper_above(d, P, z0, z1, w0, w1, corner)
+def section_loft(P, lo, hi, top, bottom, wb, ws, szc, wr, cap_h=0.14, lean=1.0, roof_r=0.075,
+                 crown=0.035, drop=0.03, corner=0.010):
+    """Sweep a rounded section along x from a top curve, a bottom curve and two half-width curves:
+    `wb` at the belt (z = szc) and `ws` at the shoulder, `lean` = how fast the section narrows above
+    the belt (tumblehome), `wr` the plan corner radius, `roof_r` the roof edge radius, `crown` the
+    roof crown, `cap_h`/`drop` the cap height and end fall-off. General: any lofted body whose upper
+    section leans in, which a plain rounded-box loft cannot do."""
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+    zt = top(x) + drop * (1.0 - smoothstep(lo + 0.05, lo + 0.60, x)) + drop * smoothstep(hi - 0.60, hi - 0.05, x)
+    zb = bottom(x)
+    belt = wb(x); sh = ws(x); r = np.minimum(wr(x), 0.30)
+    zc0 = szc(x) if callable(szc) else np.full(len(x), float(szc))
+    t = clamp((z - zb) / np.maximum(zt - zb, 1e-6))
+    tb = clamp((zc0 - zb) / np.maximum(zt - zb, 1e-6))
+    above = clamp((t - tb) / np.maximum(1.0 - tb, 1e-6))
+    below = clamp((tb - t) / np.maximum(tb, 1e-6))
+    w = belt * (1.0 - 0.10 * below) + (sh - belt) * above ** max(lean, 1e-3)
+    zc = zt + crown * np.exp(-(np.abs(y) / np.maximum(sh, 1e-6)) ** 2)
+    qy = np.abs(y) - np.maximum(w - r, 1e-6)
+    qz = np.maximum(z - (zc - r), (zb + r) - z)
+    d = np.hypot(np.maximum(qy, 0.0), np.maximum(qz, 0.0)) + np.minimum(np.maximum(qy, qz), 0.0) - r
+    d = np.maximum(d, np.maximum(lo - x, x - hi))
     if roof_r:
-        d = round_edges(d, roof_r)
+        d = np.minimum(d, np.maximum(d + roof_r * 0.5, np.abs(z - zc) - cap_h) - roof_r * 0.5)
     return d
 
 
 @tool('shape')
 def canopy_shell(P, x0, x1, z0, z1, w0, w1, t=0.020, n=2.6, axis='x'):
-    """A hollow tapered cabin shell: the greenhouse volume, hollowed by `t` so it reads as a frame
-    whose window openings are cut later. w0/w1 are half-widths at the two ends, z0/z1 the belt and
-    roof heights. General: any canopy, cockpit tub, helmet visor frame."""
+    """A hollow tapered cabin shell: the greenhouse volume hollowed by `t`, so it reads as a frame
+    whose window openings are cut later. General: any canopy, cockpit tub, visor frame."""
     ai, wi, hi = {'x': (0, 1, 2), 'y': (1, 0, 2), 'z': (2, 0, 1)}[axis]
     u, v, w = P[:, ai], P[:, wi], P[:, hi]
     tf = clamp((u - x0) / max(x1 - x0, 1e-6), 0.0, 1.0)
@@ -229,8 +279,8 @@ def canopy_shell(P, x0, x1, z0, z1, w0, w1, t=0.020, n=2.6, axis='x'):
 
 @tool('shape')
 def recess_frame(d, P, shape, depth=0.012, border=0.018, corner=0.002):
-    """Recess only a frame-shaped band of a surface: the area where `shape` sits within `border` of
-    its own edge. General: grille surrounds, badge seats, any recessed panel with a raised rim."""
+    """Recess only a frame-shaped band of a surface: where `shape` sits within `border` of its own
+    edge. General: grille surrounds, badge seats, recessed panels with a raised rim."""
     band = np.maximum(shape, -(shape + border))
     return skin_inset(d, P, band, depth, corner)
 
@@ -250,30 +300,10 @@ def blade_cut(d, P, n, offset, width=0.020, depth=0.030, gate=None, corner=0.002
 
 @tool('shape')
 def lip_blade(P, pts, thick=0.014, height=0.030, z_base=None, taper=0.05):
-    """A thin upright blade that follows a plan polyline: splitter lip, spoiler lip, gutter.
-    z_base defaults to the lowest z on the line; the blade stands `height` above it."""
+    """A thin upright blade that follows a plan polyline: splitter lip, spoiler lip, gutter."""
     pts = np.asarray(pts, float)
     plan = pts.copy(); plan[:, 2] = 0.0
     q = P.copy(); q[:, 2] = 0.0
     dist = polyline_dist(q, plan)
     z0 = float(pts[:, 2].min()) if z_base is None else float(z_base)
     return np.maximum(dist - thick * 0.5, np.maximum(z0 - P[:, 2], P[:, 2] - (z0 + height)))
-
-
-@tool('material')
-def tinted_glass(color=(0.010, 0.012, 0.014), rough=0.03, coat=True):
-    """Dark automotive glass: a tinted dielectric with an optional clear coat."""
-    return glass(tint=color, rough=rough, coat=coat)
-
-
-class Lights3:
-    """Light rig that also accepts 7-item softboxes (a 7th value is kept as an unused tag), so scenes
-    written against the later rig keep loading. Same math as core.Lights."""
-
-    def __init__(self, boxes, ambient=0.03, floor=0.015):
-        norm = [tuple(b[:6]) for b in boxes]
-        self._inner = Lights(norm, ambient=ambient, floor=floor)
-        self.boxes = boxes
-
-    def __getattr__(self, k):
-        return getattr(self._inner, k)
