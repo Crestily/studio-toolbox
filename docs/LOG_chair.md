@@ -14,3 +14,9 @@ Pass 1 front view: slat bottoms showed under the seat (z about 0.40 against a de
 5. Colour: the formcheck renderer has no material channel; "colour" images are the same clay shading times one flat albedo. Clay shader has a hemisphere term (n_y), no background elements.
 ## Not done in pass 2
 Moulded chair (second pass). Slat-to-rail and post-to-rail joint details not rendered, only leg-seat. No h below 3.0/2.0 mm global.
+
+## NAMED GAP: one dense grid at a fine h is the project's most-hit limit
+core12.mesh_extract allocates one dense grid over the whole bounding box. A fine cell size on a bounded object dies silently on a 1 GB box (killed, nothing printed, no mesh), so the scene looks like it ran. Chair at h=1.5 mm and 1.0 mm: killed. Need: tiled extraction with welding (same global lattice per tile so the seam vertices coincide), and a loud failure with the estimated memory before allocating.
+## Self-intersection test: controls (core/test_selfint.py)
+Pairs sharing a vertex are skipped before any test (existing `shared` filter, untouched). Controls that must PASS: sphere r=20 mm at h=2 and 1 mm, rounded box, tetra whose faces share edges at 90 deg, two solids touching at a vertex. Must FAIL: two overlapping sphere meshes (269 pairs exact), two interpenetrating tetrahedra. All as expected.
+Note on cause: the old false positives were NOT adjacent triangles (those share a vertex and were already skipped) but NEAR pairs that share no vertex, on curved surface, which straddle each other's planes without touching.
