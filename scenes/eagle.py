@@ -82,8 +82,11 @@ def airfoil_unit(thick=0.15, camber=0.05, m=64, bone_at=0.30):
     # thin: 2.5 mm instead of 34 mm, which is below a 6 mm cell and reads as holes in the plan. The chord axis already
     # spans 2.0 (-0.6 to +1.4), so only the thickness axis needs dividing by its own peak.
     tk = float(np.max(yt)) if np.max(yt) > 0 else 1.0
-    up = np.stack([(yc + yt) / tk, 2.0 * (xc - bone_at)], 1)
-    lo = np.stack([(yc - yt) / tk, 2.0 * (xc - bone_at)], 1)[::-1]
+    # +y is FORWARD on a wing bone (N = T x B with the path along +y and up +z gives N = +x), so the chord coordinate
+    # runs NEGATIVE from the leading edge to the trailing edge: the leading edge sits bone_at chords ahead of the bone
+    # and the trailing edge (1 - bone_at) chords behind it. The sign here was +, which built the wing back to front.
+    up = np.stack([(yc + yt) / tk, -2.0 * (xc - bone_at)], 1)
+    lo = np.stack([(yc - yt) / tk, -2.0 * (xc - bone_at)], 1)[::-1]
     return _ccw(np.vstack([up, lo[1:-1]]))
 
 
