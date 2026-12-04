@@ -204,3 +204,27 @@ A surface treatment that shows up as a pattern is not reading as material, it is
 ## A render identical to the last one is a claim the edit did not take
 
 Before judging whether an idea was right, check that the edit reached the build. The cheapest check is at build time: print every definition's source hash and shout when a name is defined twice in one file, because Python keeps the last definition and the first body is dead code. `scenes/bldg1.py` carries `_guard()`, which does exactly that and printed eight shadowed names the first time it ran. Two passes were spent reading a dead edit as a wrong idea.
+
+## Dark specks: turn the shadow off first, then read what is at the pixel (shade1)
+One flag separates the mechanisms. Render once with every light's `shadow` False. Specks gone: the speck pixel shows something that is
+in shadow, i.e. the FAR side of the model through a hole (or a back-facing disc), not a lighting error. Specks stay: coverage or geometry.
+Do not raise density first: the speck count is not monotone in density (trunk, 6 mm sampling: 302 specks; 4.2 mm: 127; 3 mm: 410, because
+the splat radius is `ceil(0.9 * spacing / pixel)` and steps at integer pixels).
+Cause, measured on the trunk (relief on or off, 720x760, camera 3.2 m): 223 of 223 depth pinholes had a back-facing winner; a pixel
+more than 3 spacings behind 6 of its 8 neighbours. On the mountain a second one: the disc of a grazing back-facing vertex just past a
+crest is nearer than the crest's own points and wins whole 9x5 px blobs.
+Fix is in `shade1.splat_cam`, a renderer rule, not a scene setting; no scene opts in. Three passes after the splat:
+1. `see_through`: a hit pixel more than 2.5 spacings behind at least 13 of its 24 neighbours takes the nearest neighbour's depth and
+   vertex, BUT only if its candidate group (connected pixels behind at least 7 of 24 neighbours) is no wider than the widest gap the
+   sampler leaves (1.3 spacings in pixels, at least 2), or the winner faces away from the camera and the group is under 3x that.
+   Without the width rule the pass welds every opening under about 3 px: a lattice of 3 px bars with 3 px openings lost 100% of its
+   openings (thin test, synthetic bars over a wall); with it, openings of 3 px and wider keep 99-100%, 2 px and narrower are
+   not guaranteed. An opening narrower than the sampling spacing cannot be told from a hole.
+2. `back_grazing`: a back-facing winner with cos in (-0.35, 0] adopts the nearest front-facing neighbour within its own disc radius + 1
+   whose depth is within 8 spacings. The hit mask never changes, so no silhouette moves.
+3. The hole fill takes depth and vertex from the same neighbour.
+Counts (specks = pixels more than 25/255 darker than their 7x7 median, subject interior): trunk relief on 302 -> 6, relief off 371 -> 39,
+mountain 674 -> 279 (the rest are 1-3 px shadow-terminator pixels, median component 1 px). Cost: +0.1 s on a 3 s frame
+(about 3-8 percent), see `scripts/` harness in LOG.md.
+Rule for a new subject: if openings under 3 px matter (a grille seen from far away), render at a higher SS or closer, do not lower the
+width rule, and check with `see_through=False` that the openings were there before the pass.

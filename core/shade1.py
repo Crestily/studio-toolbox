@@ -55,7 +55,7 @@ def _project(P, pos, fw, rt, up, sc, Wf, Hf):
     return px, py, zc
 
 
-def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_through=True, see_through_need=13):
+def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_through=True, see_through_need=13, see_through_extent=None, see_through_extent_need=7, back_grazing=True):
     """Camera splats: depth + vertex-id buffers, same radius rule and chunking as core16.splat_buffers.
     two_sided=True keeps edge-on and back-facing points (flipping their normals at gather time), which
     is what removes the scalloped silhouette edges the facing cull leaves behind."""
@@ -136,8 +136,73 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
             pin = hit & (near_cnt >= see_through_need)
             if not pin.any():
                 break
+            # WIDTH CONDITION. A pinhole is compact; an opening in a lattice, grille or railing is not, or is at least as
+            # wide as the sampler can leave a gap. Keep only connected groups of candidate pixels whose bounding box is no
+            # wider than `ext` pixels (default: the widest gap the sampler can leave, 1.3 spacings, in pixels, at least 2).
+            # A 1 px line gap has near surface on both sides and passes the neighbour test, but it is long, so it stays.
+            lab, nl = ndimage.label(hit & (near_cnt >= see_through_extent_need), structure=np.ones((3, 3), int))
+            if nl == 0:
+                break
+            ext = see_through_extent
+            if ext is None:
+                zsel = np.maximum(zc[sel], 1e-9)
+                ext = max(2, int(np.ceil(1.3 * float(np.median(sp * 1.0 / (zsel * sc / Hf))))))
+            # A pixel whose winner faces away from the camera is the far side of a closed surface showing through (an
+            # opening that shows a wall or a sky has a front-facing winner), so those groups may be wider: 3x the limit.
+            vp = np.where(pin, vid, 0)
+            away = pin & (((np.asarray(normals, np.float64)[vp] * (pos - np.asarray(verts, np.float64)[vp])).sum(-1)) <= 0)
+            small = np.zeros(nl + 1, bool)
+            for i, sl in enumerate(ndimage.find_objects(lab)):
+                small[i + 1] = max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) <= ext
+            big_ok = np.zeros(nl + 1, bool)
+            for i, sl in enumerate(ndimage.find_objects(lab)):
+                big_ok[i + 1] = max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) <= 3 * ext
+            pin = pin & (small[lab] | (away & big_ok[lab]))   # `lab` groups the looser candidate set, so a line gap broken by one strong pixel is still one long group
+            if not pin.any():
+                break
             zb[pin] = bz[pin]; vid[pin] = bv[pin]
+    if see_through and back_grazing:
+        spv = np.broadcast_to(np.asarray(spacing, float), (len(verts),))
+        vall = np.asarray(verts, np.float64) - pos
+        cosv = (np.asarray(normals, np.float64) * (-vall)).sum(1) / np.maximum(np.linalg.norm(vall, axis=1), 1e-12)
+        rv_all = np.zeros(len(verts), np.int64); rv_all[sel] = rv
+        _suppress_backfacing(zb, vid, cosv, rv_all, spv)
     return zb, vid, (pos, fw, rt, up, sc)
+
+
+def _suppress_backfacing(zb, vid, cosv, rv, sp, tol_sp=8.0, cos_lim=0.35, kmax=9):
+    """Grazing back-facing winners beside a front-facing surface, in place. cosv is each vertex's normal . direction-to-camera
+    and rv its splat radius in pixels. The disc of a vertex just past a crest, fold or thin edge faces away from the camera
+    by less than acos(cos_lim) (about 70 deg off the view axis to 90), is nearer than the front surface's own points at the
+    skyline, and wins whole blobs of pixels (a disc is flat; the surface it stands for tilts away). Those pixels are then
+    shaded at a position on the far side, in shadow and occluded: black blobs along crests. Such a pixel adopts the nearest
+    (in depth) front-facing winner within the disc's own radius + 1 whose depth is within tol_sp spacings. The hit mask does
+    not change, so no silhouette moves. Strongly back-facing winners (cos < -cos_lim: the inside of an open shell, a sheet
+    seen from behind) are left alone, and so is any pixel with no front-facing neighbour at that depth."""
+    Hf, Wf = zb.shape
+    hit = vid >= 0
+    vsafe = np.where(hit, vid, 0)
+    c = cosv[vsafe]
+    bk = hit & (c <= 0) & (c > -cos_lim)
+    cand = np.nonzero(bk.ravel())[0]
+    if len(cand) == 0:
+        return 0
+    z = np.where(hit, zb, np.inf); front = hit & (c > 0)
+    cy, cx = cand // Wf, cand % Wf
+    vflat = vid.ravel(); vc = vflat[cand]
+    zc = z.ravel()[cand]; tc = tol_sp * sp[vc]; kc = np.minimum(rv[vc], kmax - 1) + 1
+    best = np.full(len(cand), np.inf); bid = np.full(len(cand), -1, np.int64)
+    for dy in range(-kmax, kmax + 1):
+        for dx in range(-kmax, kmax + 1):
+            if dx == 0 and dy == 0:
+                continue
+            y = np.clip(cy + dy, 0, Hf - 1); x = np.clip(cx + dx, 0, Wf - 1)
+            ok = front[y, x] & (np.abs(z[y, x] - zc) < tc) & (np.maximum(abs(dx), abs(dy)) <= kc)
+            m = ok & (z[y, x] < best)
+            best[m] = z[y[m], x[m]]; bid[m] = vflat[y[m] * Wf + x[m]]
+    fix = bid >= 0
+    zb.ravel()[cand[fix]] = best[fix]; vid.ravel()[cand[fix]] = bid[fix]
+    return int(fix.sum())
 
 
 def _splat_min(px, py, zz, rv, Hf, Wf, zcap=None, budget=2_000_000):
