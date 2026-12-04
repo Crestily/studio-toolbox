@@ -8,7 +8,11 @@ from core import develop
 sp, prefix = sys.argv[1], sys.argv[2]
 H = {'jacket': 0.0035, 'pants': 0.0035, 'jacket_t': 0.0035, 'sleeveL': 0.0035, 'sleeveR': 0.0035, 'collar_p': 0.0035, 'pants_t': 0.0035, 'plegL': 0.0035, 'plegR': 0.0035}; DEF = 0.005
 spec = importlib.util.spec_from_file_location('m', sp); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-sc = m.scene; meshes = {}; O = {o.name: o for o in sc.objs}
+sc = m.scene
+if os.environ.get('ONLY'):                      # render a subset of objects, for checking one part alone
+    keep = set(os.environ['ONLY'].split(','))
+    sc.objs = [o for o in sc.objs if o.name in keep]
+meshes = {}; O = {o.name: o for o in sc.objs}
 for o in sc.objs:
     cp = '/tmp/mc_%s%s.npz' % (o.name, ('_fine' if os.environ.get('FINE') else '') + ('_limbs' if os.environ.get('LIMBS') else ''))
     if os.path.exists(cp) and not os.environ.get('FRESH'):
@@ -63,6 +67,8 @@ for name, (v, f) in meshes.items():
     if _gap and not os.environ.get('NOGAP'): v = v + n * _gap; n = mesh_normals(v, f)
     RV.append(v); RN.append(n)
     if POSE_SPEC: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
+    if len(v) == 0:
+        print(name, 'EMPTY MESH'); continue
     if name in ('jacket', 'pants'):
         v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
         print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))

@@ -350,3 +350,9 @@ User msg 58595006: stop patching, build a new figure. `rigs/naruto_new.json` is 
 First render `_n1_all.png` (front, 3/4): proportions read (long legs, narrow waist, small head), sleeves and collar are separate.
 Bugs: a hole in the jacket chest (shell trim), black noise band at the jacket/pants seam, skin strips down the outer thighs, no hair yet, no band/plate, hands are mitts.
 Next: fix the three shell bugs, add hair clumps + band + plate, then sculpt the face and set the pose.
+
+## 05:41 NEW figure stage 2: garments as solids with their own silhouette
+Shells over the skin read as slabs, so the jacket, collar, sleeves, pants waist and pant legs are now swept lofts / jointed chains with their own stations and ease (numbers in the scene, not a uniform offset). Rig v2: shoulders 1.42 hu, arms held out (A-pose landmarks), legs 51% of height, skull 0.66 hu wide. Hair: a shell over the skull (offset 0.034, cut at the brow) plus three strand layers (fat clumps 0.010 to 0.016 wide). Band and plate are separate slabs over the hair shell.
+Render `_n6_all.png` (front, 3/4). Reads as a full figure now: sloped shoulders, separate sleeves, long legs, small head.
+Bugs: pants waist pokes below the jacket hem as a bib/flap; hair is still a bowl; band sits over the eyes; no neck; sleeves too fat; hands are mitts; face has no features at size.
+Next: pants under the jacket (shorter waist piece), band above the brow and thinner, neck length, sleeve taper, hair clumps pointing up and out, face sculpt at the new head size, then the pose spec.

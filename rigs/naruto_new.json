@@ -3,22 +3,100 @@
   "note": "deliberate anime proportions, every length in head units; 6.8 heads, long legs, narrow waist, small skull",
   "total_height_m": 1.72,
   "head_units": 6.8,
-  "facing": [1.0, 0.0, 0.0],
-  "head": {"height": 1.00, "width": 0.66, "depth": 0.80, "centre": [0.0, 0.0, 6.42]},
-  "face": {"eye_z": 0.46, "eye_sep": 0.44, "brow_z": 0.58, "mouth_z": 0.22, "nose_z": 0.33},
-  "neck":     {"z": 5.80, "width": 0.34, "depth": 0.34},
-  "shoulder": {"z": 5.55, "width": 1.55, "depth": 0.62},
-  "chest":    {"z": 4.95, "width": 1.22, "depth": 0.72},
-  "waist":    {"z": 4.20, "width": 0.88, "depth": 0.54},
-  "hip":      {"z": 3.55, "width": 1.10, "depth": 0.62},
-  "crotch_z": 3.30,
-  "shoulder_joint": [0.0, 0.60, 5.45],
-  "elbow": [0.02, 0.72, 4.45],
-  "wrist": [0.05, 0.80, 3.50],
-  "hip_joint": [0.0, 0.30, 3.50],
-  "knee_joint": [0.02, 0.32, 1.95],
-  "ankle_joint": [0.0, 0.32, 0.28],
-  "radii": {"neck": 0.19, "upper_arm": 0.20, "elbow": 0.18, "forearm": 0.15, "wrist": 0.11,
-            "thigh": 0.30, "knee": 0.24, "calf": 0.21, "ankle": 0.12},
-  "torso_power": {"hip": 2.4, "waist": 2.0, "chest": 2.6, "shoulder": 2.6, "neck": 2.2}
+  "facing": [
+    1.0,
+    0.0,
+    0.0
+  ],
+  "head": {
+    "height": 1.0,
+    "width": 0.66,
+    "depth": 0.8,
+    "centre": [
+      0.0,
+      0.0,
+      6.42
+    ]
+  },
+  "face": {
+    "eye_z": 0.46,
+    "eye_sep": 0.44,
+    "brow_z": 0.58,
+    "mouth_z": 0.22,
+    "nose_z": 0.33
+  },
+  "neck": {
+    "z": 5.8,
+    "width": 0.34,
+    "depth": 0.34
+  },
+  "shoulder": {
+    "z": 5.55,
+    "width": 1.42,
+    "depth": 0.6
+  },
+  "chest": {
+    "z": 4.95,
+    "width": 1.12,
+    "depth": 0.7
+  },
+  "waist": {
+    "z": 4.2,
+    "width": 0.84,
+    "depth": 0.52
+  },
+  "hip": {
+    "z": 3.55,
+    "width": 1.06,
+    "depth": 0.6
+  },
+  "crotch_z": 3.3,
+  "shoulder_joint": [
+    0.0,
+    0.7,
+    5.42
+  ],
+  "elbow": [
+    0.03,
+    0.92,
+    4.42
+  ],
+  "wrist": [
+    0.06,
+    1.02,
+    3.48
+  ],
+  "hip_joint": [
+    0.0,
+    0.28,
+    3.5
+  ],
+  "knee_joint": [
+    0.02,
+    0.3,
+    1.95
+  ],
+  "ankle_joint": [
+    0.0,
+    0.3,
+    0.28
+  ],
+  "radii": {
+    "neck": 0.19,
+    "upper_arm": 0.2,
+    "elbow": 0.18,
+    "forearm": 0.15,
+    "wrist": 0.11,
+    "thigh": 0.3,
+    "knee": 0.24,
+    "calf": 0.21,
+    "ankle": 0.12
+  },
+  "torso_power": {
+    "hip": 2.3,
+    "waist": 2.0,
+    "chest": 2.4,
+    "shoulder": 2.2,
+    "neck": 2.2
+  }
 }
