@@ -261,3 +261,16 @@ crown jumps from primaries to twigs. That is the hierarchy fault without the cro
 grow() deletes every attraction point within kill distance of each new node, so the cloud empties from the inside
 out and the growth front always moves into fresh points. The 98 deg attraction reading is therefore not stale
 points: the ring's shape is the fault. A filled volume, denser at the top and thinner at the edges, is the fix.
+
+## targets for the next run (from measurement, agreed with main)
+- SECOND ORDER: ours 25 secondaries for a 16 m crown with 6 primaries. A real tree that size carries 10-20 per
+  primary, so 60-120 in total, attached along the primary roughly every 5-10% of its length and thinning toward
+  the tip. The secondaries we have are long (mean 2.97 m), so this is a COUNT and ATTACHMENT problem, not a
+  viability one. The minimum-length refusal stays only for genuine zero-length laterals.
+- TRUNK PROFILE: base radius 0.713 m at 5% of height, 0.400 at 25%, 0.125 at 50%, i.e. 0.18 of base at half
+  height against a real 0.5-0.6. The flare length is right (5-25% of height); the taper above it collapses too
+  fast. The radius profile along a branch belongs in the law as a declared term (slow at the trunk base, fast on
+  the roots), not whatever the pipe distribution happens to produce.
+- CROWN VOLUME: attractors are consumed, so the 98 deg attraction reading is the ring's shape. Replace with a
+  filled volume, denser at the top, thinner at the edges, so an interior node's nearest unreached points are above
+  and outward.
