@@ -1,0 +1,57 @@
+{
+ "pass": 1,
+ "hash": "df081ed5",
+ "h": {
+  "0.005": {
+   "verts": 255098,
+   "faces": 510220,
+   "median_edge_mm": 5.000010132789612,
+   "edges_measured": 765330,
+   "concave_over_25": 1413,
+   "convex_over_25": 4620,
+   "concave_peak_deg": 169.87211073443214,
+   "closed": true,
+   "verdict": {
+    "fold_backs": "FAIL",
+    "creases": "scored",
+    "resolution_floor": "FAIL",
+    "self_intersection": "FAIL",
+    "note": "the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases."
+   },
+   "plane_straddle_pairs": 13430,
+   "exact_crossings": 0,
+   "volume": 0.5403341433245614,
+   "concave_frac_pct": 0.18462623966132258,
+   "any_over_25_frac_pct": 0.7882874054329505
+  },
+  "0.0035": {
+   "verts": 520308,
+   "faces": 1040636,
+   "median_edge_mm": 3.500014543533325,
+   "edges_measured": 1560954,
+   "concave_over_25": 1167,
+   "convex_over_25": 6571,
+   "concave_peak_deg": 172.07550306367804,
+   "closed": true,
+   "verdict": {
+    "fold_backs": "FAIL",
+    "creases": "scored",
+    "resolution_floor": "FAIL",
+    "self_intersection": "FAIL",
+    "note": "the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases."
+   },
+   "plane_straddle_pairs": 22186,
+   "exact_crossings": 0,
+   "volume": 0.540452675549643,
+   "concave_frac_pct": 0.07476197248605661,
+   "any_over_25_frac_pct": 0.4957224876581885
+  }
+ },
+ "clearance": {
+  "min_gap_volute_to_bell_mm": -19.785924902899524,
+  "max_reach_s_m": 0.6738808487367398,
+  "abacus_corner_s_m": 0.742462120245875,
+  "top_of_tube_z_m": 0.792,
+  "abacus_underside_z_m": 0.78
+ }
+}

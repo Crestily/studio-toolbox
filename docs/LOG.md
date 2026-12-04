@@ -2525,3 +2525,5 @@ This is the same class as everything else this week: a value accepted in one pla
 - Budget allocated by projected screen area with hidden-triangle culling; `report=True` prints the table. Building 640x800: demand under 1.5M for all parts, so every part reaches 0.90 px pitch (before: parts 0-2 at 2-3 px while big parts took 0.9). 7.8 s, 1553 MB.
 - Trunk 720x760, CAMD=3.2, goes through render_parts with faces, so the pixel rule applies: 6 specks (2 components) with width rule, unchanged by the pixel rule. Not a splat artefact.
 - Judgement on the artefact: the building image looks more even; I judged this by eye on a side-by-side, no grain metric.
+## capital p01 (exam, structure only), 4 Dec 2026
+Bell + abacus + four swept-tube volutes, tools only. Verdict at h 5 and 3.5 mm: fold-backs FAIL (tube/cone crotch), resolution floor FAIL, creases scored (peak does not survive the second h). Validator's self-intersection FAIL is plane-straddle candidates; exact test gives 0 (scripts/exact_crossings.py). Full report: renders/capital/p01_df081ed5/REPORT.md. Open: crotch where a tube meets the cone.
