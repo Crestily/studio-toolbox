@@ -114,8 +114,9 @@ _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
 _T, _N, _B = rail1.frames(_RAIL)
 V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION)
 
-G = {'stone': [(V, F)]}
+G = {'stone': [] if os.environ.get('PLATES') == '1' else [(V, F)]}
 SECTION_ONLY = os.environ.get('SECTION') == '1'
+PLATES_ONLY = os.environ.get('PLATES') == '1'   # the plates and bands alone, to see whether the crumb is in their own mesh
 
 # terrace levels, in metres: every TERRACE_EVERY floors
 TERRACE_Z = [TERRACE_EVERY * k * FLOOR_H for k in range(1, TERRACES + 1)]
@@ -163,9 +164,10 @@ if not SECTION_ONLY:
 # ---------------------------------------------------------------- the floor rhythm
 # Eight terraces over 120 m is one horizontal every 15 m, and eight bands on a smooth body read as a pot. The floor line
 # is expressed at every one of the 32 levels with a shallow band on the surface, so the same geometry reads as a building.
-FLOOR_BAND_W = 0.16       # metres proud of the surface
-FLOOR_BAND_H = 0.12       # metres tall
-if not SECTION_ONLY:
+FLOOR_BAND_W = 0.32       # metres proud of the surface: at 6.7 px per metre this is 2.1 px, the minimum that draws as a
+                          # line rather than a dash. A 0.16 m band is 1.07 px and cannot be continuous at any sampling
+FLOOR_BAND_H = 0.24       # metres tall
+if not SECTION_ONLY and not PLATES_ONLY:
     for _f in range(1, FLOORS):
         add('frame', rail1.ring_band(_loop(_f * FLOOR_H / H), width=FLOOR_BAND_W, height=FLOOR_BAND_H))
 
@@ -214,8 +216,14 @@ if not SECTION_ONLY:
     _terrace_check = []
     for _z in TERRACE_Z[:-1]:
         _u = _z / H
-        _out = _outer_loop(_u)
-        add('slab', rail1.ring_band(_out, width=SETBACK + 0.60, height=PLATE_T))
+        # the plate fills the setback: its outer edge is the wider envelope just below the step, 5 mm proud of it so the
+        # two surfaces are never coincident, and its inner edge is the narrower envelope above the step
+        _out = _loop(max(0.0, _u - 0.002))
+        _c = _out[:, :2].mean(0)
+        _d = _out[:, :2] - _c
+        _d /= np.maximum(np.linalg.norm(_d, axis=1), 1e-12)[:, None]
+        _out = np.column_stack([_out[:, :2] + _d * 0.005, _out[:, 2]])
+        add('slab', rail1.ring_band(_out, width=SETBACK + 0.05, height=PLATE_T))
         _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
     print('[terrace] level z, field at the plate edge (should equal %.2f): %s' % (TERRACE_PROJ, _terrace_check))
 
