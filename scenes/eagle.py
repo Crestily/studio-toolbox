@@ -47,6 +47,7 @@ EYE_Y = 0.026
 TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
 # wing chord at shoulder / elbow / wrist / hand, metres (chord 0.593 includes the primaries; the arm carries the front)
 SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
+TAIL_FAN = int(os.environ.get('ETAILFAN', '1'))
 WING_CHORD = tuple(float(x) for x in os.environ.get('ECHORD', '0.200,0.175,0.135,0.105').split(','))
 
 
@@ -401,8 +402,75 @@ def eye_parts():
     return out
 
 
+# ------------------------------------------------------------------ the rectrix fan (a tail, not a slab)
+def _vane(P, th):
+    """Closed shell from a mid-surface grid P (nu, nv, 3) and a thickness th: two offset surfaces and four rim strips."""
+    nu, nv = P.shape[:2]
+    du, dv = np.gradient(P, axis=0), np.gradient(P, axis=1)
+    N = np.cross(du, dv)
+    N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+    top, bot = P + 0.5 * th * N, P - 0.5 * th * N
+    V = np.vstack([top.reshape(-1, 3), bot.reshape(-1, 3)])
+    o = nu * nv
+    F = []
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            a = i * nv + j
+            F += [[a, a + nv, a + nv + 1], [a, a + nv + 1, a + 1],
+                  [o + a, o + a + nv + 1, o + a + nv], [o + a, o + a + 1, o + a + nv + 1]]
+    rim = [np.arange(nv), np.arange(nv) + (nu - 1) * nv, np.arange(0, nu * nv, nv), np.arange(nv - 1, nu * nv, nv)]
+    for r in rim:
+        for i in range(len(r) - 1):
+            a, b = r[i], r[i + 1]
+            F += [[a, b, o + b], [a, o + b, o + a]]
+    return V, np.array(F, int)
+
+
+def tail_fan(n=11, L=0.330, W=0.052, th=0.0012, gap=0.0002, spread=64.0, stagger=0.14, nu=22, nv=7):
+    """A fan of n rectrices on the tail's own plane: each vane a rectangle in that plane, rotated about the tail root,
+    and separated in RANK along the plane's normal by rank*(th + gap) - an offset family, so crossing is impossible
+    by construction (inherit1's from_carrier form with a flat carrier). Root overlap and tip separation are printed:
+    a row that closes at the root and opens at the tip is what a fan is."""
+    p0 = np.array(TAIL_BASE)
+    p1 = np.array([-0.410, 0.0, 0.108]); p1 = p0 + (p1 - p0) * TAIL_SCALE
+    ax = (p1 - p0) / np.linalg.norm(p1 - p0)
+    up = np.array([0.0, 0.0, 1.0])
+    lat = np.cross(up, ax); lat /= np.linalg.norm(lat)
+    nrm = np.cross(ax, lat); nrm /= np.linalg.norm(nrm)
+    out = []
+    s = np.linspace(0.0, 1.0, nu)
+    q = np.linspace(0.0, 1.0, nv)
+    for i in range(n):
+        a = np.radians(-0.5 * spread + spread * i / (n - 1))
+        d = np.cos(a) * ax + np.sin(a) * lat
+        rank = abs(i - 0.5 * (n - 1))
+        off = nrm * (rank * (th + gap))
+        wq = W * (1.0 - 0.45 * s[:, None]) * (1.0 - 0.12 * (2 * q[None, :] - 1) ** 2)
+        # STAGGERED LENGTHS: the middle pair of rectrices is longest and each neighbour shorter, which is what makes a
+        # fan read as feathers rather than a paddle. Ten blades ending on one radius is a paddle; the same ten with a
+        # declared stagger is a hand.
+        Li = L * (1.0 - stagger * abs(i - 0.5 * (n - 1)) / (0.5 * (n - 1)))
+        P = (p0[None, None, :] + off[None, None, :] + s[:, None, None] * Li * d[None, None, :]
+             + (q - 0.5)[None, :, None] * wq[:, :, None] * np.cross(d, nrm)[None, None, :])
+        out.append(_vane(P, th))
+    root_pitch = float(np.mean([np.linalg.norm(L * 0.05 * (np.sin(np.radians(-0.5 * spread + spread * (i + 1) / (n - 1)))
+                                                           - np.sin(np.radians(-0.5 * spread + spread * i / (n - 1))))) for i in range(n - 1)]))
+    tip = np.array([p0 + L * (1.0 - stagger * abs(i - 0.5 * (n - 1)) / (0.5 * (n - 1)))
+                    * (np.cos(np.radians(-0.5 * spread + spread * i / (n - 1))) * ax
+                       + np.sin(np.radians(-0.5 * spread + spread * i / (n - 1))) * lat) for i in range(n)])
+    R = np.linalg.norm(tip - p0, axis=1)
+    tip_pitch = float(np.mean(np.linalg.norm(np.diff(tip, axis=0), axis=1)))
+    print('tail fan: %d rectrices, vane %.1f mm thick, %.0f mm wide; root pitch %.1f mm (width/pitch %.1f), '
+          'tip pitch %.1f mm (width/pitch %.2f); end radii %.0f..%.0f mm, stagger %.0f mm'
+          % (n, 1000 * th, 1000 * W, 1000 * root_pitch, W / root_pitch, 1000 * tip_pitch, W / tip_pitch,
+             1000 * R.min(), 1000 * R.max(), 1000 * (R.max() - R.min())))
+    return out
+
+
 NET, V, F = build()
-EXTRA_PARTS = eye_parts() if STAGE >= 2 else []
+EXTRA_PARTS = (eye_parts() if STAGE >= 2 else [])
+if STAGE >= 1 and TAIL_FAN:
+    EXTRA_PARTS = EXTRA_PARTS + tail_fan()
 if SOCKET > 0 and STAGE >= 2:
     for s2 in (1.0, -1.0):
         NET.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),
