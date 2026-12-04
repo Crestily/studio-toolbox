@@ -10,10 +10,14 @@ the fold-back zeros is certified against a cell change. The column is the reason
 |---|---|---|---|---|---|---|---|
 | `horse_headneck_collar_on.npz` | head-neck, collar on | 0.010 | 5,709 | 18 of 4,374 (0.41%) | 0 | 0.0065 m = 0.65 cells | UNSUPPORTED (<1.5 cells) |
 | `horse_headneck_collar_off.npz` | head-neck, collar off | 0.010 | 5,494 | 64 of 4,889 (1.31%) | 5 | 0.0002 m = 0.02 cells | fold-backs real: two sheets 0.2 mm apart |
-| `horse_ear.npz` | ear junction alone | 0.004 | 7,077 | 12 of 15,996 (0.08%) | 0 | 0.0027 m = 0.67 cells | UNSUPPORTED (<1.5 cells) |
+| `horse_ear.npz` | ear junction alone | 0.004 | 7,072 | 16 of 15,988 (0.10%) | 0 | 0.0027 m = 0.67 cells | UNSUPPORTED (<1.5 cells) |
 
 The collar-off row is the baseline the collar exists to fix: 5 fold-backs with the sheets 0.2 mm apart. The
 collar removes both the pinch and 46 of the 64 crease edges.
+
+The ear row was rebuilt in a fresh process: 7,072 verts and 16 of 15,988 (0.10%), against 7,077 and 12 of 15,996
+(0.08%) from the old single-process script. The ear numbers MOVED, so any ear figure quoted from the
+single-process build is from a different geometry. V hash of the committed ear mesh: `56c5833b6382`, F `75f5356c214f`.
 
 Builds are deterministic: the collar-off case run twice in fresh processes gives identical vertex and face hashes
 (V `4066d2c17a73`, F `396b6f75e3a2`) and identical counts. An earlier 59-edge / 0-fold-backs reading came from
