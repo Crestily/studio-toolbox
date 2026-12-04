@@ -1,0 +1,585 @@
+{
+ "seed": 3,
+ "fields": {
+  "t_main": {
+   "type": "ellipsoid",
+   "centre": [
+    0,
+    0,
+    6.6
+   ],
+   "radii": [
+    4.8,
+    4.8,
+    3.4
+   ],
+   "power": 2.2,
+   "wobble": 0.12,
+   "seed": 9
+  },
+  "t_mid": {
+   "type": "ellipsoid",
+   "centre": [
+    0,
+    0,
+    5.2
+   ],
+   "radii": [
+    6.2,
+    6.2,
+    1.8
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 1
+  },
+  "t_low": {
+   "type": "ellipsoid",
+   "centre": [
+    0,
+    0,
+    3.9
+   ],
+   "radii": [
+    7.0,
+    7.0,
+    1.5
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 7
+  },
+  "t_up": {
+   "type": "ellipsoid",
+   "centre": [
+    0,
+    0,
+    7.6
+   ],
+   "radii": [
+    5.2,
+    5.2,
+    2.4
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 2
+  },
+  "t_top": {
+   "type": "ellipsoid",
+   "centre": [
+    0,
+    0,
+    9.4
+   ],
+   "radii": [
+    3.2,
+    3.2,
+    1.7
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 3
+  },
+  "t_core": {
+   "type": "ellipsoid",
+   "centre": [
+    0,
+    0,
+    6.0
+   ],
+   "radii": [
+    2.8,
+    2.8,
+    2.6
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 8
+  },
+  "t_a": {
+   "type": "ellipsoid",
+   "centre": [
+    4.2,
+    2.6,
+    6.4
+   ],
+   "radii": [
+    2.8,
+    2.8,
+    2.0
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 4
+  },
+  "t_b": {
+   "type": "ellipsoid",
+   "centre": [
+    -4.5,
+    1.9,
+    6.4
+   ],
+   "radii": [
+    2.8,
+    2.8,
+    2.0
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 5
+  },
+  "t_c": {
+   "type": "ellipsoid",
+   "centre": [
+    0.5,
+    -4.8,
+    6.4
+   ],
+   "radii": [
+    2.8,
+    2.8,
+    2.0
+   ],
+   "power": 2.4,
+   "wobble": 0.1,
+   "seed": 6
+  },
+  "crown": {
+   "type": "combine",
+   "mode": "max",
+   "args": [
+    "t_main",
+    "t_mid",
+    "t_low",
+    "t_up",
+    "t_top",
+    "t_core",
+    "t_a",
+    "t_b",
+    "t_c"
+   ]
+  },
+  "crown_grow": {
+   "type": "combine",
+   "mode": "max",
+   "args": [
+    "crown",
+    {
+     "type": "ellipsoid",
+     "centre": [
+      0,
+      0,
+      3.9
+     ],
+     "radii": [
+      9.5,
+      9.5,
+      1.9
+     ],
+     "power": 2.2,
+     "wobble": 0.08,
+     "seed": 1
+    },
+    {
+     "type": "ellipsoid",
+     "centre": [
+      0,
+      0,
+      7.0
+     ],
+     "radii": [
+      10.5,
+      10.5,
+      3.9
+     ],
+     "power": 2.4,
+     "wobble": 0.08,
+     "seed": 1
+    }
+   ]
+  },
+  "light": {
+   "type": "gradient",
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "lo": 2,
+   "hi": 11
+  },
+  "light_dir": {
+   "type": "grad_of",
+   "field": "light",
+   "h": 0.5,
+   "strength": 1.0
+  }
+ },
+ "protos": {
+  "leaf": {
+   "kind": "loft_rings",
+   "n": 8,
+   "rings": [
+    {
+     "z": 0.0,
+     "a": 0.004,
+     "b": 0.002
+    },
+    {
+     "z": 0.03,
+     "a": 0.03,
+     "b": 0.003
+    },
+    {
+     "z": 0.07,
+     "a": 0.034,
+     "b": 0.003,
+     "y": 0.01
+    },
+    {
+     "z": 0.105,
+     "a": 0.02,
+     "b": 0.002,
+     "y": 0.02
+    },
+    {
+     "z": 0.135,
+     "a": 0.003,
+     "b": 0.001,
+     "y": 0.03
+    }
+   ]
+  },
+  "clump": {
+   "kind": "program",
+   "fields": {
+    "ball": {
+     "type": "ellipsoid",
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "radii": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    }
+   },
+   "steps": [
+    {
+     "op": "Distribute",
+     "mode": "volume",
+     "field": "ball",
+     "bounds": [
+      [
+       -0.3,
+       -0.3,
+       -0.3
+      ],
+      [
+       0.3,
+       0.3,
+       0.3
+      ]
+     ],
+     "count": 9,
+     "into": "pts",
+     "layer": "detail",
+     "seed": 5
+    },
+    {
+     "op": "Instance",
+     "points": "pts",
+     "proto": "leaf",
+     "into": "leaves",
+     "scale": 1.0,
+     "scale_jitter": 0.35,
+     "layer": "detail",
+     "orient": "dir",
+     "seed": 6
+    }
+   ]
+  }
+ },
+ "look": {
+  "trunk": [
+   0.44,
+   0.36,
+   0.28
+  ],
+  "limb": [
+   0.42,
+   0.35,
+   0.28
+  ],
+  "twig": [
+   0.42,
+   0.35,
+   0.28
+  ],
+  "root": [
+   0.44,
+   0.36,
+   0.28
+  ],
+  "flare": [
+   0.44,
+   0.36,
+   0.28
+  ],
+  "leaf": [
+   0.47,
+   0.59,
+   0.2
+  ],
+  "leaves": [
+   0.47,
+   0.59,
+   0.2
+  ],
+  "clumps": [
+   0.47,
+   0.59,
+   0.2
+  ],
+  "trunkpath": [
+   0.44,
+   0.36,
+   0.28
+  ],
+  "base": [
+   0.44,
+   0.36,
+   0.28
+  ]
+ },
+ "steps": [
+  {
+   "op": "Seed",
+   "tag": "base",
+   "shape": "seg",
+   "items": [
+    {
+     "a": [
+      0,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      0.22
+     ],
+     "r0": 0.8,
+     "r1": 0.8
+    }
+   ]
+  },
+  {
+   "op": "Branch",
+   "mode": "turtle",
+   "from": "base",
+   "tag": "trunk",
+   "pieces": 13,
+   "steps": [
+    {
+     "length": 3.3,
+     "bend": 6,
+     "radius": 0.52,
+     "wobble": 0.012
+    }
+   ]
+  },
+  {
+   "op": "Sweep",
+   "on": "trunk",
+   "tag": "trunkpath",
+   "min_len": 2,
+   "sides": 10
+  },
+  {
+   "op": "Distribute",
+   "mode": "along",
+   "on": "trunkpath",
+   "count": 7,
+   "t_range": [
+    0.6,
+    1.0
+   ],
+   "jitter": 0.0,
+   "into": "sockets",
+   "layer": "skeleton",
+   "dir_expr": [
+    "=cos(0.6+2.4*k)*(1-0.45*k/6)",
+    "=sin(0.6+2.4*k)*(1-0.45*k/6)",
+    "=(0.45*k/6)+where(k<3,0.70,0.45)"
+   ]
+  },
+  {
+   "op": "Branch",
+   "mode": "turtle",
+   "from_points": "sockets",
+   "tag": "limb",
+   "pieces": 9,
+   "radius": "=0.40-0.08*maximum(0,1-k/3)",
+   "scale": "=1-0.20*maximum(0,1-k/3)",
+   "steps": [
+    {
+     "length": 1.1,
+     "bend": -20,
+     "bend_dir": 0,
+     "radius": 0.24,
+     "wobble": 0.06
+    },
+    {
+     "length": 0.9,
+     "bend": 24,
+     "bend_dir": 35,
+     "radius": 0.18,
+     "wobble": 0.06
+    },
+    {
+     "length": 0.8,
+     "bend": -9,
+     "bend_dir": 70,
+     "radius": 0.06,
+     "wobble": 0.06
+    }
+   ]
+  },
+  {
+   "op": "Branch",
+   "mode": "recursive",
+   "from": {
+    "tag": "limb",
+    "tips": true,
+    "where": "=k<3"
+   },
+   "tag": "twig",
+   "radius": 0.24,
+   "generations": 16,
+   "forks": 2,
+   "laterals": 1,
+   "fork_angle": 46,
+   "lateral_angle": 60,
+   "length": 2.0,
+   "length_share": 0.76,
+   "share": 0.7,
+   "min_radius": 0.006599999999999999,
+   "pieces": 4,
+   "curvature": 0.16,
+   "gravity": 0.04,
+   "seek": "light_dir",
+   "seek_weight": 0.12,
+   "contain": "crown_grow",
+   "max_members": 5000,
+   "seed": 11
+  },
+  {
+   "op": "Branch",
+   "mode": "recursive",
+   "from": {
+    "tag": "limb",
+    "tips": true,
+    "where": "=(k>=3)&(k<7)"
+   },
+   "tag": "twig",
+   "radius": 0.24,
+   "generations": 16,
+   "forks": 2,
+   "laterals": 1,
+   "fork_angle": 46,
+   "lateral_angle": 60,
+   "length": 2.6,
+   "length_share": 0.76,
+   "share": 0.7,
+   "min_radius": 0.0042,
+   "pieces": 4,
+   "curvature": 0.16,
+   "gravity": 0.04,
+   "seek": "light_dir",
+   "seek_weight": 0.12,
+   "contain": "crown_grow",
+   "max_members": 12000,
+   "seed": 12
+  },
+  {
+   "op": "Constraint",
+   "kind": "prune_tips",
+   "on": "twig",
+   "field": "crown",
+   "max_radius": 0.09
+  },
+  {
+   "op": "Constraint",
+   "kind": "connected",
+   "on": "twig"
+  },
+  {
+   "op": "Measure",
+   "on": [
+    "twig",
+    "limb",
+    "trunk"
+   ],
+   "pipe": true
+  },
+  {
+   "op": "Distribute",
+   "mode": "along",
+   "on": {
+    "tag": "twig",
+    "where": "=strahler<=1"
+   },
+   "density": "=1.0*(1+0.8*field('crown'))",
+   "into": "clump_pts",
+   "layer": "detail",
+   "dir": "radial",
+   "lean": 50,
+   "spread": 0.4,
+   "seed": 21
+  },
+  {
+   "op": "Constraint",
+   "kind": "spacing",
+   "points": "clump_pts",
+   "r": 0.35,
+   "warn_move": 0.4
+  },
+  {
+   "op": "Constraint",
+   "kind": "inside_field",
+   "points": "clump_pts",
+   "field": "crown",
+   "margin": 0.0,
+   "apply": false,
+   "warn_move": 0.05
+  },
+  {
+   "op": "Instance",
+   "points": "clump_pts",
+   "proto": "clump",
+   "into": "clumps",
+   "scale": 1.0,
+   "scale_jitter": 0.3,
+   "layer": "detail",
+   "orient": "dir",
+   "spin": 0
+  }
+ ],
+ "realize": [
+  {
+   "tags": [
+    "trunkpath",
+    "limb"
+   ],
+   "adapter": "fuse",
+   "k": 0.25,
+   "h": 0.12,
+   "ds": 0.12
+  }
+ ]
+}

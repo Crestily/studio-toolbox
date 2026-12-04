@@ -94,10 +94,14 @@ def realize(g, mode='full', rules=None, _cache=None, tags=None):
                 V, F = core41.fuse(fl, k=rl.get('k', 0.05), h=rl.get('h', 0.04)); items.append(dict(kind='tris', V=V, F=_tri(F), tag=sel[0].tag))
         elif ad == 'rounded':
             for n in sel:
-                V, F = layout1.box(1, 1, 1, center=False); V2, F2 = surf1.catmull_clark(V, F, levels=rl.get('levels', 2))
+                V, F = layout1.box(1, 1, 1, center=False); cr = {}
+                for f in F:
+                    for i in range(len(f)): cr[tuple(sorted((int(f[i]), int(f[(i + 1) % len(f)]))))] = rl.get('sharp', 1.0)   # semi-sharp box edges = rounded box, not a blob
+                V2, F2 = surf1.catmull_clark(V, F, creases=cr, levels=rl.get('levels', 3))
                 items.append(dict(kind='tris', V=layout1.apply(_mat(n), V2), F=_tri(F2), tag=n.tag))
         elif ad == 'subtract':       # boxes minus cutter boxes (tags in rl['cutters']) with bool1; returns closed, checked meshes
             cut = [x for x in live if x.tag in rl['cutters']]
+            if rl.get('hide_cutters', True): ruled.update(x.id for x in cut)     # cutters are not drawn as solids
             for n in sel:
                 M = bool1.box(n.centre, [np.linalg.norm(n.U), np.linalg.norm(n.V), np.linalg.norm(n.W)])
                 cs = [bool1.box(x.centre, [np.linalg.norm(x.U), np.linalg.norm(x.V), np.linalg.norm(x.W)]) for x in cut if np.linalg.norm(x.centre - n.centre) < np.linalg.norm(n.U + n.V + n.W)]

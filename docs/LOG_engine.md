@@ -34,3 +34,14 @@ Constraint with `points: <set>` and kind `spacing` (constrain1.min_distance) or 
 entries are copied into graph.reports unchanged (name, ok, worst, failed point indices) plus point and host element ids that moved more than warn_move.
 `apply:false` = check only. tree_v2: spacing r=0.35 -> 860 of 1174 clump points moved (max 0.38), ok. inside_field(crown) check-only: ok=False, 218 points
 outside the crown (worst 0.007 outside), listed. prune_tips reports now carry the removed ids.
+
+## Capability 5 (13:05 PST): root flares, fuse adapter exercised (tree_v3)
+Images: tree_v3_full_three4.png, tree_v2_fuse_full_three4.png. tree_v3 = tree_v2 + flared base seg (r 0.95->0.58) + 7 roots (Distribute along base, Branch turtle,
+direction and length by expressions of k) + realize rule `fuse` on base/root/trunkpath. core41.fuse with k=0.3 melts roots into trunk (3.7 s full realise).
+tree_v2_fuse: fuse on trunk + 7 limbs, junctions smooth. Weak: roots read as a starfish (7 near-equal arms, too straight, tips rise); not tuned, per instructions.
+Trunk taper is still the linear Branch radius; no non-linear taper yet.
+
+## Capability 6 (13:05 PST): rounded + subtract adapters exercised, rounded was wrong and is fixed
+rounded_test_full_three4.png: first version (plain Catmull-Clark of a cube) produced ellipsoids/eggs, not rounded boxes. Fixed: all box edges creased (sharp=2, levels=3) -> rounded boxes.
+subtract_test_full_three4.png: slab minus 16 opening boxes made by Repeat + Split in the graph; bool1.check = closed, manifold, 0 boundary/nonmanifold/flipped edges, 758 tris.
+Cutter elements are hidden from the default draw (hide_cutters). Building with both rules: engine/programs/building_v1_adapters.json (9 masses cut by the 2 bridge boxes, all checks closed+manifold).
