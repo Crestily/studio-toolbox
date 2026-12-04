@@ -114,7 +114,7 @@ def _unit(v, eps=1e-9):
 # ------------------------------------------------------------------------------------------ 2 growth
 def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, straight=0.35,
          tropism=(0.0, 0.0, 1.0), tropism_w=0.0, direction_field=None, direction_w=0.0,
-         floor=None, max_nodes=400000, branch_min=0.0, seed_rng=0):
+         floor=None, max_nodes=400000, branch_min=0.0, seed_rng=0, max_turn=None):
     """One colonisation run.
 
     seeds: list of (position, direction). Each seed starts a growing node; its parent is -1 in the returned
@@ -170,6 +170,23 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
             if direction_field is not None:
                 df = np.asarray(direction_field(P[i][None]), float).reshape(3)
                 d0 = _unit(d0 + direction_w * _unit(df))
+            if max_turn is not None:
+                # a direction constraint in the integrator itself, not in any one stage: the heading may turn by
+                # at most max_turn degrees per step. Both hierarchies inherit it, so a wandering crown and a
+                # wandering root either both straighten or the constraint is in the wrong place.
+                prev = dirs[i]
+                ca = float(np.clip(np.dot(prev, d0), -1.0, 1.0))
+                perp = d0 - prev * ca
+                np_ = float(np.linalg.norm(perp))
+                # max_turn is degrees per metre, so the constraint is a curvature bound rather than a per-step
+                # count: two runs with different steps must feel the same limit.
+                lim = np.radians(float(max_turn) * float(step))
+                if ca < np.cos(lim):
+                    if np_ > 1e-9:
+                        u = perp / np_
+                        d0 = _unit(prev * np.cos(lim) + u * np.sin(lim))
+                    else:
+                        d0 = prev
             p = P[i] + step * d0
             if floor is not None and p[2] < floor:
                 p[2] = floor

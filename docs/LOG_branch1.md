@@ -194,3 +194,19 @@ the pipe value. The pipe conserves area; the taper deliberately does not.
   ROOT HIERARCHY: 7 arms, radius 0.105 -> 0.053 m (taper 0.50), length 4.43 m, path/descent 3.84 med 3.86 max
 Axial taper gives the root arms the 50% taper the pipe could not; the descent is still 3.84 m of path per metre
 of drop, so the roots wander as much as the crown does and the curvature rule is still to be written.
+
+## the curvature constraint, in the shared integrator (measured)
+grow() takes max_turn, in DEGREES PER METRE of heading change (not per step, so runs with different steps feel
+the same limit). Both hierarchies inherit it because both go through grow(). Same tree, three settings:
+
+  max_turn    crown level 1 path/climb    roots path/descent
+  none        3.84 med, 9.53 max          3.84 med, 3.86 max
+  25 deg/m    3.03 med                    3.03 med
+  10 deg/m    2.37 med                    2.62 med
+
+Both move together, so the wander is in the integrator and not in the crown or root stages - which is what the
+two hierarchies sharing 3.84 said before any code was written. The target of 1.05-1.3 is not reached: the
+constraint bounds the turn but the mean attraction direction still pulls the chain sideways, so the next lever is
+the direction preference itself (tropism weight), not a tighter bound. Note also that path/climb is unstable for
+short fine branches (dz near the 0.05 m floor), so levels 3-4 read 3.8-4.4 at every setting and should not be
+read as a trend.

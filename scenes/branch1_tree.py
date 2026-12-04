@@ -31,6 +31,7 @@ from core28 import rig, frame                        # noqa: E402
 H = 11.0                      # silhouette height, the unit the reference is quoted in
 Z_TRUNK_TOP = 5.40            # where the trunk stops being a stem and the crown takes over
 TRUNK_W = 0.145 * H           # widest trunk mass, as a fraction of silhouette height (reference: 0.14)
+MAX_TURN = 10.0               # degrees of heading change per METRE, in the integrator both hierarchies share
 AXIAL_TAPER = 0.55            # radius lost along a branch's own length, independent of its laterals
 R_STEM = 0.355                # stem radius well above the flare; the flare table multiplies it
 class Lobes:                  # crown lobes: a ring round the axis, hashed radius and height
@@ -91,7 +92,7 @@ def build(verbose=True):
     # not grow, and a chain that runs out of points dies where it is.
     def stage(points, seeds, step, influence, kill, iters, straight, trop_w):
         return B.grow(seeds, points, step=step, influence=influence, kill=kill, max_iter=iters,
-                      straight=straight, tropism=(0, 0, 1), tropism_w=trop_w)
+                      straight=straight, tropism=(0, 0, 1), tropism_w=trop_w, max_turn=MAX_TURN)
 
     def trim(run, field, thresh=-0.10):
         """Cut chains that leave the growth volume. A chain that runs out of attractors keeps stepping on the
@@ -219,7 +220,7 @@ def build(verbose=True):
                        np.array([np.cos(a) * 0.72, np.sin(a) * 0.72, -0.70])))
         hostR.append(node_at(0.30))
     runR = B.grow(seedsR, pR, step=0.14, influence=0.55, kill=0.22, max_iter=34, straight=0.62,
-                  tropism=(0, 0, -1), tropism_w=0.95, floor=-0.85)
+                  tropism=(0, 0, -1), tropism_w=0.95, floor=-0.85, max_turn=MAX_TURN)
     if verbose:
         print('roots      %7d points -> %6d seeds -> %6d nodes' % (len(pR), len(seedsR), len(runR['P'])))
 
