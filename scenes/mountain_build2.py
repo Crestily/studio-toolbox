@@ -17,13 +17,19 @@ nets = [((0, 0), 3350, 7), ((3400, -600), 2650, 4), ((-3300, 1500), 2500, 4), ((
 off = 0
 for (p, z, n) in nets:
     hd = np.linspace(0, 2 * np.pi, n, endpoint=False) + rng.uniform(0, 1.0)
-    sg = RN.grow(p, z, hd + rng.normal(0, 0.15, n), rng, ds=500, descent_deg=(11, 22), branch_prob=0.10, max_gen=2, z_stop=750, max_len=30)
+    sg = RN.grow(p, z, hd + rng.normal(0, 0.15, n), rng, ds=500, branch_descent=(9, 30), branch_prob=0.10, max_gen=2, z_stop=750, max_len=30)
     sg[:, 7] += off; off = sg[:, 7].max() + 1; segs.append(sg)
 segs = np.concatenate(segs)
 print('segments', len(segs), 'branches', len(np.unique(segs[:, 7])), '%.0fs' % (time.time() - t0), flush=True)
 Xw, Yw = T.warp(X, Y, 250, 1800, seed=5)
 base = 420 + 330 * T.fbm2(Xw, Yw, 5200, 5, gain=0.5, seed=33, ridged=True) + 90 * T.fbm2(X, Y, 1500, 4, seed=8)
-h, own = RN.rasterize(X, Y, segs, base=0, side_slope=SS, rounding=float(os.environ.get('ROUND', 120)))
+nb = int(segs[:, 7].max()) + 1
+sharp = rng.beta(0.7, 2.2, nb)                      # most ridges blunt, a few knife-edged (values 0..1)
+per = dict(side_slope=SS * (0.65 + 1.0 * sharp), rounding=float(os.environ.get('ROUND', 120)) * (3.2 - 2.6 * sharp) + 0 * sharp,
+           profile_pow=1.0 - 0.18 * sharp + 0.25 * (1 - sharp) * rng.random(nb))
+per['rounding'] = np.maximum(per['rounding'], 3 * cell)
+print('sharp>0.6: %d of %d ridges' % ((sharp > 0.6).sum(), nb), 'rounding m %.0f..%.0f' % (per['rounding'].min(), per['rounding'].max()), flush=True)
+h, own = RN.rasterize(X, Y, segs, base=0, side_slope=SS, rounding=float(os.environ.get('ROUND', 120)), per_branch=per)
 h = np.maximum(h, 0)
 h = np.maximum(base, h + 0.25 * base)
 h = h + 70 * T.fbm2(Xw, Yw, 700, 4, seed=21, ridged=True) * np.clip(h / 1500, 0, 1)   # small breakup, not the form

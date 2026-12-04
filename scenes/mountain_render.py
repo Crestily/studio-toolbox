@@ -78,8 +78,10 @@ V = np.concatenate([V, Ve]); N = np.concatenate([N, N[Pe]]); C = np.concatenate(
 Wd = (XR[1] - XR[0]) / nx * 1e-3
 CAM = dict(pos=tuple(float(v) for v in os.environ.get('CPOS','-1.2,-8.2,1.6').split(',')), target=tuple(float(v) for v in os.environ.get('CTGT','0.2,0.0,1.9').split(',')), fov=float(os.environ.get('FOV', 36)))
 SUN = np.array([float(v) for v in os.environ.get('SUNDIR','-0.85,-0.2,0.42').split(',')]); SUN /= np.linalg.norm(SUN)
-LIGHTS = [dict(dir=tuple(SUN), color=(1.0, 0.95, 0.86), intensity=float(os.environ.get('SUNI', 2.6)), shadow=True),
-          dict(dir=(0.5, 0.4, 0.5), color=(0.55, 0.65, 0.9), intensity=0.15, shadow=False)]
+CW = (1.0, 1.0, 1.0) if os.environ.get('CLAY') else (1.0, 0.95, 0.86)
+CF = (0.8, 0.8, 0.8) if os.environ.get('CLAY') else (0.55, 0.65, 0.9)
+LIGHTS = [dict(dir=tuple(SUN), color=CW, intensity=float(os.environ.get('SUNI', 2.6)), shadow=True),
+          dict(dir=(0.5, 0.4, 0.5), color=CF, intensity=0.15, shadow=False)]
 # drop points outside the view cone to save memory
 pos, fw, rt, up, sc = _cam(W, H, CAM['pos'], CAM['target'], CAM['fov'])
 v = V - pos; zc = v @ fw
@@ -90,7 +92,7 @@ print('points', len(V), flush=True)
 sp = np.full(len(V), Wd * 1.0)
 lin, hit = shade1.render(V, N, C, CAM, W, H, spacing=sp, ss=SS, rough=Rg, lights=LIGHTS, ao=float(os.environ.get('AO',0.8)), ao_radius=0.12,
                          shadow_res=int(os.environ.get('SHRES', 2048)), shadow_soft=2.0, smooth=1.0, bloom=0.0,
-                         return_linear=True, sky=(0.42, 0.55, 0.78), ground=(0.35, 0.33, 0.30))
+                         return_linear=True, sky=(0.5, 0.5, 0.5), ground=(0.3, 0.3, 0.3))
 print('render %.0fs' % (time.time() - t0), flush=True)
 EXPO = float(os.environ.get('EXPO', 1.0))
 img = np.where(hit[..., None], shade1.tonemap(lin, EXPO, 1.0), 0.0)

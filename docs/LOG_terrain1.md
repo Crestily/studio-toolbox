@@ -38,3 +38,10 @@ Ruled out: octaves (h0 clean), splat/sampling, deposit, pit-fill (FP=0 identical
 - Bead pitch in metres was NOT measured (flow-path autocorrelation found no peak). Question closed practically: the floor removes the ladders at both resolutions, so they are a lattice artefact. If a number is wanted: straight transect across a ladder in the image, pixels to metres through the camera.
 - Same rule as the surface kernel's AUTHORING.md: a sharp fold needs width of at least 3x the point spacing.
 - Dots test (connected components, normals) not yet run.
+
+## Clay bug (pass 4)
+CLAY=1 did set albedo to one grey, but shade1.render was given sky=(0.42,0.55,0.78) and ground colours, which tint the ambient term (blue shadows), plus a warm sun and blue fill. That is a sky in the shading of a shape-only render. Now sky/ground are neutral grey and clay lights are white. Measured: saturation of subject pixels 0 (was median 14/255).
+## Per-ridge character
+ridgenet1.rasterize(per_branch=...) and grow(branch_descent=...): each ridge gets its own side slope, crest rounding, flank exponent, descent angle. Hand-tuned in mountain_build2: beta(0.7,2.2) sharpness (4 of 83 sharp), rounding floor 3 cells.
+## Dots tests (no render), n2 field 500x467
+Normal swing vs 3x3 mean >30 deg: 0 cells. So not bad normals on the field. Cells >5 m from 3x3 median: 12456 (2329 >20 m): crests are not spike-free, unresolved. Backface test by camera is not decisive (the far side of the massif is one big component).

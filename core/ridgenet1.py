@@ -11,15 +11,16 @@ import numpy as np
 
 
 def grow(start, z0, headings, rng, ds=350.0, wander=0.30, descent_deg=(7.0, 17.0), step_prob=0.10, step_drop=(60.0, 160.0),
-         branch_prob=0.12, branch_deg=(32.0, 68.0), max_gen=3, z_stop=800.0, max_len=60, knob_prob=0.06, knob_rise=(80.0, 220.0)):
+         branch_prob=0.12, branch_deg=(32.0, 68.0), max_gen=3, z_stop=800.0, max_len=60, knob_prob=0.06, knob_rise=(80.0, 220.0), branch_descent=None, descent_jitter=3.0):
     """Grow a tree of ridge segments from one summit. Returns array (n,8): x0,y0,z0,x1,y1,z1,gen,branch_id.
     descent_deg: along-ridge descent angle range per step; step_prob/step_drop: occasional steep step (a crag shelf) of that many metres;
     knob_prob/knob_rise: the crest rises again (a sub-summit) before continuing down."""
     segs = []; bid = [0]
     def run(p, z, hd, gen, b):
+        mean_ang = rng.uniform(*branch_descent) if branch_descent else None   # each ridge gets its own steepness
         for _ in range(max_len):
             hd = hd + rng.normal(0, wander)
-            ang = np.radians(rng.uniform(*descent_deg))
+            ang = np.radians(rng.uniform(*descent_deg) if mean_ang is None else max(2.0, mean_ang + rng.normal(0, descent_jitter)))
             dz = ds * np.tan(ang)
             if rng.random() < step_prob:
                 dz += rng.uniform(*step_drop)
@@ -39,14 +40,22 @@ def grow(start, z0, headings, rng, ds=350.0, wander=0.30, descent_deg=(7.0, 17.0
     return np.array(segs, float)
 
 
-def rasterize(X, Y, segs, base=0.0, side_slope=0.85, rounding=60.0, profile_pow=1.0, margin_extra=300.0):
+def rasterize(X, Y, segs, base=0.0, side_slope=0.85, rounding=60.0, profile_pow=1.0, margin_extra=300.0, per_branch=None):
     """Height field from segments. Cross-section: z_crest(t) - side_slope * d**profile_pow (d in metres; side_slope is rise/run near
     1 km, the exponent flattens or steepens the flank). Max over segments, with a smooth max of width `rounding` metres so the crest is
-    not a razor finer than the lattice (width >= 3 cells, the rule for sharp folds). Returns the field and the id of the segment that owns each cell."""
+    not a razor finer than the lattice.
+    per_branch: optional dict of arrays indexed by branch id (keys side_slope, rounding, profile_pow) that override the globals per ridge,
+    so crest sharpness and flank width can differ between ridges. Keep rounding >= 3 cells. Not a razor finer than the lattice (width >= 3 cells, the rule for sharp folds). Returns the field and the id of the segment that owns each cell."""
+    SS0, RD0, PP0 = side_slope, rounding, profile_pow
     h = np.full(X.shape, float(base)); own = np.full(X.shape, -1, int)
     x0, x1 = X[0, 0], X[0, -1]; y0, y1 = Y[0, 0], Y[-1, 0]
     cell = (x1 - x0) / (X.shape[1] - 1)
+    pb = per_branch or {}
     for k, (ax, ay, az, bx, by, bz, gen, b) in enumerate(segs):
+        b = int(b)
+        side_slope = float(pb['side_slope'][b]) if 'side_slope' in pb else SS0
+        rounding = float(pb['rounding'][b]) if 'rounding' in pb else RD0
+        profile_pow = float(pb['profile_pow'][b]) if 'profile_pow' in pb else PP0
         zmax = max(az, bz); reach = (zmax - base) / side_slope + margin_extra
         reach = reach ** (1.0 / profile_pow) if profile_pow != 1.0 else reach
         xa, xb = min(ax, bx) - reach, max(ax, bx) + reach; ya, yb = min(ay, by) - reach, max(ay, by) + reach
