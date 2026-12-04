@@ -14,3 +14,12 @@ Check on the sheet: the corner gap between bell top (r 0.50) and abacus corner (
 
 ## p03: concave-sided abacus
 Section options in the order asked: superellipse n<1 = four-pointed star on the axes (rejected); n=4 = rounded convex sides, no corner radius (rejected); caller-supplied 100-point outline via sweep_field shape= works (sag 40 mm, clip 35 mm). That is the general answer; the kernel already took it. Meshing at h 3.5 mm needs ~2 GB (5 mm peaks 1008 MB, 8 mm 382 MB) and was OOM-killed on this box, so p03 ran at 5 and 8 mm. Fold at the volute underside present at 5 and 8 mm (different places), absent at 3.5 in p02: cell dependent, recorded not chased. Crease peak 54.5 (5 mm) vs 111.5 (8 mm): does not survive, not quoted. renders/capital/p03_eedd6edf/REPORT.md.
+
+## TOOLBOX FINDING (separate from the capital's numbers): the section vocabulary has no concave-square or clipped-corner section
+A caller CAN get a concave-sided clipped-corner square: sweep_field shape= takes any closed outline. A caller has to write the 100 points by hand to do it. superellipse n<1 is a 4-pointed star on the axes (diagonal reach 0.361 vs 0.743), n=4 is a squircle with no corner radius. The missing tool is a parameterised section generator (polygon with side sag, corner clip, any n sides), not a kernel change. capital.abacus_outline() is that generator written in the scene file as the stopgap; it should move to core if a second exam needs it.
+
+## NEXT (restart point, from Main 3:26 pm)
+1. Quarter mesh: the capital is four-fold symmetric (8-fold with the diagonal mirror). Mesh one quadrant, join the four along the two symmetry planes, report the seam as its own check (fold count at the seam). Goal: h 3.5 mm at about a quarter of the 2 GB, so a second cell size (5 and 3.5) for the p02/p03 volute-underside fold.
+2. Declared minimum feature size (tells whether 3.5 mm resolves the 24 mm tube end).
+3. Leaves (fiber engine exam).
+Rules kept: no renders until Main says the box is quiet; second cell size before any peak is quoted.
