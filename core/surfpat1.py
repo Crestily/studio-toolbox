@@ -283,6 +283,12 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
     rows = []; P_all, F_all, U_all, V_all, R_all, C_all, SU, SV, TG = [], [], [], [], [], [], [], [], []; CH_all = []; chain_info = []; npt = 0
     vref = _n(np.asarray(v_ref, float)); dropped = []; short = []; sp_err = []; gaps = []
     dense = []                                                                          # dense iso-line vertices per row for the gap measurement
+    n_auto = None
+    if isinstance(n_cols, str):                                                         # n_cols='auto': ask for a TILE SIZE (v_step), get the count from the typical row length
+        assert n_cols == 'auto', "n_cols is None, an int, or 'auto'"
+        Ls = [_arclen(c['points'], c['closed'])[0][-1] for lv_ in levels for c in isolines(V, F, f, lv_)]
+        Ls = np.array([x for x in Ls if x >= 0.9 * float(v_step)]); Lmed = float(np.median(Ls)) if len(Ls) else float(v_step); n_auto = max(int(round(Lmed / float(v_step))), 1)
+        n_cols = None
     for ri, lev in enumerate(levels):
         chains = isolines(V, F, f, lev); rows_here = []
         for ch in chains:
@@ -300,6 +306,7 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
             if n < min_cols and not closed: short.append((ri, float(lev), float(Ltot), n))
             if closed and n < max(min_cols, 3): short.append((ri, float(lev), float(Ltot), n))
             if n_cols is not None: n = int(n_cols)
+            elif n_auto is not None and 0.6 * Lmed <= Ltot <= 1.5 * Lmed: n = n_auto           # one shared count so tiles line up; each row's tile width = its length / n, reported against the request
             off = 0.5 if (stagger and ri % 2) else 0.0
             tq = (np.arange(n) + off) * (tot / n) if closed else (np.arange(n) + 0.5) * (tot / n)
             tq = tq % tot if closed else tq

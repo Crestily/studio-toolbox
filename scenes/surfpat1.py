@@ -52,7 +52,7 @@ cols = [tube(0.5, 4.0, 40, 50, (x, 0)) for x in np.arange(-5.5, 5.6, 2.2)]; Vc, 
 Vk, Fk = sheet(70, 46, 9.0, 6.0, lambda x, y: 0.45 * np.sin(1.1 * x) * np.cos(0.8 * y))
 Vs, Fs = sheet(72, 72, 11.0, 11.0, lambda x, y: 2.6 * np.exp(-(x ** 2 + y ** 2) / 7.0) + 0.25 * np.sin(1.6 * x) * 0.0)
 jobs = [('colonnade: 6 columns + flat entablature', (Vc, Fc), dict(sources='low', u_step=0.45, v_step=0.5, k_gain=0.6, k_cap=2.0, depth=0.05, depth_gain=0.1), dict(az=-25, el=14, fov=24)),
-        ('repeated skin: undulating sheet of touching tiles', (Vk, Fk), dict(sources='low', src_dir=(0, 1, 0), u_step=0.6, v_step=0.7, n_cols=11, tile_subdiv=4, depth=0.0), dict(az=-20, el=38, fov=22)),
+        ('repeated skin: undulating sheet of touching tiles', (Vk, Fk), dict(sources='low', src_dir=(0, 1, 0), u_step=0.6, v_step=0.7, n_cols='auto', tile_subdiv=4, depth=0.0), dict(az=-20, el=38, fov=22)),
         ('ribbed shell: doubly curved bump, ribs follow curvature', (Vs, Fs), dict(sources='boundary', u_step=0.55, v_step=0.45, k_gain=3.0, depth=0.04, depth_gain=0.35), dict(az=-35, el=34, fov=21))]
 Wd = 600; Hh = 600; sheetim = Image.new('RGB', (3 * Wd, Hh + 120), 'white'); d = ImageDraw.Draw(sheetim); results = []
 for kx, (name, (V, F), prm, cam) in enumerate(jobs):
