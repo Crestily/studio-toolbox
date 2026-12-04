@@ -16,7 +16,7 @@ random stream keyed by the seed and its name).
     ], pos=None)
     out.mats  (N,4,4)    out.attrs['colour'] (N,3)    out.attrs['wetness'] (N,)    out.u['scale#0'] (N,) the u behind each channel
 
-Channel spec rules: value = lo + (hi - lo) * clip(rule + noise * (white - 0.5) * 2, 0, 1).  rule default const(0.5); noise default 1.0
+Channel spec rules: value = lo + (hi - lo) * clip(rule + noise * (white - 0.5), 0, 1).  rule default const(0.5); noise default 1.0
 when no rule is given (pure random in range) and 0.0 when a rule is given.
 """
 import zlib
@@ -108,7 +108,7 @@ class _Chan:
     def __init__(self, kind, name, rng, rule, noise, **kw): self.kind, self.name, self.range, self.rule, self.noise, self.kw = kind, name, rng, rule, noise, kw
     def u(self, ctx, tag):
         base = _lift(0.5 if self.rule is None else self.rule)(ctx); nz = (1.0 if self.rule is None else 0.0) if self.noise is None else self.noise
-        return np.clip(base + nz * (ctx.rand(tag) - 0.5) * 2, 0, 1)
+        return np.clip(base + nz * (ctx.rand(tag) - 0.5), 0, 1)
 
 def scale(range=(0.8, 1.2), rule=None, noise=None, axes=(1, 1, 1)):
     """Scale factor lerped over range. axes (sx, sy, sz) of 0/1 choose which local axes scale (flatten = axes (0,0,1))."""
@@ -127,8 +127,44 @@ def value(name, range=(0.0, 1.0), rule=None, noise=None):
     return _Chan('value', name, range, rule, noise)
 
 
+def variant(K, rule=None, noise=None, weights=None, name='variant'):
+    """Choose one of K base shapes per instance with the same rule machinery: u in [0,1] is cut into K bins (equal, or sized by
+    `weights`), so a gradient rule gives zones (shape by height or crown position), white noise gives a random mix, and a mix of
+    both gives zones with scatter. Index lands in out.attrs[name] (int, 0..K-1). The report says what the rule really produced."""
+    w = np.ones(K) / K if weights is None else np.asarray(weights, float) / np.sum(weights)
+    return _Chan('variant', name, (0, K), rule, noise, K=K, weights=w)
+
+
 class Varied:
-    def __init__(self, mats, attrs, u): self.mats, self.attrs, self.u = mats, attrs, u
+    def __init__(self, mats, attrs, u, dist=None, flipped=0, max_tilt_deg=0.0): self.mats, self.attrs, self.u, self.dist, self.flipped, self.max_tilt_deg = mats, attrs, u, dist or {}, flipped, max_tilt_deg
+    def report(self, tol=0.15, flat_std=0.02):
+        """Honest summary: per-variant counts vs expected share (flag any off by more than tol), channels whose u is nearly constant
+        (the rule collapsed), and frame health (flipped = local z turned past 90 deg from where it started)."""
+        rep = []
+        for nm, (cnt, exp) in self.dist.items():
+            n = cnt.sum(); frac = cnt / max(n, 1); dev = np.abs(frac - exp); ok = bool((dev <= tol).all())
+            msg = '%s: %s of %d (expected %s)%s' % (nm, ', '.join('%d: %d (%.0f%%)' % (k, c, 100 * f) for k, (c, f) in enumerate(zip(cnt, frac))), n, ', '.join('%.0f%%' % (100 * e) for e in exp),
+                  '' if ok else '  FAIL variant %d takes %.0f%% against %.0f%% expected' % (int(dev.argmax()), 100 * frac[dev.argmax()], 100 * exp[dev.argmax()]))
+            rep.append(dict(name=nm, ok=ok, worst=float(dev.max()), counts=cnt.tolist(), message=msg))
+        for tag, u in self.u.items():
+            sd = float(np.std(u)); ok = sd >= flat_std or tag.split('#')[0] in ('variant',) and False
+            if sd < flat_std: rep.append(dict(name=tag, ok=False, worst=sd, message='%s: u is nearly constant (std %.3f, mean %.2f): the rule does not vary over these instances' % (tag, sd, float(np.mean(u)))))
+        rep.append(dict(name='frames', ok=self.flipped == 0, worst=self.max_tilt_deg, message='frames: %d flipped past 90 deg, max tilt from start %.0f deg' % (self.flipped, self.max_tilt_deg)))
+        return rep
+    def ok(self, **kw): return all(r['ok'] for r in self.report(**kw))
+    def message(self, **kw): return '; '.join(('OK ' if r['ok'] else 'FAIL ') + r['message'] for r in self.report(**kw))
+    def bake(self, bases, shared_colour=None):
+        """Merge instances choosing base mesh bases[attrs['variant']] per instance (bases: list of (V,F) triangles or quads).
+        Returns V, F, per-vertex colour (from attrs['colour'] times shared_colour if given)."""
+        Vs, Fs, Cs, o = [], [], [], 0; var = self.attrs.get('variant', np.zeros(len(self.mats), int)).astype(int)
+        for k, (bv, bf) in enumerate(bases):
+            idx = np.where(var == k)[0]
+            if len(idx) == 0: continue
+            bv = np.asarray(bv, float); bf = np.asarray(bf); bf = bf if bf.shape[1] == 3 else np.concatenate([bf[:, [0, 1, 2]], bf[:, [0, 2, 3]]], 0)
+            M = self.mats[idx]; W = np.einsum('kij,nj->kni', M[:, :3, :3], bv) + M[:, None, :3, 3]
+            Vs.append(W.reshape(-1, 3)); Fs.append((bf[None] + (np.arange(len(idx)) * len(bv))[:, None, None] + o).reshape(-1, 3)); o += len(idx) * len(bv)
+            Cs.append(np.repeat(self.attrs['colour'][idx], len(bv), axis=0))
+        return np.concatenate(Vs), np.concatenate(Fs), np.concatenate(Cs)
     def instances(self, inst):
         """Rebuild an Instances-like object (anything with .V .F and a constructor (mesh, mats)) with the varied matrices."""
         return inst.__class__((inst.V, inst.F), self.mats)
@@ -142,13 +178,15 @@ def _rot(axis, ang):
     return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
 
 
-def vary(M, seed=0, channels=(), pos=None, ctx=None):
+def vary(M, seed=0, channels=(), pos=None, ctx=None, tilt_limit=None):
     """Apply channels in order to placements M (N,4,4) -> Varied. Scale is tracked separately from the rigid frame, so rotate and offset
-    always act on clean local axes whatever the scale. `pos` overrides the positions rules see (default: placement origins)."""
+    always act on clean local axes whatever the scale. `pos` overrides the positions rules see (default: placement origins).
+    tilt_limit (degrees): after all channels, any instance whose local z has turned more than this from its starting z is rotated
+    back to the limit (about the axis between them). Keeps leaves on the right side of their surface however the rules stack."""
     c = ctx or Ctx(M, seed, pos); M = c.M.copy(); N = c.n
     sc = np.linalg.norm(M[:, :3, :3], axis=1)                               # (N,3) column lengths
     Rg = M[:, :3, :3] / np.maximum(sc[:, None, :], 1e-12); P = M[:, :3, 3].copy()
-    attrs = {}; us = {}; cnt = {}
+    attrs = {}; us = {}; cnt = {}; dist = {}; z0 = Rg[:, :, 2].copy()
     for ch in channels:
         k = cnt.get(ch.name, 0); cnt[ch.name] = k + 1; tag = '%s#%d' % (ch.name, k); u = ch.u(c, tag); us[tag] = u
         if ch.kind == 'scale': f = ch.range[0] + (ch.range[1] - ch.range[0]) * u; sc = sc * np.where(ch.kw['axes'][None] > 0, f[:, None], 1.0)
@@ -163,8 +201,19 @@ def vary(M, seed=0, channels=(), pos=None, ctx=None):
             else: P += (dr / np.linalg.norm(dr))[None] * d[:, None]
         elif ch.kind == 'colour':
             col = ch.range[0][None] + (ch.range[1] - ch.range[0])[None] * u[:, None]; attrs['colour'] = col if 'colour' not in attrs else attrs['colour'] * col
+        elif ch.kind == 'variant':
+            cum = np.cumsum(ch.kw['weights']); k = np.minimum(np.searchsorted(cum, np.minimum(u, 1 - 1e-12), side='right'), ch.kw['K'] - 1); attrs[ch.name] = k
+            dist[ch.name] = (np.bincount(k, minlength=ch.kw['K']), ch.kw['weights'])
         elif ch.kind == 'value':
             v = ch.range[0] + (ch.range[1] - ch.range[0]) * u; attrs[ch.name] = v
+    zc = Rg[:, :, 2]; cosang = np.clip((zc * z0).sum(1), -1, 1); tilt = np.degrees(np.arccos(cosang))
+    if tilt_limit is not None:
+        for i in np.where(tilt > tilt_limit)[0]:
+            ax = np.cross(zc[i], z0[i]); sa = np.linalg.norm(ax)
+            if sa < 1e-9: ax = np.cross(zc[i], (1, 0, 0) if abs(zc[i][0]) < 0.9 else (0, 1, 0)); sa = np.linalg.norm(ax)
+            Rg[i] = _rot(ax / sa, np.radians(tilt[i] - tilt_limit)) @ Rg[i]
+        zc = Rg[:, :, 2]; tilt = np.degrees(np.arccos(np.clip((zc * z0).sum(1), -1, 1)))
+    flipped = int((tilt > 90).sum()); mt = float(tilt.max()) if N else 0.0
     out = np.tile(np.eye(4), (N, 1, 1)); out[:, :3, :3] = Rg * sc[:, None, :]; out[:, :3, 3] = P
     if 'colour' not in attrs: attrs['colour'] = np.ones((N, 3))
-    return Varied(out, attrs, us)
+    return Varied(out, attrs, us, dist, flipped, mt)

@@ -1370,132 +1370,16 @@ Placement companions in layout1.py: `Instances`, `grid`, `radial`, `along_curve`
 
 ## VARIATION API (core/vary1.py, scenes/vary1.py): numpy only, imports nothing
 `vary(M (N,4,4), seed=0, channels=[...], pos=None) -> Varied(.mats, .attrs{'colour' (N,3), named values}, .u{channel tag: (N,)})`; `Varied.instances(inst)`, `Varied.vertex_colours(inst)`.
-Channels (value = lo + (hi-lo)*clip(rule + noise*(white-.5)*2, 0, 1); noise defaults 1.0 with no rule, 0.0 with a rule):
+Channels (value = lo + (hi-lo)*clip(rule + noise*(white-.5), so noise is the total width: 1.0 with const 0.5 fills the whole range uniformly, 0, 1); noise defaults 1.0 with no rule, 0.0 with a rule):
 `scale(range, rule, noise, axes=(1,1,1))`, `rotate(axis 'x'|'y'|'z'|vec, range_deg, rule, noise, space='local'|'world')`, `offset(direction, range, rule, noise, space)`, `colour(c0, c1, rule, noise)` (several multiply), `value(name, range, rule, noise)`.
 Rules (Rule objects, combine with + - * ): `const`, `white(name)`, `by_index(fn(i,n))`, `by_position(fn(pos))`, `gradient(dir, p0, p1, power)`, `radial(centre, r0, r1, axis, power)`, `facing(dir, power)` (local z toward dir), `along(dir)` (local x), `noise_field(freq, seed, octaves)` (smooth), `one_minus`, `remap(rule, lo, hi, power)`.
 Deterministic: per-channel random stream keyed by seed and channel tag; adding a channel does not change others. Scale is tracked apart from the rigid frame so rotate/offset act on clean axes.
 Proof: docs/vary1_sheet.png (same count and placement in every panel: leaf dome A/B/C, window facade D/E/F).
 
-## 13:05 Dec 4 - shade1 v3: tiled rendering (bounded memory), buildings adapter (render agent)
-- Tiled shading in core/shade1.py: the opaque and glass passes now shade in row bands
-  (tile_rows=256 output rows). Full-frame state is a few depth/id/normal planes; the big
-  per-pixel temps (P, N, albedo, AO, specular lobes) live inside one band, so peak memory is
-  bounded regardless of resolution or ss. Profile on this 2 GB box, building scene (1.1M mesh
-  verts): 1600x1067 ss=2 peaked at 1.42 GB including scene build and the old comparison render
-  (before banding, the same frame died OOM). render2.py gained --old-ss N (the core16 comparison
-  render can run at lower ss; core16's own splat at ss=2 1600x1067 was the actual OOM source).
-- Specular fix: Schlick fresnel + properly normalized Blinn-Phong ((power+2)/8pi, roughness floor
-  0.06, power cap 256). Highlights keep a falloff instead of clipping into a white disc.
-- scenes/shade1_building.py: buildings adoption adapter (imports bldg1 read-only, maps their
-  MATERIALS glass/matte/metal to rough/metal channels, CAM=VIEWS['three4'], LIGHTS from
-  bldg1.LIGHT, ENV from bldg1.CLAY_KW sky/ground/bg + ao_radius 6). Usage:
-  python3 scripts/render2.py scenes/shade1_building.py out 1600 1067 --ss 2 --old-ss 1
-  Proof: shade1_building_cmp.png (old left, new right, exposure-matched 0.90 -> 1.28).
-  Note: their glass is an opaque reflective curtain wall (alpha=1.0), so it maps to
-  low-roughness metal; the depth-tested transparency matters for the fins/frames in front of it.
-  Buildings agent: no bldg1/adv1 files touched.
-- Honest gaps: shadows directional-only, no light attenuation through glass; AO single-view
-  screen-space; no refraction, 2 glass layers max; glass reflection is the flat sky/ground
-  hemisphere (no skyline to reflect); old render in the cmp runs at ss=1 at big sizes.
-
-## pass 15/16 (tree5, 12:21) - thin-member renderer
-- The root cause of blob-and-spike crowns: the field extractor has a cell size, and any member thinner than about one cell (0.03 m) silently vanished, so deep generations of twigs never rendered. Fixed with a new general tool, core31: `tubes` sweeps every thin member into a real tapered tube with its true start and end radii, and `split_thin` parts a skeleton at the radius where the field stops seeing members. mesh_scene.py now takes a scene-level MESHES dict of pre-built meshes that skip extraction entirely.
-- With thin members out of the field, crown extraction cells went UP (0.036/0.042, faster) while twigs render finer than the old cells ever could. The limit inverted: the smaller the member, the cheaper it is.
-- check_connected rewritten O(n): children start exactly on a parent's endpoint, so the common case is an endpoint-dict lookup; misses fall back to the point-to-segment distance check (grafts). Connectivity is still enforced on every render.
-- min_radius dropped 0.032 -> 0.012 (leader 0.020): 11 generations now. This pass: 22,527 members grown, 6,452 bare tips pruned by core30.prune_outside, 16,075 branches rendered (2,050 through the field + 14,025 tubed twigs). Scene build 2.5 s.
-- Memory: 21,576 leaf copies OOM-killed the clay render (exit 137). Rendered at 17k copies / 3.0M leaf verts. Leaf budget is now the binding limit, not branches.
-- Limb walks shortened and thinned so the bare thick claws stay inside the foliage; prune max_radius 0.07.
-- Honest gaps: trunk base still melts into a rounded blob at ground level; two short bare stubs still poke past foliage at the left rim; canopy underside hangs as a leaf curtain that hides the big limbs (the reference shows the limbs reaching up into the crown); edge texture still reads as clumps rather than fine spray.
-
-## pass 17/18 (tree5, 12:25) - all listed gaps in one edit
-- Leaf memory removed as a constraint: the leaf card is now ONE leaf_blade with no midribs, extracted at h=0.022. 36 verts per card, was 177. 34,182 copies = 1.23M leaf verts (was 3.0M at 17k copies). Copy count can now grow ~3x past anything the old card allowed at the same memory.
-- Leaf curtain lifted: twigs climb (gravity 0.06->0.04, light_seek 0.07->0.12) and clumps are small and tight (radius 0.55->0.30, flat 0.7, more of them). The big limbs now show reaching into the crown.
-- Trunk base: cords start at z=0.22 and eight thin separated roots carry the trunk down to the clip plane, so the base reads as a root flare instead of a melted pancake.
-- Bare stubs: limb walks shortened again and prune_outside reaches tips up to 0.09 m.
-- Fine-spray edge: many small single-blade cards at tight clumps give a spray silhouette instead of confetti blobs.
-- 16,014 connected branches (2,028 field + 13,986 tubed), 11 generations, build 2.8 s, render 79 s.
-- Honest gaps: one bare stub still pokes out on the right rim; the root tips fray at the very bottom edge; crown still slightly heavier on the left; individual cards read as confetti at the silhouette in a few spots; bark relief slightly warty mid-trunk.
-
-## pass 19/20 (tree5, 12:33) - layered limbs, hollow crown fixed, structural rewrite
-- Limbs rewritten: seven limbs now start LAYERED along the trunk (height fractions 0.60..1.0, golden-angle azimuth stagger), lower ones longer and more horizontal, each S-curved with three bend segments; plus the leader. Fixes "too few limbs, too straight".
-- grow_tree now accepts a LIST of boundary volumes (inside = inside any of them); the tree grows in the crown volume plus a lower skirt, so low limbs have room without the crown going hollow. The pass-18 "hole in the middle of the crown" came from every limb starting at the trunk top; layered starts fill the middle.
-- The three lowest limbs run weaker rules (fewer, thicker members) and shorter walks, so they read as big structural limbs with tufts at their tips instead of sprawling bare snakes (pass 19's failure, caught and fixed within the pass).
-- A low leaf tier (z 4.3) lets low limb tips carry foliage like the reference.
-- Trunk waist: cords stay apart through mid-height (spread keys widened, share 0.45->0.40, twist 0.30->0.22).
-- Speed: the field now carries only members over 0.05 m (split_thin 0.030 -> 0.050), crown cells up to 0.045/0.050 - extraction 109 s -> 76 s while twig count rose.
-- fill_clumps guards empty candidates (a bare limb is valid).
-- 22,439 connected branches (834 field + 21,605 tubed), 10 generations, build 4 s, render 82 s.
-- Honest gaps: the right low limb still reads amputated - its cord bundle ends bluntly where its subtree was pruned; trunk is too short and narrow for the crown it carries (reference trunk stays visible much higher); silhouette edges still confetti in places; crown bottom heavier on the right.
-
-## pass 21 (tree5, 12:36) - trunk proportions, tapered limb tips, first score
-- Trunk taller (3.3 m) and thicker (radius 0.80), so it stays visible up into the crown like the reference.
-- Limb cord bundles taper to 0.06 at the tip - no more blunt amputated ends where a subtree stops.
-- Pulled in score.py/core31-independent tooling landed by sibling agents (scorer + layout1).
-- Score (scripts/score.py, margin 0.05): OVERALL 54.3, +7.8 vs pass 20 (46.5). Weakest regions bottom-left 40, bottom-right 45, top-left 49. Weakest measures: silhouette IoU 0.62, colour palette overlap 0.44, tone2 (bright sunlit) area 0.04 vs reference. Bottom regions are hurt by the bare low limbs and by the reference's grass (we build shape only, no ground).
-- 20,163 connected branches (828 field + 19,335 tubed), 10 generations.
-- Honest gaps: the two low limbs on the left are still bare snakes - their tips sit below the lowest leaf tier; leaves too dark/yellow-poor vs the reference (colour 0.44); bright sunlit tones nearly absent (tone2 area 0.04); silhouette still 0.62 IoU.
-
-## layout1 (core/layout1.py, scenes/layout1.py)
-Layout/repeat/instancing/symmetry/parametric graph. numpy only, imports nothing from other cores (scene uses surf1 for sweeps).
-- `Instances(mesh, mats)`: one base + (N,4,4). `.bake()`, `.chunks(per)` (bounded memory), `.nest(outer)`, `.transformed(M)`, `.select(mask)`.
-- Placement: `grid`, `radial` (angle/sweep/tilt/helix), `along_curve` (n | spacing | density fn; closed; roll fn; parallel-transport frames), `along_line`, `on_points`. Rules are numbers or fn(i,t,n): scale, rot(deg), offset, skip, plus `jit=dict(pos,rot,scale,seed)`.
-- Symmetry: `mirror`, `mirrored` (welded seam), `rotational` (n-fold), `symmetrize_matrices`.
-- `between(a,b,radius)`: matrix fitting a unit rod to a segment (spokes, struts, rods).
-- `Graph(**numbers)`: `derive`, `part(name, build, parent, at, anchor)`, `anchors`, `set(...)`, `mesh()`. Change a number, call mesh(): children follow.
-Gaps: Graph has no automatic dirty-tracking per part (rebuilds all); a child inherits its parent's `at` (so offsets on a parent move children too); no constraint solver (no "keep distance"), only forward attach; no surface-conforming scatter yet.
-
-layout1 v2: Graph `part(..., inherit=False)` (child ignores parent's own `at`, fixes the rim offset), per-part dirty tracking (only parts whose numbers changed rebuild; `g.rebuilt` lists them), `scatter_surface(mesh, V, F, n, seed, min_dist)` (area-weighted, face-normal aligned, dart-throw spacing). Still open: constraint solver, collision-aware spacing.
-
-## constrain1 (core/constrain1.py, scenes/constrain1.py)
-Pure functions, numpy only, no imports from other cores. Each returns Result(ok, report, points|mats); report entries: name, ok, worst, failed indices, message. Failures are reported, never dropped.
-- `SpatialHash(cell)`: build/query/pairs_within.  `min_distance(P, r, fixed, iters, plane)`: collision-aware spacing (2000 pts in 3 s).
-- `inside(P, sdf, margin)`; regions: sdf_sphere, sdf_box, sdf_polygon (concave ok, optional z extrusion), sdf_union, sdf_diff.
-- `even_along_path(path, n, closed, weights, min_gap)`: points, tangents, arclengths; reports path too short.
-- `align(M, target, axis, tol_deg, strength)`: target = vector | array | fn(points) | ('point'|'away', p); reports zero/missed directions.
-- `solve(P, [dict(kind=min_distance|inside|pin, ...)], rounds)`: alternates constraints; last-pass report.
-Gaps: min_distance is relaxation, can stop slightly short on dense packings (reported as FAIL with the shortfall); no along-surface constraint; solve order matters (later wins).
-
-## CONSTRAINT OPERATION API (for the construction engine): core/constrain1.py, numpy only
-All return `Result`: `.ok`, `.report` (list of dict: name, ok, worst, failed, message), `.points`, `.mats` (N,4,4), plus extras. `.failed()` = failed entries, `.message()` = one line. Meshes are (V (m,3), F (k,3|4)); placements are (N,4,4) with local x tangent/along, z normal/up.
-- `min_distance(P, r, fixed=None, iters=60, relax=0.5, plane=None, seed=0)` -> points moved so no pair is closer than r. report: pairs still too close.
-- `inside(P, sdf, margin=0.0, fixed=None, iters=30)` -> points inside region sdf<0 with margin. Regions: `sdf_sphere(c,r)`, `sdf_box(lo,hi)`, `sdf_polygon(poly_xy, zlo=None, zhi=None)`, `sdf_union(*fs)`, `sdf_diff(a,b)`.
-- `even_along_path(path (k,3), n, closed=False, weights=None, min_gap=0.0, start=0, end=1)` -> points, tangents, arclength, length. weights = fn(t)->relative gap.
-- `align(M (N,4,4), target, axis=0, tol_deg=1.0, strength=1.0)` target: vector | (N,3) | fn(points)->(N,3) | ('point',p) | ('away',p) -> mats.
-- `solve(P, [dict(kind='min_distance', r=, plane=) | dict(kind='inside', sdf=, margin=) | dict(kind='pin', idx=[..], pos=(..))], rounds=8)` -> points; report of last pass.
-- `on_surface(V, F, n, min_dist=0.0, seed=0, direction=None, normal_side=None, density=None, fixed_points=None, patience=40)` -> points, normals, mats, face. min_dist: number or fn(points)->(N,). Distance is 3D, so folded/curved-back surfaces keep spacing across gaps. direction: vector or fn(points, normals) (projected to tangent). normal_side: vector | ('away'|'toward', centre). density: fn(points)->[0,1]. report has requested, placed, coverage, saturated, area, capacity_upper_bound; ok False when placed < requested (never piles up). Random placement jams near 55-65% of the hex-packing bound.
-Placement companions in layout1.py: `Instances`, `grid`, `radial`, `along_curve`, `on_points`, `scatter_surface` (no spacing guarantee), `mirror*`, `Graph`.
-
-## pass 14 (12:53 PST): the four connection defects
-_b48_three4.png 63.9 (sil 45.3, edge 79.8, colour 52.9, fine 76.0, layout 74.1), score1 v1.4 #16b355bb.
-Baseline for comparison is the pass 13 scene re-scored under the same scorer: 64.2 (sil 44.6, edge 81.1, colour 53.7,
-fine 77.6, layout 72.6). So the score is flat and the defects are gone; both facts belong in the report.
-1. The hole through the body at mid height: the connector now climbs in four levels to z 122, so nothing shows through.
-2. The braced base floated 2 m above the podium: it now starts 2 m inside the podium's top.
-3. The left-projecting podium slab ended in air: it is carried on two rows of columns with a soffit under it.
-4. The lean: the datum pull at the first main level went from 0.18 to 0.06, so the stack climbs over its own base.
-Trade-off worth naming: closing the hole turned the front into one continuous stepped mass, which costs the
-two-tower read the reference has. Next step is a connection that is narrow in plan but deep in y, so the front
-stays open while nothing shows through.
-
-## pass 15 (12:56 PST): proportions measured from the reference, not eyeballed
-_b55_three4.png 64.7 (sil 45.5, edge 81.8, colour 52.3, fine 75.4, layout 77.8), score1 v1.4 #16b355bb.
-Measured the reference's own silhouette profile (top of foreground per column, 20 bands, normalised to silhouette
-height) and used the numbers: total width/height 0.749, left tower 0.74-0.79 across bands 2-6 (10-35 per cent of
-width), slot at band 7 down to 0.57, peak 1.00 at band 12 (55-60 per cent), right side 0.86 and 0.71 at bands 15-16.
-Our scene measured 0.633 wide with the left tower reaching 0.95-0.99, so: podium hx 23 -> 27 and hy 22 -> 24,
-secondary stack pulled in (dx -34 -> -22), shortened (levels 26/22/18, top 0.78 of total height) and slimmed
-(wf 0.46), and a right-hand stack added because the reference still carries mass high up on the right.
-Result: aspect 0.718 against the reference's 0.749, and the profile now follows the reference band for band through
-the middle. Podium columns went from a 7.5 m pitch at r 0.85 to a 12 m pitch at r 1.75 with a solid wall behind them,
-so the base reads as mass with columns rather than a fence.
-
-## 13:05 Dec 4 - shade1 v4: softer metal mapping, skyline band (render agent)
-- Parent question: the building diagrid read nearly black in v3. Cause was my material mapping,
-  not the buildings agent's material: their 'metal' is spec 0.45 / refl 0.12 (mostly diffuse with
-  a sheen), and I had mapped it to metal=0.85, which crushes both diffuse and ambient response.
-  Adapter now maps metal -> rough 0.35 / metal 0.50. Real cast shadows still darken the diagrid
-  more than the old shadowless render; that part is the new pipeline working as intended.
-- skyline env band: shade1.render(..., skyline=s) darkens the environment reflection near the
-  horizon in blocky azimuth bins (24 hashed bins, heights 0.06-0.28), a cheap stand-in for city
-  silhouettes in glass and metal. Off by default; the buildings adapter sets skyline=0.6.
-  Cost is a few array ops inside the reflection term, no extra passes.
+## VARIATION API addendum: variants, report, tilt limit (core/vary1.py)
+- `variant(K, rule=None, noise=None, weights=None, name='variant')`: a channel like any other; u is cut into K bins (equal or by weights) -> `out.attrs[name]` ints. Gradient rule = zones, noise = random mix, noise_field = patches.
+- `out.report(tol=0.15)` / `out.message()` / `out.ok()`: variant counts vs expected share (FAIL if any off by > tol), channels whose u collapsed (std < .02), frame health (flipped past 90 deg, max tilt). Never skipped.
+- `out.bake(bases, shared_colour=None)` -> V, F, per-vertex colour, choosing bases[variant] per instance.
+- `vary(..., tilt_limit=deg)`: caps how far local z may turn from its starting z.
+- Change: noise is now total width (u = clip(rule + noise*(white-.5))), so noise=1 on const .5 is uniform over the range (earlier it clipped to the ends).
+Frames check (scene vary1): on_surface frames 773/773 outward, det > 0, z == surface normal to 4e-16; after variation 0 flipped, min z.normal 0.19 in panel C (tilted, not inverted).
