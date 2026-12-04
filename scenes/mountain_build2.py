@@ -17,7 +17,7 @@ nets = [((0, 0), 3350, 7), ((3400, -600), 2650, 4), ((-3300, 1500), 2500, 4), ((
 off = 0
 for (p, z, n) in nets:
     hd = np.linspace(0, 2 * np.pi, n, endpoint=False) + rng.uniform(0, 1.0)
-    sg = RN.grow(p, z, hd + rng.normal(0, 0.15, n), rng, ds=350, wander=float(os.environ.get('WAND',0.30)), long_curve=float(os.environ.get('LCURVE',0.28)), long_len=float(os.environ.get('LLEN',4000)), branch_descent=(9, 30), branch_prob=0.10, descent_jitter=float(os.environ.get('DJ',1.0)), step_prob=float(os.environ.get('STEPP',0.03)), knob_prob=float(os.environ.get('KNOBP',0.03)), max_gen=2, z_stop=750, max_len=45)
+    sg = RN.grow(p, z, hd + rng.normal(0, 0.15, n), rng, ds=350, wander=float(os.environ.get('WAND',0.30)), long_curve=float(os.environ.get('LCURVE',0.28)), long_len=float(os.environ.get('LLEN',4000)), branch_descent=(9, 30), branch_prob=0.10, descent_jitter=float(os.environ.get('DJ',1.0)), step_prob=float(os.environ.get('STEPP',0.03)), knob_prob=float(os.environ.get('KNOBP',0.03)), max_gen=2, z_stop=float(os.environ.get('ZSTOP',750)), max_len=45)
     sg[:, 7] += off; off = sg[:, 7].max() + 1; segs.append(sg)
 segs = np.concatenate(segs)
 print('segments', len(segs), 'branches', len(np.unique(segs[:, 7])), '%.0fs' % (time.time() - t0), flush=True)
@@ -38,7 +38,7 @@ h0 = h.copy()
 def bed_hard(hh): return T.strata(X, Y, hh, **STRATA)['hard']
 if ITERS > 0:
     h, info = T.erode(h, cell, iters=ITERS, K=float(os.environ.get('K', 3)), Kc=2.5, kd=0.6, erod=lambda hh: T.erodibility(bed_hard(hh)),
-                      hard=bed_hard, talus_deg=(33, 64), incision_width=1.2)
+                      hard=bed_hard, talus_deg=(33, 64), incision_width=1.2, width_area=(1.2, float(os.environ.get('WBIG',4.0)), 30, 3000) if os.environ.get('WA') else None)
     ero, dep = info['erosion'], info['deposit']
 else:
     ero = dep = np.zeros_like(h)

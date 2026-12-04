@@ -198,7 +198,7 @@ def flow_area(h, cell):
 
 # ---------------------------------------------------------------- erosion
 def erode(h, cell, iters=20, K=0.35, m=0.5, erod=None, Kc=2.5, mc=0.9, kd=0.5, talus_deg=(34.0, 62.0),
-          hard=None, diffuse=0.004, fill_passes=40, uplift=None, callback=None, max_cut=0.45, dep_max=3.0, dep_smooth=1.2, incision_width=0.0):
+          hard=None, diffuse=0.004, fill_passes=40, uplift=None, callback=None, max_cut=0.45, dep_max=3.0, dep_smooth=1.2, incision_width=0.0, width_area=None):
     """Hydraulic erosion. Per iteration: route D8 flow on a pit-filled copy; cut each cell by
     K*erod*A^m*slope (A = upstream cells, so channels deepen and widen downhill), clamped to max_cut of the drop
     to its receiver; carry the sediment downstream and drop it where transport capacity K*Kc*A^mc*slope (Kc = capacity per unit detachment, so it exceeds local cutting on steep ground and drops below the load only where slope falls) falls below
@@ -230,7 +230,14 @@ def erode(h, cell, iters=20, K=0.35, m=0.5, erod=None, Kc=2.5, mc=0.9, kd=0.5, t
                 v = (hl[i] + F[i] * hn[r]) / (1.0 + F[i])
                 hn[i] = v if v < hl[i] else hl[i]
         e = np.array(hl) - np.array(hn)
-        if incision_width > 0:     # width floor: a cut one cell wide is a crease finer than the lattice; spread it so channels are >= ~3 cells wide (sigma 1.2 cells), conserving the removed volume
+        if width_area is not None:   # width_area=(sigma_small, sigma_large, A_small, A_large): incision spread grows with drainage area (cells), log-interpolated, so small catchments get fine ribs and big ones wide valleys; volume conserved
+            s0, s1, a0, a1 = width_area
+            w = np.clip(np.log(np.maximum(A, 1) / a0) / np.log(a1 / a0), 0, 1).reshape(h.shape)
+            eh = e.reshape(h.shape); sg = [s0 + (s1 - s0) * t for t in (0, 0.5, 1)]
+            f = [ndimage.gaussian_filter(eh, x) for x in sg]
+            e2 = np.where(w < 0.5, f[0] * (1 - 2 * w) + f[1] * 2 * w, f[1] * (2 - 2 * w) + f[2] * (2 * w - 1))
+            e = (e2 * (e.sum() / max(e2.sum(), 1e-9))).ravel()
+        elif incision_width > 0:     # width floor: a cut one cell wide is a crease finer than the lattice; spread it so channels are >= ~3 cells wide (sigma 1.2 cells), conserving the removed volume
             e2 = ndimage.gaussian_filter(e.reshape(h.shape), incision_width)
             e = (e2 * (e.sum() / max(e2.sum(), 1e-9))).ravel()
         cap = (K * Kc * (A ** mc) * S).tolist(); el = e.tolist()

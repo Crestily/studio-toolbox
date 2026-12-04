@@ -50,3 +50,8 @@ Normal swing vs 3x3 mean >30 deg: 0 cells. So not bad normals on the field. Cell
 - ridgenet1.grow(long_curve, long_len): a slowly varying turn rate (AR(1), 4 km correlation) under the per-step wander, inherited by branches. LCURVE=0.28 was too wiggly and made saw-tooth crest bumps at segment spacing; 0.12 used. descent_jitter 1.0, step_prob/knob_prob 0.03.
 - Dots density test: 777 -> 73 dark pixels with 4x sample density on steep cells. Coverage, render side.
 - 0 vs 12 erosion iterations (K=6, incision_width 1.2): mean height change -46 m, p1 -263 m, 75% of cells change by >5 m. Visible: parallel gullies with ridges between on the main face. Faults: spacing is too regular (corrugated), the foothill apron is still a smooth plane (erosion does not cut it).
+
+## Pass 5: drainage-area-driven incision width (terrain1.erode width_area)
+width_area=(sigma_small, sigma_large, A_small, A_large): the incision spread sigma is log-interpolated from drainage area (cells), 1.2 cells at A<=30 to 4.0 at A>=3000 (hand-picked), volume conserved. Same seed, same 12 iterations: top n5 constant width, middle n6b area-driven, bottom n6a area-driven plus ridge spurs run down to z_stop 450 (different layout, the draw order changed).
+Measured gully spacing (peaks of detrended row heights through the massif) did NOT separate them: median 721 m, CV 0.58 for all three. The metric is probably dominated by the ridges themselves, so no numeric claim of improvement; by eye only.
+Apron: still a smooth plane in n6a. Spurs reach it but erosion does not cut it.
