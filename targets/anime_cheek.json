@@ -1,0 +1,55 @@
+{
+ "name": "cheek_plane",
+ "note": "A flat cheek plane under the cheekbone: a facet cut that meets the face at an edge, plus a groove along that edge. Facets only.",
+ "brush": [
+  {
+   "note": "cheek plane: flat, angled forward and out, under the cheekbone",
+   "kind": "plane",
+   "normal": [
+    -0.5957,
+    0.7943,
+    -0.1191
+   ],
+   "offset": 0.0817,
+   "bevel": 0.004,
+   "mirror": true,
+   "gate": {
+    "at": [
+     -0.058,
+     0.06,
+     0.07
+    ],
+    "size": [
+     0.03,
+     0.032,
+     0.038
+    ]
+   }
+  },
+  {
+   "note": "cheek edge: a groove where the flat plane meets the face",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.08,
+     0.044,
+     0.09
+    ],
+    [
+     -0.07,
+     0.058,
+     0.07
+    ],
+    [
+     -0.052,
+     0.062,
+     0.048
+    ]
+   ],
+   "width": 0.004,
+   "amount": 0.0022,
+   "mirror": true
+  }
+ ]
+}

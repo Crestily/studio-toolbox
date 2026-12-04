@@ -151,20 +151,31 @@ def ring_brush(d, P, centre, radii, axis='y', width=0.004, height=0.004, kind='r
     f = np.exp(-(s / max(width, 1e-6)) ** 2)
     return d - height * f if kind == 'ridge' else d + height * f
 
-def form_solid(P, target, knobs=None, block=None):
+def form_solid(P, target, knobs=None, block=None, skip_brush=False):
     """One shape from one target file: a block, the target's section table, then the target's facet
-    list. Every subject goes through this, so a head, a hair mass or a shoe differ only in numbers."""
+    list. Every subject goes through this, so a head, a hair mass or a shoe differ only in numbers.
+    A blended feature can defer its brush ops (`defer_brush`), so a nostril, a lid or a lip line is cut
+    into the host surface instead of into a separate blob that then has to meet the host cleanly."""
     lo = np.asarray(target['start']['lo'], float); hi = np.asarray(target['start']['hi'], float)
     if block is None:
         r = float(target['start'].get('r', 0.004))
         block = lambda Q: box(Q, (lo + hi) / 2.0, (hi - lo) / 2.0, r)
     d = np.maximum(block(P), section_field(P, target, knobs))
+    deferred = []
     for bp in target.get('blend', []):                     # a feature blended on: its own target, or a part
-        f = form_solid(P, load_target(bp['target']), bp.get('knobs')) if bp.get('target') else part_solid(P, bp['part'])
+        if bp.get('target'):
+            ft = load_target(bp['target'])
+            f = form_solid(P, ft, bp.get('knobs'), skip_brush=bool(ft.get('defer_brush')))
+            if ft.get('defer_brush'): deferred += ft.get('brush', [])
+        else:
+            f = part_solid(P, bp['part'])
         d = blend(d, f, float(bp.get('k', 0.010)))
     for sp in target.get('subtract', []):                  # hollow: remove another target's volume
         d = np.maximum(d, -form_solid(P, load_target(sp['target']), sp.get('knobs')))
-    if target.get('brush'): d = brush_stack(d, P, target['brush'])
+    ops = deferred + list(target.get('brush') or [])
+    if ops and not skip_brush: d = brush_stack(d, P, ops)
+    for fc in target.get('facets', []):                    # a feature that is only facets: its own file,
+        d = brush_stack(d, P, load_target(fc['target']).get('brush') or [])   # welded on after the host's
     if target.get('despike'): d = despike(d, P, float(target['despike']))
     return d
 

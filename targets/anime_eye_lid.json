@@ -1,0 +1,99 @@
+{
+ "name": "eye_lid",
+ "note": "An eye lid as numbers: a ring of thickness around the opening, a fold over the top, a soft edge under it, and a crease above. Facets only, so it welds onto any eye opening.",
+ "brush": [
+  {
+   "note": "lid thickness: a ring around the opening so it is not a hole",
+   "kind": "ring",
+   "mode": "ridge",
+   "at": [
+    -0.094,
+    0.052,
+    0.13
+   ],
+   "size": [
+    0.031,
+    0.019
+   ],
+   "axis": "x",
+   "width": 0.005,
+   "amount": 0.0035,
+   "mirror": true
+  },
+  {
+   "note": "upper lid: a fold along the top arc of the opening",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.093,
+     0.028,
+     0.14
+    ],
+    [
+     -0.096,
+     0.052,
+     0.147
+    ],
+    [
+     -0.093,
+     0.076,
+     0.139
+    ]
+   ],
+   "width": 0.007,
+   "amount": 0.0045,
+   "mirror": true
+  },
+  {
+   "note": "lower lid: a soft edge under the opening",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.092,
+     0.03,
+     0.12
+    ],
+    [
+     -0.095,
+     0.052,
+     0.117
+    ],
+    [
+     -0.092,
+     0.074,
+     0.12
+    ]
+   ],
+   "width": 0.006,
+   "amount": 0.0028,
+   "mirror": true
+  },
+  {
+   "note": "lid crease: the line above the upper lid",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.09,
+     0.03,
+     0.15
+    ],
+    [
+     -0.093,
+     0.052,
+     0.156
+    ],
+    [
+     -0.09,
+     0.074,
+     0.15
+    ]
+   ],
+   "width": 0.004,
+   "amount": 0.0018,
+   "mirror": true
+  }
+ ]
+}

@@ -551,3 +551,23 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   torn edges, and the profile barely moves. So the flat profile is not a number that is too small, it
   is the blend: two solids meeting at a shallow angle leave a crease, and the head has no brow or cheek
   plane to measure the nose against yet.
+
+## 07:09 four features as their own facet files
+- A target can now be `facets` only: a file of brush ops with numbers and no solid, welded on after the
+  host's own brush. That is how a brow ridge, a cheek plane, a jaw corner and a lid stop being head
+  code and become reusable features.
+- `targets/anime_brow.json`: ridge over each eye 4.5 mm high and 12 mm wide, a 3 mm groove under it for
+  the shadow line, a dip at the glabella.
+- `targets/anime_cheek.json`: a plane facet at normal (-0.60, 0.79, -0.12) through the cheek, plus a
+  groove along the edge where it meets the face.
+- `targets/anime_jaw.json`: a plane facet on the jaw side plus a ridge from the ear down to the chin.
+- `targets/anime_eye_lid.json`: a 3.5 mm ring of thickness around the opening, an upper fold, a lower
+  edge and a crease above.
+- `form_solid` also lets a blended feature defer its brush (`defer_brush`), so a nostril or a lip line
+  is cut into the host surface instead of into a separate blob. Wired for the nose; no visible change
+  yet on this head.
+- Numbers after the round: chin 75/68, jaw 129.7/126, cheek 198/182, temple 171/168, depth 204/192,
+  height 261/262. Depth is 12 mm over because the brow ridge adds to the front of the block.
+- Visible: the brow now has a ridge line with a shadow under it, the jaw has a line, and the eyes read
+  as eyes with a rim of thickness instead of holes. Honest: the cheek plane is barely visible, the lips
+  still read as two tubes, and the face is still a mask.

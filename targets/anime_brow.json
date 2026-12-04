@@ -1,0 +1,80 @@
+{
+ "name": "brow_ridge",
+ "note": "A brow ridge as numbers: a raised line over each eye with a real height, a width, and a groove under it that reads as the shadow line. Facets only, welded onto whatever surface it is given.",
+ "brush": [
+  {
+   "note": "brow ridge: raised over each eye, 4.5 mm high, 12 mm wide",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.092,
+     0.018,
+     0.164
+    ],
+    [
+     -0.095,
+     0.042,
+     0.169
+    ],
+    [
+     -0.092,
+     0.064,
+     0.166
+    ]
+   ],
+   "width": 0.012,
+   "amount": 0.0045,
+   "mirror": true
+  },
+  {
+   "note": "shadow line under the ridge: a groove 3 mm deep where the brow meets the lid",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.094,
+     0.02,
+     0.157
+    ],
+    [
+     -0.097,
+     0.042,
+     0.161
+    ],
+    [
+     -0.094,
+     0.062,
+     0.158
+    ]
+   ],
+   "width": 0.005,
+   "amount": 0.003,
+   "mirror": true
+  },
+  {
+   "note": "glabella: the ridge dips between the brows",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.093,
+     -0.01,
+     0.16
+    ],
+    [
+     -0.092,
+     0.0,
+     0.163
+    ],
+    [
+     -0.093,
+     0.01,
+     0.16
+    ]
+   ],
+   "width": 0.006,
+   "amount": 0.0018
+  }
+ ]
+}

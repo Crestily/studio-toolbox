@@ -1,0 +1,60 @@
+{
+ "name": "jaw_corner",
+ "note": "A jaw corner as numbers: a flat facet on the jaw side and a raised line from the ear down to the chin. Facets only.",
+ "brush": [
+  {
+   "note": "jaw plane: a flat facet on the side of the jaw",
+   "kind": "plane",
+   "normal": [
+    -0.4016,
+    0.8835,
+    -0.241
+   ],
+   "offset": 0.0628,
+   "bevel": 0.004,
+   "mirror": true,
+   "gate": {
+    "at": [
+     -0.038,
+     0.058,
+     0.026
+    ],
+    "size": [
+     0.036,
+     0.03,
+     0.026
+    ]
+   }
+  },
+  {
+   "note": "jaw line: the ridge from the ear down to the chin",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.03,
+     0.07,
+     0.062
+    ],
+    [
+     -0.02,
+     0.068,
+     0.04
+    ],
+    [
+     -0.014,
+     0.056,
+     0.02
+    ],
+    [
+     -0.02,
+     0.036,
+     0.008
+    ]
+   ],
+   "width": 0.006,
+   "amount": 0.0028,
+   "mirror": true
+  }
+ ]
+}
