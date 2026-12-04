@@ -71,9 +71,9 @@ def _head(h, ears=True):
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
         for s in (1, -1):
             ez = -0.002 + o['ear_z'][s]; ex = s * 0.0690; yw = (0, 0, s * 12)
-            add(E((ex, 0.010, ez + 0.004), (0.0100, 0.0140, 0.0260), yw), EARF)                           # helix rim, upper part
-            add(E((ex, 0.011, ez - 0.012), (0.0105, 0.0150, 0.0150), yw), EARF)                           # rim thickens going down
-            add(E((s * 0.0680, 0.012, ez - 0.027), (0.0070, 0.0095, 0.0105)), EARF)                       # lobe
+            add(E((ex, 0.010, ez + 0.004), (0.0100, 0.0140, 0.0260), yw), EARF)                           # helix rim, upper part (35 mm front-to-back)
+            add(E((ex, 0.011, ez - 0.014), (0.0105, 0.0150, 0.0175), yw), EARF)                           # rim thickens going down
+            add(E((s * 0.0680, 0.012, ez - 0.030), (0.0070, 0.0110, 0.0130)), EARF)                       # lobe, down to the nose base
             carve.append((E((s * 0.0780, 0.004, ez - 0.001), (0.0070, 0.0090, 0.0200), yw), 0.0035))       # concha: front half, deeper
             carve.append((E((s * 0.0770, 0.014, ez + 0.000), (0.0055, 0.0075, 0.0170), yw), 0.0035))       # concha: rear half, shallower
             carve.append((E((s * 0.0800, 0.0005, ez - 0.004), (0.0040, 0.0040, 0.0045)), 0.0035))          # ear canal recess
