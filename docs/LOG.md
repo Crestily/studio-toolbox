@@ -1811,3 +1811,13 @@ claim was a visual read exaggerated by the dotted-twig artifact; the graph measu
   they are separate fixes. The engine's own model figure of 1.33 for crown width over height equals the reference's
   apparent width, while its render reads 1.07, which a 3/4 camera would explain as roughly cos 37 degrees of
   foreshortening; unconfirmed, because the reference photo's own view angle is unknown.
+
+## pass 22 (agent: advanced buildings) - unifying the facade at ten levels: three negative results
+
+Goal: one wall language on every stack level (Main's top item). Tall punched cells, 1.8 m wide x 2.75 m high on a 3.2 m bay, wall 2.4 m, glass plane inside. Tried on all ten main/secondary levels plus the wings. Three renders, all worse than the committed three-level version, so all reverted.
+
+1. Ten shell levels, wall 1.1: the large blocks read as a field of white dots, not openings. The smaller secondary blocks with the identical call read correctly (light wall, dark openings). So the construction is fine and the failure is scale-dependent in the render, not in the geometry.
+2. Glass plane inside the wall: the field went dark but the dots stayed bright, so the openings are showing light from behind the glass, not the glass itself. Transparent groups composite as layers with no depth test against the opaque pass - the same class of problem logged at pass 19.
+3. Render sampling test: SPS=0.62 instead of 1.0 removed the speckle noise but turned the openings into a regular dot grid. That confirms the dots are the splat discs at the opening rim, not stray geometry, and that thin walls at this scale are near the renderer's sampling limit. Verdict: do not judge a wall from a 400 px frame, and do not thin a wall below about 2.4 m on the big masses.
+
+Process: every render now goes to renders_adv1/ with the pass number and the first eight characters of the file hash (adv1_p25_6cef413c_three4.png). Two agents cannot then score the same filename.
