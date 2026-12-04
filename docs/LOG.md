@@ -835,3 +835,8 @@ meets the jaw corner.
   mouth line still reads as broken dashes rather than one crease.
 - The mouth close-up view is unusable for judging: at that crop the band edge cuts across the mouth and
   the surface blotches, so the judgement is from the three-quarter view.
+
+## Eye socket: a hollow and two lid rolls; the eye still reads as a blob
+- Socket sunk 6 mm round the eye, upper lid roll 4.2 mm radius, lower lid 3.4 mm, both blended.
+- The lids now show as a rim around the eye, which is a small gain. The eye itself is still a dark blob
+  with a heavy ink outline, so the eye is the next problem, not the socket.

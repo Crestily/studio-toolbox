@@ -104,6 +104,52 @@
    "k": 0.008,
    "out": 0.0,
    "note": "lower lip: a fuller roll below the mouth line"
+  },
+  {
+   "kind": "capsule",
+   "at": [
+    -0.088,
+    0.038,
+    0.147
+   ],
+   "to": [
+    0.0,
+    0.028,
+    0.0
+   ],
+   "size": [
+    0.0042,
+    0.0042,
+    0.0042
+   ],
+   "r1": 0.0042,
+   "k": 0.006,
+   "out": 0.0,
+   "mirror": true,
+   "note": "upper lid: a roll of material over the eye, sitting in the socket's upper edge"
+  },
+  {
+   "kind": "capsule",
+   "at": [
+    -0.088,
+    0.038,
+    0.1355
+   ],
+   "to": [
+    0.0,
+    0.028,
+    0.0
+   ],
+   "size": [
+    0.0034,
+    0.0034,
+    0.0034
+   ],
+   "r1": 0.0034,
+   "k": 0.005,
+   "out": 0.0,
+   "mirror": true,
+   "note": "lower lid: a thinner roll under the eye"
   }
  ],
  "brush": [
@@ -366,6 +412,25 @@
    ],
    "axis": "x",
    "amount": -0.006,
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   }
+  },
+  {
+   "note": "eye socket: a hollow round the eye, sunk into the mass",
+   "kind": "offset",
+   "at": [
+    -0.082,
+    0.052,
+    0.1414
+   ],
+   "size": [
+    0.02,
+    0.016
+   ],
+   "axis": "x",
+   "amount": 0.006,
    "mirror": true,
    "snap": {
     "off": 0.0
