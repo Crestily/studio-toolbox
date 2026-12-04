@@ -128,6 +128,10 @@ class DataScene:
                            n.get('power', 2.2), n.get('n', 24), n.get('round_end', 0.0))
         return lambda P: swept_loft(P, stations=st, safety=n.get('safety', 0.8), dome=tuple(n['dome']) if 'dome' in n else (0.0, 0.0))
 
+    def op_facets(self, n):
+        from core15 import facet_cut
+        return facet_cut(self._in(n), n['center'], n['dirs'], n['depths'], n.get('k', 0.006))
+
     def op_blend_chain(self, n):
         from core15 import blend_chain
         return blend_chain(self._in(n), n['ks'])

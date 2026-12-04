@@ -27,7 +27,14 @@ add('b4', op='blend', **{'in': ['b3', 'legL']}, k=0.026)
 add('body', op='blend', **{'in': ['b4', 'legR']}, k=0.026, bound=[[0, 0, 0.86], 0.92])
 # head
 add('skull', op='sweep', stations=N._head_stations())
-add('head_skin', op='sculpt', **{'in': 'skull'}, ops=N.HEAD_OPS)
+import os
+if os.environ.get('NOFACET'): _sk = 'skull'
+else:
+    _D = [((1, 0, 0.6), .008), ((1, 0, 0.1), .005), ((0.7, 1, -0.3), .008), ((0.7, -1, -0.3), .008), ((0.2, 1, 0.25), .008), ((0.2, -1, 0.25), .008),
+          ((0.3, 1, -0.8), .008), ((0.3, -1, -0.8), .008), ((1, 0, -0.7), .006), ((0.5, 0, 1), .008), ((0, 1, 0.9), .008), ((0, -1, 0.9), .008), ((-1, 0, 0.3), .008), ((-0.6, 0.8, 0.3), .008), ((-0.6, -0.8, 0.3), .008)]
+    add('skull_f', op='facets', **{'in': 'skull'}, center=[0.0, 0.0, 1.56], dirs=[list(d) for d, _ in _D], depths=[x for _, x in _D], k=0.012)
+    _sk = 'skull_f'
+add('head_skin', op='sculpt', **{'in': _sk}, ops=N.HEAD_OPS)
 add('neck2', op='sweep', stations=N._neck())
 add('head', op='blend', **{'in': ['head_skin', 'neck2']}, k=0.022, bound=[[0, 0, 1.56], 0.18])
 # eyes

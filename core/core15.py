@@ -30,3 +30,26 @@ def blend_chain(fields, ks):
             d = blend(d, g(P), k)
         return d
     return f
+
+
+def facet_cut(field, center, dirs, depths, k=0.006, reach=0.25):
+    """Planar form pass: shave a field with flat planes so the surface reads as a few planes with soft edges between them.
+    Each plane faces direction dirs[i] (unit vector from `center`) and sits depths[i] metres inside the surface along that
+    direction (found by a ray march on the field). The result is a smooth max of the field with each plane, so a plane only
+    removes material where the surface sticks out past it. k = edge softness. General: any field, any number of planes."""
+    c = np.asarray(center, float); planes = []
+    t = np.linspace(0, reach, 400)
+    for d, dep in zip(dirs, depths):
+        d = np.asarray(d, float); d = d / np.linalg.norm(d)
+        v = field(c[None, :] + t[:, None] * d[None, :])
+        idx = np.nonzero(v > 0)[0]
+        r = t[idx[0]] if len(idx) else reach
+        planes.append((d, float(d @ c + r - dep)))
+    def f(P):
+        out = field(P)
+        for d, off in planes:
+            g = P @ d - off
+            h = np.clip(0.5 + 0.5 * (g - out) / k, 0, 1)
+            out = out * (1 - h) + g * h + k * h * (1 - h)   # polynomial smooth max
+        return out
+    return f
