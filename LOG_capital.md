@@ -56,3 +56,13 @@ RULE ADOPTED (Main 3:27): a fold count is reported with the closest approach in 
 - Defect location, single leaf: boundary 4 and non-manifold 6 are NOT the two crescent tips. They are at the side rim: (0.450,0.063,0.023) base rim and (0.486,0.136,0.158) mid-rim lobe, each a pair of edges 2-4 mm apart, plus one non-manifold at (0.492,0.173,0.184) and one at (0.604,-0.021,0.414) near the leaf tip. They sit at scallop notches of the rim where the section is at its thinnest.
 - Envelope excess (+x 102 mm, 22.7 cells) is a design error in the chosen rail radii, not a toolbox fault.
 - offset1 is field-in, no join rule, redistance meshes the whole bbox (23 M cells at 2 mm): not used.
+
+NOTE ON THE STAGE TABLE ABOVE (10, 130, 0, 244 boundary): a boundary count is a NET figure at each stage, not a birth order. Adding geometry can cover an earlier defect (the folded row overlaps the rim tears) as easily as create one (the bell opens 244 of its own). The coordinate of a defect is causal; the count is not. Do not read the sequence as a story.
+
+## p06 single-leaf hypotheses tested (lower row, unfolded, fillet_fuse alone; boundary/non-manifold)
+- precond1.feature_cells(name, smallest_m, cell_m, h_m) on the DECLARED 10 mm wall: 2.22 cells at h 4.5 mm PASS, 1.82 cells at 5.5 mm REFUSED. On the MEASURED wall: p5 7.79 mm is 1.73 cells at 4.5 (REFUSED) and 1.42 at 5.5; p1 6.28 mm is 1.40 / 1.14; min 0.91 mm is 0.20 / 0.17. A declared wall passing the check does not mean the built wall passes.
+- H1 wall too thin: thickness 14 mm (achieved p5 10.62 mm = 2.36 cells at 4.5; 10.91 = 1.98 at 5.5): boundary 9/nm 14 at 4.5, 7/11 at 5.5. 18 mm (p5 3.04 / 2.53 cells): 9/9 and 5/7. Not fixed by thickness: REJECTED.
+- H2 steep rim slope (dw/ds, from lobes x depth): slope 1.42 -> 4/6 (4.5), 10/14 (5.5); 0.85 -> 0/84, 3/7; 0.53 -> 2/1, 0/61; 0.44 -> 6/4, 0/77. Not monotone in slope: REJECTED.
+- Scallop depth 0.16 / 0.08 / 0.0 at 4.5 and 5.5 mm: 4/6 and 10/14; 2/1 and 0/78; 0/0 and 3/8. Only the no-scallop leaf at 4.5 mm is clean, and it is not clean at 5.5.
+- READING: the defects are a few edges, scattered, and change sign of the trend with every parameter and with the cell. They track the cell, not the design parameter. I record this as a cell-dependent extractor fault of a single swept sheet at 2-3 cells, not a thin-wall or slope fault, and I am not chasing it further (Main 3:15 pm rule). These are few-edge counts (under 15 of about 34,000 faces) and need a closest-approach in cells before any verdict rests on them.
+- Built footprint is wider than declared: half width declared 0.155, built y 0.178 (scallop 0.16), 0.166 (0.08), 0.155 (0.0).

@@ -92,13 +92,15 @@ def volutes():
 # ---- acanthus leaves (p06): a leaf is a thin cupped sheet swept along a rail, two rows of eight by polar_fold. Numbers only.
 LEAF_THICK = 0.010          # sheet thickness, 2.9 cells at h 3.5 mm: the leaf is meant to be resolvable, not a sheet thinner than a cell
 LEAF_CUP = 0.030            # sag of the cup at mid-width, metres
+LEAF_SCALLOP = 0.16         # edge lobe depth as a fraction of width
 LEAF_ROWS = {   # (rail control points (radius, z), half width at the widest, lobes, angular offset deg)
     'lower': ([(0.445, 0.02), (0.470, 0.12), (0.500, 0.25), (0.545, 0.36), (0.600, 0.42)], 0.155, 5, 0.0),
     'upper': ([(0.470, 0.28), (0.490, 0.38), (0.520, 0.50), (0.575, 0.60), (0.630, 0.66)], 0.140, 5, 22.5),
 }
 
 
-def leaf_outline(m=100, thick=LEAF_THICK, cup=LEAF_CUP):
+def leaf_outline(m=100, thick=None, cup=None):
+    thick = LEAF_THICK if thick is None else thick; cup = LEAF_CUP if cup is None else cup
     """Closed crescent section in unit coordinates (x across, extremes +-1; y scaled by h = cup): top y = 1 - x^2, bottom y = top - thick/cup."""
     x = np.concatenate([np.linspace(-1, 1, m // 2), np.linspace(1, -1, m // 2)])
     top = 1 - x[:m // 2] ** 2
@@ -112,7 +114,7 @@ def leaf(row, fold=True):
     def section(u):
         u = np.asarray(u, float)
         env = np.clip(np.sin(np.pi * np.clip(u * 0.9 + 0.04, 0, 1) ** 0.7), 0.12, 1.0)      # widens from the base, narrows to the tip
-        w = w0 * env * (1 + 0.16 * np.cos(2 * np.pi * lobes * u))                              # scalloped edge: `lobes` lobes along the rail
+        w = w0 * env * (1 + LEAF_SCALLOP * np.cos(2 * np.pi * lobes * u))                              # scalloped edge: `lobes` lobes along the rail
         return w, np.full(np.shape(u), LEAF_CUP), np.full(np.shape(u), 2.0)
     one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap='round', shape=leaf_outline())
     if not fold:
