@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import hashlib as _hl
-SCORER_VERSION = "1.1"   # bump on ANY change that can move a score; the hash below catches it even if I forget
+SCORER_VERSION = "1.2"   # bump on ANY change that can move a score; the hash below catches it even if I forget
 SCORER_HASH = _hl.sha1(open(__file__, "rb").read()).hexdigest()[:8]
 SCORER_ID = "score1 v%s #%s" % (SCORER_VERSION, SCORER_HASH)
 WEIGHTS_NOTE = "weights are my GUESSES, not calibrated to human judgement"
@@ -54,34 +54,85 @@ def _trim_uniform(a, tol=0.02):
     return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
-def split_pair(img, mode="auto", gutter=0.0, trim=False, margin=0.0, cuts=None):
-    """Split a side-by-side image. mode lr|tb|auto. gutter = fraction of the split axis dropped at the seam.
-    auto: wide images split left/right, tall images top/bottom. Reference is first (left/top)."""
+
+def find_gutter(a, lo=0.25, hi=0.75, min_w=3, tol=0.03):
+    """Find a uniform vertical band (the glue between two glued panels) in the middle of a side-by-side image.
+    Returns (x0, x1) of the run nearest the centre, or None. A column counts when it is nearly one colour over
+    ~all its rows (std < tol on at least 97% of rows) AND all such columns share the same colour."""
+    h, w = a.shape[:2]
+    xs = np.arange(int(w * lo), int(w * hi))
+    col = a[:, xs]                                    # h x n x 3
+    med = np.median(col, axis=0)                      # n x 3
+    dev = np.abs(col - med[None]).max(axis=2)         # h x n
+    uni = (dev < tol).mean(axis=0) >= 0.97
+    runs, st = [], None
+    for i, u in enumerate(list(uni) + [False]):
+        if u and st is None:
+            st = i
+        if not u and st is not None:
+            if i - st >= min_w:
+                runs.append((st, i))
+            st = None
+    if not runs:
+        return None
+    mid = len(xs) / 2
+    r = min(runs, key=lambda t: abs((t[0] + t[1]) / 2 - mid))
+    return int(xs[r[0]]), int(xs[r[1] - 1]) + 1
+
+
+def composite_reason(a, name="image"):
+    """Why an image looks like a glued composite rather than ONE raw render, or None."""
+    h, w = a.shape[:2]
+    if w / h > 2.3:
+        return "%s is very wide (%dx%d, aspect %.2f): looks like several panels glued together" % (name, w, h, w / h)
+    g = find_gutter(a)
+    if g is not None:
+        return "%s has a uniform vertical band at x=%d..%d (a gutter): looks like two panels glued together" % (name, g[0], g[1])
+    return None
+
+
+def edge_touch(m, frac=0.01):
+    """Fraction of each crop edge row/column that is foreground (subject cut by the crop?)."""
+    h, w = m.shape
+    return dict(left=float(m[:, 0].mean()), right=float(m[:, -1].mean()), top=float(m[0].mean()), bottom=float(m[-1].mean()))
+
+
+def split_pair(img, mode="auto", gutter=0.0, trim=False, margin=0.0, cuts=None, info=None):
+    """Split a side-by-side image: first panel = reference (left/top), second = ours. If a uniform vertical band
+    (the glue between glued panels) exists it is used as the exact seam, so a gutter never shifts the split.
+    cuts: fractions to pick panels of a 3+ panel sheet by hand. `info` (dict) is filled with how the split was made
+    and the pixel boxes (x0,y0,x1,y1) of both halves in the ORIGINAL file, so a score can be reproduced exactly."""
     a = load(img)
     h, w = a.shape[:2]
     if mode == "auto":
         mode = "lr" if w >= h * 1.15 else "tb"
-    if cuts:   # fractions along the split axis where panels start/end: first panel = ref, second = ours, rest ignored
+    how = ""
+    if cuts:
         n = w if mode == "lr" else h
         e = [0.0] + list(cuts) + [1.0]
         pan = [(int(e[i] * n), int(e[i + 1] * n)) for i in range(len(e) - 1)]
-        sl = lambda t: a[:, t[0]:t[1]] if mode == "lr" else a[t[0]:t[1]]
-        A, B = sl(pan[0]), sl(pan[1])
-        gutter = 0.0
-    elif mode == "lr":
-        g = int(w * gutter / 2)
-        A, B = a[:, : w // 2 - g], a[:, w // 2 + g:]
+        pa, pb = pan[0], pan[1]
+        how = "cuts " + ",".join(str(c) for c in cuts)
+    elif mode == "lr" and find_gutter(a) is not None:
+        g = find_gutter(a)
+        pa, pb = (0, g[0]), (g[1], w)
+        how = "gutter found at x=%d..%d, split exactly there" % g
     else:
-        g = int(h * gutter / 2)
-        A, B = a[: h // 2 - g], a[h // 2 + g:]
-    if margin > 0:   # drop label strips / borders: fraction of each half cut from every side
-        def cut(x):
-            hh, ww = x.shape[:2]
-            my, mx = int(hh * margin), int(ww * margin)
-            return x[my:hh - my, mx:ww - mx]
-        A, B = cut(A), cut(B)
+        n = w if mode == "lr" else h
+        g = int(n * gutter / 2)
+        pa, pb = (0, n // 2 - g), (n // 2 + g, n)
+        how = "no gutter detected, split at the middle (gutter option %.3f)" % gutter
+    def box(p, m):
+        x0, y0, x1, y1 = (p[0], 0, p[1], h) if mode == "lr" else (0, p[0], w, p[1])
+        my, mx = int((y1 - y0) * m), int((x1 - x0) * m)
+        return (x0 + mx, y0 + my, x1 - mx, y1 - my)
+    ba, bb = box(pa, margin), box(pb, margin)
+    A, B = a[ba[1]:ba[3], ba[0]:ba[2]], a[bb[1]:bb[3], bb[0]:bb[2]]
     if trim:
         A, B = _trim_uniform(A), _trim_uniform(B)
+    if info is not None:
+        info.update(mode=mode, how=how, margin=margin, ref_box=list(ba), ours_box=list(bb), file_size=[w, h],
+                    trim=bool(trim))
     return A, B
 
 
@@ -197,6 +248,39 @@ def _flood_from_border(cand):
 POCKETS = False   # opt-in: enclosed see-through holes also count as background (fragile on pale facades)
 
 
+def flood_from_seeds(cand, seed):
+    cur = seed & cand
+    for _ in range(max(cand.shape)):
+        p = np.pad(cur, 1)
+        nxt = (p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & cand
+        if (nxt == cur).all():
+            break
+        cur = nxt
+    return cur
+
+
+def seeded_mask(a, seeds, tol=14.0, below=None, above=None, patch=4):
+    """Subject mask for a photo whose background the border cannot describe. seeds = [(x,y)] fractions on pure
+    background (sky, ground). Background = pixels within `tol` Lab distance of any seed colour AND connected to a seed.
+    below = fraction of height: everything under that line is background (e.g. ground plane)."""
+    h, w = a.shape[:2]
+    L = _rgb2lab(blur(a, 1.0))
+    bg = np.zeros((h, w), bool)
+    for (fx, fy) in seeds:
+        x, y = int(fx * (w - 1)), int(fy * (h - 1))
+        c = np.median(L[max(0, y - patch):y + patch + 1, max(0, x - patch):x + patch + 1].reshape(-1, 3), axis=0)
+        near = np.linalg.norm(L - c, axis=-1) < tol
+        sd = np.zeros((h, w), bool)
+        sd[max(0, y - patch):y + patch + 1, max(0, x - patch):x + patch + 1] = True
+        bg |= flood_from_seeds(near, sd)
+    if below is not None:
+        bg[int(below * h):] = True
+    if above is not None:
+        bg[:int(above * h)] = True
+    m = ~bg
+    return _erode(_dilate(m, 2), 2)
+
+
 def foreground_palette(a, k=6, tau=None):
     """Photo-safe foreground: learn the border colours (sky, grass, studio grey) with k-means in Lab, call a
     pixel background if it is near one of them AND connected to the border through such pixels."""
@@ -242,12 +326,24 @@ def _bbox(m, pad=0.02):
     return max(0, xs.min() - px), max(0, ys.min() - py), min(w, xs.max() + 1 + px), min(h, ys.max() + 1 + py)
 
 
-def to_frame(ref, ours, size=384, align="bbox", mask_thr=None):
+def to_frame(ref, ours, size=384, align="bbox", mask_thr=None, ref_mask=None, ours_mask=None):
     """Return refF, oursF (same shape), maskR, maskO, info. Masks are computed on the ORIGINAL images and carried
     through the crop (never recomputed on the padded canvas, where a subject touching the frame would vanish).
     'bbox': each image cropped to its foreground box (own aspect kept, one canvas); 'none': plain resize."""
-    mr, mo = foreground(ref, mask_thr), foreground(ours, mask_thr)
-    info = {}
+    def given(mk, img):
+        if mk is None:
+            return None
+        mk = np.asarray(mk, np.float32)
+        if mk.ndim == 3:
+            mk = mk.mean(-1)
+        if mk.shape != img.shape[:2]:
+            mk = _resize_f(mk, (img.shape[1], img.shape[0]))
+        return mk > 0.5
+    mr = given(ref_mask, ref)
+    mo = given(ours_mask, ours)
+    mr = foreground(ref, mask_thr) if mr is None else mr
+    mo = foreground(ours, mask_thr) if mo is None else mo
+    info = {"orig_masks": (mr, mo)}
     S = size
     if align == "bbox":
         br, bo = _bbox(mr), _bbox(mo)
@@ -576,10 +672,23 @@ def _heat(g):
 
 
 # ---------------------------------------------------------------- top level
-def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_thr=None, weights=None):
+def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_thr=None, weights=None, inputs=None, ref_mask=None, ours_mask=None):
     """ref, ours: path / PIL / array. Returns dict (json-able except the arrays under result['_arrays'])."""
     ref, ours = load(ref), load(ours)
-    R, O, MR, MO, info = to_frame(ref, ours, size, align, mask_thr)
+    R, O, MR, MO, info = to_frame(ref, ours, size, align, mask_thr, ref_mask, ours_mask)
+    warns = []
+    for nm, img in (("reference", ref), ("ours", ours)):
+        why = composite_reason(img, nm)
+        if why:
+            warns.append("COMPOSITE? " + why + ". Pass the raw render, one image per side.")
+    if ref.shape == ours.shape and float(np.abs(ref - ours).max()) < 1e-6:
+        warns.append("reference and ours are IDENTICAL images: the score (100) means nothing")
+    for nm, m in (("reference", info["orig_masks"][0]), ("ours", info["orig_masks"][1])):
+        t = edge_touch(m)
+        hit = [k for k, v in t.items() if v > 0.04]
+        if hit:
+            warns.append("%s: subject touches the %s edge of the image (%s): it may be cut by the crop or frame" %
+                         (nm, "/".join(hit), ", ".join("%s %.0f%%" % (k, 100 * t[k]) for k in hit)))
     s_sil, d_sil = m_sil(MR, MO)
     s_edge, d_edge, edges = m_edge(R, O, MR, MO)
     s_col, d_col = m_color(R, O, MR, MO)
@@ -616,8 +725,8 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     for k, v in worst:
         hints.append("weakest region: %s (%.0f)" % (k, v["score"]))
     res = dict(scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
-               weights_note=WEIGHTS_NOTE, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
-               detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame=info),
+               weights_note=WEIGHTS_NOTE, inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
+               detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame={k: v for k, v in info.items() if k != "orig_masks"}),
                parts=parts, colour_parts=cparts, hints=hints,
                _arrays=dict(R=R, O=O, MR=MR, MO=MO, gap=g, comps=comps, edges=edges))
     return res
@@ -645,7 +754,7 @@ def heat_panel(res, scale=1.0, title=""):
     heat = 0.45 * luma(O)[..., None] + 0.55 * _heat(g)
     tiles = [R, O, sil, heat]
     W = S * 4
-    txt_h = 255
+    txt_h = 330
     canvas = Image.new("RGB", (W, S + 24 + txt_h), (18, 18, 22))
     d = ImageDraw.Draw(canvas)
     f, fb = _font(13), _font(16)
@@ -669,6 +778,14 @@ def heat_panel(res, scale=1.0, title=""):
     for h in res["hints"][:6]:
         d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
         y += 18
+    ins = res.get("inputs") or {}
+    srcs = "  ".join("%s: %s" % (k, str(v)[-70:]) for k, v in ins.items() if k in ("file", "ref", "ours"))
+    box = "  ".join("%s %s" % (k, ins[k]) for k in ("ref_box", "ours_box") if k in ins)
+    yw = canvas.height - 40 - 18 * (len(res.get("warnings", [])[:3]) + 2)
+    d.text((8, yw), "inputs  " + srcs, fill=(170, 200, 255), font=f)
+    d.text((8, yw + 18), ("crop  " + box + "   " + ins.get("how", "")) if box else "crop  whole images", fill=(170, 200, 255), font=f)
+    for i, wmsg in enumerate(res.get("warnings", [])[:3]):
+        d.text((8, yw + 36 + 18 * i), "WARNING " + wmsg[:190], fill=(255, 90, 90), font=f)
     wt = "  ".join("%s %.2f" % (k, v) for k, v in res["weights"].items())
     yb = canvas.height - 40
     d.text((8, yb), "%s   |   weights: %s   (%s)" % (res["scorer"], wt, res["weights_note"]), fill=(255, 200, 120), font=f)

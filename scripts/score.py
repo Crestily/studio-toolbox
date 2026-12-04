@@ -13,7 +13,7 @@ In python: from core.score1 import score, heat_panel, compare
 """
 import argparse, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from core.score1 import score, heat_panel, compare, split_pair, load, jsonable
+from core.score1 import score, heat_panel, compare, split_pair, load, jsonable, composite_reason
 
 
 def main():
@@ -26,15 +26,29 @@ def main():
     ap.add_argument("--out", default="/tmp/score"); ap.add_argument("--part", action="append", default=[])
     ap.add_argument("--history"); ap.add_argument("--tag", default="default")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--ref-mask", help="subject mask PNG for the reference (white = subject), made with scripts/make_mask.py; use for photos")
+    ap.add_argument("--ours-mask")
+    ap.add_argument("--allow-composite", action="store_true")
     ap.add_argument("--pockets", action="store_true", help="count enclosed see-through holes as background")
     a = ap.parse_args()
     if a.pockets:
         import core.score1 as _c; _c.POCKETS = True
     os.makedirs(a.out, exist_ok=True)
+    inputs = {}
     if a.pair:
-        ref, ours = split_pair(a.pair, a.split, a.gutter, a.trim, a.margin, [float(x) for x in a.cuts.split(",")] if a.cuts else None)
+        sinfo = {}
+        ref, ours = split_pair(a.pair, a.split, a.gutter, a.trim, a.margin, [float(x) for x in a.cuts.split(",")] if a.cuts else None, sinfo)
+        inputs = dict(file=a.pair, **sinfo)
+        print("split:", sinfo["how"], "| ref box", sinfo["ref_box"], "ours box", sinfo["ours_box"])
     elif a.ref and a.ours:
+        if os.path.abspath(a.ref) == os.path.abspath(a.ours):
+            sys.exit("REFUSED: --ref and --ours are the same file. Pass the reference photo and the raw render.")
         ref, ours = load(a.ref), load(a.ours)
+        inputs = dict(ref=a.ref, ours=a.ours)
+        bad = [x for x in (composite_reason(ref, "--ref " + os.path.basename(a.ref)), composite_reason(ours, "--ours " + os.path.basename(a.ours))) if x]
+        if bad and not a.allow_composite:
+            sys.exit("REFUSED: " + "; ".join(bad) + ".\nPass the RAW render (one image) to --ref and --ours, or give the glued side-by-side as the single PAIR argument "
+                     "(the tool splits it at the gutter). --allow-composite overrides.")
     else:
         ap.error("give PAIR.png or --ref and --ours")
     boxes = None
@@ -45,7 +59,13 @@ def main():
             boxes[n] = tuple(float(x) for x in v.split(","))
     kw = dict(size=a.size, align=a.align, boxes=boxes)
     t0 = time.time()
-    res = score(ref, ours, **kw)
+    from PIL import Image as _I
+    import numpy as _np
+    rm = _np.asarray(_I.open(a.ref_mask).convert("L")) / 255. if a.ref_mask else None
+    om = _np.asarray(_I.open(a.ours_mask).convert("L")) / 255. if a.ours_mask else None
+    if a.ref_mask:
+        inputs["ref_mask"] = a.ref_mask
+    res = score(ref, ours, inputs=inputs, ref_mask=rm, ours_mask=om, **kw)
     panel = heat_panel(res, title=a.tag if a.tag != "default" else "")
     panel.save(os.path.join(a.out, "score_panel.png"))
     out = jsonable(res)
@@ -59,10 +79,12 @@ def main():
                 r = json.loads(ln)
                 if r.get("tag") == a.tag:
                     prev = r
-        row = dict(t=time.strftime("%Y-%m-%d %H:%M:%S"), tag=a.tag, scorer=res["scorer"], overall=res["overall"], metrics=res["metrics"])
+        row = dict(t=time.strftime("%Y-%m-%d %H:%M:%S"), tag=a.tag, scorer=res["scorer"], inputs=inputs, overall=res["overall"], metrics=res["metrics"])
         open(a.history, "a").write(json.dumps(row) + "\n")
         if prev and prev.get("scorer") != res["scorer"]:
             out["vs_history"] = dict(incomparable=True, prev_scorer=prev.get("scorer", "unversioned"), now_scorer=res["scorer"])
+        elif prev and (prev.get("inputs", {}).get("ref_box"), prev.get("inputs", {}).get("ours_box")) != (inputs.get("ref_box"), inputs.get("ours_box")):
+            out["vs_history"] = dict(incomparable=True, prev_scorer="same scorer but DIFFERENT CROP BOXES", now_scorer=res["scorer"])
         elif prev:
             out["vs_history"] = dict(prev_overall=prev["overall"], delta=res["overall"] - prev["overall"],
                                      metric_delta={k: res["metrics"][k] - prev["metrics"][k] for k in res["metrics"]})
@@ -76,6 +98,8 @@ def main():
         print("  part %-14s %5.1f  iou %.2f edge %.2f fine %.2f col %.2f" % (k, v["score"], v["iou"], v["edge_ratio"], v["fine_ratio"], v["colour"]))
     for k, v in res["colour_parts"].items():
         print("  tone %-14s %5.1f  iou %.2f area %.2f fine %.2f" % (k, v["score"], v["iou"], v["area_ratio"], v["fine_ratio"]))
+    for w_ in res["warnings"]:
+        print("  WARNING:", w_)
     for h in res["hints"]:
         print("  -", h)
     if "vs_prev" in out:
