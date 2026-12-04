@@ -541,12 +541,22 @@ def build(verbose=True):
         if _sb:
             _pth = list(net.branches[_sb[0]]['path'])
             _z = np.array([net.P[i][2] for i in _pth])
-            _z0 = float(Z_TRUNK_TOP) - 0.5
+            # A TAPER MUST BE SCALE-FREE. Written as an absolute tip radius (0.012 m) and an absolute start
+            # height (Z_TRUNK_TOP - 0.5), it was correct for the tree it was written for and wrong for the next
+            # one: measured on a 21 m tree the axis fell by a factor of 11 between h 0.60 and 0.70 and the upper
+            # third sat under 3 px, most of it under 1 px, so the crown hung off a needle. The tip radius is now
+            # a FRACTION OF THE BASE RADIUS and the taper starts at a FRACTION OF THE TREE'S HEIGHT, so the same
+            # configuration gives the same tree at any size. Same class as every other defect tonight: a value
+            # nobody declared, in units that only held for one object.
+            _zall = net.P[:, 2]
+            _zlo, _zhi = float(_zall.min()), float(_zall.max())
+            _z0 = _zlo + float(os.environ.get('LEADER_Z0_FRAC', '0.46')) * (_zhi - _zlo)
             _up = _z > _z0
             if _up.any():
                 _i0 = int(np.argmin(np.abs(_z - _z0)))
                 _r0 = float(net.r[_pth[_i0]])
-                _r1 = float(os.environ.get('LEADER_TIP_R', '0.012'))
+                _rbase = float(net.r[_pth[0]])
+                _r1 = float(os.environ.get('LEADER_TIP_FRAC', '0.0164')) * _rbase
                 _zt = float(_z.max())
                 for _k, _i in enumerate(_pth):
                     if _z[_k] > _z0:

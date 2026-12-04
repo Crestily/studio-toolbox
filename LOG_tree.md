@@ -1301,3 +1301,17 @@ The table's finding: the axis radius falls by a factor of 11 between h 0.60 and 
 whole upper third of the axis is under 3 px wide, most of it under 1 px. That is the leader taper reaching
 LEADER_TIP_R 0.012 m at z 12.14 while the tree is 21 m tall - the taper is written for a shorter tree than the
 one that now exists. The upper axis is a needle, and the crown hangs off a needle.
+
+## The leader taper is scale-free now, and it is not touching the axis that is visible
+
+The taper is reparametrised: tip radius as a fraction of the base radius (LEADER_TIP_FRAC, default 0.0164 =
+0.012 m on a 0.73 m base) and the start at a fraction of the tree's height (LEADER_Z0_FRAC, default 0.46). Same
+tree at this size, identical to the metre, and now scale-free by construction.
+
+BUT THE PARAMETER HAS NO EFFECT ON THE VISIBLE AXIS. LEADER_TIP_FRAC 0.0164 vs 0.05 changes the taper's own
+print (0.012 -> 0.037 m at z 17.77) and leaves the measured axis identical:
+  h 0.70 r 0.0332 m, h 0.80 0.0141, h 0.90 0.0067, h 0.97 0.0039 - the same numbers at both settings.
+So the taper is written to a stem branch that is not on the axis chain; the appended leader is a separate branch
+and the pipe law alone sets its radius, which is why the upper third stays a needle whatever the taper says.
+The needle is therefore not a taper parameter at all: it is the pipe law on a stretch that carries almost no tips.
+Next: either taper the appended leader explicitly, or put laterals up there so the pipe law gives it mass.
