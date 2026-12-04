@@ -31,13 +31,17 @@ def _project(fields, ks, P, iters=2, e=None):
     return P
 
 
-def fuse_adaptive(fields, hs, k=0.01, grade=0.6, coarse=4, ratio=1.3, project=True, fuse_fn=None):
+def fuse_adaptive(fields, hs, k=0.01, grade=0.6, coarse=4, ratio=1.3, project=True, fuse_fn=None, weld_cell=0.15, max_rounds=60):
     """hs: one target cell size per field. Returns (V, F, info). info: counts, level histogram, fold-overs, manifold report."""
     if fuse_fn is None:
         import core41; fuse_fn = core41.fuse
     ks = list(k) if isinstance(k, (list, tuple)) else [k] * len(fields)
     h0 = float(min(hs))
     V0, F0 = fuse_fn(fields, k=k, h=h0, coarse=coarse)
+    if weld_cell:   # surface nets leaves pinches: weld at a fraction of the finest cell (0.15 cleans donkey-scale output), keep only if it stays closed+manifold
+        import bool1 as B
+        c0 = B.check((V0, F0)); Vw, Fw = B.weld((V0, F0), weld_cell * h0); cw = B.check((Vw, Fw))
+        if cw['closed'] and cw['manifold'] and abs(cw['volume'] - c0['volume']) <= 2e-3 * abs(c0['volume']): V0, F0 = _compact_mesh(Vw, Fw)
     s = np.min([hs[i] + grade * np.maximum(fields[i](V0), 0) for i in range(len(fields))], 0)
     lev = np.floor(np.log(np.maximum(s / h0, 1.0)) / np.log(ratio) + 0.5).astype(np.int64)
     lev[ratio ** lev < 1.5] = 0                                  # below 1.5 cells: leave the vertex alone
@@ -67,7 +71,7 @@ def fuse_adaptive(fields, hs, k=0.01, grade=0.6, coarse=4, ratio=1.3, project=Tr
         _, ei, ec = np.unique(ek, return_inverse=True, return_counts=True); ei = ei.reshape(-1)
         bad_e = (dc[di] > 1) | (ec[ei] != 2)
         bad_f |= bad_e.reshape(-1, 3).any(1)
-        if not bad_f.any() or rounds >= 12: break
+        if not bad_f.any() or rounds >= max_rounds: break
         badc = np.unique(Fk[bad_f]); badc = np.unique(np.concatenate([badc, Fk[bad_f].ravel()]))
         # also ungroup the 1-ring clusters of the bad triangles' original vertices
         orig = np.unique(F0[src[bad_f]]); badset = np.zeros(nC, bool); badset[badc] = True; badset[inv[orig]] = True
