@@ -4,9 +4,12 @@
   name, n_verts, n_faces, components, boundary_edges, non_manifold_edges, inconsistent_winding_edges,
   min_edge_m, max_edge_m, bbox_m, volume_m3 (blank unless closed), content hash.
   Exit 1 if any array is not a closed manifold; failing names print first.
-  --record   write per-array content hashes to gate_hashes.json (repo root)
+  --record   write per-array content hash and verdict to gate_hashes.json (repo root)
   --compare  re-hash and name any array whose content changed since --record (the stage-order assertion:
              a later stage silently overwriting an earlier stage's array shows up here by name)
+  --check    regression gate for commit.sh: exit 1 only if an array is OPEN that was NOT open at --record
+             (a known-open array being fixed is progress, not a failure; a NEW open array blocks the push).
+             Known-open arrays are printed loudly so nobody mistakes the pass for a clean repo.
 
 DECLARED VALUES, second half: scenes print, before building, every number they rely on, name and unit.
 Use declare(name, value, unit) from this file - a printed block, not a framework:
@@ -18,7 +21,12 @@ import sys, os, glob, json, hashlib
 import numpy as np
 
 
+DECLARED = []
+
+
 def declare(name, value, unit=''):
+    """Print a declared number and record it, so sheet1 can put the block on the picture."""
+    DECLARED.append((name, value, unit))
     print('DECLARE %-28s %s %s' % (name, value, unit))
 
 
@@ -119,7 +127,7 @@ def rows_for_file(path):
 
 def main():
     args = [a for a in sys.argv[1:]]
-    record = '--record' in args; compare = '--compare' in args
+    record = '--record' in args; compare = '--compare' in args; check = '--check' in args
     args = [a for a in args if not a.startswith('--')]
     paths = args or sorted(glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'exports', '*.npz')))
     sidecar = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'gate_hashes.json')
@@ -128,15 +136,30 @@ def main():
         rows += rows_for_file(p)
     if record:
         db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
-        for r in rows: db[r['name']] = r['hash']
+        for r in rows: db[r['name']] = dict(hash=r['hash'], verdict=r['verdict'])
         json.dump(db, open(sidecar, 'w'), indent=1, sort_keys=True)
         print('recorded %d hashes -> %s' % (len(rows), sidecar))
     if compare:
         db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
         for r in rows:
             old = db.get(r['name'])
-            if old is None: print('NEW     %s (no recorded hash)' % r['name'])
-            elif old != r['hash']: print('CHANGED %s  %s -> %s' % (r['name'], old, r['hash']))
+            oldh = old.get('hash') if isinstance(old, dict) else old
+            if oldh is None: print('NEW     %s (no recorded hash)' % r['name'])
+            elif oldh != r['hash']: print('CHANGED %s  %s -> %s' % (r['name'], oldh, r['hash']))
+    if check:
+        db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
+        new_bad = [r for r in rows if r['verdict'] == 'OPEN'
+                   and (db.get(r['name']) or {}).get('verdict') != 'OPEN']
+        known = [r for r in rows if r['verdict'] == 'OPEN' and r not in new_bad]
+        if known:
+            print('KNOWN-OPEN (recorded as open; not blocking): %s' % ', '.join(r['name'] for r in known))
+        if new_bad:
+            print('NEW OPEN ARRAYS - push blocked: %s' % ', '.join(r['name'] for r in new_bad))
+            for r in new_bad:
+                print('    %s: %d boundary edges, %d non-manifold, %d flipped, %s' %
+                      (r['name'], r['boundary'], r['nonman'], r['winding'], '; '.join(r['open_list']) or 'no per-component detail'))
+            sys.exit(1)
+        sys.exit(0)
     bad = [r for r in rows if not r['ok']]
     if bad:
         print('FAILING ARRAYS: %s' % ', '.join(r['name'] for r in bad))

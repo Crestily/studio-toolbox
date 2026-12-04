@@ -1,166 +1,186 @@
-"""sheet1: thin curved sheets from a few curves, with thickness, and deformers that cup, curl and ruffle them.
-numpy only. Nothing here knows an object: a sheet is a spine curve, a width profile and a handful of bend numbers.
+"""sheet1: ONE sheet function, so that a picture of record is the same object everywhere.
 
-A sheet lives in its own frame: u runs 0..1 along the length (local +y), v runs -1..1 across (local +x),
-local +z is the face normal. Everything is evaluated on a (nu, nv) grid, so any scalar field of (u, v) can be
-sampled on it (colour, glow, thickness) without a second parameterisation.
+  import sheet1
+  sheet1.make_sheet(meshes, verdict, 'renders/x_sheet.png', title='...', h_m=0.0035)
 
-  sheet(spine, width, ...)        -> Sheet (P (nu,nv,3), N, U, V, thickness T, cell size, edge weight E)
-    spine   : (k,2) control points (y, z) of the centre line, Catmull-Rom, resampled by arclength
-    width   : (m,) half-width control values along u (0 at a pointed end), Catmull-Rom
-    cup     : sideways curvature, z += cup * (v*w)^2 * profile(u).  profile may be a number or f(u)
-    edge    : extra edge roll (z += edge * |v|^edge_pow * w), negative rolls the other way
-    curl    : extra spine rotation toward the end, angle(u) = curl * u^curl_pow (radians) added along the length
-    ruffle  : amplitude of wavy edges, weight |v|^ruffle_pow, frequency (fu, fv), seeded
-    skew    : asymmetric half-widths, x = v*w*(1 + skew*sign(v))
-    sway    : sideways bow of the spine, x += sway*sin(pi*u)
-    twist   : rotation of the cross-section about the spine, angle(u) = twist * u
-    thickness: number or f(u, |v|): sheet thickness; thinning to `edge_thin` at the rim is built in
-  Sheet.skin(side) -> points, normals, uv for the +z face (side=+1) or the -z face (side=-1), offset by T/2
-  Sheet.mesh()     -> (V, F) quads of the mid surface (open, not for bool1)
-  place(sheet_points, M)          apply a 4x4 placement
-  smooth_noise(x, y, seed)        core.fbm, zero-centred
-  measure_overlap(...)            sheet-vs-sheet clearance report (see below)
-  push_apart(...)                 rotate sheets about a hinge until a clearance holds, and report what it could not do
+meshes: one (V, F) or a list of them. verdict: the dict below. The sheet, top to bottom:
+  1. VERDICT LINE, same words every time: fold-backs; resolution floor with the closest approach in METRES AND
+     CELLS; self-intersection; creases as a fraction and count over a stated angle at a stated h. Any PASS under
+     1.5 cells is flagged UNSUPPORTED inside the line, so a pass that the grid cannot support never reads clean.
+  2. DECLARED VALUES block, from gate.declare (every number the build relied on, name and unit).
+  3. FOUR ORTHOGRAPHIC clay views, one light, flat background, ONE shared scale, with a scale bar.
+  4. VIEW LABELS DERIVED FROM THE BBOX, never passed in: the widest axis is the span, the view looking along it
+     is FRONT; the second axis gives SIDE, the smallest gives TOP, plus one angled orthographic (ISO). Each
+     panel prints the axis extents under it, so a wrong label is visible on the picture.
+  5. The pass hash and the source commit in a corner.
+
+It measures and draws; it never builds geometry. verdict keys (all optional, missing ones print as not measured):
+  folds            int                                   fold-back count
+  resolution_floor dict(closest_m, cell_m, h_m, ok)      closest approach, and whether the grid supports it
+  self_intersection dict(verdict, n_crossing_pairs, n_duplicate_faces)
+  creases          dict(fraction, count, angle_deg, h_m)
+  pass_no          int or str                            printed next to the hash
 """
+import os
+import hashlib
+import subprocess
 import numpy as np
-from scipy.spatial import cKDTree
-from surf1 import catmull, curve_points
-from core import fbm
+from PIL import Image, ImageDraw
+import formcheck1 as FC
+
+BG = FC.BG
+CLAY = FC.CLAY
+CELL = 520
 
 
-def _arclen_resample(ctrl, n):
-    """Spine points evenly by arclength (surf1.curve_points) and the curve length."""
-    q = curve_points(ctrl, n)
-    return q, float(np.linalg.norm(np.diff(q, axis=0), axis=1).sum())
+def _font(size):
+    return FC._font(size)
 
 
-def smooth_noise(x, y, seed=0, octaves=3):
-    """Zero-centred noise in about [-1, 1] on (x, y), from core.fbm (reused, not rewritten); seed offsets the lattice."""
-    p = np.stack([np.asarray(x, float), np.asarray(y, float), np.full(np.shape(x), 17.31 * seed + 0.5)], -1)
-    return (fbm(p, octaves) - 0.44) * 2.3
+def mesh_hash(meshes):
+    h = hashlib.sha256()
+    for V, F in meshes:
+        h.update(np.round(np.asarray(V, float), 6).astype(np.float32).tobytes())
+        h.update(np.asarray(F, np.int32).tobytes())
+    return h.hexdigest()[:8]
 
 
-class Sheet:
-    def __init__(self, P, U, V, T, E, length, cell):
-        self.P, self.U, self.V, self.T, self.E, self.length, self.cell = P, U, V, T, E, length, cell
-        self.N = self._normals(P)
-
-    @staticmethod
-    def _normals(P):
-        du = np.gradient(P, axis=0); dv = np.gradient(P, axis=1)
-        n = np.cross(dv, du)                       # v x u -> +z when u=+y, v=+x
-        l = np.linalg.norm(n, axis=2, keepdims=True)
-        # at pointed ends du or dv can vanish: fall back to the neighbouring row
-        bad = l[..., 0] < 1e-9
-        if bad.any():
-            for _ in range(3):
-                n[bad] = np.roll(n, 1, axis=0)[bad]; l = np.linalg.norm(n, axis=2, keepdims=True); bad = l[..., 0] < 1e-9
-        return n / np.maximum(l, 1e-12)
-
-    def skin(self, side=1, M=None):
-        """Points, normals, (u, v), thickness for one face, offset half a thickness off the mid surface. M places them."""
-        P = self.P + side * self.N * (self.T / 2)[..., None]; N = self.N * side
-        UV = np.stack([self.U, self.V], -1)
-        P, N, UV, T = P.reshape(-1, 3), N.reshape(-1, 3), UV.reshape(-1, 2), self.T.reshape(-1)
-        if M is not None:
-            M = np.asarray(M, float); P = P @ M[:3, :3].T + M[:3, 3]; Rn = M[:3, :3] / np.linalg.norm(M[:3, :3], axis=0); N = N @ Rn.T
-        return P, N, UV, T
-
-    def mesh(self):
-        nu, nv = self.U.shape; idx = np.arange(nu * nv).reshape(nu, nv)
-        F = np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]], -1).reshape(-1, 4)
-        return self.P.reshape(-1, 3), F
+def source_commit(root=None):
+    root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        return subprocess.run(['git', '-C', root, 'rev-parse', '--short', 'HEAD'],
+                              capture_output=True, text=True, timeout=10).stdout.strip() or 'no-git'
+    except Exception:
+        return 'no-git'
 
 
-def sheet(spine, width, length_samples=None, nu=90, nv=48, cup=0.0, cup_profile=1.0, edge=0.0, edge_pow=3.0,
-          curl=0.0, curl_pow=3.0, ruffle=0.0, ruffle_pow=2.0, ruffle_freq=(3.0, 4.0), twist=0.0,
-          thickness=0.01, edge_thin=0.25, seed=0, spacing=None, ruffle_octaves=3, skew=0.0, sway=0.0):
-    """See module doc. Lengths are in scene units; `width` is half-width, so the sheet is 2*max(width) across (before cup)."""
-    sp, L = _arclen_resample(spine, nu)                                 # (nu,2): y, z along the spine
-    u = np.linspace(0, 1, nu); v = np.linspace(-1, 1, nv)
-    U, V = np.meshgrid(u, v, indexing='ij')
-    w = catmull(np.asarray(width, float)[:, None], u * (len(width) - 1))[:, 0]
-    w = np.maximum(w, 0.0)
-    # curl: rotate the spine's tangent by an extra angle growing toward the end, re-integrate by arclength
-    ds = np.linalg.norm(np.diff(sp, axis=0), axis=1); tang = np.diff(sp, axis=0); ang = np.arctan2(tang[:, 1], tang[:, 0])
-    ang = ang + curl * (((u[:-1] + u[1:]) / 2) ** curl_pow)
-    sp2 = np.vstack([sp[0], sp[0] + np.cumsum(np.stack([ds * np.cos(ang), ds * np.sin(ang)], 1), axis=0)])
-    y, z = sp2[:, 0][:, None] * np.ones_like(V), sp2[:, 1][:, None] * np.ones_like(V)
-    x = V * w[:, None] * (1 + skew * np.sign(V))                      # skew: one side wider than the other
-    x = x + sway * np.sin(np.pi * u)[:, None] * np.ones_like(V)         # sway: the whole sheet bows sideways along its length
-    prof = cup_profile(u) if callable(cup_profile) else np.full(nu, float(cup_profile))
-    dz = cup * (x ** 2) * prof[:, None] + edge * np.abs(V) ** edge_pow * w[:, None]
-    E = np.abs(V)                                                       # 0 centre, 1 rim
-    if ruffle:
-        n = smooth_noise(U * ruffle_freq[0] * 2, V * ruffle_freq[1], seed, ruffle_octaves)
-        dz = dz + ruffle * (E ** ruffle_pow) * np.minimum(w[:, None] / max(w.max(), 1e-9) * 2, 1) * n
-    if twist:
-        a = twist * U; c, s = np.cos(a), np.sin(a)
-        x, dz = x * c - dz * s, x * s + dz * c
-    P = np.stack([x, y, z + dz], -1)
-    T = thickness(U, E) if callable(thickness) else np.full(U.shape, float(thickness))
-    T = T * (1 - (1 - edge_thin) * E ** 3)
-    cell = float(np.median([np.linalg.norm(np.diff(P, axis=0), axis=2).mean(), np.linalg.norm(np.diff(P, axis=1), axis=2).mean()])) if spacing is None else spacing
-    return Sheet(P, U, V, T, E, L, cell)
+def verdict_line(v):
+    """The one sentence every sheet starts with. Same words, every time."""
+    folds = v.get('folds')
+    rf = v.get('resolution_floor') or {}
+    si = v.get('self_intersection') or {}
+    cr = v.get('creases') or {}
+    parts = []
+    parts.append('FOLDBACKS %s' % ('not measured' if folds is None else folds))
+    if rf:
+        cells_n = rf['closest_m'] / rf['cell_m'] if rf.get('cell_m') else float('nan')
+        flag = ''
+        if rf.get('ok') and cells_n < 1.5:
+            flag = ' UNSUPPORTED'
+        parts.append('RESOLUTION floor: closest approach %.3g mm = %.2f cells (h %.3g mm, cell %.3g mm)%s'
+                     % (1000 * rf['closest_m'], cells_n, 1000 * rf.get('h_m', float('nan')),
+                        1000 * rf['cell_m'], flag))
+    else:
+        parts.append('RESOLUTION floor: not measured')
+    if si:
+        parts.append('SELF-INTERSECTION %s (%d crossing pairs, %d duplicate faces)'
+                     % (si.get('verdict', '?'), si.get('n_crossing_pairs', -1), si.get('n_duplicate_faces', -1)))
+    else:
+        parts.append('SELF-INTERSECTION not measured')
+    if cr:
+        parts.append('CREASES %.2f%% of edges, %d over %.0f deg at h %.3g mm'
+                     % (100 * cr.get('fraction', float('nan')), cr.get('count', -1), cr.get('angle_deg', float('nan')),
+                        1000 * cr.get('h_m', float('nan'))))
+    else:
+        parts.append('CREASES not measured')
+    return '  |  '.join(parts)
 
 
-def measure_overlap(pointsets, ids_inner_of, clearance, k=1):
-    """For each sheet i, how close do its points come to the union of the sheets listed in ids_inner_of[i]?
-    pointsets: list of (n,3) sample clouds. Returns dict(min_dist (n_sheets,), pen (n_sheets,) count of points closer than `clearance`).
-    Distance only (no inside/outside sign): a report of near-contact, not of which side."""
-    out_min = np.full(len(pointsets), np.inf); out_pen = np.zeros(len(pointsets), int)
-    for i, others in enumerate(ids_inner_of):
-        if len(others) == 0: continue
-        tree = cKDTree(np.vstack([pointsets[j] for j in others]))
-        d, _ = tree.query(pointsets[i], k=k); out_min[i] = d.min(); out_pen[i] = int((d < clearance).sum())
-    return dict(min_dist=out_min, pen=out_pen)
+def _axes(meshes):
+    """Derived from the combined bbox: widest axis = span (front looks along it), second = side, smallest = top."""
+    V = np.vstack([np.asarray(m[0], float) for m in meshes])
+    ext = V.max(0) - V.min(0)
+    order = np.lexsort((np.arange(3), -ext))       # widest first, ties by axis order
+    return V.min(0), V.max(0), ext, order
 
 
-def push_apart(make_points, angle0, hinge_dirs, ids_inner_of, clearance, step_deg=1.5, max_deg=40.0, signed_ref=None):
-    """Per-sheet hinge rotation until the sheet clears the sheets it must sit outside of.
-    make_points(i, extra_angle_rad) -> (n,3) sample points of sheet i after rotating it extra_angle about its hinge.
-    ids_inner_of[i]: sheets that i must clear. Sheets are resolved in index order, so list inner ones first.
-    Returns (extra_angles, report) where report lists sheets still closer than `clearance` at max_deg (never silent)."""
-    n = len(angle0); extra = np.zeros(n); rep = []
-    cache = [None] * n
-    for i in range(n):
-        inner = ids_inner_of[i]
-        if len(inner) == 0:
-            cache[i] = make_points(i, 0.0); continue
-        tree = cKDTree(np.vstack([cache[j] for j in inner]))
-        a = 0.0
-        while True:
-            pts = make_points(i, np.radians(a)); d, _ = tree.query(pts)
-            if (d < clearance).sum() == 0 or a >= max_deg: break
-            a += step_deg
-        extra[i] = np.radians(a); cache[i] = pts
-        if (d < clearance).sum() > 0: rep.append(dict(sheet=i, close_points=int((d < clearance).sum()), min=float(d.min()), pushed_deg=a))
-    return extra, rep
+def _views(ext, order):
+    """Four orthographic cameras derived from the axes. Returns list of (label, R, note) with R rows = right, up, depth."""
+    span, second, small = int(order[0]), int(order[1]), int(order[2])
+    def R_for(right, up, depth):
+        return np.stack([np.eye(3)[right], np.eye(3)[up], np.eye(3)[depth]])
+    names = 'XYZ'
+    out = [
+        ('FRONT (along %s, the span)' % names[span], R_for(second, small, span)),
+        ('SIDE (along %s)' % names[second], R_for(span, small, second)),
+        ('TOP (along %s)' % names[small], R_for(span, second, small)),
+    ]
+    d = np.array([1.0, 1.0, 0.6]); d /= np.linalg.norm(d)
+    rt = np.cross(d, [0, 0, 1.0]); rt /= np.linalg.norm(rt)
+    up = np.cross(rt, d)
+    out.append(('ISO (orthographic)', np.stack([rt, up, d])))
+    return out
 
 
-def ramp(t, stops):
-    """Piecewise-linear colour ramp. t: array in [0,1] (clipped). stops: list of (position, (r,g,b)), ascending positions.
-    vary1.colour only blends two colours; a colour that changes several times across one surface needs this."""
-    t = np.clip(np.asarray(t, float), 0, 1); pos = np.array([s[0] for s in stops], float); col = np.array([s[1] for s in stops], float)
-    return np.stack([np.interp(t, pos, col[:, k]) for k in range(3)], -1)
+def make_sheet(meshes, verdict, path, title='', declared=None, cell=CELL, ss=2, root=None, commit=None):
+    """Draw the sheet and save it. Returns (PIL image, scale pixels-per-metre, hash8)."""
+    if isinstance(meshes, tuple):
+        meshes = [meshes]
+    meshes = [(np.asarray(V, float), np.asarray(F, np.int64)) for V, F in meshes]
+    V = np.vstack([m[0] for m in meshes])
+    F = np.vstack([m[1] + off for m, off in zip(meshes, np.cumsum([0] + [len(m[0]) for m in meshes[:-1]]))])
+    lo, hi, ext, order = _axes(meshes)
+    centre = (lo + hi) / 2
+    views = _views(ext, order)
+    # one shared scale from the largest projected extent of every view
+    big = 0.0
+    for lab, R in views:
+        P = (V - centre) @ R.T
+        big = max(big, np.ptp(P[:, 0]), np.ptp(P[:, 1]))
+    scale = 0.90 * cell / max(big, 1e-12)
+    imgs = []
+    for lab, R in views:
+        P = (V - centre) @ R.T
+        c = centre + 0.5 * (P[:, 0].min() + P[:, 0].max()) * R[0] + 0.5 * (P[:, 1].min() + P[:, 1].max()) * R[1]
+        r = FC.rasterise(V, F, R, c, scale, cell, ss)
+        imgs.append(FC.shade(r))
+    hdr_h = 120 + 18 * max(1, len(declared or []))
+    ftr_h = 54
+    W, H = 2 * cell, 2 * cell + hdr_h + ftr_h
+    sheet = Image.new('RGB', (W, H), (int(BG * 255),) * 3)
+    d = ImageDraw.Draw(sheet)
+    ft, fn, fs = _font(16), _font(13), _font(12)
+    y = 6
+    d.text((8, y), title or 'clay, orthographic, one scale, one light', fill=(20, 20, 20), font=ft); y += 22
+    vl = verdict_line(verdict or {})
+    for line in _wrap(vl, d, fs, W - 16):
+        d.text((8, y), line, fill=(40, 40, 40), font=fs); y += 15
+    y += 4
+    d.text((8, y), 'DECLARED VALUES', fill=(60, 60, 60), font=fs); y += 15
+    for name, value, unit in (declared or []):
+        d.text((8, y), '%-26s %s %s' % (name, value, unit), fill=(70, 70, 70), font=fs); y += 14
+    top = hdr_h
+    for i, (lab, img) in enumerate(zip([v[0] for v in views], imgs)):
+        x, yy = (i % 2) * cell, top + (i // 2) * cell
+        sheet.paste(Image.fromarray((img * 255).astype(np.uint8), 'L').convert('RGB'), (x, yy))
+        d.rectangle([x, yy, x + cell - 1, yy + cell - 1], outline=(190, 190, 190))
+        d.text((x + 8, yy + 6), lab, fill=(30, 30, 30), font=fn)
+        d.text((x + 8, yy + cell - 20), 'x %.3g   y %.3g   z %.3g m' % tuple(ext), fill=(90, 90, 90), font=fs)
+    # scale bar: a round number of metres about a fifth of the panel
+    target = 0.2 * cell / scale
+    mag = 10 ** np.floor(np.log10(max(target, 1e-9)))
+    bar = min([m * mag for m in (1, 2, 5, 10)], key=lambda b: abs(b - target))
+    bx, by = 8, H - 26
+    d.line([(bx, by), (bx + scale * bar, by)], fill=(30, 30, 30), width=3)
+    d.text((bx + scale * bar + 6, by - 8), '%.3g m' % bar, fill=(40, 40, 40), font=fs)
+    h8 = mesh_hash(meshes)
+    cm = commit or source_commit(root)
+    pn = (verdict or {}).get('pass_no')
+    d.text((W - 8 - d.textlength('hash %s  commit %s  pass %s' % (h8, cm, pn), font=fs), H - 22),
+           'hash %s  commit %s  pass %s' % (h8, cm, pn), fill=(60, 60, 60), font=fs)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    sheet.save(path)
+    return sheet, scale, h8
 
 
-def violations(points, inner_points, inner_normals, clearance, near=3.0):
-    """Signed sheet-vs-sheet test. `points` (n,3) must lie on the back side of the inner sheets (opposite their normals).
-    A point violates if it is closer than `clearance` to an inner point, or is on the normal side of the nearest inner point
-    within near*clearance (a crossing). Returns a boolean (n,). Distance and sign from the nearest sample only, so it can
-    misjudge at sheet edges; a report of likely contact, not a proof."""
-    tree = cKDTree(inner_points); d, j = tree.query(points)
-    sgn = ((points - inner_points[j]) * inner_normals[j]).sum(1)
-    return (d < clearance) | ((sgn > 0.5 * clearance) & (d < near * clearance))
-
-
-def grid_spacing(Pg):
-    """Per-point sampling spacing of a (nu,nv,3) grid: the largest distance to a grid neighbour. A splat radius below this leaves gaps,
-    above it blurs. Replaces one global cell size when the grid is anisotropic or its steps vary (base, tip, rim)."""
-    s = np.zeros(Pg.shape[:2])
-    du = np.linalg.norm(np.diff(Pg, axis=0), axis=2); dv = np.linalg.norm(np.diff(Pg, axis=1), axis=2)
-    s[:-1] = np.maximum(s[:-1], du); s[1:] = np.maximum(s[1:], du)
-    s[:, :-1] = np.maximum(s[:, :-1], dv); s[:, 1:] = np.maximum(s[:, 1:], dv)
-    return s
+def _wrap(text, draw, font, width):
+    words, lines, cur = text.split(' '), [], ''
+    for w in words:
+        t = (cur + ' ' + w).strip()
+        if draw.textlength(t, font=font) <= width:
+            cur = t
+        else:
+            lines.append(cur); cur = w
+    if cur:
+        lines.append(cur)
+    return lines

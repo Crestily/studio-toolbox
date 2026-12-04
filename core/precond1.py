@@ -1,5 +1,11 @@
 """precond1: declared numbers checked against the cell, before anything is built.
 
+CELL CONVENTION, stated once: the repo uses two, and they differ by 2.5x. The surface kernel's cell EQUALS its h
+(h 0.0035 m -> 3.50 mm cell). The form agent's cell is 2.5 * h (h 0.0035 m -> 8.75 mm cell). Every check here
+therefore takes the cell AND the h, both in metres, and prints both - a caller that passes its h as the cell
+gets a visibly wrong message instead of a silently wrong verdict. If your mesher's spacing is not equal to its h,
+pass the spacing you actually mesh at as the cell; h is printed only so the convention is on the record.
+
 Three checks, one family: a declared number that is degenerate against the grid. Each takes the declared
 number and the cell and prints BOTH in the message, so the fault is visible without a rebuild. Nothing
 here computes anything expensive: these are divisions and comparisons on numbers the caller already has.
@@ -36,16 +42,18 @@ def cells(feature_m, cell_m):
     return float(feature_m) / float(cell_m)
 
 
-def feature_cells(name, smallest_m, cell_m, min_cells=2.0):
-    """Refuse a declared feature thinner than min_cells cells across. Message carries both numbers."""
+def feature_cells(name, smallest_m, cell_m, h_m, min_cells=2.0):
+    """Refuse a declared feature thinner than min_cells cells across. Cell AND h are both required and both
+    printed, so a caller's wrong convention (h vs 2.5h) is visible in the message."""
     n = cells(smallest_m, cell_m)
     if n < min_cells:
         raise PreconditionError(
-            '%s: smallest dimension %g m is %.2f cells at cell %g m (need >= %g cells). '
+            '%s: feature %.3g mm, h = %.3g mm, cell = %.3g mm, %.2f cells (need >= %g). '
             'Below two cells the grid cannot represent the feature: a 1.2 mm vane at a 6 mm cell '
             'extracts an empty mesh; a 24 mm post at h 0.0437 m (0.55 cells) cannot be unioned into a '
-            '50 mm rail. Thin the cell to <= %g m or thicken the feature to >= %g m.'
-            % (name, smallest_m, n, cell_m, min_cells, smallest_m / min_cells, min_cells * cell_m))
+            '50 mm rail. Thin the cell to <= %.3g mm or thicken the feature to >= %.3g mm.'
+            % (name, 1000 * smallest_m, 1000 * h_m, 1000 * cell_m, n, min_cells,
+               1000 * smallest_m / min_cells, 1000 * min_cells * cell_m))
     return n
 
 

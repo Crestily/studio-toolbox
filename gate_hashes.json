@@ -1,43 +1,166 @@
 {
- "twr1_mesh.npz:frame": "8abbadf2c9",
- "twr1_mesh.npz:frame0": "1d6cc3a3dc",
- "twr1_mesh.npz:frame1": "cdfd977de0",
- "twr1_mesh.npz:frame10": "414742a9b6",
- "twr1_mesh.npz:frame11": "25626ec5e4",
- "twr1_mesh.npz:frame12": "3e70eee75c",
- "twr1_mesh.npz:frame13": "1c3632b0fd",
- "twr1_mesh.npz:frame14": "d9cd31a6e6",
- "twr1_mesh.npz:frame15": "b5f71d89ac",
- "twr1_mesh.npz:frame16": "be2630d23f",
- "twr1_mesh.npz:frame17": "318281b055",
- "twr1_mesh.npz:frame18": "a86cd96d9b",
- "twr1_mesh.npz:frame19": "755645c5c2",
- "twr1_mesh.npz:frame2": "d923891cca",
- "twr1_mesh.npz:frame20": "373b8465c4",
- "twr1_mesh.npz:frame21": "c58bdc0335",
- "twr1_mesh.npz:frame22": "086f261187",
- "twr1_mesh.npz:frame23": "0eab2dc937",
- "twr1_mesh.npz:frame24": "4004b71324",
- "twr1_mesh.npz:frame25": "aa452d50c6",
- "twr1_mesh.npz:frame26": "786915b623",
- "twr1_mesh.npz:frame27": "dea3f9414c",
- "twr1_mesh.npz:frame28": "fb98ed758e",
- "twr1_mesh.npz:frame29": "60e1911ed0",
- "twr1_mesh.npz:frame3": "50d2b47f04",
- "twr1_mesh.npz:frame30": "c0c23e2936",
- "twr1_mesh.npz:frame4": "286d3c7eba",
- "twr1_mesh.npz:frame5": "e1d5c452fd",
- "twr1_mesh.npz:frame6": "793e1e3faf",
- "twr1_mesh.npz:frame7": "665564a0ad",
- "twr1_mesh.npz:frame8": "0533dcfe52",
- "twr1_mesh.npz:frame9": "06ce2161f5",
- "twr1_mesh.npz:slab": "f01aac8303",
- "twr1_mesh.npz:slab0": "e6f9a6c034",
- "twr1_mesh.npz:slab1": "8089ba4160",
- "twr1_mesh.npz:slab2": "3aba8e9d0c",
- "twr1_mesh.npz:stone": "291d97b680",
- "twr1_mesh.npz:stone0": "c74f12b294",
- "twr1_mesh.npz:stone1": "8438415022",
- "twr1_mesh.npz:stone2": "3d1140b4a6",
- "twr1_mesh.npz:stone3": "0b6a5d8631"
+ "twr1_mesh.npz:frame": {
+  "hash": "8abbadf2c9",
+  "verdict": "ASSEMBLY"
+ },
+ "twr1_mesh.npz:frame0": {
+  "hash": "1d6cc3a3dc",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame1": {
+  "hash": "cdfd977de0",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame10": {
+  "hash": "414742a9b6",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame11": {
+  "hash": "25626ec5e4",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame12": {
+  "hash": "3e70eee75c",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame13": {
+  "hash": "1c3632b0fd",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame14": {
+  "hash": "d9cd31a6e6",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame15": {
+  "hash": "b5f71d89ac",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame16": {
+  "hash": "be2630d23f",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame17": {
+  "hash": "318281b055",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame18": {
+  "hash": "a86cd96d9b",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame19": {
+  "hash": "755645c5c2",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame2": {
+  "hash": "d923891cca",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame20": {
+  "hash": "373b8465c4",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame21": {
+  "hash": "c58bdc0335",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame22": {
+  "hash": "086f261187",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame23": {
+  "hash": "0eab2dc937",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame24": {
+  "hash": "4004b71324",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame25": {
+  "hash": "aa452d50c6",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame26": {
+  "hash": "786915b623",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame27": {
+  "hash": "dea3f9414c",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame28": {
+  "hash": "fb98ed758e",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame29": {
+  "hash": "60e1911ed0",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame3": {
+  "hash": "50d2b47f04",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame30": {
+  "hash": "c0c23e2936",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame4": {
+  "hash": "286d3c7eba",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame5": {
+  "hash": "e1d5c452fd",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame6": {
+  "hash": "793e1e3faf",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame7": {
+  "hash": "665564a0ad",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame8": {
+  "hash": "0533dcfe52",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:frame9": {
+  "hash": "06ce2161f5",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:slab": {
+  "hash": "f01aac8303",
+  "verdict": "ASSEMBLY"
+ },
+ "twr1_mesh.npz:slab0": {
+  "hash": "e6f9a6c034",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:slab1": {
+  "hash": "8089ba4160",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:slab2": {
+  "hash": "3aba8e9d0c",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:stone": {
+  "hash": "8dec7846c6",
+  "verdict": "ASSEMBLY"
+ },
+ "twr1_mesh.npz:stone0": {
+  "hash": "c74f12b294",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:stone1": {
+  "hash": "e680ad240b",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:stone2": {
+  "hash": "3d1140b4a6",
+  "verdict": "CLOSED"
+ },
+ "twr1_mesh.npz:stone3": {
+  "hash": "0b6a5d8631",
+  "verdict": "CLOSED"
+ }
 }

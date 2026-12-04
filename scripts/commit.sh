@@ -4,7 +4,7 @@
 # Needs ONE thing a fresh agent may not have: the push token. Looked up in this order, first hit wins:
 #   1. file named by $STUDIO_GH_TOKEN      2. /tmp/github_pat      3. `tools vault write-file` (only if `tools` runs in this box)
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
-# Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed).
+# Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed), 5 gate blocked.
 # Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
 # under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
 # and retries ONCE. It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
@@ -38,6 +38,17 @@ if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
   echo "NOTE: docs/LOG.md changes NOT committed. Rule: nobody edits docs/LOG.md - append to your own LOG_<subject>.md at the repo root." >&2
 fi
 "${G[@]}" commit -q -m "$MSG" || echo "nothing new to commit (pushing any earlier local commits)"
+
+# PRE-PUSH GATE: a scene whose exports fail the gate cannot be pushed without the author seeing it.
+# --check blocks only NEW open arrays (a known-open array being fixed is progress, not a failure).
+if [ -f "$ROOT/scripts/gate.py" ] && ls "$ROOT"/exports/*.npz >/dev/null 2>&1; then
+  if ! gate_out="$(cd "$ROOT" && python3 scripts/gate.py --check 2>&1)"; then
+    echo "$gate_out" >&2
+    echo "PUSH BLOCKED BY scripts/gate.py (exit 5). Fix the NEW open array(s) above, or if the defect is expected and owned, record it with: python3 scripts/gate.py --record" >&2
+    exit 5
+  fi
+  [ -n "$gate_out" ] && echo "$gate_out" >&2
+fi
 
 if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG"; exit 0; fi
 mask < "$ERR" >&2

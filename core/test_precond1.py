@@ -9,15 +9,15 @@ def chk(name, cond, note=''):
 
 # 1. feature under two cells: the 1.2 mm vane at a 6 mm cell extracted an EMPTY mesh
 try:
-    P.feature_cells('vane', 0.0012, 0.006); chk('1.2 mm vane at 6 mm cell refused', False)
+    P.feature_cells('vane', 0.0012, 0.006, 0.006); chk('1.2 mm vane at 6 mm cell refused', False)
 except P.PreconditionError as e:
     msg = str(e)
-    chk('1.2 mm vane at 6 mm cell refused', '0.0012' in msg and '0.006' in msg and '0.20' in msg, msg[:90])
+    chk('1.2 mm vane at 6 mm cell refused', '1.2 mm' in msg and 'cell = 6' in msg and '0.20 cells' in msg and 'h = 6' in msg, msg[:90])
 try:
-    P.feature_cells('post', 0.024, 0.0437); chk('24 mm post at h 0.0437 refused', False)
+    P.feature_cells('post', 0.024, 0.0437, 0.0437); chk('24 mm post at h 0.0437 refused', False)
 except P.PreconditionError as e:
-    chk('24 mm post at h 0.0437 refused', '0.55' in str(e) and '0.0437' in str(e), str(e)[:90])
-chk('12 mm feature at 6 mm cell passes (2.00 cells)', P.feature_cells('ok', 0.012, 0.006) == 2.0)
+    chk('24 mm post at h 0.0437 refused', '0.55 cells' in str(e) and 'h = 43.7' in str(e), str(e)[:90])
+chk('12 mm feature at 6 mm cell passes (2.00 cells)', P.feature_cells('ok', 0.012, 0.006, 0.006) == 2.0)
 
 # 2. wall an exact multiple of the cell: 12 mm at h 0.0015 gave 2712 degenerate faces; h 0.0014 is clean
 with warnings.catch_warnings(record=True) as w:
