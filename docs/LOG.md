@@ -1665,14 +1665,25 @@ blue bias 1.18; ours now (0.234, 0.286, 0.127). A brighter/wider variant (0.94/0
 BBOX refit to tree_v3 bounds ((-8.4,-8.4,0.0),(8.4,8.4,11.5)): crown top and roots were out of frame; score-neutral
 (the scorer aligns by bbox) but the render was visually cropped. Porosity on v3: 11.8% in 55 gaps, largest 0.92%,
 dominant share 11.2% - many small gaps, none dominant, open crown held.
-### Bike yardstick: 70.8 confirmed under the live id, and the pair-split trap that produces 72.4
-- Re-scored under score1 v1.5 #c66e3c22 with bike_ref#8cd4a03d: the bike reads 70.8 when the render panel is cropped
-  clear of the gutter (panels 0..900 and 926..1800 of the 1800 px sheet). It reads 72.4 when the pair is split at
-  --cuts 0.5, because that leaves the 26 px gutter in the render panel and it becomes a dark band on the left edge.
-  70.8 is the record and 72.4 is the same render with a bad crop, not a change in the yardstick.
-- The old code (#c2baac13) and the current code (#c66e3c22) both give 72.4 on the bad crop and 70.8 on the good one,
-  so the diagnostic-line change did not move the bike.
-- tree pass 20 and pass 22 re-verified under the live id: 54.6 and 56.6, matching the numbers on record. No
-  restatement needed for either.
-- docs/SCORING.md now carries this: cut on the far edge of the gutter, never combine --margin with --cuts, and a mask
-  passed by hand prints as "given" rather than its registered id.
+## SURFACE PATTERN API (core/surfpat1.py, scenes/surfpat1.py): numpy + scipy.sparse, imports nothing from other cores
+All measurements report what was PRODUCED; failures name the items, the numbers and the fix. Report items: name, ok, worst, message.
+
+- `mesh_data(V, F) -> V, T, area_t, Nf` : triangulated faces, areas, unit face normals.
+- `components(T, nv) -> label per vertex` : connected components (a multi-part mesh is measured and gridded per part).
+- `cotan_laplacian(V, T) -> sparse L` ; `curvature(V, F, smooth=1) -> dict(mean H, gauss K, k1, k2, kmax, normal)` per vertex. Checked: cylinder k=1.0000, sphere k=0.9999.
+- `bary/sample/closest_on_mesh` : evaluate any per-vertex field at arbitrary surface points; closest point + face + normal for arbitrary 3D points.
+- `height_field(V, direction)` : a coordinate as the field. `low_sources(V, F, direction, band)` / `boundary_sources(V, F)` : source vertex sets.
+- `geodesic_field(V, F, sources, t_scale=1.0) -> u per vertex` : heat-method distance along the surface, per-component source centring, clamped at 0. Sphere check vs arccos: max err 3%.
+- `distortion(V, F, u, lo=0.7, hi=1.4, sources=None) -> Report, per-face |grad u|` : 1.0 = du is a true length. Reports area-weighted mean, range, and the FRACTION OF AREA outside [lo, hi]; faces made only of source vertices are excluded (u = 0 there by definition) and the exclusion is stated.
+- `isolines(V, F, f, level) -> list of chains` : exact edge-crossing polylines of f == level, closed flagged.
+- `grid_on_surface(V, F, field, u_step, v_step, levels=None, u_range=None, u_start=0.5, curvature_field=None, u_step_fn=None, v_step_fn=None, n_cols=None, v_ref=(1,0,0), stagger=False, min_cols=2, max_stretch=1.4, drop_stretched=True, row_band=0.75, sources=None) -> Grid`
+  Rows = iso-lines of the field at levels spaced u_step (or u_step_fn(local curvature)); columns = arclength spacing v_step (or v_step_fn), closed rows close exactly (n=round(L/step)). Grid carries points, face, normal, tangent, u, v, row, col, step_u, step_v, k, speed, real_gap, mats (one 4x4 frame per point, columns = along-row, row-to-row, surface normal), rows, chains, report.
+  Report items: parameterisation (distortion), rows, columns (spacing error mean/worst; rows too short for even one column are listed with the fix: fewer columns via v_step_fn/n_cols, accept a fan min_cols=1, or u_range), row_gap (independent measurement: distance to the next level set, same component only; median, 95th percentile, worst WITH LOCATION - a lone worst far from the median is one ring converging, not a systematic error), stretched (points where |grad u| is outside [1/max_stretch, max_stretch]: dropped and listed, never silently placed).
+- `tiles(grid, subdiv=4, shrink=0.0, project=True, weld_tol=1e-7) -> dict(V, F, report)` : every grid cell becomes a quad subdivided and projected onto the surface; neighbours share edges exactly through canonical corner keys, so the seam gap before welding is 0.
+
+BUG (found by the sphere-with-height test, fixed): the heat method underflowed on long surfaces - with the textbook time step (mean edge length squared), the heat flow underflows to exactly 0 far from the sources, the normalised gradient is then 0/0, and the Poisson solve returns NaN or a frozen field. Fix: heat step = t_scale * max(mean edge, mesh diagonal / 9)^2, which keeps the flow above underflow everywhere; accuracy unchanged on the hand-check surfaces (cylinder still 1.000, sphere still 3%).
+
+Three-surface proof (scenes/surfpat1.py, docs/surfpat1_sheet.png, 9.2 s): ONE pattern() call with only numbers changed, no per-object branch. Distortion reported BEFORE looks are judged:
+- colonnade (6 tubes + slab, sources=low, u 0.45, v 0.5, k_gain 0.6): |grad u| mean 0.997, 1.0% of area outside [0.71,1.40] (1440 source-only faces excluded); columns mean err 1.5% worst 14.6%; row gap median 1.000, p95 28%; worst 1300% is one ring converging on the flat slab top, located at row 8 near (0.12,-0.15,4.90); 18 points dropped as stretched and listed.
+- repeated skin (undulating sheet, touching tiles, sources=low, n_cols=11 forced): 0.2% outside; column err 19.5%/23.2% is the price of forcing 11 columns on rows that wanted another count - reported, not hidden; 90 tiles, seam gap 0, weld 1517 pts.
+- ribbed shell (doubly curved bump, sources=boundary, k_gain 3.0, depth grows with k): 5.5% of area outside [0.71,1.40] - a doubly curved surface cannot be gridded without stretch (parent: do not force it to zero), the stretched fraction is reported and tiles are placed where stretch is acceptable; the 0.00 end of the range is the faces just past the boundary sources; ribs bunch at the high-curvature rim and element depth grows with k as designed.
