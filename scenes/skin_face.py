@@ -71,7 +71,10 @@ def meso_regions():
         R.append((c, A.fold(0.0025 * _a, 0.4, 0.0030 * _soft)))
     return R
 
-PORE_AREA = lambda P: np.clip(1.0 - (np.abs(P[:, 0]) / 0.06) ** 2, 0, 1) * (P[:, 1] < -0.03) * np.clip((0.02 - P[:, 2]) / 0.02, 0, 1) * np.clip((P[:, 2] + 0.095) / 0.02, 0, 1)
+def PORE_AREA(P):
+    """pores only where skin is oily and thick-pored: nose and the crease beside it. Cheeks, chin, jaw, lids and forehead are smooth skin: no micro layer there."""
+    d = np.sqrt(((P[:, 0]) / 0.024) ** 2 + ((P[:, 1] + 0.094) / 0.034) ** 2 + ((P[:, 2] + 0.016) / 0.032) ** 2)
+    return np.clip(1.0 - d, 0, 1) ** 0.5 * (P[:, 1] < -0.06)
 
 def make(layers=('macro', 'meso', 'micro'), h_coarse=0.012, ppf=3.0, pore=0.00035):
     V, F = _HV, _HF
@@ -123,7 +126,7 @@ VIEW = os.environ.get('MSC_VIEW', 'front')
 _az = dict(front=0.0, three=0.7, side=1.45, o_front=0.0, o_side=1.5708, o_back=3.1416, o_top=0.0)[VIEW]
 if VIEW.startswith('o_'):   # near-orthographic: camera 4 m away, fov scaled so the head has the same scale in all four views (0.30 m across)
     _el = 1.5 if VIEW == 'o_top' else 0.0
-    CAM = dict(pos=_c(_az, _el, 4.0), target=(0, -0.01, -0.02), fov=2.6)
+    CAM = dict(pos=_c(_az, _el, 4.0), target=(0, -0.01, -0.02), fov=5.2)
 else: CAM = dict(pos=_c(_az, 0.05), target=(0, -0.01, 0.0), fov=22)
 LIGHTS = [dict(dir=(0.35, -0.7, 0.6), color=(1.0, 0.97, 0.92), intensity=1.0, shadow=True), dict(dir=(-0.6, -0.4, 0.2), color=(0.7, 0.7, 0.75), intensity=0.35, shadow=False)]; ENV = {}; EXPOSURE = 1.0
 if __name__ == '__main__': print(R.stats); print(M.density_report(R.V, R.F))

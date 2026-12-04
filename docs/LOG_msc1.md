@@ -69,7 +69,14 @@ Files: core/aniso1.py, core/multiscale1.py, core/test_msc1.py (4 checks pass), s
   unchanged; re-measure with a tighter filter before quoting.
 
 ## pass 12 (renders_msc/p12_c003cb87)
+**HEADLINE: the operator bought 1.3 degrees, the parent's shape bought 25.** Cranium/temples p95 crease angle at h=0.003: hard min 43.3, smooth min 18.4, fillet 17.1. Smooth min to fillet is 1.3 degrees. Tapering the cranium toward the face as one mass is what removed the shelf (43.3 to 17.1 is 26; the operator alone is 1.3). The parent's shape decides the crease; the operator and its contact length barely matter. This agrees with the boolean agent: a cylinder parent leaves 15 to 33 degrees, a blob parent 2 to 6.
+
+Junction table (p95 |signed dihedral|, degrees, h=0.003, hard min / smooth min / fillet): cranium/temples 43.3/18.4/17.1; cheekbone/face 40.1/12.7/11.7; chin/jaw 47.8/6.7/5.9; nose/maxilla 69.8/23.1/19.4; lids/brow 43.9/24.2/22.9; ear/skull 41.3/33.3/33.0. Caveat: the mask (both mass fields within fillet radius + 1 mm) is wide, so p95 mixes the junction with the masses' own curvature. Lid and ear masses are 3 to 7 mm radius, so their angles are mostly curvature, not crease. Max-crease values are noisier than p95.
 - Cranium tapered toward the face (one mass, no wide sphere meeting a narrow face), brow fillet 0.022, asymmetry parameter MSC_ASYM (1.5 mm: eye line, nose, mouth, ear height), 60 mm ear with helix, lobe, concha, antihelix, tragus. Ear measured against the ear-less head (verts > 1.5 mm off it): top 4.3 / 2.7 mm below BROW_Z, bottom 0.0 / 2.0 mm from NOSE_BASE_Z (R/L), height 67 mm incl. lobe.
 - scripts/junction_measure.py: junction-masked signed skin1.edge_dihedral, hard min vs smooth min vs fillet, no carves, same mesher. Run at h=0.003 (comparable to the connection engine table) and 0.002. Mask = both mass fields within fillet radius + 1 mm.
 - Near-ortho views o_front/o_side/o_back/o_top (camera 4 m, fov 2.6) and section_p12.png. Faults: framing crops the head, lower-face skin lumpy, back view is a plain egg (no occiput/nape).
 - 138,175 verts, 276,359 tris, edge min 0.16 mm max 2.9 mm. No scorer.
+
+## pass 13
+- Lumpy cheeks and chin: macro+meso renders clean, adding the micro layer produced the lumps (relief1 ridged at 2.5 mm feature over the whole lower face). Skin there is the smoothest on the head, so the micro mask (PORE_AREA) is now nose and the crease beside it only. A placement fault, not an amplitude one: the amplitude (0.35 mm) did not change.
+- Ortho views reframed to a 0.36 m field.
