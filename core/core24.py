@@ -332,3 +332,13 @@ def stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height
                                         pieces=pieces, length_jitter=length_jitter,
                                         spread_jitter=spread_jitter, tip_children=1)
     return segs
+
+
+def instance_tint(n, spread=0.22, hue=0.06, seed=0.0):
+    """Per-copy colour variation for a repeated shape: (n, 3) multipliers around 1.
+    `spread` is the brightness range between copies and `hue` lets the three channels drift apart, so a
+    field of repeated copies is not one flat colour. Deterministic for a given seed."""
+    rng = np.random.default_rng(int(abs(seed) * 7919) % (2 ** 32))
+    v = 1.0 + rng.normal(0.0, float(spread), int(n))
+    h = rng.normal(0.0, float(hue), (int(n), 3))
+    return np.clip(v[:, None] + h, 0.05, 2.0)

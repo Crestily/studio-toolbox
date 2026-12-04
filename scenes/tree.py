@@ -20,7 +20,7 @@ SEGS = stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), hei
                           depth=4, children=2, seed=3.0, pieces=5, bend=0.34, start_frac=0.20,
                           radius_shrink=0.72, lateral_radius=0.88, taper=0.34,
                           spread_jitter=0.16, length_jitter=0.16, wobble=0.035,
-                          spread_profile=[1.34, 1.28, 1.18, 1.08, 1.00, 0.94, 0.90],
+                          spread_profile=[0.94, 1.04, 1.12, 1.14, 1.08, 0.98, 0.92],
                           length_profile=[1.24, 1.30, 1.26, 1.16, 1.06, 0.96, 0.90], child_shrink=0.48)
 
 # roots: the same skeleton tool, laid almost flat, for the flare at the base
@@ -50,10 +50,10 @@ _r = np.random.default_rng(11)
 LEAF_AT = LEAF_AT + _r.normal(0.0, 0.17, LEAF_AT.shape)
 LEAF_AIM = LEAF_AIM + _r.normal(0.0, 0.50, LEAF_AIM.shape)
 _c = LEAF_AT.mean(0)
-_rr = np.percentile(np.abs(LEAF_AT - _c), 97.0, axis=0) * 1.45
-_keep = envelope(LEAF_AT, _c, _rr, power=2.0, wobble=0.10, seed=2.0) > 0.5
-LEAF_AT, LEAF_AIM = LEAF_AT[_keep], LEAF_AIM[_keep]
+_rr = np.percentile(np.abs(LEAF_AT - _c), 97.0, axis=0)
 CROWN = (_c, _rr)
+# The boundary is not used to trim leaves: it cut the leaf points off the ends of the outer limbs and
+# left them as bare sticks poking out of the crown. It stays available for scenes that want it.
 
 def leafcard(P):
     # two leaves off one stalk point, each at its own angle and twist: a leaf with curl and a midrib
@@ -82,6 +82,7 @@ COLORS = {'trunk': (0.44, 0.36, 0.28), 'leaves': (0.31, 0.45, 0.23), 'leafcard':
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 MATERIALS = {'bark': dict(alpha=1.0, spec=0.04, rough=0.9), 'leaf': dict(alpha=1.0, spec=0.22, rough=0.5)}
 MATERIALS_OF = {'trunk': 'bark', 'leaves': 'leaf', 'leafcard': 'leaf'}
+INSTANCE_TINT = {'leaves': dict(spread=0.20, hue=0.075, seed=4.0)}
 SPACING = {'trunk': 0.018, 'leaves': 0.0050, 'leafcard': 0.0050}
 VIEWS = {'three4': dict(pos=(11.0, 14.5, 5.2), target=(0.0, 0.0, 4.80), fov=34),
          'front': dict(pos=(0.0, 30.0, 4.5), target=(0.0, 0.0, 4.5), fov=34),

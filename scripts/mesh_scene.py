@@ -64,6 +64,7 @@ for o in sc.objs:
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     meshes[o.name] = (v, f)
 # render-time repetition: a base shape meshed once, repeated as many times as the scene asks
+INST_COPIES = {}
 for _nm, _sp in getattr(m, 'INSTANCES', {}).items():
     if _sp['base'] not in meshes:
         continue
@@ -72,6 +73,7 @@ for _nm, _sp in getattr(m, 'INSTANCES', {}).items():
     _V, _F = instances(_bv, _bf, _sp.get('at'), _sp.get('aim'), _sp.get('scale', 1.0), _sp.get('seed', 0.0),
                        _sp.get('spin', True), _sp.get('jitter', 0.0), _sp.get('tilt', 0.0))
     meshes[_nm] = (_V, _F); O[_nm] = O[_sp['base']]
+    INST_COPIES[_nm] = (len(_sp['at']), max(1, len(_V) // max(1, len(_sp['at']))))
     print(_nm, len(_V), 'verts from', len(_sp['at']), 'copies of', _sp['base'], '%.1f s' % (time.time() - _t), flush=True)
 for _nm, _sp in getattr(m, 'INSTANCES', {}).items():
     meshes.pop(_sp['base'], None)
@@ -120,7 +122,14 @@ for name, (v, f) in meshes.items():
     if name in DRAPE_OBJECTS:
         v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
         print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))
-    COL.append(np.tile(_C.get(name, _DC), (len(v), 1))); GRP.append(np.full(len(v), len(GRP)))
+    _col = np.tile(_C.get(name, _DC), (len(v), 1))
+    _tt = getattr(m, 'INSTANCE_TINT', {}).get(name)
+    if _tt and name in INST_COPIES:
+        from core24 import instance_tint
+        _nc, _per = INST_COPIES[name]
+        _col = _col * np.repeat(instance_tint(_nc, **_tt), _per, axis=0)[:len(v)]
+        print(name, 'per-copy tint %.2f..%.2f' % (_col[:, 1].min(), _col[:, 1].max()))
+    COL.append(_col); GRP.append(np.full(len(v), len(GRP)))
     _ts = getattr(m, 'TOON_SMOOTH', {}).get(name, 0)
     if os.environ.get('TOON') and _ts: n = mesh_normals(mesh_smooth(v, f, iters=_ts, lam=0.5), f)
     V.append(v); Nn.append(n); SPC.append(np.full(len(v), getattr(m, 'SPACING', {}).get(name, 0.0045)))

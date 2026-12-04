@@ -1117,3 +1117,10 @@ straight where the oak's fork irregularly and arch, and the bark relief does not
   left; the outline is a fan, not a dome; leaf colour is one flat green with no per-leaf variation; bark
   relief is still not visible at render distance.
 - Ceiling at this frame size: about 2.8 M leaf vertices. 3.0 M and above is killed.
+
+## Tree pass 12: per-copy leaf colour variation
+- `core24.instance_tint` gives every repeated copy its own brightness and per-channel drift; `mesh_scene`
+  applies it when a scene declares `INSTANCE_TINT`, so a field of repeated elements is no longer one
+  flat colour. Visible: the crown now has light and dark leaves mixed through it.
+- The boundary tool is no longer used to trim leaves: it cut the leaf points off the ends of the outer
+  limbs and left bare sticks poking out of the crown. It stays available for scenes that want it.
