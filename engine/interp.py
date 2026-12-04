@@ -48,7 +48,7 @@ def run_program(prog, seed=None, graph=None, quiet=False):
     g = graph or Graph()
     F = Fields(prog.get('fields', {}), {})
     g.fields = F
-    c = ops.Ctx(g, F, prog.get('rules', {}), prog.get('protos', {}), seed if seed is not None else prog.get('seed', 0))
+    c = ops.Ctx(g, F, prog.get('rules', {}), prog.get('protos', {}), seed if seed is not None else prog.get('seed', 0), prog.get('params', {}))
     trace = []
     _run_steps(c, prog['steps'], trace)
     g.log = trace

@@ -72,7 +72,26 @@ def render(items, cam, W=900, H=900, look=None, light=(0.5, -0.6, 0.8), bg=(0.96
     return img
 
 
+def _split_big(V, F, cols, thr, rounds=7):
+    """Cut triangles whose longest edge exceeds thr, so depth-sorting by centroid stays honest for big walls."""
+    for _ in range(rounds):
+        A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+        e = np.stack([np.linalg.norm(B - A, axis=1), np.linalg.norm(C - B, axis=1), np.linalg.norm(A - C, axis=1)], 1)
+        big = e.max(1) > thr
+        if not big.any(): break
+        k = e.argmax(1)
+        keep = F[~big]; ck = None if cols is None else cols[~big]
+        Fb = F[big]; kb = k[big]
+        i0 = Fb[np.arange(len(Fb)), kb]; i1 = Fb[np.arange(len(Fb)), (kb + 1) % 3]; i2 = Fb[np.arange(len(Fb)), (kb + 2) % 3]
+        M = (V[i0] + V[i1]) / 2; mi = np.arange(len(V), len(V) + len(Fb)); V = np.vstack([V, M])
+        F = np.vstack([keep, np.stack([i0, mi, i2], 1), np.stack([mi, i1, i2], 1)])
+        if cols is not None: cols = np.vstack([ck, cols[big], cols[big]])
+    return V, F, cols
+
+
 def _tris(out, V, F, color, cam, W, H, L, cols=None):
+    if len(F) < 20000:
+        V, F, cols = _split_big(V, F, cols, cam['ext'] / 14.0)
     p, z, s = project(cam, V, W, H)
     A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     N = np.cross(B - A, C - A); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)

@@ -113,9 +113,11 @@ def realize(g, mode='full', rules=None, _cache=None, tags=None):
         for n in sw:
             P = n.props['_path']; items.append(dict(kind='lines', A=P[:-1], B=P[1:], w=np.full(len(P) - 1, 0.5 * (n.r0 + n.r1)), tag='sweep', order=np.full(len(P) - 1, n.props.get('axis_order', 0.0)), tags=[n.tag] * (len(P) - 1)))
         for n in live:
-            if n.shape in ('box', 'panel'):
+            if n.shape == 'box':
+                V_, F_ = layout1.box(1, 1, 1, center=False); items.append(dict(kind='tris', V=layout1.apply(_mat(n), V_), F=_tri(F_), tag=n.tag))
+            if n.shape in ('panel',):
                 o, U, V, W = n.o, n.U, n.V, n.W
-                if n.shape == 'box': E = [(o, o + U), (o + V, o + U + V), (o, o + V), (o + U, o + U + V)]; E += [(a + W, b + W) for a, b in E] + [(p, p + W) for p in (o, o + U, o + V, o + U + V)]
+                if n.shape == 'box': pass
                 else: E = [(o, o + U), (o + V, o + U + V), (o, o + V), (o + U, o + U + V)]
                 items.append(dict(kind='lines', A=np.array([a for a, b in E]), B=np.array([b for a, b in E]), w=np.zeros(len(E)), tag=n.shape, order=np.zeros(len(E)), tags=[n.tag] * len(E), thin=True))
         return items

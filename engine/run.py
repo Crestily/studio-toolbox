@@ -19,6 +19,7 @@ def main():
     os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
     t0 = time.time(); g = run_program(prog); print('graph built %.1fs' % (time.time() - t0)); print(g.describe())
     g.save(out + '_graph')
+    from .draw import draw; draw(g, out + '_graph.png', os.path.basename(a[0]))
     look = {k: tuple(v) for k, v in prog.get('look', {}).items()}
     views = prog.get('views', {'three4': dict(az=35, el=10)})
     for mode in (['struct'] if '--struct' in flags else []) + (['full'] if '--full' in flags else []):

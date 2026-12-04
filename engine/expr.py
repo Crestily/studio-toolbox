@@ -6,6 +6,7 @@ import numpy as np
 _FUNCS = dict(sin=np.sin, cos=np.cos, tan=np.tan, sqrt=lambda a: np.sqrt(np.maximum(a, 0)), exp=np.exp, log=lambda a: np.log(np.maximum(a, 1e-12)),
               abs=np.abs, minimum=np.minimum, maximum=np.maximum, clip=np.clip, where=np.where, floor=np.floor, ceil=np.ceil,
               pow=np.power, pi=np.pi, min=np.minimum, max=np.maximum, round=np.round,
+              pick=lambda i, *v: np.array(v, float)[np.clip(np.asarray(i).astype(int), 0, len(v) - 1)],
               smooth=lambda a, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((a - lo) / np.maximum(hi - lo, 1e-12), 0, 1)))
 _OK = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Compare, ast.BoolOp, ast.IfExp, ast.Call, ast.Name, ast.Load, ast.Constant,
        ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.USub, ast.UAdd, ast.Not, ast.And, ast.Or, ast.Lt, ast.Gt, ast.LtE,
@@ -19,7 +20,7 @@ def compile_expr(src):
         for n in ast.walk(tree):
             if not isinstance(n, _OK):
                 raise ValueError('expression node not allowed: %s in %r' % (type(n).__name__, src))
-            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and (n.func.id in _FUNCS or n.func.id in ('field', 'rnd', 'ifelse'))):
+            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and (n.func.id in _FUNCS or n.func.id in ('field', 'rnd'))):
                 raise ValueError('function not allowed in %r' % src)
         _CACHE[src] = compile(tree, '<expr>', 'eval')
     return _CACHE[src]

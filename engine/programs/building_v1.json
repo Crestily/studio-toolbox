@@ -1,0 +1,82 @@
+{"seed": 5,
+ "params": {"spx": -16.0, "spy": -2.0},
+ "fields": {"vary": {"type":"noise","scale":9.0,"seed":3,"amp":1.0},
+            "bayw": {"type":"noise","scale":14.0,"seed":8,"amp":1.0}},
+ "protos": {"unit": {"kind":"box","size":[1,1,1],"center":true}},
+ "look": {"podium":[0.46,0.51,0.58],"main":[0.78,0.78,0.80],"secondary":[0.78,0.78,0.80],"connector":[0.72,0.74,0.78],"wing":[0.7,0.72,0.76],
+          "plate":[0.88,0.87,0.83],"cage":[0.66,0.69,0.74],"bridge":[0.64,0.67,0.72],
+          "wall":[0.09,0.14,0.21],"swall":[0.94,0.92,0.87],"fins":[0.56,0.56,0.55],"bands":[0.95,0.94,0.91],"slots":[0.09,0.14,0.21],
+          "diag":[0.62,0.65,0.70],"frame":[0.15,0.17,0.20],"column":[0.90,0.88,0.84],"crown":[0.66,0.69,0.74],"mast":[0.24,0.25,0.27],"truss":[0.64,0.67,0.72]},
+ "views": {"three4": {"az": -40, "el": 8, "W": 900, "H": 1100, "line_scale": 1.0}, "front": {"az": 0, "el": 3, "W": 1000, "H": 1000}},
+ "steps": [
+  {"op":"Seed","tag":"podium","shape":"box","items":[{"c":[7.0,0.0,11.0],"size":[46.0,44.0,22.0],"props":{"level":0,"role_id":0,"diag":0,"stone":0}}]},
+  {"label":"massing rules (level derivation)","op":"Rewrite","max_iter":8,"rules":{
+    "podium":[
+      {"op":"Seed","tag":"main","shape":"box","from":"$",
+       "sx":"=lu*(1-0.5-0.045*sin(1*1.7+(level+1)*0.9))","sy":"=lv*(1-0.5*0.8-0.055*sin(1*1.7+(level+1)*0.9))",
+       "x":"=cx+(spx-cx)*0.18+3.4*sin(1*1.7+(level+1)*0.9)","y":"=cy+(spy-cy)*0.18*0.6+2.8*cos(1*1.7+(level+1)*0.9)",
+       "z":"=oz+lw-6+19","sz":38.0,"props":{"level":"=level+1","role_id":1,"diag":1,"stone":0}},
+      {"op":"Seed","tag":"secondary","shape":"box","from":"$","sx":"=lu*0.565","sy":"=lv*0.636","x":"=spx-32","y":"=cy-8","z":51.0,"sz":62.0,
+       "props":{"level":"=level+1","role_id":2,"diag":1,"stone":0}},
+      {"op":"Seed","tag":"connector","shape":"box","from":"$","sx":"=lu*0.61","sy":"=lv*0.55","x":"=cx+(spx-cx)*0.75","y":"=cy-4","z":38.0,"sz":36.0,
+       "props":{"level":"=level+1","role_id":3,"diag":1,"stone":0}}],
+    "main":[
+      {"op":"Seed","tag":"main","shape":"box","from":{"tag":"main","scope":true,"where":"=level<5"},
+       "sx":"=lu*(1-0.055-0.045*sin(1*1.7+(level+1)*0.9))","sy":"=lv*(1-0.055*0.8-0.055*sin(1*1.7+(level+1)*0.9))",
+       "x":"=cx+(spx-cx)*0.18+3.4*sin(1*1.7+(level+1)*0.9)","y":"=cy+(spy-cy)*0.18*0.6+2.8*cos(1*1.7+(level+1)*0.9)",
+       "z":"=oz+lw-6+pick(level,38,32,26,28,20)/2","sz":"=pick(level,38,32,26,28,20)","props":{"level":"=level+1","role_id":1,"diag":0,"stone":"=where(level==3,1,0)"}}],
+    "secondary":[
+      {"op":"Seed","tag":"secondary","shape":"box","from":{"tag":"secondary","scope":true,"where":"=level<4"},
+       "sx":"=lu*(1-0.055-0.045*sin(2*1.7+(level+1)*0.9))","sy":"=lv*(1-0.055*0.8-0.055*sin(2*1.7+(level+1)*0.9))",
+       "x":"=cx+(spx-cx)*0.22+3.4*sin(2*1.7+(level+1)*0.9)","y":"=cy+(spy-cy)*0.22*0.6+2.8*cos(2*1.7+(level+1)*0.9)",
+       "z":"=oz+lw-6+pick(level-1,30,26,24)/2","sz":"=pick(level-1,30,26,24)","props":{"level":"=level+1","role_id":2,"diag":0,"stone":0}}],
+    "connector":[
+      {"op":"Seed","tag":"connector","shape":"box","from":{"tag":"connector","scope":true,"where":"=level<2"},
+       "sx":"=lu*(1-0.14-0.045*sin(3*1.7+(level+1)*0.9))","sy":"=lv*(1-0.14*0.8-0.055*sin(3*1.7+(level+1)*0.9))",
+       "x":"=cx+(spx-cx)*0.30+3.4*sin(3*1.7+(level+1)*0.9)","y":"=cy+(spy-cy)*0.30*0.6+2.8*cos(3*1.7+(level+1)*0.9)",
+       "z":"=oz+lw-6+7","sz":14.0,"props":{"level":"=level+1","role_id":3,"diag":0,"stone":0}}]}},
+  {"label":"wings main +","op":"Seed","tag":"wing","shape":"box","from":{"tag":"main","where":"=(level==1)|(level==3)|(level==2)"},"count":1,
+   "sx":"=lu*0.62","sy":"=lv*0.55","x":"=cx","y":"=cy+lv/2+lv/2*0.55","z":"=oz+lw*0.3+lw*0.55/2","sz":"=lw*0.55","props":{"level":"=level+1","role_id":1,"diag":0,"stone":0}},
+  {"label":"wings main -","op":"Seed","tag":"wing","shape":"box","from":{"tag":"main","where":"=(level==2)|(level==4)"},
+   "sx":"=lu*0.62","sy":"=lv*0.55","x":"=cx","y":"=cy-lv/2-lv/2*0.55","z":"=oz+lw*0.3+lw*0.55/2","sz":"=lw*0.55","props":{"level":"=level+1","role_id":1,"diag":0,"stone":0}},
+  {"label":"wings secondary","op":"Seed","tag":"wing","shape":"box","from":{"tag":"secondary","where":"=(level==2)|(level==3)"},
+   "sx":"=lu*0.62","sy":"=lv*0.55","x":"=cx","y":"=cy-lv/2-lv/2*0.55","z":"=oz+lw*0.3+lw*0.55/2","sz":"=lw*0.55","props":{"level":"=level+1","role_id":2,"diag":0,"stone":0}},
+  {"label":"floor plates","op":"Seed","tag":"plate","shape":"box","from":{"tags":["main","secondary"],"where":"=(level>=2)|(role_id==1)"},
+   "sx":"=lu+1.4","sy":"=lv+1.4","x":"=cx","y":"=cy","z":"=oz-0.4","sz":0.8,"props":{"level":"=level","role_id":"=role_id","diag":0,"stone":0},"layer":"skeleton"},
+  {"label":"crown cages","op":"Seed","tag":"cage","shape":"box","from":{"tags":["main","secondary"],"where":"=((role_id==1)&(level==5))|((role_id==2)&(level==4))"},
+   "sx":"=lu*0.92","sy":"=lv*0.92","x":"=cx","y":"=cy","z":"=oz+lw+where(role_id==1,8.5,7.0)","sz":"=where(role_id==1,17.0,14.0)","props":{"level":"=level","role_id":"=role_id","diag":0,"stone":0}},
+  {"label":"masts","op":"Seed","tag":"mast","shape":"seg","from":"cage","ax":"=cx","ay":"=cy","az":"=oz+lw","bx":"=cx","by":"=cy","bz":"=oz+lw+lw*0.7","r0":0.24,"r1":0.05},
+  {"label":"skybridge low","op":"Connect","mode":"nearest","a":{"tag":"secondary","where":"=level==3"},"b":{"tag":"main","where":"=level==3"},"as":"box","width":5.4,"height":7.0,"tag":"bridge","rel":"connect","props":{"level":9,"role_id":0}},
+  {"label":"skybridge high","op":"Connect","mode":"nearest","a":{"tag":"secondary","where":"=level==4"},"b":{"tag":"main","where":"=level==4"},"as":"box","width":4.8,"height":6.4,"tag":"bridge","rel":"connect","props":{"level":9,"role_id":0}},
+  {"label":"colonnade rows","op":"Seed","tag":"colrow","shape":"seg","items":[
+     {"a":[-25,-27,22.2],"b":[30,-27,22.2]},{"a":[-29.5,-18,22.2],"b":[-29.5,19,22.2]},{"a":[33.5,-18,22.2],"b":[33.5,19,22.2]}]},
+  {"op":"Repeat","on":"colrow","axis":"u","size":7.5,"tag":"colcell","layer":"skeleton"},
+  {"op":"Connect","mode":"drop","a":"colcell","to":0.0,"at":["o"],"rel":"support","tag":"column","radius":0.95},
+  {"label":"envelope: split every mass into walls","op":"Split","on":{"tags":["podium","main","secondary","connector","wing"],"where":"=stone<0.5"},"axis":"faces","parts":[{"face":"sides","tag":"wall","layer":"detail"}]},
+  {"op":"Split","on":{"tags":["main"],"where":"=stone>0.5"},"axis":"faces","parts":[{"face":"sides","tag":"swall","layer":"detail"}]},
+  {"op":"Split","on":{"tags":["cage","bridge"]},"axis":"faces","parts":[{"face":"sides","tag":"cagewall","layer":"skeleton"}]},
+  {"label":"envelope rules","op":"Rewrite","max_iter":6,"rules":{
+    "cagewall":[
+      {"op":"Repeat","on":"$","axes":["u","v"],"size":{"u":"=where(role_id>0,lu/2,5.0)","v":"=where(role_id>0,lv/3,7.0)"},"tag":"ccell","layer":"skeleton"}],
+    "ccell":[
+      {"op":"Connect","mode":"diagonals","a":"$","tag":"crown","radius":0.15,"layer":"skeleton"},
+      {"op":"Connect","mode":"edges","a":"$","tag":"crown","radius":0.15,"layer":"skeleton"}],
+    "wall":[
+      {"op":"Repeat","on":{"tag":"wall","scope":true,"where":"=diag<0.5"},"axis":"u","size":"=where(role_id==0,4.2,2.6-0.3*(level%3))","vary":"bayw","vary_amount":0.25,"tag":"bay","layer":"detail"},
+      {"op":"Repeat","on":{"tag":"wall","scope":true,"where":"=diag>0.5"},"axes":["u","v"],"size":14.5,"tag":"dcell","layer":"skeleton"}],
+    "swall":[
+      {"op":"Repeat","on":"$","axis":"u","size":3.4,"tag":"sbay","layer":"detail"}],
+    "dcell":[
+      {"op":"Connect","mode":"diagonals","a":"$","tag":"diag","radius":1.3,"layer":"skeleton"},
+      {"op":"Connect","mode":"edges","a":"$","tag":"frame","radius":0.95,"layer":"skeleton"}],
+    "bay":[
+      {"op":"Repeat","on":"$","axis":"v","size":"=where(role_id==0,11.0,3.9+0.35*(level%3))","tag":"storey","layer":"detail"},
+      {"op":"Distribute","mode":"edge","on":"$","at_u":0.0,"at_v":0.5,"into":"fin_pts","tag":"fins","where":"=rand>0.18","inherit":["level","role_id"],"layer":"detail"},
+      {"op":"Instance","points":"fin_pts","proto":"unit","into":"fins","tag":"fins","align_x":"host_u","scale":[0.18,"=hv","=0.55+0.14*((level+1)%3)+0.22*field('vary')"],"lift":"=(0.55+0.14*((level+1)%3)+0.22*field('vary'))/2","layer":"detail"}],
+    "storey":[
+      {"op":"Distribute","mode":"edge","on":"$","at_u":0.5,"at_v":0.0,"into":"band_pts","tag":"bands","inherit":["level"],"layer":"detail"},
+      {"op":"Instance","points":"band_pts","proto":"unit","into":"bands","tag":"bands","align_x":"host_u","scale":["=hu","=0.48+0.17*(level%2)",0.12],"lift":0.06,"layer":"detail"}],
+    "sbay":[
+      {"op":"Distribute","mode":"edge","on":"$","at_u":0.5,"at_v":0.5,"into":"slot_pts","tag":"slots","inherit":["level"],"layer":"detail"},
+      {"op":"Instance","points":"slot_pts","proto":"unit","into":"slots","tag":"slots","align_x":"host_u","scale":["=0.82*(0.55+0.9*rnd())","=hv*(0.55+0.35*rnd())",0.2],"lift":0.1,"layer":"detail"}]}}
+ ]}

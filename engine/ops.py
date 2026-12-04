@@ -30,8 +30,8 @@ def frame_from_z(z, roll=None):
 
 
 class Ctx:
-    def __init__(self, graph, fields, rules=None, protos=None, seed=0):
-        self.g = graph; self.F = fields; self.rules = rules or {}; self.scope = []; self.seed = seed; self.k = 0; self.names = {}
+    def __init__(self, graph, fields, rules=None, protos=None, seed=0, params=None):
+        self.params = dict(params or {}); self.g = graph; self.F = fields; self.rules = rules or {}; self.scope = []; self.seed = seed; self.k = 0; self.names = {}
         if protos: self.g.protos = protos
 
     def rng(self, st):
@@ -50,6 +50,7 @@ class Ctx:
         else:
             env = self.g.cols(ids); P = np.stack([env['cx'], env['cy'], env['cz']], 1)
         rs = rs or np.random.RandomState(0)
+        env.update(self.params)
         env['field'] = lambda name: (lambda f: f if f.ndim == 1 else np.linalg.norm(f, axis=1))(self.F(name, P))
         env['rnd'] = lambda: rs.rand(len(P))
         return env
@@ -86,14 +87,22 @@ def op_Seed(c, st):
     out = []
     if 'from' in st:                                   # one child per parent, dimensions derived from the parent by expressions
         pids = c.select(st['from']); rs = c.rng(st); per = st.get('count', 1)
+        if not pids: return []
         for rep in range(int(per)):
             env = c.env(pids, rs=rs); env['k'] = float(rep)
             ev = lambda key, d: evaluate(st.get(key, d), env, len(pids))
             size = [ev('sx', 1.0), ev('sy', 1.0), ev('sz', 1.0)]
             ctr = [ev('x', '=cx'), ev('y', '=cy'), ev('z', '=cz')]
             yaw = np.radians(ev('yaw', 0.0))
+            if shape == 'seg':
+                a_ = [ev(k_, 0.0) for k_ in ('ax', 'ay', 'az')]; b_ = [ev(k_, 0.0) for k_ in ('bx', 'by', 'bz')]
+                for j, pid in enumerate(pids):
+                    A_ = np.array([a_[0][j], a_[1][j], a_[2][j]]); B_ = np.array([b_[0][j], b_[1][j], b_[2][j]])
+                    out.append(g.add(tag, 'seg', A_, B_ - A_, r0=st.get('r0', 0.1), r1=st.get('r1', st.get('r0', 0.1)), layer=layer, props={k: float(evaluate(v, env, len(pids))[j]) for k, v in st.get('props', {}).items()}, parent=pid, rel='contain'))
+                continue
             for j, pid in enumerate(pids):
-                out.append(_box(g, tag, layer, shape, [ctr[0][j], ctr[1][j], ctr[2][j]], [size[0][j], size[1][j], size[2][j]], yaw[j], {}, pid, 'contain'))
+                pr = {k: float(evaluate(v, env, len(pids))[j]) for k, v in st.get('props', {}).items()}
+                out.append(_box(g, tag, layer, shape, [ctr[0][j], ctr[1][j], ctr[2][j]], [size[0][j], size[1][j], size[2][j]], yaw[j], pr, pid, 'contain'))
     else:
         for it in st['items']:
             par = c.names.get(it['parent'], -1) if 'parent' in it else -1
@@ -118,6 +127,10 @@ def _box(g, tag, layer, shape, ctr, size, yaw, props, parent, rel, corner=False)
 
 
 # ----------------------------------------------------------------------------------------------- Split / Repeat
+def _inh(n):
+    return {k: v for k, v in n.props.items() if isinstance(v, (int, float)) and k not in ('expanded', 'done', 'swept', 'face', 'cell', 'cells', 'cell_u')}
+
+
 def _faces(n):
     o, U, V, W = n.o, n.U, n.V, n.W
     return {'front': (o, U, W), 'right': (o + U, V, W), 'back': (o + U + V, -U, W), 'left': (o + V, -V, W),
@@ -148,7 +161,7 @@ def op_Split(c, st):
                     else: names = [fname]
                     for fn in names:
                         o, U, V = F[fn]
-                        m = g.add(p.get('tag', fn), 'panel', o, U, V, (0, 0, 0), layer=p.get('layer', n.layer), props=dict(p.get('props', {}), face=['front', 'right', 'back', 'left', 'top', 'bottom'].index(fn)), parent=i, rel=rel)
+                        m = g.add(p.get('tag', fn), 'panel', o, U, V, (0, 0, 0), layer=p.get('layer', n.layer), props=dict(_inh(n), **p.get('props', {}), face=['front', 'right', 'back', 'left', 'top', 'bottom'].index(fn)), parent=i, rel=rel)
                         out.append(m.id)
         else:
             vec = {'u': n.U, 'v': n.V, 'w': n.W}[axis]; L = np.linalg.norm(vec); d = vec / max(L, 1e-12)
@@ -159,8 +172,8 @@ def op_Split(c, st):
                 if axis == 'u': U = d * sz
                 elif axis == 'v': V = d * sz
                 else: W = d * sz
-                if n.shape == 'seg': m = g.add(p.get('tag', n.tag), 'seg', n.o + d * a, U, r0=n.r0 + (n.r1 - n.r0) * a / L, r1=n.r0 + (n.r1 - n.r0) * (a + sz) / L, layer=p.get('layer', n.layer), props=dict(p.get('props', {})), parent=i, rel=rel)
-                else: m = g.add(p.get('tag', n.tag), n.shape, n.o + d * a, U, V, W, layer=p.get('layer', n.layer), props=dict(p.get('props', {}), cell_u=a / L), parent=i, rel=rel)
+                if n.shape == 'seg': m = g.add(p.get('tag', n.tag), 'seg', n.o + d * a, U, r0=n.r0 + (n.r1 - n.r0) * a / L, r1=n.r0 + (n.r1 - n.r0) * (a + sz) / L, layer=p.get('layer', n.layer), props=dict(_inh(n), **p.get('props', {})), parent=i, rel=rel)
+                else: m = g.add(p.get('tag', n.tag), n.shape, n.o + d * a, U, V, W, layer=p.get('layer', n.layer), props=dict(_inh(n), **p.get('props', {}), cell_u=a / L), parent=i, rel=rel)
                 out.append(m.id); a += sz
         g.nodes[i].props['expanded'] = 1.0
     return out
@@ -197,7 +210,7 @@ def op_Repeat(c, st):
                     a += w
             cells = nxt
         for k, (o, U, V, W) in enumerate(cells):
-            m = g.add(st.get('tag', 'cell'), n.shape, o, U, V, W, layer=st.get('layer', n.layer), props=dict(st.get('props', {}), cell=float(k), cells=float(len(cells))), parent=i, rel=st.get('rel', 'contain'))
+            m = g.add(st.get('tag', 'cell'), n.shape, o, U, V, W, layer=st.get('layer', n.layer), props=dict(_inh(n), **st.get('props', {}), cell=float(k), cells=float(len(cells))), parent=i, rel=st.get('rel', 'contain'))
             out.append(m.id)
         n.props['expanded'] = 1.0
     return out
@@ -405,7 +418,10 @@ def op_Distribute(c, st):
         Q = np.vstack(chunks)[:want]
         P = PointSet(st.get('tag', name), Q, dirs=unit(rs.randn(len(Q), 3)) , host=None, layer=st.get('layer', 'detail'))
         g.points[name] = P; c.sync_points(); return len(Q)
-    ids = c.select(st['on']); N = len(ids); env = c.env(ids, rs=rs)
+    ids = c.select(st['on']); N = len(ids)
+    if N == 0:
+        g.points[name] = PointSet(st.get('tag', name), np.zeros((0, 3))); c.sync_points(); return 0
+    env = c.env(ids, rs=rs)
     cnt = c.par(st, 'count', ids, default=0.0, rs=rs) if 'count' in st else None
     dens = c.par(st, 'density', ids, default=0.0, rs=rs) if 'density' in st else None
     tr = st.get('t_range', [0.0, 1.0]); inherit = st.get('inherit', []); sp = np.radians(st.get('spread', 0.0))
@@ -438,6 +454,10 @@ def op_Distribute(c, st):
             a, b = rs.rand(k), rs.rand(k); nrm = unit(np.cross(nd.U, nd.V))
             P = nd.o + a[:, None] * nd.U + b[:, None] * nd.V; dr = np.tile(nrm, (k, 1)); tt = a
             if sp > 0: dr = unit(dr + sp * rs.randn(k, 3))
+        elif mode == 'edge':     # one point per element at (at_u, at_v) of its frame, facing its normal
+            au = evaluate(st.get('at_u', 0.0), c.env([i]), 1)[0]; av = evaluate(st.get('at_v', 0.5), c.env([i]), 1)[0]
+            P = (nd.o + au * nd.U + av * nd.V)[None]; nrm = unit(np.cross(nd.U, nd.V)) if nd.shape == 'panel' else unit(nd.W)
+            dr = nrm[None]; tt = np.array([au]); k = 1
         elif mode == 'grid':     # regular points over a panel/box face: step_u, step_v (numbers or expressions), centred in cells
             su = float(evaluate(st.get('step_u', 1.0), c.env([i]), 1)[0]) if is_expr(st.get('step_u', 1.0)) else float(st.get('step_u', 1.0))
             sv = float(evaluate(st.get('step_v', 1.0), c.env([i]), 1)[0]) if is_expr(st.get('step_v', 1.0)) else float(st.get('step_v', 1.0))
@@ -457,6 +477,8 @@ def op_Distribute(c, st):
         addcol('hr', np.full(k, nd.r1 if nd.shape == 'seg' else 0.0)); addcol('axis_order', np.full(k, nd.props.get('axis_order', 0.0)))
         for key in inherit: addcol(key, np.full(k, nd.props.get(key, 0.0)))
         addcol('k', np.arange(k)); addcol('rand', rs.rand(k))
+        for a_, vec in zip('xyz', unit(nd.U)): addcol('u' + a_, np.full(k, vec))
+        for a_, vec in zip('xyz', unit(nd.V) if np.linalg.norm(nd.V) > 0 else unit(nd.W)): addcol('v' + a_, np.full(k, vec))
     if not pos:
         g.points[name] = PointSet(st.get('tag', name), np.zeros((0, 3))); c.sync_points(); return 0
     cc = {k: np.concatenate(v) for k, v in cols.items()}
@@ -479,6 +501,7 @@ def op_Distribute(c, st):
 # ----------------------------------------------------------------------------------------------- Instance
 def op_Instance(c, st):
     g = c.g; rs = c.rng(st); P = g.points[st['points']]; N = len(P)
+    if N == 0: return 0
     env = c.env(pts=P, rs=rs)
     sc = st.get('scale', 1.0)
     if isinstance(sc, list) and len(sc) == 3: S = np.stack([evaluate(s_, env, N) for s_ in sc], 1)
@@ -494,7 +517,9 @@ def op_Instance(c, st):
     if st.get('tilt', 0.0):
         Z = unit(Z + st['tilt'] * rs.randn(N, 3))
     R = frame_from_z(Z, roll)
-    pos = P.pos + st.get('lift', 0.0) * Z
+    if st.get('align_x') == 'host_u':           # x along the host's U, y completes the frame: a fin stays vertical, a band horizontal
+        x = unit(np.stack([P.cols['ux'], P.cols['uy'], P.cols['uz']], 1)); z = unit(Z); x = unit(x - z * (x * z).sum(1, keepdims=True)); R = np.stack([x, np.cross(z, x), z], -1)
+    pos = P.pos + evaluate(st.get('lift', 0.0), env, N)[:, None] * unit(Z)
     cols = dict(P.cols)
     I = InstanceSet(st.get('tag', st['into']), st['proto'], pos, R, S, P.host, cols, layer=P.layer if 'layer' not in st else st['layer'])
     if 'tint' in st: I.cols['tint'] = evaluate(st['tint'], env, N)
@@ -517,6 +542,11 @@ def op_Connect(c, st):
     rel = st.get('rel', 'connect'); r0 = st.get('radius', 0.1); out = []; rs = c.rng(st)
     def link(p, q, a, b, **pr):
         if np.linalg.norm(q - p) < 1e-6: return
+        if st.get('as') == 'box':
+            Uv = q - p; hz = unit(np.array([0, 0, 1.0])); side = unit(np.cross(Uv, hz)) * st.get('width', 4.0)
+            n = g.add(tag, 'box', p - side / 2 - hz[0] * 0 - np.array([0, 0, st.get('height', 4.0) / 2]), Uv, side, np.array([0, 0, st.get('height', 4.0)]), layer=layer, props=dict(st.get('props', {}), **pr), parent=a, rel=rel)
+            if b is not None and b >= 0: g.relate(n.id, b, rel)
+            out.append(n.id); return
         n = g.add(tag, 'seg', p, q - p, r0=r0, r1=st.get('radius_end', r0), layer=layer, props=dict(st.get('props', {}), **pr), parent=a, rel=rel)
         if b is not None and b >= 0: g.relate(n.id, b, rel)
         out.append(n.id)
@@ -526,6 +556,7 @@ def op_Connect(c, st):
             n = g.nodes[a]
             for corner in st.get('at', ['centre']):
                 if corner == 'centre': p = n.o + 0.5 * (n.U + n.V)
+                elif corner == 'o': p = n.o.copy()
                 else:
                     fu, fv = {'sw': (0.08, 0.08), 'se': (0.92, 0.08), 'nw': (0.08, 0.92), 'ne': (0.92, 0.92)}[corner]; p = n.o + fu * n.U + fv * n.V
                 link(np.array([p[0], p[1], z0]), p, a, None)
