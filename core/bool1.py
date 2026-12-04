@@ -257,7 +257,7 @@ def _rot():
     return _R
 
 
-def inside(M, Q, chunk=3_000_000):
+def inside(M, Q, chunk=250_000):
     """Winding-style test: True where Q (k,3) lies inside the closed outward-oriented mesh M (several shells = union)."""
     V, F = _asmesh(M); Q = np.asarray(Q, float)
     nq = len(Q)

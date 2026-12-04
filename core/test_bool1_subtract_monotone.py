@@ -22,4 +22,12 @@ try:
     B.subtract(A, C); bad.append('undersized result not refused')
 except B.OutputError as ex: print('refused:', str(ex)[:120])
 B._bool2 = orig
+# memory pin: the ray-cast classifier (inside) used 3,000,000 query-triangle pairs per batch and ~20 float64 temporaries each: 220 MB at
+# 60,000 queries on 89,400 triangles, and 418 MB in a 7,360-face tower subtract (layout agent's scripts/probe_bool1_capacity.py).
+import tracemalloc
+S = B.sphere((0, 0, 0), 10.0, 300, 150); q = np.random.default_rng(1).normal(size=(60000, 3)) * 6
+tracemalloc.start(); ins = B.inside(S, q); pk = tracemalloc.get_traced_memory()[1] / 1e6; tracemalloc.stop()
+print('inside: 60,000 queries x 89,400 triangles, peak %.0f MB (limit 120), %d inside' % (pk, ins.sum()))
+if pk > 120: bad.append('inside() peak %.0f MB over 120 MB' % pk)
+if int(ins.sum()) != 34552: bad.append('inside() result changed: %d vs 34552' % int(ins.sum()))
 print('FAIL ' + '; '.join(bad) if bad else 'ALL OK'); sys.exit(1 if bad else 0)
