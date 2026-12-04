@@ -244,3 +244,20 @@ The reason is structural: the weight scales how hard the up-vector pulls, but th
 attractors is sideways by construction, because the cloud is a ring. Chains that follow the up-vector leave the
 cloud and die. The field's SHAPE has to change - the points must sit above and outside each node rather than
 level with it - or the up-preference must be a direction field with exposure weighting, not a constant vector.
+
+## order-coloured skeleton renders (the first deliverable of the branching spec)
+ORDER_COLOURS=1 switches COLORS to an order palette (stem red, primary orange, secondary yellow, twig green,
+fine blue), and the renderer's ONLY env lists the kinds to draw, so four cumulative order renders come out of one
+build:
+  ONLY=stem                          order 1
+  ONLY=stem,primary                  order 2
+  ONLY=stem,primary,secondary        order 3
+  ONLY=stem,primary,secondary,twig   order 4
+Read: at order 2 the tree is a red trunk, orange root arms and three or four long whips that barely branch; at
+order 4 the crown is a basket of straight sticks with short yellow stubs. Orders 2 and 3 are nearly empty, so the
+crown jumps from primaries to twigs. That is the hierarchy fault without the crown mass hiding it.
+
+## attractors ARE consumed
+grow() deletes every attraction point within kill distance of each new node, so the cloud empties from the inside
+out and the growth front always moves into fresh points. The 98 deg attraction reading is therefore not stale
+points: the ring's shape is the fault. A filled volume, denser at the top and thinner at the edges, is the fix.

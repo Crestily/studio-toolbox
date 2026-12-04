@@ -489,8 +489,9 @@ MESHES = surfaces(NET)
 _L = rig('overcast')
 LIGHT = _L['light']
 CLAY_KW = dict(_L['clay'])
-COLORS = {'stem': (0.40, 0.33, 0.26), 'primary': (0.42, 0.35, 0.27), 'secondary': (0.44, 0.36, 0.28),
-          'twig': (0.46, 0.38, 0.29), 'fine': (0.48, 0.40, 0.31), 'collar': (0.40, 0.33, 0.26)}
+_ORDER_COLOURS = {'stem': (0.72, 0.16, 0.16), 'primary': (0.90, 0.46, 0.10), 'secondary': (0.86, 0.78, 0.16),
+                  'twig': (0.24, 0.62, 0.30), 'fine': (0.20, 0.40, 0.82), 'collar': (0.55, 0.20, 0.55)}
+COLORS = _ORDER_COLOURS if __import__('os').environ.get('ORDER_COLOURS') else {'stem': (0.40, 0.33, 0.26), 'primary': (0.42, 0.35, 0.27), 'secondary': (0.44, 0.36, 0.28), 'twig': (0.46, 0.37, 0.29), 'fine': (0.48, 0.39, 0.31), 'collar': (0.45, 0.36, 0.28)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 VIEWS = {'three4': frame(((-7.5, -7.5, -1.5), (7.5, 7.5, 11.3)), aspect=1.0, fov=34, azimuth=37, elevation=9),
          'side': frame(((-7.5, -7.5, -1.5), (7.5, 7.5, 11.3)), aspect=1.0, fov=34, azimuth=90, elevation=4),
