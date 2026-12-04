@@ -67,3 +67,20 @@ surface that grows with the box and then saturates is real surface the box was c
   crease row found it. To do: measure the rim tangent mismatch for every capped sweep in the repo (expect nonzero where the
   cap is a separate disc, near zero where the section shrinks to a point), decide sweep versus cap by comparing two sweeps
   with the same cap, then make a non-tangent cap INEXPRESSIBLE (refuse at construction, like the required rim radius).
+
+## 15:2x - which objects the v1 distance affects, and the one it does not
+Measured against the brute-force reference (median / max error, mm), v1 as the default and v2 for comparison:
+  w/h 1.0, n 2.0: 0.000 / 0.00, |grad| 1.000     <- V1 IS EXACT FOR A CIRCULAR SECTION
+  w/h 1.0, n 2.6: 0.016 / 0.47      w/h 1.0, n 3.2: 0.044 / 1.21      w/h 1.0, n 5.0: 0.145 / 3.06
+  w/h 1.5, n 2.0: 0.094 / 2.55      w/h 1.5, n 2.6: 0.086 / 3.28
+  w/h 5.0 (all n): 1.86 to 2.34 median, 15 to 17 max, |grad| 0.0 to 4.2
+  v2 at every one of those: 0.006 to 0.013 median, at most 0.17 max, |grad| 1.000.
+THE CLASS IS "WIDE FLAT OR BOXY, n ABOVE ABOUT 3", not everything. A round subject is unaffected, which is why the tree,
+the face and the horse do not all become suspect. The error grows independently with the aspect ratio and with the
+exponent.
+A ZERO GRADIENT IS NOT A SMALL ERROR: at w/h 5 |grad| reaches 0, so the field has no direction to measure along and any
+metric built on it is undefined there rather than merely inaccurate. Same failure as a divided-by-zero curvature
+returning 9.0e15: the number is not wrong, it is meaningless.
+ACCEPTANCE CASE for the rim-verified cheap path: the face's lips, proud 2.7 mm against a 4 to 5 mm target. v1's max
+error at w/h 1.5 with n 2.6 is 3.28 mm, which is larger than the feature itself, so that is the case that proves the
+path is worth having - not a synthetic section.

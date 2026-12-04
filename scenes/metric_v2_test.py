@@ -16,7 +16,7 @@ def grad3(f, Q, eps=1e-5):
 
 def part1():
     rng = np.random.default_rng(3); rows = []
-    for w, h in ((0.060, 0.050), (0.100, 0.040), (0.150, 0.030)):
+    for w, h in ((0.050, 0.050), (0.060, 0.040), (0.060, 0.050), (0.100, 0.040), (0.150, 0.030)):
         for n in (2.0, 2.6, 3.2, 5.0):
             f = C.sweep_field([(0, 0, 0), (END, 0, 0)], lambda u: (w + 0 * u, h + 0 * u, n + 0 * u, 0 * u, 0 * u), ds=0.004, up=(0, 0, 1))
             t = rng.random(3000) * 2 * np.pi; sy, sz = sup(t, w, h, n)
