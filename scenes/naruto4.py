@@ -130,13 +130,21 @@ ELBOW_DEG = -20.0
 SHOULDER_TURN = 5.0
 
 
+ABDUCT_DEG = float(os.environ.get('ABDUCT', 26.0))      # arms held away from the body in the rest pose, so sleeve and torso are separate surfaces
+
+
 def _arm_chain(sy):
     c = [_p(L['shoulder_joint'], sy), _p(L['elbow'], sy), _p(L['wrist'], sy)]
     d = float(np.interp(c[0][2], [q[0] for q in SWAY], [q[1] for q in SWAY]))
     c[0] = c[0] + np.array([0.0, sy * d, 0.0])
     c[1] = c[1] + np.array([0.0, sy * d * 0.6, 0.0])
     c = bend_chain(c, 0, 'z', SHOULDER_TURN * sy)
-    return bend_chain(c, 1, 'y', ELBOW_DEG)
+    c = bend_chain(c, 1, 'y', ELBOW_DEG)
+    ph = np.radians(ABDUCT_DEG * sy); co, si = np.cos(ph), np.sin(ph); o = c[0]
+    out = [c[0]]
+    for q in c[1:]:
+        r = q - o; out.append(o + np.array([r[0], r[1] * co - r[2] * si, r[1] * si + r[2] * co]))
+    return out
 
 
 ARM_OUT = 0.024          # the arm hangs clear of the hip, so the hand is not inside the pant leg

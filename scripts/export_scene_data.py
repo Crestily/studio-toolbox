@@ -165,16 +165,25 @@ if not os.environ.get('NOJOINTS'):
     ARM = ['body', 'jacket', 'hands', 'plate']; LEG = ['body', 'pants', 'sandals']
     D = [0, 0, -1]
     for sg, (ae, as_, ke, ks, he, hs) in ((1, (-45, -28, 45, -30, 0, 0)), (-1, (15, 35, 20, 12, 0, 0))):   # forearm, upper arm, shin, thigh angles
-        _J([0.008, sg * 0.165, 1.056], ae, D, [0.008, sg * 0.165, 1.056], [0.1, sg * 0.182, 0.74], 0.115, only=ARM)
-        _J([0.0, sg * 0.151, 1.305], as_, D, [0.0, sg * 0.151, 1.305], [0.1, sg * 0.182, 0.74], 0.115, only=ARM)
+        ch = [np.array(q, float) for q in N._arm_chain(sg)]; tip = (ch[2] + (ch[2] - ch[1]) * 0.45).tolist()
+        u1 = ((ch[2] - ch[1]) / np.linalg.norm(ch[2] - ch[1])).tolist(); u0 = ((ch[1] - ch[0]) / np.linalg.norm(ch[1] - ch[0])).tolist()
+        _J(ch[1].tolist(), ae, u1, ch[1].tolist(), tip, 0.15, only=ARM)
+        _J(ch[0].tolist(), as_, u0, ch[0].tolist(), tip, 0.15, only=ARM)
         _J([0.005, sg * 0.11, 0.472], ke, D, [0.005, sg * 0.11, 0.472], [0.0, sg * 0.11, 0.0], 0.15, soft=0.12, only=LEG, bk=0.9)
         _J([0.0, sg * 0.099, 0.834], as_ * 0 + hs + (-30 if sg == 1 else 12), D, [0.0, sg * 0.1, 0.834], [0.0, sg * 0.11, 0.0], 0.15, soft=0.10, only=LEG, bk=0.9)
     mp['joints'] += [dict(pivot=[0.0, 0.0, 1.40], axis=Y, angle=-8, n=[0, 0, 1], soft=0.08), dict(pivot=[0.0, 0.0, 0.9], axis=Y, angle=12, n=[0, 0, 1], soft=0.10)]
 if not os.environ.get('NOWARPS'):
-    mp['warps'] = [dict(kind='half', n=[0, 0, 1], offset=1.43, soft=0.05, scale=1.2),          # larger head
-                     dict(kind='sphere', center=[0.117, 0.051, 1.572], radius=0.05, scale=1.35, shift=[0, 0.006, 0]),     # bigger, wider-set eyes
-                     dict(kind='sphere', center=[0.117, -0.051, 1.572], radius=0.05, scale=1.35, shift=[0, -0.006, 0]),
-                     dict(kind='sphere', center=[0, 0, 1.0], radius=0.22, scale=[1, 0.86, 1])]   # narrower waist
+    from core17 import pose_points as _pp
+    _slim = float(os.environ.get('SLIM', 0.80))
+    _pre = [dict(kind='half', n=[0, 0, 1], offset=-1.0, soft=0.1, scale=[0.92, _slim, 1.0], about=[0, 0, 0]),       # slimmer body: depth and width
+            dict(kind='half', n=[0, 0, 1], offset=1.43, soft=0.05, scale=[1.0, 1.0, 1.0])]
+    _hs = 1.12
+    _pre[1]['scale'] = [_hs, _hs * 1.08, _hs]                                                              # head: bigger but not wider than tall
+    _e = []
+    for sy_ in (1, -1):
+        c0 = np.array([[0.0973, sy_ * 0.0427, 1.5486]]); c1 = _pp(c0, {'warps': _pre})[0]
+        _e.append(dict(kind='sphere', center=c1.tolist(), radius=0.05, scale=1.3, shift=[0, sy_ * 0.005, 0]))
+    mp['warps'] = _pre + _e + [dict(kind='sphere', center=[0, 0, 1.0], radius=0.22, scale=[1, 0.9, 1])]
 spec['mesh_pose'] = mp
 json.dump(spec, open('rigs/naruto_scene.json', 'w'))
 print(len(nd), 'nodes')
