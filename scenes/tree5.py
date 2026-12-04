@@ -26,7 +26,7 @@ CORDS = bundle(_p, _r, count=10, spread=((0, 0.80), (0.2, 0.62), (0.5, 0.50), (0
 SUBS = []; LIMB_PATHS = []
 TIERS = [dict(centre=(0.0, 0.0, 6.6), radii=(4.8, 4.8, 3.4), power=2.2, wobble=0.12, seed=9.0),
          dict(centre=(0.0, 0.0, 5.2), radii=(6.2, 6.2, 1.8), power=2.4, wobble=0.10, seed=1.0),
-         dict(centre=(0.0, 0.0, 4.3), radii=(7.0, 7.0, 1.3), power=2.4, wobble=0.10, seed=7.0),
+         dict(centre=(0.0, 0.0, 3.9), radii=(7.0, 7.0, 1.5), power=2.4, wobble=0.10, seed=7.0),
          dict(centre=(0.0, 0.0, 7.6), radii=(5.2, 5.2, 2.4), power=2.4, wobble=0.10, seed=2.0),
          dict(centre=(0.0, 0.0, 9.4), radii=(3.2, 3.2, 1.7), power=2.4, wobble=0.10, seed=3.0),
          dict(centre=(0.0, 0.0, 6.0), radii=(2.8, 2.8, 2.6), power=2.4, wobble=0.10, seed=8.0),
@@ -43,14 +43,15 @@ for k in range(7):
     idx = min(int(t * (len(_p) - 1)), len(_p) - 2)
     a = 0.6 + 2.4 * k
     horiz = 1.0 - 0.45 * k / 6.0
-    LIMBS.append((idx, (np.cos(a) * horiz, np.sin(a) * horiz, 1.0 - horiz + 0.45)))
+    up0 = 1.0 - horiz + (0.70 if k < 3 else 0.45)
+    LIMBS.append((idx, (np.cos(a) * horiz, np.sin(a) * horiz, up0)))
 LIMBS.append((len(_p) - 1, (0.25, 0.10, 1.0)))
 SIDE = dict(forks=2, laterals=1, fork_angle=46.0, lateral_angle=60.0, length=2.6, length_share=0.76, share=0.70,
             min_radius=0.014, pieces=4, curvature=0.16, gravity=0.04, light_seek=0.12, openness=0.55, jitter=0.16, max_members=6000)
 LEAD = dict(SIDE, laterals=2, length=2.2, length_share=0.72, min_radius=0.016)
 for k, (idx, d0) in enumerate(LIMBS):
     low = max(0.0, 1.0 - k / 3.0)            # the three lowest limbs stay short and thick, tufts at their tips
-    wl = 1.0 - 0.35 * low
+    wl = 1.0 - 0.20 * low
     q, rr = walk(_p[idx], d0, [dict(length=1.1 * wl, bend=-20, bend_dir=0, radius=0.32, wobble=0.06),
                                dict(length=0.9 * wl, bend=24, bend_dir=35, radius=0.24, wobble=0.06),
                                dict(length=0.8 * wl, bend=-9, bend_dir=70, radius=0.06, wobble=0.06)], pieces=9, radius0=0.40 - 0.08 * low, seed=30 + k)
@@ -115,11 +116,11 @@ EXTRACT = {'trunk': [dict(lo=[-1.15, -1.15, -0.06], hi=[1.15, 1.15, 3.0], h=0.01
                      dict(lo=[-_XY, -_XY, 2.0], hi=[_XY, _XY, 5.0], h=0.045),
                      dict(lo=[-_XY, -_XY, 4.9], hi=[_XY, _XY, _ZT], h=0.050)],
            'leafcard': dict(lo=[-0.085, -0.095, -0.012], hi=[0.105, 0.095, 0.175], h=0.022)}
-COLORS = {'trunk': (0.44, 0.36, 0.28), 'twigs': (0.42, 0.35, 0.28), 'leaves': (0.40, 0.54, 0.22), 'leafcard': (0.40, 0.54, 0.22)}
+COLORS = {'trunk': (0.44, 0.36, 0.28), 'twigs': (0.42, 0.35, 0.28), 'leaves': (0.47, 0.59, 0.20), 'leafcard': (0.47, 0.59, 0.20)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 MATERIALS = {'bark': dict(alpha=1.0, spec=0.04, rough=0.9), 'leaf': dict(alpha=1.0, spec=0.22, rough=0.5)}
 MATERIALS_OF = {'trunk': 'bark', 'twigs': 'bark', 'leaves': 'leaf', 'leafcard': 'leaf'}
-INSTANCE_TINT = {'leaves': dict(spread=0.32, hue=0.10, seed=4.0)}
+INSTANCE_TINT = {'leaves': dict(spread=0.40, hue=0.14, seed=4.0)}
 SPACING = {'trunk': 0.018, 'twigs': 0.0040, 'leaves': 0.0050, 'leafcard': 0.0050}
 VIEWS = {'three4': dict(pos=(11.0, 14.5, 5.2), target=(0.0, 0.0, 4.80), fov=34),
          'front': dict(pos=(0.0, 30.0, 4.5), target=(0.0, 0.0, 4.5), fov=34),

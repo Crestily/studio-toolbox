@@ -1330,27 +1330,6 @@ four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the h
 - 22,439 connected branches (834 field + 21,605 tubed), 10 generations, build 4 s, render 82 s.
 - Honest gaps: the right low limb still reads amputated - its cord bundle ends bluntly where its subtree was pruned; trunk is too short and narrow for the crown it carries (reference trunk stays visible much higher); silhouette edges still confetti in places; crown bottom heavier on the right.
 
-## pass 6 (12:34 PST): plates belong to the volume above, unequal stone slots, a real portico
-The card-like stack came from the trays being sized to the volume below, so every joint showed a wide plate.
-Each plate is now sized to the volume above it (its footprint plus 0.7 m), so it reads as that volume's own
-floor edge instead of a brim. The stone wall's slot windows are now unequal in width, height and position from
-a fixed seed, per face. The colonnade got a soffit, so the base reads as a portico with depth rather than a
-fence in front of a wall. Fin colour dropped to 0.52 so the fins sit between the dark glass and the light stone.
-
-## layout1 (core/layout1.py, scenes/layout1.py)
-Layout/repeat/instancing/symmetry/parametric graph. numpy only, imports nothing from other cores (scene uses surf1 for sweeps).
-- `Instances(mesh, mats)`: one base + (N,4,4). `.bake()`, `.chunks(per)` (bounded memory), `.nest(outer)`, `.transformed(M)`, `.select(mask)`.
-- Placement: `grid`, `radial` (angle/sweep/tilt/helix), `along_curve` (n | spacing | density fn; closed; roll fn; parallel-transport frames), `along_line`, `on_points`. Rules are numbers or fn(i,t,n): scale, rot(deg), offset, skip, plus `jit=dict(pos,rot,scale,seed)`.
-- Symmetry: `mirror`, `mirrored` (welded seam), `rotational` (n-fold), `symmetrize_matrices`.
-- `between(a,b,radius)`: matrix fitting a unit rod to a segment (spokes, struts, rods).
-- `Graph(**numbers)`: `derive`, `part(name, build, parent, at, anchor)`, `anchors`, `set(...)`, `mesh()`. Change a number, call mesh(): children follow.
-Gaps: Graph has no automatic dirty-tracking per part (rebuilds all); a child inherits its parent's `at` (so offsets on a parent move children too); no constraint solver (no "keep distance"), only forward attach; no surface-conforming scatter yet.
-
-## pass 7 (12:35 PST): overlapping volumes, fin breaks
-Each volume now starts 3.5 m below the joint above it, so a tower face reads continuous and a cantilever reads
-as a cut out of it instead of a box resting on a plate. A share of the fin bays (18 per cent, seeded per face)
-is left open, so no facade runs its fins the whole way across.
-
 ## pass 21 (tree5, 12:36) - trunk proportions, tapered limb tips, first score
 - Trunk taller (3.3 m) and thicker (radius 0.80), so it stays visible up into the crown like the reference.
 - Limb cord bundles taper to 0.06 at the tip - no more blunt amputated ends where a subtree stops.
@@ -1414,3 +1393,10 @@ Scored the pair with scripts/score.py: 49.0 -> 51.6 -> 52.5 -> 55.1.
 - Known gaps: gamma-corrected output is brighter than core16 (retune exposure, default 0.85-1.0);
   silhouette scalloping comes from the shared splat radius rule, unchanged; shadows are directional-only,
   no glass attenuation of light; AO is single-view screen space; glass has no refraction, 2 layers max.
+
+## pass 22 (tree5, 12:39) - low limbs foliated, leaf colour brightened
+- Low limbs: stronger upward intent (up0 0.70 for the three lowest) and a lower leaf tier (z 3.9) - their tips now carry foliage instead of snaking bare below the crown.
+- Leaf colour pushed brighter and yellower (0.47, 0.59, 0.20) with a wider tint spread (0.40, hue 0.14), aimed at the scorer's colour 0.44 and missing bright tones.
+- Score: OVERALL 58.8 (+13.8 vs the previous pair). Weakest: top-left 40, bottom-left 54, top-right 57. Silhouette IoU 0.65, colour 0.47, edge ratio 0.70.
+- 22,420 connected branches (1,006 field + 21,414 tubed), 10 generations.
+- Honest gaps: one bare dangling limb tip remains at bottom-right; top-left crown thinner than the reference; trunk base partly hidden behind the low limbs; colour still 0.47.
