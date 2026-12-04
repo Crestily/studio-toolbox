@@ -43,10 +43,11 @@ def _head(h, ears=True):
     for f in sym(lambda s: E((eye_center(s)[0], -0.073, 0.0055 + o["eye_z"][s]), (0.0200, 0.0135, 0.0085))): add(f, 0.010)   # infraorbital rise: the cheek meets the lower lid margin (surround, not a rim on a recess)
     for f in sym(lambda s: E((s * 0.044, 0.000, -0.026), (0.014, 0.030, 0.030))): add(f, 0.030)     # masseter / parotid fill between the cheekbone and the ear (the hollow behind the zygomatic)
     nx = o['nose_x']
-    add(E((nx, -0.086, 0.008), (0.0075, 0.016, 0.022), (-12, 0, 0)), 0.014)                # upper bridge (narrow)
-    add(E((nx, -0.094, -0.012), (0.010, 0.016, 0.020), (-14, 0, 0)), 0.012)                # lower bridge (wider)
-    add(E((nx, -0.101, -0.027), (0.0135, 0.014, 0.0125)), 0.010)                           # tip ball
-    for f in sym(lambda s: E((nx + s * 0.0155, -0.094, -0.029), (0.0085, 0.011, 0.0095), (0, 0, s * 15))): add(f, 0.007)   # alae
+    add(E((nx, -0.0800, 0.010), (0.0075, 0.016, 0.020), (-12, 0, 0), power=3.2), 0.014)    # upper bridge: a crested wedge, root pulled back for the nasion dip
+    add(E((nx, -0.091, -0.012), (0.010, 0.016, 0.020), (-14, 0, 0), power=3.2), 0.012)     # lower bridge: crested, the line stands proud
+    add(E((nx, -0.099, -0.026), (0.0135, 0.014, 0.0125)), 0.010)                           # tip ball, above the alae
+    for f in sym(lambda s: E((nx + s * 0.0170, -0.094, -0.031), (0.0085, 0.011, 0.0095), (0, 0, s * 15))): add(f, 0.007)   # alae: lateral to and below the tip
+    add(E((nx, -0.0910, -0.0400), (0.0032, 0.0075, 0.0075)), 0.003)                        # columella: ridge from tip back to philtrum
     mx, mr = o['mouth_x'], o['mouth_roll']
     add(E((mx * 0.5, -0.0835, -0.044), (0.016, 0.0100, 0.012)), 0.010)                     # philtrum / upper lip base
     add(E((mx, -0.0900, -0.0500), (0.020, 0.0100, 0.0052), (0, mr, 0)), 0.006)              # upper lip body: stands 4.5 mm proud of the muzzle, rolls under at the slit
@@ -65,7 +66,8 @@ def _head(h, ears=True):
     carve = []; post = []
     carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0205 + o['eye_z'][s]), (0.0128, 0.020, 0.0036), (0, 0, s * 6)), 0.0045))   # eye slot: a tube through the lid along y, 25.6 x 8.0 mm, opening past the cornea apex so the ball fills the aperture
     carve += sym(lambda s: (E((nx + s * 0.0095, -0.0955, -0.0385), (0.0028, 0.0085, 0.0060), (0, 0, s * 30)), 0.0035))     # nostrils: slits on the underside, long axis back and out about 30 deg
-    carve += sym(lambda s: (E((nx + s * 0.0235, -0.092, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.0035))  # alar groove
+    carve += sym(lambda s: (E((nx + s * 0.0235, -0.089, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.0035))  # alar groove
+    carve += sym(lambda s: (E((nx + s * 0.0268, -0.0885, -0.0285), (0.0022, 0.0058, 0.0078), (0, 0, s * 12)), 0.0032))  # alar crease: wing meets cheek
     carve.append((E((mx, -0.0995, -0.0565), (0.019, 0.0025, 0.0034), (0, mr, 0)), 0.0032))                # mouth slit: cut into the space between the two rolled edges
     if ears:
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
