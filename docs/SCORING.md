@@ -154,3 +154,46 @@ and fix the artifact where the sampling is decided.
 `core/speckle1.py` holds the measurement (`stats`, `despeck`, `add_from`) with its own test
 (`python3 scripts/test_speckle1.py`), and `scripts/speckle.py` is the command line. Both are diagnostics: no term, no
 weight and no score changed when they were added, and the scorer id stayed `v1.6 #02d9389e`.
+
+## Form and texture are reported separately, always
+
+One number over five terms cannot say whether a difference is shape or surface, and that confusion cost three passes in
+one session: the tree's dot stipple, the sunflower's dark gradient and the fox's ground shadow were all texture
+differences read as form differences. So every score is reported as two numbers:
+
+    FORM      silhouette (IoU + boundary distance), layout (10x10 mass correlation, centroid, fill, row/column
+              profiles), the 8x8 edge DISTRIBUTION correlation, and the fine term's per-scale SPATIAL AGREEMENT
+    TEXTURE   edge density, edge strength, edge orientation mix, the colour term (luminance histogram, palette, mean
+              dE), and the fine term's energy ratios
+
+No weight changed. Each component keeps the weight it already had, so the overall is exactly
+
+    overall = 0.58 x form + 0.42 x texture
+
+because 0.58 and 0.42 are the weight mass in each bucket at the current weights. The panel prints both, and
+`python3 scripts/formtex.py --ref R --a A --b B [--mask M]` prints them for two renders and decomposes the gap.
+
+### Why the split matters: texture is the number a photograph always wins
+
+The tree reference photo is the speckliest image in its own comparison: 34.3% of its frame is bright thin features,
+against 7.1% for the speckled render and 5.0% for the clean one. So the scorer does not reward an artifact as such. It
+rewards "has texture like a photograph", and a clean procedural surface loses that on every scene. Five candidate
+corrections were built and measured and all failed for that one reason: any threshold that fires on our sparkle fires
+harder on the ground truth (numbers in the sampling-sparkle section above).
+
+That makes the rule structural rather than a caveat:
+
+    A difference carried by texture is a statement about detail and tone, not about the object's form. Ignore it
+    rather than correct it, because the instrument is measuring how photographic the render looks and we are not
+    making photographs.
+
+### What the split says about the tree, pass 32 vs pass 33
+
+    p32 (sparse, speckled)   overall 62.96   FORM 63.1   TEXTURE 62.8
+    p33 (clean)              overall 61.11   FORM 62.2   TEXTURE 59.6
+    gap +1.85 = form +0.50 (27%) + texture +1.35 (73%)
+
+Form is 0.87 apart, inside the noise band: the same shape, the twig change having moved the silhouette by less than a
+point. Texture is 3.21 apart, and the dose test says the speckle field alone is worth 1.31 of the 1.85. So these two
+renders are the same form, and once the sparkle is discounted, the same texture: the raw gap is a texture difference
+that the artifact supplied.

@@ -1099,7 +1099,7 @@ def heat_panel(res, scale=1.0, title=""):
     heat = 0.45 * luma(O)[..., None] + 0.55 * _heat(g)
     tiles = [R, O, sil, heat]
     W = S * 4
-    txt_h = 392   # room for the bands, trunk, up to six hints, and the inputs/crop/hash lines without overlap
+    txt_h = 440   # room for the bands, trunk, the form/texture split, up to four hints, and the inputs/crop/hash lines without overlap
     canvas = Image.new("RGB", (W, S + 24 + txt_h), (18, 18, 22))
     d = ImageDraw.Draw(canvas)
     f, fb = _font(13), _font(16)
@@ -1141,7 +1141,18 @@ def heat_panel(res, scale=1.0, title=""):
         d.text((8, y), "    that widest run is %s; trunk width at the very bottom: ours %.2f vs ref %.2f of silhouette height" % (
             tb["where"], tb["ours_trunk_width"], tb["ref_trunk_width"]), fill=(200, 255, 210), font=f)
         y += 18
-    for h in res["hints"][:6]:
+    ft = res.get("form_texture")
+    if ft is None:
+        try:
+            from core import formtex1 as _FT
+        except Exception:
+            import formtex1 as _FT
+        ft = _FT.split(res["metrics"], res["detail"], res["weights"])
+    d.text((8, y), "FORM %.1f   TEXTURE %.1f   (overall = %.2f x form + %.2f x texture; every component kept its weight, nothing was re-weighted)" % (ft["form"], ft["texture"], ft["w_form"], ft["w_texture"]), fill=(200, 225, 255), font=f)
+    y += 18
+    d.text((8, y), "form = silhouette, layout, where the edges are, where the detail is   |   texture = how much edge energy, tone and palette, how much fine energy", fill=(170, 200, 235), font=f)
+    y += 18
+    for h in res["hints"][:4]:
         d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
         y += 18
     ins = dict(res.get("inputs") or {})

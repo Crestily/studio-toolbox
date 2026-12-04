@@ -69,6 +69,8 @@ def main():
         inputs["ref_mask"] = a.ref_mask
         inputs["mask_sha1"] = file_sha1(a.ref_mask)
     res = score(ref, ours, inputs=inputs, ref_mask=rm, ours_mask=om, **kw)
+    from core import formtex1 as _FT
+    res["form_texture"] = _FT.split(res["metrics"], res["detail"], res["weights"])
     panel = heat_panel(res, title=a.tag if a.tag != "default" else "")
     panel.save(os.path.join(a.out, "score_panel.png"))
     out = jsonable(res)
@@ -98,6 +100,8 @@ def main():
         print(json.dumps(out))
         return
     print("OVERALL %.1f   [%s]   (%.1fs)" % (res["overall"], res["scorer"], time.time() - t0))
+    for _l in _FT.report_lines(res["form_texture"]):
+        print(_l)
     print("  " + "  ".join("%s %.1f" % kv for kv in res["metrics"].items()))
     for k, v in sorted(res["parts"].items(), key=lambda kv: kv[1]["score"]):
         print("  part %-14s %5.1f  iou %.2f edge %.2f fine %.2f col %.2f" % (k, v["score"], v["iou"], v["edge_ratio"], v["fine_ratio"], v["colour"]))
