@@ -1017,7 +1017,7 @@ def _selftest():
 if __name__ == '__main__':
     _selftest()
 
-def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, golden=137.507764, apical=0.75,
+def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, golden=137.507764, apical=0.75,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
@@ -1105,7 +1105,8 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
                 # leave steeply, higher orders splay wide.
                 _ang = float(angle) + float(angle_order) * order
                 if float(angle_sd) > 0:
-                    _ang = _ang + float(rng.normal(0.0, float(angle_sd)))
+                    # THE SPREAD WIDENS WITH ORDER: a first-order fork is a decision, a fourth-order fork is noise.
+                    _ang = _ang + float(rng.normal(0.0, float(angle_sd) * (1.0 + float(angle_sd_order) * order)))
                 _ang = float(np.clip(_ang, 5.0, 85.0))
                 dl = _unit(d * np.cos(np.radians(_ang)) + axis * np.sin(np.radians(_ang)))
                 # A LATERAL DOES NOT START AT THE FORK. In a real shoot the lateral bud sits a fraction of the

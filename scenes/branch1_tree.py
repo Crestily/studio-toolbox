@@ -272,7 +272,7 @@ def build(verbose=True):
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     if _MODE_TIPS:
         _runT = B.grow_tips(seedsA, step=float(os.environ.get('TIP_STEP', '0.15')),
-                            fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '26')), angle_order=float(os.environ.get('TIP_ANGLE_ORDER', '6.0')), angle_sd=float(os.environ.get('TIP_ANGLE_SD', '5.0')),
+                            fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '26')), angle_order=float(os.environ.get('TIP_ANGLE_ORDER', '6.0')), angle_sd=float(os.environ.get('TIP_ANGLE_SD', '5.0')), angle_sd_order=float(os.environ.get('TIP_ANGLE_SD_ORDER', '0.6')),
                             apical=float(os.environ.get('TIP_APICAL', '0.78')),
                             lateral_share=float(os.environ.get('TIP_SHARE', '0.62')),
                             order_decay=0.80, competition_k=float(os.environ.get('TIP_K', '0.05')),
