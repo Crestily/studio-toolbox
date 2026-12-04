@@ -114,7 +114,8 @@ def _unit(v, eps=1e-9):
 # ------------------------------------------------------------------------------------------ 2 growth
 def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, straight=0.35,
          tropism=(0.0, 0.0, 1.0), tropism_w=0.0, direction_field=None, direction_w=0.0,
-         floor=None, max_nodes=400000, branch_min=0.0, seed_rng=0, max_turn=None):
+         floor=None, max_nodes=400000, branch_min=0.0, seed_rng=0, max_turn=None,
+         forward_only=False):
     """One colonisation run.
 
     seeds: list of (position, direction). Each seed starts a growing node; its parent is -1 in the returned
@@ -153,6 +154,17 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
             break
         claimed = alive[ok]
         owner = idx[ok]
+        if forward_only:
+            # AN ATTRACTOR BEHIND THE TIP IS ONE THE BRANCH HAS ALREADY PASSED. Inside a hollow crown every node
+            # sees shell in all directions, so an unrestricted sum cancels to horizontal however the volume is
+            # shaped (measured: 93.6-106.4 deg from vertical at every stage, filled or shelled). Keeping only the
+            # points ahead of the heading makes the request a direction the branch can actually follow.
+            _dv = claimed - A[owner]
+            _hd = np.array([dirs[active[o]] for o in owner])
+            _m = np.einsum('ij,ij->i', _dv, _hd) > 0.0
+            claimed, owner = claimed[_m], owner[_m]
+            if not len(claimed):
+                break
         v = _unit(claimed - A[owner])
         sums = np.zeros((len(active), 3))
         cnt = np.zeros(len(active))

@@ -17,6 +17,7 @@ import os
 import sys
 import time
 import numpy as np
+import numpy as _np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -38,6 +39,11 @@ STEM_PROFILE_POWER = 0.70    # the curve of that taper; below 1 keeps the lower 
 DIR_W = 0.0                   # direction field off: the sum test showed the points already agree with it
 DIR_OUT = 0.9                 # how much of that direction is outward at the crown's edge
 MAX_TURN = None               # degrees of heading change per METRE, in the integrator both hierarchies share
+SHELL_DEPTH = float(os.environ.get('SHELL_DEPTH', '0.30'))   # skin thickness of the crown volume
+INF_SCALE = float(os.environ.get('INF_SCALE', '1.0'))       # scales every stage's influence radius
+FOV = os.environ.get('FOV', '0') == '1'                     # attractors behind the tip do not vote
+CLAIM_TARGET = int(os.environ.get('CLAIM_TARGET', '0'))     # 0 = keep the hand-set radii
+KILL_FRAC = float(os.environ.get('KILL_FRAC', '0.32'))      # kill distance as a fraction of influence
 AXIAL_TAPER = 0.55            # radius lost along a branch's own length, independent of its laterals
 R_STEM = 0.355                # stem radius well above the flare; the flare table multiplies it
 class Lobes:                  # crown lobes: a ring round the axis, hashed radius and height
@@ -110,10 +116,26 @@ def build(verbose=True):
         spread = np.clip(rr / 4.0, 0.0, 1.0)[:, None]
         return np.tile(np.array([0.0, 0.0, 1.0]), (len(P), 1)) + DIR_OUT * spread * out
 
+    from scipy.spatial import cKDTree as _KT
+
+    def influence_for(points, n_target):
+        """THE INFLUENCE RADIUS IS A CLAIM COUNT, NOT A LENGTH. A radius in metres means a different number of
+        attractors in every stage because the stages' clouds have different densities (measured: 6.8 claimed at
+        level 1 and 2004 at level 2 for radii of 2.30 m and 1.10 m), and the size of the crowd is what decides
+        whether the sum means anything. So the radius is derived from the cloud's own nearest-neighbour spacing
+        and a target count, which is scale-free: a 1 mm build and a 1 m build claim the same number."""
+        P = np.asarray(points, float).reshape(-1, 3)
+        d, _ = _KT(P).query(P, k=2)
+        delta = float(np.median(d[:, 1]))
+        return delta * (3.0 * float(n_target) / (4.0 * np.pi)) ** (1.0 / 3.0)
+
     def stage(points, seeds, step, influence, kill, iters, straight, trop_w):
+        if CLAIM_TARGET > 0:
+            influence = influence_for(points, CLAIM_TARGET) * INF_SCALE
+            kill = KILL_FRAC * influence
         out = B.grow(seeds, points, step=step, influence=influence, kill=kill, max_iter=iters,
                      straight=straight, tropism=(0, 0, 1), tropism_w=trop_w, max_turn=MAX_TURN,
-                     direction_field=crown_dir, direction_w=DIR_W)
+                     direction_field=crown_dir, direction_w=DIR_W, forward_only=FOV)
         print('  stage step %.3f: %.1f points claimed per node; SUM direction %.1f deg from vertical, '
               'NEAREST direction %.1f deg; blend turns %.1f deg off the sum' % (
                   step, out.get('n_claim', float('nan')), out.get('sum_deg', float('nan')),
@@ -173,7 +195,7 @@ def build(verbose=True):
                                    seed=11 + n % 7, weight=w)
 
     pA = volume(160, 6, 1.4, shell=0.05)
-    runA = stage(pA, seedsA, 0.52, 2.30, 0.95, 34, 0.45, 0.12)
+    runA = stage(pA, seedsA, 0.52, 2.30 * INF_SCALE, 0.95, 34, 0.45, 0.12)
 
     # ---- the crown: one volume, not a disc. Each limb carries its own patch of light, so the crown volume is the
     # union of one lumpy sphere per limb. The spheres overlap, so the masses meet without a gap; the limb centres
@@ -217,26 +239,49 @@ def build(verbose=True):
         return crown_v(P)
 
     def fw(P):
+        # THE CROWN IS A SHELL, NOT A BALL. A branch grows toward foliage, and a real crown is a surface of
+        # foliage with wood and air inside it; the interior is not what a branch is reaching for. Geometrically
+        # the filled version was also self-defeating: a node standing inside a filled ball has points on every
+        # side, the vertical components cancel, and the sum comes out horizontal at every stage (measured:
+        # 93.6-96.8 deg from vertical). So density is zero everywhere deeper than SHELL_DEPTH below the
+        # surface, and the declared envelope keeps a declared skin thickness.
         s = np.clip(1.0 - np.clip(fvol(P), 0, 1), 0, 1)
         hgt = np.clip((P[:, 2] - CROWN['z0']) / max(1e-6, CROWN['z1'] - CROWN['z0']), 0.20, 1.0)
-        return np.clip(s, 0, 1) ** 3.0 * hgt ** 0.7
+        band = np.clip((SHELL_DEPTH - s) / max(1e-6, SHELL_DEPTH * 0.5), 0.0, 1.0)
+        return band * hgt ** 0.7
 
-    crown_pts = B.attract(fvol, (-6.0, -6.0, CROWN['z0']), (6.0, 6.0, CROWN['z1']), 60000, seed=31, weight=fw)
+    crown_pts = B.attract(fvol, (-6.0, -6.0, CROWN['z0']), (6.0, 6.0, CROWN['z1']), int(os.environ.get('CROWN_N','60000')), seed=31, weight=fw)
+    print('  crown attractors: %d kept in a shell of depth %.2f (filled would be the whole volume)' % (
+        len(crown_pts), SHELL_DEPTH))
     cvol = fvol
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     sB, hB = laterals(runA, 2, spread=0.9)
-    runB = trim(stage(crown_pts, sB, 0.24, 1.10, 0.34, 26, 0.34, 0.16), cvol)
+    runB = trim(stage(crown_pts, sB, 0.24, 1.10 * INF_SCALE, 0.34, 26, 0.34, 0.16), cvol)
     runs.append(dict(run=runB, hosts=hB, src=0))
     sC, hC = laterals(runB, 2, spread=0.95)
-    runC = trim(stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.52, 0.12), cvol)
+    runC = trim(stage(crown_pts, sC, 0.15, 0.62 * INF_SCALE, 0.20, 22, 0.52, 0.12), cvol)
     runs.append(dict(run=runC, hosts=hC, src=1))
     rng = np.random.default_rng(501)
     sD, hD = laterals(runC, 3, spread=1.05)
     pick = rng.random(len(sD)) < 0.62
     sD = [sD[j] for j in range(len(sD)) if pick[j]]
     hD = [hD[j] for j in range(len(hD)) if pick[j]]
-    runD = trim(stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.80, 0.08), cvol, -0.14)
+    runD = trim(stage(crown_pts, sD, 0.085, 0.34 * INF_SCALE, 0.11, 14, 0.80, 0.08), cvol, -0.14)
     runs.append(dict(run=runD, hosts=hD, src=2))
+    # HOW FAR A TIP ENDS FROM THE HULL. A hull alone makes branches run along the surface like vines, which
+    # shows up as every tip sitting at distance zero; what a branch should do is approach the foliage and stop,
+    # which is a distribution with a spread. Reported as percentiles so a thin tail is visible.
+    _tips = []
+    for _r in runs:
+        _par = np.asarray(_r['run']['parent'], int)
+        _kids = np.zeros(len(_par), bool)
+        _m = _par >= 0
+        _kids[_par[_m]] = True
+        _tips.append(np.asarray(_r['run']['P'], float)[~_kids])
+    _tips = np.vstack(_tips)
+    _dt, _ = _KT(np.asarray(crown_pts, float)).query(_tips)
+    print('  tip-to-hull distance: %d tips, percentiles 10/50/90 %.3f / %.3f / %.3f m, max %.3f m' % (
+        len(_dt), *_np.percentile(_dt, [10, 50, 90]), float(_dt.max())))
     _STATE['crown_field'] = crown_field
     if verbose:
         print('primary    %d nodes; %d lobe runs, %d nodes' % (len(runA['P']), len(runs) - 1,

@@ -326,3 +326,70 @@ the direction the tropism asks for. The fault is upstream of the blend - the att
 from the heading the branch arrived on, i.e. the cloud asks for a near-perpendicular turn at every step. A crown
 whose nearest unreached points are level with a branch cannot produce a branch that climbs, whatever the blend
 does with it.
+
+## The crown is a shell, and the claim count is the second half (p27/p28)
+
+The claim was instrumented first. Every grown node now reports the number of attractors inside its influence
+radius, the angle from vertical of the SUM of their directions, and the angle of the single NEAREST one.
+Direction field off, 54,144 nodes, filled crown:
+
+| stage (step m) | attractors claimed | SUM from vertical | NEAREST from vertical | produced heading |
+|---|---|---|---|---|
+| A 0.520 | 6.8 | 93.8 | 84.1 | 105.1 (level 1) |
+| B 0.240 | 381.1 | 96.8 | 88.1 | 100.1 (level 2) |
+| C 0.150 | 30.4 | 93.8 | 90.2 | - |
+| D 0.085 | 9.4 | 93.6 | 90.3 | - |
+
+The rule is the SUM, not the nearest point, and the two agree within 4 to 10 degrees at every stage, so the
+rule is not the fault. The fault is the volume: a node standing inside a filled ball has points on every side,
+the vertical components cancel, and the sum is dead horizontal at every stage including the 381-point claim.
+A filled volume can never ask a branch to go up. Only a surface can. The p27 front view shows the result of
+that arithmetic as a picture: a mushroom with a hard crown edge and a flat underside.
+
+The crown field is now a shell of declared depth (SHELL_DEPTH, 0.30), which keeps 56,214 of 60,000 attractors.
+
+### The influence radius is a claim count, not a length
+
+A radius in metres claims a different number of attractors in every stage because the stages' clouds have
+different densities: 2.30 m claimed 6.8 points at level 1 while 1.10 m claimed 381 at level 2. The size of the
+crowd is what decides whether the sum means anything, so the radius is now derived from the cloud's own
+nearest-neighbour spacing and a target claim count (CLAIM_TARGET), and the kill distance is a fraction of it
+(KILL_FRAC 0.32). That is scale-free: a 1 mm build and a 1 m build claim the same number.
+
+| config | claims A/B/C/D | SUM at level 2 | produced L1 | produced L2 | nodes |
+|---|---|---|---|---|---|
+| filled, radii as before | 6.8 / 381 / 30 / 9 | 96.8 | 105.1 | 100.1 | 54,144 |
+| shell 0.30, radii as before | 6.8 / 2004 / 85 / 35 | 100.4 | 108.6 | 102.8 | 16,048 |
+| shell, claim target 30 | 4.3 / 6.8 / 6.7 / 6.3 | 90.2 | 120.9 | 70.1 | 17,598 |
+| shell, claim target 30 + forward hemisphere | 3.6 / 3.4 / 3.0 / 3.0 | 61.9 | 62.0 | 48.8 | 615 |
+| shell, claim target 60 + forward hemisphere | 4.3 / 5.6 / 5.9 / 5.9 | 61.5 | 82.6 | 35.4 | 3,105 |
+| shell, claim target 250 + forward hemisphere | 5.9 / 21.5 / 19.2 / 13.0 | 71.6 | 101.3 | 51.5 | 10,610 |
+
+Direction and survival pull opposite ways. Direction needs the local claim set down to single figures; survival
+needs it in the tens. At 3.4 claims the level-2 sum comes down from 100.4 to 61.9 degrees and the produced
+level-2 heading from 102.8 to 48.8, but the tree falls to 615 nodes because a four-point patch cannot sustain a
+crown. Lowering the kill distance (0.32 to 0.15 to 0.07) barely moved the node count (2,180 to 2,289), so the
+starvation is in the claim set, not in consumption. A denser cloud at the same claim target (374,953 points)
+does not help: the radius shrinks with the density and the claim count is unchanged at 3.4.
+
+### Tip-to-hull distance (claim target 60, forward hemisphere)
+
+269 tips: p10 0.022 m, median 0.055 m, p90 2.031 m, max 3.451 m. Most tips stop within 2 to 5 cm of the hull on
+a 12 m tree, which is the vine signature: branches are hugging the surface rather than approaching it and
+stopping. The tail that stops 2 m out is the minority.
+
+### The mesh refinement, measured and rejected
+
+Identical geometry (3,105 nodes), two sweep settings: facet 0.030 with no axial resampling gives 141,492
+vertices (24,455 swept + 117,037 collar); facet 0.012 with 6 mm stations gives 880,755 vertices (763,718 swept
++ 117,037 collar). 6.2 times the vertices for no change in the picture. A twig 2.2 mm across on a 12 m tree at
+44.4 px/m is 0.098 of a pixel wide, so it cannot be drawn as a tube at this frame at any sampling density.
+BELOW ONE PIXEL, GEOMETRY SHOULD NOT BE MESHED AT ALL: the sub-pixel group belongs to a line representation.
+The eagle reached the same conclusion from the other side with a 1.2 mm feather vane at a 3.5 mm cell.
+
+### What is still wrong
+
+Level 1 leaves at 82 to 130 degrees from vertical in every configuration, and the level-1 cloud is only 160
+clustered points whose lobes sit level with the trunk top, so from a socket at 4.2 to 9.6 m the nearest
+attractors are out to the sides at socket height. The crown mass has to sit above the sockets before level 1
+can climb. That is a scene parameter, not an engine rule.
