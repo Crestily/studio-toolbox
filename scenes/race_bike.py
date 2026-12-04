@@ -29,10 +29,10 @@ def tube(ctrl, w, h, n=2.6, **k):
     return sweep(ctrl, lambda u: (w(u) if callable(w) else w, h(u) if callable(h) else h, n), ds=STEP * 1.4, **k)
 
 P_top = [V(0.388, 0, 0.822), V(0.15, 0, 0.805), V(-0.145, 0, 0.752)]
-top = tube(P_top, curve1d([(0, 0.0125), (1, 0.0105)]), curve1d([(0, 0.0240), (0.5, 0.0170), (1, 0.0210)]), 3.0)
+top = tube(P_top, curve1d([(0, 0.0125), (1, 0.0105)]), curve1d([(0, 0.0190), (0.5, 0.0125), (1, 0.0165)]), 3.0)
 P_down = [HT_BOT + 0.040 * HDIR, V(0.215, 0, 0.490), BB + V(0.006, 0, 0.012)]
-down = tube(P_down, curve1d([(0, 0.0150), (1, 0.0165)]), curve1d([(0, 0.0280), (0.5, 0.0440), (1, 0.0350)]), 3.2)
-seat = tube([BB, BB + 0.30 * SDIR, ST_TOP], 0.0135, curve1d([(0, 0.0260), (1, 0.0200)]), 2.8)
+down = tube(P_down, curve1d([(0, 0.0150), (1, 0.0165)]), curve1d([(0, 0.0230), (0.5, 0.0310), (1, 0.0260)]), 3.2)
+seat = tube([BB, BB + 0.30 * SDIR, ST_TOP], 0.0135, curve1d([(0, 0.0200), (1, 0.0165)]), 2.8)
 post_top = ST_TOP + 0.155 * SDIR
 post = tube([ST_TOP - 0.02 * SDIR, post_top], 0.0120, 0.0185, 2.6)
 head_prof = [(0, 0), (0.0310, 0), (0.0295, 0.015), (0.0250, 0.050), (0.0245, 0.110), (0.0275, 0.150), (0.0270, HT_LEN), (0, HT_LEN)]
@@ -79,7 +79,7 @@ TAPE = merge(tape_side(1), tape_side(-1))
 hoods, levers = [], []
 for s in (1, -1):
     h0 = BC + V(0.030, s * 0.109, 0.014)
-    hoods.append(sweep([h0, h0 + V(0.045, 0, 0.004), h0 + V(0.088, 0, -0.012), h0 + V(0.108, 0, -0.048)], lambda u: (0.0175 - 0.002 * u, 0.0270 - 0.008 * u, 2.6, 0, 0.004 * (1 - u)), ds=STEP * 1.3))
+    hoods.append(sweep([h0, h0 + V(0.045, 0, 0.004), h0 + V(0.088, 0, -0.012), h0 + V(0.108, 0, -0.048)], lambda u: (0.0150 - 0.002 * u, 0.0200 - 0.005 * u, 2.6, 0, 0.003 * (1 - u)), ds=STEP * 1.3))
     levers.append(sweep([BC + V(0.135, s * 0.109, -0.040), BC + V(0.152, s * 0.109, -0.075), BC + V(0.150, s * 0.109, -0.122)], lambda u: (0.0055, 0.0085 - 0.003 * u, 2.8), ds=STEP * 1.2))
 HOODS = merge(*hoods); LEVERS = merge(*levers)
 
@@ -194,10 +194,33 @@ RD.append(rods([V(HANGER[0] + 0.010, 0.080, HANGER[2] - 0.004)], [V(HANGER[0] - 
 REARDER = merge(*RD)
 FRONTDER = merge(*[sweep([BB + V(0.020, Y_RING + o, 0.075), BB + V(0.050, Y_RING + o, 0.115), BB + V(0.0, Y_RING + o, 0.118), BB + V(-0.040, Y_RING + o, 0.090)], (0.0014, 0.0095, 3.0), ds=STEP * 1.3) for o in (-0.0135, 0.0135)])
 
+
+# ---------------- hoses, axle ends, junction fillets
+hoses = []
+for s in (1, -1):
+    for k, (lev_y, tgt) in enumerate(((s * 0.109, FRONT), (s * 0.109, REAR))):
+        end = tgt + V(0.0, -0.040 * 0 + (-0.050 if k == 0 else -0.050), 0.080) if False else tgt + V(0.0, -0.0425 + 0.0, 0.082 if k == 0 else 0.070)
+        lev = BC + V(0.150, lev_y, -0.095)
+        if (s == 1 and k == 0) or (s == -1 and k == 1):
+            mid1 = lev + V(-0.060, -s * 0.050, 0.060); mid2 = HT_TOP + V(0.030, 0.0, -0.040)
+            path = [lev, mid1, mid2]
+            if k == 0:
+                path += [CROWN + V(0.010, 0.0, 0.004), FRONT + V(0.010, -0.050, 0.140), end]
+            else:
+                path += [V(0.20, 0.0, 0.640), BB + V(0.0, 0.0, 0.140), V(-0.20, -0.045, 0.300), end]
+            hoses.append(sweep(path, (0.0030, 0.0030, 2.0), ds=0.0012, up=V(0, 0, 1)))
+HOSES = merge(*hoses)
+AXLES = merge(*[rods([C + V(0, -0.062, 0)], [C + V(0, 0.066, 0)], 0.0050, 0.0050, ds=0.002, sides=10) for C in (FRONT, REAR)],
+              *[rods([C + V(0, -0.072, 0)], [C + V(0, -0.058, 0)], 0.0095, 0.0095, ds=0.002, sides=12) for C in (FRONT, REAR)])
+fillets = merge(
+    lathe([(0, -0.050), (0.030, -0.040), (0.034, 0.0), (0.030, 0.045), (0, 0.055)], axis=V(0.30, 0, -0.95), center=HT_BOT + 0.05 * HDIR + V(0.015, 0, -0.02), ds=0.002),
+    sweep([HT_TOP - 0.02 * HDIR + V(0.0, 0, -0.01), HT_TOP - 0.075 * HDIR + V(0.01, 0, 0)], lambda u: (0.0160, 0.0300 + 0.0 * u, 2.6), ds=0.0016),
+    sweep([ST_TOP - 0.01 * SDIR, ST_TOP - 0.08 * SDIR], (0.0150, 0.0300, 2.6), ds=0.0016))
+
 # ---------------- scene
 MESHES = {'frame': FRAME, 'fork': FORK, 'stem': merge(stem, stem_cap, clamp, steer), 'bar': BAR, 'tape': TAPE, 'hoods': HOODS, 'levers': LEVERS,
           'saddle': SADDLE_ALL, 'seatclamp': SEATCLAMP, 'tires': TIRES, 'rims': RIMS, 'hubs': merge(HUBS, axle), 'spokes': SPOKES, 'rotors': ROTORS, 'calipers': CALIPERS,
-          'chainrings': merge(CHAINRINGS, SPIDER), 'cassette': CASSETTE, 'cranks': CRANKS, 'pedals': PEDALS, 'chain': CHAIN, 'rearder': REARDER, 'frontder': FRONTDER}
+          'chainrings': merge(CHAINRINGS, SPIDER), 'cassette': CASSETTE, 'cranks': CRANKS, 'pedals': PEDALS, 'chain': CHAIN, 'rearder': REARDER, 'frontder': FRONTDER, 'hoses': HOSES, 'axles': AXLES, 'fillets': fillets}
 MESHES = {k: mirror_mesh(m_) for k, m_ in MESHES.items()}      # drive side faces the camera at -y, front of the bike to the right
 objs = []
 BBOX = ((-0.95, -0.30, -0.05), (0.95, 0.30, 1.10))
@@ -207,10 +230,12 @@ CARBON = (0.34, 0.34, 0.36); ALU = (0.62, 0.63, 0.66); STEEL = (0.50, 0.51, 0.54
 COLORS = {'frame': CARBON, 'fork': CARBON, 'stem': (0.31, 0.31, 0.32), 'bar': (0.31, 0.31, 0.32), 'tape': (0.27, 0.27, 0.28), 'hoods': (0.29, 0.29, 0.29), 'levers': (0.32, 0.32, 0.33),
           'saddle': (0.29, 0.29, 0.29), 'seatclamp': (0.37, 0.37, 0.37), 'tires': (0.28, 0.28, 0.28), 'rims': (0.32, 0.32, 0.32), 'hubs': (0.36, 0.36, 0.37), 'spokes': (0.39, 0.39, 0.41),
           'rotors': ALU, 'calipers': (0.33, 0.33, 0.34), 'chainrings': (0.33, 0.33, 0.34), 'cassette': STEEL, 'cranks': (0.30, 0.30, 0.31), 'pedals': (0.32, 0.32, 0.33),
-          'chain': STEEL, 'rearder': (0.35, 0.35, 0.35), 'frontder': (0.50, 0.50, 0.53)}
+          'chain': STEEL, 'rearder': (0.35, 0.35, 0.35), 'frontder': (0.50, 0.50, 0.53), 'hoses': (0.12, 0.12, 0.13), 'axles': (0.55, 0.55, 0.58), 'fillets': CARBON}
+if os.environ.get('DARK'):
+    COLORS = {k: (tuple(0.30 * x for x in c) if k not in ('rotors', 'cassette', 'chain', 'axles', 'frontder') else tuple(0.8 * x for x in c)) for k, c in COLORS.items()}
 DEFAULT_COLOR = (0.2, 0.2, 0.2)
 MATERIALS = {'carbon': dict(alpha=1.0, spec=0.35, rough=0.38), 'rubber': dict(alpha=1.0, spec=0.06, rough=0.85), 'metal': dict(alpha=1.0, spec=0.55, rough=0.28, refl=0.15, fres=5.0)}
-_met = ('rotors', 'cassette', 'chain', 'frontder', 'hubs', 'spokes', 'seatclamp')
+_met = ('axles', 'rotors', 'cassette', 'chain', 'frontder', 'hubs', 'spokes', 'seatclamp')
 MATERIALS_OF = {k: ('metal' if k in _met else ('rubber' if k in ('tires', 'tape', 'saddle', 'hoods') else 'carbon')) for k in MESHES}
 SPACING = {k: 0.0016 for k in MESHES}
 SPACING.update({'tires': 0.0020, 'spokes': 0.0011, 'chain': 0.0009})
