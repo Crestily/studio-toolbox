@@ -189,6 +189,21 @@ def _loop(u, m=M_SECTION):
     return np.asarray([surface_point(u, t) for t in np.linspace(0.0, 2 * np.pi, m, endpoint=False)])
 
 
+def u_at_z(z):
+    """The rail parameter whose section sits at height z in metres. The rail's z is NOT linear in u - its control
+    points are at u = 0, 0.35, 0.70, 1.00 - so a height cannot be used as a parameter. This cost an opening that was
+    2.3 m higher than its own label said it was.
+    """
+    lo, hi = 0.0, 1.0
+    for _ in range(50):
+        mid = 0.5 * (lo + hi)
+        if float(_loop(mid, 24)[:, 2].mean()) < z:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 if not SECTION_ONLY:
     # The roof closes inside the rim: the deck's edge is the terrace plate's inner edge, so the deck and the plate
     # share one boundary instead of crossing, and the deck sits level with the top of the plate. The parapet stands
@@ -359,7 +374,7 @@ OPEN_DEEP, OPEN_PROUD = 0.60, 0.25   # metres inside the wall, and metres the cu
 def _cut_openings():
     import bool1 as B          # imported here, after every module is loaded: importing it at module level hits a
                                # partially initialised module through the core import chain
-    _lo = _loop(OPEN_Z / H)
+    _lo = _loop(u_at_z(OPEN_Z))
     _nn = rail1.loop_normals(_lo)
     _seg = np.linalg.norm(np.roll(_lo, -1, 0) - _lo, axis=1)
     _arc = np.r_[0.0, np.cumsum(_seg)[:-1]]
@@ -383,9 +398,9 @@ def _cut_openings():
     G['stone'][0] = B.subtract((_V0, _F0), _cut)
     _rss('after the boolean')
     _chk = B.check(G['stone'][0])
-    print('[open] one opening %.2f x %.2f m (module %.2f m, pier %.2f m) at z=%.1f, flat run deviation %.2f deg, '
+    print('[open] one opening %.2f x %.2f m (module %.2f m, pier %.2f m) at z=%.2f m (asked for %.1f), flat run deviation %.2f deg, '
           'tris %d, closed %s, manifold %s, boundary edges %d, non-manifold %d, volume %.2f -> %.2f (drop %.3f)'
-          % (OPEN_W, OPEN_H, PANEL_W, PIER, OPEN_Z, _dev[_k], len(G['stone'][0][1]), _chk.get('closed'),
+          % (OPEN_W, OPEN_H, PANEL_W, PIER, float(_P0[2]), OPEN_Z, _dev[_k], len(G['stone'][0][1]), _chk.get('closed'),
              _chk.get('manifold'), _chk.get('boundary_edges', -1), _chk.get('nonmanifold_edges', -1), _v0,
              B.volume(G['stone'][0]), _v0 - B.volume(G['stone'][0])))
     # The reveal, measured as the depth from the outer wall face to the opening's inner edge, at four points inset from

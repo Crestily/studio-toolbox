@@ -361,3 +361,22 @@ boolean job.
 - A prism needs its in-plane frame stated (`up=`), or the opening is rotated against whatever tangent you placed it with.
 - Never cut a boolean inside a scene build: cut once, export, render from the file. The scene builds in 140 MB; the
   subtraction peaks at 1.4 GB on a 240 000-triangle solid.
+
+### twr pass 17 - the section shows the reveal, and a height is not a rail parameter
+
+**A height is not a rail parameter.** `_loop(OPEN_Z / H)` put the opening 2.3 m higher than its own label said, because
+the rail's z is not linear in u: its control points are at u = 0, 0.35, 0.70, 1.00, so u = 0.275 is at about 35.3 m, not
+33.0 m. The opening is now placed with `u_at_z(z)`, a bisection on the section's own mean height, and the build prints
+the height it actually reached - 33.75 m for a point on a ring whose mean is 33.00 m, because the ring is tilted by the
+rail's drift. A label that is not checked against the geometry is a guess.
+
+**The section drawing.** Plane intersection at the opening's own height: 818 segments, chained by union-find on endpoints
+rounded to 1 mm. ONE loop, and the recess reads as a notch in it at the lower left. That is the correct answer for a blind
+recess: a second loop appears only for an opening that goes through the wall. So the loop count is one, and any section
+with two loops would mean the cutter had breached the far side.
+
+The drawing is `renders_adv1/twr_p43_section.png`: black outline on white, scale 26 px/m, 36.50 m across, the recess notch
+visible. It is a better picture of record for this feature than any render, because it does not depend on lighting.
+
+**Still to do on the section:** the 0.60 m depth annotated as a dimension line. The notch is visible but nothing on the
+sheet states its depth yet.
