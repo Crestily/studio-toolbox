@@ -87,12 +87,31 @@ def _grad(f, P, h=1e-4):
     return g
 
 
+# ---------------------------------------------------------------- leash: bound points to where they started
+def _clamp(P, origin, max_move):
+    """Pull points back inside a ball of radius max_move (scalar or (N,)) around origin. Returns clamped copy and wanted distance."""
+    d = P - origin; L = np.linalg.norm(d, axis=1); m = np.broadcast_to(np.asarray(max_move, float), L.shape)
+    over = L > m + 1e-12; Q = P.copy()
+    if over.any(): Q[over] = origin[over] + d[over] * (m[over] / L[over])[:, None]
+    return Q, L
+
+def leash(P, origin, max_move, tol=1e-9):
+    """Check (not move) that every point is within max_move of its origin (scalar or per point). Use after any external move.
+    FAIL names each point past its limit and by how much."""
+    P = np.asarray(P, float); origin = np.asarray(origin, float); L = np.linalg.norm(P - origin, axis=1)
+    m = np.broadcast_to(np.asarray(max_move, float), L.shape); over = np.where(L > m + tol)[0]; ok = len(over) == 0
+    msg = 'all %d points within their leash (max moved %.4g)' % (len(P), float(L.max()) if len(L) else 0) if ok else \
+          '%d points moved past their leash: %s' % (len(over), ', '.join('#%d moved %.3g, limit %.3g' % (i, L[i], m[i]) for i in over[:8]) + (' ...' if len(over) > 8 else ''))
+    return Result(ok, [dict(name='leash', ok=ok, worst=float((L - m).max()) if len(L) else 0.0, failed=over.tolist(), moved=L, message=msg)], points=P)
+
+
 # ---------------------------------------------------------------- constraints
-def min_distance(P, r, fixed=None, iters=60, relax=0.5, plane=None, seed=0, tol=1e-4):
+def min_distance(P, r, fixed=None, iters=60, relax=0.5, plane=None, seed=0, tol=1e-4, origin=None, max_move=None):
     """No two points closer than r. Neighbour search by spatial hash (cell = r). Overlapping pairs are pushed apart along their
     line (coincident points get a seeded random direction); `fixed` indices never move. plane=(nx,ny,nz) keeps motion in a plane.
     Reports how many pairs remain too close and the worst one."""
     P = np.array(P, float); n = len(P); fixed = np.zeros(n, bool) if fixed is None else np.isin(np.arange(n), fixed); rng = np.random.default_rng(seed)
+    O = P.copy() if origin is None else np.asarray(origin, float); hit = np.zeros(n, bool)
     pl = None if plane is None else _n(plane); H = SpatialHash(r)
     for it in range(iters):
         pr = H.build(P).pairs_within(r * (1 - tol))
@@ -104,24 +123,31 @@ def min_distance(P, r, fixed=None, iters=60, relax=0.5, plane=None, seed=0, tol=
         wa = np.where(fixed[pr[:, 0]], 0, 1.0)[:, None]; wb = np.where(fixed[pr[:, 1]], 0, 1.0)[:, None]
         tot = wa + wb; tot[tot == 0] = 1
         np.add.at(P, pr[:, 0], -push * 2 * wa / tot); np.add.at(P, pr[:, 1], push * 2 * wb / tot)
+        if max_move is not None: P, Ld = _clamp(P, O, max_move); hit |= Ld > np.broadcast_to(np.asarray(max_move, float), Ld.shape) + 1e-12
     pr = H.build(P).pairs_within(r * (1 - 1e-3)); worst = 0.0; bad = []
     if len(pr):
         dd = np.linalg.norm(P[pr[:, 1]] - P[pr[:, 0]], axis=1); worst = float(r - dd.min()); bad = sorted(set(pr.ravel().tolist()))
     ok = len(pr) == 0
     msg = 'all %d points >= %.4g apart' % (n, r) if ok else '%d pairs still closer than %.4g after %d iterations (worst %.3g short); too many points for the space, or fixed points overlap' % (len(pr), r, iters, worst)
-    return Result(ok, [dict(name='min_distance', ok=ok, worst=worst, failed=bad, message=msg)], points=P)
+    if max_move is not None and not ok and hit.any(): msg += '; %d points were held at their leash (max_move) and could not move further: %s' % (int(hit.sum()), ', '.join('#%d' % i for i in np.where(hit)[0][:8]))
+    return Result(ok, [dict(name='min_distance', ok=ok, worst=worst, failed=bad, message=msg, held_at_leash=np.where(hit)[0].tolist())], points=P)
 
 
-def inside(P, sdf, margin=0.0, fixed=None, iters=30):
+def inside(P, sdf, margin=0.0, fixed=None, iters=30, origin=None, max_move=None):
     """Keep points inside region sdf(P)<0 with `margin` to the boundary: points that are out or too close are pushed along the
     region gradient. Reports points that stay outside (region too thin for the margin, or a fixed point is outside)."""
     P = np.array(P, float); n = len(P); fixed = np.zeros(n, bool) if fixed is None else np.isin(np.arange(n), fixed)
+    O = P.copy() if origin is None else np.asarray(origin, float); need = np.zeros(n)
     for it in range(iters):
         d = sdf(P); v = (d > -margin + 1e-9) & ~fixed
         if not v.any(): break
         g = _grad(sdf, P[v]); g = _n(g); P[v] -= g * (d[v] + margin + 1e-6)[:, None] * 1.0
+        if max_move is not None: P, Ld = _clamp(P, O, max_move); need = np.maximum(need, Ld)
     d = sdf(P); bad = np.where(d > -margin + 1e-5)[0]; ok = len(bad) == 0; worst = float(max(d.max() + margin, 0)) if n else 0.0
     msg = 'all %d points inside with margin %.4g' % (n, margin) if ok else '%d points not inside with margin %.4g (worst %.3g); region may be thinner than 2*margin or points are fixed outside' % (len(bad), margin, worst)
+    if max_move is not None and not ok:
+        mm = np.broadcast_to(np.asarray(max_move, float), (n,)); lim = [int(i) for i in bad if need[i] > mm[i] + 1e-9]
+        if lim: msg += '; %d of them wanted to move past their leash (need %s, limit %s): %s' % (len(lim), '%.3g' % need[lim].max(), '%.3g' % mm[lim].min(), ', '.join('#%d (needs >%.3g, limit %.3g)' % (i, need[i], mm[i]) for i in lim[:8]))
     return Result(ok, [dict(name='inside', ok=ok, worst=worst, failed=bad.tolist(), message=msg)], points=P)
 
 
@@ -173,24 +199,52 @@ def align(M, target, axis=0, tol_deg=1.0, strength=1.0, up=(0, 0, 1)):
 
 
 def solve(P, constraints, rounds=8, seed=0):
-    """Alternate point constraints (min_distance, inside, pin) until every one holds, up to `rounds` passes. The report is the
+    """Alternate point constraints (min_distance, inside, pin, leash) until every one holds, up to `rounds` passes. The report is the
     last pass; a constraint that cannot be met stays in the report as FAIL with its worst residual, never dropped.
-    Order matters when they fight: later constraints win on the points they touch, which is why `inside` is usually last."""
-    P = np.array(P, float); pins = [c for c in constraints if c['kind'] == 'pin']
+    Order matters when they fight: later constraints win on the points they touch, which is why `inside` is usually last.
+    leash: dict(kind='leash', max_move=scalar|(N,), origin=None (default: the points as given), mode='clamp'|'report').
+      Points are bound to a host: no constraint may carry them further than max_move from their origin.
+      'clamp' (default) pulls a point back to its limit after every constraint step; the leash entry then names every point held at its
+      limit and the constraints it kept from being met (FAIL). 'report' lets points move freely and FAILs naming each point that ended
+      past its limit and by how much. Silent detachment is never possible."""
+    P = np.array(P, float); P0 = P.copy(); pins = [c for c in constraints if c['kind'] == 'pin']; lz = [c for c in constraints if c['kind'] == 'leash']
     for c in pins: P[c['idx']] = c['pos']
     fixed = np.concatenate([np.atleast_1d(c['idx']) for c in pins]).astype(int) if pins else None
-    rep = []
+    L = lz[0] if lz else None; O = P0 if (L is None or L.get('origin') is None) else np.asarray(L['origin'], float)
+    mm = None if L is None else np.broadcast_to(np.asarray(L['max_move'], float), (len(P),)); clamp = L is not None and L.get('mode', 'clamp') == 'clamp'
+    held = np.zeros(len(P), bool); want = np.zeros(len(P)); rep = []
     for r in range(rounds):
         rep = []
         for c in constraints:
-            k = c['kind']
+            k = c['kind']; before = P
             if k == 'min_distance': res = min_distance(P, c['r'], fixed=fixed, iters=c.get('iters', 30), plane=c.get('plane'), seed=seed + r)
             elif k == 'inside': res = inside(P, c['sdf'], c.get('margin', 0.0), fixed=fixed)
-            elif k == 'pin': res = None
+            elif k in ('pin', 'leash'): res = None
             else: raise ValueError('unknown constraint ' + k)
-            if res is not None: P = res.points; rep += res.report
-        if all(x['ok'] for x in rep): break
-    return Result(all(x['ok'] for x in rep), rep, points=P, rounds=r + 1)
+            if res is not None:
+                P = res.points; rep += res.report
+                if L is not None:
+                    want = np.maximum(want, np.linalg.norm(P - O, axis=1))
+                    if clamp: P, _ = _clamp(P, O, mm); held |= np.linalg.norm(P - O, axis=1) >= mm - 1e-9 * np.maximum(mm, 1)
+                    if clamp:                                                           # re-measure the constraint against the clamped result
+                        pass
+    if L is not None and clamp:                                                     # measure again on the clamped result: the truth, not the pre-clamp pass
+        rep = []
+        for c in constraints:
+            if c['kind'] == 'min_distance': rep += min_distance(P, c['r'], fixed=fixed, iters=0, plane=c.get('plane')).report
+            elif c['kind'] == 'inside': rep += inside(P, c['sdf'], c.get('margin', 0.0), fixed=fixed, iters=0).report
+    if L is not None:
+        moved = np.linalg.norm(P - O, axis=1); over = np.where(moved > mm + 1e-9)[0]; blocked = [x['name'] for x in rep if not x['ok']]
+        if clamp:
+            ok = True; hl = np.where(held)[0]
+            msg = 'no point past its leash (max moved %.4g)' % (float(moved.max()) if len(moved) else 0)
+            if len(hl): msg += '; %d points held at their limit' % len(hl) + (' and kept these constraints from being met: ' + ', '.join(blocked) if blocked else '; all constraints still met') + ' (' + ', '.join('#%d wanted %.3g, limit %.3g' % (i, want[i], mm[i]) for i in hl[:8] if want[i] > mm[i] + 1e-9) + ')'
+            rep.append(dict(name='leash', ok=ok and not blocked, worst=float(max((want - mm).max(), 0)), failed=hl.tolist() if blocked else [], held=hl.tolist(), message=msg))
+        else:
+            ok = len(over) == 0
+            rep.append(dict(name='leash', ok=ok, worst=float((moved - mm).max()) if len(moved) else 0.0, failed=over.tolist(),
+                            message='all %d points within their leash (max moved %.4g)' % (len(P), float(moved.max()) if len(moved) else 0) if ok else '%d points moved past their leash: %s' % (len(over), ', '.join('#%d moved %.3g, limit %.3g' % (i, moved[i], mm[i]) for i in over[:8]))))
+    return Result(all(x['ok'] for x in rep), rep, points=P, rounds=r + 1, moved=np.linalg.norm(P - O, axis=1))
 
 
 # ---------------------------------------------------------------- along-surface

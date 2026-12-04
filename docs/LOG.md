@@ -1526,20 +1526,7 @@ sheet. n=2 is not a calibration. Treat every weight and every score scale as a g
 - Voids (score1 void_stats, registered mask 'oak', --pockets): reference 11.5% (25 gaps, concentration 19%), ours 9.4% (30 gaps, 21%). NOTE: the mask is my HSV build and includes some background treeline; the 17% reference figure quoted from elsewhere comes from a different mask. On one yardstick we are ~2 points under the photo, not 8.
 - Honest gaps: leaf mass still reads as tufts rather than a continuous summer canopy (the photo's canopy is denser on the rim); rim silhouette scraggly; trunk base partially hidden behind low limbs from this camera; leaf variation still the shared INSTANCES randomisation, not vary1.
 
-## 13:15 Dec 4 - shade1 v5: wrapped diffuse (black-leaf fix), per-instance attributes, tree adapter (render agent)
-- Black-leaf lighting bug (proven by the layout agent to be lighting, not geometry): my ambient
-  only arrived through AO, which a dense crown crushes, and the key light was pure Lambert, so a
-  steeply tilted two-sided leaf faced edge-on to the key and shaded to black. Fix: wrapped
-  diffuse (lam = clip((ndl + wrap)/(1 + wrap)) * shadow), wrap=0.55 default in render(); chose
-  wrap over an ambient floor because it keeps form in the shadow side, which is what foliage
-  needs. A two-sided surface can no longer go fully black unless every light is shadowed AND the
-  AO is fully closed. The layout agent's tilt_limit guard stays a bandage; the lighting is fixed.
-- Per-instance attributes in render_parts: a part may carry icolors (k,3) and/or iemissive (k,3)
-  with iid (n,) mapping each vertex to an instance; the per-instance value replaces the flat
-  colors/emissive. This is the renderer's side of lit windows: a facade becomes N window
-  instances and a rule decides which are lit (buildings agent owns the window list and the rule;
-  the attribute names are iid / icolors / iemissive).
-- scenes/shade1_tree.py: THIN tree adapter (reuses tree5's own EXTRACT spec, pre-built twig
-  meshes and core24 instancing; INSTANCE_TINT applied via the new icolors path). Re-points in a
-  few lines when the tree scene is restructured. Proof: shade1_tree_cmp.png (old left, new right,
-  exposure-matched 0.90 -> 0.53). No look tuning on the tree, per instruction.
+## CONSTRAINT OPERATION API addendum: leash (host binding) (core/constrain1.py)
+- `leash(P, origin, max_move)`: check-only; FAIL names each point past its limit and by how much.
+- `min_distance(..., origin=None, max_move=None)` and `inside(..., origin=None, max_move=None)`: max_move (scalar or (N,)) clamps every iteration; the FAIL message says which points wanted to move past their limit.
+- `solve(P, [..., dict(kind='leash', max_move=scalar|(N,), origin=None, mode='clamp'|'report')])`: clamp (default): points never leave their ball; the final report re-measures each constraint on the clamped result and names which constraint the leash kept from being met and each point (#i wanted X, limit Y). report: points move freely, FAIL names every point past its limit.
