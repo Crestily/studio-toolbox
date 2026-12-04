@@ -1425,3 +1425,23 @@ shape (BUMP_H 0.12, width 1.8 parent radii).
 What reads as irregular swelling in the upper half is therefore not the trunk: it is the collars on the LATERALS,
 seen where a limb crosses the trunk in projection. That is a declared, uniform feature and the sheet can state it;
 the thing to fix, if it needs fixing, is the collar's declared size, not the radius profile.
+
+## The hash question, reconciled with the four rows side by side
+
+  pass  filename hash  PNG md5
+  70    c7716c06       bb6277c7
+  71    c7716c06       bb6277c7   identical image
+  72    d4a1584f       75885355
+  73    d4a1584f       75885355   identical to p72
+  74    a4b24f86       76e7f9a2
+  75    d4a1584f       75885355   identical to p72
+  76   6d53228c       fa5e7dda
+The filename hash matches the rendered image one to one in all seven rows. There is no collision: p70 and p71 are
+byte-identical pictures, so the hash is a content fingerprint of the render and it is a valid no-effect detector.
+MY EARLIER CLAIM WAS THE ERROR: the npz comparison that showed different vertex arrays was between
+LEADER_TIP_FRAC 0.0164 and 0.10 - two different parameter settings - not between p70 and p71. I carried the result
+of one experiment into a claim about another pair, and then over-corrected in the other direction. Both statements
+came from the same mistake: attributing a measurement to the wrong pair of builds.
+The table also says something worth keeping: p71, p73 and p75 are all identical to p72, so three of the taper
+attempts changed nothing in the picture at all, which is exactly what the radius-continuity measurement later
+explained.
