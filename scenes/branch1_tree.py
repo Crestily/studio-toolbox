@@ -549,40 +549,24 @@ def build(verbose=True):
             # a fat blunt finger at the upper left of p69, and it also pulled the whole radius distribution down
             # (sub-pixel share 0.769 -> 0.818, order-1 median 0.0077 -> 0.0034 m). The chain is the stem system
             # only, from its own highest node down.
-            # THE AXIS IS FOUND BY GEOMETRY, NOT BY LABEL. Following the stem system walks down the apical
-            # continuation, which bends far to one side, so that limb took the trunk's radii and read as a fat
-            # blunt finger. The axis is the chain that gains the most height per metre: at each node, the child
-            # whose direction is steepest upward, starting from the base node.
+            # THE AXIS IS THE CHAIN THAT REACHES THE TOP, walked back from the highest node through the parent
+            # graph. The parent graph is a tree, so that chain is unique and needs no judgement about which limb
+            # "is" the trunk. Steepest-ascent walking was tried and is wrong at both ends: it leaves the trunk
+            # where the trunk forks, so the taper landed on a thin branch (measured: start radius 0.003 m at
+            # z 9.94) and the visible axis was left untouched, and it stopped 1.08 m below the top, leaving the
+            # trunk's own end blunt.
+            # ...and it must be the AXIS, so the walk stays on the stem system: taking the highest node in the
+            # whole tree walked down through a crown branch, gave it trunk-class radii and left a blunt 0.329 m
+            # stump 4.15 m off the axis at z 19.98 (measured: exactly one blunt end in the tree).
             _sys = np.asarray(net.system)
             _stem_nodes = np.where(_sys == 'stem')[0]
-            _base = int(_stem_nodes[int(np.argmin(net.P[_stem_nodes, 2]))])
-            _kids = {}
-            for _i in range(len(net.P)):
-                _q = int(net.parent[_i])
-                if _q >= 0:
-                    _kids.setdefault(_q, []).append(_i)
-            _pth = [_base]; _c = _base
-            while _c in _kids and len(_pth) < 4000:
-                _best, _bz = -1, -2.0
-                for _k in _kids[_c]:
-                    _d = net.P[_k] - net.P[_c]
-                    _n = float(np.linalg.norm(_d))
-                    if _n < 1e-9:
-                        continue
-                    _up = float(_d[2]) / _n
-                    if _up > _bz:
-                        _bz, _best = _up, _k
-                if _best < 0 or _bz <= 0.0:
-                    break
-                _pth.append(_best); _c = _best
-            _z = np.array([net.P[i][2] for i in _pth])
-            # A TAPER MUST BE SCALE-FREE. Written as an absolute tip radius (0.012 m) and an absolute start
-            # height (Z_TRUNK_TOP - 0.5), it was correct for the tree it was written for and wrong for the next
-            # one: measured on a 21 m tree the axis fell by a factor of 11 between h 0.60 and 0.70 and the upper
-            # third sat under 3 px, most of it under 1 px, so the crown hung off a needle. The tip radius is now
-            # a FRACTION OF THE BASE RADIUS and the taper starts at a FRACTION OF THE TREE'S HEIGHT, so the same
-            # configuration gives the same tree at any size. Same class as every other defect tonight: a value
-            # nobody declared, in units that only held for one object.
+            _top = int(_stem_nodes[int(np.argmax(net.P[_stem_nodes, 2]))])
+            _pth = [_top]
+            _c = _top
+            while net.parent[_c] >= 0 and _sys[int(net.parent[_c])] == 'stem' and len(_pth) < 4000:
+                _c = int(net.parent[_c]); _pth.append(_c)
+            _pth = _pth[::-1]
+            _z = np.array([net.P[_i][2] for _i in _pth])
             _zall = net.P[:, 2]
             _zlo, _zhi = float(_zall.min()), float(_zall.max())
             _z0 = _zlo + float(os.environ.get('LEADER_Z0_FRAC', '0.46')) * (_zhi - _zlo)

@@ -1377,3 +1377,24 @@ p72 read: the crown is fuller and the limbs are spread over more of the trunk. O
 blunt thick stub at the top, which is the trunk's own end above where the taper chain stops (the steepest-ascent
 chain ends at z 18.90, the trunk runs to 19.98). The taper must reach the axis top, not stop where the chain
 happens to leave the vertical.
+
+## The blunt stub is the trunk's own top, and three ways of finding the axis all failed
+
+BLUNT ENDS (leaf with r > 0.03 m): exactly one, r 0.329 m at z 19.98, 4.15 m from the axis, kind 6, 216 nodes.
+It is the TRUNK: the same 216-node, 0.457 m branch listed in the thick-branch table. So the trunk ends at z 19.98
+with a 0.33 m radius and no taper at all, which is the fat blunt finger in p72 / p74 / p75 - not a lateral, not a
+collar, and not something the taper can fix while it is aimed at the wrong chain.
+
+Three attempts at "the axis", all measured:
+  1. first stem BRANCH: ends at z 17.77 while the tree runs to 21, so the top is untouched
+     (LEADER_TIP_FRAC 0.0164 vs 0.05 gave identical axis radii - the parameter had no effect)
+  2. highest node in the tree, walk parents: catches a crown branch, gives it trunk radii, leaves the 0.329 m
+     stump (this is the version that produced the finger in p69/p70)
+  3. highest node in the stem SYSTEM, walk stem parents: start radius 0.003 m at z 9.94, i.e. the walk lands on a
+     thin stem-system twig, so the taper again misses the trunk
+  steepest-ascent walk: starts at r 0.497 but stops at z 18.90, 1.08 m below the top (10.8% of height)
+The system label, the branch index and the steepest direction are each insufficient, and the trunk's top radius of
+0.329 m says the axis has to be identified by RADIUS CONTINUITY: from the base, follow the child whose radius is
+closest to the parent's, which is what a pipe network means by "the same axis".
+Until that is written, the p74/p75 tree carries a blunt trunk top; everything else in it is the best state of the
+night (TIP_SHARE 0.45, sub-pixel 0.760, stage assertion PASS, one trunk, no codominant fork).
