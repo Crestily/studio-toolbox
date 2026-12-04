@@ -45,10 +45,64 @@ RING = int(os.environ.get('ERING', '1'))
 SOCKET = float(os.environ.get('ESOCKET', '0.0'))
 EYE_Y = 0.026
 TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
+# wing chord at shoulder / elbow / wrist / hand, metres (chord 0.593 includes the primaries; the arm carries the front)
+WING_CHORD = tuple(float(x) for x in os.environ.get('ECHORD', '0.200,0.175,0.135,0.105').split(','))
 
 
 def _g(u, c, w):
     return np.exp(-((np.asarray(u, float) - c) / w) ** 2)
+
+
+
+# ------------------------------------------------------------------ real sections: a lifting surface and a body cross-section
+# The general machinery already carries an asymmetric section: `shape` with keys (u, outline, w, h), where the outline is
+# a closed polygon in section coordinates (x along B, y along N) scaled by (w, h). Nothing here is bird-specific: an
+# airfoil is a lifting surface's section and an egg is a body's.
+def _ccw(o):
+    """A closed outline with positive signed area, so the field's inside test and the normals agree."""
+    x, y = o[:, 0], o[:, 1]
+    a = 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+    return o if a > 0 else o[::-1]
+
+
+def airfoil_unit(thick=0.15, camber=0.05, m=64, bone_at=0.30):
+    """A cambered lifting section in UNIT section space: x along B (thickness, +-1 at the thickest point), y along N
+    (chord, -0.6 at the leading edge to +1.4 at the trailing edge, so a chord is 2h). The kernel scales it by the
+    section's (w, h) at each path sample, so thickness, camber and chord are COEFFICIENTS the caller varies along the
+    bone - not outlines blended vertex to vertex."""
+    be = np.linspace(0.0, np.pi, m // 2 + 1)
+    xc = 0.5 * (1.0 - np.cos(be))
+    yt = 5.0 * thick * (0.2969 * np.sqrt(xc) - 0.126 * xc - 0.3516 * xc ** 2
+                        + 0.2843 * xc ** 3 - 0.1036 * xc ** 4)
+    yc = camber * 4.0 * xc * (1.0 - xc)
+    up = np.stack([2.0 * (yc + yt), 2.0 * (xc - bone_at)], 1)
+    lo = np.stack([2.0 * (yc - yt), 2.0 * (xc - bone_at)], 1)[::-1]
+    return _ccw(np.vstack([up, lo[1:-1]]))
+
+
+def airfoil(chord, thick=0.15, camber=0.05, m=64, bone_at=0.30):
+    """A cambered lifting section in metres: chord along +y (the section's N), thickness along x (its B), the bone on
+    the chord `bone_at` of the chord behind the leading edge. NACA thickness form, parabolic camber, sharp trailing edge.
+    Cosine spacing puts the points where the leading edge curves hardest."""
+    be = np.linspace(0.0, np.pi, m // 2 + 1)
+    xc = 0.5 * (1.0 - np.cos(be))                      # 0 at the leading edge, 1 at the trailing edge
+    yt = 5.0 * thick * (0.2969 * np.sqrt(xc) - 0.126 * xc - 0.3516 * xc ** 2
+                        + 0.2843 * xc ** 3 - 0.1036 * xc ** 4)
+    yc = camber * 4.0 * xc * (1.0 - xc)
+    n = (xc - bone_at) * chord                         # +y is forward, so the leading edge is at -bone_at*chord
+    up = np.stack([(yc + yt) * chord, n], 1)
+    lo = np.stack([(yc - yt) * chord, n], 1)[::-1]
+    return _ccw(np.vstack([up, lo[1:-1]]))
+
+
+def egg(m=56, n_top=2.6, n_bot=1.9):
+    """A body cross-section in unit space: x vertical (B), y lateral (N), flatter over the back than under the belly."""
+    th = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False)
+    c, s = np.cos(th), np.sin(th)
+    e = np.where(s >= 0, 2.0 / n_top, 2.0 / n_bot)
+    x = np.sign(s) * np.abs(s) ** e
+    y = np.sign(c) * np.abs(c) ** (2.0 / 2.2)
+    return _ccw(np.stack([x, y], 1))
 
 
 # ------------------------------------------------------------------ sections: (w along B, h along N, n, dx, dy)
@@ -56,12 +110,13 @@ def _g(u, c, w):
 # forward-going bone B points up-and-back) and N = T x B (lateral). w is therefore the sagittal half-size and h the
 # lateral one on the torso, and w/h swap meaning on a vertical member - see each section's own comment.
 def trunk_section(u):
-    """Sagittal half-size w (deep at the chest), lateral half-size h, near-elliptical: no ridge to break the back."""
+    """Vertical half-size w (B) and lateral half-size h (N) along the trunk: the breast is deep and full at 0.46, the
+    waist narrows at 0.88, the shoulder shelf is the second high point at 0.70. The cross-section shape is _EGG."""
     u = np.asarray(u, float)
-    w = 0.068 + 0.038 * _g(u, 0.70, 0.28) - 0.030 * _g(u, 0.30, 0.22) - 0.020 * _g(u, 0.02, 0.24)
-    h = 0.060 + 0.012 * _g(u, 0.80, 0.30) - 0.020 * _g(u, 0.02, 0.26)
-    n = 2.02
-    return (w, h, n)
+    us = np.array([0.00, 0.22, 0.46, 0.70, 0.88, 1.00])
+    ws = np.array([0.052, 0.074, 0.088, 0.086, 0.066, 0.050])
+    hs = np.array([0.040, 0.060, 0.074, 0.070, 0.054, 0.042])
+    return (np.interp(u, us, ws), np.interp(u, us, hs), 2.2)
 
 
 def neck_section(u):
@@ -161,10 +216,35 @@ WING_ROOT = dict(shoulder=(0.060, 0.050, 0.330), elbow=(0.048, 0.215, 0.326), wr
                  hand=(-0.018, 0.530, 0.310))
 
 
+_EGG = egg()
+
+
+def wing_plan(c0, c1, k0, k1, cam=0.05, m=32):
+    """One arm bone's wing: chord c0 -> c1 and thickness ratio k0 -> k1 along u. The section scales the unit airfoil
+    (w = thickness half, h = chord half); the callable re-solves the outline at each u from those coefficients, so the
+    section morphs in its own terms from root to tip."""
+    def laws(u):
+        u = np.clip(np.atleast_1d(np.asarray(u, float)), 0.0, 1.0)
+        return c0 + (c1 - c0) * u, k0 + (k1 - k0) * u
+
+    def section(u):
+        c, k = laws(u)
+        return (0.5 * k * c, 0.5 * c, 2.2)
+
+    def shape(u):
+        c, k = laws(u)
+        return np.stack([airfoil_unit(thick=float(kk), camber=cam, m=m) for kk in k], 0)
+
+    return section, shape
+
+
+
 def bones():
     b = []
+    # the trunk: one cross-section, its size read off u, so the breast, the waist and the shoulder shelf are the
+    # section law rather than a second surface. w is the vertical half-size (B), h the lateral one (N).
     b.append(S.Bone('trunk', [(-0.095, 0, 0.235), (-0.010, 0, 0.283), (0.060, 0, 0.315), (0.105, 0, 0.335)],
-                    trunk_section))
+                    trunk_section, shape=lambda u: np.repeat(_EGG[None], len(np.atleast_1d(u)), 0)))
     b.append(S.Bone('neck', [(0.092, 0, 0.328), (0.122, 0, 0.372), (0.146, 0, 0.410)],
                     neck_section, parent='trunk'))
     tp = np.array([(-0.093, 0, 0.237), (-0.250, 0, 0.178), (-0.410, 0, 0.108)])
@@ -199,12 +279,20 @@ def bones():
             el = np.array([WING_ROOT['elbow'][0], s * WING_ROOT['elbow'][1], WING_ROOT['elbow'][2]])
             wr = np.array([WING_ROOT['wrist'][0], s * WING_ROOT['wrist'][1], WING_ROOT['wrist'][2]])
             hd = np.array([WING_ROOT['hand'][0], s * WING_ROOT['hand'][1], WING_ROOT['hand'][2]])
-            b.append(S.Bone('humerus' + sfx, [sh, 0.5 * (sh + el) + np.array([0, 0, 0.006]), el],
-                            wing_section(0.028, 0.019), up=(0, 0, 1), parent='trunk'))
-            b.append(S.Bone('forearm' + sfx, [el, 0.5 * (el + wr) + np.array([0.004, 0, 0.004]), wr],
-                            wing_section(0.021, 0.013), up=(0, 0, 1), parent='humerus' + sfx))
-            b.append(S.Bone('hand' + sfx, [wr, hd], wing_section(0.012, 0.005), up=(0, 0, 1),
-                            parent='forearm' + sfx))
+            # A wing is a lifting surface, not a tube: each arm bone carries a cambered section whose chord is the
+            # wing's chord there, the bone lying 30% of the chord behind the leading edge. The chord tapers
+            # 0.20 -> 0.175 over the humerus, 0.175 -> 0.135 over the forearm, 0.135 -> 0.105 over the hand, and
+            # the hand's trailing edge is where the primaries hang off it (eagle_nest.py). `section` stays a
+            # superellipse of the same half-sizes because joints, fillets and nominal_area read it.
+            CH = WING_CHORD
+            for nm, par, c0, c1, k0, k1, ctrl in (
+                    ('humerus', 'trunk', CH[0], CH[1], 0.17, 0.15,
+                     [sh, 0.5 * (sh + el) + np.array([0, 0, 0.006]), el]),
+                    ('forearm', 'humerus' + sfx, CH[1], CH[2], 0.15, 0.12,
+                     [el, 0.5 * (el + wr) + np.array([0.004, 0, 0.004]), wr]),
+                    ('hand', 'forearm' + sfx, CH[2], CH[3], 0.12, 0.09, [wr, hd])):
+                sec, shp = wing_plan(c0, c1, k0, k1)
+                b.append(S.Bone(nm + sfx, ctrl, sec, up=(0, 0, 1), parent=par, shape=shp))
 
     if STAGE >= 1:
         for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
