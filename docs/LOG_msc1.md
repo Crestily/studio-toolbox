@@ -25,3 +25,13 @@ Files: core/aniso1.py, core/multiscale1.py, core/test_msc1.py (4 checks pass), s
   uniform at the finest level would be 1.00M verts, so 10.8x fewer. Slivers still skew the finest percentile: quote the vertex ratio.
 - Clay reads as a head from front, three-quarter and side. Remaining faults: zygomatic masses stand out as a shelf, chin is a blob, pores
   are lumpy rather than crisp, folds are low contrast under this light. Relief tool not used on the face by instruction.
+
+## Pass 7 (renders_msc/p7_38295726): fillet union on the mass joints, ear rim/bowl/lobe, chin in the mandible, relief1 for micro
+- mass1.fillet_fuse uses skin1.fillet_union per joint (radius 0.006..0.030 by joint), mass1.ellipsoid uses the iq distance bound so the
+  fillet sees near-true distances. Chin is the front of a power-2.6 mandible body, not a sphere. Ear = rim solid + lobe, concha carved.
+- meso feature 0.0045 (edge 1.5 mm): at 0.0075 the base mesh (2.5 mm) already met the target, so folds were sampled at under 3 points per
+  fold width and jagged (AUTHORING rule 2). Micro now calls relief1.relief (feature 2.5 mm, spacing 0.67 mm, amplitude 0.35 mm).
+- Mesh measurements: 94,808 verts; finest 5.89M/m2, coarsest 157k/m2, ratio 37x, uniform at the finest 1.00M verts, 10.5x fewer.
+  edge_min is 9 um (surface-nets slivers in the macro mesh): not fixed, it skews the finest percentile.
+- Faults left: jagged creases at the mouth corners where marionette/nasolabial folds meet the carved mouth line, and the pores are
+  nearly invisible at 0.35 mm (0.9 mm read as blotches, p6, so they were backed off). Mouth area is the weakest part of the face.

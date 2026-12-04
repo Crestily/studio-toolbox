@@ -61,7 +61,7 @@ def meso_regions():
         c = CurveRegion([S(sx * 0.018, 0.036), S(sx * 0.031, 0.039), S(sx * 0.046, 0.030)], 0.008, up=(0, 0, -1), end_fade=0.2)
         R.append((c, A.fold(0.0018, 0.5, 0.0026)))
         # lip lines on both lips, vertical ridges
-    R.append((Region(S(0, -0.056), EX, (0.020, 0.02, 0.013), 'cos'), A.ridge(0.0007, 0.0030, sharp=3, axis=0)))
+    R.append((Region(S(0, -0.056), EX, (0.020, 0.02, 0.013), 'cos'), A.ridge(0.0003, 0.0045, sharp=1.5, axis=0)))
     # mouth corners: marionette lines
     for sx in (-1, 1):
         c = CurveRegion([S(sx * 0.026, -0.066), S(sx * 0.027, -0.077), S(sx * 0.022, -0.088)], 0.010, up=(0, 0, 1) if sx > 0 else (0, 0, -1), end_fade=0.2)
@@ -88,14 +88,13 @@ def make(layers=('macro', 'meso', 'micro'), h_coarse=0.012, ppf=3.0, pore=0.0003
         return w
     macro_regions_cache = macro_regions()
     def micro_apply(V_, N_, F_):
-        a = PORE_AREA(V_)
-        n = M.band_noise(V_, 0.0012, 0.0050, amp_rel=pore / 0.003, seed=2)
-        # pores: sharp dimples where the noise is lowest, band limited, scale relative
-        d = np.minimum(n, 0) * 1.6 + 0.2 * np.maximum(n, 0)
-        return V_ + N_ * (d * (0.4 + 0.6 * a))[:, None]
+        import relief1
+        P2, d, info = relief1.relief(V_, N_, feature=0.0025, amplitude=pore, spacing=0.00067, ridged=0.5, seed=3, mask=PORE_AREA)
+        micro_apply.info = info
+        return P2
     # activity: macro features want ~8 mm, meso folds ~3 mm features, micro pores ~1.2 mm only on a mask
-    if 'meso' in layers: Ls.append(M.Layer('meso', 'meso', meso_apply, meso_act, 0.0075))
-    if 'micro' in layers: Ls.append(M.Layer('micro', 'micro', micro_apply, lambda P: (PORE_AREA(P) > 0.15) * 1.0, 0.0030))
+    if 'meso' in layers: Ls.append(M.Layer('meso', 'meso', meso_apply, meso_act, 0.0045))
+    if 'micro' in layers: Ls.append(M.Layer('micro', 'micro', micro_apply, lambda P: (PORE_AREA(P) > 0.15) * 1.0, 0.0020))
     return M.build((V, F), Ls, h_coarse=h_coarse, ppf=ppf, max_tris=int(os.environ.get('MSC_MAX', '900000')), h_min=0.0012)
 
 keep = tuple(os.environ.get('MSC_LAYERS', 'macro,meso,micro').split(','))

@@ -13,8 +13,31 @@ def rot(euler_deg):
 def ellipsoid(center, radii, euler_deg=(0, 0, 0), power=2.0):
     c = np.asarray(center, float); r = np.asarray(radii, float); R = rot(euler_deg); m = r.min()
     def f(P):
-        q = np.abs(((np.asarray(P) - c) @ R) / r)
+        p = ((np.asarray(P) - c) @ R)
+        if power == 2.0:                                  # iq's ellipsoid distance bound: much closer to a true distance than |q|-1
+            k0 = np.linalg.norm(p / r, axis=1); k1 = np.linalg.norm(p / (r * r), axis=1)
+            return np.where(k1 > 1e-12, k0 * (k0 - 1.0) / np.maximum(k1, 1e-12), -r.min())
+        q = np.abs(p / r)
         return ((q ** power).sum(1) ** (1.0 / power) - 1.0) * m
     ext = np.abs(R) @ r
     f.bmin = c - ext - 1e-3; f.bmax = c + ext + 1e-3
     return f
+
+
+def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4):
+    """Union fields in order with skin1.fillet_union (exact rounded union, adds material only in the crease, no seam) and
+    mesh. radii[i] is the fillet radius where fields[i] joins the union of fields[:i] (radii[0] unused). carve=[(field, k)] subtracts
+    with a rounded rim (core41 smooth subtraction). Returns (V, F)."""
+    import skin1, core41 as C
+    from core12 import mesh_extract
+    def d(Q):
+        out = fields[0](Q)
+        for f, r in zip(fields[1:], radii[1:]): out = skin1.fillet_union(out, f(Q), r)
+        for cf, ck in (carve or []): out = -C._smin(-out, cf(Q), ck)
+        return out
+    kmax = max(radii)
+    bmin = np.min([f.bmin for f in fields], 0) - kmax; bmax = np.max([f.bmax for f in fields], 0) + kmax
+    r = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)
+    V, F = np.asarray(r[0], float), np.asarray(r[1], int)
+    V, F, _ = C.fix_pinch(V, F, field=d)
+    return V, F
