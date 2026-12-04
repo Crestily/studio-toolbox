@@ -288,11 +288,11 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
     zc = 0.5 * (z0 + z1)
     block = B.box((cx, cy, zc), (2 * hx, 2 * hy, z1 - z0),
                   div=(max(1, int(2 * hx / div)), max(1, int(2 * hy / div)), max(1, int((z1 - z0) / div))))
+    inner = None
     if wall:                      # a wall of fixed thickness, so one cutter works on a block of any size
         depth = wall
         inner = B.box((cx, cy, zc), (max(0.4, 2 * hx - 2 * wall), max(0.4, 2 * hy - 2 * wall), max(0.4, z1 - z0 - 2 * wall)),
                       div=(1, 1, 1))
-        block = B.run('subtract', block, [inner])
     cuts = []
     spots = []
     for s in sides.split(','):
@@ -337,5 +337,6 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
             cuts[k] = B.box(c, (sz[0], bw, bh) if axis == 'x' else (bw, sz[1], bh), div=(1, 1, 1))
     else:
         cuts = [B.box(c, sz, div=(1, 1, 1)) for c, sz, _ in cuts]
-    M = B.run('subtract', block, cuts) if cuts else block
+    tool = list(cuts) + ([inner] if inner is not None else [])   # one boolean pass, not two
+    M = B.run('subtract', block, tool) if tool else block
     return B.run('simplify', M)
