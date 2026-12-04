@@ -145,6 +145,30 @@ check("after: asked aspect is 1 (a circle)", b["shape"]["asked_aspect"], 1.0, 0.
 check("after: roundness within the lattice (before was 0.20)", b["shape"]["roundness"], 0.9, 0.15)
 check("after: placement in metres", b["placement"]["dist_m"], 0.0, 0.03)
 
+
+print("\n11. a stripe painted across a part seam at half weight (the donkey's shoulder stripe)")
+ts = swept_tube(nu=60, nt=48)
+stripe = (ts["u"] >= 0.60) & (ts["u"] < 0.80)
+col = [MARK if m else BASE for m in stripe]
+rng = np.random.default_rng(0)
+# the seam hands 92% of the stripe to the neighbouring part, so argmax counting misses it
+w = np.ones(ts["n"])
+owner = np.where(stripe & (rng.random(ts["n"]) < 0.92), 0.45, 0.55)
+w[stripe] = owner[stripe]
+no_w = measure(ts["u"], ts["theta"], col, Region((0.60, 0.80)), MARK)
+with_w = measure(ts["u"], ts["theta"], col, Region((0.60, 0.80)), MARK, weights=w)
+print("  before, no weights: argmax %.0f%%, by weight %.0f%%" % (100 * no_w["coverage"]["argmax"],
+                                                                 100 * no_w["coverage"]["by_weight"]))
+print("  after,  with weights: argmax %.0f%%, by weight %.0f%%, gap %.0f points"
+      % (100 * with_w["coverage"]["argmax"], 100 * with_w["coverage"]["by_weight"],
+         100 * with_w["coverage"]["gap"]))
+if with_w["coverage"].get("note"):
+    print("  note:", with_w["coverage"]["note"])
+check("argmax counting misses the seam", with_w["coverage"]["argmax"], 0.08, 0.04)
+check("weighted coverage sees it", with_w["coverage"]["by_weight"], 1.0, 0.01)
+check("the gap is named", with_w["coverage"]["gap"], 0.92, 0.05)
+check("no weights supplied: the two agree", no_w["coverage"]["argmax"] - no_w["coverage"]["by_weight"], 0.0, 1e-9)
+
 print("\n%d failure(s)" % len(fails))
 if fails:
     print("failed:", ", ".join(fails))

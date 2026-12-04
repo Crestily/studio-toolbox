@@ -206,12 +206,17 @@ def _boundary(marked, u, theta, region, nbins=64, which="u"):
 
 
 def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=64, radius=None, marked=None,
-            u_length=None):
+            u_length=None, weights=None, alpha=None, weight_thr=0.5):
     """Where did the marking land?
 
     u, theta: per-point parametric coordinates (theta in radians). colour: per-point RGB. region: Region.
     marked: optional precomputed bool array (else computed from mark_colour).
     radius: optional; the part's radius, so an angular offset becomes a length (r * dtheta).
+    weights: optional; the marking part's blend weight at each point (0..1). With it the report carries coverage
+    measured BY WEIGHT as well as by argmax, because a stripe painted at half strength across a seam reads as a
+    placement failure under argmax counting and as full coverage under weights.
+    alpha: optional; the marking's painted strength per point (default 1 where the colour rule says marked, else 0).
+    weight_thr: the argmax threshold (default 0.5): a point counts as belonging to the marking's part above it.
     u_length: optional; the part's length in the same units as radius, so u as a path FRACTION becomes a length
     (u * u_length). Without it a region that is round in (u, theta) is a different shape on every part: with
     u_length 4 and radius 0.5, equal u and theta widths are 8 times longer along the part than round it, which is the
@@ -257,6 +262,31 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
 
     res["precision"] = both / n_marked
     res["recall"] = both / n_asked
+
+    # coverage two ways: argmax (the part wins the vertex or it does not) and by weight (sum of W * alpha over sum of W).
+    # They answer different questions, so both are reported and a large gap is named.
+    w = np.ones(n) if weights is None else np.clip(np.asarray(weights, float).ravel(), 0.0, 1.0)
+    a = marked.astype(float) if alpha is None else np.clip(np.asarray(alpha, float).ravel(), 0.0, 1.0)
+    if w.shape != u.shape or a.shape != u.shape:
+        raise ValueError("weights and alpha must match u")
+    win = w >= weight_thr
+    cov = dict(weight_thr=weight_thr, weights_supplied=weights is not None, alpha_supplied=alpha is not None)
+    # argmax reading: how much of the ASKED REGION is both painted and owned by the marking's part. A vertex the
+    # neighbouring part won does not count, however much paint it carries, which is exactly the seam blind spot.
+    cov["argmax"] = float(((a > 0) & win)[asked].sum() / max(1, int(asked.sum())))
+    cov["by_weight"] = (float((w[asked] * a[asked]).sum() / max(1e-12, w[asked].sum())))
+    sel = a > 0
+    cov["precision_by_weight"] = (float((w[sel] * a[sel] * asked[sel]).sum() / max(1e-12, (w[sel] * a[sel]).sum()))
+                                 if sel.any() else None)
+    cov["mean_alpha_in_region"] = float(a[asked].mean())
+    if cov["argmax"] is not None and cov["by_weight"] is not None:
+        gap = cov["by_weight"] - cov["argmax"]
+        cov["gap"] = float(gap)
+        if gap > 0.15:
+            cov["note"] = ("weighted coverage %.0f%% against argmax %.0f%%: the marking is painting across a part "
+                           "seam at partial weight, not landing in the wrong place"
+                           % (100 * cov["by_weight"], 100 * cov["argmax"]))
+    res["coverage"] = cov
 
     cu, ct = region.centre()
     mu = float(u[marked].mean())
@@ -335,6 +365,13 @@ def report_lines(r, unit="u"):
     if r["precision"] is not None:
         out.append("coverage: precision %.0f%% of the marking is inside the asked region, recall %.0f%% of the asked "
                    "region is marked" % (100 * r["precision"], 100 * r["recall"]))
+    cv = r.get("coverage")
+    if cv:
+        out.append("coverage two ways: argmax %.0f%%, by weight %.0f%%%s"
+                   % (100 * (cv["argmax"] or 0.0), 100 * (cv["by_weight"] or 0.0),
+                      "" if cv.get("weights_supplied") else "  (no weights supplied: the two are the same question)"))
+        if cv.get("note"):
+            out.append("note: " + cv["note"])
     p = r.get("placement")
     if p:
         bits = []

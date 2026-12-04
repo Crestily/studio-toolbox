@@ -1864,3 +1864,15 @@ core.fbm and vnoise at 3 octaves leave a bead ladder along thin sheet rims: a re
 
 ## Packaging (Dec 4)
 core/cam.py holds _cam (numpy only); core12, core16 and shade1 import it from there. scripts/commit.sh and bootstrap.sh work from a fresh anonymous clone (README top). Hybrid path: docs/HYBRID.md.
+### mark1: coverage measured by weight as well as by argmax (the donkey's shoulder stripe)
+- A stripe in a fillet read 8% recall while it was painting across the seam at partial weight: argmax counting gives
+  the vertex to the neighbouring part, so the paint on it is invisible. measure() now takes `weights` (the marking
+  part's blend weight per point), `alpha` (painted strength, default 1 where the colour rule says marked) and
+  `weight_thr` (default 0.5), and reports COVERAGE TWO WAYS side by side:
+    argmax     = the share of the asked region that is painted AND owned by the marking's part (weight >= threshold);
+    by_weight  = sum(W * alpha) over the asked region divided by sum(W) over it.
+  A gap of more than 15 points carries a note saying it is a seam at partial weight, not a placement failure.
+  The weighted precision (how much of the paint landed inside the asked region, weighted the same way) is reported too.
+- Proof, synthetic seam stripe (scripts/test_mark1.py case 11): 92% of the stripe handed to the neighbour part at
+  weight 0.45, the rest at 0.55. Argmax 7%, by weight 100%, gap 93 points, note printed. Without weights supplied the
+  two numbers agree exactly, so the report says so rather than implying a seam.
