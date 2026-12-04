@@ -198,3 +198,16 @@
   chin sits on the collar. The neck length is a rig number to revisit with the head.
 - Next: hands as one form, then the head, then the jacket as a loose body with a real shoulder
   seam, then the sculpt layer on the back, seat and calves (the side view is still a plank).
+
+## 01:16 - head: skull sweep, face planes, and the bug that hid the face
+- The head was an egg with bumps because the hair was a shell on a separate ellipsoid that covered
+  the whole head down past the jaw, with the eyes poking through it. Everything under it (the whole
+  face) was invisible. The hair is now a cap on the skull field itself, trimmed at the hairline, so
+  the face is the face.
+- Skull is now a sweep like the limbs: one section table from the crown to the chin, wide at the
+  cranium (half-width 101 mm), narrowing through the jaw to 61 mm at 1.44 and 18 mm at the chin.
+- Face is a sculpt list: brow ridge, cheekbones, eye sockets, nose ridge and wings, mouth slot,
+  lower lip, chin, ears. Measured: the front surface at the nose moves 10 mm, at the chin 13 mm.
+- The head reads as a face now at close range. Still wrong: the eyeballs read as goggles sitting in
+  a hole (they need lids over the top and bottom), the nose is small, and the hair is a crown of
+  spikes rather than a mop falling forward.

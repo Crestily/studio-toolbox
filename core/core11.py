@@ -526,5 +526,6 @@ def sculpt(d, P, ops):
         elif kind == 'cut':
             out = cavity(out, P, at, size, amt, axis=axis, power=power, rim=rim, rim_h=rim_h)
         elif kind == 'ball':
-            out = blend(out, ellipsoid(P, V3(*at), V3(size[0], size[1], size[1])), amt)
+            rr = size if len(size) == 3 else (size[0], size[1], size[1])
+            out = blend(out, ellipsoid(P, V3(*at), V3(*rr)), amt)
     return out

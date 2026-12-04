@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core11 import *
 from rig12 import *
-from naruto3 import skull, hair, band, plate, eyes, FACE_X, head as head3, _surface_x
+from naruto3 import band, plate, FACE_X, _surface_x, _strands
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIG = rig_load(os.path.join(HERE, '..', 'rigs', 'naruto.json'))
@@ -184,8 +184,92 @@ def hands(P):
     return out
 
 
+# ------------------------------------------------------------------ head: skull sweep + planes
+# (z, half_u = lateral, half_v = depth, cx, power). The cranium is wide and round, the jaw narrows
+# to the chin: the same sweep tool as the limbs, one section table.
+HEAD = [
+    (1.7000, 0.018, 0.020, 0.004, 2.0),
+    (1.6900, 0.052, 0.058, 0.004, 2.1),
+    (1.6700, 0.076, 0.086, 0.003, 2.2),
+    (1.6400, 0.092, 0.103, 0.002, 2.2),
+    (1.6000, 0.099, 0.109, 0.001, 2.3),
+    (1.5600, 0.101, 0.110, 0.000, 2.3),
+    (1.5200, 0.098, 0.107, 0.000, 2.4),
+    (1.4900, 0.090, 0.100, 0.000, 2.5),
+    (1.4600, 0.077, 0.091, 0.001, 2.5),
+    (1.4400, 0.061, 0.079, 0.002, 2.4),
+    (1.4250, 0.040, 0.062, 0.004, 2.3),
+    (1.4180, 0.018, 0.038, 0.006, 2.2),
+]
+
+
+def _head_stations():
+    return [(i, cx, 0.0, z, hu, hv, 0, pw) for i, (z, hu, hv, cx, pw) in enumerate(HEAD)]
+
+
+def skull(P):
+    return swept_loft(P, stations=_head_stations(), safety=0.85)
+
+
+HX = {k: _surface_x(lambda Q: skull(Q), y, z)
+      for k, (y, z) in (('brow', (0.0, FP['brow'][2])), ('eye', (FP['eye'][0][1], FP['eye'][0][2])),
+                        ('nose', (0.0, FP['nose'][2])), ('mouth', (0.0, FP['mouth'][2])),
+                        ('chin', (0.0, L['chin'][2] + 0.015)),
+                        ('cheek', (0.052, FP['nose'][2] + 0.001)))}
+
+HEAD_OPS = []
+HEAD_OPS += [{'kind': 'add', 'at': (HX['brow'] - 0.004, 0.0, FP['brow'][2]),
+              'size': (0.076, 0.016), 'axis': 'x', 'amount': 0.006, 'power': 2.6, 'rim': 0.012}]
+for sy in (1, -1):
+    HEAD_OPS.append({'kind': 'add', 'at': (HX['cheek'] - 0.004, sy * 0.050, FP['nose'][2] + 0.002),
+                     'size': (0.028, 0.022), 'axis': 'x', 'amount': 0.005, 'power': 2.4, 'rim': 0.012})
+for sy in (1, -1):
+    HEAD_OPS.append({'kind': 'cut', 'at': (HX['eye'] + 0.002, sy * FP['eye'][0][1], FP['eye'][0][2]),
+                     'size': (0.022, 0.015), 'axis': 'x', 'amount': 0.011, 'power': 2.0, 'rim': 0.005})
+HEAD_OPS += [{'kind': 'add', 'at': (HX['nose'] - 0.006, 0.0, FP['nose'][2] + 0.008),
+              'size': (0.012, 0.028), 'axis': 'x', 'amount': 0.012, 'power': 2.2, 'rim': 0.010}]
+for sy in (1, -1):
+    HEAD_OPS.append({'kind': 'ball', 'at': (HX['nose'] - 0.012, sy * 0.014, FP['nose'][2] - 0.005),
+                     'size': (0.010, 0.011), 'amount': 0.005})
+HEAD_OPS += [
+    {'kind': 'cut', 'at': (HX['mouth'] + 0.001, 0.0, FP['mouth'][2]), 'size': (0.029, 0.005),
+     'axis': 'x', 'amount': 0.010, 'power': 2.0, 'rim': 0.004},
+    {'kind': 'add', 'at': (HX['mouth'] - 0.004, 0.0, FP['mouth'][2] - 0.012), 'size': (0.020, 0.007),
+     'axis': 'x', 'amount': 0.004, 'power': 2.2, 'rim': 0.010},
+    {'kind': 'add', 'at': (HX['chin'] - 0.004, 0.0, L['chin'][2] + 0.012), 'size': (0.024, 0.018),
+     'axis': 'x', 'amount': 0.004, 'power': 2.3, 'rim': 0.012}]
+for sy in (1, -1):
+    HEAD_OPS.append({'kind': 'ball', 'at': (0.016, sy * 0.098, FP['eye'][0][2] - 0.004),
+                     'size': (0.009, 0.012, 0.020), 'amount': 0.006})
+
+
+def head_skin(P):
+    return sculpt(skull(P), P, HEAD_OPS)
+
+
+def eyes(P):
+    out = None
+    for sy in (1, -1):
+        c = (HX['eye'] - 0.009, sy * FP['eye'][0][1], FP['eye'][0][2])
+        e = ellipsoid(P, V3(*c), V3(0.009, 0.016, 0.013))
+        out = e if out is None else np.minimum(out, e)
+    return out
+
+
 def head(P):
-    return head3(P)
+    return blend(head_skin(P), swept_loft(P, stations=_neck(), safety=0.85), 0.022)
+
+
+def hair(P):
+    """A cap on the skull, not an ellipsoid around it: it covers the back and the crown and stops at
+    the hairline, so the face is the face."""
+    cap = shell_offset(skull(P), P, 0.011,
+                       region=np.minimum(P[:, 0] - 0.008, 1.634 - P[:, 2]), rim=0.004, rim_h=0.002)
+    d = cap
+    for (root, mid, tip, w, tw, up) in _strands():
+        d = blend(d, swept_sheet(P, [root, mid, tip], half_w=0.026 * w, half_t=0.009,
+                                 taper=(1.0, 0.30), twist=tw, up=up, r=0.006), 0.012)
+    return d
 
 
 # ------------------------------------------------------------------ clothes to the same lines
@@ -205,7 +289,7 @@ def jacket(P):
     arm, joined with a narrow blend so the shoulder reads as a seam instead of one slab. The armpit
     stays open, which is what gives the arm its own shadow against the body."""
     band = np.maximum(P[:, 2] - (L['neck'][2] + 0.028), (L['hip'][2] - 0.004) - P[:, 2])
-    d = shell_offset(torso(P), P, 0.021, region=band, rim=0.005, rim_h=0.004)
+    d = shell_offset(torso(P), P, 0.032, region=band, rim=0.006, rim_h=0.005)
     for sy in (1, -1):
         a = [x for x in _arm(sy, 0.015) if x[3] >= L['wrist'][2] + 0.030]
         d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 0.0)), 0.010)
@@ -220,7 +304,7 @@ def jacket(P):
 def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
     reg = np.maximum(P[:, 2] - (L['hip'][2] + 0.028), (L['ankle_joint'][2] + 0.050) - P[:, 2])
-    return shell_offset(body(P), P, 0.024, region=reg, rim=0.005, rim_h=0.004)
+    return shell_offset(body(P), P, 0.026, region=reg, rim=0.005, rim_h=0.004)
 
 
 def sandals(P):
@@ -266,6 +350,10 @@ scene_form = Scene(objs, lights_form, bbox=BBOX, floor_pool=0.10, floor_gloss=0.
 
 VIEWS = {
     'head': dict(pos=(0.50, -0.38, 1.605), target=(0.02, 0.0, 1.575), fov=28),
+    'headfront': dict(pos=(0.60, -0.06, 1.556), target=(0.02, 0.0, 1.548), fov=26),
+    'headside': dict(pos=(0.10, -0.55, 1.560), target=(0.02, 0.0, 1.545), fov=26),
+    'headwide': dict(pos=(0.80, -0.10, 1.575), target=(0.02, 0.0, 1.575), fov=34),
+    'headwideside': dict(pos=(0.10, -0.80, 1.575), target=(0.02, 0.0, 1.575), fov=34),
     'body': dict(pos=(1.30, -1.55, 1.10), target=(0.02, 0.0, 0.95), fov=33),
     'bodyfront': dict(pos=(2.10, -0.10, 1.05), target=(0.02, 0.0, 0.95), fov=33),
     'full': dict(pos=(3.20, -2.40, 1.30), target=(0.02, 0.0, 0.86), fov=28),
