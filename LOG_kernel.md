@@ -84,3 +84,15 @@ returning 9.0e15: the number is not wrong, it is meaningless.
 ACCEPTANCE CASE for the rim-verified cheap path: the face's lips, proud 2.7 mm against a 4 to 5 mm target. v1's max
 error at w/h 1.5 with n 2.6 is 3.28 mm, which is larger than the feature itself, so that is the case that proves the
 path is worth having - not a synthetic section.
+
+## 15:2x - the trap in a key list of outlines: vertices blend, coefficients do not
+A key list [(u, outline)] is the obvious API for a section that changes along the length, and it is the wrong one for a
+Fourier section: it interpolates the outline VERTICES (PCHIP per vertex), so two keels 90 degrees apart blend to a keel
+35 PER CENT OF ITS HEIGHT at the midpoint (measured). That is not a small error, it is the feature disappearing, and it
+fails silently - the surface stays smooth and the keel is simply gone.
+For per-key MODES go through the shape CALLABLE and blend the COEFFICIENTS (a0, C, S) linearly. A coefficient blend
+cannot push the section outside the hull of its two keys, which is what the envelope's 41 per cent circumscribing-ellipse
+problem needs, and it keeps a keel at full height where a vertex blend loses 65 per cent of it.
+The planned key-modes helper (after the cap rim tangent work) is a CONVENIENCE so three agents stop hand-rolling the same
+blend, not a new capability: sweep_field's callable already takes any r(theta, u). Its docstring says: the coefficients
+blend, the outline does not.
