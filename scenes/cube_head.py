@@ -8,7 +8,8 @@ from core11 import *
 from core20 import *
 import naruto4 as N
 
-CLAY = N.CLAY; lights = N.lights; lights_form = N.lights_form
+CLAY = N.CLAY; lights_form = N.lights_form
+lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 HEAD = form_target(os.path.join(ROOT, 'targets', 'anime_head.json'))
 HAIR = form_target(os.path.join(ROOT, 'targets', 'anime_hair.json'))
 LO, HI = HEAD['start']['lo'], HEAD['start']['hi']
@@ -37,15 +38,19 @@ if STAGE != 'cube':
     objs += [Obj('hair', BB(HAIRSDF, HAIR['start']['lo'], HAIR['start']['hi']), CLAY),
              Obj('eye', BB(eyesdf, [-0.11, -0.09, 0.09], [-0.07, 0.09, 0.18]), CLAY)]
     for pt in HEAD.get('parts', []):
-        if pt['name'] == 'neck': continue
-        lo_ = [pt['at'][k] - pt['size'][k] for k in range(3)]; hi_ = [pt['at'][k] + pt['size'][k] for k in range(3)]
-        if pt.get('mirror'): lo_[1] = -hi_[1]
+        a = np.asarray(pt['at'], float); sz = np.asarray(pt['size'], float)
+        lo_, hi_ = a - sz, a + sz
+        if pt.get('kind') == 'capsule':
+            b = a + np.asarray(pt.get('to', (0, 0, 0)), float); r1 = float(pt.get('r1', sz[0]))
+            lo_ = np.minimum(lo_, b - r1); hi_ = np.maximum(hi_, b + r1)
+        if pt.get('mirror'): lo_[1] = -max(abs(lo_[1]), abs(hi_[1])); hi_[1] = -lo_[1]
         objs.append(Obj(pt['name'], BB(lambda Q, pt=pt: part_solid(Q, pt), lo_, hi_), CLAY))
 BBOX = ((-0.30, -0.30, -0.02), (0.30, 0.30, 0.34))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.20, floor_gloss=0.12)
 scene_form = Scene(objs, lights_form, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
+FIELD_NORMALS = True
 SPACING = {'form': 0.0016, 'hair': 0.0022, 'eye': 0.0010}
-COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97), 'ear': (0.84, 0.82, 0.78)}
+COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97), 'ear': (0.84, 0.82, 0.78), 'neck': (0.83, 0.81, 0.77)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 COLOR_RULES = [{'object': 'eye', 'kind': 'rings', 'axis': [-1.0, 0.0, 0.0], 'split': 1,
                 'rings': [[1.45, [0.13, 0.12, 0.19]], [3.2, [0.96, 0.95, 0.97]]],
@@ -55,7 +60,12 @@ VIEWS = dict(N.VIEWS)
 VIEWS['front'] = dict(pos=(-1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)
 VIEWS['three4'] = dict(pos=(-1.28, 1.02, HZ + 0.08), target=(0.0, 0.0, HZ - 0.01), fov=26)
 VIEWS['side'] = dict(pos=(0.0, 1.55, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)
+VIEWS['nosef'] = dict(pos=(-0.62, 0.0, 0.095), target=(-0.085, 0.0, 0.088), fov=16)
+VIEWS['nose34'] = dict(pos=(-0.50, 0.30, 0.130), target=(-0.085, 0.0, 0.090), fov=16)
+VIEWS['ear'] = dict(pos=(-0.10, 0.55, 0.150), target=(-0.004, 0.092, 0.116), fov=14)
+VIEWS['ear34'] = dict(pos=(-0.40, 0.42, 0.160), target=(-0.010, 0.088, 0.116), fov=16)
 EXTRACT = {'form': dict(lo=LO, hi=HI, h=0.0015),
            'hair': dict(lo=HAIR['start']['lo'], hi=HAIR['start']['hi'], h=0.0018),
            'eye': dict(lo=[-0.11, -0.09, 0.09], hi=[-0.07, 0.09, 0.18], h=0.0010),
-           'ear': dict(lo=[-0.02, -0.11, 0.08], hi=[0.02, 0.11, 0.16], h=0.0012)}
+           'ear': dict(lo=[-0.02, -0.11, 0.08], hi=[0.02, 0.11, 0.16], h=0.0012),
+           'neck': dict(lo=[-0.05, -0.06, -0.15], hi=[0.07, 0.06, 0.02], h=0.0025)}

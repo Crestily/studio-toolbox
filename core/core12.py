@@ -102,6 +102,18 @@ def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
 
 
 @tool('mesh')
+@tool('mesh')
+def field_normals(verts, sdf, e=0.0006):
+    """Vertex normals straight from the field's gradient: exact on a signed distance field and immune to
+    triangle winding, so a carved surface shades cleanly however the mesh came out."""
+    P = np.asarray(verts, np.float64)
+    g = np.zeros_like(P)
+    for k in range(3):
+        d = np.zeros(3); d[k] = e
+        g[:, k] = sdf(P + d) - sdf(P - d)
+    n = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+    return n.astype(np.float32)
+
 def mesh_normals(verts, faces):
     """Area weighted vertex normals."""
     v = np.asarray(verts, np.float64)

@@ -439,3 +439,20 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Render command that works:
   LIGHT=-0.55,-0.45,0.75 STAGE=head TOON=1 UP=2 SS=2 RELAX=8 SMOOTH=12 \
     python3 scripts/mesh_scene.py scenes/cube_head.py /downloads/_cb_head front,three4,side
+
+## 06:51 a nose and an ear are now targets of their own
+- `form_solid` accepts a `blend` list: a feature built from its own target file, blended onto the base
+  with a blend radius. The feature keeps its own section table and its own brush list.
+- `targets/anime_nose.json`: sections from the base (z=0.088) up the bridge (z=0.168), a nostril cavity
+  under each wing, a crease under the tip. Blended on with k=0.010. The nose is one continuous form now,
+  not three lumps: bridge, tip, base, two nostril hollows.
+- `targets/anime_ear.json`: a disc lofted outward along y, a concha bowl cut into its outer face so the
+  leftover edge is the helix, a lobe added at the bottom. Blended on with k=0.006.
+- `section_field` takes an `axis`, so a loft can run along any axis (the ear runs along y).
+- `measure` 'at' probes a local ball and returns the surface extreme: depth numbers per feature.
+  A measure with no `want` is a watch: printed, not solved for. Watches now:
+  nose tip -106, bridge -99.7, socket floor -74, brow -102, cheekbone -72.7, chin -54.3 mm,
+  ear out 97.7 mm.
+- Solved numbers unchanged: chin 69.7/68, jaw 126/126, cheek 184.5/182, temple 168/168, depth 192/192,
+  height 261/262.
+- The smooth (non-toon) render is the honest judge of form: toon bands were hiding how lumpy the nose was.

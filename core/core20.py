@@ -20,7 +20,8 @@ def section_field(P, target, knobs=None):
         hw = s['w'] * k.get('w', 1.0) * k.get(s.get('name', ''), 1.0)
         hd = s['d'] * k.get('d', 1.0) * k.get(s.get('name', '') + '_d', 1.0)
         st.append((s['z'], s.get('cx', 0.0), s.get('cy', 0.0), hd, hw, s.get('p', 2.6)))
-    return loft_sections(P, 'z', st, power=target.get('power', 2.6), cap=target.get('cap', 0.01))
+    return loft_sections(P, target.get('axis', 'z'), st, power=target.get('power', 2.6),
+                         cap=target.get('cap', 0.01))
 
 def carve(block, solid, P):
     """Cut a block down to a solid: what is outside the solid is removed, nothing is added."""
@@ -90,6 +91,12 @@ def part_solid(P, part):
         out = f if out is None else np.minimum(out, f)
     return out
 
+_TARGETS = {}
+def load_target(path):
+    """Read a target file once and keep it: a feature target is read on every field call otherwise."""
+    if path not in _TARGETS: _TARGETS[path] = form_target(path)
+    return _TARGETS[path]
+
 def form_solid(P, target, knobs=None, block=None):
     """One shape from one target file: a block, the target's section table, then the target's facet
     list. Every subject goes through this, so a head, a hair mass or a shoe differ only in numbers."""
@@ -98,6 +105,8 @@ def form_solid(P, target, knobs=None, block=None):
         r = float(target['start'].get('r', 0.004))
         block = lambda Q: box(Q, (lo + hi) / 2.0, (hi - lo) / 2.0, r)
     d = np.maximum(block(P), section_field(P, target, knobs))
+    for bp in target.get('blend', []):                     # a feature built from its own target, blended on
+        d = blend(d, form_solid(P, load_target(bp['target']), bp.get('knobs')), float(bp.get('k', 0.010)))
     if target.get('brush'): d = brush_stack(d, P, target['brush'])
     if target.get('despike'): d = despike(d, P, float(target['despike']))
     return d
@@ -155,10 +164,12 @@ def measure(field, target, lo, hi, n=13):
             a, b = _spans(field, axis, base, lo, hi)
             out[q['name']] = None if a is None else float((b - a).max())
         elif kind == 'at':
-            c = np.asarray(q['centre'], float); r = q.get('radius', 0.02)
-            base = _bases(lo, hi, q.get('axis', 'x'), 'z', float(c[2]), float(r), n=n)
-            a, b = _spans(field, q.get('axis', 'x'), base, lo, hi)
-            out[q['name']] = None if a is None else float(b.max() if q.get('side', 1) > 0 else a.min())
+            c = np.asarray(q['centre'], float); r = float(q.get('radius', 0.02)); ax = 'xyz'.index(q.get('axis', 'x'))
+            g = [np.linspace(c[k] - r, c[k] + r, 13) for k in range(3)]
+            P = np.stack(np.meshgrid(*g, indexing='ij'), -1).reshape(-1, 3)
+            m = np.linalg.norm(P - c, axis=1) <= r
+            v = field(P[m]) < 0
+            out[q['name']] = None if not v.any() else float(P[m][v][:, ax].max() if q.get('side', 1) > 0 else P[m][v][:, ax].min())
     return out
 
 def solve(build, target, knobs, lo, hi, rounds=5, steps=None, verbose=True):
@@ -169,7 +180,10 @@ def solve(build, target, knobs, lo, hi, rounds=5, steps=None, verbose=True):
         got = measure(build(kn), target, lo, hi)
         rows, err = [], 0.0
         for q in target['measure']:
-            g = got.get(q['name']); w = float(q['want'])
+            g = got.get(q['name'])
+            if 'want' not in q:                      # a watch: reported, not solved for
+                rows.append((q['name'], None if g is None else round(g, 4), None, None)); continue
+            w = float(q['want'])
             rows.append((q['name'], None if g is None else round(g, 4), w,
                          None if g is None else round(g - w, 4)))
             err += 1e4 if g is None else ((g - w) / max(abs(w), 1e-6)) ** 2

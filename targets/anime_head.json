@@ -187,21 +187,21 @@
       "mirror": true
     },
     {
-      "note": "nose: a narrow wedge up the centre of the face",
-      "kind": "add",
+      "note": "philtrum: a shallow groove from the nose base to the mouth",
+      "kind": "cut",
       "at": [
-        -0.098,
+        -0.089,
         0.0,
-        0.092
+        0.072
       ],
       "size": [
-        0.01,
-        0.017
+        0.0035,
+        0.007
       ],
       "axis": "x",
-      "amount": 0.011,
-      "power": 2.4,
-      "rim": 0.014
+      "amount": 0.002,
+      "power": 2.0,
+      "rim": 0.004
     },
     {
       "note": "mouth: an opening with a fuller lower arc",
@@ -327,44 +327,123 @@
       "name": "height",
       "kind": "height",
       "want": 0.262
+    },
+    {
+      "name": "nose_tip",
+      "kind": "at",
+      "axis": "x",
+      "side": -1,
+      "centre": [
+        -0.1,
+        0.0,
+        0.096
+      ],
+      "radius": 0.012
+    },
+    {
+      "name": "nose_bridge",
+      "kind": "at",
+      "axis": "x",
+      "side": -1,
+      "centre": [
+        -0.093,
+        0.0,
+        0.14
+      ],
+      "radius": 0.01
+    },
+    {
+      "name": "socket_floor",
+      "kind": "at",
+      "axis": "x",
+      "side": -1,
+      "centre": [
+        -0.082,
+        0.052,
+        0.132
+      ],
+      "radius": 0.016
+    },
+    {
+      "name": "brow",
+      "kind": "at",
+      "axis": "x",
+      "side": -1,
+      "centre": [
+        -0.094,
+        0.045,
+        0.168
+      ],
+      "radius": 0.012
+    },
+    {
+      "name": "cheekbone",
+      "kind": "at",
+      "axis": "x",
+      "side": -1,
+      "centre": [
+        -0.07,
+        0.072,
+        0.112
+      ],
+      "radius": 0.016
+    },
+    {
+      "name": "chin",
+      "kind": "at",
+      "axis": "x",
+      "side": -1,
+      "centre": [
+        -0.045,
+        0.0,
+        0.022
+      ],
+      "radius": 0.014
+    },
+    {
+      "name": "ear_out",
+      "kind": "at",
+      "axis": "y",
+      "side": 1,
+      "centre": [
+        -0.004,
+        0.1,
+        0.118
+      ],
+      "radius": 0.014
     }
   ],
   "parts": [
     {
-      "name": "ear",
-      "kind": "ball",
-      "at": [
-        -0.004,
-        0.092,
-        0.118
-      ],
-      "size": [
-        0.008,
-        0.015,
-        0.028
-      ],
-      "mirror": true
-    },
-    {
       "name": "neck",
       "kind": "capsule",
       "at": [
-        0.012,
+        0.018,
         0.0,
-        -0.02
+        0.01
       ],
       "to": [
-        0.012,
+        0.02,
         0.0,
-        -0.13
+        -0.15
       ],
       "size": [
         0.042,
         0.04,
         0.055
       ],
-      "r0": 0.042,
-      "r1": 0.048
+      "r0": 0.038,
+      "r1": 0.044
+    }
+  ],
+  "blend": [
+    {
+      "target": "targets/anime_nose.json",
+      "k": 0.01
+    },
+    {
+      "target": "targets/anime_ear.json",
+      "k": 0.006
     }
   ]
 }

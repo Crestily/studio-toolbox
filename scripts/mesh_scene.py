@@ -53,7 +53,7 @@ for host, sp_ in getattr(m, 'STRANDS', {}).items():
 for name, (v, f) in meshes.items():
     for _ in range(getattr(m, 'SUBDIV', {}).get(name, 0)):
         v, f = mesh_subdivide(v, f); v = mesh_smooth(v, f, iters=1, lam=0.3)
-    n = mesh_normals(v, f)
+    n = field_normals(v, O[name].sdf) if getattr(m, 'FIELD_NORMALS', False) else mesh_normals(v, f)
     for r in ([] if os.environ.get('DRAPE') and name in ('jacket', 'pants') else RECIPE.get(name, [])):
         k = r.get('kind', 'wrinkle')
         if k == 'bumps': v = mesh_bumps(v, n, r['fn'](v))
