@@ -189,3 +189,8 @@ applied after the pipe distribution. It gives the roots the taper the pipe canno
 r_i = r_child and comes out a cylinder). Side effect to report, not to gate: the area ratio at forks moves from
 median 1.000 to 1.098, because the taper shrinks a parent along its length while its child's start radius keeps
 the pipe value. The pipe conserves area; the taper deliberately does not.
+
+## roots reported as their own hierarchy (last measurement added)
+  ROOT HIERARCHY: 7 arms, radius 0.105 -> 0.053 m (taper 0.50), length 4.43 m, path/descent 3.84 med 3.86 max
+Axial taper gives the root arms the 50% taper the pipe could not; the descent is still 3.84 m of path per metre
+of drop, so the roots wander as much as the crown does and the curvature rule is still to be written.

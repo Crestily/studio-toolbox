@@ -370,6 +370,28 @@ def report(net):
             d, len(bs), rs.mean(), rs.min(), rs.max())
         L.append(line)
         print('  ' + line)
+    # roots are a second hierarchy, not a lower level of the crown: their level numbers count down from the
+    # collar, their law points down and out, and their taper is their own. Report them apart.
+    try:
+        rb = [b for b in range(len(net.branches)) if net.system[net.branches[b]['start']] == 'root']
+        if rb:
+            r_start = np.array([float(net.r[net.branches[b]['path'][0]]) for b in rb])
+            r_end = np.array([float(net.r[net.branches[b]['path'][-1]]) for b in rb])
+            ln = np.array([float(np.sum(np.linalg.norm(np.diff(net.P[net.branches[b]['path']], axis=0), axis=1)))
+                           for b in rb])
+            pc = []
+            for k, b in enumerate(rb):
+                pth = net.P[net.branches[b]['path']]
+                dz = abs(float(pth[-1][2] - pth[0][2])) if len(pth) > 1 else 0.0
+                pc.append(ln[k] / max(0.05, dz))
+            line = ('  ROOT HIERARCHY: %d arms, radius %.3f -> %.3f m (taper %.2f), length %.2f m, '
+                    'path/descent %.2f med %.2f max' % (
+                        len(rb), r_start.mean(), r_end.mean(), 1.0 - r_end.mean() / max(1e-9, r_start.mean()),
+                        ln.mean(), float(np.median(pc)), float(np.max(pc))))
+            print(line)
+            L.append(line.strip())
+    except Exception as e:
+        print('  root hierarchy failed: %r' % (e,))
     try:
         law = B.LevelLaw()
         for line in law.table(5):
