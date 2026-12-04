@@ -273,7 +273,9 @@ def build(verbose=True):
                             order_decay=0.80, competition_k=float(os.environ.get('TIP_K', '0.05')),
                             competition_radius=float(os.environ.get('TIP_RC', '0.70')),
                             vigour_min=float(os.environ.get('TIP_VMIN', '0.03')),
-                            up_bias=0.10, out_bias=0.07, max_order=int(os.environ.get('TIP_ORDER', '6')),
+                            up_bias=float(os.environ.get('TIP_UP', '0.10')),
+                            out_bias=float(os.environ.get('TIP_OUT', '0.07')),
+                            max_order=int(os.environ.get('TIP_ORDER', '6')),
                             max_nodes=int(os.environ.get('TIP_NODES', '60000')), seed_rng=7,
                             points=crown_pts, attr_w=float(os.environ.get('ATTR_W', '0.30')), attr_radius=1.2)
         runs = [dict(run=_runT, hosts=hostA, src=-1)]

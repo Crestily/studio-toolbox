@@ -607,3 +607,41 @@ of height - identical to the pre-pull build to three decimals, which is what "no
 The pull did change cost: a 45,000-node build took 43 s before it and a 6,000-node build takes 79 s after it, so
 something in the shared core got slower per node by roughly an order of magnitude. Worth a look before the next
 long build.
+
+## Component audit: no strays in the trunk, the primaries, or the collars
+
+| group | verts | tris | components | smallest component |
+|---|---|---|---|---|
+| stem | 1,674 | 3,344 | 1 | the stem itself, bbox (-1.07, -0.97, -0.79) to (1.04, 1.12, 10.01) |
+| collar | 148,402 | 296,752 | 13 | one per fused junction, about 14,400 verts each |
+| primary | 15,382 | 30,708 | 14 | 712 verts, extent 4.19 x 1.80 x 3.55 m |
+| secondary | 11,760 | 23,352 | 42 | 26 verts (a capped tube) |
+| twig | 11,270 | 22,120 | 105 | 26 verts |
+| fine | 14,308 | 27,440 | 294 | 26 verts |
+
+Every primary component spans metres: 5.47 x 1.56 x 2.46, 1.07 x 5.53 x 2.55, 4.52 x 3.46 x 2.52,
+5.42 x 1.45 x 2.61, 0.95 x 5.46 x 2.72, 4.80 x 2.79 x 2.67, 4.19 x 1.80 x 3.55, and seven root arms at
+z -0.95 to 0.34 with extents of 1.2 to 1.9 m. There is no centimetre-scale component anywhere in the trunk
+region, so the six specks the renderer reported are not in the stem, the collars or the primaries as separate
+mesh pieces.
+
+## The crown's empty lower elevation bands, and the first fix
+
+Tip grid before the fix (azimuth rows of 60 degrees against elevation columns 0-22, 22-45, 45-67, 67-90):
+
+| azimuth | 0-22 | 22-45 | 45-67 | 67-90 |
+|---|---|---|---|---|
+| -180 | 0.000 | 0.000 | 0.055 | 0.080 |
+| -120 | 0.000 | 0.000 | 0.032 | 0.097 |
+| -60 | 0.000 | 0.000 | 0.070 | 0.162 |
+| 0 | 0.000 | 0.000 | 0.113 | 0.093 |
+| +60 | 0.000 | 0.000 | 0.098 | 0.045 |
+| +120 | 0.000 | 0.000 | 0.089 | 0.066 |
+
+No tip sits below 45 degrees of elevation in any azimuth: that is the flat underside and the missing lower lobe
+in one table. The declared biases were the cause - up 0.10 against out 0.07 pulls every tip up.
+
+At up 0.04 and out 0.12 the bands begin to fill: the 22-45 band is no longer empty in three of six rows
+(0.004, 0.013, 0.018), but the 0-22 band is still empty everywhere and the crown has traded its flat underside
+for long horizontal limbs (p37). The lower sockets still cannot reach downward, so socket elevation is the next
+lever rather than the bias.
