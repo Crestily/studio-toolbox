@@ -393,3 +393,55 @@ Level 1 leaves at 82 to 130 degrees from vertical in every configuration, and th
 clustered points whose lobes sit level with the trunk top, so from a socket at 4.2 to 9.6 m the nearest
 attractors are out to the sides at socket height. The crown mass has to sit above the sockets before level 1
 can climb. That is a scene parameter, not an engine rule.
+
+## Second growth mode: tips with vigour and competition (p30-p32)
+
+FILLED GIVES A MUSHROOM, SHELL GIVES A VINE. The tip-to-hull distribution measured it: 269 tips, median
+distance to the hull 0.055 m on a 12 m tree, p10 0.022, p90 2.031. A tip that stops at the surface has
+arrived, so attraction to a surface makes the crown a skin of strands with an empty interior. Both ends are one
+wrong primitive: the attraction field makes the crown a TARGET when a crown is a CONSEQUENCE.
+
+So there is a second growth mode beside the first, `grow_tips` in engine/branch1.py, sharing the same scene,
+camera and mesh pipeline. Every tip carries a direction, a length increment and a vigour:
+
+- APICAL DOMINANCE: at a fork the continuing child keeps `apical` (0.78) of the parent's vigour and the lateral
+  takes `lateral_share` (0.62) times `order_decay` (0.80) to the power of its order.
+- DECLARED BRANCH ANGLE: children leave at `angle` (38 deg) in a plane that turns by the golden angle
+  (137.507764 deg) at every fork, so successive forks do not stack in one plane.
+- COMPETITION: every tip's vigour decays as exp(-k * (n-1) * step) where n is the number of tips within
+  `competition_radius`. This is the engine of shape: it kills some tips and lets others take over.
+- LENGTH INCREMENT scales with vigour (0.35 + 0.65*vigour), so vigorous tips reach and weak ones make short twigs.
+- UP AND OUT BIAS are per metre, not per step, so two step lengths feel the same pull.
+- The attraction field remains only as a MODIFIER on vigour (a tip with attractors ahead keeps more), with the
+  forward-hemisphere rule unchanged.
+
+### The radial distribution of branch mass, both modes, same scene
+
+| shell from the trunk axis | attract mode | tips mode |
+|---|---|---|
+| 0.0-0.5 m | 0.299 | 0.055 |
+| 0.5-1.0 m | 0.380 | 0.029 |
+| 1.0-1.5 m | 0.175 | 0.034 |
+| 1.5-2.0 m | 0.034 | 0.054 |
+| 2.0-2.5 m | 0.030 | 0.068 |
+| 2.5-3.0 m | 0.011 | 0.035 |
+| 3.0-3.5 m | 0.021 | 0.045 |
+| 3.5-4.0 m | 0.021 | 0.081 |
+| 4.0-4.5 m | 0.010 | 0.103 |
+| 4.5-5.0 m | 0.013 | 0.152 |
+| 5.0-5.5 m | 0.006 | 0.166 |
+| 5.5-6.0 m | 0.000 | 0.178 |
+| shells holding 80% of the length | 3 of 12 | 11 of 12 |
+| median radius of branch length | 0.26 m | 3.98 m |
+
+The attract mode puts 85% of its branch length inside 1.5 m of the axis: mass at one radius, which is the vine
+signature. The tips mode has mass at every radius, which is what a tree does. Node counts are not comparable
+yet (3,105 against 24,592): the attract mode's count comes from four chained stages, the tips mode from one
+run of seven seeds.
+
+### What the tips mode still gets wrong
+
+The crown is one-sided (p32 front shows nearly all mass to the left of the stem) and sparse at the interior:
+the outermost three shells hold 0.50 of the length, so competition plus order decay has made a shell again,
+this time from the inside rather than from a target surface. The stem is still a lumpy column with a bulbous
+foot and tentacle roots, which is the root flare being tubes rather than a taper.

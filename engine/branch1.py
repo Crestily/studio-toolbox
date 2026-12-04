@@ -966,3 +966,67 @@ def _selftest():
 
 if __name__ == '__main__':
     _selftest()
+
+def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764, apical=0.75,
+              lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
+              competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
+              max_order=5, seed_rng=0, points=None, attr_w=0.0, attr_radius=0.6):
+    """THE OTHER GROWTH MODE: no attractors, no target volume. Every tip carries a direction, a length
+    increment and a vigour; a tip forks at a DECLARED angle in a plane that turns by a fixed irrational angle
+    between successive forks; the continuing child keeps most of the parent's vigour and the lateral takes a
+    share that falls with its order (apical dominance); and every tip's vigour decays with the density of other
+    tips near it, which is the only thing that makes a crown instead of a ball. The attraction field, when
+    given, MODIFIES vigour (a tip with attractors ahead of it keeps more) and never drives direction.
+    Returns the same run dict as grow(): P, parent, direction."""
+    rng = np.random.default_rng(seed_rng)
+    P, par, dirs = [], [], []
+    tips = []
+    for pos, d in seeds:
+        d = _unit(np.asarray(d, float))
+        P.append(np.asarray(pos, float)); par.append(-1); dirs.append(d)
+        tips.append([len(P) - 1, d.copy(), float(vigour0), 0, 0.0, 0])
+    A = None if points is None else np.asarray(points, float).reshape(-1, 3)
+    kdA = None if A is None else cKDTree(A)
+    while tips and len(P) < max_nodes:
+        if len(tips) > 1:
+            Q = np.array([P[t[0]] for t in tips])
+            cnt = cKDTree(Q).query_ball_point(Q, competition_radius, return_length=True)
+            for t, c in zip(tips, cnt):
+                t[2] *= float(np.exp(-competition_k * max(0, int(c) - 1) * step))
+        if kdA is not None and attr_w:
+            for t in tips:
+                q, d = P[t[0]], t[1]
+                idx = kdA.query_ball_point(q, attr_radius)
+                if idx:
+                    v = A[idx] - q
+                    t[2] *= 1.0 + attr_w * (float(((v @ d) > 0).mean()) - 0.5)
+        nxt = []
+        for t in tips:
+            i, d, vig, order, acc, fc = t
+            if vig < vigour_min:
+                continue
+            out = np.array([P[i][0], P[i][1], 0.0])
+            out = out / max(1e-9, float(np.linalg.norm(out)))
+            # the biases are per metre, not per step, so a short step and a long step feel the same pull
+            d = _unit(d + (up_bias * np.array([0.0, 0.0, 1.0]) + out_bias * out) * step)
+            # the LENGTH INCREMENT is the third thing a tip carries: a vigorous tip reaches further, a weak one
+            # makes short twigs, which is what puts long shoots outside and short twigs inside a crown
+            adv = step * (0.35 + 0.65 * min(1.0, vig))
+            acc += adv
+            if acc >= fork_len and order < max_order and len(P) + 2 < max_nodes:
+                axis = np.cross(d, np.array([0.0, 0.0, 1.0]))
+                if np.linalg.norm(axis) < 1e-6:
+                    axis = np.array([1.0, 0.0, 0.0])
+                axis = _unit(axis)
+                a = np.radians(golden) * fc
+                axis = _unit(axis * np.cos(a) + np.cross(d, axis) * np.sin(a))
+                dl = _unit(d * np.cos(np.radians(angle)) + axis * np.sin(np.radians(angle)))
+                for dd, vv, oo in ((d, vig * apical, order), (dl, vig * lateral_share * (order_decay ** order),
+                                                              order + 1)):
+                    P.append(P[i] + dd * adv); par.append(i); dirs.append(dd)
+                    nxt.append([len(P) - 1, dd.copy(), float(vv), oo, 0.0, fc + 1])
+                continue
+            P.append(P[i] + d * adv); par.append(i); dirs.append(d)
+            nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc])
+        tips = nxt
+    return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float))

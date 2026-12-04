@@ -42,6 +42,7 @@ MAX_TURN = None               # degrees of heading change per METRE, in the inte
 SHELL_DEPTH = float(os.environ.get('SHELL_DEPTH', '0.30'))   # skin thickness of the crown volume
 INF_SCALE = float(os.environ.get('INF_SCALE', '1.0'))       # scales every stage's influence radius
 FOV = os.environ.get('FOV', '0') == '1'                     # attractors behind the tip do not vote
+MODE = os.environ.get('MODE', 'attract')                  # 'attract' = space colonisation, 'tips' = vigour
 CLAIM_TARGET = int(os.environ.get('CLAIM_TARGET', '0'))     # 0 = keep the hand-set radii
 KILL_FRAC = float(os.environ.get('KILL_FRAC', '0.32'))      # kill distance as a fraction of influence
 AXIAL_TAPER = 0.55            # radius lost along a branch's own length, independent of its laterals
@@ -51,9 +52,9 @@ class Lobes:                  # crown lobes: a ring round the axis, hashed radiu
     PHASE = 0.35
     R_MIN = 3.6
     R_MAX = 5.8
-    Z_MIN = 6.2
-    Z_MAX = 9.6
-    Z_MID = 8.2
+    Z_MIN = float(os.environ.get('LOBE_ZMIN', '6.2'))
+    Z_MAX = float(os.environ.get('LOBE_ZMAX', '9.6'))
+    Z_MID = float(os.environ.get('LOBE_ZMID', '8.2'))
     RAD = 3.0
 
 
@@ -70,7 +71,8 @@ FLARE = [[0.00, 1.00], [0.05, 0.96], [0.10, 0.86], [0.15, 0.68], [0.20, 0.46], [
 FLARE_GAIN = 1.15             # flare factor at the collar = 1 + FLARE_GAIN
 
 # crown envelope: radius by height, as a solid of revolution (engine.fields 'profile', a general field type)
-CROWN = dict(centre=(0.0, 0.0), z0=5.20, z1=11.40, table=[
+CROWN = dict(centre=(0.0, 0.0), z0=float(os.environ.get('CROWN_Z0', '5.20')),
+             z1=float(os.environ.get('CROWN_Z1', '11.40')), table=[
     [0.000, 1.20], [0.060, 2.60], [0.130, 3.80], [0.220, 4.80], [0.330, 5.50], [0.450, 5.90],
     [0.560, 5.85], [0.670, 5.40], [0.780, 4.50], [0.880, 3.30], [0.950, 2.00], [1.000, 0.40]], wobble=0.06)
 
@@ -195,6 +197,7 @@ def build(verbose=True):
                                    seed=11 + n % 7, weight=w)
 
     pA = volume(160, 6, 1.4, shell=0.05)
+    _MODE_TIPS = (MODE == 'tips')
     runA = stage(pA, seedsA, 0.52, 2.30 * INF_SCALE, 0.95, 34, 0.45, 0.12)
 
     # ---- the crown: one volume, not a disc. Each limb carries its own patch of light, so the crown volume is the
@@ -255,19 +258,36 @@ def build(verbose=True):
         len(crown_pts), SHELL_DEPTH))
     cvol = fvol
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
+    if _MODE_TIPS:
+        _runT = B.grow_tips(seedsA, step=float(os.environ.get('TIP_STEP', '0.15')),
+                            fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '38')),
+                            apical=float(os.environ.get('TIP_APICAL', '0.78')),
+                            lateral_share=float(os.environ.get('TIP_SHARE', '0.62')),
+                            order_decay=0.80, competition_k=float(os.environ.get('TIP_K', '0.05')),
+                            competition_radius=float(os.environ.get('TIP_RC', '0.70')),
+                            vigour_min=float(os.environ.get('TIP_VMIN', '0.03')),
+                            up_bias=0.10, out_bias=0.07, max_order=int(os.environ.get('TIP_ORDER', '6')),
+                            max_nodes=int(os.environ.get('TIP_NODES', '60000')), seed_rng=7,
+                            points=crown_pts, attr_w=0.30, attr_radius=1.2)
+        runs = [dict(run=_runT, hosts=hostA, src=-1)]
+
+    if _MODE_TIPS:
+        print('  tips: %d nodes, %d branches, declared angle %s deg, apical 0.78, competition 0.05' % (
+            len(_runT['P']), int((_runT['parent'] < 0).sum()), os.environ.get('TIP_ANGLE', '38')))
     sB, hB = laterals(runA, 2, spread=0.9)
-    runB = trim(stage(crown_pts, sB, 0.24, 1.10 * INF_SCALE, 0.34, 26, 0.34, 0.16), cvol)
-    runs.append(dict(run=runB, hosts=hB, src=0))
-    sC, hC = laterals(runB, 2, spread=0.95)
-    runC = trim(stage(crown_pts, sC, 0.15, 0.62 * INF_SCALE, 0.20, 22, 0.52, 0.12), cvol)
-    runs.append(dict(run=runC, hosts=hC, src=1))
-    rng = np.random.default_rng(501)
-    sD, hD = laterals(runC, 3, spread=1.05)
-    pick = rng.random(len(sD)) < 0.62
-    sD = [sD[j] for j in range(len(sD)) if pick[j]]
-    hD = [hD[j] for j in range(len(hD)) if pick[j]]
-    runD = trim(stage(crown_pts, sD, 0.085, 0.34 * INF_SCALE, 0.11, 14, 0.80, 0.08), cvol, -0.14)
-    runs.append(dict(run=runD, hosts=hD, src=2))
+    if not _MODE_TIPS:
+        runB = trim(stage(crown_pts, sB, 0.24, 1.10 * INF_SCALE, 0.34, 26, 0.34, 0.16), cvol)
+        runs.append(dict(run=runB, hosts=hB, src=0))
+        sC, hC = laterals(runB, 2, spread=0.95)
+        runC = trim(stage(crown_pts, sC, 0.15, 0.62 * INF_SCALE, 0.20, 22, 0.52, 0.12), cvol)
+        runs.append(dict(run=runC, hosts=hC, src=1))
+        rng = np.random.default_rng(501)
+        sD, hD = laterals(runC, 3, spread=1.05)
+        pick = rng.random(len(sD)) < 0.62
+        sD = [sD[j] for j in range(len(sD)) if pick[j]]
+        hD = [hD[j] for j in range(len(hD)) if pick[j]]
+        runD = trim(stage(crown_pts, sD, 0.085, 0.34 * INF_SCALE, 0.11, 14, 0.80, 0.08), cvol, -0.14)
+        runs.append(dict(run=runD, hosts=hD, src=2))
     # HOW FAR A TIP ENDS FROM THE HULL. A hull alone makes branches run along the surface like vines, which
     # shows up as every tip sitting at distance zero; what a branch should do is approach the foliage and stop,
     # which is a distribution with a spread. Reported as percentiles so a thin tail is visible.
@@ -286,7 +306,7 @@ def build(verbose=True):
     if verbose:
         print('primary    %d nodes; %d lobe runs, %d nodes' % (len(runA['P']), len(runs) - 1,
                                                              sum(len(r['run']['P']) for r in runs[1:])))
-        d = np.clip(cvol(runD['P']), 0, 1)                       # 1 at the core, 0 at the surface
+        d = np.clip(cvol(runs[-1]['run']['P']), 0, 1)                       # 1 at the core, 0 at the surface
         n_sh = int((d < 0.25).sum())
         n_co = int((d > 0.50).sum())
         v_sh = 1.0 - 0.75 ** 3                                    # volume fraction of the outer 25% shell
@@ -338,6 +358,19 @@ def build(verbose=True):
     add(runR, hostR, 'root')
 
     if verbose: print('  assemble %d nodes' % sum(len(x) for x in P), flush=True)
+    _PP = np.vstack(P); _PAR = np.concatenate(par)
+    _seg = np.linalg.norm(_PP - _PP[np.maximum(_PAR, 0)], axis=1)
+    _seg[_PAR < 0] = 0.0
+    _rr = np.hypot(_PP[:, 0], _PP[:, 1])
+    _bins = np.arange(0.0, 6.01, 0.5)
+    _h, _ = np.histogram(_rr, bins=_bins, weights=_seg)
+    _f = _h / max(1e-12, _h.sum())
+    print('  radial mass: ' + ' '.join('%.1f-%.1fm %.3f' % (_bins[i], _bins[i + 1], _f[i])
+                                       for i in range(len(_f))))
+    _cum = np.cumsum(_f)
+    print('  radial mass: %d of %d shells hold 80%% of the length; median radius %.2f m, p90 %.2f m' % (
+        int(np.searchsorted(_cum, 0.80)) + 1, len(_f),
+        float(np.interp(0.5, _cum, _bins[:-1])), float(np.interp(0.9, _cum, _bins[:-1]))))
     net = B.Network(np.vstack(P), np.concatenate(par), np.concatenate(sysname), np.concatenate(lat))
     net.contract()
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
