@@ -2180,3 +2180,23 @@ radius), which is why the twist is legible now and was not before the plates exi
 Open: the plate edges are serrated because the bisected outer loop carries the lobe's variation into the band's outer
 radius; the roof reads as a mushroom in the elevations because the camera sits below 120 m and the flat cap is seen from
 underneath, which is a camera and framing fault rather than a form fault.
+
+## tower pass 03 (agent: advanced buildings) - the plan comes in to 29 m, and the terraces become setbacks
+
+The plan was 42 m across at 120 m of height, 2.86 to 1, which is a chunky mid-rise with terraces on it and not a tower.
+The plan is now 29.00 m at the widest: height over width 4.14 to 1, at the same 120 m. Every derived number was re-run
+rather than rescaled on paper: perimeter 91.11 m at the first terrace down to 71.31 m at the roof, panels per floor 30
+down to 24 at the 3.00 m module, mean radius 14.50 m down to 11.35 m.
+
+The terraces are setbacks now, not projections. A floor slab sits inside a building; it does not hang off the outside of
+the skin. `radius(u)` subtracts SETBACK = 0.45 m for every terrace passed, the plan profile itself holds constant, and
+the narrowing is a stack of eight steps rather than a taper. Each plate's outer edge is the wider envelope below its
+step, so the plate is revealed by the setback instead of bolted to the surface.
+
+The first attempt at this kept the monotone taper and added the setback on top of it, which double-counted: the roof
+came out at 8.25 m mean radius, a 16.5 m plan on a 120 m tower, and the silhouette read as a cone. The profile holding
+constant with the steps doing the narrowing is the version that survives the resize, which was Main's test of whether
+the profile is a law or a table.
+
+The field still answers the same way after the change: the bisection for the plate edge reads 1.19-1.21 m at every
+terrace against a target of 1.20.

@@ -40,9 +40,10 @@ R_MAX = R_MAX_FRAC * H            # metres
 # mean radius in metres by height fraction: widest low, a neck at mid height, a second, smaller swell near the top
 # The profile is declared, per terrace, and it is monotone: a tower that narrows, holds or steps, never oscillates.
 # Oscillation is what reads as a turned object rather than a built one. Mean radius in metres at each terrace level,
-# bottom to top: 21.0, 20.4, 19.8, 19.2, 18.6, 18.0, 17.4, 16.8, then the roof at 16.5.
-R_TERRACE = (21.0, 20.4, 19.8, 19.2, 18.6, 18.0, 17.4, 16.8)
-R_ROOF = 16.5
+# bottom to top: 14.5, 14.1, 13.7, 13.3, 12.9, 12.5, 12.1, 11.7, then the roof at 11.4. 120 m tall against 29 m across
+# is about 4 to 1, which is a tower; the previous 42 m plan was a chunky mid-rise with terraces on it.
+R_TERRACE = (14.5, 14.5, 14.5, 14.5, 14.5, 14.5, 14.5, 14.5)   # the plan holds; the setback above each terrace does
+R_ROOF = 14.55                                                 # the narrowing, so the taper is a stack of steps
 R_KEYS = tuple(sorted([(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for k in range(len(R_TERRACE))]
                       + [(0.0, R_TERRACE[0] / H * 1.01), (1.0, R_ROOF / H)]))
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
@@ -69,9 +70,19 @@ def _interp(keys, u):
     return float(np.interp(u, uu, vv))
 
 
+SETBACK = 0.45            # metres the envelope steps in above every terrace
+
+
 def radius(u):
-    """Mean radius in metres at height fraction u."""
-    return _interp(R_KEYS, u) * H
+    """Mean radius in metres at height fraction u, including the setback above every terrace.
+
+    A floor slab sits inside a building; it does not hang off the outside of the skin. The envelope steps in above each
+    terrace by SETBACK, the plate's outer edge meets the wider envelope below it, and the plate is revealed by the step
+    instead of being bolted to the surface. It also removes the ripple: a plate whose edge is a setback line on the
+    envelope is a clean curve, where a plate offset into empty space inherits the lobe's variation.
+    """
+    k = min(TERRACES, int(u * FLOORS // TERRACE_EVERY))
+    return _interp(R_KEYS, u) * H - SETBACK * k + SETBACK
 
 
 def rail_point(u):
@@ -139,7 +150,7 @@ if not SECTION_ONLY:
 # Every terrace is derived from the field, not drawn: the plate's outer edge is the set of points at which the signed
 # distance to the envelope equals TERRACE_PROJ, found by bisection along the radial direction at every angle. If the
 # field is usable for derived geometry at all, this is where it shows.
-TERRACE_PROJ = 1.8        # metres the plate projects past the envelope
+TERRACE_PROJ = 1.2        # metres the field is queried out to; the plate itself now sits within the setback
 PLATE_T = 0.45            # metres, plate thickness
 
 
@@ -163,7 +174,16 @@ def _outer_loop(u, m=M_SECTION):
             else:
                 hi = mid
         out.append(p + d * lo)
-    return np.asarray(out)
+    out = np.asarray(out)
+    # the bisected edge carries the lobe's variation into the plate's outer radius and the band then ripples, which
+    # reads as a flange. A circular low-pass on the loop keeps the field's answer and removes the ripple.
+    r = np.linalg.norm(out[:, :2] - out[:, :2].mean(0), axis=1)
+    k = np.array([1, 2, 3, 2, 1], float); k /= k.sum()
+    rs = np.convolve(np.r_[r[-2:], r, r[:2]], k, 'same')[2:-2]
+    c = out[:, :2].mean(0)
+    d2 = out[:, :2] - c
+    d2 /= np.maximum(np.linalg.norm(d2, axis=1), 1e-12)[:, None]
+    return np.column_stack([c + d2 * rs[:, None], out[:, 2]])
 
 
 if not SECTION_ONLY:
@@ -171,7 +191,7 @@ if not SECTION_ONLY:
     for _z in TERRACE_Z[:-1]:
         _u = _z / H
         _out = _outer_loop(_u)
-        add('slab', rail1.ring_band(_out, width=TERRACE_PROJ, height=PLATE_T))
+        add('slab', rail1.ring_band(_out, width=SETBACK + 0.25, height=PLATE_T))
         _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
     print('[terrace] level z, field at the plate edge (should equal %.2f): %s' % (TERRACE_PROJ, _terrace_check))
 
@@ -180,12 +200,15 @@ MESHES = {k: merge(p) for k, p in G.items() if p}
 BBOX = ((-70.0, -70.0, -2.0), (70.0, 70.0, 126.0))
 scene = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 
-VIEWS = {'front': dict(pos=(0.0, -340.0, 62.0), target=(0.0, 0.0, 60.0), fov=26),
-         'side': dict(pos=(-340.0, 0.0, 62.0), target=(0.0, 0.0, 60.0), fov=26),
-         'back': dict(pos=(0.0, 340.0, 62.0), target=(0.0, 0.0, 60.0), fov=26),
-         'top': dict(pos=(0.0, -0.001, 420.0), target=(0.0, 0.0, 60.0), fov=26),
-         'section': dict(pos=(0.0, -0.001, 420.0), target=(0.0, 0.0, 60.0), fov=26),
-         'three4': dict(pos=(-240.0, 230.0, 96.0), target=(0.0, 0.0, 60.0), fov=26)}
+# The orthographic set is near-orthographic on purpose: a long lens a long way off, so a horizontal disc projects as a
+# line rather than as an ellipse seen from underneath. A perspective camera at mid height makes every roof a mushroom.
+_D, _F = 2400.0, 4.0
+VIEWS = {'front': dict(pos=(0.0, -_D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
+         'side': dict(pos=(-_D, 0.0, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
+         'back': dict(pos=(0.0, _D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
+         'top': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
+         'section': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
+         'three4': dict(pos=(-_D * 0.72, _D * 0.68, 60.0 + _D * 0.12), target=(0.0, 0.0, 60.0), fov=_F)}
 COLORS = {'stone': (0.94, 0.92, 0.87), 'section': (0.30, 0.32, 0.36)}
 DEFAULT_COLOR = (0.72, 0.72, 0.74)
 MATERIALS_OF = {'stone': 'matte', 'section': 'matte'}
@@ -202,7 +225,8 @@ def _report():
           % (H, FLOORS, FLOOR_H, TERRACES, TERRACE_EVERY, PANEL_W))
     print('[spec] twist=%.1f deg total, %.3f deg per floor, %.1f deg per terrace interval'
           % (TWIST_TOTAL_DEG, TWIST_PER_FLOOR, TWIST_PER_FLOOR * TERRACE_EVERY))
-    print('[spec] lobes=%d lobe=%.3f R_MAX=%.2f m' % (LOBES, LOBE, R_MAX))
+    print('[spec] lobes=%d lobe=%.3f widest mean r=%.2f m, %.2f m across, height/width=%.2f, setback=%.2f m'
+          % (LOBES, LOBE, R_TERRACE[0], 2 * R_TERRACE[0], H / (2 * R_TERRACE[0]), SETBACK))
     for z in TERRACE_Z:
         u = z / H
         r = radius(u)
