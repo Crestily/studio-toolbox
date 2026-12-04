@@ -47,9 +47,9 @@ def _head(h, ears=True):
     add(E((nx, -0.101, -0.027), (0.0135, 0.014, 0.0125)), 0.010)                           # tip ball
     for f in sym(lambda s: E((nx + s * 0.0155, -0.094, -0.029), (0.0085, 0.011, 0.0095), (0, 0, s * 15))): add(f, 0.007)   # alae
     mx, mr = o['mouth_x'], o['mouth_roll']
-    add(E((mx * 0.5, -0.086, -0.044), (0.016, 0.012, 0.012)), 0.010)                       # philtrum / upper lip base
-    add(E((mx, -0.084, -0.0500), (0.020, 0.0100, 0.0052), (0, mr, 0)), 0.006)              # upper lip body (thinner than the lower)
-    add(E((mx, -0.082, -0.0640), (0.018, 0.0105, 0.0088), (0, mr, 0)), 0.006)              # lower lip body (fuller)
+    add(E((mx * 0.5, -0.0835, -0.044), (0.016, 0.0100, 0.012)), 0.010)                     # philtrum / upper lip base
+    add(E((mx, -0.0900, -0.0500), (0.020, 0.0100, 0.0052), (0, mr, 0)), 0.006)              # upper lip body: stands 4.5 mm proud of the muzzle, rolls under at the slit
+    add(E((mx, -0.0860, -0.0640), (0.018, 0.0105, 0.0088), (0, mr, 0)), 0.006)              # lower lip body: fuller and proud of the chin
     for sg in (1, -1): add(E((mx * 0.5 + sg * 0.0072, -0.0875, -0.0425), (0.0034, 0.0065, 0.0072)), 0.003)     # philtrum columns: the groove is the gap between them
     for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0262 + o['eye_z'][s]), (0.0165, 0.0095, 0.0042))): add(f, 0.004)   # upper lid: a thin roll above the slit margin (z 24.5 mm)
     for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0135 + o['eye_z'][s]), (0.0175, 0.0090, 0.0038))): add(f, 0.004)  # lower lid: thin margin below the slit (z 14.5 mm)
@@ -65,7 +65,7 @@ def _head(h, ears=True):
     carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0205 + o['eye_z'][s]), (0.0128, 0.020, 0.0036), (0, 0, s * 6)), 0.0045))   # eye slot: a tube through the lid along y, 25.6 x 8.0 mm, opening past the cornea apex so the ball fills the aperture
     carve += sym(lambda s: (E((nx + s * 0.0095, -0.0955, -0.0385), (0.0028, 0.0085, 0.0060), (0, 0, s * 30)), 0.0035))     # nostrils: slits on the underside, long axis back and out about 30 deg
     carve += sym(lambda s: (E((nx + s * 0.0235, -0.092, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.0035))  # alar groove
-    carve.append((E((mx, -0.092, -0.0565), (0.019, 0.0075, 0.0034), (0, mr, 0)), 0.0032))                # mouth slit
+    carve.append((E((mx, -0.0995, -0.0565), (0.019, 0.0025, 0.0034), (0, mr, 0)), 0.0032))                # mouth slit: cut into the space between the two rolled edges
     if ears:
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
         for s in (1, -1):
