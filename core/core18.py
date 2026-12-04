@@ -179,6 +179,10 @@ def apply_sculpt(V, F, N, ops):
             v = plane_press(v, n, o['pt'], o['n'], o['radius'], o.get('depth', 1.0), o.get('hard', 0.0))
         else:
             raise ValueError('unknown sculpt kind %r' % k)
+        # A stroke moves vertices closer together; relax only the patch it touched, so slivers do not ink as dots.
+        c = o.get('centre') or (o.get('path') or [None])[len(o.get('path') or [1]) // 2]
+        if c is not None and o.get('relax', 1):
+            v = smooth_region(v, f, c, float(o.get('radius', 0.02)) * 1.5, int(o.get('relax', 1)), 0.25)
         from core12 import mesh_normals
         n = mesh_normals(v, f)
     return v, n

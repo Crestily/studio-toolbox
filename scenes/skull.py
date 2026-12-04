@@ -28,7 +28,7 @@ _BASE = lambda P: form_solid(P, HEAD, KNOBS, block)
 # clay: material added on top of the carved face, placed where the face under it is
 CLAY = json.load(open(os.path.join(ROOT, 'targets', 'clay_face.json')))
 _LUMPS = C21.resolve_lumps(_BASE, CLAY['lumps'], LO, HI)
-SDF = block if STAGE == 'cube' else (lambda P: C21.clay_lumps(_BASE, P, _LUMPS, LO, HI))
+SDF = block if STAGE == 'cube' else (lambda P: C21.clay_pass(_BASE, P, dict(CLAY, lumps=_LUMPS), LO, HI))
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
 E = {'x':-0.080,'y':0.052,'z':0.1414,'radii':[0.010,0.012,0.011]}
 def eyesdf(P):
@@ -73,7 +73,7 @@ COLOR_RULES = [
 ]
 # toon: warm shadow bands on skin instead of the default cool ones, so the face does not go mauve
 TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06),
-           'band_edges': (0.25,), 'smooth': 10.0, 'line_smooth': 0.5, 'outline': (2.5, 1.4),
+           'band_edges': (0.25,), 'smooth': 10.0, 'line_smooth': 1.4, 'outline': (2.5, 1.4),
            'normal_jump': 0.40}
 HZ = 0.135
 VIEWS = dict(N.VIEWS)

@@ -64,6 +64,12 @@ for name, (v, f) in meshes.items():
     if _sc and not os.environ.get('NOSCULPT'):
         from core18 import apply_sculpt
         v, n = apply_sculpt(v, f, n, _sc)
+        # A stroke moves the surface, so the normal field has to be rebuilt where the surface now is.
+        # Left as mesh normals the ink pass sees a noisy field and speckles the whole part.
+        if getattr(m, 'FIELD_NORMALS', False):
+            n = field_normals(v, O[name].sdf)
+        else:
+            n = mesh_normals(v, f)
     _gap = getattr(m, 'LAYER_GAP', {}).get(name, 0.0)      # separate layers: lift each part off what is under it along its own normals
     if _gap and not os.environ.get('NOGAP'): v = v + n * _gap; n = mesh_normals(v, f)
     RV.append(v); RN.append(n)

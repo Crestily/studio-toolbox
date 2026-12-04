@@ -18,5 +18,51 @@
    "note": "nose tip: 36 mm tall from the photo's 62.8 mm bridge-to-base, 28 mm wide under the 34.6 mm wings, tip 10 mm proud"
   }
  ],
- "brush": []
+ "brush": [
+  {
+   "kind": "add",
+   "at": [
+    -0.1,
+    0.0,
+    0.085
+   ],
+   "size": [
+    0.014,
+    0.012
+   ],
+   "axis": "x",
+   "amount": 0.004,
+   "note": "pull: the nose tip out"
+  },
+  {
+   "kind": "cut",
+   "at": [
+    -0.095,
+    0.045,
+    0.098
+   ],
+   "size": [
+    0.012,
+    0.01
+   ],
+   "axis": "x",
+   "amount": 0.0025,
+   "note": "push: the wing in, clear of the eye"
+  },
+  {
+   "kind": "cut",
+   "at": [
+    -0.092,
+    0.02,
+    0.09
+   ],
+   "size": [
+    0.008,
+    0.006
+   ],
+   "axis": "x",
+   "amount": 0.0015,
+   "note": "crease: the wing line"
+  }
+ ]
 }

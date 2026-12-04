@@ -687,3 +687,11 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - A smoothing stroke on the meshed face broke the toon: the ink pass reads a normal field, and moving
   vertices leaves that field noisy, so the whole face speckles black. Push, pull, smooth and pinch are
   therefore not proved yet - the deformers must rebuild the normal field after they move the surface.
+- Strokes now run on the field, not on the finished mesh. A mesh stroke moves vertices away from the
+  surface the normals came from, so the ink pass sees a noisy normal field and dots the whole part.
+  core18.apply_sculpt still works, and mesh_scene rebuilds the normal field at the moved positions, but
+  the clean answer is core21.clay_pass: the brush changes the shape, the shape is re-extracted, the
+  normals come from the same surface. targets/clay_face.json now carries the brush ops (add / cut /
+  cut-crease) and scenes/skull.py runs clay_pass, so the toon stays clean with strokes in.
+- The push stroke first sat over the eye socket and cut in front of the eyeball, which showed as a white
+  hole in the cheek. Moved it down to the wing, clear of the eye.
