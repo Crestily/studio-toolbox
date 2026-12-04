@@ -84,3 +84,35 @@ Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**
 | A marking that stops at a joint | The marking is only on one part: give it a piece on every part it crosses, with its own `k` |
 | A surface that reads as dots or a hollow wireframe (thin wall, punched openings, twigs) | Sampling, before the renderer: resample the mesh with `sample1.sample_mesh_blue(V, F, density)` (blue noise, area-uniform). Derive density from the splat disc radius at view depth, about 2 px point spacing, and add about 15% on steep slopes (achieved density is 0.92-0.94 of target). Only after that is it a renderer problem |
 | 100+ thin triangles in an output mesh | Zero-length edges from surface nets: weld first (see section 5) |
+
+## Sampler density: the formula (do not guess it)
+
+When routing a group through `sample1.sample_mesh_blue` (default-on in mesh_scene.py, or
+`BLUE_DENSITY` per group), derive the density from the splat disc radius at view depth:
+
+    density = (px_per_metre / 2)^2     points per square metre, then x1.15 for steep slopes
+
+Worked example: a 760 px frame of a 91 m subject is 8.35 px/m, so density = (8.35/2)^2 ~ 17,
+or ~20 pts/m2 with the slope allowance. Three agents guessed this by hand in one session and one
+was 35x too high, which burned two 100 s runs - measure the frame, use the formula.
+
+The hard limit is memory, not time: the sampler's oversample kd-tree costs about 1 GB per million
+points. Above BLUE_MAX (default 1M points per group) mesh_scene.py keeps raw sampling and prints a
+loud skip; set BLUE_DENSITY explicitly only when the group fits the budget at the density the
+formula gives. A few hundred thousand triangles in one call is fine (416k verts sampled in 1.9 s).
+
+## Sampler density: the formula (do not guess it)
+
+When routing a group through `sample1.sample_mesh_blue` (default-on in mesh_scene.py, or
+`BLUE_DENSITY` per group), derive the density from the splat disc radius at view depth:
+
+    density = (px_per_metre / 2)^2     points per square metre, then x1.15 for steep slopes
+
+Worked example: a 760 px frame of a 91 m subject is 8.35 px/m, so density = (8.35/2)^2 ~ 17,
+or ~20 pts/m2 with the slope allowance. Three agents guessed this by hand in one session and one
+was 35x too high, which burned two 100 s runs - measure the frame, use the formula.
+
+The hard limit is memory, not time: the sampler oversample kd-tree costs about 1 GB per million
+points. Above BLUE_MAX (default 1M points per group) mesh_scene.py keeps raw sampling and prints a
+loud skip; set BLUE_DENSITY explicitly only when the group fits the budget at the density the
+formula gives. A few hundred thousand triangles in one call is fine (416k verts sampled in 1.9 s).

@@ -37,3 +37,6 @@ no image model, no training and no reference tracing: reference images are only 
 8. `archive/recovery_bundles_*` hold the byte-exact pre-wipe sources, in case a file needs re-checking.
 9. Wakes every 25 minutes continue the restore/tune loop.
 10. GitHub is the single source of truth; every milestone is a commit.
+
+Sampler density for blue-noise surface sampling: density = (px_per_metre / 2)^2 pts/m2 (x1.15 on
+steep slopes) - e.g. 8.35 px/m -> ~17-20. Do not guess it; see docs/AUTHORING.md.

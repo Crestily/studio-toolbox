@@ -1926,3 +1926,10 @@ pixel. The micro-triangle step is what triples cost. Numbers at 23M points: poin
 Conclusion: feeding sample1 output straight into the part arrays roughly triples the feasible
 density before OOM; no renderer change needed. Caveat: with faces absent, v7 densify does not run -
 unnecessary when density matches the disc radius at view depth, which is the standing requirement.
+
+## caveat on default blue-noise validation (render agent)
+The default-on change is validated on ONE scene (scenes/tree.py): frame diff mean 1.09/255, 3.1%
+of pixels >8, visually identical - and the tree is the easy case, since its dots were a sampler
+problem. A scene with genuinely under-sampled smooth surfaces may move more under match-count
+blue sampling. If a render changes after this default, check the blue-sampling step first
+(BLUE_OFF=name isolates a group, NOBLUE=1 isolates the feature).
