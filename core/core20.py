@@ -42,7 +42,7 @@ def brush_stack(d, P, ops):
                                      up=float(o.get('up', 1.0)), dn=float(o.get('dn', 0.55)),
                                      power=float(o.get('power', 2.0)), rim=float(o.get('rim', 0.0)),
                                      rim_h=float(o.get('rim_h', 0.0)), bevel=float(o.get('bevel', 0.002)),
-                                     tilt=float(o.get('tilt', 0.0)))
+                                     tilt=float(o.get('tilt', 0.0)), band=o.get('band'))
             elif o.get('kind') == 'plane':
                 out = planar_cut(out, P, o.get('normal', (0, 0, 1)), float(o.get('offset', 0.0)),
                                  bevel=float(o.get('bevel', 0.003)), depth=o.get('depth'), side=float(o.get('side', 1.0)))
@@ -51,7 +51,7 @@ def brush_stack(d, P, ops):
     return out
 
 def almond_opening(d, P, c, radii, axis='x', depth=0.012, up=1.0, dn=0.55, power=2.0,
-                   rim=0.0, rim_h=0.0, bevel=0.002, tilt=0.0):
+                   rim=0.0, rim_h=0.0, bevel=0.002, tilt=0.0, band=None):
     """Hollow a surface through an almond-shaped opening: a tall arc above, a shallow arc below, the
     two meeting at points. up/dn scale each half. One tool for an eye, a leaf, a mouth, a slot."""
     u, v, w = _axis_uv(P, np.asarray(c, float), axis)
@@ -65,10 +65,25 @@ def almond_opening(d, P, c, radii, axis='x', depth=0.012, up=1.0, dn=0.55, power
     rho = (np.abs(u / ru) ** power + np.abs(v / rvv) ** power) ** (1.0 / power)
     s = (rho - 1.0) * min(ru, rv)
     slot = np.maximum(s, np.maximum(-(w + depth), w - 0.02))
+    if band: slot = np.maximum(slot, -(d + float(band)))     # a skin-deep dish, never a tunnel
     out = smax_safe(d, -slot, bevel)
     if rim_h:
-        band = np.exp(-((s - rim * 0.5) / max(rim * 0.5, 1e-6)) ** 2) * clamp(1.0 - np.abs(w) / 0.05)
-        out = out - rim_h * band
+        rband = np.exp(-((s - rim * 0.5) / max(rim * 0.5, 1e-6)) ** 2) * clamp(1.0 - np.abs(w) / 0.05)
+        out = out - rim_h * rband
+    return out
+
+def part_solid(P, part):
+    """One part from numbers: a ball, an ellipsoid, a box or a capsule, mirrored across y=0 when the
+    part says so. A part is measured on its own, so it never widens the form it sits on."""
+    out = None
+    for sgn in ((1, -1) if part.get('mirror') else (1,)):
+        at = list(part['at']); at[1] *= sgn
+        k = part.get('kind', 'ball'); c = np.asarray(at, float); sz = np.asarray(part['size'], float)
+        if k in ('ball', 'ellipsoid'): f = ellipsoid(P, c, sz)
+        elif k == 'box': f = box(P, c, sz, float(part.get('r', 0.002)))
+        else: f = taper_capsule(P, c, c + np.asarray(part.get('to', (0, 0, 0)), float),
+                                float(part.get('r0', sz[0])), part.get('r1'))
+        out = f if out is None else np.minimum(out, f)
     return out
 
 def form_solid(P, target, knobs=None, block=None):

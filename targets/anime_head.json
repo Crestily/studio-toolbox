@@ -109,14 +109,16 @@
         0.027
       ],
       "axis": "x",
-      "amount": 0.011,
+      "amount": 0.016,
       "up": 1.12,
       "dn": 0.5,
       "power": 2.0,
       "rim": 0.005,
       "rim_h": 0.001,
       "tilt": -5,
-      "mirror": true
+      "mirror": true,
+      "band": 0.014,
+      "depth": 0.016
     },
     {
       "note": "brow ridge: a low ridge over the socket, both sides",
@@ -168,7 +170,8 @@
       "axis": "x",
       "amount": 0.007,
       "power": 2.0,
-      "rim": 0.004
+      "rim": 0.004,
+      "band": 0.008
     },
     {
       "note": "chin: a small point pushed forward",
@@ -238,6 +241,23 @@
       "name": "height",
       "kind": "height",
       "want": 0.26
+    }
+  ],
+  "parts": [
+    {
+      "name": "ear",
+      "kind": "ball",
+      "at": [
+        -0.004,
+        0.092,
+        0.118
+      ],
+      "size": [
+        0.008,
+        0.015,
+        0.028
+      ],
+      "mirror": true
     }
   ]
 }
