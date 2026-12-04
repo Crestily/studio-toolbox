@@ -4,14 +4,7 @@ TOOLS = {}
 def tool(cat):
     def deco(f): TOOLS[f.__name__] = (cat, f); return f
     return deco
-def V3(*a):
-    """Vector helper: scalars -> (3,) array; arrays -> broadcast (N,3) array."""
-    if len(a) == 1:
-        return np.array(a[0], float)
-    arrs = np.broadcast_arrays(*[np.asarray(x, float) for x in a])
-    if all(np.ndim(x) == 0 for x in arrs):
-        return np.array([float(x) for x in arrs])
-    return np.stack(arrs, -1)
+V3 = lambda *a: np.array(a, float)
 
 # ---------- math ----------
 @tool('math')
@@ -169,7 +162,7 @@ def rect2d(rho, h, r0, r1, hh, rad=0.0):
     q1 = np.abs(rho - (r0 + r1) / 2) - (r1 - r0) / 2 + rad; q2 = np.abs(h) - hh + rad
     return np.sqrt(np.maximum(q1, 0) ** 2 + np.maximum(q2, 0) ** 2) + np.minimum(np.maximum(q1, q2), 0) - rad
 @tool('shape')
-def loft(P, axis, lo, hi, top, bottom, half_width, radius, inset_above=None, inset_below=None, bulge=None, section_exp=None):
+def loft(P, axis, lo, hi, top, bottom, half_width, radius, inset_above=None, inset_below=None, bulge=None):
     """Sweep a rounded rectangular cross-section along an axis. top/bottom/half_width are curves of the axis position.
     inset_above=(start, span, amount, power) narrows the section as height grows. inset_below=(start, span, amount) narrows near the bottom."""
     s = {'x': P[:, 0], 'y': P[:, 1], 'z': P[:, 2]}[axis]
@@ -179,12 +172,6 @@ def loft(P, axis, lo, hi, top, bottom, half_width, radius, inset_above=None, ins
     if inset_above: st, sp, am, pw = inset_above; w = w - am * clamp((z - st) / sp) ** pw
     if inset_below: st, sp, am = inset_below; w = w - am * clamp((st - z) / sp)
     half_len = (hi - lo) / 2; mid = (hi + lo) / 2
-    if section_exp is not None:
-        n = section_exp(x); zc = (zt + zb) / 2; hh = np.maximum((zt - zb) / 2, 0.02); ww = np.maximum(w, 0.02)
-        q = (np.abs(y) / ww) ** n + (np.abs(z - zc) / hh) ** n
-        dsec = (q ** (1.0 / n) - 1.0) * np.minimum(ww, hh) * 0.9
-        qx = np.abs(x - mid) - (half_len - radius); a = np.maximum(qx, 0); b = np.maximum(dsec + radius, 0)
-        return np.sqrt(a * a + b * b) + np.minimum(np.maximum(qx, dsec + radius), 0) - radius
     qx = np.abs(x - mid) - (half_len - radius); qy = np.abs(y) - (w - radius); qz = np.maximum((zb + radius) - z, z - (zt - radius))
     m = np.maximum(np.maximum(qx, qy), qz)
     return np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2 + np.maximum(qz, 0) ** 2) + np.minimum(m, 0) - radius
@@ -194,8 +181,7 @@ def loft(P, axis, lo, hi, top, bottom, half_width, radius, inset_above=None, ins
 def region_box(c, h, sym_y=False):
     c = np.array(c, float); h = np.array(h, float)
     def f(P, N):
-        Q = P.copy()
-        if sym_y: Q[:, 1] = np.abs(Q[:, 1])
+        Q = np.abs(P) if sym_y else P
         return (np.abs(Q - c) <= h).all(1)
     return f
 @tool('region')
@@ -267,9 +253,8 @@ def pattern_mul(*fs): return lambda P, N, **k: np.prod([f(P, N, **k) for f in fs
 
 # ---------- materials ----------
 class Material:
-    def __init__(s, kind, color=(0.5, 0.5, 0.5), color2=None, pattern=None, rough=0.3, f0=0.04, flake=0.0, emit=None, emit_pattern=None, interior=None, coat=False, bump=0.0, wave=0.0, dust=0.0, trace=True):
+    def __init__(s, kind, color=(0.5, 0.5, 0.5), color2=None, pattern=None, rough=0.3, f0=0.04, flake=0.0, emit=None, emit_pattern=None, interior=None, coat=False, bump=0.0):
         s.kind, s.color, s.color2, s.pattern, s.rough, s.f0 = kind, np.array(color, float), None if color2 is None else np.array(color2, float), pattern, rough, f0
-        s.wave, s.dust, s.trace = wave, dust, trace
         s.flake, s.emit, s.emit_pattern, s.interior, s.coat, s.bump = flake, None if emit is None else np.array(emit, float), emit_pattern, interior, coat, bump
 @tool('material')
 def paint(color, flake=1.0, rough=0.16, **k): return Material('paint', color, flake=flake, rough=rough, coat=True, **k)
@@ -312,11 +297,8 @@ class Lights:
     def __init__(s, boxes, ambient=0.03, floor=0.015): s.boxes, s.ambient, s.floor = boxes, ambient, floor
     def env(s, d, rough=0.02):
         L = s.ambient + 0.05 * clamp(d[:, 2])
-        for b in s.boxes:
-            az, el, haz, hel, pw, sign = b[:6]; grad = b[6] if len(b) > 6 else 0.0
+        for (az, el, haz, hel, pw, sign) in s.boxes:
             r = rect_light(d, az, el, haz, hel, rough, 1.0)
-            if grad:
-                e = np.arcsin(clamp(d[:, 2], -1, 1)); r = r * (1 - grad * np.minimum(np.abs(e - el) / hel, 1.0))
             L = L + pw * r if sign >= 0 else L * (1 - 0.7 * r)
         L = np.where(d[:, 2] < 0, s.floor + 0.03 * np.exp(-((d[:, 2]) / 0.25) ** 2), L)
         return np.repeat(L[:, None], 3, 1) * np.array([1.0, 1.0, 1.05])
@@ -332,40 +314,6 @@ def camera_rays(W, H, pos, target, fov_deg, jitter=None):
     u = (xs + 0.5 - W / 2) / H; v = -(ys + 0.5 - H / 2) / H; sc = np.tan(np.radians(fov_deg) / 2) * 2
     d = fw[None, None] + rt[None, None] * (u * sc)[..., None] + up[None, None] * (v * sc)[..., None]
     return pos, vnorm(d).reshape(-1, 3)
-
-@tool('camera')
-def camera_rays_lens(W, H, pos, target, fov_deg, aperture, focus_dist, jitter=None, seed=0):
-    """Thin-lens camera: rays start on a disc of the given aperture and converge at focus_dist (depth of field)."""
-    o, d = camera_rays(W, H, pos, target, fov_deg, jitter)
-    fw = vnorm(np.array(target, float) - np.array(pos, float)); rt = vnorm(np.cross(fw, [0, 0, 1])); up = np.cross(rt, fw)
-    rng = np.random.default_rng(seed); r = aperture * np.sqrt(rng.random(len(d))); a = rng.random(len(d)) * 2 * np.pi
-    off = rt[None] * (r * np.cos(a))[:, None] + up[None] * (r * np.sin(a))[:, None]
-    focus_pt = np.array(pos, float) + d * (focus_dist / vdot(d, fw[None]))[:, None]
-    o2 = np.array(pos, float)[None] + off
-    return o2, vnorm(focus_pt - o2)
-@tool('noise')
-def worley(p, scale=1.0):
-    q = p * scale; i = np.floor(q); f = q - i; best = np.full(len(p), 9.0)
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                o = np.array([dx, dy, dz], float); r = np.stack([hash3(i + o), hash3(i + o + 17.1), hash3(i + o + 41.7)], 1)
-                best = np.minimum(best, vlen(o + r - f))
-    return best
-@tool('noise')
-def ridged(p, o=3): return 1.0 - np.abs(2 * fbm(p, o) - 1.0)
-@tool('pattern')
-def pattern_noise(scale, threshold=0.5, soft=0.1, octaves=3):
-    return lambda P, N, **k: smoothstep(threshold - soft, threshold + soft, fbm(P * scale, octaves))
-@tool('pattern')
-def pattern_cells(scale, thickness=0.08):
-    return lambda P, N, **k: smoothstep(thickness, thickness * 2.0, worley(P, scale))
-@tool('pattern')
-def pattern_gradient(axis, lo, hi):
-    i = 'xyz'.index(axis); return lambda P, N, **k: clamp((P[:, i] - lo) / (hi - lo))
-@tool('pattern')
-def pattern_brushed(scale=(900.0, 8.0, 8.0)):
-    sc = np.array(scale); return lambda P, N, **k: fbm(P * sc, 2)
 
 # ---------- scene + renderer ----------
 class Obj:
@@ -439,9 +387,6 @@ class Scene:
                     Nf = vnorm(nn + 0.035 * m.flake * jit + 0.05 * pk)
                     spark = 0.55 + 0.9 * hash3(q) ** 6 + 0.25 * fbm(p * 9)
                 else: spark = np.ones(len(sel))
-                if m.wave:
-                    wv = np.stack([fbm(p * 3.1), fbm(p * 3.1 + 5.2), fbm(p * 3.1 + 9.7)], 1) - 0.5
-                    Nf = vnorm(Nf + m.wave * wv)
                 Rf = reflect(-vv, Nf)
                 b = base * (ir * 0.22 * (0.30 + 0.70 * sh_[:, None]) + 1.15 * L.env(Rf, m.rough) * spark[:, None] * 0.55)
                 c = b + schlick(nd, 0.05)[:, None] * L.env(rr, 0.008) * 1.25
@@ -453,38 +398,17 @@ class Scene:
                 c = 0.75 * inner + 0.004 + schlick(nd, 0.08)[:, None] * L.env(rr, 0.008) * 1.2
             else:  # rubber, plastic
                 c = base * ir * 1.0 + 0.05 * L.env(rr, m.rough) * schlick(nd, 0.04)[:, None] * 3
-            if m.dust:
-                dm = m.dust * (0.25 + 0.75 * clamp(nn[:, 2])) * (0.4 + 0.6 * (1 - a_)) * (0.5 + fbm(p * 14))
-                c = mix(c, np.array([0.09, 0.085, 0.08])[None] * ir, clamp(dm)[:, None])
-            if depth == 0 and m.trace and m.kind in ('paint', 'metal', 'glass'):
-                c = c + s.trace_term(m, p, nn, vv, rr, nd)
             if m.emit is not None:
                 e = m.emit_pattern(p, nn) if m.emit_pattern else np.ones(len(sel))
                 c = c + m.emit[None] * e[:, None]
             col[sel] = c
         return col * dark[:, None]
-    def trace_term(s, m, p, nn, vv, rr, nd):
-        """Replace the studio-env reflection with what the reflection ray really hits (other parts, floor)."""
-        t = s.march(p + nn * 0.004, rr, steps=60); hit = np.isfinite(t); out = np.zeros((len(p), 3))
-        F = schlick(nd, 0.05)[:, None] * 1.25 if m.kind == 'paint' else (schlick(nd, 0.08)[:, None] * 1.2 if m.kind == 'glass' else schlick(nd, m.f0)[:, None] * m.color[None])
-        env = s.lights.env(rr, 0.01)
-        if hit.any():
-            hi = np.nonzero(hit)[0]; Ph = p[hi] + rr[hi] * t[hi][:, None]; col = s.shade(Ph, s.normal(Ph), -rr[hi], depth=1)
-            out[hi] = (col - env[hi]) * F[hi]
-        fl = (~hit) & (rr[:, 2] < -0.02)
-        if fl.any():
-            fi = np.nonzero(fl)[0]; tf = -p[fi, 2] / rr[fi, 2]; Pf = p[fi] + rr[fi] * tf[:, None]
-            r2 = (Pf[:, 0] - 0.1) ** 2 / 28 + (Pf[:, 1] ** 2) / 20; fr = (0.018 + np.exp(-r2) * s.floor_pool * 0.35)[:, None] * np.array([1, 1.02, 1.1])
-            fr = fr * np.exp(-np.sqrt(Pf[:, 0] ** 2 + Pf[:, 1] ** 2) / 10.0)[:, None] * 0.35
-            out[fi] = (fr - env[fi]) * F[fi]
-        return out
     def render_chunk(s, o, d):
         n = d.shape[0]; out = np.zeros((n, 3)); out[:] = np.array([0.012, 0.013, 0.017]) + 0.01 * clamp(d[:, 2])[:, None]
-        oz = o[:, 2] if o.ndim == 2 else o[2]
-        tf = np.where(d[:, 2] < -1e-4, -oz / np.minimum(d[:, 2], -1e-9), np.inf); tobj = s.march(o, d)
+        tf = np.where(d[:, 2] < -1e-4, -o[2] / np.minimum(d[:, 2], -1e-9), np.inf); tobj = s.march(o, d)
         fm = np.isfinite(tf) & (tf < np.where(np.isfinite(tobj), tobj, np.inf)); idx = np.nonzero(fm)[0]
         if idx.size:
-            P = (o[idx] if o.ndim == 2 else o[None]) + d[idx] * tf[idx][:, None]; r2 = (P[:, 0] - 0.1) ** 2 / 28 + (P[:, 1] ** 2) / 20
+            P = o[None] + d[idx] * tf[idx][:, None]; r2 = (P[:, 0] - 0.1) ** 2 / 28 + (P[:, 1] ** 2) / 20
             fc = (0.018 + np.exp(-r2) * s.floor_pool * 0.35)[:, None] * np.array([1, 1.02, 1.1]); dist = np.sqrt(P[:, 0] ** 2 + P[:, 1] ** 2)
             Rd = d[idx].copy(); Rd[:, 2] *= -1; F = schlick(clamp(-d[idx][:, 2]), 0.05)[:, None]
             refl = s.lights.env(Rd, 0.12) * s.floor_gloss; tr = s.march(P + np.array([0, 0, 0.002]), Rd, steps=70); rh = np.isfinite(tr)
@@ -496,14 +420,12 @@ class Scene:
             out[idx] = col * fade + out[idx] * (1 - fade)
         ci = np.nonzero(np.isfinite(tobj) & ~fm)[0]
         if ci.size:
-            P = (o[ci] if o.ndim == 2 else o[None]) + d[ci] * tobj[ci][:, None]; out[ci] = s.shade(P, s.normal(P), -d[ci])
+            P = o[None] + d[ci] * tobj[ci][:, None]; out[ci] = s.shade(P, s.normal(P), -d[ci])
         return out
-    def render(s, W, H, cam, jit=None, chunk=30000, seed=0):
-        if cam.get('aperture'): o, D = camera_rays_lens(W, H, cam['pos'], cam['target'], cam['fov'], cam['aperture'], cam['focus'], jit, seed)
-        else: o, D = camera_rays(W, H, cam['pos'], cam['target'], cam['fov'], jit)
-        out = np.zeros((D.shape[0], 3)); t0 = time.time()
+    def render(s, W, H, cam, jit=None, chunk=30000):
+        o, D = camera_rays(W, H, cam['pos'], cam['target'], cam['fov'], jit); out = np.zeros((D.shape[0], 3)); t0 = time.time()
         for i in range(0, D.shape[0], chunk):
-            out[i:i + chunk] = s.render_chunk(o[i:i + chunk] if o.ndim == 2 else o, D[i:i + chunk]); print('rendered', min(i + chunk, D.shape[0]), '/', D.shape[0], round(time.time() - t0), 's', flush=True)
+            out[i:i + chunk] = s.render_chunk(o, D[i:i + chunk]); print('rendered', min(i + chunk, D.shape[0]), '/', D.shape[0], round(time.time() - t0), 's', flush=True)
         return out.reshape(H, W, 3)
 
 # ---------- post ----------
@@ -538,48 +460,9 @@ def vignette(img, s=0.35):
 @tool('post')
 def grain(img, a=0.008, seed=3): return img + np.random.default_rng(seed).normal(0, a, img.shape)
 @tool('post')
-def halation(img, thresh=1.2, amt=0.08):
-    br = np.maximum(img - thresh, 0) * np.array([1.0, 0.35, 0.2]); return img + amt * gauss(br, 22)
-@tool('post')
-def ca_radial(img, amt=1.5):
-    H, W = img.shape[:2]; out = img.copy(); yy, xx = np.mgrid[0:H, 0:W]
-    for ch, sgn in ((0, 1), (2, -1)):
-        sx = np.clip(xx + sgn * amt * (xx - W / 2) / (W / 2), 0, W - 1).astype(int); sy = np.clip(yy + sgn * amt * (yy - H / 2) / (H / 2), 0, H - 1).astype(int)
-        out[..., ch] = img[sy, sx, ch]
-    return out
-@tool('post')
-def unsharp(img, r=2, amt=0.35): return img + amt * (img - gauss(img, r))
-@tool('post')
-def s_curve(x, k=0.25): return clamp(x + k * (x - 0.5) * (1 - np.abs(2 * x - 1)))
-@tool('post')
-def despeckle(img, k=2.2, r=1):
-    """Replace fireflies: pixels much brighter than the local median."""
-    H, W = img.shape[:2]; pad = np.pad(img, [(r, r), (r, r), (0, 0)], mode='edge')
-    stack = np.stack([pad[dy:dy + H, dx:dx + W] for dy in range(2 * r + 1) for dx in range(2 * r + 1)], 0)
-    med = np.median(stack, 0); bad = img.mean(-1) > k * med.mean(-1) + 0.05
-    return np.where(bad[..., None], med, img)
-@tool('post')
-def bilateral(img, r=2, sc=0.12):
-    H, W = img.shape[:2]; pad = np.pad(img, [(r, r), (r, r), (0, 0)], mode='edge'); acc = 0; wt = 0
-    for dy in range(2 * r + 1):
-        for dx in range(2 * r + 1):
-            sh = pad[dy:dy + H, dx:dx + W]; w = np.exp(-((sh - img) ** 2).sum(-1) / (2 * sc * sc) - ((dy - r) ** 2 + (dx - r) ** 2) / (2 * (r / 1.5) ** 2))
-            acc = acc + sh * w[..., None]; wt = wt + w
-    return acc / wt[..., None]
-@tool('shape')
-def bolt_ring(P, axis, c, radius, n, bolt_r, bolt_h):
-    Q = polar_fold(P - c, axis, n); Q2 = Q.copy(); i = {'x': 1, 'y': 0, 'z': 0}[axis]
-    Q2[:, i] -= radius; return cylinder(Q2, axis, np.zeros(3), bolt_r, bolt_h, 0.003)
-@tool('op')
-def round_edges(d, r): return d - r
-@tool('op')
-def onion(d, t): return np.abs(d) - t
-@tool('op')
-def blend_by_mask(a, b, mask): return np.where(mask, b, a)
-@tool('post')
 def develop(hdr, path, exposure=1.0):
     from PIL import Image
-    hdr = bilateral(despeckle(hdr, 2.0, 1), 2, 0.25); x = halation(streak(bloom(hdr * exposure))); x = aces(x) ** (1 / 2.2); x = s_curve(ca_radial(x, 0.35), 0.1); x = grain(vignette(color_grade(unsharp(x, 2, 0.15))))
+    x = streak(bloom(hdr * exposure)); x = aces(x) ** (1 / 2.2); x = grain(vignette(color_grade(x)))
     Image.fromarray((clamp(x) * 255).astype('uint8')).save(path)
 def tool_report():
     cats = {}

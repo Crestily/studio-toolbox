@@ -26,20 +26,18 @@ def skin_head(P):
     for sy in (1, -1):                                                               # ears
         d = smooth_union(d, ellipsoid(P, V3(0.0, sy * 0.092, 1.578), V3(0.020, 0.012, 0.032)), 0.008)
     d = smooth_union(d, F.taper_capsule(P, V3(0.0, 0, 1.375), V3(0.008, 0, 1.480), 0.050, 0.046), 0.028)  # neck
-    d = smooth_union(d, ellipsoid(P, V3(0.098, 0, 1.572), V3(0.014, 0.012, 0.012)), 0.009)   # nose
-    d = smooth_union(d, F.taper_capsule(P, V3(0.090, 0, 1.618), V3(0.098, 0, 1.582), 0.009, 0.011), 0.008)
+    d = smooth_union(d, ellipsoid(P, V3(0.100, 0, 1.570), V3(0.018, 0.015, 0.015)), 0.010)   # nose
+    d = smooth_union(d, F.taper_capsule(P, V3(0.092, 0, 1.615), V3(0.102, 0, 1.578), 0.011, 0.014), 0.008)
     for sy in (1, -1):                                                               # brow ridges
         d = smooth_union(d, F.curved_capsule(P, V3(0.090, sy * 0.014, 1.635), V3(0.070, sy * 0.060, 1.628),
                                              V3(0.086, sy * 0.038, 1.643), 0.008, 0.006), 0.006)
     for sy in (1, -1):                                                               # eye sockets
-        d = subtract(d, ellipsoid(P, V3(0.090, sy * 0.042, 1.602), V3(0.026, 0.031, 0.018)))
-    d = subtract(d, F.curved_capsule(P, V3(0.099, -0.020, 1.530), V3(0.099, 0.020, 1.530),
-                                     V3(0.105, 0, 1.524), 0.006, 0.006))              # mouth
-    d = smooth_union(d, F.curved_capsule(P, V3(0.094, -0.024, 1.507), V3(0.094, 0.024, 1.507),
-                                         V3(0.101, 0, 1.502), 0.007, 0.006), 0.008)  # lower lip
+        d = subtract(d, ellipsoid(P, V3(0.089, sy * 0.042, 1.602), V3(0.022, 0.032, 0.019)))
+    d = subtract(d, F.curved_capsule(P, V3(0.092, -0.026, 1.522), V3(0.092, 0.026, 1.522),
+                                     V3(0.099, 0, 1.514), 0.006, 0.006))              # mouth
     for sy in (1, -1):                                                               # whisker marks
-        for zz in (1.538, 1.554, 1.570):
-            d = subtract(d, ellipsoid(P, V3(0.072, sy * 0.070, zz), V3(0.020, 0.021, 0.0028)))
+        for zz in (1.540, 1.558, 1.576):
+            d = subtract(d, ellipsoid(P, V3(0.066, sy * 0.068, zz), V3(0.024, 0.032, 0.0045)))
     return d
 
 
@@ -60,7 +58,7 @@ def skin(P):
 # ------------------------------------------------------------------ hair
 def hair(P):
     cap = ellipsoid(P, V3(0.0, 0, 1.594), V3(0.108, 0.100, 0.124))
-    plane = -0.50 * P[:, 0] + (P[:, 2] - 1.655)         # high at the forehead, lower at the back
+    plane = 0.45 * P[:, 0] + (P[:, 2] - 1.615)          # positive above and behind
     cap = intersect(cap, -plane / 1.10)                 # keeps the top and the back of the head
     rng = np.random.default_rng(11)
     roots, tips = [], []
@@ -93,7 +91,7 @@ def plate(P):
 def eyes(P):
     d = None
     for sy in (1, -1):
-        b = ellipsoid(P, V3(0.072, sy * 0.042, 1.601), V3(0.012, 0.019, 0.015))
+        b = ellipsoid(P, V3(0.086, sy * 0.042, 1.601), V3(0.015, 0.018, 0.014))
         d = b if d is None else np.minimum(d, b)
     return d
 
@@ -101,19 +99,19 @@ def eyes(P):
 def iris(P):
     d = None
     for sy in (1, -1):
-        b = C.sphere(P, V3(0.082, sy * 0.042, 1.601), 0.0080)
+        b = C.sphere(P, V3(0.096, sy * 0.042, 1.601), 0.0085)
         d = b if d is None else np.minimum(d, b)
     return d
 
 
 # ------------------------------------------------------------------ outfit
 def jacket(P):
-    d = ellipsoid(P, V3(0, 0, 0.930), V3(0.100, 0.130, 0.072))
-    d = smooth_union(d, ellipsoid(P, V3(0, 0, Z_WAIST), V3(0.096, 0.124, 0.088)), 0.100)
-    d = smooth_union(d, ellipsoid(P, V3(0.004, 0, Z_CHEST), V3(0.104, 0.152, 0.100)), 0.100)
-    d = smooth_union(d, ellipsoid(P, V3(0, 0, Z_SHLD), V3(0.098, 0.178, 0.086)), 0.090)
-    collar = np.maximum(np.abs(ellipsoid(P, V3(0.004, 0, 1.372), V3(0.062, 0.070, 0.048))) - 0.009,
-                        np.abs(P[:, 2] - 1.375) - 0.020)
+    d = ellipsoid(P, V3(0, 0, 0.925), V3(0.108, 0.138, 0.082))
+    d = smooth_union(d, ellipsoid(P, V3(0, 0, Z_WAIST), V3(0.092, 0.122, 0.085)), 0.050)
+    d = smooth_union(d, ellipsoid(P, V3(0.004, 0, Z_CHEST), V3(0.108, 0.158, 0.105)), 0.050)
+    d = smooth_union(d, ellipsoid(P, V3(0, 0, Z_SHLD), V3(0.100, 0.182, 0.088)), 0.045)
+    collar = np.maximum(np.abs(ellipsoid(P, V3(0.004, 0, 1.395), V3(0.070, 0.078, 0.058))) - 0.010,
+                        np.abs(P[:, 2] - 1.400) - 0.030)
     d = smooth_union(d, collar, 0.014)
     for sy in (1, -1):                                                               # sleeves
         d = smooth_union(d, F.taper_capsule(P, V3(0.0, sy * 0.176, 1.345), V3(0.012, sy * 0.222, 1.100),
@@ -121,8 +119,8 @@ def jacket(P):
         d = smooth_union(d, F.taper_capsule(P, V3(0.012, sy * 0.222, 1.100), V3(0.022, sy * 0.234, 0.855),
                                             0.046, 0.038), 0.032)
     d = subtract(d, F.taper_capsule(P, V3(0.100, 0, 1.290), V3(0.092, 0, 0.930), 0.004))     # zip
-    hem = np.maximum(np.abs(ellipsoid(P, V3(0, 0, 0.930), V3(0.100, 0.130, 0.072))) - 0.010,
-                     np.abs(P[:, 2] - 0.900) - 0.004)
+    hem = np.maximum(np.abs(ellipsoid(P, V3(0, 0, 0.925), V3(0.108, 0.138, 0.082))) - 0.010,
+                     np.abs(P[:, 2] - 0.905) - 0.004)
     d = subtract(d, hem)
     return d
 
@@ -134,8 +132,7 @@ def pants(P):
         leg = smooth_union(leg, F.taper_capsule(P, V3(0.010, sy * 0.090, Z_KNEE), V3(0.0, sy * 0.094, 0.115),
                                                 0.066, 0.050), 0.028)
         d = leg if d is None else smooth_union(d, leg, 0.040)
-    d = smooth_union(d, ellipsoid(P, V3(0, 0, 0.895), V3(0.098, 0.126, 0.062)), 0.030)
-    d = subtract(d, box(P, V3(0.0, 0, 0.800), V3(0.080, 0.016, 0.090), 0.020))       # gap between the thighs
+    d = smooth_union(d, ellipsoid(P, V3(0, 0, 0.900), V3(0.105, 0.132, 0.072)), 0.030)
     for sy in (1, -1):                                                               # knee crease
         gate = (np.abs(P[:, 1] - sy * 0.090) < 0.078) & (P[:, 0] > -0.03)
         d = crease_plane(d, P, (0.0, 0.0, 1.0), 0.468, 0.012, 0.004, gate=gate)
@@ -145,7 +142,7 @@ def pants(P):
 def sandals(P):
     d = None
     for sy in (1, -1):
-        foot = box(P, V3(0.045, sy * 0.094, 0.028), V3(0.115, 0.044, 0.026), 0.018)
+        foot = box(P, V3(0.045, sy * 0.094, 0.030), V3(0.125, 0.048, 0.030), 0.020)
         cuff = np.maximum(np.abs(ellipsoid(P, V3(0.0, sy * 0.094, 0.100), V3(0.058, 0.055, 0.055))) - 0.011,
                           np.abs(P[:, 2] - 0.100) - 0.028)
         f = np.minimum(foot, cuff)

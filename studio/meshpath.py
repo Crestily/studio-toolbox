@@ -133,10 +133,7 @@ let yaw=0.85, pitch=0.16, pan=[0,0,0];
 {const q=new URLSearchParams(location.search);
  if(q.has('yaw'))yaw=parseFloat(q.get('yaw'));
  if(q.has('pitch'))pitch=parseFloat(q.get('pitch'));
- if(q.has('dist'))dist*=parseFloat(q.get('dist'));
- if(q.has('tx'))pan[0]=parseFloat(q.get('tx'));
- if(q.has('ty'))pan[1]=parseFloat(q.get('ty'));
- if(q.has('tz'))pan[2]=parseFloat(q.get('tz'));}
+ if(q.has('dist'))dist*=parseFloat(q.get('dist'));}
 function m4(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o}
 function persp(fov,asp,n,f){const t=1/Math.tan(fov/2),o=new Float32Array(16);o[0]=t/asp;o[5]=t;o[10]=(f+n)/(n-f);o[11]=-1;o[14]=2*f*n/(n-f);return o}
 function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}

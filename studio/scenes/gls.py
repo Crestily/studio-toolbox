@@ -9,22 +9,22 @@ AX = [-1.5675, 1.5675]
 WRAD = 0.385
 
 # side profile: high, flat hood; upright raked windscreen; long flat roof; short near-vertical tail
-top = curve([(-2.60, 1.58), (-2.56, 1.70), (-2.42, 1.775), (-2.10, 1.80), (-1.60, 1.80), (-1.00, 1.795),
-             (-0.30, 1.79), (0.35, 1.785), (0.62, 1.775), (0.95, 1.66), (1.22, 1.50), (1.48, 1.38),
-             (1.80, 1.30), (2.15, 1.25), (2.42, 1.20), (2.61, 1.06)])
+top = curve([(-2.60, 1.70), (-2.57, 1.755), (-2.42, 1.785), (-2.10, 1.80), (-1.60, 1.80), (-1.00, 1.795),
+             (-0.30, 1.79), (0.35, 1.785), (0.62, 1.775), (0.95, 1.66), (1.22, 1.52), (1.48, 1.44),
+             (1.80, 1.385), (2.15, 1.35), (2.42, 1.31), (2.61, 1.19)])
 bot = curve([(-2.60, 0.36), (-2.30, 0.27), (-1.80, 0.235), (-1.00, 0.225), (0.0, 0.22), (1.00, 0.225),
              (1.80, 0.235), (2.30, 0.27), (2.61, 0.36)])
 wb_ = curve([(-2.60, 0.86), (-2.20, 0.93), (-1.5675, 0.965), (-0.60, 0.945), (0.60, 0.945), (1.5675, 0.965), (2.20, 0.93), (2.61, 0.86)])
 ws_ = curve([(-2.60, 0.95), (-2.20, 1.00), (-1.5675, 1.015), (-0.60, 1.005), (0.60, 1.005), (1.5675, 1.015), (2.20, 1.00), (2.61, 0.95)])
 szc = curve([(-2.60, 1.08), (-1.60, 1.09), (0.0, 1.08), (1.60, 1.09), (2.61, 1.08)])
-wr_ = curve([(-2.60, 0.86), (-2.00, 0.88), (-1.00, 0.885), (0.50, 0.875), (1.20, 0.855), (2.61, 0.84)])
+wr_ = curve([(-2.60, 0.72), (-2.00, 0.735), (-1.00, 0.74), (0.50, 0.73), (1.20, 0.715), (2.61, 0.70)])
 PLANW = curve([(-2.60, 0.905), (-2.30, 0.985), (-1.5675, 1.015), (0.0, 0.99), (1.5675, 1.015), (2.30, 0.985), (2.61, 0.905)])
 
 def body(P):
-    d = section_loft(P, LO, HI, top, bot, wb_, ws_, szc, wr_, cap_h=0.14, lean=1.0, roof_r=0.075, crown=0.035, drop=0.03)
+    d = section_loft(P, LO, HI, top, bot, wb_, ws_, szc, wr_, cap_h=0.14, lean=1.0, roof_r=0.070, crown=0.030, drop=0.03, r=0.12)
     d = plan_clamp(d, P, PLANW, corner=0.06)
     x, y, z = P[:, 0], P[:, 1], P[:, 2]; ay = np.abs(P[:, 1])
-    d = rake(d, P, 2.61, 0.95, 0.10, 1)                       # front face leans back a little
+    d = rake(d, P, 2.61, 1.00, 0.055, 1)                       # front face leans back a little
     d = rake(d, P, -2.60, 0.60, 0.035, -1)                    # tailgate is nearly vertical
     # --- greenhouse: belt line, roof edge, three side windows per side
     d = crease_plane(d, P, (1, 0, 0), 1.05, 0.030, 0.010, gate=smoothstep(0.95, 1.0, z) * (1 - smoothstep(1.10, 1.16, z)) * (ay < 0.95))  # windscreen base
@@ -34,6 +34,10 @@ def body(P):
         d = character_line(d, P, bl, width=0.010, depth=0.010, gate=side, project='xz', profile=2.4)
         rl = [(0.58, sy * 0.83, 1.755), (0.0, sy * 0.845, 1.775), (-1.20, sy * 0.845, 1.775), (-2.10, sy * 0.82, 1.76)]
         d = character_line(d, P, rl, width=0.010, depth=0.010, gate=side, project='xz', profile=2.4)
+    dlo = np.maximum(1.09 - z, np.maximum(z - 1.73, np.maximum(x - 1.05, -2.27 - x)))
+    for xp in (0.37, -0.66, -1.56):                        # A/B/C pillars stay proud of the glass
+        dlo = np.maximum(dlo, np.maximum(0.050 - np.abs(x - xp), 0.52 - ay))
+    d = skin_inset(d, P, dlo, 0.055, corner=0.005)                                        # window band recess
     # window surrounds: windscreen, rear screen and three side windows
     d = panel_gap(d, P, [(1.06, 0, 1.09), (0.55, 0, 1.72)], width=0.0045, depth=0.012, project='xz', gate=ay < 0.80)   # windscreen surround
     d = panel_gap(d, P, [(-2.30, 0, 1.14), (-1.95, 0, 1.74)], width=0.0045, depth=0.012, project='xz', gate=ay < 0.78) # rear screen surround
@@ -48,19 +52,24 @@ def body(P):
         d = panel_gap(d, P, [(-0.28, sy * 1.0, 0.40), (-0.30, sy * 1.0, 1.10)], width=0.004, depth=0.010, project='xz', gate=side)
         d = panel_gap(d, P, [(-1.18, sy * 1.0, 0.40), (-1.20, sy * 1.0, 1.11)], width=0.004, depth=0.010, project='xz', gate=side)
     # --- front: big upright grille, slim lamps, lower intake
-    grille = intersect(superellipse_prism(P, 'x', 0.0, 0.97, 0.435, 0.235, 3.4), np.minimum(2.62 - P[:, 0], P[:, 0] - 2.10))
+    grille = intersect(superellipse_prism(P, 'x', 0.0, 0.995, 0.465, 0.275, 3.6), np.minimum(2.62 - P[:, 0], P[:, 0] - 2.10))
     d = smooth_subtract(d, grille, 0.010)
     for sy in (1, -1):                                                                   # two horizontal louvres in the grille
         lv = intersect(box(P, V3(2.5, 0, 0.97 + sy * 0.075), np.array([0.14, 0.40, 0.016]), 0.008), np.minimum(2.62 - x, x - 2.10))
         d = np.maximum(d, -lv)
+    star = intersect(cylinder(P, 'x', V3(2.56, 0, 1.02), 0.085, 0.03), np.minimum(2.62 - x, x - 2.10))
+    d = np.maximum(d, -star)                                                             # star boss, proud of the grille
     for sy in (1, -1):                                                                   # slim LED lamp blades
         lp = [(2.44, sy * 0.28, 1.115), (2.47, sy * 0.55, 1.12), (2.42, sy * 0.80, 1.115), (2.32, sy * 0.93, 1.10)]
         d = wrapped_cut(d, P, lp, width=0.028, depth=0.030, taper=0.25)
     intake = intersect(box(P, V3(2.5, 0, 0.55), np.array([0.16, 0.62, 0.14]), 0.03), np.minimum(2.62 - x, x - 2.10))
     d = smooth_subtract(d, intake, 0.014)                                                # lower intake
+    for sy in (1, -1):                                                                   # wide horizontal tail lamps
+        tp = [(-2.52, sy * 0.18, 1.16), (-2.55, sy * 0.55, 1.17), (-2.50, sy * 0.86, 1.16)]
+        d = wrapped_cut(d, P, tp, width=0.055, depth=0.026, taper=0.22)
     # --- squarish wheel arches
     for xa in AX:
-        arch = np.maximum(superellipse_prism(P, 'y', 0.0, 0.0, WRAD + 0.085, WRAD + 0.075, 4.2), 0.60 - ay)
+        arch = np.maximum(superellipse_prism(P, 'y', xa, WRAD, WRAD + 0.085, WRAD + 0.075, 4.2), 0.60 - ay)
         arch = np.maximum(arch, np.abs(P[:, 0] - xa) - 0.55)
         d = skin_inset(d, P, arch, 0.075, corner=0.010)
         d = opening_lip(d, P, (xa, 0, WRAD), 0.40, lip_w=0.030, amount=0.012, y_in=0.82)

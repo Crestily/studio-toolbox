@@ -34,5 +34,5 @@ for i, (name, imgs) in enumerate(rows):
     for j, p in enumerate(imgs):
         sheet.paste(Image.open(p), (pad + j * (W + pad), y + lab))
     dr.text((pad + 4, y + 4), '%s   |   left: r3 M4 (95 tools)   right: structure pass (117 tools)' % name, fill=(210, 210, 210))
-sheet.save('/downloads/struct_sheet2.png')
+sheet.save('/downloads/struct_sheet.png')
 print('sheet', sheet.size)
