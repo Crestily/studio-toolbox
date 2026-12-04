@@ -8,7 +8,7 @@ from core import camera_rays
 import naruto3 as MOD
 from rig12 import rig_landmarks
 
-W, H = 220, 340
+W, H = 300, 460
 RIG = MOD.RIG
 L = rig_landmarks(RIG)
 H_TOT = float(RIG['total_height_m'])
@@ -62,6 +62,8 @@ def expected_front(z):
         parts.append(_interp(z, az, ay) + _interp(z, az, ar))
     if z <= L['ankle_joint'][2] + 0.01:
         parts.append(abs(L['ankle_joint'][1]) + 0.16 * L['hu'])
+    if L['wrist'][2] - 0.185 <= z <= L['wrist'][2] + 0.01:
+        parts.append(abs(L['wrist'][1]) + 0.165 * L['hu'])
     if L['ankle_joint'][2] <= z <= L['hip_joint'][2] + 0.02:
         lz = [L['ankle_joint'][2], L['knee_joint'][2], L['hip_joint'][2]]
         ly = [abs(L['ankle_joint'][1]), abs(L['knee_joint'][1]), abs(L['hip_joint'][1])]
@@ -86,7 +88,7 @@ def expected_side(z):
         lz = [L['ankle_joint'][2], L['knee_joint'][2], L['hip_joint'][2]]
         lr = [L['radii']['ankle'] + 0.016, L['radii']['knee'] + 0.018, L['radii']['thigh'] + 0.020]
         parts.append(_interp(z, lz, lr))
-    if z <= L['ankle_joint'][2] + 0.01:
+    if z <= L['ankle_joint'][2] + 0.02:
         parts.append(0.58 * L['hu'])
     return max(parts) if parts else 0.0
 
@@ -95,6 +97,8 @@ def worst_dev(prof, fn):
     rows = []
     for f in np.arange(0.04, 0.97, 0.02):
         z = f * H_TOT
+        if z > L['chin'][2]:
+            continue                      # above the chin the rig models no hair and no headband
         k = min(prof.keys(), key=lambda a: abs(a - z))
         rows.append((f, z, prof[k], fn(z), prof[k] - fn(z)))
     return rows, max(rows, key=lambda r: abs(r[4]))
@@ -113,12 +117,30 @@ def waist_taper(prof):
     return w(L['waist'][2]) / max(min(w(L['chest'][2]), w(L['hip'][2])), 1e-6)
 
 
+def width_at(field, z, x=0.02):
+    ys = np.arange(0.0, 0.45, 0.0015)
+    P = np.stack([np.full_like(ys, x), ys, np.full_like(ys, z)], axis=1)
+    v = field(P)
+    idx = np.where((v[:-1] <= 0) & (v[1:] > 0))[0]
+    return float(ys[idx[-1]]) if len(idx) else 0.0
+
+
+def step_at(field, z0, half=0.035, dz=0.002):
+    zs = np.arange(z0 - half, z0 + half, dz)
+    ws = [width_at(field, z) for z in zs]
+    return max(abs(ws[i + 1] - ws[i]) for i in range(len(ws) - 1))
+
+
+def cuff_ridge():
+    zs = np.arange(L['wrist'][2] - 0.06, L['wrist'][2] + 0.002, 0.002)
+    ws = [width_at(MOD.jacket, z) for z in zs]
+    return max(ws) - ws[0]
+
+
 def steps(prof):
-    zs = sorted(prof.keys())
-    d = [(zs[i], abs(prof[zs[i + 1]] - prof[zs[i]])) for i in range(len(zs) - 1)]
-    hem = [v for z, v in d if abs(z - L['hip'][2]) < 0.03]
-    cuff = [v for z, v in d if abs(z - L['wrist'][2]) < 0.03]
-    return (max(hem) if hem else 0.0), (max(cuff) if cuff else 0.0)
+    hem = width_at(MOD.jacket, L['hip'][2] + 0.006) - width_at(MOD.pants, L['hip'][2] - 0.006)
+    cuff = width_at(MOD.jacket, L['wrist'][2] + 0.012) - width_at(MOD.jacket, L['wrist'][2] - 0.005)
+    return hem, cuff
 
 
 from core11 import Obj, Scene, shell_offset

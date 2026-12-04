@@ -133,7 +133,7 @@ def plate(P):
 def torso(P):
     d = rig_torso(P, RIG)
     for sy in (1, -1):                                        # deltoid
-        d = rig_mass(P, d, RIG, 'shoulder_joint', (-0.010, 0.150, 0.012), (0.070, 0.062, 0.052),
+        d = rig_mass(P, d, RIG, 'shoulder_joint', (-0.010, 0.085, -0.030), (0.062, 0.055, 0.042),
                      k=0.022, bound=0.085, sy=sy)
         d = rig_mass(P, d, RIG, 'chest', (0.400, 0.030, 0.032), (0.085, 0.058, 0.042),
                      k=0.020, bound=0.075, sy=sy)             # pectoral
@@ -169,17 +169,21 @@ def jacket(P):
     t = torso(P)
     reg = np.maximum(P[:, 2] - (L['neck'][2] + 0.030), L['hip'][2] - P[:, 2])
     d = shell_offset(t, P, 0.011, region=reg, rim=0.004, rim_h=0.003)
+    hem = np.maximum(np.abs(t + 0.005) - 0.004, np.abs(P[:, 2] - L['hip'][2]) - 0.009)
+    d = np.minimum(d, hem)                                             # hem step on the hip line
     r = L['radii']
     for sy in (1, -1):
         sj = np.array(L['shoulder_joint']) * np.array([1.0, sy, 1.0])
         el = np.array(L['elbow']) * np.array([1.0, sy, 1.0])
         wr = np.array(L['wrist']) * np.array([1.0, sy, 1.0])
-        sl = jointed_chain(P, [tuple(sj + np.array([-0.004, 0.004 * sy, 0.004])), tuple(el),
+        sl = jointed_chain(P, [tuple(sj + np.array([-0.004, 0.004 * sy, -0.022])), tuple(el),
                                tuple(wr + np.array([0.0, 0.0, 0.020]))],
                            [r['upper_arm'] + 0.008, r['elbow'] + 0.010, r['forearm'] + 0.010,
                             r['wrist'] + 0.008], k=0.010)
         d = blend(d, sl, 0.020)
-        d = crease_ring(d, P, 'z', (wr[0], wr[1], wr[2] + 0.006), r['wrist'] + 0.010, 0.008, 0.003)
+        cr = r['wrist'] + 0.010
+        d = np.minimum(d, taper_capsule(P, V3(wr[0], wr[1], wr[2] + 0.004),
+                                        V3(wr[0], wr[1], wr[2] + 0.016), cr + 0.014, cr + 0.014))
     collar = loft_sections(P, 'z',
                            [(L['neck'][2] - 0.030, 0.0, 0.0, L['neck_d'] * 0.62, L['neck_w'] * 0.66),
                             (L['neck'][2] + 0.020, 0.0, 0.0, L['neck_d'] * 0.56, L['neck_w'] * 0.60)],
@@ -192,7 +196,7 @@ def pants(P):
     r = L['radii']
     d = loft_sections(P, 'z',
                       [(L['crotch_z'] - 0.010, 0.0, 0.0, L['hip_d'] * 0.52, L['hip_w'] * 0.54),
-                       (L['hip'][2], 0.0, 0.0, L['hip_d'] * 0.54, L['hip_w'] * 0.56)],
+                       (L['hip'][2], 0.0, 0.0, L['hip_d'] * 0.50, L['hip_w'] * 0.47)],
                       power=2.6, cap=0.02)
     for sy in (1, -1):
         hp = np.array(L['hip_joint']) * np.array([1.0, sy, 1.0])
