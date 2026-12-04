@@ -1,0 +1,71 @@
+{
+ "pass": 6,
+ "hash": "d9276422",
+ "h": {
+  "0.006": {
+   "verts": 265744,
+   "faces": 538064,
+   "median_edge_mm": 6.00023348229189,
+   "edges_measured": 806162,
+   "concave_over_25": 34332,
+   "convex_over_25": 44667,
+   "concave_peak_deg": 179.7825695415197,
+   "closed": false,
+   "verdict": {
+    "fold_backs": "REFUSED",
+    "creases": "REFUSED",
+    "resolution_floor": "FAIL",
+    "self_intersection": "FAIL",
+    "note": "crease numbers are refused: mesh is not a closed manifold: 234 boundary edges, 496 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first."
+   },
+   "plane_straddle_pairs": 6,
+   "exact_crossings": 6,
+   "volume": 0.0,
+   "closest_approach_mm": 1.2039491236686541,
+   "closest_approach_cells": 0.20065037922637396,
+   "fold_edges": null,
+   "fold_chains": 0,
+   "sharpest_nonfold_concave_deg": null,
+   "concave_frac_pct": 4.2586973834043285,
+   "any_over_25_frac_pct": 9.799395158789425
+  },
+  "0.0045": {
+   "verts": 478308,
+   "faces": 960360,
+   "median_edge_mm": 4.50000662061887,
+   "edges_measured": 1439820,
+   "concave_over_25": 25846,
+   "convex_over_25": 40288,
+   "concave_peak_deg": 179.69058539828322,
+   "closed": false,
+   "verdict": {
+    "fold_backs": "REFUSED",
+    "creases": "REFUSED",
+    "resolution_floor": "FAIL",
+    "self_intersection": "FAIL",
+    "note": "crease numbers are refused: mesh is not a closed manifold: 218 boundary edges, 366 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first."
+   },
+   "plane_straddle_pairs": 1,
+   "exact_crossings": 1,
+   "volume": 0.0,
+   "closest_approach_mm": 0.4932635669472865,
+   "closest_approach_cells": 0.10961396471888962,
+   "fold_edges": null,
+   "fold_chains": 0,
+   "sharpest_nonfold_concave_deg": null,
+   "concave_frac_pct": 1.7950854967982108,
+   "any_over_25_frac_pct": 4.593213040518954
+  }
+ },
+ "clearance": {
+  "min_gap_volute_to_bell_mm": -20.177811394358663,
+  "max_reach_s_m": 0.740070615251153,
+  "abacus_corner_s_m": 0.742462120245875,
+  "reach_gap_to_corner_mm": 2.39150499472196,
+  "eye_over_outer_diameter": 0.18965517241379312,
+  "eye_clear_diameter_mm": 66.0,
+  "outer_diameter_mm": 348.0,
+  "top_of_tube_z_m": 0.79,
+  "abacus_underside_z_m": 0.78
+ }
+}

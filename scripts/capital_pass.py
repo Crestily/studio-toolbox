@@ -11,7 +11,7 @@ NUM = int(sys.argv[1]); HS = [float(x) for x in sys.argv[2:4]] or [0.005, 0.0035
 if len(HS) < 2: HS = [0.005, 0.0035]
 meshes = {}
 for h in HS:
-    V, F = S.build(h=h, slabs=max(1, int(round(0.06 / h))))
+    V, F = S.build(h=h, slabs=max(1, int(round(0.06 / h))), leaves=bool(os.environ.get("LEAVES")))
     meshes[h] = (np.asarray(V, float), np.asarray(F, int))
 V0, F0 = meshes[HS[0]]
 hsh = hashlib.sha256(np.ascontiguousarray(np.round(V0, 6)).tobytes() + np.ascontiguousarray(F0).tobytes()).hexdigest()[:8]

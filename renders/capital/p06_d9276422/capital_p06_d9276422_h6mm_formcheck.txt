@@ -1,0 +1,76 @@
+FORM CHECK  capital_p06_d9276422_h6mm
+mesh: 265744 verts, 538064 faces, 1 components, OPEN, boundary edges 234, non-manifold edges 496
+      bbox diag 1.993, volume 0, surface area 7.367, median edge 0.006
+
+VERDICT   fold-backs: REFUSED   |   resolution floor: FAIL   |   self-intersection: FAIL   |   creases: REFUSED
+          6 crossing triangle pairs, 264 faces in the same place as another, tolerance 0.12 mm, first at [0.37, 0.435, 0.381]
+          thinnest opposite-facing pair 1.2 mm at [0.088, -0.492, 0.34], against a 6 mm median edge (1242 pairs under it, 120000 samples at 7.8 mm spacing)
+
+2  SILHOUETTE, front against side (orthographic, same scale)
+   height 0.9117 | front width 1.254 (1.375 of height) | side width 1.254 (1.375 of height) | front/side width 1.000
+   silhouette area front 0.9427  side 0.9427  ratio 1.000
+   width by height band, top first (front span / side span / ratio):
+     band  1     1.046     1.046    1.00
+     band  2     1.046     1.046    1.00
+     band  3     1.046     1.046    1.00
+     band  4     1.015     1.015    1.00
+     band  5     1.193     1.193    1.00
+     band  6     1.216     1.216    1.00
+     band  7      1.15      1.15    1.00
+     band  8     1.131     1.131    1.00
+     band  9     1.096     1.096    1.00
+     band 10     1.069     1.069    1.00
+     band 11     1.255     1.255    1.00
+     band 12     1.177     1.177    1.00
+     band 13       1.1       1.1    1.00
+     band 14     1.057     1.057    1.00
+     band 15     1.022     1.022    1.00
+     band 16     0.999     0.999    1.00
+     band 17    0.9758    0.9758    1.00
+     band 18    0.9603    0.9603    1.00
+     band 19    0.9371    0.9371    1.00
+     band 20    0.9448    0.9448    1.00
+
+5  CROSS SECTIONS along up axis [0.0, 0.0, 1.0], 24 planes, extent 0.9117
+   NOTE: open components present, areas count closed components only
+   NOTE: no closed component, so the column below is section OUTLINE LENGTH, not area
+   pos%%   area        loops   step ratio
+      3       2.877     1   
+      7       3.062     1     1.06
+     11       4.328     1     1.41
+     15       4.563     3     1.05
+     19       5.223     7     1.14
+     23       5.959     3     1.14
+     28       5.711     1     0.96
+     32       8.118     9     1.42
+     36       6.721     9     0.83
+     40       7.863    13     1.17
+     44       7.012    15     0.89
+     48       7.423    17     1.06
+     52       5.728     1     0.77
+     56       7.764     5     1.36
+     60       8.084    23     1.04
+     64       7.404    17     0.92
+     68       6.739    17     0.91
+     72       6.759    25     1.00
+     77       4.754     5     0.70
+     81       3.826     5     0.80
+     85       4.202     5     1.10
+     89       4.131     1     0.98
+     93       4.128     1     1.00
+     97       4.128     1     1.00
+   largest rise x1.42 at 30%; largest drop x0.70 at 75%; max/min area 2.8
+   pinches and bulges: REFUSED (mesh is not a closed manifold: 234 boundary edges, 496 non-m...)
+
+   LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset 0 from bbox centre)
+   max 0.02084 (1.05% of diag) at [0.339, 0.412, 0.451] on the left | p99 0.65% | p95 0.52% | mean 0.27% | sample spacing 0.011
+
+4  CREASES, FOLD-BACKS, PINCH/BULGE: REFUSED
+   mesh is not a closed manifold: 234 boundary edges, 496 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.
+
+IMAGES FOR THE EYE: *_sheet.png (forms 1 and 3), *_sections.png (outline lengths, not areas); no crease close-ups on a refused mesh
+
+FLAGS
+  - REFUSED crease, fold-back and pinch/bulge numbers: mesh is not a closed manifold: 234 boundary edges, 496 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.
+  - RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 1.2 mm = 0.20 cells apart at [0.088, -0.492, 0.34], under the 6 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change.
+  - SELF-INTERSECTION: FAIL - 6 crossing triangle pairs and 264 faces in the same place as another (tolerance 0.12 mm). The object is not a surface: a boolean on it is undefined, a volume is wrong. First at [0.37, 0.435, 0.381].

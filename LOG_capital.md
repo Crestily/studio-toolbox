@@ -36,3 +36,10 @@ RULE ADOPTED (Main 3:27): a fold count is reported with the closest approach in 
 - RULE: "closed" in a verdict is a cell-dependent claim and carries its cell. 5 mm mesh: 11 boundary edges (open); 3.5 mm: closed.
 - KNOWN DEGENERATE CONFIGURATION: a field face exactly on a grid node (x=0.35 at h 0.013) gives sign 0 vs 1e-17 on different grids (14-vertex slab mismatch). Same family as the chair's exact-multiple-of-cell extractor bug.
 - p06 leaves: scenes/capital.py leaf() = cupped scalloped sheet swept on a rail, polar_fold x8, two rows (lower 0, upper offset 22.5 deg). Built at h 6 mm: 265,744 verts, 538,064 faces, 410 MB, bbox z -0.010..0.902 (leaves extend 10 mm below base: to check). Numbers chosen, not measured from a reference. Not yet verdicted.
+
+## p06 leaves, first build (renders/capital/p06_d9276422/), FAILED, numbers only
+- h 6 mm: mesh NOT closed (234 boundary edges, 496 non-manifold edges), volume 0.0, floor FAIL closest 1.20 mm = 0.20 cell, self-intersection FAIL (6 exact crossings). Fold-back and crease numbers REFUSED.
+- h 4.5 mm: NOT closed (218 boundary, 366 non-manifold), floor FAIL closest 0.49 mm = 0.11 cell, self-intersection FAIL (1 exact crossing). REFUSED.
+- Fails at both cells, so it is not a cell artefact. Structure-only (p05) was closed at 3.5 mm; adding the two leaf fields to fillet_fuse broke closure. Cause not yet isolated (suspects: sweep_field sheet section with 10 mm thickness used as a distance field, polar_fold of a sheet at the +-x seam, lower leaf base at z=0.02 with 10 mm under the base z).
+- Leaf bbox z reaches -0.010, below the column base: a placement bug to fix.
+- Capability gap to confirm: no sheet primitive with a true thin-shell distance; sheet1 produces point/quads meshes (open, "not for bool1"), not a field. Leaves may need a field from a shell, not a swept crescent.
