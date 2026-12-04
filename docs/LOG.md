@@ -571,3 +571,15 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Visible: the brow now has a ridge line with a shadow under it, the jaw has a line, and the eyes read
   as eyes with a rim of thickness instead of holes. Honest: the cheek plane is barely visible, the lips
   still read as two tubes, and the face is still a mask.
+
+## 07:10 switching the head to carve-first: the base mass
+- The weld path is what makes the slab. Every feature so far is a solid unioned onto a lofted face
+  plate, so nothing has a socket, a step or a socket wall: a brow ridge sits on the plate instead of
+  breaking it, and the nose has nothing to sit against. The mass itself has to carry the regions.
+- `targets/skull.json`: the base mass as three regions with numbers. A cranium ball above the brow, a
+  face block from the chin to the brow (the old section table), a jaw wedge on each side from the jaw
+  corner to the chin, and a step-back plane so the forehead recedes above the brow.
+- `scenes/skull.py` builds it from a block with no features and no welds, so the mass can be judged
+  alone. First render: the cranium and the face block read as two masses, the brow step is visible in
+  three-quarter, but the jaw capsules stick out as a horn on one side and the eye balls are still in
+  the scene. Both are next.

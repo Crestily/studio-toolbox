@@ -1,0 +1,53 @@
+{
+ "name": "brow_step",
+ "note": "The face plane steps back above the brow: a plane cut so the forehead sits behind the brow ridge instead of continuing the face plate. Facets only.",
+ "brush": [
+  {
+   "note": "brow step: the forehead recedes above the brow ridge",
+   "kind": "plane",
+   "normal": [
+    -0.8762,
+    0.0,
+    0.4819
+   ],
+   "offset": 0.1632,
+   "bevel": 0.005,
+   "gate": {
+    "at": [
+     -0.07,
+     0.0,
+     0.205
+    ],
+    "size": [
+     0.07,
+     0.1,
+     0.045
+    ]
+   }
+  },
+  {
+   "note": "temple step: the side of the skull recedes behind the brow",
+   "kind": "plane",
+   "normal": [
+    -0.3,
+    0.92,
+    0.24
+   ],
+   "offset": 0.075,
+   "bevel": 0.005,
+   "mirror": true,
+   "gate": {
+    "at": [
+     -0.05,
+     0.075,
+     0.17
+    ],
+    "size": [
+     0.05,
+     0.03,
+     0.05
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,148 @@
+{
+ "name": "skull",
+ "note": "The base mass of a head as three regions with numbers: a cranium ball, a face block from the chin up to the brow, and a jaw wedge on each side that meets the cranium at the ear. Nothing is welded on top; every feature is carved into this.",
+ "start": {
+  "lo": [
+   -0.15,
+   -0.15,
+   -0.02
+  ],
+  "hi": [
+   0.15,
+   0.15,
+   0.28
+  ],
+  "r": 0.004
+ },
+ "power": 2.6,
+ "cap": 0.01,
+ "sections": [
+  {
+   "z": 0.0,
+   "name": "chin",
+   "w": 0.022,
+   "d": 0.024
+  },
+  {
+   "z": 0.018,
+   "name": "jaw",
+   "w": 0.033,
+   "d": 0.038
+  },
+  {
+   "z": 0.048,
+   "name": "mouth",
+   "w": 0.055,
+   "d": 0.06
+  },
+  {
+   "z": 0.085,
+   "name": "cheek",
+   "w": 0.075,
+   "d": 0.078
+  },
+  {
+   "z": 0.12,
+   "name": "cheek2",
+   "w": 0.088,
+   "d": 0.09
+  },
+  {
+   "z": 0.15,
+   "name": "widest",
+   "w": 0.094,
+   "d": 0.096
+  }
+ ],
+ "blend": [
+  {
+   "note": "cranium: one ball for the skull above the brow",
+   "k": 0.02,
+   "part": {
+    "kind": "ball",
+    "at": [
+     -0.004,
+     0.0,
+     0.205
+    ],
+    "size": [
+     0.092,
+     0.086,
+     0.072
+    ]
+   }
+  },
+  {
+   "note": "jaw wedge: a tapered mass from the jaw corner to the chin, both sides",
+   "k": 0.012,
+   "part": {
+    "kind": "capsule",
+    "at": [
+     -0.03,
+     0.05,
+     0.052
+    ],
+    "to": [
+     0.012,
+     -0.05,
+     -0.047
+    ],
+    "size": [
+     0.02,
+     0.02,
+     0.02
+    ],
+    "r0": 0.018,
+    "r1": 0.011,
+    "mirror": true
+   }
+  }
+ ],
+ "facets": [
+  {
+   "target": "targets/anime_brow_step.json"
+  }
+ ],
+ "measure": [
+  {
+   "name": "chin_w",
+   "kind": "width",
+   "z": 0.02,
+   "band": 0.006,
+   "want": 0.068
+  },
+  {
+   "name": "jaw_w",
+   "kind": "width",
+   "z": 0.06,
+   "band": 0.008,
+   "want": 0.126
+  },
+  {
+   "name": "cheek_w",
+   "kind": "width",
+   "z": 0.13,
+   "band": 0.008,
+   "want": 0.182
+  },
+  {
+   "name": "temple_w",
+   "kind": "width",
+   "z": 0.21,
+   "band": 0.008,
+   "want": 0.168
+  },
+  {
+   "name": "depth",
+   "kind": "depth",
+   "z": 0.15,
+   "band": 0.01,
+   "want": 0.192
+  },
+  {
+   "name": "height",
+   "kind": "height",
+   "want": 0.262
+  }
+ ]
+}
