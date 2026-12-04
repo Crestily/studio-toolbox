@@ -2042,3 +2042,16 @@ Measured on the mesh after cutting (trunk, 36 plates around, cell 0.208 m, spaci
 Gaps: plates look like polygons/cobbles (Voronoi corners are too regular); no axial elongation noise; seeds are not clustered by a
 second density field; first run with 16 around was too sparse; the gate threshold (8 x 3 x spacing) is a first guess, not tested on a branch.
 Parked by the project priority reset (form before texture). Scene: scenes/relief_trunk_ms.py with GROOVE=1 NAROUND=36 GW=0.10 GK=0.6.
+
+### groove1: next three things, in this order (do not start by tuning n_around)
+The p5 result reads as cobblestone / cracked mud / reptile, not bark. Reasons, biggest first:
+1. Plate shape. Bark plates are elongated along the axis (about 3x taller than wide); ours are near-equilateral (stretch 1.8, and the
+   Voronoi corners are regular). Raise stretch toward 3 and add per-cell axial elongation noise. A 3:1 cell reads as bark, an equilateral one as stone.
+2. Plate size spread. Additive seed weights (0..0.45) still give one grade of gravel. Real bark varies plate to plate by about 3x on one trunk:
+   cluster the seeds with a second density field, or widen the weights, and check the spread of measured cell areas (target max/min about 3).
+3. Groove profile. Depth/width 1.3 with a cosine trough is a rounded valley. Fissures are cracks: near-vertical walls, a flat or rounded floor,
+   a hard lip where the plate meets it. A cosine cannot make a lip; use a profile with steep walls, but keep the lip width at 3 x spacing or
+   more (band-limit rule 2) or it aliases into dots.
+Measured result to remember: the groove came out NARROWER than asked. Parameter width 0.0208 m, measured FWHM median 0.014 m
+(p10 0.002 m, p90 0.024 m; the tails are noisy from oblique slab cuts). That is the opposite of the usual bias (curved surface widens a groove).
+The width parameter is the full cosine base width, not the width anyone sees. Do not trust it as the visible width; measure the cut mesh.
