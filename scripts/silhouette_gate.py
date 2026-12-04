@@ -1,0 +1,166 @@
+# Silhouette gate: judge the built figure against the rig's own proportions before anything is sent.
+# usage: python3 silhouette_gate.py
+import sys, os
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'core'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scenes'))
+from core import camera_rays
+import naruto3 as MOD
+from rig12 import rig_landmarks
+
+W, H = 220, 340
+RIG = MOD.RIG
+L = rig_landmarks(RIG)
+H_TOT = float(RIG['total_height_m'])
+
+
+def silhouette(view, scene=None):
+    cam = MOD.VIEWS[view]
+    o, D = camera_rays(W, H, cam['pos'], cam['target'], cam['fov'])
+    t = (scene or MOD.scene).march(o, D)
+    m = np.isfinite(t).reshape(H, W)
+    dist = float(np.linalg.norm(np.asarray(cam['pos'], float) - np.asarray(cam['target'], float)))
+    mpp = 2.0 * dist * np.tan(np.radians(cam['fov']) / 2) / H
+    return m, mpp, float(cam['target'][2])
+
+
+def measured(view, scene=None):
+    m, mpp, zc = silhouette(view, scene)
+    prof = {}
+    for row in range(H):
+        z = zc + (H / 2 - row) * mpp
+        xs = np.nonzero(m[row])[0]
+        if xs.size:
+            prof[round(z, 4)] = (xs[-1] - xs[0] + 1) * mpp / 2.0
+    return prof, mpp
+
+
+def _interp(x, xs, ys):
+    return float(np.interp(x, xs, ys))
+
+
+HEAD_F = [(0.00, 0.30), (0.08, 0.52), (0.19, 0.74), (0.34, 0.92), (0.52, 1.00),
+          (0.68, 0.97), (0.82, 0.82), (0.93, 0.55), (1.00, 0.24)]
+HEAD_S = [(0.00, 0.40), (0.08, 0.60), (0.19, 0.80), (0.34, 0.94), (0.52, 1.00),
+          (0.68, 0.97), (0.82, 0.86), (0.93, 0.60), (1.00, 0.28)]
+
+
+def expected_front(z):
+    parts = []
+    if L['chin'][2] <= z <= L['crown'][2]:
+        t = (z - L['chin'][2]) / L['head_h']
+        parts.append(L['head_w'] / 2 * _interp(t, [a for a, _ in HEAD_F], [b for _, b in HEAD_F]))
+    if L['crotch_z'] <= z <= L['neck'][2] + 0.05:
+        fz = [L['crotch_z'], L['hip'][2], L['waist'][2], L['chest'][2], L['shoulder'][2], L['neck'][2]]
+        fw = [L['hip_w'] * 0.92 / 2, L['hip_w'] / 2, L['waist_w'] / 2, L['chest_w'] / 2,
+              L['shoulder_w'] * 0.94 / 2, L['neck_w'] * 0.90 / 2]
+        parts.append(_interp(z, fz, fw) + 0.011)
+    if L['wrist'][2] <= z <= L['shoulder_joint'][2] + 0.05:
+        az = [L['wrist'][2], L['elbow'][2], L['shoulder_joint'][2]]
+        ay = [abs(L['wrist'][1]), abs(L['elbow'][1]), abs(L['shoulder_joint'][1])]
+        ar = [L['radii']['wrist'] + 0.008, L['radii']['elbow'] + 0.010, L['radii']['upper_arm'] + 0.008]
+        parts.append(_interp(z, az, ay) + _interp(z, az, ar))
+    if z <= L['ankle_joint'][2] + 0.01:
+        parts.append(abs(L['ankle_joint'][1]) + 0.16 * L['hu'])
+    if L['ankle_joint'][2] <= z <= L['hip_joint'][2] + 0.02:
+        lz = [L['ankle_joint'][2], L['knee_joint'][2], L['hip_joint'][2]]
+        ly = [abs(L['ankle_joint'][1]), abs(L['knee_joint'][1]), abs(L['hip_joint'][1])]
+        lr = [L['radii']['ankle'] + 0.016, L['radii']['knee'] + 0.018, L['radii']['thigh'] + 0.020]
+        parts.append(_interp(z, lz, ly) + _interp(z, lz, lr))
+    return max(parts) if parts else 0.0
+
+
+def expected_side(z):
+    parts = []
+    if L['chin'][2] <= z <= L['crown'][2]:
+        t = (z - L['chin'][2]) / L['head_h']
+        parts.append(L['head_d'] / 2 * _interp(t, [a for a, _ in HEAD_S], [b for _, b in HEAD_S]))
+    if L['crotch_z'] <= z <= L['neck'][2] + 0.05:
+        so = np.asarray(RIG['side_outline'], float) * L['hu']
+        parts.append(_interp(z, so[:, 0], so[:, 1]) + abs(_interp(z, so[:, 0], so[:, 2])) + 0.011)
+    if L['wrist'][2] <= z <= L['shoulder_joint'][2] + 0.05:
+        az = [L['wrist'][2], L['elbow'][2], L['shoulder_joint'][2]]
+        ar = [L['radii']['wrist'] + 0.008, L['radii']['elbow'] + 0.010, L['radii']['upper_arm'] + 0.008]
+        parts.append(_interp(z, az, ar) + 0.02)
+    if L['ankle_joint'][2] <= z <= L['hip_joint'][2] + 0.02:
+        lz = [L['ankle_joint'][2], L['knee_joint'][2], L['hip_joint'][2]]
+        lr = [L['radii']['ankle'] + 0.016, L['radii']['knee'] + 0.018, L['radii']['thigh'] + 0.020]
+        parts.append(_interp(z, lz, lr))
+    if z <= L['ankle_joint'][2] + 0.01:
+        parts.append(0.58 * L['hu'])
+    return max(parts) if parts else 0.0
+
+
+def worst_dev(prof, fn):
+    rows = []
+    for f in np.arange(0.04, 0.97, 0.02):
+        z = f * H_TOT
+        k = min(prof.keys(), key=lambda a: abs(a - z))
+        rows.append((f, z, prof[k], fn(z), prof[k] - fn(z)))
+    return rows, max(rows, key=lambda r: abs(r[4]))
+
+
+def straight_side(prof):
+    zs = np.arange(L['hip'][2], L['shoulder'][2], 0.01)
+    pts = np.asarray([prof[min(prof.keys(), key=lambda a: abs(a - z))] for z in zs])
+    line = np.linspace(pts[0], pts[-1], len(pts))
+    return float(np.max(np.abs(pts - line)))
+
+
+def waist_taper(prof):
+    def w(z):
+        return prof[min(prof.keys(), key=lambda a: abs(a - z))]
+    return w(L['waist'][2]) / max(min(w(L['chest'][2]), w(L['hip'][2])), 1e-6)
+
+
+def steps(prof):
+    zs = sorted(prof.keys())
+    d = [(zs[i], abs(prof[zs[i + 1]] - prof[zs[i]])) for i in range(len(zs) - 1)]
+    hem = [v for z, v in d if abs(z - L['hip'][2]) < 0.03]
+    cuff = [v for z, v in d if abs(z - L['wrist'][2]) < 0.03]
+    return (max(hem) if hem else 0.0), (max(cuff) if cuff else 0.0)
+
+
+from core11 import Obj, Scene, shell_offset
+
+
+def torso_shell(P):
+    t = MOD.torso(P)
+    reg = np.maximum(P[:, 2] - (L['neck'][2] + 0.030), L['hip'][2] - P[:, 2])
+    return shell_offset(t, P, 0.011, region=reg, rim=0.004, rim_h=0.003)
+
+
+TORSO = Scene([Obj('torso', torso_shell, MOD.CLAY)], MOD.lights,
+              bbox=((-0.4, -0.4, 0.5), (0.4, 0.4, 1.6)), floor_pool=0.0, floor_gloss=0.0)
+tf, mpp = measured('fullfront', TORSO)
+ts, _ = measured('fullside', TORSO)
+pf, mpp = measured('fullfront')
+ps, _ = measured('fullside')
+rows_f, wf = worst_dev(pf, expected_front)
+rows_s, ws = worst_dev(ps, expected_side)
+st = straight_side(ts)
+tap = waist_taper(tf)
+hem, cuff = steps(pf)
+
+print('figure %.3f m, scale %.4f m/px, rows front %d side %d' % (H_TOT, mpp, len(pf), len(ps)))
+print('front worst %+6.1f mm at %.0f%% height (measured %.1f, rig %.1f)'
+      % (wf[4] * 1000, wf[0] * 100, wf[2] * 1000, wf[3] * 1000))
+print('side  worst %+6.1f mm at %.0f%% height (measured %.1f, rig %.1f)'
+      % (ws[4] * 1000, ws[0] * 100, ws[2] * 1000, ws[3] * 1000))
+print('torso-only: side hip-to-shoulder residual %.1f mm' % (st * 1000))
+print('torso-only: waist / min(chest, hip) = %.3f' % tap)
+print('hem step %.1f mm, cuff step %.1f mm' % (hem * 1000, cuff * 1000))
+flags = []
+if st * 1000 < 8.0:
+    flags.append('SIDE IS A STRAIGHT LINE between hip and shoulder (residual %.1f mm)' % (st * 1000))
+if tap > 0.97:
+    flags.append('NO WAIST TAPER (ratio %.3f)' % tap)
+if hem * 1000 < 2.0:
+    flags.append('NO HEM STEP (%.1f mm)' % (hem * 1000))
+if cuff * 1000 < 1.5:
+    flags.append('NO CUFF STEP (%.1f mm)' % (cuff * 1000))
+if abs(wf[4]) * 1000 > 25.0 or abs(ws[4]) * 1000 > 25.0:
+    flags.append('PROFILE OFF THE RIG by more than 25 mm')
+print('VERDICT:', 'PASS' if not flags else 'FAIL')
+for f in flags:
+    print('  -', f)

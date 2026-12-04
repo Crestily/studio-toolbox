@@ -125,3 +125,20 @@
   is a sphere with a nose cone. Shoulders are still a hard trapezoid and the hem is a hard step.
 - Next: give the side outline its own stations (chest forward, shoulder blade back, lumbar in), then
   the anatomy masses (c) and the design breaks (d).
+
+## 00:02 - silhouette gate
+- scripts/silhouette_gate.py renders front and side, takes the silhouette from the march (a pixel is
+  figure if a ray hits), measures the half-width every 2% of height, and compares it with the rig's
+  own profile (front: width table + arms + legs + foot; side: side_outline + arms + legs + foot).
+- Torso-only measurements for the two torso checks, because a hanging sleeve sets the silhouette at
+  waist height and hides the waist: the gate builds a scene with just the torso shell for those.
+- Current build verdict: FAIL.
+  front worst +40.0 mm at 44% height (measured 233.7, rig 193.7): the hands and hem sit wider than
+  the rig says. side worst -38.7 mm at 4% height (measured 120.4, rig 159.0): the foot is shorter
+  than the rig's sole. torso-only side hip-to-shoulder residual 19.1 mm (passes, so the side is not
+  a straight line any more). torso waist taper 0.867 (passes). cuff step 2.9 mm (passes). hem step
+  0.0 mm (fails, but at 5.8 mm per pixel a 3 mm step is below the gate's resolution: raise the gate
+  resolution before trusting that flag).
+- Side outline with its own stations is in: rigs/naruto.json side_outline gives half-depth and x
+  centre per height (chest forward, shoulder blade back, lumbar in), and rig_torso samples both
+  outlines at every station of either.

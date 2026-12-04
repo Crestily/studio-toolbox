@@ -80,25 +80,47 @@ def rig_head(P, rig):
     return loft_sections(P, 'z', sec, power=2.3, cap=0.030)
 
 
+def _interp1(x, xs, ys):
+    return np.interp(x, xs, ys)
+
+
 @tool('shape')
 def rig_torso(P, rig):
-    """Torso from the rig's two outlines: half-width per height is the front view, half-depth per
-    height is the side view, and the section exponent changes station by station (flat chest,
-    round waist, wide hip). Every station is a rig landmark."""
+    """Torso from the rig's two outlines. The front outline gives half-width per height, the side
+    outline gives half-depth and its own x centre per height (chest forward, shoulder blade back,
+    lumbar in), and the section exponent changes station by station. Both outlines are sampled at
+    every station of either, so a depth station need not be a width station."""
     L = rig_landmarks(rig)
     z = lambda k: L[k][2]
     hw = lambda k: L[k + '_w'] / 2
     hd = lambda k: L[k + '_d'] / 2
     pw = rig.get('torso_power', {})
     p = lambda k, d=2.4: float(pw.get(k, d))
-    st = [(L['crotch_z'], 0.0, 0.0, hd('hip') * 0.90, hw('hip') * 0.92, p('hip', 2.4)),
-          (z('hip'), 0.0, 0.0, hd('hip'), hw('hip'), p('hip', 2.4)),
-          (z('waist'), 0.0, 0.0, hd('waist'), hw('waist'), p('waist', 2.0)),
-          (z('chest'), 0.0, 0.0, hd('chest'), hw('chest'), p('chest', 3.0)),
-          (z('shoulder'), 0.0, 0.0, hd('shoulder') * 0.94, hw('shoulder') * 0.94, p('shoulder', 2.8)),
-          (0.5 * (z('shoulder') + z('neck')), 0.0, 0.0, hd('neck') * 1.05, hw('neck') * 1.55,
-           p('neck', 2.2)),
-          (z('neck') + 0.02 * L['hu'], 0.0, 0.0, hd('neck') * 0.84, hw('neck') * 0.90, p('neck', 2.2))]
+    front = [(L['crotch_z'], hw('hip') * 0.92, p('hip', 2.4)),
+             (z('hip'), hw('hip'), p('hip', 2.4)),
+             (z('waist'), hw('waist'), p('waist', 2.0)),
+             (z('chest'), hw('chest'), p('chest', 3.0)),
+             (z('shoulder'), hw('shoulder') * 0.94, p('shoulder', 2.8)),
+             (0.5 * (z('shoulder') + z('neck')), hw('neck') * 1.55, p('neck', 2.2)),
+             (z('neck') + 0.02 * L['hu'], hw('neck') * 0.90, p('neck', 2.2))]
+    side = rig.get('side_outline')
+    if side:
+        side = np.asarray(side, float) * L['hu']
+        side[:, 0] = side[:, 0]          # already metres after the multiply
+    else:
+        side = np.asarray([[a, hd('hip'), 0.0] for a in (L['crotch_z'], z('hip'))] +
+                          [[z('waist'), hd('waist'), 0.0], [z('chest'), hd('chest'), 0.0],
+                           [z('shoulder'), hd('shoulder') * 0.94, 0.0],
+                           [z('neck') + 0.02 * L['hu'], hd('neck') * 0.84, 0.0]], float)
+    fz = np.asarray([a for a, _, _ in front], float)
+    fw = np.asarray([b for _, b, _ in front], float)
+    fp = np.asarray([c for _, _, c in front], float)
+    zs = np.unique(np.concatenate([fz, side[:, 0]]))
+    st = []
+    for zz in zs:
+        st.append((zz, float(_interp1(zz, side[:, 0], side[:, 2])),
+                   0.0, float(_interp1(zz, side[:, 0], side[:, 1])),
+                   float(_interp1(zz, fz, fw)), float(_interp1(zz, fz, fp))))
     return two_view_loft(P, 'z', st, cap=0.030, smooth=1)
 
 

@@ -1,24 +1,154 @@
 {
   "name": "naruto",
   "note": "Naruto Uzumaki, structure pass. Head units of 1.70 m over 6.2 heads. Broad shoulders, narrow waist.",
-  "total_height_m": 1.70,
+  "total_height_m": 1.7,
   "head_units": 6.2,
-  "facing": [1.0, 0.0, 0.0],
-  "head": {"height": 1.02, "width": 0.74, "depth": 0.80, "centre": [0.006, 0.0, 5.69]},
-  "face": {"eye_z": 0.46, "eye_sep": 0.42, "brow_z": 0.58, "mouth_z": 0.19, "nose_z": 0.30},
-  "neck":     {"z": 5.10, "width": 0.44, "depth": 0.42},
-  "shoulder": {"z": 4.86, "width": 1.48, "depth": 0.68},
-  "chest":    {"z": 4.45, "width": 1.18, "depth": 0.80},
-  "waist":    {"z": 3.70, "width": 0.86, "depth": 0.62},
-  "hip":      {"z": 3.10, "width": 1.18, "depth": 0.68},
-  "crotch_z": 2.90,
-  "torso_power": {"hip": 2.5, "waist": 2.0, "chest": 3.1, "shoulder": 2.8, "neck": 2.2},
-  "shoulder_joint": [0.0, 0.57, 4.76],
-  "elbow": [0.03, 0.62, 3.85],
-  "wrist": [0.07, 0.68, 2.95],
-  "hip_joint": [0.0, 0.36, 3.04],
-  "knee_joint": [0.02, 0.40, 1.72],
-  "ankle_joint": [0.0, 0.40, 0.33],
-  "radii": {"neck": 0.22, "upper_arm": 0.165, "elbow": 0.150, "forearm": 0.135, "wrist": 0.095,
-            "thigh": 0.280, "knee": 0.220, "calf": 0.200, "ankle": 0.115}
+  "facing": [
+    1.0,
+    0.0,
+    0.0
+  ],
+  "head": {
+    "height": 1.02,
+    "width": 0.74,
+    "depth": 0.8,
+    "centre": [
+      0.006,
+      0.0,
+      5.69
+    ]
+  },
+  "face": {
+    "eye_z": 0.46,
+    "eye_sep": 0.42,
+    "brow_z": 0.58,
+    "mouth_z": 0.19,
+    "nose_z": 0.3
+  },
+  "neck": {
+    "z": 5.1,
+    "width": 0.44,
+    "depth": 0.42
+  },
+  "shoulder": {
+    "z": 4.86,
+    "width": 1.48,
+    "depth": 0.68
+  },
+  "chest": {
+    "z": 4.45,
+    "width": 1.18,
+    "depth": 0.8
+  },
+  "waist": {
+    "z": 3.7,
+    "width": 0.86,
+    "depth": 0.62
+  },
+  "hip": {
+    "z": 3.1,
+    "width": 1.18,
+    "depth": 0.68
+  },
+  "crotch_z": 2.9,
+  "torso_power": {
+    "hip": 2.5,
+    "waist": 2.0,
+    "chest": 3.1,
+    "shoulder": 2.8,
+    "neck": 2.2
+  },
+  "shoulder_joint": [
+    0.0,
+    0.57,
+    4.76
+  ],
+  "elbow": [
+    0.03,
+    0.62,
+    3.85
+  ],
+  "wrist": [
+    0.07,
+    0.68,
+    2.95
+  ],
+  "hip_joint": [
+    0.0,
+    0.36,
+    3.04
+  ],
+  "knee_joint": [
+    0.02,
+    0.4,
+    1.72
+  ],
+  "ankle_joint": [
+    0.0,
+    0.4,
+    0.33
+  ],
+  "radii": {
+    "neck": 0.22,
+    "upper_arm": 0.165,
+    "elbow": 0.15,
+    "forearm": 0.135,
+    "wrist": 0.095,
+    "thigh": 0.28,
+    "knee": 0.22,
+    "calf": 0.2,
+    "ankle": 0.115
+  },
+  "side_outline": [
+    [
+      2.9,
+      0.3,
+      0.0
+    ],
+    [
+      3.1,
+      0.34,
+      0.0
+    ],
+    [
+      3.45,
+      0.3,
+      -0.01
+    ],
+    [
+      3.7,
+      0.29,
+      -0.01
+    ],
+    [
+      4.1,
+      0.38,
+      0.01
+    ],
+    [
+      4.45,
+      0.42,
+      0.02
+    ],
+    [
+      4.7,
+      0.38,
+      -0.005
+    ],
+    [
+      4.86,
+      0.34,
+      -0.01
+    ],
+    [
+      5.0,
+      0.26,
+      -0.01
+    ],
+    [
+      5.1,
+      0.21,
+      -0.005
+    ]
+  ]
 }
