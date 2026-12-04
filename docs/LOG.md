@@ -2506,3 +2506,99 @@ Drum by drum, 8 deg per drum, side a step function of height - the side has to m
 - One continuously twisted mesh with the same step side: the body turns inside the drum while the side does not, so the band's footprint slides across the face, up to 4.89 deg within a drum. Same tool, different build.
 So: four rigid drums -> side is a step, rows may sit on the joints. Continuously twisted body -> side must be a ramp (that is the 0.01 deg case above).
 Renders (clay included, shape only): scenes/renders/face_array_turn_p1_31c0a15b.png, face_array_tower_p1_75a2fb8f.png. Scene: scenes/face_array_turn_test.py. The earlier face_array_test.py still reports the same numbers.
+**Twist, reported as asked.** TWIST_PER_FLOOR = 4.5 degrees, so 36 degrees per drum (eight floors) and 144 degrees from base to top. That is well above the 20 degree threshold where corners barely move between terraces, so no change was needed and none was made.
+
+**The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
+
+**Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.
+    posed {'a': (x, 40 deg)} on a two-bone rig, hand tip:
+      before the fix   [0, 0.200, 0.000]   unrotated: the pose was accepted and dropped
+      after the fix    [0, 0.153, 0.129]   the rotation the pose asked for
+
+A rig could not be tilted as a whole, and nothing said so: the pose dictionary was accepted, the build ran, and the
+geometry came back unrotated. Fixed in `core/skin1.py` by reading the bone's own rotation before the parent branch, so a
+root bone's rotation counts and its children inherit it. Both cases now agree with the built geometry to 0.000000 m.
+This is the same class as everything else this week: a value accepted in one place and dropped in another, silently.
+
+## 15:2x - THE FREEFORM PASSES, and the crossing pairs were the detector
+- Exact self-intersection test (chair agent's fix) on the re-authored mass, h = 0.006, k = 0.01:
+    128 section samples: 25,750 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,658 pairs
+    256 section samples: 25,760 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,664 pairs
+  So the old plane-straddle test was counting adjacent triangles that merely touch, and every self-intersection FAIL
+  quoted tonight (1,514 here, 1,727 on the earlier mass, 1,401 on the first freeform) is WITHDRAWN with it. The mass at
+  ratio 1.65 is not self-intersecting and is not infeasible. My "the crossings are stitch-local" reading was wrong in
+  cause and right in conclusion: they were not geometry and not the seam, they were the instrument.
+- Freeform verdict line at f = 0.45, h = 6 mm: fold-backs PASS, resolution floor PASS, self-intersection PASS,
+  creases scored. 25,752 verts, 51,500 faces, 1 component, closed, 0 boundary, volume 0.0320 m3, median edge 5.85 mm.
+- Creases: ONE chain, 5 edges, 27.0 deg peak, at the keel root. So the keel is a real (nearly sharp) feature, not a soft
+  swell: the crease criterion is APPLICABLE here and returns a small, located result rather than zero. The earlier "0
+  chains" reading came from a refused/older build.
+- Section-area bulge at 52 per cent, ratio 33.6 against the higher trough. That is the keel/ridge station against the
+  tapered ends, which is the mass as designed, not a fault; it is recorded as expected rather than suppressed.
+- Local-edit locality, now quotable: one key's keel 0.12 -> 0.18 m moves the surface 6.1 mm at most and moves 0.0 per cent
+  of it more than 0.5 per cent of the diagonal (5.8 mm); 25,752 -> 25,870 verts. A local edit stays local.
+- Sheet (formcheck1.contact_sheet, shared): each view is now centred on its own projected bounds at ONE shared scale, so
+  the subject fills its panel and a front-versus-side size difference is real; proportions are printed beside front, left
+  and top; a footer line carries the local-edit number. Every agent's four-view sheet changes with this.
+
+## FAULT NAMED: form1.Mass sections are a 96-point polygon distance (found on the capital, p00/p01, 4 Dec)
+A plain round tube swept through form1.Mass folds at its underside at h 5 mm (thinnest opposite pair 4.35 mm) and the same tube through the kernel's superellipse section (n=2) does not; at h 8 mm both fold (0.78 mm pair). Whether the polygon's own vertices show as a crease depends on the cell size: the sampler class of defect (128 vs 256). A circle should not be a polygon. Not fixed here; capital.volute() uses the superellipse path.
+## 15:3x - ENVELOPE CONSTRUCTION (core/form2.py): keys solved, not authored, and the fit is checked on the built field
+- An envelope is the same object as a mass: a spine plus keys (FORM_AUTHORING.md). So form2.fit solves the keys instead of
+  asking for them: at each of n_keys stations the section is an ellipse (w, h, dx, dy) in the kernel's own frame, chosen to
+  contain every point, then the built field is asked whether the points are actually inside. The fit runs in the frames of a
+  sampled spine; the field is what gets built; the fit can be right and the mass still wrong, so the check is on the field.
+  If points are outside the keys widen and rebuild, and if it still cannot contain them it RAISES rather than returning a
+  mass that does not do what it says.
+- Tested on the freeform mass's own surface (core/test_form2.py, all pass):
+    25,752 of 25,752 surface points inside, min clearance 103.6 mm, worst outside 0.0000 m
+    envelope volume 0.0617 m3 against the mass 0.0320 m3, so it is 1.93x the volume of what it encloses
+    mesh valid: closed, 0 boundary edges, fold-backs PASS, resolution floor PASS, self-intersection PASS, creases 0 chains
+      (correct: an ellipse envelope has no sharp feature, and unlike the keel question this zero is the right answer)
+    negative control: a point 5 m away reads 7.90 m outside. The instrument fails when the thing it measures is absent.
+    straight case: a straight spine with a wavy point run, contained, closed, min clearance 13.9 mm
+- KNOWN LOOSENESS, recorded rather than hidden: the fit takes the max extent per key window and then the smallest ellipse
+  round that box, so the clearance is 10x the 10 mm margin asked for, and the max-per-window rule leaves visible ridges at
+  the key stations (below the 20 deg crease threshold, so they score zero, but they are there in the clay). The next step is
+  a least-squares key fit with the containment as a constraint instead of a max, which should remove both.
+
+## 15:4x - CURVATURE DISCONTINUITY: attempted, and it does NOT pass its own controls. Not on the verdict line.
+- Why the row exists: the envelope scored 0 crease chains and showed four plainly visible bands. Crease angle is a C0
+  measure; a band between two key windows is a curvature step with continuous tangent, so no dihedral threshold can see it.
+- Three formulations were tried on four meshes. The number is a curvature step per edge, |k_e - mean(k neighbours)| divided
+  by a local curvature scale, k = dihedral / edge length, with a significance floor (the dihedral itself must move by more
+  than 1 deg across the edge) and a chain rule (>= 4 connected hot edges).
+    1. neighbours = all edges sharing a face: 34.6 per cent of edges hot on the envelope and 35.6 per cent on the freeform.
+       Noise. The across-band and along-band neighbours cancel each other in the mean.
+    2. neighbours = parallel edges only (along the band): envelope PASS 4.66 per cent, freeform PASS 4.54 per cent, and a
+       deliberate curvature step on a plate read 0.00 per cent. It cannot see the thing it is for.
+    3. neighbours = perpendicular edges only (across the band): envelope 5.22 per cent, freeform 5.57 per cent, smooth sphere
+       0.74 per cent, deliberate band 0.00 per cent, and NO chains anywhere, so the verdict is PASS everywhere. It does not
+       separate the envelope from the freeform either.
+- So the row is NOT on the verdict line and is not reported as a check. An instrument that never fires is worse than no
+  instrument, and shipping one that fails its own positive control would be the exact fault this file keeps recording.
+- What it probably needs: the banding is a step in u, and the kernel already knows u - sweep_field.coords(Q) returns (u, phi)
+  for any point. Measuring curvature along the u direction, on a grid of u, turns the question into a one-dimensional step
+  detection with a known axis instead of an unstructured edge graph. That is the next attempt, and it should be tested on
+  the same four meshes plus a smooth sphere before it goes anywhere near the verdict line.
+
+## 15:5x - curvature bands measured ALONG u (form2.curvature_profile / band_report), and the control reads zero
+- The three edge-graph formulations above are KILLED HYPOTHESES and stay here so nobody rebuilds them: every-neighbour
+  cancels the step in the mean; parallel-only cannot see a band; perpendicular-only sees the band and the freeform equally
+  and produces no chains at all.
+- The working version is one-dimensional and uses the axis the kernel already has: sample the surface analytically at a
+  fixed phi along u (form2.surface_points), take the curvature of that u-curve, and measure the STEP between neighbouring
+  u samples as a multiple of the profile's own curvature. The scale is floored at a tenth of the profile's largest
+  curvature, because a straight surface has k ~ 0 and any ratio against it is arithmetic noise (the first run returned
+  9.0e15 on a cylinder, which is the instrument telling you it had no scale to divide by).
+- Test set and results (24 phi per mass, u step 400, flag at 2.5x):
+    straight cylinder, 3 identical keys   PASS, 0 bands, max step 0.00x      <- the control that must read zero
+    freeform mass                         FAIL, 1 band at u 0.78, 3.2x across 7 of 24 phi
+    envelope, 7 solved keys               FAIL, 3 bands at u 0.17 / 0.66 / 0.83, 3.0x / 3.7x / 4.3x, up to 11 of 24 phi
+  So the row fires on the banded envelope, reads zero on a surface that has no bands, and reports the freeform's own mild
+  band at one key station rather than pretending it has none. The envelope's bands are both stronger and wider in phi,
+  which matches what the eye sees on the sheet.
+- Honest limits: the 2.5x flag is calibrated on these three cases and has not been tested against a fourth surface, so the
+  row is a REPORT (spike u, spike size, how much of the section sees it) and not yet a verdict-line PASS/FAIL. The band
+  sizes are the useful number; the threshold is a convenience. The acceptance for the least-squares envelope fit is that
+  this report goes from 3 bands to 0 without the freeform's 1 band changing.

@@ -76,3 +76,74 @@ def contains(m, pts, tol=0.0):
     sd = np.asarray(m.field()(np.asarray(pts, float)), float)
     out = int((sd > tol).sum())
     return out == 0, out, float(max(sd.max(), 0.0)), float(-sd.min())
+
+
+# ------------------------------------------------------------------------------------------------ curvature along u
+def surface_points(m, u, phi_idx):
+    """Analytic surface points at (u, phi index): the same construction the kernel sweeps, without meshing.
+
+    A band between two key windows is a step in u. sweep_field.coords(Q) gives u for any point, so the question is
+    one-dimensional and does not need an edge graph: sample the surface along u at a fixed phi and look at how its
+    curvature behaves in u. That is why this lives here and not in the mesh-side checks - it needs a u axis, which a
+    swept mass has by construction.
+    """
+    P, B, N, us = _stations(m.ctrl, up=m.up)
+    w, h = m.wh(u)
+    o = m.outline(u)[:, phi_idx, :]                    # (len(u), 2)
+    X = o[:, 0] * w
+    Y = o[:, 1] * h
+    # put the samples on the same parameter grid as the spine frames
+    Pi = np.stack([np.interp(u, us, P[:, i]) for i in range(3)], 1)
+    Bi = np.stack([np.interp(u, us, B[:, i]) for i in range(3)], 1)
+    Ni = np.stack([np.interp(u, us, N[:, i]) for i in range(3)], 1)
+    return Pi + X[:, None] * Bi + Y[:, None] * Ni
+
+
+def curvature_profile(m, phi_idx=0, u_n=400):
+    """Curvature of the u-curve at a fixed phi, its step between neighbouring u samples, and where the steps are.
+
+    A step is |k(u+) - k(u-)| reported as a multiple of the median |k| along the profile, so 1 means "no more than the
+    surface's own curvature". Spikes at particular u are the bands; a smooth mass has none.
+    """
+    u = np.linspace(0.02, 0.98, u_n)
+    P = surface_points(m, u, phi_idx)
+    d1 = np.gradient(P, u, axis=0)
+    d2 = np.gradient(d1, u, axis=0)
+    sp = np.linalg.norm(d1, axis=1)
+    cr = np.linalg.norm(np.cross(d1, d2), axis=1)
+    k = np.where(sp > 1e-9, cr / np.maximum(sp ** 3, 1e-12), 0.0)
+    med = max(float(np.median(np.abs(k))), 0.1 * float(np.max(np.abs(k))), 1e-9)
+    step = np.abs(np.diff(k)) / med
+    out = dict(phi_idx=int(phi_idx), u_n=int(u_n), median_curvature=med,
+               max_step=float(step.max()), at_u=float(u[int(np.argmax(step))]),
+               n_steps_over_2x=int((step > 2.0).sum()), frac_steps_over_2x=float((step > 2.0).mean()))
+    return out
+
+
+STEP_FLAG = 2.5          # a curvature step this many times the surface's own median curvature is a visible band
+
+
+def band_report(m, phis=24, u_n=400, step_flag=STEP_FLAG):
+    """Bands along u, aggregated over phi: where the curvature steps and how hard."""
+    rows = []
+    for j in range(phis):
+        rows.append(curvature_profile(m, phi_idx=int(round(j * 96.0 / phis)) % 96, u_n=u_n))
+    steps = np.array([r['max_step'] for r in rows])
+    keys_u = np.array(sorted(k.u for k in m.keys))
+    spikes = [dict(u=r['at_u'], step=r['max_step'], phi_idx=r['phi_idx']) for r in rows if r['max_step'] > step_flag]
+    spikes.sort(key=lambda s: s['u'])
+    bands = []
+    for s in spikes:
+        if bands and abs(s['u'] - bands[-1]['u']) < 0.03:
+            bands[-1]['n_phi'] += 1
+            if s['step'] > bands[-1]['step']:
+                bands[-1]['step'] = s['step']; bands[-1]['u'] = s['u']
+        else:
+            bands.append(dict(u=s['u'], step=s['step'], n_phi=1))
+    for b in bands:
+        d = np.abs(keys_u - b['u'])
+        b['nearest_key_u'] = float(keys_u[int(d.argmin())])
+        b['dist_to_key'] = float(d.min())
+    return dict(verdict='FAIL' if bands else 'PASS', step_flag=step_flag, phis=int(phis),
+                median_step=float(np.median(steps)), max_step=float(steps.max()),
+                n_bands=len(bands), bands=bands, keys_u=keys_u.tolist())
