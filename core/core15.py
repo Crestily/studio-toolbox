@@ -1,0 +1,32 @@
+"""core15: controls for organic tubes and joints. General: a limb, finger, stem, tail, branch, tentacle.
+  limb_sections(path, r_root, r_end, bulges, ratio)   section table with a taper, bulges (+) and creases (-) by length, elliptical sections
+  blend_chain(fields, ks)                              join fields one after another with a different fillet radius per join
+Landmarks are bulges: a knuckle, a muscle belly, a malleolus is (t, amount as a fraction of the radius, width as a fraction of length)."""
+import numpy as np
+
+
+def limb_sections(path, r_root, r_end, bulges=(), ratio=1.0, power=2.2, n=24, round_end=0.0):
+    """Stations (i, x, y, z, hu, hv, 0, power) for swept_loft along a path of 3D points that runs steadily up or down in z.
+    Radius r(t) = lerp(r_root, r_end, t) * (1 + sum amount * exp(-((t - t0) / width)^2)). hv = hu * ratio (flat limb sections).
+    round_end > 0 closes the last fraction of the length like a hemisphere (a finger tip, a stem tip)."""
+    P = np.asarray(path, float)
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1); s = np.r_[0, np.cumsum(seg)] / seg.sum()
+    t = np.linspace(0, 1, n)
+    C = np.stack([np.interp(t, s, P[:, k]) for k in range(3)], 1)
+    r = r_root + (r_end - r_root) * t
+    for t0, a, w in bulges:
+        r = r * (1 + a * np.exp(-((t - t0) / max(w, 1e-6)) ** 2))
+    if round_end > 0:
+        q = np.clip((t - (1 - round_end)) / round_end, 0, 1); r = r * np.sqrt(np.clip(1 - q * q * 0.98, 0.02, 1))
+    return [(i, float(C[i, 0]), float(C[i, 1]), float(C[i, 2]), float(r[i]), float(r[i] * ratio), 0, power) for i in range(n)]
+
+
+def blend_chain(fields, ks):
+    """fields[0] joined to fields[1] with ks[0], that to fields[2] with ks[1], and so on. A hip wants a wide k, a wrist a tight one."""
+    from core11 import blend
+    def f(P):
+        d = fields[0](P)
+        for g, k in zip(fields[1:], ks):
+            d = blend(d, g(P), k)
+        return d
+    return f

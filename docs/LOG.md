@@ -312,3 +312,6 @@ docs/TAXONOMY.md, scripts/family_map.py. core13 (strands): sample_surface, grow_
 
 ## 04:17 fine and thin detail (core14) + playbook batch 1 pieces
 core14: thin_shell, round_cut, rounded, extract_local, mesh_thickness, check_thin, curve_guides, render_fine. core13: tip= round tip, explicit curves. mesh_render: per-vertex splat radius (thin parts and body parts in one image). core12: mesh_relax (Taubin + projection), mesh_strain, strain_wrinkles, drape(compress_limit, compress_soft). Fine test (FINE=1): hair = 3 layers of fine strands (about 2.6M points, 1.4 to 3 mm wide), eyelids = 1.2 mm thin shells with 0.4 mm rounded edge at h 0.6 mm, fingers = round tubes with round tips from explicit guide curves. Not yet: strain wrinkles on cloth, open-sheet garment, planes pass.
+
+## 04:27 planes pass + tube controls (core15)
+core12 mesh_pass (planes, sil, squint) + scripts/check_pass.py. core15 limb_sections (taper, bulges and creases by length, elliptical sections, round end), blend_chain (one k per join). DataScene ops limb, blend_chain. Hand test (FINE=1 LIMBS=1): fingers are limb nodes with knuckle bulges and joint creases, each joined to the palm with its own k. Lids: margins are numbers (upper cz+0.0035, lower cz-0.0075). Open: strain wrinkles on cloth (tools exist), open-sheet garment.

@@ -93,6 +93,7 @@ if os.environ.get('FINE'):
              Obj('hair_mass', DS.field('hair_mass'), CLAY)]
     scene = Scene(objs, N.lights, bbox=N.BBOX, floor_pool=0.26, floor_gloss=0.20)
     scene_form = Scene(objs, N.lights_form, bbox=N.BBOX, floor_pool=0.10, floor_gloss=0.06)
+    EXTRACT = {'hands': dict(lo=(-0.1, 0.0, 0.5), hi=(0.35, 0.40, 0.95), h=0.0015)} if False else {}
     EXTRACT = {'eyes': dict(lo=(0.06, -0.07, 1.54), hi=(0.13, 0.07, 1.60), h=0.0007),
                'lids': dict(lo=(0.06, -0.07, 1.54), hi=(0.13, 0.07, 1.60), h=0.0006)}
     # fingers: guide curves through the knuckle points, tapered round tubes with a round tip, placed with the posed hand
@@ -118,6 +119,13 @@ if os.environ.get('FINE'):
                       clump=dict(children=4, radius=0.009, tighten=0.85), shape=dict(width=0.0014, taper=0.9, flat=0.7, sides=6, step=0.0015, tip=0.12))]
     STRANDS = {'hair_mass': dict(surface='head', keep_out=['head', 'body'], style=HAIR_FINE),
                'hands': dict(surface='head', keep_out=[], style=_fing)}
+
+if os.environ.get('LIMBS'):          # fingers from the tube controls instead of strand tubes
+    objs = [Obj('hands', DS.field('hands_limb'), CLAY) if o.name == 'hands' else o for o in objs]
+    STRANDS = {k: v for k, v in STRANDS.items() if k != 'hands'}
+    EXTRACT = dict(EXTRACT, hands=dict(lo=(-0.05, -0.40, 0.55), hi=(0.30, 0.40, 0.92), h=0.0018))
+    scene = Scene(objs, N.lights, bbox=N.BBOX, floor_pool=0.26, floor_gloss=0.20)
+    scene_form = Scene(objs, N.lights_form, bbox=N.BBOX, floor_pool=0.10, floor_gloss=0.06)
 
 SPACING = {'eyes': 0.0009, 'lids': 0.0009} if os.environ.get('FINE') else {}
 VIEWS['handclose'] = dict(pos=(0.80, 0.60, 0.80), target=(0.11, 0.21, 0.74), fov=14)

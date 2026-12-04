@@ -528,3 +528,48 @@ def strain_wrinkles(cur, normals, c, direction, c_min=0.01, c_max=0.06, waveleng
     h = np.sin(2 * np.pi * s / wavelength + ph) + 0.35 * np.sin(2 * np.pi * s / (0.4 * wavelength) + ph * 1.7)
     disp = np.clip(amp * gate * h, -radius, radius)
     return cur + nrm * disp[:, None], gate
+
+
+# ---- check passes (playbook item 2): planes, silhouette, squint, occlusion ----
+def mesh_pass(verts, normals, cam, W, H, mode='planes', spacing=0.0045, buckets=8, ss=2):
+    """Diagnostic renders. 'planes': the normal is quantised into `buckets` directions and drawn as flat grey values, so a
+    form with plane structure shows facets and a smooth balloon shows a gradient of bands. 'sil': mask only. 'squint':
+    the planes pass box-averaged to 64 px tall. Returns (image 0..1 HxW(x3), stats dict)."""
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Wf, Hf = W * ss, H * ss
+    v = np.asarray(verts, float) - pos; zc = v @ fw; xc, yc = v @ rt, v @ up
+    face = (normals * (-v)).sum(1) > 0.02 * np.linalg.norm(v, axis=1)
+    sel = np.nonzero(face & (zc > 0.1))[0]
+    px = np.round((xc[sel] / zc[sel] / sc) * Hf + Wf / 2 - 0.5).astype(np.int64)
+    py = np.round(Hf / 2 - 0.5 - (yc[sel] / zc[sel] / sc) * Hf).astype(np.int64); z = zc[sel]
+    sp = np.broadcast_to(np.asarray(spacing, float), (len(verts),))[sel]
+    rv = np.maximum(1, np.ceil(sp * 0.9 / (z * sc / Hf)).astype(int))
+    zb = np.full(Hf * Wf, np.inf); vid = np.full(Hf * Wf, -1, np.int64)
+    for rr in np.unique(rv):
+        g = rv == rr
+        for dy in range(-rr, rr + 1):
+            for dx in range(-rr, rr + 1):
+                if dx * dx + dy * dy > rr * rr + 0.5: continue
+                x, y = px[g] + dx, py[g] + dy
+                ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
+                idx = y[ok] * Wf + x[ok]; zz = z[g][ok]; m = zz < zb[idx]
+                zb[idx[m]] = zz[m]; vid[idx[m]] = sel[g][ok][m]
+    hit = (vid >= 0).reshape(Hf, Wf)
+    Nc = np.zeros((Hf * Wf, 3)); Nc[vid >= 0] = normals[vid[vid >= 0]]
+    nx, ny, nz = Nc @ rt, Nc @ up, -(Nc @ fw)          # camera space normal
+    ang = np.arctan2(ny, nx); tilt = np.arccos(np.clip(nz, -1, 1))
+    b = np.floor((ang + np.pi) / (2 * np.pi) * buckets).astype(int) % buckets
+    b = np.where(tilt < 0.35, buckets, b).reshape(Hf, Wf)          # facing the viewer: its own bucket
+    val = (b + 1) / (buckets + 1.0)
+    img = np.where(hit, val, 0.0)
+    stat = {}
+    if mode == 'sil':
+        img = hit.astype(float)
+    area = np.bincount(b[hit], minlength=buckets + 1) / max(hit.sum(), 1)
+    ch = ((b[:, 1:] != b[:, :-1]) & hit[:, 1:] & hit[:, :-1]).sum() + ((b[1:] != b[:-1]) & hit[1:] & hit[:-1]).sum()
+    stat = {'buckets_used': int((area > 0.02).sum()), 'largest_share': float(area.max()),
+            'plane_breaks_per_100px': float(100 * ch / max(hit.sum(), 1))}
+    img = img.reshape(H, ss, W, ss).mean((1, 3))
+    if mode == 'squint':
+        k = max(1, H // 64); h2 = (H // k) * k; img = img[:h2].reshape(h2 // k, k, W // k * k // k if False else W, 1).mean(1) if False else img[:h2, :W // k * k].reshape(h2 // k, k, W // k, k).mean((1, 3))
+    return img, stat

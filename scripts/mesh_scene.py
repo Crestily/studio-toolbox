@@ -10,7 +10,7 @@ H = {'jacket': 0.0035, 'pants': 0.0035}; DEF = 0.005
 spec = importlib.util.spec_from_file_location('m', sp); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sc = m.scene; meshes = {}; O = {o.name: o for o in sc.objs}
 for o in sc.objs:
-    cp = '/tmp/mc_%s%s.npz' % (o.name, '_fine' if os.environ.get('FINE') else '')
+    cp = '/tmp/mc_%s%s.npz' % (o.name, ('_fine' if os.environ.get('FINE') else '') + ('_limbs' if os.environ.get('LIMBS') else ''))
     if os.path.exists(cp) and not os.environ.get('FRESH'):
         d = np.load(cp); v, f = d['v'], d['f']
     else:

@@ -121,13 +121,28 @@ for sy in (1, -1):
     ball = add('lidball%d' % sy, op='ellipsoid', at=c, radii=(0.0126, 0.0206, 0.0166))
     sh = add('lidsh%d' % sy, op='thin_shell', **{'in': ball}, offset=0.0, thickness=0.0012)
     u_ = add('lidU%d' % sy, op='round_cut', **{'in': sh}, normal=(0, 0, -1), offset=-(c[2] + 0.0035), r=0.0004)
-    l_ = add('lidL%d' % sy, op='round_cut', **{'in': sh}, normal=(0, 0, 1), offset=(c[2] - 0.0058), r=0.0004)
+    l_ = add('lidL%d' % sy, op='round_cut', **{'in': sh}, normal=(0, 0, 1), offset=(c[2] - 0.0075), r=0.0004)
     lids += [u_, l_]
 add('lids', op='union', **{'in': lids}, bound=[[0, 0, 1.57], 0.16], margin=0.03)
 hb = []
 for sy in (1, -1):
     pass
 add('hands_base', op='union', **{'in': [add('hbase%d' % sy, op='place', **{'in': add('hbb%d' % sy, op='blend_all', **{'in': ['palm%d' % sy, 'thumb%d' % sy]}, k=0.008 * u), 'bound': None} if False else {'in': nd['handb%d' % sy]['in'][:2] and add('hbb%d' % sy, op='blend_all', **{'in': ['palm%d' % sy, 'thumb%d' % sy]}, k=0.008 * u)}, src=nd['hand%d' % sy]['src'], dst=nd['hand%d' % sy]['dst'], axis='y', deg=N.ELBOW_DEG) for sy in (1, -1)]}, bound=[[0, 0, 0.78], 0.32], margin=0.03)
+# hand from the tube controls: fingers are limb nodes (taper, knuckle bulges, joint creases), joined to the palm with one k per finger
+hl = []
+for sy in (1, -1):
+    w = L['wrist'] * np.array([1.0, sy, 1.0]); px, py, pz = w[0], w[1] + sy * N.ARM_OUT, w[2]
+    lens = (0.95, 1.0, 1.04, 0.80); fl = []
+    for fi, fy in enumerate((-0.090, -0.030, 0.030, 0.090)):
+        y0 = py + sy * fy * u; k = lens[fi if sy == 1 else 3 - fi]
+        path = [(px + 0.006 * u, y0, pz - 0.20 * u), (px + 0.030 * u, y0, pz - (0.36 * k) * u), (px + 0.050 * u, y0, pz - (0.45 * k) * u), (px + 0.062 * u, y0, pz - (0.56 * k) * u)]
+        jt = [0.40, 0.70]
+        bl = [(0.0, 0.10, 0.07)] + [(t0 + d, 0.07, 0.05) for t0 in jt for d in (-0.07, 0.07)] + [(t0, -0.13, 0.025) for t0 in jt]
+        fl.append(add('limbf%d_%d' % (sy, fi), op='limb', path=path, r_root=0.040 * u, r_end=0.027 * u, bulges=bl, ratio=0.92, n=28, round_end=0.12))
+    ph = add('palm2_%d' % sy, op='blend_all', **{'in': ['palm%d' % sy, 'thumb%d' % sy]}, k=0.008 * u)
+    hb2 = add('handc%d' % sy, op='blend_chain', **{'in': [ph] + fl}, ks=[0.012 * u, 0.012 * u, 0.012 * u, 0.012 * u])
+    hl.append(add('handp%d' % sy, op='place', **{'in': hb2}, src=nd['hand%d' % sy]['src'], dst=nd['hand%d' % sy]['dst'], axis='y', deg=N.ELBOW_DEG))
+add('hands_limb', op='union', **{'in': hl}, bound=[[0, 0, 0.78], 0.32], margin=0.03)
 objs = [{'name': n, 'node': n} for n in ['body', 'hands', 'head', 'hair_mass', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']]
 for o in objs: nd[o['node']]['margin'] = 0.03
 json.dump({'nodes': nd, 'objects': objs}, open('rigs/naruto_scene.json', 'w'))

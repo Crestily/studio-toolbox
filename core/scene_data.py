@@ -122,6 +122,16 @@ class DataScene:
         from core14 import round_cut
         return round_cut(self._in(n), tuple(n['normal']), n['offset'], n['r'])
 
+    def op_limb(self, n):
+        from core15 import limb_sections
+        st = limb_sections(n['path'], n['r_root'], n['r_end'], [tuple(b) for b in n.get('bulges', [])], n.get('ratio', 1.0),
+                           n.get('power', 2.2), n.get('n', 24), n.get('round_end', 0.0))
+        return lambda P: swept_loft(P, stations=st, safety=n.get('safety', 0.8), dome=tuple(n['dome']) if 'dome' in n else (0.0, 0.0))
+
+    def op_blend_chain(self, n):
+        from core15 import blend_chain
+        return blend_chain(self._in(n), n['ks'])
+
     def objects(self, material):
         out = []
         for o in self.spec['objects']:
