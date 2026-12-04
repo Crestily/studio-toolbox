@@ -43,3 +43,17 @@ def rep(name, m):
 
 rep('head-neck', (mid[:, 0] > 0.85) & (mid[:, 0] < 1.00) & (mid[:, 2] > 1.45) & (mid[:, 2] < 1.75))
 rep('ears', (mid[:, 2] > 1.68) & (mid[:, 0] > 0.82))
+
+# The second, independent measure: fold-backs. A topological count (the mesh either folds into itself or it does
+# not) rather than an angle, so it does not scale with h the way the deviation metric does. Two numbers per
+# junction, because a junction can pass one and fail the other.
+def fold(name, m):
+    c = ca[m]
+    print('  %-10s fold-backs (>150 deg) %4d of %d edges' % (name, int((c > 150).sum()), int(m.sum())), flush=True)
+
+
+print('fold-backs:', flush=True)
+fold('ALL', np.ones(len(ca), bool))
+fold('head-neck', (mid[:, 0] > 0.85) & (mid[:, 0] < 1.00) & (mid[:, 2] > 1.45) & (mid[:, 2] < 1.75))
+fold('ears', (mid[:, 2] > 1.68) & (mid[:, 0] > 0.82))
+fold('jaw', (mid[:, 0] > 0.93) & (mid[:, 0] < 1.10) & (mid[:, 2] < 1.52))
