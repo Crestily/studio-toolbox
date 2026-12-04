@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFont
 import hashlib as _hl
 import inspect as _inspect
 import ast as _ast
-SCORER_VERSION = "1.5"   # bump on ANY change that can move a score; the hash below catches it even if I forget
+SCORER_VERSION = "1.6"   # bump on ANY change that can move a score; the hash below catches it even if I forget
 # The id hash covers the SCORING code only (see _scorer_hash at the bottom of this file), so editing a panel's
 # text layout does not invalidate a score comparison. Adding a function I have not classified switches the hash
 # back to the whole file, which is the safe direction: the id changes rather than silently staying put.
@@ -32,6 +32,17 @@ SCORER_HASH = "pending"
 SCORER_ID = "score1 v%s #%s" % (SCORER_VERSION, SCORER_HASH)
 WEIGHTS_NOTE = "weights are my GUESSES, not calibrated to human judgement"
 WEIGHTS = dict(sil=0.28, edge=0.20, color=0.17, fine=0.20, layout=0.15)
+
+
+# ---------------------------------------------------------------- identity
+def file_sha1(path, n=10):
+    """Content hash of a file, so a score can never be attached to the wrong picture. Render files get overwritten
+    under the same name; the hash is the only thing that survives that. Returns None for non-paths."""
+    try:
+        with open(path, "rb") as fh:
+            return _hl.sha1(fh.read()).hexdigest()[:n]
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------------- io
@@ -985,6 +996,7 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     """ref, ours: path / PIL / array. Returns dict (json-able except the arrays under result['_arrays'])."""
     ref, ours = load(ref), load(ours)
     mask_src = "given" if ref_mask is not None else None
+    mask_sha = (inputs or {}).get("mask_sha1")
     ref_voids = False
     reg_note = None
     if ref_mask is None and use_registry:
@@ -992,6 +1004,7 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
         if hit:
             ref_mask, rname, rhash, rc, ref_voids = hit
             mask_src = "registered:%s#%s" % (rname, rhash)
+            mask_sha = rhash
         else:
             reg_note = ("reference has NO fixed mask: using the border-palette mask, which is UNSTABLE on photos "
                         "(coverage swung 16-43% from tiny crop changes). Make one with scripts/make_mask.py --register NAME")
@@ -1057,7 +1070,7 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
                         note="reference-free, one render: background fully ENCLOSED by the subject. No reference value is "
                              "claimed: the one photo's own figure could not be measured reliably")
     res = dict(porosity=porosity, bands=bands, base=base, scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
-               weights_note=WEIGHTS_NOTE, ref_mask_used=mask_src or "palette (unstable)", inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
+               weights_note=WEIGHTS_NOTE, ref_mask_used=mask_src or "palette (unstable)", ref_mask_sha1=mask_sha, inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
                detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame={k: v for k, v in info.items() if k not in ("orig_masks", "void_ours")}),
                parts=parts, colour_parts=cparts, hints=hints,
                _arrays=dict(R=R, O=O, MR=MR, MO=MO, gap=g, comps=comps, edges=edges))
@@ -1086,7 +1099,7 @@ def heat_panel(res, scale=1.0, title=""):
     heat = 0.45 * luma(O)[..., None] + 0.55 * _heat(g)
     tiles = [R, O, sil, heat]
     W = S * 4
-    txt_h = 330
+    txt_h = 392   # room for the bands, trunk, up to six hints, and the inputs/crop/hash lines without overlap
     canvas = Image.new("RGB", (W, S + 24 + txt_h), (18, 18, 22))
     d = ImageDraw.Draw(canvas)
     f, fb = _font(13), _font(16)
@@ -1134,12 +1147,16 @@ def heat_panel(res, scale=1.0, title=""):
     ins = dict(res.get("inputs") or {})
     ins["mask"] = res.get("ref_mask_used")
     srcs = "  ".join("%s: %s" % (k, str(v)[-70:]) for k, v in ins.items() if k in ("file", "ref", "ours", "mask"))
+    hs = "  ".join("%s %s" % (k.replace("_sha1", ""), v) for k, v in ins.items() if k.endswith("_sha1") and v)
+    if res.get("ref_mask_sha1"):
+        hs += "  mask %s" % res["ref_mask_sha1"]
     box = "  ".join("%s %s" % (k, ins[k]) for k in ("ref_box", "ours_box") if k in ins)
-    yw = canvas.height - 40 - 18 * (len(res.get("warnings", [])[:3]) + 2)
+    yw = canvas.height - 40 - 18 * (len(res.get("warnings", [])[:3]) + 3)
     d.text((8, yw), "inputs  " + srcs, fill=(170, 200, 255), font=f)
     d.text((8, yw + 18), ("crop  " + box + "   " + ins.get("how", "")) if box else "crop  whole images", fill=(170, 200, 255), font=f)
+    d.text((8, yw + 36), "hash  " + (hs or "none"), fill=(150, 220, 255), font=f)
     for i, wmsg in enumerate(res.get("warnings", [])[:3]):
-        d.text((8, yw + 36 + 18 * i), "WARNING " + wmsg[:190], fill=(255, 90, 90), font=f)
+        d.text((8, yw + 54 + 18 * i), "WARNING " + wmsg[:190], fill=(255, 90, 90), font=f)
     wt = "  ".join("%s %.2f" % (k, v) for k, v in res["weights"].items())
     yb = canvas.height - 40
     d.text((8, yb), "%s   |   weights: %s   (%s)" % (res["scorer"], wt, res["weights_note"]), fill=(255, 200, 120), font=f)
@@ -1266,6 +1283,8 @@ _CORE_FUNCS = (
 _DRAW_FUNCS = ("_heat", "_font", "heat_panel", "views_sheet", "jsonable")
 # metadata about the id itself, neither scoring nor drawing
 _META_FUNCS = ("_scorer_hash",)
+# utilities that neither score nor draw
+_UTIL_FUNCS = ("file_sha1",)
 
 
 def _scorer_hash():
@@ -1274,7 +1293,7 @@ def _scorer_hash():
     falls back to hashing the whole file, so a new scoring function can never slip in without moving the id."""
     src = open(__file__, "r").read()
     names = [n.name for n in _ast.parse(src).body if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef))]
-    if set(names) - set(_CORE_FUNCS) - set(_DRAW_FUNCS) - set(_META_FUNCS):
+    if set(names) - set(_CORE_FUNCS) - set(_DRAW_FUNCS) - set(_META_FUNCS) - set(_UTIL_FUNCS):
         return _hl.sha1(src.encode()).hexdigest()[:8], "whole file (unclassified function present)"
     parts = ["v" + SCORER_VERSION, repr(sorted(WEIGHTS.items()))]
     for n in names:

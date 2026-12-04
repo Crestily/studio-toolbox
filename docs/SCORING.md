@@ -44,6 +44,14 @@ move a number.
    the LOG and it is not going away.
 6. Anything the five terms do not measure: structure, story, whether the object is correct.
 
+## A flat overall is not "no progress"
+
+The overall is a weighted sum, so two large opposing term swings can cancel. When the overall is flat but the terms
+moved, the structure changed and the score did not, and the terms are the finding. Pass 29 against tree_v3 is the
+example on record: overall +0.3 while silhouette moved +7.0, layout +12.3 and edge -8.6. Reading that flat 0.3 as
+"nothing happened" would have stopped the work that was working. Quote the term deltas whenever they disagree with the
+headline.
+
 ## Which comparisons are valid
 
 Valid, all at once: same scorer id, same reference mask, same crop and camera framing, and both renders scored in the

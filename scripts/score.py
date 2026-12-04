@@ -13,7 +13,7 @@ In python: from core.score1 import score, heat_panel, compare
 """
 import argparse, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from core.score1 import score, heat_panel, compare, split_pair, load, jsonable, composite_reason
+from core.score1 import score, heat_panel, compare, split_pair, load, jsonable, composite_reason, file_sha1
 
 
 def main():
@@ -38,7 +38,7 @@ def main():
     if a.pair:
         sinfo = {}
         ref, ours = split_pair(a.pair, a.split, a.gutter, a.trim, a.margin, [float(x) for x in a.cuts.split(",")] if a.cuts else None, sinfo)
-        inputs = dict(file=a.pair, **sinfo)
+        inputs = dict(file=a.pair, file_sha1=file_sha1(a.pair), **sinfo)
         # --json must print ONE json object on stdout, so the split diagnostic goes to stderr in that mode
         print("split:", sinfo["how"], "| ref box", sinfo["ref_box"], "ours box", sinfo["ours_box"],
               file=(sys.stderr if a.json else sys.stdout))
@@ -46,7 +46,7 @@ def main():
         if os.path.abspath(a.ref) == os.path.abspath(a.ours):
             sys.exit("REFUSED: --ref and --ours are the same file. Pass the reference photo and the raw render.")
         ref, ours = load(a.ref), load(a.ours)
-        inputs = dict(ref=a.ref, ours=a.ours)
+        inputs = dict(ref=a.ref, ref_sha1=file_sha1(a.ref), ours=a.ours, ours_sha1=file_sha1(a.ours))
         bad = [x for x in (composite_reason(ref, "--ref " + os.path.basename(a.ref)), composite_reason(ours, "--ours " + os.path.basename(a.ours))) if x]
         if bad and not a.allow_composite:
             sys.exit("REFUSED: " + "; ".join(bad) + ".\nPass the RAW render (one image) to --ref and --ours, or give the glued side-by-side as the single PAIR argument "
@@ -67,6 +67,7 @@ def main():
     om = _np.asarray(_I.open(a.ours_mask).convert("L")) / 255. if a.ours_mask else None
     if a.ref_mask:
         inputs["ref_mask"] = a.ref_mask
+        inputs["mask_sha1"] = file_sha1(a.ref_mask)
     res = score(ref, ours, inputs=inputs, ref_mask=rm, ours_mask=om, **kw)
     panel = heat_panel(res, title=a.tag if a.tag != "default" else "")
     panel.save(os.path.join(a.out, "score_panel.png"))

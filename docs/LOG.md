@@ -1704,3 +1704,28 @@ TWIG TIPS poking past the last clump, and while the renderer draws thin twigs as
 leaf placement can cover them cleanly - the dots read as noise at the boundary however the leaves sit. Rim work
 pauses until the dotted-twig renderer fix lands; the rim channels stay in (neutral, principled).
 Naming rule adopted: renders now hashed and parked under renders/tree_p<N>_<hash8>.png, never reused.
+### v1.6: every run prints content hashes, and the re-score table for the id move
+- WHAT CHANGED: each run now prints the sha1 of the reference, the render and the reference mask, on the panel and in
+  the JSON (`inputs.ref_sha1`, `inputs.ours_sha1`, `inputs.file_sha1` in pair mode, `ref_mask_sha1`). The scorer id
+  moved from score1 v1.5 #c66e3c22 to score1 v1.6 #02d9389e. No scoring function and no weight changed, so no number
+  moved; the bump exists so that this change can never be confused with a scoring change.
+- WHY: render files are overwritten under the same name. engine/renders/tree_v3_full_three4.png scored 57.3 at 13:14
+  while the frame carrying that name an hour earlier scored 59.2, and the two differ only in the roots. A number
+  attached to the wrong picture is the one error nobody can see in a render later.
+- RE-SCORE TABLE. Every number below was re-measured in one pass under v1.6 #02d9389e, tree_ref#6a6d00df except the
+  bike. Find your number in the old column and read the row across.
+
+| what | file (sha1, first 10) | v1.5 #c66e3c22 | v1.6 #02d9389e | moved |
+| --- | --- | --- | --- | --- |
+| tree pass 27 | `_t27_three4-8db31a07.png` b7e8610a19 | 59.8 | 59.8 | no |
+| tree_v3 (the frame main sent) | `tree_v3_full_three4-0986931e.png` 82d57f2cb1 | 59.2 | 59.2 | no |
+| hand-built tree5 | `_lf_scatter_three4-096bd88d.png` 401c1fe6fd | 58.0 | 58.0 | no |
+| engine tree_v1 (frame main sent) | `_eng_tree_three4-11aefb63.png` ac60df9bc9 | 63.1 | 63.1 | no |
+| tree pass 20 pair | `_tree20_vs_ref-0738ff09.png` dbd76890be | 54.6 | 54.6 | no |
+| tree pass 22 pair | `_tree22_vs_ref-e07bb778.png` 1a716eb2cc | 56.6 | 56.6 | no |
+| bike (clean crop) | `bike_ours_panel.png` ca280ea6b6 | 70.8 | 70.8 | no |
+
+- The bike row uses the clean crop (panels 0..900 and 926..1800), bike_ref#8cd4a03d, and reads 70.8. The mid-gutter
+  split reads 72.4 and is the same render with a bad crop.
+- The panel grew 62 px so the hash line fits without overlapping the hints. That is a drawing change and does not move
+  the id.
