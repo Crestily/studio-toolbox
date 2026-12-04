@@ -41,3 +41,8 @@
 ## Decision: PIXEL_RULE stays opt-in tonight, default tomorrow
 - scripts/mesh_scene.py PIXEL_RULE=1 changes the sampling of every CLAY scene. Other agents are comparing renders across passes tonight; a silent sampling change would invalidate those comparisons. Flip it to the default when nothing is mid-comparison (tomorrow), and say so in the LOG of that day.
 - scripts/speck_detect.py: `interior()` now masks an 8 px margin as well as the 4 px erosion (EDGE_MARGIN). The trunk border artefact above is the reason.
+
+## Stair through render_parts, projected vs surface-area sampling (target 0.9 px, 560x720 ss=1, scripts: /tmp only)
+- scenes/stair_spiral.py build('coarse') mesh (3462 verts, 6920 tris) as one part, camera 3/4 at 1.1 extents. Surface area: 893k points, nn_mean 0.26, cv 0.47, region_std 0.044. Projected area: 394k points (-56%), nn_mean 0.39, cv 0.45, region_std 0.057.
+- Cost drops by more than half and the mean pitch moves toward the flat-plate value (0.64). Evenness is NOT clearly better here: region_std/nn_mean 0.17 vs 0.15, cv 0.47 vs 0.45. Only the sphere showed a large evenness gain (region_std 0.114 -> 0.037); the stair shows a cost gain only. Unmeasured by eye: no render looked at.
+- The stair and chair PASS renders (scripts/stair_pass.py, chair_report.py) use a face rasteriser (`rasterise_ids`, clay.render), not the splat path, so the projected-area change does not touch their pictures at all. The "before and after" on them is not defined.
