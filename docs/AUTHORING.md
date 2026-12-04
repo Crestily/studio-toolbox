@@ -253,5 +253,29 @@ region, an edge a sharp minimum. skin1.Bone forwards `shape`, `cap_depth`, `roll
 The old plain shape= distance had correct normals at the surface (median 0 deg error) and wrong distance off it (up to 23 mm, gradient 0.2
 at w/h = 5). Fillet radii, smooth-min blends and offsets work in metres off that distance. Measure the field away from the surface too
 (`scenes/shape_keys_test.py` tests 5, 7, 8: distance and |grad| within 3 cm, normal direction at 2 mm). A measure can be right where you look
-and wrong where you use it. The superellipse default has the same flaw at w/h = 5 (max 21 mm, |grad| 0.59 to 3.2) and is not fixed yet.
+and wrong where you use it. The superellipse default had the same flaw at w/h = 5 (max 21 mm, |grad| 0.59 to 3.2).
 Regression: `python3 scripts/regress_sweep.py check` (bit-exact on the horse network and eight sweep variants; `save` a baseline first).
+
+### Metric v2: the superellipse distance is exact, and old renders are not comparable
+`core41.SWEEP_METRIC_VERSION` (env `SWEEP_METRIC`, default 2) is printed in the header of every build that sweeps.
+- v1 (before this pass) measured the superellipse with a first-order estimate: up to 2.3 mm median, 17 mm max error at w/h = 5,
+  and |grad| between 0 and 4.2, so fillets, blends and offsets in metres were wrong off the surface.
+- v2 measures every section the same way, superellipse included: the exact distance to the section outline scaled by (w, h).
+  Measured against a brute-force reference (`scenes/metric_v2_test.py`): error 0.006-0.013 mm median, 0.17 mm max, |grad| 1.000
+  at w/h 1.2, 2.5, 5 and n 2, 2.6, 3.2, 5. Flat caps: max 0.5 mm within 3 mm of the end plane, |grad| 1.000.
+- RENDERS BEFORE V2 USED THE FLAWED DISTANCE AND RENDERS AFTER DO NOT. They are not comparable: a difference between them is
+  the metric, not the form. `SWEEP_METRIC=1` restores the old distance for a like-for-like comparison.
+- KNOWN LIMIT, unchanged by v2: the round cap is exact on the axis and at the seam, but where the dome meets the section rim
+  the distance is a blend, not a distance: up to 13 mm wrong within 3 mm of the cap surface with |grad| up to 3.5 at w/h = 4.
+  A cap that matters needs that corner fixed.
+
+## Every curve of u is a pure function of u
+`curve1d` smooths on a fixed grid of its own: 5-tap binomial (1 4 6 4 1)/16, taps 0.01 apart in u, odd reflection at the end knots
+so the ends are exact. The value at u therefore depends only on the knots and that width, never on the other u values in the same
+call. That is a contract, not an implementation detail.
+- Before this pass the smoothing ran over whatever sample array the caller handed in, so the same curve gave 0.17348 at u = 0.5
+  with 101 samples and 0.18268 with 9. Every section built with `curve1d` moved by about 0.5 mm when it was fixed.
+- `scenes/curve_pure_test.py` evaluates each curve at u alone, inside an array of 9, inside 101 and inside a shuffled array and
+  asserts the four are bit-identical. `OLD=1` runs the pre-fix code as an expected-fail control (it fails at all four u values).
+- Every new curve of u (a profile, a radius, a taper, a roll) gets the same test. Put the probe u INSIDE the sorted array: appended
+  at the end it passes on a broken curve, because the old code pinned the last element.

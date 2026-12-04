@@ -329,18 +329,32 @@ def circle_pts(center, radius, n=64, axis='y', a0=0.0, a1=360.0):
     raise ValueError(axis)
 
 
+CURVE_SMOOTH_WIDTH = 0.01    # u units between taps of the smoothing kernel: a property of the curve, never of the query
+
+
 def curve1d(knots, smooth=True):
-    """Piecewise value over u in 0..1 from (u, value) knots, smoothed. Feeds any section parameter."""
-    k = np.asarray(knots, float)
+    """Piecewise value over u in 0..1 from (u, value) knots, smoothed. Feeds any section parameter.
+    CONTRACT (not an implementation detail): the value at u depends only on u and the knots, NEVER on which other u values are asked for in the same call.
+    The smoothing is a fixed 5-tap binomial kernel (1 4 6 4 1)/16 with taps CURVE_SMOOTH_WIDTH apart in u, applied to the knot interpolant, with odd
+    reflection beyond the first and last knot so the end values are exactly the end knots. (The earlier version smoothed over whatever sample array it was
+    handed: u = 0.5 gave 0.17348 with 101 samples and 0.18268 with 9, so the same section changed with how the caller batched its query.)
+    Also scalar-safe: a scalar u returns a scalar."""
+    k = np.asarray(knots, float); k = k[np.argsort(k[:, 0])]; x0, x1 = k[0, 0], k[-1, 0]
     def fn(u):
         u = np.asarray(u, float)
-        v = np.interp(u, k[:, 0], k[:, 1])
-        if smooth:
-            for _ in range(2):
-                v = 0.25 * np.roll(v, 1) + 0.5 * v + 0.25 * np.roll(v, -1) if v.ndim and len(v) > 2 else v
-            v[0] = np.interp(u[0], k[:, 0], k[:, 1]); v[-1] = np.interp(u[-1], k[:, 0], k[:, 1])
-        return v
+        if not smooth: return np.interp(u, k[:, 0], k[:, 1])
+        d = CURVE_SMOOTH_WIDTH; out = 0.0
+        for j, w in ((-2, 1), (-1, 4), (0, 6), (1, 4), (2, 1)): out = out + w * _refl_interp(u + j * d, k, x0, x1)
+        return out / 16.0
     return fn
+
+
+def _refl_interp(x, k, x0, x1):
+    """Knot interpolant extended beyond the ends by odd reflection: g(x0 - t) = 2 f(x0) - f(x0 + t), likewise at x1 (clamped for t > the knot span)."""
+    x = np.asarray(x, float); lo = x < x0; hi = x > x1
+    xr = np.where(lo, 2 * x0 - x, np.where(hi, 2 * x1 - x, x)); xr = np.clip(xr, x0, x1)
+    v = np.interp(xr, k[:, 0], k[:, 1])
+    return np.where(lo, 2 * k[0, 1] - v, np.where(hi, 2 * k[-1, 1] - v, v))
 
 
 def mirror_mesh(mesh, axis=1):
@@ -450,6 +464,20 @@ def _poly_sdf(x, y, poly, chunk=60000):
     return out
 
 
+import os as _os
+SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path builds one outline per point (bounds peak memory, not results)
+SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 2))   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
+_announced = []
+def _announce():
+    if not _announced: _announced.append(1); print('[core41 sweep metric v%d: %s]' % (SWEEP_METRIC_VERSION, 'exact distance in metres' if SWEEP_METRIC_VERSION >= 2 else 'OLD first-order superellipse distance'))
+
+
+def _superellipse_outlines(n, m=128):
+    """(len(n), m, 2) unit superellipse outlines |x|^n + |y|^n = 1 for per-sample exponents n, parameterised by angle t."""
+    t = np.linspace(0, 2 * np.pi, m, endpoint=False); c, sn = np.cos(t), np.sin(t); e = (2.0 / np.maximum(np.asarray(n, float), 0.3))[:, None]
+    return np.stack([np.sign(c) * np.abs(c) ** e, np.sign(sn) * np.abs(sn) ** e], -1)
+
+
 def _poly_sdf_var(x, y, A, chunk=20000):
     """Like _poly_sdf, but every point has its own closed polygon A[i] (n, m, 2): the outline changes along the sweep."""
     out = np.empty(len(x)); b_ = np.roll(A, -1, axis=1); E = b_ - A; EL2 = np.maximum((E * E).sum(-1), 1e-18)
@@ -516,7 +544,8 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.
     DISTANCE WITH shape=: every shape path (plain outline, key list, callable) measures exact distance in metres to the outline scaled by (w, h). Before this change a
     plain outline used unit-space distance times min(w, h), wrong by up to 23 mm (|grad| 0.2) at w/h = 5: shape1_test now gives +0.0100 where it gave +0.0080.
-    The superellipse default (shape=None) still has |grad| != 1 when w != h; it is unchanged so old results do not move.
+    The superellipse default (shape=None) used the same flawed first-order distance until SWEEP_METRIC_VERSION 2 (set env SWEEP_METRIC=1 to get the old one back).
+    RENDERS BEFORE METRIC V2 USED THE FLAWED DISTANCE AND RENDERS AFTER DO NOT; THEY ARE NOT COMPARABLE.
     shape (CALLABLE): shape(u) with u an array of path positions in [0, 1] returns outlines (len(u), m, 2) in unit section space; the kernel interpolates nothing
     except linearly between adjacent path samples (ds apart), w, h, dx, dy still come from the section.
     shape (KEYS): a list of keys, each (u, outline) or (u, outline, w, h), u strictly increasing in [0, 1], all outlines (m,2) with the same
@@ -550,9 +579,12 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         if SHT.ndim != 3 or SHT.shape[0] != len(u) or SHT.shape[2] != 2: raise ValueError('shape(u) must return (len(u), m, 2), got %s for %d path samples' % (SHT.shape, len(u)))
     else:
         KEYS = _parse_shape_keys(shape)
+        _announce()
+        if shape is None and SWEEP_METRIC_VERSION >= 2:    # the superellipse default measured exactly: densely sampled outline per path sample, same distance code as shape=
+            SHT = _superellipse_outlines(n); KEYS = 'superellipse'
         if KEYS is None and shape is not None:   # a plain (m,2) outline = one key: same exact-metric distance as keys (the old unit-space * min(w,h) form had |grad| != 1 when w != h)
             o_ = np.asarray(shape, float); KEYS = (np.array([0.0]), o_[None], None, None)
-    if KEYS is not None and SHT is None:
+    if isinstance(KEYS, tuple) and SHT is None:
         SHT, kw_, kh_ = _interp_keys(KEYS, u)
         if kw_ is not None: w, h = kw_, kh_
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
@@ -608,17 +640,21 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         xb = b / wi; xc = c / hi
         if KEYS is not None:
             g_ = np.clip(s_ + R['i0'], 0, n_all - 1); j0 = np.floor(g_).astype(int); j1 = np.minimum(j0 + 1, n_all - 1); fr_ = (g_ - j0)[:, None, None]
-            # exact metric distance: scale each point's outline by its own (w, h) and measure in metres. (The plain shape= path keeps the older
-            # unit-space distance times min(w, h), whose gradient is not 1 when w != h; it is left alone so old results do not move.)
-            ds_ = _poly_sdf_var(pb, pc, (SHT[j0] * (1 - fr_) + SHT[j1] * fr_) * np.stack([wi, hi], 1)[:, None, :])
-        elif shape is not None:
-            ds_ = _poly_sdf(pb / wi, pc / hi, SH) * np.minimum(wi, hi)
-        else:
+            # exact metric distance: scale each point's outline by its own (w, h) and measure in metres. (Plain outlines, keys, callables and, from metric v2, the superellipse all use this.)
+            ds_ = np.empty(len(pb))
+            for s0 in range(0, len(pb), SWEEP_OUTLINE_CHUNK):   # per-chunk outlines: a (n, m, 2) array for the whole query set is hundreds of MB on a mesh grid
+                sl = slice(s0, s0 + SWEEP_OUTLINE_CHUNK)
+                A = (SHT[j0[sl]] * (1 - fr_[sl]) + SHT[j1[sl]] * fr_[sl]) * np.stack([wi[sl], hi[sl]], 1)[:, None, :]
+                ds_[sl] = _poly_sdf_var(pb[sl], pc[sl], A)
+        if shape is None:      # first-order superellipse terms: the whole distance in metric v1, and the cap's seam reference in v2
             qn = xb ** ni + xc ** ni
             q = np.maximum(qn, 1e-9) ** (1.0 / ni)
             gb = xb ** (ni - 1) / wi; gc = xc ** (ni - 1) / hi
             g = np.sqrt(gb ** 2 + gc ** 2) / np.maximum(q ** (ni - 1), 1e-9)
-            ds_ = (q - 1.0) / np.maximum(g, 1e-9)
+            ds1 = (q - 1.0) / np.maximum(g, 1e-9)
+            if KEYS is None: ds_ = ds1
+        elif KEYS is None:
+            ds_ = _poly_sdf(pb / wi, pc / hi, SH) * np.minimum(wi, hi)
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
         e = np.where(s_ <= 0.0, -a, np.where(s_ >= R['last'], a, -1e9)) if smooth_lookup else np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
         if cap == 'round':
@@ -629,6 +665,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 # form (|(xb, xc, t)| - 1) * min(w, h) had |grad| = min/w, not 1, when w != h, so every cap had a gradient jump.
                 tt = ec / ca; q3 = np.sqrt(q ** 2 + tt ** 2)
                 capd = (q3 - 1.0) / np.maximum(np.sqrt(q ** 2 * g ** 2 + (tt / ca) ** 2) / np.maximum(q3, 1e-9), 1e-9)
+                if KEYS is not None:   # v2: the cap's increment on top of the EXACT section distance, equal to it at e = 0 (no seam).
+                    # ds1 is the first-order section distance and blows up (to -1e9) where its gradient vanishes: on the section's axis.
+                    # Floor it at the same -min(w, h) the exact distance is floored at, so the correction stays bounded there.
+                    capd = capd + (ds_ - np.maximum(ds1, -np.minimum(wi, hi)))
                 capd = np.maximum(capd, -np.minimum(wi, hi))
             else:
                 capd = (np.sqrt(xb ** 2 + xc ** 2 + (ec / ca) ** 2) - 1.0) * rr
