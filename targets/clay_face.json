@@ -32,7 +32,10 @@
    ],
    "axis": "x",
    "amount": 0.002,
-   "note": "pull: the nose tip out"
+   "note": "pull: the nose tip out",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "cut",
@@ -47,7 +50,10 @@
    ],
    "axis": "x",
    "amount": 0.0025,
-   "note": "push: the wing in, clear of the eye"
+   "note": "push: the wing in, clear of the eye",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "cut",
@@ -62,7 +68,10 @@
    ],
    "axis": "x",
    "amount": 0.0015,
-   "note": "crease: the wing line"
+   "note": "crease: the wing line",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "add",
@@ -77,7 +86,10 @@
    ],
    "axis": "x",
    "amount": 0.004,
-   "note": "brow ridge"
+   "note": "brow ridge",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "curve",
@@ -111,7 +123,10 @@
    ],
    "width": 0.0095,
    "amount": 0.0065,
-   "note": "lower lip: a full roll"
+   "note": "lower lip: a full roll",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "curve",
@@ -145,7 +160,10 @@
    ],
    "width": 0.0075,
    "amount": 0.005,
-   "note": "upper lip: ridge with a cupid's bow dip at the centre"
+   "note": "upper lip: ridge with a cupid's bow dip at the centre",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "curve",
@@ -177,9 +195,12 @@
      0.0496
     ]
    ],
-   "width": 0.0045,
-   "amount": 0.0065,
-   "note": "the mouth line: a real crease in the form"
+   "width": 0.0046,
+   "amount": 0.008,
+   "note": "the mouth line: a real crease in the form",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "curve",
@@ -198,7 +219,10 @@
    ],
    "width": 0.0035,
    "amount": 0.0022,
-   "note": "philtrum"
+   "note": "philtrum",
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "kind": "cut",
@@ -214,7 +238,10 @@
    "axis": "x",
    "amount": 0.0,
    "mirror": true,
-   "note": "mouth corners recessed"
+   "note": "mouth corners recessed",
+   "snap": {
+    "off": 0.0
+   }
   }
  ]
 }

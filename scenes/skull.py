@@ -68,13 +68,11 @@ COLOR_RULES = [
      'rings': [(0.30, (0.12, 0.10, 0.12)), (0.78, (0.36, 0.30, 0.28)), (3.2, (0.97, 0.96, 0.95))]},
     {'object': 'form', 'kind': 'curves', 'polylines': [BROW_L, BROW_R], 'width': 0.0072,
      'color': (0.21, 0.15, 0.16), 'proj_dir': (-1, 0, 0)},
-    {'object': 'form', 'kind': 'curves', 'polylines': [MOUTH], 'width': 0.0042,
-     'color': (0.33, 0.18, 0.17), 'proj_dir': (-1, 0, 0)},
 ]
 # toon: warm shadow bands on skin instead of the default cool ones, so the face does not go mauve
 TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06),
-           'band_edges': (0.25,), 'smooth': 10.0, 'line_smooth': 1.4, 'outline': (2.5, 1.4),
-           'normal_jump': 0.40}
+           'band_edges': (0.25,), 'smooth': 10.0, 'line_smooth': 0.9, 'outline': (2.5, 1.4),
+           'normal_jump': 0.30}
 HZ = 0.135
 VIEWS = dict(N.VIEWS)
 VIEWS['front'] = dict(pos=(-1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)
