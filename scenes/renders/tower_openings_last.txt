@@ -1,35 +1,24 @@
-PLUMB, cell 0.80 m / 12 bands
-  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 22.24 deg, closest pair 1.89 m, cut+hollow 1.4 s, faces 14470, volume 585.28 m3 of solid 4467.85, closed True manifold True components 1
-   rows at z 1.58, 3.98, 6.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  drum 1: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 22.88 deg, closest pair 2.14 m, cut+hollow 1.2 s, faces 13496, volume 418.85 m3 of solid 3011.82, closed True manifold True components 1
-   rows at z 9.58, 11.98, 14.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 24.62 deg, closest pair 1.97 m, cut+hollow 1.1 s, faces 12094, volume 276.68 m3 of solid 1841.29, closed True manifold True components 1
-   rows at z 17.58, 19.98, 22.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  drum 3: 12 near + 12 far (3 rows x 4 columns), plumb-vs-normal worst 18.30 deg, closest pair 2.06 m, cut+hollow 0.6 s, faces 7988, volume 167.42 m3 of solid 957.83, closed True manifold True components 1
-   rows at z 25.58, 27.98, 30.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  total: 132 openings, 4.5 s, merged 48048 faces 1448.23 m3 closed True manifold True, 4 separate drums
-  saved scenes/renders/tower_openings_p2_f89adf72.png
-  saved scenes/renders/tower_openings_p2_622c34d3_clay.png
-PLUMB, cell 0.60 m / 16 bands
-  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 23.31 deg, closest pair 1.96 m, cut+hollow 1.8 s, faces 20644, volume 585.62 m3 of solid 4471.18, closed True manifold True components 1
-   rows at z 1.58, 3.98, 6.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  drum 1: 21 near + 21 far (3 rows x 7 columns), plumb-vs-normal worst 23.68 deg, closest pair 1.90 m, cut+hollow 1.9 s, faces 20434, volume 414.78 m3 of solid 3014.17, closed True manifold True components 1
-   rows at z 9.58, 11.98, 14.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 20.34 deg, closest pair 1.97 m, cut+hollow 1.4 s, faces 16380, volume 276.65 m3 of solid 1843.43, closed True manifold True components 1
-   rows at z 17.58, 19.98, 22.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  drum 3: 15 near + 15 far (3 rows x 5 columns), plumb-vs-normal worst 14.16 deg, closest pair 1.81 m, cut+hollow 1.0 s, faces 13066, volume 163.29 m3 of solid 959.02, closed True manifold True components 1
-   rows at z 25.58, 27.98, 30.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
-  total: 144 openings, 6.5 s, merged 70524 faces 1440.33 m3 closed True manifold True, 4 separate drums
-  saved scenes/renders/tower_openings_p2_c301960b.png
-  saved scenes/renders/tower_openings_p2_07b538fe_clay.png
+PLUMB, cell 0.50 m / 20 bands
+  drum 0: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 20.19 deg, closest pair 2.00 m, cut+hollow 2.1 s, faces 22458, volume 593.40 m3 of solid 4472.49, closed True manifold True components 1
+   rows at z 1.58, 3.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
+  drum 1: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 23.56 deg, closest pair 2.13 m, cut+hollow 1.7 s, faces 19648, volume 426.46 m3 of solid 3015.28, closed True manifold True components 1
+   rows at z 9.58, 11.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
+  drum 2: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 24.34 deg, closest pair 1.97 m, cut+hollow 1.4 s, faces 16832, volume 284.45 m3 of solid 1844.20, closed True manifold True components 1
+   rows at z 17.58, 19.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
+  drum 3: 8 near + 8 far (2 rows x 4 columns), plumb-vs-normal worst 17.84 deg, closest pair 2.23 m, cut+hollow 0.8 s, faces 11686, volume 172.64 m3 of solid 959.63, closed True manifold True components 1
+   rows at z 25.58, 27.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
+  total: 88 openings, 6.5 s, merged 70624 faces 1476.95 m3 closed True manifold True, 4 separate drums
+  saved scenes/renders/tower_openings_p2_9480c47f.png
+  saved scenes/renders/tower_openings_p2_a6119b24_clay.png
+CELL-SIZE CONTROL skipped: one build in this run
 CELL-SIZE CONTROL
-  drum 0: volume 585.28 vs 585.62 m3 (0.06% apart), faces 14470 vs 20644, closed True/True, manifold True/True, openings 36 vs 36, columns 6 vs 6
-  drum 1: volume 418.85 vs 414.78 m3 (0.97% apart), faces 13496 vs 20434, closed True/True, manifold True/True, openings 36 vs 42, columns 6 vs 7
-  drum 2: volume 276.68 vs 276.65 m3 (0.01% apart), faces 12094 vs 16380, closed True/True, manifold True/True, openings 36 vs 36, columns 6 vs 6
-  drum 3: volume 167.42 vs 163.29 m3 (2.47% apart), faces 7988 vs 13066, closed True/True, manifold True/True, openings 24 vs 30, columns 4 vs 5
-  merged volume 1448.23 vs 1440.33 m3
+  drum 0: volume 593.40 vs 593.40 m3 (0.00% apart), faces 22458 vs 22458, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
+  drum 1: volume 426.46 vs 426.46 m3 (0.00% apart), faces 19648 vs 19648, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
+  drum 2: volume 284.45 vs 284.45 m3 (0.00% apart), faces 16832 vs 16832, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
+  drum 3: volume 172.64 vs 172.64 m3 (0.00% apart), faces 11686 vs 11686, closed True/True, manifold True/True, openings 16 vs 16, columns 4 vs 4
+  merged volume 1476.95 vs 1476.95 m3
   a finer cell than 0.60 m is NOT RUN HERE: bool1 subtract peaks at 1572 MB on a 6048-face operand and above 1770 MB at 0.50 m,
   and this box has 1770 MB, so the 0.50 m build is killed (exit 137). The peak is set by operand A, not by the cutter count:
   2784 faces peak 394 MB with 1 cutter and 394 MB with 36; 4992 faces peak 1073 MB either way; 6048 faces peak 1572 MB.
-  coverage, coarse: BUILDABLE face: the band covers 68.2% of the longest flat run on its row (11.51 m of 17.01 m, so 6 of the 8.9 columns that fit there). PERIMETER: 13.0% (11.51 m of 88.50 m around the section, so 6 of 46.1 columns) - that denominator includes the curved corners, which cannot take an element, so read it as how much of the section this call covers, not as a defect. Flatness is the normal turning no faster than 15.0 deg/m over a 1.0 m arc window; the row reads 5.3 deg/m at the median and 21.0 deg/m at the 90th percentile, so the flat face sits near the faceting noise and the corners are the rest. Only 3.2% of the row lies within 5 deg of any single normal, which is the twist talking, not the flat face. face_extent=17.01 fills the flat run at your column step; side_cos 0.90 sets how much of it is reached.
-  coverage, fine:   BUILDABLE face: the band covers 70.9% of the longest flat run on its row (11.94 m of 16.86 m, so 6 of the 8.5 columns that fit there). PERIMETER: 13.5% (11.94 m of 88.52 m around the section, so 6 of 44.5 columns) - that denominator includes the curved corners, which cannot take an element, so read it as how much of the section this call covers, not as a defect. Flatness is the normal turning no faster than 15.0 deg/m over a 1.0 m arc window; the row reads 4.2 deg/m at the median and 18.5 deg/m at the 90th percentile, so the flat face sits near the faceting noise and the corners are the rest. Only 3.7% of the row lies within 5 deg of any single normal, which is the twist talking, not the flat face. face_extent=16.86 fills the flat run at your column step; side_cos 0.90 sets how much of it is reached.
+  coverage, coarse: BUILDABLE face: the band covers 73.7% of the longest flat run on its row (12.09 m of 16.40 m, so 6 of the 8.1 columns that fit there). PERIMETER: 13.5% (12.09 m of 89.20 m around the section, so 6 of 44.3 columns) - that denominator includes the curved corners, which cannot take an element, so read it as how much of the section this call covers, not as a defect. Flatness is the normal turning no faster than 15.0 deg/m over a 1.0 m arc window; the row reads 6.6 deg/m at the median and 19.5 deg/m at the 90th percentile, so the flat face sits near the faceting noise and the corners are the rest. Only 3.3% of the row lies within 5 deg of any single normal, which is the twist talking, not the flat face. face_extent=16.40 fills the flat run at your column step; side_cos 0.90 sets how much of it is reached.
+  coverage, fine:   BUILDABLE face: the band covers 73.7% of the longest flat run on its row (12.09 m of 16.40 m, so 6 of the 8.1 columns that fit there). PERIMETER: 13.5% (12.09 m of 89.20 m around the section, so 6 of 44.3 columns) - that denominator includes the curved corners, which cannot take an element, so read it as how much of the section this call covers, not as a defect. Flatness is the normal turning no faster than 15.0 deg/m over a 1.0 m arc window; the row reads 6.6 deg/m at the median and 19.5 deg/m at the 90th percentile, so the flat face sits near the faceting noise and the corners are the rest. Only 3.3% of the row lies within 5 deg of any single normal, which is the twist talking, not the flat face. face_extent=16.40 fills the flat run at your column step; side_cos 0.90 sets how much of it is reached.

@@ -13,6 +13,8 @@ from PIL import Image
 W0, CR, DRUM_H, ND = 12.3, 0.18, 8.0, 4
 SETBACK, TAPER, TWIST, WALL = 2.20, 0.05, 36.0, 0.35
 OPEN, SPACING, SIDE_COS, U0 = (1.1, 1.8, 1.0), (2.4, 2.0), 0.9, 0.66
+ROWS = 2                                   # two rows: three at 2.40 m leaves 0.72 m (0.30 cells) of parapet, and three at 1.56 m would overlap
+U_SPAN = U0 * SPACING[0] + (ROWS - 1) * SPACING[0] + 0.02   # the height field is absolute, so each drum's range starts at its own base
 
 out = []
 def line(s):
@@ -97,7 +99,7 @@ def build(plan_step, nv, axis):
     for k in range(ND):
         Vo, Fo = prism(drum_plan(k), k * DRUM_H, (k + 1) * DRUM_H, nv, k)
         solid = B.merge((Vo, Fo)); v_solid = B.volume(solid)
-        kw = dict(side_cos=SIDE_COS, n_cols='auto', u_start=U0, axis=axis, min_gap=min(OPEN[0], OPEN[1]))
+        kw = dict(side_cos=SIDE_COS, n_cols='auto', u_start=U0, axis=axis, min_gap=min(OPEN[0], OPEN[1]), u_range=(k * DRUM_H, k * DRUM_H + U_SPAN))
         gf = S.face_array(Vo, Fo, side=side_dir(k), spacing=SPACING, **kw)
         gb = S.face_array(Vo, Fo, side=side_dir(k, 180.0), spacing=SPACING, **kw)
         mats = np.concatenate([gf.mats, gb.mats])
@@ -121,9 +123,9 @@ def build(plan_step, nv, axis):
                  rows[-1]['vol'], v_solid, ck['closed'], ck['manifold'], nc))
         lv = rows[-1]['levels']; top = (k + 1) * DRUM_H; half_o = OPEN[1] / 2.0
         clear = [top - (z + half_o) for z in lv]
-        line('   rows at z %s = %.3f / %.3f / %.3f of the drum height; top opening edge %.2f m below the overhang above = %.2f row cells%s' % (
-            ', '.join('%.2f' % z for z in lv), *[(z - k * DRUM_H) / DRUM_H for z in lv], clear[-1], clear[-1] / SPACING[0],
-            '  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched' if clear[-1] < SPACING[0] else ''))
+        line('   rows at z %s = %s of the drum height; top opening edge %.2f m below the overhang above = %.2f row cells%s' % (
+            ', '.join('%.2f' % z for z in lv), ' / '.join('%.3f' % ((z - k * DRUM_H) / DRUM_H) for z in lv), clear[-1], clear[-1] / SPACING[0],
+            '  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched' if clear[-1] < SPACING[0] else '  (parapet clears one cell)'))
         n_open += len(mats); meshes.append(shell)
     body = meshes[0]
     for m in meshes[1:]:
@@ -145,7 +147,9 @@ for tag, step, nv in (('cell 0.80 m / 12 bands', 0.80, 12), ('cell 0.60 m / 16 b
         fn = 'scenes/renders/tower_openings_p2_%s%s.png' % (h, t2); Image.fromarray(im).save(fn); line('  saved ' + fn)
 
 # ---- the cell-size control: the same build at two mesh densities must agree on what it is
-a, b = list(results.values())
+if len(results) < 2:
+    line('CELL-SIZE CONTROL skipped: one build in this run')
+    a = b = list(results.values())[0]
 line('CELL-SIZE CONTROL')
 for i in range(ND):
     ra, rb = a[1][i], b[1][i]

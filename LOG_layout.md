@@ -388,3 +388,26 @@ row step of 1.56 m or less (first row 1.58, top row 1.58+2s, clearance 8.00 - (1
 2.40 m step, two rows clear by 3.12 m (1.3 cells) and the third cannot. So it is a design choice - two rows at 2.40 m, or three at
 1.56 m - not a bug in the array.
 The scene now prints this per drum, with the fraction of drum height and the clearance in metres and cells, so it cannot go unnoticed.
+
+## TWO ROWS AT 2.40 m (parent's decision), AND THE OVERLAP ARITHMETIC THAT RULES OUT 1.56 m
+Change made: ROWS = 2 in scenes/tower_openings.py, rows at z 1.58 and 3.98 = 0.198 and 0.498 of each drum's height, top opening edge
+3.12 m below the overhang above = 1.30 row cells. The notch is gone from all four drums.
+WHY NOT THREE ROWS AT 1.56 m, recorded so nobody re-derives it: a 1.80 m opening on a 1.56 m row step overlaps the row above by 0.24 m,
+so three "rows" at that step are one tall opening with a waist. The step must exceed the opening plus a pier, so 2.40 m is already the
+tightest step that gives separate rows. The real constraint is that a one-cell parapet (2.40 m) is too much to ask of an 8.00 m drum
+carrying three rows; 0.72 m is what the geometry can spare, and that is 0.30 of a cell. Two rows at 2.40 m is the only version that
+keeps the module: everything else on the tower (floor bands, terrace plates) lands on the 2.40 m grid, and a 1.56 m row step would be the
+only thing off it.
+ONE CAUSE, TWO SYMPTOMS: the shelf-shadow reading and the notched rim were both the row phase, not the setback. Two rows at 0.198 and
+0.498 sit mid-drum, so both go away with the same change.
+RESULT: 96 windows at cell 0.80 m (24 per drum, 2 rows x 6 columns on drums 0-2, 2 x 5 on drum 3), 88 at cell 0.50 m. Every drum closed
+True manifold True one component. Merged 56264 faces 1471.64 m3 at 0.80 m, 70624 faces 1476.95 m3 at 0.50 m. Cell-size control still
+holds: volumes 0.05 / 0.66 / 0.04 / 1.63 per cent apart, closed and manifold at both densities.
+
+## THE SHEET: FOUR VIEWS, VERDICT BLOCK, AND A SCALE BAR THAT MEASURES BACK (scripts/tower_sheet.py)
+`scripts/tower_sheet.py [step] [bands]` builds the tower by running the scene, renders az 0 / 45 / 90 / 180 at el 4-10 deg, and writes one
+sheet with the verdict block and a scale bar. The bar is derived from the SAME camera transform surf_view.render uses (reproduced exactly:
+camera at az/el, fpx = 0.5*H/tan(fov/2), ss=2) and then MEASURED BACK before the file is written: 5.00 m draws 46.0 px and 24.60 m draws
+226.3 px through that transform at the model's centre depth, ratio 0.203252 against 5.00/24.60 = 0.203252, check PASS. If those disagree
+the sheet does not ship. The verdict block prints H 32.00 m, W 29.30 m, D 29.30 m, the row placement per drum with its parapet in metres
+and cells, the window count split near/far, and the merged face count and volume.
