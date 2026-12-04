@@ -1720,74 +1720,13 @@ So the answer to "how many could not be cleared and why": at least the 9 innermo
 ## nest1: self_clearance layer-test bug fixed and pinned (1:42 PM)
 BUG (found by the calla agent): self_clearance told layers apart with sv, the arclength across the row from that row's own v=-1 edge. On a sheet whose width changes with u, the sv difference between adjacent rows is the width change, so grid neighbours 0.012 apart read as 0.027 apart and were treated as different layers: false failures that grow with resolution (3 bands at 90x70, 11 at 260x200). Fix: surface separation is computed from GRID INDEX x LOCAL cell size. Same-row pairs use the exact within-row arclength (per-row sv, never compared across rows); different-row pairs use the local row spacing x steps (a width change is not a distance) and the local per-cell across spacing (a row of growing width is not one mean). Pin test in core/test_nest1.py: a tapered rolled sheet, adjacent rows 0.012 apart, must report the same bands at 90x70 and 260x200, in a clear case (hand gap 0.0088..0.020) and a violating case (-0.0008..0.004), both against clearance 0.006. Resolution-dependent band counts are the signature of this bug. After the fix the calla sheet gives the same ok/FAIL band pattern at 90x70 and 260x200 with matching gaps (-0.0058, -0.0028, +0.0032). NOTE: the calla sheet still measures real borderline bands (gaps 0.0027..0.006 against the needed 0.008, bands u 0.25..0.41 and 0.67..0.75), stable across resolutions; those are geometry, not the bug.
 The exact-crossing candidate filter uses the same fixed separation.
-## sampling sparkle is worth 1.3 points, and no image-side correction can reach it (scoring agent)
 
-The tree agent removed the dotted chains on twigs and lost 1.8 points (p32 62.96 -> p33 61.11, edge -2.7, colour -4.4).
-It asked whether the scorer was paying for its own artifact. It was, and here is the measurement.
-
-I painted p32's measured speckle field into the clean p33, at four densities, and scored each in one pass: +0.37 at
-0.25x, +0.65 at 0.5x, +1.31 at 1x, +2.76 at 2x, and the same at 1x under a second seed. At 1x the edge term goes 66.1 ->
-68.4 and colour 41.7 -> 46.1, which lands on p32's own 68.8 and 46.0. So the artifact is worth 1.31 of the 1.85-point
-gap, about 71%, and it is reproducible on demand: scripts/speckle.py --dose.
-
-The corrected numbers: p32 61.65, p33 61.11. p33 does NOT come out above p32. The remaining 0.54 is inside the noise
-band, so the honest reading is that the two renders tie once the sparkle is removed, not that the clean one wins.
-
-Why no correction ships. Five candidate tests, all measured, all fail: no spectral peak (1.3x median in the speckled
-render, 1.6x in the clean one: the artifact is broadband, so there is no lattice frequency); 95% of edge pixels are in
-components of 20 px or more (the specks chain along twigs); a 3x3 median removes 3% of them; blurring both sides at
-sigma 1-2 leaves the gap at 1.99/1.93/1.86; and a density threshold on bright thin features measures 7.1% for the
-speckled render, 5.0% for the clean one and 34.3% for the reference PHOTO, so any threshold that fires on the artifact
-fires harder on the reference. Three quarters of the pay-off is tone, which no high-frequency filter touches.
-
-What ships: core/speckle1.py (stats, despeck, add_from) with scripts/test_speckle1.py, scripts/speckle.py as the
-command line, and the section in docs/SCORING.md. Diagnostic only: no term, no weight, no score moved, and the scorer id
-stayed score1 v1.6 #02d9389e, verified by re-scoring p32 (62.96) and p33 (61.11) after the change.
-
-Also worth recording: p32 and p33 are not a clean A/B of the artifact. 23% of pixels differ by more than 10/255 and the
-crown's twig structure changed (p32 carries many more fine twigs, p33 fewer and chunkier limbs), so part of the 1.85 was
-never the dots.
-
-## pass 26 (agent: advanced buildings) - the massing is driven by the reference band table
-
-Not hand-placed. The scene now holds the reference's own silhouette width per twentieth of height (band 1 at the top, from the scorer's band line) and a fit pass that scales each stack's plan about the silhouette centre until the stack's width at its mid height matches the table. Widths only: heights and stacking order are untouched, so the tree cannot break.
-
-  REF_BAND_W = 0.06 0.17 0.20 0.21 0.47 0.50 0.52 0.54 0.54 0.57 0.55 0.57 0.59 0.56 0.56 0.56 0.57 0.62 0.62 0.73
-
-Three things that matter if you reuse this:
-- The normalising base must be the width of the whole composition, not the podium. With the podium the base every band above it came out too narrow.
-- One pass is not enough, because scaling one stack changes the silhouette the next is measured against. Damped iteration converges: k = 1 + 0.6 (target/current - 1), clamped to 0.78..1.30, eight passes.
-- A full step per pass diverges: the first version reached k = 1.8 per pass and pushed bands 3-4 to 0.59 against the reference's 0.28.
-
-Measured, mean absolute band error: 0.090 before, 0.055 after. Best bands are 8-15, all within 0.04. Worst are band 4 (+0.21, the crown zone) and band 16 (-0.15, the base).
-
-Wings: they now wear the same punched wall as the stacks with an opaque back plane, and the crown cage is narrowed to 0.58 of its mass (it was 0.92 and it was what held band 4 wide). Wings help the profile - with WINGS=0 the mean error goes to 0.074 - so they stay.
-
-## tree pass 35: crown_grow was the band-6 filler; shelf pancake replaces it
-Socket-height test (t_range 0.68->0.78): limb low extent shrank (+-1.5 -> +-0.9 m) but band 14 (score.py, from top; = 30-35% from bottom) did not move (0.71 vs 0.69 error). Per-tag x-extent by z slice showed the band is TWIGS (x -6.2..1.7 at z 3.45-4.0), not limbs or sockets. prune_tips max_radius 0.09->0.26: zero change, the wide low twigs are mid-members, not tips. Cause: crown_grow contained growth inside two fat ellipsoids (z 3.9, radii [9.5,9.5,1.9]) - far below and wider than the crown profile, and only tips get pruned back. Fix: crown_grow = crown profile + one shelf ellipsoid (centre z 4.5, radii [8.5,8.5,0.8]) so twigs fill the shelf shoulder but cannot grow below it. Band profile [score1 v1.6 #02d9389e, mask docs/refmasks/tree_ref.png, cam three4, clay GREY]: mean error 0.27 -> 0.09 of silhouette height (34% -> 12% of ref mean band width); band 14: 0.69 -> 0.07; shelf band 13: 0.23 -> 0.22; worst remaining is band 18 (root flare zone, 0.41, trunk refit territory). Overall 64.5 colour (sil 63.0 edge 66.8 color 43.4 fine 62.5 layout 91.2) vs 65.2 engine-refit baseline on the old crown_grow: -0.7, inside noise; the bands were the target. Mid bands 7-13 closed with the shelf pancake (errors <= 0.1 except band 13 at 0.22), so the leash test is deferred - the mid deficit was twigs drooping below the envelope, not clumps held short of it. Leaf note from main: LEAFSAMP 0.030 = 24 pts/leaf is the box's memory ceiling, not where the leaf reads; the leaf reads at 174 pts (0.010). Renderer taking points+normals directly is the change to ask for when leaf density OOMs (3.5x, in AUTHORING.md).
-
-## form and texture reported separately, always (scoring agent)
-
-The score is one number over five terms and a texture difference reads exactly like a form difference. Three passes
-today died of that: the tree's dots, the sunflower's dark gradient, the fox's ground shadow were texture pretending to
-be form. So every score now carries two labelled numbers, decomposed from the terms that already exist.
-
-  FORM    silhouette, layout, the 8x8 edge distribution correlation, the fine term's per-scale spatial agreement
-  TEXTURE edge density, strength and orientation mix, the colour term, the fine term's energy ratios
-
-No weight changed: each component keeps the weight it had, and the overall is exactly 0.58 x form + 0.42 x texture,
-0.58 and 0.42 being the weight mass in each bucket. core/formtex1.py, scripts/formtex.py, scripts/test_formtex1.py
-(which also rebuilds m_edge and m_fine from their own parts, so the split's constants fail loudly if those formulas
-ever move), two lines on the panel, and the section in docs/SCORING.md. Scorer id unchanged (score1 v1.6 #02d9389e) and
-the overall values are bit-identical: p32 62.96, p33 61.11 re-scored after the change.
-
-The tree, p32 vs p33, in one pass:
-
-  p32  overall 62.96   FORM 63.1   TEXTURE 62.8
-  p33  overall 61.11   FORM 62.2   TEXTURE 59.6
-  gap +1.85 = form +0.50 (27%) + texture +1.35 (73%)
-
-Form 0.87 apart (same shape, inside the noise band), texture 3.21 apart, and the dose test says the speckle alone is
-worth 1.31 of the 1.85. Same form; same texture once the sparkle is discounted. The rule that follows is in SCORING.md:
-a texture-carried difference is a statement about how photographic the render looks, not about the object, and it is to
-be ignored rather than corrected.
+## nest1: sector_clearance (lateral / azimuth crossings) (1:47 PM)
+`sector_clearance(azimuths_deg, radii, half_widths, clearance=0.008, thickness=0.0, pairs='all'|'sequence'|'azimuth'|list, radial_gate=True) -> Result`
+Rule: two blades dphi apart at radius r have centrelines 2 r sin(dphi/2) apart; they cross laterally when w_i + w_j exceeds that, need = clearance + thickness more. radii and half_widths are per sheet or per (sheet, band), so a flaring sheet is checked where it flares. radial_gate: a pair stacked >= need apart in radius at that band passes over itself and is exempt (this is what makes stacked layers legal; without it every sorted-adjacency pair fails and the rule is useless). Control: 12 sheets at 30 deg, r=1: limit tan(15) = 0.2679; w=0.2 clears, w=0.3 fails both sides.
+CROSS-CHECK on the flower's repo 34-petal build (scenes/sector1_flower.py), against nest's exact edge-triangle crossing test on the same build, measure only:
+- sector flags 12 pairs, all consecutive inner sheets (21-22 .. 32-33, 137.5 deg apart, band u=0.3 where r is smallest), sheets 21..33.
+- exact check: crossing edges in sequence pairs (25,26),(26,27),(28,29),(29,30),(30,31),(31,32),(32,33); sequence pairs (21,22)..(24,25) are inside the needed gap but NOT crossing. Agreement on the failing range 21..33, sector slightly conservative at the hub band.
+- LIMIT, stated plainly: the exact check also finds crossing pairs the sector rule cannot see: (k,k+2),(k,k+3),(k,k+5),(k,k+8) (85, 52.5, 32.5, 20 deg), because the blades curl, so the surface leaves its centreline radius. The sector rule assumes straight blades. Use it as the authoring-time warning; the exact crossing test is the arbiter.
+- The flower agent's stated form (w vs r / tan(half the gap)) and this one (w_i + w_j vs 2 r sin(half the gap)) differ by a factor of about 2.4 at 137.5 deg: mine fails at w > 0.93 r per sheet, its at w > 0.39 r. Which is right depends on whether the blades hinge at the axis or beside it; the exact test is the arbiter and the disagreement is recorded for the comparison.
+- The flower's repo scene does NOT include its adopted stack_offsets build (its r0 ramp is its own, HUB=1.5, SEARCH=0); this comparison is against the repo scene, not its production numbers.

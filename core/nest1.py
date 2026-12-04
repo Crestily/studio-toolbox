@@ -62,7 +62,8 @@ def _crossings(Pa, shape_a, Pb, shape_b, Ua, u_free, tol=1e-12):
     return cnt
 
 
-def nest(n, make, M, shape=None, pose=None, order=None, clearance=0.008, side=-1, u_free=0.3, reach=None, candidates=900, verbose=False, seed_shape=None):
+def nest(n, make, M, shape=None, pose=None, order=None, clearance=0.008, side=-1, u_free=0.3, reach=None, candidates=900, verbose=False, seed_shape=None, solve=True):
+    """solve=False: measure only (no sheet changes) - the search is skipped and the independent final check reports the arrangement as given."""
     order = list(range(n)) if order is None else list(order); rank = {s: r for r, s in enumerate(order)}
     shape = {} if shape is None else shape; pose = dict(tilt=dict(max_deg=10.0, weight=1.0), slide=dict(max=0.05, weight=1.0)) if pose is None else pose
     names = [('shape', k) for k in shape] + [('pose', k) for k in pose]
@@ -98,7 +99,9 @@ def nest(n, make, M, shape=None, pose=None, order=None, clearance=0.008, side=-1
         nb = near(i); pair_checks += len(nb)
         if not nb: refresh(i); continue
         fine = evaluator(i, nb, True); coarse = evaluator(i, nb, False); v0 = fine(cur[i]); before[i] = v0
-        if v0 > 0:
+        if v0 > 0 and not solve:
+            overlapped += 1
+        if v0 > 0 and solve:
             overlapped += 1
             dims = len(names); x0 = np.zeros(dims); lim = []
             for kind, k in names:
@@ -274,3 +277,47 @@ def stack_offsets(tilts_deg, lengths, thickness_fn, clearance=0.008, u_free=0.3)
                 message='radial offset per layer (tilt order, inner to outer): %.4f..%.4f, total receptacle span %.3f over %d layers; pairs needing no offset (tilt alone already clears from u %.2f): %d of %d. With these radii the stack clears from u %.2f at every layer; tilt alone cleared %d of %d pairs there' % (
                     float(dr.min()), worst, float(radii[-1]), len(radii), u_free, int((dr == 0).sum()), len(dr), u_free, int((dr == 0).sum()), len(dr)))]
     return Result(True, rep, radii=radii, per_layer=dr)
+
+
+def sector_clearance(azimuths_deg, radii, half_widths, clearance=0.008, thickness=0.0, pairs='azimuth', radial_gate=True):
+    """Lateral (azimuth) clearance of sheets arranged around an axis: petals, scales, blades, fins, cladding fins on a drum.
+    Sheets i and j adjacent in AZIMUTH (circular order, both sides) cross laterally when a sheet's half-width exceeds what the gap
+    between their azimuths leaves: at radius r, a flat upright sheet of half-width w fits beside a gap of angle dphi only while
+    w <= r * tan(dphi / 2); the angular form of the same rule is w <= r * dphi / 2 (they agree for narrow gaps; BOTH are reported).
+    azimuths_deg (n,), radii (n,) or (n, bands), half_widths (n,) or (n, bands): radius and half-width per sheet, optionally per band
+    (columns = bands along the sheet, e.g. distance from the hinge, so a flaring sheet is checked where it flares).
+    Returns Result with .table: per failing (sheet, band, side): the neighbour, the gap angle, the half-width limit and the actual half-width.
+    Lateral clearance reported = r * tan(dphi/2) - w (negative = crossing by that much). A sheet needs clearance on BOTH sides."""
+    az = np.asarray(azimuths_deg, float); n = len(az)
+    r = np.asarray(radii, float); w = np.asarray(half_widths, float)
+    if r.ndim == 1: r = np.repeat(r[:, None], w.shape[1] if w.ndim > 1 else 1, 1)
+    if w.ndim == 1: w = np.repeat(w[:, None], r.shape[1] if r.ndim > 1 else 1, 1)
+    bands = r.shape[1]; need = clearance + thickness
+    if isinstance(pairs, str) and pairs == 'all': pair_list = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    elif isinstance(pairs, str) and pairs == 'sequence': pair_list = [(i, i + 1) for i in range(n - 1)]
+    elif isinstance(pairs, str) and pairs == 'azimuth':
+        o = np.argsort(az); pair_list = [(o[k], o[(k + 1) % n]) for k in range(n)]
+    else: pair_list = [tuple(x) for x in pairs]
+    def agap(i, j):
+        g = abs(az[i] - az[j]) % 360.0; return min(g, 360.0 - g)
+    table = []; worst = np.inf
+    for i, j in pair_list:
+        g = agap(i, j); half = np.radians(g) / 2
+        for b in range(bands):
+            if radial_gate and abs(r[i, b] - r[j, b]) >= need: continue              # stacked apart in radius: they pass over each other, no lateral conflict
+            rb = 0.5 * (r[i, b] + r[j, b])
+            sep = 2 * rb * np.sin(half); sep_flat = 2 * rb * np.tan(half)            # centreline distance of two blades dphi apart at radius r (chord; flat-sheet form)
+            margin = sep - w[i, b] - w[j, b]
+            if margin < need:
+                table.append(dict(sheets=(int(i), int(j)), band=b, gap_deg=float(g), radius=float(rb), centreline_sep=float(sep),
+                                  centreline_sep_flat=float(sep_flat), half_widths=(float(w[i, b]), float(w[j, b])), clearance=float(margin - need)))
+                worst = min(worst, margin - need)
+    worst = float(worst) if np.isfinite(worst) else 0.0
+    bad_sheets = sorted(set(x for t in table for x in t['sheets']))
+    rep = [dict(name='sector_clearance', ok=len(table) == 0, worst=worst, table=table,
+                message='%d sheets, %d azimuth pairs (%s); the rule: two blades dphi apart at radius r have centrelines 2 r sin(dphi/2) apart; they cross laterally when w_i + w_j exceeds that (need %.4g more); pairs stacked >= %.4g apart in radius pass over each other and are exempt; %s' % (
+                    n, len(pair_list), pairs if isinstance(pairs, str) else 'given', need, need,
+                    'all pairs clear at every band' if not table else '%d sheets in failing pairs: %s' % (len(bad_sheets), '; '.join(
+                        'sheets %d-%d band %d (gap %.1f deg, r %.3f): widths %.3f+%.3f vs separation %.3f, short %.4f' % (
+                            t['sheets'][0], t['sheets'][1], t['band'], t['gap_deg'], t['radius'], t['half_widths'][0], t['half_widths'][1], t['centreline_sep'], -t['clearance']) for t in table[:8]))))]
+    return Result(len(table) == 0, rep, table=table)
