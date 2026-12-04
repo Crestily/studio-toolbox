@@ -583,3 +583,5 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   alone. First render: the cranium and the face block read as two masses, the brow step is visible in
   three-quarter, but the jaw capsules stick out as a horn on one side and the eye balls are still in
   the scene. Both are next.
+- The jaw horn was a kit bug: `part_solid` mirrored a capsule's `at` but not its `to`, so the mirrored
+  copy pointed the wrong way. Fixed; the skull is symmetric now and the jaw wedges run to the chin.

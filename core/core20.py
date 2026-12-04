@@ -110,8 +110,10 @@ def part_solid(P, part):
         k = part.get('kind', 'ball'); c = np.asarray(at, float); sz = np.asarray(part['size'], float)
         if k in ('ball', 'ellipsoid'): f = ellipsoid(P, c, sz)
         elif k == 'box': f = box(P, c, sz, float(part.get('r', 0.002)))
-        else: f = taper_capsule(P, c, c + np.asarray(part.get('to', (0, 0, 0)), float),
-                                float(part.get('r0', sz[0])), part.get('r1'))
+        else:
+            to = np.asarray(part.get('to', (0, 0, 0)), float)
+            if part.get('mirror'): to = to * np.array([1, sgn, 1])   # a mirrored capsule points the other way
+            f = taper_capsule(P, c, c + to, float(part.get('r0', sz[0])), part.get('r1'))
         out = f if out is None else np.minimum(out, f)
     return out
 
