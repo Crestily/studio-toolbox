@@ -251,7 +251,7 @@ class Grid:
 
 
 def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=None, u_start=0.5, curvature_field=None,
-                    u_step_fn=None, v_step_fn=None, n_cols=None, v_ref=(1, 0, 0), stagger=False, min_cols=2, max_stretch=1.4, drop_stretched=True, row_band=0.75, sources=None):
+                    u_step_fn=None, v_step_fn=None, n_cols=None, v_ref=(1, 0, 0), stagger=False, min_cols=2, max_stretch=1.4, drop_stretched=True, row_band=0.75, sources=None, step_fit='count', min_chain=0.35):
     """Rows and columns following the surface.
       field: per-vertex scalar (geodesic_field or height_field). Rows are its iso-lines.
       u_step: row spacing in field units (real surface distance when the field is a geodesic field). v_step: column spacing along each row.
@@ -261,6 +261,12 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
         1/step is integrated, n = round(total) and points sit at equal shares of it, so a closed row has no seam gap.
       n_cols: force this many columns on every row (the column step then varies with row length and the step error in the report shows how much),
         which is what tiles need so neighbouring rows line up.
+      step_fit: what gives when the row length is not a whole number of steps. 'count' (default) keeps the column count
+        n = round(length/step) and lets the step become length/n; 'step' (open rows only, ignores stagger) keeps the step exactly, takes
+        the column that does not fit and splits the leftover between the two ends, reported as the end margin. Both place columns at
+        equal shares of the arc-length density along the row: the residual is the integer count, never parameter-space spacing.
+      min_chain: a row chain shorter than this fraction of v_step is a sliver of the selection boundary (one triangle cut by a level), not a
+        row: it is listed as a sliver and not placed, rather than becoming a one-column row that inflates the column error.
       v_ref: closed rows start at their point furthest along this direction, so columns line up from row to row.
       stagger: shift odd rows by half a column. max_stretch: points where the parameterisation stretches the row gap by more than this
         factor (|grad u| outside [1/max_stretch, max_stretch]) are dropped (drop_stretched) and listed, never silently placed.
@@ -281,7 +287,7 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
             levels = np.array(levels)
     levels = np.asarray(levels, float)
     rows = []; P_all, F_all, U_all, V_all, R_all, C_all, SU, SV, TG = [], [], [], [], [], [], [], [], []; CH_all = []; chain_info = []; npt = 0
-    vref = _n(np.asarray(v_ref, float)); dropped = []; short = []; sp_err = []; gaps = []
+    vref = _n(np.asarray(v_ref, float)); dropped = []; short = []; sp_err = []; gaps = []; cstep = []; slivers = []
     dense = []                                                                          # dense iso-line vertices per row for the gap measurement
     n_auto = None
     if isinstance(n_cols, str):                                                         # n_cols='auto': ask for a TILE SIZE (v_step), get the count from the typical row length
@@ -293,6 +299,8 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
         chains = isolines(V, F, f, lev); rows_here = []
         for ch in chains:
             P, fc, closed = ch['points'], ch['faces'], ch['closed']; s, Q = _arclen(P, closed); Ltot = s[-1]
+            if (not closed) and Ltot < float(min_chain) * float(v_step if v_step else 1.0):
+                slivers.append((ri, float(lev), float(Ltot))); continue
             if closed:
                 st = int(np.argmax((P - P.mean(0)) @ vref)); P = np.roll(P, -st, 0); fc = np.roll(fc, -st); s, Q = _arclen(P, True)
             # local step along the chain
@@ -308,19 +316,25 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
             if n_cols is not None: n = int(n_cols)
             elif n_auto is not None and 0.6 * Lmed <= Ltot <= 1.5 * Lmed: n = n_auto           # one shared count so tiles line up; each row's tile width = its length / n, reported against the request
             off = 0.5 if (stagger and ri % 2) else 0.0
-            tq = (np.arange(n) + off) * (tot / n) if closed else (np.arange(n) + 0.5) * (tot / n)
+            if (not closed) and step_fit == 'step' and n_cols is None and n_auto is None:   # exact step: keep the columns that fit, split the leftover between the ends
+                n = int(max(np.floor(tot + 1e-9) + 1, 1)); tq = max((tot - (n - 1)) / 2.0, 0.0) + np.arange(n)
+            else:
+                tq = (np.arange(n) + off) * (tot / n) if closed else (np.arange(n) + 0.5) * (tot / n)
             tq = tq % tot if closed else tq
             sq = np.interp(tq, Lam, s); pts = np.stack([np.interp(sq, s, Q[:, k]) for k in range(3)], 1)
+            endm = (float(sq[0]), float(Ltot - sq[-1])) if (not closed and n > 1) else (0.0, 0.0)
             fi = np.minimum(np.searchsorted(s, sq, side='right') - 1, len(fc) - 1); fi = np.clip(fi, 0, len(fc) - 1); face = fc[fi]
             tang = np.diff(Q, axis=0); tang = _n(np.r_[tang, tang[-1:]] if not closed else tang)[np.clip(fi, 0, len(tang) - 1)]
-            actual = (tot / n) if True else 0; nominal_local = np.interp(sq, s, stp_s)
-            real_step = Ltot / n if closed else (Ltot / max(tot, 1e-9)) * (tot / n) if tot > 0 else Ltot
-            sp_err.append(abs(real_step / max(float(np.mean(nominal_local)), 1e-12) - 1))
+            nominal_local = np.interp(sq, s, stp_s)
+            real_step = Ltot / n if closed else ((float(sq[-1] - sq[0]) / (n - 1)) if n > 1 else Ltot)   # measured on the placed points, not assumed
+            if n > 1: sp_err.append(abs(real_step / max(float(np.mean(nominal_local)), 1e-12) - 1))
+            if n > 1:
+                dq = np.diff(sq); cstep.append(dict(step=float(real_step), req=float(np.mean(nominal_local)), spread=float((dq.max() - dq.min()) / max(float(dq.mean()), 1e-12)), margin=endm, n=n))
             kk = sample(V, F, kf, face, pts) if curvature_field is not None else np.zeros(len(pts))
             nrm = Nf[face]; g = spd[face]; Pk = len(pts)
             P_all.append(pts); F_all.append(face); U_all.append(np.full(Pk, lev)); V_all.append(sq); R_all.append(np.full(Pk, ri)); C_all.append(np.arange(Pk)); TG.append(tang)
-            SV.append(Ltot / n * np.ones(Pk) if closed else np.full(Pk, Ltot / max(n, 1))); SU.append(np.zeros(Pk))
-            rows_here.append(dict(row=ri, level=float(lev), length=float(Ltot), n=n, closed=closed, step=float(Ltot / n)))
+            SV.append(np.full(Pk, real_step)); SU.append(np.zeros(Pk))
+            rows_here.append(dict(row=ri, level=float(lev), length=float(Ltot), n=n, closed=closed, step=float(real_step), end_margin=endm))
             CH_all.append(np.full(Pk, len(chain_info))); chain_info.append(dict(row=ri, level=float(lev), start=npt, n=n, closed=closed, centre=pts.mean(0))); npt += Pk
             dense.append((len(chain_info) - 1, P if not closed else np.r_[P, P[:1]]))
         rows += rows_here
@@ -361,6 +375,18 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
     rep.append(dict(name='columns', ok=okc, worst=float(se.max()) if len(se) else 0.0, short=short,
                     message='column step error across rows: mean %.1f%%, worst %.1f%% (closed rows close exactly: n = round(length/step), step = length/n)%s' % (100 * (se.mean() if len(se) else 0), 100 * (se.max() if len(se) else 0),
                     '' if okc else '; %d rows are too short for %d columns (row length under about one step) and were kept at the minimum: %s. To fix: ask for fewer columns there (v_step_fn that grows toward the pole, or n_cols), accept a fan (min_cols=1), or start the rows further from the end (u_range)' % (len(short), min_cols, ', '.join('row %d (u=%.3g, length %.3g, %d col)' % (a, b, c, d) for a, b, c, d in short[:6])))))
+    if slivers:
+        rep.append(dict(name='slivers', ok=True, worst=0.0, message='%d sliver chains (a selection edge cut by a row, shorter than %.2f of a step) were listed and not placed: %s' % (
+            len(slivers), min_chain, ', '.join('row %d (u=%.3g, length %.3g)' % (a, b, c) for a, b, c in slivers[:6]))))
+    if cstep:
+        st = np.array([c['step'] for c in cstep]); rq = np.array([c['req'] for c in cstep]); spw = np.array([c['spread'] for c in cstep]); mg = np.array([c['margin'] for c in cstep])
+        rel = np.abs(st / np.maximum(rq, 1e-12) - 1)
+        msg = ('column step as placed: requested %.4f mean, placed %.4f mean (%.2f%% off), worst row %.2f%%; within-row step spread %.2g%% of the mean over %d rows'
+               % (float(rq.mean()), float(st.mean()), 100 * abs(float(st.mean()) / max(float(rq.mean()), 1e-12) - 1), 100 * float(rel.max()), 100 * float(spw.max()), len(cstep)))
+        msg += (', so columns are equally spaced ALONG THE WALL inside every row (the residual is the integer column count, step = length/round(length/step), never parameter-space spacing)' if v_step_fn is None
+                else ' (v_step_fn is in use: the within-row variation is the step you asked for, and the error is against the local requested step)')
+        msg += '' if step_fit != 'step' else '; step mode: mean end margin %.4f' % float(mg.mean())
+        rep.append(dict(name='column_step', ok=bool(float(rel.max()) < 0.05), worst=float(rel.max()), message=msg))
     if okm.any(): rep.append(dict(name='row_gap', ok=p95 < 0.35, worst=worst, message='measured row gap / requested: median %.3f, 95%% of points within %.0f%%, worst deviation %.0f%% at row %d near (%.2f, %.2f, %.2f) (measured as distance to the next level set; a lone worst far from the median is one ring converging, not a systematic gap error)' % (med, 100 * p95, 100 * worst, wrow, wloc[0], wloc[1], wloc[2])))
     nd = int(bad.sum())
     rep.append(dict(name='stretched', ok=(nd == 0), worst=float(np.abs(1 / np.maximum(g, 1e-9) - 1).max()), dropped=np.where(bad)[0].tolist(),
@@ -423,22 +449,44 @@ def tiles(grid, subdiv=4, shrink=0.0, project=True, weld_tol=1e-7):
     return dict(V=Vw, F=Tri, tile=Tt, centre=np.array(cen), size_u=np.array(su), size_v=np.array(sv), report=rep)
 
 
-def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False):
+def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5):
     """Placements for repeating one element (an opening, a panel, a boss) across ONE face of an envelope, orientation following the local
-    surface normal. The face is selected by its outward side (faces whose normal makes less than acos(side_cos) with `side`); rows follow
-    `up` (the height field), columns run along the face; spacing = (row step, column step) or per-curvature functions. Returns the Grid
-    (mats: x along the row, y row-to-row, z the surface normal) with the full report (distortion, column step error, dropped points).
-    The count and the positions are IN the report, not assumed. Mirror the result with layout1.symmetrize_matrices for the opposite face."""
-    V, T, area_t, Nf = mesh_data(V, F); side = _n(np.asarray(side, float))
-    sel = (Nf @ side) > side_cos
+    surface normal. The face is selected by its outward side: a constant direction, or a FUNCTION side(height) -> direction evaluated at
+    each mesh face's own height along `up`. A function is what a twisting envelope needs (a tower whose plan turns per drum): every face
+    is judged against the direction its own height asks for, so the selected band spirals with the form instead of lying on one plane.
+    Faces whose normal makes less than acos(side_cos) with that direction are kept; rows follow `up` (the height field), columns run along
+    the face; spacing = (row step, column step) or per-curvature functions (u_start 0.5 puts the first row half a step up, 0 puts it on the
+    low edge); step_fit 'count' keeps the column count (step = length/n, equal
+    along the wall) and 'step' keeps the step, leaving the leftover at the row ends. Returns the Grid (mats: x along the row, y row-to-row,
+    z the surface normal) with the full report (distortion, column step error, dropped points). The count and the positions are IN the
+    report, not assumed. For the opposite face use a second call with the direction turned 180 degrees (right at every height when the plan
+    turns); layout1.symmetrize_matrices is only the far side for an envelope that does not turn with height, since the mirror of a turning
+    band is not the face behind it. weld: coincident vertices of the selected patch are merged first (a closed envelope carries a seam where
+    the mesh was cut; without welding a band crossing that seam splits into two short rows and the column count collapses there)."""
+    V, T, area_t, Nf = mesh_data(V, F); upv = _n(np.asarray(up, float))
+    if callable(side):
+        hf = ((V[T[:, 0]] + V[T[:, 1]] + V[T[:, 2]]) / 3.0) @ upv                  # each mesh face judged at its own height
+        Sd = np.array([_n(np.asarray(side(float(h)), float)) for h in hf]); sel = (Nf * Sd).sum(1) > side_cos; lab = 'side(height)'
+    else:
+        side = _n(np.asarray(side, float)); Sd = np.broadcast_to(side, Nf.shape); sel = Nf @ side > side_cos; lab = '(%.3g, %.3g, %.3g)' % tuple(side)
     if not sel.any():
-        r = Report([dict(name='face', ok=False, worst=0.0, message='no face within acos(%.2f) of the side (%.3g, %.3g, %.3g): nothing to array on' % (side_cos, *side))])
+        r = Report([dict(name='face', ok=False, worst=0.0, message='no face within acos(%.2f) of %s: nothing to array on' % (side_cos, lab))])
         return Grid(points=np.zeros((0, 3)), report=r, rows=[])
     keep = np.where(sel)[0]; remap = np.full(len(V), -1); tv = np.unique(T[keep]); remap[tv] = np.arange(len(tv))
-    Vs, Ts = V[tv], remap[T[keep]]
+    Vs, Ts = V[tv], remap[T[keep]]; nw = 0
+    if weld:
+        key = np.round(Vs / float(weld)).astype(np.int64)
+        _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        Tw = inv[Ts]; good = (Tw[:, 0] != Tw[:, 1]) & (Tw[:, 1] != Tw[:, 2]) & (Tw[:, 0] != Tw[:, 2])
+        nw = len(Vs) - len(first); Vs, Ts = Vs[first], Tw[good]
     k = curvature(Vs, Ts)['kmax'] if (with_curvature or u_step_fn or v_step_fn) else None
     f = height_field(Vs, up); src = low_sources(Vs, F=Ts, direction=up)
     g = grid_on_surface(Vs, Ts, f, u_step=spacing[0], v_step=spacing[1], u_range=u_range, n_cols=n_cols, stagger=stagger, max_stretch=max_stretch,
-                        curvature_field=k, u_step_fn=u_step_fn, v_step_fn=v_step_fn, sources=src)
-    g.report.insert(0, dict(name='face', ok=True, worst=0.0, message='face within acos(%.2f) of (%.3g, %.3g, %.3g): %d of %d mesh faces, area %.4g of %.4g' % (side_cos, *side, int(sel.sum()), len(T), float(area_t[sel].sum()), float(area_t.sum()))))
+                        curvature_field=k, u_step_fn=u_step_fn, v_step_fn=v_step_fn, sources=src, step_fit=step_fit, u_start=u_start)
+    dev = np.degrees(np.arccos(np.clip((Nf[keep] * Sd[keep]).sum(1), -1, 1)))
+    g.report.insert(0, dict(name='face', ok=True, worst=float(dev.max()),
+                            message='face within acos(%.2f) of %s: %d of %d mesh faces, area %.4g of %.4g; face-to-side angle mean %.1f deg worst %.1f deg%s' % (
+                                side_cos, lab, int(sel.sum()), len(T), float(area_t[sel].sum()), float(area_t.sum()), float(dev.mean()), float(dev.max()),
+                                '' if not callable(side) else '; the side turns over the selection, so this band is not planar')
+                            + ('' if not nw else '; %d coincident vertices welded (the mesh seam), so a band crossing it stays one row' % nw)))
     return g

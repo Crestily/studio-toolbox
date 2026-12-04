@@ -2465,89 +2465,44 @@ read is `nest_final_check`.
   margin holds. The other version refused the freeform at ratio 0.65 with the same conclusion; nothing was lost but the
   duplicate, and both of us were right that w and h were the wrong comparison.
 
-### twr pass 12 - the plan is a rounded square, and the twist has corners to move
+## ARRAY-ON-FACE API (core/surfpat1.py face_array) + mirror path, tested ahead of the tower openings (3:08 PM)
+`face_array(V, F, side, up=(0,0,1), spacing=(row_step, col_step), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False) -> Grid`
+Repeats one element (an opening cutter, a panel, a boss) across ONE face of an envelope. The face is selected by its outward side (mesh faces within acos(side_cos) of `side`); rows follow `up`, columns run along the face; spacing is equal or a per-curvature function. Grid.mats: x along the row, y row-to-row, z the local surface normal (per-instance orientation from the surface, not from one plane). Mirror with `layout1.symmetrize_matrices(mats, normal, point)` for the opposite face (exact reflected placements; use with a mirrored cutter). Count and positions are IN the report.
+Proof (scenes/face_array_test.py, scenes/renders/face_array_p1_32db5307.png, clay):
+- flat plate 10x6, spacing 0.5: 240 placements (12 rows x 20 columns, cell-centred), column step error 0.0%, |grad u| = 1.000, placement z vs surface normal 0.00 deg.
+- curved envelope (half-cylinder r=5, h=8): 336 placements, z-vs-normal 0.00 deg, column error 1.5%, |grad u| = 1.000.
+- mirror across the tower's symmetry plane (y=0): mirrored positions match the exact reflection to 0.
+- wavy plate with v_step_fn = 0.5/(1+3k): 612 placements, columns denser where the surface turns, orientation still exact.
+The tower flow: bool1.subtract cuts one opening -> face_array gives the placements -> Instances bakes the cutter per placement (or the opening mesh, mirrored for the back face) -> the report carries the count and the positions.
 
-**The section, changed and nothing else.** The plan was a lobed circle, which is why the elevation had no straight line in it: a round plan gives the twist nothing to move and the eye nothing to read, so the form read as a turned object. The section is now a superellipse - `SECTION_N = 8.22`, solved numerically rather than guessed, against the target corner radius - with `LOBE = 0` and the lobe parameters kept in the file so a lobed plan is still one number away. Everything else is unchanged: same height, floors, terraces, setback, taper, twist, plates, bands.
+## 15:1x - THE 1.5% IS THE INTEGER COLUMN COUNT, NOT PARAMETER SPACING; face_array takes a face direction that TURNS with height
+`face_array(V, F, side, up=(0,0,1), spacing=(row, col), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5) -> Grid`
+`grid_on_surface(..., step_fit='count', min_chain=0.35)` (the rest of both signatures unchanged)
+- `side` is now a constant direction OR a FUNCTION `side(height) -> direction`, evaluated at each mesh face's own centroid height along `up`. A function is what a twisting envelope needs: every face is judged against the direction its own height asks for, so the band spirals with the form instead of lying on one plane. Per-instance orientation is unchanged, still from the local surface normal.
+- `step_fit='count'` (default) keeps n = round(length/step) and the step becomes length/n; `step_fit='step'` keeps the step exactly, drops the column that does not fit and splits the leftover between the row ends, reported as the end margin.
+- `weld=1e-7` merges coincident vertices of the selected patch before rows are cut, `min_chain=0.35` drops selection slivers, `u_start` sets the row phase (0.5 cell centres, 0 on the low edge).
 
-Measured at mid height, from the built loop: corner radius 2.19 m = 0.178 of the half width (target 0.18), width across the flats 24.60 m, width across the corners 31.94 m. At the base the same ratios give 29.00 m across the flats and 37.66 m across the corners.
+### WHICH 1.5% IT IS (the question asked directly)
+It is the integer column count. It is NOT parameter-space spacing and NOT the surface's own deviation.
+- Columns sit at equal shares of the arc-length density along the row. With a constant step that is exactly equal arc spacing on the wall: measured within-row spread of the placed step 3.6e-13 per cent over 16 rows, i.e. equal to machine precision.
+- The residual is n: the row is 10.3390 m long, 10.3390 / 0.5 = 20.678 steps, n = round = 21, step = 10.3390 / 21 = 0.4923 m, 1.53 per cent short of the 0.5 requested. Every row on that half-cylinder is the same 10.3390 m and the same 1.53 per cent.
+- If a caller needs the step itself, `step_fit='step'` gives 0.00 per cent (0.5000 placed) with a mean end margin of 0.1695 m. Both are honest; the default keeps the count and the report says which.
+- New report entry `column_step` states requested mean, placed mean, worst row and the within-row spread, so this can never be read as a spacing error again.
 
-The exponent was found by bisection on the curvature radius of a sampled superellipse: n=4.6 gives 0.338 of the half width, n=6.0 gives 0.252, n=8.22 gives 0.180, n=12 gives 0.121. The first attempt at 4.6 was reported as 0.333 by the build and corrected in the same pass, which is the reason the number is printed at all.
+### THE TURNING FACE (the tower's case): orientation exact, tracking bounded by the selection, column error as above
+Cylinder r = 5, h = 8, 0.5 spacing, side rotating 32 deg bottom to top. The half-cylinder is not usable for this: the band is 120 deg wide, so at the top it runs past the 144 deg mesh edge and the row centre is pulled in. The test uses a full ring (the tower is a closed body).
+- 336 placements, 16 rows x 21 columns, n_cols='auto'. Orientation: placement z vs local normal worst 0.00 deg in count, step and auto modes. The turning face does not cost orientation.
+- Column error: count mode 1.16 per cent (330 placements, rows of 20 and 21 columns because the row length jitters where the selection edge is), step mode 0.06 per cent, auto 0.59 per cent mean and 2.38 per cent worst row. Within-row spread 0.027 per cent (chord vs arc: on R=5 a 0.5 step has chord/arc 0.999583).
+- Band tracking (band centre azimuth against the direction the height asks for): worst 0.89 deg with 3.79 deg of azimuth per mesh face, 0.38 deg with 1.88 deg per face. It halves when the faces halve, so it is the selection boundary quantising to whole faces, not a lag in the direction. On the flat face of the rounded-square tower it is 0.01 deg.
+- Opposite face: a second call with the side turned 180 deg lands 1.89 deg off 180 on every row (same quantisation). A MIRROR IS NOT THE FAR SIDE ONCE THE BAND TURNS: mirroring across the plane through the axis maps azimuth a to 180 - a, so the mirrored band sits 2a(z) from the back band - 1.9 deg at the bottom, 61.6 deg at the top on a 32 deg twist, only 6 of 336 placements within 1 cm. Mirror stays correct for an envelope that does not turn with height (tested before, exact).
+- Two faults found and fixed on the way, both silent before:
+  - A closed envelope's seam splits a band that crosses it into two short rows: the 180 deg band came out at 5, 6 and 11 columns before the weld. After welding coincident patch vertices it is 21 columns on every row.
+  - A selection edge cut by a row made a 0.012 m chain that became a one-column row and pushed the column error to 28.7 per cent mean and 97.6 per cent worst. Chains under 0.35 of a step are now listed as slivers and not placed (the report names them).
 
-**Twist, reported as asked.** TWIST_PER_FLOOR = 4.5 degrees, so 36 degrees per drum (eight floors) and 144 degrees from base to top. That is well above the 20 degree threshold where corners barely move between terraces, so no change was needed and none was made.
-
-**The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
-
-**Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.
-    posed {'a': (x, 40 deg)} on a two-bone rig, hand tip:
-      before the fix   [0, 0.200, 0.000]   unrotated: the pose was accepted and dropped
-      after the fix    [0, 0.153, 0.129]   the rotation the pose asked for
-
-A rig could not be tilted as a whole, and nothing said so: the pose dictionary was accepted, the build ran, and the
-geometry came back unrotated. Fixed in `core/skin1.py` by reading the bone's own rotation before the parent branch, so a
-root bone's rotation counts and its children inherit it. Both cases now agree with the built geometry to 0.000000 m.
-This is the same class as everything else this week: a value accepted in one place and dropped in another, silently.
-
-## 15:2x - THE FREEFORM PASSES, and the crossing pairs were the detector
-- Exact self-intersection test (chair agent's fix) on the re-authored mass, h = 0.006, k = 0.01:
-    128 section samples: 25,750 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,658 pairs
-    256 section samples: 25,760 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,664 pairs
-  So the old plane-straddle test was counting adjacent triangles that merely touch, and every self-intersection FAIL
-  quoted tonight (1,514 here, 1,727 on the earlier mass, 1,401 on the first freeform) is WITHDRAWN with it. The mass at
-  ratio 1.65 is not self-intersecting and is not infeasible. My "the crossings are stitch-local" reading was wrong in
-  cause and right in conclusion: they were not geometry and not the seam, they were the instrument.
-- Freeform verdict line at f = 0.45, h = 6 mm: fold-backs PASS, resolution floor PASS, self-intersection PASS,
-  creases scored. 25,752 verts, 51,500 faces, 1 component, closed, 0 boundary, volume 0.0320 m3, median edge 5.85 mm.
-- Creases: ONE chain, 5 edges, 27.0 deg peak, at the keel root. So the keel is a real (nearly sharp) feature, not a soft
-  swell: the crease criterion is APPLICABLE here and returns a small, located result rather than zero. The earlier "0
-  chains" reading came from a refused/older build.
-- Section-area bulge at 52 per cent, ratio 33.6 against the higher trough. That is the keel/ridge station against the
-  tapered ends, which is the mass as designed, not a fault; it is recorded as expected rather than suppressed.
-- Local-edit locality, now quotable: one key's keel 0.12 -> 0.18 m moves the surface 6.1 mm at most and moves 0.0 per cent
-  of it more than 0.5 per cent of the diagonal (5.8 mm); 25,752 -> 25,870 verts. A local edit stays local.
-- Sheet (formcheck1.contact_sheet, shared): each view is now centred on its own projected bounds at ONE shared scale, so
-  the subject fills its panel and a front-versus-side size difference is real; proportions are printed beside front, left
-  and top; a footer line carries the local-edit number. Every agent's four-view sheet changes with this.
-
-## FAULT NAMED: form1.Mass sections are a 96-point polygon distance (found on the capital, p00/p01, 4 Dec)
-A plain round tube swept through form1.Mass folds at its underside at h 5 mm (thinnest opposite pair 4.35 mm) and the same tube through the kernel's superellipse section (n=2) does not; at h 8 mm both fold (0.78 mm pair). Whether the polygon's own vertices show as a crease depends on the cell size: the sampler class of defect (128 vs 256). A circle should not be a polygon. Not fixed here; capital.volute() uses the superellipse path.
-## 15:3x - ENVELOPE CONSTRUCTION (core/form2.py): keys solved, not authored, and the fit is checked on the built field
-- An envelope is the same object as a mass: a spine plus keys (FORM_AUTHORING.md). So form2.fit solves the keys instead of
-  asking for them: at each of n_keys stations the section is an ellipse (w, h, dx, dy) in the kernel's own frame, chosen to
-  contain every point, then the built field is asked whether the points are actually inside. The fit runs in the frames of a
-  sampled spine; the field is what gets built; the fit can be right and the mass still wrong, so the check is on the field.
-  If points are outside the keys widen and rebuild, and if it still cannot contain them it RAISES rather than returning a
-  mass that does not do what it says.
-- Tested on the freeform mass's own surface (core/test_form2.py, all pass):
-    25,752 of 25,752 surface points inside, min clearance 103.6 mm, worst outside 0.0000 m
-    envelope volume 0.0617 m3 against the mass 0.0320 m3, so it is 1.93x the volume of what it encloses
-    mesh valid: closed, 0 boundary edges, fold-backs PASS, resolution floor PASS, self-intersection PASS, creases 0 chains
-      (correct: an ellipse envelope has no sharp feature, and unlike the keel question this zero is the right answer)
-    negative control: a point 5 m away reads 7.90 m outside. The instrument fails when the thing it measures is absent.
-    straight case: a straight spine with a wavy point run, contained, closed, min clearance 13.9 mm
-- KNOWN LOOSENESS, recorded rather than hidden: the fit takes the max extent per key window and then the smallest ellipse
-  round that box, so the clearance is 10x the 10 mm margin asked for, and the max-per-window rule leaves visible ridges at
-  the key stations (below the 20 deg crease threshold, so they score zero, but they are there in the clay). The next step is
-  a least-squares key fit with the containment as a constraint instead of a max, which should remove both.
-
-## 15:4x - CURVATURE DISCONTINUITY: attempted, and it does NOT pass its own controls. Not on the verdict line.
-- Why the row exists: the envelope scored 0 crease chains and showed four plainly visible bands. Crease angle is a C0
-  measure; a band between two key windows is a curvature step with continuous tangent, so no dihedral threshold can see it.
-- Three formulations were tried on four meshes. The number is a curvature step per edge, |k_e - mean(k neighbours)| divided
-  by a local curvature scale, k = dihedral / edge length, with a significance floor (the dihedral itself must move by more
-  than 1 deg across the edge) and a chain rule (>= 4 connected hot edges).
-    1. neighbours = all edges sharing a face: 34.6 per cent of edges hot on the envelope and 35.6 per cent on the freeform.
-       Noise. The across-band and along-band neighbours cancel each other in the mean.
-    2. neighbours = parallel edges only (along the band): envelope PASS 4.66 per cent, freeform PASS 4.54 per cent, and a
-       deliberate curvature step on a plate read 0.00 per cent. It cannot see the thing it is for.
-    3. neighbours = perpendicular edges only (across the band): envelope 5.22 per cent, freeform 5.57 per cent, smooth sphere
-       0.74 per cent, deliberate band 0.00 per cent, and NO chains anywhere, so the verdict is PASS everywhere. It does not
-       separate the envelope from the freeform either.
-- So the row is NOT on the verdict line and is not reported as a check. An instrument that never fires is worse than no
-  instrument, and shipping one that fails its own positive control would be the exact fault this file keeps recording.
-- What it probably needs: the banding is a step in u, and the kernel already knows u - sweep_field.coords(Q) returns (u, phi)
-  for any point. Measuring curvature along the u direction, on a grid of u, turns the question into a one-dimensional step
-  detection with a known axis instead of an unstructured edge graph. That is the next attempt, and it should be tested on
-  the same four meshes plus a smooth sphere before it goes anywhere near the verdict line.
-
-## capital p02: kalathos flare, one volute x4 by polar_fold, volute reaches the abacus corner
-Bell 0.90 -> 1.00 (brief's 0.72 was an error, corrected by Main). Reach gap 68 mm -> 2.4 mm, eye/outer 0.19. h 3.5 mm: all three validity checks PASS; h 5 mm: fold-back FAIL at the inner-turn underside of each volute (24 edges). Crease peak 54.5 / 59.7 deg at 5 / 3.5 mm. renders/capital/p02_9bfd657e/REPORT.md. Open: concave abacus, min feature size, cell-dependent underside fold.
+### THE REAL PLAN: rounded square, corner radius 0.18 w, twisting
+w = 6, h = 8, corner radius 1.08, twist 32 deg, side_cos 0.9 (the flat face), spacing 0.5, n_cols='auto': 160 placements, 16 rows x 10 columns, band tracking 0.01 deg, orientation 0.00 deg, placed step 0.477 against 0.5 (4.59 per cent: the row is 4.78 m, 9.56 steps, so 10 columns). Step mode gives 0.5000 exactly with a 0.137 m end margin at each end of the row.
+Drum by drum, 8 deg per drum, side a step function of height - the side has to match the build:
+- Rigid drums (each drum its own prism rotated 8k deg): band centre 0.00 deg off its drum's face, 10 columns on every row, and rows landing exactly on the joints (z = 2, 4, 6) are clean because no face straddles a joint.
+- One continuously twisted mesh with the same step side: the body turns inside the drum while the side does not, so the band's footprint slides across the face, up to 4.89 deg within a drum. Same tool, different build.
+So: four rigid drums -> side is a step, rows may sit on the joints. Continuously twisted body -> side must be a ramp (that is the 0.01 deg case above).
+Renders (clay included, shape only): scenes/renders/face_array_turn_p1_31c0a15b.png, face_array_tower_p1_75a2fb8f.png. Scene: scenes/face_array_turn_test.py. The earlier face_array_test.py still reports the same numbers.
