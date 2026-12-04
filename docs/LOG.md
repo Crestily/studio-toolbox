@@ -211,3 +211,13 @@
 - The head reads as a face now at close range. Still wrong: the eyeballs read as goggles sitting in
   a hole (they need lids over the top and bottom), the nose is small, and the hair is a crown of
   spikes rather than a mop falling forward.
+
+## 01:21 - raking light exposes the slab
+- The form light on the full figure shows one slab from shoulder to hip: the jacket shell and the arm
+  fuse, the forearm vanishes into the hem and the hands are not visible. The front studio light hid
+  this in the earlier comparison. Cause: the sleeve tube is blended into the jacket shell (k=10 mm)
+  and the arm hangs close enough to the torso that the fillet closes the gap.
+- Next: sharp seam at the sleeve, move the arm off the torso for its own silhouette, hands below the
+  hem, then the chest planes.
+- Hands: fingers blended into the palm (k=6 mm), slimmed, gap between fingers. Not visible at figure
+  scale yet.
