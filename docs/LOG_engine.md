@@ -51,3 +51,9 @@ Cutter elements are hidden from the default draw (hide_cutters). Building with b
 - Set op on the trunk computes radius from height with one expression: 0.30 + 0.12*(1-t)^2.5 (fast low, slow high taper) + 0.16*exp(-12 t) (flare in the lowest ~10%).
 - Roots: Distribute on base, Branch turtle, per-socket start radius and length by heavy-tailed exp(-c*k), steps use new `radius_frac` (taper relative to start) and `sink` (downward pull per piece); two more Branch ops fork tips with r>0.05 in opposite phases into thin children.
 - Constraint inside_field now passes origin + max_move to constrain1 (leash); apply on, max_move 0.6: 199 of 1028 points moved, ok False, worst 0.635 outside (leash held them), failed list in the report.
+
+## Capability 8 (13:10 PST): ground plane, variant wiring, limb elevation by socket height
+- Program key `plane: {z, report_tags}`: geom.realize(plane=) clips triangle meshes and cuts line segments at z (generic, not tied to roots); run.py prints per-chain length, fraction below the plane and max height above it for the report tags.
+  tree_v3 roots with plane z=0: 7 chains, below-plane fractions 73/61/55/22/0/0/0 %, max height above 0.09 to 0.80 m.
+- Instance accepts `proto: [..]` + `variant: {by, weights, zone, mix, seed}`: calls core/vary1.assign_variants, one InstanceSet per variant (clumps_v0..2), report entry 'variants' in graph.reports. tree_v3: 3 clump protos (3 leaf shapes), 552/328/217 = 50/30/20 %, clustering 1.14x random, ok.
+- Limb aim: socket elevation = 78 deg at the lowest socket falling to 26 deg at the highest (one expression of k), limb length scale 0.55 + 0.45 k/6. Subtract-test strip fixed (pier, opening, pier split).

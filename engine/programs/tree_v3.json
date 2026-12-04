@@ -302,6 +302,264 @@
      "seed": 6
     }
    ]
+  },
+  "leaf_b": {
+   "kind": "loft_rings",
+   "n": 8,
+   "rings": [
+    {
+     "z": 0.0,
+     "a": 0.004,
+     "b": 0.002
+    },
+    {
+     "z": 0.03,
+     "a": 0.04,
+     "b": 0.003
+    },
+    {
+     "z": 0.065,
+     "a": 0.046,
+     "b": 0.003,
+     "y": 0.008
+    },
+    {
+     "z": 0.09,
+     "a": 0.03,
+     "b": 0.002,
+     "y": 0.015
+    },
+    {
+     "z": 0.11,
+     "a": 0.003,
+     "b": 0.001,
+     "y": 0.02
+    }
+   ]
+  },
+  "leaf_c": {
+   "kind": "loft_rings",
+   "n": 8,
+   "rings": [
+    {
+     "z": 0.0,
+     "a": 0.003,
+     "b": 0.002
+    },
+    {
+     "z": 0.04,
+     "a": 0.018,
+     "b": 0.003
+    },
+    {
+     "z": 0.09,
+     "a": 0.022,
+     "b": 0.003,
+     "y": 0.012
+    },
+    {
+     "z": 0.14,
+     "a": 0.014,
+     "b": 0.002,
+     "y": 0.024
+    },
+    {
+     "z": 0.18,
+     "a": 0.002,
+     "b": 0.001,
+     "y": 0.04
+    }
+   ]
+  },
+  "leaf_a": {
+   "kind": "loft_rings",
+   "n": 8,
+   "rings": [
+    {
+     "z": 0.0,
+     "a": 0.004,
+     "b": 0.002
+    },
+    {
+     "z": 0.03,
+     "a": 0.03,
+     "b": 0.003
+    },
+    {
+     "z": 0.07,
+     "a": 0.034,
+     "b": 0.003,
+     "y": 0.01
+    },
+    {
+     "z": 0.105,
+     "a": 0.02,
+     "b": 0.002,
+     "y": 0.02
+    },
+    {
+     "z": 0.135,
+     "a": 0.003,
+     "b": 0.001,
+     "y": 0.03
+    }
+   ]
+  },
+  "clump_a": {
+   "kind": "program",
+   "fields": {
+    "ball": {
+     "type": "ellipsoid",
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "radii": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    }
+   },
+   "steps": [
+    {
+     "op": "Distribute",
+     "mode": "volume",
+     "field": "ball",
+     "bounds": [
+      [
+       -0.3,
+       -0.3,
+       -0.3
+      ],
+      [
+       0.3,
+       0.3,
+       0.3
+      ]
+     ],
+     "count": 9,
+     "into": "pts",
+     "layer": "detail",
+     "seed": 5
+    },
+    {
+     "op": "Instance",
+     "points": "pts",
+     "proto": "leaf_a",
+     "into": "leaves",
+     "scale": 1.0,
+     "scale_jitter": 0.35,
+     "layer": "detail",
+     "orient": "dir",
+     "seed": 6
+    }
+   ]
+  },
+  "clump_b": {
+   "kind": "program",
+   "fields": {
+    "ball": {
+     "type": "ellipsoid",
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "radii": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    }
+   },
+   "steps": [
+    {
+     "op": "Distribute",
+     "mode": "volume",
+     "field": "ball",
+     "bounds": [
+      [
+       -0.3,
+       -0.3,
+       -0.3
+      ],
+      [
+       0.3,
+       0.3,
+       0.3
+      ]
+     ],
+     "count": 9,
+     "into": "pts",
+     "layer": "detail",
+     "seed": 15
+    },
+    {
+     "op": "Instance",
+     "points": "pts",
+     "proto": "leaf_b",
+     "into": "leaves",
+     "scale": 1.0,
+     "scale_jitter": 0.35,
+     "layer": "detail",
+     "orient": "dir",
+     "seed": 16
+    }
+   ]
+  },
+  "clump_c": {
+   "kind": "program",
+   "fields": {
+    "ball": {
+     "type": "ellipsoid",
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "radii": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    }
+   },
+   "steps": [
+    {
+     "op": "Distribute",
+     "mode": "volume",
+     "field": "ball",
+     "bounds": [
+      [
+       -0.3,
+       -0.3,
+       -0.3
+      ],
+      [
+       0.3,
+       0.3,
+       0.3
+      ]
+     ],
+     "count": 9,
+     "into": "pts",
+     "layer": "detail",
+     "seed": 25
+    },
+    {
+     "op": "Instance",
+     "points": "pts",
+     "proto": "leaf_c",
+     "into": "leaves",
+     "scale": 1.0,
+     "scale_jitter": 0.35,
+     "layer": "detail",
+     "orient": "dir",
+     "seed": 26
+    }
+   ]
   }
  },
  "look": {
@@ -417,8 +675,8 @@
    "on": "base",
    "count": 7,
    "t_range": [
-    0.0,
-    0.5
+    0.1,
+    0.8
    ],
    "jitter": 0.0,
    "into": "rootsock",
@@ -426,7 +684,7 @@
    "dir_expr": [
     "=cos(0.9*k+0.4*sin(2.3*k))",
     "=sin(0.9*k+0.4*sin(2.3*k))",
-    "=-0.15"
+    "=-0.05"
    ]
   },
   {
@@ -444,7 +702,7 @@
      "bend_dir": 0,
      "radius_frac": 0.6,
      "wobble": 0.04,
-     "sink": 0.03
+     "sink": 0.02
     },
     {
      "length": 1.0,
@@ -452,7 +710,7 @@
      "bend_dir": 50,
      "radius_frac": 0.38,
      "wobble": 0.05,
-     "sink": 0.02
+     "sink": 0.015
     }
    ]
   },
@@ -513,9 +771,9 @@
    "into": "sockets",
    "layer": "skeleton",
    "dir_expr": [
-    "=cos(0.6+2.4*k)*(1-0.45*k/6)",
-    "=sin(0.6+2.4*k)*(1-0.45*k/6)",
-    "=(0.45*k/6)+where(k<3,0.70,0.45)"
+    "=cos(0.6+2.4*k)*cos((1.3614-0.9076*k/6))",
+    "=sin(0.6+2.4*k)*cos((1.3614-0.9076*k/6))",
+    "=sin((1.3614-0.9076*k/6))"
    ]
   },
   {
@@ -525,7 +783,7 @@
    "tag": "limb",
    "pieces": 9,
    "radius": "=0.40-0.08*maximum(0,1-k/3)",
-   "scale": "=1-0.20*maximum(0,1-k/3)",
+   "scale": "=0.55+0.45*k/6",
    "steps": [
     {
      "length": 1.1,
@@ -662,13 +920,28 @@
   {
    "op": "Instance",
    "points": "clump_pts",
-   "proto": "clump",
+   "proto": [
+    "clump_a",
+    "clump_b",
+    "clump_c"
+   ],
    "into": "clumps",
    "scale": 1.0,
    "scale_jitter": 0.3,
    "layer": "detail",
    "orient": "dir",
-   "spin": 0
+   "spin": 0,
+   "variant": {
+    "by": "=cz",
+    "weights": [
+     0.5,
+     0.3,
+     0.2
+    ],
+    "zone": 0.3,
+    "mix": 1.0,
+    "seed": 4
+   }
   }
  ],
  "realize": [
@@ -683,5 +956,11 @@
    "h": 0.1,
    "ds": 0.1
   }
- ]
+ ],
+ "plane": {
+  "z": 0.0,
+  "report_tags": [
+   "root"
+  ]
+ }
 }

@@ -522,7 +522,24 @@ def op_Instance(c, st):
         x = unit(np.stack([P.cols['ux'], P.cols['uy'], P.cols['uz']], 1)); z = unit(Z); x = unit(x - z * (x * z).sum(1, keepdims=True)); R = np.stack([x, np.cross(z, x), z], -1)
     pos = P.pos + evaluate(st.get('lift', 0.0), env, N)[:, None] * unit(Z)
     cols = dict(P.cols)
-    I = InstanceSet(st.get('tag', st['into']), st['proto'], pos, R, S, P.host, cols, layer=P.layer if 'layer' not in st else st['layer'])
+    lay = P.layer if 'layer' not in st else st['layer']
+    if isinstance(st['proto'], list):        # one proto per variant; the variant index comes from core/vary1.assign_variants
+        vs = st['variant']; K = len(st['proto'])
+        by = evaluate(vs['by'], env, N) if 'by' in vs else None
+        import importlib.util, os
+        sp = importlib.util.spec_from_file_location('vary1_core', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core', 'vary1.py'))
+        v1 = importlib.util.module_from_spec(sp); sp.loader.exec_module(v1)
+        A = v1.assign_variants(P.pos, K, by=by, weights=vs.get('weights'), zone=vs.get('zone', 0.0), mix=vs.get('mix', 1.0), seed=vs.get('seed', 0))
+        idx = np.asarray(A.index, int)
+        g.reports.append(dict(constraint='variants', source='vary1.assign_variants', points=st['points'], checked=N, ok=bool(A.ok), message=A.message(), counts=np.bincount(idx, minlength=K).tolist()))
+        for k in range(K):
+            m = idx == k
+            I = InstanceSet(st.get('tag', st['into']), st['proto'][k], pos[m], R[m], S[m], P.host[m], {a: b[m] for a, b in cols.items()}, layer=lay)
+            I.cols['variant'] = np.full(int(m.sum()), float(k))
+            if 'tint' in st: I.cols['tint'] = evaluate(st['tint'], env, N)[m]
+            g.instances['%s_v%d' % (st['into'], k)] = I
+        return N
+    I = InstanceSet(st.get('tag', st['into']), st['proto'], pos, R, S, P.host, cols, layer=lay)
     if 'tint' in st: I.cols['tint'] = evaluate(st['tint'], env, N)
     g.instances[st['into']] = I
     return N

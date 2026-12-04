@@ -64,11 +64,15 @@
    "axis": "u",
    "parts": [
     {
+     "frac": 0.2,
+     "tag": "pier"
+    },
+    {
      "frac": 0.6,
      "tag": "opening"
     },
     {
-     "frac": 0.4,
+     "frac": 0.2,
      "tag": "pier"
     }
    ]

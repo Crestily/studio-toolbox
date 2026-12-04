@@ -68,7 +68,34 @@ def _sweep_mesh(n, sides):
     return surf1.sweep(P, surf1.circle(sides), scale=lambda s: float(np.interp(s, np.linspace(0, 1, len(r)), np.maximum(r, 1e-4))), stations=len(P), samples=1)
 
 
-def realize(g, mode='full', rules=None, _cache=None, tags=None):
+def realize(g, mode='full', rules=None, _cache=None, tags=None, plane=None):
+    """plane: {'z': height} declares a ground plane: triangle meshes are clipped to z>=plane (open clip, no cap), line segments are cut
+    at it, everything below is dropped. Generic: any element can be buried by it."""
+    items = _realize(g, mode, rules, _cache, tags)
+    return clip_plane(items, plane['z']) if plane else items
+
+
+def clip_plane(items, z0):
+    out = []
+    for it in items:
+        if it['kind'] == 'tris':
+            R = bool1.cut_plane((it['V'], it['F']), (0, 0, z0), (0, 0, 1), keep='above', cap=False)
+            V, F = R[0], R[1]
+            if len(F): it = dict(it, V=V, F=_tri(F)); out.append(it)
+        elif it['kind'] == 'lines':
+            A = it['A'].copy(); B = it['B'].copy(); za, zb = A[:, 2] - z0, B[:, 2] - z0
+            keep = (za > 0) | (zb > 0); t = np.where(np.abs(zb - za) > 1e-12, za / (za - zb + 1e-30), 0.0)[:, None]
+            P = A + (B - A) * t; A = np.where((za < 0)[:, None] & keep[:, None], P, A); B = np.where((zb < 0)[:, None] & keep[:, None], P, B)
+            nit = dict(it, A=A[keep], B=B[keep])
+            for k in ('w', 'order'):
+                if k in it: nit[k] = np.asarray(it[k])[keep]
+            if 'tags' in it: nit['tags'] = [x for x, kk in zip(it['tags'], keep) if kk]
+            if keep.any(): out.append(nit)
+        else: out.append(it)
+    return out
+
+
+def _realize(g, mode='full', rules=None, _cache=None, tags=None):
     """rules: list of {select, adapter, ...} overriding the default adapter for a tag selection. adapters: rods, sweep, box,
     panel, fuse (smooth union of swept volumes), rounded (Catmull-Clark rounded boxes), subtract (boolean openings)."""
     cache = _cache if _cache is not None else {}

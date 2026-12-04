@@ -23,12 +23,31 @@ def main():
         pa = np.array(pts); lo_, hi_ = pa.min(0), pa.max(0); ext = hi_ - lo_
         g.bounds = dict(lo=lo_.round(2).tolist(), hi=hi_.round(2).tolist(), size=ext.round(2).tolist(), centre_xy=((lo_ + hi_)[:2] / 2).round(2).tolist(), max_horizontal=float(max(ext[0], ext[1])), height=float(ext[2]))
         print('BOUNDS (skeleton+detail elements, before instances): size %s  max horizontal %.2f  height %.2f' % (g.bounds['size'], g.bounds['max_horizontal'], g.bounds['height']))
+    if 'plane' in prog:
+        z0 = prog['plane']['z']; N = g.nodes; kids = {}
+        for n in N:
+            if n.layer in ('skeleton', 'swept') and n.shape == 'seg': kids.setdefault(n.parent, []).append(n.id)
+        print('PLANE z=%.2f  per chain (tag, chain top id, length, fraction below plane, max height above plane)' % z0)
+        for tag in sorted(set(n.tag for n in N if n.layer == 'skeleton' and n.shape == 'seg')):
+            ids = [n.id for n in N if n.tag == tag and n.layer == 'skeleton' and n.shape == 'seg']
+            tops = [i for i in ids if N[i].parent < 0 or N[N[i].parent].tag != tag]
+            if tag not in prog['plane'].get('report_tags', [tag]) or len(tops) > 40: continue
+            for t in tops:
+                st_, tot, below, hmax = [t], 0.0, 0.0, -1e9
+                while st_:
+                    i = st_.pop(); nd = N[i]; za_, zb_ = nd.o[2] - z0, nd.end[2] - z0; L = float(np.linalg.norm(nd.U)); tot += L
+                    below += L * (0.0 if min(za_, zb_) >= 0 else 1.0 if max(za_, zb_) <= 0 else (-min(za_, zb_)) / abs(zb_ - za_)); hmax = max(hmax, za_, zb_)
+                    st_ += [k for k in kids.get(i, []) if N[k].tag == tag]
+                print('  %-8s #%-5d len %.2f below %.0f%% max_h %.2f' % (tag, t, tot, 100 * below / max(tot, 1e-9), hmax))
     g.save(out + '_graph')
-    from .draw import draw; draw(g, out + '_graph.png', os.path.basename(a[0]))
+    import traceback
+    try:
+        from .draw import draw; draw(g, out + '_graph.png', os.path.basename(a[0]))
+    except Exception: traceback.print_exc()
     look = {k: tuple(v) for k, v in prog.get('look', {}).items()}
     views = prog.get('views', {'three4': dict(az=35, el=10)})
     for mode in (['struct'] if '--struct' in flags else []) + (['full'] if '--full' in flags else []):
-        t0 = time.time(); items = realize(g, mode, prog.get('realize')); print(mode, 'realised %.1fs' % (time.time() - t0), [(i['kind'], i['tag']) for i in items][:12])
+        t0 = time.time(); items = realize(g, mode, prog.get('realize'), plane=prog.get('plane')); print(mode, 'realised %.1fs' % (time.time() - t0), [(i['kind'], i['tag']) for i in items][:12])
         lo, hi = bounds(items)
         for vn, v in views.items():
             cam = camera(lo, hi, v.get('az', 35), v.get('el', 10), 1.0)
