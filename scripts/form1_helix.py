@@ -53,7 +53,11 @@ os.makedirs(OUT, exist_ok=True)
 np.savez(OUT + '/helix.npz', V=V, F=Fc)
 rep, M = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                    out_prefix=OUT + '/helix', title='helix rail sweep: %.2f turns, keel fading and rolling along the spine' % TURNS,
-                   footer='curvature radius %.3f m vs outline reach %.3f m (margin %.2f); %d verts' % (Rmin, reach, MARGIN, len(V)))
+                   footer='curvature radius %.3f m vs outline reach %.3f m (margin %.2f); %d verts. CELL RANGE: this verdict '
+                          'holds at h = %.2f mm. The same build folds at h = 6.00 mm (closest approach 1.56 mm = 0.26 cells = '
+                          '0.27 median edges) and at h = 4.50 mm (0.83 mm), so the verdict is stated for the cell it was measured '
+                          'at, not for the shape.' % (Rmin, reach, MARGIN, len(V), 1000 * H),
+                   h=H)
 print('VERDICT', rep['verdict'])
 print('mesh', rep['mesh'])
 print('creases', len(rep['creases'].get('chains', [])), 'chains;', [(round(c['max_deg'], 1), c['edges']) for c in rep['creases'].get('chains', [])[:4]])

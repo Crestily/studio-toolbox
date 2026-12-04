@@ -22,7 +22,8 @@ footer = ('envelope: %d keys solved from %d points, every one of the %d surface 
           'volume %.4f m3 against the mass 0.0320 m3' % (rep['n_keys'], rep['points'], len(V), clear * 1000, K.Mesh(VV, Fc).volume))
 rep2, M = K.analyse(VV, Fc, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                     out_prefix=OUT + '/envelope', title='envelope: smallest mass on the rail that contains the freeform mass',
-                    footer=footer)
+                    footer=footer + ' | margin %s against a requested 10.00 mm (%.2fx)' % (
+                        K.counts_in_units(clear, H, K.Mesh(VV, Fc).edge_median), clear / 0.010), h=H)
 print('VERDICT', rep2['verdict'])
 print('mesh', rep2['mesh'])
 print('creases', len(rep2['creases'].get('chains', [])), 'chains;', [(round(c['max_deg'], 1), c['edges']) for c in rep2['creases'].get('chains', [])[:4]])

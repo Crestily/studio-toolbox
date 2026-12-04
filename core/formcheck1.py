@@ -619,7 +619,7 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
         if opp.any():
             j = int(np.argmin(d[opp]))
             j0, j1 = i0[opp][j], i1[opp][j]
-            out.update(min_separation=float(d[opp][j]), min_separation_cells=float(d[opp][j] / M.edge_median),
+            out.update(min_separation=float(d[opp][j]), min_separation_median_edges=float(d[opp][j] / M.edge_median),
                        at=(0.5 * (P[j0] + P[j1])).tolist(), normals_dot=float(dot[opp][j]))
         if (opp & (d < thr)).any():
             j = int(np.argmin(d[opp & (d < thr)]))
@@ -965,7 +965,11 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         rr = rasterise(M.V, M.F, Rv[v], ctr[v], scale, cell, ss_)
         masks[v] = rr
         imgs[v] = shade(rr)
-    sheet = Image.new('L', (3 * cell, 2 * cell + 72), int(BG * 255))
+    # the footer is wrapped to the sheet's width: a single unwrapped line ran off the right edge and lost the cell range
+    import textwrap
+    _fw = max(40, int((3 * cell - 20) / 7.2))
+    _flines = textwrap.wrap(footer, _fw) if footer else []
+    sheet = Image.new('L', (3 * cell, 2 * cell + 44 + 17 * max(len(_flines), 1) + 6), int(BG * 255))
     d = ImageDraw.Draw(sheet)
     ft = _font(15)
     fn = _font(13)
@@ -991,8 +995,8 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
     x1 = 3 * cell - 12
     sheet_sb_y = 2 * cell + 26
     d.line([(x1 - scale * bar, sheet_sb_y), (x1, sheet_sb_y)], fill=30, width=3)
-    if footer:
-        d.text((8, 2 * cell + 44), footer, fill=30, font=_font(14))
+    for i, line in enumerate(_flines):
+        d.text((8, 2 * cell + 44 + 17 * i), line, fill=30, font=_font(14))
     return sheet, masks, scale
 
 
@@ -1108,8 +1112,26 @@ def compare(Ma, Mb, up, front, path, cell=480, ss=2):
 
 
 # ----------------------------------------------------------------------------------------------------------- run
+def units_line(h, median_edge):
+    """THE HOUSE FORM for any number that counts in cells: three lengths on one line, then the distance in all of them. h is the
+    mesher's target spacing and IS the kernel's cell (core41.py prints h in the cell slot); the median edge is the built mesh's
+    own edge length, which is what a mesher's ability to resolve a gap actually depends on. They are different numbers and the
+    difference has been a whole night's worth of confusion, so they travel together."""
+    if h is None:
+        return 'cell = h not given, median edge = %.2f mm' % (1000 * median_edge)
+    return 'h = %.2f mm, cell = %.2f mm, median edge = %.2f mm' % (1000 * h, 1000 * h, 1000 * median_edge)
+
+
+def counts_in_units(sep, h, median_edge):
+    """A distance expressed in both conventions, named: 'x mm = a cells = b median edges'."""
+    me = sep / max(median_edge, 1e-30)
+    if h is None:
+        return '%.3f mm = %.2f median edges' % (1000 * sep, me)
+    return '%.3f mm = %.2f cells = %.2f median edges' % (1000 * sep, sep / max(h, 1e-30), me)
+
+
 def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, crease_deg=CREASE_DEG, cell=640,
-            junction_mask=None, out_prefix=None, title='', footer=None):
+            junction_mask=None, out_prefix=None, title='', footer=None, h=None):
     """Full validation of one mesh. Writes <out_prefix>_sheet.png, _sections.png, _creases.png and returns the numbers."""
     M = Mesh(V, F)
     rep = dict(mesh=dict(vertices=len(M.V), faces=len(M.F), components=int(M.n_comp), closed=M.all_closed,
@@ -1167,8 +1189,8 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         if cr['thin_chains']:
             fl.append('%d chains sit on geometry thinner than the mesh edge (thin geometry, not ranked as creases)' % len(cr['thin_chains']))
         if cr['chains']:
-            fl.append('%d concave edges of %d (%.2f%%) above %.0f deg at median edge %.2f mm, in %d chains (the peak, %.1f deg, is a faceting number kept for reference only)' % (
-                cr['n_concave_edges'], cr['n_edges'], 100 * cr['frac_above'], crease_deg, 1000 * M.edge_median, len(cr['chains']), cr['chains'][0]['max_deg']))
+            fl.append('%d concave edges of %d (%.2f%%) above %.0f deg, %s, in %d chains (the peak, %.1f deg, is a faceting number kept for reference only)' % (
+                cr['n_concave_edges'], cr['n_edges'], 100 * cr['frac_above'], crease_deg, units_line(h, M.edge_median), len(cr['chains']), cr['chains'][0]['max_deg']))
         for p in prog['pinches']:
             fl.append('section pinch at %.0f%% of axis, area %.2f of the lower neighbouring peak' % (100 * p['at_fraction'], p['ratio_to_lower_peak']))
         for b in prog['bulges']:
@@ -1178,23 +1200,25 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                                                                      np.round(rep['left_right']['max_at'], 3).tolist()))
     rep['sheets'] = sheet_separation(M)
     _sh = rep['sheets']
-    if _sh.get('min_separation') is not None and _sh['verdict'] == 'PASS' and _sh.get('min_separation_cells', 9) < 1.5:
-        fl.append('RESOLUTION FLOOR: PASS but UNSUPPORTED - closest approach between opposite-facing sheets is %.2f mm = %.2f cells '
-                  '(median edge %.2f mm) at %s. Under ~1.5 cells the count cannot tell clean from not-yet-resolved: this verdict does '
-                  'not survive a cell change.' % (1000 * _sh['min_separation'], _sh['min_separation_cells'],
-                                                   1000 * _sh['median_edge'], np.round(_sh['at'], 3).tolist()))
+    _u = units_line(h, _sh['median_edge'])
+    if _sh.get('min_separation') is not None and _sh['verdict'] == 'PASS' and _sh.get('min_separation_median_edges', 9) < 1.5:
+        fl.append('RESOLUTION FLOOR: PASS but UNSUPPORTED - %s; closest opposite-facing approach %s at %s. Under 1.5 MEDIAN EDGES the '
+                  'count cannot tell clean from not-yet-resolved: this verdict does not survive a cell change.' % (
+                      _u, counts_in_units(_sh['min_separation'], h, _sh['median_edge']), np.round(_sh['at'], 3).tolist()))
     elif _sh.get('min_separation') is not None and _sh['verdict'] == 'PASS':
-        fl.append('resolution floor PASS with margin: closest opposite-facing approach %.2f mm = %.2f cells at %s' % (
-            1000 * _sh['min_separation'], _sh['min_separation_cells'], np.round(_sh['at'], 3).tolist()))
+        fl.append('resolution floor PASS with margin - %s; closest opposite-facing approach %s at %s' % (
+            _u, counts_in_units(_sh['min_separation'], h, _sh['median_edge']), np.round(_sh['at'], 3).tolist()))
     elif _sh['verdict'] == 'PASS' and not _sh.get('not_meaningful'):
-        fl.append('resolution floor PASS with no opposite-facing pair inside %.1f cells: the closest approach is at least that, '
-                  'so the zero count is supported here' % (WIDE,))
+        fl.append('resolution floor PASS with no opposite-facing pair inside %.0f median edges - %s; the closest approach is at '
+                  'least that, so the zero count is supported here' % (WIDE, _u))
     if rep['sheets']['verdict'] == 'FAIL':
-        fl.append('RESOLUTION FLOOR: FAIL - two opposite-facing sheets are %.3g mm = %.2f cells apart at %s, under the %.3g mm median edge: '
+        fl.append('RESOLUTION FLOOR: FAIL - two opposite-facing sheets are %s apart at %s (%s), under the %.3g mm median edge: '
                   'the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, '
                   'the representation or a declared minimum feature size has to change.'
-                  % (1000 * rep['sheets']['min_separation'], rep['sheets'].get('min_separation_cells', float('nan')),
-                     np.round(rep['sheets']['at'], 3).tolist(), 1000 * rep['sheets']['threshold']))
+                  % (counts_in_units(rep['sheets']['min_separation'], h, rep['sheets']['median_edge']),
+                     np.round(rep['sheets']['at'], 3).tolist(), units_line(h, rep['sheets']['median_edge']),
+                     1000 * rep['sheets']['threshold']))
+    rep['units'] = dict(h=h, cell=h, median_edge=float(M.edge_median), line=units_line(h, M.edge_median))
     rep['curvature'] = curvature_steps(M)   # EXPERIMENTAL, deliberately NOT on the verdict line: see docs/LOG.md 15:4x
     rep['self_intersections'] = self_intersections(M)
     if rep['self_intersections']['verdict'] == 'FAIL':
@@ -1215,4 +1239,12 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                   % (cr['n_fold_edges'], len(cr['folds'])))
         fl = [f for i, f in enumerate(fl) if not (i and f.startswith('%d FOLD-BACK chains' % len(cr['folds'])))]
     rep['flags'] = fl
+    if out_prefix:
+        # the sheet was drawn before the verdict existed; redraw it with the verdict line, the units and the scene's footer
+        v = rep['verdict']
+        vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s | creases %s' % (
+            v['fold_backs'], v['resolution_floor'], v['self_intersection'], v['creases'])
+        full = vline + '   [' + units_line(h, M.edge_median) + ']' + (('   ' + footer) if footer else '')
+        sh2, _, _ = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=full)
+        sh2.save(out_prefix + '_sheet.png')
     return rep, M

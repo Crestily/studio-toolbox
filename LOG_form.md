@@ -418,3 +418,19 @@ Every number that counts in cells now reads, in this order, on one line:
 WARNING ABOUT STALE COPIES, one line as main asked: a stale core41.py in one agent's tree had its own bug - it printed 2.5h in
 the cell slot - and it seeded a wrong unit into a downstream agent's findings before anyone noticed. Two agents, one file, two
 versions, no version string. Check which copy printed a number before writing a finding about the code that printed it.
+
+## 16:0x - the unit fix is in the code, not just in the log
+- formcheck1 now takes h, builds one units line per report and prints it on every line that counts in cells:
+    units_line(h, median_edge)   -> 'h = 3.50 mm, cell = 3.50 mm, median edge = 3.45 mm'
+    counts_in_units(sep, h, me)  -> '1.560 mm = 0.26 cells = 0.27 median edges'
+  min_separation_cells is renamed min_separation_median_edges, because that is what it always was. The 1.5 threshold is
+  stated as "under 1.5 MEDIAN EDGES" everywhere, with the h-cell count beside it.
+- The sheet footer is wrapped to the sheet's width. It was a single line and ran off the right edge: the cell range was
+  written and then cut off, which is the same defect class as a number with no unit - a fact that looks present and is not.
+- The sheet is redrawn once the verdict exists, so the verdict line, the units and the scene's footer are all ON the sheet:
+    VERDICT  fold-backs PASS | resolution floor PASS | self-intersection PASS | creases scored
+    [h = 3.50 mm, cell = 3.50 mm, median edge = 3.45 mm] ... CELL RANGE: this verdict holds at h = 3.50 mm. The same build
+    folds at h = 6.00 mm (1.56 mm = 0.26 cells = 0.27 median edges) and at h = 4.50 mm (0.83 mm).
+- The envelope sheet now carries its margin in both conventions: 'margin 10.057 mm = 1.68 cells = 1.68 median edges against a
+  requested 10.00 mm (1.01x)'. 1.68 median edges is the number that decides whether it survives the next cell change; it is
+  above the 1.5 threshold, so the envelope's margin verdict holds one cell finer and no further.

@@ -106,7 +106,7 @@ EDIT = ('local edit (one key keel 0.12 -> 0.18 m): max displacement %.1f mm; %.1
         '0.5%% of the diagonal (%.1f mm); %d -> %d vertices' % (d.max() * 1000, moved, 0.005 * diag * 1000, len(V), len(V2)))
 print('edit:', EDIT)
 rep, M = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24,
-                   out_prefix=OUT + '/freeform', title='double-curved freeform: opened rail, keel and ridge kept', footer=EDIT)
+                   out_prefix=OUT + '/freeform', title='double-curved freeform: opened rail, keel and ridge kept', footer=EDIT, h=H)
 print('VERDICT', rep['verdict'])
 print('mesh', rep['mesh'])
 print('silhouette', {k: round(v, 4) for k, v in rep['silhouette'].items() if isinstance(v, float)})
