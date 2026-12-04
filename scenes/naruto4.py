@@ -55,9 +55,9 @@ TORSO = [
     (1.124, 0.136, 0.104, 0.003, 2.3),
     (L['chest'][2], 0.150, 0.115, 0.006, 2.4),
     (1.289, 0.162, 0.104, -0.001, 2.4),
-    (L['shoulder'][2], 0.168, 0.093, -0.003, 2.4),
-    (1.362, 0.142, 0.085, -0.003, 2.3),
-    (1.383, 0.108, 0.070, -0.003, 2.2),
+    (L['shoulder'][2], 0.160, 0.093, -0.003, 2.4),
+    (1.362, 0.120, 0.082, -0.003, 2.3),
+    (1.383, 0.088, 0.068, -0.003, 2.2),
     (L['neck'][2] + 0.004, 0.068, 0.060, -0.002, 2.2),
 ]
 
@@ -119,11 +119,24 @@ def _neck():
     return [(i, cx, 0.0, z, hu, hv, 0, pw) for i, (z, hu, hv, cx, pw) in enumerate(NECK)]
 
 
+# Pose: the arm chain is bent with the general bend_chain tool: a shoulder turn about z (arms swing
+# a little opposite to each other) and an elbow bend about y. Nothing else in the scene is posed.
+ELBOW_DEG = -20.0
+SHOULDER_TURN = 5.0
+
+
+def _arm_chain(sy):
+    c = [_p(L['shoulder_joint'], sy), _p(L['elbow'], sy), _p(L['wrist'], sy)]
+    c = bend_chain(c, 0, 'z', SHOULDER_TURN * sy)
+    return bend_chain(c, 1, 'y', ELBOW_DEG)
+
+
 ARM_OUT = 0.024          # the arm hangs clear of the hip, so the hand is not inside the pant leg
 
 
 def _arm(sy, grow=0.0, out=ARM_OUT):
-    return _stations(ARM, [L['shoulder_joint'], L['elbow'], L['wrist']], sy, grow, out)
+    js = [np.array([j[0], j[1] * sy, j[2]]) for j in _arm_chain(sy)]   # _stations mirrors again
+    return _stations(ARM, js, sy, grow, out)
 
 
 def _leg(sy, grow=0.0):
@@ -154,10 +167,10 @@ BACK_X = _surface_x(lambda Q: _TORSO_F(Q), -0.050, L['chest'][2])
 # landmarks. Pec plane, the crease under it, the shoulder blade, the sternum, the waist pinch.
 TORSO_OPS = [
     {'kind': 'add', 'at': (CHEST_X - 0.008, sy * 0.050, L['chest'][2] + 0.002),
-     'size': (0.080, 0.066), 'axis': 'x', 'amount': 0.009, 'power': 2.6, 'rim': 0.020}
+     'size': (0.092, 0.078), 'axis': 'x', 'amount': 0.017, 'power': 3.0, 'rim': 0.024}
     for sy in (1, -1)] + [
     {'kind': 'cut', 'at': (CHEST_X - 0.002, sy * 0.052, L['chest'][2] - 0.034),
-     'size': (0.052, 0.005), 'axis': 'x', 'amount': 0.004, 'power': 2.0}
+     'size': (0.060, 0.006), 'axis': 'x', 'amount': 0.007, 'power': 2.0}
     for sy in (1, -1)] + [
     {'kind': 'add', 'at': (-BACK_X + 0.012, sy * 0.045, L['chest'][2] + 0.030),
      'size': (0.055, 0.052), 'axis': 'x', 'amount': 0.008, 'power': 2.4, 'rim': 0.012}
@@ -215,7 +228,9 @@ def _hand(P, sy=1):
 def hands(P):
     out = None
     for sy in (1, -1):
-        h = _hand(P, sy)
+        w0 = L['wrist'] * np.array([1.0, sy, 1.0]) + np.array([0.0, sy * ARM_OUT, 0.0])
+        w1 = _arm_chain(sy)[2] + np.array([0.0, sy * ARM_OUT, 0.0])
+        h = place_field(lambda Q, s_=sy: _hand(Q, s_), w0, w1, 'y', ELBOW_DEG)(P)
         out = h if out is None else np.minimum(out, h)
     return out
 
@@ -307,13 +322,21 @@ def head(P):
     return blend(head_skin(P), swept_loft(P, stations=_neck(), safety=0.85), 0.022)
 
 
+_hc = (L['head_centre'][0], 0.0, L['head_centre'][2] - L['head_h'] * 0.02)
+_hr = (L['head_d'] * 0.45, L['head_w'] * 0.45, L['head_h'] * 0.50)
+_HAIR = (strand_fan(_hc, _hr, 9, 0.095, polar=(0.25, 0.85), azimuth=(-3.1, 3.1), lean=(-0.03, 0, 0.04), seed=3)
+         + strand_fan(_hc, _hr, 7, 0.090, polar=(0.85, 1.15), azimuth=(-0.9, 0.9), lean=(0.05, 0, -0.045), seed=5)
+         + strand_fan(_hc, _hr, 4, 0.075, polar=(0.95, 1.30), azimuth=(1.2, 2.2), lean=(0.0, 0.04, -0.04), seed=8)
+         + strand_fan(_hc, _hr, 4, 0.075, polar=(0.95, 1.30), azimuth=(-2.2, -1.2), lean=(0.0, -0.04, -0.04), seed=9))
+
+
 def hair(P):
     """A cap on the skull, not an ellipsoid around it: it covers the back and the crown and stops at
     the hairline, so the face is the face."""
     cap = shell_offset(skull(P), P, 0.011,
                        region=np.minimum(P[:, 0] - 0.008, 1.634 - P[:, 2]), rim=0.004, rim_h=0.002)
     d = cap
-    for (root, mid, tip, w, tw, up) in _strands():
+    for (root, mid, tip, w, tw, up) in _HAIR:
         d = blend(d, swept_sheet(P, [root, mid, tip], half_w=0.030 * w, half_t=0.017,
                                  taper=(1.0, 0.30), twist=tw, up=up, r=0.006), 0.012)
     return d
@@ -338,19 +361,20 @@ def jacket(P):
     # The shell is built from the torso's own section table with a millimetre grow, not by pushing
     # the field out: shell_offset scales with the field's gradient, and the swept field is smooth
     # enough there that a 32 mm offset came out at 66 mm, wide enough to swallow the arms.
-    st = grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.034)
+    st = bump_sections(grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.034),
+                       [(L['hip'][2] + 0.02, 0.016, 0.012, 0.075)])      # hem hangs off the hip
     z0, cx0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][4], st[0][5], st[0][7]
     roll = [(0, cx0, 0.0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
             (1, cx0, 0.0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
     st = roll + [(i + 2, cx, cy, z, hu, hv, 0, pw) for (i, cx, cy, z, hu, hv, _, pw) in st]
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
     for sy in (1, -1):
-        a = [x for x in _arm(sy, 0.013) if x[3] >= L['wrist'][2] + 0.008]
+        a = [x for x in _arm(sy, 0.013) if x[3] >= _arm_chain(sy)[2][2] + 0.008]
         d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 1.0)), 0.002)
     # standing collar: it closes the jacket at the neck and gives the short neck its line
     coll = swept_loft(P, stations=[(0, -0.002, 0.0, L['neck'][2] - 0.030, 0.082, 0.078, 0, 2.3),
-                                   (1, -0.002, 0.0, L['neck'][2] + 0.030, 0.079, 0.075, 0, 2.3),
-                                   (2, 0.000, 0.0, L['neck'][2] + 0.052, 0.074, 0.070, 0, 2.3)],
+                                   (1, -0.002, 0.0, L['neck'][2] + 0.016, 0.079, 0.075, 0, 2.3),
+                                   (2, 0.000, 0.0, L['neck'][2] + 0.032, 0.074, 0.070, 0, 2.3)],
                         safety=0.85)
     return blend(d, coll, 0.014)
 
@@ -377,8 +401,13 @@ def _foot(P, sy):
         ((ax - 0.062, ay, az - 0.042), (0.056, 0.042, 0.050)),   # heel
         ((ax + 0.020, ay, az - 0.040), (0.082, 0.046, 0.042)),   # instep
         ((ax + 0.112, ay, az - 0.052), (0.070, 0.049, 0.032)),   # toe mass
-        ((ax, ay, az - 0.018), (0.042, 0.040, 0.048))],          # ankle
-        k=0.026, cut=((0.0, 0.0, 0.004), (0.0, 0.0, -1.0)))
+        ((ax, ay, az - 0.018), (0.042, 0.040, 0.048)),           # ankle
+        ((ax + 0.034, ay, 0.014), (0.150, 0.052, 0.014)),        # sole plate
+        ((ax + 0.176, ay - sy * 0.026, az - 0.060), (0.026, 0.018, 0.020)),   # big toe
+        ((ax + 0.170, ay - sy * 0.001, az - 0.062), (0.022, 0.016, 0.017)),
+        ((ax + 0.160, ay + sy * 0.021, az - 0.064), (0.019, 0.015, 0.015)),
+        ((ax + 0.148, ay + sy * 0.040, az - 0.066), (0.016, 0.013, 0.013))],   # small toes
+        k=0.016, cut=((0.0, 0.0, 0.003), (0.0, 0.0, -1.0)))
 
 
 def sandals(P):
@@ -430,6 +459,7 @@ VIEWS = {
     'fullside': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
     'fullform': dict(pos=(3.20, -2.40, 1.30), target=(0.02, 0.0, 0.86), fov=28),
     'fullsideform': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
+    'fullfrontform': dict(pos=(4.00, -0.10, 1.00), target=(0.02, 0.0, 0.86), fov=28),
     'hand': dict(pos=(0.45, 0.62, 0.78), target=(0.02, 0.21, 0.72), fov=20),
     'feet': dict(pos=(0.62, 0.40, 0.20), target=(0.03, 0.10, 0.05), fov=26),
     'waist': dict(pos=(1.05, -0.75, 1.05), target=(0.02, 0.0, 0.90), fov=26),

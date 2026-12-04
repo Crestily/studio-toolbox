@@ -267,3 +267,8 @@
 - New general tools in core11: surface_point (anchor on a surface), grow_sections (exact offset of a section table), bump_sections (pinch or swell profile), blend_all, cut_plane, blob_cluster.
 - Naruto scene now calls them for jacket, pants, knee, foot, hand, face anchors. Render unchanged apart from fillet order in the hand.
 - Second subject scenes/vessel.py (vase with handle) built from the same tools only.
+
+## 02:56 - batch round
+- Tools added (general): bend_chain (pose a joint chain), place_field (move/turn a field with a joint), strand_fan (roots on an ellipsoid, curved strands with a lean).
+- Applied together: elbow bend 20 deg, shoulder turn 5 deg, hands follow the posed wrist; sloped shoulders; chest planes 17 mm; lower collar; hem flare; sole plate and five toes; hair as fans (crown, fringe, side tufts).
+- Preview at 200x370 (17 s), finals at 280x520 in three views.

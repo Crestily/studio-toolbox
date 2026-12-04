@@ -607,3 +607,65 @@ def blob_cluster(P, blobs, k=0.02, cut=None):
     if cut is not None:
         out = cut_plane(out, P, cut[0], cut[1])
     return out
+
+
+# ================= PHASE 4  pose and strands: general, any chain, any field =================
+def _rot(axis, deg):
+    a = np.radians(deg)
+    c, s = np.cos(a), np.sin(a)
+    if axis == 'x':
+        return np.array([[1, 0, 0], [0, c, -s], [0, s, c]], float)
+    if axis == 'y':
+        return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]], float)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]], float)
+
+
+@tool('data')
+def bend_chain(points, k, axis, deg):
+    """Pose a joint chain: rotate every point after index k about points[k] around a world axis
+    ('x', 'y' or 'z'), by deg degrees. Call it once per joint to build a pose: an elbow, a knee, a
+    tail, a branch, a crane arm. Returns a new list of 3-vectors; the input is not changed."""
+    pts = [np.asarray(p, float) for p in points]
+    R = _rot(axis, deg)
+    return pts[:k + 1] + [pts[k] + R @ (p - pts[k]) for p in pts[k + 1:]]
+
+
+@tool('op')
+def place_field(f, src, dst, axis=None, deg=0.0):
+    """Move a field built at src to dst, optionally turned by deg about a world axis through dst.
+    Use it to follow a posed joint with a part that was built upright at the rest position."""
+    src = np.asarray(src, float)
+    dst = np.asarray(dst, float)
+    Ri = _rot(axis, -deg) if axis else np.eye(3)
+
+    def g(P):
+        return f((P - dst) @ Ri.T + src)
+    return g
+
+
+@tool('shape')
+def strand_fan(centre, radii, n, length, polar=(0.3, 1.2), azimuth=(-3.1, 3.1), lean=(0.0, 0.0, 0.0),
+               curl=0.0, seed=7):
+    """Roots on an ellipsoid and a curved path off each one: fur, hair, grass, bristles, feathers.
+    polar is the angle from the up axis, azimuth is around it (0 faces +x). lean is a world offset
+    added to the tip (gravity or wind), curl bends the middle sideways. Returns the
+    (root, mid, tip, width_scale, twist, up) rows swept_sheet takes."""
+    rng = np.random.default_rng(seed)
+    c = np.asarray(centre, float)
+    r = np.asarray(radii, float)
+    out = []
+    for _ in range(n):
+        th = rng.uniform(*azimuth)
+        ph = rng.uniform(*polar)
+        dv = np.array([np.sin(ph) * np.cos(th), np.sin(ph) * np.sin(th), np.cos(ph)])
+        root = c + dv * r
+        ln = rng.uniform(0.7, 1.2) * length
+        tip = root + dv * ln + np.asarray(lean, float)
+        mid = root + dv * ln * 0.5 + np.asarray(lean, float) * 0.35
+        mid = mid + np.array([0.0, curl * ln * rng.uniform(-1, 1), 0.0])
+        T = tip - root
+        T = T / max(np.linalg.norm(T), 1e-9)
+        up = (1.0, 0.0, 0.0) if abs(T[2]) > 0.80 else (0.0, 0.0, 1.0)
+        out.append((tuple(root), tuple(mid), tuple(tip), rng.uniform(0.9, 1.4),
+                    rng.uniform(-0.5, 0.5), up))
+    return out
