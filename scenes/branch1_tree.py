@@ -558,14 +558,26 @@ def build(verbose=True):
             # ...and it must be the AXIS, so the walk stays on the stem system: taking the highest node in the
             # whole tree walked down through a crown branch, gave it trunk-class radii and left a blunt 0.329 m
             # stump 4.15 m off the axis at z 19.98 (measured: exactly one blunt end in the tree).
+            # THE AXIS IS FOUND BY RADIUS CONTINUITY. The label, the branch index and the steepest direction each
+            # failed (measured: a thin stem-system twig as the chain start at r 0.003 m, or a crown branch taking
+            # trunk radii, or a stop 1.08 m below the top). A pipe network means one thing by "the same axis":
+            # the child that carries most of the parent's radius. So walk up from the base node, and at each step
+            # take the child whose radius is closest to the current node's radius.
+            _kids_r = {}
+            for _i in range(len(net.P)):
+                _q = int(net.parent[_i])
+                if _q >= 0:
+                    _kids_r.setdefault(_q, []).append(_i)
             _sys = np.asarray(net.system)
             _stem_nodes = np.where(_sys == 'stem')[0]
-            _top = int(_stem_nodes[int(np.argmax(net.P[_stem_nodes, 2]))])
-            _pth = [_top]
-            _c = _top
-            while net.parent[_c] >= 0 and _sys[int(net.parent[_c])] == 'stem' and len(_pth) < 4000:
-                _c = int(net.parent[_c]); _pth.append(_c)
-            _pth = _pth[::-1]
+            _base = int(_stem_nodes[int(np.argmin(net.P[_stem_nodes, 2]))])
+            _pth = [_base]; _c = _base
+            while _c in _kids_r and len(_pth) < 4000:
+                _cur = float(net.r[_c])
+                _best = max(_kids_r[_c], key=lambda k: float(net.r[k]))
+                if float(net.r[_best]) < 0.20 * max(1e-9, _cur):
+                    break
+                _pth.append(_best); _c = _best
             _z = np.array([net.P[_i][2] for _i in _pth])
             _zall = net.P[:, 2]
             _zlo, _zhi = float(_zall.min()), float(_zall.max())

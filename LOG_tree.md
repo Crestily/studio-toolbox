@@ -1398,3 +1398,19 @@ The system label, the branch index and the steepest direction are each insuffici
 closest to the parent's, which is what a pipe network means by "the same axis".
 Until that is written, the p74/p75 tree carries a blunt trunk top; everything else in it is the best state of the
 night (TIP_SHARE 0.45, sub-pixel 0.760, stage assertion PASS, one trunk, no codominant fork).
+
+## The axis by radius continuity, and the blunt top is gone
+
+The axis walk: from the base node, at each step take the child carrying the most radius, stopping if the best
+child falls below 0.20 of the current radius. Measured:
+  taper 138 nodes from r 0.497 m at z 9.94 to 0.012 m at z 19.87
+  blunt ends in the tree: 0 (was 1, the trunk's own top at 0.329 m)
+  axis radius by height: h 0.60 0.3561 m (29.5 px), h 0.70 0.2377 (19.7), h 0.80 0.0163 (1.35), h 0.90 0.0037
+The drop above h 0.70 is the thin crown spike that reaches z 21.53, not the trunk: the trunk tapers out at 19.87.
+p76 read: trunk tapering into a crown of limbs and twigs, no blunt finger, no needle. It reads as a bare tree.
+Sub-pixel 0.760, stage assertion PASS, one trunk, no codominant fork.
+
+CORRECTION TO MY OWN CORRECTION: the render filename hash is a MESH fingerprint, not a parameter fingerprint.
+p72 and p74 had the same name because their meshes were identical - the taper was landing on a chain that never
+reached the mesh - and p76 got a new name when the taper finally did. So the hash is a valid no-effect detector
+after all, and the p72/p74 pair was the detector working, not failing.
