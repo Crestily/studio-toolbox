@@ -135,3 +135,23 @@ ratio of 1.18e5 is a division by a zero-length parent branch: laterals exist tha
 DEFECT CLASS (recorded for the validator too): an unclamped derived quantity in a sampling or scaling context.
 Two instances today: the collar voxel floor h >= 0.004 making a 135 M sample box, and a child radius allowed
 to exceed its parent at a fork (now clamped, with a printed count and worst overshoot - 1,759 nodes, x1.32).
+
+## where the thirteen comes from (measured)
+Level 1 is 13 branches, and they are three different things counted as one level:
+  7 root arms starting at z = 0.35 m on the trunk, radius 0.105 m each (kind "primary" only because kinds are
+    assigned by depth, so the roots land in the same bucket as the crown primaries);
+  3 crown primaries at z = 4.88/5.18/5.48 m, radius 0.187/0.174/0.159 m = 0.245/0.228/0.208 of trunk radius;
+  3 stray laterals at z = 4.59/4.28/3.88 m, radius 0.048/0.002/0.002 m.
+So the number is a placement artefact of the scene, not a law: six sockets were placed, three produced limbs, and
+the 86 deg leader socket did not continue the axis - there is no leader. The crown's three primaries sit at about
+0.23 of trunk radius against a 0.3-0.5 target.
+
+## preconditions recorded
+- formcheck is only meaningful on a closed manifold. On the open tree mesh it reports 8,283 concave chains above
+  20 deg with a 180 deg maximum, which is measuring the branch stubs where they end inside another branch, not
+  the shape. An open mesh should be refused, not scored with a caveat: a caveated number still gets quoted.
+- a lateral that starts and ends on the same node (zero-length parent branch, length ratio 1.18e5) must be
+  refused when it is created.
+- the apical rule is missing from the level law: one child continues the parent axis at 0.7-0.9 of the parent
+  radius, the rest are laterals at a much smaller ratio. Its absence is why level 1 spans two orders of
+  magnitude in radius.
