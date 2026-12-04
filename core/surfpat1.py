@@ -449,7 +449,7 @@ def tiles(grid, subdiv=4, shrink=0.0, project=True, weld_tol=1e-7):
     return dict(V=Vw, F=Tri, tile=Tt, centre=np.array(cen), size_u=np.array(su), size_v=np.array(sv), report=rep)
 
 
-def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5):
+def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False, step_fit='count', weld=1e-7, u_start=0.5, axis='plumb', min_gap=None):
     """Placements for repeating one element (an opening, a panel, a boss) across ONE face of an envelope, orientation following the local
     surface normal. The face is selected by its outward side: a constant direction, or a FUNCTION side(height) -> direction evaluated at
     each mesh face's own height along `up`. A function is what a twisting envelope needs (a tower whose plan turns per drum): every face
@@ -458,7 +458,11 @@ def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_
     the face; spacing = (row step, column step) or per-curvature functions (u_start 0.5 puts the first row half a step up, 0 puts it on the
     low edge); step_fit 'count' keeps the column count (step = length/n, equal
     along the wall) and 'step' keeps the step, leaving the leftover at the row ends. Returns the Grid (mats: x along the row, y row-to-row,
-    z the surface normal) with the full report (distortion, column step error, dropped points). The count and the positions are IN the
+    z the axis you asked for) with the full report (distortion, column step error, dropped points, face coverage, and the closest pair of
+    placements against min_gap when you give one). axis: 'plumb' (default) takes the element's z from the surface normal projected to
+    horizontal, so an opening stays upright on a twisted or steep wall and the hole skews instead; 'normal' follows the surface normal,
+    which on a twisting envelope leans by the twist shear (measured 1 to 22 deg on a 36 deg per 8 m drum) and slants the element; 'up'
+    uses the up direction. The count and the positions are IN the
     report, not assumed. For the opposite face use a second call with the direction turned 180 degrees (right at every height when the plan
     turns); layout1.symmetrize_matrices is only the far side for an envelope that does not turn with height, since the mirror of a turning
     band is not the face behind it. weld: coincident vertices of the selected patch are merged first (a closed envelope carries a seam where
@@ -484,6 +488,49 @@ def face_array(V, F, side, up=(0, 0, 1), spacing=(0.5, 0.5), u_range=None, side_
     g = grid_on_surface(Vs, Ts, f, u_step=spacing[0], v_step=spacing[1], u_range=u_range, n_cols=n_cols, stagger=stagger, max_stretch=max_stretch,
                         curvature_field=k, u_step_fn=u_step_fn, v_step_fn=v_step_fn, sources=src, step_fit=step_fit, u_start=u_start)
     dev = np.degrees(np.arccos(np.clip((Nf[keep] * Sd[keep]).sum(1), -1, 1)))
+    if axis != 'normal' and len(g):
+        N = g.normal.copy()
+        if axis == 'plumb':
+            Z = np.c_[N[:, 0], N[:, 1], np.zeros(len(N))]
+        elif axis == 'up':
+            Z = np.broadcast_to(upv, N.shape).copy()
+        else:
+            raise ValueError("axis is 'normal', 'plumb' or 'up'")
+        ln = np.linalg.norm(Z, axis=1); flat = ln < 1e-6                    # a horizontal surface has no plumb axis: fall back to its normal
+        Z[flat] = N[flat]; Z = _n(Z)
+        Y = _n(np.cross(Z, g.tangent)); X = np.cross(Y, Z)
+        Mt = np.tile(np.eye(4), (len(N), 1, 1)); Mt[:, :3, 0], Mt[:, :3, 1], Mt[:, :3, 2], Mt[:, :3, 3] = X, Y, Z, g.points
+        g.mats = Mt
+        off = np.degrees(np.arccos(np.clip((Z * N).sum(1), -1, 1)))
+        g.report.insert(0, dict(name='axis', ok=True, worst=float(off.max()),
+                                message="axis '%s': the element's z is %s, mean %.2f deg and worst %.2f deg off the surface normal%s. On a twisted or steep surface the normal leans (the twist shear), so 'normal' slants the element and 'plumb' keeps it upright at the cost of a skewed hole. Plumb is the default." % (
+                                    axis, 'the horizontal projection of the normal' if axis == 'plumb' else 'the up direction',
+                                    off.mean(), off.max(), '' if not flat.any() else '; %d points had no horizontal projection and kept their normal' % int(flat.sum()))))
+    if min_gap is not None and len(g) > 1:
+        P = g.points; nn = np.full(len(P), np.inf)
+        for i0 in range(0, len(P), 512):
+            d = np.linalg.norm(P[i0:i0 + 512, None, :] - P[None, :, :], axis=2)
+            for j, row in enumerate(d):
+                row[i0 + j] = np.inf; nn[i0 + j] = row.min()
+        bad = nn < float(min_gap)
+        g.report.append(dict(name='gap', ok=not bad.any(), worst=float(nn.min()),
+                             message='closest pair of placements %.4f m (asked for at least %.4f); %d of %d placements are closer than that, so their elements overlap' % (
+                                 float(nn.min()), float(min_gap), int(bad.sum()), len(P))))
+    # ---- how much of each face the band actually covers: the number nobody declares and everybody assumes
+    try:
+        ffull = height_field(V, up); cov = []
+        for lv in np.unique(g.levels):
+            tot = sum(_arclen(c['points'], c['closed'])[0][-1] for c in isolines(V, F, ffull, float(lv)))
+            got = sum(r['length'] for r in g.rows if abs(r['level'] - float(lv)) < 1e-9)
+            if tot > 1e-9: cov.append((got, tot))
+        if cov:
+            got = np.array([a for a, b in cov]); tot = np.array([b for a, b in cov]); frac = got / tot
+            step = float(np.mean([r['step'] for r in g.rows])) if g.rows else float(spacing[1])
+            g.report.insert(1, dict(name='coverage', ok=True, worst=float(frac.min()),
+                                    message='the band covers %.1f%% of the row it sits on (%.2f m of %.2f m around the section), so %.1f of the %.1f columns that fit the whole section land on this face. side_cos %.2f sets this, not the spacing: widen it to reach the face edges, and remember the rest of the section is another call.' % (
+                                        100 * float(frac.mean()), float(got.mean()), float(tot.mean()), float(got.mean()) / step, float(tot.mean()) / step, side_cos)))
+    except Exception:
+        pass
     g.report.insert(0, dict(name='face', ok=True, worst=float(dev.max()),
                             message='face within acos(%.2f) of %s: %d of %d mesh faces, area %.4g of %.4g; face-to-side angle mean %.1f deg worst %.1f deg%s' % (
                                 side_cos, lab, int(sel.sum()), len(T), float(area_t[sel].sum()), float(area_t.sum()), float(dev.mean()), float(dev.max()),

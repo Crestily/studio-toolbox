@@ -1,13 +1,27 @@
-drum 0: half width 12.30, front 18 + far 18 openings (3 rows x 6 columns each), orientation worst 0.00 deg, tracking worst 22.24 deg, overlapping placements 0, cut+hollow 2.2 s, faces 14764, volume 585.50 m3 (solid 4467.85, openings+void removed 3882.34), closed True manifold True surface components 1
-   positions: z 1.58..6.38, azimuth -18.7..48.2, columns at 2.00 m, rows at 2.40 m, distinct faces per row [6, 6, 6]
-drum 1: half width 10.10, front 18 + far 18 openings (3 rows x 6 columns each), orientation worst 0.00 deg, tracking worst 23.37 deg, overlapping placements 0, cut+hollow 1.9 s, faces 13910, volume 418.93 m3 (solid 3011.82, openings+void removed 2592.89), closed True manifold True surface components 1
-   positions: z 9.58..14.38, azimuth 9.0..88.3, columns at 2.00 m, rows at 2.40 m, distinct faces per row [6, 6, 6]
-drum 2: half width 7.90, front 18 + far 18 openings (3 rows x 6 columns each), orientation worst 0.00 deg, tracking worst 24.63 deg, overlapping placements 0, cut+hollow 1.5 s, faces 12214, volume 276.76 m3 (solid 1841.29, openings+void removed 1564.53), closed True manifold True surface components 1
-   positions: z 17.58..22.38, azimuth 44.0..131.9, columns at 2.00 m, rows at 2.40 m, distinct faces per row [6, 6, 6]
-drum 3: half width 5.70, front 12 + far 12 openings (3 rows x 4 columns each), orientation worst 0.00 deg, tracking worst 18.31 deg, overlapping placements 0, cut+hollow 0.8 s, faces 8040, volume 167.57 m3 (solid 957.83, openings+void removed 790.26), closed True manifold True surface components 1
-   positions: z 25.58..30.38, azimuth 85.7..166.2, columns at 2.00 m, rows at 2.40 m, distinct faces per row [4, 4, 4]
-4 drums: 66 openings on the near faces, 66 on the far faces, 132 in total, 6.7 s for the whole build
-merged: 24215 verts 48928 faces, volume 1448.76 m3, closed True manifold True, 4 separate drums (stacked, not fused)
-window area: 132 openings of 1.10 x 1.80 m = 261.4 m2 of opening, 22.7% of the 1152.0 m2 of wall the four drums enclose
-saved scenes/renders/tower_openings_p1_f0c01e8f.png
-saved scenes/renders/tower_openings_p1_8257ffcb_clay.png
+PLUMB, cell 0.80 m / 12 bands
+  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 22.24 deg, closest pair 1.89 m, cut+hollow 2.4 s, faces 14470, volume 585.28 m3 of solid 4467.85, closed True manifold True components 1
+  drum 1: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 22.88 deg, closest pair 2.14 m, cut+hollow 1.8 s, faces 13496, volume 418.85 m3 of solid 3011.82, closed True manifold True components 1
+  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 24.62 deg, closest pair 1.97 m, cut+hollow 1.6 s, faces 12094, volume 276.68 m3 of solid 1841.29, closed True manifold True components 1
+  drum 3: 12 near + 12 far (3 rows x 4 columns), plumb-vs-normal worst 18.30 deg, closest pair 2.06 m, cut+hollow 0.8 s, faces 7988, volume 167.42 m3 of solid 957.83, closed True manifold True components 1
+  total: 132 openings, 6.8 s, merged 48048 faces 1448.23 m3 closed True manifold True, 4 separate drums
+  saved scenes/renders/tower_openings_p2_f89adf72.png
+  saved scenes/renders/tower_openings_p2_622c34d3_clay.png
+PLUMB, cell 0.60 m / 16 bands
+  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 23.31 deg, closest pair 1.96 m, cut+hollow 5.0 s, faces 20644, volume 585.62 m3 of solid 4471.18, closed True manifold True components 1
+  drum 1: 21 near + 21 far (3 rows x 7 columns), plumb-vs-normal worst 23.68 deg, closest pair 1.90 m, cut+hollow 3.9 s, faces 20434, volume 414.78 m3 of solid 3014.17, closed True manifold True components 1
+  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 20.34 deg, closest pair 1.97 m, cut+hollow 2.8 s, faces 16380, volume 276.65 m3 of solid 1843.43, closed True manifold True components 1
+  drum 3: 15 near + 15 far (3 rows x 5 columns), plumb-vs-normal worst 14.16 deg, closest pair 1.81 m, cut+hollow 1.8 s, faces 13066, volume 163.29 m3 of solid 959.02, closed True manifold True components 1
+  total: 144 openings, 13.9 s, merged 70524 faces 1440.33 m3 closed True manifold True, 4 separate drums
+  saved scenes/renders/tower_openings_p2_c301960b.png
+  saved scenes/renders/tower_openings_p2_07b538fe_clay.png
+CELL-SIZE CONTROL
+  drum 0: volume 585.28 vs 585.62 m3 (0.06% apart), faces 14470 vs 20644, closed True/True, manifold True/True, openings 36 vs 36, columns 6 vs 6
+  drum 1: volume 418.85 vs 414.78 m3 (0.97% apart), faces 13496 vs 20434, closed True/True, manifold True/True, openings 36 vs 42, columns 6 vs 7
+  drum 2: volume 276.68 vs 276.65 m3 (0.01% apart), faces 12094 vs 16380, closed True/True, manifold True/True, openings 36 vs 36, columns 6 vs 6
+  drum 3: volume 167.42 vs 163.29 m3 (2.47% apart), faces 7988 vs 13066, closed True/True, manifold True/True, openings 24 vs 30, columns 4 vs 5
+  merged volume 1448.23 vs 1440.33 m3
+  a finer cell than 0.60 m is NOT RUN HERE: bool1 subtract peaks at 1572 MB on a 6048-face operand and above 1770 MB at 0.50 m,
+  and this box has 1770 MB, so the 0.50 m build is killed (exit 137). The peak is set by operand A, not by the cutter count:
+  2784 faces peak 394 MB with 1 cutter and 394 MB with 36; 4992 faces peak 1073 MB either way; 6048 faces peak 1572 MB.
+  coverage, coarse: the band covers 13.0% of the row it sits on (11.51 m of 88.50 m around the section), so 6.0 of the 46.1 columns that fit the whole section land on this face. side_cos 0.90 sets this, not the spacing: widen it to reach the face edges, and remember the rest of the section is another call.
+  coverage, fine:   the band covers 13.5% of the row it sits on (11.94 m of 88.52 m around the section), so 6.0 of the 44.5 columns that fit the whole section land on this face. side_cos 0.90 sets this, not the spacing: widen it to reach the face edges, and remember the rest of the section is another call.

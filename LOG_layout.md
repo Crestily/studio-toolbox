@@ -264,3 +264,45 @@ WHICH SECTIONS I CLOBBERED AND WHICH I RESTORED (asked for while it was fresh): 
 fix and THE FREEFORM PASSES; I restored all three in 57aee67. My own ARRAY-ON-FACE section was deleted by someone else's rebase and
 is recovered verbatim earlier in this file. The pass 27/28/29 triplication is still in docs/LOG.md and may be the buildings agent's
 loss, not mine.
+
+## PLUMB IS THE DEFAULT; CELL SIZE AND THE BOOLEAN'S MEMORY WALL
+Parent decision: plumb, not normal-following. `face_array(..., axis='plumb')` is now the default; `axis='normal'` keeps the old
+behaviour and `axis='up'` is there for panels. The report gains an `axis` line stating how far the element's z sits from the surface
+normal (mean and worst), and a `coverage` line stating how much of the row the band actually covers.
+
+COVERAGE, DECLARED RATHER THAN ASSUMED: side_cos 0.90 covers 13.0 per cent of the row (11.51 m of 88.50 m around the base section), so
+6.0 of the 46.1 columns that fit the whole section land on this face. That is the number nobody was reading before. The rest of the
+section is another call.
+
+CELL-SIZE CONTROL (parent's ask: does the openings result depend on the mesh). Same drum, two densities, both plumb:
+| drum | volume 0.80 m / 0.60 m | apart | faces | openings | columns | closed | manifold |
+|---|---|---|---|---|---|---|---|
+| 0 | 585.28 / 585.62 m3 | 0.06% | 14470 / 20644 | 36 / 36 | 6 / 6 | True/True | True/True |
+| 1 | 418.85 / 414.78 m3 | 0.97% | 13496 / 20434 | 36 / 42 | 6 / 7 | True/True | True/True |
+| 2 | 276.68 / 276.65 m3 | 0.01% | 12094 / 16380 | 36 / 36 | 6 / 6 | True/True | True/True |
+| 3 | 167.42 / 163.29 m3 | 2.47% |  7988 / 13066 | 24 / 30 | 4 / 5 | True/True | True/True |
+Closed, manifold and one-surface-component hold at both densities on all four drums. Volume agrees to 0.06-2.47 per cent.
+
+FINDING — THE OPENING COUNT IS MESH-DEPENDENT. Drums 1 and 3 gained 6 openings when the cell went from 0.80 to 0.60 m (36->42, 24->30).
+Cause: n_cols='auto' takes the count from the measured length of the selected band (11.51 m at 0.80, 11.94 m at 0.60), and an integer
+count flips when that length crosses a step boundary (5.76 -> 5.97 -> 7). The band length is a mesh artifact, not a declared dimension,
+so the count inherits the mesh. Fix, not yet built: declare the face EXTENT in metres (how wide a band the openings should cover) and
+derive the count from that, so the number the designer said is the number placed. Until then, treat n_cols='auto' counts as
+mesh-dependent and quote the cell size with them.
+
+FINDING — BOOL1'S MEMORY WALL, AND WHY BATCHING CUTTERS DOES NOT HELP. Peak RSS during one subtract, measured on one drum:
+| operand A faces | peak MB, 1 cutter | peak MB, 36 cutters |
+|---|---|---|
+| 2784 | 394 | 394 |
+| 4992 | 1073 | 1073 |
+| 6048 | 1572 | not run |
+| ~7800 (0.50 m cell) | killed, exit 137 | killed, exit 137 |
+The peak depends on operand A alone: the same 4992-face operand peaks at 1073 MB whether it is cut by 1 cutter or by 36. Splitting the
+cutters into four batches therefore changes nothing (tested at 0.50 m, killed in the first batch of 9). This box has 1770 MB, so a
+subtract is capped at about 6000 input faces here; the 0.50 m tower cannot be built on it. Either subtract needs a spatial index or it
+needs to be chunked on OPERAND A (split the solid into regions, cut, re-merge), not on the cutters.
+
+PINNED FAILURE COMMITTED: tests/data/bool1_hollow_then_cut.npz (42 KB) plus scripts/repro_bool1_hollow_then_cut.py. Operand A is the
+hollow shell (609.20 m3, 5104 faces), operand B is the 18 window cutters. Result: 8274.52 m3, closed False, manifold False, 18
+non-manifold edges, 35 flipped edges, 134 boundary edges, 4.66 s, warning only. A subtract that returns more volume than it started
+with should be refused, not warned about.
