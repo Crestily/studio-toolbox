@@ -2510,3 +2510,21 @@ This is the same class as everything else this week: a value accepted in one pla
 
 ## FAULT NAMED: form1.Mass sections are a 96-point polygon distance (found on the capital, p00/p01, 4 Dec)
 A plain round tube swept through form1.Mass folds at its underside at h 5 mm (thinnest opposite pair 4.35 mm) and the same tube through the kernel's superellipse section (n=2) does not; at h 8 mm both fold (0.78 mm pair). Whether the polygon's own vertices show as a crease depends on the cell size: the sampler class of defect (128 vs 256). A circle should not be a polygon. Not fixed here; capital.volute() uses the superellipse path.
+## 15:3x - ENVELOPE CONSTRUCTION (core/form2.py): keys solved, not authored, and the fit is checked on the built field
+- An envelope is the same object as a mass: a spine plus keys (FORM_AUTHORING.md). So form2.fit solves the keys instead of
+  asking for them: at each of n_keys stations the section is an ellipse (w, h, dx, dy) in the kernel's own frame, chosen to
+  contain every point, then the built field is asked whether the points are actually inside. The fit runs in the frames of a
+  sampled spine; the field is what gets built; the fit can be right and the mass still wrong, so the check is on the field.
+  If points are outside the keys widen and rebuild, and if it still cannot contain them it RAISES rather than returning a
+  mass that does not do what it says.
+- Tested on the freeform mass's own surface (core/test_form2.py, all pass):
+    25,752 of 25,752 surface points inside, min clearance 103.6 mm, worst outside 0.0000 m
+    envelope volume 0.0617 m3 against the mass 0.0320 m3, so it is 1.93x the volume of what it encloses
+    mesh valid: closed, 0 boundary edges, fold-backs PASS, resolution floor PASS, self-intersection PASS, creases 0 chains
+      (correct: an ellipse envelope has no sharp feature, and unlike the keel question this zero is the right answer)
+    negative control: a point 5 m away reads 7.90 m outside. The instrument fails when the thing it measures is absent.
+    straight case: a straight spine with a wavy point run, contained, closed, min clearance 13.9 mm
+- KNOWN LOOSENESS, recorded rather than hidden: the fit takes the max extent per key window and then the smallest ellipse
+  round that box, so the clearance is 10x the 10 mm margin asked for, and the max-per-window rule leaves visible ridges at
+  the key stations (below the 20 deg crease threshold, so they score zero, but they are there in the clay). The next step is
+  a least-squares key fit with the containment as a constraint instead of a max, which should remove both.

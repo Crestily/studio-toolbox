@@ -1,0 +1,58 @@
+"""Envelope construction: the pinned cases. Run: python3 core/test_form2.py"""
+import sys, os
+import numpy as np
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+import form2 as E
+import form1 as F
+import formcheck1 as K
+
+SPINE = np.array([[0, 0, 0], [0.22, 0.055, 0.075], [0.50, 0.030, 0.115], [0.76, -0.055, 0.070], [0.98, -0.020, -0.020]])
+
+
+def opened(f=0.45):
+    s = SPINE.copy(); s[:, 1:] = SPINE[:, 1:] * f; return s
+
+
+def test_contains_a_real_surface():
+    """An envelope round the freeform mass contains every one of its vertices, and the mass is a valid closed mesh."""
+    V = np.load('renders/form1/freeform.npz')['V']
+    m, rep = E.fit(opened(), V[::5], n_keys=7, margin=0.01)
+    ok, out, worst, clear = E.contains(m, V)
+    assert ok and out == 0, (out, worst)
+    assert clear >= 0.01, clear
+    VV, Fc = m.mesh(h=0.008, k=0.01)
+    M = K.Mesh(VV, Fc)
+    assert M.all_closed and M.n_boundary_edges == 0, (M.all_closed, M.n_boundary_edges)
+    assert K.self_intersections(M)['verdict'] == 'PASS'
+    assert M.volume > 0
+    print('  contains the mass: %d points inside, min clearance %.4f m, envelope volume %.4f m3' % (len(V), clear, M.volume))
+
+
+def test_negative_control():
+    """A point outside must read outside. The instrument has to fail when the thing it measures is absent."""
+    V = np.load('renders/form1/freeform.npz')['V']
+    m, _ = E.fit(opened(), V[::5], n_keys=7, margin=0.01)
+    ok, out, worst, _ = E.contains(m, np.array([[5.0, 5.0, 5.0]]))
+    assert not ok and out == 1 and worst > 1.0, (ok, out, worst)
+    print('  negative control: a point 5 m away reads outside (%.3f m out)' % worst)
+
+
+def test_straight_case():
+    """A straight spine and a straight run of points: contained, and the envelope is a valid closed solid."""
+    spine = np.array([[0, 0, 0], [0.3, 0, 0], [0.6, 0, 0]])
+    t = np.linspace(0.02, 0.58, 200)
+    pts = np.stack([t, 0.02 * np.sin(t * 9), 0.015 * np.cos(t * 7)], 1)
+    m, rep = E.fit(spine, pts, n_keys=5, margin=0.005)
+    ok, out, _, clear = E.contains(m, pts)
+    assert ok and out == 0 and clear >= 0.005, (out, clear)
+    VV, Fc = m.mesh(h=0.01, k=0.01)
+    M = K.Mesh(VV, Fc)
+    assert M.all_closed and K.self_intersections(M)['verdict'] == 'PASS'
+    print('  straight case: contained, min clearance %.4f m, closed %s' % (clear, M.all_closed))
+
+
+if __name__ == '__main__':
+    test_contains_a_real_surface()
+    test_negative_control()
+    test_straight_case()
+    print('form2: all tests pass')
