@@ -1330,3 +1330,22 @@ radius 0.0077 -> 0.0034 m.
 So the taper is now on the right chain by label and the wrong chain by geometry. Next: follow the axis by
 GEOMETRY - the chain that stays nearest the vertical - and taper to a fraction of the base radius at the axis top
 with a declared power rather than a straight line to the tip of a bent apical.
+
+## Two definitions of "the axis" give opposite results, and neither is right yet
+
+Tapered along the chain from the highest node down (p70):
+  h 0.70 0.2909 m (24.1 px) | 0.80 0.1966 (16.3) | 0.90 0.1063 (8.8) | 0.97 0.0395 (3.3)   needle gone
+  but a limb at the upper left carries the trunk's radii and reads as a fat blunt finger, and the distribution
+  moved with it (sub-pixel 0.818, finest class median 0.0034 m).
+Tapered along the steepest-ascent chain (p71, current code), 36 nodes from z 8.91 to 18.90:
+  h 0.70 0.0332 m (2.8 px) | 0.80 0.0141 (1.2) | 0.90 0.0067 (0.6) | 0.97 0.0039 (0.3)   needle back
+The two chains diverge above the bend: the steepest-ascent chain leaves the trunk where it bends, so the taper
+lands on nodes that are not the ones drawn as the trunk in the crown.
+Both chains are defensible and they disagree, which means the defect is upstream: the axis bends far enough that
+"which chain is the trunk" is a real question. The next measurement is not another taper: identify the fat limb in
+p70 - its radius against its siblings and whether it is a lateral or the apical continuation - because that
+decides which chain the taper belongs on.
+Also corrected: the render filename hash is a PARAMETER fingerprint, not a geometry fingerprint. p70 and p71
+produced the same filename hash while their vertex arrays differ (checked directly in the npz), so an identical
+filename hash does NOT prove a change had no effect. The no-effect detector is two settings against the vertex
+hash, which is exactly the liveness check.

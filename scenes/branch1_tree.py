@@ -549,14 +549,32 @@ def build(verbose=True):
             # a fat blunt finger at the upper left of p69, and it also pulled the whole radius distribution down
             # (sub-pixel share 0.769 -> 0.818, order-1 median 0.0077 -> 0.0034 m). The chain is the stem system
             # only, from its own highest node down.
+            # THE AXIS IS FOUND BY GEOMETRY, NOT BY LABEL. Following the stem system walks down the apical
+            # continuation, which bends far to one side, so that limb took the trunk's radii and read as a fat
+            # blunt finger. The axis is the chain that gains the most height per metre: at each node, the child
+            # whose direction is steepest upward, starting from the base node.
             _sys = np.asarray(net.system)
             _stem_nodes = np.where(_sys == 'stem')[0]
-            _top = int(_stem_nodes[int(np.argmax(net.P[_stem_nodes, 2]))])
-            _pth = [_top]
-            _c = _top
-            while net.parent[_c] >= 0 and _sys[int(net.parent[_c])] == 'stem' and len(_pth) < len(net.P):
-                _c = int(net.parent[_c]); _pth.append(_c)
-            _pth = _pth[::-1]
+            _base = int(_stem_nodes[int(np.argmin(net.P[_stem_nodes, 2]))])
+            _kids = {}
+            for _i in range(len(net.P)):
+                _q = int(net.parent[_i])
+                if _q >= 0:
+                    _kids.setdefault(_q, []).append(_i)
+            _pth = [_base]; _c = _base
+            while _c in _kids and len(_pth) < 4000:
+                _best, _bz = -1, -2.0
+                for _k in _kids[_c]:
+                    _d = net.P[_k] - net.P[_c]
+                    _n = float(np.linalg.norm(_d))
+                    if _n < 1e-9:
+                        continue
+                    _up = float(_d[2]) / _n
+                    if _up > _bz:
+                        _bz, _best = _up, _k
+                if _best < 0 or _bz <= 0.0:
+                    break
+                _pth.append(_best); _c = _best
             _z = np.array([net.P[i][2] for i in _pth])
             # A TAPER MUST BE SCALE-FREE. Written as an absolute tip radius (0.012 m) and an absolute start
             # height (Z_TRUNK_TOP - 0.5), it was correct for the tree it was written for and wrong for the next
