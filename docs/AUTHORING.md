@@ -187,3 +187,13 @@ For anything made of layered thin sheets (petals, scales, feathers, tiles, cladd
 - **The sector rule assumes straight blades on their centrelines.** A curled petal leaves its centreline radius, and the gate then exempts pairs that in fact cross. That blindness is the price of a fast warning; do not try to make the sector rule exact, its conservatism is the feature.
 - **Two formulas circulate for the lateral limit, and they differ by a factor of about 2.4 at 137.5 degrees:** `w_i + w_j < 2 r sin(dphi/2)` (centrelines as chords from a shared hinge; nest1's form) versus `w < r / tan(dphi/2)`. On the 34-petal flower the exact test's crossings start where the chord form predicts (pairs 25-26 onward), which backs the chord form, on one case. If you derive this again, check which form you got.
 - **Stacking on a shared hinge has its own arithmetic:** layers dtheta apart in tilt are dtheta x d apart at distance d, so they clear only where dtheta x d >= the needed gap (`nest1.stack_capacity`, an authoring-time check), and where that cannot hold, per-layer radial attachment offsets close it (`nest1.stack_offsets`). No solver can clear a stack that fails stack_capacity; the fix is the placement law.
+
+## Clay renders: neutral ambient, white lights, saturation zero (terrain1, found on the mountain)
+
+A clay render shows shape only. Setting every albedo to one grey is not enough: `shade1.render(sky=..., ground=...)` colours the ambient term, and a warm sun plus a blue fill colour the direct light. On the mountain this put blue shadows and warm highlights on a "clay" picture, which looked like depth and was a sky in the shading.
+
+Rule: under clay, pass neutral grey `sky` and `ground`, use white lights, no fill tint. Check it, do not eyeball it: the saturation (max channel minus min channel, 0..255) of every subject pixel must be 0. Mountain: median 14, p99 33 before the fix; 0 and 0 after. Three lines of numpy:
+`a=np.asarray(Image.open(f)).astype(float); m=a[...,0]!=a[5,5,0]; print((a.max(2)-a.min(2))[m].max())`
+
+## Dark dots on steep crest faces: test coverage first (terrain1)
+Same field, same camera, only the sample density changed (extra sub-cell points on every cell steeper than 15 deg instead of 54 deg, 1.58M points): isolated dark pixels fell from 777 to 73 (components 246 to 26). If dots shrink with density, it is coverage (renderer), not geometry. The field had 0 of 233,500 cells with a normal swing over 30 deg.

@@ -11,15 +11,20 @@ import numpy as np
 
 
 def grow(start, z0, headings, rng, ds=350.0, wander=0.30, descent_deg=(7.0, 17.0), step_prob=0.10, step_drop=(60.0, 160.0),
-         branch_prob=0.12, branch_deg=(32.0, 68.0), max_gen=3, z_stop=800.0, max_len=60, knob_prob=0.06, knob_rise=(80.0, 220.0), branch_descent=None, descent_jitter=3.0):
+         branch_prob=0.12, branch_deg=(32.0, 68.0), max_gen=3, z_stop=800.0, max_len=60, knob_prob=0.06, knob_rise=(80.0, 220.0), branch_descent=None, descent_jitter=3.0, long_curve=0.0, long_len=4000.0):
     """Grow a tree of ridge segments from one summit. Returns array (n,8): x0,y0,z0,x1,y1,z1,gen,branch_id.
     descent_deg: along-ridge descent angle range per step; step_prob/step_drop: occasional steep step (a crag shelf) of that many metres;
     knob_prob/knob_rise: the crest rises again (a sub-summit) before continuing down."""
     segs = []; bid = [0]
-    def run(p, z, hd, gen, b):
+    rho = np.exp(-ds / long_len)
+    def run(p, z, hd, gen, b, c=None):
+        # two scales of bend: `wander` is the short one (per step); c is a slowly varying turn rate (AR(1), correlation length long_len m,
+        # steady std long_curve rad per step) that rides under it and is inherited by branches
+        c = rng.normal(0, long_curve) if c is None else c
         mean_ang = rng.uniform(*branch_descent) if branch_descent else None   # each ridge gets its own steepness
         for _ in range(max_len):
-            hd = hd + rng.normal(0, wander)
+            c = rho * c + np.sqrt(1 - rho * rho) * rng.normal(0, long_curve)
+            hd = hd + c + rng.normal(0, wander)
             ang = np.radians(rng.uniform(*descent_deg) if mean_ang is None else max(2.0, mean_ang + rng.normal(0, descent_jitter)))
             dz = ds * np.tan(ang)
             if rng.random() < step_prob:
@@ -30,7 +35,7 @@ def grow(start, z0, headings, rng, ds=350.0, wander=0.30, descent_deg=(7.0, 17.0
             segs.append((p[0], p[1], z, q[0], q[1], z1, gen, b))
             if gen < max_gen and rng.random() < branch_prob and z1 > z_stop + 300:
                 bid[0] += 1
-                sgn = rng.choice([-1, 1]); run(q, z1 - rng.uniform(20, 120), hd + sgn * np.radians(rng.uniform(*branch_deg)), gen + 1, bid[0])
+                sgn = rng.choice([-1, 1]); run(q, z1 - rng.uniform(20, 120), hd + sgn * np.radians(rng.uniform(*branch_deg)), gen + 1, bid[0], c)
             p, z = q, z1
             if z < z_stop:
                 break

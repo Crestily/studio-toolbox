@@ -45,3 +45,8 @@ CLAY=1 did set albedo to one grey, but shade1.render was given sky=(0.42,0.55,0.
 ridgenet1.rasterize(per_branch=...) and grow(branch_descent=...): each ridge gets its own side slope, crest rounding, flank exponent, descent angle. Hand-tuned in mountain_build2: beta(0.7,2.2) sharpness (4 of 83 sharp), rounding floor 3 cells.
 ## Dots tests (no render), n2 field 500x467
 Normal swing vs 3x3 mean >30 deg: 0 cells. So not bad normals on the field. Cells >5 m from 3x3 median: 12456 (2329 >20 m): crests are not spike-free, unresolved. Backface test by camera is not decisive (the far side of the massif is one big component).
+
+## Pass 4: two-scale ridge curvature, 0 vs 12 erosion, dots density test
+- ridgenet1.grow(long_curve, long_len): a slowly varying turn rate (AR(1), 4 km correlation) under the per-step wander, inherited by branches. LCURVE=0.28 was too wiggly and made saw-tooth crest bumps at segment spacing; 0.12 used. descent_jitter 1.0, step_prob/knob_prob 0.03.
+- Dots density test: 777 -> 73 dark pixels with 4x sample density on steep cells. Coverage, render side.
+- 0 vs 12 erosion iterations (K=6, incision_width 1.2): mean height change -46 m, p1 -263 m, 75% of cells change by >5 m. Visible: parallel gullies with ridges between on the main face. Faults: spacing is too regular (corrugated), the foothill apron is still a smooth plane (erosion does not cut it).
