@@ -57,3 +57,6 @@ The 6% sliver rate I reported for adaptive meshes was NOT mostly transition tria
 Idea logged, not built: true adaptive octree extractor (dual contouring across levels) would cut extraction compute; the parent decided compute is not the bottleneck.
 
 Render naming (from main): every bool1 render is written as scenes/renders/bool1_p<pass>_<first 8 of sha256>.png and never reused. Old docs/bool1_sheet*.png and bool1_facade.png were renamed accordingly (p1, p2, p3).
+
+### Project pattern: repairs that cannot prove themselves return the input
+A repair or simplification step re-checks closed, manifold and volume on its own result and returns the INPUT unchanged, with a flag saying so (kept=False), when it cannot prove it did not break the mesh. Examples: simplify (returns input if the result is not closed/manifold), reduce_slivers, fuse_adaptive's ungroup loop. A mesh tool called from a scene must never return something worse than what it was given.

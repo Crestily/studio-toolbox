@@ -45,3 +45,63 @@ def blend_by_part(owner, blend, W, values, smooth=True):
     values = np.asarray(values, float)
     if not smooth: return values[owner]
     return np.tensordot(W.astype(float), values, axes=(1, 0))
+
+
+# ----------------------------------------------------------------------------- parametric (u, theta) channel and part-local markings
+def colour_weights(fields, V, k_colour):
+    """Partition of unity for COLOUR at the vertices, with its own blend width. k_colour = the geometric fillet k reproduces fuse's weights;
+    smaller sharpens a two-colour joint, larger softens it. Geometry is untouched: weights are replayed from the fields, not the mesh."""
+    nF = len(fields); kc = list(k_colour) if isinstance(k_colour, (list, tuple)) else [k_colour] * nF
+    return ownership(fields, kc, V)
+
+
+def part_coords(fields, V, W, wmin=1e-3):
+    """Per-field (u, theta) at the vertices where that field has weight >= wmin (NaN elsewhere). Returns U, TH of shape (nV, nF).
+    Fields without .coords (not sweep_field) stay NaN. Cost: one coords() call per field, on the vertices it has weight at."""
+    nV, nF = W.shape; U = np.full((nV, nF), np.nan); TH = np.full((nV, nF), np.nan)
+    for i, f in enumerate(fields):
+        if not hasattr(f, 'coords'): continue
+        m = W[:, i] >= wmin
+        if m.any(): U[m, i], TH[m, i] = f.coords(np.asarray(V)[m])
+    return U, TH
+
+
+def paint(fields, V, W, U, TH, rules, base):
+    """Colour that follows parts and their parametric markings, no world coordinates.
+    base[i]: RGB of part i. rules[i]: None or a list of markings; a marking is a function (u, theta) -> (rgb, alpha) with alpha in 0..1 (its
+    own edge softness lives in alpha). A vertex colour = sum_i W[v, i] * (base[i] mixed with the markings of part i read at part i's own
+    (u, theta)). Where two parts meet, the weights decide whose marking shows, so a marking near a joint fades instead of tearing."""
+    base = np.asarray(base, float); C = np.zeros((len(V), 3))
+    for i in range(W.shape[1]):
+        ci = np.tile(base[i], (len(V), 1)); m = W[:, i] > 1e-6
+        if rules and rules[i] and m.any():
+            for mk in rules[i]:
+                rgb, al = mk(U[m, i], TH[m, i]); al = np.nan_to_num(al)
+                ci[m] = ci[m] * (1 - al[:, None]) + np.asarray(rgb, float) * al[:, None]
+        C += W[:, i:i + 1] * ci
+    return C
+
+
+def band(lo, hi, soft=0.0):
+    """alpha = 1 for lo <= x <= hi, fading linearly over `soft` outside (soft=0: hard edge)."""
+    def a(x):
+        if soft <= 0: return ((x >= lo) & (x <= hi)).astype(float)
+        return np.clip(1 - np.maximum(lo - x, x - hi) / soft, 0, 1)
+    return a
+
+
+def angular_band(centre, half, soft=0.0):
+    """alpha for an arc of theta around `centre` (wraps at +-pi)."""
+    def a(t):
+        d = np.abs((t - centre + np.pi) % (2 * np.pi) - np.pi)
+        return ((d <= half).astype(float) if soft <= 0 else np.clip(1 - np.maximum(d - half, 0) / soft, 0, 1))
+    return a
+
+
+def count(U, TH, W, i, u=None, theta=None, wmin=0.5):
+    """Honest inspection: how many vertices read part i with weight >= wmin, inside the given u range and/or theta arc ((centre, half)).
+    A marking that owns zero vertices returns 0, so a mis-placed marking is found by counting, not by looking."""
+    m = W[:, i] >= wmin
+    if u is not None: m &= (U[:, i] >= u[0]) & (U[:, i] <= u[1])
+    if theta is not None: m &= np.abs((TH[:, i] - theta[0] + np.pi) % (2 * np.pi) - np.pi) <= theta[1]
+    return int(m.sum())
