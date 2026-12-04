@@ -312,7 +312,7 @@ def hair(P):
                        region=np.minimum(P[:, 0] - 0.008, 1.634 - P[:, 2]), rim=0.004, rim_h=0.002)
     d = cap
     for (root, mid, tip, w, tw, up) in _strands():
-        d = blend(d, swept_sheet(P, [root, mid, tip], half_w=0.026 * w, half_t=0.009,
+        d = blend(d, swept_sheet(P, [root, mid, tip], half_w=0.030 * w, half_t=0.017,
                                  taper=(1.0, 0.30), twist=tw, up=up, r=0.006), 0.012)
     return d
 
@@ -357,8 +357,17 @@ def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
     st = _torso(grow=0.022, zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100)
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
+    kz = L['knee_joint'][2]
     for sy in (1, -1):
-        lg = [x for x in _leg(sy, 0.016) if x[3] >= L['ankle_joint'][2] + 0.050]
+        lg = []
+        for (i, cx, cy, z, hu, hv, sp, pw) in _leg(sy, 0.016):
+            if z < L['ankle_joint'][2] + 0.050:
+                continue
+            t = z - kz
+            hu -= 0.013 * np.exp(-(t / 0.038) ** 2)      # the knee pulls the cloth in
+            hv -= 0.011 * np.exp(-(t / 0.038) ** 2)
+            hu += 0.009 * np.exp(-((t + 0.115) / 0.055) ** 2)   # calf
+            lg.append((i, cx, cy, z, hu, hv, sp, pw))
         d = blend(d, swept_loft(P, stations=lg, safety=0.85, dome=(1.0, 0.0)), 0.008)
     return d
 
@@ -426,6 +435,7 @@ VIEWS = {
     'fullsideform': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
     'hand': dict(pos=(0.45, 0.62, 0.78), target=(0.02, 0.21, 0.72), fov=20),
     'feet': dict(pos=(0.62, 0.40, 0.20), target=(0.03, 0.10, 0.05), fov=26),
+    'waist': dict(pos=(1.05, -0.75, 1.05), target=(0.02, 0.0, 0.90), fov=26),
 }
 
 if __name__ == '__main__':

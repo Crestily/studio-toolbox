@@ -252,3 +252,12 @@
 - Still wrong: it reads as a soft slipper. No toes, no heel definition, no sole edge, no straps, and
   the sole cut is only visible from the side. Next: a big toe and a toe block, a heel that steps in,
   a sole plate 10 mm thick.
+
+## 02:28 - knee in the pants, thicker hair strands
+- Pants legs get a knee: a 13 mm pinch of the section at the knee over +-38 mm and a 9 mm calf bulge
+  115 mm below it, applied to the pants stations only so the bare leg keeps its shape.
+- Hair strands thickened (half thickness 9 -> 17 mm, width 30 mm). From the side they still read as
+  flat blades rather than clumps of hair.
+- Side view exposes what the three quarter view hides: the ear is a flat plate stuck on the side, the
+  jacket back leaves a flap below the waist, the sleeve is one sausage in front of the torso, and the
+  foot has no heel. Those are the next four.
