@@ -100,6 +100,74 @@ def junction_points(A, B, h, band=None, max_pts=4000):
     return P
 
 
+def refine_curve(A, B, P, h, iters=14):
+    """Newton-project junction points onto the intersection curve (A = B = 0) by the minimum-norm step."""
+    P = P.copy(); e = 0.5 * h
+    for _ in range(iters):
+        a, b = A(P), B(P); nA, nB = _grad(A, P, e), _grad(B, P, e)
+        G = np.stack([np.einsum('ij,ij->i', nA, nA), np.einsum('ij,ij->i', nA, nB), np.einsum('ij,ij->i', nB, nB)], 1)
+        det = G[:, 0] * G[:, 2] - G[:, 1] ** 2
+        ok = det > 1e-6
+        l1 = np.where(ok, (G[:, 2] * a - G[:, 1] * b) / np.where(ok, det, 1), 0)
+        l2 = np.where(ok, (G[:, 0] * b - G[:, 1] * a) / np.where(ok, det, 1), 0)
+        P = P - l1[:, None] * nA - l2[:, None] * nB
+    return P, (np.abs(A(P)) < 0.005 * h) & (np.abs(B(P)) < 0.005 * h)
+
+
+def curve_radii(A, B, h, win=None, max_pts=6000):
+    """Local radius of curvature along the intersection curve of A and B: the curve is sampled by refining junction
+    points onto A = B = 0, and at each point a circle is fitted (PCA plane, algebraic circle) to the curve points within
+    `win` (default 3h). Returns radii (m), np.inf where the neighbourhood is straight. Recovers only the part of the curve
+    the junction search finds; a curve narrower than the 1.5h band is missed (n reported by the caller)."""
+    from scipy.spatial import cKDTree
+    A, B = _union(A), _union(B)
+    P0 = junction_points(A, B, h, max_pts=max_pts)
+    if len(P0) == 0:
+        return np.zeros(0), np.zeros((0, 3))
+    P, ok = refine_curve(A, B, P0, h)
+    P = P[ok]
+    if len(P) < 10:
+        return np.zeros(0), P
+    win = 3 * h if win is None else win
+    T = cKDTree(P); R = np.full(len(P), np.inf)
+    for i, nb in enumerate(T.query_ball_point(P, win)):
+        if len(nb) < 6: continue
+        Q = P[nb] - P[nb].mean(0)
+        u, sv, vt = np.linalg.svd(Q, full_matrices=False)
+        if sv[1] < 1e-3 * sv[0] or sv[0] < 0.5 * win: continue        # a straight run
+        x, y = Q @ vt[0], Q @ vt[1]
+        M = np.stack([x, y, np.ones_like(x)], 1)
+        try:
+            c = np.linalg.lstsq(M, -(x * x + y * y), rcond=None)[0]
+        except np.linalg.LinAlgError:
+            continue
+        r2 = c[0] ** 2 / 4 + c[1] ** 2 / 4 - c[2]
+        if r2 > 0: R[i] = np.sqrt(r2)
+    return R, P
+
+
+TIGHT_FRACTION = 0.5
+
+
+def curve_check(A, B, r, h, raise_=True):
+    """Curvature cap. Local radius of curvature along the intersection curve (window 1.5h); a point is tight when its radius is
+    under 2r (the rolling ball of radius r cannot follow it). Refuses when more than TIGHT_FRACTION of the curve is tight, printing
+    the minimum, the 10th percentile and the fraction. Short corners of a curve made of straight runs (a prism meeting a wall)
+    are tight by nature and stay under the fraction; a curve that is tight everywhere (a thin child piercing a parent) does not."""
+    R, P = curve_radii(A, B, h, win=1.5 * h)
+    if len(R) == 0:
+        return dict(n=0, rho_min=None, rho_p10=None, tight=None)
+    f = R[np.isfinite(R)]
+    tight = float((R < 2 * r).mean())
+    out = dict(n=int(len(R)), rho_min=float(f.min()) if len(f) else None, rho_p10=float(np.percentile(f, 10)) if len(f) else None,
+               tight=tight, r=float(r), cap_half_min=0.5 * float(np.percentile(f, 50)) if len(f) else None)
+    if raise_ and tight > TIGHT_FRACTION:
+        raise BlendRefused('radius %.4g m: %.0f%% of the intersection curve has a local radius of curvature under 2r (min %.4g m, '
+                           'p10 %.4g m, median %.4g m); no legal blend radius at this size. Use a construction change (thicken the child).'
+                           % (r, 100 * tight, out['rho_min'], out['rho_p10'], np.median(f)))
+    return out
+
+
 def feature_size(A, B, h, band=None):
     A, B = _union(A), _union(B)
     P = junction_points(A, B, h, band)
@@ -131,6 +199,7 @@ def blend(A, B, r, h, policy='refuse', coarse=4):
         r, info['capped'] = cap, True
     if r < MIN_CELLS * h:
         raise BlendRefused('radius %.4g m is %.2f cells at h=%.4g: the grid cannot carry a fillet under %.1f cells' % (r, r / h, h, MIN_CELLS))
+    info['curve'] = curve_check(A, B, r, h)
     info['r'] = float(r)
     a, b = _union(A), _union(B)
     def d(Q):
