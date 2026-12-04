@@ -436,6 +436,13 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     pieces>1: the path is cut into that many overlapping runs (overlap = fraction of the path shared at each
     cut) and the solid is their union. One nearest-point lookup cannot represent a sweep that passes close to
     itself (a coil whose turns overlap, a path that doubles back); each run has its own lookup, so it can.
+    ANGLE CONVENTION for .coords / phi (verified with section_axes): phi = atan2(N-coordinate/h, B-coordinate/w), so phi = 0 on the +B
+    side, +pi/2 on the +N side, +-pi on the -B side. B = the part of `up` perpendicular to the tangent T, N = T x B. Worked cases:
+      tangent +x, up=(0,0,1): B=+z (top), N=-y   -> phi 0 = TOP, +pi/2 = -y side, pi = bottom, -pi/2 = +y side
+      tangent +x, up=(0,1,0): B=+y,        N=+z   -> phi 0 = +y side, +pi/2 = TOP
+      tangent +z, up=(1,0,0): B=+x,        N=+y   -> phi 0 = +x side, +pi/2 = +y side
+      tangent -z, up=(1,0,0): B=+x,        N=-y   -> N FLIPS when the tangent reverses: the same marking is mirrored on a reversed member
+    So never guess a side from the sign of phi: call section_axes(ctrl, up) and read B and N, or probe with one point on the side you want.
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
     cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. KNOWN LIMIT: the round cap is
     exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.

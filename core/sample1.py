@@ -98,3 +98,43 @@ def sample_field(field, bmin, bmax, density, h=None, curvature_gain=0.0, max_boo
         r['P'] = P; r['N'] = N
     r['V'] = V; r['F'] = F
     return r
+
+
+# ----------------------------------------------------------------------------- blue noise
+def blue_noise(P, N, radius, priority=None, normal_weight=0.5, max_rounds=12):
+    """Poisson-disk selection from an oversampled candidate set, fully vectorised (parallel Luby rounds): a candidate is kept when no
+    live candidate within its radius has a higher random priority; kept points delete their neighbours; repeat until none are left.
+    radius: scalar or per-point (pair distance limit is min(r_i, r_j)). Distance is taken in (position, normal_weight * radius * normal)
+    so the two faces of a thin wall do not suppress each other. Returns kept indices."""
+    from scipy.spatial import cKDTree
+    n = len(P); r = np.broadcast_to(np.asarray(radius, float), (n,)).copy()
+    rng = np.random.default_rng(5); pr = rng.random(n) if priority is None else priority
+    rmax = r.max(); X = np.concatenate([P, N * (normal_weight * rmax)], 1)
+    alive = np.ones(n, bool); kept = np.zeros(n, bool)
+    for _ in range(max_rounds):
+        idx = np.nonzero(alive)[0]
+        if len(idx) == 0: break
+        pairs = cKDTree(X[idx]).query_pairs(rmax, output_type='ndarray')
+        if len(pairs):
+            a = idx[pairs[:, 0]]; b = idx[pairs[:, 1]]
+            d = np.linalg.norm(X[a] - X[b], axis=1); ok = d < np.minimum(r[a], r[b]); a = a[ok]; b = b[ok]
+        else: a = b = np.zeros(0, np.int64)
+        lose = np.zeros(n, bool); lo = np.where(pr[a] < pr[b], a, b); lose[lo] = True
+        win = alive & ~lose; kept |= win
+        dead = np.zeros(n, bool); dead[win] = True
+        w_a = win[a]; w_b = win[b]; dead[b[w_a]] = True; dead[a[w_b]] = True
+        alive &= ~dead
+    return np.nonzero(kept)[0]
+
+
+def sample_mesh_blue(V, F, density, oversample=3.0, r_factor=0.7, curvature_gain=0.0, max_boost=4.0, seed=0):
+    """Area-uniform AND blue-noise points: oversample by `oversample`, keep a Poisson-disk subset with radius r_factor / sqrt(local density).
+    Achieved density is about 0.9-1.05 of the target (reported in info['achieved'] = kept / (target points))."""
+    r = sample_mesh(V, F, density * oversample, curvature_gain=curvature_gain, max_boost=max_boost, seed=seed)
+    # candidates carry boost already (their density = density * oversample * boost); the radius follows the boosted target density
+    rad = r_factor / np.sqrt(density * r['boost'][r['tri']])
+    keep = blue_noise(r['P'], r['N'], rad)
+    out = dict(P=r['P'][keep], N=r['N'][keep], tri=r['tri'][keep], boost=r['boost'])
+    p, fn, area = _tri_geom(np.asarray(V, float), np.asarray(F, np.int64))
+    out['achieved'] = len(keep) / float((area * density * r['boost']).sum())
+    return out
