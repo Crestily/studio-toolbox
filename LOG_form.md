@@ -208,3 +208,32 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   instead of only w and h is the next step, and it is what should take 93 mm towards the 12 mm target and 1.88 towards 1.3-1.4.
 - Freeform's own two rows, untouched by any of the above: curvature band 1 at u 0.778 (3.21x), crease chain 1 at u 1.000
   (5 edges, 27.0 deg, the cap seam).
+
+## 15:7x - mode-fitted envelope: the convention table, a metric bug in my own check, and parity with the ellipse fit
+- THE CONVENTION QUESTION IS SETTLED, by measurement rather than by candidate (table at u = 0.5, theta = 0, on +B):
+    a0 0.1942, |C|max 0.0365, |S|max 0.0100, w 1.000, h 1.000
+    r = a0 + sum(C cos + S sin)      [metres]      = 0.2420
+    r = a0 * (1 + sum(...))          [normalized]  = 0.2035
+    r = (a0 + sum(...)) * w                        = 0.2420
+    r = a0 normalized, size from w                 = 0.1942
+    outline point at theta = 0                     = 0.2420
+    BUILT FIELD zero crossing along +B             = 0.2410   <- matches the first convention, 1 mm
+  So the callable is read exactly as form1 documents: r = a0 + sum in metres, w and h as a further scale. There was no
+  scaling bug. The factor-of-four "disagreement" I reported was in MY clearance metric: contains() returned -sd.min(), the
+  depth of the MOST INTERIOR point, not the tightest approach. On a mass with a long thin body that reads as a metre of
+  slack. Fixed: contains() now returns the smallest |distance| among the inside points.
+- One real construction constraint found by the failure: with w = h = 1.0 and the metres carried in a0, the kernel sizes the
+  end cap from max(w, h), so the cap becomes a metre across and the mesh does not close. The coefficients are now kept
+  NORMALIZED (a0 = 1) with the size in w = h = a0, which is what a mass is supposed to look like.
+- mode-fitted vs ellipse-fitted envelope, same points, same margin 12 mm, h = 6 mm:
+    ellipse  bands 2, worst 3.62x, tightest 4.3 mm, volume 0.0600 m3 (1.88x the mass), closed, self-intersection PASS
+    modes    bands 2, worst 4.28x, tightest 6.6 mm, volume 0.0595 m3 (1.86x), closed, self-intersection PASS
+  PARITY, not an improvement. My "the ellipse is 41 per cent too big" diagnosis does not explain the volume ratio, and I am
+  withdrawing it as the explanation rather than dressing the result up: the ellipse and the mode fit land in the same place.
+  The volume ratio is also a poor measure on this object - the mass tapers to 24 mm ends with almost no volume, while an
+  envelope must close its ends with a cap, so the ends dominate the ratio. The clearance distribution is the honest number:
+  mode fit median clearance 37 mm, 99th percentile 13 mm, tightest 6.6 mm against a 12 mm margin.
+- Both fits still carry 2 bands at the key stations. Whatever produces them survives both section shapes, so it is not the
+  section: it is the linear blend of keys along u (the curvature of w, h and the coefficients steps at every key). That is a
+  property of the Mass, not of the envelope, and the freeform mass has the same one at u 0.778. It is now a shared question
+  for the kernel rather than an envelope bug.

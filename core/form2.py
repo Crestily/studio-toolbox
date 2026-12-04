@@ -72,10 +72,17 @@ def fit(ctrl, pts, n_keys=7, margin=0.01, up=(0, 0, 1), tries=6, grow=1.15):
 
 
 def contains(m, pts, tol=0.0):
-    """Containment read from the built field: (all inside, count outside, worst outside distance, best clearance)."""
+    """Containment read from the built field: (all inside, count outside, worst outside distance, TIGHTEST clearance).
+
+    Tightest clearance is the smallest |distance| among points that are INSIDE - how close the envelope comes to what it
+    contains - not the deepest interior point. The first version returned -sd.min(), the depth of the most interior point,
+    and that made a well-fitted envelope look like it had a metre of slack when its median clearance was 37 mm.
+    """
     sd = np.asarray(m.field()(np.asarray(pts, float)), float)
     out = int((sd > tol).sum())
-    return out == 0, out, float(max(sd.max(), 0.0)), float(-sd.min())
+    inside = sd <= tol
+    tight = float(np.abs(sd[inside]).min()) if inside.any() else 0.0
+    return out == 0, out, float(max(sd.max(), 0.0)), tight
 
 
 # ------------------------------------------------------------------------------------------------ curvature along u
@@ -223,4 +230,84 @@ def fit_smooth(ctrl, pts, n_keys=7, margin=0.012, up=(0, 0, 1), lam=1.0, n_sta=1
             return m, rep
         scale *= grow
     raise ValueError('smooth envelope could not contain the point set: %d outside, worst %.4f m'
+                     % (rep['outside'], rep['max_outside_m']))
+
+
+def _fourier_fit(r, th, K):
+    """Least-squares Fourier coefficients (a0, C, S) of a radius profile r(theta)."""
+    A = np.concatenate([np.ones((len(th), 1))] + [np.cos(k * th)[:, None] for k in range(1, K + 1)]
+                       + [np.sin(k * th)[:, None] for k in range(1, K + 1)], 1)
+    x, *_ = np.linalg.lstsq(A, r, rcond=None)
+    return x[0], x[1:K + 1], x[K + 1:]
+
+
+def _smooth_plain(A, req, lam):
+    """Penalised least squares with a curvature penalty and no floor (for signed coefficients)."""
+    n = A.shape[1]
+    D = np.zeros((max(n - 2, 1), n))
+    for i in range(n - 2):
+        D[i, i], D[i, i + 1], D[i, i + 2] = 1.0, -2.0, 1.0
+    M = A.T @ A + lam * (D.T @ D)
+    return np.linalg.solve(M + 1e-9 * np.eye(n), A.T @ req)
+
+
+def fit_modes(ctrl, pts, n_keys=7, margin=0.012, up=(0, 0, 1), lam=1.0, n_sta=120, n_ang=48, K=None,
+              tries=6, grow=1.08):
+    """Envelope whose SECTION IS FITTED, not just sized. See LOG_form.md."""
+    K = int(K if K is not None else F.K_MODES)
+    pts = np.asarray(pts, float)
+    P, B, N, us = _stations(ctrl, up=up)
+    _, near = cKDTree(P).query(pts)
+    d = pts - P[near]
+    x = np.einsum('ij,ij->i', d, B[near])
+    y = np.einsum('ij,ij->i', d, N[near])
+    uu = us[near]
+    r = np.hypot(x, y)
+    th = np.arctan2(y, x)
+    u_sta = np.linspace(0.0, 1.0, n_sta)
+    ang = np.linspace(-np.pi, np.pi, n_ang, endpoint=False)
+    R = np.zeros((n_sta, n_ang))
+    half_u = 0.5 * (u_sta[1] - u_sta[0]) * 1.2
+    half_a = np.pi / n_ang
+    for i, u0 in enumerate(u_sta):
+        su = np.abs(uu - u0) <= half_u
+        for k, a0 in enumerate(ang):
+            da = np.abs((th - a0 + np.pi) % (2 * np.pi) - np.pi)
+            sel = su & (da <= half_a)
+            if sel.any():
+                R[i, k] = r[sel].max()
+    for i in range(n_sta):
+        row = R[i]
+        if (row == 0).any() and (row > 0).any():
+            good = row > 0
+            R[i] = np.interp(ang, ang[good], row[good], period=2 * np.pi)
+    coef = np.zeros((n_sta, 1 + 2 * K))
+    for i in range(n_sta):
+        a0, Cc, Ss = _fourier_fit(R[i] + margin, ang, K)
+        coef[i] = np.r_[a0, Cc, Ss]
+    keys_u = np.linspace(0.0, 1.0, n_keys)
+    A = _interp_matrix(keys_u, u_sta)
+    kc = np.zeros((n_keys, 1 + 2 * K))
+    kc[:, 0] = _smooth_fit(A, coef[:, 0], lam)
+    for j in range(1, 1 + 2 * K):
+        kc[:, j] = _smooth_plain(A, coef[:, j], lam)
+    rep = dict(points=int(len(pts)), n_keys=int(n_keys), margin=margin, lam=lam, modes=int(K), n_sta=int(n_sta), n_ang=int(n_ang))
+    scale = 1.0
+    for attempt in range(tries):
+        keys = []
+        for j in range(n_keys):
+            # keep the coefficients NORMALIZED (a0 = 1) and carry the size in w and h: the kernel sizes the end cap from
+            # max(w, h), so a section whose metres live in a0 with w = h = 1 builds a one-metre cap and does not close
+            a0 = float(kc[j, 0] * scale)
+            keys.append(F.Key(float(keys_u[j]), (1.0, kc[j, 1:1 + K] / max(kc[j, 0], 1e-9), kc[j, 1 + K:] / max(kc[j, 0], 1e-9)),
+                              a0, a0))
+        m = F.Mass(np.asarray(ctrl, float), keys, up=up, cap='round')
+        sd = np.asarray(m.field()(pts), float)
+        outside = int((sd > 0).sum())
+        rep.update(attempts=attempt + 1, scale=scale, outside=outside,
+                   max_outside_m=float(max(sd.max(), 0.0)), min_clearance_m=float(-sd.min()))
+        if outside == 0:
+            return m, rep
+        scale *= grow
+    raise ValueError('mode-fitted envelope could not contain the point set: %d outside, worst %.4f m'
                      % (rep['outside'], rep['max_outside_m']))
