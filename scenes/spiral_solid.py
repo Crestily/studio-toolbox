@@ -79,18 +79,29 @@ smooth = lambda a, b_, x: (lambda y: y * y * (3 - 2 * y))(np.clip((x - a) / (b_ 
 wall_d = f0(V) / (WALL * R_of_u(u))
 inside = wall_d < -0.5
 w_in = smooth(-0.2, -0.8, wall_d)                  # on the hollow's wall
-env = smooth(-0.55, 0.65, np.sin(ph)) * (1 - smooth(TH_AP - 0.40, TH_AP - 0.05, t))
-STR = float(os.environ.get('STR', 17.0))                      # stripes per radian of the coil
-wob = 0.9 * np.sin(2.0 * ph + 0.8) + 0.5 * np.sin(5.0 * ph + 11 * t) + 0.35 * np.sin(23.0 * t + 4 * ph)
-band = 0.5 + 0.5 * np.cos(STR * t + wob)
-mask = smooth(0.60, 0.80, band) * env * (0.6 + 0.4 * np.sin(3.1 * t + 2 * ph) ** 2)
-cream = np.array([0.95, 0.91, 0.83]); brown = np.array([0.46, 0.19, 0.07])
-alb = cream[None] * (1 - 0.9 * mask[:, None]) + brown[None] * 0.9 * mask[:, None]
+import own1, mark1
+STR = float(os.environ.get('STR', 48.0))                      # stripes per radian of the coil
+EDGE = float(os.environ.get('EDGE', 0.05))                    # stripe edge softness, in phase radians
+brown = np.array([0.46, 0.19, 0.07]); cream = np.array([0.95, 0.91, 0.83])
+def stripes(u, ph):
+    """Marking in the part's own (u, phi): thin bands across the whorl, wavy with phi, only on the outer side, ending before the lip."""
+    t = th_of_u(u)
+    x = STR * t + 0.9 * np.sin(2.0 * ph + 0.8) + 0.5 * np.sin(5.0 * ph + 11 * t)
+    d = np.abs((x + np.pi) % (2 * np.pi) - np.pi)               # phase distance to the nearest stripe centre
+    a = np.clip(1 - (d - 0.75) / EDGE, 0, 1)                    # stripe half width 0.75 rad of 6.28 (~24% duty), hard-ish edge
+    env = smooth(-0.30, 0.35, np.sin(ph)) * (1 - smooth(TH_AP - 0.40, TH_AP - 0.20, t))
+    return brown, 0.92 * a * env
+ch = own1.channels([f0], V, k=0.01)
+U1, T1 = ch['U'][:, 0], ch['TH'][:, 0]
+alb = own1.paint([f0], V, ch['Wc'], ch['U'], ch['TH'], [[stripes]], [cream])
+mask = stripes(U1, T1)[1]
 pearl = C.film_tint(Nn, VIEWV, base=(0.95, 0.92, 0.90), depth=1.1, gain=0.26)
 sheen = C.film_tint(Nn, VIEWV, base=(0.93, 0.89, 0.80), depth=1.1, gain=0.10)
 outer_c = np.where(mask[:, None] < 0.2, 0.5 * alb + 0.5 * sheen, alb)
 alb = w_in[:, None] * pearl + (1 - w_in[:, None]) * outer_c
 rough = 0.34 - 0.18 * w_in; metal = 0.22 * w_in
+if os.environ.get('CLAY'):                                  # form check: one grey, no tint, no metal
+    alb = np.full((len(V), 3), 0.72); rough = np.full(len(V), 0.55); metal = np.zeros(len(V))
 print('verts', len(V), 'inside frac', round(float(inside.mean()), 3), flush=True)
 
 BGA = float(os.environ.get('BGA', 1.05))
@@ -106,3 +117,21 @@ LIGHTS = [dict(dir=tuple(key), color=(1.0, 0.97, 0.92), intensity=1.25, shadow=T
           dict(dir=tuple(-(vd * 0.6 + rgt * 0.8 + upv * 0.2)), color=(0.75, 0.8, 0.95), intensity=0.4, shadow=False)]
 ENV = dict(sky=(1.1, 1.12, 1.16), ground=(0.9, 0.9, 0.92), ao=0.65, ao_radius=0.04)
 EXPOSURE = float(os.environ.get('EXPO', 1.0))
+
+if os.environ.get('PROVE'):
+    # mark1 ruler: ask for regions in (u, phi), paint them through own1 on a throwaway colour array, report where they landed
+    blue = np.array([0.1, 0.2, 0.9])
+    box = lambda u, p: (blue, own1.band(0.80, 0.84, EDGE * 0.0)(u) * own1.angular_band(0.8, 0.5)(p))
+    cb = own1.paint([f0], V, ch['Wc'], ch['U'], ch['TH'], [[box]], [cream])
+    r1 = mark1.measure(U1, T1, cb, mark1.Region((0.80, 0.84), (0.3, 1.3), 'box u .80-.84, phi .3-1.3'), blue)
+    print('\n'.join(mark1.report_lines(r1)))
+    # one real stripe: where the stripe centred at phase 2*pi*j is asked to be, at a narrow phi band
+    j = 120; ph0 = 1.0
+    uu = np.linspace(0.5, 0.95, 200001); tt = th_of_u(uu)
+    xx = STR * tt + 0.9 * np.sin(2.0 * ph0 + 0.8) + 0.5 * np.sin(5.0 * ph0 + 11 * tt)
+    k = np.where(np.abs(xx - 2 * np.pi * j) <= 0.75)[0]
+    ulo, uhi = float(uu[k[0]]), float(uu[k[-1]])
+    sel = (np.abs(T1 - ph0) < 0.15) & (U1 > ulo - 0.004) & (U1 < uhi + 0.004)          # this stripe and its neighbours' gaps only
+    cs = np.where(mask[sel, None] > 0.5, brown[None], cream[None])
+    r2 = mark1.measure(U1[sel], T1[sel], cs, mark1.Region((ulo, uhi), (ph0 - 0.05, ph0 + 0.05), 'stripe %d at phi 1.0' % j), brown)
+    print('\n'.join(mark1.report_lines(r2)))

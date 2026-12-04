@@ -1827,3 +1827,34 @@ claim was a visual read exaggerated by the dotted-twig artifact; the graph measu
   roundness 0.82, the remaining 0.18 being the point lattice rather than the marking. Placement in metres 0.000.
 - scripts/test_mark1.py now has ten cases, all passing: the original seven plus the cap, the wrapped stripe and the
   round eye.
+
+## pass 22 (agent: advanced buildings) - unifying the facade at ten levels: three negative results
+
+Goal: one wall language on every stack level (Main's top item). Tall punched cells, 1.8 m wide x 2.75 m high on a 3.2 m bay, wall 2.4 m, glass plane inside. Tried on all ten main/secondary levels plus the wings. Three renders, all worse than the committed three-level version, so all reverted.
+
+1. Ten shell levels, wall 1.1: the large blocks read as a field of white dots, not openings. The smaller secondary blocks with the identical call read correctly (light wall, dark openings). So the construction is fine and the failure is scale-dependent in the render, not in the geometry.
+2. Glass plane inside the wall: the field went dark but the dots stayed bright, so the openings are showing light from behind the glass, not the glass itself. Transparent groups composite as layers with no depth test against the opaque pass - the same class of problem logged at pass 19.
+3. Render sampling test: SPS=0.62 instead of 1.0 removed the speckle noise but turned the openings into a regular dot grid. That confirms the dots are the splat discs at the opening rim, not stray geometry, and that thin walls at this scale are near the renderer's sampling limit. Verdict: do not judge a wall from a 400 px frame, and do not thin a wall below about 2.4 m on the big masses.
+
+Process: every render now goes to renders_adv1/ with the pass number and the first eight characters of the file hash (adv1_p25_6cef413c_three4.png). Two agents cannot then score the same filename.
+
+
+## pass 32 (13:21 PST): clump distribution re-measured on the current program; stale-measurement correction
+My pass-31 radial histogram was measured on tree_v3.json at 7ebf17e (the density-2.0 program) and counted LEAF
+INSTANCES (2,514 clumps x 9 leaves = 22,626), not clumps. On the current program at 3347243, clump level, the
+engine's own bins (0-2, 2-4, 4-6, 6-7, 7-8, 8-9, 9+): [450, 836, 520, 226, 83, 10, 5], max r 9.48, n=2130 - against
+the engine's [203, 946, 616, 222, 127, 16, 0], max 8.75 at 7f9cfe3. Beyond r6: 15.1% (mine) vs 17.1% (engine) - the
+distributions AGREE on the rim share; the bin-shape differences are commit skew (3347243 changed the trunk between
+the two measurements). Correction: the pass-31 'interior-weighted distribution' conclusion was stale-program and is
+withdrawn; on the current program the clump distribution reaches the rim and the thin-rim cause lies elsewhere.
+renders/tree_p32_1d093454.png 63.0 (sil 58.8, edge 68.8, color 46.1, fine 62.5, layout 83.0), score1 v1.6 #02d9389e,
+fixed mask; p31 re-scored in the same pass under v1.6: 62.2. Delta +0.8 (sil +3.0) is inside the noise band overall;
+the scorer id moved to v1.6 and all v1.5 comparisons are closed. Note: the 3347243 trunk renders as a bulbous vase
+(mid-trunk bulge from the fitted flare profile); crown now carries foliage to the silhouette on most of the rim.
+## spiral solid: stripes through own1, ruled with mark1 (bike agent, 13:27)
+scenes/spiral_solid.py: stripes are now an own1.paint marking in the part's own (u, phi) (own1.channels([f0], V)), 48 per radian of coil, hard-ish edge (EDGE 0.05 rad of phase), wavy with phi, only on the outer side, ending before the lip. Renders: scenes/renders/spiral_p7__new_e16c99d7.png (colour) and spiral_p7_c_new_37773d26.png (clay: one grey 0.72, rough .55, no metal, no tint). Judged by eye, not scored.
+mark1 (PROVE=1 python3 scripts/render2.py scenes/spiral_solid.py ...): a box asked at u 0.80-0.84, phi 0.3-1.3: precision 100%, recall 100%, du +0.000, u-edge rms 0.0002, theta-edge rms 0.0003-0.0012 (9503 vertices). One real stripe (no. 120 at phi 1.0, asked u 0.557-0.561): recall 100%, du +0.000, dtheta +0.4 deg, u-edge rms 0.0006; precision 30% only because the stripe is wider in phi than the asked +-0.05 band while my measurement window was +-0.15, so that number is my window, not placement. Stripe is 0.004 of u wide (about 6 vertices at h 0.007): edges are ragged in the render because of mesh h, not because of the rule.
+Two general tools the shell needed that do not exist; do not hand-build them again:
+1. TRIM A SWEPT SOLID AT A PARAMETER VALUE. Plane and core14.round_cut are half-spaces: on a coil they slice every turn. Cut with the sweep parameter: `d, u, _ = field.eval(P); smax_safe(d, (u - u_end) * field.length, r)` (core41 sweep_field/modulate now return eval and length). Wants to be one function `trim_sweep(field, u_lo, u_hi, round)`.
+2. CLOSING WALL INSIDE A HOLLOW RUN THAT DOES NOT EAT THE EARLIER TURN. Cavity = max(field + wall(u), (u_sep - u)*length) then max(cavity, -earlier_turn_solid), where earlier_turn_solid is a second sweep_field over the path up to the wall. Wants to be `hollow_run(field, wall, u_from, u_to, protect)`. The wall thickness scaling with the section (WALL * R(u)) is the hand-tuned part.
+Known gap: the interior reads as a flat pale sheet with no depth cue.
