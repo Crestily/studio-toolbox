@@ -1,0 +1,22 @@
+{
+ "name": "clay_face",
+ "note": "Lumps of material placed on the face: at a (y, z) station, so the surface under each one decides where it starts. size is the lump, out is how far its centre stands proud, k is the blend radius (the seam).",
+ "lumps": [
+  {
+   "at": [
+    -0.09,
+    0.0,
+    0.098
+   ],
+   "size": [
+    0.011,
+    0.012,
+    0.021
+   ],
+   "out": 0.004,
+   "k": 0.012,
+   "note": "nose: a lump built up on the bridge, over the carved ridge"
+  }
+ ],
+ "brush": []
+}

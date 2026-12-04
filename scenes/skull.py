@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'subjects')]
 from core11 import *
 from core20 import *
+import core21 as C21
 import naruto4 as N
 
 CLAY = N.CLAY; lights_form = N.lights_form
@@ -23,7 +24,11 @@ KNOBS, ERR, ROWS, HIST = solve(build, HEAD, KNOBS, LO, HI, rounds=7)
 print('solved knobs', {k: round(v, 3) for k, v in KNOBS.items()}, 'error', round(ERR, 5))
 print('numbers', ROWS)
 STAGE = os.environ.get('STAGE', 'cube')
-SDF = block if STAGE == 'cube' else (lambda P: form_solid(P, HEAD, KNOBS, block))
+_BASE = lambda P: form_solid(P, HEAD, KNOBS, block)
+# clay: material added on top of the carved face, placed where the face under it is
+CLAY = json.load(open(os.path.join(ROOT, 'targets', 'clay_face.json')))
+_LUMPS = C21.resolve_lumps(_BASE, CLAY['lumps'], LO, HI)
+SDF = block if STAGE == 'cube' else (lambda P: C21.clay_lumps(_BASE, P, _LUMPS, LO, HI))
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
 E = {'x':-0.080,'y':0.052,'z':0.1414,'radii':[0.010,0.012,0.011]}
 def eyesdf(P):
@@ -52,12 +57,12 @@ BBOX = ((-0.30, -0.30, -0.02), (0.30, 0.30, 0.34))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.20, floor_gloss=0.12)
 scene_form = Scene(objs, lights_form, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 FIELD_NORMALS = True
-SPACING = {'form': 0.0016, 'hair': 0.0022, 'eye': 0.0010}
+SPACING = {'form': 0.0011, 'hair': 0.0022, 'eye': 0.0008}
 COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 # Paint is what makes a face read at full size: the geometry gives the form, the ink gives the shape,
 # and the colour gives the eye, the brow and the mouth line. All of it is numbers in this list.
-MOUTH = [[-0.086, -0.0303, 0.0508], [-0.088, 0.0, 0.0522], [-0.086, 0.0303, 0.0508]]
+MOUTH = [[-0.086, -0.0303, 0.0496], [-0.087, -0.016, 0.0518], [-0.088, 0.0, 0.0522], [-0.087, 0.016, 0.0518], [-0.086, 0.0303, 0.0496]]
 BROW_L = [[-0.092, 0.016, 0.1616], [-0.095, 0.040, 0.1666], [-0.092, 0.062, 0.1636]]
 BROW_R = [[-0.092, -0.016, 0.1616], [-0.095, -0.040, 0.1666], [-0.092, -0.062, 0.1636]]
 COLOR_RULES = [
@@ -65,8 +70,8 @@ COLOR_RULES = [
      'rings': [(0.30, (0.12, 0.10, 0.12)), (0.78, (0.36, 0.30, 0.28)), (3.2, (0.97, 0.96, 0.95))]},
     {'object': 'form', 'kind': 'curves', 'polylines': [BROW_L, BROW_R], 'width': 0.0072,
      'color': (0.21, 0.15, 0.16), 'proj_dir': (-1, 0, 0)},
-    {'object': 'form', 'kind': 'curves', 'polylines': [MOUTH], 'width': 0.0035,
-     'color': (0.34, 0.19, 0.18), 'proj_dir': (-1, 0, 0)},
+    {'object': 'form', 'kind': 'curves', 'polylines': [MOUTH], 'width': 0.0042,
+     'color': (0.33, 0.18, 0.17), 'proj_dir': (-1, 0, 0)},
 ]
 # toon: warm shadow bands on skin instead of the default cool ones, so the face does not go mauve
 TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06),
@@ -84,8 +89,8 @@ VIEWS['mouth'] = dict(pos=(-0.45, 0.0, 0.060), target=(-0.085, 0.0, 0.060), fov=
 VIEWS['eye'] = dict(pos=(-0.34, 0.12, 0.150), target=(-0.082, 0.050, 0.130), fov=16)
 VIEWS['mouth34'] = dict(pos=(-0.40, 0.22, 0.085), target=(-0.085, 0.0, 0.060), fov=16)
 VIEWS['ear34'] = dict(pos=(-0.40, 0.42, 0.160), target=(-0.010, 0.088, 0.116), fov=16)
-EXTRACT = {'form': dict(lo=LO, hi=HI, h=0.0015),
+EXTRACT = {'form': dict(lo=LO, hi=HI, h=0.0012),
            'hair': dict(lo=HAIR['start']['lo'], hi=HAIR['start']['hi'], h=0.0018),
-           'eye': dict(lo=[-0.11, -0.09, 0.09], hi=[-0.07, 0.09, 0.18], h=0.0010),
+           'eye': dict(lo=[-0.11, -0.09, 0.09], hi=[-0.07, 0.09, 0.18], h=0.0008),
            'ear': dict(lo=[-0.02, -0.11, 0.08], hi=[0.02, 0.11, 0.16], h=0.0012),
            'neck': dict(lo=[-0.05, -0.06, -0.15], hi=[0.07, 0.06, 0.02], h=0.0025)}

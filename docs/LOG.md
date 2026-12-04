@@ -666,3 +666,13 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   and moved up 2.6 mm. Lips and brow ridge scaled to the photo's volume.
 - Still wrong: the brows sit right under the fringe and merge with it, the mouth line is a straight slit with
   no lip shape, and the face is still a flat plate in three-quarter.
+- Clay, the add side of the kit (`core/core21.py`): `clay_lumps` places a lump of material where the surface
+  under it is (the station is (y, z), the x is found on the mass), stands it proud by `out`, and joins it with
+  a blend radius `k` so there is no seam. `resolve_lumps` finds those positions once, so the SDF does not
+  search on every evaluation. `clay_pass` runs lumps and carve brush ops in one pass on the same mass.
+- Also there: `capsule` (a tapered rod, which is a lump, a coil, a strand), `coil_path` (a helix: what a
+  rolled coil of clay is, fed to the mesh `brush_path`), `drag_path` (a drag is a straight path), and
+  `surface_normal`. The mesh side already had push, pull, pinch, smooth, crease, ridge and press in core18.
+- First proof on the head: the nose is now a lump of clay on the carved face rather than only a carved ridge.
+  targets/clay_face.json holds it: one lump at the bridge station, 22 x 24 x 42 mm, 4 mm proud, 12 mm blend.
+  In the side view the nose stands out of the face; in the front it has a wing and a nostril.
