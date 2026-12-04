@@ -659,8 +659,8 @@
   {
    "op": "Set",
    "on": "trunk",
-   "r0": "=(0.06+0.13*exp(-((clip(oz/H,0,1)-0.09)/0.09)**2)+0.125*clip(oz/H,0,1))*H/2",
-   "r1": "=(0.06+0.13*exp(-((clip(ez/H,0,1)-0.09)/0.09)**2)+0.125*clip(ez/H,0,1))*H/2"
+   "r0": "=(0.0900+0.1000/(1+(clip(oz/H,0,1)/0.180)**6))*H/2",
+   "r1": "=(0.0900+0.1000/(1+(clip(ez/H,0,1)/0.180)**6))*H/2"
   },
   {
    "op": "Sweep",
@@ -668,6 +668,58 @@
    "tag": "trunkpath",
    "min_len": 2,
    "sides": 16
+  },
+  {
+   "op": "Distribute",
+   "mode": "along",
+   "on": "trunkpath",
+   "count": 5,
+   "t_range": [
+    0.04,
+    0.14
+   ],
+   "jitter": 0.0,
+   "into": "rootsock",
+   "layer": "skeleton",
+   "dir_expr": [
+    "=cos(1.25*k+0.5)",
+    "=sin(1.25*k+0.5)",
+    "=-(4.25*(0.04+0.025*k)+0.15)/2.2"
+   ]
+  },
+  {
+   "op": "Branch",
+   "mode": "turtle",
+   "from_points": "rootsock",
+   "tag": "root",
+   "pieces": 6,
+   "radius": "=0.8*exp(-0.45*k)+0.25",
+   "scale": "=sqrt(4.84+(4.25*(0.04+0.025*k)+0.15)**2)",
+   "steps": [
+    {
+     "length": 1.0,
+     "bend": 0,
+     "radius_frac": 0.7,
+     "wobble": 0.03,
+     "floor": -0.15
+    },
+    {
+     "length": 1.0,
+     "bend": 6,
+     "bend_dir": 40,
+     "radius_frac": 0.35,
+     "wobble": 0.04,
+     "sink": -0.1,
+     "floor": -0.15
+    }
+   ]
+  },
+  {
+   "op": "Sweep",
+   "on": "root",
+   "tag": "rootpath",
+   "min_len": 1,
+   "sides": 10
   },
   {
    "op": "Distribute",
@@ -864,10 +916,11 @@
   {
    "tags": [
     "base",
-    "trunkpath"
+    "trunkpath",
+    "rootpath"
    ],
    "adapter": "fuse",
-   "k": 0.2,
+   "k": 0.25,
    "h": 0.08,
    "ds": 0.08
   }
@@ -880,5 +933,19 @@
  },
  "params": {
   "H": 12.0
+ },
+ "views": {
+  "three4": {
+   "az": 35,
+   "el": 10
+  },
+  "front": {
+   "az": 0,
+   "el": 10
+  },
+  "side": {
+   "az": 90,
+   "el": 10
+  }
  }
 }
