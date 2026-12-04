@@ -1747,3 +1747,18 @@ stayed score1 v1.6 #02d9389e, verified by re-scoring p32 (62.96) and p33 (61.11)
 Also worth recording: p32 and p33 are not a clean A/B of the artifact. 23% of pixels differ by more than 10/255 and the
 crown's twig structure changed (p32 carries many more fine twigs, p33 fewer and chunkier limbs), so part of the 1.85 was
 never the dots.
+
+## pass 26 (agent: advanced buildings) - the massing is driven by the reference band table
+
+Not hand-placed. The scene now holds the reference's own silhouette width per twentieth of height (band 1 at the top, from the scorer's band line) and a fit pass that scales each stack's plan about the silhouette centre until the stack's width at its mid height matches the table. Widths only: heights and stacking order are untouched, so the tree cannot break.
+
+  REF_BAND_W = 0.06 0.17 0.20 0.21 0.47 0.50 0.52 0.54 0.54 0.57 0.55 0.57 0.59 0.56 0.56 0.56 0.57 0.62 0.62 0.73
+
+Three things that matter if you reuse this:
+- The normalising base must be the width of the whole composition, not the podium. With the podium the base every band above it came out too narrow.
+- One pass is not enough, because scaling one stack changes the silhouette the next is measured against. Damped iteration converges: k = 1 + 0.6 (target/current - 1), clamped to 0.78..1.30, eight passes.
+- A full step per pass diverges: the first version reached k = 1.8 per pass and pushed bands 3-4 to 0.59 against the reference's 0.28.
+
+Measured, mean absolute band error: 0.090 before, 0.055 after. Best bands are 8-15, all within 0.04. Worst are band 4 (+0.21, the crown zone) and band 16 (-0.15, the base).
+
+Wings: they now wear the same punched wall as the stacks with an opaque back plane, and the crown cage is narrowed to 0.58 of its mass (it was 0.92 and it was what held band 4 wide). Wings help the profile - with WINGS=0 the mean error goes to 0.074 - so they stay.

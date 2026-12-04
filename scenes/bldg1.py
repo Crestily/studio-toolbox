@@ -260,7 +260,7 @@ def plates(i):
 
 def cage(i, h=16.0, bays=2, tiers=3):
     m = MASSES[i]
-    crown(m['cx'], m['cy'], m['hx'] * 0.92, m['hy'] * 0.92, m['z1'], m['z1'] + h,
+    crown(m['cx'], m['cy'], m['hx'] * 0.58, m['hy'] * 0.58, m['z1'], m['z1'] + h,
           bays=bays, tiers=tiers, bar=0.15, mast_h=h * 0.7, masts=2 if m['hx'] > 8 else 1)
 
 
@@ -273,7 +273,13 @@ def wing(i, side=1, out=1.0, h=None):
     pv = (m['cx'], m['cy'] + side * (m['hy'] + m['hy'] * 0.55 * out), m['hx'] * 0.62,
           m['hy'] * 0.55 * out, z0, z0 + h)
     WINGS.append(pv)
-    facade(pv, mod=1.8, fin=0.55, spandrel=0.55, fin_w=0.18)
+    tw = max(0.7, min(2.4, pv[3] * 0.4))     # one wall language: the wing wears the same punched wall as the stacks
+    add('stone', adv1.windows(pv, mod=3.2, floor=4.2, w=1.6, h=2.6, depth=tw, wall=tw,
+                              group=3, pier=1, stagger=0))
+    bx, by = pv[2] - tw - 0.2, pv[3] - tw - 0.2
+    if bx > 0.4 and by > 0.4:                 # the back plane is opaque, never 'glass' - see LOG pass 23
+        add('frame', box_mesh((pv[0], pv[1], 0.5 * (pv[4] + pv[5])), (bx, by, 0.5 * (pv[5] - pv[4] - 0.5)),
+                              STEP, faces='x-,x+,y-,y+'))
     tray(pv[0], pv[1], pv[2] + 1.6, pv[3] + 1.6, pv[4] - 0.9, t=0.7)
     add('slab', box_mesh((pv[0], pv[1], 0.5 * (pv[4] + pv[5])), (pv[2] - 0.4, pv[3] - 0.4, 0.30), STEP, faces='z+'))
     add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.2, pv[3] + 1.2, 0.5), STEP, faces='z+'))
@@ -301,7 +307,8 @@ def level(parent, role, h, shrink=0.10, toward=0.25):
 
 # root: the podium, sized around the spine so the whole composition stands on one datum
 POD = mass('podium', cx=SPINE['cx'] + 23.0, cy=SPINE['cy'] + 2.0, hx=27.0, hy=24.0, z0=0.0, h=22.0)
-# main stack: five levels off the root, the lowest wearing the exoskeleton
+
+# ---------------------------------------------------------------- phase A: the tree of masses
 MAIN = POD
 MAIN_IDS = [POD]
 for k in range(5):
@@ -311,46 +318,90 @@ for k in range(5):
         MAIN_D = MASSES[MAIN]; MAIN_D['z0'] = MASSES[POD]['z1'] - 2.0
         MAIN_D['z1'] = MAIN_D['z0'] + 38.0
     MAIN_IDS.append(MAIN)
-    envelope(MAIN, diag=(k == 0), stone=(k == 3))
-    plates(MAIN)
-cage(MAIN, h=17.0)
-for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1), (3, -1), (4, 1)):
-    wing(MAIN_IDS[k], side=side)   # explicit: MAIN_IDS holds MASSES indices, never a level number
-# secondary stack: four levels off the same root and the same spine, its own exoskeleton at the base
+
 SEC = mass('secondary', POD, dx=(SPINE['cx'] - 29.0) - MASSES[POD]['cx'], dy=-8.0,
            wf=0.46, df=0.58, h=48.0, z0=20.0)
-envelope(SEC, diag=True)
 SEC_IDS = [SEC]
 for k in range(3):
     SEC = level(SEC, 'secondary', h=(26.0, 22.0, 18.0)[k], shrink=(0.055, 0.06, 0.14)[k], toward=(0.10, 0.14, 0.40)[k])
     SEC_IDS.append(SEC)
-    envelope(SEC)
-    plates(SEC)
-cage(SEC, h=12.0)
-wing(SEC_IDS[2], side=-1)
-wing(SEC_IDS[3], side=1)
-# connector: a braced mass off the root that joins both stacks to the spine
+
 CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-20.0, wf=0.34, df=0.85, h=36.0, z0=20.0)
+CON2 = level(CON, 'connector', h=14.0, shrink=0.14, toward=0.30)
+CON3 = level(CON2, 'connector', h=22.0, shrink=0.16, toward=0.24)
+CON4 = level(CON3, 'connector', h=16.0, shrink=0.18, toward=0.20)
+
+RIGHT = mass('secondary', POD, dx=18.0, dy=-6.0, wf=0.22, df=0.42, h=48.0, z0=24.0)
+RIGHT_IDS = [RIGHT]
+for k in range(3):
+    RIGHT = level(RIGHT, 'secondary', h=(16.0, 12.0, 10.0)[k], shrink=(0.06, 0.08, 0.26)[k], toward=(0.05, 0.12, 0.42)[k])
+    RIGHT_IDS.append(RIGHT)
+
+# ---------------------------------------------------------------- phase B: the envelope comes from the reference
+# Width of the reference silhouette in each twentieth of its height, band 1 at the TOP, width / the widest band.
+# Taken from the scorer's band line, not by eye. The massing is driven by this table, not by hand-set shrinks.
+REF_BAND_W = (0.06, 0.17, 0.20, 0.21, 0.47, 0.50, 0.52, 0.54, 0.54, 0.57,
+              0.55, 0.57, 0.59, 0.56, 0.56, 0.56, 0.57, 0.62, 0.62, 0.73)
+H_TOP = max(q['z1'] for q in MASSES)
+# the base for the table is the width of the whole composition as it stands, because that is what the render's
+# bounding box measures; normalising by the podium alone made every band above it too narrow
+W_BASE = max(q['cx'] + q['hx'] for q in MASSES) - min(q['cx'] - q['hx'] for q in MASSES)
+
+
+def target_w(z):
+    """Reference silhouette width at height z in metres, scaled so the widest band is the podium width."""
+    f = 1.0 - max(0.0, min(1.0, z / H_TOP))          # 0 at the top, 1 at the ground
+    i = min(len(REF_BAND_W) - 1, int(f * len(REF_BAND_W)))
+    return W_BASE * REF_BAND_W[i] / max(REF_BAND_W)
+
+
+def fit_to_envelope(ids):
+    """Scale each mass's plan about the silhouette centre until the stack's own width matches the reference at its
+    mid height. Widths only: heights and stacking order are untouched, so this cannot break the tree."""
+    for i in ids:
+        m = MASSES[i]
+        zc = 0.5 * (m['z0'] + m['z1'])
+        live = [q for q in MASSES if q['z0'] <= zc <= q['z1']]
+        lo = min(q['cx'] - q['hx'] for q in live); hi = max(q['cx'] + q['hx'] for q in live)
+        cur = max(1e-6, hi - lo)
+        k = max(0.78, min(1.30, 1.0 + 0.6 * (target_w(zc) / cur - 1.0)))   # damped: a full step overshoots
+        c = 0.5 * (lo + hi)
+        m['hx'] *= k
+        m['cx'] = c + (m['cx'] - c) * k
+
+
+# one pass is not enough: scaling one stack changes the silhouette the next one is measured against, so the
+# fit is iterated until the stacks stop moving each other
+for _ in range(8):
+    for _ids in (MAIN_IDS[1:], SEC_IDS[1:], RIGHT_IDS[1:], [CON, CON2, CON3, CON4]):
+        fit_to_envelope(_ids)
+
+# ---------------------------------------------------------------- phase C: surfaces
+for k, i in enumerate(MAIN_IDS[1:]):
+    envelope(i, diag=(k == 0), stone=(k == 3)); plates(i)
+cage(MAIN_IDS[-1], h=17.0)
+if os.environ.get('WINGS', '1') == '1':
+    for k, side in ((1, 1), (2, -1), (3, 1), (4, -1), (2, 1), (3, -1), (4, 1)):
+        wing(MAIN_IDS[k], side=side)   # explicit: MAIN_IDS holds MASSES indices, never a level number
+envelope(SEC_IDS[0], diag=True)
+for i in SEC_IDS[1:]:
+    envelope(i); plates(i)
+cage(SEC_IDS[-1], h=12.0)
+if os.environ.get('WINGS', '1') == '1':
+    wing(SEC_IDS[2], side=-1)
+    wing(SEC_IDS[3], side=1)
 envelope(CON, diag=True)
 add('slab', box_mesh((MASSES[CON]['cx'], MASSES[CON]['cy'], MASSES[CON]['z1'] + 0.4),
                      (MASSES[CON]['hx'] + 1.0, MASSES[CON]['hy'] + 1.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
-CON2 = level(CON, 'connector', h=14.0, shrink=0.14, toward=0.30)
 envelope(CON2)
-CON3 = level(CON2, 'connector', h=22.0, shrink=0.16, toward=0.24)
 envelope(CON3, diag=True)
-CON4 = level(CON3, 'connector', h=16.0, shrink=0.18, toward=0.20)
 envelope(CON4)
+envelope(RIGHT_IDS[0], diag=True)
+for i in RIGHT_IDS[1:]:
+    envelope(i); plates(i)
+cage(RIGHT_IDS[-1], h=10.0)
 if FUSE:
     body(MAIN_IDS + SEC_IDS + [CON, CON2], k=3.0, h=1.0)
-
-# a right-hand stack: the reference still carries real mass high up on the right, ours fell away
-RIGHT = mass('secondary', POD, dx=18.0, dy=-6.0, wf=0.22, df=0.42, h=48.0, z0=24.0)
-envelope(RIGHT, diag=True)
-for k in range(3):
-    RIGHT = level(RIGHT, 'secondary', h=(16.0, 12.0, 10.0)[k], shrink=(0.06, 0.08, 0.26)[k], toward=(0.05, 0.12, 0.42)[k])
-    envelope(RIGHT)
-    plates(RIGHT)
-cage(RIGHT, h=10.0)
 
 # skybridges: from the secondary stack to the main stack, at two heights taken from the masses
 bridge(MASSES[SEC]['cx'] + MASSES[SEC]['hx'], MASSES[MAIN]['cx'] - MASSES[MAIN]['hx'] + 1.0, -4.0, 84.0, 5.4, 7.0, panels=8)
@@ -383,7 +434,7 @@ VIEWS = {'three4': dict(pos=(-306.0, 274.0, 26.0), target=(-4.0, 0.0, 82.0), fov
          'front': dict(pos=(0.0, -440.0, 55.0), target=(0.0, 0.0, 76.0), fov=26),
          'side': dict(pos=(-440.0, 0.0, 55.0), target=(0.0, 0.0, 76.0), fov=26)}
 LIGHT = (-0.45, 0.55, 0.72)
-CLAY_KW = {'wrap': 0.58, 'ambient': 0.46, 'key': 0.92, 'fill': 0.16, 'fill_dir': (0.70, -0.40, 0.20),
+CLAY_KW = {'wrap': 0.58, 'ambient': 0.54, 'key': 0.78, 'fill': 0.16, 'fill_dir': (0.70, -0.40, 0.20),
            'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
-           'ao_radius': 6.0, 'rim': 0.14, 'smooth': 1.6, 'ink': 0.0,
+           'ao_radius': 6.0, 'rim': 0.10, 'smooth': 1.6, 'ink': 0.0,
            'bg': (0.93, 0.94, 0.96), 'bg_bottom': (0.88, 0.89, 0.91)}
