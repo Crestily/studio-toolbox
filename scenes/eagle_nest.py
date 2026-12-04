@@ -101,7 +101,8 @@ def build_row():
         half = 0.5 * W0 * 1.6
         S = half + float(np.sum([SPACE * 0.5 * (rows[k]['W'] + rows[k + 1]['W']) for k in range(NB - 1)])) + half
         nrho, ns = 64, 96
-        rr = np.linspace(0.15, 1.0, nrho)          # not from the apex: at rho=0 the polar grid folds
+        rho0 = float(np.linalg.norm(rows[0]['root'] - apex))   # the row starts at the ROOT, not behind it
+        rr = np.linspace(rho0 / rho_max, 1.0, nrho)             # and not at rho=0, where the polar grid folds
         ss = np.linspace(-S, S, ns)
         R, Sm = np.meshgrid(rr, ss, indexing='ij')
         ang0 = np.arctan2(rows[0]['d'][1], rows[0]['d'][0])

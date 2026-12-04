@@ -2496,3 +2496,25 @@ read is `nest_final_check`.
 - NEXT, top of queue: rings must stitch by ARC-LENGTH FRACTION of the outline, not by angular parameter. One cause, two
   symptoms: open boundary edges and crossings confined to a ring band, both appearing only when the outline's radius
   varies with the parameter. The angular rule is valid only for a radially scaled circle.
+
+### The renderer rule, and the placement check that found the row behind the wrist
+
+**A renderer should pay for what is in the frame, not for what is in the model.** `--box` in `scenes/eagle_render.py`
+now keeps only the triangles whose centroid lies inside the box BEFORE sampling, and the sampler's density is then spent
+on the crop's area. That is what makes a detail view at 0.105 mm per pixel possible: the same view sampled over the
+whole model needs 20 million points and dies, and the crop needs 200 thousand and takes eleven seconds. Every detail
+view in the project needs this rule.
+
+**The row was built on one pose's hand bone and drawn in another.** In the wing panel the ten primaries read as a dark
+strip across the shoulder instead of a row along the hand. The check that finds it, in world space at the current pose:
+
+    blade root (before)   y 0.338   z 0.333      the hand bone runs from y 0.430 to 0.530
+    blade root (after)    y 0.429   z 0.336      the row starts at the wrist, 18 to 32 mm off the bone line (the lift)
+    row bounds (after)    y 0.420 .. 0.807       along the wing, not across the body
+
+The cause was in the carrier's parameter range: it started at 15 per cent of the row's radius, which is 93 mm BEHIND the
+wrist, so every blade's root sat inboard of the bone it belongs to. The fix is not to move the row into place by hand; it
+is to build it in the same frame the wing is built in, so that any future pose carries the feathers with it. For the
+spread pose that frame is the rest frame, which is why the fix is a parameter range and not a transform. A POSED wing is
+a different matter: the row would have to be given the transform the wing's own geometry received, and nothing in the
+toolbox hands back the transform a bone was given. That is the next gap in this line, not a bug in the row.
