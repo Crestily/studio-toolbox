@@ -61,3 +61,24 @@ DISPLACE = {
               dict(kind='folds', region=_near(_an, 0.09), n=12, length=(0.04, 0.09), width=(0.005, 0.009), amp=(0.005 * K, 0.010 * K), bias=(0, 0, 1), spread=0.9, seed=4),
               dict(kind='folds', region=_near([(0.02, 0.0, N.L['hip'][2])], 0.2), n=9, length=(0.10, 0.20), width=(0.007, 0.012), amp=(0.005 * K, 0.010 * K), bias=(0.0, 0.0, -1.0), spread=0.6, pair=0.7, seed=5)],
 }
+
+
+# Hair from the strand core: numbers only. The mass under it is the hair_mass node (a shell on the skull).
+_C = (0.0, 0.0, 1.56)
+_FACE = ((0.03, -0.2, 1.3), (0.3, 0.2, 1.625))
+STRANDS = {'hair_mass': dict(surface='head', keep_out=['head', 'body'], style=[
+    dict(roots=dict(n=70, include=[((0, 0, 1), 1.52), ((-1, 0, 0), -0.02)], exclude=[_FACE]),                       # layer 1: the long mass, falls round the head
+         grow=dict(length=0.11, lead=0.5, out=0.45, gravity=0.9, curl=0.0, centre=_C, noise=0.03),
+         clump=dict(children=5, radius=0.013, tighten=0.8), shape=dict(width=0.0075, taper=0.85, flat=0.45)),
+    dict(roots=dict(n=12, include=[((0, 0, 1), 1.60)]),                                          # layer 2: big spikes off the crown
+         grow=dict(length=0.17, lead=0.45, up=0.55, out=0.4, centre=_C, length_var=0.3),
+         clump=dict(children=4, radius=0.016, tighten=0.92), shape=dict(width=0.0165, taper=0.96, flat=0.6)),
+    dict(roots=dict(n=14, include=[((0, 0, 1), 1.63), ((1, 0, 0), 0.0)]),                     # layer 3: fringe over the band
+         grow=dict(length=0.06, lead=0.6, up=0.15, out=0.25, gravity=0.3, centre=_C),
+         clump=dict(children=4, radius=0.010, tighten=0.85), shape=dict(width=0.0075, taper=0.9, flat=0.5))])}
+
+if os.environ.get('OLDHAIR'):          # the earlier hair: blade strands blended onto the cap, for before/after
+    objs = [Obj('hair', DS.field('hair'), CLAY) if o.name == 'hair_mass' else o for o in objs]
+    STRANDS = {}
+    scene = Scene(objs, N.lights, bbox=N.BBOX, floor_pool=0.26, floor_gloss=0.20)
+    scene_form = Scene(objs, N.lights_form, bbox=N.BBOX, floor_pool=0.10, floor_gloss=0.06)

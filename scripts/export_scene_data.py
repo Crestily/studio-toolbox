@@ -113,7 +113,8 @@ for sy in (1, -1):
     w0 = w + np.array([0.0, sy * N.ARM_OUT, 0.0]); w1 = N._arm_chain(sy)[2] + np.array([0.0, sy * N.ARM_OUT, 0.0])
     hs.append(add('hand%d' % sy, op='place', **{'in': hb}, src=w0, dst=w1, axis='y', deg=N.ELBOW_DEG))
 add('hands', op='union', **{'in': hs}, bound=[[0, 0, 0.78], 0.32])
-objs = [{'name': n, 'node': n} for n in ['body', 'hands', 'head', 'hair', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']]
+nd['hair_mass'] = dict(nd['hair_cap'], bound=[[0, 0, 1.60], 0.26], margin=0.03)
+objs = [{'name': n, 'node': n} for n in ['body', 'hands', 'head', 'hair_mass', 'band', 'plate', 'eyes', 'jacket', 'pants', 'sandals']]
 for o in objs: nd[o['node']]['margin'] = 0.03
 json.dump({'nodes': nd, 'objects': objs}, open('rigs/naruto_scene.json', 'w'))
 print(len(nd), 'nodes')

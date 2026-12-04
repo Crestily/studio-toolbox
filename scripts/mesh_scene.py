@@ -8,7 +8,7 @@ from core import develop
 sp, prefix = sys.argv[1], sys.argv[2]
 H = {'jacket': 0.0035, 'pants': 0.0035}; DEF = 0.005
 spec = importlib.util.spec_from_file_location('m', sp); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-sc = m.scene; meshes = {}
+sc = m.scene; meshes = {}; O = {o.name: o for o in sc.objs}
 for o in sc.objs:
     cp = '/tmp/mc_%s.npz' % o.name
     if os.path.exists(cp) and not os.environ.get('FRESH'):
@@ -21,6 +21,13 @@ for o in sc.objs:
     meshes[o.name] = (v, f)
 RECIPE = getattr(m, 'DISPLACE', {})
 V = []; Nn = []; t = time.time()
+from core13 import build_strands
+for host, sp_ in getattr(m, 'STRANDS', {}).items():
+    sv, sf = meshes[sp_['surface']]
+    fs = [O[k].sdf for k in sp_['keep_out']]
+    ko = lambda P, fs=fs: np.min(np.stack([f(P) for f in fs], 0), 0)
+    sv2, sn2 = build_strands(sv, sf, sp_['style'], keep_out=ko, seed=3)
+    V.append(sv2); Nn.append(sn2); print('strands', len(sv2), 'points', flush=True)
 for name, (v, f) in meshes.items():
     n = mesh_normals(v, f)
     for r in ([] if os.environ.get('DRAPE') and name in ('jacket', 'pants') else RECIPE.get(name, [])):

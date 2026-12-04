@@ -306,3 +306,6 @@ mesh_folds (random root, direction, length, width, height, paired folds), mesh_b
 
 ## 04:05 drape solve (core12: field_grid, grid_sample, mesh_subdivide, drape)
 PBD cloth, numpy only, body = sampled field, pins and a shape-memory pull. Jacket and pants tested (scripts/drape_scene.py, 33 s each at 100 frames x 24 iterations). Result: no gain. Jacket hem falls 190 mm into an apron over the hips; smooth, no gathers; pants lose knee and ankle gathers. Causes: stretch under gravity on a closed tube (no excess cloth, so no folds form), no seam or hem constraint, shape memory fights the solve. Placed folds (mesh_folds) stay the better look for now.
+
+## 04:09 taxonomy + strand core
+docs/TAXONOMY.md, scripts/family_map.py. core13 (strands): sample_surface, grow_guides, clump_strands, strands_to_cloud, build_strands. Hair rebuilt from three style layers, numbers only. Sheet core (open-sheet garment) next.
