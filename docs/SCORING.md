@@ -43,7 +43,8 @@ In practice:
 
 Where it is applied:
 
-    band profile      every band error is named wider or narrower, not just sized
+    band profile      the worst band is named wider or narrower as well as sized ("ours too wide / too narrow there");
+                      the per-band list is sizes only, and says so
     base line         says whether the widest low mass sits on the trunk centreline or is a limb beside it
     mass placement    per band: shifted / wider / narrower / lopsided / distribution / aligned, and only "shifted",
                       both edges moving together, counts as placement. The failure that forced this is below.
