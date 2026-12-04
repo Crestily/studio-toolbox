@@ -211,3 +211,17 @@ fused mass folds when the fillet exceeds roughly half the child's half-axis, bec
 occupies the gap instead of the corner. The face agent's sweep is the evidence: ear-to-head fillet 2 mm and 3 mm
 leave the sheets 2.16 mm apart with 6 fold-backs; 4 mm leaves them 2.18 mm apart with 0; 6 mm closes the gap to
 0.69 mm with 7 fold-backs; 8 mm is 0.96 mm with 9. Past the point where the fillet fits, growing it closes the gap.
+
+### Collar height: 0.040 clears the ears and nearly clears the head-neck, and the silhouette stays clean
+
+Same measurement, collar raised from 0.030/0.026 to 0.040/0.034 (depth/width at u = 0), h 0.010:
+
+    head-neck: 33 -> 18 edges over 25 (0.73% -> 0.41%), peak 41.6 -> 57.1, fold-backs 0
+    ears:      13 -> 10 edges over 25 (0.41% -> 0.30%), peak 38.7 -> 49.3, fold-backs 0
+
+Both populations fell and the ears are at the 0.30% target. The head-neck is at 0.41%, still above it. The peaks
+rose while the populations fell - the population is the measurement, the peak is a discriminator, and neither is
+near 150 degrees, so there is no fold.
+
+Silhouette checked in clay from the side at h 0.014: the neck runs into the head as one continuous curve, no step
+and no ring where the collar sits. There is a slight fullness at the throat, which a horse has.
