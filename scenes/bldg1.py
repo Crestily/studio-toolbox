@@ -243,10 +243,8 @@ def envelope(i, diag=False, stone=False):
     k = m['level']
     if WINDOWS and ((m['role'] == 'main' and k in WINDOW_LEVELS) or (m['role'] == 'secondary' and k == 3)):
         # a solid envelope with real openings: deep reveal relative to the opening, cut in groups, staggered per floor
-        facade(v, mod=2.6, floor=4.2, fins=False, bands=False, inset=1.7, fin_w=0.18)
-        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.7, h=3.0, depth=1.5,
-                                  group=3 + (k % 2), pier=1, stagger=1 + (k % 2),
-                                  vary_w=(0.75, 1.8), vary_h=(0.85, 1.15), seed=7 + k))
+        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.7, h=3.0, depth=2.6,
+                                  group=3 + (k % 2), pier=1, stagger=0))
         return v
     facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
            floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',

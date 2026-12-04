@@ -304,13 +304,15 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
                     if group > 0 and ((i + stagger * j) % (group + pier)) >= group:
                         continue
                     zz = z0 + (j + 0.5) * (z1 - z0) / nz
+                    bw = min(w, span / n - 0.30)
+                    bh = min(h, (z1 - z0) / nz * 0.6)
                     if axis == 'x':
                         c = (cx + sgn * (half - depth * 0.5), a, zz)
-                        sz = (depth, min(w, span / n * 0.6), min(h, (z1 - z0) / nz * 0.6))
+                        sz = (depth, bw, bh)
                     else:
                         c = (a, cy + sgn * (half - depth * 0.5), zz)
-                        sz = (min(w, span / n * 0.6), depth, min(h, (z1 - z0) / nz * 0.6))
-                    cuts.append([c, sz])
+                        sz = (bw, depth, bh)
+                    cuts.append([c, sz, axis])
                     spots.append(c)
     if cuts and (vary_w or vary_h):
         import vary1 as V
@@ -322,13 +324,13 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
         if vary_h:
             ch.append(V.value('h', vary_h, noise=0.7))
         out = V.vary(M4, seed=seed, channels=ch, pos=np.asarray(spots))
-        for k, (c, sz) in enumerate(cuts):
-            if vary_w:
-                sz = (sz[0] * out.attrs['w'][k], sz[1], sz[2])
-            if vary_h:
-                sz = (sz[0], sz[1], sz[2] * out.attrs['h'][k])
-            cuts[k] = B.box(c, sz, div=(1, 1, 1))
+        for k, (c, sz, axis) in enumerate(cuts):
+            bw = (sz[1] if axis == 'x' else sz[0]) * (out.attrs['w'][k] if vary_w else 1.0)
+            bh = sz[2] * (out.attrs['h'][k] if vary_h else 1.0)
+            bw = max(0.45, bw)              # a width that never falls to a sliver, so no bright fragments
+            bh = max(0.55, bh)
+            cuts[k] = B.box(c, (sz[0], bw, bh) if axis == 'x' else (bw, sz[1], bh), div=(1, 1, 1))
     else:
-        cuts = [B.box(c, sz, div=(1, 1, 1)) for c, sz in cuts]
+        cuts = [B.box(c, sz, div=(1, 1, 1)) for c, sz, _ in cuts]
     M = B.run('subtract', block, cuts) if cuts else block
     return B.run('simplify', M)

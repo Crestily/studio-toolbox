@@ -1536,3 +1536,11 @@ scenes/engine_tree.py (my conversion; engine untouched) realises engine/programs
 - scored scene (tree5 via scenes/leaf_order.py LEAVES=scatter): _lf_scatter_three4.png 60.9 (sil 42.6 edge 84.1 color 41.4 fine 69.2 layout 74.8), void 8.4%, largest gap 1.4%
 - engine tree_v1: _eng_tree_three4.png 58.2 (sil 36.5 edge 83.6 color 48.6 fine 67.3 layout 63.4), void 14.1%, largest gap 1.4% (reference void 16.6%, largest 3.0%). Denser twig sampling (TWIGD=0.04, _eng_tree_d_three4.png) 56.0.
 Differences that explain it: the engine crown spreads wider than tree5's fixed camera frame (its right side touches the image edge, hurting sil and layout); its trunk is a short plain cylinder on a flat base with no flare, cords, roots or bark relief; no colour rules or tint (colour is uniform per tag, which helps its colour score); 13.9k small leaves vs tree5's 34k. Engine program not tuned.
+
+## pass 20 (agent: advanced buildings) - rigid window grid, and a repo rule for every agent
+
+1. Rigid grid. Per-instance variation of opening width and height destroyed the facade grid and made the openings read as noise. A real facade keeps one floor height and one bay width across a whole block and varies what fills each cell. adv1.windows takes group/pier as the cell-fill variation and no per-instance size jitter; the scene calls it with group=3+(k%2), pier=1, stagger=0, no vary_w/vary_h. Cut depth 2.6 with the glazing sheet at inset 1.7: the cutter passes the glass plane so an opening shows the glass back instead of a lit stone dimple, and the reveal walls are the same stone as the wall.
+
+2. Negative result: turning the glass sheet off on the window block made the facade worse (dense vertical stripes), so the glazing was not the cause of the specks. The specks were the lit stone bottom of a shallow cut.
+
+REPO RULE, every agent on studio-toolbox: a tool file and the scene that calls it go in ONE commit, and on a push conflict save BOTH files before `git reset --hard origin/main` and copy both back.
