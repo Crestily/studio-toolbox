@@ -425,3 +425,11 @@ is its own. The scale bar self-check I built is retired with the fork, and I hav
    the h and cell values and the crease h.
 2. A missing check puts "PARTIAL, not verified: <names> not measured" first on the line. The per-check "not measured" words remain.
 3. Margin and scale bar measured on the tower sheet: see the numbers in the report; the bar is its own measure, 10 m.
+
+## sheet1 FRAME AND VERDICT, RECORDED
+Frame: each panel is 0.90 of the largest projected extent over all views, i.e. a 5 per cent minimum margin per side, fixed in code
+(sheet1.make_sheet scale = 0.90 * cell / big). Measured on the tower sheet (520 px panels): tightest side 5.8 to 7.5 per cent, none at
+the edge. Bar: 133 px for 10 m at 13.28 px/m = 10.02 m; the 29.3 m real base extent (the twist sweeps the corners out past the 24.60 m
+plan width) measures 388 px against 389 expected, 0.3 per cent. Check the bar against 29.3 m, not 24.60 m.
+Verdict: a missing check gives "PARTIAL, not verified: <names>" and the not-measured words are no longer repeated after it.
+STILL OPEN on the tower: foldbacks and creases not run (so PARTIAL), end disks (plug version), real-numbers control.

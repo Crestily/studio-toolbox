@@ -91,8 +91,11 @@ def verdict_line(v):
         parts.append('CREASES not measured')
     missing = [n for n, ok in (('FOLDBACKS', folds is not None), ('RESOLUTION floor', bool(rf)),
                                ('SELF-INTERSECTION', bool(si)), ('CREASES', bool(cr))) if not ok]
-    head = ('PARTIAL, not verified: %s not measured  |  ' % ', '.join(missing)) if missing else ''
-    return head + '  |  '.join(parts)
+    if missing:
+        # one statement, not two: the status names what did not run, and only the checks that ran are spelled out after it
+        ran = [x for x in parts if not x.endswith('not measured')]
+        return '  |  '.join(['PARTIAL, not verified: %s' % ', '.join(missing)] + ran)
+    return '  |  '.join(parts)
 
 
 def _axes(meshes):
