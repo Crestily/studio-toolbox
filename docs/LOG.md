@@ -1833,3 +1833,20 @@ Stated limit, in SCORING.md as well: the comparison is bbox-aligned, so a whole-
 away by design and this number measures mass distribution inside the silhouette, not position in the frame. Overfit
 caveat as always: n=2 renders on one scene, so the offsets are a description of these two renders, not a calibrated
 threshold.
+
+## magnitude without a kind is not a measurement (scoring agent, general rule)
+
+Main's point after the mass-placement fix, and it is a better rule than the metric that produced it: the first version
+of the placement number read band 7 of the tree at -0.41 of width, which reads as a trunk four tenths of a width too
+far left, and the edges in that band were the same in both silhouettes - the weight inside had moved, nothing had
+displaced. Same shape of error as the speckle field reading as an edge score and the flat fin at the right width
+reading as fixed roots: arithmetically right, describing the wrong thing, sending the reader to the wrong fix.
+
+So docs/SCORING.md now carries it as a general rule, above the diagnostic list: every geometric measurement of two
+shapes reports a KIND and a magnitude, the kinds are defined before the number is quoted, only the kinds that are the
+thing count toward the thing, and a magnitude whose kind cannot be settled is not reported as a magnitude. The tests
+carry one case per kind, and the case that earns its place is a large magnitude with the wrong kind.
+
+Applied where it already holds (band profile direction, base line trunk-or-limb, per-band kinds in shift1, the
+form/texture split, edge and fine as sums over named components) and stated as the standard the next diagnostic has to
+meet. No code change, no score change, no weight touched.

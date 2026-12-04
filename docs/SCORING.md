@@ -21,6 +21,39 @@ Five weighted terms, summed:
 The weights are guesses, not calibrated to human judgement. They are printed on every panel. They are never tuned to
 move a number.
 
+## A geometric number says what KIND of difference it found, not only how big it is
+
+Magnitude without a kind is what let a speckle field read as an edge score, and a flat fin at the right width read as
+fixed roots. Both numbers were arithmetically right and both described the wrong thing, so the reader went to the
+wrong fix. The rule that follows from those two failures:
+
+    Every geometric measurement of two shapes reports a kind AND a magnitude, and the kinds are defined before the
+    number is quoted. Only the kinds that are the thing being measured count toward the thing.
+
+In practice:
+
+- The kinds are named, mutually exclusive, and printed beside the number. A magnitude on its own is not yet a
+  measurement.
+- A magnitude whose kind cannot be settled is not reported as a magnitude. It says "could not classify" and gives the
+  reason.
+- The tests carry one case per kind, and the case that matters most is the one where a large magnitude has the wrong
+  kind. That is the step where a plausible number turns into a misleading one.
+- Where two kinds cannot be separated, report the total and say they could not be separated, rather than picking the
+  one that tells the better story.
+
+Where it is applied:
+
+    band profile      every band error is named wider or narrower, not just sized
+    base line         says whether the widest low mass sits on the trunk centreline or is a limb beside it
+    mass placement    per band: shifted / wider / narrower / lopsided / distribution / aligned, and only "shifted",
+                      both edges moving together, counts as placement. The failure that forced this is below.
+    form / texture    the split exists because a texture difference was reading as a form difference
+    edge and fine     both are sums over named components (density, strength, orientation mix; energy per scale), so
+                      the ratio comes with the kind of difference behind it
+
+The five terms of the score are held to it by construction: each is a sum over named components and the parts are
+printed on every panel.
+
 ## Lines that are reported but are NOT in the number
 
 - **Band profile.** 20 horizontal bands, BAND 1 IS THE TOP. Mean error, relative error, the worst band. Diagnostic.
@@ -110,6 +143,7 @@ different margins still line up.
 - Every change bumps the scorer id and gets a LOG entry, with the old and the new value side by side.
 - The overfit caveat stays in the LOG: the reference set is tiny, so the weights are unvalidated.
 - A number is quoted with its scorer id, its mask id and its camera.
+- A geometric number comes with its kind; only the kinds that are the thing count toward the thing.
 
 ## Known false-positive classes
 - Dot-stipple inflation (recorded Dec 4, tree pass 32->33): sparse point sampling on a surface that should read smooth renders as isolated dots; the dot edges inflate the edge and colour terms (removing the stipple cost about -1.8 overall, so dots were worth about +1.8 of artifact). The fix belongs in the sampler (area-uniform points, sample1), not in the geometry. A score drop from removing stipple on a smooth-class surface is the scorer rewarding an artifact; keep the clay read as the yardstick there.
