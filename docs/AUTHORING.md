@@ -284,3 +284,11 @@ Pass `faces` with every mesh part and do not pass a `spacing` in metres: `render
 splat from it, so a feature's silhouette error stays near 2 px at 6.7, 31.8 and 100 px/m (slab test, scripts/slab_edge_test.py).
 A metre spacing grew the error with zoom (3.8 -> 13.8 -> 20.7 px). If you must hand point clouds, use `shade1.spacing_for_pixels`. Before
 calling a thin feature a mesh fault, render it at 3x the magnification: if the artefact grew, it is the renderer.
+
+### Point budget (draft vs record)
+`render_parts` spends `point_budget` by PROJECTED SCREEN AREA with a depth-tested coarse sample: a part covering 40% of the frame is
+given 40% of the points, a part that needs fewer returns the rest (water-filling), and triangles hidden behind other surfaces get none.
+Pass `report=True` for the table (part, screen %, demand, budget, points, pitch). The budget counts resampled points only; a part's
+original vertices are kept on top, so `points` can exceed `budget` for dense meshes.
+A draft can use `point_budget=500_000`: the pixel rule still holds because every part coarsens UNIFORMLY (same pitch). Picture of
+record: 1.5M, about 6-8 s and 1.5 GB at 640x800 on the 2 GB box.

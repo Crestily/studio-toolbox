@@ -2521,3 +2521,7 @@ A rig could not be tilted as a whole, and nothing said so: the pose dictionary w
 geometry came back unrotated. Fixed in `core/skin1.py` by reading the bone's own rotation before the parent branch, so a
 root bone's rotation counts and its children inherit it. Both cases now agree with the built geometry to 0.000000 m.
 This is the same class as everything else this week: a value accepted in one place and dropped in another, silently.
+## Screen-area point budget (shade1)
+- Budget allocated by projected screen area with hidden-triangle culling; `report=True` prints the table. Building 640x800: demand under 1.5M for all parts, so every part reaches 0.90 px pitch (before: parts 0-2 at 2-3 px while big parts took 0.9). 7.8 s, 1553 MB.
+- Trunk 720x760, CAMD=3.2, goes through render_parts with faces, so the pixel rule applies: 6 specks (2 components) with width rule, unchanged by the pixel rule. Not a splat artefact.
+- Judgement on the artefact: the building image looks more even; I judged this by eye on a side-by-side, no grain metric.

@@ -622,6 +622,9 @@ _R2A1 = 0.7548776662466927; _R2A2 = 0.5698402909980532
 
 
 _WARNED = {}
+_PITCH = {}
+_VIS = {}
+LAST_ALLOCATION = []   # rows of the last render_parts point-budget allocation (see _allocate_budget)
 
 
 def spacing_for_pixels(cam, W, H, ss, depth, px=0.9):
@@ -632,7 +635,7 @@ def spacing_for_pixels(cam, W, H, ss, depth, px=0.9):
     return float(px) * np.asarray(depth, float) * sc / (H * ss)
 
 
-def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000):
+def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000, tri_mask=None):
     """Scale-free point set for a triangle mesh. Every triangle is area-sampled at one point per target_px x target_px SS-pixels at
     its NEAREST vertex depth (R2 low-discrepancy, stochastic rounding), the mesh's own vertices are kept, and every point's spacing
     is set from the pixel rule (target_px * pixel footprint at its own depth), so its splat radius is ceil(0.9 * target_px) = 1 px
@@ -653,6 +656,8 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
     out_l = (px[t] < -m).all(1); out_r = (px[t] > Wf + m).all(1); out_t = (py[t] < -m).all(1); out_b = (py[t] > Hf + m).all(1)
     behind = (zc[t] < 0.1).all(1)
     keep = ~(out_l | out_r | out_t | out_b | behind)
+    if tri_mask is not None:
+        keep &= np.asarray(tri_mask, bool)
     ft = t[keep]
     a, b, c = v[ft[:, 0]], v[ft[:, 1]], v[ft[:, 2]]
     area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
@@ -667,6 +672,7 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
     if scale_px > target_px * 1.001:
         warnings.warn('shade1: point budget %d reached, sample pitch relaxed from %.2f to %.2f px; render smaller or in a tighter view'
                       % (budget, target_px, scale_px))
+    _PITCH['last'] = scale_px
     rng = np.random.RandomState(0)
     n = np.floor(k).astype(np.int64) + (rng.rand(len(k)) < (k - np.floor(k)))
     ti = np.repeat(np.arange(len(ft)), n)
@@ -689,14 +695,96 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
     return tuple(res)
 
 
-def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget=1_500_000, **kw):
+def _demand_and_cover(parts_idx, parts, cam, W, H, ss, sample_px):
+    """Per face part: (demand, cover, vis). cover = coarse cells (8 SS px) the part wins in a depth-tested coarse sample of every
+    part's surface, i.e. its share of the SCREEN. vis = boolean mask over its triangles: True if any coarse sample of the triangle is
+    within a grazing-slack of the nearest surface in its cell (a triangle wholly behind another part or its own front is False and
+    gets no points). demand = points the pixel rule needs for the visible triangles only."""
+    from cam import _cam
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Wf, Hf = W * ss, H * ss; C = 8
+    gw, gh = Wf // C + 2, Hf // C + 2
+    rec = {}
+    cells, zs, pids = [], [], []
+    for i in parts_idx:
+        v = np.asarray(parts[i]['verts'], float); f = np.asarray(parts[i]['faces'], np.int64)
+        vv = v - pos; zc = vv @ fw; z1 = np.maximum(zc, 1e-9)
+        px = (vv @ rt) / z1 / sc * Hf + Wf / 2; py = Hf / 2 - (vv @ up) / z1 / sc * Hf
+        m = 24
+        keep = ~(((px[f] < -m).all(1)) | ((px[f] > Wf + m).all(1)) | ((py[f] < -m).all(1)) | ((py[f] > Hf + m).all(1)) | ((zc[f] < 0.1).all(1)))
+        kid = np.nonzero(keep)[0]; ft = f[kid]
+        if len(ft) == 0:
+            rec[i] = None; continue
+        a, b, c = v[ft[:, 0]], v[ft[:, 1]], v[ft[:, 2]]
+        area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+        zmin = np.maximum(zc[ft].min(1), 0.1)
+        pitch = C * zmin * sc / Hf
+        k = np.maximum(1, np.minimum(np.ceil(area / pitch ** 2), 64)).astype(np.int64)
+        ti = np.repeat(np.arange(len(ft)), k); ii = np.arange(len(ti))
+        uu = (0.5 + _R2A1 * ii) % 1.0; w2 = (0.5 + _R2A2 * ii) % 1.0; fl = uu + w2 > 1; uu[fl] = 1 - uu[fl]; w2[fl] = 1 - w2[fl]
+        P = (1 - uu - w2)[:, None] * a[ti] + uu[:, None] * b[ti] + w2[:, None] * c[ti]
+        q = P - pos; z = q @ fw; ok = z > 0.1
+        x = ((q @ rt) / np.maximum(z, 1e-9) / sc * Hf + Wf / 2) // C; y = (Hf / 2 - (q @ up) / np.maximum(z, 1e-9) / sc * Hf) // C
+        ok &= (x >= 0) & (x < gw) & (y >= 0) & (y < gh)
+        cell = (y * gw + x).astype(np.int64)
+        rec[i] = dict(kid=kid, area=area, zmin=zmin, ti=ti[ok], cell=cell[ok], z=z[ok], nf=len(f))
+        cells.append(cell[ok]); zs.append(z[ok]); pids.append(np.full(int(ok.sum()), i))
+    cover = {i: 0 for i in parts_idx}; demand = {i: 0.0 for i in parts_idx}; vis = {i: None for i in parts_idx}
+    if not cells:
+        return demand, cover, vis
+    cell = np.concatenate(cells); z = np.concatenate(zs); pid = np.concatenate(pids)
+    zbuf = np.full(gw * gh, np.inf); np.minimum.at(zbuf, cell, z)
+    o = np.argsort(-z, kind='stable'); owner = np.full(gw * gh, -1, np.int64); owner[cell[o]] = pid[o]
+    for i in parts_idx:
+        cover[i] = int((owner == i).sum()); r = rec[i]
+        if r is None: continue
+        slack = 32.0 * C / 8 * r['z'] * sc / Hf + 0.01 * r['z']
+        seen = r['z'] <= zbuf[r['cell']] + slack
+        vt = np.zeros(len(r['kid']), bool); np.logical_or.at(vt, r['ti'][seen], True)
+        mask = np.zeros(r['nf'], bool); mask[r['kid'][vt]] = True
+        vis[i] = mask
+        demand[i] = float((r['area'][vt] / (sample_px * r['zmin'][vt] * sc / Hf) ** 2).sum())
+    return demand, cover, vis
+
+
+def _allocate_budget(parts, cam, W, H, ss, sample_px, total):
+    """Split the point budget by PROJECTED SCREEN AREA (water-filling: a part that needs fewer points than its share gives the rest
+    back). Pay for what is in the frame, not for what is in the model."""
+    idx = [i for i, p in enumerate(parts) if p.get('faces') is not None and len(p['verts'])]
+    if not idx:
+        return {}
+    demand, cover, vis = _demand_and_cover(idx, parts, cam, W, H, ss, sample_px)
+    _VIS.clear(); _VIS.update(vis)
+    tot_c = max(1, sum(cover.values()))
+    share = {i: max(cover[i], 0) / tot_c for i in idx}
+    bud = {}; left = float(total); active = [i for i in idx if demand[i] > 0]
+    for i in idx:
+        if demand[i] <= 0: bud[i] = 1000
+    for _ in range(8):
+        ws = sum(share[i] for i in active) or 1.0
+        done = [i for i in active if demand[i] <= left * share[i] / ws]
+        if not done: break
+        for i in done:
+            bud[i] = int(demand[i]) + 1
+        left -= sum(demand[i] for i in done); active = [i for i in active if i not in done]
+    ws = sum(share[i] for i in active) or 1.0
+    for i in active:
+        bud[i] = max(2000, int(left * share[i] / ws))
+    LAST_ALLOCATION.clear()
+    for i in idx:
+        LAST_ALLOCATION.append(dict(part=i, verts=len(parts[i]['verts']), screen_share=share[i], demand=demand[i], budget=bud[i], pitch_px=None))
+    return bud
+
+
+def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget=1_500_000, report=False, **kw):
     """parts: list of dicts with verts, normals, colors (n,3 or (3,)), and optional rough, metal,
     emissive, opacity, spacing (scalars or per-vertex). Per-instance attributes: a part may carry
     icolors (k,3) and/or iemissive (k,3) with iid (n,) mapping each vertex to its instance; the
     per-instance value then replaces colors/emissive. That is how a scene lights individual
     windows or tints individual leaves without splitting parts. Concatenates and renders in one call."""
     V, Nv, C, R, M, E, O, S = [], [], [], [], [], [], [], []
-    for p in parts:
+    bud = _allocate_budget(parts, cam, W, H, kw.get('ss', 2), sample_px, point_budget)
+    for pi, p in enumerate(parts):
         v = np.asarray(p['verts'], float); nn = len(v)
         nv = np.asarray(p['normals'], float)
         iid = p.get('iid')
@@ -720,7 +808,9 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
                 warnings.warn('shade1: spacing in metres is ignored for parts with faces (pixel rule: one point per %.1f px, '
                               'splat radius 1 px). Pass faces; drop spacing.' % sample_px, DeprecationWarning, stacklevel=2)
             v, nv, c, r, m_, e_, o, s = _pixel_resample(v, [nv, c, r, m_, e_, o, s], p['faces'], cam, W, H, kw.get('ss', 2), sample_px,
-                                                                  budget=max(50_000, int(point_budget * len(p['faces']) / max(1, sum(len(q['faces']) for q in parts if q.get('faces') is not None)))))
+                                                                  budget=bud.get(pi, 50_000), tri_mask=_VIS.get(pi))
+            for row in LAST_ALLOCATION:
+                if row['part'] == pi: row['pitch_px'] = _PITCH.get('last'); row['points'] = len(v)
             nv /= np.maximum(np.linalg.norm(nv, axis=1, keepdims=True), 1e-9)
         if p.get('faces') is None and len(v) and max_splat_px:
             from cam import _cam
@@ -735,6 +825,11 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
         V.append(v); Nv.append(nv); C.append(c); R.append(r); M.append(m_); E.append(e_)
         O.append(o); S.append(s)
     kw.pop('spacing', None)
+    if report and LAST_ALLOCATION:
+        tp = sum(r.get('points', 0) for r in LAST_ALLOCATION) or 1
+        print('part  verts  screen%  demand   budget   points  points%  pitch_px')
+        for r in LAST_ALLOCATION:
+            print('%4d %6d %7.1f %8d %8d %8d %7.1f  %s' % (r['part'], r['verts'], 100 * r['screen_share'], r['demand'], r['budget'], r.get('points', 0), 100 * r.get('points', 0) / tp, '%.2f' % r['pitch_px'] if r.get('pitch_px') else '-'))
     return render(np.concatenate(V), np.concatenate(Nv), np.concatenate(C), cam, W, H,
                   spacing=np.concatenate(S), rough=np.concatenate(R), metal=np.concatenate(M),
                   emissive=np.concatenate(E), opacity=np.concatenate(O), **kw)
