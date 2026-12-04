@@ -10,14 +10,14 @@ sys.path[:0] = [os.path.join(ROOT, 'core')]
 import mass1, form1 as F, core as K, core41 as K41
 
 H_TOTAL, ABACUS_T, ABACUS_W = 0.90, 0.12, 1.05
-R_BASE, R_TOP = 0.45, 0.36
+R_BASE, R_TOP = 0.45, 0.50          # kalathos: flares from the shaft's 0.90 diameter to 1.00 under the abacus (brief corrected by Main: 0.72 was an error)
 Z_ABACUS = H_TOTAL - ABACUS_T          # 0.78: underside of the abacus = top of the bell
 BELL_OVERLAP = 0.04                    # the bell runs this far into the abacus so the union has no coincident faces
 
 # volute: an Archimedean spiral in a vertical plane containing the corner diagonal. s = distance out along the diagonal.
-V_CENTRE = (0.50, 0.60)                # (s, z) of the spiral centre
-V_R0, V_R1, V_TURNS = 0.17, 0.05, 1.75
-V_TUBE0, V_TUBE1 = 0.022, 0.012        # tube radius at the outer end and at the eye
+V_CENTRE = (0.585, 0.616)                # (s, z) of the spiral centre
+V_R0, V_R1, V_TURNS = 0.15, 0.045, 1.5
+V_TUBE0, V_TUBE1 = 0.024, 0.012        # tube radius at the outer end and at the eye
 V_START_DEG = 90.0                     # start at the top of the spiral, run outward then down (clockwise seen with s to the right)
 
 
@@ -59,8 +59,19 @@ def volute(corner_deg, polygon_section=False):
     return K41.sweep_field(ctrl, section, up=up, cap='round')
 
 
+def volutes():
+    """ONE volute built on the +x axis (corner_deg 0), repeated four times about z by core.polar_fold, the general field-level radial array.
+    phase = -45 deg puts the first copy on the 45 deg diagonal; no hand-rotated spines."""
+    one = volute(0)
+    def f(P):
+        return one(K.polar_fold(np.asarray(P, float), 'z', 4, phase=-np.pi / 4))
+    R = ABACUS_W / 2 * 2 ** 0.5
+    f.bmin = np.array([-R, -R, one.bmin[2]]); f.bmax = np.array([R, R, one.bmax[2]])
+    return f
+
+
 def fields():
-    return [bell(), abacus()] + [volute(a) for a in (45, 135, 225, 315)]
+    return [bell(), abacus(), volutes()]
 
 
 def clearances():
@@ -70,12 +81,12 @@ def clearances():
     gap = b(c) - r
     s_out = (c[:, 0] ** 2 + c[:, 1] ** 2) ** 0.5 + r
     return {'min_gap_volute_to_bell_mm': float(1e3 * gap.min()), 'max_reach_s_m': float(s_out.max()), 'abacus_corner_s_m': ABACUS_W / 2 * 2 ** 0.5,
-            'top_of_tube_z_m': float((c[:, 2] + r).max()), 'abacus_underside_z_m': Z_ABACUS}
+            'reach_gap_to_corner_mm': float(1e3 * (ABACUS_W / 2 * 2 ** 0.5 - s_out.max())), 'eye_over_outer_diameter': float(2 * (V_R1 - V_TUBE1) / (2 * (V_R0 + V_TUBE0))), 'eye_clear_diameter_mm': float(1e3 * 2 * (V_R1 - V_TUBE1)), 'outer_diameter_mm': float(1e3 * 2 * (V_R0 + V_TUBE0)), 'top_of_tube_z_m': float((c[:, 2] + r).max()), 'abacus_underside_z_m': Z_ABACUS}
 
 
 def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025):
     fs = fields()
-    radii = [0, fillet_bell_abacus] + [fillet_volute] * 4
+    radii = [0, fillet_bell_abacus, fillet_volute]
     return mass1.fillet_fuse(fs, radii, h=h)
 
 

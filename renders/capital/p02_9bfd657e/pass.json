@@ -1,0 +1,61 @@
+{
+ "pass": 2,
+ "hash": "9bfd657e",
+ "h": {
+  "0.005": {
+   "verts": 248854,
+   "faces": 497728,
+   "median_edge_mm": 5.000795329068941,
+   "edges_measured": 746592,
+   "concave_over_25": 643,
+   "convex_over_25": 3815,
+   "concave_peak_deg": 176.77581527201679,
+   "closed": true,
+   "verdict": {
+    "fold_backs": "FAIL",
+    "creases": "scored",
+    "resolution_floor": "FAIL",
+    "self_intersection": "PASS",
+    "note": "the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases."
+   },
+   "plane_straddle_pairs": 0,
+   "exact_crossings": 0,
+   "volume": 0.689995245196692,
+   "concave_frac_pct": 0.08612468389696112,
+   "any_over_25_frac_pct": 0.5971132827568472
+  },
+  "0.0035": {
+   "verts": 507298,
+   "faces": 1014608,
+   "median_edge_mm": 3.5010056588893965,
+   "edges_measured": 1521912,
+   "concave_over_25": 354,
+   "convex_over_25": 4231,
+   "concave_peak_deg": 59.69605694594872,
+   "closed": true,
+   "verdict": {
+    "fold_backs": "PASS",
+    "creases": "scored",
+    "resolution_floor": "PASS",
+    "self_intersection": "PASS",
+    "note": "crease numbers are refused: "
+   },
+   "plane_straddle_pairs": 0,
+   "exact_crossings": 0,
+   "volume": 0.6900836596572199,
+   "concave_frac_pct": 0.023260214782457857,
+   "any_over_25_frac_pct": 0.3012657762078228
+  }
+ },
+ "clearance": {
+  "min_gap_volute_to_bell_mm": -20.177811394358663,
+  "max_reach_s_m": 0.740070615251153,
+  "abacus_corner_s_m": 0.742462120245875,
+  "reach_gap_to_corner_mm": 2.39150499472196,
+  "eye_over_outer_diameter": 0.18965517241379312,
+  "eye_clear_diameter_mm": 66.0,
+  "outer_diameter_mm": 348.0,
+  "top_of_tube_z_m": 0.79,
+  "abacus_underside_z_m": 0.78
+ }
+}

@@ -2548,3 +2548,6 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   for any point. Measuring curvature along the u direction, on a grid of u, turns the question into a one-dimensional step
   detection with a known axis instead of an unstructured edge graph. That is the next attempt, and it should be tested on
   the same four meshes plus a smooth sphere before it goes anywhere near the verdict line.
+
+## capital p02: kalathos flare, one volute x4 by polar_fold, volute reaches the abacus corner
+Bell 0.90 -> 1.00 (brief's 0.72 was an error, corrected by Main). Reach gap 68 mm -> 2.4 mm, eye/outer 0.19. h 3.5 mm: all three validity checks PASS; h 5 mm: fold-back FAIL at the inner-turn underside of each volute (24 edges). Crease peak 54.5 / 59.7 deg at 5 / 3.5 mm. renders/capital/p02_9bfd657e/REPORT.md. Open: concave abacus, min feature size, cell-dependent underside fold.

@@ -22,7 +22,7 @@ for h in HS:
     V, F = meshes[h]
     name = 'capital_%s_h%gmm' % (tag, h * 1e3)
     npz = os.path.join(D, name + '.npz'); np.savez_compressed(npz, V=V, F=F)
-    subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'formcheck.py'), npz, '--out', D, '--axis', 'up', '--crease', '25'],
+    subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'formcheck.py'), npz, '--out', D, '--axis', 'up', '--crease', '25', '--cell', '200'],
                    stdout=open(os.path.join(D, name + '_formcheck.txt'), 'w'), check=True)
     rep = json.load(open(os.path.join(D, name + '_report.json')))
     M = FC.Mesh(V, F)
