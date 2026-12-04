@@ -375,3 +375,57 @@ The 9 cases of the sweep (r = 0.05, 0.110, 0.2, 0.3; a0 on or near the vertex gr
 
 ### The memory wall is bool1.inside (3:40 PM): batch size, not per-face objects, not the self-intersection check
 Per-stage tracemalloc (probe: /tmp copy in core/trace_bool1_mem.py) of the layout agent's scripts/probe_bool1_capacity.py 0.5 20 1 (7,360-face drum, 36 cutters): _classify / inside peak +418 MB (4 calls), validate +72, _pairs +57, everything else under 30. inside() processed 3,000,000 query-triangle pairs per batch and hits() makes about 20 float64 temporaries of that length (24 MB each): a fixed 400+ MB floor that does not depend on the face count once a batch fills, so peak looks set by operand A (its faces fill the batch) and not by the cutters. Not per-face Python objects. Fix: chunk default 3,000,000 -> 250,000. Result identical (60,000 queries x 89,400 triangles: 34,552 inside both ways); peak 223 -> 67 MB there; time 0.11 -> 0.14 s on that micro-case (+27% of inside only); probe peak 393 -> 143 MB (cut) and 489 -> 145 MB (hollow), cut 1.0 s and hollow 1.9 s unchanged, same faces and volume (26,866 faces, 585.57). The self-intersection size-class fix alone did not move this probe (393 MB with and without it): its solid has uniform sizes. Pinned in test_bool1_subtract_monotone.py (inside peak under 120 MB, result unchanged). NOT verified on the tower itself (1446 MB reported); the layout agent's own numbers (394 MB at 2,784 faces) are twice what I measure on the same command (206 MB), so something differs on its box or version. Open: the `big` branch of inside (triangles spanning more than 3x3 grid cells, such as the tower's 21.9 m fan edge) tiles queries x big triangles with the same chunk and has not been profiled separately.
+
+## 4 Dec 3:53 PM - union_many validates every pairwise step; the eagle defect is a three-shell meeting point, and union() now raises
+
+**Per-step validation (main's order).** union_many checks every pairwise step's result and raises OutputError on the FIRST step
+with a non-manifold, flipped or boundary edge, naming the level, both operand id-lists, their face counts, the three counts and
+the coordinates of the first bad edge. MANY_TRACE holds one dict per step (level, a, b, faces_a, faces_b, faces_out, nm,
+flipped, boundary, retry). Cost measured: check() is 0.028 s on 125200 faces and 0.0057 s on 32000, so a step's check is
+negligible against a union that takes seconds; test_bool1_stack 64x18 is 26.9 s with the checks (was 27.4 s before them, same
+range). The earlier 41 s figure was the failure path's repair attempts, not the check.
+
+**The trace (crossing row INHERIT=0 LIFT=1.6, NU=64x18, ten blades built fresh).** Level 0, all five pair unions clean. Level 1,
+step 2 of 9: operands [4,5] (11518 faces) + [6,7] (11336 faces) -> 25702 faces with 1 non-manifold edge, 2 flipped, 0 boundary;
+the six earlier steps were clean. All ten blades validate individually (10/10). So no single blade is at fault.
+
+**Correction to an earlier entry.** The "ten blades union clean" result was measured on renders/eagle/bool_pair/blade_01..10.obj,
+which is the INHERIT=2 PASSING row. The failing case is the INHERIT=0 CROSSING row, and my earlier run failed at
+eagle_nest's import-time union (eagle_bool_pair sets NU/NV/INHERIT/LIFT in os.environ before importing it), not in the --union
+path. Same ten blades, wrong code path named.
+
+**Shrunk to four blades, and to a two-mesh union.** union_many on indices 4,5,6,7 raises the same error deterministically (2/2);
+triples (4,5,6), (5,6,7), (6,7,8) are clean, so four blades are needed. At the bottom: A = union(blade5, blade6) 11518 faces and
+B = union(blade7, blade8) 11336 faces, both clean (nm 0, flip 0), and union(A, B) has 1 nm + 2 flipped; B+A has 1 nm + 2 flipped
+too, at the same point. All three bad edges are at one place, (-0.15303, 0.54678, 0.31725), on a 0.64 mm edge. CONFIGURATION TO
+DETECT: three shells meeting at one point (not a tuning problem, not an eagle artefact - any three-way overlap produces it).
+Level-0 repairs are load-bearing here: A needed "nudge retry k=2", B needed "fin drop (2 pairs)" to come out clean, and then the
+level-1 union has no repair that clears the point.
+
+**union() raises now.** STRICT_OUTPUT is True: a result that the ladder cannot clear raises OutputError naming the counts and the
+first bad edge's coordinates and length. allow_defect=True is the explicit opt-in for a caller that wants to inspect a defective
+result; union_many uses it internally so its per-step message owns the error. test_bool1_perm's ladder column passes
+allow_defect=True (it inspects defects on purpose).
+
+**Pin.** tests/data/bool1_eagle_cross_blades4.npz holds the four blades; core/test_bool1_union_step.py rebuilds A and B, asserts
+both pair unions are clean, and passes when union(A, B) either returns a clean manifold or raises OutputError. The npz of A and B
+themselves is NOT usable as a fixture: re-validated from disk A is rejected for 25 duplicate faces and B for 8, while in-process
+they pass because _trust marks them. Every intermediate in a union_many chain may be carrying duplicate faces nobody has seen.
+
+**_trust no longer skips silently.** validate() on a trusted result now runs the cheap duplicate-face test and prints one stderr
+line with the face count it did not cross-test (LAST['trust_skipped_faces'], LAST['trust_duplicate_faces'], QUIET_TRUST). Exact
+duplicate triples on a trusted mesh warn; a 28x10 stack intermediate carries 1.
+
+**Volume and nesting (asked by main).** volume() is the signed tetrahedron sum over all faces, so nesting is handled for results
+we produce: subtract(A, B inside A) gives components +1.000000 and -0.008000, total 0.992000 = V(A) - V(B) exactly, and
+union(A, B inside A) discards the enclosed shell (12 faces, volume V(A)). The subtract monotonicity refusal compares that same
+signed material volume. LIMIT: validate() ACCEPTS an input hollow whose cavity is wound outward (measured: closed, manifold,
+volume reads 1.008 where material is 0.992), because check() sees a well-formed two-component manifold and STRICT only catches a
+globally inside-out shell. Precedent: the form agent's hollow, 0.11801 m3 reported against 0.00843 m3 material, a 14x error of
+exactly this kind. Do not trust a volume identity for a hollow whose winding we did not produce.
+
+**prism (buildings defect, found in the field).** `up` was the polygon's x axis, not a vertical hint: poly[:,0] maps to it. Now
+poly_x_axis, with `up` kept only as a warning alias. Every prism prints its WORLD-axis bbox extents on stderr
+("bool1.prism:<label>: world extents x 1.2, y 1, z 3"), PRISM_REPORT=False to silence. Reproduced their case: wall along y, poly
+3.00 x 1.20, up=(0,0,1) -> z 3.000; poly_x_axis=(1,0,0) -> x 3.000, z 1.200. Third bug the test forced: a poly_x_axis parallel to
+the extrusion axis projected to zero and produced NaN vertices silently; it now raises InputError naming both vectors.

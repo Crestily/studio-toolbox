@@ -15,6 +15,6 @@ for order in itertools.permutations(range(3)):
         r = B._bool_once(acc, ms[j], 'union'); c = B.check(r)
         per.append('nm %d flip %d open %d' % (c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges']))
         if B._defects(r): bad.append(order)
-        acc = B.union(acc, ms[j])
+        acc = B.union(acc, ms[j], allow_defect=True)   # the ladder column inspects the result on purpose: STRICT_OUTPUT raises by default now
     print(order, ' | '.join(per))
 print('FAIL: %d of 6 orders have raw defects' % len(set(bad)) if bad else 'ALL OK'); sys.exit(1 if bad else 0)

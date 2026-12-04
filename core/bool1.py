@@ -149,12 +149,36 @@ def _frame(axis):
     return a, u, v
 
 
-def prism(poly2d, p0, p1, up=None):
-    """Closed prism: a convex or star-shaped 2D polygon (x,y) swept from p0 to p1 (any 3D points). Caps are fans from the centroid."""
+PRISM_REPORT = True   # print each prism's WORLD-axis bbox extents, one stderr line per call. The local->world frame mapping is the
+                      # thing callers get wrong and it is invisible in the local numbers (buildings, 4 Dec: a 3.00 m axis went vertical).
+
+
+def _world_extents(name, V):
+    if not PRISM_REPORT: return
+    import sys
+    d = V.max(0) - V.min(0)
+    print('bool1.%s: world extents x %.4g, y %.4g, z %.4g' % (name, d[0], d[1], d[2]), file=sys.stderr)
+
+
+def prism(poly2d, p0, p1, poly_x_axis=None, *, up=None, label=''):
+    """Closed prism: a convex or star-shaped 2D polygon (x,y) swept from p0 to p1 (any 3D points). Caps are fans from the centroid.
+
+    FRAME: poly[:, 0] maps to poly_x_axis and poly[:, 1] to cross(p1 - p0, poly_x_axis). poly_x_axis is the polygon's x axis,
+    NOT a vertical hint: passing (0, 0, 1) for a vertical extrusion makes poly[:, 0] vertical. The world-axis bbox is printed
+    on every call (PRISM_REPORT) so the mapping is visible in the caller's own units. Omit poly_x_axis to use _frame()."""
     poly = np.asarray(poly2d, float); p0 = np.asarray(p0, float); p1 = np.asarray(p1, float)
     a, u, v = _frame(p1 - p0)
     if up is not None:
-        u = np.asarray(up, float); u = u - a * (u @ a); u /= np.linalg.norm(u); v = np.cross(a, u)
+        if poly_x_axis is not None: raise TypeError('bool1.prism: pass poly_x_axis, not up (up is the old name of poly_x_axis)')
+        warnings.warn('bool1.prism: up is poly_x_axis, the POLYGON x axis that poly[:, 0] maps to, not a vertical hint. Pass poly_x_axis.', DeprecationWarning, stacklevel=2)
+        poly_x_axis = up
+    if poly_x_axis is not None:
+        u0 = np.asarray(poly_x_axis, float)
+        u = u0 - a * (u0 @ a); nu_ = np.linalg.norm(u)
+        if nu_ <= 1e-9 * max(np.linalg.norm(u0), 1e-300):
+            raise InputError('bool1.prism: poly_x_axis %s is parallel to the extrusion axis %s, so it cannot be the polygon x axis '
+                             '(poly[:, 0] maps to it and must lie in the cap plane)' % (np.round(u0, 6).tolist(), np.round(a, 6).tolist()))
+        u /= nu_; v = np.cross(a, u)
     n = len(poly)
     ring = poly[:, 0:1] * u + poly[:, 1:2] * v
     c = poly.mean(0); cc = c[0] * u + c[1] * v
@@ -163,6 +187,7 @@ def prism(poly2d, p0, p1, up=None):
     for i in range(n):
         j = (i + 1) % n
         F += [(i, j, n + j), (i, n + j, n + i), (2 * n, j, i), (2 * n + 1, n + i, n + j)]
+    _world_extents('prism' + (':' + label if label else ''), V)
     return orient((V, np.array(F, np.int64)))
 
 
@@ -675,7 +700,20 @@ def validate(M, name='mesh', self_intersection=True):
     if c['nonmanifold_edges']: bad.append('%d non-manifold edges (>2 faces share an edge)' % c['nonmanifold_edges'])
     if c['flipped_edges']: bad.append('%d edges with inconsistent winding (some faces are flipped relative to neighbours)' % c['flipped_edges'])
     if not bad and STRICT and c['volume'] < 0: bad.append('shell is inside-out (negative volume %.4g); normals must point outward' % c['volume'])
-    if not bad and self_intersection and not _is_trusted(*_asmesh(M)):
+    if not bad and self_intersection and _is_trusted(*_asmesh(M)):
+        # our own boolean result: the crossing test is skipped (that is what _trust buys) but the skip is RECORDED and the cheap
+        # duplicate-face test still runs, so a trusted mesh cannot look identical to a clean one. A and B of the eagle crossing
+        # pair carry 25 and 8 duplicate faces that only a cold validate sees; this is what makes them visible in-process.
+        import sys
+        nd = _duplicate_faces((Vw, Fw))
+        LAST['trust_skipped_faces'] = len(Fw); LAST['trust_duplicate_faces'] = nd
+        if not QUIET_TRUST:
+            print('bool1.validate: %s is a trusted boolean result: crossing test skipped on %d faces, duplicate-face test kept (%d found)'
+                  % (name, len(Fw), nd), file=sys.stderr)
+        if nd:
+            warnings.warn('%s: %d duplicate faces (the same vertex triple more than once) on a trusted boolean result; the crossing test '
+                          'was skipped, so this is the only structural check the mesh got' % (name, nd))
+    elif not bad and self_intersection:
         si = self_intersection_report((Vw, Fw))
         if si['verdict'] == 'FAIL':
             bad.append('the mesh passes through itself: %d crossing triangle pairs, %d duplicate faces (first near %s); a boolean on it is undefined'
@@ -763,7 +801,39 @@ def _describe(M):
         c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges'])
 
 
-def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
+QUIET_TRUST = False   # False: one stderr line whenever validate() skips the crossing test on a trusted result, with the count
+
+
+def _duplicate_faces(M):
+    """Number of vertex triples that appear as more than one face. A cheap hash pass (no geometry), kept running even on
+    trusted meshes because the repair ladder can leave them behind."""
+    V, F = _asmesh(M)
+    s = np.sort(F, axis=1); k = (s[:, 0] * len(V) + s[:, 1]) * len(V) + s[:, 2]
+    _, c = np.unique(k, return_counts=True)
+    return int((c > 1).sum())
+
+
+def _defect_sites(M, k=4):
+    """Coordinates of the first bad edges of a defective result: list of (midpoint, edge length, how many bad edges share that
+    midpoint). Used in the error message so a defect names a place, not only a count."""
+    V, F = _asmesh(M)
+    e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    key = np.sort(e, 1); key = key[:, 0] * len(V) + key[:, 1]
+    u, c = np.unique(key, return_counts=True)
+    dk = e[:, 0] * len(V) + e[:, 1]; du, dc = np.unique(dk, return_counts=True)
+    bad = np.concatenate([u[c > 2], u[c == 1], du[dc > 1]])
+    if not len(bad): return []
+    pts = {}
+    for kk in bad:
+        i, j = int(kk // len(V)), int(kk % len(V))
+        mid = (V[i] + V[j]) / 2.0
+        tag = tuple(np.round(mid, 6))
+        pts.setdefault(tag, [mid, float(np.linalg.norm(V[i] - V[j])), 0])[2] += 1
+    out = sorted(pts.values(), key=lambda t: -t[2])
+    return [(t[0], t[1], t[2]) for t in out[:k]]
+
+
+def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None):
     validate(A, 'operand A'); validate(B, 'operand B (cutter)')
     """Run the boolean; if the result is not closed and manifold, retry with the second operand nudged by ~1e-5 of the scene
     size (moves a seam off a near-degenerate vertex), then with a coarser weld (x3, x10, x30, x100: a candidate counts only
@@ -796,7 +866,11 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False):
                 best, bd = r, 0; LAST['defects'] = 0; LAST['reweld_mult'] = m; break
     if bd:
         msg = 'bool1.%s result is not a valid solid after retries: %s. Do not feed it to another boolean.' % (op, _describe(best))
-        if STRICT_OUTPUT: raise OutputError(msg)
+        if len(best[1]):
+            sites = _defect_sites(best)
+            if sites: msg += ' First bad edge near %s (edge %.3g, %d more at the same point).' % (sites[0][0].tolist(), sites[0][1], sites[0][2])
+        strict = STRICT_OUTPUT if allow_defect is None else (not allow_defect)
+        if strict: raise OutputError(msg)
         warnings.warn(msg)
     elif _verify_inner is False:
         _note_retry(op, ('re-weld x%s' % LAST['reweld_mult']) if 'reweld_mult' in LAST and LAST.get('retries') and LAST.get('defects') == 0 and LAST.get('reweld_mult') else 'nudge retry k=%d' % LAST.get('retries', 0), v_first, best, A, B, _defects(first))
@@ -848,7 +922,8 @@ class OutputError(ValueError):
     """Raised (when STRICT_OUTPUT is True) for a boolean result that is not closed and manifold."""
 
 
-STRICT_OUTPUT = False
+STRICT_OUTPUT = True    # a boolean that cannot clear its defects RAISES by default (main's order, 4 Dec): a caller that wants to
+                        # inspect a defective result on purpose passes allow_defect=True and gets the mesh plus a UserWarning.
 
 
 def volume_identity(A, B, tol=None):
@@ -865,10 +940,10 @@ def _bboxes_overlap(a, b):
     return bool((a[0].min(0) <= b[0].max(0)).all() and (a[0].max(0) >= b[0].min(0)).all())
 
 
-def union(A, B, tol=None, verify=False, verify_tol=1e-4):
+def union(A, B, tol=None, verify=False, verify_tol=1e-4, allow_defect=None):
     """verify=True also checks V(A u B) = V(A) + V(B) - V(A n B) (costs one extra intersect) and warns when the relative
     residual exceeds verify_tol; the residual is stored in LAST['volume_residual_rel']."""
-    u = _bool2(A, B, 'union', tol)
+    u = _bool2(A, B, 'union', tol, allow_defect=allow_defect)
     if verify:
         i = _bool2(A, B, 'intersect', tol); va, vb, vu = volume(A), volume(B), volume(u); vi = volume(i) if len(i[1]) else 0.0
         rel = abs(vu - (va + vb - vi)) / max(abs(vu), 1e-300); LAST['volume_residual_rel'] = rel
@@ -877,24 +952,46 @@ def union(A, B, tol=None, verify=False, verify_tol=1e-4):
     return u
 
 
-def intersect(A, B, tol=None):
-    return _bool2(A, B, 'intersect', tol)
+def intersect(A, B, tol=None, allow_defect=None):
+    return _bool2(A, B, 'intersect', tol, allow_defect=allow_defect)
+
+
+MANY_TRACE = []   # one dict per pairwise step of the last union_many call: level, pair index, input face counts, defect counts
 
 
 def union_many(Ms, tol=None, verify=False):
-    Ms = [_asmesh(m) for m in Ms]
+    """Union of several solids by pairwise reduction (0+1, 2+3, ...; then the results pairwise). Every step's result is checked and
+    recorded in MANY_TRACE; the FIRST step that returns a mesh with non-manifold, flipped or boundary edges raises OutputError naming
+    that step, its two inputs (which operands each is made of, face counts) and the three counts, instead of carrying the defect into
+    the next step where validate() would blame an operand."""
+    Ms = [_asmesh(m) for m in Ms]; MANY_TRACE.clear()
+    ids = [[i] for i in range(len(Ms))]; level = 0
     while len(Ms) > 1:
-        Ms = [union(Ms[i], Ms[i + 1], tol, verify=verify) if i + 1 < len(Ms) else Ms[i] for i in range(0, len(Ms), 2)]
+        nxt, nid = [], []
+        for i in range(0, len(Ms), 2):
+            if i + 1 >= len(Ms): nxt.append(Ms[i]); nid.append(ids[i]); continue
+            r = union(Ms[i], Ms[i + 1], tol, verify=verify, allow_defect=True)   # this function's own check names the step
+            c = check(r) if len(r[1]) else dict(nonmanifold_edges=0, flipped_edges=0, boundary_edges=0)
+            MANY_TRACE.append(dict(level=level, a=ids[i], b=ids[i + 1], faces_a=len(Ms[i][1]), faces_b=len(Ms[i + 1][1]), faces_out=len(r[1]),
+                                   nm=c['nonmanifold_edges'], flipped=c['flipped_edges'], boundary=c['boundary_edges'], retry=LAST.get('retry_how')))
+            if c['nonmanifold_edges'] or c['flipped_edges'] or c['boundary_edges']:
+                sites = _defect_sites(r) if len(r[1]) else []
+                where = (' First bad edge near %s (edge %.3g, %d bad edges at that point).' % (sites[0][0].tolist(), sites[0][1], sites[0][2])) if sites else ''
+                raise OutputError('bool1.union_many: step at level %d, operands %s (%d faces) + %s (%d faces) produced a mesh with %d non-manifold edges, %d flipped edges, '
+                                  '%d boundary edges (%d faces out). Earlier steps were clean: %s.%s' % (level, ids[i], len(Ms[i][1]), ids[i + 1], len(Ms[i + 1][1]),
+                                  c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges'], len(r[1]), 'all' if len(MANY_TRACE) == 1 else '%d steps' % (len(MANY_TRACE) - 1), where))
+            nxt.append(r); nid.append(ids[i] + ids[i + 1])
+        Ms, ids = nxt, nid; level += 1
     return Ms[0]
 
 
-def intersect_many(Ms, tol=None):
+def intersect_many(Ms, tol=None, allow_defect=None):
     r = _asmesh(Ms[0])
-    for m in Ms[1:]: r = intersect(r, m, tol)
+    for m in Ms[1:]: r = intersect(r, m, tol, allow_defect=allow_defect)
     return r
 
 
-def subtract(A, B, tol=None):
+def subtract(A, B, tol=None, allow_defect=None):
     """A minus B. B may be a mesh or a list of cutter meshes (disjoint cutters are merged without extra work).
     Refuses (OutputError, nothing returned) a result whose volume is above V(A) or below V(A) - V(B), slack 1e-4 x V(A). LIMIT: this
     catches an IMPOSSIBLE result, not every loss. If the cutter overhangs A, V(A) - V(B) is a loose lower bound (the true removed
@@ -913,7 +1010,7 @@ def subtract(A, B, tol=None):
                 groups.append(union_many([Bs[i] for i in mem], tol) if len(mem) > 1 else Bs[mem[0]])
         else: groups = Bs
         B = merge(*groups)
-    r = _bool2(A, B, 'subtract', tol)
+    r = _bool2(A, B, 'subtract', tol, allow_defect=allow_defect)
     va, vb = volume(A), volume(B); vr = volume(r) if len(r[1]) else 0.0; slack = OUTPUT_TOL_VOL * max(abs(va), 1e-300)
     if vr > va + slack or vr < va - vb - slack:       # a difference can never be larger than A or smaller than A minus B: refuse, never warn
         raise OutputError('bool1.subtract result volume %.6g is outside [V(A) - V(B), V(A)] = [%.6g, %.6g] (V(A) %.6g, V(B) %.6g, slack %.2g); the result is not returned. '
