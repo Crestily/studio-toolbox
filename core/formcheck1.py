@@ -253,7 +253,8 @@ def rasterise(V, F, R, centre, scale, size, ss=2):
     nrm = np.zeros((S * S, 3))
     hit = idbuf >= 0
     nrm[hit] = nrm_f[idbuf[hit]]
-    return dict(mask=mask, zbuf=zbuf.reshape(S, S), nrm=nrm.reshape(S, S, 3), ss=ss, size=size, scale=scale)
+    return dict(mask=mask, zbuf=zbuf.reshape(S, S), nrm=nrm.reshape(S, S, 3), ss=ss, size=size, scale=scale,
+                fid=idbuf.reshape(S, S))
 
 
 def shade(r):

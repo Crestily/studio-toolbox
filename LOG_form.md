@@ -258,3 +258,22 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
 - RETIRE THE VOLUME RATIO as an envelope target. A mass that tapers to 24 mm ends has almost no volume there, while an
   envelope must close its ends with a cap, so the ends dominate the ratio and 1.3-1.4 is unreachable for a structural
   reason. The clearance distribution is the measure: mode fit median 37 mm, 99th percentile 13 mm, tightest 6.6 mm.
+
+## 15:9x - the helix fold is an INTERACTION: roll alone is clean, taper alone is clean, roll WITH taper folds
+- Four builds at h = 0.006 on the same helical spine (1.75 turns, R 0.16, pitch 0.10):
+    roll 0,  taper      folds 0, resolution floor PASS
+    roll 40, taper      folds 6 in 1 chain (peak 178.4 deg at u 0.111), resolution floor FAIL
+    roll 0,  no taper   folds 0, floor PASS
+    roll 40, no taper   folds 0, floor PASS      <- the constant-section build is CLEAN with the same roll
+  So neither variable alone produces the fault. It is the pair: a section that GROWS while it is ROLLED. That kills the
+  "taper is the cause" reading and the "roll is the cause" reading in the same table, which is what a two-variable
+  comparison is for.
+- Also disproved, with numbers: the feasibility hypothesis. Reach toward the curvature centre is 0.0356 m at every roll from
+  0 to 40 degrees (ratio 0.22 of the local curvature radius of 0.1414 m), because the sections are centred (dx = dy = 0) and
+  a radial keel asymmetry cannot change its support under rotation. Roll does not move the reach at all.
+- What is left to test: whether the growth rate against the roll rate is the binding quantity (both are linear in u, so the
+  product is quadratic) or whether the baked-roll outline and the changing w, h are applied in an order that twists. The
+  measurement that separates them: hold the roll RATE and change the size RATE, then the reverse, on a spine with no
+  curvature (a straight line), which removes the frame from the question entirely.
+- formcheck1.rasterise now returns fid, the face id per pixel, so instance-coloured views can be built on the house
+  rasteriser instead of a copy (the stair agent needed it and had to fork the function).
