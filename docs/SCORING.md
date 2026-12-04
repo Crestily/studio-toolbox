@@ -290,3 +290,4 @@ from one side of the subject to the other at one height.
 Not in the overall, no weight changed by its existence, and it is attached in `scripts/score.py` rather than inside
 `score()`, because the scorer id hashes the body of `score()` and a diagnostic computed there would move the id
 without moving a single score.
+- Dot-stipple inflation, PARTIALLY FIXED Dec 4 (#b0b5cc48): m_edge now measures at s=1.6 so sub-frame-pixel specks vanish from both images; stipple bonus 1.8 -> 0.7 edge. Residual: placement-blind density ratio pays for any added edge when ours < ref; colour-term stipple interaction unexplained.

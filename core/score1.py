@@ -775,8 +775,11 @@ def _ratio(a, b):
 
 def m_edge(R, O, MR, MO, grid=8):
     gR, gO = luma(R), luma(O)
-    mR, aR = _edge_maps(gR)
-    mO, aO = _edge_maps(gO)
+    # s=1.6: sparse-sampling dots render as sub-frame-pixel specks and inflated this term on surfaces that
+    # should read smooth (SCORING.md false-positive class; measured gap dots-vs-solid 2.6 at s=0.8, 0.4 at
+    # s=1.6, no gain beyond). Edge means massed edges at this scale in BOTH images.
+    mR, aR = _edge_maps(gR, 1.6)
+    mO, aO = _edge_maps(gO, 1.6)
     # thresholds from the reference so "edge" means the same thing in both
     t = max(0.02, 0.5 * float(np.percentile(mR, 90)))
     eR, eO = mR > t, mO > t
