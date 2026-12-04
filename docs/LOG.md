@@ -2021,3 +2021,24 @@ The bays were 2.6 m with 0.85 m sub-mullions. The reference, measured at its own
 Now: glass bays 1.9 - 0.2 (k % 3) m, sub-mullions 0.62 m, and the windowed levels cut 2.1 m of a 2.4 m bay (0.3 m mullion) to 0.86 of the floor. The stacks read as curtain wall at 520 px, with the slab band and the mullion both resolved. Build time went from 54 s to 74 s for the extra fin and mullion geometry.
 
 What is still coarse: the windowed masses still read as dark holes rather than glazing, because an opening cut through a 0.5 m wall shows a 0.5 m reveal at each side, which is thicker than the 0.3 m mullion between openings. The next step there is either a thinner wall or a glazed plane set behind the openings, not a smaller opening.
+
+## groove1: bark as a network of plates, not fluting (design, parked)
+Why: noise relief (relief1) at any gain reads as fluting. A fissure is a shape (width about equal to depth), not a frequency,
+and bark fissures are not parallel lines: they bound plates on every side, so the grooves meet and branch. The difference
+between a fluted trunk and a barked one is whether the grooves close into cells. gain 0.7 only trades coarse swell for fine texture.
+Design (core/groove1.py, general, numbers only):
+- Cells in the surface's own coordinates: angle around the axis (n_around cells per turn, periodic) and arc length along the axis
+  (cell height = stretch x cell width). Cell width = 2 pi r(z) / n_around, so plate size follows the local circumference and the
+  NUMBER of plates around stays constant (thick trunk, big plates; thin branch, small ones).
+- Voronoi on jittered seeds with additive weights (0..0.45 cells): plate size varies 2 to 3x on one part, no honeycomb.
+- Groove: cosine trough on the distance to the cell boundary, width = max(gw x cell width, 3 x spacing) (the band-limit rule),
+  depth = k x width (k = 0.6 used). Plates bulge: +conv x depth rising from the groove edge to the plate centre.
+- Size gate: gate() turns the layer off, with the reason, when a plate would be under 8 groove widths across (8 x 3 x spacing).
+  A groove network on a thin twig is refused, not attempted.
+- Separate layer from relief1 noise, so each is judged alone. Noise stays as the substrate under the plates.
+- Spacing follows the groove width (multiscale1 Layer feature), not the subject.
+Measured on the mesh after cutting (trunk, 36 plates around, cell 0.208 m, spacing 0.0062): groove width param 0.0208 m, measured FWHM median 0.014 m
+(p10 0.002, p90 0.024: oblique slab cuts add noise); crown-to-trough depth median 0.016 m (param 0.0125 x (1 + conv 0.5) = 0.019). Depth/width about 1.3.
+Gaps: plates look like polygons/cobbles (Voronoi corners are too regular); no axial elongation noise; seeds are not clustered by a
+second density field; first run with 16 around was too sparse; the gate threshold (8 x 3 x spacing) is a first guess, not tested on a branch.
+Parked by the project priority reset (form before texture). Scene: scenes/relief_trunk_ms.py with GROOVE=1 NAROUND=36 GW=0.10 GK=0.6.

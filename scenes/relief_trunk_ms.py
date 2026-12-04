@@ -4,7 +4,7 @@ Shape only: flat grey background, two lights, no ground."""
 import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [ROOT, HERE, os.path.join(ROOT, 'core')]
-import relief1 as R, multiscale1 as M
+import relief1 as R, multiscale1 as M, groove1 as G
 z = np.load('/tmp/trunk_base.npz'); V0, F0 = R.weld(z['V'], z['F'])
 FINE = float(os.environ.get('FINE', 0.02)); PPF = float(os.environ.get('PPF', 3.0)); Z0 = float(os.environ.get('Z0', 1.0)); Z1 = float(os.environ.get('Z1', 2.4))
 stem = (V0[:, 2] > 1.0) & (V0[:, 2] < 2.5)
@@ -17,14 +17,26 @@ INFO = {}
 def apply(V, N, F):
     V2, d, info = R.relief(V, N, FEAT, AMP, SPF, axis=AXIS, stretch=float(os.environ.get('STRETCH', 5.0)), ridged=float(os.environ.get('RIDGE', 0.7)), seed=3, mask=activity, gain=float(os.environ.get('GAIN', 0.5)))
     INFO.update(info); INFO['d'] = d; return V2
-cache = '/tmp/trunk_ms_%s_%s_%s_%s.npz' % (FINE, PPF, Z0, Z1)
-layer = M.Layer('bark', 'micro', apply, activity=activity, feature=FINE)
+GROOVE = os.environ.get('GROOVE', '0') == '1'; NAROUND = int(os.environ.get('NAROUND', 16)); GW = float(os.environ.get('GW', 0.08)); GK = float(os.environ.get('GK', 0.5)); NOISE = os.environ.get('NOISE', '1') == '1'
+zb = np.linspace(0.6, 2.8, 12); rr = np.hypot(V0[:, 0] - CEN[0], V0[:, 1] - CEN[1]); ZC = []; RC = []
+for lo, hi in zip(zb[:-1], zb[1:]):
+    m = (V0[:, 2] >= lo) & (V0[:, 2] < hi) & (rr < 1.4)
+    if m.sum() > 50: ZC.append(0.5 * (lo + hi)); RC.append(np.median(rr[m]))
+FR = G.Frame(AXIS, CEN, ZC, RC)
+GINFO = {}
+def gapply(V, N, F):
+    V2, d, info = G.groove(V, N, FR, SPF, mask=activity, n_around=NAROUND, gw=GW, k=GK, seed=5)
+    GINFO.update(info); GINFO['d'] = d; return V2
+cache = '/tmp/trunk_ms_%s_%s_%s_%s' % (FINE, PPF, Z0, Z1)
+layers = ([M.Layer('bark', 'micro', apply, activity=activity, feature=FINE)] if NOISE else [])
+if GROOVE: layers.append(M.Layer('groove', 'micro', gapply, activity=activity, feature=max(GW * 2 * np.pi * RAD / NAROUND, 3 * SPF)))
+cache = cache + ('_g%d_%s_%s_%s' % (NAROUND, GW, GROOVE, NOISE)) + '.npz'
 if os.path.exists(cache):
-    c = np.load(cache); res = M.build((V0, F0), [layer], h_coarse=0.08, ppf=PPF, _keep_mesh=(c['V'], c['F']))
+    c = np.load(cache); res = M.build((V0, F0), layers, h_coarse=0.08, ppf=PPF, _keep_mesh=(c['V'], c['F']))
 else:
-    res = M.build((V0, F0), [layer], h_coarse=0.08, ppf=PPF, max_tris=1500000); np.savez(cache, V=res.V0, F=res.F0)
+    res = M.build((V0, F0), layers, h_coarse=0.08, ppf=PPF, max_tris=1500000); np.savez(cache, V=res.V0, F=res.F0)
 Vr, Fr = res.V0, res.F0
-if os.environ.get('RELIEF', '1') == '1': V2 = res.V; D = INFO.get('d', np.zeros(len(V2)))
+if os.environ.get('RELIEF', '1') == '1': V2 = res.V; D = (INFO['d'] if NOISE else 0) + (GINFO['d'] if GROOVE else 0) if (NOISE or GROOVE) else np.zeros(len(V2))
 else: V2 = Vr; D = np.zeros(len(V2))
 def normals(V, F):
     fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V)
