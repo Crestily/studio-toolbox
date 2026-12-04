@@ -1711,3 +1711,13 @@ fbm bead-ladder check (flower agent warning): none in my layers - leaf mottle is
 2 octaves, no regular ladders on leaf rims or the crown envelope. Faint horizontal ridging on the trunk bulge is the
 engine's sweep/displacement, flagged. The dotted twigs are uniform-spaced along every thin member: renderer splat
 sampling (bug already with the render agent), not fbm - ruled out.
+## pass 23 (agent: advanced buildings) - the one-block bench, and what it proved
+
+renders_adv1/_test_block.py is a bench, not a scene: three blocks, same punched wall, one variable each - shell wall 1.1, shell wall 2.4, solid block cut 2.6 - at 760 px, front view, nothing else in frame. Run it with `python3 scripts/mesh_scene.py renders_adv1/_test_block.py /tmp/bench front`, and OPAQUE_BACK=1 to put the back plane in the opaque 'frame' group.
+
+What it proved, in order:
+- All three constructions read as a dark field with light dots when the back plane is in the transparent 'glass' group. The glass paints over the stone wall with no depth test, so the wall disappears and only the opening rims show.
+- With the back plane in an opaque group the wall comes back: light wall, dark rectangular openings with a dark rim, at 760 px, on all three constructions. The construction is sound; the compositing group was the problem.
+- The same fix applied to the full building still dots on the large masses, so something else in the full scene also paints over the wall.
+
+Verdict for anyone building a wall: the back plane behind a punched wall must be an OPAQUE group. Never 'glass'.
