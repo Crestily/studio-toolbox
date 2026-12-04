@@ -700,3 +700,14 @@ the branch's reach, not the bead.
 
 The bead has to be measured on the surface instead: the radial distance of the stem mesh from the ideal monotone
 taper at each height, and its local maxima. That is the next measurement.
+
+## Up-bias tip value: curvature shows at the tip, not the median
+
+| up_bias_tip | tip elevation from its own socket (p10 / median / p90) | top slab (13 m) |
+|---|---|---|
+| 0.10 (constant) | -2 / 22 / 57 | 0.090 |
+| 0.45 | -1 / 27 / 61 | 0.098 |
+| 0.80 | -1 / 30 / 63 | 0.102 |
+
+The median moves 8 degrees and the p90 moves 6 across that range while the top slab fills from 0.090 to 0.102, so
+the rate bends the tips rather than the whole limb, which is the signature of curvature rather than angle.
