@@ -197,3 +197,38 @@ Rule: under clay, pass neutral grey `sky` and `ground`, use white lights, no fil
 
 ## Dark dots on steep crest faces: test coverage first (terrain1)
 Same field, same camera, only the sample density changed (extra sub-cell points on every cell steeper than 15 deg instead of 54 deg, 1.58M points): isolated dark pixels fell from 777 to 73 (components 246 to 26). If dots shrink with density, it is coverage (renderer), not geometry. The field had 0 of 233,500 cells with a normal swing over 30 deg.
+
+## Measurement rules (skin engine)
+
+Four rules learned on the horse, each of them paid for with a wrong report first.
+
+1. **Measure the object the renderer receives, not a rebuild.** Before debugging a render that disagrees with
+   a measurement, hash and bound the V,F the renderer actually got, and check those bounds against what the
+   thing is supposed to be. A 0.4 m limb whose vertex cloud spans 1.1 m is a self-contradiction, and it cost a
+   whole pass to find because the two numbers came from two different builds.
+
+2. **A limb's proximal end terminates inside the parent mass.** A capsule whose axis crosses the parent surface
+   produces a fold where the two isosurfaces intersect, and no blend parameter removes it. The check is a fold
+   angle near 180 deg in the region where the two meet, and it can be run as a number before rendering.
+   Burying the hind femur root in the trunk took the hip fold from 178.4 deg to none.
+
+3. **On a symmetric model, measure both sides and quote the difference as the noise floor.** The horse is exact
+   in x and mirrored in y, and the same hip region measured 54.4 deg on one side and 71.6 on the other. A 17 deg
+   noise floor is wider than the effects being chased, so a single worst-edge number there is a range, not a value.
+
+4. **Report a crease as mean and p90 along the line, plus the line's length, not the sharpest single edge.** A
+   maximum over thousands of edges picks up surface-net face alignment. It is the least stable statistic available.
+
+### Contact length is a property of placement, not of the operator
+
+Two data points, both on the hind femur leaving the trunk:
+
+- burying the root (fold gone) left the flank crease at 48.1 deg from 48.9 - the fold and the crease were
+  different defects, and placement fixed only the fold;
+- thickening the femur root (0.118 -> 0.132 with a stronger proximal swell) made the crease **worse**, 54.4 deg
+  right and 71.6 left, because a fatter tube leaves the trunk at a shallower effective angle and the contact line
+  gets longer. Enlarging the radius is not the fix for a long contact line; shortening the contact is.
+
+A fillet radius cannot round a contact line longer than itself: at a shallow junction the fillet leaves a hard
+line where it would leave a bump at a right angle. That is the case smooth min blurs over a wide band instead.
+No matched-crease measurement exists for a shallow junction yet, so the default operator is unchanged.
