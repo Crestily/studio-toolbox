@@ -1073,3 +1073,18 @@ straight where the oak's fork irregularly and arch, and the bark relief does not
 - Visible: the flared ribbed foot and the six roots now read at the base.
 - Still wrong: bark relief is invisible at this camera distance; the crown came out sparser than
   pass 5, with a bare fork region and stubby perpendicular laterals. No gain in the crown this pass.
+
+## Instance face-offset bug fixed; points shared by member girth; tree crown pass 9
+- `core24.instances` advanced one counter for both vertices and faces, so every copy after the first
+  wrote its faces at the wrong offset and left part of the face array uninitialised. Any instanced
+  render so far could carry garbage faces. Fixed with separate counters and a unit test that uses a
+  base mesh whose vertex and face counts differ.
+- `core24.points_on_segments` gained `radius_weight`: points are shared by member girth instead of by
+  length alone. Thin twigs used to take almost every point; now a thick limb carries cover too.
+  Default 0 keeps the old behaviour.
+- `scenes/tree.py`: trunk 2.6 m, laterals 4.1 m at 70 degrees, leaves 27k at 88 verts each,
+  radius_weight 0.5 at 380 points/m. Crown is wider and denser than pass 8.
+- Still wrong: the crown is a shallow fan of leaves perched above a bare Y; the oak fills from the
+  first fork and its crown is wider than it is tall. Bark relief still not visible.
+- Ceiling found: the render dies above about 3 million leaf vertices (2 GB machine), so leaf count is
+  capped by renderer memory, not by the tools.

@@ -15,13 +15,13 @@ from core24 import branch_segments, segments_field, points_on_segments, stem_wit
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 
 # ---- the skeleton: trunk, then branches that split and shrink
-SEGS = stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height=3.5, radius=0.21,
-                          levels=7, laterals=3, spread=58.0, twist=137.5, lateral_length=2.2, shrink=0.90,
-                          depth=4, children=2, seed=3.0, pieces=5, bend=0.34, start_frac=0.26,
+SEGS = stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height=2.6, radius=0.22,
+                          levels=7, laterals=2, spread=70.0, twist=137.5, lateral_length=4.1, shrink=0.90,
+                          depth=4, children=2, seed=3.0, pieces=5, bend=0.34, start_frac=0.24,
                           radius_shrink=0.60, lateral_radius=0.62, taper=0.52,
                           spread_jitter=0.16, length_jitter=0.16, wobble=0.035,
-                          spread_profile=[1.30, 1.42, 1.40, 1.26, 1.08, 0.94, 0.82],
-                          length_profile=[1.35, 1.34, 1.26, 1.14, 1.02, 0.92, 0.82])
+                          spread_profile=[1.52, 1.46, 1.32, 1.16, 1.02, 0.92, 0.86],
+                          length_profile=[1.26, 1.30, 1.26, 1.16, 1.06, 0.96, 0.90])
 
 # roots: the same skeleton tool, laid almost flat, for the flare at the base
 ROOTS = []
@@ -43,11 +43,11 @@ def trunk(P):
     return d
 
 # ---- leaves: attach points on the outer branches, one leaf shape repeated there
-LEAF_AT, LEAF_AIM = points_on_segments(SEGS, per_metre=42.0, seed=7.0, tip_only=False, band=1.0,
-                                       min_level=2, jitter=0.05)
+LEAF_AT, LEAF_AIM = points_on_segments(SEGS, per_metre=380.0, seed=7.0, tip_only=False, band=1.0,
+                                       min_level=1, jitter=0.05, radius_weight=0.5)
 _r = np.random.default_rng(11)
-LEAF_AT = LEAF_AT + _r.normal(0.0, 0.15, LEAF_AT.shape)
-LEAF_AIM = LEAF_AIM + _r.normal(0.0, 0.45, LEAF_AIM.shape)
+LEAF_AT = LEAF_AT + _r.normal(0.0, 0.19, LEAF_AT.shape)
+LEAF_AIM = LEAF_AIM + _r.normal(0.0, 0.50, LEAF_AIM.shape)
 
 def leafcard(P):
     # two leaves off one stalk point, each at its own angle and twist: a leaf with curl and a midrib
@@ -63,22 +63,22 @@ def leafcard(P):
     return d
 
 objs = [Obj('trunk', trunk, None), Obj('leafcard', leafcard, None)]
-INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(0.55, 1.15), seed=3.0,
+INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(0.95, 1.95), seed=3.0,
                             spin=True, tilt=0.9, jitter=0.006)}
-BBOX = ((-4.2, -4.2, -0.06), (4.2, 4.2, 6.2))
+BBOX = ((-8.6, -8.6, -0.06), (8.6, 8.6, 8.6))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
-EXTRACT = {'trunk': [dict(lo=[-0.95, -0.95, -0.06], hi=[0.95, 0.95, 2.3], h=0.016),
-                     dict(lo=[-1.7, -1.7, 2.2], hi=[1.7, 1.7, 4.1], h=0.030),
-                     dict(lo=[-4.4, -4.4, 3.9], hi=[4.4, 4.4, 6.6], h=0.055)],
-           'leafcard': dict(lo=[-0.055, -0.060, -0.010], hi=[0.075, 0.060, 0.115], h=0.0105)}
+EXTRACT = {'trunk': [dict(lo=[-0.95, -0.95, -0.06], hi=[0.95, 0.95, 2.0], h=0.016),
+                     dict(lo=[-2.1, -2.1, 1.9], hi=[2.1, 2.1, 3.9], h=0.024),
+                     dict(lo=[-8.8, -8.8, 3.4], hi=[8.8, 8.8, 9.0], h=0.045)],
+           'leafcard': dict(lo=[-0.055, -0.060, -0.010], hi=[0.075, 0.060, 0.115], h=0.0145)}
 COLORS = {'trunk': (0.44, 0.36, 0.28), 'leaves': (0.31, 0.45, 0.23), 'leafcard': (0.31, 0.45, 0.23)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 MATERIALS = {'bark': dict(alpha=1.0, spec=0.04, rough=0.9), 'leaf': dict(alpha=1.0, spec=0.22, rough=0.5)}
 MATERIALS_OF = {'trunk': 'bark', 'leaves': 'leaf', 'leafcard': 'leaf'}
 SPACING = {'trunk': 0.018, 'leaves': 0.0050, 'leafcard': 0.0050}
-VIEWS = {'three4': dict(pos=(11.0, 19.0, 6.4), target=(0.0, 0.0, 3.30), fov=34),
-         'front': dict(pos=(0.0, 22.0, 3.3), target=(0.0, 0.0, 3.3), fov=34),
+VIEWS = {'three4': dict(pos=(17.0, 29.0, 8.0), target=(0.0, 0.0, 4.20), fov=34),
+         'front': dict(pos=(0.0, 30.0, 4.5), target=(0.0, 0.0, 4.5), fov=34),
          'side': dict(pos=(22.0, 0.0, 3.3), target=(0.0, 0.0, 3.3), fov=34),
          'detail': dict(pos=(1.15, 1.65, 1.25), target=(0.0, 0.0, 0.90), fov=30)}
 CLAY_KW = {'wrap': 0.60, 'ambient': 0.42, 'key': 0.62, 'fill': 0.14, 'fill_dir': (0.75, 0.35, 0.15),

@@ -197,11 +197,15 @@ def segments_field(P, segs, blend=0.0, r_scale=1.0, cell=None):
 
 
 def points_on_segments(segs, per_metre=60.0, seed=0.0, jitter=0.0, tip_only=False, band=0.25,
-                       max_points=None, min_level=0):
+                       max_points=None, min_level=0, radius_weight=0.0):
     """Attach points along a skeleton, each with an outward direction, for scattering detail onto it.
     `per_metre` sets the density along the members, `tip_only` keeps only the last `band` fraction of each
-    branch, `min_level` skips the trunk. Deterministic for a given seed."""
+    branch, `min_level` skips the trunk. Deterministic for a given seed. `radius_weight` shares the points
+    by member girth instead of by length alone: 0 gives every metre the same count, 1 gives a thick member
+    proportionally more than a thin one, so a coarse limb carries as much cover as the fine twigs it holds.
+    Without it the many thin twigs take nearly every point and the inside of a grown form stays bare."""
     rng = np.random.default_rng(int(abs(seed) * 977) % (2 ** 32))
+    rmax = max([float(s_[2]) for s_ in segs] + [1e-9]) if radius_weight else 1.0
     pts, aims = [], []
     for a, b, ra, rb, lvl in segs:
         if lvl < int(min_level):
@@ -211,7 +215,8 @@ def points_on_segments(segs, per_metre=60.0, seed=0.0, jitter=0.0, tip_only=Fals
         if L < 1e-9:
             continue
         d = v / L
-        n = int(max(1, round(L * float(per_metre))))
+        w = (float(ra) / rmax) ** float(radius_weight) if radius_weight else 1.0
+        n = int(max(1, round(L * float(per_metre) * w)))
         for k in range(n):
             u = (k + 0.5) / n
             if tip_only and u < 1.0 - float(band):
@@ -280,11 +285,11 @@ def instances(v, f, at, aim=None, scale=1.0, seed=0.0, spin=True, jitter=0.0, ti
     tr = transforms if transforms is not None else instance_transforms(at, aim, scale, seed, spin, jitter, tilt, up)
     V = np.empty((len(tr) * len(v), 3), float)
     F = np.empty((len(tr) * len(f), 3), np.int64)
-    off = 0
+    ov = of = 0
     for i, (o, R, s) in enumerate(tr):
-        V[off:off + len(v)] = (v @ R.T) * s + o
-        F[off:off + len(f)] = f.astype(np.int64) + np.int64(i) * np.int64(len(v))
-        off += len(v)
+        V[ov:ov + len(v)] = (v @ R.T) * s + o
+        F[of:of + len(f)] = f.astype(np.int64) + np.int64(i) * np.int64(len(v))
+        ov += len(v); of += len(f)
     return V, F
 
 def stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height=3.0, radius=0.20,
