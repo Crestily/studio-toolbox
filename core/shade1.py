@@ -60,7 +60,7 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
     two_sided=True keeps edge-on and back-facing points (flipping their normals at gather time), which
     is what removes the scalloped silhouette edges the facing cull leaves behind."""
     from cam import _cam
-    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'], cam.get('up'))
     Wf, Hf = W * ss, H * ss
     v = np.asarray(verts, np.float64) - pos
     zc = v @ fw; xc, yc = v @ rt, v @ up
@@ -559,7 +559,7 @@ def _densify(v, attrs, faces, cam, W, H, ss, budget=3_000_000):
     if len(f) == 0 or len(v) == 0:
         return (v,) + tuple(attrs)
     from cam import _cam
-    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'], cam.get('up'))
     Hf = H * ss
     vv = v.astype(np.float64) - pos
     zc = vv @ fw

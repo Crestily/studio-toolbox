@@ -2262,3 +2262,48 @@ coarse" and "the feature is smaller than a pixel" look identical in a crop and o
 **Where the crumb actually is.** `PLATES=1` renders the plates and floor bands with the envelope dropped from the mesh (`twr_p19_front.png`). The crumb is still there, and now unambiguously on the plate's own top face along its inner boundary, in a repeating tooth pattern. That is a self-intersection inside `rail1.ring_band`: the top and bottom caps are built as a quad strip across the full width while the side walls are built from the same loop, so the cap triangles and the inner wall's triangles overlap along the corner. Not a shading artefact and not an engine setting.
 
 **Next.** Rebuild `ring_band` so caps and walls share one vertex ring per edge (no overlapping triangles at the corners), and take the band width radially per vertex so a lobe-changing radius cannot make the inner edge cross the outer. Then re-run the plates-only render before anything else touches the tower.
+
+## pass 33 (agent: feline exam) - the scale test found a scale bug, and the fiber engine can coat but cannot mane
+
+Two animals from one file, `scenes/feline.py`: 26 bones, every length written at lion scale, `FSCALE` multiplies every
+length including the mesher cell and the cameras. Lion at 1.0, cat at 0.25 with h=0.002. Four near-orthographic views
+each at one scale (`scripts/ortho_sheet.py`). The animals were the instrument; `docs/GAPS_feline.md` is the deliverable,
+nine measured gaps.
+
+THE SCALE ANSWER, read back the way it came out. The engines survived the change: 0.0031 m3 against 0.199 m3, exactly
+1/64, no new artifacts, no lost joints, the same blends and the same silhouette at a quarter size. And the test found
+the fault the test was written for, from the other side: `skin1.Bone` defaults `ds=0.004` m and `_tangent()` smooths
+over +/-3 samples of that path, so the tangent depends on the subject's size, so the joint angle does, so the fillet
+gate does, so the BLEND does. Measured on the same scene at quarter scale: skull joint 174.6 deg instead of 67.7,
+shoulder 34.3 instead of 29.0. Invisible at the size it was written at.
+
+    THE RULE, now the third instance in two days: any length in metres is a scale bug.
+
+`ds` 0.004 m, `Network.bounds(pad=0.02)` (2 cm of empty grid on a 32 cm animal), and the mesher cell if the caller
+forgets. Enforce it the way the skinning agent enforces its bone rule: make the absolute form impossible to express,
+because a documented rule is not a fixed bug.
+
+A scaled lion is not a cat, and that is arithmetic rather than an engine fault: the same numbers at a different size
+give the same animal smaller. The test can only answer whether the toolbox survives the scale change, and it does.
+
+THE MANE. `fiber1.place_roots` samples a mesh, so every root is on the skin, and every hair point is therefore within
+one strand length of the skin. Built as strongly as the engine allows - two layers, per-root length, comb tilted 38 deg,
+gravity 0.55, clumping, 14k strands/m2 - the measured maximum distance from a hair point to the body surface was 0.161 m
+for a strand length of 0.150 m. The mane's outer boundary IS the skin's boundary offset along the growth direction. It
+renders as a shaggy cape with a ragged fringe, which is a coat on a neck, not a mass beside it. Missing, in one
+sentence: a root field that can be placed in space rather than on a surface, and a target surface for the hair mass so
+its outer boundary is authored rather than derived. Grass that stands off a hillside, a beard, feathers and any fur
+silhouette that is not the body's silhouette need the same thing.
+
+MEASUREMENT. The joint crease diagnostic took a max over a ball of 1.2 joint radii and reported 49.6 deg at the neck
+where the real neck crease is 10.2 - it was the skull joint's crease seen through the neck joint's ball, and it
+retracted a claim already made in a report. Masked to the joint AND the two bones involved, and named. The lesson is
+that a measuring instrument needs the same test as a feature: it must be shown to fail when the thing it measures is
+absent. Third instrument in one day to report a true number about the wrong object.
+
+CORE CHANGES, both general: `core/cam.py` takes an up hint and falls back to another axis when the view direction is
+parallel to it (a plan view used to normalise a zero vector, return NaN and render an empty frame; `shade1` and
+`core16` pass `cam.get('up')`). And the authoring rule: a section profile built by linear interpolation makes the swept
+surface piecewise-ruled - flat panels with a hard crease at every knot, which reads as a low-poly mesh rather than a
+coarse cell. Profiles must be C1. `core41.curve1d` is not a usable answer because its smoothing depends on the sample
+batch (u=0.5 returns 0.17348 at 101 samples and 0.18268 at 9).

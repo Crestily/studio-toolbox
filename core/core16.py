@@ -12,7 +12,7 @@ SPLAT_BUDGET = 2_000_000      # scratch cells one splat chunk may use; see splat
 
 
 def splat_buffers(verts, normals, cam, W, H, spacing=0.005, ss=2):
-    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'], cam.get('up'))
     Wf, Hf = W * ss, H * ss
     v = np.asarray(verts, np.float64) - pos
     zc = v @ fw; xc, yc = v @ rt, v @ up
