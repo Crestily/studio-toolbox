@@ -302,3 +302,34 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   point and the fit solves for a radial gap. The tests now assert 0.85x and print the ratio; closing the gap in fit() is a job,
   not a test tweak. The committed freeform.npz was also stale against the current script (25 752 verts on disk vs 57 966
   rebuilt), so the containment test had been running against old geometry; the rebuilt data is committed with this entry.
+
+## 15:9z - dP/du says the sweep does NOT run backward; crease scoring goes population; fit() now delivers its margin
+- dP/du against the spine tangent, measured on the surface the kernel builds (frames from core41._frames, outline from form1,
+  nothing re-derived). Reconstruction control: the sampled surface lands on the built mesh at median 2.7 mm, p99 5.1 mm for
+  h = 8 mm, so the parametrisation is the one that was meshed.
+    taper roll40 (folds in the mesh): min cos +0.983, cells against the tangent 0.000%
+    taper roll20 (clean):            min cos +0.983, 0.000%
+    growth 1.83 roll40 (clean):      min cos +0.988, 0.000%
+  No station, at any angle round the section, runs backward along the spine - not even in the build whose mesh folds. So the
+  fold is NOT a longitudinal reversal of the sweep's parametrisation, and a fix aimed at the frame or at dP/du would be aimed
+  at nothing. What is left standing is the sub-cell self-approach the sheet test reports (0.16-0.27 cells at the fold).
+  WITHDRAWN: "it is geometry, not a resolution floor". The surface really does come that close, and a feature thinner than the
+  cell IS a resolution-floor failure by our own definition. Both statements were in the same paragraph and only one can stand:
+  the fold is a resolution-floor failure on geometry that approaches itself at 0.16-0.27 cells, not a parametrisation fault.
+  The analytic self-approach probe that would put a cell-free number on that gap is unfinished: two versions ran, the first
+  read the grid's own spacing as the answer (3.662 mm, identical on a clean build), the second found no pair at all once the
+  exclusion window was widened, which means it was excluding the fold along with the grid. Do not quote a number from it yet.
+- ROLL-FRAME CONTROL, answered from the straight-spine table already measured: a straight spine with the same roll ramp (0 to
+  40 deg) and the full taper is CLEAN. On a straight spine the roll ramp is exactly a turning roll frame. So the fold needs the
+  spine's curvature, not the frame's rotation: geometric, not a frame-transport bug.
+- CREASE SCORING IS NOW POPULATION BASED (main, 15:9z): count and fraction of concave edges above 25 deg, always with the cell
+  size stated, never a peak. CREASE_DEG is 25 and the flag line reads "N concave edges of M (x%) above 25 deg at median edge
+  h, in C chains", with the peak kept only for reference. WITHDRAWN as scoring numbers: the peak angles quoted in 15:6x-15:9x
+  (35.2, 25.7, 33.8 deg and the 1-chain cap seam at u 1.000). They stay in this log as history, not as evidence.
+- fit() DELIVERS ITS MARGIN NOW. It used to return as soon as no point was outside, and the field's own clearance was reported
+  as the clearance; the measured distance to the built surface was 0.88x the requested margin (freeform) and 0.90x (straight).
+  fit() now corrects the padding on the MEASURED clearance (contains) until it reaches the margin: 1.01x on both cases, and the
+  tests assert 0.99x again instead of the 0.85x that was documenting the shortfall.
+- STALE FIXTURE CHECK. scripts/form1_freeform.py now stamps renders/form1/freeform.meta.json with the sha256 of its own source
+  and of the V and F arrays; test_fixture_is_current fails loudly when the script has changed since the fixture was written.
+  This is the check that would have caught the 25,752-vert fixture the containment test was passing against.

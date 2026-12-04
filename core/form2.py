@@ -55,17 +55,27 @@ def fit(ctrl, pts, n_keys=7, margin=0.01, up=(0, 0, 1), tries=6, grow=1.15):
         s = np.max(np.sqrt(((xs - cx) / a) ** 2 + ((ys - cy) / b) ** 2))
         w[j], h[j], dx[j], dy[j] = a * s, b * s, cx, cy
     scale = 1.0
+    pad = float(margin)      # padding on every half width, corrected below until the MEASURED clearance reaches the margin
     for attempt in range(tries):
-        keys = [F.Key(float(keys_u[j]), CIRCLE, float(w[j] * scale + margin), float(h[j] * scale + margin),
+        keys = [F.Key(float(keys_u[j]), CIRCLE, float(w[j] * scale + pad), float(h[j] * scale + pad),
                       dx=float(dx[j]), dy=float(dy[j])) for j in range(n_keys)]
         m = F.Mass(np.asarray(ctrl, float), keys, up=up, cap='round')
         f = m.field()
         sd = np.asarray(f(pts), float)         # negative inside
         outside = int((sd > 0).sum())
-        rep.update(attempts=attempt + 1, scale=scale, outside=outside,
+        rep.update(attempts=attempt + 1, scale=scale, pad=pad, outside=outside,
                    max_outside_m=float(max(sd.max(), 0.0)), min_clearance_m=float(-sd.min()))
         if outside == 0:
-            return m, rep
+            # the field's clearance is not the clearance anyone relies on: the number that matters is the distance from the
+            # point to the built surface, and it measured 0.88x the requested margin (0.90x straight), i.e. a margin nobody
+            # declared. Correct on the measured number, not on the field's.
+            ok, _nout, _worst, clear = contains(m, pts)
+            rep['true_clearance_m'] = float(clear)
+            if ok and clear >= margin - 1e-12:
+                return m, rep
+            pad *= max(margin / max(clear, 1e-9), 1.02)
+            rep['corrections'] = rep.get('corrections', 0) + 1
+            continue
         scale *= grow
     raise ValueError('envelope could not contain the point set after %d attempts: %d points still outside, worst %.4f m'
                      % (tries, rep['outside'], rep['max_outside_m']))

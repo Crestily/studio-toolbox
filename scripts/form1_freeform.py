@@ -118,3 +118,12 @@ print('creases', len(rep['creases'].get('chains', [])), 'chains;',
 print('left-right', {k: rep['left_right'][k] for k in ('max', 'max_frac_diag', 'p99_frac_diag')})
 print('flags', rep['flags'])
 
+# PROVENANCE: the committed fixture must be regenerable from this file as it stands. A stale npz makes a test pass on geometry
+# that no longer exists (it did once: 25,752 verts on disk against 57,966 from this script). test_form2 checks this hash.
+import hashlib as _hl, json as _json
+_meta = dict(script_sha256=_hl.sha256(open(__file__, 'rb').read()).hexdigest(),
+             V_sha256=_hl.sha256(np.ascontiguousarray(V, np.float64).tobytes()).hexdigest(),
+             F_sha256=_hl.sha256(np.ascontiguousarray(Fc, np.int64).tobytes()).hexdigest(),
+             h=H, vertices=int(len(V)), faces=int(len(Fc)))
+_json.dump(_meta, open(OUT + '/freeform.meta.json', 'w'), indent=1)
+print('meta', _meta['script_sha256'][:12], _meta['V_sha256'][:12])

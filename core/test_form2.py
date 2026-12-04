@@ -24,7 +24,7 @@ def test_contains_a_real_surface():
     # the achieved clearance lands at 0.87x the margin here (0.0087 m against 0.010 m) and 0.90x in the straight case.
     # Assert the contract that matters (contained, with a clearance of the same order as the margin) and print the ratio;
     # closing the 10-13% by a correction pass in fit() is a separate job, not a test tweak.
-    assert clear >= 0.85 * 0.01, clear
+    assert clear >= 0.99 * 0.01, clear   # fit() now corrects on the measured clearance; before that correction it landed at 0.88x
     VV, Fc = m.mesh(h=0.008, k=0.01)
     M = K.Mesh(VV, Fc)
     assert M.all_closed and M.n_boundary_edges == 0, (M.all_closed, M.n_boundary_edges)
@@ -50,15 +50,29 @@ def test_straight_case():
     pts = np.stack([t, 0.02 * np.sin(t * 9), 0.015 * np.cos(t * 7)], 1)
     m, rep = E.fit(spine, pts, n_keys=5, margin=0.005)
     ok, out, _, clear = E.contains(m, pts)
-    assert ok and out == 0 and clear >= 0.85 * 0.005, (out, clear)   # same known shortfall, see test_contains_a_real_surface
+    assert ok and out == 0 and clear >= 0.99 * 0.005, (out, clear)   # fit() corrects on the measured clearance
     VV, Fc = m.mesh(h=0.01, k=0.01)
     M = K.Mesh(VV, Fc)
     assert M.all_closed and K.self_intersections(M)['verdict'] == 'PASS'
     print('  straight case: contained, min clearance %.4f m = %.2fx the requested margin, closed %s' % (clear, clear / 0.005, M.all_closed))
 
 
+def test_fixture_is_current():
+    """The committed freeform fixture must be what the script produces today. A fixture that outlives its generator makes a
+    containment test pass on geometry that no longer exists - it did: 25,752 verts on disk against 57,966 from the script."""
+    import hashlib, json
+    meta = json.load(open('renders/form1/freeform.meta.json'))
+    src = hashlib.sha256(open('scripts/form1_freeform.py', 'rb').read()).hexdigest()
+    assert meta['script_sha256'] == src, ('renders/form1/freeform.npz is STALE: scripts/form1_freeform.py has changed since the '
+                                          'fixture was written. Rerun the script and commit the npz with it.')
+    V = np.load('renders/form1/freeform.npz')['V']
+    assert meta['V_sha256'] == hashlib.sha256(np.ascontiguousarray(V, np.float64).tobytes()).hexdigest(), 'npz does not match its meta'
+    print('  fixture is current: %d verts, script hash %s' % (len(V), src[:12]))
+
+
 if __name__ == '__main__':
     test_contains_a_real_surface()
     test_negative_control()
     test_straight_case()
+    test_fixture_is_current()
     print('form2: all tests pass')

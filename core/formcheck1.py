@@ -38,7 +38,7 @@ CLOSED_FRACTION_MIN = 0.9  # (kept for the area fallback) fewer closed faces tha
 # edge makes them REFUSED, with the reason, so the number cannot be quoted. Silhouette, section progression (outline length when open) and
 # left-right deviation stay, they mean something on open geometry.
 REFUSE_OPEN = True
-CREASE_DEG = 20.0        # concave dihedral above this is listed. Plain union of crossing tubes 54 deg, fillet ~8 deg (AUTHORING.md)
+CREASE_DEG = 25.0        # crease scoring is POPULATION based: count and fraction of concave edges above this angle, always with the cell size stated. Never a peak angle.
 CHAIN_MIN_EDGES = 4      # a crease chain shorter than this many edges is dimpling noise, counted but not listed
 LR_FLAG = 0.02           # left-right deviation above 2% of the bounding diagonal is flagged
 PINCH_FLAG = 0.80        # a local minimum in the section area below this fraction of the lower neighbouring peak
@@ -1151,7 +1151,8 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         if cr['thin_chains']:
             fl.append('%d chains sit on geometry thinner than the mesh edge (thin geometry, not ranked as creases)' % len(cr['thin_chains']))
         if cr['chains']:
-            fl.append('%d concave edges of %d (%.3f%%) above %.0f deg in %d chains; peak %.1f deg is a faceting number, quote it only against a second cell size' % (cr['n_concave_edges'], cr['n_edges'], 100 * cr['frac_above'], crease_deg, len(cr['chains']), cr['chains'][0]['max_deg']))
+            fl.append('%d concave edges of %d (%.2f%%) above %.0f deg at median edge %.2f mm, in %d chains (the peak, %.1f deg, is a faceting number kept for reference only)' % (
+                cr['n_concave_edges'], cr['n_edges'], 100 * cr['frac_above'], crease_deg, 1000 * M.edge_median, len(cr['chains']), cr['chains'][0]['max_deg']))
         for p in prog['pinches']:
             fl.append('section pinch at %.0f%% of axis, area %.2f of the lower neighbouring peak' % (100 * p['at_fraction'], p['ratio_to_lower_peak']))
         for b in prog['bulges']:
