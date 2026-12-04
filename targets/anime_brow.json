@@ -23,9 +23,12 @@
      0.166
     ]
    ],
-   "width": 0.012,
-   "amount": 0.0045,
-   "mirror": true
+   "width": 0.014,
+   "amount": 0.006,
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "note": "shadow line under the ridge: a groove 3 mm deep where the brow meets the lid",
@@ -50,7 +53,10 @@
    ],
    "width": 0.005,
    "amount": 0.003,
-   "mirror": true
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "note": "glabella: the ridge dips between the brows",
@@ -74,7 +80,10 @@
     ]
    ],
    "width": 0.006,
-   "amount": 0.0018
+   "amount": 0.0018,
+   "snap": {
+    "off": 0.0
+   }
   }
  ]
 }

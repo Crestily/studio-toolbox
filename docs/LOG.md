@@ -645,3 +645,24 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   lid ring and folds scaled to match. In the front view the eyes now read as eyes instead of white slits.
 - Still wrong: the socket rim is lumpy and the ball is a flat white oval with a hard edge, the mouth and
   brows do not read at all at thumbnail size, the hair has no locks, there is no neck.
+- Paint is what makes a face read at full size. Three colour rules, all numbers: the eye as rings on its own
+  object (pupil, iris, sclera), the brows as painted decal curves, the mouth line as a painted curve. The
+  decal curves need proj_dir -x: with +x the facing test rejects every vertex on the front of the face.
+- The toon renderer now carries two normal fields: `smooth` (10) for the colour bands, so a band edge follows
+  the big form, and `line_smooth` (0.5) for the ink, so a lip line or a lid crease still draws. One field
+  cannot do both: blurring hard enough to kill the blotches also erased every feature line. Inner ink is also
+  bridged over one-pixel gaps, so a crease draws as a line instead of dashes.
+- `snap` on a brush op: the op is placed on the mass under it (surface_x finds the surface along x at the
+  op's (y, z)) instead of at a hand-typed depth. The mouth and mentolabial grooves were 20 mm inside the face
+  because they were typed for the old receded front. form_solid was restructured so a facet can see the mass.
+- Photo measured (image-6923b220.jpg, 20 px grid, three-quarter): chin 628, brow 255, eye line 306, bridge 292,
+  nose base 437, mouth 515, ear top 280, ear bottom 425, crown 25, H 603 px. Ratios written into
+  targets/anime_head.json under `photo`, with `landmarks` set to them and the old values kept as
+  `landmarks_anime`.
+- Off by, at H = 261 mm: brow +17.9, eye line +11.5, bridge +14.9, nose base +7.0, mouth line +1.9, lip
+  height +2.5, ear top +7.1, ear bottom +12.2, mouth width +8.4, nostril width -1.9 mm. Everything in the
+  upper face sits too low in our head; the ear is too low and too tall.
+- Built to those numbers: eye assembly and brow moved up 13.9 mm and 11 mm, mouth widened from 52 to 60.5 mm
+  and moved up 2.6 mm. Lips and brow ridge scaled to the photo's volume.
+- Still wrong: the brows sit right under the fringe and merge with it, the mouth line is a straight slit with
+  no lip shape, and the face is still a flat plate in three-quarter.

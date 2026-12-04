@@ -138,6 +138,9 @@
    "target": "targets/anime_brow_step.json"
   },
   {
+   "target": "targets/anime_brow.json"
+  },
+  {
    "target": "targets/face_carve.json"
   },
   {
@@ -148,6 +151,9 @@
   },
   {
    "target": "targets/anime_jaw.json"
+  },
+  {
+   "target": "targets/lips.json"
   }
  ],
  "measure": [

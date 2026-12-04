@@ -406,16 +406,16 @@
   "chin": 0.002,
   "H": 0.261,
   "landmarks": {
-   "eye_line": 0.49,
-   "brow": 0.55,
-   "nose_base": 0.29,
-   "nose_bridge": 0.5,
-   "mouth_line": 0.18,
-   "lip_h": 0.07,
-   "ear_top": 0.55,
-   "ear_bot": 0.29,
-   "nostril_w": 0.14,
-   "mouth_w": 0.2
+   "eye_line": 0.534,
+   "brow": 0.619,
+   "nose_base": 0.317,
+   "nose_bridge": 0.557,
+   "mouth_line": 0.187,
+   "lip_h": 0.08,
+   "ear_top": 0.577,
+   "ear_bot": 0.337,
+   "nostril_w": 0.133,
+   "mouth_w": 0.232
   },
   "features": [
    {
@@ -430,7 +430,88 @@
     "h": "lip_h",
     "w": "mouth_w"
    }
-  ]
+  ],
+  "photo": {
+   "note": "Measured on image-6923b220.jpg with a 20 px grid: the head is three-quarter and turned about 15 degrees, so the vertical ratios are read straight and the widths are low confidence.",
+   "source": "/downloads/image-6923b220.jpg",
+   "pixels": {
+    "crown_under_hair": 25,
+    "brow": 255,
+    "eye_line": 306,
+    "nose_bridge": 292,
+    "nose_base": 437,
+    "mouth_line": 515,
+    "lip_top": 497,
+    "lip_bottom": 545,
+    "chin": 628,
+    "ear_top": 280,
+    "ear_bot": 425,
+    "lip_x": [
+     590,
+     730
+    ],
+    "nostril_x": [
+     645,
+     725
+    ],
+    "face_x_at_eyes": [
+     420,
+     845
+    ],
+    "jaw_x": [
+     455,
+     800
+    ]
+   },
+   "H_px": 603,
+   "ratios": {
+    "brow": 0.619,
+    "eye_line": 0.534,
+    "nose_bridge": 0.557,
+    "nose_base": 0.317,
+    "mouth_line": 0.187,
+    "lip_h": 0.08,
+    "ear_top": 0.577,
+    "ear_bot": 0.337,
+    "mouth_w": 0.232,
+    "nostril_w": 0.133,
+    "cheek_w": 0.705,
+    "jaw_w": 0.53
+   },
+   "delta_mm_at_H_261": {
+    "brow": 17.9,
+    "eye_line": 11.5,
+    "nose_bridge": 14.9,
+    "nose_base": 7.0,
+    "mouth_line": 1.9,
+    "lip_h": 2.5,
+    "ear_top": 7.1,
+    "ear_bot": 12.2,
+    "mouth_w": 8.4,
+    "nostril_w": -1.9,
+    "cheek_w": 2.1,
+    "jaw_w": 12.3
+   },
+   "low_confidence": [
+    "mouth_w",
+    "nostril_w",
+    "cheek_w",
+    "jaw_w",
+    "crown_under_hair"
+   ]
+  },
+  "landmarks_anime": {
+   "eye_line": 0.49,
+   "brow": 0.55,
+   "nose_base": 0.29,
+   "nose_bridge": 0.5,
+   "mouth_line": 0.18,
+   "lip_h": 0.07,
+   "ear_top": 0.55,
+   "ear_bot": 0.29,
+   "nostril_w": 0.14,
+   "mouth_w": 0.2
+  }
  },
  "despike": 0.0015,
  "facets": [

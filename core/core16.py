@@ -37,17 +37,22 @@ def splat_buffers(verts, normals, cam, W, H, spacing=0.005, ss=2):
 def toon_render(verts, normals, colors, group, cam, W, H, light_dir, spacing=0.005, ss=3,
                 band_edges=(0.02, 0.42), shadow_tints=((0.62, 0.52, 0.66), (0.84, 0.78, 0.86)), light_tint=(1.0, 1.0, 1.0),
                 outline=(2.0, 1.0), ink=(0.06, 0.04, 0.07), depth_jump=0.035, normal_jump=0.55, group_lines=True,
-                bg=(0.93, 0.95, 0.98), smooth=1.6):
+                bg=(0.93, 0.95, 0.98), smooth=1.6, line_smooth=0.5):
     """colors: (n,3) per-vertex colour. group: (n,) integer part id (lines are drawn where it changes). band_edges: ascending
     light thresholds on N.L, giving len+1 flat bands; shadow_tints[i] multiplies the colour in band i (band len = lit, no tint).
     outline = (silhouette width, inner line width) in output pixels. depth_jump is the relative depth step that counts as an
-    edge, normal_jump the normal difference (1 - dot scaled)."""
+    edge, normal_jump the normal difference (1 - dot scaled).
+    Two normal fields: `smooth` blurs hard for the colour bands, so a band edge follows the big form and not every bump;
+    `line_smooth` blurs barely at all for the ink, so a lip line or a lid crease still draws. One field cannot do both."""
     zb, vid, _ = splat_buffers(verts, normals, cam, W, H, spacing, ss)
     hit = vid >= 0; Hf, Wf = hit.shape
     vi = np.where(hit, vid, 0)
     N = normals[vi].astype(float)
     for k in range(3): N[..., k] = ndimage.gaussian_filter(N[..., k] * hit, ss * smooth)
     N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
+    NL = normals[vi].astype(float)
+    for k in range(3): NL[..., k] = ndimage.gaussian_filter(NL[..., k] * hit, ss * line_smooth)
+    NL /= np.maximum(np.linalg.norm(NL, axis=2, keepdims=True), 1e-9)
     L = np.asarray(light_dir, float); L /= np.linalg.norm(L)
     lum = np.clip((N * L).sum(2), -1, 1)
     band = np.zeros(lum.shape, int)
@@ -72,12 +77,14 @@ def toon_render(verts, normals, colors, group, cam, W, H, light_dir, spacing=0.0
         za, zb_ = zf[a], zf[b]
         rel = np.abs(za - zb_) / np.maximum(np.minimum(za, zb_), 1e-3)
         ed = both & (rel > depth_jump)
-        nd = both & ((1 - (N[a] * N[b]).sum(2)) > (1 - np.cos(np.radians(60))) * (normal_jump / 0.55))
+        nd = both & ((1 - (NL[a] * NL[b]).sum(2)) > (1 - np.cos(np.radians(60))) * (normal_jump / 0.55))
         sg = ha != hb
         gd = both & (grp[a] != grp[b]) if group_lines else np.zeros_like(both)
         for tgt, m in ((gz, ed), (gn, nd), (gg, gd), (sil, sg)):
             tgt[a] |= m; tgt[b] |= m
     inner = gz | gn | gg
+    # bridge one-pixel gaps so a crease draws as a line and not as dashes
+    inner = inner | (ndimage.uniform_filter(inner.astype(float), 3) > 0.3)
     def thick(m, w):
         w = w * ss
         if w <= 1: return m

@@ -153,33 +153,80 @@ def ring_brush(d, P, centre, radii, axis='y', width=0.004, height=0.004, kind='r
     f = np.exp(-(s / max(width, 1e-6)) ** 2)
     return d - height * f if kind == 'ridge' else d + height * f
 
+def surface_x(field, yz, lo, hi, side=-1, n=241):
+    """Where the surface is along one axis at a set of (y, z) stations: the outermost point of the
+    field on each line. Lets a feature be placed by where it sits on the body instead of by a
+    hand-typed depth, which goes stale the moment the mass under it changes."""
+    yz = np.asarray(yz, float).reshape(-1, 2)
+    ts = np.linspace(lo[0], hi[0], n)
+    Q = np.zeros((len(yz) * n, 3)); Q[:, 0] = np.tile(ts, len(yz))
+    Q[:, 1] = np.repeat(yz[:, 0], n); Q[:, 2] = np.repeat(yz[:, 1], n)
+    inside = (field(Q) < 0).reshape(len(yz), n)
+    out = []
+    for i in range(len(yz)):
+        idx = np.where(inside[i])[0]
+        out.append(np.nan if not len(idx) else ts[idx.min() if side < 0 else idx.max()])
+    return np.array(out)
+
+
+def snap_ops(d, ops, lo, hi, n=241):
+    """Rewrite brush ops that ask for it so they sit on the current surface: `snap` gives the offset
+    along the axis (negative = further out on the front). Ops without `snap` pass through untouched."""
+    need, stations = [], []
+    for oi, o in enumerate(ops):
+        s = o.get('snap')
+        if not s: continue
+        pts = [o['at']] if 'at' in o else []
+        if o.get('pts'): pts = o['pts']
+        for pi, q in enumerate(pts):
+            need.append((oi, pi, float(s.get('off', 0.0)), float(s.get('side', -1))))
+            stations.append((q[1], q[2]))
+    if not need: return ops
+    xs = surface_x(d, stations, lo, hi, side=-1)
+    out = [dict(o) for o in ops]
+    for (oi, pi, off, side), x in zip(need, xs):
+        if not np.isfinite(x): continue
+        tgt = out[oi]
+        if 'pts' in tgt: tgt['pts'] = [list(q) for q in tgt['pts']]; tgt['pts'][pi][0] = float(x + off)
+        else: tgt['at'] = [float(x + off)] + list(tgt['at'][1:])
+    return out
+
+
 def form_solid(P, target, knobs=None, block=None, skip_brush=False):
     """One shape from one target file: a block, the target's section table, then the target's facet
     list. Every subject goes through this, so a head, a hair mass or a shoe differ only in numbers.
     A blended feature can defer its brush ops (`defer_brush`), so a nostril, a lid or a lip line is cut
-    into the host surface instead of into a separate blob that then has to meet the host cleanly."""
+    into the host surface instead of into a separate blob that then has to meet the host cleanly.
+    A brush op that carries `snap` is placed on the mass under it instead of at a hand-typed depth."""
     lo = np.asarray(target['start']['lo'], float); hi = np.asarray(target['start']['hi'], float)
     if block is None:
         r = float(target['start'].get('r', 0.004))
         block = lambda Q: box(Q, (lo + hi) / 2.0, (hi - lo) / 2.0, r)
-    d = np.maximum(block(P), section_field(P, target, knobs))
-    deferred = []
+    deferred, feats, subs = [], [], []
     for bp in target.get('blend', []):                     # a feature blended on: its own target, or a part
         if bp.get('target'):
             ft = load_target(bp['target'])
-            f = form_solid(P, ft, bp.get('knobs'), skip_brush=bool(ft.get('defer_brush')))
+            feats.append((lambda Q, ft=ft, kn=bp.get('knobs'): form_solid(Q, ft, kn, skip_brush=bool(ft.get('defer_brush'))), float(bp.get('k', 0.010))))
             if ft.get('defer_brush'): deferred += ft.get('brush', [])
         else:
-            f = part_solid(P, bp['part'])
-        d = blend(d, f, float(bp.get('k', 0.010)))
+            pt = bp['part']
+            feats.append((lambda Q, pt=pt: part_solid(Q, pt), float(bp.get('k', 0.010))))
     for sp in target.get('subtract', []):                  # hollow: remove another target's volume
-        d = np.maximum(d, -form_solid(P, load_target(sp['target']), sp.get('knobs')))
+        subs.append(lambda Q, sp=sp: -form_solid(Q, load_target(sp['target']), sp.get('knobs')))
+    def mass(Q):                                           # the host surface before any brush touches it
+        h = np.maximum(block(Q), section_field(Q, target, knobs))
+        for f, k in feats: h = blend(h, f(Q), k)
+        for g in subs: h = np.maximum(h, g(Q))
+        return h
+    d = mass(P)
     ops = deferred + list(target.get('brush') or [])
-    if ops and not skip_brush: d = brush_stack(d, P, ops)
+    if ops and not skip_brush: d = brush_stack(d, P, snap_ops(mass, ops, lo, hi))
     for fc in target.get('facets', []):                    # a feature that is only facets: its own file,
-        d = brush_stack(d, P, load_target(fc['target']).get('brush') or [])   # welded on after the host's
+        fo = load_target(fc['target']).get('brush') or []  # welded on after the host's, and snapped to it
+        d = brush_stack(d, P, snap_ops(mass, fo, lo, hi))
     if target.get('despike'): d = despike(d, P, float(target['despike']))
     return d
+
 
 def despike(d, P, r=0.002):
     """Remove thin spikes and stray bits: open then close at radius r. The rest of the shape stays."""

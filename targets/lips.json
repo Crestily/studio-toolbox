@@ -1,0 +1,133 @@
+{
+ "name": "lips",
+ "note": "The mouth as numbers only: a narrow deep line, a ridge above it and a fuller one below, a corner at each end, and the mentolabial groove. Every op is snapped to whatever surface is under it, so it does not go stale when the mass changes.",
+ "brush": [
+  {
+   "note": "mouth line: narrow and deep, so it reads as a line and not a dent",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.086,
+     -0.0303,
+     0.0508
+    ],
+    [
+     -0.088,
+     0.0,
+     0.0522
+    ],
+    [
+     -0.086,
+     0.0303,
+     0.0508
+    ]
+   ],
+   "width": 0.0035,
+   "amount": 0.007,
+   "snap": {
+    "off": 0.0
+   }
+  },
+  {
+   "note": "upper lip: a ridge above the line",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.086,
+     -0.0273,
+     0.0568
+    ],
+    [
+     -0.088,
+     0.0,
+     0.0583
+    ],
+    [
+     -0.086,
+     0.0273,
+     0.0568
+    ]
+   ],
+   "width": 0.006,
+   "amount": 0.005,
+   "snap": {
+    "off": 0.0
+   }
+  },
+  {
+   "note": "lower lip: a fuller ridge below the line",
+   "kind": "curve",
+   "mode": "ridge",
+   "pts": [
+    [
+     -0.086,
+     -0.0253,
+     0.0433
+    ],
+    [
+     -0.088,
+     0.0,
+     0.0423
+    ],
+    [
+     -0.086,
+     0.0253,
+     0.0433
+    ]
+   ],
+   "width": 0.008,
+   "amount": 0.006,
+   "snap": {
+    "off": 0.0
+   }
+  },
+  {
+   "note": "mouth corners: a small cut at each end, so the line ends in a corner and not a taper",
+   "kind": "cut",
+   "at": [
+    -0.086,
+    0.0313,
+    0.0508
+   ],
+   "size": [
+    0.003,
+    0.003,
+    0.0025
+   ],
+   "amount": 0.003,
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   }
+  },
+  {
+   "note": "mentolabial groove: the line between the lower lip and the chin",
+   "kind": "curve",
+   "mode": "groove",
+   "pts": [
+    [
+     -0.078,
+     -0.016,
+     0.033
+    ],
+    [
+     -0.08,
+     0.0,
+     0.032
+    ],
+    [
+     -0.078,
+     0.016,
+     0.033
+    ]
+   ],
+   "width": 0.005,
+   "amount": 0.0022,
+   "snap": {
+    "off": 0.0
+   }
+  }
+ ]
+}

@@ -25,7 +25,7 @@ print('numbers', ROWS)
 STAGE = os.environ.get('STAGE', 'cube')
 SDF = block if STAGE == 'cube' else (lambda P: form_solid(P, HEAD, KNOBS, block))
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
-E = {'x':-0.080,'y':0.052,'z':0.1275,'radii':[0.010,0.012,0.011]}
+E = {'x':-0.080,'y':0.052,'z':0.1414,'radii':[0.010,0.012,0.011]}
 def eyesdf(P):
     r = np.asarray(E['radii'], float); c = np.array([E['x'], E['y'], E['z']], float)
     a = ellipsoid(P, c, r); b = ellipsoid(P, c * np.array([1, -1, 1]), r)
@@ -55,9 +55,23 @@ FIELD_NORMALS = True
 SPACING = {'form': 0.0016, 'hair': 0.0022, 'eye': 0.0010}
 COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
-COLOR_RULES = []
+# Paint is what makes a face read at full size: the geometry gives the form, the ink gives the shape,
+# and the colour gives the eye, the brow and the mouth line. All of it is numbers in this list.
+MOUTH = [[-0.086, -0.0303, 0.0508], [-0.088, 0.0, 0.0522], [-0.086, 0.0303, 0.0508]]
+BROW_L = [[-0.092, 0.016, 0.1616], [-0.095, 0.040, 0.1666], [-0.092, 0.062, 0.1636]]
+BROW_R = [[-0.092, -0.016, 0.1616], [-0.095, -0.040, 0.1666], [-0.092, -0.062, 0.1636]]
+COLOR_RULES = [
+    {'object': 'eye', 'kind': 'rings', 'axis': (-1.0, 0.0, 0.0), 'split': 1,
+     'rings': [(0.30, (0.12, 0.10, 0.12)), (0.78, (0.36, 0.30, 0.28)), (3.2, (0.97, 0.96, 0.95))]},
+    {'object': 'form', 'kind': 'curves', 'polylines': [BROW_L, BROW_R], 'width': 0.0072,
+     'color': (0.21, 0.15, 0.16), 'proj_dir': (-1, 0, 0)},
+    {'object': 'form', 'kind': 'curves', 'polylines': [MOUTH], 'width': 0.0035,
+     'color': (0.34, 0.19, 0.18), 'proj_dir': (-1, 0, 0)},
+]
 # toon: warm shadow bands on skin instead of the default cool ones, so the face does not go mauve
-TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06)}
+TOON_KW = {'shadow_tints': ((0.74, 0.62, 0.58), (0.90, 0.85, 0.80)), 'ink': (0.10, 0.06, 0.06),
+           'band_edges': (0.25,), 'smooth': 10.0, 'line_smooth': 0.5, 'outline': (2.5, 1.4),
+           'normal_jump': 0.40}
 HZ = 0.135
 VIEWS = dict(N.VIEWS)
 VIEWS['front'] = dict(pos=(-1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)

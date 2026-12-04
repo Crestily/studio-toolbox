@@ -25,7 +25,10 @@
    ],
    "width": 0.009,
    "amount": 0.014,
-   "mirror": true
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   }
   },
   {
    "note": "under the nose: a cut that frees the nose from the lip area",
@@ -72,7 +75,7 @@
    "at": [
     -0.09,
     0.052,
-    0.128
+    0.1414
    ],
    "size": [
     0.0155,
@@ -90,7 +93,7 @@
    "mirror": true
   },
   {
-   "note": "mouth line: a groove where the lips meet",
+   "note": "(moved to targets/lips.json, which snaps to the surface)",
    "kind": "curve",
    "mode": "groove",
    "pts": [
@@ -110,11 +113,11 @@
      0.049
     ]
    ],
-   "width": 0.004,
-   "amount": 0.003
+   "width": 0.0,
+   "amount": 0.0
   },
   {
-   "note": "mentolabial groove: the line between the lower lip and the chin",
+   "note": "(moved to targets/lips.json, which snaps to the surface)",
    "kind": "curve",
    "mode": "groove",
    "pts": [
@@ -134,8 +137,8 @@
      0.036
     ]
    ],
-   "width": 0.006,
-   "amount": 0.0022
+   "width": 0.0,
+   "amount": 0.0
   }
  ]
 }
