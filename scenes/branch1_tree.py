@@ -62,9 +62,9 @@ FLARE = [[0.00, 1.00], [0.05, 0.96], [0.10, 0.86], [0.15, 0.68], [0.20, 0.46], [
 FLARE_GAIN = 1.15             # flare factor at the collar = 1 + FLARE_GAIN
 
 # crown envelope: radius by height, as a solid of revolution (engine.fields 'profile', a general field type)
-CROWN = dict(centre=(0.0, 0.0), z0=2.90, z1=11.10, table=[
-    [0.000, 0.90], [0.040, 2.10], [0.090, 3.30], [0.160, 4.30], [0.260, 5.10], [0.380, 5.60],
-    [0.520, 5.65], [0.660, 5.20], [0.780, 4.30], [0.880, 3.10], [0.950, 1.90], [1.000, 0.40]], wobble=0.06)
+CROWN = dict(centre=(0.0, 0.0), z0=5.20, z1=11.40, table=[
+    [0.000, 1.20], [0.060, 2.60], [0.130, 3.80], [0.220, 4.80], [0.330, 5.50], [0.450, 5.90],
+    [0.560, 5.85], [0.670, 5.40], [0.780, 4.50], [0.880, 3.30], [0.950, 2.00], [1.000, 0.40]], wobble=0.06)
 
 # primaries leave the stem along its length, every 0.9 m of usable height, not from one fork point
 Z_SOCKETS = [(4.20, 34, 0.5), (5.10, 36, 2.1), (6.00, 38, 3.6), (6.90, 40, 5.1), (7.80, 42, 1.4), (8.70, 44, 2.9),
@@ -99,8 +99,12 @@ def build(verbose=True):
     # previous stage's nodes. Competition does the rest: a seed whose neighbourhood is already claimed does
     # not grow, and a chain that runs out of points dies where it is.
     def stage(points, seeds, step, influence, kill, iters, straight, trop_w):
-        return B.grow(seeds, points, step=step, influence=influence, kill=kill, max_iter=iters,
-                      straight=straight, tropism=(0, 0, 1), tropism_w=trop_w, max_turn=MAX_TURN)
+        out = B.grow(seeds, points, step=step, influence=influence, kill=kill, max_iter=iters,
+                     straight=straight, tropism=(0, 0, 1), tropism_w=trop_w, max_turn=MAX_TURN)
+        print('  stage step %.3f straight %.2f trop %.2f: blend turns the request %.1f deg from the attraction; '
+              'the attraction sits %.1f deg from the heading it arrived on' % (
+                  step, straight, trop_w, out.get('blend_dev', float('nan')), out.get('attr_vs_heading', float('nan'))))
+        return out
 
     def trim(run, field, thresh=-0.10):
         """Cut chains that leave the growth volume. A chain that runs out of attractors keeps stepping on the
@@ -192,7 +196,19 @@ def build(verbose=True):
         under = np.clip((P[:, 2] - zlo) / max(1e-6, 0.22 * (zhi - zlo)), 0.30, 1.0)
         return np.clip(s, 0, 1) ** 3.0 * under
 
-    crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 30000, seed=31, weight=cw)
+    # the crown volume the branches grow into: the profile solid, filled rather than a ring of spheres, so an
+    # interior node has unreached points above and outward instead of only on the horizon. Density falls toward
+    # the core (the fine twigs are a shell) and rises with height (the top of a crown sees the light).
+    def fvol(P):
+        return crown_v(P)
+
+    def fw(P):
+        s = np.clip(1.0 - np.clip(fvol(P), 0, 1), 0, 1)
+        hgt = np.clip((P[:, 2] - CROWN['z0']) / max(1e-6, CROWN['z1'] - CROWN['z0']), 0.20, 1.0)
+        return np.clip(s, 0, 1) ** 3.0 * hgt ** 0.7
+
+    crown_pts = B.attract(fvol, (-6.0, -6.0, CROWN['z0']), (6.0, 6.0, CROWN['z1']), 60000, seed=31, weight=fw)
+    cvol = fvol
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     sB, hB = laterals(runA, 2, spread=0.9)
     runB = trim(stage(crown_pts, sB, 0.24, 1.10, 0.34, 26, 0.34, 0.16), cvol)

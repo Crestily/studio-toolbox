@@ -138,6 +138,8 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
     dirs = [_unit(s[1]) for s in seeds]
     gen = [0] * len(seeds)
     active = list(range(len(seeds)))
+    BLEND = []          # per node: (angle between the blended request and the attraction it came from,
+    #                                    angle between the previous heading and that same attraction)
     alive = np.asarray(points, float).reshape(-1, 3)
     trop = _unit(np.asarray(tropism, float)) if tropism_w else None
     it = 0
@@ -162,7 +164,8 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
         newd = np.zeros((len(fresh), 3))
         for k, j in enumerate(fresh):
             i = active[j]
-            d0 = _unit(sums[j])
+            d_attr = _unit(sums[j])
+            d0 = d_attr
             if straight:
                 d0 = _unit(d0 + straight * dirs[i])
             if trop is not None:
@@ -187,6 +190,9 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
                         d0 = _unit(prev * np.cos(lim) + u * np.sin(lim))
                     else:
                         d0 = prev
+            _ca = float(np.clip(np.dot(d_attr, d0), -1.0, 1.0))
+            _ca2 = float(np.clip(np.dot(d_attr, dirs[i]), -1.0, 1.0))
+            BLEND.append((np.degrees(np.arccos(_ca)), np.degrees(np.arccos(_ca2))))
             p = P[i] + step * d0
             if floor is not None and p[2] < floor:
                 p[2] = floor
@@ -201,7 +207,11 @@ def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, stra
         dk, _ = cKDTree(newP).query(alive, distance_upper_bound=kill)
         alive = alive[~(dk < kill)]
         active = list(range(base, len(P)))
-    return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float), gen=np.array(gen, int))
+    bl = np.array(BLEND) if BLEND else np.zeros((0, 2))
+    return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float),
+                gen=np.array(gen, int),
+                blend_dev=float(bl[:, 0].mean()) if len(bl) else float('nan'),
+                attr_vs_heading=float(bl[:, 1].mean()) if len(bl) else float('nan'))
 
 
 # ------------------------------------------------------------------------------------------ the graph

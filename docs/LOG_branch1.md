@@ -305,3 +305,24 @@ point to seven attachments along the stem. Before -> after, same measurements:
   level 2 heading         108.1 deg -> 87.7 deg branch vs 73.7 deg attraction
 The half-height measurement now lands on the stem and it moves, as predicted. The direction fault remains and is
 now measurable against a real axis: the primaries leave horizontally while being pulled at 66 deg.
+
+## the twigs are below the resolution floor (measured)
+  finest twig tip radius: 1.1 mm (median, min; 2,837 fine branches, 704 twig branches)
+  mesh cell (sweep facet): 30 mm  -> a 2.2 mm twig is 0.07 cells across, against the 1.2-cell rule
+  render sampling on the fine group: ~12.7 mm -> 11.5x the twig radius, so a twig renders as a dotted line
+Both are below the floor, and neither is a tree fault. Three options, to be decided: a coarser twig that exists,
+a separate higher-resolution crown mesh, or a line representation below the floor.
+
+## the direction blend, instrumented (asked vs produced, per stage)
+grow() now records, per node: the angle between the blended request and the attraction it came from, and the
+angle between the previous heading and that same attraction. Printed per stage:
+  stage A step 0.520 straight 0.45 trop 0.12: blend turns the request 15.5 deg off the attraction; the attraction
+                                              sits 88.6 deg from the heading the branch arrived on
+  stage B step 0.240 straight 0.34 trop 0.16: 13.7 deg / 53.4 deg
+  stage C step 0.150 straight 0.52 trop 0.12: 19.4 deg / 64.8 deg
+  stage D step 0.085 straight 0.80 trop 0.08: 32.8 deg / 79.7 deg
+So the blend is not inverted and the weights are not wrong: it turns the request 14-33 deg off the attraction, in
+the direction the tropism asks for. The fault is upstream of the blend - the attraction itself sits 53 to 89 deg
+from the heading the branch arrived on, i.e. the cloud asks for a near-perpendicular turn at every step. A crown
+whose nearest unreached points are level with a branch cannot produce a branch that climbs, whatever the blend
+does with it.
