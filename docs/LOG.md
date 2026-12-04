@@ -272,3 +272,9 @@
 - Tools added (general): bend_chain (pose a joint chain), place_field (move/turn a field with a joint), strand_fan (roots on an ellipsoid, curved strands with a lean).
 - Applied together: elbow bend 20 deg, shoulder turn 5 deg, hands follow the posed wrist; sloped shoulders; chest planes 17 mm; lower collar; hem flare; sole plate and five toes; hair as fans (crown, fringe, side tufts).
 - Preview at 200x370 (17 s), finals at 280x520 in three views.
+
+## 03:23 - batch 2
+- Leg pose with bend_chain (hip -12, knee +26 on the relaxed leg), ankle kept at ground height, foot moved with place_field.
+- Jacket cloth as sculpt ops anchored with surface_point: zip groove with two ridges, hip folds, rolled collar lip.
+- Hair as a mop (fringe falls forward, side and back tufts, shorter crown spikes), face: larger eyes, upper and lower lips.
+- Preview renders at 200x370; the finals now take ~55 s each at 280x520.

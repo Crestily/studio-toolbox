@@ -139,8 +139,25 @@ def _arm(sy, grow=0.0, out=ARM_OUT):
     return _stations(ARM, js, sy, grow, out)
 
 
+# Weight shift: the right leg (sy = -1) is the relaxed one. Thigh swings forward at the hip, shin
+# swings back at the knee, both with bend_chain; the ankle then keeps its height so the foot stays
+# on the ground, and the foot is moved to the posed ankle with place_field.
+HIP_DEG = {1: 0.0, -1: -12.0}
+KNEE_DEG = {1: 0.0, -1: 26.0}
+
+
+def _leg_chain(sy):
+    c = [_p(L['hip_joint'], sy), _p(L['knee_joint'], sy), _p(L['ankle_joint'], sy)]
+    z0 = c[2][2]
+    c = bend_chain(c, 0, 'y', HIP_DEG[sy])
+    c = bend_chain(c, 1, 'y', KNEE_DEG[sy])
+    c[2] = c[2] + np.array([0.0, 0.0, z0 - c[2][2]])
+    return c
+
+
 def _leg(sy, grow=0.0):
-    return _stations(LEG, [L['hip_joint'], L['knee_joint'], L['ankle_joint']], sy, grow)
+    js = [np.array([j[0], j[1] * sy, j[2]]) for j in _leg_chain(sy)]
+    return _stations(LEG, js, sy, grow)
 
 
 def arm(P, sy=1):
@@ -276,7 +293,7 @@ for sy in (1, -1):
                      'size': (0.028, 0.022), 'axis': 'x', 'amount': 0.005, 'power': 2.4, 'rim': 0.012})
 for sy in (1, -1):
     HEAD_OPS.append({'kind': 'cut', 'at': (HX['eye'] + 0.002, sy * FP['eye'][0][1], FP['eye'][0][2]),
-                     'size': (0.022, 0.015), 'axis': 'x', 'amount': 0.008, 'power': 2.0, 'rim': 0.005})
+                     'size': (0.026, 0.018), 'axis': 'x', 'amount': 0.009, 'power': 2.0, 'rim': 0.005})
 for sy in (1, -1):
     HEAD_OPS.append({'kind': 'add', 'at': (HX['eye'] + 0.000, sy * FP['eye'][0][1], FP['eye'][0][2] + 0.012),
                      'size': (0.020, 0.010), 'axis': 'x', 'amount': 0.006, 'power': 2.3, 'rim': 0.007})
@@ -291,8 +308,10 @@ for sy in (1, -1):
 HEAD_OPS += [
     {'kind': 'cut', 'at': (HX['mouth'] + 0.001, 0.0, FP['mouth'][2]), 'size': (0.029, 0.005),
      'axis': 'x', 'amount': 0.010, 'power': 2.0, 'rim': 0.004},
-    {'kind': 'add', 'at': (HX['mouth'] - 0.004, 0.0, FP['mouth'][2] - 0.012), 'size': (0.020, 0.007),
-     'axis': 'x', 'amount': 0.004, 'power': 2.2, 'rim': 0.010},
+    {'kind': 'add', 'at': (HX['mouth'] - 0.004, 0.0, FP['mouth'][2] - 0.011), 'size': (0.022, 0.008),
+     'axis': 'x', 'amount': 0.007, 'power': 2.1, 'rim': 0.008},
+    {'kind': 'add', 'at': (HX['mouth'] - 0.004, 0.0, FP['mouth'][2] + 0.008), 'size': (0.024, 0.007),
+     'axis': 'x', 'amount': 0.006, 'power': 2.1, 'rim': 0.008},
     {'kind': 'add', 'at': (HX['chin'] - 0.004, 0.0, L['chin'][2] + 0.012), 'size': (0.024, 0.018),
      'axis': 'x', 'amount': 0.004, 'power': 2.3, 'rim': 0.012}]
 for sy in (1, -1):
@@ -308,7 +327,7 @@ def eyes(P):
     out = None
     for sy in (1, -1):
         c = (HX['eye'] - 0.006, sy * FP['eye'][0][1], FP['eye'][0][2])
-        e = ellipsoid(P, V3(*c), V3(0.010, 0.016, 0.013))
+        e = ellipsoid(P, V3(*c), V3(0.011, 0.019, 0.015))
         fx = c[0] + 0.010
         e = cavity(e, P, (fx - 0.0015, c[1], c[2]), (0.0064, 0.0064), 0.0016, axis='x',
                    power=2.0, rim=0.0016, rim_h=0.0)          # iris edge
@@ -324,10 +343,13 @@ def head(P):
 
 _hc = (L['head_centre'][0], 0.0, L['head_centre'][2] - L['head_h'] * 0.02)
 _hr = (L['head_d'] * 0.45, L['head_w'] * 0.45, L['head_h'] * 0.50)
-_HAIR = (strand_fan(_hc, _hr, 9, 0.095, polar=(0.25, 0.85), azimuth=(-3.1, 3.1), lean=(-0.03, 0, 0.04), seed=3)
-         + strand_fan(_hc, _hr, 7, 0.090, polar=(0.85, 1.15), azimuth=(-0.9, 0.9), lean=(0.05, 0, -0.045), seed=5)
-         + strand_fan(_hc, _hr, 4, 0.075, polar=(0.95, 1.30), azimuth=(1.2, 2.2), lean=(0.0, 0.04, -0.04), seed=8)
-         + strand_fan(_hc, _hr, 4, 0.075, polar=(0.95, 1.30), azimuth=(-2.2, -1.2), lean=(0.0, -0.04, -0.04), seed=9))
+_hr2 = (L['head_d'] * 0.40, L['head_w'] * 0.40, L['head_h'] * 0.46)
+_HAIR = (strand_fan(_hc, _hr2, 9, 0.085, polar=(0.30, 0.80), azimuth=(-3.1, 3.1), lean=(-0.01, 0, 0.02), seed=3)
+         + strand_fan(_hc, _hr2, 14, 0.062, polar=(0.15, 0.75), azimuth=(-1.1, 1.1), lean=(0.04, 0, -0.055), seed=5)
+         + strand_fan(_hc, _hr2, 5, 0.062, polar=(0.45, 0.95), azimuth=(1.0, 2.0), lean=(0.0, 0.035, -0.07), seed=8)
+         + strand_fan(_hc, _hr2, 5, 0.062, polar=(0.45, 0.95), azimuth=(-2.0, -1.0), lean=(0.0, -0.035, -0.07), seed=9)
+         + strand_fan(_hc, _hr2, 6, 0.070, polar=(0.30, 0.90), azimuth=(2.3, 3.1), lean=(-0.05, 0, -0.06), seed=11)
+         + strand_fan(_hc, _hr2, 6, 0.070, polar=(0.30, 0.90), azimuth=(-3.1, -2.3), lean=(-0.05, 0, -0.06), seed=12))
 
 
 def hair(P):
@@ -354,6 +376,43 @@ def _arm_region(P, r=0.080):
     return out
 
 
+def _jst():
+    st = bump_sections(grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.034),
+                       [(L['hip'][2] + 0.02, 0.016, 0.012, 0.075)])      # hem hangs off the hip
+    z0, cx0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][4], st[0][5], st[0][7]
+    roll = [(0, cx0, 0.0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
+            (1, cx0, 0.0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
+    return roll + [(i + 2, cx, cy, z, hu, hv, 0, pw) for (i, cx, cy, z, hu, hv, _, pw) in st[0:0] + st]
+
+
+_JOPS = []
+
+
+def _JACKET_OPS():
+    """Cloth detail as sculpt ops anchored on the shell with surface_point: a zip groove down the
+    front with a ridge each side, a fold from the chest over each hip, and a belly pull."""
+    if not _JOPS:
+        base = lambda Q: swept_loft(Q, stations=_jst(), safety=0.85, dome=(0.0, 0.0))
+        def fx(y, z):
+            return surface_point(base, 'x', y, z, lo=-0.05, hi=0.30)
+        zc = 1.10
+        _JOPS.extend([
+            {'kind': 'cut', 'at': (fx(0.0, zc) + 0.002, 0.0, zc), 'size': (0.0045, 0.250),
+             'axis': 'x', 'amount': 0.0045, 'power': 2.0, 'rim': 0.006},
+            {'kind': 'add', 'at': (fx(0.012, zc) - 0.002, 0.014, zc), 'size': (0.006, 0.240),
+             'axis': 'x', 'amount': 0.003, 'power': 2.2, 'rim': 0.004},
+            {'kind': 'add', 'at': (fx(-0.012, zc) - 0.002, -0.014, zc), 'size': (0.006, 0.240),
+             'axis': 'x', 'amount': 0.003, 'power': 2.2, 'rim': 0.004}])
+        for sy in (1, -1):
+            _JOPS.append({'kind': 'add', 'at': (fx(sy * 0.090, 0.98) - 0.004, sy * 0.090, 0.98),
+                          'size': (0.014, 0.085), 'axis': 'x', 'amount': 0.007, 'power': 2.0, 'rim': 0.016})
+            _JOPS.append({'kind': 'cut', 'at': (fx(sy * 0.060, 1.02) - 0.002, sy * 0.060, 1.02),
+                          'size': (0.010, 0.070), 'axis': 'x', 'amount': 0.006, 'power': 2.0, 'rim': 0.010})
+            _JOPS.append({'kind': 'add', 'at': (fx(sy * 0.125, 1.10) - 0.004, sy * 0.125, 1.10),
+                          'size': (0.016, 0.080), 'axis': 'x', 'amount': 0.006, 'power': 2.0, 'rim': 0.016})
+    return _JOPS
+
+
 def jacket(P):
     """The jacket: a shell over the torso, cut at the hem and the collar, and a sleeve tube on each
     arm, joined with a narrow blend so the shoulder reads as a seam instead of one slab. The armpit
@@ -361,21 +420,22 @@ def jacket(P):
     # The shell is built from the torso's own section table with a millimetre grow, not by pushing
     # the field out: shell_offset scales with the field's gradient, and the swept field is smooth
     # enough there that a 32 mm offset came out at 66 mm, wide enough to swallow the arms.
-    st = bump_sections(grow_sections(_torso(zmin=L['hip'][2] - 0.004, zmax=L['neck'][2] + 0.028), 0.034),
-                       [(L['hip'][2] + 0.02, 0.016, 0.012, 0.075)])      # hem hangs off the hip
+    st = _jst()
     z0, cx0, hu0, hv0, pw0 = st[0][3], st[0][1], st[0][4], st[0][5], st[0][7]
     roll = [(0, cx0, 0.0, z0 - 0.018, hu0 - 0.024, hv0 - 0.024, 0, pw0),
             (1, cx0, 0.0, z0 - 0.010, hu0 - 0.010, hv0 - 0.010, 0, pw0)]
     st = roll + [(i + 2, cx, cy, z, hu, hv, 0, pw) for (i, cx, cy, z, hu, hv, _, pw) in st]
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
+    d = sculpt(d, P, _JACKET_OPS())
     for sy in (1, -1):
         a = [x for x in _arm(sy, 0.013) if x[3] >= _arm_chain(sy)[2][2] + 0.008]
         d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 1.0)), 0.002)
     # standing collar: it closes the jacket at the neck and gives the short neck its line
-    coll = swept_loft(P, stations=[(0, -0.002, 0.0, L['neck'][2] - 0.030, 0.082, 0.078, 0, 2.3),
-                                   (1, -0.002, 0.0, L['neck'][2] + 0.016, 0.079, 0.075, 0, 2.3),
-                                   (2, 0.000, 0.0, L['neck'][2] + 0.032, 0.074, 0.070, 0, 2.3)],
-                        safety=0.85)
+    cst = [(0, -0.002, 0.0, L['neck'][2] - 0.030, 0.082, 0.078, 0, 2.3),
+           (1, -0.002, 0.0, L['neck'][2] + 0.016, 0.079, 0.075, 0, 2.3),
+           (2, 0.000, 0.0, L['neck'][2] + 0.032, 0.074, 0.070, 0, 2.3)]
+    coll = swept_loft(P, stations=bump_sections(cst, [(L['neck'][2] + 0.030, 0.014, 0.012, 0.012)]),
+                      safety=0.85)                                   # rolled lip
     return blend(d, coll, 0.014)
 
 
@@ -383,8 +443,8 @@ def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
     st = grow_sections(_torso(zmin=L['hip'][2] - 0.062, zmax=L['hip'][2] + 0.100), 0.022)
     d = swept_loft(P, stations=st, safety=0.85, dome=(0.0, 0.0))
-    kz = L['knee_joint'][2]
     for sy in (1, -1):
+        kz = _leg_chain(sy)[1][2]
         lg = [x for x in _leg(sy) if x[3] >= L['ankle_joint'][2] + 0.050]
         lg = bump_sections(grow_sections(lg, 0.016),
                            [(kz, -0.013, -0.011, 0.038),      # the knee pulls the cloth in
@@ -397,7 +457,8 @@ def _foot(P, sy):
     """A foot, not a box: heel, instep and toe mass blended, then cut flat on the ground."""
     a = _p(L['ankle_joint'], sy)
     ax, ay, az = a[0], a[1], a[2]
-    return blob_cluster(P, [
+    dx = _leg_chain(sy)[2] - a      # the foot follows the posed ankle
+    return place_field(lambda Q: blob_cluster(Q, [
         ((ax - 0.062, ay, az - 0.042), (0.056, 0.042, 0.050)),   # heel
         ((ax + 0.020, ay, az - 0.040), (0.082, 0.046, 0.042)),   # instep
         ((ax + 0.112, ay, az - 0.052), (0.070, 0.049, 0.032)),   # toe mass
@@ -407,7 +468,7 @@ def _foot(P, sy):
         ((ax + 0.170, ay - sy * 0.001, az - 0.062), (0.022, 0.016, 0.017)),
         ((ax + 0.160, ay + sy * 0.021, az - 0.064), (0.019, 0.015, 0.015)),
         ((ax + 0.148, ay + sy * 0.040, az - 0.066), (0.016, 0.013, 0.013))],   # small toes
-        k=0.016, cut=((0.0, 0.0, 0.003), (0.0, 0.0, -1.0)))
+        k=0.016, cut=((0.0, 0.0, 0.003), (0.0, 0.0, -1.0))), a, a + dx)(P)
 
 
 def sandals(P):
