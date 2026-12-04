@@ -68,3 +68,14 @@
 - loft_sections gained a `smooth` parameter (default 2) so a station table stops creasing at every
   station. No other new tools.
 - tools_inventory.md at the repo root: 172 tools, 72 called from a scene, 100 not called from one.
+
+## 23:4x - eyes, work in progress (NOT an improvement yet)
+- Tried: almond socket (cavity, power 2.7) instead of a round hole plus two flat lid planes, and a
+  raised upper and lower lid band (swept_sheet) instead of cutting the face with planes.
+- Result so far: the flat visor facet is gone from the eye area, but the lid bands read as a heavy
+  ridge and the eyes still read as bulges. refs/naruto_head_eyes_wip.png is the current state.
+- IMPORTANT: refs/naruto_head_cmp.png still shows pass 2. The scene has moved on; re-run
+  scripts/naruto_cmp.py head to regenerate the sheet before judging the eyes.
+- Next: lower the upper lid band and thin it, put the eyeball 2mm further back, and check whether the
+  diagonal seam on the cheek is the jaw plane or the cheek dome rim (one of the two is cutting a
+  facet across the cheek).

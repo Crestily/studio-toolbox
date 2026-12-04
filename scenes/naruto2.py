@@ -43,12 +43,15 @@ def skull(P):
         d = dome(d, P, (0.0, sy * 0.040, 1.596), (0.028, 0.024), 0.0045, axis='x', power=2.2,
                  rim=0.010, rim_h=0.0012)
     for sy in (1, -1):
-        d = cavity(d, P, (0.086, sy * EYE_C[1], EYE_C[2]), (0.032, 0.025), 0.017, axis='x',
-                   power=2.1, rim=0.005, rim_h=0.0010)
-        d = planar_cut(d, P, (0.26, 0.0, 0.97), 0.26 * 0.078 + 0.97 * 1.585, gate=_eye_gate(P, sy),
-                       bevel=0.0012)
-        d = planar_cut(d, P, (0.26, 0.0, -0.97), 0.26 * 0.078 - 0.97 * 1.549, gate=_eye_gate(P, sy),
-                       side=-1.0, bevel=0.0012)
+        d = cavity(d, P, (0.086, sy * EYE_C[1], EYE_C[2]), (0.030, 0.021), 0.014, axis='x',
+                   power=2.7, rim=0.004, rim_h=0.0008)                 # almond socket, no flat facet
+        y0 = sy * EYE_C[1]
+        d = blend(d, swept_sheet(P, [(0.086, y0 - 0.026, 1.582), (0.090, y0, 1.591),
+                                     (0.086, y0 + 0.026, 1.584)],
+                                 half_w=0.0042, half_t=0.0024, taper=(1.0, 0.8), up=(0, 0, 1)), 0.006)
+        d = blend(d, swept_sheet(P, [(0.085, y0 - 0.022, 1.550), (0.088, y0, 1.547),
+                                     (0.085, y0 + 0.022, 1.550)],
+                                 half_w=0.0026, half_t=0.0018, taper=(1.0, 0.8), up=(0, 0, 1)), 0.004)
     d = cavity(d, P, (0.096, 0.0, 1.500), (0.023, 0.008), 0.013, axis='x', power=2.4,
                rim=0.010, rim_h=0.0028)
     for sy in (1, -1):
