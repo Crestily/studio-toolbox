@@ -26,7 +26,7 @@ def _members(segs, step=0.12):
     return np.array(pts), np.array(dirs), np.array(rad)
 
 
-def fill(segs, env, count=26000, reach=1.1, shell_bias=1.6, min_q=0.0, seed=0.0, outward=0.5, scatter=0.0):
+def fill(segs, env, count=26000, reach=1.1, shell_bias=1.6, min_q=0.0, seed=0.0, outward=0.5, scatter=0.0, clump=0.0, clump_scale=1.6):
     """Sample `count` elements inside `env` (q < 1). Acceptance = shell weight q**shell_bias times a
     falloff in the distance to the nearest member, so the crown surface is denser than its middle and
     nothing floats farther than `reach` from wood. Returns positions and unit aim vectors."""
@@ -41,6 +41,10 @@ def fill(segs, env, count=26000, reach=1.1, shell_bias=1.6, min_q=0.0, seed=0.0,
         q = envelope_q(P, env)
         d, i = tree.query(P)
         w = np.clip(q, 0, 1) ** shell_bias * np.exp(-(d / reach) ** 2)
+        if clump:
+            c = P / clump_scale + seed
+            nz = np.sin(c[:, 0] * 2.1 + np.sin(c[:, 1] * 1.3)) * np.sin(c[:, 1] * 1.9 + np.sin(c[:, 2] * 1.7)) * np.sin(c[:, 2] * 2.3 + np.sin(c[:, 0] * 1.1))
+            w = w * np.clip(0.5 + 0.5 * nz / max(clump, 1e-3) + (1 - clump) * 0.5, 0.0, 1.0)
         ok = (q < 1.0) & (q >= min_q) & (rng.random(len(P)) < w / max(w.max(), 1e-9))
         sel = P[ok]; out_p.append(sel); have += len(sel)
     P = np.concatenate(out_p)[:count]

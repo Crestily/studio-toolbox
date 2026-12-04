@@ -309,5 +309,6 @@ def apply_paint(verts, normals, colors, group_of, rules):
         if k == 'rings': colors = paint_rings(verts, colors, mask, r['axis'], r['rings'], r.get('split'), r.get('spot'))
         elif k == 'curves': colors = paint_curves(verts, normals, colors, mask, r['polylines'], r['width'], r['color'], r.get('proj_dir', (1, 0, 0)))
         elif k == 'box': colors = paint_box(verts, colors, mask, r['lo'], r['hi'], r['color'])
+        elif k == 'fn': colors = r['fn'](verts, normals, colors, mask)
         elif k == 'gradient': colors = paint_gradient(verts, colors, mask, r['axis'], r['v0'], r['v1'], r['c0'], r['c1'])
     return colors

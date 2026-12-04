@@ -162,3 +162,29 @@ def member_field(P, members, blend=0.03, lobes=0, lobe_amp=0.0, relief=None, k=1
                         width=relief.get('width', 0.16), warp=relief.get('warp', 0.35), seed=relief.get('seed', 0.0))
             d = d.copy(); d[sel] = d[sel] + relief['depth'] * c
     return d
+
+
+def crack_at(P, members, relief):
+    """Crack depth 0..1 at points, from the nearest member's own coordinates (for colour, no geometry)."""
+    M = members if isinstance(members, Members) else Members(members)
+    P = np.asarray(P, float); dist, j = M.tree.query(P)
+    rel = P - M.S[j]; th = np.arctan2(np.einsum('nc,nc->n', rel, M.B2[j]), np.einsum('nc,nc->n', rel, M.B1[j]))
+    u = M.ARC[j] + 3.1 * M.ID[j]; v = th * np.maximum(M.R[j], 0.03)
+    return fissure(u, v, scales=relief.get('scales'), width=relief.get('width', 0.16), warp=relief.get('warp', 0.35), seed=relief.get('seed', 0.0))
+
+
+def crack_colour(members, relief, plate=((0.46, 0.38, 0.30), (0.62, 0.55, 0.45)), crack=(0.12, 0.09, 0.07),
+                 moss=(0.30, 0.38, 0.16), moss_amount=0.35, scale=0.9):
+    """A paint rule function: dark in cracks, plates varying between two tones, moss on up-facing, low, damp parts."""
+    def fn(V, N, C, mask):
+        C = C.copy(); idx = np.where(mask)[0]
+        if not len(idx): return C
+        c = crack_at(V[idx], members, relief)
+        t = 0.5 + 0.5 * np.sin(V[idx, 0] * 11 + V[idx, 2] * 5) * np.sin(V[idx, 1] * 9 - V[idx, 2] * 7)
+        base = np.array(plate[0])[None] * (1 - t[:, None]) + np.array(plate[1])[None] * t[:, None]
+        col = base * (1 - c[:, None]) + np.array(crack)[None] * c[:, None]
+        m = np.clip(N[idx, 2], 0, 1) * np.exp(-V[idx, 2] / scale) * (0.5 + 0.5 * np.sin(V[idx, 0] * 17 + V[idx, 1] * 13)) * (1 - c)
+        m = np.clip(m * moss_amount * 3, 0, 1)
+        col = col * (1 - m[:, None]) + np.array(moss)[None] * m[:, None]
+        C[idx] = col; return C
+    return fn

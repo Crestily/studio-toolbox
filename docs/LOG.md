@@ -1261,3 +1261,10 @@ scenes/tree4.py trunk = 8 cords + 7 root members, ~10 lines. Close-up: CLOSE=1 O
 1.5x1.5x1.3 m region at 6 mm in ~55 s (this answers the earlier splat-explosion finding).
 Gaps: uniform colour (no dark crack colouring), roots too long and straight, trunk too slender in the full
 view, crown still a smooth dome, shadows not wired.
+
+## tree5 (2026-12-04 11:24 PST): colour in cracks, three big limbs, clumped crown, rig and frame wired
+core29.crack_colour (paint rule fn: dark in cracks, two plate tones, moss on up-facing low parts; core16.apply_paint
+got a `fn` rule kind). core28.fill got clump / min_q (hollow interior, sky gaps). scenes/tree5.py: trunk of 9 cords
+splitting into 3 limb bundles, each continuing as a grown sub-tree, 8 short roots; rig('overcast') and frame()
+set light and camera. Gaps: shadows not wired, limbs are hidden under leaves, leaf colour flat dark, leaves
+too uniform in size, trunk still short and a bit uniform in plate size.
