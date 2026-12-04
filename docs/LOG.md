@@ -1249,3 +1249,15 @@ from a list of numbers), `rig(preset)` (sun and clay settings, three presets), `
 (camera fit). scenes/tree3.py uses grow + fill: crown is a dome with limbs visible through it, no hole.
 mesh_scene.py now reads LIGHT from the scene when the env var is unset. Not yet: rig and frame are not yet
 wired into the scene end to end, shadows still not called, bark relief still weak at distance.
+
+## core29: cords, bundles, fused members, fissure relief (2026-12-04 11:08 PST)
+User insight: a trunk is many thick members that start apart, twist, split, merge, each with deep hard
+fissured surface, fused into one mass with a flared base. core29 (general, numbers only):
+`walk` (multi-stage extend along a curve with bend, bend plane turn, radius, wobble), `bundle` (many members
+along a curve with spread profile, twist, radius share), `member_field` (smooth union with fillet `blend`,
+lobed cross-section, relief in each member's own arc-length/angle coordinates), `fissure` (warped cell-edge
+cracks at several scales, finer scales only inside coarser cracks). Works for any rope, root, muscle, rock.
+scenes/tree4.py trunk = 8 cords + 7 root members, ~10 lines. Close-up: CLOSE=1 ONLY=trunk renders a
+1.5x1.5x1.3 m region at 6 mm in ~55 s (this answers the earlier splat-explosion finding).
+Gaps: uniform colour (no dark crack colouring), roots too long and straight, trunk too slender in the full
+view, crown still a smooth dome, shadows not wired.
