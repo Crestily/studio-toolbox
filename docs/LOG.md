@@ -188,3 +188,13 @@
 - Side view before/after: still a plank. In profile the near arm covers the torso's side, and the
   chest only projects 6 cm past it, so the outline is nearly a straight line. The chest and the seat
   need to project further, and the arm needs to sit slightly forward of the waist.
+- Added a raking key light rig (scene_form, view names ending in 'form') for judging form: one
+  narrow softbox low and to the left, a weak fill, a rim. Under it the chest plane, the arm
+  separation and the waist all read; under the front-on studio light none of them did. From now on
+  form is judged on the form view.
+- Jacket offset 14 -> 21 mm and pants 16 -> 24 mm: the clothes were skin tight and read as paint.
+  Still too tight to read as Naruto's jacket, which is boxy with a wide hem.
+- Standing collar added; it does not show yet because the rig's neck is only 22 mm long, so the
+  chin sits on the collar. The neck length is a rig number to revisit with the head.
+- Next: hands as one form, then the head, then the jacket as a loose body with a real shoulder
+  seam, then the sculpt layer on the back, seat and calves (the side view is still a plank).

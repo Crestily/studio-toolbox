@@ -205,17 +205,22 @@ def jacket(P):
     arm, joined with a narrow blend so the shoulder reads as a seam instead of one slab. The armpit
     stays open, which is what gives the arm its own shadow against the body."""
     band = np.maximum(P[:, 2] - (L['neck'][2] + 0.028), (L['hip'][2] - 0.004) - P[:, 2])
-    d = shell_offset(torso(P), P, 0.014, region=band, rim=0.004, rim_h=0.003)
+    d = shell_offset(torso(P), P, 0.021, region=band, rim=0.005, rim_h=0.004)
     for sy in (1, -1):
         a = [x for x in _arm(sy, 0.015) if x[3] >= L['wrist'][2] + 0.030]
         d = blend(d, swept_loft(P, stations=a, safety=0.85, dome=(1.0, 0.0)), 0.010)
-    return d
+    # standing collar: it closes the jacket at the neck and gives the short neck its line
+    coll = swept_loft(P, stations=[(0, -0.002, 0.0, L['neck'][2] - 0.030, 0.082, 0.078, 0, 2.3),
+                                   (1, -0.002, 0.0, L['neck'][2] + 0.030, 0.079, 0.075, 0, 2.3),
+                                   (2, 0.000, 0.0, L['neck'][2] + 0.052, 0.074, 0.070, 0, 2.3)],
+                        safety=0.85)
+    return blend(d, coll, 0.014)
 
 
 def pants(P):
     """The same shell over the legs and the seat, cut at the waist and above the ankle."""
     reg = np.maximum(P[:, 2] - (L['hip'][2] + 0.028), (L['ankle_joint'][2] + 0.050) - P[:, 2])
-    return shell_offset(body(P), P, 0.016, region=reg, rim=0.004, rim_h=0.003)
+    return shell_offset(body(P), P, 0.024, region=reg, rim=0.005, rim_h=0.004)
 
 
 def sandals(P):
@@ -248,8 +253,16 @@ lights = Lights3([(0.55, 1.10, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30
                   (np.radians(120), 0.25, 0.30, 0.28, 1.4, 1), (np.radians(-115), 0.55, 0.10, 0.60, 3.0, 1, 0.45),
                   (np.radians(70), 0.50, 0.10, 0.55, 2.2, 1, 0.40), (np.radians(170), 0.45, 0.12, 0.55, 2.6, 1),
                   (np.radians(-20), 0.10, 0.55, 0.10, 0.9, 1), (np.radians(-135), 0.30, 0.20, 0.60, 1.0, -1)])
-scene = Scene(objs, lights, bbox=((-0.55, -0.55, -0.02), (0.55, 0.55, 1.88)), floor_pool=0.26,
-              floor_gloss=0.20)
+BBOX = ((-0.55, -0.55, -0.02), (0.55, 0.55, 1.88))
+scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.26, floor_gloss=0.20)
+
+# A raking key for reading form: one narrow softbox low and to the side, a weak fill opposite, and
+# a rim from behind. The soft front-on studio light hides every plane; this one shows them.
+lights_form = Lights3([(np.radians(-58), np.radians(9), 0.26, 0.11, 9.0, 1, 0.30),
+                       (np.radians(84), np.radians(24), 0.30, 0.16, 0.55, 1),
+                       (np.radians(150), np.radians(30), 0.20, 0.12, 1.6, 1),
+                       (np.radians(-150), np.radians(6), 0.16, 0.08, 0.5, 1)])
+scene_form = Scene(objs, lights_form, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 
 VIEWS = {
     'head': dict(pos=(0.50, -0.38, 1.605), target=(0.02, 0.0, 1.575), fov=28),
@@ -258,6 +271,8 @@ VIEWS = {
     'full': dict(pos=(3.20, -2.40, 1.30), target=(0.02, 0.0, 0.86), fov=28),
     'fullfront': dict(pos=(4.00, -0.10, 1.00), target=(0.02, 0.0, 0.86), fov=28),
     'fullside': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
+    'fullform': dict(pos=(3.20, -2.40, 1.30), target=(0.02, 0.0, 0.86), fov=28),
+    'fullsideform': dict(pos=(0.10, -4.00, 1.00), target=(0.02, 0.0, 0.86), fov=28),
 }
 
 if __name__ == '__main__':
@@ -265,8 +280,9 @@ if __name__ == '__main__':
     view = sys.argv[1]; W = int(sys.argv[2]); H = int(sys.argv[3]); path = sys.argv[4]
     ss = int(sys.argv[5]) if len(sys.argv) > 5 else 1
     cam = VIEWS[view]
+    sc = scene_form if view.endswith('form') else scene
     offs = [(0.0, 0.0), (0.5, 0.5), (0.5, 0.0), (0.0, 0.5)]
-    hdr = sum(np.minimum(scene.render(W, H, cam, np.array(offs[k % 4]) - 0.5), 60.0)
+    hdr = sum(np.minimum(sc.render(W, H, cam, np.array(offs[k % 4]) - 0.5), 60.0)
               for k in range(ss)) / ss
     develop(hdr, path)
     print('TOOLS', tool_report()[0])
