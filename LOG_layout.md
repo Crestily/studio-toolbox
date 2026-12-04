@@ -221,3 +221,46 @@ So the answer to "how many could not be cleared and why": at least the 9 innermo
 - Mine, renamed (git mv, header comment updated, each re-run to confirm it still builds): scenes/layout1.py -> scenes/layout1_scene.py, scenes/constrain1.py -> scenes/constrain1_scene.py, scenes/vary1.py -> scenes/vary1_scene.py, scenes/surfpat1.py -> scenes/surfpat1_scene.py. Nothing imported them by name, only docs/LOG.md headings mention the old paths, and those stay as history.
 - My own scenes already put core before scenes (`sys.path[:0] = [ROOT/core, ROOT/scripts]`), which is why they never hit this.
 - Still shadowing and not mine: scenes/bool1.py (buildings) and scenes/surf1.py (the surface kernel proof sheet, which itself imports surf1 - the worst one to leave, because nearly every scene imports that module).
+
+## THE TOWER OPENINGS, END TO END (four drums, twisting, 132 windows)
+`scenes/tower_openings.py` — runs in 10.3 s, exits 0. Everything below is measured by that run, not estimated.
+
+ENVELOPE (all numbers, no object names): half width 12.30 m base, corner radius 0.18 of the full width, four drums of 8.00 m,
+2.20 m setback per terrace, each drum narrowing 5 per cent of its own half width foot to top, twist 36 deg per drum (144 deg total,
+continuous), wall 0.35 m, openings 1.10 x 1.80 m, cutter depth 1.00 m, spacing 2.40 row / 2.00 column, face band side_cos 0.9,
+row phase u_start 0.66 (chosen so no opening clips a floor or ceiling slab).
+
+RESULT PER DRUM
+| drum | half width | near | far | rows x cols | orientation worst | cut+hollow | faces | volume m3 | closed | manifold | surface components |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 12.30 | 18 | 18 | 3 x 6 | 0.00 deg | 2.4 s | 14764 | 585.50 | True | True | 1 |
+| 1 | 10.10 | 18 | 18 | 3 x 6 | 0.00 deg | 1.9 s | 13910 | 418.93 | True | True | 1 |
+| 2 |  7.90 | 18 | 18 | 3 x 6 | 0.00 deg | 1.5 s | 12214 | 276.76 | True | True | 1 |
+| 3 |  5.70 | 12 | 12 | 3 x 4 | 0.00 deg | 0.8 s |  8040 | 167.57 | True | True | 1 |
+132 openings (66 near + 66 far), 261.4 m2 of opening, 22.7 per cent of the 1152.0 m2 of wall the four drums enclose.
+Positions: drum 0 z 1.58..6.38 azimuth -18.7..48.2; drum 1 z 9.58..14.38 azimuth 9.0..88.3; drum 2 z 17.58..22.38 azimuth 44.0..131.9;
+drum 3 z 25.58..30.38 azimuth 85.7..166.2. Merged: 24215 verts, 48928 faces, 1448.76 m3, closed True, manifold True, 4 separate drums.
+
+THE THING THAT COST THE MOST TIME — BOOLEAN ORDER. Subtracting many window cutters from an already HOLLOW shell gives garbage:
+volume 620.56 -> 8204.19 m3 (removed -7583.63 against an expected 14.55), 317 boundary edges, 17 non-manifold edges, and bool1's own
+warning "Do not feed it to another boolean". The same cutters on a SOLID prism are clean: 1 cutter removes 1.01 m3, 18 remove 18.11 m3,
+closed True manifold True, 0.8 s. So: CUT THE OPENINGS INTO THE SOLID, THEN SUBTRACT THE INNER VOLUME.
+(solid - cutters) - inner = 9956 faces, 597.35 m3, closed True manifold True, 0 flipped edges, 1.8 s. (solid - inner) - cutters is the broken path.
+Hand check on the solid: rounded square half 12.30, r 4.428, area 588.33 m2, linear 5 per cent taper -> 588.33*8*0.95083 = 4475.6 m3
+against 4467.85 measured, 0.17 per cent low from sampling the corner arcs at 0.8 m.
+
+KILLED HYPOTHESIS — "surface components = 1" as proof of windows. It does prove it (a pocket would leave outer and inner as two
+components), but it does not prove the openings are the right size: a 0.012 m sliver row also gave a closed manifold shell. Both checks
+are needed; neither alone is enough.
+
+NEW FINDING — THE LOCAL NORMAL TILTS ON A TWISTED BODY. Tracking (local normal against the horizontal radial direction at that height)
+is mean 12.24 deg, median 14.08 deg, worst 22.24 deg on drum 0. The cause is the twist shear: over one mesh band (0.727 m tall,
+3.27 deg of azimuth) the surface moves 0.70 m sideways, so its normal leans. Openings cut orthonormal to the local normal are therefore
+slanted by that much. The plumb alternative (opening axis = normal projected to horizontal) removes 18.19 m3 against 18.16 m3, i.e.
+0.17 per cent more, and stays closed and manifold. So the tilt is a VISUAL orientation choice, not a volume difference, and the engine
+should expose it rather than let the normal decide silently. `side_cos` does not fix this: it selects which faces, not which axis.
+
+WHICH SECTIONS I CLOBBERED AND WHICH I RESTORED (asked for while it was fresh): in f5b4c4a I deleted twr pass 12, the skin1 rig-tilt
+fix and THE FREEFORM PASSES; I restored all three in 57aee67. My own ARRAY-ON-FACE section was deleted by someone else's rebase and
+is recovered verbatim earlier in this file. The pass 27/28/29 triplication is still in docs/LOG.md and may be the buildings agent's
+loss, not mine.

@@ -251,7 +251,7 @@ class Grid:
 
 
 def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=None, u_start=0.5, curvature_field=None,
-                    u_step_fn=None, v_step_fn=None, n_cols=None, v_ref=(1, 0, 0), stagger=False, min_cols=2, max_stretch=1.4, drop_stretched=True, row_band=0.75, sources=None, step_fit='count', min_chain=0.35):
+                    u_step_fn=None, v_step_fn=None, n_cols=None, v_ref=(1, 0, 0), stagger=False, min_cols=2, max_stretch=1.4, drop_stretched=True, row_band=0.75, sources=None, step_fit='count', min_chain=1.0):
     """Rows and columns following the surface.
       field: per-vertex scalar (geodesic_field or height_field). Rows are its iso-lines.
       u_step: row spacing in field units (real surface distance when the field is a geodesic field). v_step: column spacing along each row.
@@ -265,8 +265,8 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
         n = round(length/step) and lets the step become length/n; 'step' (open rows only, ignores stagger) keeps the step exactly, takes
         the column that does not fit and splits the leftover between the two ends, reported as the end margin. Both place columns at
         equal shares of the arc-length density along the row: the residual is the integer count, never parameter-space spacing.
-      min_chain: a row chain shorter than this fraction of v_step is a sliver of the selection boundary (one triangle cut by a level), not a
-        row: it is listed as a sliver and not placed, rather than becoming a one-column row that inflates the column error.
+      min_chain: a row chain shorter than this many v_steps is a fragment of the selection boundary, not a row: it cannot hold one column
+        without the column being short, so it is listed as a sliver and not placed. Lower it only when a deliberately short band is wanted.
       v_ref: closed rows start at their point furthest along this direction, so columns line up from row to row.
       stagger: shift odd rows by half a column. max_stretch: points where the parameterisation stretches the row gap by more than this
         factor (|grad u| outside [1/max_stretch, max_stretch]) are dropped (drop_stretched) and listed, never silently placed.
@@ -299,7 +299,7 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
         chains = isolines(V, F, f, lev); rows_here = []
         for ch in chains:
             P, fc, closed = ch['points'], ch['faces'], ch['closed']; s, Q = _arclen(P, closed); Ltot = s[-1]
-            if (not closed) and Ltot < float(min_chain) * float(v_step if v_step else 1.0):
+            if (not closed) and Ltot < float(min_chain) * float(v_step if v_step else 1.0):   # shorter than one step: cannot hold a column
                 slivers.append((ri, float(lev), float(Ltot))); continue
             if closed:
                 st = int(np.argmax((P - P.mean(0)) @ vref)); P = np.roll(P, -st, 0); fc = np.roll(fc, -st); s, Q = _arclen(P, True)
@@ -376,7 +376,7 @@ def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=
                     message='column step error across rows: mean %.1f%%, worst %.1f%% (closed rows close exactly: n = round(length/step), step = length/n)%s' % (100 * (se.mean() if len(se) else 0), 100 * (se.max() if len(se) else 0),
                     '' if okc else '; %d rows are too short for %d columns (row length under about one step) and were kept at the minimum: %s. To fix: ask for fewer columns there (v_step_fn that grows toward the pole, or n_cols), accept a fan (min_cols=1), or start the rows further from the end (u_range)' % (len(short), min_cols, ', '.join('row %d (u=%.3g, length %.3g, %d col)' % (a, b, c, d) for a, b, c, d in short[:6])))))
     if slivers:
-        rep.append(dict(name='slivers', ok=True, worst=0.0, message='%d sliver chains (a selection edge cut by a row, shorter than %.2f of a step) were listed and not placed: %s' % (
+        rep.append(dict(name='slivers', ok=True, worst=0.0, message='%d sliver chains (shorter than %.2f of a step, so they cannot hold a column) were listed and not placed: %s' % (
             len(slivers), min_chain, ', '.join('row %d (u=%.3g, length %.3g)' % (a, b, c) for a, b, c in slivers[:6]))))
     if cstep:
         st = np.array([c['step'] for c in cstep]); rq = np.array([c['req'] for c in cstep]); spw = np.array([c['spread'] for c in cstep]); mg = np.array([c['margin'] for c in cstep])
