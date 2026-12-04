@@ -233,3 +233,71 @@ What I see, view by view:
 So the row is placed and carried correctly, and the bird cannot yet carry it: the wings are bars with no surface, the
 body is a blob, and the layers are under-sampled at a quarter density so they speckle. The next piece is the bird's own
 body and wings, which is what this exam has left standing between it and a picture of record.
+
+## The wing: a callable section must be normalised, and the picture that proved it (p27)
+
+The wing is a lifting surface now, not a tube: each arm bone carries a cambered section whose chord is the wing's
+chord there, the bone 30% of the chord behind the leading edge, chord 0.200 -> 0.175 -> 0.135 -> 0.105 from shoulder
+to hand, thickness ratio 0.17 -> 0.09, camber 0.05. Thickness, camber and chord are COEFFICIENTS the caller varies
+along the bone through the callable `shape(u)` path; nothing is blended vertex to vertex. The trunk is the same
+treatment with one egg cross-section whose vertical and lateral half-sizes are read off u.
+
+**THE KERNEL RULE, unstated until now and worth more than the wing: a callable outline must span +-1 in EACH axis.**
+The kernel scales the outline by the section's (w, h), so an outline that spans 0.15 of an axis makes those numbers
+scale something other than what the section declares. My thickness axis was written as 2*(yc +- yt) and the NACA
+thickness form peaks at 0.075 chords, so the axis spanned 0.15 and the wing was built 6.7x too thin: 2.5 mm at the
+shoulder instead of 34 mm. A 2.5 mm sheet under a 6 mm cell is below the thing being measured, so whole bands of u came
+back with no surface, and because the cause was a scale defect and not a length, every bone lost the same FRACTION of
+its own u: 0.60-0.70 on the forearm, 0.65 on the hand. That pattern reads exactly like a dropped run of samples, and
+the sample-count explanation was inferred from it and was wrong. The cause was one layer up.
+  before  wing faces 8912, zero-face span bands at y 0.345-0.365 and y 0.495, declared wing volume 0.000180 m3
+  after   wing faces 13162, no zero-face band anywhere, declared wing volume 0.001228 m3 per wing
+Plan view: solid planforms, leading and trailing edge both visible, no crescents. `renders/eagle/sheet_w5_p27.png`.
+
+**Two checks that this defect taught, both of which belong in the toolbox rather than in this exam:**
+- A closure check of built volume against the integral of the caller's own A(u) du CANNOT catch a uniformly scaled
+  section: the reference and the mesh are computed from the same wrong axis and agree with each other. It catches
+  holes. It is worth having, and it must not stand alone.
+- What catches a scaled section is a per-station THICKNESS probe: measured thickness at a stated u against declared
+  h(u), at three stations per bone, reported in millimetres AND in cells.
+
+## Renderer: density is declared, the count is derived; and the view labels were swapped
+
+`scenes/eagle_render.py` now prints `density: N points per pixel -> spacing s m; count derived from the frame, not
+set`. A fixed point count is a guess the moment the subject's size changes: 17,667 points over a 1.1 m span at
+0.0036 m spacing was sparser than the 4.5 mm cell, so the picture drew less than the geometry contained and the wing
+looked torn. At 4 points per pixel the count is 713,675 and the same mesh draws solid. Layers are sampled at the same
+declared density, not a quarter of it, so a 1.2 mm vane stops speckling.
+
+`ANG` had side and front swapped: `_cam_dir(az, el) = (sin az, cos az, sin el) cos el`, so az 0 puts the camera on +y,
+which is the SIDE, and az 90 is the front. A whole sheet was rendered and read under the wrong labels before it was
+caught. The derivation is now a comment at the table.
+
+## The pinned boolean operand pair, standalone
+
+`scenes/eagle_bool_pair.py`, ten 1.2 mm shells written to `renders/eagle/bool_pair/blade_01..10.obj` plus a manifest,
+so the pair survives without the scene. Defaults reproduce the pinned failure (NU=64, NV=18, INHERIT=0, LIFT=1.6):
+`bool1.InputError: operand B (cutter) is not a valid solid: 1 non-manifold edges; 2 edges with inconsistent winding`,
+from `bool1.validate` inside `union_many`, at the sixth blade. One env flip (INHERIT=2, the from_carrier row) gives the
+passing row: 23040 verts, 46040 faces, closed True, 0 boundary edges, 0 non-manifold edges. That is what lets the
+boolean agent separate "the union is broken" from "these operands are broken".
+
+**The 6.2% volume loss is WITHDRAWN.** The union identity V(A u B) = V(A) + V(B) - V(A n B) holds at every grid
+(residuals 4.4e-13 to 8.6e-5), so nothing was lost: 6.2% was the overlap counted once. Never report a volume loss
+without the union identity beside it.
+
+## Sweep path, re-stated
+
+The kernel's rim band is now **0.2 mm**, not 6.0 mm: `[core41 sweep metric v3 - cheap distance, EXACT within 0.2 mm of
+the surface (rim error 0.01 mm median)]`. The earlier note that a 1.2 mm vane sits entirely inside the band, so the
+cheap path never takes over for sheets, is WITHDRAWN with that reason - it described the 6 mm band. Numbers quoted
+before this pull are a different measurement regime; re-baseline before comparing across it.
+
+## Still not done
+
+- The tail: a blunt rounded slab. It needs the fan of rectrices on a near-flat carrier.
+- The wing plan is paddle-shaped: leading and trailing edges nearly parallel, no sweep at the wrist, no narrowing at
+  the hand. A law question (chord across all three bones plus a sweep), to be settled after the tail.
+- Joint fillets at humerus/forearm read as a slight step in plan; not measured yet, and a fold-back count there will
+  carry closest approach in metres and in cells.
+- No scorer was run, on instruction.
