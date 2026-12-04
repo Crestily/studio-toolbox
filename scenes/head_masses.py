@@ -53,8 +53,8 @@ def _head(h, ears=True):
     add(E((mx, -0.0900, -0.0500), (0.020, 0.0100, 0.0052), (0, mr, 0)), 0.006)              # upper lip body: stands 4.5 mm proud of the muzzle, rolls under at the slit
     add(E((mx, -0.0860, -0.0640), (0.018, 0.0105, 0.0088), (0, mr, 0)), 0.006)              # lower lip body: fuller and proud of the chin
     for sg in (1, -1): add(E((mx * 0.5 + sg * 0.0072, -0.0875, -0.0425), (0.0034, 0.0065, 0.0072)), 0.003)     # philtrum columns: the groove is the gap between them
-    for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0262 + o['eye_z'][s]), (0.0165, 0.0095, 0.0042))): add(f, 0.004)   # upper lid: a thin roll above the slit margin (z 24.5 mm)
-    for f in sym(lambda s: E((eye_center(s)[0], -0.079, 0.0135 + o['eye_z'][s]), (0.0175, 0.0090, 0.0038))): add(f, 0.004)  # lower lid: thin margin below the slit (z 14.5 mm)
+    for f in sym(lambda s: E((eye_center(s)[0], -0.0755, 0.0262 + o['eye_z'][s]), (0.0165, 0.0095, 0.0042))): add(f, 0.004)   # upper lid: a thin roll above the slit margin (z 24.5 mm)
+    for f in sym(lambda s: E((eye_center(s)[0], -0.0760, 0.0135 + o['eye_z'][s]), (0.0175, 0.0090, 0.0038))): add(f, 0.004)  # lower lid: thin margin below the slit (z 14.5 mm)
     # neck into shoulders: one swept section. Neck 0.079 m visible below the chin (0.35 head height), then a quick flare to 2x head width over 1/3 head height
     ss = lambda t: t * t * (3 - 2 * t)
     zn, zf = NECK_Z, NECK_Z - 0.076; zb = zf - 0.060

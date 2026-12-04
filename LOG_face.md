@@ -115,3 +115,11 @@ The two disagree in sign, and the honest one is the second: the first divides th
   4. The same mass with fillet 1.5 mm: 7 fold-backs in the eyes, still no local minimum.
 - The reason is a scale clash: the crease the fold needs is about 1 mm deep, and the fillet radius that keeps the junction clean at h 1.6 mm is 3 mm, three times the feature. The fillet that could show a 1 mm crease (1.5 mm) folds the surface back. So the fold does not belong in the mass layer. It belongs in the meso displacement layer, where the feature has its own scale, or in a construction that puts the orbital skin in front of the tarsal lid by more than the fillet radius.
 - Reverted: the tree is back to the pushed macro. Nothing about the fold is committed as geometry.
+
+## lid body brought toward the globe: the margin gap, not the margin, was the fault
+- MESH measure: margin-to-globe gap = distance from the margin's front-facing point to the eyeball surface (centre distance minus EYE_R). Target 0-1.5 mm, because a lid margin rests on the globe.
+- Before: right upper 7.52 / 4.70 / 5.13 (medial/centre/lateral), right lower 3.46 / 3.43 / 4.20; left upper 9.59 / 4.89 / 5.32, left lower 4.86 / 4.02 / 4.89 mm.
+- Change: upper lid mass y -0.079 -> -0.0755, lower -0.079 -> -0.0760. Fold-backs 0 at h 1.6 mm, 153,274 verts.
+- After: right upper 7.43 / 3.92 / 3.08, right lower 2.98 / 0.71 / 3.18; left upper 9.59 / 3.37 / 4.10, left lower 2.80 / 1.21 / (window too thin at the lateral station). Margin thickness stayed on target: 0.98-2.19 mm.
+- A second step of 3 mm moved the upper centre gap 3.92 -> 3.91 and pushed the left upper centre margin to 2.26 mm, so it was reverted. The remaining 3-4 mm is not the lid mass: it is the brow and cheek surface the fillet blends into. Moving the mass further fattens the margin instead of closing the gap. The medial canthus reads 7.4-9.6 mm because at x 22 mm the globe is already 9 mm off the eye axis and has curved away; that station is not a fair test of the lid sitting on the ball.
+- The margin thickness measure now carries the gap in the same line, so the two can never be quoted apart again.

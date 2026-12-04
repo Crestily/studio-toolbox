@@ -40,6 +40,7 @@ for s in (1, -1):
             D = np.linalg.norm(V[front][:, None, :] - V[inner][None, :, :], axis=2)
             k = np.unravel_index(np.argmin(D), D.shape)
             a, b = V[front[k[0]]], V[inner[k[1]]]
-            print('  side %+d %s %-7s station x %6.2f mm: %.2f mm  from (%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f)'
-                  % (s, lid, tag, xs * 1e3, D[k] * 1e3,
+            gap = np.linalg.norm(a - c) - H.EYE_R          # margin point to the globe surface, target 0-1.5 mm
+            print('  side %+d %s %-7s station x %6.2f mm: margin %.2f mm, gap to the globe %5.2f mm  from (%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f)'
+                  % (s, lid, tag, xs * 1e3, D[k] * 1e3, gap * 1e3,
                      a[0] * 1e3, a[1] * 1e3, a[2] * 1e3, b[0] * 1e3, b[1] * 1e3, b[2] * 1e3))
