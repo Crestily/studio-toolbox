@@ -138,3 +138,9 @@ What the 3x view shows that the whole sheet could not: the streaks are DIAGONAL,
 So the cause is facet rows on a curved, shallowly lit surface: surface nets lays down rows of quads whose face normals step, and with flat face shading those steps show where the gradient is shallow. The fix is a finer cell in that region or interpolated (vertex) normals in the renderer, not dithering and not a different light.
 Window rule, from main: a range, fraction or count must be computed over the thing being judged, and when it is computed over anything larger it must print the ratio. Here 25.8 grey levels on the panel against 137 on the whole subject, under a fifth, is a warning that the view figure cannot be used for the panel.
 Dish caveat: the 10.4 mm in numbers.json is a rim-window artefact and must never be quoted without its window; the dish is 8.0 mm by design and the side section is the instrument, not the top view (13.7% grazing).
+
+## Band count vs predicted facet rows (partial: the arc is not yet matched)
+Direction changes along four scanlines through the cove window, no dither, 720 px 1:1: 6, 14, 21, 21, mean 15.5.
+Predicted from the cell: 75 mm cove, quarter turn 118 mm of arc = 29.5 rows at 4.0 mm; 60 deg turn 79 mm = 19.6 rows; 50 mm radius quarter turn = 19.6 rows.
+The two deeper scanlines (21) sit on the 19.6 prediction, under the 29.5, consistent with a 300 px window covering part of the cove. Right order, not proof: the next measurement is the arc the scanline itself crosses, from the mesh, against its own band count.
+Dish, from the mesh with a window clear of the cove: seat top centre 442.05 mm, rim 450.07 mm at |x| 150-180 mm and |y| < 100 mm, dish 8.02 mm = the design value. The 452.5 mm rim and 10.4 mm dish in numbers.json are cove-window artefacts (the seat top reaches 467 mm inside that window) and must not be quoted without it.
