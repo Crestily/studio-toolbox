@@ -1143,14 +1143,16 @@ def heat_panel(res, scale=1.0, title=""):
         y += 18
     sh = res.get("shift")
     if sh and sh.get("ok"):
+        _ck = {"distribution": "mass distribution, not a displacement", "wider": "extra width", "narrower": "missing width",
+               "lopsided": "one edge moved", "aligned": "same place"}.get(sh["worst_kind"], sh["worst_kind"])
         if sh["n_shifted"]:
-            _wb = [b for b in sh["bands"] if b["band"] == sh["worst_band"]][0]
-            _tail = "%d of %d bands moved as a whole; widest is band %d, %+.2f of width (%s)" % (
-                sh["n_shifted"], sh["n"], sh["worst_band"], sh["worst_offset"], _wb["kind"])
+            _tail = "%d of %d bands moved as a whole; widest band %d %+.2f (%s)" % (
+                sh["n_shifted"], sh["n"], sh["worst_band"], sh["worst_offset"], _ck)
         else:
-            _tail = "no band moved as a whole (widest centroid difference, band %d at %+.2f, is a width or mass-distribution difference, not a displacement)" % (
-                sh["worst_band"], sh["worst_offset"])
-        d.text((8, y), "WHERE THE MASS SITS (diagnostic, NOT in the overall): %s; %s" % (sh["verdict"], _tail),
+            _tail = "no band moved as a whole (widest band %d %+.2f: %s)" % (sh["worst_band"], sh["worst_offset"], _ck)
+        _cr = sh["crown_offset"]
+        _head = ("crown %+.3f of its own width (%s)" % (_cr, "right" if _cr > 0 else "left")) if _cr is not None else sh["verdict"]
+        d.text((8, y), "WHERE THE MASS SITS (diagnostic, NOT in the overall): %s; %s" % (_head, _tail),
                fill=(215, 200, 255), font=f)
         y += 18
     ft = res.get("form_texture")
