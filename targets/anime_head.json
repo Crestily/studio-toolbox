@@ -1,6 +1,6 @@
 {
   "name": "anime_head",
-  "note": "A head as numbers only: cross-sections from the chin (z=0) to the crown (z=0.26), a list of facets and lumps applied after them, the numbers the result must hit, and the block it is carved out of. No image, no scan. Front is -x, up is +z, sides are +/-y.",
+  "note": "An anime head as numbers only: cross-sections from the chin (z=0) to the crown (z=0.262), widest at the cheek line and narrowing above it, a list of facets and lumps, the numbers the result must hit, and the block it is carved out of. No image, no scan. Front is -x, up is +z, sides are +/-y.",
   "start": {
     "lo": [
       -0.15,
@@ -25,50 +25,56 @@
     {
       "z": 0.018,
       "name": "jaw",
-      "w": 0.044,
-      "d": 0.048
+      "w": 0.033,
+      "d": 0.038
     },
     {
-      "z": 0.045,
+      "z": 0.048,
       "name": "mouth",
-      "w": 0.064,
-      "d": 0.064
+      "w": 0.055,
+      "d": 0.06
     },
     {
-      "z": 0.08,
+      "z": 0.085,
       "name": "cheek",
-      "w": 0.08,
+      "w": 0.075,
       "d": 0.078
     },
     {
       "z": 0.12,
       "name": "cheek2",
-      "w": 0.092,
+      "w": 0.088,
       "d": 0.09
     },
     {
-      "z": 0.16,
+      "z": 0.15,
+      "name": "widest",
+      "w": 0.094,
+      "d": 0.096
+    },
+    {
+      "z": 0.18,
       "name": "eye",
-      "w": 0.1,
-      "d": 0.098
+      "w": 0.092,
+      "d": 0.096
     },
     {
-      "z": 0.2,
+      "z": 0.21,
       "name": "temple",
-      "w": 0.098,
-      "d": 0.1
+      "w": 0.084,
+      "d": 0.09
     },
     {
-      "z": 0.23,
+      "z": 0.24,
       "name": "brow",
-      "w": 0.086,
-      "d": 0.092
+      "w": 0.068,
+      "d": 0.076
     },
     {
-      "z": 0.26,
+      "z": 0.262,
       "name": "crown",
-      "w": 0.046,
-      "d": 0.056
+      "w": 0.034,
+      "d": 0.044
     }
   ],
   "brush": [
@@ -81,7 +87,7 @@
         -0.59
       ],
       "offset": 0.0176,
-      "bevel": 0.004,
+      "bevel": 0.008,
       "mirror": true
     },
     {
@@ -94,6 +100,24 @@
       ],
       "offset": 0.104,
       "bevel": 0.004,
+      "mirror": true
+    },
+    {
+      "note": "cheekbone: a low mass under the eye, both sides",
+      "kind": "add",
+      "at": [
+        -0.072,
+        0.07,
+        0.112
+      ],
+      "size": [
+        0.032,
+        0.02
+      ],
+      "axis": "x",
+      "amount": 0.006,
+      "power": 2.4,
+      "rim": 0.014,
       "mirror": true
     },
     {
@@ -207,40 +231,40 @@
       "kind": "width",
       "z": 0.02,
       "band": 0.006,
-      "want": 0.086
+      "want": 0.068
     },
     {
       "name": "jaw_w",
       "kind": "width",
       "z": 0.06,
       "band": 0.008,
-      "want": 0.142
+      "want": 0.126
     },
     {
       "name": "cheek_w",
       "kind": "width",
-      "z": 0.12,
+      "z": 0.13,
       "band": 0.008,
-      "want": 0.184
+      "want": 0.182
     },
     {
       "name": "temple_w",
       "kind": "width",
-      "z": 0.2,
+      "z": 0.21,
       "band": 0.008,
-      "want": 0.196
+      "want": 0.168
     },
     {
       "name": "depth",
       "kind": "depth",
-      "z": 0.14,
+      "z": 0.15,
       "band": 0.01,
-      "want": 0.19
+      "want": 0.192
     },
     {
       "name": "height",
       "kind": "height",
-      "want": 0.26
+      "want": 0.262
     }
   ],
   "parts": [

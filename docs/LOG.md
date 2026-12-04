@@ -411,3 +411,22 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Result: numbers chin_w 81/86, jaw_w 142.5/142, cheek_w 186/184, temple_w 196.5/196, depth 189/190,
   height 259.5/260 mm. Still a mask, not an anime head: oval eyes with no lids, long chin, helmet hair,
   no ears, flat cheeks.
+
+## 06:41 eyes, hair fringe, ears
+- `core20.almond_opening`: a cavity through an almond hole (tall arc above, shallow below), with a
+  `band` gate so the cut is a skin-deep dish and can never tunnel through the side of a form.
+- `core20.part_solid`: a part from numbers (ball, box, capsule, mirrored) built as its own object, so a
+  part never widens the form it sits on. An ear in the head's brush list broke cheek_w by 24 mm; as a
+  part the head's numbers stay clean.
+- Eye: a domed ball in the socket, painted by angle (white sclera, dark iris, highlight dot).
+- Hair: three hanging `ball` masses at the front edge make a fringe instead of a straight helmet line.
+- Numbers unchanged and inside tolerance: chin 81/86, jaw 142.5/142, cheek 186/184, temple 196.5/196,
+  depth 189/190, height 259.5/260 mm.
+
+## 06:42 the head numbers are the design, not a copy of the old head
+- The first target's numbers were measured off the old rig, so the solver was faithful to that head, not
+  to an anime skull: widest at the temple, an egg. Replaced with designed numbers: widest at the cheek
+  line (z=0.13), narrowing above it to the temple and the crown, a smaller chin.
+- New numbers, got / want, mm: chin 69/68, jaw 126/126, cheek 183/182, temple 168/168, depth 189/192,
+  height 261/262. Every one inside 3 mm.
+- Jaw facet bevel widened to 8 mm so the jaw edge is a soft plane, not a crease. Cheekbone mass added.
