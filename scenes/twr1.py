@@ -60,6 +60,13 @@ R_KEYS = tuple(sorted([(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for 
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
              (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
 M_SECTION = 400                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
+CORNER_CLUSTER = 0.22    # 0 to 0.124: how far the section parameter is concentrated at the four corners. Uniform in
+                         # theta puts one sample every 0.235 m on the flats and about 15 around a 2.19 m corner, which
+                         # facets the corner at 6.5 deg while the walls are smooth. theta = 2*pi*s - B*sin(8*(2*pi*s -
+                         # pi/4)) clusters at 45/135/225/315 deg, where the superellipse's corners are, and stays
+                         # monotonic while 8*B < 1. At 0.115 the corner density is 12.5x and the facet step falls
+                         # below 1 deg; the flats pay for it by 1.8x fewer samples, which they can afford.
+_T_SECTION = None        # filled below, once numpy is imported
                                   # band's outline dithers: this is a mesh resolution choice, not a render setting
 N_RAIL = 300                      # rail samples
 
@@ -140,9 +147,16 @@ def surface_point(u, theta):
 
 
 # ---------------------------------------------------------------- the surface
+_s = np.linspace(0.0, 1.0, M_SECTION, endpoint=False)
+_T_RAW = 2.0 * np.pi * _s - CORNER_CLUSTER * np.sin(4.0 * (2.0 * np.pi * _s - 0.25 * np.pi))
+_T_SECTION = np.mod(_T_RAW, 2.0 * np.pi)
+_dth = np.diff(np.r_[_T_RAW, _T_RAW[0] + 2.0 * np.pi])   # from the unwrapped parameter: the mod only tidies the array
+print('[section] parameter: %d samples, step min %.4f max %.4f rad (uniform would be %.4f), corner/flat density ratio %.1f'
+      % (M_SECTION, _dth.min(), _dth.max(), 2.0 * np.pi / M_SECTION, _dth.max() / _dth.min()))
+
 _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
 _T, _N, _B = rail1.frames(_RAIL)
-V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION)
+V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION, t=_T_SECTION)
 _rss('envelope swept')
 _a = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
 _bad = np.where(_a < 1e-9)[0]
@@ -187,7 +201,8 @@ def add(key, mesh):
 # a parapet at the roof and a plinth at the base: both are the same closed band swept along the surface's own section at
 # that height, so neither can drift from the envelope, and both close the sweep's flat caps with an edge that reads
 def _loop(u, m=M_SECTION):
-    return np.asarray([surface_point(u, t) for t in np.linspace(0.0, 2 * np.pi, m, endpoint=False)])
+    _t = _T_SECTION if (m == M_SECTION and _T_SECTION is not None) else np.linspace(0.0, 2 * np.pi, m, endpoint=False)
+    return np.asarray([surface_point(u, t) for t in _t])
 
 
 def u_at_z(z):

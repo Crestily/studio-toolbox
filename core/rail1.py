@@ -97,20 +97,28 @@ def frame_twist(T, N, B, at=(0.0, 0.25, 0.5, 0.75, 1.0)):
     return out
 
 
-def section_points(sec, u, m):
-    """A closed section at rail parameter u as m points in the frame plane: (cos, sin) scaled by sec(u, theta)."""
-    th = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False)
+def section_points(sec, u, m, t=None):
+    """A closed section at rail parameter u as m points in the frame plane: (cos, sin) scaled by sec(u, theta).
+
+    `t` optionally supplies the section parameters instead of a uniform sweep. A plan with corners needs it: a
+    rounded square sampled uniformly in theta puts one point every 0.235 m on the flats and only about 15 points
+    around a 2.19 m corner, so the corner is faceted at 6.5 degrees while the walls are smooth. Passing a
+    corner-concentrated parameter fixes the corner without inflating m everywhere.
+    """
+    th = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False) if t is None else np.asarray(t, float)
+    if len(th) != m:
+        raise ValueError('section_points: %d parameters for m=%d' % (len(th), m))
     r = np.asarray([sec(u, t) for t in th], float)
     return np.stack([r * np.cos(th), r * np.sin(th)], axis=1)
 
 
-def sweep(P, N, B, sec, m=96, cap=True):
+def sweep(P, N, B, sec, m=96, cap=True, t=None):
     """A closed surface from a rail and a section: quads between consecutive sections, fan caps at the ends."""
     P = np.asarray(P, float); n = len(P)
     V = np.zeros((n, m, 3)); F = []
     for i in range(n):
         u = i / (n - 1)
-        s = section_points(sec, u, m)
+        s = section_points(sec, u, m, t)
         V[i] = P[i] + s[:, :1] * N[i] + s[:, 1:] * B[i]
     V = V.reshape(-1, 3)
     for i in range(n - 1):

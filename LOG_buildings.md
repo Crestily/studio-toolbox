@@ -415,3 +415,53 @@ not by the envelope. The envelope's own p1 is 0.1075 m. The 21.9 m maximum is a 
 unchanged from before the per-size-class broad phase, so either the fix is not on main yet or it does not help this case.
 The mesh is 89 per cent of edges under 0.5 m and 0.4 per cent under 0.1 m, which is the mixed-size trigger the boolean
 agent described.
+
+## pass 20: memory, and three instruments that failed toward a clean-looking answer
+
+**Boolean memory after the 250k-batch fix.** Ran in a worktree pinned at origin/main b43b081, whose history contains
+b3d80c0 (bool1.inside: 250k-pair batches). Per-stage peak RSS, measured with resource.ru_maxrss in-process:
+envelope 147 MB, floor bands 147 MB, merged meshes 147 MB, after subtract **614 MB**. So 1 446 -> 614 MB, a drop of
+832 MB (58 per cent), and the build floor is 147 MB. Correctness unchanged: closed, manifold, 0 boundary edges,
+0 non-manifold, 240 196 tris, volume drop 2.169 against cutter-body intersection 2.169. Subtract went 2-3 s -> 8.0-8.5 s
+with the chunking; that is a real cost and not a regression to be alarmed about. The remaining 467 MB above the build
+floor is a candidate for the `big` branch (triangles spanning more than 3x3 cells), which my 21.9 m roof fan edge hits.
+
+**The probe class: an instrument that fails toward a clean answer.** Two separate faults in the measuring script, both
+producing plausible numbers, neither in the model:
+1. The reveal march started at a point that sat up to 2 cm *inside* the wall and took the first inside sample, so it
+   returned 0.000 m whatever was behind it. A march must start from a point proven outside and record the surface offset.
+2. The cutter was built with `up=(0,0,1)`, which in bool1.prism is the polygon's **x axis**, not a vertical hint, so the
+   probe's cutter was 1.20 m wide by 3.00 m tall while the scene's (line 415, `up=_tan`) was 3.00 by 1.20. The probe was
+   measuring a slot that does not exist. The scene was always correct.
+The general lesson: a broken instrument that returns a plausible constant hides a real defect behind it, and is worse
+than one that returns nonsense. Both tables now print the instrument's own configuration - the cutter's world extents and
+poly_x_axis - in the same output as the measurement.
+
+**Reveal, with the instrument stated.** Cutter poly_x_axis = tan = (0.875, -0.483, 0), world extents x 3.037 y 2.194
+z 1.200 (x and y mix width and depth; z 1.200 is the height). March step 0.0025 m:
+left 0.603, right 0.603, top 0.600, bottom 0.603; surface offset 0.000 at all four. Spread 0.0025 m = **0.007 of a cell**
+(median edge 0.375 m, p10 0.173, p90 0.513). The earlier 0.605/0.605/0.600/0.605 was the 5 mm march quantum, not geometry.
+
+**The reveal is 1.6 cells and precond1 refuses it.** `precond1.feature_cells('opening reveal depth', 0.60, 0.375, 0.375)`
+raises: feature 600 mm, cell 375 mm, 1.60 cells (need >= 2). Its own words: thin the cell to <= 300 mm or thicken the
+feature to >= 750 mm. So the 600 mm dimension is not representable on a 375 mm mesh, and that belongs on the section
+drawing beside the dimension, not only here.
+
+**Floor bands: no groove.** The floor line is an additive bead, radial width 0.32 m, height 0.24 m, section corners cut
+by RIM_THIN 0.02 m, at every floor line (pitch 3.75 m, 31 bands). Nothing is cut out of the drum. Band facet step test
+(one normal per ring, outer-face row, consecutive step): median 0.032 deg, p90 3.60, p99 6.43, max 6.45, 88 of 400 rings
+over 1 deg - smooth on the flats, faceted at the four corners, which is corner sampling (0.235 m of section spacing over
+a 2.09 m radius) and not a normal problem.
+
+**Corner sampling, in but not yet validated.** `rail1.section_points`/`sweep` now take an optional `t`; the scene passes
+a four-fold clustered parameter, theta = 2*pi*s - 0.22*sin(4*(2*pi*s - pi/4)). Step min 0.0019, max 0.0295 rad against
+0.0157 uniform, corner/flat density ratio 15.6. A factor of 8 clusters at the flats as well and made the facet step worse
+(12.2 deg against 6.5), so the plan's four-fold symmetry decides the factor. The step test on the re-exported band does
+NOT yet confirm an improvement, and the reason is my reconstruction of the loop points from the export: the per-ring
+centroid of the exported band gives radii 4.40 to 12.40 m at a height where the plan radius is about 8.1 m, so the ring
+indexing into the exported piece is wrong. Measure the step inside the scene, where the loop is in hand, before any
+conclusion about corner sampling is drawn.
+
+**Non-finite scan** of exports/twr1_mesh.npz: 82 arrays, no non-finite values. Every prism call site in this scene passes
+poly_x_axis = tan = z x n, perpendicular to the extrusion axis by construction, so the projection cannot collapse. The
+boolean's NaN guard is insurance here, not a fix; this scene was never exposed.
