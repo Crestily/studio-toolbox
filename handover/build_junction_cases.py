@@ -12,6 +12,7 @@ Run: python3 -u handover/build_junction_cases.py
 import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
+import provenance as prov
 import skin1 as S
 import skin_horse as HH
 
@@ -20,6 +21,9 @@ BOX = dict(headneck=(np.array([0.70, -0.10, 1.30]), np.array([1.24, 0.10, 1.82])
 
 
 def build(name, box, h, collar):
+    # A number from a dirty tree has no provenance: refuse before building anything.
+    out_path = os.path.join(HERE, name + '.npz')
+    commit = prov.require_clean('handover/build_junction_cases.py', ignore=[os.path.relpath(out_path, ROOT)])
     # collar is the MULTIPLIER on the head-root collar: 1.0 = the shipped 0.040 collar, 0.0 = collar off.
     HH.COLLAR = collar
     net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap='round', joint_k=HH.JOINT_K)
@@ -29,9 +33,9 @@ def build(name, box, h, collar):
     net.bounds = lambda pad=0.02: (lo, hi)
     V, F = net.mesh()
     j = [x for x in net.joints if net.bones[x[1]].name in ('head', 'earR')][0]
-    p = os.path.join(HERE, name + '.npz')
-    np.savez(p, V=V, F=F, joint_centre=j[3], rho=j[2], h=h, collar=collar)
-    print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f' % (p, len(V), len(F), h, collar), flush=True)
+    p = out_path
+    np.savez(p, V=V, F=F, joint_centre=j[3], rho=j[2], h=h, collar=collar, **prov.stamp(commit))
+    print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f  core %s' % (p, len(V), len(F), h, collar, prov.describe(commit)), flush=True)
 
 
 # One case per PROCESS. Building two cases in one process leaks module state: with collar-on built first, the

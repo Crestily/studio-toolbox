@@ -256,3 +256,18 @@ the fraction fell, so the residual is not purely faceting.
 **A black speck in a render is not a hole until face area says so.** Before believing a dark dot, check the mesh:
 the full horse at h 0.014 has 0 boundary edges of 94,644, 0 faces under 1e-10 area, min face area 1.15e-07. Two
 dark dots on the render were render-side. That check cost one round trip and settled it.
+
+## 2026-12-04 15:55-16:00 - the leak that was not a leak: the core moved
+
+Two experiments killed my own diagnosis. Collar-off twice in one process: identical hashes, identical counts. Collar-on
+then collar-off: the collar-off build is CORRECT, so nothing leaks from one build to the next.
+
+What actually moved: core/core41.py was edited by another agent at 15:36, 15:38 and 15:39 (rim band 6 mm -> 0.2 mm,
+SWEEP_CAP default 0, cap sized from the outline). A rejected push at 15:45 rebased those commits into my clone, so the
+same script with the same arguments built different geometry before and after: collar-on 18 of 4,374 (0.41%) before,
+16 of 4,371 (0.37%) after. A leak reproduces; a core change does not. That is the tell.
+
+**Rule: a number is only comparable to another number built on the same core.** Every count needs the core commit
+beside it, the same way it needs h and the closest approach. `core/provenance.py` makes it mechanical: `require_clean()`
+raises on a dirty tracked tree (untracked files and the run's own outputs excepted), and `stamp()` writes
+`core_commit`, `tree_dirty` and `stamp_utc` into every npz. One build per process stays as hygiene, not as a fix.
