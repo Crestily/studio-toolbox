@@ -161,9 +161,9 @@ def lower_beak_section(u):
 def tail_section(u):
     """A fan: thin sagittally (w), wide laterally (h), widening towards the tip."""
     u = np.asarray(u, float)
-    w = 0.0095 - 0.004 * u
-    h = (0.038 + 0.042 * u ** 0.9) * (1.0 - 0.62 * np.clip((u - 0.86) / 0.14, 0, 1) ** 1.5)
-    return (w, h, 2.0)
+    w = 0.0090 - 0.0035 * u
+    h = (0.030 + 0.055 * u ** 0.75)
+    return (w, h, 2.6)
 
 
 def tarsus_section(u):
@@ -266,8 +266,11 @@ def bones():
                     neck_section, parent='trunk'))
     tp = np.array([(-0.093, 0, 0.237), (-0.250, 0, 0.178), (-0.410, 0, 0.108)])
     tp = tp[0] + (tp - tp[0]) * TAIL_SCALE
+    # A tail is a FAN of rectrices: wide and thin, widening to the tip, and SQUARE-CUT at the end rather than
+    # round-capped - a round cap is what made it read as a blunt slab. The fan itself (separate feathers on this
+    # carrier) is the next piece; this is the carrier the fan will sit on.
     b.append(S.Bone('tail', tp,
-                    tail_section, parent='trunk'))
+                    tail_section, parent='trunk', cap='flat'))
 
     if STAGE >= 2:
         b.append(S.Bone('skull', [(0.138, 0, 0.412), (0.180, 0, 0.428), (0.218, 0, 0.430)],
