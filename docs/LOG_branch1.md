@@ -567,3 +567,28 @@ At two forks per tip the budget is geometric: the trunk holds a quarter of the t
 half, which is the shape a real tree has. The peak radius moves back out to 5.75 m at that setting because the
 crown is then a binary tree with long limbs and few twigs, so forks_per_tip and the twig orders have to be
 tuned together.
+
+## DEAD PARAMETER: the attraction modifier was never read, and it is the one-sidedness
+
+The parent caught it from three identical rows. `ATTR_W` was not an environment variable the scene read: attr_w
+was hardcoded at 0.30 in the tips run, so "attraction modifier off" changed nothing and its identical node count
+and identical 0.947 share were a parameter that named an effect it never had, not a null result. The socket row
+in that table was also mislabelled: evenly spaced sockets gave 26,408 nodes against 24,911 for the hand-listed
+ones, not the same count.
+
+Wired properly, the modifier is the largest single effect measured in this mode:
+
+| attr_w | azimuth spread (30 deg bins, min to max) | +x share | nodes |
+|---|---|---|---|
+| 0.30 | 0.028 to 0.262 | 0.770 | 17,877 |
+| 0.00 | 0.061 to 0.137 | 0.604 | 75,407 |
+
+With the attraction modifier off, the azimuth distribution is nearly uniform across all twelve bins (0.061 to
+0.137) and the crown balance is 0.604 against 0.770. THE ONE-SIDEDNESS WAS THE ATTRACTION MODIFIER. It survives
+as a declared modifier (attr_w), and it is off in the tips mode's default scene settings.
+
+Scene at attr_w 0, 45,000 nodes: radial curve 0.006 0.005 0.008 0.016 0.032 0.055 0.097 0.151 0.184 0.182
+0.159 0.104, peaking at 4.0-4.5 m and falling to the rim; balance 0.579.
+
+Two other parameters were confirmed read rather than assumed: the socket list reaches grow_tips (three seeds
+printed with their directions) and the bias target is radial at every azimuth.

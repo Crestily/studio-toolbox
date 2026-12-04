@@ -275,7 +275,7 @@ def build(verbose=True):
                             vigour_min=float(os.environ.get('TIP_VMIN', '0.03')),
                             up_bias=0.10, out_bias=0.07, max_order=int(os.environ.get('TIP_ORDER', '6')),
                             max_nodes=int(os.environ.get('TIP_NODES', '60000')), seed_rng=7,
-                            points=crown_pts, attr_w=0.30, attr_radius=1.2)
+                            points=crown_pts, attr_w=float(os.environ.get('ATTR_W', '0.30')), attr_radius=1.2)
         runs = [dict(run=_runT, hosts=hostA, src=-1)]
 
     if _MODE_TIPS:
