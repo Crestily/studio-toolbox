@@ -1,0 +1,193 @@
+"""constrain1: layout constraints as pure functions. numpy only, no imports from other cores.
+
+Every function takes arrays and numbers and returns a Result: Result.points (or .mats), Result.ok, Result.report.
+Nothing is silent: each constraint says whether it was met, the worst residual, which indices failed and why.
+
+  SpatialHash(cell)                       cheap neighbour grid (insert, pairs_within, query)
+  min_distance(P, r, ...)                 no two points closer than r (collision-aware spacing, hash based)
+  inside(P, sdf, margin, ...)             keep points inside a region with a margin; region is a signed distance fn
+  even_along_path(path, n, ...)           n units along a path, even or by weights, min gap checked
+  align(M, target, ...)                   orient a local axis of placements at a target direction / fn / point
+  solve(P, [constraints], ...)            alternate several point constraints until all hold or iterations run out
+  Region helpers: sdf_sphere, sdf_box, sdf_polygon (2D, any simple polygon, extruded in z optionally), sdf_union, sdf_diff
+Constraint specs for solve(): dict(kind='min_distance', r=..) | dict(kind='inside', sdf=fn, margin=..) | dict(kind='pin', idx=[..], pos=..)
+Report entry: dict(name, ok, worst, failed (indices), message).
+"""
+import numpy as np
+
+
+class Result:
+    def __init__(self, ok, report, points=None, mats=None, **extra):
+        self.ok, self.report, self.points, self.mats = ok, report, points, mats; self.__dict__.update(extra)
+    def failed(self): return [r for r in self.report if not r['ok']]
+    def message(self): return '; '.join(('OK ' if r['ok'] else 'FAIL ') + r['name'] + ': ' + r['message'] for r in self.report)
+    def __repr__(self): return 'Result(ok=%s, %s)' % (self.ok, self.message())
+
+
+def _n(a, eps=1e-12):
+    a = np.asarray(a, float); return a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), eps)
+
+
+# ---------------------------------------------------------------- spatial hash
+class SpatialHash:
+    """Uniform grid over points. cell ~ the query radius. Insert/rebuild cost O(n); a radius query touches 27 cells."""
+    def __init__(self, cell): self.cell = float(cell); self.d = {}; self.P = None
+    def _key(self, p): return tuple(np.floor(np.asarray(p) / self.cell).astype(int))
+    def build(self, P):
+        self.P = np.asarray(P, float); self.d = {}
+        for i, p in enumerate(self.P): self.d.setdefault(self._key(p), []).append(i)
+        return self
+    def query(self, p, r):
+        k = self._key(p); m = int(np.ceil(r / self.cell)); out = []
+        for dx in range(-m, m + 1):
+            for dy in range(-m, m + 1):
+                for dz in range(-m, m + 1): out += self.d.get((k[0] + dx, k[1] + dy, k[2] + dz), [])
+        out = np.array(out, int)
+        if len(out) == 0: return out
+        return out[np.linalg.norm(self.P[out] - p, axis=1) < r]
+    def pairs_within(self, r):
+        """All (i, j) i<j with distance < r."""
+        out = []
+        for i, p in enumerate(self.P):
+            for j in self.query(p, r):
+                if j > i: out.append((i, int(j)))
+        return np.array(out, int).reshape(-1, 2)
+
+
+# ---------------------------------------------------------------- regions (signed distance, negative inside)
+def sdf_sphere(c, r): c = np.asarray(c, float); return lambda P: np.linalg.norm(np.asarray(P, float) - c, axis=-1) - r
+def sdf_box(lo, hi):
+    c = (np.asarray(lo, float) + np.asarray(hi, float)) / 2; h = (np.asarray(hi, float) - np.asarray(lo, float)) / 2
+    def f(P):
+        q = np.abs(np.asarray(P, float) - c) - h; return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0)
+    return f
+def sdf_polygon(poly, zlo=None, zhi=None):
+    """Simple polygon in xy (any winding, concave ok). zlo/zhi give an extruded prism; else the z coordinate is ignored."""
+    poly = np.asarray(poly, float)
+    def f(P):
+        P = np.asarray(P, float); q = P[..., :2].reshape(-1, 2); a = poly; b = np.roll(poly, -1, 0)
+        ab = b - a; t = np.clip(((q[:, None] - a) * ab).sum(-1) / np.maximum((ab * ab).sum(-1), 1e-12), 0, 1)
+        d = np.linalg.norm(q[:, None] - (a + t[..., None] * ab), axis=-1).min(1)
+        ins = np.zeros(len(q), bool)
+        for (x0, y0), (x1, y1) in zip(a, b):
+            c = ((y0 > q[:, 1]) != (y1 > q[:, 1])) & (q[:, 0] < (x1 - x0) * (q[:, 1] - y0) / (y1 - y0 + 1e-300) + x0); ins ^= c
+        s = np.where(ins, -d, d)
+        if zlo is not None:
+            z = P[..., 2].reshape(-1); dz = np.maximum(zlo - z, z - zhi); s = np.where((s > 0) | (dz > 0), np.hypot(np.maximum(s, 0), np.maximum(dz, 0)), np.maximum(s, dz))
+        return s.reshape(P.shape[:-1])
+    return f
+def sdf_union(*fs): return lambda P: np.min([f(P) for f in fs], 0)
+def sdf_diff(a, b): return lambda P: np.maximum(a(P), -b(P))
+
+
+def _grad(f, P, h=1e-4):
+    P = np.asarray(P, float); g = np.zeros_like(P)
+    for k in range(3):
+        e = np.zeros(3); e[k] = h; g[:, k] = (f(P + e) - f(P - e)) / (2 * h)
+    return g
+
+
+# ---------------------------------------------------------------- constraints
+def min_distance(P, r, fixed=None, iters=60, relax=0.5, plane=None, seed=0, tol=1e-4):
+    """No two points closer than r. Neighbour search by spatial hash (cell = r). Overlapping pairs are pushed apart along their
+    line (coincident points get a seeded random direction); `fixed` indices never move. plane=(nx,ny,nz) keeps motion in a plane.
+    Reports how many pairs remain too close and the worst one."""
+    P = np.array(P, float); n = len(P); fixed = np.zeros(n, bool) if fixed is None else np.isin(np.arange(n), fixed); rng = np.random.default_rng(seed)
+    pl = None if plane is None else _n(plane); H = SpatialHash(r)
+    for it in range(iters):
+        pr = H.build(P).pairs_within(r * (1 - tol))
+        if len(pr) == 0: break
+        D = P[pr[:, 1]] - P[pr[:, 0]]; L = np.linalg.norm(D, axis=1); z = L < 1e-9
+        if z.any(): D[z] = rng.normal(size=(z.sum(), 3)); L[z] = np.linalg.norm(D[z], axis=1)
+        if pl is not None: D = D - (D @ pl)[:, None] * pl; L = np.maximum(np.linalg.norm(D, axis=1), 1e-9)
+        push = (D / L[:, None]) * ((r - L) * relax / 2 + 1e-6)[:, None]
+        wa = np.where(fixed[pr[:, 0]], 0, 1.0)[:, None]; wb = np.where(fixed[pr[:, 1]], 0, 1.0)[:, None]
+        tot = wa + wb; tot[tot == 0] = 1
+        np.add.at(P, pr[:, 0], -push * 2 * wa / tot); np.add.at(P, pr[:, 1], push * 2 * wb / tot)
+    pr = H.build(P).pairs_within(r * (1 - 1e-3)); worst = 0.0; bad = []
+    if len(pr):
+        dd = np.linalg.norm(P[pr[:, 1]] - P[pr[:, 0]], axis=1); worst = float(r - dd.min()); bad = sorted(set(pr.ravel().tolist()))
+    ok = len(pr) == 0
+    msg = 'all %d points >= %.4g apart' % (n, r) if ok else '%d pairs still closer than %.4g after %d iterations (worst %.3g short); too many points for the space, or fixed points overlap' % (len(pr), r, iters, worst)
+    return Result(ok, [dict(name='min_distance', ok=ok, worst=worst, failed=bad, message=msg)], points=P)
+
+
+def inside(P, sdf, margin=0.0, fixed=None, iters=30):
+    """Keep points inside region sdf(P)<0 with `margin` to the boundary: points that are out or too close are pushed along the
+    region gradient. Reports points that stay outside (region too thin for the margin, or a fixed point is outside)."""
+    P = np.array(P, float); n = len(P); fixed = np.zeros(n, bool) if fixed is None else np.isin(np.arange(n), fixed)
+    for it in range(iters):
+        d = sdf(P); v = (d > -margin + 1e-9) & ~fixed
+        if not v.any(): break
+        g = _grad(sdf, P[v]); g = _n(g); P[v] -= g * (d[v] + margin + 1e-6)[:, None] * 1.0
+    d = sdf(P); bad = np.where(d > -margin + 1e-5)[0]; ok = len(bad) == 0; worst = float(max(d.max() + margin, 0)) if n else 0.0
+    msg = 'all %d points inside with margin %.4g' % (n, margin) if ok else '%d points not inside with margin %.4g (worst %.3g); region may be thinner than 2*margin or points are fixed outside' % (len(bad), margin, worst)
+    return Result(ok, [dict(name='inside', ok=ok, worst=worst, failed=bad.tolist(), message=msg)], points=P)
+
+
+def even_along_path(path, n, closed=False, weights=None, min_gap=0.0, start=0.0, end=1.0, dense=4000):
+    """n positions along a polyline, even by arclength, or spaced by weights (fn(t)->relative gap size: bigger = larger gap).
+    Reports when the smallest resulting gap is below min_gap (path too short for n units). Returns points, tangents, arclengths."""
+    P = np.asarray(path, float); Q = np.r_[P, P[:1]] if closed else P
+    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; L = seg[-1]
+    u = np.linspace(0, L, dense, endpoint=not closed); D = np.stack([np.interp(u, seg, Q[:, k]) for k in range(3)], 1)
+    a0, a1 = start * L, end * L; m = n if closed else max(n - 1, 1)
+    if weights is None: q = np.arange(n) / m
+    else:
+        tt = np.linspace(0, 1, 2001); w = np.maximum([weights(x) for x in tt], 1e-9); g = np.cumsum(w)[: -1] if False else np.cumsum(w)       # gaps ~ w
+        C = np.r_[0, g[:-1] / g[-1]] if closed else (g - g[0]) / (g[-1] - g[0])
+        q = np.interp(np.arange(n) / m, np.linspace(0, 1, len(C)), C) if False else np.interp(np.arange(n) / m, np.linspace(0, 1, 2001)[: len(C)], C)
+    s = a0 + q * (a1 - a0); pts = np.stack([np.interp(s % L if closed else s, u, D[:, k]) for k in range(3)], 1)
+    tg = _n(np.stack([np.interp(((s + 1e-3 * L) % L) if closed else np.minimum(s + 1e-3 * L, L), u, D[:, k]) - pts[:, k] for k in range(3)], 1) + 0 * pts) if False else None
+    d = np.gradient(D, axis=0); d = _n(d); tg = np.stack([np.interp(s % L if closed else s, u, d[:, k]) for k in range(3)], 1); tg = _n(tg)
+    gaps = np.diff(s) if not closed else np.diff(np.r_[s, s[0] + (a1 - a0 if end - start < 1 or True else L)])
+    gmin = float(gaps.min()) if len(gaps) else float('inf'); ok = gmin >= min_gap - 1e-9
+    msg = 'smallest gap %.4g >= %.4g (path length %.4g, %d units)' % (gmin, min_gap, L, n) if ok else 'smallest gap %.4g below min_gap %.4g: %d units need at least %.4g of path, have %.4g' % (gmin, min_gap, n, min_gap * (n if closed else n - 1), a1 - a0)
+    return Result(ok, [dict(name='even_along_path', ok=ok, worst=float(max(min_gap - gmin, 0)), failed=[] if ok else np.where(gaps < min_gap - 1e-9)[0].tolist(), message=msg)], points=pts, tangents=tg, arclength=s, length=L)
+
+
+def align(M, target, axis=0, tol_deg=1.0, strength=1.0, up=(0, 0, 1)):
+    """Rotate each (N,4,4) placement so its local `axis` (0 x,1 y,2 z) points at `target`: a vector, an (N,3) array of directions,
+    a fn(points)->(N,3) directions, or ('point', p) to face a point, ('away', p) to face away. strength<1 turns part way.
+    Roll about the target direction is minimised (twist-free). Reports placements whose direction is degenerate (zero vector)."""
+    M = np.array(M, float).reshape(-1, 4, 4); N = len(M); pos = M[:, :3, 3]
+    if isinstance(target, tuple) and isinstance(target[0], str):
+        p = np.asarray(target[1], float); D = (p - pos) if target[0] == 'point' else (pos - p)
+    elif callable(target): D = np.asarray(target(pos), float)
+    else: D = np.broadcast_to(np.asarray(target, float), (N, 3)).copy()
+    deg = np.linalg.norm(D, axis=1) < 1e-9; D = _n(D)
+    out = M.copy(); err = np.zeros(N)
+    for i in range(N):
+        if deg[i]: continue
+        cur = M[i, :3, axis]; cur = cur / np.linalg.norm(cur); tgt = D[i]; c = float(np.clip(cur @ tgt, -1, 1))
+        a = np.cross(cur, tgt); sa = np.linalg.norm(a)
+        if sa < 1e-9:
+            if c > 0: continue
+            a = np.cross(cur, (1, 0, 0) if abs(cur[0]) < 0.9 else (0, 1, 0)); sa = np.linalg.norm(a)
+        ang = np.arctan2(sa, c) * strength; k = a / sa; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+        Rm = np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K; out[i, :3, :3] = Rm @ M[i, :3, :3]
+        nowv = out[i, :3, axis] / np.linalg.norm(out[i, :3, axis]); err[i] = np.degrees(np.arccos(np.clip(nowv @ tgt, -1, 1)))
+    bad = np.where(deg | (err > tol_deg + 1e-9))[0]; ok = len(bad) == 0; worst = float(err.max()) if N else 0.0
+    msg = 'all %d aligned within %.3g deg (worst %.3g)' % (N, tol_deg, worst) if ok else '%d placements not aligned: %d have a zero direction, others off by up to %.3g deg (strength %.2g)' % (len(bad), int(deg.sum()), worst, strength)
+    return Result(ok, [dict(name='align', ok=ok, worst=worst, failed=bad.tolist(), message=msg)], mats=out)
+
+
+def solve(P, constraints, rounds=8, seed=0):
+    """Alternate point constraints (min_distance, inside, pin) until every one holds, up to `rounds` passes. The report is the
+    last pass; a constraint that cannot be met stays in the report as FAIL with its worst residual, never dropped.
+    Order matters when they fight: later constraints win on the points they touch, which is why `inside` is usually last."""
+    P = np.array(P, float); pins = [c for c in constraints if c['kind'] == 'pin']
+    for c in pins: P[c['idx']] = c['pos']
+    fixed = np.concatenate([np.atleast_1d(c['idx']) for c in pins]).astype(int) if pins else None
+    rep = []
+    for r in range(rounds):
+        rep = []
+        for c in constraints:
+            k = c['kind']
+            if k == 'min_distance': res = min_distance(P, c['r'], fixed=fixed, iters=c.get('iters', 30), plane=c.get('plane'), seed=seed + r)
+            elif k == 'inside': res = inside(P, c['sdf'], c.get('margin', 0.0), fixed=fixed)
+            elif k == 'pin': res = None
+            else: raise ValueError('unknown constraint ' + k)
+            if res is not None: P = res.points; rep += res.report
+        if all(x['ok'] for x in rep): break
+    return Result(all(x['ok'] for x in rep), rep, points=P, rounds=r + 1)
