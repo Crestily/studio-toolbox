@@ -333,3 +333,33 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
 - STALE FIXTURE CHECK. scripts/form1_freeform.py now stamps renders/form1/freeform.meta.json with the sha256 of its own source
   and of the V and F arrays; test_fixture_is_current fails loudly when the script has changed since the fixture was written.
   This is the check that would have caught the 25,752-vert fixture the containment test was passing against.
+
+## 15:9w - the helix fold is a CELL artefact: it goes away at a cell that resolves the 14 mm thin end
+- Parameter-space self-approach (main's formulation): min |P(u1,v1) - P(u2,v2)| over pairs whose |u1-u2| and |v1-v2| are both
+  above a declared separation, P from the kernel's frames and form1's outline. Results at two samplings (400 and 800 stations),
+  separations from (2 stations, 2 outline points) to (32, 8):
+    helix taper roll40, the build whose MESH folds: no pair within 6 mm at ANY separation
+    straight taper roll40, clean control:          2.778 mm between (u 0.984, v 11) and (u 0.988, v 8), i.e. the small end's
+                                                   own outline three points apart - local sharpness, not a fault
+  So by main's acceptance test this instrument does NOT fire on the folding build, and no number from it is quoted. What it
+  does say is the opposite of what I expected: the sweep's own surface has no self-approach at all.
+- The control those probes were missing, run afterwards: evaluate the kernel's OWN field at the reconstructed points. It reads
+  median 0.032 mm, p95 0.109 mm on the folding build (the built mesh's own vertices read 0.123 mm / 0.296 mm), so the
+  reconstruction IS the kernel's surface and the probes were measuring the right object. That control passes; the instrument
+  still does not fire.
+- The decisive build: same keys, same spine, a cell that resolves the 14 mm thin end.
+    h 0.0060 (median edge 5.88 mm): folds FAIL, 1 chain, closest 1.56 mm = 0.27 cells
+    h 0.0045:                       folds FAIL, 2 chains, closest 0.83 mm = 0.19 cells
+    h 0.0035 (median edge ~3.4 mm): folds PASS, 0 chains, no opposite-facing pair inside 3 cells, 83,780 faces
+  The fold disappears when the cell is fine enough. It is a resolution-floor artefact, not a shape fault.
+- WITHDRAWN: "the fold survives a finer cell" (15:9y) - it survived ONE step finer (0.006 -> 0.0045) and not two. One step is
+  not a convergence test, and I reported it as one. Also WITHDRAWN: the roll+taper interaction read as a property of the
+  sweep; at h 0.0035 there is no fold to attribute, so the thresholds (roll 20-30 deg, growth 1.83-2.10) are thresholds at
+  which the mesh stops resolving the thin end, not a geometric limit of a rolled tapering sweep. The straight-spine control
+  stands as measured, but its meaning is now "the same cell resolves the same sections on a straight spine".
+- The kernel's fuse prints its own warning on these builds: section thickness 14.00 mm under a 15.00 mm cell, "this cell cannot
+  resolve it, so the surface and any crease or fold count from it are the cell's, not the shape's". It printed the same 15.00 mm
+  string at h 0.0035 as at h 0.006, so the message is not tracking h and cannot be used as the precondition check; the empirical
+  build is what settled it.
+- The lesson that belongs in the toolbox, and it is main's rule arriving from the fourth side: a fold count with no closest
+  approach beside it said FAIL at two cells and PASS at a third. The count was never the verdict; the distance in cells was.
