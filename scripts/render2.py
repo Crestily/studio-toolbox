@@ -22,6 +22,7 @@ SS = 2
 if '--ss' in sys.argv:
     SS = int(sys.argv[sys.argv.index('--ss') + 1])
 DO_CMP = '--old' not in sys.argv
+MATCH = '--no-match' not in sys.argv   # match foreground brightness to the old render by default
 
 spec = importlib.util.spec_from_file_location('m', sp_file)
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -35,11 +36,11 @@ import shade1
 from core16 import soft_render
 
 t = time.time()
-new = shade1.render_parts(PARTS, CAM, W, H, ss=SS, lights=LIGHTS, exposure=EXP, **ENV)
-Image.fromarray((np.clip(new, 0, 1) * 255).astype(np.uint8)).save(prefix + '_new.png')
-print('new %.1f s' % (time.time() - t), flush=True)
+lin, hitm = shade1.render_parts(PARTS, CAM, W, H, ss=SS, lights=LIGHTS, return_linear=True, **ENV)
+print('new(linear) %.1f s' % (time.time() - t), flush=True)
 
-if DO_CMP:
+old = None
+if MATCH or DO_CMP:
     t = time.time()
     V = np.concatenate([np.asarray(p['verts'], float) for p in PARTS])
     Nv = np.concatenate([np.asarray(p['normals'], float) for p in PARTS])
@@ -60,8 +61,30 @@ if DO_CMP:
                       spacing=S[oi], ss=SS, spec=0.25, rough=0.35,
                       sky=ENV.get('sky', (0.6, 0.66, 0.78)), ground=ENV.get('ground', (0.62, 0.56, 0.50)),
                       bg=ENV.get('sky', (0.94, 0.93, 0.91)), layers=layers)
-    Image.fromarray((np.clip(old, 0, 1) * 255).astype(np.uint8)).save(prefix + '_old.png')
     print('old %.1f s' % (time.time() - t), flush=True)
+
+# adoption-safe exposure: match the new render's foreground mean luma to the old render's,
+# so a scene tuned for core16 keeps comparable brightness and contrast (--no-match to disable)
+GAMMA = float(getattr(m, 'GAMMA', 1.0))
+ex = EXP
+if MATCH and old is not None and hitm.any():
+    tgt = float(min((0.2126 * old[..., 0] + 0.7152 * old[..., 1] + 0.0722 * old[..., 2])[hitm].mean(), 0.92))
+    lo, hi = 0.05, 6.0
+    for _ in range(24):
+        mid = (lo * hi) ** 0.5
+        timg = shade1.tonemap(lin, mid, GAMMA)
+        lum = float((0.2126 * timg[..., 0] + 0.7152 * timg[..., 1] + 0.0722 * timg[..., 2])[hitm].mean())
+        if lum < tgt:
+            lo = mid
+        else:
+            hi = mid
+    ex = mid
+    print('exposure match: scene %.2f -> %.2f (old fg luma %.3f)' % (EXP, ex, tgt), flush=True)
+new = np.where(hitm[..., None], shade1.tonemap(lin, ex, GAMMA), np.clip(lin, 0, 1))
+Image.fromarray((np.clip(new, 0, 1) * 255).astype(np.uint8)).save(prefix + '_new.png')
+
+if DO_CMP:
+    Image.fromarray((np.clip(old, 0, 1) * 255).astype(np.uint8)).save(prefix + '_old.png')
     a = Image.open(prefix + '_old.png'); b = Image.open(prefix + '_new.png')
     lab, pad = 30, 8
     sheet = Image.new('RGB', (a.width + b.width + pad * 3, a.height + lab + pad * 2), (16, 16, 18))

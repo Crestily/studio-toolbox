@@ -1348,3 +1348,30 @@ Layout/repeat/instancing/symmetry/parametric graph. numpy only, imports nothing 
 Gaps: Graph has no automatic dirty-tracking per part (rebuilds all); a child inherits its parent's `at` (so offsets on a parent move children too); no constraint solver (no "keep distance"), only forward attach; no surface-conforming scatter yet.
 
 layout1 v2: Graph `part(..., inherit=False)` (child ignores parent's own `at`, fixes the rim offset), per-part dirty tracking (only parts whose numbers changed rebuild; `g.rebuilt` lists them), `scatter_surface(mesh, V, F, n, seed, min_dist)` (area-weighted, face-normal aligned, dart-throw spacing). Still open: constraint solver, collision-aware spacing.
+
+## 13:00 Dec 4 - shade1 v2: exposure match, background parity, scalloping fix, bike adoption (render agent)
+- Exposure/tone (parent feedback: v1 was overexposed vs core16): ACES fitted tonemap, gamma
+  default 1.0, and an automatic exposure match in scripts/render2.py - it renders the scene with
+  core16.soft_render and bisects the new exposure so the foreground mean luma matches the old
+  render (demo: 0.90 -> 0.61; bike DARK: 0.90 -> 1.11). Scenes tuned for core16 keep comparable
+  brightness and contrast after adoption; --no-match opts out, scene EXPOSURE is the manual base.
+- Background parity: the background is now display-referred flat sky (like core16's bg) instead
+  of a sky/ground gradient pushed through the tonemap, which read far too dark. Glass composites
+  over the background as well as the opaque buffer (it used to go dark over sky).
+- Silhouette scalloping FIXED in my own code: the scallops came from core16.splat_buffers'
+  backface cull at grazing angles (shared file, not mine to edit - flagging ownership here).
+  shade1.splat_cam does two-sided splatting with a radius cap (24) + two hole-fill passes for the
+  opaque pass; demo silhouettes are clean. core16.splat_buffers still scallops for other scenes.
+- PCF shadow taps and the AO spiral are per-pixel rotated/dithered (hash), killing banding;
+  shadow map keeps max depth along the light dir. Metals reflect the sky/ground hemisphere,
+  fresnel-weighted and roughness-dimmed; glass fresnel edge pickup softened.
+- scenes/shade1_bike.py: bike adoption adapter (imports race_bike read-only, maps
+  MATERIALS_OF carbon/rubber/metal to rough/metal channels, CAM=VIEWS['side'], LIGHTS from
+  rb.LIGHT, DARK=1 env supported). Usage: python3 scripts/render2.py scenes/shade1_bike.py out
+  1600 1067 --ss 1  (SS=2 at that size OOMs on the 2 GB box). Proof: shade1_bike_cmp.png (old
+  left, new right): the carbon now reads as glossy dark carbon with metal highlights and real
+  shadows instead of flat grey clay; brightness matched to the old render. Bike agent: no bike
+  files touched, adopt via render2 when ready; score1 v1.3 noted, will score on a later pass.
+- Known gaps: shadows are directional-only, no glass attenuation of light through panes; AO is
+  single-view screen space; glass has no refraction, 2 layers max; background is flat sky (no
+  gradient option yet); bike tires still read slightly flat at this exposure.

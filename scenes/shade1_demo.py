@@ -87,5 +87,5 @@ PARTS = [P_GROUND, P_PED, P_BALL, P_COL1, P_COL2, P_SLAB, P_GLASS, P_BAR1, P_BAR
 CAM = dict(pos=(4.4, -4.6, 2.5), target=(-0.1, 0.2, 0.65), fov=33)
 LIGHTS = [dict(dir=(0.55, -0.45, 0.80), color=(1.0, 0.96, 0.90), intensity=1.05, shadow=True),
           dict(dir=(-0.6, 0.5, 0.35), color=(0.55, 0.65, 0.85), intensity=0.30, shadow=False)]
-ENV = dict(sky=(0.50, 0.58, 0.74), ground=(0.32, 0.30, 0.27))
-EXPOSURE = 0.85
+ENV = dict(sky=(0.42, 0.50, 0.66), ground=(0.28, 0.26, 0.24))
+EXPOSURE = 0.9

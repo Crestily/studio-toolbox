@@ -1,6 +1,8 @@
 """core/shade1.py: material renderer with soft shadows, ambient occlusion and depth-correct glass.
 
-A better-look pass over the shared splat pipeline (core16.splat_buffers does the rasterising).
+A better-look pass over the shared splat pipeline. The opaque pass uses its own two-sided
+splat (splat_cam: no backface cull, capped radius + hole fill) so silhouettes do not scallop at
+grazing angles - core16.splat_buffers owns that scallop for the other agents' scenes.
 General: any sampled surface = point cloud + normals + per-vertex colour. Numbers only, no object names.
 
 What this adds over core16.soft_render:
@@ -14,7 +16,13 @@ What this adds over core16.soft_render:
      composited back to front in up to K layers, so a pane no longer paints over bars, fins or
      mullions standing in front of it (the old `layers=` compositing had no depth test).
   5. light setup: any number of directional lights with direction, colour, intensity and a
-     shadow flag, plus a sky/ground hemisphere. Filmic tonemap + gamma on top.
+     shadow flag, plus a sky/ground hemisphere. ACES filmic tonemap + gamma on top; the
+     background is display-referred (flat sky colour, like core16's bg), glass composites
+     over both the opaque buffer and the background.
+  6. adoption-safe exposure: render(..., return_linear=True) hands back the linear frame plus
+     foreground mask, and scripts/render2.py bisects the exposure so the new foreground mean
+     luma matches the old core16 render of the same scene (--no-match to opt out). A scene
+     tuned for core16 keeps comparable brightness and contrast after adoption.
 
 render(verts, normals, colors, cam, W, H, ...) -> HxWx3 float in [0,1]
 render_parts(parts, cam, W, H, ...)           -> same; parts = list of dicts (see below)
@@ -45,6 +53,66 @@ def _project(P, pos, fw, rt, up, sc, Wf, Hf):
     px = (v @ rt) / np.maximum(zc, 1e-9) / sc * Hf + Wf / 2 - 0.5
     py = Hf / 2 - 0.5 - (v @ up) / np.maximum(zc, 1e-9) / sc * Hf
     return px, py, zc
+
+
+def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True):
+    """Camera splats: depth + vertex-id buffers, same radius rule and chunking as core16.splat_buffers.
+    two_sided=True keeps edge-on and back-facing points (flipping their normals at gather time), which
+    is what removes the scalloped silhouette edges the facing cull leaves behind."""
+    from core12 import _cam
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Wf, Hf = W * ss, H * ss
+    v = np.asarray(verts, np.float64) - pos
+    zc = v @ fw; xc, yc = v @ rt, v @ up
+    if two_sided:
+        sel = np.nonzero(zc > 0.1)[0]
+    else:
+        face = (normals.astype(np.float64) * (-v)).sum(1) > 0.02 * np.linalg.norm(v, axis=1)
+        sel = np.nonzero(face & (zc > 0.1))[0]
+    px = np.round((xc[sel] / zc[sel] / sc) * Hf + Wf / 2 - 0.5).astype(np.int64)
+    py = np.round(Hf / 2 - 0.5 - (yc[sel] / zc[sel] / sc) * Hf).astype(np.int64)
+    sp = np.broadcast_to(np.asarray(spacing, float), (len(verts),))[sel]
+    rv = np.maximum(1, np.ceil(sp * 0.9 / (zc[sel] * sc / Hf)).astype(int)); rv = np.minimum(rv, 24)
+    zb = np.full(Hf * Wf, np.inf); vid = np.full(Hf * Wf, -1, np.int64)
+    for rr in np.unique(rv):
+        g = np.nonzero(rv == rr)[0]
+        step = max(1, int(2_000_000 // max(1, (2 * int(rr) + 1) ** 2)))
+        for s0 in range(0, len(g), step):
+            gg = g[s0:s0 + step]
+            gx, gy, gz, gsel = px[gg], py[gg], zc[sel][gg], sel[gg]
+            for dy in range(-rr, rr + 1):
+                for dx in range(-rr, rr + 1):
+                    if dx * dx + dy * dy > rr * rr + 0.5:
+                        continue
+                    x, y = gx + dx, gy + dy
+                    ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
+                    idx = y[ok] * Wf + x[ok]; z = gz[ok]; m = z < zb[idx]
+                    zb[idx[m]] = z[m]; vid[idx[m]] = gsel[ok][m]
+    zb = zb.reshape(Hf, Wf); vid = vid.reshape(Hf, Wf)
+    # fill small splat holes (grazing faces spread points thinner than the radius cap): an empty
+    # pixel ringed by hits takes the nearest neighbour's depth and vertex; two passes, never grows
+    # the silhouette outward
+    for _ in range(2):
+        hit = vid >= 0
+        cnt = ndimage.uniform_filter(hit.astype(np.float32), 3) * 9
+        zmin = ndimage.minimum_filter(np.where(hit, zb, np.inf), 3)
+        fill = ~hit & (cnt >= 5) & np.isfinite(zmin)
+        if not fill.any():
+            break
+        zb[fill] = zmin[fill]
+        vidn = ndimage.maximum_filter(np.where(hit, vid + 1, 0), 3)
+        vid[fill] = vidn[fill] - 1
+    for _ in range(2):                                   # wider pass for grazing-angle moire
+        hit = vid >= 0
+        cnt = ndimage.uniform_filter(hit.astype(np.float32), 5) * 25
+        zmin = ndimage.minimum_filter(np.where(hit, zb, np.inf), 5)
+        fill = ~hit & (cnt >= 14) & np.isfinite(zmin)
+        if not fill.any():
+            break
+        zb[fill] = zmin[fill]
+        vidn = ndimage.maximum_filter(np.where(hit, vid + 1, 0), 5)
+        vid[fill] = vidn[fill] - 1
+    return zb, vid, (pos, fw, rt, up, sc)
 
 
 def _splat_min(px, py, zz, rv, Hf, Wf, zcap=None, budget=2_000_000):
@@ -116,6 +184,13 @@ _PCF = np.array([(0.0, 0.0), (0.94, 0.34), (-0.34, 0.94), (-0.94, -0.34), (0.34,
                  (0.65, 0.76), (-0.76, 0.65), (-0.65, -0.76), (0.76, -0.65)])
 
 
+def _hash01(Hf, Wf, seed=0):
+    """Per-pixel deterministic noise in [0,1), for dithering sample patterns."""
+    i = np.arange(Hf * Wf, dtype=np.uint64) + np.uint64(seed * 2654435761 + 1)
+    i ^= i >> 33; i *= np.uint64(0xff51afd7ed558ccd); i ^= i >> 33; i *= np.uint64(0xc4ceb9fe1a85ec53); i ^= i >> 33
+    return ((i >> 11).astype(np.float64) / 2 ** 53).astype(np.float32).reshape(Hf, Wf)
+
+
 def _shadow_vis(P, ndl, frame, zb_map, soft, spacing):
     """PCF shadow factor per pixel: 1 lit, 0 occluded. soft = penumbra radius in texels,
     bias grows on grazing angles so a surface does not shadow itself."""
@@ -125,10 +200,14 @@ def _shadow_vis(P, ndl, frame, zb_map, soft, spacing):
     lx = (d @ rt - o[0]) / texel; ly = (d @ up - o[1]) / texel; lz = d @ L - znear
     bias = 1.5 * spacing + 4.0 * spacing * (1.0 - np.clip(ndl, 0, 1))
     vis = np.zeros(lz.shape, np.float32)
-    # nearest to the light = largest depth along L; a pixel is lit when nothing in the map is nearer
+    # nearest to the light = largest depth along L; a pixel is lit when nothing in the map is nearer.
+    # The tap spiral is rotated per pixel so the penumbra dithers instead of banding.
+    Hf, Wf = lz.shape
+    ang = _hash01(Hf, Wf, 7) * (2 * np.pi)
+    ca, sa = np.cos(ang), np.sin(ang)
     for jx, jy in _PCF:
-        tx = np.clip(np.round(lx + jx * soft).astype(np.int64), 0, res - 1)
-        ty = np.clip(np.round(ly + jy * soft).astype(np.int64), 0, res - 1)
+        tx = np.clip(np.round(lx + (jx * ca - jy * sa) * soft).astype(np.int64), 0, res - 1)
+        ty = np.clip(np.round(ly + (jx * sa + jy * ca) * soft).astype(np.int64), 0, res - 1)
         vis += (lz + bias >= zb_map[ty, tx]) | ~np.isfinite(zb_map[ty, tx])
     return vis / len(_PCF)
 
@@ -137,15 +216,19 @@ def _ssao(P, N, zb, pos, fw, rt, up, sc, Hf, Wf, radius, strength, spacing, samp
     """World-space sample taps reprojected into the camera depth buffer: a tap buried under the
     recorded surface means the pixel sits in a pocket. Deterministic spiral, one radius band per tap."""
     occ = np.zeros((Hf, Wf), np.float32)
-    band = np.linspace(0.35, 1.0, samples)
+    # per-pixel phase and radius dither: a fixed spiral bands around contacts, a dithered one doesn't
+    phase = _hash01(Hf, Wf, 3) * (2 * np.pi)
+    rdit = _hash01(Hf, Wf, 11)
     golden = 2.399963
     for i in range(samples):
         t = (i + 0.5) / samples
-        ang = i * golden
-        d = np.array([np.cos(ang) * np.sqrt(max(1 - t * t, 0)), np.sin(ang) * np.sqrt(max(1 - t * t, 0)), t])
-        s = d * (radius * band[i])
-        flip = (N * s).sum(2) < 0
-        S = P + np.where(flip[..., None], -s[None, None, :], s[None, None, :])
+        rr = radius * np.clip(0.25 + 0.75 * ((t + rdit) % 1.0), 0, None)
+        ca, sa = np.cos(phase + i * golden), np.sin(phase + i * golden)
+        rx = np.sqrt(max(1 - t * t, 0))
+        sx, sy = ca * rx, sa * rx
+        flip = (N[..., 0] * sx + N[..., 1] * sy + N[..., 2] * t) < 0
+        sg = np.where(flip, -1.0, 1.0).astype(np.float32)
+        S = P + (np.stack([sx, sy, np.full((Hf, Wf), t, np.float32)], 2) * sg[..., None]) * rr[..., None]
         px, py, zc = _project(S, pos, fw, rt, up, sc, Wf, Hf)
         tx = np.clip(np.round(px).astype(np.int64), 0, Wf - 1)
         ty = np.clip(np.round(py).astype(np.int64), 0, Hf - 1)
@@ -155,12 +238,19 @@ def _ssao(P, N, zb, pos, fw, rt, up, sc, Hf, Wf, radius, strength, spacing, samp
     return np.clip(1.0 - strength * (occ / samples), 0.0, 1.0)
 
 
+def tonemap(img, exposure=0.9, gamma=1.0):
+    """ACES fitted curve + gamma; img is linear, returns [0,1]."""
+    x = np.clip(np.asarray(img, np.float32), 0, None) * exposure
+    out = np.clip((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 1.14) + 0.14), 0, 1)
+    return np.clip(out ** (1.0 / gamma), 0, 1)
+
+
 def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
            rough=0.55, metal=0.0, emissive=None, opacity=None,
-           lights=None, sky=(0.50, 0.58, 0.74), ground=(0.32, 0.30, 0.27),
-           exposure=1.0, gamma=2.2, ao=0.65, ao_radius=None, ao_samples=12,
-           shadow=True, shadow_soft=2.5, shadow_res=1024,
-           smooth=1.2, bg=None, glass_layers=2, bloom=0.35):
+           lights=None, sky=(0.60, 0.66, 0.78), ground=(0.62, 0.56, 0.50),
+           exposure=0.9, gamma=1.0, ao=0.65, ao_radius=None, ao_samples=12,
+           shadow=True, shadow_soft=3.0, shadow_res=1024,
+           smooth=1.2, bg=None, glass_layers=2, bloom=0.35, return_linear=False):
     """verts/normals/colors: (n,3) sampled surface. rough/metal/opacity scalars or (n,), emissive
     scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1]."""
     verts = np.asarray(verts, float); normals = np.asarray(normals, float); colors = np.asarray(colors, float)
@@ -185,7 +275,7 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
                 shmaps.append((id(lt),) + _shadow_map(verts[op], sp[op], lt.get('dir', (0.55, -0.45, 0.8)), shadow_res))
     shmaps = {k: (f, m) for k, f, m in shmaps}
 
-    zb, vid, (pos, fw, rt, up, sc) = splat_buffers(verts[op], normals[op], cam, W, H, sp[op], ss)
+    zb, vid, (pos, fw, rt, up, sc) = splat_cam(verts[op], normals[op], cam, W, H, sp[op], ss)
     Hf, Wf = zb.shape
     hit = vid >= 0
     gy, gx = np.mgrid[0:Hf, 0:Wf].astype(f32)
@@ -198,6 +288,8 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
     P = (pos[None, None, :] + zsafe[..., None] * D).astype(f32)
     vi = np.where(hit, vid, 0)
     N = normals[op][vi].astype(f32)
+    # two-sided shading: flip edge-on/back normals toward the camera before smoothing
+    N *= np.where((N * -D).sum(2, keepdims=True) < 0, -1.0, 1.0)
     for k in range(3):
         N[..., k] = ndimage.gaussian_filter(N[..., k] * hit, ss * smooth)
     N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
@@ -248,8 +340,16 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
 
     col = shade(P, N, alb, rgh, mtl, emi, aof, True)
 
+    # background is display-referred (literal color like core16, no tonemap), default flat sky
+    if bg is None:
+        back = np.asarray(sky, f32)[None, None] * np.ones((Hf, Wf, 3), f32)
+    else:
+        back = np.asarray(bg, f32)[None, None] * np.ones((Hf, Wf, 3), f32)
+    base = np.where(hit[..., None], col, back)
+    cov = hit.astype(f32)
+
     # transparent pass: nearest-to-farthest glass layers, each depth-tested against the opaque
-    # buffer and the layers in front of it, composited back to front.
+    # buffer and the layers in front of it, composited back to front over opaques AND background.
     if (~op).any():
         tv = verts[~op]; tn = normals[~op].copy(); tcol = colors[~op]
         tsp = sp[~op]; tal = opacity[~op]; trgh = rough[~op]; tmtl = metal[~op]; temi = emissive[~op]
@@ -284,20 +384,16 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
             layers.append((lc, np.where(g, lal, 0.0)[..., None]))
             near = np.where(g, tzb, near)
         for lc, la in reversed(layers):
-            col = lc * la + col * (1 - la)
+            base = lc * la + base * (1 - la)
+            cov = np.maximum(cov, la[..., 0])
 
     if bloom > 0:
-        col = col + ndimage.gaussian_filter(np.clip(col - 1.0, 0, None), ss * 2.0) * bloom
-    if bg is None:
-        t = np.clip(0.5 + 0.5 * D[..., 2], 0, 1)[..., None]
-        back = np.asarray(ground, f32)[None, None] + (np.asarray(sky, f32) - np.asarray(ground, f32))[None, None] * t
-    else:
-        back = np.asarray(bg, f32)[None, None] * np.ones((Hf, Wf, 3), f32)
-    out = np.where(hit[..., None] | (col.sum(2, keepdims=True) > 0), col, back)
-    out = 1.0 - np.exp(-np.clip(out, 0, None) * exposure)
-    out = out ** (1.0 / gamma)
-    out = out.reshape(H, ss, W, ss, 3).mean((1, 3))
-    return np.clip(out, 0, 1)
+        base = base + ndimage.gaussian_filter(np.clip(base - 1.0, 0, None), ss * 2.0) * bloom
+    out = base.reshape(H, ss, W, ss, 3).mean((1, 3))
+    fgm = cov.reshape(H, ss, W, ss).mean((1, 3)) > 0.25
+    if return_linear:
+        return np.clip(out, 0, None), fgm
+    return np.where(fgm[..., None], tonemap(out, exposure, gamma), np.clip(out, 0, 1))
 
 
 def render_parts(parts, cam, W, H, **kw):
