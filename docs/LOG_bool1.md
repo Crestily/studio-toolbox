@@ -22,3 +22,14 @@ Gaps: cuts over-split (fans of long thin triangles near each seam, output is abo
 - Curved walls are not merged (not planar); hole walls keep their ring tessellation.
 - Speed: pair prefilter (vectorised chord vs prism test) skips pairs that cannot split anything; split 7.7 s -> 3.1 s on the 15k-tri plate with 144 holes (boolean 7.3 s total, simplify 3 s).
 - Single entry point for callers: `bool1.run(op, A, B=None, clean=False, **kw)` with op in union, subtract, intersect, union_many, intersect_many, cut_plane, drill, simplify, check. Pure functions over (V, F), no scene file needed. `clean=True` runs simplify on the result.
+
+## WHEN NOT TO CALL bool1 (read this first)
+- DO NOT call simplify() between operations. It leaves long thin cap triangles and big merged faces; the next boolean gets worse (broad phase sees huge triangles, near-degenerate slivers). Chain raw booleans, or pass all cutters as a list to subtract(), and call simplify ONCE at the end.
+- Subdivide large faces to bay-sized cells (box div=...) before cutting many openings, or the broad phase degrades.
+- Inputs must be closed and outward-oriented (CCW). Open sheets / splat sheets are not valid input.
+- Near-tangent smooth meshes can leave small defects: always call check() on the result.
+- Do not use it for surfaces that are not solids (the buildings agent's splat sheets): build solid volumes first.
+- Known weakness: cap triangles after simplify can be long and thin (no Delaunay flips yet). Shading of caps may show it. Hole and curved walls stay dense (no per-ring merge yet).
+
+## Facade stress test (scenes/bool1_facade.py)
+4 volumes at buildings scale, 649 openings (mod 2.6, floor 4.2): union 5.5k tris, subtract 2.1 s -> 31.7k, simplify 2.0 s -> 10.5k, closed + manifold, volume matches the independent vol(U)-vol(U n cutters) to 4e-11. Dense case 1212 openings: 58.6k -> 20k tris, 4+4.6 s, error 7e-2 on 81.7k.

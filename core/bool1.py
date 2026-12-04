@@ -631,15 +631,16 @@ def subtract(A, B, tol=None):
     """A minus B. B may be a mesh or a list of cutter meshes (disjoint cutters are merged without extra work)."""
     if isinstance(B, (list, tuple)) and len(B) and isinstance(B[0], (list, tuple)) and len(B[0]) == 2 and not np.isscalar(B[0][0]):
         Bs = [_asmesh(b) for b in B]
-        # merge cutters whose boxes overlap first, so cutter shells never overlap each other
+        # cutters whose boxes overlap are unioned first, so cutter shells never overlap each other (vectorised grouping)
+        lo = np.array([b[0].min(0) for b in Bs]); hi = np.array([b[0].max(0) for b in Bs]); n_ = len(Bs)
+        ov = ((lo[:, None] <= hi[None]).all(2) & (hi[:, None] >= lo[None]).all(2)); np.fill_diagonal(ov, False)
         groups = []
-        for b in Bs:
-            hit = [g for g in groups if _bboxes_overlap(g, b)]
-            if hit:
-                m = b
-                for g in hit: m = union(g, m, tol); groups.remove(g)
-                groups.append(m)
-            else: groups.append(b)
+        if ov.any():
+            nc_, lab_ = connected_components(coo_matrix(ov), directed=False)
+            for c_ in range(nc_):
+                mem = np.nonzero(lab_ == c_)[0]
+                groups.append(union_many([Bs[i] for i in mem], tol) if len(mem) > 1 else Bs[mem[0]])
+        else: groups = Bs
         B = merge(*groups)
     return _bool2(A, B, 'subtract', tol)
 
