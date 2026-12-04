@@ -1017,7 +1017,7 @@ def _selftest():
 if __name__ == '__main__':
     _selftest()
 
-def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764, apical=0.75,
+def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, golden=137.507764, apical=0.75,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
@@ -1099,7 +1099,15 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, golden=137.507764,
                 axis = _unit(axis)
                 a = np.radians(golden) * fc if plane == 'golden' else float(rng.random() * 2.0 * np.pi)
                 axis = _unit(axis * np.cos(a) + np.cross(d, axis) * np.sin(a))
-                dl = _unit(d * np.cos(np.radians(angle)) + axis * np.sin(np.radians(angle)))
+                # THE DEPARTURE ANGLE IS A FUNCTION OF ORDER, WITH A DISTRIBUTION, NOT A CONSTANT. Measured
+                # before this: median 34.6 / 34.8 / 34.4 / 35.4 deg at orders 1..4, a constant to within 1 deg
+                # with a 4 deg spread, so the angle was never declared as a function of anything. Lower orders
+                # leave steeply, higher orders splay wide.
+                _ang = float(angle) + float(angle_order) * order
+                if float(angle_sd) > 0:
+                    _ang = _ang + float(rng.normal(0.0, float(angle_sd)))
+                _ang = float(np.clip(_ang, 5.0, 85.0))
+                dl = _unit(d * np.cos(np.radians(_ang)) + axis * np.sin(np.radians(_ang)))
                 # A LATERAL DOES NOT START AT THE FORK. In a real shoot the lateral bud sits a fraction of the
                 # way along the parent's own extension, so the parent always claims some length before any child
                 # exists, and that fraction is what sets how much length a lineage can take before it has to hand

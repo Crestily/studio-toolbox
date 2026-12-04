@@ -272,7 +272,7 @@ def build(verbose=True):
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     if _MODE_TIPS:
         _runT = B.grow_tips(seedsA, step=float(os.environ.get('TIP_STEP', '0.15')),
-                            fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '38')),
+                            fork_len=float(os.environ.get('TIP_FORK', '0.85')), angle=float(os.environ.get('TIP_ANGLE', '26')), angle_order=float(os.environ.get('TIP_ANGLE_ORDER', '6.0')), angle_sd=float(os.environ.get('TIP_ANGLE_SD', '5.0')),
                             apical=float(os.environ.get('TIP_APICAL', '0.78')),
                             lateral_share=float(os.environ.get('TIP_SHARE', '0.62')),
                             order_decay=0.80, competition_k=float(os.environ.get('TIP_K', '0.05')),
@@ -488,12 +488,17 @@ def trunk_section(net, u, th, Bv, Nv):
     # width, 0.45 / 0.20 / 0.02 m above the base: 2.1 / 4.3 / 10.3, so each root turns into a spike as it
     # descends. Z_BASE is the stem's own lowest point, so the zone is anchored to the geometry, not to a number.
     _zb = float(np.min(net.P[np.asarray(net.branches[net.stem_branch]['path'])][:, 2]))
-    t = np.clip((Z_RIDGE_TOP - z) / max(1e-6, Z_RIDGE_TOP - _zb), 0, 1)
+    _ztop = _zb + float(os.environ.get('RIDGE_TOP_H', '1.60'))   # merge height, measured from the base itself
+    t = np.clip((_ztop - z) / max(1e-6, _ztop - _zb), 0, 1)
     _hp = float(os.environ.get('RIDGE_HP', '0.50'))
     h = float(os.environ.get('RIDGE_AMP', '1.50')) * t ** _hp
-    _wt = float(os.environ.get('RIDGE_WT', '0.30'))
-    _wg = float(os.environ.get('RIDGE_WG', '0.07'))
-    w_k = _wt + (_wg - _wt) * t
+    # THE RIDGE'S WIDTH MUST FALL TO ZERO AT THE MERGE HEIGHT. Measured before this: lobe width 0.130 / 0.130 /
+    # 0.126 m at 0.45 / 0.20 / 0.02 m - constant in metres, because the angular width narrowed downward while the
+    # radius grew. Constant width is a curtain. A buttress is a triangle: widest at the ground, nothing at the
+    # height where it merges into the trunk. So the angular width scales with the same t as the height.
+    _wg = float(os.environ.get('RIDGE_WG', '0.26'))
+    _wp = float(os.environ.get('RIDGE_WP', '0.55'))
+    w_k = _wg * t ** _wp
     w = np.cos(th)[:, None] * Bv + np.sin(th)[:, None] * Nv
     phi = np.arctan2(w[:, 1], w[:, 0])
     amp = np.zeros_like(phi)
@@ -565,6 +570,12 @@ def surfaces(net, verbose=True):
     for V, F, b in coll:
         groups.setdefault('collar', []).append((V, F))
     MESHES = {k: B.merge(v) for k, v in groups.items()}
+    if _os.environ.get('CLIP_GROUND'):
+        # A PLANE POSITIONED BY WHATEVER IS LOWEST MOVES WHENEVER THE GEOMETRY DOES. The plane sits where the
+        # base's own bottom ring sits, and the mesh is clipped to it, so nothing pokes through.
+        _zp = float(_os.environ.get('GROUND_Z', '0'))
+        for _k, (_v, _f) in list(MESHES.items()):
+            _v = _v.copy(); _v[:, 2] = np.maximum(_v[:, 2], _zp); MESHES[_k] = (_v, _f)
     if _os.environ.get('GROUND'):
         # A GROUND PLANE AT THE BASE'S OWN LOWEST POINT, so the roots are seen to go into the ground instead of
         # hanging below a line nobody drew. The plane cuts the base; it is not decoration.

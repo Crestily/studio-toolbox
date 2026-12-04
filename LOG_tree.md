@@ -866,3 +866,30 @@ to its width in every band. The front view's fan is what a 3D crown looks like i
 BASE HOLE: the domed base cap left an open notch where the ground plane grazed the tip. Reverted to the flat
 fan, and the ground plane terminates the base: the notch is gone. The ground plane still reads as a thin arc at
 4 degrees elevation, which is a render choice and not yet fixed.
+
+## Ridge width as a function of z, and the angle function (p54)
+
+RIDGE WIDTH WAS CONSTANT IN METRES, which is a curtain: 0.130 / 0.130 / 0.126 m at 0.45 / 0.20 / 0.02 m, because
+the angular width narrowed downward while the radius grew. A buttress is a triangle: widest at the ground,
+nothing at the merge height. The angular width now scales with the same t as the height, w_k = WG * t^0.55, and
+the merge height is declared from the base itself (RIDGE_TOP_H 1.60 m), not from an absolute z. Measured:
+   z 1.60   lobe length 0.000 m  width 0.000 m   (merge: nothing)
+   z 1.20             0.458        0.137
+   z 0.90             0.663        0.229
+   z 0.45             0.749        0.279
+   z 0.20             0.827        0.328
+   z 0.02             0.900        0.376
+Width falls to zero at the merge height and grows 2.7x toward the ground; the earlier reading grew 0%.
+
+GROUND CLIP: the plane now sits where the base's bottom ring sits and the mesh is clipped to it (CLIP_GROUND),
+instead of the plane being positioned by whatever vertex happens to be lowest.
+
+ANGLE FUNCTION: declared angle 26 deg + 6 deg per order with sd 5 deg. Realised medians by order:
+  1: 37.7 (p10 28.3, p90 48.2)   2: 33.3 (24.7, 44.5)   3: 26.1 (20.0, 35.7)   4: 26.3 (22.3, 63.7)
+Decreasing with order, which is the regularity asked for - but note the realised angle is NOT the declared one:
+the declared value RISES with order and the realised value FALLS, so something else in the generator (tropism
+plus competition) dominates the realised angle. The spread does not widen with order yet.
+CROWN ENVELOPE after the change, depth/width per band: 0.66 / 0.74 / 1.07 / 0.68 / 1.05 against 0.76 / 0.76 /
+1.11 / 0.79 / 1.11 before. X extent 7.50 / 9.58 / 8.33 / 9.31 / 6.24 m against 7.75 / 9.99 / 8.81 / 9.34 /
+6.70 m: 3 to 7% smaller, with the lowest band's depth 16% smaller. Not a material change to the envelope, but
+not zero either.
