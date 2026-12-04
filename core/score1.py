@@ -21,6 +21,11 @@ offset differences do not hide shape differences; align='none' keeps raw pixels)
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import hashlib as _hl
+SCORER_VERSION = "1.1"   # bump on ANY change that can move a score; the hash below catches it even if I forget
+SCORER_HASH = _hl.sha1(open(__file__, "rb").read()).hexdigest()[:8]
+SCORER_ID = "score1 v%s #%s" % (SCORER_VERSION, SCORER_HASH)
+WEIGHTS_NOTE = "weights are my GUESSES, not calibrated to human judgement"
 WEIGHTS = dict(sil=0.28, edge=0.20, color=0.17, fine=0.20, layout=0.15)
 
 
@@ -610,7 +615,8 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     worst = sorted(parts.items(), key=lambda kv: kv[1]["score"])[:3]
     for k, v in worst:
         hints.append("weakest region: %s (%.0f)" % (k, v["score"]))
-    res = dict(overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
+    res = dict(scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
+               weights_note=WEIGHTS_NOTE, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
                detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame=info),
                parts=parts, colour_parts=cparts, hints=hints,
                _arrays=dict(R=R, O=O, MR=MR, MO=MO, gap=g, comps=comps, edges=edges))
@@ -639,7 +645,7 @@ def heat_panel(res, scale=1.0, title=""):
     heat = 0.45 * luma(O)[..., None] + 0.55 * _heat(g)
     tiles = [R, O, sil, heat]
     W = S * 4
-    txt_h = 215
+    txt_h = 255
     canvas = Image.new("RGB", (W, S + 24 + txt_h), (18, 18, 22))
     d = ImageDraw.Draw(canvas)
     f, fb = _font(13), _font(16)
@@ -663,6 +669,10 @@ def heat_panel(res, scale=1.0, title=""):
     for h in res["hints"][:6]:
         d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
         y += 18
+    wt = "  ".join("%s %.2f" % (k, v) for k, v in res["weights"].items())
+    yb = canvas.height - 40
+    d.text((8, yb), "%s   |   weights: %s   (%s)" % (res["scorer"], wt, res["weights_note"]), fill=(255, 200, 120), font=f)
+    d.text((8, yb + 18), "compare scores ONLY between panels with the same scorer id (version + hash)", fill=(255, 120, 120), font=f)
     if scale != 1.0:
         canvas = canvas.resize((int(canvas.width * scale), int(canvas.height * scale)), Image.LANCZOS)
     return canvas
@@ -670,7 +680,7 @@ def heat_panel(res, scale=1.0, title=""):
 
 def compare(ref, old, new, **kw):
     a, b = score(ref, old, **kw), score(ref, new, **kw)
-    d = dict(overall_old=a["overall"], overall_new=b["overall"], overall_delta=b["overall"] - a["overall"],
+    d = dict(scorer=a["scorer"], overall_old=a["overall"], overall_new=b["overall"], overall_delta=b["overall"] - a["overall"],
              metric_delta={k: b["metrics"][k] - a["metrics"][k] for k in a["metrics"]},
              part_delta={k: b["parts"][k]["score"] - a["parts"][k]["score"] for k in a["parts"] if k in b["parts"]})
     d["verdict"] = ("better" if d["overall_delta"] > 0.5 else "worse" if d["overall_delta"] < -0.5 else "about the same")

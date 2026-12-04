@@ -59,16 +59,18 @@ def main():
                 r = json.loads(ln)
                 if r.get("tag") == a.tag:
                     prev = r
-        row = dict(t=time.strftime("%Y-%m-%d %H:%M:%S"), tag=a.tag, overall=res["overall"], metrics=res["metrics"])
+        row = dict(t=time.strftime("%Y-%m-%d %H:%M:%S"), tag=a.tag, scorer=res["scorer"], overall=res["overall"], metrics=res["metrics"])
         open(a.history, "a").write(json.dumps(row) + "\n")
-        if prev:
+        if prev and prev.get("scorer") != res["scorer"]:
+            out["vs_history"] = dict(incomparable=True, prev_scorer=prev.get("scorer", "unversioned"), now_scorer=res["scorer"])
+        elif prev:
             out["vs_history"] = dict(prev_overall=prev["overall"], delta=res["overall"] - prev["overall"],
                                      metric_delta={k: res["metrics"][k] - prev["metrics"][k] for k in res["metrics"]})
     json.dump(out, open(os.path.join(a.out, "score.json"), "w"), indent=1)
     if a.json:
         print(json.dumps(out))
         return
-    print("OVERALL %.1f   (%.1fs)" % (res["overall"], time.time() - t0))
+    print("OVERALL %.1f   [%s]   (%.1fs)" % (res["overall"], res["scorer"], time.time() - t0))
     print("  " + "  ".join("%s %.1f" % kv for kv in res["metrics"].items()))
     for k, v in sorted(res["parts"].items(), key=lambda kv: kv[1]["score"]):
         print("  part %-14s %5.1f  iou %.2f edge %.2f fine %.2f col %.2f" % (k, v["score"], v["iou"], v["edge_ratio"], v["fine_ratio"], v["colour"]))
@@ -81,7 +83,10 @@ def main():
         print("  vs prev: %.1f -> %.1f (%+.1f) %s" % (v["overall_old"], v["overall_new"], v["overall_delta"], v["verdict"]))
     if "vs_history" in out:
         v = out["vs_history"]
-        print("  vs history[%s]: %.1f -> %.1f (%+.1f)" % (a.tag, v["prev_overall"], res["overall"], v["delta"]))
+        if v.get("incomparable"):
+            print("  vs history[%s]: INCOMPARABLE, scorer changed (%s -> %s); no delta reported" % (a.tag, v["prev_scorer"], v["now_scorer"]))
+        else:
+            print("  vs history[%s]: %.1f -> %.1f (%+.1f)  same scorer" % (a.tag, v["prev_overall"], res["overall"], v["delta"]))
     print("panel:", os.path.join(a.out, "score_panel.png"))
 
 

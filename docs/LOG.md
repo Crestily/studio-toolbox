@@ -1338,7 +1338,6 @@ four others. Gaps: ground still dark and flat (clay AO), shadow blobs near the h
 - 20,163 connected branches (828 field + 19,335 tubed), 10 generations.
 - Honest gaps: the two low limbs on the left are still bare snakes - their tips sit below the lowest leaf tier; leaves too dark/yellow-poor vs the reference (colour 0.44); bright sunlit tones nearly absent (tone2 area 0.04); silhouette still 0.62 IoU.
 
-<<<<<<< HEAD
 ## score1 (12:35 PST): scoring tool, core/score1.py + scripts/score.py (numpy + PIL only, 0.4 s per pair)
 Use it instead of judging by eye. Reference is the yardstick only; nothing is copied from it.
   python scripts/score.py PAIR.png --margin 0.05          # side-by-side, reference LEFT, ours RIGHT (--split tb for top/bottom)
@@ -1400,3 +1399,9 @@ Scored the pair with scripts/score.py: 49.0 -> 51.6 -> 52.5 -> 55.1.
 - Score: OVERALL 58.8 (+13.8 vs the previous pair). Weakest: top-left 40, bottom-left 54, top-right 57. Silhouette IoU 0.65, colour 0.47, edge ratio 0.70.
 - 22,420 connected branches (1,006 field + 21,414 tubed), 10 generations.
 - Honest gaps: one bare dangling limb tip remains at bottom-right; top-left crown thinner than the reference; trunk base partly hidden behind the low limbs; colour still 0.47.
+
+score1 versioning (12:42): every score and panel now carries "score1 v<version> #<hash of score1.py>" and the weight table
+(marked as guesses). RULE: compare scores only when the scorer id is identical. --prev re-scores both images with the
+current scorer so its delta is valid; --history refuses to print a delta across scorer ids. If you pulled main between two
+scores, the scorer may have changed: re-score the old image with the new scorer, do not subtract old numbers.
+Scorer ids: v1.0 (290a2cb, unstamped), v1.1 (palette masks, 582b52f, unstamped), v1.1 stamped from here on.
