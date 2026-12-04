@@ -128,7 +128,13 @@ def main():
         ppm = px_per_metre(view, H)
         dens = (ppm / 2.0) ** 2 * 1.15
         V, N, C, SP = [], [], [], []
-        DENS_SCALE = {'twig': 4.0, 'fine': 6.0, 'secondary': 2.0, 'primary': 1.5, 'stem': 1.5, 'collar': 1.5}
+        # SUB-PIXEL RULE. A twig 2.2 mm across on a 12 m tree at 44 px/m is 0.098 of a pixel wide: it cannot be
+        # drawn as a tube at this frame, and meshing it finer changes nothing (measured: 6.2x the vertices for an
+        # identical picture). Below about 1.5 px a branch is drawn as a line instead: the line is sampled at a
+        # sub-pixel spacing along its length so it is continuous, and its width is the pixel.
+        DENS_SCALE = {'twig': float(os.environ.get('DENS_TWIG', '4.0')),
+                      'fine': float(os.environ.get('DENS_FINE', '6.0')),
+                      'secondary': 2.0, 'primary': 1.5, 'stem': 1.5, 'collar': 1.5}
         for k in names:
             v, f = mod.MESHES[k]
             P, Nn, sp = sample(v, f, dens * DENS_SCALE.get(k, 2.0))

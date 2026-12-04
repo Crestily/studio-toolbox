@@ -500,3 +500,53 @@ The fraction does not move the peak. Competition radius does:
 So the outer-shell concentration is the competition radius, not the lateral placement, and the peak saturates at
 4.25 m however large the radius gets. In the scene at radius 2.0 m the curve peaks at 4.0-4.5 m of a crown that
 reaches 6 m: the peak sits at about 75 percent of the crown radius where a real crown peaks at 55 to 70.
+
+## Two diagnoses: the out-bias direction, and the length budget by order
+
+THE OUT-BIAS IS RADIAL, NOT A WORLD VECTOR. The bias target printed at four tips on four azimuths:
+
+| tip azimuth | bias target direction |
+|---|---|
+| 0 deg | (0.573, 0.000, 0.819) |
+| 90 deg | (0.000, 0.573, 0.819) |
+| 180 deg | (-0.573, 0.000, 0.819) |
+| 270 deg | (-0.000, -0.573, 0.819) |
+
+Four different vectors, each pointing away from the trunk at that tip's own azimuth, so a fixed world lean is
+ruled out. The remaining one-sidedness is therefore not in the bias target.
+
+THE LENGTH BUDGET BY ORDER IS INVERTED. Total branch length by order as a fraction of the whole, one seed:
+
+| order | share of length | nodes |
+|---|---|---|
+| 0 | 0.011 | 121 |
+| 1 | 0.065 | 691 |
+| 2 | 0.202 | 2,137 |
+| 3 | 0.342 | 3,654 |
+| 4 | 0.285 | 3,091 |
+| 5 | 0.089 | 1,004 |
+| 6 | 0.005 | 69 |
+
+Order 3 holds 1.70 times order 2, so the budget rises with order before it falls. A real tree has each order
+holding half to two thirds of the one below, with the trunk carrying a large share. This is why the radial peak
+sits at 70 to 85 percent of the crown radius whatever the competition radius is: the length is being spent at
+the rim by construction.
+
+FIRST FIX, INTERNODE LENGTH SCALES WITH ORDER (internode_decay): a trunk makes long internodes, a twig short
+ones, so the lower orders claim length before the higher ones exist.
+
+| internode_decay | order shares (0..5) | peak radius |
+|---|---|---|
+| 1.00 | 0.032 0.164 0.390 0.341 0.070 0.002 | 5.25 m |
+| 0.80 | 0.043 0.183 0.378 0.317 0.074 0.005 | 4.75 m |
+| 0.70 | 0.053 0.198 0.360 0.298 0.083 0.008 | 4.25 m |
+
+It moves the peak inward but the order shares still peak at order 2, so it is a partial fix and the decay of
+lateral vigour with order is the other half.
+
+## The sub-pixel rule in practice (p35)
+
+Raising the sample density on the twig and fine groups (twig 4x to 12x, fine 6x to 18x, 299,868 points against
+203,390) turns the dots into continuous threads, which is the picture the sub-pixel rule is asking for. The
+renderer does not yet have a dedicated line rasteriser: what makes the twigs read as lines is that the samples
+now sit closer together than a pixel along the branch.
