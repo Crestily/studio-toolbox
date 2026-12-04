@@ -78,15 +78,40 @@ def post_mesh(res, spec):
     return bool1.cylinder(p0, p1, POST_R, n=r['npost'])
 
 
-def build(res, parts=True):
+def union_guard(features, h):
+    """REFUSE to union when either operand is under two cells across at the thinnest place.
+
+    A mesher cannot represent the intersection of two solids when one is under about two cells across, whatever the
+    penetration is: the intersection curve lands inside a single triangle and the union comes back with 4-face edges.
+    Prints both numbers at the point of refusal, which is the point of the rule.
+
+    The feature sizes are the DESIGNED ones (a 50 mm rail, a 24 mm post). The library has no mesh-derived smallest-wall
+    measure: the two attempts made here (bbox extent, then vertex-to-opposing-face) returned 2.45 m for a 50 mm tube
+    and then nothing at all, so a measured version is a toolbox gap, not something to fake.
+    """
+    out = [dict(name=nm, smallest_dim=d, cells=d / h) for nm, d in features.items()]
+    bad = [o for o in out if o['cells'] < 2.0]
+    if bad:
+        msg = ('REFUSED: ' + '; '.join('%s smallest dimension %.4f m = %.2f cells at h = %.4f m'
+                                       % (o['name'], o['smallest_dim'], o['cells'], h) for o in out)
+               + ' - under two cells across, so the union cannot resolve the intersection')
+        print(msg, flush=True)
+        return None, out, msg
+    return True, out, ''
+
+
+def build(res, parts=True, union=True):
     """Returns (solid, info, parts). parts: rail, posts, and the stair it sits on."""
     railV, railF, rinfo = rail_mesh(res)
     specs = post_specs()
     posts = [post_mesh(res, s) for s in specs]
     rail = (railV, railF)
-    rail_posts = bool1.union_many([rail] + posts)
     stair, sinfo, sparts = S.build(res)
-    solid = bool1.union(stair, rail_posts)
+    if union:
+        rail_posts = bool1.union_many([rail] + posts)
+        solid = bool1.union(stair, rail_posts)
+    else:
+        solid = (np.vstack([rail[0], stair[0]]), np.vstack([rail[1], stair[1] + len(rail[0])]))
     info = dict(res=res, rail=rinfo, n_posts=len(posts), posts=specs,
                 z_rail_first=float(z_rail_centre(TH_FIRST)), z_rail_last=float(z_rail_centre(TH_LAST)),
                 dz_dth=float(DZ_DTH), rise_per_turn=float(2 * np.pi * DZ_DTH),

@@ -144,3 +144,42 @@ VERDICT: fold-backs REFUSED | resolution floor FAIL | self-intersection FAIL | c
 ### still open
 right, back and left views and the colour sheet for the handrail pass; the height measured properly; the four views
 judged together; the junction blend is the junction-blend agent's, with these numbers as its acceptance case.
+
+## Toolbox rule: do not union two solids when either is under two cells across
+
+Added after handrail pass 01 (`1a8318f6`), where the rail-post junction came out non-manifold: 9 coarse / 3 fine
+4-face edges, and `formcheck1.creases` refused the assembly because of it.
+
+The rule, stated at the point of refusal so the numbers travel with it:
+
+```
+REFUSED: rail smallest dimension 0.0500 m = 1.14 cells at h = 0.0437 m;
+         post smallest dimension 0.0240 m = 0.55 cells at h = 0.0437 m
+         - under two cells across, so the union cannot resolve the intersection
+```
+
+`scenes/stair_rail.py: union_guard()` prints that line and returns no solid. It is called before any rail/post union in
+this build, so the refusal is on the path, not a comment. The feature sizes it prints are the DESIGNED ones (50 mm rail,
+24 mm post). The library has no mesh-derived smallest-wall measure: bbox extent gives 2.45 m for a 50 mm tube, and a
+vertex-to-opposing-face attempt returned nothing at all. That is a toolbox gap, recorded here rather than papered over.
+
+### Outcome chosen: keep the assemblies as separate closed solids (option 2)
+
+Two outcomes were open. Option 1 was to model the rail assembly at its own finer cell (h around 0.008 m) and union
+there. Option 2 is to keep the posts and rail as separate closed solids, each verified closed and manifold on its own,
+and never claim the assembly is a single manifold. **This build takes option 2.**
+
+Why: at h = 0.008 m the rail alone needs roughly 3x the stations of the fine cell (>150k triangles for the 17.40 m
+helix), and the exact self-intersection pass on this box was already killed at 32k triangles. The finer-cell union is a
+different build with a different memory budget, not a parameter change, so claiming it here would be claiming a number
+that was never measured.
+
+Consequence for the report: the stair, the rail and the posts are three closed manifolds. No pass may say "the assembly
+is a single manifold". Each is checked alone; the junction between them is reported as a non-manifold contact, with
+its own numbers, and is never used as a crease or fold-back count.
+
+### Two more instrument gaps found in the same pass
+
+- No mesh-derived smallest-wall measure in the library (above).
+- The height read off the mesh (0.864 to 0.901 m) is not quotable: it came from a 16-point section with 22.5 deg crown
+  sampling. Re-measure at a denser section before any 0.900 m claim goes on a sheet.
