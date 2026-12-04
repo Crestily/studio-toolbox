@@ -1498,3 +1498,15 @@ band numbers and these must not be compared.
 
 OVERFIT CAVEAT, still true: the tool has been checked against two reference photos (tree, bike) plus one building
 sheet. n=2 is not a calibration. Treat every weight and every score scale as a guess.
+
+### v1.5 addendum: scorer id, and the band-numbering reconciliation
+- The id in the entry above (#a2c1df82) was produced while one helper, _crop_frac, was still unclassified, so the
+  hash fell back to hashing the whole file and a panel-text edit moved it. _crop_frac is now classified as scoring
+  code and the id is stable against drawing changes: score1 v1.5 #9e225fa4, hash scope "scoring code only". No
+  number changed between the two ids. Use #9e225fa4 from here.
+- Band numbering: this tool counts band 1 at the TOP of the silhouette and says so on the panel. The reference
+  building photo measures 0.06 0.17 0.20 0.21 at its top four bands and 0.57 0.62 0.62 0.73 at its bottom four, so
+  "bands 18 and 19" means 0.62/0.62 counted from the top and 0.20/0.17 counted from the bottom. The buildings agent
+  reports 0.25/0.25 for the reference, which matches the TOP of the building, not its base: he is numbering from the
+  ground up. Both of us are measuring the same shape; the label disagrees. Until that is settled, quote the numbers
+  with the direction ("0.20 at the top" / "0.62 at the base") and not the bare band index.

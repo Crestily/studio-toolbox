@@ -1032,7 +1032,7 @@ def heat_panel(res, scale=1.0, title=""):
         y += 18
     bp = res.get("bands")
     if bp:
-        d.text((8, y), "BAND PROFILE (diagnostic, NOT in the overall): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s" % (
+        d.text((8, y), "BAND PROFILE (diagnostic, NOT in the overall; band 1 = TOP): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s" % (
             bp["mean_err"], 100 * bp["rel_err"], bp["worst_band"], bp["n"], bp["worst_ours"], bp["worst_ref"], bp["direction"]), fill=(170, 230, 255), font=f)
         y += 18
     for h in res["hints"][:6]:
@@ -1166,7 +1166,7 @@ _CORE_FUNCS = (
     "seeded_mask", "foreground_palette", "_bbox", "to_frame", "bg_near", "_label_sizes", "void_stats",
     "enclosed_holes", "m_voids", "_chamfer", "m_sil", "_edge_maps", "_grid_mean", "_corr", "_ratio",
     "m_edge", "_rgb2lab", "m_color", "_bands", "m_fine", "m_layout", "part_boxes_grid", "_kmeans",
-    "part_scores", "gap_map", "score", "compare", "_view_stats", "score_views", "band_profile",
+    "part_scores", "gap_map", "score", "compare", "_view_stats", "score_views", "band_profile", "_crop_frac",
 )
 # Functions that only draw. Editing these must NOT change the scorer id.
 _DRAW_FUNCS = ("_heat", "_font", "heat_panel", "views_sheet", "jsonable")

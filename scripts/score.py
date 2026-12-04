@@ -104,7 +104,7 @@ def main():
         print("  tone %-14s %5.1f  iou %.2f area %.2f fine %.2f" % (k, v["score"], v["iou"], v["area_ratio"], v["fine_ratio"]))
     if res.get("bands"):
         b = res["bands"]
-        print("  BAND PROFILE (diagnostic, not in the overall): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s"
+        print("  BAND PROFILE (diagnostic, not in the overall; band 1 = TOP of the silhouette): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s"
               % (b["mean_err"], 100 * b["rel_err"], b["worst_band"], b["n"], b["worst_ours"], b["worst_ref"], b["direction"]))
         print("  per-band error:", " ".join("%.2f" % e for e in b["err"]))
     for w_ in res["warnings"][:3]:
