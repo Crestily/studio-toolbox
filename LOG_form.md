@@ -496,3 +496,22 @@ TWO INSTRUMENT DEFECTS THIS BUILD FOUND, both in formcheck1 and both the same fa
 - Still open on this item: the 6.538 mm wall is 35% under the 10.00 mm declared, because the wall is built in the envelope field's
   own units and |grad| is not 1 at a cove. Bounded-band redistance is the fix. Until then the offset scene is honest about the
   achieved wall and does not claim the declared one.
+
+## 16:4x - component_roles(M) is the pinned entry point; two duplicate tests now have two names
+- component_roles now accepts EITHER a Mesh (component_roles(M), the entry point the boolean builder's validate() calls and
+  pins) or the internal (V, F, lab, comp_closed). The signature stays put; if it has to move, it moves deliberately and this log
+  says so. Returns depth, role ('solid'/'cavity') and sign, per component.
+- SELF-INTERSECTION now reports TWO measurements under two names, on separate lines:
+    n_exact_duplicate_triples / n_exact_duplicate_faces  - the same three vertex INDICES (structural, index hash)
+    n_coincident_distinct_vertex_faces                   - same place within tolerance, DISTINCT vertices (geometric)
+  The boolean agent had both under "duplicate faces" and they looked like two checks disagreeing when they were answering
+  different questions. Controls: a closed box plus one face repeated with the same indices reads 1 exact triple (2 faces) and 0
+  coincident-distinct; the freeform reads 0 and 0.
+  AND A FINDING FROM THE CONTROL ITSELF: the "coincident with distinct vertices" case, built as three new vertices 1e-9 from the
+  old ones, comes back as an EXACT TRIPLE - because Mesh construction welds coincident vertices first, so by the time any check
+  runs, distinct-but-coincident vertices have already become one index. That is a real reason a cold check and an in-process
+  check can disagree without either being wrong, and it belongs in the same note.
+- precond1.declared_vs_measured(name, declared, achieved, tol, h) added: a declared dimension is a claim about the build and a
+  claim is only true if something measured it. Refuses when they differ by more than the tolerance, printing both in mm and in
+  cells. First worked example, the hollow wall: DECLARED 10.000 mm (2.50 cells) but MEASURED 6.532 mm (1.63 cells), a difference
+  of -3.468 mm (0.87 cells) against a 1.000 mm tolerance -> REFUSED, and the refusal is now the first line on the offset sheet.

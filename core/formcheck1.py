@@ -115,7 +115,7 @@ def _inside_component(V, F, p, seed=7):
     return bool(hit.sum() % 2)
 
 
-def component_roles(V, F, lab, comp_closed):
+def component_roles(M, F=None, lab=None, comp_closed=None):
     """WHAT EACH COMPONENT IS: one fact, determined once, used by every consumer.
 
     Nesting depth: a component inside an EVEN number of other closed components is solid material; inside an ODD number it is a
@@ -128,6 +128,11 @@ def component_roles(V, F, lab, comp_closed):
     sheet_separation could not see the two sheets of a wall because both were wound outward and so faced the same way, reading
     PASS on a 9.7 mm wall at a 4.0 mm cell. Fix the fact, not the symptoms.
     """
+    if F is None:
+        # THE STABLE ENTRY POINT, used outside this module (the boolean builder's validate() calls component_roles(M) and pins
+        # it). Do not change this signature: if it has to move, say so in LOG_form.md so the pin moves deliberately.
+        M_, F, lab, comp_closed = M, M.F, M.face_comp, M.comp_closed
+        V = M_.V
     n = len(comp_closed)
     reps = np.zeros((n, 3))
     for c in range(n):
@@ -880,6 +885,16 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
                     dup_faces.extend([idx[a_], idx[b_]])
     dup_faces = sorted(set(dup_faces))
     n_dup_faces = len(dup_faces)
+    # TWO DIFFERENT MEASUREMENTS THAT USED TO SHARE ONE NAME. "Duplicate faces" meant either (a) an exact duplicate vertex triple -
+    # the same three INDICES, a structural fault a cold check finds - or (b) two triangles in the same place with DISTINCT
+    # vertices, a geometry fault a tolerance check finds. The boolean agent had both reported under one name and they looked like
+    # a disagreement between two checks when they were answering different questions. They are named and printed separately now.
+    sk = np.sort(F, axis=1)
+    _, inv2, cnt2 = np.unique(sk, axis=0, return_inverse=True, return_counts=True)
+    exact_mask = cnt2[inv2] > 1
+    n_exact_triple_groups = int((cnt2 > 1).sum())
+    n_exact_faces = int(cnt2[cnt2 > 1].sum())
+    n_coincident_distinct = len([f for f in dup_faces if not exact_mask[f]])
     dup_at = C[dup_faces[0]].tolist() if dup_faces else None
     # crossings
     N = face_normals(V, F)
@@ -948,6 +963,8 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
         H = H[keep]
     out = dict(verdict='FAIL' if (len(H) or n_dup_faces) else 'PASS', tol=tol, tol_factor=tol_factor,
                median_edge=M.edge_median, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup_faces,
+               n_exact_duplicate_triples=n_exact_triple_groups, n_exact_duplicate_faces=n_exact_faces,
+               n_coincident_distinct_vertex_faces=n_coincident_distinct,
                crossing_at=(C[H[0, 0]].tolist() if len(H) else None), duplicate_at=dup_at,
                exact=bool(exact), n_plane_straddle_pairs=int(plane_only_total),
                n_straddle_pairs_before_pierce=n_straddle,
@@ -1394,6 +1411,11 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                   'The object is not a surface: a boolean on it is undefined, a volume is wrong. First at %s.'
                   % (si['n_crossing_pairs'], si['n_duplicate_faces'], 1000 * si['tol'],
                      np.round(si['crossing_at'] or si['duplicate_at'] or [0, 0, 0], 3).tolist()))
+        fl.append('  of which: %d EXACT DUPLICATE VERTEX TRIPLES (%d faces sharing the same three indices - structural, found by the '
+                  'index hash) and %d COINCIDENT FACES WITH DISTINCT VERTICES (geometric, found by the tolerance test). Two '
+                  'different measurements: a cold check and an in-process check that answer different questions look like a '
+                  'disagreement when they share a name.' % (
+                      si['n_exact_duplicate_triples'], si['n_exact_duplicate_faces'], si['n_coincident_distinct_vertex_faces']))
     rep['verdict'] = dict(fold_backs=cr.get('verdict', 'REFUSED') if not cr.get('refused') else 'REFUSED',
                           creases='scored' if not cr.get('refused') else 'REFUSED',
                           resolution_floor=rep['sheets']['verdict'],

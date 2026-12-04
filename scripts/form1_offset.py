@@ -61,6 +61,14 @@ d, _ = cKDTree(outer).query(cv)
 print('wall achieved: requested %.2f mm = %.2f cells; measured from %d cavity vertices to the outer surface: min %.2f mm, '
       'median %.2f mm, p95 %.2f mm' % (1000 * WALL, WALL / H, len(cv), 1000 * d.min(), 1000 * np.median(d), 1000 * np.percentile(d, 95)))
 
+# the declared dimension is a claim, and this is where it is checked against the measurement
+try:
+    P1.declared_vs_measured('wall thickness', WALL, float(d.min()), tol_m=0.001, h_m=H)
+    DECLARED = 'PASS: declared %.2f mm, measured min %.2f mm' % (1000 * WALL, 1000 * d.min())
+except P1.PreconditionError as e:
+    DECLARED = 'REFUSED: ' + str(e)
+print(DECLARED)
+
 footer = ('hollow wall: requested %.2f mm = %.2f cells; core %.1f mm (minimum %.1f mm); measured thickness from the cavity '
           'surface min %.2f mm = %s, median %.2f mm' % (
               1000 * WALL, WALL / H, 1000 * core, 1000 * CORE_MIN, 1000 * d.min(), K.counts_in_units(d.min(), H, K.Mesh(V, Fc).edge_median), 1000 * np.median(d)))
@@ -75,6 +83,7 @@ if rep.get('walls'):
                 w['n'], w['vertices'], 100 * w['facing']))
 print('topology', rep['topology']['components'], 'components, nesting depth', rep['topology']['nesting_depth'],
       'roles', rep['topology']['roles'], 'material volume %.5f m3' % rep['topology']['volume'])
+rep['flags'].insert(0, 'DECLARED VS MEASURED ' + DECLARED)
 print('VERDICT', rep['verdict'])
 print('mesh', rep['mesh'])
 print('flags', rep['flags'][:3])

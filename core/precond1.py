@@ -160,3 +160,29 @@ def coincident(name_a, name_b, gap_m, cell_m):
             'produce non-manifold and flipped edges in the boolean. Separate the solids by >= %g m or fuse '
             'them as one declared solid.' % (name_a, name_b, abs(g) / cell_m, g, cell_m, cell_m))
     return g
+
+
+def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=None):
+    """A DECLARED DIMENSION IS A CLAIM ABOUT THE BUILD, and a claim is only true if something measured it.
+
+    Every scene has at most a handful of declared dimensions that matter, and each one belongs in a measured-vs-declared line.
+    Without this check a scene can declare a 10 mm wall, build 6.5 mm, and pass every other test, because every other test is
+    asking a different question (is it closed, is it manifold, does it fold) and none of them is asking whether the wall is the
+    wall that was asked for. Measured case: the hollow envelope's wall came out 6.538 mm against 10.000 mm declared, a 35%
+    shortfall at a cove where the field's |grad| is not 1, and nothing in the validator noticed.
+
+    Refuses when |achieved - declared| > tol_m, printing both in mm and in cells (cell = h when h is given).
+    Returns the signed difference (achieved - declared) in metres when it passes.
+    """
+    diff = float(achieved_m) - float(declared_m)
+    c = float(cell_m if cell_m is not None else (h_m if h_m is not None else 0.0))
+    cells = (lambda v: ('%.2f cells' % (v / c)) if c > 0 else 'cells: h not given')
+    if abs(diff) > float(tol_m):
+        raise PreconditionError(
+            '%s: DECLARED %.3f mm (%s) but MEASURED %.3f mm (%s), a difference of %+.3f mm (%s) against a tolerance of '
+            '%.3f mm. The declared dimension is a claim about the build and this build does not support it: either the '
+            'construction is wrong or the field is not a distance where the dimension was declared (|grad| != 1 gives a '
+            'short wall at a cove: measured 6.53 mm for a declared 10.00 mm). Measure, do not declare.'
+            % (name, 1000 * declared_m, cells(declared_m), 1000 * achieved_m, cells(achieved_m), 1000 * diff, cells(abs(diff)),
+               1000 * tol_m))
+    return diff
