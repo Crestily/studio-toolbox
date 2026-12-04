@@ -745,6 +745,33 @@ class Network:
                            float(np.mean(area)) if area else float('nan'), len(area))
         return rows
 
+    def apply_profile(self, kinds=('stem',), end_ratio=0.45, power=0.7):
+        """A declared radius profile along a branch: the radius at its end as a fraction of its start, and the
+        curve between. The pipe distribution decides the ratios between levels; this decides the shape along a
+        level, which the pipe cannot - a chain with one child per node is a cylinder, and a trunk whose crown
+        hangs on laterals collapses above them. Applied after the pipe, then the graph is re-clamped so a child
+        never starts thicker than its parent."""
+        for b, br in enumerate(self.branches):
+            if self.kind[b] not in kinds:
+                continue
+            path = br['path']
+            if len(path) < 2:
+                continue
+            seg = np.linalg.norm(np.diff(self.P[path], axis=0), axis=1)
+            s = np.concatenate([[0.0], np.cumsum(seg)])
+            if s[-1] <= 1e-9:
+                continue
+            t = s / s[-1]
+            r0 = float(self.r[path[0]])
+            self.r[path] = r0 * (1.0 - (1.0 - float(end_ratio)) * t ** float(power))
+        n_clamped = 0
+        for i in self._topo_nodes():
+            q = self.parent[i]
+            if q >= 0 and self.r[i] > self.r[q]:
+                self.r[i] = self.r[q]
+                n_clamped += 1
+        return n_clamped
+
     # ---- 6 attachment sites for a later layer
     def sites(self, kind='fine', per=1, along=0.85):
         """Where a later layer attaches: the terminals of the finest kind of branch (a leaf, a capillary

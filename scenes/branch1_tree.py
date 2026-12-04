@@ -33,6 +33,8 @@ _STATE = {}
 
 Z_TRUNK_TOP = 5.40            # where the trunk stops being a stem and the crown takes over
 TRUNK_W = 0.145 * H           # widest trunk mass, as a fraction of silhouette height (reference: 0.14)
+STEM_END_RATIO = 0.45        # radius at the top of the stem as a fraction of its base: the trunk's own taper law
+STEM_PROFILE_POWER = 0.70    # the curve of that taper; below 1 keeps the lower trunk thick and thins it late
 MAX_TURN = 10.0               # degrees of heading change per METRE, in the integrator both hierarchies share
 AXIAL_TAPER = 0.55            # radius lost along a branch's own length, independent of its laterals
 R_STEM = 0.355                # stem radius well above the flare; the flare table multiplies it
@@ -149,7 +151,7 @@ def build(verbose=True):
                                    seed=11 + n % 7, weight=w)
 
     pA = volume(160, 6, 1.4, shell=0.05)
-    runA = stage(pA, seedsA, 0.52, 2.30, 0.95, 34, 0.45, 0.30)
+    runA = stage(pA, seedsA, 0.52, 2.30, 0.95, 34, 0.45, 0.12)
 
     # ---- the crown: one volume, not a disc. Each limb carries its own patch of light, so the crown volume is the
     # union of one lumpy sphere per limb. The spheres overlap, so the masses meet without a gap; the limb centres
@@ -189,17 +191,17 @@ def build(verbose=True):
     crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 30000, seed=31, weight=cw)
     crown_field = np.asarray(crown_pts, float).reshape(-1, 3)
     sB, hB = laterals(runA, 2, spread=0.9)
-    runB = trim(stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.45), cvol)
+    runB = trim(stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.16), cvol)
     runs.append(dict(run=runB, hosts=hB, src=0))
     sC, hC = laterals(runB, 2, spread=0.95)
-    runC = trim(stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.52, 0.40), cvol)
+    runC = trim(stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.52, 0.12), cvol)
     runs.append(dict(run=runC, hosts=hC, src=1))
     rng = np.random.default_rng(501)
     sD, hD = laterals(runC, 3, spread=1.05)
     pick = rng.random(len(sD)) < 0.62
     sD = [sD[j] for j in range(len(sD)) if pick[j]]
     hD = [hD[j] for j in range(len(hD)) if pick[j]]
-    runD = trim(stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.80, 0.35), cvol, -0.14)
+    runD = trim(stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.80, 0.08), cvol, -0.14)
     runs.append(dict(run=runD, hosts=hD, src=2))
     _STATE['crown_field'] = crown_field
     if verbose:
@@ -277,6 +279,8 @@ def build(verbose=True):
         net.r[br['path']] *= 0.105 / max(net.r[i0], 1e-6)
         net.r[br['path']] = np.maximum(net.r[br['path']], 0.006)
     net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine'))
+    if STEM_END_RATIO < 0.999:
+        net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER)
 
     # ---------------------------------------------------------------- 4 mechanics
     if verbose: print('  kinds done', flush=True)

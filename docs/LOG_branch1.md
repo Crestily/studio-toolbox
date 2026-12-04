@@ -274,3 +274,18 @@ points: the ring's shape is the fault. A filled volume, denser at the top and th
 - CROWN VOLUME: attractors are consumed, so the 98 deg attraction reading is the ring's shape. Replace with a
   filled volume, denser at the top, thinner at the edges, so an interior node's nearest unreached points are above
   and outward.
+
+## TASK B: trunk taper law (before -> after, same measurement)
+apply_profile(kinds=('stem',), end_ratio=0.45, power=0.70) in the engine; the stem's own radius profile is now a
+declared law term, applied after the pipe, then the graph re-clamped so no child starts thicker than its parent.
+Radius at fractions of total height (13.30 m), before -> after:
+  z  5%   0.713 -> 0.684 m   (flare preserved)
+  z 10%   0.665 -> 0.645 m
+  z 25%   0.400 -> 0.509 m   (+27%)
+  z 50%   0.125 -> 0.121 m   (unchanged, and this is the finding)
+Stem top: radius 0.343 m = 0.45 of base at z 5.54 m, which is 48% of total height. So the stem ends BELOW half
+height, and the 50% measurement lands on a primary (0.121 m, 0.177 of base), not on the trunk. Task B's target
+"0.50 at half height" cannot be met by a taper law until the trunk continues into the crown; what the law can do,
+and now does, is hold 0.45 of base at the stem's own top.
+Confound to state: MAX_TURN = 10 deg/m from the direction experiment is still active in this build, which starved
+the crown (9,791 nodes against 38,185). Revert before Task A so the baseline count is comparable.
