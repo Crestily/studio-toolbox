@@ -434,3 +434,28 @@ versions, no version string. Check which copy printed a number before writing a 
 - The envelope sheet now carries its margin in both conventions: 'margin 10.057 mm = 1.68 cells = 1.68 median edges against a
   requested 10.00 mm (1.01x)'. 1.68 median edges is the number that decides whether it survives the next cell change; it is
   above the 1.5 threshold, so the envelope's margin verdict holds one cell finer and no further.
+
+## 16:1x - offset/thickening, first build: the wall is there and MEASURED short, and the validator cannot see it
+scripts/form1_offset.py, built on the envelope (E.fit through form2_envelope.build(), so the rail and keys are not re-authored).
+Preconditions, all before the field exists:
+    wall_budget: t = 98.8 mm, wall = 10.0 mm from each face -> core 78.8 mm (minimum 8.0 mm); the most a two-sided wall can
+                 carry here is 45.4 mm, so 10 mm is comfortably inside the budget
+    feature_cells('wall thickness', 10.0 mm, cell 4.0 mm, h 4.0 mm, min 2.0) -> 2.50 cells, passes
+    cell_coincidence(10.0 mm, 4.0 mm) -> 2.5 cells, not an exact multiple, no warning
+Measured after the build, from 77,944 cavity vertices to the outer surface:
+    requested 10.00 mm = 2.50 cells; achieved min 6.53 mm, median 9.72 mm, p95 10.03 mm
+  The wall is 35% short at its tightest point: the field's |grad| is not 1 at a cove, so the declared wall is in the field's
+  units and the field is not a distance there. That is what offset1.redistance() exists for; the redistance call was killed for
+  memory (the envelope's box is 1.08 x 0.35 x 0.49 m and h_surface = H/2 = 2 mm is 23 million cells). The wall is therefore
+  built in field units and MEASURED, which is the honest order; the fix is a bounded-band redistance, not a bigger machine.
+TWO INSTRUMENT DEFECTS THIS BUILD FOUND, both in formcheck1 and both the same family as everything else tonight:
+  1. VOLUME OF A HOLLOW IS WRONG BY 14x. Mesh.volume sums the components: outer 0.06322 m3 + cavity 0.05479 m3 = 0.11801 m3,
+     while the material is 0.06322 - 0.05479 = 0.00843 m3 (a 9.5 mm wall over 0.89 m2 of outer surface, which agrees with the
+     measured 9.72 mm median). Both components carry POSITIVE volume, i.e. the cavity shell is wound outward, so nothing in the
+     validator knows it is a cavity. A volume is exactly what a downstream boolean or a mass estimate would trust.
+  2. THE SHEET TEST MISSES THE WALL. sheet_separation reports "no opposite-facing pair inside 3 cells" on a 9.7 mm wall at a
+     4.0 mm cell (2.4 cells), because it requires the two sheets to be OPPOSED and the cavity's outward winding makes them face
+     the same way. So the resolution floor read PASS on the one feature this scene exists to check. A validator that passes the
+     thing it was built to catch is worse than no validator.
+  Both are fixable in formcheck1 and neither is a fault of the geometry: nesting-aware volume (a shell inside a shell subtracts)
+  and orientation-aware sheet separation (use each component's own outward direction, not the raw face normal). Next run.

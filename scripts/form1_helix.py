@@ -44,7 +44,7 @@ if PITCH <= axial:
 # THE CELL PRECONDITION, from the one place in the repo that decides what a cell can resolve (core/precond1.py). One rule,
 # one implementation: a local refusal here would disagree with the next one written.
 thin = 2.0 * min(min(k.w for k in m.keys), min(k.h for k in m.keys))
-P1.feature_cells('thinnest section', thin, 2.5 * H, min_cells=2.5)
+P1.feature_cells('thinnest section', thin, H, H, min_cells=2.5)
 if Rmin / reach < MARGIN:
     raise SystemExit('REFUSED: the helix turns tighter than %g x the outline reach; widen it or thin the section' % MARGIN)
 

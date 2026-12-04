@@ -1,0 +1,72 @@
+"""Offset / thickening: a hollow wall inside the envelope, with the budget checked BEFORE the field is built.
+
+The three things that decide whether a wall exists at all, in the order they bite:
+  1. wall_budget   - a wall of `wall` from each face leaves a core of t - 2*wall between the two cavity sheets; under the
+                     minimum core the two sheets meet and the extractor has nothing to resolve.
+  2. feature_cells - the wall itself must be at least two cells across, or the wall is a slab.
+  3. wall_on_grid  - a wall that is an exact multiple of the cell puts the isosurface on grid nodes.
+Then the wall is MEASURED against the wall that was requested: the cavity's surface is meshed separately and every cavity
+vertex's distance to the outer surface is the achieved thickness. Requested, achieved and the core are the three numbers.
+
+Usage: python3 scripts/form1_offset.py [h] [wall]
+"""
+import os, sys
+import numpy as np
+from scipy.spatial import cKDTree
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT + '/core', ROOT + '/scripts']
+import form1 as F, formcheck1 as K, offset1 as O, precond1 as P1
+from core12 import mesh_extract
+import form2_envelope as ENV
+
+OUT = ROOT + '/renders/form1'
+H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.004
+WALL = float(sys.argv[2]) if len(sys.argv) > 2 else 0.010
+CORE_MIN = 0.008
+
+m, repE, Vf, clear = ENV.build()
+f = m.field()
+t_thin = 2.0 * min(min(k.w for k in m.keys), min(k.h for k in m.keys))
+print('envelope: %d keys, thinnest section %.1f mm, achieved margin %.2f mm = %s' % (
+    repE['n_keys'], 1000 * t_thin, 1000 * clear, K.counts_in_units(clear, H, H)))
+
+# --- the budget, before anything is built -------------------------------------------------------------------------------
+core = O.wall_budget(t_thin, WALL, core=CORE_MIN)
+print('wall budget: t = %.1f mm, wall = %.1f mm from each face -> core %.1f mm (minimum %.1f mm), the most a two-sided wall '
+      'can carry here is %.1f mm' % (1000 * t_thin, 1000 * WALL, 1000 * core, 1000 * CORE_MIN, 1000 * (t_thin - CORE_MIN) / 2))
+P1.feature_cells('wall thickness', WALL, H, H, min_cells=2.0)
+O.cell_coincidence(WALL, H, what='wall')
+
+# --- build --------------------------------------------------------------------------------------------------------------
+def hollow(Q):
+    q = np.asarray(Q, float)
+    fo = np.asarray(f(q), float)
+    return np.maximum(fo, -(fo + WALL))
+
+# NOTE: redistance() over the envelope's whole bounding box at h_surface = H/2 was killed for memory (the box is
+# 1.08 x 0.35 x 0.49 m and 0.002 m cells are 23 million of them). The wall is therefore built from the field's own units and
+# MEASURED afterwards; if the field's |grad| is not 1 at a cove, the measured wall will be short there and say so, which is
+# the honest form of the same statement redistance would have made by construction.
+r = mesh_extract(hollow, f.bmin, f.bmax, h=H)
+V, Fc = np.asarray(r[0], float), np.asarray(r[1], int)
+np.savez(OUT + '/offset.npz', V=V, F=Fc)
+
+# --- the achieved wall, measured: every cavity vertex against the outer surface ------------------------------------------
+mV, mF = m.mesh(h=H, k=0.01)
+outer = O.surface_samples(mV, mF)
+cav = mesh_extract(lambda Q: np.asarray(f(np.asarray(Q, float)), float) + WALL, f.bmin, f.bmax, h=H)
+cv = np.asarray(cav[0], float)
+d, _ = cKDTree(outer).query(cv)
+print('wall achieved: requested %.2f mm = %.2f cells; measured from %d cavity vertices to the outer surface: min %.2f mm, '
+      'median %.2f mm, p95 %.2f mm' % (1000 * WALL, WALL / H, len(cv), 1000 * d.min(), 1000 * np.median(d), 1000 * np.percentile(d, 95)))
+
+footer = ('hollow wall: requested %.2f mm = %.2f cells; core %.1f mm (minimum %.1f mm); measured thickness from the cavity '
+          'surface min %.2f mm = %s, median %.2f mm' % (
+              1000 * WALL, WALL / H, 1000 * core, 1000 * CORE_MIN, 1000 * d.min(), K.counts_in_units(d.min(), H, K.Mesh(V, Fc).edge_median), 1000 * np.median(d)))
+rep, M = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
+                   out_prefix=OUT + '/offset', title='hollow envelope: a %.1f mm wall inside the envelope' % (1000 * WALL),
+                   footer=footer, h=H)
+print('VERDICT', rep['verdict'])
+print('mesh', rep['mesh'])
+print('flags', rep['flags'][:3])

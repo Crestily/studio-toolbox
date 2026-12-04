@@ -1123,11 +1123,21 @@ def units_line(h, median_edge):
 
 
 def counts_in_units(sep, h, median_edge):
-    """A distance expressed in both conventions, named: 'x mm = a cells = b median edges'."""
+    """A distance in both conventions, in the order the verdict uses them: cells first (the unit the experiment varies),
+    median edges second as the diagnostic that explains why the two counts differ. 'x mm = a cells (b median edges)'."""
     me = sep / max(median_edge, 1e-30)
     if h is None:
-        return '%.3f mm = %.2f median edges' % (1000 * sep, me)
-    return '%.3f mm = %.2f cells = %.2f median edges' % (1000 * sep, sep / max(h, 1e-30), me)
+        return '%.3f mm = %.2f median edges (h not given, so no cell count)' % (1000 * sep, me)
+    return '%.3f mm = %.2f cells (%.2f median edges)' % (1000 * sep, sep / max(h, 1e-30), me)
+
+
+def cells_count(sep, h, median_edge):
+    """THE VERDICT IS DECIDED IN CELLS. The cell is what an experiment varies when it refines; the median edge moves with it, so
+    a threshold stated in median edges drifts as the triangulation changes (0.8 of a cell on another mesh turns a passing 1.68
+    median edges into 1.34 cells, which is a fail). Falls back to median edges only when h is unknown, and says so."""
+    if h is None:
+        return sep / max(median_edge, 1e-30), 'median edges (h not given)'
+    return sep / max(h, 1e-30), 'cells'
 
 
 def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, crease_deg=CREASE_DEG, cell=640,
@@ -1201,16 +1211,17 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     rep['sheets'] = sheet_separation(M)
     _sh = rep['sheets']
     _u = units_line(h, _sh['median_edge'])
-    if _sh.get('min_separation') is not None and _sh['verdict'] == 'PASS' and _sh.get('min_separation_median_edges', 9) < 1.5:
-        fl.append('RESOLUTION FLOOR: PASS but UNSUPPORTED - %s; closest opposite-facing approach %s at %s. Under 1.5 MEDIAN EDGES the '
+    _cc, _cunit = (cells_count(_sh['min_separation'], h, _sh['median_edge']) if _sh.get('min_separation') is not None else (None, ''))
+    if _cc is not None and _sh['verdict'] == 'PASS' and _cc < 1.5:
+        fl.append('RESOLUTION FLOOR: PASS but UNSUPPORTED - %s; closest opposite-facing approach %s at %s. Under 1.5 CELLS the '
                   'count cannot tell clean from not-yet-resolved: this verdict does not survive a cell change.' % (
                       _u, counts_in_units(_sh['min_separation'], h, _sh['median_edge']), np.round(_sh['at'], 3).tolist()))
     elif _sh.get('min_separation') is not None and _sh['verdict'] == 'PASS':
         fl.append('resolution floor PASS with margin - %s; closest opposite-facing approach %s at %s' % (
             _u, counts_in_units(_sh['min_separation'], h, _sh['median_edge']), np.round(_sh['at'], 3).tolist()))
     elif _sh['verdict'] == 'PASS' and not _sh.get('not_meaningful'):
-        fl.append('resolution floor PASS with no opposite-facing pair inside %.0f median edges - %s; the closest approach is at '
-                  'least that, so the zero count is supported here' % (WIDE, _u))
+        fl.append('resolution floor PASS with no opposite-facing pair inside %.0f cells - %s; the closest approach is at least '
+                  'that, so the zero count is supported here' % (WIDE, _u))
     if rep['sheets']['verdict'] == 'FAIL':
         fl.append('RESOLUTION FLOOR: FAIL - two opposite-facing sheets are %s apart at %s (%s), under the %.3g mm median edge: '
                   'the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, '
