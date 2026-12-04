@@ -275,6 +275,22 @@ def on_points(mesh, points, normals=None, up=(0, 0, 1), scale=None, rot=None, of
     return _finish(mesh, base, scale, rot, offset, skip, jit, n, np.linspace(0, 1, n))
 
 
+def scatter_surface(mesh, V, F, n=100, seed=0, min_dist=0.0, up=(0, 0, 1), scale=None, rot=None, offset=None, skip=None, jit=None, max_try=30):
+    """Instances on a surface: area-weighted random points, local z = face normal. min_dist rejects points closer than that (dart throwing)."""
+    V = np.asarray(V, float); F = _tri(F); a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    cr = np.cross(b - a, c - a); ar = np.linalg.norm(cr, axis=1) / 2; nrm = _n(cr); rng = np.random.default_rng(seed)
+    w = ar / ar.sum(); pts, nn = [], []; tries = 0
+    while len(pts) < n and tries < n * max_try:
+        k = len(pts); m = max(n - k, 1) * 2; tf = rng.choice(len(F), m, p=w); r1, r2 = np.sqrt(rng.random(m)), rng.random(m)
+        P = (1 - r1)[:, None] * a[tf] + (r1 * (1 - r2))[:, None] * b[tf] + (r1 * r2)[:, None] * c[tf]
+        for q, f in zip(P, tf):
+            tries += 1
+            if min_dist > 0 and pts and np.min(np.linalg.norm(np.array(pts) - q, axis=1)) < min_dist: continue
+            pts.append(q); nn.append(nrm[f])
+            if len(pts) >= n: break
+    return on_points(mesh, np.array(pts), np.array(nn), up, scale, rot, offset, skip, jit)
+
+
 # ---------------------------------------------------------------- symmetry
 def mirror(V, F, normal=(1, 0, 0), point=(0, 0, 0)):
     """Reflect a mesh across a plane. Winding flips so normals stay outward."""
@@ -317,8 +333,9 @@ class Graph:
     A build_fn returns a mesh (V,F) or Instances. at(g) returns a 4x4 (or None) giving the placement in the parent's frame.
     """
     def __init__(self, **params):
-        self.p = dict(params); self.derived = {}; self.parts = {}; self.order = []; self._cache = {}; self._anch = {}
+        self.p = dict(params); self.derived = {}; self.parts = {}; self.order = []; self._cache = {}; self._anch = {}; self._reads = None; self._pc = {}; self.rebuilt = []
     def __getitem__(self, k):
+        if self._reads is not None: self._reads.add(k)
         if k in self.p: return self.p[k]
         if k in self.derived:
             if k not in self._cache: self._cache[k] = self.derived[k](self)
@@ -330,27 +347,41 @@ class Graph:
             self.p[k] = v
         self._cache.clear(); return self
     def derive(self, name, fn): self.derived[name] = fn; self._cache.pop(name, None); return self
-    def part(self, name, build, parent=None, at=None, anchor=None):
+    def part(self, name, build, parent=None, at=None, anchor=None, inherit=True):
         """anchor: name of an anchor on the parent whose frame becomes this part's origin (applied before `at`)."""
-        self.parts[name] = dict(build=build, parent=parent, at=at, anchor=anchor)
+        self.parts[name] = dict(build=build, parent=parent, at=at, anchor=anchor, inherit=inherit)
         if name not in self.order: self.order.append(name)
         return self
     def anchors(self, part, fn): self._anch[part] = fn; return self       # fn(g) -> {name: 4x4 in the part's own frame}
-    def world(self, name, _stack=()):
+    def world(self, name, _stack=(), _own=True):
+        """World matrix. inherit=False on a child means it follows the parent's parents and anchors but not the parent's own `at`."""
         if name in _stack: raise ValueError('attach cycle at ' + name)
         d = self.parts[name]; M = np.eye(4)
         if d['parent'] is not None:
-            M = self.world(d['parent'], _stack + (name,))
+            M = self.world(d['parent'], _stack + (name,), _own=d['inherit'])
             if d['anchor'] is not None: M = M @ self._anch[d['parent']](self)[d['anchor']]
-        if d['at'] is not None:
+        if d['at'] is not None and _own:
             a = d['at'](self); M = M @ (a if a is not None else np.eye(4))
         return M
-    def build(self, only=None):
-        """Dict name -> mesh or Instances in world space. Parts follow their parents."""
-        out = {}
+    def _deps(self, k):
+        """Numbers a part reads (build, at, and its ancestors), recorded by running them once."""
+        out = []; self._reads = set()
+        try:
+            self.parts[k]['build'](self); self.world(k)
+            names = set(self._reads)
+        finally: self._reads = None
+        return sorted(n for n in names if n in self.p or n in self.derived)
+    def _key(self, k, deps): return tuple(repr(self[n]) if not isinstance(self[n], np.ndarray) else self[n].tobytes() for n in deps)
+    def build(self, only=None, cache=True):
+        """Dict name -> mesh or Instances in world space. Parts follow their parents. Only parts whose numbers changed rebuild
+        (see .rebuilt for the names rebuilt in the last call)."""
+        out = {}; self.rebuilt = []
         for k in (only or self.order):
-            b = self.parts[k]['build'](self); W = self.world(k)
+            ent = self._pc.get(k)
+            if cache and ent is not None and ent[0] == self._key(k, ent[2]): out[k] = ent[1]; continue
+            deps = self._deps(k); b = self.parts[k]['build'](self); W = self.world(k)
             out[k] = b.transformed(W) if isinstance(b, Instances) else (apply(W, b[0]), _tri(b[1]))
+            self._pc[k] = (self._key(k, deps), out[k], deps); self.rebuilt.append(k)
         return out
     def mesh(self):
         parts = []
