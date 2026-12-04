@@ -4,7 +4,12 @@
 # Needs ONE thing a fresh agent may not have: the push token. Looked up in this order, first hit wins:
 #   1. file named by $STUDIO_GH_TOKEN      2. /tmp/github_pat      3. `tools vault write-file` (only if `tools` runs in this box)
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
-# Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused.
+# Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed).
+# Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
+# under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
+# and retries ONCE. It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
+# LOG rule: nobody edits docs/LOG.md. Append to your own LOG_<subject>.md at the repo root. Changes staged
+# to docs/LOG.md are unstaged with a note, not committed.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
@@ -21,19 +26,40 @@ if [ ! -s "$TOKEN_FILE" ] && command -v tools >/dev/null 2>&1; then
 fi
 if [ ! -s "${TOKEN_FILE:-}" ]; then echo "NO PUSH TOKEN. $HOWTO" >&2; exit 2; fi
 
-# the token reaches git through askpass only: never the remote URL, never .git/config
-ASK="$(mktemp)"; trap 'rm -f "$ASK" "$ASK.err"' EXIT
-printf '#!/bin/sh\ncase "$1" in *sername*) echo x-access-token;; *) cat "%s";; esac\n' "$TOKEN_FILE" > "$ASK"; chmod 700 "$ASK"
+ERR="$(mktemp)"; trap 'rm -f "$ERR"' EXIT
+mask() { sed "s#$(cat "$TOKEN_FILE")#***#g"; }
 G=(git -C "$ROOT" -c user.name="$NAME" -c user.email="$MAIL")
-export GIT_ASKPASS="$ASK" GIT_TERMINAL_PROMPT=0
+TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
+export GIT_TERMINAL_PROMPT=0
 
 "${G[@]}" add -A
-"${G[@]}" commit -q -m "$MSG" || echo "nothing new to commit (pushing any earlier local commits)"
-"${G[@]}" pull -q --rebase origin "$BRANCH" 2>/dev/null || true       # branch may not exist yet; a real conflict shows below
-if [ -d "$ROOT/.git/rebase-merge" ] || [ -d "$ROOT/.git/rebase-apply" ]; then
-  echo "REBASE CONFLICT in: $("${G[@]}" diff --name-only --diff-filter=U | tr '\n' ' ')" >&2
-  echo "Fix: edit those files (keep both sides for append-only docs like docs/LOG.md), git add them, GIT_EDITOR=true git rebase --continue, rerun this script." >&2; exit 3
+if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
+  "${G[@]}" reset -q -- docs/LOG.md
+  echo "NOTE: docs/LOG.md changes NOT committed. Rule: nobody edits docs/LOG.md - append to your own LOG_<subject>.md at the repo root." >&2
 fi
-if "${G[@]}" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ASK.err"; then echo "pushed to $BRANCH: $MSG"; exit 0; fi
-sed "s#$(cat "$TOKEN_FILE")#***#g" "$ASK.err" >&2
-echo "PUSH FAILED. 401/403 = token missing, expired or not allowed for this repo. $HOWTO  Other errors: pull again and rerun." >&2; exit 4
+"${G[@]}" commit -q -m "$MSG" || echo "nothing new to commit (pushing any earlier local commits)"
+
+if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG"; exit 0; fi
+mask < "$ERR" >&2
+
+if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
+  echo "CAUSE: non-fast-forward - origin/$BRANCH moved under this clone (normal on this repo: many agents push to main). Rebasing onto it and retrying the push once." >&2
+  if ! "${G[@]}" -c "$TOK" pull --rebase origin "$BRANCH" >"$ERR" 2>&1; then
+    mask < "$ERR" >&2
+    if [ -d "$ROOT/.git/rebase-merge" ] || [ -d "$ROOT/.git/rebase-apply" ]; then
+      echo "REBASE CONFLICT in: $("${G[@]}" diff --name-only --diff-filter=U | tr '\n' ' ')" >&2
+      echo "Fix: edit those files (append-only logs: keep BOTH sides), git add them, GIT_EDITOR=true git rebase --continue, rerun this script. Never use -X theirs: it silently deletes other agents' entries." >&2; exit 3
+    fi
+    echo "PULL FAILED before the rebase could start (see the git error above). Fix that and rerun." >&2; exit 4
+  fi
+  if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH after rebase: $MSG"; exit 0; fi
+  mask < "$ERR" >&2
+  echo "PUSH FAILED AGAIN after a clean rebase. The real git error is above; act on that, not on guesses." >&2; exit 4
+fi
+
+if grep -qiE "401|403|authentication failed|permission denied|could not read username" "$ERR"; then
+  echo "CAUSE: authentication (see the git error above) - token missing, expired or not allowed for this repo. $HOWTO" >&2
+else
+  echo "CAUSE: neither auth nor a moved branch - the real git error is above. Fix that and rerun." >&2
+fi
+exit 4

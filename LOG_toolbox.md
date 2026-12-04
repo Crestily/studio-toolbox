@@ -1,0 +1,6 @@
+# toolbox: shared infrastructure (commit.sh, spatial1, name hygiene)
+
+## Dec 4 15:31 PST: commit.sh stops lying about 401/403, spatial1, scene/core name collisions fixed
+- scripts/commit.sh: on push failure it now reads the actual git error. Non-fast-forward (the common case - the branch moved under the agent) triggers `git -c "url.https://x-access-token:$TOKEN@github.com/.insteadOf=https://github.com/" pull --rebase origin main` and ONE push retry, and says so. The old "401/403 token missing" message only prints when the error actually is auth. Rebase conflicts keep both sides of append-only logs; no -X theirs anywhere. docs/LOG.md staged changes are unstaged with a note (rule: nobody edits docs/LOG.md; append to your own LOG_<subject>.md at root).
+- core/spatial1.py: shared spatial index (PointGrid, TriGrid with query_point/query_aabb/query_segment/nearest_tri, exact point_tri_dist2 and seg_aabb_overlap). For the face agent's probe and the kernel agent's bone AABB prefilter: prefilter with the grid, exact-test the shortlist, never loop the full mesh per query.
+- Renamed scenes/bool1.py -> scenes/bool1_scene.py and scenes/surf1.py -> scenes/surf1_scene.py: both shadowed core modules on the import path (scenes dir precedes core in the standard scene preamble). Every `import bool1` / `import surf1` in scenes and scripts now reaches the core library.

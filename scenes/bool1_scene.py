@@ -1,4 +1,4 @@
-# Boolean proof sheet. Numbers only. python3 scenes/bool1.py out.png
+# Boolean proof sheet. Numbers only. python3 scenes/bool1_scene.py out.png
 import sys, os, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scripts')]

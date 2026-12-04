@@ -1,4 +1,4 @@
-# Surface kernel proof sheet. Numbers only: every call below takes points, loops, cages, nets. python3 scenes/surf1.py out.png
+# Surface kernel proof sheet. Numbers only: every call below takes points, loops, cages, nets. python3 scenes/surf1_scene.py out.png
 import sys, os, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scripts')]
