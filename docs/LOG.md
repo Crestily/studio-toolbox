@@ -879,3 +879,23 @@ meets the jaw corner.
   Still wrong: brows too heavy, eyes read as dark hollows with no lid form, the mouth is a wide slot with
   lumpy lips and sits low, cheek/jaw corner has a step blob, nose is a long wedge with a hard ridge and
   no nostrils, and the profile is the weakest view (ball skull, flat back, weak chin).
+
+## Mesh viewer: one self-contained HTML page
+- `scripts/export_viewer.py` writes one HTML page from any set of meshes: geometry packed in as base64
+  (positions quantised to int16 against half the model, indices as uint16 or uint32), plain WebGL with
+  its own shader, no external loads at all. Drag rotates, wheel or pinch zooms, one finger drag on touch.
+- Lighting is the clay set as shader uniforms: hemisphere ambient, wrapped key, weak fill, thin rim, key
+  fixed to the viewer so form reads while it turns. Background matches the clay sheet.
+- The camera fits the model to the window on both axes, so a phone aspect is not cropped. Checked at
+  900x1100 and 390x844 in headless Chrome; the 61k-vertex head makes a 2.65 MB page.
+- Two bugs found and fixed on the way: WebGL1 needs the OES_element_index_uint extension before a
+  32-bit index buffer draws (without it the whole part silently does not draw), and the camera has to be
+  fitted to the aspect, not to a fixed distance.
+- Also this run: the first profile attempt (new section stations above the brow) made the crown a boxy
+  flat-topped slab with a hard brim, so `targets/skull.json` was reverted to its state at d36532e. The
+  profile has to be shaped with the blend parts, not with more sections.
+- Tool audit for the parent: shape tools are general (offset brush, almond opening, part solid, curve and
+  ring brushes, snap, clay pass, soft render, sculpt, mesh ops, loft, facet). Still subject-bound in code:
+  scripts/calib_ops.py and calib_offset.py (hardcoded scene path and stations), mesh_scene.py (leftover
+  jacket/pants/sandals plumbing), pass_sheet.py (hardcoded target path), and core10.eye()/mouth() which
+  are named by body part and unused by the head.
