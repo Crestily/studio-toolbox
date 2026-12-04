@@ -53,6 +53,10 @@ same pass.
   renders have come back with spreads up to 1.1 points, so a delta under about 1.5 is inside the noise.
 - A mask change restates the number, and the restatement goes in the LOG with its reason. Bike: 72.3 with the ground
   shadow in the mask, 70.8 without it. Both numbers are on record.
+- Identify the render by its content, not by its file name. Files under `engine/renders` are overwritten by later
+  passes, so the same name can be two different pictures a few minutes apart: `engine/renders/tree_v3_full_three4.png`
+  scored 57.3 at 13:14 on Dec 4, while the frame carrying that name an hour earlier read 59.2, because the roots had
+  changed. Quote the pass number or the file hash with the score.
 - Different render resolutions are not a difference in the model. A 900 px frame against a 1500 px frame is checked
   by downscaling the larger render to the smaller subject scale before any conclusion is drawn.
 
@@ -65,6 +69,8 @@ Not valid, at all:
   before splitting. For separate files quote the frame sweep instead.
 - Averaging views. Multi-view reports each view separately and the headline is the worst view.
 - A render against a number quoted for a different camera.
+- A number produced from a crop the operator chose by eye, against one produced with a registered mask. If you crop
+  by hand, say so and say where the crop was.
 - Any number whose run printed a COMPOSITE warning, until the cut is checked. A real seam sits on the cut
   boundary; a plain background strip inside a panel can trip the same warning falsely (the building 3-view sheet
   does, at columns 663 to 843, which is empty background). Check the columns before throwing the number away.
