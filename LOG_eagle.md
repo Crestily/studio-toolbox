@@ -211,6 +211,7 @@ a blade knows its rank, the renderer draws in rank order, and the boolean is not
 
 `nest1` also loses a check that could never pass: with `solve=False` the solver never moves a sheet, so `nest_cleared`
 read FAIL on every measured arrangement. It is now `nest_measured` (OK) in that case and says plainly that the number to
+read is `nest_final_check`.
 
 ## The four views of the bird with the row in it, and my read of all four
 
