@@ -405,3 +405,16 @@ string I saw at h 0.006 and h 0.0035 came from a stale core41.py in my working t
 warning tracking correctly on the 1.2 mm vane ("0.60 mm under a 3.50 mm cell" at h 0.0035, "0.60 mm under a 6.00 mm cell" at
 h 0.006). The lesson is not about the kernel: an identical number at two different cells is a reason to check WHICH copy of the
 code produced it before writing a finding about the code.
+
+## 15:9r - THREE CONVENTIONS, ONE DISTANCE (house form, main 15:9r)
+Every number that counts in cells now reads, in this order, on one line:
+    h = 6.00 mm, cell = 6.00 mm, median edge = 5.88 mm; closest opposite-facing approach 1.56 mm = 0.26 cells = 0.27 median edges
+- h is the mesher's target spacing and IS the kernel's cell (core41.py:939 puts h in the cell slot). cell = h. My earlier
+  "cell = 2.5h" was a misread of a stale core41 whose version of that line printed 2.5h; it had no physical meaning.
+- formcheck1's closest-approach count has always divided by the MEDIAN EDGE of the built mesh, not by h. That is the unit most
+  of tonight's "cells" figures are in. They agreed with h-cells to 2% only because the median edge came out at 0.98h.
+- The validator's 1.5 threshold STAYS on the median edge, because what decides whether a mesher can resolve a gap is the local
+  edge length. It is now stated as "under 1.5 median edges", with the h-cell count beside it.
+WARNING ABOUT STALE COPIES, one line as main asked: a stale core41.py in one agent's tree had its own bug - it printed 2.5h in
+the cell slot - and it seeded a wrong unit into a downstream agent's findings before anyone noticed. Two agents, one file, two
+versions, no version string. Check which copy printed a number before writing a finding about the code that printed it.
