@@ -645,3 +645,20 @@ At up 0.04 and out 0.12 the bands begin to fill: the 22-45 band is no longer emp
 (0.004, 0.013, 0.018), but the 0-22 band is still empty everywhere and the crown has traded its flat underside
 for long horizontal limbs (p37). The lower sockets still cannot reach downward, so socket elevation is the next
 lever rather than the bias.
+
+## The right measure: elevation from the socket, and vertical mass by height
+
+Elevation measured from the TRUNK BASE cannot fall below 22 degrees for any tree-shaped crown: a tip 4 m out
+and 8 m up reads asin(8/8.94) = 63.5 degrees, and a tip would have to sit 2.5 times further out than it is high
+to read 22. So the empty 0-22 band was the coordinate, not the crown. Lowering the socket elevations from 34-44
+to 18-38 changed nothing in that band, which confirms it.
+
+The two measures that do describe the crown, at up 0.10 / out 0.07:
+
+- tip elevation measured from each tip's own socket: p10 -2 deg, median 22 deg, p90 57 deg. Tips do run below
+  horizontal; the crown is not flat underneath.
+- vertical mass of branch length by height (m): 4:0.003 5:0.011 6:0.042 7:0.106 8:0.155 9:0.163 10:0.155
+  11:0.151 12:0.123 13:0.090. The mass peaks at 9 m, which is the stem top, and falls away above and below.
+
+So the crown sits from 4 m to 13 m on a 9.6 m stem, with its mass centred on the stem's top. The flat underside
+in the picture is the crown's lower surface seen in silhouette, not an absence of downward branches.

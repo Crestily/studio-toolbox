@@ -80,9 +80,9 @@ CROWN = dict(centre=(0.0, 0.0), z0=float(os.environ.get('CROWN_Z0', '5.20')),
 if os.environ.get('SOCKET_EVEN', '0') == '1':
     # azimuths evenly spaced: the hand-listed ones lean 4 of 7 sockets into the same half, which biases the whole
     # crown before a single branch grows
-    Z_SOCKETS = [(z, el, 0.40 + 2.0 * np.pi * k / 6.0)
-                 for k, (z, el) in enumerate([(4.20, 34), (5.10, 36), (6.00, 38), (6.90, 40), (7.80, 42),
-                                              (8.70, 44)])] + [(9.60, 88, 0.40)]
+    _ELS = [float(v) for v in os.environ.get('SOCKET_ELS', '34,36,38,40,42,44').split(',')]
+    _ZS = [4.20, 5.10, 6.00, 6.90, 7.80, 8.70]
+    Z_SOCKETS = [(z, e, 0.40 + 2.0 * np.pi * k / 6.0) for k, (z, e) in enumerate(zip(_ZS, _ELS))] + [(9.60, 88, 0.40)]
 else:
     Z_SOCKETS = [(4.20, 34, 0.5), (5.10, 36, 2.1), (6.00, 38, 3.6), (6.90, 40, 5.1), (7.80, 42, 1.4),
                  (8.70, 44, 2.9), (9.60, 88, 4.4)]
@@ -304,6 +304,23 @@ def build(verbose=True):
         print('  tip grid (az rows -180..180 in 60 deg steps, cols elevation 0-22-45-67-90):')
         for r in range(6):
             print('    %+6.0f deg: %s' % (-180 + 60 * r, ' '.join('%5.3f' % _H[r, c] for c in range(4))))
+        # THE RIGHT MEASURE: vertical distribution of branch length by height, and tip elevation measured from
+        # each tip's own socket. Elevation from the trunk base cannot fall below 22 degrees for any tree-shaped
+        # crown (a tip 4 m out and 8 m up reads 63.5), so it says nothing about the crown's underside.
+        _zb = np.arange(0.0, 14.01, 1.0)
+        _hz, _ = np.histogram(_P[:, 2], bins=_zb, weights=_sg)
+        _fz = _hz / max(1e-12, _hz.sum())
+        print('  vertical mass by height: ' + ' '.join('%.0f:%.3f' % (_zb[i], _fz[i]) for i in range(len(_fz)) if _fz[i] > 0.002))
+        _sd = np.array([sd for sd, _ in seedsA], float)
+        _tke = np.zeros(len(_P), bool)
+        _tke[_kids == 0] = True
+        _el2 = []
+        for i in np.nonzero(_tke)[0]:
+            j = int(np.argmin(np.linalg.norm(_sd - _P[i], axis=1)))
+            v = _P[i] - _sd[j]
+            _el2.append(np.degrees(np.arcsin(np.clip(v[2] / max(1e-9, np.linalg.norm(v)), -1, 1))))
+        _el2 = np.asarray(_el2)
+        print('  tip elevation measured from its own socket: p10 %.0f median %.0f p90 %.0f deg' % tuple(np.percentile(_el2, [10, 50, 90])))
         print('  tips: %d nodes, %d branches, declared angle %s deg, apical 0.78, competition 0.05' % (
             len(_runT['P']), int((_runT['parent'] < 0).sum()), os.environ.get('TIP_ANGLE', '38')))
     sB, hB = laterals(runA, 2, spread=0.9)
