@@ -1471,10 +1471,21 @@
    "scale": 147.00785295750913,
    "seconds": 5.0
   },
-  "section_rail": {
-   "cell": 800,
-   "z_cut": 1.3,
-   "seconds": 1.0
+  "section_plan": {
+   "cell": 1900,
+   "z_cut": 1.88,
+   "scale_px_per_m": 362,
+   "note": "outlines only, per-solid areas, script scripts/stair_section.py"
+  },
+  "junction_zoom": {
+   "cell": 1900,
+   "scale_px_per_m": 1217,
+   "post_px": 29,
+   "posts": [
+    8,
+    9
+   ],
+   "post_spacing_m": 1.09
   }
  }
 }
