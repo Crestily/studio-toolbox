@@ -55,3 +55,5 @@ Limits: (1) extraction compute is still at the finest h (it is not faster than u
 ### adapt1 slivers: finding and fix
 The 6% sliver rate I reported for adaptive meshes was NOT mostly transition triangles. ~360 of the triangles (in uniform fine too, 366 of 108k) had two coincident vertices (zero-length edge) left by core12 surface nets in thin regions. bool1.weld at 1e-7 of scene size removes them, stays closed and manifold. After that: adaptive_reduce (flip_curved + relax_surface) takes triangles over aspect 10 to 4 of 6362 (uniform fine + weld: 8 of 107938). Call adapt1.reduce_slivers(V, F, fields, k) after fuse_adaptive; it returns the input unchanged if its closed/manifold/volume (0.5%) check fails. ANY consumer of core12 mesh_extract output should weld first.
 Idea logged, not built: true adaptive octree extractor (dual contouring across levels) would cut extraction compute; the parent decided compute is not the bottleneck.
+
+Render naming (from main): every bool1 render is written as scenes/renders/bool1_p<pass>_<first 8 of sha256>.png and never reused. Old docs/bool1_sheet*.png and bool1_facade.png were renamed accordingly (p1, p2, p3).
