@@ -456,3 +456,14 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
 - Solved numbers unchanged: chin 69.7/68, jaw 126/126, cheek 184.5/182, temple 168/168, depth 192/192,
   height 261/262.
 - The smooth (non-toon) render is the honest judge of form: toon bands were hiding how lumpy the nose was.
+
+## 06:52 two new brushes: along a curve, and around a ring
+- `curve_brush`: raise a ridge or cut a groove along a polyline, with a width, a height and a falloff.
+  One op for a nose bridge, a nasolabial line, a brow, a lip line, a seam.
+- `ring_brush`: a raised or cut ring around a point in a plane. A helix rim, a lip edge, an eyelid.
+- `poly_dist`: distance to a polyline, the basis of every curve-shaped op.
+- Mirrored ops now mirror `pts` as well as `at` and `normal`.
+- Used on the head: brow ridge over each eye, nasolabial groove, lip line groove, upper and lower lip
+  ridges. On the ear: a helix rim ring around the concha. The ear reads as a rim with a bowl now.
+- Numbers still pass: chin 68.2/68, jaw 124.5/126, cheek 186.7/182, temple 168/168, depth 192.7/192,
+  height 261/262.

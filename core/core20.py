@@ -37,7 +37,17 @@ def brush_stack(d, P, ops):
             o = dict(op); at = list(o.get('at', (0, 0, 0))); at[1] *= sgn
             o['at'] = tuple(at)
             if o.get('mirror') and o.get('normal'): o['normal'] = (o['normal'][0], o['normal'][1] * sgn, o['normal'][2])
-            if o.get('kind') == 'almond':
+            if o.get('mirror') and o.get('pts'): o['pts'] = [[q[0], q[1] * sgn, q[2]] for q in o['pts']]
+            if o.get('kind') == 'curve':
+                out = curve_brush(out, P, o['pts'], width=float(o.get('width', 0.006)),
+                                  height=float(o.get('amount', 0.004)), kind=o.get('mode', 'ridge'),
+                                  power=float(o.get('power', 2.0)))
+            elif o.get('kind') == 'ring':
+                out = ring_brush(out, P, o.get('at', (0, 0, 0)), o.get('size', (0.01, 0.01)),
+                                 axis=o.get('axis', 'y'), width=float(o.get('width', 0.004)),
+                                 height=float(o.get('amount', 0.004)), kind=o.get('mode', 'ridge'),
+                                 power=float(o.get('power', 2.0)), tilt=float(o.get('tilt', 0.0)))
+            elif o.get('kind') == 'almond':
                 out = almond_opening(out, P, o.get('at', (0, 0, 0)), o.get('size', (0.02, 0.01)),
                                      axis=o.get('axis', 'x'), depth=float(o.get('amount', 0.01)),
                                      up=float(o.get('up', 1.0)), dn=float(o.get('dn', 0.55)),
@@ -96,6 +106,36 @@ def load_target(path):
     """Read a target file once and keep it: a feature target is read on every field call otherwise."""
     if path not in _TARGETS: _TARGETS[path] = form_target(path)
     return _TARGETS[path]
+
+def poly_dist(P, pts):
+    """Distance from every point to a polyline. The basis of every curve-shaped op."""
+    pts = np.asarray(pts, float)
+    best = np.full(len(P), np.inf)
+    for a, b in zip(pts[:-1], pts[1:]):
+        ab = b - a; L2 = float(ab @ ab)
+        t = np.clip(((P - a) @ ab) / max(L2, 1e-12), 0.0, 1.0)
+        q = a + t[:, None] * ab
+        best = np.minimum(best, np.linalg.norm(P - q, axis=1))
+    return best
+
+def curve_brush(d, P, pts, width=0.006, height=0.004, kind='ridge', power=2.0):
+    """Raise a ridge or cut a groove along a polyline. One op for a nose bridge, a nasolabial line,
+    a brow, a lip line, a seam, a crease. width is how far it fades out, height how far it moves."""
+    r = poly_dist(P, pts) / max(width, 1e-6)
+    f = np.clip(1.0 - r ** power, 0.0, 1.0) ** 2
+    return d - height * f if kind == 'ridge' else d + height * f
+
+def ring_brush(d, P, centre, radii, axis='y', width=0.004, height=0.004, kind='ridge', power=2.0, tilt=0.0):
+    """A raised or cut ring around a point in a plane: a helix rim, a lip edge, an eyelid, a seam."""
+    u, v, w = _axis_uv(P, np.asarray(centre, float), axis)
+    if tilt:
+        a = np.radians(tilt); ca, sa = np.cos(a), np.sin(a)
+        u, v = u * ca - v * sa, u * sa + v * ca
+    ru, rv = float(radii[0]), float(radii[1])
+    rho = (np.abs(u / ru) ** power + np.abs(v / rv) ** power) ** (1.0 / power)
+    s = (rho - 1.0) * min(ru, rv)
+    f = np.exp(-(s / max(width, 1e-6)) ** 2)
+    return d - height * f if kind == 'ridge' else d + height * f
 
 def form_solid(P, target, knobs=None, block=None):
     """One shape from one target file: a block, the target's section table, then the target's facet

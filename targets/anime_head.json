@@ -169,24 +169,6 @@
       "depth": 0.016
     },
     {
-      "note": "brow ridge: a low ridge over the socket, both sides",
-      "kind": "add",
-      "at": [
-        -0.09,
-        0.045,
-        0.168
-      ],
-      "size": [
-        0.04,
-        0.01
-      ],
-      "axis": "x",
-      "amount": 0.009,
-      "power": 2.2,
-      "rim": 0.012,
-      "mirror": true
-    },
-    {
       "note": "philtrum: a shallow groove from the nose base to the mouth",
       "kind": "cut",
       "at": [
@@ -275,6 +257,128 @@
       "amount": 0.004,
       "power": 2.2,
       "rim": 0.008
+    },
+    {
+      "note": "brow ridge: a raised line over each eye",
+      "kind": "curve",
+      "mode": "ridge",
+      "pts": [
+        [
+          -0.092,
+          0.018,
+          0.164
+        ],
+        [
+          -0.095,
+          0.042,
+          0.169
+        ],
+        [
+          -0.092,
+          0.064,
+          0.166
+        ]
+      ],
+      "width": 0.012,
+      "amount": 0.004,
+      "mirror": true
+    },
+    {
+      "note": "nasolabial: a groove from the nose wing down to the mouth corner",
+      "kind": "curve",
+      "mode": "groove",
+      "pts": [
+        [
+          -0.084,
+          0.019,
+          0.096
+        ],
+        [
+          -0.081,
+          0.024,
+          0.082
+        ],
+        [
+          -0.078,
+          0.027,
+          0.068
+        ]
+      ],
+      "width": 0.008,
+      "amount": 0.0022,
+      "mirror": true
+    },
+    {
+      "note": "lip line: a groove where the lips meet",
+      "kind": "curve",
+      "mode": "groove",
+      "pts": [
+        [
+          -0.086,
+          -0.02,
+          0.062
+        ],
+        [
+          -0.088,
+          0.0,
+          0.063
+        ],
+        [
+          -0.086,
+          0.02,
+          0.062
+        ]
+      ],
+      "width": 0.005,
+      "amount": 0.0028
+    },
+    {
+      "note": "upper lip: a raised edge above the lip line",
+      "kind": "curve",
+      "mode": "ridge",
+      "pts": [
+        [
+          -0.086,
+          -0.017,
+          0.067
+        ],
+        [
+          -0.089,
+          0.0,
+          0.068
+        ],
+        [
+          -0.086,
+          0.017,
+          0.067
+        ]
+      ],
+      "width": 0.006,
+      "amount": 0.0022
+    },
+    {
+      "note": "lower lip: a raised edge below the lip line",
+      "kind": "curve",
+      "mode": "ridge",
+      "pts": [
+        [
+          -0.085,
+          -0.016,
+          0.056
+        ],
+        [
+          -0.088,
+          0.0,
+          0.055
+        ],
+        [
+          -0.085,
+          0.016,
+          0.056
+        ]
+      ],
+      "width": 0.007,
+      "amount": 0.0026
     }
   ],
   "eyes": {
