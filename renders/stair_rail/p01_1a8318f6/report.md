@@ -63,3 +63,47 @@ subject: spiral staircase handrail: helical rail 0.90 m above the nosing on 16 v
    three_quarter          not rendered in this pass
    colour                 not rendered in this pass
    section_rail           not rendered in this pass
+
+## Plan section, redone as a diagnostic (same pass, same hash)
+
+The first plan section was a filled top-down render of the mesh cut at z: it showed a silhouette and answered nothing.
+`scripts/stair_section.py` replaces it with a true plane section at z = 1.880 m: outlines only, no fill, one colour per
+component, the plane height and the scale printed on the sheet, and each solid's section area beside it.
+
+    solid    loops   area m2
+    newel        1   0.03790      pi*0.11^2 = 0.03801, 48-gon = 0.03790  (agrees)
+    treads       1   0.67097      annular sector r 0.05..1.20 over one pitch = 0.67082 (agrees)
+    rail         1   0.01143      a near-horizontal tube cut at 9.6 deg: ellipse 0.30 x 0.05 m = 0.0118 (agrees)
+    post5..9     1   0.00045 ea   24-gon at r 0.012 = 0.000447 (agrees)
+    total            0.72254
+
+The plane crosses 8 solids: the newel once, one tread, the rail once (the helix is monotone in z, so each height is
+crossed once), and five posts. post9's loop closes but 22 segments do not stitch, so its area is quoted from the
+Green's-theorem sum over oriented cut segments, which needs no stitching and agrees with the shoelace sum to 1e-6 on
+every other solid. Areas are exact; the stitching is only what draws the outlines.
+
+Scale 362 px/m, 0.20 m scale bar on the sheet. The plane is horizontal: it cuts each solid once per turn where the
+solid is helical, which is why the rail appears once and not two or three times.
+
+## Junction zoom, replacing the front elevation
+
+`junction_zoom.png`: two posts and the junction each makes with the rail, orthographic three-quarter from below,
+clay, 1217 px/m. Post 24 mm across = 29 px; rail 50 mm = 61 px; the two posts are 1.09 m apart, which is why the frame
+is wide and short (adjacent posts are 2*r*sin(dtheta/2) = 1.06 m apart, not a hand's width). The view is from below
+because from above the rail hides the posts almost completely; in this view each post runs from its tread up into the
+rail and stops inside it, which is the 10 mm penetration the pass-01 gap check reported (0.23 cells).
+
+## Still open: the 0.900 m height is not quotable yet
+
+Two attempts, and they disagree, so no height goes on a sheet this pass:
+
+- azimuth window +-0.004 rad around each post, max z in the window: 0.8997 to 0.9011 m above the nosing line at most
+  post stations, but 0.85 at four of them. The low ones are window aliasing, not geometry.
+- station list +-0.001 rad: 0.8810 m mean over 180 and 300 stations, spread 7.4 mm and 4.6 mm. Uniform, and 19 mm
+  under the datum.
+- ring-block grouping by vertex index: meaningless (half-height 0.70 m), so the sweep's vertex order is not a
+  contiguous ring block and that route needs the sweep's own index map, not a guess.
+
+The instrument is the problem, not the rail: the designed crown is centre + R*sqrt(1-tz^2) = 0.875 + 0.02465 = 0.8997,
+which the first method finds and the second does not. Next pass measures the crown through `surf1.sweep`'s section
+index rather than by azimuth windows, then quotes it.
