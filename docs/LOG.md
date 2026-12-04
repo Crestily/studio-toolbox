@@ -977,3 +977,21 @@ bicycle spokes by `scatter` round the hub, aimed radially; wheels meshed as two 
   `tube_path`. Materials: rubber / lacquer / steel.
 - Bug found and fixed: a field handed to `orient` must point along its own +z. The spoke field pointed along
   +x, so every spoke lay perpendicular to its aim and the wheels came out empty. Scene fixed, not the tool.
+
+## 2026-12-04 10:06  core24: branching skeleton and render-time instancing
+New `core/core24.py`, general, parameters only:
+  branch_segments(origin, direction, length, radius, depth, children, spread, twist, shrink,
+                  radius_shrink, seed, bend, wobble, pieces, length_jitter, spread_jitter, tip_children)
+      a recursive skeleton; returns [(a, b, ra, rb, depth)]
+  segments_field(P, segs, blend, r_scale)   the tubes along it, as one field
+  points_on_segments(segs, per_metre, seed, jitter, tip_only, band, min_level)
+      attach points with an outward direction, for scattering detail on a skeleton
+  instance_transforms(...) / instances(v, f, at, aim, scale, seed, spin, jitter, tilt)
+      many copies of one finished mesh as one mesh: the base is meshed once at the size that matters,
+      then repeated. Per-copy scale, spin, tilt and position all vary from the seed.
+`scripts/mesh_scene.py` gained `INSTANCES` in the scene: base shape, attach points, aim, scale range.
+
+Tree rebuilt with it: skeleton of 40 branches from one recursive call, six root members from the same
+tool laid almost flat for the flare, 8412 instanced leaves (2.19 M vertices) built in 0.6 s. The old
+crown-of-blobs is gone. Still wrong: the canopy is two vertical antler masses, the leaves clump on the
+branch lines instead of filling a volume, bark relief is barely visible, and the leaves are too round.

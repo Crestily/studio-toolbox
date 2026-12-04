@@ -4,6 +4,7 @@ import os, sys, time, json, hashlib, importlib.util
 import numpy as np
 sys.path[:0] = ['core', 'subjects', 'scenes']
 from core12 import *
+from core24 import instances
 from core import develop
 sp, prefix = sys.argv[1], sys.argv[2]
 DEF = 0.005          # per-object cell sizes, drape objects and the ground object all come from the scene:
@@ -59,6 +60,18 @@ for o in sc.objs:
         if 'c' in d.files and os.environ.get('STRAINW'):
             n_ = mesh_normals(v, f); v, _g = strain_wrinkles(v, n_, d['c'], d['d'], c_min=float(os.environ.get('CMIN',0.01)), c_max=float(os.environ.get('CMAX',0.06)), wavelength=float(os.environ.get('WAVE',0.035)), amp=float(os.environ.get('SAMP',0.006))); v = mesh_smooth(v, f, iters=1, lam=0.25); print(o.name, 'strain gate share %.3f' % (_g > 0.1).mean())
     meshes[o.name] = (v, f)
+# render-time repetition: a base shape meshed once, repeated as many times as the scene asks
+for _nm, _sp in getattr(m, 'INSTANCES', {}).items():
+    if _sp['base'] not in meshes:
+        continue
+    _bv, _bf = meshes[_sp['base']]
+    _t = time.time()
+    _V, _F = instances(_bv, _bf, _sp.get('at'), _sp.get('aim'), _sp.get('scale', 1.0), _sp.get('seed', 0.0),
+                       _sp.get('spin', True), _sp.get('jitter', 0.0), _sp.get('tilt', 0.0))
+    meshes[_nm] = (_V, _F); O[_nm] = O[_sp['base']]
+    print(_nm, len(_V), 'verts from', len(_sp['at']), 'copies of', _sp['base'], '%.1f s' % (time.time() - _t), flush=True)
+for _nm, _sp in getattr(m, 'INSTANCES', {}).items():
+    meshes.pop(_sp['base'], None)
 RECIPE = getattr(m, 'DISPLACE', {})
 from core17 import pose_points, pose_normals
 POSE_SPEC = None if os.environ.get('NOPOSE') else (m.DS.spec.get('mesh_pose') if hasattr(m, 'DS') else None)
