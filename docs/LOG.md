@@ -1721,3 +1721,109 @@ What it proved, in order:
 - The same fix applied to the full building still dots on the large masses, so something else in the full scene also paints over the wall.
 
 Verdict for anyone building a wall: the back plane behind a punched wall must be an OPAQUE group. Never 'glass'.
+### mark1: a ruler for markings in a part's own (u, theta) space
+- core/mark1.py + scripts/test_mark1.py. No reference image: the ground truth is the (u, theta) region the caller asked
+  for, so the measurement works on any swept part and cannot be tuned to a picture.
+- Three numbers, kept apart because they are different failures: PLACEMENT (du, dtheta, and a distance using a radius
+  if the caller gives one), BOUNDARY (per-bin edge against the asked edge, reported as rms = bias plus spread, with a
+  jaggedness term for high-frequency raggedness), COVERAGE (precision = how much of the marking is inside the asked
+  region, recall = how much of the asked region got marked).
+- Empty cases are answers, never a division by zero: "asked region owns zero vertices", "no point carries the marking
+  colour" (with the nearest u), "marking lands entirely outside the asked region" (with the range it does occupy and
+  the du). Boundary metrics are suppressed in the last case, because an edge distance with nothing in range reads as
+  roughness when it is displacement.
+- Proof, seven cases on a synthetic swept tube with exact answers (scripts/test_mark1.py, all pass):
+  exact band: du 0.000, precision 1.00, boundary rms 0.008 which is quantisation only, jaggedness 0.
+  band painted 0.05 low: du -0.050, precision and recall 0.75 (the overlap is 0.15 of 0.20).
+  band in place with a 0.02 step: du +0.004, boundary spread 0.008 and rms 0.019, so the edge is visibly ragged while
+  the placement is right. That is the separation the metric exists for.
+  nothing painted: status reported, precision None, no crash.
+  asked beyond the part: "asked region owns zero vertices".
+  the donkey case (asked u above 0.93, painted 0.41 to 0.58): status "marking lands entirely outside the asked
+  region", zero points in range, du -0.466. One number instead of counting weights by hand.
+  theta patch painted 0.20 rad late on a 180-angle tube: dtheta 0.209, theta boundary rms 0.227.
+- docs/mark1_sheet.png shows the four u-theta cases with the asked box drawn, so the numbers can be checked by eye.
+- The caller needs per-point (u, theta) and colour. Until the renderer emits a (u, theta) buffer there is no CLI; the
+  entry point is the Python API, and the same numbers would come from a render the moment that channel exists.
+
+
+## spiral solid test (bike agent, 13:18): closed solid swept along a log-spiral, grown section, ribs, hollow open end
+scenes/spiral_solid.py (not named after a core module), render scenes/renders/spiral_p5_40d9d6d4.png (render2, EXPO 1.35, judged by eye, NOT scored: no reference).
+Extended core41 (no fork): `sweep_field(..., pieces=, overlap=)` union of overlapping runs so a path that passes near itself (coil turns) is a valid solid; the field now also carries `.coords(P)->(u,phi)`, `.eval(P)->(d,u,phi)`, `.length`. New `modulate(field, fn(u,phi))` (ribs/flutes/growth lines by position on the sweep) and `film_tint(normals, view, ...)` (view-baked interference tint). Frame check: `_frames` on a 3-turn rising spiral stays orthonormal and keeps B within 0.04 of the up axis, no flip.
+Used existing: core14/core8 smooth max, core12.mesh_extract. Trap found: round_cut and plane tests are half-spaces and cut every turn of a coil, so ends/septa of a swept solid are cut by the sweep parameter u (a wedge), not a plane.
+## pass 31 (13:17 PST): doubled clump density - canopy test and the small-leaf retest
+renders/tree_p31_3a0fe4a7.png 62.2 (sil 55.8, edge 68.4, color 47.4, fine 61.0, layout 84.0), score1 v1.5 #c66e3c22,
+fixed mask, same pass as the small-leaf variant renders/tree_p31small_6c382fa0.png 61.1 (color 43.8, fine 58.6).
+Against p30's 60.3 same id and mask: +1.9 overall (colour +3.7, fine +6.3) - above the noise band, the density is real.
+Small-leaf retest at doubled density: still 1.1 under full size, colour -3.6 - my earlier prediction was wrong, small
+leaves still pay in colour even when dense, because the gaps between them read dark. Full size stays.
+Canopy closure: porosity 6.1% in 27 holes, largest 0.54% (was 11.8/55/0.92). The interior canopy CLOSES BY ITSELF at
+doubled density; no clump-edge overlap needed there.
+Clump distribution, measured on the graph: 22,626 clumps; radial bins 0-6 hold 21,233, r 6-7 holds 1,187, r 7-8
+holds 202, r 8-9 holds 4; twigs reach r 8.54. The outer crown is bare not for want of count but because the
+distribution is weighted to the interior - doubling scaled every bin equally and the rim stayed thin. That is the
+engine's density rule (1+0.8*field('crown') falls toward the boundary); flagged, not edited.
+Leaf set vs engine's at 7ebf17e: identical count (22,626, same instance matrices, no subsampling); my vary scale
+is 0.6-1.7 (mean ~1.15) against the engine's 1.0, so my leaves are slightly LARGER, not smaller. My 20-30% bare-twig
+claim was a visual read exaggerated by the dotted-twig artifact; the graph measure (~6% at q90/q95) stands.
+
+### Tree trunk and proportions, measured on the reference and on tree_v3 (82ddc762)
+- Method, same on both: silhouette from the registered mask (reference, tree_ref#6a6d00df) or the foreground mask
+  (render); widths are runs of subject containing the trunk centreline, divided by that image's own silhouette height.
+- TRUNK WIDTH by height, as a fraction of silhouette height:
+
+| height up | reference | engine tree_v3_82ddc762 |
+| --- | --- | --- |
+| 10% | 0.190 (buttress zone) | 0.232 |
+| 30% | 0.095 (clean trunk) | 0.173 |
+| 60% | crown, not trunk | crown, not trunk |
+
+  So the engine's trunk is 1.8x the reference at 30% up. If the 11.6 m height assumption holds, the reference trunk
+  there is 1.10 m across and the engine's 1.7 m is 1.55x it; the 1.8x ratio does not depend on that assumption.
+- TAPER: width at 20% up over width at 30% up is 1.24 in the reference and 0.96 in the engine. The reference widens
+  going down; the engine's is parallel.
+- JUNCTION: the reference flares continuously, 0.095 at 30% up to 0.190 from 6% to 16% up, a 2.0x widening spread
+  over 20% of the height, and still 0.10 to 0.11 at the very bottom rows. The engine steps: 0.173 at 30%, 0.196 at
+  15%, 0.232 at 10%, 0.454 at 6% (a 9x jump in 2% of the height) then 0.03 to 0.05 below it. That is a detached
+  horizontal blade, not a flare.
+- PROPORTIONS, same two images:
+
+| measure | reference | engine |
+| --- | --- | --- |
+| crown width at its widest | 1.33 x H | 1.07 x H |
+| crown height (15% rule) | 0.65 x H | 0.65 x H |
+| crown height / crown width | 0.48 | 0.61 |
+| trunk-only height | 0.36 x H | 0.35 x H |
+
+- Trunk-only height is threshold sensitive, so the curve: the height where green first covers 2/5/10/15/25% of the
+  crown width is 6/36/36/36/48% in the reference and 29/32/34/35/43% in the engine. The two agree from 5% up within
+  4 points; the reference's 6% row is a stray green patch at 2% coverage.
+- Reading: the "pot under a crown" look is a thick trunk (1.8x) under a narrow crown (0.80x). Both are numbers now and
+  they are separate fixes. The engine's own model figure of 1.33 for crown width over height equals the reference's
+  apparent width, while its render reads 1.07, which a 3/4 camera would explain as roughly cos 37 degrees of
+  foreshortening; unconfirmed, because the reference photo's own view angle is unknown.
+
+### mark1 v2: closed regions, wrapped theta, and a length scale (the donkey's three findings)
+- CLOSED BY DEFAULT. Region bounds were half-open [lo, hi) and the first version silently dropped a ring sitting at
+  exactly the upper bound: a hoof asked for u 0.935 to 1.0 read precision 61% because the end cap is at exactly u 1.0.
+  Regions are now closed at both ends (with a 1e-6 tolerance) and every report prints the bracket it used, so
+  "u [0.935 to 1.000]" is a promise and not a guess. `closed="none"|"lo"|"hi"` is available when half-open is meant.
+  Before/after on the same synthetic cap: precision 75% -> 100%, asked points 144 -> 192 (the 48-point cap ring).
+- WRAPPED AND SIGNED THETA. The angular edge was measured against raw theta, so a caller supplying [-pi, pi] got an
+  rms of about 7.5 radians, and a marking crossing theta zero was nonsense rather than an error. The angular edge is
+  now measured in the region's own rotated frame: 0 means the asked lower edge, whatever the caller's zero is, and a
+  region whose normalised lower bound exceeds its upper bound is treated as wrapping. Before/after: a stripe crossing
+  theta zero given in [-pi, pi] reads dtheta 0.000 and boundary rms 0.0167 rad (quantisation), and the same data
+  shifted by +pi gives identical numbers, so the shift-theta workaround is no longer needed.
+  Also fixed while there: the angular edge was being binned along theta instead of along u, which made every bin see
+  the whole patch. That was the reason case 7 read 0.97 rad instead of 0.20.
+- LENGTH SCALE. u is a path fraction, so a region that is round in (u, theta) is a different shape on every part and
+  a round marking comes out as a tall oval. measure() now takes `u_length` (the part's length, same units as
+  `radius`), reports du and dtheta in metres as well as fractions, and reports SHAPE: the asked aspect ratio, the
+  actual aspect ratio in metres, and a roundness number. circular_region(centre_u, centre_theta, diameter, u_length,
+  radius) returns the (u, theta) rectangle that is a circle on that part, so a caller asks in metres.
+  Before/after on a 4 m part with a 0.5 m radius, painting a real 0.20 m circle: asked in fractions the region is
+  4.00 times longer than wide and roundness reads 0.20; asked through circular_region the aspect is 1.00 and
+  roundness 0.82, the remaining 0.18 being the point lattice rather than the marking. Placement in metres 0.000.
+- scripts/test_mark1.py now has ten cases, all passing: the original seven plus the cap, the wrapped stripe and the
+  round eye.

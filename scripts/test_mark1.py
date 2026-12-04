@@ -10,7 +10,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, ".")
-from core.mark1 import Region, measure, report_lines, swept_tube  # noqa: E402
+from core.mark1 import Region, circular_region, measure, report_lines, swept_tube  # noqa: E402
 
 BASE = [0.50, 0.50, 0.50]
 MARK = [0.80, 0.10, 0.10]
@@ -88,6 +88,62 @@ tf = swept_tube(nt=180)
 r = measure(tf["u"], tf["theta"], paint(tf, 0.0, 1.001, t_lo=0.20, t_hi=1.771), Region(theta_range=(0.0, math.pi / 2)), MARK)
 check("placement dtheta (rad), 180-angle tube", r["placement"]["dtheta"], 0.20, 0.02)
 check("theta boundary rms", r["boundary"]["theta"]["lo"]["rms"], 0.20, 0.03)
+
+
+# ---------------------------------------------------------------- the donkey's three findings
+def tube_rings(nu=61, nt=48, radius=1.0, length=1.0):
+    """Tube whose last ring sits at exactly u = 1.0, so an end cap can be asked for exactly."""
+    us = np.linspace(0.0, 1.0, nu)
+    ts = (np.arange(nt) + 0.5) * (2 * math.pi / nt)
+    U, T = np.meshgrid(us, ts, indexing="ij")
+    return dict(u=U.ravel(), theta=T.ravel(), n=U.size, radius=radius, length=length)
+
+
+print("\n8. an end cap asked for exactly: region 0.935 to 1.0, the last ring sits at u = 1.0")
+tr = tube_rings()
+cap = (tr["u"] >= 0.935)
+col = [MARK if m else BASE for m in cap]
+half = measure(tr["u"], tr["theta"], col, Region((0.935, 1.0), closed="none"), MARK)
+full = measure(tr["u"], tr["theta"], col, Region((0.935, 1.0)), MARK)
+print("  before, half-open [0.935, 1.0): precision %.0f%%, asked %d points" % (100 * half["precision"], half["n_asked"]))
+print("  after,  closed     [0.935, 1.0]: precision %.0f%%, asked %d points" % (100 * full["precision"], full["n_asked"]))
+check("after: every marked point is inside", full["precision"], 1.0, 1e-9)
+check("after: the cap ring is counted", full["n_asked"] - half["n_asked"], 48, 0)
+print("  %-46s %s" % ("before: precision on the same marking", _fmt(half["precision"])))
+
+print("\n9. a stripe crossing theta zero, theta supplied in [-pi, pi]")
+tw = swept_tube(nt=120)
+th_signed = (tw["theta"] + math.pi) % (2 * math.pi) - math.pi     # what a caller with signed angles hands in
+band = np.abs(th_signed) < 0.20
+col = [MARK if m else BASE for m in band]
+r = measure(tw["u"], th_signed, col, Region(theta_range=(-0.20, 0.20)), MARK)
+print("  signed theta: dtheta %+.4f rad, theta boundary rms %.4f, precision %.2f, recall %.2f"
+      % (r["placement"]["dtheta"], r["boundary"]["theta"]["lo"]["rms"], r["precision"], r["recall"]))
+check("signed theta: placement", r["placement"]["dtheta"], 0.0, 0.02)
+check("signed theta: boundary rms is radians, not nonsense", r["boundary"]["theta"]["lo"]["rms"], 0.0, 0.02)
+shift = measure(tw["u"], tw["theta"], col, Region(theta_range=(-0.20, 0.20)), MARK)
+print("  unshifted theta (the old workaround): dtheta %+.4f, rms %.4f"
+      % (shift["placement"]["dtheta"], shift["boundary"]["theta"]["lo"]["rms"]))
+check("both frames agree", abs(shift["placement"]["dtheta"] - r["placement"]["dtheta"]), 0.0, 0.02)
+
+print("\n10. a round marking on a long thin part: u_length 4.0 m, radius 0.5 m")
+tu = swept_tube(nu=80, nt=120, radius=0.5, length=4.0)
+du_m = tu["u"] * 4.0 - 2.0
+dt_m = ((np.mod(tu["theta"], 2 * math.pi) + math.pi) % (2 * math.pi) - math.pi) * 0.5   # centred on theta 0
+eye = (du_m ** 2 + dt_m ** 2) <= 0.10 ** 2               # a real 0.20 m circle on the surface
+col = [MARK if m else BASE for m in eye]
+naive = Region((0.45, 0.55), (-0.10, 0.10))               # equal u and theta widths, asked in fractions
+circ = circular_region(0.50, 0.0, 0.20, u_length=4.0, radius=0.5)
+a = measure(tu["u"], tu["theta"], col, naive, MARK, u_length=4.0, radius=0.5)
+b = measure(tu["u"], tu["theta"], col, circ, MARK, u_length=4.0, radius=0.5)
+print("  before, asked in fractions: asked aspect %.2f, got %.2f, roundness %.2f"
+      % (a["shape"]["asked_aspect"], a["shape"]["actual_aspect"], a["shape"]["roundness"]))
+print("  after,  asked in metres   : asked aspect %.2f, got %.2f, roundness %.2f"
+      % (b["shape"]["asked_aspect"], b["shape"]["actual_aspect"], b["shape"]["roundness"]))
+check("before: the fraction rectangle is 4x longer than wide", a["shape"]["asked_aspect"], 4.0, 0.05)
+check("after: asked aspect is 1 (a circle)", b["shape"]["asked_aspect"], 1.0, 0.02)
+check("after: roundness within the lattice (before was 0.20)", b["shape"]["roundness"], 0.9, 0.15)
+check("after: placement in metres", b["placement"]["dist_m"], 0.0, 0.03)
 
 print("\n%d failure(s)" % len(fails))
 if fails:

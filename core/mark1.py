@@ -16,7 +16,12 @@ import math
 
 import numpy as np
 
-__all__ = ["Region", "measure", "colour_mask", "swept_tube", "report_lines"]
+__all__ = ["Region", "measure", "colour_mask", "swept_tube", "report_lines", "circular_region"]
+
+# Regions are CLOSED by default: a caller who asks for u 0.935 to 1.0 means to include the end cap that sits at
+# exactly u 1.0. Half-open was the first version and it silently dropped that ring (precision 61% for a marking that
+# covered the whole region). The bracket in every report says which convention was used.
+EPS = 1e-6
 
 
 class Region:
@@ -25,10 +30,13 @@ class Region:
     u_range / theta_range are half-open [lo, hi). theta_range may wrap (lo > hi means it crosses the seam).
     A region with theta_range=None spans all angles (a ring); u_range=None spans all u."""
 
-    def __init__(self, u_range=None, theta_range=None, name=""):
+    def __init__(self, u_range=None, theta_range=None, name="", closed="both"):
         self.u_range = tuple(u_range) if u_range else None
         self.theta_range = tuple(theta_range) if theta_range else None
         self.name = name
+        if closed not in ("both", "lo", "hi", "none"):
+            raise ValueError("closed must be both, lo, hi or none")
+        self.closed = closed
         if self.u_range and self.u_range[0] > self.u_range[1]:
             raise ValueError("u_range must be lo <= hi")
         if self.theta_range and self.theta_range[0] > self.theta_range[1] and (self.theta_range[1] + 2 * math.pi) < self.theta_range[0]:
@@ -41,18 +49,31 @@ class Region:
     def contains(self, u, theta):
         u = np.asarray(u, float)
         t = np.mod(np.asarray(theta, float), 2 * math.pi)
+        hi_closed = self.closed in ("both", "hi")
+        lo_closed = self.closed in ("both", "lo")
         ok = np.ones(u.shape, bool)
         if self.u_range:
-            ok &= (u >= self.u_range[0]) & (u < self.u_range[1])
+            lo, hi = self.u_range
+            ok &= (u >= lo - EPS) if lo_closed else (u >= lo + EPS)
+            ok &= (u <= hi + EPS) if hi_closed else (u < hi - EPS)
         if self.theta_range:
             lo, hi = self.theta_range
             lo = math.fmod(lo, 2 * math.pi) % (2 * math.pi)
             hi = math.fmod(hi, 2 * math.pi) % (2 * math.pi)
-            if self.wraps:
-                ok &= (t >= lo) | (t < hi)
+            # wrap is decided on the NORMALISED bounds: a caller who writes (-0.20, 0.20) means a patch straddling
+            # theta zero, and its lower bound normalises to 6.08, above its upper bound.
+            if lo > hi:
+                ok &= (t >= lo - EPS) | (t <= hi + EPS)
             else:
-                ok &= (t >= lo) & (t < hi)
+                ok &= (t >= lo - EPS) & (t <= hi + EPS) if hi_closed else (t >= lo - EPS) & (t < hi - EPS)
         return ok
+
+    def span_theta(self):
+        """Width of the theta range in radians, measured the short way round when it wraps."""
+        if not self.theta_range:
+            return 2 * math.pi
+        lo, hi = self.theta_range
+        return (hi - lo + 2 * math.pi) % (2 * math.pi) or 2 * math.pi
 
     def centre(self):
         cu = None if not self.u_range else 0.5 * (self.u_range[0] + self.u_range[1])
@@ -67,11 +88,13 @@ class Region:
 
     def describe(self):
         bits = []
+        hc = "]" if self.closed in ("both", "hi") else ")"
+        lc = "[" if self.closed in ("both", "lo") else "("
         if self.u_range:
-            bits.append("u %.3f to %.3f" % self.u_range)
+            bits.append("u %s%.3f to %.3f%s" % (lc, self.u_range[0], self.u_range[1], hc))
         if self.theta_range:
             lo, hi = self.theta_range
-            bits.append("theta %.2f to %.2f rad%s" % (lo, hi, " (wraps)" if self.wraps else ""))
+            bits.append("theta %s%.2f to %.2f%s rad%s" % (lc, lo, hi, hc, " (wraps)" if self.wraps else ""))
         return (self.name + ": " if self.name else "") + ", ".join(bits)
 
 
@@ -121,36 +144,49 @@ def _circ_delta(a, b):
     return d
 
 
-def _boundary(marked, u, theta, region, nbins=64, which="u"):
-    """Per-bin edge of the marked set against the asked edge.
+def _arc_extent(theta, base=0.0):
+    """Smallest arc containing every theta, in the frame rotated by -base. Handles wrap and negative input."""
+    k = np.sort(np.mod(np.asarray(theta, float) - base, 2 * math.pi))
+    if k.size < 2:
+        return 0.0
+    gaps = np.diff(np.concatenate([k, [k[0] + 2 * math.pi]]))
+    return float(2 * math.pi - gaps.max())
 
-    which='u': bins along theta, edge = min or max u of the marked points (a band's two long edges).
-    which='theta': bins along u, edge = min or max theta (a patch's two short edges).
-    Returns dict with rms (same units as the binned coordinate), jaggedness (mean |second difference| of the edge
-    curve), covered (fraction of bins with a marked point), n_bins.
+
+def _boundary(marked, u, theta, region, nbins=64, which="u"):
+    """Per-bin edge of the marked set against the asked edge, measured in the region's OWN frame.
+
+    which='u': bins along theta, edge = the along-sweep edge of the marking (a band's two long edges).
+    which='theta': bins along u, edge = the angular edge (a patch's two short edges). The angular axis is measured
+    from the asked region's own lower edge, so a marking that crosses theta zero, or theta supplied in [-pi, pi],
+    gives the same numbers as one that does not: 0 means the asked edge, not the world zero.
+
+    Returns {lo: {...}, hi: {...}} with rms (= bias plus spread), jaggedness (mean |second difference| of the edge
+    curve, i.e. high-frequency raggedness), covered (fraction of bins that reached the edge), n_bins, curve.
     """
     if which == "u":
-        key, edges = theta, (region.u_range or (None, None))
+        # long edges: bin along the angular axis, measure the along-sweep edge
+        if not region.u_range:
+            return None
+        val = np.asarray(u, float)
+        key = np.mod(np.asarray(theta, float), 2 * math.pi)
+        span = 2 * math.pi
+        t_lo, t_hi = region.u_range
     else:
-        key, edges = u, (region.theta_range or (None, None))
-    if not edges or edges[0] is None or edges[1] is None:
-        return None
-    lo, hi = edges
-    if which == "theta" and region.wraps:
-        hi = hi + 2 * math.pi
-    k = np.mod(np.asarray(key, float), 2 * math.pi) if which == "u" else np.asarray(key, float)
-    span = (2 * math.pi) if which == "u" else (hi - lo)
-    if which == "u":
-        base = 0.0
-    else:
-        base = lo
-    idx = np.floor(((k - base) % (2 * math.pi if which == "u" else 1e9)) / span * nbins).astype(int)
-    if which == "theta":
-        idx = np.floor((k - base) / span * nbins).astype(int)
-    idx = np.clip(idx, 0, nbins - 1)
-    val = np.asarray(u if which == "u" else theta, float)
+        # short edges: bin along u, measure the angular edge in the region's own rotated frame
+        if not region.theta_range:
+            return None
+        base = region.theta_range[0]
+        val = np.mod(np.asarray(theta, float) - base, 2 * math.pi)
+        uu = np.asarray(u, float)
+        u_lo = region.u_range[0] if region.u_range else float(uu.min())
+        u_hi = region.u_range[1] if region.u_range else float(uu.max())
+        span = max(1e-12, u_hi - u_lo)
+        key = uu - u_lo
+        t_lo, t_hi = 0.0, region.span_theta()
+    idx = np.clip(np.floor(key / span * nbins).astype(int), 0, nbins - 1)
     out = {}
-    for tag, fn in (("lo", np.min), ("hi", np.max)):
+    for tag, fn, target in (("lo", np.min, t_lo), ("hi", np.max, t_hi)):
         curve = np.full(nbins, np.nan)
         for b in range(nbins):
             sel = marked & (idx == b)
@@ -160,23 +196,26 @@ def _boundary(marked, u, theta, region, nbins=64, which="u"):
         if got.sum() == 0:
             out[tag] = None
             continue
-        target = lo if tag == "lo" else hi
         err = curve[got] - target
         second = np.abs(np.diff(curve[got], 2)) if got.sum() >= 3 else np.array([0.0])
-        # rms mixes a uniform shift with roughness; bias is the shift, spread is the roughness, so a marking that is
-        # in the right place with a ragged edge (bias 0, spread large) reads differently from one that is displaced.
         out[tag] = dict(rms=float(np.sqrt((err ** 2).mean())), bias=float(err.mean()), spread=float(err.std()),
                         jaggedness=float(second.mean()), covered=float(got.mean()), n_bins=int(got.sum()),
+                        frame="theta measured from the asked lower edge" if which == "theta" else "u",
                         curve=curve)
     return out
 
 
-def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=64, radius=None, marked=None):
+def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=64, radius=None, marked=None,
+            u_length=None):
     """Where did the marking land?
 
     u, theta: per-point parametric coordinates (theta in radians). colour: per-point RGB. region: Region.
     marked: optional precomputed bool array (else computed from mark_colour).
-    radius: optional; if given, angular offsets are also converted to length (r * dtheta) and combined with du.
+    radius: optional; the part's radius, so an angular offset becomes a length (r * dtheta).
+    u_length: optional; the part's length in the same units as radius, so u as a path FRACTION becomes a length
+    (u * u_length). Without it a region that is round in (u, theta) is a different shape on every part: with
+    u_length 4 and radius 0.5, equal u and theta widths are 8 times longer along the part than round it, which is the
+    tall-oval eye. With both scales supplied the report carries metres and a roundness number.
 
     Returns a dict; see report_lines for the human version. Never divides by zero.
     """
@@ -193,7 +232,8 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
     n_marked = int(marked.sum())
     both = int((asked & marked).sum())
     res = dict(region=region.describe(), n_points=int(n), n_asked=n_asked, n_marked=n_marked, n_in_both=both,
-               precision=None, recall=None, placement=None, boundary=None, status="ok", notes=[], radius=radius)
+               precision=None, recall=None, placement=None, boundary=None, shape=None, status="ok", notes=[],
+               radius=radius, u_length=u_length)
 
     # empty cases first: they are answers
     if n_asked == 0:
@@ -230,10 +270,34 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
         dist = abs(du)
     elif dt is not None:
         dist = abs(radius * dt) if radius else abs(dt)
-    res["placement"] = dict(du=du, dtheta=dt, dist=dist, mean_u=mu, mean_theta=mt, asked_u=cu, asked_theta=ct,
+    du_m = du * u_length if (du is not None and u_length) else None
+    dt_m = dt * radius if (dt is not None and radius) else None
+    dist_m = None
+    if du_m is not None and dt_m is not None:
+        dist_m = math.hypot(du_m, dt_m)
+    elif du_m is not None:
+        dist_m = abs(du_m)
+    elif dt_m is not None:
+        dist_m = abs(dt_m)
+    res["placement"] = dict(du=du, dtheta=dt, dist=dist, du_m=du_m, dtheta_m=dt_m, dist_m=dist_m,
+                            mean_u=mu, mean_theta=mt, asked_u=cu, asked_theta=ct,
                             u_min=float(u[marked].min()), u_max=float(u[marked].max()),
                             theta_min=float(np.mod(theta[marked], 2 * math.pi).min()),
                             theta_max=float(np.mod(theta[marked], 2 * math.pi).max()))
+
+    # shape: is the marking the shape that was asked for, in physical units? Only meaningful with both scales.
+    if u_length and radius:
+        aw_u = (region.u_range[1] - region.u_range[0]) * u_length if region.u_range else None
+        aw_t = region.span_theta() * radius if region.theta_range else None
+        mu_u = (float(u[marked].max()) - float(u[marked].min())) * u_length
+        mu_t = _arc_extent(theta[marked], region.theta_range[0] if region.theta_range else 0.0) * radius
+        asked_aspect = (aw_u / aw_t) if (aw_u and aw_t) else None
+        actual_aspect = (mu_u / mu_t) if mu_t else None
+        res["shape"] = dict(asked_width_u_m=aw_u, asked_width_theta_m=aw_t, actual_width_u_m=mu_u,
+                            actual_width_theta_m=mu_t, asked_aspect=asked_aspect, actual_aspect=actual_aspect,
+                            aspect_ratio=(actual_aspect / asked_aspect) if (asked_aspect and actual_aspect) else None,
+                            roundness=(min(asked_aspect, actual_aspect) / max(asked_aspect, actual_aspect))
+                            if (asked_aspect and actual_aspect) else None)
 
     b = {}
     if both == 0:
@@ -280,6 +344,9 @@ def report_lines(r, unit="u"):
             bits.append("dtheta %+.1f deg" % math.degrees(p["dtheta"]))
         if p["dist"] is not None:
             bits.append("distance %.3f" % p["dist"])
+        if p.get("dist_m") is not None:
+            bits.append("in metres: du %.3f, dtheta %.3f, distance %.3f" % (p["du_m"], p["dtheta_m"] or 0.0,
+                                                                            p["dist_m"]))
         out.append("placement: " + ", ".join(bits) + ("   (units: u and radians; distance uses radius %.3f)" % r["radius"]
                                                       if r["radius"] else ""))
     for which, v in (r.get("boundary") or {}).items():
@@ -290,9 +357,26 @@ def report_lines(r, unit="u"):
             out.append("boundary (%s edge %s): rms %.4f = bias %+.4f plus spread %.4f, jaggedness %.4f, "
                        "%d of %d bins reached"
                        % (which, tag, e["rms"], e["bias"], e["spread"], e["jaggedness"], e["n_bins"], 64))
+    sh = r.get("shape")
+    if sh and sh.get("asked_aspect"):
+        out.append("shape: asked %.2f x longer along the part than round it, got %.2f, roundness %.2f"
+                   % (sh["asked_aspect"], sh["actual_aspect"] or float("nan"), sh["roundness"] or float("nan")))
     for note in r.get("notes", []):
         out.append("note: " + note)
     return out
+
+
+def circular_region(centre_u, centre_theta, diameter, u_length, radius, name=""):
+    """The (u, theta) rectangle that is a CIRCLE of the given diameter on a part of this length and radius.
+
+    This is the answer to "the eye came out as a tall oval": ask in metres, not in fractions. A circle needs a wider
+    theta span than u span whenever the part is long and thin."""
+    if diameter <= 0 or u_length <= 0 or radius <= 0:
+        raise ValueError("diameter, u_length and radius must be positive")
+    du = 0.5 * diameter / u_length
+    dt = 0.5 * diameter / radius
+    return Region((centre_u - du, centre_u + du), (centre_theta - dt, centre_theta + dt),
+                  name=name or "circle d=%.3g m" % diameter)
 
 
 def swept_tube(nu=60, nt=48, radius=1.0, length=1.0):
