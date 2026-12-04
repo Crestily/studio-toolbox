@@ -1,0 +1,77 @@
+# branch1: the branching growth engine (engine/branch1.py) and its tree scene
+
+Replaces the recursive branch system: a generation counter with a branch probability and a length/radius ramp
+per generation is a fractal, and in a fractal every branch is the same object at a different scale. This engine
+grows a network by space colonisation (Prusinkiewicz, Lane and Runions, Eurographics 2007) and derives its
+hierarchy from the graph.
+
+## What the engine is
+
+`engine/branch1.py`, general, no object names:
+
+| stage | call | what it does |
+| --- | --- | --- |
+| spatial attraction | `attract`, `attract_clustered` | points in a growth volume (a field), uniform or in clumps; optional clearance |
+| 2 growth | `grow` | colonisation: a node advances one step toward the mean direction of the points within `influence`, points within `kill` are consumed. Tropism, a direction field, a floor, and `branch_min` (how many points a node needs to advance) are all parameters |
+| graph | `Network` | nodes + one parent per node; `contract` derives branches (the axis runs through a fork, every lateral is its own branch; a node flagged `lateral` always starts one) |
+| hierarchy | `kinds` | kind = depth from the axis, capped at the last name. Nothing is typed at growth time |
+| 3 taper | `pipe` | r_parent^n = sum(r_child^n) at every node, then smoothed along the axis and made monotone toward the tip. `base_radius` scales the whole network (the graph fixes the distribution, the scene the size) |
+| 4 mechanics | `mechanics` | load droop: theta = droop*load*L^2/(E*r^4) accumulated down the graph, then collision resolution between members above a radius |
+| 5 surface | `sweep`, `collars` | variable-radius sweeps (sides from the radius), and fillet-union collars at the forks through core/skin1.py |
+| 6 sites | `sites` | one attachment per terminal of a chosen kind, so a foliage or capillary layer binds to the graph |
+
+Self-test: `python3 -m engine.branch1`.
+
+## The scene: scenes/branch1_tree.py, rendered by scenes/branch1_render.py
+
+Four colonisation stages of decreasing step, each seeded from the previous stage's nodes: 0.52 / 0.28 / 0.15 /
+0.085 m. The crown volume is a `profile` field (engine/fields.py) with the attraction points in its outer shell,
+in clumps, so the interior keeps its old limbs and the light - and the twigs - is at the outside. Roots are the
+same engine in another volume below the collar, with a downward tropism and a floor.
+
+## Pass 1 (Dec 4, 14:01 PST): first bare tree, no leaves
+
+Renders (renders/branch1/, clay, margin 1.20, 820x1100, ss 2):
+
+- `tree_b1_p07_side_clay_ad325d8b.png` - margins T/B/L/R 0.209/0.193/0.147/0.143
+- `tree_b1_p07_three4_clay_3f373a09.png` - margins 0.274/0.247/0.202/0.214
+
+Graph: 28,350 nodes, 2,587 branches.
+
+| kind | branches | length | m each |
+| --- | --- | --- | --- |
+| stem | 1 | 5.5 m | 5.5 |
+| primary | 10 | 76 m | 7.6 |
+| secondary | 47 | 217 m | 4.6 |
+| twig | 462 | 755 m | 1.6 |
+| fine | 2,067 | 1,435 m | 0.7 |
+
+Depth distribution (branches per fork level): 1, 10, 47, 462, 2067. No branch is typed: the kinds are the depth
+from the axis in the contracted branch tree.
+
+Taper: pipe model, exponent 1.60 (area preserving is 2.0; a 1.6 exponent is what a network with a few thousand
+terminals needs to reach a 0.14-of-height stem without 22 mm twigs), tip radius 4.5 mm, scaled so the stem base
+is 0.355 m before the flare. Stem base 0.763 m after the flare table, finest 2.7 mm, taper 278:1.
+
+Junctions: 9 fused through `skin1.fillet_union`. At the thickest one (r_parent 0.277 m, r_child 0.195 m, fillet
+0.147 m, h 0.056 m) the sharpest concave crease within 2.5 child radii of the fork is **158.4 deg for a plain
+union and 35.3 deg for the fillet** on the same two tubes at the same h. The fillet is not a smooth blend at
+this resolution: 35 deg is still a visible line, and the mesh h (min radius / 3.5) is the limit, not the operator.
+
+Trunk: widest mass below 0.35 m height is **0.139 of silhouette height** against the reference target of about
+0.14. The flare is a table over the stem's own height, not a solid bolted on the bottom, and the buttress lobes
+are a section modulation whose amplitude grows toward the collar in world azimuth, so the ridges line up with
+the root arms. On this pass the roots are too few, too fat and lie on the ground: they read as snakes, and the
+collar between them and the stem still reads as a bulge. Not fixed.
+
+Crown: a network with visible limbs and gaps, not a solid mass - but the twigs are evenly spread through the
+shell, so it reads as a lace with no lobes. The next pass is one crown lobe per primary limb (the code for it is
+written and was reverted for time: it made the build 30x slower and was not measured).
+
+## Render rules held here
+
+- Every render is clay and colour, pass number and 8-char content hash in the name, own directory under
+  `renders/`, never reused.
+- The frame carries a margin on all four sides, and the four margins are printed with every render
+  (`scenes/branch1_render.py`, MARGIN = 1.20). A number measured next to a cut edge is not a number.
+- Shape only: no ground, no sky, no haze, no post.

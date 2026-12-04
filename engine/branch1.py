@@ -1,0 +1,743 @@
+"""branch1: a general branching-growth engine. Numbers only; no object names anywhere.
+
+A network is grown by space colonisation (Prusinkiewicz, Lane and Runions, "Modeling Trees with a Space
+Colonization Algorithm", Eurographics 2007): attraction points fill a growth volume, every growing node
+advances one step toward the mean direction of the points near it, the points it reaches are consumed, and
+the loop repeats until nothing is left to reach. Nothing in the process knows what the network is. Hierarchy,
+competition and death are consequences of it: a node with points near it grows, a node without them stops,
+and a branch that loses its points dies where it stands.
+
+The same five stages serve any branching network - a crown, a root system, a vessel bed, a river delta:
+
+  1 axis      a stem's own path and its section, from a [normalised height, radius] table if the caller has one
+  2 growth    colonisation in stages of decreasing step (coarse architecture first, then the fine network)
+  3 taper     pipe-model radii over the graph:  r_parent^n = sum(r_child^n)
+  4 mechanics load droop (a branch bends under what it carries) and collision resolution between branches
+  5 surface   variable-radius sweeps, plus a fillet-union collar at every fork (core/skin1.py)
+
+Stage 6 (where a later layer attaches) is `sites()`: one attachment per terminal of a chosen kind, so a
+foliage, capillary or leaf stage binds to the graph instead of floating near it.
+
+A network is a node cloud plus a parent per node. Branches are derived, not typed: `contract()` walks the
+node graph along its dominant child at every fork, so a branch is a run that carries the axis through its
+forks and every lateral is its own branch. `kinds()` then reads the branch tree and labels each branch by its
+depth from the axis - which is why a network grown by this file has structural kinds without anyone naming
+them at growth time.
+
+Run the self-test:  python3 -m engine.branch1
+"""
+import numpy as np
+from scipy.spatial import cKDTree
+
+# ------------------------------------------------------------------------------------------ spatial attraction
+def attract(volume, lo, hi, n, seed=0, min_dist=0.0, weight=None, tries=60):
+    """n attraction points inside a growth volume.
+
+    volume(P) -> (N,) signed field, positive inside. weight(P) -> (N,) in 0..1 is an extra acceptance
+    probability (put points on the outside of a crown, or away from an axis); None means uniform.
+    min_dist keeps points apart by dart throwing on a grid; it costs a python loop, so leave it 0 for
+    the fine stages and set it only where a coarse stage needs even spacing."""
+    rng = np.random.default_rng(seed)
+    lo = np.asarray(lo, float)
+    hi = np.asarray(hi, float)
+    out = []
+    grid = {}
+    cell = max(float(min_dist), 1e-9)
+    if min_dist <= 0:
+        for _ in range(tries):
+            m = max(4000, 3 * (n - len(out)))
+            P = lo + rng.random((m, 3)) * (hi - lo)
+            ok = np.ones(m, bool) if volume is None else (volume(P) > 0)
+            if weight is not None:
+                ok &= rng.random(m) < np.clip(weight(P), 0, 1)
+            take = P[ok][:n - len(out)]
+            out.extend(take.tolist())
+            if len(out) >= n:
+                break
+        return np.array(out, float) if out else np.zeros((0, 3))
+    for _ in range(tries):
+        m = max(4000, 3 * (n - len(out)))
+        P = lo + rng.random((m, 3)) * (hi - lo)
+        ok = np.ones(m, bool) if volume is None else (volume(P) > 0)
+        if weight is not None:
+            ok &= rng.random(m) < np.clip(weight(P), 0, 1)
+        for p in P[ok]:
+            if len(out) >= n:
+                break
+            k = tuple((p / cell).astype(np.int64))
+            bad = False
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        for q in grid.get((k[0] + dx, k[1] + dy, k[2] + dz), ()):
+                            if float(((p - q) ** 2).sum()) < min_dist * min_dist:
+                                bad = True
+                                break
+                        if bad:
+                            break
+                    if bad:
+                        break
+                if bad:
+                    continue
+            grid.setdefault(k, []).append(p)
+            out.append(p.tolist())
+        if len(out) >= n:
+            break
+    return np.array(out, float) if out else np.zeros((0, 3))
+
+
+def attract_clustered(volume, lo, hi, n, clusters=40, sigma=0.6, seed=0, weight=None):
+    """Attraction points in clumps instead of a uniform fill. Light is not spread evenly through a crown: it
+    comes in patches between the limbs, so the points a network grows toward are grouped, and the network
+    leaves gaps between the groups. sigma is the clump radius in the same units as the volume."""
+    rng = np.random.default_rng(seed)
+    lo = np.asarray(lo, float); hi = np.asarray(hi, float)
+    centres = attract(volume, lo, hi, clusters, seed=seed, weight=weight)
+    if not len(centres):
+        return np.zeros((0, 3))
+    per = int(np.ceil(n / max(len(centres), 1)))
+    out = []
+    for c in centres:
+        P = c + rng.normal(0, sigma, (per, 3))
+        ok = np.ones(len(P), bool) if volume is None else (volume(P) > 0)
+        out.append(P[ok][:per])
+    P = np.vstack(out)
+    return P[:n] if len(P) > n else P
+
+
+def _unit(v, eps=1e-9):
+    v = np.asarray(v, float)
+    n = np.linalg.norm(v, axis=-1, keepdims=True)
+    return v / np.maximum(n, eps)
+
+
+# ------------------------------------------------------------------------------------------ 2 growth
+def grow(seeds, points, step=0.12, influence=0.55, kill=0.24, max_iter=400, straight=0.35,
+         tropism=(0.0, 0.0, 1.0), tropism_w=0.0, direction_field=None, direction_w=0.0,
+         floor=None, max_nodes=400000, branch_min=0.0, seed_rng=0):
+    """One colonisation run.
+
+    seeds: list of (position, direction). Each seed starts a growing node; its parent is -1 in the returned
+    array, so the caller joins the run to its own network by offsetting and re-pointing those.
+    points: (N,3) attraction points.
+    influence: a point pulls only on nodes within this distance. kill: a point is consumed when a node comes
+    this close. step: how far a node advances per iteration. straight: how much a node keeps its own heading
+    (0 = pure mean direction of the points, 1 = no turning). tropism/direction_field add a vector preference
+    (light, gravity, a flow) with weights tropism_w/direction_w. floor: nodes are held at or above this z
+    (a ground run that slides along the floor instead of leaving it).
+    branch_min: a node needs at least this many claimed points to advance; raising it is what makes a weak
+    branch die rather than crawl.
+
+    Returns dict(P, parent, direction, gen): node positions, local parent (-1 = a seed), the heading each node
+    was grown with, and the generation (iteration) it appeared in."""
+    seeds = list(seeds)
+    if not seeds:
+        return dict(P=np.zeros((0, 3)), parent=np.zeros(0, int), direction=np.zeros((0, 3)), gen=np.zeros(0, int))
+    P = [np.asarray(s[0], float) for s in seeds]
+    par = [-1] * len(seeds)
+    dirs = [_unit(s[1]) for s in seeds]
+    gen = [0] * len(seeds)
+    active = list(range(len(seeds)))
+    alive = np.asarray(points, float).reshape(-1, 3)
+    trop = _unit(np.asarray(tropism, float)) if tropism_w else None
+    it = 0
+    while len(alive) and it < max_iter and len(P) < max_nodes:
+        it += 1
+        A = np.array([P[i] for i in active])
+        d, idx = cKDTree(A).query(alive, distance_upper_bound=influence)
+        ok = idx < len(A)
+        if not ok.any():
+            break
+        claimed = alive[ok]
+        owner = idx[ok]
+        v = _unit(claimed - A[owner])
+        sums = np.zeros((len(active), 3))
+        cnt = np.zeros(len(active))
+        np.add.at(sums, owner, v)
+        np.add.at(cnt, owner, 1)
+        fresh = np.nonzero(cnt > branch_min)[0]
+        if not len(fresh):
+            break
+        newP = np.zeros((len(fresh), 3))
+        newd = np.zeros((len(fresh), 3))
+        for k, j in enumerate(fresh):
+            i = active[j]
+            d0 = _unit(sums[j])
+            if straight:
+                d0 = _unit(d0 + straight * dirs[i])
+            if trop is not None:
+                d0 = _unit(d0 + tropism_w * trop)
+            if direction_field is not None:
+                df = np.asarray(direction_field(P[i][None]), float).reshape(3)
+                d0 = _unit(d0 + direction_w * _unit(df))
+            p = P[i] + step * d0
+            if floor is not None and p[2] < floor:
+                p[2] = floor
+            newP[k] = p
+            newd[k] = d0
+        base = len(P)
+        for k, j in enumerate(fresh):
+            P.append(newP[k])
+            par.append(active[j])
+            dirs.append(newd[k])
+            gen.append(it)
+        dk, _ = cKDTree(newP).query(alive, distance_upper_bound=kill)
+        alive = alive[~(dk < kill)]
+        active = list(range(base, len(P)))
+    return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float), gen=np.array(gen, int))
+
+
+# ------------------------------------------------------------------------------------------ the graph
+class Network:
+    """A branching network: nodes, one parent per node, and everything derived from that.
+
+    The caller assembles the node cloud (a stem path, one or more colonisation runs joined to it, more runs
+    for another system such as roots) and this class derives the rest: branches, hierarchy, radii, kinds.
+    Every derived table is a column, so nothing downstream has to know how the cloud was made."""
+
+    def __init__(self, nodes, parent, system=None, lateral=None):
+        self.P = np.asarray(nodes, float).reshape(-1, 3)
+        self.parent = np.asarray(parent, int).reshape(-1)
+        self.n = len(self.P)
+        self.system = np.asarray(system if system is not None else ['main'] * self.n, dtype=object)
+        # lateral[i]: node i begins a new branch by construction (the first node of a growth run seeded from
+        # an existing network is a lateral, not a continuation of the branch it left from)
+        self.lateral = np.zeros(self.n, bool) if lateral is None else np.asarray(lateral, bool).reshape(-1)
+        self.children = [[] for _ in range(self.n)]
+        for i, p in enumerate(self.parent):
+            if p >= 0:
+                self.children[int(p)].append(i)
+        self.seg_len = np.zeros(self.n)
+        for i, p in enumerate(self.parent):
+            if p >= 0:
+                self.seg_len[i] = float(np.linalg.norm(self.P[i] - self.P[int(p)]))
+        self.r = np.zeros(self.n)                 # radius at each node (stage 3)
+        self.branch_of = np.full(self.n, -1, int)
+        self.branches = []                        # list of dict(path=[nodes], parent=branch id, tip=node)
+        self.bparent = np.zeros(0, int)
+        self.depth = np.zeros(0, int)
+        self.order = np.zeros(0, int)
+        self.kind = np.zeros(0, dtype=object)
+        self.load = np.zeros(self.n)
+
+    # ---- 2b contraction: the axis runs through a fork, every lateral is its own branch
+    def contract(self):
+        kids = self.children
+        roots = [i for i in range(self.n) if self.parent[i] < 0]
+        starts = set(roots)
+        starts.update(int(i) for i in np.nonzero(self.lateral)[0])
+        for i in range(self.n):
+            if len(kids[i]) >= 2:
+                starts.update(kids[i])                 # every child of a fork begins a branch
+        # a node with no parent that is not a root start is impossible; walk every branch down its axis
+        starts = sorted(starts)
+        taken = np.zeros(self.n, bool)
+        branches = []
+        for s in starts:
+            if taken[s]:
+                continue
+            path = [s]
+            taken[s] = True
+            cur = s
+            while True:
+                if not kids[cur]:
+                    break
+                if len(kids[cur]) == 1:
+                    if self.lateral[kids[cur][0]]:
+                        break                          # the branch ends here; a lateral starts its own
+                    nxt = kids[cur][0]
+                else:
+                    # the axis continues along the child that carries the most of the network AND keeps the
+                    # heading: a limb leaving at a wide angle is a lateral even when it is large, which is what
+                    # keeps a stem a stem through every socket on it
+                    p = self.parent[cur]
+                    d0 = _unit(self.P[cur] - self.P[p]) if p >= 0 else None
+                    score = []
+                    for k in (kids[cur] if all(self.lateral[k] for k in kids[cur]) else [k for k in kids[cur] if not self.lateral[k]]):
+                        sc = float(self._subtree_size(k))
+                        if d0 is not None:
+                            c = float(np.dot(d0, _unit(self.P[k] - self.P[cur])))
+                            sc *= 0.5 + 0.5 * max(c, 0.0)
+                        score.append(sc)
+                    nxt = kids[cur][int(np.argmax(score))]
+                if taken[nxt]:
+                    break
+                path.append(nxt)
+                taken[nxt] = True
+                cur = nxt
+            branches.append(dict(path=path, tip=path[-1], start=s))
+        for b, br in enumerate(branches):
+            for i in br['path']:
+                self.branch_of[i] = b
+        # parent branch: the branch that owns the start node's parent
+        bparent = np.full(len(branches), -1, int)
+        for b, br in enumerate(branches):
+            p = self.parent[br['start']]
+            if p >= 0:
+                bparent[b] = self.branch_of[p]
+        self.branches = branches
+        self.bparent = bparent
+        # depth from the axis, and Strahler order, both read off the branch tree
+        bchildren = [[] for _ in branches]
+        for b, p in enumerate(bparent):
+            if p >= 0:
+                bchildren[p].append(b)
+        self.bchildren = bchildren
+        depth = np.zeros(len(branches), int)
+        for b in self._topo_branches():
+            if bparent[b] >= 0:
+                depth[b] = depth[bparent[b]] + 1
+        order = np.ones(len(branches), int)
+        for b in reversed(self._topo_branches()):
+            ks = [order[c] for c in bchildren[b]]
+            if not ks:
+                order[b] = 1
+            else:
+                ks.sort(reverse=True)
+                order[b] = ks[0] if (len(ks) == 1 or ks[0] > ks[1]) else ks[0] + 1
+        self.depth = depth
+        self.order = order
+        return self
+
+    def _subtree_size(self, i):
+        s, stack = 0, [i]
+        while stack:
+            k = stack.pop()
+            s += 1
+            stack.extend(self.children[k])
+        return s
+
+    def _topo_branches(self):
+        """Branch ids in order of increasing depth (parents before children)."""
+        out, stack = [], [b for b, p in enumerate(self.bparent) if p < 0]
+        while stack:
+            b = stack.pop(0)
+            out.append(b)
+            stack.extend(self.bchildren[b])
+        return out
+
+    # ---- 3 taper: the pipe model over the node graph
+    def pipe(self, exponent=2.3, tip_radius=0.004, taper_smooth=0.35, base_radius=None):
+        """r_parent^n = sum(r_child^n), applied at every node: a node's radius is what its subtree has to
+        carry, so the trunk is thick because the whole network hangs on it, and the finest twig is thin
+        because nothing hangs on it. The branch axis then carries the taper down its own length, which is
+        the same equation read one node at a time."""
+        r = np.zeros(self.n)
+        for i in reversed(self._topo_nodes()):
+            ks = self.children[i]
+            if not ks:
+                r[i] = tip_radius
+            else:
+                r[i] = float((np.sum(r[ks] ** exponent)) ** (1.0 / exponent))
+        # a branch's own profile: smooth along the axis, then never let it grow toward the tip
+        for br in self.branches:
+            path = br['path']
+            if len(path) < 2:
+                continue
+            v = r[path].copy()
+            for _ in range(2):
+                v[1:-1] = (1 - taper_smooth) * v[1:-1] + taper_smooth * 0.5 * (v[:-2] + v[2:])
+            v = np.minimum.accumulate(v)
+            r[path] = v
+        if base_radius is not None:
+            # the graph fixes the DISTRIBUTION of size (who carries what); the absolute size is a scene number.
+            # Scaling every radius keeps the ratios and every taper, and lets a network be built at any scale.
+            roots = [b for b, p in enumerate(self.bparent) if p < 0]
+            top = max([r[self.branches[b]['path'][0]] for b in roots], default=0.0)
+            if top > 0:
+                r *= float(base_radius) / top
+        self.r = r
+        self.exponent = exponent
+        self.tip_radius = tip_radius
+        return self
+
+    def _topo_nodes(self):
+        out, stack = [], [i for i in range(self.n) if self.parent[i] < 0]
+        while stack:
+            i = stack.pop()
+            out.append(i)
+            stack.extend(self.children[i])
+        return out
+
+    # ---- hierarchy labels, read off the graph
+    def kinds(self, names=('axis', 'primary', 'secondary', 'twig', 'fine')):
+        """A branch's kind is its depth from the axis, capped at the last name. Nothing is typed at growth
+        time: the depth is the number of forks the network had to pass through to reach it, so a branch that
+        competes its way up the tree is a primary and one that lives on a primary is a secondary."""
+        d = self.depth
+        k = np.array([names[min(int(x), len(names) - 1)] for x in d], dtype=object)
+        self.kind = k
+        return self
+
+    def stats(self):
+        kinds = {}
+        for b, k in enumerate(self.kind):
+            e = kinds.setdefault(k, dict(branches=0, nodes=0, length=0.0))
+            e['branches'] += 1
+            e['nodes'] += len(self.branches[b]['path'])
+            e['length'] += float(sum(self.seg_len[i] for i in self.branches[b]['path']))
+        hist = np.bincount(self.depth) if len(self.depth) else np.zeros(1, int)
+        return dict(kinds=kinds, depth_hist=hist, n_nodes=self.n, n_branches=len(self.branches),
+                    r_base=float(self.r[[b for b, p in enumerate(self.bparent) if p < 0][0]]) if len(self.branches) else 0.0,
+                    r_min=float(self.r[self.r > 0].min()) if (self.r > 0).any() else 0.0,
+                    r_max=float(self.r.max()) if self.n else 0.0)
+
+    # ---- 4 mechanics
+    def mechanics(self, droop=0.0, modulus=1.0, floor=None, collisions=0, collision_margin=0.02,
+                  collision_iters=3, smooth=0.0, max_droop=0.35, collision_min_radius=0.02):
+        """Two loads, in order.
+
+        droop: a branch bends under what it carries. Each node is rotated about its support by an angle that
+        grows with the mass above it and with the span, and falls with its own stiffness (a tube's second
+        moment is r^4): theta = droop * load * L^2 / (modulus * r^4), clamped. Applied down the graph, the
+        rotations accumulate toward the tips, so a limb sags as one curve and not as a translated copy.
+        collisions: branches that come within the sum of their radii plus a margin are pushed apart along the
+        line between them. Only the push is applied, so the network stays connected and the paths only bend.
+        """
+        if droop:
+            self._mass()
+            disp = np.zeros((self.n, 3))
+            order = self._topo_nodes()
+            for i in order:
+                p = self.parent[i]
+                if p < 0:
+                    continue
+                L = self.seg_len[i]
+                st = max(self.r[i] ** 4, 1e-12)
+                ang = min(max_droop, droop * self.load[i] * L * L / (modulus * st))
+                if ang <= 0:
+                    disp[i] = disp[p]
+                    continue
+                d = self.P[i] - self.P[p]
+                g = np.array([0.0, 0.0, -1.0])
+                axis = np.cross(d, g)
+                na = np.linalg.norm(axis)
+                if na < 1e-9:
+                    disp[i] = disp[p]
+                    continue
+                axis /= na
+                R = _rot(axis, ang)
+                disp[i] = disp[p] + (R @ d - d)
+            for i in order:
+                self.P[i] += disp[i]
+        if collisions:
+            self._collide(collision_margin, collision_iters, min_radius=collision_min_radius)
+        if smooth:
+            for br in self.branches:
+                path = br['path']
+                if len(path) < 3:
+                    continue
+                Q = self.P[path].copy()
+                for _ in range(int(smooth)):
+                    Q[1:-1] = 0.5 * Q[1:-1] + 0.25 * (Q[:-2] + Q[2:])
+                self.P[path] = Q
+        if floor is not None:
+            self.P[:, 2] = np.maximum(self.P[:, 2], floor)
+        self._recompute()
+        return self
+
+    def _mass(self):
+        m = np.zeros(self.n)
+        for i in reversed(self._topo_nodes()):
+            own = np.pi * self.r[i] ** 2 * max(self.seg_len[i], 1e-6) * 1.0
+            m[i] = own + float(np.sum(m[self.children[i]]))
+        self.load = m
+        return m
+
+    def _collide(self, margin, iters, min_radius=0.0, max_pairs=400000):
+        # only the members thick enough to be worth separating: a twig that grazes another twig is not a
+        # collision a viewer can see, and searching every pair at the thickest radius is what costs memory
+        segs = [(i, self.parent[i]) for i in range(self.n)
+                if self.parent[i] >= 0 and 0.5 * (self.r[i] + self.r[self.parent[i]]) >= min_radius]
+        if not segs:
+            return
+        A = np.array([self.P[a] for a, _ in segs])
+        B = np.array([self.P[b] for _, b in segs])
+        ra = np.array([self.r[a] for a, _ in segs])
+        rb = np.array([self.r[b] for _, b in segs])
+        rr = 0.5 * (ra + rb) + margin
+        segs_i = np.array(segs, int)
+        mid = 0.5 * (A + B)
+        push = np.zeros((self.n, 3))
+        cnt = np.zeros(self.n)
+        for _ in range(int(iters)):
+            tr = cKDTree(mid)
+            pairs = tr.query_pairs(float(2 * rr.max()), output_type='ndarray')
+            if not len(pairs):
+                break
+            if len(pairs) > max_pairs:
+                pairs = pairs[::int(np.ceil(len(pairs) / max_pairs))]
+            i, j = pairs[:, 0], pairs[:, 1]
+            keep = rr[i] + rr[j] > 0
+            i, j = i[keep], j[keep]
+            # closest points between the two segments (a cheap midpoint-to-midpoint push is enough here)
+            dvec = mid[j] - mid[i]
+            dist = np.linalg.norm(dvec, axis=1)
+            need = rr[i] + rr[j]
+            over = need - dist
+            sel = over > 1e-6
+            if not sel.any():
+                break
+            i, j, dvec, dist, over = i[sel], j[sel], dvec[sel], dist[sel], over[sel]
+            nd = np.where(dist[:, None] < 1e-9, np.array([[1.0, 0, 0]]), dvec / np.maximum(dist[:, None], 1e-9))
+            step = 0.5 * over[:, None] * nd
+            ai, bi = segs_i[:, 0][i], segs_i[:, 1][i]
+            aj, bj = segs_i[:, 0][j], segs_i[:, 1][j]
+            np.add.at(push, ai, -step); np.add.at(push, bi, -step)
+            np.add.at(push, aj, step); np.add.at(push, bj, step)
+            np.add.at(cnt, ai, 1.0); np.add.at(cnt, bi, 1.0)
+            np.add.at(cnt, aj, 1.0); np.add.at(cnt, bj, 1.0)
+            m = cnt > 0
+            self.P[m] += push[m] / cnt[m][:, None]
+            push[:] = 0
+            cnt[:] = 0
+            A = np.array([self.P[a] for a, _ in segs])
+            B = np.array([self.P[b] for _, b in segs])
+            mid = 0.5 * (A + B)
+
+    def _recompute(self):
+        for i, p in enumerate(self.parent):
+            if p >= 0:
+                self.seg_len[i] = float(np.linalg.norm(self.P[i] - self.P[int(p)]))
+
+    # ---- 5 surface
+    def sweep(self, facet=0.02, min_sides=4, max_sides=24, station=0.0, cap='round', shape=None):
+        """Variable-radius sweep of every branch: one tube per branch, sides from the radius (a tube is only
+        as round as its own size needs), a radius at every station, round caps at the tips. Returns a list of
+        (V, F, branch id) so the caller can group them by kind or colour."""
+        out = []
+        for b, br in enumerate(self.branches):
+            path = br['path']
+            if len(path) < 2:
+                continue
+            Q = self.P[path]
+            r = self.r[path]
+            if station > 0:
+                Q, r = _resample_radius(Q, r, station)
+            sides = int(np.clip(np.ceil(2 * np.pi * float(r.max()) / facet), min_sides, max_sides))
+            sh = None if shape is None else (lambda u, th, Bv, Nv, b=b: shape(b, u, th, Bv, Nv))
+            V, F = _tube(Q, r, sides, cap=cap, shape=sh)
+            out.append((V, F, b))
+        return out
+
+    def collars(self, min_radius=0.035, fillet=0.75, h_rel=4.0, sides_up=(0, 0, 1), max_depth=3, max_count=64):
+        """Fillet-union collars at the forks, through core/skin1.py (the skinning engine's operator, not a
+        second blend). For a fork whose branches are thick enough to show a crease, the parent and child are
+        rebuilt as two capped sweep fields and joined with fillet_union: min(a,b) everywhere except inside
+        the corner, where it is an arc tangent to both surfaces, so the join is G1 and only the crease gains
+        material. The collar solid is slightly inside both tubes and only reaches outside them in the crease,
+        so what shows in the render is the fillet and nothing else.
+
+        Returns a list of (V, F, branch id). Cheap: each collar is meshed in its own small box."""
+        import sys, os
+        here = os.path.dirname(os.path.abspath(__file__))
+        root = os.path.dirname(here)
+        if os.path.join(root, 'core') not in sys.path:
+            sys.path.insert(0, os.path.join(root, 'core'))
+        import core41, core12, skin1
+        out = []
+        for b, br in enumerate(self.branches):
+            p = self.bparent[b]
+            if p < 0:
+                continue
+            node = br['start']
+            rp = float(self.r[self.parent[node]])
+            rc = float(self.r[node])
+            if min(rp, rc) < min_radius or self.depth[b] > max_depth:
+                continue
+            if len(out) >= max_count:
+                break
+            # the two tubes, cut back to a short run either side of the fork
+            ppath = self.branches[p]['path']
+            k = ppath.index(self.parent[node]) if self.parent[node] in ppath else len(ppath) - 1
+            pa = ppath[max(0, k - 2):k + 3]
+            cpath = br['path'][:min(4, len(br['path']))]
+            if len(pa) < 2 or len(cpath) < 2:
+                continue
+            A = self.P[pa]
+            C = self.P[cpath]
+            ra = float(self.r[pa[-1]])
+            rca = float(self.r[cpath[0]])
+            secA = (lambda u, ra=ra: (np.full(np.shape(u), 0.995 * ra), np.full(np.shape(u), 0.995 * ra), np.full(np.shape(u), 2.0), 0 * u, 0 * u))
+            secC = (lambda u, rca=rca: (np.full(np.shape(u), 0.995 * rca), np.full(np.shape(u), 0.995 * rca), np.full(np.shape(u), 2.0), 0 * u, 0 * u))
+            try:
+                fa = core41.sweep_field(A, secA, ds=0.02, up=sides_up, cap='round')
+                fc = core41.sweep_field(C, secC, ds=0.02, up=sides_up, cap='round')
+            except Exception as e:
+                if os.environ.get('BRANCH1_DEBUG'):
+                    print('collar failed at branch %d: %r' % (b, e))
+                continue
+            rr = float(fillet) * min(ra, rca)
+            f = lambda Q, fa=fa, fc=fc, rr=rr: skin1.fillet_union(fa(Q), fc(Q), rr)
+            mid = 0.5 * (self.P[node] + self.P[self.parent[node]])
+            span = max(3.0 * max(ra, rca), 4.0 * rr)
+            lo = mid - span
+            hi = mid + span
+            h = max(min(ra, rca) / float(h_rel), 0.004)
+            try:
+                V, F, _n = core12.mesh_extract(f, lo, hi, h=h)
+            except Exception as e:
+                if os.environ.get('BRANCH1_DEBUG'):
+                    print('collar failed at branch %d: %r' % (b, e))
+                continue
+            if len(F):
+                out.append((V, F, b))
+        return out
+
+    # ---- 6 attachment sites for a later layer
+    def sites(self, kind='fine', per=1, along=0.85):
+        """Where a later layer attaches: the terminals of the finest kind of branch (a leaf, a capillary
+        tuft). One site per terminal by default, with the direction the branch was heading, so the layer is
+        bound to the graph rather than sprinkled near it. `per` > 1 spreads sites along the last stretch."""
+        pos, dirs, host = [], [], []
+        for b, br in enumerate(self.branches):
+            if self.kind[b] != kind:
+                continue
+            path = br['path']
+            if len(path) < 2:
+                continue
+            for k in range(per):
+                t = along + (1.0 - along) * (k / max(per - 1, 1)) if per > 1 else 1.0
+                i = path[min(len(path) - 1, int(round(t * (len(path) - 1))))]
+                j = path[max(0, min(len(path) - 1, int(round(t * (len(path) - 1))) - 1))]
+                pos.append(self.P[i])
+                dirs.append(_unit(self.P[i] - self.P[j]) if i != j else np.array([0, 0, 1.0]))
+                host.append(b)
+        if not pos:
+            return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0, int)
+        return np.array(pos), np.array(dirs), np.array(host, int)
+
+
+# ------------------------------------------------------------------------------------------ surface helpers
+def _rot(axis, ang):
+    a = np.asarray(axis, float)
+    a = a / max(np.linalg.norm(a), 1e-12)
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * (K @ K)
+
+
+def _resample_radius(Q, r, step):
+    """Resample a path to roughly `step` spacing, carrying the radius along (linear in r)."""
+    L = np.linalg.norm(np.diff(Q, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(L)])
+    if s[-1] < 1e-9:
+        return Q, r
+    n = max(2, int(np.ceil(s[-1] / step)) + 1)
+    t = np.linspace(0, s[-1], n)
+    out = np.stack([np.interp(t, s, Q[:, k]) for k in range(3)], 1)
+    return out, np.interp(t, s, r)
+
+
+def _frames(Q, up=(0, 0, 1.0)):
+    """Parallel-transport frames along a polyline: no twist, and stable where the tangent turns."""
+    T = np.gradient(Q, axis=0)
+    T = _unit(T)
+    up = np.asarray(up, float)
+    B = np.zeros_like(T)
+    a = np.cross(T[0], up)
+    if np.linalg.norm(a) < 1e-6:
+        a = np.cross(T[0], np.array([1.0, 0, 0]))
+    B[0] = _unit(a)
+    for i in range(1, len(T)):
+        v = np.cross(T[i - 1], T[i])
+        s = np.linalg.norm(v)
+        if s < 1e-9:
+            B[i] = B[i - 1]
+        else:
+            B[i] = _rot(v / s, np.arctan2(s, float(np.dot(T[i - 1], T[i])))) @ B[i - 1]
+        B[i] = _unit(B[i] - T[i] * float(np.dot(B[i], T[i])))
+    N = np.cross(T, B)
+    return T, B, N
+
+
+def _tube(Q, r, sides, cap='round', shape=None):
+    """A tube around a polyline with a radius per station. shape(u, theta) -> radius multiplier, for a
+    section that is not a circle (a fluted base, a buttress ridge)."""
+    T, B, N = _frames(Q)
+    m = len(Q)
+    th = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+    ct, st = np.cos(th), np.sin(th)
+    rings = []
+    for i in range(m):
+        u = i / max(m - 1, 1)
+        rad = r[i] * (np.ones_like(th) if shape is None else np.broadcast_to(np.asarray(shape(u, th, B[i], N[i]), float), th.shape))
+        rings.append(Q[i] + rad[:, None] * (ct[:, None] * B[i] + st[:, None] * N[i]))
+    rings = np.array(rings)
+    V = [rings.reshape(-1, 3)]
+    F = []
+    for i in range(m - 1):
+        a = i * sides + np.arange(sides)
+        b = (i + 1) * sides + np.arange(sides)
+        q = np.stack([a, b, np.roll(b, -1), np.roll(a, -1)], 1)
+        F.append(np.stack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]], 1).reshape(-1, 3))
+    V = np.concatenate(V)
+    F = np.concatenate(F)
+    nv = len(V)
+    # base cap: a fan to the centre (hidden inside a parent branch)
+    c0 = len(V)
+    V = np.vstack([V, Q[0][None]])
+    base = np.arange(sides)
+    F = np.vstack([F, np.stack([np.roll(base, -1), base, np.full(sides, c0)], 1)])
+    if cap == 'round':
+        # a hemispherical tip: two extra rings, so a twig ends in a point and not a disc
+        rad = float(r[-1])
+        extra = []
+        for f in (0.72, 0.38):
+            ang = np.arccos(f)
+            ring = Q[-1] + rad * (np.sin(ang) * (ct[:, None] * B[-1] + st[:, None] * N[-1]) + np.cos(ang) * T[-1][None])
+            extra.append(ring)
+        tip = Q[-1] + rad * T[-1]
+        prev = (m - 1) * sides + np.arange(sides)
+        for ring in extra:
+            a = prev
+            b = len(V) + np.arange(sides)
+            V = np.vstack([V, ring])
+            q = np.stack([a, b, np.roll(b, -1), np.roll(a, -1)], 1)
+            F = np.vstack([F, np.stack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]], 1).reshape(-1, 3)])
+            prev = b
+        c1 = len(V)
+        V = np.vstack([V, tip[None]])
+        F = np.vstack([F, np.stack([prev, np.roll(prev, -1), np.full(sides, c1)], 1)])
+    else:
+        c1 = len(V)
+        V = np.vstack([V, Q[-1][None]])
+        top = (m - 1) * sides + np.arange(sides)
+        F = np.vstack([F, np.stack([top, np.roll(top, -1), np.full(sides, c1)], 1)])
+    return V, F
+
+
+def merge(meshes):
+    """Concatenate (V, F) pairs into one mesh."""
+    if not meshes:
+        return np.zeros((0, 3)), np.zeros((0, 3), int)
+    V, F, o = [], [], 0
+    for v, f in meshes:
+        V.append(np.asarray(v, float))
+        F.append(np.asarray(f, int) + o)
+        o += len(v)
+    return np.vstack(V), np.vstack(F)
+
+
+# ------------------------------------------------------------------------------------------ self-test
+def _selftest():
+    """A network with no subject: points in a slab, two seeds, then the whole pipeline."""
+    rng = np.random.default_rng(1)
+    vol = lambda P: 1.0 - np.linalg.norm((P - np.array([0, 0, 5.0])) / np.array([3.0, 3.0, 2.0]), axis=1)
+    pts = attract(vol, (-3.2, -3.2, 3.0), (3.2, 3.2, 7.2), 4000, seed=3)
+    run = grow([((0, 0, 4.0), (0, 0, 1.0))], pts, step=0.15, influence=0.7, kill=0.3)
+    net = Network(run['P'], run['parent']).contract().pipe().kinds()
+    net.mechanics(droop=0.02, collisions=4)
+    st = net.stats()
+    print('nodes %d  branches %d  kinds %s' % (net.n, len(net.branches), {k: v['branches'] for k, v in st['kinds'].items()}))
+    print('depth hist', st['depth_hist'].tolist(), 'r base %.3f  r min %.4f' % (st['r_base'], st['r_min']))
+    meshes = [(v, f) for v, f, b in net.sweep()]
+    V, F = merge(meshes)
+    print('surface: %d verts %d tris' % (len(V), len(F)))
+    cols = net.collars(min_radius=0.02)
+    print('collars: %d' % len(cols))
+    assert len(F) > 0 and net.n > 50
+    print('ok')
+
+
+if __name__ == '__main__':
+    _selftest()
