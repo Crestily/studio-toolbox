@@ -840,3 +840,13 @@ meets the jaw corner.
 - Socket sunk 6 mm round the eye, upper lid roll 4.2 mm radius, lower lid 3.4 mm, both blended.
 - The lids now show as a rim around the eye, which is a small gain. The eye itself is still a dark blob
   with a heavy ink outline, so the eye is the next problem, not the socket.
+
+## The eye is an opening now, not a ball
+- The eye object was pushed back behind the face (x -0.074 instead of -0.080) and flattened in depth, so
+  the face covers it instead of the ball poking out of the socket.
+- An almond slot is cut into the mass at the eye (16 mm by 7.5 mm half sizes, 6 mm deep, 4 mm bevel,
+  up 1.0 / down 0.55), so the opening is an eye shape.
+- The two lid lumps were replaced by one raised ring round the opening: two capsules read as two blobs
+  like a cartoon eye, a ring reads as a lid.
+- Now visible: an almond opening with a rim round it. Still wrong: the opening's edge and the brow's
+  lower edge are ragged, and the eye inside shows a burst of dark spikes.

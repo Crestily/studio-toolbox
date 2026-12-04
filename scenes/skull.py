@@ -36,7 +36,9 @@ _BIG = dict(BIG, lumps=C21.resolve_lumps(_PASS0, BIG['lumps'], LO, HI))
 SDF = block if STAGE == 'cube' else ((lambda P: C21.clay_pass(_PASS0, P, _BIG, LO, HI))
                                     if os.environ.get('BIGPASS') == '1' else _PASS0)
 HAIRSDF = lambda P: form_solid(P, HAIR, None)
-E = {'x':-0.080,'y':0.052,'z':0.1414,'radii':[0.010,0.012,0.011]}
+# the eye sits further back and flatter in depth, so the lids cover its top and bottom and the ink
+# outline shows an opening instead of a ring around a ball
+E = {'x':-0.0740,'y':0.052,'z':0.1414,'radii':[0.0085,0.012,0.011]}
 def eyesdf(P):
     r = np.asarray(E['radii'], float); c = np.array([E['x'], E['y'], E['z']], float)
     a = ellipsoid(P, c, r); b = ellipsoid(P, c * np.array([1, -1, 1]), r)

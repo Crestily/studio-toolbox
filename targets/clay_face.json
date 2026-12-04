@@ -104,52 +104,6 @@
    "k": 0.008,
    "out": 0.0,
    "note": "lower lip: a fuller roll below the mouth line"
-  },
-  {
-   "kind": "capsule",
-   "at": [
-    -0.088,
-    0.038,
-    0.147
-   ],
-   "to": [
-    0.0,
-    0.028,
-    0.0
-   ],
-   "size": [
-    0.0042,
-    0.0042,
-    0.0042
-   ],
-   "r1": 0.0042,
-   "k": 0.006,
-   "out": 0.0,
-   "mirror": true,
-   "note": "upper lid: a roll of material over the eye, sitting in the socket's upper edge"
-  },
-  {
-   "kind": "capsule",
-   "at": [
-    -0.088,
-    0.038,
-    0.1355
-   ],
-   "to": [
-    0.0,
-    0.028,
-    0.0
-   ],
-   "size": [
-    0.0034,
-    0.0034,
-    0.0034
-   ],
-   "r1": 0.0034,
-   "k": 0.005,
-   "out": 0.0,
-   "mirror": true,
-   "note": "lower lid: a thinner roll under the eye"
   }
  ],
  "brush": [
@@ -431,6 +385,51 @@
    ],
    "axis": "x",
    "amount": 0.006,
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   }
+  },
+  {
+   "note": "eye opening: an almond slot cut into the mass, so the eye behind it shows an opening and not a ring",
+   "kind": "almond",
+   "at": [
+    -0.082,
+    0.052,
+    0.1414
+   ],
+   "size": [
+    0.016,
+    0.0075
+   ],
+   "axis": "x",
+   "amount": 0.006,
+   "up": 1.0,
+   "dn": 0.55,
+   "power": 2.4,
+   "bevel": 0.004,
+   "mirror": true,
+   "snap": {
+    "off": 0.0
+   }
+  },
+  {
+   "note": "lid ring: one raised ring round the eye opening, so the lids are a rim and not two lumps",
+   "kind": "ring",
+   "mode": "ridge",
+   "at": [
+    -0.082,
+    0.052,
+    0.1414
+   ],
+   "size": [
+    0.019,
+    0.0105
+   ],
+   "axis": "x",
+   "width": 0.005,
+   "amount": 0.0035,
+   "power": 2.0,
    "mirror": true,
    "snap": {
     "off": 0.0
