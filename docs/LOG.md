@@ -721,3 +721,7 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   field with the pre-stroke mass grown in by the floor: d = min(d, mass + floor). At 4 mm it closed the
   hole at the nose bridge and the notch under the mouth. Two slits are still open, one on each cheek and
   one at the chin; boundary-edge count on the extracted form is in the log line above this one.
+- The white slits on the cheeks and the chin are folds, not holes: the extracted form has 0 boundary
+  edges, so it is closed, and rendering at 1.2 mm spacing leaves them unchanged. The surface doubles back
+  on itself where a lump and a cut meet, and the renderer shows the background through the fold. So the
+  fix is overlap, not the floor: less cut where the lump sits, or a wider blend.
