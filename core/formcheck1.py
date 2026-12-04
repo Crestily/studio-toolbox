@@ -642,6 +642,43 @@ def _intervals_overlap(Ta, Tb, Na, Nb, db_on_a, da_on_b, tol):
     return np.where(np.isnan(ok.astype(float)) | (Dn[:, 0] < 1e-12), False, ok)
 
 
+def _bary_inside(T, X, eps):
+    """Is X strictly inside triangle T (X assumed to lie in T's plane)? Barycentric all above eps. (m,3,3) and (m,3)."""
+    v0 = T[:, 1] - T[:, 0]
+    v1 = T[:, 2] - T[:, 0]
+    v2 = X - T[:, 0]
+    d00 = np.einsum('ij,ij->i', v0, v0)
+    d01 = np.einsum('ij,ij->i', v0, v1)
+    d11 = np.einsum('ij,ij->i', v1, v1)
+    d20 = np.einsum('ij,ij->i', v2, v0)
+    d21 = np.einsum('ij,ij->i', v2, v1)
+    den = d00 * d11 - d01 * d01
+    ok = np.abs(den) > 1e-30
+    v = np.where(ok, (d11 * d20 - d01 * d21) / np.where(ok, den, 1), -1)
+    w = np.where(ok, (d00 * d21 - d01 * d20) / np.where(ok, den, 1), -1)
+    u = 1.0 - v - w
+    return ok & (u > eps) & (v > eps) & (w > eps)
+
+
+def _pierces(Ta, Tb, Na, Nb, eps):
+    """Does an edge of one triangle pierce the INTERIOR of the other? (m,) bool."""
+    m = len(Ta)
+    out = np.zeros(m, bool)
+    for S, O, No in ((Ta, Tb, Nb), (Tb, Ta, Na)):
+        for k in range(3):
+            P0 = S[:, k]
+            P1 = S[:, (k + 1) % 3]
+            d0 = np.einsum('ij,ij->i', No, P0 - O[:, 0])
+            d1 = np.einsum('ij,ij->i', No, P1 - O[:, 0])
+            cross = (d0 * d1) < 0
+            if not cross.any():
+                continue
+            t = np.where(cross, d0 / np.where(np.abs(d0 - d1) > 1e-30, d0 - d1, 1.0), 0.0)
+            X = P0 + t[:, None] * (P1 - P0)
+            out |= cross & _bary_inside(O, X, eps)
+    return out
+
+
 def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=True):
     """SELF-INTERSECTION, the third validity fault. Two triangles of the same surface that pass through each other, or two faces in
     exactly the same place, make the object invalid: a boolean on it is undefined, a volume is wrong, a renderer fights itself.
@@ -717,10 +754,15 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
         if sum(len(h) for h in hits) > max_hits:
             break
     H = np.concatenate(hits, 0) if hits else np.zeros((0, 2), np.int64)
+    n_straddle = int(len(H))
+    if exact and len(H):
+        keep = _pierces(tri[H[:, 0]], tri[H[:, 1]], N[H[:, 0]], N[H[:, 1]], eps=1e-9)
+        H = H[keep]
     out = dict(verdict='FAIL' if (len(H) or n_dup_faces) else 'PASS', tol=tol, tol_factor=tol_factor,
                median_edge=M.edge_median, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup_faces,
                crossing_at=(C[H[0, 0]].tolist() if len(H) else None), duplicate_at=dup_at,
                exact=bool(exact), n_plane_straddle_pairs=int(locals().get('plane_only_total', 0)),
+               n_straddle_pairs_before_pierce=n_straddle,
                note='coplanar partial overlap that is not an exact duplicate is not detected (needs a 2D polygon clip)')
     return out
 

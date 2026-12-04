@@ -1,0 +1,210 @@
+# LOG: form authoring and the validator (this agent's own record)
+
+**THIS FILE IS APPEND-ONLY AND OWNED BY ONE AGENT.** Everything here was written by the agent that owns core/form1.py,
+core/form2.py and core/formcheck1.py. The shared docs/LOG.md is written by a dozen agents at once and a rebase can drop a
+section without a marker, so this agent's measurements live here from now on. Append at the end; do not rewrite history.
+
+One entry below (the one naming form1.Mass sections as a 96-point polygon distance, found on the capital) was written by
+another agent in docs/LOG.md and is copied here verbatim so it is not lost; it is not this agent's work.
+
+## formcheck (validator) and a known refusal
+`scripts/formcheck.py MESH` is the ruler (docs/FORMCHECK.md). It refuses crease, fold-back and pinch numbers on a mesh that is not a closed
+manifold. KNOWN REFUSALS: the legendary flower (petal sheets welded into 55 components with 158 non-manifold edges; the scene is point
+splats, a petals-only mesh exists via scripts/formcheck_export_flower.py) and the first tree pass (424 boundary edges). If they stop
+scoring, that is why: close or fuse the mesh, do not lower the precondition. First results: renders/formcheck/.
+
+
+## the crease peak angle is a faceting measurement, so the old crease scores are WITHDRAWN, not superseded
+
+The skinning agent measured a ratio-0.90 chain joint at six cell sizes: the sharpest concave angle falls with the cell, 15.4 deg at
+8 mm, 7.6 at 5, 5.9 at 3.5, 4.2 at 2.5, 3.3 at 1.8, extrapolating to zero, while the fraction of junction edges over 20 deg is 0.0% at
+every one of those sizes. A real crease is a C1 discontinuity and holds its angle under refinement. That one does not, so the peak angle
+was measuring the mesh, not the shape.
+
+Every crease number formcheck has reported so far is therefore WITHDRAWN rather than superseded. Do not compare a new crease number with
+an old one; the old ones were scoring cell size. The score is now the population: how many edges sit over the threshold, what fraction of
+the region's edges they are, and how many chains they form, at a stated h. The absolute count is reported beside the fraction because a
+fraction lets a short real crease hide behind a large denominator. The peak is printed separately and marked as a faceting number, to be
+quoted only when it survives a second cell size.
+
+Fold-backs and self-intersection are untouched by this: both count something topological, which the mesh either does or does not do, and
+neither depends on resolution. That is why they belong on the verdict line and an angle does not.
+
+
+## 14:5x - form1 freeform test: the failures bisected (validator refuses to score, by rule 3 above)
+- The freeform test (rail bending in two planes, five changing sections, keel and ridge fading, roll 0-38 deg) does not
+  close: 292 boundary edges, and self-intersection fails with 1,401 crossing pairs, first at the start cap.
+- Bisected, four builds at h=0.006, k=0.01:
+    straight rail, general sections   boundary 538, self-int FAIL 1987
+    half-curved rail, general sections boundary 294, self-int FAIL 1511
+    full rail, circular sections      CLOSED, boundary 0, self-int FAIL 1278
+    full rail, general sections       boundary 178, self-int FAIL 1644
+  Rail curvature is not the cause of the open stitch; a circular section closes on the same rail.
+- Second sweep isolating the section: A no roll w!=h with bumps: open (180). B roll with w==h with bumps: open (450).
+  C roll with w!=h, no bumps (circle scaled by w,h): CLOSED, boundary 0. So the open stitch follows the OUTLINE BEING
+  NON-CIRCULAR (a radius that varies with the section angle), not roll, not w!=h, not rail curvature, not the cap
+  (cap flat and round both fail). That points at the kernel's handling of a callable shape whose radius varies per
+  station: the ring is stitched as if consecutive stations had matching angular parameter, which a bump breaks.
+- Self-intersection fails even in the closed case C, with a plain scaled circle on this rail: 1,693 pairs. That is the
+  test case being infeasible rather than a mesher bug - sections up to 0.10 m wide on a rail whose radius of curvature
+  is near 0.1 m must pass through themselves on the inside of the bend. The freeform test needs a rail whose curvature
+  radius stays above the section half-width, or narrower sections. Recorded so nobody chases a mesher ghost.
+
+
+## 15:0x - CORRECTION: the freeform case was NOT infeasible. The crossings are a stitching fault.
+- The 14:5x entry said the freeform test was infeasible because the section was too wide for the bend. The
+  arithmetic does not support that and the claim is WITHDRAWN. Measured on the rail as built:
+    smallest radius of curvature 0.1459 m; largest section half-extent 0.0499 m; ratio 2.92
+  A sweep of that section round that bend does not have to pass through itself at any resolution.
+- Where the crossings actually are (build C, closed, 1,693 pairs, scripts/probe_freeform_crossings.py):
+    ring gap between the two triangles: 5th/50th/95th percentile 0.3/1.0/1.3 ring spacings
+    ALL 1,693 pairs are on the same ring or on adjacent rings; 193 of them are within one ring
+    u distribution: 57/8/26/10/45 in the first half, 312/366/335/260/274 in the second
+    local curvature radius at the crossings: median 0.65 m (5th 0.24, 95th 5.1) - nowhere near the bound
+    section frame rotation: max 2.21 rad/m, that is 126.9 deg/m and 0.76 deg per 6 mm ring
+  So the crossings are not a fold of the shape and not twist from roll. They are inside the stitch: faces
+  within one ring band passing through each other. That is the same fault family as the open mesh with a
+  bump, which is a correspondence fault: consecutive rings are joined by angular parameter, and once the
+  radius varies with the parameter the joined points are not corresponding points. Arc-length fraction of
+  the outline is the fix, and it is a kernel rule (core41), not something this module can patch.
+- The curvature precondition stays in the builder anyway (form1.Mass.check_feasible, raises when the
+  smallest curvature radius is below the section half-extent), because an infeasible sweep should be
+  refused at construction rather than reported as a self-intersection afterwards. It is necessary, not
+  sufficient, and it does not catch this case. Recorded so nobody reads a PASS from it as a promise.
+
+
+## 15:1x - freeform re-authored to a stated margin; the reach is not w or h
+- The kernel agent's 0.2238 m reach is right and my first check_feasible was wrong: it compared the curvature radius with
+  the section's w and h, which the keel and the ridge push past by a factor of about two, so it passed a mass that was
+  infeasible. check_feasible now measures the OUTLINE'S REACH - the farthest surface point from the spine - on a coarse
+  build of the mass, not from a formula (a formula disagreed with the built geometry by 10 per cent, which is exactly the
+  kind of silent value this project keeps finding), and raises when the smallest curvature radius is below it.
+- Measured: reach 0.204 m at h = 0.012 (kernel 0.224 m at its own size), rail curvature radius 0.146 m as authored, ratio
+  0.72. Infeasible, and it was infeasible when it was authored.
+- Re-authored the way the parent asked, option 1: keep the keel and the ridge, open the bend. The rail's lateral offsets
+  are scaled by 0.45, giving a smallest curvature radius of 0.375 m against a reach of 0.204 m, ratio 1.84, above the
+  stated 1.5 margin. The margin is now declared in the script before the mass is built, and the script opens the bend
+  automatically until the requirement holds, so the authoring step cannot quietly produce an infeasible sweep again.
+- STILL NOT JUDGED: at f = 0.45 the mesh is closed? No - 306 boundary edges, and self-intersection FAILs with 1,514
+  crossing pairs. The crossings are stitch-local, as localised earlier, so the freeform cannot be judged until the kernel
+  joins rings by arc-length fraction. The verdict line refuses crease and fold-back numbers, which is correct.
+- Local-edit locality, measured but not yet a judgement: one key's keel deepened 50 per cent moves 5.7 mm at most and
+  moves 0.0 per cent of the surface more than 0.5 per cent of the diagonal. That number is not quotable until the mesh is
+  valid, and it is recorded here only so the next run can compare.
+
+- NOTE ON A DUPLICATE: another agent committed the same reach fix to form1.py at about the same time (check_feasible
+  comparing the curvature radius with the outline's reach). This branch's version is the one kept, because it measures
+  the reach on a coarse build of the mass rather than from a formula and the freeform script opens the bend until the
+  margin holds. The other version refused the freeform at ratio 0.65 with the same conclusion; nothing was lost but the
+  duplicate, and both of us were right that w and h were the wrong comparison.
+
+
+## 15:2x - THE FREEFORM PASSES, and the crossing pairs were the detector
+- Exact self-intersection test (chair agent's fix) on the re-authored mass, h = 0.006, k = 0.01:
+    128 section samples: 25,750 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,658 pairs
+    256 section samples: 25,760 verts, closed, 0 boundary edges, exact 0 pairs, OLD test 1,664 pairs
+  So the old plane-straddle test was counting adjacent triangles that merely touch, and every self-intersection FAIL
+  quoted tonight (1,514 here, 1,727 on the earlier mass, 1,401 on the first freeform) is WITHDRAWN with it. The mass at
+  ratio 1.65 is not self-intersecting and is not infeasible. My "the crossings are stitch-local" reading was wrong in
+  cause and right in conclusion: they were not geometry and not the seam, they were the instrument.
+- Freeform verdict line at f = 0.45, h = 6 mm: fold-backs PASS, resolution floor PASS, self-intersection PASS,
+  creases scored. 25,752 verts, 51,500 faces, 1 component, closed, 0 boundary, volume 0.0320 m3, median edge 5.85 mm.
+- Creases: ONE chain, 5 edges, 27.0 deg peak, at the keel root. So the keel is a real (nearly sharp) feature, not a soft
+  swell: the crease criterion is APPLICABLE here and returns a small, located result rather than zero. The earlier "0
+  chains" reading came from a refused/older build.
+- Section-area bulge at 52 per cent, ratio 33.6 against the higher trough. That is the keel/ridge station against the
+  tapered ends, which is the mass as designed, not a fault; it is recorded as expected rather than suppressed.
+- Local-edit locality, now quotable: one key's keel 0.12 -> 0.18 m moves the surface 6.1 mm at most and moves 0.0 per cent
+  of it more than 0.5 per cent of the diagonal (5.8 mm); 25,752 -> 25,870 verts. A local edit stays local.
+- Sheet (formcheck1.contact_sheet, shared): each view is now centred on its own projected bounds at ONE shared scale, so
+  the subject fills its panel and a front-versus-side size difference is real; proportions are printed beside front, left
+  and top; a footer line carries the local-edit number. Every agent's four-view sheet changes with this.
+
+
+## FAULT NAMED: form1.Mass sections are a 96-point polygon distance (found on the capital, p00/p01, 4 Dec)
+A plain round tube swept through form1.Mass folds at its underside at h 5 mm (thinnest opposite pair 4.35 mm) and the same tube through the kernel's superellipse section (n=2) does not; at h 8 mm both fold (0.78 mm pair). Whether the polygon's own vertices show as a crease depends on the cell size: the sampler class of defect (128 vs 256). A circle should not be a polygon. Not fixed here; capital.volute() uses the superellipse path.
+
+## 15:3x - ENVELOPE CONSTRUCTION (core/form2.py): keys solved, not authored, and the fit is checked on the built field
+- An envelope is the same object as a mass: a spine plus keys (FORM_AUTHORING.md). So form2.fit solves the keys instead of
+  asking for them: at each of n_keys stations the section is an ellipse (w, h, dx, dy) in the kernel's own frame, chosen to
+  contain every point, then the built field is asked whether the points are actually inside. The fit runs in the frames of a
+  sampled spine; the field is what gets built; the fit can be right and the mass still wrong, so the check is on the field.
+  If points are outside the keys widen and rebuild, and if it still cannot contain them it RAISES rather than returning a
+  mass that does not do what it says.
+- Tested on the freeform mass's own surface (core/test_form2.py, all pass):
+    25,752 of 25,752 surface points inside, min clearance 103.6 mm, worst outside 0.0000 m
+    envelope volume 0.0617 m3 against the mass 0.0320 m3, so it is 1.93x the volume of what it encloses
+    mesh valid: closed, 0 boundary edges, fold-backs PASS, resolution floor PASS, self-intersection PASS, creases 0 chains
+      (correct: an ellipse envelope has no sharp feature, and unlike the keel question this zero is the right answer)
+    negative control: a point 5 m away reads 7.90 m outside. The instrument fails when the thing it measures is absent.
+    straight case: a straight spine with a wavy point run, contained, closed, min clearance 13.9 mm
+- KNOWN LOOSENESS, recorded rather than hidden: the fit takes the max extent per key window and then the smallest ellipse
+  round that box, so the clearance is 10x the 10 mm margin asked for, and the max-per-window rule leaves visible ridges at
+  the key stations (below the 20 deg crease threshold, so they score zero, but they are there in the clay). The next step is
+  a least-squares key fit with the containment as a constraint instead of a max, which should remove both.
+
+
+## 15:4x - CURVATURE DISCONTINUITY: attempted, and it does NOT pass its own controls. Not on the verdict line.
+- Why the row exists: the envelope scored 0 crease chains and showed four plainly visible bands. Crease angle is a C0
+  measure; a band between two key windows is a curvature step with continuous tangent, so no dihedral threshold can see it.
+- Three formulations were tried on four meshes. The number is a curvature step per edge, |k_e - mean(k neighbours)| divided
+  by a local curvature scale, k = dihedral / edge length, with a significance floor (the dihedral itself must move by more
+  than 1 deg across the edge) and a chain rule (>= 4 connected hot edges).
+    1. neighbours = all edges sharing a face: 34.6 per cent of edges hot on the envelope and 35.6 per cent on the freeform.
+       Noise. The across-band and along-band neighbours cancel each other in the mean.
+    2. neighbours = parallel edges only (along the band): envelope PASS 4.66 per cent, freeform PASS 4.54 per cent, and a
+       deliberate curvature step on a plate read 0.00 per cent. It cannot see the thing it is for.
+    3. neighbours = perpendicular edges only (across the band): envelope 5.22 per cent, freeform 5.57 per cent, smooth sphere
+       0.74 per cent, deliberate band 0.00 per cent, and NO chains anywhere, so the verdict is PASS everywhere. It does not
+       separate the envelope from the freeform either.
+- So the row is NOT on the verdict line and is not reported as a check. An instrument that never fires is worse than no
+  instrument, and shipping one that fails its own positive control would be the exact fault this file keeps recording.
+- What it probably needs: the banding is a step in u, and the kernel already knows u - sweep_field.coords(Q) returns (u, phi)
+  for any point. Measuring curvature along the u direction, on a grid of u, turns the question into a one-dimensional step
+  detection with a known axis instead of an unstructured edge graph. That is the next attempt, and it should be tested on
+  the same four meshes plus a smooth sphere before it goes anywhere near the verdict line.
+
+
+## 15:5x - curvature bands measured ALONG u (form2.curvature_profile / band_report), and the control reads zero
+- The three edge-graph formulations above are KILLED HYPOTHESES and stay here so nobody rebuilds them: every-neighbour
+  cancels the step in the mean; parallel-only cannot see a band; perpendicular-only sees the band and the freeform equally
+  and produces no chains at all.
+- The working version is one-dimensional and uses the axis the kernel already has: sample the surface analytically at a
+  fixed phi along u (form2.surface_points), take the curvature of that u-curve, and measure the STEP between neighbouring
+  u samples as a multiple of the profile's own curvature. The scale is floored at a tenth of the profile's largest
+  curvature, because a straight surface has k ~ 0 and any ratio against it is arithmetic noise (the first run returned
+  9.0e15 on a cylinder, which is the instrument telling you it had no scale to divide by).
+- Test set and results (24 phi per mass, u step 400, flag at 2.5x):
+    straight cylinder, 3 identical keys   PASS, 0 bands, max step 0.00x      <- the control that must read zero
+    freeform mass                         FAIL, 1 band at u 0.78, 3.2x across 7 of 24 phi
+    envelope, 7 solved keys               FAIL, 3 bands at u 0.17 / 0.66 / 0.83, 3.0x / 3.7x / 4.3x, up to 11 of 24 phi
+  So the row fires on the banded envelope, reads zero on a surface that has no bands, and reports the freeform's own mild
+  band at one key station rather than pretending it has none. The envelope's bands are both stronger and wider in phi,
+  which matches what the eye sees on the sheet.
+- Honest limits: the 2.5x flag is calibrated on these three cases and has not been tested against a fourth surface, so the
+  row is a REPORT (spike u, spike size, how much of the section sees it) and not yet a verdict-line PASS/FAIL. The band
+  sizes are the useful number; the threshold is a convenience. The acceptance for the least-squares envelope fit is that
+  this report goes from 3 bands to 0 without the freeform's 1 band changing.
+
+## 15:6x - crossing rule needed a PIERCE test; the smooth envelope fit removes one band and shows why the rest stays
+- self_intersections: plane straddling is necessary and not sufficient. Around a CONCAVE junction two triangles straddle each
+  other's planes while lying on opposite sides of the surface (the boolean agent measured 18 such pairs on a union of two
+  boxes). Added: an edge of one triangle must pierce the INTERIOR of the other (barycentric strictly inside), or the symmetric
+  case. Controls, all run:
+    single closed box          PASS, 0 pairs
+    two boxes interpenetrating FAIL, 6 pairs   <- the positive control that must count
+    two boxes face to face     PASS, 0 pairs
+    freeform mass              PASS, 0 pairs
+    envelope                   PASS, 0 pairs
+  Known limit, unchanged and still stated: an edge passing exactly through the other triangle's rim or diagonal is not a pierce
+  and is not counted.
+- Envelope, least-squares keys with a curvature penalty and containment as a hard floor (form2.fit_smooth):
+    first fit (max per key window)  bands 3, worst 4.30x, clearance 103.6 mm, volume 0.0617 m3, ratio 1.93
+    smooth fit (lam 1)              bands 2, worst 3.62x, clearance  93.0 mm, volume 0.0600 m3, ratio 1.88
+    both contained all 25,752 surface points, both closed, both self-intersection PASS
+  The penalty removes one band and softens the worst; the clearance barely moves. That says the looseness is NOT key spacing
+  but SECTION SHAPE: the fit picks the smallest ellipse round each station's box, and an ellipse round a box is up to 41 per
+  cent bigger than the box. Fitting the section's Fourier modes per key (the vocabulary FORM_AUTHORING.md already defines)
+  instead of only w and h is the next step, and it is what should take 93 mm towards the 12 mm target and 1.88 towards 1.3-1.4.
+- Freeform's own two rows, untouched by any of the above: curvature band 1 at u 0.778 (3.21x), crease chain 1 at u 1.000
+  (5 edges, 27.0 deg, the cap seam).

@@ -147,3 +147,80 @@ def band_report(m, phis=24, u_n=400, step_flag=STEP_FLAG):
     return dict(verdict='FAIL' if bands else 'PASS', step_flag=step_flag, phis=int(phis),
                 median_step=float(np.median(steps)), max_step=float(steps.max()),
                 n_bands=len(bands), bands=bands, keys_u=keys_u.tolist())
+
+
+def _interp_matrix(u_keys, u_sta):
+    """Linear interpolation weights from keys at u_keys to stations at u_sta: (len(u_sta), len(u_keys))."""
+    A = np.zeros((len(u_sta), len(u_keys)))
+    for i, u in enumerate(u_sta):
+        j = int(np.clip(np.searchsorted(u_keys, u, side='right') - 1, 0, len(u_keys) - 2))
+        t = float(np.clip((u - u_keys[j]) / max(u_keys[j + 1] - u_keys[j], 1e-12), 0.0, 1.0))
+        A[i, j] = 1.0 - t
+        A[i, j + 1] += t
+    return A
+
+
+def _smooth_fit(A, req, lam, iters=12):
+    """Penalised least squares with a curvature penalty, pushed up until it is above req everywhere.
+
+    The first envelope took a MAX per key window and interpolated linearly: the keys are right and the curve between them
+    has a corner at every key, which is a curvature step and a visible band. The curvature penalty removes the corners; the
+    iterative floor keeps the result containing, because a least-squares fit that is smooth and does not contain the set is
+    the one failure this design must not have.
+    """
+    n = A.shape[1]
+    D = np.zeros((max(n - 2, 1), n))
+    for i in range(n - 2):
+        D[i, i], D[i, i + 1], D[i, i + 2] = 1.0, -2.0, 1.0
+    M = A.T @ A + lam * (D.T @ D)
+    x = np.linalg.solve(M + 1e-9 * np.eye(n), A.T @ req)
+    for _ in range(iters):
+        pred = A @ x
+        if np.all(pred >= req - 1e-9):
+            break
+        x = np.linalg.solve(M + 1e-9 * np.eye(n), A.T @ np.maximum(req, pred))
+    return np.maximum(x, 0.0)
+
+
+def fit_smooth(ctrl, pts, n_keys=7, margin=0.012, up=(0, 0, 1), lam=1.0, n_sta=120, tries=5, grow=1.10):
+    """Envelope with smooth keys: least squares along the spine with a curvature penalty, containment as a hard floor."""
+    pts = np.asarray(pts, float)
+    P, B, N, us = _stations(ctrl, up=up)
+    _, near = cKDTree(P).query(pts)
+    d = pts - P[near]
+    x = np.einsum('ij,ij->i', d, B[near])
+    y = np.einsum('ij,ij->i', d, N[near])
+    uu = us[near]
+    u_sta = np.linspace(0.0, 1.0, n_sta)
+    keys_u = np.linspace(0.0, 1.0, n_keys)
+    A = _interp_matrix(keys_u, u_sta)
+    req_w = np.zeros(n_sta); req_h = np.zeros(n_sta); req_dx = np.zeros(n_sta); req_dy = np.zeros(n_sta)
+    half = 0.5 * (u_sta[1] - u_sta[0]) * 1.2
+    for i, u0 in enumerate(u_sta):
+        sel = np.abs(uu - u0) <= half
+        if not sel.any():
+            continue
+        xs, ys = x[sel], y[sel]
+        cx, cy = 0.5 * (xs.min() + xs.max()), 0.5 * (ys.min() + ys.max())
+        a, b = max(0.5 * (xs.max() - xs.min()), 1e-4), max(0.5 * (ys.max() - ys.min()), 1e-4)
+        s = np.max(np.sqrt(((xs - cx) / a) ** 2 + ((ys - cy) / b) ** 2))
+        req_w[i], req_h[i], req_dx[i], req_dy[i] = a * s, b * s, cx, cy
+    kw = _smooth_fit(A, req_w + margin, lam)
+    kh = _smooth_fit(A, req_h + margin, lam)
+    kdx = _smooth_fit(A, req_dx, lam)
+    kdy = _smooth_fit(A, req_dy, lam)
+    rep = dict(points=int(len(pts)), n_keys=int(n_keys), margin=margin, lam=lam, n_sta=int(n_sta))
+    scale = 1.0
+    for attempt in range(tries):
+        keys = [F.Key(float(keys_u[j]), CIRCLE, float(kw[j] * scale), float(kh[j] * scale),
+                      dx=float(kdx[j]), dy=float(kdy[j])) for j in range(n_keys)]
+        m = F.Mass(np.asarray(ctrl, float), keys, up=up, cap='round')
+        sd = np.asarray(m.field()(pts), float)
+        outside = int((sd > 0).sum())
+        rep.update(attempts=attempt + 1, scale=scale, outside=outside,
+                   max_outside_m=float(max(sd.max(), 0.0)), min_clearance_m=float(-sd.min()))
+        if outside == 0:
+            return m, rep
+        scale *= grow
+    raise ValueError('smooth envelope could not contain the point set: %d outside, worst %.4f m'
+                     % (rep['outside'], rep['max_outside_m']))
