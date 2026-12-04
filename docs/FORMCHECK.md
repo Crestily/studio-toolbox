@@ -18,6 +18,14 @@ original `dihedral_sharpest_concave`, a box).
 | local edits do not corrupt neighbours | `--against AFTER`: `*_edit.png` before / after / difference in four views, for the eye |
 | left-right deviation | number: mirror distance between halves, max and percentiles, with the location of the max |
 
+## Refusal (precondition)
+
+If the mesh is not a closed manifold (any boundary edge, any non-manifold edge, any open component), the tool REFUSES the crease,
+fold-back and pinch/bulge numbers and prints why. A caveated number still gets quoted, a refusal cannot be. Silhouette,
+left-right deviation and the section progression (as outline length, not area) are still reported: they mean something on open
+geometry. Reason: the first tree pass was scored on an open mesh and produced 8,283 chains topping out at 180 deg (branch stubs
+ending inside other branches). The switch is `REFUSE_OPEN` in the threshold block; tested on an open box.
+
 ## Three fault classes, kept apart (they need different fixes)
 
 1. **Fold-back** (`|signed dihedral| > FOLD_DEG`, 150): two ADJACENT faces lie over each other, the mesh has folded through itself.

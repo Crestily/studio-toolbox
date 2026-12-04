@@ -102,4 +102,10 @@ ok('box silhouette: front width 1, side width 0.5, height 0.25', abs(s['front_wi
 ok('box silhouette area ratio front/side = 2 within a pixel', abs(s['area_ratio_front_over_side'] - 2.0) < 0.03, '%.3f' % s['area_ratio_front_over_side'])
 ok('box volume 0.125, closed', abs(rep['mesh']['volume'] - 0.125) < 1e-9 and rep['mesh']['closed'])
 ok('box has 90 deg convex edges, no concave', rep['creases']['sharpest_concave'] == 0 and rep['creases']['n_convex_edges_above'] > 0)
+# 7 precondition: an open mesh REFUSES dihedral and pinch numbers instead of producing them
+rep_o, Mo = FC.analyse(box, bf[:-2], up=(0, 0, 1), front=(0, -1, 0), n_sections=8)
+ok('open box (one face removed) refuses creases', rep_o['creases'].get('refused') is True and 'chains' not in rep_o['creases'])
+ok('open box refuses pinch/bulge and falls back to outline length', rep_o['sections']['metric'] == 'outline length' and 'pinches_bulges_refused' in rep_o['sections'])
+ok('open box still reports silhouette and left-right', rep_o['silhouette']['front_width'] > 0 and 'max' in rep_o['left_right'])
+ok('open box raises a REFUSED flag', any(f.startswith('REFUSED') for f in rep_o['flags']))
 print('all passed')

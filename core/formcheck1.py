@@ -33,7 +33,11 @@ from scipy.spatial import cKDTree
 # ALL THRESHOLDS LIVE IN THIS BLOCK. Change a number here and the CLI, the report and the flags all follow.
 FOLD_DEG = 150.0         # |dihedral| above this on an edge shared by two faces = fold-back (faces folded over each other), a mesh fault, not a crease
 THIN_RATIO = 1.0         # a chain hosted on a closed component whose estimated radius (2 V / A) is under THIN_RATIO x the chain's own edge length is thin geometry
-CLOSED_FRACTION_MIN = 0.9  # under this fraction of faces in closed components, sections report outline length instead of area
+CLOSED_FRACTION_MIN = 0.9  # (kept for the area fallback) fewer closed faces than this: sections report outline length
+# PRECONDITION, not a flag: dihedral measures (creases, fold-backs) and pinch/bulge need a closed manifold. Any boundary or non-manifold
+# edge makes them REFUSED, with the reason, so the number cannot be quoted. Silhouette, section progression (outline length when open) and
+# left-right deviation stay, they mean something on open geometry.
+REFUSE_OPEN = True
 CREASE_DEG = 20.0        # concave dihedral above this is listed. Plain union of crossing tubes 54 deg, fillet ~8 deg (AUTHORING.md)
 CHAIN_MIN_EDGES = 4      # a crease chain shorter than this many edges is dimpling noise, counted but not listed
 LR_FLAG = 0.02           # left-right deviation above 2% of the bounding diagonal is flagged
@@ -471,6 +475,13 @@ def edge_dihedrals(M):
     return ang, mid, E[r1, 0], E[r1, 1], M.face_closed[f1] & M.face_closed[f2]
 
 
+def refusal_reason(M):
+    nb, nn = M.n_boundary_edges, M.n_nonmanifold_edges
+    nopen = int((~M.comp_closed).sum())
+    return ('mesh is not a closed manifold: %d boundary edges, %d non-manifold edges, %d of %d components not closed. Signed dihedral has no '
+            'outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.' % (nb, nn, nopen, M.n_comp))
+
+
 def creases(M, thr=CREASE_DEG, min_edges=CHAIN_MIN_EDGES, junction_mask=None, fold_deg=FOLD_DEG, thin_ratio=THIN_RATIO):
     """Three classes, kept apart because they need different fixes:
       folds   : edges with |dihedral| > fold_deg. Two adjacent faces lie over each other: the mesh folds through itself.
@@ -478,6 +489,8 @@ def creases(M, thr=CREASE_DEG, min_edges=CHAIN_MIN_EDGES, junction_mask=None, fo
       thin    : chains hosted on a closed component thinner than the mesh edge (estimated radius 2 V / A under thin_ratio x
                 the chain's edge length). Their angles are mesh resolution, not form, so they are counted, not ranked.
     junction_mask(mid)->bool optionally restricts edges by midpoint, as the original metric does."""
+    if REFUSE_OPEN and not M.all_closed:
+        return dict(refused=True, reason=refusal_reason(M), threshold_deg=thr, fold_deg=fold_deg)
     ang, mid, a, b, sok = edge_dihedrals(M)
     ed = M.edges
     f1 = ed['face_of'][ed['r1']]
@@ -716,12 +729,15 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         rep['axis'] = dict(mode='given', vector=a.tolist())
     rows, lo, hi = section_series(M, a, n_sections)
     metric = 'area'
-    if M.face_closed.mean() < CLOSED_FRACTION_MIN:
+    if (REFUSE_OPEN and not M.all_closed) or M.face_closed.mean() < CLOSED_FRACTION_MIN:
         # fewer than 90% of faces sit in closed components: an area is not trustworthy, so the progression runs on outline length and says so
         metric = 'outline length'
         rows = [dict(r, area=r['length']) for r in rows]
     prog = area_progression(rows)
     prog['metric'] = metric
+    if metric != 'area':
+        prog['pinches_bulges_refused'] = refusal_reason(M)
+        prog['pinches'], prog['bulges'] = [], []
     prog['closed_components'] = int(M.comp_closed.sum())
     prog['overlap_note'] = ('%d closed components: area is the sum over components, so overlapping components count twice and a '
                             'component with inconsistent winding can subtract' % int(M.comp_closed.sum())) if M.comp_closed.sum() > 1 else ''
@@ -733,22 +749,23 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     rep['left_right'] = left_right_deviation(M, up, front)
     cr = creases(M, crease_deg, junction_mask=junction_mask)
     rep['creases'] = cr
-    if out_prefix:
+    if out_prefix and not cr.get('refused'):
         rep['creases']['closeup_sheet'] = bool(crease_closeups(M, up, front, cr['folds'][:2] + cr['chains'], out_prefix + '_creases.png'))
     fl = []
-    if not M.all_closed:
-        fl.append('mesh has open components: section areas count closed components only, crease sign is unreliable on open sheets')
-    if cr['folds']:
-        fl.append('%d FOLD-BACK chains (adjacent faces folded over each other, |dihedral| > %.0f deg), worst %.0f deg at %s: mesh fault, not a crease' % (
-            len(cr['folds']), cr['fold_deg'], cr['folds'][0]['max_deg'], np.round(cr['folds'][0]['at'], 3).tolist()))
-    if cr['thin_chains']:
-        fl.append('%d chains sit on geometry thinner than the mesh edge (thin geometry, not ranked as creases)' % len(cr['thin_chains']))
-    if cr['chains']:
-        fl.append('%d concave crease chains above %.0f deg, sharpest %.1f deg' % (len(cr['chains']), crease_deg, cr['chains'][0]['max_deg']))
-    for p in prog['pinches']:
-        fl.append('section pinch at %.0f%% of axis, area %.2f of the lower neighbouring peak' % (100 * p['at_fraction'], p['ratio_to_lower_peak']))
-    for b in prog['bulges']:
-        fl.append('section bulge at %.0f%% of axis, area %.2f of the higher neighbouring trough' % (100 * b['at_fraction'], b['ratio_to_higher_trough']))
+    if cr.get('refused'):
+        fl.append('REFUSED crease, fold-back and pinch/bulge numbers: ' + cr['reason'])
+    else:
+        if cr['folds']:
+            fl.append('%d FOLD-BACK chains (adjacent faces folded over each other, |dihedral| > %.0f deg), worst %.0f deg at %s: mesh fault, not a crease' % (
+                len(cr['folds']), cr['fold_deg'], cr['folds'][0]['max_deg'], np.round(cr['folds'][0]['at'], 3).tolist()))
+        if cr['thin_chains']:
+            fl.append('%d chains sit on geometry thinner than the mesh edge (thin geometry, not ranked as creases)' % len(cr['thin_chains']))
+        if cr['chains']:
+            fl.append('%d concave crease chains above %.0f deg, sharpest %.1f deg' % (len(cr['chains']), crease_deg, cr['chains'][0]['max_deg']))
+        for p in prog['pinches']:
+            fl.append('section pinch at %.0f%% of axis, area %.2f of the lower neighbouring peak' % (100 * p['at_fraction'], p['ratio_to_lower_peak']))
+        for b in prog['bulges']:
+            fl.append('section bulge at %.0f%% of axis, area %.2f of the higher neighbouring trough' % (100 * b['at_fraction'], b['ratio_to_higher_trough']))
     if rep['left_right']['max_frac_diag'] > LR_FLAG:
         fl.append('left-right deviation max %.1f%% of diagonal at %s' % (100 * rep['left_right']['max_frac_diag'],
                                                                      np.round(rep['left_right']['max_at'], 3).tolist()))

@@ -1,0 +1,72 @@
+FORM CHECK  tree_p07
+mesh: 185443 verts, 362450 faces, 1963 components, OPEN, boundary edges 424, non-manifold edges 8
+      bbox diag 19.61, volume 21.99, surface area 222.1, median edge 0.0471
+
+2  SILHOUETTE, front against side (orthographic, same scale)
+   height 11.79 | front width 11.23 (0.952 of height) | side width 10.92 (0.926 of height) | front/side width 1.028
+   silhouette area front 31.64  side 30.43  ratio 1.040
+   width by height band, top first (front span / side span / ratio):
+     band  1     6.159     3.494    1.76
+     band  2     8.281     7.595    1.09
+     band  3     9.238     8.999    1.03
+     band  4     10.42     9.621    1.08
+     band  5     10.82     9.988    1.08
+     band  6     11.09      10.5    1.06
+     band  7      11.2     10.74    1.04
+     band  8     11.14     10.74    1.04
+     band  9     10.99     10.53    1.04
+     band 10     10.28     9.797    1.05
+     band 11     9.143      7.93    1.15
+     band 12     7.372     6.542    1.13
+     band 13     4.388     5.505    0.80
+     band 14     1.181     1.133    1.04
+     band 15     1.436     1.388    1.03
+     band 16     1.659     1.675    0.99
+     band 17     1.851     1.851    1.00
+     band 18     6.957     3.494    1.99
+     band 19     8.313      7.85    1.06
+     band 20      8.01     7.739    1.04
+
+5  CROSS SECTIONS along principal (PCA of surface samples) axis [0.046, 0.079, 0.996], 24 planes, extent 11.95
+   NOTE: open components present, areas count closed components only
+   NOTE: no closed component, so the column below is section OUTLINE LENGTH, not area
+   NOTE: 1956 closed components: area is the sum over components, so overlapping components count twice and a component with inconsistent winding can subtract
+   pos%%   area        loops   step ratio
+      3       24.55     8   
+      7       44.93    15     1.83
+     11       41.91    12     0.93
+     15       29.52     9     0.70
+     19       24.19     5     0.82
+     23       18.85     5     0.78
+     28        4.36     1     0.23
+     32       3.508     1     0.80
+     36       2.936     1     0.84
+     40       5.327    24     1.81
+     44       10.39   105     1.95
+     48       14.44   142     1.39
+     52       19.25   202     1.33
+     56       16.79   252     0.87
+     60       16.29   219     0.97
+     64       16.65   235     1.02
+     68       13.59   234     0.82
+     72       12.09   220     0.89
+     77       18.58   239     1.54
+     81       11.02   188     0.59
+     85       12.21   176     1.11
+     89       7.681   135     0.63
+     93       3.939    55     0.51
+     97      0.9824    16     0.25
+   largest rise x1.95 at 42%; largest drop x0.23 at 25%; max/min area 45.7
+   pinches and bulges: REFUSED (mesh is not a closed manifold: 424 boundary edges, 8 non-man...)
+
+   LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset 0.168 from bbox centre)
+   max 2.353 (12.00% of diag) at [2.235, 3.368, -0.555] on the left | p99 8.11% | p95 3.91% | mean 1.15% | sample spacing 0.061
+
+4  CREASES, FOLD-BACKS, PINCH/BULGE: REFUSED
+   mesh is not a closed manifold: 424 boundary edges, 8 non-manifold edges, 7 of 1963 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.
+
+IMAGES FOR THE EYE: *_sheet.png (forms 1 and 3), *_sections.png (outline lengths, not areas); no crease close-ups on a refused mesh
+
+FLAGS
+  - REFUSED crease, fold-back and pinch/bulge numbers: mesh is not a closed manifold: 424 boundary edges, 8 non-manifold edges, 7 of 1963 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.
+  - left-right deviation max 12.0% of diagonal at [2.235, 3.368, -0.555]

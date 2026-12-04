@@ -68,14 +68,27 @@ def text_report(name, r):
         L.append('   largest rise x%.2f at %.0f%%; largest drop x%.2f at %.0f%%; max/min area %.1f' % (
             sec['largest_rise']['ratio'], 100 * sec['largest_rise']['at_fraction'], sec['largest_drop']['ratio'],
             100 * sec['largest_drop']['at_fraction'], sec['max_over_min_area']))
-    L.append('   pinches: %s' % (', '.join('%.0f%% (x%.2f)' % (100 * p['at_fraction'], p['ratio_to_lower_peak']) for p in sec['pinches']) or 'none'))
-    L.append('   bulges:  %s' % (', '.join('%.0f%% (x%.2f)' % (100 * p['at_fraction'], p['ratio_to_higher_trough']) for p in sec['bulges']) or 'none'))
+    if sec.get('pinches_bulges_refused'):
+        L.append('   pinches and bulges: REFUSED (' + sec['pinches_bulges_refused'][:60] + '...)')
+    else:
+      L.append('   pinches: %s' % (', '.join('%.0f%% (x%.2f)' % (100 * p['at_fraction'], p['ratio_to_lower_peak']) for p in sec['pinches']) or 'none'))
+      L.append('   bulges:  %s' % (', '.join('%.0f%% (x%.2f)' % (100 * p['at_fraction'], p['ratio_to_higher_trough']) for p in sec['bulges']) or 'none'))
     L.append('')
     L.append('   LEFT-RIGHT deviation (mirror across the plane normal to the front view\'s right axis, offset %.3g from bbox centre)' % lr['offset_from_bbox_centre'])
     L.append('   max %.4g (%.2f%% of diag) at %s on the %s | p99 %.2f%% | p95 %.2f%% | mean %.2f%% | sample spacing %.2g' % (
         lr['max'], 100 * lr['max_frac_diag'], np.round(lr['max_at'], 3).tolist(), lr['max_side'], 100 * lr['p99_frac_diag'],
         100 * lr['p95_frac_diag'], 100 * lr['mean_frac_diag'], lr['sample_spacing']))
     L.append('')
+    if cr.get('refused'):
+        L.append('4  CREASES, FOLD-BACKS, PINCH/BULGE: REFUSED')
+        L.append('   ' + cr['reason'])
+        L.append('')
+        L.append('IMAGES FOR THE EYE: *_sheet.png (forms 1 and 3), *_sections.png (outline lengths, not areas); no crease close-ups on a refused mesh')
+        L.append('')
+        L.append('FLAGS')
+        for f in r['flags'] or ['none']:
+            L.append('  - ' + f)
+        return '\n'.join(L)
     L.append('THRESHOLDS (core/formcheck1.py top): crease > %.0f deg, fold-back > %.0f deg, chains < %d edges dropped, left-right flag %.0f%% of diagonal, pinch < %.2f, bulge > %.2f, thin = host radius < %.1f x edge' % (
         cr['threshold_deg'], cr['fold_deg'], FC.CHAIN_MIN_EDGES, 100 * FC.LR_FLAG, FC.PINCH_FLAG, FC.BULGE_FLAG, FC.THIN_RATIO))
     L.append('')
