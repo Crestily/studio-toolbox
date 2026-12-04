@@ -444,11 +444,17 @@ def _smin(a, b, k):
     return b + (a - b) * t - k * t * (1 - t)
 
 
-def fuse(fields, k=0.01, h=0.002, coarse=4):
+def fuse(fields, k=0.01, h=0.002, coarse=4, return_owner=False, full_weights=False):
     """Blend solids into one with a fillet of radius ~k where they meet (polynomial smooth min), then
     mesh it. fields: sweep_field()s or any f(P) with .bmin/.bmax. k: one radius, or one per field
-    (the radius used when that field joins the others). Returns (verts, faces)."""
+    (the radius used when that field joins the others). Returns (verts, faces).
+    return_owner=True: returns (verts, faces, owner, blend, W) from own1 (owner index per vertex, its weight, optional
+    full weights with full_weights=True, else W is None). Costs nothing when False."""
     import sys, os
+    if return_owner:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import own1
+        return own1.fuse_owned(fields, k, h, coarse, full=full_weights, fuse_fn=lambda *a, **kw: fuse(*a, **kw))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from core12 import mesh_extract
     ks = list(k) if isinstance(k, (list, tuple)) else [k] * len(fields)
