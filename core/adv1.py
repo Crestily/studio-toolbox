@@ -258,3 +258,46 @@ def square_bars(segs, w, d, facing, step=0.5):
             F.append(np.stack([a0, b0, b1], 1)); F.append(np.stack([a0, b1, a1], 1))
         parts.append((V, np.concatenate(F)))
     return merge(parts)
+
+
+def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+', div=3.0):
+    """A solid envelope block with real window openings cut into its faces.
+
+    v is (cx, cy, hx, hy, z0, z1). Each opening is a rectangular hole with a reveal `depth` deep, spaced `mod`
+    across the face and `floor` up it. Returns a closed (V, F) solid: the block minus every cutter, one boolean
+    pass over a list of cutters and one simplify at the end, as bool1 asks. Numbers in, mesh out.
+    """
+    import os as _os, sys as _sys
+    _here = _os.path.dirname(_os.path.abspath(__file__))
+    if _sys.path and _sys.path[0] != _here:
+        _sys.path.insert(0, _here)
+    import bool1 as B
+    if not hasattr(B, 'box'):        # a scene file named bool1.py can shadow the module; take the core one
+        import importlib.util as _iu
+        _sp = _iu.spec_from_file_location('bool1_core', _os.path.join(_here, 'bool1.py'))
+        B = _iu.module_from_spec(_sp); _sp.loader.exec_module(B)
+    cx, cy, hx, hy, z0, z1 = v
+    zc = 0.5 * (z0 + z1)
+    block = B.box((cx, cy, zc), (2 * hx, 2 * hy, z1 - z0), div=(max(1, int(2 * hx / div)), max(1, int(2 * hy / div)), max(1, int((z1 - z0) / div))))
+    cuts = []
+    for s in sides.split(','):
+        axis, sgn = s[0], (1.0 if s[1] == '+' else -1.0)
+        if axis in 'xy':
+            half = hx if axis == 'x' else hy
+            span = 2 * (hy if axis == 'x' else hx)
+            other = cy if axis == 'x' else cx
+            n = max(1, int(span // mod))
+            nz = max(1, int((z1 - z0) // floor))
+            for i in range(n):
+                a = other - span / 2 + (i + 0.5) * span / n
+                for j in range(nz):
+                    zz = z0 + (j + 0.5) * (z1 - z0) / nz
+                    if axis == 'x':
+                        c = (cx + sgn * (half - depth * 0.5), a, zz)
+                        sz = (depth, min(w, span / n * 0.6), min(h, (z1 - z0) / nz * 0.6))
+                    else:
+                        c = (a, cy + sgn * (half - depth * 0.5), zz)
+                        sz = (min(w, span / n * 0.6), depth, min(h, (z1 - z0) / nz * 0.6))
+                    cuts.append(B.box(c, sz, div=(1, 1, 1)))
+    M = B.run('subtract', block, cuts) if cuts else block
+    return B.run('simplify', M)

@@ -1383,3 +1383,16 @@ Proof: docs/vary1_sheet.png (same count and placement in every panel: leaf dome 
 - `vary(..., tilt_limit=deg)`: caps how far local z may turn from its starting z.
 - Change: noise is now total width (u = clip(rule + noise*(white-.5))), so noise=1 on const .5 is uniform over the range (earlier it clipped to the ends).
 Frames check (scene vary1): on_surface frames 773/773 outward, det > 0, z == surface normal to 4e-16; after variation 0 flipped, min z.normal 0.19 in panel C (tilted, not inverted).
+
+## pass 16 (12:57 PST): real window openings with reveals, and the measured right-hand stack
+_b56_three4.png 64.0 (sil 43.5, edge 81.2, colour 52.9, fine 76.8, layout 74.9), score1 v1.4 #16b355bb.
+The score is 0.7 under pass 15 and I kept the change anyway: the band measurement says the form is closer.
+- adv1.windows(v, mod, floor, w, h, depth) cuts real openings into a solid envelope block: one subtract over a list
+  of cutters, one simplify at the end, closed and manifold, 4.2 s for a 23 x 27 x 38 m block. Two blocks (main
+  levels 2 and 3) use it; their fins are off so the reveals read.
+- The right-hand stack moved in from dx 34 to 18 and grew to 62 m, because the reference falls to 0.25 and 0.25 in
+  bands 18-19 and ours was standing at 0.65 and 0.44. Ours now reads 0.54 and 0.16 there. It is still too tall at
+  bands 16-17 (0.80 and 0.79 against the reference's 0.71 and 0.54), so the stack is right at the edge and wrong
+  in the middle, which is the next correction.
+Note: scenes/bool1.py shadows core/bool1.py on the import path when a scene imports bool1; adv1.windows loads the
+core module by file path to avoid the circular import.

@@ -12,11 +12,14 @@ from core import *
 from core3 import Lights3
 from adv1 import merge, sheet, ribbons, grid_bars, lattice_bars, square_bars, rods, box_mesh, blade, steps, stats
 from core41 import sweep_field, fuse
+import adv1
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 
 MASSING = os.environ.get('MASSING') == '1'
-FUSE = os.environ.get('FUSE') == '1'   # fused massing body; off by default, see LOG
+FUSE = os.environ.get('FUSE') == '1'
+WINDOWS = os.environ.get('WINDOWS', '1') == '1'
+WINDOW_LEVELS = (2, 3)   # fused massing body; off by default, see LOG
 STEP = 0.38          # vertex step; the render spacing sits just over it so the discs meet
 MOD = 3.20           # fin spacing: wide enough that the dark glass reads between the fins
 FLOOR = 4.20         # floor to floor
@@ -238,6 +241,11 @@ def envelope(i, diag=False, stone=False):
         diagrid(v)
         return v
     k = m['level']
+    if WINDOWS and m['role'] == 'main' and k in WINDOW_LEVELS:
+        # a solid envelope with real openings cut into it: the reveal is what catches the shadow line
+        facade(v, mod=2.6, floor=4.2, fins=False, bands=False, fin_w=0.18)
+        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.7, h=2.4, depth=0.6))
+        return v
     facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
            floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
            slot=0.82, slot_pitch=3.4)
@@ -334,7 +342,7 @@ if FUSE:
     body(MAIN_IDS + SEC_IDS + [CON, CON2], k=3.0, h=1.0)
 
 # a right-hand stack: the reference still carries real mass high up on the right, ours fell away
-RIGHT = mass('secondary', POD, dx=34.0, dy=-6.0, wf=0.26, df=0.42, h=46.0, z0=24.0)
+RIGHT = mass('secondary', POD, dx=18.0, dy=-6.0, wf=0.22, df=0.42, h=62.0, z0=24.0)
 envelope(RIGHT, diag=True)
 for k in range(3):
     RIGHT = level(RIGHT, 'secondary', h=(22.0, 18.0, 14.0)[k], shrink=0.05, toward=0.05)
