@@ -739,3 +739,20 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   gated `plane` cut at y 92 mm did not bite at all, so its gate/offset combination is wrong. A dome `add`
   of 12 mm a side on the jaw widened it from 113.5 to 161.2 mm, about twice what was asked. Reverted
   targets/face_pass_big.json to the clean pass-1 state (commit 2348c8d) rather than leave a worse head.
+
+## Silhouette gate (general), and a disagreement it exposed
+- `scripts/silhouette.py`: parallel rays on a millimetre grid, so a row of the mask is a height and
+  its span is a real width. Any scene that defines `VIEWS` and `SIL` (target widths per height) can
+  be gated. Checked on a known sphere of r 100 mm at z 100: width 202 at the equator (200), 174 at
+  z 50 (173.2), height 202 (200). Within the 1 mm pixel pitch, so the projection and the row mapping
+  are right.
+- Head, front, from the field: height 269 mm; eye line 187 (target 184), cheek 193 (184), jaw 108
+  (138). Masks written for front, side, three4 and back.
+- It disagrees with the slab measure in `scripts/calib_ops.py` on the same field (212.8 / 211.2 /
+  113.6). One of the two paths is wrong and it is not yet known which, so the gate's numbers are not
+  trusted for the head yet. Next: rasterise the extracted mesh and compare the three.
+- The head field is truncated 60 mm inside the mass (probes inside return the clamp, not a
+  distance), so a single-point SDF probe says nothing about depth.
+- `scenes/skull.py` defaults `STAGE` to `cube` (a block); anything importing the scene for a
+  measurement must set `STAGE=skull`.
+- Added a `back` view to the skull scene.
