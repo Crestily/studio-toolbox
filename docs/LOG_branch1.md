@@ -592,3 +592,18 @@ Scene at attr_w 0, 45,000 nodes: radial curve 0.006 0.005 0.008 0.016 0.032 0.05
 
 Two other parameters were confirmed read rather than assumed: the socket list reaches grow_tips (three seeds
 printed with their directions) and the bias target is radial at every azimuth.
+
+## rail1's first-ring fix does not reach branch1, and the pull slowed the build
+
+rail1.frames left B[0] at the zero vector, collapsing ring 0 of every sweep onto a line. Checked against the
+tree: scenes/branch1_tree.py imports core41, not rail1, and both frame functions the tree does use set the first
+binormal with a fallback - engine/branch1.py `_frames` does `B[0] = _unit(cross(T[0], up))` with a cross against
+[1,0,0] when the tangent is parallel to up, and core41 `_frames` does the same with the up vector projected. So
+the collapsed first ring cannot be the bulbous foot or the tentacle roots.
+
+Rebuilt after pulling main, same settings: stem base 0.763 m, root base 0.105 m, widest mass below 0.35 m 0.139
+of height - identical to the pre-pull build to three decimals, which is what "not in the pipeline" looks like.
+
+The pull did change cost: a 45,000-node build took 43 s before it and a 6,000-node build takes 79 s after it, so
+something in the shared core got slower per node by roughly an order of magnitude. Worth a look before the next
+long build.
