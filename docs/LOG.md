@@ -2113,3 +2113,37 @@ The crown core was 0.42 of the cage plan in the `mast` group, which is why the t
 Both are parameters of the same call: `WIN['wall']` with `WIN['depth']`, and `crown(core=, core_key=)`.
 
 Views: `front` and `side` existed; `back` and `top` are added, so a shape can be judged from four orthographic views at one scale. Note the build cost: geometry now dominates the render at about 40 s of the 65 s, so an orthographic set is four calls of their own.
+
+## tower pass 01 (agent: advanced buildings) - the primitive, and an envelope at real dimensions
+
+The block building stops here and stays in the repo as the record. This is a different subject: one continuous surface,
+generated from parameters, with no reference image read at build time (the reference was withdrawn, and the file is
+deleted, not kept aside).
+
+`core/rail1.py` is the primitive, and it is four functions and a field:
+- `catmull(pts, n)` a centripetal Catmull-Rom rail through control points.
+- `frames(P)` a rotation-minimising frame by double reflection. Not Frenet: a twisting surface with a rotating section
+  passes through configurations where a Frenet normal flips, and the surface pinches or turns inside out at that
+  height. `frame_twist` reports the accumulated angle, and it reads 0.000 degrees at every terrace level on this
+  subject, so there is no flip.
+- `sweep(P, N, B, sec, m)` the surface: at each rail sample a closed section in the frame plane, joined by quads, with
+  fan caps. The winding is decided by the sign of the enclosed volume, because an inward-facing surface shades as if
+  lit from inside and that cost one render.
+- `field(Q, ...)` signed distance from any point to the surface: nearest rail sample, then the section radius at that
+  parameter. Positive outside. That is the definition the envelope is built from, and the plates and the ribbon's
+  standoff will be queries against the same field.
+
+`scenes/twr1.py` is the tower at real dimensions, and every derived number is printed at build time:
+H = 120.00 m, 32 floors at 3.75 m, 8 terraces every 4 floors, panel module 3.00 m. Twist is a decision with a reason:
+4.5 degrees per floor, 144 degrees total, 18 degrees per terrace interval. Three lobes repeat every 120 degrees, so 144
+lands the top 24 degrees past the base pattern: the silhouette never repeats a face, which 120 or 240 would. One
+number changes it to another building, which is the test of whether the primitive is general.
+Mean radius runs 19.08 m at the first terrace to 16.68 m at the neck at 75 m and back to 17.52 m at the top; perimeter
+119.9 m down to 104.8 m; panels per floor 40 down to 35 at the same module.
+
+The cross-section drawing is generated from the same `section(u, theta)` the surface uses, at a stated height
+(z = 60.00 m, mean r 18.96 m, perimeter 119.13 m, twist 72.0 degrees), so the drawing cannot disagree with the model.
+
+Open, in order: the top and bottom rims are the sweep's fan caps and read as a ragged edge; the neck at 0.62 of the
+height is strong enough that the silhouette reads as a vase rather than a tower; the lobe amplitude of 0.115 is subtle
+enough that the twist is nearly invisible in silhouette. None of those are fixed yet.

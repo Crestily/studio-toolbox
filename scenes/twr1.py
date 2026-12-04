@@ -1,0 +1,160 @@
+# A twisting terraced tower whose envelope is one continuous surface. Numbers only.
+#
+# No reference image is used and none is read: the shape comes from the parameters below, and the same file produces a
+# different building for a different twist, a different lobe count or a different terrace rhythm. The primitive is
+# core/rail1.py: a rail, a section that is a radius function of angle, a sweep, and the field that answers the
+# distance from any point to the surface.
+#
+# Real dimensions. Every length in this file is in metres and the derived values are printed at build time so the
+# model can be checked against the numbers rather than the other way round.
+import math, os, sys
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path[:0] = [HERE, os.path.join(ROOT, 'core')]
+from core import *
+from core3 import Lights3
+from adv1 import merge, stats, box_mesh
+import rail1
+
+lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
+
+# ---------------------------------------------------------------- the numbers the build derives from
+FLOORS = 32                       # storeys
+FLOOR_H = 3.75                    # metres, floor to floor
+H = FLOORS * FLOOR_H              # 120.0 m, the tower's height, not a placeholder
+TERRACE_EVERY = 4                 # a terrace every fourth floor
+TERRACES = FLOORS // TERRACE_EVERY
+PANEL_W = 3.0                     # metres, one glass panel's width on the curve
+
+# The twist is a decision, not a default: 4.5 degrees per floor, 144 degrees base to top. Three lobes repeat every
+# 120 degrees, so 144 lands the top 24 degrees past the base's lobe pattern: the silhouette reads as a twist the whole
+# way up and never repeats a face, which 120 or 240 would. One number changes it to any other tower.
+TWIST_PER_FLOOR = 4.5
+TWIST_TOTAL_DEG = TWIST_PER_FLOOR * FLOORS
+
+LOBES = 3                         # lobes in the plan
+LOBE = 0.115                      # lobe amplitude as a fraction of the local mean radius
+R_MAX_FRAC = 0.165                # widest mean radius as a fraction of the height
+R_MAX = R_MAX_FRAC * H            # metres
+
+# mean radius in metres by height fraction: widest low, a neck at mid height, a second, smaller swell near the top
+R_KEYS = ((0.00, 0.150), (0.18, 0.163), (0.34, 0.170), (0.50, 0.158),
+          (0.62, 0.139), (0.74, 0.150), (0.86, 0.158), (1.00, 0.146))
+RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
+             (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
+M_SECTION = 200                   # section samples
+N_RAIL = 300                      # rail samples
+
+
+def _interp(keys, u):
+    """Smooth interpolation of a keyed profile. Linear interpolation puts a slope break at every key, and a slope
+    break on a swept surface shows up as a shading band all the way round, so the keys are joined with a cubic."""
+    ks = np.asarray([k for k, _ in keys], float); vs = np.asarray([v for _, v in keys], float)
+    uu = np.linspace(0.0, 1.0, 2049)
+    vv = np.interp(uu, ks, vs)
+    d = np.gradient(vv, uu)
+    for i in range(1, len(ks) - 1):
+        a, b = ks[i], ks[i + 1]
+        m = (uu >= a) & (uu <= b)
+        t = (uu[m] - a) / max(b - a, 1e-12)
+        i0 = np.searchsorted(uu, a); i1 = min(np.searchsorted(uu, b), len(uu) - 1)
+        h00 = 2 * t**3 - 3 * t**2 + 1; h10 = t**3 - 2 * t**2 + t
+        h01 = -2 * t**3 + 3 * t**2;    h11 = t**3 - t**2
+        vv[m] = h00 * vs[i] + h10 * (b - a) * d[i0] + h01 * vs[i + 1] + h11 * (b - a) * d[i1]
+    return float(np.interp(u, uu, vv))
+
+
+def radius(u):
+    """Mean radius in metres at height fraction u."""
+    return _interp(R_KEYS, u) * H
+
+
+def rail_point(u):
+    return np.array([_interp([(k, p[i]) for k, p in RAIL_KEYS], u) for i in range(3)]) * H
+
+
+def section(u, theta):
+    """The section at height fraction u, in metres: a lobed closed curve rotated by the tower's twist."""
+    tw = math.radians(TWIST_TOTAL_DEG) * u
+    return radius(u) * (1.0 + LOBE * np.cos(LOBES * (theta - tw)))
+
+
+def surface_point(u, theta):
+    i = min(N_RAIL - 1, int(round(u * (N_RAIL - 1))))
+    r = section(u, theta)
+    return _RAIL[i] + r * math.cos(theta) * _N[i] + r * math.sin(theta) * _B[i]
+
+
+# ---------------------------------------------------------------- the surface
+_RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
+_T, _N, _B = rail1.frames(_RAIL)
+V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION)
+
+G = {'stone': [(V, F)]}
+SECTION_ONLY = os.environ.get('SECTION') == '1'
+
+# terrace levels, in metres: every TERRACE_EVERY floors
+TERRACE_Z = [TERRACE_EVERY * k * FLOOR_H for k in range(1, TERRACES + 1)]
+
+# the cross-section drawing: one closed ring at every terrace level, taken from the same section function the surface
+# uses, so the section cannot disagree with the model
+SECTION_Z = H / 2.0            # the height the cross-section is taken at: mid height, stated so it can be checked
+if SECTION_ONLY:
+    G['stone'] = []
+    rings = []
+    for z in (SECTION_Z,):
+        u = z / H
+        pts = np.asarray([surface_point(u, t) for t in np.linspace(0.0, 2 * np.pi, M_SECTION, endpoint=False)])
+        for a, b in zip(pts, np.roll(pts, -1, axis=0)):
+            rings.append(box_mesh(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z), (float(np.hypot(*(b - a)[:2])) + 0.12, 0.22, 0.18),
+                                 0.4, faces='z+,x-,x+,y-,y+'))
+    # the ring is the surface's own section at that height, so the drawing cannot disagree with the model
+    G['section'] = rings
+    print('[section] taken at z=%.2f m, mean r=%.2f m, perimeter=%.2f m, twist=%.1f deg'
+          % (SECTION_Z, radius(SECTION_Z / H), 2 * math.pi * radius(SECTION_Z / H), TWIST_TOTAL_DEG * SECTION_Z / H))
+    print('[section] taken at z=%.2f m, mean r=%.2f m, perimeter=%.2f m, twist=%.1f deg'
+          % (SECTION_Z, radius(SECTION_Z / H), 2 * math.pi * radius(SECTION_Z / H), TWIST_TOTAL_DEG * SECTION_Z / H))
+
+
+def add(key, mesh):
+    G.setdefault(key, []).append(mesh)
+
+
+MESHES = {k: merge(p) for k, p in G.items() if p}
+BBOX = ((-70.0, -70.0, -2.0), (70.0, 70.0, 126.0))
+scene = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
+
+VIEWS = {'front': dict(pos=(0.0, -340.0, 62.0), target=(0.0, 0.0, 60.0), fov=26),
+         'side': dict(pos=(-340.0, 0.0, 62.0), target=(0.0, 0.0, 60.0), fov=26),
+         'back': dict(pos=(0.0, 340.0, 62.0), target=(0.0, 0.0, 60.0), fov=26),
+         'top': dict(pos=(0.0, -0.001, 420.0), target=(0.0, 0.0, 60.0), fov=26),
+         'section': dict(pos=(0.0, -0.001, 420.0), target=(0.0, 0.0, 60.0), fov=26),
+         'three4': dict(pos=(-240.0, 230.0, 96.0), target=(0.0, 0.0, 60.0), fov=26)}
+COLORS = {'stone': (0.94, 0.92, 0.87), 'section': (0.30, 0.32, 0.36)}
+DEFAULT_COLOR = (0.72, 0.72, 0.74)
+MATERIALS_OF = {'stone': 'matte', 'section': 'matte'}
+SPACING = {k: 0.45 for k in G}
+LIGHT = (0.45, -0.55, 0.72)   # the key comes from the front-left so the primary orthographic view is the lit one
+CLAY_KW = {'wrap': 0.58, 'ambient': 0.52, 'key': 0.52, 'fill': 0.34, 'fill_dir': (-0.70, 0.60, 0.20),
+           'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
+           'ao_radius': 6.0, 'rim': 0.10, 'smooth': 1.6, 'ink': 0.0,
+           'bg': (0.93, 0.94, 0.96), 'bg_bottom': (0.88, 0.89, 0.91)}
+
+
+def _report():
+    print('[spec] H=%.2f m floors=%d floor_h=%.2f terraces=%d every=%d floors panel_w=%.2f m'
+          % (H, FLOORS, FLOOR_H, TERRACES, TERRACE_EVERY, PANEL_W))
+    print('[spec] twist=%.1f deg total, %.3f deg per floor, %.1f deg per terrace interval'
+          % (TWIST_TOTAL_DEG, TWIST_PER_FLOOR, TWIST_PER_FLOOR * TERRACE_EVERY))
+    print('[spec] lobes=%d lobe=%.3f R_MAX=%.2f m' % (LOBES, LOBE, R_MAX))
+    for z in TERRACE_Z:
+        u = z / H
+        r = radius(u)
+        print('[spec] terrace z=%6.2f m  u=%.3f  mean r=%5.2f m  perimeter=%6.2f m  panels/floor=%3d  twist=%.1f deg'
+              % (z, u, r, 2 * math.pi * r, int(round(2 * math.pi * r / PANEL_W)), TWIST_TOTAL_DEG * u))
+    print('[frame] twist deg by terrace height:', [(round(z, 1), rail1.frame_twist(_T, _N, _B, at=(z / H,))[0][1])
+                                                   for z in TERRACE_Z])
+    print('[mesh] verts=%d faces=%d' % (V.shape[0], F.shape[0]))
+
+
+_report()

@@ -1,0 +1,146 @@
+"""A rail, a section and a sweep: one primitive for a surface that bends and twists.
+
+Numbers in, mesh out. No library shapes, no named objects, nothing measured from an image at run time.
+
+The primitive is three functions and one field:
+
+  catmull(pts, n)            a curve through control points, sampled n times, with end tangents carried in
+  frames(P)                  a rotation-minimising frame along a sampled curve (double reflection, not Frenet)
+  sweep(P, N, B, sec, m)     a closed surface: at every rail sample, a section in the frame's plane, joined by quads
+  field(Q, P, N, B, sec)     for any point in space, the signed distance to that surface
+
+`sec(u, theta)` is the section at rail parameter u (0..1) as a radius for a given angle, so a section can change
+shape and rotate along the rail without the sweep knowing anything about it. That is the whole point: the envelope
+bends because the rail bends, and it twists because the section rotates, and neither is a special case.
+
+A rotation-minimising frame is not optional here. A twisting surface with a section that rotates passes through
+configurations where a Frenet frame's normal flips, and the surface pinches or turns inside out at that height.
+`frame_twist` reports the frame's own accumulated twist so a flip is a number before it is a picture.
+"""
+import numpy as np
+
+
+def catmull(pts, n=200):
+    """A centripetal Catmull-Rom curve through the control points, sampled n times, endpoints duplicated."""
+    P = np.asarray(pts, float)
+    if len(P) == 2:                                   # a straight rail is a curve with two points
+        t = np.linspace(0.0, 1.0, n)[:, None]
+        return P[0] + (P[1] - P[0]) * t
+    Q = np.vstack([P[0] + (P[0] - P[1]), P, P[-1] + (P[-1] - P[-2])])
+    seg = len(P) - 1
+    out = []
+    for i in range(seg):
+        p0, p1, p2, p3 = Q[i], Q[i + 1], Q[i + 2], Q[i + 3]
+        t0 = 0.0
+        t1 = t0 + np.linalg.norm(p1 - p0) ** 0.5
+        t2 = t1 + np.linalg.norm(p2 - p1) ** 0.5
+        t3 = t2 + np.linalg.norm(p3 - p2) ** 0.5
+        k = n // seg + (1 if i < n % seg else 0)
+        for t in np.linspace(t1, t2, k, endpoint=(i == seg - 1)):
+            a1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1
+            a2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2
+            a3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3
+            b1 = (t2 - t) / (t2 - t0) * a1 + (t - t0) / (t2 - t0) * a2
+            b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3
+            out.append((t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2)
+    return np.asarray(out)
+
+
+def frames(P):
+    """A rotation-minimising frame along a sampled curve: tangents by central difference, then double reflection.
+
+    Returns (T, N, B) unit vectors at every sample. The first normal is chosen off the world up axis so the frame
+    starts in a defined place; after that the frame only ever rotates by the curve's own turning, never by a flip.
+    """
+    P = np.asarray(P, float)
+    T = np.gradient(P, axis=0)
+    T /= np.maximum(np.linalg.norm(T, axis=1), 1e-12)[:, None]
+    up = np.array([0.0, 0.0, 1.0])
+    n0 = up - T[0] * np.dot(up, T[0])
+    if np.linalg.norm(n0) < 1e-6:
+        n0 = np.array([1.0, 0.0, 0.0]) - T[0] * T[0][0]
+    N = np.zeros_like(P); B = np.zeros_like(P)
+    N[0] = n0 / np.linalg.norm(n0)
+    for i in range(1, len(P)):
+        v1 = P[i] - P[i - 1]
+        c1 = np.dot(v1, v1)
+        if c1 < 1e-16:
+            N[i] = N[i - 1]; B[i] = np.cross(T[i], N[i]); continue
+        rL = N[i - 1] - (2.0 / c1) * np.dot(v1, N[i - 1]) * v1
+        tL = T[i - 1] - (2.0 / c1) * np.dot(v1, T[i - 1]) * v1
+        v2 = T[i] - tL
+        c2 = np.dot(v2, v2)
+        nxt = rL - (2.0 / c2) * np.dot(v2, rL) * v2 if c2 > 1e-16 else rL
+        nxt -= T[i] * np.dot(nxt, T[i])
+        N[i] = nxt / max(np.linalg.norm(nxt), 1e-12)
+        B[i] = np.cross(T[i], N[i])
+    return T, N, B
+
+
+def frame_twist(T, N, B, at=(0.0, 0.25, 0.5, 0.75, 1.0)):
+    """The frame's accumulated twist in degrees at given rail parameters, relative to the frame at u = 0.
+
+    A rotation-minimising frame should return a number close to zero at every height. A large value, or a jump,
+    means the frame flipped and the surface will pinch there.
+    """
+    n0, b0 = N[0], B[0]
+    out = []
+    for u in at:
+        i = min(len(N) - 1, int(round(u * (len(N) - 1))))
+        ang = np.degrees(np.arctan2(np.dot(N[i], b0), np.dot(N[i], n0)))
+        out.append((round(float(u), 3), round(float(ang), 3)))
+    return out
+
+
+def section_points(sec, u, m):
+    """A closed section at rail parameter u as m points in the frame plane: (cos, sin) scaled by sec(u, theta)."""
+    th = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False)
+    r = np.asarray([sec(u, t) for t in th], float)
+    return np.stack([r * np.cos(th), r * np.sin(th)], axis=1)
+
+
+def sweep(P, N, B, sec, m=96, cap=True):
+    """A closed surface from a rail and a section: quads between consecutive sections, fan caps at the ends."""
+    P = np.asarray(P, float); n = len(P)
+    V = np.zeros((n, m, 3)); F = []
+    for i in range(n):
+        u = i / (n - 1)
+        s = section_points(sec, u, m)
+        V[i] = P[i] + s[:, :1] * N[i] + s[:, 1:] * B[i]
+    V = V.reshape(-1, 3)
+    for i in range(n - 1):
+        for j in range(m):
+            a = i * m + j; b = i * m + (j + 1) % m
+            F.append((a, b, b + m)); F.append((a, b + m, a + m))
+    if cap:
+        c0 = len(V); V = np.vstack([V, P[0]])
+        c1 = len(V); V = np.vstack([V, P[-1]])
+        for j in range(m):
+            F.append((c0, (j + 1) % m, j))
+            F.append((c1, (n - 1) * m + j, (n - 1) * m + (j + 1) % m))
+    F = np.asarray(F, int)
+    vol = np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0
+    if vol < 0.0:                       # the sweep's winding is a detail, but an inward-facing surface shades as if lit
+        F = F[:, ::-1]                  # from inside, so the sign of the enclosed volume decides the orientation
+    return V, F
+
+
+def field(Q, P, N, B, sec, chunk=4096):
+    """Signed distance from points Q to the swept surface: nearest rail sample, then the section radius there.
+
+    Positive outside the surface, negative inside. This is the definition the envelope is built from: the surface is
+    the zero set, and everything else (plates, panels, a ribbon's standoff) is a query against the same field.
+    """
+    Q = np.asarray(Q, float); P = np.asarray(P, float)
+    out = np.zeros(len(Q))
+    for s in range(0, len(Q), chunk):
+        q = Q[s:s + chunk]
+        d = ((q[:, None, :] - P[None, :, :]) ** 2).sum(2)
+        i = np.argmin(d, axis=1)
+        rel = q - P[i]
+        x = np.einsum('ij,ij->i', rel, N[i]); y = np.einsum('ij,ij->i', rel, B[i])
+        u = i / (len(P) - 1)
+        th = np.arctan2(y, x) % (2.0 * np.pi)
+        r = np.asarray([sec(float(u[k]), float(th[k])) for k in range(len(q))])
+        out[s:s + chunk] = np.hypot(x, y) - r
+    return out
