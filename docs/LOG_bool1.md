@@ -15,3 +15,10 @@ Checks (scenes/bool1.py): slab openings volume error 1e-14; two-tube identity vo
 Timing: 15k-triangle plate x 144 holes -> 62k tris in 7 s; 4k-triangle tube union 0.4 s; box/cylinder cases under 0.1 s.
 
 Gaps: cuts over-split (fans of long thin triangles near each seam, output is about 4x the input at holes); Python loop per cut triangle, so millions of triangles are slow; inputs must be closed and consistently oriented per shell; cutters in a list that overlap are unioned first (cost); near-tangent surfaces rely on sliver repair + nudge and can still leave a defect (check() tells); no re-triangulation/merge of coplanar faces; cap faces of cut_plane are fan fragments, not clean polygons.
+
+## Pass 2: simplify (clean caps), speed, entry point
+- `simplify(M)`: merges coplanar fragments into patches, drops interior vertices, dissolves straight-through vertices shared by two clean patches, and re-triangulates each patch from its boundary loops (ear clipping with hole bridging). Seams stay watertight; if a patch cannot be rebuilt it keeps its triangles. Call once on the final result of a chain of booleans (not between ops: long thin cap triangles are worse inputs for the next op).
+  Results: 12 window openings in a slab 550 -> 252 tris (the minimum); slab with windows + round openings 2874 -> 952; crossed-cylinder solid 1144 -> 376; capped plane cut 4054 -> 3130; 62k-tri dense plate -> 12k.
+- Curved walls are not merged (not planar); hole walls keep their ring tessellation.
+- Speed: pair prefilter (vectorised chord vs prism test) skips pairs that cannot split anything; split 7.7 s -> 3.1 s on the 15k-tri plate with 144 holes (boolean 7.3 s total, simplify 3 s).
+- Single entry point for callers: `bool1.run(op, A, B=None, clean=False, **kw)` with op in union, subtract, intersect, union_many, intersect_many, cut_plane, drill, simplify, check. Pure functions over (V, F), no scene file needed. `clean=True` runs simplify on the result.

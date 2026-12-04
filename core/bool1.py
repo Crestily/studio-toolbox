@@ -20,6 +20,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 LAST = {}
+DEBUG = False
 TOL_REL = 1e-9; WTOL_REL = 3e-6  # timing / counts of the most recent operation
 
 
@@ -324,7 +325,36 @@ def _clip(poly, n, p0, tol):
 
 
 def _poly_area2(p):
-    c = np.cross(p[1:-1] - p[0], p[2:] - p[0]); return float(np.linalg.norm(c, axis=1).sum())
+    a = p[1:-1] - p[0]; b = p[2:] - p[0]
+    cx = a[:, 1] * b[:, 2] - a[:, 2] * b[:, 1]; cy = a[:, 2] * b[:, 0] - a[:, 0] * b[:, 2]; cz = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    return float(np.sqrt(cx * cx + cy * cy + cz * cz).sum())
+
+
+def _prefilter(PA, PB, ia, ib, nBv, MB, tol):
+    """Vectorised: coplanar flag per pair, and keep only pairs whose triangle-wide chord overlaps the other triangle's prism
+    (pieces lie inside the triangle, so a pair that fails here can never split any piece)."""
+    TA = PA[ia]; n = nBv[ib]; p0 = PB[ib][:, 0]
+    d = np.einsum('kij,kj->ki', TA - p0[:, None], n)
+    cop = (np.abs(d) <= tol).all(1)
+    cand = np.concatenate([TA, TA + (np.roll(TA, -1, 1) - TA) * (d / np.where(np.abs(d - np.roll(d, -1, 1)) < 1e-300, 1, d - np.roll(d, -1, 1)))[..., None]], axis=1)   # 3 vertices, 3 edge crossings
+    onp = np.abs(d) <= tol
+    cross = (d * np.roll(d, -1, 1) < 0) & ~onp & ~np.roll(onp, -1, 1)
+    valid = np.concatenate([onp, cross], axis=1)
+    has = valid.sum(1) >= 2
+    first = np.argmax(valid, axis=1); P = cand[np.arange(len(ia)), first]
+    dist = np.where(valid, ((cand - P[:, None]) ** 2).sum(2), -1.0); Q = cand[np.arange(len(ia)), np.argmax(dist, axis=1)]
+    L = np.sqrt(((Q - P) ** 2).sum(1))
+    lo = np.zeros(len(ia)); hi = np.ones(len(ia)); empty = np.zeros(len(ia), bool)
+    for i in range(3):
+        m = MB[ib][:, i]; q0 = PB[ib][:, i]
+        f0 = ((P - q0) * m).sum(1); f1 = ((Q - q0) * m).sum(1); df = f1 - f0
+        small = np.abs(df) < 1e-15
+        empty |= small & (f0 < -tol)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            t = (-tol - f0) / df
+        lo = np.where(~small & (df > 0), np.maximum(lo, t), lo); hi = np.where(~small & (df < 0), np.minimum(hi, t), hi)
+    keep = cop | (has & ~empty & ((hi - lo) * L > tol) & (L > tol))
+    return keep, cop
 
 
 def _split_pieces(PA, PB, ia, ib, tol):
@@ -334,17 +364,19 @@ def _split_pieces(PA, PB, ia, ib, tol):
     nBv = np.cross(PB[:, 1] - PB[:, 0], PB[:, 2] - PB[:, 0]); nBv /= np.maximum(np.linalg.norm(nBv, axis=1, keepdims=True), 1e-300)
     E = np.roll(PB, -1, axis=1) - PB                                   # edges of B tris
     MB = np.cross(nBv[:, None, :], E); MB /= np.maximum(np.linalg.norm(MB, axis=2, keepdims=True), 1e-300)  # inward in-plane normals
+    keep, cop = _prefilter(PA, PB, ia, ib, nBv, MB, tol)
+    ia, ib, cop = ia[keep], ib[keep], cop[keep]
     touched = np.zeros(nA, bool); touched[ia] = True
     plain = np.nonzero(~touched)[0]
     out_t = [PA[plain]]; out_p = [plain]; out_g = [np.zeros(len(plain), np.int8)]
-    order = np.argsort(ia, kind='stable'); ia_s, ib_s = ia[order], ib[order]
+    order = np.argsort(ia, kind='stable'); ia_s, ib_s, cop_s = ia[order], ib[order], cop[order]
     ua, st = np.unique(ia_s, return_index=True); en = np.r_[st[1:], len(ia_s)]
     ot, op, og = [], [], []
     for a, s0, e0 in zip(ua, st, en):
         tri = PA[a]; polys = [tri]; co = []
-        for t in ib_s[s0:e0]:
+        for t, iscop in zip(ib_s[s0:e0].tolist(), cop_s[s0:e0].tolist()):
             n = nBv[t]; p0 = PB[t, 0]
-            if (np.abs((tri - p0) @ n) <= tol).all():
+            if iscop:
                 co.append(t)
                 for i in range(3):
                     np_ = []
@@ -649,3 +681,214 @@ def drill(M, centers, axis, radius, depth=None, n=24, start_offset=0.0, tol=None
         else: p0 = c - a * margin; p1 = c + a * depth
         cut.append(cylinder(p0, p1, r, n))
     return subtract((V, F), cut, tol)
+
+
+# ----------------------------------------------------------------------------- simplify: merge coplanar fragments, clean caps
+def _seg_cross_any(M, q, SA, SB, eps):
+    """True if open segment M-q properly crosses any segment SA[i]-SB[i] that does not touch M or q."""
+    d = q - M
+    def orient(a, b, c): return (b[..., 0] - a[..., 0]) * (c[..., 1] - a[..., 1]) - (b[..., 1] - a[..., 1]) * (c[..., 0] - a[..., 0])
+    skip = (np.linalg.norm(SA - M, axis=1) < eps) | (np.linalg.norm(SB - M, axis=1) < eps) | (np.linalg.norm(SA - q, axis=1) < eps) | (np.linalg.norm(SB - q, axis=1) < eps)
+    o1 = orient(M[None], q[None], SA); o2 = orient(M[None], q[None], SB)
+    o3 = orient(SA, SB, M[None]); o4 = orient(SA, SB, q[None])
+    hit = (o1 * o2 < 0) & (o3 * o4 < 0) & ~skip
+    if hit.any(): return True
+    L2 = float(d @ d); t = np.clip(((SA - M) @ d) / L2, 0, 1); dist = np.linalg.norm(SA - (M + t[:, None] * d), axis=1)   # vertex touching the bridge
+    near = (dist < eps * 10) & (np.linalg.norm(SA - M, axis=1) > eps) & (np.linalg.norm(SA - q, axis=1) > eps)
+    return bool(near.any())
+
+
+def _pip(pt, loops2d):
+    """even-odd point in region test against several closed loops (arrays (k,2))."""
+    c = False
+    for L in loops2d:
+        a = L; b = np.roll(L, -1, axis=0)
+        cond = (a[:, 1] > pt[1]) != (b[:, 1] > pt[1])
+        xi = a[:, 0] + (pt[1] - a[:, 1]) * (b[:, 0] - a[:, 0]) / np.where(cond, b[:, 1] - a[:, 1], 1)
+        c ^= bool((cond & (pt[0] < xi)).sum() % 2)
+    return c
+
+
+def _triangulate_polygon(outer, holes, P, eps, seed=11):
+    """Ear clipping with hole bridging. outer CCW, holes CW (vertex id lists), P (n,2). Returns list of (a,b,c) ids or None."""
+    ext = float(np.ptp(P, axis=0).max()) or 1.0
+    P = P + np.random.default_rng(seed).normal(size=P.shape) * 1e-7 * ext      # break exact collinear ties; flat slivers stay valid topology
+    eps = max(eps, 1e-9 * ext)
+    loops2d = [P[outer]] + [P[h] for h in holes]
+    ring = list(outer)
+    hs = sorted([list(h) for h in holes], key=lambda h: -P[h][:, 0].max())
+    for hi, h in enumerate(hs):
+        k = int(np.argmax(P[h][:, 0])); hh = h[k:] + h[:k]; M = P[hh[0]]
+        rp = P[ring]
+        segA = [rp, np.roll(rp, -1, 0)]
+        for h2 in hs[hi:]:
+            q = P[h2]; segA[0] = np.vstack([segA[0], q]); segA[1] = np.vstack([segA[1], np.roll(q, -1, 0)])
+        SA, SB = segA
+        order = np.argsort(np.linalg.norm(rp - M, axis=1))
+        done = False
+        for j in order[:200]:
+            q = rp[j]
+            if np.linalg.norm(q - M) < eps: continue
+            pp = rp[j - 1]; nn_ = rp[(j + 1) % len(rp)]
+            c1 = (q[0] - pp[0]) * (M[1] - pp[1]) - (q[1] - pp[1]) * (M[0] - pp[0]); c2 = (nn_[0] - q[0]) * (M[1] - q[1]) - (nn_[1] - q[1]) * (M[0] - q[0])
+            convex = (q[0] - pp[0]) * (nn_[1] - q[1]) - (q[1] - pp[1]) * (nn_[0] - q[0]) >= 0
+            if not ((c1 > 0 and c2 > 0) if convex else (c1 > 0 or c2 > 0)): continue            # M must lie inside this occurrence's wedge
+            if _seg_cross_any(M, q, SA, SB, eps): continue
+            if not _pip((M + q) / 2, loops2d): continue
+            ring = ring[:j + 1] + hh + [hh[0]] + [ring[j]] + ring[j + 1:]; done = True; break
+        if not done:
+            if DEBUG: print('bridge fail hole', hi)
+            return None
+    n = len(ring); X = P[ring]
+    prv = list(range(-1, n - 1)); prv[0] = n - 1; nxt = list(range(1, n + 1)); nxt[-1] = 0
+    alive = np.ones(n, bool); tris = []; cnt = n; i = 0; stall = 0
+    while cnt > 3:
+        a, c = prv[i], nxt[i]; A, Bp, C = X[a], X[i], X[c]
+        cr = (Bp[0] - A[0]) * (C[1] - A[1]) - (Bp[1] - A[1]) * (C[0] - A[0])
+        ear = False
+        if cr > 0:
+            w = alive.copy(); w[[a, i, c]] = False
+            Q = X[w]
+            s1 = (Bp[0] - A[0]) * (Q[:, 1] - A[1]) - (Bp[1] - A[1]) * (Q[:, 0] - A[0])
+            s2 = (C[0] - Bp[0]) * (Q[:, 1] - Bp[1]) - (C[1] - Bp[1]) * (Q[:, 0] - Bp[0])
+            s3 = (A[0] - C[0]) * (Q[:, 1] - C[1]) - (A[1] - C[1]) * (Q[:, 0] - C[0])
+            inside_ = (s1 >= 0) & (s2 >= 0) & (s3 >= 0)
+            if inside_.any():
+                eq = (np.linalg.norm(Q - A, axis=1) < eps) | (np.linalg.norm(Q - Bp, axis=1) < eps) | (np.linalg.norm(Q - C, axis=1) < eps)
+                inside_ &= ~eq
+            ear = not inside_.any()
+        if ear:
+            tris.append((ring[a], ring[i], ring[c])); alive[i] = False; nxt[a] = c; prv[c] = a; cnt -= 1; stall = 0; i = a
+        else:
+            i = nxt[i]; stall += 1
+            if stall > 2 * cnt + 4:
+                if DEBUG:
+                    print('ear stall cnt', cnt); idxs=[k for k in range(n) if alive[k]]; j=idxs[0]; st=[]
+                    for _ in range(cnt): st.append((ring[j], tuple(X[j].round(2))));  j=nxt[j]
+                    print(st)
+                return None
+    a = [k for k in range(n) if alive[k]]
+    A, Bp, C = X[a[0]], X[a[1]], X[a[2]]
+    if (Bp[0] - A[0]) * (C[1] - A[1]) - (Bp[1] - A[1]) * (C[0] - A[0]) > eps * eps: tris.append((ring[a[0]], ring[a[1]], ring[a[2]]))
+    return tris
+
+
+def simplify(M, wtol=None, merge=True):
+    """Merge coplanar triangle fragments into patches and re-triangulate each patch from its boundary loops only
+    (interior vertices dropped, straight-through vertices between two clean patches dissolved). Seams stay watertight.
+    Typical use: call once on the final result of a chain of booleans. Returns (V, F)."""
+    from collections import Counter, defaultdict
+    V, F = _asmesh(M); nF = len(F)
+    if nF == 0: return V, F
+    scale = _scale((V, F)); wtol = wtol or 3e-6 * scale; eps = 1e-3 * wtol
+    p = V[F]; cr = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); ar = np.linalg.norm(cr, axis=1); n = cr / np.maximum(ar[:, None], 1e-300)
+    d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); fid = np.repeat(np.arange(nF), 3)
+    u = np.sort(d, axis=1); key = u[:, 0].astype(np.int64) * len(V) + u[:, 1]
+    o = np.argsort(key, kind='stable'); ks = key[o]; same = ks[1:] == ks[:-1]
+    f0 = fid[o[:-1][same]]; f1 = fid[o[1:][same]]
+    ok = ((n[f0] * n[f1]).sum(1) > 1 - 1e-9) & (np.abs(((V[F[f1, 0]] - V[F[f0, 0]]) * n[f0]).sum(1)) <= wtol) & (np.abs(((V[F[f0, 0]] - V[F[f1, 0]]) * n[f1]).sum(1)) <= wtol)
+    g = coo_matrix((np.ones(ok.sum()), (f0[ok], f1[ok])), shape=(nF, nF))
+    nc, lab = connected_components(g, directed=False)
+    sizes = np.bincount(lab, minlength=nc)
+    members = defaultdict(list)
+    for f in np.nonzero(sizes[lab] >= 2)[0]: members[lab[f]].append(int(f))
+    info = {}
+    for c, fs in members.items():
+        de = [(int(F[f, i]), int(F[f, (i + 1) % 3])) for f in fs for i in range(3)]
+        cn = Counter((min(a, b), max(a, b)) for a, b in de)
+        bd = [(a, b) for a, b in de if cn[(min(a, b), max(a, b))] == 1]
+        if any(v > 2 for v in cn.values()): continue
+        nxt = {}; bad = False
+        for a, b in bd:
+            if a in nxt: bad = True; break
+            nxt[a] = b
+        if bad or not bd: continue
+        loops = []; seen = set()
+        for a0 in nxt:
+            if a0 in seen: continue
+            L = [a0]; seen.add(a0); cur = nxt[a0]
+            while cur != a0 and cur in nxt and cur not in seen: L.append(cur); seen.add(cur); cur = nxt[cur]
+            if cur != a0: bad = True; break
+            loops.append(L)
+        if bad: continue
+        bv = set(v for a, b in bd for v in (a, b)); allv = set(v for a, b in de for v in (a, b))
+        nn = n[fs[0]]
+        info[c] = dict(fs=fs, loops=loops, interior=allv - bv, nrm=nn, bv=bv)
+    # vertex -> labels
+    vl = defaultdict(set)
+    for f in range(nF):
+        for k in range(3): vl[int(F[f, k])].add(int(lab[f]))
+    blocked = set(); result = None; seeds = {}
+    for attempt in range(6):
+        D = set(); pos = {}
+        for c, I in info.items():
+            for L in I['loops']:
+                for i, v in enumerate(L): pos[(c, v)] = (L[i - 1], L[(i + 1) % len(L)])
+        for v, ls in vl.items():
+            if v in blocked or len(ls) != 2 or not all(l in info for l in ls): continue
+            ok2 = True
+            for l in ls:
+                if (l, v) not in pos: ok2 = False; break
+                a, b = pos[(l, v)]; e1 = V[v] - V[a]; e2 = V[b] - V[v]
+                if np.linalg.norm(np.cross(e1, e2)) > 1e-5 * np.linalg.norm(e1) * np.linalg.norm(e2) or e1 @ e2 <= 0: ok2 = False; break
+            if ok2: D.add(v)
+        if DEBUG: print('D', len(D), 'cand2', sum(1 for v,ls in vl.items() if len(ls)==2), 'eligible2', sum(1 for v,ls in vl.items() if len(ls)==2 and all(l in info for l in ls)), 'info sizes', sorted(len(I['fs']) for I in info.values())[-8:])
+        newF = []; owner = []; replaced = set(); fail = []
+        for c, I in info.items():
+            has_d = bool(D & I['bv'])
+            if not I['interior'] and not has_d: continue
+            nn = I['nrm']; a, _, _ = _frame(nn); uu = np.cross(nn, [1, 0, 0] if abs(nn[0]) < 0.9 else [0, 1, 0]); uu /= np.linalg.norm(uu); vv = np.cross(nn, uu)
+            vs = sorted(I['bv']); idx = {v: i for i, v in enumerate(vs)}
+            P = np.stack([V[vs] @ uu, V[vs] @ vv], 1)
+            loops = [[v for v in L if v not in D] for L in I['loops']]
+            if any(len(L) < 3 for L in loops): fail.append(c); continue
+            ids = [[idx[v] for v in L] for L in loops]
+            sa = [0.5 * float(np.sum(P[L][:, 0] * np.roll(P[L][:, 1], -1) - np.roll(P[L][:, 0], -1) * P[L][:, 1])) for L in ids]
+            outs = [i for i, s in enumerate(sa) if s > 0]
+            if len(outs) != 1: fail.append(c); continue
+            holes = [ids[i] for i in range(len(ids)) if i != outs[0]]
+            tr = _triangulate_polygon(ids[outs[0]], holes, P, eps, seed=11 + 13 * seeds.get(c, 0))
+            area_ok = tr is not None and abs(sum(0.5 * float((P[b][0] - P[a][0]) * (P[cc][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[cc][0] - P[a][0])) for a, b, cc in tr) - sum(sa)) <= 1e-6 * max(abs(sum(sa)), 1e-30)
+            if DEBUG and not area_ok: print('  comp fail', len(I['fs']), 'loops', [len(L) for L in loops], 'tr', None if tr is None else len(tr), 'sa', [round(x,3) for x in sa][:4])
+            if not area_ok: fail.append(c); continue
+            newF += [(vs[a], vs[b], vs[cc]) for a, b, cc in tr]; owner += [c] * len(tr); replaced.update(I['fs'])
+        if not fail:
+            keep = np.ones(nF, bool); keep[list(replaced)] = False
+            Ft = np.vstack([F[keep], np.array(newF, np.int64).reshape(-1, 3)]) if newF else F
+            dd = Ft[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); uu_ = np.sort(dd, axis=1); kk = uu_[:, 0].astype(np.int64) * len(V) + uu_[:, 1]
+            _, ui, uc = np.unique(kk, return_inverse=True, return_counts=True); dk_ = dd[:, 0].astype(np.int64) * len(V) + dd[:, 1]
+            _, di, dc = np.unique(dk_, return_inverse=True, return_counts=True)
+            badf = np.unique(np.nonzero((uc[ui] != 2) | (dc[di] > 1))[0] // 3)
+            nk = int(keep.sum()); badnew = [owner[f - nk] for f in badf if f >= nk]
+            if len(badf) == 0 or attempt == 5 or not badnew: result = (newF, replaced); break
+            bn = sorted(set(badnew))
+            if attempt < 3:
+                for c in bn: seeds[c] = seeds.get(c, 0) + 1
+                continue
+            fail = bn
+        for c in fail:
+            blocked |= (D & info[c]['bv'])
+            info[c]['interior'] = set()       # a failed patch keeps its original triangles
+            info[c]['_skip'] = True
+        # patches that failed keep every boundary vertex: block those so neighbours keep them too
+        for c in fail: blocked |= info[c]['bv']
+    if DEBUG: print("simplify: comps", len(info), "fail", len(fail), "result", result is not None)
+    if result is None: return V, F
+    newF, replaced = result
+    keep = np.ones(nF, bool); keep[list(replaced)] = False
+    Fn = np.vstack([F[keep], np.array(newF, np.int64).reshape(-1, 3)])
+    V2, F2 = _compact(V, Fn)
+    c0, c1 = check((V, F)), check((V2, F2))
+    if DEBUG: print('simplify result check', c1['boundary_edges'], c1['nonmanifold_edges'], c1['flipped_edges'], 'dissolved', len(D))
+    if (c1['closed'] and c1['manifold']) or not (c0['closed'] and c0['manifold']): return V2, F2
+    return V, F
+
+
+def run(op, A, B=None, **kw):
+    """Single entry point: run('union'|'subtract'|'intersect'|'cut_plane'|'drill'|'simplify'|'check', ...). Pure function: returns a new (V, F)."""
+    ops = dict(union=union, subtract=subtract, intersect=intersect, union_many=union_many, intersect_many=intersect_many,
+               cut_plane=cut_plane, drill=drill, simplify=simplify)
+    if op == 'check': return check(A)
+    clean = kw.pop('clean', False)
+    r = ops[op](A, **kw) if B is None else ops[op](A, B, **kw)
+    return simplify(r) if clean else r

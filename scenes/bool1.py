@@ -11,6 +11,7 @@ out = sys.argv[1] if len(sys.argv) > 1 else '/tmp/bool1_sheet.png'
 tiles = []; rep = []
 
 def tile(title, M, az=32, el=20, color=(0.74, 0.70, 0.64), info='', flat=True, **kw):
+    n0 = len(M[1]); t0 = time.time(); M = B.simplify(M); info += '  simplify %d->%d tris %.2fs' % (n0, len(M[1]), time.time() - t0)
     V, F = M; c = B.check(M)
     img = render(V, F, size=(520, 400), az=az, el=el, color=color, flat=flat, **kw)
     tiles.append((title, img, c, info)); rep.append((title, c))
@@ -21,7 +22,7 @@ wins = [B.box((x, 0, z), (1.2, 2.0, 1.4)) for x in np.linspace(-4.5, 4.5, 6) for
 rnd = [B.cylinder((x, -2, 2.6), (x, 2, 2.6), 0.45, 28) for x in np.linspace(-4.5, 4.5, 6)]
 t0 = time.time(); M1 = B.subtract(slab, wins + rnd); dt1 = time.time() - t0
 exp = 12 * .6 * 7 - 12 * (1.2 * .6 * 1.4) - 6 * B.volume(B.cylinder((0, -0.3, 0), (0, 0.3, 0), 0.45, 28))
-tile('openings in a slab', M1, az=28, el=14, info='vol err %.1e  %.2fs' % (abs(B.volume(M1) - exp), dt1))
+tile('openings in a slab', M1, az=28, el=14, wire=True, info='vol err %.1e  %.2fs' % (abs(B.volume(M1) - exp), dt1))
 
 # 2. plate with a hole array: 8x6 grid of blind and through holes, drilled in two passes
 plate = B.box((0, 0, 0), (10, 7, 0.8), div=(1, 1, 1))
@@ -47,7 +48,7 @@ tile('three tubes joined + bore', M3, az=38, el=28, color=(0.66, 0.72, 0.80), in
 # 4. plane cut with cap: a ring-with-holes solid cut by a tilted plane; section keeps its holes
 ring = B.subtract(B.cylinder((0, 0, -1), (0, 0, 1), 2.2, 64), [B.cylinder((x, y, -2), (x, y, 2), 0.5, 32) for x, y in ((0, 0), (1.3, 0), (-1.3, 0), (0, 1.3), (0, -1.3))])
 t0 = time.time(); M4 = B.cut_plane(ring, (0, 0, 0.15), (0.35, 0.25, 1.0), keep='below', cap=True); dt4 = time.time() - t0
-tile('plane cut, capped section keeps holes', M4, az=30, el=40, info='%.2fs' % dt4)
+tile('plane cut, capped section keeps holes', M4, az=30, el=40, wire=True, info='%.2fs' % dt4)
 
 # 5. intersect: two crossed cylinders and a sphere (Steinmetz solid, exact 16/3 r^3)
 c1 = B.cylinder((-2, 0, 0), (2, 0, 0), 1, 96); c2 = B.cylinder((0, -2, 0), (0, 2, 0), 1, 96)
@@ -58,9 +59,10 @@ dense = B.box((0, 0, 0), (12, 12, 1), div=(60, 60, 2))
 n0 = len(dense[1]); hp = B.grid_points((-5.5, -5.5, 0.5), (1.0, 0, 0), (0, 1.0, 0), 12, 12)
 t0 = time.time(); M6 = B.drill(dense, hp, (0, 0, -1), 0.3, depth=None, n=20); dt6 = time.time() - t0; st6 = dict(B.LAST)
 tile('dense plate, 144 holes', M6, az=18, el=55, info='in %d tris -> %d, %.2fs' % (n0, len(M6[1]), dt6), flat=True, size=(520, 400)) if False else None
-V, F = M6
-tiles.append(('dense plate: %d tris in, %d out, 144 holes' % (n0, len(F)), render(V[:, :], F, size=(520, 400), az=18, el=55, flat=True, ss=1), B.check(M6), '%.2fs total (split %.2f, classify %.2f)' % (dt6, st6['t_split'], st6['t_classify'])))
-rep.append(('dense', B.check(M6)))
+t0 = time.time(); M6s = B.simplify(M6); dts = time.time() - t0; st6['simp'] = dts
+V, F = M6s
+tiles.append(('dense plate: %d tris in, %d raw, %d simplified' % (n0, len(M6[1]), len(F)), render(V[:, :], F, size=(520, 400), az=18, el=55, flat=True, ss=1), B.check(M6s), '%.2fs boolean (split %.2f, classify %.2f) + %.2fs simplify' % (dt6, st6['t_split'], st6['t_classify'], dts)))
+rep.append(('dense', B.check(M6s)))
 
 W, H = 520, 400; pad = 26
 sheet = Image.new('RGB', (W * 3, (H + pad + 34) * 2), (245, 245, 243)); dr = ImageDraw.Draw(sheet)
