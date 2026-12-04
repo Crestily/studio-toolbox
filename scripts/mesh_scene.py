@@ -173,7 +173,7 @@ for view in sys.argv[3].split(','):
                                    spacing=(SPC * float(os.environ.get('SPS', 1.0)))[msk],
                                    depth=float(np.mean(np.linalg.norm(V[msk] - _pos, axis=1)))))
             layers.sort(key=lambda L: -L['depth'])
-        img = soft_render(V[opq], Nn[opq], CL[opq], GRP[opq], m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD,
+        img = soft_render(V[opq], Nn[opq], CL[opq], GRP[opq], m.VIEWS[view], int(os.environ.get('W', 280 * int(os.environ.get('UP', 2)))), int(os.environ.get('H', 520 * int(os.environ.get('UP', 2)))), LD,
                           spacing=(SPC * float(os.environ.get('SPS', 1.0)))[opq], ss=int(os.environ.get('SS', 3)),
                           spec=spv[opq] if spv.any() else None, rough=rgv[opq], refl=rlv[opq] if rlv.any() else None,
                           fres=frv[opq], layers=layers, **kw)
@@ -184,7 +184,7 @@ for view in sys.argv[3].split(','):
         kw = {k: eval(os.environ[k.upper()]) for k in ('band_edges', 'outline', 'depth_jump', 'normal_jump', 'smooth') if os.environ.get(k.upper())}
         kw.update(getattr(m, 'TOON_KW', {}))   # any toon parameter, by numbers, from the scene
         LD = tuple(float(v) for v in os.environ.get('LIGHT', '0.5,-0.45,0.8').split(','))
-        img = toon_render(V, Nn, COL, GRP, m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD, spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
+        img = toon_render(V, Nn, COL, GRP, m.VIEWS[view], int(os.environ.get('W', 280 * int(os.environ.get('UP', 2)))), int(os.environ.get('H', 520 * int(os.environ.get('UP', 2)))), LD, spacing=SPC * float(os.environ.get('SPS', 1.0)), ss=int(os.environ.get('SS', 3)), **kw)
         Image.fromarray((img * 255).astype('uint8')).save('%s_%s.png' % (prefix, view)); print(view, 'toon', flush=True); continue
     develop(mesh_render(V, Nn, m.VIEWS[view], 280, 520, l, spacing=SPC, ss=SS), '%s_%s.png' % (prefix, view))
     print(view, 'draw %.1f s' % (time.time() - t), flush=True)

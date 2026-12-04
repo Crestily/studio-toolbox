@@ -1102,3 +1102,18 @@ straight where the oak's fork irregularly and arch, and the bark relief does not
 - Tree: crown is now a wide dome, wider than tall, with a filled interior. Still wrong: the two thick
   limbs stay bare between the fork and the crown, the crown top is ragged rather than smooth-domed,
   and bark relief is still not visible.
+
+## Tree pass 11: the whole tree in frame for the first time, thick trunk and limbs
+- `scripts/mesh_scene.py` takes a frame size from the environment (W, H). Every tree render until now was
+  a portrait crop of a tree three times wider than the frame, so the crown was never actually seen whole.
+- `core24.stem_with_laterals` gained `child_shrink`: the share of length each generation keeps, which is
+  what bounds a skeleton's reach. The old fixed 0.70 grew a crown 34 m across on a 2.6 m trunk.
+- `core26.envelope`: a smooth superellipsoid boundary for a point cloud, so leaf points can be trimmed to
+  a stated outline instead of the twig tips deciding it.
+- Tree: trunk radius 0.36, laterals 3 at 44 degrees, lateral_radius 0.88, taper 0.34, eight roots, flare
+  0.66 wide with 9 ribs, three ridge scales (0.24 / 0.095 / 0.034 m), trunk cell 11 mm at the base.
+  Crown 12 m wide on a 2.9 m trunk, leaf cover from just above the fork.
+- Still wrong: the crown is lopsided, with one long bare limb shooting out of the outline to the upper
+  left; the outline is a fan, not a dome; leaf colour is one flat green with no per-leaf variation; bark
+  relief is still not visible at render distance.
+- Ceiling at this frame size: about 2.8 M leaf vertices. 3.0 M and above is killed.

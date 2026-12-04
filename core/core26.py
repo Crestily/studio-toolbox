@@ -83,3 +83,22 @@ def leaf_blade(P, length=0.095, width=0.042, curl=0.35, cup=0.45, stalk=0.020, s
         c, sn = np.cos(ang), np.sin(ang)
         d = np.minimum(d, np.maximum(np.abs(x * c - y * sn) - t, np.abs(y * c + x * sn) - w))
     return d
+
+
+def envelope(P, centre, radii, power=2.0, wobble=0.0, seed=0.0, feather=0.0):
+    """A smooth closed boundary for a cloud of points: inside is 1, outside is 0.
+    A superellipsoid about `centre` with semi-axes `radii`; `power` 2 is an ellipsoid and higher powers
+    square the corners off toward a rounded box. `wobble` pushes the boundary in and out along the radius
+    by that fraction, so an outline is never a machined surface, and `feather` returns a soft edge in
+    0..1 instead of a hard test. Numbers only: this knows nothing about what the points are."""
+    c = np.asarray(centre, float); r = np.asarray(radii, float)
+    d = (np.asarray(P, float) - c) / np.maximum(r, 1e-9)
+    q = (np.abs(d) ** float(power)).sum(1) ** (1.0 / float(power))
+    if wobble:
+        u = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+        n = (np.sin(7.1 * u[:, 0] + 3.3 * u[:, 1] + float(seed)) * np.sin(5.7 * u[:, 1] - 2.1 * u[:, 2] + 1.7 * float(seed))
+             * np.sin(6.3 * u[:, 2] + 4.4 * u[:, 0] - 0.9 * float(seed)))
+        q = q * (1.0 + float(wobble) * n)
+    if feather:
+        return np.clip((1.0 + float(feather) - q) / float(feather), 0.0, 1.0)
+    return (q <= 1.0).astype(float)

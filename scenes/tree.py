@@ -9,45 +9,51 @@ sys.path[:0] = [HERE, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'subjects')
 from core import *
 from core3 import Lights3
 from core23 import noise_disp
-from core26 import ridge_disp, flare, leaf_blade, midrib
+from core26 import ridge_disp, flare, leaf_blade, midrib, envelope
 from core24 import branch_segments, segments_field, points_on_segments, stem_with_laterals
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 
 # ---- the skeleton: trunk, then branches that split and shrink
-SEGS = stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height=2.6, radius=0.22,
-                          levels=7, laterals=2, spread=70.0, twist=137.5, lateral_length=4.1, shrink=0.90,
-                          depth=4, children=2, seed=3.0, pieces=5, bend=0.34, start_frac=0.24,
-                          radius_shrink=0.60, lateral_radius=0.62, taper=0.52,
+SEGS = stem_with_laterals(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), height=2.9, radius=0.36,
+                          levels=7, laterals=3, spread=44.0, twist=133.0, lateral_length=2.9, shrink=0.90,
+                          depth=4, children=2, seed=3.0, pieces=5, bend=0.34, start_frac=0.20,
+                          radius_shrink=0.72, lateral_radius=0.88, taper=0.34,
                           spread_jitter=0.16, length_jitter=0.16, wobble=0.035,
-                          spread_profile=[1.52, 1.46, 1.32, 1.16, 1.02, 0.92, 0.86],
-                          length_profile=[1.26, 1.30, 1.26, 1.16, 1.06, 0.96, 0.90])
+                          spread_profile=[1.34, 1.28, 1.18, 1.08, 1.00, 0.94, 0.90],
+                          length_profile=[1.24, 1.30, 1.26, 1.16, 1.06, 0.96, 0.90], child_shrink=0.48)
 
 # roots: the same skeleton tool, laid almost flat, for the flare at the base
 ROOTS = []
-for k in range(6):
-    a = 2 * np.pi * k / 6 + 0.35
-    ROOTS += branch_segments(origin=(0.0, 0.0, 0.30), direction=(np.cos(a) * 0.85, np.sin(a) * 0.85, -0.35),
-                             length=1.05, radius=0.11, depth=1, children=0, seed=10.0 + k, pieces=4,
-                             bend=-0.55, bend_dir=(0.0, 0.0, 1.0), wobble=0.03)
+for k in range(8):
+    a = 2 * np.pi * k / 8 + 0.28
+    ROOTS += branch_segments(origin=(0.0, 0.0, 0.34), direction=(np.cos(a) * 0.88, np.sin(a) * 0.88, -0.30),
+                             length=1.35, radius=0.17, depth=1, children=0, seed=10.0 + k, pieces=5,
+                             bend=-0.50, bend_dir=(0.0, 0.0, 1.0), wobble=0.035)
 
 def trunk(P):
     d = segments_field(P, SEGS)
     d = np.minimum(d, segments_field(P, ROOTS, blend=0.05))
     # a flared, ribbed foot where the stem meets the ground
-    d = np.minimum(d, flare(P, base=(0.0, 0.0, 0.0), height=0.95, radius=0.46, ribs=7, rib_amp=0.13,
-                            rib_sharp=2.4, taper=2.4, seed=0.15))
+    d = np.minimum(d, flare(P, base=(0.0, 0.0, 0.0), height=1.25, radius=0.66, ribs=9, rib_amp=0.17,
+                            rib_sharp=2.6, taper=2.1, seed=0.15))
     # bark: ridges that run up the stem, at two scales
-    d = ridge_disp(d, P, axis=(0.0, 0.0, 1.0), scale=0.130, amp=0.020, sharp=1.9, stretch=7.0, seed=1.0)
-    d = ridge_disp(d, P, axis=(0.0, 0.0, 1.0), scale=0.045, amp=0.007, sharp=1.5, stretch=5.0, seed=5.0)
+    d = ridge_disp(d, P, axis=(0.0, 0.0, 1.0), scale=0.240, amp=0.038, sharp=2.1, stretch=6.0, seed=1.0)
+    d = ridge_disp(d, P, axis=(0.0, 0.0, 1.0), scale=0.095, amp=0.016, sharp=1.6, stretch=5.0, seed=5.0)
+    d = ridge_disp(d, P, axis=(0.0, 0.0, 1.0), scale=0.034, amp=0.006, sharp=1.4, stretch=4.0, seed=9.0)
     return d
 
 # ---- leaves: attach points on the outer branches, one leaf shape repeated there
-LEAF_AT, LEAF_AIM = points_on_segments(SEGS, per_metre=560.0, seed=7.0, tip_only=False, band=1.0,
-                                       min_level=1, jitter=0.05, radius_weight=0.5)
+LEAF_AT, LEAF_AIM = points_on_segments(SEGS, per_metre=385.0, seed=7.0, tip_only=False, band=1.0,
+                                       min_level=1, jitter=0.05, radius_weight=0.35)
 _r = np.random.default_rng(11)
-LEAF_AT = LEAF_AT + _r.normal(0.0, 0.19, LEAF_AT.shape)
+LEAF_AT = LEAF_AT + _r.normal(0.0, 0.17, LEAF_AT.shape)
 LEAF_AIM = LEAF_AIM + _r.normal(0.0, 0.50, LEAF_AIM.shape)
+_c = LEAF_AT.mean(0)
+_rr = np.percentile(np.abs(LEAF_AT - _c), 97.0, axis=0) * 1.45
+_keep = envelope(LEAF_AT, _c, _rr, power=2.0, wobble=0.10, seed=2.0) > 0.5
+LEAF_AT, LEAF_AIM = LEAF_AT[_keep], LEAF_AIM[_keep]
+CROWN = (_c, _rr)
 
 def leafcard(P):
     # two leaves off one stalk point, each at its own angle and twist: a leaf with curl and a midrib
@@ -63,21 +69,21 @@ def leafcard(P):
     return d
 
 objs = [Obj('trunk', trunk, None), Obj('leafcard', leafcard, None)]
-INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(0.95, 1.95), seed=3.0,
+INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(1.00, 2.05), seed=3.0,
                             spin=True, tilt=0.9, jitter=0.006)}
-BBOX = ((-8.6, -8.6, -0.06), (8.6, 8.6, 8.6))
+BBOX = ((-8.4, -8.4, -0.06), (8.4, 8.4, 10.2))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
-EXTRACT = {'trunk': [dict(lo=[-0.95, -0.95, -0.06], hi=[0.95, 0.95, 2.0], h=0.016),
-                     dict(lo=[-2.1, -2.1, 1.9], hi=[2.1, 2.1, 3.9], h=0.024),
-                     dict(lo=[-8.8, -8.8, 3.4], hi=[8.8, 8.8, 9.0], h=0.045)],
+EXTRACT = {'trunk': [dict(lo=[-1.15, -1.15, -0.06], hi=[1.15, 1.15, 2.2], h=0.011),
+                     dict(lo=[-2.4, -2.4, 2.1], hi=[2.4, 2.4, 4.2], h=0.019),
+                     dict(lo=[-8.4, -8.4, 3.8], hi=[8.4, 8.4, 10.4], h=0.038)],
            'leafcard': dict(lo=[-0.055, -0.060, -0.010], hi=[0.075, 0.060, 0.115], h=0.0145)}
 COLORS = {'trunk': (0.44, 0.36, 0.28), 'leaves': (0.31, 0.45, 0.23), 'leafcard': (0.31, 0.45, 0.23)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 MATERIALS = {'bark': dict(alpha=1.0, spec=0.04, rough=0.9), 'leaf': dict(alpha=1.0, spec=0.22, rough=0.5)}
 MATERIALS_OF = {'trunk': 'bark', 'leaves': 'leaf', 'leafcard': 'leaf'}
 SPACING = {'trunk': 0.018, 'leaves': 0.0050, 'leafcard': 0.0050}
-VIEWS = {'three4': dict(pos=(17.0, 29.0, 8.0), target=(0.0, 0.0, 4.20), fov=34),
+VIEWS = {'three4': dict(pos=(11.0, 14.5, 5.2), target=(0.0, 0.0, 4.80), fov=34),
          'front': dict(pos=(0.0, 30.0, 4.5), target=(0.0, 0.0, 4.5), fov=34),
          'side': dict(pos=(22.0, 0.0, 3.3), target=(0.0, 0.0, 3.3), fov=34),
          'detail': dict(pos=(1.15, 1.65, 1.25), target=(0.0, 0.0, 0.90), fov=30)}
