@@ -21,6 +21,9 @@ H = int(sys.argv[4]) if len(sys.argv) > 4 else 640
 SS = 2
 if '--ss' in sys.argv:
     SS = int(sys.argv[sys.argv.index('--ss') + 1])
+OLD_SS = SS
+if '--old-ss' in sys.argv:
+    OLD_SS = int(sys.argv[sys.argv.index('--old-ss') + 1])
 DO_CMP = '--old' not in sys.argv
 MATCH = '--no-match' not in sys.argv   # match foreground brightness to the old render by default
 
@@ -58,9 +61,9 @@ if MATCH or DO_CMP:
     oi = np.concatenate([np.full(len(p['verts']), o) for p, o in zip(PARTS, omask)]).astype(bool)
     ld = LIGHTS[0] if LIGHTS else {}
     old = soft_render(V[oi], Nv[oi], C[oi], G[oi], CAM, W, H, light_dir=ld.get('dir', (0.55, -0.45, 0.8)),
-                      spacing=S[oi], ss=SS, spec=0.25, rough=0.35,
+                      spacing=S[oi], ss=OLD_SS, spec=0.25, rough=0.35,
                       sky=ENV.get('sky', (0.6, 0.66, 0.78)), ground=ENV.get('ground', (0.62, 0.56, 0.50)),
-                      bg=ENV.get('sky', (0.94, 0.93, 0.91)), layers=layers)
+                      bg=ENV.get('bg', ENV.get('sky', (0.94, 0.93, 0.91))), layers=layers)
     print('old %.1f s' % (time.time() - t), flush=True)
 
 # adoption-safe exposure: match the new render's foreground mean luma to the old render's,

@@ -212,13 +212,16 @@ def _shadow_vis(P, ndl, frame, zb_map, soft, spacing):
     return vis / len(_PCF)
 
 
-def _ssao(P, N, zb, pos, fw, rt, up, sc, Hf, Wf, radius, strength, spacing, samples=12):
-    """World-space sample taps reprojected into the camera depth buffer: a tap buried under the
-    recorded surface means the pixel sits in a pocket. Deterministic spiral, one radius band per tap."""
-    occ = np.zeros((Hf, Wf), np.float32)
-    # per-pixel phase and radius dither: a fixed spiral bands around contacts, a dithered one doesn't
-    phase = _hash01(Hf, Wf, 3) * (2 * np.pi)
-    rdit = _hash01(Hf, Wf, 11)
+def _ssao(P, N, zb, pos, fw, rt, up, sc, spacing, radius, strength, samples=12, seed=0):
+    """P, N: a (bh, Wf, 3) band of shading points; zb: the FULL-frame depth buffer the world-space
+    taps are reprojected into, so bands still occlude against the whole scene. A tap buried under
+    the recorded surface means the pixel sits in a pocket. Deterministic spiral, one radius band
+    per tap, per-pixel phase/radius dither so contacts don't band."""
+    bh, Wf = P.shape[:2]
+    Hzb, Wzb = zb.shape
+    occ = np.zeros((bh, Wf), np.float32)
+    phase = _hash01(bh, Wf, 3 + seed) * (2 * np.pi)
+    rdit = _hash01(bh, Wf, 11 + seed)
     golden = 2.399963
     for i in range(samples):
         t = (i + 0.5) / samples
@@ -228,10 +231,10 @@ def _ssao(P, N, zb, pos, fw, rt, up, sc, Hf, Wf, radius, strength, spacing, samp
         sx, sy = ca * rx, sa * rx
         flip = (N[..., 0] * sx + N[..., 1] * sy + N[..., 2] * t) < 0
         sg = np.where(flip, -1.0, 1.0).astype(np.float32)
-        S = P + (np.stack([sx, sy, np.full((Hf, Wf), t, np.float32)], 2) * sg[..., None]) * rr[..., None]
-        px, py, zc = _project(S, pos, fw, rt, up, sc, Wf, Hf)
-        tx = np.clip(np.round(px).astype(np.int64), 0, Wf - 1)
-        ty = np.clip(np.round(py).astype(np.int64), 0, Hf - 1)
+        S = P + (np.stack([sx, sy, np.full((bh, Wf), t, np.float32)], 2) * sg[..., None]) * rr[..., None]
+        px, py, zc = _project(S, pos, fw, rt, up, sc, Wzb, Hzb)
+        tx = np.clip(np.round(px).astype(np.int64), 0, Wzb - 1)
+        ty = np.clip(np.round(py).astype(np.int64), 0, Hzb - 1)
         zg = zb[ty, tx]
         buried = np.isfinite(zg) & (zc > zg + 1.5 * spacing) & (zc - zg < 2.5 * radius)
         occ += buried
@@ -250,9 +253,14 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
            lights=None, sky=(0.60, 0.66, 0.78), ground=(0.62, 0.56, 0.50),
            exposure=0.9, gamma=1.0, ao=0.65, ao_radius=None, ao_samples=12,
            shadow=True, shadow_soft=3.0, shadow_res=1024,
-           smooth=1.2, bg=None, glass_layers=2, bloom=0.35, return_linear=False):
+           smooth=1.2, bg=None, glass_layers=2, bloom=0.35,
+           return_linear=False, tile_rows=256):
     """verts/normals/colors: (n,3) sampled surface. rough/metal/opacity scalars or (n,), emissive
-    scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1]."""
+    scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1].
+    tile_rows: shading band height in output pixels. Full-frame buffers are a few depth/id/normal
+    planes; the big per-pixel shading temps live only inside one band, so peak memory stays
+    bounded no matter the resolution or ss. return_linear=True returns (linear image, foreground
+    mask) with the background left display-referred (untonemapped), for exposure matching."""
     verts = np.asarray(verts, float); normals = np.asarray(normals, float); colors = np.asarray(colors, float)
     n = len(verts)
     rough = _per(rough, n); metal = _per(metal, n)
@@ -276,6 +284,7 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
     shmaps = {k: (f, m) for k, f, m in shmaps}
 
     zb, vid, (pos, fw, rt, up, sc) = splat_cam(verts[op], normals[op], cam, W, H, sp[op], ss)
+    vid = vid.astype(np.int32)
     Hf, Wf = zb.shape
     hit = vid >= 0
     gy, gx = np.mgrid[0:Hf, 0:Wf].astype(f32)
@@ -284,8 +293,6 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
     D = fw[None, None, :] + xu[..., None] * rt[None, None, :] + yu[..., None] * up[None, None, :]
     D /= np.maximum(np.linalg.norm(D, axis=2, keepdims=True), 1e-9)
     del gx, gy, xu, yu
-    zsafe = np.where(hit, zb, 0.0)
-    P = (pos[None, None, :] + zsafe[..., None] * D).astype(f32)
     vi = np.where(hit, vid, 0)
     N = normals[op][vi].astype(f32)
     # two-sided shading: flip edge-on/back normals toward the camera before smoothing
@@ -293,23 +300,41 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
     for k in range(3):
         N[..., k] = ndimage.gaussian_filter(N[..., k] * hit, ss * smooth)
     N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
-    alb = colors[op][vi].astype(f32)
-    rgh = rough[op][vi].astype(f32)
-    mtl = metal[op][vi].astype(f32)
-    emi = emissive[op][vi].astype(f32)
+    del D
+    zbf = np.where(hit, zb, np.inf)
     sph = float(np.median(sp[op]))
 
-    aof = _ssao(P, N, np.where(hit, zb, np.inf), pos, fw, rt, up, sc, Hf, Wf,
-                ao_radius, ao, sph, ao_samples) if ao > 0 else np.ones((Hf, Wf), f32)
-    aof = aof * hit + (~hit)
+    # glass layer buffers (splat only; shading happens per band against the full depth buffer)
+    glass = []
+    if (~op).any():
+        tv = verts[~op]; tn = normals[~op].copy(); tcol = colors[~op]
+        tsp = sp[~op]; tal = opacity[~op]; trgh = rough[~op]; tmtl = metal[~op]; temi = emissive[~op]
+        vv = tv - pos
+        tn *= np.where((tn * -vv).sum(1) < 0, -1.0, 1.0)[:, None]     # two-sided panes
+        px, py, zc = _project(tv, pos, fw, rt, up, sc, Wf, Hf)
+        near = np.zeros((Hf, Wf), f32)
+        for _ in range(glass_layers):
+            keep = zc > near[np.clip(np.round(py).astype(np.int64), 0, Hf - 1),
+                             np.clip(np.round(px).astype(np.int64), 0, Wf - 1)] + 0.5 * tsp
+            keep &= zc > 0.05
+            if not keep.any():
+                break
+            rv = np.maximum(1, np.ceil(tsp[keep] * 0.9 / (np.maximum(zc[keep], 1e-6) * sc / Hf)).astype(int))
+            rv = np.minimum(rv, 8)
+            tzb, tvid = _splat_min(px[keep], py[keep], zc[keep], rv, Hf, Wf, zcap=zbf)
+            g = tvid >= 0
+            if not g.any():
+                break
+            glass.append((tzb, tvid.astype(np.int32), np.nonzero(keep)[0], tn, tcol, trgh, tmtl, temi, tal))
+            near = np.where(g, tzb, near)
 
     def shade(Px, Nx, albx, rghx, mtlx, emix, aox, use_shadow_maps):
         col = np.zeros(Px.shape, f32)
         hemi = np.clip(0.5 + 0.5 * Nx[..., 2], 0, 1)[..., None]
-        amb = (np.asarray(ground, f32)[None, None] +
-               (np.asarray(sky, f32) - np.asarray(ground, f32))[None, None] * hemi)
+        amb = (grnd[None, None] + (skyv - grnd)[None, None] * hemi)
         col += albx * amb * aox[..., None] * (1 - 0.75 * mtlx[..., None])
         Vv = -(Px - pos[None, None, :]) / np.maximum(np.linalg.norm(Px - pos[None, None, :], axis=2, keepdims=True), 1e-9)
+        ndv = np.clip((Nx * Vv).sum(2), 0, 1)
         for lt in lights:
             L = _n(lt.get('dir', (0.55, -0.45, 0.8)))
             lc = np.asarray(lt.get('color', (1, 1, 1)), f32) * lt.get('intensity', 1.0)
@@ -320,72 +345,74 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
             else:
                 vis = np.ones(ndl.shape, f32)
             lam = np.clip(ndl, 0, 1) * vis
+            # Blinn-Phong lobe with the real normalization ((power+2)/8pi) and a Schlick fresnel,
+            # so highlights keep a falloff and a shape instead of clipping into a white disc
             F0 = 0.04 * (1 - mtlx[..., None]) + albx * mtlx[..., None]
             Hv = L[None, None, :] + Vv
             Hv /= np.maximum(np.linalg.norm(Hv, axis=2, keepdims=True), 1e-9)
-            power = np.clip(2.0 / np.maximum(rghx, 1e-3) ** 2, 4.0, 512.0)
-            spec = F0 * (np.clip((Nx * Hv).sum(2), 0, 1)[..., None] ** power[..., None]) * \
-                ((power + 2) / 8)[..., None] * lam[..., None]
+            ndh = np.clip((Nx * Hv).sum(2), 0, 1)
+            vdh = np.clip((Vv * Hv).sum(2), 0, 1)
+            Fs = F0 + (1.0 - F0) * (1 - vdh[..., None]) ** 5
+            power = np.clip(2.0 / np.maximum(rghx, 0.06) ** 2, 2.0, 256.0)
+            spec = Fs * (ndh[..., None] ** power[..., None]) * ((power + 2) / 25.13)[..., None] * lam[..., None]
             col += (albx * (1 - mtlx[..., None]) * lam[..., None] + spec) * lc[None, None, :]
         # metals get their look back from the environment, not from diffuse: reflect the view ray
         # into the sky/ground hemisphere, fresnel-weighted, dimmed by roughness and occlusion
-        ndv = np.clip((Nx * Vv).sum(2), 0, 1)
         R = 2.0 * ndv[..., None] * Nx - Vv
         te = np.clip(0.5 + 0.5 * R[..., 2], 0, 1)[..., None]
-        env = (np.asarray(ground, f32)[None, None] +
-               (np.asarray(sky, f32) - np.asarray(ground, f32))[None, None] * te)
+        env = (grnd[None, None] + (skyv - grnd)[None, None] * te)
         col += env * (albx * mtlx[..., None]) * ((1 - rghx[..., None]) * (0.25 + 0.75 * (1 - ndv[..., None]) ** 3)) * aox[..., None]
         col += emix
         return col
 
-    col = shade(P, N, alb, rgh, mtl, emi, aof, True)
-
-    # background is display-referred (literal color like core16, no tonemap), default flat sky
-    if bg is None:
-        back = np.asarray(sky, f32)[None, None] * np.ones((Hf, Wf, 3), f32)
-    else:
-        back = np.asarray(bg, f32)[None, None] * np.ones((Hf, Wf, 3), f32)
-    base = np.where(hit[..., None], col, back)
-    cov = hit.astype(f32)
-
-    # transparent pass: nearest-to-farthest glass layers, each depth-tested against the opaque
-    # buffer and the layers in front of it, composited back to front over opaques AND background.
-    if (~op).any():
-        tv = verts[~op]; tn = normals[~op].copy(); tcol = colors[~op]
-        tsp = sp[~op]; tal = opacity[~op]; trgh = rough[~op]; tmtl = metal[~op]; temi = emissive[~op]
-        vv = tv - pos
-        tn *= np.where((tn * -vv).sum(1) < 0, -1.0, 1.0)[:, None]     # two-sided panes
-        px, py, zc = _project(tv, pos, fw, rt, up, sc, Wf, Hf)
-        near = np.zeros((Hf, Wf), f32)
-        layers = []
-        for _ in range(glass_layers):
-            keep = zc > near[np.clip(np.round(py).astype(np.int64), 0, Hf - 1),
-                             np.clip(np.round(px).astype(np.int64), 0, Wf - 1)] + 0.5 * tsp
-            keep &= zc > 0.05
-            if not keep.any():
-                break
-            rv = np.maximum(1, np.ceil(tsp[keep] * 0.9 / (np.maximum(zc[keep], 1e-6) * sc / Hf)).astype(int))
-            rv = np.minimum(rv, 8)
-            tzb, tvid = _splat_min(px[keep], py[keep], zc[keep], rv, Hf, Wf,
-                                   zcap=np.where(hit, zb, np.inf))
-            g = tvid >= 0
-            if not g.any():
-                break
-            idx = np.where(g, tvid, 0)
-            src = np.nonzero(keep)[0]
+    # banded shading: full-frame planes persist, per-pixel temps live inside one band
+    skyv = np.asarray(sky, f32); grnd = np.asarray(ground, f32)
+    backv = skyv if bg is None else np.asarray(bg, f32)
+    base = np.zeros((Hf, Wf, 3), f32)
+    cov = np.zeros((Hf, Wf), f32)
+    B = max(ss, int(tile_rows) * ss)
+    for y0 in range(0, Hf, B):
+        y1 = min(Hf, y0 + B)
+        gyb, gxb = np.mgrid[y0:y1, 0:Wf].astype(f32)
+        xu = (gxb + 0.5 - Wf / 2) * sc / Hf
+        yu = (Hf / 2 - 0.5 - gyb) * sc / Hf
+        Db = fw[None, None, :] + xu[..., None] * rt[None, None, :] + yu[..., None] * up[None, None, :]
+        Db /= np.maximum(np.linalg.norm(Db, axis=2, keepdims=True), 1e-9)
+        hitb = hit[y0:y1]
+        vib = vi[y0:y1]
+        Pb = (pos[None, None, :] + np.where(hitb, zb[y0:y1], 0.0)[..., None] * Db).astype(f32)
+        Nb = N[y0:y1]
+        albb = colors[op][vib].astype(f32)
+        rghb = rough[op][vib].astype(f32)
+        mtlb = metal[op][vib].astype(f32)
+        emib = emissive[op][vib].astype(f32)
+        if ao > 0:
+            aof = _ssao(Pb, Nb, zbf, pos, fw, rt, up, sc, sph, ao_radius, ao, ao_samples, seed=y0 // B)
+        else:
+            aof = np.ones(hitb.shape, f32)
+        aof = aof * hitb + (~hitb)
+        baseb = np.where(hitb[..., None], shade(Pb, Nb, albb, rghb, mtlb, emib, aof, True),
+                         backv[None, None].astype(f32))
+        covb = hitb.astype(f32)
+        # glass layers composite back to front over the opaques AND the background
+        for tzb, tvid, src, tn, tcol, trgh, tmtl, temi, tal in reversed(glass):
+            gb = tvid[y0:y1] >= 0
+            if not gb.any():
+                continue
+            idx = np.where(gb, tvid[y0:y1], 0)
             lN = tn[src[idx]].astype(f32)
-            lP = (pos[None, None, :] + np.where(g, tzb, 0.0)[..., None] * D).astype(f32)
+            lP = (pos[None, None, :] + np.where(gb, tzb[y0:y1], 0.0)[..., None] * Db).astype(f32)
             lalb = tcol[src[idx]].astype(f32)
             lrgh = trgh[src[idx]].astype(f32); lmtl = tmtl[src[idx]].astype(f32)
             lemi = temi[src[idx]].astype(f32); lal = tal[src[idx]].astype(f32)
-            ndv = np.clip(np.abs((lN * -D).sum(2)), 0, 1)
+            ndv = np.clip(np.abs((lN * -Db).sum(2)), 0, 1)
             lal = lal + (1 - lal) ** 2 * (1 - ndv) ** 4                     # fresnel edge pickup
             lc = shade(lP, lN, lalb, lrgh, lmtl, lemi, aof, False)
-            layers.append((lc, np.where(g, lal, 0.0)[..., None]))
-            near = np.where(g, tzb, near)
-        for lc, la in reversed(layers):
-            base = lc * la + base * (1 - la)
-            cov = np.maximum(cov, la[..., 0])
+            la = np.where(gb, lal, 0.0)[..., None]
+            baseb = lc * la + baseb * (1 - la)
+            covb = np.maximum(covb, la[..., 0])
+        base[y0:y1] = baseb
+        cov[y0:y1] = covb
 
     if bloom > 0:
         base = base + ndimage.gaussian_filter(np.clip(base - 1.0, 0, None), ss * 2.0) * bloom

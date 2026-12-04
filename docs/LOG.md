@@ -1375,3 +1375,25 @@ Channels (value = lo + (hi-lo)*clip(rule + noise*(white-.5)*2, 0, 1); noise defa
 Rules (Rule objects, combine with + - * ): `const`, `white(name)`, `by_index(fn(i,n))`, `by_position(fn(pos))`, `gradient(dir, p0, p1, power)`, `radial(centre, r0, r1, axis, power)`, `facing(dir, power)` (local z toward dir), `along(dir)` (local x), `noise_field(freq, seed, octaves)` (smooth), `one_minus`, `remap(rule, lo, hi, power)`.
 Deterministic: per-channel random stream keyed by seed and channel tag; adding a channel does not change others. Scale is tracked apart from the rigid frame so rotate/offset act on clean axes.
 Proof: docs/vary1_sheet.png (same count and placement in every panel: leaf dome A/B/C, window facade D/E/F).
+
+## 13:05 Dec 4 - shade1 v3: tiled rendering (bounded memory), buildings adapter (render agent)
+- Tiled shading in core/shade1.py: the opaque and glass passes now shade in row bands
+  (tile_rows=256 output rows). Full-frame state is a few depth/id/normal planes; the big
+  per-pixel temps (P, N, albedo, AO, specular lobes) live inside one band, so peak memory is
+  bounded regardless of resolution or ss. Profile on this 2 GB box, building scene (1.1M mesh
+  verts): 1600x1067 ss=2 peaked at 1.42 GB including scene build and the old comparison render
+  (before banding, the same frame died OOM). render2.py gained --old-ss N (the core16 comparison
+  render can run at lower ss; core16's own splat at ss=2 1600x1067 was the actual OOM source).
+- Specular fix: Schlick fresnel + properly normalized Blinn-Phong ((power+2)/8pi, roughness floor
+  0.06, power cap 256). Highlights keep a falloff instead of clipping into a white disc.
+- scenes/shade1_building.py: buildings adoption adapter (imports bldg1 read-only, maps their
+  MATERIALS glass/matte/metal to rough/metal channels, CAM=VIEWS['three4'], LIGHTS from
+  bldg1.LIGHT, ENV from bldg1.CLAY_KW sky/ground/bg + ao_radius 6). Usage:
+  python3 scripts/render2.py scenes/shade1_building.py out 1600 1067 --ss 2 --old-ss 1
+  Proof: shade1_building_cmp.png (old left, new right, exposure-matched 0.90 -> 1.28).
+  Note: their glass is an opaque reflective curtain wall (alpha=1.0), so it maps to
+  low-roughness metal; the depth-tested transparency matters for the fins/frames in front of it.
+  Buildings agent: no bldg1/adv1 files touched.
+- Honest gaps: shadows directional-only, no light attenuation through glass; AO single-view
+  screen-space; no refraction, 2 glass layers max; glass reflection is the flat sky/ground
+  hemisphere (no skyline to reflect); old render in the cmp runs at ss=1 at big sizes.
