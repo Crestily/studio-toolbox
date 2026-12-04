@@ -1,0 +1,83 @@
+"""MOULDED chair exam, pass 1. One hollow shell: seat, back and four legs are a single blended solid (skin1.fillet_union with large radii),
+then the wall is the band between the surface and a surface WALL(P) inside it, open at the feet. Tools: core.box, core11.warp_taper(+scale),
+core.rotate, core.sphere, core.smooth_subtract, skin1.fillet_union, core14.round_cut, core12.mesh_extract. z up, faces -y, metres.
+WALL is a scalar or a function of position P (N,3) -> (N,) metres; the toolbox's own shell_offset/thin_shell take a scalar only (named gap)."""
+import sys, os, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, '..', 'core')]
+import core as K, core11 as K11, core14 as K14, skin1
+from core12 import mesh_extract
+
+P = dict(
+    seat_h=0.450, seat_w=0.46, seat_d=0.44, seat_t=0.044, r_edge=0.014, dish=0.008, dish_half=0.19, dish_k=0.03,
+    leg_top=0.056, leg_foot=0.036, leg_in_x=0.202, leg_in_y=0.192, r_leg=0.012, leg_fillet=0.050,
+    rake=12.0, back_top=0.85, back_w=0.46, back_t=0.046, back_base_z=0.43, r_back=0.014, back_fillet=0.075,
+    wall=0.012,
+)
+A = lambda *v: np.array(v, float)
+WALL = P['wall']
+GATE = os.environ.get('GATE', '1') == '1'
+def wall_at(Q):
+    return WALL(Q) if callable(WALL) else WALL
+
+def seat():
+    t, h = P['seat_t'], P['seat_h']; zc = h - t / 2; hx, hy = P['seat_w'] / 2, P['seat_d'] / 2
+    slab = lambda Q: K.box(Q, A(0, 0, zc), A(hx, hy, t / 2), P['r_edge'])
+    R = (P['dish_half'] ** 2 + P['dish'] ** 2) / (2 * P['dish'])
+    dishf = lambda Q: K.sphere(Q, A(0, 0, h + R - P['dish']), R)
+    return lambda Q: K.subtract(slab(Q), dishf(Q))     # hard subtract: smooth_subtract(k) LOWERS the whole top by about k/4 (measured: rim 445.6 mm at k=30 mm)
+
+def leg(cx, cy):
+    z1 = P['seat_h'] - P['seat_t']; zt = z1 + 0.020; s0 = P['leg_foot'] / P['leg_top']; hw = P['leg_top'] / 2
+    zlo = -0.040                                   # runs below the floor so the foot can be opened by a clip
+    zc = (zt + zlo) / 2; hh = (zt - zlo) / 2
+    def f(Q):
+        W = K11.warp_taper(Q, 'z', 0.0, z1, s0, 1.0, center=(cx, cy))
+        return K.box(W, A(cx, cy, zc), A(hw, hw, hh), P['r_leg']) * K11.warp_taper_scale(Q, 'z', 0.0, z1, s0, 1.0)
+    return f
+
+def back():
+    L = (P['back_top'] - P['back_base_z']) / np.cos(np.radians(P['rake'])) + 0.05
+    box = lambda Q: K.box(Q, A(0, 0, L / 2), A(P['back_w'] / 2, P['back_t'] / 2, L / 2), P['r_back'])
+    piv = A(0, P['seat_d'] / 2 - P['back_t'] / 2 - 0.004, P['back_base_z'])
+    f = lambda Q: box(K.rotate(Q - piv, 'x', -P['rake']))
+    return lambda Q: K14.round_cut(f, (0, 0, 1), P['back_top'], 0.012)(Q)
+
+def gated_fillet(a, b, r, gate):
+    """skin1.fillet_union, but the cove is only allowed where gate < 0 (a third field). Without the gate the cove flares OUTSIDE both parts
+    at the end of the crease curve, by up to about 0.3 r (measured on this chair: 22 mm each side at r = 75 mm)."""
+    return np.where(gate < 0, skin1.fillet_union(a, b, r), np.minimum(a, b))
+
+def body():
+    s, b = seat(), back()
+    legs = [leg(sx * P['leg_in_x'], sy * P['leg_in_y']) for sx in (-1, 1) for sy in (-1, 1)]
+    hx, hy = P['seat_w'] / 2, P['seat_d'] / 2
+    zm = P['seat_h'] - P['seat_t'] / 2        # seat mid-plane
+    g_back = lambda Q: np.maximum(np.abs(Q[:, 0]) - hx, zm - Q[:, 2])        # cove only above the mid-plane: no web under the seat from the back's lower end
+    g_leg = lambda Q: np.maximum(np.maximum(np.abs(Q[:, 0]) - hx, np.abs(Q[:, 1]) - hy), Q[:, 2] - zm)   # cove only below the mid-plane: no web above the seat top where a leg ends inside it
+    def f(Q):
+        d = s(Q)
+        d = gated_fillet(d, b(Q), P['back_fillet'], g_back(Q)) if GATE else skin1.fillet_union(d, b(Q), P['back_fillet'])
+        for l in legs: d = gated_fillet(d, l(Q), P['leg_fillet'], g_leg(Q)) if GATE else skin1.fillet_union(d, l(Q), P['leg_fillet'])
+        return d
+    return f
+
+def shell():
+    f = body()
+    def d(Q):
+        fb = f(Q)
+        return np.maximum(np.maximum(fb, -(fb + wall_at(Q))), -Q[:, 2] - 0.0)    # wall band, open at the feet (z >= 0)
+    return d, f
+
+BMIN = A(-0.30, -0.28, -0.002); BMAX = A(0.30, 0.40, 0.87)
+def mesh(h, coarse=4, box=None, return_normals=False):
+    lo, hi = (BMIN, BMAX) if box is None else (A(*box[0]), A(*box[1]))
+    d, _ = shell()
+    r = mesh_extract(d, lo, hi, h=h, coarse=coarse)
+    V, F = np.asarray(r[0], float), np.asarray(r[1], int)
+    return (V, F, np.asarray(r[2], float)) if return_normals else (V, F)
+
+if __name__ == '__main__':
+    import time
+    h = float(sys.argv[1]); t = time.time(); V, F = mesh(h); np.savez(sys.argv[2], V=V, F=F)
+    print('h=%.4g V=%d F=%d bbox %s %s %.1fs' % (h, len(V), len(F), V.min(0).round(4), V.max(0).round(4), time.time() - t))

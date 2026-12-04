@@ -1,0 +1,1 @@
+VERDICT pass 2 7b7e264c | fold-backs: PASS | resolution floor: FAIL | self-intersection: PASS (0 pairs, exact test) | creases: 8456 of 764226 edges (1.11%) over 25 deg at h=3.0 mm, 7787 of 430701 (1.81%) at h=4.0 mm; concave over 5464 / 4561; peaks 139 / 153 deg
