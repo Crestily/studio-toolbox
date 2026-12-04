@@ -88,7 +88,19 @@
       ],
       "offset": 0.0176,
       "bevel": 0.008,
-      "mirror": true
+      "mirror": true,
+      "gate": {
+        "at": [
+          0.0,
+          0.075,
+          0.055
+        ],
+        "size": [
+          0.07,
+          0.055,
+          0.06
+        ]
+      }
     },
     {
       "note": "cheek facet: flat plane on the front corner of the cheek, both sides",
@@ -100,7 +112,19 @@
       ],
       "offset": 0.104,
       "bevel": 0.004,
-      "mirror": true
+      "mirror": true,
+      "gate": {
+        "at": [
+          -0.07,
+          0.072,
+          0.098
+        ],
+        "size": [
+          0.05,
+          0.045,
+          0.036
+        ]
+      }
     },
     {
       "note": "cheekbone: a low mass under the eye, both sides",
@@ -129,13 +153,13 @@
         0.13
       ],
       "size": [
-        0.034,
-        0.027
+        0.031,
+        0.021
       ],
       "axis": "x",
       "amount": 0.016,
-      "up": 1.12,
-      "dn": 0.5,
+      "up": 0.85,
+      "dn": 0.55,
       "power": 2.0,
       "rim": 0.005,
       "rim_h": 0.001,
@@ -180,22 +204,25 @@
       "rim": 0.014
     },
     {
-      "note": "mouth line: one shallow crease",
-      "kind": "cut",
+      "note": "mouth: an opening with a fuller lower arc",
+      "kind": "almond",
       "at": [
-        -0.09,
+        -0.088,
         0.0,
-        0.052
+        0.062
       ],
       "size": [
         0.02,
-        0.005
+        0.009
       ],
       "axis": "x",
-      "amount": 0.007,
+      "amount": 0.008,
+      "up": 0.55,
+      "dn": 1.0,
       "power": 2.0,
       "rim": 0.004,
-      "band": 0.008
+      "rim_h": -0.001,
+      "band": 0.009
     },
     {
       "note": "chin: a small point pushed forward",
@@ -220,17 +247,34 @@
       "at": [
         -0.094,
         0.052,
-        0.15
+        0.157
       ],
       "size": [
         0.03,
-        0.007
+        0.009
       ],
       "axis": "x",
-      "amount": 0.005,
+      "amount": 0.006,
       "power": 2.2,
       "rim": 0.01,
       "mirror": true
+    },
+    {
+      "note": "lower lip: a small mass under the mouth",
+      "kind": "add",
+      "at": [
+        -0.086,
+        0.0,
+        0.05
+      ],
+      "size": [
+        0.017,
+        0.007
+      ],
+      "axis": "x",
+      "amount": 0.004,
+      "power": 2.2,
+      "rim": 0.008
     }
   ],
   "eyes": {
@@ -300,6 +344,27 @@
         0.028
       ],
       "mirror": true
+    },
+    {
+      "name": "neck",
+      "kind": "capsule",
+      "at": [
+        0.012,
+        0.0,
+        -0.02
+      ],
+      "to": [
+        0.012,
+        0.0,
+        -0.13
+      ],
+      "size": [
+        0.042,
+        0.04,
+        0.055
+      ],
+      "r0": 0.042,
+      "r1": 0.048
     }
   ]
 }

@@ -37,6 +37,7 @@ if STAGE != 'cube':
     objs += [Obj('hair', BB(HAIRSDF, HAIR['start']['lo'], HAIR['start']['hi']), CLAY),
              Obj('eye', BB(eyesdf, [-0.11, -0.09, 0.09], [-0.07, 0.09, 0.18]), CLAY)]
     for pt in HEAD.get('parts', []):
+        if pt['name'] == 'neck': continue
         lo_ = [pt['at'][k] - pt['size'][k] for k in range(3)]; hi_ = [pt['at'][k] + pt['size'][k] for k in range(3)]
         if pt.get('mirror'): lo_[1] = -hi_[1]
         objs.append(Obj(pt['name'], BB(lambda Q, pt=pt: part_solid(Q, pt), lo_, hi_), CLAY))
@@ -47,7 +48,7 @@ SPACING = {'form': 0.0016, 'hair': 0.0022, 'eye': 0.0010}
 COLORS = {'form': (0.86, 0.84, 0.80), 'hair': (0.19, 0.17, 0.23), 'eye': (0.96, 0.95, 0.97), 'ear': (0.84, 0.82, 0.78)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 COLOR_RULES = [{'object': 'eye', 'kind': 'rings', 'axis': [-1.0, 0.0, 0.0], 'split': 1,
-                'rings': [[1.25, [0.13, 0.12, 0.19]], [3.2, [0.96, 0.95, 0.97]]],
+                'rings': [[1.45, [0.13, 0.12, 0.19]], [3.2, [0.96, 0.95, 0.97]]],
                 'spot': [0.55, 0.10, [1.0, 1.0, 1.0]]}]
 HZ = 0.135
 VIEWS = dict(N.VIEWS)

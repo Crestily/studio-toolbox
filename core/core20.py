@@ -44,7 +44,11 @@ def brush_stack(d, P, ops):
                                      rim_h=float(o.get('rim_h', 0.0)), bevel=float(o.get('bevel', 0.002)),
                                      tilt=float(o.get('tilt', 0.0)), band=o.get('band'))
             elif o.get('kind') == 'plane':
-                out = planar_cut(out, P, o.get('normal', (0, 0, 1)), float(o.get('offset', 0.0)),
+                g = None
+                if o.get('gate'):
+                    gt = o['gate']
+                    g = ellipsoid(P, np.asarray(gt['at'], float), np.asarray(gt['size'], float))
+                out = planar_cut(out, P, o.get('normal', (0, 0, 1)), float(o.get('offset', 0.0)), gate=g,
                                  bevel=float(o.get('bevel', 0.003)), depth=o.get('depth'), side=float(o.get('side', 1.0)))
             else:
                 out = sculpt(out, P, [o])
