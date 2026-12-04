@@ -27,7 +27,14 @@ Confirmed: gaussian blur of the eroded field by 1 cell (500x467, 60 m cells) bef
 Pit rims: 1147 closed one-cell pits at 500x467; normal swing to neighbours median 8, p90 18, p99 52 degrees, against 9 / 26 / 49 for all cells. Pit rims are not special, so the dots are not explained by the rim normals alone; they vanish with the beads anyway (blur 1). Not resolved whether shading or splat.
 
 ## Width floor (pass 3, end)
+CORRECTION (read first): the width floor removes the BEAD LADDERS only. The black dots are NOT removed: they remain in the same places at both resolutions (500x467 and 250x233) with the floor on. They are a second, separate defect, not a lattice artefact (the lattice changed, they did not) and not the bead geometry. Earlier lines in this log that say dots vanish with the beads/blur/IW are wrong for IW; blur 1 did hide most of them but blur also removes gullies.
 erode(incision_width=sigma cells) spreads each iteration's cut by a gaussian (volume conserved). Same rule as the surface kernel's AUTHORING.md: a sharp fold needs a width of at least ~3x the point spacing; here it is applied to the one stage that makes folds. Same defect as the trunk relief defect.
 Test (clay, same crop, 12 iterations): 500x467 (60 m cells) IW=0 beads, IW=1.2 clean; 250x233 (120 m cells) IW=0 beads (visibly coarser, larger in the world), IW=1.2 clean. By eye the bead pitch follows the cell size, which says lattice. NOT measured numerically (no metres figure); crops in scenes/renders/terrain_p3_iw_cmp_*.png (order: 500 IW0, 500 IW1.2, 250 IW0, 250 IW1.2). Gullies are softer with IW=1.2, not gone; not quantified.
 Rim-normal hypothesis tested and rejected: pits (1147 at 500x467) normal swing to neighbours p50/p90/p99 = 8/18/52 deg against 9/26/49 for all cells; pit rims are not unusual. The black dots vanish with the beads (blur 1 and IW=1.2).
 Ruled out: octaves (h0 clean), splat/sampling, deposit, pit-fill (FP=0 identical).
+
+## Correction and open items (pass 3, end)
+- The width floor removed the bead ladders at 250x233, 500x467 and 1000x933. It did NOT remove the black dots; they are unchanged in density. Dots are a separate defect, cause unknown.
+- Bead pitch in metres was NOT measured (flow-path autocorrelation found no peak). Question closed practically: the floor removes the ladders at both resolutions, so they are a lattice artefact. If a number is wanted: straight transect across a ladder in the image, pixels to metres through the camera.
+- Same rule as the surface kernel's AUTHORING.md: a sharp fold needs width of at least 3x the point spacing.
+- Dots test (connected components, normals) not yet run.
