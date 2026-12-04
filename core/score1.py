@@ -601,6 +601,46 @@ def band_profile(MR, MO, n=20):
                      "bottom; mean error is also given relative to the reference's mean band width; the 0.30 scale is a guess" % n)
 
 
+def trunk_profile(MR, MO, lo=0.75):
+    """How wide the trunk and base are, as its own line, because a band index is not something anyone can aim at.
+
+    In the lowest quarter of each silhouette (below lo of its bounding-box height) take the widest single run of
+    subject pixels on each row, and keep the widest of those. Divide by silhouette height so the two are comparable
+    whatever the camera scale. Returns both widths, the height fraction where each occurs, the ratio, and the error.
+    Read it as "the widest mass at the base is X of the silhouette height", not as a trunk measurement on a subject
+    that has no trunk."""
+    def widest(m):
+        ys, xs = np.where(m)
+        if len(ys) == 0:
+            return 0.0, 0.0
+        y0, y1 = ys.min(), ys.max() + 1
+        H = max(1, y1 - y0)
+        best, by = 0.0, 0.0
+        for y in range(y0 + int(H * lo), y1):
+            row = m[y]
+            runs, c = [], 0
+            for v in row:
+                if v:
+                    c += 1
+                elif c:
+                    runs.append(c); c = 0
+            if c:
+                runs.append(c)
+            if runs:
+                w = max(runs)
+                if w > best:
+                    best, by = w, (y - y0) / float(H)
+        return best / float(H), by
+
+    wr, yr = widest(MR)
+    wo, yo = widest(MO)
+    return dict(ref_width=float(wr), ours_width=float(wo), ref_at=float(yr), ours_at=float(yo),
+                ratio=float(wo / max(wr, 1e-6)), err=float(abs(wo - wr)),
+                direction=("ours wider" if wo > wr else "ours narrower"),
+                note="widest single run of subject in the lowest %d%% of the silhouette, divided by silhouette "
+                     "height; the same run measured on the reference and on our render" % int(100 * (1 - lo)))
+
+
 def m_voids(MR_void, MO_void):
     """Compare interior emptiness. NOT part of the overall score. Penalises ours having a more concentrated void
     (one dominant hole) than the reference; also reports solidity (void fraction) as a plain gap."""
@@ -942,6 +982,7 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
     s_fine, d_fine, fmaps = m_fine(R, O, MR, MO)
     s_lay, d_lay = m_layout(R, O, MR, MO)
     bands = band_profile(MR, MO)
+    base = trunk_profile(MR, MO)
     sc = dict(sil=s_sil, edge=s_edge, color=s_col, fine=s_fine, layout=s_lay)
     w = dict(WEIGHTS)
     if weights:
@@ -982,7 +1023,7 @@ def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_th
         porosity = dict(hole_frac=ps["hole_frac"], largest=ps["largest"], n_holes=ps["n"], dominant_share=ps["share"],
                         note="reference-free, one render: background fully ENCLOSED by the subject. No reference value is "
                              "claimed: the one photo's own figure could not be measured reliably")
-    res = dict(porosity=porosity, bands=bands, scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
+    res = dict(porosity=porosity, bands=bands, base=base, scorer=SCORER_ID, scorer_hash=SCORER_HASH, weights={k: w[k] / tot for k in w},
                weights_note=WEIGHTS_NOTE, ref_mask_used=mask_src or "palette (unstable)", inputs=inputs or {}, warnings=warns, overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
                detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame={k: v for k, v in info.items() if k not in ("orig_masks", "void_ours")}),
                parts=parts, colour_parts=cparts, hints=hints,
@@ -1045,6 +1086,11 @@ def heat_panel(res, scale=1.0, title=""):
     if bp:
         d.text((8, y), "BAND PROFILE (diagnostic, NOT in the overall; band 1 = TOP): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s" % (
             bp["mean_err"], 100 * bp["rel_err"], bp["worst_band"], bp["n"], bp["worst_ours"], bp["worst_ref"], bp["direction"]), fill=(170, 230, 255), font=f)
+        y += 18
+    tb = res.get("base")
+    if tb:
+        d.text((8, y), "TRUNK / BASE (diagnostic, NOT in the overall): widest mass in the lowest quarter is %.2f of silhouette height in ours vs %.2f in the reference, %s (at %.0f%% vs %.0f%% of the height)" % (
+            tb["ours_width"], tb["ref_width"], tb["direction"], 100 * tb["ours_at"], 100 * tb["ref_at"]), fill=(200, 255, 210), font=f)
         y += 18
     for h in res["hints"][:6]:
         d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
@@ -1178,6 +1224,7 @@ _CORE_FUNCS = (
     "enclosed_holes", "m_voids", "_chamfer", "m_sil", "_edge_maps", "_grid_mean", "_corr", "_ratio",
     "m_edge", "_rgb2lab", "m_color", "_bands", "m_fine", "m_layout", "part_boxes_grid", "_kmeans",
     "part_scores", "gap_map", "score", "compare", "_view_stats", "score_views", "band_profile", "_crop_frac",
+    "trunk_profile",
 )
 # Functions that only draw. Editing these must NOT change the scorer id.
 _DRAW_FUNCS = ("_heat", "_font", "heat_panel", "views_sheet", "jsonable")

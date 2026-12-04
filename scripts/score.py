@@ -107,6 +107,10 @@ def main():
         print("  BAND PROFILE (diagnostic, not in the overall; band 1 = TOP of the silhouette): mean width error %.2f of silhouette height = %.0f%% of the reference's mean band width; worst band %d of %d: ours %.2f vs ref %.2f, %s"
               % (b["mean_err"], 100 * b["rel_err"], b["worst_band"], b["n"], b["worst_ours"], b["worst_ref"], b["direction"]))
         print("  per-band error:", " ".join("%.2f" % e for e in b["err"]))
+    if res.get("base"):
+        tb = res["base"]
+        print("  TRUNK / BASE (diagnostic, not in the overall): widest mass in the lowest quarter is %.2f of silhouette height in ours vs %.2f in the reference, %s"
+              % (tb["ours_width"], tb["ref_width"], tb["direction"]))
     for w_ in res["warnings"][:3]:
         print("  WARNING:", w_)
     for h in res["hints"]:
