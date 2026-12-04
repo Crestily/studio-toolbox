@@ -301,6 +301,78 @@
    "width": 0.006,
    "amount": 0.0028,
    "mirror": true
+  },
+  {
+   "note": "forehead plane: the forehead breaks back above the brow ridge",
+   "kind": "plane",
+   "normal": [
+    -0.8762,
+    0.0,
+    0.4819
+   ],
+   "offset": 0.1632,
+   "bevel": 0.004,
+   "gate": {
+    "at": [
+     -0.07,
+     0.0,
+     0.205
+    ],
+    "size": [
+     0.07,
+     0.1,
+     0.045
+    ]
+   },
+   "mirror": true
+  },
+  {
+   "note": "cheek plane: a flat cheek under the cheekbone, angled forward and out",
+   "kind": "plane",
+   "normal": [
+    -0.5957,
+    0.7943,
+    -0.1191
+   ],
+   "offset": 0.0817,
+   "bevel": 0.004,
+   "gate": {
+    "at": [
+     -0.058,
+     0.06,
+     0.07
+    ],
+    "size": [
+     0.03,
+     0.032,
+     0.038
+    ]
+   },
+   "mirror": true
+  },
+  {
+   "note": "jaw plane: a flat facet at the jaw corner",
+   "kind": "plane",
+   "normal": [
+    -0.4016,
+    0.8835,
+    -0.241
+   ],
+   "offset": 0.0628,
+   "bevel": 0.004,
+   "gate": {
+    "at": [
+     -0.038,
+     0.058,
+     0.026
+    ],
+    "size": [
+     0.036,
+     0.03,
+     0.026
+    ]
+   },
+   "mirror": true
   }
  ],
  "eyes": {
