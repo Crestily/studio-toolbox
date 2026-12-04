@@ -11,6 +11,9 @@ no image model, no training and no reference tracing: reference images are only 
 - `core/` - the module chain in order: core.py (78 tools) -> core3 -> core5 -> core6 -> core7 ->
   core8 -> core9 (142 tools, 148 with the four late general tools). Each file imports the one before.
   `test_core9.py` is the finite/gradient check for the tool set.
+  General modules outside the chain: `inherit1.py` (blades as rectangles in one carrier surface's
+  parameter domain, so a stack cannot cross by construction), `spatial1.py` (shared spatial index:
+  PointGrid, TriGrid, exact point-triangle distance), `score1.py` (the render scorer).
 - `scenes/` - one file per scene, each holding every number for its subject: `m4_r3.py` (BMW M4,
   round 3), `gls.py` (Mercedes GLS 2025), `naruto.py` (character, mesh path), `splat_scene.py`.
 - `refs/` - the ground-truth renders. These are the spec: a rebuild is only "restored" when a render
@@ -19,6 +22,9 @@ no image model, no training and no reference tracing: reference images are only 
 - `docs/` - `LOG.md` (what was built when, and the honest verdict each round), `REGIONS.md`
   (best-so-far per region, regression guard), `RESTORE_STATUS.md`, `PLAN.md`.
 - `scripts/` - `bootstrap.sh` (restore after a wipe), `commit.sh` (milestone snapshot and push),
+  `gate.py` (repo-wide mesh gate: one table per array - components, boundary/non-manifold/flipped
+  edges, edge range, bbox, volume, content hash - exits non-zero on any non-closed manifold;
+  `--record`/`--compare` catch a later stage silently overwriting an earlier stage's array),
   the sheet builders, the mesh/viewer exporters, the recovery helpers.
 - `archive/` - every older tree and every recovery bundle, moved here and never deleted: `v1`, `v3`,
   `g`, `s2`, `core3_tree`, `core4`, `fit`, `r3`, `restored`, `viewer`, `bundles`, `RECOVERED`,

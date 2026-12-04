@@ -23,3 +23,10 @@ Ported bool1.self_intersection_report's broad phase into formcheck1.self_interse
 Measured on this box, same synthetic mesh (39,600-tri sphere r10 + 40-wide box subdivided 30^3 = 50,400 tris), same verdict PASS: old 1546 MB / 3.92 s, new 189 MB / 0.50 s.
 Pinned in core/test_formcheck_selfx.py under a 500 MB ceiling, plus the two false-positive controls: a concave union edge produces 18 plane-straddle pairs and still verdicts PASS (the pierce condition doing its job - this is the class of the 1,514/1,727/1,401 withdrawn FAILs), and an exact duplicate shell is still caught.
 The spiral stair agent's straddle test can run on 32k/52k-triangle meshes again.
+
+## Dec 4 15:37 PST: scripts/gate.py - the repo-wide mesh gate, self-tested on twr1 before anything else
+Self-test first, as ordered: on exports/twr1_mesh.npz gate.py independently finds twr1_mesh.npz:stone1 as the one open array - 400 boundary edges, 401 verts, 400 faces, a flat disc (bbox z-extent 0) - and the merged stone group inheriting the openness. Everything else in the file is a closed manifold with consistent winding. Exit code 1, failing names printed first.
+Repo-wide run over every exports/*.npz (41 arrays, currently just twr1_mesh.npz): 2 failing (stone1 and the merged stone), 39 clean. gate_hashes.json records all 41 hashes; --compare re-hashes and names any array that changed since --record (the stage-order assertion).
+The DECLARED VALUES half: gate.declare(name, value, unit) prints `DECLARE <name> <value> <unit>`; scenes call it before building. Plain printed block, not a framework - a number in a report that is not in the header is a guess and anyone can see it.
+No scene writes an npz by default: the np.savez calls in scenes/ are behind argv paths or env vars (branch1_tree BRANCH1_NPZ, capital/chair argv, donkey_agent CACHE), so exports/ is populated deliberately, not by renders.
+README: core/inherit1.py (eagle agent) added to the module list, with spatial1 and score1; scripts/gate.py noted in the scripts bullet.
