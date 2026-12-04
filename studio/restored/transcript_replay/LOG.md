@@ -1,0 +1,17 @@
+# Studio LOG (long run, ends 5:30 PM PST Dec 3 2026)
+- r3 checkpoint zip untouched: snapshots/studio_r3_tools_only_restore_point.zip
+- core3 (113 tools): light/camera/surface core. core4: eyes loop r1..r7 on old car (rounds/ in core4). Old car exhausted.
+- Next: v1, v2, ... = new body rebuilt from PLAN.md (core4/PLAN.md) with section_loft tool. Folder per version: /downloads/replay/studio/vN/.
+- Known unsolved: hood mottling speckle (not dust). Suspect m.wave normal wobble or trace_term noise.
+- Render recipe: python3 car_scene.py W H out.png 1 K (pass K), then without K to combine; CAM env json {"pos","target","fov"}. Side cam: pos(-0.1,-8,0.95) target(-0.1,0,0.62) fov 23.3. Front34: pos(5,-5,1.4) target(-0.1,0,0.58) fov 29. Front: pos(8.5,-1.2,0.75) target(0,0,0.55) fov 20.
+- Progress reports sent: 2:17 (r1-r3), 2:28 (r4-r7)
+- 2:35: v1 folder /downloads/replay/studio/v1 (core5.py: section_loft, fender_flare, groove; 116 tools). v1a worse than r7 (slab sides, boxy). v1b slightly better. v1c in progress: tucked belly, bigger corner radius. Render: sh rr.sh X; sh rf.sh X in v1 (rounds/X/, pair via sheet.py X).
+- Next ideas: sculpted side (shoulder crease + concave door), hood bulge, mottle bug (hood speckle), env softbox blown out on hood top.
+- 5:29: gg pair (side + front34): no clear gain over ff at this size - the banded fascia only softens the nose slightly. Added a CAR_FASCIA_ROUND flag so the ff and gg faces can be compared directly. Rendering front views of both (fff = flat wall, ggf = banded) to judge the face, which is the weakest area.
+- 5:32: front face comparison (fff = flat wall vs ggf = banded fascia): no clear gain from gg. ff stays best.
+- 5:33: hh: kidneys sized to the real G82 - centre |y| 0.175, half-width 0.16, height centre 0.50 half 0.215 (was 0.43/0.17). Front view: the grille now dominates the face like an M4, real gain in the front read.
+- 5:36: hh2: darkened the grille bars (BARS 0.35 -> 0.085, rough 0.35) and dimmed the lamps (HEAD 4.5 -> 2.2). The lamps still streak past the body edge and the grille still aliases to light grey at 640x360 - those two are the remaining CG tells in the face.
+- 5:38: hh2 = best v1 state (side view unchanged, front read better). Rebuilding the final sheet with the face before/after row.
+- 5:41: final sheet rebuilt (1280x2586, 6 rows: r3 checkpoint r1+r3, core3, core4 r7, v1 best hh2, v1 front face before/after, v2 parked) and viewed. Sending the 6:00 note + the sheet now, then deleting the wake.
+- 5:41: 6:00 note sent (face before/after) and the final sheet sent with the full summary. Wake schedule wakeschedule-01M8Z0B6MJT59ZD3CSGSHSDKH8 deleted; no wakes left.
+- 5:42: end of this run. Best car: v1 hh2 (118 tools). Next: grille + lamps as real geometry, then AO and paint variation.
