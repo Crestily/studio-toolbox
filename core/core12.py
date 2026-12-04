@@ -1,0 +1,233 @@
+# core12: the mesh path. A field is the source of a shape; this file turns it into a mesh once
+# and then draws and edits the mesh. General: nothing here knows about any subject.
+import time
+import numpy as np
+from core11 import *
+from scipy import ndimage
+
+_CORNERS = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0), (0, 0, 1), (1, 0, 1), (0, 1, 1), (1, 1, 1)]
+_EDGES = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)]
+
+
+def _eval_chunks(field, P, chunk=200000):
+    out = np.empty(len(P), np.float32)
+    for a in range(0, len(P), chunk):
+        out[a:a + chunk] = field(P[a:a + chunk])
+    return out
+
+
+@tool('mesh')
+def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
+    """Turn any field into a triangle mesh with surface nets (one vertex per cell the surface
+    crosses, placed at the mean of the edge crossings, quads for every crossed grid edge).
+    A coarse grid (coarse * h) finds where the surface is, then only those cells are sampled at
+    h, so the cost follows the surface area, not the volume. Returns (verts, faces, normals) with
+    area weighted vertex normals. The field is called on (N, 3) arrays, nothing else is needed."""
+    bmin = np.asarray(bmin, float)
+    bmax = np.asarray(bmax, float)
+    n = np.ceil((bmax - bmin) / h).astype(int) + 1
+    n = ((n + coarse - 1) // coarse) * coarse + 1               # fine points, multiple of coarse + 1
+    nc = (n - 1) // coarse + 1
+    # 1) coarse values
+    ax = [bmin[i] + np.arange(nc[i]) * coarse * h for i in range(3)]
+    G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
+    vc = _eval_chunks(field, G).reshape(nc)
+    diag = np.sqrt(3.0) * coarse * h * slack
+    near = np.abs(vc) < diag
+    cell = np.zeros(nc - 1, bool)                                # coarse cells that may hold surface
+    for dx, dy, dz in _CORNERS:
+        cell |= near[dx:nc[0] - 1 + dx, dy:nc[1] - 1 + dy, dz:nc[2] - 1 + dz]
+    # 2) fine sampling inside flagged cells only
+    up = np.repeat(np.repeat(np.repeat(cell, coarse, 0), coarse, 1), coarse, 2)
+    mask = np.zeros(n, bool)
+    mask[:up.shape[0], :up.shape[1], :up.shape[2]] = up
+    mask = ndimage.binary_dilation(mask, iterations=1)
+    V = np.repeat(np.repeat(np.repeat(vc, coarse, 0), coarse, 1), coarse, 2)[:n[0], :n[1], :n[2]]
+    V = np.ascontiguousarray(V, dtype=np.float32)
+    ii = np.argwhere(mask)
+    P = bmin + ii * h
+    V[mask] = _eval_chunks(field, P)
+    # 3) surface nets
+    ins = V < 0
+    c = [ins[dx:n[0] - 1 + dx, dy:n[1] - 1 + dy, dz:n[2] - 1 + dz] for dx, dy, dz in _CORNERS]
+    anyin = np.zeros(n - 1, bool)
+    allin = np.ones(n - 1, bool)
+    for x in c:
+        anyin |= x
+        allin &= x
+    act = anyin & ~allin
+    ci = np.argwhere(act)
+    ids = -np.ones(n - 1, np.int32)
+    ids[act] = np.arange(len(ci), dtype=np.int32)
+    acc = np.zeros((len(ci), 3), np.float64)
+    cnt = np.zeros(len(ci), np.float64)
+    for (a, b) in _EDGES:
+        pa, pb = np.array(_CORNERS[a]), np.array(_CORNERS[b])
+        va = V[ci[:, 0] + pa[0], ci[:, 1] + pa[1], ci[:, 2] + pa[2]].astype(np.float64)
+        vb = V[ci[:, 0] + pb[0], ci[:, 1] + pb[1], ci[:, 2] + pb[2]].astype(np.float64)
+        m = (va < 0) != (vb < 0)
+        t = np.where(m, va / np.where(m, va - vb, 1.0), 0.0)
+        acc += m[:, None] * (pa[None] + t[:, None] * (pb - pa)[None])
+        cnt += m
+    verts = bmin + (ci + acc / np.maximum(cnt, 1)[:, None]) * h
+    faces = []
+    for axis in range(3):
+        b, cc = (axis + 1) % 3, (axis + 2) % 3
+        s0 = ins
+        sl_a = [slice(None)] * 3
+        sl_b = [slice(None)] * 3
+        sl_a[axis] = slice(0, n[axis] - 1)
+        sl_b[axis] = slice(1, n[axis])
+        e0, e1 = s0[tuple(sl_a)], s0[tuple(sl_b)]
+        cross = e0 != e1
+        pts = np.argwhere(cross)
+        keep = (pts[:, b] >= 1) & (pts[:, cc] >= 1) & (pts[:, b] <= n[b] - 2) & (pts[:, cc] <= n[cc] - 2)
+        pts = pts[keep]
+        flip = e1[tuple(pts.T)] if len(pts) else np.zeros(0, bool)
+
+        def cid(db, dc):
+            q = pts.copy()
+            q[:, b] += db
+            q[:, cc] += dc
+            return ids[q[:, 0], q[:, 1], q[:, 2]]
+        q0, q1, q2, q3 = cid(-1, -1), cid(0, -1), cid(0, 0), cid(-1, 0)
+        ok = (q0 >= 0) & (q1 >= 0) & (q2 >= 0) & (q3 >= 0)
+        q0, q1, q2, q3, flip = q0[ok], q1[ok], q2[ok], q3[ok], flip[ok]
+        t1 = np.where(flip[:, None], np.stack([q0, q2, q1], 1), np.stack([q0, q1, q2], 1))
+        t2 = np.where(flip[:, None], np.stack([q0, q3, q2], 1), np.stack([q0, q2, q3], 1))
+        faces.append(t1)
+        faces.append(t2)
+    faces = np.concatenate(faces).astype(np.int32)
+    return verts.astype(np.float32), faces, mesh_normals(verts, faces)
+
+
+@tool('mesh')
+def mesh_normals(verts, faces):
+    """Area weighted vertex normals."""
+    v = np.asarray(verts, np.float64)
+    f = faces
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    nrm = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(nrm, f[:, k], fn)
+    ln = np.linalg.norm(nrm, axis=1, keepdims=True)
+    return (nrm / np.maximum(ln, 1e-12)).astype(np.float32)
+
+
+@tool('mesh')
+def mesh_smooth(verts, faces, iters=2, lam=0.5):
+    """Laplacian smoothing over the face edges (move each vertex toward the mean of its neighbours)."""
+    v = np.asarray(verts, np.float64).copy()
+    e = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    e = np.concatenate([e, e[:, ::-1]])
+    deg = np.bincount(e[:, 0], minlength=len(v)).astype(np.float64)
+    for _ in range(iters):
+        s = np.zeros_like(v)
+        for k in range(3):
+            s[:, k] = np.bincount(e[:, 0], weights=v[e[:, 1], k], minlength=len(v))
+        v += lam * (s / np.maximum(deg, 1)[:, None] - v)
+    return v.astype(np.float32)
+
+
+@tool('mesh')
+def mesh_save_obj(path, verts, faces, normals=None):
+    """Write a Wavefront .obj (vertices, optional normals, triangles)."""
+    with open(path, 'w') as fh:
+        np.savetxt(fh, verts, fmt='v %.5f %.5f %.5f')
+        if normals is not None:
+            np.savetxt(fh, normals, fmt='vn %.4f %.4f %.4f')
+            np.savetxt(fh, faces + 1, fmt='f %d//%d %d//%d %d//%d'.replace('%d//%d', '%d')
+                       if False else 'f %d %d %d')
+        else:
+            np.savetxt(fh, faces + 1, fmt='f %d %d %d')
+
+
+def _cam(W, H, pos, target, fov):
+    pos = np.array(pos, float)
+    fw = np.array(target, float) - pos
+    fw /= np.linalg.norm(fw)
+    rt = np.cross(fw, [0, 0, 1])
+    rt /= np.linalg.norm(rt)
+    up = np.cross(rt, fw)
+    return pos, fw, rt, up, np.tan(np.radians(fov) / 2) * 2
+
+
+@tool('mesh')
+def mesh_render(verts, normals, cam, W, H, lights, albedo=(0.42, 0.42, 0.44), spacing=0.005, ss=2,
+                ao=0.55, bg=((0.045, 0.05, 0.065), (0.012, 0.012, 0.016))):
+    """Draw a vertex cloud with normals as depth tested round splats, shade it with the same baked
+    studio light the field renderer uses (irradiance plus a soft reflection), darken creases with a
+    screen space occlusion pass, and return an HDR image ready for develop(). ss is the
+    supersampling factor. Everything is numpy; one view takes seconds, whatever the shape."""
+    pos, fw, rt, up, sc = _cam(W, H, cam['pos'], cam['target'], cam['fov'])
+    Wf, Hf = W * ss, H * ss
+    v = np.asarray(verts, np.float64) - pos
+    zc = v @ fw
+    xc, yc = v @ rt, v @ up
+    face = (normals.astype(np.float64) * (-v)).sum(1) > 0.02 * np.linalg.norm(v, axis=1)
+    sel = np.nonzero(face & (zc > 0.1))[0]
+    px = np.round((xc[sel] / zc[sel] / sc) * Hf + Wf / 2 - 0.5).astype(np.int64)
+    py = np.round(Hf / 2 - 0.5 - (yc[sel] / zc[sel] / sc) * Hf).astype(np.int64)
+    z = zc[sel]
+    order = np.argsort(-z)
+    sel, px, py, z = sel[order], px[order], py[order], z[order]
+    pix_world = np.median(z) * sc / Hf
+    r = int(np.ceil(spacing * 0.9 / pix_world))
+    zbuf = np.full(Hf * Wf, np.inf)
+    vid = np.full(Hf * Wf, -1, np.int64)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            if dx * dx + dy * dy > r * r + 0.5:
+                continue
+            x, y = px + dx, py + dy
+            ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
+            idx = y[ok] * Wf + x[ok]
+            zz = z[ok]
+            m = zz < zbuf[idx]
+            zbuf[idx[m]] = zz[m]
+            vid[idx[m]] = sel[ok][m]
+    hit = vid >= 0
+    N = np.zeros((Hf * Wf, 3))
+    N[hit] = normals[vid[hit]]
+    N = N.reshape(Hf, Wf, 3)
+    for k in range(3):
+        N[..., k] = ndimage.gaussian_filter(N[..., k], r * 0.55)
+    N = N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
+    hit2 = hit.reshape(Hf, Wf)
+    Nf = N[hit2]
+    zf = zbuf.reshape(Hf, Wf)
+    # shading
+    img = np.zeros((Hf, Wf, 3))
+    ys, xs = np.nonzero(hit2)
+    d = fw[None] + rt[None] * (((xs + 0.5 - Wf / 2) / Hf) * sc)[:, None] \
+        + up[None] * ((-(ys + 0.5 - Hf / 2) / Hf) * sc)[:, None]
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    irr = lights.irradiance(Nf)
+    refl = d - 2 * (d * Nf).sum(1, keepdims=True) * Nf
+    cosv = np.clip(-(d * Nf).sum(1), 0.0, 1.0)
+    fres = 0.04 + 0.96 * (1 - cosv) ** 5
+    spec = lights.env(refl, 0.35) * (fres * 0.6)[:, None]
+    alb = np.asarray(albedo)[None]
+    col = alb * irr + spec
+    # screen space occlusion
+    zz = np.where(np.isfinite(zf), zf, 0.0)
+    occ = np.zeros((Hf, Wf))
+    rad = max(4, int(0.04 / pix_world))
+    offs = [(rad, 0), (-rad, 0), (0, rad), (0, -rad), (rad * 2 // 3, rad * 2 // 3), (-rad * 2 // 3, rad * 2 // 3),
+            (rad * 2 // 3, -rad * 2 // 3), (-rad * 2 // 3, -rad * 2 // 3)]
+    for ox, oy in offs:
+        nb = np.roll(np.roll(zz, oy, 0), ox, 1)
+        nbhit = np.roll(np.roll(hit2, oy, 0), ox, 1)
+        dz = zz - nb                                   # positive when the neighbour is closer
+        occ += (nbhit & (dz > 0.006) & (dz < 0.10)) * np.clip(dz / 0.05, 0, 1)
+    occ = ndimage.gaussian_filter(occ / len(offs), r * 0.5)
+    ao_f = 1.0 - ao * np.clip(occ[hit2], 0, 1)
+    col = col * ao_f[:, None]
+    # background gradient
+    yy = (np.arange(Hf) / Hf)[:, None, None]
+    bgc = np.asarray(bg[0])[None, None] * (1 - yy) + np.asarray(bg[1])[None, None] * yy
+    img[:] = bgc
+    img[hit2] = col
+    # downsample
+    img = img.reshape(H, ss, W, ss, 3).mean((1, 3))
+    return img.astype(np.float64)

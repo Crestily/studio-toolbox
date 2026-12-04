@@ -288,3 +288,6 @@
 - Ranking of what separates the figure from a character (my read): 1 jacket and pants are skin-tight, so the silhouette is a mannequin; 2 no cloth gathers at joints; 3 hair is small against the large head; 4 torso and legs are tubes.
 - New general tool gather_folds (ridged rings around a bend or cinch, on the inside of the bend).
 - Jacket 52 mm over the torso, sleeves 34 mm with a closed cuff, hem banded and the waist cinched. Pants 34 mm legs, 40 mm seat, tied at the ankle. Folds at elbows, knees, ankles. Crown spikes 150 mm, fringe 85 mm, hair cap 20 mm.
+
+## 03:37 mesh extraction (core12)
+mesh_extract / mesh_smooth / mesh_render + scripts/mesh_view.py. Naruto: 92.7k verts, extract 46 s once, each view 0.5 s (field render 35-55 s per view). Mesh looks softer, no floor or backdrop yet, lighter occlusion.
