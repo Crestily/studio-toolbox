@@ -98,7 +98,110 @@ def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
         faces.append(t1)
         faces.append(t2)
     faces = np.concatenate(faces).astype(np.int32)
+    if _checkerboard(ins, n):
+        verts, faces, _ = _resolve_pinch(verts, faces, field)
     return verts.astype(np.float32), faces, mesh_normals(verts, faces)
+
+
+def _checkerboard(ins, n):
+    """True when any interior grid face has alternating in/out corners. Such a face is ambiguous and makes
+    naive surface nets stack 4 quads on its dual edge (4 triangles, 2 wound each way = 1 non-manifold edge +
+    2 flipped). Rare: three cheap boolean passes so the repair below only runs when it can find anything."""
+    for axis in range(3):
+        b, cc = (axis + 1) % 3, (axis + 2) % 3
+        s = [slice(None)] * 3
+        s[axis] = slice(1, n[axis] - 1)
+        c = ins[tuple(s)]
+        c00 = take2(c, b, cc, 0, 0)
+        c10 = take2(c, b, cc, 1, 0)
+        c11 = take2(c, b, cc, 1, 1)
+        c01 = take2(c, b, cc, 0, 1)
+        if ((c00 != c10) & (c10 != c11) & (c11 != c01) & (c01 != c00)).any():
+            return True
+    return False
+
+
+def take2(c, b, cc, db, dc):
+    """c sliced [db:-1+db] along axis b and [dc:-1+dc] along axis cc."""
+    sl = [slice(None)] * 3
+    sl[b] = slice(db, c.shape[b] - 1 + db)
+    sl[cc] = slice(dc, c.shape[cc] - 1 + dc)
+    return c[tuple(sl)]
+
+
+def _resolve_pinch(verts, faces, field=None):
+    """Repair the checkerboard pinch: an edge with 4 triangles in two orientation pairs is re-paired into two
+    sheets joined by the other diagonal (the dual edge disappears), the pairing chosen by the field value at
+    the candidate diagonal midpoints (asymptotic decider; shortest diagonals when no field is given).
+    Anything that is not exactly that pattern is left alone. The repair is kept only if the non-manifold and
+    flipped counts did not grow and the volume moved by less than 0.1%; otherwise the input is returned
+    unchanged. Returns (verts, faces, n_repaired). Same contract as core41.fix_pinch."""
+    V = np.asarray(verts, np.float64)
+    F = np.asarray(faces, np.int64)
+    nV = len(V)
+
+    def edgemaps(F):
+        E = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        lo = np.minimum(E[:, 0], E[:, 1]); hi = np.maximum(E[:, 0], E[:, 1])
+        key = lo * nV + hi
+        uk, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+        dk = E[:, 0] * nV + E[:, 1]
+        _, dcnt = np.unique(dk, return_counts=True)
+        nm = int((cnt != 2).sum()); fl = int((dcnt > 1).sum())
+        return E, uk, inv, cnt, nm, fl
+
+    def vol(F):
+        return float(np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
+
+    _, _, _, _, nm0, fl0 = edgemaps(F)
+    vol0 = vol(F)
+    repaired = 0
+    for _ in range(8):
+        E, uk, inv, cnt, nm, fl = edgemaps(F)
+        slots = np.nonzero(cnt == 4)[0]
+        if not len(slots):
+            break
+        drop = np.zeros(len(F), bool)
+        add = []
+        eset = set(map(int, uk))
+        for sl_ in slots:
+            a, b = divmod(int(uk[sl_]), nV)
+            rows = np.nonzero(inv == sl_)[0]
+            fis = rows // 3
+            plus = [int(fi) for fi in fis if (a, b) in zip(F[fi], np.roll(F[fi], -1))]
+            minus = [int(fi) for fi in fis if fi not in plus]
+            if len(plus) != 2 or len(minus) != 2:
+                continue
+            third = lambda fi: int((set(F[fi]) - {a, b}).pop())
+            S = [third(f) for f in plus]
+            T = [third(f) for f in minus]
+            if len(set(S + T)) != 4:
+                continue
+            pairings = [((S[0], T[0]), (S[1], T[1])), ((S[0], T[1]), (S[1], T[0]))]
+            pairings = [p for p in pairings
+                        if min(p[0]) * nV + max(p[0]) not in eset and min(p[1]) * nV + max(p[1]) not in eset]
+            if not pairings:
+                continue
+            if field is not None:
+                def score(p):
+                    mid = np.array([(V[p[0][0]] + V[p[0][1]]) / 2, (V[p[1][0]] + V[p[1][1]]) / 2])
+                    return float(np.abs(field(mid)).sum())
+            else:
+                def score(p):
+                    return float(np.linalg.norm(V[p[0][0]] - V[p[0][1]]) + np.linalg.norm(V[p[1][0]] - V[p[1][1]]))
+            p = min(pairings, key=score)
+            drop[plus + minus] = True
+            for s, t in p:
+                add.append((b, s, t))
+                add.append((s, a, t))
+            repaired += 1
+        if not add:
+            break
+        F = np.concatenate([F[~drop], np.array(add, np.int64)], 0)
+    _, _, _, _, nm1, fl1 = edgemaps(F)
+    if repaired and (nm1 > nm0 or fl1 > fl0 or abs(vol(F) - vol0) > 1e-3 * max(abs(vol0), 1e-12)):
+        return np.asarray(verts, np.float64), np.asarray(faces, np.int64), 0
+    return V, F, repaired
 
 
 @tool('mesh')

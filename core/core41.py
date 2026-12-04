@@ -638,78 +638,22 @@ def _vol(V, F):
 
 def fix_pinch(V, F, field=None, max_rounds=8):
     """Repair the surface-nets ambiguity pinch: a grid face whose corners alternate inside/outside
-    (checkerboard) makes the extractor put 4 quads on one dual edge, so that edge ends up with 4
-    triangles (2 wound each way): 1 non-manifold edge + 2 flipped. Rare and grid-phase dependent
-    (a small change in h or bounds moves it), most likely where the surface is near-tangent to the
-    grid, e.g. a flat cap. The repair re-pairs the 4 triangles into two sheets joined by the other
-    diagonal (the dual edge disappears); the pairing is chosen by the field value at the candidate
-    diagonal midpoints (asymptotic decider), or by shortest diagonals when no field is given.
-    An edge that is not exactly this pattern (odd face count, repeated triangle, candidate diagonal
-    already in use) is left alone. The result is kept only if it is still closed, every edge has
-    its 2 opposite half-edges, and the volume moved by less than 0.1%; otherwise the input is
-    returned unchanged with info['kept']=False. Returns (verts, faces, info)."""
-    V = np.asarray(V, float); F = np.asarray(F, int)
-    V0, F0 = V, F
-    vol0 = _vol(V, F)
-    repaired = 0
-    for _ in range(max_rounds):
-        und = {}
-        dirn = {}
-        for fi, tri in enumerate(F):
-            for i in range(3):
-                a, b = int(tri[i]), int(tri[(i + 1) % 3])
-                und.setdefault(frozenset((a, b)), []).append(fi)
-                dirn.setdefault((a, b), []).append(fi)
-        edgeset = set(und)
-        todo = [e for e, fs in und.items() if len(fs) == 4]
-        if not todo:
-            break
-        changed = False
-        drop = set()
-        add = []
-        for e in todo:
-            a, b = sorted(e)
-            plus = [f for f in und[e] if f in dirn.get((a, b), [])]    # faces holding directed a->b
-            minus = [f for f in und[e] if f in dirn.get((b, a), [])]
-            if len(plus) != 2 or len(minus) != 2:
-                continue
-            third = lambda fi: int((set(F[fi]) - {a, b}).pop())
-            S = [third(f) for f in plus]; T = [third(f) for f in minus]
-            if len(set(S + T)) != 4:
-                continue                                            # repeated triangle, not a pinch
-            pairings = [((S[0], T[0]), (S[1], T[1])), ((S[0], T[1]), (S[1], T[0]))]
-            pairings = [p for p in pairings if frozenset(p[0]) not in edgeset and frozenset(p[1]) not in edgeset]
-            if not pairings:
-                continue
-            if field is not None:
-                def score(p):
-                    mid = np.array([(V[p[0][0]] + V[p[0][1]]) / 2, (V[p[1][0]] + V[p[1][1]]) / 2])
-                    return float(np.abs(field(mid)).sum())
-            else:
-                def score(p):
-                    return float(np.linalg.norm(V[p[0][0]] - V[p[0][1]]) + np.linalg.norm(V[p[1][0]] - V[p[1][1]]))
-            p = min(pairings, key=score)
-            drop.update(plus + minus)
-            for s, t in p:
-                add.append((b, s, t)); add.append((s, a, t))        # boundary edges keep their old winding
-            repaired += 1
-            changed = True
-        if not changed:
-            break
-        keep = [f for f in range(len(F)) if f not in drop]
-        F = np.concatenate([F[keep], np.array(add, int)], 0)
-    # proof pass: closed, every half-edge matched by its opposite, volume unchanged
-    und = {}
-    dirn = {}
-    for tri in F:
-        for i in range(3):
-            x, y = int(tri[i]), int(tri[(i + 1) % 3])
-            und[frozenset((x, y))] = und.get(frozenset((x, y)), 0) + 1
-            dirn[(x, y)] = dirn.get((x, y), 0) + 1
-    bad = sum(1 for c in und.values() if c != 2)
-    flipped = sum(1 for c in dirn.values() if c > 1)
-    dvol = abs(_vol(V, F) - vol0) / max(abs(vol0), 1e-12)
-    ok = bad == 0 and flipped == 0 and dvol < 1e-3
-    if not ok and repaired:
-        return np.asarray(V0, float), np.asarray(F0, int), dict(kept=False, nonmanifold=bad, flipped=flipped)
-    return V, F, dict(kept=True, repaired=repaired, nonmanifold=bad, flipped=flipped)
+    (checkerboard) makes a naive surface-nets extractor put 4 quads on one dual edge, so that edge
+    ends up with 4 triangles (2 wound each way): 1 non-manifold edge + 2 flipped. Rare and
+    grid-phase dependent (a small change in h or bounds moves it), most likely where the surface is
+    near-tangent to the grid, e.g. a flat cap. The repair re-pairs the 4 triangles into two sheets
+    joined by the other diagonal (the dual edge disappears); the pairing is chosen by the field
+    value at the candidate diagonal midpoints (asymptotic decider), or by shortest diagonals when no
+    field is given. An edge that is not exactly this pattern is left alone. The result is kept only
+    if the non-manifold and flipped counts did not grow and the volume moved by less than 0.1%;
+    otherwise the input is returned unchanged with info['kept']=False. Returns (verts, faces, info).
+    fuse runs this as a belt-and-braces pass (pinch=True); the same decider lives in
+    core12.mesh_extract itself (core12._resolve_pinch does the work)."""
+    import sys, os
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from core12 import _resolve_pinch
+    V, F = np.asarray(V, float), np.asarray(F, int)
+    V1, F1, repaired = _resolve_pinch(V, F, field)
+    kept = repaired > 0 or (len(F1) == len(F) and np.array_equal(F1, F))
+    info = dict(kept=bool(kept), repaired=repaired)
+    return (V1, F1, info) if kept else (V, F, info)

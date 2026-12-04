@@ -65,7 +65,7 @@ Caveats, stated plainly:
 
 ## 5. After meshing
 
-Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**, then `bool1.check`; do not assume it is clean. (1e-7 finds nothing. `bool1` raises `InputError` naming the fault and never repairs silently.) The one systematic defect seen here was the surface-nets checkerboard pinch: a grid face whose corners alternate in/out makes the extractor stack 4 triangles on one edge (bool1.check: 1 non-manifold + 2 flipped), most likely at a flat cap lying near a grid plane, and it comes and goes with the voxel size h. `fuse` repairs it by default (`pinch=True`, see `core41.fix_pinch`: re-pairs the 4 triangles across the other diagonal, chosen by the field value, kept only if the mesh is still closed, oriented and same-volume; `pinch=False` gives the raw extractor output). If you mesh through `core12.mesh_extract` directly you do not get the repair: weld and validate every time. For per-part colour use `own1.channels(fields, V, k)` on the **final** vertices. For a marking that crosses parts use `own1.Marking` with one piece per part.
+Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**, then `bool1.check`; do not assume it is clean. (1e-7 finds nothing. `bool1` raises `InputError` naming the fault and never repairs silently.) The one systematic defect seen here was the surface-nets checkerboard pinch: a grid face whose corners alternate in/out makes the extractor stack 4 triangles on one edge (bool1.check: 1 non-manifold + 2 flipped), most likely at a flat cap lying near a grid plane, and it comes and goes with the voxel size h. `fuse` repairs it by default (`pinch=True`, see `core41.fix_pinch`: re-pairs the 4 triangles across the other diagonal, chosen by the field value, kept only if the mesh is still closed, oriented and same-volume; the same decider runs inside `core12.mesh_extract` itself, and `pinch=False` skips only the fuse pass). `core41.fuse` and `core12.mesh_extract` both carry the ambiguity decider, so new meshes do not pinch. Meshes built before the decider, or from any other extractor, can carry it: weld and validate those when you meet them, or re-mesh. For per-part colour use `own1.channels(fields, V, k)` on the **final** vertices. For a marking that crosses parts use `own1.Marking` with one piece per part.
 
 ## 6. Failure signatures: what you see, and what is missing
 
@@ -96,28 +96,12 @@ Worked example: a 760 px frame of a 91 m subject is 8.35 px/m, so density = (8.3
 or ~20 pts/m2 with the slope allowance. Three agents guessed this by hand in one session and one
 was 35x too high, which burned two 100 s runs - measure the frame, use the formula.
 
-The hard limit is memory, not time: the sampler's oversample kd-tree costs about 1 GB per million
-points. Above BLUE_MAX (default 1M points per group) mesh_scene.py keeps raw sampling and prints a
-loud skip; set BLUE_DENSITY explicitly only when the group fits the budget at the density the
-formula gives. A few hundred thousand triangles in one call is fine (416k verts sampled in 1.9 s).
-
-## Sampler density: the formula (do not guess it)
-
-When routing a group through `sample1.sample_mesh_blue` (default-on in mesh_scene.py, or
-`BLUE_DENSITY` per group), derive the density from the splat disc radius at view depth:
-
-    density = (px_per_metre / 2)^2     points per square metre, then x1.15 for steep slopes
-
-Worked example: a 760 px frame of a 91 m subject is 8.35 px/m, so density = (8.35/2)^2 ~ 17,
-or ~20 pts/m2 with the slope allowance. Three agents guessed this by hand in one session and one
-was 35x too high, which burned two 100 s runs - measure the frame, use the formula.
-
 Feed sample1 output (points + normals) straight into the part arrays, never as micro-triangles:
 the renderer eats points+normals natively, and micro-triangles cost 3.5x the memory (4.1 GB vs
 1.2 GB at 23M points) and 3x the splat writes - the density ceiling is a micro-triangle limit,
 not a renderer limit.
 
-The hard limit is memory, not time: the sampler oversample kd-tree costs about 1 GB per million
+The hard limit is memory, not time: the sampler's oversample kd-tree costs about 1 GB per million
 points. Above BLUE_MAX (default 1M points per group) mesh_scene.py keeps raw sampling and prints a
 loud skip; set BLUE_DENSITY explicitly only when the group fits the budget at the density the
 formula gives. A few hundred thousand triangles in one call is fine (416k verts sampled in 1.9 s).

@@ -111,3 +111,19 @@ less; worst aspect unchanged (leg 11.9, 1 tri over 10, pre-existing sliver); fac
 on the repaired welded leg runs closed and manifold, 0/0. own1.fuse_owned route passes pinch through
 (regression: own1_coords_test unchanged). Anyone meshing through core12.mesh_extract directly still sees the
 pinch; the central fix belongs there if wanted.
+
+### The decider moved into core12.mesh_extract (main's call, same day)
+Worth stating plainly, because it is a fact about the algorithm, not about our code: ANY isosurface mesher
+without an ambiguity decider stacks four quads on a checkerboard face (a grid face whose corners alternate
+inside/outside), producing one non-manifold edge and two flipped ones. That is naive surface nets, marching
+cubes without the asymptotic decider, all of them. Someone will meet this again in another project.
+Port: mesh_extract now detects a checkerboard face in the same boolean passes it already runs (gate cost
+unmeasurable: 0.21 s vs 0.22 s baseline on the leg at h=0.0041, a no-pinch mesh whose output is bit-identical
+before and after) and only then runs core12._resolve_pinch (vectorised edge maps; +0.05 s on a 44k-face mesh
+that actually has a pinch, 0.27 s vs 0.22 s). Pairing chosen by the field at the diagonal midpoints. Kept
+only if non-manifold + flipped counts did not grow and volume moved < 0.1%, else the raw output is returned.
+core41.fix_pinch now delegates to core12._resolve_pinch and stays on in fuse as belt-and-braces: 23 ms on a
+clean 44k-face mesh. Verified on the three recipe meshes plus head at h=0.0041 (6 pinches): all 0/0, face
+counts unchanged, volume delta 1e-6 or less, own1_coords_test unchanged. AUTHORING.md section 5 now treats
+the pinch as a property of older meshes, not a standing obligation; the duplicated sampler-density section
+was merged (kept the micro-triangles paragraph).
