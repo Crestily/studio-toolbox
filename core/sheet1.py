@@ -197,7 +197,8 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
     bar = min([m * mag for m in (1, 2, 5, 10)], key=lambda b: abs(b - target))
     bx, by = 8, H - 26
     d.line([(bx, by), (bx + scale * bar, by)], fill=(30, 30, 30), width=3)
-    d.text((bx + scale * bar + 6, by - 8), '%.3g m' % bar, fill=(40, 40, 40), font=fs)
+    mixed = any(v.get('own_scale') for v in views)
+    d.text((bx + scale * bar + 6, by - 8), bar_caption(bar, mixed), fill=(40, 40, 40), font=fs)
     h8 = mesh_hash(meshes)
     cm = commit or source_commit(root)
     pn = (verdict or {}).get('pass_no')
@@ -206,6 +207,11 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     sheet.save(path)
     return sheet, scale, h8
+
+
+def bar_caption(bar, mixed):
+    """The footer bar's label. On a mixed sheet it names its scope, or a reader applies it to every panel."""
+    return ('shared scale %.3g m (panels without [own scale])' % bar) if mixed else '%.3g m' % bar
 
 
 def _wrap(text, draw, font, width):
