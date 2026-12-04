@@ -1610,3 +1610,9 @@ crown held its openness; mean gap 0.21% of silhouette, gaps sit between clusters
 Base line on the fixed mask: ref 0.195 at 92% (trunk 0.144), ours 0.68 at 77% (trunk 0.20) - 3.5x, the drooping
 low limb, confirmed the engine agent's edit. Trunk itself 0.20 vs 0.14, mildly wide. No TWIGD change (dots are a
 renderer bug, reported separately).
+
+## pass 21 (agent: advanced buildings) - wall as a property of the wall
+
+adv1.windows takes wall=: the block is built as a shell of that thickness, the cut depth is set to the thickness, and the glass plane sits just inside, so the same call works on a 9x6x16 m block and a 24x20x38 m one. The previous version had an unstated precondition - the cut depth (2.6 m) had to be smaller than the block's thickness - and applying it to thinner blocks turned them into sieves (bright speckle storm). Geometry check: the thin block closed with zero open edges, the deep one with three.
+
+Process: ten shell blocks plus ten cutter passes plus a full-size render exceeded a 110 s render timeout twice with nothing written. Build the mesh once, cache it, render from the cache, and verify at about 400 px before full frame.
