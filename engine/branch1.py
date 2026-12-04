@@ -577,7 +577,13 @@ class Network:
             span = max(3.0 * max(ra, rca), 4.0 * rr)
             lo = mid - span
             hi = mid + span
-            h = max(min(ra, rca) / float(h_rel), 0.004)
+            # h is bounded below by the grid budget, not only by the radius: a collar box can be a metre
+            # across, and a 4 mm voxel over that is 135 million samples.
+            h = max(min(ra, rca) / float(h_rel), 0.004, span / 110.0)
+            if os.environ.get('BRANCH1_DEBUG'):
+                n_est = int(np.prod(np.floor((hi - lo) / h))) if h > 0 else -1
+                print('  collar %d: rp %.3f rc %.3f span %.2f h %.4f samples %d' % (b, rp, rc, span, h, n_est),
+                      flush=True)
             try:
                 V, F, _n = core12.mesh_extract(f, lo, hi, h=h)
             except Exception as e:

@@ -98,3 +98,19 @@ written and was reverted for time: it made the build 30x slower and was not meas
 - BLOCKER: net.collars() SIGKILLs (exit 137) on the 1 GB box with the wide-crown geometry - every node count,
   fillet on or off, min_radius 0.05 or 0.14. The sweep finishes (104,589 verts); collars() never returns.
   p16 renders are COLLAR_SKIP=1, so they carry no fillet unions at all.
+
+## pass 17-20 - collars back, and the band mapping settled
+- COLLARS FIXED, root cause found: the collar's voxel size had a floor of h = 0.004 m while its box is
+  span = 3 x max radius across, so one thick fork asked for 135,005,697 samples and the box OOM-killed it.
+  h is now also bounded by span/110 (<= ~1.3 M samples per collar). collars() returns in 5 s at full crown
+  size: 10 junctions, 167 k verts. The group-merge rewrite was not needed.
+- BAND MAPPING, settled from the reference's own numbers rather than from the label: band 1 is the BOTTOM.
+  score.py prints "band 1 = TOP", but the reference's widest band is 13 (1.36 of silhouette height) and the
+  oak is trunk-only in the top fifth, so 13 must be 60-65% UP from the ground. Band edges in metres for p20
+  (height 11.22 m, base -0.98 m): band k spans z = -0.98 + (k-1) x 0.561 to -0.98 + k x 0.561. Band 1 is the
+  roots, band 4 the trunk base, band 10 z 4.07-4.63, band 13 z 5.75-6.31.
+- FORM, front camera, same reference and mask every time: p16 36.3, p17 47.5, p18 49.4, p19 39.7, p20 49.9.
+  p19 overshot the crown downward (weeping, band 14 at 0.83 vs 0.24); p20 pulls it back and widens it.
+- What the band errors say now, band 1 = bottom: 1-4 too WIDE by 0.25/0.23/0.20/0.14 (roots and buttress),
+  7-13 too NARROW, worst 13 at 0.92 vs 1.36, width/height 1.18 vs 1.40. So the crown still needs to come down
+  and out around 5.5-6.5 m and the base needs to come in.
