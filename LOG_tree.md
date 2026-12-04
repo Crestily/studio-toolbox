@@ -915,3 +915,30 @@ PUSH WORKAROUND, since scripts/commit.sh reports a misleading 401 when the branc
   T=$(cat /home/sandbox/.vault/github-pat-studio-toolbox-push-72ac17/password)
   git -c "url.https://x-access-token:$T@github.com/.insteadOf=https://github.com/" pull --rebase origin main
   git -c "url.https://x-access-token:$T@github.com/.insteadOf=https://github.com/" push origin main
+
+## Branches are cantilevers: elevation along the branch, and the droop (p56)
+
+ELEVATION ALONG A BRANCH, degrees above horizontal, median by order at 5/20/40/60/80/95% of arc length,
+BEFORE the droop:
+  order 1  53.6  54.9  55.9  56.0  56.2  56.5      rising toward the tip
+  order 2  39.1  42.1  45.0  46.8  48.8  50.2      rising
+  order 3  67.9  65.7  60.2  58.1  56.1  55.7      falling
+  order 4  46.4  48.5  52.7  52.9  52.8  53.3      rising
+So the branches rise toward their tips: the up bias grows along the branch and nothing opposed it. A cantilever
+does the opposite.
+
+THE DROOP, a bias opposite the up bias that grows with arc length and with order, droop 0.30, droop_order 1.0:
+  order 1  38.7  38.9  34.1  28.9  28.3  29.1
+  order 2  25.5  23.9  19.4  19.7  15.0  18.4
+  order 3  53.9  44.9  35.5  35.2  33.5  30.0
+  order 4  44.3  43.8  46.3  43.6  41.9  42.0
+Monotone falling for orders 1 to 3; order 4 near flat. Tried 0.8/1.2 (order 1 went 9.4 to -7.2, too much) and
+0.45/1.2 (order 1 25.8 to 12.0, order 2 through zero). 0.30/1.0 kept.
+
+CROWN ENVELOPE after the droop, same five bands: depth/width 0.70 / 0.69 / 1.00 / 0.64 / 1.23; x extent 10.17 /
+11.10 / 10.18 / 10.10 / 5.80 m against 7.60 / 9.58 / 8.23 / 9.28 / 6.26 m before. The crown GREW 10 to 35% in
+width rather than collapsing, so the droop did not trade one fault for another; the last band shrank 7%.
+
+Per-branch tropism perturbation scaled by order (TIP_TROP_SD 0.25, SD_ORDER 0.8): realised angle spread by order
+27.2 / 24.5 / 15.3 / 40.9 deg against 29.3 / 24.0 / 16.0 / 40.6 before - no widening at orders 2 and 3, which
+says the spread is not set by the tropism rate either. Recorded, not claimed as a fix.

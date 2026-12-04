@@ -1017,7 +1017,7 @@ def _selftest():
 if __name__ == '__main__':
     _selftest()
 
-def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, golden=137.507764, apical=0.75,
+def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, trop_sd=0.0, trop_sd_order=0.0, droop=0.0, droop_order=0.0, golden=137.507764, apical=0.75,
               lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
@@ -1073,9 +1073,27 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
             # 0.12 gave long horizontal limbs and a crown whose tips sat in the 45-67 deg band only).
             _prog = min(1.0, travelled / max(1e-9, bias_span))
             _ub = up_bias + (up_bias_tip - up_bias) * _prog
-            _tgt = _ub * np.array([0.0, 0.0, 1.0]) + out_bias * out
+            # A BRANCH IS A CANTILEVER, NOT A STRUT. Measured before this: elevation along the branch RISES
+            # toward the tip - order 1 53.6 to 56.5 deg, order 2 39.1 to 50.2 - because the up bias grows with
+            # arc length and nothing opposes it. A real limb rises where it leaves the parent and bends outward
+            # and downward toward its tip. The droop grows with arc length and with order: a first-order limb is
+            # stiff, a fourth-order twig hangs.
+            _dr = float(droop) * min(1.0, travelled / max(1e-9, bias_span)) * (1.0 + float(droop_order) * order)
+            _tgt = _ub * np.array([0.0, 0.0, 1.0]) + out_bias * out - _dr * np.array([0.0, 0.0, 1.0])
+            # THE SPREAD COMES FROM TROPISM, NOT FROM THE DECLARED ANGLE. Measured: perturbing the declared fork
+            # angle widened the realised spread at order 1 only, because the realised angle is set by tropism and
+            # competition. So the perturbation goes where the control actually is: a per-branch factor on the
+            # bias rate, drawn deterministically from the node index, with its spread scaled by order - a
+            # first-order limb obeys the global tropism, a fourth-order twig is noise.
+            _jj = 0.0
+            if trop_sd > 0:
+                _h = np.sin((i + 1) * 12.9898) * 43758.5453
+                _jj = (abs(_h) % 1.0) * 2.0 - 1.0
+                _rate = bias_rate * (1.0 + trop_sd * (1.0 + trop_sd_order * order) * _jj)
+            else:
+                _rate = bias_rate
             if float(np.linalg.norm(_tgt)) > 1e-9:
-                d = _unit(d + bias_rate * (_unit(_tgt) - d))
+                d = _unit(d + _rate * (_unit(_tgt) - d))
             # the LENGTH INCREMENT is the third thing a tip carries: a vigorous tip reaches further, a weak one
             # makes short twigs, which is what puts long shoots outside and short twigs inside a crown
             # VIGOUR CHANGES REACH, NOT LENGTH SPENT. Scaling the segment length by vigour puts the long
