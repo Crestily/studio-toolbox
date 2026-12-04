@@ -16,12 +16,14 @@ for o in sc.objs:
     else:
         t = time.time(); v, f, n = mesh_extract(o.sdf, sc.bmin, sc.bmax, h=H.get(o.name, DEF)); np.savez(cp, v=v, f=f)
         print(o.name, len(v), 'extract %.1f s' % (time.time() - t), flush=True)
+    if os.environ.get('DRAPE') and o.name in ('jacket', 'pants'):
+        d = np.load('/tmp/dr_%s.npz' % o.name); v, f = d['v'], d['f']
     meshes[o.name] = (v, f)
 RECIPE = getattr(m, 'DISPLACE', {})
 V = []; Nn = []; t = time.time()
 for name, (v, f) in meshes.items():
     n = mesh_normals(v, f)
-    for r in RECIPE.get(name, []):
+    for r in ([] if os.environ.get('DRAPE') and name in ('jacket', 'pants') else RECIPE.get(name, [])):
         k = r.get('kind', 'wrinkle')
         if k == 'bumps': v = mesh_bumps(v, n, r['fn'](v))
         elif k == 'folds': v = mesh_folds(v, n, r['region'], r['n'], r['length'], r['width'], r['amp'], r['bias'], r['spread'], seed=r.get('seed', 0))

@@ -368,3 +368,85 @@ def mesh_folds(verts, normals, region, n, length=(0.06, 0.14), width=(0.006, 0.0
         prof = np.exp(-(pp / W_) ** 2) - 0.45 * np.exp(-((np.abs(pp) - 2.2 * W_) / (0.9 * W_)) ** 2)
         out[near] += np.where(ok, A_ * env * prof, 0.0)
     return verts + normals * out[:, None]
+
+
+# ---- cloth drape solve (numpy only; any sheet, any pins, any body field) ----
+def field_grid(field, bmin, bmax, h):
+    """Sample a field on a regular grid once. Returns (grid, origin, h). Use with grid_sample for fast distance and gradient."""
+    ax = [np.arange(bmin[i], bmax[i] + h, h) for i in range(3)]
+    G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
+    d = _eval_chunks(field, G)
+    return d.reshape(len(ax[0]), len(ax[1]), len(ax[2])), np.asarray(bmin, float), h
+
+
+def grid_sample(grid, P):
+    """Trilinear value and central-difference gradient of a sampled field at points P."""
+    from scipy.ndimage import map_coordinates
+    g, o, h = grid
+    q = ((P - o) / h).T
+    val = map_coordinates(g, q, order=1, mode='nearest')
+    grad = np.zeros_like(P)
+    for i in range(3):
+        e = np.zeros((3, 1)); e[i] = 1.0
+        grad[:, i] = (map_coordinates(g, q + e, order=1, mode='nearest') - map_coordinates(g, q - e, order=1, mode='nearest')) / (2 * h)
+    return val, grad
+
+
+def mesh_subdivide(verts, faces):
+    """One midpoint subdivision: every triangle into four. Shares edge midpoints."""
+    f = np.asarray(faces)
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1)
+    u, inv = np.unique(e, axis=0, return_inverse=True)
+    inv = inv.ravel(); m = len(f)
+    mid = verts[u[:, 0]] * 0.5 + verts[u[:, 1]] * 0.5
+    nv = np.concatenate([verts, mid]); base = len(verts)
+    a, b, c = f[:, 0], f[:, 1], f[:, 2]
+    ab, bc, ca = base + inv[:m], base + inv[m:2 * m], base + inv[2 * m:]
+    nf = np.concatenate([np.stack([a, ab, ca], 1), np.stack([ab, b, bc], 1), np.stack([ca, bc, c], 1), np.stack([ab, bc, ca], 1)])
+    return nv, nf
+
+
+def drape(verts, faces, pinned, body_grid, thickness=0.012, frames=160, gravity=-9.8, dt=0.012, iters=6,
+          damping=0.985, bend=0.04, friction=0.3, pull=None):
+    """Position-based cloth. `pinned` is a bool mask of fixed vertices. Edge lengths are kept, the body (a sampled field) pushes the
+    cloth out to `thickness`, a little Laplacian term resists crumpling (bend), and tangential motion on contact is damped (friction).
+    pull: optional (mask, targets, strength) drags some vertices toward target points (a cinched hem, a tied cuff)."""
+    X = verts.astype(float).copy(); Xp = X.copy(); fx = X.copy()
+    f = np.asarray(faces)
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0)
+    i0, i1 = e[:, 0], e[:, 1]
+    rest = np.linalg.norm(X[i0] - X[i1], axis=1)
+    n = len(X); deg = np.bincount(np.r_[i0, i1], minlength=n).astype(float)
+    free = ~pinned
+    nb0 = np.stack([np.bincount(i0, X[i1, k], minlength=n) + np.bincount(i1, X[i0, k], minlength=n) for k in range(3)], 1) / np.maximum(deg, 1)[:, None]
+    lap0 = nb0 - X                      # the rest curvature: bending resists change from it, not curvature itself (no shrinking)
+    for fr in range(frames):
+        V = (X - Xp) * damping
+        Xp = X.copy()
+        V[:, 2] += gravity * dt
+        X = X + V * dt
+        X[pinned] = fx[pinned]
+        for it in range(iters):
+            d = X[i1] - X[i0]; L_ = np.linalg.norm(d, axis=1) + 1e-12
+            corr = ((L_ - rest) / L_)[:, None] * d * 0.5
+            dx = np.stack([np.bincount(i0, corr[:, k], minlength=n) - np.bincount(i1, corr[:, k], minlength=n) for k in range(3)], 1)
+            X += dx / np.maximum(deg, 1)[:, None] * 1.6 * free[:, None]
+            val, grad = grid_sample(body_grid, X)
+            pen = thickness - val
+            m = (pen > 0) & free
+            gn = np.linalg.norm(grad, axis=1)[:, None] + 1e-12
+            X[m] += (grad[m] / gn[m]) * pen[m][:, None]
+        if bend > 0:
+            nb = np.stack([np.bincount(i0, X[i1, k], minlength=n) + np.bincount(i1, X[i0, k], minlength=n) for k in range(3)], 1) / np.maximum(deg, 1)[:, None]
+            X += bend * ((nb - X) - lap0) * free[:, None]
+        if pull is not None:
+            pm, tg, st = pull
+            X[pm] += (tg - X[pm]) * (st[pm][:, None] if np.ndim(st) else st)
+        # friction: on contact, remove part of the tangential step
+        val, grad = grid_sample(body_grid, X)
+        c = (val < thickness + 0.002) & free
+        if c.any():
+            step = X[c] - Xp[c]; g = grad[c] / (np.linalg.norm(grad[c], axis=1)[:, None] + 1e-12)
+            tang = step - g * np.sum(step * g, 1)[:, None]
+            X[c] -= tang * friction
+    return X

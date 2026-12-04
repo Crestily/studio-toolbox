@@ -303,3 +303,6 @@ mesh_displace, mesh_curvature, mesh_wrinkle added. Curvature-gated wrinkles at 6
 
 ## 03:57 irregular folds, back, hands/band/plate as data
 mesh_folds (random root, direction, length, width, height, paired folds), mesh_bumps (one-sided 3D bumps). Jacket back: spine groove, shoulder blades, drape sag as a bumps recipe. Hands (loft_sections + jointed_chain + place), band (shell_slab), plate (shell_window + cavity) are now nodes in rigs/naruto_scene.json (70 nodes). Band and plate now sit on the figure's own skull (before they used the older rig skull; 23 to 43 mm different in places).
+
+## 04:05 drape solve (core12: field_grid, grid_sample, mesh_subdivide, drape)
+PBD cloth, numpy only, body = sampled field, pins and a shape-memory pull. Jacket and pants tested (scripts/drape_scene.py, 33 s each at 100 frames x 24 iterations). Result: no gain. Jacket hem falls 190 mm into an apron over the hips; smooth, no gathers; pants lose knee and ankle gathers. Causes: stretch under gravity on a closed tube (no excess cloth, so no folds form), no seam or hem constraint, shape memory fights the solve. Placed folds (mesh_folds) stay the better look for now.
