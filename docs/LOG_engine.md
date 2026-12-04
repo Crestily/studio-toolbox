@@ -61,3 +61,9 @@ Cutter elements are hidden from the default draw (hide_cutters). Building with b
 ## Capability 9 (13:12 PST): buttress roots
 tree_v3 roots: 5 sockets high on the base (t 0.55..0.95), initial direction z -0.5, step 1 steeply down-out then step 2 flattens with a negative `sink` (lift) of -0.1, heavy-tailed size exp(-0.5k).
 Plane report: below-plane 85/79/64/0/0 %, max height above 0.50 to 0.78 m. Reads as a buttressed trunk with one flat arm at left; right side is a cone, not separate arms from this camera.
+
+## Capability 10 (13:14 PST): leaf variants back to v1 footprint, trunk thicker, roots with a floor
+- Turtle steps accept `floor` (z): a chain that reaches it slides along it and levels out. Negative `sink` now only levels toward horizontal and never rises (the earlier lift ran away on two roots).
+- Roots: dir z -0.55, floor -0.1, 5 chains. Plane report: below ground 83/77/64/0/0 %, max height above 0.50 to 0.78. Two chains are still fully above ground (their descent is too short to reach the floor), so the target 30-70 % for all five is NOT met. Chains are 3.0 to 5.8 m long, flat on the ground.
+- Leaf protos b and c now have the same footprint as leaf a (v1 leaf), variation is rim shape and curl only. Clumps 9 leaves each. Counts 622/377/244 = 1243 clumps (v1 1547, v3 first cut 1097). Not scored by me.
+- Trunk radius profile 0.36 + 0.10(1-t)^2.5 + 0.22 exp(-5t), base seg r1 0.68: thicker mid trunk and a fuller waist than the first profile (0.30 + ...exp(-12t)). Not scored by me.

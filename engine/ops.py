@@ -259,9 +259,13 @@ def _turtle(c, st):
             axis = np.cos(bdir) * u + np.sin(bdir) * v
             ang_tot = np.radians(s_.get('bend', 0.0)); sink = s_.get('sink', 0.0)      # sink: downward pull per piece (roots)
             for k in range(pieces):
-                if sink: dd = unit(dd + np.array([0.0, 0.0, -sink]))
+                if sink > 0: dd = unit(dd + np.array([0.0, 0.0, -sink]))
+                elif sink < 0: dd = unit(np.array([dd[0], dd[1], min(0.0, dd[2] - sink)]) + 1e-9)     # negative sink = level out toward horizontal, never past it
                 dd = unit(rotate(dd, np.cross(axis, dd) if False else np.cross(dd, axis), np.array(ang_tot / pieces)) + s_.get('wobble', 0.0) * rs.randn(3))
-                p = p + dd * s_['length'] * sc_ / pieces; pts.append(p.copy())
+                p = p + dd * s_['length'] * sc_ / pieces
+                if 'floor' in s_ and p[2] < s_['floor']:          # a step with a floor slides along it: the chain never goes lower and levels out
+                    p = p.copy(); p[2] = s_['floor']; dd = unit(np.array([dd[0], dd[1], max(dd[2], 0.0)]))
+                pts.append(p.copy())
             rr += list(np.linspace(rr[-1], (r_start * s_['radius_frac']) if 'radius_frac' in s_ else s_.get('radius', rr[-1]), pieces + 1)[1:])
         props = dict(axis_order=float(ao[t] + (1 if host[t] >= 0 and st.get('bump', True) else 0)), order=0.0)
         if 'from_points' in st:
