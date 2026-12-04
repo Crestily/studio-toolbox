@@ -15,6 +15,7 @@ no image model, no training and no reference tracing: reference images are only 
   round 3), `gls.py` (Mercedes GLS 2025), `naruto.py` (character, mesh path), `splat_scene.py`.
 - `refs/` - the ground-truth renders. These are the spec: a rebuild is only "restored" when a render
   at the same angle matches one of these.
+- `docs/AUTHORING.md` - READ FIRST before building a part: how to author detail below a swept profile (recipes, shape=, carve, roll, failure signatures).
 - `docs/` - `LOG.md` (what was built when, and the honest verdict each round), `REGIONS.md`
   (best-so-far per region, regression guard), `RESTORE_STATUS.md`, `PLAN.md`.
 - `scripts/` - `bootstrap.sh` (restore after a wipe), `commit.sh` (milestone snapshot and push),
