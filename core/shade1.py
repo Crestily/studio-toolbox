@@ -257,9 +257,11 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
            exposure=0.9, gamma=1.0, ao=0.65, ao_radius=None, ao_samples=12,
            shadow=True, shadow_soft=3.0, shadow_res=1024,
            smooth=1.2, bg=None, glass_layers=2, bloom=0.35,
-           return_linear=False, tile_rows=256, skyline=0.0):
+           return_linear=False, tile_rows=256, skyline=0.0, wrap=0.55):
     """verts/normals/colors: (n,3) sampled surface. rough/metal/opacity scalars or (n,), emissive
     scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1].
+    wrap: diffuse wrap amount (0 = Lambert, 0.5-0.6 = foliage/fabric); a wrapped term keeps
+    grazing two-sided surfaces from going black where the ambient is occluded.
     tile_rows: shading band height in output pixels. Full-frame buffers are a few depth/id/normal
     planes; the big per-pixel shading temps live only inside one band, so peak memory stays
     bounded no matter the resolution or ss. return_linear=True returns (linear image, foreground
@@ -347,7 +349,9 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
                 vis = _shadow_vis(Px, ndl, sm[1], sm[0], shadow_soft, sph)
             else:
                 vis = np.ones(ndl.shape, f32)
-            lam = np.clip(ndl, 0, 1) * vis
+            # wrapped diffuse: grazing faces still catch a fraction of the key, so two-sided
+            # foliage and fabric keep form on the shadow side instead of going black
+            lam = np.clip((ndl + wrap) / (1.0 + wrap), 0, 1) * vis
             # Blinn-Phong lobe with the real normalization ((power+2)/8pi) and a Schlick fresnel,
             # so highlights keep a falloff and a shape instead of clipping into a white disc
             F0 = 0.04 * (1 - mtlx[..., None]) + albx * mtlx[..., None]
@@ -436,14 +440,25 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
 
 def render_parts(parts, cam, W, H, **kw):
     """parts: list of dicts with verts, normals, colors (n,3 or (3,)), and optional rough, metal,
-    emissive, opacity, spacing (scalars or per-vertex). Concatenates and renders in one call."""
+    emissive, opacity, spacing (scalars or per-vertex). Per-instance attributes: a part may carry
+    icolors (k,3) and/or iemissive (k,3) with iid (n,) mapping each vertex to its instance; the
+    per-instance value then replaces colors/emissive. That is how a scene lights individual
+    windows or tints individual leaves without splitting parts. Concatenates and renders in one call."""
     V, Nv, C, R, M, E, O, S = [], [], [], [], [], [], [], []
     for p in parts:
         v = np.asarray(p['verts'], float); nn = len(v)
         V.append(v); Nv.append(np.asarray(p['normals'], float))
-        C.append(_per(p.get('colors', (0.7, 0.7, 0.7)), nn, 3))
+        iid = p.get('iid')
+        if iid is not None and p.get('icolors') is not None:
+            C.append(np.asarray(p['icolors'], float)[np.asarray(iid)])
+        else:
+            C.append(_per(p.get('colors', (0.7, 0.7, 0.7)), nn, 3))
         R.append(_per(p.get('rough', 0.55), nn)); M.append(_per(p.get('metal', 0.0), nn))
-        E.append(_per(p.get('emissive', 0.0), nn, 3)); O.append(_per(p.get('opacity', 1.0), nn))
+        if iid is not None and p.get('iemissive') is not None:
+            E.append(np.asarray(p['iemissive'], float)[np.asarray(iid)])
+        else:
+            E.append(_per(p.get('emissive', 0.0), nn, 3))
+        O.append(_per(p.get('opacity', 1.0), nn))
         S.append(_per(p.get('spacing', kw.get('spacing', 0.005)), nn))
     kw.pop('spacing', None)
     return render(np.concatenate(V), np.concatenate(Nv), np.concatenate(C), cam, W, H,
