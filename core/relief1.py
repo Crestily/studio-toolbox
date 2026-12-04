@@ -71,7 +71,9 @@ def field(P, feature, spacing, axis=None, stretch=1.0, ridged=0.0, seed=0, warp=
         if warp:   # wander: the lattice is bent by a lower-frequency copy of itself so ridges drift along the axis
             q = q + warp * (np.stack([vnoise(q * 0.31 + 11.0), vnoise(q * 0.31 + 23.0), vnoise(q * 0.31 + 37.0)], 1) - 0.5) * 2
         v = (vnoise(q) - 0.5) * 2
-        if ridged: v = (1 - ridged) * v + ridged * (1 - 2 * np.abs(v)) * 1.0
+        if ridged:   # crease rounded over min_period*spacing: a sharp |v| crease has content finer than the point lattice and aliases into a regular ladder
+            eps = min(1.0, min_period * spacing / w); sa = np.sqrt(v * v + eps * eps) - eps
+            v = (1 - ridged) * v + ridged * (1 - 2 * sa)
         tot += wt * v; norm += wt
     out = tot / max(norm, 1e-9); out = out - np.mean(out)
     return out, info
@@ -85,3 +87,12 @@ def relief(P, N, feature, amplitude, spacing, axis=None, stretch=1.0, ridged=0.0
     info.update(amplitude=float(amplitude), feature=float(feature), spacing=float(spacing), rms=float(np.sqrt(np.mean(d ** 2))),
                 max_abs=float(np.abs(d).max()), mean=float(d.mean()))
     return P + N * d[:, None], d, info
+
+
+def weld(V, F, tol=1e-6):
+    """Merge vertices at the same position (within tol) and remap faces. Run BEFORE normals/relief: unwelded duplicates get different
+    normals, so displacing along them tears the surface into a lattice of cracks (found on a bisected trunk: 49% duplicates)."""
+    q = np.round(np.asarray(V, float) / tol).astype(np.int64)
+    _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
+    inv = inv.reshape(-1)
+    return np.asarray(V)[first], inv[F]

@@ -21,6 +21,7 @@ def bisect(V, F, emax):
         F = np.vstack([F[~big], np.stack([i0, mi, i2], 1), np.stack([mi, i1, i2], 1)])
     return V, F
 V1, F1 = bisect(V0, F0, SP)
+if os.environ.get('WELD', '1') == '1': V1, F1 = R.weld(V1, F1)
 def normals(V, F):
     fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V)
     for k in range(3): np.add.at(N, F[:, k], fn)

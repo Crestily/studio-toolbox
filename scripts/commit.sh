@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Commit everything in this clone and push it. Works from a fresh anonymous clone.
-# Usage: bash scripts/commit.sh "what changed" [branch]        (branch defaults to main; BRANCH=name also works)
+# Usage: bash scripts/commit.sh "what changed" [branch] [token-file]        (branch defaults to main; BRANCH=name also works)
 # Needs ONE thing a fresh agent may not have: the push token. Looked up in this order, first hit wins:
 #   1. file named by $STUDIO_GH_TOKEN      2. /tmp/github_pat      3. `tools vault write-file` (only if `tools` runs in this box)
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
 # Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"
+MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
 NAME="${GIT_AUTHOR_NAME:-$(git -C "$ROOT" config user.name || true)}"; NAME="${NAME:-studio agent}"
 MAIL="${GIT_AUTHOR_EMAIL:-$(git -C "$ROOT" config user.email || true)}"; MAIL="${MAIL:-studio-agent@users.noreply.github.com}"
 TOKEN_NAME="GitHub PAT studio-toolbox push"
