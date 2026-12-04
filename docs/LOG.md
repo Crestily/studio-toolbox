@@ -707,3 +707,8 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   extraction. The crease alone with the paint off: the mouth almost disappears, so the paint carries it.
   Kept the paint. The white slivers at both corners are the groove breaking through the wall at the ends
   of the mouth, not the corner cut (setting that to zero did not remove them); the groove needs a floor.
+- New approach, approved by the user: one clay mass for the whole face, built in big-to-small passes
+  (big: skull, face block, jaw, cheek volumes, nose flowing from the brow; mid: sockets, cheekbone
+  planes, mouth barrel, chin, wings; small: lips, lids, creases, nostrils). One sheet per pass:
+  our front, three-quarter and profile over the real head with its measured landmarks marked.
+  scripts/pass_sheet.py builds that sheet. _pass1.png is the baseline before pass 1.
