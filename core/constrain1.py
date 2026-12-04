@@ -191,3 +191,74 @@ def solve(P, constraints, rounds=8, seed=0):
             if res is not None: P = res.points; rep += res.report
         if all(x['ok'] for x in rep): break
     return Result(all(x['ok'] for x in rep), rep, points=P, rounds=r + 1)
+
+
+# ---------------------------------------------------------------- along-surface
+def _tri(F):
+    F = np.asarray(F)
+    return F if F.shape[1] == 3 else np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]], 0)
+
+
+def on_surface(V, F, n, min_dist=0.0, seed=0, direction=None, normal_side=None, density=None, fixed_points=None, patience=40, orient=True):
+    """Points ON a mesh surface, spread by area, no two closer than min_dist in 3D (so a surface that curves back on itself, like a
+    branch or a folded sheet, never gets two points touching across the gap). Poisson-disk dart throwing with a spatial hash.
+      V (m,3), F (k,3|4): the surface. n: number requested. min_dist: number, or fn(points)->(N,) for spacing that varies.
+      direction: tangent field for local x: a vector, or fn(points, normals)->(N,3) (projected onto the surface tangent plane;
+        where it is parallel to the normal a stable fallback axis is used). None: a stable arbitrary tangent.
+      normal_side: None keeps face normals as the mesh winds; a vector flips normals that point away from it (outward sense);
+        ('away', c) flips normals that point toward the point c (outward from a centre), ('toward', c) the reverse.
+      density: fn(points)->[0,1] acceptance probability (clusters units; 1 everywhere by default).
+      fixed_points: existing points the new ones must also keep min_dist from (not returned).
+      patience: candidate budget per requested point; the surface is called saturated when it is spent.
+    Returns Result with points (p,3), normals (p,3), mats (p,4,4: x tangent, z normal), face (p,), and
+      report: requested, placed, coverage = placed / requested, saturated, area, capacity_estimate (hex packing upper bound at min_dist,
+      and the count actually reached), plus a plain message. ok is False whenever placed < requested."""
+    V = np.asarray(V, float); T = _tri(F); a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+    cr = np.cross(b - a, c - a); ar = np.linalg.norm(cr, axis=1) / 2; area = float(ar.sum()); nrm = _n(cr); rng = np.random.default_rng(seed)
+    if area <= 0 or n <= 0: return Result(n <= 0, [dict(name='on_surface', ok=n <= 0, worst=float(n), failed=[], message='empty surface or n=0', requested=n, placed=0, coverage=0.0, saturated=True)], points=np.zeros((0, 3)), normals=np.zeros((0, 3)), mats=np.zeros((0, 4, 4)), face=np.zeros(0, int))
+    w = ar / area; var = callable(min_dist); r0 = float(np.max(min_dist(V))) if var else float(min_dist)
+    cell = max(r0, 1e-9) if r0 > 0 else max(np.sqrt(area / max(n, 1)), 1e-9); H = {}
+    key = lambda p: tuple(np.floor(p / cell).astype(int)); ptsL = []; fL = []
+    def near(p, r):
+        k = key(p); m = int(np.ceil(r / cell))
+        for dx in range(-m, m + 1):
+            for dy in range(-m, m + 1):
+                for dz in range(-m, m + 1):
+                    for q in H.get((k[0] + dx, k[1] + dy, k[2] + dz), ()):
+                        rr = r if not var else max(r, q[1])
+                        if np.linalg.norm(q[0] - p) < rr: return True
+        return False
+    if fixed_points is not None:
+        for q in np.asarray(fixed_points, float): H.setdefault(key(q), []).append((q, r0 if not var else float(min_dist(q[None])[0])))
+    budget = int(patience * n) + 200; tried = 0
+    while len(ptsL) < n and tried < budget:
+        m = min(4096, budget - tried); tf = rng.choice(len(T), m, p=w); r1, r2 = np.sqrt(rng.random(m)), rng.random(m)
+        P = (1 - r1)[:, None] * a[tf] + (r1 * (1 - r2))[:, None] * b[tf] + (r1 * r2)[:, None] * c[tf]
+        acc = rng.random(m) < (1.0 if density is None else np.clip(density(P), 0, 1)); rr = min_dist(P) if var else None
+        for q, f, ok, i in zip(P, tf, acc, range(m)):
+            tried += 1
+            if not ok: continue
+            r = float(rr[i]) if var else r0
+            if r > 0 and near(q, r): continue
+            H.setdefault(key(q), []).append((q, r)); ptsL.append(q); fL.append(f)
+            if len(ptsL) >= n: break
+    P = np.array(ptsL).reshape(-1, 3); fi = np.array(fL, int); N = nrm[fi] if len(fi) else np.zeros((0, 3))
+    if normal_side is not None and len(P):
+        if isinstance(normal_side, tuple):
+            cen = np.asarray(normal_side[1], float); s = np.sign(((P - cen) * N).sum(1)); s[s == 0] = 1; N = N * (s if normal_side[0] == 'away' else -s)[:, None]
+        else:
+            s = np.sign(N @ np.asarray(normal_side, float)); s[s == 0] = 1; N = N * s[:, None]
+    p = len(P); M = np.tile(np.eye(4), (p, 1, 1))
+    if p:
+        if direction is None: D = np.tile((1.0, 0, 0), (p, 1))
+        elif callable(direction): D = np.asarray(direction(P, N), float)
+        else: D = np.broadcast_to(np.asarray(direction, float), (p, 3)).copy()
+        X = D - (D * N).sum(1)[:, None] * N; bad = np.linalg.norm(X, axis=1) < 1e-6
+        if bad.any():
+            alt = np.where(np.abs(N[bad, 2:3]) < 0.9, np.array([[0, 0, 1.0]]), np.array([[1.0, 0, 0]])); X[bad] = alt - (alt * N[bad]).sum(1)[:, None] * N[bad]
+        X = _n(X); Y = np.cross(N, X); M[:, :3, 0], M[:, :3, 1], M[:, :3, 2], M[:, :3, 3] = X, Y, N, P
+    cap = area / (0.866 * r0 * r0) if r0 > 0 else float('inf'); sat = p < n; cov = p / n
+    if not sat: msg = 'placed all %d (surface area %.4g, min_dist %.4g, hex-packing bound %.0f)' % (n, area, r0, cap)
+    else: msg = 'placed %d of %d requested (%.0f%% coverage): surface saturated at min_dist %.4g after %d candidates; area %.4g, hex-packing upper bound %.0f. Random placement jams near 55-65%% of the packing bound. Not piled up: reduce min_dist, ask for fewer, or add surface' % (p, n, 100 * cov, r0, tried, area, cap)
+    rep = dict(name='on_surface', ok=not sat, worst=float(n - p), failed=[], message=msg, requested=n, placed=p, coverage=cov, saturated=sat, area=area, capacity_upper_bound=cap, candidates=tried)
+    return Result(not sat, [rep], points=P, normals=N, mats=M, face=fi)

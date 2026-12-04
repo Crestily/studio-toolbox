@@ -1357,3 +1357,13 @@ Pure functions, numpy only, no imports from other cores. Each returns Result(ok,
 - `align(M, target, axis, tol_deg, strength)`: target = vector | array | fn(points) | ('point'|'away', p); reports zero/missed directions.
 - `solve(P, [dict(kind=min_distance|inside|pin, ...)], rounds)`: alternates constraints; last-pass report.
 Gaps: min_distance is relaxation, can stop slightly short on dense packings (reported as FAIL with the shortfall); no along-surface constraint; solve order matters (later wins).
+
+## CONSTRAINT OPERATION API (for the construction engine): core/constrain1.py, numpy only
+All return `Result`: `.ok`, `.report` (list of dict: name, ok, worst, failed, message), `.points`, `.mats` (N,4,4), plus extras. `.failed()` = failed entries, `.message()` = one line. Meshes are (V (m,3), F (k,3|4)); placements are (N,4,4) with local x tangent/along, z normal/up.
+- `min_distance(P, r, fixed=None, iters=60, relax=0.5, plane=None, seed=0)` -> points moved so no pair is closer than r. report: pairs still too close.
+- `inside(P, sdf, margin=0.0, fixed=None, iters=30)` -> points inside region sdf<0 with margin. Regions: `sdf_sphere(c,r)`, `sdf_box(lo,hi)`, `sdf_polygon(poly_xy, zlo=None, zhi=None)`, `sdf_union(*fs)`, `sdf_diff(a,b)`.
+- `even_along_path(path (k,3), n, closed=False, weights=None, min_gap=0.0, start=0, end=1)` -> points, tangents, arclength, length. weights = fn(t)->relative gap.
+- `align(M (N,4,4), target, axis=0, tol_deg=1.0, strength=1.0)` target: vector | (N,3) | fn(points)->(N,3) | ('point',p) | ('away',p) -> mats.
+- `solve(P, [dict(kind='min_distance', r=, plane=) | dict(kind='inside', sdf=, margin=) | dict(kind='pin', idx=[..], pos=(..))], rounds=8)` -> points; report of last pass.
+- `on_surface(V, F, n, min_dist=0.0, seed=0, direction=None, normal_side=None, density=None, fixed_points=None, patience=40)` -> points, normals, mats, face. min_dist: number or fn(points)->(N,). Distance is 3D, so folded/curved-back surfaces keep spacing across gaps. direction: vector or fn(points, normals) (projected to tangent). normal_side: vector | ('away'|'toward', centre). density: fn(points)->[0,1]. report has requested, placed, coverage, saturated, area, capacity_upper_bound; ok False when placed < requested (never piles up). Random placement jams near 55-65% of the hex-packing bound.
+Placement companions in layout1.py: `Instances`, `grid`, `radial`, `along_curve`, `on_points`, `scatter_surface` (no spacing guarantee), `mirror*`, `Graph`.
