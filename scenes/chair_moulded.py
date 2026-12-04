@@ -25,6 +25,7 @@ if os.environ.get('WALLVAR') == '1':     # pass 3's variable wall: 12 mm min, 18
 A = lambda *v: np.array(v, float)
 WALL = P['wall']
 GATE = os.environ.get('GATE', '1') == '1'
+FADE = float(os.environ.get('FADE', '0'))    # gap-4 workaround: metres of gate field to fade the cove in over; 0 = hard gate (the honest build)
 def wall_at(Q):
     return WALL(Q) if callable(WALL) else WALL
 
@@ -51,10 +52,18 @@ def back():
     f = lambda Q: box(K.rotate(Q - piv, 'x', -P['rake']))
     return lambda Q: K14.round_cut(f, (0, 0, 1), P['back_top'], 0.012)(Q)
 
-def gated_fillet(a, b, r, gate):
+def gated_fillet(a, b, r, gate, fade=None):
     """skin1.fillet_union, but the cove is only allowed where gate < 0 (a third field). Without the gate the cove flares OUTSIDE both parts
-    at the end of the crease curve, by up to about 0.3 r (measured on this chair: 22 mm each side at r = 75 mm)."""
-    return np.where(gate < 0, skin1.fillet_union(a, b, r), np.minimum(a, b))
+    at the end of the crease curve, by up to about 0.3 r (measured on this chair: 22 mm each side at r = 75 mm).
+    FADE (metres) is the WORKAROUND for gap 4: instead of cutting the cove flat at the gate plane, which leaves a visible step and a
+    knife edge, the cove is faded in over `fade` metres of the gate field with a smoothstep. A scene expression on an existing blend,
+    NOT a toolbox primitive; the gap stays open."""
+    fu, hard = skin1.fillet_union(a, b, r), np.minimum(a, b)
+    if not fade:
+        return np.where(gate < 0, fu, hard)
+    t = np.clip(-gate / fade, 0.0, 1.0)
+    t = t * t * (3.0 - 2.0 * t)
+    return hard + t * (fu - hard)
 
 def body():
     s, b = seat(), back()
@@ -65,8 +74,8 @@ def body():
     g_leg = lambda Q: np.maximum(np.maximum(np.abs(Q[:, 0]) - hx, np.abs(Q[:, 1]) - hy), Q[:, 2] - zm)   # cove only below the mid-plane: no web above the seat top where a leg ends inside it
     def f(Q):
         d = s(Q)
-        d = gated_fillet(d, b(Q), P['back_fillet'], g_back(Q)) if GATE else skin1.fillet_union(d, b(Q), P['back_fillet'])
-        for l in legs: d = gated_fillet(d, l(Q), P['leg_fillet'], g_leg(Q)) if GATE else skin1.fillet_union(d, l(Q), P['leg_fillet'])
+        d = gated_fillet(d, b(Q), P['back_fillet'], g_back(Q), FADE) if GATE else skin1.fillet_union(d, b(Q), P['back_fillet'])
+        for l in legs: d = gated_fillet(d, l(Q), P['leg_fillet'], g_leg(Q), FADE) if GATE else skin1.fillet_union(d, l(Q), P['leg_fillet'])
         return d
     return f
 

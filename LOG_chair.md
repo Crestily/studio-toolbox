@@ -107,3 +107,16 @@ On the chair's own patch at h=0.0015: 160436 faces against 172588 before, 0 dege
 Second half, the declaration check: offset1.cell_coincidence(value, h, what) warns at the point of declaration with both numbers ("wall = 12 mm is exactly 8 cells at h = 1.5 mm"), called from the scene's mesh() before the field is built. Exact coincidence between a declared number and the grid is a degenerate configuration; same family as the coincident-wall and sub-cell-penetration rules the boolean and stair agents hit.
 ## Resolution-floor boundary of the moulded chair (same feature, three cells)
 Thinnest sheet separation on the body: 6.73 mm. That is 2.24 cells at h=3.0 (PASS), 1.68 cells at h=4.0 (PASS, marginal), 1.35 cells at h=5.0 (FAIL, 1 pair at 3.68 mm, pass 8, 8534839b). So the moulded chair is resolved for cells of 4 mm and finer and is not resolved at 5 mm, and the test says so at the cell where it stops being true. This replaces any claim that pass 4's PASS was cell-independent: it is cell-independent over the range that matters (3 to 4 mm), not over every cell.
+
+## Gap 4 workaround, two labelled builds beside the honest one (main's instruction: both, not one)
+Pass 9 b5d41330 is the honest build: hard gate, the step, the gap named. It stays the exam result and nothing below replaces it.
+The workaround is a scene expression, not a toolbox primitive: gated_fillet(..., fade) fades the cove in over `fade` metres of the gate field with a smoothstep instead of cutting it flat at the gate plane. It is in scenes/chair_moulded.py, FADE env var, labelled in the sheet title and the directory.
+Measured series, all at h=4.0 mm, one variable (the fade):
+- hard gate, 0 mm (b5d41330): thinnest opposed pair 6.62 mm = 1.66 cells; plane-straddle-only 306; creases 7161 of 430620 (1.66%); peak 80 deg.
+- fade 12 mm (4257e8ca): 7.54 mm = 1.89 cells; 241; 6760 of 430284 (1.57%); peak 81 deg.
+- fade 40 mm (c0a79256): 8.77 mm = 2.19 cells; 216; 5986 of 428454 (1.40%); peak 75 deg.
+So the workaround is not cosmetic: each fade step buys real separation and removes creases, monotonically. Visually the step is still visible at 12 mm and is gone as an edge at 40 mm, where it reads as a soft change of curvature rather than a ledge; the side view keeps a slight kink at the seat-back junction.
+The gap stays open: a real fade-gated fillet is still missing from the toolbox, and the fade is a workaround, not a fix.
+## Striping on the back: two causes ruled out, the period test is not yet trustworthy
+Ruled out: the redistance (same banding energy with and without: profile std 5.58 against 5.61) and point-splat aliasing (the renderer rasterises triangles with FACE normals). A flat plate put through the same render path at h=4.0 mm is clean, so the shading path does not produce bands on flat faces.
+Period measured on the back panel of the three-quarter view: 11.6 px at h=4.0 mm and 4.1 px at h=3.0 mm, a ratio of 2.8, which matches neither the cell ratio (1.33, facet rows) nor a fixed size in metres (1.0). The signal is weak (rms 0.35 grey levels) and the h=3.0 figure sits at the analysis cutoff, so this is NOT yet a result. Next: measure the period from face-normal steps across a fixed row rather than from luminance.
