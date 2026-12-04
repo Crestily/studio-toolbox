@@ -1234,3 +1234,9 @@ Checked on the grown oak: six contiguous bands, cells 14 to 16.5 mm driven by th
 overlap. This replaces the hand-written region list that kept letting relief vanish.
 Still to do: the trunk splat spacing and the shading have to match this cell size, or the relief is
 meshed and then blurred away again.
+
+## Relief finding (unfinished)
+Trunk splat spacing 0.007 with a 216k-vertex trunk did not finish a detail view in 100 s: at 7 mm spacing
+over a 0.4 m radius trunk the splat count explodes. So making bark relief read is not just a mesh cell
+question; the splat spacing, the cell size and the shading have to be chosen together, and a close view
+needs a smaller region, not a finer spacing over the whole trunk.
