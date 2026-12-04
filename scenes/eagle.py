@@ -46,6 +46,7 @@ SOCKET = float(os.environ.get('ESOCKET', '0.0'))
 EYE_Y = 0.026
 TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
 # wing chord at shoulder / elbow / wrist / hand, metres (chord 0.593 includes the primaries; the arm carries the front)
+SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
 WING_CHORD = tuple(float(x) for x in os.environ.get('ECHORD', '0.200,0.175,0.135,0.105').split(','))
 
 
@@ -292,7 +293,10 @@ def bones():
                      [el, 0.5 * (el + wr) + np.array([0.004, 0, 0.004]), wr]),
                     ('hand', 'forearm' + sfx, CH[2], CH[3], 0.12, 0.09, [wr, hd])):
                 sec, shp = wing_plan(c0, c1, k0, k1)
-                b.append(S.Bone(nm + sfx, ctrl, sec, up=(0, 0, 1), parent=par, shape=shp))
+                # ESHAPE=0 drops the airfoil and leaves the superellipse of the same half-sizes: the control that
+                # separates "the wing plan is wrong" from "the callable section path loses surface".
+                b.append(S.Bone(nm + sfx, ctrl, sec, up=(0, 0, 1), parent=par,
+                                shape=shp if SHAPE_ON else None))
 
     if STAGE >= 1:
         for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
