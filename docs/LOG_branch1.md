@@ -75,3 +75,16 @@ written and was reverted for time: it made the build 30x slower and was not meas
 - The frame carries a margin on all four sides, and the four margins are printed with every render
   (`scenes/branch1_render.py`, MARGIN = 1.20). A number measured next to a cut edge is not a number.
 - Shape only: no ground, no sky, no haze, no post.
+
+## pass 15 - the crown as one volume
+- The crown was one lace disc because the attractor cloud was a single ellipsoid with a shell weight; the lobe
+  variant (one cloud per limb) left gaps and runaway chains where the spheres did not overlap.
+- Now the crown volume is the union of seven overlapping spheres: a ring of six at hashed radius 1.9-3.1 and
+  height 5.9-8.9, plus one in the middle at 8.3 so the plan has no hole. One shared point cloud, one weight
+  field, one set of stages. The limbs grow into it from wherever they leave the trunk.
+- Renderer gained back (180,4) and top (0,88); every report is four orthographic views at one scale.
+- Collar crease cost, same tree, 10 junctions, h = min_radius/h_rel:
+    plain union  h_rel 3.5   57.5 deg   121,416 collar verts   3.6 s
+    fillet 0.75  h_rel 3.5   47.8 deg   121,466               3.6 s
+    fillet 0.75  h_rel 7.0   23.5 deg   485,167              17.0 s
+  A finer h halves the crease and quadruples the collar mesh; affordable for a final pass, not for iteration.

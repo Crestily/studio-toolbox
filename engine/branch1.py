@@ -223,6 +223,10 @@ class Network:
     # ---- 2b contraction: the axis runs through a fork, every lateral is its own branch
     def contract(self):
         kids = self.children
+        size = np.ones(self.n, int)                  # subtree size, once: the axis rule asks for it at every fork
+        for i in reversed(self._topo_nodes()):
+            for k in kids[i]:
+                size[i] += size[k]
         roots = [i for i in range(self.n) if self.parent[i] < 0]
         starts = set(roots)
         starts.update(int(i) for i in np.nonzero(self.lateral)[0])
@@ -254,7 +258,7 @@ class Network:
                     d0 = _unit(self.P[cur] - self.P[p]) if p >= 0 else None
                     score = []
                     for k in (kids[cur] if all(self.lateral[k] for k in kids[cur]) else [k for k in kids[cur] if not self.lateral[k]]):
-                        sc = float(self._subtree_size(k))
+                        sc = float(size[k])
                         if d0 is not None:
                             c = float(np.dot(d0, _unit(self.P[k] - self.P[cur])))
                             sc *= 0.5 + 0.5 * max(c, 0.0)

@@ -29,10 +29,22 @@ from core28 import rig, frame                        # noqa: E402
 
 # ------------------------------------------------------------------ numbers (metres)
 H = 11.0                      # silhouette height, the unit the reference is quoted in
-Z_TRUNK_TOP = 4.60            # where the trunk stops being a stem and the crown takes over
+Z_TRUNK_TOP = 5.40            # where the trunk stops being a stem and the crown takes over
 TRUNK_W = 0.145 * H           # widest trunk mass, as a fraction of silhouette height (reference: 0.14)
 R_STEM = 0.355                # stem radius well above the flare; the flare table multiplies it
+class Lobes:                  # crown lobes: a ring round the axis, hashed radius and height
+    RING = 6
+    PHASE = 0.35
+    R_MIN = 1.9
+    R_MAX = 3.1
+    Z_MIN = 5.9
+    Z_MAX = 8.9
+    Z_MID = 8.3
+    RAD = 2.5
+
+
 RIDGES = 5                    # buttress lobes; the roots leave on these azimuths
+ROOTS = 7                     # root arms: more and thinner than the lobes, so the base is not a star of five clubs
 RIDGE_PHI = 0.35
 PIPE_N = 1.60                 # pipe-model exponent (area preserving is 2.0; a slimmer network needs less)
 Z_RIDGE_TOP = 2.90            # the ridges are gone above this height
@@ -48,7 +60,7 @@ CROWN = dict(centre=(0.0, 0.0), z0=2.90, z1=11.10, table=[
     [0.000, 0.90], [0.040, 2.10], [0.090, 3.30], [0.160, 4.30], [0.260, 5.10], [0.380, 5.60],
     [0.520, 5.65], [0.660, 5.20], [0.780, 4.30], [0.880, 3.10], [0.950, 1.90], [1.000, 0.40]], wobble=0.06)
 
-Z_SOCKETS = [(3.20, 34, 0.5), (3.55, 44, 2.1), (3.90, 54, 3.6), (4.25, 66, 5.1), (4.55, 80, 1.4)]
+Z_SOCKETS = [(3.15, 32, 0.5), (3.65, 42, 2.1), (4.10, 52, 3.6), (4.55, 62, 5.1), (5.05, 74, 1.4), (5.40, 86, 2.9)]
 
 
 def _flare(z):
@@ -104,39 +116,75 @@ def build(verbose=True):
         hostA.append(node_at(zt))
 
     def volume(n, clusters, sigma, shell=0.45):
-        """Attraction points in the outer shell of the crown, in clumps: the interior keeps its old limbs and
-        the light - and so the twigs - is at the outside, between the limbs."""
         w = lambda P: np.clip((np.clip(1.0 - crown_v(P), 0, 1) - shell) / max(1e-6, 1.0 - shell), 0, 1)
         return B.attract_clustered(crown_v, (-6, -6, 3.0), (6, 6, 11.2), n, clusters=clusters, sigma=sigma,
                                    seed=11 + n % 7, weight=w)
 
-    pA = volume(140, 6, 1.4, shell=0.05)
-    runA = stage(pA, seedsA, 0.55, 2.40, 1.05, 30, 0.45, 0.12)
-    seedsB, hostB = laterals(runA, 2, spread=0.9)
-    pB = volume(2500, 22, 1.0, shell=0.20)
-    runB = stage(pB, seedsB, 0.28, 1.20, 0.55, 26, 0.30, 0.18)
-    seedsC, hostC = laterals(runB, 2, spread=0.95)
-    pC = volume(15000, 90, 0.55, shell=0.30)
-    runC = stage(pC, seedsC, 0.15, 0.60, 0.30, 22, 0.30, 0.16)
-    seedsD, hostD = laterals(runC, 3, spread=1.1)
-    pD = volume(60000, 260, 0.32, shell=0.35)
-    runD = stage(pD, seedsD, 0.085, 0.30, 0.16, 16, 0.34, 0.14)
+    pA = volume(160, 6, 1.4, shell=0.05)
+    runA = stage(pA, seedsA, 0.52, 2.30, 0.95, 34, 0.45, 0.12)
+
+    # ---- the crown: one volume, not a disc. Each limb carries its own patch of light, so the crown volume is the
+    # union of one lumpy sphere per limb. The spheres overlap, so the masses meet without a gap; the limb centres
+    # sit at different heights and reaches, so the underside is ragged instead of a plane.
+    runs = [dict(run=runA, hosts=hostA, src=-1)]
+    root_of = np.zeros(len(runA['P']), int)
+    for i in range(len(runA['P'])):
+        q = runA['parent'][i]
+        root_of[i] = i if q < 0 else root_of[q]
+    # lobe centres: a ring of them round the axis at hashed radius and height, plus one in the middle so the
+    # plan has no hole. The arms grow into this union from wherever they leave the trunk.
+    C, R = [], []
+    for k in range(Lobes.RING):
+        az = 2.0 * np.pi * k / Lobes.RING + Lobes.PHASE
+        rr = Lobes.R_MIN + (Lobes.R_MAX - Lobes.R_MIN) * ((k * 37) % 11) / 10.0
+        zz = Lobes.Z_MIN + (Lobes.Z_MAX - Lobes.Z_MIN) * ((k * 53) % 7) / 6.0
+        C.append([rr * np.cos(az), rr * np.sin(az), zz])
+        R.append(Lobes.RAD * (0.86 + 0.28 * ((k * 29) % 5) / 4.0))
+    C.append([0.0, 0.0, Lobes.Z_MID])
+    R.append(Lobes.RAD * 1.35)
+    C, R = np.array(C), np.array(R)
+    zlo, zhi = float(C[:, 2].min() - 0.9 * R.min()), float(C[:, 2].max() + 0.9 * R.max())
+
+    def cvol(P):
+        best = np.full(len(P), -9.0)
+        for c, r in zip(C, R):
+            best = np.maximum(best, 1.0 - np.linalg.norm((P - c) / np.array([r, r, r * 0.86]), axis=1))
+        return best
+
+    def cw(P):
+        v = np.clip(cvol(P), 0, 1)
+        under = np.clip((P[:, 2] - zlo) / max(1e-6, 0.22 * (zhi - zlo)), 0.20, 1.0)
+        return np.clip((1.0 - v) / 0.98, 0, 1) * under
+
+    crown_pts = B.attract(cvol, C.min(0) - R.max(), C.max(0) + R.max(), 120000, seed=31, weight=cw)
+    sB, hB = laterals(runA, 2, spread=0.9)
+    runB = stage(crown_pts, sB, 0.28, 1.15, 0.46, 26, 0.34, 0.16)
+    runs.append(dict(run=runB, hosts=hB, src=0))
+    sC, hC = laterals(runB, 2, spread=0.95)
+    runC = stage(crown_pts, sC, 0.15, 0.62, 0.20, 22, 0.42, 0.12)
+    runs.append(dict(run=runC, hosts=hC, src=1))
+    rng = np.random.default_rng(501)
+    sD, hD = laterals(runC, 3, spread=1.05)
+    pick = rng.random(len(sD)) < 0.80
+    sD = [sD[j] for j in range(len(sD)) if pick[j]]
+    hD = [hD[j] for j in range(len(hD)) if pick[j]]
+    runD = stage(crown_pts, sD, 0.085, 0.34, 0.11, 14, 0.62, 0.08)
+    runs.append(dict(run=runD, hosts=hD, src=2))
     if verbose:
-        for nm, pts, sd, run in (('primary', pA, seedsA, runA), ('secondary', pB, seedsB, runB),
-                                 ('twig', pC, seedsC, runC), ('fine', pD, seedsD, runD)):
-            print('%-10s %7d points -> %6d seeds -> %6d nodes' % (nm, len(pts), len(sd), len(run['P'])))
+        print('primary    %d nodes; %d lobe runs, %d nodes' % (len(runA['P']), len(runs) - 1,
+                                                             sum(len(r['run']['P']) for r in runs[1:])))
 
     # ---------------------------------------------------------------- roots: the same engine, another volume
-    pR = B.attract(dome_v, (-5.2, -5.2, -1.45), (5.2, 5.2, 0.15), 2600, seed=21, min_dist=0.14,
+    pR = B.attract(dome_v, (-5.2, -5.2, -1.55), (5.2, 5.2, 0.15), 3600, seed=21, min_dist=0.12,
                    weight=lambda P: np.clip(np.hypot(P[:, 0], P[:, 1]) / 4.8, 0.05, 1.0))
     seedsR, hostR = [], []
-    for k in range(RIDGES):
-        a = RIDGE_PHI + 2 * np.pi * k / RIDGES
+    for k in range(ROOTS):
+        a = RIDGE_PHI + 2 * np.pi * k / ROOTS
         seedsR.append((TP[node_at(0.30)] + np.array([np.cos(a) * 0.22, np.sin(a) * 0.22, 0.0]),
                        np.array([np.cos(a) * 0.72, np.sin(a) * 0.72, -0.70])))
         hostR.append(node_at(0.30))
     runR = B.grow(seedsR, pR, step=0.20, influence=0.90, kill=0.32, max_iter=52, straight=0.46,
-                  tropism=(0, 0, -1), tropism_w=0.62, floor=-1.45)
+                  tropism=(0, 0, -1), tropism_w=0.85, floor=-1.55)
     if verbose:
         print('roots      %7d points -> %6d seeds -> %6d nodes' % (len(pR), len(seedsR), len(runR['P'])))
 
@@ -162,10 +210,10 @@ def build(verbose=True):
         off += len(run['P'])
         return off - len(run['P'])
 
-    offA = add(runA, hostA, 'crown')
-    offB = add(runB, [h + offA for h in hostB], 'crown')
-    offC = add(runC, [h + offB for h in hostC], 'crown')
-    add(runD, [h + offC for h in hostD], 'crown')
+    roff = [None] * len(runs)
+    for k, r in enumerate(runs):
+        base = 0 if r['src'] < 0 else roff[r['src']]
+        roff[k] = add(r['run'], [h + base for h in r['hosts']], 'crown')
     add(runR, hostR, 'root')
 
     if verbose: print('  assemble %d nodes' % sum(len(x) for x in P), flush=True)
@@ -174,7 +222,7 @@ def build(verbose=True):
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
 
     # ---------------------------------------------------------------- 3 taper
-    net.pipe(exponent=PIPE_N, tip_radius=0.0045, base_radius=R_STEM)
+    net.pipe(exponent=PIPE_N, tip_radius=0.0028, base_radius=R_STEM)
     if verbose: print('  taper done', flush=True)
 
     # the stem's own profile: the flare table on the radii, and the ridges that carry down into the roots
@@ -186,7 +234,7 @@ def build(verbose=True):
         if net.system[br['start']] != 'root':
             continue
         i0 = br['path'][0]
-        net.r[br['path']] *= 0.165 / max(net.r[i0], 1e-6)
+        net.r[br['path']] *= 0.105 / max(net.r[i0], 1e-6)
         net.r[br['path']] = np.maximum(net.r[br['path']], 0.006)
     net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine'))
 
@@ -218,7 +266,14 @@ def surfaces(net, verbose=True):
     shape = lambda b, u, th, Bv, Nv: trunk_section(net, u, th, Bv, Nv) if b == net.stem_branch else 1.0
     for V, F, b in net.sweep(facet=0.020, min_sides=4, max_sides=22, shape=shape):
         groups.setdefault(net.kind[b], []).append((V, F))
-    coll = net.collars(min_radius=0.050, fillet=0.75, h_rel=3.5, max_depth=2)
+    import os
+    _f = float(os.environ.get('COLLAR_FILLET', 0.75))
+    _h = float(os.environ.get('COLLAR_HREL', 3.5))
+    t_c = time.time()
+    coll = net.collars(min_radius=0.050, fillet=_f, h_rel=_h, max_depth=2)
+    if verbose:
+        print('collar cfg fillet %.2f h_rel %.1f: %d collars %d verts in %.1fs' % (
+            _f, _h, len(coll), sum(len(V) for V, F, b in coll), time.time() - t_c))
     if coll:
         import skin1
         worst = -1.0

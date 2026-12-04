@@ -121,7 +121,7 @@ def main():
     print('subject bounds %s .. %s  size %s' % (lo.round(2), hi.round(2), (hi - lo).round(2)))
 
     # azimuth/elevation per view name; the camera itself is fitted to this subject and this frame
-    ANG = {'three4': (37.0, 9.0), 'side': (90.0, 4.0), 'front': (0.0, 4.0), 'low': (60.0, -6.0)}
+    ANG = {'three4': (37.0, 9.0), 'side': (90.0, 4.0), 'front': (0.0, 4.0), 'back': (180.0, 4.0), 'top': (0.0, 88.0), 'low': (60.0, -6.0)}
     for vn in views:
         az, el = ANG.get(vn, (37.0, 8.0))
         view = frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
