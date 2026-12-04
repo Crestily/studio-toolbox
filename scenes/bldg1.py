@@ -305,7 +305,8 @@ POD = mass('podium', cx=SPINE['cx'] + 23.0, cy=SPINE['cy'] + 2.0, hx=27.0, hy=24
 MAIN = POD
 MAIN_IDS = [POD]
 for k in range(5):
-    MAIN = level(MAIN, 'main', h=(38.0, 32.0, 26.0, 28.0, 20.0)[k], shrink=0.055 if k else 0.50, toward=0.06)
+    MAIN = level(MAIN, 'main', h=(38.0, 32.0, 26.0, 28.0, 20.0)[k],
+                 shrink=(0.50, 0.055, 0.055, -0.02, 0.16)[k], toward=(0.06, 0.06, 0.06, 0.02, 0.26)[k])
     if k == 0:                      # the braced base sits on the podium, not in the air above it
         MAIN_D = MASSES[MAIN]; MAIN_D['z0'] = MASSES[POD]['z1'] - 2.0
         MAIN_D['z1'] = MAIN_D['z0'] + 38.0
@@ -321,7 +322,7 @@ SEC = mass('secondary', POD, dx=(SPINE['cx'] - 29.0) - MASSES[POD]['cx'], dy=-8.
 envelope(SEC, diag=True)
 SEC_IDS = [SEC]
 for k in range(3):
-    SEC = level(SEC, 'secondary', h=(26.0, 22.0, 18.0)[k], shrink=0.055, toward=0.10)
+    SEC = level(SEC, 'secondary', h=(26.0, 22.0, 18.0)[k], shrink=(0.055, 0.06, 0.14)[k], toward=(0.10, 0.14, 0.40)[k])
     SEC_IDS.append(SEC)
     envelope(SEC)
     plates(SEC)
@@ -346,7 +347,7 @@ if FUSE:
 RIGHT = mass('secondary', POD, dx=18.0, dy=-6.0, wf=0.22, df=0.42, h=48.0, z0=24.0)
 envelope(RIGHT, diag=True)
 for k in range(3):
-    RIGHT = level(RIGHT, 'secondary', h=(16.0, 12.0, 10.0)[k], shrink=0.05, toward=0.05)
+    RIGHT = level(RIGHT, 'secondary', h=(16.0, 12.0, 10.0)[k], shrink=(0.06, 0.08, 0.26)[k], toward=(0.05, 0.12, 0.42)[k])
     envelope(RIGHT)
     plates(RIGHT)
 cage(RIGHT, h=10.0)
