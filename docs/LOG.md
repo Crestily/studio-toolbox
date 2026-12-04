@@ -850,3 +850,13 @@ meets the jaw corner.
   like a cartoon eye, a ring reads as a lid.
 - Now visible: an almond opening with a rim round it. Still wrong: the opening's edge and the brow's
   lower edge are ragged, and the eye inside shows a burst of dark spikes.
+
+## Crown fixed, ear still a tab
+- The crown was lumpy because the cranium ball (180 mm wide at z 192) met the section table (which ends
+  at z 150) with a waist at z 170 and a bulge at z 190. The ball is now 156 mm wide, lower and taller,
+  so the widths above the eye line run 172, 154, 154, 144, 120, 74 with no bulge. That is a gain.
+- The ear is still a tab in the three-quarter. Moving it inside the silhouette does not help: from a
+  three-quarter view the side of the head is the ear, so the ear is the outline by definition, and it
+  reads as a tab because its bowl, lobe and rim do not read at all. Those ops exist in the ear target;
+  they are the next job on the ear.
+- The ear close-up camera was aimed at where the ear used to be, so it showed empty skin; retargeted.

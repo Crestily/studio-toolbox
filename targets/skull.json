@@ -69,19 +69,19 @@
  ],
  "blend": [
   {
-   "note": "cranium: one ball for the skull above the brow",
+   "note": "cranium: one ball for the skull above the brow, sized so the crown tapers without a waist",
    "k": 0.024,
    "part": {
     "kind": "ball",
     "at": [
-     -0.004,
+     -0.002,
      0.0,
-     0.192
+     0.18
     ],
     "size": [
-     0.09,
-     0.085,
-     0.07
+     0.082,
+     0.078,
+     0.08
     ]
    }
   },

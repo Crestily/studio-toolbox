@@ -92,11 +92,11 @@ VIEWS['side'] = dict(pos=(0.0, 1.55, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), f
 VIEWS['back'] = dict(pos=(1.55, 0.0, HZ + 0.02), target=(0.0, 0.0, HZ - 0.01), fov=26)
 VIEWS['nosef'] = dict(pos=(-0.62, 0.0, 0.095), target=(-0.085, 0.0, 0.088), fov=16)
 VIEWS['nose34'] = dict(pos=(-0.50, 0.30, 0.130), target=(-0.085, 0.0, 0.090), fov=16)
-VIEWS['ear'] = dict(pos=(-0.10, 0.55, 0.150), target=(-0.004, 0.092, 0.116), fov=14)
+VIEWS['ear'] = dict(pos=(-0.10, 0.50, 0.150), target=(-0.004, 0.078, 0.125), fov=14)
 VIEWS['mouth'] = dict(pos=(-0.45, 0.0, 0.060), target=(-0.085, 0.0, 0.060), fov=15)
 VIEWS['eye'] = dict(pos=(-0.34, 0.12, 0.150), target=(-0.082, 0.050, 0.130), fov=16)
 VIEWS['mouth34'] = dict(pos=(-0.40, 0.22, 0.085), target=(-0.085, 0.0, 0.060), fov=16)
-VIEWS['ear34'] = dict(pos=(-0.40, 0.42, 0.160), target=(-0.010, 0.088, 0.116), fov=16)
+VIEWS['ear34'] = dict(pos=(-0.40, 0.40, 0.165), target=(-0.010, 0.078, 0.125), fov=16)
 # What the shape has to cover, from the measured photo: front width in millimetres at a height in
 # millimetres. The silhouette gate fails when a row is off by more than tol_mm.
 SIL = {'tol_mm': 6.0,
