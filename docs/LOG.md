@@ -2147,3 +2147,9 @@ The cross-section drawing is generated from the same `section(u, theta)` the sur
 Open, in order: the top and bottom rims are the sweep's fan caps and read as a ragged edge; the neck at 0.62 of the
 height is strong enough that the silhouette reads as a vase rather than a tower; the lobe amplitude of 0.115 is subtle
 enough that the twist is nearly invisible in silhouette. None of those are fixed yet.
+
+## formcheck (validator) and a known refusal
+`scripts/formcheck.py MESH` is the ruler (docs/FORMCHECK.md). It refuses crease, fold-back and pinch numbers on a mesh that is not a closed
+manifold. KNOWN REFUSALS: the legendary flower (petal sheets welded into 55 components with 158 non-manifold edges; the scene is point
+splats, a petals-only mesh exists via scripts/formcheck_export_flower.py) and the first tree pass (424 boundary edges). If they stop
+scoring, that is why: close or fuse the mesh, do not lower the precondition. First results: renders/formcheck/.
