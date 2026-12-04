@@ -22,3 +22,48 @@ kernel note lives here from now on. Append only.
 - NEXT, top of queue: rings must stitch by ARC-LENGTH FRACTION of the outline, not by angular parameter. One cause, two
   symptoms: open boundary edges and crossings confined to a ring band, both appearing only when the outline's radius
   varies with the parameter. The angular rule is valid only for a radially scaled circle.
+
+## 15:05 - the freeform's 178 boundary edges: the extraction box was smaller than the outline's reach
+METHOD, reuse it: read the MESH EXTENT down a padding column. A surface clipped at the box face sits at a fixed place; a
+surface that grows with the box and then saturates is real surface the box was cutting.
+- pad 0 / 50 / 100 / 200 mm: 194 / 142 / 34 / 0 boundary edges, mesh z max 0.240 / 0.286 / 0.332 / 0.335, one component
+  throughout. Closed at 200 mm, so the fault was the box, not the field's topology.
+- Four hypotheses measured and killed before that, each cheap, none guessed: outline sampling (arc-length resample at a
+  declared spacing: still 178 boundary edges, same 23,949 verts); section density (path ds 0.012 / 0.006 / 0.003 /
+  0.0015 m: 178, 178, 178, 178, invariant across 8x); the weld (welding off, weld_tol 1e-12: 142 both ways, same vert
+  count); the section seam (field walked in 0.1 mm steps along the path at 152 points near the surface: max jump 0.07 mm,
+  median 0.027 mm, none over the 6 mm cell).
+- CAUSE: sweep_field sized its bbox from max(w, h) + offsets. form1's outline reaches 2.1x the section half-extent (a0
+  plus the keel and ridge harmonics), so the real surface sat outside the box and the box cut it. A far-field probe along
+  +z read a plateau at exactly -h, which is the section distance's floor for an INTERIOR point, not a spurious sheet: the
+  point was inside a bump 2.1x taller than the section said. (I first read that plateau as a mis-signed exterior point;
+  the clamp was correct and my reading was wrong.)
+- FIX: the box margin is the outline's own reach, per path sample. Freeform at h = 0.006 after it: 0 boundary edges,
+  0 non-manifold, one component.
+- RULE: a bounding box sized from the section is wrong for any outline that exceeds the section. Anything that sizes a
+  grid, a padding, a cull, a tolerance or a FEASIBILITY BOUND from w and h has the same bug. Two instances in one night:
+  the extraction box, and form1.check_feasible, which read 2.92 (a pass) on a mass whose real ratio is 0.65.
+- A CHECK THAT MEASURES A NOMINAL QUANTITY INSTEAD OF THE REAL ONE PASSES INPUTS IT WAS BUILT TO REFUSE.
+
+## 15:1x - freeform verdict with the exact self-intersection test: PASS
+- The 1,727 and 1,514 crossing pairs were the plane-straddle test counting adjacent pairs, not geometry. With formcheck's
+  exact interval-overlap test (chair agent's fix) the freeform at h = 0.006 gives fold_backs PASS, resolution_floor PASS,
+  self_intersection PASS, creases scored (0 chains, so refused). 25,752 verts, 51,500 faces, closed, 0 boundary edges.
+- Open: the exact test's own controls have not been checked by me (an adjacent pair that must NOT fail), so this pass is
+  provisional until they are.
+
+## 15:1x - sweep metric: the DEFAULT IS THE CHEAP PATH, with the caveat in the header
+- v2 exact pushed three agents past their call cap (horse build 28.2 s -> 261 s; tree collars 3.5 s -> ~70 s). Default is
+  now v1, the fast path, with SWEEP_METRIC=2 for the exact one.
+- The header prints the caveat, not the name: v1 "FAST, rim error 2.3 mm median / 17 mm max at w/h 5 and |grad| down to
+  0, NOT valid for a quoted distance, a displacement or a normal"; v2 "exact ...; the path to quote".
+- STOPGAP, not the answer: v1 does not meet the tenth-of-a-cell rim criterion. The cheap path that does is still to be
+  built, with the rim-band error in the header beside the tolerance.
+- Also fixed here: the sampler wiring had silently doubled the superellipse outline from 128 points to 256, so some of the
+  measured slowdown was the wiring rather than the metric. A value nobody declared and something downstream trusted it.
+
+## 15:1x - QUEUED: the round cap meets the body at 27 degrees (form agent's measurement)
+- A tangent jump at the cap seam on the freeform at u = 1.000, 5 edges. Curvature rows cannot see a tangent jump; the
+  crease row found it. To do: measure the rim tangent mismatch for every capped sweep in the repo (expect nonzero where the
+  cap is a separate disc, near zero where the section shrinks to a point), decide sweep versus cap by comparing two sweeps
+  with the same cap, then make a non-tangent cap INEXPRESSIBLE (refuse at construction, like the required rim radius).
