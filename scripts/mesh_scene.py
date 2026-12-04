@@ -120,21 +120,41 @@ for name, (v, f) in meshes.items():
             n = mesh_normals(v, f)
     _gap = getattr(m, 'LAYER_GAP', {}).get(name, 0.0)      # separate layers: lift each part off what is under it along its own normals
     if _gap and not os.environ.get('NOGAP'): v = v + n * _gap; n = mesh_normals(v, f)
-    _BLUE = set(os.environ.get('BLUE', '').split(',')) - {''}
+    # blue-noise area sampling (core/sample1.py) is the DEFAULT for every mesh group: random /
+    # grid vertex placement clumps, and clumping is what a splat renderer turns into speckle.
+    # Opt out per group (BLUE_OFF=name1,name2) or globally (NOBLUE=1) to prove something with
+    # raw sampling. Density: scene BLUE_DENSITY={name: d} or BLUE_DENS env; default matches the
+    # mesh's own vertex density so point count and cost stay the same.
+    _BLUE_OFF = set(os.environ.get('BLUE_OFF', '').split(',')) - {''}
     _copy_of = None
     _sp_blue = None
-    if name in _BLUE:       # route this group through the area-uniform blue-noise sampler (core/sample1.py)
+    # blue noise costs ~1 GB per million sampled points (oversample kd-tree); groups above
+    # BLUE_MAX points keep raw sampling unless they set BLUE_DENSITY explicitly. Loud, not silent.
+    _BLUE_MAX = int(os.environ.get('BLUE_MAX', 1_000_000))
+    if name not in _BLUE_OFF and not os.environ.get('NOBLUE') and len(f):
         from sample1 import sample_mesh_blue
-        _bd = float(getattr(m, 'BLUE_DENSITY', {}).get(name, os.environ.get('BLUE_DENS', 16000)))
-        _out = sample_mesh_blue(v, f, _bd)
-        if name in INST_COPIES:
-            _nc0, _ = INST_COPIES[name]
-            _copy_of = _out['tri'] // max(1, len(f) // _nc0)
-        v, n = _out['P'], _out['N']
-        _sp_blue = float((_bd * float(_out['achieved'])) ** -0.5)
-        print(name, 'blue', len(v), 'pts, density %.0f achieved %.2f' % (_bd, float(_out['achieved'])), flush=True)
+        _bd_map = getattr(m, 'BLUE_DENSITY', {})
+        _explicit = name in _bd_map or os.environ.get('BLUE_DENS')
+        if len(v) > _BLUE_MAX and not _explicit:
+            print(name, 'SKIP blue: %d pts > BLUE_MAX %d (raw kept; set BLUE_DENSITY to force)' % (len(v), _BLUE_MAX), flush=True)
+        else:
+            _bd = float(_bd_map.get(name, os.environ.get('BLUE_DENS', 16000))) if _explicit else None
+            if _bd is None:
+                _fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+                _bd = len(v) / max(0.5 * np.linalg.norm(_fn, axis=1).sum(), 1e-9)
+            _t0 = time.time()
+            _out = sample_mesh_blue(v, f, _bd)
+            if name in INST_COPIES:
+                _nc0, _ = INST_COPIES[name]
+                _copy_of = _out['tri'] // max(1, len(f) // _nc0)
+            _nb = len(v)
+            v, n = _out['P'], _out['N']
+            _sp_blue = float((_bd * float(_out['achieved'])) ** -0.5)
+            print(name, 'blue %d->%d pts, achieved %.2f, %.1f s' % (_nb, len(v), float(_out['achieved']), time.time() - _t0), flush=True)
     RV.append(v); RN.append(n)
-    if POSE_SPEC and name not in _BLUE: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
+    if POSE_SPEC:
+        if _sp_blue is not None: n = pose_normals(v, n, POSE_SPEC, name=name); v = pose_points(v, POSE_SPEC, name)
+        else: v = pose_points(v, POSE_SPEC, name); n = mesh_normals(v, f)
     if len(v) == 0:
         print(name, 'EMPTY MESH'); continue
     if name in DRAPE_OBJECTS:

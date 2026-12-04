@@ -1899,53 +1899,16 @@ samples. Answer: the failure is upstream in point arrangement; blue-noise area s
 disc-matched density resolves both cases with no renderer change. mesh_scene.py gained
 BLUE=name[,..] (+BLUE_DENS or scene BLUE_DENSITY dict) routing a group through sample_mesh_blue.
 
-### mark1: precision and recall are named in words, because they were misread
-- The bike agent's spiral stripe reported precision 30% and was read as an artefact of the measurement window. It is
-  not: precision counts PAINT that landed outside the asked region, so a low precision with a high recall means the
-  marking is wider than what was asked. The report now says that in words, and says the mirror case too (low recall
-  with high precision: the region is bigger than the marking). Proof on a band painted 0.55 to 0.85 against a region
-  asked 0.60 to 0.80: precision 67%, recall 100%, note "the marking is WIDER than the asked region: 33% of the paint
-  landed outside it", and the boundary bias of -0.042 on the lower edge and +0.042 on the upper names the amount.
-- Also re-scored the tree agent's pass 31 and pass 32 renders under the live id: pass 31 62.1, pass 32 63.0. Its own
-  quotes were 62.2 (under v1.5) and 63.0 (under v1.6), so pass 32 reproduces exactly and pass 31 differs by 0.1,
-  which is the id change and rounding. Both are on record with the file hashes in renders/.
-(spiral solid, 13:33) stripe precision 30% explained: the stripe is slanted in (u, phi) by design (phase = 48 t + 0.9 sin(2 phi + .8) + 0.5 sin(5 phi + 11 t); it moves 0.09 to -0.46 rad of phase over phi 0.95-1.15, against a half width of 0.75), so a rectangle asked at the u interval for phi=1.0 cannot contain it. Same stripe, same vertices: precision 30% with a phi window +-0.15, 91% at +-0.05, 100% at +-0.02, du 0.000 in all three, u-edge rms 0.0006. The edge softness is 0.05 rad of PHASE, i.e. about 0.0004 in u, and is not a phi width. A region that describes a slanted stripe would be a parallelogram; mark1 regions are boxes. Set PW=0.05 in scenes/spiral_solid.py to change the measuring window.
-
-### mark1: slanted and curved regions (the bike agent's open item)
-- Two new region types, so a marking that does not follow the parameter axes can be ruled honestly:
-  Parallelogram(centre_u, centre_theta, half_width, slope, half_theta): a band along u = centre_u + slope*(theta -
-  centre_theta), with its width in U UNITS and its extent in RADIANS, so a width expressed in phase cannot be confused
-  with a width in u. Boundary metrics come from the band's own coordinate v = u - centre - slope*dtheta, so a slanted
-  stripe gets a real edge number instead of a box's.
-  PredicateRegion(pred, name, centre, u_extent, theta_extent): any callable on (u, theta), for a stripe that follows a
-  curve. Boundary error is measured numerically: the region is rasterised at 160x160, its boundary cells found, and the
-  chamfer distance from the marking's own edge to that boundary is reported as mean, p95 and worst. The unit is metres
-  when u_length and radius are supplied, otherwise raw u and radians and the report says so.
-- Proof, scripts/test_mark1.py cases 12 and 13 (thirteen cases now, all passing):
-  a stripe slanting at 0.5 u per radian, asked as the box a caller would write (u +-0.02, theta +-0.15): precision 27%,
-  recall 100%, so the box cuts the paint. Asked as the stripe's own parallelogram: precision 100%, recall 100%,
-  du +0.0005, edge rms 0.0036.
-  the sharper case: a stripe 3x too wide asked as a box wide enough to hold it reads 100% / 100% and says nothing; asked
-  as the parallelogram it reads precision 33% and catches the width. A box that fits a slanted stripe is also wide
-  enough to hide a fat one.
-  a curved stripe (u = 0.60 + 0.06 sin 3(theta - 1.05), half width 0.015) asked as a box: precision 5%, recall 25%.
-  Asked as a PredicateRegion: precision 100%, recall 100%, du +0.000, numeric boundary mean 0.0062, p95 0.0126,
-  worst 0.040.
-
-
-## pass 33 (13:33 PST): sample1 twigs (dots fixed) + massed leaf clusters; the confetti read addressed two ways
-renders/tree_p33_de2979db.png 61.2 (sil 57.9, edge 66.1, color 41.7, fine 61.1, layout 82.7), score1 v1.6 #02d9389e,
-fixed mask; p32 re-scored same pass: 63.0. The -1.8 is REAL and named: solid wood reads darker than dotted wood
-(colour -4.4) and loses the spurious edge energy the dots were contributing (edge -2.7). Taken anyway: the dotted
-render was the artifact, this is the shape.
-1) sample1 on the twig mesh (SAMPSP 0.03, curvature_gain 1, each sample a micro-triangle on its normal): the dotted
-   chains are GONE, twigs read as solid wood. The dots were a sampling-distribution problem, not the renderer's
-   shading. Memory: full-density sampling (0.004) needs ~23M points over 375 m2 of twig surface and OOMs; 0.03 m
-   spacing (1.25M verts) + fine clumps (0.05) fits. Knobs: SAMPSP, NOSAMP, CLUMPD.
-2) Leaf distribution, the four numbers (current program): attachment 35% of leaves within 0.2 m of a twig (65%
-   within 0.3); overlap: median NN 0.106 m vs median leaf 0.124 m, 64% overlap a NEIGHBOUR (within-clump); size and
-   tilt FLAT with depth (mean scale 0.94-0.97 in every bin) - no depth gradient; 51.5% of crown-interior voxels
-   (0.5 m grid) have no leaf within 0.5 m. The wrong one: leaves were spread uniformly thin, holes between every
-   fleck. Fix: each clump's 9 leaves contracted toward the clump centre (CLUSTER=0.45) - foliage now masses in
-   clusters with air BETWEEN them; attachment rose to 43% within 0.2 m. No leaves added.
-Porosity now 7.1% in 28 holes, largest 0.8%. Base line: 0.211 at 88%, trunk 0.162 vs ref 0.144 (engine refit pending).
+## blue-noise sampling is now the DEFAULT in mesh_scene.py (render agent)
+Every mesh group routes through sample1.sample_mesh_blue at match-count density (the mesh's own
+vertex density) unless opted out: BLUE_OFF=name1,name2 per group, NOBLUE=1 globally. Explicit
+density via scene BLUE_DENSITY={name: d} or BLUE_DENS env. Loud guard: groups above BLUE_MAX
+(default 1M) points keep raw sampling with a printed skip, unless explicitly enabled - the
+sampler costs ~1 GB per million points (oversample kd-tree) and the 2.78M-vert leaves group
+OOM-killed the process before the guard. Validation on scenes/tree.py three4 UP=1, warm cache:
+raw 4.2 s vs blue 6.2 s (trunk 416k->369k pts, 1.9 s; leaves skipped by guard). Frame diff
+mean 1.09/255, 3.1% of pixels >8, visually identical (renders_shade1/meshscene_tree_raw_v8_*,
+meshscene_tree_blue_v8_*). For the buildings agent: at a 760 px frame of a 91 m subject the
+disc-matched density is ~17-20 pts/m2 (2 px screen spacing), NOT 150-600 - that 8-35x
+oversampling is what killed their runs. One call handles several hundred thousand triangles;
+no need to split the stone group at the correct density.
