@@ -84,7 +84,7 @@
     ],
     "to": [
      0.012,
-     -0.05,
+     -0.044,
      -0.047
     ],
     "size": [
@@ -120,6 +120,11 @@
     "r0": 0.008,
     "r1": 0.012
    }
+  },
+  {
+   "note": "ear: the ear as a part of the mass, swept through the side of the skull",
+   "k": 0.006,
+   "target": "targets/anime_ear.json"
   }
  ],
  "facets": [
@@ -128,6 +133,9 @@
   },
   {
    "target": "targets/face_carve.json"
+  },
+  {
+   "target": "targets/anime_eye_lid.json"
   }
  ],
  "measure": [

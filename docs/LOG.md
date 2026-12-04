@@ -599,3 +599,10 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   nose now, and it is a measured change, not an impression.
 - Honest: the cranium overhangs the back of the skull, the chin comes to a point, the face is a wedge
   in three-quarter, and there are no ears, hair or lids in this scene yet.
+- Ear and lids onto the carved mass: the ear is a blend of its own target (it adds mass, it is a part),
+  the lid is `targets/anime_eye_lid.json` as a facet, so the sockets now have a rim of thickness.
+  Jaw capsule tips moved apart so they stop crossing at the chin.
+- Numbers: chin 88.5/68, jaw 130.5/126, cheek 198/182, temple 168/168, depth 198.7/192, height 261/262.
+  Cheek is wide because the ear now counts in the cheek band.
+- The toon render on this scene is broken: the face paints in mauve blotches because the scene's colour
+  rules were cleared when the eye object went away. Smooth render is the judge until that is fixed.
