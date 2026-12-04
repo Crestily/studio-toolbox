@@ -734,3 +734,8 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   (photo nose base row is 84.7, so 1.5 mm out), chin bottom at z -7.6 mm (photo chin row is 0.0020, so
   10 mm too low). The jaw narrowing over-corrected: the photo jaw is 138 mm at H = 261 mm and ours is
   113.5 mm, 24 mm narrow.
+- Tuning pass 1 against the width numbers failed twice, and both failures are calibration facts worth keeping:
+  a dome `cut` with amount 14.5 mm only moved the silhouette 6.4 mm (the falloff eats about 60%), and a
+  gated `plane` cut at y 92 mm did not bite at all, so its gate/offset combination is wrong. A dome `add`
+  of 12 mm a side on the jaw widened it from 113.5 to 161.2 mm, about twice what was asked. Reverted
+  targets/face_pass_big.json to the clean pass-1 state (commit 2348c8d) rather than leave a worse head.
