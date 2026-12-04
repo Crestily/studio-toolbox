@@ -110,7 +110,7 @@ def sheet(spine, width, length_samples=None, nu=90, nv=48, cup=0.0, cup_profile=
         R = 2 * w[:, None] / wr
         if wrap_pitch:
             turn = (V + 1) / 2 * wr / (2 * np.pi)                       # turns completed at v
-            R = R + wrap_pitch * turn * np.minimum(1.0, R / (4 * wrap_pitch))
+            R = R + wrap_pitch * turn * np.minimum(1.0, R / wrap_pitch)
         ph = wr * V / 2
         x, dz = R * np.sin(ph), dz - R * np.cos(ph)
         E = np.abs(V)

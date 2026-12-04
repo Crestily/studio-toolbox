@@ -14,13 +14,13 @@ LIGHT = np.array([-0.55, -0.45, 0.70]); LIGHT = LIGHT / np.linalg.norm(LIGHT)
 def smoothstep(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 L = 1.0
-THICK = 0.012
-WIDTH = np.array([0.04, 0.07, 0.11, 0.18, 0.32, 0.52, 0.46, 0.22, 0.0]) * L       # half-width, 9 stations along u
+THICK = 0.006
+WIDTH = np.array([float(os.environ.get('W0', 0.09)), 0.10, 0.12, 0.18, 0.32, 0.52, 0.46, 0.22, 0.0]) * L       # half-width, 9 stations along u
 def wrap_of(u):                                    # radians of cross-section: overlapped tube at the throat, open flare at the top
     return np.pi * np.interp(u, [0, 0.30, 0.50, 0.72, 1.0], [2.5, 2.4, 1.75, 1.20, 1.0])
 SPINE = [(0, 0), (0.35 * L, 0.0), (0.7 * L, -0.015), (1.0 * L, -0.06)]
-PITCH = THICK * 1.15
-SHEET_KW = dict(wrap=wrap_of, wrap_pitch=PITCH, follow=True, curl=-1.5, curl_pow=3.2, edge=-0.03, ruffle=0.006, ruffle_freq=(2.0, 3.0),
+PITCH = float(os.environ.get('PITCH', 0.0165))   # radial gap per turn: half-thicknesses (0.006) + 0.008 clearance + margin
+SHEET_KW = dict(wrap=wrap_of, wrap_pitch=PITCH, follow=True, curl=float(os.environ.get('CURL', -0.9)), curl_pow=3.5, edge=-0.03, ruffle=0.006, ruffle_freq=(2.0, 3.0),
                 thickness=lambda u, e: THICK * (1 - 0.35 * u), edge_thin=0.35, seed=3)
 
 def make_sheet(nu=None, nv=None):
