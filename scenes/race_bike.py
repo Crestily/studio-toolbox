@@ -17,23 +17,23 @@ def lerp(u, a, b): return a + (b - a) * u
 # ---------------- geometry numbers
 RT = 0.338                                   # tyre outer radius
 BB = V(0.0, 0.0, RT - 0.070)                 # bottom bracket centre
-REAR = V(-0.410, 0.0, RT); FRONT = V(0.585, 0.0, RT)
+REAR = V(-0.415, 0.0, RT); FRONT = V(0.595, 0.0, RT)
 HA = np.radians(72.8); HDIR = V(-np.cos(HA), 0, np.sin(HA))            # head axis, pointing up and back
-HT_TOP = V(0.395, 0.0, BB[2] + 0.575); HT_LEN = 0.155; HT_BOT = HT_TOP - HT_LEN * HDIR
+HT_TOP = V(0.400, 0.0, BB[2] + 0.535); HT_LEN = 0.155; HT_BOT = HT_TOP - HT_LEN * HDIR
 SA = np.radians(73.5); SDIR = V(-np.cos(SA), 0, np.sin(SA))
-ST_TOP = BB + 0.545 * SDIR
+ST_TOP = BB + 0.495 * SDIR
 SIDE = V(0, 1, 0)
 
 # ---------------- frame tubes (aero sections: narrow across, deep along)
 def tube(ctrl, w, h, n=2.6, **k):
     return sweep(ctrl, lambda u: (w(u) if callable(w) else w, h(u) if callable(h) else h, n), ds=STEP * 1.4, **k)
 
-P_top = [V(0.388, 0, 0.822), V(0.15, 0, 0.805), V(-0.145, 0, 0.752)]
+P_top = [V(0.393, 0, 0.783), V(0.15, 0, 0.768), V(-0.130, 0, 0.712)]
 top = tube(P_top, curve1d([(0, 0.0125), (1, 0.0105)]), curve1d([(0, 0.0190), (0.5, 0.0125), (1, 0.0165)]), 3.0)
 P_down = [HT_BOT + 0.040 * HDIR, V(0.215, 0, 0.490), BB + V(0.006, 0, 0.012)]
 down = tube(P_down, curve1d([(0, 0.0150), (1, 0.0165)]), curve1d([(0, 0.0230), (0.5, 0.0310), (1, 0.0260)]), 3.2)
 seat = tube([BB, BB + 0.30 * SDIR, ST_TOP], 0.0135, curve1d([(0, 0.0200), (1, 0.0165)]), 2.8)
-post_top = ST_TOP + 0.155 * SDIR
+post_top = ST_TOP + 0.130 * SDIR
 post = tube([ST_TOP - 0.02 * SDIR, post_top], 0.0120, 0.0185, 2.6)
 head_prof = [(0, 0), (0.0310, 0), (0.0295, 0.015), (0.0250, 0.050), (0.0245, 0.110), (0.0275, 0.150), (0.0270, HT_LEN), (0, HT_LEN)]
 head = lathe(head_prof, axis=HDIR, center=HT_BOT, ds=STEP * 1.2)
@@ -86,7 +86,7 @@ HOODS = merge(*hoods); LEVERS = merge(*levers)
 # ---------------- saddle and rails
 SP = post_top
 sx0 = SP[0] - 0.150; sx1 = SP[0] + 0.118
-sad_path = [V(sx0, 0, SP[2] + 0.024), V(lerp(0.33, sx0, sx1), 0, SP[2] + 0.018), V(lerp(0.66, sx0, sx1), 0, SP[2] + 0.014), V(sx1, 0, SP[2] + 0.020)]
+sad_path = [V(sx0, 0, SP[2] + 0.022), V(lerp(0.33, sx0, sx1), 0, SP[2] + 0.018), V(lerp(0.66, sx0, sx1), 0, SP[2] + 0.014), V(sx1, 0, SP[2] + 0.020)]
 def sad_w(u):
     base = 0.0145 + 0.0545 * np.clip(1 - u, 0, 1) ** 1.5
     r = np.clip(np.minimum(u / 0.07, (1 - u) / 0.05), 0, 1)
