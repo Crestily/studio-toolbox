@@ -436,6 +436,9 @@ def _classify(PA, PB_mesh, tris, tag):
 
 
 # ----------------------------------------------------------------------------- cleanup
+TJ_ENDPOINT_K = 0.0   # EXPERIMENT: do not insert v on an edge when v is within K x tol of that edge's end vertices (0 = old behaviour)
+
+
 def _fix_tjunctions(V, F, tol, rounds=6):
     F = F.copy()
     for _ in range(rounds):
@@ -458,7 +461,7 @@ def _fix_tjunctions(V, F, tol, rounds=6):
                 if v == ea[k] or v == eb[k]: continue
                 t = float((V[v] - a) @ ab) / L2
                 if t <= 1e-9 or t >= 1 - 1e-9: continue
-                if np.linalg.norm(V[v] - (a + t * ab)) <= tol:
+                if np.linalg.norm(V[v] - (a + t * ab)) <= tol and min(np.linalg.norm(V[v] - a), np.linalg.norm(V[v] - b)) >= TJ_ENDPOINT_K * tol:
                     splits.setdefault(int(bnd[k] // 3), []).append(((int(ea[k]), int(eb[k])), int(v), t)); found += 1
         if not found: break
         keep = np.ones(len(F), bool); new = []
