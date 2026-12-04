@@ -192,7 +192,13 @@ def self_clearance(P, T=None, U=None, clearance=0.008, rows=12, skip=2, sep=None
     su = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1))]; sv = np.concatenate([np.zeros((nu, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), axis=1)], 1)
     sep = float(sep) if sep else 3 * float(Tt.max()) + clearance
     R = 4 * (float(Tt.max()) + clearance) + 2 * float(np.linalg.norm(np.diff(P, axis=1), axis=2).max())            # search radius: a few thicknesses, so the gap is a number and not just a flag
-    tree = cKDTree(X); pairs = tree.query_pairs(R, output_type='ndarray')
+    tree = cKDTree(X); A_ = []; B_ = []                                            # chunked k-nearest pair collection, bounded memory
+    for c0 in range(0, len(X), 1500):
+        d_, i_ = tree.query(X[c0:c0 + 1500], k=min(160, len(X)), distance_upper_bound=R)
+        for r_ in range(len(d_)):
+            row = i_[r_][np.isfinite(d_[r_])]; row = row[row > c0 + r_]
+            A_.append(np.full(len(row), c0 + r_)); B_.append(row)
+    pairs = np.stack([np.concatenate(A_), np.concatenate(B_)], 1) if A_ else np.zeros((0, 2), int)
     a, b = pairs[:, 0], pairs[:, 1]; dsep = np.maximum(np.abs(su[iu[a]] - su[iu[b]]), np.abs(sv[iu[a], iv[a]] - sv[iu[b], iv[b]])); m = dsep > sep; a, b = a[m], b[m]
     d = np.linalg.norm(X[a] - X[b], axis=1); gap = d - 0.5 * (Tt[a] + Tt[b]); close_pt = np.zeros(nu * nv, bool); mingap = np.full(nu * nv, np.inf)
     for idx in (a, b): np.minimum.at(mingap, idx, gap)
@@ -205,15 +211,19 @@ def self_clearance(P, T=None, U=None, clearance=0.008, rows=12, skip=2, sep=None
     e0 = np.concatenate([P[:-1, :].reshape(-1, 3), P[:, :-1].reshape(-1, 3)]); e1 = np.concatenate([P[1:, :].reshape(-1, 3), P[:, 1:].reshape(-1, 3)])
     eu = np.concatenate([np.repeat(np.arange(nu - 1), nv), np.repeat(np.arange(nu), nv - 1)]); ev = np.concatenate([np.tile(np.arange(nv), nu - 1), np.tile(np.arange(nv - 1), nu)])
     tc = (TA + TB + TC) / 3; ttree = cKDTree(tc); mid = 0.5 * (e0 + e1); rr = float(np.linalg.norm(e1 - e0, axis=1).max()) + float(np.linalg.norm(TB - TA, axis=1).max()) + 1e-6
-    cross_row = np.zeros(nu, int); nbrs = ttree.query_ball_point(mid, rr)
-    ei = np.concatenate([np.full(len(l), k) for k, l in enumerate(nbrs)]).astype(int) if len(nbrs) else np.zeros(0, int); ti = np.concatenate([np.array(l, int) for l in nbrs]) if len(nbrs) else np.zeros(0, int)
-    keepm = (np.abs(eu[ei] - tiu[ti]) > skip) | (np.abs(ev[ei] - tiv[ti]) > skip)
-    keepm &= np.maximum(np.abs(su[np.minimum(eu[ei], nu - 1)] - su[np.minimum(tiu[ti], nu - 1)]), np.abs(sv[np.minimum(eu[ei], nu - 1), ev[ei]] - sv[np.minimum(tiu[ti], nu - 1), tiv[ti]])) > sep
-    ei, ti = ei[keepm], ti[keepm]
-    dv = e1[ei] - e0[ei]; E1 = (TB - TA)[ti]; E2 = (TC - TA)[ti]; h = np.cross(dv, E2); a_ = (E1 * h).sum(1); ok = np.abs(a_) > 1e-14; f = 1.0 / np.where(ok, a_, 1.0)
-    sv_ = e0[ei] - TA[ti]; uu = f * (sv_ * h).sum(1); q = np.cross(sv_, E1); vv = f * (dv * q).sum(1); tt = f * (E2 * q).sum(1)
-    hit = ok & (uu >= 0) & (vv >= 0) & (uu + vv <= 1) & (tt >= 0) & (tt <= 1)
-    for k in np.unique(ei[hit]): cross_row[eu[k]] += 1
+    cross_row = np.zeros(nu, int)
+    for c0 in range(0, len(mid), 1000):                                     # chunk: ball lists for a few edges at a time, memory bounded
+        nbrs = ttree.query_ball_point(mid[c0:c0 + 1000], rr)
+        ei = np.concatenate([np.full(len(l), c0 + k) for k, l in enumerate(nbrs)]).astype(int) if len(nbrs) else np.zeros(0, int); ti = np.concatenate([np.array(l, int) for l in nbrs]) if len(nbrs) else np.zeros(0, int)
+        if len(ei) == 0: continue
+        keepm = (np.abs(eu[ei] - tiu[ti]) > skip) | (np.abs(ev[ei] - tiv[ti]) > skip)
+        keepm &= np.maximum(np.abs(su[np.minimum(eu[ei], nu - 1)] - su[np.minimum(tiu[ti], nu - 1)]), np.abs(sv[np.minimum(eu[ei], nu - 1), ev[ei]] - sv[np.minimum(tiu[ti], nu - 1), tiv[ti]])) > sep
+        ei_, ti_ = ei[keepm], ti[keepm]
+        if len(ei_) == 0: continue
+        dv = e1[ei_] - e0[ei_]; E1 = (TB - TA)[ti_]; E2 = (TC - TA)[ti_]; h = np.cross(dv, E2); a_ = (E1 * h).sum(1); ok = np.abs(a_) > 1e-14; f = 1.0 / np.where(ok, a_, 1.0)
+        sv_ = e0[ei_] - TA[ti_]; uu = f * (sv_ * h).sum(1); q = np.cross(sv_, E1); vv = f * (dv * q).sum(1); tt = f * (E2 * q).sum(1)
+        hit = ok & (uu >= 0) & (vv >= 0) & (uu + vv <= 1) & (tt >= 0) & (tt <= 1)
+        for k in np.unique(ei_[hit]): cross_row[eu[k]] += 1
     edges = np.linspace(0, nu, rows + 1).astype(int); table = []; rep = []
     for r in range(rows):
         lo, hi = edges[r], max(edges[r + 1], edges[r] + 1); sel = (iu >= lo) & (iu < hi); mg = float(mingap[sel].min()) if sel.any() else np.inf; nc = int(close_pt[sel].sum()); nx = int(cross_row[lo:hi].sum())
@@ -241,3 +251,18 @@ def stack_capacity(tilts_deg, lengths, thickness_fn, clearance=0.008, u_free=0.3
                     len(ustar), len(ustar) - len(never) - len(late), u_free, len(late), float(np.min(ustar[late])) if len(late) else 0.0, float(np.max(ustar[late])) if len(late) else 0.0, len(never),
                     '' if not len(never) else '; first never-clearing tilt steps (deg): ' + ', '.join('%.2f->%.2f' % (np.degrees(th[k]), np.degrees(th[k + 1])) for k in never[:6])))]
     return Result(len(never) == 0 and len(late) == 0, rep, u_star=ustar)
+
+
+def stack_offsets(tilts_deg, lengths, thickness_fn, clearance=0.008, u_free=0.3):
+    """The per-layer RADIAL offset that clears a stack on a shared hinge from u_free onward, when tilt spacing alone cannot.
+    Layers attached at radii r_k (sorted by tilt, outer last): at distance d along the sheets the gap between adjacent layers is
+    (r_{k+1} - r_k) + d * dtheta, so choosing r_{k+1} - r_k = needed_gap - u_free * L * dtheta (floored at 0) clears the pair from u_free on.
+    Returns Result with .radii (n, attachment radius per layer, sorted by tilt) and .per_layer (the offset each layer needs). The total span
+    (radii[-1] - radii[0]) is what the receptacle must be: a real flower's receptacle has a span, which is exactly why its petals can overlap in
+    projection without colliding. This is the fix when stack_capacity says pairs never clear by tilt."""
+    tilts = np.radians(np.asarray(tilts_deg, float)); o = np.argsort(tilts); th = tilts[o]; L = np.asarray(lengths, float)[o]; need = float(thickness_fn(u_free)) + clearance
+    dth = np.diff(th); Lk = np.minimum(L[:-1], L[1:]); dr = np.maximum(0.0, need - u_free * Lk * dth); radii = np.concatenate([[0.0], np.cumsum(dr)])
+    worst = float(dr.max()); rep = [dict(name='stack_offsets', ok=True, worst=worst, per_layer=dr, radii=radii,
+                message='radial offset per layer (tilt order, inner to outer): %.4f..%.4f, total receptacle span %.3f over %d layers; pairs needing no offset (tilt alone already clears from u %.2f): %d of %d. With these radii the stack clears from u %.2f at every layer; tilt alone cleared %d of %d pairs there' % (
+                    float(dr.min()), worst, float(radii[-1]), len(radii), u_free, int((dr == 0).sum()), len(dr), u_free, int((dr == 0).sum()), len(dr)))]
+    return Result(True, rep, radii=radii, per_layer=dr)
