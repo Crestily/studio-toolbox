@@ -137,7 +137,23 @@ COLORS = {'body': (0.96, 0.78, 0.62), 'head': (0.98, 0.80, 0.64), 'hands': (0.96
           'jacket': (0.98, 0.52, 0.10), 'pants': (0.98, 0.52, 0.10), 'sandals': (0.12, 0.18, 0.45)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 
-# paint rules: rings around an axis, per eye (split by the sign of y). Angles in radians.
-COLOR_RULES = [dict(object='eyes', axis=(1, 0, 0), split=1,
-                    rings=[(0.20, (0.03, 0.03, 0.08)), (0.55, (0.15, 0.45, 0.95)), (0.72, (0.05, 0.12, 0.4)), (9, (1.0, 1.0, 1.0))],
-                    spot=(0.2, 0.09, (1, 1, 1)))]
+# paint rules (kind: rings | curves | box | gradient). Face coordinates: front = +x, eyes at y +-0.0427, z 1.5486, nose tip z 1.52.
+INK = (0.07, 0.04, 0.07)
+def _mir(pl): return [[p[0], -p[1], p[2]] for p in pl]
+_brow = [[0.1, 0.022, 1.580], [0.1, 0.045, 1.585], [0.1, 0.066, 1.577]]
+_lid = [[0.1, 0.022, 1.5655], [0.1, 0.043, 1.5700], [0.1, 0.064, 1.5600]]
+_wh = [[[0.1, 0.050, 1.524], [0.1, 0.0745, 1.530]], [[0.1, 0.050, 1.514], [0.1, 0.0755, 1.514]], [[0.1, 0.050, 1.504], [0.1, 0.0745, 1.498]]]
+COLOR_RULES = [
+    dict(object='eyes', kind='rings', axis=(1, 0, 0), split=1,
+         rings=[(0.20, (0.03, 0.03, 0.08)), (0.55, (0.15, 0.45, 0.95)), (0.72, (0.05, 0.12, 0.4)), (9, (1.0, 1.0, 1.0))], spot=(0.2, 0.09, (1, 1, 1))),
+    dict(object='head', kind='curves', polylines=[_brow, _mir(_brow), _lid, _mir(_lid)], width=0.0022, color=INK),
+    dict(object='head', kind='curves', polylines=[[[0.1, -0.02, 1.490], [0.1, 0.0, 1.486], [0.1, 0.02, 1.490]]], width=0.0017, color=(0.45, 0.15, 0.15)),
+    dict(object='head', kind='curves', polylines=[[[0.1, -0.006, 1.514], [0.1, 0.0, 1.511], [0.1, 0.006, 1.514]]], width=0.0013, color=(0.6, 0.3, 0.25)),
+    dict(object='head', kind='curves', polylines=_wh + [_mir(w) for w in _wh], width=0.0012, color=(0.45, 0.2, 0.15)),
+    dict(object='hair_mass', kind='gradient', axis=(0, 0, 1), v0=1.38, v1=1.72, c0=(0.88, 0.62, 0.08), c1=(1.0, 0.93, 0.38)),
+    dict(object='jacket', kind='box', lo=(None, None, 1.385), hi=(None, None, None), color=(0.12, 0.22, 0.55)),
+]
+
+SUBDIV = {'head': 2}
+TOON_SMOOTH = {'jacket': 6, 'pants': 6, 'body': 3}
+SPACING = dict(globals().get('SPACING', {}), head=0.0025)

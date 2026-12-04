@@ -324,3 +324,6 @@ One global warp of the assembled figure by height-only curves: dx, dy, twist, ro
 
 ## 05:09 look track (core16): toon_render, paint_rings
 splat_buffers + toon_render: flat colour, N hard light bands (band_edges, shadow_tints), outline from depth jumps, normal jumps and part changes, separate silhouette/inner widths. paint_rings: colour by angle ring around an axis (eye, target, flower), per side by `split`. Scene data: COLORS, COLOR_RULES in scenes/naruto_data.py. Run: TOON=1 UP=2 SS=3 SPS=1.5 python3 scripts/mesh_scene.py scenes/naruto_data.py /downloads/_t front,... UP=3 runs out of memory.
+
+## 05:11 look track batch 2 (core16): decals and paint rules
+paint_curves (projected decal lines), paint_box, paint_gradient, apply_paint (rule list), SUBDIV (per object mesh subdivision so thin lines resolve), TOON_SMOOTH (smoother normals for cel bands on cloth). Rules are data in scenes/naruto_data.py COLOR_RULES. Face: brows, lid lines, mouth, nose, whisker marks. Collar colour box.

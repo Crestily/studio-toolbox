@@ -42,6 +42,8 @@ for host, sp_ in getattr(m, 'STRANDS', {}).items():
     COL.append(np.tile(_C.get(host, _DC), (len(sv2), 1))); GRP.append(np.full(len(sv2), len(GRP) + 100))
     V.append(sv2); Nn.append(sn2); SPC.append(np.full(len(sv2), float(sp_.get('spacing', 0.0016)))); print('strands', len(sv2), 'points', flush=True)
 for name, (v, f) in meshes.items():
+    for _ in range(getattr(m, 'SUBDIV', {}).get(name, 0)):
+        v, f = mesh_subdivide(v, f); v = mesh_smooth(v, f, iters=1, lam=0.3)
     n = mesh_normals(v, f)
     for r in ([] if os.environ.get('DRAPE') and name in ('jacket', 'pants') else RECIPE.get(name, [])):
         k = r.get('kind', 'wrinkle')
@@ -53,13 +55,15 @@ for name, (v, f) in meshes.items():
         v0, f0 = meshes[name]; n0 = mesh_normals(v0, f0)
         print(name, 'flat share before %.3f after %.3f' % (check_flat(v0, n0, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac'], check_flat(v, n, cell=0.03, max_spread=0.004, min_verts=40)['flat_area_frac']))
     COL.append(np.tile(_C.get(name, _DC), (len(v), 1))); GRP.append(np.full(len(v), len(GRP)))
+    _ts = getattr(m, 'TOON_SMOOTH', {}).get(name, 0)
+    if os.environ.get('TOON') and _ts: n = mesh_normals(mesh_smooth(v, f, iters=_ts, lam=0.5), f)
     V.append(v); Nn.append(n); SPC.append(np.full(len(v), getattr(m, 'SPACING', {}).get(name, 0.0045)))
 COL = np.concatenate(COL); GRP = np.concatenate(GRP); V = np.concatenate(V); Nn = np.concatenate(Nn)
 _names = list(meshes.keys())
-for _r in getattr(m, 'COLOR_RULES', []):
-    from core16 import paint_rings
-    gi = len(getattr(m, 'STRANDS', {})) + _names.index(_r['object'])
-    COL = paint_rings(V, COL, GRP == gi, _r['axis'], _r['rings'], _r.get('split'), _r.get('spot'))
+from core16 import apply_paint
+_gi = {nm: len(getattr(m, 'STRANDS', {})) + i for i, nm in enumerate(_names)}
+_gi.update({h: 100 + i for i, h in enumerate(getattr(m, 'STRANDS', {}))})
+COL = apply_paint(V, Nn, COL, lambda o: GRP == _gi[o], getattr(m, 'COLOR_RULES', []))
 SPC = np.concatenate(SPC); print('displace %.1f s' % (time.time() - t))
 for view in sys.argv[3].split(','):
     t = time.time(); l = m.scene_form.lights if view.endswith('form') else m.scene.lights

@@ -109,3 +109,49 @@ def paint_rings(verts, colors, mask, axis, rings, split=None, spot=None):
             m = np.arccos(np.clip(d @ sdir, -1, 1)) < spot[1]; col[m] = spot[2]
         out[g] = col
     return out
+
+
+def paint_curves(verts, normals, colors, mask, polylines, width, color, proj_dir=(1, 0, 0), facing=0.2):
+    """Decal lines: paint vertices whose position, flattened along proj_dir, lies within `width` of a polyline. Polylines are
+    lists of 3D points (the component along proj_dir is ignored); only vertices facing proj_dir are painted, so a line on the
+    front does not show through the back. Eyebrows, mouth, seams, stripes, whisker marks, hatching."""
+    out = colors.copy(); d = np.asarray(proj_dir, float); d /= np.linalg.norm(d)
+    idx = np.nonzero(mask & ((normals @ d) > facing))[0]
+    P = verts[idx] - np.outer(verts[idx] @ d, d)
+    hit = np.zeros(len(idx), bool)
+    for pl in polylines:
+        pl = np.asarray(pl, float); pl = pl - np.outer(pl @ d, d)
+        for a, b in zip(pl[:-1], pl[1:]):
+            ab = b - a; t = np.clip(((P - a) @ ab) / max(ab @ ab, 1e-12), 0, 1)
+            hit |= np.linalg.norm(P - (a + t[:, None] * ab), axis=1) < width
+    out[idx[hit]] = color
+    return out
+
+
+def paint_box(verts, colors, mask, lo, hi, color, soft=0.0):
+    """Colour every masked vertex inside an axis box (use None for open sides). Panels, collars, stripes, bands."""
+    m = mask.copy()
+    for k in range(3):
+        if lo[k] is not None: m &= verts[:, k] >= lo[k]
+        if hi[k] is not None: m &= verts[:, k] <= hi[k]
+    out = colors.copy(); out[m] = color
+    return out
+
+
+def paint_gradient(verts, colors, mask, axis, v0, v1, c0, c1):
+    """Blend the colour along an axis between two values: roots to tips, base to top, near to far."""
+    t = np.clip((verts @ np.asarray(axis, float) - v0) / (v1 - v0), 0, 1)[:, None]
+    out = colors.copy(); out[mask] = (np.asarray(c0)[None] * (1 - t) + np.asarray(c1)[None] * t)[mask]
+    return out
+
+
+def apply_paint(verts, normals, colors, group_of, rules):
+    """Run a list of paint rules (dicts with kind = rings | curves | box | gradient and an `object`), in order. group_of maps an
+    object name to a boolean mask over verts. All parameters are data."""
+    for r in rules:
+        mask = group_of(r['object']); k = r['kind']
+        if k == 'rings': colors = paint_rings(verts, colors, mask, r['axis'], r['rings'], r.get('split'), r.get('spot'))
+        elif k == 'curves': colors = paint_curves(verts, normals, colors, mask, r['polylines'], r['width'], r['color'], r.get('proj_dir', (1, 0, 0)))
+        elif k == 'box': colors = paint_box(verts, colors, mask, r['lo'], r['hi'], r['color'])
+        elif k == 'gradient': colors = paint_gradient(verts, colors, mask, r['axis'], r['v0'], r['v1'], r['c0'], r['c1'])
+    return colors
