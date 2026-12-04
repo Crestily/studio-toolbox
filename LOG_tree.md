@@ -1058,3 +1058,29 @@ ATTRACT MODE WITHDRAWN, recorded so it is not rebuilt: it produced a mushroom (m
 with a flat top) and a shell-following vine, measured median radius 3.98 m against 0.26 m for the tips mode at the
 time. The tips mode replaced it in the build path. It is not reachable from the scene now and should stay that way
 until someone has a reason and a measurement that says otherwise.
+
+## Lateral count per parent: one per metre at every order
+
+  order  parents  length median  laterals median  laterals per metre
+   1      222        1.17 m           1.0            0.86
+   2      168        2.07 m           2.0            0.99
+   3       42        3.87 m           4.0            1.04
+   4       13        5.66 m           6.0            1.06
+   5        1       17.54 m          14.0            0.80
+449 of 895 branches carry no laterals at all.
+
+So the count law is already length-proportional and the same at every order - about one lateral per metre - and the
+trunk gets 14 over 16.4 m, the same 0.85/m. The crown is sparse not because the count law differs at the top but
+because the count law is uniform and low: a crown that has to fill a 6.3 m radius with one lateral per metre of
+parent never gets the branch count. That is a single declared count law to change, not two.
+
+TWO LAWS, ONE MECHANISM (the general framing, for whoever picks this up): where a lateral departs along its
+parent, and how long it then grows, are independent properties. Tip competition decides both at once, and when it
+does the departure distribution collapses to wherever competition is weakest - the top - whatever the shape was
+supposed to be. Split them: a departure distribution along the parent (a declared function of parent length and
+order) and apical dominance as a separate law for LENGTH only. Then any branching form is those two laws plus a
+stop rule, and no form needs a new engine.
+
+RADIAL TARGET to fail against: length-weighted mass in the inner 2 m of a 6.3 m crown radius at least a quarter of
+the mass in the outer 2 m, and no 0.5 m bin above about a fifth of the total. Current: inner 2 m 0.077, outer
+2 m (4.3-6.3) 0.348, peak bin 0.207. Fails both.

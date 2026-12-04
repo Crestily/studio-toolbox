@@ -504,7 +504,13 @@ def build(verbose=True):
     # A DECLARED MINIMUM VISIBLE RADIUS. Measured: 896 of 897 branches had a tip radius below 6 mm, and at 41 px
     # per metre a 4 mm twig is 0.16 px wide, so it drew as a row of sample points - the dotted line in p60. The
     # minimum is a declared render constant, not an emergent one.
-    _minr = float(os.environ.get('MIN_VIS_R', '0.006'))
+    # r_min IS DERIVED, NOT CHOSEN: r_min = target_px / (2 * px_per_metre). A 6 mm radius chosen first was
+    # 0.50 px at 41.4 px/m and still dotted, which is a guess dressed as a declaration. Both numbers print.
+    _pxm = float(os.environ.get('PX_PER_M', '41.4'))
+    _tpx = float(os.environ.get('MIN_VIS_TARGET_PX', '1.0'))
+    _minr = float(os.environ.get('MIN_VIS_R', str(_tpx / (2.0 * _pxm))))
+    print('  minimum visible radius %.4f m = %.2f px at %.1f px/m (target %.2f px)' % (
+        _minr, _minr * 2.0 * _pxm, _pxm, _tpx))
     if _minr > 0:
         net.r = np.maximum(net.r, _minr)
     _ln = int(globals().get('_LEADER_N', 0))
