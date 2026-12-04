@@ -356,3 +356,9 @@ Shells over the skin read as slabs, so the jacket, collar, sleeves, pants waist 
 Render `_n6_all.png` (front, 3/4). Reads as a full figure now: sloped shoulders, separate sleeves, long legs, small head.
 Bugs: pants waist pokes below the jacket hem as a bib/flap; hair is still a bowl; band sits over the eyes; no neck; sleeves too fat; hands are mitts; face has no features at size.
 Next: pants under the jacket (shorter waist piece), band above the brow and thinner, neck length, sleeve taper, hair clumps pointing up and out, face sculpt at the new head size, then the pose spec.
+
+## 05:50 NEW figure stage 3: head, hair, band, face
+Head sized to 6.2 heads (hu 0.277 m), skull 0.84 x 0.92 hu, ears as separate ellipsoids. Hair: shell 0.018 over the skull cut above the brow, three clump layers (width 0.012 to 0.020), gradient paint. Band and plate sit on the hair shell above the brow. Face: 9 facet planes, sculpt moves (socket, nose bridge and tip, lips, mouth line), paint curves for brows, lids, mouth, whisker marks, ring paint for the iris. Eyes are placed by a ray march on the head field (`_face_x`) so they sit in the socket instead of floating.
+Read `_n17_all.png`: eyes now read as eyes in sockets, brow, nose, mouth and whiskers all present.
+Still wrong: hair is a wig of flat shards (needs rounder clumps and a nape), whiskers are dashes, cheeks patchy, jacket has a slot under the collar, hands are mitts, figure is a stiff stand (no pose yet).
+Next: pose spec for this rig (joint_bend on the arm and leg chains from the rig landmarks), jacket waist taper, hands from limb fingers, hair clumps.

@@ -41,6 +41,7 @@ RV = []; RN = []; V = []; Nn = []; SPC = []; COL = []; GRP = []; t = time.time()
 _C = getattr(m, 'COLORS', {}); _DC = getattr(m, 'DEFAULT_COLOR', (0.7, 0.7, 0.7))
 from core13 import build_strands
 for host, sp_ in getattr(m, 'STRANDS', {}).items():
+    if sp_['surface'] not in meshes: continue
     sv, sf = meshes[sp_['surface']]
     fs = [O[k].sdf for k in sp_['keep_out']]
     ko = (lambda P, fs=fs: np.min(np.stack([f(P) for f in fs], 0), 0)) if fs else None
