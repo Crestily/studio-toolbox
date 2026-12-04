@@ -459,17 +459,22 @@ def _fix_tjunctions(V, F, tol, rounds=6):
                 t = float((V[v] - a) @ ab) / L2
                 if t <= 1e-9 or t >= 1 - 1e-9: continue
                 if np.linalg.norm(V[v] - (a + t * ab)) <= tol:
-                    splits.setdefault(int(bnd[k] // 3), []).append((int(bnd[k] % 3), int(v), t)); found += 1
+                    splits.setdefault(int(bnd[k] // 3), []).append(((int(ea[k]), int(eb[k])), int(v), t)); found += 1
         if not found: break
         keep = np.ones(len(F), bool); new = []
         for f, lst in splits.items():
             keep[f] = False
             tris = [tuple(F[f])]
             for _e, v, _t in lst:
+                ea_, eb_ = _e; Pe = V[ea_]; De = V[eb_] - Pe; Le2 = float(De @ De)
+                def _on_edge(w):    # w lies on the boundary edge this vertex was found for (within tol)
+                    tw = float((V[w] - Pe) @ De) / Le2
+                    return -1e-9 <= tw <= 1 + 1e-9 and np.linalg.norm(V[w] - (Pe + tw * De)) <= tol
                 for ti, tr in enumerate(tris):
                     done = False
                     for i in range(3):
                         a, b, c = tr[i], tr[(i + 1) % 3], tr[(i + 2) % 3]
+                        if not (_on_edge(a) and _on_edge(b)): continue      # split ONLY a piece of the edge v was found on; never another edge of the face
                         pa, pb = V[a], V[b]; ab = pb - pa; t = float((V[v] - pa) @ ab) / float(ab @ ab)
                         if 1e-9 < t < 1 - 1e-9 and np.linalg.norm(V[v] - (pa + t * ab)) <= tol and v not in tr:
                             tris[ti] = (a, v, c); tris.append((v, b, c)); done = True; break
