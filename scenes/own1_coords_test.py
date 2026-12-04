@@ -50,3 +50,8 @@ VA = core41.fuse([tubeA], k=K, h=0.008)[0]
 chs = own1.channels(fields, VA, k=K, subset=[0])
 print('subset half: owner values %s (original index space), U finite %s, column 1 NaN %s' % (np.unique(chs['owner']).tolist(), bool(np.isfinite(chs['U'][:, 0]).all()), bool(np.isnan(chs['U'][:, 1]).all())))
 t0 = time.time(); own1.channels(fields, Vr, k=K); print('channels cost on %d verts: %.3fs (%.1f us/vertex, 2 fields)' % (len(Vr), time.time() - t0, 1e6 * (time.time() - t0) / len(Vr)))
+print('--- mark1 ruler on the red ring (own1 channel -> mark1.measure)')
+import mark1
+mA = W[:, 0] > 0.5
+r = mark1.measure(U[mA, 0], TH[mA, 0], Cc[mA], mark1.Region(u_range=(0.40, 0.45), name='ring'), (255, 0, 0))
+print('\n'.join(mark1.report_lines(r)))

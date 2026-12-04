@@ -401,17 +401,51 @@ def teeth_tri(T, r0, depth, sharp=1.0):
 
 
 # ---------------- smooth union of swept volumes (general: any set of tubes, beams, ribs, branches)
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06):
+def pick_up(ctrl, prefer=(0, 0, 1), fallback=(1, 0, 0), min_angle=35.0):
+    """Choose the `up` hint for sweep()/sweep_field() so the section axes mean the same thing on every member.
+    CONVENTION (all sweeps): B = the part of `up` perpendicular to the tangent; section w = radius along B, h = radius
+    along N = T x B (the other way round the section). So with up=(0,0,1) on a horizontal member, w is the vertical
+    radius and h the lateral one. A near-vertical member (leg, stem, horn) has no horizontal-in-`up` direction, so
+    `prefer` degenerates: B swings with tiny tangent changes. pick_up returns `prefer` unless the mean tangent is within
+    min_angle degrees of it, else `fallback` (default world x, so w = fore-aft, h = side-to-side on a standing member).
+    Pass up='auto' to sweep_field to call this."""
+    C = np.asarray(ctrl, float)
+    t = _unit(C[-1] - C[0])
+    p = _unit(np.asarray(prefer, float))
+    ang = np.degrees(np.arccos(np.clip(abs(float(t @ p)), 0, 1)))
+    return tuple(prefer) if ang > min_angle else tuple(fallback)
+
+
+def section_axes(ctrl, up, smooth_path=True, ds=0.003):
+    """The (B, N) unit vectors at the start of a sweep, i.e. what section w and h point along. For checking a convention
+    before building a part: w follows B, h follows N."""
+    C = np.asarray(ctrl, float)
+    P = spline(C, ds) if (smooth_path and len(C) > 2) else _resample(C, ds)[0]
+    if isinstance(up, str):
+        up = pick_up(C)
+    T, B, N = _frames(P, up)
+    return B[0], N[0]
+
+
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
-    Same arguments as sweep(). Ends are flat. Carries .bmin/.bmax so fuse() can size its grid, and
+    Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
     .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
     section (0 = +side axis), so a pattern can be a function of where on the sweep a point is.
     Distance is exact on the surface and a first-order estimate away from it.
     pieces>1: the path is cut into that many overlapping runs (overlap = fraction of the path shared at each
     cut) and the solid is their union. One nearest-point lookup cannot represent a sweep that passes close to
-    itself (a coil whose turns overlap, a path that doubles back); each run has its own lookup, so it can."""
+    itself (a coil whose turns overlap, a path that doubles back); each run has its own lookup, so it can.
+    cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
+    cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. KNOWN LIMIT: the round cap is
+    exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.
+    up: a vector, or 'auto' (see pick_up; the B/N section-axes convention is documented there).
+    KNOWN LIMIT of 'auto': pick_up judges a member by its END-TO-END tangent (first to last control point), so a member that
+    bends from near-horizontal to near-vertical (a neck, a tail near the rump) can pick the wrong frame side; pass up explicitly there."""
     from scipy.spatial import cKDTree
     C = np.asarray(ctrl, float)
+    if isinstance(up, str):
+        up = pick_up(C)
     P = spline(C, ds) if (smooth_path and len(C) > 2) else _resample(C, ds)[0]
     n_all = len(P)
     u = np.linspace(0, 1, n_all)
@@ -443,6 +477,11 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         ds_ = (q - 1.0) / np.maximum(g, 1e-9)
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
         e = np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
+        if cap == 'round':
+            rr = np.minimum(wi, hi); ca = np.maximum(cap_depth * rr, 1e-6); ec = np.maximum(e, 0.0)
+            capd = (np.sqrt(xb ** 2 + xc ** 2 + (ec / ca) ** 2) - 1.0) * rr
+            d = np.where(e > 0, capd, ds_)
+            return d, i + R['i0'], np.arctan2(pc / hi, pb / wi)
         out = (ds_ > 0) & (e > 0)
         d = np.where(out, np.hypot(ds_, e), np.maximum(ds_, e))
         return d, i + R['i0'], np.arctan2(pc / hi, pb / wi)
