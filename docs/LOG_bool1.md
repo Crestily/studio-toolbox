@@ -230,3 +230,15 @@ angle matters on top of the ratio, and penetration moves the plain crease itself
 Policy (main): no operator fixes a shallow limb junction; use a mass over the root. Where a junction must be
 blended with no mass, round is the choice (lower and shorter ridge at matched crease). smin stays for anything
 built on it. Code default of fuse stays op='smin' so existing scenes do not change; callers pass op='round'.
+
+### Part E: curved parent (main's relay of the skinning agent's femur numbers)
+Child rc=0.1 into a parent cylinder or sphere, Rp 0.13 and 0.25, at 90 and 45 deg, h=0.003, plain union
+within 0.2% of Monte Carlo on all eight. Contact loop measured on the plain-min mesh: 0.213x0.207 (90 deg),
+0.297x0.213 (45 deg) for cylinders; 0.21x0.21 for spheres at both angles. Contact does not grow with parent
+curvature; it is 2rc/sin(a) for the child, not a function of Rp. The 2r/sin(a/2) formula was equal-radius only
+(I wrote it as a general one; main described it as a half-space formula, which is not what I derived). The femur
+case (rc 0.155, trunk 0.195, contact 0.47 so about 41 deg local crossing, k 0.0952, crease 48.1) is NOT
+reproduced: nearest rig case is cylinder Rp 0.25 at 45 deg, crease 19.8 (smin) / 12.7 (round) at k=0.095.
+Still open: the femur's trunk is not a cylinder or sphere, and the local crossing may be shallower than 41 deg.
+Caveat: round at Rp=0.25 cyl 45 deg gave 51.5 deg at k=0.05, worse than at k=0.02 and 0.095; one run, not
+chased, possibly mesh-scale (h=0.003) interaction with the saddle crease.

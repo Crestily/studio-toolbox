@@ -309,3 +309,71 @@ for alpha_deg in (90.0, 45.0, 30.0, 20.0):
                     line += "\n      apex profile (mm along join): " + " ".join(f"{v:.2f}" for v in prof)
                 print(line)
         print()
+
+# ---------------------------------------------------------------- part E: curved parent
+print()
+print("E. curved parent: child radius rc entering a parent of radius Rp (cylinder or sphere); contact length")
+print("   MEASURED on the plain-min mesh (extent of the both-surfaces loop along its principal axis), not from a formula")
+
+
+def capsule_free(axis, length, rad, start=(0.0, 0.0, 0.0)):
+    """Capped cylinder of radius rad whose axis runs from `start` for `length` along `axis`."""
+    ax = np.asarray(axis, float); st = np.asarray(start, float)
+
+    def f(P):
+        Q = np.asarray(P, float) - st
+        u = Q @ ax - length / 2
+        w = Q - np.outer(Q @ ax, ax)
+        dr = np.linalg.norm(w, axis=1) - rad
+        dz = np.abs(u) - length / 2
+        return np.minimum(np.maximum(dr, dz), 0.0) + np.hypot(np.maximum(dr, 0), np.maximum(dz, 0))
+    ext = np.abs(ax) * length / 2 + rad * np.sqrt(1.0 - np.minimum(ax * ax, 1.0))
+    ctr = st + ax * length / 2
+    f.bmin = ctr - ext; f.bmax = ctr + ext
+    return f
+
+
+def sphere_f(R):
+    def f(P):
+        return np.linalg.norm(np.asarray(P, float), axis=1) - R
+    f.bmin = np.full(3, -R); f.bmax = np.full(3, R)
+    return f
+
+
+rc = 0.1
+for pname, Rp in (("cyl", 0.13), ("cyl", 0.25), ("sphere", 0.13), ("sphere", 0.25)):
+    for alpha_deg in (90.0, 45.0):
+        alpha = np.radians(alpha_deg)
+        a2 = np.array([np.cos(alpha), 0.0, np.sin(alpha)])
+        if pname == "cyl":
+            par = capsule_free((1, 0, 0), 0.9, Rp, start=(-0.45, 0, 0))
+        else:
+            par = sphere_f(Rp)
+        chd = capsule_free(a2, 0.5, rc)
+        bmin = np.minimum(par.bmin, chd.bmin); bmax = np.maximum(par.bmax, chd.bmax)
+        P = rng.random((2_000_000, 3)) * (bmax - bmin) + bmin
+        v_mc = float(((par(P) < 0) | (chd(P) < 0)).mean() * np.prod(bmax - bmin))
+
+        def mk(op, kk):
+            V, F = C.fuse([par, chd], k=kk, h=0.003, op=op)
+            return B.weld((V, F), 0.15 * 0.003)
+
+        def jmask(em):
+            return (np.abs(par(em)) < 0.05) & (np.abs(chd(em)) < 0.05)
+        V0, F0 = mk('smin', 0.0)
+        v0 = float(np.einsum('ij,ij->i', V0[F0[:, 0]], np.cross(V0[F0[:, 1]], V0[F0[:, 2]])).sum() / 6.0)
+        assert abs(v0 - v_mc) / v_mc < 0.03, f"E {pname} Rp={Rp} a={alpha_deg:g}: plain {v0:.6e} vs MC {v_mc:.6e}"
+        on = V0[(np.abs(par(V0)) < 0.009) & (np.abs(chd(V0)) < 0.009)]
+        c = on - on.mean(0)
+        ev, evec = np.linalg.eigh(c.T @ c)
+        proj = c @ evec[:, -1]; proj2 = c @ evec[:, -2]
+        L_ext = float(np.percentile(proj, 99) - np.percentile(proj, 1))
+        L_ext2 = float(np.percentile(proj2, 99) - np.percentile(proj2, 1))
+        conc0 = dihedral_sharpest_concave(V0, F0, em_mask=jmask)
+        print(f"{pname} Rp={Rp} rc={rc} alpha={alpha_deg:g}: plain {(v0 - v_mc) / v_mc * 100:+.2f}% vs MC, "
+              f"crease {conc0:.1f} deg, contact loop extent {L_ext:.3f} x {L_ext2:.3f} ({len(on)} verts)")
+        for op in ('smin', 'round'):
+            for kk in (0.02, 0.05, 0.095):
+                V, F = mk(op, kk)
+                print(f"   {op:<6} k={kk:<5g} L/k={L_ext / kk:5.1f}  crease {dihedral_sharpest_concave(V, F, em_mask=jmask):6.1f} deg")
+        print()
