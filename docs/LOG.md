@@ -1533,3 +1533,10 @@ sheet. n=2 is not a calibration. Treat every weight and every score scale as a g
 
 ## IN PROGRESS: core/surfpat1.py (surface parameterisation + curvature adaptation) [plan, written before building]
 Approach: scalar field u on the mesh (heat-method geodesic distance from sources, or a coordinate), iso-lines at chosen levels = rows, points along each row by arclength = columns (closed rows close exactly: n=round(L/step), spacing L/n). Distortion = |grad u| per triangle (1 = true distance) plus measured row gap / column spacing vs requested, with offenders listed and optionally dropped. Curvature (cotan mean + angle-deficit Gaussian, principal k1 k2) sampled at any surface point; adaptive row/column steps from a curvature function. Tiles = grid quads subdivided and projected on the surface so neighbours share edges exactly. Test: colonnade / tile skin / ribbed shell through the SAME calls, only numbers change. numpy + scipy.sparse, imports nothing from other cores.
+
+## VARIATION API addendum 2: assign_variants (core/vary1.py)
+`assign_variants(points (N,3), K, by=None|array|Rule, weights=None, zone=0.0, mix=1.0, neighbours=8, seed=0, tol=0.1, cluster_limit=1.35, M=None) -> Assignment`
+`.index` = plain int64 array in input order (bind straight to an instance column); `.report` / `.message()` / `.ok`.
+`by`: any per-point numbers or a Rule (ranked, so scale is irrelevant). `zone` 0..1 steers variants by `by` (1 = strict zones, 0 = ignore). `mix` 0..1 spatial anti-clustering (assigned in random order, avoiding excess of a variant among nearest neighbours; shares kept on target by a deficit term).
+Report states what was PRODUCED: counts/shares vs wanted (FAIL beyond tol), same-variant neighbour pairs vs the random expectation (FAIL above cluster_limit when mix>0), largest single-variant patch. 22k points in about 0.5 s.
+Measured: weights 60/30/10 -> 60/30/10, clustering 0.78x random; zone=0.5 by x gives 1.58x (FAIL, zones are clustered by design); zone=1, mix=0 -> clean strips.

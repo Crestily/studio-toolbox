@@ -217,3 +217,63 @@ def vary(M, seed=0, channels=(), pos=None, ctx=None, tilt_limit=None):
     out = np.tile(np.eye(4), (N, 1, 1)); out[:, :3, :3] = Rg * sc[:, None, :]; out[:, :3, 3] = P
     if 'colour' not in attrs: attrs['colour'] = np.ones((N, 3))
     return Varied(out, attrs, us, dist, flipped, mt)
+
+
+# ---------------------------------------------------------------- standalone variant assignment for point sets
+class Assignment:
+    """index: plain int64 array, same order as the input points. report: list of dicts; ok/message like Varied."""
+    def __init__(self, index, report): self.index, self.report = index, report
+    @property
+    def ok(self): return all(r['ok'] for r in self.report)
+    def message(self): return '; '.join(('OK ' if r['ok'] else 'FAIL ') + r['message'] for r in self.report)
+    def __array__(self, dtype=None): return self.index if dtype is None else self.index.astype(dtype)
+
+
+def assign_variants(points, K, by=None, weights=None, zone=0.0, mix=1.0, neighbours=8, seed=0, tol=0.1, cluster_limit=1.35, M=None):
+    """Variant index (0..K-1) per point, plain int array in input order.
+      by: what steers the choice: None (no preference), an (N,) array of any per-point numbers, or a Rule (evaluated with ctx from
+          `M` placements, or from the points as positions). Values are ranked, so any scale works.
+      weights: wanted share per variant (default equal).
+      zone: 0..1. 0 = ignore `by`; 1 = variants follow `by` in strict zones (low values -> variant 0 ...); between = soft preference.
+      mix: 0..1 strength of the spatial anti-clustering. Points are assigned in random order and avoid the variants already
+          taken by their nearest `neighbours`, so a variant does not form blocks; shares stay on target through a deficit term.
+    Report states what was PRODUCED: counts and shares vs wanted (FAIL beyond `tol` absolute), clustering ratio (same-variant
+    nearest-neighbour pairs / what random placement gives; FAIL above cluster_limit when mix > 0 was asked), and the largest same-variant
+    patch as a share of points."""
+    P = np.asarray(points, float).reshape(-1, 3); N = len(P); w = np.ones(K) / K if weights is None else np.asarray(weights, float) / np.sum(weights)
+    rng = np.random.default_rng(seed)
+    if by is None: q = np.full(N, 0.5)
+    else:
+        if isinstance(by, Rule) or (callable(by) and not isinstance(by, np.ndarray)):
+            Mx = np.tile(np.eye(4), (N, 1, 1)) if M is None else M
+            if M is None: Mx[:, :3, 3] = P
+            vals = _lift(by)(Ctx(Mx, seed, P))
+        else: vals = np.asarray(by, float)
+        q = (np.argsort(np.argsort(vals, kind='stable'), kind='stable') + 0.5) / N
+    edges = np.r_[0, np.cumsum(w)]; centre = (edges[:-1] + edges[1:]) / 2; half = w / 2
+    aff = np.exp(-((q[:, None] - centre[None]) / np.maximum(half[None] * 1.2, 1e-3)) ** 2)                      # (N,K) soft zones
+    kk = min(neighbours + 1, N)
+    try:
+        from scipy.spatial import cKDTree
+        nb = cKDTree(P).query(P, k=kk)[1].reshape(N, -1)[:, 1:] if kk > 1 else np.zeros((N, 0), int)
+    except Exception:
+        D = np.linalg.norm(P[:, None] - P[None], axis=2); nb = np.argsort(D, 1)[:, 1:kk]
+    out = np.full(N, -1, np.int64); cnt = np.zeros(K); order = rng.permutation(N); noise = rng.random((N, K)) * 0.05
+    for step, i in enumerate(order):
+        sc = zone * 2.0 * aff[i] + noise[i]
+        if mix > 0 and nb.shape[1]:
+            nv = out[nb[i]]; nv = nv[nv >= 0]
+            if len(nv): sc = sc - mix * 1.5 * np.maximum(np.bincount(nv, minlength=K) / len(nv) - w, 0)          # penalise only EXCESS of a variant nearby
+        sc = sc + 6.0 * (w - cnt / (step + 1))                                                # keep shares on target as we go
+        k = int(np.argmax(sc)); out[i] = k; cnt[k] += 1
+    counts = np.bincount(out, minlength=K); share = counts / N; dev = np.abs(share - w); okd = bool((dev <= tol).all())
+    same = (out[nb] == out[:, None]).mean() if nb.shape[1] else 0.0; rand = float((share ** 2).sum()); ratio = same / max(rand, 1e-9)
+    okc = (mix <= 0) or ratio <= cluster_limit
+    # largest same-variant patch via the neighbour graph
+    try:
+        import scipy.sparse as sp, scipy.sparse.csgraph as cg
+        r = np.repeat(np.arange(N), nb.shape[1]); c = nb.ravel(); m = out[r] == out[c]; G = sp.coo_matrix((np.ones(m.sum()), (r[m], c[m])), shape=(N, N)); nc, lab = cg.connected_components(G, directed=False); big = np.bincount(lab).max() / N
+    except Exception: big = float('nan')
+    rep = [dict(name='variant_share', ok=okd, worst=float(dev.max()), counts=counts.tolist(), message='produced %s of %d (wanted %s)%s' % (', '.join('%d: %d (%.0f%%)' % (k, c, 100 * s) for k, (c, s) in enumerate(zip(counts, share))), N, ', '.join('%.0f%%' % (100 * x) for x in w), '' if okd else '  variant %d off by %.0f points' % (int(dev.argmax()), 100 * dev.max()))),
+           dict(name='variant_mixing', ok=okc, worst=float(ratio), message='same-variant neighbour pairs %.2fx what random placement gives (%.0f%% vs %.0f%%); largest single-variant patch %.1f%% of points%s' % (ratio, 100 * same, 100 * rand, 100 * big, '' if okc else '  CLUSTERED: blocks of one variant (limit %.2fx)' % cluster_limit))]
+    return Assignment(out, rep)
