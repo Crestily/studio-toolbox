@@ -1510,3 +1510,18 @@ sheet. n=2 is not a calibration. Treat every weight and every score scale as a g
   reports 0.25/0.25 for the reference, which matches the TOP of the building, not its base: he is numbering from the
   ground up. Both of us are measuring the same shape; the label disagrees. Until that is settled, quote the numbers
   with the direction ("0.20 at the top" / "0.62 at the base") and not the bare band index.
+
+## pass 22 (tree5, 12:39) - low limbs foliated, leaf colour brightened
+- Low limbs: stronger upward intent (up0 0.70 for the three lowest) and a lower leaf tier (z 3.9) - their tips now carry foliage instead of snaking bare below the crown.
+- Leaf colour pushed brighter and yellower (0.47, 0.59, 0.20) with a wider tint spread (0.40, hue 0.14), aimed at the scorer's colour 0.44 and missing bright tones.
+- Score: OVERALL 58.8 (+13.8 vs the previous pair). Weakest: top-left 40, bottom-left 54, top-right 57. Silhouette IoU 0.65, colour 0.47, edge ratio 0.70.
+- 22,420 connected branches (1,006 field + 21,414 tubed), 10 generations.
+- Honest gaps: one bare dangling limb tip remains at bottom-right; top-left crown thinner than the reference; trunk base partly hidden behind the low limbs; colour still 0.47.
+
+## pass 23-26 (tree5, 13:02) - leaves bound to branch order, foliage on the shell, void acceptance
+- Rule change, no new machinery: leaves are bound to BRANCH ORDER, not radius. Order 6-7 twigs carry sparse loose tufts (25% of budget), order 8+ terminals carry the mass (75%), and only twigs on the crown's outer shell (envelope q 0.5..1.1) carry any - the interior stays bare wood, which is where the sky gaps come from. fill_clumps gained min_level and aim_along (aims follow the twig direction).
+- Twig density: laterals back to 1 after laterals=2 showed 59,664 branches fills every gap with wood (void 3.6%). 14,977 branches now (881 field + 14,096 tubed).
+- Skeleton render mode (NOLEAVES=1) shows the graded chain bare: trunk, layered limbs, secondaries, fine twigs at the rim.
+- Scoring corrections: all previous scores came from glued composites and are void (gutter shifted the split, read ~10 high). Raw-render score of pass 22 was 48.4 [score1 v1.1]. Pass 26: overall 58.5 [score1 v1.4 #16b355bb] on _t26_three4.png. Deltas only within v1.4.
+- Voids (score1 void_stats, registered mask 'oak', --pockets): reference 11.5% (25 gaps, concentration 19%), ours 9.4% (30 gaps, 21%). NOTE: the mask is my HSV build and includes some background treeline; the 17% reference figure quoted from elsewhere comes from a different mask. On one yardstick we are ~2 points under the photo, not 8.
+- Honest gaps: leaf mass still reads as tufts rather than a continuous summer canopy (the photo's canopy is denser on the rim); rim silhouette scraggly; trunk base partially hidden behind low limbs from this camera; leaf variation still the shared INSTANCES randomisation, not vary1.

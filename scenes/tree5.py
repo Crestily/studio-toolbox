@@ -20,7 +20,7 @@ lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.3
 # ---- crown boundary, trunk of cords, three big limbs, grown sub-trees (core27/28/29)
 from core29 import walk, bundle, member_field, Members, crack_colour
 from core28 import fill, fill_clumps, rig, frame, plane, speckle, shade_rule, translucent_rule, depth_rule
-ENV = dict(centre=(0.0, 0.0, 7.0), radii=(10.5, 10.5, 3.9), power=2.4, wobble=0.08, seed=1.0)
+ENV = dict(centre=(0.0, 0.0, 7.0), radii=(11.0, 11.0, 4.0), power=2.4, wobble=0.05, seed=1.0)
 _p, _r = walk((0, 0, 0.22), (0, 0, 1), [dict(length=3.3, bend=6, radius=0.80, wobble=0.012)], pieces=13, radius0=1.0)
 CORDS = bundle(_p, _r, count=10, spread=((0, 0.80), (0.2, 0.62), (0.5, 0.50), (0.8, 0.38), (1, 0.28)), twist=0.22, share=0.40, vary=0.25, seed=2.0)
 SUBS = []; LIMB_PATHS = []
@@ -39,7 +39,7 @@ GROW_ENV = [ENV, dict(centre=(0.0, 0.0, 3.9), radii=(9.5, 9.5, 1.9), power=2.2, 
 # seven limbs layered along the trunk at golden-angle azimuths, lower ones longer and more horizontal, plus the leader
 LIMBS = []
 for k in range(7):
-    t = 0.60 + 0.40 * k / 6.0
+    t = 0.70 + 0.30 * k / 6.0
     idx = min(int(t * (len(_p) - 1)), len(_p) - 2)
     a = 0.6 + 2.4 * k
     horiz = 1.0 - 0.45 * k / 6.0
@@ -47,8 +47,8 @@ for k in range(7):
     LIMBS.append((idx, (np.cos(a) * horiz, np.sin(a) * horiz, up0)))
 LIMBS.append((len(_p) - 1, (0.25, 0.10, 1.0)))
 SIDE = dict(forks=2, laterals=1, fork_angle=46.0, lateral_angle=60.0, length=2.6, length_share=0.76, share=0.70,
-            min_radius=0.014, pieces=4, curvature=0.16, gravity=0.04, light_seek=0.12, openness=0.55, jitter=0.16, max_members=6000)
-LEAD = dict(SIDE, laterals=2, length=2.2, length_share=0.72, min_radius=0.016)
+            min_radius=0.014, pieces=4, curvature=0.16, gravity=0.04, light_seek=0.12, openness=0.55, jitter=0.16, max_members=5000)
+LEAD = dict(SIDE, length=2.2, length_share=0.72, min_radius=0.016)
 for k, (idx, d0) in enumerate(LIMBS):
     low = max(0.0, 1.0 - k / 3.0)            # the three lowest limbs stay short and thick, tufts at their tips
     wl = 1.0 - 0.20 * low
@@ -64,13 +64,13 @@ for k, (idx, d0) in enumerate(LIMBS):
     print('limb', k, 'members', len(SUBS[-1]), 'thin', thin_k)
     LIMB_PATHS += [(q[i_], q[i_ + 1]) for i_ in range(len(q) - 1)]
 _n0 = sum(len(sub) for sub in SUBS)
-SUBS = [prune_outside(sub, TIERS, max_radius=0.09) for sub in SUBS]   # no bare thin tips past the crown boundary
+SUBS = [prune_outside(prune_outside(sub, TIERS, max_radius=0.25, q_max=1.15), TIERS, max_radius=0.09) for sub in SUBS]   # no bare thin tips past the crown boundary
 print('pruned', _n0 - sum(len(sub) for sub in SUBS), 'bare tips')
 SEGS = [s_ for sub in SUBS for s_ in sub]
-for k in range(8):                                   # root flares: the trunk stands on roots, not a melted blob
-    a = 0.785 * k + 0.3
-    q, rr = walk((np.cos(a) * 0.38, np.sin(a) * 0.38, 0.72), (np.cos(a) * 1.05, np.sin(a) * 1.05, -0.85),
-                 [dict(length=0.95, bend=8, radius=0.07, wobble=0.05)], pieces=6, radius0=0.26, seed=70 + k)
+for k in range(10):                                  # root flares: the trunk stands on roots, not a melted blob
+    a = 0.628 * k + 0.3
+    q, rr = walk((np.cos(a) * 0.42, np.sin(a) * 0.42, 0.78), (np.cos(a) * 1.15, np.sin(a) * 1.15, -0.85),
+                 [dict(length=1.0, bend=8, radius=0.07, wobble=0.05)], pieces=6, radius0=0.30, seed=70 + k)
     CORDS.append((q, rr, 10.0 + k))
 for k in range(7):
     a = 2.4 * k + 0.5; z0 = 0.9 + 0.35 * k
@@ -93,10 +93,23 @@ def trunk(P):
 LEAF_AT = []; LEAF_AIM = []
 # clump budget follows each limb's thin-member count, so foliage mass is even across the crown
 import math
-thin_of = [math.sqrt(sum(1 for s_ in sub if s_[3] < 0.045)) for sub in SUBS]
+# leaves only on fine twigs and terminals, density and clump size graded by branch order:
+# sparse loose tufts on order 6-7, the mass on order 8+ terminals, air left between clumps
+LEAF_ORDER = 6
+def leaf_weight(sub):
+    return math.sqrt(sum(1 for s_ in sub if s_[3] < 0.05 and s_[4] >= LEAF_ORDER))
+thin_of = [leaf_weight(sub) for sub in SUBS]
 for k, sub in enumerate(SUBS):
-    at, aim = fill_clumps(sub, TIERS, clumps=int(3800 * thin_of[k] / sum(thin_of)), per=9, radius=0.30, thin=0.045, seed=7.0 + k)
-    LEAF_AT.append(at); LEAF_AIM.append(aim)
+    w = thin_of[k] / sum(thin_of)
+    from core27 import envelope_q
+    for band, frac, clumps, rad, pr in ((6, 7, 0.25, 0.32, 8), (8, 99, 0.75, 0.30, 9)):
+        src = [s_ for s_ in sub if band <= s_[4] <= frac and s_[3] < 0.05]
+        if src:
+            qs = envelope_q(np.array([s_[1] for s_ in src]), ENV)     # foliage lives on the crown's outer shell
+            src = [s_ for s_, q_ in zip(src, qs) if 0.50 < q_ < 1.10]
+        at, aim = fill_clumps(src, TIERS, clumps=int(5200 * clumps * w), per=pr, radius=rad, thin=0.05,
+                              aim_along=0.6, seed=7.0 + k + band * 0.13)
+        LEAF_AT.append(at); LEAF_AIM.append(aim)
 LEAF_AT = np.vstack(LEAF_AT); LEAF_AIM = np.vstack(LEAF_AIM)
 def leafcard(P):
     return leaf_blade(P, length=0.135, width=0.068, curl=0.30, cup=0.50, stalk=0.022, stalk_r=0.003,
@@ -105,8 +118,9 @@ def leafcard(P):
 def ground(P): return plane(P, z=0.0, radius=16.0, thick=0.5, undulate=0.06)
 objs = [Obj('trunk', trunk, None), Obj('leafcard', leafcard, None)]
 MESHES = {'twigs': tubes(THIN, sides=5)}
-INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(0.6, 1.3), seed=3.0,
-                            spin=True, tilt=0.9, jitter=0.006)}
+INSTANCES = {'leaves': dict(base='leafcard', at=LEAF_AT, aim=LEAF_AIM, scale=(0.6, 1.7), seed=3.0,
+                            spin=True, tilt=1.2, jitter=0.012)}
+
 BBOX = ((-8.4, -8.4, -0.06), (8.4, 8.4, 10.2))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
@@ -139,6 +153,9 @@ if CLOSE:
 _LD = (0.85, -0.05, 0.50); _LO, _HI = (-13, -13, -0.2), (13, 13, 10.8)
 COLOR_RULES = [dict(object='trunk', kind='fn', fn=crack_colour(MEM, RELIEF)),
                dict(object='leaves', kind='fn', fn=depth_rule(TIERS, dark=0.55))]
+if os.environ.get('NOLEAVES'):
+    INSTANCES = {}; INSTANCE_TINT = {}
+    COLOR_RULES = [r for r in COLOR_RULES if r.get('object') != 'leaves']
 _R = rig('overcast'); LIGHT = _R['light']; CLAY_KW = dict(_R['clay'])
 VIEWS['three4'] = frame(((-7.0, -7.0, 0), (7.0, 7.0, 10.8)), aspect=1.49, fov=34, azimuth=37, elevation=8)
 
