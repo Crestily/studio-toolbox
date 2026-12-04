@@ -1415,3 +1415,20 @@ both bridges moved out with it, the base bar and colonnade extended to carry it.
 Crown core-removed test: with the solid core gone the crowns still read as solid light blocks with small triangular
 holes. So the cage members exist and are not hidden, they are too many and too thick for the cage's size and merge
 at render scale. That is a modelling fix (fewer bays, thinner members, open top), not a depth or group fix.
+
+## pass 12 (12:45 PST): all four gaps in one pass, scored 69.1 direct
+_b37_three4.png 69.1 (sil 57.6, edge 82.3, colour 50.4, fine 76.2, layout 84.5), score1 v1.1 #036565d0, up from 66.6.
+1. Depth: every volume is roughly twice as deep in y (13.5 m half-depth at the base), the podium is 44 m deep, and
+   five projected boxes hang off the towers, three of them away from the camera. The side elevation now steps instead
+   of standing as a sliver.
+2. Crowns as geometry: two bays, three tiers, 0.15 m members, 0.30 m perimeter beams, the dark core reduced to 0.42 of
+   the cage half-width so the cage reads open with the core visible inside it, and the top left open.
+3. Podium: the roof plate projects 28 m over a 44 m deep lobby and the colonnade stands 5 m clear of the glass.
+4. The gap between the towers: a central braced mass (diagrid, 28 m wide, z 20-56) with a finned volume above it joins
+   the podium to both towers, so the front elevation reads as one body instead of an H.
+
+### General lesson for every scene, not just buildings
+A lattice reads as a solid block when its members are thin and its gaps are near the render spacing: the splats fill
+the gaps. The diagnostic is to delete the solid core and re-render once. If the lattice still reads solid, the member
+count or member width is wrong for the scale, and the fix is fewer bays and thinner members, not moving the group.
+Applies to any cage, truss, railing, grating or open frame.
