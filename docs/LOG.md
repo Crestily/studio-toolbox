@@ -1760,3 +1760,18 @@ Naming rule adopted: renders now hashed and parked under renders/tree_p<N>_<hash
 scenes/spiral_solid.py (not named after a core module), render scenes/renders/spiral_p5_40d9d6d4.png (render2, EXPO 1.35, judged by eye, NOT scored: no reference).
 Extended core41 (no fork): `sweep_field(..., pieces=, overlap=)` union of overlapping runs so a path that passes near itself (coil turns) is a valid solid; the field now also carries `.coords(P)->(u,phi)`, `.eval(P)->(d,u,phi)`, `.length`. New `modulate(field, fn(u,phi))` (ribs/flutes/growth lines by position on the sweep) and `film_tint(normals, view, ...)` (view-baked interference tint). Frame check: `_frames` on a 3-turn rising spiral stays orthonormal and keeps B within 0.04 of the up axis, no flip.
 Used existing: core14/core8 smooth max, core12.mesh_extract. Trap found: round_cut and plane tests are half-spaces and cut every turn of a coil, so ends/septa of a swept solid are cut by the sweep parameter u (a wedge), not a plane.
+## pass 31 (13:17 PST): doubled clump density - canopy test and the small-leaf retest
+renders/tree_p31_3a0fe4a7.png 62.2 (sil 55.8, edge 68.4, color 47.4, fine 61.0, layout 84.0), score1 v1.5 #c66e3c22,
+fixed mask, same pass as the small-leaf variant renders/tree_p31small_6c382fa0.png 61.1 (color 43.8, fine 58.6).
+Against p30's 60.3 same id and mask: +1.9 overall (colour +3.7, fine +6.3) - above the noise band, the density is real.
+Small-leaf retest at doubled density: still 1.1 under full size, colour -3.6 - my earlier prediction was wrong, small
+leaves still pay in colour even when dense, because the gaps between them read dark. Full size stays.
+Canopy closure: porosity 6.1% in 27 holes, largest 0.54% (was 11.8/55/0.92). The interior canopy CLOSES BY ITSELF at
+doubled density; no clump-edge overlap needed there.
+Clump distribution, measured on the graph: 22,626 clumps; radial bins 0-6 hold 21,233, r 6-7 holds 1,187, r 7-8
+holds 202, r 8-9 holds 4; twigs reach r 8.54. The outer crown is bare not for want of count but because the
+distribution is weighted to the interior - doubling scaled every bin equally and the rim stayed thin. That is the
+engine's density rule (1+0.8*field('crown') falls toward the boundary); flagged, not edited.
+Leaf set vs engine's at 7ebf17e: identical count (22,626, same instance matrices, no subsampling); my vary scale
+is 0.6-1.7 (mean ~1.15) against the engine's 1.0, so my leaves are slightly LARGER, not smaller. My 20-30% bare-twig
+claim was a visual read exaggerated by the dotted-twig artifact; the graph measure (~6% at q90/q95) stands.
