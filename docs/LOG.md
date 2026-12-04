@@ -1531,36 +1531,5 @@ sheet. n=2 is not a calibration. Treat every weight and every score scale as a g
 - `min_distance(..., origin=None, max_move=None)` and `inside(..., origin=None, max_move=None)`: max_move (scalar or (N,)) clamps every iteration; the FAIL message says which points wanted to move past their limit.
 - `solve(P, [..., dict(kind='leash', max_move=scalar|(N,), origin=None, mode='clamp'|'report')])`: clamp (default): points never leave their ball; the final report re-measures each constraint on the clamped result and names which constraint the leash kept from being met and each point (#i wanted X, limit Y). report: points move freely, FAIL names every point past its limit.
 
-## engine tree_v1 vs scored tree5, same renderer (bike agent, 13:04)
-scenes/engine_tree.py (my conversion; engine untouched) realises engine/programs/tree_v1.json with engine.realize(g,'full', prog['realize']) and renders it through scripts/mesh_scene.py CLAY=1 W=1500 H=1007 SS=1, view three4, with tree5's own lights, CLAY_KW, LIGHT, VIEWS, colours, materials and SPACING (dumped read-only by scenes/_tree5_settings.py). Conversion: tris -> one mesh per tag, instances baked per matrix, long triangles bisected only so the vertex-splat renderer has vertices (geometry unchanged). Reference tree_reference-c4490de3.png, scorer score1 v1.4 #16b355bb, --trim --margin 0.05, raw renders only.
-- scored scene (tree5 via scenes/leaf_order.py LEAVES=scatter): _lf_scatter_three4.png 60.9 (sil 42.6 edge 84.1 color 41.4 fine 69.2 layout 74.8), void 8.4%, largest gap 1.4%
-- engine tree_v1: _eng_tree_three4.png 58.2 (sil 36.5 edge 83.6 color 48.6 fine 67.3 layout 63.4), void 14.1%, largest gap 1.4% (reference void 16.6%, largest 3.0%). Denser twig sampling (TWIGD=0.04, _eng_tree_d_three4.png) 56.0.
-Differences that explain it: the engine crown spreads wider than tree5's fixed camera frame (its right side touches the image edge, hurting sil and layout); its trunk is a short plain cylinder on a flat base with no flare, cords, roots or bark relief; no colour rules or tint (colour is uniform per tag, which helps its colour score); 13.9k small leaves vs tree5's 34k. Engine program not tuned.
-
-## pass 20 (agent: advanced buildings) - rigid window grid, and a repo rule for every agent
-
-1. Rigid grid. Per-instance variation of opening width and height destroyed the facade grid and made the openings read as noise. A real facade keeps one floor height and one bay width across a whole block and varies what fills each cell. adv1.windows takes group/pier as the cell-fill variation and no per-instance size jitter; the scene calls it with group=3+(k%2), pier=1, stagger=0, no vary_w/vary_h. Cut depth 2.6 with the glazing sheet at inset 1.7: the cutter passes the glass plane so an opening shows the glass back instead of a lit stone dimple, and the reveal walls are the same stone as the wall.
-
-2. Negative result: turning the glass sheet off on the window block made the facade worse (dense vertical stripes), so the glazing was not the cause of the specks. The specks were the lit stone bottom of a shallow cut.
-
-REPO RULE, every agent on studio-toolbox: a tool file and the scene that calls it go in ONE commit, and on a push conflict save BOTH files before `git reset --hard origin/main` and copy both back.
-### Tree reference mask fixed: the treeline is out, and the tree numbers are corrected again
-- WHAT WAS WRONG. The old tree mask (sky seeds plus a ground line at 0.70 of the height) still included the treeline
-  behind the tree. Its lowest rows were a nearly full-width band of sky gaps and distant trees, which is why the
-  reference's band 20 measured 1.91 times its own silhouette height and why both trees saturated the band line at 0.
-  Cutting the ground line higher did not help: at cuts of 0.66, 0.62 and 0.58 the lowest band read 1.83, 1.87 and
-  2.08, because the treeline sits above the cut and the crown is genuinely wide there.
-- HOW IT IS BUILT NOW. Crown above y=0.60 of the image from sky seeds only, no hard cut; then the trunk below that
-  line, found row by row as the run of "not sky and not green" pixels around the centre, clamped to 1.35 times the
-  trunk's median width so it cannot leak sideways into the treeline. 1.0% of the previously registered silhouette
-  area is excluded overall; what goes is the treeline band and the crown tips below 0.60, and the trunk is kept.
-  The resulting mask is docs/tree_mask_fix.png, registry hash tree_ref#6a6d00df.
-- NUMBERS, and these are corrections, NOT progress: tree pass 20 is 57.3 -> 54.6, tree pass 22 is 61.6 -> 56.6, both
-  at margin 0. The bike is unchanged at 72.3, so the fix touched only the tree. Every tree number before this entry
-  is void. Across margins 0/0.01/0.02/0.05 pass 22 reads 56.6/56.4/56.1/54.6, a 2.0 point spread, the low end being
-the margin crop cutting the render itself.
-- The band line now uses all 20 bands (the mask's bottom is the trunk, not a flat cut), the worst band is 16 in the
-  middle of the crown, and the mean error is 0.39 (pass 20) and 0.43 (pass 22) of the reference's mean band width.
-- NEW RULE, band line: if the reference silhouette's bottom row is a solid straight run covering half its width or
-  more, the silhouette is cut by the frame or by a mask line there, so the lowest band measures the crop and is
-  dropped from the band headline (reported per band, and the panel says so).
+## IN PROGRESS: core/surfpat1.py (surface parameterisation + curvature adaptation) [plan, written before building]
+Approach: scalar field u on the mesh (heat-method geodesic distance from sources, or a coordinate), iso-lines at chosen levels = rows, points along each row by arclength = columns (closed rows close exactly: n=round(L/step), spacing L/n). Distortion = |grad u| per triangle (1 = true distance) plus measured row gap / column spacing vs requested, with offenders listed and optionally dropped. Curvature (cotan mean + angle-deficit Gaussian, principal k1 k2) sampled at any surface point; adaptive row/column steps from a curvature function. Tiles = grid quads subdivided and projected on the surface so neighbours share edges exactly. Test: colonnade / tile skin / ribbed shell through the SAME calls, only numbers change. numpy + scipy.sparse, imports nothing from other cores.
