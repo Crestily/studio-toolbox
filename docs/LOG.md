@@ -695,3 +695,10 @@ First reading of the current head: chin 0.449 (want 0.26, too wide), jaw 0.744 (
   cut-crease) and scenes/skull.py runs clay_pass, so the toon stays clean with strokes in.
 - The push stroke first sat over the eye socket and cut in front of the eyeball, which showed as a white
   hole in the cheek. Moved it down to the wing, clear of the eye.
+- Nose: the lump and the pull stroke were counting twice, so the tip stood 21.2 mm proud of the bridge.
+  Lump halved (3 mm forward, 2 mm out) and the stroke cut to 2 mm: tip is now 16.0 mm proud, measured
+  off the extracted mesh (tip -118.1 mm, bridge -102.1 mm). Target for a male nose is about 12 mm.
+- Lips and brow as strokes: upper lip add 3.5 mm, lower lip add 4.5 mm, mouth line cut 3.5 mm, brow ridge
+  add 4 mm. Measured off the mesh: lower lip plane -92.5 mm, brow plane -95.3 mm, bridge -102.1 mm, so
+  the brow sits behind the bridge as it should. In the render the lips barely read: the mouth area is a
+  flat plate and the painted line still carries the mouth.
