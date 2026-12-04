@@ -113,11 +113,17 @@ def build(plan_step, nv, axis):
         cov = rep['coverage']['message'] if 'coverage' in rep else ''
         rows.append(dict(k=k, near=len(gf.points), far=len(gb.points), rws=len(set(gf.row)), cols=sorted({int(r['n']) for r in gf.rows})[0],
                          axis_off=off.max(), gap=gap, cut=dt, faces=len(shell[1]), vol=B.volume(shell), v_solid=v_solid,
-                         closed=ck['closed'], manifold=ck['manifold'], comp=nc, z=(gf.points[:, 2].min(), gf.points[:, 2].max()), cov=cov))
+                         closed=ck['closed'], manifold=ck['manifold'], comp=nc, z=(gf.points[:, 2].min(), gf.points[:, 2].max()), cov=cov,
+                         levels=sorted({round(float(z), 3) for z in gf.points[:, 2]})))
         line('  drum %d: %d near + %d far (%d rows x %d columns), plumb-vs-normal worst %.2f deg, closest pair %.2f m, cut+hollow %.1f s, '
              'faces %d, volume %.2f m3 of solid %.2f, closed %s manifold %s components %d' % (
                  k, len(gf.points), len(gb.points), len(set(gf.row)), rows[-1]['cols'], off.max(), gap, dt, len(shell[1]),
                  rows[-1]['vol'], v_solid, ck['closed'], ck['manifold'], nc))
+        lv = rows[-1]['levels']; top = (k + 1) * DRUM_H; half_o = OPEN[1] / 2.0
+        clear = [top - (z + half_o) for z in lv]
+        line('   rows at z %s = %.3f / %.3f / %.3f of the drum height; top opening edge %.2f m below the overhang above = %.2f row cells%s' % (
+            ', '.join('%.2f' % z for z in lv), *[(z - k * DRUM_H) / DRUM_H for z in lv], clear[-1], clear[-1] / SPACING[0],
+            '  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched' if clear[-1] < SPACING[0] else ''))
         n_open += len(mats); meshes.append(shell)
     body = meshes[0]
     for m in meshes[1:]:

@@ -377,3 +377,14 @@ sub-cell and coincident-wall preconditions: a declared input that is silently th
   not 36", 36 placements.
 So the doubling is now a reported failure with both numbers, not something to remember. A closed shell must be passed as its outer
 surface only.
+
+## ROW PLACEMENT MEASURED: THE TOP ROW CUTS THE PARAPET (0.72 m = 0.30 of a row cell)
+Every drum, all four identical because the phase is the same: rows at z 1.58, 3.98, 6.38 = 0.198 / 0.498 / 0.798 of the drum height
+(u_start 0.66 with a 2.40 m row step in an 8.00 m drum). The top opening edge sits 0.72 m below the overhang above, which is 0.30 of a
+row cell. Under one cell is a notch in the parapet, not a window under a shelf: the sheet's top-left and bottom-left views show the rim
+interrupted exactly there.
+WHAT IT WOULD TAKE, arithmetic only: with the opening 1.80 m tall and one cell of parapet required (2.40 m), three rows fit only at a
+row step of 1.56 m or less (first row 1.58, top row 1.58+2s, clearance 8.00 - (1.58+2s+0.90) >= 2.40 -> s <= 1.56). At the requested
+2.40 m step, two rows clear by 3.12 m (1.3 cells) and the third cannot. So it is a design choice - two rows at 2.40 m, or three at
+1.56 m - not a bug in the array.
+The scene now prints this per drum, with the fraction of drum height and the clearance in metres and cells, so it cannot go unnoticed.

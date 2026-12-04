@@ -1,17 +1,25 @@
 PLUMB, cell 0.80 m / 12 bands
-  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 22.24 deg, closest pair 1.89 m, cut+hollow 1.5 s, faces 14470, volume 585.28 m3 of solid 4467.85, closed True manifold True components 1
+  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 22.24 deg, closest pair 1.89 m, cut+hollow 1.4 s, faces 14470, volume 585.28 m3 of solid 4467.85, closed True manifold True components 1
+   rows at z 1.58, 3.98, 6.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
   drum 1: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 22.88 deg, closest pair 2.14 m, cut+hollow 1.2 s, faces 13496, volume 418.85 m3 of solid 3011.82, closed True manifold True components 1
-  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 24.62 deg, closest pair 1.97 m, cut+hollow 1.0 s, faces 12094, volume 276.68 m3 of solid 1841.29, closed True manifold True components 1
+   rows at z 9.58, 11.98, 14.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
+  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 24.62 deg, closest pair 1.97 m, cut+hollow 1.1 s, faces 12094, volume 276.68 m3 of solid 1841.29, closed True manifold True components 1
+   rows at z 17.58, 19.98, 22.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
   drum 3: 12 near + 12 far (3 rows x 4 columns), plumb-vs-normal worst 18.30 deg, closest pair 2.06 m, cut+hollow 0.6 s, faces 7988, volume 167.42 m3 of solid 957.83, closed True manifold True components 1
-  total: 132 openings, 4.6 s, merged 48048 faces 1448.23 m3 closed True manifold True, 4 separate drums
+   rows at z 25.58, 27.98, 30.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
+  total: 132 openings, 4.5 s, merged 48048 faces 1448.23 m3 closed True manifold True, 4 separate drums
   saved scenes/renders/tower_openings_p2_f89adf72.png
   saved scenes/renders/tower_openings_p2_622c34d3_clay.png
 PLUMB, cell 0.60 m / 16 bands
-  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 23.31 deg, closest pair 1.96 m, cut+hollow 2.1 s, faces 20644, volume 585.62 m3 of solid 4471.18, closed True manifold True components 1
-  drum 1: 21 near + 21 far (3 rows x 7 columns), plumb-vs-normal worst 23.68 deg, closest pair 1.90 m, cut+hollow 2.1 s, faces 20434, volume 414.78 m3 of solid 3014.17, closed True manifold True components 1
-  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 20.34 deg, closest pair 1.97 m, cut+hollow 1.5 s, faces 16380, volume 276.65 m3 of solid 1843.43, closed True manifold True components 1
-  drum 3: 15 near + 15 far (3 rows x 5 columns), plumb-vs-normal worst 14.16 deg, closest pair 1.81 m, cut+hollow 1.2 s, faces 13066, volume 163.29 m3 of solid 959.02, closed True manifold True components 1
-  total: 144 openings, 7.3 s, merged 70524 faces 1440.33 m3 closed True manifold True, 4 separate drums
+  drum 0: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 23.31 deg, closest pair 1.96 m, cut+hollow 1.8 s, faces 20644, volume 585.62 m3 of solid 4471.18, closed True manifold True components 1
+   rows at z 1.58, 3.98, 6.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
+  drum 1: 21 near + 21 far (3 rows x 7 columns), plumb-vs-normal worst 23.68 deg, closest pair 1.90 m, cut+hollow 1.9 s, faces 20434, volume 414.78 m3 of solid 3014.17, closed True manifold True components 1
+   rows at z 9.58, 11.98, 14.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
+  drum 2: 18 near + 18 far (3 rows x 6 columns), plumb-vs-normal worst 20.34 deg, closest pair 1.97 m, cut+hollow 1.4 s, faces 16380, volume 276.65 m3 of solid 1843.43, closed True manifold True components 1
+   rows at z 17.58, 19.98, 22.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
+  drum 3: 15 near + 15 far (3 rows x 5 columns), plumb-vs-normal worst 14.16 deg, closest pair 1.81 m, cut+hollow 1.0 s, faces 13066, volume 163.29 m3 of solid 959.02, closed True manifold True components 1
+   rows at z 25.58, 27.98, 30.38 = 0.198 / 0.498 / 0.798 of the drum height; top opening edge 0.72 m below the overhang above = 0.30 row cells  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched
+  total: 144 openings, 6.5 s, merged 70524 faces 1440.33 m3 closed True manifold True, 4 separate drums
   saved scenes/renders/tower_openings_p2_c301960b.png
   saved scenes/renders/tower_openings_p2_07b538fe_clay.png
 CELL-SIZE CONTROL
