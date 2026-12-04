@@ -1171,6 +1171,17 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
                 _n = max(1.0, float(dep_rate) * _L)
                 _B = math.exp(math.lgamma(dep_a + 1.0) + math.lgamma(dep_b + 1.0)
                               - math.lgamma(dep_a + dep_b + 2.0))
+                # A PARENT THAT OUTLIVES ITS DECLARED LENGTH STARTS A NEW PARENT. Without this the density
+                # budget is spent once and the lineage runs on as a bare strand: measured, one class of the tree
+                # held 7278 nodes, forked zero times and ended in 204 tips. Re-normalising every _L metres keeps
+                # the rate per metre exactly as declared, so the count stays exact and no tip outlives its budget.
+                if travelled >= _L:
+                    # nf resets with the parent, or the lineage's fork budget is spent once and never renewed:
+                    # measured, a class of 204 branches at n = 1.08 forked zero times because its target had
+                    # already risen above the mass a whole parent can carry.
+                    travelled = 0.0
+                    cmass = 0.0
+                    nf = 0
                 _h = min(0.9995, max(0.0005, travelled / _L))
                 cmass += ((_h ** dep_a) * ((1.0 - _h) ** dep_b) / _B) * (adv / _L)
                 _fl = 0.0 if cmass >= (nf + 0.5) / _n else 1e9

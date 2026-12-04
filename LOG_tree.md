@@ -1177,3 +1177,33 @@ Read of the four views: the axis is straight and the crown is centred, but every
 droops unbroken to the rim, so the silhouette is a mop of hanging strands and the interior shows no subdivision
 - it reads as a weeping form, not a broadleaf tree. At 41.4 px/m the orders below 3 are sub-pixel, so the fine
 structure that would break up the strands is not visible at this scale either.
+
+## The fringe was a spent fork budget, not a droop
+
+Fork angle measured at the engine, where the fork is made (child direction against the parent's direction at the
+fork, median deg): parent order 0 26.0 -> 29.1 after five nodes, order 1 31.7 -> 27.5, order 2 37.9 -> 32.7,
+order 3 41.6 -> 41.0, order 4 51.0 -> 44.9. Declared 26 + 6 per order. The realised angle is the declared one and
+it holds. Droop 0.30 / 0.10 / 0.00 moves those by 1-2 deg: droop was never eating the fork. The 7.3 deg in the
+assembled network is the measurement: contract() merges nodes and kinds() relabels by size, so the "parent
+direction at the fork" spans several segments.
+
+LEADER APPEND, measured as the appended nodes: 40 nodes, 3.51 m arc, z 19.47 -> 22.98, 14% of the 24.18 m height.
+The 13.42 m in the previous entry was the chain above the constant z 9.60, not the appended leader.
+
+CLASS TABLE (classes are kinds by size, not growth orders), before the fix - class k1 held 7278 of 12385 nodes,
+forked zero times, ended in 204 tips, median branch 2.70 m, n = rate * median = 1.08. The cliff was not at
+n < 1: it was the fork count never being renewed. A lineage spends its n forks and its target then sits above
+the mass a whole parent can carry, so it can never fork again however far it runs. Re-normalising every _L
+metres now resets travelled, mass AND the fork count together.
+
+After: class  branches  nodes  tips  forks  median len m  n = rate*median
+       k1        855    7974   855     21        0.45       0.18
+       k2        114    2579   114    662        1.79       0.72
+       k3         21    1176    21    210        4.56       1.82
+       k4          6     702     6     82       10.48       4.19
+Median branch length now falls with the class, 10.48 m to 0.45 m, and every class forks.
+Radial at rate 0.40, a = b = 2, axis_hold 0.30: no hollow yes, core 0.153 / 0.428 = 0.36, rim 6.0-6.5 holds 0.006.
+
+p67 read: the trunk forks into a few limbs, each limb branches into visible sub-branches, and the crown sits at
+the top. It reads as a branching tree rather than a mop for the first time. Still thin at the rim and there is a
+gap on the left of the crown.

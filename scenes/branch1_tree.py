@@ -481,7 +481,7 @@ def build(verbose=True):
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
 
     # ---------------------------------------------------------------- 3 taper
-    net.pipe(exponent=PIPE_N, tip_radius=0.0028, base_radius=R_STEM, axial_taper=AXIAL_TAPER).stage('pipe radii')
+    net.pipe(exponent=PIPE_N, tip_radius=float(os.environ.get('PIPE_TIP_R','0.0028')), base_radius=R_STEM, axial_taper=AXIAL_TAPER).stage('pipe radii')
     # THE LEADER MUST TAPER TO A TWIG. Appended as plain nodes it took the pipe's radius and came out as a thick
     # bare club standing out of the crown - measured in p57. Its radius now runs from the trunk's own top radius
     # down to a twig radius over the appended run.
