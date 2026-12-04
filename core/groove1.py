@@ -5,7 +5,7 @@ Cells live in the surface's own coordinates: a = angle around the axis in cells 
 b = arc length along the axis in cells, where the cell height is `stretch` x the local cell width. Cell width = 2 pi r(z) / n_around,
 so plate size follows the local circumference and the NUMBER of plates around stays n_around on a thick trunk and a thin branch.
 Plate size varies: additively weighted seeds (weight 0..wmax cells) make cells 2 to 3 x bigger or smaller than their neighbours.
-Groove = cosine trough on the distance to the cell boundary, width wg = max(gw x cell width, min_period x spacing) (band limit rule 2),
+Groove = cosine trough on the distance to the cell boundary. wg is the full BASE width of the trough; the visible width (FWHM) is about half of wg. wg = max(gw x cell width, min_period x spacing) (band limit rule 2),
 depth = k x width. Plates bulge: +conv x depth, rising from the groove edge to the plate centre.
 gate(): returns enabled=False and the reason when the groove cannot be resolved (width < min_period x spacing at the smallest
 allowed groove) or the part is too thin to hold n_around plates of at least `min_cell` metres.
