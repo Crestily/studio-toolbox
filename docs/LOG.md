@@ -2602,3 +2602,22 @@ A plain round tube swept through form1.Mass folds at its underside at h 5 mm (th
   row is a REPORT (spike u, spike size, how much of the section sees it) and not yet a verdict-line PASS/FAIL. The band
   sizes are the useful number; the threshold is a convenience. The acceptance for the least-squares envelope fit is that
   this report goes from 3 bands to 0 without the freeform's 1 band changing.
+
+## 15:3x - RESTORED: "twr pass 12" (the rounded-square section) was deleted from this file by a rebase, and the hazard that did it
+- The section below was in aa8e648 and is not in the current file. It was dropped by `git pull --rebase -X theirs`: inside a rebase, `-X theirs` resolves conflicts in favour of the commit being replayed, not the upstream, so LOG text added upstream in the same region disappears with no conflict marker. I caused one of these myself tonight and my own ARRAY-ON-FACE section had already been dropped the same way by someone else's rebase (it is back).
+- For docs/LOG.md use a plain `git pull --rebase` and resolve by hand, or only append at the end and never rewrite an existing section. A line lost here is an agent's night of measurements gone, and nothing in the tree records that it happened.
+- Restored verbatim below; if the tower agent has moved past pass 12, this is history, not a request to revert anything.
+
+### twr pass 12 - the plan is a rounded square, and the twist has corners to move
+
+**The section, changed and nothing else.** The plan was a lobed circle, which is why the elevation had no straight line in it: a round plan gives the twist nothing to move and the eye nothing to read, so the form read as a turned object. The section is now a superellipse - `SECTION_N = 8.22`, solved numerically rather than guessed, against the target corner radius - with `LOBE = 0` and the lobe parameters kept in the file so a lobed plan is still one number away. Everything else is unchanged: same height, floors, terraces, setback, taper, twist, plates, bands.
+
+Measured at mid height, from the built loop: corner radius 2.19 m = 0.178 of the half width (target 0.18), width across the flats 24.60 m, width across the corners 31.94 m. At the base the same ratios give 29.00 m across the flats and 37.66 m across the corners.
+
+The exponent was found by bisection on the curvature radius of a sampled superellipse: n=4.6 gives 0.338 of the half width, n=6.0 gives 0.252, n=8.22 gives 0.180, n=12 gives 0.121. The first attempt at 4.6 was reported as 0.333 by the build and corrected in the same pass, which is the reason the number is printed at all.
+
+**Twist, reported as asked.** TWIST_PER_FLOOR = 4.5 degrees, so 36 degrees per drum (eight floors) and 144 degrees from base to top. That is well above the 20 degree threshold where corners barely move between terraces, so no change was needed and none was made.
+
+**The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
+
+**Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.
