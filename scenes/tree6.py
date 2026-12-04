@@ -70,14 +70,17 @@ for tag, lst in parts.items():
     for V, F in lst:
         vs.append(V); fs.append(F + o); o += len(V)
     V = np.vstack(vs); F = np.vstack(fs)
-    MESHES[tag] = bisect(V, F, DENS.get(tag, 0.02))
+    if not os.environ.get('NOSAMP') and tag in ('clumps',):
+        MESHES[tag] = (V, F)   # sampled below; bisect only wastes peak memory on a mesh sample1 replaces
+    else:
+        MESHES[tag] = bisect(V, F, DENS.get(tag, 0.02))
 print('engine meshes', {k: (len(v[0]), len(v[1])) for k, v in MESHES.items()})
 
 # pass 33: area-uniform sampling for thin members (sample1) - the dots test. SAMP=1 replaces twig/limb mesh
 # vertices with sample1 points (each becomes a micro-triangle on its own normal), density from the tag's splat spacing.
 if not os.environ.get('NOSAMP'):
     import sample1
-    _SPC0 = {'twig': float(os.environ.get('SAMPSP', 0.03))}
+    _SPC0 = {'twig': float(os.environ.get('SAMPSP', 0.03)), 'clumps': float(os.environ.get('LEAFSAMP', 0.030))}   # 0.016/0.020 OOM on the 1GB box; 0.030 closes the blade at 74px/m
     for _tag, _sp in _SPC0.items():
         if _tag not in MESHES: continue
         _V, _F = MESHES[_tag]

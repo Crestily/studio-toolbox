@@ -110,3 +110,6 @@ different margins still line up.
 - Every change bumps the scorer id and gets a LOG entry, with the old and the new value side by side.
 - The overfit caveat stays in the LOG: the reference set is tiny, so the weights are unvalidated.
 - A number is quoted with its scorer id, its mask id and its camera.
+
+## Known false-positive classes
+- Dot-stipple inflation (recorded Dec 4, tree pass 32->33): sparse point sampling on a surface that should read smooth renders as isolated dots; the dot edges inflate the edge and colour terms (removing the stipple cost about -1.8 overall, so dots were worth about +1.8 of artifact). The fix belongs in the sampler (area-uniform points, sample1), not in the geometry. A score drop from removing stipple on a smooth-class surface is the scorer rewarding an artifact; keep the clay read as the yardstick there.
