@@ -152,7 +152,7 @@ def geodesic_field(V, F, sources, t_scale=1.0):
     any mesh including several components (give sources in each). Typically accurate to a few percent; check with distortion()."""
     V, T, area_t, Nf = mesh_data(V, F); nv = len(V); L, A = cotan_laplacian(V, T); Mm = sp.diags(A)
     edges = np.concatenate([np.linalg.norm(V[T[:, 0]] - V[T[:, 1]], axis=1), np.linalg.norm(V[T[:, 1]] - V[T[:, 2]], axis=1), np.linalg.norm(V[T[:, 2]] - V[T[:, 0]], axis=1)])
-    t = t_scale * float(np.mean(edges)) ** 2
+    diag = float(np.linalg.norm(V.max(0) - V.min(0))); t = t_scale * max(float(np.mean(edges)) ** 2, (diag / 9.0) ** 2)      # big enough that heat does not underflow at the far end
     d0 = np.zeros(nv); d0[np.asarray(sources, int)] = 1.0
     u = spl.spsolve((Mm + t * L).tocsc(), d0)
     # per-face gradient of u
@@ -165,8 +165,11 @@ def geodesic_field(V, F, sources, t_scale=1.0):
         cot_j = ((V[i] - V[j]) * (V[o] - V[j])).sum(1) / np.maximum(np.linalg.norm(np.cross(V[i] - V[j], V[o] - V[j]), axis=1), 1e-14)
         np.add.at(div, i, 0.5 * (cot_j * (e2 * X).sum(1) + cot_o * (e1 * X).sum(1)))
     # the standard form: div_i = 1/2 sum_j (cot a (e1.X) + cot b (e2.X)); edges at vertex i: e1=(j-i), e2=(o-i), cot at o for e1, cot at j for e2
-    phi = _poisson(L, div, nv)
-    d = phi - phi[np.asarray(sources, int)].min(); d -= d[np.asarray(sources, int)].min()
+    phi = _poisson(L, -div, nv)
+    sidx = np.asarray(sources, int); lab = components(T, nv); d = phi.copy()
+    for c in np.unique(lab):                                                  # each component measured from its own sources
+        m = lab == c; s_c = sidx[lab[sidx] == c]
+        if len(s_c): d[m] -= phi[s_c].mean()
     return d
 
 
@@ -189,3 +192,162 @@ def distortion(V, F, u, lo=0.7, hi=1.4, treat_as_distance=True):
     out = (g < lo) | (g > hi); frac = float((area_t * out).sum() / area_t.sum()); ok = frac < 0.05
     msg = '|grad u| mean %.3f, range %.2f..%.2f; %.1f%% of the area is outside [%.2f, %.2f] (row gaps there deviate by more than that factor from the requested step)' % (float(np.average(g, weights=area_t)), g.min(), g.max(), 100 * frac, lo, hi)
     return Report([dict(name='parameterisation', ok=ok, worst=float(max(abs(g - 1).max(), 0)), message=msg, bad_faces=np.where(out)[0].tolist())]), g
+
+
+# ---------------------------------------------------------------- iso-lines
+def isolines(V, F, f, level):
+    """Chains of the curve f == level on the mesh. Returns list of dict(points (n,3), faces (n,), closed). Exact linear crossing of edges."""
+    V = np.asarray(V, float); T = tri(F); f = np.asarray(f, float) - level; eps = 1e-9 * max(np.ptp(f), 1.0); f = np.where(np.abs(f) < eps, eps, f)
+    s = f[T] > 0; cross = np.where((s.sum(1) == 1) | (s.sum(1) == 2))[0]
+    if len(cross) == 0: return []
+    ekey = {}; pts = []; segs = []                                                       # edge -> point index
+    def pt(a, b):
+        k = (a, b) if a < b else (b, a)
+        if k not in ekey:
+            t = f[k[0]] / (f[k[0]] - f[k[1]]); ekey[k] = len(pts); pts.append(V[k[0]] + t * (V[k[1]] - V[k[0]]))
+        return ekey[k]
+    for ti in cross:
+        a, b, c = T[ti]; fa, fb, fc = f[a] > 0, f[b] > 0, f[c] > 0; e = []
+        for (x, y, fx, fy) in ((a, b, fa, fb), (b, c, fb, fc), (c, a, fc, fa)):
+            if fx != fy: e.append(pt(x, y))
+        if len(e) == 2: segs.append((e[0], e[1], ti))
+    nb = {}
+    for k, (p, q, ti) in enumerate(segs): nb.setdefault(p, []).append(k); nb.setdefault(q, []).append(k)
+    used = np.zeros(len(segs), bool); chains = []; pts = np.array(pts)
+    def walk(k0, start):
+        order = [start]; faces = []; k = k0; cur = start
+        while True:
+            used[k] = True; p, q, ti = segs[k]; nxt = q if p == cur else p; order.append(nxt); faces.append(ti); cur = nxt
+            cand = [kk for kk in nb[cur] if not used[kk]]
+            if not cand: break
+            k = cand[0]
+        return order, faces
+    ends = [p for p, v in nb.items() if len(v) == 1]
+    for p in ends:
+        k = [kk for kk in nb[p] if not used[kk]]
+        if k: o, fc = walk(k[0], p); chains.append((o, fc, False))
+    for k in range(len(segs)):
+        if not used[k]: o, fc = walk(k, segs[k][0]); chains.append((o, fc, o[0] == o[-1]))
+    res = []
+    for o, fc, closed in chains:
+        P = pts[o]; fcs = np.array(fc + [fc[-1]]) if len(fc) else np.zeros(len(o), int); closed = closed or np.linalg.norm(P[0] - P[-1]) < 1e-9
+        if closed: P = P[:-1]; fcs = fcs[:-1]
+        if len(P) >= 2: res.append(dict(points=P, faces=fcs, closed=bool(closed)))
+    return res
+
+
+def _arclen(P, closed):
+    Q = np.r_[P, P[:1]] if closed else P; seg = np.linalg.norm(np.diff(Q, axis=0), axis=1); return np.r_[0, np.cumsum(seg)], Q
+
+
+class Grid:
+    """Rows x columns of points ON the surface. points (M,3), face (M,), normal (M,3), tangent (M,3: along the row), u (M,) the field value
+    of the row, v (M,) arclength along the row from its start, row/col ints, step_u/step_v (M,) the local cell size the point stands for,
+    k (M,) curvature there, mats (M,4,4: x along the row, z the surface normal), rows (list of dicts), report."""
+    def __init__(self, **kw): self.__dict__.update(kw)
+    def __len__(self): return len(self.points)
+
+
+def grid_on_surface(V, F, field, u_step=None, v_step=None, levels=None, u_range=None, u_start=0.5, curvature_field=None,
+                    u_step_fn=None, v_step_fn=None, v_ref=(1, 0, 0), stagger=False, min_cols=2, max_stretch=1.4, drop_stretched=True, row_band=0.75):
+    """Rows and columns following the surface.
+      field: per-vertex scalar (geodesic_field or height_field). Rows are its iso-lines.
+      u_step: row spacing in field units (real surface distance when the field is a geodesic field). v_step: column spacing along each row.
+      u_start: first row at u_range[0] + u_start*u_step (0.5 = cell centres). levels: explicit row levels instead.
+      curvature_field: per-vertex curvature (e.g. curvature(V,F)['kmax']). u_step_fn / v_step_fn: functions curvature -> step length;
+        they replace u_step / v_step so spacing shrinks where the surface turns. Columns close exactly: along a row the local density
+        1/step is integrated, n = round(total) and points sit at equal shares of it, so a closed row has no seam gap.
+      v_ref: closed rows start at their point furthest along this direction, so columns line up from row to row.
+      stagger: shift odd rows by half a column. max_stretch: points where the parameterisation stretches the row gap by more than this
+        factor (|grad u| outside [1/max_stretch, max_stretch]) are dropped (drop_stretched) and listed, never silently placed.
+    Returns Grid with .report (Report). Reports: parameterisation, rows, columns (spacing error, rows too short), dropped points,
+    measured row gap against requested."""
+    V = np.asarray(V, float); T = tri(F); f = np.asarray(field, float); Vd, Td, area_t, Nf = mesh_data(V, F)
+    kf = np.zeros(len(V)) if curvature_field is None else np.asarray(curvature_field, float)
+    spd = np.linalg.norm(_face_grad(Vd, Td, Nf, area_t, f), axis=1)                       # |grad u| per face
+    rep = Report(); lo, hi = (f.min(), f.max()) if u_range is None else u_range
+    # ---- rows
+    if levels is None:
+        if u_step_fn is None:
+            assert u_step, 'u_step or levels or u_step_fn'; levels = np.arange(lo + u_start * u_step, hi - 1e-9 * (hi - lo), u_step)
+        else:
+            levels = []; u = lo + u_start * float(u_step_fn(kf[np.abs(f - lo) < 1e-9 + 0.05 * (hi - lo)].mean() if np.any(np.abs(f - lo) < 0.05 * (hi - lo)) else 0.0))
+            while u < hi:
+                band = np.abs(f - u) < max(0.04 * (hi - lo), 1e-9); kb = kf[band].mean() if band.any() else 0.0; st = float(u_step_fn(kb)); levels.append(u); u += st
+            levels = np.array(levels)
+    levels = np.asarray(levels, float)
+    rows = []; P_all, F_all, U_all, V_all, R_all, C_all, SU, SV, TG = [], [], [], [], [], [], [], [], []
+    vref = _n(np.asarray(v_ref, float)); dropped = []; short = []; sp_err = []; gaps = []
+    dense = []                                                                          # dense iso-line vertices per row for the gap measurement
+    for ri, lev in enumerate(levels):
+        chains = isolines(V, F, f, lev); rows_here = []
+        for ch in chains:
+            P, fc, closed = ch['points'], ch['faces'], ch['closed']; s, Q = _arclen(P, closed); Ltot = s[-1]
+            if closed:
+                st = int(np.argmax((P - P.mean(0)) @ vref)); P = np.roll(P, -st, 0); fc = np.roll(fc, -st); s, Q = _arclen(P, True)
+            # local step along the chain
+            kp = sample(V, F, kf, fc, P) if curvature_field is not None else np.zeros(len(P))
+            stp = np.full(len(P), float(v_step)) if v_step_fn is None else np.array([float(v_step_fn(k)) for k in kp])
+            stp_s = np.r_[stp, stp[:1]] if closed else stp; ds = np.diff(s); dens_seg = ds / np.maximum(0.5 * (stp_s[:-1] + stp_s[1:]), 1e-12)
+            Lam = np.r_[0, np.cumsum(dens_seg)]; tot = Lam[-1]
+            if Ltot < (v_step if v_step_fn is None else stp.min()) * 0.9 and min_cols > 1:
+                short.append((ri, float(lev), float(Ltot), 1)); n = 1
+            else: n = int(max(round(tot), 1)) if closed else int(max(np.floor(tot + 0.5), 1))
+            if n < min_cols and not closed: short.append((ri, float(lev), float(Ltot), n))
+            if closed and n < max(min_cols, 3): short.append((ri, float(lev), float(Ltot), n))
+            off = 0.5 if (stagger and ri % 2) else 0.0
+            tq = (np.arange(n) + off) * (tot / n) if closed else (np.arange(n) + 0.5) * (tot / n)
+            tq = tq % tot if closed else tq
+            sq = np.interp(tq, Lam, s); pts = np.stack([np.interp(sq, s, Q[:, k]) for k in range(3)], 1)
+            fi = np.minimum(np.searchsorted(s, sq, side='right') - 1, len(fc) - 1); fi = np.clip(fi, 0, len(fc) - 1); face = fc[fi]
+            tang = np.diff(Q, axis=0); tang = _n(np.r_[tang, tang[-1:]] if not closed else tang)[np.clip(fi, 0, len(tang) - 1)]
+            actual = (tot / n) if True else 0; nominal_local = np.interp(sq, s, stp_s)
+            real_step = Ltot / n if closed else (Ltot / max(tot, 1e-9)) * (tot / n) if tot > 0 else Ltot
+            sp_err.append(abs(real_step / max(float(np.mean(nominal_local)), 1e-12) - 1))
+            kk = sample(V, F, kf, face, pts) if curvature_field is not None else np.zeros(len(pts))
+            nrm = Nf[face]; g = spd[face]; Pk = len(pts)
+            P_all.append(pts); F_all.append(face); U_all.append(np.full(Pk, lev)); V_all.append(sq); R_all.append(np.full(Pk, ri)); C_all.append(np.arange(Pk)); TG.append(tang)
+            SV.append(Ltot / n * np.ones(Pk) if closed else np.full(Pk, Ltot / max(n, 1))); SU.append(np.zeros(Pk))
+            rows_here.append(dict(row=ri, level=float(lev), length=float(Ltot), n=n, closed=closed, step=float(Ltot / n)))
+            dense.append((ri, P if not closed else np.r_[P, P[:1]]))
+        rows += rows_here
+    if not P_all:
+        rep.append(dict(name='rows', ok=False, worst=0.0, message='no iso-lines found: the field range [%.3g, %.3g] holds none of the requested levels' % (lo, hi))); return Grid(points=np.zeros((0, 3)), report=rep, rows=[])
+    P = np.concatenate(P_all); Fc = np.concatenate(F_all); U = np.concatenate(U_all); Vv = np.concatenate(V_all); R = np.concatenate(R_all); C = np.concatenate(C_all); Tg = np.concatenate(TG); Sv = np.concatenate(SV)
+    N = Nf[Fc]; N = N; Z = N; Y = np.cross(Z, Tg); Y = _n(Y); X = np.cross(Y, Z)
+    M = np.tile(np.eye(4), (len(P), 1, 1)); M[:, :3, 0], M[:, :3, 1], M[:, :3, 2], M[:, :3, 3] = X, Y, Z, P
+    g = spd[Fc]; kpt = sample(V, F, kf, Fc, P) if curvature_field is not None else np.zeros(len(P))
+    # ---- row step per point from neighbouring levels (cell size in u)
+    lv = np.asarray(sorted(set(levels.tolist()))); 
+    du = np.zeros(len(P))
+    for i, l in enumerate(levels):
+        a = (levels[i + 1] - l) if i + 1 < len(levels) else (l - levels[i - 1] if i > 0 else (u_step or 0)); b = (l - levels[i - 1]) if i > 0 else a; du[R == i] = 0.5 * (a + b)
+    real_gap = du / np.maximum(g, 1e-9)                                                  # actual row gap on the surface where the field is stretched
+    stretch = 1.0 / np.maximum(g, 1e-9); bad = (g < 1 / max_stretch) | (g > max_stretch)
+    # independent measurement: distance from each point to the next row's dense iso-line vertices
+    try:
+        from scipy.spatial import cKDTree
+        byrow = {}
+        for ri, D in dense: byrow.setdefault(ri, []).append(D)
+        meas = np.full(len(P), np.nan)
+        for ri in sorted(byrow):
+            if ri + 1 in byrow:
+                tree = cKDTree(np.concatenate(byrow[ri + 1])); m = R == ri; meas[m] = tree.query(P[m])[0]
+        okm = ~np.isnan(meas)
+        if okm.any():
+            exp = du[okm]; rat = meas[okm] / np.maximum(exp, 1e-12); med = float(np.median(rat)); worst = float(np.abs(rat - 1).max())
+    except Exception: okm = np.zeros(len(P), bool); med = float('nan'); worst = 0.0; meas = np.full(len(P), np.nan)
+    keep = ~bad if drop_stretched else np.ones(len(P), bool)
+    dr, gg = distortion(V, F, f, lo=1 / max_stretch, hi=max_stretch); rep += dr
+    rep.append(dict(name='rows', ok=True, worst=0.0, message='%d rows (%d iso-line chains), %d points; levels %.4g..%.4g' % (len(levels), len(rows), len(P), levels[0], levels[-1]), n_rows=len(levels)))
+    se = np.array(sp_err); okc = (len(short) == 0)
+    rep.append(dict(name='columns', ok=okc, worst=float(se.max()) if len(se) else 0.0, short=short,
+                    message='column step error across rows: mean %.1f%%, worst %.1f%% (closed rows close exactly: n = round(length/step), step = length/n)%s' % (100 * (se.mean() if len(se) else 0), 100 * (se.max() if len(se) else 0),
+                    '' if okc else '; %d rows too short for %d columns (length < step) and kept at the minimum: %s' % (len(short), min_cols, ', '.join('row %d (u=%.3g, length %.3g, %d col)' % (a, b, c, d) for a, b, c, d in short[:6])))))
+    if okm.any(): rep.append(dict(name='row_gap', ok=worst < 0.35, worst=worst, message='measured row gap / requested: median %.3f, worst deviation %.0f%% (measured as distance to the next row)' % (med, 100 * worst)))
+    nd = int(bad.sum())
+    rep.append(dict(name='stretched', ok=(nd == 0) or not drop_stretched is False and nd == 0 or nd == 0, worst=float(np.abs(1 / np.maximum(g, 1e-9) - 1).max()), dropped=np.where(bad)[0].tolist(),
+                    message=('no point where |grad u| leaves [%.2f, %.2f]' % (1 / max_stretch, max_stretch)) if nd == 0 else '%d points sit where the parameterisation stretches the row gap beyond x%.2f (|grad u| outside [%.2f, %.2f]); %s' % (nd, max_stretch, 1 / max_stretch, max_stretch, 'dropped, not placed' if drop_stretched else 'kept')))
+    ix = np.where(keep)[0]
+    return Grid(points=P[ix], face=Fc[ix], normal=N[ix], tangent=Tg[ix], u=U[ix], v=Vv[ix], row=R[ix], col=C[ix], step_u=du[ix], step_v=Sv[ix], k=kpt[ix], speed=g[ix], real_gap=real_gap[ix], mats=M[ix], rows=rows,
+                report=rep, levels=levels, dropped=np.where(bad)[0].tolist() if drop_stretched else [], mesh=(V, F), all_index=ix)

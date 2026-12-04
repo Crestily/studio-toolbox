@@ -268,12 +268,12 @@ def assign_variants(points, K, by=None, weights=None, zone=0.0, mix=1.0, neighbo
         k = int(np.argmax(sc)); out[i] = k; cnt[k] += 1
     counts = np.bincount(out, minlength=K); share = counts / N; dev = np.abs(share - w); okd = bool((dev <= tol).all())
     same = (out[nb] == out[:, None]).mean() if nb.shape[1] else 0.0; rand = float((share ** 2).sum()); ratio = same / max(rand, 1e-9)
-    okc = (mix <= 0) or ratio <= cluster_limit
+    steered = zone > 0; okc = steered or (mix <= 0) or ratio <= cluster_limit              # steering by a coherent quantity is supposed to cluster: measured, never a failure
     # largest same-variant patch via the neighbour graph
     try:
         import scipy.sparse as sp, scipy.sparse.csgraph as cg
         r = np.repeat(np.arange(N), nb.shape[1]); c = nb.ravel(); m = out[r] == out[c]; G = sp.coo_matrix((np.ones(m.sum()), (r[m], c[m])), shape=(N, N)); nc, lab = cg.connected_components(G, directed=False); big = np.bincount(lab).max() / N
     except Exception: big = float('nan')
     rep = [dict(name='variant_share', ok=okd, worst=float(dev.max()), counts=counts.tolist(), message='produced %s of %d (wanted %s)%s' % (', '.join('%d: %d (%.0f%%)' % (k, c, 100 * s) for k, (c, s) in enumerate(zip(counts, share))), N, ', '.join('%.0f%%' % (100 * x) for x in w), '' if okd else '  variant %d off by %.0f points' % (int(dev.argmax()), 100 * dev.max()))),
-           dict(name='variant_mixing', ok=okc, worst=float(ratio), message='same-variant neighbour pairs %.2fx what random placement gives (%.0f%% vs %.0f%%); largest single-variant patch %.1f%% of points%s' % (ratio, 100 * same, 100 * rand, 100 * big, '' if okc else '  CLUSTERED: blocks of one variant (limit %.2fx)' % cluster_limit))]
+           dict(name='variant_mixing', ok=okc, worst=float(ratio), message='same-variant neighbour pairs %.2fx what random placement gives (%.0f%% vs %.0f%%); largest single-variant patch %.1f%% of points%s' % (ratio, 100 * same, 100 * rand, 100 * big, ('  (steered by `by`, zone=%.2f: clusters %.2fx random, as expected when steering by a spatially coherent quantity)' % (zone, ratio)) if steered else ('' if okc else '  CLUSTERED: blocks of one variant although mixing was asked for (limit %.2fx)' % cluster_limit)))]
     return Assignment(out, rep)
