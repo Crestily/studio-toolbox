@@ -178,6 +178,8 @@ add('slab', box_mesh((7.0, 0.0, 22.6), (26.0, 28.0, 1.1), STEP, faces='z+,x-,x+,
 facade((-36.0, -4.0, 36.0, 16.0, 0.0, 20.0), mod=4.6, floor=10.0, fin=0.45, fin_w=0.26, spandrel=0.9,
        sp_out=0.1, gkey='lobby')
 add('slab', box_mesh((-36.0, -4.0, 20.4), (37.0, 17.0, 0.7), STEP, faces='z+,x-,x+,y-,y+'))
+colonnade([(x, y) for x in (-67.0, -56.0, -45.0) for y in (-16.0, 4.0)], 0.0, 19.9, r=0.80)
+add('slab', box_mesh((-56.0, -6.0, 19.6), (12.0, 10.0, 0.35), STEP, faces='z-'))
 colonnade([(x, -27.0) for x in np.arange(-25.0, 30.0, 7.5)], 0.0, 22.2, r=0.95)
 colonnade([(x, -17.6) for x in np.arange(-68.0, -4.0, 7.5)], 0.0, 20.0, r=0.85)
 colonnade([(-29.5, y) for y in np.arange(-18.0, 19.0, 7.5)], 0.0, 22.2, r=0.95)
@@ -293,7 +295,10 @@ POD = mass('podium', cx=SPINE['cx'] + 23.0, cy=SPINE['cy'] + 2.0, hx=23.0, hy=22
 MAIN = POD
 MAIN_IDS = [POD]
 for k in range(5):
-    MAIN = level(MAIN, 'main', h=(38.0, 32.0, 26.0, 28.0, 20.0)[k], shrink=0.055 if k else 0.50, toward=0.18)
+    MAIN = level(MAIN, 'main', h=(38.0, 32.0, 26.0, 28.0, 20.0)[k], shrink=0.055 if k else 0.50, toward=0.06)
+    if k == 0:                      # the braced base sits on the podium, not in the air above it
+        MAIN_D = MASSES[MAIN]; MAIN_D['z0'] = MASSES[POD]['z1'] - 2.0
+        MAIN_D['z1'] = MAIN_D['z0'] + 38.0
     MAIN_IDS.append(MAIN)
     envelope(MAIN, diag=(k == 0), stone=(k == 3))
     plates(MAIN)
@@ -314,12 +319,16 @@ cage(SEC, h=14.0)
 wing(2, side=-1)
 wing(3, side=1)
 # connector: a braced mass off the root that joins both stacks to the spine
-CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-4.0, wf=0.61, df=0.55, h=36.0, z0=20.0)
+CON = mass('connector', POD, dx=(SPINE['cx'] - MASSES[POD]['cx']) * 0.75, dy=-12.0, wf=0.50, df=0.50, h=36.0, z0=20.0)
 envelope(CON, diag=True)
 add('slab', box_mesh((MASSES[CON]['cx'], MASSES[CON]['cy'], MASSES[CON]['z1'] + 0.4),
                      (MASSES[CON]['hx'] + 1.0, MASSES[CON]['hy'] + 1.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
 CON2 = level(CON, 'connector', h=14.0, shrink=0.14, toward=0.30)
 envelope(CON2)
+CON3 = level(CON2, 'connector', h=22.0, shrink=0.16, toward=0.24)
+envelope(CON3, diag=True)
+CON4 = level(CON3, 'connector', h=16.0, shrink=0.18, toward=0.20)
+envelope(CON4)
 if FUSE:
     body(MAIN_IDS + SEC_IDS + [CON, CON2], k=3.0, h=1.0)
 

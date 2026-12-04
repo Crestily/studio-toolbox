@@ -1367,3 +1367,15 @@ All return `Result`: `.ok`, `.report` (list of dict: name, ok, worst, failed, me
 - `solve(P, [dict(kind='min_distance', r=, plane=) | dict(kind='inside', sdf=, margin=) | dict(kind='pin', idx=[..], pos=(..))], rounds=8)` -> points; report of last pass.
 - `on_surface(V, F, n, min_dist=0.0, seed=0, direction=None, normal_side=None, density=None, fixed_points=None, patience=40)` -> points, normals, mats, face. min_dist: number or fn(points)->(N,). Distance is 3D, so folded/curved-back surfaces keep spacing across gaps. direction: vector or fn(points, normals) (projected to tangent). normal_side: vector | ('away'|'toward', centre). density: fn(points)->[0,1]. report has requested, placed, coverage, saturated, area, capacity_upper_bound; ok False when placed < requested (never piles up). Random placement jams near 55-65% of the hex-packing bound.
 Placement companions in layout1.py: `Instances`, `grid`, `radial`, `along_curve`, `on_points`, `scatter_surface` (no spacing guarantee), `mirror*`, `Graph`.
+
+## pass 14 (12:53 PST): the four connection defects
+_b48_three4.png 63.9 (sil 45.3, edge 79.8, colour 52.9, fine 76.0, layout 74.1), score1 v1.4 #16b355bb.
+Baseline for comparison is the pass 13 scene re-scored under the same scorer: 64.2 (sil 44.6, edge 81.1, colour 53.7,
+fine 77.6, layout 72.6). So the score is flat and the defects are gone; both facts belong in the report.
+1. The hole through the body at mid height: the connector now climbs in four levels to z 122, so nothing shows through.
+2. The braced base floated 2 m above the podium: it now starts 2 m inside the podium's top.
+3. The left-projecting podium slab ended in air: it is carried on two rows of columns with a soffit under it.
+4. The lean: the datum pull at the first main level went from 0.18 to 0.06, so the stack climbs over its own base.
+Trade-off worth naming: closing the hole turned the front into one continuous stepped mass, which costs the
+two-tower read the reference has. Next step is a connection that is narrow in plan but deep in y, so the front
+stays open while nothing shows through.
