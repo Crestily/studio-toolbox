@@ -82,4 +82,5 @@ Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**
 | A hoof or sole that is round | Superellipse cannot be flat-soled with a round front: use `shape=` |
 | A hollow that is missing (eye, nostril) | `fuse` only unions: use `carve` |
 | A marking that stops at a joint | The marking is only on one part: give it a piece on every part it crosses, with its own `k` |
+| A surface that reads as dots or a hollow wireframe (thin wall, punched openings, twigs) | Sampling, before the renderer: resample the mesh with `sample1.sample_mesh_blue(V, F, density)` (blue noise, area-uniform). Derive density from the splat disc radius at view depth, about 2 px point spacing, and add about 15% on steep slopes (achieved density is 0.92-0.94 of target). Only after that is it a renderer problem |
 | 100+ thin triangles in an output mesh | Zero-length edges from surface nets: weld first (see section 5) |
