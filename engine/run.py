@@ -2,6 +2,7 @@
 import sys, os, time, json
 import numpy as np
 from . import run_program, load_program, realize
+from . import geom
 from .render import camera, render
 
 def bounds(items):
@@ -49,6 +50,7 @@ def main():
     if '--clay' in flags: look = {k: CLAY for k in look}; prog = dict(prog, color_by=None)      # clay: one grey albedo for every tag, no colour columns
     views = prog.get('views', {'three4': dict(az=35, el=10)})
     for mode in (['struct'] if '--struct' in flags else []) + (['full'] if '--full' in flags else []):
+        geom.FACET = float(prog.get('facet', 0.0)); geom.MAX_SIDES = int(prog.get('max_sides', 24))
         t0 = time.time(); items = realize(g, mode, prog.get('realize'), plane=prog.get('plane')); print(mode, 'realised %.1fs' % (time.time() - t0), [(i['kind'], i['tag']) for i in items][:12])
         lo, hi = bounds(items)
         for vn, v in views.items():

@@ -667,7 +667,9 @@
    "on": "trunk",
    "tag": "trunkpath",
    "min_len": 2,
-   "sides": 16
+   "sides": 16,
+   "facet": 0.15,
+   "max_sides": 96
   },
   {
    "op": "Distribute",
@@ -925,6 +927,8 @@
    "ds": 0.08
   }
  ],
+ "facet": 0.15,
+ "max_sides": 24,
  "plane": {
   "z": 0.0,
   "report_tags": [

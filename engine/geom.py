@@ -95,6 +95,9 @@ def clip_plane(items, z0):
     return out
 
 
+FACET = 0.0; MAX_SIDES = 24
+
+
 def _realize(g, mode='full', rules=None, _cache=None, tags=None):
     """rules: list of {select, adapter, ...} overriding the default adapter for a tag selection. adapters: rods, sweep, box,
     panel, fuse (smooth union of swept volumes), rounded (Catmull-Clark rounded boxes), subtract (boolean openings)."""
@@ -156,12 +159,21 @@ def _realize(g, mode='full', rules=None, _cache=None, tags=None):
     by = {}
     for n in segs: by.setdefault(n.tag, []).append(n)
     for tag, ns in by.items():
-        for lo in range(0, len(ns), 4000):
-            m = _bake_rods(ns[lo:lo + 4000]); items.append(dict(kind='tris', V=m[0], F=_tri(m[1]), tag=tag))
+        if FACET:   # sides derived from radius: sides = ceil(2 pi r / facet), bucketed so a batch shares one count
+            bk = {}
+            for n in ns: bk.setdefault(int(min(MAX_SIDES, max(5, np.ceil(2 * np.pi * max(n.r0, n.r1) / FACET)))), []).append(n)
+        else: bk = {5: ns}
+        for sd, nn in bk.items():
+            for lo in range(0, len(nn), 4000):
+                m = _bake_rods(nn[lo:lo + 4000], sides=sd); items.append(dict(kind='tris', V=m[0], F=_tri(m[1]), tag=tag))
     for n in live:
         if n.id in ruled: continue
         if n.shape == 'sweep':
-            m = _sweep_mesh(n, int(n.props.get('sides', 6)))
+            sd = int(n.props.get('sides', 6))
+            if n.props.get('facet'):
+                rmax = float(np.max(n.props['_radii']))
+                sd = int(min(n.props.get('max_sides', 96), max(sd, np.ceil(2 * np.pi * rmax / float(n.props['facet'])))))
+            m = _sweep_mesh(n, sd)
             if m: items.append(dict(kind='tris', V=m[0], F=_tri(m[1]), tag=n.tag))
         elif n.shape == 'box':
             V, F = layout1.box(1, 1, 1, center=False); items.append(dict(kind='tris', V=layout1.apply(_mat(n), V), F=_tri(F), tag=n.tag))

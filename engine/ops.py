@@ -643,6 +643,7 @@ def op_Sweep(c, st):
         rr = [g.nodes[chain[0]].r0] + [g.nodes[k].r1 for k in chain]
         n = g.add(tag, 'sweep', pts[0], pts[-1] - pts[0], r0=rr[0], r1=rr[-1], layer=st.get('layer', g.nodes[h].layer), props=dict(g.nodes[h].props), parent=g.nodes[h].parent)
         n.props['_path'] = np.array(pts); n.props['_radii'] = np.array(rr); n.props['section'] = st.get('section', 'circle'); n.props['sides'] = float(st.get('sides', 6))
+        if 'facet' in st: n.props['facet'] = float(st['facet']); n.props['max_sides'] = float(st.get('max_sides', 96))
         n.props['members'] = float(len(chain))
         for k in chain: g.nodes[k].props['swept'] = float(n.id); g.nodes[k].layer = 'swept'
         g.relate(g.nodes[h].parent if g.nodes[h].parent >= 0 else n.id, n.id, 'branch') if g.nodes[h].parent >= 0 else None

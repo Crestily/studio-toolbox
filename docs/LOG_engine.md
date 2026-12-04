@@ -92,3 +92,7 @@ Result looks like a pot under a crown: the trunk is only 4.2 m tall, the crown's
 ## Capability 15 (13:26 PST): clay renders
 `python3 -m engine.run PROGRAM --full --clay` renders every tag in one grey (0.66), no colour columns; file names carry _clay and the sha8. The preview renderer never had background, sky, ground plane, haze or post-processing: flat (0.96,0.96,0.95) background, one directional light. Nothing in my pictures was carried by a background. Clay shows: the trunk is a bulb widening above the roots then narrowing, thick limbs are visibly faceted (few segments per limb), leaves and wood have no contrast in clay.
 Files: engine/renders/tree_v3_full_front_clay_63eec17b.png, tree_v3_full_three4_clay_39a6d204.png.
+
+## Capability 16 (13:29 PST): derived side count
+Program keys `facet` (target facet width) and `max_sides`: rod sides = ceil(2 pi r / facet), min 5, bucketed per batch. Sweep op also accepts `facet`, `max_sides` (used by the mesh sweep adapter, not by fuse). Limbs went from 5 sides to up to 24 and now read round. The fused trunk is a marching-cubes surface at h=0.08, not a 16-sided sweep, so it never had facets; the 16 only applies if a sweep is drawn unfused.
+Measured (mine): fused trunk radius vs the profile used as input, by z: z=1.5 1.13 vs 1.08; z=2.0 1.00 vs 0.91; z=2.5 0.84 vs 0.72; z=3 0.77 vs 0.61; z=4 0.81 vs 0.55 (rmax of vertices in a 0.12 m slab; includes limb sockets above z~2.5). Union inflation at the root join is <=0.1 m (5-10%); the belly is the profile itself (r 1.14 flat to z=1.5, halves by z=3).
