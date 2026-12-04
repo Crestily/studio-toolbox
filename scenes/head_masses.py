@@ -62,8 +62,8 @@ def _head(h, ears=True):
     carve = []; post = []
     carve += sym(lambda s: (E((eye_center(s)[0], -0.092, 0.0195 + o['eye_z'][s]), (0.0195, 0.010, 0.0065), (0, 0, s * 6)), 0.0035))   # eye slot: slit, floor at y=-0.082 (2 mm behind the cornea apex at -0.084)
     carve += sym(lambda s: (E((nx + s * 0.0095, -0.0955, -0.0385), (0.0028, 0.0085, 0.0060), (0, 0, s * 30)), 0.0035))     # nostrils: slits on the underside, long axis back and out about 30 deg
-    carve += sym(lambda s: (E((nx + s * 0.0235, -0.092, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.002))  # alar groove
-    carve.append((E((mx, -0.092, -0.0565), (0.019, 0.0075, 0.0024), (0, mr, 0)), 0.0015))                # mouth slit
+    carve += sym(lambda s: (E((nx + s * 0.0235, -0.092, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.0035))  # alar groove
+    carve.append((E((mx, -0.092, -0.0565), (0.019, 0.0075, 0.0024), (0, mr, 0)), 0.0035))                # mouth slit
     if ears:
         # ear, 60 mm tall: helix rim (thicker toward the lobe), concha bowl deeper at the front, ear canal, antihelix Y, tragus, lobe
         for s in (1, -1):
@@ -71,9 +71,9 @@ def _head(h, ears=True):
             add(E((ex, 0.010, ez + 0.004), (0.0100, 0.0140, 0.0260), yw), 0.006)                           # helix rim, upper part
             add(E((ex, 0.011, ez - 0.012), (0.0105, 0.0150, 0.0150), yw), 0.006)                           # rim thickens going down
             add(E((s * 0.0680, 0.012, ez - 0.027), (0.0070, 0.0095, 0.0105)), 0.006)                       # lobe
-            carve.append((E((s * 0.0780, 0.004, ez - 0.001), (0.0070, 0.0090, 0.0200), yw), 0.0025))       # concha: front half, deeper
-            carve.append((E((s * 0.0770, 0.014, ez + 0.000), (0.0055, 0.0075, 0.0170), yw), 0.0025))       # concha: rear half, shallower
-            carve.append((E((s * 0.0800, 0.0005, ez - 0.004), (0.0040, 0.0040, 0.0045)), 0.0015))          # ear canal recess
+            carve.append((E((s * 0.0780, 0.004, ez - 0.001), (0.0070, 0.0090, 0.0200), yw), 0.0035))       # concha: front half, deeper
+            carve.append((E((s * 0.0770, 0.014, ez + 0.000), (0.0055, 0.0075, 0.0170), yw), 0.0035))       # concha: rear half, shallower
+            carve.append((E((s * 0.0800, 0.0005, ez - 0.004), (0.0040, 0.0040, 0.0045)), 0.0035))          # ear canal recess
             # antihelix: Y ridge inside the bowl (added after the carve)
             post.append((E((s * 0.0710, 0.0155, ez - 0.0075), (0.0032, 0.0032, 0.0105), (-s * 6, 0, 0)), 0.003))     # stem
             post.append((E((s * 0.0710, 0.0100, ez + 0.0115), (0.0030, 0.0030, 0.0075), (35, 0, 0)), 0.003))        # superior crus (to front-up)
