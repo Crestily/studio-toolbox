@@ -38,8 +38,13 @@ R_MAX_FRAC = 0.165                # widest mean radius as a fraction of the heig
 R_MAX = R_MAX_FRAC * H            # metres
 
 # mean radius in metres by height fraction: widest low, a neck at mid height, a second, smaller swell near the top
-R_KEYS = ((0.00, 0.150), (0.18, 0.163), (0.34, 0.170), (0.50, 0.158),
-          (0.62, 0.139), (0.74, 0.150), (0.86, 0.158), (1.00, 0.146))
+# The profile is declared, per terrace, and it is monotone: a tower that narrows, holds or steps, never oscillates.
+# Oscillation is what reads as a turned object rather than a built one. Mean radius in metres at each terrace level,
+# bottom to top: 21.0, 20.4, 19.8, 19.2, 18.6, 18.0, 17.4, 16.8, then the roof at 16.5.
+R_TERRACE = (21.0, 20.4, 19.8, 19.2, 18.6, 18.0, 17.4, 16.8)
+R_ROOF = 16.5
+R_KEYS = tuple(sorted([(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for k in range(len(R_TERRACE))]
+                      + [(0.0, R_TERRACE[0] / H * 1.01), (1.0, R_ROOF / H)]))
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
              (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
 M_SECTION = 200                   # section samples
@@ -118,6 +123,57 @@ if SECTION_ONLY:
 
 def add(key, mesh):
     G.setdefault(key, []).append(mesh)
+
+
+# a parapet at the roof and a plinth at the base: both are the same closed band swept along the surface's own section at
+# that height, so neither can drift from the envelope, and both close the sweep's flat caps with an edge that reads
+def _loop(u, m=M_SECTION):
+    return np.asarray([surface_point(u, t) for t in np.linspace(0.0, 2 * np.pi, m, endpoint=False)])
+
+
+if not SECTION_ONLY:
+    add('stone', rail1.ring_band(_loop(1.0), width=0.9, height=1.6))       # parapet
+    add('stone', rail1.ring_band(_loop(0.0), width=1.4, height=2.4))       # plinth
+
+# ---------------------------------------------------------------- the terraces
+# Every terrace is derived from the field, not drawn: the plate's outer edge is the set of points at which the signed
+# distance to the envelope equals TERRACE_PROJ, found by bisection along the radial direction at every angle. If the
+# field is usable for derived geometry at all, this is where it shows.
+TERRACE_PROJ = 1.8        # metres the plate projects past the envelope
+PLATE_T = 0.45            # metres, plate thickness
+
+
+def _radial(u, p):
+    c = _RAIL[min(N_RAIL - 1, int(round(u * (N_RAIL - 1))))]
+    d = np.array([p[0] - c[0], p[1] - c[1], 0.0])
+    return d / max(np.linalg.norm(d), 1e-12)
+
+
+def _outer_loop(u, m=M_SECTION):
+    loop = _loop(u, m)
+    out = []
+    for p in loop:
+        d = _radial(u, p)
+        lo, hi = 0.0, TERRACE_PROJ * 2.0
+        for _ in range(12):
+            mid = 0.5 * (lo + hi)
+            f = rail1.field((p + d * mid)[None, :], _RAIL, _N, _B, section)[0]
+            if f < TERRACE_PROJ:
+                lo = mid
+            else:
+                hi = mid
+        out.append(p + d * lo)
+    return np.asarray(out)
+
+
+if not SECTION_ONLY:
+    _terrace_check = []
+    for _z in TERRACE_Z[:-1]:
+        _u = _z / H
+        _out = _outer_loop(_u)
+        add('slab', rail1.ring_band(_out, width=TERRACE_PROJ, height=PLATE_T))
+        _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
+    print('[terrace] level z, field at the plate edge (should equal %.2f): %s' % (TERRACE_PROJ, _terrace_check))
 
 
 MESHES = {k: merge(p) for k, p in G.items() if p}

@@ -144,3 +144,38 @@ def field(Q, P, N, B, sec, chunk=4096):
         r = np.asarray([sec(float(u[k]), float(th[k])) for k in range(len(q))])
         out[s:s + chunk] = np.hypot(x, y) - r
     return out
+
+
+def ring_band(pts, width, height, up=(0.0, 0.0, 1.0)):
+    """A closed band swept along a closed polyline: a parapet, a plinth, a floor edge, a terrace rim.
+
+    `pts` is a closed loop of points (the last point is not repeated). The band's section is a rectangle of `width`
+    radially and `height` vertically, so the same call makes a 0.6 m parapet or a 3 m base band. This is the closed-loop
+    case of the sweep, and it is the shape every horizontal edge on a swept envelope needs.
+    """
+    P = np.asarray(pts, float)
+    U = np.asarray(up, float) / max(np.linalg.norm(up), 1e-12)
+    c = P.mean(0)
+    n = len(P)
+    V = np.zeros((n, 4, 3))
+    for i in range(n):
+        r = P[i] - c
+        r -= U * np.dot(r, U)
+        r /= max(np.linalg.norm(r), 1e-12)
+        V[i, 0] = P[i] - r * (width * 0.5) - U * (height * 0.5)
+        V[i, 1] = P[i] + r * (width * 0.5) - U * (height * 0.5)
+        V[i, 2] = P[i] + r * (width * 0.5) + U * (height * 0.5)
+        V[i, 3] = P[i] - r * (width * 0.5) + U * (height * 0.5)
+    Vf = V.reshape(-1, 3)
+    F = []
+    for i in range(n):
+        j = (i + 1) % n
+        for k in range(4):
+            a = i * 4 + k; b = i * 4 + (k + 1) % 4
+            c2 = j * 4 + (k + 1) % 4; d = j * 4 + k
+            F.append((a, b, c2)); F.append((a, c2, d))
+    F = np.asarray(F, int)
+    vol = np.einsum('ij,ij->i', Vf[F[:, 0]], np.cross(Vf[F[:, 1]], Vf[F[:, 2]])).sum() / 6.0
+    if vol < 0.0:
+        F = F[:, ::-1]
+    return Vf, F

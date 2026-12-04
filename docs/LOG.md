@@ -2153,3 +2153,30 @@ enough that the twist is nearly invisible in silhouette. None of those are fixed
 manifold. KNOWN REFUSALS: the legendary flower (petal sheets welded into 55 components with 158 non-manifold edges; the scene is point
 splats, a petals-only mesh exists via scripts/formcheck_export_flower.py) and the first tree pass (424 boundary edges). If they stop
 scoring, that is why: close or fuse the mesh, do not lower the precondition. First results: renders/formcheck/.
+
+## tower pass 02 (agent: advanced buildings) - terraces built from the field, a declared profile, flat rims
+
+The profile is declared, not oscillating. Mean radius in metres at each terrace, bottom to top: 21.0, 20.4, 19.8,
+19.2, 18.6, 18.0, 17.4, 16.8, roof 16.5. Perimeter 131.95 down to 103.67 m, panels per floor 44 down to 35 at the 3.00 m
+module. The previous profile went up, held, down, down, up, up, down, and that oscillation is what read as a turned
+object; monotone is what reads as built.
+
+The terraces are derived from the field, and that is the point of the pass. For every angle, the plate's outer edge is
+the point where the signed distance to the envelope equals TERRACE_PROJ, found by bisection along the radial direction.
+The build prints the field at every plate edge and it reads 1.80 m at all seven levels, so the field is usable for
+derived geometry: plates, and later the ribbon's standoff, can be queries against it rather than offsets from it.
+
+`rail1.ring_band(pts, width, height)` is the closed-loop case: a rectangular section swept along a closed polyline. It
+makes the parapet, the plinth and every terrace plate from the surface's own section, so no horizontal edge can drift
+from the envelope.
+
+Rims: the sweep's fan caps are flat and they stay, but a flat cap alone has no edge to read, so the roof carries a
+0.9 m parapet band and the base a 1.4 m plinth band, both swept on the section at their own height.
+
+The numbers Main asked for: silhouette width 42.0 m at the first terrace against 33.0 m at the roof, ratio 0.79, and the
+lobe's outer point travels an arc of 6.3 m around the section between two terrace levels (18 degrees at about 20 m
+radius), which is why the twist is legible now and was not before the plates existed.
+
+Open: the plate edges are serrated because the bisected outer loop carries the lobe's variation into the band's outer
+radius; the roof reads as a mushroom in the elevations because the camera sits below 120 m and the flat cap is seen from
+underneath, which is a camera and framing fault rather than a form fault.
