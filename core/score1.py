@@ -1,0 +1,610 @@
+"""score1: compare a render to a reference image with numbers (numpy + PIL only).
+
+General and parameterless about subject: it never knows what is drawn. Reference images are yardsticks
+only; nothing here learns from them or copies them into a scene.
+
+Main entry points
+  score(ref, ours, ...)      -> dict with overall 0-100, per-metric scores, per-part scores, gap map array
+  split_pair(img, mode)      -> (left, right) halves of a side-by-side image (reference left, ours right)
+  heat_panel(res, ref, ours) -> PIL image: reference | ours | gap overlay | legend text
+  compare(ref, old, new)     -> did the edit help (overall and per metric deltas)
+
+Metrics (each 0..1, higher is closer; overall = weighted mean * 100)
+  sil     silhouette: IoU of foreground masks, boundary chamfer distance (outline match)
+  edge    edge detail: total edge density ratio + 8x8 distribution correlation + orientation mix
+  color   colour: luminance histogram EMD, chroma/lum spread, quantised palette overlap, mean colour
+  fine    fine-structure energy: band-pass energy at 5 scales, ratio and spatial correlation
+  layout  where mass sits: foreground density map correlation, centroid and aspect error
+Both images are brought to one frame first (align='bbox' crops each to its foreground box, so scale and
+offset differences do not hide shape differences; align='none' keeps raw pixels).
+"""
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+WEIGHTS = dict(sil=0.28, edge=0.20, color=0.17, fine=0.20, layout=0.15)
+
+
+# ---------------------------------------------------------------- io
+def load(x):
+    if isinstance(x, (str, bytes)) or hasattr(x, "__fspath__"):
+        x = Image.open(x)
+    if isinstance(x, Image.Image):
+        if x.mode in ("RGBA", "LA", "P"):
+            x = x.convert("RGBA")
+            bg = Image.new("RGBA", x.size, (255, 255, 255, 255))
+            x = Image.alpha_composite(bg, x)
+        return np.asarray(x.convert("RGB"), dtype=np.float32) / 255.0
+    a = np.asarray(x, dtype=np.float32)
+    return a / 255.0 if a.max() > 1.5 else a
+
+
+def _trim_uniform(a, tol=0.02):
+    """Crop uniform margins (label strips, padding) from an image."""
+    h, w = a.shape[:2]
+    bg = np.median(np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]), axis=0)
+    d = np.abs(a - bg).max(axis=2) > tol
+    ys, xs = np.where(d)
+    if len(ys) == 0:
+        return a
+    return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def split_pair(img, mode="auto", gutter=0.0, trim=False, margin=0.0):
+    """Split a side-by-side image. mode lr|tb|auto. gutter = fraction of the split axis dropped at the seam.
+    auto: wide images split left/right, tall images top/bottom. Reference is first (left/top)."""
+    a = load(img)
+    h, w = a.shape[:2]
+    if mode == "auto":
+        mode = "lr" if w >= h * 1.15 else "tb"
+    if mode == "lr":
+        g = int(w * gutter / 2)
+        A, B = a[:, : w // 2 - g], a[:, w // 2 + g:]
+    else:
+        g = int(h * gutter / 2)
+        A, B = a[: h // 2 - g], a[h // 2 + g:]
+    if margin > 0:   # drop label strips / borders: fraction of each half cut from every side
+        def cut(x):
+            hh, ww = x.shape[:2]
+            my, mx = int(hh * margin), int(ww * margin)
+            return x[my:hh - my, mx:ww - mx]
+        A, B = cut(A), cut(B)
+    if trim:
+        A, B = _trim_uniform(A), _trim_uniform(B)
+    return A, B
+
+
+# ---------------------------------------------------------------- small image ops (numpy only)
+def _resize(a, size, resample=Image.BILINEAR):
+    """size=(w,h). Works on float images in 0..1 (HxW or HxWx3)."""
+    im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
+    im = im.resize(size, resample)
+    return np.asarray(im, dtype=np.float32) / 255.0
+
+
+def _resize_f(a, size):
+    """float map resize, bilinear via PIL mode F."""
+    im = Image.fromarray(a.astype(np.float32), mode="F").resize(size, Image.BILINEAR)
+    return np.asarray(im, dtype=np.float32)
+
+
+def _gauss_k(s):
+    r = max(1, int(3 * s + 0.5))
+    x = np.arange(-r, r + 1, dtype=np.float32)
+    k = np.exp(-(x ** 2) / (2 * s * s))
+    return k / k.sum()
+
+
+def blur(a, s):
+    if s <= 0:
+        return a
+    k = _gauss_k(s)
+    r = len(k) // 2
+    p = np.pad(a, ((r, r), (0, 0)) + ((0, 0),) * (a.ndim - 2), mode="edge")
+    out = sum(k[i] * p[i:i + a.shape[0]] for i in range(len(k)))
+    p = np.pad(out, ((0, 0), (r, r)) + ((0, 0),) * (a.ndim - 2), mode="edge")
+    return sum(k[i] * p[:, i:i + a.shape[1]] for i in range(len(k)))
+
+
+def luma(a):
+    return a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
+
+
+def sobel(g):
+    p = np.pad(g, 1, mode="edge")
+    gx = (p[:-2, 2:] + 2 * p[1:-1, 2:] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[1:-1, :-2] + p[2:, :-2])
+    gy = (p[2:, :-2] + 2 * p[2:, 1:-1] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[:-2, 1:-1] + p[:-2, 2:])
+    return gx / 4, gy / 4
+
+
+def _dilate(m, r):
+    out = m.copy()
+    for _ in range(r):
+        p = np.pad(out, 1)
+        out = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return out
+
+
+def _erode(m, r):
+    return ~_dilate(~m, r)
+
+
+def _otsu(v, bins=64):
+    h, e = np.histogram(v, bins=bins, range=(0, max(float(v.max()), 1e-6)))
+    h = h.astype(np.float64)
+    c = (e[:-1] + e[1:]) / 2
+    w0 = np.cumsum(h)
+    w1 = w0[-1] - w0
+    m0 = np.cumsum(h * c) / np.maximum(w0, 1)
+    m1 = (np.sum(h * c) - np.cumsum(h * c)) / np.maximum(w1, 1)
+    s = w0 * w1 * (m0 - m1) ** 2
+    return float(c[int(np.argmax(s))])
+
+
+# ---------------------------------------------------------------- foreground / frame
+def foreground(a, thr=None):
+    """Mask of what differs from the border background colour. thr: colour distance, default Otsu."""
+    h, w = a.shape[:2]
+    b = max(2, min(h, w) // 40)
+    border = np.concatenate([a[:b].reshape(-1, 3), a[-b:].reshape(-1, 3),
+                             a[:, :b].reshape(-1, 3), a[:, -b:].reshape(-1, 3)])
+    bg = np.median(border, axis=0)
+    # soft background: also allow a vertical gradient (sky/ground) by per-row border median
+    rowbg = 0.5 * (np.median(a[:, :b], axis=1) + np.median(a[:, -b:], axis=1))
+    d1 = np.linalg.norm(a - bg, axis=2)
+    d2 = np.linalg.norm(a - rowbg[:, None, :], axis=2)
+    d = np.minimum(d1, d2)
+    d = blur(d, 1.0)
+    t = thr if thr is not None else max(0.06, min(0.35, 0.6 * _otsu(d)))
+    m = d > t
+    m = _erode(_dilate(m, 2), 2)           # close pinholes
+    m = _dilate(_erode(m, 1), 1)           # drop specks
+    return m
+
+
+def _bbox(m, pad=0.02):
+    ys, xs = np.where(m)
+    if len(ys) == 0:
+        return 0, 0, m.shape[1], m.shape[0]
+    h, w = m.shape
+    px, py = int(w * pad), int(h * pad)
+    return max(0, xs.min() - px), max(0, ys.min() - py), min(w, xs.max() + 1 + px), min(h, ys.max() + 1 + py)
+
+
+def to_frame(ref, ours, size=384, align="bbox", mask_thr=None):
+    """Return refF, oursF (size x size-ish, same shape), maskR, maskO, info. 'bbox': each image cropped to
+    its foreground box (aspect kept, centred on a common canvas scaled by the larger box); 'none': plain
+    resize of both to the reference aspect."""
+    mr, mo = foreground(ref, mask_thr), foreground(ours, mask_thr)
+    info = {}
+    if align == "bbox":
+        br, bo = _bbox(mr), _bbox(mo)
+        cr, co = ref[br[1]:br[3], br[0]:br[2]], ours[bo[1]:bo[3], bo[0]:bo[2]]
+        ar, ao = cr.shape[1] / cr.shape[0], co.shape[1] / co.shape[0]
+        info["aspect_ref"], info["aspect_ours"] = float(ar), float(ao)
+        # one shared scale: fit the larger aspect box in the canvas; each crop keeps its own aspect
+        # so aspect differences remain a visible silhouette error.
+        S = size
+        def place(c, asp, scale_h):
+            hh = int(S * scale_h)
+            ww = max(1, int(hh * asp))
+            if ww > S:
+                ww = S
+                hh = max(1, int(ww / asp))
+            im = _resize(c, (ww, hh), Image.LANCZOS)
+            canvas = np.empty((S, S, 3), np.float32)
+            canvas[:] = np.median(np.concatenate([c[0], c[-1]]), axis=0)
+            y0, x0 = (S - hh) // 2, (S - ww) // 2
+            canvas[y0:y0 + hh, x0:x0 + ww] = im
+            return canvas
+        # normalise by height of the foreground box (bboxes are the shape; width is judged by aspect)
+        R, O = place(cr, ar, 1.0), place(co, ao, 1.0)
+    else:
+        S = size
+        asp = ref.shape[1] / ref.shape[0]
+        sz = (S, max(1, int(S / asp)))
+        R, O = _resize(ref, sz, Image.LANCZOS), _resize(ours, sz, Image.LANCZOS)
+    MR, MO = foreground(R, mask_thr), foreground(O, mask_thr)
+    return R, O, MR, MO, info
+
+
+# ---------------------------------------------------------------- metrics
+def _chamfer(ma, mb):
+    """Mean/p95 distance (in px) from boundary pixels of ma to nearest boundary pixel of mb, symmetric.
+    Two-pass 3-4 chamfer distance transform on a grid, numpy-vectorised per row."""
+    def edge(m):
+        return m & ~_erode(m, 1)
+    ea, eb = edge(ma), edge(mb)
+    def dt(e):
+        INF = 1e9
+        d = np.where(e, 0.0, INF).astype(np.float32)
+        h, w = d.shape
+        for _ in range(2):  # a few relaxation sweeps (cheap at 384px)
+            for y in range(1, h):
+                d[y] = np.minimum(d[y], d[y - 1] + 1)
+                d[y, 1:] = np.minimum(d[y, 1:], d[y - 1, :-1] + 1.4142)
+                d[y, :-1] = np.minimum(d[y, :-1], d[y - 1, 1:] + 1.4142)
+            for y in range(h - 2, -1, -1):
+                d[y] = np.minimum(d[y], d[y + 1] + 1)
+                d[y, 1:] = np.minimum(d[y, 1:], d[y + 1, :-1] + 1.4142)
+                d[y, :-1] = np.minimum(d[y, :-1], d[y + 1, 1:] + 1.4142)
+            for x in range(1, w):
+                d[:, x] = np.minimum(d[:, x], d[:, x - 1] + 1)
+            for x in range(w - 2, -1, -1):
+                d[:, x] = np.minimum(d[:, x], d[:, x + 1] + 1)
+        return d
+    if ea.sum() == 0 or eb.sum() == 0:
+        return 1e3, 1e3
+    da, db = dt(ea), dt(eb)
+    v = np.concatenate([db[ea], da[eb]])
+    return float(v.mean()), float(np.percentile(v, 95))
+
+
+def m_sil(MR, MO):
+    inter, union = (MR & MO).sum(), (MR | MO).sum()
+    iou = float(inter / max(union, 1))
+    dice = float(2 * inter / max(MR.sum() + MO.sum(), 1))
+    cm, c95 = _chamfer(MR, MO)
+    diag = float(np.hypot(*MR.shape))
+    cs = float(np.exp(-cm / (0.02 * diag)))        # 2% of diagonal -> 0.37
+    s = 0.55 * iou + 0.45 * cs
+    return s, dict(iou=iou, dice=dice, chamfer_px=cm, chamfer_p95_px=c95, chamfer_pct_diag=100 * cm / diag)
+
+
+def _edge_maps(g, s=0.8):
+    gx, gy = sobel(blur(g, s))
+    mag = np.hypot(gx, gy)
+    ang = np.mod(np.arctan2(gy, gx), np.pi)
+    return mag, ang
+
+
+def _grid_mean(x, n):
+    h, w = x.shape
+    ys = np.linspace(0, h, n + 1).astype(int)
+    xs = np.linspace(0, w, n + 1).astype(int)
+    out = np.zeros((n, n), np.float32)
+    for i in range(n):
+        for j in range(n):
+            c = x[ys[i]:ys[i + 1], xs[j]:xs[j + 1]]
+            out[i, j] = c.mean() if c.size else 0
+    return out
+
+
+def _corr(a, b):
+    a, b = a.ravel() - a.mean(), b.ravel() - b.mean()
+    d = np.sqrt((a * a).sum() * (b * b).sum())
+    if d < 1e-9:
+        return 1.0 if (a * a).sum() < 1e-9 and (b * b).sum() < 1e-9 else 0.0
+    return float((a * b).sum() / d)
+
+
+def _ratio(a, b):
+    a, b = abs(a), abs(b)
+    return float(min(a, b) / max(a, b, 1e-9))
+
+
+def m_edge(R, O, MR, MO, grid=8):
+    gR, gO = luma(R), luma(O)
+    mR, aR = _edge_maps(gR)
+    mO, aO = _edge_maps(gO)
+    # thresholds from the reference so "edge" means the same thing in both
+    t = max(0.02, 0.5 * float(np.percentile(mR, 90)))
+    eR, eO = mR > t, mO > t
+    dR, dO = float(eR.mean()), float(eO.mean())
+    dens = _ratio(dR, dO)
+    # strength: mean gradient on edge pixels
+    sR = float(mR[eR].mean()) if eR.any() else 0.0
+    sO = float(mO[eO].mean()) if eO.any() else 0.0
+    gR_, gO_ = _grid_mean(eR.astype(np.float32), grid), _grid_mean(eO.astype(np.float32), grid)
+    dist = max(0.0, _corr(gR_, gO_))
+    # orientation mix over 4 bins weighted by magnitude
+    def hist(m, a, e):
+        b = np.minimum((a[e] / np.pi * 4).astype(int), 3)
+        h = np.bincount(b, weights=m[e], minlength=4).astype(np.float64)
+        return h / max(h.sum(), 1e-9)
+    hR, hO = hist(mR, aR, eR), hist(mO, aO, eO)
+    ori = float(1 - 0.5 * np.abs(hR - hO).sum())
+    s = 0.35 * dens + 0.15 * _ratio(sR, sO) + 0.35 * dist + 0.15 * ori
+    return s, dict(density_ref=dR, density_ours=dO, density_ratio=dens, strength_ratio=_ratio(sR, sO),
+                   distribution_corr=dist, orientation_match=ori), (eR, eO, mR, mO)
+
+
+def _rgb2lab(a):
+    a = np.where(a > 0.04045, ((a + 0.055) / 1.055) ** 2.4, a / 12.92)
+    M = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]], np.float32)
+    xyz = a @ M.T / np.array([0.95047, 1.0, 1.08883], np.float32)
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def m_color(R, O, MR, MO):
+    mr = MR if MR.sum() > 50 else np.ones_like(MR)
+    mo = MO if MO.sum() > 50 else np.ones_like(MO)
+    LR, LO = _rgb2lab(R)[mr], _rgb2lab(O)[mo]
+    # luminance histogram EMD (1-D, in 0..1 of the L range)
+    def lh(L):
+        h = np.histogram(L[:, 0], bins=32, range=(0, 100))[0].astype(np.float64)
+        return h / max(h.sum(), 1)
+    emd = float(np.abs(np.cumsum(lh(LR)) - np.cumsum(lh(LO))).sum() / 32)
+    lum_s = float(np.exp(-emd / 0.06))
+    chR, chO = np.hypot(LR[:, 1], LR[:, 2]), np.hypot(LO[:, 1], LO[:, 2])
+    spread = 0.5 * _ratio(LR[:, 0].std(), LO[:, 0].std()) + 0.5 * _ratio(chR.std() + 1, chO.std() + 1)
+    # palette overlap on 6x6x6 Lab grid
+    def pal(L):
+        q = np.clip(((L - np.array([0, -64, -64])) / np.array([100, 128, 128]) * 6).astype(int), 0, 5)
+        idx = q[:, 0] * 36 + q[:, 1] * 6 + q[:, 2]
+        h = np.bincount(idx, minlength=216).astype(np.float64)
+        return h / h.sum()
+    pr, po = pal(LR), pal(LO)
+    overlap = float(np.minimum(pr, po).sum())
+    dE = float(np.linalg.norm(LR.mean(0) - LO.mean(0)))
+    mean_s = float(np.exp(-dE / 25))
+    s = 0.35 * lum_s + 0.2 * spread + 0.3 * overlap + 0.15 * mean_s
+    return s, dict(lum_emd=emd, lum_std_ref=float(LR[:, 0].std()), lum_std_ours=float(LO[:, 0].std()),
+                   chroma_std_ref=float(chR.std()), chroma_std_ours=float(chO.std()),
+                   palette_overlap=overlap, mean_dE=dE)
+
+
+def _bands(g, n=5):
+    """Band-pass energy maps: |G(s_k) - G(s_{k+1})|, s = 1,2,4,8,16 px at working size."""
+    sig = [0.0] + [2.0 ** k for k in range(n)]       # 0,1,2,4,8,16
+    bl = [blur(g, s) if s > 0 else g for s in sig]
+    return [np.abs(bl[i] - bl[i + 1]) for i in range(n)]
+
+
+def m_fine(R, O, MR, MO):
+    bR, bO = _bands(luma(R)), _bands(luma(O))
+    mask = (MR | MO)
+    mask = mask if mask.sum() > 50 else np.ones_like(mask)
+    rows, ratios, cors, maps = [], [], [], []
+    for i, (a, b) in enumerate(zip(bR, bO)):
+        ea, eb = float(a[mask].mean()), float(b[mask].mean())
+        r = _ratio(ea, eb)
+        ca = _grid_mean(blur(a, 1.0), 12)
+        cb = _grid_mean(blur(b, 1.0), 12)
+        c = max(0.0, _corr(ca, cb))
+        ratios.append(r); cors.append(c)
+        rows.append(dict(scale_px=2 ** i, energy_ref=ea, energy_ours=eb, ratio=r, spatial_corr=c))
+        maps.append(np.abs(blur(a, 2.0) - blur(b, 2.0)))
+    # fine scales matter most for "detail"; weight 1,1,1,.8,.6
+    w = np.array([1.0, 1.0, 1.0, 0.8, 0.6])
+    s = float((w * (0.6 * np.array(ratios) + 0.4 * np.array(cors))).sum() / w.sum())
+    return s, dict(scales=rows), maps
+
+
+def m_layout(R, O, MR, MO):
+    gR = _grid_mean(MR.astype(np.float32), 10)
+    gO = _grid_mean(MO.astype(np.float32), 10)
+    c = max(0.0, _corr(gR, gO))
+    def cen(m):
+        ys, xs = np.where(m)
+        if len(ys) == 0:
+            return np.array([.5, .5])
+        return np.array([xs.mean() / m.shape[1], ys.mean() / m.shape[0]])
+    dc = float(np.linalg.norm(cen(MR) - cen(MO)))
+    fill = _ratio(MR.mean(), MO.mean())
+    s = 0.5 * c + 0.2 * float(np.exp(-dc / 0.05)) + 0.3 * fill
+    # row/column profile match (where the mass sits vertically and horizontally)
+    pr = np.abs(MR.mean(1) - MO.mean(1)).mean()
+    pc = np.abs(MR.mean(0) - MO.mean(0)).mean()
+    s = 0.8 * s + 0.2 * float(1 - min(1, 2 * (pr + pc)))
+    return s, dict(mass_corr=c, centroid_offset=dc, fill_ratio=fill, row_profile_err=float(pr), col_profile_err=float(pc))
+
+
+# ---------------------------------------------------------------- parts
+def part_boxes_grid(n=3):
+    names_y = ["top", "mid", "bottom"] if n == 3 else [f"r{i}" for i in range(n)]
+    names_x = ["left", "centre", "right"] if n == 3 else [f"c{i}" for i in range(n)]
+    out = {}
+    for i in range(n):
+        for j in range(n):
+            out[f"{names_y[i]}-{names_x[j]}"] = (j / n, i / n, (j + 1) / n, (i + 1) / n)
+    return out
+
+
+def _kmeans(x, k, iters=12, seed=0):
+    rng = np.random.default_rng(seed)
+    if len(x) > 20000:
+        x = x[rng.choice(len(x), 20000, replace=False)]
+    c = x[rng.choice(len(x), k, replace=False)]
+    for _ in range(iters):
+        d = ((x[:, None] - c[None]) ** 2).sum(-1)
+        l = d.argmin(1)
+        for i in range(k):
+            if (l == i).any():
+                c[i] = x[l == i].mean(0)
+    return c
+
+
+def part_scores(R, O, MR, MO, boxes=None, colour_parts=4):
+    """Per-part score: box regions (normalised x0,y0,x1,y1 in the shared frame) and colour-cluster parts
+    (clusters found on the reference foreground; same colour classes are read off ours)."""
+    H, W = MR.shape
+    res = {}
+    if boxes is None:
+        boxes = part_boxes_grid(3)
+    gR, gO = luma(R), luma(O)
+    mR, _ = _edge_maps(gR)
+    mO, _ = _edge_maps(gO)
+    t = max(0.02, 0.5 * float(np.percentile(mR, 90)))
+    bR, bO = _bands(gR), _bands(gO)
+    def region_score(sel):
+        if sel.sum() < 30:
+            return None
+        a, b = MR & sel, MO & sel
+        iou = float((a & b).sum() / max((a | b).sum(), 1)) if (a | b).sum() > 0 else 1.0
+        dens = _ratio(float((mR[sel] > t).mean()) + 1e-6, float((mO[sel] > t).mean()) + 1e-6)
+        fine = np.mean([_ratio(float(x[sel].mean()), float(y[sel].mean())) for x, y in zip(bR[:3], bO[:3])])
+        LR, LO = _rgb2lab(R[sel]), _rgb2lab(O[sel])
+        dE = float(np.linalg.norm(LR.mean(0) - LO.mean(0)))
+        col = float(np.exp(-dE / 25)) * 0.6 + 0.4 * _ratio(LR[:, 0].std() + 1, LO[:, 0].std() + 1)
+        sc = 0.3 * iou + 0.25 * dens + 0.25 * fine + 0.2 * col
+        return dict(score=100 * float(sc), iou=iou, edge_ratio=dens, fine_ratio=float(fine), colour=col,
+                    area_frac=float(sel.mean()))
+    for name, (x0, y0, x1, y1) in boxes.items():
+        sel = np.zeros((H, W), bool)
+        sel[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)] = True
+        r = region_score(sel)
+        if r:
+            r["box"] = [x0, y0, x1, y1]
+            res[name] = r
+    cres = {}
+    if MR.sum() > 200 and colour_parts > 1:
+        pix = _rgb2lab(R)[MR]
+        cen = _kmeans(pix, colour_parts)
+        order = np.argsort(cen[:, 0])
+        cen = cen[order]
+        def lab_class(img, m):
+            L = _rgb2lab(img)
+            d = ((L[..., None, :] - cen[None, None]) ** 2).sum(-1)
+            cl = d.argmin(-1)
+            cl[~m] = -1
+            return cl
+        cR, cO = lab_class(R, MR), lab_class(O, MO)
+        for i in range(colour_parts):
+            a, b = cR == i, cO == i
+            if a.sum() < 30:
+                continue
+            iou = float((a & b).sum() / max((a | b).sum(), 1))
+            area = _ratio(float(a.mean()) + 1e-6, float(b.mean()) + 1e-6)
+            sel = a | b
+            fine = np.mean([_ratio(float(x[sel].mean()), float(y[sel].mean())) for x, y in zip(bR[:3], bO[:3])])
+            cres[f"tone{i}(L={cen[i][0]:.0f})"] = dict(score=100 * float(0.5 * iou + 0.25 * area + 0.25 * fine),
+                                                       iou=iou, area_ratio=area, fine_ratio=float(fine),
+                                                       area_frac_ref=float(a.mean()))
+    return res, cres
+
+
+# ---------------------------------------------------------------- gap map
+def gap_map(R, O, MR, MO, edges, fine_maps):
+    eR, eO, mR, mO = edges
+    H, W = MR.shape
+    sil = (MR ^ MO).astype(np.float32)
+    sil = blur(sil, 3.0)
+    ed = blur(np.abs(eR.astype(np.float32) - eO.astype(np.float32)), 3.0)
+    fine = sum(fine_maps[:4])
+    fine = fine / max(float(np.percentile(fine, 99)), 1e-6)
+    LR, LO = _rgb2lab(blur(R, 2.0)), _rgb2lab(blur(O, 2.0))
+    col = np.linalg.norm(LR - LO, axis=-1) / 60.0
+    g = 0.35 * sil / max(sil.max(), 1e-6) * 1.0 + 0.25 * ed / max(float(np.percentile(ed, 99)), 1e-6) \
+        + 0.2 * np.clip(fine, 0, 1) + 0.2 * np.clip(col, 0, 1)
+    g = np.clip(g, 0, 1)
+    return g, dict(sil=sil, edge=ed, fine=fine, color=col)
+
+
+def _heat(g):
+    """Simple turbo-ish ramp: dark blue -> cyan -> yellow -> red."""
+    stops = np.array([[0.0, 0.1, 0.1, 0.45], [0.35, 0.0, 0.75, 0.85], [0.6, 0.95, 0.9, 0.2], [1.0, 0.9, 0.1, 0.05]])
+    out = np.zeros(g.shape + (3,), np.float32)
+    for c in range(3):
+        out[..., c] = np.interp(g, stops[:, 0], stops[:, c + 1])
+    return out
+
+
+# ---------------------------------------------------------------- top level
+def score(ref, ours, size=384, align="bbox", boxes=None, colour_parts=4, mask_thr=None, weights=None):
+    """ref, ours: path / PIL / array. Returns dict (json-able except the arrays under result['_arrays'])."""
+    ref, ours = load(ref), load(ours)
+    R, O, MR, MO, info = to_frame(ref, ours, size, align, mask_thr)
+    s_sil, d_sil = m_sil(MR, MO)
+    s_edge, d_edge, edges = m_edge(R, O, MR, MO)
+    s_col, d_col = m_color(R, O, MR, MO)
+    s_fine, d_fine, fmaps = m_fine(R, O, MR, MO)
+    s_lay, d_lay = m_layout(R, O, MR, MO)
+    sc = dict(sil=s_sil, edge=s_edge, color=s_col, fine=s_fine, layout=s_lay)
+    w = dict(WEIGHTS)
+    if weights:
+        w.update(weights)
+    tot = sum(w.values())
+    overall = 100 * sum(w[k] * sc[k] for k in sc) / tot
+    parts, cparts = part_scores(R, O, MR, MO, boxes, colour_parts)
+    g, comps = gap_map(R, O, MR, MO, edges, fmaps)
+    # worst parts + plain-language hints
+    hints = []
+    if d_edge["density_ratio"] < 0.75:
+        hints.append("edge detail: ours has %s edges than the reference (ratio %.2f)" %
+                     ("fewer" if d_edge["density_ours"] < d_edge["density_ref"] else "more", d_edge["density_ratio"]))
+    for r in d_fine["scales"]:
+        if r["ratio"] < 0.6:
+            hints.append("fine energy at %dpx is %s (ratio %.2f)" %
+                         (r["scale_px"], "too low" if r["energy_ours"] < r["energy_ref"] else "too high", r["ratio"]))
+    if d_sil["iou"] < 0.8:
+        hints.append("silhouette overlap only %.2f IoU; boundary off by %.1f%% of the diagonal" %
+                     (d_sil["iou"], d_sil["chamfer_pct_diag"]))
+    if abs(info.get("aspect_ref", 1) / max(info.get("aspect_ours", 1), 1e-6) - 1) > 0.1:
+        hints.append("overall proportions differ: width/height %.2f in ref vs %.2f in ours" %
+                     (info["aspect_ref"], info["aspect_ours"]))
+    if d_col["lum_std_ours"] < 0.8 * d_col["lum_std_ref"]:
+        hints.append("tonal range too flat: luminance spread %.0f vs %.0f" % (d_col["lum_std_ours"], d_col["lum_std_ref"]))
+    if d_col["palette_overlap"] < 0.5:
+        hints.append("colour palette overlap only %.2f" % d_col["palette_overlap"])
+    worst = sorted(parts.items(), key=lambda kv: kv[1]["score"])[:3]
+    for k, v in worst:
+        hints.append("weakest region: %s (%.0f)" % (k, v["score"]))
+    res = dict(overall=float(overall), metrics={k: float(100 * v) for k, v in sc.items()},
+               detail=dict(silhouette=d_sil, edge=d_edge, color=d_col, fine=d_fine, layout=d_lay, frame=info),
+               parts=parts, colour_parts=cparts, hints=hints,
+               _arrays=dict(R=R, O=O, MR=MR, MO=MO, gap=g, comps=comps, edges=edges))
+    return res
+
+
+def _font(sz):
+    for p in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(p, sz)
+        except Exception:
+            pass
+    return ImageFont.load_default()
+
+
+def heat_panel(res, scale=1.0, title=""):
+    """Panel: reference | ours | silhouette diff | gap heatmap on ours; text strip with scores below."""
+    A = res["_arrays"]
+    R, O, MR, MO, g = A["R"], A["O"], A["MR"], A["MO"], A["gap"]
+    S = R.shape[0]
+    u8 = lambda x: (np.clip(x, 0, 1) * 255).astype(np.uint8)
+    sil = np.zeros(R.shape, np.float32) + 0.1
+    sil[MR & MO] = (0.75, 0.75, 0.75)
+    sil[MR & ~MO] = (0.9, 0.2, 0.2)        # reference has it, ours lacks (red)
+    sil[~MR & MO] = (0.2, 0.4, 0.95)       # ours has it, reference lacks (blue)
+    heat = 0.45 * luma(O)[..., None] + 0.55 * _heat(g)
+    tiles = [R, O, sil, heat]
+    W = S * 4
+    txt_h = 190
+    canvas = Image.new("RGB", (W, S + 24 + txt_h), (18, 18, 22))
+    d = ImageDraw.Draw(canvas)
+    f, fb = _font(13), _font(16)
+    labels = ["reference", "ours", "silhouette (red: missing, blue: extra)", "gap heatmap (hot = biggest gap)"]
+    for i, (t, lb) in enumerate(zip(tiles, labels)):
+        canvas.paste(Image.fromarray(u8(t)), (i * S, 24))
+        d.text((i * S + 6, 4), lb, fill=(230, 230, 230), font=f)
+    y = S + 30
+    d.text((8, y), "%sOVERALL %.1f" % (title + "  " if title else "", res["overall"]), fill=(255, 220, 90), font=fb)
+    m = res["metrics"]
+    d.text((330, y), "  ".join("%s %.0f" % (k, v) for k, v in m.items()), fill=(200, 230, 255), font=fb)
+    y += 26
+    pr = sorted(res["parts"].items(), key=lambda kv: kv[1]["score"])
+    d.text((8, y), "parts (worst first): " + "   ".join("%s %.0f" % (k, v["score"]) for k, v in pr[:6]), fill=(255, 170, 150), font=f)
+    y += 20
+    if res["colour_parts"]:
+        d.text((8, y), "tone classes: " + "   ".join("%s %.0f" % (k, v["score"]) for k, v in res["colour_parts"].items()),
+               fill=(190, 255, 190), font=f)
+        y += 20
+    for h in res["hints"][:6]:
+        d.text((8, y), "- " + h, fill=(225, 225, 225), font=f)
+        y += 18
+    if scale != 1.0:
+        canvas = canvas.resize((int(canvas.width * scale), int(canvas.height * scale)), Image.LANCZOS)
+    return canvas
+
+
+def compare(ref, old, new, **kw):
+    a, b = score(ref, old, **kw), score(ref, new, **kw)
+    d = dict(overall_old=a["overall"], overall_new=b["overall"], overall_delta=b["overall"] - a["overall"],
+             metric_delta={k: b["metrics"][k] - a["metrics"][k] for k in a["metrics"]},
+             part_delta={k: b["parts"][k]["score"] - a["parts"][k]["score"] for k in a["parts"] if k in b["parts"]})
+    d["verdict"] = ("better" if d["overall_delta"] > 0.5 else "worse" if d["overall_delta"] < -0.5 else "about the same")
+    return d, a, b
+
+
+def jsonable(res):
+    return {k: v for k, v in res.items() if k != "_arrays"}

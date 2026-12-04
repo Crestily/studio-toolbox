@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""score.py: measure how close a render is to a reference image. Uses core/score1.py.
+
+  python scripts/score.py PAIR.png                       # side-by-side, reference LEFT, ours RIGHT
+  python scripts/score.py PAIR.png --split tb            # reference on top
+  python scripts/score.py --ref REF.png --ours OURS.png  # two files
+  python scripts/score.py --ref REF.png --ours NEW.png --prev OLD.png   # did the edit help?
+  options: --out DIR (default /tmp/score)  --size 384  --align bbox|none  --trim (crop label margins)
+           --gutter 0.02 (drop seam)  --margin 0.06 (cut label strips off every side of each half)  --part name=x0,y0,x1,y1 (normalised, repeatable)  --json
+           --history FILE.jsonl (append a row; prints delta vs the previous row for the same tag) --tag NAME
+Writes DIR/score.json and DIR/score_panel.png (ref | ours | silhouette diff | gap heatmap + numbers).
+In python: from core.score1 import score, heat_panel, compare
+"""
+import argparse, json, os, sys, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from core.score1 import score, heat_panel, compare, split_pair, load, jsonable
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("pair", nargs="?")
+    ap.add_argument("--ref"); ap.add_argument("--ours"); ap.add_argument("--prev")
+    ap.add_argument("--split", default="auto"); ap.add_argument("--gutter", type=float, default=0.0)
+    ap.add_argument("--trim", action="store_true"); ap.add_argument("--margin", type=float, default=0.0)
+    ap.add_argument("--size", type=int, default=384); ap.add_argument("--align", default="bbox")
+    ap.add_argument("--out", default="/tmp/score"); ap.add_argument("--part", action="append", default=[])
+    ap.add_argument("--history"); ap.add_argument("--tag", default="default")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    if a.pair:
+        ref, ours = split_pair(a.pair, a.split, a.gutter, a.trim, a.margin)
+    elif a.ref and a.ours:
+        ref, ours = load(a.ref), load(a.ours)
+    else:
+        ap.error("give PAIR.png or --ref and --ours")
+    boxes = None
+    if a.part:
+        boxes = {}
+        for p in a.part:
+            n, v = p.split("=")
+            boxes[n] = tuple(float(x) for x in v.split(","))
+    kw = dict(size=a.size, align=a.align, boxes=boxes)
+    t0 = time.time()
+    res = score(ref, ours, **kw)
+    panel = heat_panel(res, title=a.tag if a.tag != "default" else "")
+    panel.save(os.path.join(a.out, "score_panel.png"))
+    out = jsonable(res)
+    if a.prev:
+        d, _, _ = compare(ref, load(a.prev), ours, **kw)
+        out["vs_prev"] = d
+    if a.history:
+        prev = None
+        if os.path.exists(a.history):
+            for ln in open(a.history):
+                r = json.loads(ln)
+                if r.get("tag") == a.tag:
+                    prev = r
+        row = dict(t=time.strftime("%Y-%m-%d %H:%M:%S"), tag=a.tag, overall=res["overall"], metrics=res["metrics"])
+        open(a.history, "a").write(json.dumps(row) + "\n")
+        if prev:
+            out["vs_history"] = dict(prev_overall=prev["overall"], delta=res["overall"] - prev["overall"],
+                                     metric_delta={k: res["metrics"][k] - prev["metrics"][k] for k in res["metrics"]})
+    json.dump(out, open(os.path.join(a.out, "score.json"), "w"), indent=1)
+    if a.json:
+        print(json.dumps(out))
+        return
+    print("OVERALL %.1f   (%.1fs)" % (res["overall"], time.time() - t0))
+    print("  " + "  ".join("%s %.1f" % kv for kv in res["metrics"].items()))
+    for k, v in sorted(res["parts"].items(), key=lambda kv: kv[1]["score"]):
+        print("  part %-14s %5.1f  iou %.2f edge %.2f fine %.2f col %.2f" % (k, v["score"], v["iou"], v["edge_ratio"], v["fine_ratio"], v["colour"]))
+    for k, v in res["colour_parts"].items():
+        print("  tone %-14s %5.1f  iou %.2f area %.2f fine %.2f" % (k, v["score"], v["iou"], v["area_ratio"], v["fine_ratio"]))
+    for h in res["hints"]:
+        print("  -", h)
+    if "vs_prev" in out:
+        v = out["vs_prev"]
+        print("  vs prev: %.1f -> %.1f (%+.1f) %s" % (v["overall_old"], v["overall_new"], v["overall_delta"], v["verdict"]))
+    if "vs_history" in out:
+        v = out["vs_history"]
+        print("  vs history[%s]: %.1f -> %.1f (%+.1f)" % (a.tag, v["prev_overall"], res["overall"], v["delta"]))
+    print("panel:", os.path.join(a.out, "score_panel.png"))
+
+
+if __name__ == "__main__":
+    main()

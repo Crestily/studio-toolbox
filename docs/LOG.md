@@ -1394,3 +1394,20 @@ Each plate is now sized to the volume above it (its footprint plus 0.7 m), so it
 floor edge instead of a brim. The stone wall's slot windows are now unequal in width, height and position from
 a fixed seed, per face. The colonnade got a soffit, so the base reads as a portico with depth rather than a
 fence in front of a wall. Fin colour dropped to 0.52 so the fins sit between the dark glass and the light stone.
+
+## score1 (12:35 PST): scoring tool, core/score1.py + scripts/score.py (numpy + PIL only, 0.4 s per pair)
+Use it instead of judging by eye. Reference is the yardstick only; nothing is copied from it.
+  python scripts/score.py PAIR.png --margin 0.05          # side-by-side, reference LEFT, ours RIGHT (--split tb for top/bottom)
+  python scripts/score.py --ref REF.png --ours NEW.png --prev OLD.png    # did the edit help? prints delta + verdict
+  python scripts/score.py PAIR.png --history /tmp/h.jsonl --tag tree     # logs a row per run, prints delta vs last run of same tag
+  python scripts/score.py PAIR.png --part trunk=0.3,0.5,0.7,1.0          # your own part boxes (normalised x0,y0,x1,y1)
+Output: OVERALL 0-100; sil (outline IoU + boundary distance), edge (density, spread, orientation), color (lum
+histogram, spread, palette), fine (band-pass energy at 1,2,4,8,16 px: ratio + where), layout (mass map, centroid).
+Per part: 3x3 grid regions plus tone classes (colour clusters found on the reference). Plain-language hints list
+the biggest gaps. Writes OUT/score.json and OUT/score_panel.png: reference | ours | silhouette diff (red = ours is
+missing it, blue = extra) | gap heatmap on ours (hot = biggest gap).
+From python: from core.score1 import score, heat_panel, compare, split_pair.
+Cautions: each image is cropped to its foreground box first (shape and proportion judged, not scale/offset); the
+foreground is "differs from the border colour", so keep a plain/gradient background and cut text labels off with
+--margin; side-by-sides with more than 2 panels will score nonsense. Scores compare images, they do not say what to
+build: use the hints and the heatmap to choose, then re-score. A rise of under 1 point is noise.
