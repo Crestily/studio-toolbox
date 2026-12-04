@@ -1223,3 +1223,14 @@ skeleton back in six lines:
 Visible: the crown is now wide and even and the limbs fork low and arch, which the hand-tuned version
 never managed. Still wrong: the trunk is a smooth pole with no visible bark relief, there is a hole in
 the top of the crown, only three heavy limbs show, and there are no shadows on the ground.
+
+## core27.extract_bands: automatic mesh resolution from the members
+`extract_bands(segs, lo, hi, relief_scale, ...)` returns the extract regions for a grown skeleton with the
+cell size chosen by the structure itself: a relief of scale s cannot be resolved coarser than about s/3,
+and a member cannot be resolved coarser than about half its radius, so each horizontal slice takes the
+finer of the two limits. The slices are contiguous and do not overlap, which matters because the
+extractor concatenates regions: an overlapping list would mesh the same skin twice.
+Checked on the grown oak: six contiguous bands, cells 14 to 16.5 mm driven by the relief scale, no
+overlap. This replaces the hand-written region list that kept letting relief vanish.
+Still to do: the trunk splat spacing and the shading have to match this cell size, or the relief is
+meshed and then blurred away again.

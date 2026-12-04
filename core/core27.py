@@ -213,3 +213,40 @@ def member_count(segs):
     lv = np.array([int(s[4]) for s in segs])
     levels = np.unique(lv)
     return levels, np.array([int((lv == l).sum()) for l in levels])
+
+
+def extract_bands(segs, lo, hi, relief_scale=0.05, min_h=0.004, max_h=0.06, bands=8,
+                  detail=0.33, thin=0.5):
+    """Mesh-resolution regions for a grown skeleton, chosen from the members themselves.
+
+    A relief of a given scale cannot be resolved by a mesh coarser than about a third of that scale, and
+    a member cannot be resolved by a mesh coarser than about half its radius. This walks the height of the
+    structure in `bands` horizontal slices, finds the members present in each slice, and gives that slice
+    the finer of the two limits. The slices do not overlap, so the extractor's concatenation of regions
+    stays a single surface: a region list that overlaps would mesh the same skin twice.
+
+    Returns a list of dict(lo, hi, h) ready for a scene's EXTRACT table. `detail` is the share of the
+    relief scale a cell may take, `thin` the share of the member radius.
+    """
+    segs = [(np.asarray(a, float), np.asarray(b, float), float(ra), float(rb)) for a, b, ra, rb, lv in segs]
+    if not segs:
+        return [dict(lo=list(lo), hi=list(hi), h=float(max_h))]
+    z0 = min(float(a[2]) for a, b, ra, rb in segs)
+    z1 = max(float(b[2]) for a, b, ra, rb in segs)
+    z0 = max(z0, float(lo[2])); z1 = min(z1, float(hi[2]))
+    edges = np.linspace(z0, z1, int(bands) + 1)
+    want = float(relief_scale) * float(detail)
+    out = []
+    for k in range(int(bands)):
+        za, zb = float(edges[k]), float(edges[k + 1])
+        rad = []
+        for a, b, ra, rb in segs:
+            if max(a[2], b[2]) >= za and min(a[2], b[2]) <= zb:
+                rad.append(max(ra, rb))
+        h = want
+        if rad:
+            h = min(h, float(thin) * float(np.median(rad)))
+            h = min(h, float(thin) * float(np.max(rad)))
+        h = float(np.clip(h, float(min_h), float(max_h)))
+        out.append(dict(lo=[float(lo[0]), float(lo[1]), za], hi=[float(hi[0]), float(hi[1]), zb], h=h))
+    return out
