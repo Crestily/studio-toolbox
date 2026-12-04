@@ -459,3 +459,21 @@ TWO INSTRUMENT DEFECTS THIS BUILD FOUND, both in formcheck1 and both the same fa
      thing it was built to catch is worse than no validator.
   Both are fixable in formcheck1 and neither is a fault of the geometry: nesting-aware volume (a shell inside a shell subtracts)
   and orientation-aware sheet separation (use each component's own outward direction, not the raw face normal). Next run.
+
+## 16:2x - component_roles(): the missing fact, fixed once
+- component_roles(V, F, lab, comp_closed) -> depth, role ('solid'/'cavity'), sign. Depth by ray-cast parity from a representative
+  vertex of each component through every other closed component: no winding convention, which matters because the Mesh
+  constructor orients every closed component outward, so a cavity and a skin are identical by winding.
+- Volume is now a signed sum over roles: the hollow reads material volume 0.00844 m3 (was 0.11801), nesting depth [0, 1], roles
+  [solid, cavity], and 0.06322 - 0.05479 = 0.00843 as it should. The freeform is unchanged at 0.03199 m3, which is the control.
+  rep['topology'] carries components, nesting depth, roles and the note "volume is a signed sum over roles", so the depth can be
+  printed on the sheet beside the volume and a reader can see the validator understood the topology.
+- sheet_separation now tests MATERIAL BETWEEN THE SHEETS (each point behind the other's outward direction) instead of comparing
+  the two normals with each other, which is winding-free.
+- THE SHEET TEST STILL MISSES THE WALL, and the fix is not in yet. Diagnostic on the saved hollow mesh: 40,000 samples, 275,570
+  pairs inside 12 mm, minimum distance 0.02 mm, and ZERO pairs with both cosines under -0.5; the median pair cosine is -0.01,
+  i.e. almost every close pair lies along a sheet rather than across the wall. So either the cross-wall pairs are being lost in
+  the sampling (6.7 mm spacing against a 6.5-9.7 mm wall means the nearest cross pair can be far off the normal direction) or the
+  normals are not what the criterion assumes. NEXT: print the ca/cb distribution for pairs whose two faces are in DIFFERENT
+  components - that is a one-line split on face_comp and it will say which of the two it is. Do not quote a hollow verdict until
+  this fires on the 9.7 mm wall it currently passes.

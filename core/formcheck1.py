@@ -96,6 +96,51 @@ def edge_table(F):
     return dict(E=E, cnt=cnt, inv=inv, face_of=face_of, r1=order[start], r2=order[start + 1], nv=nv)
 
 
+def _inside_component(V, F, p, seed=7):
+    """Ray-cast parity: is p inside the closed surface of faces F? Fixed pseudo-random direction, so the answer is reproducible."""
+    rng = np.random.default_rng(seed)
+    d = rng.normal(size=3); d /= np.linalg.norm(d)
+    tri = V[F]
+    e1 = tri[:, 1] - tri[:, 0]; e2 = tri[:, 2] - tri[:, 0]
+    h = np.cross(d, e2); a = np.einsum('ij,ij->i', e1, h)
+    ok = np.abs(a) > 1e-18
+    f = np.where(ok, 1.0 / np.where(ok, a, 1.0), 0.0)
+    sv = p - tri[:, 0]
+    u = f * np.einsum('ij,ij->i', sv, h)
+    q = np.cross(sv, e1)
+    v = f * (q @ d)
+    t = f * np.einsum('ij,ij->i', e2, q)
+    hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-12)
+    return bool(hit.sum() % 2)
+
+
+def component_roles(V, F, lab, comp_closed):
+    """WHAT EACH COMPONENT IS: one fact, determined once, used by every consumer.
+
+    Nesting depth: a component inside an EVEN number of other closed components is solid material; inside an ODD number it is a
+    cavity. Measured by casting a ray from a representative vertex of each component through every other closed component, so no
+    winding convention is involved - which matters, because the Mesh constructor orients every closed component outward, so a
+    cavity and a skin look identical by winding.
+
+    Why one function and not two fixes: nothing in the validator knew a component was a cavity, and that single missing fact
+    produced two symptoms at once - the volume of a hollow summed to 0.11801 m3 where the material is 0.00843 m3 (14x), and
+    sheet_separation could not see the two sheets of a wall because both were wound outward and so faced the same way, reading
+    PASS on a 9.7 mm wall at a 4.0 mm cell. Fix the fact, not the symptoms.
+    """
+    n = len(comp_closed)
+    reps = np.zeros((n, 3))
+    for c in range(n):
+        vids = np.unique(F[lab == c][:, 0])
+        reps[c] = V[vids[0]]
+    depth = np.zeros(n, int)
+    for c in range(n):
+        for o in range(n):
+            if o != c and comp_closed[o]:
+                depth[c] += int(_inside_component(V, F[lab == o], reps[c]))
+    role = np.where(depth % 2 == 0, 'solid', 'cavity')
+    return dict(depth=depth, role=role, sign=np.where(depth % 2 == 0, 1.0, -1.0))
+
+
 class Mesh:
     """Cleaned mesh with per-component orientation. closed[c] is True for a component whose every edge has two faces."""
 
@@ -134,7 +179,14 @@ class Mesh:
         a = 0.5 * np.linalg.norm(face_normals(V, F, unit=False), axis=1)
         self.area = float(a.sum())
         self.face_area = a
-        self.volume = float(self.comp_volume[self.comp_closed].sum())
+        # roles decided once (nesting depth), then every consumer uses them: a cavity's volume is material REMOVED
+        if self.n_comp > 1:
+            _r = component_roles(V, F, lab, self.comp_closed)
+            self.comp_depth, self.comp_role = _r['depth'], _r['role']
+            self.volume = float((_r['sign'][self.comp_closed] * self.comp_volume[self.comp_closed]).sum())
+        else:
+            self.comp_depth, self.comp_role = np.zeros(1, int), np.array(['solid'])
+            self.volume = float(self.comp_volume[self.comp_closed].sum())
         el = np.linalg.norm(V[F[:, [0, 1, 2]]] - V[F[:, [1, 2, 0]]], axis=2).ravel()
         self.edge_median = float(np.median(el))
         self.all_closed = bool(self.comp_closed.all())
@@ -609,9 +661,16 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
         i0, i1 = pr[:, 0], pr[:, 1]
         keep = ~_is_neighbour(nbr, len(M.F), fid[i0], fid[i1])
         i0, i1 = i0[keep], i1[keep]
-        d = np.linalg.norm(P[i0] - P[i1], axis=1)
+        dv = P[i1] - P[i0]
+        d = np.linalg.norm(dv, axis=1)
+        u = dv / np.maximum(d, 1e-30)[:, None]
+        # MATERIAL BETWEEN THE TWO SHEETS, which is what a wall is: each point lies behind the other's outward direction. Comparing
+        # the normals with each other failed on a hollow, where the cavity shell is also wound outward so the two sheets face the
+        # same way. This needs no winding convention and agrees with the role for every closed shell.
+        ca = np.einsum('ij,ij->i', N[i0], u)
+        cb = np.einsum('ij,ij->i', N[i1], -u)
+        opp = (ca < -abs(opposed)) & (cb < -abs(opposed))
         dot = np.einsum('ij,ij->i', N[i0], N[i1])
-        opp = dot < opposed
         out['n_pairs'] = int((opp & (d < thr)).sum())
         # THE NUMBER BESIDE THE COUNT: closest approach between two opposite-facing sheets, searched out to WIDE x the
         # threshold, so a clean mesh still carries a distance instead of a None. A count with no distance beside it cannot
@@ -1236,6 +1295,10 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                      np.round(rep['sheets']['at'], 3).tolist(), units_line(h, rep['sheets']['median_edge']),
                      1000 * rep['sheets']['threshold']))
     rep['units'] = dict(h=h, cell=h, median_edge=float(M.edge_median), line=units_line(h, M.edge_median))
+    rep['topology'] = dict(components=int(M.n_comp), nesting_depth=[int(x) for x in M.comp_depth],
+                           roles=[str(x) for x in M.comp_role], volume=float(M.volume),
+                           note=('volume is a signed sum over roles: %d components, nesting depth %s, a cavity subtracts'
+                                 % (M.n_comp, [int(x) for x in M.comp_depth])) if M.n_comp > 1 else 'one component, solid')
     rep['curvature'] = curvature_steps(M)   # EXPERIMENTAL, deliberately NOT on the verdict line: see docs/LOG.md 15:4x
     rep['self_intersections'] = self_intersections(M)
     if rep['self_intersections']['verdict'] == 'FAIL':
