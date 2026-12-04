@@ -1,0 +1,35 @@
+# Studio toolbox
+
+A text model drives a box of general 3D tools. Every tool is general (a loft, a crease, a groove,
+a wheel); nothing knows about cars. A scene is one file whose numbers describe one subject. There is
+no image model, no training and no reference tracing: reference images are only used to find gaps.
+
+## Layout
+- `core/` - the module chain in order: core.py (78 tools) -> core3 -> core5 -> core6 -> core7 ->
+  core8 -> core9 (142 tools, 148 with the four late general tools). Each file imports the one before.
+  `test_core9.py` is the finite/gradient check for the tool set.
+- `scenes/` - one file per scene, each holding every number for its subject: `m4_r3.py` (BMW M4,
+  round 3), `gls.py` (Mercedes GLS 2025), `naruto.py` (character, mesh path), `splat_scene.py`.
+- `refs/` - the ground-truth renders. These are the spec: a rebuild is only "restored" when a render
+  at the same angle matches one of these.
+- `docs/` - `LOG.md` (what was built when, and the honest verdict each round), `REGIONS.md`
+  (best-so-far per region, regression guard), `RESTORE_STATUS.md`, `PLAN.md`.
+- `scripts/` - `bootstrap.sh` (restore after a wipe), `commit.sh` (milestone snapshot and push),
+  the sheet builders, the mesh/viewer exporters, the recovery helpers.
+- `archive/` - every older tree and every recovery bundle, moved here and never deleted: `v1`, `v3`,
+  `g`, `s2`, `core3_tree`, `core4`, `fit`, `r3`, `restored`, `viewer`, `bundles`, `RECOVERED`,
+  `snapshots`, `r3_restore`, and the pre-wipe source listings.
+
+## Current state (10 lines)
+1. The module chain imports and reports 148 tools.
+2. `core5.section_loft` is the original: the 9:22 listing plus the 9:23 lean/roof_r patch.
+3. `scenes/m4_r3.py` loads and renders (blue M4, kidneys, glass, wheels, studio floor).
+4. `scenes/gls.py` loads and renders 7 angles in about 70 s per view at 1140x642.
+5. The GLS does NOT yet match `refs/gls_mesh_pass3.png`: proportions are too long and low, the roof
+   too wide, the wheels too small. That is the current tuning target.
+6. The M4 r3 scene is closer to `refs/m4_front.png` and `refs/m4_side.png` but is still a soft blob
+   against them.
+7. Materials and lights are the originals recovered from the transcript.
+8. `archive/recovery_bundles_*` hold the byte-exact pre-wipe sources, in case a file needs re-checking.
+9. Wakes every 25 minutes continue the restore/tune loop.
+10. GitHub is the single source of truth; every milestone is a commit.

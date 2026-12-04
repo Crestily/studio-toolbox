@@ -1,0 +1,32 @@
+Tool: bash
+
+    (region_and(region_box((-0.62, 0.97, 0.7), (0.0035, 0.2, 0.32), sym_y=True), region_abs_normal('y', 0.5)), None, 0.12),
+    (region_and(region_box((0.50, 0.97, 0.7), (0.0035, 0.2, 0.32), sym_y=True), region_abs_normal('y', 0.5)), None, 0.12),
+    (region_and(region_box((1.02, 0, 1.0), (0.0035, 0.78, 0.1)), region_normal((0, 0, 1), 0.6)), None, 0.12),
+]
+objs = [Obj('body', body, BLUE, layers), Obj('tire', tire, TIRE, [(region_and(region_radial([(a, 0, WRAD) for a in AX], 'y', 0.268, 0.276), region_abs_normal('y', 0.6)), plastic((0.06, 0.06, 0.065), rough=0.5), None)]), Obj('rim', rim, RIM, [(region_radial([(a, y, WRAD) for a in AX for y in (0.88, -0.88)], 'y', 0.0, 0.05), CAP, None),
+        (region_radial([(a, y, WRAD) for a in AX for y in (0.88, -0.88)], 'y', 0.0, 0.21), metal((0.13, 0.13, 0.14), rough=0.2), None)]),
+        Obj('disc', brakes, DISC), Obj('caliper', calipers, CALIPER), Obj('trim', trim_parts, BLUE), Obj('exhaust', exhausts, CHROME),
+        Obj('grille_slats', grille_slats, SLAT), Obj('grille_back', grille_back, DARKP), Obj('lamp_drl', lamp_drl, HEAD),
+]
+lights = Lights3([(0.2, 1.25, 0.9, 0.38, 5.0, 1, 0.55), (np.radians(-60), 0.18, 0.30, 0.16, 1.0, -1), (np.radians(-130), 0.2, 0.3, 0.15, 1.0, -1), (np.radians(35), 0.2, 0.3, 0.16, 1.0, -1), (np.radians(-90), 0.62, 0.95, 0.06, 7.0, 1), (np.radians(-90), 0.22, 0.8, 0.035, 5.0, 1), (np.radians(-105), 0.35, 0.10, 0.55, 3.2, 1, 0.45), (np.radians(75), 0.35, 0.10, 0.55, 2.4, 1, 0.4),
+                 (np.radians(165), 0.55, 0.09, 0.6, 3.8, 1), (np.radians(-165), 0.5, 0.09, 0.6, 2.0, 1), (np.radians(-20), 0.12, 0.6, 0.10, 0.9, 1),
+                 (np.radians(-60), 0.62, 1.1, 0.05, 2.2, 1), (np.radians(120), 0.45, 1.0, 0.04, 1.6, 1), (np.radians(-135), 0.3, 0.2, 0.6, 1.0, -1)])
+scene = Scene4(objs, lights)
+if __name__ == '__main__':
+    W, H, path = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]; ss = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+    import os, json
+    cam = dict(pos=(5.1, -5.0, 1.45), target=(0.05, 0.0, 0.58), fov=29)
+    if os.environ.get('CAM'): cam.update(json.loads(os.environ['CAM']))
+    offs = [(0.0, 0.0), (0.5, 0.5), (0.5, 0.0), (0.0, 0.5), (0.25, 0.75), (0.75, 0.25), (0.25, 0.25), (0.75, 0.75)]
+    k = int(sys.argv[5]) if len(sys.argv) > 5 else -1
+    if k >= 0:   # render one pass, save it
+        h = np.minimum(scene.render(W, H, cam, np.array(offs[k % 8]) - 0.5, seed=k), 60.0); np.save(f'{path}.pass{k}.npy', h.astype('float32'))
+    else:
+        import glob
+        fs = sorted(glob.glob(f'{path}.pass*.npy')); hdr = sum(np.load(f) for f in fs) / len(fs); develop3(hdr, path, 0.6, 0.2, 0.012, 26); print('passes', len(fs), 'TOOLS', tool_report())
+===
+225:lights = Lights3([(0.2, 1.25, 0.9, 0.38, 5.0, 1, 0.55), (np.radians(-60), 0.18, 0.30, 0.16, 1.0, -1), (np.radians(-130), 0.2, 0.3, 0.15, 1.0, -1), (np.radians(35), 0.2, 0.3, 0.16, 1.0, -1), (np.radians(-90), 0.62, 0.95, 0.06, 7.0, 1), (np.radians(-90), 0.22, 0.8, 0.035, 5.0, 1), (np.radians(-105), 0.35, 0.10, 0.55, 3.2, 1, 0.45), (np.radians(75), 0.35, 0.10, 0.55, 2.4, 1, 0.4),
+
+
+[exit code: 0]

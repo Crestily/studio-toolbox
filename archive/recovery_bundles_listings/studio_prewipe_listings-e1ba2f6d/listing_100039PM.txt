@@ -1,0 +1,18 @@
+Tool: bash
+
+252:def skin_inset(d, P, shape, depth=0.010, corner=0.002):
+253-    """Cut a shallow recess into a surface by removing a skin layer `depth` thick inside `shape`.
+254-    Because the layer follows the body's own offset the depth stays even on curved panels.
+255-    General: window recesses, panel steps, badge seats, any flush-fit pocket."""
+256-    layer = np.maximum(d, -d - depth)
+257-    return smax_safe(d, -np.maximum(layer, shape), corner)
+258-
+259-
+260-# ---------------- 19. opening lip: a rolled edge around a cut opening ----------------
+261-@tool('op')
+262-def opening_lip(d, P, c, r, lip_w=0.020, amount=0.012, y_in=0.78, axis='y'):
+263-    """Roll a raised lip around a circular opening in a skin (wheel arch, vent, filler). The lip sits
+264-    just outside radius r, fades in lip_w, and only acts on the outer skin beyond y_in. General."""
+
+
+[exit code: 1]

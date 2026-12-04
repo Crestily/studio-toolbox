@@ -1,0 +1,35 @@
+Tool: bash
+
+156:def canopy_shell(P, x_front, x_rear, z_belt, z_roof, w_belt, w_roof, tumble=0.10,
+157-                 rake_front=0.35, rake_rear=0.55, thick=0.008, roof_flat=0.35):
+158-    """A curved, raked glasshouse: the belt line and roof line are separate widths, the sides
+159-    lean in (tumblehome), the front and rear edges are raked. Returns a thin shell."""
+160-    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+161-    t = clamp((z - z_belt) / max(z_roof - z_belt, 1e-6))          # 0 at belt, 1 at roof
+162-    w = w_belt + (w_roof - w_belt) * t - tumble * t * t            # tumblehome
+163-    zf = z_roof - (z_roof - z_belt) * 0.0
+164-    xf = x_front - rake_front * (z_roof - z) / max(z_roof - z_belt, 1e-6) * (z_roof - z_belt)
+165-    xr = x_rear + rake_rear * (z_roof - z) / max(z_roof - z_belt, 1e-6) * (z_roof - z_belt)
+166-    flat = np.maximum(np.abs(z - z_roof) - roof_flat * 0.0, 0.0)
+167-    outer = np.maximum(np.abs(y) - w, np.maximum(x - xf, xr - x))
+168-    outer = np.maximum(outer, np.maximum(z_belt - z, z - z_roof))
+169-    inner = np.maximum(np.abs(y) - (w - thick), np.maximum(x - (xf - thick), (xr + thick) - x))
+170-    inner = np.maximum(inner, np.maximum(z_belt + thick - z, z - (z_roof - thick)))
+171-    return np.maximum(outer, -inner)
+172-
+173-
+174-# ---------------- 8. lip and sill: thin flat blades ----------------
+175-@tool('shape')
+176-def lip_blade(P, c, size, tilt=0.0, tilt_axis='y'):
+177-    """Thin flat blade: splitter, side skirt, edge lip. tilt is in radians about tilt_axis."""
+178-    q = P - np.asarray(c, float)[None]
+179-    ca, sa = np.cos(tilt), np.sin(tilt)
+180-    if tilt_axis == 'y': u, v, w = q[:, 0] * ca + q[:, 2] * sa, q[:, 1], -q[:, 0] * sa + q[:, 2] * ca
+181-    elif tilt_axis == 'x': u, v, w = q[:, 0], q[:, 1] * ca + q[:, 2] * sa, -q[:, 1] * sa + q[:, 2] * ca
+182-    else: u, v, w = q[:, 0] * ca - q[:, 1] * sa, q[:, 0] * sa + q[:, 1] * ca, q[:, 2]
+183-    hx, hy, hz = size
+184-    return np.maximum(np.abs(u) - hx, np.maximum(np.abs(v) - hy, np.abs(w) - hz))
+===
+
+
+[exit code: 0]

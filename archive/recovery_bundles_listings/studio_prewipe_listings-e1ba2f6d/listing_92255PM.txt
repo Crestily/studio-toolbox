@@ -1,0 +1,49 @@
+Tool: bash
+
+core5.py:5:def section_loft(P, lo, hi, top, bottom, w_belly, w_shoulder, shoulder_z, w_roof, cap_h=0.16, r=0.2, rx=0.14, safety=0.6, z_wide=0.80, drop=0.06, crown=0.07):
+core5.py-6-    """Station loft with tumblehome. Each argument after hi is a curve of x. Section: rounded bottom edge, belly width -> shoulder width
+core5.py-7-    at shoulder_z, then the upper section narrows to w_roof and closes in a dome of height cap_h (greenhouse). Rounded caps at lo/hi."""
+core5.py-8-    x, y, z = P[:, 0], np.abs(P[:, 1]), P[:, 2]
+core5.py-9-    zt = top(x); zb = bottom(x); zs = np.minimum(shoulder_z(x), zt - 0.14); wb = w_belly(x); ws = w_shoulder(x); wr = w_roof(x)
+core5.py-10-    zw = np.minimum(z_wide, zs - 0.02); lowt = smoothstep(zb, np.maximum(zw, zb + 0.05), z)   # 0 at bottom edge -> 1 at widest point
+core5.py-11-    w = wb + (ws - wb) * lowt ** 1.0 - drop * smoothstep(zw, zs, z)
+core5.py-12-    ws = ws - drop
+core5.py-13-    wr = ws - (ws - wr) * smoothstep(0.05, 0.35, zt - shoulder_z(x))   # crown only where a greenhouse exists
+core5.py-14-    up = clamp((z - zs) / np.maximum(zt - cap_h - zs, 0.05))
+core5.py-15-    w = np.where(z > zs, ws + (wr - ws) * (1 - (1 - up) ** 2), w)
+core5.py-16-    zt = zt - crown * clamp(y / np.maximum(w, 0.1)) ** 2      # lateral crown: centre higher than the edges
+core5.py-17-    zc = (zb + zt) / 2; rad = np.where(z > zc, cap_h, r)                 # rounded box: big radius on top, smaller below
+core5.py-18-    qy = y - (w - rad); qz = np.maximum((zb + rad) - z, z - (zt - rad))
+core5.py-19-    mid = (hi + lo) / 2; hl = (hi - lo) / 2; qx = np.abs(x - mid) - (hl - rad)
+core5.py-20-    m = np.maximum(np.maximum(qx, qy), qz)
+core5.py-21-    d = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2 + np.maximum(qz, 0) ** 2) + np.minimum(m, 0) - rad
+core5.py-22-    return d * safety
+core5.py-23-
+core5.py-24-@tool('op')
+core5.py-25-def fender_flare(d, P, c, r_in, r_out, amount, y_from=0.7):
+core5.py-26-    """Grow the surface outward in |y| around a wheel centre c=(x,z): a haunch bulge that fades between r_in and r_out."""
+core5.py-27-    rho = np.hypot(P[:, 0] - c[0], P[:, 2] - c[1]); f = 1 - smoothstep(r_in, r_out, rho)
+core5.py-28-    return d - amount * f * smoothstep(y_from, y_from + 0.15, np.abs(P[:, 1]))
+core5.py-29-
+core5.py-30-@tool('op')
+core5.py-31-def groove(d, dist_to_line, width, depth):
+core5.py-32-    """Cut a narrow groove where dist_to_line (signed distance to any curve/plane) is near zero: panel gaps, shut lines."""
+core5.py-33-    return d - depth * np.exp(-(dist_to_line / width) ** 2)
+core5.py-34-
+core5.py-35-@tool('op')
+core5.py-36-def dish(d, P, c, radii, amount, gate=None):
+core5.py-37-    """A smooth concave (amount>0) or convex (amount<0) lens centred at c with ellipsoidal falloff.
+core5.py-38-    gate is an optional mask so the lens only acts on one region (e.g. one side of a body)."""
+core5.py-39-    q = (P - np.array(c, float)) / np.array(radii, float)
+core5.py-40-    g = amount * np.exp(-(q * q).sum(1))
+core5.py-41-    return d + (g * gate if gate is not None else g)
+core5.py-42-
+core5.py-43-@tool('op')
+core5.py-44-def rake(d, P, x_end, z_ref, slope, side=1):
+core5.py-45-    """Cut an end face on a slanted plane: the face leans back by `slope` per unit of height.
+core5.py-46-    side=1 cuts the front (+x), side=-1 the rear (-x). A real car's bumper leads and its hood trails."""
+core5.py-47-    lim = x_end - side * slope * (P[:, 2] - z_ref)
+core5.py-48-    return np.maximum(d, side * (P[:, 0] - lim))
+
+
+[exit code: 0]

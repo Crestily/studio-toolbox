@@ -1,0 +1,42 @@
+Tool: bash
+
+patched wheels+nose
+bake 5.1s  surface 0.0s  voxels 168153  grid [213  96  84]
+side 0.52s
+front 0.54s
+front34 0.52s
+rear34 0.53s
+TOOLS (167, {'math': 10, 'noise': 5, 'curve': 1, 'shape': 37, 'op': 26, 'region': 11, 'pattern': 11, 'material': 14, 'light': 9, 'camera': 10, 'post': 17, 'surface': 5, 'splat': 7, 'check': 4})
+--- env
+numpy 2.2.6
+skimage 0.25.2
+scipy 1.15.3
+13:def bake(objs, lo, hi, res=0.035, pad=0.05, chunk=300000):
+14-    """Sample the min of every object's distance field on a regular grid. Returns grid, origin, res."""
+15-    lo = np.asarray(lo, float) - pad; hi = np.asarray(hi, float) + pad
+16-    n = np.maximum(np.ceil((hi - lo) / res).astype(int), 1)
+17-    ax = [lo[i] + np.arange(n[i]) * res for i in range(3)]
+18-    X, Y, Z = np.meshgrid(ax[0], ax[1], ax[2], indexing='ij')
+19-    P = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
+20-    d = np.full(len(P), 1e9)
+21-    for o in objs:
+22-        for i in range(0, len(P), chunk):
+23-            d[i:i + chunk] = np.minimum(d[i:i + chunk], o.sdf(P[i:i + chunk]))
+24-    return dict(grid=d.reshape(n).astype('float32'), origin=lo, res=res, n=n)
+25-
+26-
+27-def surface(bk, band=0.75):
+28-    """Voxels near the surface, with normals from the grid gradient."""
+29-    g = bk['grid']; res = bk['res']
+30-    gx, gy, gz = np.gradient(g, res)   # np.gradient returns axis order (x, y, z)
+31-    m = np.abs(g) < band * res
+32-    idx = np.nonzero(m)
+33-    p = np.stack([bk['origin'][i] + idx[i] * res for i in range(3)], 1)
+34-    n = np.stack([gx[idx], gy[idx], gz[idx]], 1)
+35-    ln = np.linalg.norm(n, axis=1); ln[ln < 1e-9] = 1.0
+36-    return p, n / ln[:, None]
+37-
+38-
+
+
+[exit code: 0]

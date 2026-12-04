@@ -1,0 +1,27 @@
+Tool: bash
+
+36:    # kidney pockets and lower intake
+37:    kid = lambda Q: superellipse_prism(Q, 'x', 0.0, 0.43, 0.135 + 0.03 * clamp((Q[:, 2] - 0.26) / 0.34), 0.17, 3.0)
+39:    pocket = intersect(superellipse_prism(Pm, 'x', 0.0, 0.50, 0.16 + 0.02 * clamp((P[:, 2] - 0.28) / 0.40), 0.215, 3.0),
+42:    intake = intersect(box(P, V3(2.4, 0, 0.26), np.stack([np.full(len(P), 0.12), 0.62 - 0.1 * clamp((0.26 - z) / 0.1), np.full(len(P), 0.095)], 1), 0.01), np.minimum(2.30 - x, x - 2.10))
+43:    d = smooth_subtract(d, intake, 0.012)
+44:    for sy in (1, -1):                                                                       # headlight pockets: slab lamps, not ovals
+45:        lamp = intersect(superellipse_prism(P, 'x', sy * 0.68, 0.605, 0.215, 0.042, 3.5), np.minimum(2.40 - x, x - 2.30))
+46:        d = smooth_subtract(d, lamp, 0.010)
+48:    fascia = 2.44 - 0.16 * smoothstep(0.24, 0.42, z) + _fr * smoothstep(0.60, 0.82, z)                                          # front fascia plane, chin leads below
+49:    d = np.maximum(d, x - fascia)                                                       # raked nose: bumper leads, hood trails
+100:def _kid_shape(Q):
+101:    return superellipse_prism(Q, 'x', 0.0, 0.50, 0.16 + 0.02 * clamp((Q[:, 2] - 0.28) / 0.40), 0.205, 3.0)
+102:def grille_slats(P):
+105:    return intersect(_kid_shape(Q), np.minimum(np.abs(q[:, 1]) - 0.0045, np.abs(P[:, 0] - 2.272) - 0.012))
+106:def grille_back(P):
+108:    return intersect(_kid_shape(Q), np.abs(P[:, 0] - 2.244) - 0.005)
+109:def lamp_drl(P):
+113:def grille_bars(P):
+116:    shapeK = superellipse_prism(Q, 'x', 0.0, 0.50, 0.16 + 0.02 * clamp((P[:, 2] - 0.28) / 0.40), 0.215, 3.0)
+155:kidney_reg = region_and(region_halfspace((1, 0, 0), 2.2), region_shape(lambda P: np.abs((np.abs(P[:, 1]) - 0.175) / (0.16 + 0.02 * clamp((P[:, 2] - 0.28) / 0.40))) ** 3 + np.abs((P[:, 2] - 0.50) / 0.215) ** 3 - 1.0, 0.004))
+166:    (kidney_reg, GRILLE, None),
+177:        Obj('grille_slats', grille_slats, SLAT), Obj('grille_back', grille_back, DARKP), Obj('lamp_drl', lamp_drl, HEAD)]
+
+
+[exit code: 0]

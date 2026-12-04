@@ -1,0 +1,38 @@
+Tool: bash
+
+core8.py:119:def plan_clamp(d, P, wcurve, corner=0.045, zmin=0.12):
+===
+    return o
+@tool('op')
+def smooth_union(a, b, k): return smin(a, b, k)
+@tool('op')
+def subtract(a, b): return np.maximum(a, -b)
+@tool('op')
+def smooth_subtract(a, b, k): return smax(a, -b, k)
+@tool('op')
+def intersect(a, b): return np.maximum(a, b)
+@tool('op')
+def shell(d, t): return np.abs(d) - t
+@tool('op')
+def mirror(P, axis, plane=0.0):
+===
+119:def plan_clamp(d, P, wcurve, corner=0.045, zmin=0.12):
+120-    """Control the body in plan, independent of the side profile: the half-width follows
+121-    wcurve(x) above zmin. corner rounds the plan corner so it is a radius, not a wall."""
+122-    w = wcurve(P[:, 0])
+123-    lim = np.abs(P[:, 1]) - w
+124-    return smax_safe(d, lim, corner)
+125-
+126-
+127-# ---------------- 6. multi-spoke wheel ----------------
+128-@tool('shape')
+129-def spoked_wheel(P, c, rim_r=0.235, tyre_w=0.10, n=5, split=2, dish=0.022,
+130-                 lip=0.014, hub_r=0.062, spoke_w=0.030, axis='y', face=0.088):
+131-    """Any radial part: rim barrel, lip, hub and n spokes each split into `split` branches,
+132-    with a dish depth. Everything is set by parameters, nothing is car specific."""
+133-    c = np.asarray(c, float)
+134-    u, v, w = _axis_uv(P, c, axis)          # w along the axle
+135-    rad = np.sqrt(u * u + v * v); ang = np.arctan2(v, u)
+
+
+[exit code: 0]

@@ -1,0 +1,48 @@
+Tool: bash
+
+31:## 9:19 PM - 7-angle before/after clay sheet (structure only)
+45:## 9:25 PM - canopy_shell v2 step 1 (tumblehome + roof edge) and window recess
+===
+- 8:48: sent 9:00 note with before/after (rounds/st6/ba.png). Next: two separate tall kidney pockets, canopy_shell greenhouse, arch gaps, spoked_wheel, 7-view sheet.
+- NOTE: render cost ~85-130 s per view at 640x360 (character_line + recess_frame per ray). Use VIEWS=... to render subsets.
+- 8:50: grille back to two separate tall pockets (smooth_subtract). Front view: pockets read again, but the nose is still a rounded blob.
+- 8:52: fascia vertical to z=0.80 instead of 0.60 -> taller flat wall, grille read worse. REVERTED. No gain.
+MISSING GENERAL TOOLS (gap vs real M4, running list)
+T1 venetian/blade array: repeated thin slats inside a pocket, count/pitch/angle/taper. Needed for kidney slats and bumper corner fins.
+T2 dome with a hard crease boundary: current dome() has a rim bump, not a crease; need dome_edge=crease + crease depth, and a paired-dome option with converging creases for the hood.
+T3 wrapped cut: a cut defined by a 3D polyline that follows the body around a corner, with width/depth/taper. Needed for the headlights, which wrap onto the fender.
+T4 blister: localised raised surface, elliptical footprint, crease rim, taper. Needed for the fender bulges (dome() is too soft).
+T5 variable-depth character line: character_line needs a depth profile along the curve, so the shoulder can be sharp at the headlight and fade at the rear.
+T6 flush glass + surround band: flush_glass exists but is untested; need a surround band (thin raised or recessed frame around the DLO).
+T7 spoked_wheel upgrade: 10+ thin spokes, Y split, big rim-to-tyre ratio, flat low-profile tyre, fills the arch.
+T8 surface fairing: fair_curve smooths control polygons only; need a surface fairing pass that kills curvature noise but keeps creases.
+T9 arch cutter fix: must cut only the outer skin (needs y_inner) and must not union a visible barrel; currently cuts a tunnel and hangs a cylinder below the body.
+T10 two-view nose: view_solid works but my polygons made the front boxy and too wide; needs a corner-radius option so plan corners are rounded, not square.
+- 9:04: wheels: 20-fold thin double spokes, rim 0.262->0.292, tyre lower (0.135->0.115 sidewall). Reads closer to the real car: big rim, thin spokes, tighter arch gap. REAL GAIN.
+- 9:05: lamps via deep_cut (deeper, leaning walls, bevel) and door gaps via panel_gap. Door gaps read as thin even lines in 3/4. Modest gain. Hood domes and grille slats still subtle.
+- 9:08: rendering the 7-view after set (rounds/after).
+
+## 9:19 PM - 7-angle before/after clay sheet (structure only)
+- Fixed clay_sheet.py top view: the straight-down ortho camera gave a degenerate up-vector
+  (cross(fw,[0,0,1]) == 0) so the whole frame came out flat grey. Now (0.02,0.03,-1.0).
+- structure_sheet.png rebuilt: 7 rows (front, front 3/4, side, rear 3/4, rear, top, low front 3/4),
+  left = v1 hh2 (118 tools), right = structure pass (163 tools, 7 of them the parked splat set = 156 active).
+- Honest verdict: real but small gains - roof peak behind front seats, fastback rear glass, shorter deck,
+  wider fenders/track, two separate kidney pockets, partial hard shoulder, sharper sill.
+  Still wrong, worst first: (1) greenhouse is one rounded blob, no crisp beltline or inward roof lean;
+  (2) wheel arches barely cut, wheels sit flush/proud; (3) lamps have no wedge shape;
+  (4) kidney pockets shallow, slats do not read; (5) hood domes faint; (6) nose is full width, no plan taper.
+- MISSING GENERAL TOOLS now ordered by payoff: canopy_shell v2 (beltline + roof lean + A-pillar rake),
+  arch_cut that cuts outer skin only, wrapped lamp cut, crease with falloff width control,
+  plan taper curve for the nose, diffuser/lip tool.
+
+## 9:25 PM - canopy_shell v2 step 1 (tumblehome + roof edge) and window recess
+- New general tool `plan_taper_above(d,P,z0,z1,w0,w1,corner)`: narrow a body above a height (any tapered cabin/roof).
+- New general tool `skin_inset(d,P,shape,depth,corner)`: cut a recess by removing a skin layer that follows the body's
+  own offset, so depth stays even on curved panels. General: window recess, panel step, badge seat.
+- section_loft gained `lean` (width falloff exponent) and `roof_r` (top corner radius). Defaults keep old behaviour.
+  Scene now uses lean=1.0 (straight tumblehome) and roof_r=0.052 (tight roof edge), crown 0.05.
+- Measured after: cabin half-width x=0 -> 0.79 at z=1.00, 0.747 at 1.10, 0.702 at 1.20, 0.666 at 1.28, 0.614 at 1.34.
+
+
+[exit code: 0]

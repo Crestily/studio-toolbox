@@ -1,0 +1,11 @@
+Tool: bash
+
+[1747:1771:1203/220227.476627:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1747:1747:1203/220227.500917:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[1787:1787:1203/220228.064687:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1564001d2000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1787:1787:1203/220228.267923:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1564001d2000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+62161 bytes written to file /tmp/mesh30.png
+-rw-r--r-- 1 sandbox sandbox 62161 Dec  3 22:02 /tmp/mesh30.png
+
+
+[exit code: 0]

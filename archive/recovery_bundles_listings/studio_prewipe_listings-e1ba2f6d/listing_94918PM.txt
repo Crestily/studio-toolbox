@@ -1,0 +1,40 @@
+Tool: bash
+
+def box(P, c, h, r=0.0):
+def cylinder(P, axis, c, radius, half=None, r=0.0):
+def superellipse_prism(P, axis, u0, v0, hu, hv, n=3.0):
+def polar_fold(P, axis, n, phase=0.0):
+def repeat_linear(P, axis, period, count=None):
+def crease_plane(d, P, n, offset, width, depth, gate=None):
+def lathe(P, axis, c, shape2d):
+def box_blur(img, r):
+def rake(d, P, x_end, z_ref, slope, side=1):
+def rake(d, P, x_end, z_ref, slope, side=1):
+def character_line(d, P, pts, width=0.022, depth=0.006, lift=0.0, gate=None, profile=2.0, project=None):
+def dome(d, P, c, radii, height, axis='z', power=4.0, rim=0.012, rim_h=0.0035):
+def spoked_wheel(P, c, rim_r=0.235, tyre_w=0.10, n=5, split=2, dish=0.022,
+def fair_curve(pts, passes=1, kink_deg=22.0, strength=0.5):
+def arch_cut(d, P, c, r_open=0.372, r_well=0.352, depth=0.26, lip=0.010, lip_h=0.004,
+def panel_gap(d, P, pts, width=0.0035, depth=0.008, project=None, bevel=0.0012, gate=None):
+def slat_array(d, P, c, axis='z', pitch=0.045, slot=0.012, depth=0.02, dirv=(1, 0, 0),
+def fair_curve(pts, passes=1, kink_deg=22.0, strength=0.5):
+def arch_cut(d, P, c, r_open=0.372, r_well=0.352, depth=0.26, lip=0.010, lip_h=0.004,
+def panel_gap(d, P, pts, width=0.0035, depth=0.008, project=None, bevel=0.0012, gate=None):
+def slat_array(d, P, c, axis='z', pitch=0.045, slot=0.012, depth=0.02, dirv=(1, 0, 0),
+===
+def superellipse_prism(P, axis, u0, v0, hu, hv, n=3.0):
+    """Rounded-square-to-ellipse prism along an axis. u,v are the other two axes in order. hu may be an array."""
+===
+def box(P, c, h, r=0.0):
+    q = np.abs(P - c) - h + r
+    return vlen(np.maximum(q, 0)) + np.minimum(q.max(1), 0) - r
+def box_blur(img, r):
+    if r < 1: return img
+===
+def cylinder(P, axis, c, radius, half=None, r=0.0):
+    a, b, t = _ax(P - c, axis)
+    q1 = np.sqrt(a * a + b * b) - radius + r
+    if half is None: return q1 - r
+
+
+[exit code: 0]

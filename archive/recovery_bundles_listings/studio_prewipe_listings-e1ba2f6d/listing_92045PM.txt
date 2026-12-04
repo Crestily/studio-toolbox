@@ -1,0 +1,50 @@
+Tool: bash
+
+146:def flush_glass(d, P, glass, inset=0.004, gap=0.0035, project=None):
+147-    """Sit a glass shell flush: cut a shallow recess the size of the glass plus a gap,
+148-    so the glass drops in with an even surround instead of sitting on top of the body."""
+149-    grown = glass - (inset + gap)
+150-    return smax_safe(d, -grown, 0.002)
+151-
+152-
+153-# ---------------- 8. reference overlay and contours ----------------
+154-@tool('check')
+155-def silhouette_overlay(a, b, thresh=0.05):
+156-    """Edge overlay of two renders: b's silhouette drawn in red over a, so a shape change
+157-    reads as a line offset instead of two pictures to compare by eye."""
+158-    def sil(x):
+159-        lum = x.mean(-1); m = lum > (lum.max() * 0.06 + thresh)
+160-        e = np.zeros_like(m)
+161-        e[1:, :] |= m[1:, :] != m[:-1, :]; e[:, 1:] |= m[:, 1:] != m[:, :-1]
+162-        return m, e
+163-    ma, ea = sil(a); mb, eb = sil(b)
+164-    out = np.array(a, float).copy()
+165-    out[ea] = out[ea] * 0.35 + np.array([0.2, 0.2, 0.25]) * 0.65
+166-    out[eb] = np.array([0.95, 0.15, 0.12])
+====
+126:def deep_cut(d, P, c, normal, dirv, length, width, depth, wall=0.22, bevel=0.004, tip=0.35):
+127-    """A real pocket cut, not a sticker: walls lean by `wall`, the rim gets a small bevel,
+128-    the ends taper. Use it for lamps, intakes and grille pockets."""
+129-    c = np.asarray(c, float)
+130-    n = vnorm(np.asarray(normal, float)[None])[0]; dv = vnorm(np.asarray(dirv, float)[None])[0]
+131-    side = np.cross(n, dv); side /= max(np.linalg.norm(side), 1e-9)
+132-    s = vdot(P - c[None], np.broadcast_to(n, P.shape))
+133-    t = vdot(P - c[None], np.broadcast_to(dv, P.shape))
+134-    w = vdot(P - c[None], np.broadcast_to(side, P.shape))
+135-    taper = clamp((length * (1.0 - tip) - np.abs(t)) / max(length * tip, 1e-6))
+136-    wid = width * (0.45 + 0.55 * taper)
+137-    depth_at = depth * taper
+138-    wallf = clamp(1.0 - (s / np.maximum(depth_at, 1e-6)) * wall)     # walls lean inward
+139-    cut = np.maximum(s - depth_at, (np.abs(w) - wid * wallf) * 0.6)
+140-    cut = cut - bevel * np.exp(-((np.abs(w) - wid) / max(bevel, 1e-6)) ** 2)
+141-    return smax_safe(d, -cut, 0.0015)
+142-
+143-
+144-# ---------------- 6. window surround and flush glass ----------------
+145-@tool('shape')
+146-def flush_glass(d, P, glass, inset=0.004, gap=0.0035, project=None):
+147-    """Sit a glass shell flush: cut a shallow recess the size of the glass plus a gap,
+148-    so the glass drops in with an even surround instead of sitting on top of the body."""
+
+
+[exit code: 0]

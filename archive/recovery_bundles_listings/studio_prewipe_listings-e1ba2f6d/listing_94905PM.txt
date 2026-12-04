@@ -1,0 +1,75 @@
+Tool: bash
+
+rear = region_and(region_halfspace((-1, 0, 0), 2.12), region_normal((-1, 0, 0), 0.45))
+kidney_reg = region_and(region_halfspace((1, 0, 0), 2.2), region_shape(lambda P: np.abs((np.abs(P[:, 1]) - 0.175) / (0.16 + 0.02 * clamp((P[:, 2] - 0.28) / 0.40))) ** 3 + np.abs((P[:, 2] - 0.50) / 0.215) ** 3 - 1.0, 0.004))
+surround = region_and(region_abs_normal('y', 0.5), region_box((-1.05, 0, 1.00), (1.35, 2, 0.035)), region_halfspace((0, 0, 1), 0.985))
+layers = [
+    (surround, PLASTIC, None),
+    (glassreg, GLASS, None),
+    (region_and(cab, region_not(glassreg), region_not(roof), region_normal((0, 0, 1), -2, 0.97), region_abs_normal('y', 0.3)), PLASTIC, None),
+    (roof, CARBON, None),
+    (region_and(region_box((-2.3, 0, 0.15), (0.3, 1.5, 0.15))), PLASTIC, None),
+    (region_and(region_box((0.0, 0.7, 0.19), (1.15, 0.4, 0.16), sym_y=True), region_abs_normal('y', 0.5)), PLASTIC, None),
+    (region_and(front, region_box((2.37, 0.68, 0.605), (0.08, 0.235, 0.048), sym_y=True)), DARKP, None),
+    (region_and(rear, region_box((-2.4, 0.57, 0.81), (0.3, 0.29, 0.09), sym_y=True)), TAIL, None),
+    (kidney_reg, GRILLE, None),
+    (region_and(region_halfspace((1, 0, 0), 2.2), region_box((2.4, 0, 0.255), (0.3, 0.66, 0.115)), region_normal((1, 0, 0), 0.1)), MESH, None),
+    (region_and(region_radial([(a, 0, WRAD) for a in AX], 'y', 0.0, 0.42), region_box((0, 0, 0.4), (3, 0.88, 0.4))), LINER, None),
+    (region_and(region_box((1.11, 0.97, 0.59), (0.11, 0.2, 0.09), sym_y=True), region_abs_normal('y', 0.5)), GILL, None),
+    (region_and(region_box((-0.62, 0.97, 0.7), (0.0035, 0.2, 0.32), sym_y=True), region_abs_normal('y', 0.5)), None, 0.12),
+=== CLAY
+# clay_sheet: structure-only views. One matte material for every part, near-orthographic
+# cameras, so the body shape is what you judge. No paint, no trim colour, no lamp glow.
+# usage: python3 clay_sheet.py outdir [W] [H] [passes]
+import sys, os, time
+import numpy as np
+import importlib
+_g = importlib.import_module(os.environ.get('SCENE', 'car_scene'))
+globals().update({k: v for k, v in vars(_g).items() if not k.startswith('_')})
+from core8 import *
+
+outdir = sys.argv[1]; W = int(sys.argv[2]) if len(sys.argv) > 2 else 640
+H = int(sys.argv[3]) if len(sys.argv) > 3 else 360
+passes = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+os.makedirs(outdir, exist_ok=True)
+
+CLAY = plastic((0.33, 0.33, 0.345), rough=0.42)
+clay_objs = [Obj(o.name, o.sdf, CLAY, []) for o in objs if o.name not in ('grille_slats', 'grille_back', 'lamp_drl')]
+clay = Scene3(clay_objs, lights)
+
+
+def ortho_cam(center, direction, height_m, dist=60.0):
+    """Near-orthographic camera: a long lens from far away, framed to `height_m`."""
+    fw = vnorm(np.array(direction, float))
+    pos = np.array(center, float) - fw * dist
+    fov = np.degrees(2 * np.arctan(height_m / (2 * dist)))
+    return dict(pos=tuple(pos), target=tuple(np.array(center, float)), fov=float(fov))
+
+
+views = {
+    'side':   ortho_cam((0.0, 0, 0.70), (0, 1, 0), 3.15),
+    'front':  ortho_cam((0.0, 0, 0.70), (-1, 0, 0), 3.15),
+    'rear':   ortho_cam((0.0, 0, 0.70), (1, 0, 0), 3.15),
+    'top':    ortho_cam((0.0, 0, 0.70), (0.02, 0.03, -1.0), 5.9),
+    'front34': ortho_cam((0.0, 0, 0.70), (-0.75, 0.62, -0.18), 4.6),
+    'rear34':  ortho_cam((0.0, 0, 0.70), (0.72, 0.66, -0.18), 4.6),
+    'low34':   ortho_cam((0.0, 0, 0.62), (-0.80, 0.55, 0.22), 4.6),
+}
+
+sel = os.environ.get('VIEWS', '')
+for name, cam in views.items():
+    if sel and name not in sel.split(','): continue
+    t0 = time.time()
+    acc = np.zeros((H * W, 3))
+    for k in range(passes):
+        offs = [(0.0, 0.0), (0.5, 0.5), (0.5, 0.0), (0.0, 0.5)][k % 4]
+        acc += np.minimum(clay.render(W, H, cam, np.array(offs) - 0.5, seed=k).reshape(-1, 3), 60.0)
+    hdr = (acc / passes).reshape(H, W, 3)
+    np.save(f'{outdir}/{name}.hdr.npy', hdr.astype('float32'))
+    develop3(hdr, f'{outdir}/{name}.png', -0.35, 0.05, 0.0, cam['fov'])
+    print(name, round(time.time() - t0), 's', flush=True)
+
+print('TOOLS', tool_report())
+
+
+[exit code: 0]

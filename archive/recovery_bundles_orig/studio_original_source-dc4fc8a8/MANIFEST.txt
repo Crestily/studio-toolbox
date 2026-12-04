@@ -1,0 +1,43 @@
+Original file writes recovered from the studio agent transcript.
+Each path holds the NEWEST full write; older full writes sit beside it as .v1, .v2, ...
+Incremental patches done with sed/python afterwards are NOT replayed.
+
+/downloads/studio/LOG.md                             versions=1  latest=Thursday, December 3, 2026, 2:28:13 PM PST  bytes=832
+/downloads/studio/RESTORE_STATUS.md                  versions=1  latest=Thursday, December 3, 2026, 10:31:44 PM PST  bytes=2818
+/downloads/studio/agent_run.py                       versions=1  latest=Thursday, December 3, 2026, 11:52:13 AM PST  bytes=4013
+/downloads/studio/agent_v2.py                        versions=1  latest=Thursday, December 3, 2026, 11:56:27 AM PST  bytes=5094
+/downloads/studio/build_sheet.py                     versions=1  latest=Thursday, December 3, 2026, 5:35:28 PM PST  bytes=3607
+/downloads/studio/core3/core3.py                     versions=1  latest=Thursday, December 3, 2026, 1:49:24 PM PST  bytes=12697
+/downloads/studio/core4/PLAN.md                      versions=1  latest=Thursday, December 3, 2026, 2:10:48 PM PST  bytes=1287
+/downloads/studio/core4/rr.sh                        versions=1  latest=Thursday, December 3, 2026, 2:10:48 PM PST  bytes=435
+/downloads/studio/core9.py                           versions=1  latest=Thursday, December 3, 2026, 10:31:25 PM PST  bytes=3223
+/downloads/studio/figure_naruto.py                   versions=2  latest=Thursday, December 3, 2026, 10:23:48 PM PST  bytes=10885
+/downloads/studio/figure_tools.py                    versions=2  latest=Thursday, December 3, 2026, 10:22:05 PM PST  bytes=3117
+/downloads/studio/fit/mk.py                          versions=1  latest=Thursday, December 3, 2026, 1:29:02 PM PST  bytes=4260
+/downloads/studio/fit/six.sh                         versions=1  latest=Thursday, December 3, 2026, 1:35:00 PM PST  bytes=576
+/downloads/studio/g/car_scene.py                     versions=1  latest=Thursday, December 3, 2026, 12:36:35 PM PST  bytes=11118
+/downloads/studio/g/core.py                          versions=1  latest=Thursday, December 3, 2026, 12:35:56 PM PST  bytes=25005
+/downloads/studio/meshpath.py                        versions=2  latest=Thursday, December 3, 2026, 10:22:19 PM PST  bytes=10749
+/downloads/studio/s2/studio2.py                      versions=2  latest=Thursday, December 3, 2026, 12:14:29 PM PST  bytes=20252
+/downloads/studio/sheet_struct.py                    versions=1  latest=Thursday, December 3, 2026, 10:37:53 PM PST  bytes=1472
+/downloads/studio/snapshots/r3_tools_only/README.md  versions=1  latest=Thursday, December 3, 2026, 1:13:55 PM PST  bytes=1071
+/downloads/studio/studio.py                          versions=1  latest=Thursday, December 3, 2026, 11:52:13 AM PST  bytes=2579
+/downloads/studio/test_core9.py                      versions=1  latest=Thursday, December 3, 2026, 10:31:58 PM PST  bytes=2350
+/downloads/studio/v1/core5.py                        versions=1  latest=Thursday, December 3, 2026, 2:28:59 PM PST  bytes=2040
+/downloads/studio/v1/hero.sh                         versions=1  latest=Thursday, December 3, 2026, 4:59:37 PM PST  bytes=637
+/downloads/studio/v3/REGIONS.md                      versions=1  latest=Thursday, December 3, 2026, 9:30:57 PM PST  bytes=1203
+/downloads/studio/v3/build_structure_sheet.py        versions=1  latest=Thursday, December 3, 2026, 9:12:04 PM PST  bytes=2013
+/downloads/studio/v3/car_scene_gls.py                versions=1  latest=Thursday, December 3, 2026, 9:49:31 PM PST  bytes=8299
+/downloads/studio/v3/clay_sheet.py                   versions=1  latest=Thursday, December 3, 2026, 8:21:54 PM PST  bytes=1896
+/downloads/studio/v3/core6.py                        versions=1  latest=Thursday, December 3, 2026, 8:12:58 PM PST  bytes=4146
+/downloads/studio/v3/core7.py                        versions=1  latest=Thursday, December 3, 2026, 8:14:35 PM PST  bytes=6308
+/downloads/studio/v3/core8.py                        versions=1  latest=Thursday, December 3, 2026, 8:24:27 PM PST  bytes=9276
+/downloads/studio/v3/core9.py                        versions=1  latest=Thursday, December 3, 2026, 8:54:25 PM PST  bytes=7926
+/downloads/studio/v3/fastpreview.py                  versions=1  latest=Thursday, December 3, 2026, 9:56:24 PM PST  bytes=5167
+/downloads/studio/v3/meshtool.py                     versions=1  latest=Thursday, December 3, 2026, 10:02:13 PM PST  bytes=12245
+/downloads/studio/v3/rf.sh                           versions=1  latest=Thursday, December 3, 2026, 8:17:44 PM PST  bytes=393
+/downloads/studio/v3/rr.sh                           versions=1  latest=Thursday, December 3, 2026, 8:14:40 PM PST  bytes=363
+/downloads/studio/v3/splat_scene.py                  versions=1  latest=Thursday, December 3, 2026, 8:13:04 PM PST  bytes=1766
+/downloads/studio/v3/test9.py                        versions=1  latest=Thursday, December 3, 2026, 8:54:33 PM PST  bytes=1719
+/downloads/studio/v3/test_tools.py                   versions=2  latest=Thursday, December 3, 2026, 8:24:41 PM PST  bytes=1602
+/downloads/studio/v3/viewer_export.py                versions=2  latest=Thursday, December 3, 2026, 9:58:12 PM PST  bytes=4656

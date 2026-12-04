@@ -1,0 +1,24 @@
+Tool: bash
+
+# Fast preview path: bake the scene's distance field into a coarse voxel grid once, then render
+# views from the grid in about a second. General tools, no object knowledge. The slow ray march
+# in clay_sheet.py stays the final-quality path.
+# usage: python3 fastpreview.py <scene_module> <outdir> [res] [W] [H] [views]
+import sys, os, time
+import numpy as np
+import importlib
+_g = importlib.import_module(sys.argv[1] if len(sys.argv) > 1 else 'car_scene_gls')
+globals().update({k: v for k, v in vars(_g).items() if not k.startswith('_')})
+from core8 import *
+
+
+--- bins
+/usr/bin/node
+/usr/bin/google-chrome
+/usr/bin/google-chrome-stable
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+v22.23.5
+
+
+[exit code: 0]
