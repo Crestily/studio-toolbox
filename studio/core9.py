@@ -111,8 +111,9 @@ def character_line(d, P, pts, width=0.008, depth=0.006, taper=0.06, corner=0.001
 
 @tool('op')
 def crease_join(a, b, k=0.006):
-    """Union two shapes with a tight fillet, so the join reads as a pressed crease rather than a blend."""
-    return smax_safe(a, b, k)
+    """Union two shapes with a tight fillet, so the join reads as a pressed crease rather than a soft
+    blend. Small k = sharp join (a panel standing proud), large k = melted join."""
+    return smin_safe(a, b, k)
 
 
 @tool('op')
@@ -140,10 +141,14 @@ def dome(d, P, c, r, h=0.020, axis='z', corner=0.004):
 
 
 @tool('op')
-def plan_clamp(d, P, wcurve, z0, z1, corner=0.03):
-    """Clamp the half-width of a body in plan view to a width curve between two heights.
-    General: nose taper, waist, any body that must narrow when seen from above."""
-    w = wcurve(np.clip(P[:, 2], z0, z1)) if callable(wcurve) else np.full(len(P), float(wcurve))
+def plan_clamp(d, P, wcurve, lo=None, hi=None, axis='x', corner=0.030):
+    """Clamp a body's half-width in plan view to a width curve evaluated along `axis` (clipped to
+    [lo, hi]). General: nose taper, waist, any body that must narrow seen from above."""
+    ai = {'x': 0, 'y': 1}[axis]
+    u = P[:, ai]
+    if lo is not None:
+        u = np.clip(u, lo, hi)
+    w = wcurve(u) if callable(wcurve) else np.full(len(P), float(wcurve))
     return smax_safe(d, np.abs(P[:, 1]) - w, corner)
 
 

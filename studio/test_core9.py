@@ -26,7 +26,7 @@ cases = {
  'crease_join':    lambda Q: C.crease_join(body, C.sphere(Q, C.V3(0.45, 0, 0.55), 0.3), 0.01),
  'chamfer_edge':   lambda Q: C.chamfer_edge(body, Q, (0, 1, 0), (0, 0.55, 0.6), 0.02),
  'dome':           lambda Q: C.dome(body, Q, (0.0, 0.0), 0.35, 0.03, 'z', 0.004),
- 'plan_clamp':     lambda Q: C.plan_clamp(body, Q, C.curve([(0.0, 0.45), (0.6, 0.5), (1.2, 0.30)]), 0.0, 1.2, 0.02),
+ 'plan_clamp':     lambda Q: C.plan_clamp(body, Q, C.curve([(-1.2, 0.45), (0.0, 0.5), (1.2, 0.30)]), -1.2, 1.2, 'x', 0.02),
  'panel_gap':      lambda Q: C.panel_gap(body, Q, line, 0.003, 0.005),
  'fender_flare':   lambda Q: C.fender_flare(body, Q, (0.45, 0.45), 0.4, 0.04, 0.01),
  'spoked_wheel':   lambda Q: C.spoked_wheel(Q, (0.0, 0.0, 0.3), 0.34, 0.07, 5, 0.02, 0.03, 0.11, 'y', 0.02),
