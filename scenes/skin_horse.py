@@ -125,10 +125,10 @@ def bones():
                         limb(0.118, 0.076, swell=((0.22, 0.14, 0.28),)), up=(0, 1, 0), parent='trunk'))
         b.append(S.Bone('hindTibia' + sfx, [st, (st + hk) / 2 + np.array([0.030, 0, 0.010]), hk],
                         limb(0.090, 0.048, swell=((0.18, 0.24, 0.22),)), up=(0, 1, 0), parent='hindFemur' + sfx))
-        b.append(S.Bone('hindCannon' + sfx, [hk, (0.548, hk[1] - 0.004, 0.500), fe],
+        b.append(S.Bone('hindCannon' + sfx, [hk, (-0.548, hk[1] - 0.004, 0.500), fe],
                         limb(0.046, 0.036, swell=((0.06, 0.22, 0.10), (0.94, 0.14, 0.10))), up=(0, 1, 0),
                         parent='hindTibia' + sfx))
-        b.append(S.Bone('hindPastern' + sfx, [fe, (0.522, fe[1], 0.220), co],
+        b.append(S.Bone('hindPastern' + sfx, [fe, (-0.522, fe[1], 0.220), co],
                         limb(0.042, 0.045, swell=((0.10, 0.10, 0.14),)), up=(0, 1, 0), parent='hindCannon' + sfx))
         b.append(S.Bone('hindHoof' + sfx, [co, so], hoof_section, up=(0, 1, 0), parent='hindPastern' + sfx,
                         cap='flat'))
