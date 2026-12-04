@@ -38,7 +38,7 @@ def _edge_stats(F):
     return boundary, nonman, same_dir
 
 
-def _components(nv, F):
+def _component_ids(nv, F):
     parent = list(range(nv))
     def find(x):
         while parent[x] != x:
@@ -48,8 +48,12 @@ def _components(nv, F):
         ra, rb, rc = find(a), find(b), find(c)
         if ra != rb: parent[rb] = ra
         if ra != rc: parent[rc] = ra
-    used = np.unique(F)
-    return len({find(int(u)) for u in used})
+    fid = np.array([find(int(a)) for a in F[:, 0]])       # face -> component root (any of its vertices)
+    return fid
+
+
+def _components(nv, F):
+    return len(np.unique(_component_ids(nv, F)))
 
 
 def array_row(name, V, F):
@@ -65,9 +69,41 @@ def array_row(name, V, F):
         a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
         vol = '%.4g' % abs((a * np.cross(b, c)).sum() / 6.0)
     h = hashlib.sha1(np.ascontiguousarray(V).tobytes() + np.ascontiguousarray(F).tobytes()).hexdigest()[:10]
+    # per-component closedness: name the open component, not just the group
+    fid = _component_ids(len(V), F)
+    roots = list(np.unique(fid))
+    ekey = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+    _, inv_e, cnt_e = np.unique(ekey, axis=0, return_inverse=True, return_counts=True)
+    open_bnd = np.zeros(len(roots), int)
+    # boundary edge -> owning component (both directed instances belong to the same face)
+    face_of_edge = np.concatenate([np.arange(len(F))] * 3)
+    bo = cnt_e[inv_e.ravel()] == 1
+    for fi in face_of_edge[bo]:
+        cid = fid[fi]
+        open_bnd[roots.index(cid)] += 1
+    comp_closed = open_bnd == 0
+    open_list = []
+    for ci, cid in enumerate(roots):
+        if not comp_closed[ci]:
+            sel = fid == cid
+            cv = V[np.unique(F[sel])]
+            cb = cv.max(0) - cv.min(0)
+            open_list.append('component %d open, %d boundary edges, bbox %s' % (ci, open_bnd[ci], 'x'.join('%.3g' % x for x in cb)))
+    if not comp_closed.all():
+        verdict = 'OPEN'
+    elif len(roots) > 1:
+        verdict = 'ASSEMBLY'
+    else:
+        verdict = 'CLOSED'
+    ratio = el.max() / max(el.min(), 1e-300)
+    med = float(np.median(el))
+    ue = np.linalg.norm(V[np.unique(ekey, axis=0)[:, 0]] - V[np.unique(ekey, axis=0)[:, 1]], axis=1)
+    sliver = int((ue < 0.01 * med).sum())
     ok = closed and same_dir == 0
     return dict(name=name, nv=len(V), nf=len(F), comps=comps, boundary=boundary, nonman=nonman,
                 winding=same_dir, emin='%.3g' % el.min(), emax='%.3g' % el.max(),
+                ratio='%.3g' % ratio, sliver=sliver, ncomp=len(roots), nclosed=int(comp_closed.sum()),
+                open_list=open_list, verdict=verdict,
                 bbox='%.3gx%.3gx%.3g' % tuple(bb), volume=vol, hash=h, ok=ok)
 
 
@@ -104,12 +140,14 @@ def main():
     bad = [r for r in rows if not r['ok']]
     if bad:
         print('FAILING ARRAYS: %s' % ', '.join(r['name'] for r in bad))
-    print('%-34s %8s %8s %5s %5s %5s %5s %8s %8s %-22s %10s %s' %
-          ('array', 'verts', 'faces', 'comp', 'bnd', 'nonm', 'wind', 'min_e', 'max_e', 'bbox_m', 'vol_m3', 'hash'))
+    print('%-34s %8s %8s %5s %5s %5s %5s %8s %8s %8s %6s %-22s %10s %-8s %s' %
+          ('array', 'verts', 'faces', 'comp', 'bnd', 'nonm', 'wind', 'min_e', 'max_e', 'ratio', 'sliv', 'bbox_m', 'vol_m3', 'verdict', 'hash'))
     for r in rows:
-        print('%-34s %8d %8d %5d %5d %5d %5d %8s %8s %-22s %10s %s' %
+        print('%-34s %8d %8d %5d %5d %5d %5d %8s %8s %8s %6d %-22s %10s %-8s %s' %
               (r['name'], r['nv'], r['nf'], r['comps'], r['boundary'], r['nonman'], r['winding'],
-               r['emin'], r['emax'], r['bbox'], r['volume'], r['hash']))
+               r['emin'], r['emax'], r['ratio'], r['sliver'], r['bbox'], r['volume'], r['verdict'], r['hash']))
+        if r['open_list']:
+            print('    %d of %d components closed; %s' % (r['nclosed'], r['ncomp'], '; '.join(r['open_list'])))
     sys.exit(1 if bad else 0)
 
 

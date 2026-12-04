@@ -30,3 +30,8 @@ Repo-wide run over every exports/*.npz (41 arrays, currently just twr1_mesh.npz)
 The DECLARED VALUES half: gate.declare(name, value, unit) prints `DECLARE <name> <value> <unit>`; scenes call it before building. Plain printed block, not a framework - a number in a report that is not in the header is a guess and anyone can see it.
 No scene writes an npz by default: the np.savez calls in scenes/ are behind argv paths or env vars (branch1_tree BRANCH1_NPZ, capital/chair argv, donkey_agent CACHE), so exports/ is populated deliberately, not by renders.
 README: core/inherit1.py (eagle agent) added to the module list, with spatial1 and score1; scripts/gate.py noted in the scripts bullet.
+
+## Dec 4 15:38 PST: gate.py per-component closedness, ASSEMBLY verdict, edge-size ratio
+Per-component closedness: every array reports k of n components closed, and each open component is named by index, boundary-edge count and bbox. twr1_mesh.npz:stone now reads "3 of 4 components closed; component 1 open, 400 boundary edges, bbox 14.1x14.2x0" instead of failing as a group.
+Verdict column: CLOSED (one closed shell), ASSEMBLY (more than one component, all closed - a legitimate object, frame's 31 and slab's 3 now say so instead of looking like defects), OPEN (fails, exit 1).
+Edge-size ratio and sliver count: max_e/min_e plus the count of edges below 1% of the median. stone0 shows the measured problem: min_e 0.000462 m, max_e 21.9 m, ratio 4.74e+04, 31 sliver edges - a 43 m tower carrying 0.46 mm edges. That is the same mixed-size mesh that made the old single-radius broad phase allocate 1219 MB, now visible as a mesh-quality number.
