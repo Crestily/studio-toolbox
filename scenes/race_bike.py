@@ -177,12 +177,12 @@ axle = rods([BB + V(0, -0.080, 0)], [BB + V(0, 0.080, 0)], 0.0095, 0.0095, ds=ST
 
 # chain: a hull belt over the chainring, cog and the derailleur pulleys; links ride the belt
 PUL1 = V(REAR[0] - 0.008, Y_RING, REAR[2] - 0.045); PUL2 = V(REAR[0] - 0.026, Y_RING, REAR[2] - 0.088)
-belt = racetrack([(BB + V(0, Y_RING, 0), gear_r(50) - 0.0003), (REAR + V(0, Y_RING, 0), gear_r(17) - 0.0003), (PUL1, gear_r(12)), (PUL2, gear_r(12))], ds=STEP * 1.5)
+belt_path = belt([(BB + V(0, Y_RING, 0), gear_r(50) - 0.0003, 1), (REAR + V(0, Y_RING, 0), gear_r(17) - 0.0003, 1), (PUL1, gear_r(12), -1), (PUL2, gear_r(12), 1)], ds=STEP * 1.5)
 def link(w_out):
     plates = [sweep([V(-0.0095, y, 0), V(0.0095, y, 0)], (0.0005, 0.0040, 3.4), ds=0.0007) for y in (w_out, -w_out)]
     pins = [rods([V(x, -w_out - 0.0004, 0)], [V(x, w_out + 0.0004, 0)], 0.0017, 0.0017, ds=0.0007, sides=8) for x in (-0.0063, 0.0063)]
     return merge(*plates, *pins)
-CHAIN = merge(along_path(link(0.0033), belt, 2 * PITCH, start=0.0), along_path(link(0.0023), belt, 2 * PITCH, start=PITCH))
+CHAIN = merge(along_path(link(0.0033), belt_path, 2 * PITCH, start=0.0), along_path(link(0.0023), belt_path, 2 * PITCH, start=PITCH))
 RD = []
 for P in (PUL1, PUL2):
     RD.append(place(plate(teeth_fn(12, 0.0028), 0.0050, 0.0030, ds=STEP), frame(SIDE), P))
@@ -242,6 +242,7 @@ SPACING.update({'tires': 0.0020, 'spokes': 0.0011, 'chain': 0.0009})
 LIGHT = (-0.40, -0.65, 0.65)
 VIEWS = {'side': dict(pos=(0.09, -8.0, 0.50), target=(0.09, 0.0, 0.50), fov=8.5),
          'three4': dict(pos=(3.2, -5.2, 1.5), target=(0.05, 0.0, 0.48), fov=10),
+         'gear': dict(pos=(-0.20, -4.0, 0.27), target=(-0.20, 0.0, 0.27), fov=7.5),
          'drive': dict(pos=(-0.15, -4.0, 0.30), target=(-0.15, 0.0, 0.29), fov=3.2),
          'front': dict(pos=(6.0, 0.0, 0.52), target=(0.0, 0.0, 0.50), fov=9)}
 CLAY_KW = {'wrap': 0.55, 'ambient': 0.42, 'key': 0.60, 'fill': 0.20, 'fill_dir': (0.75, 0.35, 0.15), 'sky': (0.80, 0.82, 0.88), 'ground': (0.70, 0.70, 0.70),

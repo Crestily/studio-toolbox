@@ -348,3 +348,31 @@ def mirror_mesh(mesh, axis=1):
     v, f = mesh
     v = np.array(v, float); v[:, axis] *= -1
     return v, np.asarray(f)[:, ::-1].copy()
+
+
+def belt(circles, ds=0.002):
+    """Closed belt through wraps [(centre_xyz, radius, side), ...] in the plane normal to y, in travel order.
+    side=+1 means the belt turns counter-clockwise round that circle (centre on its left), -1 clockwise.
+    Same-side neighbours get outer tangents, opposite-side neighbours cross (inner tangents), so a belt can
+    snake through a stack of pulleys. Returns an (n,3) closed polyline."""
+    C = [(np.array([c[0], c[2]], float), float(r), float(s)) for c, r, s in circles]
+    y = float(circles[0][0][1]); k = len(C)
+    tang = []
+    for i in range(k):
+        c1, r1, s1 = C[i]; c2, r2, s2 = C[(i + 1) % k]
+        d = c2 - c1; L = np.linalg.norm(d); al = np.arctan2(d[1], d[0])
+        ph = al + np.arccos(np.clip((s2 * r2 - s1 * r1) / L, -1, 1))
+        nvec = np.array([np.cos(ph), np.sin(ph)])
+        tang.append((c1 - s1 * r1 * nvec, c2 - s2 * r2 * nvec))
+    out = []
+    for i in range(k):
+        c, r, s = C[i]
+        p_in = tang[i - 1][1]; p_out = tang[i][0]
+        a0 = np.arctan2(*(p_in - c)[::-1]); a1 = np.arctan2(*(p_out - c)[::-1])
+        dl = (a1 - a0) % (2 * np.pi) if s > 0 else -((a0 - a1) % (2 * np.pi))
+        n = max(2, int(abs(dl) * r / ds) + 2)
+        a = a0 + np.linspace(0, dl, n)
+        out.append(np.stack([c[0] + r * np.cos(a), c[1] + r * np.sin(a)], 1))
+    P2 = np.concatenate(out + [out[0][:1]])
+    P2, _, _ = _resample(P2, ds)
+    return np.stack([P2[:, 0], np.full(len(P2), y), P2[:, 1]], 1)
