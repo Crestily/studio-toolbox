@@ -63,3 +63,29 @@ is an observation on two shapes, not yet a law.
 - Left-right deviation: the mirror plane is searched within 5 percent of the width around the bounding box centre for the best
   fit, so a shape built off-centre is not punished for it. A shape that is asymmetric on purpose will report the asymmetry.
 - Section axis defaults to the PCA axis of the surface. It can be oblique (the horse). `--axis up` slices level.
+
+## Verdict: two things are PASS or FAIL, the rest are numbers
+
+Creases are scored: an angle, a location, a chain length, and the eye decides. Two other faults are not scores, because a number next to
+them invites a comparison that does not exist:
+
+- **Fold-backs.** `|signed dihedral| > FOLD_DEG` (150 deg): two adjacent faces lie over each other, so the surface is inside out across
+  those edges and its volume, its normals and anything built on it are wrong. Reported as `verdict.fold_backs` = PASS or FAIL, with the
+  FAIL as the first flag in the report. A 178 deg fold-back is not a worse crease than a 60 deg crease; it is a broken object, and the
+  report says so before it prints any crease number. The mesh is still scored for creases elsewhere, because the rest of it is still
+  readable.
+- **The resolution floor.** `sheet_separation`: area-weighted surface samples, pairs closer than the mesh's own median edge whose normals
+  are at least `SHEET_OPPOSED` (-0.5) opposed. Two sheets closer together than one cell cannot be meshed: the mesher bridges them and the
+  mesh folds back on itself, at a place where the field is a perfectly good distance. `verdict.resolution_floor` is PASS or FAIL, with the
+  distance and the place. This is the check that names a 1.2 mm feather vane, a 1.5 mm claw tip and a 0.136 mm ear rim before anything is
+  rendered, and no fillet fixes any of them: the cell, the representation or a declared minimum feature size has to change. On a coarse mesh
+  whose median edge is over 5% of the diagonal the check reports `not_meaningful` rather than a fake pass.
+
+The text report opens with:
+
+    VERDICT   fold-backs: FAIL   |   resolution floor: FAIL   |   creases: scored
+              thinnest opposite-facing pair 0.136 mm at [-0.073, 0.023, 0.025], against a 1.53 mm median edge (27 pairs under it, ...)
+
+Thresholds live in the same block at the top of `core/formcheck1.py`: `FOLD_DEG`, `SHEET_FACTOR`, `SHEET_OPPOSED`. Tests for both are in
+`core/test_formcheck1.py` (a flipped face on a closed box must FAIL fold-backs and still be scored; a 2.5 mm shell meshed at 20 mm cells
+must FAIL the resolution floor; a solid sphere must PASS both).

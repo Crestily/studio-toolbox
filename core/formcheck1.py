@@ -43,6 +43,8 @@ CHAIN_MIN_EDGES = 4      # a crease chain shorter than this many edges is dimpli
 LR_FLAG = 0.02           # left-right deviation above 2% of the bounding diagonal is flagged
 PINCH_FLAG = 0.80        # a local minimum in the section area below this fraction of the lower neighbouring peak
 BULGE_FLAG = 1.25        # a local maximum above this multiple of the higher neighbouring trough
+SHEET_FACTOR = 1.0       # two OPPOSITE-FACING sheets closer than this x the mesh's median edge are thinner than the mesh can resolve
+SHEET_OPPOSED = -0.5     # normals must be at least this opposed (dot) to count as two sheets rather than one surface
 
 
 # ---------------------------------------------------------------------------------------------------- mesh hygiene
@@ -398,23 +400,37 @@ def area_progression(rows):
         k = int(np.argmin(ratio))
         out['largest_rise'] = dict(ratio=float(ratio[j]), at_fraction=float(0.5 * (rows[j]['frac'] + rows[j + 1]['frac'])))
         out['largest_drop'] = dict(ratio=float(ratio[k]), at_fraction=float(0.5 * (rows[k]['frac'] + rows[k + 1]['frac'])))
-    # pinches and bulges: local extrema measured against the nearest peak/trough on each side
+    # pinches and bulges: local extrema measured against the NEAREST local peak/trough on each side. The global extremes on each
+    # side are wrong: a capped solid has its smallest sections at the caps, so every local maximum in the middle compares against a
+    # cap and reports a bulge that is not there (a plain capsule reported 1.8x at three places). Walk out to the first local extremum
+    # instead, and fall back to the global extreme only when the profile is monotone to the end.
+    def nearest(i, step, want):
+        j = i + step
+        while 0 < j < len(A) - 1:
+            a, b, c = A[j - 1], A[j], A[j + 1]
+            if want == 'min' and b <= a and b <= c and (b < a or b < c):
+                return b
+            if want == 'max' and b >= a and b >= c and (b > a or b > c):
+                return b
+            j += step
+        return None
+
     pinches, bulges = [], []
     lp = out['loops']
     for i in range(1, len(A) - 1):
         if not (lp[i - 1] == lp[i] == lp[i + 1]):
             continue            # the section topology changes here (a branch starts or ends): not judged as a pinch or bulge
         if A[i] <= A[i - 1] and A[i] <= A[i + 1] and (A[i] < A[i - 1] or A[i] < A[i + 1]):
-            L = A[:i + 1].max()
-            R_ = A[i:].max()
-            ref = min(L, R_)
+            L = nearest(i, -1, 'max'); R_ = nearest(i, +1, 'max')
+            cand = [v for v in (L, R_) if v is not None]
+            ref = min(cand) if cand else min(A[:i + 1].max(), A[i:].max())
             if ref > 0 and A[i] / ref < PINCH_FLAG:
                 pinches.append(dict(at_fraction=rows[i]['frac'], area=float(A[i]), ratio_to_lower_peak=float(A[i] / ref)))
         if A[i] >= A[i - 1] and A[i] >= A[i + 1] and (A[i] > A[i - 1] or A[i] > A[i + 1]):
-            L = A[:i + 1].min()
-            R_ = A[i:].min()
-            ref = max(L, R_)
-            if ref > 0 and A[i] / ref > BULGE_FLAG and 0 < i < len(A) - 1:
+            L = nearest(i, -1, 'min'); R_ = nearest(i, +1, 'min')
+            cand = [v for v in (L, R_) if v is not None]
+            ref = max(cand) if cand else max(A[:i + 1].min(), A[i:].min())
+            if ref > 0 and A[i] / ref > BULGE_FLAG:
                 bulges.append(dict(at_fraction=rows[i]['frac'], area=float(A[i]), ratio_to_higher_trough=float(A[i] / ref)))
     out['pinches'] = pinches
     out['bulges'] = bulges
@@ -473,6 +489,40 @@ def edge_dihedrals(M):
     ang = np.degrees(np.arctan2(np.einsum('ij,ij->i', cross_n, edir), np.einsum('ij,ij->i', nn[f1], nn[f2])))
     mid = 0.5 * (V[E[r1, 0]] + V[E[r1, 1]])
     return ang, mid, E[r1, 0], E[r1, 1], M.face_closed[f1] & M.face_closed[f2]
+
+
+def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, seed=0):
+    """THE RESOLUTION FLOOR. Minimum distance between two OPPOSITE-FACING sheets of the surface, against the mesh's own median edge.
+    A feature thinner than the cell cannot be meshed: the two sheets get bridged and the mesh folds back on itself, so the fault
+    shows up as a fold-back or a crease at a place whose field looks fine. Adjacent points on one smooth sheet have nearly parallel
+    normals, so they are never mistaken for two sheets. PASS or FAIL, not a number to compare with an angle.
+    Not meaningful on a mesh whose cell is a large fraction of the object (a coarse box): the check says so and stays PASS."""
+    thr = factor * M.edge_median
+    if thr > 0.05 * M.diag:
+        return dict(verdict='PASS', not_meaningful=True, threshold=thr, factor=factor, median_edge=M.edge_median,
+                    note='median edge is %.1f%% of the diagonal, so a cell-relative thinness test cannot say anything; '
+                         'mesh finer than that and rerun' % (100 * thr / max(M.diag, 1e-30)))
+    # sample densely enough to see a pair at the threshold, and no denser than the pair count allows
+    n_eff = int(np.clip(8 * M.area / (thr * thr), 20000, n))
+    n_eff = int(min(n_eff, np.sqrt(4e6 * M.area / (np.pi * thr * thr))))
+    n_eff = max(n_eff, 2000)
+    P, fid = sample_surface(M, n_eff, seed)
+    N = face_normals(M.V, M.F)[fid]
+    pr = cKDTree(P).query_pairs(thr, output_type='ndarray')
+    out = dict(threshold=thr, factor=factor, median_edge=M.edge_median, samples=n_eff,
+               sample_spacing=float(np.sqrt(M.area / max(n_eff, 1))), pairs_within_threshold=int(len(pr)),
+               n_pairs=0, min_separation=None, at=None)
+    if len(pr):
+        d = np.linalg.norm(P[pr[:, 0]] - P[pr[:, 1]], axis=1)
+        dot = np.einsum('ij,ij->i', N[pr[:, 0]], N[pr[:, 1]])
+        thin = (dot < opposed) & (d < thr)
+        out['n_pairs'] = int(thin.sum())
+        if thin.any():
+            j = int(np.argmin(d[thin]))
+            i0, i1 = pr[thin][j]
+            out.update(min_separation=float(d[thin][j]), at=(0.5 * (P[i0] + P[i1])).tolist(), normals_dot=float(dot[thin][j]))
+    out['verdict'] = 'FAIL' if out['n_pairs'] else 'PASS'
+    return out
 
 
 def refusal_reason(M):
@@ -546,6 +596,12 @@ def creases(M, thr=CREASE_DEG, min_edges=CHAIN_MIN_EDGES, junction_mask=None, fo
     out['n_chains_before_thin_split'] = len(allc)
     out['folds'] = chain(fold_sel, keep_short=True)
     out['n_fold_edges'] = int(fold_sel.sum())
+    # A fold-back is not a bad angle, it is a broken object: the surface is inside out across those edges, so its volume, its
+    # normals and anything built on it are wrong. Creases are SCORED; fold-backs are PASS or FAIL and are never ranked beside a
+    # crease angle. Kept as a separate verdict field so no reader can compare the two numbers.
+    out['verdict'] = 'FAIL' if out['folds'] else 'PASS'
+    out['verdict_note'] = ('the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are '
+                           'wrong until they are gone. Fix the fold-back first, then read the creases.') if out['folds'] else ''
     return out
 
 
@@ -769,5 +825,20 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     if rep['left_right']['max_frac_diag'] > LR_FLAG:
         fl.append('left-right deviation max %.1f%% of diagonal at %s' % (100 * rep['left_right']['max_frac_diag'],
                                                                      np.round(rep['left_right']['max_at'], 3).tolist()))
+    rep['sheets'] = sheet_separation(M)
+    if rep['sheets']['verdict'] == 'FAIL':
+        fl.append('RESOLUTION FLOOR: FAIL - two opposite-facing sheets are %.3g mm apart at %s, under the %.3g mm median edge: '
+                  'the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, '
+                  'the representation or a declared minimum feature size has to change.'
+                  % (1000 * rep['sheets']['min_separation'], np.round(rep['sheets']['at'], 3).tolist(), 1000 * rep['sheets']['threshold']))
+    rep['verdict'] = dict(fold_backs=cr.get('verdict', 'REFUSED') if not cr.get('refused') else 'REFUSED',
+                          creases='scored' if not cr.get('refused') else 'REFUSED',
+                          resolution_floor=rep['sheets']['verdict'],
+                          note=cr.get('verdict_note', '') or ('crease numbers are refused: ' + cr.get('reason', '')))
+    if rep['verdict']['fold_backs'] == 'FAIL':
+        fl.insert(0, 'FOLD-BACK: FAIL - the surface is inside out across %d edges in %d chains. Volume, normals and any downstream '
+                     'boolean are wrong until they are gone; the crease numbers below are separate and not comparable to this.'
+                  % (cr['n_fold_edges'], len(cr['folds'])))
+        fl = [f for i, f in enumerate(fl) if not (i and f.startswith('%d FOLD-BACK chains' % len(cr['folds'])))]
     rep['flags'] = fl
     return rep, M

@@ -274,7 +274,7 @@
    {
     "at_fraction": 0.11173913043478259,
     "area": 0.0383561658716864,
-    "ratio_to_higher_trough": 1.5446373379198441
+    "ratio_to_higher_trough": 4.98524569433576
    },
    {
     "at_fraction": 0.7656521739130435,
@@ -1704,13 +1704,39 @@
   ],
   "n_chains_before_thin_split": 41,
   "n_fold_edges": 17,
+  "verdict": "FAIL",
+  "verdict_note": "the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases.",
   "closeup_sheet": true
  },
+ "sheets": {
+  "threshold": 0.0015299964630494612,
+  "factor": 1.0,
+  "median_edge": 0.0015299964630494612,
+  "samples": 120000,
+  "sample_spacing": 0.0015185943464073883,
+  "pairs_within_threshold": 192349,
+  "n_pairs": 27,
+  "min_separation": 0.00013575052286037047,
+  "at": [
+   -0.07326152227505553,
+   0.02309215467108059,
+   0.02486937146811059
+  ],
+  "normals_dot": -0.9911457658109679,
+  "verdict": "FAIL"
+ },
+ "verdict": {
+  "fold_backs": "FAIL",
+  "creases": "scored",
+  "resolution_floor": "FAIL",
+  "note": "the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases."
+ },
  "flags": [
-  "5 FOLD-BACK chains (adjacent faces folded over each other, |dihedral| > 150 deg), worst 179 deg at [-0.073, 0.023, 0.025]: mesh fault, not a crease",
+  "FOLD-BACK: FAIL - the surface is inside out across 17 edges in 5 chains. Volume, normals and any downstream boolean are wrong until they are gone; the crease numbers below are separate and not comparable to this.",
   "41 concave crease chains above 20 deg, sharpest 140.2 deg",
   "section pinch at 36% of axis, area 0.34 of the lower neighbouring peak",
-  "section bulge at 11% of axis, area 1.54 of the higher neighbouring trough",
-  "section bulge at 77% of axis, area 2.95 of the higher neighbouring trough"
+  "section bulge at 11% of axis, area 4.99 of the higher neighbouring trough",
+  "section bulge at 77% of axis, area 2.95 of the higher neighbouring trough",
+  "RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 0.136 mm apart at [-0.073, 0.023, 0.025], under the 1.53 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change."
  ]
 }

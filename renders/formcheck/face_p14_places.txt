@@ -43,7 +43,8 @@ LEFT-RIGHT DEVIATION (mirror across the plane normal to the front view's right a
 SECTIONS along +z, 24 planes over 0.433 m
   largest rise x1.54 at 5% of the axis (top of the skull), largest drop x0.52 at 95% (chin into neck), max/min area 5.2.
   pinch at 36% of the axis, area 0.34 of the lower neighbouring peak: the neck.
-  bulges at 11% (x1.54, skull) and 77% (x2.95, the shoulder flare). The shoulder plate dominates every whole-body number; the
+  bulges at 11% (x4.99, skull crown) and 77% (x2.95, the shoulder flare). (The bulge reference was global before; it now uses the nearest
+  local trough on each side, so the skull crown reads x4.99 rather than x1.54. The capsule test in core/test_formcheck1.py pins it.) The shoulder plate dominates every whole-body number; the
   head-framed sheet exists because of that.
 
 ALSO VISIBLE IN THE CLAY SHEET, not measured here: a separate oval pad floating on each cheek below the hollow, the ear reading as a

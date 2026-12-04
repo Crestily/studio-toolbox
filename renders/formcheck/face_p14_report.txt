@@ -2,6 +2,10 @@ FORM CHECK  face_p14
 mesh: 169975 verts, 339954 faces, 1 components, closed, boundary edges 0, non-manifold edges 0
       bbox diag 0.5876, volume 0.008117, surface area 0.2767, median edge 0.00153
 
+VERDICT   fold-backs: FAIL   |   resolution floor: FAIL   |   creases: scored
+          thinnest opposite-facing pair 0.136 mm at [-0.073, 0.023, 0.025], against a 1.53 mm median edge (27 pairs under it, 120000 samples at 1.5 mm spacing)
+          the surface is inside out across the fold-back edges: volume, normals and any downstream boolean are wrong until they are gone. Fix the fold-back first, then read the creases.
+
 2  SILHOUETTE, front against side (orthographic, same scale)
    height 0.433 | front width 0.33 (0.762 of height) | side width 0.2211 (0.511 of height) | front/side width 1.493
    silhouette area front 0.07078  side 0.0638  ratio 1.109
@@ -55,7 +59,7 @@ mesh: 169975 verts, 339954 faces, 1 components, closed, boundary edges 0, non-ma
      97    0.007436     1     0.52
    largest rise x1.54 at 5%; largest drop x0.52 at 95%; max/min area 5.2
    pinches: 36% (x0.34)
-   bulges:  11% (x1.54), 77% (x2.95)
+   bulges:  11% (x4.99), 77% (x2.95)
 
    LEFT-RIGHT deviation (mirror across the plane normal to the front view's right axis, offset 0 from bbox centre)
    max 0.004468 (0.76% of diag) at [-0.065, -0.027, -0.016] on the right | p99 0.44% | p95 0.36% | mean 0.19% | sample spacing 0.0021
@@ -102,8 +106,9 @@ IMAGES FOR THE EYE: 1 basic form without texture, 3 three-quarter no deformity -
                     6 local edits -> run with --against AFTER_MESH to get *_edit.png
 
 FLAGS
-  - 5 FOLD-BACK chains (adjacent faces folded over each other, |dihedral| > 150 deg), worst 179 deg at [-0.073, 0.023, 0.025]: mesh fault, not a crease
+  - FOLD-BACK: FAIL - the surface is inside out across 17 edges in 5 chains. Volume, normals and any downstream boolean are wrong until they are gone; the crease numbers below are separate and not comparable to this.
   - 41 concave crease chains above 20 deg, sharpest 140.2 deg
   - section pinch at 36% of axis, area 0.34 of the lower neighbouring peak
-  - section bulge at 11% of axis, area 1.54 of the higher neighbouring trough
+  - section bulge at 11% of axis, area 4.99 of the higher neighbouring trough
   - section bulge at 77% of axis, area 2.95 of the higher neighbouring trough
+  - RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 0.136 mm apart at [-0.073, 0.023, 0.025], under the 1.53 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change.

@@ -43,6 +43,18 @@ def text_report(name, r):
     L.append('mesh: %d verts, %d faces, %d components, %s, boundary edges %d, non-manifold edges %d' % (
         m['vertices'], m['faces'], m['components'], 'closed' if m['closed'] else 'OPEN', m['boundary_edges'], m['nonmanifold_edges']))
     L.append('      bbox diag %.4g, volume %.4g, surface area %.4g, median edge %.3g' % (m['diag'], m['volume'], m['area'], m['median_edge']))
+    vd = r.get('verdict')
+    if vd:
+        L.append('')
+        L.append('VERDICT   fold-backs: %s   |   resolution floor: %s   |   creases: %s' % (
+            vd['fold_backs'], vd.get('resolution_floor', '-'), vd['creases']))
+        sh = r.get('sheets') or {}
+        if sh:
+            L.append('          thinnest opposite-facing pair %.3g mm at %s, against a %.3g mm median edge (%d pairs under it, %d samples at %.2g mm spacing)' % (
+                1000 * (sh['min_separation'] or 0), np.round(sh['at'], 3).tolist() if sh['at'] else '-',
+                1000 * sh['threshold'], sh['n_pairs'], sh['samples'], 1000 * sh['sample_spacing']))
+        if vd['fold_backs'] == 'FAIL':
+            L.append('          ' + vd['note'])
     L.append('')
     L.append('2  SILHOUETTE, front against side (orthographic, same scale)')
     L.append('   height %.4g | front width %.4g (%.3f of height) | side width %.4g (%.3f of height) | front/side width %.3f' % (

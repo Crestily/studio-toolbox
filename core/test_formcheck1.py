@@ -108,4 +108,29 @@ ok('open box (one face removed) refuses creases', rep_o['creases'].get('refused'
 ok('open box refuses pinch/bulge and falls back to outline length', rep_o['sections']['metric'] == 'outline length' and 'pinches_bulges_refused' in rep_o['sections'])
 ok('open box still reports silhouette and left-right', rep_o['silhouette']['front_width'] > 0 and 'max' in rep_o['left_right'])
 ok('open box raises a REFUSED flag', any(f.startswith('REFUSED') for f in rep_o['flags']))
+# 8 fold-backs are PASS or FAIL, never a number beside a crease: one flipped face on a closed box is inside out across its three edges
+bf_fold = bf.copy(); bf_fold[0] = bf_fold[0][[0, 2, 1]]
+rep_f, Mf = FC.analyse(box, bf_fold, up=(0, 0, 1), front=(0, -1, 0), n_sections=8)
+ok('a flipped face is still a closed mesh, so it is scored, not refused', rep_f['creases'].get('refused') is None and rep_f['mesh']['closed'])
+ok('fold-back verdict FAIL on a closed mesh that is inside out', rep_f['verdict']['fold_backs'] == 'FAIL' and rep_f['creases']['n_fold_edges'] >= 1)
+ok('the FAIL is the first flag and says FAIL', rep_f['flags'][0].startswith('FOLD-BACK: FAIL'))
+ok('clean box passes the fold-back verdict', rep['verdict']['fold_backs'] == 'PASS')
+# 9 resolution floor: a hollow shell thinner than its own mesh cell must FAIL, a solid sphere must PASS
+sh = FC.sheet_separation(M)
+ok('solid sphere passes the resolution floor', sh['verdict'] == 'PASS', str(sh['n_pairs']))
+Vh, Fh = mesh_of(lambda P: np.maximum(np.linalg.norm(P, axis=-1) - 0.5, 0.4975 - np.linalg.norm(P, axis=-1)), (-.6,) * 3, (.6,) * 3, 0.02)
+Mh = FC.Mesh(Vh, Fh)
+shh = FC.sheet_separation(Mh)
+ok('a 2.5 mm shell meshed at 20 mm cells FAILS the resolution floor', shh['verdict'] == 'FAIL' and shh['min_separation'] < 0.004,
+   'thinnest %.3g mm vs threshold %.3g mm' % (1000 * shh['min_separation'], 1000 * shh['threshold']))
+# 10 a capped solid must not report bulges: the caps are its smallest sections, so a global reference invents a bulge at every local max
+def capsule(P):
+    q = np.stack([P[..., 0], P[..., 1], np.maximum(np.abs(P[..., 2]) - 0.3, 0.0)], -1)
+    return np.linalg.norm(q, axis=-1) - 0.2
+Vc, Fc = mesh_of(capsule, (-.35, -.35, -.75), (.35, .35, .75), 0.02)
+Mc = FC.Mesh(Vc, Fc)
+rows_c, lo_c, hi_c = FC.section_series(Mc, np.array([0, 0, 1.0]), 24)
+prog_c = FC.area_progression(rows_c)
+ok('a capsule with end caps reports no bulges', len(prog_c['bulges']) == 0, str(prog_c['bulges']))
+ok('a capsule still reports its flat middle as flat, no pinch', len(prog_c['pinches']) == 0, str(prog_c['pinches']))
 print('all passed')

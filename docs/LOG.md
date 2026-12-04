@@ -2250,3 +2250,36 @@ it. Measured three ways at 800 px, which is 6.7 px per metre on this 120 m subje
 Conclusion, with the number: the band has to be at least 0.30 m wide to hold two pixels at this frame, or the frame has to
 be larger, and the honest fix is the band width, not the mesh and not the sampling. Recorded because "the mesh is too
 coarse" and "the feature is smaller than a pixel" look identical in a crop and only the arithmetic separates them.
+## blending parameters is not blending shape (form1, universal form authoring)
+
+A section was stored as Fourier (amplitude, phase) pairs and blended linearly between keys. It is a description of a shape, not the
+shape: where a feature exists on one key and not the next, its amplitude goes to zero while its phase is noise, and the neighbouring
+phase drags the feature out of phase halfway along. Measured on a keel fading out over 55% of a spine: 0.0145 m of keel at the midpoint
+of the blend where the section should carry 0.0275 m, so the blend lost 47% of the feature it was supposed to be carrying. Stored as
+quadrature coefficients (C_k, S_k) and blended in that space, the same pair of keys gives 0.0275 m, exactly half, which is what a linear
+blend means.
+
+This is the same fault as a rotation interpolated between two keys instead of declared: a quantity that DESCRIBES a shape must be blended
+in a space where the blend means something, and where it cannot be, it must be declared per key rather than interpolated. Two instances
+today, one on the horse and one here, from opposite directions. The test that keeps it honest is in core/test_form1.py
+(check_phase_blend_collapse), and it asserts the failing representation stays failing.
+
+## the resolution floor: a feature thinner than the cell is nobody's fillet problem
+
+Three faults today are one limit. The p14 ear folds back on itself with two sheets 0.136 mm apart in a mesh whose median edge is 1.53 mm;
+an eagle's feather vane is 1.2 mm and its claw tip 1.5 mm, both meshed at cells that cannot separate them. In every case the field is a
+clean distance (one sign change across the surface, |grad| 0.8 to 1.3), the mesher is faithfully drawing a surface it cannot resolve, and
+no amount of fillet or blend work will move the number. The answers differ (thinner cells, a different representation, or a declared
+minimum feature size) but the diagnosis is one thing, so the validator now measures it: core/formcheck1.sheet_separation samples the
+surface, finds opposite-facing pairs closer than the mesh's own median edge, and reports PASS or FAIL with the distance and the place.
+On the p14 face it reads 0.136 mm at (-73, 23, 25) mm before anything is rendered.
+
+## technique: is the fault in the field or in the mesher?
+
+Wrap the builder, capture the field the mesher itself fuses, and sample it. mass1.fillet_fuse builds its signed distance inside itself
+and returns only the mesh, so a probe replaced that function for one build, rebuilt the same closure from the same masses, radii, carves
+and post ridges, and kept it. Then, for each suspect point, a line along the local surface normal 40 mm long at 10 um steps: count sign
+changes and take a central difference 20 um either side of the crossing for the gradient. One crossing and |grad| near 1 means the field is
+a true distance and the fault is downstream; two or more crossings means the field is folded. It settled the p14 ear in a minute, and it
+also split one fault into two: the ear folds are in the base mesh (mesher, sheets 0.136 mm apart), the cheek fold needs refine followed by
+displacement and is in neither alone.
