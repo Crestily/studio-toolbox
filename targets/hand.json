@@ -164,9 +164,9 @@
     {
       "name": "palm_w",
       "kind": "width",
-      "z": 0.06,
+      "z": 0.072,
       "band": 0.006,
-      "want": 0.052
+      "want": 0.068
     },
     {
       "name": "knuckle_w",
