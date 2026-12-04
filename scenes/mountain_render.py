@@ -17,6 +17,8 @@ npz, OUT, W, H, SS, UP = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.arg
 d = np.load(npz); h = d[os.environ.get('HKEY', 'h')]; cell0 = float(d['cell']); XR = tuple(d['XR']); YR = tuple(d['YR'])
 t0 = time.time()
 # resample to render resolution (cubic), then every colour rule runs at that resolution
+if float(os.environ.get('BLUR', 0)) > 0:
+    h = ndimage.gaussian_filter(h, float(os.environ['BLUR']), mode='nearest')
 ny0, nx0 = h.shape
 if UP != 1.0:
     h = ndimage.zoom(h, UP, order=3, mode='nearest'); dep = ndimage.zoom(d['dep'], UP, order=1)
