@@ -1036,3 +1036,25 @@ unchanged at 895 (it clamps radii, not nodes) and removes the sub-pixel dotted l
 LEADER after damping (0.10 + 0.30 * height fraction of the extension): 0.60 H 0.08 m, 0.70 H 0.13 m, 0.80 H 0.87 m,
 0.90 H 2.10 m, 0.99 H 3.30 m, against 0.15 / 0.04 / 0.53 / 2.07 / 4.13 before. Better at the tip, still drifting,
 and the cause is upstream: the stem chain's own top direction leans.
+
+## Departure height distribution: the core is empty because nothing leaves low
+
+ORDER-1 DEPARTURES off the trunk, height as a fraction of trunk height, 14 of them on a 16.38 m trunk:
+  0.0-0.1 0.00  0.1-0.2 0.00  0.2-0.3 0.00  0.3-0.4 0.14  0.4-0.5 0.14  0.5-0.6 0.07
+  0.6-0.7 0.14  0.7-0.8 0.14  0.8-0.9 0.14  0.9-1.0 0.21
+ORDER-2 DEPARTURES off order-1, 63 of them:
+  0.3-0.4 0.03  0.4-0.5 0.08  0.5-0.6 0.19  0.6-0.7 0.17  0.7-0.8 0.14  0.8-0.9 0.19  0.9-1.0 0.19
+NOTHING leaves the trunk below 0.3 of its height, and 0.21 of the first-order laterals leave in the top tenth.
+A tree's first-order laterals start within the first tenth of the trunk and are spread over most of it. So the
+hollow radial shell is a DEPARTURE HEIGHT fault, not a redistribution fault: the crown cannot fill the core
+because no limb is ever sent into it. The order-2 table repeats the pattern, which is consistent: the whole
+branching starts high and spreads outward from there.
+
+DERIVED MINIMUM VISIBLE RADIUS, not a chosen one: r_min = target_px / (2 * px_per_metre). At 41.4 px/m and a
+declared target of 1.0 px, r_min = 0.0121 m. The 6 mm I chose first was 0.50 px - a guess dressed as a
+declaration, the same defect class as a height/H bug: a number chosen rather than derived from what it has to do.
+
+ATTRACT MODE WITHDRAWN, recorded so it is not rebuilt: it produced a mushroom (mass piled at one small radius
+with a flat top) and a shell-following vine, measured median radius 3.98 m against 0.26 m for the tips mode at the
+time. The tips mode replaced it in the build path. It is not reachable from the scene now and should stay that way
+until someone has a reason and a measurement that says otherwise.
