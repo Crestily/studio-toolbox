@@ -101,7 +101,7 @@ def _soft_single(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.4
                 sky=(0.60, 0.66, 0.78), ground=(0.62, 0.56, 0.50),
                 ao=0.55, ao_scale=0.010, ao_radius=7.0, rim=0.0, rim_power=3.0, smooth=2.0,
                 ink=0.0, ink_width=1.0, ink_color=(0.24, 0.19, 0.18),
-                bg=(0.94, 0.93, 0.91), bg_bottom=None, spec=None, rough=None):
+                bg=(0.94, 0.93, 0.91), bg_bottom=None, spec=None, rough=None, refl=None, fres=5.0):
     """Soft shaded clay: smooth lighting gradient, no bands and no hard edges. Any mesh cloud with
     normals and per-vertex colour.
     Light is a hemisphere plus a wrapped key and a weak fill, so the surface turns from light to
@@ -149,6 +149,23 @@ def _soft_single(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.4
         rg = np.full(vi.shape, float(rg)) if np.ndim(rg) == 0 else rg[vi]
         power = np.clip(2.0 / np.maximum(rg, 1e-3), 4.0, 400.0)
         shade = shade + (sp * np.clip((N * Hv).sum(2), 0, 1) ** power)[..., None] * np.asarray(sky, float)[None, None]
+    if refl is not None:
+        # reflection: what the surface sees of a plain sky/ground environment, weighted by how oblique the
+        # view is (fresnel). Two numbers, no map: this is what makes a polished surface read as polished.
+        pos, fw, rt, up, sc = _
+        v = np.asarray(verts, np.float64) - pos
+        V = -v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+        Vn = V[vi]
+        rv = np.asarray(refl, float)
+        rv = np.full(vi.shape, float(rv)) if rv.ndim == 0 else rv[vi]
+        R = 2.0 * (N * Vn).sum(2, keepdims=True) * N - Vn
+        t = np.clip(0.5 + 0.5 * R[..., 2], 0, 1)[..., None]
+        env = np.asarray(ground, float)[None, None] + (np.asarray(sky, float) - np.asarray(ground, float))[None, None] * t
+        cosv = np.clip((N * Vn).sum(2), 0, 1)
+        fv = np.asarray(fres, float)
+        fv = np.full(vi.shape, float(fv)) if fv.ndim == 0 else fv[vi]
+        fr = (1.0 - cosv) ** fv
+        shade = shade * (1.0 - 0.35 * rv[..., None]) + (rv * (0.15 + 0.85 * fr))[..., None] * env
     out = shade
     if ink > 0:
         zj = np.zeros((Hf, Wf), bool); nj = np.zeros((Hf, Wf), bool); sj = np.zeros((Hf, Wf), bool)
@@ -183,7 +200,7 @@ def soft_render(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45
                 sky=(0.60, 0.66, 0.78), ground=(0.62, 0.56, 0.50),
                 ao=0.55, ao_scale=None, ao_radius=7.0, rim=0.0, rim_power=3.0, smooth=2.0,
                 ink=0.0, ink_width=1.0, ink_color=(0.24, 0.19, 0.18),
-                bg=(0.94, 0.93, 0.91), bg_bottom=None, spec=None, rough=None,
+                bg=(0.94, 0.93, 0.91), bg_bottom=None, spec=None, rough=None, refl=None, fres=5.0,
                 layers=None):
     """Soft shaded clay, plus optional layers drawn over it with their own colour, specular and alpha.
     A layer is a dict: verts, normals, colors, and optionally alpha, spec, rough, spacing. Layers are
@@ -198,13 +215,13 @@ def soft_render(verts, normals, colors, group, cam, W, H, light_dir=(0.55, -0.45
     if ao_scale is None:
         ext = float(np.max(np.ptp(np.asarray(verts, float), axis=0)))
         kw['ao_scale'] = max(0.03 * ext, 1e-4)
-    img = _soft_single(verts, normals, colors, group, cam, W, H, spec=spec, rough=rough, **kw)
+    img = _soft_single(verts, normals, colors, group, cam, W, H, spec=spec, rough=rough, refl=refl, fres=fres, **kw)
     for L in (layers or []):
         if len(L['verts']) == 0:
             continue
         sub = _soft_single(np.asarray(L['verts'], float), np.asarray(L['normals'], float),
                            np.asarray(L['colors'], float), group, cam, W, H,
-                           spec=L.get('spec'), rough=L.get('rough'),
+                           spec=L.get('spec'), rough=L.get('rough'), refl=L.get('refl'), fres=L.get('fres', 5.0),
                            **dict(kw, spacing=L.get('spacing', spacing), bg=(np.nan, np.nan, np.nan),
                                   bg_bottom=None))
         m = np.isfinite(sub).all(2)

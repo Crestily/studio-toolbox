@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'subjects')]
 from core import *
 from core11 import taper_capsule
-from core23 import scatter
+from core23 import scatter, joint, struts, arc_path, tube_path
 from core3 import Lights3
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
@@ -23,30 +23,31 @@ def wheel(P, c):
     ang = 2 * np.pi * np.arange(SPOKES) / SPOKES
     pts = c + np.stack([np.cos(ang) * 0.02, np.zeros(SPOKES), np.sin(ang) * 0.02], 1)
     aims = np.stack([np.cos(ang), np.zeros(SPOKES), np.sin(ang)], 1)
-    SPOKE = lambda Q: capsule(Q, np.array([0.0, 0.0, 0.0]), np.array([RW - 2 * WR - 0.006, 0.0, 0.0]), 0.0018)
+    SPOKE = lambda Q: capsule(Q, np.array([0.0, 0.0, 0.0]), np.array([0.0, 0.0, RW - 2 * WR - 0.006]), 0.0026)  # a field points along its own +z
     return union(d, scatter(SPOKE, pts, scale=1.0, aim=aims)(P))
 
 def wheels(P):
     return union(wheel(P, FRONT), wheel(P, REAR))
 
+# the frame as relationships: every joint is a length and an angle from another joint
 BB = np.array([0.06, 0.0, 0.66])
-SEAT = np.array([-0.17, 0.0, 0.90])
-HEAD = np.array([0.38, 0.0, 0.86])
+SEAT = joint(BB, 0.332, 133.8)
+HEAD = joint(BB, 0.377, 32.0)
+FRONT = joint(HEAD, 0.549, -73.1)
+REAR = joint(BB, 0.665, 209.3)
+JOINTS = [BB, SEAT, HEAD, FRONT, REAR]
+TUBES = [(0, 1), (1, 2), (0, 2), (2, 3), (0, 4), (1, 4)]
+TR = [0.018, 0.016, 0.020, 0.013, 0.012, 0.011]
 def frame(P):
-    t = 0.016
-    tubes = [(BB, SEAT), (SEAT, HEAD), (BB, HEAD),
-             (HEAD, FRONT + np.array([0.0, 0.0, 0.02])),
-             (BB, REAR), (SEAT, REAR),
-             (HEAD, HEAD + np.array([0.06, 0.0, 0.02]))]
-    d = None
-    for a, b in tubes:
-        c = capsule(P, a, b, t)
-        d = c if d is None else union(d, c)
-    d = union(d, capsule(P, HEAD + np.array([0.06, 0.0, 0.02]), HEAD + np.array([0.10, 0.0, 0.10]), 0.013))
-    bar = HEAD + np.array([0.10, 0.0, 0.10])
-    d = union(d, capsule(P, bar + np.array([0.0, -0.21, 0.0]), bar + np.array([0.0, 0.21, 0.0]), 0.012))
+    d = struts(P, JOINTS, TUBES, TR, blend=0.006)
+    stem_top = joint(HEAD, 0.135, 45.0)
+    d = union(d, capsule(P, HEAD, stem_top, 0.013))
+    # handlebar: a curved member, arc points fed to one continuous tube, then the drops curve down and back
+    bar_c = stem_top + np.array([0.0, 0.0, 0.0])
     for s in (-1, 1):
-        d = union(d, capsule(P, bar + np.array([0.0, s * 0.21, 0.0]), bar + np.array([0.06, s * 0.22, -0.06]), 0.012))
+        pts = [bar_c]
+        pts += [bar_c + np.array([0.045 - 0.075 * u, s * (0.06 + 0.15 * u), 0.030 * u - 0.115 * u * u]) for u in (0.25, 0.5, 0.75, 1.0)]
+        d = union(d, tube_path(P, pts, 0.0145, 0.0125))
     d = union(d, capsule(P, SEAT, SEAT + np.array([-0.03, 0.0, 0.10]), 0.012))     # seat post
     d = union(d, ellipsoid(P, SEAT + np.array([-0.04, 0.0, 0.125]), np.array([0.135, 0.058, 0.032])))
     d = union(d, torus(P, 'y', BB, 0.095, 0.007))
@@ -70,13 +71,18 @@ objs = [Obj('wheels', wheels, None), Obj('frame', frame, None), Obj('guards', gu
 BBOX = ((-0.95, -0.30, -0.05), (0.95, 0.30, 1.05))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
-EXTRACT = {'wheels': [dict(lo=[-0.90, -0.06, -0.02], hi=[-0.15, 0.06, 0.70], h=0.0022),
-                      dict(lo=[0.15, -0.06, -0.02], hi=[0.90, 0.06, 0.70], h=0.0022)],
+EXTRACT = {'wheels': [dict(lo=[-0.90, -0.06, -0.02], hi=[-0.15, 0.06, 0.70], h=0.0018),
+                      dict(lo=[0.15, -0.06, -0.02], hi=[0.90, 0.06, 0.70], h=0.0018)],
            'frame': dict(lo=[-0.75, -0.28, 0.40], hi=[0.55, 0.28, 1.02], h=0.0030),
            'guards': dict(lo=[-0.90, -0.06, 0.30], hi=[0.90, 0.06, 0.70], h=0.0030)}
-COLORS = {'wheels': (0.20, 0.19, 0.19), 'frame': (0.34, 0.16, 0.13), 'guards': (0.62, 0.61, 0.58)}
+COLORS = {'wheels': (0.23, 0.22, 0.22), 'frame': (0.42, 0.17, 0.13), 'guards': (0.62, 0.61, 0.58)}
+# materials by part: rubber is matte, the frame is lacquered metal, the guards are dull steel
+MATERIALS = {'rubber': dict(alpha=1.0, spec=0.10, rough=0.85),
+             'lacquer': dict(alpha=1.0, spec=0.55, rough=0.22, refl=0.30, fres=5.0),
+             'steel': dict(alpha=1.0, spec=0.45, rough=0.35, refl=0.20, fres=6.0)}
+MATERIALS_OF = {'wheels': 'rubber', 'frame': 'lacquer', 'guards': 'steel'}
 DEFAULT_COLOR = (0.5, 0.5, 0.5)
-SPACING = {'wheels': 0.0028, 'frame': 0.0028, 'guards': 0.0028}
+SPACING = {'wheels': 0.0020, 'frame': 0.0026, 'guards': 0.0026}
 VIEWS = {'side': dict(pos=(0.0, 8.6, 0.60), target=(0.0, 0.0, 0.52), fov=26),
          'three4': dict(pos=(-5.4, 6.4, 1.90), target=(0.0, 0.0, 0.50), fov=26),
          'front': dict(pos=(-4.2, 0.0, 0.62), target=(0.0, 0.0, 0.52), fov=26),

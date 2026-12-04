@@ -136,11 +136,13 @@ for view in sys.argv[3].split(','):
         pm = float(kw.pop('paint_mix', 1.0))
         CL = COL if pm >= 1.0 else (COL0 * (1.0 - pm) + COL * pm)
         al = np.ones(len(V)); spv = np.zeros(len(V)); rgv = np.full(len(V), 0.5)
+        rlv = np.zeros(len(V)); frv = np.full(len(V), 5.0)
         for nm, gid in _gi.items():
             mt = MATS.get(MOF.get(nm), {})
             msk = GRP == gid
             if not msk.any(): continue
             al[msk] = float(mt.get('alpha', 1.0)); spv[msk] = float(mt.get('spec', 0.0)); rgv[msk] = float(mt.get('rough', 0.5))
+            rlv[msk] = float(mt.get('refl', 0.0)); frv[msk] = float(mt.get('fres', 5.0))
         opq = al >= 0.999
         if not opq.any():
             opq = np.ones(len(V), bool)
@@ -151,13 +153,14 @@ for view in sys.argv[3].split(','):
                 msk = (~opq) & (GRP == gid)
                 if not msk.any(): continue
                 layers.append(dict(verts=V[msk], normals=Nn[msk], colors=CL[msk],
-                                   alpha=float(al[msk][0]), spec=spv[msk], rough=rgv[msk],
+                                   alpha=float(al[msk][0]), spec=spv[msk], rough=rgv[msk], refl=rlv[msk], fres=frv[msk],
                                    spacing=(SPC * float(os.environ.get('SPS', 1.0)))[msk],
                                    depth=float(np.mean(np.linalg.norm(V[msk] - _pos, axis=1)))))
             layers.sort(key=lambda L: -L['depth'])
         img = soft_render(V[opq], Nn[opq], CL[opq], GRP[opq], m.VIEWS[view], 280 * int(os.environ.get('UP', 2)), 520 * int(os.environ.get('UP', 2)), LD,
                           spacing=(SPC * float(os.environ.get('SPS', 1.0)))[opq], ss=int(os.environ.get('SS', 3)),
-                          spec=spv[opq] if spv.any() else None, rough=rgv[opq], layers=layers, **kw)
+                          spec=spv[opq] if spv.any() else None, rough=rgv[opq], refl=rlv[opq] if rlv.any() else None,
+                          fres=frv[opq], layers=layers, **kw)
         Image.fromarray((img * 255).astype('uint8')).save('%s_%s.png' % (prefix, view)); print(view, 'clay', flush=True); continue
     if os.environ.get('TOON'):
         from core16 import toon_render

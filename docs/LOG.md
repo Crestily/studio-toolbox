@@ -965,3 +965,15 @@ Tested by rebuilding the exam's three objects with changed scenes only:
 tree    bark noise 0.11/0.016, crown noise 0.20/0.075, twigs placed along each limb
 tower   mullions by `array_along` (10/2.4, 9/2.2, 7/2.0), glass skin `shell(...,0.25)` alpha 0.42 spec 0.9
 bicycle spokes by `scatter` round the hub, aimed radially; wheels meshed as two regions at 2.2 mm
+
+## 2026-12-04 10:00  Material reflection, bicycle assembly, spoke fix
+- `core16._soft_single` gained `refl` and `fres`: a fresnel-weighted reflection of the plain sky/ground
+  environment. Two numbers per material, no map. Tower glass: alpha 0.20, spec 0.9, rough 0.06, refl 0.85,
+  fres 4.0; mullions darkened so they read through the glazing.
+- `core23` gained `joint(origin, length, angle, plane)`, `struts(P, pts, pairs, r, r2, blend)`,
+  `arc_path(center, radius, a0, a1, n, plane)`, `tube_path(P, pts, r, r2, blend)`.
+- Bicycle frame rebuilt from relationships: BB, SEAT = joint(BB, 0.332, 133.8), HEAD = joint(BB, 0.377, 32.0),
+  FRONT = joint(HEAD, 0.549, -73.1), REAR = joint(BB, 0.665, 209.3), members by `struts`, handlebar by
+  `tube_path`. Materials: rubber / lacquer / steel.
+- Bug found and fixed: a field handed to `orient` must point along its own +z. The spoke field pointed along
+  +x, so every spoke lay perpendicular to its aim and the wheels came out empty. Scene fixed, not the tool.

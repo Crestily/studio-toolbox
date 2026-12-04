@@ -8,6 +8,10 @@
   noise_disp(d, P, scale, amp, seed)                  push a surface in and out by fractal noise: no mask
   scatter(fn, points, scale, jitter, seed)            copies of a field at a set of points
   points_near_surface(field, n, lo, hi, seed, band)   sample points on a surface, for scattering
+  joint(origin, length, angle, plane)                a point defined as a length and an angle from another
+  struts(P, pts, pairs, r, r2, blend)                members between named joints
+  arc_path(center, radius, a0, a1, n, plane)         points along a circular arc
+  tube_path(P, pts, r, r2, blend)                    one continuous tube through those points
 """
 import numpy as np
 from core import fbm, hash3, vnorm, smin
@@ -142,3 +146,73 @@ def points_near_surface(field, n=200, lo=None, hi=None, seed=3, band=0.02):
                      field(pts + np.array([0, e, 0])) - field(pts - np.array([0, e, 0])),
                      field(pts + np.array([0, 0, e])) - field(pts - np.array([0, 0, e]))], 1)
     return pts, grad / np.maximum(np.linalg.norm(grad, axis=1, keepdims=True), 1e-9)
+
+def joint(origin, length, angle_deg, plane='xz'):
+    """A point `length` away from `origin` at `angle_deg` inside a plane (0 deg = +x, 90 deg = +z for
+    'xz'). Joints defined as a length and an angle from another joint, so a structure is relationships
+    rather than typed coordinates: change one length and everything downstream moves with it."""
+    o = np.asarray(origin, float)
+    a = np.radians(float(angle_deg))
+    c, s2 = np.cos(a) * length, np.sin(a) * length
+    if plane == 'xz':
+        return o + np.array([c, 0.0, s2])
+    if plane == 'xy':
+        return o + np.array([c, s2, 0.0])
+    return o + np.array([0.0, c, s2])
+
+
+def struts(P, pts, pairs, r, r2=None, blend=0.0):
+    """Members between named joints: `pairs` is a list of (i, j) into `pts`, `r` one radius or one per pair.
+    Returns a field, so the result unions into the rest of the object like any other shape."""
+    from core import capsule, smin
+    d = None
+    for k, (i, j) in enumerate(pairs):
+        ri = float(r[k]) if np.ndim(r) else float(r)
+        rj = float(r2[k]) if (r2 is not None and np.ndim(r2)) else (float(r2) if r2 is not None else ri)
+        c = capsule(P, np.asarray(pts[i], float), np.asarray(pts[j], float), max(ri, rj))
+        if d is None:
+            d = c
+        elif blend:
+            d = smin(d, c, blend)
+        else:
+            d = np.minimum(d, c)
+    return d
+
+
+def arc_path(center, radius, a0, a1, n=9, plane='xz', lift=0.0):
+    """Points along a circular arc, for feeding `tube_path` or `place_along`: a curved bar, a cable, a rail.
+    Angles in degrees. `lift` offsets the arc along the plane's third axis."""
+    c = np.asarray(center, float)
+    out = []
+    for t in np.linspace(np.radians(a0), np.radians(a1), int(n)):
+        if plane == 'xz':
+            out.append(c + np.array([np.cos(t) * radius, lift, np.sin(t) * radius]))
+        elif plane == 'yz':
+            out.append(c + np.array([lift, np.cos(t) * radius, np.sin(t) * radius]))
+        else:
+            out.append(c + np.array([np.cos(t) * radius, np.sin(t) * radius, lift]))
+    return np.array(out)
+
+
+def tube_path(P, pts, r, r2=None, blend=0.0):
+    """One continuous tube through a list of points, radius `r` at the start and `r2` at the end, tapering
+    along the run. This is the curved member: a handlebar, a cable, a pipe."""
+    from core import capsule
+    pts = [np.asarray(q, float) for q in pts]
+    L = [float(np.linalg.norm(pts[i + 1] - pts[i])) for i in range(len(pts) - 1)]
+    tot = max(sum(L), 1e-9)
+    acc = 0.0
+    d = None
+    for i in range(len(pts) - 1):
+        t = acc / tot
+        rr = float(r) if r2 is None else float(r) + (float(r2) - float(r)) * t
+        c = capsule(P, pts[i], pts[i + 1], rr)
+        if d is None:
+            d = c
+        elif blend:
+            from core import smin
+            d = smin(d, c, blend)
+        else:
+            d = np.minimum(d, c)
+        acc += L[i]
+    return d

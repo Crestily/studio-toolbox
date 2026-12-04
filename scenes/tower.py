@@ -64,10 +64,10 @@ EXTRACT = {'crown': dict(lo=[-11.0, -9.0, 126.5], hi=[9.0, 9.0, 143.0], h=0.30),
            'fins': dict(lo=[5.0, -12.0, 8.0], hi=[15.0, 12.0, 128.0], h=0.35),
            'crown': dict(lo=[-11.0, -9.0, 127.0], hi=[9.0, 9.0, 143.0], h=0.35),
            'glass': dict(lo=[-15.0, -13.0, 8.0], hi=[15.0, 13.0, 129.0], h=0.35)}
-COLORS = {'mass': (0.78, 0.78, 0.80), 'bands': (0.86, 0.85, 0.83), 'fins': (0.66, 0.67, 0.70), 'crown': (0.80, 0.80, 0.82),
+COLORS = {'mass': (0.78, 0.78, 0.80), 'bands': (0.86, 0.85, 0.83), 'fins': (0.44, 0.46, 0.50), 'crown': (0.80, 0.80, 0.82),
           'glass': (0.62, 0.72, 0.80)}
 MATERIALS = {'concrete': dict(alpha=1.0, spec=0.05, rough=0.7),
-             'glass': dict(alpha=0.42, spec=0.9, rough=0.08)}
+             'glass': dict(alpha=0.20, spec=0.9, rough=0.06, refl=0.85, fres=4.0)}
 MATERIALS_OF = {'mass': 'concrete', 'bands': 'concrete', 'fins': 'concrete', 'crown': 'concrete', 'glass': 'glass'}
 DEFAULT_COLOR = (0.75, 0.75, 0.78)
 SPACING = {'mass': 0.30, 'bands': 0.30, 'fins': 0.30, 'crown': 0.30, 'glass': 0.30}
