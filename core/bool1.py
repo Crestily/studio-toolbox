@@ -709,7 +709,8 @@ def validate(M, name='mesh', self_intersection=True):
         LAST['trust_skipped_faces'] = len(Fw); LAST['trust_duplicate_faces'] = nd
         if not QUIET_TRUST:
             print('bool1.validate: %s is a trusted boolean result: crossing test skipped on %d faces; duplicate triples %d; '
-                  'coincident triangles NOT tested (that is the skipped pass)' % (name, len(Fw), nd), file=sys.stderr)
+                  'coincident triangles NOT tested (that is the skipped pass); stage: post-weld at 1e-9 x scale'
+                  % (name, len(Fw), nd), file=sys.stderr)
         if nd:
             warnings.warn('%s: %d duplicate triples (identical vertex triples) on a trusted boolean result; coincident triangles were '
                           'not tested because the crossing pass was skipped, so this is the only structural check the mesh got' % (name, nd))
@@ -818,7 +819,8 @@ def coincident_triangles(M, tol_factor=0.02):
     geometric duplicate test inside self_intersection_report; it is the one that finds the eagle pair-union operands (25 and 8),
     while duplicate_triples() finds 0 on those same meshes. Two different questions, two different names."""
     si = self_intersection_report(M, tol_factor=tol_factor)
-    return int(si['n_duplicate_faces'])
+    return int(si['n_duplicate_faces'])   # STAGE: post-weld. Vertices 1e-9 apart were already welded into one index at construction,
+    # so this counts distinct-but-coincident triangles; duplicate_triples() counts identical indices. Same mesh, different stage.
 
 
 def _edge_multiplicities(M):

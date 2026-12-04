@@ -456,3 +456,18 @@ merged into one surface either. _defect_components() prints this in the refusal:
 
 Also in: every retry line and LAST now carry the RAW defect count next to the post-ladder one ("raw defect 12, after ladder 0"),
 because a filter reported as a fix makes the queue look shorter than it is.
+
+## 4 Dec 3:56 PM - the four blades are four closed solids; the fragmentation is created by the union; and the two duplicate tests measure two STAGES
+
+**Operands, cold, before any union** (tests/data/bool1_eagle_cross_blades4.npz, NU=64x18 crossing row): each of the four blades is
+closed, 0 non-manifold, 0 flipped, 0 boundary, ONE component, volume 2.0189e-05 / 1.9266e-05 / 1.8344e-05 / 1.7422e-05. The pair
+unions A and B are each closed with 0/0/0 and ONE component. A+B is 1 non-manifold, 2 flipped, 0 boundary and FIVE components. So
+the operands are solids and the fragmentation is created by the final union, not inherited: four closed shells in, five components
+out. The crossing row is not asking the boolean to union open sheets.
+
+**Two duplicate tests, two stages (form agent's control).** Vertices 1e-9 apart are welded into one index at construction, so a
+check on raw indices sees exact triples while a check on the welded mesh sees coincident faces with distinct vertices. They can
+disagree with neither being wrong: duplicate_triples 0 vs coincident_triangles 25 on the same operand is a statement about WHEN
+the check ran, not only what it looked at. validate() now states its stage in the line ("post-weld at 1e-9 x scale"), and
+coincident_triangles() says so in its docstring. The form agent's control: three vertices placed 1e-9 from the originals come back
+as an exact triple, because the weld ate the distinction.
