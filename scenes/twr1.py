@@ -243,7 +243,7 @@ FLOOR_BAND_H = 0.24       # metres tall
 _fr = []
 if not SECTION_ONLY and not PLATES_ONLY and not NOBAND:
     for _f in range(1, FLOORS):
-        _lb = _loop(_f * FLOOR_H / H)
+        _lb = _loop(u_at_z(_f * FLOOR_H))   # by height, through u_at_z: z/H is not a rail parameter
         add('frame', rail1.ring_band(_lb, width=FLOOR_BAND_W, height=FLOOR_BAND_H, rim=RIM_THIN))
         _fr.append(rail1.loop_curvature(_lb)[0])
 
@@ -294,7 +294,7 @@ def _outer_loop(u, m=M_SECTION):
 if not SECTION_ONLY:
     _terrace_check = []
     for _z in TERRACE_Z[:-1]:
-        _u = _z / H
+        _u = u_at_z(_z)
         # the plate fills the setback: its outer edge is the wider envelope just below the step, 5 mm proud of it so the
         # two surfaces are never coincident, and its inner edge is the narrower envelope above the step
         _out = _loop(max(0.0, _u - 0.002))
@@ -366,7 +366,7 @@ def _report():
           % (2 * radius(0.5), 2 * float(np.linalg.norm(_lp[_k, :2] - _c2))))
     _aud = []
     for _z in TERRACE_Z:
-        _u = _z / H
+        _u = u_at_z(_z)
         _got = float(_loop(_u, 24)[:, 2].mean())
         _aud.append((_z, round(_got, 2), round(_got - _z, 2)))
     print('[audit] terrace level: nominal z, achieved z at u=z/H, error (m):', _aud)
