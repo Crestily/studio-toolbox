@@ -466,7 +466,7 @@ def _poly_sdf(x, y, poly, chunk=60000):
 
 import os as _os
 SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path builds one outline per point (bounds peak memory, not results)
-SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 2))   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
+SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 1))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
 _announced = []
 def _announce():
     if not _announced: _announced.append(1); print('[core41 sweep metric v%d: %s]' % (SWEEP_METRIC_VERSION, 'exact distance in metres' if SWEEP_METRIC_VERSION >= 2 else 'OLD first-order superellipse distance'))
