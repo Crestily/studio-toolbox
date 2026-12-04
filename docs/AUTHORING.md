@@ -66,7 +66,7 @@ A part is a **path** plus a **section that changes along it**.
 
 Axis convention (verified with `section_axes`): B = the part of `up` perpendicular to the tangent T; N = T x B. phi (the angle `.coords` returns) is 0 on the +B side, +pi/2 on the +N side. Tangent +x with up=(0,0,1): B = +z (top), N = -y. N flips when the tangent reverses. Never guess a side from the sign of phi; call `section_axes(ctrl, up)`. A near-vertical member needs a different `up` than a horizontal one: pass `up='auto'` (it fails for a member that bends from horizontal to vertical: pass `up` yourself).
 
-Parts are `sweep_field`s. `fuse(fields, k, h)` unions them with a smooth-min blend (radius about k). Measured (bool1, `core/test_fuse_join.py`, crossing cylinders r=0.05): smooth min lifts both surfaces by up to k/4 across the whole overlap, so the fused body inflates (+0.25% enclosed volume at k=0.01, +1.17% at k=0.02, max outward exactly k/4, and the lift is BROAD: 4.7% of the surface sits above a fifth of the peak at k=0.01). The alternative `fuse(..., op='round')` is the tangent-arc fillet (iq's opUnionRound): flanks exact outside the crease band, material only in the crease. Compare at MATCHED crease removal, not equal k: at equal k round removes more crease, so it costs more for work done. At the same residual crease angle round wins on every axis (at ~16 deg residual: +0.28% vs +0.54% volume, smaller peak, tighter bump: 4.6% vs 6.2% lifted area; at ~8 deg: +1.19% vs +2.14%). On a limb, broad flank lift is the visible defect; a small tight bump at a joint is not. Default is smooth min until main rules on the matched-crease numbers. `fuse` only unions: concave things use `carve`.
+Parts are `sweep_field`s. `fuse(fields, k, h)` unions them with a rounded fillet (smooth min, radius about k). `fuse` only unions: concave things use `carve`.
 
 ## 2. Recipes (numbers are starting points; all run in `scenes/authoring_recipes.py`)
 
@@ -117,7 +117,7 @@ Caveats, stated plainly:
 
 ## 5. After meshing
 
-Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**, then `bool1.check`; do not assume it is clean. (1e-7 finds nothing. `bool1` raises `InputError` naming the fault and never repairs silently.) The one systematic defect seen here was the surface-nets checkerboard pinch: a grid face whose corners alternate in/out makes the extractor stack 4 triangles on one edge (bool1.check: 1 non-manifold + 2 flipped), most likely at a flat cap lying near a grid plane, and it comes and goes with the voxel size h. The pinch and the sign-tie sliver are ONE class, worth recognising as such: naive surface nets fails at grid coincidences. Exact field zeros landing on grid nodes (e.g. a Pythagorean coincidence like (0.03, 0.04, 0.05) putting zeros on a grid-aligned wall) give sign ties: degenerate zero-area slivers with garbage normals, stable across h; the 0.15-cell weld removes them. Checkerboard faces give the 4-quad pinch; the decider repairs it. When a mesh misbehaves, check for a grid coincidence first. `fuse` repairs the pinch by default (`pinch=True`, see `core41.fix_pinch`: re-pairs the 4 triangles across the other diagonal, chosen by the field value, kept only if the mesh is still closed, oriented and same-volume; the same decider runs inside `core12.mesh_extract` itself, and `pinch=False` skips only the fuse pass). `core41.fuse` and `core12.mesh_extract` both carry the ambiguity decider, so new meshes do not pinch. Meshes built before the decider, or from any other extractor, can carry it: weld and validate those when you meet them, or re-mesh. For per-part colour use `own1.channels(fields, V, k)` on the **final** vertices. For a marking that crosses parts use `own1.Marking` with one piece per part.
+Surface nets output is not guaranteed manifold. Weld at about **0.15 of a cell**, then `bool1.check`; do not assume it is clean. (1e-7 finds nothing. `bool1` raises `InputError` naming the fault and never repairs silently.) The one systematic defect seen here was the surface-nets checkerboard pinch: a grid face whose corners alternate in/out makes the extractor stack 4 triangles on one edge (bool1.check: 1 non-manifold + 2 flipped), most likely at a flat cap lying near a grid plane, and it comes and goes with the voxel size h. `fuse` repairs it by default (`pinch=True`, see `core41.fix_pinch`: re-pairs the 4 triangles across the other diagonal, chosen by the field value, kept only if the mesh is still closed, oriented and same-volume; the same decider runs inside `core12.mesh_extract` itself, and `pinch=False` skips only the fuse pass). `core41.fuse` and `core12.mesh_extract` both carry the ambiguity decider, so new meshes do not pinch. Meshes built before the decider, or from any other extractor, can carry it: weld and validate those when you meet them, or re-mesh. For per-part colour use `own1.channels(fields, V, k)` on the **final** vertices. For a marking that crosses parts use `own1.Marking` with one piece per part.
 
 ## 6. Failure signatures: what you see, and what is missing
 
@@ -187,48 +187,10 @@ For anything made of layered thin sheets (petals, scales, feathers, tiles, cladd
 - **The sector rule assumes straight blades on their centrelines.** A curled petal leaves its centreline radius, and the gate then exempts pairs that in fact cross. That blindness is the price of a fast warning; do not try to make the sector rule exact, its conservatism is the feature.
 - **Two formulas circulate for the lateral limit, and they differ by a factor of about 2.4 at 137.5 degrees:** `w_i + w_j < 2 r sin(dphi/2)` (centrelines as chords from a shared hinge; nest1's form) versus `w < r / tan(dphi/2)`. On the 34-petal flower the exact test's crossings start where the chord form predicts (pairs 25-26 onward), which backs the chord form, on one case. If you derive this again, check which form you got.
 - **Stacking on a shared hinge has its own arithmetic:** layers dtheta apart in tilt are dtheta x d apart at distance d, so they clear only where dtheta x d >= the needed gap (`nest1.stack_capacity`, an authoring-time check), and where that cannot hold, per-layer radial attachment offsets close it (`nest1.stack_offsets`). No solver can clear a stack that fails stack_capacity; the fix is the placement law.
+## A visible regular pattern is never noise (advanced buildings)
 
-## Clay renders: neutral ambient, white lights, saturation zero (terrain1, found on the mountain)
+A surface treatment that shows up as a pattern is not reading as material, it is reading as sampling. That is the flower's radial stripes and the tree's confetti and the mountain's dots arriving in a fourth place, on a punched building wall, and the rule that covers all four is the same: **a visible regular pattern is never noise, it is the sampler telling you about itself.** If you can see the sampler's own structure, the treatment is not doing the job the material needs; change the material, not the density.
 
-A clay render shows shape only. Setting every albedo to one grey is not enough: `shade1.render(sky=..., ground=...)` colours the ambient term, and a warm sun plus a blue fill colour the direct light. On the mountain this put blue shadows and warm highlights on a "clay" picture, which looked like depth and was a sky in the shading.
+## A render identical to the last one is a claim the edit did not take
 
-Rule: under clay, pass neutral grey `sky` and `ground`, use white lights, no fill tint. Check it, do not eyeball it: the saturation (max channel minus min channel, 0..255) of every subject pixel must be 0. Mountain: median 14, p99 33 before the fix; 0 and 0 after. Three lines of numpy:
-`a=np.asarray(Image.open(f)).astype(float); m=a[...,0]!=a[5,5,0]; print((a.max(2)-a.min(2))[m].max())`
-
-## Dark dots on steep crest faces: test coverage first (terrain1)
-Same field, same camera, only the sample density changed (extra sub-cell points on every cell steeper than 15 deg instead of 54 deg, 1.58M points): isolated dark pixels fell from 777 to 73 (components 246 to 26). If dots shrink with density, it is coverage (renderer), not geometry. The field had 0 of 233,500 cells with a normal swing over 30 deg.
-
-## Measurement rules (skin engine)
-
-Four rules learned on the horse, each of them paid for with a wrong report first.
-
-1. **Measure the object the renderer receives, not a rebuild.** Before debugging a render that disagrees with
-   a measurement, hash and bound the V,F the renderer actually got, and check those bounds against what the
-   thing is supposed to be. A 0.4 m limb whose vertex cloud spans 1.1 m is a self-contradiction, and it cost a
-   whole pass to find because the two numbers came from two different builds.
-
-2. **A limb's proximal end terminates inside the parent mass.** A capsule whose axis crosses the parent surface
-   produces a fold where the two isosurfaces intersect, and no blend parameter removes it. The check is a fold
-   angle near 180 deg in the region where the two meet, and it can be run as a number before rendering.
-   Burying the hind femur root in the trunk took the hip fold from 178.4 deg to none.
-
-3. **On a symmetric model, measure both sides and quote the difference as the noise floor.** The horse is exact
-   in x and mirrored in y, and the same hip region measured 54.4 deg on one side and 71.6 on the other. A 17 deg
-   noise floor is wider than the effects being chased, so a single worst-edge number there is a range, not a value.
-
-4. **Report a crease as mean and p90 along the line, plus the line's length, not the sharpest single edge.** A
-   maximum over thousands of edges picks up surface-net face alignment. It is the least stable statistic available.
-
-### Contact length is a property of placement, not of the operator
-
-Two data points, both on the hind femur leaving the trunk:
-
-- burying the root (fold gone) left the flank crease at 48.1 deg from 48.9 - the fold and the crease were
-  different defects, and placement fixed only the fold;
-- thickening the femur root (0.118 -> 0.132 with a stronger proximal swell) made the crease **worse**, 54.4 deg
-  right and 71.6 left, because a fatter tube leaves the trunk at a shallower effective angle and the contact line
-  gets longer. Enlarging the radius is not the fix for a long contact line; shortening the contact is.
-
-A fillet radius cannot round a contact line longer than itself: at a shallow junction the fillet leaves a hard
-line where it would leave a bump at a right angle. That is the case smooth min blurs over a wide band instead.
-No matched-crease measurement exists for a shallow junction yet, so the default operator is unchanged.
+Before judging whether an idea was right, check that the edit reached the build. The cheapest check is at build time: print every definition's source hash and shout when a name is defined twice in one file, because Python keeps the last definition and the first body is dead code. `scenes/bldg1.py` carries `_guard()`, which does exactly that and printed eight shadowed names the first time it ran. Two passes were spent reading a dead edit as a wrong idea.

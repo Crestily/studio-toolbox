@@ -171,30 +171,6 @@ def tray(cx, cy, hx, hy, z, t=0.7, rail=1.1):
         add('frame', ribbons([np.stack([o, o + np.array([0, 0, rail])])], 0.09, n, STEP))
 
 
-# ------------------------------------------------------------------ the numbers
-# podium: a colonnade over a glazed lobby, a slim roof plate, and a heavy entrance portal
-facade((7.0, 0.0, 23.0, 22.0, 0.0, 22.0), mod=4.2, floor=11.0, fin=0.22, fin_w=0.18, spandrel=1.1, sp_out=0.1, gkey='lobby')
-for zl in (7.0, 14.0):
-    add('slab', box_mesh((7.0, 0.0, zl), (21.0, 16.5, 0.35), STEP, faces='z+'))
-add('slab', box_mesh((7.0, 0.0, 22.6), (26.0, 28.0, 1.1), STEP, faces='z+,x-,x+,y-,y+'))
-# the base is one continuous mass: a low stone bar carrying the secondary tower, joined to the lobby
-facade((-36.0, -4.0, 36.0, 16.0, 0.0, 20.0), mod=4.6, floor=10.0, fin=0.45, fin_w=0.26, spandrel=0.9,
-       sp_out=0.1, gkey='lobby')
-add('slab', box_mesh((-36.0, -4.0, 20.4), (37.0, 17.0, 0.7), STEP, faces='z+,x-,x+,y-,y+'))
-colonnade([(x, y) for x in (-67.0, -56.0, -45.0) for y in (-16.0, 4.0)], 0.0, 19.9, r=0.80)
-add('slab', box_mesh((-56.0, -6.0, 19.6), (12.0, 10.0, 0.35), STEP, faces='z-'))
-colonnade([(x, -27.0) for x in np.arange(-24.0, 32.0, 12.0)], 0.0, 22.2, r=1.75)
-add('stone', box_mesh((7.0, -21.0, 9.0), (25.0, 1.2, 9.0), STEP, faces='z+,x-,x+,y-,y+'))
-colonnade([(x, -17.6) for x in np.arange(-70.0, -4.0, 12.0)], 0.0, 20.0, r=1.45)
-colonnade([(-31.5, y) for y in np.arange(-20.0, 21.0, 12.0)], 0.0, 22.2, r=1.75)
-colonnade([(35.5, y) for y in np.arange(-20.0, 21.0, 12.0)], 0.0, 22.2, r=1.75)
-colonnade([(-73.0, y) for y in np.arange(-20.0, 12.0, 12.0)], 0.0, 20.0, r=1.45)
-for px in (-5.0, 9.0):
-    add('col', rods([((px, -21.0, 0.0), (px, -21.0, 22.2), 1.25)], STEP, 12))
-add('slab', box_mesh((2.0, -21.0, 21.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,y-,y+'))
-add('slab', box_mesh((2.0, -26.0, 22.2), (24.0, 6.5, 0.6), STEP, faces='z+,x-,x+,y-,y+'))
-add('slab', box_mesh((2.0, -23.0, 21.4), (26.0, 3.4, 0.35), STEP, faces='z-'))   # portico soffit
-
 # ------------------------------------------------------------------ massing tree
 # The building is a hierarchy, not a list of boxes. A root mass divides into a main stack, a secondary
 # stack and a connector; every level derives its plan from the level below it (offset, width factor,
@@ -523,12 +499,12 @@ cage(SEC_IDS[-1], h=12.0)
 if os.environ.get('WINGS', '1') == '1':
     wing(SEC_IDS[2], side=-1)
     wing(SEC_IDS[3], side=1)
-envelope(CON)
+envelope(CON, stone=True)
 add('slab', box_mesh((MASSES[CON]['cx'], MASSES[CON]['cy'], MASSES[CON]['z1'] + 0.4),
                      (MASSES[CON]['hx'] + 1.0, MASSES[CON]['hy'] + 1.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
-envelope(CON2)
-envelope(CON3)
-envelope(CON4)
+envelope(CON2, stone=True)
+envelope(CON3, stone=True)
+envelope(CON4, stone=True)
 envelope(RIGHT_IDS[0])
 for i in RIGHT_IDS[1:]:
     envelope(i); plates(i)
@@ -571,3 +547,25 @@ CLAY_KW = {'wrap': 0.58, 'ambient': 0.40, 'key': 0.56, 'fill': 0.16, 'fill_dir':
            'sky': (0.80, 0.82, 0.88), 'ground': (0.52, 0.52, 0.55), 'ao': 0.50, 'ao_scale': 2.6,
            'ao_radius': 6.0, 'rim': 0.10, 'smooth': 1.6, 'ink': 0.0,
            'bg': (0.93, 0.94, 0.96), 'bg_bottom': (0.88, 0.89, 0.91)}
+
+
+# ---------------------------------------------------------------- build-time guard
+# An edit that renders identically is a claim the edit did not take. The most common reason here is a second
+# definition of the same name later in the file: Python keeps the last one, so the first body is dead and its
+# edit renders as nothing. Print every definition's source hash and shout when a name is defined twice, so a
+# shadowed definition is in the build log instead of hiding in the file.
+def _guard():
+    import ast, hashlib, inspect
+    src = open(__file__).read()
+    names = {}
+    for node in ast.parse(src).body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            names.setdefault(node.name, []).append(node.lineno)
+    for name, lines in sorted(names.items()):
+        fn = globals().get(name)
+        h = hashlib.md5(inspect.getsource(fn).encode()).hexdigest()[:8] if callable(fn) else '--------'
+        flag = '  SHADOWED x%d at lines %s' % (len(lines), lines) if len(lines) > 1 else ''
+        print('[def] %-10s %s%s' % (name, h, flag))
+
+
+_guard()
