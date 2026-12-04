@@ -427,7 +427,30 @@ def section_axes(ctrl, up, smooth_path=True, ds=0.003):
     return B[0], N[0]
 
 
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None):
+def section_polygon(radius_fn, m=48):
+    """Closed unit outline from a polar radius function r(theta) (theta from +B towards +N): an egg, a teardrop, a flat-soled D,
+    a lens. Returns (m, 2). Scale so its extremes are about 1 (the sweep's w, h then give the real size)."""
+    t = np.linspace(0, 2 * np.pi, m, endpoint=False); r = np.asarray(radius_fn(t), float) * np.ones(m)
+    return np.stack([r * np.cos(t), r * np.sin(t)], 1)
+
+
+def _poly_sdf(x, y, poly, chunk=60000):
+    """Signed distance (negative inside) of points (x, y) to a closed polygon, exact, vectorised in chunks."""
+    a = poly; b = np.roll(poly, -1, axis=0); e = b - a; el2 = np.maximum((e * e).sum(1), 1e-18)
+    out = np.empty(len(x))
+    for s0 in range(0, len(x), chunk):
+        px = x[s0:s0 + chunk, None]; py = y[s0:s0 + chunk, None]
+        wx = px - a[None, :, 0]; wy = py - a[None, :, 1]
+        t = np.clip((wx * e[None, :, 0] + wy * e[None, :, 1]) / el2[None], 0, 1)
+        dx_ = wx - t * e[None, :, 0]; dy_ = wy - t * e[None, :, 1]
+        d = np.sqrt((dx_ ** 2 + dy_ ** 2).min(1))
+        cross = ((a[None, :, 1] <= py) != (b[None, :, 1] <= py)) & (px < (b[None, :, 0] - a[None, :, 0]) * (py - a[None, :, 1]) / np.where(e[None, :, 1] == 0, 1e-18, e[None, :, 1]) + a[None, :, 0])
+        inside = (cross.sum(1) % 2) == 1
+        out[s0:s0 + chunk] = np.where(inside, -d, d)
+    return out
+
+
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
     Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
     .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
@@ -446,6 +469,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
     cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. KNOWN LIMIT: the round cap is
     exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.
+    shape: None (superellipse w,h,n), or a closed 2D outline (m,2) in unit section coordinates (x along B, y along N, counter-clockwise,
+    about 1 at the extremes); at every u it is scaled by (w, h) and moved by (dx, dy), so any asymmetric profile (flat sole, teardrop, egg,
+    cupped blade) follows the same per-u curves. n is ignored. Distance is the exact 2D polygon distance in unit space times min(w, h): exact on
+    the surface, first-order away from it. Cost about 5-10x per evaluation for a 48-point outline (see section_polygon for building one).
     roll: None, or roll(u) (radians) twisting the section about the path (B -> N sense), for blade twist and curl. No cost when None.
     up: a vector, or 'auto' (see pick_up; the B/N section-axes convention is documented there).
     KNOWN LIMIT of 'auto': pick_up judges a member by its END-TO-END tangent (first to last control point), so a member that
@@ -464,6 +491,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))
         cr_, sr_ = np.cos(rr_)[:, None], np.sin(rr_)[:, None]
         B, N = B * cr_ + N * sr_, -B * sr_ + N * cr_
+    SH = None if shape is None else np.asarray(shape, float)
     pieces = max(1, int(pieces))
     ov = int(round(overlap * n_all)) if pieces > 1 else 0
     edges = np.linspace(0, n_all, pieces + 1).astype(int)
@@ -482,11 +510,14 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         b = np.abs(pb); c = np.abs(pc)
         wi, hi, ni = R['w'][i], R['h'][i], R['n'][i]
         xb = b / wi; xc = c / hi
-        qn = xb ** ni + xc ** ni
-        q = np.maximum(qn, 1e-9) ** (1.0 / ni)
-        gb = xb ** (ni - 1) / wi; gc = xc ** (ni - 1) / hi
-        g = np.sqrt(gb ** 2 + gc ** 2) / np.maximum(q ** (ni - 1), 1e-9)
-        ds_ = (q - 1.0) / np.maximum(g, 1e-9)
+        if shape is not None:
+            ds_ = _poly_sdf(pb / wi, pc / hi, SH) * np.minimum(wi, hi)
+        else:
+            qn = xb ** ni + xc ** ni
+            q = np.maximum(qn, 1e-9) ** (1.0 / ni)
+            gb = xb ** (ni - 1) / wi; gc = xc ** (ni - 1) / hi
+            g = np.sqrt(gb ** 2 + gc ** 2) / np.maximum(q ** (ni - 1), 1e-9)
+            ds_ = (q - 1.0) / np.maximum(g, 1e-9)
         ds_ = np.maximum(ds_, -np.minimum(wi, hi))
         e = np.where(i == 0, -a, np.where(i == R['last'], a, -1e9))
         if cap == 'round':
