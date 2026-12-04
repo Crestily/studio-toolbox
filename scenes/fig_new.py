@@ -70,10 +70,22 @@ def _region(P, lo=None, hi=None, ball=None):
     return r
 JK_OFF, SL_OFF, PT_OFF = 0.022, 0.024, 0.014
 _JK_EASE = 0.026
+def _shoulders(P):                     # the torso plus the top of both arms, so the jacket covers the deltoids
+    d = torso(P)
+    for sy in (1, -1):
+        d = np.minimum(d, np.maximum(armf[sy](P), (L['elbow'][2] + 0.030) - P[:, 2]))
+    return d
+def jacket_shell(P):
+    return shell_offset(_shoulders(P), P, 0.024, np.maximum(_region(P, lo=L['hip'][2] - 0.185, hi=L['neck'][2] - 0.030), _neck_hole(P)), rim=0.0, rim_h=0.0)
+def pants_shell(P):
+    legs = np.minimum(legf[1](P), legf[-1](P))
+    return shell_offset(legs, P, 0.020, _region(P, lo=L['ankle_joint'][2] + 0.055, hi=L['hip'][2] + 0.030), rim=0.0, rim_h=0.0)
+def pants_seat(P):
+    return shell_offset(torso(P), P, 0.018, _region(P, lo=L['crotch_z'] - 0.020, hi=L['waist'][2] - 0.010), rim=0.0, rim_h=0.0)
 def jacket_loft(P):
     hw = lambda k: L[k + '_w'] / 2 + _JK_EASE
     hd = lambda k: L[k + '_d'] / 2 + _JK_EASE
-    st = [(L['hip'][2] - 0.200, 0.0, 0.0, hd('hip') * 1.00, hw('hip') * 1.00, 2.4),
+    st = [(L['hip'][2] - 0.070, 0.0, 0.0, hd('hip') * 1.00, hw('hip') * 1.00, 2.4),
           (L['hip'][2] + 0.010, 0.0, 0.0, hd('hip'), hw('hip'), 2.4),
           (L['waist'][2], -0.004, 0.0, hd('waist') * 0.97, hw('waist') * 0.97, 2.2),
           (L['chest'][2], 0.006, 0.0, hd('chest'), hw('chest'), 2.5),
@@ -83,24 +95,25 @@ def jacket_loft(P):
     return loft_sections(P, 'z', st, power=2.4, cap=0.020)
 def collar_loft(P):
     hw, hd = L['neck_w'] / 2 + 0.020, L['neck_d'] / 2 + 0.018
-    st = [(L['neck'][2] - 0.090, 0.0, 0.0, hd * 1.22, hw * 1.22, 2.2),
-          (L['neck'][2] - 0.030, 0.0, 0.0, hd * 1.08, hw * 1.08, 2.2),
-          (L['neck'][2] + 0.022, 0.0, 0.0, hd, hw, 2.2)]
+    st = [(L['neck'][2] - 0.080, 0.0, 0.0, hd * 1.20, hw * 1.20, 2.2),
+          (L['neck'][2] - 0.030, 0.0, 0.0, hd * 1.02, hw * 1.02, 2.2),
+          (L['neck'][2] + 0.004, 0.0, 0.0, hd * 0.94, hw * 0.94, 2.2)]
     return loft_sections(P, 'z', st, power=2.2, cap=0.010)
 def sleeve_loft(sy):
     ch = [np.array(L['shoulder_joint']) * np.array([1, sy, 1]), np.array(L['elbow']) * np.array([1, sy, 1]), np.array(L['wrist']) * np.array([1, sy, 1])]
     r = L['radii']
     def f(P):
-        return jointed_chain(P, [tuple(ch[0]), tuple(ch[1]), tuple(ch[2])],
-                             [r['upper_arm'] + 0.010, r['elbow'] + 0.010, r['forearm'] + 0.008, r['wrist'] + 0.006], k=0.016)
+        top = ch[0] + np.array([0.0, 0.0, 0.030])
+        return jointed_chain(P, [tuple(top), tuple(ch[0]), tuple(ch[1]), tuple(ch[2])],
+                             [r['upper_arm'] + 0.014, r['upper_arm'] + 0.010, r['elbow'] + 0.010, r['forearm'] + 0.008, r['wrist'] + 0.006], k=0.016)
     return f
 def pants_all(P):
     return np.minimum(pantleg_loft(1)(P), np.minimum(pantleg_loft(-1)(P), pants_loft(P)))
 def pants_loft(P):
     hw = lambda k: L[k + '_w'] / 2 + 0.018
     hd = lambda k: L[k + '_d'] / 2 + 0.018
-    st = [(L['crotch_z'] - 0.010, 0.0, 0.0, hd('hip') * 0.88, hw('hip') * 0.88, 2.4),
-          (L['hip'][2] - 0.075, 0.0, 0.0, hd('hip') * 0.93, hw('hip') * 0.93, 2.4),
+    st = [(L['crotch_z'] - 0.060, 0.0, 0.0, hd('hip') * 1.00, hw('hip') * 1.00, 2.6),
+          (L['hip'][2] - 0.075, 0.0, 0.0, hd('hip') * 1.00, hw('hip') * 1.00, 2.6),
           (L['hip'][2] - 0.030, 0.0, 0.0, hd('hip'), hw('hip'), 2.4),
           (L['waist'][2] - 0.010, -0.002, 0.0, hd('waist'), hw('waist'), 2.2)]
     return loft_sections(P, 'z', st, power=2.4, cap=0.0)
@@ -115,12 +128,12 @@ def jacket(P): return shell_offset(torso(P), P, JK_OFF, _region(P, lo=L['hip'][2
 def collar(P): return shell_offset(torso(P), P, JK_OFF + 0.006, _region(P, lo=L['neck'][2] - 0.05, hi=L['neck'][2] + 0.02), rim=0.0, rim_h=0.0)
 _BROWZ = chin_z + float(RIG['face']['brow_z']) * H
 def hair_shell(P):                      # the hair mass: a shell over the skull, cut at the brow
-    return shell_offset(rig_head(P, RIG), P, 0.018, _region(P, lo=_BROWZ + 0.008), rim=0.0, rim_h=0.0)
+    return shell_offset(rig_head(P, RIG), P, 0.014, _region(P, lo=_BROWZ + 0.062), rim=0.0, rim_h=0.0)
 def band(P):                            # headband: a slab over the hair shell at the brow
-    return np.maximum(np.abs(hair_shell(P) - 0.005) - 0.006, np.abs(P[:, 2] - (_BROWZ + 0.020)) - 0.010)
+    return np.maximum(np.abs(rig_head(P, RIG) - 0.010) - 0.005, np.abs(P[:, 2] - (_BROWZ + 0.040)) - 0.013)
 def plate(P):                           # the metal plate at the front of the band
-    return np.maximum(np.abs(hair_shell(P) - 0.010) - 0.004,
-                      np.maximum(np.abs(P[:, 1]) - 0.048, np.abs(P[:, 2] - (_BROWZ + 0.020)) - 0.015))
+    return np.maximum(np.abs(rig_head(P, RIG) - 0.026) - 0.005,
+                      np.maximum(np.abs(P[:, 1]) - 0.050, np.abs(P[:, 2] - (_BROWZ + 0.040)) - 0.017))
 def sleeve(sy):
     ch = [np.array(L['shoulder_joint']) * np.array([1, sy, 1]), np.array(L['elbow']) * np.array([1, sy, 1]), np.array(L['wrist']) * np.array([1, sy, 1])]
     def f(P):
@@ -160,37 +173,71 @@ def ears(P):
         out = e if out is None else np.minimum(out, e)
     return out
 
+# ---- pose: joint angles and proportion warps on the finished meshes (core17). Numbers only.
+def _chain(k0, k1, k2, sy):
+    return [np.array(L[k]) * np.array([1.0, sy, 1.0]) for k in (k0, k1, k2)]
+def _J(piv, ang, n, tip, rad, soft=0.10, ls=0.03, only=None, bk=0.6):
+    return dict(pivot=list(piv), axis=[0, 1, 0], angle=ang, n=list(n), soft=soft,
+                limit=[list(piv), list(tip), rad, ls], only=only,
+                radius_by={'body': rad * bk, 'hands': rad * 1.5, 'head': rad * 0.4})
+_MP = {'joints': [], 'warps': [], 'shear': None}
+_D = [0, 0, -1]
+for sy, (sh, el, hip, kn) in ((1, (-30, -24, -18, 30)), (-1, (12, 18, 8, 12))):
+    ch = _chain('shoulder_joint', 'elbow', 'wrist', sy)
+    tip = ch[2] + (ch[2] - ch[1]) * 0.5
+    u1 = (ch[2] - ch[1]); u1 = (u1 / np.linalg.norm(u1)).tolist()
+    u0 = (ch[1] - ch[0]); u0 = (u0 / np.linalg.norm(u0)).tolist()
+    _MP['joints'].append(_J(ch[1], el, u1, tip, 0.16, only=['body', 'sleeveL', 'sleeveR', 'hands']))
+    _MP['joints'].append(_J(ch[0], sh, u0, tip, 0.16, only=['body', 'sleeveL', 'sleeveR', 'hands']))
+    lg = _chain('hip_joint', 'knee_joint', 'ankle_joint', sy)
+    _MP['joints'].append(_J(lg[1], kn, _D, lg[2], 0.16, soft=0.12, only=['body', 'pants', 'sandals'], bk=0.9))
+    _MP['joints'].append(_J(lg[0], hip, _D, lg[2], 0.16, soft=0.10, only=['body', 'pants', 'sandals'], bk=0.9))
+_MP['joints'] += [dict(pivot=[0.0, 0.0, float(L['chest'][2])], axis=[0, 1, 0], angle=-6, n=[0, 0, 1], soft=0.10),
+                  dict(pivot=[0.0, 0.0, float(L['waist'][2])], axis=[0, 1, 0], angle=6, n=[0, 0, 1], soft=0.10)]
+_MP['warps'] = [dict(kind='half', n=[0, 0, 1], offset=-1.0, soft=0.10, scale=[0.94, 0.94, 1.0], about=[0, 0, 0]),
+                dict(kind='sphere', center=[0.0, 0.0, float(L['waist'][2])], radius=0.20, scale=[1, 0.92, 1])]
+class _DS:
+    spec = {'mesh_pose': _MP}
+DS = _DS()
+
 objs = [Obj('body', B(body, (0, 0, 0.88), 0.95), CLAY),
         Obj('hands', B(hands, (0.02, 0.26, 0.86), 0.30), CLAY),
         Obj('head', B(head, (0, 0, L['head_centre'][2]), 0.20), CLAY),
         Obj('eyes', B(eyes, (0, 0, rig_face_points(RIG)['eye'][0][2]), 0.14), CLAY),
         Obj('ears', B(ears, (0, 0, chin_z + 0.50 * H), 0.16), CLAY),
-        Obj('jacket', B(jacket_loft, (0, 0, 1.18), 0.40), CLAY),
+        Obj('jacket', B(jacket_shell, (0, 0, L['chest'][2]), 0.42), CLAY),
         Obj('sleeveL', B(sleeve_loft(1), (0.03, 0.26, 1.10), 0.34), CLAY),
         Obj('sleeveR', B(sleeve_loft(-1), (0.03, -0.26, 1.10), 0.34), CLAY),
         Obj('collar', B(collar_loft, (0, 0, L['neck'][2]), 0.13), CLAY),
-        Obj('pants', B(pants_all, (0, 0, 0.72), 0.70), CLAY),
+        Obj('pants', B(pants_shell, (0, 0, 0.55), 0.75), CLAY),
+        Obj('pants_seat', B(pants_seat, (0, 0, L['hip'][2]), 0.24), CLAY),
         Obj('sandals', B(sandals, (0, 0, 0.10), 0.28), CLAY),
         Obj('hair', B(hair_shell, (0, 0, L['head_centre'][2]), 0.22), CLAY),
         Obj('band', B(band, (0, 0, _BROWZ + 0.02), 0.16), CLAY),
-        Obj('plate', B(plate, (0, 0, _BROWZ + 0.02), 0.14), CLAY)]
+        Obj('plate', B(plate, (0, 0, _BROWZ + 0.04), 0.16), CLAY)]
 _C = (0.0, 0.0, float(L['head_centre'][2]))
+_BACK = ((-1, 0, 0), -0.01)
+_PLZ = _BROWZ + 0.040
+_PLATE_BOX = ((hc[0] - 0.02, -0.060, _PLZ - 0.024), (hc[0] + 0.30, 0.060, _PLZ + 0.024))
 STRANDS = {'hair': dict(surface='head', keep_out=['head', 'body', 'jacket'], style=[
-    dict(roots=dict(n=120, include=[((0, 0, 1), _BROWZ + 0.04)], exclude=[]),
-         grow=dict(length=0.11, lead=0.40, out=0.30, gravity=0.6, curl=0.0, centre=_C, noise=0.02),
-         clump=dict(children=6, radius=0.024, tighten=0.85), shape=dict(width=0.014, taper=0.85, flat=0.5)),
-    dict(roots=dict(n=40, include=[((0, 0, 1), _BROWZ + 0.13)]),
-         grow=dict(length=0.22, lead=0.30, up=1.05, out=0.25, centre=_C, length_var=0.35),
-         clump=dict(children=5, radius=0.026, tighten=0.92), shape=dict(width=0.020, taper=0.95, flat=0.6)),
-    dict(roots=dict(n=45, include=[((0, 0, 1), _BROWZ + 0.02)]),
-         grow=dict(length=0.075, lead=0.50, up=0.25, out=0.35, gravity=0.3, centre=_C),
-         clump=dict(children=4, radius=0.016, tighten=0.85), shape=dict(width=0.012, taper=0.9, flat=0.5))])}
+    dict(roots=dict(n=230, include=[((0, 0, 1), _BROWZ + 0.02)], exclude=[_PLATE_BOX]),
+         grow=dict(length=0.070, lead=0.45, out=0.55, gravity=0.75, curl=0.0, centre=_C, noise=0.02),
+         clump=dict(children=5, radius=0.022, tighten=0.88), shape=dict(width=0.017, taper=0.80, flat=0.55)),
+    dict(roots=dict(n=90, include=[((0, 0, 1), _BROWZ + 0.11)]),
+         grow=dict(length=0.115, lead=0.35, up=0.95, out=0.35, centre=_C, length_var=0.30),
+         clump=dict(children=5, radius=0.024, tighten=0.92), shape=dict(width=0.021, taper=0.95, flat=0.6)),
+    dict(roots=dict(n=80, include=[((0, 0, 1), _BROWZ + 0.015)], exclude=[_PLATE_BOX]),
+         grow=dict(length=0.048, lead=0.55, up=0.10, out=0.45, gravity=0.5, centre=_C),
+         clump=dict(children=4, radius=0.015, tighten=0.85), shape=dict(width=0.013, taper=0.9, flat=0.5)),
+    dict(roots=dict(n=90, include=[_BACK], exclude=[]),
+         grow=dict(length=0.075, lead=0.50, out=0.20, gravity=1.0, centre=_C),
+         clump=dict(children=5, radius=0.020, tighten=0.88), shape=dict(width=0.016, taper=0.9, flat=0.5))])}
 BBOX = ((-0.55, -0.55, -0.02), (0.55, 0.55, 1.90))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.26, floor_gloss=0.20)
 scene_form = Scene(objs, lights_form, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 COLORS = {'body': (0.96, 0.78, 0.62), 'head': (0.98, 0.80, 0.64), 'hands': (0.96, 0.78, 0.62),
           'jacket': (0.98, 0.52, 0.10), 'sleeveL': (0.98, 0.52, 0.10), 'sleeveR': (0.98, 0.52, 0.10),
-          'pants': (0.98, 0.52, 0.10), 'collar': (0.12, 0.22, 0.55), 'eyes': (0.12, 0.35, 0.85), 'ears': (0.96, 0.78, 0.62), 'sandals': (0.12, 0.18, 0.45), 'hair': (1.0, 0.85, 0.18), 'band': (0.12, 0.22, 0.55), 'plate': (0.72, 0.75, 0.82)}
+          'pants': (0.98, 0.52, 0.10), 'pants_seat': (0.98, 0.52, 0.10), 'collar': (0.12, 0.22, 0.55), 'eyes': (0.12, 0.35, 0.85), 'ears': (0.96, 0.78, 0.62), 'sandals': (0.12, 0.18, 0.45), 'hair': (1.0, 0.85, 0.18), 'band': (0.12, 0.22, 0.55), 'plate': (0.72, 0.75, 0.82)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
 INK = (0.07, 0.04, 0.07)
 _ep = rig_face_points(RIG)

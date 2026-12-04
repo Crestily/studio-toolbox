@@ -362,3 +362,9 @@ Head sized to 6.2 heads (hu 0.277 m), skull 0.84 x 0.92 hu, ears as separate ell
 Read `_n17_all.png`: eyes now read as eyes in sockets, brow, nose, mouth and whiskers all present.
 Still wrong: hair is a wig of flat shards (needs rounder clumps and a nape), whiskers are dashes, cheeks patchy, jacket has a slot under the collar, hands are mitts, figure is a stiff stand (no pose yet).
 Next: pose spec for this rig (joint_bend on the arm and leg chains from the rig landmarks), jacket waist taper, hands from limb fingers, hair clumps.
+
+## 05:58 NEW figure stage 4: hair mass, band and plate on the skull, pants split, pose
+Hair is now a dense clump mass above the band line (4 layers: mass, spikes, fringe, nape) on a thin base shell; the band and the metal plate sit on the skull under the hair, with the fringe kept off the plate by an exclude box. Pants split into legs (shell over the legs) and a seat piece (shell over the torso, hidden under the jacket) so the crotch flap is gone. Jacket is a shell over the torso plus the top of both arms, trimmed at the neck with a hole, hem at mid-thigh. Collar shortened so a neck shows. Pose spec for this rig (joint angles on the arm and leg chains from the rig landmarks, two torso joints, a slim warp). Views: fullfrontform, full34form, fullsideform, headfront, head34, headside.
+Read `_cmp_new3.png` (old on top, new below, plus a head close): the new figure is cleaner and every part is separate, the head reads as Naruto (spiky mass, blue band, plate, big eyes, whiskers).
+Still wrong: the jacket reads as a poncho (flat shoulder line, sleeves start below the shoulder), hair is a mop rather than spikes, hands are mitts, feet small, no visible neck, face flat.
+Next: jacket with a real shoulder and a sleeve that starts at the shoulder, hands from limb fingers, feet with a sole and toe, hair spikes with a pointed tip, neck.
