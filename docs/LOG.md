@@ -1693,3 +1693,14 @@ Three-surface proof (scenes/surfpat1.py, docs/surfpat1_sheet.png, 9.2 s): ONE pa
 - INTENDED BEHAVIOUR, not a quirk: with k_gain>0 the ribs/rows bunch where curvature is high (the ribbed-shell rim) and element depth grows with k. Do not "fix" it; set k_gain=0 for uniform spacing.
 - Control kept in every run: a single cylinder tube measures |grad u| = 1.000 and row gap 0%.
 - Render naming: scenes/renders/surfpat1_p2_3751493d.png (pass number + first 8 chars of sha256 of the file bytes), never overwritten. The old docs/surfpat1_sheet.png was removed.
+
+
+## pass 30 (13:15 PST): rim pass - mild rim taper and rim leaves ride out over bare twig tips
+renders/tree_p30_a60226ec.png 60.3 (sil 56.0, edge 68.9, color 43.7, fine 54.7, layout 83.1), score1 v1.5 #c66e3c22,
+fixed mask, same pass as p29's 60.4 - overall delta is inside the 1.5 noise band, no term moved.
+vary1 rim channels: scale tapers 1.0 -> 0.55 from radius 6.0 to 9.5 off the crown axis, and rim leaves offset up to
+0.3 along their local (radial) z so foliage rides out over the twig tips. Finding: the remaining scraggle is BARE
+TWIG TIPS poking past the last clump, and while the renderer draws thin twigs as dotted chains (bug reported), no
+leaf placement can cover them cleanly - the dots read as noise at the boundary however the leaves sit. Rim work
+pauses until the dotted-twig renderer fix lands; the rim channels stay in (neutral, principled).
+Naming rule adopted: renders now hashed and parked under renders/tree_p<N>_<hash8>.png, never reused.

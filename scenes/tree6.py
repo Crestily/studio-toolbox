@@ -47,6 +47,8 @@ for it in items:
             import vary1 as VX
             light = (-0.5, -0.6, 0.8)
             chs = [VX.scale((0.6, 1.7), rule=VX.facing(light, 1.3) * 0.7 + VX.noise_field(1.1, 2) * 0.3, noise=0.15),   # bigger toward the light
+                   VX.scale((1.0, 0.55), rule=VX.remap(VX.radial((0, 0, 5.5), 6.0, 9.5, axis=(0, 0, 1)), 0, 1), noise=0.0),   # rim taper, mild: graduate, do not expose twig
+                   VX.offset((0, 0, 1), (0.0, 0.3), rule=VX.remap(VX.radial((0, 0, 5.5), 6.5, 9.5, axis=(0, 0, 1)), 0, 1), noise=0.15, space='local'),   # rim leaves ride out over the bare twig tips
                    VX.rotate('z', (-30, 30), noise=0.9),
                    VX.rotate('x', (-10, 70), rule=VX.remap(VX.radial((0, 0, 5.0), 2.0, 9.0, axis=(0, 0, 1)), 0, 1, 1.4), noise=0.25),   # twist grows toward the rim
                    VX.offset((0, 0, 1), (-0.05, 0.12), rule=VX.noise_field(1.5, 9), noise=0.2)]
