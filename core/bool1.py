@@ -880,7 +880,11 @@ def intersect_many(Ms, tol=None):
 
 
 def subtract(A, B, tol=None):
-    """A minus B. B may be a mesh or a list of cutter meshes (disjoint cutters are merged without extra work)."""
+    """A minus B. B may be a mesh or a list of cutter meshes (disjoint cutters are merged without extra work).
+    Refuses (OutputError, nothing returned) a result whose volume is above V(A) or below V(A) - V(B), slack 1e-4 x V(A). LIMIT: this
+    catches an IMPOSSIBLE result, not every loss. If the cutter overhangs A, V(A) - V(B) is a loose lower bound (the true removed
+    volume is only V(A n B)), so a result that lost material but stays above that bound passes. The union identity
+    V(A u B) = V(A) + V(B) - V(A n B) (union(verify=True)) is the tighter check; it costs a second boolean."""
     if isinstance(B, (list, tuple)) and len(B) and isinstance(B[0], (list, tuple)) and len(B[0]) == 2 and not np.isscalar(B[0][0]):
         Bs = [_asmesh(b) for b in B]
         # cutters whose boxes overlap are unioned first, so cutter shells never overlap each other (vectorised grouping)
