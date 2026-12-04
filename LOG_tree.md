@@ -1414,3 +1414,14 @@ CORRECTION TO MY OWN CORRECTION: the render filename hash is a MESH fingerprint,
 p72 and p74 had the same name because their meshes were identical - the taper was landing on a chain that never
 reached the mesh - and p76 got a new name when the taper finally did. So the hash is a valid no-effect detector
 after all, and the p72/p74 pair was the detector working, not failing.
+
+## The trunk has no swellings; the junctions are uniform
+
+Trunk chain, 216 nodes, local radius excess over a running median of seven neighbours: maximum 1.02 at z -1.20,
+and the five largest excesses are all 1.00-1.02 in the bottom metre. So the trunk's radius profile is smooth to
+2 per cent and carries no knots. Sixteen junctions sit on the chain, and the median child-to-parent radius ratio
+at them is 0.58, above the bump stage's 0.25 threshold, so every one of them gets a collar of the same declared
+shape (BUMP_H 0.12, width 1.8 parent radii).
+What reads as irregular swelling in the upper half is therefore not the trunk: it is the collars on the LATERALS,
+seen where a limb crosses the trunk in projection. That is a declared, uniform feature and the sheet can state it;
+the thing to fix, if it needs fixing, is the collar's declared size, not the radius profile.
