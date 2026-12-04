@@ -223,8 +223,8 @@ def bones():
                 tip = foot + np.array([np.cos(a) * ln, np.sin(a) * ln * s, -0.018])
                 mid = foot + np.array([np.cos(a) * ln * 0.5, np.sin(a) * ln * 0.5 * s, -0.005])
                 b.append(S.Bone(nm + sfx, [foot, mid, tip], toe_section, up=(0, 0, 1), parent='tarsus' + sfx))
-                c1 = tip + np.array([np.cos(a) * 0.014, np.sin(a) * 0.014 * s, -0.008])
-                c2 = tip + np.array([np.cos(a) * 0.020, np.sin(a) * 0.020 * s, -0.019])
+                c1 = tip + np.array([np.cos(a) * 0.017, np.sin(a) * 0.017 * s, -0.009])
+                c2 = tip + np.array([np.cos(a) * 0.030, np.sin(a) * 0.030 * s, -0.026])
                 back = foot + np.array([np.cos(a) * ln * 0.86, np.sin(a) * ln * 0.86 * s, -0.014])
                 b.append(S.Bone('claw' + nm + sfx, [back, c1, c2], claw_section, up=(0, 0, 1),
                                 parent=nm + sfx))
@@ -232,8 +232,8 @@ def bones():
             b.append(S.Bone('hallux' + sfx, [foot, foot + np.array([-0.026, 0, -0.004]), tip], toe_section,
                             up=(0, 0, 1), parent='tarsus' + sfx))
             back = foot + np.array([-0.041, 0, -0.009])
-            b.append(S.Bone('clawHallux' + sfx, [back, tip + np.array([-0.016, 0, -0.014]),
-                                                 tip + np.array([-0.020, 0, -0.032])], claw_section,
+            b.append(S.Bone('clawHallux' + sfx, [back, tip + np.array([-0.024, 0, -0.020]),
+                                                 tip + np.array([-0.030, 0, -0.046])], claw_section,
                             up=(0, 0, 1), parent='hallux' + sfx))
     return b
 
