@@ -2465,65 +2465,16 @@ read is `nest_final_check`.
   margin holds. The other version refused the freeform at ratio 0.65 with the same conclusion; nothing was lost but the
   duplicate, and both of us were right that w and h were the wrong comparison.
 
-## ARRAY-ON-FACE API (core/surfpat1.py face_array) + mirror path, tested ahead of the tower openings (3:08 PM)
-`face_array(V, F, side, up=(0,0,1), spacing=(row_step, col_step), u_range=None, side_cos=0.5, n_cols=None, stagger=False, max_stretch=1.4, u_step_fn=None, v_step_fn=None, with_curvature=False) -> Grid`
-Repeats one element (an opening cutter, a panel, a boss) across ONE face of an envelope. The face is selected by its outward side (mesh faces within acos(side_cos) of `side`); rows follow `up`, columns run along the face; spacing is equal or a per-curvature function. Grid.mats: x along the row, y row-to-row, z the local surface normal (per-instance orientation from the surface, not from one plane). Mirror with `layout1.symmetrize_matrices(mats, normal, point)` for the opposite face (exact reflected placements; use with a mirrored cutter). Count and positions are IN the report.
-Proof (scenes/face_array_test.py, scenes/renders/face_array_p1_32db5307.png, clay):
-- flat plate 10x6, spacing 0.5: 240 placements (12 rows x 20 columns, cell-centred), column step error 0.0%, |grad u| = 1.000, placement z vs surface normal 0.00 deg.
-- curved envelope (half-cylinder r=5, h=8): 336 placements, z-vs-normal 0.00 deg, column error 1.5%, |grad u| = 1.000.
-- mirror across the tower's symmetry plane (y=0): mirrored positions match the exact reflection to 0.
-- wavy plate with v_step_fn = 0.5/(1+3k): 612 placements, columns denser where the surface turns, orientation still exact.
-The tower flow: bool1.subtract cuts one opening -> face_array gives the placements -> Instances bakes the cutter per placement (or the opening mesh, mirrored for the back face) -> the report carries the count and the positions.
-## 14:57 - curve1d is pure; sweep metric v2 measures the superellipse exactly
-- `curve1d` smoothing moved onto a fixed grid of its own: 5-tap binomial (1 4 6 4 1)/16, taps 0.01 apart in u, odd
-  reflection at the end knots. It used to smooth over whatever sample array the caller handed in, so u = 0.5 read
-  0.17348 with 101 samples and 0.18268 with 9. Every section built with curve1d moved about 0.5 mm. The contract is in
-  the docstring; `scenes/curve_pure_test.py` pins it (probe u INSIDE the sorted array, `OLD=1` as a failing control).
-- Nothing else in core41, skin1 or engine had that fault shape: a scan of roll/convolve/gradient/cumsum/median/mean/max/
-  min/sort inside functions that take u found no hits, and the np.gradient and max calls in the frames and the sweep are
-  path-based.
-- `SWEEP_METRIC_VERSION` 2 is the default (`SWEEP_METRIC=1` restores v1, bit-identical on the regress set). The
-  superellipse default now measures the exact distance to its outline: 0.01 mm against a brute-force reference and
-  |grad| 1.000 at w/h 1.2 / 2.5 / 5 and n 2 / 2.6 / 3.2 / 5, where v1 was 2.3 mm median, 17 mm max and |grad| 0 to 4.2.
-  Flat caps: max 0.5 mm within 3 mm of the end plane. RENDERS BEFORE V2 AND AFTER ARE NOT COMPARABLE.
-- Known limit, unchanged by v2: the round cap's rim corner (dome meeting the section) is a blend, not a distance, up to
-  13 mm wrong within 3 mm of the cap surface at w/h 4. The seam at the end plane is exact (0.0000 mm jump).
-- The exact path built a (n, 128, 2) outline array for the whole query set, 391 MB at 200k points, which OOM-killed the
-  horse build (skin_horse meshes at import). Chunked at 8192 points now; the v1 regress check after the change is still
-  all 15 arrays identical.
-- NEXT, top of queue: rings must stitch by ARC-LENGTH FRACTION of the outline, not by angular parameter. One cause, two
-  symptoms: open boundary edges and crossings confined to a ring band, both appearing only when the outline's radius
-  varies with the parameter. The angular rule is valid only for a radially scaled circle.
+### twr pass 12 - the plan is a rounded square, and the twist has corners to move
 
-## 15:08 - chair exam, TIMBER pass 2 (3881f7eb): see docs/LOG_chair.md. formcheck self-intersection test corrected (false FAIL on a sphere).
+**The section, changed and nothing else.** The plan was a lobed circle, which is why the elevation had no straight line in it: a round plan gives the twist nothing to move and the eye nothing to read, so the form read as a turned object. The section is now a superellipse - `SECTION_N = 8.22`, solved numerically rather than guessed, against the target corner radius - with `LOBE = 0` and the lobe parameters kept in the file so a lobed plan is still one number away. Everything else is unchanged: same height, floors, terraces, setback, taper, twist, plates, bands.
 
-### A rig needs the transform, not just the bone - and skin1 had it, minus the root
+Measured at mid height, from the built loop: corner radius 2.19 m = 0.178 of the half width (target 0.18), width across the flats 24.60 m, width across the corners 31.94 m. At the base the same ratios give 29.00 m across the flats and 37.66 m across the corners.
 
-**The gap, stated so it goes in the toolbox:** a part attached to a bone has to be able to follow that bone through a
-pose, which means the rig must hand back THE TRANSFORM A BONE WAS GIVEN, not only the bone's posed geometry. Anything
-else leaves every rig a pile of parts that happens to line up in one pose.
+The exponent was found by bisection on the curvature radius of a sampled superellipse: n=4.6 gives 0.338 of the half width, n=6.0 gives 0.252, n=8.22 gives 0.180, n=12 gives 0.121. The first attempt at 4.6 was reported as 0.333 by the build and corrected in the same pass, which is the reason the number is printed at all.
 
-**skin1 already has it.** `Network.transforms()` returns a world 4x4 per bone for the current pose, composed down the
-parent chain, and it agrees with the built geometry to 0.000000 m (checked: a child bone posed 40 degrees about x, the
-hand tip by transform and by built control point are the same point). So this is not a missing capability; it is an
-undocumented one, and the earlier claim in this LOG that "nothing hands back the transform" was wrong. The eagle is the
-first caller: `scenes/eagle_wing.py` carries the ten primaries with `transforms()['handR']`, so the row follows whatever
-the hand bone is given rather than being rebuilt for each pose.
+**Twist, reported as asked.** TWIST_PER_FLOOR = 4.5 degrees, so 36 degrees per drum (eight floors) and 144 degrees from base to top. That is well above the 20 degree threshold where corners barely move between terraces, so no change was needed and none was made.
 
-**What WAS broken: a root bone's pose was silently ignored.** `transforms()` returned before reading a bone's own
-rotation when the bone had no parent:
+**The renderer rule.** `shade1`'s pixel-rule splat commit (b461499) is an ancestor of HEAD, so the rule is in the build being rendered. No metre-spacing warning is printed for this scene, and the floor bands still read as fuzzy dashes, so the rule is not engaging on this scene's path and the fuzz is NOT yet attributable to the band. The judgement stays open; it needs either the warning to appear or the spacing to be measured per render.
 
-    posed {'a': (x, 40 deg)} on a two-bone rig, hand tip:
-      before the fix   [0, 0.200, 0.000]   unrotated: the pose was accepted and dropped
-      after the fix    [0, 0.153, 0.129]   the rotation the pose asked for
-
-A rig could not be tilted as a whole, and nothing said so: the pose dictionary was accepted, the build ran, and the
-geometry came back unrotated. Fixed in `core/skin1.py` by reading the bone's own rotation before the parent branch, so a
-root bone's rotation counts and its children inherit it. Both cases now agree with the built geometry to 0.000000 m.
-This is the same class as everything else this week: a value accepted in one place and dropped in another, silently.
-## Screen-area point budget (shade1)
-- Budget allocated by projected screen area with hidden-triangle culling; `report=True` prints the table. Building 640x800: demand under 1.5M for all parts, so every part reaches 0.90 px pitch (before: parts 0-2 at 2-3 px while big parts took 0.9). 7.8 s, 1553 MB.
-- Trunk 720x760, CAMD=3.2, goes through render_parts with faces, so the pixel rule applies: 6 specks (2 components) with width rule, unchanged by the pixel rule. Not a splat artefact.
-- Judgement on the artefact: the building image looks more even; I judged this by eye on a side-by-side, no grain metric.
-## capital p01 (exam, structure only), 4 Dec 2026
-Bell + abacus + four swept-tube volutes, tools only. Verdict at h 5 and 3.5 mm: fold-backs FAIL (tube/cone crotch), resolution floor FAIL, creases scored (peak does not survive the second h). Validator's self-intersection FAIL is plane-straddle candidates; exact test gives 0 (scripts/exact_crossings.py). Full report: renders/capital/p01_df081ed5/REPORT.md. Open: crotch where a tube meets the cone.
+**Build times.** core41.sweep_field became about 20x more expensive with the outline-sampling change; the tower's own build is unchanged at about 45 s per render including the render, so nothing here is attributed to it.

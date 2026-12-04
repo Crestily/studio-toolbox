@@ -32,8 +32,12 @@ PANEL_W = 3.0                     # metres, one glass panel's width on the curve
 TWIST_PER_FLOOR = 4.5
 TWIST_TOTAL_DEG = TWIST_PER_FLOOR * FLOORS
 
-LOBES = 3                         # lobes in the plan
-LOBE = 0.115                      # lobe amplitude as a fraction of the local mean radius
+LOBES = 3                         # lobes in the plan (kept as a parameter; 0 for the rounded square below)
+LOBE = 0.0                        # lobe amplitude as a fraction of the local mean radius: 0, because the plan is a
+                                  # rounded square now and a lobe on top of it would put six corners on four walls
+SECTION_N = 8.22                  # superellipse exponent of the plan section: 2 is a circle, higher is squarer. Chosen
+                                  # so the corner radius comes out at CORNER_FRAC of the half width, printed at build time
+CORNER_FRAC = 0.18                # the corner radius the plan should have, as a fraction of the half width
 R_MAX_FRAC = 0.165                # widest mean radius as a fraction of the height
 R_MAX = R_MAX_FRAC * H            # metres
 
@@ -107,9 +111,18 @@ def rail_point(u):
 
 
 def section(u, theta):
-    """The section at height fraction u, in metres: a lobed closed curve rotated by the tower's twist."""
+    """The section at height fraction u, in metres: a rounded square, rotated by the tower's twist.
+
+    A round plan has no corner for the twist to move, so a twisting round tower reads as a turned object: every edge
+    in the elevation is a curve. A rounded square gives four straight walls and four corners, the corners spiral as the
+    twist accumulates, and the terraces become plates with a step instead of rings. Written as a superellipse radius
+    so the whole pipeline - sweep, field, plates, bands - keeps one section function.
+    """
     tw = math.radians(TWIST_TOTAL_DEG) * u
-    return radius(u) * (1.0 + LOBE * np.cos(LOBES * (theta - tw)))
+    a = theta - tw
+    c, s = abs(math.cos(a)), abs(math.sin(a))
+    r = radius(u) / ((c ** SECTION_N + s ** SECTION_N) ** (1.0 / SECTION_N))
+    return r * (1.0 + LOBE * np.cos(LOBES * a))
 
 
 def surface_point(u, theta):
@@ -304,6 +317,15 @@ def _report():
         r = radius(u)
         print('[spec] terrace z=%6.2f m  u=%.3f  mean r=%5.2f m  perimeter=%6.2f m  panels/floor=%3d  twist=%.1f deg'
               % (z, u, r, 2 * math.pi * r, int(round(2 * math.pi * r / PANEL_W)), TWIST_TOTAL_DEG * u))
+    _lp = _loop(0.5)
+    _n = rail1.loop_normals(_lp)
+    _k = int(np.argmax(np.abs(_lp[:, 0]) + np.abs(_lp[:, 1])))     # the corner of the plan, where both coordinates peak
+    _rmin, _ = rail1.loop_curvature(_lp)
+    print('[plan] corner radius %.2f m = %.3f of the half width %.2f m (target %.2f); mean r=%.2f m'
+          % (_rmin, _rmin / (2 * radius(0.5) * 0.5), radius(0.5), CORNER_FRAC, radius(0.5)))
+    _c2 = _lp[:, :2].mean(0)
+    print('[plan] width across the flats %.2f m, across the corners %.2f m (from the loop centroid)'
+          % (2 * radius(0.5), 2 * float(np.linalg.norm(_lp[_k, :2] - _c2))))
     print('[frame] twist deg by terrace height:', [(round(z, 1), rail1.frame_twist(_T, _N, _B, at=(z / H,))[0][1])
                                                    for z in TERRACE_Z])
     print('[mesh] verts=%d faces=%d' % (V.shape[0], F.shape[0]))
