@@ -89,6 +89,15 @@ def branch_segments(origin=(0.0, 0.0, 0.0), direction=(0.0, 0.0, 1.0), length=1.
     return segs
 
 
+def _caps_dist(P, A_, B_, ra, rb):
+    """Distance to many tapered capsules at once. P is (n,1,3); A_, B_, ra, rb are (n,k,...)."""
+    AB = B_ - A_
+    L2 = np.maximum((AB * AB).sum(-1), 1e-12)
+    t = np.clip(((P - A_) * AB).sum(-1) / L2, 0.0, 1.0)
+    proj = A_ + AB * t[..., None]
+    return np.sqrt(((P - proj) ** 2).sum(-1)) - (ra + (rb - ra) * t)
+
+
 def segments_field(P, segs, blend=0.0, r_scale=1.0, cell=None):
     """The tubes along a skeleton as one field. `blend` smooths the joints, `r_scale` thickens or thins
     every member at once.
@@ -119,6 +128,29 @@ def segments_field(P, segs, blend=0.0, r_scale=1.0, cell=None):
         return d
     lo = np.minimum(A, B) - R[:, None]
     hi = np.maximum(A, B) + R[:, None]
+    try:
+        from scipy.spatial import cKDTree
+    except Exception:
+        cKDTree = None
+    if cKDTree is not None:
+        # nearest members first, then the exact distance to those few: every point gets a real member
+        # distance, so nothing is approximated. Three samples per member (both ends and the middle) keep a
+        # long member from being missed by its own midpoint.
+        ra0 = np.array([float(s_[2]) for s_ in segs]) * float(r_scale)
+        rb0 = np.array([float(s_[3]) for s_ in segs]) * float(r_scale)
+        samp = np.concatenate([A, B, (A + B) * 0.5], 0)
+        sid = np.tile(np.arange(len(segs)), 3)
+        tree = cKDTree(samp)
+        k = int(min(len(samp), 24))
+        out = np.empty(len(P))
+        CH = 60000
+        for s0 in range(0, len(P), CH):
+            ch = P[s0:s0 + CH]
+            _d, idx = tree.query(ch, k=k, workers=-1)
+            ii = sid[idx]
+            dd = _caps_dist(ch[:, None, :], A[ii], B[ii], ra0[ii], rb0[ii])
+            out[s0:s0 + CH] = dd.min(1)
+        return out
     span = float(np.max(hi - lo))
     h = float(cell) if cell else max(span / 48.0, 1e-4)
 

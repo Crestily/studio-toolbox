@@ -1035,3 +1035,14 @@ the cells its own box covers. Empty cells get one midpoint lookup each, not one 
 a point on a member reads its own radius, a point far away reads a positive distance, and 300k points
 against a 907-member skeleton now take 8.3 s instead of minutes. Still not fast enough for a 12M-point
 extraction grid; the per-member Python loop is the next thing to vectorise.
+
+## 2026-12-04 10:22  kd-tree member lookup; 907-member tree with 16720 leaves
+`segments_field` now finds the nearest members with a kd-tree over three samples per member (both ends and
+the middle) and then takes the exact tapered-capsule distance to those few, vectorised. Every point gets a
+real member distance, so nothing is approximated. Measured: 300k points against a 907-member skeleton in
+2.6 s (was 8.3 s with the cell walk, minutes before that), and identical to the plain union on a small
+skeleton (max difference 0.0).
+Tree rebuilt with 7 stem levels, 3 laterals each, depth 3: 907 members, 16720 instanced leaves, whole
+render 16 s. Crown is now a full mass of individual leaves on visible branches.
+Still wrong: bark relief invisible at a 30 mm cell, lower branches bare, crown a round blob rather than a
+wide flat one.
