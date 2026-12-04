@@ -18,6 +18,11 @@ H = float(os.environ.get('HH', '0.008'))
 FILLET = float(os.environ.get('HFILLET', '0.75'))
 MUSCLE = float(os.environ.get('HMUSCLE', '0.0'))
 VIEW = os.environ.get('HVIEW', 'side')
+# The head and ear junctions are the two places the derived blend radius is not enough: the head because it is a
+# thin child on a thick parent at a near-straight angle, the ears because they leave the head at the corner where
+# the head-neck blend is also active. Caller-set radii, measured: head-region edges over 25 deg 90 -> 70 (ear roots
+# moved into the head) -> 65 (these radii) at h 0.012.
+JOINT_K = {'head': 0.090, 'earR': 0.030, 'earL': 0.030}
 
 
 def _g(u, c, w):
@@ -102,7 +107,7 @@ def bones():
                     head_section, parent='neck'))
     b.append(S.Bone('jaw', [(0.960, 0, 1.548), (1.060, 0, 1.470), (1.165, 0, 1.408)], jaw_section, parent='head'))
     for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
-        b.append(S.Bone('ear' + sfx, [(0.888, s * 0.050, 1.700), (0.862, s * 0.062, 1.772), (0.848, s * 0.070, 1.835)],
+        b.append(S.Bone('ear' + sfx, [(0.930, s * 0.046, 1.668), (0.900, s * 0.058, 1.745), (0.885, s * 0.066, 1.808)],
                         ear_section, up=(0, 1, 0), parent='head'))
     b.append(S.Bone('tail', [(-0.665, 0, 1.310), (-0.762, 0, 1.185), (-0.820, 0, 1.000)], tail_section, parent='trunk'))
 
@@ -184,7 +189,7 @@ def plant(net, base=None):
 
 def build(h=None, fillet=None):
     net = S.Network(bones(), h=h or H, fillet=FILLET if fillet is None else fillet,
-                    muscle=MUSCLE, cap='round')
+                    muscle=MUSCLE, cap='round', joint_k=JOINT_K)
     pose, soles = plant(net)
     net.pose(pose)
     V, F = net.mesh()
