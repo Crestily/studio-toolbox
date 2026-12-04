@@ -38,6 +38,72 @@
    "k": 0.02,
    "out": 0.0,
    "note": "nose: one mass from the brow down to the tip, 11 mm thick at the bridge and 19 mm at the tip"
+  },
+  {
+   "kind": "capsule",
+   "at": [
+    -0.086,
+    -0.028,
+    0.0508
+   ],
+   "to": [
+    0.0,
+    0.056,
+    0.0
+   ],
+   "size": [
+    0.0105,
+    0.0105,
+    0.0105
+   ],
+   "r1": 0.0105,
+   "k": 0.012,
+   "out": 0.0,
+   "note": "mouth barrel: one roll of material across the mouth line, the base the lips sit on"
+  },
+  {
+   "kind": "capsule",
+   "at": [
+    -0.088,
+    -0.024,
+    0.0562
+   ],
+   "to": [
+    0.0,
+    0.048,
+    0.0
+   ],
+   "size": [
+    0.0062,
+    0.0062,
+    0.0062
+   ],
+   "r1": 0.0062,
+   "k": 0.008,
+   "out": 0.0,
+   "note": "upper lip: a smaller roll above the mouth line, sitting on the barrel"
+  },
+  {
+   "kind": "capsule",
+   "at": [
+    -0.088,
+    -0.024,
+    0.0452
+   ],
+   "to": [
+    0.0,
+    0.048,
+    0.0
+   ],
+   "size": [
+    0.0072,
+    0.0072,
+    0.0072
+   ],
+   "r1": 0.0072,
+   "k": 0.008,
+   "out": 0.0,
+   "note": "lower lip: a fuller roll below the mouth line"
   }
  ],
  "brush": [

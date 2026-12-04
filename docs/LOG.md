@@ -827,3 +827,11 @@ meets the jaw corner.
   three-quarter view now, with its own shadow edge down one side.
 - So the kit has two ways to add form and they do different jobs: a lump is a volume joined to the mass
   (a nose, a lip, a cheekbone), an offset moves the surface of the mass (a plane, a hollow, a crease).
+
+## Mouth as lumps: a little mass, the ink line still breaks into dashes
+- Three lumps across the mouth line: a barrel roll 10.5 mm radius, an upper lip roll 6.2 mm, a lower
+  lip roll 7.2 mm, each blended in with a 8-12 mm seam, sitting on the mass.
+- The three-quarter view now shows a lip shape under the nose with its own shadow. Small gain, and the
+  mouth line still reads as broken dashes rather than one crease.
+- The mouth close-up view is unusable for judging: at that crop the band edge cuts across the mouth and
+  the surface blotches, so the judgement is from the three-quarter view.
