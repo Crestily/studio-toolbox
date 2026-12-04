@@ -398,3 +398,68 @@ def teeth_tri(T, r0, depth, sharp=1.0):
         tri = 1 - np.abs(2 * ph - 1)
         return r0 + depth * (np.clip(tri * (1 + sharp), 0, 1) - 0.5)
     return fn
+
+
+# ---------------- smooth union of swept volumes (general: any set of tubes, beams, ribs, branches)
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True):
+    """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
+    Same arguments as sweep(). Ends are flat. Carries .bmin/.bmax so fuse() can size its grid.
+    Distance is exact on the surface and a first-order estimate away from it."""
+    from scipy.spatial import cKDTree
+    C = np.asarray(ctrl, float)
+    P = spline(C, ds) if (smooth_path and len(C) > 2) else _resample(C, ds)[0]
+    u = np.linspace(0, 1, len(P))
+    w, h, n, dx, dy = _sect(section, u)
+    w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
+    T, B, N = _frames(P, up)
+    tree = cKDTree(P)
+    last = len(P) - 1
+
+    def f(Q):
+        Q = np.asarray(Q, float)
+        _, i = tree.query(Q)
+        r = Q - P[i]
+        a = (r * T[i]).sum(1)
+        b = np.abs((r * B[i]).sum(1) - dx[i]); c = np.abs((r * N[i]).sum(1) - dy[i])
+        wi, hi, ni = w[i], h[i], n[i]
+        xb = b / wi; xc = c / hi
+        qn = xb ** ni + xc ** ni
+        q = np.maximum(qn, 1e-9) ** (1.0 / ni)
+        gb = xb ** (ni - 1) / wi; gc = xc ** (ni - 1) / hi
+        g = np.sqrt(gb ** 2 + gc ** 2) / np.maximum(q ** (ni - 1), 1e-9)
+        ds_ = (q - 1.0) / np.maximum(g, 1e-9)
+        ds_ = np.maximum(ds_, -np.minimum(wi, hi))
+        e = np.where(i == 0, -a, np.where(i == last, a, -1e9))
+        out = (ds_ > 0) & (e > 0)
+        return np.where(out, np.hypot(ds_, e), np.maximum(ds_, e))
+    m = float(np.max(np.maximum(w, h) * 1.0 + np.hypot(np.abs(dx), np.abs(dy))))
+    f.bmin = P.min(0) - m; f.bmax = P.max(0) + m
+    return f
+
+
+def _smin(a, b, k):
+    if k <= 0:
+        return np.minimum(a, b)
+    t = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
+    return b + (a - b) * t - k * t * (1 - t)
+
+
+def fuse(fields, k=0.01, h=0.002, coarse=4):
+    """Blend solids into one with a fillet of radius ~k where they meet (polynomial smooth min), then
+    mesh it. fields: sweep_field()s or any f(P) with .bmin/.bmax. k: one radius, or one per field
+    (the radius used when that field joins the others). Returns (verts, faces)."""
+    import sys, os
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from core12 import mesh_extract
+    ks = list(k) if isinstance(k, (list, tuple)) else [k] * len(fields)
+    kmax = max(ks)
+
+    def d(Q):
+        out = fields[0](Q)
+        for f, kk in zip(fields[1:], ks[1:]):
+            out = _smin(out, f(Q), kk)
+        return out
+    bmin = np.min([f.bmin for f in fields], 0) - kmax
+    bmax = np.max([f.bmax for f in fields], 0) + kmax
+    r = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)
+    return np.asarray(r[0], float), np.asarray(r[1], int)

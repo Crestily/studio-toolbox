@@ -17,9 +17,9 @@ def lerp(u, a, b): return a + (b - a) * u
 # ---------------- geometry numbers
 RT = 0.338                                   # tyre outer radius
 BB = V(0.0, 0.0, RT - 0.070)                 # bottom bracket centre
-REAR = V(-0.415, 0.0, RT); FRONT = V(0.595, 0.0, RT)
+REAR = V(-0.447, 0.0, RT); FRONT = V(0.650, 0.0, RT)
 HA = np.radians(72.8); HDIR = V(-np.cos(HA), 0, np.sin(HA))            # head axis, pointing up and back
-HT_TOP = V(0.400, 0.0, BB[2] + 0.535); HT_LEN = 0.155; HT_BOT = HT_TOP - HT_LEN * HDIR
+HT_TOP = V(0.465, 0.0, BB[2] + 0.510); HT_LEN = 0.155; HT_BOT = HT_TOP - HT_LEN * HDIR
 SA = np.radians(73.5); SDIR = V(-np.cos(SA), 0, np.sin(SA))
 ST_TOP = BB + 0.495 * SDIR
 SIDE = V(0, 1, 0)
@@ -28,20 +28,20 @@ SIDE = V(0, 1, 0)
 def tube(ctrl, w, h, n=2.6, sw=0.30, **k):
     return sweep(ctrl, lambda u: ((w(u) if callable(w) else w) * swell(u, 0.10, sw), (h(u) if callable(h) else h) * swell(u, 0.10, sw * 0.8), n), ds=STEP * 1.4, **k)
 
-P_top = [V(0.393, 0, 0.783), V(0.15, 0, 0.768), V(-0.130, 0, 0.712)]
-top = tube(P_top, curve1d([(0, 0.0125), (1, 0.0105)]), curve1d([(0, 0.0190), (0.5, 0.0125), (1, 0.0165)]), 3.0)
-P_down = [HT_BOT + 0.040 * HDIR, V(0.215, 0, 0.490), BB + V(0.006, 0, 0.012)]
-down = tube(P_down, curve1d([(0, 0.0150), (1, 0.0165)]), curve1d([(0, 0.0230), (0.5, 0.0310), (1, 0.0260)]), 3.2)
-seat = tube([BB, BB + 0.30 * SDIR, ST_TOP], 0.0135, curve1d([(0, 0.0200), (1, 0.0165)]), 2.8)
-post_top = ST_TOP + 0.130 * SDIR
-post = tube([ST_TOP - 0.02 * SDIR, post_top], 0.0120, 0.0185, 2.6)
+P_top = [HT_TOP + V(0.004, 0, -0.050), V(0.17, 0, 0.716), V(-0.128, 0, 0.692)]
+top = tube(P_top, curve1d([(0, 0.0135), (1, 0.0110)]), curve1d([(0, 0.0290), (0.5, 0.0170), (1, 0.0210)]), 3.0)
+P_down = [HT_BOT + 0.040 * HDIR, 0.5 * (HT_BOT + 0.040 * HDIR + BB) + V(0.0, 0, 0.004), BB + V(0.006, 0, 0.012)]
+down = tube(P_down, curve1d([(0, 0.0170), (1, 0.0180)]), curve1d([(0, 0.0330), (0.5, 0.0420), (1, 0.0330)]), 3.2)
+seat = tube([BB, BB + 0.30 * SDIR, ST_TOP], 0.0140, curve1d([(0, 0.0290), (1, 0.0200)]), 2.8)
+post_top = ST_TOP + 0.205 * SDIR
+post = tube([ST_TOP - 0.02 * SDIR, post_top], 0.0125, 0.0215, 2.6)
 head_prof = [(0, 0), (0.0310, 0), (0.0295, 0.015), (0.0250, 0.050), (0.0245, 0.110), (0.0275, 0.150), (0.0270, HT_LEN), (0, HT_LEN)]
 head = lathe(head_prof, axis=HDIR, center=HT_BOT, ds=STEP * 1.2)
 chainstays, seatstays = [], []
 for s in (1, -1):
-    chainstays.append(tube([V(-0.012, s * 0.030, 0.268), V(-0.20, s * 0.052, 0.282), REAR + V(0, s * 0.0675, 0)],
+    chainstays.append(tube([V(-0.012, s * 0.030, 0.268), V(-0.22, s * 0.052, 0.282), REAR + V(0, s * 0.0675, 0)],
                            curve1d([(0, 0.0110), (1, 0.0085)]), curve1d([(0, 0.0150), (1, 0.0105)]), 2.4))
-    seatstays.append(tube([ST_TOP + V(0.004, s * 0.013, -0.045), V(-0.285, s * 0.040, 0.600), REAR + V(0, s * 0.0675, 0.012)],
+    seatstays.append(tube([ST_TOP + V(0.004, s * 0.013, -0.045), V(-0.292, s * 0.040, 0.545), REAR + V(0, s * 0.0675, 0.012)],
                           curve1d([(0, 0.0065), (1, 0.0055)]), curve1d([(0, 0.0120), (1, 0.0090)]), 2.4))
 bbshell = lathe([(0, -0.0345), (0.0215, -0.0345), (0.0215, 0.0345), (0, 0.0345)], axis=SIDE, center=BB, ds=STEP * 1.2)
 seat_cluster = lathe([(0, -0.030), (0.016, -0.026), (0.019, -0.01), (0.019, 0.02), (0.0125, 0.04), (0, 0.04)], axis=SDIR, center=ST_TOP - 0.03 * SDIR, ds=STEP * 1.2)
@@ -51,14 +51,32 @@ bulbs = [blob(HT_TOP - 0.035 * HDIR + V(0.004, 0, -0.012), (0.050, 0.030), HDIR,
          blob(BB + V(0.0, 0.0, 0.0), (0.040, 0.030), SIDE, ds=0.0016),
          blob(BB + 0.06 * SDIR, (0.050, 0.020), SDIR, ds=0.0016),
          *[blob(REAR + V(0.002, s * 0.0675, 0.004), (0.016, 0.011), SIDE, ds=0.0012) for s in (1, -1)]]
-FRAME = merge(top, down, seat, post, head, bbshell, seat_cluster, *bulbs, *chainstays, *seatstays)
+def tube_f(ctrl, w, h, n=2.6, sw=0.30, **k):
+    return sweep_field(ctrl, lambda u: ((w(u) if callable(w) else w) * swell(u, 0.10, sw * 0.5), (h(u) if callable(h) else h) * swell(u, 0.10, sw * 0.4), n), ds=0.003, **k)
+_hp = np.array(head_prof)
+_hr = lambda u: np.interp(u * HT_LEN, _hp[1:-1, 1], _hp[1:-1, 0])
+FK = 0.014
+fields = [
+    tube_f(P_top, curve1d([(0, 0.0135), (1, 0.0110)]), curve1d([(0, 0.0290), (0.5, 0.0170), (1, 0.0210)]), 3.0),
+    tube_f(P_down, curve1d([(0, 0.0170), (1, 0.0180)]), curve1d([(0, 0.0330), (0.5, 0.0420), (1, 0.0330)]), 3.2),
+    tube_f([BB, BB + 0.30 * SDIR, ST_TOP], 0.0140, curve1d([(0, 0.0290), (1, 0.0200)]), 2.8),
+    tube_f([ST_TOP - 0.02 * SDIR, post_top], 0.0125, 0.0215, 2.6),
+    sweep_field([HT_BOT, HT_TOP], lambda u: (_hr(u), _hr(u), 2.0, 0, 0), ds=0.004),
+    sweep_field([BB - 0.0345 * SIDE, BB + 0.0345 * SIDE], (0.0215, 0.0215, 2.0), ds=0.004),
+    sweep_field([ST_TOP - 0.03 * SDIR, ST_TOP + 0.04 * SDIR], lambda u: (0.019, 0.019, 2.0), ds=0.004)]
+for s_ in (1, -1):
+    fields.append(tube_f([V(-0.012, s_ * 0.030, 0.268), V(-0.22, s_ * 0.052, 0.282), REAR + V(0, s_ * 0.0675, 0)], curve1d([(0, 0.0110), (1, 0.0085)]), curve1d([(0, 0.0150), (1, 0.0105)]), 2.4))
+    fields.append(tube_f([ST_TOP + V(0.004, s_ * 0.013, -0.045), V(-0.292, s_ * 0.040, 0.545), REAR + V(0, s_ * 0.0675, 0.012)], curve1d([(0, 0.0065), (1, 0.0055)]), curve1d([(0, 0.0120), (1, 0.0090)]), 2.4))
+    fields.append(sweep_field([REAR + V(0.002, s_ * 0.0585, 0.004), REAR + V(0.002, s_ * 0.0765, 0.004)], (0.016, 0.016, 2.0), ds=0.003))
+FRAME = fuse(fields, FK, h=float(os.environ.get('FH', 0.0020)))
 
 # ---------------- fork
 CROWN = HT_BOT - 0.014 * HDIR
 fork_blades = []
 for s in (1, -1):
-    ctrl = [CROWN + V(0, s * 0.047, 0.0), CROWN + V(0.0465, s * 0.048, -0.150), CROWN + V(0.118, s * 0.049, -0.295), FRONT + V(0, s * 0.050, 0.0)]
-    fork_blades.append(tube(ctrl, curve1d([(0, 0.0120), (1, 0.0075)]), curve1d([(0, 0.0250), (0.5, 0.0200), (1, 0.0120)]), 3.0))
+    A_ = CROWN + V(0, s * 0.047, 0.0); B_ = FRONT + V(0, s * 0.050, 0.0); M_ = 0.5 * (A_ + B_) + V(0.006, 0, 0.0)
+    ctrl = [A_, M_, B_]
+    fork_blades.append(tube(ctrl, curve1d([(0, 0.0095), (1, 0.0065)]), curve1d([(0, 0.0185), (0.5, 0.0140), (1, 0.0095)]), 3.0, sw=0.10))
 fork_crown = sweep([CROWN + V(0, -0.052, 0), CROWN + V(0, 0, 0.003), CROWN + V(0, 0.052, 0)], (0.0160, 0.0170, 2.6), ds=STEP * 1.4, up=V(0, 0, 1))
 steer = lathe([(0, -0.045), (0.0125, -0.045), (0.0125, 0.0), (0, 0.0)], axis=HDIR, center=HT_TOP + 0.01 * HDIR, ds=STEP * 1.2)
 FORK = merge(fork_crown, *fork_blades)
@@ -91,7 +109,7 @@ HOODS = merge(*hoods); LEVERS = merge(*levers)
 
 # ---------------- saddle and rails
 SP = post_top
-sx0 = SP[0] - 0.150; sx1 = SP[0] + 0.118
+sx0 = SP[0] - 0.175; sx1 = SP[0] + 0.093
 sad_path = [V(sx0, 0, SP[2] + 0.034), V(lerp(0.25, sx0, sx1), 0, SP[2] + 0.020), V(lerp(0.55, sx0, sx1), 0, SP[2] + 0.012), V(lerp(0.85, sx0, sx1), 0, SP[2] + 0.016), V(sx1, 0, SP[2] + 0.026)]
 def sad_w(u):
     base = 0.0145 + 0.0545 * np.clip(1 - u, 0, 1) ** 1.5
