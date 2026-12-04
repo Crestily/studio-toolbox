@@ -12,32 +12,34 @@ from core23 import noise_disp
 from core26 import ridge_disp, flare, leaf_blade, midrib, envelope
 from core24 import branch_segments, segments_field, points_on_segments, stem_with_laterals
 from core27 import grow, taper_tips
+from core30 import grow_tree, assert_connected, assert_covered
 
 lights = Lights3([(-0.60, 0.45, 0.75, 0.45, 5.2, 1, 0.55), (np.radians(-60), 0.30, 0.35, 0.30, 1.6, 1)])
 
 # ---- crown boundary, trunk of cords, three big limbs, grown sub-trees (core27/28/29)
 from core29 import walk, bundle, member_field, Members, crack_colour
 from core28 import fill, fill_clumps, rig, frame, plane, speckle, shade_rule, translucent_rule, depth_rule
-ENV = dict(centre=(0.0, 0.0, 6.9), radii=(6.2, 5.4, 3.3), power=2.4, wobble=0.08, seed=1.0)
-_p, _r = walk((0, 0, 0), (0, 0, 1), [dict(length=2.7, bend=6, radius=0.56, wobble=0.012)], pieces=11, radius0=0.80)
-CORDS = bundle(_p, _r, count=10, spread=((0, 0.56), (0.15, 0.34), (0.6, 0.22), (1, 0.16)), twist=0.30, share=0.50, vary=0.25, seed=2.0)
-SEGS = []
+ENV = dict(centre=(0.0, 0.0, 7.0), radii=(8.6, 7.8, 4.0), power=2.4, wobble=0.08, seed=1.0)
+_p, _r = walk((0, 0, 0), (0, 0, 1), [dict(length=2.7, bend=6, radius=0.66, wobble=0.012)], pieces=11, radius0=0.95)
+CORDS = bundle(_p, _r, count=10, spread=((0, 0.64), (0.15, 0.40), (0.6, 0.27), (1, 0.20)), twist=0.30, share=0.50, vary=0.25, seed=2.0)
+SEGS = []; LIMB_PATHS = []
 for k, a in enumerate((0.3, 2.4, 4.3)):
-    q, rr = walk(_p[-1], (np.cos(a) * 0.65, np.sin(a) * 0.65, 0.75), [dict(length=1.7, bend=-22, bend_dir=0, radius=0.40, wobble=0.05), dict(length=1.5, bend=16, bend_dir=40, radius=0.31, wobble=0.05)], pieces=7, radius0=0.52, seed=30 + k)
+    q, rr = walk(_p[-1], (np.cos(a) * 0.55, np.sin(a) * 0.55, 1.0), [dict(length=1.4, bend=-22, bend_dir=0, radius=0.40, wobble=0.05), dict(length=1.2, bend=16, bend_dir=40, radius=0.31, wobble=0.05)], pieces=10, radius0=0.55, seed=30 + k)
     CORDS += bundle(q, rr, count=6, spread=((0, 0.26), (1, 0.12)), twist=0.2, share=0.55, vary=0.2, seed=40 + k)
     h = q[-1] - q[-2]
-    SEGS += grow(ENV, rules=dict(generations=5, forks=3, fork_angle=50.0, length=2.6, length_share=0.68, pieces=4, curvature=0.30,
-                                 gravity=0.07, light_seek=0.10, openness=0.70, wobble=0.06, jitter=0.16, turn=137.5),
-                 girth=dict(radius=0.25, radius_share=0.58, girth_power=2.0), origin=q[-1], direction=h, seed=3.0 + k)
-for k in range(10):
-    a = 2 * np.pi * k / 10 + 0.3
-    q, rr = walk((np.cos(a) * 0.46, np.sin(a) * 0.46, 0.60), (np.cos(a), np.sin(a), -0.30), [dict(length=1.0, bend=65, radius=0.07, wobble=0.03)], pieces=6, radius0=0.24, seed=20 + k)
-    CORDS.append((q, rr, 1.0 + k))
+    _n0 = len(SEGS)
+    SEGS += grow_tree(ENV, origin=q[-1], direction=h, radius=0.27, seed=3.0 + k,
+                      rules=dict(forks=2, laterals=1, fork_angle=46.0, lateral_angle=60.0, length=2.5, length_share=0.74, share=0.70,
+                                 min_radius=0.032, pieces=4, curvature=0.14, gravity=0.05, light_seek=0.16, openness=0.55, jitter=0.16))
+    assert len(SEGS) - _n0 > 250, 'limb %d grew too little (%d members)' % (k, len(SEGS) - _n0)
+    LIMB_PATHS += [(q[i_], q[i_ + 1]) for i_ in range(len(q) - 1)]
 for k in range(7):
     a = 2.4 * k + 0.5; z0 = 0.9 + 0.35 * k
     q, rr = walk((np.cos(a) * 0.42, np.sin(a) * 0.42, z0), (np.cos(a), np.sin(a), 0.35), [dict(length=0.28, bend=25, radius=0.05, wobble=0.03)], pieces=4, radius0=0.13, seed=60 + k)
     CORDS.append((q, rr, 2.0 + k))
-SEGS = taper_tips(SEGS, 0.25)
+assert_connected(SEGS, extra=LIMB_PATHS, max_roots=0)   # one connected tree or the scene fails
+print('members', len(SEGS), 'generations', max(s_[4] for s_ in SEGS) + 1, 'connected: ok')
+SEGS = taper_tips(SEGS, 0.30)
 MEM = Members(CORDS)
 RELIEF = dict(depth=0.055, seed=1.0, scales=((0.16, 1.0, 4.0), (0.07, 0.5, 3.0), (0.03, 0.25, 3.0)), width=0.40, warp=0.45, grade=0.45)
 
@@ -52,7 +54,7 @@ TIERS = [dict(centre=(0.0, 0.0, 6.4), radii=(4.4, 4.0, 3.2), power=2.2, wobble=0
          dict(centre=(-0.7, 0.6, 9.0), radii=(3.3, 3.0, 1.3), power=2.4, wobble=0.10, seed=3.0),
          dict(centre=(-4.6, 1.2, 6.2), radii=(2.6, 2.4, 1.9), power=2.4, wobble=0.10, seed=4.0),
          dict(centre=(4.5, 1.5, 6.4), radii=(2.7, 2.3, 1.8), power=2.4, wobble=0.10, seed=5.0)]
-LEAF_AT, LEAF_AIM = fill_clumps(SEGS, TIERS, clumps=700, per=21, radius=0.75, flat=0.55, thin=0.10, seed=7.0)
+LEAF_AT, LEAF_AIM = fill_clumps(SEGS, TIERS, clumps=1100, per=13, radius=0.42, flat=0.6, thin=0.045, seed=7.0)
 def leafcard(P):
     # a cluster of three broad lobed leaves off one stalk, each with its own tilt and spin
     d = None
@@ -74,9 +76,10 @@ BBOX = ((-8.4, -8.4, -0.06), (8.4, 8.4, 10.2))
 scene = Scene(objs, lights, bbox=BBOX, floor_pool=0.12, floor_gloss=0.06)
 scene_form = Scene(objs, lights, bbox=BBOX, floor_pool=0.10, floor_gloss=0.06)
 CLOSE = bool(os.environ.get('CLOSE'))
+_P = np.array([s_[1] for s_ in SEGS] + [s_[0] for s_ in SEGS]); _XY = float(np.ceil(np.abs(_P[:, :2]).max() + 0.3)); _ZT = float(np.ceil(_P[:, 2].max() + 0.3))
 EXTRACT = {'trunk': [dict(lo=[-1.15, -1.15, -0.06], hi=[1.15, 1.15, 3.0], h=0.011),
-                     dict(lo=[-2.4, -2.4, 2.9], hi=[2.4, 2.4, 5.0], h=0.019),
-                     dict(lo=[-8.4, -8.4, 4.7], hi=[8.4, 8.4, 10.4], h=0.038)],
+                     dict(lo=[-_XY, -_XY, 2.9], hi=[_XY, _XY, 4.8], h=0.030),
+                     dict(lo=[-_XY, -_XY, 4.7], hi=[_XY, _XY, _ZT], h=0.034)],
            'leafcard': dict(lo=[-0.075, -0.085, -0.010], hi=[0.095, 0.085, 0.160], h=0.0150)}
 COLORS = {'trunk': (0.44, 0.36, 0.28), 'leaves': (0.40, 0.54, 0.22), 'leafcard': (0.40, 0.54, 0.22)}
 DEFAULT_COLOR = (0.7, 0.7, 0.7)
@@ -102,4 +105,7 @@ _LD = (0.85, -0.05, 0.50); _LO, _HI = (-13, -13, -0.2), (13, 13, 10.8)
 COLOR_RULES = [dict(object='trunk', kind='fn', fn=crack_colour(MEM, RELIEF)),
                dict(object='leaves', kind='fn', fn=depth_rule(TIERS, dark=0.55))]
 _R = rig('overcast'); LIGHT = _R['light']; CLAY_KW = dict(_R['clay'])
-VIEWS['three4'] = frame(((-6.5, -6.5, 0), (6.5, 6.5, 10.6)), aspect=1.49, fov=34, azimuth=37, elevation=8)
+VIEWS['three4'] = frame(((-7.0, -7.0, 0), (7.0, 7.0, 10.8)), aspect=1.49, fov=34, azimuth=37, elevation=8)
+
+assert_covered(SEGS, EXTRACT['trunk'])   # every member must be inside an extraction region
+print('extent', _XY, _ZT, 'regions cover all members')
