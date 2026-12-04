@@ -13,7 +13,7 @@ import os, sys
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, 'core')]
-import sheet1, vary1, phyllo1, layout1, core41, own1, surf1
+import sheet1, vary1, phyllo1, layout1, core41, own1, surf1, bend1
 
 Q = float(os.environ.get('Q', '1.0'))
 NF = int(os.environ.get('NFLORETS', 1000))                 # small tubular instances on the spiral
@@ -127,18 +127,28 @@ def build_rays(surf):
     """Large flat sheets on one ring, same divergence angle as the spiral; two tiers (alternate by azimuth rank) so neighbours overlap."""
     r, th = phyllo1.ring(NR, R_D)
     rank = np.argsort(np.argsort(th)); tier = (rank % 2).astype(float)       # 0 back tier, 1 front tier
-    M0 = phyllo1.place(r, th, surf, frame=HEAD_FRAME, tilt=np.radians(-4) - np.radians(7) * (1 - tier), lift=0.004 + 0.010 * tier, R=R_D)
+    legacy = bool(os.environ.get('LEGACY_RAYS'))
+    M0 = phyllo1.place(r, th, surf, frame=HEAD_FRAME, tilt=(np.radians(-4) - np.radians(7) * (1 - tier)) if legacy else 0.0, lift=0.004 + 0.010 * tier, R=R_D)
     V = vary1.vary(M0, seed=11, channels=[vary1.scale((0.92, 1.08), noise=1.0), vary1.rotate('z', (-5, 5), noise=1.0, space='local'),
                                            vary1.rotate('y', (-4, 4), noise=1.0), vary1.value('seed', (0, 1000), noise=1.0)])
-    skins = []
+    skins = []; tips = []
+    T_RAY = 0.004
+    FLEX = bend1.flex_from_droop(0.42, T_RAY, -0.9)           # the one material number: a ray 0.42 long hanging flat droops 0.9 rad at the tip
     for i in range(NR):
-        ti = tier[i]; L = 0.42 - 0.04 * ti; wmax = 0.075 + 0.006 * ti
-        spine = [(0, 0), (0.33 * L, 0.006), (0.66 * L, 0.006), (L, -0.012)]
+        ti = tier[i]; L = 0.42 - 0.04 * ti
         uu = np.linspace(0, 1, 13)
-        width = (0.10 + 0.90 * np.sin(np.pi * uu ** 0.62) ** 0.7) * wmax; width[-1] = 0.0
+        shape = (0.10 + 0.90 * np.sin(np.pi * uu ** 0.62) ** 0.7); shape[-1] = 0.0
+        if legacy:
+            wmax = 0.075 + 0.006 * ti
+            spine = [(0, 0), (0.33 * L, 0.006), (0.66 * L, 0.006), (L, -0.012)]; curl = -0.35 - 0.3 * (1 - ti)
+        else:
+            wmax = bend1.ring_halfwidth(NR, R_D, 0.33 * L, tiers=2, cover=0.85) / shape.max()      # width derived from the ring it must fill
+            gl = bend1.gravity_in_frame(V.mats[i])                                                 # gravity in this ray's own frame (includes the nod)
+            spine = bend1.blade_spine(L, T_RAY, FLEX, gl, n=14); curl = 0.0; tips.append(bend1.blade_spine.last['tip_angle'])
+        width = shape * wmax
         sh = sheet1.sheet(spine, width, nu=int(46 * Q), nv=int(20 * Q), cup=-1.4, cup_profile=lambda u: 0.2 + 0.8 * np.sin(np.pi * np.minimum(u * 1.1, 1)) ** 0.7,
-                          edge=0.0, curl=-0.35 - 0.3 * (1 - ti), curl_pow=2.5, ruffle=0.006, ruffle_freq=(2.0, 3.0), twist=0.15 * np.sin(i * 1.7),
-                          thickness=lambda u, e: 0.004 * (1 - 0.5 * u), seed=int(V.attrs['seed'][i]))
+                          edge=0.0, curl=curl, curl_pow=2.5, ruffle=0.006, ruffle_freq=(2.0, 3.0), twist=0.15 * np.sin(i * 1.7),
+                          thickness=lambda u, e: T_RAY * (1 - 0.5 * u), seed=int(V.attrs['seed'][i]))
         skins.append([sh, V.mats[i], ti, int(V.attrs['seed'][i]), 'ray'])
     # clearance: rotate each front-tier sheet about its hinge until it stands off the two back-tier neighbours (flower agent's push_apart)
     def Rx(a): c, sn = np.cos(a), np.sin(a); M = np.eye(4); M[1, 1], M[1, 2], M[2, 1], M[2, 2] = c, -sn, sn, c; return M
@@ -153,7 +163,7 @@ def build_rays(surf):
         i = order[j]; M = skins[i][1] @ Rx(-ang); p = samp[i]; return p @ M[:3, :3].T + M[:3, 3]
     extra, rep = sheet1.push_apart(make, np.zeros(NR), None, inner_of, CLEAR, step_deg=1.0, max_deg=12.0)
     for j, i in enumerate(order): skins[i][1] = skins[i][1] @ Rx(-extra[j])
-    return skins, dict(M=M0, clearance_report=rep, pushed_deg=np.degrees(extra).max())
+    return skins, dict(M=M0, clearance_report=rep, pushed_deg=np.degrees(extra).max(), tip_angles=np.array(tips))
 
 def build_bracts(surf):
     r, th = phyllo1.ring(NB, R_D * 0.94)

@@ -9,3 +9,5 @@ print('fibonacci parastichies:', [phyllo1.is_fibonacci(v) for v in info['measure
 print('surface points', len(info['surf'].r), 'missing', info['surf'].missing, 'dome height z(0)=%.3f z(R)=%.3f' % (info['surf'].z(0), info['surf'].z(S.R_D)))
 print('spacing min/med/max %.4f %.4f %.4f' % (info['spacing'].min(), np.median(info['spacing']), info['spacing'].max()))
 rays, rinfo = S.build_rays(info['surf']); print('rays measure', phyllo1.measure(rinfo['M'], S.HEAD_FRAME) if False else '', 'clearance unresolved', rinfo['clearance_report'], 'max push deg %.1f' % rinfo['pushed_deg'])
+
+if len(rinfo['tip_angles']): ta=np.degrees(rinfo['tip_angles']); print('ray tip droop deg min/median/max %.0f %.0f %.0f' % (ta.min(), np.median(ta), ta.max()))
