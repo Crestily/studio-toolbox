@@ -225,3 +225,34 @@ near 150 degrees, so there is no fold.
 
 Silhouette checked in clay from the side at h 0.014: the neck runs into the head as one continuous curve, no step
 and no ring where the collar sits. There is a slight fullness at the throat, which a horse has.
+
+## 2026-12-04 15:45-15:52 - determinism, the sweep's status, and a black speck
+
+**The build is deterministic; my bookkeeping was not.** The collar-off head-neck case run twice in fresh processes
+gives identical hashes (V 4066d2c17a73, F 396b6f75e3a2) and identical counts: 5,494 verts, 64 of 4,889 edges over
+25 deg (1.31%), 5 fold-backs, closest approach 0.0002 m = 0.02 cells. The earlier 59 edges / 0 fold-backs came from
+building collar-off SECOND in the same process as collar-on. Module state leaks between builds. Rule: one case per
+process, and a hash beside every count.
+
+**The blend-radius sweep is UNSUPPORTED as a table.** Head-neck, collar on, h 0.010, band x 0.85-1.00 / z 1.45-1.75:
+
+| rho | edges >25 | fraction | fold-backs | closest approach |
+|---|---|---|---|---|
+| 0.008 | 18 of 4,528 | 0.40% | 0 | 0.0067 m = 0.67 cells |
+| 0.015 | 13 of 4,519 | 0.29% | 0 | 0.0067 m = 0.67 cells |
+| 0.022 | 20 of 4,509 | 0.44% | 0 | 0.0060 m = 0.60 cells |
+| 0.030 | 5 of 4,469 | 0.11% | 0 | 0.0067 m = 0.67 cells |
+| 0.060 | 9 of 4,453 | 0.20% | 0 | 0.0060 m = 0.60 cells |
+| 0.090 | 18 of 4,374 | 0.41% | 0 | 0.0065 m = 0.65 cells  <- current default |
+| 0.120 | 39 of 4,395 | 0.89% | 0 | 0.0051 m = 0.51 cells |
+| 0.180 | 45 of 4,240 | 1.06% | 0 | 0.0059 m = 0.59 cells |
+
+STATUS: UNSUPPORTED. Closest approach is 0.51-0.67 cells at every rho, under the 1.5-cell line, so no row's
+fold-back zero is certified against a cell change and the apparent minimum at rho 0.030 (5 edges, 0.11%) is not a
+turning point yet. At h 0.005 the same two endpoints read rho 0.030: 15 of 17,812 (0.08%), rho 0.090: 37 of 17,505
+(0.21%), fold-backs 0 both, closest approach 0.63 and 0.58 cells - still under the line, and the COUNT rose while
+the fraction fell, so the residual is not purely faceting.
+
+**A black speck in a render is not a hole until face area says so.** Before believing a dark dot, check the mesh:
+the full horse at h 0.014 has 0 boundary edges of 94,644, 0 faces under 1e-10 area, min face area 1.15e-07. Two
+dark dots on the render were render-side. That check cost one round trip and settled it.

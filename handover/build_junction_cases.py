@@ -34,8 +34,22 @@ def build(name, box, h, collar):
     print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f' % (p, len(V), len(F), h, collar), flush=True)
 
 
-build('horse_headneck_collar_on', 'headneck', 0.010, 1.0)
-build('horse_headneck_collar_off', 'headneck', 0.010, 0.0)
-build('horse_ear', 'ear', 0.004, 1.0)
+# One case per PROCESS. Building two cases in one process leaks module state: with collar-on built first, the
+# collar-off build came out 5,488 verts / 59 edges / 0 fold-backs instead of the true 5,494 / 64 / 5. Same script,
+# fresh process, two runs, identical hashes (V 4066d2c17a73, F 396b6f75e3a2), so the build is deterministic and
+# the difference was state leakage, not noise.
+CASES = [('horse_headneck_collar_on', 'headneck', 0.010, 1.0),
+         ('horse_headneck_collar_off', 'headneck', 0.010, 0.0),
+         ('horse_ear', 'ear', 0.004, 1.0)]
+if __name__ == '__main__' and len(sys.argv) > 1:
+    n = sys.argv[1]
+    for c in CASES:
+        if c[0] == n: build(*c)
+    sys.stdout.flush(); os._exit(0)
+if __name__ == '__main__':
+    import subprocess
+    for c in CASES:
+        subprocess.run([sys.executable, '-u', os.path.abspath(__file__), c[0]], check=True)
+    sys.exit(0)
 sys.stdout.flush()
 os._exit(0)

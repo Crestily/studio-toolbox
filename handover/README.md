@@ -3,11 +3,22 @@
 Three junction meshes as plain triangle data, so the blend agent can measure against the same geometry instead of
 rebuilding it. Each `.npz` holds `V` (n,3 float, metres, z-up), `F` (m,3 int), `joint_centre`, `rho`, `h`, `collar`.
 
-| file | what | h | verts | edges >25 deg in band | fold-backs | closest approach |
-|---|---|---|---|---|---|---|
-| `horse_headneck_collar_on.npz` | head-neck, collar on | 0.010 | 5,709 | 18 of 4,374 (0.41%) | 0 | 0.0065 m = 0.65 cells |
-| `horse_headneck_collar_off.npz` | head-neck, collar off | 0.010 | 5,488 | 59 of 4,862 (1.21%) | 0 | 0.0060 m = 0.60 cells |
-| `horse_ear.npz` | ear junction alone | 0.004 | 7,077 | 12 of 15,996 (0.08%) | 0 | 0.0027 m = 0.67 cells |
+**STATUS: UNSUPPORTED at these cell sizes.** Every row's closest approach is under the 1.5-cell line, so none of
+the fold-back zeros is certified against a cell change. The column is the reason; read it before the count.
+
+| file | what | h | verts | edges >25 deg in band | fold-backs | closest approach | status |
+|---|---|---|---|---|---|---|---|
+| `horse_headneck_collar_on.npz` | head-neck, collar on | 0.010 | 5,709 | 18 of 4,374 (0.41%) | 0 | 0.0065 m = 0.65 cells | UNSUPPORTED (<1.5 cells) |
+| `horse_headneck_collar_off.npz` | head-neck, collar off | 0.010 | 5,494 | 64 of 4,889 (1.31%) | 5 | 0.0002 m = 0.02 cells | fold-backs real: two sheets 0.2 mm apart |
+| `horse_ear.npz` | ear junction alone | 0.004 | 7,077 | 12 of 15,996 (0.08%) | 0 | 0.0027 m = 0.67 cells | UNSUPPORTED (<1.5 cells) |
+
+The collar-off row is the baseline the collar exists to fix: 5 fold-backs with the sheets 0.2 mm apart. The
+collar removes both the pinch and 46 of the 64 crease edges.
+
+Builds are deterministic: the collar-off case run twice in fresh processes gives identical vertex and face hashes
+(V `4066d2c17a73`, F `396b6f75e3a2`) and identical counts. An earlier 59-edge / 0-fold-backs reading came from
+building the collar-off case second in the same process as the collar-on case; module state leaked between them.
+`build_junction_cases.py` now runs one case per process.
 
 Band definitions are the ones in `core/measure_horse_head.py`: head-neck is edge midpoint x 0.85-1.00, z 1.45-1.75;
 ears is z > 1.68, x > 0.82. `closest approach` is the smallest distance between two vertices of the band that do not
