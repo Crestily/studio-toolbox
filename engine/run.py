@@ -18,6 +18,11 @@ def main():
     prog = load_program(a[0]); out = a[1] if len(a) > 1 else 'engine/renders/' + os.path.splitext(os.path.basename(a[0]))[0]
     os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
     t0 = time.time(); g = run_program(prog); print('graph built %.1fs' % (time.time() - t0)); print(g.describe())
+    pts = [n.o for n in g.nodes if n.layer in ('skeleton', 'detail')] + [n.end for n in g.nodes if n.layer in ('skeleton', 'detail') and n.shape == 'seg']
+    if pts:
+        pa = np.array(pts); lo_, hi_ = pa.min(0), pa.max(0); ext = hi_ - lo_
+        g.bounds = dict(lo=lo_.round(2).tolist(), hi=hi_.round(2).tolist(), size=ext.round(2).tolist(), centre_xy=((lo_ + hi_)[:2] / 2).round(2).tolist(), max_horizontal=float(max(ext[0], ext[1])), height=float(ext[2]))
+        print('BOUNDS (skeleton+detail elements, before instances): size %s  max horizontal %.2f  height %.2f' % (g.bounds['size'], g.bounds['max_horizontal'], g.bounds['height']))
     g.save(out + '_graph')
     from .draw import draw; draw(g, out + '_graph.png', os.path.basename(a[0]))
     look = {k: tuple(v) for k, v in prog.get('look', {}).items()}

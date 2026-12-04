@@ -45,3 +45,9 @@ Trunk taper is still the linear Branch radius; no non-linear taper yet.
 rounded_test_full_three4.png: first version (plain Catmull-Clark of a cube) produced ellipsoids/eggs, not rounded boxes. Fixed: all box edges creased (sharp=2, levels=3) -> rounded boxes.
 subtract_test_full_three4.png: slab minus 16 opening boxes made by Repeat + Split in the graph; bool1.check = closed, manifold, 0 boundary/nonmanifold/flipped edges, 758 tris.
 Cutter elements are hidden from the default draw (hide_cutters). Building with both rules: engine/programs/building_v1_adapters.json (9 masses cut by the 2 bridge boxes, all checks closed+manifold).
+
+## Capability 7 (13:07 PST): trunk profile, descending/unequal/forking roots, bounds output, leash in apply mode
+- run.py prints and stores `BOUNDS` (size x y z, max horizontal, height, of skeleton+detail elements before instances). tree_v3: 13.18 x 13.99 x 12.84 (roots included).
+- Set op on the trunk computes radius from height with one expression: 0.30 + 0.12*(1-t)^2.5 (fast low, slow high taper) + 0.16*exp(-12 t) (flare in the lowest ~10%).
+- Roots: Distribute on base, Branch turtle, per-socket start radius and length by heavy-tailed exp(-c*k), steps use new `radius_frac` (taper relative to start) and `sink` (downward pull per piece); two more Branch ops fork tips with r>0.05 in opposite phases into thin children.
+- Constraint inside_field now passes origin + max_move to constrain1 (leash); apply on, max_move 0.6: 199 of 1028 points moved, ok False, worst 0.635 outside (leash held them), failed list in the report.

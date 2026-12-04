@@ -257,11 +257,12 @@ def _turtle(c, st):
             u, v = perp_basis(dd)
             bdir = np.radians(s_.get('bend_dir', 0.0)) + st.get('phase', 0.0)
             axis = np.cos(bdir) * u + np.sin(bdir) * v
-            ang_tot = np.radians(s_.get('bend', 0.0))
+            ang_tot = np.radians(s_.get('bend', 0.0)); sink = s_.get('sink', 0.0)      # sink: downward pull per piece (roots)
             for k in range(pieces):
+                if sink: dd = unit(dd + np.array([0.0, 0.0, -sink]))
                 dd = unit(rotate(dd, np.cross(axis, dd) if False else np.cross(dd, axis), np.array(ang_tot / pieces)) + s_.get('wobble', 0.0) * rs.randn(3))
                 p = p + dd * s_['length'] * sc_ / pieces; pts.append(p.copy())
-            rr += list(np.linspace(rr[-1], s_.get('radius', rr[-1]), pieces + 1)[1:])
+            rr += list(np.linspace(rr[-1], (r_start * s_['radius_frac']) if 'radius_frac' in s_ else s_.get('radius', rr[-1]), pieces + 1)[1:])
         props = dict(axis_order=float(ao[t] + (1 if host[t] >= 0 and st.get('bump', True) else 0)), order=0.0)
         if 'from_points' in st:
             for k_, v_ in cols.items():
@@ -676,9 +677,9 @@ def _constrain1_points(c, st):
     """Constraints on a point set, solved by core/constrain1.py; its report entries go into g.reports unchanged, with the
     ids of the points that failed (point-set index, host element id)."""
     g = c.g; ps = g.points[st['points']]; k1 = _c1(); P0 = ps.pos.copy(); kind = st['kind']
-    if kind == 'spacing': res = k1.min_distance(P0, st['r'], iters=st.get('iters', 60), seed=st.get('seed', 0))
+    if kind == 'spacing': res = k1.min_distance(P0, st['r'], iters=st.get('iters', 60), seed=st.get('seed', 0), origin=P0 if 'max_move' in st else None, max_move=st.get('max_move'))
     elif kind == 'inside_field':
-        res = k1.inside(P0, lambda P: -c.F(st['field'], np.asarray(P, float)), margin=st.get('margin', 0.0))
+        res = k1.inside(P0, lambda P: -c.F(st['field'], np.asarray(P, float)), margin=st.get('margin', 0.0), origin=P0 if 'max_move' in st else None, max_move=st.get('max_move'))
     else: raise ValueError('unknown point constraint ' + kind)
     newp = np.asarray(res.points, float)
     moved = np.linalg.norm(newp - P0, axis=1)

@@ -399,6 +399,12 @@
    ]
   },
   {
+   "op": "Set",
+   "on": "trunk",
+   "r0": "=0.30+0.12*(1-clip(((oz-0.9)/3.3),0,1))**2.5+0.16*exp(-12*clip(((oz-0.9)/3.3),0,1))",
+   "r1": "=0.30+0.12*(1-clip(((ez-0.9)/3.3),0,1))**2.5+0.16*exp(-12*clip(((ez-0.9)/3.3),0,1))"
+  },
+  {
    "op": "Sweep",
    "on": "trunk",
    "tag": "trunkpath",
@@ -412,7 +418,7 @@
    "count": 7,
    "t_range": [
     0.0,
-    0.35
+    0.5
    ],
    "jitter": 0.0,
    "into": "rootsock",
@@ -428,30 +434,69 @@
    "mode": "turtle",
    "from_points": "rootsock",
    "tag": "root",
-   "pieces": 6,
-   "radius": 0.5,
-   "scale": "=1.6+0.8*sin(2.1*k+1)",
+   "pieces": 4,
+   "radius": "=0.5*exp(-0.5*k)+0.1",
+   "scale": "=1.0*exp(-0.3*k)+0.6",
    "steps": [
     {
      "length": 1.0,
-     "bend": 18,
+     "bend": 8,
      "bend_dir": 0,
-     "radius": 0.36,
-     "wobble": 0.05
+     "radius_frac": 0.6,
+     "wobble": 0.04,
+     "sink": 0.03
     },
     {
-     "length": 0.8,
-     "bend": 12,
-     "bend_dir": 40,
-     "radius": 0.2,
-     "wobble": 0.05
-    },
-    {
-     "length": 0.8,
+     "length": 1.0,
      "bend": 10,
-     "bend_dir": -30,
-     "radius": 0.06,
-     "wobble": 0.05
+     "bend_dir": 50,
+     "radius_frac": 0.38,
+     "wobble": 0.05,
+     "sink": 0.02
+    }
+   ]
+  },
+  {
+   "op": "Branch",
+   "mode": "turtle",
+   "from": {
+    "tag": "root",
+    "tips": true,
+    "where": "=r1>0.05"
+   },
+   "tag": "root",
+   "pieces": 3,
+   "phase": 0.0,
+   "steps": [
+    {
+     "length": 0.8,
+     "bend": 24,
+     "bend_dir": 0,
+     "radius_frac": 0.05,
+     "wobble": 0.04,
+     "sink": 0.1
+    }
+   ]
+  },
+  {
+   "op": "Branch",
+   "mode": "turtle",
+   "from": {
+    "tag": "root",
+    "tips": true,
+    "where": "=r1>0.05"
+   },
+   "tag": "root",
+   "pieces": 3,
+   "phase": 3.1416,
+   "steps": [
+    {
+     "length": 0.8,
+     "bend": 24,
+     "bend_dir": 0,
+     "radius_frac": 0.05,
+     "wobble": 0.04,
+     "sink": 0.1
     }
    ]
   },
@@ -610,8 +655,9 @@
    "points": "clump_pts",
    "field": "crown",
    "margin": 0.0,
-   "apply": false,
-   "warn_move": 0.05
+   "apply": true,
+   "warn_move": 0.01,
+   "max_move": 0.6
   },
   {
    "op": "Instance",
