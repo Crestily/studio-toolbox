@@ -97,8 +97,7 @@ def crown(cx, cy, hx, hy, z0, z1, bays=3, tiers=2, bar=0.34, mast_h=0.0, masts=2
     for o, u, n in faces(cx, cy, hx, hy, z0):
         o = np.asarray(o, float); u = np.asarray(u, float); n = np.asarray(n, float)
         add('crown', lattice_bars(o, u, up, bays, tiers, bar, n, STEP))
-        add('crown', ribbons([np.stack([o, o + u])], 0.60, (0.0, 0.0, 1.0), STEP))
-        add('crown', ribbons([np.stack([o + up, o + up + u])], 0.60, (0.0, 0.0, 1.0), STEP))
+        add('crown', ribbons([np.stack([o, o + u])], 0.55, (0.0, 0.0, 1.0), STEP))
     for sx in (-1, 1):
         for sy in (-1, 1):
             p = np.array([cx + sx * hx, cy + sy * hy, z0])
@@ -152,30 +151,38 @@ def tray(cx, cy, hx, hy, z, t=0.7, rail=1.1):
 
 # ------------------------------------------------------------------ the numbers
 # podium: a colonnade over a glazed lobby, a slim roof plate, and a heavy entrance portal
-facade((2.0, 0.0, 27.0, 18.0, 0.0, 24.0), mod=4.2, floor=12.0, fin=0.22, fin_w=0.18, spandrel=1.1, sp_out=0.1)
-add('slab', box_mesh((2.0, 0.0, 24.6), (30.0, 21.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
-colonnade([(x, -22.0) for x in np.arange(-25.0, 30.0, 9.0)], 0.0, 24.2, r=1.0)
-colonnade([(-28.0, y) for y in np.arange(-14.0, 15.0, 9.0)], 0.0, 24.2, r=1.0)
-colonnade([(32.0, y) for y in np.arange(-14.0, 15.0, 9.0)], 0.0, 24.2, r=1.0)
+facade((2.0, 0.0, 27.0, 18.0, 0.0, 22.0), mod=4.2, floor=11.0, fin=0.22, fin_w=0.18, spandrel=1.1, sp_out=0.1)
+add('slab', box_mesh((2.0, 0.0, 22.6), (30.0, 21.0, 0.8), STEP, faces='z+,x-,x+,y-,y+'))
+colonnade([(x, -22.0) for x in np.arange(-25.0, 30.0, 7.5)], 0.0, 22.2, r=0.85)
+colonnade([(-28.0, y) for y in np.arange(-14.0, 15.0, 7.5)], 0.0, 22.2, r=0.85)
+colonnade([(32.0, y) for y in np.arange(-14.0, 15.0, 7.5)], 0.0, 22.2, r=0.85)
 for px in (-5.0, 9.0):
-    add('col', rods([((px, -21.0, 0.0), (px, -21.0, 24.2), 1.35)], STEP, 12))
-add('slab', box_mesh((2.0, -21.0, 23.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,y-,y+'))
-add('slab', box_mesh((2.0, -26.5, 24.2), (22.0, 4.5, 0.6), STEP, faces='z+,x-,x+,y-,y+'))
+    add('col', rods([((px, -21.0, 0.0), (px, -21.0, 22.2), 1.25)], STEP, 12))
+add('slab', box_mesh((2.0, -21.0, 21.2), (8.0, 1.9, 1.6), STEP, faces='z+,x-,x+,y-,y+'))
+add('slab', box_mesh((2.0, -26.5, 22.2), (22.0, 4.5, 0.6), STEP, faces='z+,x-,x+,y-,y+'))
 
 # main tower: four slim volumes, each cantilevered off the one below, the lowest wearing the exoskeleton
 A = [(12.0, 2.0, 11.5, 9.5, 24.0, 64.0),
      (16.0, 2.0, 10.5, 9.0, 64.0, 92.0),
-     (10.0, 2.0, 9.5, 8.0, 92.0, 116.0),
+     (10.0, -3.0, 9.5, 8.0, 92.0, 116.0),
      (14.0, 2.0, 8.5, 7.5, 116.0, 138.0)]
 diagrid(A[0])
 facade(A[1], fin=0.75)
 facade(A[2], fin=0.55)
 facade(A[3], fin=0.90)
 tray(16.0, 2.0, 12.0, 10.5, 63.2, t=0.8)
-tray(10.0, 2.0, 11.0, 9.5, 91.2, t=0.8)
+tray(10.0, -3.0, 11.0, 9.5, 91.2, t=0.8)
 tray(14.0, 2.0, 10.0, 8.8, 115.2, t=0.8)
-crown(14.0, 2.0, 6.5, 5.5, 138.0, 148.0, bays=3, tiers=2)
-crown(14.0, 2.0, 4.5, 4.0, 148.0, 156.0, bays=2, tiers=1, mast_h=12.0, masts=2)
+# glazed boxes that cantilever out of a tower face: each overlaps the face it grows from
+PROJ = [(24.5, 2.0, 6.0, 6.0, 84.0, 96.0),      # east out of the second volume
+        (10.0, -9.0, 6.5, 5.5, 104.0, 116.0),   # south out of the third
+        (16.0, 9.0, 5.5, 5.0, 122.0, 132.0)]    # north out of the fourth
+for pv in PROJ:
+    facade(pv, fin=0.55)
+    tray(pv[0], pv[1], pv[2] + 1.6, pv[3] + 1.6, pv[4] - 0.9, t=0.7)
+    add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.2, pv[3] + 1.2, 0.5), STEP, faces='z+'))
+crown(14.0, 2.0, 6.5, 5.5, 138.0, 148.0, bays=3, tiers=2, bar=0.26)
+crown(14.0, 2.0, 4.5, 4.0, 148.0, 156.0, bays=2, tiers=1, bar=0.24, mast_h=12.0, masts=2)
 
 # secondary tower
 B = [(-44.0, -10.0, 8.0, 7.0, 24.0, 78.0),
@@ -186,11 +193,15 @@ facade(B[1], fin=0.75)
 facade(B[2], fin=0.50)
 tray(-47.0, -10.0, 8.6, 8.0, 77.2, t=0.8)
 tray(-45.0, -10.0, 7.2, 6.8, 101.2, t=0.8)
-crown(-45.0, -10.0, 4.0, 3.5, 118.0, 128.0, bays=2, tiers=2, mast_h=8.0, masts=1)
+for pv in [(-52.5, -10.0, 5.0, 5.0, 90.0, 100.0)]:
+    facade(pv, fin=0.50)
+    tray(pv[0], pv[1], pv[2] + 1.5, pv[3] + 1.5, pv[4] - 0.9, t=0.7)
+    add('slab', box_mesh((pv[0], pv[1], pv[5] + 0.3), (pv[2] + 1.1, pv[3] + 1.1, 0.5), STEP, faces='z+'))
+crown(-45.0, -10.0, 4.0, 3.5, 118.0, 128.0, bays=2, tiers=2, bar=0.26, mast_h=8.0, masts=1)
 
 # skybridges: from the secondary tower to the main tower
-bridge(-40.0, 5.5, -6.0, 82.0, 5.0, 5.5, panels=8)
-bridge(-39.5, 0.5, -4.0, 110.0, 4.6, 5.0, panels=8)
+bridge(-40.0, 5.5, -6.0, 82.0, 5.4, 7.0, panels=8)
+bridge(-39.5, 0.5, -4.0, 110.0, 4.8, 6.4, panels=8)
 
 # ------------------------------------------------------------------ assemble
 MESHES = {}

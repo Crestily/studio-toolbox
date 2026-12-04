@@ -1345,3 +1345,12 @@ Gaps: massing is still too centred (the reference's volumes step and cantilever 
 the trays read as thin brims instead of glazed projecting boxes; the podium colonnade is too sparse and the
 podium too tall; the crown cage reads solid from a distance; the bridges are too shallow; material separation
 is still one grey family.
+
+## pass 3 (12:31 PST): cantilevered glazed boxes, deeper bridges, open crown, denser colonnade
+Massing was the top gap, so the volumes now step in plan as well as in height: three glazed boxes overlap the
+face they grow from and project 4-6 m past it (one east, one south, one north on the main tower, one west on
+the secondary), each on a thin projecting tray with a roof slab, so a box reads as a cantilever rather than a
+brim. Skybridges deepened to 7.0 and 6.4 m. Crown cages thinned to 0.24-0.26 bars and lost their top perimeter
+beam, so sky reads through them. Podium lowered to 22 m with slimmer columns at 7.5 m centres.
+Still open: the projecting boxes read a little thin, the crown is still dense at this scale, the lobby behind
+the colonnade is dark, and the facade grid is closer to punched windows than to the reference's fin rhythm.
