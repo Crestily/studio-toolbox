@@ -261,7 +261,7 @@ def square_bars(segs, w, d, facing, step=0.5):
 
 
 def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+', div=3.0, wall=None,
-            group=3, pier=1, stagger=1, vary_w=None, vary_h=None, seed=3):
+            group=3, pier=1, stagger=1, vary_w=None, vary_h=None, seed=3, zfill=0.6):
     """A solid envelope block with real window openings cut into its faces.
 
     v is (cx, cy, hx, hy, z0, z1). Openings are rectangular holes with a reveal `depth` deep, spaced `mod` across
@@ -310,7 +310,7 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
                         continue
                     zz = z0 + (j + 0.5) * (z1 - z0) / nz
                     bw = min(w, span / n - 0.30)
-                    bh = min(h, (z1 - z0) / nz * 0.6)
+                    bh = min(h, (z1 - z0) / nz * zfill)
                     if axis == 'x':
                         c = (cx + sgn * (half - depth * 0.5), a, zz)
                         sz = (depth, bw, bh)

@@ -39,7 +39,8 @@ def faces(cx, cy, hx, hy, z0):
 
 
 def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0.70, sp_out=0.06,
-           glass=True, fins=True, bands=True, gkey='glass', mode='glass', slot=0.9, slot_pitch=4.4, fin_break=0.18):
+           glass=True, fins=True, bands=True, gkey='glass', mode='glass', slot=0.9, slot_pitch=4.4, fin_break=0.18,
+           mull=0.85, mull_w=0.09):
     """A curtain wall as the reference reads it: dark glass set back, a deep vertical fin at every bay,
     a light spandrel band at every floor, a thin transom on its head, and a slab edge at the top."""
     cx, cy, hx, hy, z0, z1 = v
@@ -62,6 +63,12 @@ def facade(v, mod=MOD, floor=FLOOR, inset=0.30, fin=0.55, fin_w=0.22, spandrel=0
                 add(gkey, sheet(a, u * (w / np.linalg.norm(u)), up * (0.55 + 0.35 * rs.rand()), STEP))
         elif glass:
             add(gkey, sheet(o - n * inset, u, up, STEP))
+            # the reference's glazing is divided finer than its bays: sub-mullions about 0.85 m apart, which is the
+            # detail a flat-on face needs at its own scale. Without them a bay reads as one dark rectangle.
+            nm = steps(np.linalg.norm(u), mull)
+            for i in range(1, nm):
+                a = o + u * (i / nm) - n * (inset * 0.45)
+                add('frame', ribbons([np.stack([a, a + up])], mull_w, n, STEP))
         if bands:
             for j in range(1, nv):
                 a = o + n * sp_out + up * (j / nv) - np.array([0.0, 0.0, spandrel * 0.5])
@@ -209,6 +216,10 @@ def body(ids, k=3.0, h=1.0):
     print('fused body', len(V), 'verts', len(fs), 'solids')
 
 
+# one block of numbers for the facade, so the build can print exactly what it built
+WIN = dict(mod=3.4, floor=4.2, w=3.0, h=3.6, depth=0.5, wall=0.5, zfill=0.86, group=0, pier=0, stagger=0)
+
+
 def envelope(i, diag=False, stone=False):
     """The envelope of one mass, its rhythm taken from the mass's level in the tree."""
     m = MASSES[i]
@@ -219,8 +230,10 @@ def envelope(i, diag=False, stone=False):
     k = m['level']
     if WINDOWS and ((m['role'] == 'main' and k in WINDOW_LEVELS) or (m['role'] == 'secondary' and k == 3)):
         # a solid envelope with real openings: deep reveal relative to the opening, cut in groups, staggered per floor
-        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.7, h=3.0, depth=1.1, wall=1.1,
-                                  group=3 + (k % 2), pier=1, stagger=0))
+        # the reference measured as a curtain wall, not punched masonry: thin dark mullions about 0.12 m against
+        # light glazed fields of 0.3-0.9 m, with a slab band at each floor. So the opening is nearly the whole bay and
+        # the pier is the mullion: w = mod - 0.4 leaves a 0.4 m mullion, zfill 0.86 leaves a 0.6 m slab band.
+        add('stone', adv1.windows(v, **WIN))
         return v
     facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
            floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
@@ -261,46 +274,6 @@ def wing(i, side=1, out=1.0, h=None):
                             (0.26, 0.26, 0.5 * (pv[5] - pv[4]) - 0.9), STEP, faces='x-,x+,y-,y+'))
 
 
-def bridge(x0, x1, cy, z, width, depth, panels=7, bar=0.36, chords=0.32):
-    """A braced skybridge: four chords, posts and X webs on the side faces, a floor, glazed sides."""
-    hw = width * 0.5; hd = depth * 0.5
-    for sy in (-1, 1):
-        for sz in (-1, 1):
-            add('truss', rods([((x0, cy + sy * hw, z + sz * hd), (x1, cy + sy * hw, z + sz * hd), chords)], STEP, 6))
-    for sy in (-1, 1):
-        n = np.array([0.0, sy, 0.0])
-        for i in range(panels + 1):
-            x = x0 + (x1 - x0) * i / panels
-            add('truss', ribbons([np.stack([(x, cy + sy * hw, z - hd), (x, cy + sy * hw, z + hd)])], bar, n, STEP))
-        for i in range(panels):
-            xa = x0 + (x1 - x0) * i / panels
-            xb = x0 + (x1 - x0) * (i + 1) / panels
-            add('truss', ribbons([np.stack([(xa, cy + sy * hw, z - hd), (xb, cy + sy * hw, z + hd)])], bar, n, STEP))
-            add('truss', ribbons([np.stack([(xa, cy + sy * hw, z + hd), (xb, cy + sy * hw, z - hd)])], bar, n, STEP))
-        add('glass', sheet((x0, cy + sy * hw, z - hd), (x1 - x0, 0.0, 0.0), (0.0, 0.0, 2 * hd), STEP))
-    for sz in (-1, 1):
-        n = np.array([0.0, 0.0, float(sz)])
-        for i in range(panels + 1):
-            x = x0 + (x1 - x0) * i / panels
-            add('truss', ribbons([np.stack([(x, cy - hw, z + sz * hd), (x, cy + hw, z + sz * hd)])], bar, n, STEP))
-    add('slab', sheet((x0, cy - hw, z - hd), (x1 - x0, 0.0, 0.0), (0.0, 2 * hw, 0.0), STEP))
-
-
-def colonnade(pts, z0, z1, r=1.0):
-    """A row of round columns from a list of ground points."""
-    for p in pts:
-        add('col', rods([((p[0], p[1], z0), (p[0], p[1], z1), r)], STEP, 10))
-
-
-def tray(cx, cy, hx, hy, z, t=0.7, rail=1.1):
-    """A cantilevered floor plate with a rail: the thin projecting tray that reads as a shadow gap."""
-    add('slab', box_mesh((cx, cy, z), (hx, hy, t * 0.5), STEP, faces='z+,x-,x+,y-,y+'))
-    for o, u, n in faces(cx, cy, hx, hy, z + t * 0.5):
-        o = np.asarray(o, float); u = np.asarray(u, float); n = np.asarray(n, float)
-        add('frame', ribbons([np.stack([o + np.array([0, 0, rail]), o + u + np.array([0, 0, rail])])], 0.09, n, STEP))
-        add('frame', ribbons([np.stack([o, o + np.array([0, 0, rail])])], 0.09, n, STEP))
-
-
 # ------------------------------------------------------------------ the numbers
 # podium: a colonnade over a glazed lobby, a slim roof plate, and a heavy entrance portal
 facade((7.0, 0.0, 23.0, 22.0, 0.0, 22.0), mod=4.2, floor=11.0, fin=0.22, fin_w=0.18, spandrel=1.1, sp_out=0.1, gkey='lobby')
@@ -334,64 +307,6 @@ MASSES = []
 
 
 WINGS = []
-
-
-def mass(role, parent=None, dx=0.0, dy=0.0, wf=1.0, df=1.0, h=20.0, z0=None, overlap=6.0,
-         cx=None, cy=None, hx=None, hy=None):
-    if parent is None:
-        m = dict(role=role, level=0, cx=cx, cy=cy, hx=hx, hy=hy, z0=z0, z1=z0 + h)
-    else:
-        p = MASSES[parent]
-        base = p['z1'] - overlap if z0 is None else z0
-        m = dict(role=role, level=p['level'] + 1, cx=p['cx'] + dx, cy=p['cy'] + dy,
-                 hx=p['hx'] * wf, hy=p['hy'] * df, z0=base, z1=base + h)
-    MASSES.append(m)
-    return len(MASSES) - 1
-
-
-def body(ids, k=3.0, h=1.0):
-    """Fuse the structural masses into one solid with a fillet at every junction."""
-    fs = []
-    for i in ids:
-        m = MASSES[i]
-        fs.append(sweep_field([(m['cx'], m['cy'], m['z0']), (m['cx'], m['cy'], m['z1'])],
-                              (m['hx'] - 0.35, m['hy'] - 0.35, 9.0), ds=1.5))
-    for pv in WINGS:
-        fs.append(sweep_field([(pv[0], pv[1], pv[4]), (pv[0], pv[1], pv[5])], (pv[2], pv[3], 9.0), ds=1.5))
-    V, F = fuse(fs, k=k, h=h, coarse=4)
-    add('stone', (V, F))
-    print('fused body', len(V), 'verts', len(fs), 'solids')
-
-
-def envelope(i, diag=False, stone=False):
-    """The envelope of one mass, its rhythm taken from the mass's level in the tree."""
-    m = MASSES[i]
-    v = (m['cx'], m['cy'], m['hx'], m['hy'], m['z0'], m['z1'])
-    if diag:
-        diagrid(v)
-        return v
-    k = m['level']
-    if WINDOWS and ((m['role'] == 'main' and k in WINDOW_LEVELS) or (m['role'] == 'secondary' and k == 3)):
-        # a solid envelope with real openings: deep reveal relative to the opening, cut in groups, staggered per floor
-        add('stone', adv1.windows(v, mod=2.6, floor=4.2, w=1.7, h=3.0, depth=1.1, wall=1.1,
-                                  group=3 + (k % 2), pier=1, stagger=0))
-        return v
-    facade(v, mod=2.6 - 0.3 * (k % 3), fin=0.55 + 0.14 * ((k + 1) % 3), spandrel=0.48 + 0.17 * (k % 2),
-           floor=3.9 + 0.35 * (k % 3), fin_w=0.18, mode='stone' if stone else 'glass',
-           slot=0.82, slot_pitch=3.4)
-    return v
-
-
-def plates(i):
-    m = MASSES[i]
-    if m['level']:
-        tray(m['cx'], m['cy'], m['hx'] + 0.7, m['hy'] + 0.7, m['z0'] - 0.8, t=0.8)
-
-
-def cage(i, h=16.0, bays=2, tiers=3):
-    m = MASSES[i]
-    crown(m['cx'], m['cy'], m['hx'] * 0.58, m['hy'] * 0.58, m['z1'], m['z1'] + h,
-          bays=bays, tiers=tiers, bar=0.15, mast_h=h * 0.7, masts=2 if m['hx'] > 8 else 1)
 
 
 # the datum every mass references: one vertical axis through the composition, and one ground plane.
@@ -565,11 +480,16 @@ def _guard():
     for node in ast.parse(src).body:
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
             names.setdefault(node.name, []).append(node.lineno)
+    bad = []
     for name, lines in sorted(names.items()):
         fn = globals().get(name)
         h = hashlib.md5(inspect.getsource(fn).encode()).hexdigest()[:8] if callable(fn) else '--------'
-        flag = '  SHADOWED x%d at lines %s' % (len(lines), lines) if len(lines) > 1 else ''
-        print('[def] %-10s %s%s' % (name, h, flag))
+        if len(lines) > 1:
+            bad.append('%s x%d at lines %s' % (name, len(lines), lines))
+        print('[def] %-10s %s' % (name, h))
+    if bad:                      # a duplicate is a build failure, not a line to scroll past
+        raise SystemExit('[def] BUILD REFUSED: a name is defined more than once, so the first body is dead code: '
+                         + '; '.join(bad))
 
 
 _guard()
@@ -587,3 +507,11 @@ def _inputs():
 
 
 _inputs()
+
+
+def _params():
+    print('[scene] WIN=%s STEP=%s WINDOW_LEVELS=%s WINGS=%s FUSE=%s GLASS=%s' % (
+        dict(WIN), STEP, WINDOW_LEVELS, os.environ.get('WINGS', '1'), FUSE, os.environ.get('GLASS', '0')))
+
+
+_params()

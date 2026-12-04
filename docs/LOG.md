@@ -1933,3 +1933,43 @@ Anti-aliasing. `SS` is the supersample factor and it defaults to 2-3 in `scripts
 The connector was one box 36 m tall and 18 m wide standing in the middle of the composition. A single blank plane that size is a massing fault before it is a material one: it catches the key flat on, so no treatment of it can read as anything but the palest surface in the frame. It is now four stacked bands of 18 m, alternating in and out in plan (shrink 0.10, -0.08, 0.14), with a projecting tray at every break. Total height is unchanged, so the fitted band profile does not move. The middle of the frame now carries three horizontal breaks instead of one unbroken plane.
 
 Every render now prints the flags that change its image, with the definition guard: `[render] W=520 H=712 SS=2 SPS=1.0 CLAY=1 BLUE=frame BLUE_DENS=20`. Two passes went to an unknown default in this project today (a shadowed definition and `SS`), and both would have been caught by the render saying what it was. A render that does not state its inputs is not evidence.
+
+## pass 27 (agent: advanced buildings) - the scrim comes off, the wings become floor plates, the blowout is found
+
+Three changes, one pass, all in the clay view at 400 px.
+
+The diagonal lattice. It was on every stack and it read as a construction scrim, so it now sits only on the main base, which is the one place the reference carries a diagonal exoskeleton. Secondary, connector and right-hand masses lose it entirely. Mean absolute band error: 0.055 -> 0.059 (four thousandths, inside noise). The scrim was not carrying the silhouette.
+
+The wings. A solid box with a tray around it read as a pale slab. Each wing is now two floor plates 0.45 m thick, a glazed band between them in the opaque frame group, and three columns at the free end. That is what the reference's projections are: cantilevers, not boxes.
+
+The blowout. The white area was not emission. It was the lighting sum clipping on a face square to the key. There is no emission term in the clay pass; the key and ambient together exceeded 1.0. Key scaled to 0.56 and ambient to 0.40, wrap 0.58. Measured after: zero pixels above 250 in the subject, maximum 220, mean 100.8. Before, the wing tops sat at 255 across whole plates.
+
+Also worth recording: scenes/bldg1.py had accumulated duplicate `def wing` and `def bridge` definitions over earlier passes, and the last definition wins. An edit to the first wing body had no effect on the render at all for two passes. If a change renders identically, check for a duplicate definition before touching the geometry again.
+
+## pass 28 (agent: advanced buildings) - a duplicate build, a build-time guard, and the reference's facade measured
+
+The podium was built twice. Every number in the "the numbers" block existed as two identical copies, so every podium element was added twice at the same coordinates. That is a coplanar double surface and it is the fine light-dark checker that made the stacks read as knitted fabric rather than as a wall. Removed; one copy of the podium now.
+
+Two definitions of eight names. `body`, `bridge`, `cage`, `colonnade`, `envelope`, `mass`, `plates` and `tray` were each defined twice in the file, and Python keeps the last. An edit to the first `wing` body rendered identically for two passes because the second definition was in force. The file now prints, at build time, each definition's source hash and a `SHADOWED xN` line naming the duplicate line numbers. Rule, recorded in AUTHORING.md: a render identical to the last one is a claim the edit did not take, and the guard is the cheap check.
+
+The reference's facade, measured rather than assumed. Run-length analysis on two facade patches at full resolution (threshold at (mean+min)/2): dark runs are 2 px wide with light runs of 5-14 px between them, horizontally and vertically. At the reference's own scale (about 16 px/m) that is thin dark lines of roughly 0.12 m against light fields of 0.3-0.9 m: a curtain wall of fine mullions and slab lines, not punched masonry cells. Our openings are the inverse of that, thick dark holes with piers thinner than the opening, which is why the wall reads as a dark grid. The cell question is therefore not a proportion constant to retune but a different facade type; recorded before changing it.
+
+Anti-aliasing. `SS` is the supersample factor and it defaults to 2-3 in `scripts/mesh_scene.py`; every render this session was made at `SS=1`, which is why every silhouette edge is stair-stepped. Raising it is not available on this machine: `SS=2` and `SS=3` at 760 px both die silently after the displacement pass, and a 1520 px frame at `SS=1` dies in the blue-noise sampling, on a box with 2 GB. An anti-aliased frame needs either a smaller subject frame, a memory-lean render path, or the renderer's own change; that is a render-side question, not a scene one.
+
+## pass 29 (agent: advanced buildings) - the connector is four bands, and every render now states its own inputs
+
+The connector was one box 36 m tall and 18 m wide standing in the middle of the composition. A single blank plane that size is a massing fault before it is a material one: it catches the key flat on, so no treatment of it can read as anything but the palest surface in the frame. It is now four stacked bands of 18 m, alternating in and out in plan (shrink 0.10, -0.08, 0.14), with a projecting tray at every break. Total height is unchanged, so the fitted band profile does not move. The middle of the frame now carries three horizontal breaks instead of one unbroken plane.
+
+Every render now prints the flags that change its image, with the definition guard: `[render] W=520 H=712 SS=2 SPS=1.0 CLAY=1 BLUE=frame BLUE_DENS=20`. Two passes went to an unknown default in this project today (a shadowed definition and `SS`), and both would have been caught by the render saying what it was. A render that does not state its inputs is not evidence.
+
+## pass 30 (agent: advanced buildings) - the duplicate becomes a build failure, the scene prints its numbers, and the facade inverts
+
+Three things, all of them about a build stating what it is.
+
+A shadowed definition now refuses the build. `_guard()` prints every definition's source hash and exits non-zero naming the duplicates, because a second definition silently making the first dead is a failure, not a line to scroll past. To make the build run at all, the eight duplicates were removed: the second copies of `mass`, `body`, `envelope`, `plates`, `cage`, `bridge`, `colonnade` and `tray` are gone and the first copies stand. Note which copy was in force before: the second, so the facade edit made at the first copy had been rendering as nothing.
+
+The scene prints its own numbers next to the render flags: `[scene] WIN={...} STEP=0.38 WINDOW_LEVELS=(2, 3) WINGS=1 FUSE=False GLASS=0`. The window parameters are one `WIN` dict that both the geometry and the print read, so the two cannot drift apart.
+
+The facade inversion, first pass. The reference's bays measure about 1.5-2 m at its own scale (10 px/m over a 140 m composition) with mullions near 0.2 m, so the bays are finer and the solid parts thinner than ours were. `adv1.windows` gained a `zfill` parameter (it was hard-coded at 0.6 of the floor, which capped every opening at 2.5 m and forced a spandrel no setting could remove), and the windowed levels now cut 3.0 m of a 3.4 m bay to 0.86 of the floor, leaving a 0.4 m mullion and a 0.6 m slab band: glazing with mullions rather than punched holes. The glass facades also gained sub-mullions at 0.85 m, because a bay that reads as one dark rectangle is a flat-on face with nothing at its own scale. The podium now reads as glazing with mullions; the windowed stacks still read coarser than the reference, and the next step is to take the bay pitch from 2.6 m to about 1.9 m with 0.6 m sub-mullions.
+
+Recorded for the LOG, from Main: a large plane facing the key has nothing to read at its own scale, so the fix is to break the plane or to give it detail at that scale, and no amount of material tuning does either.
