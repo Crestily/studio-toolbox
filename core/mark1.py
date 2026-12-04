@@ -393,7 +393,7 @@ def _boundary(marked, u, theta, region, nbins=64, which="u"):
 
 
 def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=64, radius=None, marked=None,
-            u_length=None, weights=None, alpha=None, weight_thr=0.5):
+            u_length=None, weights=None, alpha=None, weight_thr=0.5, numeric_bins=160):
     """Where did the marking land?
 
     u, theta: per-point parametric coordinates (theta in radians). colour: per-point RGB. region: Region.
@@ -404,6 +404,8 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
     placement failure under argmax counting and as full coverage under weights.
     alpha: optional; the marking's painted strength per point (default 1 where the colour rule says marked, else 0).
     weight_thr: the argmax threshold (default 0.5): a point counts as belonging to the marking's part above it.
+    numeric_bins: raster size for the boundary of a PredicateRegion (default 160); raise it for a stripe narrower
+    than about one cell.
     u_length: optional; the part's length in the same units as radius, so u as a path FRACTION becomes a length
     (u * u_length). Without it a region that is round in (u, theta) is a different shape on every part: with
     u_length 4 and radius 0.5, equal u and theta widths are 8 times longer along the part than round it, which is the
@@ -546,7 +548,7 @@ def measure(u, theta, colour, region, mark_colour, tol=0.06, space="lab", nbins=
     if region.theta_range:
         b["theta"] = _boundary(marked, u, theta, region, nbins=nbins, which="theta")
     if not b and isinstance(region, PredicateRegion):
-        nb = _numeric_boundary(region, marked, u, theta, u_length=u_length, radius=radius)
+        nb = _numeric_boundary(region, marked, u, theta, nbins=numeric_bins, u_length=u_length, radius=radius)
         if nb:
             b["numeric"] = nb
     res["boundary"] = {k: v for k, v in b.items() if v}
