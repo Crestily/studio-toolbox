@@ -18,3 +18,19 @@ Files: engine/{graph,ops,interp,fields,expr,geom,render,draw,run}.py, engine/pro
 - Programs: tree_v1 (trunk, 8 limbs on golden angle, recursive subtrees inside an envelope field, prune, leaf clumps) and building_v1
   (mass derivation by Rewrite from the buildings agent's pass-13 vocabulary, walls, bays, storeys, fins, bands, diagrid, cages, columns, bridges).
 - Failures are recorded in `graph.reports` (constraint, checked, failed, failed ids, worst residual) and shown in the graph JSON.
+
+## Capability 2 (13:03 PST): leaves bound to branch order (tree_v2)
+Image: engine/renders/tree_v2_full_three4.png (+ _struct, _graph). Program engine/programs/tree_v2.json = tree_v1 with two edits:
+Measure pipe=true, and the leaf Distribute selects `where: strahler<=1` with density `1.0*(1+0.8*crown)` (per unit length of the finest order).
+Strahler histogram of the 11.8k twig segments: 1:7718, 2:2657, 3:946, 4:336, 5:117, 6:45, 7:13. Leaves sit only on order 1: 1174 clumps (v1: 1547 by length).
+No tree code: the selector reads a property that the generic Measure op computed.
+
+## Capability 3 (13:03 PST): per-node inspector
+`python3 -m engine.inspect_graph engine/renders/<name>_graph node ID | reports | tag TAG | order TAG PROP`.
+node prints frame, props, parent, in/out relations by tag, emitted child ids, instances hosted by that node, constraint reports naming it.
+
+## Capability 4 (13:04 PST): Constraint calls core/constrain1.py
+Constraint with `points: <set>` and kind `spacing` (constrain1.min_distance) or `inside_field` (constrain1.inside, sdf = -field). The constrain1 report
+entries are copied into graph.reports unchanged (name, ok, worst, failed point indices) plus point and host element ids that moved more than warn_move.
+`apply:false` = check only. tree_v2: spacing r=0.35 -> 860 of 1174 clump points moved (max 0.38), ok. inside_field(crown) check-only: ok=False, 218 points
+outside the crown (worst 0.007 outside), listed. prune_tips reports now carry the removed ids.

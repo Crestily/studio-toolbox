@@ -663,7 +663,36 @@ def op_Set(c, st):
     return ids
 
 
+def _c1():
+    import os, sys
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core')
+    if root not in sys.path: sys.path.insert(0, root)
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('constrain1_core', os.path.join(root, 'constrain1.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
+
+
+def _constrain1_points(c, st):
+    """Constraints on a point set, solved by core/constrain1.py; its report entries go into g.reports unchanged, with the
+    ids of the points that failed (point-set index, host element id)."""
+    g = c.g; ps = g.points[st['points']]; k1 = _c1(); P0 = ps.pos.copy(); kind = st['kind']
+    if kind == 'spacing': res = k1.min_distance(P0, st['r'], iters=st.get('iters', 60), seed=st.get('seed', 0))
+    elif kind == 'inside_field':
+        res = k1.inside(P0, lambda P: -c.F(st['field'], np.asarray(P, float)), margin=st.get('margin', 0.0))
+    else: raise ValueError('unknown point constraint ' + kind)
+    newp = np.asarray(res.points, float)
+    moved = np.linalg.norm(newp - P0, axis=1)
+    if st.get('apply', True): ps.pos = newp      # apply:false = check only, the report still names every point it would move
+    fails = [dict(r) for r in res.report if not r.get('ok', True)]
+    g.reports.append(dict(constraint=kind, source='constrain1', points=st['points'], checked=len(P0), moved=int((moved > 1e-9).sum()),
+                          max_move=float(moved.max()) if len(moved) else 0.0, ok=bool(res.ok), constrain1_report=[dict(r) for r in res.report],
+                          message=res.message(), failed_points=[int(i) for i in np.where(moved > st.get('warn_move', 1e9))[0][:50]],
+                          failed_hosts=[int(ps.host[i]) for i in np.where(moved > st.get('warn_move', 1e9))[0][:50]]))
+    return list(range(len(P0)))
+
+
 def op_Constraint(c, st):
+    if 'points' in st: return _constrain1_points(c, st)
     g = c.g; kind = st['kind']; ids = c.select(st['on'])
     if kind == 'contain':          # every selected element lies inside a field's region; others are clamped back, tagged or removed
         P = np.array([g.nodes[i].end if g.nodes[i].shape == 'seg' else g.nodes[i].centre for i in ids]); f = c.F(st['field'], P)
@@ -683,7 +712,7 @@ def op_Constraint(c, st):
             P = np.array([g.nodes[i].end for i in cand]); f = c.F(st['field'], P)
             for i, v in zip(cand, f):
                 if v < 0: g.nodes[i].layer = 'removed'; removed += 1
-        g.reports.append(dict(constraint='prune_tips', field=st['field'], checked=len(ids), failed=removed, action='removed thin tips outside region'))
+        g.reports.append(dict(constraint='prune_tips', field=st['field'], checked=len(ids), failed=removed, failed_ids=[i for i in ids if g.nodes[i].layer == 'removed'][:200], action='removed thin tips outside region'))
         return removed
     if kind == 'connected':        # relation check: every element reaches a root through parents; raises when one floats
         roots = 0; bad = []
