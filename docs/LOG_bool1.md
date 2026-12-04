@@ -471,3 +471,22 @@ disagree with neither being wrong: duplicate_triples 0 vs coincident_triangles 2
 the check ran, not only what it looked at. validate() now states its stage in the line ("post-weld at 1e-9 x scale"), and
 coincident_triangles() says so in its docstring. The form agent's control: three vertices placed 1e-9 from the originals come back
 as an exact triple, because the weld ate the distinction.
+
+## 4 Dec 3:57 PM - the five components are DEBRIS (2, 2, 2, 4 faces), not retained internal surfaces; 2 mm of real separation clears the union
+
+Per-component of A+B (25702 faces): one real surface of 25692 faces (signed volume +7.13e-05, bbox 0.4333 x 0.2526 x 0.0205) and
+FOUR fragments of 2, 2, 2 and 4 faces, signed volumes +5.2e-20, +7.1e-19, -1.3e-19, -6.0e-16, bboxes of a few millimetres. So the
+extra components are debris the union emits, not pieces of A retained inside B: nothing sits at depth 1 and nothing carries real
+volume. (My earlier "five components" number was right; the guess that they were retained internal surfaces was main's and is now
+refuted by the signed volumes.)
+
+Placement test, moving blade 4 by a real distance in z before the union:
+  dz 0.000 m: 1 non-manifold, 2 flipped, 5 components (the case above)
+  dz 0.002 m: 0 nm, 0 flipped, ONE component, 27378 faces - clean
+  dz 0.005 m: 1 nm, 2 flipped, 4 components - defective again
+  dz 0.010 m: 0 nm, 0 flipped, ONE component, 24092 faces - clean
+So 2 mm of real separation makes the same four blades union cleanly as a single component: the coincident edge and the debris are
+one fault, and it is placement-sensitive. But the component count is NOT monotone in dz (1, 4, 1), so dz is sampling
+configurations rather than addressing a cause - the same shape as the nudge sweep. The honest statement for the eagle scene: the
+boolean needs the blades separated by more than a cell, and "separated" has to be checked per configuration, not assumed from a
+distance.
