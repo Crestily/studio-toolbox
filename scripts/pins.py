@@ -311,8 +311,8 @@ def _cost_entries():
     out = {}
     for k, v in raw.items():
         if isinstance(v, dict):
-            out[k] = dict(seconds=float(v.get('seconds') or 0.0), floor=True, load=v.get('load'),
-                          kills=int(v.get('kills') or 1), at=v.get('at'))
+            out[k] = dict(seconds=float(v.get('seconds') or 0.0), floor=bool(v.get('floor')), load=v.get('load'),
+                          kills=int(v.get('kills') or 1), at=v.get('at'), lo=v.get('min'), hi=v.get('max'))
         else:
             try:
                 out[k] = dict(seconds=float(v), floor=False, load=None, kills=0, at=None)
@@ -330,6 +330,36 @@ def _measured():
 def _floor_of(path):
     e = _cost_entries().get(path)
     return e if (e and e['floor']) else None
+
+
+def _swing():
+    """THE BOX'S SWING, RE-DERIVED FROM THIS CLONE'S OWN RECORDS ON EVERY RUN, never a constant.
+
+    A pin's cost is a property of the pin and load is a property of the moment, so the ratio between the slowest and the fastest
+    measurement of the SAME pin is the box's swing and nothing else. It is recomputed here because nineteen agents on one core tonight
+    is not a law: if that becomes thirty, the swing grows and a target written down as "47 s" silently becomes wrong. With no pin
+    measured twice there is no evidence, and the number says so instead of passing a default off as a measurement.
+    """
+    rs = []
+    for _k, e in _cost_entries().items():
+        if e['floor']:
+            continue
+        _lo, _hi = e.get('lo'), e.get('hi')
+        if _lo and _hi and float(_hi) > float(_lo) * 1.02:
+            rs.append(float(_hi) / float(_lo))
+    if not rs:
+        return 2.1, 0
+    rs.sort()
+    return rs[len(rs) // 2], len(rs)
+
+
+def _bound():
+    """The bound a unit is actually run under. PIN_BOUND lives in commit.sh (default 100 s under a 118 s window); the env name is
+    the same one, so the plan and the guard cannot disagree about the number they are both talking about."""
+    try:
+        return float(os.environ.get('STUDIO_PIN_BOUND', '100'))
+    except Exception:
+        return 100.0
 
 
 def _fallback_cost():
@@ -741,6 +771,17 @@ def main(argv):
                       'nothing more. A floor is unplannable: the unit that holds it runs that pin ALONE as its own re-measure, and the '
                       'number it measures replaces the floor. Two kills at the bound and the PIN has to be split.'
                       % (len(_fl), ', '.join(os.path.basename(q) for _k, q, _e in _fl)))
+            _sw, _sn = _swing()
+            _bd = _bound()
+            print('SWING %.2fx %s; load now %s; with a %.0f s bound a unit is safe only under %.0f s'
+                  % (_sw, ('from %d pin(s) measured more than once in this clone' % _sn) if _sn else
+                     'is the DEFAULT - no pin in this clone has been measured twice, so nothing here derived it',
+                     _load_avg(), _bd, _bd / _sw))
+            for _k, _g in enumerate(groups):
+                _w = load[_k] * _sw
+                if _w > 0.9 * _bd:
+                    print('NEAR THE BOUND: unit %d worst case %.0f s (%.0f s x %.2f) against a %.0f s bound - only just inside, so a '
+                          'bad night kills it' % (_k + 1, _w, load[_k], _sw, _bd))
             print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
             return 0
         pins = groups[max(0, min(len(groups) - 1, grp - 1))]
@@ -764,13 +805,20 @@ def main(argv):
                       'units; if it IS that pin, two runs at the bound have both died and the PIN has to be split.'
                       % (grp, of, _e['seconds'], _e['load'], _e['kills'], os.path.basename(_q)), file=sys.stderr)
                 return 8
-        if _guard > 0.7 * _window:
+        _sw, _sn = _swing()
+        _bd = _bound()
+        _worst = _guard * _sw
+        if _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
-            print('REFUSED: unit %d of %d is annotated at ~%.0f s against a %.0f s window - within 30 per cent, so it cannot report its own '
-                  'verdict inside the window that runs it. Re-plan with more units (--of %d) rather than raising the bound.%s'
-                  % (grp, of, _est, _window, of * 2, _solo), file=sys.stderr)
+            print('REFUSED: unit %d of %d is estimated at ~%.0f s and this box swings %.2fx (%s), so its worst case is %.0f s against a '
+                  '%.0f s bound - it cannot report its own verdict inside the window that runs it. Split it rather than raising the '
+                  'bound.%s' % (grp, of, _est, _sw, ('from %d pin(s) measured more than once' % _sn) if _sn else 'a default, no pin here '
+                  'has been measured twice', _worst, _bd, _solo), file=sys.stderr)
             return 8
+        if _guard and _worst > 0.9 * _bd:
+            print('NEAR THE BOUND: unit %d of %d worst case %.0f s (%.0f s x %.2fx) against a %.0f s bound - only just inside, so a bad '
+                  'night kills it' % (grp, of, _worst, _est, _sw, _bd), file=sys.stderr, flush=True)
         print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
     for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
         if p not in pins:
@@ -881,7 +929,16 @@ def main(argv):
         _c = json.load(open(_cf)) if os.path.exists(_cf) else {}
         for _k, _r in results.items():
             if _r.get('status') in ('green', 'red'):
-                _c[_k] = round(float(_r.get('seconds') or 0), 2)
+                _s = round(float(_r.get('seconds') or 0), 2)
+                # EVERY MEASUREMENT IS KEPT AS A RANGE, because the swing is the ratio between the fastest and the slowest measurement
+                # of the same pin and it cannot be recovered from the latest one alone.
+                _p = _c.get(_k)
+                _lo = _hi = _s
+                if isinstance(_p, dict) and not _p.get('floor'):
+                    _lo = min(_s, float(_p.get('min', _s))); _hi = max(_s, float(_p.get('max', _s)))
+                elif isinstance(_p, (int, float)):
+                    _lo = min(_s, float(_p)); _hi = max(_s, float(_p))
+                _c[_k] = dict(seconds=_s, load=_load_avg(), min=_lo, max=_hi)
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
     except Exception:
         pass
