@@ -2273,3 +2273,26 @@ that predates all of them.
 The scene is a body nobody designed as a test, it fails with 21 to 78 open edges depending on the tree, and it belongs in the audit as a
 row. It is the tower pair's sibling: a level-7 union_many step with 1850 faces in and a hole out, first bad edge at the same point in all
 four columns.
+
+## 7:22 PM - shade1_building bisected across the five commits: the gap is mine, and it is spread
+
+One build per commit, from scratch, same probe. Boundary / flipped / faces out at union_many level 7:
+
+    origin/main 66e67e5 (before 39bfc0d)   21 / 0 / 5395
+    39bfc0d                                28 / 0 / 5554
+    43dc296                                35 / 0 / 5555
+    6a303b2                                35 / 0 / 5555
+    d5133ff                                66 / 4 / 5384
+    d84a124                                66 / 4 / 5384
+    HEAD bb2389d (tonight's reverts)       27 / 0 / 5389
+
+ALL FIVE ARE MY OWN WORK from earlier tonight, not another agent's - so there is nobody to route this to. The shape is a slow regression with
+two steps and a cliff: +7 at 39bfc0d (separate this-pass duplicates, restore a refused split's parent), +7 again at 43dc296, nothing at
+6a303b2, then +31 and four flipped edges at d5133ff (the edge-count duplicate test plus the transaction). Tonight's reverts take it from
+66 back to 27, which is below every intermediate commit and still above origin/main's 21.
+
+So the remaining 6 edges live in 39bfc0d and 43dc296 - the duplicate-set separation and the restore-parent - and the guard narrowing that
+tonight withdrew was worth 39 of the 45 edges the cliff added.
+
+NOT CLAIMED: that 21 is the floor. origin/main is a tree that cannot rebuild this scene either; 21 is simply the best number any column has
+shown.
