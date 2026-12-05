@@ -104,24 +104,79 @@ def audit(V, F, name='mesh', quiet=False):
                 closed=(boundary == 0 and nonmanifold == 0))
 
 
+def provenance(scene, export=None):
+    """WHAT WAS AUDITED, IN BYTES: the scene file, its sha256, the commit that produced it, and the sha256 of the
+    exported mesh. A number that does not say which file it came from is not a measurement of anything - the first
+    audit of this eagle was taken on a pre-rebuild file at 36,937 triangles while the current build is 23,640."""
+    import hashlib, os, subprocess
+    def sha(p):
+        h = hashlib.sha256()
+        with open(p, 'rb') as f:
+            for chunk in iter(lambda: f.read(1 << 20), b''):
+                h.update(chunk)
+        return h.hexdigest()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        commit = subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
+        dirty = subprocess.check_output(['git', '-C', root, 'status', '--porcelain', '--untracked-files=no'], text=True).strip()
+        commit = commit + (' +UNCOMMITTED CHANGES' if dirty else '')
+    except Exception as e:
+        commit = 'unknown (%s)' % e
+    print('  file      %s' % os.path.abspath(scene))
+    print('  scene sha256 %s' % sha(scene))
+    print('  commit    %s' % commit)
+    if export:
+        print('  export    %s' % os.path.abspath(export))
+        print('  export sha256 %s' % sha(export))
+        print('  NOTE: the mesh audited below IS this exported array set, not a re-export. A viewer that packs a')
+        print('        different mesh must be checked against this hash, or the audit is of a body nobody saw.')
+
+
 def main():
-    scene = sys.argv[1] if len(sys.argv) > 1 else 'scenes/eagle.py'
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('scene', nargs='?', default='scenes/eagle.py')
+    ap.add_argument('--export', default=None, help='write the audited mesh here (npz) and print its sha256')
+    ap.add_argument('--quiet-parts', action='store_true')
+    a = ap.parse_args()
     import importlib.util
-    spec = importlib.util.spec_from_file_location('scened', scene)
+    spec = importlib.util.spec_from_file_location('scened', a.scene)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    print('AUDIT %s' % scene)
-    r = audit(m.V, m.F, 'body')
-    tot = dict(boundary=r['boundary'], nonmanifold=r['nonmanifold'], degenerate=r['degenerate'])
+    V, F = np.asarray(m.V, float), np.asarray(m.F, int)
     parts = getattr(m, 'EXTRA_PARTS', None) or []
+    # THE WHOLE THING AS ONE ARRAY SET: the body, then every part, with the face indices offset. This is the exact
+    # geometry a viewer packs, so auditing it and hashing it is auditing the body rather than a description of it.
+    Vs, Fs, spans = [V], [F], [(0, len(V), len(F), 'body')]
+    off = len(V)
     for i, (P, Q) in enumerate(parts):
-        rp = audit(P, Q, 'part %d' % i)
-        for k in tot:
-            tot[k] += rp[k]
-    print('  %-22s %d parts audited' % ('parts', len(parts)))
+        Vs.append(np.asarray(P, float)); Fs.append(np.asarray(Q, int) + off)
+        spans.append((off, off + len(P), len(Q), 'part %d' % i))
+        off += len(P)
+    Vall, Fall = np.vstack(Vs), np.vstack(Fs)
+    if a.export:
+        np.savez(a.export, V=Vall, F=Fall,
+                 spans=np.array([[s0, s1, s2] for (s0, s1, s2, _) in spans], int),
+                 labels=np.array([s3 for (_, _, _, s3) in spans]))
+    print('AUDIT')
+    provenance(a.scene, a.export)
+    print('  mesh      %d V %d F  (%d part entries)' % (len(Vall), len(Fall), len(parts)))
+    r = audit(Vall, Fall, 'whole build')
+    print('  parts, one solid each:')
+    bad = []
+    for i, (P, Q) in enumerate(parts):
+        rp = audit(P, Q, 'part %d' % i, quiet=a.quiet_parts)
+        if rp['boundary'] or rp['nonmanifold'] or rp['degenerate'] or rp['components'] != 1:
+            bad.append((i, rp))
+    if a.quiet_parts:
+        print('    %d of %d parts have a fault (boundary, non-manifold, degenerate, or not one component)'
+              % (len(bad), len(parts)))
+        for i, rp in bad:
+            print('      part %2d  boundary %3d  non-manifold %2d  degenerate %4d  components %2d'
+                  % (i, rp['boundary'], rp['nonmanifold'], rp['degenerate'], rp['components']))
     print('  GATE boundary edges %d (limit 0) | non-manifold edges %d (limit 0) | degenerate triangles %d (limit 0)'
-          % (tot['boundary'], tot['nonmanifold'], tot['degenerate']))
-    return 0 if (tot['boundary'] == 0 and tot['nonmanifold'] == 0 and tot['degenerate'] == 0) else 1
+          % (r['boundary'], r['nonmanifold'], r['degenerate']))
+    return 0 if (r['boundary'] == 0 and r['nonmanifold'] == 0 and r['degenerate'] == 0) else 1
 
 
 if __name__ == '__main__':
