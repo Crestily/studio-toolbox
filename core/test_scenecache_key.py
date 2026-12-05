@@ -14,7 +14,10 @@ So the assertions here are on the failure mode, not on the label:
   4. The per-region checkpoint's stem changes with the code even when the caller passes the same region name, because the
      caller's key names WHERE in the build, not what the build is made of.
   5. The header names the commit, the core hash and the boolean's default repair flag on both paths.
-  6. TWO KEYS, not one: the CUT key (what the point set is made of) and the DRAW key (camera, clay, look knobs). A camera
+  6. WHICH STUDIO_* VARIABLES CAN REACH THE BUILD IS MEASURED: the build's own reads of os.environ are recorded, and a knob
+     the build never reads stays out of the cut key. No evidence about a build (it ran before the cache could watch it)
+     keeps every variable in, because no evidence is not evidence of absence.
+  7. TWO KEYS, not one: the CUT key (what the point set is made of) and the DRAW key (camera, clay, look knobs). A camera
      change must reload the point set, not rebuild it - and a cut change must still rebuild with the camera held still.
      One key for both is a key broader than its subject: measured, a camera move cost a 48 s rebuild of an unchanged mesh.
 """
@@ -172,6 +175,92 @@ chk('a CUT change rebuilds even when the camera is unchanged', len(entries) == 2
 chk('...and the miss names the cut axis that moved',
     'CUT KEY MOVED' in buf.getvalue() and 'code ' in buf.getvalue(), [l for l in buf.getvalue().splitlines() if 'CUT KEY' in l][0][:200])
 SC.CACHE_DIR = saved_cache
+
+
+# 10-12. WHICH STUDIO_* VARIABLES BELONG IN THE CUT KEY IS MEASURED, NOT GUESSED FROM THEIR NAMES. The build's own reads of
+# os.environ are recorded during the build; a knob the build never reads cannot change the mesh, so it stays out of the cut
+# key. Guessing instead would be the same fault in the other direction: a key narrower than its subject, serving a stale mesh.
+open(os.path.join(scenes_tmp, 'pin_scene_envread.py'), 'w').write(
+    "import os, numpy as np\n"
+    "K = os.environ.get('STUDIO_PIN_KNOB', '0')\n"
+    "PARTS = [dict(verts=np.zeros((4, 3)) + float(K), faces=np.array([[0, 1, 2]]))]\nNAMES = ['a']\nINFO = {}\n")
+open(os.path.join(scenes_tmp, 'pin_scene_noknob.py'), 'w').write(
+    "import numpy as np\n"
+    "PARTS = [dict(verts=np.zeros((4, 3)), faces=np.array([[0, 1, 2]]))]\nNAMES = ['a']\nINFO = {}\n")
+env_saved = {k: os.environ.get(k) for k in ('STUDIO_PIN_KNOB', 'STUDIO_COV_KERNEL')}
+SC.CACHE_DIR = os.path.join(tmp, 'env_cache')
+os.environ['STUDIO_PIN_KNOB'] = '1'
+with contextlib.redirect_stdout(io.StringIO()):
+    SC.build_or_load('pin_scene_envread', CAM_A)
+ent = [json.load(open(os.path.join(SC.CACHE_DIR, f))) for f in os.listdir(SC.CACHE_DIR) if f.endswith('.json')]
+chk('a STUDIO_* variable the BUILD reads is recorded on the entry',
+    len(ent) == 1 and ent[0].get('env_watched') and 'STUDIO_PIN_KNOB' in (ent[0].get('env_reads') or []),
+    'env_reads=%s watched=%s' % (ent[0].get('env_reads'), ent[0].get('env_watched')) if ent else 'no entry')
+chk('...and changing it moves the CUT key, because the build can see it',
+    'STUDIO_PIN_KNOB=1' in (SC._axes('pin_scene_envread', CAM_A, False, env_keys=SC._recorded_env('pin_scene_envread')[0])[0]['env'] or ''))
+os.environ['STUDIO_PIN_KNOB'] = '2'
+with contextlib.redirect_stdout(io.StringIO()):
+    SC.build_or_load('pin_scene_envread', CAM_A)
+n_env = len([f for f in os.listdir(SC.CACHE_DIR) if f.endswith('.npz')])
+chk('a value change on a variable the build reads REBUILDS', n_env == 2, '%d entries' % n_env)
+
+# 11. A render knob the build never reads: no rebuild, but the draw key moves.
+os.environ.pop('STUDIO_PIN_KNOB', None)
+os.environ['STUDIO_COV_KERNEL'] = '3'
+with contextlib.redirect_stdout(io.StringIO()):
+    SC.build_or_load('pin_scene_noknob', CAM_A)
+before_k = SC._draw_key('pin_scene_noknob', CAM_A, False, env_keys=SC._recorded_env('pin_scene_noknob')[0])
+os.environ['STUDIO_COV_KERNEL'] = '5'
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    SC.build_or_load('pin_scene_noknob', CAM_A)
+def _n(mod):
+    return len([f for f in os.listdir(SC.CACHE_DIR) if f.endswith('.json')
+                and json.load(open(os.path.join(SC.CACHE_DIR, f))).get('module') == mod])
+n_nok = _n('pin_scene_noknob')
+chk('a render knob the build never reads does NOT rebuild the point set', n_nok == 1, '%d entries for pin_scene_noknob' % n_nok)
+chk('...and it moves the DRAW key instead', before_k != SC._draw_key('pin_scene_noknob', CAM_A, False, env_keys=SC._recorded_env('pin_scene_noknob')[0]))
+
+# 12. The module was already imported before the cache could watch it (the scripts/cache_scene.py shape): no evidence about
+# what the build reads, so EVERY variable stays in the cut key. No evidence is not the same as evidence of absence.
+open(os.path.join(scenes_tmp, 'pin_scene_prebuilt.py'), 'w').write(
+    "import numpy as np\n"
+    "PARTS = [dict(verts=np.zeros((4, 3)), faces=np.array([[0, 1, 2]]))]\nNAMES = ['a']\nINFO = {}\n")
+import pin_scene_prebuilt            # noqa: F401  - the build runs here, before the cache has seen this module at all
+with contextlib.redirect_stdout(io.StringIO()):
+    SC.build_or_load('pin_scene_prebuilt', CAM_A)
+ent = [json.load(open(os.path.join(SC.CACHE_DIR, f))) for f in os.listdir(SC.CACHE_DIR) if f.endswith('.json')]
+unwatched = [e for e in ent if e.get('module') == 'pin_scene_prebuilt' and not e.get('env_watched')]
+chk('a build the cache could not watch keeps every STUDIO_* variable in the cut key',
+    len(unwatched) == 1 and 'STUDIO_COV_KERNEL=5' in (unwatched[0]['cut_axes'].get('env') or ''),
+    (unwatched[0]['cut_axes'].get('env') or '')[:120] if unwatched else 'no unwatched entry')
+# 13. A build input OUTSIDE the STUDIO_ prefix. scenes/shade1_test_tube.py reads TEST_VARIANT and its mesh changes with it,
+# so a key that globs only STUDIO_* is narrower than its subject - the other direction of the same fault.
+open(os.path.join(scenes_tmp, 'pin_scene_othervar.py'), 'w').write(
+    "import os, numpy as np\n"
+    "K = os.environ.get('PIN_VARIANT', 'raw')\n"
+    "PARTS = [dict(verts=np.zeros((4, 3)) + (1.0 if K == 'blue' else 0.0), faces=np.array([[0, 1, 2]]))]\n"
+    "NAMES = ['a']\nINFO = {}\n")
+os.environ['PIN_VARIANT'] = 'raw'
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    SC.build_or_load('pin_scene_othervar', CAM_A)
+chk('a build input outside the STUDIO_* prefix is carried in the cut key, and said out loud',
+    'PIN_VARIANT' in buf.getvalue() and 'NOT a STUDIO_* name' in buf.getvalue(),
+    [l for l in buf.getvalue().splitlines() if 'NOT a STUDIO' in l][0][:160] if 'NOT a STUDIO' in buf.getvalue() else 'no line')
+os.environ['PIN_VARIANT'] = 'blue'
+with contextlib.redirect_stdout(io.StringIO()):
+    SC.build_or_load('pin_scene_othervar', CAM_A)
+n_other = _n('pin_scene_othervar')
+chk('...so changing it REBUILDS instead of serving the mesh built under the other value', n_other == 2,
+    '%d entries for pin_scene_othervar' % n_other)
+os.environ.pop('PIN_VARIANT', None)
+for k, v in env_saved.items():
+    if v is None:
+        os.environ.pop(k, None)
+    else:
+        os.environ[k] = v
+SC.CACHE_DIR = saved_cache      # restored LAST: a test that writes into the repo's real cache dir leaves junk behind it
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)
