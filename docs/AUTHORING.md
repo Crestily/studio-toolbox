@@ -324,3 +324,15 @@ then `volume_after == volume_before`.
 
 Same family, from the other side: a report line that can be blank and is trusted while empty, and a helper that reported a
 level-2 cell it never built. A number that describes the intention rather than the artefact is not a measurement.
+
+## A render answers what it looks like; closure and parity answer what it is
+
+Four instrument faults in one night used one to answer the other's question. An offset spindle showed a circle on a rendered
+face that read as a hole - the outer sheet was closed (170332 faces, 255498 edges, every edge shared by exactly two) and 400
+rays from outside gave zero odd crossing counts, and the circle was the pointed end of the envelope seen down the long axis.
+A reconstruction inflated a radius; a probe measured a fillet instead of a wall; a window reported the view's tonal range
+instead of the panel's. None of them made the result look worse, which is why none prompted a second look.
+
+So: when a picture raises a question about topology, answer it with a closure test - cast N rays from outside the bounding box,
+count crossings per ray, and report the rays with an odd count. Zero odd means closed; anything else names the rays and the
+faces they hit. Cheap, general, and it answers the one question a render cannot.
