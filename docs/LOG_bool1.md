@@ -506,3 +506,26 @@ should mean fewer faces, so one of them is wrong". The volumes say both are righ
 overlap means more cutting work, not less: 27378 > 24092. Independent checks on both: V(A)+V(B)-V(A n B) agrees to 1.6e-4 and
 8e-5 relative, and a 200k-point Monte Carlo over the union bbox (inside() on both operands) gives 6.8467e-05 and 7.3944e-05,
 within its own sampling error of each. So neither clean result is clean-and-wrong, and a face count is not a proxy for volume.
+
+## 4 Dec 4:03 PM - grid phase test on the eagle pair: phase moves the count by 1-2 edges, not by hundreds
+
+Main's warning: the blend agent measured a plain hard union giving 271, 4, 6 and 0 non-manifold edges purely by shifting the
+extraction box, so a count may be a property of the grid phase rather than the geometry, and my dz sweep changed separation and
+phase together.
+
+What bool1 actually uses: NOT a marching-cubes extraction box. The grid is a broad phase over triangle centroids (_pairs), and the
+result is built by splitting triangles along their real intersections, so there is no resampling lattice whose phase decides the
+output. But the broad-phase cell boundaries still depend on absolute coordinates, so the test is whether a rigid shift of BOTH
+operands (relative geometry identical, absolute coordinates changed) moves the count.
+
+Measured on A + B (the eagle crossing pair), raw boolean, both operands shifted by delta along (1, 0.37, -0.21), scene scale 0.5020 m:
+  delta 0      m: 25726 faces, 3 nm, 6 flipped, 4 components
+  delta 5e-05  m: 25726 faces, 3 nm, 6 flipped, 4 components
+  delta 2e-04  m: 25728 faces, 3 nm, 6 flipped, 4 components
+  delta 5e-04  m: 25728 faces, 4 nm, 8 flipped, 5 components
+  delta 2e-03  m: 25726 faces, 3 nm, 6 flipped, 4 components
+  delta 5e-03  m: 25726 faces, 3 nm, 6 flipped, 4 components
+So phase is a REAL but second-order variable here: one shift in six moves the raw count from 3/6 to 4/8 and the component count from
+4 to 5; the rest are identical. It is not the 271-to-0 effect the blend agent saw, and it cannot explain the dz sweep's
+non-monotonicity, but it means every count quoted from this module should name the absolute position it was measured at. The dz
+sweep numbers stand as measured; they are now qualified by a known phase sensitivity of 1-2 edges.
