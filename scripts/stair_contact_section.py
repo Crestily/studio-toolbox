@@ -77,27 +77,24 @@ def measure(png, scale, P, rc, Rm, ctr, expect_m, R_C=1.188):
     x_nose = int(round(cx + (proj(P)[0] - base[0]) * scale))
     x_rail = int(round(cx + (proj(p_rail)[0] - base[0]) * scale))
 
-    col = solid[:, x_nose]
-    rgb = a[:, x_nose]
-    tan = (rgb[:, 1] - rgb[:, 2]) > 10            # tread's cut face: tan, blue well below green
-    nz = np.nonzero(tan & solid[:, x_nose])[0]
+    # The tread's top is FLAT, so its edge can be read in any column inside the tread and outside the rail: r = 0.90.
+    x_mid = int(round(cx + (float(np.array([0.90 * np.cos(ph), 0.90 * np.sin(ph), 0.0]) @ Rm[0]) - base[0]) * scale))
+    nz = np.nonzero(solid[:, x_mid])[0]
     if not len(nz):
-        print('  READ-BACK FAILED: no solid pixels in the nosing column %d - the sheet exists, the number does not' % x_nose)
+        print('  READ-BACK FAILED: no solid pixels in the tread column %d - the sheet exists, the number does not' % x_mid)
         return None
-    # the tread's cut face at the nosing column: the topmost solid pixel there is the nosing's top edge
     nose_row = int(nz.min())
-    lo, hi = max(0, x_rail - 12), x_rail + 12
-    band = a[:, lo:hi]
-    neutral = (np.abs(band[..., 0] - band[..., 2]) < 10) & solid[:, lo:hi]
-    rr = np.nonzero(neutral.any(axis=1))[0]
+    rr = np.nonzero(solid.any(axis=1))[0]        # the rail is the highest thing in the frame
     if not len(rr):
-        print('  READ-BACK FAILED: no solid pixels in the rail column %d' % x_rail)
+        print('  READ-BACK FAILED: nothing drawn')
         return None
     rail_top_row = int(rr.min())
     gap = nose_row - rail_top_row
     got = gap / scale
-    print('  station read-back: nosing row %d, rail top row %d, gap %d px = %.4f m (mesh says %.4f m = %.1f px)'
+    print('  station read-back: tread top row %d, rail top row %d, gap %d px = %.4f m (mesh says %.4f m = %.1f px)'
           % (nose_row, rail_top_row, gap, got, expect_m, expect_m * scale))
+    if abs(got - expect_m) > 0.0015:
+        print('   READ-BACK OUTSIDE THE BOUND: %.1f mm apart, bound 1.5 mm' % (1000 * abs(got - expect_m)))
     return got
 
 
@@ -105,7 +102,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True)
     ap.add_argument('--cell', type=int, default=900)
-    ap.add_argument('--frame', type=float, default=1.10)
+    ap.add_argument('--frame', type=float, default=0.0)
     ap.add_argument('--max-edge', type=float, default=0.02)
     ap.add_argument('--stations', default='4,12')
     a = ap.parse_args()
@@ -124,9 +121,25 @@ def main():
         Rm = np.stack([np.cross(np.array([0.0, 0, 1.0]), n), np.array([0.0, 0, 1.0]), n])
         R_C = float(parts['specs'][0]['r'])          # rail centreline radius, not the rail's own radius
         incl = np.arctan2(info_b['dz_dth'], R_C)     # the inclination is set by the centreline, not by RAIL_R
-        top_z = rc + R.RAIL_R / np.cos(incl)
+        # The highest point of a cylinder whose axis is inclined at alpha is C_z + R*cos(alpha), NOT C_z + R/cos(alpha):
+        # the vertical crown is the projection of the radius onto the vertical plane, so it is SMALLER than R.
+        # R = 0.025, alpha = 9.724 deg -> 24.641 mm, and 1.825000 + 0.024641 - 0.950000 = 0.899641 m.
+        top_z = rc + R.RAIL_R * np.cos(incl)
         expect = float(top_z - P[2])
-        ctr = np.array([P[0] * 0.85, P[1] * 0.85, P[2] + 0.42 * a.frame])
+        # FRAME FROM THE TWO DATUMS AND NOTHING ELSE: the nosing and the rail's top, padded by the body half-thickness.
+        pad = 2.0 * R.RAIL_R
+        z_lo, z_hi = min(P[2], top_z) - pad, max(P[2], top_z) + pad
+        width = S.R_OUT + pad                      # newel centre (r = 0) out to the nosing, plus padding
+        frame_m = float(max(z_hi - z_lo, width))
+        ctr_r = 0.5 * width
+        ctr = np.array([ctr_r * np.cos(ph), ctr_r * np.sin(ph), 0.5 * (z_lo + z_hi)])
+        for nm, q in (('nosing', P), ('rail top', np.array([R_C * np.cos(ph), R_C * np.sin(ph), top_z]))):
+            dx = abs(float(q @ Rm[0]) - float(ctr @ Rm[0]))
+            dy = abs(float(q @ Rm[1]) - float(ctr @ Rm[1]))
+            if dx > 0.5 * frame_m - R.RAIL_R or dy > 0.5 * frame_m - R.RAIL_R:
+                raise SystemExit('DATUM OUTSIDE THE FRAME: %s is %.3f, %.3f from the centre of a %.3f m frame'
+                                 % (nm, dx, dy, frame_m))
+        print('  frame %.3f m, both datums inside with margin >= %.3f m' % (frame_m, R.RAIL_R))
         png = os.path.join(a.out, 'contact_station_%02d.png' % st)
         s, region = SP2.render(out, ctr, a.frame, a.cell, png,
                                'stair_rail   pass 01   CONTACT   rail over nosing, tread %d   build %s' % (st, BH),

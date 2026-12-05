@@ -335,3 +335,32 @@ Two things this cost, both worth writing down:
 NOT WORKING: the pixel read-back. Two colour classifiers (tan for the tread's cut face, neutral for the rail's) both
 come back empty at 736 px/m, so the sheet exists and the number does not. The mesh numbers above are what the sheet is
 drawn from, not what has been measured off it - the sheet is not yet evidence for the height claim.
+
+### The stair build stopped building: evidence, and what the repair was actually doing
+
+At 6:49 on the current tree, R.build('coarse') raises from S.build's own union of the newel with the treads:
+
+  bool1.OutputError: bool1.union result is not a valid solid after retries: 0 non-manifold edges (>2 faces on an edge),
+  0 edges with inconsistent winding (flipped faces), 6 boundary edges (holes). Do not feed it to another boolean.
+  First bad edge near [-0.03201113918145004, 0.10504981835043647, 0.7900703978270123] (edge 0.000127, 1 more at the
+  same point).
+
+That point is radius 0.11 - the newel's surface - at z 0.790, which is tread 4's root. It is the newel/tread junction,
+not the rail.
+
+With allow_defect=True it completes and is NOT closed: 6564 tris, boundary_edges 6, volume 0.541691.
+
+With REPAIR_ON_DEFECT=True it completes CLOSED: 6906 tris, boundary_edges 0, volume 0.541690, after
+
+  bool1: REPAIR applied to a defective result: +3 faces, volume change 2.05e-16 relative (raw defects 0 non-manifold /
+  0 flipped / 9 boundary); every count after this line is the repair's, not the build's
+
+So the defect is a THREE-FACE HOLE in the triangulation at the newel/tread root, and the repair closes it while moving
+the volume by 2e-16 relative - nothing. The repair was not hiding a geometry error; it was closing a hole the splitter
+leaves behind. Note the two defect counts differ (6 with the ladder as it stands, 9 as the repair step saw them).
+
+It arrived between 6:46 and 6:49, in commits pulled in by this agent's own rebase: 7e7b8c3, 831ba88, ff78ea5, 7a3dfd5.
+
+A PROVENANCE GATE PROVES WHERE A NUMBER CAME FROM, NOT THAT ITS SOURCE STILL EXISTS. The four sheets of the set were
+drawn from build 96d7bb06 and that statement is still true, but 96d7bb06 cannot currently be produced, so the set is
+FROZEN, not current. No sheet in this project may be assumed to match HEAD.
