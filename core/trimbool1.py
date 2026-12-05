@@ -256,14 +256,16 @@ def patch_tri(S, uv_loop, refine=2, z=None):
         raise ValueError('ear clipping gave %d triangles for %d boundary vertices (needs %d): the region is not simple' %
                          (len(tris), len(R), len(R) - 2))
     # boundary runs: for consecutive reduced vertices, the collinear samples between them in P
-    pos = {int(keep[k]): k for k in range(len(keep))}
+    # keys are POSITIONS in keep (0..m-1), the same index space earclip returns, not the original loop indices:
+    # keyed by original indices the lookup below almost never matched, so the collinear boundary samples were dropped
+    # and a curved seam silently became a straight chord (found 2026-12-05, curved-seam shell 28.6 % low on volume).
     between = {}
     for k in range(len(keep)):
         a = int(keep[k]); b = int(keep[(k + 1) % len(keep)])
         run, cur = [], (a + 1) % n
         while cur != b:
             run.append(P[cur]); cur = (cur + 1) % n
-        between[(a, b)] = run
+        between[(k, (k + 1) % len(keep))] = run
     Vuv = [P[i] for i in keep]
     F = []
     for (i, j, k) in tris:

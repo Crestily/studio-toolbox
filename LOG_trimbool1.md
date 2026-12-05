@@ -125,3 +125,21 @@ patch_tri: ear clipping of the boundary polygon (exact for any simple polygon), 
 ## THE CURVED SEAM: the curve is real and measured, the shell around it is not closed yet (2026-12-05 05:32)
 The seam is the surface's own curve where it meets the plane x = 22, inside the trim loop: z from 10.011 to 19.886 mm, length 31.48 mm, and every sample lies on x = 22 to 4.0e-03 mm (the chord's own sample spacing). A half moved by 0.5 mm reports a seam gap of 0.502 mm (mean 0.501). So the gap measurement works on a curved seam exactly as it does on the cap-to-base one.
 NOT CLOSED YET, and the defect is in my assembly, not in the triangulation: the four-patch shell (surface half + base half, twice) reports manifold True but closed False, volume 1344.7729 mm^3 against the lens's 1883.1214, with only 75 vertices welded - the two halves' rims are not meeting. Until that is fixed there is NO curved-to-curved shell claim, only the gap measurement.
+
+## 05:38 - patch_tri dropped collinear-in-uv boundary samples (found by the curved seam)
+
+Building the four-patch curved-seam shell (topL + botL + topR + botR) the two halves welded only 75 vertices and the shell
+did not close. Measured cause: `patch_tri` kept only 2 of the 12 seam samples in its vertex set (worst sample 6.55 mm from
+any mesh vertex). The seam is a straight line in PARAMETER space, so the collinear-collapse step reduced its samples away;
+the re-insertion pass then looked them up in a table keyed by ORIGINAL loop indices while ear-clipping returns POSITIONS in
+the reduced ring, so the lookup almost never matched and the samples were dropped. The curved seam became a straight chord
+in 3D: both halves dropped it the same way, so neither half looked wrong on its own and the local checks passed.
+
+Fix: key the between-samples table by positions (one line). After it, topL holds 12/12 seam samples (worst 0.00e+00) and
+topR 12/12 (1.23e-14); merged vertices 75 -> 95; regression test `core/test_patch_tri.py` (a chord collinear in uv, spread
+over z, must survive as mesh vertices).
+
+State after the fix: the four-patch shell is still NOT closed - 8 boundary edges, all within 0.011 mm of the two seam
+corners, where the c=10 loop's own surface height is 10.011 rather than the cap plane's 10.000, so the top rim point and the
+base rim point at the same uv do not coincide. Volume 1369.1021 against the lens 1883.1214, so a 27 % volume error remains
+that the 8-edge sliver does not explain: the shell claim stays OPEN and the curved-to-curved seam is NOT claimed.
