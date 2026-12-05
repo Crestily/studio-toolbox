@@ -7,4 +7,3 @@
 # PRINTED ON EVERY RUN with its age and the days it has left, and it EXPIRES: one renewal with a reason, then the gate refuses it.
 #
 # path | count | the commit that made it fatal | the reason | who owns it | expires (YYYY-MM-DD) | renewed (0/1)
-core/test_sheet1.py | 11 | c5c926a | 11 of its 42 check sites never run (lines 120, 122, 129, 130, 144, 146, 148, 151, 164, 165, 166) while the file itself is GREEN with 31 assertions executed; c5c926a made an unexecuted check fatal and the count is identical on every run, so the sites are unreachable for the sheet this pin builds or a gap in the pin, and which of the two has not been established per site | toolbox | 2026-12-19 | 0

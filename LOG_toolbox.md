@@ -2094,3 +2094,23 @@ THE FAMILY, named because there are now four instances and they are one fault: a
 (became 447 s); an unmeasured SWING defaulted to 2.10x (became 147 s); a KILLED BOUND stored as a cost (a floor read as a measurement,
 became 100 s); and a solver's target reported as a measurement (the compiler agent's arc). Every one is a placeholder standing where a
 measurement belongs, and every one produced a number that looked like evidence.
+
+## The eleven never-ran sites were behind an early exit, and one of them was wrong (2026-12-05, 02:16)
+
+THE CAUSE, and it took one look at the file once I read it as a script rather than as a claim: core/test_sheet1.py called
+`print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)` at line 114, and eleven check sites had been appended BELOW it - seven chk()
+calls and two test functions that were only ever DEFINED. Nothing after the exit had run since the day it was written. So the file was
+green over 31 of its 42 sites and the register carried the debt correctly, but the reason was not "unreachable for this sheet": it was a
+summary printed in the middle of the program.
+
+THE FIX IS STRUCTURAL, NOT A COUNT: the summary is the last thing in the file, and the two test functions are called before it. Now
+"ASSERTIONS EXECUTED: 42" with every site running.
+
+AND THE FIRST THING THE DEAD SITES DID WHEN THEY RAN WAS FAIL, which is the argument for the rule rather than an aside. The ownership
+check asserted `with_.endswith("the geometry's")` - "ownership is the last thing on the line". The code prints CREASES after the
+duplicate block, so the sentence can never be last; the contract the code implements, and the one the docstring states, is that ownership
+is the segment IMMEDIATELY AFTER the duplicate count it is about. The assertion was never run, so nobody had tested its claim; it now
+asserts the contract and passes. A check that has never executed is a check whose claim nobody has tested - and this one was wrong.
+
+THE REGISTER ENTRY IS GONE, not renewed: the sites run, so there is no debt to carry. The count pinned at eleven was correct and is now
+zero by the only means the register accepts - the work, not a new date.
