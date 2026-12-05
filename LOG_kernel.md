@@ -186,3 +186,27 @@ The stair exam was waiting on this and I did not read notes/ at the start of the
   outside always has d_next - d0 > tol. The two-station case is caught by the SVD slab check (the shell within tol spans
   a slab along its thinnest axis) and by nothing else. A branch that reads like a guard and never runs is worse than no
   branch: the next reader tests it, sees it pass, and concludes the case is covered.
+
+## 16:41 - the section-following cap is the default: both numbers, and it is cheaper than the dome
+Reference for every number below: brute-force distance to the scaled-outline surface, 6000 points within 3 mm of the cap.
+  dome (half-ellipsoid of the bounding box)   2.233 mm max, 0.015 median, 2.0 deg tangent - SMOOTH, WRONG BOUNDARY
+  flat                                       29.898 mm max, 14.069 median, 85.3 deg   - RIGHT BOUNDARY, NO SURFACE
+  section-following (SWEEP_CAP=1, now default) 2.233 mm max, 0.011 median, 2.1 deg    - BOTH, and it CLOSES the mesh
+w/h 4 n 2: 2.345 / 0.009 against the dome's 2.345 / 0.011. w/h 1 n 2: 1.837 / 0.004 against 1.840 / 0.004. Matching
+the dome's maximum and beating its median on every case; the dome's 2.2 mm was smoothness, not correctness, because its
+boundary is an ellipse and the section's outline is not.
+A distance alone cannot judge a cap: a point can be close to the surface across a crease. The tangent jump is what
+catches a rim that meets the body at an angle - flat at 85.3 deg is a wall, not a cap, and no rim distance would say so.
+COST: freeform scene 35.7 s at the default, against 61.8 s with the dome and over 100 s with the first version of the
+tip search. The correct cap is now the cheap one.
+THE TWO FIXES THAT GOT THERE, both the same law - the gate must be keyed on the quantity the search is for, never on a
+proxy that is anti-correlated with it where it matters:
+- the tip search was gated on |G|, the own-height distance. Near the apex the nearest surface point is at another
+  height, so |G| is LARGE exactly where the point is CLOSE, and the steep regime was excluded from the search built for
+  it: a residual 39 mm population. A 32-point pre-sample changed the max by 0.000 mm, which killed the unimodality
+  hypothesis before it cost anything.
+- the cost fix could not gate on the coarse distance either (it is 7.9 mm where the truth is 0.2 mm, i.e. unreliable
+  exactly where the refine is needed). It gates on GEOMETRY: inside the cylinder of the section's own reach plus half a
+  cap depth, known before any distance is computed.
+REGRESS: 8 arrays changed (horse 0.212, flat 0.0122, round 0.0713, shape_round 0.0849, roll 0.0126, pieces 0.0122,
+pieces_phi 0.0558, integer 0.0122) - the band plus this cap, deliberate. RENDERS BEFORE THIS COMMIT ARE NOT COMPARABLE.

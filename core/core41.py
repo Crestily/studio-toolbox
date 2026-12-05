@@ -468,7 +468,7 @@ import os as _os
 SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path builds one outline per point (bounds peak memory, not results)
 SWEEP_OUTLINE_POINTS = int(_os.environ.get('SWEEP_OUTLINE_POINTS', 128))   # superellipse outline points: 128 holds 0.01 mm against a brute-force reference, 64 about 0.04 mm
 SWEEP_RIM_BAND = float(_os.environ.get('SWEEP_RIM_BAND', 0.0002))   # metres: metric 3 measures EXACTLY within this band of the surface and blends to the cheap form outside it. MEASURED: 0.2 mm gives a surface within 0.046 mm of v2 (median 0.005) at 13% over v1's time, where 6 mm cost 7x v1 and bought 0.000 mm. Also capped per sample at half the section's thin dimension, so a thin vane does not sit entirely inside the band
-SWEEP_CAP_LIMIT = int(_os.environ.get('SWEEP_CAP', 0))   # 0 = the separate ellipsoid dome (the accuracy baseline: rim-corner error 2.2 mm). 1 = the cap as the sweep's own limit: it CLOSES the mesh where the dome left it open (712 -> 0 boundary edges for a caller carrying its metric in the outline) but its distance is 25 mm wrong in the last fifth of the cap, because the one-dimensional minimisation over the shrink is too coarse where the surface is steep. Not ready to default; SWEEP_CAP=1 to reproduce either side
+SWEEP_CAP_LIMIT = int(_os.environ.get('SWEEP_CAP', 1))   # DEFAULT 1, the cap as the sweep's own section shrinking to the closing point. Measured (boxy w/h 4 n 5, reference = brute-force distance to the scaled-outline surface): 2.233 mm max / 0.011 mm median rim-corner, 2.1 deg tangent jump, against the dome's 2.233 / 0.015 / 2.0 deg and flat's 29.898 / 14.069 / 85.3 deg; it also CLOSES the mesh where the dome left it open (712 -> 0 boundary edges for a caller carrying its metric in the outline). SWEEP_CAP=0 gives the old dome
 SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 3))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
 _announced = []
 def _announce():
@@ -760,8 +760,9 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     if SHT is not None and cap_limit:
         _OLX = np.abs(SHT[..., 0]).max(1); _OLY = np.abs(SHT[..., 1]).max(1)
         RR = np.minimum(_OLX * w, _OLY * h)
+        RMX = np.maximum(_OLX * w, _OLY * h)
     else:
-        RR = None
+        RR = None; RMX = None
     pieces = max(1, int(pieces))
     ov = int(round(overlap * n_all)) if pieces > 1 else 0
     edges = np.linspace(0, n_all, pieces + 1).astype(int)
@@ -899,7 +900,11 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 # The gate is the tip region, not |G|: near the apex the nearest surface point is at a DIFFERENT height, so
                 # a point can be 2 mm from the cap while its own-height distance G is 50 mm. Gating on G excluded exactly
                 # those points, which is why a residual 39 mm population survived the first version of this search.
-                nz2 = np.nonzero((tt > 0.6) | (np.abs(G) <= 0.5 * ca))[0]
+                # GEOMETRY, not a distance: the cap's surface lies inside the cylinder of the section's own reach, so a point
+                # more than half a cap depth outside that cylinder cannot be near it. A gate keyed on a distance is fooled
+                # exactly where the distance is wrong - that is what produced the 39 mm tail in the first place.
+                rmx = np.maximum(wi, hi) if RMX is None else np.where(s_ <= 0.0, RMX[0], RMX[-1])
+                nz2 = np.nonzero((tt > 0.0) & (np.hypot(pb, pc) - rmx <= 0.5 * ca))[0]
                 if len(nz2):
                     e2 = ec[nz2]; ca2 = ca[nz2]
                     tlo = np.zeros(len(nz2)); thi = np.ones(len(nz2))
