@@ -120,7 +120,7 @@ def scope_pins(pins, base):
     if not ch:                                   # nothing changed: there is nothing to gate, and 90 s of pins would say nothing about it
         return [], pins, 'nothing changed against %s' % base
     gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
-                  'core/pin_count.py'}
+                  'core/pin_count.py', 'scripts/commit.sh', 'scripts/gate.py'}
     if ch & gate_files:
         return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
     idx = _module_index()
