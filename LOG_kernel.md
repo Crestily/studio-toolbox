@@ -861,3 +861,55 @@ and `SweptSurface.rings` refuses a collapsed section on `curve_to_surface`'s pat
 against either commit yet. `commit.sh --push` refused for exactly that reason (stale stamp), which is the rule working.
 The pins to run first, in this order, when the box is free: `python3 core/test_sweep1.py`, then
 `python3 core/test_kernel1.py` (its new 9d block is expected to be the first thing that can go red on a wrong adapter).
+
+## 15:02 - MODULE 5 LANDED (the measurement half), and REV 4: three rows of my own table were wrong
+
+`core/kernel1.py` gains `continuity(A, B, seam, order='G2', tol=None, sign_aware=True)`, `ContinuityError`,
+`continuity_table(rep)`, `CONTINUITY_FLOOR = 0.01`, `CONTINUITY_TOL`, and `Surface.second_partials` / `param_bounds`.
+`core/test_kernel5.py` pins the six acceptance cases and the refusals: 30 pins, all green on the second run.
+
+THE SIX CASES, MEASURED (box modal, 1 vCPU, load 0.02 at run, 0 s wall for the file - the whole test is arithmetic on
+9-point seams):
+
+  case                                gap_mm      tangent_deg   curvature            ok            meets
+  1  B translated 0.5 mm              0.500000    0.000000      abs 0.0, below floor F / T / T     F / F / F
+  2  12 deg crease, no gap            0.000000    12.000000     None, not measurable T / F / None  T / F / F
+  3  kappa jump 1/R -> 0.6/R          0.000000    0.000000      40.0000 per cent      T / T / F     T / T / F
+  4  fold, opposed normals            0.000000    180.000000    None, not measurable T / F / None  T / F / F
+     same fold, sign_aware=False      0.000000    0.000000      abs 0.0, below floor T / T / True  T / T / True
+  5  correct body                     0.000000    0.000000      abs 0.0, below floor T / T / T     T / T / T
+  6  correspondence reversed (even n) 800.000000  0.000000      abs 0.0, below floor F / T / True  F / F / F
+
+REV 4, CORRECTION 1 - CASE 6's ok['G2'] IS A REAL True, NOT None. REV 2/3 said None, on the reasoning that a reversed
+correspondence is "not G1". It is G1: both patches are the same plane, so the tangents agree exactly and the curvatures
+are perfectly measurable. The instrument has no way to know the correspondence is wrong - only the GAP knows that. The
+verdict is carried by G0 and by meets, which is cumulative and reads F/F/F. This is the ok/meets split doing its job a
+second time, and it is worth the correction: a None there would have implied the instrument detected the caller's error,
+and it did not, it measured the geometry it was handed.
+
+REV 4, CORRECTION 2 - THE SIGN-BLIND ROW IS T/T/True, NOT T/T/None, for the same reason and with a sharper lesson: a
+broken instrument does not flag what it cannot see. With sign_aware=False the fold reads as a fully continuous seam on
+every field - tangent 0.000, curvature compared, G2 passed - and the only trace of the fold is that the caller turned the
+one measurement that catches it into the one that cannot. Asserted on identical geometry in the same run: 180.000 deg
+sign-aware against 0.000000 deg sign-blind.
+
+REV 4, CORRECTION 3 - "LARGE AT EVERY SAMPLE" NEEDS AN EVEN SAMPLE COUNT. A reversed correspondence on an odd count has a
+fixed point: the middle sample corresponds to itself and reads exactly zero. Measured both ways in the pin - n=10 gives
+min 88.889 mm with the worst at an end, n=9 gives 0.000e+00 at the middle and >= 200 mm everywhere else. The odd-count
+signature is not a defect, it is a fingerprint (gap peaking at both ends, dipping to zero at the centre) and the pin
+asserts it so the next person reads it as a caller error rather than a hole in the seam.
+
+WHAT IT REFUSES, each asserted in the pin: an order outside G0/G1/G2 (never lowered - the message says so); unequal
+seam lengths; fewer than three samples (two points give a chord, and the end direction would be the chord); a seam point
+outside the patch's parameter box; a patch that cannot supply second derivatives when the order is G2 (it answers G1
+when asked G1, which the pin also checks); coincident seam samples; a degenerate normal at a sample; a singular
+parameter basis.
+
+WHAT IT DOES NOT DO, still: it moves nothing. The pin asserts a patch reads identically after a call. The SOLVER half of
+module 5 - adjusting control points to reach a declared order - gets its own design now that this instrument has been
+seen to be right on six cases and wrong (deliberately) on one.
+
+COST, and the box it was measured on: `core/test_kernel5.py` is 0 s wall on box modal (1 vCPU, load 0.01-0.02), the same
+box `core/test_sweep1.py` (0 s) and `core/test_kernel1.py` (1 s) ran on in this pass, all three green after the Surface
+change. Every number above is from this box; none of them is compared against the faster box any earlier kernel number
+came from.

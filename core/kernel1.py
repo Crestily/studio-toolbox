@@ -577,6 +577,21 @@ class Surface(Domain):
         Pv = (np.asarray(self.fn(u, v + h), float) - np.asarray(self.fn(u, v - h), float)) / (2 * h)
         return Pu, Pv
 
+    def param_bounds(self):
+        """The parameter box a seam point has to fall inside. The unit square by default; a patch with another parameter
+        range overrides it, and continuity() refuses a seam point outside whatever this returns."""
+        return ((0.0, 1.0), (0.0, 1.0))
+
+    def second_partials(self, u, v):
+        """(Puu, Puv, Pvv) by central differences OF THE FIRST PARTIALS, so there is one differentiation rule in this
+        file and not two. A patch that cannot supply these refuses a G2 question instead of answering a G1 one."""
+        h = self.h
+        Pu_p, Pv_p = self.partials(u + h, v)
+        Pu_m, Pv_m = self.partials(u - h, v)
+        _, Pv_u = self.partials(u, v + h)
+        _, Pv_d = self.partials(u, v - h)
+        return (Pu_p - Pu_m) / (2.0 * h), (Pv_p - Pv_m) / (2.0 * h), (Pv_u - Pv_d) / (2.0 * h)
+
     def frame_at(self, u, v):
         _use('Surface.frame_at')
         O = np.asarray(self.fn(u, v), float)
@@ -989,3 +1004,238 @@ def section_rect(width, thick):
 def curve_to_surface(curve, section, n=240, kind='rmf', up=None, name=None, closed_section=True):
     """Operation 7 in one call."""
     return SweptSurface(curve, section, n=n, kind=kind, up=up, name=name, closed_section=closed_section)
+
+
+# ---------------------------------------------------------------- module 5: continuity across a seam
+# WHAT THIS MEASURES, AND WHAT IT REFUSES TO ANSWER. Two patches meeting along a seam at a DECLARED order, with the
+# correspondence the CALLER supplies in each patch's own parameter space. It measures and it does not move anything: the
+# solver half of module 5 is a separate design, because solving against an instrument nobody has broken deliberately is
+# the expensive version of the mistakes this kernel has already made. Three numbers, each defined once:
+#   gap        max |P_A - P_B| over the seam, in model units and in mm. The mm reading ASSUMES the model unit is the
+#              metre and prints that assumption; it is not silently made.
+#   tangent    the angle between the two unit normals at the same sample, arccos(nA . nB) in [0, 180] deg, ORIENTED.
+#              Never |nA . nB|: a fold is positionally perfect and reads 180 deg, and the sign-blind form reads 0.0 deg on
+#              the same geometry. That is the whole reason the zero-gap control exists.
+#   curvature  normal curvature ACROSS the seam in each patch (k = II/I for the in-patch direction perpendicular to the
+#              seam), then |kA - kB| / max(|kA|, |kB|) as a percentage. None WITH A REASON when the seam is not G1
+#              (curvature across a crease is undefined, not small) or when both curvatures are under the floor, which is
+#              0/0 on the most common G2 seam there is: a flat panel joined to a flat panel. Below the floor the ABSOLUTE
+#              difference is reported instead - not a clamped 0.0, which would read like a measurement and not be one.
+CONTINUITY_FLOOR = 0.01          # normal curvature, per model unit: radius 100 model units, which is flat at studio scale
+CONTINUITY_TOL = {'gap_mm': 0.01, 'tangent_deg': 0.5, 'curvature_pct': 2.0, 'curvature_abs': 1e-3}
+_REASON_FLOOR = 'below floor'
+_REASON_MEASURE = 'not measurable'
+
+
+class ContinuityError(ValueError):
+    """A continuity question that cannot be answered at the order asked. Raised rather than answered weakly: an order
+    this function cannot evaluate must never come back as a pass at a lower one."""
+
+
+def _seam_dirs(P):
+    """The seam's own direction at each sample, in that patch's parameter space (central difference, one-sided at the
+    ends). Normalised; a repeated seam sample is refused rather than divided by."""
+    d = np.zeros_like(P)
+    d[1:-1] = P[2:] - P[:-2]
+    d[0] = P[1] - P[0]
+    d[-1] = P[-1] - P[-2]
+    ln = np.linalg.norm(d, axis=1)
+    if not np.all(ln > 1e-14):
+        raise ContinuityError('continuity: seam samples %s are coincident in the parameter space, so the seam has no '
+                              'direction there' % (np.where(~(ln > 1e-14))[0].tolist(),))
+    return d / ln[:, None]
+
+
+def _surface_normal(S, u, v):
+    Pu, Pv = S.partials(u, v)
+    n = np.cross(Pu, Pv)
+    ln = float(np.linalg.norm(n))
+    if not np.isfinite(ln) or ln < 1e-14:
+        raise ContinuityError('continuity: the normal at (%r, %r) is undefined (|Pu x Pv| = %.3e); a seam point on a '
+                              'degenerate parameter line cannot be measured' % (u, v, ln))
+    return n / ln
+
+
+def _normal_curvature(S, u, v, w):
+    """Normal curvature of S at (u, v) in the tangent direction w: II(w, w) / I(w, w). w is carried into the (Pu, Pv)
+    basis exactly, not projected onto one axis, so a seam that runs diagonally in parameter space is measured in the
+    direction the caller's seam actually goes."""
+    Pu, Pv = S.partials(u, v)
+    Puu, Puv, Pvv = S.second_partials(u, v)
+    n = _surface_normal(S, u, v)
+    E, F, G = float(Pu @ Pu), float(Pu @ Pv), float(Pv @ Pv)
+    try:
+        a, b = np.linalg.solve(np.array([[E, F], [F, G]]), np.array([float(w @ Pu), float(w @ Pv)]))
+    except np.linalg.LinAlgError:
+        raise ContinuityError('continuity: the parameter basis at (%r, %r) is singular, so the in-patch direction of the '
+                              'seam has no coordinates there' % (u, v))
+    L, M, N = float(Puu @ n), float(Puv @ n), float(Pvv @ n)
+    den = E * a * a + 2 * F * a * b + G * b * b
+    if abs(den) < 1e-18:
+        raise ContinuityError('continuity: the first fundamental form vanishes at (%r, %r)' % (u, v))
+    return (L * a * a + 2 * M * a * b + N * b * b) / den
+
+
+def _inside(S, u, v):
+    (u0, u1), (v0, v1) = S.param_bounds()
+    return (u0 - 1e-12) <= u <= (u1 + 1e-12) and (v0 - 1e-12) <= v <= (v1 + 1e-12)
+
+
+def continuity(A, B, seam, order='G2', tol=None, sign_aware=True):
+    """Measure continuity between two Surface patches along a caller-supplied seam, at a declared order.
+
+    seam = {'A': (n, 2) of (u, v) in A, 'B': (n, 2) of (u, v) in B}, corresponding points at the same index. n >= 3.
+    order = 'G0' | 'G1' | 'G2'. THE DECLARED ORDER IS NEVER LOWERED: an order this function cannot evaluate raises.
+
+    Returns order, measured, ok (each number against its OWN tolerance), meets (cumulative: G1 requires G0, G2 requires
+    G1), worst, tol, units, reason, and the per-sample rows. ok and meets are both returned on purpose and case 1 is why:
+    a 0.5 mm translation leaves the tangents IDENTICAL, so ok['G1'] is True while meets['G1'] is False. One flag would
+    either blame the tangents for a translation or let a translated body pass.
+
+    sign_aware=False exists ONLY to demonstrate the fold failure in the pin. Nothing should call it: it turns the one
+    measurement that catches a folded body into the one that cannot.
+    """
+    _use('continuity')
+    if order not in ('G0', 'G1', 'G2'):
+        raise ContinuityError('continuity: order=%r is not one of G0, G1, G2. The declared order is an argument and is '
+                              'never lowered, so there is no answer here at a weaker one.' % (order,))
+    if not isinstance(seam, dict) or 'A' not in seam or 'B' not in seam:
+        raise ContinuityError("continuity: seam must be {'A': (n,2), 'B': (n,2)}; got %r" % (type(seam).__name__,))
+    SA = np.asarray(seam['A'], float)
+    SB = np.asarray(seam['B'], float)
+    for nm, S in (('A', SA), ('B', SB)):
+        if S.ndim != 2 or S.shape[1] != 2:
+            raise ContinuityError('continuity: seam[%r] must be (n, 2); got shape %r' % (nm, S.shape))
+        if not np.all(np.isfinite(S)):
+            raise ContinuityError('continuity: seam[%r] carries a non-finite sample' % (nm,))
+    n = len(SA)
+    if len(SB) != n:
+        raise ContinuityError('continuity: seam A has %d samples and seam B has %d; a correspondence needs one per sample'
+                              % (n, len(SB)))
+    if n < 3:
+        raise ContinuityError('continuity: %d seam samples is not a seam (n >= 3); two points give a chord, and the '
+                              'seam direction at either end would be the chord itself' % n)
+    for nm, S, patch in (('A', SA, A), ('B', SB, B)):
+        for i, (u, v) in enumerate(S):
+            if not _inside(patch, float(u), float(v)):
+                raise ContinuityError('continuity: seam[%r][%d] = (%r, %r) is outside that patch\'s parameter box %r'
+                                      % (nm, i, float(u), float(v), patch.param_bounds()))
+    if order == 'G2':
+        for nm, patch in (('A', A), ('B', B)):
+            if not hasattr(patch, 'second_partials'):
+                raise ContinuityError('continuity: patch %r cannot supply second derivatives, so G2 cannot be answered '
+                                      'there. G1 is a different question; ask it as G1.' % (nm,))
+    t = dict(CONTINUITY_TOL)
+    if tol:
+        for k, v in dict(tol).items():
+            if k not in t:
+                raise ContinuityError('continuity: tol key %r is not one of %r' % (k, tuple(sorted(t))))
+            t[k] = float(v)
+
+    dA = _seam_dirs(SA)
+    dB = _seam_dirs(SB)
+    rows = []
+    worst = {'gap_mm': (-1.0, None, None), 'tangent_deg': (-1.0, None, None), 'curvature': (-1.0, None, None)}
+    curv_can = (order == 'G2')
+    reason = {}
+    for i in range(n):
+        uA, vA = float(SA[i, 0]), float(SA[i, 1])
+        uB, vB = float(SB[i, 0]), float(SB[i, 1])
+        PA = np.asarray(A.fn(uA, vA), float)
+        PB = np.asarray(B.fn(uB, vB), float)
+        if not (np.all(np.isfinite(PA)) and np.all(np.isfinite(PB))):
+            raise ContinuityError('continuity: sample %d is non-finite (A %r, B %r)' % (i, PA, PB))
+        gap_mm = float(np.linalg.norm(PA - PB)) * 1000.0
+        nA = _surface_normal(A, uA, vA)
+        nB = _surface_normal(B, uB, vB)
+        dot = float(np.clip(nA @ nB, -1.0, 1.0))
+        tang = float(np.degrees(np.arccos(abs(dot) if not sign_aware else dot)))
+        row = {'i': i, 'param_A': (uA, vA), 'param_B': (uB, vB), 'gap_mm': gap_mm, 'tangent_deg': tang,
+               'curvature_pct': None, 'curvature_abs': None}
+        if curv_can and tang <= t['tangent_deg']:
+            PuA, PvA = A.partials(uA, vA)
+            PuB, PvB = B.partials(uB, vB)
+            d3A = PuA * dA[i, 0] + PvA * dA[i, 1]
+            d3B = PuB * dB[i, 0] + PvB * dB[i, 1]
+            wA = np.cross(nA, d3A)
+            wB = np.cross(nB, d3B)
+            for nm, w in (('A', wA), ('B', wB)):
+                if float(np.linalg.norm(w)) < 1e-14:
+                    raise ContinuityError('continuity: the seam direction at sample %d is degenerate in patch %s, so '
+                                          'there is no in-patch direction across it' % (i, nm))
+            kA = _normal_curvature(A, uA, vA, wA / np.linalg.norm(wA))
+            kB = _normal_curvature(B, uB, vB, wB / np.linalg.norm(wB))
+            cabs = abs(kA - kB)
+            row['curvature_abs'] = cabs
+            big = max(abs(kA), abs(kB))
+            if big >= CONTINUITY_FLOOR:
+                row['curvature_pct'] = 100.0 * cabs / big
+            else:
+                reason.setdefault('G2', _REASON_FLOOR)
+        elif curv_can:
+            reason.setdefault('G2', _REASON_MEASURE)
+        else:
+            reason.setdefault('G2', 'not measured at order %s' % order)
+        for key, val in (('gap_mm', gap_mm), ('tangent_deg', tang), ('curvature', row['curvature_pct'] if
+                                                                      row['curvature_pct'] is not None else
+                                                                      (row['curvature_abs'] or 0.0))):
+            if val > worst[key][0]:
+                worst[key] = (val, row['param_A'], row['param_B'])
+        rows.append(row)
+
+    gap_mm = max(r['gap_mm'] for r in rows)
+    tang = max(r['tangent_deg'] for r in rows)
+    pcts = [r['curvature_pct'] for r in rows if r['curvature_pct'] is not None]
+    abss = [r['curvature_abs'] for r in rows if r['curvature_abs'] is not None]
+    if pcts:
+        pct, cabs = max(pcts), max(abss) if abss else None
+        worst['curvature'] = (pct, worst['curvature'][1], worst['curvature'][2])
+    elif abss:
+        pct, cabs = None, max(abss)
+    else:
+        pct, cabs = None, None
+    if pct is None and cabs is None:
+        worst.pop('curvature')
+
+    ok = {'G0': bool(gap_mm <= t['gap_mm']), 'G1': bool(tang <= t['tangent_deg']), 'G2': None}
+    if pct is not None:
+        ok['G2'] = bool(pct <= t['curvature_pct'])
+    elif cabs is not None:
+        ok['G2'] = bool(cabs <= t['curvature_abs'])
+    meets = {'G0': ok['G0'], 'G1': bool(ok['G0'] and ok['G1'])}
+    meets['G2'] = (None if meets['G1'] else False) if ok['G2'] is None else bool(meets['G1'] and ok['G2'])
+
+    return {'order': order,
+            'measured': {'gap_mm': gap_mm, 'tangent_deg': tang, 'curvature_pct': pct, 'curvature_abs': cabs},
+            'ok': ok, 'meets': meets, 'worst': worst, 'tol': t,
+            'curvature_floor': CONTINUITY_FLOOR,
+            'units': {'gap': 'model unit / mm (mm assumes the model unit is the metre)',
+                      'tangent': 'deg', 'curvature_pct': 'per cent', 'curvature_abs': '1/model unit'},
+            'reason': reason, 'sign_aware': bool(sign_aware),
+            'seam': {'n': n, 'correspondence': 'index i in A corresponds to index i in B'},
+            'samples': rows}
+
+
+def continuity_table(rep):
+    """The report as a printed table. A row per seam sample plus the verdict: a number that is only in a dict is a
+    number nobody reads, and the gap at EVERY sample is what makes a reversed correspondence look like a caller error
+    instead of a subtle tangent problem."""
+    lines = ['continuity at declared order %s, %d seam samples, sign_aware=%s'
+             % (rep['order'], rep['seam']['n'], rep['sign_aware'])]
+    lines.append('  %3s  %-22s %-22s %10s %10s %10s %10s'
+                 % ('i', 'param A', 'param B', 'gap mm', 'tangent', 'k pct', 'k abs'))
+    for r in rep['samples']:
+        lines.append('  %3d  %-22s %-22s %10.6f %10.6f %10s %10.3e'
+                     % (r['i'], '(%.6f, %.6f)' % r['param_A'], '(%.6f, %.6f)' % r['param_B'], r['gap_mm'],
+                        r['tangent_deg'], '-' if r['curvature_pct'] is None else '%.4f' % r['curvature_pct'],
+                        r['curvature_abs'] if r['curvature_abs'] is not None else 0.0))
+    m = rep['measured']
+    lines.append('  measured  gap %.6f mm   tangent %.6f deg   curvature %s   abs %s'
+                 % (m['gap_mm'], m['tangent_deg'],
+                    '-' if m['curvature_pct'] is None else '%.4f per cent' % m['curvature_pct'],
+                    '-' if m['curvature_abs'] is None else '%.3e per unit' % m['curvature_abs']))
+    lines.append('  ok        %s' % rep['ok'])
+    lines.append('  meets     %s' % rep['meets'])
+    if rep['reason']:
+        lines.append('  reason    %s' % rep['reason'])
+    return '\n'.join(lines)
