@@ -2346,3 +2346,38 @@ inside the body.
 THE PLATE, BY THE ORIENTATION LADDER the claws set: 394 V 784 F | boundary 0 | degenerate 0 | chi +2 | winding 0 |
 signed volume +3.3281e-04 m3 (POSITIVE). One closed component, and it is its own component in the build - it is not
 unioned into the body and it does not need to be.
+
+## The plate is in the wrong place, measured (Saturday 5 December, 01:12)
+
+The render was read as a rigid blade with feathers underneath it, and the numbers agree with the eye:
+
+  plate   x -0.303..-0.066 = 237 mm long, y +-0.085 = 170 mm wide, z 0.194..0.250 = 56 mm tall
+  fan     x -0.374..-0.102 = 272 mm long, y +-0.118 = 235 mm wide, z 0.061..0.247 = 186 mm tall
+  plate thickness 18.0 mm at the root, 11.0 mm at the tip - a blade all the way out, not a stubby base
+
+Station by station, plate mid-surface against the fan's z envelope at the same x (mm):
+
+  x -0.293  plate 201.2  fan  98.8..128.0  OUTSIDE, 73 mm above
+  x -0.257  plate 207.4  fan 122.0..150.7  OUTSIDE, 57 mm above
+  x -0.221  plate 212.7  fan 150.9..179.0  OUTSIDE, 34 mm above
+  x -0.184  plate 219.9  fan 173.9..201.6  OUTSIDE, 18 mm above
+  x -0.148  plate 227.7  fan 201.3..225.0  OUTSIDE,  3 mm above
+  x -0.112  plate 233.9  fan 225.1..246.6  INSIDE
+
+THE CAUSE IS NOT LENGTH OR THICKNESS: the plate follows the BONE's old centreline and the rectrices never lay on that
+line. At x -0.257 the plate's mid-surface is at z 207 mm and the fan spans 122-151 mm - the fan hangs 57 mm below the
+line the plate was built on. No thickness and no shortening would have fixed it; it would still have floated.
+
+RULE: A PROXY SOLID IS POSITIONED RELATIVE TO WHAT IT IS HIDDEN INSIDE, NOT RELATIVE TO THE BONE IT REPLACED. The
+bone's centreline is where the skeleton was, and the feathers are not there.
+
+## The shoulder pinch is a blend, and the blend is 8 mm (Saturday 5 December, 01:12)
+
+With the network's blend at 8 mm instead of 0.75 mm, the build comes out with ZERO pinch vertices and the body at chi +2:
+
+  EFILLET=8, EH=0.013   20,102 V 40,016 F | boundary 0 | non-manifold 0 | degenerate 0 | body chi +2 | 0 pinches
+
+So the two shoulder pinches are a crease the 0.75 mm blend cannot smooth at a 13 mm cell - the two surfaces approach
+within a cell and the union's crease is sharper than the cell. The fix may be a blend rather than a burial. It is a
+GLOBAL parameter: it changes every blend on the body, so it needs the silhouette gate before it counts, and it is not
+adopted here.
