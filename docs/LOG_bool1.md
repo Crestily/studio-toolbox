@@ -5994,3 +5994,42 @@ NEXT: a parameterised setback (general, no object names) - each cove cut at a se
 bridged by one G1 patch - then main's four predictions measured on it: the ball at 1e-15 at equal radii, a zero tangent probe
 on all three joins, containment in every inscribed sphere, and the 0.50/0.25/0.50 corner volume strictly between 0.015625 and
 0.036165. Still frozen; nothing pushed.
+## 9:01 AM - the setback rule measured: it is well posed at unequal radii (s* = 0.349095) and degenerate at equal radii
+
+MAIN'S RULE (8:57): the setback is the smallest common value s at which all three trims are mutually within 0.01 times the
+smallest radius. Each cove is cut at height s along its own crease, so its trim is a quarter circle: xy at z = s about
+(r_xy, r_xy), xz at y = s about (r_xz, r_xz), yz at x = s about (r_yz, r_yz). Gap = minimum distance between two such arcs,
+coarse scan then Nelder-Mead refine on both curves.
+
+UNEQUAL 0.50/0.25/0.50 (tolerance 0.01 * 0.25 = 0.0025):
+   s=0.05  gaps 0.0368 0.0368 0.0000
+   s=0.10  gaps 0.0818 0.0818 0.0000
+   s=0.15  gaps 0.0856 0.0856 0.0000
+   s=0.20  gaps 0.0772 0.0772 0.0000
+   s=0.25  gaps 0.0590 0.0590 0.0000
+   s=0.30  gaps 0.0332 0.0332 0.0000
+   s=0.35  gaps 0.0019 0.0019 0.0000   <- first scan point inside the tolerance
+   bisected: S* = 0.349095, gaps 0.002500 0.002500 0.000000
+The gap is not monotone in s (0.0368 at 0.05, peaking 0.0856 at 0.15, then falling), so "smallest s within tolerance" is a
+real threshold and not a monotone crossing that could be read off a formula. The two large coves (both r = 0.50) meet at every
+s - equal radii always meet - so only the two small-to-large gaps set the threshold. Note the 0.0565 I reported at 8:56 is
+withdrawn: at s = 0.25 the gap is 0.0590 by this direct circle computation, and the earlier number came from the arc walk main
+told me to distrust.
+
+EQUAL 0.50/0.50/0.50 (tolerance 0.0050): gaps are 0.000000 at EVERY s tried, 0.05 and 0.10 included. With equal radii the
+three trim circles are x = s, y = s, z = s about the same centre (r, r, r) with the same radius r, so they are concurrent
+whenever (s - r)^2 <= r^2, i.e. for every s <= 2r. THE RULE HAS NO ANSWER AT EQUAL RADII: the smallest common value is the
+smallest s you allow, the patch collapses to the corner, and the ball (which is the correct answer there, s = r) is not
+selected. That is a defect in the rule, not in the corner, and it needs a decision: either a lower bound at the largest
+inscribed radius rho*, or the rule only applies where the radii differ and equal radii keep s = r.
+
+ARC WALK, FIXED AS FAR AS IT GOES: the walk is now arc-length continuation - tangent from the cross product of the two surface
+gradients, projected back onto both surfaces by Newton every step - instead of a nearest-neighbour walk. It now reports the
+third field along the walk and refuses when that field changes sign, which is the branch test main asked for. First results:
+the refusal fires on three of the six pair walks at unequal radii, and on all of them the reported range is -0.000 to +0.177,
+i.e. the sign change is AT the start point, which is a triple point where the third field is exactly zero. The test must
+exclude the endpoints (|s3| < 1e-9 is zero, not a sign) before its verdict means anything; until that is done the walk is
+still not validated and no trim number rests on it.
+
+NEXT: the endpoint-excluded branch test, then the patch at s* = 0.349095 with the three corner points at the trim-circle
+intersections, and main's three real predictions measured on it.
