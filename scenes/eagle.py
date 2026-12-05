@@ -476,24 +476,18 @@ def build(stage=None, wing=None, h=None, fold=None):
 
 
 def eye_parts():
-    """The eyeball as its own object (a separate mesh part, as an eye is), and - if SOCKET > 0 - a socket carved
-    into the skull through Network.cuts, which is the only subtraction skin1 exposes and it is internal state."""
+    """THE EYE, FROM core/eye1 - a closed ball, two lid shells and an orbit rim, per side.
+
+    What was here was a UV grid: chi +0 with two 24-edge boundary loops, i.e. an open TUBE with both poles missing,
+    and 68 degenerate triangles in the collapsed pole rows. The audit found it (96 boundary edges, all of them the
+    eyes) and the horse has the same fault in a different head, so the operation lives in core and this is a caller.
+    """
+    import eye1 as EY
     out = []
     for s2 in (1.0, -1.0):
         c = np.array([0.196, s2 * EYE_Y, 0.431])
-        r = 0.0095
-        u = np.linspace(0, np.pi, 12)
-        v = np.linspace(0, 2 * np.pi, 24)
-        Vb = np.stack([np.outer(np.sin(u), np.cos(v)), np.outer(np.sin(u), np.sin(v)),
-                       np.outer(np.cos(u), np.ones_like(v))], -1).reshape(-1, 3) * r + c
-        Fb = []
-        for i in range(len(u) - 1):
-            for j in range(len(v)):
-                a = i * len(v) + j
-                b2 = i * len(v) + (j + 1) % len(v)
-                Fb.append([a, b2, a + len(v)])
-                Fb.append([b2, b2 + len(v), a + len(v)])
-        out.append((Vb, np.array(Fb, int)))
+        for (Pv, Fv, lab) in EY.eye_in_orbit(c, 0.0095, axis=(0.95, s2 * 0.32, 0.0), lid_open=34.0):
+            out.append((Pv, Fv))
     return out
 
 
