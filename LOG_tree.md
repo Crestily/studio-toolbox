@@ -1926,3 +1926,19 @@ against 94,366 at the median floor and 204,548 at DENS_TWIG=16. p93 is the four-
 Residual and named: the taper takes the last 1-2 cm of a tip down to 0.00009 m (5% of the p5), so those few centimetres
 still under-sample. A true per-vertex floor needs the sampler to take a per-vertex spacing, which the current
 uniform-density sampler cannot express; that is the next change if the tips still read wrong at ship scale.
+
+## p94 - the sheet of record, and the tip gap closed by arithmetic rather than by code
+
+p94 is the four-view at the final scale on the current build (attach fix, short shoots meshed, tip taper, p5 floor):
+front 32.9 px/m 272,993 points, side 33.4 / 276,753, back 32.9 / 272,993, top 38.4 / 314,616, margins 0.13-0.25 on every
+side. The upper crown reads as geometry: the marks at intervals along every limb are the 944 short shoots.
+
+**The tip gap, settled by arithmetic before building anything.** At 32.9 px/m the last centimetre of a tapered tip is
+0.33 px: it cannot be seen at ship scale, so a per-vertex floor buys nothing there. At 406.8 px/m the same centimetre is
+4 px. Looked at the p94 inset at 407 px/m: the tips narrow and close, no beading. So arc-length sampling is NOT built;
+the gap is closed by the arithmetic, not by code. If a later scale needs it, arc-length sampling of each tube is the fix
+and it costs points only where they are needed.
+
+**One number to read carefully: four kinds share a p5 of 0.00184 m while their medians span 0.09155 to 0.00369 m.** That
+is what a long taper does - five per cent of every kind reaches the finest scale - so the p5 floor is effectively ONE
+GLOBAL FLOOR, not five independent ones. Nobody should read the per-kind table as five separate controls.
