@@ -792,3 +792,18 @@ Across the wall: 0 outside, 11 (1.7 per cent) within 0.05 m of the outer face, 0
 face (0.30 to 0.40), 337 (51.1 per cent) past it on the hollow side; median depth 0.401 m against a 0.350 m wall. So the whole population lives on
 the inner surface or just inside it, spread between the fillet tangent seams and the flat runs, with nothing on the outer face.
 Next: the location run goes to the tangent seams and the flat runs of the inner surface, not to the fillet middles and not to the twist.
+
+### The one-edge miter test: BOTH branches, 47 per cent inherited and 53 per cent made by the offset
+Method: identify the outer skin by radius (an edge is on the outer skin when its midpoint radius is within 0.03 m of the largest radius in its
+own 0.25 m x 1 deg z-angle bin), then for each of the 659 fold edges find the nearest outer-skin edge and read its dihedral. Median nearest
+distance 0.078 m, so the comparison is at the same place and not across the building.
+  outer-skin edges 55,009; of those over 150 deg: 236 (0.2 per cent) - per drum 80 / 64 / 55 / 37; sharpest exactly 180.0 deg at
+  (-8.67, 4.03, 12.58) and (-8.66, 4.02, 12.64)
+  of the 659 fold edges, the nearest outer edge is sharper than 58 deg at 311 of them (47.2 per cent), percentiles 161.4 / 167.5 / 171.5 -
+  the outer skin is ITSELF folded at those places, so those folds are INHERITED from the outer surface, not made by the offset
+  at the other 348 (52.8 per cent) the nearest outer edge reads 0.0 / 0.0 / 3.9 deg - the outer skin is smooth there, so those folds are MADE
+  by the inward offset
+  contrast, non-fold edges sampled 1500: nearest outer dihedral percentiles 0.0 / 0.0 / 2.9 - the 311 are not a proximity artefact
+So the answer to "is the fold inherited or made" is BOTH, in a 47/53 split, and the inherited half has a separate and upstream cause: the outer
+skin folds back 236 times on its own. The 0.52 mm weld move, the 12 duplicate faces and the foldbacks are therefore three symptoms of one
+construction: the offset emits folded sheets, and the outer skin does it before the offset is even applied.
