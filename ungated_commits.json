@@ -1,27 +1,28 @@
 {
  "_what": "The provenance of this branch, machine-readable. The gate stamp (.git/studio_gate_stamp) is LOCAL to one clone, single-valued, and names a TREE rather than a commit, so commit.sh cannot retroactively stamp a commit and git log cannot say which commits were checked. This file says it instead, without listing hashes: every commit AFTER last_gated_commit is ungated by definition, so the set is computed from history and can never go stale or refer to itself.",
  "_rule": "A commit is GATED if and only if it is an ancestor of last_gated_commit. Everything after it was written while the gate refused to run, and carries no stamp. To clear the branch, run the gates and advance last_gated_commit to the stamped commit, with last_gated_stamp set to the tree stamp the run wrote.",
- "last_gated_commit": "3c9fb1055b71be70ee9aba4219904d2f4da86af6",
- "last_gated_short": "3c9fb105",
+ "last_gated_commit": "c9a09fe951da71cc1b12b2851fb8cb0111b1f456",
+ "last_gated_short": "c9a09fe9",
  "last_gated_stamp": "527aabd0b3dbe8bb9f8dd72c920516bd15031054",
  "gate_stamp_location": ".git/studio_gate_stamp",
  "why_the_gate_stopped": "scripts/commit.sh refuses BEFORE running any unit: unit pin1 is annotated at ~447 s against a 118 s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Pin costs accumulated tonight; the refusal is not caused by the commits after it. STUDIO_ALLOW_OVERSIZE was deliberately not used.",
  "_owner": "skinning task agent (LOG_skinning.md)",
  "_gating_is_a_frontier_not_a_per_commit_event": "GATING IS A FRONTIER PROPERTY, NOT A PER-COMMIT EVENT. When the frontier advances after a green run, every commit between the old frontier and the new one is marked gated - and the middle commits were never run on their own trees. That is the right behaviour, because a green run at HEAD does say the tree at HEAD is good, but 'gated' here means 'contained in a tree that was gated', never 'this commit's own tree was run'. A reader who takes it to mean the second is wrong for every commit in the middle of a batch.",
  "_checker_is_not_a_gate_unit": "scripts/check_ungated.py is a REPORTING tool, not a gate unit, and must never be added to the pin set or called from scripts/commit.sh. It exits 1 while the ungated set is non-empty, which is true until the gate runs and the frontier advances - so a gate that depended on it could never pass, and the frontier could never advance to clear it. If it is to be enforced at all, it is enforced at push time by whoever pushes, not by the thing whose passing it depends on.",
- "_gated_run": "gates green on the tree of 3c9fb105 (stamp 527aabd0), pushed 02:10 5 Dec; register-only update naming it. DESTINATION, recorded in LOG_skinning.md: this file is a fallback - the frontier should be a gated/* tag.",
+ "_gated_run": "gates green on the tree of c9a09fe9 (stamp 527aabd0), pushed 04:40 5 Dec. Register-only update: names the frontier and corrects the scope below.",
  "_instrument_bookkeeping_is_excluded": "The register's own update commits touch ONLY ungated_commits.json, so check_ungated.py excludes commits whose changes are confined to that file. This is the same convention commit.sh already uses: it excludes scripts/pin_costs.json and scripts/pin_state.json from the tree stamp because the gate's own bookkeeping is not a body change. Without the exclusion the register could never report an empty set - its own update would always be the one commit it flags, which is the self-reference fault this file was built to avoid.",
  "_scope": "THIS REGISTER COVERS THE SKINNING TASK'S OWN COMMITS, NOT THE WHOLE BRANCH. Nineteen agents push here; a bare frontier rule makes every other agent's new commit look ungated in this clone the moment anyone fetches, which is false - they were gated by their own agents in their own clones. So the rule is scoped to the paths this task owns, listed in scope_paths. A commit is UNGATED if it is after last_gated_commit AND touches one of those paths.",
  "scope_paths": [
   "LOG_skinning.md",
   "core/ridge1.py",
   "core/ridge2.py",
-  "core/form1.py",
   "core/jawblend1.py",
   "core/jawblend2.py",
   "core/jawblend3.py",
   "scripts/headview1.py",
-  "scenes/skin_horse.py"
+  "scenes/skin_horse.py",
+  "scripts/form1_candidates.py"
  ],
- "_there_is_no_repo_wide_answer_here": "SCOPING MEANS THERE IS NO REPO-WIDE ANSWER TO 'which commits are ungated' IN THIS FILE - only a per-task answer. This register knows the skinning task's paths and nothing else. A repo-wide view is the union of every task's path set, and composing that union is the toolbox owner's job, not this file's. A zero from scripts/check_ungated.py is a statement about the skinning task's commits since the frontier, NOT a statement about the repository."
+ "_there_is_no_repo_wide_answer_here": "SCOPING MEANS THERE IS NO REPO-WIDE ANSWER TO 'which commits are ungated' IN THIS FILE - only a per-task answer. This register knows the skinning task's paths and nothing else. A repo-wide view is the union of every task's path set, and composing that union is the toolbox owner's job, not this file's. A zero from scripts/check_ungated.py is a statement about the skinning task's commits since the frontier, NOT a statement about the repository.",
+ "_scope_correction": "core/form1.py is REMOVED from scope and scripts/form1_candidates.py added. core/form1.py was the form1 library all along - I overwrote it with my measurement at 1acaf8c and another agent restored it and moved the script; LOG_skinning.md 04:38 records it. A path in this list is a path this task OWNS, and I never owned that one."
 }
