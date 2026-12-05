@@ -4429,3 +4429,32 @@ those three pieces belonged to a round that did not commit, in which case the 3:
 never received. That is the same scope error as member eight, one level up, and it is the next thing to establish.
 
 VERDICT UNCHANGED at 23.2 s with PASS_ACCOUNTING = False: `5 pass, 0 failure(s), 16 face(s) lost (14 with no exemption)`.
+
+## 3:54 AM - (2836, 2453, 849) settled: the pieces exist, the guard was reading a body under construction
+
+THE QUESTION (main, 3:46 AM): face (2836, 2453, 849) read "tiled by 3 pieces summing to 5.373e-04" at 3:07 against this pass's piece
+list, and 0 pieces against the body. Did those pieces exist at all, or was the 3:07 tiling measured against geometry the body never
+received?
+
+ANSWER: they exist, and the disagreement is TIMING, not phantom geometry. At pass end the accounting (PASS_ACCOUNTING = True, pinned
+target pass, after the clipper fix) reads LOST 503 faces 6.101e+02, TILED 6.101e+02 - every lost face covered by pieces that are in
+the pass's output body - with exactly one untiled face, the needle (2874, 2796, 2798) at 69.5 per cent. (2836, 2453, 849) is not
+among the untiled, so its tiling pieces are in the body at pass end by identity: the accounting's tiled set is drawn from _Fc.
+
+WHY THE GUARD READ ZERO: the loss is recorded mid-loop, when the body is being built. The pieces that tile the face are added later
+in the same round or a later round, so at the moment the guard asks, they are not there. The 3:07 reading found them because its
+candidate set was `new + _pieces_all` (earlier rounds' pieces), not the body.
+
+WHAT THIS MEANS FOR THE GUARD: its exemption asks a question about a body that is still under construction, so it is unreliable in
+BOTH directions - it can call a split a loss (mid-loop, pieces not yet added) and it can call a loss a split (pieces from a round
+that did not commit). A number taken mid-loop is not a measurement of what the pass did; it is a measurement of where the loop had
+got to. The exemption belongs at pass end, on _Fc, and the verdict line's "no exemption" count should come from there.
+
+NOT DONE YET, on purpose: moving the exemption to pass end changes the verdict numbers, and a change that moves a verdict lands with
+a full gate and a report, not in the last ten minutes of a window. Design is settled, the change is small, it goes in next window.
+
+Also this window: the coverage clipper's side threshold was tol, which made coverage meaningless whenever the face is small compared
+with tol - on fin a face of measure 3.886e-09 read as covered to 3.357e-06, 860 times its own measure, and the loss was exempted.
+Fixed to an exact threshold of zero (tol stays on the coplanarity test only) and the pieces' boxes are hoisted per round. Pushed as
+6f3b8ee with the pinned test re-gated on that tree: same verdict, 23.9 s. fin after the fix: 976 lost faces, 286 exempt as tiled, 14
+as slivers, 648 with no exemption.
