@@ -1683,3 +1683,32 @@ CAVEAT ON THE ERROR BAR ITSELF: L and R agree exactly, so the grid sits mirror-s
 y = 0 and there are only TWO distinct phases (fore, hind), not four. The bar is a lower bound; a
 shape off the symmetry plane would read a larger spread. One reading of one grid; not run at a
 second h or a shifted origin. The error bar needs its own second setting (shift the grid origin).
+
+## The error bar at two h, with the phase of each foot printed
+
+core/feetspread1.py now prints each foot's phase (frac of position/h, ASSUMING the grid is anchored
+at the world origin - not verified in mesh_extract). Spread across the four feet, MESH cuts:
+
+  h = 0.010 (61210 v / 122416 f):  phases x 0.2 (fore) and 0.5 (hind), y 0.0 for all four, z 0.4
+     spread fa/ac: 1.9/0.1 at z 0.5, 0.0-0.1/0.0-0.2 at 10-90, 0.6/0.1 at 100
+  h = 0.005 (245232 v / 490460 f): phases x 0.4 (fore) and 0.0 (hind), y 0.0 for all four, z 0.8
+     spread fa/ac: 0.6/0.0 at z 0.5, 0.0/0.0-0.2 at 10-100
+
+THE FOUR COPIES LAND ON TWO DISTINCT PHASES AT EACH h, NOT FOUR (y phase is 0 for all, L equals R).
+The bar is the larger of the two runs: 1.9 mm fa at the sole, 0.2 mm elsewhere, and it is still a
+LOWER BOUND: it can prove signal and cannot prove noise. No number tonight was called noise from it.
+
+SOLE: at h = 0.005 the mesh sole reads 142 x 124 against the field 149 x 132 (24 mm short at
+h = 0.010, 7 mm at 0.005). Not measurable at h = 0.010: the sole is 0.05 cells thick.
+
+ACROSS-HEIGHT GAP vs h (field ac at s = 1 mm: 132 at 10, 106 at 70, 106 at 90, 104 at 100):
+  z 10 mm:  mesh 129.8 (h .010) -> 132.3 (h .005)   gap +2.2 -> +0.3   shrinks with h
+  z 70 mm:  mesh 109.0 -> 108.8/109.0                gap +5.0 -> +3 to +3.0   barely moves
+  z 90 mm:  mesh 111.9 -> 113.0                      gap +7.8 -> +7 to +9      does NOT shrink
+  z 100 mm: mesh 113.2 -> 114.5                      gap +9.1 -> +10.5         GROWS
+So the low-height part of the gap is resolution; the high-height part does not halve with h and is
+a real disagreement between field and mesh. It is NOT explained: not curvature (not yet measured),
+and not ruled out as an instrument artefact (mesh_cut takes the bbox of ALL cut points in the
+window, the field profile takes the bbox of the union of one side's bones; a component present in
+one and not the other would read exactly like this). Next test: label the mesh cut's connected
+loops at z = 100 mm and bbox the field per bone.

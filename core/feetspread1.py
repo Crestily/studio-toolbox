@@ -17,6 +17,7 @@ rows = {}
 for nm in feet:
     b = [x for x in net.bones if x.name == nm][0]
     p = (M[nm] @ np.r_[np.asarray(b.ctrl, float)[-1], 1.0])[:3]
+    print('phase %-11s x %.3f y %.3f z %.3f cells (frac of pos/h, assumes grid anchored at world origin)' % (nm, (p[0]/P.H)%1, (p[1]/P.H)%1, (p[2]/P.H)%1))
     rows[nm] = [P.mesh_cut(V, F, z, p[0], p[1], P.HALF) for z in P.HEIGHTS]
 print('z mm | ' + ' | '.join('%-11s' % n[:-0 or None] for n in feet) + ' | SPREAD fa  ac (max-min over 4)')
 for k, z in enumerate(P.HEIGHTS):
