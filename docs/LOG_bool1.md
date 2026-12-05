@@ -2252,3 +2252,24 @@ from raising at 8184.386 to 597.235835 (the audit's baseline at 7:03 already had
 a boolean at all. This scene is the first: it was already correct at 7:03.
 
 The 3 remaining boundary edges are a real, small defect in the cut and are the next thing on this body.
+
+## 7:14-7:21 PM - shade1_building, a real scene that fails in the wild: four columns
+
+The buildings scene (subjects/bldg1.py, reached through scenes/shade1_building.py) fails inside union_many at level 7 in every column. Four
+builds, each from scratch, same probe, one column per tree:
+
+    origin/main 66e67e5   0 nm / 0 flip / 21 bnd   5395 faces out   first bad edge [-3.714891, -18.216662, 63.491909]
+    d84a124 (tonight's start)  0 nm / 4 flip / 66 bnd   5384 faces   first bad edge [-3.714891, -18.253609, 63.428571]
+    HEAD bb2389d          0 nm / 0 flip / 27 bnd   5389 faces   first bad edge [-3.710663, -17.696709, 61.628571]
+    HEAD + RESTORE_REFUSED=True   0 nm / 0 flip / 78 bnd   5380 faces   first bad edge [-3.714891, -18.253609, 63.428571]
+
+READ AS TWO COLUMNS, WHICH IS THE ONLY COMPARISON THAT IS A MEASUREMENT: tonight's work moved this scene 66 boundary / 4 flipped -> 27
+boundary / 0 flipped, and the restore flag on top of it would take it to 78. So tonight's work made it better and did not cure it.
+
+READ AS origin/main AGAINST HEAD, the difference (21 against 27) is NOT tonight's work: origin/main 66e67e5 is 13 commits behind HEAD and
+lacks 39bfc0d, 43dc296, 6a303b2, d5133ff and d84a124. Those commits account for the 21-against-27 gap, and the renderer is running a tree
+that predates all of them.
+
+The scene is a body nobody designed as a test, it fails with 21 to 78 open edges depending on the tree, and it belongs in the audit as a
+row. It is the tower pair's sibling: a level-7 union_many step with 1850 faces in and a hole out, first bad edge at the same point in all
+four columns.
