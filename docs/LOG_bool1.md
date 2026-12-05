@@ -4195,3 +4195,15 @@ The shortest test for the whole class: ASK WHETHER THE NUMBER COULD HAVE COME OU
 9. A SEARCH THAT CANNOT FAIL. Looks like: "225 of 225 open edges", 100% of anything. Caught by: excluding the edge from being its own partner. Cheapest earlier test: ask whether the query could return zero, and if not, fix the query before trusting the count.
 10. A TEST THAT ANSWERS A WEAKER QUESTION. Looks like: "all 63 remaining edges are T-junctions" (a vertex inside a span is not a collinear partner). Caught by: requiring the partner to be collinear and to overlap. Cheapest earlier test: write down the question in one sentence and check the predicate against it word by word.
 11. A TOLERANCE THAT DECIDES THE CLASSIFICATION. Looks like: a class count that moves when the tolerance moves. Caught by: re-running at 0.1x and 10x. Cheapest earlier test: report the count at three tolerances by default.
+
+## 2:55 AM — the never-created class, named, and what the 10 edges sit on
+THE FINDING, in the terms main asked for: **the splitter emits no triangle covering that span, so the neighbour was never created.** That is not a stitching defect and it is not a repair defect. A boolean result can be missing geometry at the moment it is produced, with nothing to stitch to and nothing to repair, and the holes it leaves are invisible until something counts open edges. For the specification: robust boolean on trimmed surfaces does not currently produce a closed body, and the reason is upstream of every repair pass.
+SCOPE, not to be widened: four of the eighteen remaining open edges on the splitter case are established as never created (no piece, kept or dropped, owns a collinear overlapping edge). The other six of the ten no-partner edges are NOT excluded from the other two answers - created and dropped, or kept and misplaced.
+
+WHAT THE TEN NO-PARTNER EDGES SIT ON (splitter case, after one round, 10 of 18 have no collinear partner): every one of the ten lies on NO plane of A, six lie on a plane of B (the rotated cutter), four on no plane of either operand, and each is owned by exactly one face of the output. An edge of a closed body is owned by two faces, so all ten are genuine holes rather than a pairing artefact.
+
+THE ZERO, named: the mutual-overshoot class was main's hypothesis, a hand-built control was made for it, and the body the splitter actually builds never produces it - 0 of 44 open edges. A control for a case that does not arise is the same shape as the family below: an instrument pointed at the wrong thing and reporting a clean answer.
+
+TWO GUARDS TO BECOME REPO DEFAULTS, not log advice (next window, with the pinned test and the four known-red on one tree in one session):
+1. Assert the geometry total is unchanged whenever a pass claims an improvement - the cheapest guard against every member of the family that deletes something to look better.
+2. Report any class count at three tolerances by default - the cheapest guard against an instrument choosing its own answer.
