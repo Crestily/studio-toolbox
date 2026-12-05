@@ -241,3 +241,14 @@ cannot clip. The enlarged plan moved to 1.2x and into the blank beside the back 
 as one row.
 AND THE OPEN LIST IS NOT EMPTY: the step shortfall of 0.16 to 0.45 m, largest on drum 2, is stated on this sheet and it is
 an open measurement, not a closed one. The tower has one open item after tonight and this is it.
+
+### The caption band is a column, and the third clause of the placement rule
+
+The callout's words moved out of the drawing and landed on the scale bar: the red line and "10 m" overprinted each other. So
+the rule needs a third clause - A CAPTION LINE MUST NOT LAND ON A MARK THAT IS NOT A CAPTION - and the band is now laid out
+as a column: panel label, subject height, then the callout line on its own row, with the scale bar moved to the right end of
+the sheet where nothing else is, and the notes block pushed down 24 px to clear it. Verified by cropping the band at full
+size: "front az 0 deg / subject 555 px = 122.41 m" then "opening z 33.00, detail p64" in red with clear space around it,
+the bar and "10 m" at the right, and the notes starting below.
+The lesson is the one that caught it: a line I had not looked at is not verified, and the line I had not looked at was the
+one with the fault.

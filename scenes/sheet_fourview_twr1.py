@@ -53,7 +53,7 @@ for key, path, label in SRC:
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
 W = 40 + 4 * pw + 3 * gap + 40 + 360
-Hh = 40 + 34 + ph + 400
+Hh = 40 + 34 + ph + 450
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
     F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
@@ -67,14 +67,15 @@ for i, (key, im, label, hpx) in enumerate(panels):
     img.paste(im, (ox + (pw - im.width) // 2, base_y - im.height))
     dr.text((ox + 4, base_y + 6), label, font=F2, fill='black')
     if key == 'front':
-        dr.text((ox + 4, base_y + 44), 'opening z 33.00, detail p64', font=F2, fill='#c00')
+        dr.text((ox + 4, base_y + 92), 'opening z 33.00, detail p64', font=F2, fill='#c00')
     dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m' % (hpx, hpx / px_per_m), font=F2, fill='#555')
 # scale bar from the same px/m
 by = base_y + 62
-dr.line([(40, by), (40 + 10 * px_per_m, by)], fill='black', width=4)
+_bar_x = W - 40 - 10 * px_per_m - 70
+dr.line([(_bar_x, by), (_bar_x + 10 * px_per_m, by)], fill='black', width=4)
 for k in range(0, 11, 5):
-    dr.line([(40 + k * px_per_m, by - 5), (40 + k * px_per_m, by + 5)], fill='black', width=2)
-dr.text((40 + 10 * px_per_m + 10, by - 8), '10 m', font=F2, fill='black')
+    dr.line([(_bar_x + k * px_per_m, by - 5), (_bar_x + k * px_per_m, by + 5)], fill='black', width=2)
+dr.text((_bar_x + 10 * px_per_m + 10, by - 8), '10 m', font=F2, fill='black')
 lines = [
     'height 120.00 m, 32 floors at 3.75 m, four drums, terraces at z = 30 / 60 / 90 / 120 m',
     'plan: superellipse n 8.22, mean radius at the drum mids 19.432 / 16.834 / 14.322 / 11.749 m',
@@ -89,7 +90,7 @@ lines = [
     'the step shortfall is the taper: a drum ends at 95 per cent of its radius, which subtracts 0.5 to 0.7 m from the apparent step, leaving 0.16 to 0.45 m unexplained, largest on the second drum',
 ]
 for i, t in enumerate(lines):
-    dr.text((40, by + 30 + i * 24), t, font=F2, fill='#222')
+    dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
 dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  commit %s  |  plan scale factor %.4f applied (2400/2600 m)' % (exp_h, cm, plan_scale), font=F1, fill='black')
