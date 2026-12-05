@@ -24,3 +24,13 @@ tested mesh's own median edge, so this count is on the merged body and is not co
 has its own median edge), and it is not comparable to a count on the same tower at another sampling density. Any quoted
 duplicate count from this repo must carry its tolerance and its mesh. The count at 0.5 per cent is 0 and the count at
 2 per cent is 2, and both are true statements about the same mesh.
+
+### Law: stability across tolerances is what separates a property of the mesh from a property of the tolerance
+
+A relative tolerance makes a duplicate count a function of the population it is measured on, because the cell is a
+fraction of the tested mesh's own median edge. So a count quoted without its tolerance is not a number about the mesh.
+The test that turns it into one is to sweep the tolerance: a real pair stays counted from a loose cell down to a tight
+one and only disappears when the cell falls below the pair's own separation (here 2 faces at 2 and at 10 per cent, 0 at
+0.5 per cent, so the pair's separation lies between 2.1 and 8.2 mm); a hash artefact appears at a loose tolerance and
+vanishes as the cell tightens. The first law says the number can move with the tolerance; this one says how to tell
+whether it moved because the mesh has a defect or because the cell found a neighbour that is not one.

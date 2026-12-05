@@ -36,7 +36,7 @@ for key, path, label in SRC:
     print('[sheet] %-5s crop %s  subject %d px tall  %.3f m at %.3f px/m' % (key, box, panels[-1][3], panels[-1][3] / px_per_m, px_per_m), flush=True)
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
-W = 40 + 4 * pw + 3 * gap + 40
+W = 40 + 4 * pw + 3 * gap + 40 + 360
 Hh = 40 + 34 + ph + 372
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
@@ -71,5 +71,13 @@ for i, t in enumerate(lines):
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
 dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  commit %s  |  plan scale factor %.4f applied (2400/2600 m)' % (exp_h, cm, plan_scale), font=F1, fill='black')
+# the plan inset: the same plan at 2.5x, because at one scale a 27 m roof in a 122 m frame reads as an afterthought.
+# It carries its own scale, so nothing on the sheet is at an unstated scale.
+inset = [p for p in panels if p[0] == 'plan'][0][1]
+ins2 = inset.resize((int(inset.width * 2.5), int(inset.height * 2.5)), Image.LANCZOS)
+ix = W - 40 - ins2.width; iy = 40 + 34 + 10
+img.paste(ins2, (ix, iy))
+dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outline='#888')
+dr.text((ix, iy - 22), 'plan enlarged 2.5x for legibility: %.3f px/m, not the sheet scale' % (px_per_m * 2.5), font=F2, fill='#c00')
 out = '/downloads/renders_adv1/twr_p52_fourview.png'
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
