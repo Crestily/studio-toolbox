@@ -2142,3 +2142,23 @@ THE FOUR REDS AT THE CURRENT TREE (guard reverted, restore off), each run on its
 
 Classification for the toolbox builder: one red was the flag (stack), three are pre-existing and are about the tests' own inputs or pins,
 not about tonight's work.
+
+## 7:08 PM - control 3 is not a probe point, it is a hollow operand entering every boolean
+
+20-cube minus 14-cube = hollow shell, 5256.0000 in 96 faces. Union with an 8-cube wholly inside the cavity: the true answer is three nested
+shells, 144 faces, 5768.0000. Measured, both flags:
+
+    RESTORE_REFUSED=False   96 faces   10744.0000   0 nm / 0 flip / 0 bnd
+    RESTORE_REFUSED=True    96 faces   10744.0000   0 nm / 0 flip / 0 bnd
+
+96 faces is the 8-cube dropped; 10744 is 8000 + 2744, the cavity surface turned outward and counted as material. Valid by every counter we
+have and wrong by 4976 of volume. Cause: _bool_once opens with orient() on both operands (line 1150), and orient() flips every shell whose
+own signed volume is negative, so a cavity surface is inverted at the door of EVERY boolean. A hollow body cannot enter a boolean.
+
+The parity rule gets the same body wrong differently: 5768.0000 -> 4744.0000 with depth [0,1,1]. 4744 = 8000 - 2744 - 512: cavity right,
+innermost shell flipped, because it reads depth 1 where geometry demands 2. Both rules are closed-form-wrong by thousands; neither is a
+tolerance question. The control is doing its job.
+
+Consequence: the audit had no scene with a hollow body entering a boolean - hollow-then-cut subtracts a solid - so this had no row. It has
+one now, pinned at its wrong number with the expected value in its name. And every published number from a cavity body, 8184.39 included,
+is downstream of this and is not a settlement until orient() is fixed.

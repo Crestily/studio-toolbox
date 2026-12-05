@@ -57,6 +57,18 @@ def perm_operand():
     ms = [st.solid(P, np.full(P.shape[:2], st.TH)) for P, U, V in grids][:3]
     return B.union(ms[0], ms[1], allow_defect=True)
 
+def hollow_into_union():
+    # A HOLLOW BODY ENTERING A BOOLEAN (main, 7:08 PM). No scene in this audit had one, so this defect had no row: _bool_once opens with
+    # orient() on both operands, and orient() flips every shell whose own signed volume is negative, so a cavity surface is turned outward
+    # at the door of every boolean. Closed form: 20-cube minus 14-cube = 5256, plus an 8-cube inside the cavity = 5768 in 144 faces.
+    # Measured 7:08 PM: 96 faces, volume 10744.0000, 0 nm / 0 flip / 0 boundary - the 8-cube dropped and the cavity counted as material.
+    # A VALID-LOOKING SOLID THAT IS WRONG BY 4976 OF VOLUME. This row must read 5768 / 144 when orient() is fixed; until then it is a
+    # pinned wrong number with its expected value beside it, which is the only honest way to put a known bug in a baseline.
+    o = B.box(center=(0, 0, 0), size=(20, 20, 20), div=(2, 2, 2))
+    c1 = B.box(center=(0, 0, 0), size=(14, 14, 14), div=(2, 2, 2))
+    s3 = B.box(center=(0, 0, 0), size=(8, 8, 8), div=(2, 2, 2))
+    return B.union(B.subtract(o, c1, allow_defect=True), s3, allow_defect=True)
+
 def _first_bad(M):
     from collections import defaultdict
     V, F = M
@@ -77,6 +89,7 @@ SCENES = [
     ('hollow then cut (subtract)', hollow_cut),
     ('spiral stair, coarse build (in the tree, was outside the audit)', spiral_stair),
     ('perm operand A, 28x10 stack union(0,1) (in the tree, was outside the audit)', perm_operand),
+    ('hollow shell into a union with an interior solid (EXPECTED 5768 in 144 faces)', hollow_into_union),
 ]
 
 def one(fn, repair):
