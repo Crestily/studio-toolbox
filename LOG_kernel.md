@@ -284,3 +284,41 @@ by tenth of u WITH THE KEYS MARKED.
   doing it and the cause is in the section interpolation itself. Recorded now so the result cannot be read to fit
   whichever answer arrives.
 A stepping-section case is a new scene file, so it waits behind the corrupt npz in its own commit.
+
+## 19:33 - the key blend does NOT band: the same geometry with the keys removed reproduces the band to four decimals
+scripts/probe_key_blend_band.py, run on fc40dcd. 0.30 m straight run, section stepping 30->50, 50->28, 28->46 mm at
+keys 0.20/0.26, 0.45/0.50, 0.72/0.78, 20000 points within 3 mm of the surface, p99.9 by twentieth of u:
+  A  keys carry the step      p99.9 2.1214  median 0.0955  p99 1.1735  max 2.992 mm
+                              ramp bins 1.85 (0.20)  2.93 (0.45)  1.54 1.48 (0.70 0.75); flat bins 0.59 to 0.87
+  B  same keys, every w,h equal   p99.9 0.6563  max 1.441 mm, flat 0.56 to 0.67 in EVERY bin
+  C  same geometry, NO keys   p99.9 2.1214  p99 1.1735  max 2.992 mm, and the whole 20-bin series identical to A
+  1.0-1.5 mm shell, which is the discriminator (it holds the distance fixed): A 1.29 0.63 0.44 0.48 0.53 1.97 0.26 ...
+  C 1.29 0.63 0.44 0.48 0.53 1.97 0.26 - the same numbers.
+The prediction at 19:27 had two branches and the answer is a third: the author is neither the blend nor the section
+interpolation but the DISTANCE ESTIMATE. C removes the key code entirely - one plain outline, w and h from a smoothstep
+section function - and reproduces A on every statistic, so the band follows the geometry's rate of change and not how
+the geometry got there. Where the flare turns 50 -> 28 mm over 15 mm of path the surface's radius of curvature is about
+2.5 mm, the same order as the measurement distance (up to 2.5 mm), and a first-order form is what "exact on the surface,
+first-order away from it" says it should be there. Not a defect, and not the blend.
+  A PREDICTION WITH TWO BRANCHES CAN BE ANSWERED BY NEITHER. The test that settles "is it the blend" is not a case that
+  steps at keys - both of the branches' cases still have the blend in them - it is the same geometry with the keys
+  removed. A/B has to separate the mechanism, not the settings.
+  B is the control that blocks the other misreading: the keys machinery with nothing to interpolate is flat to 0.66 mm,
+  so the PCHIP path costs nothing on its own.
+  u = 0 reads 1.14 - 1.15 in ALL THREE cases including B, so it is the cap plane at that end and not a key; the other
+  end (0.95) reads 0.64 - 0.78. Unexplained, and named here rather than smoothed away.
+
+## 19:33 - four laws from the stale base, all of them instruments that lie by omission
+- A CLEAN WORKING TREE SAYS NOTHING ABOUT THE OBJECTS. git status reads the working tree; the truncated export was a
+  COMMITTED blob (8d9c2f7, 5,891,720 bytes) and no command against the disk could have shown it. The question nobody
+  asked was how far behind the clone was - 417 commits, past the deletion (998ec2d) and the gate hardening (c4631d4).
+- A GATE THAT FAILS WITHOUT NAMING ITS SUBJECT IS DIAGNOSED AS A FAILURE OF THE WRONG THING, by everyone, every time.
+  The old gate died with BadZipFile and no filename, and three agents spent an evening hunting a corrupt file that had
+  already been deleted upstream.
+- A CHECK THAT RUNS ONLY AS PART OF A LARGER SCRIPT INHERITS EVERY FAULT OF THAT SCRIPT. The post-push blob check was
+  correct and never ran: commit.sh prints $DRIFT_NOTE on the success path, that variable is only assigned inside the
+  --push branches, and set -u killed the script three lines after a push that had already worked. Ran it by hand on the
+  pushed tree: 1640 committed blobs checked, 0 would not open.
+- A SCOPED RESULT MUST CARRY ITS SCOPE COUNT IN THE SAME LINE AS ITS VERDICT, or the verdict is read as universal.
+  "ALL OK, 0 FILES IN SCOPE, 0 SKIPPED BY SCOPE, 0 EXPECTED RED" is honest only with the parenthetical that says 0 pins
+  were in scope against 20 skipped, and a scoped pass should be closed with a full run of the same check.
