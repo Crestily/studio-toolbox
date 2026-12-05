@@ -34,7 +34,15 @@ XS = np.arange(0.940, 1.4601, 0.002); ZS = np.arange(1.340, 1.5401, 0.002)
 G2 = np.array([(x, z) for x in XS for z in ZS])
 print('BODY skin_horse h=0.010 jaw joint %.3f (frozen for all three) | mid-plane y=0, field values, 2 mm sampling' % HH.JOINT_K['jaw'])
 print('\n  root | jaw proj mm | chin R mm | chin thick mm | jaw hw mm | head hw mm | cheek step mm | mesh >25 / sharpest')
-for root in (1.00, 0.75, 0.45):
+# 0.90 added 09:09 5 Dec as a FOURTH point on the same axes, by main's instruction, so the series is read as four points
+# of one quantity rather than a new quantity. PREDICTION, written before the run: jaw root width and cheek step are
+# monotone and near-linear in the root, so 0.90 gives a root width near 60-61 mm and a cheek step near +6 mm, both
+# BETWEEN the 0.75 and 1.00 values; the chin measures (projection -32.00, thickness 38.0, straight silhouette) stay
+# identical to the other three, because the knob has never moved the chin. If any of that fails, the failure is the
+# finding and is reported as one.
+import os as _os
+for root in ([float(x) for x in _os.environ['ROOTS'].split(',')] if 'ROOTS' in _os.environ
+             else (1.00, 0.90, 0.75, 0.45)):
     os.environ['HJAW_ROOTR'] = '%.2f' % root
     import importlib; importlib.reload(HH)
     net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K, cap_follow=True)
@@ -65,6 +73,12 @@ for root in (1.00, 0.75, 0.45):
     hw = np.asarray(f['head'](np.c_[np.full(len(yw), 1.020), yw, np.full(len(yw), 1.530)])).ravel() < 0
     jaw_hw = yw[jw].max() if jw.any() else 0.0
     head_hw = yw[hw].max() if hw.any() else 0.0
-    print('  %.2f | %10.2f | %9.2f | %13.1f | %9.1f | %9.1f | %13.2f | %s'
+    # the mesh column is MEASURED here, not quoted from an earlier run: a hardcoded result inside a measurement script is a
+    # number nobody re-checks. Same box and cell size as the ridge work (x 0.860-1.000, z 1.470-1.590, h=0.010).
+    V, F = net.mesh(); _a, _ca, _mid = S.edge_dihedral(V, F)
+    _ca = np.asarray(_ca); _P = np.asarray(_mid)
+    _b = (_P[:, 0] > 0.860) & (_P[:, 0] < 1.000) & (_P[:, 2] > 1.470) & (_P[:, 2] < 1.590)
+    _n = int((_ca[_b] > 25).sum()); _mx = float(_ca[_b].max()) if _b.any() else float('nan')
+    print('  %.2f | %10.2f | %9.2f | %13.1f | %9.1f | %9.1f | %13.2f | %d / %.1f'
           % (root, 1000 * (xc - xm), 1000 * R, 1000 * thick, 1000 * jaw_hw, 1000 * head_hw, 1000 * (jaw_hw - head_hw),
-             {1.00: '2 / 30.2', 0.75: '17 / 37.8', 0.45: '21 / 42.2'}[root]))
+             _n, _mx))

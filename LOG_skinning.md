@@ -3605,3 +3605,41 @@ THE WIDER LESSON, recorded because this is the third self-inflicted fault tonigh
 mechanism that can pass while the thing it is meant to protect is broken. The gate ran green over a deleted library; the
 register's zero needed a bookkeeping commit to be true; the frontier could not see a fetch. Each was found by using the
 mechanism in the state it was built for, never by reading it.
+
+## 2026-12-05 09:13 - Jaw root 0.90: the fourth point, and the series is monotone with no turn
+
+WHY THIS RUN. The 0.90 measurement should never have needed permission: measuring is cheap and reversible, and asking
+whether to MEASURE parks a decision that costs nothing. Main agent, 09:08. Root 0.90, same harness, same box (x
+0.860-1.000, z 1.470-1.590), same cell size h=0.010, blend frozen at the jaw joint's 60 mm. THE SCENE DEFAULT IS
+UNCHANGED AT 0.75 - this is measurement only.
+
+PREDICTION, written in both scripts before the run: 0.90 sits BETWEEN the 0.75 and 1.00 values on every axis if the root
+is a well-behaved parameter, and outside them if it is not. Both predictions held.
+
+FORM TABLE (raw fields in the mid-plane y=0, 2 mm sampling; the mesh column now MEASURED per root):
+  root | jaw proj mm | chin R | chin thick mm | jaw hw mm | head hw mm | cheek step mm | mesh >25 / sharpest
+  1.00 |    -32.00   |  inf   |     38.0      |   64.0    |    54.0    |     +10.00    | 2 / 30.2
+  0.90 |    -32.00   |  inf   |     38.0      |   60.0    |    54.0    |      +6.00    | 11 / 33.3
+  0.75 |    -32.00   |  inf   |     38.0      |   54.0    |    54.0    |       0.00    | 17 / 37.8
+  0.45 |    -32.00   |  inf   |     38.0      |   42.0    |    54.0    |     -12.00    | 21 / 42.2
+RIDGE FRACTION, fraction as comparator, length column gone:
+  1.00: 1862 edges in box,  2 over 25 deg, 0.11 per cent, sharpest 30.2
+  0.90: 1886 edges in box, 11 over 25 deg, 0.58 per cent, sharpest 33.3
+  0.75: 1930 edges in box, 17 over 25 deg, 0.88 per cent, sharpest 37.8
+  0.45: 1934 edges in box, 21 over 25 deg, 1.09 per cent, sharpest 42.2
+
+THE SERIES IS MONOTONE ON EVERY AXIS AND HAS NO TURN: root width 64.0 / 60.0 / 54.0 / 42.0 mm; cheek step +10.00 / +6.00 /
+0.00 / -12.00; crease count 2 / 11 / 17 / 21; sharpest 30.2 / 33.3 / 37.8 / 42.2; fraction 0.11 / 0.58 / 0.88 / 1.09 per
+cent. The denominators are within 4 per cent of each other (1862 to 1934), so the fractions are directly comparable, and
+the chin is identical in all four to the millimetre. 0.90 SITS BETWEEN 0.75 AND 1.00 ON EVERY AXIS, so the root value is a
+well-behaved parameter and the choice among the four is a taste call, not a discontinuity.
+
+WHAT THE FOURTH POINT ADDS THAT THREE COULD NOT: the fraction is STEEPER between 1.00 and 0.90 (0.11 to 0.58, a 0.47 step
+for a 0.10 root step) than between 0.90 and 0.75 (0.58 to 0.88, a 0.30 step for 0.15). The last tenth of root near 1.00
+buys the most smoothing, and the curve flattens as the jaw recedes. No limit is claimed from four settings.
+
+A DEFECT FIXED ON THE WAY, recorded because it is the same class as the rest: the mesh column in scripts/form1_candidates.py
+was a HARDCODED dict keyed on the root value, so adding 0.90 raised KeyError instead of measuring. It now builds and meshes
+each root, and the measurement reproduces the three original rows exactly (2 / 30.2, 17 / 37.8, 21 / 42.2) - which is the
+check that the numbers that had been quoted were the numbers the body produces. A result hardcoded inside a measurement
+script is a number nobody re-checks.
