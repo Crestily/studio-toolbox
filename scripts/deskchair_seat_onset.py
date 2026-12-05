@@ -9,7 +9,7 @@ def count(V,F,N,t):
     for a in range(0,len(F),100000):
         b=min(a+100000,len(F)); c+=int(((fn(V,F,a,b)*fn(Vo,F,a,b)).sum(1)<0).sum())
     return c
-for nu in map(int, sys.argv[1:]):
+for nu in (map(int, sys.argv[1:]) if __name__=="__main__" else []):
     t0=time.time(); V,F=P.face_up(*G.S.mesh(nu,nu),(0,0,1)); N=sw.vertex_normals(V,F); lo,hi=4.0,60.0
     for _ in range(8):
         mid=.5*(lo+hi)
