@@ -171,11 +171,19 @@ for lab, d in (('below_front_left', (0.55, -0.7, -0.45)), ('above_front_left', (
 g = R['creases_global']; k = '%.1f mm' % (1000 * href); k2 = '%.1f mm' % (1000 * max(HS))
 cr = g[k]; cr2 = g[k2]
 vd = rep['verdict']
-line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s (thinnest opposed pair %s mm vs %.1f mm cell) | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | '
-        'creases: %d of %d edges (%.2f%%) over %g deg at h = %s, %d of %d (%.2f%%) at h = %s; concave over: %d / %d; peak NOT QUOTED unless it survives (peaks %.0f deg at %s, %.0f deg at %s)') % (
+# The crease clause is printed ONCE per cell. On a one-cell sheet the two cells are the same cell, and printing the same
+# number twice in two wordings makes a reader ask whether it is two measurements. No peak angle: peaks were withdrawn
+# project-wide, and quoting one in the act of saying it is not quoted is the contradiction that withdrawal exists to stop.
+if k == k2:
+    _cr_clause = ('creases: %d of %d edges (%.2f%%) over %g deg at h = %s; concave over %d'
+                  % (cr['over'], cr['edges'], 100 * cr['fraction'], THR, k, cr['concave_over']))
+else:
+    _cr_clause = ('creases: %d of %d edges (%.2f%%) over %g deg at h = %s and %d of %d (%.2f%%) at h = %s; concave over %d and %d'
+                  % (cr['over'], cr['edges'], 100 * cr['fraction'], THR, k, cr2['over'], cr2['edges'], 100 * cr2['fraction'], k2,
+                     cr['concave_over'], cr2['concave_over']))
+line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s (thinnest opposed pair %s mm vs %.1f mm cell) | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | %s') % (
     PASS, H8, vd['fold_backs'], vd['resolution_floor'], ('%.2f' % (1000 * rep['sheets']['min_separation']) if rep['sheets'].get('min_separation') else 'none'), cr['median_edge_mm'],
-    vd['self_intersection'], rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1),
-    cr['over'], cr['edges'], 100 * cr['fraction'], THR, k, cr2['over'], cr2['edges'], 100 * cr2['fraction'], k2, cr['concave_over'], cr2['concave_over'], cr['peak'], k, cr2['peak'], k2)
+    vd['self_intersection'], rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1), _cr_clause)
 R['verdict_line'] = line
 open(os.path.join(D, TAG + '_verdict.txt'), 'w').write(line + '\n')
 # ---- print the verdict line and the cell range ON the sheet: a PASS without the cell range it holds over is unsupported

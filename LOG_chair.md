@@ -221,3 +221,27 @@ CLOSURE, TWO MEASURES. The edge key was a*len(V)+b in int32 until it was fixed, 
 this mesh (143536 vertices, 430620 edges) is exactly the case that fault would have hit. Re-measured with
 scripts/closure_ray.py, which uses no edge keys at all: edge parity 0 edges not shared by exactly two faces of 430620,
 ray parity 0 of 400 odd rays, 287080 faces. The two measures fail differently and they agree, so CLOSED stands.
+
+## Rule, from the wall test: a test must not be replaced by a weaker one
+
+Pass 10 did not add a guard, it REMOVED one: "the two normals face each other" was replaced by "material lies between",
+and the weaker test is what let two corners in. The rule, in the user's words: A TEST MUST NOT BE REPLACED BY A WEAKER
+ONE. A new condition is added alongside the old one, never instead of it, and a verdict that changes when a test is
+replaced is telling you the replacement was a regression, not a correction. Corollary that this log already lives by: a
+test that fails on a feature every object has (a sharp edge) is broken, not strict, and it fails with a number small
+enough to look like a real thin wall, which is the worst failure mode there is.
+
+## Sheet, third pass on the house form
+
+CAPTION BAND, NOT A CAPTION BOX. Drawing a caption inside the panel put it on the subject: at the 0.94 fit a tall object
+reaches within 19 px of the panel edge, and a light strip over it reads exactly like a cropped edge (the three-quarter
+backrest's top came out as a straight horizontal line where the strip crossed it). The panels now reserve a 34 px band
+under each cell and every label and caption lives there. Verified as pixels AND as numbers: subject bbox margins per
+panel, 19 px top and bottom on the three-quarter, no text inside any panel.
+
+PEAK LINE REMOVED. "peak NOT QUOTED unless it survives (peaks 80 deg at 4.0 mm, 80 deg at 4.0 mm)" quoted the peak in
+the act of withdrawing it. Peaks are withdrawn project-wide; the fraction over a stated angle carries the crease
+statement on its own.
+
+CREASE CLAUSE PRINTED ONCE. On a one-cell sheet the two cells are the same cell, and the same number in two wordings
+reads as two measurements. One clause per cell; two cells print as "at h = A and at h = B".

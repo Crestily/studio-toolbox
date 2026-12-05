@@ -1203,12 +1203,16 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
     import textwrap
     _fw = max(40, int((3 * cell - 20) / 7.2))
     _flines = textwrap.wrap(footer, _fw) if footer else []
-    sheet = Image.new('L', (3 * cell, 2 * cell + 44 + 17 * max(len(_flines), 1) + 6), int(BG * 255))
+    # A CAPTION BAND UNDER EACH PANEL ROW. Text drawn inside the cell sat on the subject (a tall object reaches within 3%
+    # of the panel edge at the 0.94 fit), and a light strip over a dark object reads as a cropped edge - the fault is the
+    # occlusion, not the object. Reserving a band means no caption can ever cover what it captions.
+    RB = 34
+    sheet = Image.new('L', (3 * cell, 2 * (cell + RB) + 44 + 17 * max(len(_flines), 1) + 6), int(BG * 255))
     d = ImageDraw.Draw(sheet)
     ft = _font(15)
     fn = _font(13)
     for i, (v, lab) in enumerate(VIEW_ORDER):
-        x, y = (i % 3) * cell, (i // 3) * cell + 40
+        x, y = (i % 3) * cell, (i // 3) * (cell + RB) + 40
         # DITHER before quantising: a shallow gradient (a back panel at 26 levels) bands into visible stripes at 8 bits,
         # and the stripes are the picture's, not the model's. Half a grey level of deterministic noise removes them.
         if os.environ.get('DITHER', '1') == '0':
@@ -1227,22 +1231,19 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
             cd.text((8, cell - 20), notes[v], fill=40, font=fn)
         sheet.paste(cellim, (x, y))
         d.rectangle([x, y, x + cell - 1, y + cell - 1], outline=int(0.72 * 255))
-        d.text((x + 8, y + 6), lab, fill=40, font=ft)
-        # the caption gets its own ground: over a dark or full-bleed panel the text ran into the object and read as part of it
-        _cap = 'grazing %.0f%% (within 15 deg of edge-on)   tonal range %.0f of 255 levels' % (100 * graz[v], tone[v])
-        _cw = d.textlength(_cap, font=_font(11))
-        d.rectangle([x + 5, y + 22, x + 11 + _cw, y + 36], fill=int(BG * 255))
-        d.text((x + 8, y + 24), _cap, fill=60, font=_font(11))
+        d.text((x + 8, y + cell + 2), lab, fill=40, font=ft)
+        d.text((x + 8, y + cell + 18), 'grazing %.0f%% (within 15 deg of edge-on)   tonal range %.0f of 255 levels'
+               % (100 * graz[v], tone[v]), fill=60, font=_font(11))
     bar = 0.1 * ext
     d.text((8, 4), title or 'clay, orthographic, one scale, one light', fill=30, font=ft)
     d.text((8, 24), shading_header(M, shading, split_deg), fill=60, font=_font(12))
     cap = 'scale bar 10%% of largest extent = %.4g %s' % (bar, unit_label)
     d.text((3 * cell - 12 - d.textlength(cap, font=_font(12)), 6), cap, fill=60, font=_font(12))
     x1 = 3 * cell - 12
-    sheet_sb_y = 2 * cell + 26
+    sheet_sb_y = 2 * (cell + RB) + 26
     d.line([(x1 - scale * bar, sheet_sb_y), (x1, sheet_sb_y)], fill=30, width=3)
     for i, line in enumerate(_flines):
-        d.text((8, 2 * cell + 44 + 17 * i), line, fill=30, font=_font(14))
+        d.text((8, 2 * (cell + RB) + 44 + 17 * i), line, fill=30, font=_font(14))
     masks['grazing'] = graz
     masks['tonal_range'] = tone
     masks['shading'] = dict(mode=shading, split_deg=(None if shading == 'flat' else (180.0 if shading == 'smooth' else shading_split_deg(split_deg))))
