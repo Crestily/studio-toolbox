@@ -454,3 +454,24 @@ shrug. Cost is also part of the record: refine 6 was 486,122 faces in 34.1 s, so
 and a half minutes, and that is a DIAGNOSTIC mesh, not a production one. To keep the run inside its window the bases are left
 at refine 0 for refine 7: a base patch is flat, its volume is exactly minus ten times its footprint whatever its
 triangulation, so refining it changes no number - only the tops are bisected.
+
+## 07:31 - refine 7: the volume is INSIDE the tolerance against the quadrature
+
+Prediction written before the run: -0.21 mm3 (ratio about 0.35), anything under 0.5 mm3 meeting the tolerance, and a landing
+outside -0.35..-0.10 treated as a finding.
+
+Measured, tops at refine 7 and bases at refine 0 (a base is flat: its volume is exactly minus ten times its footprint whatever
+its triangulation, so refining it changes no number):
+
+| faces | volume | error vs quadrature 1892.3590 | % | boundary | non-manifold | flipped | build+check | peak RSS |
+|---|---|---|---|---|---|---|---|---|
+| 972,240 | 1892.0799 | -0.2791 | -0.01475 | 8 | 0 | 0 | 68.5 s | 558 MB |
+
+The prediction held (-0.279 against a predicted -0.21, inside the stated band). Volume within the 0.5 mm3 tolerance: YES.
+Boundary edges: still 8, the known non-planar corner, so the shell claim as stated - volume within tolerance AND zero boundary
+edges - still does not close. The volume half is met; the corner is the whole of what remains.
+
+COST RECORDED BECAUSE IT MATTERS: 972,240 faces, 68.5 s, 558 MB peak. That is a DIAGNOSTIC mesh and nobody should read it as a
+production one - the shell's volume is converged well below the tolerance at refine 6 (486,122 faces, 34.1 s, -0.5918 mm3) and
+the tolerance is met only one level further. For a body the chair will be manufactured to, refine 4 at 30,442 faces and
+-5.66 mm3 (0.3 %) is the practical setting, and that is the number to quote when cost matters.
