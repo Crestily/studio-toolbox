@@ -1254,3 +1254,36 @@ Pinned in core/test_gate_staged.py: the STAGED bytes are what is read (a good wo
 names path, exception and size, a staged text file is not counted, a bad file that is NOT staged is not counted, and the exact
 command commit.sh runs exits 1 - then exits 0 once the whole file is staged.
 LAW, from main: A BINARY THAT IS ONLY VALIDATED ON THE WAY OUT IS VALIDATED TOO LATE.
+
+## 19:33 - P0: a successful push reported itself as a failure, for thirteen minutes
+scripts/commit.sh printed "$MSG$DRIFT_NOTE" ON THE SUCCESS PATH (twice: the first push and the retry loop). DRIFT_NOTE is only ever
+ASSIGNED inside the drift branches, so under `set -u` it was unbound on a plain run - and the script died AT THAT LINE, which is AFTER
+the push succeeded and BEFORE post_push_checks ran. Every push through commit.sh since b1ae456 (19:19:28) ended with
+"scripts/commit.sh: line 219: DRIFT_NOTE: unbound variable" and exit 1: it read as a failure, post_push_checks never ran, and the
+correct reaction to a failure - push again, re-run both gates - is exactly the wasted work. 33 commits landed in that window. Nothing
+about their measurements is wrong (the tree they measured is the tree they pushed); what is missing is the post-push blob check, which
+by construction did not run for any of them.
+Fixed both ways: DRIFT_NOTE="" where the push variables are declared, and ${DRIFT_NOTE:-} at both print sites.
+LAW, from main: A SUCCESS PATH THAT CANNOT REACH ITS OWN POST-CHECK IS A SUCCESS PATH THAT REPORTS FAILURE, AND IT MAKES EVERY USER OF
+IT DO THE WORK TWICE. Worse than a failing gate: a failing gate stops you, this one lets you succeed and tells you that you did not.
+
+## 19:33 - the npz story, closed with its mechanics
+exports/twr1_mesh.npz was removed upstream in 998ec2d at 16:50:49; the kernel's clone still carried it as a committed blob, hash
+8d9c2f7, 5,891,720 bytes, and was 417 commits behind, including c4631d4 (the try/except) and 97996fa (the committed-blob check).
+`git status` was CLEAN the whole time, because git status reads the working tree and a broken committed OBJECT is invisible to it.
+LAW: A CLEAN WORKING TREE SAYS NOTHING ABOUT THE OBJECTS. Every check that reads the disk passes on a repository whose committed blobs
+are broken - which is why the committed-blob check is a third fix and not a nicety.
+LAW: A GATE THAT FAILS WITHOUT NAMING ITS SUBJECT SENDS EVERYONE TO THE WRONG PLACE CONFIDENTLY, AND THE MORE CAREFUL THEY ARE THE
+LONGER THEY LOOK. Second appearance tonight in different clothes (an error naming the check rather than the object).
+
+## 19:33 - the 28 sites, classified, and the gap that replaces them
+61 guards across 7 files (test_precond1 20, test_refine1 11, test_prov1 10, test_sheet1 10, test_thresholds 5, test_iso1 3,
+test_cap_ellipse 2). Genuinely unreachable check sites: 0. So the "28 never-run sites" were never dead checks - they were failure
+branches, and the counter was reporting the class it could not see.
+LAW, from main: AN UNEXECUTED CHECK AND AN UNREACHED CHECK ARE NOT THE SAME THING. A check that does not run because the code took the
+error path is a PASS. A check that does not run because nothing can reach it is dead. A counter that cannot tell them apart reports the
+first as the second, and its number goes UP when the instrument gets better.
+THE REAL GAP, and it is bigger than the counter was: 0 of the 61 guards has ever been made to fire. A guard runs only when the thing it
+guards fails, and no pin forces that failure, so every one of them is an assertion whose message and condition have never been
+executed. LAW, from main: A CHECK THAT ONLY FIRES ON FAILURE HAS NEVER BEEN TESTED BY A PASSING RUN. Its existence proves nothing about
+its correctness; only a deliberate failure does. Named gap, not a fix: proving a guard means breaking the guarded call on purpose.

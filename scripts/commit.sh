@@ -13,7 +13,11 @@
 # to docs/LOG.md are unstaged with a note, not committed.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODE="full"; ALLOW_DRIFT=""
+MODE="full"; ALLOW_DRIFT=""; DRIFT_NOTE=""   # ALWAYS BOUND: it is printed on the SUCCESS path (line ~158 and in the
+                                         # retry loop), and it is only ever ASSIGNED inside the drift branches. Unbound under set -u,
+                                         # it killed the script AFTER a successful push and BEFORE post_push_checks: every push read as a
+                                         # failure and every careful agent re-ran both gates for nothing. A success path that cannot reach
+                                         # its own post-check reports failure.
 _args=()
 for _a in "$@"; do
   case "$_a" in
@@ -173,7 +177,7 @@ if [ ! -s "${TOKEN_FILE:-}" ]; then
   exit 2
 fi
 TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
-if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG$DRIFT_NOTE"; post_push_checks; exit 0; fi
+if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0; fi
 mask < "$ERR" >&2
 
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
@@ -216,7 +220,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
     fi
     if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
-      echo "pushed to $BRANCH after $try attempts: $MSG$DRIFT_NOTE"; post_push_checks; exit 0
+      echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0
     fi
     mask < "$ERR" >&2
     if ! grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
