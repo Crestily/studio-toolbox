@@ -2607,3 +2607,40 @@ does. A real shingled tail needs each rectrix THIN WHERE IT TUCKS UNDER THE NEXT
 overlap: zero separation where the bands overlap, opening only where they have separated, and an alternating order so
 the stack is a shingle and not a deck of cards. That is a modelling decision for the parent (interpenetration as a
 shortcut against a thickness that falls away in the overlap), not a rebuild taken here.
+
+## Decisions taken on the fan, and the first see-through metric failing its own test (Saturday 5 December, 02:17)
+
+The parent ruled: NO INTERPENETRATION. Adjacent feather solids may not pass through each other as a modelling shortcut;
+the thickness falls away in the overlap and the shingle is geometrically clean. The reason is a fault class no gate can
+see - two interpenetrating solids are closed, manifold, zero boundary and zero degenerate, so every check passes, and it
+would sit in the library as the accepted answer to a seam. Also ruled: the enclosed-hole gate is REPLACED by depth of
+see-through (option a) rather than dropped, because dropping the side view removes the only witness to the fault class,
+and a gate that stops looking is indistinguishable from a body that stopped failing. Three conditions on the change of
+metric: the old gate is DEPRECATED WITH ITS PITCH TABLE BESIDE IT, never deleted; the new threshold is derived from what
+a real shingled tail does, independently of this body, and fixed before the after number; and the new metric's before
+number is taken on the fan as it stands and recorded beside the old one.
+
+## The new metric, first attempt, and why it is not a gate (Saturday 5 December, 02:17)
+
+Implemented the cheap way: at each enclosed background pixel, twice the distance to the nearest surface in the same
+view, at 0.4 mm/px. On the fan as it stands:
+
+  side   enclosed 2,619 px = 419.0 mm2   air width 0-1 mm: 2,619; 1-2: 0; 2-3: 0; 3-5: 0; >5: 0
+         median 0.80 mm, p90 0.80, max 0.80   |  over a 3 mm threshold: 0 px
+  top, front, three-quarter: no enclosed background
+
+TODAY'S FAN PASSES IT. The measure saturates at 0.8 mm because the slivers are two pixels wide at 0.4 mm/px, so the
+distance transform can only return one pixel: it measures the projected WIDTH of the sliver in the image, not how far a
+ray travels through air. A metric that cannot exceed 0.8 mm cannot carry a 3 mm threshold, so it is not kept as a gate
+and the old gate is NOT retired onto it.
+
+What it does establish: the air gaps are THIN in projection (~0.8 mm, two pixels) and long along the ray. So this is not
+a few wide gaps, it is many narrow ones running the length of the fan, and those want different fixes.
+
+NEXT, contained: the free path along the ray - a second depth buffer looking the other way, chord = exit - entry for
+enclosed pixels; or a much finer raster (0.1 mm/px) so the sliver width is real. Threshold fixed from the real-tail
+statement BEFORE the after number. Then the taper (z offset driven by the overlap, alternating order) and the after.
+
+Also measured and NOT quoted as a result: a linear ramp across each rectrix's width (k 0 to 1.4 mm) took the side holes
+from 2,619 to about 1,030 px and the hole COUNT from 1,470 to 355, but my edge-gap measure there compared the wrong edges
+of adjacent plates, so the no-interpenetration claim in that probe is unverified and it is not evidence of anything yet.
