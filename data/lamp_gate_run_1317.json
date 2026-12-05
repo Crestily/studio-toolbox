@@ -1,0 +1,47 @@
+[
+ {
+  "g": "G1",
+  "verdict": "PASS",
+  "text": "inventory: 50 table rows present; verdict CLOSED (open rows below)"
+ },
+ {
+  "g": "G2",
+  "verdict": "PASS",
+  "text": "links closed (bad=[]); planted open body: closed=False boundary=3 (must be False and >0)"
+ },
+ {
+  "g": "G6",
+  "verdict": "PASS",
+  "text": "degenerate faces [('base', 0, 0), ('arm1', 0, 0), ('arm2', 0, 0), ('shade', 0, 0)]; planted overlap-only link verdict SOLID with volume 16000.0 against analytic union 12800, so bool1.check alone does NOT catch it and the gate asserts components==1 plus the analytic volume"
+ },
+ {
+  "g": "G4a",
+  "verdict": "PASS",
+  "text": "adjacent pairs, designed contact and non-interpenetration: base-arm1 0.06206 mm at 0.0 deg, arm1-arm2 0.48351 mm at 27.0 deg, arm2-shade 0.49040 mm at -6.0 deg"
+ },
+ {
+  "g": "G4b",
+  "verdict": "OPEN",
+  "text": "base-arm2 CERTIFIED (carried, worst margin 848.333 mm); base-shade IN PROGRESS (carried: 305 nodes, 127 pruned, queue 24, worst certified margin 11.547 mm; measured minimum 0.1213 mm at base 114.97 / elbow 134.98 / head 60.50); arm1-shade NOT RUN"
+ },
+ {
+  "g": "G5",
+  "verdict": "OPEN",
+  "text": "refusal at r=3.0 fires: yes (radius 3 m exceeds the cap 1.5 m = 0.50 x measured local feature size 3 m (thinnest solid at the junction, at ); r=1.2 blend at PATCH level: 1 component, 0 boundary, 0 non-manifold; body-level blend NOT RUN (23 million cells at h=0.34)"
+ },
+ {
+  "g": "G3",
+  "verdict": "CARRIED",
+  "text": "ray-cast 1238.50 mm3 (N=1000) and 1238.70 (N=4000) against bool1 1235.4, agreement 0.27 pct; both measure the same mesh, so this certifies the subtraction arithmetic, not the shade"
+ },
+ {
+  "g": "G7",
+  "verdict": "PASS",
+  "text": "boolean path named per call: junction via ssi1/trim1/trimbool1 explicitly, not cutconform1.cut and not a default trimmed boolean; links via bool1.union/subtract only"
+ },
+ {
+  "g": "G8",
+  "verdict": "PASS",
+  "text": "machine: 1 cores, load 0.90/0.93/0.88, python 3.10.12"
+ }
+]

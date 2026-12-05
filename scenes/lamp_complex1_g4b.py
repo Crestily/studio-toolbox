@@ -21,7 +21,7 @@ PAIRS = {('base', 'arm2'): ['j_base', 'j_elbow'],
          ('base', 'shade'): ['j_base', 'j_elbow', 'j_head'],
          ('arm1', 'shade'): ['j_elbow', 'j_head']}
 SUB = {'j_base': ['arm1', 'arm2', 'shade'], 'j_elbow': ['arm2', 'shade'], 'j_head': ['shade']}
-MINW = R(0.05)
+MINW = R(0.05)   # overridable: python3 ... <pair> <budget> <minw_deg>
 
 
 def setup(links):
@@ -37,7 +37,10 @@ def setup(links):
     return asm, rm
 
 
-def run(links, pair, budget=80, ckpt=None):
+OLDW = 0.05
+def run(links, pair, budget=80, ckpt=None, minw=None):
+    global MINW, OLDW
+    if minw: MINW = R(minw)
     asm, rm = setup(links)
     js = PAIRS[pair]; k = '%s-%s' % pair
     ckpt = ckpt or '/tmp/g4ckpt_%s.pkl' % k
@@ -55,6 +58,16 @@ def run(links, pair, budget=80, ckpt=None):
     else:
         st = dict(nodes=0, bound_pruned=0, leaves=0, worst=(1e9, None), fails=[],
                   stack=[tuple((LO[j], HI[j]) for j in AX)])
+    st['stack'] = [tuple((max(LO[j], a), min(HI[j], b)) for j, (a, b) in zip(AX, node)) for node in st['stack']]
+    st['stack'] = [node for node in st['stack'] if all(hi > lo for lo, hi in node)]
+    if minw and st['fails']:
+        # leaves recorded at a coarser cell width are re-opened at the finer one: each is re-pushed as a cell of the OLD width
+        old = R(sys.argv[4] if len(sys.argv) > 4 else 0.05)
+        for f in st['fails']:
+            st['stack'].append(tuple((max(LO[j], R(f['q'][j]) - old), min(HI[j], R(f['q'][j]) + old)) for j in AX))
+        print('re-opened %d leaves recorded at 0.05 deg for refinement at %g deg' % (len(st['fails']), minw), flush=True)
+        st['fails'] = []
+        st['leaves'] = 0
     a, b = pair
     V = {n: np.asarray(links[n][0], float) for n in links}
     done = 0
@@ -93,4 +106,7 @@ if __name__ == '__main__':
     links = pickle.load(open('/tmp/lamp_links.pkl', 'rb'))
     pair = tuple(sys.argv[1].split('-')) if len(sys.argv) > 1 else ('base', 'shade')
     budget = int(sys.argv[2]) if len(sys.argv) > 2 else 80
-    run(links, pair, budget)
+    minw = float(sys.argv[3]) if len(sys.argv) > 3 else None
+    if len(sys.argv) > 4:
+        import builtins; builtins.OLDW = float(sys.argv[4])
+    run(links, pair, budget, minw=minw)
