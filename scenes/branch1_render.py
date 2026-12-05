@@ -201,7 +201,7 @@ def main():
                       'secondary': 2.0, 'primary': 1.5, 'stem': 1.5, 'collar': 1.5,
                       # a leaf is a thin SURFACE, so 2V/A is 0 and the stroke floor cannot speak for it: it is sampled at
                       # a fixed 4x so a leaf 3 px long at the four-view scale is a filled speck and not a stray dot.
-                      'leaves': 4.0}
+                      'leaves': float(os.environ.get('LEAF_DENS_SCALE', '4.0'))}
         for k in names:
             v, f = mod.MESHES[k]
             if INSET:

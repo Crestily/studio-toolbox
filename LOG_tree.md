@@ -2146,3 +2146,15 @@ fork budget or the attractor shell is. That has to be identified before any furt
 above it is measuring the same ceiling.
 KNOB MADE LOUD: fork_len now raises when set while the lateral-density law is active, and TIP_FORK is out of the working
 config. Verified: the normal build is byte-identical (983.0 m, 1,492 branches) and TIP_FORK=0.85 raises.
+
+## THE MINIMUM-STROKE RULE WAS SILENTLY DISABLED ON EVERY LEAFED PASS (p300 before, p302 after)
+scenes/branch1_leafy.py never exposed NET. The renderer reads each kind's graph radius from NET to apply the declared 1 px
+minimum stroke and, with NET missing, fell back to 2V/A of the merged mesh: 0.0294 m for twigs against their real 0.0021 m,
+15x too large, so the rule never fired. Same fault class as the fork knob - a control that silently does nothing.
+  before p300: twig spacing 0.73 px, fine 0.56 px, 433k points, stems read as dotted lines
+  after  p302: primary 0.45, secondary 0.41, twig 0.32, fine 0.30 px, 1.54M points, stems read as continuous strokes
+Cost of the fix: 1.54M points and 20 s per view against 433k and 4 s. The accepted leaf plate (p200/p202) ran with the
+floor disabled and must be re-rendered before it is treated as final.
+LEAF_DENS_SCALE (default 4.0) now controls points per leaf: at a 3 px leaf, 2.8 points leaves a shoot looking dotted;
+14 gives 8.7 points and a solid blade. Render control only; the leaf layer is unchanged.
+NOT ANSWERED: whether ~95 per cent of a real tree's branch length sits in wood under 3 mm. Needs a source, not an opinion.

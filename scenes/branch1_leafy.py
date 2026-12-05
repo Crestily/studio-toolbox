@@ -27,6 +27,9 @@ _t0 = __import__('time').time()
 _V, _F, INFO = L.place_leaves(T.NET, kinds=('twig', 'fine'), per_metre=PER_M, size=SIZE, up_weight=UPW,
                               out_weight=OUTW, droop=DROOP, cluster=CLUSTER, seed=SEED, petiole_deg=PET)
 INFO['build_s'] = round(__import__('time').time() - _t0, 2)
+NET = T.NET          # WITHOUT THIS THE PER-KIND STROKE FLOOR IS SILENTLY DISABLED: the renderer reads the graph
+                      # radius from NET and falls back to 2V/A of the merged mesh (0.0294 m for twigs, 15x their real
+                      # 0.0019 m) when it is absent, so the declared 1 px minimum stroke never fires.
 MESHES = dict(T.MESHES)
 MESHES['leaves'] = (_V, _F)
 COLORS = dict(T.COLORS)
