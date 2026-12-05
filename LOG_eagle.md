@@ -1307,3 +1307,29 @@ fillet is for. **The fairing is a job at the INNER end of the row**, and the bur
 Caveat on the instrument: the body's normal is the nearest FACETED face's normal at cell 10.0 mm and the sheet's normal
 is a mean over its faces within 4 mm, with 4 to 12 points per part, so the medians are coarse and an angle near 0 deg is
 the fragile end. The 84-87 deg readings are the robust ones because they are near the maximum.
+## THE FAIRING IS NOT A MISSING OPERATOR: IT IS AN OPERATOR WHOSE GRID CANNOT CARRY THE SCALE RATIO
+
+`core/blend1.py` already does what I was about to build: a concave junction blend between two arbitrary solids, with the
+radius bounded by a MEASURED feature size, a named refusal (`BlendRefused`) that carries r, the cap, the feature size and
+where, and a `tangency()` and `junction_points()` to go with it. So the exam's last item is not a gap in capability.
+
+It is a gap in COST, and the arithmetic is decisive. `CAP_FRACTION = 0.5` caps r at half the feature size, and the
+feature size at this junction is the sheet's own thickness; `MIN_CELLS = 3.5` requires h < r / 3.5. With the measured
+thicknesses from this session:
+
+| sheet | r cap | h must be under | uniform grid over the body bbox (0.628 x 1.658 x 0.471 m) | memory at 8 B/cell |
+|---|---|---|---|---|
+| 0.509 mm (innermost) | 0.2545 mm | 0.0727 mm | 8637 x 22802 x 6478 = 1.28e12 cells | **10 TB** |
+| 0.862 mm (outermost) | 0.4310 mm | 0.1231 mm | 5100 x 13465 x 3825 = 2.63e11 cells | **2 TB** |
+
+A 0.5 mm sheet on a 1.66 m body is a scale ratio of about 3300:1, and a uniform grid is sized by the FINEST feature. That
+is the whole finding: the operator is right and its domain is the uniform grid.
+
+And the module already contains the machinery that would fix it - `refine_curve(A, B, P, h, iters)`,
+`curve_radii(A, B, h, win=None, max_pts)` and `masked_pop(..., window=None)` all take a window or work on the junction
+CURVE - but `blend(A, B, r, h, policy, coarse)` takes whole solids and no window, so the local path is not reachable
+through the entry point that does the blend. **The general capability this exam asks for is a scale-separated field (or a
+blend driven by the junction curve with a local parameterisation), not another blend.**
+
+So the column's last item changes from "the toolbox cannot fair a sheet to a solid" to "the toolbox can fair it and cannot
+afford it, and it already owns the pieces that would make it affordable".
