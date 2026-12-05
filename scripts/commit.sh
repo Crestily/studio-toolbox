@@ -217,7 +217,9 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     # killed mid-way and reported as a red. Mesh has never been refused this way: 46 s against 82 s. It is a guard that has not
     # fired, which is a hypothesis - but the alternative is a rule that only exists for the units that happen to live in pins.py.
     if [ "$_e" -gt "$(( _window * 7 / 10 ))" ]; then
-      echo "REFUSED: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound." >&2
+      _solo_note=""
+      case "$_plan" in *"group $(( ${_u#pin} ))/"*) _cnt="$(printf '%s\n' "$_plan" | awk -v k="${_u#pin}" '$2 ~ "^"k"/" {n=split($0,a,","); print n}')"; [ "$_cnt" = "1" ] && _solo_note=" This unit is a SINGLE pin: --of cannot split it any further, so the PIN itself has to be split - it can never report a verdict inside one window at this cost." ;; esac
+      echo "REFUSED: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound.${_solo_note} The loud escape, if it must run anyway: STUDIO_ALLOW_OVERSIZE=1 (a bound that then kills it is exit 7, UNOBSERVED, not red)." >&2
       exit 8
     fi
     if [ $(( $(date +%s) - _t_gates_start + _e )) -gt "$_budget" ]; then
