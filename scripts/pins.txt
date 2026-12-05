@@ -147,3 +147,12 @@ core/test_bool1_nudge_gate.py  # 0.4 s: NOT MINE - the boolean lane's, pushed at
                                # scripts/check_pins_coverage.py red on origin and stopped every gate run in the repo. Registered here
                                # by the trim lane to unblock the gate, measured 10/10 green at 0.37 s. If it is that lane's pin to
                                # place, this line is where it goes; the file's own claims are that lane's to keep true.
+core/test_joincheck1.py   # 6.1 s: the joincheck CLASSIFIER's three verdicts on analytic anchors, in BOTH directions, so that an
+                          # edit turning SEPARATED into UNRESOLVED, or a graze into SEPARATED, is a red and not a shrug. Field path:
+                          # five anchors, flip counts exact, angles to 0.1 deg, and the UNRESOLVED graze (overlap 0.2 mm, 0/0/6)
+                          # asserted SPECIFICALLY - it is the verdict the classifier invents when the geometry is neither, and it has
+                          # been seen once already. Mesh path (two UV spheres 96x48): 20.0 mm / nu 90 / nu 43.2 as VALUES per level,
+                          # plus a guard that identical outputs across cases that should differ is a failure (the sphere-builder bug
+                          # that made the mesh anchor print the same three numbers). A 21-cell sweep is pinned as a pattern with its
+                          # caveat attached. This file also REPLACES scripts/joincheck1_controls.py and scripts/joincheck_mesh_anchor.py,
+                          # which printed numbers nobody was obliged to read: an instrument with no pin is a script.
