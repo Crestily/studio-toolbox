@@ -7,11 +7,12 @@ is a place on that path, not a new part.
 The surface is ONE field, assembled from the bones:
 
   bone fields    each bone is a swept solid with round caps (core41.sweep_field): variable cross sections, any path.
-  fillet union   two bones that share a joint are joined by an exact rounded union instead of a polynomial smooth
-                 min:  fillet(a, b, r) = min(a, b, sqrt((a-r)^2 + (b-r)^2) - r).
-                 a and b are true signed distances, so the arc centre sits at (r, r) in distance space and the arc
-                 is TANGENT to both surfaces at a=0 and b=0 whatever the dihedral angle: the join is G1 with no
-                 crease, and the operator adds material ONLY inside the crease. A smooth min instead lifts both
+  fillet union   two bones that share a joint are joined by a rounded union of radius r, solved in the CENTRE form:
+                 the operator solves for the ball's centre C with a(C) = b(C) = r (K Newton steps, gradients at C),
+                 then f = min(min(a, b), r - |P - C|) inside the cone and min(a, b) outside it. The ball is TANGENT
+                 to both surfaces at a=0 and b=0 whatever the dihedral angle: the join is G1 with no crease, the
+                 operator adds material ONLY inside the crease, and r is a real radius at every angle - the Euclidean
+                 circle in (a, b) space that this replaced was a radius only at 90 degrees (24.88 at 59.5). A smooth min instead lifts both
                  surfaces by up to k/4 along the whole overlap, which is the measured joint inflation, and a plain
                  min leaves the crease as a sharp concave line, which is the seam.
   joint volume   a bend-driven mass at the joint (the flexor muscle), placed on the crook side and grown with the
@@ -36,61 +37,188 @@ import capplane1 as CP
 
 
 # ------------------------------------------------------------------ the composition operator
-def fillet_union(a, b, r):
-    """min(a, b) with the concave crease replaced by an arc of radius r (a "cove" that fills the corner).
+DEFAULT_K = 3               # Newton steps in the centre solve
+PHI_MAX_DEG = 165.0         # a near-tangential pair is a NAMED REFUSAL, not a clamp: the tangency point is not unique
+_SOLVE_TOL = 1e-3           # residual of (a(C), b(C)) = (r, r), relative to r
 
-    a and b are signed distances, so the arc centre sits at (r, r) in distance space and the arc is TANGENT to
-    both surfaces at a = 0 and b = 0 whatever the dihedral angle: the join is G1, there is no crease line, and the
-    operator adds material only inside the corner. Away from the corner it is exactly min(a, b), so neither surface
-    is lifted: a polynomial smooth min instead raises both by up to k/4 over the whole overlap, which is the
-    measured joint inflation. r <= 0 falls back to a plain min.
 
-    *** TARGET - NOT IMPLEMENTED. THE CODE BELOW THIS DOCSTRING IS STILL THE EUCLIDEAN FORM (t = sqrt((min(a,r)-r)^2 +
-    (min(b,r)-r)^2), np.where(m >= r, m, min(m, r - t))): no cos phi, no G, no cone gate. What follows describes the
-    operator this function MUST become, not what it does. It cannot be implemented inside the current signature, because
-    the function receives the two distances only and the metric needs the two unit normals: the signature has to gain
-    (na, nb), and every caller has to pass them. Until that lands, treat this function as the 90-degree-only operator. ***
+def _new_record():
+    """A blend record with ZEROS, not missing keys: a caller reads it without asking whether a key exists."""
+    return {'blend_form': None, 'blends': 0, 'fell_back': 0, 'solve_points': 0, 'fallback_points': 0,
+            'worst_phi': 0.0, 'worst_resid': 0.0, 'domain_refusals': 0, 'K': 0, 'radius': 0.0}
 
-    THE RADIUS IS A DISTANCE-SPACE SETBACK, NOT A ROLLING-BALL RADIUS, AND IT IS A RADIUS ONLY AT 90 DEGREES (measured
-    2026-12-05). The arc is a circle of radius r in (a, b) distance space, so in real space it is that circle pushed through
-    the linear map p -> (a, b): an ELLIPSE. Curvature radius along ONE fillet at nominal 10: 10.000 everywhere at 90 deg;
-    10.72..15.14..10.72 at 75; 10.43..24.93..13.47 at 59.5; 13.82..44.61..20.00 at 45; 25.07..101.96..40.00 at 30. So there
-    is no realised radius to report a factor for. Mid-arc curvature follows R/r = (sqrt(2)/2) cos(phi/2)/sin^2(phi/2), which
-    reproduces the chair lane's five measured values (10.000, 15.07, 24.88, 44.58, 101.95 for nominal 10) to 0.1 per cent.
 
-    THE METRIC-AWARE OPERATOR, and its exact contract. With u = (a - R, b - R), c = cos phi and G = (M^T M)^-1 = the inverse
-    of the two normals' Gram matrix, the distance to the ball centre is d = sqrt(u^T G u) and the ball's radius is R:
+def _unit(g):
+    n = np.sqrt((g * g).sum(1))
+    return g / np.where(n > 1e-12, n, 1.0)[:, None]
 
-        in the cone (u_a - c*u_b <= 0 and u_b - c*u_a <= 0):   f = min( min(a,b), R - d )
-        outside the cone:                                      f = min(a, b)
 
-    R - d, NOT d - R: the ball is the void and the material is the side of it away from its centre, so the crease is
-    negative. Both signs give the same ZERO SET, which is why a contour test cannot tell them apart and why an earlier
-    version of this docstring claimed a field test it had never run: with d - R the field is positive everywhere in the
-    crease, no material is added, and the "filleted" solid is just the union.
+def _grad(f, P, eps):
+    """central differences of a field callable at P: 6 evaluations, O(h^2) error, the operand's own band is what limits it"""
+    g = np.empty((len(P), 3))
+    for k in range(3):
+        e = np.zeros(3)
+        e[k] = eps
+        g[:, k] = (np.asarray(f(P + e), float).ravel() - np.asarray(f(P - e), float).ravel()) / (2.0 * eps)
+    return g
 
-    WHAT THIS IS EXACT FOR: the zero set (the two planes plus the arc) and the SIGN everywhere, given exact distances and
-    exact unit normals. What it is NOT: a true signed distance. The depth is off by up to 3.418 mm at 90 degrees for R = 10
-    (34 per cent of R), 1.927 at 75, 0.873 at 59.5, 0.199 at 45, 0.000 at 30. Meshing is unaffected because only the zero
-    set and sign are used; OFFSET AND SHELL ARE NOT, and an offset or shell applied to a filleted body is a NAMED REFUSAL
-    until the exact distance exists (a min over the truncated plane segments and the arc, not one formula).
-    The operands must be true distances for the metric to be the metric: a field with |grad| != 1 has a wrong G, and the
-    caller's projection is what supplies both the distance and the normal.
-    Degenerate when the two surfaces are parallel and coincident (a straight chain): every point is "corner", so callers
-    must gate the fillet to a real joint. Near-tangential pairs (phi above about 165 deg) are a stated refusal, because the
-    tangency point is not unique there and there is no single answer to be approximate about.
-        """
-    a = np.asarray(a, float)
-    b = np.asarray(b, float)
-    if r is None:
-        return np.minimum(a, b)
-    r = np.asarray(r, float)
-    if r.ndim == 0 and float(r) <= 0.0:
-        return np.minimum(a, b)
+
+def _rowdot(g, n):
+    return (g * n).sum(1)
+
+
+def _fillet_euclid(a, b, r):
+    """the form this file carried before 2026-12-05: a circle in (a, b) distance space, i.e. a radius ONLY at 90 degrees"""
     m = np.minimum(a, b)
     t = np.sqrt((np.minimum(a, r) - r) ** 2 + (np.minimum(b, r) - r) ** 2)
     return np.where(m >= r, m, np.minimum(m, r - t))
 
+
+def _solve_centre(a, b, P, R, K, eps):
+    """K Newton steps for the point C with a(C) = b(C) = R, searched in the plane spanned by the two gradients.
+
+    Two equations, two unknowns (the coefficients of the two unit gradients), so the step is a 2x2 solve and the
+    gradients are re-evaluated AT C at every step. That re-evaluation is the whole difference between exact and
+    first-order: gradients taken at P realise 10.975 mm at nominal 10 on a curved operand, gradients at C realise 10.000.
+    """
+    C = P.copy()
+    ok = np.ones(len(P), bool)
+    for _ in range(max(int(K), 0)):
+        A = np.asarray(a(C), float).ravel() - R
+        B = np.asarray(b(C), float).ravel() - R
+        ga, gb = _grad(a, C, eps), _grad(b, C, eps)
+        na, nb = _unit(ga), _unit(gb)
+        j11, j12 = _rowdot(ga, na), _rowdot(ga, nb)
+        j21, j22 = _rowdot(gb, na), _rowdot(gb, nb)
+        det = j11 * j22 - j12 * j21
+        good = np.abs(det) > 1e-9
+        dd = np.where(good, det, 1.0)
+        ds = np.where(good, (-A * j22 + B * j12) / dd, 0.0)
+        dt = np.where(good, (-B * j11 + A * j21) / dd, 0.0)
+        C = C + ds[:, None] * na + dt[:, None] * nb
+        ok &= good
+    A = np.asarray(a(C), float).ravel() - R
+    B = np.asarray(b(C), float).ravel() - R
+    resid = np.sqrt(A * A + B * B)
+    ga, gb = _grad(a, C, eps), _grad(b, C, eps)          # the normals AT C, which is what the cone test needs
+    c = np.clip(_rowdot(_unit(ga), _unit(gb)), -1.0, 1.0)
+    ok = ok & np.isfinite(resid) & (resid <= _SOLVE_TOL * R) & np.isfinite(C).all(1)
+    return C, ok, resid, c
+
+
+def _fillet_centre(a, b, r, K, report):
+    """the centre form as a field callable: f(P) for arrays of P, radius r scalar or a callable P -> per-point radius"""
+    rc = r if callable(r) else None
+    rv = None if rc is not None else np.asarray(r, float)
+
+    def f(P):
+        P = np.atleast_2d(np.asarray(P, float))
+        A = np.asarray(a(P), float).ravel()
+        B = np.asarray(b(P), float).ravel()
+        out = np.minimum(A, B)
+        R = np.broadcast_to(np.asarray(rc(P), float), A.shape).astype(float) if rc is not None \
+            else np.broadcast_to(rv, A.shape).astype(float)
+        if report is not None:
+            report['K'] = int(K)
+            report['radius'] = float(np.max(R)) if R.size else 0.0
+            report['blend_form'] = report['blend_form'] or 'centre-exact'
+        if not np.any(R > 0.0):
+            return out
+        # THE GUARD: solve only OUTSIDE BOTH OPERANDS. Inside both the gradients are near-parallel and the 2x2 system
+        # is singular; that is the state that diverged to 1e6 and produced an open non-manifold body.
+        m = (R > 0.0) & (A >= 0.0) & (B >= 0.0) & (A < R) & (B < R)
+        if not np.any(m):
+            return out
+        Ps, Rs = P[m], R[m]
+        eps = max(1e-6, 1e-3 * float(np.mean(Rs)))
+        C, ok, resid, c = _solve_centre(a, b, Ps, Rs, K, eps)
+        d = np.sqrt(((Ps - C) ** 2).sum(1))
+        ua, ub = A[m] - Rs, B[m] - Rs
+        cone = (ua - c * ub <= 0.0) & (ub - c * ua <= 0.0)
+        phi = np.degrees(np.arccos(c))
+        refused = phi > PHI_MAX_DEG
+        good = ok & cone & ~refused
+        val = np.where(cone, np.minimum(out[m], Rs - d), out[m])
+        out[m] = np.where(good, val, out[m])
+        if report is not None:
+            n_ok = int(good.sum())                       # points actually blended by the solved ball
+            n_fail = int((~ok | refused).sum())          # the solve failed or the pair is past PHI_MAX: Euclidean min kept
+            report['solve_points'] += int((ok & ~refused).sum())
+            report['fallback_points'] += n_fail
+            report['domain_refusals'] += int(refused.sum())
+            report['blends'] = 1 if n_ok else report['blends']
+            report['fell_back'] = 1 if n_fail else report['fell_back']
+            if n_ok:
+                report['worst_phi'] = max(report['worst_phi'], float(phi[good].max()))
+                report['worst_resid'] = max(report['worst_resid'], float(resid[good].max()))
+        return out
+
+    if hasattr(a, 'bmin') and hasattr(b, 'bmin'):
+        f.bmin = np.minimum(a.bmin, b.bmin)
+        f.bmax = np.maximum(a.bmax, b.bmax)
+    f.blend_K = int(K)
+    return f
+
+
+def fillet_union(a, b, r, K=DEFAULT_K, report=None):
+    """min(a, b) with the concave crease replaced by a BALL OF RADIUS r tangent to both surfaces.
+
+    THE OPERATOR IS THE CENTRE FORM (2026-12-05, measured). a and b are the two signed distance FUNCTIONS, so the
+    operator solves for the ball's centre C - the point with a(C) = b(C) = r - and then the field is
+
+        in the cone:   f = min( min(a, b), r - |P - C| )
+        outside it:    f = min(a, b)
+
+    with the cone test u_a - c u_b <= 0 and u_b - c u_a <= 0, u = (a(P) - r, b(P) - r), and c = the cosine between the
+    two normals AT C. r - |P - C|, not |P - C| - r: the ball is the void and the material is the side away from its
+    centre, so the crease is negative. Both signs share a zero set, which is why a contour test cannot tell them apart.
+
+    C IS SOLVED, NOT INTERPOLATED. K = 3 Newton steps on (a(C), b(C)) = (r, r) in the plane spanned by the two
+    gradients, re-evaluating a, b and both gradients AT C at every step. Gradients taken at P instead are a first-order
+    approximation: 10.975 mm realised at nominal r = 10 on hub+arm (+9.75 per cent) against 10.000 for this form. The
+    gradients are central differences of the callables (6 evaluations of each operand per step, O(h^2)), and they are
+    paid only at points that need a solve. A solve that does not close to 1e-3 r (K = 1 does not on a curved operand)
+    FALLS BACK to min(a, b) and is counted, rather than returning a wrong radius: the same discipline as the guard.
+
+    THE GUARD IS PART OF THE CONTRACT: SOLVE ONLY OUTSIDE BOTH OPERANDS. Inside both, the gradients are near parallel
+    and the 2x2 system is singular; a solve applied everywhere reached 1e6 on the centre and produced an OPEN
+    NON-MANIFOLD body (956 boundary edges, 549 non-manifold, 700 flipped at h = 2). Guarded, the same body is 0/0/0 and
+    the radius is unchanged. Inside both operands f is exactly min(a, b) and no solve is attempted.
+
+    WHAT THIS IS EXACT FOR: the zero set (the two surfaces plus the arc) and the sign, given exact distances. The r is a
+    rolling-ball radius at EVERY dihedral angle - 10.000 at 90/75/59.5/45/30 degrees on the plane control, where the
+    Euclidean form realised 10.000 / 15.07 / 24.88 / 44.58 / 101.95, i.e. a radius only at 90. The depth is NOT a true
+    signed distance and is DISCONTINUOUS IN VALUE (same sign) across an operand surface inside the crease: at a = -eps
+    the guard returns min(a, b), at a = +eps in the cone it returns r - d (-3.4 at 90 degrees for r = 10). Only the zero
+    set and the sign are used by the mesher, so meshing is unaffected. THE NAMED REFUSAL IS INWARD OFFSET AND SHELL OF A
+    FILLETED BODY; outward offset is exact and ships. Cause: for a point inside operand A the foot of its perpendicular
+    on plane A can lie in the part of the plane the fillet removed, so the nearest boundary is the arc or the tangent
+    point, farther than |a|, and min(a, b) understates the depth (4.12 mm of interior error measured by the chair lane).
+    The fix is the distance to the TRUNCATED plane clamped at the tangent point; it is built in the chair lane's harness
+    and is not duplicated here. A near-tangential pair (phi above PHI_MAX_DEG = 165) is a NAMED REFUSAL, not a clamp,
+    because the tangency point is not unique there. A curved operand is exact to its own distance band (1.6 per cent at
+    the hub wall for the chair's analytic-grade operands).
+
+    THE FALLBACK IS COUNTABLE. A caller that can only supply distances (arrays, not callables) gets the Euclidean form,
+    the record reads "p-gradient-approx", and the joint is named in blend_report()'s fallback_ids. Nothing falls back
+    silently and nothing is approximate without saying so. Pass report=<dict> to accumulate a record;
+    Network.blend_report() aggregates it per joint.
+    """
+    if callable(a) and callable(b):
+        return _fillet_centre(a, b, r, K, report)
+    if report is not None and report['blend_form'] is None:
+        report['blend_form'] = 'p-gradient-approx'
+    if report is not None:
+        report['fell_back'] = 1
+        report['K'] = 0
+    A = np.asarray(a, float)
+    B = np.asarray(b, float)
+    if r is None:
+        return np.minimum(A, B)
+    rr = np.asarray(r, float)
+    if rr.ndim == 0 and float(rr) <= 0.0:
+        return np.minimum(A, B)
+    return _fillet_euclid(A, B, rr)
 
 def smooth_min(a, b, k):
     """The operator the toolbox used before this file: polynomial smooth min. Kept for the A/B measurement."""
@@ -217,7 +345,7 @@ class Network:
     groove   bend-driven fold line at the crook: 0 = off, 1 = a groove one half joint radius wide at 90 degrees
     """
     def __init__(self, bones, h=0.006, fillet=0.75, reach=4.0, muscle=0.0, groove=0.0, cap='round', pose=None,
-                 blend='fillet', joint_k=None, cap_follow=None):
+                 blend='fillet', joint_k=None, cap_follow=None, blend_K=DEFAULT_K):
         self.bones0 = list(bones)
         self.h = float(h)
         self.fillet = float(fillet)
@@ -226,6 +354,9 @@ class Network:
         self.groove = float(groove)
         self.cap = cap
         self.blend = blend
+        self.blend_K = int(blend_K)     # Newton steps in the centre solve (K = 3 closes to 1e-4 mm, measured)
+        self._blend_records = []        # one record per joint, reset by pose(), filled by field()
+        self._extra_records = {}        # mass blends, which are handed distances rather than callables
         # joint_k: the blend radius the CALLER sets, {bone name: radius} or a scalar multiplier on the derived
         # default. Precedence is Bone.k (on the bone) > joint_k (on the network) > fillet x the smaller radius.
         # The default comes from the section radius at the joint and cannot know what the junction needs, so
@@ -369,6 +500,8 @@ class Network:
                 c = q + bis * rm * 0.95
                 self.cuts.append((c, np.array([rm * 0.75 * g] * 3), 0.5 * rho + 1e-6))
 
+        self._blend_records = [_new_record() for _ in self.joints]
+        self._extra_records = {}
         # -- THE BLEND GUARD: a blend radius is a declared feature like a bone's thickness, and it is resolved per
         # joint as `fillet` x the smaller of the two radii. 0.75 x a 14 mm humerus is 10.5 mm = 0.8 cells at h 13 mm,
         # which is below one cell - the same fault as a claw thinner than a cell, and the reason a joint can pinch.
@@ -395,20 +528,23 @@ class Network:
         d = D[0].copy()
         for v in D[1:]:
             np.minimum(d, v, out=d)
-        for (i, j, rho, q, reach, gate, bis, rm) in self.joints:
+        for n, (i, j, rho, q, reach, gate, bis, rm) in enumerate(self.joints):
             if rho <= 0 or gate <= 1e-3:
                 continue
-            m = _smoothstep((reach - np.linalg.norm(P - q, axis=1)) / max(reach * 0.35, 1e-9)) * gate
-            if bis is not None:
-                m = m * _smoothstep(((P - q) @ bis) / max(0.6 * rm, 1e-9) + 0.5)
             if self.blend == 'smoothmin':
                 np.minimum(d, smooth_min(D[i], D[j], 2.0 * rho), out=d)
             else:
-                # the fillet radius tapers with the gate, so the operator is exactly min(a,b) where the gate is 0
-                np.minimum(d, fillet_union(D[i], D[j], rho * m), out=d)
-        for (c, radii, ax, k) in self.masses:
+                # THE CENTRE FORM on the two bone FIELDS (callables) so the operator can evaluate them at the ball
+                # centre. The radius tapers with the gate: exactly min(a,b) where the gate is 0.
+                fj = fillet_union(self.fields[i], self.fields[j],
+                                  (lambda Q, rho=rho, q=q, reach=reach, gate=gate, bis=bis, rm=rm:
+                                   rho * self._joint_gate(Q, q, reach, gate, bis, rm)),
+                                  K=self.blend_K, report=self._blend_records[n])
+                np.minimum(d, fj(P), out=d)
+        for n, (c, radii, ax, k) in enumerate(self.masses):
             v = _ellip(P, c, radii, ax)
-            d = fillet_union(d, v, k)
+            # a mass is handed DISTANCES (an array, not a callable): Euclidean fallback, named in the record
+            d = fillet_union(d, v, k, report=self._extra_records.setdefault('mass[%d]' % n, _new_record()))
         for (c, radii, k) in self.cuts:
             v = _ellip(P, c, radii, None)
             # d minus v, rounded. t must be 0 far from the cutter (leave d alone) and 1 inside it (return -v);
@@ -417,6 +553,58 @@ class Network:
             t = np.clip(0.5 - 0.5 * (v + d) / k, 0.0, 1.0) if k > 0 else (v > d).astype(float)
             d = d + (-v - d) * t + k * t * (1 - t)        # smooth subtraction: d minus v, rounded rim
         return d
+
+    def _joint_gate(self, P, q, reach, gate, bis, rm):
+        """the taper that switches the fillet off away from the joint, and on the crook side of a chain joint"""
+        P = np.atleast_2d(np.asarray(P, float))
+        m = _smoothstep((reach - np.linalg.norm(P - q, axis=1)) / max(reach * 0.35, 1e-9)) * gate
+        if bis is not None:
+            m = m * _smoothstep(((P - q) @ bis) / max(0.6 * rm, 1e-9) + 0.5)
+        return m
+
+    def blend_report(self):
+        """How every joint was blended, with ZEROS rather than missing keys. Per joint: form (centre-exact with K,
+        p-gradient-approx, off), blends, fell_back, worst dihedral angle, worst Newton residual, domain refusals
+        (phi above 165 deg). Totals name the fallbacks by joint identity, so nothing falls back silently."""
+        joints, blended, fell, worst = [], 0, 0, 0.0
+        fb_ids, ref_ids, forms = [], [], set()
+        for n, (i, j, rho, q, reach, gate, bis, rm) in enumerate(self.joints):
+            rec = self._blend_records[n] if n < len(self._blend_records) else _new_record()
+            jid = '%s-%s' % (self.bones[i].name, self.bones[j].name)
+            if rho <= 0 or gate <= 1e-3:
+                form = 'off'
+            else:
+                form = rec['blend_form'] or ('smoothmin' if self.blend == 'smoothmin' else 'unused')
+            e = {'joint': jid, 'radius': float(rho), 'gate': float(gate), 'blend_form': form,
+                 'blends': int(rec['blends']), 'fell_back': int(rec['fell_back']),
+                 'solve_points': int(rec['solve_points']), 'fallback_points': int(rec['fallback_points']),
+                 'worst_phi': float(rec['worst_phi']), 'worst_resid': float(rec['worst_resid']),
+                 'domain_refusals': int(rec['domain_refusals']), 'K': int(rec['K'])}
+            joints.append(e)
+            blended += e['blends']; fell += e['fell_back']
+            if e['fell_back']:
+                fb_ids.append(jid)
+            if e['domain_refusals']:
+                ref_ids.append(jid)
+            worst = max(worst, e['worst_phi'])
+            if form not in ('off', 'unused', 'smoothmin'):
+                forms.add(form)
+        extra = []
+        for key, rec in self._extra_records.items():
+            extra.append({'joint': key, 'blend_form': rec['blend_form'] or 'unused', 'blends': int(rec['blends']),
+                          'fell_back': int(rec['fell_back']), 'solve_points': int(rec['solve_points']),
+                          'fallback_points': int(rec['fallback_points']), 'worst_phi': float(rec['worst_phi']),
+                          'domain_refusals': int(rec['domain_refusals']), 'K': int(rec['K'])})
+            if rec['fell_back']:
+                fb_ids.append(key)
+            if rec['blend_form']:
+                forms.add(rec['blend_form'])
+        form = ('centre-exact' if forms == {'centre-exact'} else 'p-gradient-approx' if forms == {'p-gradient-approx'}
+                else 'mixed' if forms else 'none')
+        return {'blend_form': form, 'K': self.blend_K, 'blends': blended, 'fell_back': fell,
+                'fallback_ids': fb_ids, 'worst_phi': worst,
+                'domain_refusals': sum(e['domain_refusals'] for e in joints) + sum(e['domain_refusals'] for e in extra),
+                'refusal_ids': ref_ids, 'joints': joints, 'extra': extra}
 
     def bounds(self, pad=0.02):
         bmin = np.min([f.bmin for f in self.fields], 0) - pad
