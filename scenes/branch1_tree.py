@@ -210,6 +210,12 @@ def build(verbose=True):
 
     pA = volume(160, 6, 1.4, shell=0.05)
     _MODE_TIPS = (MODE == 'tips')
+    # EVERY REPORT LINE NAMES THE MODE THAT BUILT IT. Measured: a whole session of measurements was taken with
+    # the working configuration never passed to the process (the shell variable holding it did not survive into a
+    # fresh shell), so the scene built its DEFAULT tree and every number below described a tree nobody was looking
+    # at. A line that states the mode, the node budget and the tip count cannot be silent about that.
+    print('  BUILD MODE %r (tips=%s) node budget %s, trunk scale %s' % (
+        MODE, _MODE_TIPS, os.environ.get('TIP_NODES', '-'), os.environ.get('TRUNK_SCALE', '-')))
     runA = stage(pA, seedsA, 0.52, 2.30 * INF_SCALE, 0.95, 34, 0.45, 0.12)
 
     # ---- the crown: one volume, not a disc. Each limb carries its own patch of light, so the crown volume is the
