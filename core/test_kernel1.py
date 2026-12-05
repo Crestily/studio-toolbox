@@ -188,6 +188,39 @@ _V = len(np.unique(np.asarray(Ft, int)))
 _E = len(_de) // 2
 _chi = _V - _E + len(Ft)
 chk('chi of the closed solid is 2', _chi == 2, 'V %d - E %d + F %d = %d' % (_V, _E, len(Ft), _chi))
+
+# 9c. THE LADDER'S OWN NEGATIVE CONTROLS. A check that has never been observed to fail is a sentence, not a check.
+#     Both breaks below are passed by a closure-plus-chi pin, which is the pin this test had this morning:
+#       A. invert every face consistently: still closed, still manifold, chi still 2, every directed edge still once.
+#          Only the SIGN of the enclosed volume sees it.
+#       B. flip one face: the winding check sees a repeated and an unpaired directed edge, and chi moves to 4.
+def _ladder(V, F):
+    from collections import Counter as _C
+    V = np.asarray(V, float); F = np.asarray(F, int)
+    _d = _C()
+    for _a, _b, _c in F:
+        for _e in ((_a, _b), (_b, _c), (_c, _a)):
+            _d[_e] += 1
+    _rep = sum(1 for n in _d.values() if n > 1)
+    _unp = sum(1 for a, b in _d if (b, a) not in _d)
+    _v = float((V[F[:, 0]] * np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
+    _ch = len(np.unique(F)) - len(_d) // 2 + len(F)
+    return dict(winding=(_rep == 0 and _unp == 0), rep=_rep, unp=_unp, vol=_v, chi=_ch)
+
+
+_Fa = np.asarray(Ft, int)
+_ok = _ladder(_Vt, _Fa)
+_inv = _ladder(_Vt, _Fa[:, [0, 2, 1]])
+_one = _Fa.copy(); _one[7] = _one[7][[0, 2, 1]]
+_bad = _ladder(_Vt, _one)
+chk('a wholly inverted solid PASSES the winding check and chi (so neither can be the orientation test)',
+    _inv['winding'] and _inv['chi'] == 2, 'winding %s chi %d' % (_inv['winding'], _inv['chi']))
+chk('the volume SIGN catches the wholly inverted solid', _inv['vol'] < 0 and _ok['vol'] > 0,
+    'inverted %+.8f vs built %+.8f' % (_inv['vol'], _ok['vol']))
+chk('the winding check catches one flipped face', (not _bad['winding']) and _bad['rep'] > 0 and _bad['unp'] > 0,
+    'repeated %d, unpaired %d' % (_bad['rep'], _bad['unp']))
+chk('chi also moves when one face is flipped', _bad['chi'] != 2, 'chi %d' % _bad['chi'])
+
 try:
     band.mesh(nu=8, nv=4, caps='both')
     chk('caps on an open section are refused', False)
