@@ -3052,3 +3052,87 @@ monotone slope beside it in millimetres.
 WHAT STANDS WITHOUT ANY SOURCE, because it is a statement about this body and not about a horse: THE HEAD HAS NO STOP.
 The top line's slope at y = 0 rises monotonically from 0.30 at x 1.000 to a single maximum of 2.90 at x 1.120 and
 settles at about 1.2 forward of it. One continuous curve, one steepest point, no flat, no dip, no second feature.
+
+## 2026-12-04 21:35 - The stop is a SKELETAL LANDMARK, and this head has nothing that can carry one
+
+The two sources, read as far as they can be read, both named with what was actually obtained:
+
+1. Evans KE, McGreevy PD, "Conformation of the equine skull: a morphometric study", Anatomia, Histologia,
+   Embryologia 35(4):221-227, 2006, DOI 10.1111/j.1439-0264.2005.00663.x, PMID 16836585. ABSTRACT READ IN FULL;
+   full text is subscription-only and was NOT read. What the abstract states: nine head measurements taken from 30
+   horses of several breeds with the soft tissues intact - SKULL LENGTH, CRANIAL LENGTH, NASAL LENGTH, RATIO OF
+   CRANIAL:NASAL LENGTH, cranial width, zygomatic width, mandibular depth, NASAL PROFILE AREA, cranial profile area -
+   and six indices including a NASAL PROFILE INDEX. The boundary between neurocranium and splanchnocranium was set by
+   A LINE LEVEL WITH THE PALPABLE NOTCHES CAUDAL TO THE CAUDAL LACRIMAL PROCESS OF EACH ORBIT, used to estimate the
+   suture line of the nasal and frontal bones.
+2. Alhaddad H, Powell BB, Pinto LD, Sutter N, Brooks SA, Alhajeri BH, "Geometric morphometrics of face profile across
+   horse breeds and within Arabian horses", Journal of Equine Veterinary Science 132:104980, 2024, DOI
+   10.1016/j.jevs.2023.104980, PMID 38070586. RECORD READ; abstract not retrieved (the service timed out on three
+   attempts), full text not open access. It exists, it is peer-reviewed, and its subject is the face profile measured
+   by geometric morphometrics - that is all that can be said from what was read.
+
+WHAT THE FIRST SOURCE SETTLES, and it is the answer to entry 2 (b): ON A HORSE THE STOP IS NOT A CURVATURE FEATURE. It
+is a SKELETAL BOUNDARY - the nasofrontal suture, located in life by a palpable landmark (the notches caudal to the
+caudal lacrimal process) - and the anatomy literature measures the head by dividing it there, into a cranial length and
+a nasal length, and reporting their ratio. The profile's shape is then a separate measurement (a nasal profile index
+and a nasal profile area), not the definition of the stop.
+
+WHAT THAT MEANS FOR THIS BODY, and it is stronger than "no stop": THIS HEAD CANNOT HAVE A STOP, because nothing in its
+skeleton carries one. The head is one swept section along one bone with a smooth dep and wid taper; there is no second
+bone, no suture, no landmark and no key in the section at the station where a horse's nasofrontal suture would sit. So
+the profile is smooth by CONSTRUCTION - the monotone 0.30-to-2.90 slope at x 1.000-1.120 is not a mistake in the
+section's numbers, it is the only shape a single taper can produce - and no amount of collar, fillet or reach will put a
+stop on it. THE FIX, IF THE HEAD IS TO HAVE ONE, IS A FEATURE IN THE SECTION AT THE NASOFRONTAL STATION: a change in dep
+(or a key pair) at the u that corresponds to x about 1.08-1.12, which is a scene change of the same kind as the collar
+and the jaw's root, not a blend change.
+
+WHAT IS STILL NOT ESTABLISHED, stated plainly so it is not read as more than it is: NO NUMBER FROM A HORSE HAS BEEN
+COMPARED TO THIS BODY. Neither source's values were obtained - one is paywalled, the other's abstract did not come back.
+So there is no "this head is N mm from a horse" sentence in this log and there will not be one until a source with its
+values is read. What is established is the DEFINITION: the stop is where the nasal and frontal bones meet, measured in
+life from a palpable landmark, and this body has no such station.
+
+## 2026-12-04 21:37 - The stop instrument, validated, and the nasofrontal prediction written - THE SCENE IS UNCHANGED AT THIS COMMIT
+
+THE SCENE IS UNCHANGED AT THIS COMMIT. No knob, no default and no section term was added or altered. Everything in this
+section is an instrument and a prediction; nothing downstream may read it as a change to the body.
+
+THE INSTRUMENT, core/head8.py, validated on profiles whose answers are known by construction before it is pointed at a
+body. The definition it implements, and the definition is the thing being tested as much as the code: A STOP IS WHERE A
+STEEP FOREHEAD MEETS A FLATTER MUZZLE PLANE - the first station forward of the profile's steepest station where the
+slope falls to at or below the forehead's own slope MINUS 0.3 and stays there for 40 mm. A profile whose forward slope
+settles ABOVE the forehead's has no stop, however sharp its knee: that is a wedge.
+  synthetic WITH a stop (forehead 0.8, knee at x 0.200, muzzle 0.3): FIRES AT THE KNEE, x 0.200. P1 HOLDS.
+  synthetic WEDGE (same knee, muzzle 1.2): silent. P2 HOLDS - and this is the case that fooled head7.
+  the body as built: silent. P3 HOLDS. forehead 0.49 | steepest 2.90 at x 1.115 | forward plateau 1.27.
+  control stations reproduce head7 exactly: x 1.000 1740.0, x 1.100 1666.0, x 1.200 1488.0, tip x 1.235 top 1442.0 mm.
+TWO FAULTS OF MY OWN IN THE INSTRUMENT, both fixed and both worth the line because they are the same class as head7's:
+first the forehead window travelled with the data and reported the POLL's rise as the forehead (-0.34, a negative slope,
+which should have been impossible on sight); then the threshold was written as forehead PLUS 0.3, which fires on the
+forehead itself. A detector's margin has a DIRECTION, and getting it backwards makes the detector agree with whatever
+it is shown.
+
+THE PREDICTION, core/nasofrontal1.py, written and pushed BEFORE the change and applying nothing:
+  THE CHANGE IT IS WRITTEN FOR: a taper term in dep(u) forward of the stop station, dep -= A * max(0, u - U0) / (1 - U0),
+  with U0 = 0.70 (the head path runs (0.900,1.660) -> (0.990,1.632) -> (1.085,1.525) -> (1.190,1.418), so x 1.085 is the
+  third node at u = 2/3 and x 1.08-1.12 is u about 0.66-0.74).
+  P1. The validated detector FIRES on the changed body with stop_x between x 1.080 and x 1.130.
+  P2. The forward plateau's mean slope falls from 1.27 to 0.19 or below (the forehead's 0.49 minus 0.3).
+  P3. A NOTCH-ONLY variant - a dip with no change of taper - does NOT fire the detector. Predicted in the same breath so
+      that a notch cannot later be reported as a stop; a notch is the change a render-driven eye reaches for first.
+  CONTROLS THAT MUST NOT MOVE: poll top x 0.900 = 1792.0 mm; jaw underside x 1.150 = 1368.0 mm; tip x 1.235 (top
+      1442.0 mm); half-height at x 1.100 = 140.0 mm; and the whole-body mesh hash, which WILL change and must be
+      re-baselined rather than quietly accepted.
+  WHAT WOULD REFUTE THE APPROACH: if the detector cannot be made to fire without moving the poll or the jaw's
+      underside, a stop and this skull are not compatible in one section, and the honest answer is that this head
+      cannot have a stop without a second bone. That is a structural finding, not a failure.
+
+CITATION DISCIPLINE, recorded because it is easy to lose: Alhaddad et al. 2024 (J Equine Vet Sci 132:104980) is cited in
+this log FOR ITS SUBJECT ONLY - geometric morphometrics of the horse's face profile - and NOT for any finding, because
+its abstract never came back and its full text is closed. A citation for what a paper is about is not a citation for
+what it found. Evans & McGreevy 2006 is cited for its ABSTRACT, which was read in full, and for no number from its
+tables, which were not.
+
+KNOWN WART: core/nasofrontal1.py imports core/head8.py, whose module-level code runs on import, so the prediction script
+prints head8's validation first and its own baseline second. Harmless and recorded rather than left to surprise the
+next reader.
