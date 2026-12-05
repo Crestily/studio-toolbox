@@ -1107,3 +1107,20 @@ seam stops at the last interior edge and the 8 open edges are those four shortfa
 The number that must go to zero when the rim becomes refinable is therefore 3.236963e-02 and 1.481905e-02, and it must fall with
 h rather than stay at these values. Until it does, a closed body would be closed by something other than the rim reaching the
 crossing, which is the failure mode to watch for.
+
+## 09:29 - PREDICTION FOR THE RIM RUN, recorded before it (main's, and I agree with the reasoning)
+
+Expect the crossing shortfall to fall at FIRST ORDER, ratio about 0.5 per doubling, NOT 0.25. The reason: it is a distance from
+a FIXED crossing point to the nearest sample of a curve whose spacing halves, and the expected distance to the nearest member of
+a uniform sample set scales linearly with the spacing. So 3.236963e-02 should go roughly 1.6e-2, 8e-3, 4e-3.
+
+  ratio about 0.5  -> the rim is reaching and the object works; the ORDER of a distance-to-nearest-sample is not the order of a
+                      volume error, and quoting 0.25 here would be the wrong test applied to the right number.
+  ratio about 0.25 -> better than predicted, and worth explaining rather than celebrating.
+  ratio 1.000      -> the rim is not reaching, i.e. the object is still not one object.
+  any other order  -> the shortfall is not the quantity I think it is, and the measurement needs re-deriving before it judges
+                      anything.
+
+SECOND CHECK, same run, and it is a structural tell rather than a number: after the rim application the crossing must be an
+ordinary N=2 case. If the code needs a branch that asks whether a point is near a region boundary, the curve object is still two
+objects wearing one name, and the run stops there and reports rather than absorbing the branch.
