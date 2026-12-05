@@ -272,24 +272,47 @@ def patch_tri(S, uv_loop, refine=2, z=None):
     Vuv = [P[i] for i in keep]
     F = []
     for (i, j, k) in tris:
-        done = False
-        for (u_, v_, w_) in ((i, j, k), (j, k, i), (k, i, j)):
+        # earclip's winding is not guaranteed to follow the reduced polygon, and the polygon below is built by walking
+        # (i,j), (j,k), (k,i) IN ORDER: a clockwise triangle would make the fan overlap itself. Measured 2026-12-05: with
+        # clockwise triangles the seam route went from 29218 clean faces to 524 non-manifold and 1048 flipped edges at
+        # refine 3 and a volume of 103 mm3 instead of 1876. Orient every triangle to the polygon's own sense first.
+        if ((P[keep[j]][0] - P[keep[i]][0]) * (P[keep[k]][1] - P[keep[i]][1])
+                - (P[keep[j]][1] - P[keep[i]][1]) * (P[keep[k]][0] - P[keep[i]][0])) < 0.0:
+            j, k = k, j
+        # EVERY boundary edge of the triangle gets its collinear samples reinserted, not just the first one that has any.
+        # The old code ran `break` after the first non-empty run, and every corner triangle of a region has TWO boundary
+        # edges - so one run per corner triangle was silently dropped: those samples vanished from the mesh and the
+        # boundary there became a chord. On the square below that lost half of the 72 samples; the rim check further down
+        # is what caught it (2026-12-05). The polygon is a triangle with subdivided edges, fanned from a real corner.
+        poly = [i]
+        for (u_, v_) in ((i, j), (j, k), (k, i)):
+            # `between` is keyed by the loop's own direction, so a triangle whose edge runs the other way needs the run
+            # looked up reversed - the reversal the old code did before its break. Dropping it loses the run entirely.
             extra = between.get((u_, v_))
-            rev = False
             if extra is None:
-                extra = between.get((v_, u_)); rev = True
-            if not extra:
-                continue
-            if rev:
-                extra = list(extra)[::-1]
-            chain = [u_] + [len(Vuv) + t for t in range(len(extra))] + [v_]
-            Vuv.extend(extra)
-            for t in range(len(chain) - 1):
-                F.append((chain[t], chain[t + 1], w_))
-            done = True
-            break
-        if not done:
+                extra = list(between.get((v_, u_), []))[::-1]
+            if extra:
+                poly.extend(len(Vuv) + t for t in range(len(extra)))
+                Vuv.extend(extra)
+            # the closing edge of the walk is (k, i), so its end vertex IS the polygon's first vertex: appending it again
+            # would repeat i, and the fan would then contain a degenerate triangle and a reversed one. Measured 2026-12-05
+            # on a square: 74 one-face edges instead of 72, one edge with three faces, 15 faces wound downward.
+            if v_ != i:
+                poly.append(v_)
+        if len(poly) == 3:
             F.append((i, j, k))
+        else:
+            # Fan from the triangle's CENTROID, not from a corner. Every sample on a seam line is collinear with the two
+            # corners of that edge, so a fan from a corner makes every triangle on that chain have EXACTLY ZERO area in
+            # parameter space - and three points on a curved surface along one parameter line do span a real 3D triangle,
+            # so those zero-area faces carried 3D area with no uv footprint: a spurious volume that does not shrink when
+            # the interior is refined. Measured 2026-12-05 on a square with 18 collinear samples per edge: 18 of 70 faces
+            # were zero-area at refine 0. The centroid is strictly interior, so every fan triangle has positive area.
+            cu = (P[keep[i]] + P[keep[j]] + P[keep[k]]) / 3.0
+            c = len(Vuv)
+            Vuv.append(cu)
+            for t in range(len(poly)):
+                F.append((c, poly[t], poly[(t + 1) % len(poly)]))
     Vuv, F = _bisect_uv(Vuv, F, refine)
     Vuv = np.asarray(Vuv, float)
     if z is None:
@@ -297,7 +320,19 @@ def patch_tri(S, uv_loop, refine=2, z=None):
     else:
         XY = np.array([S.point(float(u), float(v))[:2] for u, v in Vuv], float)
         V = np.column_stack([XY, np.full(len(Vuv), float(z))])
-    rim = [int(keep[k]) for k in range(len(keep))]
+    # rim: the patch's boundary as indices into V, in the loop's OWN order, so rim_xyz is the boundary CURVE.
+    # The old line was `[int(keep[k]) for k in range(len(keep))]` - indices into the input loop P used as indices into V.
+    # That is valid only when nothing was dropped. With collinear boundary samples (which is exactly what a seam line is)
+    # the reduced vertices are few and the reinserted samples many, so the rim either raised IndexError (a small region,
+    # found 2026-12-05 on a square) or - when V happened to be long enough - silently pointed at INTERIOR vertices. No
+    # consumer read it yet, so no measured number is affected; it is fixed here rather than left as a trap for the seam work.
+    # Every loop sample must be ON the patch boundary: this raises when one is missing instead of returning a rim that skips it.
+    rim = []
+    for p in P:
+        hit = np.nonzero(np.abs(Vuv - p).max(axis=1) <= 1e-12)[0]
+        if len(hit) == 0:
+            raise ValueError('a loop sample is missing from the patch boundary: %r' % (p,))
+        rim.append(int(hit[0]))
     return dict(V=V, F=np.array(F, int), rim=rim, rim_xyz=V[rim], n_top=len(rim), refine=refine)
 
 

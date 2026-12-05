@@ -884,3 +884,60 @@ finer boundary, so the triangles stop being zero-width in parameter space and in
 rate 0.25 per doubling at fixed seam density if that is the cause; if it stays at 0.48, the cause is patch_tri's ear-clipping
 connecting collinear boundary samples and the fix is a different triangulation of the seam strip (a structured strip between the
 seam polyline and an offset polyline), not a vertex.
+
+## 08:57 - the first-order seam rate was a BUG in patch_tri, not a property of a straight boundary
+
+PREDICTION, written before the run (08:46): an interior vertex beside the seam gives 0.25 per doubling at fixed seam density if
+the zero-width parameter triangles are the cause, 0.48 if it is ear clipping connecting collinear boundary samples, in which case
+a structured strip is the fix. Neither operator was built: measuring first was right, but the prediction's two branches both
+assumed the boundary samples were IN the mesh.
+
+WHAT THE MESH ACTUALLY CONTAINED. patch_tri reinserts the collinear samples it removed from the boundary by walking each ear-clip
+triangle's edges - and it ran `break` after the FIRST edge that had any. Every corner triangle of a region has TWO boundary edges,
+so one run per corner triangle was silently dropped: those samples vanished and the boundary there became a chord. A seam line is
+exactly a run of collinear samples, so the seam route had been meshing a chord at one side of each half. Three defects in the same
+twenty lines, all found by making the function state what it returns:
+
+1. `rim` was `[keep[k]]` - indices into the input loop used as indices into V. On a small region it raised IndexError (this is
+   what fired); on a large region it silently pointed at interior vertices. No consumer read it yet, so no number in this log
+   moved because of it. It is now derived from the mesh and RAISES when a loop sample is missing from the patch boundary.
+2. the dropped run above.
+3. fanning the reinserted polygon from a corner produced faces with EXACTLY ZERO area in parameter space wherever the samples
+   were collinear with that corner, and three points on a curved surface along one parameter line do span a real 3D triangle -
+   so those faces carried 3D area with no uv footprint. Fanned from the triangle's centroid instead, every face is positive.
+
+THE DISCRIMINATING MEASUREMENT, on the square that isolates a straight boundary edge from everything else (18 collinear samples
+per edge, exact reference 1931.164239 from the conforming quadrature, and independently -1931.170869 from a 120x120 uv midpoint
+rule with the xy Jacobian):
+
+| refine | faces | volume | error | ratio | bnd | nonmf | closed | build s |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 1,042 | 1928.170806 | -2.993433 | - | 0 | 0 | True | 0.08 |
+| 3 | 3,442 | 1930.420377 | -0.743862 | 0.248 | 0 | 0 | True | 0.27 |
+| 4 | 13,042 | 1930.976560 | -0.187678 | 0.252 | 0 | 0 | True | 0.97 |
+| 5 | 51,442 | 1931.115423 | -0.048815 | 0.260 | 0 | 0 | True | 3.81 |
+
+A straight boundary edge with collinear samples is SECOND ORDER (0.25), so it was never the cause. The first-order rate came from
+the samples that were missing from the mesh.
+
+THE SEAM ROUTE, before and after, same script and same reference (1892.3590) so the two rows are comparable:
+
+| refine | before (e704a53) | after | before error | after error | before ratio | after ratio |
+|---|---|---|---|---|---|---|
+| 3 | 1827.6345 | 1855.1590 | -64.72 | -37.20 | - | - |
+| 4 | 1862.1836 | 1878.2305 | -30.18 | -14.13 | 0.466 | 0.380 |
+| 5 | 1877.7269 | 1886.3687 | -14.63 | -5.99 | 0.485 | 0.424 |
+
+The refine-5 error falls 2.4x and the rate moves off 0.48, but it is NOT 0.25 yet, and one metric got worse: non-manifold edges
+at refine 5 went 20 -> 38. Both are reported because both are the seam assembly's remaining behaviour, not the single patch's.
+
+WHAT IS LEFT, and it is now a much sharper question: the SAME region as ONE patch converges at 0.25 (the square above, and the
+whole-loop route at 0.26), while the same region split into two halves joined at a seam converges at ~0.40. So the residual is
+the seam ASSEMBLY - the weld of the two caps' seam curves and the base's chord edge - and not the region, the surface, the
+boundary, or patch_tri. Next measurement: the two halves' seam polylines against each other (seam_gap, which can now be measured
+because rim is the real boundary curve), and the volume with the seam sampled but the base's seam edge ALSO sampled, so the
+four-face edge at the base is removed by construction rather than by density.
+
+CLOCKS, separately: every build above is the build clock; checks are under 0.05 s and are not added to it.
+
+REPRODUCE: python3 scripts/trim1_straightedge.py ; python3 core/test_patch_tri_boundary.py ; NSEAM=24 python3 scripts/trim1_shell.py 3 4 5
