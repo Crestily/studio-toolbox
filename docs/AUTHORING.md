@@ -414,3 +414,22 @@ failed against a number no build could reach, and the honest answer read as a de
 0.14 cells, declared once as a FLOOR rather than a default (a larger caller tolerance wins), and a flatness refusal says the
 floor is what it measured against. Before setting a tolerance, ask what the instrument's own floor is: a tolerance under it
 measures the instrument, not the object.
+
+## A sheet defined by a vertical offset has a normal wall of t x cos(slope)
+
+Declare a wall ALONG THE NORMAL. The capital's leaf was offset vertically by 10 mm, so its rim wall thinned to 10 x cos(slope)
+and handed the extractor a multi-sheet cell: control at 16 boundary and 11 non-manifold edges, normal offset at 0 and 0 across
+seven phases. The same 10 mm is a different solid depending on which direction it is measured in, and only the normal one is the
+wall the extractor sees.
+
+And `declared_vs_measured` must read the MINIMUM over the surface, not the median. On that leaf the median read 10.01 mm and was
+right; the minimum read 8.50 mm and was the defect. The median was never the defect. A population average over a surface says
+nothing about the one place the surface fails, and the failure is always in the tail: this is the window rule with slope as the
+factor, so the tail is the population rather than the bulk.
+
+## A vertex pairing cannot measure a gap wider than its own sampling step
+
+Pairing opposed vertices at 4.5 mm across a 10 mm wall returns a LOWER BOUND on the wall, and a lower bound on a thickness makes a
+good wall look thin - the instrument reports a defect where the geometry is sound. Wall and gap thicknesses are RAY measures: cast
+along the inward normal, take the first hit, and quote that distance. Whatever reads thickness needs a ray path, and a thickness
+reported from a vertex pairing alone must be refused rather than quoted with a caveat, because a caveat is not read.
