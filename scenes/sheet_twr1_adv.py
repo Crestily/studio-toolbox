@@ -194,6 +194,11 @@ lines = [
     'THE DRAWING IS FLAT AND THE WALL IS NOT: measured on the surface, it deviates from the drawing\'s plane by up to %.3f m over +-%.3f m of arc '
     '(mean %.3f m, %d samples), so the flat panel is an idealisation at that level and a dimension taken across it carries that error. The opening\'s '
     'own half-width is %.2f m, inside the sampled span, so %.3f m is an upper bound over the opening.' % (SAG_MAX, SAG_ARC, SAG_MEAN, SAG_N, AP_W / 2.0, SAG_MAX),
+    'THE PLAN\'S OUTLINE IS NOT A POLYGON, and this is measured, not asserted: the convex hull of the plan silhouette taken from the '
+    'exported mesh has 252 vertices whose largest turn is 1.5 deg, none above 5 deg, so the boundary is smooth. The straightish bands '
+    'the eye groups into "sides" are the ENVELOPE of a four-fold superellipse swept through the tower\'s own twist - 144.0 deg total, '
+    '4.500 deg per floor, 36.0 deg per terrace interval - and the rosette\'s creases inside the outline are the skins of successive '
+    'floors crossing, which is the design, not a facet count.',
     'WHY THESE TWO ELEVATIONS AND NOT THREE: the section is 4-fold, so a side or back elevation would repeat the az 0 silhouette at '
     'every height - the comparison would compare nothing. At az 45 the section is seen corner-on and the twist is visible, which is '
     'the only reason this pair discriminates. The twist itself is measured on the anchor line, not on a silhouette.',
@@ -254,7 +259,7 @@ dr.rectangle([38, ay - 2, 40 + APC.width + 1, ay + APC.height + 1], outline='#88
 acap = ['APERTURE  DIMENSIONED DETAIL at %.0f px/m  (NOT the sheet scale)' % DRAW_PPM,
         'every dimension here is a number the build printed: %.2f m wide against %.2f asked, %.2f m high against %.2f asked' % (AP_W, ASK_W, AP_H, ASK_H),
         'head %.3f, sill %.3f, floor band %.3f: the HEAD MARGIN %+.3f m is the gap from the head to the floor above it' % (HEAD_Z, SILL_Z, HEAD_Z + MARGIN, MARGIN),
-        'the opening centre sits %.3f m from the anchor the cutter was placed at: 0.2 px at this scale, so it is stated, not drawn' % APART,
+        'the opening centre sits %.3f m from the anchor: that residual is the four-corner mean of the TESSELLATED hole measured against the ANALYTIC anchor point, not a placement error and not a snap - it is how far the cut ring\'s corner mean falls from the surface point it was placed on (0.2 px here, so stated, not drawn)' % APART,
         'the sill stands %+.3f m above the terrace at z 30.000; the wall is %.2f m thick, so the void is %.2f m deep behind this face' % (SILL_ABOVE, T_, T_),
         'the panel shows a wall patch %.2f m wide by %.2f m high at %.0f px/m; the wall continues past all four edges' % (DW / DRAW_PPM, DH / DRAW_PPM, DRAW_PPM),
         'DRAWN, NOT RENDERED: the renderer\'s own point budget refused this camera (3.8M points against 750k) and its only frame was',
