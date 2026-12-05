@@ -27,21 +27,77 @@ def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
     crosses, placed at the mean of the edge crossings, quads for every crossed grid edge).
     A coarse grid (coarse * h) finds where the surface is, then only those cells are sampled at
     h, so the cost follows the surface area, not the volume. Returns (verts, faces, normals) with
-    area weighted vertex normals. The field is called on (N, 3) arrays, nothing else is needed."""
+    area weighted vertex normals. The field is called on (N, 3) arrays, nothing else is needed.
+    mesh_extract_ci is the same call and also returns each vertex's ACTIVE CELL - an exact integer identity, which a
+    position rounded to a tolerance cannot promise. Anything that has to merge two meshes of the same grid wants it."""
+    return mesh_extract_ci(field, bmin, bmax, h=h, coarse=coarse, slack=slack)[:3]
+
+
+def coarse_cull(field, bmin, bmax, h=0.005, coarse=4, slack=1.25, pad_blocks=2):
+    """The coarse cells that may hold the surface, computed ONCE for a whole grid, so every slab reads the same decision.
+
+    THE DECISION THAT DECIDES WHICH FINE CELLS ARE SAMPLED MUST NOT BE TAKEN PER SLAB FROM A LOCAL QUANTITY. When each slab
+    computed this from its own coarse block, the block stopped at that slab's pad, so two slabs could disagree about a cell
+    near a seam and triangulate the same region differently: each side closed, the union not (measured on a sphere whose
+    whole-grid mesh is chi 2: the slabbed mesh came back chi 4 with 12 edges used by more than two faces, at a vertex set
+    that was exact - 423 998 vertices, 423 998 distinct cells, no cell holding two). The pad is a MEMORY BOUND and never a
+    correctness argument. Returns dict(cell, lo, nc, step): cell has shape nc - 1 and cell[i] is the coarse cell whose first
+    node is lo + i * coarse * h. Pass it to mesh_extract_ci(cull=...) as many times as you like."""
+    bmin = np.asarray(bmin, float); bmax = np.asarray(bmax, float)
+    step = coarse * h
+    lo = bmin - pad_blocks * step
+    n = np.ceil((bmax + pad_blocks * step - lo) / h).astype(int) + 1
+    n = ((n + coarse - 1) // coarse) * coarse + 1
+    nc = (n - 1) // coarse + 1
+    ax = [lo[i] + np.arange(nc[i]) * step for i in range(3)]
+    G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
+    vc = _eval_chunks(field, G).reshape(nc)
+    diag = np.sqrt(3.0) * step * slack
+    near = np.abs(vc) < diag
+    cell = np.zeros(nc - 1, bool)
+    for dx, dy, dz in _CORNERS:
+        cell |= near[dx:nc[0] - 1 + dx, dy:nc[1] - 1 + dy, dz:nc[2] - 1 + dz]
+    return dict(cell=cell, lo=lo, nc=nc, step=step)
+
+
+def mesh_extract_ci(field, bmin, bmax, h=0.005, coarse=4, slack=1.25, cull=None):
+    """mesh_extract plus the active cell index of each vertex: (verts, faces, normals, cells). One vertex per active cell, so
+    the cell index identifies the vertex exactly, in the whole grid, with no tolerance. cells is None when the checkerboard
+    repair ran, because that adds and moves vertices and the cell mapping no longer holds - a caller that needs the identity
+    must then fall back to a position key and say so."""
     bmin = np.asarray(bmin, float)
     bmax = np.asarray(bmax, float)
     n = np.ceil((bmax - bmin) / h).astype(int) + 1
     n = ((n + coarse - 1) // coarse) * coarse + 1               # fine points, multiple of coarse + 1
     nc = (n - 1) // coarse + 1
     # 1) coarse values
-    ax = [bmin[i] + np.arange(nc[i]) * coarse * h for i in range(3)]
+    # NODE POSITIONS FROM ONE SHARED ORIGIN. A node's absolute position must be the SAME FLOAT whoever computes it: the field
+    # value there decides the discrete sign in `ins`, so two grids that place the same node a ulp apart can disagree about
+    # whether the surface crosses it, and two slabs then triangulate the same cell differently. With a shared origin and an
+    # integer node offset, org + (off + i) * h is bit-identical in every slab - exact, no tolerance. Measured on a sphere at
+    # R/h = 150 cells: identical sampled cell sets and identical vertex counts still gave chi 4 and 12 edges used by more than
+    # two faces until the node positions came from the shared origin.
+    org = np.asarray(cull['lo'], float) if cull is not None else bmin
+    off = np.round((bmin - org) / h).astype(int) if cull is not None else np.zeros(3, int)
+    ax = [org[i] + (off[i] + np.arange(nc[i]) * coarse) * h for i in range(3)]
     G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
     vc = _eval_chunks(field, G).reshape(nc)
-    diag = np.sqrt(3.0) * coarse * h * slack
-    near = np.abs(vc) < diag
-    cell = np.zeros(nc - 1, bool)                                # coarse cells that may hold surface
-    for dx, dy, dz in _CORNERS:
-        cell |= near[dx:nc[0] - 1 + dx, dy:nc[1] - 1 + dy, dz:nc[2] - 1 + dz]
+    if cull is None:
+        diag = np.sqrt(3.0) * coarse * h * slack
+        near = np.abs(vc) < diag
+        cell = np.zeros(nc - 1, bool)                            # coarse cells that may hold surface
+        for dx, dy, dz in _CORNERS:
+            cell |= near[dx:nc[0] - 1 + dx, dy:nc[1] - 1 + dy, dz:nc[2] - 1 + dz]
+    else:
+        # THE SHARED CULL: this slab reads the same booleans as its neighbours, so it cannot disagree with them about which
+        # cells exist. bmin must sit on the shared grid (a whole number of coarse blocks from cull['lo']).
+        step = cull['step']
+        o = np.round((bmin - cull['lo']) / step).astype(int)
+        cell = cull['cell'][o[0]:o[0] + nc[0] - 1, o[1]:o[1] + nc[1] - 1, o[2]:o[2] + nc[2] - 1]
+        if cell.shape != tuple(nc - 1):
+            raise ValueError('mesh_extract_ci: this box does not sit on the shared cull grid (%s against %s); compute the '
+                             'cull with the same coarse and h, and pass a bmin that is a whole number of coarse blocks from '
+                             'its lo' % (cell.shape, tuple(nc - 1)))
     # 2) fine sampling inside flagged cells only
     up = np.repeat(np.repeat(np.repeat(cell, coarse, 0), coarse, 1), coarse, 2)
     mask = np.zeros(n, bool)
@@ -50,7 +106,7 @@ def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
     V = np.repeat(np.repeat(np.repeat(vc, coarse, 0), coarse, 1), coarse, 2)[:n[0], :n[1], :n[2]]
     V = np.ascontiguousarray(V, dtype=np.float32)
     ii = np.argwhere(mask)
-    P = bmin + ii * h
+    P = org + (off + ii) * h
     V[mask] = _eval_chunks(field, P)
     # 3) surface nets
     ins = V < 0
@@ -80,7 +136,7 @@ def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
         t = np.clip(t, _T_EPS, 1.0 - _T_EPS)
         acc += m[:, None] * (pa[None] + t[:, None] * (pb - pa)[None])
         cnt += m
-    verts = bmin + (ci + acc / np.maximum(cnt, 1)[:, None]) * h
+    verts = org + (off + ci + acc / np.maximum(cnt, 1)[:, None]) * h
     faces = []
     for axis in range(3):
         b, cc = (axis + 1) % 3, (axis + 2) % 3
@@ -109,9 +165,11 @@ def mesh_extract(field, bmin, bmax, h=0.005, coarse=4, slack=1.25):
         faces.append(t1)
         faces.append(t2)
     faces = np.concatenate(faces).astype(np.int32)
+    cells = ci
     if _checkerboard(ins, n):
         verts, faces, _ = _resolve_pinch(verts, faces, field)
-    return verts.astype(np.float32), faces, mesh_normals(verts, faces)
+        cells = None
+    return verts.astype(np.float32), faces, mesh_normals(verts, faces), cells
 
 
 def _checkerboard(ins, n):

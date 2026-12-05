@@ -1639,3 +1639,60 @@ Here the oracle held and the fix did not, which is only knowable because the ora
 missing vertices against a true difference of 6. Every comparison in this work now uses exact identity - sorted vertex ids,
 sorted edge keys, integer cell indices - and where a tolerance is unavoidable the line prints it and counts the differences it
 produced on each side. That is the third proximity instrument to fail on clustered points in one night, so it is a class.
+
+## THE SEAM IS CLOSED, AND IT TOOK FOUR LAYERS OF THE SAME FAULT
+
+`core/slab1.py` can no longer return an open or a non-manifold surface, and the fix is four changes that are all the same
+sentence: **any decision taken per slab from a local quantity will disagree across a seam.**
+
+1. FACE OWNERSHIP by the largest cell index among a face's vertices, read off a position whose origin was the slab's own
+   bmin - a vertex on a cell boundary was read into the wrong cell by both owners and the face was DROPPED BY BOTH. Fixed by
+   owning a face by OVERLAP and deduping faces by sorted vertex ids: a face can be emitted twice and removed, never dropped
+   twice.
+2. THE VERTEX MERGE KEY, a position rounded to 1e-7 h, sitting on a rounding boundary exactly when the surface sits on grid
+   nodes. Fixed by keying on the vertex's ACTIVE CELL in the whole grid, an exact integer, via the new
+   `core12.mesh_extract_ci()` (`mesh_extract` is now a one-line wrapper, so all 48 call sites are untouched).
+3. THE COARSE CULL, `near = |vc| < diag`, computed from a coarse block that stopped at the slab's own pad. Fixed by computing
+   it ONCE for the whole grid (`core12.coarse_cull()`) and slicing it into every slab.
+4. AND A FOURTH THAT ONLY APPEARED AFTER THE FIRST THREE WERE FIXED: the sampled cell sets were then identical at every seam
+   and the vertex set was exact (423 980 vertices, 423 980 distinct cells), and the union was STILL non-manifold - chi 4 with
+   12 edges used by more than two faces. Cause: THE NODE POSITION ITSELF. The field value at a node decides the discrete sign
+   in `ins`, so two grids that place the same node a ulp apart can disagree about whether the surface crosses it. Fixed by
+   computing every node as `org + (off + i) * h` from ONE shared origin - exact, no tolerance.
+
+    whole grid   V 423 992  F 847 980  chi 2  boundary 0  >2 0   area 0.282735987  rel err -2.60e-05
+    slabs 10     V 423 980  F 847 956  chi 2  boundary 0  >2 0   area 0.282735979  rel err -2.60e-05
+    slabs 20     V 423 980  F 847 956  chi 2  boundary 0  >2 0   area 0.282735979  rel err -2.60e-05
+
+Both are valid closed surfaces and their areas agree to 3e-8 relative. The 12-vertex difference from the whole grid is a
+difference of two legitimate tessellations at a node-exact surface, not a defect in either - which is why the gate asks for
+chi, boundary and non-manifold TOGETHER and for the seam cell sets to agree exactly, and does not ask for equality with the
+whole grid. **A defect counter that counts one class certifies only that class**: the first version of this fix took boundary
+edges 16 -> 0 and created 12 non-manifold edges doing it.
+
+Gates, all three green: `core/test_slab1_seam.py` (12 configurations, R/h 149.630 / 150.000 / 150.370, all chi 2, 0 boundary,
+0 >2, 0 seam-cell disagreements), `core/test_slab1.py`, and `scripts/slab_face_equal.py` (capital leaf: vertex sets equal,
+25 204 faces both sides, 0 only-in-whole, 0 only-in-slab at slabs 2, 4 and 13).
+
+**A NOTE ON WHY THE WHOLE GRID IS NOT THE ORACLE**, recorded because it cost a wrong verdict: the whole-grid mesh was the path
+that dropped a face at the node-exact case, so when the first fix came back +6 vertices and +20 faces the honest question was
+not "is it identical" but "which is right". Euler (chi 2, F = 2V - 4) and the analytic area answered it, and both are outside
+both candidates.
+
+## THE FLAT-FEATURE THRESHOLD IS NOT THE CULL, AND IT IS NOT FIXED HERE
+
+The skinning agent swept an isolated hoof bone against the same extractor: 2.5 to 3.0 CELLS of footprint shrink at h >= 0.010
+and a flat 0.56 cells below it, with the footprint unmoved when the sole plane was moved to 0.3, 1.1, 2.3 and 3.7 mm. Then it
+ran the same field at coarse=4 and coarse=1 at five cells: IDENTICAL, bit for bit. My own check agrees - a flat 20 mm disc at
+R 50 mm, `near` forced all-True by slack=1e6, gives the same footprint and the same mesh at h 0.020, 0.010 and 0.005:
+
+    h 0.0200  cull 47.78 mm (V 64 F 124)    near=all 47.78 mm (V 64 F 124)    difference 0.00 mm
+    h 0.0100  cull 50.14 mm (V 232 F 460)   near=all 50.14 mm (V 232 F 460)   difference 0.00 mm
+    h 0.0050  cull 50.07 mm (V 944 F 1884)  near=all 50.07 mm (V 944 F 1884)  difference 0.00 mm
+
+**So the cull is exonerated on a single grid and the flat-feature threshold lives somewhere else**: in VERTEX PLACEMENT, one
+vertex per cell at the mean of its edge crossings, which pulls a sharp rim inward. That is a different fault in the same
+function, it is NOT fixed here, and it waits until blend() is re-pointed. One fault at a time in a function two agents depend
+on. The question to ask when it is picked up: one-vertex-per-cell predicts a SINGLE constant shrink, so it explains the coarse
+regime and not the step; a step wants a change of kind, and at h = 0.040 that sole's across dimension is 0.0 - the section is a
+line rather than a small disc.
