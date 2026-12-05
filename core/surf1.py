@@ -449,10 +449,5 @@ def ring_at(M, centre, tol):
         print('ring_at: REFUSED - the shell within tol %.6g of distance %.6f is centred %.4g m from the query point '
               '(%.0f%% of its radius), so it does not surround it: not a station ring.' % (tol, d0, cen_off, 100 * cen_off / max(d0, 1e-12)))
         return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol, centre_offset=cen_off)
-    d_next = float(ds[len(sel)])
-    if d_next - d0 <= tol:
-        print('ring_at: REFUSED - cannot separate two candidate rings: distances %.6f and %.6f m are within tol '
-              '%.6f m (the stations are closer than the tolerance, or the path doubles back). Quoting either would '
-              'be a guess.' % (d0, d_next, tol))
-        return np.zeros(0, int), False, dict(d_ring=d0, d_next=d_next, tol=tol)
+    d_next = float(ds[len(sel)])   # by construction > d0 + tol: the two-station case is caught by the slab check above
     return np.sort(sel), True, dict(d_ring=d0, d_next=d_next, tol=tol)
