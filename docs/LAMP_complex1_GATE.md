@@ -162,3 +162,24 @@ the overlap is only visible from (a) the component count, which is 2 and not 1, 
 analytic union 8000 + 8000 - 3200 = 12800 mm3. So the G6 control must assert components == 1 AND volume against the analytic
 union; bool1.check on its own does not catch an overlap-only link and must not be read as if it did. The gate line for G6
 carries that condition from here on.
+
+## G4b base-shade, restarted on the R72 body (13:58-14:05)
+
+The R80 checkpoint was archived to `data/archive/g4ckpt_base-shade_R80_1332.json` and the recursion was
+restarted from scratch on the R72 body. The R80 state is evidence about a body that no longer exists.
+
+State at 14:05 local, `python3 scenes/lamp_complex1_g4b.py base-shade 60 0.003 0.0125`, resumable:
+
+- 140 nodes done, 0 unresolved leaves, queue 21, worst margin 0.0647 mm at base 113.203 / elbow 133.945 / head 69.375 deg.
+- At 120 nodes the run printed: bound-pruned 51, unresolved leaves 0.
+- Contrast with the R80 body, which reached 1085 nodes with unresolved leaves and a gap of exactly 0 at the pocket.
+  The pocket was the cause of the stall, and with it gone the recursion prunes by the motion bound instead of subdividing.
+
+This is PARTIAL. The queue is not empty, so it is not a certificate and G4b stays OPEN. The checkpoint is in
+`data/g4ckpt_base-shade.pkl` (with a JSON status beside it) so the resume is a command, not a re-run.
+
+### The fine verification of the R72 fix is unfinished
+
+The 168-pose 1 deg grid (13:48-13:50) is the only clean scan of the fix. The 0.5 deg scan (4896 poses) and a
+narrowed 1575-pose retry were both killed by the 115 s call limit before printing. So "the fix clears across the
+joint box" rests on the 1 deg grid, not on a fine grid, and that stays stated until a chunked scan lands.

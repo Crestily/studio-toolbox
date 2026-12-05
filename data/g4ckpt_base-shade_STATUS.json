@@ -1,0 +1,19 @@
+{
+ "pair": "base-shade",
+ "body": "R72 (disc R72 x12, boss R22 x40, bore R8 x30)",
+ "minw_deg": 0.003,
+ "oldw_deg": 0.0125,
+ "started": "13:58 local",
+ "as_of": "14:05 local",
+ "complete": false,
+ "nodes": 140,
+ "queue": 21,
+ "unresolved_leaves": 0,
+ "worst_margin_mm": 0.06466736356655467,
+ "worst_pose_deg": {
+  "j_base": 113.203125,
+  "j_elbow": 133.9453125,
+  "j_head": 69.375
+ },
+ "note": "PARTIAL: queue not empty, this is not a certificate. Restarted from scratch on the R72 body; the R80 checkpoint is archived."
+}
