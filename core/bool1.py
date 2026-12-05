@@ -1264,6 +1264,19 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
         V, F = _cleanup(Vall, Fall, wtol, side=_side, other=(A, B))   # A and B here are the translated, welded operands: the frame the pieces live in
     else:
         V, F = _cleanup(Vall, Fall, wtol)                            # channel OFF by default: measured harm, see CLASSIFY_ON_DEFECT
+    # A T-JUNCTION THE CLEANUP ITSELF LEAVES (measured 11:53 PM 4 Dec). On the pinned contact-set defect the final mesh has 3 boundary
+    # edges forming one closed 3-edge loop, and a SECOND run of _fix_tjunctions on that same final mesh closes it: 7381 faces / 3 bnd ->
+    # 7382 faces / 0 bnd / 0 nm, by adding two proper non-degenerate triangles (areas 1.364845e-04 and 1.192470e-01) in the second
+    # contact plane, with the volume unchanged at 6423.699762. So the repair CAN close it and simply is not run again after the stage
+    # that creates it. Guarded so the common path pays nothing and nothing can get worse: it runs only when boundary edges survive, and
+    # its result is kept only when boundary edges strictly fall and non-manifold edges do not rise.
+    _b0r, _n0r = _defect_counts(F)
+    if _b0r:
+        _V2r, _F2r = _fix_tjunctions(V, F, wtol)
+        _b2r, _n2r = _defect_counts(_F2r)
+        LAST['retj_b0'], LAST['retj_b1'] = _b0r, _b2r
+        if _b2r < _b0r and _n2r <= _n0r:
+            V, F = _V2r, _F2r
     LAST.update(op=op, pairs=len(ia), pieces=len(trA) + len(trB), tris=len(F), t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2,
                 t_total=time.time() - t0, origin=np.round(_org, 9).tolist())
     # DEGENERATE SPLIT: a split landing within MARGIN_TOL of a vertex resolves differently depending on where the object sits in the

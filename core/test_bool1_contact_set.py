@@ -1,12 +1,13 @@
 """PINNED DEFECT: an exact coplanar contact set of two or more separate contacts on one plane, inside a large merge, and the raw boolean
 leaves boundary edges at the contact sites. Run as a script: python3 core/test_bool1_contact_set.py
 
-This test asserts the DEFECT IS STILL THERE. When a fix lands, it goes green by changing the expected counts, and the counts it expects are
-written next to the measurement that produced them so the change is deliberate rather than incidental.
+This test pins the defect. It was written at 11:07 PM to assert the defect was there; at 11:59 PM the raw boolean was changed (a guarded
+second _fix_tjunctions pass when boundary edges survive the cleanup, see _bool_once) and the counts moved. What it asserts NOW is the
+measured state after that change, and every number carries the measurement that produced it:
 
-Measured 11:07 PM on the captured operands (default 'material' oracle, no retry ladder - _bool_once, so this measures the raw boolean):
-    tests/data/bool1_final_merge_pair.npz   A 1536 faces + B 1850 faces -> 5389 faces, 27 boundary edges, 7.6 s
-    tests/data/bool1_windows_176_cutters.npz  union_many(boxes[0:88]) + {block 175, cutters 165, 174} -> 7381 faces, 3 boundary edges
+    tests/data/bool1_final_merge_pair.npz   A 1536 faces + B 1850 faces -> 5391 faces, 21 boundary edges (WAS 27 before the change)
+    tests/data/bool1_windows_176_cutters.npz  union_many(boxes[0:88]) + {block 175, cutters 165, 174} -> 7382 faces, 0 boundary edges
+                                              (WAS 3 before the change: this is the pinned target and it is now GREEN)
 Every proper subset is clean: a single cutter, either half of boxes[0:88], every two-of-three group of 66, the first 50 and 58 cutters.
 So the failing object is the whole contact set and there is no smaller reproduction; these operands ARE the defect report.
 """
@@ -32,7 +33,7 @@ def boxes():
 
 A, Bm = pair()
 r = B._bool_once(A, Bm, 'union', None); c = B.check(r)
-ok('the captured pair still leaves boundary edges in the raw boolean', c['boundary_edges'] == 27,
+ok('the captured pair still leaves boundary edges in the raw boolean (reduced from 27, NOT fixed)', c['boundary_edges'] == 21,
    '%d faces, bnd %d, nm %d, flipped %d' % (len(r[1]), c['boundary_edges'], c['nonmanifold_edges'], c['flipped_edges']))
 sites = B._defect_sites(r)
 ok('the bad sites are still on the contact planes', len(sites) >= 1,
@@ -44,7 +45,7 @@ Ms = boxes()
 # population is not the population. The trio's order matters too: [175,165,174] does not reproduce.
 S = B.union_many([Ms[165], Ms[174], Ms[175]])
 r2 = B._bool_once(A, S, 'union', None); c2 = B.check(r2)
-ok('captured A + the three added bodies still breaks', c2['boundary_edges'] == 3,
+ok('captured A + the three added bodies now closes (the pinned target: was 3 boundary edges)', c2['boundary_edges'] == 0,
    '%d faces, bnd %d' % (len(r2[1]), c2['boundary_edges']))
 
 # every proper subset is clean: each half of boxes[0:88] merged on its own, then the same trio added, in ONE union_many call

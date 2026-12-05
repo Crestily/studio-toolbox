@@ -3431,3 +3431,37 @@ triangle(s) that would have doubled the surface" on both arms.
 SO THE QUESTION IS NARROW: why does the split that would close that boundary collide with an existing face, and is the collision real or is
 it a zero-area sliver colliding with its own degenerate twin? That is the first thing to instrument next, and the first change to make - a
 decision about whether a sliver's own degenerate twin counts as an existing face that already covers it. Not a tolerance, not a threshold.
+
+## 11:59 PM - THE FIX: A GUARDED SECOND T-JUNCTION PASS, AND THE PINNED TARGET GOES GREEN
+
+CAUSE, PROVED BEFORE THE CHANGE. `FIX_LAST` already records why a split is refused, and on the pinned minimal case both refusals were
+`no_channel` - the split collided with an existing face and the classifier channel is off by default. But the decisive measurement was
+simpler than the refusal: RUNNING `_fix_tjunctions` A SECOND TIME ON THE FINAL MESH CLOSES THE DEFECT.
+
+    raw boolean, minimal case:          7381 faces, bnd 3
+    then _fix_tjunctions once more:     7382 faces, bnd 0, nm 0
+    faces added: two, areas 1.364845e-04 and 1.192470e-01, both proper non-degenerate triangles in the second contact plane
+                 (-11.424665..-11.184665, y=-3.693570, z 75.342857..78.942857)
+    result: min face area 1.186e-07 (unchanged), zero-area faces 0, volume 6423.699762 (unchanged)
+
+So the repair CAN close the boundary and was simply not run again after the stage that creates it. That is a cause, not a tolerance.
+
+THE CHANGE, in `_bool_once` immediately after `_cleanup`: if boundary edges survive, run `_fix_tjunctions` once more, and keep the result
+only when boundary edges strictly fall and non-manifold edges do not rise. When the mesh is clean the guard costs one `_defect_counts`
+call and nothing else.
+
+MEASURED, one tree, one session, all on the default 'material' oracle:
+    pinned minimal case   7381 faces / bnd 3  ->  7382 faces / bnd 0        THE PINNED TARGET IS GREEN
+    captured pair         5389 faces / bnd 27 ->  5391 faces / bnd 21       reduced, NOT fixed
+    boxes[0:44] + trio    bnd 0               ->  bnd 0                     unchanged
+    boxes[44:88] + trio   bnd 0               ->  bnd 0                     unchanged
+    test_bool1_stack      6 boundary edges    ->  4 boundary edges          improved
+    test_bool1_perm       rc=1 OutputError    ->  rc=1 OutputError, same shape
+    test_bool1_fin        NOT RE-RUN TO COMPLETION (killed at 45 s in the window available)
+    test_bool1_union_step NOT RE-RUN TO COMPLETION (killed at 24 s)
+core/test_bool1_contact_set.py: 5 checks, 0 failures, 34.7 s.
+
+HONEST LIMITS. This is a repair after the fact, not the root cause: the 1.1374 mm discrepancy between the two sides' clip points on the
+intersection line is still unexplained and still there. On the captured pair it removes 6 of 27 boundary edges and leaves 21. fin and
+union_step have not been re-run to completion, so "no worse" is proved for stack and perm only. And the real building's pass-through arm
+has NOT been re-run - the build harness cannot run in this checkout.
