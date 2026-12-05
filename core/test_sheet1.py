@@ -111,7 +111,6 @@ chk('with no opening_line the verdict is exactly what it was', 'opening depth' n
 chk('the passthrough is printed AFTER CREASES', with_open.index('CREASES') < with_open.index('opening depth'), with_open[-90:])
 chk('and it is printed verbatim, so a number on the sheet is a number the caller measured', LINE in with_open, with_open[-60:])
 
-print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)
 
 # split self-intersection / duplicate geometry (tower: 0 crossings, 26 duplicate faces must not read "SELF-INTERSECTION FAIL")
 _sv = dict(self_intersection=dict(verdict='PASS', n_crossing_pairs=0, n_duplicate_faces=26, dup_verdict='FAIL', dup_note='open fold item'),
@@ -163,4 +162,18 @@ def test_ownership_line_prints_after_the_duplicate_count():
     with_ = sheet1.verdict_line(dict(base, ownership_line="the fold-backs are the geometry's"))
     assert 'ownership' not in without and "the geometry's" not in without, 'the line must not appear when the caller did not set it'
     assert with_.index('DUPLICATE GEOMETRY') < with_.index("the geometry's"), 'ownership must follow the count it is about'
-    assert with_.endswith("the geometry's"), 'ownership is the last thing on the line, so it cannot be skimmed past'
+    # IMMEDIATELY after the count, which is what the contract says - "endswith" was wrong, because CREASES is printed after the duplicate
+    # block and the ownership sentence belongs inside that block. The assertion had never run (it sat behind the early sys.exit), so the
+    # first thing it did when it finally executed was fail: a check that has never run is a check whose claim nobody has tested.
+    _segs = [s.strip() for s in with_.split('|')]
+    _di = [i for i, s in enumerate(_segs) if s.startswith('DUPLICATE GEOMETRY')]
+    assert _di and _segs[_di[0] + 1] == "the fold-backs are the geometry's", (
+        'ownership must be the segment immediately after the duplicate count: %r' % (_segs[_di[0]:_di[0] + 2],))
+
+# THE SUMMARY IS THE LAST THING IN THE FILE, NOT THE MIDDLE OF IT. It sat at line 114 while eleven check sites were appended after it,
+# so those sites never executed and the pin was green over them - a green covering 31 of 42 sites is a partial run reported as a pass,
+# which is the same fault as a check whose failure condition nobody can satisfy. Every site below now runs, and so do the two test
+# functions that were only ever DEFINED here.
+for _t in (test_content_tag_names_the_file_after_what_is_in_it, test_ownership_line_prints_after_the_duplicate_count):
+    _t()
+print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

@@ -2094,3 +2094,51 @@ THE FAMILY, named because there are now four instances and they are one fault: a
 (became 447 s); an unmeasured SWING defaulted to 2.10x (became 147 s); a KILLED BOUND stored as a cost (a floor read as a measurement,
 became 100 s); and a solver's target reported as a measurement (the compiler agent's arc). Every one is a placeholder standing where a
 measurement belongs, and every one produced a number that looked like evidence.
+
+## The eleven never-ran sites were behind an early exit, and one of them was wrong (2026-12-05, 02:16)
+
+THE CAUSE, and it took one look at the file once I read it as a script rather than as a claim: core/test_sheet1.py called
+`print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)` at line 114, and eleven check sites had been appended BELOW it - seven chk()
+calls and two test functions that were only ever DEFINED. Nothing after the exit had run since the day it was written. So the file was
+green over 31 of its 42 sites and the register carried the debt correctly, but the reason was not "unreachable for this sheet": it was a
+summary printed in the middle of the program.
+
+THE FIX IS STRUCTURAL, NOT A COUNT: the summary is the last thing in the file, and the two test functions are called before it. Now
+"ASSERTIONS EXECUTED: 42" with every site running.
+
+AND THE FIRST THING THE DEAD SITES DID WHEN THEY RAN WAS FAIL, which is the argument for the rule rather than an aside. The ownership
+check asserted `with_.endswith("the geometry's")` - "ownership is the last thing on the line". The code prints CREASES after the
+duplicate block, so the sentence can never be last; the contract the code implements, and the one the docstring states, is that ownership
+is the segment IMMEDIATELY AFTER the duplicate count it is about. The assertion was never run, so nobody had tested its claim; it now
+asserts the contract and passes. A check that has never executed is a check whose claim nobody has tested - and this one was wrong.
+
+THE REGISTER ENTRY IS GONE, not renewed: the sites run, so there is no debt to carry. The count pinned at eleven was correct and is now
+zero by the only means the register accepts - the work, not a new date.
+
+## Scope falls back to the commit's parent when the tip diff is empty (2026-12-05, 02:18)
+
+THE THIRD RECORD DEFECT OF THE NIGHT, and it is the same shape as the other two: the record asserting something no run produced. Scope is
+the diff against origin/main, so the moment a commit LANDS the diff is empty, every pin is out of scope, and the gate answers "GATES
+COMPLETE (SCOPE EMPTY): every pin was out of scope for this diff, so the pins looked at nothing. That is a fact about the diff, not a
+pass." The sentence is honest and the behaviour made the gate unable to answer the only question anyone asks of a trunk - is main green? -
+because it could not examine a commit after it landed.
+
+The base now falls back to the commit's own parent when the diff against the tip is empty, and the SCOPE line says which base it used:
+"changed HEAD^ (the diff against the tip was empty because this commit has landed, so the scope is what the commit itself changed)". A
+diff against a parent is not a diff against the tip, and a reader has to be able to tell them apart, so it is printed rather than
+implied. If the parent's diff is empty too, the honest empty answer stands unchanged - the message is not softened into a green.
+
+## A push that rebases has pushed a tree no gate saw, and the stamp said gated (2026-12-05, 02:19)
+
+MEASURED TONIGHT BY THE COMPILER AGENT: it gated tree 688afcf0, ran --push, commit.sh rebased its commit over newer commits on main and
+pushed the rebased tree. The stamp still matched, because the stamp is a TREE hash and the pre-push check runs before the retry loop that
+rebases. So origin/main carried a merge nobody gated and the record said it was gated - the same family as the four placeholders: the
+record asserting something no run produced.
+
+The push path now re-checks the stamped COMMIT after every rebase inside the retry loop and REFUSES (exit 8) when HEAD is no longer that
+commit, naming both hashes and the two commands to run in order. Re-running the gates inside the push path is not something this script
+can do honestly - it would need the budget the gates already spent - so a refusal is the answer: better than a green record over an
+untested tree.
+
+AND THE BRANCH DEFAULT IS THE BRANCH YOU ARE ON. It defaulted to main, so an agent that meant to push a branch pushed the trunk and
+nothing in the output said which branch had been chosen. Pushing main now has to be asked for - name it, or BRANCH=main.
