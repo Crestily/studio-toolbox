@@ -1872,3 +1872,28 @@ knob; it is contradicted by the fields at six of seven stations (headslice1 abov
 was wrong at that commit's own parameters was not re-checked.
 NEXT: the jawline as a SIDE feature (cheek/angle): slice the lateral outline at z levels, not the
 centre-line underside; blended minus raw width vs FILLET at x 1.10-1.14 is the muzzle's bluntness knob.
+
+## What the muzzle blend is blending (core/blendwho1.py, a read, no knob)
+
+h-independent: signed distances of the per-bone fields at three muzzle points, then which skin1 joints act.
+ (1.14, 0.000, 1.43): raw head -30.7, jaw -40.6 mm; blended -71.0. ACTS: jaw <- head, rho 54.0 mm, mask 0.91,
+                      radius used 49.3 mm.
+ (1.14, 0.045, 1.43): raw head +5.1, jaw +1.8 (OUTSIDE both); blended -14.7 mm (INSIDE). ACTS: same joint, radius used 47.0 mm.
+ (1.10, 0.060, 1.46): raw head +17.3, jaw +10.0; blended -3.3 mm. ACTS: same joint, mask 1.00, radius 54.0 mm.
+At every point only head and jaw are within 120 mm. So the pair being blended IS the head and the jaw and
+nothing else: no unnamed third field. The jaw/head joint has rho = 0.75 x min(rp, rc) = 54.0 mm, and its mask is
+smoothstep((reach - |P - q|) / (0.35 reach)) with reach = 4.0 x max(rp, rc, rho) = 0.33 m from the joint point
+(0.96, 0, 1.548). The whole muzzle is within 0.2 m of that point, so the mask is 0.87-1.00 over the entire
+muzzle: THE FILLET DOES NOT DECAY TOWARD THE TIP, it acts at nearly full radius everywhere. That answers why
+the added width grows toward the tip: at the tip the head and jaw surfaces are close together and a 54 mm
+fillet radius is larger than the 44 mm half-width of the muzzle there, so it fills the whole gap between them.
+Points outside both raw surfaces by 2 to 17 mm come out inside the blend by 3 to 15 mm.
+This is a finding about the operator's reach (4.0 x radius, a constant), not about the jaw's extent.
+Not done: any change to reach or rho; one single knob next (HREACH is not an env knob; it is a Network arg).
+
+## Comment audit, finished (git show 7edb1d8)
+The commit's own text compares "the jaw's root radius 0.082 m against the head's half-width of 0.068 at
+u = 0 (~0.075 with the collar)", i.e. each bone's section parameter at ITS OWN u = 0. The head's u = 0 is at
+x = 0.900 and the jaw's u = 0 is at x = 0.960, so they are NOT the same station, though the comment says "at the
+same station". The fields at the same x (headslice1: 146 vs 156 across at x 0.94) contradict it. Wrong on the
+day it was written, by construction of the comparison; not made stale by a later knob move.
