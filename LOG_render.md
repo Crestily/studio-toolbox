@@ -102,3 +102,7 @@
 
 ## Record sheet layout: panels sized to their subject (pass 20) renders/render_agent/p7_359a7fb9
 - tower_record_sheet.py now crops each panel to its drawn content + 20 px (layout only, no resampling: px/m, calibrations and bars untouched). Overview 262x706 (was 780 sq with the tower in 222 px); inset 649x780. Header on four lines to fit the narrower sheet. Same renders, same calibrations (this run: overview 1.001, inset 1.002).
+
+## Record sheet: captions wrapped to their own panel renders/render_agent/p8_390154fc
+- Fix: each panel's caption (px/m + calibration) now wraps to that panel's width (4 lines overview, 2 inset), so no text leaves its column or prints over the inset. Overview caption still sits under the overview, inset under the inset.
+- Verified on the whole delivered PNG, not just the edited region: title, counts, red line and frames line all end inside the sheet width (781/382/760/852 of 939); both captions inside their panels; bottom caption line above the sheet edge; both bars inside their panels.

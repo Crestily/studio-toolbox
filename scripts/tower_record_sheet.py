@@ -101,28 +101,55 @@ def content_crop(img, margin=20):
 ov_img = content_crop(ov_img); ins_img = content_crop(ins_img)
 OW, OH = ov_img.size; IW, IH = ins_img.size
 ft, fs, fb = FC._font(20), FC._font(16), FC._font(24)
-sheet = Image.new('RGB', (OW + IW + 30, 118 + max(OH, IH) + 66), (245, 245, 242)); d = ImageDraw.Draw(sheet)
+LH = 21  # caption line height
+
+def wrap_text(text, font, max_w):
+    lines, cur = [], ''
+    for w in text.split():
+        t = (cur + ' ' + w).strip()
+        if cur and font.getlength(t) > max_w:
+            lines.append(cur); cur = w
+        else:
+            cur = t
+    if cur: lines.append(cur)
+    return lines
+
+ov_cap = wrap_text('OVERVIEW: %.2f px/m measured; calibration %.3f (bbox projected %.1f px vs %d rows)'
+                   % (ppm_o, cal_o, sy.max() - sy.min(), ys.max() - ys.min() + 1), fs, OW)
+ins_cap = wrap_text('INSET: %g px/m nominal at %.1f m; calibration %.3f (band rows: measured vs predicted)'
+                    % (TARGET_PPM, dist, cal_i), fs, IW)
+body = 128 + max(OH + 14 + LH * len(ov_cap), IH + 14 + LH * len(ins_cap)) + 12
+sheet = Image.new('RGB', (OW + IW + 30, body), (245, 245, 242)); d = ImageDraw.Draw(sheet)
 commit = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 import re as _re
 _subj = subprocess.run(['git', '-C', ROOT, 'log', '--grep=twr pass', '-1', '--format=%s'],
                        capture_output=True, text=True).stdout.strip()
 _m = _re.search(r'twr pass (\d+)', _subj)
 passno = 'pass ' + _m.group(1) if _m else 'pass ?'
-d.text((10, 8), 'TOWER twr1 - PICTURE OF RECORD   %s   commit %s'
-       % (passno or 'pass ?', commit), fill=(20, 20, 20), font=fb)
-d.text((10, 36), 'export %s verts / %s faces' % (format(NV, ','), format(NF, ',')), fill=(20, 20, 20), font=ft)
-d.text((10, 62), 'THE INSET IS AT A DIFFERENT SCALE - DO NOT MEASURE ACROSS PANELS.', fill=(160, 30, 30), font=ft)
-d.text((10, 90), 'Frames: overview = bbox + margin 1.08; inset = band %s near face at %.1f m. One coordinate set.'
-       % (BAND, dist), fill=(60, 60, 60), font=fs)
+_title = 'TOWER twr1 - PICTURE OF RECORD   %s   commit %s' % (passno or 'pass ?', commit)
+_counts = 'export %s verts / %s faces' % (format(NV, ','), format(NF, ','))
+_red = 'THE INSET IS AT A DIFFERENT SCALE - DO NOT MEASURE ACROSS PANELS.'
+_frames = 'Frames: overview = bbox + margin 1.08; inset = band %s near face at %.1f m. One coordinate set.' % (BAND, dist)
+d.text((10, 8), _title, fill=(20, 20, 20), font=fb)
+d.text((10, 36), _counts, fill=(20, 20, 20), font=ft)
+d.text((10, 62), _red, fill=(160, 30, 30), font=ft)
+d.text((10, 90), _frames, fill=(60, 60, 60), font=fs)
 sheet.paste(ov_img, (10, 118)); sheet.paste(ins_img, (OW + 20, 118))
 d.rectangle([10, 118, 10 + OW, 118 + OH], outline=(20, 20, 20)); d.rectangle([OW + 20, 118, OW + 20 + IW, 118 + IH], outline=(20, 20, 20))
-def scale_bar(x, y, ppm, bar_m, caption):
+
+def scale_bar(x, y, ppm, bar_m, cap_lines):
     d.line([(x, y), (x + ppm * bar_m, y)], fill=(20, 20, 20), width=4)
     d.text((x + ppm * bar_m + 8, y - 8), '%g m' % bar_m, fill=(20, 20, 20), font=ft)
-    d.text((x, y + 14), caption, fill=(20, 20, 20), font=fs)
-scale_bar(20, 128 + OH, ppm_o, 25.0, 'OVERVIEW: %.2f px/m measured; calibration %.3f (bbox projected %.1f px vs %d rows)'
-          % (ppm_o, cal_o, sy.max() - sy.min(), ys.max() - ys.min() + 1))
-scale_bar(OW + 30, 128 + IH, TARGET_PPM, 3.5, 'INSET: %g px/m nominal; calibration %.3f (rows: measured vs predicted)'
-          % (TARGET_PPM, cal_i))
+    for i, ln in enumerate(cap_lines):
+        d.text((x, y + 14 + LH * i), ln, fill=(20, 20, 20), font=fs)
+
+scale_bar(10, 128 + OH, ppm_o, 25.0, ov_cap)
+scale_bar(OW + 20, 128 + IH, TARGET_PPM, 3.5, ins_cap)
 sheet.save(OV_SHEET)
+print('sheet %dx%d  overview %dx%d  inset %dx%d  cap lines %d/%d'
+      % (sheet.width, sheet.height, OW, OH, IW, IH, len(ov_cap), len(ins_cap)))
+print('text right edges: title %.0f counts %.0f red %.0f frames %.0f  (sheet width %d)'
+      % (10 + fb.getlength(_title), 10 + ft.getlength(_counts), 10 + ft.getlength(_red),
+         10 + fs.getlength(_frames), sheet.width))
+for ln in ov_cap + ['--'] + ins_cap: print('   |' + ln + '|')
 print('saved', OV_SHEET)
