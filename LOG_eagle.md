@@ -2693,3 +2693,31 @@ of a gate that passes everything: (1) origins in the view frame but triangles in
 and all four views read 100 per cent see-through; (2) rays restricted to the footprint but the frame mix still present
 for top and front. FIXED BY TRANSFORMING THE TRIANGLES INTO THE VIEW FRAME, and the check that would have caught both is
 a single hand-cast ray through the fan's middle (6 hits, tt 0.154..0.158 s) before trusting the grid.
+
+## The control that decided the side view: it measures the viewpoint, and the fan has no holes (Saturday 5 December, 03:09)
+
+CONTROL: the same nine blades widened 1.5x in y about their own centres, so the in-plane overlap goes from 58 mm to far
+more than a full width - a fan with no gaps in its own plane by construction. Chord metric, same instrument, same floor:
+
+  body            view            rays   see-through      air median   p90     max     over 3 mm
+  real fan        side           1,380   176 (12.8 %)      26.37 mm   51.03   58.24     97.8 %
+  CONTROL 1.5x    side           1,380   176 (12.8 %)      37.87 mm   76.55   87.35     99.2 %
+  real fan        three-quarter 12,203    19 ( 0.2 %)       1.50 mm    1.75    2.14      0.0 %
+  CONTROL 1.5x    three-quarter 14,929    22 ( 0.1 %)       1.55 mm    1.83   10.40      0.0 %
+
+THE SIDE VIEW IS UNCHANGED BY THE CONTROL AND GETS WORSE, NOT BETTER - same 176 see-through rays, median 26.4 -> 37.9 mm.
+Widening the blades cannot improve it, because the reading is not about in-plane coverage: it is about standing in the
+fan's own plane and looking between plates separated in z. The 26 mm is a statement about the viewpoint, and the old
+enclosed-hole gate made the same mistake, which is why the two agreed. TWO INSTRUMENTS SHARING A VIEWPOINT SHARE ITS
+BLIND SPOT.
+
+THE COVERAGE NUMBER, view-independent - blades projected onto the fan's own plane (its axis and lateral), 0.4 mm/px,
+floor 0.16 mm2 per pixel, uncovered = inside the fan's outline and covered by no blade:
+
+  the fan as it stands   covered 288,372 px = 46,139.5 mm2   outline the same   UNCOVERED 0 px = 0.0 mm2, 0 pieces
+  CONTROL 1.5x wide      covered 362,117 px = 57,938.7 mm2   outline the same   UNCOVERED 0 px = 0.0 mm2, 0 pieces
+
+ZERO UNCOVERED IN BOTH: the fan has no holes in its own plane. The question the gate was always trying to ask has the
+answer "closed", and what made the fan look like a hand of cards is the z separation seen edge-on, which is a shingle's
+real structure and not a hole. Consequence for the work: the taper becomes a SHAPE improvement (thick where exposed,
+thin where it tucks) and not a fix for a topology fault - a smaller brief than the one it was.
