@@ -1,13 +1,14 @@
 """Corinthian capital, pass 1: STRUCTURE only (bell, abacus, four volute spirals as swept tubes). No leaves.
 An exam of the toolbox, not a product: this file only holds numbers and calls general tools
-(mass1.column, form1.Mass, layout1 rotations, mass1.fillet_fuse). No capital-specific tool exists.
+(mass1.column for the solids, core41.sweep_field for the swept tubes, core.polar_fold for the four- and
+eight-fold arrays, mass1.fillet_fuse for the union). No capital-specific tool exists.
 Dimensions from the brief (metres): column dia 0.90, capital 0.90 tall, abacus 1.05 square x 0.12, bell 0.90 -> 0.72 dia.
 z up, the capital sits on z = 0."""
 import os, sys
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, 'core')]
-import mass1, form1 as F, core as K, core41 as K41
+import mass1, core as K, core41 as K41
 
 H_TOTAL, ABACUS_T, ABACUS_W = 0.90, 0.12, 1.05
 R_BASE, R_TOP = 0.45, 0.50          # kalathos: flares from the shaft's 0.90 diameter to 1.00 under the abacus (brief corrected by Main: 0.72 was an error)
@@ -59,17 +60,17 @@ def spiral_ctrl(corner_deg, n=72):
     return np.stack([s * np.cos(a), s * np.sin(a), z], 1)
 
 
-def volute(corner_deg, polygon_section=False):
-    """The spiral as a swept tube. Default: the kernel's superellipse section (n=2), tapering w = h = tube radius.
-    polygon_section=True routes through form1.Mass (96-point outline), kept only to reproduce the seam fault (pass 1 finding)."""
+def volute(corner_deg):
+    """The spiral as a swept tube through the kernel's superellipse section (n=2), tapering w = h = tube radius.
+    RETIRED 5 Dec 2026: the polygon_section=True branch (form1.Mass, 96-point outline) is gone. It was kept to
+    reproduce the p01 seam fault, but it could not execute - form1 defines no Mass, Key or modes_from_radius, so
+    any call to it would have raised AttributeError. A branch that cannot execute reproduces nothing, and while it
+    sat there the scene read as if form1 were exercised. The fault it named is tracked in LOG_capital.md under
+    "FAULT NAMED: form1.Mass sections are a 96-point polygon distance (found on the capital, p00/p01)".
+    What the capital uses instead: core41.sweep_field with the superellipse section below."""
     ctrl = spiral_ctrl(corner_deg)
     a = np.radians(corner_deg)
     up = (-np.sin(a), np.cos(a), 0.0)                    # the spiral plane's normal: the section frame is held off it
-    if polygon_section:
-        round_ = F.modes_from_radius(lambda t: 1.0 + 0 * t)
-        m = F.Mass(ctrl, [F.Key(0.0, round_, V_TUBE0, V_TUBE0), F.Key(1.0, round_, V_TUBE1, V_TUBE1)], up=up, cap='round')
-        m.check_feasible()
-        return m.field()
     def section(u):
         r = V_TUBE0 + (V_TUBE1 - V_TUBE0) * np.asarray(u)
         return r, r, np.full(np.shape(r), 2.0)
