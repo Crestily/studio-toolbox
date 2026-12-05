@@ -23,6 +23,12 @@ fold-back 0 and UNSUPPORTED, but an ear number is only comparable to another ear
 unchanged. The tools print the kernel hash and the grid phase beside every count, so a reader can tell which build a
 number came from without asking.
 
+**Compare the FRACTION, not the totals, across builds.** A count that moves with the tessellation is not a defect
+count: the same case read 18 of 4,388 (0.41%) on `0b825e6`, 16 of 4,407 (0.36%) on `74391f2` and 18 of 4,409 (0.41%) on
+`5a3116d` while the vertex count wandered from 5,716 to 5,830. If you measure a blend against one of these meshes and
+compare edge TOTALS with a number from a different kernel, you will see the tessellation, not your blend. The npz carries
+its kernel hash, so check it first.
+
 **STATUS: UNSUPPORTED at these cell sizes.** Every row's closest approach is under the 1.5-cell line, so none of
 the fold-back zeros is certified against a cell change. The column is the reason; read it before the count.
 
