@@ -638,7 +638,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
     cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. THE ROUND CAP IS EXACT ONLY FOR
     AN ELLIPTICAL SECTION (n = 2), and that is checked rather than documented: a section more than SWEEP_ELLIPSE_TOL (1%) of
-    min(w, h) from the ellipse of its own bounding box BUILDS WITH A FLAT CAP, and the run prints the measured deviation in mm and
+    min(w, h) from the ellipse of its own bounding box BUILDS WITH THE SECTION-FOLLOWING CAP, and the run prints the deviation in mm and
     as a fraction, the path position and the tolerance. The object always builds - a check on a derived quantity must not refuse
     the input it was derived from - and the derived choice is what degrades, in the open. cap_fallback=False is the only way to
     get a refusal, and it is for a caller who explicitly demands a round cap and supplies no fallback. Measured case: h = 30 mm on
@@ -692,7 +692,8 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         SHT, kw_, kh_ = _interp_keys(KEYS, u)
         if kw_ is not None: w, h = kw_, kh_
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
-    if cap == 'round' and not SWEEP_CAP_LIMIT:
+    cap_limit = int(SWEEP_CAP_LIMIT)      # the cap built as the sweep's own limit; the fallback below can turn it on per call
+    if cap == 'round' and not cap_limit:
         # A CHECK ON A DERIVED QUANTITY MUST NOT REFUSE THE INPUT IT WAS DERIVED FROM. The cap is derived from the section; the
         # section is the caller's object. So a section outside the tolerance does not fail the build - the CAP degrades to flat
         # and the run SAYS SO with the measured deviation. The object always builds; the derived choice is what changes, and it
@@ -731,8 +732,15 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 raise ValueError("cap='round' was demanded with cap_fallback=False and " + _msg +
                                  " A refusal belongs on the input, a fallback belongs on the derived choice: leave "
                                  "cap_fallback=True (the default) and the object builds with a flat cap and this message.")
-            print('sweep_field: cap ROUND -> FLAT. ' + _msg + ' The object builds; the cap degraded, and this line says so.')
-            cap = 'flat'
+            # THE RIGHT FALLBACK IS THE SECTION-FOLLOWING CAP, not flat. Measured on a boxy section (n = 5) by the surface kernel:
+            #   flat cap:            rim-corner error 29.9 mm, tangent jump 85 degrees
+            #   the dome:            2.2 mm, 2.0 degrees - but its BOUNDARY is the ellipse, not the outline
+            #   section-following:  the outline's own boundary, and a real surface instead of an abrupt edge
+            # Flat has the right boundary and an 85 degree tangent jump, which is not a degraded cap but a discontinuity. So the
+            # fallback follows the section, and the line says which cap was used. A cap is only right if it gets BOTH numbers.
+            cap_limit = 1
+            print('sweep_field: cap ROUND -> SECTION-FOLLOWING (the cap built as the sweep\'s own limit). ' + _msg +
+                  ' The object builds with a cap that follows the section\'s outline; this line says which cap it got.')
     T, B, N = _frames(P, up)
     if roll is not None:     # twist the section about the path: roll(u) in radians (array or scalar), same sense as B -> N
         rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))
@@ -744,7 +752,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     # times the section it caps, and the box below then cut it in half: the mesh did not close. Symmetric with the bbox rule:
     # size every derived thing from what the outline actually is. For a superellipse outline this is min(w, h) exactly, so
     # nothing that already worked moves.
-    if SHT is not None and SWEEP_CAP_LIMIT:
+    if SHT is not None and cap_limit:
         _OLX = np.abs(SHT[..., 0]).max(1); _OLY = np.abs(SHT[..., 1]).max(1)
         RR = np.minimum(_OLX * w, _OLY * h)
     else:
@@ -862,7 +870,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         if cap == 'round':
             rr = np.minimum(wi, hi) if RR is None else np.where(s_ <= 0.0, RR[0], RR[-1])
             ca = np.maximum(cap_depth * rr if cap_len is None else cap_len, 1e-6); ec = np.maximum(e, 0.0)
-            if SWEEP_CAP_LIMIT:
+            if cap_limit:
                 tt = np.clip(ec / ca, 0.0, 1.0)
                 sc = np.sqrt(np.maximum(1.0 - tt ** 2, 0.0))
                 G = _sec_at(np.maximum(sc, 1e-4))
@@ -948,7 +956,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         m = float(np.max(np.maximum(np.abs(SHT[..., 0]).max(1) * w + np.abs(dx), np.abs(SHT[..., 1]).max(1) * h + np.abs(dy))))
     else:
         m = float(np.max(np.maximum(w, h) + np.hypot(np.abs(dx), np.abs(dy))))
-    if cap == 'round' and SWEEP_CAP_LIMIT:      # the cap sticks out along the axis by its own depth, which nothing above accounted for
+    if cap == 'round' and cap_limit:      # the cap sticks out along the axis by its own depth, which nothing above accounted for
         _rr = RR if RR is not None else np.minimum(w, h)
         m = max(m, float(np.max(cap_depth * np.asarray(_rr))) if cap_len is None else float(cap_len))
     f.bmin = P.min(0) - m; f.bmax = P.max(0) + m

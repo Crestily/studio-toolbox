@@ -417,3 +417,16 @@ caught by the all-vertices-in-tol guard and by the SVD slab check, and the pin n
 formcheck1.self_intersections: the pin now asserts n_duplicate_faces == 0 on the 50400-triangle mixed mesh (a 200x100 sphere beside
 a 40 m box, a 100x edge-size range), where the hash nominates generously and every nomination must be rejected against the faces'
 own shortest edge. Deleting the confirmation survived the pin before this line existed.
+
+## 16:38 - the cap fallback is the SECTION-FOLLOWING cap, not flat (two numbers, not one)
+The surface kernel measured what the fallback actually does, and flat is the worst of the three on the judgement that matters:
+  cap            rim-corner error   tangent jump
+  flat           29.9 mm            85 degrees      <- the boundary is right, the surface is a discontinuity
+  the dome        2.2 mm            2.0 degrees     <- smooth, but its boundary is the ELLIPSE, not the outline
+  section-following  the outline's own boundary, and a real surface
+So a non-elliptical section with cap='round' now BUILDS THE SECTION-FOLLOWING CAP (what SWEEP_CAP=1 builds) and prints
+"cap ROUND -> SECTION-FOLLOWING", with the deviation and the measured 56 mm case. flat is used only when the caller asks for flat;
+the dome only where the section really is an ellipse. A cap is only right if it gets BOTH numbers, which is why flat and the dome
+each passed one and failed the other. Implemented as a per-call `cap_limit` so the RR sizing, the bbox margin and the cap branch
+all follow the same decision. Pinned: n=5 builds a real cap (field negative past the end) and says SECTION-FOLLOWING; an
+elliptical section and an elliptical outline build the dome and say nothing; cap='flat' stays flat; SWEEP_CAP=1 is the same cap.

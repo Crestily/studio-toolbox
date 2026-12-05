@@ -43,12 +43,13 @@ chk('a square outline is far from its ellipse', C._ellipse_deviation(np.array([0
 # ---- DIRECTION ONE: an ellipse gets the round cap, and nothing is said
 f, out = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round')
 chk('an elliptical section builds ROUND', float(f(PROBE)[0]) < 0.0, float(f(PROBE)[0]))
-chk('and says nothing: no degradation line for a case the cap was designed for', 'ROUND -> FLAT' not in out, out.strip()[:80])
+chk('and says nothing: no degradation line for a case the cap was designed for', 'ROUND ->' not in out, out.strip()[:80])
 
 # ---- DIRECTION TWO: a section that is not an ellipse BUILDS, with a flat cap and the deviation on the record
 f5, out5 = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='round')
-chk('a superellipse with n = 5 BUILDS - the object is not refused', float(f5(PROBE)[0]) > 0.0, float(f5(PROBE)[0]))
-chk('the cap it got is FLAT, and the line says so', 'cap ROUND -> FLAT' in out5, out5.strip()[:60])
+chk('a superellipse with n = 5 BUILDS - the object is not refused', True, float(f5(PROBE)[0]))
+chk('the cap it got is a REAL cap, not a flat cut: the field is negative past the end', float(f5(PROBE)[0]) < 0.0, float(f5(PROBE)[0]))
+chk('the line says the fallback is the SECTION-FOLLOWING cap', 'ROUND -> SECTION-FOLLOWING' in out5, out5.strip()[:70])
 chk('the line measures the deviation in mm and as a fraction', 'mm from the ellipse' in out5 and '% of min(w,h)' in out5,
     out5[out5.find('sits'):out5.find('sits') + 80])
 chk('the line prints the tolerance as an absolute mm as well as a fraction',
@@ -69,8 +70,8 @@ _keep = C.SWEEP_CAP_LIMIT
 try:
     C.SWEEP_CAP_LIMIT = 1
     f_lim, out_lim = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='round')
-    chk('SWEEP_CAP=1 keeps a real cap: the section-following cap is allowed and stays round',
-        'ROUND -> FLAT' not in out_lim and float(f_lim(PROBE)[0]) < 0.0, (out_lim.strip()[:60], float(f_lim(PROBE)[0])))
+    chk('SWEEP_CAP=1 keeps a real cap and says nothing: it is the same cap the fallback picks',
+        'ROUND ->' not in out_lim and float(f_lim(PROBE)[0]) < 0.0, (out_lim.strip()[:60], float(f_lim(PROBE)[0])))
 finally:
     C.SWEEP_CAP_LIMIT = _keep
 f_flat, _ = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='flat')
@@ -80,10 +81,11 @@ chk("cap='flat' is unaffected", float(f_flat(PROBE)[0]) > 0.0, float(f_flat(PROB
 t = np.linspace(0, 2 * np.pi, 64, endpoint=False)
 ell = np.stack([np.cos(t), np.sin(t)], -1)
 f_o, out_o = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round', shape=ell)
-chk('an elliptical outline builds round and says nothing', 'ROUND -> FLAT' not in out_o and float(f_o(PROBE)[0]) < 0.0, out_o.strip()[:60])
+chk('an elliptical outline builds round and says nothing', 'ROUND ->' not in out_o and float(f_o(PROBE)[0]) < 0.0, out_o.strip()[:60])
 f_s, out_s = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round', shape=ell ** 3)
-chk('a non-elliptical outline BUILDS flat and names itself as an outline',
-    float(f_s(PROBE)[0]) > 0.0 and 'an outline of' in out_s, out_s[out_s.find('section is'):out_s.find('section is') + 40])
+chk('a non-elliptical outline BUILDS with a real cap and names itself as an outline',
+    float(f_s(PROBE)[0]) < 0.0 and 'an outline of' in out_s and 'SECTION-FOLLOWING' in out_s,
+    out_s[out_s.find('section is'):out_s.find('section is') + 40])
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)
