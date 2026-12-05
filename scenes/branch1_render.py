@@ -242,9 +242,10 @@ def main():
                             for z in (_bb[4], _bb[5])])
             _sc, _ = project(_vf, _cc, 820, 1100)
             _rect = (_sc.min(0) / np.array([820.0, 1100.0])).tolist() + (_sc.max(0) / np.array([820.0, 1100.0])).tolist()
-            _json.dump(dict(px_per_m=round(ppm, 1), box=_bb, view=vn, locator_rect=_rect,
-                            w=W, h=H, points=int(len(V)), spacing_median_px=round(float(np.median(SP)) * ppm, 2)),
-                       open('/tmp/inset_ppm.json', 'w'))
+            _INS = dict(px_per_m=round(ppm, 1), box=_bb, view=vn, locator_rect=_rect, w=W, h=H,
+                        points=int(len(V)), spacing_median_px=round(float(np.median(SP)) * ppm, 2))
+            _json.dump(_INS, open('/tmp/inset_ppm.json', 'w'))
+            _merge_meta(outdir, pas, W, H, inset=_INS)
         if min(m) < 0.03:
             print('  WARNING: subject within 3%% of the frame edge; a base measurement would not be valid')
         kw = dict(mod.CLAY_KW)
@@ -260,6 +261,29 @@ def main():
             write(outdir, 'tree_b1', pas, vn, 'colour', img, W, H, lo, hi)
             print('  colour %.1f s' % (time.time() - t))
     _dump_ppm(PPMV)
+    _merge_meta(outdir, pas, W, H, PPMV=PPMV)
+
+
+def _merge_meta(outdir, pas, W, H, PPMV=None, inset=None):
+    """THE NUMBERS LIVE BESIDE THE PICTURE. Global /tmp sidecars are shared state: a throwaway render at another size
+    overwrote them and the plate then labelled pass 95 at 16.4 px/m. Pass metadata is written into the renders directory
+    next to the images, keyed by pass, and merged when the views run and the inset run are separate calls."""
+    import json as _json
+    path = os.path.join(outdir, 'tree_b1_p%02d_meta.json' % pas)
+    m = {}
+    if os.path.exists(path):
+        try:
+            m = _json.load(open(path))
+        except Exception:
+            m = {}
+    m.setdefault('views', {})
+    if PPMV:
+        m['views'].update(PPMV)
+        m['w'], m['h'] = W, H
+    if inset:
+        m['inset'] = inset
+    _json.dump(m, open(path, 'w'), indent=1)
+    return path
 
 
 def _dump_ppm(PPMV):

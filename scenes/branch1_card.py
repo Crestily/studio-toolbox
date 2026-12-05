@@ -61,6 +61,10 @@ def main():
     if '--json' in sys.argv:
         out = sys.argv[sys.argv.index('--json') + 1]
     json.dump(card, open(out, 'w'))
+    # beside the pictures, so a plate can never read a card from a different run
+    _rd = os.path.join(ROOT, 'renders', 'branch1')
+    if os.path.isdir(_rd):
+        json.dump(card, open(os.path.join(_rd, 'card.json'), 'w'), indent=1)
     print('      wrote %s' % out)
 
 

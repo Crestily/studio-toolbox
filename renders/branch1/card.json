@@ -1,0 +1,16 @@
+{
+ "height_m": 23.65,
+ "spread_m": 15.45,
+ "spread_over_height": 0.653,
+ "crown_base_m": 10.4,
+ "crown_base_over_height": 0.44,
+ "dbh_m": 0.801,
+ "dbh_over_height": 0.0339,
+ "branches": 1492,
+ "terminal": 1050,
+ "short_shoots": 944,
+ "nodes": 12294,
+ "spread_frac_rule": 0.2,
+ "slab_m": 0.1,
+ "dbh_z": 1.3
+}

@@ -983,6 +983,10 @@ def surfaces(net, verbose=True):
                   attach_branches=int(getattr(net, 'attach_n', 0)),
                   attach_worst_rel=round(float(getattr(net, 'attach_worst', 0.0)), 4)),
              open('/tmp/branch1_census.json', 'w'))
+    import shutil as _sh
+    _rd = os.path.join(ROOT, 'renders', 'branch1') if 'ROOT' in globals() else None
+    if _rd and os.path.isdir(_rd):
+        _sh.copy('/tmp/branch1_census.json', os.path.join(_rd, 'census.json'))
     print('  STAGE ASSERTION: radii at the mesh %s, last stage to write radii "%s" %s' % (
         _rfin, (_led[-1][0] if _led else 'none'), 'PASS' if _ok else 'FAIL - a stage wrote radii after the ledger'))
     return MESHES
