@@ -552,10 +552,16 @@ for _nm, _P in (('inner edge', _PIN), ('outer edge', _POUT)):
     _av = abs(np.arctan2(float(np.dot(_d, _UPV)), float(np.dot(_d, _BAX))))
     _ah = abs(np.arctan2(float(np.dot(_d, _SIDE)), float(np.dot(_d, _BAX))))
     if _av > _half_v or _ah > _half_h:
-        raise SystemExit('BAND FRAME REFUSED: %s leaves the frame by %.2f deg vertically, %.2f deg horizontally '
-                         '(frame half-angles %.2f / %.2f deg; band %.3f m wide, camera %.2f m above it, fov %.2f deg). '
-                         'Raise BFOV or BH, or widen the frame.' % (_nm, np.degrees(_av - _half_v), np.degrees(_ah - _half_h),
-                         np.degrees(_half_v), np.degrees(_half_h), _BW, _BH, _BFOV))
+        # NAME ONLY THE AXES THAT FAIL, WITH A POSITIVE OVERRUN: "leaves by -0.90 deg horizontally" reads as a bug in the
+        # check rather than a datum inside the frame on that axis.
+        _ov = []
+        if _av > _half_v:
+            _ov.append('%.2f deg beyond the vertical half-angle' % np.degrees(_av - _half_v))
+        if _ah > _half_h:
+            _ov.append('%.2f deg beyond the horizontal half-angle' % np.degrees(_ah - _half_h))
+        raise SystemExit('BAND FRAME REFUSED: %s leaves the frame: %s (frame half-angles %.2f / %.2f deg; band %.3f m '
+                         'wide, camera %.2f m above it, fov %.2f deg). Raise BFOV or BH, or widen the frame.'
+                         % (_nm, ' and '.join(_ov), np.degrees(_half_v), np.degrees(_half_h), _BW, _BH, _BFOV))
 print('[band] terrace z %.2f  inner %.3f m  outer %.3f m  band %.3f m wide  camera %.2f m above  fov %.2f deg  '
       'both datums inside the frame' % (_BZ, _BIN, _BOUT, _BW, _BH, _BFOV), flush=True)
 VIEWS['band'] = dict(pos=tuple(_BC), target=tuple(_BT), fov=_BFOV)
