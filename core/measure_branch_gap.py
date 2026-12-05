@@ -23,14 +23,20 @@ prov.assert_clean(None, 'core/measure_branch_gap.py')
 st = prov.stamp_fields()
 HH.COLLAR = 1.0; HH.JOINT_K['head'] = float(os.environ.get('HJ_K', '0.090'))
 print('collar depth %.3f width %.3f  joint_k head %.3f' % (HH.COLLAR_D, HH.COLLAR_W, HH.JOINT_K['head']), flush=True)
-net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap='round', joint_k=HH.JOINT_K)
+net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K, cap_follow=True)
 pose, _ = HH.plant(net); net.pose(pose)
 F = net.field
 
-xs = np.linspace(0.88, 1.02, 8); zs = np.linspace(1.50, 1.66, 9)
+REGION = (sys.argv[1] if len(sys.argv) > 1 else 'narrow')
+if REGION == 'narrow':      # the jaw-to-head slot: comparable with every reading before this tool was widened
+    xs = np.linspace(0.92, 0.98, 13); zs = np.linspace(1.55, 1.61, 13); ymid = 0.079
+    ts = np.linspace(-0.0005, 0.0005, 501)
+else:                       # the whole junction, for claims that a slab is absent
+    xs = np.linspace(0.88, 1.02, 8); zs = np.linspace(1.50, 1.66, 9); ymid = 0.070
+    ts = np.linspace(-0.012, 0.012, 601)
 ts = np.linspace(-0.012, 0.012, 601)   # 2 micrometre steps: the slab came out at 37 micrometres, so 0.02 mm could not resolve it
 X, Z = np.meshgrid(xs, zs, indexing='ij')
-base = np.stack([X.ravel(), np.full(X.size, 0.070), Z.ravel()], 1)
+base = np.stack([X.ravel(), np.full(X.size, ymid), Z.ravel()], 1)
 P = base[:, None, :] + ts[None, :, None] * np.array([0.0, 1.0, 0.0])
 V = np.asarray(F(P.reshape(-1, 3)), float).reshape(len(base), len(ts))
 
@@ -90,6 +96,6 @@ if best[1] is not None:
         print('along the gradient normal the field is not positive anywhere: the branches have no outside slab '
               'between them in that direction, which means they touch', flush=True)
 
-print('grid: %d lines x %d samples, y half-width 12 mm at 0.04 mm over x 0.88-1.02, z 1.50-1.66; %d lines had a positive slab'
-      % (len(base), len(ts), int(pos.any(1).sum())), flush=True)
+print('grid %s: %d lines x %d samples, y %.4f +/- %.4f m; %d lines had a positive slab'
+      % (REGION, len(base), len(ts), ymid, ts[-1], int(pos.any(1).sum())), flush=True)
 sys.stdout.flush(); os._exit(0)

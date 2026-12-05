@@ -30,7 +30,7 @@ def build(name, box, h, collar):
     prov.assert_clean(None, 'handover/build_junction_cases.py', ignore=own)
     # collar is the MULTIPLIER on the head-root collar: 1.0 = the shipped 0.040 collar, 0.0 = collar off.
     HH.COLLAR = collar
-    net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K)
+    net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K, cap_follow=True)
     pose, soles = HH.plant(net)
     net.pose(pose)
     lo, hi = BOX[box]

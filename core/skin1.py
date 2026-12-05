@@ -109,7 +109,7 @@ def _tangent(ctrl, u, ds=0.004):
 # ------------------------------------------------------------------ the skeleton
 class Bone:
     """A path with a per-u section, hung off a parent bone at its own first control point."""
-    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None, shape=None, cap_depth=None, roll=None, cap_len=None):
+    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None, shape=None, cap_depth=None, roll=None, cap_len=None, cap_follow=None):
         self.name = name
         self.ctrl = np.asarray(ctrl, float)
         self.section = section
@@ -127,6 +127,11 @@ class Bone:
         self.cap_depth = cap_depth
         self.roll = roll
         self.cap_len = cap_len           # round-cap depth in metres (additive to cap_depth)
+        # cap_follow: the cap's SHAPE, per bone - True builds it as the sweep's own section shrinking to the limit,
+        # False the bounding ellipsoid dome, None the network's. core41 made this the authoritative per-call switch and
+        # demoted SWEEP_CAP_LIMIT to a seed, so a scene that only assigned the global was asking for a cap that no
+        # longer decided anything (measured: the horse's jaw-to-head slab went 21 -> 75 micrometres at that commit).
+        self.cap_follow = cap_follow
 
     def _sweep_kw(self):
         kw = {}
@@ -134,6 +139,7 @@ class Bone:
         if getattr(self, 'cap_depth', None) is not None: kw['cap_depth'] = self.cap_depth
         if getattr(self, 'roll', None) is not None: kw['roll'] = self.roll
         if getattr(self, 'cap_len', None) is not None: kw['cap_len'] = self.cap_len
+        if getattr(self, 'cap_follow', None) is not None: kw['cap_follow'] = self.cap_follow
         return kw
 
     def moved(self, M):
@@ -145,7 +151,7 @@ class Bone:
         b.k = self.k
         b.cap = self.cap
         b.ds = self.ds
-        b.shape = getattr(self, 'shape', None); b.cap_depth = getattr(self, 'cap_depth', None); b.roll = getattr(self, 'roll', None); b.cap_len = getattr(self, 'cap_len', None)
+        b.shape = getattr(self, 'shape', None); b.cap_depth = getattr(self, 'cap_depth', None); b.roll = getattr(self, 'roll', None); b.cap_len = getattr(self, 'cap_len', None); b.cap_follow = getattr(self, 'cap_follow', None)
         if isinstance(self.up, str):
             b.up = self.up
         else:
@@ -163,7 +169,7 @@ class Network:
     groove   bend-driven fold line at the crook: 0 = off, 1 = a groove one half joint radius wide at 90 degrees
     """
     def __init__(self, bones, h=0.006, fillet=0.75, reach=4.0, muscle=0.0, groove=0.0, cap='round', pose=None,
-                 blend='fillet', joint_k=None):
+                 blend='fillet', joint_k=None, cap_follow=None):
         self.bones0 = list(bones)
         self.h = float(h)
         self.fillet = float(fillet)
@@ -177,6 +183,7 @@ class Network:
         # The default comes from the section radius at the joint and cannot know what the junction needs, so
         # anything that is not a plain limb-to-trunk joint should set this.
         self.joint_k = joint_k
+        self.cap_follow = cap_follow    # the cap's shape for the whole network; a Bone's own value wins
         self.pose(pose or {})
 
     # -- forward kinematics -------------------------------------------------
@@ -212,7 +219,9 @@ class Network:
         M = self.transforms()
         self.bones = [b.moved(M[b.name]) for b in self.bones0]
         self.index = {b.name: i for i, b in enumerate(self.bones)}
-        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap, **b._sweep_kw()) for b in self.bones]
+        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap,
+                                     cap_follow=(b.cap_follow if getattr(b, 'cap_follow', None) is not None else self.cap_follow),
+                                     **b._sweep_kw()) for b in self.bones]
         self.paths = [C.spline(b.ctrl, b.ds) if len(b.ctrl) > 2 else C._resample(b.ctrl, b.ds)[0] for b in self.bones]
         self.joints = []      # (i, j, rho, centre, reach)
         self.masses = []      # (centre, radii(3), dir, k)

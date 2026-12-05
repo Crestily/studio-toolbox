@@ -25,7 +25,7 @@ import core41 as C, skin1 as S
 # section (this head: superellipse n = 2.15, 6.21 mm = 3.5% off its bounding ellipse against 1%) and otherwise silently
 # degrades ROUND -> FLAT. Measured on this scene at h 0.010, rho 0.090: FLAT gives 194 of 5,529 edges >25 (3.51%) with
 # 8 fold-backs; the limit cap gives 18 of 4,388 (0.41%) with 0. The dome is the geometry every number here was measured on.
-C.SWEEP_CAP_LIMIT = 1
+# cap_follow=True on the Network (below) is the authoritative switch; SWEEP_CAP_LIMIT is only a deprecated seed.
 
 H = float(os.environ.get('HH', '0.008'))
 FILLET = float(os.environ.get('HFILLET', '0.75'))
@@ -230,7 +230,7 @@ COLLAR_W = float(os.environ.get('HCOLLAR_W', '0.034'))
 
 def build(h=None, fillet=None):
     net = S.Network(bones(), h=h or H, fillet=FILLET if fillet is None else fillet,
-                    muscle=MUSCLE, cap=HORSE_CAP, joint_k=JOINT_K)
+                    muscle=MUSCLE, cap=HORSE_CAP, joint_k=JOINT_K, cap_follow=True)
     pose, soles = plant(net)
     net.pose(pose)
     V, F = net.mesh()
