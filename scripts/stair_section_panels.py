@@ -247,9 +247,12 @@ def main():
         s, x0 = render([(rail[0], rail[1][sel_r], own_r), (post[0], post[1][sel_p], own_p)],
                        ct, 0.26, a.cell, png,
                        'stair_rail   pass 01   SECTION   post %d into the rail' % a.post,
-                       ['SECTION: each part cut and capped separately; a cut face is filled dark = cut material.',
-                        'post top 13.07 mm above the rail underside and 8.08 mm inside the rail surface '
-                        '(10.00 mm above the tangency level).',
+                       ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
+                        'union could not show this - the post is embedded in solid rail.',
+                        'post top 13.07 mm above the rail underside, 36.93 mm below its top, 8.08 mm inside the rail '
+                        'surface (10.00 mm above the tangency level).',
+                        'post cut plane 0.2 mm (0.6 px) nearer the viewer than the rail face it reads over: sub-pixel, '
+                        'cannot bias a reading.',
                         'rail top 0.8996 m above the nosing line (0.4 mm under the 0.900 datum) - out of frame here.'],
                        az_deg=az)
         print('section_top   scale %.0f px/m   post %.0f px wide' % (s, 0.024 * s))
@@ -257,7 +260,18 @@ def main():
               rail[3]['n_loop_edges'], rail[3]['section_area']))
         print('   post cut: %d loops, edges %s, area %.6f m2' % (len(post[3]['loops']),
               post[3]['n_loop_edges'], post[3]['section_area']))
-        measure_step(png, s, 'top', 13.07, cx_px=a.cell // 2)
+        # What the pixels show is not the vertical distance to the rail's UNDERSIDE. The cut plane is 12 mm inside
+        # the rail's axis, so its lower edge is the plane's intersection with the rail's surface, half-width
+        # sqrt(R^2 - d^2) perpendicular to the axis; and the camera's 16 deg elevation foreshortens image-vertical
+        # distances by cos(16 deg). Both projections named, or the read-back cannot close.
+        incl = np.arctan2(float(info['dz_dth']), float(sp['r']))
+        exp_mm = ((np.sqrt(R.RAIL_R ** 2 - R.POST_R ** 2) / np.cos(incl) - (rc - sp['z1']))
+                  * np.cos(np.radians(16.0)) * 1000)
+        print('  cut-plane lower edge: half-width %.3f mm perpendicular, %.3f mm vertical; camera foreshortening '
+              'cos(16 deg) = %.4f -> %.2f mm expected in the image'
+              % (1000 * np.sqrt(R.RAIL_R ** 2 - R.POST_R ** 2),
+                 1000 * np.sqrt(R.RAIL_R ** 2 - R.POST_R ** 2) / np.cos(incl), np.cos(np.radians(16.0)), exp_mm))
+        measure_step(png, s, 'top', exp_mm, cx_px=a.cell // 2)
 
     if a.panel in ('both', 'foot'):
         cb = np.array([cx, cy, sp['z0'] + 0.02])
@@ -271,8 +285,10 @@ def main():
         s, x0 = render([(tread[0], tread[1][sel_t], own_t), (post[0], post[1][sel_p], own_p)],
                        cb, 0.26, a.cell, png,
                        'stair_rail   pass 01   SECTION   post %d into tread %d' % (a.post, a.post),
-                       ['SECTION: each part cut and capped separately; a cut face is filled dark = cut material.',
-                        'post base 20.00 mm below the tread top, inside the 40 mm plate.'],
+                       ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
+                        'union could not show this - the post base is embedded in solid tread.',
+                        'post base 20.00 mm below the tread top, inside the 40 mm plate.',
+                        'post cut plane 0.2 mm (0.6 px) nearer the viewer than the tread face it reads over: sub-pixel.'],
                        az_deg=az)
         print('section_foot  scale %.0f px/m   post %.0f px wide' % (s, 0.024 * s))
         print('   tread cut: %d loops, edges %s, area %.6f m2' % (len(tread[3]['loops']),

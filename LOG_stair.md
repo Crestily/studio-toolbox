@@ -208,3 +208,35 @@ rail axis; the post's axis is 12 mm inside it). The design margin is 10.00 mm ab
 CORRECTION: the cutaway sheet's note said "post top 10 mm above the rail underside, 20 mm below its top". The 10 mm is
 the design margin above the tangency level, not a distance to the rail's underside (which is 13.07 mm), and the post's
 top is 36.93 mm below the rail's top, not 20 mm. The section sheets carry the re-measured numbers.
+
+### Three laws from the clipper, and one counting rule
+
+LAW 1 - A SEAM'S DIRECTION COMES FROM THE CLIPPED POLYGON, NOT FROM THE ORDER THE CROSSING POINTS WERE CREATED.
+With one vertex outside and two inside, the two crossing points end up adjacent through the polygon's CLOSING edge, so
+their creation order is the reverse of their order along the boundary. Taking the creation order gives a seam graph
+that leaves a corner nothing arrives at: loops that never close, and a failure that looks like a topology bug rather
+than a winding bug. A winding rule hiding in a data structure.
+
+LAW 2 - A CAP MUST TRAVERSE THE REVERSED SEAM. The wall and the cap see the same loop from opposite sides; the kept
+surface traverses a->b, so the cap must traverse b->a. Building the cap in the seam's own direction leaves every seam
+edge unmatched and the whole cut face reads as a boundary.
+
+LAW 3 - A MERGE TABLE MUST BE SEEDED WITH THE INPUT VERTICES. A clipped polygon keeps the original inside vertices, so
+without seeding, every one of them is re-created as a duplicate index. The fault then appears on the side OPPOSITE the
+cut - the far wall comes back with a boundary, nowhere near the plane - which is why it costs an hour of looking in the
+wrong place. (Box: 20 boundary edges with the plane untouched at x = -0.15.)
+
+COUNTING RULE - the raw seam is TWICE the true edge count, because a faceted wall crossed by a plane gives two collinear
+segments per facet (48 for a 24-gon). The reported count drops collinear points; the cap keeps every seam vertex.
+Two numbers, two rules: "raw seam" and "true edges" are never the same number and both are named on the print.
+
+### Projection law for a read-back that will not close
+
+A distance measured off a section face is not the vertical distance to the same surface. Two projections, both named:
+the cut plane sits d = 12 mm inside the rail's axis, so its lower edge is the plane's intersection with the rail's
+surface, half-width sqrt(R^2 - d^2) = 21.932 mm perpendicular to the axis = 22.251 mm vertical; and the camera's 16 deg
+elevation foreshortens image-vertical distances by cos(16 deg) = 0.9613. Expected in the image: 9.92 mm.
+Measured off the sheet: 9.63 mm (30.0 px against 30.9 px). The 30 px against 40.7 px refusal was this projection, unnamed.
+Foot panel: 19.32 mm measured against 20.00 mm from the mesh - confirmed to within 0.7 mm, about 1.1 px per edge, and it
+cannot confirm better. Its fit's sign convention is still wrong (it reports the magnitude with the wrong sign when the
+caption grows to three lines); the number is quotable, the sign handling is not yet right.
