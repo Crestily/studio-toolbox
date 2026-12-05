@@ -14,7 +14,11 @@ import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 doc = json.load(open(os.path.join(ROOT, 'ungated_commits.json')))
 last = doc['last_gated_commit']
-out = subprocess.run(['git', '-C', ROOT, 'rev-list', '--reverse', '%s..HEAD' % last],
+# Commits whose changes are confined to the register itself are the instrument's bookkeeping, not body changes - the same
+# exclusion commit.sh makes for scripts/pin_costs.json and scripts/pin_state.json. Without it the register could never
+# report an empty set: its own update would always be the one commit it flags.
+out = subprocess.run(['git', '-C', ROOT, 'rev-list', '--reverse', '%s..HEAD' % last, '--', '.',
+                      ':(exclude)ungated_commits.json'],
                      capture_output=True, text=True).stdout.split()
 print('last gated commit: %s (%s)' % (doc['last_gated_short'], last))
 print('ungated commits after it: %d' % len(out))
