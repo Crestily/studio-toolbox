@@ -2527,3 +2527,120 @@ and not gated until it has been calibrated.
 
 So for the fan change the side view is the honest instrument and the other three are the check that the outline did not
 break.
+
+## The topology stated as two numbers, the stub's station table, and the first of the nine (Saturday 5 December, 02:15)
+
+TOPOLOGY at HEAD c95b1ca, EH 0.013 STAGE 5, all 47 parts, 17,570 V and 34,964 F: boundary edges 0, non-manifold
+edges 0, degenerate faces 0, no component with a negative signed volume, total 8.3411e-03 m3. The SAME body is 48
+shells, chi +88, genus 4.0. Both are true and a reader needs both: the genus is 2 on the body's main shell (chi -2)
+plus 1 on each of the two orbit rims (part3 and part7, 768 V 1,536 F, chi 0, one per side); 2 + 1 + 1 = 4 and
+2 x 48 - 88 = 8 = 2 x 4, so the arithmetic closes on the body that audits clean.
+
+THE STRAY ISLAND STILL EXISTS. The body is TWO shells: the main shell and a 12-face, 8-vertex closed shell at
+(-0.047, 0.395, 0.371), signed volume +4.96e-11 m3 = 0.05 mm3, a cell-sized fragment and the smallest component in the
+build by a factor of forty. It is what the engine's own thin-feature guard predicts: at h 13.00 mm it names browL at
+3.60 mm = 0.3 cells as the thinnest declared feature and says 8 of 20 bones are thinner than one cell - browL, browR
+3.60, beakLower 7.00, handL, handR 7.20, ringL, ringR 9.60 and two past the truncation - EXPECT FRAGMENTS. No radius
+was bent to remove it.
+
+## The stub re-measured: four views, and the station table that shows the diagnosis fixed (Saturday 5 December, 02:15)
+
+Fixed 0.4 mm per pixel, plate pixels and the fan's own pixels in the same frame:
+
+  side            2,721 px =   435.4 mm2   fan  17,723 px
+  top            22,076 px = 3,532.2 mm2   fan 233,520 px
+  front          12,197 px = 1,951.5 mm2   fan 154,142 px
+  three-quarter  14,306 px = 2,289.0 mm2   fan 186,074 px
+
+  station table - plate mid-surface against the rectrices' z envelope at the same x, mm:
+
+  x -0.147   plate mid 213.2 +- 8.7   fan 201.3..227.4   INSIDE
+  x -0.138   plate mid 219.2 +- 8.6   fan 207.3..235.4   INSIDE
+  x -0.128   plate mid 225.1 +- 8.6   fan 213.4..241.0   INSIDE
+  x -0.118   plate mid 230.9 +- 7.8   fan 219.4..246.6   INSIDE
+  x -0.108   plate mid 235.5 +- 6.4   fan 225.1..246.6   INSIDE
+  x -0.099   plate mid 238.7 +- 1.4   fan 230.7..246.6   INSIDE
+  x -0.089   no samples - the plate ends at x -0.077
+
+Six of six INSIDE against five of six OUTSIDE by 3-73 mm when the plate followed the bone's centreline. Plate 226 V 448 F,
+chi +2, volume +3.6258e-05 m3, x -0.159..-0.077, half-thickness tapering 8.7 -> 1.4 mm as the envelope closes.
+
+## The first of the nine joints: the six skull joints are kept, and the cell barely sees them (Saturday 5 December, 02:15)
+
+Question: does the shape need this feature, or is it below what the cell can see. A/B at 0.4 mm/px over the head only,
+browR/L, cere and ringR/L in the field against removed: top 1,613 px = 258 mm2, front 1,211 px = 194 mm2, side 104,
+three-quarter 41 - about 3 per cent of the head's visible area in the two views that see them, and 2 vertices and 4
+faces of mesh for four bones. VERDICT: keep all four; the creases at those four joints are the price of keeping them,
+and this is the number behind the sheet's accepted-crease line.
+
+## The fan is already overlapped in-plane; the air is the Z PITCH, and the gate measures it (Saturday 5 December, 02:16)
+
+BEFORE touching a rectrix, two measurements, because the assumption behind the fan change was that the bases do not
+overlap. They do. Adjacent-band gap in mm of fan width at a given t, negative meaning overlap (fan 284 mm, one rectrix
+58 mm, band half-width 0.2044 of the fan):
+
+  t        gap 0-1   gap 3-4   gap 4-5   gap 7-8
+  0.00       -58.0     -58.0     -58.0     -58.0
+  0.25       -51.1     -50.8     -50.8     -51.1
+  0.60       -41.5     -40.7     -40.7     -41.5
+  0.90       -30.0     -28.8     -28.8     -30.0
+  1.00       +18.8     +20.1     +20.1     +18.8
+
+So the fan overlaps in-plane by 58 mm at the root and 29 mm at t 0.9, and separates only in the last 5 per cent where
+the tip ellipse narrows. WIDENING THE BANDS WOULD FIX NOTHING.
+
+The air is in Z. Each rectrix's mid-surface, station by station, sits 0.0-5.2 mm from its neighbour (median 1.5 mm) on
+1.2 mm plates, over a stack ~15 mm deep - nine plates seen edge-on, which is the 1,470 enclosed slivers.
+
+THE GATE AS A FUNCTION OF Z PITCH (same instrument, side view, only the pitch varied):
+
+  gap mm   pitch mm   side holes px   mm2   n holes
+   +0.20       1.40            2,619   419.0     1,470     <- as built
+    0.00       1.20            1,164   186.2       893
+   -0.40       0.80              189    30.2       139
+   -0.80       0.40                0     0.0         0
+   -1.10       0.10                0     0.0         0
+
+ZERO ENCLOSED HOLES IS REACHABLE AT A 0.4 mm PITCH - and at that pitch the solids INTERPENETRATE by 0.8 mm, because they
+already overlap in-plane by 58 mm. The gate closes by passing plates through each other, which is not what a feather
+does. A real shingled tail needs each rectrix THIN WHERE IT TUCKS UNDER THE NEXT, with the z offset driven by the
+overlap: zero separation where the bands overlap, opening only where they have separated, and an alternating order so
+the stack is a shingle and not a deck of cards. That is a modelling decision for the parent (interpenetration as a
+shortcut against a thickness that falls away in the overlap), not a rebuild taken here.
+
+## Decisions taken on the fan, and the first see-through metric failing its own test (Saturday 5 December, 02:17)
+
+The parent ruled: NO INTERPENETRATION. Adjacent feather solids may not pass through each other as a modelling shortcut;
+the thickness falls away in the overlap and the shingle is geometrically clean. The reason is a fault class no gate can
+see - two interpenetrating solids are closed, manifold, zero boundary and zero degenerate, so every check passes, and it
+would sit in the library as the accepted answer to a seam. Also ruled: the enclosed-hole gate is REPLACED by depth of
+see-through (option a) rather than dropped, because dropping the side view removes the only witness to the fault class,
+and a gate that stops looking is indistinguishable from a body that stopped failing. Three conditions on the change of
+metric: the old gate is DEPRECATED WITH ITS PITCH TABLE BESIDE IT, never deleted; the new threshold is derived from what
+a real shingled tail does, independently of this body, and fixed before the after number; and the new metric's before
+number is taken on the fan as it stands and recorded beside the old one.
+
+## The new metric, first attempt, and why it is not a gate (Saturday 5 December, 02:17)
+
+Implemented the cheap way: at each enclosed background pixel, twice the distance to the nearest surface in the same
+view, at 0.4 mm/px. On the fan as it stands:
+
+  side   enclosed 2,619 px = 419.0 mm2   air width 0-1 mm: 2,619; 1-2: 0; 2-3: 0; 3-5: 0; >5: 0
+         median 0.80 mm, p90 0.80, max 0.80   |  over a 3 mm threshold: 0 px
+  top, front, three-quarter: no enclosed background
+
+TODAY'S FAN PASSES IT. The measure saturates at 0.8 mm because the slivers are two pixels wide at 0.4 mm/px, so the
+distance transform can only return one pixel: it measures the projected WIDTH of the sliver in the image, not how far a
+ray travels through air. A metric that cannot exceed 0.8 mm cannot carry a 3 mm threshold, so it is not kept as a gate
+and the old gate is NOT retired onto it.
+
+What it does establish: the air gaps are THIN in projection (~0.8 mm, two pixels) and long along the ray. So this is not
+a few wide gaps, it is many narrow ones running the length of the fan, and those want different fixes.
+
+NEXT, contained: the free path along the ray - a second depth buffer looking the other way, chord = exit - entry for
+enclosed pixels; or a much finer raster (0.1 mm/px) so the sliver width is real. Threshold fixed from the real-tail
+statement BEFORE the after number. Then the taper (z offset driven by the overlap, alternating order) and the after.
+
+Also measured and NOT quoted as a result: a linear ramp across each rectrix's width (k 0 to 1.4 mm) took the side holes
+from 2,619 to about 1,030 px and the hole COUNT from 1,470 to 355, but my edge-gap measure there compared the wrong edges
+of adjacent plates, so the no-interpenetration claim in that probe is unverified and it is not evidence of anything yet.
