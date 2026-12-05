@@ -444,6 +444,56 @@ def _bound():
         return 100.0
 
 
+def _pin_spread(q):
+    """A PIN'S OWN OBSERVED SPREAD, or None when it has no range of its own. max/min over every measurement kept for it."""
+    e = _cost_entries().get(q)
+    if not isinstance(e, dict) or e.get('floor'):
+        return None
+    # A RANGE NEEDS MORE THAN ONE SAMPLE. max/min from a single measurement is 1.00x, which would read as a pin that never varies and
+    # admit it past the box swing on no evidence at all. Three recorded measurements is the threshold, and a pin below it falls back
+    # to the box swing until the gate has run it enough times to say something.
+    if int(e.get('n') or 0) < 3:
+        return None
+    try:
+        lo, hi = float(e.get('min')), float(e.get('max'))
+    except (TypeError, ValueError):
+        return None
+    if lo <= 0 or hi <= 0:
+        return None
+    return max(1.0, hi / lo)
+
+
+def _unit_worst(pins, est, sw):
+    """A UNIT'S OWN OBSERVED WORST CASE, from the spread of the pins inside it rather than the box's swing.
+
+    THE RULE (parent, 06:01). The bound exists to catch a single pin that has gone slow, not to force every pin under an arbitrary
+    number of seconds. A unit whose pins have each measured within a few per cent of themselves has an observed worst case, and
+    multiplying the box-wide swing on top of that punishes it for other people's variance. A pin that has gone slow still shows up,
+    because its own measurement is what moves. So each pin contributes its own max/min where it has one, and the box swing only
+    where it does not. THE HARD CAP IS UNCHANGED AND SITS ON TOP OF THIS: whatever the spread says, a unit whose estimate does not
+    fit the inner window is refused on that ground alone, with the window named as the reason. A unit with a suspiciously tight
+    history must not be admitted past the thing that actually enforces it.
+    """
+    worst = 0.0
+    tot = 0.0
+    own = box = 0
+    for q in pins:
+        c = _cost(q)
+        if c is None:
+            c = _measure_price()
+        tot += c
+        sp = _pin_spread(q)
+        if sp is None:
+            worst += c * sw
+            box += 1
+        else:
+            worst += c * sp
+            own += 1
+    if tot > 0 and est > 0:                  # keep the total the rest of the run talks about
+        worst *= est / tot
+    return worst, own, box
+
+
 def _measure_price():
     """WHAT AN UNMEASURED PIN IS PRICED AT FOR PLANNING: the measure bound, NOT the largest cost this clone has ever measured.
 
@@ -1014,11 +1064,23 @@ def main(argv):
                   % (_sw, ('from %d pin(s) measured more than once in this clone' % _sn) if _sn else
                      'is the DEFAULT - no pin in this clone has been measured twice, so nothing here derived it',
                      _load_avg(), _bd, _bd / _sw))
+            # THE PLAN MUST PRINT THE VERDICT --check WILL REACH. It used to print "only just inside" for a worst case that was
+            # OUTSIDE the bound, and --check then refused the same unit - a planner disagreeing with its own checker is the same
+            # fault as a refusal keyed to prose. Same arithmetic, same words, one place.
+            _cap = 0.8 * float(os.environ.get('STUDIO_WINDOW', '118'))
             for _k, _g in enumerate(groups):
-                _w = load[_k] * _sw
-                if _w > 0.9 * _bd:
-                    print('NEAR THE BOUND: unit %d worst case %.0f s (%.0f s x %.2f) against a %.0f s bound - only just inside, so a '
-                          'bad night kills it' % (_k + 1, _w, load[_k], _sw, _bd))
+                _w, _own, _boxn = _unit_worst(_g, load[_k], _sw)
+                if load[_k] > _cap:
+                    print('REFUSED BY THE WINDOW: unit %d is estimated at ~%.0f s against the %.0f s inner window - --check refuses it '
+                          'whatever its spread says' % (_k + 1, load[_k], _cap))
+                elif _w > _bd:
+                    print('OVER THE BOUND: unit %d worst case %.0f s (%.0f s, %d pin(s) at their own measured spread, %d at the box '
+                          'swing %.2fx) against a %.0f s bound - --check REFUSES this unit'
+                          % (_k + 1, _w, load[_k], _own, _boxn, _sw, _bd))
+                elif _w > 0.9 * _bd:
+                    print('NEAR THE BOUND: unit %d worst case %.0f s (%.0f s, %d pin(s) at their own measured spread, %d at the box '
+                          'swing %.2fx) against a %.0f s bound - inside it, so a bad night kills it'
+                          % (_k + 1, _w, load[_k], _own, _boxn, _sw, _bd))
             _rc = ceiling_check(pins)
             print_costs(pins)
             print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
@@ -1048,7 +1110,18 @@ def main(argv):
                 return 8
         _sw, _sn = _swing()
         _bd = _bound()
-        _worst = _guard * _sw
+        # THE HARD CAP IS THE WINDOW, NOT THE BOUND. Whatever a unit's own spread says, it must still report its verdict inside the
+        # inner window; a unit that does not is refused on that ground alone and the window is named as the reason.
+        _cap = 0.8 * _window
+        if _guard and _est > _cap:
+            print('REFUSED BY THE WINDOW: unit %d of %d is estimated at ~%.0f s against the %.0f s inner window (%.0f s outer, 20 per '
+                  'cent held back), so it cannot report its own verdict inside the window that runs it whatever its spread says. '
+                  'Split it.' % (grp, of, _est, _cap, _window), file=sys.stderr, flush=True)
+            return 8
+        _worst, _own, _boxn = _unit_worst(pins, _est, _sw)
+        if _guard and _own:
+            print('SPREAD: unit %d of %d worst case %.0f s - %d pin(s) at their OWN measured spread, %d at the box swing %.2fx'
+                  % (grp, of, _worst, _own, _boxn, _sw), file=sys.stderr, flush=True)
         # NEVER REFUSE ON A DEFAULTED QUANTITY. The swing is re-derived from this clone's own measurements, and when there are none it is
         # a DEFAULT (2.10x) - and a default is exactly the kind of number that refuses a run it would have replaced. Measured: a unit
         # estimated at ~70 s was refused at "worst case 147 s" where 147 = 70 x 2.10 and the 2.10 was a placeholder, so the refusal was
@@ -1063,10 +1136,12 @@ def main(argv):
         elif _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
-            print('REFUSED BY THE BOUND GUARD (STUDIO_PIN_BOUND=%.0f s): unit %d of %d is estimated at ~%.0f s and this box swings %.2fx (%s), so its worst case is %.0f s against a '
-                  '%.0f s bound - it cannot report its own verdict inside the window that runs it. Split it rather than raising the '
-                  'bound.%s' % (_bd, grp, of, _est, _sw, ('from %d pin(s) measured more than once' % _sn) if _sn else 'a default, no pin here '
-                  'has been measured twice', _worst, _bd, _solo), file=sys.stderr)
+            print('REFUSED BY THE BOUND GUARD (STUDIO_PIN_BOUND=%.0f s): unit %d of %d is estimated at ~%.0f s and its worst case is %.0f s '
+                  '(%d pin(s) at their own measured spread, %d at the box swing %.2fx, %s), against a %.0f s bound - it cannot report its own '
+                  'verdict inside the window that runs it. Split it rather than raising the bound.%s'
+                  % (_bd, grp, of, _est, _worst, _own, _boxn, _sw,
+                     ('from %d pin(s) measured more than once' % _sn) if _sn else 'a default, no pin here has been measured twice',
+                     _bd, _solo), file=sys.stderr)
             return 8
         if _guard and _worst > 0.9 * _bd:
             print('NEAR THE BOUND: unit %d of %d worst case %.0f s (%.0f s x %.2fx) against a %.0f s bound - only just inside, so a bad '
@@ -1192,7 +1267,8 @@ def main(argv):
                     _lo = min(_s, float(_p.get('min', _s))); _hi = max(_s, float(_p.get('max', _s)))
                 elif isinstance(_p, (int, float)):
                     _lo = min(_s, float(_p)); _hi = max(_s, float(_p))
-                _c[_k] = dict(seconds=_s, load=_load_avg(), min=_lo, max=_hi)
+                _n = int(_p.get('n') or 0) + 1 if isinstance(_p, dict) and not _p.get('floor') else 1
+                _c[_k] = dict(seconds=_s, load=_load_avg(), min=_lo, max=_hi, n=_n)
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
     except Exception:
         pass

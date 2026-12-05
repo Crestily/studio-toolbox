@@ -2352,3 +2352,25 @@ The bound exists to catch a single pin that has gone slow, not to force every pi
 ### Every pin now has a measured cost: 235 s of a 192 s admission limit, 0 placeholders
 test_declared_wall.py measured (unit 10 at `--of 12`, 9 files, 130 assertions, green). Plan at `--of 6`: 42 pins priced, 0 unmeasured, **235 s of a 240 s ceiling against a 192 s admission limit**; swing 2.20x from 33 pins measured more than once. Formcheck1 alone at 45 s x 2.20 = 99 s is now just inside the 100 s bound, which is luck rather than design - the margin is 1 s.
 One flag to chase: the same run printed "1 not counted (core/test_cellalign.py)". A pin whose checks the counter cannot account for is the family the gate exists to catch, so it needs a look rather than a note.
+
+## 2026-12-05 06:03 - PIN_BOUND rule (a) applied, with the window as a hard cap; the plan now agrees with the check
+
+RULE, stated before it was applied, as the parent required. What the bound is for: catching a single pin that has gone slow, not forcing every pin under an arbitrary number of seconds. So a unit's worst case is now built from each pin's OWN measured spread (max/min over its recorded measurements), and the box-wide swing is used only for a pin that has no spread of its own. A pin that goes slow still shows up, because its own measurement is what moves. Two conditions bound it:
+1. THE HARD CAP IS THE WINDOW, NOT THE BOUND. Whatever the spread says, a unit whose estimate exceeds the inner window (0.8 of STUDIO_WINDOW, 94 s of 118) is refused on that ground alone and the window is named as the reason. A suspiciously tight history cannot be admitted past the thing that actually enforces it.
+2. A RANGE NEEDS MORE THAN ONE SAMPLE. max/min from a single measurement is 1.00x and would read as a pin that never varies; three recorded measurements is the threshold, and below it the pin falls back to the box swing. The cost writer now stores that count (`n`).
+
+Verified in both directions, not just the happy one: a 4-sample pin with a 10.0-10.2 range contributes 1.02x (unit worst 10.2 s, not 22.0 s); a 1-sample pin contributes the box swing 2.20x (22.0 s); a 5-sample pin with an 8-13 range contributes 1.625x. The window cap falsified with STUDIO_WINDOW=40: "REFUSED BY THE WINDOW: unit 1 ... estimated at ~45 s against the 32 s inner window", which no spread can override.
+
+### The plan and the check now say the same thing
+The plan printed "NEAR THE BOUND ... only just inside" for worst cases that were outside the bound, and `--check` then refused the same unit. Both now run one function (`_unit_worst`) and print one vocabulary: REFUSED BY THE WINDOW, OVER THE BOUND ("--check REFUSES this unit"), NEAR THE BOUND ("inside it, so a bad night kills it"). Same fault as the ceiling prose match: a verdict that lived in a second place.
+
+### What the change admits tonight: nothing, and the reason is the measurement
+formcheck1 now has a MEASURED cost, 47.01 s (green, 32 assertions, load 0.74), against the 45 s annotation it had before. Unit 1 is 47 s x 2.20x = 103 s, which is OVER the 100 s bound, so `--check` refuses it - it read 99 s "just inside" while the estimate was an annotation. Its own spread would admit it (one pin, ~47 s), but it has one measurement and the rule needs three, so it still carries the box swing. That is the rule working as specified rather than a regression: the estimate moved from prose to a measurement and the verdict followed.
+Set now: **237 s of a 192 s admission limit** (240 s ceiling), 42 pins priced, 0 unmeasured. 45 s has to come out.
+
+### Tomorrow's optimisation plan, with measured weights (parent: cut real work, not the margin)
+1. `core/test_slab1_seam.py` - **78.7 s** across its three phases (b 37.6, a 24.9, c 16.3). The single biggest target and the one with the most room: b alone is the second heaviest pin in the set.
+2. `core/test_formcheck1.py` - **47.0 s**. Inside it: rasterise 18.9 s over 18 calls, sheet_separation 6.0 s, left_right_deviation 3.1 s, and 5.6 s the pin spends building its own meshes through iso1.isosurface. The nesting pass is already 0.55 s.
+3. The three pins that have GROWN well past their notes: `scripts/check_face_csr.py` 17.4 s against an 8.6 s note (2.0x), `core/test_scene_refs.py` 15.4 s against 7.0 s (2.2x), `core/test_env_audit.py` 12.6 s against 4.4 s (2.9x) - **45.4 s of measured cost against 20.0 s of notes**. This is the cheapest 25 s in the set and nobody has looked at it: three other agents' pins doubled and the only reason anyone can see it now is that the costs are real.
+Targets 1 and 3 together are ~104 s, against the 45 s needed.
+Correction to my 06:01 report: refine1 is NOT the second heaviest pin. It is not in the top eight; I said that from the size of the placeholder's jump, not from its measurement. The heaviest are formcheck1 47.0, slab1_seam::b 37.6, slab1_seam::a 24.9, check_face_csr 17.4.
