@@ -660,3 +660,40 @@ RESIDUE, stated: against an independent brute-force minimum over t (the cap as t
 reference) the fixed field is still up to ~26 mm out on points near the RIM of a strongly anisotropic section (r 35-38 mm of a 40 mm
 half-extent), where the field reads ~26 mm outside and the reference reads 0.4-5 mm. That is present BEFORE tonight's deletion too
 (pre-fix max 28 mm), it is a separate defect in the cap distance near the rim, and it is not the horse's 54 um. Not chased tonight.
+
+## 17:12 - ONE PATTERN, THREE INSTANCES IN ONE FILE: a quantity evaluated at the wrong height
+Read the 17:10 entry with this in front of it, because a reader who fixes one of the three and not the others will reintroduce it.
+All three defects in core41's cap are the same fault:
+  1. the discarded assignment - the search located the minimum at one height and the field reported the cheap form at another;
+  2. the apex sign - the sign was taken from gm, the section distance at the height where the minimum was FOUND, and reported at
+     the point where the field was ASKED, so a point 0.5 mm above the apex read 8.9 mm inside;
+  3. the cone gate - keyed on the point's own height, so it excludes points whose nearest surface is at another height, which is
+     where the 39 mm tail came from and what makes 'cone' 28.37 mm from 'full' now that the answer is applied.
+A MINIMUM OVER SITES LOCATES ITS VALUE AT THE HEIGHT WHERE IT WAS FOUND AND REPORTS IT AT THE POINT WHERE IT WAS ASKED. Every
+distance in a swept cap is a minimum over heights; every one of these three defects is that minimum's height being confused with
+the point's. The fix in each case is to evaluate at the point's own height and let the minimum supply only the magnitude.
+
+## 17:13 - three chords of one open slot, and why the pass/fail test is a cell ratio
+The jaw-to-head slot at (0.9400, 0.0790, 1.56) has three numbers in circulation and they are not three opinions:
+  0.000021 m along y, 0.000045 m along the gradient normal (this log, 17:10 - the same line, two directions),
+  0.000075 m across the slot (the skinning agent, measured across it).
+ALL THREE ARE CHORDS ACROSS ONE OPEN SLOT. The gradient normal at a pinch goes to zero, so a chord along any fixed direction is
+longer than the slot's width and none of them IS the width. At h = 10 mm, 21 um is 0.0021 of a cell and 75 um is 0.0075; the mesh
+can hold neither, so the two sheets collapse along a line and that is the crease. So the pass/fail test is the CELL RATIO, not a
+distance: the slot either closes completely or opens past the cell, and anything between is a seam. 1 of 169 lines in the narrow
+region is under 100 um, so this is ONE SITE.
+
+## 17:14 - the tip correction is live and the cap distance is still 12 mm from an independent reference
+Measured after 051e791, against the brute-force minimum over t (cap = union of the scaled outlines at their own heights, no kernel in
+the reference), 400 points inside the cap on the fat n=5 w/h 4 section, restricted to r <= 0.55*rmx:
+  with the correction    median 1.159 mm   max 12.476 mm
+  without it             median 2.757 mm   max 18.051 mm
+so the correction halves the median and removes the worst population, and a residual of 12.5 mm survives at mid-radius
+(r 21 mm of a 40 mm half-extent, tt 0.92: the field says 13.22 mm outside, the reference says 0.74 mm). Same family as the 26 mm rim
+residual in the 17:10 entry; both are points away from the axis, inside the cap's own footprint.
+CONSEQUENCE FOR THE PIN MAIN ASKED FOR, stated rather than fudged: a pin that asserts the field's value against the analytic minimum
+with a tolerance BETWEEN the corrected and the first-order errors cannot be honest yet, because those two errors are 13.2 mm and
+17.4 mm against a 0.74 mm truth - a tolerance there would certify that a line of code is present, not that the distance is right.
+What it needs first is this residual explained. The pins that do exist (test_cap_ellipse's "cap CLOSES" and "outline-metric depth")
+already fail with the correction absent and pass with it, so the property is pinned; the magnitude is not, and pretending otherwise
+would be the "number going the right way while the picture is wrong" failure this log keeps naming.
