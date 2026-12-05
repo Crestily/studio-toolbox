@@ -454,3 +454,23 @@ geometry work.
 
 LAW, added to the two instrument laws above: A CONTROL THAT READS FAR FROM ITS SUBJECT IS NOT A CONTROL. Both of tonight's
 wrong numbers announced themselves through a control, not through the subject.
+
+WHAT SETS THE SEAT RIPPLE'S 2-CELL PERIOD: THE FIELD, NOT THE EXTRACTOR. Three builds at h=2.5 mm, one instrument
+(reversals along a seat row, pitch in cells, mean grey step per pixel):
+
+  analytic sphere, R = 2.2603 m, same radius as the dish, extracted by the same surface nets: 14 reversals, pitch 1.34
+  cells, mean |step| 0.02 grey levels. SMOOTH. The extractor does not ripple on a clean smooth surface at this cell, so
+  the topology is innocent and the pan is not.
+  chair SOLID, REDIST=0, seat box only: 25 reversals, pitch 1.90 cells, mean |step| 0.29 levels. The period is there
+  already, at a seventh of the amplitude.
+  chair full build, REDIST=1 plus the 12 mm wall band: 83 reversals, pitch 1.91 cells, mean |step| 1.09 levels.
+
+So the period comes from the chair's own field and the amplitude from the band. The chair's seat top is the same sphere
+as the analytic control, so the difference is not the shape - it is that the chair's field is a COMPOSITION (max/min, a
+subtract, then a band), whose gradient magnitude varies across the pan, so the surface-nets vertex - the mean of the edge
+crossings, which is only unbiased where |grad| = 1 - lands unevenly cell to cell with the quad topology's 2-cell pattern.
+The wall band and the 2 mm-lattice redistance then amplify it 0.29 -> 1.09 levels without moving the period, which is
+what an amplifier does and not what a source does.
+
+That is the same finding as gap 3 in the report, seen at the pan instead of at the cove: a field offset is a distance only
+where |grad| = 1, and where it is not, the extracted surface is displaced by an amount that varies with the cell.
