@@ -2587,3 +2587,42 @@ banked tonight are a stale citation, a caption that outlives its number, an inst
 job, and a seed that carries a withdrawn value. This is the fifth, and it is the only one that can happen with
 nobody having said anything untrue: check every named constant in a prediction against what the function actually
 returns BEFORE writing it down.
+
+## 2026-12-04 20:46 - The prediction-constant sweep: 13 named constants checked, 1 wrong, and a MISSING JOINT
+
+Every constant named in a prediction written tonight, checked against what the function that owns it actually
+returns (`core/constcheck1.py` prints the code's own values; the comparison is below and is mine):
+
+| constant as a prediction named it | where it was named | what the code returns | verdict |
+|---|---|---|---|
+| jaw<-head rho 54.0 mm | rhopin1, gap1 | 54.0 mm | holds |
+| jaw<-head reach 301.8 mm | rhopin1 | 301.8 mm | holds |
+| reach = 4.0 x max(rp, rc, rho) | rhopin1 | skin1:308 with self.reach 4.0; 4.0 x 75.45 = 301.8 | holds |
+| rho = 0.75 x min(rp, rc) | rhopin1 | fillet 0.750; 0.75 x 72.0 = 54.0 | holds |
+| foreCannonR<-foreArmR rho 37.5 mm at z 0.855 | knob1, knee2 | 37.5 mm, centre z 855.0 mm | holds |
+| hindCannonR<-hindTibiaR rho 36.0 mm at z 0.700 | knob1, knee2 | 36.0 mm, centre z 700.0 mm | holds |
+| limb radii 84/50 and 50/37 mm | knob1 | limb(0.084, 0.050) and limb(0.050, 0.037) | holds |
+| **tail root radius 55.0 mm** | **tail1** | **tail_section(0.0) = 72.3 mm** | **WRONG** |
+| hoof 109.8 mm coronet to sole | tail1 | 109.8 mm | holds |
+| JOINT_K head 0.090, ears 0.030 | crease1, jawroot1 | 0.0900 / 0.0300 | holds |
+| FILLET 0.75 | most scripts | 0.750 | holds |
+| MUSCLE 0.0 | wt1 and others | 0.000 | holds |
+| HJAW_ROOTR default 1.0 | jawroot1, jawroot2 | skin_horse:83, os.environ.get('HJAW_ROOTR', '1.0') | holds |
+
+**13 checked, 1 wrong.** The wrong one is the fifth route and it is already logged: 55.0 mm is the base coefficient
+of tail_section, not the section, which is 72.3 mm because the swell term is non-zero at u = 0.
+
+**And the sweep found something the constants could not: A SET ERROR IN crease1.** crease1's TEST list holds 13
+pairs and prints "10 of 13 joint types unchanged". The scene has 24 joints in 14 distinct pair types (15 if the two
+ears are counted apart). **The pair that is missing is hindFemur<-trunk - the HIP - whose rho is 95.2 mm and whose
+reach is 795.0 mm, the largest of any joint in the body.** So "10 of 13" is ten of a set that omits the biggest
+joint in the model, and the question crease1 asked - what does reach 1.5 cost at the joints - has never been asked
+of the hip. This is Main's own law applied to my own file: audit a set by asking what SHOULD be in it and is not.
+The hip's reach sweep is now the next measurement on the list, ahead of the head, because it is one run and it may
+change a conclusion that is already in this log.
+
+The full joint table, from the code (rho / reach mm, centre): neck<-trunk 80.3 / 715.0 at (360, 0, 1312);
+head<-neck 90.0 / 410.2; jaw<-head 54.0 / 301.8; earR and earL<-head 30.0 / 279.3; tail<-trunk 54.2 / 755.7;
+foreArm<-trunk 67.2 / 700.5; foreCannon<-foreArm 37.5 / 216.0; forePastern<-foreCannon 30.5 / 178.1;
+foreHoof<-forePastern 33.8 / 191.4; **hindFemur<-trunk 95.2 / 795.0**; hindTibia<-hindFemur 57.0 / 404.2;
+hindCannon<-hindTibia 36.0 / 212.2; hindPastern<-hindCannon 29.6 / 178.1; hindHoof<-hindPastern 33.8 / 191.4.

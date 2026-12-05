@@ -1,6 +1,6 @@
 {
- "core/test_cap_ellipse.py": 1.11,
- "core/test_cellalign.py": 0.47,
+ "core/test_cap_ellipse.py": 1.12,
+ "core/test_cellalign.py": 0.48,
  "core/test_closure_rays.py": 0.88,
  "core/test_declared_wall.py": 0.3,
  "core/test_formcheck1.py": 69.1,
@@ -8,7 +8,7 @@
  "core/test_gate_staged.py": 0.31,
  "core/test_iso1.py": 2.76,
  "core/test_liveness1.py": 0.1,
- "core/test_meshcount_int32.py": 0.56,
+ "core/test_meshcount_int32.py": 0.57,
  "core/test_phasebias.py": 0.26,
  "core/test_precond1.py": 0.09,
  "core/test_prov1.py": 0.23,
@@ -16,10 +16,10 @@
  "core/test_ring_at.py": 0.08,
  "core/test_scenecache_key.py": 0.78,
  "core/test_sheet1.py": 17.16,
- "core/test_slab1_seam.py": 74.44,
+ "core/test_slab1_seam.py": 77.41,
  "core/test_terminal_radius.py": 0.09,
  "core/test_thresholds.py": 0.25,
  "core/test_wall_ray.py": 0.31,
  "core/test_window1.py": 0.09,
- "scripts/check_face_csr.py": 13.38
+ "scripts/check_face_csr.py": 12.66
 }
