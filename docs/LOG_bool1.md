@@ -6033,3 +6033,31 @@ still not validated and no trim number rests on it.
 
 NEXT: the endpoint-excluded branch test, then the patch at s* = 0.349095 with the three corner points at the trim-circle
 intersections, and main's three real predictions measured on it.
+## 9:33 AM - item 2: the simplest well-formed joint on the chair leaves 3 boundary edges, and the split output is open before weld
+
+Chair lane's repro, used as given (tests/data/repro_hub_arm.npz, from the lane's own file): hub revolve 242 verts / 480 faces,
+arm sweep 626 / 1248, BOTH closed 0 boundary / 0 non-manifold. bool1.union(hub, arm) at the NOMINAL position, 1.8 s:
+
+  OutputError: not a valid solid after retries: 0 non-manifold, 0 flipped, 3 BOUNDARY EDGES (holes).
+  First bad edge near (13.324947, 57.441727, 137.322298), edge length 0.00867 mm, 1 more at the same point.
+
+THE RESIDUE COUNT AT THE NOMINAL POSITION IS 3 BOUNDARY EDGES. That is the acceptance number, quoted raw, not "it eventually
+succeeded after a 0.21 mm move".
+
+WHICH STAGE LEAVES IT (STAGE_TRACE, last retry of six):
+  weld-out:              1781 faces, 251 boundary edges   <- ALREADY OPEN BY 251
+  degen-filter-out:      1768 faces (dropped 13), 270 boundary edges
+  _fix_tjunctions round: 292 open half-edges examined, 112 splits made, 7 REMAIN
+  _fix_tjunctions again:  17 examined, 1 split, 7 REMAIN
+  _fix_tjunctions again:  no-splits-found, 7 REMAIN (and the final mesh carries 3)
+The earlier retries read the same way: weld-out bnd 267-319 on 1787-1846 faces, degen-filter adds 5-10, and the t-junction pass
+takes the count down to 3-9 and stops. So no stage upstream of the t-junction pass is ever closed, weld's own face dropping
+ADDS boundary edges (a face whose vertices merge is dropped, and its neighbours' edges are left open), and closure is again
+manufactured inside the t-junction pass and never completed - the same conclusion the 8:37 bisection reached on the hole case,
+now on the smallest well-formed pair anyone has produced.
+
+THIS IS NOT AN OPERAND-POSITION PROBLEM. The operands are closed 0/0/0 and the failure is at the nominal position; the
+0.07-0.37 mm shifts move the pair away from the failure, which is a measurement of proximity, not a fix.
+
+For the record, the capability statement this supports: a coplanar union REFUSES (8baffb9) and a closed hub-to-arm union at the
+nominal position FAILS with 3 boundary edges. Neither is a working capability 3, and the guard does not close either item.
