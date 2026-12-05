@@ -35,7 +35,11 @@ VIEW = os.environ.get('HVIEW', 'side')
 # thin child on a thick parent at a near-straight angle, the ears because they leave the head at the corner where
 # the head-neck blend is also active. Caller-set radii, measured: head-region edges over 25 deg 90 -> 70 (ear roots
 # moved into the head) -> 65 (these radii) at h 0.012.
-JOINT_K = {'head': 0.090, 'earR': 0.030, 'earL': 0.030}
+# The jaw joint's fillet radius. Derived (0.75 x min radii) is 42.4 mm at HJAW_ROOTR 0.75, and it leaves the
+# jaw-to-cheek transition with 31 mesh edges over 25 deg and 3 over 40 deg, sharpest 52.0 (h=0.010). At 60 mm
+# that is 17 / 0 / 37.8 (h=0.010) and 19 / 0 / 34.4 (h=0.014): no hard corner at either cell size. 80 mm folds the
+# surface (a 176.9 deg edge), so 60 mm is the largest radius inside the operator's useful range at this shape.
+JOINT_K = {'head': 0.090, 'earR': 0.030, 'earL': 0.030, 'jaw': float(os.environ.get('HJAW_JK', '0.060'))}
 # HCOLLAR=0 switches the head-root collar off: the 64-edge, 1.31%, 5-fold-back baseline the junction-blend agent
 # is trying to reach with a general primitive. HCOLLAR=1 (default) is the hand-placed collar: 18 edges, 0.41%, 0.
 COLLAR = float(os.environ.get('HCOLLAR', '1.0'))

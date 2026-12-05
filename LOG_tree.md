@@ -2146,3 +2146,40 @@ fork budget or the attractor shell is. That has to be identified before any furt
 above it is measuring the same ceiling.
 KNOB MADE LOUD: fork_len now raises when set while the lateral-density law is active, and TIP_FORK is out of the working
 config. Verified: the normal build is byte-identical (983.0 m, 1,492 branches) and TIP_FORK=0.85 raises.
+
+## THE MINIMUM-STROKE RULE WAS SILENTLY DISABLED ON EVERY LEAFED PASS (p300 before, p302 after)
+scenes/branch1_leafy.py never exposed NET. The renderer reads each kind's graph radius from NET to apply the declared 1 px
+minimum stroke and, with NET missing, fell back to 2V/A of the merged mesh: 0.0294 m for twigs against their real 0.0021 m,
+15x too large, so the rule never fired. Same fault class as the fork knob - a control that silently does nothing.
+  before p300: twig spacing 0.73 px, fine 0.56 px, 433k points, stems read as dotted lines
+  after  p302: primary 0.45, secondary 0.41, twig 0.32, fine 0.30 px, 1.54M points, stems read as continuous strokes
+Cost of the fix: 1.54M points and 20 s per view against 433k and 4 s. The accepted leaf plate (p200/p202) ran with the
+floor disabled and must be re-rendered before it is treated as final.
+LEAF_DENS_SCALE (default 4.0) now controls points per leaf: at a 3 px leaf, 2.8 points leaves a shoot looking dotted;
+14 gives 8.7 points and a solid blade. Render control only; the leaf layer is unchanged.
+NOT ANSWERED: whether ~95 per cent of a real tree's branch length sits in wood under 3 mm. Needs a source, not an opinion.
+
+## TWO DEFECTS THE DENSITY WORK EXPOSED (rate 1.60, VMIN 0.0005, 48k)
+1. THE TRUNK SCALES WITH TIP COUNT. Same rules, 7,536 tips: built trunk radius 1.526 m at the base, dbh 3.05 m on a 20.6 m
+tree = 14.8 per cent of height. Baseline (1,492 tips): dbh 0.801 m = 3.4 per cent. A real 20 m tree is 3-4 per cent. The
+pipe model reads the tip count (pipe-implied r 0.742 m, profile ratio 2.06), so every tip added thickens the trunk. The
+trunk must come from height and slenderness, not from how many twigs the crown carries. This is why the dense candidates
+looked squat and lumpy at the base.
+2. THE 3 m CLOSE-UP OOMs. 129,045 points inside a 3 m box with 635,292 branch triangles and 97,289 leaves at 157.8 px/m,
+density capped at 60,000 per m2: exit 137 on the 2 GB box. The cap must bound TOTAL points, not points per square metre -
+total is the quantity that runs out - or the close-up needs a genuinely local face subset.
+Order for the next pass: re-render the accepted plate with the stroke fix (the delivered sheet carried a disabled rule),
+then the two-frame sheet with a point-bounded close-up, then the trunk-from-slenderness fix, then the citation on real twig
+diameters.
+
+## AREA CONSERVATION AT n = 2.0 DECOUPLES THE TRUNK FROM TIP COUNT (two-build test)
+PIPE_N was a constant in scenes/branch1_tree.py while the environment looked like it set it: PIPE_N=2.0 in the environment
+still built at n 1.60, so the first area test measured the wrong exponent and would have read as "conservation fails".
+Wired to the environment and printed as PIPE RESOLVED, and the TRUNK vs TIP COUNT line now prints the exponent it used.
+THE TEST, tip radius scaled as 1/sqrt(N) so total tip area is equal in both builds, exponent 2.0:
+  1,492 tips, r_tip 0.00698 -> pipe-implied trunk r 0.2696 m, built 0.5545 m
+  7,536 tips, r_tip 0.00311 -> pipe-implied trunk r 0.2700 m, built 0.5552 m
+0.15 per cent apart for 5.05x the tips. The trunk no longer depends on how finely the crown was sampled.
+WHY IT WORKS, in the arithmetic: r_base goes as N^(1/n - 1/2) when tip area is conserved, so only n = 2 cancels. At n = 1.60
+the residual is N^0.125, which predicted 1.23x for 5.05x tips and measured 1.23x. n = 2 is Leonardo's rule; 1.60 was a
+shape heuristic that carried a sampling dependence.
