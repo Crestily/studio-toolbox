@@ -133,7 +133,7 @@ def sweep(path, section, scale=1.0, twist=0.0, offset=None, stations=None, n=48,
     section: (m,2) loop, or list of (m_i,2) loops blended along the path (a loop per station position, evenly spaced).
     scale, twist(radians), offset((x,y) shift in the section plane): number or function of s in [0,1] along the path.
     """
-    stations = stations or max(len(path), 24)
+    stations = max(len(path), 24) if stations is None else stations
     P = curve_points(path, stations, closed) if len(path) != stations else np.asarray(path, float)
     T, N, B = frames(P, up)
     secs = [resample_loop(s, n) for s in (section if isinstance(section, (list, tuple)) else [section])]
@@ -423,7 +423,7 @@ def ring_at(M, centre, tol):
         return np.zeros(0, int), False, dict(d_ring=d0, d_next=None, tol=tol)
     # the shell can still hold two stations whose radii differ by less than tol (two rings 4 mm apart around a
     # 20 mm tube differ by 0.4 mm radially). A single station ring is PLANAR; a shell that spans a slab is two.
-    if len(sel) > 3:
+    if len(sel) >= 3:
         P = V[sel] - V[sel].mean(0)
         sv = np.linalg.svd(P, compute_uv=False)
         if sv[2] > 0.05 * max(sv[0], 1e-12):
@@ -431,6 +431,17 @@ def ring_at(M, centre, tol):
                   'axis (%.0f%% of the ring diameter): it holds vertices from more than one station. Two rings '
                   'closer than the tolerance cannot be separated by distance.' % (tol, d0, sv[2], 100 * sv[2] / max(sv[0], 1e-12)))
             return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol, thickness=float(sv[2]))
+    elif len(sel) < 3:
+        print('ring_at: REFUSED - only %d vertices within tol %.6g of distance %.6f: a ring needs at least three, so this '
+              'is a corner, a cap fan or a stray vertex, not a station.' % (len(sel), tol, d0))
+        return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol)
+    # a station ring is CENTRED on the query point; a stray corner or a cap fan is not. This is what refuses a query far
+    # from any station instead of returning whichever three vertices happened to be nearest.
+    cen_off = float(np.linalg.norm(V[sel].mean(0) - np.asarray(centre, float)))
+    if cen_off > 0.25 * max(d0, 1e-12):
+        print('ring_at: REFUSED - the shell within tol %.6g of distance %.6f is centred %.4g m from the query point '
+              '(%.0f%% of its radius), so it does not surround it: not a station ring.' % (tol, d0, cen_off, 100 * cen_off / max(d0, 1e-12)))
+        return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol, centre_offset=cen_off)
     d_next = float(ds[len(sel)])
     if d_next - d0 <= tol:
         print('ring_at: REFUSED - cannot separate two candidate rings: distances %.6f and %.6f m are within tol '
