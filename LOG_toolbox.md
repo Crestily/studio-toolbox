@@ -275,3 +275,25 @@ The two instruments together, on the three scenes that expose a module-level mes
 Pins: validated parameter -> untested; one build and one raise -> untested; two builds and one raise -> rejected with the
 comparison intact; static_check clears a read constant, names a never-read one, and respects the scene allowlist; a scene with
 no constants is NOT EXAMINED and not clean. ALL OK.
+
+## 16:17 - closure by ray parity (the urgent one), liveness1's 2x2, donkey_agent named
+The extractor agent found blend1.mesh_report and formcheck1.edge_table keying edges as a*len(V)+b in the FACE array's dtype
+(int32): above 46340 vertices the keys overflow and unrelated edges collide, and a collision between two boundary edges gives a
+key with two faces, which READS AS CLOSED. So any edge-count closure claim on a mesh over that size could be false.
+
+formcheck1.closure_rays(M, n=200, seed=0): n rays from outside the bbox aimed through the interior, crossings counted per ray,
+odd counts named individually. No edge keys at all. formcheck1.closure(M) returns BOTH measures and a verdict: CLOSED only when
+both agree, OPEN when both agree the other way, DISAGREE (naming each) when they do not. Measured: closed sphere of 68k faces
+CLOSED, 60 rays, 0 odd, 0.1 s; half the same mesh OPEN with 35 odd rays; and a doctored Mesh with n_boundary_edges forced to 0
+and all_closed True - the exact shape of a collision - returns "DISAGREE: closed by edge parity, open by ray parity - do not
+claim either". Pinned in core/test_closure_rays.py and added to the gate set.
+
+liveness1.taxonomy(): the 2x2 crossed with what the builder reads, all four cells pinned:
+  not read, output still -> DEAD BY PATHWAY | read, output still -> DEAD IN FACT
+  read, output moves -> LIVE | not read, output MOVES -> NON-DETERMINISTIC BUILD (a fault in the build, never a pass)
+  validated parameter the builder reads -> CONNECTED, UNPROVEN, never live.
+
+DONKEY_AGENT, named for the shared board, two faults separated:
+  EXPOSURE -> dead_by_pathway: static_check says nothing reads it, so no value can make it live.
+  H        -> dead_in_fact: it IS read and the output does not move, so the value is discarded downstream.
+chair_moulded: WALL and FADE -> connected_unproven. chair_timber: NOT EXAMINED, no module-level constants.

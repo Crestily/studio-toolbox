@@ -355,3 +355,18 @@ is testing the bug's best friend.
 A closed sphere came out with the right area to four digits (3.1403 against 3.1416) and a volume twenty times too small
 (0.0257 against 0.5236). The faces were all there; the winding was arbitrary. One number agreed and the other did not, and the
 disagreement was the finding: a single measure can be right by accident and you will never know which one you are looking at.
+
+## A closure claim needs an edge measure AND a ray measure
+
+They fail differently and either alone can be wrong. Edge parity is blind to a key collision - edges were keyed as
+a*len(V)+b in the face array's int32 dtype, so above 46340 vertices unrelated edges collide, and a collision between two
+boundary edges produces a key with two faces, which READS AS CLOSED. Ray parity is blind to bookkeeping entirely and asks the
+geometry, but it is noisy on degenerate faces. `formcheck1.closure(M)` returns both, and a DISAGREE verdict says so instead of
+picking one. Where only one measure exists, the claim is single-instrument and must say so.
+
+## Read is not the same as reaching the output
+
+liveness1's 2x2, a different verdict in every cell: not read and output still -> DEAD BY PATHWAY (nothing can make it live);
+read and output still -> DEAD IN FACT (read and discarded downstream - donkey_agent's H); read and output moves -> LIVE; not
+read and output MOVES -> NON-DETERMINISTIC BUILD, a fault in the build, not a pass. A validated parameter the builder reads is
+CONNECTED, UNPROVEN and must never drift into live.

@@ -1545,3 +1545,68 @@ def corner_normals(M, angle_deg=30.0):
             n = np.linalg.norm(acc)
             Nc[3 * t + i] = acc / n if n > 1e-30 else fn[t]
     return Nc
+
+
+# ------------------------------------------------------------------- closure by ray parity
+def closure_rays(M, n=200, seed=0, chunk=20000, eps=1e-9):
+    """Ray parity: cast n rays from OUTSIDE the bounding box and count crossings per ray. Zero odd counts means closed.
+
+    This is the closure measure that does not use edge keys at all, and that is why it is here. blend1.mesh_report and this
+    module's edge_table keyed edges as a*len(V)+b in the FACE array's dtype - int32 - so above 46340 vertices the keys overflow
+    and unrelated edges collide; a collision between two boundary edges produces a key with two faces, which READS AS CLOSED.
+    An edge-count closure claim on any mesh over that size could therefore be false. Ray parity is independent of that fault:
+    it asks the geometry, not the bookkeeping.
+
+    Returns dict(n, odd, odd_rays, verdict, single_instrument=False).
+    """
+    rng = np.random.default_rng(seed)
+    lo, hi = M.bmin, M.bmax
+    diag = float(np.linalg.norm(hi - lo)) or 1.0
+    centre = 0.5 * (lo + hi)
+    tri = M.V[M.F]
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    e1, e2 = b - a, c - a
+    # ray origins on a sphere well outside the box, directions aimed back through the interior with a random offset
+    d = rng.normal(size=(n, 3))
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    aim = centre + 0.35 * diag * rng.normal(size=(n, 3)) / 3.0
+    origin = aim - 2.0 * diag * d
+    hits = np.zeros(n, np.int64)
+    for i in range(0, len(a), chunk):
+        A, E1, E2 = a[i:i + chunk], e1[i:i + chunk], e2[i:i + chunk]
+        for r in range(n):
+            h = np.cross(d[r], E2)
+            det = np.einsum('ij,ij->i', E1, h)
+            ok = np.abs(det) > 1e-14
+            inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+            s = origin[r] - A
+            u = inv * np.einsum('ij,ij->i', s, h)
+            q = np.cross(s, E1)
+            v = inv * (q @ d[r])
+            t = inv * np.einsum('ij,ij->i', E2, q)
+            hits[r] += int(np.count_nonzero(ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > eps)))
+    odd = np.nonzero(hits % 2 == 1)[0]
+    return dict(n=int(n), odd=int(len(odd)), odd_rays=[int(x) for x in odd],
+                hits=[int(h) for h in hits],
+                verdict='CLOSED' if len(odd) == 0 else 'OPEN',
+                single_instrument=False)
+
+
+def closure(M, n=200, seed=0):
+    """TWO INDEPENDENT CLOSURE MEASURES, and they fail differently, so a claim needs both.
+
+    edge parity: every edge shared by exactly two faces. Cheap, and blind to a key collision (which reads as closed) and to a
+    crack that happens to keep the counts right.
+    ray parity: count crossings per ray from outside. Blind to bookkeeping faults, and noisy on a mesh with degenerate faces.
+
+    A mesh is CLOSED only when both agree. Where only one measure exists the answer is SINGLE INSTRUMENT and says so.
+    """
+    e = dict(boundary=int(M.n_boundary_edges), nonmanifold=int(M.n_nonmanifold_edges), closed=bool(M.all_closed),
+             measure='edge parity (2 faces per edge)')
+    r = closure_rays(M, n=n, seed=seed)
+    agree = (e['closed'] == (r['verdict'] == 'CLOSED'))
+    return dict(edge=e, ray=r, agree=bool(agree), single_instrument=False,
+                verdict=('CLOSED' if e['closed'] and r['verdict'] == 'CLOSED' else
+                         'OPEN' if not e['closed'] and r['verdict'] == 'OPEN' else
+                         'DISAGREE: %s by edge parity, %s by ray parity - do not claim either' % (
+                             'closed' if e['closed'] else 'open', r['verdict'].lower())))

@@ -77,4 +77,36 @@ class _NoConst:
 r7 = L.scan_module(_NoConst, verbose=False)
 chk('a scene with no constants is NOT EXAMINED, not clean', r7['coverage']['examined'] is False and r7['coverage']['tested'] == 0, r7['coverage'])
 
+
+# --- the 2x2: every cell is a different verdict, and the fourth cell is a fault in the BUILD, not a pass
+import textwrap as _tw, tempfile as _tf, importlib.util as _iu, os as _os2
+def _mod(src, name):
+    d = _tf.mkdtemp(); pth = _os2.path.join(d, name + '.py'); open(pth, 'w').write(_tw.dedent(src))
+    sp = _iu.spec_from_file_location(name, pth); m = _iu.module_from_spec(sp); sp.loader.exec_module(m); return m
+
+m_det = _mod("""
+    import numpy as np
+    READ_MOVES = 1.0
+    READ_STILL = 2.0
+    UNREAD_STILL = 4.0
+    def mesh():
+        return (np.array([[0, 0, 0], [READ_MOVES, 0, 0], [0, READ_STILL * 0, 1]], float), np.array([[0, 1, 2]]))
+""", 'scene_det')
+tx = L.taxonomy(m_det)
+st = tx['states']
+chk('read + moves -> LIVE', st['READ_MOVES'] == 'live', st)
+chk('read + does not move -> DEAD IN FACT', st['READ_STILL'] == 'dead_in_fact', st)
+chk('not read + does not move -> DEAD BY PATHWAY', st['UNREAD_STILL'] == 'dead_by_pathway', st)
+
+m_nd = _mod("""
+    import numpy as np
+    import random
+    UNREAD_MOVES = 3.0
+    def mesh():
+        return (np.array([[0, 0, 0], [1.0 + random.random(), 0, 0], [0, 1, 0]], float), np.array([[0, 1, 2]]))
+""", 'scene_nd')
+nd = L.taxonomy(m_nd)['states']
+chk('not read + MOVES -> NON-DETERMINISTIC BUILD, never a pass', nd['UNREAD_MOVES'] == 'non_deterministic', nd)
+chk('the counts add up to the declared constants', sum(tx['counts'].values()) == len(tx['static']['declared']), tx['counts'])
+
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

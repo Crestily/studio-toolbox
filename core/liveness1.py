@@ -145,6 +145,41 @@ def static_check(mod, builder='mesh', skip=(), non_geometry=()):
                 never_read=sorted(consts - reads - allow), non_geometry=sorted(consts & allow))
 
 
+TAXONOMY = ('dead_by_pathway', 'dead_in_fact', 'live', 'non_deterministic', 'connected_unproven')
+
+
+def taxonomy(mod, builder='mesh', values=None, skip=()):
+    """The 2x2, crossed with what the builder actually reads. Every cell is a different verdict:
+
+      not read, output does not move  -> DEAD BY PATHWAY. Nothing can make it live.
+      read,     output does not move  -> DEAD IN FACT. The value is read and then discarded downstream.
+      read,     output moves          -> LIVE.
+      not read, output moves          -> NON-DETERMINISTIC BUILD. The perturbation is measuring something that is not the
+                                         parameter. That is its own fault, not a pass - a parameter that looks live and is
+                                         connected to nothing. The finding is the build, not the parameter.
+
+    A validated parameter (fewer than two values built) is CONNECTED, UNPROVEN when the builder reads it: read and connected,
+    unprovable by perturbation. It must never drift into live.
+    """
+    pert = scan_module(mod, builder=builder, values=values, skip=skip, verbose=False)
+    stat = static_check(mod, builder=builder, skip=skip)
+    reads = set(stat['read'])
+    out = {}
+    for name in stat['declared']:
+        r = pert.get(name)
+        if r is None:
+            out[name] = 'untested'
+            continue
+        if r['untested']:
+            out[name] = 'connected_unproven' if name in reads else 'untested'
+        elif r['changed']:
+            out[name] = 'live' if name in reads else 'non_deterministic'
+        else:
+            out[name] = 'dead_in_fact' if name in reads else 'dead_by_pathway'
+    return dict(states=out, static=stat, perturbation=pert.get('partition'),
+                counts={k: sum(1 for v in out.values() if v == k) for k in TAXONOMY + ('untested',)})
+
+
 def scan_many(mods, builder='mesh', verbose=True):
     """Scan several scene modules and report the SCENE-level coverage: how many could be examined at all."""
     results, not_examined = {}, []
