@@ -1402,3 +1402,51 @@ extracted mesh at a coarse cell, including two numbers I built today.
 THE GATE'S TOLERANCE IS PRINTED, NEVER ASSUMED: every gate line carries the four readings, the
 mean, the spread and the tolerance, so the gate's own input is visible and cannot be quietly
 re-set. AN AVERAGED NUMBER MUST CARRY ITS SPREAD IN THE SAME LINE.
+
+## The boundary was found by sampling; bisection says the sampling was right to 0.06 mm
+
+The question that decides whether the safe pile is safe: HOW was the field footprint's boundary
+found? Answer, before any defence: BY SAMPLING A GRID of (x, y) at 0.5 mm and taking the outermost
+sample inside. Not bisection. So by the law it was quantised to that grid.
+
+core/sizecheck1.exact_span now finds the same four extremes by BISECTION on the field - the coarse
+grid only says where to look, then each extreme is bisected to 1 micrometre with the perpendicular
+coordinate swept over +/-2 mm to find the true tangent:
+
+  z = 0.5 mm   BISECTED 150.063 x 133.001 mm    0.5 mm sample grid: 150.0 x 133.0
+  z = 10  mm   BISECTED 147.559 x 132.001 mm    0.5 mm sample grid: 147.5 x 132.0
+
+AGREEMENT TO 0.06 MM AT BOTH HEIGHTS. The sampling was already accurate to a tenth of a millimetre
+because a sole's extremes are TANGENT POINTS of an ellipse, where the sampling error is second
+order rather than first. And bisection from a 2.0 mm coarse grid still gives 149.315 x 132.001, so
+the method is robust to a coarse look.
+
+THE PILES, FINAL:
+  FIELD, BISECTED, EXACT: 150.06 x 133.00 at z = 0.5 mm; 147.56 x 132.00 at z = 10 mm; ratio
+  1.128; lowest material +0.5 mm; four sole ends +0.004 m; axis 10.5 deg from vertical.
+  EXTRACTED, ON PROBATION: 128.0 x 112.0 and 136.0 x 120.0 at h = 0.010; the claw's 0.45 mm tip;
+  the sole ring statistics; 40 x 40 at h = 0.040; and the h table, withdrawn as a convergence
+  table.
+
+THE INSTRUMENT'S PROMISE TABLE - what a size check can promise at each cell, from the phase
+spreads measured at fixed h (core/phase1.py):
+
+  h        phase spread (fore-aft x across)     what a single extraction can promise
+  0.0100   23.5 x 30.9 mm                       nothing better than 31 mm
+  0.0075   14.8 x 13.7 mm                       about 15 mm
+  0.0050    7.2 x  7.0 mm                       about 7 mm
+  0.0035    4.8 x  5.7 mm                       about 6 mm
+  2 mm of certainty needs h near 0.0025-0.0035, or the four-offset average.
+
+THE LAWS, three of them, all from tonight and all about instruments rather than geometry:
+1. A FIELD IS EXACT AT A POINT AND A BOUNDARY IS NOT A POINT. Any quantity derived from where a
+   field changes sign inherits the phase of whatever found the change.
+2. A FIELD SCAN AND A MESH BBOX MUST NEVER SHARE A VERB. "Measured" is how two piles became one.
+3. A MECHANISM INTRODUCED AFTER THE PREVIOUS ONE IS REFUTED IS A NEW HYPOTHESIS, NOT A CORRECTION,
+   AND IT NEEDS ITS OWN FALSIFICATION TEST. Three mechanisms were offered for one table tonight;
+   the cull died on a bit-identical comparison, vertex placement died on the oscillation, and phase
+   survived because it was tested by holding h fixed and moving only the grid.
+
+core/sizecheck1.py is the size-check wrapper: four offsets, every reading printed, then the mean
+with its spread and the tolerance beside it. It changes how a check CALLS mesh_extract and nothing
+inside it.
