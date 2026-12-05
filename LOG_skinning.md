@@ -3712,3 +3712,14 @@ Fails on: SEPARATED bodies (zero flips, min|d| flat across grids), TANGENT GRAZE
 ## NAMED GAP: PENETRATION DEPTH IS UNMEASURED (not zero, not forgotten)
 The crossing is real, so depth is a design quantity: the skin has to drape over the shared material. gap2 cannot read it. phi_B/|grad phi_B| is a distance only near phi_B's zero set,
 and away from it the gradient can vanish, which is where -13093 and -50 came from. A real depth needs a true distance, mesh or sphere trace.
+
+## 2026-12-05 10:40 - THE THREE CONTROLS BUILT (core/joincheck1.py, scripts/joincheck1_controls.py, scripts/joincheck1_horse.py). WINDOW STILL NOT A NUMBER.
+One primitive pair (two spheres, r 50 mm, centres D apart) gives all controls; analytic angle cos psi = |1 - D^2/(2 r^2)|. Grids 4/2/1 mm. One reading per case.
+INSTRUMENT VALIDATED ON AN ANALYTIC ANCHOR: psi read 7.2 / 16.2 / 43.2 / 90.0 against exact 7.2 / 16.2 / 43.2 / 90.0 (coarse 4 mm grid off by up to 3 deg on the 90 deg knife: 87.1).
+SEPARATED (gap 20 mm): flips 0, 0, 0; min|d| 23.3, 20.0, 21.7 mm - flat, no crossing. It fails the test as it should.
+GRAZE overlap 0.2 mm (psi 7.2): flips 0, 0, 6. Seen ONLY at the finest grid. GRAZE overlap 1 mm (16.2): 0, 6, 18. So a graze is not rejected by its ANGLE but by RESOLUTION: the crossing circle is rho = 3.2 mm and 4.5 mm and the grid must be finer than ~rho/2 to see it.
+FINDING: THE LOWER BOUND IS NOT AN ANGLE. It is a function of crossing size over station spacing. The window cannot be a pair of degrees.
+FALSIFIED ASSERTION (withdrawn in place): "flip count scales ~1/h, ratio 1.5-2.6 across two grids". The r/psi sweep showed it rejects genuine crossings (r 25 mm psi 30 and 45; r 50 mm psi 20) because integer lattice counts do not halve cleanly. Replaced by: flips > 0 on the finest grid and non-decreasing with refinement. A psi-spread bound of 2 deg was tried and also withdrawn (fails the 90 deg knife at 2.9); spread is reported, not asserted.
+KNIFE: a sphere pair cannot go past psi 90 (the fold is to 0-90), so the UPPER bound of the folded angle is 90 by construction and says nothing about a knife. What differs is the UNFOLDED angle nu between OUTWARD normals: 0 = smooth, 180 = antiparallel crevice (graze, the slot). Added nu.
+THE HORSE JAW/HEAD CORNER, root 0.75, measured with nu: jaw->head 5 mm flips 46 psi 42.8 nu 42.8; 2.5 mm flips 94 psi 43.2 nu 43.2; head->jaw 5 mm 43 / 43.3 / 43.3; 2.5 mm 93 / 43.3 / 43.3. nu = psi = 43.2, i.e. the SHALLOW-OVERLAP side (outward normals 43 deg apart), NOT the crevice side (nu would be ~137). Reading: the join crosses smoothly at 43 deg; the sharp crevice of the earlier ridge is not in this angle. One root, two grids, no spread across roots yet.
+STATED WINDOW: still none. What is stated: the two failures are SEPARATED (no flips at any grid) and UNRESOLVED (flips only at the finest grid), and a horse reading counts only when flips > 0 on both of its grids (they are). 43.2 is a reading, not a pass.
