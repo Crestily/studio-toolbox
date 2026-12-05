@@ -17,7 +17,7 @@ meshes: one (V, F) or a list of them. verdict: the dict below. The sheet, top to
   4. VIEW LABELS DERIVED FROM THE BBOX, never passed in: the widest axis is the span, the view looking along it
      is FRONT; the second axis gives SIDE, the smallest gives TOP, plus one angled orthographic (ISO). Each
      panel prints the axis extents under it, so a wrong label is visible on the picture.
-  5. The pass hash and the source commit in a corner.
+  5. The pass hash and the commit the body was BUILT FROM in a corner.
 
 It measures and draws; it never builds geometry. verdict keys (all optional, missing ones print as not measured):
   folds            int                                   fold-back count
@@ -437,8 +437,8 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
     h8 = mesh_hash(meshes)
     cm = commit or source_commit(root)
     pn = (verdict or {}).get('pass_no')
-    d.text((W - 8 - d.textlength('hash %s  commit %s  pass %s' % (h8, cm, pn), font=fs), H - 22),
-           'hash %s  commit %s  pass %s' % (h8, cm, pn), fill=(60, 60, 60), font=fs)
+    d.text((W - 8 - d.textlength('hash %s  built from %s  pass %s' % (h8, cm, pn), font=fs), H - 22),
+           'hash %s  built from %s  pass %s' % (h8, cm, pn), fill=(60, 60, 60), font=fs)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     sheet.save(path)
     # content_tag: the body hash says what was measured, the file name says what the reader is looking at. A caption correction or a moved

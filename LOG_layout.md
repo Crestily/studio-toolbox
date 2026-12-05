@@ -869,7 +869,7 @@ Bisect: the last bool1 that builds this scene is 312cd50 (18:04); ff78ea5 (18:07
 default. 7e7b8c3 only changed the shape of the refusal that follows, so the boolean builder's change did not break my scene - it exposed what my
 scene was already doing. (Corrects an earlier line in this log and in a report to main that blamed 7e7b8c3.)
 Measured in a worktree pinned at 312cd50 with bool1._repair wrapped: the sheet's own build calls it SEVEN times, once per boolean stage, and it
-changes the face count at five: 14593->14594, 28652->28620, 11661->11654, 22918->22894, 9008->9008, 18092->18080, 12510->12512. Final body
+changes the face count at SIX (corrected: the list beside it always had six changes, the word said five): 14593->14594, 28652->28620, 11661->11654, 22918->22894, 9008->9008, 18092->18080, 12510->12512. Final body
 82102 faces. Every number on the sheet of record - 123153 edges, 659 folds, 12 duplicate faces, the 0.52 mm weld move, every wall figure - is a
 measurement of that repaired body, and at 312cd50 the repair ran silently whenever a result was not closed and manifold, so no log of mine could
 have shown it.
