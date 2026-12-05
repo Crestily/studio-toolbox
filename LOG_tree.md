@@ -2078,3 +2078,17 @@ TARGET IN CONSISTENT UNITS: LAI 2-4 at 40 leaves per metre needs 4,300-8,600 m o
 current 614.4 m. That is 23-46 m of shoot per m2 of envelope, so the brief's 30-60 is a per-m2 figure; as a per-m3
 figure it would be 30,000-60,000 m of shoot and 1.2M leaves, which the leaf layer cannot be asked to carry at 40 per
 metre. The unit is the one thing in the brief that needed correcting, and the target itself stands.
+
+## NODE BUDGET IS NOT THE LEVER (measured at 12k / 24k / 48k, same rules)
+TIP_NODES   branches  total length  crown H  footprint  occupancy(0.5 m)  all-kinds m/m2  twig+fine per 187.5 m2
+  12,000      1,492       983.0 m     12.12 m     84.9 m2       2.3%             11.57            3.28
+  24,000      2,824     1,934.2 m     14.97 m    166.4 m2       2.2%             11.63            3.86
+  48,000      5,165     3,888.7 m     19.33 m    361.1 m2       1.9%             10.77            5.60
+Shoot length rises 4.0x and the crown grows with it: height +60 per cent, footprint 4.3x, so length per unit crown area is
+FLAT (11.57 -> 11.63 -> 10.77) and length per unit volume FALLS (0.95 -> 0.78 -> 0.56 m/m3). Occupancy does not move
+(2.3 -> 2.2 -> 1.9 per cent). This is the shell-thickening failure mode named before the test: a budget increase buys a
+bigger tree, not a denser crown. The lever has to shorten and subdivide terminal shoots inside the same volume, not add
+nodes to the same law.
+LEAF COST AT 40 PER METRE, projected from planted length (0.75 x twig+fine, plus 3 per one-node spur): 12k -> 21.5k
+leaves / 172k tris; 24k -> 46.1k / 369k; 48k -> 96.7k / 774k. The 7-14x target (4,300-8,600 m of twig+fine) is
+150k-300k leaves and 1.2M-2.4M triangles, i.e. 7-14x today's leaf count.
