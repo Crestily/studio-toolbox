@@ -297,3 +297,17 @@ DONKEY_AGENT, named for the shared board, two faults separated:
   EXPOSURE -> dead_by_pathway: static_check says nothing reads it, so no value can make it live.
   H        -> dead_in_fact: it IS read and the output does not move, so the value is discarded downstream.
 chair_moulded: WALL and FADE -> connected_unproven. chair_timber: NOT EXAMINED, no module-level constants.
+
+## 16:19 - terminal radius, in the branching structure where it belongs (engine/graph.py)
+Parent order, with the tree agent's case: a single leaf at 0.329 m on a 0.454 m trunk, a chain that stopped where it should not
+have, invisible in every parameter sweep.
+graph.terminal_radius(graph, frac=0.6, abs_max=None): a leaf is a node with no child through the connect/attach/branch/support
+relations; its radius is r0 (where it meets its parent) against the parent's r1 (where the parent ends). Every offender carries
+the leaf's radius, the parent's, the ratio and the coordinate, and report_terminal() prints all four on one line. A structure
+with no leaves returns NO LEAVES FOUND - nothing was checked is not a pass.
+Measured on the tree case: leaf 1 (stub) radius 0.329 m, parent 0.454 m, ratio 0.725 at (0, 0, 0.454) -> FAIL.
+Pinned in core/test_terminal_radius.py (gate set): the blunt stub fails with all four numbers, a tapering leaf passes, the
+fraction is a declared threshold, an absolute threshold can accept a thin leaf, no leaves is not a pass, only the end of a chain
+is a leaf, and the ratio is against the leaf's own parent rather than the trunk.
+AUTHORING also carries the disagreement rule: when two independent instruments disagree the disagreement IS the result, with
+formcheck1.closure()'s DISAGREE verdict as its first application.

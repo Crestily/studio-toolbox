@@ -370,3 +370,11 @@ liveness1's 2x2, a different verdict in every cell: not read and output still ->
 read and output still -> DEAD IN FACT (read and discarded downstream - donkey_agent's H); read and output moves -> LIVE; not
 read and output MOVES -> NON-DETERMINISTIC BUILD, a fault in the build, not a pass. A validated parameter the builder reads is
 CONNECTED, UNPROVEN and must never drift into live.
+
+## When two independent instruments disagree, the disagreement IS the result
+
+It is not a tiebreak and not a reason to prefer the instrument that looks more like what you expected. A DISAGREE means one of
+the two is faulty and you do not yet know which, so both answers are suspect until you do. `formcheck1.closure()` returns
+DISAGREE rather than picking a side; that is the rule applied. Every one of tonight's instrument faults - an inflated radius, a
+fillet measured as a wall, a view's tonal range reported as a panel's, an int32 edge key that read as closed - would have been
+caught by this rule rather than by luck.

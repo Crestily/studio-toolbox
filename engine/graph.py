@@ -142,3 +142,56 @@ class Graph:
             arrs[k + '.pos'] = v.pos; arrs[k + '.rot'] = v.rot; arrs[k + '.scale'] = v.scale; arrs[k + '.host'] = v.host
             for c, a in v.cols.items(): arrs[k + '.col.' + c] = a
         np.savez_compressed(path + '_sets.npz', **arrs)
+
+
+# ---------------------------------------------------------------- terminal radius
+def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'branch', 'support'), tag=None):
+    """Every terminal leaf must end BELOW a declared fraction of its parent's radius, or below an absolute threshold.
+
+    The case that produced it: the tree agent's blunt stub was a single leaf at 0.329 m on a trunk of 0.454 m - a chain that
+    stopped where it should not have. It was invisible in every parameter sweep and obvious the moment this check existed; the
+    blunt ends went from 1 to 0 when the axis walk was fixed. The general form catches the class "a walk or a growth chain
+    terminated early", which is otherwise only visible as a shape that looks wrong: branches, ribs, veins, roof members, stair
+    flights, fillets along an edge chain.
+
+    A leaf is a node with no child through `rels`. Its radius is r0 (where the segment starts, i.e. where it meets its parent) and
+    the parent's is r1 (where the parent ends). Pass abs_max to accept a thin leaf regardless of ratio.
+
+    Returns dict(leaves, offenders, worst, verdict). Every offender carries its own numbers and its coordinate: a number with its
+    threshold and its location, or nobody can act on it.
+    """
+    nodes = graph.nodes if hasattr(graph, 'nodes') else list(graph)
+    child = {}
+    for a, b, rel in getattr(graph, 'edges', []):
+        if rel in rels:
+            child.setdefault(a, []).append(b)
+    leaves = [n for n in nodes if n.id not in child and n.parent >= 0 and n.shape == 'seg'
+              and (tag is None or n.tag == tag)]
+    if not leaves:
+        return dict(leaves=0, offenders=[], worst=None,
+                    verdict='NO LEAVES FOUND - nothing was checked, which is not a pass')
+    off, worst = [], None
+    for n in leaves:
+        p = nodes[n.parent]
+        pr = float(p.r1) or float(p.r0)
+        lr = float(n.r0)
+        ratio = (lr / pr) if pr > 0 else float('inf')
+        ok = (lr <= frac * pr) or (abs_max is not None and lr <= abs_max)
+        rec = dict(id=n.id, tag=n.tag, radius=lr, parent_radius=pr, ratio=ratio,
+                   at=[round(float(x), 4) for x in n.o], ok=bool(ok))
+        if not ok:
+            off.append(rec)
+        if worst is None or ratio > worst['ratio']:
+            worst = rec
+    verdict = ('PASS: every terminal leaf tapers below %.2f of its parent' % frac) if not off else (
+        'FAIL: %d of %d terminal leaves do not taper below %.2f of the parent (worst %.2f at %s) - a chain that stopped early'
+        % (len(off), len(leaves), frac, worst['ratio'], worst['at']))
+    return dict(leaves=len(leaves), offenders=off, worst=worst, verdict=verdict)
+
+
+def report_terminal(r):
+    """One line per offender: the leaf's radius, its parent's, the ratio and the coordinate."""
+    if not r['offenders']:
+        return r['verdict']
+    return '\n'.join(['leaf %s (%s): radius %.4g m, parent %.4g m, ratio %.3f at %s'
+                       % (o['id'], o['tag'], o['radius'], o['parent_radius'], o['ratio'], o['at']) for o in r['offenders']]) + '\n' + r['verdict']
