@@ -207,6 +207,28 @@ def cap_mesh_exact(S, uv_loop, z0):
     while len(keep) > 3 and float(np.linalg.norm(uv[keep[-1]] - uv[keep[0]])) <= 1e-6:
         keep.pop()
     uv = uv[keep]
+    # drop points that lie on the line between their neighbours: an ear cut on a nearly-straight run makes slivers, and a sliver
+    # welds into a zero-area triangle that bool1 reports as debris and refuses the operand for
+    changed = True
+    guard = 0
+    while changed and guard < 50:
+        guard += 1
+        changed = False
+        out = []
+        n_ = len(uv)
+        for i in range(n_):
+            a, b, c = uv[(i - 1) % n_], uv[i], uv[(i + 1) % n_]
+            ab = c - a
+            L = float(np.hypot(ab[0], ab[1]))
+            if L <= 0:
+                continue
+            d = abs((b[0] - a[0]) * ab[1] - (b[1] - a[1]) * ab[0]) / L
+            if d < 1e-4:
+                changed = True
+                continue
+            out.append(b)
+        if len(out) >= 4:
+            uv = np.array(out)
     n = len(uv)
     Vt = np.array([S.point(u, v) for u, v in uv])
     V = np.vstack([Vt, np.column_stack([Vt[:, 0], Vt[:, 1], np.full(n, z0)])])
