@@ -287,3 +287,8 @@ A scene that does not pin it cannot claim a pixel-derived number afterwards.
 - BOTH A HORIZONTAL AND A VERTICAL EDGE DOT AT ABOUT THE SAME PITCH, which is what a 1 px splat does and is a stronger statement about the radius than either edge alone: anything that dotted one and not the other would not be the splat.
 - Number to beat after the flip: zero specks on row 462 and on both jamb edges, with the back face and wall staying at zero throughout.
 - WHY THE PITCH IS IN THE BASELINE: THE PITCH IS THE SAMPLER'S, THE WIDTH IS THE SPLAT'S. At 229 px/m a 3 px pitch is 13 mm between adjacent points at the rim. A larger splat leaves the pitch at 3 px and merges the dots into a line; more points shrink the pitch and merge them the other way. Both take the speck count to zero, and only the pitch says which was done.
+
+## Standing reporting rule (main, 6:31 PM): every report that says a gate is green NAMES WHICH GATE
+- scripts/gate.py --check (mine) covers the npz exports and the render-path invariant - the ten-framing coverage probe. scripts/pins.py (the toolbox builder's) covers a 19-file pin set of python tests. The two green lines are about different sets of files and neither covers the other's, so a green line that does not name its gate gets quoted later as if it covered work it never touched.
+- Same for verification: a report that says a body is verified names the check that verified it.
+- My record on 5b03a19, with the gate named: scripts/gate.py --check - 1 export opened, 1596 committed blobs checked and none broken, render path invariant green (10 framings, totals within 2 per cent, tilted interiors at 1).
