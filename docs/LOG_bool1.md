@@ -1286,3 +1286,39 @@ though it is not what decides the 64 faces that are 10x out.
 FOLLOW-UP worth doing when the partial-overlap fix lands: make the agreement test absolute in a length the geometry supplies rather
 than relative per face (for instance the pair's own smaller area-equivalent edge), then re-bucket. If the 8 borderline candidates move,
 the per-face relative factor was doing some of the deciding.
+
+## 5:20 PM - the vertex-agreement scale: area-equivalent is worse, a fixed absolute is worse still, keep the current test
+
+Main's follow-up was to replace the per-face shortest edge with the area-equivalent edge, on the reasoning that a sliver's shortest edge
+goes to zero and blinds the detector to the degeneracy it exists to find. Measured all three on the four-blade result, same 120
+centroid candidates:
+
+  scale                          kept  rejected   absolute threshold range        kept ratio (median)   rejected ratio (median)
+  shortest edge (CURRENT)          35      85      1.53e-07 .. 2.82e-04  (x1837)        0.137                  13.56
+  area-equivalent edge             71      49      1.42e-11 .. 7.78e-05  (x5.5e6)       0.479                   2.57
+  fixed 0.1 x median edge         120       0      3.75e-04 (one value)                   0.013                    -
+  fixed 0.05 x median edge        120       0      1.88e-04                               0.025                    -
+  fixed 0.01 x median edge        120       0      3.75e-05                               0.125                    -
+
+AREA-EQUIVALENT IS WORSE, NOT BETTER. For a sliver of width w and length L the area falls like wL, so the area-equivalent edge falls
+like sqrt(wL) while the shortest edge is of order L: it collapses FASTER, and the measured threshold range widens from 1837x to 5.5
+million-fold. It also admits 36 more candidates and drops the rejected ratio's median from 13.6 to 2.6, i.e. the separation gets worse.
+6 of the 8 borderline candidates move into the kept set, which is the change main expected - but they move because the test got weaker,
+not because they were real pairs.
+
+A FIXED ABSOLUTE THRESHOLD IS WORSE STILL, and this is the measurement that settles it: at 0.01 x median edge (3.75e-05 m) ALL 120
+candidates pass as coincident. The 85 that the current test rejects are pairs whose vertex sets differ by 1e-6 to 1e-5 m - tiny
+absolutely, large against the faces involved - which is exactly the tower's "62 nominations that are all slivers 1e-4 m apart, small
+triangles near each other, not two sheets". A fixed length cannot tell a coincident pair from a neighbouring one when the faces are
+smaller than the length.
+
+AND THE PREMISE IS REFUTED: A SLIVER'S THRESHOLD GOING TO ZERO DOES NOT BLIND THE DETECTOR. Exact coincidence gives an agreement
+distance of 0, and 0 passes any threshold including 0, so a truly coincident sliver is never rejected by this test. The shrinking scale
+only makes the detector CONSERVATIVE about NEAR-coincidence on tiny faces - and near-coincidence on a tiny face is indistinguishable
+from adjacency, so conservative is correct there. The kept pairs' median ratio of 0.137 says the kept ones agree to about a seventh of
+what is allowed, i.e. essentially exactly; the test is separating exact coincidence from proximity, which is the question it was built
+to answer.
+
+DECISION: keep the current per-face shortest-edge test. The 1840x range across candidates is not one test pretending to be 120 tests -
+it is one test whose scale is the candidate's own size, which is the right scale for "are these two faces the same face". Recorded with
+the numbers above so the next person to have the same reasonable idea finds the measurement first.
