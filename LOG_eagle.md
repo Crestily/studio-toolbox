@@ -1472,3 +1472,22 @@ And the renderer's cost estimate gained its own lesson: the pre-flight estimates
 but it computes ppm from the --box span while the renderer then frames to the DRAWN POINTS, so the estimate said 1.88 M
 where the render actually ran at 5272 px/m. The estimate is printed and the refusal gate exists; the number in it is only
 right when the box is what frames the view.
+## bool1._repair NEVER RAN ON THIS BIRD, AND THE MIRROR IS NOT EXACT
+
+Wrapping `bool1._repair` and counting calls through the whole build and through ten `cut_plane` calls: **zero**. So the
+face counts and every solid in this log are the mesher's own, item 1 needs no clause, and the tower's seven silent
+repairs are not shared by the eagle.
+
+The same run gives a free symmetry check, because the left and right sections are cut identically:
+
+| part pair | chord L / R | thickness L / R |
+|---|---|---|
+| 11 / 17 | 38.50 / 38.50 | **0.915 / 0.941** |
+| 12 / 18 | 38.94 / 38.94 | **0.934 / 0.922** |
+| 13 / 19 | 40.52 / 40.52 | 0.927 / 0.927 |
+| 14 / 20 | 43.43 / 43.43 | 0.960 / 0.938 |
+| 15 / 21 | 48.19 / 48.19 | **0.958 / 0.954** |
+
+The chords are identical to 0.01 mm and the thicknesses differ by up to 26 um (2.8 per cent). So the row is mirrored in
+PLAN exactly and not in THICKNESS - the lens is built from a formula whose two sides are not identical, and a symmetry
+check on the section costs nothing and would catch it.
