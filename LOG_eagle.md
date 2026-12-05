@@ -2154,3 +2154,36 @@ Every one of the sixteen foot solids is closed, chi +2, 0 degenerate: toes 182 V
 WHAT THIS DOES NOT SETTLE: the tip floor. The claws never used it - they are explicit now, and a swept tube ends at a
 point without a collapsed row. The floor is still in the vane grids, and the sheet primitive that would remove it
 still has an open gate.
+
+## The feet, looked at: three views, and the claws are the wrong length (Saturday 5 December, 01:03)
+
+renders/eagle/feet_explicit_p02.png - the RIGHT foot alone, 8 solids, side / three-quarter / from underneath. The four
+digits are distinguishable (three forward, the hallux back), every digit ends in a point, and the picture is of a
+grasping foot rather than of a bag of parts. That is what the render was for, because a closed chi +2 solid that
+points its talons at the sky passes every test in the audit.
+
+LOOKED AT, THEN MEASURED, and the measurement is the bad news:
+
+  toe chords      middle 64.6 mm, inner 53.1 mm, outer 51.3 mm, hallux 49.5 mm   (reference: middle toe 60.5 mm,
+                  so +7 % - the toes are right)
+  claw bend       forward claws 23.9 / 24.2 / 25.7 deg, hallux 40.4 deg at the single kink
+  claw length     forward claws 47.4-49.0 mm chord, hallux 61.4 mm chord and 65 mm along the path
+                  (reference: hallux claw 48 mm) - SO THE HALLUX CLAW IS ABOUT 35 % TOO LONG AND THE HOOK IS SHALLOW
+
+The claws are topologically perfect and anatomically wrong: too long, and bent 24-40 deg where a talon hooks much
+harder. That is a SHAPE item and it queues behind the topology work rather than jumping it, but it is written down
+because the render is the only instrument that found it and nothing in the audit could have.
+
+## The component count, fully accounted (Saturday 5 December, 01:03)
+
+The unaccounted component was the implicit NETWORK BODY itself, which the audit prints in the whole build and does not
+list among the parts. Both modes close exactly:
+
+  implicit   29 parts (8 eye solids + 21 bones) + body 1 comp + the 36-face hallux island       = 31
+  explicit   45 parts (8 eyes + 21 bones + 16 foot solids) + body 1 comp + 2 slivers            = 48
+
+AND THE TWO SLIVERS ARE NEW, at the WING TIPS: (-0.018, -0.528, +0.384) and (-0.019, +0.512, +0.384), 20 faces each.
+They do not exist in the implicit run, which has the hallux island instead. Removing sixteen foot bones perturbed the
+field everywhere and flipped two wing-tip cells into separate islands, so two features of the same class - thinner
+than a cell - traded places between builds. The honest reading of "48 components" is therefore that the count is not
+stable against an unrelated edit, and it will not be evidence of anything until those tips are meshed like the claws.
