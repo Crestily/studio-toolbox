@@ -124,3 +124,15 @@
   px/m 41.5: 1 mm 0.04 -> 1.02 (24.7x), 0.00 (no point lands on it); 2 mm 0.08 -> 1.03 (12.4x), 0.80 (9.6x); 10 mm 0.41 -> 4.00 (9.66x), 0.89 (2.14x).
 - The residual is the POINT SET, not the radius or the coverage mapping. A 1 mm wire at 298.6 px/m is 0.30 px wide, so the 0.9 px sampler places about 0.1 point per row (99 points over 122 rows): coverage can only be a broken estimate, and the picture shows a dotted line in BOTH paths. At 41.5 px/m the whole wire is under one sampling cell and about one point lands on it. Fixing that means sampling thin features by pixel LENGTH (at least one point per pixel along a sub-pixel strip), which is a sampling change and not made here.
 - Files: core/shade1.py (splat_cam cov_acc/cov_area, render subpixel_coverage/point_area, _pixel_resample _PAREA), scripts/subpixel_probe.py.
+
+## Density floor + coverage together: the ratio reaches 1.00 at every framing (still DEFAULT OFF)
+- Two opt-in flags, both default off: STUDIO_SUBPIXEL_COVERAGE=1 (coverage path) and STUDIO_MIN_DENSITY_M=<metres> (density floor).
+- DENSITY FLOOR: a triangle thinner than 1 px across gets points along its own length in world space at min_density_m spacing, whatever its projected area is, so a sub-pixel wire has points at any framing. It guarantees EXISTENCE; on its own it does not change the width (a 1 px splat still draws fat: 2.74x-95.9x).
+- COVERAGE: sum of the projected area each point stands for, mapped to intensity once. It guarantees WIDTH; on its own it cannot draw points that do not exist (1 mm wire at 41.5 px/m: 0.00, the wire vanishes).
+- Two bugs found and fixed while proving it, both measured: (a) the area was divided by a RUNNING cell count instead of the final one, which made every point contribute 2.28x its cell (coverage sum 1.68x true at every framing); (b) keeping only the depth winner per pixel dropped the neighbours that fill the rest of a pixel (0.61x true). Coverage sums to 1.00 of the true silhouette now at 1451, 298.6 and 41.5 px/m.
+- Table (scripts/subpixel_probe.py, ink = summed |pixel - background| / a flat quad's contrast; straight wire, 600x600 ss=1 fov 30):
+  px/m 1451: 1 mm 1.45 px true -> current 3.98 (2.75x) | coverage+density 1.43 (0.99x); 2 mm 2.90 -> 5.98 (2.06x) | 2.89 (0.99x); 10 mm 14.50 -> 18.10 (1.25x) | 13.86 (0.96x)
+  px/m 298.6: 1 mm 0.30 -> 2.99 (10.01x) | 0.30 (0.99x); 2 mm 0.60 -> 3.94 (6.60x) | 0.59 (0.99x); 10 mm 2.99 -> 6.01 (2.01x) | 2.98 (1.00x)
+  px/m 41.5: 1 mm 0.04 -> 1.02 (24.7x) | 0.04 (0.99x); 2 mm 0.08 -> 1.03 (12.4x) | 0.08 (0.99x); 10 mm 0.41 -> 4.00 (9.66x) | 0.41 (1.00x)
+- Visually at 298.6 px/m the 1 mm wire is a CONTINUOUS hairline with both flags, a fat broken line as now, a faint DOTTED line with coverage alone, and a fat solid line with density alone. A dotted line reads as a dashed object; a hairline reads as a thin wire, which is a drawn limitation and not a claim about the object.
+- Default-off is bit-identical: sha256 eeef11f14868c22b with the changes stashed and applied (flag off). Not profiled at production point counts: the coverage pass is an np.add.at scatter per offset and will cost time on a multi-million-point scene.

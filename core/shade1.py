@@ -86,7 +86,10 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
         _facing = ((normals[sel].astype(np.float64) * (-v[sel])).sum(1) > 0).astype(np.float64)
     if cov_acc is not None and cov_area is not None:
         _ca = np.asarray(cov_area, float)[sel]
-        area = np.where(_ca > 0, _ca, (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2) * _facing
+        # -1 means "no per-point area for this point" (a point cloud); 0 means a back-facing triangle, which really covers
+        # nothing. Treating 0 as missing put the spacing^2 fallback on every back face and made the coverage sum 1.67x
+        # the true visible area at every framing.
+        area = np.where(_ca >= 0, _ca, (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2) * _facing
     elif cov_acc is not None:
         area = (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2 * _facing
     cov_flat = cov_acc.reshape(-1) if cov_acc is not None else None
@@ -97,20 +100,20 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
         for s0 in range(0, len(g), step):
             gg = g[s0:s0 + step]
             gx, gy, gz, gsel = px[gg], py[gg], zc[sel][gg], sel[gg]
-            ncell = 0
+            ncell = sum(1 for dy in range(-rr, rr + 1) for dx in range(-rr, rr + 1) if dx * dx + dy * dy <= rr * rr + 0.5)
             for dy in range(-rr, rr + 1):
                 for dx in range(-rr, rr + 1):
                     if dx * dx + dy * dy > rr * rr + 0.5:
                         continue
-                    ncell += 1
                     x, y = gx + dx, gy + dy
                     ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
                     idx = y[ok] * Wf + x[ok]; z = gz[ok]; m = z < zb[idx]
                     zb[idx[m]] = z[m]; vid[idx[m]] = gsel[ok][m]
                     if cov_flat is not None:
-                        # only the point that WINS the depth test at a pixel contributes to it: the visible surface, counted once
-                        mm = m if m.any() else np.zeros(len(idx), bool)
-                        np.add.at(cov_flat, idx[mm], (area[gg][ok][mm] / ncell))
+                        # EVERY point adds its share of the cell it stands for; the depth test is not applied here because a
+                        # surface's coverage is the sum over its points, and keeping only the depth winner per pixel drops the
+                        # neighbours that fill the rest of the pixel (measured: 0.61x the true area).
+                        np.add.at(cov_flat, idx, (area[gg][ok] / ncell))
     zb = zb.reshape(Hf, Wf); vid = vid.reshape(Hf, Wf)
     # fill small splat holes (grazing faces spread points thinner than the radius cap): an empty
     # pixel ringed by hits takes the nearest neighbour's depth and vertex; two passes, never grows
@@ -690,7 +693,7 @@ _PAREA = {'last': None}     # per-point projected area (SS px^2) from the last _
 MAX_RELAX = 1.5     # declared limit: the achieved pitch may be at most this factor above the 0.9 px target; beyond it, refuse
 
 
-def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000, tri_mask=None, max_relax=None, part=None, keep_originals=False, projected=True):
+def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_000, tri_mask=None, max_relax=None, part=None, keep_originals=False, projected=True, min_density_m=None):
     """Scale-free point set for a triangle mesh. Every triangle is area-sampled at one point per target_px x target_px SS-pixels at
     its NEAREST vertex depth (R2 low-discrepancy, stochastic rounding), the mesh's own vertices are kept, and every point's spacing
     is set from the pixel rule (target_px * pixel footprint at its own depth), so its splat radius is ceil(0.9 * target_px) = 1 px
@@ -738,6 +741,23 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
     _PITCH['originals_kept'] = len(v) if keep_originals else 0
     rng = np.random.RandomState(0)
     n = np.floor(k).astype(np.int64) + (rng.rand(len(k)) < (k - np.floor(k)))
+    # DENSITY FLOOR (opt-in, min_density_m): a triangle THINNER THAN A PIXEL across gets points along its own length in world
+    # space at min_density_m spacing, whatever its projected area is. A 0.12 mm facet of a 1 mm wire has almost no projected
+    # area at a coarse framing, so the area rule places about 0.1 point per row on it and the wire is drawn as dots - or
+    # vanishes. The spacing is a world length, so the point set does not depend on the camera; only the selection of which
+    # triangles are thin does, and that is recomputed per view like the rest of this resample.
+    n_floor = None
+    if min_density_m:
+        e = np.stack([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)], 1)
+        L3 = e.max(1)
+        _ppm = Hf / np.maximum(zmin * sc, 1e-12)
+        pa = (0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)) * _tri_cos(a, b, c, pos) * _ppm ** 2
+        Lpx = (e * _ppm[:, None]).max(1)
+        thin = pa / np.maximum(Lpx, 1e-9) < 1.0
+        n_floor = np.where(thin, np.ceil(L3 / float(min_density_m)), 0).astype(np.int64)
+        n = np.maximum(n, n_floor)
+        _PITCH['density_floor'] = int((n_floor > 0).sum())
+        _PITCH['density_added'] = int((n - np.floor(k).astype(np.int64)).clip(0).sum())
     ti = np.repeat(np.arange(len(ft)), n)
     # COVERAGE AREA PER POINT: the projected area the point STANDS FOR, not the spacing squared. The sampler deliberately
     # oversamples near edge-on triangles (COS_FLOOR), so spacing^2 is up to 6.7x the area a point represents on a tube
@@ -750,7 +770,18 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
     # area and drops a distant thin wire to near-zero coverage (measured: 0.0045 max against 0.4 true).
     _cs_true = _tri_cos(a, b, c, pos, floor=0.0)
     _cs_samp = _tri_cos(a, b, c, pos)
-    _cell = (scale_px ** 2) * (_cs_true / np.maximum(_cs_samp, 1e-6))
+    if n_floor is not None:
+        # With the floor every thin triangle carries at least one point, so its true projected area can be PARTITIONED
+        # exactly among the points it got (no 0/1 stochastic rounding to make the sum quadratic).
+        # SIGNED facing: a back-facing triangle contributes NO visible area. (Abs cosine counted both halves of a closed
+        # surface and made the coverage sum 1.68x the true silhouette at every framing.)
+        _nn = np.cross(b - a, c - a)
+        _dd = pos - (a + b + c) / 3.0
+        _sg = (_nn * _dd).sum(1) / np.maximum(np.linalg.norm(_nn, axis=1) * np.linalg.norm(_dd, axis=1), 1e-30)
+        _Atrue = (0.5 * np.linalg.norm(_nn, axis=1)) * np.clip(_sg, 0, None) * (Hf / np.maximum(zmin * sc, 1e-12)) ** 2
+        _cell = _Atrue / np.maximum(n, 1)
+    else:
+        _cell = (scale_px ** 2) * (_cs_true / np.maximum(_cs_samp, 1e-6))
     _PAREA['last'] = _cell[ti].astype(np.float64)
     ii = np.arange(len(ti)); uu = (0.5 + _R2A1 * ii) % 1.0; vv2 = (0.5 + _R2A2 * ii) % 1.0
     fl = uu + vv2 > 1; uu[fl] = 1 - uu[fl]; vv2[fl] = 1 - vv2[fl]; ww = 1 - uu - vv2
@@ -987,6 +1018,8 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
     # SUB-PIXEL COVERAGE: opt-in, default OFF (STUDIO_SUBPIXEL_COVERAGE=1 or subpixel_coverage=True).
     subpixel_coverage = bool(kw.pop('subpixel_coverage', os.environ.get('STUDIO_SUBPIXEL_COVERAGE') == '1'))
     kw['subpixel_coverage'] = subpixel_coverage
+    _md = kw.pop('min_density_m', os.environ.get('STUDIO_MIN_DENSITY_M'))
+    min_density_m = float(_md) if _md not in (None, '', '0') else None
     _nf = sum(1 for p in parts if p.get('faces') is not None and len(p['verts']))
     print('[render path] shade1.render_parts: %d parts, %d with faces (pixel rule: %.1f px sampling, 1 px splats), %d point clouds '
           '(metre spacing, radius capped at %.0f px)' % (len(parts), _nf, sample_px, len(parts) - _nf, max_splat_px or 0), file=sys.stderr, flush=True)
@@ -1017,6 +1050,7 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
                 warnings.warn('shade1: spacing in metres is ignored for parts with faces (pixel rule: one point per %.1f px, '
                               'splat radius 1 px). Pass faces; drop spacing.' % sample_px, DeprecationWarning, stacklevel=2)
             v, nv, c, r, m_, e_, o, s = _pixel_resample(v, [nv, c, r, m_, e_, o, s], p['faces'], cam, W, H, kw.get('ss', 2), sample_px,
+                                                                  min_density_m=min_density_m,
                                                                   budget=bud.get(pi, 50_000), tri_mask=_VIS.get(pi),
                                                                   max_relax=max_relax, part=pi)
             PA.append(_PAREA['last'] if _PAREA['last'] is not None else np.full(len(v), -1.0))
@@ -1040,6 +1074,10 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
         V.append(v); Nv.append(nv); C.append(c); R.append(r); M.append(m_); E.append(e_)
         O.append(o); S.append(s)
     kw.pop('spacing', None)
+    if min_density_m:
+        print('[render path] density floor ON: thin triangles (under 1 px across) sampled every %.4g m along their length; '
+              '%d triangles, %d points added' % (min_density_m, _PITCH.get('density_floor', 0), _PITCH.get('density_added', 0)),
+              file=sys.stderr, flush=True)
     if subpixel_coverage:
         print('[render path] subpixel coverage ON: splat area summed per pixel and blended once (no per-point alpha); '
               'pixels at coverage 1 are unchanged', file=sys.stderr, flush=True)
