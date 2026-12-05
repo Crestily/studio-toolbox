@@ -53,30 +53,34 @@ chk('the consequence is real: a float value set for one SIDE reading raises in t
 
 # 3. EVERY MESH INPUT IS IN THE CUT KEY, PER NAME. The fixture reads exactly the names the scenes read.
 names = sorted({n for (n, p, ln, d, how) in rows if p.startswith(os.path.join(ROOT, 'scenes')) and not n.startswith('STUDIO_')})
+# ONE SET, DECLARED ONCE, CONSUMED BY BOTH CHECKS. The exclusion used to be applied by the proof check alone: the fixture read 406
+# names, the proof proved 405, and the count check compared those two against each other. Two definitions of "the read set" that
+# agree until a scene reads a name that is also process-surroundings - which happened, scenes/twr1.py:602 reads SHELL as its own flag
+# while SHELL is in scenecache._AMBIENT. The set is computed here, once, and both checks below read it.
+ambient = sorted({n for n in names if n in SC._AMBIENT or SC._interpreterish(n)})
+read_set = [n for n in names if n not in set(ambient)]
 tmp = tempfile.mkdtemp(prefix='env_audit_pin_')
 sys.path.insert(0, tmp)
 open(os.path.join(tmp, 'pin_env_audit_mod.py'), 'w').write(
     "import os, numpy as np\n"
     "NAMES = %r\n"
     "READ = {n: os.environ.get(n) for n in NAMES}\n"
-    "PARTS = [dict(verts=np.zeros((4, 3)), faces=np.array([[0, 1, 2]]))]\nNAMES_OUT = ['a']\nINFO = {}\n" % names)
+    "PARTS = [dict(verts=np.zeros((4, 3)), faces=np.array([[0, 1, 2]]))]\nNAMES_OUT = ['a']\nINFO = {}\n" % read_set)
 saved_cache = SC.CACHE_DIR
 SC.CACHE_DIR = os.path.join(tmp, 'cache')
 with contextlib.redirect_stdout(io.StringIO()):
     SC.build_or_load('pin_env_audit_mod', (0, -2, 0.5))
 studio, other = SC._recorded_env('pin_env_audit_mod')
-chk('the fixture build was WATCHED and recorded every name the scenes read', studio is not None and len(other) >= len(names),
-    '%d names read, %d recorded as build inputs' % (len(names), len(other or ())))
+chk('the fixture build was WATCHED and recorded every name the scenes read', studio is not None and len(other) >= len(read_set),
+    '%d names in the read set, %d recorded as build inputs - READ BUT NOT RECORDED: %s'
+    % (len(read_set), len(other or ()), ', '.join(sorted(set(read_set) - set(other or ()))) or 'none'))
 
 def key():
     return SC._digest(SC._axes('pin_env_audit_mod', (0, -2, 0.5), False, env_keys=studio, env_extra=other)[0])
 
 base = key()
-missing, skipped = [], []
-for n in names:
-    if n in SC._AMBIENT or SC._interpreterish(n):
-        skipped.append(n)
-        continue
+missing, skipped = [], list(ambient)
+for n in read_set:
     was = os.environ.get(n)
     os.environ[n] = (was if was is not None else '') + '_PIN'
     if key() == base:
@@ -88,7 +92,7 @@ for n in names:
 chk('every mesh-input name the scenes read CHANGES THE CUT KEY when its value changes',
     not missing, 'missing from the key: %s' % (', '.join(missing[:8]) or 'none') + (' (+%d)' % (len(missing) - 8) if len(missing) > 8 else ''))
 chk('...over the real read set, with only the process-surroundings names excluded by design',
-    len(names) - len(skipped) > 350, '%d names proved, %d skipped (%s)' % (len(names) - len(skipped), len(skipped), ', '.join(skipped[:6]) or 'none'))
+    len(read_set) > 350, '%d names proved, %d excluded as process-surroundings (%s)' % (len(read_set), len(skipped), ', '.join(skipped[:6]) or 'none'))
 SC.CACHE_DIR = saved_cache
 
 print('ALL OK' if ok else 'FAIL')

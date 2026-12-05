@@ -1897,3 +1897,22 @@ EXCEEDED: 11 of 42 site(s) unexecuted against 10 registered. The hole GREW" and 
 against an actual 11 printed the exception line and finished ALL OK, 31 ASSERTIONS EXECUTED.
 
 QUEUE: the eleven sites are mine and come before anything cosmetic; the line comes out in the same commit that fixes them.
+
+## Two definitions of one set, and a scene reading SHELL (2026-12-05, 01:26)
+
+core/test_env_audit.py went red at 01:21 and green at 01:04 with no commit in between, which is what a shared working tree looks like.
+The check that failed compared 406 names read by the scenes against 405 recorded as build inputs. The name it could not name was SHELL,
+and it could not name it because the failure message carried a count and no subject - the same family as the assertion count anchored
+on the wrong neighbour. The message now prints READ BUT NOT RECORDED with the difference, permanently.
+
+THE CAUSE IS TWO DEFINITIONS OF "THE READ SET" IN ONE FILE. The fixture build read all 406 names; the proof check skipped the
+process-surroundings ones and proved 405; the count check compared those two numbers against each other. They agreed until a scene read
+a name that is also process-surroundings, and one did: scenes/twr1.py:602 reads os.environ.get('SHELL') == '1', and SHELL is in
+scenecache._AMBIENT (beside COLUMNS, HOME, HOSTNAME, LANG, LINES). The set is now computed once, where the exclusion is declared, and
+both checks consume it: 405 in the read set, 405 recorded, 1 excluded, and the exclusion is printed on every run instead of being
+invisible.
+
+THE COLLISION IS REAL AND IS NOT FIXED BY THE EXCLUSION. A scene reads SHELL as its own flag, so a build with SHELL=1 is served from a
+cache entry built with SHELL unset, because _AMBIENT keeps it out of the cut key. The exclusion is right for COLUMNS and HOME and wrong
+for a name a scene treats as a knob. Two ways out and the parent decides: twr1.py renames its flag (their file), or scenecache stops
+treating a name as ambient when a scene reads it as a build input (my file, and a cut-key semantics change).
