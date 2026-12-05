@@ -2228,3 +2228,61 @@ So the audit carries a measured-shape line beside the topology line, not a later
      underside views discriminate. On a sheet for the user, pose the foot in GRASP, never flat.
 
 QUEUE, in order: rump pinches (measured, fix not yet applied), handle count, wing tips as explicit solids, claw shape.
+
+## The pinches are the TAIL'S OWN EDGE, and my first answer was wrong (Saturday 5 December, 01:06)
+
+MY EARLIER ENTRY IN THIS FILE IS WRONG and is left standing so the mistake is visible. I wrote that the fan's carrier
+sits 6.3 mm under the rump's skin at 0.48 of a cell, and that the fix was depth. The measurements do not support it:
+
+  the pinch points are 6.27 mm inside the TAIL bone's own field, and the NEXT nearest bone is 48 mm away
+  the fan's carrier at that x is 67 mm OUTSIDE the body; the nearest rectrix is 51 mm away; the nearest other bone 121 mm
+
+What I had done was read the body field AT the pinch points and attribute it to the carrier, without ever measuring the
+carrier's clearance. The field value at a pinch says where the pinch is, not what made it.
+
+WHAT IS ACTUALLY THERE. The tail bone at x = -0.256 is a slab about 13 mm thick: its own field runs +1.5 mm at
+z 0.200, -3.5 at 0.205, -4.2 at 0.210, +0.8 at 0.215, and it is inside only between z 0.2005 and 0.2135. In y it is
+inside to y +-0.06 and positive at +-0.08. So the pinch line lies along the slab's MIDPLANE at h 13 mm, and the slab
+is 1.0 cells thick.
+
+AND REFINING THE MESH DOES NOT FIX IT, WHICH IS THE IMPORTANT PART. At h = 10 mm the pinches do not go away, they
+MOVE: from y -0.028..+0.036 (the slab's middle) to y -0.057..+0.053 (its edges), and there are more of them. So it is
+not thickness and not a resolution setting. The tail's edge is a crease about one cell thick that the extractor cannot
+resolve, and refining only relocates the fault to the edge where it belongs.
+
+RULE: when refining a mesh MOVES a fault instead of removing it, the fault is a feature size relative to the cell, and
+no h will remove it. The feature has to be meshed - the tail as an explicit plate with a real edge, the way the claws
+now are - or its section needs an edge radius of two cells or more.
+
+## The nine-station angle field, as asked (Saturday 5 December, 01:06)
+
+Nine stations across the carrier's 284 mm width, spine tangent (-0.829, 0, -0.559), angle between the spine and the
+local surface normal at the emergence:
+
+  v -1.00  NO CROSSING, closest approach +32.1 mm at x -0.151
+  v -0.75  NO CROSSING, +23.0 mm at x -0.141
+  v -0.50  NO CROSSING, +13.0 mm at x -0.130
+  v -0.25  emerges u 0.077 at x -0.119 z 0.226, spine-vs-normal 59.6 deg, normal (-0.05, 0.55, -0.83)
+  v  0.00  emerges u 0.122 at x -0.132 z 0.217, spine-vs-normal 12.4 deg, normal (-0.69, 0.00, -0.72)
+  v +0.25  emerges u 0.077 at x -0.119 z 0.226, spine-vs-normal 59.6 deg, normal (-0.05, -0.55, -0.83)
+  v +0.50  NO CROSSING, +13.0 mm at x -0.130
+  v +0.75  NO CROSSING, +23.0 mm at x -0.141
+  v +1.00  NO CROSSING, +32.1 mm at x -0.151
+
+So the 25 degrees on the centre line was a property of the centre line: the spine crosses steeply at the middle
+(12.4 deg from the normal, i.e. 78 deg to the skin) and shallowly at the flanks (59.6 deg from the normal, 30 deg to the
+skin). And SIX OF NINE STATIONS NEVER CROSS THE SKIN AT ALL - the carrier is entirely outside the body from its first
+sample to its last at every station beyond v = +-0.25. The fan is attached at its centre third and floats at its flanks.
+That is a modelling fact worth its own line, and it is not what makes the pinches.
+
+## A retraction, and the lesson that covers three faults (Saturday 5 December, 01:06)
+
+`Network.dists` IS NOT DEFECTIVE. It returns a LIST of per-bone field arrays, one per bone, and `Network.field` takes
+their elementwise minimum (core/skin1.py:342-345). My probe treated that list as a 2-D array and indexed it by bone
+number, which produced "247 mm away" for a point 6 mm inside a bone. The factor of fifty was my bug. Nothing to route.
+
+THE COVERING LESSON, stated once for all three addresses: NO AGGREGATE COUNT OF THIS BODY IS AN INVARIANT. Components
+went 31 -> 48 without a shape change, pinch vertices went 18 -> 11 and then moved across the tail's section under a
+mesh refinement, and the slivers moved from the hallux to the wing tips under an edit that touched the feet. Only
+per-feature facts survive - which is why the sixteen foot solids and the eight eye solids are the only component
+numbers in this file worth quoting.
