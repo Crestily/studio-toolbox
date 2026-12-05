@@ -1827,3 +1827,36 @@ bounded re-measure - this is what makes the next push possible at all, since for
 (guard: estimate > 82.6 s, commit.sh:276) and --of cannot split a single pin. (b) the swing recorded and re-derived from the current
 box, with the unit target derived from swing and bound rather than written down as 47. Then the fourth: one home for a cost, so
 pin_state.json and pin_costs.json cannot disagree about test_sheet1.py again.
+
+## A floor is not a cost (2026-12-05, 01:15)
+
+LANDED: the killed bound is stored as a FLOOR. pin_costs.json holds a NUMBER for a measurement and an OBJECT for a floor:
+{"seconds": 100, "floor": true, "load": 0.96, "kills": 1, "at": ...}. A number is what a pin measured on this box; an object is the
+bound a run was KILLED at, which is a lower bound and nothing more. Storing the two in one shape is how a killed 100 s bound became
+"test_formcheck1.py costs 100 s", which then refused the very unit the number came from: the pin measures 41.5 s.
+
+  a floor is UNPLANNABLE. split_plan gives a floored pin a unit of its own and RESERVES it (nothing else is placed there), because
+  running that unit alone inside its bound IS the re-measure - a floor that shares a unit can never be re-measured, it is refused or
+  killed again and keeps its invented number forever.
+  the 30 per cent guard has nothing to compare against a floor, so the unit runs and says RE-MEASURE (not a refusal).
+  the run writes the measurement as a plain number, which CLEARS the floor.
+  --note-timeout marks only the pins in the killed unit that had no measurement (or a floor already), incrementing kills, and stamps
+  the load. A pin that already has a measurement KEEPS it: the kill is a fact about the unit's sum, not about any one member, and
+  pricing an individual pin from the bound would be the same fault in the other direction.
+  after two kills at the bound the pin is REFUSED, not re-measured a third time: two runs at the bound have both died, so the number
+  is not the fault and the PIN has to be split.
+  the budget does not hold a re-measure back: a floor unit is priced at its bound (100 s) against an 85 s budget, so the budget would
+  stop the sequence before the one unit that can turn the floor into a number, on every rerun, forever. The budget is a stopping
+  heuristic; PIN_BOUND is what bounds the unit.
+
+PROVED, in a scratch clone, all four ways: a seeded floor took a unit of its own and nothing else joined it; --check on that unit
+printed RE-MEASURE and replaced the floor with 1.56 s; --note-timeout raised kills to 2 and stamped load 0.03; --check at kills 2
+refused with the split message; and commit.sh --gates end to end printed RE-MEASURE for unit pin1, ran it (1 s, 16 assertions), and
+finished GATES COMPLETE with the floor gone.
+
+REPAIRED the live clone's table: test_formcheck1.py's 100.00 was a killed bound, so it is now a floor at 100 s, load 0.96, kills 1.
+The next run that has formcheck1 in scope re-measures it (41.5 s measured tonight) and the entry becomes a measurement.
+
+STILL OPEN, in the parent's order: (b) the 2.1x swing recorded and re-derived from the current box, with the unit target derived
+from swing and bound rather than written down; and one home for a cost, so pin_state.json and pin_costs.json cannot disagree about
+test_sheet1.py again (17.16 against 5.98).

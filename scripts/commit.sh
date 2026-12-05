@@ -219,6 +219,21 @@ while read -r _gl; do
       ;;
   esac
 done <<< "$_plan"
+# A FLOOR IS NOT AN ESTIMATE. 'FLOOR unit 1 pin core/test_formcheck1.py at_least 100 load 0.96 kills 1' says this unit's price
+# came from a bound a run was KILLED at, not from a measurement. The 30 per cent guard has nothing to compare in that case: the
+# refusal it would produce is the one that made the gate unpassable (a killed 100 s bound refused the 41.5 s pin it came from).
+declare -A _floor_kills=()
+while read -r _fl_l; do
+  case "$_fl_l" in
+    FLOOR\ unit\ [0-9]*)
+      _fk="$(printf '%s' "$_fl_l" | awk '{print $3}')"
+      _fp="$(printf '%s' "$_fl_l" | awk '{print $5}')"
+      _fa="$(printf '%s' "$_fl_l" | awk '{print $7}')"
+      _fn="$(printf '%s' "$_fl_l" | awk '{print $11}')"
+      [ -n "$_fk" ] && _floor_kills["pin$_fk"]="${_fn:-1}|${_fp}|${_fa}"
+      ;;
+  esac
+done <<< "$_plan"
 case "$_plan" in *REFUSED*) printf '%s\n' "$_plan" | grep REFUSED >&2 ;; esac
 _plan_units=0
 for _u in $_seq; do case "$_u" in pin*) [ -n "${_est[$_u]:-}" ] && _plan_units=$(( _plan_units + 1 ));; esac; done
@@ -270,13 +285,26 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     # the window cannot report its own verdict inside the window that runs it, so it is refused before it starts rather than
     # killed mid-way and reported as a red. Mesh has never been refused this way: 46 s against 82 s. It is a guard that has not
     # fired, which is a hypothesis - but the alternative is a rule that only exists for the units that happen to live in pins.py.
-    if [ "$_e" -gt "$(( _window * 7 / 10 ))" ]; then
+    if [ -n "${_floor_kills[$_u]:-}" ]; then
+      _fv="${_floor_kills[$_u]}"; _kk="${_fv%%|*}"; _rest="${_fv#*|}"; _pk="${_rest%%|*}"; _fa="${_rest#*|}"
+      if [ "${_kk:-1}" -lt 2 ]; then
+        echo "RE-MEASURE (not a refusal): unit ${_u} is priced by a FLOOR, not a measurement - ${_pk} was killed at ${_fa} s, and a floor is a lower bound. The 30 per cent rule has nothing to compare against it, so this unit runs: the pin is alone in it, the bound is ${PIN_BOUND}s, and what it measures replaces the floor." >&2
+      else
+        echo "REFUSED: unit ${_u} holds ${_pk}, whose only record is a floor and which has now been killed at its bound ${_kk} time(s). Two runs at the bound have both died, so the number is not the fault: the PIN has to be split. Nothing about it was measured - this is a refusal, not a red." >&2
+        exit 8
+      fi
+    elif [ "$_e" -gt "$(( _window * 7 / 10 ))" ]; then
       _solo_note=""
       case "$_plan" in *"group $(( ${_u#pin} ))/"*) _cnt="$(printf '%s\n' "$_plan" | awk -v k="${_u#pin}" '$2 ~ "^"k"/" {n=split($0,a,","); print n}')"; [ "$_cnt" = "1" ] && _solo_note=" This unit is a SINGLE pin: --of cannot split it any further, so the PIN itself has to be split - it can never report a verdict inside one window at this cost." ;; esac
       echo "REFUSED: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound.${_solo_note} The loud escape, if it must run anyway: STUDIO_ALLOW_OVERSIZE=1 (a bound that then kills it is exit 7, UNOBSERVED, not red)." >&2
       exit 8
     fi
-    if [ $(( $(date +%s) - _t_gates_start + _e )) -gt "$_budget" ]; then
+    _eb="$_e"
+    # A RE-MEASURE IS NOT BUDGETED. A floor unit is priced at its bound (100 s) against an 85 s budget, so the budget would stop the
+    # sequence before the one unit that can turn the floor into a number - and stop it again on every rerun, forever. The budget is a
+    # stopping heuristic, not a bound: what actually bounds this unit is PIN_BOUND.
+    [ -n "${_floor_kills[$_u]:-}" ] && _eb=0
+    if [ $(( $(date +%s) - _t_gates_start + _eb )) -gt "$_budget" ]; then
       echo "GATE UNITS: ${_budget}s budget cannot hold unit ${_u} (~${_e} s) after $(( $(date +%s) - _t_gates_start ))s spent. Stopping here and keeping the units that ran; run --gates again - it resumes at ${_u}." >&2
       break
     fi

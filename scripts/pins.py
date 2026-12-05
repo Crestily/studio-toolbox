@@ -208,11 +208,47 @@ def _costs_path():
     return os.path.join(_gitdir(), COSTS_FILE)
 
 
-def _measured():
+def _load_avg():
     try:
-        return {k: float(v) for k, v in json.load(open(_costs_path())).items()}
+        return float(open('/proc/loadavg').read().split()[0])
+    except Exception:
+        return None
+
+
+def _cost_entries():
+    """EVERY COST HAS A SHAPE, AND A FLOOR IS NOT A COST.
+
+    A NUMBER is a measurement of that pin on this box. An OBJECT is a FLOOR: the bound a run was KILLED at, which is a lower bound on
+    the cost and nothing more. Storing the two in the same shape is how a killed 100 s bound became "this pin costs 100 s", which then
+    refused the very unit the number came from (test_formcheck1.py: 100.00 recorded from a kill, 41.5 s measured when it was finally
+    run alone). A number that describes a bound and is read as a measurement is the instrument talking about itself.
+    """
+    try:
+        raw = json.load(open(_costs_path()))
     except Exception:
         return {}
+    out = {}
+    for k, v in raw.items():
+        if isinstance(v, dict):
+            out[k] = dict(seconds=float(v.get('seconds') or 0.0), floor=True, load=v.get('load'),
+                          kills=int(v.get('kills') or 1), at=v.get('at'))
+        else:
+            try:
+                out[k] = dict(seconds=float(v), floor=False, load=None, kills=0, at=None)
+            except Exception:
+                pass
+    return out
+
+
+def _measured():
+    """Measured costs only. A floor is excluded here, which is what makes a floored pin fall through to the unmeasured path in
+    split_plan and get a unit of its own - the run of that unit is the re-measure."""
+    return {k: e['seconds'] for k, e in _cost_entries().items() if not e['floor']}
+
+
+def _floor_of(path):
+    e = _cost_entries().get(path)
+    return e if (e and e['floor']) else None
 
 
 def _fallback_cost():
@@ -259,19 +295,36 @@ def split_plan(pins, of):
     the window (so it can never fire) or so close to the real cost that a healthy run trips it - both are the same failure, arrived at
     from opposite sides. So the set is split into units that each fit a window and the bound applies per unit.
     """
-    unmeasured = [q for q in pins if _cost(q) is None]
-    heavy = sorted((q for q in pins if _cost(q) is not None), key=lambda q: -_cost(q))
+    # A FLOOR GETS A UNIT OF ITS OWN, FIRST AND UNCONDITIONALLY. Running that unit alone inside its bound IS the re-measure, and a
+    # floor that shares a unit with anything else can never be re-measured: the unit's sum is refused or killed again and the pin keeps
+    # its invented number forever. (Unmeasured pins get the same treatment only until every group has one, because there can be twenty
+    # of them; a floor is rare and it is the one that cannot be planned around at all.)
+    _floored = [q for q in pins if _floor_of(q) is not None]
+    _rest = [q for q in pins if _floor_of(q) is None]
+    unmeasured = [q for q in _rest if _cost(q) is None]
+    heavy = sorted((q for q in _rest if _cost(q) is not None), key=lambda q: -_cost(q))
     groups = [[] for _ in range(max(1, of))]
     load = [0.0] * len(groups)
+    _has_unmeasured = set()
+    _reserved = set()          # a unit that holds a floor takes nothing else: that unit is the re-measure
+    for _i, _q in enumerate(_floored[:len(groups)]):
+        groups[_i].append(_q); load[_i] += _floor_of(_q)['seconds']; _reserved.add(_i)
+    for _q in _floored[len(groups):]:      # more floors than units: they queue and the plan says so
+        _i = load.index(min(load)); groups[_i].append(_q); load[_i] += _floor_of(_q)['seconds']
+
+    def _free(cands):
+        _f = [k for k in cands if k not in _reserved]
+        return _f or list(cands)
+
     for q in heavy:
-        i = load.index(min(load))
+        i = min(_free(range(len(groups))), key=lambda k: load[k])
         groups[i].append(q); load[i] += _cost(q)
     _fb = _fallback_cost()
-    _has_unmeasured = set()
     for q in sorted(unmeasured):
         # AN UNMEASURED ITEM DOES NOT SHARE A UNIT WITH ANOTHER UNMEASURED ONE. Two unknowns in one unit are two fictions added
         # together, and the unit that the plan called 18 s then ran 65 s. Alone, the run measures it and the entry exists next time.
-        _cand = [k for k in range(len(groups)) if k not in _has_unmeasured] or [load.index(min(load))]
+        _all = _free(range(len(groups)))
+        _cand = [k for k in _all if k not in _has_unmeasured] or _all
         i = min(_cand, key=lambda k: load[k])
         groups[i].append(q); load[i] += _fb; _has_unmeasured.add(i)
     return groups, load, unmeasured
@@ -560,12 +613,29 @@ def main(argv):
             _c = json.load(open(_cf))
         except Exception:
             _c = {}
+        _old = _cost_entries()
+        _marked = []
         for _q in _g:
-            _c[_q] = max(float(_c.get(_q, 0) or 0), _secs)
+            _e = _old.get(_q)
+            # A PIN THAT HAS A MEASUREMENT KEEPS IT. The kill is a fact about the UNIT's sum, not about any one member, and pricing an
+            # individual pin from the bound would be the same fault in the other direction. Only a pin with no measurement (or with a
+            # floor already) is marked: that is the one the unit could not vouch for.
+            if _e and not _e['floor']:
+                continue
+            _c[_q] = dict(seconds=_secs, floor=True, load=_load_avg(),
+                          kills=((int(_e['kills']) + 1) if (_e and _e['floor']) else 1),
+                          at=time.strftime('%Y-%m-%dT%H:%M:%S'))
+            _marked.append(_q)
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
-        print('RECORDED TIMEOUT: unit %d of %d was killed at %.0f s, so its %d pin(s) are now costed at %.0f s - a LOWER BOUND, '
-              'not a measurement: %s' % (grp, of, _secs, len(_g), _secs, ', '.join(os.path.basename(q) for q in _g)), file=sys.stderr)
-        print('the next plan will refuse this unit rather than kill it again', file=sys.stderr)
+        print('RECORDED FLOOR: unit %d of %d was killed at %.0f s (load %s). %d pin(s) had no measurement and are now FLOORS, not '
+              'costs, at "at least %.0f s": %s'
+              % (grp, of, _secs, _load_avg(), len(_marked), _secs,
+                 ', '.join(os.path.basename(q) for q in _marked) or 'none'), file=sys.stderr)
+        print('a floor is UNPLANNABLE: the next plan gives each of them a unit of its own, and running that unit is the re-measure - '
+              'what it measures replaces the floor. After two kills at the bound the pin itself has to be split.', file=sys.stderr)
+        if len(_marked) < len(_g):
+            print('the other %d pin(s) in that unit keep their MEASURED cost: %s'
+                  % (len(_g) - len(_marked), ', '.join(os.path.basename(q) for q in _g if q not in _marked)), file=sys.stderr)
         return 0
     if mode != 'list':
         pins = expand_items(pins)
@@ -578,6 +648,15 @@ def main(argv):
                 print('NO MEASURED COST in this clone (%d): %s - costed at %.1f s each for planning only; the run that touches them '
                       'measures them and writes the entry' % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured),
                                                              _fallback_cost()))
+            _fl = [(k + 1, q, _floor_of(q)) for k, g in enumerate(groups) for q in g if _floor_of(q)]
+            for _k, _q, _e in _fl:
+                print('FLOOR unit %d pin %s at_least %.0f load %s kills %d'
+                      % (_k, _q, _e['seconds'], _e['load'], _e['kills']))
+            if _fl:
+                print('A FLOOR IS NOT A COST (%d): %s. Each was recorded when a run was KILLED at its bound, so it is a lower bound and '
+                      'nothing more. A floor is unplannable: the unit that holds it runs that pin ALONE as its own re-measure, and the '
+                      'number it measures replaces the floor. Two kills at the bound and the PIN has to be split.'
+                      % (len(_fl), ', '.join(os.path.basename(q) for _k, q, _e in _fl)))
             print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
             return 0
         pins = groups[max(0, min(len(groups) - 1, grp - 1))]
@@ -586,7 +665,22 @@ def main(argv):
         # because the box swings 2.1x on the same binary (nproc 1, nineteen agents).
         _window = float(os.environ.get('STUDIO_WINDOW', '118'))
         _est = load[grp - 1]
-        if _est > 0.7 * _window:
+        _guard = _est
+        _fl_here = [(q, _floor_of(q)) for q in pins if _floor_of(q)]
+        if _fl_here:
+            _q, _e = _fl_here[0]
+            if len(pins) == 1 and _e['kills'] < 2:
+                print('RE-MEASURE (not a refusal): this unit is one pin priced by a FLOOR, not a measurement - it was killed at %.0f s '
+                      'on load %s, %d time(s). Running it alone inside the full %.0f s window IS the re-measure; the number it measures '
+                      'replaces the floor.' % (_e['seconds'], _e['load'], _e['kills'], _window), file=sys.stderr, flush=True)
+                _guard = 0.0          # a floor is not an estimate, so there is nothing for the 30 per cent rule to compare
+            else:
+                print('REFUSED: unit %d of %d holds a pin whose only record is a FLOOR (killed at %.0f s on load %s, %d time(s)): %s. '
+                      'A floor is not a cost and cannot be planned around. If the unit holds more than that pin, re-plan with more '
+                      'units; if it IS that pin, two runs at the bound have both died and the PIN has to be split.'
+                      % (grp, of, _e['seconds'], _e['load'], _e['kills'], os.path.basename(_q)), file=sys.stderr)
+                return 8
+        if _guard > 0.7 * _window:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
             print('REFUSED: unit %d of %d is annotated at ~%.0f s against a %.0f s window - within 30 per cent, so it cannot report its own '
