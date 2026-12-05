@@ -1,6 +1,15 @@
 import sys, os, time, numpy as np
 sys.path[:0] = ['/tmp/tb/core']
 import shade1
+# PATH PIN (added when the coverage path became a default-able axis (c) change). Every number this file prints, or every
+# picture it writes, is derived from a render, so the render path is NAMED here instead of inherited: when the default
+# flips, these numbers stay where they were measured. Remove the pin deliberately, and re-measure if you do.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 from PIL import Image
 prefix, W, H = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 d = np.load('/tmp/tb/out/fox_%s.npz' % prefix)

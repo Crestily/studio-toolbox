@@ -5,6 +5,15 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 import shade1, flower_legend as F
+# PATH PIN (added when the coverage path became a default-able axis (c) change). Every number this file prints, or every
+# picture it writes, is derived from a render, so the render path is NAMED here instead of inherited: when the default
+# flips, these numbers stay where they were measured. Remove the pin deliberately, and re-measure if you do.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 W, H = int(sys.argv[2]), int(sys.argv[3]); SS = int(sys.argv[4]) if len(sys.argv) > 4 else 2
 EXPO = float(sys.argv[5]) if len(sys.argv) > 5 else 1.0
 t = time.time(); parts, V = F.assemble(); print('build %.1fs pts %d' % (time.time() - t, sum(len(p['verts']) for p in parts)), flush=True)

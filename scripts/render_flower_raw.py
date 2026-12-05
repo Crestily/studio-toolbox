@@ -5,6 +5,15 @@ sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
 import numpy as np
 from PIL import Image
 import shade1, flower_legend as F
+# PATH PIN (added when the coverage path became a default-able axis (c) change). Every number this file prints, or every
+# picture it writes, is derived from a render, so the render path is NAMED here instead of inherited: when the default
+# flips, these numbers stay where they were measured. Remove the pin deliberately, and re-measure if you do.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 mode, pre = sys.argv[1], sys.argv[2]
 NEUTRAL = [dict(dir=tuple(F.LIGHT), color=(1, 1, 1), intensity=1.0, shadow=True), dict(dir=(0.7, 0.55, 0.3), color=(1, 1, 1), intensity=0.35, shadow=False)]
 W, H, SS, EXPO = 1200, 1450, 2, 1.2

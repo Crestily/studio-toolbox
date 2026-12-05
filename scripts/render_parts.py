@@ -7,6 +7,15 @@ sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
 import numpy as np
 from PIL import Image
 import shade1
+# PATH PIN (added when the coverage path became a default-able axis (c) change). Every number this file prints, or every
+# picture it writes, is derived from a render, so the render path is NAMED here instead of inherited: when the default
+# flips, these numbers stay where they were measured. Remove the pin deliberately, and re-measure if you do.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 a = [x for x in sys.argv[1:] if not x.startswith('--')]; clay = '--clay' in sys.argv
 S = importlib.import_module(a[0]); view = a[1]; out = a[2]
 W = int(a[3]) if len(a) > 3 else 900; H = int(a[4]) if len(a) > 4 else 900; SS = int(a[5]) if len(a) > 5 else 2

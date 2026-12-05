@@ -6,6 +6,15 @@ central rows (mean) and worst row (max). Flat across magnification = scale-free.
 import sys, os, numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [ROOT + '/core']
 import shade1
+# PATH PIN (added when the coverage path became a default-able axis (c) change). Every number this file prints, or every
+# picture it writes, is derived from a render, so the render path is NAMED here instead of inherited: when the default
+# flips, these numbers stay where they were measured. Remove the pin deliberately, and re-measure if you do.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 from cam import _cam
 def box(T, L=6.0, Hh=6.0, h=0.45):
     """Box whose faces are meshed at vertex pitch h (the way a mesher hands a part to the renderer: vertices about h apart)."""

@@ -230,7 +230,12 @@ render_flower.py, render_flower_raw.py, render_points_flat.py, fox_render.py.
 PINS TODAY: core/shade1.py, scripts/subpixel_probe.py, subpixel_profile.py, tower_thin_proof.py, coverage_ledger.py,
 coverage_area_probe.py.
 
-THE PIN, mechanically, before the default flips: at the top of each inheriting script,
+APPLIED (5:14 PM): all 18 inheriting files now pin the path with the wrapper below - 13 through their "import shade1"
+line and 5 (wire_width_probe, tube_width_probe, eye_luma, eye_read, projected_ab) through their "import numpy as np,
+shade1" line. Every edited file was compiled after the edit. Verified inert on wire_width_probe.py: its table is
+unchanged (ratios 12.06 / 2.07 / 6.70 / 4.14 / 10.05, the same numbers behind the footer), because the pin names today's
+default. So the pins cost nothing now and hold the numbers when the default flips.
+THE PIN, mechanically: at the top of each inheriting script,
     _pin = shade1.render_parts
     def _pinned(*a, **k):
         k['subpixel_coverage'] = False      # every number this script prints is pixel-derived; name the path here

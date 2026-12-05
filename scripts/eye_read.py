@@ -8,6 +8,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT + '/core', ROOT + '/scenes', ROOT]
 os.environ['MSC_VIEW'] = 'front'
 import skin_face as S, shade1, head_masses as HM
+# PATH PIN: every number this file prints is derived from a render, so the render path is NAMED here, not inherited.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 from PIL import Image
 from cam import _cam
 OUT = sys.argv[1]; az = float(sys.argv[2]); el = float(sys.argv[3]); d = float(sys.argv[4])

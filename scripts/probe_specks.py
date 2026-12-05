@@ -19,6 +19,15 @@ H = int(sys.argv[4]) if len(sys.argv) > 4 else 480
 os.environ['MSC_VIEW'] = {'side': 'side', 'pass': 'side'}.get(VIEW, 'front')
 import skin_face as S
 import shade1
+# PATH PIN (added when the coverage path became a default-able axis (c) change). Every number this file prints, or every
+# picture it writes, is derived from a render, so the render path is NAMED here instead of inherited: when the default
+# flips, these numbers stay where they were measured. Remove the pin deliberately, and re-measure if you do.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 import numpy as _np
 from cam import _cam
 

@@ -1,5 +1,12 @@
 import sys; sys.path[:0]=['/tmp/studio-toolbox/core']
 import numpy as np, shade1
+# PATH PIN: every number this file prints is derived from a render, so the render path is NAMED here, not inherited.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 def tube(r,L,n=26,m=200):
     th=np.linspace(0,2*np.pi,n,endpoint=False); z=np.linspace(0,L,m)
     V=np.array([[r*np.cos(t),r*np.sin(t),zz] for zz in z for t in th]); F=[]

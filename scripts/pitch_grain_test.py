@@ -4,6 +4,15 @@ region_std over 32 px blocks, and how many ORIGINAL vertices survive. usage: pyt
 import sys, os, numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [ROOT + '/core']
 import shade1
+# PATH PIN (added when the coverage path became a default-able axis (c) change). Every number this file prints, or every
+# picture it writes, is derived from a render, so the render path is NAMED here instead of inherited: when the default
+# flips, these numbers stay where they were measured. Remove the pin deliberately, and re-measure if you do.
+_pin_render_parts = shade1.render_parts
+def _pinned_render_parts(*a, **k):
+    k['subpixel_coverage'] = False
+    return _pin_render_parts(*a, **k)
+shade1.render_parts = _pinned_render_parts
+
 budget = int(float(sys.argv[1])) if len(sys.argv) > 1 else 1_500_000
 keep = bool(int(sys.argv[2])) if len(sys.argv) > 2 else False
 nu, nv_ = 160, 120
