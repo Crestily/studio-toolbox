@@ -154,3 +154,19 @@ that happen to span an edge. They sit at z deciles 0, 30, 60, 90 and 120 (1200 t
 and floor band levels, and they are spread evenly round the azimuths. So this is not a corner artefact at the window: it is
 2.8 per cent of the whole surface, concentrated where a horizontal band meets a vertical wall, and the window corner is
 only where the key light made it visible.
+
+### Crease split: the defect is addressed, and the picture went flat
+
+_split_creases() in twr1.py: one vertex copy per cluster of faces whose normals agree within CREASE (default 30 deg), so a
+face carries the normal of its own plane. The surface is untouched - no vertex moves, no face is added - and the export
+still writes MESHES_TRUE, the unsplit measured mesh. SPLIT=0 turns it off and says so.
+  stone 190 880 -> 206 593 verts, faces 381 754 -> 381 754
+  frame 148 800 -> 297 600 verts (every vertex duplicated: the frame is all 90 deg edges, so it is now flat shaded)
+  slab   14 400 ->  28 800 verts, same
+p66 is p64's exact view with the split. The sill band's median falls 175 -> 139, p99 225 -> 209, max 232 -> 230. So the
+bright band was the blended normals and it is gone, but the whole picture is FLATTER and darker than before: the wall
+reads about 140 where it read 175. That is consistent with the wall's own 24 facets (15 deg apart, under the threshold)
+having been shaded with slightly averaged normals that tilted toward the key light, and it needs checking rather than
+calling a fix: an over-split and a correct split look the same in a single image.
+Next: run CREASE=45 and CREASE=20 on the same view, and report the wall's per-facet normal spread, so the threshold is
+chosen from a measurement rather than from this picture.

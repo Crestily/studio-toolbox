@@ -611,15 +611,64 @@ if SCUT:
     _c2 = _B2.check(G['stone'][0])
     print('[section] horizontal cut at z=%.2f m: closed %s, manifold %s, boundary %d, tris %d'
           % (_z, _c2.get('closed'), _c2.get('manifold'), _c2.get('boundary_edges', -1), len(G['stone'][0][1])))
-MESHES = {k: merge(p) for k, p in G.items() if p}
+MESHES_TRUE = {k: merge(p) for k, p in G.items() if p}
 _rss('MESHES after the cut')
+
+
+def _split_creases(v, f, crease_deg=30.0):
+    """One vertex copy per cluster of faces whose normals agree within crease_deg, so a face that spans a sharp edge
+    carries the normal of ITS plane instead of an average of two. The surface is unchanged - no vertex moves, no face is
+    added - only the vertex list is split, which is what lets the renderer shade a 90 degree edge as a 90 degree edge.
+    Why this and not retriangulation: the geometry measures clean (closed, manifold, 0 boundary) and only the shading is
+    wrong, so the mesh that the numbers describe must not be touched. The split mesh is for RENDERING; the export and the
+    checks keep MESHES_TRUE."""
+    tri = v[f]
+    fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    fn = fn / np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    vi = f.ravel(); fi = np.repeat(np.arange(len(f)), 3)
+    o = np.argsort(vi, kind='stable'); vi = vi[o]; fi = fi[o]
+    cosT = float(np.cos(np.radians(crease_deg)))
+    new_id = np.empty(len(vi), np.int64)
+    nid = 0; start = 0; n = len(vi)
+    while start < n:
+        end = start
+        while end + 1 < n and vi[end + 1] == vi[start]: end += 1
+        reps = []
+        for j in range(start, end + 1):
+            nf = fn[fi[j]]
+            best = -1; bd = -2.0
+            for idx, (rn, _) in enumerate(reps):
+                d = float(nf @ rn)
+                if d > bd: bd = d; best = idx
+            if best >= 0 and bd >= cosT:
+                new_id[j] = reps[best][1]
+            else:
+                reps.append((nf, nid)); new_id[j] = nid; nid += 1
+        start = end + 1
+    nf2 = np.empty(len(f) * 3, np.int64); nf2[o] = new_id
+    nv = np.zeros((nid, 3), np.float64); nv[new_id] = v[vi]
+    return nv, nf2.reshape(-1, 3)
+
+
+# SPLIT=0 turns the crease split off, and says so: a control that does nothing is worse than no control, so this one
+# prints which mesh the picture came from.
+if os.environ.get('SPLIT') == '0':
+    MESHES = MESHES_TRUE
+    print('[build] SPLIT=0: render normals are the area-weighted per-vertex average - sharp edges shade as blends', flush=True)
+else:
+    _cr = float(os.environ.get('CREASE', 30.0))
+    MESHES = {}
+    for _k, (_v, _f) in MESHES_TRUE.items():
+        _sv, _sf = _split_creases(_v, _f, _cr)
+        MESHES[_k] = (_sv, _sf)
+        print('[build] %-6s crease split at %.0f deg: %d verts -> %d, faces %d -> %d' % (_k, _cr, len(_v), len(_sv), len(_f), len(_sf)), flush=True)
 
 if os.environ.get('EXPORT'):
     # A saved mesh so another agent can render the tower without building it: the scene build is what costs the box.
     _dir = os.path.join(ROOT, 'exports'); os.makedirs(_dir, exist_ok=True)
     _p = os.path.join(_dir, os.environ.get('EXPORT_NAME', 'twr1_mesh.npz'))
     _arr = {}
-    for _k, (_v, _f) in MESHES.items():          # merged, for rendering
+    for _k, (_v, _f) in MESHES_TRUE.items():     # merged, UNSLIT: the export is the measured mesh
         _arr[_k + '_V'] = np.asarray(_v, np.float32); _arr[_k + '_F'] = np.asarray(_f, np.int32)
     for _k, _pieces in G.items():                # per piece, because a merged group is not one closed solid
         for _i, (_v, _f) in enumerate(_pieces):
