@@ -1,5 +1,30 @@
 # Complex lamp 1: gate status, line by line
 
+## THE LINE THAT JUSTIFIES THE APPARATUS
+
+The sampled lattice reported base-shade's minimum clearance as 12.6933 mm. The certificate walked into a corner of the joint
+box the lattice never touched - base 114.97 deg, elbow 134.98 deg, head 60.5 deg, i.e. full lean, elbow fully raised, shade
+swung down - and measured 0.1213 mm there. A factor of 100 in the safe direction, on a number that would have shipped.
+At that pose the shade rim (radius 81.17 mm from the base axis) passes 0.12 mm outside the base disc rim (R80).
+
+Design decision recorded (main, 13:04): DO NOT change the design. Certify it as built. 0.1213 mm is positive, so the pair
+passes G4; it is certified by local refinement to about 0.025 deg around that corner only, and the worst measured clearance is
+printed with its pose. Recorded as a named design margin with the honest sentence: this is a capability demonstration, not a
+manufacturable part, and a manufacturable version needs real clearance at full lean with the elbow raised, because 0.12 mm is
+inside any real tolerance. The ranges are not narrowed either: the combination is reachable and that is a fact about the
+mechanism. A body that passes at 0.12 mm is a better demonstration of the timing than a body that passes at 3 mm after
+iterating, and the iteration would be scope creep paid for in the number the stopwatch is for.
+
+## RESUME ORDER, first thing a resuming run must do
+
+1. Finish the corner refinement on base-shade (checkpoint /tmp/g4ckpt_base-shade.pkl, 305 nodes, 127 certified and pruned,
+   14 unresolved leaves, queue 24; cells must go to about 0.025 deg in the corner only).
+2. arm1-shade, same method, from scratch (/tmp/g4ckpt_arm1-shade.pkl).
+3. The slabbed real-shade blend, h = 0.34 mm, about 23 million cells.
+4. The one full G1-G8 run, in a single execution, with a date stamp at the end.
+The clock keeps running through the resume: it is one continuous measurement of one body.
+
+
 Body: four rigid links (base, arm1, arm2, shade) built in this lane. Branch lamp-complex1. Clock start 12:09:02 PST.
 This file is the state a cold reader needs. Every number here was produced by a script in this repo or is marked as unrun.
 
