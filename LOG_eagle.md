@@ -3139,3 +3139,35 @@ the outline that would confirm it is the missing piece above.
 THE REGISTER: core/test_fanbowtie1.py is EXPECTED-RED as ACCEPTED, NOT OWED, with the four addresses and the prohibition -
 the body may not be used as an operand for any boolean, shell or assembly until the four are resolved. Its expiry date is a
 requirement of scripts/pins.py, which refuses a dateless exemption and refuses an expired one; it is not a promise to fix.
+
+## THE ACCEPTED FAULT, RECORDED HERE BECAUSE THE GATE NO LONGER ENFORCES IT (Saturday 5 December, 08:58)
+
+core/test_fanbowtie1_body.py is a BASELINE TEST now, not a gate pin. It builds the eagle body at h 13 mm, takes about 22 s
+alone and does not finish inside a 100 s gate unit under load, so it runs only under `python3 scripts/pins.py --all` and is
+named on a commented line in scripts/pins.txt with that reason. Its expected_red.txt entry is DELETED: pins.py appends every
+registered test to every gate unit after the plan is cut, so the registration was pulling it back into the gate six times
+unpriced, and an entry guarding a test that no longer runs in the gate is the invisible-with-a-reason state the coverage
+check exists to catch. The detector pin, four known-answer cases in milliseconds, stays in the gate.
+
+THE FAULT, ACCEPTED AND NOT OWED:
+
+  THE EAGLE BODY IS NOT A SOLID. It is a surface that passes through itself at four chord-end vertices:
+
+    840  (-0.0297, -0.2490, 0.3639)
+   1027  (-0.0295,  0.2473,  0.3638)
+   3309  ( 0.1206, -0.0663,  0.3396)
+   3374  ( 0.1210,  0.0640,  0.3398)
+
+  THE CAUSE IS NOT DETERMINED. The body passes boundary 0, non-manifold-edge 0 and an even chi, and it is still not a solid;
+  the vertex-fan test is the only instrument in the tree that sees it.
+
+  CONSEQUENCE, AND IT IS THE OPERATIVE LINE: THE BODY MAY NOT BE USED AS AN OPERAND for any boolean, shell or assembly until
+  the four are resolved. A declared fault that reads as harmless is worse than an owed one, because the next person treats a
+  non-solid as a solid.
+
+  REVIEW DATE: 2026-12-19. This is a date to re-read the fault, not a promise to fix it - the eagle exam is parked until the
+  taper question comes back from Mohamed, and the four vertices stay declared until someone resolves them.
+
+  WHERE THE EVIDENCE IS: the shelf-state entry above carries what is settled, what is not, the one missing piece (the outline
+  on the branch the distance actually takes), the nine surface points with their field unit coordinates, and the |x| above
+  1.0 with a negative field distance as the strongest lead - labelled a lead and not a conclusion.

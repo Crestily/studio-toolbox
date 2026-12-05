@@ -69,7 +69,9 @@ core/test_fanbowtie1.py  # 0.0 s: the vertex-fan DETECTOR on cases with known an
                          # two fans at a vertex through a path elsewhere in the mesh and reported 0 bowties on a mesh with 4, so the
                          # instrument is what this pin pays for. The eagle BODY case is core/test_fanbowtie1_body.py and is NOT here:
                          # it builds the body (22 s) for a parked exam, and it is registered EXPECTED-RED instead.
-# core/test_fanbowtie1_body.py  # EXCLUDED ON PURPOSE, 22 s: builds the eagle body at h 13 mm and fails on its 4 registered
-#                               # bowtie vertices. Too slow for a gate already 85 s long and it is a parked exam, so it lives
-#                               # in expected_red.txt as ACCEPTED, NOT OWED, with the four addresses. It exits 0 when the count
-#                               # reaches 0, which makes the register line stale and fails the gate through the rot check.
+# core/test_fanbowtie1_body.py  # BASELINE, NOT A GATE PIN, 22 s under load: builds the eagle body at h 13 mm and reports its
+#                               # four registered bowtie vertices. It is run by `python3 scripts/pins.py --all` and never by a commit
+#                               # gate. It was registered in expected_red.txt first and that was the mistake: pins.py appends every
+#                               # registered test to EVERY gate unit after the plan is cut, so this one ran six times, unpriced, and did
+#                               # not finish inside 100 s under load - the gate failed on it all evening. The register entry is deleted
+#                               # and the accepted-fault record lives in LOG_eagle.md, where a parked exam's accepted fault belongs.
