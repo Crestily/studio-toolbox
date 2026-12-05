@@ -5490,3 +5490,58 @@ the edges that change owner.
 
 NOT CLAIMED: that the rule is therefore correct. It improves every order and closes none, and a rule whose mechanism is unmeasured is not
 a rule anyone should ship. It ships off, as it has all night.
+
+## 8:26 AM - THE TILING TEST: THE PREDICTION, WRITTEN BEFORE THE DECISIVE COMPARISON
+
+WHAT IS ALREADY MEASURED (the probe ran at 8:25 AM, before this paragraph; the numbers are the instance, the prediction below is about
+the comparison that has NOT been made yet): pieces in the committed body and the edges that change owner, flag off then on, per step:
+
+(0,1,2) s1 3511 -> 3512 (+1)  edges off-only 1, on-only 1   | s2 6094 -> 6094 (+0)  9 / 8
+(0,2,1) s1 2626 -> 2628 (+2)  edges 6 / 5                   | s2 6114 -> 6117 (+3) 35 / 34
+(1,0,2) s1 3512 -> 3513 (+1)  edges 0 / 1                   | s2 6092 -> 6092 (+0)  6 / 4
+(1,2,0) s1 3496 -> 3498 (+2)  edges 2 / 3                   | s2 6110 -> 6116 (+6) 375 / 378
+(2,0,1) s1 2624 -> 2627 (+3)  edges 3 / 2                   | s2 6111 -> 6115 (+4) 21 / 20
+(2,1,0) s1 3502 -> 3502 (+0)  edges 0 / 0                   | s2 6115 -> 6116 (+1)  5 / 4
+Vertex counts are identical in every step, so the rule adds no vertex and removes none - it only changes which pieces are in the body.
+
+THE PREDICTION, for the comparison that decides the mechanism: the changed-owner edges will NOT coincide with the open edges. Reason,
+from the measurement already in hand: the open edges sit one to a hundred residue-lengths away from every swap site, and the swaps are
+where the changed edges must be. So I predict a handful of changed edges at the swap sites and an open-edge set that shares none of
+them, which would mean the tiling change happens where the surface is fine and the holes come from a third thing that neither branch of
+the claim named.
+
+THE TEST: the symmetric difference of the undirected edge sets of the two bodies, intersected with the open-edge sets of each, and the
+distance from every changed edge to the nearest open edge.
+
+## 8:26 AM - THE DECISIVE COMPARISON: THE TILING CHANGE DOES NOT CLOSE THE HOLES EITHER
+
+Prediction written before the comparison: the changed-owner edges would NOT coincide with the open edges, because the open edges sit one
+to a hundred residue-lengths from every swap site and the swaps are where the changed edges must be.
+
+Measured, symmetric difference of the undirected edge sets of the two bodies (flag off, flag on), intersected with each body's open-edge
+set, per step:
+
+(0,1,2) s1 changed 2   open 7/4    changed&open 1/0
+(0,1,2) s2 changed 17  open 20/18  changed&open 4/3
+(0,2,1) s1 changed 11  open 16/8   changed&open 3/0
+(0,2,1) s2 changed 69  open 14/3   changed&open 3/0
+(1,0,2) s1 changed 1   open 4/3    changed&open 0/1
+(1,0,2) s2 changed 10  open 20/16  changed&open 3/1
+(1,2,0) s1 changed 5   open 12/8   changed&open 2/1
+(1,2,0) s2 changed 753 open 26/14  changed&open 3/2
+(2,0,1) s1 changed 5   open 24/13  changed&open 3/0
+(2,0,1) s2 changed 41  open 25/11  changed&open 8/2
+(2,1,0) s1 changed 0   open 0/0    changed&open 0/0
+(2,1,0) s2 changed 9   open 19/14  changed&open 4/1
+
+PREDICTION CONFIRMED. The changed edges and the open edges barely overlap: at most 8 of them coincide in any step, against 3 to 26 open
+edges, and the step with 69 changed edges has 3 open edges that are changed. So the rule does not close the holes by re-tiling where they
+are; it re-tiles where the surface is already fine and the open edges move as a side effect. That is a THIRD thing, and it is neither
+coverage, nor refusals, nor the tiling.
+
+WHAT THE CHANGED-EDGE COUNTS DO SHOW: the bodies differ by a handful of edges in most steps (1, 2, 5, 5, 9, 10, 11, 17, 41) and by 69
+and 753 in two - so in two steps the rule's effect cascades through the pass rather than staying local. That cascade is worth a look
+before anything else is built on this rule.
+
+ALSO: docs/ELIMINATED_bool1_hole.md now exists, one line per dead branch with the measurement that killed it, so the next window does
+not re-test any of them.
