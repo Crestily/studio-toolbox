@@ -492,10 +492,24 @@ if os.environ.get('SHELL') == '1':
         _inn.append(np.column_stack([_L[:, :2] - _nn[:, :2] * SHELL_T, _L[:, 2]]))
     _Vs, _Fs = _hollow_shell(_out, _inn)
     add('shell', (_Vs, _Fs))
-    _st = stats(_Vs, _Fs)
+    # THE AUDIT IS bool1.check, the same one behind the boolean's boundary-edge count. A quantity the audit does not
+    # return is NOT printed as a default: the old line used .get with -1/None/nan defaults and printed
+    # "closed None manifold None boundary -1 non-manifold -1 volume nan" while exiting 0, i.e. it claimed a
+    # measurement it never took. Now a missing key stops the build.
+    try:
+        from core import bool1 as _bool1
+    except Exception:
+        import bool1 as _bool1
+    _c = _bool1.check((_Vs, _Fs))
+    _need = ('closed', 'manifold', 'boundary_edges', 'nonmanifold_edges', 'volume')
+    _miss = [k for k in _need if k not in _c]
+    if _miss:
+        print('[shell] NOT MEASURED: the audit returned no %s - the build will not print a quantity it did not compute'
+              % ', '.join(_miss), flush=True)
+        raise SystemExit(2)
     print('[shell] T %.2f m, %d rings x %d points: %d verts %d faces | closed %s manifold %s boundary %d non-manifold %d volume %.2f m3'
-          % (SHELL_T, _nring, _L.shape[0], len(_Vs), len(_Fs), _st.get('closed'), _st.get('manifold'),
-             _st.get('boundary_edges', -1), _st.get('nonmanifold_edges', -1), _st.get('volume', float('nan'))), flush=True)
+          % (SHELL_T, _nring, _L.shape[0], len(_Vs), len(_Fs), _c['closed'], _c['manifold'],
+             _c['boundary_edges'], _c['nonmanifold_edges'], _c['volume']), flush=True)
 
 _rss('floor bands + plates')
 if _fr:
