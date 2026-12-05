@@ -1005,3 +1005,21 @@ end is a cap, so the wing's root cap is exactly what those commits changed.
 **So the statement the instrument supports is:** 201 of 224 root-ring points lie outside the trunk - the FRACTION is
 stable, and it is the claim; the gap is 65 mm on the current tree at every cell tested, and the 30 mm figure is withdrawn
 because it does not reproduce. A number that changes when the cap does is a reading of the cap, not of the wing.
+
+## THE ROW'S NUMBERS DO NOT MOVE ON THE FIXED BANDS
+
+Re-run after the band-parameter fix, 6 vanes, 46 deg, 300 x 55 mm, gap 0.200 mm, exact flat slabs for crossing and the
+band functions for clearance:
+
+| row | worst clearance | crossing points |
+|---|---|---|
+| A, per-sheet | +0.656 mm = **3.28x** | **2207** of 27540, all five pairs |
+| B, inherited | +0.200 mm = **1.00x** | none by construction |
+
+So the bug changed the LAYOUT and not the two numbers, which is the expected outcome and worth stating: an offset family
+gives exactly thickness + gap wherever two bands overlap, whatever the parameter values are, and the per-sheet row's
+crossing and its 3.28x come from its own construction, not from the carrier's parameterisation. The band fix is a
+position fix.
+
+The shell test (`bool1.inside`) is now OFF by default (`FR_SHELL=0`) rather than crashing the script: it failed its own
+control (9 of 416 inside at a 5 mm separation) and the inherited row needs no test at all.
