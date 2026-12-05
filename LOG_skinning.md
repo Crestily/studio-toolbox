@@ -271,3 +271,21 @@ same script with the same arguments built different geometry before and after: c
 beside it, the same way it needs h and the closest approach. `core/provenance.py` makes it mechanical: `require_clean()`
 raises on a dirty tracked tree (untracked files and the run's own outputs excepted), and `stamp()` writes
 `core_commit`, `tree_dirty` and `stamp_utc` into every npz. One build per process stays as hygiene, not as a fix.
+
+## 2026-12-04 16:08-16:11 - rho at h 0.0025: the gap widens, and closest approach does not grow
+
+Head-neck, collar on, kernel core41 9c25857, tight box (x 0.80-1.05, y +/-0.09, z 1.40-1.80), band x 0.85-1.00 /
+z 1.45-1.75 as in measure_horse_head.py. Tool: handover/sweep_rho.py (refuses a dirty tree).
+
+| h | rho 0.030 | rho 0.090 | ratio |
+|---|---|---|---|
+| 0.010 | 5 of 4,469 (0.11%) | 18 of 4,374 (0.41%) | 3.6x |
+| 0.005 | 15 of 17,812 (0.08%) | 37 of 17,505 (0.21%) | 2.6x |
+| 0.0025 | 20 of 63,653 (0.03%) | 95 of 58,498 (0.16%) | 5.3x |
+
+Fold-backs 0 at every point. Closest approach 0.58-0.66 cells at every h and it does not grow with refinement.
+
+Two readings. The rho difference is geometry, not faceting: both fractions fall monotonically with the cell and the
+gap between the two rhos widens. And no fold-back zero at this junction can be certified by refining alone, because
+the sheets sit about half a cell apart at every resolution rather than converging to a real gap. Before spending an
+hour on h 0.00125 to clear a STATUS cell, know that it will not.
