@@ -873,3 +873,27 @@ deg +1.51%. So the residual crease does track L_c/k at fixed contact length.
 E. curved parent: NOT RUN. The script is linear and takes >100 s; the sandbox command limit is 120 s and the process is killed when
 the call returns. Next wake: slice the script by line ranges (setup 1..130 + A/B 131..171, C/D 172..312, E 313..379) so each piece
 fits, and report all five parts together.
+
+## 4:38 PM - part E (curved parent) DID run, via a slice; and the sandbox kills detached jobs, so "run it detached" is not available here
+
+Main's advice was to run the script detached and collect it later. That does not work in this sandbox: a background process is
+terminated when the bash call returns (measured earlier tonight with nohup: the run was killed at the call boundary and printed
+"detached child processes were terminated after bash returned"). Slicing DID work, with one fix: the slice needed `rng` from part C,
+so it is defined explicitly in the slice. Part E ran in 103 s that way.
+CORRECTION OF MY OWN EARLIER CLAIM: the slice is not "three partial answers" - the setup is self-contained and the rng is the only
+carried state; with it defined, part E runs standalone.
+GAP: only the last three of the four curved-parent configurations were captured (the output was tailed, not written to a file). The
+two cylinder configurations scrolled off and are NOT reported here; next run writes the whole part to a file.
+
+Part E as captured (contact loop extent measured on the plain-min mesh, 1873-3108 verts per config):
+  sphere Rp=0.13 rc=0.1 alpha=45: plain -0.09% vs MC, crease 40.7 deg, loop 0.212 x 0.211
+    smin k=0.02 L/k=10.6 crease 4.2 | k=0.05 L/k=4.2 5.3 | k=0.095 L/k=2.2 6.4
+    round k=0.02 5.2 | k=0.05 5.7 | k=0.095 6.3
+  sphere Rp=0.25 rc=0.1 alpha=90: plain +0.08% vs MC, crease 56.8 deg, loop 0.210 x 0.210
+    smin 9.3 / 4.4 / 3.6      round 7.4 / 4.9 / 3.2
+  sphere Rp=0.25 rc=0.1 alpha=45: plain +0.02% vs MC, crease 61.0 deg, loop 0.212 x 0.212
+    smin 8.0 / 3.3 / 2.7      round 12.4 / 4.4 / 2.4
+FINDING: on a curved parent the ordering is NOT uniform. Round is worse than smin at the loosest k on the large spherical parent
+(12.4 vs 8.0 deg at L/k=10.6) and better only at the tightest (2.4 vs 2.7 at L/k=2.2). So "the rounded union leaves less crease"
+is a flat-parent statement; on a curved parent it flips with the ratio. That is worth carrying into any recommendation about which
+operator to prefer.
