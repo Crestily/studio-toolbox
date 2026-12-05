@@ -669,3 +669,29 @@ THE THREE PINS THAT WERE NEVER SEEN RED NOW HAVE BEEN. Each was broken at the th
 What that buys, stated plainly: each of the three pins is executed and each one sees its own subject. It does NOT prove
 the pins see everything their subjects can do wrong - one break per pin is one break - but a pin that has never been red
 was a candidate for the seventh "assertion that was never executed", and it no longer is.
+
+## 12:38 - module 5's candidate read from origin: join1 is a field-join engine, not a continuity solver
+Read at origin/main 49cb8b7 (the hash it was pushed at), not from a description:
+  core/join1.py    join(fields, k, op, h, ...)  fuse/fillet two solids (rounded union or polynomial smooth min), weld, validate
+                   junction_report(...)        -> crease_deg, dvol_pct, maxout, lift_area, worst_aspect, n_aspect_over
+                   FIXED_JUNCTIONS / run_fixed(op)
+  core/join1_baseline.json: round, cyl-cyl 90 crease 10.96 deg / 45 deg 27.42 / 20 deg 58.53; child-in-cyl 90 5.03 / 45 51.46
+There is no declared-order API in it: no order parameter, no gap in mm, no oriented normal-angle pair, so the "G0 with zero
+gap still reads 180 degrees" probe is not in that file. `git grep -i continuity` over core/ and scripts/ at that hash finds
+core41, formcheck1, keys1, relief1 and a few scripts, none of which constructs continuity to a declared order.
+CONSEQUENCE, stated as a measurement rather than a preference: module 5 has no candidate to adopt, and the nearest numbers
+in either engine answer different questions - join1's crease_deg (10.96 deg at the sharpest concave dihedral on the 90 deg
+cylinder junction) and this kernel's frame_error (0.0181 deg on the tail carrier, 0.0038 deg on the arch) are neither of
+them a gap plus a normal angle at a declared order. Quoting either as a continuity measurement would be a number that
+answers a different question, which is worse than no number because it looks like an answer.
+Module 5 therefore stays unwritten, waiting on a path and a commit that actually contains the API.
+
+## 12:38 - the orientation ladder's own negative controls (the check has now been seen to fail)
+A check that has never been observed to fail is a sentence. Both breaks below are passed by a closure-plus-chi pin, which
+is exactly what core/test_kernel1.py had this morning:
+  as built            winding PASS (0 repeated, 0 unpaired) | volume +0.01000000 | chi 2
+  A invert every face winding PASS (0 repeated, 0 unpaired) | volume -0.01000000 | chi 2   <- only the SIGN sees it
+  B flip one face     winding FAIL (3 repeated, 3 unpaired)  | volume +0.00997807 | chi 4  <- winding and chi see it
+So the volume sign is the first check that sees a wholly inverted solid, which is the fault that passed every topology
+test on a taper at half volume in another lane. Both breaks are now permanent assertions in the pin (9c), so the ladder
+fails loudly if any of its three rungs stops seeing what it was added to see.
