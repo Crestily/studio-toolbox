@@ -2418,3 +2418,31 @@ NOT FLIPPED. The default stays 'material' until a body that the material oracle 
 and the first attempt at exactly that ran past the 115 s cap inside shade1_building's own subtracts (it got much further than before:
 degenerate splits, nudges 1-4, a rolled-back pass at 1624 -> 1234 boundary edges). The build did not finish, so nothing is claimed about
 it. That is the first thing next run.
+
+## 8:07 PM - the arithmetic test on shade1_building: TWO of its seven boundary loops are the area filter's footprint
+
+The build was made to yield the defective mesh instead of dying on it: B.union is wrapped so the FIRST result carrying a defect is captured
+and the build's own exception is then caught. Captured at the same point the error names - 5389 faces, 8097 edges, 0 nm / 0 flip / 27
+boundary. Loops and their side lengths (mm), with the collinearity test a + b = c:
+
+    loop 0: 4 edges  57.6865, 57.9587, 3473.0418, 3473.3252
+    loop 1: 4 edges  48.0364, 48.2537, 3473.0486, 3473.3252
+    loop 2: 4 edges  56.7219, 56.9795, 3473.0421, 3473.3252
+    loop 3: 4 edges  42.1459, 43.1268, 3473.0573, 3473.3252
+    loop 4: 3 edges   1.1765, 395.2217, 396.3982   COLLINEAR: 1.1765 + 395.2217 = 396.3982
+    loop 5: 5 edges   0.3338, 1.5211, 63.6298, 1039.9412, 1105.4239
+    loop 6: 3 edges   0.5684, 52.1531, 52.7215    COLLINEAR: 0.5684 + 52.1531 = 52.7215
+
+SO THE STAIR'S FAULT IS PRESENT HERE TOO - two of the seven loops are exact a + b = c triangles, which is the footprint of a degenerate face
+deleted by the area filter at line ~824/829. It is NOT the whole story: five of the seven loops are four- and five-sided and no collinear
+triple explains them, and the four 4-edge loops carry two 3.47 m sides, i.e. building-scale edges, not sub-millimetre stitching.
+
+THE THREE-BODY STATUS, STATED HONESTLY:
+    spiral stair        2 holes, both proved a + b = c / needle   -> the area filter's footprint
+    shade1_building     7 loops; 2 are a + b = c, 5 are not       -> the area filter PLUS at least one other fault
+    tower pair          1 loop of 5 edges                         -> cannot be a + b = c on three sides; something else
+So the shared SHAPE across the three bodies is real and the shared CAUSE is established for the stair, PARTLY for shade1_building, and not
+at all for the tower pair.
+
+AND THE ORACLE WAS THE BLOCKER, CONFIRMED: this run used CONTAIN_ORACLE='closure', and the classification of the defective mesh went through
+where the material control refused it. The count is what the study needed; the control was asking the body to prove it was a solid.
