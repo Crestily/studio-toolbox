@@ -504,17 +504,23 @@ def _ellipse_deviation(w, h, n=None, outline=None, m=256):
     w, h, n may be per-path-sample arrays; outline is (len(w), m, 2) unit outlines or None. Returns 0.0 for a true ellipse.
     """
     w = np.atleast_1d(np.asarray(w, float)); h = np.atleast_1d(np.asarray(h, float))
-    worst = (0.0, 0.0, 0)
+    worst = (0.0, 0.0, 0, 0.0)
     if outline is not None:
         O = np.asarray(outline, float)
         for i in range(len(w)):
+            # THE REFERENCE IS THE ELLIPSE OF THE OUTLINE'S OWN EXTENTS IN METRES, not of the (w, h) coefficients. A caller may carry
+            # its metric INSIDE the outline (w = h = 1.0, a0 = the real radius); comparing that outline scaled by 1.0 against the
+            # ellipse of half-extents 1.0 reports the section 980 mm - 98% - off an ellipse it IS. The deviation is a property of the
+            # SHAPE, so it has to be scale-invariant: what the outline is, not what the coefficients say it is.
+            ax = float(np.abs(O[i][:, 0]).max()) * w[i]
+            ay = float(np.abs(O[i][:, 1]).max()) * h[i]
             p = O[i] * np.stack([w[i], h[i]])
             r = np.hypot(p[:, 0], p[:, 1])
             th = np.arctan2(p[:, 1], p[:, 0])
-            r_e = 1.0 / np.sqrt((np.cos(th) / w[i]) ** 2 + (np.sin(th) / h[i]) ** 2)
+            r_e = 1.0 / np.sqrt((np.cos(th) / max(ax, 1e-12)) ** 2 + (np.sin(th) / max(ay, 1e-12)) ** 2)
             d = float(np.max(np.abs(r - r_e)))
             if d > worst[0]:
-                worst = (d, d / min(w[i], h[i]), i)
+                worst = (d, d / max(min(ax, ay), 1e-12), i, min(ax, ay))
         return worst
     nn = np.atleast_1d(np.asarray(2.0 if n is None else n, float))
     t = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False)
@@ -528,7 +534,7 @@ def _ellipse_deviation(w, h, n=None, outline=None, m=256):
         r_e = 1.0 / np.sqrt((np.cos(th) / w[i]) ** 2 + (np.sin(th) / h[i]) ** 2)
         d = float(np.max(np.abs(r - r_e)))
         if d > worst[0]:
-            worst = (d, d / min(w[i], h[i]), i)
+            worst = (d, d / min(w[i], h[i]), i, min(w[i], h[i]))
     return worst
 
 
@@ -709,7 +715,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         # and the run SAYS SO with the measured deviation. The object always builds; the derived choice is what changes, and it
         # changes in the open. A refusal here stopped the eagle's egg trunk (3.99 mm off, 5.4%) and its wing airfoil (46.5 mm,
         # 238%) - two objects that build perfectly well with a flat end - which is how this was found.
-        _dv, _fr, _di = _ellipse_deviation(w, h, n, SHT)
+        _dv, _fr, _di, _ext = _ellipse_deviation(w, h, n, SHT)
         if _fr > SWEEP_ELLIPSE_TOL:
             # Name the way out the caller is already nearest, so the refusal is a next step and not a wall.
             _h = []
@@ -734,10 +740,8 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                     "- at path position %.3f, against a tolerance of %.1f%% (%.3f mm). The round cap is a half-ellipsoid of that "
                     "bounding box, so it would end the sweep in a shape the section is not (measured: h 30 mm on a 10 mm wall "
                     "ended in a 56 mm lens, 5.6x the wall).%s"
-                    % (_what, 1000.0 * _dv, 100.0 * _fr,
-                       1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), float(u[_di]),
-                       100.0 * SWEEP_ELLIPSE_TOL,
-                       1000.0 * SWEEP_ELLIPSE_TOL * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), _near))
+                    % (_what, 1000.0 * _dv, 100.0 * _fr, 1000.0 * _ext, float(u[_di]),
+                       100.0 * SWEEP_ELLIPSE_TOL, 1000.0 * SWEEP_ELLIPSE_TOL * _ext, _near))
             if _cf is False:      # an explicit A/B on a section that is not an ellipse: the dome, named as the bounding box it is
                 print('sweep_field: cap ROUND -> THE DOME AT THE CALLER\'S REQUEST (cap_follow=False). ' + _msg +
                       ' The dome is the bounding box of this section, so here it ends the sweep in a shape the section is not; '

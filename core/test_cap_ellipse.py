@@ -1,13 +1,15 @@
-"""Pin for the round cap's capability check, in BOTH directions: an ellipse builds round with nothing said, and a section that is
-not an ellipse BUILDS with a flat cap and a printed deviation.
+"""Pin for the round cap, in BOTH directions, and for the cap's GEOMETRY rather than the flag that chose it.
 
-Measured case behind it: the capital's leaf passes h = 30 mm on a 10 mm wall and every leaf ended in a lens 56 mm thick, 5.6x the
-wall, because the round cap is a half-ellipsoid of the section's BOUNDING box.
+The case behind it: the capital's leaf passes h = 30 mm on a 10 mm wall and every leaf ended in a lens 56 mm thick, 5.6x the wall,
+because the round cap is a half-ellipsoid of the section's BOUNDING box. Then the first version REFUSED the non-elliptical section,
+which stopped the eagle's egg trunk (3.99 mm off, 5.4%) and its wing airfoil (46.5 mm, 238%) - objects that build perfectly well.
+A check on a derived quantity must not refuse the input it was derived from, so the cap changes and the run says so.
 
-And the correction behind the pin: the first version REFUSED the non-elliptical section, which stopped the eagle's egg trunk
-(3.99 mm off, 5.4%) and its wing airfoil (46.5 mm, 238%) - objects that build perfectly well with a flat end. A check on a derived
-quantity must not refuse the input it was derived from, so the cap degrades and the run says so. A pin that tested only the
-refusal would have passed on that version and told nobody.
+WHAT THIS PIN ASSERTS NOW: the contract moved from "a non-elliptical outline degrades to a FLAT cap" to "it keeps a cap that
+FOLLOWS THE OUTLINE, flat only when the caller asks for flat, and the dome only where the section really is an ellipse". A pin that
+asserts some flag equals 1 tests the label. So the assertions here are on the FIELD: where the cap's surface actually is. The
+decisive one is a SQUARE section, where the two caps differ by millimetres at the same point - the section-following cap reaches
+sqrt(2)*sc*w along the diagonal, the dome only sc*w - so a cap that is secretly the bounding box fails the pin.
 """
 import io, os, sys, contextlib
 import numpy as np
@@ -23,10 +25,9 @@ def chk(name, cond, extra=''):
     ok = ok and cond
 
 ctrl = np.array([[0, 0, 0], [0, 0, 0.3], [0, 0, 0.6]], float)
-PROBE = np.array([[0.0, 0.0, 0.602]])          # just past the end: negative inside a cap, positive outside a flat end
+PROBE = np.array([[0.0, 0.0, 0.602]])
 
 def build(section, **kw):
-    """sweep_field with stdout captured: (field, printed text)."""
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         f = C.sweep_field(ctrl, section, ds=0.005, **kw)
@@ -37,15 +38,13 @@ d2 = C._ellipse_deviation(np.array([0.010]), np.array([0.030]), np.array([2.0]))
 chk('an ellipse deviates from itself by nothing', d2[0] < 1e-12 and d2[1] < 1e-10, d2)
 d5 = C._ellipse_deviation(np.array([0.010]), np.array([0.030]), np.array([5.0]))
 chk('a superellipse with n = 5 deviates by millimetres, and says so as a fraction too', d5[0] > 0.001 and d5[1] > 0.1, d5)
-sq = np.array([[[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]]])
-chk('a square outline is far from its ellipse', C._ellipse_deviation(np.array([0.010]), np.array([0.010]), None, sq)[1] > 0.2)
 
-# ---- DIRECTION ONE: an ellipse gets the round cap, and nothing is said
+# ---- DIRECTION ONE: an ellipse gets a cap, and nothing is said
 f, out = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round')
-chk('an elliptical section builds ROUND', float(f(PROBE)[0]) < 0.0, float(f(PROBE)[0]))
+chk('an elliptical section builds a REAL cap past the end', float(f(PROBE)[0]) < 0.0, float(f(PROBE)[0]))
 chk('and says nothing: no degradation line for a case the cap was designed for', 'ROUND ->' not in out, out.strip()[:80])
 
-# ---- DIRECTION TWO: a section that is not an ellipse BUILDS, with a flat cap and the deviation on the record
+# ---- DIRECTION TWO: a section that is not an ellipse BUILDS, with the outline-following cap and the deviation on the record
 f5, out5 = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='round')
 chk('a superellipse with n = 5 BUILDS - the object is not refused', True, float(f5(PROBE)[0]))
 chk('the cap it got is a REAL cap, not a flat cut: the field is negative past the end', float(f5(PROBE)[0]) < 0.0, float(f5(PROBE)[0]))
@@ -57,6 +56,37 @@ chk('the line prints the tolerance as an absolute mm as well as a fraction',
 chk('the line names the section and the path position', 'superellipse with n = 5.00' in out5 and 'path position' in out5, '')
 chk('the line carries the measured 56 mm case', '56 mm' in out5 and '5.6x the wall' in out5, '')
 
+# ---- THE OBJECT, NOT THE LABEL: a SQUARE section, where the two caps differ by millimetres at one point
+sq = np.array([[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]])
+SEC_SQ = (0.010, 0.010, 2.0, 0.0, 0.0)
+CA = 0.010                                   # cap_depth * min(reach) = 1.0 * 0.010
+P_DIAG = np.array([[0.011 / np.sqrt(2), 0.011 / np.sqrt(2), 0.6 + 0.5 * CA]])
+f_follow, out_follow = build(SEC_SQ, cap='round', shape=sq, cap_follow=True)
+f_dome, out_dome = build(SEC_SQ, cap='round', shape=sq, cap_follow=False)
+chk('the section-following cap reaches the OUTLINE, not the bounding box: a diagonal point inside the square cap is inside the field',
+    float(f_follow(P_DIAG)[0]) < 0.0, float(f_follow(P_DIAG)[0]))
+chk('and the dome, at the same point, is OUTSIDE: so this pin fails if the cap is secretly the bounding box',
+    float(f_dome(P_DIAG)[0]) > 0.0, float(f_dome(P_DIAG)[0]))
+chk('the point is a real interior point of the object, not a gap: the same point below the end is inside the prism',
+    float(f_follow(np.array([[0.00778, 0.00778, 0.595]]))[0]) < 0.0,
+    float(f_follow(np.array([[0.00778, 0.00778, 0.595]]))[0]))
+chk('asking for the dome on a non-elliptical section is allowed AND named as the bounding box it is',
+    'THE DOME AT THE CALLER' in out_dome and 'cap_follow=True' in out_dome, out_dome.strip()[:80])
+chk('the cap CLOSES: inside just below the tip, outside just past it',
+    float(f_follow(np.array([[0.0, 0.0, 0.6095]]))[0]) < 0.0 and float(f_follow(np.array([[0.0, 0.0, 0.6105]]))[0]) > 0.0,
+    (float(f_follow(np.array([[0.0, 0.0, 0.6095]]))[0]), float(f_follow(np.array([[0.0, 0.0, 0.6105]]))[0])))
+
+# ---- the cap is sized from the OUTLINE, so a caller carrying its metric in the outline gets a cap the size of its outline
+t = np.linspace(0, 2 * np.pi, 64, endpoint=False)
+ell = np.stack([np.cos(t), np.sin(t)], -1)
+g_follow = C.sweep_field(ctrl, (1.0, 1.0, 2.0, 0.0, 0.0), ds=0.005, cap='round', shape=0.02 * ell, cap_follow=True)
+g_dome = C.sweep_field(ctrl, (1.0, 1.0, 2.0, 0.0, 0.0), ds=0.005, cap='round', shape=0.02 * ell)
+chk('an outline-metric section gets a cap 0.02 m deep, not one 1.0 m deep: the cap closes where the OUTLINE does',
+    float(g_follow(np.array([[0.0, 0.0, 0.619]]))[0]) < 0.0 < float(g_follow(np.array([[0.0, 0.0, 0.625]]))[0]),
+    (float(g_follow(np.array([[0.0, 0.0, 0.619]]))[0]), float(g_follow(np.array([[0.0, 0.0, 0.625]]))[0])))
+chk('which is the difference that matters: sized from w and h, the same section would still be inside at 0.625',
+    float(g_dome(np.array([[0.0, 0.0, 0.625]]))[0]) < 0.0, float(g_dome(np.array([[0.0, 0.0, 0.625]]))[0]))
+
 # ---- the only refusal is a caller who demands round AND supplies no fallback
 try:
     C.sweep_field(ctrl, (0.010, 0.030, 5.0, 0.0, 0.0), ds=0.005, cap='round', cap_fallback=False)
@@ -66,26 +96,36 @@ except ValueError as e:
     chk('and that refusal names the rule', 'refusal belongs on the input' in str(e), str(e)[-140:])
 
 # ---- the other ways out still work
+f_flat, _ = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='flat')
+chk("cap='flat' is unaffected: a flat cut is positive past the end", float(f_flat(PROBE)[0]) > 0.0, float(f_flat(PROBE)[0]))
 _keep = C.SWEEP_CAP_LIMIT
 try:
-    C.SWEEP_CAP_LIMIT = 1
-    f_lim, out_lim = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='round')
-    chk('SWEEP_CAP=1 keeps a real cap and says nothing: it is the same cap the fallback picks',
-        'ROUND ->' not in out_lim and float(f_lim(PROBE)[0]) < 0.0, (out_lim.strip()[:60], float(f_lim(PROBE)[0])))
+    C.SWEEP_CAP_LIMIT = 1        # the DEPRECATED seed still builds the cap, so a scene that assigns it keeps working
+    f_seed, out_seed = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='round')
+    chk('the deprecated SWEEP_CAP seed still gives a real cap and says nothing (it is the cap the fallback picks)',
+        'ROUND ->' not in out_seed and float(f_seed(PROBE)[0]) < 0.0, (out_seed.strip()[:60], float(f_seed(PROBE)[0])))
 finally:
     C.SWEEP_CAP_LIMIT = _keep
-f_flat, _ = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='flat')
-chk("cap='flat' is unaffected", float(f_flat(PROBE)[0]) > 0.0, float(f_flat(PROBE)[0]))
 
-# ---- outlines: an elliptical outline keeps its cap, a non-elliptical one degrades and says so
-t = np.linspace(0, 2 * np.pi, 64, endpoint=False)
-ell = np.stack([np.cos(t), np.sin(t)], -1)
-f_o, out_o = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round', shape=ell)
-chk('an elliptical outline builds round and says nothing', 'ROUND ->' not in out_o and float(f_o(PROBE)[0]) < 0.0, out_o.strip()[:60])
-f_s, out_s = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round', shape=ell ** 3)
-chk('a non-elliptical outline BUILDS with a real cap and names itself as an outline',
-    float(f_s(PROBE)[0]) < 0.0 and 'an outline of' in out_s and 'SECTION-FOLLOWING' in out_s,
-    out_s[out_s.find('section is'):out_s.find('section is') + 40])
+# ---- THE CHEAPER SEARCH MUST NOT MOVE THE FIELD. Kept here because a fix that changes no answer is a fix, not a change.
+def grid(f, ds):
+    xs = [np.arange(lo, hi + ds * 0.5, ds) for lo, hi in zip(f.bmin, f.bmax)]
+    return np.stack(np.meshgrid(*xs, indexing='ij'), -1).reshape(-1, 3)
+_keep_tip = C.SWEEP_TIP_SEARCH
+try:
+    for nm, sec in (('fat n=5 w/h 4', (0.010, 0.040, 5.0, 0.0, 0.0)), ('thin n=2.6 w/h 5', (0.020, 0.004, 2.6, 0.0, 0.0))):
+        C.SWEEP_TIP_SEARCH = 'full'
+        fa = C.sweep_field(ctrl, sec, ds=0.004, cap='round', cap_follow=True)
+        Q = grid(fa, 0.004)
+        a = fa(Q)
+        C.SWEEP_TIP_SEARCH = 'cone'
+        b = C.sweep_field(ctrl, sec, ds=0.004, cap='round', cap_follow=True)(Q)
+        fin = np.isfinite(a) & np.isfinite(b) & (np.abs(a) < 1e8) & (np.abs(b) < 1e8)
+        chk('the cone gate and the golden search give the SAME field as the shipped search (%s, %d points)' % (nm, int(fin.sum())),
+            float(np.max(np.abs(a[fin] - b[fin]))) == 0.0 and int((np.sign(a[fin]) != np.sign(b[fin])).sum()) == 0,
+            '%.6f mm' % (1000 * float(np.max(np.abs(a[fin] - b[fin])))))
+finally:
+    C.SWEEP_TIP_SEARCH = _keep_tip
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

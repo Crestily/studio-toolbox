@@ -564,3 +564,19 @@ wanders by about a hundred. Comparing 5,830 to 5,716 reports a change that is ne
 CAP, also in this commit: the golden-section search is 14 evaluations rather than 22 (0.618**12 = 0.0032 of the cap depth, 0.03 mm
 on a 10 mm cap, a tenth of a cell). Eagle STAGE=2 EH=0.006: 14.2 s on the shipped search, 9.0 s at 22 evaluations, 8.0 s at 14,
 5.3 s on the dome. Field identical to the shipped search on both accuracy grids (0.0000 mm, 0 sign flips).
+
+## 16:58 - the cap pin moves onto the new contract, and the deviation had to become scale-invariant first
+test_cap_ellipse.py is rewritten to assert the OBJECT, not the label. The decisive check is a SQUARE section at half a cap depth:
+the section-following cap reaches sqrt(2)*sc*w = 12.25 mm along the diagonal, the dome only sc*w = 8.66 mm, so a point at 11 mm is
+INSIDE the first and OUTSIDE the second - a cap that is secretly the bounding box fails the pin. Also pinned: the cap closes (inside
+just below the tip, outside just past it); an outline-metric section gets a cap the size of its OUTLINE (0.02 m, not 1.0 m); the
+dome on a non-elliptical section is allowed and named; the deprecated SWEEP_CAP seed still builds; cap='flat' is untouched; the one
+refusal is cap_fallback=False; and the cone gate + golden search give the SAME field as the shipped search (75,395 and 19,471
+points, 0.000000 mm, 0 sign flips) - kept in the test, because a fix that changes no answer is a fix, not a change.
+FOUND WHILE WRITING IT, and fixed: _ellipse_deviation compared the outline scaled by (w, h) against the ellipse of (w, h), so a
+caller that carries its metric INSIDE the outline (w = h = 1.0, a0 = the real radius) was reported 980 mm - 98% - off an ellipse it
+IS, and the fallback fired on it for no reason. The reference is now the ellipse of the OUTLINE'S OWN extents in metres, which makes
+the measure scale-invariant - a deviation is a property of the SHAPE, not of the coefficients. The message prints that same extent,
+so "of min(w,h)" now means the section's real size.
+LAW, from main: A FIX CAN RE-CREATE THE FAULT IT FIXED, IN THE PLACE THE FIX CREATED. Any gate introduced to bound a search has at
+least two sides and each needs its own argument; the proof that both are right is that the two forms agree to the last digit.
