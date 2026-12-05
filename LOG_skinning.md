@@ -3792,3 +3792,30 @@ frac>120 0.378. Bimodal both, both directions agree within 2 deg on every percen
 antiparallel case still is not exercised (highest 155, as tilted piercing).
 WITHDRAWN IN PLACE: the 84.27 / 84.26 mm seat-back separation above. It described the export that was at HEAD at 11:12, which is no longer
 the body at HEAD. Anyone confirming that separation against a stale mesh would confirm a number for a body that no longer exists.
+
+## 2026-12-05 11:25 - THE BOTH-DIRECTIONS TABLE FOR THE SEAT ASSEMBLY; A BOUND IS NOT A DISTANCE; IDENTICAL LEVELS PRINT ONCE
+THE SEAT-BACK 96.966 mm WAS PRODUCED WITH ZERO CANDIDATE TRIANGLES IN BOTH DIRECTIONS, so it is an upper bound by vertex sampling,
+and the three "levels" were one number copied three times rather than three refinements.
+GENERAL FORM, NOW A RULE IN THE INSTRUMENT: a refinement table whose levels are identical must print once with a note, because
+identical rows read as convergence and are usually a signal that nothing refined. core/joincheck_mesh1.py rows_table() does it, and
+it labels every min|d| MEASURED (candidate triangles found, a surface distance sampled at that level, and it moves with refinement)
+or BOUND (no candidates in the band: the exact A-vertex-nearest-B distance over the WHOLE body, an upper bound that refining cannot
+improve). A number's label says which quantity it is, not how confident the reading feels.
+SECOND RULE (parent, 11:24, from the A->B finding): a gap between two bodies is a BOUND until both directions agree on it. Two
+directions measured, or one direction labelled a bound.
+TABLE (data/desk_chair at HEAD, 20716-tri parts; driver scripts/joincheck_chair1.py; markdown copy written for the parent):
+ pair          direction      verdict    min|d| mm  is       flips per level  edges mm           psi   nu pctl 5/25/50/75/95            >120   <60
+ seat/back     seat->back     SEPARATED  96.966     BOUND    0/0/0            -                   -     -                               -      -
+ seat/back     back->seat     SEPARATED  96.965     BOUND    0/0/0            -                   -     -                               -      -
+ seat/spine    seat->spine    CROSSING   0.014      MEASURED 100/198/394      6.53/3.27/1.63      44.5  [39.2,42.9,86.6,134.4,145.5]   0.414  0.416
+ seat/spine    spine->seat    CROSSING   0.002      MEASURED 174/348/694      6.48/3.24/1.62      45.8  [39.4,44.5,90.2,134.0,145.1]   0.389  0.389
+ spine/back    spine->back    CROSSING   0.001      MEASURED 90/180/360       8.15/4.08/2.04      28.5  [20.7,30.5,87.7,151.5,155.0]   0.378  0.392
+ spine/back    back->spine    CROSSING   0.001      MEASURED 62/126/254       6.80/3.40/1.70      26.1  [20.4,23.6,87.7,153.9,154.8]   0.378  0.409
+SEAT-BACK, BOTH DIRECTIONS AGREE AND IT IS STILL A BOUND: 96.966 and 96.965 mm, 1 um apart, each from the other body's nearest vertex.
+Agreement rules out one direction's sampling artefact; it does not make the quantity a surface distance, and the true surface-to-surface
+distance can only be SMALLER. What is certain here needs no distance: neither body has a single triangle within 30 mm of the other, in
+either direction, so the seat and the back do not meet and are joined only through the spine. That is a statement about the band, and it
+is the one the design can lean on.
+JUNCTIONS, BOTH DIRECTIONS, 2 s on the export at HEAD: CROSSING in all four directed readings, flips non-decreasing with refinement,
+min|d| 0.001-0.014 mm. nu bimodal everywhere (frac>120 0.378-0.414, frac<60 0.389-0.416), highest 155.0, both directions within 2 deg on
+every percentile. The crevice side of a real body is present; the near-180 antiparallel case is still not exercised.
