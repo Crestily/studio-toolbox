@@ -41,6 +41,14 @@ def run(links, pair, budget=80, ckpt=None):
     asm, rm = setup(links)
     js = PAIRS[pair]; k = '%s-%s' % pair
     ckpt = ckpt or '/tmp/g4ckpt_%s.pkl' % k
+    jp = ckpt.replace('.pkl', '.json').replace('/tmp/', 'data/')
+    if not os.path.exists(ckpt) and os.path.exists(jp):
+        d = json.load(open(jp))
+        st = dict(nodes=d['nodes'], bound_pruned=d['bound_pruned'], leaves=d['leaves'],
+                  worst=(d['worst'][0], d['worst'][1]), fails=d['fails'],
+                  stack=[tuple((a, b) for (a, b) in node) for node in d['stack']])
+        pickle.dump(st, open(ckpt, 'wb'))
+        print('loaded checkpoint from data/ (%d nodes, queue %d)' % (st['nodes'], len(st['stack'])), flush=True)
     if os.path.exists(ckpt):
         st = pickle.load(open(ckpt, 'rb'))
         print('resuming %s: %d nodes done, queue %d' % (k, st['nodes'], len(st['stack'])), flush=True)
