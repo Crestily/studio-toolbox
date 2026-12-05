@@ -167,6 +167,11 @@ def write(outdir, name, pas, view, kind, img, W, H, lo, hi):
     h = hashlib.sha256(open(tmp, 'rb').read()).hexdigest()[:8]
     fin = os.path.join(outdir, '%s_p%02d_%s_%s_%s.png' % (name, pas, view, kind, h))
     os.replace(tmp, fin)
+    # A RUN THAT REPORTS A VIEW AND SAVES NOTHING IS THE SILENT-FAILURE FAMILY: p78 printed "view front 59.7 px/m
+    # 256858 points" and wrote no file at all. The written path is asserted, so a view that does not reach disk
+    # fails the run instead of appearing in a report.
+    if not (os.path.exists(fin) and os.path.getsize(fin) > 0):
+        raise RuntimeError('render reported a view but wrote no file: %s' % fin)
     print('  wrote %s' % os.path.basename(fin))
 
 

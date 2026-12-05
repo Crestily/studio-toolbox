@@ -1731,3 +1731,20 @@ The SUM line is a single early step and does not track the bias, while the measu
 degrees, so up_bias is a live control on the crown and the SUM diagnostic is not the measurement to rank it by.
 p79 (up_bias 0.30, no ground) is narrower and more upright than p77 and reads as a broom rather than a broadleaf, so
 0.30 overshoots; the useful range is between 0.10 and 0.30.
+
+## Chord table: departure tangent against chord elevation, and up_bias 0.20
+Per branch: the departure tangent (first four nodes, from vertical) and the chord elevation (base to tip, above
+horizontal). Long branches are those over 1 m.
+
+    TIP_UP 0.10: departure p10/50/90 29/66/84 deg; chord -25/13/51; long branches (184) -35/9/45
+    TIP_UP 0.20: departure 24/49/83;            chord 0/41/63;  long branches (211) -9/46/65
+    TIP_UP 0.30: departure 20/37/59;            chord 22/58/72; long branches (232) 26/62/76
+
+At 0.10 the chord sits BELOW the departure tangent, so branches leave flat and droop - that is the shelf. At 0.30 the
+chord is well above it and the crown reads as a broom. The crossover is near 0.22, and 0.20 gives a chord median of
+41 degrees with long branches at 46: laterals that rise and arch. p80 is rendered at 0.20 with no ground.
+
+Also: GROUND=0 removes the ground mesh (the "ground plane at" line disappears) but the thin arc under the flare
+remains in the picture, so the arc is drawn from one of the five branch kinds rather than from the ground. The root
+system is the likely source, but roots are not a separate kind, so excluding them from the record views needs the
+scene to keep the root system out of the kinded mesh.
