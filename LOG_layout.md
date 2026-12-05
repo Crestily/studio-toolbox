@@ -821,3 +821,15 @@ Next step, in order:
     the taper applied per height, so a 180 deg fold there is a fold in the sampling or in the twist/taper composition, not in the offset;
  2. the miter reading tested on the 348 only, now that the populations are separated: the dihedral of the inner surface's own seams before the fold;
  3. the position question on the ring (116 placements of 132 design openings, the 16 short) - the parent's remaining layout item.
+
+### The miter reading is REFUTED for the 348 offset-made folds
+The miter needs a crease to miter. At the 344 fold edges whose outer skin is smooth, the inner surface's own edges within 0.25 m of the fold
+(5,914 edges) read: 71.9 per cent between 0 and 10 deg, 1.1 per cent 10 to 40, 0.1 per cent 40 to 70 (8 edges of 5,914), 14.8 per cent 70 to 120,
+11.1 per cent 120 to 179, 0.9 per cent exactly 180. So there is NO 58 deg crease to miter - the band that would contain it holds 8 edges in
+5,914 - and the surface is smooth right up to the fold. The miter mechanism does not explain the offset-made half; what it explains, if anything,
+is only the inherited half. A 180 deg fold on a locally smooth surface is a collapsed or doubled offset, not a mitered seam.
+Next lead, from the outer skin's own 236 folds placed in the plan frame: 143 on a fillet, 93 on a flat run, and the flat ones sit 0.357 to 0.376 m
+from the nearest face plane - which is the wall's own 0.350 m, not the fillet tangent at 4.32 m. That coincidence is worth chasing before any
+further offset theory: it points at the wall thickness entering the outer surface's construction, not at the plan's curvature.
+(Withdrawn in this section: my first run of the plan-frame placement printed a nonsense figure of 463.90 deg per arc step; the step arithmetic
+was wrong and the number is withdrawn. The classification counts above do not use it.)

@@ -40,6 +40,32 @@ for k in range(4):
 if of.sum():
     for i in np.argsort(-ang[of])[:4]:
         print('    outer skin %.1f deg at (%.2f, %.2f, %.2f)' % (ang[of][i], M[of][i, 0], M[of][i, 1], M[of][i, 2]), flush=True)
+# OUTER FOLD PLACE: where on the plan do the outer skin's own folds sit? Undo the twist and the taper, express each in the plan's own frame,
+# and ask whether they sit at the plan's sampling vertices (the arc steps) or inside a segment.
+print('  OUTER FOLD PLACE, in the plan frame (units of the half width):', flush=True)
+Mo_f = M[of]
+seg = []
+for m in Mo_f:
+    x, y, z = float(m[0]), float(m[1]), float(m[2])
+    k = min(3, int(z // 8.0)); f = 1.0 - g['TAPER'] * (z - 8.0 * k) / 8.0
+    half = (g['W0'] - g['SETBACK'] * k) * f; c = g['CR'] * 2 * half
+    a0 = np.radians(g['TWIST'] * z / 8.0); cc, ss = np.cos(-a0), np.sin(-a0)
+    qx, qy = (x * cc - y * ss) / half, (x * ss + y * cc) / half
+    cn = 1.0 - g['CR'] * 2
+    if np.hypot(abs(qx) - cn, abs(qy) - cn) <= g['CR'] * 2 * 1.05:
+        seg.append(('fillet', np.degrees(np.arctan2(abs(qy) - cn, abs(qx) - cn)), c * np.radians(1.0)))
+    else:
+        seg.append(('flat', min(1.0 - abs(qx), 1.0 - abs(qy)) * half, 0.0))
+nf = sum(1 for s0 in seg if s0[0] == 'fillet')
+print('    fillet %d, flat %d' % (nf, len(seg) - nf), flush=True)
+fl = [s0 for s0 in seg if s0[0] == 'flat']
+if fl:
+    print('    flat folds: distance from the nearest face plane, m: percentiles %s' % np.round(np.percentile([s0[1] for s0 in fl], [10, 50, 90]), 3).tolist(), flush=True)
+fi_ = [s0[1] for s0 in seg if s0[0] == 'fillet']
+if fi_:
+    step = np.degrees(0.50 / max(1e-9, np.median([s0[2] for s0 in seg if s0[0] == 'fillet'])))
+    print('    fillet folds: angle along the arc, deg: percentiles %s; the plan samples the arc at %.2f deg steps (PLAN_STEP 0.50 m)'
+          % (np.round(np.percentile(fi_, [10, 50, 90]), 2).tolist(), step), flush=True)
 best = np.full(len(Mf), 1e9); bang = np.full(len(Mf), np.nan)
 for i in range(0, len(Mf), 64):
     d = np.linalg.norm(Mf[i:i + 64, None, :] - Mo[None, :, :], axis=2)
@@ -50,6 +76,22 @@ print('  fold edges with an outer edge within 1.0 m: %d of %d (median nearest di
 print('  dihedral of the nearest OUTER edge: percentiles %s' % np.round(np.percentile(bang[ok], q), 1).tolist(), flush=True)
 for thr in (25.0, 40.0, 58.0):
     print('    outer edge sharper than %.0f deg at the fold\'s own place: %d of %d (%.1f per cent)' % (thr, int((bang[ok] > thr).sum()), int(ok.sum()), 100.0 * (bang[ok] > thr).mean()), flush=True)
+# INNER SEAM TEST: at the folds where the outer skin is SMOOTH (the offset-made half), what is the dihedral of the inner surface's own
+# neighbouring edges? A miter needs a crease to miter: if the inner seams there are around 58 deg the miter is confirmed, if they are smooth
+# something else makes a 180 where nothing is creased.
+smooth_place = Mf[bang <= 10.0]
+print('  INNER SEAM TEST on %d fold edges whose outer skin is smooth:' % len(smooth_place), flush=True)
+inner = (~outer) & (R < rmax[flat] - 0.30)
+Mi = M[inner]; Ai = ang[inner]
+near_ang = []
+for mp in smooth_place[:400]:
+    d = np.linalg.norm(Mi - mp, axis=1)
+    near_ang += Ai[d <= 0.25].tolist()
+near_ang = np.array(near_ang)
+print('    dihedral of inner-surface edges within 0.25 m of those folds (%d edges): percentiles %s'
+      % (len(near_ang), np.round(np.percentile(near_ang, [10, 25, 50, 75, 90, 99]), 1).tolist()), flush=True)
+for lo, hi in ((0, 10), (10, 40), (40, 70), (70, 120), (120, 179), (179, 181)):
+    print('      between %3d and %3d deg: %5d (%.1f per cent)' % (lo, hi, int(((near_ang >= lo) & (near_ang < hi)).sum()), 100.0 * ((near_ang >= lo) & (near_ang < hi)).mean()), flush=True)
 rng = np.random.default_rng(0); sel = np.nonzero(~fold)[0]; sel = sel[rng.choice(len(sel), size=min(1500, len(sel)), replace=False)]
 bn = np.full(len(sel), np.nan); bs = np.full(len(sel), 1e9)
 for i in range(0, len(sel), 250):
