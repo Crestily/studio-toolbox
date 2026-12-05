@@ -471,10 +471,20 @@ VIEWS = {'front': dict(pos=(0.0, -_D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
 # 10 px instead of 2. This is how a sub-pixel fault becomes a measured one.
 _DZ = float(os.environ.get('DZ', 60.0))
 _DFOV = float(os.environ.get('DFOV', _F))
-# DX moves the detail camera sideways so it can frame a feature that is not on the axis: the opening sits at x = -4.05 m,
-# and a detail view that cannot be aimed at the thing it is meant to show is a picture of empty wall.
-_DX = float(os.environ.get('DX', 0.0))
-VIEWS['detail'] = dict(pos=(_DX, -_D, _DZ), target=(_DX, 0.0, _DZ), fov=_DFOV)
+# The detail view is AIMED AT THE MOUTH, not at the axis. Aiming it at the axis and sliding it sideways framed a wall:
+# the opening sits on the wall's outward normal at (-4.0469, -11.4848) and 40 m out along that normal is where a long
+# lens sees the reveal faces at true size. Every number here is a measured value from probe_reveal_twr1.py.
+_MX = float(os.environ.get('MX', -4.0469)); _MY = float(os.environ.get('MY', -11.4848)); _MZ = float(os.environ.get('MZ', 33.0))
+_WNX, _WNY = float(os.environ.get('WNX', -0.510)), float(os.environ.get('WNY', -0.860))
+_DD = float(os.environ.get('DD', 40.0))      # how far out along the wall normal the camera stands
+_TG = float(os.environ.get('TG', 0.35))      # how far INSIDE the wall the camera looks, so the recess is centred
+# DAZ swings the camera round the mouth, in degrees, from the wall normal. A straight-in elevation puts every reveal face
+# edge-on by construction - jambs, sill and soffit are all perpendicular to that view - so the detail view that shows the
+# reveals as AREAS is the oblique one, and the swing is a number rather than a second camera.
+_DAZ = float(os.environ.get('DAZ', 0.0)) * np.pi / 180.0
+_UX, _UY = _WNX * np.cos(_DAZ) - _WNY * np.sin(_DAZ), _WNX * np.sin(_DAZ) + _WNY * np.cos(_DAZ)
+VIEWS['detail'] = dict(pos=(_MX + _UX * _DD, _MY + _UY * _DD, _MZ + float(os.environ.get('DZOFF', 0.0))),
+                       target=(_MX - _WNX * _TG, _MY - _WNY * _TG, _MZ), fov=_DFOV)
 
 COLORS = {'stone': (0.94, 0.92, 0.87), 'section': (0.30, 0.32, 0.36)}
 DEFAULT_COLOR = (0.72, 0.72, 0.74)

@@ -74,3 +74,25 @@ What remains, and it is the answer: the sill reaches 0.6706 m into the wall and 
 height (measured 0.1328 m over 1.40 m of height). Areas 1.5701 / 1.3069 = 1.2014 and depths 0.6706 / 0.5589 = 1.1999 -
 the same ratio, which is the closure. The split measures the wall, to 2.7 mm against a prediction made from a different
 instrument.
+
+### The detail elevation has no window in it because the render build has no openings
+
+Three renders aimed with the probe's mouth (p56 at 3 deg, p57 at 12 deg, p58 at 30 deg) all came back as wall with floor
+bands and no opening. The camera was not the only fault, and the sampler was not the fault at all.
+The detail view's field of view is in DEGREES, not radians: at fov 4.0 from 2400 m the frame is 167 m wide, so the earlier
+DFOV=0.12 was a 5.9 cm window at 17 280 px/m. That is why the p53 detail was a field of dots: it was a 6 cm frame.
+Then the measurement: the render build's own meshes have no sill and no soffit anywhere.
+  stone 381 600 faces, 15 322.9 m2: 12 000 horizontal faces, 3 600 down-facing, and every down-facing face is at z = 0
+        or z = 119.5-120.3 - the base and the roof. Nothing faces down between them.
+  frame 297 600 faces: down-facing faces at z 3.6, 7.4, 11.1, 14.9, 18.6, 22.4 - the floor slab undersides, every 3.75 m.
+  slab 28 800 faces: down-facing at 29.4, 59.4, 89.5 - the three terrace slabs.
+A recess must have an up-facing sill and a down-facing soffit 1.2 m apart. There is no such pair in the render build at any
+height. The openings exist only under CUT=1, which calls _cut_openings(); the render path never does.
+So every elevation produced so far - p51 four views, p52 sheet, p53 detail - is a windowless shell. The openings were
+developed, measured and drawn from the CUT build only, and the render was never given them.
+
+The reveal figure now prints TWO depths with two names: area / 2.4001 (0.654 / 0.545 m) and the vertex span across the wall
+normal (0.671 / 0.559 m). The 2.5 per cent disagreement between the figure and the message was these two quantities: the
+message quoted the span, the figure the mean depth. With one definition the mechanism is tighter, not looser: mean depths
+0.6542 / 0.5445 differ by 0.1097 m against 0.109 m predicted from the wall's slope (0.7 mm), and the area ratio 1.2014
+matches the depth ratio 1.2013.

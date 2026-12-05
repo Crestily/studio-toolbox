@@ -83,24 +83,37 @@ def el(p, ox, oy):
     return np.column_stack([ox + (x + 1.6) / 3.2 * S, oy + (0.95 - y) / 1.9 * S])
 def pl(p, ox, oy):
     return np.column_stack([ox + ((p[:, :2] - foot) @ ex + 1.4) / 2.8 * S, oy + (0.30 - (p[:, :2] - foot) @ wn) / 1.4 * S])
-panel(40, 50, 'oblique into the opening, 35 deg', el,
-      ['red jambs, blue sill, green soffit', 'clipped to frame; oblique so the reveals read as areas'])
-panel(40 + S + 40, 50, 'plan through the opening', pl,
+panel(40, 74, 'oblique into the opening, 35 deg', el,
+      ['red jambs, blue sill, green soffit', 'oblique: the reveals read as areas'])
+panel(40 + S + 40, 74, 'plan through the opening', pl,
       ['0.30 m proud of the wall to 1.10 m inside', 'soffit fan = how the cut triangulates'])
+SPAN = {}
+for _nm, _m, _c in G:
+    if _m.sum() == 0: continue
+    _p = V[np.unique(F[_m].ravel())]
+    _dw = (_p[:, :2] - foot) @ wn
+    SPAN[_nm] = float(_dw.max() - _dw.min())
+print('[fig] vertex span across the wall normal:', {k: round(v, 4) for k, v in SPAN.items()})
 tx = 40 + 2 * S + 80
-dr.text((tx, 50), 'reveal planes, measured', font=F1, fill='black')
+dr.text((tx, 74), 'reveal planes, measured', font=F1, fill='black')
 rows = [
     ('jamb lean out of vertical', '%.3f deg' % np.nanmax(np.r_[tilt['left jamb'], tilt['right jamb']])),
     ('  faces, left + right', '%d + %d' % (G[0][1].sum(), G[1][1].sum())),
     ('sill lean out of vertical', '%.3f deg' % np.nanmax(tilt['sill'])),
     ('soffit lean out of vertical', '%.3f deg' % np.nanmax(tilt['soffit'])),
     ('jamb face area each', '%.3f m2' % areas['left jamb']),
-    ('  depth from the area', '%.3f m' % (areas['left jamb'] / 1.200)),
+    ('  depth = area / 1.200', '%.3f m' % (areas['left jamb'] / 1.200)),
     ('sill / soffit area', '%.3f / %.3f m2' % (areas['sill'], areas['soffit'])),
-    ('  depth each, from the area / 2.400', '%.3f / %.3f m' % (areas['sill'] / 2.400, areas['soffit'] / 2.400)),
+    ('  depth = area / 2.4001', '%.3f / %.3f m' % (areas['sill'] / 2.4001, areas['soffit'] / 2.4001)),
+    # TWO DIFFERENT QUANTITIES, both true, so both are printed with their own names. The depth is area over the measured
+    # tangent extent (2.4001 m, the same on both); the vertex span is the max-min extent of the same faces along the wall
+    # normal, which is what a reader gets if they take the far corner minus the near corner. They differ by 16 mm and
+    # 14 mm, and quoting one while the figure prints the other is how a 2.5 per cent disagreement starts.
+    ('  vertex span across the normal', '%.3f / %.3f m' % (SPAN['sill'], SPAN['soffit'])),
 ]
+_vx = tx + max(dr.textlength(a, font=F2) for a, _ in rows) + 26
 for i, (a, b) in enumerate(rows):
-    dr.text((tx, 80 + i * 22), a, font=F2, fill='#333')
-    dr.text((tx + 205, 80 + i * 22), b, font=F1, fill='black')
-dr.text((40, 12), 'twr1  window reveal planes  |  input exports/twr1_mesh_cut.npz (CUT=1, 600 samples)  |  groups by a 0.75 normal test', font=F1, fill='black')
+    dr.text((tx, 104 + i * 22), a, font=F2, fill='#333')
+    dr.text((_vx, 104 + i * 22), b, font=F1, fill='black')
+dr.text((40, 14), 'twr1  window reveal planes  |  input exports/twr1_mesh_cut.npz (CUT=1, 600 samples)', font=F2, fill='black')
 img.save('/downloads/renders_adv1/twr_p49_reveal.png'); print('[fig] saved', img.size, {k: round(v, 3) for k, v in areas.items()})
