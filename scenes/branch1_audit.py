@@ -50,3 +50,11 @@ for a, b_, c_ in occ:
 print('OCCUPANCY 0.5 m cells: %d occupied of %d in the crown box = %.3f' % (grid.sum(), grid.size, grid.sum()/grid.size))
 print('shoot length per crown footprint: total %.2f m/m2, planted (0.75) %.2f m/m2' % (tot/foot, 0.75*tot/foot))
 print('shoot length per crown volume: total %.2f m/m3, planted %.2f m/m3' % (tot/(foot*h), 0.75*tot/(foot*h)))
+# LAI AT 40 LEAVES PER METRE, the leaf layer untouched: leaves = 40 x planted twig+fine length + 3 per one-node spur.
+_tf = rows.get('twig', dict(L=0.0, one=0))['L'] + rows.get('fine', dict(L=0.0, one=0))['L']
+_spur = rows.get('twig', dict(one=0))['one'] + rows.get('fine', dict(one=0))['one']
+_planted = 0.75 * _tf
+_leaves = 40.0 * _planted + 3.0 * _spur
+_area = _leaves * 0.002184
+print('LEAF PROJECTION at 40/m: twig+fine %.1f m, planted %.1f m, %d leaves, %.0f m2 blade, LAI %.2f, %d triangles'
+      % (_tf, _planted, int(_leaves), _area, _area / foot, int(8 * _leaves)))

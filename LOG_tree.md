@@ -2192,3 +2192,22 @@ KNOWN DEVIATION TO CARRY ON THE SHEET: at n = 2.0 the built trunk radius is 0.55
 5.4 per cent of height. Real trees of that size are 3-4 per cent, so it is plausible now instead of 14.8 per cent, and
 still about a third fat. Not chased; state the number on the face so a reader who measures it off the picture finds it in
 the caption.
+
+## PARAMETER READER (engine/params.py) AND THE FIRST SHOOT-LENGTH EXPERIMENT WITH A PHYSICAL TRUNK
+THE READER, and why it is not the goal: every build now prints "PARAMETERS RESOLVED (N set, all read)" with the values it
+actually used, and stops if a build parameter is set in the environment that no source file reads. The check is a static
+scan for os.environ.get('KEY' so it cannot drift from the code. Verified both ways: 42 keys set and all read on a normal
+build; TIP_BOGUS=1 stops the build with the key named. This exists so the shoot-length experiments are reproducible - the
+experiments are the goal, the reader is what makes them trustworthy.
+A TIP CARRIES AN AREA, NOT A RADIUS: PIPE_TIP_AREA declares the total tip area and the tip radius falls as 1/sqrt(N), so
+the trunk stops depending on sampling. 0.03675 m2 reproduces the baseline exactly (1,492 tips -> r 0.00280 m).
+FIRST EXPERIMENT, trunk physical in both arms (n = 2.00, tip area 0.03675), leaf layer untouched at 40 per metre:
+  arm                        tips  shoot m  crown H  footprint  occupancy  m/m2   twig+fine  leaves   LAI(occ)  LAI(env)
+  baseline 12k r0.40 V0.002  1,492    983.0   12.09 m    85.1 m2     2.2%    11.53    614.4    21,249    0.55      0.25
+  rate 1.60 48k VMIN 0.0005  7,536  3,614.0   10.15 m   136.8 m2     3.9%    26.42   2,702.0   96,343    1.54      1.12
+LAI is stated against BOTH denominators because the user caught one denominator swap already: occupied cells (0.25 m grid)
+and the envelope circle (187.5 m2). Shoot length per crown area is 2.3x, LAI 2.8x, occupancy 1.8x, triangles 4.5x.
+Per order in the candidate: secondary 274 / 697.3 m (19.3%), twig 1,280 / 1,264.4 m (35.0%), fine 5,954 / 1,437.7 m
+(39.8%). Fine share rose 32.9 -> 39.8 per cent: the extra length is terminal, which is what capability A asked for.
+SMALL COUPLING FOUND: PIPE_N moves the graph length by 0.2 per cent (983.0 at n 1.60, 981.1 at n 2.00) because radii feed
+the tip-taper stage. Worth knowing before anyone reads a 0.2 per cent length difference as growth.

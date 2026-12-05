@@ -20,6 +20,14 @@ import numpy as np
 import numpy as _np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(_ROOT, 'engine'))
+import params as _params                                    # noqa: E402
+# EVERY BUILD STATES THE PARAMETERS IT RAN WITH, AND A PARAMETER NO SOURCE READS STOPS THE BUILD.
+_params.check([os.path.abspath(__file__),
+               os.path.join(_ROOT, 'engine', 'branch1.py'),
+               os.path.join(_ROOT, 'engine', 'thresholds.py'),
+               os.path.join(_ROOT, 'engine', 'leaves.py')])
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [ROOT, HERE, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'subjects')]
 
@@ -509,8 +517,19 @@ def build(verbose=True):
     # n 1.60 and the two-build area test silently measured the wrong exponent. n 2.0 is Leonardo's rule (a parent's
     # cross-section is the sum of its children's); any other value makes the trunk depend on how finely the crown was
     # sampled, because r_base goes as N^(1/n - 1/2) when the tip area is conserved.
-    print('  PIPE RESOLVED: exponent %.2f, tip radius %.5f m (env PIPE_N=%s PIPE_TIP_R=%s)'
-          % (_PIPE_N, _PIPE_TR, os.environ.get('PIPE_N', '-'), os.environ.get('PIPE_TIP_R', '-')))
+    # A TIP CARRIES AN AREA, NOT A RADIUS. With a fixed tip radius the trunk thickens with the number of tips, i.e. with
+    # how finely the crown was sampled: measured, 5.05x the tips at n 1.60 gave 1.23x the trunk, and the arithmetic says
+    # r_base goes as N^(1/n - 1/2). Declaring the TOTAL tip area instead makes the tip radius fall as 1/sqrt(N) and, at
+    # n = 2.00, leaves the trunk independent of the tip count: measured 0.2696 -> 0.2700 m for 5.05x the tips.
+    _TIP_AREA = os.environ.get('PIPE_TIP_AREA')
+    if _TIP_AREA:
+        _par = np.asarray(net.parent)
+        _kid = np.bincount(_par[_par >= 0], minlength=len(_par))
+        _ntips = int((_kid == 0).sum())
+        _PIPE_TR = float(np.sqrt(float(_TIP_AREA) / (max(1, _ntips) * np.pi)))
+        print('  TIP AREA DECLARED %.5f m2 over %d tips -> tip radius %.5f m' % (float(_TIP_AREA), _ntips, _PIPE_TR))
+    print('  PIPE RESOLVED: exponent %.2f, tip radius %.5f m (env PIPE_N=%s PIPE_TIP_R=%s PIPE_TIP_AREA=%s)'
+          % (_PIPE_N, _PIPE_TR, os.environ.get('PIPE_N', '-'), os.environ.get('PIPE_TIP_R', '-'), _TIP_AREA or '-'))
     net.pipe(exponent=_PIPE_N, tip_radius=_PIPE_TR, base_radius=R_STEM, axial_taper=AXIAL_TAPER).stage('pipe radii')
     globals()['_RCP']['pipe'] = np.asarray(net.r, float).copy()
     # THE LEADER MUST TAPER TO A TWIG. Appended as plain nodes it took the pipe's radius and came out as a thick
