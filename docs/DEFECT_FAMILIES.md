@@ -40,3 +40,21 @@ polygon was reduced in between.
    POSITIONS in the reduced ring. The lookup almost never matched, the samples between reduced vertices were dropped, and a
    seam that is straight in parameter space but curved in 3D became a straight chord. Both halves of a two-patch shell dropped
    it the same way, so neither half looked wrong on its own. Fixed eccedb7 (local 4367bda), pinned by core/test_patch_tri.py.
+
+---
+
+## F2. A test body whose error can cancel is not a test body
+
+A convergence table is only a measurement if the body's error cannot cancel between its own terms. If the discretisation
+error on one part of the body is equal and opposite to the error on another, the total can sit still to nine digits while
+the mesh underneath is refining normally - which reads as "the refinement does nothing" and sends the next hour into the
+refinement instead of the body.
+
+Test: break the symmetry before believing the table. One extra term in the surface (0.25 x^2 was enough here) either moves
+the number or it does not, and both answers are cheap.
+
+Instances:
+1. trim/boolean-surface lane, 2026-12-05: z = sin(pi x) sin(pi y) over the unit square gave identical integrals at refine
+   levels 1 and 2 (0.400000000 both). The four spoke midpoints read 0.65 / 0.55 / 0.55 / 0.65 against the level-1 pyramid's
+   0.60 at all four, equal and opposite on equal areas. Adding 0.25 x^2 broke the antisymmetry and level 2 moved to
+   0.424739583. Fixed nothing - the body was replaced, not the code. commit d7b9283.

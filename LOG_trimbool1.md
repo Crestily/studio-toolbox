@@ -275,3 +275,27 @@ bisection never shortens a RIM edge, so the first ring of triangles keeps an O(h
 interpolation error does not shrink however much the interior is refined. The convergence of this refinement is therefore
 limited by the rim's own sample spacing, and for the four-patch shell the rim is the intersector's loop - so densifying the
 interior cannot fix the shell on its own; the loop sampling or a boundary-aware refinement has to.
+
+## 05:57 - CORRECTION: the 146 boundary edges were my harness, not the refinement
+
+Re-measured with the base built at z = c1 in every route (the mistake that invalidated the 05:53 rim count):
+
+| route | faces | merged | boundary | non-manifold | volume |
+|---|---|---|---|---|---|
+| patch_tri refine=2 | 1638 | 95 | 8 | 0 | 1369.1021 |
+| bisect level 0 | 182 | 95 | 8 | 0 | 87.4102 |
+| bisect level 1 | 538 | 21 | 156 | 0 | nan |
+| bisect level 2 | 1962 | 21 | 156 | 0 | nan |
+
+So at level 0 the two routes weld IDENTICALLY (95 merged, 8 boundary edges): the refinement is neutral with respect to the
+rim, and the "146 boundary edges" in the 05:51 entry was my harness, not a code finding. Withdraw it. The 8 are the known
+non-planar corner (x 21.7..22.0, z 10.0..10.02).
+
+Levels 1 and 2 are INVALID in this harness and are not a code finding either: z goes to -7.95e7 and inf, because the harness
+projects a 3D edge midpoint through the height field h2(x, y), and that height field is not the patch's own parameterisation
+(its x, y are not the uv the patch is built on). A patch must be refined in ITS OWN parameter space and then mapped, which is
+what patch_tri does and what refine_bisect leaves to the caller - so the caller here was wrong, not the function.
+
+Also: the intersector already exposes n=40 and tol=0.05 (core/ssi1.py:351), and the patch consumes the loop's own samples
+unchanged (48 loop samples, 38 on each half's rim). So the loop's density is the intersector's to set, as decided, and the
+next measurement is the intersector at n=80 against n=40 with the shell volume compared to 1885.902.
