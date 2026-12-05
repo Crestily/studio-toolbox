@@ -9,7 +9,7 @@ Each panel is cropped to the subject's own silhouette with the same margin, and 
 so a reader can compare heights directly across the sheet. The scale bar is drawn from the same px/m the panels were placed
 at, and the hash line names the export (sha256, first 8) and the commit.
 """
-import hashlib, os, subprocess, numpy as np
+import hashlib, math, os, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
@@ -95,7 +95,13 @@ for key, path, label in SRC:
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
 W = 40 + 4 * pw + 3 * gap + 40 + 360
-Hh = 40 + 34 + ph + 660
+# THE BAND PANEL IS A FIFTH PANEL AND IT ADDS HEIGHT, not a cell in the row: the four elevations are one scale and a
+# close-up at 190 px/m has no business in that row. It carries its own scale, stated, like the inset.
+_band = Image.open('/downloads/renders_adv1/p71_band10_dim.png').convert('RGB')
+_BPOS = (2.0406, 19.0126, 35.7068); _BTGT = (2.3445, 19.5251, 30.6000); _BFOV = 31.4358
+_bd = math.sqrt(sum((a - b) ** 2 for a, b in zip(_BPOS, _BTGT)))
+_bppm = _band.height / (2.0 * _bd * math.tan(math.radians(_BFOV) / 2.0))
+Hh = 40 + 34 + ph + 660 + _band.height + 110
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
     F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
@@ -171,6 +177,20 @@ lines = [
 for i, t in enumerate(lines):
     assert dr.textlength(t, font=F2) < W - 80, 'caption line %d is %d px wide and would leave the sheet: %s' % (i, dr.textlength(t, font=F2), t[:60])
     dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
+# the band panel, pasted below the caption block with its own scale and its three surfaces named
+_bx, _by2 = 40, by + 54 + len(lines) * 24 + 40
+img.paste(_band, (_bx, _by2))
+_btxt = [
+    'band detail at terrace 30 (CLAY, SS 2): its own scale %.1f px/m - NOT the sheet scale, which is %.3f px/m' % (_bppm, px_per_m),
+    'one deck, three surfaces by their normals: flat walking plane 0.0 deg (0.65 m) | chamfer 15.5 deg, +0.26 m (0.41 m) | wall 82.1 deg at the inner rim',
+    'deck width 1.702 m between the outer rim (row 163.3) and the inner rim (row 426.4); the row-290 cream/grey boundary is the 0-to-15.5 deg turn',
+    'camera printed by the scene itself: pos (%.4f, %.4f, %.4f) target (%.4f, %.4f, %.4f) fov %.4f deg, %.2f m from the target' % (*_BPOS, *_BTGT, _BFOV, _bd),
+]
+for _i, _t in enumerate(_btxt):
+    _avail = W - (_bx + _band.width + 20) - 40   # THE ASSERT MUST MEASURE FROM WHERE THE TEXT STARTS, not from the sheet's left edge
+    assert dr.textlength(_t, font=F2) < _avail, 'band caption %d is %d px wide against %d available' % (_i, dr.textlength(_t, font=F2), _avail)
+    dr.text((_bx + _band.width + 20, _by2 + 10 + _i * 24), _t, font=F2, fill='#222')
+
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
 # the plan inset: the same plan at 2.5x, because at one scale a 27 m roof in a 122 m frame reads as an afterthought.
