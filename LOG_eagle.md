@@ -2926,3 +2926,36 @@ at the shoulder pair, so no root and no radius is involved. Removing the neck me
 than a cell where they now come within a tenth of one, or joining them over a real face band instead of a vertex. Both
 change the shape at the wing root and the shoulder, which is the eagle's shape and not a topology decision to make here.
 Not fixed in this window, by instruction.
+
+## A sub-cell separation does not only merge a feature: it can break solidity (Saturday 5 December, 08:28)
+
+BESIDE THE TIP RULE AND NOT A RESTATEMENT OF IT. The tip rule says a feature smaller than the cell is a DECLARED SINGULARITY
+INSIDE A SOLID - the feather tip at 0.14 mm = 0.01 cells is still a tip of a solid body, and declaring it costs nothing.
+This is the same cause with a different consequence: where TWO SURFACES come within a cell of each other, the field can weld
+them AT A SINGLE VERTEX and the body stops being a solid, while passing boundary 0, non-manifold-edge 0 and an even chi.
+
+So the two rules read together: a sub-cell feature that lives inside the surface is a shape fact to declare; a sub-cell
+SEPARATION between two sheets is a topology fault that a shape note cannot cover. The instance is the four vertices -
+840, 1027, 3309, 3374 - where the two sheets come within 0.11 to 1.2 cells and are joined at one vertex each.
+
+## Which sheet each fan came from: one bone's own skin, twice over (Saturday 5 December, 08:28)
+
+Traced through the skeleton's own fields rather than inferred from normals: every mesh vertex attributed to the field that is
+nearest at it, out of the 20 the network carries.
+
+  vertex  840  fan 0: 3 faces, all 3 points on forearmL (median |f| 0.08 mm), next bone 15.7 mm away
+               fan 1: 5 faces, all 5 points on forearmL (0.45 mm), next bone 25.0 mm away
+  vertex 1027  fan 0: 3 faces, all forearmR (1.77 mm), next 11.0 mm
+               fan 1: 5 faces, all forearmR (0.14 mm), next 23.9 mm
+  vertex 3309  fan 0: 3 faces, all humerusL (0.72 mm), next 33.5 mm
+               fan 1: 5 faces, all humerusL (0.82 mm), next 18.6 mm
+  vertex 3374  fan 0: 3 faces, all humerusR (0.50 mm), next 23.7 mm
+               fan 1: 3 faces, all humerusR (0.74 mm), next 31.1 mm
+
+BOTH FANS AT EVERY VERTEX BELONG TO THE SAME BONE, and the second-nearest bone is 8.9 to 33.5 mm away. At the vertex itself
+the field it sits in is NEGATIVE by 3.5 to 6.3 mm - the surface passes through a point that is inside its own section. So this
+is ONE AUTHORED SHEET folding back on itself, not two authored sheets that genuinely meet at a point: nothing about the
+eagle's shape is wrong at these addresses, and the fix is in the construction - how the section's two sides are closed where
+they approach inside the cell - not in the surface Mohamed authored.
+
+That distinction is the one that decides who pays for it, and it is why the trace came before any shape question.
