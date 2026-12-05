@@ -38,7 +38,7 @@ def main(argv):
     prev = None
     for lv in levels:
         t0 = time.time()
-        r = cc.cut(S, loop, 0, u22, refine=lv)
+        r = cc.cut(S, loop, 0, u22, refine=lv, rim_solve=cc.rim_plane_solver(S, Z0))
         V = r['V']
         Vb = np.column_stack([V[:, 0], V[:, 1], np.full(len(V), Z0)])
         parts = [dict(V=V, F=r['FA']), dict(V=V, F=r['FB']),
@@ -55,8 +55,8 @@ def main(argv):
         sys.stdout.flush()
         prev = e
     print('')
-    print('Zero bowties everywhere means the seam is conformal. Any boundary edges that remain are the two CROSSING points,')
-    print('where the caps seam ends on z0 and the base rim passes through the same vertex - the one place three sheets meet.')
+    print('Zero bowties everywhere means the seam is conformal. The crossings are solved ON THE RIM (rim_plane_solver), so the')
+    print('body closes: 0 boundary edges. With the chord crossing it did not - 8, four per crossing, one per sheet.')
 
 
 if __name__ == '__main__':

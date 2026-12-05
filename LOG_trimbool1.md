@@ -1173,3 +1173,54 @@ STILL OPEN, and not started (status: OPEN, unclaimed):
   1. subtraction on a body built from a wrong loop - what a boolean does with a mask-only operand.
   2. split by a second loop.
   3. the closure audit over a MULTI-PATCH shell (T5 measures it; the audit has not been shown to catch a wrong trim there).
+
+## 11:19 - the bypass, in one line
+
+A CHECK WITH A DOCUMENTED ROUTE AROUND IT IS NOT A CHECK. `validate` counted the self-crossings and `trim_by_uv` refused, and
+`TrimmedPatch(...)` took `dict(note='validate bypassed on purpose')` and built the body anyway. The fix is the shape: the
+constructor validates, no argument turns it off, and the only route out is a differently named function that demands a written
+reason and marks the object validated=False. Possible, named, and impossible to do quietly.
+
+## 11:19 - CAPABILITY 3 IN TWO HALVES
+
+TRIM-BY-LOOP: DONE. Refusal at the loop including the doubled segment no sign test sees; the audit that separates an honoured
+trim (1.245 mm, 0.25 cells) from an ignored one (39.137 mm, 7.83 cells) with both bodies closed and manifold; the bypass closed.
+Four pins, in the tree, in scripts/pins.txt (core/test_trim1.py, core/test_trimbool1.py, with core/test_patch_tri_boundary.py
+and core/test_cutconform1.py already there).
+
+BOOLEAN ON A TRIMMED PATCH: WAS OPEN, IS NOW CLOSED. The conforming cut produced an open body - 8 boundary edges at refine 2 and
+3, four per crossing point, one per sheet - so nothing could be quoted from it.
+
+WHAT IT ACTUALLY WAS (measured, not guessed). The crossing vertex the cut created on a RIM edge was the CHORD's crossing with the
+seam line, and a chord cuts the corner of the rim curve: the two crossings landed +2.48e-02 and +1.13e-02 mm OFF the plane, while
+every one of the loop's own samples is on it to 9.3e-13 mm. So the top sheet's crossing vertex and its base copy were two
+vertices 2.5e-2 mm apart, the rim edges at each crossing did not pair, and the four faces that should meet at that vertex
+(topA, topB, baseA, baseB) did not. Main's reading - a stitching problem at the crossing, not an intersection problem - was right
+about where; the mechanism is one level finer: the cut invented a BOUNDARY vertex that was not on the boundary curve.
+
+THE FIX. cutconform1.cut takes an optional `rim_solve(p, q, axis, value)`: for a crossing on a rim edge (an edge of the
+triangulation used by one triangle) it must return the point where the seam meets the BOUNDARY CURVE. rim_plane_solver(S, z0)
+supplies it for a rim that lies on a plane: the rim is on the surface AND on the plane, so the point on both the seam and the rim
+solves u = value, z(u,v) = z0 - one Newton coordinate exact by construction, the other solved ON THE SURFACE rather than
+interpolated along a chord. Nothing was nudged, no tolerance was moved, and the volume got slightly MORE accurate, not less.
+
+THE FOUR-PATCH BODY ON THE CONFORMING CUT, crossings solved on the rim (scripts/trim1_cutbody.py):
+
+| refine | faces | volume | error vs 1892.369709189 | ratio | bnd | nonmf | bowties | closed | build s |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | 2030 | 1809.982087 | -82.387622 | - | 0 | 0 | 0 | True | 0.16 |
+| 3 | 6954 | 1869.719280 | -22.650429 | 0.275 | 0 | 0 | 0 | True | 0.54 |
+| 4 | 25478 | 1886.095801 | -6.273908 | 0.277 | 0 | 0 | 0 | True | 1.95 |
+
+CLOSED, MANIFOLD, ZERO BOUNDARY EDGES, ZERO NON-MANIFOLD, ZERO BOWTIES at every level, verdict SOLID, and the volume now
+CONVERGES AT 0.275/0.277 against the predicted 0.25. Build clock 0.16 / 0.54 / 1.95 s; validation (topology + bowties + seam edge
+sets) 0.02 s at refine 2. The two clocks are separate and never added.
+
+THE CONTROL THAT MAKES THE CLOSURE MEAN SOMETHING: the same body with the chord crossing is still 8 boundary edges and open, and
+core/test_trimbool1.py asserts BOTH - the open one as the control, so the closure cannot be reading something other than the rim
+solve. core/test_cutconform1.py is unchanged and still green on the default path (0 bowties at refine 2/3/4, seam 134/277/556).
+
+WHAT IS STILL OPEN IN THIS CAPABILITY, unchanged and unclaimed: subtraction on a wrong-loop body, split by a second loop, the
+closure audit over a multi-patch shell. And the crossings now sit ON the rim curve between its samples, so the rim's own sampling
+- the 3.236963e-02 / 1.481905e-02 shortfall - is untouched: closing the body did not refine the rim, and the rim application
+(the curve object) is still the thing that would.

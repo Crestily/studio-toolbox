@@ -12,10 +12,12 @@ is no body, so a distance audit over a body has nothing to measure. The body bui
 self-crossings - is closed, manifold, and PASSES the audit here, which is the measurement that made the point. The refusal
 belongs on the loop, in parameter space, before the build: core/trim1.py's, pinned by core/test_trim1.py.
 
-THE CONFORMING CUT'S BODY IS OPEN, so NO VOLUME BALANCE MAY BE QUOTED FROM IT. It is the four-patch body of
-scripts/trim1_cutbody.py: the seam is conformal (zero bowties, identical seam edge sets on both sides, pinned by
-core/test_cutconform1.py), and 8 boundary edges remain at every level - four per crossing point, one per sheet. The pin asserts
-the boundary count and the openness so that a balance cannot be read off this body by accident.
+THE CONFORMING CUT'S BODY WAS OPEN AT THE CROSSINGS, and it closes when the crossing is solved ON THE RIM. The chord crossing
+sits off the rim curve by O(chord^2) - measured +2.48e-02 and +1.13e-02 mm off the plane at refine 2 - so the top sheet's
+crossing vertex and its base copy were two vertices 2.5e-2 mm apart and the rim edges there did not pair: 8 boundary edges, four
+per crossing, one per sheet. With cutconform1.rim_plane_solver the crossing is the point of the surface that is on the seam AND on
+the plane, the two copies coincide, and the body is SOLID with 0 boundary edges. Both are asserted here, the open one as the
+CONTROL: without it the closure could be reading something other than the rim solve.
 
 Run: python3 core/test_trimbool1.py
 """
@@ -88,26 +90,39 @@ def main():
                                          'recorded finding that the audit cannot see malformed input no longer holds' % (
                                              a_b['mean_dist'], 2 * cell))
 
-    print('== 3. the conforming cut: the seam is conformal, and the body is OPEN so no balance is quoted from it')
+    print('== 3. the conforming cut: the seam is conformal, and the body CLOSES only when the crossing is solved on the rim')
     v_mid = 0.5 * (loop[:, 1].min() + loop[:, 1].max())
     u22 = seam_u(S, v_mid)
-    r = cc.cut(S, loop, 0, u22, refine=2)
-    assert r['segA'] == r['segB'], 'the two sides do not use the same seam edges'
-    nbow, _bow, _ = cc.pair_bowties(r['V'], r['FA'], r['FB'])
-    assert nbow == 0, '%d bowtie vertices on the cut pair' % nbow
-    V = r['V']
-    Vb = np.column_stack([V[:, 0], V[:, 1], np.full(len(V), Z0)])
-    parts = [dict(V=V, F=r['FA']), dict(V=V, F=r['FB']), dict(V=Vb, F=r['FA'][:, ::-1]), dict(V=Vb, F=r['FB'][:, ::-1])]
-    Vw, Fw, _m = tb.weld_and_check(parts)
-    ck = bool1.check((Vw, Fw))
-    err = float(ck['volume']) - VREF
-    print('   refine 2: faces %d, bowties %d, boundary edges %d, closed %s, volume %+.3f mm3 from the conforming reference'
-          % (int(ck['tris']), nbow, int(ck['boundary_edges']), ck['closed'], err))
-    assert int(ck['boundary_edges']) == 8, ('the cut body has %d boundary edges, not the recorded 8 (four per crossing point, one '
-                                            'per sheet); if it is CLOSED now the crossing-point closure has been fixed and this pin '
-                                            'must be updated with the new balance, not relaxed' % int(ck['boundary_edges']))
-    assert not ck['closed'], 'the cut body reads closed with 8 boundary edges: the checker and the count disagree'
-    print('   -> an open body has no volume to balance. The cut\'s pass condition is the seam (zero bowties, identical edge sets).')
+
+    def body(rim_solve):
+        r = cc.cut(S, loop, 0, u22, refine=2, rim_solve=rim_solve)
+        assert r['segA'] == r['segB'], 'the two sides do not use the same seam edges'
+        V = r['V']
+        Vb = np.column_stack([V[:, 0], V[:, 1], np.full(len(V), Z0)])
+        parts = [dict(V=V, F=r['FA']), dict(V=V, F=r['FB']),
+                 dict(V=Vb, F=r['FA'][:, ::-1]), dict(V=Vb, F=r['FB'][:, ::-1])]
+        Vw, Fw, _m = tb.weld_and_check(parts)
+        n, _bow, _ = cc.pair_bowties(Vw, Fw, np.zeros((0, 3), int))
+        return bool1.check((Vw, Fw)), n
+
+    ck_chord, n_chord = body(None)
+    ck_rim, n_rim = body(cc.rim_plane_solver(S, Z0))
+    print('   chord crossing (the default): closed %s, boundary edges %d, bowties %d, volume %+.3f from the conforming reference'
+          % (ck_chord['closed'], int(ck_chord['boundary_edges']), n_chord, float(ck_chord['volume']) - VREF))
+    print('   crossing solved on the rim    : closed %s, boundary edges %d, bowties %d, volume %+.3f from the conforming reference'
+          % (ck_rim['closed'], int(ck_rim['boundary_edges']), n_rim, float(ck_rim['volume']) - VREF))
+    assert n_chord == 0 and n_rim == 0, 'the seam is not conformal: %d and %d bowties' % (n_chord, n_rim)
+    assert int(ck_chord['boundary_edges']) == 8 and not ck_chord['closed'], (
+        'the chord-crossing control no longer shows the open body it was recorded with (%d boundary edges, closed %s) - without '
+        'that control the closure below could be reading something other than the rim solve'
+        % (int(ck_chord['boundary_edges']), ck_chord['closed']))
+    assert ck_rim['closed'] and ck_rim['manifold'] and ck_rim['verdict'] == 'SOLID', (
+        'the cut body does not close: closed %s, manifold %s, verdict %s, boundary %d'
+        % (ck_rim['closed'], ck_rim['manifold'], ck_rim['verdict'], int(ck_rim['boundary_edges'])))
+    assert int(ck_rim['boundary_edges']) == 0 and int(ck_rim['nonmanifold_edges']) == 0, (
+        'the closed body still has %d boundary and %d non-manifold edges'
+        % (int(ck_rim['boundary_edges']), int(ck_rim['nonmanifold_edges'])))
+    print('   the volume is a volume now: a balance may be quoted from this body, and the pin says so')
 
     print('TRIM AUDIT PIN: OK  (%.1f s)' % (time.time() - t_all))
 

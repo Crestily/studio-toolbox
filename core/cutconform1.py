@@ -20,8 +20,48 @@ It knows nothing about caps or bases: a surface, a region in parameter space, a 
 import numpy as np
 
 
-def cut(S, loop, axis, value, refine=2):
+def rim_plane_solver(S, z0, iters=60):
+    """The exact crossing of the seam with a rim that LIES ON THE PLANE z = z0, for cut(..., rim_solve=...).
+
+    A crossing on a rim edge is not the chord's crossing with the seam line. The chord cuts the corner of the rim curve, so the
+    point sits off the rim by O(chord^2): measured on the hills loop at refine 2, the two crossings land +2.48e-02 and +1.13e-02
+    mm OFF the plane, and that is exactly why the body stayed open - the top sheet's crossing vertex and its base copy were two
+    vertices 2.5e-2 mm apart, so the rim edges at each crossing did not pair (8 boundary edges, four per crossing).
+
+    The rim lies on the surface AND on the plane, so the point that is on both the seam and the rim solves two equations in the
+    two parameters: the parameter on the seam axis equals the seam value, and z(u,v) = z0. One Newton coordinate is exact by
+    construction; the other is solved on the SURFACE, not interpolated along a chord.
+    """
+
+    def solve(p, q, axis, value):
+        p = np.asarray(p, float); q = np.asarray(q, float)
+        t = (value - p[axis]) / (q[axis] - p[axis])
+        X = p + t * (q - p)
+        X[axis] = value
+        other = 1 - axis
+        for _ in range(iters):
+            Z = float(S.point(float(X[0]), float(X[1]))[2]) - z0
+            if abs(Z) < 1e-14:
+                break
+            h = 1e-7
+            Xp = X.copy(); Xp[other] += h
+            Xm = X.copy(); Xm[other] -= h
+            dZ = (float(S.point(float(Xp[0]), float(Xp[1]))[2]) - float(S.point(float(Xm[0]), float(Xm[1]))[2])) / (2 * h)
+            if dZ == 0.0:
+                break
+            X[other] -= Z / dZ
+        X[axis] = value
+        return X
+
+    return solve
+
+
+def cut(S, loop, axis, value, refine=2, rim_solve=None):
     """Return dict(V, uv, FA, FB, seam, segA, segB).
+
+    `rim_solve(p, q, axis, value) -> uv` is called for a crossing that lands on a RIM edge (an edge of the triangulation used by
+    one triangle) and must return the point where the seam meets the BOUNDARY CURVE. Without it the crossing is the chord's
+    crossing with the seam line, which is off the rim curve by O(chord^2) - see rim_plane_solver for the measured consequence.
 
     V is shared: a seam vertex belongs to both sides as the same index. segA and segB are the sets of seam edges each side
     uses, and the contract is that they are equal - the function checks it and raises rather than returning a cut that only
@@ -31,6 +71,14 @@ def cut(S, loop, axis, value, refine=2):
     Vuv = np.asarray(base['uv'], float)
     F = np.asarray(base['F'], int)
     uvlist = [Vuv[i].copy() for i in range(len(Vuv))]
+    # the rim: the triangulation's boundary edges, used by exactly one triangle
+    from collections import Counter as _C
+    _ec = _C()
+    for tri in F:
+        for e in range(3):
+            a, b = int(tri[e]), int(tri[(e + 1) % 3])
+            _ec[(min(a, b), max(a, b))] += 1
+    rim_edges = {k for k, v in _ec.items() if v == 1}
     cross = {}
     fa, fb = [], []
     segA, segB = set(), set()
@@ -42,8 +90,11 @@ def cut(S, loop, axis, value, refine=2):
         if k in cross:
             return cross[k]
         p, q = uvlist[k[0]], uvlist[k[1]]
-        t = (value - p[axis]) / (q[axis] - p[axis])
-        P = p + t * (q - p)
+        if rim_solve is not None and k in rim_edges:
+            P = np.asarray(rim_solve(p, q, axis, value), float)
+        else:
+            t = (value - p[axis]) / (q[axis] - p[axis])
+            P = p + t * (q - p)
         P[axis] = value
         i = len(uvlist)
         uvlist.append(P)
