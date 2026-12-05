@@ -771,6 +771,62 @@ def _defect_counts(F):
     return int((cnt == 1).sum()), int((cnt > 2).sum())
 
 
+def _class_counts(V, F, tol, label='', factors=(0.1, 1.0, 10.0), quiet=False):
+    """DIAGNOSTIC, never used to decide anything: classify every open edge of (V,F) by its collinear partner, at several tolerances.
+
+    Why three tolerances (main, 2:54 AM): a class count that moves when the tolerance moves is an instrument choosing its own answer,
+    and the cheapest guard is to print the count at 0.1x, 1x and 10x every time. Measured 2:54 AM on the 65-face splitter case: the
+    count of open edges with a collinear overlapping partner was 8 of 18 at all three settings, which is what a count that is not
+    tolerance-driven looks like.
+
+    Classes per open edge: an edge is not its own partner; coincident ends are allowed, because a pair that shares one endpoint is the
+    commonest T-junction there is and a strict-inequality bucket puts it in the wrong class (measured 2:52 AM).
+    Returns {factor: {class: count}} and prints one line per factor unless quiet.
+    """
+    d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
+    key = u[:, 0].astype(np.int64) * len(V) + u[:, 1]
+    uk, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+    ukp = np.stack([uk // len(V), uk % len(V)], axis=1)
+    opidx = np.nonzero(cnt == 1)[0]
+    if len(opidx) == 0:
+        return {f: {} for f in factors}
+    C = V[ukp[:, 0]]; D = V[ukp[:, 1]]
+    eps = 1e-12 * max(1.0, float(np.linalg.norm(V.max(0) - V.min(0))))
+    out = {}
+    for fac in factors:
+        lt = tol * fac
+        tally = {}
+        for oi in opidx:
+            a, b = ukp[oi]
+            A_, B_ = V[a], V[b]; ab = B_ - A_; Ln = float(np.linalg.norm(ab))
+            if Ln <= 0: continue
+            uu = ab / Ln
+            v1 = C - A_; v2 = D - A_
+            d1 = np.linalg.norm(v1 - (v1 @ uu)[:, None] * uu, axis=1)
+            d2 = np.linalg.norm(v2 - (v2 @ uu)[:, None] * uu, axis=1)
+            m = (d1 < lt) & (d2 < lt); m[oi] = False
+            if not m.any():
+                tally['no collinear partner'] = tally.get('no collinear partner', 0) + 1; continue
+            t1 = v1 @ uu; t2 = v2 @ uu; lo = np.minimum(t1, t2); hi = np.maximum(t1, t2)
+            ov = m & (lo < Ln - eps) & (hi > eps)
+            if not ov.any():
+                tally['collinear, no overlap'] = tally.get('collinear, no overlap', 0) + 1; continue
+            lo2 = lo[ov]; hi2 = hi[ov]
+            sup = bool(((lo2 <= eps) & (hi2 >= Ln - eps)).any())
+            sub = bool(((lo2 >= -eps) & (hi2 <= Ln + eps)).any())
+            if sup and sub: k = 'coincident span'
+            elif sup: k = 'this edge inside the partner'
+            elif sub: k = 'partner inside this edge (tip)'
+            else: k = 'true mutual overshoot'
+            tally[k] = tally.get(k, 0) + 1
+        out[fac] = tally
+        if not quiet:
+            print('bool1: _class_counts %s tol %.3e (x%g): %d open half-edge(s); %s'
+                  % (label, lt, fac, len(opidx), ', '.join('%s %d' % (k, tally[k]) for k in sorted(tally, key=lambda x: -tally[x]))),
+                  file=__import__('sys').stderr)
+    return out
+
+
 def _delivered(V, F, tol):
     """The body as the cleanup will actually deliver it: faces at or below tol^2 * 0.01 are dropped, exactly as the
     post-repair area filter in _cleanup drops them. A pass must be judged on this body, not on the raw candidate, because a
@@ -948,6 +1004,19 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     print('bool1: _fix_tjunctions REFUSED THE WHOLE PASS: a split on face %s was refused (%s), so the body is returned unchanged rather than committed in part'
                           % (tuple(int(x) for x in F[f]), _why), file=__import__('sys').stderr)
                 return V, F.copy()
+            # A SPLIT OF k EDGES ADDS k FACES - THAT IS THE CLAIM ITSELF, NOT A PROXY FOR IT (main, 2:58 AM). Area catches a split that
+            # removes part of the body; it does not catch a split that duplicates a face or moves one without changing the total. The
+            # count does, and it needs no tolerance: a scheduled face leaves the body, so it must contribute at least one piece, and a
+            # restored face must contribute none. Measured 2:24 AM: face 2 was scheduled, contributed nothing, and the body lost 0.5 m2
+            # while the open-edge count fell. This check fires on that control and on nothing else measured so far.
+            _emitted = len(new) - _new_mark
+            if not keep[f] and _emitted == 0:
+                FIX_LAST.setdefault('face_lost', []).append(tuple(int(x) for x in F[f]))
+                if not QUIET_RETRY:
+                    print('bool1: _fix_tjunctions LOST A FACE: %s was scheduled for a split, contributed 0 piece(s), and left the body'
+                          % (tuple(int(x) for x in F[f]),), file=__import__('sys').stderr)
+            elif keep[f] and _emitted:
+                FIX_LAST.setdefault('face_kept_and_split', []).append(tuple(int(x) for x in F[f]))
             if _refused and RESTORE_REFUSED:
                 # A PARTIAL OPERATION MUST NOT COMMIT HALF (main, 2:24 AM). A face leaves the body only when every replacement
                 # triangle for it is accepted; a split refused in part is refused whole. Measured 2:24 AM on a two-triangle
@@ -1004,7 +1073,12 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                        + np.linalg.norm(V[F[:, 2]] - V[F[:, 1]], axis=1).sum()
                        + np.linalg.norm(V[F[:, 0]] - V[F[:, 2]], axis=1).sum())
         if abs(_a1 - _a0) > tol * _perim:
-            FIX_LAST.setdefault('area_changed', []).append(dict(before=_a0, after=_a1, delta=_a1 - _a0, faces=len(F) - len(_Fc)))
+            # WHEN THE GUARD FIRES, NAME WHAT CHANGED (main, 2:58 AM). The next question after "the geometry changed" is always which
+            # geometry, and both face sets are in hand here, so the removed faces are recorded rather than re-derived by hand later.
+            _kf = {tuple(sorted(int(x) for x in t)) for t in _Fc}
+            _removed = [tuple(int(x) for x in t) for t in F if tuple(sorted(int(x) for x in t)) not in _kf]
+            FIX_LAST.setdefault('area_changed', []).append(dict(before=_a0, after=_a1, delta=_a1 - _a0, faces=len(F) - len(_Fc),
+                                                               removed=_removed[:20], removed_count=len(_removed)))
             if not QUIET_RETRY:
                 print('bool1: _fix_tjunctions CHANGED THE GEOMETRY: surface area %.6e -> %.6e (delta %+.3e) while claiming an improvement; '
                       'a split cannot change the area, so this pass removed part of the body' % (_a0, _a1, _a1 - _a0),

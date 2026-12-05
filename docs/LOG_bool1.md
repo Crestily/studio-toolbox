@@ -4219,3 +4219,13 @@ VERIFIED, one tree, one session:
 - silent on fin (11351 faces both ways, 0 fin pairs, same FAIL as baseline), on perm and stack (same OutputError at 4 boundary edges, same first bad edge) and on union_step (44 open boundary edges, the authorised 44, pin 27 <= 43).
 
 STILL TO LAND: the second guard, "report any class count at three tolerances by default". Its home is a `_class_counts(V, F, tol)` helper called from the diagnostic paths, printing the count at 0.1x, 1x and 10x, so no class number is ever quoted from a single tolerance again.
+
+## 3:00 AM — the sharper invariant, and it fires on the PINNED bodies where the area guard did not
+LANDED: per-face, no tolerance. A scheduled face leaves the body, so it must contribute at least one piece; a restored face must contribute none. A scheduled face that contributes zero pieces is recorded in `FIX_LAST['face_lost']` and printed as `LOST A FACE: (v0, v1, v2) was scheduled for a split, contributed 0 piece(s), and left the body`. The area guard now also records the removed faces themselves (`area_changed[i]['removed']`), because the next question after "the geometry changed" is always which geometry.
+
+WHY THE COUNT IS THE CLAIM AND THE AREA IS A PROXY (main, 2:58 AM): a split of k edges adds k faces. Area catches a split that removes part of the body; it does not catch a split that duplicates a face or moves one without changing the total. The count needs no tolerance at all.
+
+MEASURED, and this is the part that matters:
+- two-triangle control: fires, `LOST A FACE: (3, 4, 5)` - the face deletion, named.
+- PINNED TEST `test_bool1_contact_set.py`: **fires twice** - `LOST A FACE: (2836, 2453, 849)` and `LOST A FACE: (2394, 2855, 2458)` - and the test still reports 5 pass / 0 failures. The area guard, with its derived threshold, did NOT fire on the same bodies: these two losses are below tol x perimeter, or they are area-neutral because what was dropped was matched by what was added.
+So the pinned bodies are losing faces today, inside a green test, and only the count invariant sees it. That is the strongest instance of the family found tonight, because the deletion is happening on the body that certifies the work.
