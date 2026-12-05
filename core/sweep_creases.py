@@ -74,16 +74,20 @@ if len(bnd):
 net0 = S.Network(HH.bones(), h=H, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K,
                  cap_follow=True)
 pose0, _ = HH.plant(net0); net0.pose(pose0)
-fc = V[F].mean(1)
-fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+# cost: the field is a Python loop per point here, so 193k faces is minutes. Test a deterministic stride and SAY the
+# stride, so the count is a sample of faces and not the whole mesh.
+STRIDE = max(1, len(F) // 8000)
+Fs = F[::STRIDE]
+fc = V[Fs].mean(1)
+fn = np.cross(V[Fs[:, 1]] - V[Fs[:, 0]], V[Fs[:, 2]] - V[Fs[:, 0]])
 fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-30)
 e = 2e-4
 gr = np.stack([np.asarray(net0.field(fc + e * v), float) - np.asarray(net0.field(fc - e * v), float)
                for v in np.eye(3)], 1) / (2 * e)
 gr /= np.maximum(np.linalg.norm(gr, axis=1, keepdims=True), 1e-30)
 bad = np.einsum('ij,ij->i', fn, gr) < 0
-print('faces whose winding points INTO the material (the field is the only definition of outward): %d of %d'
-      % (int(bad.sum()), len(F)), flush=True)
+print('faces whose winding points INTO the material (the field is the only definition of outward): %d of %d sampled '
+      '(every %dth face of %d)' % (int(bad.sum()), len(Fs), STRIDE, len(F)), flush=True)
 if bad.any():
     BP0 = fc[bad]
     lab = -np.ones(len(BP0), int); bt = KDT(BP0)
