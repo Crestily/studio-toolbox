@@ -396,3 +396,13 @@ Each was closed by adding the case the mutant needed, never by reverting the cod
 edge, a comparison at twice its threshold, a tapering parent, and a taxonomy() case with a validated constant.
 SECOND PASS: 19 of 20 caught. The survivor is an invalid mutant of mine, not a pin gap - casting the edge key to int32 AFTER the
 int64 product is a no-op when the face array is already int32, because the product wrapped before the cast.
+
+## 16:32 - STOP-THE-LINE: the cap check refused the object it was derived from
+The refusing version (9cf0e9f) stopped every scene with a non-elliptical section: the eagle's egg trunk (3.99 mm from its bounding
+ellipse, 5.4%), a superellipse at n=2.15 (0.74 mm, 2.6%), n=1.35 (2.42 mm, 17.9%) and the wing airfoil (46.50 mm, 237.8%), where
+no tolerance value rescued the last one - SWEEP_ELLIPSE_TOL was a switch with one working setting.
+Fixed by moving the refusal off the input: cap='round' builds round within tolerance, and otherwise BUILDS FLAT and prints the
+measured deviation (mm, fraction of min(w,h), tolerance in mm, path position, the 56 mm measured case). cap_fallback=False is the
+only refusal, for a caller demanding round with no fallback, and its message states the rule. SWEEP_CAP=1 keeps a real cap.
+Pinned in both directions (an ellipse builds round and prints nothing; n=5 and a cubed outline build flat and print the
+deviation), because a pin that tested only the refusal passed on the version that broke every scene.
