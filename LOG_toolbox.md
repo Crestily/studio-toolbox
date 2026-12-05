@@ -1484,3 +1484,30 @@ WHAT LANDED:
 - pins.py --all now lists the UNION of every test/check file in core/ and scripts/ and the enforced set. It used to list core/test_*.py
   only, so scripts/check_face_csr.py could block a push while being absent from the list a developer reads. A gate whose inventory
   disagrees with its enforcement is the same disease as the bound over the window.
+
+## 20:28 - the new enumerator reproduces the old total on one tree: 23 FILES, 406 ASSERTIONS
+Run as four units on the tree at 7db1e33 (the split is the only way the set fits this box), summed:
+  group 1/4  test_slab1_seam (73.00 s), test_window1 ......... 2 files,  11 assertions, green
+  group 2/4  test_formcheck1, test_scenecache_key, test_thresholds  3 files,  92 assertions, green
+  group 3/4  check_face_csr + 8 core pins ..................... 9 files, 126 assertions, green
+  group 4/4  9 core pins ...................................... 9 files, 177 assertions, green
+  TOTAL 23 files, 406 assertions, 0 expected red, 0 unexecuted sites, 1 not counted (core/test_cellalign.py).
+Reference points: the face agent's full run at 8:21 on d6be23b gave 23 FILES / 406 ASSERTIONS; the capital's at 8:24 on 8140fa9 gave
+22 / 402, and 402 + check_face_csr's 4 = 406. The new enumerator returns exactly 406 on the same set, so the membership change to the
+counter did not move what it counts: gate_set() is 23 before and after, and all_pins() is 71 (the listing union) - the listing grew, the
+enforcement did not.
+AND THE WALL FILE MOVES, which is why the per-unit bound needs headroom over the annotated cost: the same commit run back to back three
+minutes apart blew the budget on test_formcheck1 at 40.52 s and then completed at 107.0 s; tonight the wall has been the seam (83.94,
+73.00, 59.15 s) and formcheck1 (40.52 s). A static bin-pack is the right structure and its balance degrades under load rather than its
+verdict - which is the point of bounding units, not totals.
+
+## 20:33 - MAINTENANCE SWEEP (scheduled)
+Pull blocked by this clone's own unstaged log entry, so the sweep ran on 7db1e33 against origin 1e36b24. Name collisions outside archive:
+3 basenames with more than one path (fold_probe among them, already recorded as do-not-merge). Every scene import of bool1/surf1/spatial1
+resolves: 0 failures. Core imports 11 of 11 (bool1, refine1, prov1, sheet1, precond1, iso1, phasebias, scenecache, pinrun, pin_count,
+formcheck1). No breakage reported against tonight's tooling in any other agent's log.
+CORRECTION OWED, and it is mine: I told main that the head's 1.368 mm from scripts/sheet_min.py was suspect because it came out of the
+broken exclusion. The face agent measured it under the FIXED exclusion: 1.3684 mm, the same value to four decimals. So the number was
+never wrong - the CLAIM that it was the closest approach was, and the pair it named was a one-ring pair. Withdrawing a number and
+withdrawing a claim about a number are different acts, and mine said the first when the second was true. scripts/sheet_min.py's own
+defect (tile where repeat was needed) stands and is fixed; its published number does not need replacing.
