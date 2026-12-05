@@ -136,3 +136,11 @@
   px/m 41.5: 1 mm 0.04 -> 1.02 (24.7x) | 0.04 (0.99x); 2 mm 0.08 -> 1.03 (12.4x) | 0.08 (0.99x); 10 mm 0.41 -> 4.00 (9.66x) | 0.41 (1.00x)
 - Visually at 298.6 px/m the 1 mm wire is a CONTINUOUS hairline with both flags, a fat broken line as now, a faint DOTTED line with coverage alone, and a fat solid line with density alone. A dotted line reads as a dashed object; a hairline reads as a thin wire, which is a drawn limitation and not a claim about the object.
 - Default-off is bit-identical: sha256 eeef11f14868c22b with the changes stashed and applied (flag off). Not profiled at production point counts: the coverage pass is an np.add.at scatter per offset and will cost time on a multi-million-point scene.
+
+## Probe requirement (from the two coverage bugs): a coverage number must be tied to a silhouette area
+- Every coverage measurement must compare the accumulated coverage against a CLOSED-FORM area computed independently (here the wire's silhouette, diameter x length in px). A coverage sum that is only compared with what the code intended is a number about itself: the running-cell-count bug read 1.68x at every framing and looked like a plausible constant bias, which is exactly how a bug survives. The probe (scripts/subpixel_probe.py) prints ink against the known width; the accumulation check (sum cov vs true silhouette) belongs beside it.
+
+## Cost on a real scene (scripts/subpixel_profile.py, shade1_building, 420x520, ss=1, budget 1M, build 34.7 s)
+- current 2.9 s, 384,298 points; density floor 5 mm 2.9 s, 84,469 points; coverage + density 2.8 s, 84,469 points. The two changes are inside the noise of the shading cost at this size; the scatter is not the bottleneck.
+- The floor must respect the budget: at 0.5 mm on this scene the floor demand ran past two minutes before the cap. It now thins itself to the budget with a warning, and the point count DROPS (84k against 384k) because the floor path replaces the sampler's stochastic rounding (n = floor(k)) with exact counts plus the floor.
+- Not profiled on the tree: its scene build alone exceeds a 115 s call, so the profile needs a longer window than the shell gives.

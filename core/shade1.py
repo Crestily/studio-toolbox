@@ -756,8 +756,20 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
         thin = pa / np.maximum(Lpx, 1e-9) < 1.0
         n_floor = np.where(thin, np.ceil(L3 / float(min_density_m)), 0).astype(np.int64)
         n = np.maximum(n, n_floor)
+        _base = np.floor(k).astype(np.int64)
+        _extra = n - _base
+        if n.sum() > budget and _extra.sum() > 0:
+            # THE FLOOR MUST NOT BREAK THE BUDGET: on a scene whose features are all sub-pixel it would add points without
+            # limit (a building at 420x520 with a 0.5 mm floor ran past two minutes). Thin the floor share to fit what the
+            # budget leaves after the area rule, and say so.
+            room = max(0, int(budget) - int(_base.sum()))
+            frac = min(1.0, room / max(1, int(_extra.sum())))
+            n = _base + (np.floor(_extra * frac)).astype(np.int64)
+            import warnings
+            warnings.warn('shade1: density floor thinned to %.0f%% to fit the point budget (%d points); raise point_budget '
+                          'or use a coarser min_density_m to keep it whole.' % (100 * frac, int(n.sum())))
         _PITCH['density_floor'] = int((n_floor > 0).sum())
-        _PITCH['density_added'] = int((n - np.floor(k).astype(np.int64)).clip(0).sum())
+        _PITCH['density_added'] = int((n - _base).clip(0).sum())
     ti = np.repeat(np.arange(len(ft)), n)
     # COVERAGE AREA PER POINT: the projected area the point STANDS FOR, not the spacing squared. The sampler deliberately
     # oversamples near edge-on triangles (COS_FLOOR), so spacing^2 is up to 6.7x the area a point represents on a tube
