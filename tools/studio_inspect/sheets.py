@@ -118,7 +118,10 @@ def table(rows, cols, widths, title='', hl=None, fs=15):
     im = Image.new('RGB', (W, H), (250, 250, 248)); d = ImageDraw.Draw(im); y = 4
     if title: d.text((10, y), title, font=F(18, True), fill=(40, 40, 38)); y += 28
     x = 10
-    for c, w in zip(cols, widths): d.text((x, y), c, font=F(fs, True), fill=(40, 40, 38)); x += w
+    for c, w in zip(cols, widths):
+        tw = probe.textlength(str(c), font=F(fs, True))
+        if tw > w - 8: print('WARN  table header "%s" is %.0f px in a %d px column and will collide with the next one: %s' % (c, tw, w, title[:60]))
+        d.text((x, y), c, font=F(fs, True), fill=(40, 40, 38)); x += w
     y += rh0; d.line((10, y - 3, W - 10, y - 3), fill=(120, 118, 112))
     for i, cs in enumerate(cell):
         x = 10; col = (50, 50, 48)
@@ -408,9 +411,9 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                          str(r['samples']) if r['samples'] else '-',
                          r['verdict']))
         blocks.append(table(rows, ('joint', 'declared range (theta)', 'where the declaration lives',
-                                   "what the file's animation sweeps (the node's own rotation)",
-                                   'samples', 'verdict, from mapping one onto the other'),
-                            (170, 230, 260, 330, 90, 560),
+                                   'sweep in the file (node rotation)',
+                                   'n', 'verdict, from mapping one span onto the other'),
+                            (150, 230, 260, 310, 55, 620),
                             '13  EVERY JOINT: THE DECLARED RANGE, THE SWEEP IN THE FILE, AND WHETHER THEY ARE THE SAME MOTION',
                             fs=14))
     if jr:

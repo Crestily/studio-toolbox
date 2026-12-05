@@ -209,3 +209,5 @@ Panel 13 no longer asserts a verdict in its title. It prints, per joint, the dec
 Panel 10b prints the node classification rule and its result, so a clevis node reads as a part (it carries geometry) rather than as an undeclared joint.
 
 corrections.json is a new input beside the manifest: a measured field, the value that replaces it, the pose it was taken at and who measured it. Panel 14b prints both numbers with both sources. It exists because the manifest's shade-base figure was 1.3 mm low and the correction lived only in a message.
+
+Follow-up: the panel 13 header row collided ("samples" printed over "rotation)"). Headers shortened and column widths retuned, and table() now prints a warning whenever a header cell is wider than its column, so the next one is caught by the tool instead of by a reader. All headers on this sheet now fit.
