@@ -424,14 +424,23 @@ displacement, and the broad band is not even displaced (0.401 relative, correlat
    14x for 4x the triangles. Re-synthesis of the edited region is 0.000029 s and 0.000055 s. The intuition that re-synthesising
    detail is the expensive part of an edit is wrong by four orders of magnitude here.
 
-### The controlled boolean sweep, two rows of four
+### The controlled boolean sweep, all four rows: the monotone ordering is FALSIFIED
 
-The sweep the log queued is running at a fixed 27,648 triangles, so surface variation is the only variable. Measured so far,
-same cutter, loss record read from stdout and stderr:
+Fixed 27,648 triangles, one cutter, one place, the loss record read from stdout and stderr. Surface variation is the only
+variable:
 
-    sweep: no detail      SOLID    2 faces lost, 3 unrecorded (-1.109585e-05)   36.25 s
-    sweep: 0.25 alone     REFUSED  12 boundary edges, first bad edge [0.5104539678672829, -0.15000000000000002, 0.5371689364013088]   53.65 s
+    sweep: no detail        SOLID    0 faces lost, 0 unrecorded                                    36.25 s
+    sweep: broad alone      SOLID    0 faces lost, 0 unrecorded                                    56.82 s
+    sweep: 0.25 alone       REFUSED  12 boundary edges, first bad edge [0.5105, -0.15, 0.5372]     53.65 s
+    sweep: broad + 0.25     REFUSED   6 boundary edges, first bad edge [0.0999, 0.3995, -0.5128]   31.67 s
 
-The remaining two rows - broad alone, and broad plus 0.25 - are queued, not inferred. Note the refusal's bad edge is at a
-DIFFERENT place from the earlier two-band refusal (0.5105, -0.15, 0.5372 against 0.9677, -0.15, 0.1339), so the sweep is
-producing different defects, not the same defect at a different count.
+THE ORDERING IS NOT MONOTONE, so the three-state reading recorded above is withdrawn: the 0.25 band alone refuses with 12
+boundary edges and adding the BROAD band on top of it reduces the count to 6. More variation gave FEWER defects. The earlier
+"degrades monotonically as the surface gains variation" sentence was an artefact of the middle row moving two bands at once,
+which is exactly what a controlled sweep is for; the sweep cost one run and took the claim away.
+
+What survives: a smooth operand (no detail, or the broad band alone) is cut cleanly, and the 0.25 band is the one that breaks
+it - alone at 12 boundary edges, and in company at 6. What does not survive: any statement that defect count tracks variation
+monotonically, and therefore any inference about density from these rows. The refusal's bad edge also moves between rows
+(0.5105, -0.15, 0.5372 against 0.0999, 0.3995, -0.5128), so these are different defects, not one defect at different counts.
+Handed to the boolean lane as information, with the one-cutter-one-place caveat and no direction.

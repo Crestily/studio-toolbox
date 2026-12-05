@@ -289,8 +289,9 @@ def main():
     if 'sweep1' in want:
         rows.append(cut_row('sweep: no detail', 4, Vt4, Ft4, lambda Vt: np.zeros(len(Vt))))
         rows.append(cut_row('sweep: 0.25 alone', 4, Vt4, Ft4, lambda Vt: band2(Vt)))
-    if 'sweep2' in want:
+    if 'sweepB' in want:
         rows.append(cut_row('sweep: broad alone', 4, Vt4, Ft4, lambda Vt: band1(Vt)))
+    if 'sweepC' in want:
         rows.append(cut_row('sweep: broad + 0.25', 4, Vt4, Ft4, lambda Vt: band1(Vt) + band2(Vt)))
     print('   carrier  level  tris    boolean s   verdict    faces lost   unrecorded surface change')
     for r in rows:
