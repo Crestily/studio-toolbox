@@ -941,3 +941,28 @@ four-face edge at the base is removed by construction rather than by density.
 CLOCKS, separately: every build above is the build clock; checks are under 0.05 s and are not added to it.
 
 REPRODUCE: python3 scripts/trim1_straightedge.py ; python3 core/test_patch_tri_boundary.py ; NSEAM=24 python3 scripts/trim1_shell.py 3 4 5
+
+## 09:00 - why the absolute claim survives a change to the code it runs through
+
+The fix in fb549c1 touches patch_tri, which the refine-6 claim on the 284-sample loop runs through, so "the claim is unchanged"
+has to be a measurement and not an argument. It is: on the 71-sample loop patch_tri takes the NO-RUN branch exactly - 71 loop
+samples in, 71 vertices out, 69 faces, no collinear run reinserted and no centroid added - because that loop is curved at every
+sample. A run only exists where consecutive samples are collinear, which is what a seam line is and what a densified loop is not.
+The 284-sample loop is densified from the same curve by Newton-projecting chord midpoints, so it is curved at every sample for
+the same reason. Nothing about the whole-loop route reaches the code that changed.
+
+## 09:00 - the half-body attempt failed its own cross-check and quotes nothing
+
+scripts/trim1_halfbody.py builds each half as cap + base + wall so the half region's meshing is separated from the seam
+assembly. Its cross-check was written before the run: the two halves' references must sum to the whole loop's 1892.369709189.
+
+They do not: half A 944.649866627 + half B 968.746813028 = 1913.396679655, a difference of 21.0 mm3, and the bodies came out
+with inconsistent signs (-1020 for A, +2600 for B) at ratios of 0.98-1.00, which is the signature of a harness fault rather
+than a mesher result (F4). The split itself is sound: area(A) + area(B) = 0.029647794 against the loop's 0.029645803, so the
+two halves tile the loop and the defect is downstream of the split - the half-region quadrature reference or the wall builder,
+not the region. Not chased in this run; the script is committed with its cross-check intact because the cross-check is what
+caught it, and it stays marked as NOT VALIDATED so nobody reads a rate out of it.
+
+BLOCKED ON: docs/CONFORMALITY.md, which is not in this clone yet (it lands on origin when the freeze lifts). Designing the
+base's seam sampling before reading it risks inventing a second convention for a boundary that patch_tri already has one for,
+which is worse than the defect. The seam sampling step waits for that file.
