@@ -273,7 +273,7 @@ def split_plan(pins, of):
     return groups, load, unmeasured
 
 
-def run(rel):
+def _run_once(rel, extra_env=None):
     """Run one pin through core/pinrun.py: its exit code, the number of checks that EXECUTED, and the sites that ran.
 
     The count is not parsed out of the source. pinrun rewrites each `assert` and each `chk(...)` to bump a counter before it runs, so
@@ -289,6 +289,8 @@ def run(rel):
     fd, tmp = tempfile.mkstemp(suffix='.json')
     os.close(fd)
     env = dict(os.environ, PIN_SITE_OUT=tmp)
+    if extra_env:
+        env.update(extra_env)
     t0 = time.time()
     try:
         p = subprocess.run([sys.executable, os.path.join(ROOT, 'core', 'pinrun.py'), path], cwd=ROOT, capture_output=True,
@@ -336,9 +338,60 @@ def run(rel):
                                 'executed nothing is not a green run, whatever it printed' % len(parsed))
             problems.append('%d guard site(s) (chk(..., False): they run only when the thing they guard fails) - not counted as '
                             'unexecuted checks' % len(guards))
-    return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2),
+    return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2), got=sorted(got),
                 n=n, parsed=sum(1 for _i, _l, k in parsed if k == 'check'), sites=len(got & {i for i, _l, k in parsed if k == 'check'}),
                 guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems)
+
+
+PHASED = {
+    # A PIN THAT COSTS MORE THAN A WINDOW IS SPLIT BY WHAT IT EXAMINES, NOT BY A TIMEOUT GUESS. Each phase is the same file run with
+    # a phase selector, so the ASSERTION SITES are unchanged and only the configurations that reach them differ. The pin is green
+    # ONLY when every phase ran green on this tree: a phase that timed out or never ran is not a pass, and the problem line names it.
+    'core/test_slab1_seam.py': ('STUDIO_SEAM_PHASE', ('a', 'b', 'c')),
+}
+
+
+def run(rel):
+    """Run a pin, phase by phase when it is in PHASED, and combine into one verdict for the pin.
+
+    WHY THE UNION AND NOT EACH PHASE'S OWN VERDICT: _run_once reports "N of M check site(s) NEVER RAN" against the WHOLE file, so each
+    phase on its own looks like it skipped the other phases' assertions. That is true of the phase and false of the pin, so the
+    per-phase line is dropped and the union of executed sites is compared with the file's own sites once. A site that ran in no phase
+    is still named, which is the fact that matters.
+    """
+    spec = PHASED.get(rel)
+    if not spec:
+        return _run_once(rel)
+    var, phases = spec
+    got = [(ph, _run_once(rel, {var: ph})) for ph in phases]
+    problems, union = [], set()
+    for ph, r in got:
+        union |= set(r.get('got') or [])
+        for q in (r.get('problems') or []):
+            if 'NEVER RAN' in q or 'guard site(s)' in q:
+                continue
+            problems.append('phase %s: %s' % (ph, q))
+    parsed = pinrun.parse_sites(os.path.join(ROOT, rel))
+    ids = {i for i, _l, k in parsed if k == 'check'}
+    never = sorted(ids - union)
+    if never:
+        where = ', '.join(str(ln) for i, ln, _k in parsed if i in never)
+        problems.append('%d of %d check site(s) NEVER RAN IN ANY PHASE (line %s)' % (len(never), len(ids), where[:110]))
+    statuses = [r['status'] for _ph, r in got]
+    if 'timeout' in statuses:
+        status = 'timeout'
+        problems.append('phases: %s - a phase that did not finish is UNOBSERVED, not green'
+                        % ', '.join('%s=%s' % (ph, r['status']) for ph, r in got))
+    elif 'missing' in statuses:
+        status = 'missing'
+    elif all(x == 'green' for x in statuses):
+        status = 'green'
+    else:
+        status = 'red'
+        problems.append('phases: %s' % ', '.join('%s=%s' % (ph, r['status']) for ph, r in got))
+    return dict(status=status, last=got[-1][1]['last'], seconds=round(sum(r['seconds'] for _ph, r in got), 2),
+                n=sum((r.get('n') or 0) for _ph, r in got), parsed=len(ids), sites=len(union & ids), problems=problems,
+                phases=dict((ph, r['status']) for ph, r in got))
 
 
 def load_state():

@@ -10,7 +10,17 @@ exactly on grid nodes the key lands on a rounding boundary, two slabs compute di
 face between them is dropped by BOTH owners: an open surface, no error. Every failure is a BOUNDARY edge, never a
 non-manifold one - a face dropped twice, not duplicated.
 
-Run: python3 core/test_slab1_seam.py
+Run: python3 core/test_slab1_seam.py            (all phases, the default and what a person runs)
+
+PHASES. This file costs 73-105 s on the gate box (nproc 1, shared), which is too close to the 118 s call window for a bound to
+report a verdict: it was killed at its 100 s bound and the run was UNOBSERVED. So the work is split by WHAT IT EXAMINES, not by a
+timeout guess, and each phase selects a subset of the same assertions:
+  a  the degenerate case, R/h exactly 150, both slab axes and both slab counts  (the expensive one)
+  b  the two R values either side of the boundary, one axis, both slab counts
+  c  the two off-node centres, where the slabbed mesh must equal the whole grid exactly
+STUDIO_SEAM_PHASE=a|b|c runs one phase; unset runs all three in the original order. The ASSERTION SITES are unchanged - two
+`assert` statements, same text, same order - and the phase only decides which configurations reach them. The pin is green only when
+every phase has run green on the same tree (scripts/pins.py SEAM_PHASES), because a phase that did not run is not a pass.
 """
 import os, sys
 import numpy as np
@@ -54,10 +64,22 @@ def seam_disagreements(audit):
     return bad
 
 
+PHASE = os.environ.get('STUDIO_SEAM_PHASE', 'all').strip().lower() or 'all'
+if PHASE not in ('all', 'a', 'b', 'c'):
+    raise SystemExit('STUDIO_SEAM_PHASE must be a, b, c or unset (all), not %r' % PHASE)
+
+
+def want(ph):
+    return PHASE == 'all' or PHASE == ph
+
+
 h = 0.001
 bmin, bmax = np.array([-0.17] * 3), np.array([0.17] * 3)
 bad = 0
+print('SEAM PHASE %s' % PHASE, flush=True)
 for R in (0.15000, 0.14963, 0.15037):          # R/h = 150 exactly, then 0.37 cells either side of the boundary
+    if not want('a' if R == 0.15000 else 'b'):
+        continue
     f = sphere(R)
     V0, F0 = mesh_extract(f, bmin, bmax, h=h)[:2]
     c0, b0, n0 = closed(V0, F0)
@@ -86,7 +108,8 @@ for R in (0.15000, 0.14963, 0.15037):          # R/h = 150 exactly, then 0.37 ce
 # is the coincidence, not a residual disagreement. Move the centre off the grid by fractions of a cell and it goes to zero -
 # measured: half a cell 424 130 / 848 256 both paths; 0.3 / 0.7 / 0.1 cells 424 134 / 848 264 both; 0.25 cell in x only
 # 424 012 / 848 020 both; centre on a node 423 992 / 847 980 against 423 980 / 847 956.
-for off, tag in (([0.5, 0.5, 0.5], 'half a cell'), ([0.3, 0.7, 0.1], '0.3/0.7/0.1 cells')):
+_offnode = (([0.5, 0.5, 0.5], 'half a cell'), ([0.3, 0.7, 0.1], '0.3/0.7/0.1 cells')) if want('c') else ()
+for off, tag in _offnode:
     c = np.array(off) * h
     f = lambda P, c=c: np.linalg.norm(P - c, axis=1) - 0.15
     V0, F0 = mesh_extract(f, bmin, bmax, h=h)[:2]
@@ -99,6 +122,6 @@ for off, tag in (([0.5, 0.5, 0.5], 'half a cell'), ([0.3, 0.7, 0.1], '0.3/0.7/0.
         print('   off-node %-14s slabs %-2d  V %6d/%6d F %6d/%6d  chi %d/%d  %s'
               % (tag, s, len(V), len(V0), len(F), len(F0), c, c0, 'EXACT' if exact else 'DIFFERS'), flush=True)
 
-print('\n%d configurations failed. A closed surface is not optional, and chi with it.' % bad)
+print('\nPHASE %s: %d configurations failed. A closed surface is not optional, and chi with it.' % (PHASE, bad))
 assert bad == 0
 print('ALL OK')

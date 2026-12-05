@@ -1522,3 +1522,22 @@ Decision: the table lives in the clone's git dir (`git rev-parse --absolute-git-
 from what each run measures. A pin with no entry is costed at the MEDIAN of this clone's measurements for planning only and is NAMED
 as unmeasured in the plan line; the run that touches it measures it and writes the entry. An understated estimate cannot make the gate
 pass - it can only let a unit start and have its bound kill it, which is exit 7, UNOBSERVED, never green.
+
+## the seam pin, split by what it examines (21:00, PARTLY DONE)
+
+core/test_slab1_seam.py costs 105 s on this box and was killed at its 100 s bound. It is now phased by WHAT IT EXAMINES, selected by
+STUDIO_SEAM_PHASE (unset = all three in the original order):
+  a  the degenerate case, R/h exactly 150, both slab axes, both slab counts     38 s, 2 assertions executed
+  b  the two R values either side of the boundary, one axis, both slab counts   44 s, 3 assertions executed
+  c  the two off-node centres, slabbed mesh must equal the whole grid exactly   27 s, 1 assertion executed
+  whole file, all phases                                                       105 s, 4 assertions executed
+
+THE ASSERTIONS ARE UNCHANGED, and that is the proof rather than a claim: two `assert` sites before, two after, same text, same order,
+same tolerances (diff of `grep -n 'assert '` with the line numbers stripped is empty). The phase only decides which configurations
+reach them. scripts/pins.py has a PHASED table that runs the phases and combines them, and the union of executed sites is compared
+with the file's own sites once, because each phase on its own looks like it skipped the other phases' assertions.
+
+WHAT IS NOT DONE: the phases run inside ONE unit, so the pin still costs 105 s of wall and the unit is still REFUSED by the 30 per
+cent guard. The scheduling change is the missing piece: a phased pin has to appear as separate ITEMS in split_plan (seam::a,
+seam::b, seam::c), each its own unit with its own cost, and the pin green only when every phase has run green on this tree. Until
+that lands the cost entry stays at the 100 s lower bound recorded from the kill, which is the honest number for "one unit, one pin".
