@@ -62,7 +62,16 @@ import skin1 as SK
 
 
 def fillet_union_n(fields, r):
-    """min over N fields with the concave junction replaced by a ball of radius r tangent to all of them."""
+    """min over N fields with the concave junction replaced by a ball of radius r tangent to all of them.
+
+    THE r IS A DISTANCE-SPACE SETBACK, NOT A ROLLING-BALL RADIUS, AND IT EQUALS ONE ONLY AT 90 DEGREES. Measured on the
+    two-plane control (skin1.fillet_union, same construction): a nominal 10 realises 10.000 at a 90 degree wall angle,
+    15.07 at 75, 24.88 at 59.5, 44.58 at 45 and 101.95 at 30, and the realised section is an ellipse whose curvature radius
+    varies by 1.6x to 4.1x along one fillet. The equal-radii corner verification r^3(1-pi/6) = 0.059550 is a statement
+    about THREE ORTHOGONAL PLANES, which is the one case where this operator is exact. For any non-orthogonal junction this
+    function does not blend at radius r, and the exact operator is the same construction in the distance map's metric
+    (skin1.fillet_union's docstring carries it). Do not bolt a correction factor onto r: the shape is what is wrong.
+    """
     fields = list(fields)
     if not fields:
         raise ValueError('fillet_union_n needs at least one field')

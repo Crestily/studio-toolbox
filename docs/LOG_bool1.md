@@ -6188,3 +6188,54 @@ THE CHANGE THIS IMPLIES (not made tonight, needs main's call): the nudge is docu
 4e-5 x scale, but it returns a solid of the perturbed operands with no returned number. The minimal honest change is to RETURN the
 shift (a result field or a documented LAST key) and state the acceptance bound, so a caller can decide whether 17 um matters to
 its interference. The stronger change, if main wants it, is to refuse by default and let the caller opt in.
+
+## 9:49 AM - THE NOMINAL r IS A DISTANCE-SPACE SETBACK: it equals a rolling-ball radius only at 90 degrees, and the realised section is an ellipse
+
+Main brought the chair lane's control: two planes at dihedral angle phi, nominal r = 10, circle fit on the realised section, giving
+10.000 / 15.07 / 24.88 / 44.58 / 101.95 at 90 / 75 / 59.5 / 45 / 30 degrees. Item 1 was to derive the relation and check it.
+
+1. THE DERIVATION. The operator is f = min(m, r - t), t = sqrt((a-r)^2 + (b-r)^2) with a, b true signed distances, so its zero
+   set is the CIRCLE of radius r centred at (r, r) IN DISTANCE SPACE. In real space the map p -> (a, b) is linear (M = [n_a; n_b],
+   for planes exact), so the section is that circle pushed through the inverse map: an ELLIPSE. Curvature is not preserved by a
+   linear map, so the realised radius varies along the arc. At the arc's midpoint the curvature radius is, exactly,
+
+       R / r = (sqrt(2)/2) * cos(phi/2) / sin^2(phi/2)          [phi = the dihedral angle]
+
+   which is 10.000 at 90 and 101.962 at 30: it reproduces the chair's five numbers to 0.01-0.45 per cent, and this operator's own
+   field-extracted section (zero contour by bisection on the real field, then a least-squares circle) to 0.06 per cent
+   (15.061 / 24.873 / 44.573 / 101.946 against 15.070 / 24.880 / 44.580 / 101.950). The chair's instrument is not the error.
+
+2. BUT THERE IS NO REALISED RADIUS. The section is an ellipse, and its curvature radius along ONE fillet runs:
+
+       phi      curvature radius along the section, r = 10                    spread
+       90       10.000 10.000 10.000 10.000 10.000 10.000 10.000              1.00x
+       75       10.718  9.458 14.255 15.138 14.255 12.029 10.718              1.60x
+       59.5     13.470 10.429 22.567 24.932 22.567 16.760 13.470              2.39x
+       45       20.000 13.817 39.422 44.609 39.422 26.901 20.000              3.23x
+       30       40.000 25.071 88.710 101.962 88.710 57.088 40.000              4.07x
+
+   (exact analytic values at psi = pi, 0.55pi, 1.15pi, 1.25pi, 1.35pi, 1.45pi, 1.5pi). So "the realised radius is 1.51x the
+   nominal" is the same kind of statement as "the average of a function that has no single value": a circle fitted to an ellipse
+   returns the ellipse's mid-arc curvature, which is why the lsq fit, the three-point fit and the mid-arc curvature disagree
+   (14.37 / 14.23 / 15.14 around the chair's 15.07 at 75 degrees). The disagreement is the shape, not the instrument.
+
+3. THE OPERATOR IS THE 90-DEGREE SPECIAL CASE OF A ONE-PARAMETER FAMILY, and the parameter is the metric. The exact rolling-ball
+   operator for two planes is the same construction with G = (M^T M)^-1 in place of the identity:
+
+       f = sqrt((a-R)^T G (a-R)) - R,   M = [n_a; n_b],   G = I at 90 degrees
+
+   Field-tested on the same contour instrument: with G the section fits a circle of radius 10.000 by least squares AND has
+   curvature 10.000 at its midpoint and 9.881-10.000 at its ends, at every angle from 30 to 90 degrees. So the fix is the
+   operator's SHAPE, not a correction factor on r.
+
+4. WHAT THIS DOES TO THE CLAIMS. The equal-radii corner verification (r^3(1-pi/6) = 0.059550, six orders to 8.9e-16) is a
+   statement about three ORTHOGONAL planes: the one case where the operator is exact. It says nothing about a non-orthogonal
+   junction, and on the chair the junctions are arm-hub, arm-arm and spine-back, all non-orthogonal. The two-sided lens work
+   inherits the same ambiguity: its tangency conditions are exact at 90 degrees only.
+   The chair's own number (nominal 10, realised 35.38-37.6 at arm-hub) sits above the 24.88 this table predicts for the 59.5
+   degree plane control, and the suspected cause is the hub's convex curvature varying the local normal angle along the fillet.
+   That is a prediction this derivation makes and nothing has tested yet.
+
+5. RESTATED CLAIM, in skin1.fillet_union and corner1.fillet_union_n: r is a distance-space setback; the realised rolling-ball
+   radius equals r at 90 degrees and grows as the wall angle closes, per the table; the section is an ellipse off 90 degrees,
+   so a caller that needs a radius must use the metric-aware operator, not this one.

@@ -2141,6 +2141,17 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
     elif op == 'intersect':
         kA = ((tgA == 0) & inA) | (tgA == 1); kB = (tgB == 0) & inB; flipB = False
     else: raise ValueError(op)
+    # FLUX: the first-order volume cost of translating the SECOND operand, measured on faces this call has already built and
+    # classified. It is the only volume cost available when the result is defective, because a defective surface has no volume
+    # (the divergence sum needs closure AND consistent winding, and this is the path a defect takes). dV = flux . delta, with the
+    # sign of the region the operation changes: union and intersect add the outside / inside part of B, subtract removes it.
+    _tf = trB[kB]
+    if len(_tf):
+        _fl = 0.5 * np.cross(_tf[:, 1] - _tf[:, 0], _tf[:, 2] - _tf[:, 0]).sum(0)
+    else:
+        _fl = np.zeros(3)
+    LAST['flux'] = dict(vector=[float(_fl[0]), float(_fl[1]), float(_fl[2])],
+                        sign=(-1.0 if op == 'subtract' else 1.0), faces=int(len(_tf)))
     tb = trB[kB]
     if flipB: tb = tb[:, [0, 2, 1]]
     T = np.concatenate([trA[kA], tb]).reshape(-1, 3)
@@ -2808,6 +2819,17 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
             if _verify_inner is False: _note_retry(op, 'fin drop (%d pairs)' % nf, v_first, cand, A, B, bd); _auto_verify(A, B, op, cand, tol)
             return _trust(cand)
     Bm = _asmesh(B); rng = np.random.default_rng(7); sc = _scale(_asmesh(A), Bm)
+    # THE UN-NUDGED RESULT HAS NO VOLUME, so a nudge's cost cannot be measured against it. volume() is the divergence-theorem sum,
+    # which is a volume only on a closed, consistently oriented surface, and this loop runs precisely because `first` is neither:
+    # every defect _defects counts breaks the sum. Measured on a controlled case, a 10 mm box with ONE face reversed reports 333.3
+    # instead of 1000, so a nudge whose true cost is 3.0e-4 relative came back as 2.0e-1 - 660x over. A gate on that number refuses
+    # working geometry, which this change may not do, and the re-weld ladder below has been gating on the same number.
+    # SO THE COST IS PREDICTED FROM GEOMETRY: dV/d(offset) = the sum of area-weighted outward normals over the part of the second
+    # operand's surface that bounds the region the boolean changes (computed in _bool_once, stashed as LAST['flux']). First order
+    # in the offset, exact as a derivative, and available on a result that has no volume. The denominator is the larger OPERAND,
+    # which is a real volume because both operands are validated closed.
+    _flux0 = LAST.get('flux')
+    _vbasis = max(abs(volume(_asmesh(A))), abs(volume(_asmesh(B)))) or 1.0
     for k in range(retries):
         off = rng.normal(size=3); off = off / np.linalg.norm(off) * 1e-5 * sc * (k + 1)
         if not QUIET_RETRY:
@@ -2817,14 +2839,39 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
             print('bool1.%s: nudge attempt %d of %d, unit (%.4f, %.4f, %.4f), distance %.3e m (%.1e x scale)'
                   % (op, k + 1, retries, u[0], u[1], u[2], np.linalg.norm(off), 1e-5 * (k + 1)),
                   file=__import__('sys').stderr)
-        r = _bool_once(A, (Bm[0] + off, Bm[1]), op, tol); d = _defects(r) if len(r[1]) else 0
+        r = _bool_once(A, (Bm[0] + off, Bm[1]), op, tol)
+        _cr = check(r) if len(r[1]) else None
+        d = (_cr['boundary_edges'] + _cr['nonmanifold_edges'] + _cr['flipped_edges']) if _cr else 0
+        # A NUDGE THAT COSTS MORE VOLUME THAN THE ENGINE PROMISES IS NOT ACCEPTED. OUTPUT_TOL_VOL was applied to every re-weld
+        # candidate and to nothing else, so the one path that MOVES the caller's geometry was the one path with no acceptance
+        # rule. This is the engine becoming honest about its own tolerance, not a capability being lost: raising OUTPUT_TOL_VOL to
+        # make a case pass again is the wrong answer, and docs/LOG_bool1.md says so beside the number.
+        _dv_nudge = None
+        if _cr is not None and d < bd:
+            if _flux0 is None:
+                LAST.setdefault('nudge_cost_unmeasurable', []).append(dict(attempt=int(k + 1), why='no flux from the un-nudged call'))
+            else:
+                # PREDICTED, not measured, and that word is the point: the result of a nudge is compared against a defective result
+                # whose volume() is not a volume (see the note above the loop), so the cost is predicted from geometry instead.
+                _dv_nudge = abs(_flux0['sign'] * float(np.dot(_flux0['vector'], off))) / _vbasis
+                if _dv_nudge > OUTPUT_TOL_VOL:
+                    LAST.setdefault('nudge_rejected', []).append(dict(attempt=int(k + 1), cost_rel_predicted=float(_dv_nudge),
+                                                                      magnitude=float(np.linalg.norm(off))))
+                    if not QUIET_RETRY:
+                        print('bool1.%s: nudge attempt %d REFUSED as an accepted result: its predicted volume cost %.3e relative '
+                              'exceeds OUTPUT_TOL_VOL %.1e, so the solid would rest on geometry moved outside the engine own '
+                              'tolerance' % (op, k + 1, _dv_nudge, OUTPUT_TOL_VOL), file=__import__('sys').stderr)
+                    d = bd
         if d < bd:
             best, bd = r, d
             # DECLARED, not implied. This result is the solid of the SECOND OPERAND MOVED BY `off`: the shift is not undone
             # before returning, so the caller's geometry differs from the one it passed in by exactly this vector. stderr and
             # LAST alone are not a return value - a caller that reads neither cannot know.
             LAST['shift'] = dict(vector=[float(off[0]), float(off[1]), float(off[2])],
-                                 magnitude=float(np.linalg.norm(off)), attempt=int(k + 1), retries=int(retries))
+                                 magnitude=float(np.linalg.norm(off)), attempt=int(k + 1), retries=int(retries),
+                                 cost_rel_predicted=(None if _dv_nudge is None else float(_dv_nudge)),
+                                 cost_basis=('flux x offset / larger operand, first order' if _dv_nudge is not None
+                                             else 'unmeasurable: the un-nudged result has no volume and no flux was available'))
         if bd == 0: break
     LAST['retries'] = k + 1; LAST['defects'] = bd; LAST['defects_raw'] = bd_raw
     if bd:

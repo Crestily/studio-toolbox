@@ -19,6 +19,25 @@ because the split threw the adjacency away.
 
 **Target: 0 boundary edges at the nominal position, or a count that explains itself. Baseline replaced: 5571 = 3 x 1857.**
 
+### The 251 is not a score, and 251 of 251 matched is not success
+
+Main's question, and the answer the design has to give in numbers: with the crossing computed once and shared, those 251 open
+edges SHOULD NOT EXIST. Both sides of a cut reference the same vertex index, so there is nothing left to match by proximity. The
+pair-matching instrument therefore does not report a score under this design, it reports a residue, and the criterion is **0 of 0**:
+
+| instrument | today | criterion | what a non-zero value means |
+|---|---|---|---|
+| boundary edges out of split | 5571 = 3 x 1857 | **0** | a cut point was computed twice: the soup is still there |
+| boundary edges out of weld | 251 (267 on a retry) | **0** | the operands' own coincidences, not the cut's, if the split is 0 |
+| open edges with a matching partner | 251 of 251 | **0 of 0** | a piece lost its shared edge; "all matched" is the defect |
+| boundary edges out of t-junction repair | 3 | **0** | the repair found work to do, which means a shared vertex was dropped |
+| faces dropped by the degen filter that carried a shared edge | not measured | **0** | the one way this change can make closure worse |
+
+"251 of 251 matched" is the current state reported as an achievement. Under a shared vertex table it is the same statement as
+"251 vertices were computed twice and then found again by proximity", which is exactly the defect. The number to watch fall is
+251, and it has to fall to zero without any stage matching anything: pair-matching stays in the suite as the regression detector
+that must read 0, not as the fix that closes the last edges.
+
 ## The contract, adopted from the kernel lane rather than invented here
 
 `core/cutconform1.py` already builds this idea for a surface cut by a parameter line, and it names the trap in its own words:
