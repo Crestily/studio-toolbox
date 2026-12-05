@@ -1252,7 +1252,10 @@ def main(argv):
             else:
                 print('REFUSED BY THE FLOOR RULE: unit %d of %d holds a pin whose only record is a FLOOR (killed at %.0f s on load %s, %d time(s)): %s. '
                       'A floor is not a cost and cannot be planned around. If the unit holds more than that pin, re-plan with more '
-                      'units; if it IS that pin, two runs at the bound have both died and the PIN has to be split.'
+                      'units; if it IS that pin, two runs at the bound have both died and the PIN has to be split. '
+                      'READ THE ROW AS A UNIT, NOT A PIN: a floor is written when a UNIT is killed, so it names every pin that was in the '
+                      'killed unit and says nothing about which of them was slow. Check this pin\'s own measured cost (python3 scripts/pins.py '
+                      '--plan, the COSTS table) before splitting it: a 0.4 s pin can carry a 100 s floor for a unit it merely sat in.'
                       % (grp, of, _e['seconds'], _e['load'], _e['kills'], os.path.basename(_q)), file=sys.stderr)
                 return 8
         _sw, _sn = _swing()
