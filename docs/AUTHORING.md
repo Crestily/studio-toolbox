@@ -585,6 +585,9 @@ prints its own count line (`ALL OK, N FILES, K EXPECTED RED`), and `scripts/gate
 that does not name its scope gets quoted later as if it covered work it never touched - and a test outside every gate is exactly
 where an unexecuted pin hides.
 
+THE AUTHORITY FOR THIS RULE IS THIS FILE. Log entries in LOG_<subject>.md record it, and an agent may state it in its own words,
+but docs/AUTHORING.md is what a later reader is held to; do not maintain two copies of a law.
+
 The second half of the rule is the exemption: `expected_red.txt` at the repo root names tests that are red ON PURPOSE, with the
 commit that made them red, the reason and an owner. A named red does not fail the gate; a NAMED RED THAT PASSES DOES, because an
 exemption that outlives its reason is how a red test becomes a permanent permission.

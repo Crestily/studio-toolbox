@@ -66,6 +66,7 @@ elif [ -f "$ROOT/scripts/pins.py" ]; then
     echo "PUSH BLOCKED BY scripts/pins.py (exit 6): a pin that was green at the recorded baseline is red now. Fix it, or if the change is intended, update the pin in the same commit and run: python3 scripts/pins.py --record" >&2
     exit 6
   fi
+  printf '%s\n' "$pin_out" | tail -1
 fi
 
 # THE PUSH CREDENTIAL IS RESOLVED HERE, AFTER THE COMMIT AND AFTER THE GATES. It used to be looked up at the top, so a clone with no

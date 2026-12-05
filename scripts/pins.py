@@ -5,8 +5,14 @@ A pin that is not run is documentation. Two pins sat RED on main tonight from a 
 (test_formcheck_selfx, test_cellalign - component_roles left V unbound on the positional path), and the boolean agent was
 about to build on the broken function. This is the same shape as scripts/gate.py blocking an OPEN array, applied to the pins.
 
-The rule is the regression rule, not "all green": the suite is still settling, so a pin that has never been green is a warning
-and a pin that was green and is red is a refusal. That lets work in progress be red without letting finished work break.
+The rule is: A RED TEST REFUSES THE PUSH. It used to be the regression rule only (refuse a green -> red, warn on a never-green
+red), and that let a deliberately red test sit in the tree unnamed and unread. A red test that is meant to be red is registered in
+expected_red.txt with the commit that made it red, the reason and an owner, which is one line in a file the author is already
+editing; anything else red refuses.
+
+A GATE SO SLOW THAT PEOPLE WORK AROUND IT IS NOT A GATE. If this gate grows past a couple of minutes the answer is to make the
+expensive test cheaper - a coarser cell in its fast path, a cached mesh, a fixture - and NEVER to exempt it, because exempting the
+evidence is exactly how core/test_slab1_seam.py became invisible to this gate in the first place.
 
     python3 scripts/pins.py --check      # gate: exit 1 on a green -> red regression, names the pin
     python3 scripts/pins.py --record     # run the gate set and store the result as the new baseline
@@ -135,11 +141,10 @@ def main(argv):
             continue
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''
-        if was == 'green' and r['status'] != 'green':
+        if r['status'] != 'green':
             regressions.append(rel)
-            flag = '  <-- REGRESSION (green at %s)' % state.get('rev', '?')
-        elif r['status'] != 'green' and was != 'green':
-            flag = '  (warning: not green, and was not green before - not a regression)'
+            flag = ('  <-- REGRESSION (green at %s)' % state.get('rev', '?')) if was == 'green' else \
+                '  <-- RED AND UNREGISTERED (not named in expected_red.txt; it was not green at the baseline either)'
         print('%-34s %-7s %6.2fs  %s%s' % (rel, r['status'], r['seconds'], r['last'], flag))
     if mode == 'record':
         save_state(results, rev())
@@ -152,9 +157,10 @@ def main(argv):
               'path to scripts/pins.txt in the same commit.', file=sys.stderr)
         return 1
     if regressions:
-        print('\nPIN GATE: %d regression(s): %s' % (len(regressions), ', '.join(regressions)), file=sys.stderr)
-        print('A pin that was green at %s is red now. Fix it, or if the change is intended, update the pin in the same commit '
-              'and record the new baseline: python3 scripts/pins.py --record' % state.get('rev', '?'), file=sys.stderr)
+        print('\nPIN GATE: %d red test(s): %s' % (len(regressions), ', '.join(regressions)), file=sys.stderr)
+        print('A red test refuses the push. Fix it; or, if it is RED ON PURPOSE, register it in expected_red.txt with the commit '
+              'that made it red, the reason and an owner - one line, in the same commit. If the change is intended and the pin '
+              'itself is out of date, update the pin in the same commit and run: python3 scripts/pins.py --record', file=sys.stderr)
         return 1
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
     print('ALL OK, %d FILES, %d EXPECTED RED%s' % (len(pins), len(expected_hits),

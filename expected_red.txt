@@ -3,8 +3,9 @@
 # A test named here is run by the gate, printed as "EXPECTED RED: <path> - <reason>", and does not fail the push.
 # A test named here that PASSES FAILS THE GATE: an exemption that outlives its reason is how a red test becomes a permanent
 # permission, and this rot check is the only thing that stops it. Same shape as the pin that must execute.
-# A red test NOT named here fails the gate exactly as it did before (refused when it was green at the recorded baseline).
+# A red test NOT named here REFUSES THE PUSH, whether or not it was ever green. Being red and unnamed is how a test stays invisible.
+# THIS IS A REGISTER OF CLAIMS, NOT A PROOF: the rot check catches a stale green, and nothing catches a dishonest reason. That is
+# acceptable - a bad reason is visible in review, an unrun test is not - but it means a line here is a claim its owner makes.
 # When you delete a line because the test went green, add the path to scripts/pins.txt in the same commit, or it leaves the gate.
 #
 # path | the commit that made it red | the reason in one sentence | who owns making it green
-core/test_slab1_seam.py | 2fb084f | slab1 drops a face at a node-exact seam; the test is the evidence and goes green with the exact-key merger | eagle exam agent
