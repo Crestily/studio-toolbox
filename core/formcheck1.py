@@ -751,8 +751,20 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
         # same way. This needs no winding convention and agrees with the role for every closed shell.
         ca = np.einsum('ij,ij->i', N[i0], u)
         cb = np.einsum('ij,ij->i', N[i1], -u)
-        opp = (ca < -abs(opposed)) & (cb < -abs(opposed))
         dot = np.einsum('ij,ij->i', N[i0], N[i1])
+        # THREE CONDITIONS, ALL REQUIRED, because either one alone admits a class of pairs that is not a wall:
+        #   ANTIPARALLEL - two faces of one wall point away from each other (dot < -0.5). Alone this missed a hollow's
+        #     cavity shell, which is wound outward like the skin, so a wall read PASS on a 9.7 mm wall at a 4.0 mm cell.
+        #   MATERIAL BETWEEN - each point lies behind the other's outward direction. Alone this admits a CORNER: across
+        #     a sharp edge two faces are arbitrarily close and both point partly at each other (measured on this chair:
+        #     3.78 mm at a foot clipped by z = 0, and 3.86 mm where the cove is cut at the gate plane, normals 76 deg
+        #     apart, nothing between them).
+        #   NOT ADJACENT - no shared vertex, so one sheet one ring away is not read as a second sheet.
+        mat = (ca < -abs(opposed)) & (cb < -abs(opposed))
+        anti = dot < -abs(opposed)
+        opp = anti & mat
+        out['n_pairs_antiparallel'] = int((anti & (d < thr)).sum())
+        out['n_pairs_material_between'] = int((mat & (d < thr)).sum())
         out['n_pairs'] = int((opp & (d < thr)).sum())
         # THE NUMBER BESIDE THE COUNT: closest approach between two opposite-facing sheets, searched out to WIDE x the
         # threshold, so a clean mesh still carries a distance instead of a None. A count with no distance beside it cannot
@@ -1151,7 +1163,7 @@ VIEW_ORDER = [('front', 'FRONT'), ('left', 'LEFT'), ('back', 'BACK'),
               ('right', 'RIGHT'), ('top', 'TOP'), ('three_quarter', 'THREE-QUARTER')]
 
 
-def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=None, shading='flat', split_deg=None):
+def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=None, shading='flat', split_deg=None, unit_label='units'):
     """Six orthographic clay views at one scale and one light on one flat background. Returns (PIL image, masks, scale).
 
     Every view is centred on ITS OWN projected bounds and all six share ONE scale, taken from the largest projected
@@ -1216,11 +1228,15 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         sheet.paste(cellim, (x, y))
         d.rectangle([x, y, x + cell - 1, y + cell - 1], outline=int(0.72 * 255))
         d.text((x + 8, y + 6), lab, fill=40, font=ft)
-        d.text((x + 8, y + 24), 'grazing %.0f%% (within 15 deg of edge-on)   tonal range %.0f of 255 levels' % (100 * graz[v], tone[v]), fill=60, font=_font(11))
+        # the caption gets its own ground: over a dark or full-bleed panel the text ran into the object and read as part of it
+        _cap = 'grazing %.0f%% (within 15 deg of edge-on)   tonal range %.0f of 255 levels' % (100 * graz[v], tone[v])
+        _cw = d.textlength(_cap, font=_font(11))
+        d.rectangle([x + 5, y + 22, x + 11 + _cw, y + 36], fill=int(BG * 255))
+        d.text((x + 8, y + 24), _cap, fill=60, font=_font(11))
     bar = 0.1 * ext
     d.text((8, 4), title or 'clay, orthographic, one scale, one light', fill=30, font=ft)
     d.text((8, 24), shading_header(M, shading, split_deg), fill=60, font=_font(12))
-    cap = 'scale bar 10%% of largest extent = %.4g units' % bar
+    cap = 'scale bar 10%% of largest extent = %.4g %s' % (bar, unit_label)
     d.text((3 * cell - 12 - d.textlength(cap, font=_font(12)), 6), cap, fill=60, font=_font(12))
     x1 = 3 * cell - 12
     sheet_sb_y = 2 * cell + 26
@@ -1374,7 +1390,7 @@ def cells_count(sep, h, median_edge):
 
 
 def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, crease_deg=CREASE_DEG, cell=640,
-            junction_mask=None, out_prefix=None, title='', footer=None, h=None, shading='flat', split_deg=None):
+            junction_mask=None, out_prefix=None, title='', footer=None, h=None, shading='flat', split_deg=None, unit_label='units'):
     """Full validation of one mesh. Writes <out_prefix>_sheet.png, _sections.png, _creases.png and returns the numbers."""
     M = Mesh(V, F)
     rep = dict(mesh=dict(vertices=len(M.V), faces=len(M.F), components=int(M.n_comp), closed=M.all_closed,
@@ -1386,7 +1402,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
              'left': 'D %.4g x H %.4g   D/H %.3f' % (pr['left'][0], pr['left'][1], pr['left'][0] / max(pr['left'][1], 1e-12)),
              'top': 'W %.4g x D %.4g   W/D %.3f' % (pr['top'][0], pr['top'][1], pr['top'][0] / max(pr['top'][1], 1e-12))}
     sheet, masks, scale = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=footer,
-                                         shading=shading, split_deg=split_deg)
+                                         shading=shading, split_deg=split_deg, unit_label=unit_label)
     if out_prefix:
         sheet.save(out_prefix + '_sheet.png')
     rep['silhouette'] = silhouette_numbers(M, up, front, masks, scale)
@@ -1516,7 +1532,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
             v['fold_backs'], v['resolution_floor'], v['self_intersection'], v['creases'])
         full = vline + '   [' + units_line(h, M.edge_median) + ']' + (('   ' + footer) if footer else '')
         sh2, _, _ = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=full,
-                                  shading=shading, split_deg=split_deg)
+                                  shading=shading, split_deg=split_deg, unit_label=unit_label)
         sh2.save(out_prefix + '_sheet.png')
     return rep, M
 

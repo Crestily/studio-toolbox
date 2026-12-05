@@ -79,7 +79,7 @@ R['shading'] = dict(mode=SHADING, split_deg=(None if SHADING == 'flat' else (180
                     line=FC.shading_header(M, SHADING, SPLIT), views=viewstats,
                     note='grazing fraction and tonal range are RENDER-DERIVED: they move when the shading mode moves, so a figure from a flat sheet is not comparable with one from a split sheet')
 rep, _M = FC.analyse(V, F, up=UP, front=FRONT, axis='up', n_sections=24, crease_deg=THR, cell=640, out_prefix=os.path.join(D, TAG),
-                     title='%s pass %d %s' % (name, PASS, H8), shading=SHADING, split_deg=SPLIT)
+                     title='%s pass %d %s' % (name, PASS, H8), shading=SHADING, split_deg=SPLIT, h=href, unit_label='m')
 R['verdict_raw'] = rep['verdict']; R['self_intersections'] = {k: rep['self_intersections'].get(k) for k in ('verdict', 'n_crossing_pairs', 'n_plane_straddle_pairs', 'n_duplicate_faces', 'tol')}
 R['sheets'] = {k: rep['sheets'].get(k) for k in ('verdict', 'min_separation', 'threshold', 'n_pairs')}
 R['mesh'] = rep['mesh']; R['silhouette'] = {k: rep['silhouette'].get(k) for k in rep['silhouette'] if k not in ('bands', 'width_by_band')}

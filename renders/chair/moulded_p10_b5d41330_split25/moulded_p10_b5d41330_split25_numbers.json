@@ -36,7 +36,7 @@
  "verdict_raw": {
   "fold_backs": "PASS",
   "creases": "scored",
-  "resolution_floor": "FAIL",
+  "resolution_floor": "PASS",
   "self_intersection": "PASS",
   "note": ""
  },
@@ -48,10 +48,10 @@
   "tol": 8.002629061656773e-05
  },
  "sheets": {
-  "verdict": "FAIL",
-  "min_separation": 0.0037840989876228347,
+  "verdict": "PASS",
+  "min_separation": 0.006624106241639081,
   "threshold": 0.004001314530828386,
-  "n_pairs": 2
+  "n_pairs": 0
  },
  "mesh": {
   "vertices": 143536,
@@ -243,5 +243,5 @@
   "back_rake_deg_from_post_axis": 11.996947767859751,
   "loops_at_z0.65 (2 posts + slats)": 2
  },
- "verdict_line": "VERDICT  pass 10 b5d41330 | fold-backs: PASS | resolution floor: FAIL (thinnest opposed pair 3.78 mm vs 4.0 mm cell) | self-intersection: PASS (0 crossing pairs, exact triangle test; plane-straddle-only count 306) | creases: 7161 of 430620 edges (1.66%) over 25 deg at h = 4.0 mm, 7161 of 430620 (1.66%) at h = 4.0 mm; concave over: 5445 / 5445; peak NOT QUOTED unless it survives (peaks 80 deg at 4.0 mm, 80 deg at 4.0 mm)"
+ "verdict_line": "VERDICT  pass 10 b5d41330 | fold-backs: PASS | resolution floor: PASS (thinnest opposed pair 6.62 mm vs 4.0 mm cell) | self-intersection: PASS (0 crossing pairs, exact triangle test; plane-straddle-only count 306) | creases: 7161 of 430620 edges (1.66%) over 25 deg at h = 4.0 mm, 7161 of 430620 (1.66%) at h = 4.0 mm; concave over: 5445 / 5445; peak NOT QUOTED unless it survives (peaks 80 deg at 4.0 mm, 80 deg at 4.0 mm)"
 }
