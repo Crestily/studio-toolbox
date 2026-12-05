@@ -218,6 +218,89 @@ def patch_open(S, uv_loop, K=10, z=None, keep_collinear=False):
                 seed=P0, K=K, n_top=n)
 
 
+def patch_tri(S, uv_loop, refine=2, z=None):
+    """A trimmed patch as an OPEN surface, triangulated so that the region does NOT have to be star-shaped: ear clipping of
+    the boundary polygon (which is exact for any simple polygon), the collinear boundary samples re-inserted along the edges
+    they belong to, and each triangle refined 1-to-3 from its centroid. patch_open shrinks concentric rings toward one interior
+    seed, which is only valid when every boundary point can see that seed; a clipped or concave region violates it and the rings
+    self-intersect. THIS function has no such assumption. Boundary edges are never subdivided, so the rim and any seam keep
+    exactly the samples they were given - which is what two patches that must share a curve need."""
+    P = _dedup_loop(uv_loop, drop_collinear=False)
+    s_ = 0.0
+    for i in range(len(P)):
+        j = (i + 1) % len(P)
+        s_ += P[i, 0] * P[j, 1] - P[j, 0] * P[i, 1]
+    if s_ < 0:
+        P = P[::-1].copy()
+    n = len(P)
+    keep, changed, guard = list(range(n)), True, 0
+    while changed and guard < 50:
+        guard += 1
+        changed = False
+        out = []
+        m = len(keep)
+        for a in range(m):
+            i0, i1, i2 = keep[a - 1], keep[a], keep[(a + 1) % m]
+            A, B, C = P[i0], P[i1], P[i2]
+            ab = C - A
+            L = float(np.hypot(ab[0], ab[1]))
+            if L > 0 and abs((B[0] - A[0]) * ab[1] - (B[1] - A[1]) * ab[0]) / L < 1e-9:
+                changed = True
+                continue
+            out.append(i1)
+        if len(out) >= 3:
+            keep = out
+    R = P[keep]
+    tris = earclip(R)
+    if len(tris) != len(R) - 2:
+        raise ValueError('ear clipping gave %d triangles for %d boundary vertices (needs %d): the region is not simple' %
+                         (len(tris), len(R), len(R) - 2))
+    # boundary runs: for consecutive reduced vertices, the collinear samples between them in P
+    pos = {int(keep[k]): k for k in range(len(keep))}
+    between = {}
+    for k in range(len(keep)):
+        a = int(keep[k]); b = int(keep[(k + 1) % len(keep)])
+        run, cur = [], (a + 1) % n
+        while cur != b:
+            run.append(P[cur]); cur = (cur + 1) % n
+        between[(a, b)] = run
+    Vuv = [P[i] for i in keep]
+    F = []
+    for (i, j, k) in tris:
+        done = False
+        for (u_, v_, w_) in ((i, j, k), (j, k, i), (k, i, j)):
+            extra = between.get((u_, v_))
+            rev = False
+            if extra is None:
+                extra = between.get((v_, u_)); rev = True
+            if not extra:
+                continue
+            if rev:
+                extra = list(extra)[::-1]
+            chain = [u_] + [len(Vuv) + t for t in range(len(extra))] + [v_]
+            Vuv.extend(extra)
+            for t in range(len(chain) - 1):
+                F.append((chain[t], chain[t + 1], w_))
+            done = True
+            break
+        if not done:
+            F.append((i, j, k))
+    for _ in range(int(refine)):
+        F2 = []
+        for (a, b, c) in F:
+            g = len(Vuv); Vuv.append((Vuv[a] + Vuv[b] + Vuv[c]) / 3.0)
+            F2 += [(a, b, g), (b, c, g), (c, a, g)]
+        F = F2
+    Vuv = np.asarray(Vuv, float)
+    if z is None:
+        V = np.array([S.point(float(u), float(v)) for u, v in Vuv], float)
+    else:
+        XY = np.array([S.point(float(u), float(v))[:2] for u, v in Vuv], float)
+        V = np.column_stack([XY, np.full(len(Vuv), float(z))])
+    rim = [int(keep[k]) for k in range(len(keep))]
+    return dict(V=V, F=np.array(F, int), rim=rim, rim_xyz=V[rim], n_top=len(rim), refine=refine)
+
+
 def seam_gap(rimA, rimB):
     """How far apart two boundary curves are, both directions: mean and max of the point-to-polyline distance. This is the
     measurement a seam audit needs, and it is a measurement that can fail - a seam that is 10 mm apart reports 10 mm."""
