@@ -2527,3 +2527,48 @@ and not gated until it has been calibrated.
 
 So for the fan change the side view is the honest instrument and the other three are the check that the outline did not
 break.
+
+## The topology stated as two numbers, the stub's station table, and the first of the nine (Saturday 5 December, 02:15)
+
+TOPOLOGY at HEAD c95b1ca, EH 0.013 STAGE 5, all 47 parts, 17,570 V and 34,964 F: boundary edges 0, non-manifold
+edges 0, degenerate faces 0, no component with a negative signed volume, total 8.3411e-03 m3. The SAME body is 48
+shells, chi +88, genus 4.0. Both are true and a reader needs both: the genus is 2 on the body's main shell (chi -2)
+plus 1 on each of the two orbit rims (part3 and part7, 768 V 1,536 F, chi 0, one per side); 2 + 1 + 1 = 4 and
+2 x 48 - 88 = 8 = 2 x 4, so the arithmetic closes on the body that audits clean.
+
+THE STRAY ISLAND STILL EXISTS. The body is TWO shells: the main shell and a 12-face, 8-vertex closed shell at
+(-0.047, 0.395, 0.371), signed volume +4.96e-11 m3 = 0.05 mm3, a cell-sized fragment and the smallest component in the
+build by a factor of forty. It is what the engine's own thin-feature guard predicts: at h 13.00 mm it names browL at
+3.60 mm = 0.3 cells as the thinnest declared feature and says 8 of 20 bones are thinner than one cell - browL, browR
+3.60, beakLower 7.00, handL, handR 7.20, ringL, ringR 9.60 and two past the truncation - EXPECT FRAGMENTS. No radius
+was bent to remove it.
+
+## The stub re-measured: four views, and the station table that shows the diagnosis fixed (Saturday 5 December, 02:15)
+
+Fixed 0.4 mm per pixel, plate pixels and the fan's own pixels in the same frame:
+
+  side            2,721 px =   435.4 mm2   fan  17,723 px
+  top            22,076 px = 3,532.2 mm2   fan 233,520 px
+  front          12,197 px = 1,951.5 mm2   fan 154,142 px
+  three-quarter  14,306 px = 2,289.0 mm2   fan 186,074 px
+
+  station table - plate mid-surface against the rectrices' z envelope at the same x, mm:
+
+  x -0.147   plate mid 213.2 +- 8.7   fan 201.3..227.4   INSIDE
+  x -0.138   plate mid 219.2 +- 8.6   fan 207.3..235.4   INSIDE
+  x -0.128   plate mid 225.1 +- 8.6   fan 213.4..241.0   INSIDE
+  x -0.118   plate mid 230.9 +- 7.8   fan 219.4..246.6   INSIDE
+  x -0.108   plate mid 235.5 +- 6.4   fan 225.1..246.6   INSIDE
+  x -0.099   plate mid 238.7 +- 1.4   fan 230.7..246.6   INSIDE
+  x -0.089   no samples - the plate ends at x -0.077
+
+Six of six INSIDE against five of six OUTSIDE by 3-73 mm when the plate followed the bone's centreline. Plate 226 V 448 F,
+chi +2, volume +3.6258e-05 m3, x -0.159..-0.077, half-thickness tapering 8.7 -> 1.4 mm as the envelope closes.
+
+## The first of the nine joints: the six skull joints are kept, and the cell barely sees them (Saturday 5 December, 02:15)
+
+Question: does the shape need this feature, or is it below what the cell can see. A/B at 0.4 mm/px over the head only,
+browR/L, cere and ringR/L in the field against removed: top 1,613 px = 258 mm2, front 1,211 px = 194 mm2, side 104,
+three-quarter 41 - about 3 per cent of the head's visible area in the two views that see them, and 2 vertices and 4
+faces of mesh for four bones. VERDICT: keep all four; the creases at those four joints are the price of keeping them,
+and this is the number behind the sheet's accepted-crease line.
