@@ -236,3 +236,51 @@ State for whoever picks this up, so nobody redesigns a gate that was never wrong
    it is the search, and the fix is fewer evaluations.
 5. DO NOT RETIRE SWEEP_CAP AND DO NOT TOUCH THE GATE until that number exists. Both are correct as they stand; the
    regression is elsewhere.
+
+## 19:26 - the cap's max is not the cap's: 2.413 mm sits inside the BODY, and the cap's own number is p99 0.41 mm
+20000 points within 3 mm of the surface, w/h 4 n 5, section-following cap: median 0.0073 mm, p95 0.0965, p99 0.4135,
+max 2.413. Every point in the tail sits at t = -0.07 to -0.09, i.e. 2 to 3 mm INSIDE the body before the cap begins, at
+the outline's corner angles (16, 36, 158, 174, 192, 342 deg). So the cap's own number is p99 = 0.41 mm, and the 2.2 mm
+maximum belongs to the section's corner within 3 mm of the end plane.
+  TWO MEASUREMENTS THAT AGREE AT THE SAME VALUE MAY BOTH BE MEASURING THE SAME THIRD THING. The dome and the
+  section-following cap both read 2.2 mm, which looked like the new cap matching the old one and was actually both
+  instruments reaching the section's corner. Reproduction is the usual test for a suspicious number and here it was the
+  trap: ask what each measurement INCLUDES before letting them corroborate each other. Beside "two numbers that share a
+  guess are one number", that is the second way agreement lies - sharing a subject rather than an input.
+  A MAX IS A PROPERTY OF THE WORST POINT, NOT OF THE FEATURE. If the worst point is outside the feature, the max is not
+  the feature's number and quoting it makes the feature look twenty times worse than it is. Print the max's location, or
+  print the percentile, or both.
+- TANGENT JUMP AT THE RIM, INHERITED BY DESIGN, both numbers: 2.1 deg at w/h 4 n 5 and 0.7 deg at w/h 1 n 2. The jump
+  tracks the section's CORNER SHARPNESS, so a cap that follows the outline inherits the corner; smoothing it away would
+  be the fault. Read the 2.1 with the 0.7 beside it, or it looks like a defect.
+- p99.9 by tenth of t across the cap: 0.63 0.97 0.80 0.86 0.83 0.90 1.35 0.23 0.26 1.04 mm - flat, no band at any
+  station. That is the positive control for the key-blend question in a different place: a cap built as the sweep's own
+  limit does NOT band where the dome did, so the dome's banding was a property of the DOME'S CONSTRUCTION, not of caps,
+  sweeps or the blend. A negative result in a comparable place is the strongest kind of control: it says the mechanism is
+  local to the construction, not to the tool.
+
+## 19:27 - the dome does NOT band either: both caps are flat across the cap, and the max is the same body-side corner
+Same instrument, 20000 points within 3 mm, w/h 4 n 2 (an ellipse, so the dome is reachable and the per-call fallback does
+not promote it):
+  dome  p99.9 by tenth of t: 0.17 0.17 0.16 0.16 0.13 0.13 0.11 0.10 0.16 0.73 mm; median 0.0073, p95 0.0709,
+        p99 0.2768, max 2.353 at t = -0.063
+  section-following, same section: flat to 0.17 as well; cap's p99 0.41 mm at w/h 4 n 5
+So the two caps do NOT differ by banding. Both are flat across the cap except a rise at the last tenth (the tip, 0.73),
+and both put their maximum at the SAME body-side corner, t = -0.063 and -0.067. Two caps, one behaviour, one shared
+corner. That is a result about caps as a class, and it is silent about the key blend.
+  AN INSTRUMENT POINTED AT A QUESTION IT CANNOT REACH IS NOT A NULL RESULT, IT IS A NULL INSTRUMENT. My test section is
+  CONSTANT along u; a key-blend band is a step in w, h and the coefficients at every key, so a section that never steps
+  cannot show one. "Neither cap bands" is a statement about the test, not about the blend. A measurement that cannot
+  reach its question can still answer a different one - record the different one under its own name.
+  The family, now complete: agreement lies by SHARING AN INPUT (two numbers, one guess), by SHARING A SUBJECT (the dome
+  and the cap both reaching the section's corner at 2.2 mm), and by SHARING NOTHING WITH THE QUESTION (a constant
+  section asked about a stepping one). All three look like answers.
+
+## 19:27 - PLAN, not yet run: the stepping-section test for the key blend, with its prediction written first
+Build a sweep whose section STEPS at keys - w and h taking different values at consecutive keys - then the p99.9 series
+by tenth of u WITH THE KEYS MARKED.
+  PREDICTION, WRITTEN BEFORE THE TEST: if the blend is the author, the series shows A BAND CENTRED ON A KEY with the
+  inter-key intervals FLAT. If it rises across the whole key interval instead of peaking at the key, the blend is not
+  doing it and the cause is in the section interpolation itself. Recorded now so the result cannot be read to fit
+  whichever answer arrives.
+A stepping-section case is a new scene file, so it waits behind the corrupt npz in its own commit.
