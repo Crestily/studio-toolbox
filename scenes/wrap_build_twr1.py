@@ -21,12 +21,29 @@ def _wrapped(V, F, *a, **k):
     print('[repair] call %d: faces %d -> %d (%+d)' % (len(_calls), n0, n1, n1 - n0), flush=True)
     return r
 bool1._repair = _wrapped
+import signal
+# A CUT-OFF RUN MUST STILL ANSWER. The run gets a SIGALRM before the shell's own timeout, and on it the wrapper prints the
+# boolean's own counters and exits: LAST['retries'] says whether the retry ladder is long, and the t_* entries say whether
+# one pass got expensive. Those are the two different faults and a silent kill distinguishes neither.
+_ALARM = int(_os.environ.get('ALARM', '85'))
+def _on_alarm(sig, frm):
+    try:
+        L = dict(bool1.LAST)
+    except Exception as e:
+        L = {'unreadable': repr(e)}
+    keep = {k: (round(float(v), 3) if isinstance(v, (int, float)) else v) for k, v in L.items()
+            if isinstance(v, (int, float)) or k in ('retries', 'stage', 'op')}
+    print('[run] ALARM at %ds - cut off. LAST (retries / stage timings): %s' % (_ALARM, keep), flush=True)
+    sys.exit(0)
+signal.signal(signal.SIGALRM, _on_alarm)
+signal.alarm(_ALARM)
 t = time.time()
 import importlib.util
 spec = importlib.util.spec_from_file_location('twr1', '/downloads/scenes/twr1.py')
 m = importlib.util.module_from_spec(spec)
 try:
     spec.loader.exec_module(m)
+    signal.alarm(0)
     print('[repair] BUILD OK in %.0f s, %d _repair calls' % (time.time() - t, len(_calls)), flush=True)
 except Exception as e:
     print('[repair] BUILD FAILED after %d _repair calls: %s: %s' % (len(_calls), type(e).__name__, e), flush=True)
