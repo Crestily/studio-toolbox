@@ -281,7 +281,7 @@ function jointBar(){
   h+='<div class="jr"><label>'+esc(j.node)+' <span class="m">'+esc(j.axis)+'</span></label>'+
      '<input type="range" data-j="'+i+'" min="'+j.min+'" max="'+j.max+'" step="0.5" value="'+st.val+'">'+
      '<span class="jv" id="jv'+i+'">'+st.val.toFixed(1)+'&deg;</span>'+
-     '<div class="jm">'+esc(j.min)+'&deg; to '+esc(j.max)+'&deg; &middot; cell <span class="m">'+esc(j.range_cell)+'</span> ('+esc(j.range_state||'')+') &middot; axis cell '+esc(j.axis_cell)+' ('+esc(j.axis_state||'')+'): &ldquo;'+esc(j.axis)+'&rdquo; in the asset frame, world '+esc(j.axis_world)+'</div></div>';});
+     '<div class="jm">'+esc(j.min)+'&deg; to '+esc(j.max)+'&deg; &middot; cell <span class="m">'+esc(j.range_cell)+'</span> ('+esc(j.range_state||'')+') &middot; axis cell '+esc(j.axis_cell)+' ('+esc(j.axis_state||'')+'): &ldquo;'+esc(j.axis)+'&rdquo; in the body frame (z up), checked against the sweep</div></div>';});
  bar.innerHTML=h;bar.style.display='block';
  bar.querySelectorAll('input[type=range]').forEach(inp=>{
   inp.addEventListener('input',()=>{const i=+inp.dataset.j,j=J[i];JOINT[j.node].val=+inp.value;
@@ -311,14 +311,18 @@ function cellTable(){
 const fmt=x=>x.toLocaleString('en-US');
 function el_(t,c,h){const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tcShort(t){/* a commit hash plus its dirty flag: truncating the hash must never truncate the flag */
+ const v=String(t||'');if(!v||v==='UNVERSIONED-COPY')return v||'UNVERSIONED-COPY';
+ const dirty=/-dirty$/.test(v);return v.replace(/-dirty$/,'').slice(0,12)+(dirty?'-dirty':'');}
 function header(){const B=D.build,g=B.gate==='closed';
  let h='<b class="gate '+(g?'closed':'open')+'">GATE '+B.gate.toUpperCase()+(g?' &middot; PROVISIONAL':'')+'</b><b>'+esc(D.name)+'</b>'+
   '<br>commit <span class="m">'+esc(String(B.commit).slice(0,12))+'</span>'+(B.tree_clean?'':' <b style="color:#b3261e">(tree dirty)</b>')+
   ' &nbsp; sha256 <span class="m">'+esc(String(B.mesh_sha256).slice(0,16))+'&hellip;</span> &nbsp; spec <span class="m">'+esc(B.spec_table)+'</span>'+
-  '<br>tool studio_inspect <span class="m">'+esc(String(D.tool||'').slice(0,20))+'</span>'+
+  '<br>tool studio_inspect <span class="m">'+esc(tcShort(D.tool))+'</span>'+
   (String(D.tool||'').indexOf('UNVERSIONED')===0?' <b style="color:#b3261e">this copy of the tool is not in a git checkout, so it cannot name itself</b>':'');
  if(g&&D.refusals&&D.refusals.length)h+='<br><span style="color:#b3261e">'+D.refusals.map(r=>esc(r.text)).join(' &middot; ')+'</span>';
  if(D.notes&&D.notes.length)h+='<br><span style="color:#8a5a00">'+D.notes.map(esc).join(' &middot; ')+'</span>';
+ if(D.warnings&&D.warnings.length)h+='<br><b style="color:#b3261e">GLB vs SPEC TABLE: </b><span style="color:#b3261e">'+D.warnings.map(esc).join(' &middot; ')+'</span>';
  const hd=document.getElementById('hdr');hd.innerHTML=h;
  document.getElementById('bar').style.top=(hd.offsetHeight+2)+'px';}
 function legend(){const L=document.getElementById('lg');

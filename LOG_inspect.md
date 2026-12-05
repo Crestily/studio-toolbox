@@ -193,3 +193,19 @@ build fault): j_base sweeps -10 to 105 degrees against a declared range of -15 t
 sweeps -30 to 90 against a declared range of -90 to 30. The head is not merely outside its range,
 it runs the opposite sign to the declared convention. Either the animation or the joint_zero cell
 is wrong, and the gate agent should say which.
+
+## merged lamp 5434b45: declarations read instead of inferred, offsets accepted only when named, sliders proved against the body's own motion
+
+The first run on the merged body refused: all three joints sat 30.0 mm from measured.joint_xyz. That is the declared pivot rise (dof 0), not a wrong parent - joint_xyz records the position before the offset and the node tree carries it. The check now compares the displacement pattern: a wrong parent moves one joint and its children, a body-wide offset moves every joint by the same vector. A uniform shift is accepted only when it matches a declared fixed_offsets entry, printed with its name, value and dof; an undeclared uniform shift still refuses, and the re-parented-arm2 negative test still refuses. A dof-0 offset never becomes a slider and never enters the hierarchy check as a joint.
+
+This GLB's animation channels carry no extras, so the declarations come from measured.joint_declarations: range, axis, node rotation formula and the "positive" handedness. The slider sign is derived from the formula's slope plus that handedness. The sweep is reported as an animation and never adopted as a limit.
+
+The axis was wrong before this: the tool treated "y" as asset y-up and remapped it to world z. The node frames in this body are already z-up (the y-up conversion is one root node), so the letter is now read as written and then checked against the sweep's own axis.
+
+New refusal: the viewer's pose math is driven to every pose in measured.motion_glb and the shade tip compared with tip_from_file. Worst error on this body is 0.006 mm over 7 poses; over 1 mm refuses. All 216 axis/sign combinations were brute-forced against those poses - only base y+, elbow y-, head y- fits, the next best is 170 mm. A slider that moves a joint the wrong way still draws a plausible picture, so this check is what separates the two.
+
+Panel 13 no longer asserts a verdict in its title. It prints, per joint, the declared range, where the declaration lives, the sweep as the file stores it, and a computed verdict: j_elbow runs the declared range exactly, j_base is the same length shifted 5 deg (-10..105 against -15..100, so the animation's end stops are not the declared limits), j_head is the declared range mirrored, which is the declared handedness rather than a disagreement. The direction a sweep runs in cannot be settled from samples, so the reading is tested against the measured motion instead, and the sheet says so.
+
+Panel 10b prints the node classification rule and its result, so a clevis node reads as a part (it carries geometry) rather than as an undeclared joint.
+
+corrections.json is a new input beside the manifest: a measured field, the value that replaces it, the pose it was taken at and who measured it. Panel 14b prints both numbers with both sources. It exists because the manifest's shade-base figure was 1.3 mm low and the correction lived only in a message.

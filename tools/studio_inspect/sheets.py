@@ -4,6 +4,14 @@ from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 from playwright.sync_api import sync_playwright
 from topo import section
 FD = '/usr/share/fonts/truetype/dejavu/'
+def tc_short(t):
+    """a commit hash and its dirty flag: truncating the hash must never truncate the flag"""
+    v = str(t or '')
+    if not v or v == 'UNVERSIONED-COPY': return v or 'UNVERSIONED-COPY'
+    dirty = v.endswith('-dirty')
+    return v.replace('-dirty', '')[:12] + ('-dirty' if dirty else '')
+
+
 def F(sz, b=False, mono=False):
     return ImageFont.truetype(FD + ('DejaVuSansMono-Bold.ttf' if b else 'DejaVuSansMono.ttf') if mono else FD + ('DejaVuSans-Bold.ttf' if b else 'DejaVuSans.ttf'), sz)
 PI = math.pi
@@ -146,7 +154,7 @@ def clay_sheet(html, P, A, name, outpath):
             t = '%s: %s' % (r['id'], 'proxy outline at ' + str(r['location']) if r.get('location') else 'no location, listed only')
             d.text((14, y), t[:70], font=F(14), fill=(179, 38, 30)); y += 22
     sheet.paste(cell, (10 + 2 * (PW + 10), 10 + (PW + 10)))
-    out = stamp(sheet, P, name + '  five-view clay sheet', A, 'orthographic, identical scale and camera   tool studio_inspect @ ' + str(P.get('_tool_commit', ''))[:12])
+    out = stamp(sheet, P, name + '  five-view clay sheet', A, 'orthographic, identical scale and camera   tool studio_inspect @ ' + tc_short(P.get('_tool_commit')))
     out.save(outpath, pnginfo=out.info_png); return err
 
 def sec_loops(seg):
@@ -185,6 +193,58 @@ def sections_panel(A, size=PW):
     for i, t in enumerate(['through-holes (genus): %d' % gen, 'enclosed cavities: %d' % cav, 'holes in the skin (boundary loops): %d' % A['boundary_loops'], 'open edges: %d' % A['boundary_edges'], '', 'loops per section: ' + lp, '2 loops = a wall around a void;', '1 loop = solid there.', '', 'a section shows an opening only if', 'the mid plane crosses it; see panel 4.']):
         d.text((x0 + 10, y0 + 12 + i * 26), t, font=F(14, i < 4), fill=(40, 40, 38))
     return im
+
+
+def clearance_panel(P, blocks):
+    """Clearance and interference, each number with the pose it was taken at and what it actually is.
+    A vertex-to-surface minimum is a proxy for a clearance, not a clearance; where the gate agent has
+    re-measured a field surface-to-surface, the sheet prints the correction beside the manifest value
+    and names who measured it. Nothing here is derived from an idealised shape."""
+    m = P.get('measured') or {}
+    cm = m.get('clearance_with_mount') or {}
+    corr = {c['field']: c for c in (P.get('_corrections') or [])}
+    rows = []
+    for k in sorted(cm.keys()):
+        v = cm.get(k)
+        if not isinstance(v, (int, float)): continue
+        f = 'clearance_with_mount.' + k
+        c = corr.get(f) or {}
+        is_len = k.endswith('_m')
+        show = ('%.3f mm' % (float(c.get('value', v)) * 1000)) if is_len else ('%g' % v)
+        if c and is_len:
+            show += '   (manifest had %.3f mm)' % (float(v) * 1000)
+        elif c:
+            show += '   (manifest had %g)' % v
+        label = c.get('label') or ('vertex-to-surface minimum - a proxy, not a clearance' if is_len else 'count or volume, mesh units')
+        pose = c.get('pose') or 'pose not stated in the manifest'
+        rows.append((k.replace('_min_m', '').replace('_', ' '), show, pose, label))
+    if rows:
+        blocks.append(table(rows, ('quantity', 'value', 'pose it was taken at', 'what it is'), (330, 330, 400, 460),
+                            '14  CLEARANCE AND INTERFERENCE (each number with its pose and its instrument; a clearance figure with no pose is a number without a body)', fs=14))
+    if corr:
+        crows = [(c['field'].replace('clearance_with_mount.', ''), (('%.3f mm' % (float(c['manifest']) * 1000)) if isinstance(c['manifest'], float) and c['field'].endswith('_m') else str(c['manifest'])[:80]),
+                  (('%.3f mm' % (float(c['value']) * 1000)) if isinstance(c['value'], float) and c['field'].endswith('_m') else str(c['value'])[:80]),
+                  c['source']) for c in corr.values() if c['field'] != 'sampled_angle_caveat']
+        if crows:
+            blocks.append(table(crows, ('field', 'the manifest as shipped', 'the corrected value', 'who measured it'), (330, 300, 300, 560),
+                                '14b  MEASURED FIELDS THE SHEET DOES NOT TAKE ON TRUST (both numbers, both sources; a sheet that silently prefers one is the defect this line exists to prevent)', fs=14))
+    caveat = m.get('sampled_angle_caveat')
+    if caveat:
+        probe = ImageDraw.Draw(Image.new('RGB', (10, 10)))
+        lines = []; cur = ''
+        for word in str(caveat).split(' '):
+            trial = (cur + ' ' + word).strip()
+            if not cur or probe.textlength(trial, font=F(14)) <= 1100: cur = trial
+            else: lines.append(cur); cur = word
+        lines.append(cur)
+        im = Image.new('RGB', (1160, 26 + 20 * (len(lines) + 1)), (250, 250, 248)); d = ImageDraw.Draw(im)
+        d.text((0, 0), 'interference, in the words of the measurement:', font=F(14, True), fill=(40, 40, 38))
+        for k, line in enumerate(lines):
+            d.text((0, 26 + k * 20), line, font=F(14), fill=(60, 60, 56))
+        d.text((0, 26 + len(lines) * 20 + 4), 'a sampled sweep of angles is not a continuous proof: the pin is a polygon, and a finer one reads differently.',
+               font=F(13), fill=(90, 90, 86))
+        blocks.append(im)
+    return blocks
 
 def wall_panel(A, Wm, size=PW):
     """three stations, the section at each, the measuring ray and every solid interval it crosses"""
@@ -336,7 +396,55 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                   str(r['value']) if r['value'] is not None else '-', (r['would_change'] or '-')[:130], (r['settle'] or '-')[:100]) for r in P['_refusals']]
         blocks.append(table(rrows, ('cell', 'state', 'pending', 'value it assumed', 'what would change', 'what settles it'),
                             (190, 110, 80, 250, 500, 480), '12  WHY THE GATE IS CLOSED (all six fields, nothing summarised away)', fs=14))
+    clearance_panel(P, blocks)
+    jr = P.get('_jointrows') or []
+    if jr:
+        rows = []
+        for r in jr:
+            rows.append((r['joint'],
+                         '%.1f to %.1f deg' % tuple(r['declared']),
+                         (r['declared_src'] or '-'),
+                         ('%.1f to %.1f deg' % tuple(r['sweep'])) if r['sweep'] else 'no animation channel',
+                         str(r['samples']) if r['samples'] else '-',
+                         r['verdict']))
+        blocks.append(table(rows, ('joint', 'declared range (theta)', 'where the declaration lives',
+                                   "what the file's animation sweeps (the node's own rotation)",
+                                   'samples', 'verdict, from mapping one onto the other'),
+                            (170, 230, 260, 330, 90, 560),
+                            '13  EVERY JOINT: THE DECLARED RANGE, THE SWEEP IN THE FILE, AND WHETHER THEY ARE THE SAME MOTION',
+                            fs=14))
+    if jr:
+        probe = ImageDraw.Draw(Image.new('RGB', (10, 10)))
+        txt = ('A sweep is a set of samples, so it can show how far a joint travels but not which way it was meant to '
+               'travel: that lives in the declaration (node rotation formula, and "positive" naming the axis it runs '
+               'about). The reading the sheet uses is therefore tested against the body itself - the viewer\'s own pose '
+               'math is driven to every pose in measured.motion_glb and the shade tip is compared with the tip the '
+               'manifest measured from the exported mesh. If that check ever fails, the tool refuses rather than '
+               'draws, because a slider that moves a joint the wrong way still produces a plausible picture.')
+        lines = []; cur = ''
+        for word in txt.split(' '):
+            trial = (cur + ' ' + word).strip()
+            if not cur or probe.textlength(trial, font=F(14)) <= 1100: cur = trial
+            else: lines.append(cur); cur = word
+        lines.append(cur)
+        im = Image.new('RGB', (1160, 30 + 20 * len(lines)), (250, 250, 248)); d = ImageDraw.Draw(im)
+        d.text((0, 0), 'why the verdict column stops at the span:', font=F(14, True), fill=(40, 40, 38))
+        for k, line in enumerate(lines): d.text((0, 26 + k * 20), line, font=F(14), fill=(60, 60, 56))
+        blocks.append(im)
+    cls = P.get('_jointclass') or []
+    if cls:
+        rows = [(c['node'], c['kind'], 'yes' if c['mesh'] else 'no', 'yes' if c['children'] else 'no', c['why']) for c in cls]
+        blocks.append(table(rows, ('node', 'classified as', 'carries geometry', 'holds children', 'why'),
+                            (250, 140, 150, 130, 800),
+                            '10b  HOW EACH NODE WAS CLASSIFIED (a declared range makes a joint, geometry makes a part, a name decides nothing)',
+                            fs=14))
+    warns = P.get('_warnings') or []
+    if warns:
+        wrows = [(w.split(':')[0] if ':' in w else '-', (w.split(':', 1)[-1].strip() if ':' in w else w)[:520]) for w in warns]
+        blocks.append(table(wrows, ('about', 'what the check reported'), (170, 1150),
+                            '13b  WHAT EVERY CHECK REPORTED, THE ONES THAT PASSED INCLUDED',
+                            fs=14))
     body = stack(blocks, W)
     # dimension line of unit mismatch check not needed
-    out = stamp(body, P, name + '  geometry inspection sheet', A, 'sections, tables and counts are computed from the GLB   tool studio_inspect @ ' + str(P.get('_tool_commit', ''))[:12])
+    out = stamp(body, P, name + '  geometry inspection sheet', A, 'sections, tables and counts are computed from the GLB   tool studio_inspect @ ' + tc_short(P.get('_tool_commit')))
     out.save(outpath, pnginfo=out.info_png); return rdi.errs
