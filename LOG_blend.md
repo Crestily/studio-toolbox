@@ -257,3 +257,16 @@ TRACES: A 0.1473 m (75% of the oracle), B 0.1639 m (83%). Neither matches, so ne
 WHY: the populations are not full loops. Refined junction points binned into 36 ten-degree sectors around the leg axis: A (90 deg, 328 deduped points) occupies 17 sectors, B (38.9 deg, 1332 points) 19, the 60-85 deg transition 4. So the junction between the seat and the leg exists over roughly half the leg's circumference at each angle, and a perimeter is an upper bound on its length, not its length.
 CONSEQUENCE: the chair's total added volume stays OPEN. What is certified is unchanged and length-free: per-population added area per unit length at six stations each (A 1.018-1.074x the arc at 90 deg, B 0.213-0.217x at 38.9 deg) and the mechanism for B. To close the total, the arc length of each population's actual curve has to be measured along the curve and checked against the fraction of the perimeter its angular sectors imply - two independent numbers that must agree.
 Limit: 10-degree sectors are coarse; sector occupancy is a coverage measure, not a length.
+
+## p30 exclusive sector recount, and the length established against the perimeter oracle (core 2728726, scripts/blend_sectors.py, scripts/blend_arclen.py, scripts/blend_total.py)
+Main: 17 + 19 + 4 = 40 against 36 sectors, so the populations overlap and a sector fraction cannot be used until the sectors are made exclusive.
+EXCLUSIVE RECOUNT, 36 ten-degree sectors, each assigned by which populations are present: A only 15, B only 17, transition only 0, MIXED 4, empty 0. Sums to 36. The four mixed sectors are 12, 13, 31 and 32, and they are exactly where the transition population lives (65-68 transition points in each, alongside 24-46 of A or B). So the overlap is a real 40-degree transition zone where both angles are refined in the same sector, not points straddling a bin edge. The sector route is alive but the transition zone has to be carried as its own population, not folded into A or B.
+THE PAIRED CHECK, with the leg perimeter 0.19653 m (from the scene numbers, the only outside number here) as the oracle and the exclusive sector fraction as the thing tested:
+ A: traced 0.0829 m against 15/36 x 0.19653 = 0.0819, ratio 1.012.
+ B: traced 0.0979 m against 17/36 x 0.19653 = 0.0928, ratio 1.055.
+ transition: occupies the four mixed sectors, 4/36 x 0.19653 = 0.0218 m, traced 0.0165 m.
+ total traced 0.1973 m against the oracle 0.19653, ratio 1.004.
+So the junction length is established to within 5% by an outside number, and the split is A 42%, B 50%, transition 8% by length.
+LABEL, as main required: the sector count and the arc length are two readings of one classification, so their agreement is a CONSISTENCY check, not a cross-check. The only cross-check in this chain is the perimeter, and it is the one that passes at 1.004.
+TOTAL, with those lengths and the per-population cross-sections: per-angle quadrature 2.6203e-5 m3 against the measured 3.04e-5, ratio 0.862; the arc formula at the same lengths 8.4980e-5, 2.80x the measured. So the decomposition accounts for 86% of the added volume, and 14% is unaccounted - most likely the transition zone, whose own ratio is 0.597 at 73.6 deg over the least certain length. NOT a closure: state 86% accounted.
+Limit: 10-degree sectors, six stations per population, the transition's area from six stations spanning 1.08e-4 to 1.35e-4.
