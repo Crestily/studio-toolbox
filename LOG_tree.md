@@ -2183,3 +2183,12 @@ THE TEST, tip radius scaled as 1/sqrt(N) so total tip area is equal in both buil
 WHY IT WORKS, in the arithmetic: r_base goes as N^(1/n - 1/2) when tip area is conserved, so only n = 2 cancels. At n = 1.60
 the residual is N^0.125, which predicted 1.23x for 5.05x tips and measured 1.23x. n = 2 is Leonardo's rule; 1.60 was a
 shape heuristic that carried a sampling dependence.
+
+## The output was the liar, not the code (third time tonight)
+The TRUNK vs TIP COUNT line printed "(n 1.60, r_tip ...)" as a HARDCODED string, so it reported the old exponent while the
+build ran 2.00. Same fault as the shell's "closed None" and the fork knob: a printed claim that was not the value used. It
+now prints the resolved exponent. The rule: every print that names a parameter reads the parameter it actually used.
+KNOWN DEVIATION TO CARRY ON THE SHEET: at n = 2.0 the built trunk radius is 0.5545 m, a 1.11 m dbh on a 20.6 m tree =
+5.4 per cent of height. Real trees of that size are 3-4 per cent, so it is plausible now instead of 14.8 per cent, and
+still about a third fat. Not chased; state the number on the face so a reader who measures it off the picture finds it in
+the caption.
