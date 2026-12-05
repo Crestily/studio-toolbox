@@ -447,3 +447,38 @@ that makes the box fill the panel with a declared margin, centre on the PROJECTE
 corners project larger, so a target centred in metres still lands off centre in pixels), print the px/m that results,
 and draw a scale bar so the number can be checked against the picture without arithmetic. `scenes/eagle_render.py` now
 does this per view; the four views are no longer at one shared scale and no longer claim to be. The margin is printed.
+
+## LAWS OF THE NIGHT, IN ONE PLACE
+
+1. **A callable outline must span +-1 in BOTH axes.** The kernel scales the outline by the section's (w, h), so a unit
+   outline that spans 0.15 in its thickness axis makes the declared (w, h) mean something else: the wing was built 6.7x
+   too thin (2.5 mm against 34 mm), below the cell, which read as holes in a fixed fraction of u on every bone. The
+   closure check could not see it - reference and mesh were wrong together - and only a per-station thickness probe
+   could, fixed in BOTH span and chord or it measures the nearest big feature (the fillet, +448%).
+2. **Thin a rim below a cell rather than to zero, in three places**: the vane's edge, the wing's trailing edge, the
+   primaries' tips. Zero is non-manifold; a wall under a cell stops resolving and kills both the dark edge outline and
+   the comb. Vane 1.2 mm, trailing edge 0.25 mm (4% of a 6 mm cell, and the mesh then closes the section where the wall
+   reaches one cell - the visible chord is 11% short of the declared one, which is the cell and not the section).
+3. **The fan laws.** Vanes in ONE plane; separated in rank along that plane's normal by rank*(th + gap), which makes
+   crossing impossible by construction; staggered end radii; rounded tips; and the carrier takes the same droop and roll
+   so it lies IN the plane. A fan that is vertical cannot be checked from above - see 5.
+4. **A frame must include the parts added after the mesh.** EXTRA_PARTS live outside the body mesh, and a bbox taken
+   from the body alone crops the wing tips out of the picture of record. Density is DECLARED in points per pixel and the
+   count derived from the frame, never a fixed count that becomes a guess when the subject gets bigger.
+5. **When a render contradicts a check, the render wins.** The check that was right for the previous configuration is
+   the likeliest thing wrong in the new one: plan-view containment was carried over to a vertical tail fan and reported
+   an 89% error that did not exist. State which parts a view contains, and when a part lies under another part, that
+   view is not a check on it.
+6. **A check on a derived quantity must not refuse the input it was derived from.** The cap is derived from the
+   section; the section is the input. A refusal belongs on the input, a fallback belongs on the derived choice - round
+   when the section is within tolerance, otherwise build flat or to the caller's cap_len and REPORT the deviation. The
+   object always builds.
+7. **A panel is framed to its subject, and the scale is an output of the framing.** Solve the distance that fills the
+   panel with a printed margin, centre on the projected box, print the px/m, draw a scale bar.
+8. **A per-sheet law cannot state the clearance it will produce; an inherited row can.** Same row, same carrier:
+   6.73x the declared gap with per-sheet frames and 1.00x inherited (8.89x against 1.00x at 3.5x the curvature).
+9. **A capability that has only met the geometry it was designed for has not been tested.** inherit1 existed for hours
+   before a curved carrier separated it from the per-sheet law by 6.7x.
+10. **Measure the wall as a distance between the two sheets of the BUILT section**, cut at the station - a vertex pair
+    cannot find an edge the mesh does not have, and a band sample reports the band (2.46 mm) rather than the wall
+    (0.25 mm).
