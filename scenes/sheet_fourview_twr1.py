@@ -160,8 +160,8 @@ dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outlin
 _cap = 'INSET: %.2fx the sheet scale, %.3f px/m - NOT the sheet scale' % (_INS, _INS_PPM)
 dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy + ins2.height + 6), _cap, font=F2, fill='#c00')
 # the footer is drawn after the inset because it names the inset's scale
-_foot = ('export exports/twr1_mesh_cut.npz sha256 %s  |  built from %s  |  plan resampled from its own %.3f px/m to the sheet scale, factor %.4f '
-         '(plan camera 2600 m against elevations 2400 m: ENLARGED, not shrunk)') % (exp_h, cm, _own0, plan_scale)
+_foot = ('export exports/twr1_mesh_cut.npz sha256 %s  |  body built from %s  |  sheet drawn at %s  |  plan resampled from its own %.3f px/m to the sheet scale, factor %.4f '
+         '(plan camera 2600 m against elevations 2400 m: ENLARGED, not shrunk)') % (exp_h, _prov['BODY_COMMIT'], cm, _own0, plan_scale)
 assert dr.textlength(_foot, font=F2) < W - 80, 'footer %d px wider than the sheet' % dr.textlength(_foot, font=F1)
 dr.text((40, Hh - 34), _foot, font=F2, fill='black')
 
