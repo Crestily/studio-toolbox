@@ -310,3 +310,35 @@ def masked_pop(V, F, curve_pts, h, thr=25.0, bands_cells=(0, 1, 2, 3, 5, 8, 12),
     out['creases_within_3_cells'] = int((hit & near).sum()); out['edges_within_3_cells'] = int(near.sum())
     out['share_of_creases_within_3_cells'] = float((hit & near).sum() / max(hit.sum(), 1))
     return out
+
+
+def ray_parity(V, F, P, dirs=3, seed=7, cell_budget=4000000):
+    """Independent closure measure that uses no edge keys: for each point, count crossings along `dirs` fixed
+    pseudo-random directions. On a closed surface every direction gives the same answer (inside or outside), so a
+    disagreement between directions at a point is a hole or a boundary. A closure claim needs this beside the edge
+    count, because a collided edge key invents a second face and reads closed."""
+    V = np.asarray(V, float); F = np.asarray(F, np.int64); P = np.asarray(P, float)
+    rng = np.random.default_rng(seed)
+    D = rng.normal(size=(dirs, 3)); D /= np.linalg.norm(D, axis=1, keepdims=True)
+    tri = V[F]
+    e1 = tri[:, 1] - tri[:, 0]; e2 = tri[:, 2] - tri[:, 0]
+    o = tri[:, 0].copy()
+    nf = len(F); chunk = max(1, int(cell_budget // max(nf, 1)))
+    par = np.zeros((len(P), dirs), bool)
+    for k in range(dirs):
+        d = D[k]
+        hh = np.cross(d, e2); a = np.einsum('ij,ij->i', e1, hh)
+        ok = np.abs(a) > 1e-18
+        f = np.where(ok, 1.0 / np.where(ok, a, 1.0), 0.0)
+        for s in range(0, len(P), chunk):
+            sv = P[s:s + chunk, None, :] - o[None, :, :]
+            u = np.einsum('pjf,jf->pj', sv, hh) * f
+            q = np.cross(sv, e1[None, :, :])
+            v = np.einsum('pjf,f->pj', q, d) * f
+            t = np.einsum('pjf,jf->pj', q, e2) * f
+            hit = ok[None, :] & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-12)
+            par[s:s + chunk, k] = (hit.sum(1) % 2).astype(bool)
+    tot = par.sum(1)
+    agree = (tot == 0) | (tot == dirs)
+    return dict(n=int(len(P)), dirs=int(dirs), agree=float(agree.mean()),
+                n_disagree=int((~agree).sum()), inside_frac=float(par.mean()))

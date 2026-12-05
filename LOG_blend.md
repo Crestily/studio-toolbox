@@ -121,3 +121,31 @@ blend1.mesh_report keyed edges as a*len(V)+b in the dtype of F. mesh_extract and
 After the fix (int64 keys in blend1.mesh_report and formcheck1.edge_table), hard union, h 0.0041, lattice anchored at the world origin (node = k*h + phase*h), 7 phases 0.00 0.15 0.30 0.45 0.60 0.75 0.90: non-manifold / boundary / degenerate faces = 0 / 0 / 0 at every phase, raw mesh_extract output AND after fix_pinch+weld. Original box mode (blend_phase.py) phases 0.25, 0.50, 0.75: hard, r 0.008 and r 0.020 all 0 non-manifold, 1 component; concave>25 unchanged (1449/1496/1426 hard, 1058/1069/1104, 184/176/167), which confirms the crease numbers were never affected.
 What this does NOT show: nothing was changed in mesh_extract, and no world-origin anchoring was needed. The extractor already returned 0 at every phase tried; the p09 table's non-manifold columns (and every non-manifold count taken through blend1.mesh_report on int32 faces with >46340 vertices since it was written) are invalid. Other logs quoting such counts need re-checking, in particular any 4/27/271/62/82 figure above. Pin: core/test_meshcount_int32.py (constructed key collision; fails before the fix, 2 boundary edges reported instead of 6). Exam: python scripts/lattice_phase.py world  (about 45 s).
 Limit: one operand pair, one cell size, seven phases, all three axes shifted together; degenerate = area < 1e-4 h^2.
+
+## p14 boolean coplanar tangent pair (core 6c95b37, h 0.0047, r 0.02, scripts/blend_tangent.py)
+Fields, not the boolean agent's mesh pair: prism() local to core/test_bool1_tangent.py line 8, cylinder B.cylinder((0,0,0),(0,0,3.04),0.110,24). Cylinder field via blend_stair.cyl. Tangency gate: TANGENT_COS 0.99, TANGENT_FRACTION 0.2, evaluated on the junction points before the cap.
+ tangent, z0 0.15: REFUSED, 49% of 4000 junction points have parallel normals.
+ tangent, z0 0.0 (prism bottom coplanar with the cylinder end cap): REFUSED, 47% of 3952 junction points.
+ control, overlap rin 0.100 z0 0.15: BLENDED, cap 0.02, closed, 1 component, 0 non-manifold, volume 0.12046.
+ control, overlap rin 0.100 z0 0.0: REFUSED on the cap, lfs 0.001762 m at [0.1015, 0.0498, -0.0024], cap 0.0008811 m (a sliver at the cap rim where the prism bottom sits in the cylinder's end-cap plane).
+So the refusal is the tangency gate, not the cap, in the two cases main named, and the same operator blends the moment the surfaces cross instead of touching. Limits: analytic fields; one cell size; the boolean agent's shipped pair not run.
+
+## p15 chair closure re-run with ray parity (core 6c95b37, h 0.003, scripts/blend_chair_parity.py)
+Main: formcheck1.edge_table keyed edges as a*len(V)+b in int32 until an hour before this run, so above 46340 vertices two boundary edges could collide into a key with two faces and read closed. The chair mesh is above that line (nv 62.6k-64.4k), so closure is re-run with two measures: the edge count (blend1.mesh_report, int64 keys) and ray parity (blend1.ray_parity, no edge keys at all), plus the vertex count.
+ phase 0.0, origin (-0.28, -0.27, -0.07): hard nv 64160 nf 128316, blend r 0.022 nv 64400 nf 128796
+ phase 0.5, origin (-0.2785, -0.2685, -0.0685): hard nv 62574 nf 125144, blend r 0.022 nv 62892 nf 125780
+ both phases, both operators: boundary edges 0, non-manifold 0, 1 component.
+ parity: 1500 points uniform in the mesh box and 750 points in the junction window (|x-cx|<0.06, |y-cy|<0.06, z 0.33..0.45), 4 fixed pseudo-random directions each: agreement 1.000, 0 disagreements, at both phases. inside fraction 0.090 (box) / 0.321-0.353 (window).
+ concave creases over 25 deg in the window (phase-stable): hard 56 (12492 edges) and 52 (12132); r 0.022: 0 and 0 (13212 / 12726 edges). Volume 0.0091478 -> 0.0091782 (+3.04e-5) and 0.0091465 -> 0.0091771 (+3.06e-5).
+PARITY SENSITIVITY, measured not assumed: on a sphere (23340 faces) parity gives 0 disagreements; with 40 faces deleted 10 of 1500 points disagree (0.67%), with 400 deleted 71 (4.7%). So agreement 1.0 means no hole of about 0.2% of the surface area or larger, not "closed" on its own. It cannot see a single missing face, and it is a sample, not a proof. The edge count is the exact measure once its keys are int64; parity is the independent one that shares no code with it.
+Limit: 2 phases, one cell size, one leg, one seat.
+
+## p16 horse ear root (core 6c95b37, h 0.004, scripts/blend_ear2.py)
+skin_horse is loaded for its definitions only: the module builds and meshes the whole horse at import (line 286), so the source is exec'd up to that line. Network built with joint_k earR = earL = 0.0, so the junction is the raw sheet meeting the head, no fillet. Fields head (A) and earR (B) restricted to x 0.84..1.02, y 0..0.09, z 1.60..1.84 (the skinning agent's box, half the ear by symmetry).
+ junction curve: 5854 points, so a junction exists. Tangency 0.00075 (0.075% of 4000 points with parallel normals): NOT a tangency refusal.
+ measured feature size: lfs_min 0.009887 m, lfs_p10 0.013775 m, 0 points dropped. The thin solid is the ear sheet (thick_B_min 0.009887 at [0.9092, 0.0612, 1.7812]); the head is 0.0917 m there.
+ cap = 0.004944 m = 1.24 cells at h 0.004. 3.5-cell floor = 0.014 m at this h.
+ r 0.030 (7.5 cells): REFUSED, exceeds the cap 0.004944 m by 6.1x. r 0.0105: REFUSED, exceeds the cap by 2.1x.
+ curve min radius of curvature 0.004145 m (p10 0.010886), tight fraction 0.405 at r 0.03: diagnostic only.
+What it refuses on: the measured ear sheet thickness, not the sheet separation. The skinning agent's 0.67-cell closest approach does not reproduce as a junction feature here; along a junction curve that exists, the thinnest solid is 9.9 mm. Moving the ear changes nothing, because the binding measurement is the ear's own thickness. Thickening to allow r 0.030 at h 0.004 needs lfs >= 0.060 m, i.e. an ear 6.1x thicker; the affordable blend at this resolution is r 0.0049 m, and to reach 3.5 cells at that radius h must come down to 0.0014 m.
+Limit: one cell size, no collar, one side of the ear (y>0), joint fillet disabled, fields from skin1 at h 0.004 rather than the shipped npz.
