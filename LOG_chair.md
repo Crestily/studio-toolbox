@@ -438,3 +438,19 @@ the render, and do not let a readout artefact be filed as a geometry fault.
 LAW, from the correction itself: A SELECTION WINDOW IS PART OF THE INSTRUMENT, and a normal dot product is not an angle.
 Both errors made the number look ten times worse than it was, and both would have survived into the report if the second
 test had not disagreed.
+
+RIM WINDOW FIXED, AND THE BACK PANEL SEPARATED FROM THE SEAT. The rim window was keyed on radius, which catches the
+seat's 14 mm edge round at some cells and not others; keyed on DISTANCE TO THE SEAT EDGE instead (more than 22 mm from
+it), the control becomes a control: rim 0.540 deg at 4.0 mm, 0.406 at 3.0, 0.707 at 2.5, 0.425 at 2.4 against dished pan
+0.364, 0.120, 0.825, 0.750. Both sub-degree, same order, and neither trending with the cell - the surface sits at a noise
+floor of about half a degree. So the roughening reading is withdrawn AND the convergence reading is not claimed: the
+number does not move.
+
+BACK PANEL, SEPARATED. Same row instrument: at 720 px the back panel shows 32 reversals at a 4.77 mm pitch = 3.00 px; at
+1440 px the reversals collapse to 4 with no fine pitch left and the mean grey step falls 0.51 to 0.31 levels. The 3-px
+structure vanishes at double resolution, so it is an image-grid artefact and not mesh structure - the OPPOSITE of the seat
+pan, whose pitch held at 4.77 mm while doubling in pixels. The two are not the same phenomenon and the back panel needs no
+geometry work.
+
+LAW, added to the two instrument laws above: A CONTROL THAT READS FAR FROM ITS SUBJECT IS NOT A CONTROL. Both of tonight's
+wrong numbers announced themselves through a control, not through the subject.
