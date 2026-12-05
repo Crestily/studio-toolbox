@@ -51,7 +51,8 @@ def main():
     ctr = np.array([0.0, 0.0, Z])
     s, region = SP2.render(out, ctr, 2.60, a.cell, os.path.join(a.out, 'section_plan.png'),
                            'stair_rail   pass 01   PLAN SECTION z = 1.885   build %s' % BH,
-                           ['PLAN SECTION, not a cutaway: each part cut and capped at z = 1.885, cut faces filled dark.',
+                           ['PLAN SECTION, not a cutaway: each part cut and capped at z = 1.885; only the DARK faces '
+                            'are cut, most of the visible area is the top surfaces of material below the plane.',
                             'newel %.6f + treads %.6f + rail %.6f + %d posts x %.6f = %.6f m2, measured on this cut.'
                             % (areas['newel'], areas['treads'], areas['rail'], len(PV),
                                (tot - sum(areas.values())) / max(len(PV), 1), tot)],
