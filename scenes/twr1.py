@@ -668,6 +668,12 @@ if os.environ.get('SHELL') == '1':
         _ap = [(_k0, _k1, _j0, _j1)]
         _cw = float(np.linalg.norm(_out[_k0][_j1 - 1][:2] - _out[_k0][_j0][:2]))
         _ch = float(abs(_out[_k1][_j0][2] - _out[_k0][_j0][2]))
+        _corners = np.array([_out[_k0][_j0], _out[_k0][_j1 - 1], _out[_k1][_j0], _out[_k1][_j1 - 1]])
+        _cen = _corners.mean(0)
+        print('[aperture] WHERE: the hole\'s centre is (%.3f, %.3f, %.3f) and the anchor P0 is (%.3f, %.3f, %.3f), '
+              '%.3f m apart; the hole\'s outward normal %.3f against -y'
+              % (_cen[0], _cen[1], _cen[2], _aP0[0], _aP0[1], _aP0[2], float(np.linalg.norm(_cen - _aP0)),
+                 float(np.dot(_an0, np.array([0.0, -1.0, 0.0])))), flush=True)
         print('[aperture] one opening authored on the ring: %.2f m wide x %.2f m high (asked %.2f x %.2f), rows %d..%d '
               'of %d, arcs %d..%d of %d, no boolean'
               % (_cw, _ch, OPEN_W, OPEN_H, _k0, _k1, len(_US), _j0, _j1, len(_THS)), flush=True)
@@ -860,6 +866,15 @@ _TG = float(os.environ.get('TG', 0.35))      # how far INSIDE the wall the camer
 # reveals as AREAS is the oblique one, and the swing is a number rather than a second camera.
 _DAZ = float(os.environ.get('DAZ', 0.0)) * np.pi / 180.0
 _UX, _UY = _WNX * np.cos(_DAZ) - _WNY * np.sin(_DAZ), _WNX * np.sin(_DAZ) + _WNY * np.cos(_DAZ)
+# A CAMERA DEFINED BY THE THING IT IS LOOKING AT: the eye sits two metres out along the aperture's own normal, aimed at
+# the aperture's own centre. If a hole exists anywhere on the shell this view shows it, because the camera is derived
+# from the hole rather than the hole being looked for in a camera chosen for something else.
+if os.environ.get('APCAM') == '1':
+    _apc = np.array([float(x) for x in os.environ['APCAM_XYZ'].split(',')])
+    _apn = np.array([float(x) for x in os.environ['APCAM_N'].split(',')])
+    _apn = _apn / max(float(np.linalg.norm(_apn)), 1e-12)
+    _apd = float(os.environ.get('APCAM_D', 2.0))
+    VIEWS['ap'] = dict(pos=tuple(_apc + _apn * _apd), target=tuple(_apc), fov=float(os.environ.get('APCAM_FOV', 40.0)))
 VIEWS['detail'] = dict(pos=(_MX + _UX * _DD, _MY + _UY * _DD, _MZ + float(os.environ.get('DZOFF', 0.0))),
                        target=(_MX - _WNX * _TG, _MY - _WNY * _TG, _MZ), fov=_DFOV)
 
