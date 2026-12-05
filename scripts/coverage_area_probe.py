@@ -40,7 +40,7 @@ def sphere(r=1.0, nu=192, nv=96):
     return V, F, N
 
 
-def render(V, F, N, pxm, ss=1):
+def render(V, F, N, pxm, ss=1, name="?"):
     dist = H / (2 * np.tan(np.radians(FOV / 2)) * pxm)
     cam = dict(pos=(0, 0, -dist), target=(0, 0, 0), fov=FOV)
     part = dict(verts=V, normals=N, colors=(0.55, 0.52, 0.48), faces=F)
@@ -52,13 +52,29 @@ def render(V, F, N, pxm, ss=1):
     return shade1.LAST_COV_MAP, np.asarray(img, float)
 
 
-def report(name, cm, true_area, pxm, r_or_wh):
+def poly_mask(shape, xs, ys):
+    """Analytic inside test for a projected convex polygon: even-odd crossings, vectorised. No render involved."""
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
+    px = xx + 0.5; py = yy + 0.5
+    inside = np.zeros(shape, bool)
+    n = len(xs)
+    for i in range(n):
+        x1, y1 = xs[i], ys[i]; x2, y2 = xs[(i + 1) % n], ys[(i + 1) % n]
+        cond = ((y1 > py) != (y2 > py))
+        xint = x1 + (py - y1) * (x2 - x1) / np.where(np.abs(y2 - y1) < 1e-12, 1e-12, y2 - y1)
+        inside ^= cond & (px < xint)
+    return inside
+
+
+def report(name, cm, true_area, pxm, r_or_wh, mask=None):
     sil_true = true_area
     got = cm.sum()
     # analytic silhouette mask: circle for the sphere, rectangle for the quad
     yy, xx = np.mgrid[0:cm.shape[0], 0:cm.shape[1]]
     cy, cx = cm.shape[0] / 2.0, cm.shape[1] / 2.0
-    if name == 'sphere':
+    if mask is not None:
+        inside = mask
+    elif name == 'sphere':
         R = r_or_wh * pxm
         inside = (yy + 0.5 - cy) ** 2 + (xx + 0.5 - cx) ** 2 <= R * R
     else:
@@ -83,3 +99,27 @@ for pxm in (40.0, 120.0, 400.0):
     V, F, N = sphere(1.0)
     cm, _ = render(V, F, N, pxm)
     report('sphere', cm, np.pi * (1.0 * pxm) ** 2, pxm, 1.0)
+
+# TILT SWEEP. The interior is short on a curved surface and exact on a camera-facing one, so the loss may track tilt:
+# a radius-1 disc on a surface whose point pitch is ~0.9 px covers a projected cell of 1/cos(angle) px, and the kernel's
+# centre-weighted split does not renormalise for the pitch change. Same quad, rotated about x, closed form A*cos(angle).
+print('--- tilt sweep (1 m quad, 120 px/m, closed form = area * cos)')
+import math
+for deg in (0, 30, 60, 75):
+    th = math.radians(deg)
+    V0, F0, N0 = quad(1.0, 1.0)
+    R = np.array([[1, 0, 0], [0, math.cos(th), -math.sin(th)], [0, math.sin(th), math.cos(th)]], float)
+    V = V0 @ R.T; N = N0 @ R.T
+    cm, _ = render(V, F0, N, 120.0, name='tilt%d' % deg)
+    # EXACT REFERENCE FOR A TILTED QUAD: project its four corners through the same pinhole and take the shoelace area.
+    # cos(theta) is ORTHOGRAPHIC and the renderer is perspective, so at 60-75 degrees it differs by several per cent -
+    # enough to look exactly like a coverage fault. The projected polygon has no splat path in it.
+    from cam import _cam
+    _p, _fw, _rt, _up, _sc = _cam(600, H, (0, 0, -H / (2 * np.tan(np.radians(FOV / 2)) * 120.0)), (0, 0, 0), FOV, None)
+    _vv = V - _p
+    _zc = _vv @ _fw; _xc = _vv @ _rt; _yc = _vv @ _up
+    xs = (_xc / _zc / _sc) * H + 600 / 2 - 0.5
+    ys = H / 2 - 0.5 - (_yc / _zc / _sc) * H
+    poly = 0.5 * abs(sum(xs[i] * ys[(i + 1) % 4] - xs[(i + 1) % 4] * ys[i] for i in range(4)))
+    m = poly_mask(cm.shape, xs, ys)
+    report('tilt%d' % deg, cm, poly, 120.0, 1.0, mask=m)
