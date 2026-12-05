@@ -11,7 +11,7 @@ import hashlib, math, os, re, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-BUILD_LOG = '/tmp/pf2c.log'          # the run that rendered front and top: one build, its own audit lines
+BUILD_LOG = '/tmp/pn_c.log'          # the run that rendered the elevations: one build, its own audit lines
 NPZ = '/downloads/exports/twr1_shell.npz'
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
 PX_PER_M = H_PX / (2.0 * D_ELEV * math.tan(math.radians(FOV / 2.0)))
@@ -41,9 +41,34 @@ theta = grab(r'theta ([\d.]+) deg', 'anchor theta')
 WHERE = grab(r'\[aperture\] WHERE: the hole\'s centre is \(([-\d.]+), ([-\d.]+), ([-\d.]+)\) and the anchor P0 is '
              r'\(([-\d.]+), ([-\d.]+), ([-\d.]+)\), ([\d.]+) m apart', 'aperture placement')
 
+
+# THE STALENESS GUARD. A sheet drawn from a log is only honest if the log belongs to the build the panels came from, and
+# a person noticing that the sheet is stale is not a mechanism. The build's own recorder writes exports/twr1_build_provenance.txt
+# with the commit that built it; this refuses to draw if that commit has since seen a change to any build input, and
+# refuses if the numbers parsed from the log disagree with the numbers written there.
+_PROVF = '/downloads/exports/twr1_build_provenance.txt'
+if not os.path.exists(_PROVF):
+    raise SystemExit('sheet: no build provenance at %s - refusing to label a sheet with a build it cannot name' % _PROVF)
+_prov = dict(l.split('=', 1) for l in open(_PROVF).read().splitlines() if '=' in l and not l.startswith('#'))
+_build_commit = _prov['COMMIT']
+_moved = subprocess.check_output(['git', '-C', '/downloads', 'diff', '--name-only', _build_commit, 'HEAD', '--',
+                                 'scenes/twr1.py', 'core', 'scripts/mesh_scene.py']).decode().split()
+if _moved:
+    raise SystemExit('sheet: THE SHEET IS STALE. The panels come from the build at commit %s, but the build inputs have '
+                     'changed since: %s. Re-render the panels, re-record the build, then draw.' % (_build_commit[:8], ', '.join(_moved)))
 T_ = float(shell.group(1)); VERTS = int(shell.group(4)); FACES = int(shell.group(5))
 CLOSED = shell.group(6); MANIF = shell.group(7); BND = int(shell.group(8)); NONM = int(shell.group(9))
 VOL = float(shell.group(10))
+_agree = (str(VERTS) == _prov['SHELL_VERTS'] and str(FACES) == _prov['SHELL_FACES']
+          and abs(VOL - float(_prov['SHELL_VOLUME'])) < 5e-3 and abs(float(theta.group(1)) - float(_prov['ANCHOR_THETA'])) < 5e-4)
+if not _agree:
+    raise SystemExit('sheet: THE LOG AND THE PROVENANCE DISAGREE - log %s v / %s f / %.2f m3 / theta %s against provenance '
+                     '%s / %s / %s / %s. One of them is from another build; refusing to draw.'
+                     % (VERTS, FACES, VOL, theta.group(1), _prov['SHELL_VERTS'], _prov['SHELL_FACES'],
+                        _prov['SHELL_VOLUME'], _prov['ANCHOR_THETA']))
+print('[sheet] build provenance: commit %s, log and provenance agree (%s v, %s f, %.2f m3, theta %s)'
+      % (_build_commit[:8], _prov['SHELL_VERTS'], _prov['SHELL_FACES'], float(_prov['SHELL_VOLUME']), _prov['ANCHOR_THETA']), flush=True)
+
 AP_W, AP_H = float(aper.group(1)), float(aper.group(2)); ASK_W, ASK_H = float(aper.group(3)), float(aper.group(4))
 HEAD_Z, SILL_Z, OPEN_H = float(head.group(1)), float(head.group(2)), float(head.group(3))
 MARGIN, SILL_ABOVE = float(margin.group(1)), float(margin.group(2))
@@ -52,9 +77,9 @@ APART = float(WHERE.group(7))
 # THE SET IS FRONT, 45 DEGREES, PLAN. The section is four-fold, so side and back are the same silhouette as front at every
 # height and a reader comparing them is comparing nothing; at 45 degrees the section is seen corner-on and the panels
 # discriminate. The sentence about the near-identity stays on the sheet, because that is why the set changed.
-SRC = [('front', 'renders_adv1/pf2_front.png', 'elevation  az 0 deg'),
-       ('front45', 'renders_adv1/pg2_front45.png', 'elevation  az 45 deg'),
-       ('plan', 'renders_adv1/pf2_top.png', 'plan  from above')]
+SRC = [('front', 'renders_adv1/pn_front.png', 'elevation  az 0 deg'),
+       ('front45', 'renders_adv1/pn_front45.png', 'elevation  az 45 deg'),
+       ('plan', 'renders_adv1/pn_top.png', 'plan  from above')]
 
 panels = []
 for key, path, label in SRC:
