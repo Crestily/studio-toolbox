@@ -743,7 +743,7 @@ def quality(M, thresh=10.0):
     return dict(worst=float(asp.max()), over=int((asp > thresh).sum()), thresh=thresh, p99=float(np.percentile(asp, 99)), tris=len(F))
 
 
-def _bool_once(A, B, op, tol=None, wmult=1.0):
+def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
     import time
     t0 = time.time()
     A = orient(weld(_asmesh(A), 1e-12 + 0)); B = orient(weld(_asmesh(B), 1e-12 + 0))
@@ -780,7 +780,50 @@ def _bool_once(A, B, op, tol=None, wmult=1.0):
     V, F = _cleanup(Vall, Fall, wtol)
     LAST.update(op=op, pairs=len(ia), pieces=len(trA) + len(trB), tris=len(F), t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2,
                 t_total=time.time() - t0, origin=np.round(_org, 9).tolist())
+    # DEGENERATE SPLIT: a split landing within MARGIN_TOL of a vertex resolves differently depending on where the object sits in the
+    # world. Break the tie deterministically with a scale-relative nudge and re-run once, printing it, rather than letting the
+    # absolute position decide. (Not a claim of translation invariance: a claim that a degenerate configuration always resolves the same.)
+    if _defects((V, F)) and not _nudged:
+        m = split_margins(A, B, (V, F))
+        LAST['split_min_margin'] = float(m.min()) if len(m) else None
+        if len(m) and m.min() < MARGIN_TOL:
+            eps = NUDGE_OFF_GRID * _scale(A, B)
+            d_ = np.array([0.3141592, 0.5773502, -0.7547096]); d_ /= np.linalg.norm(d_)
+            print('bool1.%s: degenerate split (min margin %.2e < %.0e); nudge off grid %.2e m and re-run' % (op, m.min(), MARGIN_TOL, eps),
+                  file=__import__('sys').stderr)
+            LAST['nudge_off_grid'] = eps
+            A2 = (A[0] + eps * d_, A[1]); B2 = (B[0] + eps * d_, B[1])
+            r2 = _bool_once(A2, B2, op, tol, wmult, _nudged=True)
+            LAST['nudge_off_grid'] = eps
+            return r2[0] - eps * d_ + _org, r2[1]
     return V + _org, F
+
+
+NUDGE_OFF_GRID = 1e-7     # scale-relative epsilon used to break a split that lands within MARGIN_TOL of a vertex
+MARGIN_TOL = 1e-6         # a split whose normalised distance to an edge endpoint is below this is degenerate
+
+
+def split_margins(A, B, R):
+    """For every vertex of R that lies on an edge of A or B (a split point), its distance to the nearest endpoint of that edge as a
+    fraction of the edge length: min(t, 1-t). Returns the array of margins. Endpoint-coincident vertices (the operands' own vertices)
+    are excluded. This measures how close each split came to a vertex, i.e. how degenerate the configuration is."""
+    from scipy.spatial import cKDTree
+
+    def ed(M):
+        V, F = _asmesh(M); e = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+        e = np.unique(np.sort(e, 1), axis=0); return V[e[:, 0]], V[e[:, 1]]
+    Pa, Qa = ed(A); Pb, Qb = ed(B)
+    S = np.vstack([Pa, Pb]); E = np.vstack([Qa, Qb])
+    tr = cKDTree((S + E) / 2); V = _asmesh(R)[0]
+    _, idx = tr.query(V, k=3); out = []
+    for v, ii in zip(V, idx):
+        for j in ii:
+            a, b = S[j], E[j]; ab = b - a; L2 = ab @ ab
+            t = float((v - a) @ ab) / L2; d = float(np.linalg.norm(v - (a + np.clip(t, 0, 1) * ab)))
+            if d <= 1e-6 * np.sqrt(L2):
+                if 1e-12 < t < 1 - 1e-12: out.append(min(t, 1 - t))
+                break
+    return np.array(out)
 
 
 def _defects(M):

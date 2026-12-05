@@ -559,3 +559,21 @@ vertex - the degenerate case - but not in the direction of "marginal means unsta
 
 Consequence for tables: a count is only comparable within a marginality class. Every number in this log measured before this entry
 is of unknown class.
+
+## 4 Dec 4:05 PM - CORRECTION to the entry above, and the off-grid nudge does not equalise the positions
+
+**The sentence "each class is internally consistent" was wrong.** The table in the previous entry says it: (1000,-1000,0) has min
+margin 2.00e-04 (healthy) and gives 2/4/4, the same as the two marginal runs, while (-3,12,4.5) with the same 2.00e-04 gives 1/2/5.
+So three of four positions agree at 2/4/4, one gives 1/2/5, and the endpoint margin does NOT predict which. The instrument measures
+something real and that something is not what moves the topology. Negative result, recorded as such.
+
+**Off-grid nudge implemented and it does not fix it.** When the result has defects and the minimum split margin is below MARGIN_TOL
+(1e-6), _bool_once nudges both operands by NUDGE_OFF_GRID (1e-7) x scale along a fixed direction, prints the magnitude, re-runs once
+and shifts back (LAST['nudge_off_grid']). Same four positions, all four nudged by 5.0197e-08 m:
+  (0,0,0): 25722 faces, 2 nm, 4 flip, 4 comps
+  (0.5,0.37,-0.21): 25722, 2, 4, 4
+  (-3,12,4.5): 25726, 1, 2, 5
+  (1000,-1000,0): 25726, 2, 4, 4
+Still 2/4/4 three times and 1/2/5 once. So the tie is not being broken by a 5e-08 m nudge: whatever decides the 1/2/5 outcome
+survives a perturbation that is 1e5 times larger than the marginal distance. The nudge is not the answer either, and the reason to
+keep it is only that it makes a marginal run reproducible, not that it makes runs agree.
