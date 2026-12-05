@@ -3353,3 +3353,35 @@ operands are ~42 m across, so 3 diameters is 126 m and the control never fires -
 CONSEQUENCE FOR THE FIX WORK: union of two small nearby boxes is unusable as a bench until this is addressed - either keep bench bodies more
 than 3 diameters apart, or fix the control first. And the false positive is a real defect in its own right, independent of the multiplicity
 finding: it makes the tool refuse a boolean that is perfectly well posed.
+
+## 11:51 PM - THE COPLANAR BOOKKEEPING READ, AND THE MULTIPLICITY CONDITION COUNTED ON THE REAL FIXTURE: ONE FACE, 77 SEPARATE CONTACTS ON ONE PLANE
+
+Read the coplanar path end to end. THERE IS NO CONTACT SET AND NO PER-PLANE ACCUMULATOR. `_split_pieces` clips each A triangle by its
+coplanar partners and tags each resulting PIECE: for every coplanar partner t of that parent, if the piece centroid lies in t's in-plane
+prism, tag = +1/-1 from sign(nA.nB), and the loop breaks at the first partner that matches. The keep rule reads the tag; a
+coplanar-opposite piece is dropped and never ray-classified. Per piece, first partner wins - not per plane, not per contact.
+
+CENSUS on the pinned minimal case (captured A 1536 faces + block 175 + cutters 165, 174 -> 7381 faces, 3 boundary edges), plane
+x = -11.184665, which is where the three boundary edges sit:
+  block 175 on that plane: ONE face, 2 triangles, area 828.381572, y[-18.2170, 8.0642] z[52.2400, 83.7600], normal -x
+  A on that plane:        154 faces, all normal +x, forming 77 SEPARATE CONNECTED CONTACT REGIONS (each a 2-triangle wall face, area
+                          7.560000 each)
+ONE FACE MEETS SEVENTY-SEVEN SEPARATE COPLANAR CONTACTS ON ONE PLANE. The multiplicity condition is on the real building, not a
+synthetic artifact, and it is why no pair reproduces: one contact on that plane is clean, seventy-seven are not.
+
+AND THE COVERAGE IS SYMMETRIC, so the fault is not a lost or overwritten contact record. Area by class, both sides instrumented:
+  A side: coplanar-opposite dropped 962.117013 ; coplanar-same kept 0.000000 ; plain inside 0.000000 ; plain outside kept 1323.450987
+  B side: coplanar-opposite dropped 962.117013 ; coplanar-same kept 0.000000 ; plain inside 0.000000 ; plain outside kept 1563.641702
+THE DROPPED AREAS AGREE TO ALL SIX DECIMALS. A missing or doubled contact would show here as a mismatch; there is none.
+
+WHAT DOES NOT MATCH IS THE BOUNDARY OF THE REMOVED REGION. The three boundary edges are at x=-11.184665, y=-3.693570,
+z in {77.948563, 78.445426, 78.445995}: one patch corner, and y=-3.693570 is itself a plane carrying 28 of A's faces. At that corner the
+two sides' piece boundaries do not share vertices, the weld leaves a 3-edge gap, and `_fix_tjunctions` declines to close it - it printed
+"skipped 1 split triangle(s) that would have doubled the surface" on both arms of this merge. EQUAL AREA IS NOT EQUAL COVERAGE.
+
+Also measured: of 1371 untagged (ray-classified) A pieces, 223 lie exactly ON a plane of B (min distance 0.000e+00), and none of them
+reads inside - so a piece sitting on the other operand's surface is being decided by a parity ray from a point on that surface. That
+coin flip came out harmless in this run and is recorded as a hazard, not as this defect.
+
+Instrumentation lives in /tmp probes (probe_tag.py, probe_area.py, probe_planes.py, probe_contacts.py); the numbers above are the ones
+worth keeping. Nothing in the merge has been changed.
