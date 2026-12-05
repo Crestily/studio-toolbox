@@ -206,6 +206,9 @@ def main():
                 nref += 1; cnt = '-'; det = 'withheld (would have said %d); %s' % (Q['counts_ignored_refusal']['closed'], Q['refusals'][0]['kind'])
             say('  %-8.3f %-9s %-11s %-9s %-8s %s' % (ds, exp_, ind, Q['status'], cnt, det))
             say('       (cost %.1f s, %d pairs, %d near-miss pairs, threshold %.2e mm)' % (Q['t_total'], Q['pairs'], len(Q['near_miss']), Q['threshold']))
+            # SAVED PER ROW, not only at the end: a sweep row costs about a minute, the scene no longer fits in one commit
+            # window, and a run cut short must keep the rows it did finish instead of losing the whole pass.
+            save_state('C', dict(store=store, saddle=saddle, sweep=full))
         say('  expected = analytic (2 loops iff c > saddle). flood-fill is the area cross-check with its own 0.1 mm cell; inside a sub-0.3 mm neck it is not trusted.')
         c_checks(store, saddle, full)
         a1 = [d for d in full if store.get(round(d, 3), {}).get('status') == 'OK']

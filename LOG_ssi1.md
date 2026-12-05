@@ -30,3 +30,12 @@ FALSIFICATION ATTEMPT, scenes/ssi1_falsify.py, 7.7 s, three constructions each w
   F3 loop crossing the cylinder's parameter seam, where the engine does not densify seam pairs: OK, 1 closed loop, 0 near-miss pairs, 3.4 s.
 RESULT: 0 of 3 falsified. The claim survives this attempt and nothing more than this attempt: three constructions are not a proof, and the settings are smaller than the scene's (n 32 and 48, two or three levels) because a coarser mesh misses more, which makes it a harder test of the rule rather than an easier one.
 CONSEQUENCE: the caller-declares-smallest-feature contract is NOT built. The engine's resolution is a stated property of the mesh plus this rule, not an unstated caveat.
+
+## THE SWEEP IS COMPLETE (2026-12-05 05:22): 15 of 15 rows, and body D
+The 12 rows that were PENDING are now in out/ssi1_state.pkl. The scene saves after EVERY row now, not only at the end of the mode: a row costs about 36 s and the pass no longer fits in one commit window, so a cut run keeps the rows it finished instead of losing the whole pass.
+  ANSWERED, correct count (10 rows): 6.615 (2 loops), 2.0 (2), 0.3 (2), 0.1 (2), -0.001 (1), -0.003 (1), -0.01 (1), -0.05 (1), -0.3 (1), -2.0 (1).
+  REFUSED (5 rows): 0.05, 0.02, 0.01, 0.003, 0.001 - all on the positive side near the saddle, all "would have said 1" where the truth is 2, refused by levels-disagree-count or levels-disagree-length.
+  NO ROW IS ANSWERED WRONGLY. That is the guarantee the sweep exists to support, and it is now measured over all 15 rows rather than 3.
+BODY D, the ring crater at plane z = 8 (a loop inside a loop): status OK, 2 closed loops, 0 open, 0 junction, and the same counts at all three levels. Mean radii 22.34 and 37.66 mm against the analytic 22.342 and 37.658 - agreement 0.002 mm. Loop lengths 140.35 and 236.6 mm.
+COST this pass, separate from any chair clock: A 53.11 s, C at c = 10 three levels 57.33 s, D 67.42 s wall.
+WHAT BODY D DOES NOT PROVE: it was measured as an INTERSECTION result at ONE configuration. It has not been put through a boolean at multiple cutter placements, so it proves less than it looks - given the placement dependence measured in trimbool1's T4 (three of five cutter positions refuse on a fixed operand), a body that passes at one placement is not a body that passes.
