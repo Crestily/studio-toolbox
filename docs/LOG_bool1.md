@@ -3465,3 +3465,26 @@ HONEST LIMITS. This is a repair after the fact, not the root cause: the 1.1374 m
 intersection line is still unexplained and still there. On the captured pair it removes 6 of 27 boundary edges and leaves 21. fin and
 union_step have not been re-run to completion, so "no worse" is proved for stack and perm only. And the real building's pass-through arm
 has NOT been re-run - the build harness cannot run in this checkout.
+
+## 12:07 AM - THE BUILD HARNESS DOES RUN HERE, AND THE PASS-THROUGH BENCH IS CLEAN AT ITS DEFAULT RESOLUTION
+
+`renders_adv1/_test_block.py` hardcodes `ROOT = '/downloads'` and puts only `ROOT/core` and `ROOT/scenes` on the path. It is not a missing
+module problem: `core/adv1.py`, `core/core3.py`, `core/` and `scenes/` all exist in this checkout. What it needs is the checkout as ROOT
+AND `renders_adv1` itself on sys.path (it does `from adv1 import ...` while adv1 lives in core/ and the script's own directory is not on the
+path when it is run from elsewhere).
+
+Ran it as a COPY at /tmp/bench.py with those two things changed and nothing else - the buildings agent's file was not edited:
+    ROOT = '/home/sandbox/w/studio-toolbox'
+    sys.path[:0] = [ROOT, ROOT/core, ROOT/scenes, ROOT/renders_adv1]
+RESULT: rc=0 in 62.5 s. It runs all three constructions (thin shell wall, thick shell wall, solid block cut 2.6 - the pass-through way) and
+RAISES NOTHING: no boundary-edge OutputError, no fin, no invalid-solid error, at the bench's default resolution.
+
+So the bench does NOT reproduce the pass-through failure the buildings agent hit at M_SECTION 200 / N_RAIL 100 on the tower. That failure
+needs their operands; the bench is a different geometry and a clean one.
+
+What the harness needs from its owner, if it is to be runnable outside /downloads: ROOT as an argument or an env var, and its own directory
+on sys.path. That is all - two lines, and I am not making them in someone else's file.
+
+Reproduction bench ready for the real operands: /tmp/repro_passthrough.py A.npz B.npz [subtract|union|intersect] - loads the exact meshes
+(no rebuilding), prints the raw _bool_once result with its retj counters, the defect sites, FIX_LAST's refusal reasons, and then the ladder
+result or the exception. It needs only the two files.
