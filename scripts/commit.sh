@@ -525,7 +525,10 @@ fi
 if [ "$MODE" = "gates" ]; then
   tree_stamp > "$STAMP"
   git -C "$ROOT" rev-parse HEAD > "$STAMP_REF"
-  echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written. Push it with: bash scripts/commit.sh --push"
+  # THE GATE'S OWN STAMP IS NOT A GIT OBJECT. tree_stamp() is HEAD plus a hash of the working tree's status, which is right for the
+  # resume keys and useless to a reader trying to match "which content was gated" to a checkout. Print git's TREE ID beside it: that is
+  # the object you can check out, and it is the one another agent can compare against.
+  echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written (this clone's HEAD+status hash). GATED TREE: git tree $(git -C "$ROOT" rev-parse 'HEAD^{tree}' | cut -c1-12) at commit $(git -C "$ROOT" rev-parse --short HEAD). Push it with: bash scripts/commit.sh --push"
   exit 0
 fi
 if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
@@ -539,7 +542,7 @@ if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
       exit 7
     fi
   else
-    echo "gate stamp matches: the gates ran on this exact tree ($(printf '%s' "$_now" | cut -c1-8))"
+    echo "gate stamp matches: the gates ran on this exact tree ($(printf '%s' "$_now" | cut -c1-8)); git tree $(git -C "$ROOT" rev-parse 'HEAD^{tree}' | cut -c1-12) at commit $(git -C "$ROOT" rev-parse --short HEAD)"
   fi
   # THE STAMPED TREE IS NOT THE PUSHED TREE WHEN SOMEBODY ELSE COMMITS IN BETWEEN. A stamp says "these gates ran on this tree", and the
   # tree is HEAD plus the working tree: another agent's commit moves HEAD without changing a file this run touched, and their commit then
@@ -602,6 +605,14 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       echo "Fix: edit those files (append-only logs: keep BOTH sides), git add them, GIT_EDITOR=true git rebase --continue, rerun this script. Never use -X theirs: it silently deletes other agents' entries." >&2; exit 3
     fi
     echo "PULL FAILED before the rebase could start (see the git error above). Fix that and rerun." >&2; exit 4
+  fi
+  # THE REBASE THAT ACTUALLY FIRES IS THIS ONE, NOT THE ONE IN THE RETRY LOOP. Measured at 02:26: the push said "after 2 attempts", the
+  # commits were rebased here, HEAD moved off the stamped commit, and the push went out with the stamp still matching - the check I put
+  # in the retry loop never ran, because the first rebase happens HERE. A guard in the path that does not execute is the same fault as a
+  # check that never ran. So the stamped commit is verified immediately after this rebase too, before anything is pushed.
+  if [ -s "$STAMP_REF" ] && [ "$(git -C "$ROOT" rev-parse HEAD)" != "$(cat "$STAMP_REF")" ]; then
+    echo "PUSH REFUSED AFTER REBASE (exit 8): the gate stamped $(cut -c1-8 "$STAMP_REF") and the rebase onto origin/$BRANCH moved HEAD to $(git -C "$ROOT" rev-parse --short HEAD). NOTHING WAS PUSHED. The rebased tree has never been gated and a stamp that still matches after the tree moved measures nothing. Run: bash scripts/commit.sh --gates, then bash scripts/commit.sh --push." >&2
+    exit 8
   fi
   # A rebase rewrites the working tree of ANY other agent mid-run in this clone. Print what came in, with hashes.
   echo "PULL BROUGHT IN (the tree under any running build just changed):" >&2

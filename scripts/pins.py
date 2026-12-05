@@ -268,15 +268,23 @@ def print_register(reg, title='EXPECTED RED'):
             _p, ('%d days old' % _age) if _age is not None else 'age unknown',
             ('expires in %d d' % _left) if (_left is not None and _left >= 0)
             else (('EXPIRED %d d ago' % abs(_left)) if _left is not None else 'NO EXPIRY DATE'),
-            _e['owner'], 'RENEWED ONCE' if _e['renewed'] not in ('', '0') else ''))
+            _e['owner'], 'RENEWED - REFUSED, see below' if _e['renewed'] not in ('', '0') else ''))
         print('      %s' % _e['reason'])
+        # AN EXPIRY THAT CAN BE RE-DATED IS NOT AN EXPIRY. The way a stopgap becomes permanent is that the date arrives, the count is
+        # unchanged, and somebody moves the date, because that is a one-line change while fixing the pin is a day. So the refusal offers
+        # exactly TWO ways out and no third - the sites run, or the pin shrinks to what it can execute - and it does not mention renewal.
+        # The 'renewed' field still exists for history, and setting it now REFUSES rather than permitting: a renewal needs a commit that
+        # argues why the pin cannot shrink, which is a person reading an argument, not a field a script can grant itself.
         if _left is None:
             _bad.append('%s has no valid expiry date (%r); an exemption with no end date is a permanent hole' % (_p, _e['expires']))
         elif _left < 0:
-            if _e['renewed'] not in ('', '0'):
-                _bad.append('%s EXPIRED %d day(s) ago and has already been renewed once - the gate refuses it: fix the file or remove the line' % (_p, abs(_left)))
-            else:
-                _bad.append('%s EXPIRED %d day(s) ago. It may be renewed ONCE: set the last field to 1, give a new date, and append why to the reason' % (_p, abs(_left)))
+            _bad.append('%s EXPIRED %d day(s) ago. TWO WAYS OUT AND NO THIRD: make the site(s) run, or shrink the pin to what it can '
+                        'execute. Re-dating this entry is not one of them - an expiry that can be re-dated is a permanent hole with a '
+                        'fresh date.' % (_p, abs(_left)))
+        elif _e['renewed'] not in ('', '0'):
+            _bad.append('%s is marked renewed, and this register does not renew. TWO WAYS OUT AND NO THIRD: make the site(s) run, or '
+                        'shrink the pin to what it can execute. If the pin genuinely cannot shrink, that is an argument for a commit '
+                        'message and a reviewer, not a field the register can set for itself.' % _p)
     if _bad:
         for _b in _bad:
             print('EXPECTED-RED REFUSED: %s' % _b, file=sys.stderr)
@@ -1112,6 +1120,20 @@ def main(argv):
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
     except Exception:
         pass
+    # A CHECK THAT IS SILENT ON SUCCESS AND SILENT ON NOT-RUNNING CANNOT BE TOLD APART, and only one of those is a pass. So every file
+    # that was checked prints its own line, including the zero: "CHECK <file>: 0 of 124 check site(s) NEVER RAN; 124 assertion(s)".
+    # Until now the never-ran fact appeared only as a PROBLEM on the failing file, so a clean run and a file that executed nothing
+    # looked the same from the outside. The count comes from the same 'n' and problems the verdict uses, not from a second reading.
+    for _k, _r in sorted(results.items()):
+        _pr = _r.get('problems') or []
+        _nrv = 0
+        for _q in _pr:
+            _m = re.match(r'^(\d+) of (\d+) check site\(s\) NEVER RAN', _q)
+            if _m:
+                _nrv = max(_nrv, int(_m.group(1)))
+        _verdict = _r['status'] if (_r.get('n') or 0) else 'NO ASSERTIONS EXECUTED'
+        print('CHECK %s: %d of %s check site(s) NEVER RAN; %s assertion(s) executed; %s'
+              % (_k, _nrv, (_m.group(2) if _nrv and _m else (_r.get('n') or 0)), (_r.get('n') or 0), _verdict))
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
     _total = sum((r.get('n') or 0) for r in results.values())
     _never = sum(1 for r in results.values() if any('NEVER RAN' in q for q in (r.get('problems') or [])))

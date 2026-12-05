@@ -2142,3 +2142,46 @@ untested tree.
 
 AND THE BRANCH DEFAULT IS THE BRANCH YOU ARE ON. It defaulted to main, so an agent that meant to push a branch pushed the trunk and
 nothing in the output said which branch had been chosen. Pushing main now has to be asked for - name it, or BRANCH=main.
+
+## The gate prints git's tree id, and every CHECK line prints including the zero (2026-12-05, 02:23)
+
+1. THE STAMP WAS NOT A GIT OBJECT. tree_stamp() is HEAD plus a hash of the working tree's status - correct for the resume keys, useless to
+   a reader asking "which content was gated": you cannot check that hash out, so nothing can be compared against it. --gates and the
+   matching --push line now print git's TREE ID and the commit beside the stamp: "GATED TREE: git tree 1291542... at commit d4d302d".
+
+2. A CHECK THAT IS SILENT ON SUCCESS IS INDISTINGUISHABLE FROM ONE THAT DID NOT RUN. The never-ran fact appeared only as a problem on the
+   failing file, so a clean run and a file that executed nothing printed the same nothing. Every checked file now prints its own line,
+   including the zero: "CHECK core/test_cap_ellipse.py: 0 of 27 check site(s) NEVER RAN; 27 assertion(s) executed; green". A file that
+   executed nothing reads NO ASSERTIONS EXECUTED rather than green - the first run of this line surfaced one (test_cellalign.py, 0 sites,
+   0 assertions) which had been reporting green by printing nothing.
+
+AND THE FOURTH, FOUND WHILE LOOKING: the scope fallback landed (e7e9da9) and is proved on a landed commit - with HEAD == origin/main and a
+clean tree, --scope origin/main no longer answers "nothing changed": it falls back to the commit's own parent and reports "the gate itself
+changed (scripts/commit.sh)", which is that commit's own diff. Before the fix that same run said SCOPE EMPTY over the whole trunk.
+
+## The rebase guard was in the path that never runs (2026-12-05, 02:28)
+
+CORRECTION TO MY OWN FIX, twenty minutes old. I added the "refuse when the rebase moved HEAD off the stamped commit" check inside the retry
+loop. Then a real push at 02:26 printed "pushed to main after 2 attempts" and origin received a REBASED commit - the guard had not fired,
+because the first rebase is not in the retry loop at all: it is the `pull --rebase origin "$BRANCH"` that runs before the loop. So the fix
+sat in a path that does not execute, which is the same fault as the checks that never ran in test_sheet1.py, and I shipped it as done.
+
+The check now sits immediately after that first rebase as well (both paths), before anything is pushed. Its refusal is the intended
+behaviour on this repo: on a busy night the push will rebase, refuse, and ask for --gates on the rebased tree. Two gate cycles per push is
+the price of a record that describes the tree that actually went out.
+
+## An expiry that can be re-dated is not an expiry (2026-12-05, 02:36)
+
+The never-ran register refused an expired entry with "It may be renewed ONCE: set the last field to 1, give a new date, and append why to
+the reason". That is the failure mode a register like this actually has: the date arrives, the count is unchanged, somebody moves the date,
+because that is a one-line change while fixing the pin is a day - and the register becomes a list of permanent holes with fresh dates.
+
+The refusal now offers exactly TWO ways out and no third: make the site(s) run, or shrink the pin to what it can execute. It does not
+mention renewal. The 'renewed' field stays for history and setting it now REFUSES rather than permitting, because a renewal needs a commit
+that argues why the pin cannot shrink - a person reading an argument, not a field the register can set for itself. Observed on an entry
+dated 2026-12-01: "EXPECTED-RED REFUSED: core/test_rail_arc.py EXPIRED 4 day(s) ago. TWO WAYS OUT AND NO THIRD: make the site(s) run, or
+shrink the pin to what it can execute. Re-dating this entry is not one of them - an expiry that can be re-dated is a permanent hole with a
+fresh date."
+
+The one entry this repo had is already gone by the right means: core/test_sheet1.py's eleven sites run now, so its line was deleted rather
+than re-dated.
