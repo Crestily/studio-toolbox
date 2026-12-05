@@ -338,6 +338,15 @@ def main(argv):
             base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith('--') else 'origin/main'
     reg = expected_red()
     pins = all_pins() if mode == 'all' else gate_set()
+    # SCOPE FIRST, THEN THE PLAN. The plan described the FULL set while --check ran the SCOPED one: commit.sh printed "pin1~73s"
+    # for a unit that then executed zero files in zero seconds, because the diff touched no pin. An estimate that describes a
+    # different set from the one that runs is the same fault as a bound set from an assumption - the number and the thing it
+    # describes live in different places. Scope is applied once, here, before any split, so plan and check see one set.
+    scope_note = ''
+    if base and mode != 'all':
+        pins, _skipped, _why = scope_pins(pins, base)
+        scope_note = '  (scope: %d pins in scope, %d skipped by scope - %s)' % (len(pins), len(_skipped), _why)
+        print('SCOPE %d of %d pins in scope, %d skipped - %s' % (len(pins), len(pins) + len(_skipped), len(_skipped), _why), flush=True)
     if mode == 'plan' or of > 1 or explicit_of:
         groups, load, unmeasured = split_plan(pins, of)
         if mode == 'plan':
@@ -359,11 +368,6 @@ def main(argv):
                   % (grp, of, _est, _window, of * 2), file=sys.stderr)
             return 8
         print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
-    scope_note = ''
-    if base and mode != 'all':
-        pins, skipped, why = scope_pins(pins, base)
-        scope_note = '  (scope: %d pins in scope, %d skipped by scope - %s)' % (len(pins), len(skipped), why)
-        print('SCOPE %d of %d pins in scope, %d skipped - %s' % (len(pins), len(pins) + len(skipped), len(skipped), why), flush=True)
     for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
         if p not in pins:
             pins.append(p)

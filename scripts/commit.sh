@@ -138,7 +138,7 @@ fi
 # written by the last run that measured it. An unmeasured mesh gate falls back to 50 s and SAYS SO, so a stale default can
 # never pass itself off as a measurement.
 declare -A _est=()
-_plan="$(cd "$ROOT" && timeout 20 python3 scripts/pins.py --plan --of "$_units" 2>&1)"
+_plan="$(cd "$ROOT" && timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
 while read -r _gl; do
   case "$_gl" in
     group\ [0-9]*)
@@ -162,6 +162,12 @@ else
   echo "NOTE: the mesh gate has no measured cost yet (.git/mesh_cost absent), so the budget counts it as 50 s. That is a default, not a measurement." >&2
 fi
 _est_of() { printf '%s' "${_est[$1]:-30}"; }
+# WHAT A UNIT EXECUTED IS PART OF ITS VERDICT. The state file holds one line per unit that ran: name, files, assertions. "rc=0 in
+# 0 s" was printed for a unit whose pins were all out of scope - a green line over work that never happened. The counts travel
+# with the unit, so the completion line can state what the set actually looked at, across every invocation and not just this one.
+_done_p() { awk -v u="$1" 'NR>1 && $1==u {f=1} END{exit(f?0:1)}' "$2"; }
+_did_p()  { awk -v u="$1" 'NR>1 && $1==u {printf "%s files, %s assertions", $2, $3}' "$2"; }
+_sum_pin(){ awk -v c="$1" 'NR>1 && $1 ~ /^pin/ {s+=$c} END{print s+0}' "$2"; }
 
 if [ "$MODE" = "push" ]; then
   echo "PUSH MODE (--push): THE GATES ARE NOT RUN BY THIS CALL. Run 'bash scripts/commit.sh --gates' first and print its output." >&2
@@ -170,7 +176,7 @@ if [ "$MODE" = "push" ]; then
   # facts and the reader acts differently on each.
   if [ -s "$_state" ] && [ "$(head -1 "$_state")" = "$(tree_stamp)" ]; then
     _miss=""
-    for _u in $_seq; do grep -qx "$_u" <(tail -n +2 "$_state") || _miss="$_miss $_u"; done
+    for _u in $_seq; do _done_p "$_u" "$_state" || _miss="$_miss $_u"; done
     if [ -n "$_miss" ]; then
       echo "PUSH REFUSED: --gates has not finished on this tree. Unit(s)$_miss have not run at all - this is not a red, it is a gate that never looked. Run: bash scripts/commit.sh --gates (it resumes at the first unit that has not run)." >&2
       exit 8
@@ -190,8 +196,8 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
   _gate_out=""; _pin_out=""; _failed=""; _report=""
   for _u in $_seq; do
-    if grep -qx "$_u" <(tail -n +2 "$_state"); then
-      _report="${_report}unit ${_u}: already ran on this tree (not re-run)"$'\n'
+    if _done_p "$_u" "$_state"; then
+      _report="${_report}unit ${_u}: already ran on this tree (not re-run) - $(_did_p "$_u" "$_state")"$'\n'
       continue
     fi
     _e="$(_est_of "$_u")"
@@ -220,8 +226,12 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     esac
     _took=$(( $(date +%s) - _t_u ))
     _report="${_report}unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s)"$'\n'
+    _f="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, \([0-9]*\) FILES.*/\1/p' | tail -1)"
+    _a="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, [0-9]* FILES, \([0-9]*\) ASSERTIONS.*/\1/p' | tail -1)"
+    [ -z "$_f" ] && _f=0; [ -z "$_a" ] && _a=0
+    case "$_u" in pin*) _report="${_report}unit ${_u}: ${_f} files, ${_a} assertions executed"$'\n' ;; esac
     if [ "$_rc" = "0" ]; then
-      printf '%s\n' "$_u" >> "$_state"
+      printf '%s %s %s\n' "$_u" "$_f" "$_a" >> "$_state"
       [ "$_u" = "mesh" ] && printf '%s\n' "$_took" > "$_mesh_cost_file"
     else
       _failed="$_u"; break
@@ -229,7 +239,7 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   done
   printf '%s' "$_report" >&2
   _missing=""
-  for _u in $_seq; do grep -qx "$_u" <(tail -n +2 "$_state") || _missing="$_missing $_u"; done
+  for _u in $_seq; do _done_p "$_u" "$_state" || _missing="$_missing $_u"; done
   if [ -n "$_failed" ]; then
     if [ "$_failed" = "mesh" ]; then
       printf '%s\n' "$_gate_out" | tail -8 >&2
@@ -259,7 +269,12 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     echo "GATES INCOMPLETE: unit(s)${_missing} have not run on this tree - they did not run at all, which is not the same as red. Run --gates again and it resumes at the first of them; --push refuses until every unit has run, because the stamp is only written on a complete set." >&2
     exit 0
   fi
-  echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green."
+  _files_all="$(_sum_pin 2 "$_state")"; _ass_all="$(_sum_pin 3 "$_state")"
+  [ -n "$_gate_out" ] && printf '%s\n' "$_gate_out" | tail -2
+  echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green; the pin units executed ${_files_all} files and ${_ass_all} assertions across every invocation on this tree."
+  if [ "$_files_all" = "0" ]; then
+    echo "GATES COMPLETE (SCOPE EMPTY): every pin was out of scope for this diff, so the pins looked at nothing. That is a fact about the diff, not a pass - STUDIO_PINS_SCOPE=all runs the whole set." >&2
+  fi
   [ -n "$_pin_out" ] && printf '%s\n' "$_pin_out" | tail -1
 fi
 
