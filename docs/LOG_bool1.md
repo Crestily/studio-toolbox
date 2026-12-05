@@ -741,3 +741,15 @@ the shells touch along the edge and neither duplicates the other. The remedy is 
 
 Self-test note: calling edge_report with the same midpoint as both endpoints is a degenerate query (it returns every face on the
 nearest vertex, 8 of them) and its verdict is not evidence. Use the edge's two vertex coordinates.
+
+## 4 Dec 4:26 PM - the mechanism, named correctly: a CONTACT CONDITION, not a duplicate
+
+With the bad edge found from the mesh and both endpoints real, the eagle pair's edge (0.642 mm) carries four faces, components
+[0, 0, 3, 3], and NO face has a coincident partner. So two DISTINCT shells each contribute two faces to the same edge and neither
+duplicates the other: "two coincident shells" was the component split with an inference laid over it, and the inference was wrong.
+The mechanism is two surfaces crossing exactly along an edge - a CONTACT CONDITION, not a duplicate. The remedy follows from that: a
+small offset where the surfaces meet prevents it, whereas a duplicate would have to be detected and removed after the fact. A weld
+cannot help because there is nothing duplicated to remove.
+
+edge_report() now REFUSES p0 == p1: a query that cannot distinguish its own inputs cannot produce evidence. (The earlier degenerate
+call returned 8 faces and a verdict anyway, which is the eighth silent no-op of the night.)

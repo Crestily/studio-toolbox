@@ -982,6 +982,9 @@ def edge_report(M, p0, p1, tol=None):
     coincident shells (every face has a partner: weld, the duplicate caps are not material) from genuinely concurrent sheets (no
     partners: no weld can help). Prints nothing; returns a dict."""
     V, F = _asmesh(M); p0 = np.asarray(p0, float); p1 = np.asarray(p1, float)
+    if np.linalg.norm(p1 - p0) <= 1e-12 * _scale(M):
+        raise ValueError('edge_report: the two endpoints are the same point, so the query carries no information - pass the edge\'s two '
+                         'vertex coordinates (a query that cannot distinguish its own inputs cannot produce evidence)')
     tol = tol or 1e-6 * _scale(M)
     d0 = np.linalg.norm(V - p0, axis=1); d1 = np.linalg.norm(V - p1, axis=1)
     i0 = int(np.argmin(d0)); i1 = int(np.argmin(d1))
