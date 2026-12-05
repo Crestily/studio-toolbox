@@ -1974,3 +1974,8 @@ sweep meshes all 1492, the trunk being the one branch with no parent. The two nu
 **Catalogue card** (scenes/branch1_card.py, printed on the plate): height 23.65 m, crown spread 15.45 m = 0.653 H, crown
 base 10.40 m = 0.440 H (lowest 0.10 m slab whose radius exceeds 0.20 of the widest), trunk diameter at breast height
 0.801 m = 3.4% of height, 1492 branches, 1050 terminal of which 944 short shoots, 12,294 nodes.
+
+Every number on the plate is now produced by the run that made the picture: the scale label from the per-view px/m, the
+census line from the build (tips by class, attach worst, meshed and skipped, verts and tris), the card from the card
+script, the hashes from the filenames, the scale bars from the frame's px/m, the locator rect from the render that owns the
+camera. Nothing on the sheet is typed beside a measurement, so nothing on it can drift from one.

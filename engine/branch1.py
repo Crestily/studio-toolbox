@@ -691,6 +691,8 @@ class Network:
         # A BUILDER THAT SKIPS INPUT MUST REPORT WHAT IT SKIPPED, every run. `sweep` used to drop every branch with
         # len(path) < 2 in silence, and 944 one-node branches (85 m of short shoot) were in the graph and absent from
         # every picture. A picture cannot show what was never drawn.
+        self.swept = len(out)
+        self.skipped = len(skipped)
         print('  SWEEP: %d branches meshed, %d skipped%s'
               % (len(out), len(skipped),
                  (' (%s, no segment to mesh)' % ', '.join(sorted({self.kind[b] for b in skipped}))) if skipped else ''))

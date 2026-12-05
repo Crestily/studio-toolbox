@@ -975,6 +975,14 @@ def surfaces(net, verbose=True):
           % (len(_term), len(_one), len(_term) - len(_one)))
     print('  MESH CHECK: %d kind groups, %d branches, %d verts %d tris, every group non-empty: %s' % (
         _br, len(net.branches), _nv, _nf, all(len(v) > 0 for v, f in MESHES.values())))
+    # EVERY NUMBER THE PLATE PRINTS COMES FROM HERE. A caption typed by hand beside a run is a label that outlives its
+    # measurement, which is how "one scale" ended up printed over a 17 per cent range.
+    import json as _js
+    _js.dump(dict(branches=len(net.branches), meshed=getattr(net, 'swept', None), skipped=getattr(net, 'skipped', None),
+                  terminal=len(_term), short_shoots=len(_one), nodes=int(net.n), verts=int(_nv), tris=int(_nf),
+                  attach_branches=int(getattr(net, 'attach_n', 0)),
+                  attach_worst_rel=round(float(getattr(net, 'attach_worst', 0.0)), 4)),
+             open('/tmp/branch1_census.json', 'w'))
     print('  STAGE ASSERTION: radii at the mesh %s, last stage to write radii "%s" %s' % (
         _rfin, (_led[-1][0] if _led else 'none'), 'PASS' if _ok else 'FAIL - a stage wrote radii after the ledger'))
     return MESHES
@@ -1138,6 +1146,8 @@ def assert_attached(net, tol=0.25):
     print('  ATTACH CHECK: %d branches, worst first-ring distance %.4f m = %.2f parent radii (branch %d), %d over %.2f%s'
           % (tot, worst * max(float(net.r[int(net.parent[int(net.branches[worst_b]["path"][0])])]), 1e-9) if worst_b >= 0 else 0.0,
              worst, worst_b, nbad, tol, '  [ATTACH_OFF: check disabled]' if off else ''))
+    net.attach_n = tot
+    net.attach_worst = worst
     if nbad and not off:
         raise RuntimeError('ATTACH CHECK failed: %d of %d branches start more than %.2f parent radii from their parent'
                            % (nbad, tot, tol))

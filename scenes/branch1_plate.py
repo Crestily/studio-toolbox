@@ -91,13 +91,22 @@ def main():
             scale_txt = 'each view fitted separately; px/m printed per view: ' + ', '.join('%s %.1f' % (k, vp[k]) for k in vp)
     else:
         scale_txt = 'four orthographic views (scale not recorded for this run)'
+    cen = {}
+    if os.path.exists('/tmp/branch1_census.json'):
+        cen = json.load(open('/tmp/branch1_census.json'))
+    if cen:
+        census_txt = ('tips %d short shoots + %d longer terminal twigs   attach check %d branches with a parent, worst '
+                      '%.2f parent radii   sweep %d meshed, %d skipped   %d verts %d tris'
+                      % (cen['short_shoots'], cen['terminal'] - cen['short_shoots'], cen['attach_branches'],
+                         cen['attach_worst_rel'], cen['meshed'], cen['skipped'], cen['verts'], cen['tris']))
+    else:
+        census_txt = 'census not recorded for this run'
     lines = [
         'branch1  bare crown, clay and colour, %s   pass %d' % (scale_txt, pas),
         'clay sha8  ' + '  '.join('%s %s' % (v, hashes[v]) for v in VIEWS) + '   inset %s' % ih,
         'views 820x1100, margins 0.13-0.28 every side, flat neutral ground   '
         'inset 1400x1400 at %.0f px/m, box 2.2 m, scale bars 0.5 m and 0.1 m' % ppm,
-        'tips 944 short shoots + 106 longer terminal twigs   attach check covers the 1491 branches that have a parent '
-        '(worst 0.00 parent radii); sweep meshes all 1492, the trunk being the one with no parent',
+        census_txt,
     ]
     if os.path.exists('/tmp/branch1_card.json'):
         c = json.load(open('/tmp/branch1_card.json'))
