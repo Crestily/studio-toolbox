@@ -3947,3 +3947,16 @@ The unexplained part, and it is the next question: dropping degenerate faces mad
 The claim at 1:25 - "11 of the 48 sit directly under a kept cutter piece and in all 11 the (stone face, cutter face) pair is absent from the broad-phase list" - does not survive a stricter instrument. Asking which STONE face carries each of those points as a vertex (within 1e-9) returns no stone face at all: the 48 points lie on the stone's surface but not at its vertices, so "the stone face that should have been paired" was never identified. The measurement that produced "11" only tested whether a kept cutter piece contains the point.
 
 Withdrawn: the broad-phase claim. What stands: 0 of the 48 have any (stone face, cutter face) pair in the list, and 37 of 48 have no kept cutter piece under them. The question "which stone face and cutter face should have been paired at this point" needs a different instrument: for each point, find the stone EDGE or face interior containing it, not the stone vertex.
+
+## 1:53 AM — the second repair pass's output is filtered, and the known-red movement is explained
+Reinstated the `_delivered` filter on the guarded second repair pass in `_bool_once` (it drops faces at or below `wtol^2 * 0.01` and records `LAST['retj_degenerate_dropped']`), with the reason it moves a known-red number written beside it in the code.
+
+Why 45 -> 44 is a correction and not drift (main, 1:50 AM): a boundary edge is an edge with exactly one incident face. When a degenerate face is dropped, the edges it alone owned go from one incident face to none, so they stop being edges at all rather than becoming open ones, and a count of "edges with exactly one incident face" loses them. The 45 included an edge that existed only because a zero-area face was present.
+
+Verification on one tree, one session:
+- pinned: 5 pass / 0 failures, captured pair 21 boundary edges, pinned target 0 boundary edges, both boxes clean.
+- four known-red tests, before (the `_delivered` guard alone) and after (guard plus the second-pass filter), same commands: fin, perm and stack identical including every count and the first bad edge; `union_step` identical except `44 open boundary edges` where it previously said `45`. That is the one-number movement, and it is in the direction and the amount the explanation predicts.
+
+Still owed, and it is a test assertion rather than a measurement: before the filter runs, record by index the edge the degenerate face owned, and assert after the filter that it is gone - so the baseline line records 44 with its reason beside it instead of leaving the next reader to rediscover it.
+
+Structural finding, logged as its own line because it will recur in every operator that repairs and then filters: THE CLEANUP IS NOT THE LAST WORD ON THE BODY. A second repair pass runs after the cleanup's post-repair area filter, and nothing filters its output. That is a pipeline ordering fault, not a repair fault.

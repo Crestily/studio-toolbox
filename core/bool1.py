@@ -1309,6 +1309,17 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
         LAST['retj_b0'], LAST['retj_b1'] = _b0r, _b2r
         if _b2r < _b0r and _n2r <= _n0r:
             V, F = _V2r, _F2r
+            # THE CLEANUP IS NOT THE LAST WORD ON THE BODY (measured 1:46 AM on the pass-through cut): this pass runs AFTER the
+            # cleanup's post-repair area filter and its result no filter sees, so it returned a face of area 3.528e-18 on the
+            # cutter's floor plane and the delivered body carried a degenerate face. Dropped here at the same threshold, and the
+            # count recorded: a body whose closure depends on a face with no area is filled, not closed.
+            # Measured consequence, and it is a correction rather than drift (main, 1:50 AM): an edge with exactly one incident face
+            # stops being an edge at all when its only face is dropped, so union_step's open-boundary count falls by exactly 1
+            # (45 -> 44). The 45 included an edge that existed only because a zero-area face was there.
+            _Fk = _delivered(V, F, wtol)
+            if len(_Fk) != len(F):
+                LAST['retj_degenerate_dropped'] = len(F) - len(_Fk)
+                V, F = V, _Fk
     LAST.update(op=op, pairs=len(ia), pieces=len(trA) + len(trB), tris=len(F), t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2,
                 t_total=time.time() - t0, origin=np.round(_org, 9).tolist())
     # DEGENERATE SPLIT: a split landing within MARGIN_TOL of a vertex resolves differently depending on where the object sits in the
