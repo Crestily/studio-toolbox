@@ -310,7 +310,7 @@ def build(verbose=True):
                             lateral_share=float(os.environ.get('TIP_SHARE', '0.62')),
                             order_decay=0.80, competition_k=float(os.environ.get('TIP_K', '0.05')),
                             competition_radius=float(os.environ.get('TIP_RC', '0.70')),
-                            vigour_min=float(os.environ.get('TIP_VMIN', '0.03')),
+                            vigour_min=float(os.environ.get('TIP_VMIN', '0.03')), self_cost=float(os.environ.get('TIP_COST', '0.0')),
                             up_bias=float(os.environ.get('TIP_UP', '0.10')),
                             out_bias=float(os.environ.get('TIP_OUT', '0.07')),
                             up_bias_tip=float(os.environ.get('TIP_UP_TIP', '0.0')) or None,

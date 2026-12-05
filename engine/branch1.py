@@ -1162,7 +1162,7 @@ if __name__ == '__main__':
     _selftest()
 
 def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, angle_sd=0.0, angle_sd_order=0.0, trop_sd=0.0, trop_sd_order=0.0, droop=0.0, droop_order=0.0, dep_a=0.0, dep_b=0.0, dep_scale=0.0, dep_rate=1.0, dep_len_decay=0.30, dep_len=None, golden=137.507764, apical=0.75,
-              lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03,
+              lateral_share=0.60, order_decay=0.80, vigour0=1.0, vigour_min=0.03, self_cost=0.0,
               competition_radius=0.9, competition_k=1.2, fork_len=0.60, up_bias=0.10, out_bias=0.06,
               bias_rate=0.05, length_vigour=0.0, plane='golden', lateral_at=1.0, internode_decay=1.0,
               up_bias_tip=None, bias_span=6.0,
@@ -1200,6 +1200,17 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
                 if idx:
                     v = A[idx] - q
                     t[2] *= 1.0 + attr_w * (float(((v @ d) > 0).mean()) - 0.5)
+        if self_cost > 0:
+            # A SHOOT PAYS FOR ITS OWN LENGTH. The only death condition in this law was neighbours, so a lineage that
+            # left the populated crown had nothing decaying its vigour and marched until the node budget ended
+            # (measured: 2,216.8 m at 24,900 nodes with up_tip 0.60, 1,027.1 m at 10,633 nodes with step 0.10). A
+            # growth process whose only limiting term is competitive has unbounded solutions by construction, so no
+            # guard fixes it - the guard only stops a model with no equilibrium. A real shoot pays for its own
+            # extension in tissue and hydraulic resistance, alone, with no reference to its neighbours, so this is a
+            # decay per metre travelled that applies whether or not there is anyone nearby. Declared, not damped: at
+            # 0.0 the law is exactly what it was.
+            for t in tips:
+                t[2] *= float(np.exp(-self_cost * step))
         nxt = []
         for t in tips:
             i, d, vig, order, acc, fc, nf, travelled, cmass = t
