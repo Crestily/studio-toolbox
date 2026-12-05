@@ -83,3 +83,22 @@ NOT COVERED: motions are certified one at a time, not combined; only the 204 cro
 "CLEAR" means no approach under 0.1 mm, and the 0.5 mm rest clearances are deliberate; downward column travel is not modelled (the column only extends);
 the wheel is its own closed body on its own axle, as the chair lane specified. The certificate says nothing about the parts' own mesh quality.
 Holds on proxies, and on the real chair's column travel (re-run after the change), seat swivel, and caster swivel and roll on all five casters. No workaround used.
+
+## 2026-12-05 11:15 AM  combined motion certified; push precedent; pin1 diagnosis; kinem1 phase split (patch for pins.py prepared, NOT applied)
+
+COMBINED MOTION, real chair (22 parts, 12 joints, 204 cross-link pairs, tol 0.1 mm), joints move at the SAME time on every straight segment:
+  seat swivel 360 + caster k roll 360 at column 0.1, k = 0..4, 8 segments of 45 deg each: all five CLEAR, certified >= 0.1 mm (47.9 to 49.7 s each).
+  EVERYTHING at once: column 0 -> 0.1 m, seat swivel, 5 caster swivels and 5 rolls, all 360 deg, 8 segments: CLEAR, certified >= 0.1 mm, 36.0 s.
+  NEGATIVE CONTROL on the same combined path with tol 0.6 mm (above the 0.5 mm rest clearances): CONTACT at t = 0 on exactly arm0..arm4/fork0..fork4 (0.584 mm) and column_inner/mech (0.500 mm), nothing else. So the combined run can see a contact; the CLEAR is not a blind run.
+  How the bound handles it: a segment where two or more joints move at once is NOT a single rotation or translation, so the profile certificate declines (it never over-steps) and conservative advancement runs on the full reach bound. That is slower per pair, and it is the reason the combined cases cost about as much as one single motion.
+  Not covered: the straight-line segments of a combined path (8 per revolution) are the driver; a path that is not straight in joint space between two segments is not certified between them. Joint velocities and timing do not matter (distance depends on pose only). Downward column travel: NAMED GAP. The column only extends; downward travel is not modelled in the chair spec and the range was not widened. It is not dropped, it is not tested.
+
+PUSH PRECEDENT (authorized by Main as the rule working, not a deviation). Capability 6 went to main as 9bcc906 by hand-rebase and fast-forward push (no force). Gates ran green at c2d447e. Origin then moved by one commit, 65d36cf, which touched only scripts/deskchair_back_rim_scan.py and scripts/deskchair_edge_control.py. The rule: a push by another lane invalidates a gate stamp only if it touches core/, scripts/pins.*, a test or a gate script. Neither path is in any of those, so the stamp covered the rebased tree. The same rule is now in scripts/stamp_scope.sh (97effe9) and applied by commit.sh, with scripts/test_stamp_scope.sh showing both outcomes. 97effe9 itself went in by hand under Main's one-time STUDIO_ALLOW_OVERSIZE approval, WITHOUT a complete gate: any change to a gate script puts all 59 pins in scope and the unit holding my 60 s file refused at the window guard.
+
+PIN1 DIAGNOSIS (general point). Re-cutting a unit count cannot fix a floor. The packer puts the two heaviest items together; the heaviest single pins were core/test_slab1_seam.py (79 s, phased already) and core/test_kinem1.py (60 s, mine, unphased). The only lever is the heaviest item. Look at the distribution before reshuffling units.
+
+KINEM1 PHASE SPLIT (core/test_kinem1.py, committed locally, passes by itself): STUDIO_KINEM_PHASE=a|b, unset = all. Phase a = sections A-E, G, H (37 checks, 34.2 s wall). Phase b = section F, the chair joints (17 checks, 25.6 s). The union PROVEN, not assumed: the single run gives 54/54; sorted check names of phase a plus phase b equal the single run's 54 names exactly (comm showed 0 differences, 0 names in both phases); no FAIL in any of the three runs.
+PATCH FOR scripts/pins.py (the pins lane's file; to land with the next gate-script change, one override, both at once):
+  in PHASED add:    'core/test_kinem1.py': ('STUDIO_KINEM_PHASE', ('a', 'b')),
+  scripts/pins.txt, restated cost line for core/test_kinem1.py:  # whole file 60 s measured (re-measured 59.5 and 60.8 s); SCHEDULED AS TWO PHASE ITEMS (::a 34 s, ::b 26 s). Sum 60 s: setup is paid twice but is small here.
+Not applied, not run through the gate with it: the PHASED entry has not been exercised in pins.py. First --gates after it lands must show kinem1::a and ::b as two items.

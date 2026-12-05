@@ -71,6 +71,14 @@ motions = [('column travel 0 -> 0.1 m', [{}, {'column_travel': 0.1}]),
 for k in range(5):
     motions.append(('caster %d swivel 360' % k, seg('swivel%d' % k)))
     motions.append(('caster %d roll 360' % k, seg('roll%d' % k)))
+def comb(joints, base=None, n=8):
+    """COMBINED motion: every joint in `joints` turns its full 360 deg at the SAME time on each straight segment (n segments)."""
+    return [dict(base or {}, **{j: TWO * k / n for j in joints}) for k in range(n + 1)]
+for k in range(5):
+    motions.append(('combined seat swivel + caster %d roll 360, column at 0.1' % k, comb(['seat_swivel', 'roll%d' % k], {'column_travel': 0.1})))
+allj = ['seat_swivel'] + ['swivel%d' % k for k in range(5)] + ['roll%d' % k for k in range(5)]
+motions.append(('combined EVERYTHING: column 0->0.1, seat swivel, 5 caster swivels, 5 rolls, all 360 at once',
+                [dict({j: TWO * k / 8 for j in allj}, column_travel=0.1 * k / 8) for k in range(9)]))
 only = os.environ.get('MOTIONS')
 for label, path in motions:
     if only and only not in label:
