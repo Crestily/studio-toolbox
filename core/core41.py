@@ -885,6 +885,14 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
             q2 = np.maximum(xb2 ** _ni + xc2 ** _ni, 1e-9) ** (1.0 / _ni)
             g2 = np.sqrt((xb2 ** (_ni - 1) / np.maximum(wi2, 1e-12)) ** 2 + (xc2 ** (_ni - 1) / np.maximum(hi2, 1e-12)) ** 2) / np.maximum(q2 ** (_ni - 1), 1e-9)
             d2 = (q2 - 1.0) / np.maximum(g2, 1e-9)
+            # ON THE AXIS THE GRADIENT VANISHES AND THE QUOTIENT ABOVE IS 0/1e-9, NOT A DISTANCE: at r = 0 the point is the
+            # section's centre, g2 is exactly 0, and d2 came out at -1e9 - which the cap then floored to -min(w, h) inside and
+            # reported as 1e9 m outside, both wrong, the second catastrophically. The limit is the distance from the centre to the
+            # scaled outline, which for a superellipse is its smaller half-extent. Measured on a 10 x 40 mm section: the axis read
+            # 9.842e11 mm past the apex and exactly min(w, h) at every height inside, while one micron off it the field was right.
+            _deg = (np.abs(_b) < 1e-12) & (np.abs(_c) < 1e-12)
+            if np.any(_deg):
+                d2 = np.where(_deg, -np.minimum(wi2, hi2), d2)
             if SWEEP_METRIC_VERSION >= 3 and SWEEP_RIM_BAND > 0 and SHT is not None:   # same rim band as the body
                 bnd2 = np.minimum(SWEEP_RIM_BAND, 0.5 * np.minimum(_wi, _hi))
                 near2 = np.abs(d2) <= 2.0 * bnd2

@@ -772,3 +772,22 @@ as a difference between the paths and it reports none; and the gap readout at (0
 What is at risk is not a number but a mesh: a vertex sampled exactly on a cap's axis reads 1e9 m outside, and the extractor would put
 it wherever the sign takes it. Stated as a defect for the next run, with the fix shape obvious from the probe: the axis case needs
 the limit, not the division - at r = 0 the distance to the cap is |e - ca t| exactly, which needs no outline at all.
+
+## 17:19 - the axis takes the LIMIT, and the pin tests the neighbour rather than the geometry
+Fixed in `_sec_at`: at r = 0 the point is the section's centre, g2 is exactly 0, and d2 = (q2 - 1)/max(g2, 1e-9) came out at -1e9 -
+which the cap floored to exactly min(w, h) inside and reported as 1e9 m outside. Both directions were wrong and only one was loud.
+The limit is the distance from the centre to the scaled outline, which for a superellipse is its smaller half-extent, so the
+degenerate entries now return -min(wi2, hi2) and nothing else changes.
+MEASURED, axis against a point one micron off it, six heights from tt 0.5 to 3, on two sections:
+  10 x 40 mm n=5:            worst relative gap 0.00e+00   (was 9.842e11 mm against 5.001 mm at tt 1.5)
+  0.02 m outline (control):  worst relative gap 5.00e-05   (it read correctly even when the axis was broken)
+INSIDE THE CAP the axis now reads 5.0003 / 2.0012 / 0.5056 mm at tt 0.5 / 0.8 / 0.95 where it used to read exactly 10.0000 mm at
+every height - the floor wearing a number, as main put it.
+THE PIN COMPARES THE AXIS WITH ITS NEIGHBOUR, NOT WITH A HAND-COMPUTED DISTANCE, and the docstring says why: a shortcut that agrees
+with the geometry but not with the neighbour has dropped a term the degenerate branch was still carrying, which moves the fault
+rather than removing it. The 0.02 m outline is kept as the control that passed while the axis was broken - that is the evidence for
+the law below.
+LAW, added to the list: A GUARD THAT HOLDS ON ONE CONFIGURATION AND NOT ANOTHER IS A GUARD ON THE CONFIGURATION, NOT ON THE
+QUANTITY. Evidence: the 1e-9 divisor held on the 0.02 m outline, where the degenerate outline's scale and the point's coordinates
+are the same size, and overflowed on a 10 x 40 mm section, where they are not. Same guard, same code, one configuration right and
+one catastrophically wrong - so what it was testing was the configuration.

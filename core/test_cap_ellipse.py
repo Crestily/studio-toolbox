@@ -132,5 +132,31 @@ try:
 finally:
     C.SWEEP_TIP_SEARCH = _keep_tip
 
+
+# ---- THE AXIS IS A LIMIT, AND THE TEST OF A LIMIT IS ITS NEIGHBOUR, NOT THE GEOMETRY -------------------------------
+# At r = 0 the section's own gradient vanishes and the distance quotient is 0/1e-9, so the field used to return -1e9 there:
+# floored to exactly min(w, h) inside the cap and reported as 1e9 m outside, the second catastrophically. The fix takes the
+# limit at the axis. THIS PIN COMPARES THE AXIS WITH A POINT ONE MICRON OFF IT, NOT WITH A HAND-COMPUTED DISTANCE, because a
+# shortcut that agrees with the geometry but not with the neighbour has dropped a term the degenerate branch still carried -
+# that would move the fault rather than remove it. The 0.02 m outline is kept as the control: it read correctly even when the
+# axis was broken, which is the point - a guard that holds on one configuration and not another guards the configuration.
+for _nm, _mk, _ca in (('10 x 40 mm n=5', lambda: C.sweep_field(ctrl, (0.010, 0.040, 5.0, 0.0, 0.0), ds=0.003, cap='round', cap_follow=True), 0.010),
+                      ('0.02 m outline (control)', None, 0.02)):
+    if _mk is None:
+        _t = np.linspace(0, 2 * np.pi, 64, endpoint=False)
+        _fa = C.sweep_field(ctrl, (1.0, 1.0, 2.0, 0.0, 0.0), ds=0.005, cap='round', shape=0.02 * np.stack([np.cos(_t), np.sin(_t)], -1), cap_follow=True)
+    else:
+        _fa = _mk()
+    _worst = 0.0
+    for _tt in (0.5, 0.8, 0.95, 1.05, 1.5, 3.0):
+        _z = 0.30 + _tt * _ca
+        _ax = float(np.abs(_fa(np.array([[0.0, 0.0, _z]])))[0])
+        _nb = float(np.abs(_fa(np.array([[0.0, 1e-6, _z]])))[0])
+        if _nb > 0:
+            _worst = max(_worst, abs(_ax - _nb) / _nb)
+        else:
+            _worst = max(_worst, abs(_ax))
+    chk('the axis returns its own neighbour, not a sentinel (%s)' % _nm, _worst < 1e-2, 'worst relative gap %.2e over tt 0.5..3' % _worst)
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)
