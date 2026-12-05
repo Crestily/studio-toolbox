@@ -4077,3 +4077,14 @@ Corrected, with strict interval overlap required for a partner at all (tower pas
 The containment cases do exist on the raw body - 21 of the 225 open edges lie strictly inside a longer edge, and all 21 of those longer edges carry 1 face - and they are exactly the ones round 1 fixes. That number stands; it was measured with the strict test.
 
 So the interior-edge split branch main proposed addresses 3 of the 33 remaining open edges, not 33 of 33. The other 30 are two boundary edges lying on the same line and each overshooting the other's end: for X = [0,1] and Y = [0.4,1.4] on one line, splitting both at each other's tips gives X = [0,0.4]+[0.4,1] and Y = [0.4,1]+[1,1.4], the middle segment then carries 2 faces and closes, and the overshoot ends [0,0.4] and [1,1.4] each still carry 1 face - two open edges where there were two. That is parameter arithmetic, not a measurement, and it is stated as arithmetic until measured.
+
+## 2:26 AM — CONSTRUCTED CONTROL: two boundary edges that overshoot each other. The pass loses a face.
+CONFIGURATION: hand-built, two triangles in the plane z = 0, tol = 1e-9 x body scale (2.4e-09). Face 1 = A(0,0,0) B(1,0,0) C(0,1,0); face 2 = D(0.4,0,0) E(1.4,0,0) F(0.7,-1,0). Edge A-B spans x in [0,1], edge D-E spans x in [0.4,1.4]; they are collinear, they overlap on [0.4,1], and each overshoots the other by 0.4. Both are boundary edges (1 face each). Six open half-edges before. `_fix_tjunctions` called with rounds=6.
+
+Result: 2 faces in, 2 faces out, 6 -> 4 open half-edges, exit=no-splits-found after 2 rounds, LAST['tj_passes'] = examined 10, splits 2.
+The two faces out are (A, D, C) area 0.200 and (D, B, C) area 0.300 - both are face 1, split at D. Face 2 is GONE: (D, E, F), area 0.500, is not in the output. The pass printed "skipped 1 split triangle(s) that would have doubled the surface".
+
+So on this control the boundary count improves while a face disappears. That is the shape the toolbox has been burned by before - a number that got better because geometry was removed - and it is the opposite of a repair. The mechanism by which face 2 is dropped is NOT established: it was scheduled for splitting, its replacement triangles were not both kept, and it is not in the output. That is where the next measurement goes. I am recording it as observed, not as explained.
+
+What this control does NOT answer, and cannot: main's question of where the overshoot comes from. The overshoot here is 0.4 on each side by construction - I placed it. A hand-built case cannot say whether the splitter's parameter choice produces overshoot on a real boolean, because no splitter ran. That needs a case the boolean itself builds, which is the first item of the next window.
+What is analytic and true only for this control: if both sides subdivided at the shared intersection parameters, the two edges would coincide and there would be no overshoot and no boundary edge here at all.
