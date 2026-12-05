@@ -2227,3 +2227,49 @@ The zero-assertion refusal needed nothing: a probe that prints ALL OK and `ASSER
 `ZERO check sites` / `ZERO ASSERTIONS` branch (it landed in 2f39388 and the parent's ask was already satisfied). This file's own new
 pin had the same fault at first - it printed REFUSED and returned 1, with zero `assert` sites - so its three findings are asserts now,
 because a pin the counter cannot see reads exactly like a pin where everything ran and passed.
+
+## 2026-12-05 03:0x - three corrections from the owner, and the one filename that held two modules
+
+THE SCENE-REFS CHECK ASKS A BETTER QUESTION THAN THE ONE THAT WAS ASKED FOR. The instruction was "one check that imports every
+scene module and asserts the import succeeds", and that check cannot be run (importing a scene builds it; 161 scenes at 25 s a
+piece is a night). But the reason to prefer this check is not the cost: A MISSING ATTRIBUTE DOES NOT FAIL THE IMPORT. `import
+seedhead` would have succeeded with `sheet1.ramp` missing from sheet1, because the attribute is looked up at the CALL, not at the
+import. An import check would have gone green over all seventeen misses. The question that finds them is the one asked here - does
+the name the scene reaches for exist on the module it reaches into - and it is a stronger question than the one it replaced, not a
+cheaper substitute for it. The next agent will read "one check that imports every scene" and take it literally; this is why not to.
+
+SEVEN DAYS, NOT FOURTEEN. This register holds one class and that class is a scene that cannot run at all, so every green report
+resting on it rests on something that never executed. Fourteen days was the generic register's clock. At expiry the line prints the
+entry's own note, so the message that arrives is addressed to the scene and its owner.
+
+ONE FILENAME HELD TWO UNRELATED MODULES, AND THE RENDERER TOOK THE NAME. Commit 709c609, 2026-12-04 15:42, "core/sheet1.py one sheet
+function", deleted `ramp`, `smooth_noise`, `push_apart`, `violations`, `grid_spacing`, `sheet`, `measure_overlap` and
+`_arclen_resample`, and added `make_sheet`, `verdict_line`, `mesh_hash`, `_axes`, `_views`. The old file was a SURFACE-GEOMETRY
+library: resample a spine, ramp a profile, push overlapping pieces apart, count clearance violations. The new file is a PANEL
+RENDERER: draw the sheet, print the verdict. Same path, same name, no relation. Three scenes kept pointing at the geometry API and
+have been dead since 15:42. This is worse than the form1 story, because form1 at least kept its subject - a library of form functions
+became a script about form candidates. Here the name was taken by a different kind of thing.
+PARKED by the owner, with both reasons: the botanical scenes are orphans (no live seedhead or flower agent to route them to), and the
+register already holds all thirteen of their names with a seven-day clock naming the scene and its owner, so the deadline is doing
+the work. Do not restore the old surface API, do not touch the scenes, do not touch sheet1.
+
+THE PLACEHOLDER FAMILY, two more members, and both are the cleanest instances yet of a number that is wrong while the status says
+nothing is wrong:
+  - A BUILD PROFILE THAT IS NOT NAMED. STUDIO_MIN_DENSITY_M floors the point spacing: 703633 points becomes 1155, the build exits 0,
+    writes an 11 KB PNG that is almost all background, and the number reaches a sheet - and a sheet is what gets quoted. A warning on
+    stderr is read by whoever ran the build and by nobody who reads the sheet afterwards, so sheet1.make_sheet REFUSES: unset the knob
+    and rebuild, or declare the profile, which then goes into the sheet's own title. No third way, and declaring it after the fact is
+    not one, because the numbers are already made.
+  - TWO HOMES FOR A COST. scripts/pin_costs.json was the cost store before the move into the clone's git dir and was left on disk
+    afterwards, gitignored and never updated: 17.16 s for core/test_sheet1.py against 6.34 s in the live store and 5.98 s in
+    pin_state.json. A stale measurement that looks like a measurement is worse than no measurement - it is quoted as fact and it
+    disagrees with the instrument that produced it. Deleted; the git-dir pin_costs.json is the measurement.
+
+THE NEXT CHECK, SPECIFIED AND BEING BUILT (the owner's derivation, which replaced my threshold): on the gated diff, for each changed
+.py file take the module-level names present at base and absent at HEAD; for each such name, grep the repo for it used as an
+attribute of that module or imported from it; if anything imports it, REFUSE and print the name with its importers; if nothing does,
+let it go. No percentage, no tolerance - a name with importers that vanishes is a break and a name with none is not. A
+declared-retired register carries the date and the reason, like everything else retired tonight. TWO INSTANCES IN EIGHT HOURS are the
+reason it exists: 709c609 (core/sheet1.py, 15:42 yesterday) and 1acaf8c (core/form1.py, 00:26 tonight, twelve names to G2/XS/ZS with
+eight modules importing it, all eight dead, nothing failed). On 1acaf8c it must print "core/form1.py: modes_from_radius imported by
+scenes/capital.py:69", which is the sentence that would have saved two and a half hours.
