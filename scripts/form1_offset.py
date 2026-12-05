@@ -39,23 +39,31 @@ P1.feature_cells('wall thickness', WALL, H, H, min_cells=2.0)
 O.cell_coincidence(WALL, H, what='wall')
 
 # --- build --------------------------------------------------------------------------------------------------------------
+# BOUNDED-BAND REDISTANCE OF THE BASE FIELD, the only way a declared wall can mean metres: the envelope's own field is not a
+# distance at a cove (6.53 mm for a declared 10.00 mm). g_env = sign(f) * distance to the envelope surface, exact to about
+# h_surface/4 inside the band. THEN the wall is built from it: hollow = max(g_env, -(g_env + WALL)), so the cavity sheet sits
+# exactly WALL inside the skin by construction rather than by hope. Redistancing the HOLLOW would not help: its zero set is both
+# sheets, so a distance to it says nothing about the wall.
+HS = min(H, 0.004)
+FAR = max(0.02, 2.0 * WALL)
+g_env = O.redistance(f, f.bmin, f.bmax, h_surface=HS, far=FAR)
+print('redistance: h_surface %.2f mm, band |field| < %.1f mm, %d surface samples (exact to about %.2f mm)' % (
+    1000 * HS, 1000 * FAR, g_env.n_samples, 1000 * HS / 4))
+
 def hollow(Q):
     q = np.asarray(Q, float)
-    fo = np.asarray(f(q), float)
-    return np.maximum(fo, -(fo + WALL))
+    gq = np.asarray(g_env(q), float)
+    return np.maximum(gq, -(gq + WALL))
 
-# NOTE: redistance() over the envelope's whole bounding box at h_surface = H/2 was killed for memory (the box is
-# 1.08 x 0.35 x 0.49 m and 0.002 m cells are 23 million of them). The wall is therefore built from the field's own units and
-# MEASURED afterwards; if the field's |grad| is not 1 at a cove, the measured wall will be short there and say so, which is
-# the honest form of the same statement redistance would have made by construction.
-r = mesh_extract(hollow, f.bmin, f.bmax, h=H)
+r = mesh_extract(hollow, g_env.bmin, g_env.bmax, h=H)
 V, Fc = np.asarray(r[0], float), np.asarray(r[1], int)
 np.savez(OUT + '/offset.npz', V=V, F=Fc)
 
 # --- the achieved wall, measured: every cavity vertex against the outer surface ------------------------------------------
 mV, mF = m.mesh(h=H, k=0.01)
 outer = O.surface_samples(mV, mF)
-cav = mesh_extract(lambda Q: np.asarray(f(np.asarray(Q, float)), float) + WALL, f.bmin, f.bmax, h=H)
+# the cavity must be extracted from the SAME distance field as the shell, or the measurement compares two different constructions
+cav = mesh_extract(lambda Q: np.asarray(g_env(np.asarray(Q, float)), float) + WALL, g_env.bmin, g_env.bmax, h=H)
 cv = np.asarray(cav[0], float)
 d, _ = cKDTree(outer).query(cv)
 print('wall achieved: requested %.2f mm = %.2f cells; measured from %d cavity vertices to the outer surface: min %.2f mm, '
@@ -69,9 +77,10 @@ except P1.PreconditionError as e:
     DECLARED = 'REFUSED: ' + str(e)
 print(DECLARED)
 
+ME = K.Mesh(V, Fc).edge_median
 footer = ('hollow wall: requested %.2f mm = %.2f cells; core %.1f mm (minimum %.1f mm); measured thickness from the cavity '
           'surface min %.2f mm = %s, median %.2f mm' % (
-              1000 * WALL, WALL / H, 1000 * core, 1000 * CORE_MIN, 1000 * d.min(), K.counts_in_units(d.min(), H, K.Mesh(V, Fc).edge_median), 1000 * np.median(d)))
+              1000 * WALL, WALL / H, 1000 * core, 1000 * CORE_MIN, 1000 * d.min(), K.counts_in_units(d.min(), H, ME), 1000 * np.median(d)))
 rep, M = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                    out_prefix=OUT + '/offset', title='hollow envelope: a %.1f mm wall inside the envelope' % (1000 * WALL),
                    footer=footer, h=H)

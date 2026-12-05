@@ -45,4 +45,12 @@ try:
 except P.PreconditionError as e:
     m = str(e)
     chk('6.7x-thin outline refused', '0.150' in m and '1.000' in m and '6.67x too thin' in m, m[:100])
+# declared_vs_measured: a declared dimension is a claim about the build. Fires on the hollow's real shortfall, reads zero when
+# the build matches. Worked example: 10.00 mm declared, 6.532 mm achieved on the hollow envelope.
+try:
+    P.declared_vs_measured('wall thickness', 0.010, 0.006532, tol_m=0.001, h_m=0.004)
+    chk('declared_vs_measured refuses a shortfall', False, 'it did not fire on 6.532 vs 10.000 mm')
+except P.PreconditionError as e:
+    chk('declared_vs_measured refuses a shortfall', 'DECLARED 10.000 mm' in str(e) and 'MEASURED 6.532 mm' in str(e), str(e)[:100])
+chk('declared_vs_measured silent when it matches', abs(P.declared_vs_measured('wall thickness', 0.010, 0.0101, tol_m=0.001, h_m=0.004) - 0.0001) < 1e-9, '')
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

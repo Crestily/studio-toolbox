@@ -4,11 +4,12 @@ OWNER: the toolbox agent. Two agents call this module now. Change it and update 
 SAME commit, or the next agent's pull fails on a pin that describes a module that no longer exists.
 precond1: declared numbers checked against the cell, before anything is built.
 
-CELL CONVENTION, stated once: the repo uses two, and they differ by 2.5x. The surface kernel's cell EQUALS its h
-(h 0.0035 m -> 3.50 mm cell). The form agent's cell is 2.5 * h (h 0.0035 m -> 8.75 mm cell). Every check here
-therefore takes the cell AND the h, both in metres, and prints both - a caller that passes its h as the cell
-gets a visibly wrong message instead of a silently wrong verdict. If your mesher's spacing is not equal to its h,
-pass the spacing you actually mesh at as the cell; h is printed only so the convention is on the record.
+CELL CONVENTION, stated once: the surface kernel's cell EQUALS its h (core41.py prints h in the cell slot: h 0.0035 m ->
+3.50 mm cell). CORRECTED 16:5x: this header used to say "the form agent's cell is 2.5 * h". That was never a convention - it was
+a stale copy of core41 in one agent's tree whose warning printed 2.5h in the cell slot, and it seeded a wrong unit into that
+agent's reports before anyone noticed. There is ONE cell: the spacing you actually mesh at, which for this kernel is h. Every
+check here takes the cell AND the h, both in metres, and prints both, so a caller that passes a different convention gets a
+visibly wrong message instead of a silently wrong verdict.
 
 Three checks, one family: a declared number that is degenerate against the grid. Each takes the declared
 number and the cell and prints BOTH in the message, so the fault is visible without a rebuild. Nothing
