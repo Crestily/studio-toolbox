@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>studio inspect</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#ececea;overscroll-behavior:none;
+ font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#3a3835;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hdr{position:fixed;left:0;right:0;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 4px) 8px 4px;background:rgba(250,250,248,.92);border-bottom:1px solid #b9b6b0;font-size:11.5px;line-height:1.4;pointer-events:none;font-variant-numeric:tabular-nums}
+#hdr b.gate{display:inline-block;padding:1px 8px;border-radius:5px;color:#fff;margin-right:6px;font-size:12px}
+#hdr b.closed{background:#b3261e}#hdr b.open{background:#2e7d32}
+#hdr .m{font-family:ui-monospace,Menlo,monospace}
+#bar{position:fixed;left:0;right:0;z-index:4;padding:6px 8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;pointer-events:none}
+#bar>*{pointer-events:auto}
+button{font:inherit;color:#3a3835;background:#fafaf8;border:1px solid #b9b6b0;border-radius:8px;padding:7px 10px;min-height:36px;-webkit-appearance:none;appearance:none}
+button.on{background:#3a3835;color:#fafaf8;border-color:#3a3835}button:active{background:#dcdad5}
+.sep{width:5px}
+#info{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:6px 8px calc(env(safe-area-inset-bottom) + 6px);pointer-events:none;font-variant-numeric:tabular-nums;line-height:1.55}
+#info div{background:rgba(250,250,248,.86);display:inline-block;padding:2px 7px;border-radius:6px;margin-top:2px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.35)}
+#panel{position:fixed;top:0;bottom:0;right:0;width:min(86vw,360px);z-index:6;background:rgba(250,250,248,.97);border-left:1px solid #b9b6b0;padding:calc(env(safe-area-inset-top) + 8px) 10px 12px;overflow:auto;display:none;box-sizing:border-box;-webkit-user-select:text;user-select:text}
+#panel h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+#panel .row{display:flex;align-items:flex-start;gap:6px;padding:5px 0;border-bottom:1px solid #e1dfda}
+#panel .row input{margin-top:3px;width:18px;height:18px}
+#panel .note{font-size:11px;color:#6b6760}
+.lbl{position:fixed;z-index:3;pointer-events:none;font-size:11px;color:#b3261e;background:rgba(250,250,248,.88);border:1px solid #b3261e;border-radius:4px;padding:1px 5px;transform:translate(-50%,-130%);white-space:nowrap}
+body.shot #hdr,body.shot #bar,body.shot #info,body.shot .lbl{display:none!important}
+#msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:#ececea;z-index:20}
+</style></head><body>
+<div id="nojs" style="position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;background:#ececea;font-size:18px">This page is a 3D viewer and needs scripts to run. This preview cannot run them.<br><br>Save the file to Files, then open it in Safari (or Chrome).</div>
+<canvas id="c"></canvas>
+<div id="hdr"></div>
+<div id="bar">
+ <button data-v="front">Front</button><button data-v="side">Side</button><button data-v="rear">Rear</button><button data-v="top">Top</button><button data-v="three4">3/4</button><button data-v="reset">Reset</button>
+ <span class="sep"></span><button id="bw">Wire</button><button id="be">Edges</button><button id="bb">Boundaries</button><button id="bc">Clay</button><button id="bcut">Cut: off</button><button id="cutf" style="display:none">Flip</button><input id="cutr" type="range" style="display:none;width:140px;pointer-events:auto" value="0"><button id="bp">Parts</button>
+</div>
+<div id="info"><div id="ro"></div> <div id="nt"></div><br><div id="lg"></div></div>
+<div id="panel"></div><div id="labels"></div>
+<div id="msg"></div>

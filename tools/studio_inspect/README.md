@@ -1,0 +1,64 @@
+# studio_inspect — build-hash-linked inspection artifacts
+
+One general tool. Given a GLB with one node per region plus a `provenance.json`, it writes
+three artifacts that all carry the same build identity: the GLB itself, a five-view clay
+sheet, a geometry inspection sheet, and one self-contained offline HTML viewer.
+
+No per-model code. Every model-specific thing (view, cut, colour, label) is a viewer
+capability, not a branch on the model's name.
+
+## Run
+
+    python3 run.py <provenance.json> <outdir> [--name NAME]
+
+The tool validates the pair first. On any contract violation it prints the violations and
+writes nothing (exit 2). Otherwise `<outdir>` gets:
+
+    <name>.glb                  copy of the mesh the artifacts were built from
+    provenance.json             copy of the manifest
+    <name>_viewer.html          one file, no network, no external assets
+    <name>_clay_sheet.png       Front, Side, Rear, Top, Three-quarter, one scale and camera
+    <name>_inspection_sheet.png wireframe, edge display, part boundaries, cutaway, sections,
+                                connected components, dimensions x3, proportions table,
+                                feature visibility, provenance of every region
+    <name>_inspection.json      every number on the sheet, machine readable
+    <name>_artifacts.json       sha256 + byte size of every artifact, plus the build block
+
+Needs Python 3 with numpy and Pillow, and Chrome for the renders.
+
+## Contract
+
+`provenance.json`, schema `studio.provenance/0`:
+
+    build   {commit, tree_clean, mesh, mesh_sha256, spec_table, gate, gate_refusal[]}
+    parts   [{name, region_ids[]}]
+    regions [{id, part, state: user|rule|assumed|unresolved, rule, confidence, note, location}]
+
+Rules the validator enforces:
+
+- every GLB node name must be a region id, and every region id must be a node, except
+  unresolved regions, which must have NO node (an unresolved region may not render as
+  solid geometry) and must still be listed in a part.
+- `mesh_sha256` must match the real file.
+- a closed gate may not carry unresolved regions; a gate that is open must not claim to be.
+- `location` is where an unresolved proxy may be drawn. `null` means listed only: the
+  sheet says "no geometry, not locatable" and no box is invented.
+
+## Bodies in `out/`
+
+`cube`, `cylinder`, `block_hole`, `shade` — four self-built bodies used to prove the
+pipeline end to end, not models from any scene. `shade` is a lamp-shade stand-in: open at
+the bottom, closed at the top, 5 mm wall, one unresolved region, one real cavity you can
+look into with the cutaway and the Cut slider.
+
+`shade.py` and `orient.py` are the sample builders; `samples.py` builds the first three.
+
+## Known limits
+
+- The GLB is stored y-up; the reader converts back to z-up for analysis and renders.
+- Standard views are fixed: front = camera on -y, side = +y is rear, top = +z,
+  three-quarter = +x/-y.
+- A section only shows an opening the mid plane actually crosses; the sections panel says
+  so, and the cutaway covers the rest.
+- The cutaway cap is drawn with a stencil pass, so it works at any Cut slider position and
+  needs a WebGL context with a stencil buffer (all current browsers have one).
