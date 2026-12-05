@@ -123,6 +123,43 @@ def _inside_component(V, F, p, seed=7):
     return bool(hit.sum() % 2)
 
 
+def _nesting_depth(V, F, lab, comp_closed, reps, seed=7):
+    """depth[c] = how many OTHER closed components contain reps[c], by the SAME ray-cast parity as _inside_component.
+
+    THE ALGORITHM IS UNCHANGED AND SO IS THE ARITHMETIC: one fixed pseudo-random direction (the same seed), the same Moller-Trumbore
+    test on each triangle, hit when the parity of crossings through a component is odd. What changed is only that it is paid once per
+    representative instead of once per (representative, component) pair. The per-pair form built F[lab == o] and ran ~10 numpy
+    calls on it 624 x 623 = 388,752 times for a hollow shell that fragments into 624 components (61.8 s for one Mesh()); the
+    triangle terms that do not depend on the point (e1, e2, h, 1/a) are now computed once, each representative tests ALL closed
+    triangles in one pass, and the crossings are counted per component with a bincount. Parity per component, summed over the
+    components other than c, is exactly what the pair loop summed. _inside_component is kept as the reference the pin compares with.
+    """
+    n = len(comp_closed)
+    depth = np.zeros(n, int)
+    closed = np.asarray(comp_closed, bool)
+    keep = closed[lab]
+    if n == 0 or not keep.any():
+        return depth
+    labc = lab[keep]
+    rng = np.random.default_rng(seed)
+    d = rng.normal(size=3); d /= np.linalg.norm(d)
+    tri = V[F[keep]]
+    e1 = tri[:, 1] - tri[:, 0]; e2 = tri[:, 2] - tri[:, 0]
+    h = np.cross(d, e2); a = np.einsum('ij,ij->i', e1, h)
+    ok = np.abs(a) > 1e-18
+    f = np.where(ok, 1.0 / np.where(ok, a, 1.0), 0.0)
+    for c in range(n):
+        sv = reps[c] - tri[:, 0]
+        u = f * np.einsum('ij,ij->i', sv, h)
+        q = np.cross(sv, e1)
+        v = f * (q @ d)
+        t = f * np.einsum('ij,ij->i', e2, q)
+        hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-12)
+        par = np.bincount(labc[hit], minlength=n) % 2
+        depth[c] = int(par.sum()) - int(par[c])
+    return depth
+
+
 def component_roles(M, F=None, lab=None, comp_closed=None):
     """WHAT EACH COMPONENT IS: one fact, determined once, used by every consumer.
 
@@ -153,11 +190,7 @@ def component_roles(M, F=None, lab=None, comp_closed=None):
     for c in range(n):
         vids = np.unique(F[lab == c][:, 0])
         reps[c] = V[vids[0]]
-    depth = np.zeros(n, int)
-    for c in range(n):
-        for o in range(n):
-            if o != c and comp_closed[o]:
-                depth[c] += int(_inside_component(V, F[lab == o], reps[c]))
+    depth = _nesting_depth(V, F, lab, comp_closed, reps)
     role = np.where(depth % 2 == 0, 'solid', 'cavity')
     return dict(depth=depth, role=role, sign=np.where(depth % 2 == 0, 1.0, -1.0))
 

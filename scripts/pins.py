@@ -1180,7 +1180,9 @@ def main(argv):
         _cf = _costs_path()
         _c = json.load(open(_cf)) if os.path.exists(_cf) else {}
         for _k, _r in results.items():
-            if _r.get('status') in ('green', 'red'):
+            # A CACHED PIN WAS NOT MEASURED: its 0.0 s is the lookup, not the pin. Recording it would store a zero-second cost (and a
+            # zero minimum, which makes the swing max/min unbounded) for a pin that took a minute - a placeholder written as a measurement.
+            if _r.get('status') in ('green', 'red') and not _r.get('cached'):
                 _s = round(float(_r.get('seconds') or 0), 2)
                 # EVERY MEASUREMENT IS KEPT AS A RANGE, because the swing is the ratio between the fastest and the slowest measurement
                 # of the same pin and it cannot be recovered from the latest one alone.
