@@ -739,7 +739,7 @@ def ccd(asm, pairs, q0, q1, tol=1e-4, stop='raise', use_profile=True):
 
 def ccd_path(asm, pairs, qs, tol=1e-4, stop='raise', use_profile=True):
     """a driver path (list of q-dicts, e.g. from drive()) = several segments. A pair is clear only if every segment is clear."""
-    out = {p: dict(hit=False, t=None, segment=None, distance=np.inf, status='clear') for p in pairs}
+    out = {p: dict(hit=False, t=None, segment=None, distance=np.inf, status='clear', iterations=0, certificate=None) for p in pairs}
     for s in range(len(qs) - 1):
         todo = [p for p in pairs if not out[p]['hit']]
         if s > 0:
@@ -753,4 +753,9 @@ def ccd_path(asm, pairs, qs, tol=1e-4, stop='raise', use_profile=True):
                 out[p] = dict(v, segment=s, t_global=(s + v['t']) / (len(qs) - 1))
             else:
                 out[p]['distance'] = min(out[p]['distance'], v['distance'])
+                # additive only: carry the diagnostic from the segment that actually evaluated the pair. A pair with no relative
+                # motion on a later segment is skipped, so its count comes from segment 0 alone - not the same claim as a bound.
+                out[p]['iterations'] = out[p]['iterations'] + int(v.get('iterations', 0))
+                if out[p]['certificate'] is None:
+                    out[p]['certificate'] = v.get('certificate')
     return out

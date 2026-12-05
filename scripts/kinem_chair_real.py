@@ -86,6 +86,10 @@ for label, path in motions:
     t = time.time()
     r = K.ccd_path(A, pairs, path, tol=TOL)
     hits = {p: (v['segment'], round(v['t_global'], 5)) for p, v in r.items() if v['hit']}
-    print('%-40s %s  %s (%.1fs)' % (label, 'CONTACT' if hits else 'CLEAR (>= %g m certified)' % TOL, hits, time.time() - t), flush=True)
+    it = sum(int(v.get('iterations', 0)) for v in r.values())
+    zero = sum(1 for v in r.values() if int(v.get('iterations', 0)) == 0)
+    prof = sum(1 for v in r.values() if v.get('certificate') == 'profile')
+    print('%-40s %s  %s  iterations %d over %d pairs, %d pairs at 0 iterations (%d by profile bound, %d static/no motion) (%.1fs)' % (
+        label, 'CONTACT' if hits else 'CLEAR (>= %g m certified)' % TOL, hits, it, len(r), zero, prof, zero - prof, time.time() - t), flush=True)
     bad = bad or bool(hits)
 sys.exit(1 if bad else 0)
