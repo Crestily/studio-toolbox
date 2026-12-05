@@ -5084,3 +5084,37 @@ only picks the body; the sub-stage needs one more instrument. Recorded here rath
 STOPPED HERE on main's instruction: report the bad edge and stop. The baseline a next change gets measured against is L4 pin 9 pass /
 0 failures (uncovered 0.0), pinned contact set 5 pass / 0 failures / 16 lost / 14 unexempted, fin EXIT 1 with its single known failure,
 perm/stack EXIT 1 at this hole, union_step EXIT 1 on its invalid input operand (a separate input-side hole, not chased).
+
+## 5:56 AM - THE STAGE IS NAMED: a `_fix_tjunctions` pass refuses the patch as `dupe_directed_edge` and nothing replaces it
+
+Tracked the loop through the pipeline in one run of perm, carrying the edge by its coordinates (midpoint within 1e-6 of
+[-0.102379, 0.635522, 0.328416], in the pass's own frame - the body inside `_bool_once` is translated to a canonical origin, so a
+world-coordinate test against stage outputs finds nothing, which is what my first two attempts did).
+
+  stage outputs carrying an edge at that point, in order:
+    _fix_tjunctions   1429 faces,  7 boundary edges, 1 at the point   <-- FIRST
+    _cleanup          1429 faces,  7 boundary edges, 1 at the point
+    _fix_tjunctions   1430 faces,  4 boundary edges, 1 at the point
+  the first call that CREATES it: `_fix_tjunctions` #20 of 30, input 1110 faces / 830 boundary edges with none at the point ->
+    output 1429 faces / 7 boundary edges with one there.
+
+WHAT HAPPENED TO THE PATCH, and it is main's first case: THE PATCH WAS REMOVED AND NOTHING REPLACED IT.
+  the input contains exactly one face whose area is the hole's area: face 404, area 3.953616210065e-06, centroid at the bad point.
+  the output contains no face with that area, and the hole the removal leaves measures 3.953616e-06 - the same number to seven
+    significant figures. So the patch's area is the hole's area; this is a removal, not a hole created by a split.
+  the loss record added by that call names it: face (376, 387, 384), measure 3.953616e-06, refused ['dupe_directed_edge'],
+    exempt None. Two smaller refusals in the same call: (333, 335, 336) 8.509930e-09 ['no_channel','no_channel'] and
+    (344, 336, 333) 3.116003e-09 ['dupe_directed_edge'].
+  the loop is a quad, and three of its four edges are the lost face's own; the fourth closes a sliver small enough that the quad's
+    area and the triangle's measure agree to every digit printed.
+
+SO THE CAUSE IS NOT THE WELD. Main's second distinction said the gap is within wtol, so welding is the correct operation there and the
+question was whether the weld is attempted or never attempted. The answer is neither: the surfaces are never welded into a
+replacement, because the pieces the pass proposed for that patch were REFUSED by the `dupe_directed_edge` clause - the clause proved
+at 5:15 AM to refuse ADJACENCY rather than duplication. On L4 that same clause refused two faces that the committed body covered
+completely, so it lost nothing. Here it refuses a face the committed body does not cover at all, so it loses the patch and opens a
+4-edge hole. One clause, two outcomes, decided by coverage.
+
+THIS IS A COMPLETENESS DEFECT, NOT A SAFETY ONE, and that distinction holds: perm and stack end in OutputError because the result has
+4 boundary edges, so the engine refused. It never handed back a holed body and called it valid. The target is a valid intersection
+here, not a suppressed refusal - a fix that makes perm green by loosening what counts as valid is the wrong fix.
