@@ -35,6 +35,11 @@ def case(name, V, F, vol_ok=None, want_vol=None, tol=0.015):
     line = "  %-26s boundary %3d  degenerate %3d  chi %+3d  winding %3d" % (name, b, d, x, w)
     if want_vol is not None:
         got = SW.volume(V, F)
+        # A WHOLLY INVERTED SOLID IS CLOSED, MANIFOLD, chi +2 AND NEGATIVE-VOLUME. "within 1.5 % of analytic"
+        # written as an absolute difference passes it, so the sign is asserted on its own line.
+        if not (got > 0.0):
+            print("  %-26s signed volume %.6e is NOT POSITIVE - the solid is inside out  FAIL" % (name, got))
+            return False
         rel = abs(got - want_vol) / want_vol
         line += "  volume %.6e vs %.6e (%.2f %%, limit %.1f %%)" % (got, want_vol, 100 * rel, 100 * tol)
         ok = ok and rel < tol
