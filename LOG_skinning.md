@@ -289,3 +289,13 @@ Two readings. The rho difference is geometry, not faceting: both fractions fall 
 gap between the two rhos widens. And no fold-back zero at this junction can be certified by refining alone, because
 the sheets sit about half a cell apart at every resolution rather than converging to a real gap. Before spending an
 hour on h 0.00125 to clear a STATUS cell, know that it will not.
+
+**The sheets are TANGENT, and that is the real finding.** Closest approach is 0.0065 m = 0.65 cells at h 0.010 and
+0.0015 m = 0.58 cells at h 0.0025. The absolute gap fell 4.3x while the cell fell 4x, so the separation is proportional
+to the cell: the two sheets are not half a cell apart by coincidence, they are converging on contact as the field is
+refined. The zero set has the surfaces meeting, not separated.
+
+So the fix is in the FIELD, not the cell: the collar-to-neck transition has to separate the two sheets by a physical
+distance that does not depend on h. h 0.00125 would put them 0.00075 m apart at the same 0.6-cell ratio and change
+nothing. Stop spending resolution here. The monotone fall in crease fraction with h is a real resolution result and
+stands; the fold-back certification at this junction is a dead end until the sheets are separated by design.
