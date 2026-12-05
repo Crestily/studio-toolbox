@@ -965,3 +965,12 @@ make it fit, and that is the change to make rather than raising the bound.
 
 STATE: this entry is committed locally and NOT pushed. Pushing it needs the gate stamp, which needs the ~24 invocations
 above; the work it describes is measured and green, and the push is the only thing outstanding.
+
+## 15:32 - WHY THE SIZING IS THE BUG, not tidiness
+
+A gate that needs about 24 invocations to complete is a gate people will route around. That is exactly how this
+afternoon's pins-off push happened: the guard was not maliciously bypassed, it was too expensive to satisfy inside one
+window, so it got skipped and reported afterwards. Fixing the unit sizing is therefore not tidiness - it is making the
+guard affordable enough to keep, and an affordable guard is the only kind that stays on. A partial fix that looks like a
+fix is the same failure one level up, so if the gate still needs a dozen invocations after the split and the pricing, it
+gets said plainly rather than declared fixed.
