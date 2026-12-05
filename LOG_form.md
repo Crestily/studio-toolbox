@@ -816,3 +816,41 @@ ones, blamed on the mesh.
 
 Both get printed by the frame builder before any panel is authored: the wrap vertex, the handedness, the continuity
 pair, and the terminus behaviour.
+
+## 18:34 UV panelization, first build: the scene runs, the gap is REFUSED, and fold-backs appear
+
+scripts/form1_panels.py, h = 4.50 mm, declared gap 18.00 mm = 4.00 cells, depth 9.00 mm = 2.00 cells, cove 9.00 mm =
+2.00 cells, three ring seams at 25/50/75% of the body's x extent plus one open longitudinal seam.
+
+WHAT IS TRUE OF THE BUILD: 1 component, 0 boundary edges, 0/200 odd rays, volume 0.06302 m3 against a body of the same
+bbox (1082 x 346 x 488 mm), and the groove floor measures 8.32 mm = 1.85 cells against 9.00 declared - PASS.
+
+WHAT IS NOT: VERDICT fold_backs FAIL, 12 edges in 2 chains. That is a real defect and it comes first - the note is
+right that the surface is inside out across those edges and the volume, the normals and any downstream boolean are
+wrong until they are gone. Everything else on this scene is provisional until it is fixed.
+
+AND THE DECLARED GAP IS REFUSED: declared 18.00 mm, measured median 27.75 mm over 38 stations, min 18.00, max 72.00.
+The opening is not constant along a seam, and the (s, d) frame says it should be: the seams are level sets, the walk is
+across the surface, and the tube is built short by the cove radius. Three candidate causes, none established:
+  (a) the 3D distance to the seam curve is not the geodesic distance across it wherever the surface curves away;
+  (b) the smooth max's blend width is measured from the hard edge, so the lip lands somewhere between tube+0 and
+      tube+cove depending on the local field gradient;
+  (c) the seam samples themselves - a polyline of mesh vertices - are not the curve the surface has, so the tube's
+      centre wanders by up to a cell and the two lips do not sit symmetrically about it.
+The wrap pairs disagree by 3.0 and 9.0 mm on two of the three ring seams, which is the same disease: the frame is
+right and the construction is not delivering it yet.
+
+FOUR INSTRUMENT FAULTS FOUND AND FIXED IN THIS ONE SCENE, all of them mine:
+  1. smax's blend weight is the MIRROR of smin's (h = 0.5 + 0.5*(a-b)/k, not (b-a)). With the smin weight it returns
+     the minimum: the first carve meshed 20838 vertices where the body extracts to 137536, volume 0.00000 m3.
+  2. The lip walk tested for the field turning POSITIVE. At a groove centre the carved field is positive (material
+     removed), so the walk stopped at the seam and every gap read 3.00 mm - one step on each side.
+  3. A SMOOTH UNION WITH RADIUS k MOVES THE FEATURE'S EDGE BY ABOUT k. The cove widened both lips by 9 mm and the
+     opening measured 46.5 mm for a declared 18.00. The tube is now built short by the cove radius.
+  4. A chord between the nearest mesh lip vertices is not a gap: 748 vertices landed in the lip band, the nearest on
+     each side can be a cell away along the seam, and the result was 28.1 mm median with a 367 mm outlier.
+The volume-first guard caught (1) before any topology number was printed, which is the rule doing its job one hour
+after it was written.
+
+Next: fix the fold-backs, then settle the gap with (b) measured directly - the lip position as a function of the cove
+radius - before touching (a) or (c).

@@ -1,0 +1,333 @@
+"""UV panelization: seams authored in (s, d), gaps carved in metres, and the three numbers that decide whether it is real.
+
+A panelized shell is a surface divided into panels by grooves. The layout is naturally authored in the surface's own
+parameter domain, and that is the trap: a width in (u, v) is not a width in metres on a doubly curved surface. So the
+seams here are laid out in the (s, d) frame - s = arc length ALONG the seam, d = distance ACROSS it, both measured on
+the surface - where the metric is Euclidean by construction and a constant width IS a constant width in metres.
+
+The grooves are carved in the field as the set of points within gap/2 of the seam curve and within `depth` of the
+surface, with a smooth max (cove) at both lips and at the floor: every inside corner needs a declared radius of at
+least two cells, and the groove has three of them per cross-section.
+
+Instruments, in the order that has earned its keep:
+  1. VOLUME AND BBOX FIRST - topology is scale-free, so a topology verdict on the wrong volume is a verdict on nothing.
+  2. closure: edge parity and ray parity, never a render.
+  3. the seam's own curvature against the gap: A FEATURE CLOSES ON ITSELF WHEN ITS SIZE EXCEEDS TWICE THE LOCAL RADIUS
+     OF CURVATURE, so 2R >= gap or the two lips converge and the groove crosses itself. Refused before it is built.
+  4. the wrap: a ring seam runs s from 0 to L and returns, so the gap is measured just below L and just above 0.
+  5. declared_vs_measured on the gap and on the depth, in mm and in cells.
+
+Usage: python3 scripts/form1_panels.py [h] [gap] [depth]
+"""
+import os, sys
+import numpy as np
+from scipy.spatial import cKDTree
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT + '/core', ROOT + '/scripts']
+import formcheck1 as K, offset1 as O, precond1 as P1
+import closure_ray as CR
+import form2_envelope as ENV
+from core12 import mesh_extract
+
+OUT = ROOT + '/renders/form1'
+H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0045
+GAP = float(sys.argv[2]) if len(sys.argv) > 2 else 0.018
+DEPTH = float(sys.argv[3]) if len(sys.argv) > 3 else 0.009
+COVE = 2.0 * H
+STATIONS = 3                     # ring seams at 1/(STATIONS+1) .. STATIONS/(STATIONS+1) of the body's x extent
+
+m, repE, Vf, clear = ENV.build()
+f = m.field()
+g_env = O.redistance(f, f.bmin, f.bmax, h_surface=min(H, 0.004), far=max(0.02, 3 * GAP))
+bmin, bmax = np.asarray(g_env.bmin, float), np.asarray(g_env.bmax, float)
+print('panels: tube half-width %.2f mm (gap/2 minus the cove radius) so the FINISHED opening is the declared gap' % (1000 * max(0.5 * GAP - COVE, 0.5 * H)))
+print('panels: h = %.2f mm, gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells, cove %.1f mm = %.2f cells'
+      % (1000 * H, 1000 * GAP, GAP / H, 1000 * DEPTH, DEPTH / H, 1000 * COVE, COVE / H))
+
+# --- the surface, once, to lay the seams on ------------------------------------------------------------------------------
+r0 = mesh_extract(g_env, bmin, bmax, h=H)
+V0 = np.asarray(r0[0], float)
+cen = 0.5 * (bmin + bmax)
+x0, x1 = V0[:, 0].min(), V0[:, 0].max()
+
+def ring_seam(xs):
+    """The closed cross-section curve at station xs, ordered by angle about its own centroid."""
+    p = V0[np.abs(V0[:, 0] - xs) < 0.75 * H]
+    if len(p) < 12:
+        return None
+    c = p.mean(0)
+    a = np.arctan2(p[:, 2] - c[2], p[:, 1] - c[1])
+    p = p[np.argsort(a)]
+    return p
+
+def open_seam(ys):
+    """The curve where the surface crosses the plane y = ys on the upper half: an OPEN seam with two termini."""
+    p = V0[np.abs(V0[:, 1] - ys) < 0.75 * H]
+    p = p[p[:, 2] > cen[2]]
+    if len(p) < 12:
+        return None
+    return p[np.argsort(p[:, 0])]
+
+seams = []
+for k in range(1, STATIONS + 1):
+    xs = x0 + (x1 - x0) * k / (STATIONS + 1.0)
+    c = ring_seam(xs)
+    if c is not None:
+        seams.append(('ring %.0f%%' % (100.0 * k / (STATIONS + 1)), c, True))
+c = open_seam(cen[1])
+if c is not None:
+    seams.append(('longitudinal', c, False))
+print('seams: %s' % ', '.join('%s (%d pts, %s)' % (n, len(p), 'closed' if cl else 'open') for n, p, cl in seams))
+
+# --- the law, before the geometry: 2R >= gap, WHERE R IS THE RADIUS ACROSS THE SEAM --------------------------------
+# The lips of a groove converge when the SURFACE curves toward the groove ACROSS it, so the radius that matters is the
+# NORMAL curvature across the seam, not the seam's own curvature along it. Measuring the along-curvature of a polyline
+# of mesh vertices is measuring vertex noise (it read 1.4 mm on a seam whose true radius is tens of mm) - the wrong
+# quantity AND the wrong instrument in one line.
+def grad_n(P):
+    P = np.asarray(P, float)
+    e = 0.5 * H
+    g = np.zeros_like(P)
+    for i in range(3):
+        d = np.zeros(3); d[i] = e
+        g[:, i] = (np.asarray(g_env(P + d), float) - np.asarray(g_env(P - d), float)) / (2 * e)
+    n = np.linalg.norm(g, axis=1, keepdims=True)
+    return g / np.maximum(n, 1e-12)
+
+def project(P):
+    """Move a point onto the surface along the field gradient."""
+    P = np.asarray(P, float)
+    g = np.asarray(g_env(P), float)
+    n = grad_n(P)
+    return P - (g / np.maximum(np.linalg.norm(grad_n(P), axis=1), 1e-12))[:, None] * n * 0 + (-g)[:, None] * n
+
+def across_radius(p, a):
+    """Normal radius of curvature across the seam at p, in direction a (a unit vector in the tangent plane)."""
+    half = 0.5 * GAP
+    p1 = project((p + a * half)[None, :])[0]
+    p2 = project((p - a * half)[None, :])[0]
+    n1 = grad_n(p1[None, :])[0]; n2 = grad_n(p2[None, :])[0]
+    chord = float(np.linalg.norm(p1 - p2))
+    if chord < 1e-9:
+        return np.inf, 0.0
+    dtheta = float(np.arccos(np.clip(abs(float(n1 @ n2)), -1.0, 1.0)))
+    # concave (lips converge) when the normals turn toward each other across the seam
+    conc = float((n1 - n2) @ a)
+    k = dtheta / chord
+    return (1.0 / k if k > 1e-9 else np.inf), conc
+
+def seam_across(p, i, closed):
+    q = np.vstack([p, p[:1]]) if closed else p
+    i = min(max(i, 1), len(q) - 2)
+    t = q[i + 1] - q[i - 1]
+    nt = np.linalg.norm(t)
+    if nt < 1e-12:
+        return None
+    t /= nt
+    n = grad_n(q[i][None, :])[0]
+    a = np.cross(n, t)
+    na = np.linalg.norm(a)
+    return None if na < 1e-9 else a / na
+
+worst = None
+for name, p, closed in seams:
+    q = np.vstack([p, p[:1]]) if closed else p
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    L = float(seg.sum())
+    Rs = []
+    for i in range(0, len(q) - 1, max(1, len(q) // 40)):
+        a = seam_across(q, i, closed)
+        if a is None:
+            continue
+        R, conc = across_radius(q[i], a)
+        if conc < 0:                     # convex side: the lips diverge, nothing closes
+            continue
+        Rs.append(R)
+    if not Rs:
+        print('seam %-14s length %.1f mm, no concave station' % (name, 1000 * L))
+        continue
+    R_min = float(np.min(Rs)); R_med = float(np.median(Rs))
+    if worst is None or R_min < worst[1]:
+        worst = (name, R_min, L)
+    print('seam %-14s length %.1f mm, normal radius across the seam: min %.1f mm, median %.1f mm; 2R_min = %.1f mm vs '
+          'gap %.1f mm' % (name, 1000 * L, 1000 * R_min, 1000 * R_med, 2000 * R_min, 1000 * GAP))
+name_w, R_w, L_w = worst
+if 2.0 * R_w < GAP:
+    raise SystemExit('REFUSED before building: seam %s has a normal radius of %.1f mm across it and the gap is %.1f mm; '
+                     '2R < gap means the lips converge and the groove crosses itself' % (name_w, 1000 * R_w, 1000 * GAP))
+
+# --- carve ----------------------------------------------------------------------------------------------------------------
+# THE SEAM SAMPLES MUST BE DENSER THAN THE TUBE IS WIDE, or the tube is a chain of spheres that pinch between samples:
+# at 4.5 mm spacing with a 2.25 mm tube the nearest-sample distance between neighbours is 3.2 mm > 2.25 and the groove
+# closes up between stations (measured: openings from 18 to 52 mm along one seam, median 27 for a declared 18).
+def densify(p, closed, spacing):
+    q = np.vstack([p, p[:1]]) if closed else p
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    out = [q[0]]
+    for a, b, L in zip(q[:-1], q[1:], seg):
+        n = max(1, int(np.ceil(L / spacing)))
+        for k in range(1, n + 1):
+            out.append(a + (b - a) * (k / n))
+    return np.asarray(out, float)
+
+SPACING = min(0.25 * H, 0.5 * max(0.5 * GAP - COVE, 0.5 * H))
+samples = np.vstack([densify(p, cl, SPACING) for _, p, cl in seams])
+tree = cKDTree(samples)
+print('seam samples for the tube: %d points at %.2f mm spacing (tube half-width %.2f mm)'
+      % (len(samples), 1000 * SPACING, 1000 * max(0.5 * GAP - COVE, 0.5 * H)))
+
+def smax(a, b, k):
+    """Polynomial smooth maximum: the hard max with a cove of radius about k in every concave crease.
+    smax(a,b,k) = -smin(-a,-b,k), so the blend weight is h = clip(0.5 + 0.5*(a-b)/k) - the MIRROR of the smin weight.
+    With the smin weight this function returns the MINIMUM: measured as a carve whose field was the tube boundary
+    almost everywhere (20838 vertices on a body that extracts to 152000 at the same cell) and a volume of 0.00000 m3."""
+    h = np.clip(0.5 + 0.5 * (a - b) / k, 0.0, 1.0)
+    return b * (1.0 - h) + a * h + k * h * (1.0 - h)
+
+def carve(Q):
+    Q = np.asarray(Q, float)
+    d = tree.query(Q, workers=1)[0]
+    g = np.asarray(g_env(Q), float)
+    # A SMOOTH UNION WITH RADIUS k MOVES THE FEATURE'S EDGE BY ABOUT k, so the tube is built SHORT by the cove radius:
+    # the finished lip is what the declared gap describes, not the hard-geometry edge. Measured without this
+    # correction: 46.5 mm median opening for a declared 18.00 mm, min 33.0 - the cove had widened both lips by 9 mm.
+    tube = max(0.5 * GAP - COVE, 0.5 * H)
+    groove = np.maximum(d - tube, -(g + DEPTH))               # inside the tube AND within `depth` of the surface
+    return smax(g, -groove, COVE)                             # cove at both lips and at the floor
+
+# FIELD PROBE before anything is extracted: inside the body, outside it, and in a groove must have the right signs.
+# (The envelope field raises on a SINGLE-point query - core41 broadcasts (1,3) against (1,1,1,3) - so the probe points
+# go in as one (3,3) array. Upstream fragility, reported rather than worked around silently.)
+mid = seams[0][1][len(seams[0][1]) // 2]
+P3 = np.vstack([cen, bmax + 0.05, mid - 0.5 * DEPTH * grad_n(mid[None, :])[0]])
+pv = np.asarray(carve(P3), float)
+print('field probe (negative = solid): body interior %.1f mm, outside %.1f mm, groove centre %.1f mm'
+      % (1000 * pv[0], 1000 * pv[1], 1000 * pv[2]))
+
+r = mesh_extract(carve, bmin, bmax, h=H)
+V, F = np.asarray(r[0], float), np.asarray(r[1], int)
+np.savez(OUT + '/panels.npz', V=V, F=F)
+
+# --- 1. volume and bbox FIRST --------------------------------------------------------------------------------------------
+M = K.Mesh(V, F)
+vol_ref = float(np.sum(np.abs(K.Mesh(V0, np.asarray(r0[1], int)).volume))) if False else None
+print('VOLUME %.5f m3, bbox %.1f x %.1f x %.1f mm (body was %.1f x %.1f x %.1f mm)'
+      % (M.volume, 1000 * np.ptp(V[:, 0]), 1000 * np.ptp(V[:, 1]), 1000 * np.ptp(V[:, 2]),
+         1000 * np.ptp(V0[:, 0]), 1000 * np.ptp(V0[:, 1]), 1000 * np.ptp(V0[:, 2])))
+if not (M.volume > 0.001):
+    raise SystemExit('REFUSED: volume %.6f m3 is not the body - check the union/carve before any topology number' % M.volume)
+
+# --- 2. closure -----------------------------------------------------------------------------------------------------------
+cl = CR.closure(V, F, n=200)
+for e in cl['edge']:
+    print('closure comp %d: %d faces, %d edges, %d edges not shared by exactly two faces'
+          % (e['component'], e['faces'], e['edges'], e['not_two']))
+print('CLOSURE ray parity: %d/%d odd rays' % (cl['odd_rays'], cl['n_rays']))
+rep0 = K.component_roles(M)
+print('topology %d components, depth %s, roles %s' % (M.n_comp, rep0['depth'].tolist(), rep0['role'].tolist()))
+
+# --- 4/5. the gap on the mesh, at stations along each seam, and across the wrap --------------------------------------------
+lip = np.abs(tree.query(V, workers=1)[0] - 0.5 * GAP) < 0.6 * H      # vertices on the groove's lip
+on_surface = np.abs(np.asarray(g_env(V), float)) < 0.6 * H
+print('groove lips: %d vertices within 0.6 cells of gap/2; %d vertices on the surface' % (int(lip.sum()), int(on_surface.sum())))
+G_V = np.asarray(g_env(V), float)
+D_V = tree.query(V, workers=1)[0]
+on_surface = np.abs(G_V) < 0.6 * H
+floor_v = V[(np.abs(G_V + DEPTH) < 0.6 * H) & (D_V < 0.5 * GAP + 0.6 * H)]
+print('groove floor: %d vertices on the mesh' % len(floor_v))
+
+def lip_arc(p, a, sign):
+    """Walk the SURFACE from the seam in direction a until the carved field turns positive: the lip, at sub-cell
+    resolution, measured as arc length. A chord between the nearest mesh lip vertices is not a gap - the lip band is
+    thin, few vertices land in it, and the nearest one on each side can be a whole cell away along the seam
+    (measured: 28.1 mm median and a 367 mm outlier for a declared 18 mm)."""
+    step = H / 3.0
+    q = p.copy()
+    tot = 0.0
+    for _ in range(60):
+        q = project((q + sign * a * step)[None, :])[0]
+        tot += step
+        # AT THE SEAM THE CARVED FIELD IS POSITIVE (material removed), so the lip is where it turns NEGATIVE.
+        # The inverted test returned one step on each side and a 3.00 mm gap for a declared 18.00 mm: the walk stopped
+        # at the seam itself.
+        if float(np.asarray(carve(q[None, :]), float)[0]) <= 0.0:
+            return tot
+    return None
+
+def gap_on_surface(p, a):
+    d1 = lip_arc(p, a, +1.0)
+    d2 = lip_arc(p, a, -1.0)
+    return None if (d1 is None or d2 is None) else (d1 + d2)
+
+widths = []
+for name, p, closed in seams:
+    q = np.vstack([p, p[:1]]) if closed else p
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    s_arc = np.concatenate([[0.0], np.cumsum(seg)])
+    L = float(s_arc[-1])
+    w = []
+    for frac in np.linspace(0.05, 0.95, 10):
+        i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
+        t = q[i + 1] - q[i - 1]
+        nt = np.linalg.norm(t)
+        if nt < 1e-12:
+            continue
+        t = t / nt
+        n = grad_n(q[i][None, :])[0]
+        a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
+        g = gap_on_surface(q[i], a)
+        if g is not None:
+            w.append(g)
+    if w:
+        widths.append((name, np.array(w)))
+        print('gap on %-14s walked across the surface: min %.2f mm, median %.2f mm, max %.2f mm over %d stations'
+              % (name, 1000 * min(w), 1000 * float(np.median(w)), 1000 * max(w), len(w)))
+
+for name, p, closed in seams:
+    if not closed:
+        continue
+    q = np.vstack([p, p[:1]])
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    s_arc = np.concatenate([[0.0], np.cumsum(seg)])
+    L = float(s_arc[-1])
+    vals = []
+    for frac in (0.01, 0.99):
+        i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
+        t = q[i + 1] - q[i - 1]; t = t / max(np.linalg.norm(t), 1e-12)
+        n = grad_n(q[i][None, :])[0]
+        a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
+        vals.append(gap_on_surface(q[i], a))
+    if all(v is not None for v in vals):
+        print('WRAP %-14s: gap at s just below L %.2f mm, just above 0 %.2f mm, difference %.3f mm'
+              % (name, 1000 * vals[1], 1000 * vals[0], 1000 * abs(vals[1] - vals[0])))
+
+if len(floor_v):
+    dep = float(np.median(-G_V[(np.abs(G_V + DEPTH) < 0.6 * H) & (D_V < 0.5 * GAP + 0.6 * H)]))
+    print('DEPTH measured from the groove floor: median %.2f mm = %s (declared %.2f mm)'
+          % (1000 * dep, K.counts_in_units(dep, H, M.edge_median), 1000 * DEPTH))
+    try:
+        P1.declared_vs_measured('groove depth', DEPTH, dep, tol_m=0.0015, h_m=H)
+        print('DECLARED VS MEASURED depth PASS')
+    except P1.PreconditionError as e:
+        print('DECLARED VS MEASURED depth REFUSED: %s' % e)
+
+allw = np.concatenate([w for _, w in widths]) if widths else np.array([np.nan])
+try:
+    P1.declared_vs_measured('panel gap', GAP, float(np.median(allw)), tol_m=0.0015, h_m=H)
+    GAPLINE = 'PASS: declared %.2f mm, measured median %.2f mm' % (1000 * GAP, 1000 * float(np.median(allw)))
+except P1.PreconditionError as e:
+    GAPLINE = 'REFUSED: ' + str(e)
+print('DECLARED VS MEASURED gap ' + GAPLINE)
+
+footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells, cove %.1f mm = %.2f cells; %d seams '
+          '(%d ring, %d open)' % (1000 * GAP, GAP / H, 1000 * DEPTH, DEPTH / H, 1000 * COVE, COVE / H, len(seams),
+                                  sum(1 for _, _, c in seams if c), sum(1 for _, _, c in seams if not c)))
+rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
+                    out_prefix=OUT + '/panels', title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),
+                    footer=footer, h=H)
+rep['flags'].insert(0, 'DECLARED VS MEASURED gap ' + GAPLINE)
+rep['flags'].insert(0, 'CLOSURE %s: %d components, %d boundary edges, %d/%d odd rays' % (
+    'PASS' if cl['closed'] else 'FAIL', M.n_comp, sum(e['not_two'] for e in cl['edge']), cl['odd_rays'], cl['n_rays']))
+print('VERDICT', rep['verdict'])
+print('flags', rep['flags'][:4])
