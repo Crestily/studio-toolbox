@@ -43,3 +43,26 @@ seam direction can be any single line, and what the three patches need is for th
 they do not. What the vertex needs is a patch spanning the wedge, with its own corner angles summing with the others to 360 -
 a new primitive, not a constraint change. The alpha hypothesis was already dead (a scalar on a vector cannot fix a direction
 error equal to the corner angle); this experiment kills the wider class it belonged to.
+
+## Round 4 - the vertex patch: the partition holds, and the first construction attempt FAILED its own measurement
+
+THE PARTITION (scripts/form1_valence3_tangents.py, committed 1511a9a). The vertex patch's corner at V is not a free number: its
+two edges must lie ON B's and C's far edges, so its corner IS the angle between them, 119.370890 - the missing wedge exactly.
+A 119.370890 + B 60.629110 + C 60.629110 + patch 119.370890 = 360.000000. The 119.37/60.63/60.63 case CAN be partitioned.
+
+WHY IT CANNOT BE A POLYNOMIAL TRIANGLE. The G1 condition across a side of a cubic Bezier triangle pairs the interior row with that
+side's control points: d/db3 at b3=0 is 3*SUM (P_{i,j,1} - P_{i+1,j,0}) B^2. Side A's condition puts the corner point of the row at
+V + c1*T1(0); side B's condition reads the SAME point and requires the difference to lie along T2(0). T1(0) and T2(0) are not
+parallel - that non-parallelism IS the wedge - so one point carries two contradictory conditions. Gregory's rational blend with a
+per-corner twist is the standard cure, which is why four-sided vertex blends use it.
+
+THE FIRST ATTEMPT AND WHY IT IS RECORDED AS A FAILURE. scripts/vertex1_scratch.py builds a bicubic Coons patch with the two
+cross-boundary derivative fields prescribed on the shared edges. Measured against the neighbours: G0 along B's edge 2.369e+02 mm,
+along C's edge 2.369e+02 mm, corner angle 179.406 deg where the wedge is 119.371. It does not reproduce its own boundary curves,
+so the formula as written is wrong, not merely inaccurate: the Hermite blend of the boundary curves plus the derivative term
+h10(s)T2(0) shifts the t=0 boundary by h10(s)T2(0), which is zero only at the ends. The correct object is the Coons-GORDON form
+(L_t + L_s - L_s L_t) and the derivative interpolation at t=0 is only exact when the subtracted product term reproduces the same
+cross-derivative data - which the plain Coons form does not do. That derivation is the next step; nothing was put in core/ and no
+pin claims a vertex patch exists.
+
+STATE: the partition is proven and committed. The patch is NOT built. core/vertex1.py does not exist.
