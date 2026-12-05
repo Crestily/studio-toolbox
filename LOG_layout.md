@@ -965,3 +965,15 @@ sweep means the count can only take two values per drum, which is what a ring wh
 give - the openings that fall on the corner arcs face neither patch and are dropped whatever the phase. The remaining 12 of 132 are therefore a
 property of the ring-plus-patch construction, not of where the ring starts, and recovering them needs a different rule (a corner face as its own
 patch, or a corner opening) rather than a better phase.
+
+### CORRECTION AND NARROWING
+1. THE WELD SUMMARY LINE WAS TOO WIDE. The bracket measured NEAR-COINCIDENT VERTICES under a crude 1e-5 x diagonal rounding weld and found them
+present before every repair; that is what it measured. The sheet's 0.52 mm move is bool1's own displacement at bool1's own tolerance. Those are
+two quantities, and "the weld move is a property of the geometry" was one claiming the other's result. Correct statement: THE NEAR-COINCIDENT
+VERTEX POPULATION IS UPSTREAM AND PRESENT BEFORE EVERY REPAIR; THE 0.52 MM MOVE REMAINS UNATTRIBUTED until an unrepaired count lands.
+2. THE RING COUNT ON MY OWN SHEET IS IN MIXED UNITS. The sheet's openings line reads "116 placements on 2 faces per drum of 132 design openings".
+116 is PLACEMENTS (58 openings x 2 rows); 132 is OPENINGS. Measured directly: drum 0 20 of 45 openings placed, drum 1 16 of 37, drum 2 13 of 29,
+drum 3 9 of 21 - 58 of 132 openings placed, 43.9 per cent, which appears on the sheet as 116 against 132 and reads as 88 per cent. The phase
+sweep in the previous section has the same fault: "120 of 132" is 120 placements = 60 openings, not 120 openings.
+The acceptance for the corner patch is therefore stated in OPENINGS: all 132 must place at some phase, with the patch criterion unchanged, and the
+sheet's openings line must count openings against openings with the placements beside them.
