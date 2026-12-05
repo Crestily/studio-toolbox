@@ -2492,3 +2492,33 @@ coplanar ones are inside a single mass - a datum question answered, not a mesh q
 
 NOT CLAIMED: which function cuts at that offset, and whether the 180-degree pair at 78.089 is the same mechanism crossing a seam or a
 different one. Naming it needs the code path read at 3.23 m above a step line.
+
+## 8:14 PM - the windows are on the step lines, and the BANDS ARE NOT: ceil and floor divide the same height differently
+
+Q: do the window openings sit on the step lines (4.5714) or on the declared 4.20? A: ON THE STEP LINES. adv1.windows computes
+`nz = max(1, int((z1 - z0) // floor))` = int(32 // 4.2) = 7 and pitches the rows at h/nz. Mass 2, z0 52.0:
+
+    step lines   52.0000  56.5714  61.1429  65.7143  70.2857  74.8571  79.4286  84.0000
+    sills        52.4857  57.0571  61.6286  66.2000  70.7714  75.3429  79.9143
+    heads        56.0857  60.6571  65.2286  69.8000  74.3714  78.9429  83.5143
+
+Every sill is 0.4857 m above its own step line and every head 4.0857 m above it; drift against the step lines is ZERO. So the window grid
+does not drift against the mass, and FLOOR = 4.20 is not the storey height - it is an input the division turns into something else.
+
+BUT THE BANDS ARE ON A DIFFERENT GRID, AND THAT IS THE FINDING. bldg1.facade takes its vertical count from adv1.steps(h, floor), and
+steps() is max(1, int(ceil(length / step))) - CEIL, so 32/4.2 = 7.619 becomes EIGHT divisions of 4.000 m. adv1.windows floors the same
+two numbers and gets SEVEN of 4.5714 m. Two functions, one declared floor, one ceiling and one flooring:
+
+    windows   7 rows at 4.5714 m
+    bands     8 rows at 4.0000 m
+    disagreement 0.5714 m per level, accumulating to 4.0 m by the top of the mass
+
+AND THE SLIVERS MEASURE THAT DISAGREEMENT: their offsets above the 4.0 m band lines are 0.371 / 0.946 / 1.515 / 2.089 - increasing by
+exactly 0.5714 per level, the difference between the two pitches. They sit at a fixed place in the WINDOW grid and drift through the BAND
+grid, so what the boolean sees at the band/window crossing changes every storey and at four levels leaves a 3.47 m x 42-58 mm sliver.
+
+A DECLARED PARAMETER THAT NOTHING ENFORCES IS A COMMENT (main, 8:14 PM). FLOOR = 4.20 is that comment: two functions divide by it, one
+ceilings and the other floors, so the scene has two storey heights at once.
+
+NOT FIXED, AND THE FIX IS NOT OBVIOUS: making both ceil, both floor, or both take the mass's even division changes the building's appearance
+in every elevation. That is the scene owner's design decision, not a boolean repair.
