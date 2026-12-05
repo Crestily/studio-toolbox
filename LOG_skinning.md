@@ -2104,3 +2104,53 @@ both consequences of one thing: the jaw's root is far too big for the head at th
 fillet is being asked to hide a section error, and at 4.0 it does so by constructing 16-24 mm of material; at
 1.5 it stops constructing and leaves the crossing ring sharp. Neither reach is the fix. The fix is the jaw's root
 section, which is a scene knob (HJAW_SCALE), not core blending - and that is the next one-knob run.
+
+## The jaw's root radius is the knob, and it is a rho knob (core/jawroot1.py, jawroot2.py)
+
+New scene knob HJAW_ROOTR (default 1.0 = the present shape, so nothing moves for anyone until the default is
+changed). It multiplies the jaw's root radius only: the factor is exactly 1 for u >= 0.5, so the front half of
+the jaw - the muzzle - is bit-identical at every setting. That is what makes "the muzzle does not move" a test
+rather than a restatement of the code, and the control came back exact: raw half-width at x 1.10 / 1.14 is
+46.00 / 42.00 mm and raw zmin 1388.0 / 1374.0 mm at EVERY setting from 1.0 down to 0.35.
+
+PROUD STEP, jaw_w - head_w, bisected to 0.05 mm:
+  HJAW_ROOTR | (0.960,1.530) | (1.020,1.500) | (1.080,1.440) | (0.930,1.560)
+     1.00    |     46.29      |     30.09      |     42.38      |     32.27
+     0.75    |     27.96      |     24.85      |     42.38      |     10.65
+     0.60    |     16.83      |     21.71      |     42.38      |     -3.97
+     0.45    |      5.46      |     18.56      |     42.38      |    -24.69
+The root's own step falls as predicted (I predicted about 20 at 0.75 and about 8 at 0.45; measured 27.96 and
+5.46). But (1.080, 1.440) reads 42.38 at EVERY setting, because that station is at u ~ 0.6 of the jaw, outside
+the knob's reach by construction. So THE BAND HAS TWO PARTS AND ONLY ONE IS THE ROOT: the root's bulge at
+x <= 1.02, which the knob fixes, and the jawline at x 1.02-1.11, which is the jaw forming the lower muzzle and
+is legitimate geometry. The band's max over the cheek grid stays 42-46 mm for that reason.
+
+THE KNOB IS A RHO KNOB, and that is the finding that ties the head together:
+  HJAW_ROOTR 1.00 -> rho 54.0 mm     0.75 -> 42.4     0.60 -> 33.9     0.45 -> 25.5     0.35 -> 19.8
+rho = 0.75 x min(rp, rc) and rc is the jaw's ROOT radius, so shrinking the root shrinks the fillet radius at
+the jaw's joint - and the fillet radius is what the muzzle's added width was. The muzzle's fillet bump falls
+with it: added half-width at x 1.10 / 1.14 is 10 / 12 mm at root 1.00, 6 / 8 at 0.75, 4 / 6 at 0.60, 2 / 4 at
+0.45; and the blended underside at x 1.10 / 1.14 sits 3 / 2 mm BELOW raw at root 1.00 and EXACTLY ON raw from
+0.75 down (1388.0 / 1374.0). So the 3 mm underside bump that reach moved by 3 mm is rho's, and it is gone once
+rho is below about 42 mm. THE MUZZLE'S RAW GEOMETRY NEVER MOVES; only the fillet's footprint there does.
+So the chain is complete and it has one root: rho at the jaw's joint is 54 mm against a muzzle whose half-width
+is 44-46 mm, and reach is 5.6 x rho against a tip 215 mm away. Both are derived from the jaw's root radius and
+the head's radius at the joint. The fillet has a radius larger than the feature and a reach larger than the
+distance to it, and BOTH come from the same two sections.
+
+WHAT THE KNOB DOES NOT FIX, stated plainly: the fillet still constructs 14 to 30 mm of lateral width on the
+cheek at every setting, at (0.93-0.96, 1.53-1.56) - the corner where the jaw's root emerges from the head.
+  root 1.00 -> 24 mm at (0.90, 1.56)    0.75 -> 22 at (0.93, 1.59)    0.60 -> 30 at (0.93, 1.56)
+  0.45 -> 30 at (0.93, 1.56)             0.35 -> 14 at (0.96, 1.53)
+NOT MONOTONE, and I am not going to call that a trend: at a concave corner between two surfaces a fillet
+legitimately adds material outside both, so this number cannot by itself tell "filling a real corner" from
+"inventing a shape". The muzzle's 24 mm was construction because both raw fields were OUTSIDE there; the
+cheek's corner is a real corner. Distinguishing them needs the raw fields at the constructed point, not the
+width, and that is not done.
+
+CONTROLS, as main set them: the muzzle is bit-identical (above). The pastern is identical at every setting -
+r_min 46.84 mm and corner 7.9 deg/step at all four settings of jawroot1. A jaw root knob that moved the pastern
+would not be a jaw root knob; it did not.
+NOT DONE: whether the smaller root keeps the body watertight (the mesh extraction is 40-100 s and was not run);
+the render pair at the new setting; whether a smaller root is anatomically the jaw the horse should have. The
+default stays 1.0 and nothing in the scene changes until main decides.
