@@ -309,8 +309,10 @@ def build(plan_step, nv, axis, phase=0.0):
         line('   module rule: perimeter %.3f m, n %d, module %.4f m (%+.2f%% of %.2f), seam pier %.3f m, %s mode, residue at nominal %.3f m'
              % (_P, _rm['n'], _rm['module'], _rm['dev_pct'], _rm['nominal'], _rm['seam_pier'], _rm['mode'], _rm['residue_at_nominal']))
         _wr = max(_in['wrap_m'], _if['wrap_m']); _wd = max(_in['wrap_deg'], _if['wrap_deg']); _wn = _in['n_wrap'] + _if['n_wrap']
-        line('   ring placements: %d of %d ring openings placed (minimal cover %d patch directions at side_cos %.2f over %d normals, %d uncovered); %d wrap past the flat run, worst %.3f m (%.0f deg, %.1f%% of the %.3f m corner arc)'
-             % (_in['cut'], _rm['n'], len(_turns), SIDE_COS, len(_smp), len(_unc), _wn, _wr, _wd, 100.0 * _wr / max(_in['corner_arc'], 1e-9), _in['corner_arc']))
+        # OPENINGS AND PLACEMENTS ARE TWO UNITS: ring_placements returns one matrix per patch direction PER ROW, so its cut is placements.
+        # Dividing nothing, the line read "90 of 45" - a ratio whose numerator and denominator are different things. Openings = placements / ROWS.
+        line('   ring openings: %d of %d placed (%d placements over %d rows, minimal cover %d patch directions at side_cos %.2f over %d ring normals, %d uncovered); %d placements wrap past the flat run, worst %.3f m (%.0f deg, %.1f%% of the %.3f m corner arc)'
+             % (_in['cut'] // ROWS, _rm['n'], _in['cut'], ROWS, len(_turns), SIDE_COS, len(_smp), len(_unc), _wn, _wr, _wd, 100.0 * _wr / max(_in['corner_arc'], 1e-9), _in['corner_arc']))
         rows.append(dict(k=k, P=_P, rule=_rm, near=_in['cut'], far=_if['cut'], wrap=_in['wrap_m'] if _in['wrap_m'] > _if['wrap_m'] else _if['wrap_m'], rws=len(set(gf.row)), cols=sorted({int(r['n']) for r in gf.rows})[0],
                          axis_off=off.max(), gap=gap, cut=dt, faces=len(shell[1]), vol=B.volume(shell), v_solid=v_solid,
                          closed=ck['closed'], manifold=ck['manifold'], comp=nc, mats=mats, z=(gf.points[:, 2].min(), gf.points[:, 2].max()), cov=cov,
@@ -324,13 +326,13 @@ def build(plan_step, nv, axis, phase=0.0):
         line('   rows at z %s = %s of the drum height; top opening edge %.2f m below the overhang above = %.2f row cells%s' % (
             ', '.join('%.2f' % z for z in lv), ' / '.join('%.3f' % ((z - k * DRUM_H) / DRUM_H) for z in lv), clear[-1], clear[-1] / SPACING[0],
             '  <-- UNDER ONE CELL: the row cuts the parapet, so the rim reads notched' if clear[-1] < SPACING[0] else '  (parapet clears one cell)'))
-        n_open += len(mats); meshes.append(shell)
+        n_open += len(mats) // ROWS; meshes.append(shell)
     body = meshes[0]
     for m in meshes[1:]:
         body = B.merge(body, m)
     ckb = B.check(body)
-    line('  total: %d openings, %.1f s, merged %d faces %.2f m3 closed %s manifold %s, %d separate drums' % (
-        n_open, time.time() - t_all, len(body[1]), B.volume(body), ckb['closed'], ckb['manifold'], components(*body)))
+    line('  total: %d openings in %d placements, %.1f s, merged %d faces %.2f m3 closed %s manifold %s, %d separate drums' % (
+        n_open, n_open * ROWS, time.time() - t_all, len(body[1]), B.volume(body), ckb['closed'], ckb['manifold'], components(*body)))
     return body, rows
 
 

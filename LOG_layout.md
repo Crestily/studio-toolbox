@@ -1018,7 +1018,22 @@ is under investigation in the boolean (a refused split deletes its parent face a
 ### Correction to the section above, same commit series
 The section above was written from a patch that a failed shell call never applied: build() was still cutting with the two scalar calls
 (0 deg and 180 deg) when the text was committed, so the words described the code I had just measured by hand and not the code in the tree.
-Corrected here and in the same push: build() now enumerates ring_normals, takes patch_cover at SIDE_COS, cuts with the cover's turns, prints
+Corrected here, one commit after it: build() now enumerates ring_normals, takes patch_cover at SIDE_COS, cuts with the cover's turns, prints
 the placed count against the openings count and the uncovered count, and the old "N near + N far" wording is gone from both lines. The numbers
 in the section above were measured on the functions themselves through ring_placements, which is the same path build() now calls. A log written
 ahead of the code is the same fault as a repair that reports success: the rule is the tree first, the words after.
+
+### The openings line in build(), run and corrected for units
+Run with the boolean stubbed out (subtract/merge/check replaced by pass-throughs, TS_BUILD_ONLY) so the rule's own lines print on a tree whose
+boolean refuses: that run verifies the RULE PATH ONLY - it cuts nothing and its faces and volumes are the uncut solid's.
+  drum 0: 45 of 45 ring openings placed (90 placements over 2 rows, minimal cover 7 patch directions at side_cos 0.90 over 90 ring normals, 0 uncovered)
+  drum 1: 37 of 37 (74 placements, cover 7, 0 uncovered)   drum 2: 29 of 29 (58, cover 7, 0)   drum 3: 21 of 21 (42, cover 6, 0)
+  total: 132 openings in 264 placements
+The first version of that line read "90 of 45 ring openings placed" - placements over openings, two different units in one ratio, the same fault
+the 116-of-132 line had. ring_placements returns one matrix per patch direction PER ROW, so openings = placements / ROWS. Both the openings line
+and the total now carry the unit conversion and name placements separately.
+Boolean state in the tree, re-measured today and NOT the same as the earlier report: build() now dies in the FIRST opening subtract (drum 0, one
+cutter set), bool1.subtract refusing with 0 non-manifold, 0 winding, 3 boundary edges, first bad edge near [-10.845, -9.884, 0.899]. The failure
+has moved EARLIER than the 7 non-manifold / 13 winding / 25 holes seen at the end of the build: it is now the very first cut into the solid. The
+scene still does not build under the boolean in the tree, and the cause is in the boolean, not in this scene - the ring rule is measured on
+ring_placements, which does not depend on the boolean.
