@@ -1329,10 +1329,15 @@ def sections_sheet(M, rows, a, lo, hi, prog, path, title='', ncol=6):
         # EVERY LOOP LABELLED WITH ITS OWN AREA, largest first: a section with three loops and one total area cannot say
         # which loop is the outline, which is the cavity, and which is a feature the reader is trying to identify.
         if len(r['seg']):
-            for j, (A, c, _n) in enumerate(loops_with_area(r['seg'] @ np.stack([e1, e2], 0) if False else
-                                                          np.stack([r['seg'][:, :, :] @ e1 - cx, r['seg'][:, :, :] @ e2 - cy], -1)
-                                                          .reshape(-1, 2, 2))[:3]):
-                ax.text(c[0], c[1], '%s%.0f' % ('L%d ' % (j + 1), 1e6 * A), fontsize=5.5, ha='center', va='center', color='0.35')
+            # THE DRAWING CARRIES MARKERS ONLY. An area printed inside a panel is a few pixels tall - text in the drawing
+            # area either covers the subject or is too small to serve - so the numbers go in the caption line under the
+            # panel at caption size, and only L1..Ln stay on the drawing to say which loop is which.
+            Ls = loops_with_area(np.stack([r['seg'][:, :, :] @ e1 - cx, r['seg'][:, :, :] @ e2 - cy], -1).reshape(-1, 2, 2))
+            for j, (A, c, _n) in enumerate(Ls):
+                ax.text(c[0], c[1], 'L%d' % (j + 1), fontsize=6, ha='center', va='center', color='0.35')
+            _txt = '  '.join('L%d %.0f' % (j + 1, 1e6 * A) for j, (A, c, _n) in enumerate(Ls))
+            import textwrap as _tw
+            ax.set_xlabel('\n'.join(_tw.wrap(_txt, 42)) + '  mm2', fontsize=6)
         ax.set_title('%.0f%%  A=%.4g  loops %d%s' % (100 * r['frac'], r['area'], r['loops'], extra), fontsize=8)
     ax = fig.add_subplot(gs[nrow, :])
     fr = np.array(prog['fractions']) * 100
@@ -1340,6 +1345,13 @@ def sections_sheet(M, rows, a, lo, hi, prog, path, title='', ncol=6):
     for p in prog['pinches']:
         ax.axvline(100 * p['at_fraction'], color='0.5', ls='--')
         ax.text(100 * p['at_fraction'], ax.get_ylim()[1] * 0.9, 'pinch %.2f' % p['ratio_to_lower_peak'], fontsize=7, rotation=90, va='top')
+    # THE SPIKE IS THE EVENT: a reader should not have to guess that the step in the curve is where a feature starts
+    _ar = np.array(prog['areas'], float)
+    if len(_ar) > 2:
+        _k = int(np.argmax(_ar))
+        ax.annotate('largest section at %.0f%%: %.4g' % (fr[_k], _ar[_k]), xy=(fr[_k], _ar[_k]),
+                    xytext=(fr[_k] + 6, _ar[_k] * 0.92), fontsize=7,
+                    arrowprops=dict(arrowstyle='->', lw=0.7, color='0.4'))
     ax.set_xlabel('position along axis (0 to 100% of extent)')
     ax.set_ylabel('section ' + prog.get('metric', 'area'))
     ax.set_ylim(bottom=0)

@@ -278,3 +278,12 @@ and the identification rests on the area rather than on the eye.
 The circle at z = 0.434 m is NOT the dish: the same sphere has no intersection there at all (its lowest point is 0.442),
 so the 54389 mm2 loop with equivalent radius 132 mm at that height is some other feature and is not named here until it
 is measured. Naming it from a picture is how the "circle at 0.434 is the dish" claim would have gone wrong.
+
+## Loop areas belong in the caption line, not inside the drawing
+
+The first version put "L1 4190 mm2" inside each panel at 5.5 pt. At the size the sheet is read those numbers are a few
+pixels tall: eight labels nobody can read, and one header total everybody can. Same fault as the caption strip, from the
+other direction - text inside a drawing either covers the subject or is too small to serve. The drawings now carry the
+markers L1..Ln only, and the caption line under each panel carries the areas at caption size, wrapped to two lines when
+there are more than four loops. The area progression's largest section is annotated with its position and value
+("largest section at 48%: 0.1802"), so the step in the curve is named rather than left for the reader to interpret.

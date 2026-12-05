@@ -94,16 +94,28 @@ def crease_pop(V_, F_, thr=THR, inner=None):
     conc = ang < -thr; conv = ang > thr
     return dict(edges=int(n), over=int(over.sum()), fraction=float(over.mean()), concave_over=int(conc.sum()), convex_over=int(conv.sum()),
                 peak=float(np.abs(ang).max()), peak_concave=float(-ang.min()), median_edge_mm=1000 * Mx.edge_median, closed=bool(Mx.all_closed)), (ang, mid)
+CCACHE = os.environ.get('CREASE_CACHE', '')     # the same mesh gives the same count, so a two-cell report can be run in two calls
+def crease_cached(V_, F_, tag, inner=None):
+    key = hashlib.sha256(np.round(V_, 6).astype(np.float32).tobytes() + F_.astype(np.int32).tobytes()).hexdigest()[:12]
+    fn = os.path.join(CCACHE, 'creases_%s_%s.json' % (tag, key)) if CCACHE else ''
+    if fn and os.path.exists(fn):
+        d = json.load(open(fn)); print('crease count from cache: %s (%d faces, mesh %s)' % (os.path.basename(fn), d['faces'], d['mesh']), flush=True)
+        return d['cp'], None
+    cp, extra = crease_pop(V_, F_, inner=inner)
+    if fn:
+        os.makedirs(CCACHE, exist_ok=True); json.dump(dict(cp=cp, faces=len(F_), mesh=key), open(fn, 'w'))
+    return cp, extra
+
 R['creases_global'] = {}
 for h, (V_, F_) in meshes.items():
-    cp, _ = crease_pop(V_, F_); R['creases_global']['%.1f mm' % (1000 * h)] = cp
+    cp, _ = crease_cached(V_, F_, 'h%.1f' % (1000 * h)); R['creases_global']['%.1f mm' % (1000 * h)] = cp
 # local joint (leg to seat underside, front-left leg) at finer cells
 lo, hi = (-0.300, -0.300, 0.340), (-0.070, -0.070, 0.500)      # mesh box; creases are counted only in the inner box below
 inner = ((-0.25, -0.25, 0.36), (-0.12, -0.12, 0.47))
 R['creases_joint'] = {}; jm = {}
 for h in H_LOCAL:
     Vj, Fj = build(h, box=(lo, hi)); jm[h] = (Vj, Fj)
-    cp, (ang, mid) = crease_pop(Vj, Fj, inner=inner); cp['note'] = 'edges counted only inside the inner box (6 mm clear of the mesh clip)'; R['creases_joint']['%.2f mm' % (1000 * h)] = cp
+    cp, _x = crease_cached(Vj, Fj, 'joint%.2f' % (1000 * h), inner=inner); cp['note'] = 'edges counted only inside the inner box (6 mm clear of the mesh clip)'; R['creases_joint']['%.2f mm' % (1000 * h)] = cp
 # the same box cut from the h=ref mesh is not needed: the global rows are the whole chair
 
 # ---- measurements (own conditions, from the mesh)
