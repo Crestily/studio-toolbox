@@ -1501,3 +1501,24 @@ LAST-CLASS-FIRST: prefixes and duplicates of the title go before anything that c
 AND THE FIRST FIX WAS A SENTENCE NOBODY NEEDED. The footer repeated the verdict line in a longer form ("FOLD-BACKS UNPROVEN:
 0/0/0/0 vs 22/18/17/21...") on a sheet whose verdict line already says "fold-backs UNPROVEN". Cutting it was the right first
 move and I went the other way: shortened it, which moved the wrap and clipped again.
+
+## 03:05 FORM1 IS A LIBRARY AGAIN: A MODULE WITH EIGHT CONSUMERS WAS REPLACED BY A SCRIPT AND NOTHING NOTICED
+
+Commit 1acaf8c (00:26 tonight) replaced core/form1.py - 182 lines defining Mass, Key, modes_from_radius, radius and bump -
+with a 63-line print script that defines no names at all. The diff is -182 +63. Every consumer then failed at import:
+form2, form1_freeform, form1_helix, form1_offset, form2_envelope, probe_freeform_crossings, test_form2, and scenes/capital.py
+(which imports fine but dies at its first F.modes_from_radius). My own panelization chain imports form2_envelope, so it was
+dead too.
+
+THE CAUSE IS THE GATE, AND IT IS WORTH SAYING IN THESE WORDS: the one test that would have failed on the import was outside
+the gate. core/test_form1.py and core/test_form2.py were not in scripts/pins.txt, so a library with eight consumers was
+replaced by a script and nothing in the suite noticed for two and a half hours.
+
+TWO INDEPENDENT INSTRUMENTS FOUND IT WITHIN AN HOUR, NEITHER OF THEM THE TEST SUITE: a repo-wide static scene-reference check,
+written by another agent for another reason, flagged the capital reading form1 as a module of names while form1 defined none;
+and I found it by importing every consumer after being asked a one-line question about the capital. That is the argument for
+keeping the scene-reference check as a pin: it caught what the test suite could not, because the test suite was not running.
+
+THE FIX, byte for byte: core/form1.py is restored from 1acaf8c^ (the pre-image, not 1ad61e2 - the library grew between those
+two commits). The print script is not deleted: it moves to scripts/form1_candidates.py with a header saying where it came from
+and that it defines nothing, because it is the ridge agent's work and it gets a home.
