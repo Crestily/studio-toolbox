@@ -2763,3 +2763,38 @@ WHAT THIS CHANGES. Entry 2's three claims are now: (a) MEASURED and attributed t
 (b) MEASURED and the fault is length and lip, not a flat end; (c) measured earlier (the jaw's root section is too big
 for the head where it leaves, and HJAW_ROOTR is a rho knob). Two of the three point at the same place: the head
 bone's own SECTION, which is a scene value the field reads faithfully. The blend is not what makes the head wrong.
+
+## 2026-12-04 21:04 - The poll's 26.0 mm IS the collar: switch it off and the peak drops 40.0 mm, and the face does not move by 0.0
+
+core/head2.py, h = 0.010, pose-planted, FILLET 0.75, midline y = 0, window x 0.850-1.250 m (81 at 5 mm), z
+1.150-1.800 m (326 at 2 mm). One knob: HCOLLAR 1 (default) against 0. The collar term is COLLAR_D * exp(-(u/0.09)^2)
+with COLLAR_D = 0.040 m and COLLAR_W = 0.034 m, so this run tests whether the head's root fattening is what makes the
+poll proud - the "thicken the child into the parent" fix, in the scene, not in the blend.
+
+TOP LINE at y = 0, mm, collar ON / OFF, and the drop:
+  x       850    900    950   1000   1050   1100   1150   1200
+  ON     1766   1792   1764   1740   1716   1666   1552   1488
+  OFF    1738   1752   1746   1738   1716   1666   1552   1488
+  drop    +28    +40    +18     +2      0      0      0      0
+
+ALL THREE PREDICTIONS HOLD. The peak drops 40.0 mm at x 0.900 (26.0 mm above the neck line becomes 14.0), the drop
+is 30-45 as predicted, and beyond x 1.100 the two profiles are IDENTICAL at all 31 stations - the collar's footprint
+ends at u ~ 0.2 and the face is untouched. Control exact: the lower line at x 1.150 reads 1368.0 at both settings.
+The one place the collar also moves the lower line is x 0.850, +16.0 mm, which is the root fattening downward into
+the neck - the half of the collar that is doing its job.
+
+THE SECTION, analytic, at u = 0 / 0.1 / 0.2 / 0.32 / 0.5 / 1.0 (mm):
+  dep, collar ON  136.0  107.8  102.3  105.6   82.8   53.0
+  dep, collar OFF  96.0   96.2  102.0  105.6   82.8   53.0
+  wid, collar ON  102.5   77.7   70.0   72.5   62.6   40.0
+  wid, collar OFF  68.5   67.8   69.8   72.5   62.6   40.0
+So the collar adds 40 mm to the head's half-DEPTH at the root and 34 mm to its half-WIDTH, symmetric about the bone
+axis: it fattens the root upward into the poll and downward toward the jaw by the same 40 mm. The poll needs the
+LOWER half of that and none of the upper.
+
+WHAT THIS MAKES ENTRY 2 (a). Not the blend (head1: FILLET 0.0 moves the poll 0.0 mm), not the section's taper (the
+taper is 42 mm over the whole bone and the bulge is 40 mm at u = 0 alone), but the COLLAR - a scene knob with two
+constants, HCOLLAR_D and HCOLLAR_W, added deliberately for a different defect (the head-neck joint's edge count).
+The next one-knob run is therefore an ASYMMETRIC collar: keep the depth below the bone axis and drop it above, so
+the joint keeps its material and the poll stops standing above the neck line. That is a scene change, one constant,
+with the jaw's underside and the face as the two controls that must not move.
