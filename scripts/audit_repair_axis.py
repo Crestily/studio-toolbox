@@ -69,6 +69,18 @@ def hollow_into_union():
     s3 = B.box(center=(0, 0, 0), size=(8, 8, 8), div=(2, 2, 2))
     return B.union(B.subtract(o, c1, allow_defect=True), s3, allow_defect=True)
 
+def shade1_building():
+    # A REAL SCENE THAT FAILS IN THE WILD (main, 7:21 PM). The buildings scene reached through scenes/shade1_building.py dies inside
+    # union_many at level 7 with a hole out, and the only reason nobody noticed is a cache key broad enough to serve a stale mesh.
+    # KNOWN BAD, AND THIS ROW RECORDS THE STATE ONLY - it carries no intention and no fix. Four columns, 7:14-7:21 PM, union_many
+    # level 7, 1850 faces in: origin/main 66e67e5 0 nm / 0 flip / 21 bnd / 5395 faces out; d84a124 0 / 4 / 66 / 5384; HEAD bb2389d
+    # 0 / 0 / 27 / 5389; HEAD with RESTORE_REFUSED on 0 / 0 / 78 / 5380. First bad edge at (-3.71, -18.2, 63.4) in three of the four.
+    for _p in (os.path.join(ROOT, 'subjects'), os.path.join(ROOT, 'scenes')):
+        if _p not in sys.path: sys.path.insert(0, _p)
+    import bldg1
+    name, (v, f) = max(bldg1.MESHES.items(), key=lambda kv: len(kv[1][1]))
+    return (np.asarray(v, float), np.asarray(f, np.int64))
+
 def _first_bad(M):
     from collections import defaultdict
     V, F = M
@@ -90,6 +102,7 @@ SCENES = [
     ('spiral stair, coarse build (in the tree, was outside the audit)', spiral_stair),
     ('perm operand A, 28x10 stack union(0,1) (in the tree, was outside the audit)', perm_operand),
     ('hollow shell into a union with an interior solid (EXPECTED 5768 in 144 faces)', hollow_into_union),
+    ('shade1_building largest part (KNOWN BAD: union_many level 7, 21-78 bnd depending on tree, 4 columns in the code comment)', shade1_building),
 ]
 
 def one(fn, repair):
