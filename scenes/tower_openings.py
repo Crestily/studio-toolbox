@@ -286,8 +286,16 @@ def build(plan_step, nv, axis, phase=0.0):
         gf = S.face_array(Vo, Fo, side=side_dir(k), spacing=SPACING, **kw)          # kept for its report only: rows, coverage, gap
         gb = S.face_array(Vo, Fo, side=side_dir(k, 180.0), spacing=SPACING, **kw)
         _rz = [k * DRUM_H + U0 * SPACING[0] + i * SPACING[0] for i in range(ROWS)]
-        _mn, _in = ring_placements(k, _rm, _rz, 0.0, phase * _rm['module']); _mf, _if = ring_placements(k, _rm, _rz, 180.0, phase * _rm['module'])
-        mats = np.array(_mn + _mf) if (_mn or _mf) else np.zeros((0, 4, 4))
+        # THE PATCH SET IS A MINIMAL COVER OF THIS SURFACE'S OWN NORMALS, not a count: enumerate the ring's normals, cover them at the criterion,
+        # and report anything the cover cannot reach. Two directions was a choice that never considered 74 of the 132 legal positions.
+        _smp = ring_normals(k, _rm, _rz, phase * _rm['module'])
+        _turns, _unc = patch_cover(k, _smp, SIDE_COS)
+        if _unc:
+            line('   patch cover leaves %d of %d ring normals uncovered: those openings cannot be placed at any phase and the rule says so'
+                 % (len(_unc), len(_smp)))
+        _mall, _iall = ring_placements(k, _rm, _rz, _turns, phase * _rm['module'])
+        _in, _if = _iall, dict(cut=0, n_wrap=0, wrap_m=0.0, wrap_deg=0.0, corner_arc=_iall['corner_arc'])
+        mats = np.array(_mall) if _mall else np.zeros((0, 4, 4))
         cut = [(Vb @ M[:3, :3].T + M[:3, 3], Fb) for M in mats]
         t0 = time.time()
         holed = B.subtract(solid, cut)                                          # openings into the SOLID first
@@ -301,15 +309,15 @@ def build(plan_step, nv, axis, phase=0.0):
         line('   module rule: perimeter %.3f m, n %d, module %.4f m (%+.2f%% of %.2f), seam pier %.3f m, %s mode, residue at nominal %.3f m'
              % (_P, _rm['n'], _rm['module'], _rm['dev_pct'], _rm['nominal'], _rm['seam_pier'], _rm['mode'], _rm['residue_at_nominal']))
         _wr = max(_in['wrap_m'], _if['wrap_m']); _wd = max(_in['wrap_deg'], _if['wrap_deg']); _wn = _in['n_wrap'] + _if['n_wrap']
-        line('   ring placements: %d near + %d far = %d of %d ring openings; %d wrap past the flat run, worst %.3f m (%.0f deg, %.1f%% of the %.3f m corner arc)'
-             % (_in['cut'], _if['cut'], _in['cut'] + _if['cut'], _rm['n'], _wn, _wr, _wd, 100.0 * _wr / max(_in['corner_arc'], 1e-9), _in['corner_arc']))
+        line('   ring placements: %d of %d ring openings placed (minimal cover %d patch directions at side_cos %.2f over %d normals, %d uncovered); %d wrap past the flat run, worst %.3f m (%.0f deg, %.1f%% of the %.3f m corner arc)'
+             % (_in['cut'], _rm['n'], len(_turns), SIDE_COS, len(_smp), len(_unc), _wn, _wr, _wd, 100.0 * _wr / max(_in['corner_arc'], 1e-9), _in['corner_arc']))
         rows.append(dict(k=k, P=_P, rule=_rm, near=_in['cut'], far=_if['cut'], wrap=_in['wrap_m'] if _in['wrap_m'] > _if['wrap_m'] else _if['wrap_m'], rws=len(set(gf.row)), cols=sorted({int(r['n']) for r in gf.rows})[0],
                          axis_off=off.max(), gap=gap, cut=dt, faces=len(shell[1]), vol=B.volume(shell), v_solid=v_solid,
                          closed=ck['closed'], manifold=ck['manifold'], comp=nc, mats=mats, z=(gf.points[:, 2].min(), gf.points[:, 2].max()), cov=cov,
                          levels=sorted({round(float(z), 3) for z in gf.points[:, 2]})))
-        line('  drum %d: %d near + %d far ring placements over %d rows, plumb-vs-normal worst %.2f deg, closest pair %.2f m, cut+hollow %.1f s, '
+        line('  drum %d: %d ring placements over %d rows, plumb-vs-normal worst %.2f deg, closest pair %.2f m, cut+hollow %.1f s, '
              'faces %d, volume %.2f m3 of solid %.2f, closed %s manifold %s components %d' % (
-                 k, _in['cut'], _if['cut'], ROWS, off.max(), gap, dt, len(shell[1]),
+                 k, _in['cut'], ROWS, off.max(), gap, dt, len(shell[1]),
                  rows[-1]['vol'], v_solid, ck['closed'], ck['manifold'], nc))
         lv = rows[-1]['levels']; top = (k + 1) * DRUM_H; half_o = OPEN[1] / 2.0
         clear = [top - (z + half_o) for z in lv]

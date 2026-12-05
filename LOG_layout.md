@@ -1014,3 +1014,11 @@ alone. A cover that says zero uncovered while the placement count disagrees mean
 measured on the object.
 Build state, stated the way main ruled it must be: THE SCENE DOES NOT BUILD UNDER THE BOOLEAN IN THE TREE AS OF ff78ea5 AND LATER, and the cause
 is under investigation in the boolean (a refused split deletes its parent face and adds nothing), not in this scene.
+
+### Correction to the section above, same commit series
+The section above was written from a patch that a failed shell call never applied: build() was still cutting with the two scalar calls
+(0 deg and 180 deg) when the text was committed, so the words described the code I had just measured by hand and not the code in the tree.
+Corrected here and in the same push: build() now enumerates ring_normals, takes patch_cover at SIDE_COS, cuts with the cover's turns, prints
+the placed count against the openings count and the uncovered count, and the old "N near + N far" wording is gone from both lines. The numbers
+in the section above were measured on the functions themselves through ring_placements, which is the same path build() now calls. A log written
+ahead of the code is the same fault as a repair that reports success: the rule is the tree first, the words after.
