@@ -3230,3 +3230,73 @@ WHAT THIS DOES NOT SETTLE: whether any of those constants is in the RIGHT place.
 whether the forehead bump belongs at x 1.010 or at the third node is a question about the head's shape and it is not
 answered by the audit. What it removes is the possibility of arguing about the station from the number: u 0.32 is
 x 1.0097 on this bone, full stop, and every later sentence about it can be checked against that line.
+
+## 2026-12-04 22:05 - The arithmetic says the taper moves the WRONG WAY: thinning the muzzle makes it MORE of a wedge
+
+core/nasofrontal1b.py, ARITHMETIC ONLY - the head path and the head section evaluated directly, no field, no fillet, no
+cap, so every number here is labelled arithmetic and none of it is a measurement of the body. Written before the change
+was applied, and it changes the plan.
+
+THE QUESTION. The nasofrontal prediction asks the muzzle's forward slope to fall from 1.27 to at or below 0.19 (the
+forehead's 0.49 minus 0.3). The proposed change takes DEPTH off the head's section forward of u 0.70. But the top line
+is the PATH's own height plus dep times N_z, so taking depth off can only lower the top line forward of the stop - and
+lowering the top line forward of the stop is exactly what makes a profile fall faster, not slower.
+
+  u     | x mm   | dep mm | top mm (A=0) | top mm (A=60 mm) | slope A=0 | slope A=60
+  0.70  | 1108.6 |   65.9 |       1547.1 |           1547.1 |      1.15 |     1.40
+  0.76  | 1124.9 |   63.1 |       1528.6 |           1520.2 |      1.13 |     1.65
+  0.86  | 1152.0 |   58.9 |       1497.9 |           1475.5 |      1.13 |     1.64
+  0.96  | 1179.2 |   54.7 |       1467.4 |           1430.9 |      1.13 |     1.64
+With A = 60 mm (more than the whole half-depth there) the forward slope goes UP from 1.13 to 1.64. With the ENTIRE
+half-depth removed forward of the stop - the most any dep taper can ever do - the forward slope is 2.68. The detector
+needs 0.19.
+
+P1 AND P2 HOLD, AND THEY HOLD IN THE OPPOSITE DIRECTION FROM THE CHANGE: no dep-only taper can bring the muzzle to
+0.19 at any A, and the largest possible one makes the muzzle nearly two and a half times steeper. A WEDGE CANNOT BE
+TURNED INTO A STOP BY THINNING IT - thinning is what makes a wedge.
+
+WHAT THE ARITHMETIC IMPLIES FOR THE FIX, stated as an implication and not as a plan: to make the muzzle FLATTER than the
+forehead, the top line forward of the stop has to sit HIGHER relative to the path, not lower. The section cannot do that
+without the muzzle becoming fatter than it is; what turns a wedge into a stop is the PATH - a flatter nasal segment,
+which means a different last segment or an added node on the head bone. That is a bigger change than a section taper,
+it is a change to the skeleton rather than to a section, and it is the main agent's call, not this log's.
+
+WHY THIS IS WORTH WRITING BEFORE THE RUN RATHER THAN AFTER: the run would have shown the same thing as a failed
+prediction with a number that looked like a defect. The arithmetic says the change is aimed at the wrong mechanism and
+would move the profile the wrong way, so the run should not be made as specified - and the structural answer now has
+THREE independent routes: the literature (a stop is a skeletal boundary), the detector (this profile has no station
+where the muzzle is flatter), and the arithmetic (no depth change can create one).
+
+WHAT THIS DOES NOT SETTLE: whether a flatter nasal path would look right. That is a shape question and it needs the
+change, the render and the eye, in that order - and after the morning message, not before it.
+
+## 2026-12-04 22:08 - The taper was AUTHORISED, then WITHDRAWN BY ITS OWN PREDICTION before the run - and the three routes, named together
+
+THE TAPER'S HISTORY, recorded in the order it happened, because the order is the point: it was AUTHORISED by the main
+agent at 21:36 with the sequence "prediction written and pushed before 22:00, scene change and its measurement open the
+next run"; it was checked, clamped, its controls re-derived by removal and its parameterisation corrected from node
+index to arc length; and then its own arithmetic killed it before a line of the scene was touched. It was not abandoned,
+not forgotten and not a failure: A CHANGE THAT DIES OF ITS OWN ARITHMETIC IS THE CHEAPEST KIND OF CHANGE TO KILL, and
+the log shows that this is how it died. The run it would have needed was never made, so there is no failed prediction
+sitting in the record looking like a defect.
+
+THE THREE ROUTES TO ONE ANSWER, named together because separately each is arguable and together they are not:
+  1. THE LITERATURE: on a horse the stop is a SKELETAL BOUNDARY - the nasofrontal suture, located in life from a
+     palpable landmark - and the head is measured by dividing it there into a cranial and a nasal length (Evans &
+     McGreevy 2006, Anat Histol Embryol 35(4):221-227, DOI 10.1111/j.1439-0264.2005.00663.x; abstract read, tables not).
+     The profile's shape is a separate measurement, not the definition of the stop.
+  2. THE DETECTOR: core/head8.py, validated on synthetic profiles whose answers are known by construction, finds NO
+     STATION where the muzzle is flatter than the forehead. The top line's slope rises monotonically from 0.30 at
+     x 1.000 to a single maximum of 2.90 at x 1.115 and settles at 1.27 forward of it, against a forehead of 0.49.
+  3. THE ARITHMETIC: no depth change can create one. At A = 60 mm, more than the entire half-depth forward of the stop,
+     the muzzle's forward slope RISES from 1.13 to 1.64; with the whole half-depth gone it is 2.68, against the 0.19
+     the detector needs. A WEDGE CANNOT BE TURNED INTO A STOP BY THINNING IT - THINNING IS WHAT MAKES A WEDGE.
+CONCLUSION, structural and final for this entry as it stands: ONE BONE WITH A SMOOTH TAPER CANNOT CARRY A STOP. What
+turns a wedge into a stop is the PATH - a flatter nasal segment, a different last segment or an added node on the head
+bone - which is a SKELETON change, not a section taper, and it goes to the user beside the jaw-root decision, one shape
+decision at a time and with the jaw's pictures already in front of him.
+
+WHERE THE NIGHT ENDS. The body is as built: HCOLLAR_D 0.040, HCOLLAR_UP 1.0, FILLET 0.75, no taper, no skeleton change.
+Every number in this log is against that body. The scene is where it should be for the morning message, and the
+prediction work is banked: the instrument, the domain arithmetic, the audit of what every named u lands on, and the
+three routes are all in the tree and pushed.
