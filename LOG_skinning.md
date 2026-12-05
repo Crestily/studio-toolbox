@@ -2208,3 +2208,28 @@ settings at both joints (112/110 and 70/94). The operator is local; that part of
 NOT DONE for entry 3: the fore-aft (x) width at the joint, which the entry's "angular, not round" is really
 about - a knee is angular in the fore-aft direction and my measure is the across direction only. The entry is
 NOT refuted; one of its two directions is.
+
+## Watertightness at a smaller jaw root, and the render pair (core/wt1.py)
+
+HJAW_ROOTR 0.75: mesh 61140 v / 122276 f, boundary edges 0, non-manifold edges 0, signed volume 0.283442279 m3.
+HJAW_ROOTR 0.45: mesh 61070 v / 122136 f, boundary edges 0, non-manifold edges 0, signed volume 0.282964404 m3.
+Default for comparison: 0.284134001 m3, 0 boundary, 0 non-manifold. So shrinking the jaw's root removes
+0.000692 m3 (692 cm3) at 0.75 and 0.001170 m3 (1170 cm3) at 0.45 and opens nothing. The scene has no boolean
+stage and a union cannot open a hole by construction; this is the count that says so rather than the argument.
+
+THE RENDER PAIR, same camera as the cheek close-up (camera (1.0, -1.0, 1.55), target (1.00, 0, 1.55), fov 26,
+800x620, HH 0.010, clay on flat grey, hash8 of the image bytes):
+  renders_skin1/head_jawroot0.75_p1_9daff591.png
+  renders_skin1/head_jawroot0.45_p1_fa64ee55.png
+  (the same framing at 900x700 was REFUSED by the renderer's own budget: "estimated peak 1293 MB exceeds 85% of
+  the 1488 MB available ... or use ss=1". The 800x620 pair was made at ss=2 with no relaxation warning beyond
+  the usual point budget, hit pixels 242368 and 238946. Nothing under about 15 mm is evidence at this framing.)
+WHAT I SEE, and what I do not: at 0.75 the head is slimmer than the default and there is a soft fold under the
+cheek; at 0.45 it is slimmer again and the fold under the cheek is more visible as a shading break around the
+middle of the cheek, and the muzzle is narrower. NEITHER IMAGE SHOWS A HARD SEAM. The crossing ring that the
+fields put at 46 mm proud reads here as a soft fold at both settings, and a soft fold is what a 54 mm fillet
+over a 4-30 mm gap should look like. So the pair does not settle whether 0.45 is a better jaw - it shows the
+two shapes, and that question is the owner's.
+NOT DONE: the render at the default (1.0) in this exact framing and size, which the pair needs as its third
+member; the gap measure (the closest approach of the two raw surfaces along the corner) that main's law makes
+the classifier; the knee's fore-aft width.
