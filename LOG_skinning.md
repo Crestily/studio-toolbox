@@ -3694,3 +3694,21 @@ gap is measured; rho is not, and must not be quoted as evidence about the corner
 
 THE TWO NUMBERS THAT ARE GEOMETRY: the gap above (resolution-limited, quoted with its grid) and the crossing angle at the
 closest point, 43.2 degrees at 0.75 on the 10 mm grid.
+
+## 2026-12-05 10:08 - THE GAP, REFINED: IT IS NOT A GAP (root 0.75, one reading per grid, band x .900-1.050 z 1.500-1.600)
+min|d| mm (jaw->head / head->jaw): 10 mm 0.371/0.394; 5 mm 0.0446/0.0497; 2.5 mm 0.0094/0.0108; 1.25 mm 0.0005/0.0008.
+It does not flatten: it falls faster than the grid (ratios 8, 5, 19). Sign flips of phi_B along A's raw surface between neighbouring
+stations: 53, 106, 213, 424, doubling per halving = a CURVE of crossings (count ~ 1/h). The raw surfaces CROSS along the jaw corner.
+The earlier 0.050 / 0.079 mm "gap" was grid resolution, not a distance. WITHDRAWN IN PLACE: every "closest approach" claim above (10:06 entry and gap1 header).
+Anchor: gap2 reproduces gap1 at 5 mm (0.0446-0.0497 vs 0.050). Instrument core/gap2.py.
+
+## 2026-12-05 10:12 - FRAMING: THE CROSSING IS THE CONNECTION, NOT A DEFECT (parent's correction)
+A jaw that meets a head crosses it: that is what a join IS. Nobody should try to separate the surfaces. The test measures the QUALITY of the join
+(transverse, neither graze nor knife), not the existence of a problem. Two forms that merely approach would be two forms in a room.
+Connection test, re-specified, NOT YET CODED. Asserts: (1) a crossing curve exists: sign flips > 0, count scaling ~1/h over two grids; (2) the crossing angle sits in a window.
+THE WINDOW IS NOT STATED, ON PURPOSE. Lower bound = the TANGENT GRAZE (bodies touching along a curve at ~0 deg), upper bound = the KNIFE (~90 deg ridge, cf. jaw ridge raw 84.7-89.5).
+Neither is known: each is the measured reading of its control at 5 and 2.5 mm. 43.2 deg (one reading, one root, 10 mm grid) is claimed inside the window only if the measured bounds leave it there.
+Fails on: SEPARATED bodies (zero flips, min|d| flat across grids), TANGENT GRAZE (flips ~0 or unstable, angle ~0), KNIFE (angle at the upper bound). Three synthetic controls must be built before this is called a test.
+## NAMED GAP: PENETRATION DEPTH IS UNMEASURED (not zero, not forgotten)
+The crossing is real, so depth is a design quantity: the skin has to drape over the shared material. gap2 cannot read it. phi_B/|grad phi_B| is a distance only near phi_B's zero set,
+and away from it the gradient can vanish, which is where -13093 and -50 came from. A real depth needs a true distance, mesh or sphere trace.

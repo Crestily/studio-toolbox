@@ -76,7 +76,8 @@ def dist(f, P):
 print('closest approach of the two RAW surfaces over the jaw corner band x 0.900-1.050, z 1.500-1.600 (651 stations)')
 print(' distances in mm, |phi|/|grad phi|, no mesh. rho and reach printed so the ratio has its noun.')
 print(' setting | rho mm | reach mm | jaw->head min (at x, z) | head->jaw min (at x, z) | rho/gap')
-for k in (1.0, 0.45):
+# roots read from ROOTS so the same grid can be applied to any candidate (added 10:06 5 Dec for the four-point series)
+for k in ([float(x) for x in os.environ['ROOTS'].split(',')] if 'ROOTS' in os.environ else (1.0, 0.45)):
     os.environ['HJAW_ROOTR'] = str(k)
     importlib.reload(HH)
     net = build(HH.JOINT_K)
