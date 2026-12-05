@@ -358,3 +358,39 @@ SCALE BARS, PROJECT CONVENTION. Three agents reached the same answer independent
 width w spans its endpoints inclusively, so measuring the drawn bar out of the saved file reads one to two pixels long,
 and the honest form is the measured value with the one-pixel equivalent beside it and the declared value beside that -
 "62 px at 587.3 px/m = 0.1056 m (+/- 0.0017 m, one pixel), declared 0.1024 m - agrees within two endpoint pixels".
+
+THE RINGS IN THE TOP VIEW, MEASURED, AND THE PREDICTION THAT FAILED. The pass-12 sheet showed faint concentric rings
+across the seat pan that the 3.0 and 4.0 mm sheets do not. Three explanations were on the table: the dish contour
+resolving itself, a wall band that is not an integer number of cells (12 mm is 4.8 cells at 2.5 mm, 4.0 at 3.0 mm,
+3.0 at 4.0 mm), and an image-grid alias. A build at h=2.4 mm, where 12 mm is exactly 5.0 cells, was the test.
+
+It failed. h=2.4 mm shows MORE structure than h=2.5 mm, not less: 85 direction reversals along a seat row against 83,
+at the same median pitch of 4.77 mm. The integer-cells hypothesis is wrong, and it is wrong in the direction that
+matters - the wall dividing exactly by the cell does not clean the surface up.
+
+What the rings are, measured on two instruments. First, they are not concentric contour bands at all: an azimuthal
+average of the grey about the dish axis has ZERO steps of 2 grey levels or more at every cell (3 to 6 steps of one level,
+at every cell including 3.0 and 4.0 mm). So "concentric rings" was my reading of a pattern that is not concentric, and
+the row-reversal count I first used is a plateau-type instrument - the same fault the band counter had.
+
+Second, the pitch follows the CELL, not the shape and not the image grid. Median pitch along a seat row: 4.77 mm at
+2.5 mm (1.91 cells), 4.77 mm at 2.4 mm (1.99 cells), 5.57 mm at 3.0 mm (1.86 cells), 7.16 mm at 4.0 mm (1.79 cells).
+Control on the image grid: at 2.5 mm, rendering the same top view at 720 px and at 1440 px leaves the pitch at 4.77 mm
+while it doubles in pixels (3.00 px to 6.00 px), and halves the per-pixel grey step (1.09 levels to 0.57). The pitch is
+in the mesh; the pixel grid only decides how many pixels a cycle gets.
+
+What makes it VISIBLE only at the fine cells is that step per pixel, not the amplitude: the excursion over one cycle is
+about 2 to 3 grey levels at every cell, but a cycle is 3 px wide at 2.5 mm and 4.5 px wide at 4.0 mm at 629 px/m, so
+only the fine builds put a visible ripple inside one pixel. This is a RENDER-side visibility of a MESH-side ripple, and
+the two must not be quoted as one number.
+
+LAW, from the failed prediction: A PREDICTION THAT FAILS IS A RESULT AND GOES IN THE LOG WITH THE NUMBER THAT KILLED IT.
+A build is cheap; a plausible mechanism left standing is not.
+
+CREASES ARE LINES, BUT QUOTE THE EXPONENT WITH ITS WINDOW. Crease count against 1/h across four cells - 7161 at 4.0 mm,
+8724 at 3.0, 10212 at 2.5, 10392 at 2.4, against 430620 / 766200 / 1108884 / 1199652 edges - fits exponent 0.74 over
+1.67x in 1/h. An area-driven population would be 2, a line population 1, a fixed unresolved set 0. The local exponents
+are 0.69 (4.0 to 3.0), 0.86 (3.0 to 2.5) and 0.43 (2.5 to 2.4), so the population is line-like, not area noise, but the
+exponent is not stable over this range and the last step is nearly flat: 10392 against 10212 for a 4% finer cell. The
+crease FRACTION falls 1.66% to 0.87% across the four cells, which is the same fact seen the other way - the creases grow
+slower than the area. Quote 0.74 with the four cells and the three local values, never 0.74 alone.
