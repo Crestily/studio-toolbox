@@ -67,6 +67,13 @@ PRIMARIES = int(os.environ.get('EPRIM', '1'))
 # 8.0 of which measures 6.87 of actual dihedral, because a rotation and a leading-edge slope are different quantities.
 # A knob whose name is the output is a knob the next person sets to the output and gets something else.
 WING_DIHED = float(os.environ.get('EWING_ROT_DEG', '8.0'))
+# THE TIP FLOOR IS A MESHER CONSTRAINT WEARING A SHAPE'S NAME. A feather tip that narrows to a mathematical point
+# collapses the grid's last row onto a line and every quad there is degenerate (22 per primary, 30 on one rectrix,
+# measured). The floor is therefore NOT a shape decision: it is the bluntest a point the grid can carry. It is named
+# as the constraint it is and its resolved value is printed with the build, and a sheet that shows a rounded tip says
+# so. The general primitive - a sheet terminated by a ring - is expected to remove this parameter entirely, because a
+# ring lets the tip be as sharp as the form wants.
+PRIM_TIP_FLOOR = float(os.environ.get('EPRIM_TIP_FLOOR', '0.15'))
 PRIM_ANG = float(os.environ.get('EPRIM_ANG', '39'))
 PRIM_L = float(os.environ.get('EPRIM_L', '0.72'))
 # EPRIM2=1 builds the primaries as an INHERITED row on a cambered carrier instead of as flat vanes in the wing plane.
@@ -589,7 +596,7 @@ def tail_fan_carrier(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, 
             # collapses the grid's last row onto a line, and every quad in that row is a degenerate triangle - the
             # audit found 22 per primary and 30 on one rectrix for exactly this. A real feather tip is rounded, not a
             # point, so the floor is the honest shape as well as the non-degenerate one.
-            tip = np.where(t > 0.85, np.sqrt(np.clip(1.0 - ((t - 0.85) / 0.15) ** 2, 0.0225, 1.0)), 1.0)
+            tip = np.where(t > 0.85, np.sqrt(np.clip(1.0 - ((t - 0.85) / 0.15) ** 2, PRIM_TIP_FLOOR ** 2, 1.0)), 1.0)
             c01, h01 = 0.5 * (1.0 + c), 0.5 * half
             return c01 - h01 * tip, c01 + h01 * tip
         rects.append((0.02, Li / L, band))
@@ -639,7 +646,7 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
         wq = W * (1.0 - 0.45 * s[:, None]) * (1.0 - 0.12 * (2 * q[None, :] - 1) ** 2)
         # A FEATHER TIP IS ROUNDED, NOT TRUNCATED. The stagger lives in the end radius; the end itself is an ellipse,
         # so nine steps read as plumage rather than as a saw.
-        tipf = np.where(s > 0.85, np.sqrt(np.clip(1.0 - ((s - 0.85) / 0.15) ** 2, 0.0225, 1.0)), 1.0)
+        tipf = np.where(s > 0.85, np.sqrt(np.clip(1.0 - ((s - 0.85) / 0.15) ** 2, PRIM_TIP_FLOOR ** 2, 1.0)), 1.0)
         wq = wq * tipf[:, None]
         # STAGGERED LENGTHS: the middle pair of rectrices is longest and each neighbour shorter, which is what makes a
         # fan read as feathers rather than a paddle. Ten blades ending on one radius is a paddle; the same ten with a
@@ -701,7 +708,7 @@ def wing_primaries(n=6, L=None, W=0.075, th=0.0012, gap=0.0002, spread=18.0, sta
             off = nrm * (rank * (th + gap))
             Li = L * (0.84 + 0.16 * t)                  # the outermost primary is the longest
             wq = W * (1.0 - 0.35 * s[:, None]) * (1.0 - 0.15 * (2 * q[None, :] - 1) ** 2)
-            tipf = np.where(s > 0.86, np.sqrt(np.clip(1.0 - ((s - 0.86) / 0.14) ** 2, 0.0225, 1.0)), 1.0)
+            tipf = np.where(s > 0.86, np.sqrt(np.clip(1.0 - ((s - 0.86) / 0.14) ** 2, PRIM_TIP_FLOOR ** 2, 1.0)), 1.0)
             wq = wq * tipf[:, None]
             P = (root[None, None, :] + off[None, None, :] + s[:, None, None] * Li * d[None, None, :]
                  + (q - 0.5)[None, :, None] * wq[:, :, None] * np.cross(d, nrm)[None, None, :])
@@ -709,6 +716,8 @@ def wing_primaries(n=6, L=None, W=0.075, th=0.0012, gap=0.0002, spread=18.0, sta
             out.append(_vane(P, Tv))
     print('wing primaries: %d per wing, %.0f mm long (outermost) to %.0f mm (innermost), %.0f mm wide, %.0f deg off the '
           'SPAN axis, hanging BACK into the chord' % (n, 1000 * L, 1000 * L * (0.84 + 0.16 * 0), 1000 * W, PRIM_ANG))
+    print('  tip width floor %.0f %% of the vane width (%.2f mm) - A MESHER CONSTRAINT, not a shape choice: a point tip '
+          'collapses the grid row and every quad there is degenerate' % (100 * PRIM_TIP_FLOOR, 1000 * W * PRIM_TIP_FLOOR))
     return out
 
 
