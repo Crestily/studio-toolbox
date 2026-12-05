@@ -3660,3 +3660,22 @@ leaves the hole its neighbours were stitched around.
 The shape of the real fix follows from that and is NOT "loosen the filter": a split that produces an exactly-degenerate piece is not a split
 at all - the "vertex" is already on the edge geometrically, so the other piece equals the original triangle and nothing needs to be added.
 The fix is to refuse that split instead of emitting the degenerate pair and deleting half of it afterwards. Not made tonight.
+
+## 12:27 AM - THE 225 MEASURED AS THE CUT'S OWN OUTPUT: NINE LOOPS, ONE OF THEM 189 EDGES
+
+Repair OFF (`_fix_tjunctions` replaced by an identity function), saved operands, 11.8 s:
+  360205 faces, 231 boundary edges, 0 non-manifold, 0 flipped
+  (231 rather than 225: 225 is the count entering the repair; with the repair off the pipeline's later filters add 6. Same object, two stages.)
+
+BOUNDARY EDGES GROUPED INTO CONNECTED LOOPS: 9 loops. Sizes 189, 6, 6, 6, 6, 6, 6, 3, 3.
+  histogram: one loop of 189 (82 per cent of all edges), six loops of exactly 6, two loops of exactly 3.
+
+The 6-edge loops are hexagonal holes (two triangles missing from a fan); the two 3-edge loops are the pinned defect's shape exactly. The
+189-edge loop is a single continuous SEAM failure - the cut boundary failing to close along most of its length - and it is 82 per cent of
+the problem. So the answer to "are these the same defect as the pinned case" is: two of the nine are, and 189 of the 231 edges are not.
+
+That also means fixing the degenerate-split filter would remove the small holes and leave the seam untouched: the seam is the cut's failure,
+not the repair's.
+
+NOT OBTAINED: the per-loop dihedral angle and distance to the nearest contact. The probe printed the sizes and then stopped silently before
+the per-loop geometry, twice. The failure is in the print loop, not in the measurement - the same probe computes the sizes fine and takes 12 s.
