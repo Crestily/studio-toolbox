@@ -4047,3 +4047,21 @@ Six instances in one night, each caught by a second instrument, none caught by r
 4. "11 honest vertices" - a rounded print was compared against exact vertex ids. Second instrument: exact coordinate comparison.
 5. "The pair was never made" - the pairing probe's broad-phase list was read as a geometric statement. Second instrument: classify each point by what it lies inside.
 6. "134 of 225 open edges are T-junctions" - a KDTree radius derived from the open edges' own length distribution silently excluded longer partners. Second instrument: the exhaustive line test with no radius, which returned 225 of 225.
+
+## 2:19 AM — DIAGNOSTIC, not a fix: the pass with its tolerance set to the weld tolerance
+CONFIGURATION: same raw bodies as 2:18 (pieces + weld + first area filter, repair NOT run), `_fix_tjunctions` called with tol = wtol instead of tol = TOL_REL*scale. Cube wtol 1.470e-05 (shipped tol 4.899e-09), tower wtol 4.037e-04 (shipped tol 1.346e-07). Nothing here is shipped.
+
+Cube: closes in one round, 52 -> 80 faces, 64 -> 0 open half-edges, min face area 1.25e-02, no face <= 1e-12. The shipped tolerance already closed it, so this run only shows the looser tolerance does no harm there.
+
+Tower, one round at a time from the raw body:
+- round 1: 225 -> 108 open half-edges, 360207 -> 360254 faces, min face area 3.61e-18, 5 faces <= 1e-12 (the raw body has none)
+- round 2: 108 -> 42 open, min area 1.58e-18, 4 faces <= 1e-12
+- round 3: 42 -> 34 open, min area 1.12e-18, 7 faces <= 1e-12
+- round 4: 34 -> 33 open, min area 1.12e-18, 8 faces <= 1e-12
+- rounds 5 and 6: 33 open, unchanged, break
+
+So the 63 DO partly fall: 30 of them, and 33 remain. The ones that remain are the containment class the pass has no branch for (an open edge lying strictly inside a longer edge carrying two faces). And the trade is explicit: 30 open half-edges bought with 8 faces of area <= 1e-12 where the raw body had none, min area 1.12e-18 against 1.01e-07 at the start. This is the tolerance-for-green trade main ruled out at 12:28 AM, measured rather than argued: the looser tolerance does not close the body, it converts 30 open edges into 33 open edges plus 8 degenerate faces. Not shipped, and no tolerance change proposed.
+
+## 2:21 AM — reporting fix: `_fix_tjunctions` now counts its own exit
+Reporting change only, no coordinate, tolerance or split decision moved. `LAST['tj_passes']` now records one entry per call: examined (open half-edges examined), splits (split points made), rounds_used, open_before, open_after, and exit, which is one of closed / no-splits-found / rolled-back / rounds-exhausted. A call that returns with open edges prints one line naming the exit and the remaining count instead of leaving through the same silent `break` as a closed body. The line reads, on fin: `_fix_tjunctions exit=rounds-exhausted after 6 round(s): examined 930 open half-edge(s), made 66 split(s), 153 open half-edge(s) REMAIN`.
+Verified after the change, one tree, one session: pinned `test_bool1_contact_set.py` 0 failure(s); fin unchanged (11351 faces both with drop_fins on and off, 0 fin pairs, same FAIL as the baseline); perm and stack unchanged (same OutputError text and same first bad edge coordinates); union_step unchanged at 44 open boundary edges, the authorised 44, with its raw pin at bnd 27 under a 43 ceiling. The only difference in any of the four is the added reporting line.

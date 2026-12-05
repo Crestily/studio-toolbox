@@ -778,12 +778,21 @@ def _delivered(V, F, tol):
 
 def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
+    # A PASS THAT GIVES UP MUST SAY SO (main, 2:17 AM). The loop used to leave through the same `break` for a closed body and for one
+    # still carrying open edges, so the caller could not tell "nothing to do" from "gave up" - the same shape as a gate line that is
+    # silent both on success and on not-running. Measured 2:18 AM: on the 360207-face pass-through body the pass took 225 open
+    # half-edges to 63 in round 1, then found nothing in rounds 2-14 and returned 63 open edges with no error and no count.
+    # This is a reporting change only: no coordinate, no tolerance, no split decision moves, and the geometry is identical before and after.
+    _tj = dict(examined=0, splits=0, rounds_used=0, open_before=None, open_after=None, exit='rounds-exhausted')
     for _ in range(rounds):
         d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
         key = u[:, 0].astype(np.int64) * len(V) + u[:, 1]
         uk, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
         bnd = np.nonzero(cnt[inv] == 1)[0]                           # half-edge slots on boundary edges
-        if len(bnd) == 0: break
+        if _tj['open_before'] is None: _tj['open_before'] = int(len(bnd))
+        _tj['examined'] += int(len(bnd)); _tj['rounds_used'] += 1
+        if len(bnd) == 0:
+            _tj['exit'] = 'closed'; break
         bv = np.unique(d[bnd]); tree = cKDTree(V[bv])
         ea, eb = d[bnd, 0], d[bnd, 1]
         mid = (V[ea] + V[eb]) / 2; rad = np.linalg.norm(V[eb] - V[ea], axis=1) / 2 + tol
@@ -800,7 +809,9 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 if t <= 1e-9 or t >= 1 - 1e-9: continue
                 if np.linalg.norm(V[v] - (a + t * ab)) <= tol:
                     splits.setdefault(int(bnd[k] // 3), []).append((int(bnd[k] % 3), int(v), t)); found += 1
-        if not found: break
+        _tj['splits'] += int(found)
+        if not found:
+            _tj['exit'] = 'no-splits-found'; break
         keep = np.ones(len(F), bool); new = []
         for f in splits: keep[f] = False
         # A SPLIT MUST NOT EMIT A TRIANGLE THAT ALREADY EXISTS. Measured 6:09 PM: this function took the 2 over-used edges the weld leaves
@@ -961,6 +972,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             if not QUIET_RETRY:
                 print('bool1: _fix_tjunctions ROLLED BACK the whole pass: boundary edges %d -> %d, non-manifold %d -> %d, %d proposals, %d refused'
                       % (_b0, _b1, _n0p, _n1p, len(splits), _skipped), file=__import__('sys').stderr)
+            _tj['exit'] = 'rolled-back'
             break
         _p['committed'] = 1
         FIX_LAST.setdefault('passes', []).append(_p)
@@ -973,6 +985,14 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                   'face(s) whose own classification says they are inside the other operand' % (_skipped, _replaced),
                   file=__import__('sys').stderr)
         F = _Fc
+    _d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); _u = np.sort(_d, axis=1)
+    _k = _u[:, 0].astype(np.int64) * len(V) + _u[:, 1]
+    _cnt = np.unique(_k, return_counts=True)[1]
+    _tj['open_after'] = int((_cnt == 1).sum())
+    LAST.setdefault('tj_passes', []).append(_tj)
+    if _tj['open_after'] and not QUIET_RETRY:
+        print('bool1: _fix_tjunctions exit=%s after %d round(s): examined %d open half-edge(s), made %d split(s), %d open half-edge(s) REMAIN'
+              % (_tj['exit'], _tj['rounds_used'], _tj['examined'], _tj['splits'], _tj['open_after']), file=__import__('sys').stderr)
     return V, F
 
 
