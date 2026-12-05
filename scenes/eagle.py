@@ -41,6 +41,7 @@ GROOVE = float(os.environ.get('EGROOVE', '0.0'))
 # beak length multiplier: the local-edit test (criterion 6) changes this one number and nothing else
 BEAK_SCALE = float(os.environ.get('EBEAK', '1.0'))
 CERE = int(os.environ.get('ECERE', '1'))
+BROW = int(os.environ.get('EBROW', '1'))
 RING = int(os.environ.get('ERING', '1'))
 SOCKET = float(os.environ.get('ESOCKET', '0.0'))
 EYE_Y = 0.026
@@ -48,6 +49,7 @@ TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
 # wing chord at shoulder / elbow / wrist / hand, metres (chord 0.593 includes the primaries; the arm carries the front)
 SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
 TAIL_FAN = int(os.environ.get('ETAILFAN', '1'))
+TAIL_DROOP = float(os.environ.get('EDROOP', '12.0'))
 WING_CHORD = tuple(float(x) for x in os.environ.get('ECHORD', '0.200,0.175,0.135,0.105').split(','))
 
 
@@ -209,6 +211,12 @@ def claw_section(u):
     return (np.maximum(r, 0.0008), np.maximum(r, 0.0008) * 0.75, 2.3)
 
 
+def brow_section(u):
+    """A ridge, not a tube: shallow sagittally, thin laterally, so it stands off the skull as a shelf."""
+    u = np.asarray(u, float)
+    return (0.0055 - 0.0025 * u, 0.0032 - 0.0014 * u, 1.6)
+
+
 def cere_section(u):
     u = np.asarray(u, float)
     r = 0.0115 - 0.002 * u
@@ -281,6 +289,13 @@ def bones():
     tp = tp[0] + (tp - tp[0]) * TAIL_SCALE
     # the bone stops INSIDE the fan: a carrier that shows beyond its plumage reads as construction, not as a bird
     tp = tp[0] + (tp - tp[0]) * 0.62
+    # AND IT LIES IN THE VANE PLANE. The fan was rotated to a vertical plane and drooped; the bone kept its old
+    # direction, so it ended up OUTSIDE the blade. The carrier takes the same droop and the same roll.
+    _ax0 = tp[-1] - tp[0]; _ax0 /= np.linalg.norm(_ax0)
+    _lat0 = np.cross(np.array([0.0, 0.0, 1.0]), _ax0); _lat0 /= np.linalg.norm(_lat0)
+    _rot = np.radians(TAIL_DROOP)
+    _ax1 = _ax0 * np.cos(_rot) - np.cross(_lat0, _ax0) * np.sin(_rot)
+    tp = tp[0] + np.outer((tp - tp[0]) @ _ax0, _ax1)
     # A tail is a FAN of rectrices: wide and thin, widening to the tip, and SQUARE-CUT at the end rather than
     # round-capped - a round cap is what made it read as a blunt slab. The fan itself (separate feathers on this
     # carrier) is the next piece; this is the carrier the fan will sit on.
@@ -302,6 +317,13 @@ def bones():
         b.append(S.Bone('beak', pts, beak_section, parent='skull'))
         lp = np.array([[0.216, 0, 0.408], [0.234, 0, 0.407], [0.2475, 0, 0.4045]])
         b.append(S.Bone('beakLower', lp[0] + (lp - lp[0]) * L, lower_beak_section, parent='skull'))
+        if BROW:
+            # THE BROW RIDGE: an eagle's face reads from the ridge over the eye as much as from the hook. A short bone
+            # along the skull's upper edge, standing proud of it, so the eye sits under a shelf.
+            for s2, sfx in ((1.0, 'R'), (-1.0, 'L')):
+                b.append(S.Bone('brow' + sfx,
+                                [(0.203, s2 * 0.0195, 0.4355), (0.187, s2 * 0.0250, 0.4405),
+                                 (0.168, s2 * 0.0270, 0.4415)], brow_section, parent='skull'))
         if CERE:
             b.append(S.Bone('cere', [(0.202, 0, 0.420), (0.216, 0, 0.423)], cere_section, parent='skull'))
         if RING:
@@ -437,11 +459,12 @@ def _vane(P, th):
     return V, np.array(F, int)
 
 
-def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=0.22, droop=12.0, nu=22, nv=7):
+def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=0.22, droop=None, nu=22, nv=7):
     """A fan of n rectrices on the tail's own plane: each vane a rectangle in that plane, rotated about the tail root,
     and separated in RANK along the plane's normal by rank*(th + gap) - an offset family, so crossing is impossible
     by construction (inherit1's from_carrier form with a flat carrier). Root overlap and tip separation are printed:
     a row that closes at the root and opens at the tip is what a fan is."""
+    droop = TAIL_DROOP if droop is None else droop
     p0 = np.array(TAIL_BASE)
     p1 = np.array([-0.410, 0.0, 0.108]); p1 = p0 + (p1 - p0) * TAIL_SCALE
     ax = (p1 - p0) / np.linalg.norm(p1 - p0)
@@ -464,6 +487,10 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
         rank = abs(i - 0.5 * (n - 1))
         off = nrm * (rank * (th + gap))
         wq = W * (1.0 - 0.45 * s[:, None]) * (1.0 - 0.12 * (2 * q[None, :] - 1) ** 2)
+        # A FEATHER TIP IS ROUNDED, NOT TRUNCATED. The stagger lives in the end radius; the end itself is an ellipse,
+        # so nine steps read as plumage rather than as a saw.
+        tipf = np.where(s > 0.85, np.sqrt(np.clip(1.0 - ((s - 0.85) / 0.15) ** 2, 0.0, 1.0)), 1.0)
+        wq = wq * tipf[:, None]
         # STAGGERED LENGTHS: the middle pair of rectrices is longest and each neighbour shorter, which is what makes a
         # fan read as feathers rather than a paddle. Ten blades ending on one radius is a paddle; the same ten with a
         # declared stagger is a hand.
