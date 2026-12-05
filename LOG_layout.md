@@ -723,3 +723,14 @@ mechanism as the creases refusal: a coarse weld joins vertices that are distinct
 edge. The stored mesh, drum by drum and merged, is closed and manifold.
 (`scripts/probe_weld_edges.py` also prints a 210-edge count at a GRID-rounding weld; that number is the rounding's artefact - a grid weld
 over-merges neighbouring vertices - and is not quoted as a finding. The FC.Mesh comparison at two tolerances is the evidence.)
+
+### The two checks that were "not measured" now run, at the tolerance where the model is clean
+FOLDBACKS and CREASES were refused because `formcheck1.creases` welds at 1e-5 x the diagonal and the coarse weld invents the non-manifold edges
+it then refuses on. Measured on the TIGHT weld (1e-9 x the diagonal) both run:
+  FOLDBACKS 659 of 123,153 edges over 150 deg (h 500.0 mm, cell 500.0 mm) - FAIL
+  CREASES 3.20% of edges, 3,942 concave edges over 25 deg at h 460.3 mm; 317 chains kept, 8 thin, 131 dropped short; sharpest concave 148.0 deg
+So the verdict is no longer PARTIAL: both checks ran. FOLDBACKS READS FAIL and that is a NEW result, not a regression - the check has never run
+on this body before. 659 edges over 150 deg is a large number for a form with sharp window reveals and 116 openings; whether they are the
+reveals, the folds at the drum seams or something else is NOT established, and the next run locates them by coordinate before anything is
+claimed. The lesson the parent named: A WELD TOLERANCE IS A DECISION ABOUT WHAT COUNTS AS THE SAME VERTEX AND IS NEVER NEUTRAL - too coarse
+invents the defects the checks then report (this sheet), too tight misses a near-duplicate at 4.7 microns (the boolean builder's step 4).
