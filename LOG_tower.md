@@ -274,3 +274,32 @@ which are known quantities, and the old probe measured across a fixed interval s
 STILL OPEN, and it is a POSITION question rather than a magnitude one: the MESH steps at z = 31.25 / 63.00 / 93.00, i.e. 1.25,
 3.00 and 3.00 m ABOVE the nominal terrace heights where the formula puts the discontinuity (30 / 60 / 90). The magnitude
 matches the formula to 18 mm, so the profile is right; where the transition sits in z is not explained yet.
+
+## pass 70 - the step POSITION is not the instrument: the setback is placed at u, not at z
+
+Measured the scene's own section function rather than a mesh instrument: `_loop(u)` at the three u values where the
+section's terrace term changes (u = 0.25, 0.50, 0.75) returns a ring at
+
+    u=0.25 -> z 31.396 m      u=0.50 -> z 62.994 m      u=0.75 -> z 93.014 m
+
+while the declared terraces, the plates and the labels are at TERRACE_Z = 30 / 60 / 90 m, which is
+
+    u_at_z(30) = 0.23888      u_at_z(60) = 0.47642      u_at_z(90) = 0.72261
+
+The rail's z is not linear in u (its control points are at u = 0, 0.35, 0.70, 1.00 - the same non-linearity that
+once put an opening 2.3 m above its label). So the envelope's setback lands 1.396 / 2.994 / 3.014 m above the terrace
+it is meant to be the edge of. That is the whole position offset; it is not a measurement artefact and it is not
+the taper.
+
+Ramp width, measured on the 0.05 m area-equivalent profile of the cut export: the profile leaves the drum's trend at
+z 31.05 and rejoins the drum above at 31.55 (0.50 m), and at 62.80 / 63.25 (0.45 m), at 3.66 and 3.91 m/m (75 and 76
+deg). The mesh closes the discontinuity over one vertex row, so a peak detector reports the middle of that row - about
+0.25 m high - which accounts for the last quarter metre and none of the first 1.4 to 3.0.
+
+Consequence for the object: the plates at 30/60/90 are buried. The wall above each plate keeps the wide radius for
+another 1.4-3.0 m before the setback, so the deck at the declared height is inside stone and reads as the 5 mm proud
+ring PLATE_OUT makes. The terraces as built are chamfered drum transitions, not decks at their declared heights.
+
+Instrument note: probe_step6 (wall-only, face-area weighted) and probe_step7 (max radius per band) are both
+contaminated - the rail bands and the plates add stone at the same heights, and the upper trend fits came out at
+-2.29 m/m in places. Neither figure is used. probe_step7 is kept as the record of that.
