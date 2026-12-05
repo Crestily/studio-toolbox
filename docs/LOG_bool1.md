@@ -1894,3 +1894,61 @@ changes it is the check running on more than one body in the same commit, which 
 4. QUEUE FROM HERE: the tower acceptance block, as recorded at 6:13 PM - it builds, or it refuses and names the edge, the face, the
 centroid's distance to the other operand and the cell that made parity unstable; a refusal with a named ambiguity is a pass; nothing is
 tuned to make it build. Then the full test set in both columns, which was interrupted by the run limit and is NOT reported as run.
+
+## 6:20-6:27 PM - POSITIVE CONTROL REFUTES THE CLASSIFICATION TEST, FIX APPLIED, PAIR UNION RE-MEASURED
+
+### 1. The parity query is sound (control, part 1)
+Small box 2 mm div 2 wholly inside a 10 mm div 4 box: all 48 inner-face centroids read inside the outer box; 0 of 192
+outer-face centroids read inside the inner box; a point 50 mm away reads outside. `inside(mesh, pts, method='parity')`
+answers correctly, so a zero from it is a statement about the geometry, not about the instrument.
+
+### 2. The nested subtract is clean and does not exercise the branch (control, part 2)
+subtract(outer, inner): 240 faces, 0 nm, 0 flipped, 0 boundary, volume 992.000000 = 1000 - 8.
+union(outer, inner): 192 faces, volume 1000.000000. No collision arises, so neither body can test the classification.
+
+### 3. A constructed collision DOES exercise it, and before the fix the branch never ran (control, part 3)
+f=(a,b,c) with v on edge (a,b); the split of f at v yields (a,v,c)+(v,b,c). E=(a,v,q) shares the directed edge (a,v) with
+the first half but is a different triangle, so dropping E and keeping it give different geometry. E's centroid sits inside
+a box built around it, by construction. Before the fix, three runs gave the SAME output [(0,3,4),(3,1,2)] - E inside,
+E outside, and no channel at all. Cause: `_dupe = _k in _have or any(directed edge in _dir)` ran first, and _have/_dir were
+seeded with every kept face, so any collision with an existing face was classed a duplicate and skipped before `_hit` was
+computed. `_replaced` was structurally 0: an instrument whose output is fixed by construction.
+
+### 4. Second fault: a refused split deleted its own parent
+`keep[f]=False` was set for every split face and never restored, so "refuse and let the hole stay visible" removed f and
+added nothing. A hole the code created.
+
+### 5. The fix
+Collisions are now split into two sets: a collision with a piece this pass already added is a duplicate (skip); a
+collision with a face already on the surface goes to the classification. A refused split restores its parent face
+(`keep[f]=True`) and discards what that face had already contributed. After the fix the control discriminates:
+  E inside  -> [(0,3,2),(3,1,2)]   E dropped, split taken
+  E outside -> [(0,1,2),(0,3,4)]   E kept, parent restored, split refused
+  no channel-> [(0,1,2),(0,3,4)]   same as refused
+
+### 6. Pair union re-measured (one tree, one session, repair off)
+Raw assembly unchanged by the fix: 10984 assembled, 10836 after weld, 2 over-used / 2 nm / 2 flip / 1764 boundary.
+  3 area filter tol*tol        10834 / 2 / 1768
+  4 _fix_tjunctions no channel 11471 / 12 / 92
+  4 _fix_tjunctions channel    11474 / 14 / 89      REPLACED 0,1,0,0,0,0 = ONE face
+  5 area filter 0.01           11470 / 12 / 92      11473 / 14 / 92
+  6 duplicate-triple drop      11470 / 12 / 92      11473 / 14 / 92
+  (faces / over-used edges / boundary edges)
+Pre-fix the same stage measured 11477 / 2 / 43. THAT 2 WAS THE DUPLICATE GUARD SKIPPING SPLITS, NOT THE CLASSIFICATION
+ACHIEVING ANYTHING, and the restore-parent change is what moved it to 12. STAGE 4 = 2 DOES NOT SURVIVE: it was measured on
+a path that could not run. This is not a regression and must not be read as damage.
+
+### 7. The branch is reachable and does not help on this body
+One face dropped in the whole pair union. Stage 4 with the channel: 14 over-used / 89 boundary against 12 / 92 without it.
+One fewer hole, two more over-used edges. That is one firing and is not a mechanism proved or refuted on real bodies.
+
+### 8. My own instrument was misaligned first, and the tree was not
+My first measurement carried the side channel as `V,F,S2 = weld(..., keep_mask=True)` and passed S2 - the KEEP MASK -
+where side values belonged, so `_sd = int(side[_hit])` read a boolean off a mask. It produced REPLACED 13, reported at
+6:22 PM and withdrawn at 6:27 PM. core/bool1.py:825 does it correctly (`side = side[_wm]`, then the area mask, and a
+printed line if the lengths disagree). The bug was in the throwaway script.
+
+### 9. Not done
+The audit gate has not run to completion on this tree (cut off at the 100 s bash limit once). Nothing pushed.
+The tower's first drum-0 opening subtract is in the layout builder's tree; tests/data holds tower_merged_{V,F}.npy, which
+is the merged tower mesh and not that subtract, so it is not a substitute and its numbers were not guessed.

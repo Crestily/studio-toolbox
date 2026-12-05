@@ -687,6 +687,12 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         # the identical triples it emitted, turning a doubled face into a hole (45 faces removed, 49 boundary edges left beside the 37
         # over-used ones). The check is index-level, against the faces that are staying plus the ones already added in this round: no
         # coordinate moves, and the downstream filter has nothing left to delete.
+        # A COLLISION WITH AN EXISTING FACE IS A DECISION; A COLLISION WITH A PIECE THIS PASS ALREADY ADDED IS A DUPLICATE.
+        # Measured 6:20 PM on a constructed control: the earlier guard tested every kept face, so any split triangle touching an
+        # existing face was classed a duplicate and skipped before the classification could run. The drop branch was unreachable
+        # for every input and _replaced was structurally 0 - a zero that was never a measurement. The two sets are now separate:
+        # _orig_* are the faces that were already on the surface (collision -> classify), _new* are the pieces added in this pass
+        # (collision -> duplicate, refuse, nothing to decide).
         _have = set(); _dir = set(); _by_key = {}; _by_dir = {}; _drop = set(); _replaced = 0
         for _fi in np.nonzero(keep)[0]:
             _tr = F[_fi]
@@ -694,6 +700,8 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             _have.add(_kk); _by_key.setdefault(_kk, int(_fi))
             for _i in range(3):
                 _de = (int(_tr[_i]), int(_tr[(_i + 1) % 3])); _dir.add(_de); _by_dir.setdefault(_de, int(_fi))
+        _orig_key, _orig_dir = dict(_by_key), dict(_by_dir)
+        _newk, _newdir = set(), set()
         _skipped = 0
         for f, lst in splits.items():
             tris = [tuple(F[f])]
@@ -706,24 +714,28 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                         if 1e-9 < t < 1 - 1e-9 and np.linalg.norm(V[v] - (pa + t * ab)) <= tol and v not in tr:
                             tris[ti] = (a, v, c); tris.append((v, b, c)); done = True; break
                     if done: break
+            _refused = False; _new_mark = len(new)
             for tr in tris:
                 _k = (int(min(tr)), int(np.median(tr)), int(max(tr)))
-                # a hit in the NEW set is a duplicate among the triangles this pass is adding: refuse, there is nothing to decide.
-                _dupe = _k in _have or any((int(tr[_i]), int(tr[(_i + 1) % 3])) in _dir for _i in range(3))
-                _hit = None if _dupe else (_by_key.get(_k) if _k in _by_key else next(
-                    (_by_dir[(int(tr[_i]), int(tr[(_i + 1) % 3]))] for _i in range(3)
-                     if (int(tr[_i]), int(tr[(_i + 1) % 3])) in _by_dir), None))
-                if _dupe:
-                    _skipped += 1; continue
+                _ds = [(int(tr[_i]), int(tr[(_i + 1) % 3])) for _i in range(3)]
+                if _k in _newk or any(_de in _newdir for _de in _ds):
+                    _skipped += 1; _refused = True; break            # duplicate among this pass's own pieces
+                _hit = _orig_key.get(_k)
                 if _hit is None:
+                    for _de in _ds:
+                        if _de in _orig_dir: _hit = _orig_dir[_de]; break
+                if _hit is None:
+                    _newk.add(_k); _newdir.update(_ds)
                     _have.add(_k)
-                    for _i in range(3): _dir.add((int(tr[_i]), int(tr[(_i + 1) % 3])))
+                    for _de in _ds: _dir.add(_de)
                     new.append(tr); continue
-                # THE COLLISION IS A DECISION, NOT A REFUSAL (main, 6:10 PM). The new triangle inherits the winding of the face it was
-                # cut from, so it always agrees with its own piece; the disagreement lives in the EXISTING face E. E belongs on this
-                # surface only if it is OUTSIDE the other operand, which is the same test that kept its piece in the first place. So
-                # classify E's centroid against the other operand: inside -> E is spurious, drop it and take the split triangle (the
-                # hole closes without a doubling); outside -> E is legitimate, refuse and let the hole stay visible.
+                # THE COLLISION IS A DECISION, NOT A REFUSAL (main, 6:10 PM). The new triangle inherits the winding of the face it
+                # was cut from, so it always agrees with its own piece; the disagreement lives in the EXISTING face E. E belongs on
+                # this surface only if it is OUTSIDE the other operand, which is the same test that kept its piece in the first
+                # place. Classify E's centroid against the other operand: inside -> E is spurious, drop it and take the split
+                # triangle; outside -> E is legitimate, refuse the split AND RESTORE the face that was cut, so a refusal leaves
+                # the surface exactly as it was instead of deleting a face and closing nothing (measured 6:20 PM: a refused split
+                # used to remove its parent face and add nothing, which is a hole the code made, not one it declined to close).
                 _decided = False
                 if side is not None and other is not None and _hit < len(side):
                     _sd = int(side[_hit]); _om = other[1 - _sd] if _sd in (0, 1) else None
@@ -733,14 +745,17 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                         except Exception: _ins = None
                         if _ins is True:
                             _drop.add(_hit)
+                            _newk.add(_k); _newdir.update(_ds)
                             _have.add(_k)
-                            for _i in range(3): _dir.add((int(tr[_i]), int(tr[(_i + 1) % 3])))
+                            for _de in _ds: _dir.add(_de)
                             new.append(tr); _decided = True; _replaced += 1
                         elif _ins is False:
-                            _skipped += 1; _decided = True
+                            _skipped += 1; _decided = True; _refused = True
                 if not _decided:
-                    _skipped += 1
-                continue
+                    _skipped += 1; _refused = True
+            if _refused:
+                keep[f] = True                                   # put the uncut face back
+                new = new[:_new_mark]                            # and drop whatever this face had already contributed
         if _drop:
             keep[np.fromiter(_drop, int)] = False
         if (_skipped or _replaced) and not QUIET_RETRY:
