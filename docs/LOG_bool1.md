@@ -914,3 +914,26 @@ REPRODUCIBILITY CAVEAT, and it is in the estimator not the mesh: the plain-min v
 MC in the earlier run and -0.23% in this one. The mesh is deterministic; the Monte Carlo estimate (2e6 samples) is not, and 0.1-0.2%
 is its error. Any volume percentage quoted against MC carries that.
 Non-monotonicity again, small parent round curve: 5.2, 5.6, 6.4, 7.3, 6.3 - rises then falls at the last sample.
+
+## 4:42 PM - the reference check found two things: the child is a FLAT-ENDED CYLINDER, and the MC union does not match the closed form
+
+Main asked for an exact volume instead of an MC reference. Doing that surfaced a shape bug first.
+
+1. `capsule_free` in core/test_fuse_join.py (lines 317-331) is NOT a capsule. Its SDF is a BOX in (radial, axial) coordinates:
+   min(max(dr, dz), 0) + hypot(max(dr,0), max(dz,0)) with dr = |w| - rad, dz = ||Q.ax - L/2| - L/2| - that is a flat-ended
+   cylinder, and the sharp rim is exactly the geometry that matters for a crease measurement. Verified by volume, one session:
+   MC inside that field = 1.5707e-02, and pi r^2 L = 1.570796e-02 to 4 significant figures; a capsule would be 1.9897e-02. So every
+   part C, D and E statement about a "capsule" child is a statement about a flat-ended cylinder, and the rim is a manufactured
+   sharp edge, not a smooth one.
+2. With the child as the flat-ended cylinder it actually is, the union has a closed form and I computed it exactly (1-D quadrature
+   over the axis, lens area of two circles, err 1e-15):
+     sphere Rp=0.13 + cylinder child: V_sph 9.202772e-03 + V_cyl 1.570796e-02 - V_int 2.536128e-03 = 2.237460707e-02
+     sphere Rp=0.25 + cylinder child: 6.544985e-02 + 1.570796e-02 - 5.383290e-03 = 7.577452001e-02
+   Part E's MC reference for the same config reads 2.1533e-02 for Rp=0.13, which is 3.8% BELOW the closed form - far outside the
+   0.15% MC noise measured across five seeds. So one of the two is wrong and it is not settled in this run.
+WHAT IS SETTLED: the MC reference cannot be the baseline either way. It moves 0.15% (sd) across seeds at 2e6 samples, and it disagrees
+with a closed form by 3.8%. Every volume percentage in parts A-E quoted against MC is therefore unanchored, and the plain-min mesh's
+volume accuracy - the baseline all the crease comparisons rest on - is still UNMEASURED.
+NEXT: settle the 3.8% (the intersection integral is the suspect: at t=0 the sphere cross-section radius 0.13 exceeds the cylinder
+radius 0.1, so the lens term is the full disc there), then replace the MC reference with the closed form for every sphere-parent
+config and re-quote the crease/volume comparisons against it.
