@@ -229,7 +229,12 @@ def _equal_turn(m, u_ref, dense=8000):
     _turn = np.abs((np.diff(np.r_[_ang, _ang[0]]) + 180.0) % 360.0 - 180.0)   # radians is what returned 12.56 deg
     _tot_turn = float(_turn.sum())
     _per = float(_L.sum())
-    _closure = float(np.linalg.norm(_P[-1] - _P[0]))
+    # _P is sampled endpoint=False, so |P[-1] - P[0]| is ONE ARC STEP, not a gap in the loop. It was printed as
+    # "closure error" and read as a 10.7 mm defect; it is the dense sample spacing (perimeter/dense = 11.5 mm).
+    # The true closure gap is the same point asked for twice, at theta = 0 and theta = 2*pi.
+    _step = float(np.linalg.norm(_P[-1] - _P[0]))
+    _gap = float(np.linalg.norm(np.asarray(surface_point(u_ref, 2.0 * np.pi), float)
+                               - np.asarray(surface_point(u_ref, 0.0), float)))
     _dia = float(np.ptp(_P[:, :2], axis=0).max())
     _w = np.maximum(_L / _per, _turn / max(_tot_turn, 1e-12))
     _cum = np.r_[0.0, np.cumsum(_w)]
@@ -241,15 +246,16 @@ def _equal_turn(m, u_ref, dense=8000):
     _lq = np.linalg.norm(_dq, axis=1)
     _aq = np.degrees(np.arctan2(_dq[:, 1], _dq[:, 0]))
     _st = np.abs((np.diff(np.r_[_aq, _aq[0]]) + 180.0) % 360.0 - 180.0)
-    print('[section] equal-turn: dense total turning %.2f deg (must be 360), closure error %.2e m, perimeter %.2f m, '
-          'diameter %.2f m' % (_tot_turn, _closure, _per, _dia))
+    print('[section] equal-turn: dense total turning %.2f deg (must be 360), true closure gap %.2e m, '
+          'dense sample step %.2e m, perimeter %.2f m, diameter %.2f m'
+          % (_tot_turn, _gap, _step, _per, _dia))
     print('[section] equal-turn result: %d samples, segment min %.4f med %.4f max %.4f m, facet step med %.3f '
           'p90 %.3f max %.2f deg'
           % (m, _lq.min(), float(np.median(_lq)), _lq.max(), float(np.median(_st)),
              float(np.percentile(_st, 90)), float(_st.max())))
-    if abs(_tot_turn - 360.0) > 1.0 or _closure > 3.0 * (_per / dense) or _lq.max() > _dia or _lq.min() < 1e-4:
-        raise ValueError('equal-turn: sampler did not produce a loop (turning %.2f, closure %.2e, seg %.4f..%.4f)'
-                         % (_tot_turn, _closure, _lq.min(), _lq.max()))
+    if abs(_tot_turn - 360.0) > 1.0 or _gap > 1e-6 * _dia or _lq.max() > _dia or _lq.min() < 1e-4:
+        raise ValueError('equal-turn: sampler did not produce a loop (turning %.2f, gap %.2e, seg %.4f..%.4f)'
+                         % (_tot_turn, _gap, _lq.min(), _lq.max()))
     return np.mod(_t, 2.0 * np.pi), _tot_turn
 
 
@@ -848,10 +854,24 @@ def _cut_openings():
 # opening number was taken on the cut mesh, and a picture looks authoritative in a way a number does not. The scene
 # cache pays the boolean once and reloads it, so the cost argument for the flag is gone. NOCUT=1 is the debug escape
 # and it says so out loud, because a silent escape is how the shell comes back.
+CUT_FAILED = None
 if os.environ.get('NOCUT') == '1':
     print('[build] NOCUT=1: the openings are NOT cut - this mesh is NOT the object the measurements describe', flush=True)
 else:
-    _cut_openings()
+    try:
+        _cut_openings()
+    except Exception as _e:
+        # AN EXPORT MUST NOT DEPEND ON A BOOLEAN THAT IS ALLOWED TO FAIL. The viewer agent asked for the shell with
+        # EXPORT=1 and lost the whole build to "not a valid solid... 7 boundary edges" - a closed, measured 4638 m3
+        # body that could not reach anyone because a cut three stages earlier threw. So: the failure is printed in
+        # full, the export still writes the uncut meshes, and the build exits 3. The file exists and the record says
+        # it has no openings; neither half is silent.
+        CUT_FAILED = '%s: %s' % (type(_e).__name__, _e)
+        print('[open] CUT FAILED - %s' % CUT_FAILED, flush=True)
+        if not os.environ.get('EXPORT'):
+            raise
+        print('[open] EXPORT is set, so the UNCUT meshes will be written: the exported file will have NO OPENINGS',
+              flush=True)
 if SCUT:
     import bool1 as _B2
     _z = float(os.environ.get('SECZ', 33.0))
@@ -971,3 +991,7 @@ if os.environ.get('EXPORT'):
     print('[export] %s  %.2f MB  groups %s  tris %d  verified %d arrays / %d values'
           % (_p, os.path.getsize(_p) / 1e6, sorted(MESHES),
              sum(len(_f) for _v, _f in MESHES.values()), len(_got), _n), flush=True)
+    if CUT_FAILED:
+        print('[export] THIS FILE HAS NO OPENINGS: the cut failed (%s). The mesh is the uncut envelope, and this '
+              'build exits 3 so no caller can mistake it for the cut object.' % CUT_FAILED, flush=True)
+        raise SystemExit(3)
