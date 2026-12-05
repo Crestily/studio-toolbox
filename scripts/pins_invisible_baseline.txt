@@ -21,7 +21,6 @@ core/test_core11.py
 core/test_core9.py
 core/test_depth1.py
 core/test_eye1.py
-core/test_form1.py
 core/test_fuse_join.py
 core/test_gate_unreadable.py
 core/test_join1.py
