@@ -3311,3 +3311,25 @@ THE CONSTRUCTION MATTERS AND IS PINNED IN THE TEST, because two attempts to rebu
 THAT THE SAME GEOMETRY GIVES 3, 6 OR 0 BOUNDARY EDGES DEPENDING ONLY ON HOW THE SAME BODIES ARE GROUPED INTO CALLS is the multiplicity
 condition showing itself in the instrument: the defect lives in the merge's bookkeeping of a global contact set, so the grouping that
 produces it is part of the case. Any future report of this defect must ship the grouping, not just the solids.
+
+## 11:39 PM - THE BUILD RE-RUN, ATTEMPTED AND NOT OBTAINED: the wall-clock window is the instrument, and the control clears the change
+
+Goal was to close the standing "common path unproven" claim on the landed union_many_verdict work by re-running the build.
+
+1. THE BUILD SCRIPT CANNOT RUN IN THIS CHECKOUT. renders_adv1/_test_block.py hardcodes ROOT = '/downloads' and imports core and core3 from
+   there, so in this layout it fails at import (ModuleNotFoundError: No module named 'core', then 'core3'). The build path that measured
+   109.9 s earlier was run against that other layout, not this one.
+
+2. SO THE EQUIVALENT CALL WAS RUN DIRECTLY: adv1.windows on the exact failing tuple, no wrapper, no oracle override (material).
+
+       POST-CHANGE tree (93ec2e7): did not finish inside 112 s, and did not finish inside 118 s.
+       PRE-CHANGE tree (d8779f7, same session, same host, one variable): did not finish inside 115 s.
+
+   The control is the result: BOTH trees exceed the window, so the duration is not attributable to tonight's change. The claim stays
+   UNPROVEN rather than disproven, and the reason it cannot be settled here is that a single call now costs more than the 120 s a bash call
+   is allowed, so a wall-clock comparison needs either a longer window or the machine that has /downloads.
+
+3. AND ONE COMPARISON I SHOULD NOT HAVE BEEN MAKING: the 104.0 s baseline was measured with CONTAIN_ORACLE='closure', the oracle my
+   harnesses set; the build's 109.9 s and every run today are 'material'. Two different instruments. The 104 s was never apples-to-apples
+   with anything measured since, which is the same lesson as the 0.7 s InsideUncontrolled at 9:36 - the oracle a harness sets must be the
+   oracle the build runs.
