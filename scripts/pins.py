@@ -48,7 +48,10 @@ PER_PIN_TIMEOUT = int(os.environ.get('STUDIO_PIN_TIMEOUT', '100'))
 # `chk(...)` reports 0 of 0, which reads exactly like a file where everything ran and nothing failed. It is the opposite: it is a
 # file the counter cannot see. Each entry here names the file AND the style that puts it out of reach.
 ZERO_SITE_OK = {
-    'core/test_cellalign.py': 'expression style: ok &= <cond>, printed per configuration - no assert, no chk(...)',
+    # EMPTY ON PURPOSE, 2026-12-05. core/test_cellalign.py was the last entry: its comparisons existed only as `ok &= good`, so the
+    # counter could see nothing and the file sat here as a named exception. It now calls chk() for each comparison (bacd875), and the
+    # gate reported 3/3 sites executed and 8 assertions on the unit that holds it BEFORE this entry was removed - so the removal is
+    # covered by a green that measured it. The dict stays because the rule in docs/AUTHORING.md needs somewhere to put the next one.
 }
 
 
