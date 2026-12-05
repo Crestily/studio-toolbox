@@ -4785,3 +4785,28 @@ no-splits-found with 20 open half-edges remaining), so the honest sentence is th
 consistent with the failure rather than independent of it. On the closed pinned target the same identity closes with residuals 1.6e-04,
 4.5e-13 and 0 and untiled scalars 3.797916e-05, 2.273737e-13 and 0 - no relocation of that size on the closed body either. Until someone
 shows relocation on a closed body, the finding belongs to failed bodies.
+
+## 5:10 AM - CORRECTION of the 5:02 entry: the scalar and the record list differ because the list is CAPPED AT 20, not because the counter is broken
+
+Found while looking for where the scalar came from: `lost_untiled=_lost_untiled[:20]` in the accounting record. The record list is a
+SAMPLE of the untiled faces, capped at twenty; the scalar sums all of them. So the sum of the stored records is not the untiled total by
+construction, and the 8.6 gap I reported at 5:02 is the cap, not a broken counter.
+
+WITHDRAWN from 5:02: "the untiled scalar disagrees with the records it is derived from by 8.6" and "the scalar and its own record list
+differ by 8.6 ... this time inside a single instrument". There was no instrument conflict there. The scalar was right and I compared it
+against a truncated sample - family member 4, a count over the wrong set, for the fourth time tonight, and this time the wrong set was
+one I had built myself.
+
+WHAT SURVIVES from 5:02 and 5:04, both measured independently of the cap:
+- THE BALANCE CLOSES: net area change = added piece area - lost face area, on every pass of both bodies, to print precision. Nothing is
+  unaccounted in area terms.
+- THE SCALAR OVERSTATES LOSS, for a different and still-valid reason: coverage is measured only by pieces that lie inside the face they
+  replace, so a piece that straddles the boundary is not counted as covering it. Until 5:10 that made the scalar and the list look like
+  two instruments in conflict; now it is one instrument whose coverage undercounts, which is a known upper-bound statement already in the
+  code comment.
+- THE RELOCATION on the raw pair: six faces totalling 1.511988e+00, tiled at pass time, covered by the final body to 0.000000e+00. That
+  was measured with `_tri_overlap_area` against the final body, not against the stored records, so the cap does not touch it.
+
+THE FIX, small and in the instrument rather than in the finding: the record now carries `lost_untiled_n` (how many there really were),
+`lost_untiled_shown`, `lost_untiled_shown_sum` and `lost_untiled_cap`, and the printed line says "... of which N are stored and their
+measures sum to X - THE STORED SUM IS NOT THE UNTILED TOTAL". A capped list can no longer be read as the population behind a scalar.

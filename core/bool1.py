@@ -1246,12 +1246,20 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                             _ov_pairs.append((tuple(int(x) for x in _Aadd2[_j]), tuple(int(x) for x in _F0[_f])))
                             break
             if _lost_i or _add_i:
+                # THE RECORD LIST IS A SAMPLE AND SAYS SO (measured 5:00 AM): it is capped at 20 entries, so the SUM of its measures is
+                # NOT the untiled total and the two must never be compared. Reading a capped list as the population behind a scalar is
+                # family member 4 (a count over the wrong set) and it cost me a wrong finding at 5:02 - the scalar and the list differed
+                # by 8.6 purely because the list stopped at 20. The cap, the full count and the shown sum now travel with the records.
+                _unt_cap = 20
+                _unt_shown = _lost_untiled[:_unt_cap]
                 FIX_LAST.setdefault('accounting', []).append(dict(before=len(_F0), after=len(_Fc), lost_n=len(_lost_i), lost_area=_a_lost,
-                    lost_tiled_area=_tiled_sum, lost_untiled=_lost_untiled[:20], added_n=len(_add_i), added_area=_a_add,
-                    overlap_n=_ov_n, overlap_area=_ov_sum, overlap_pairs=_ov_pairs[:20], area_before=_a0l, area_after=_a1l))
+                    lost_tiled_area=_tiled_sum, lost_untiled=_unt_shown, added_n=len(_add_i), added_area=_a_add,
+                    overlap_n=_ov_n, overlap_area=_ov_sum, overlap_pairs=_ov_pairs[:_unt_cap], area_before=_a0l, area_after=_a1l,
+                    lost_untiled_n=len(_lost_untiled), lost_untiled_shown=len(_unt_shown),
+                    lost_untiled_shown_sum=float(sum(r[1] for r in _unt_shown)), lost_untiled_cap=_unt_cap))
                 if not QUIET_RETRY:
-                    print('bool1: _fix_tjunctions PASS ACCOUNTING: before %d faces, after %d; LOST %d face(s) %.3e (tiled by added pieces %.3e, untiled %.3e over %d face(s)); ADDED %d piece(s) %.3e (inside a before face %d piece(s) %.3e, an upper bound); area %.6e -> %.6e'
-                          % (len(_F0), len(_Fc), len(_lost_i), _a_lost, _tiled_sum, _a_lost - _tiled_sum, len(_lost_untiled), len(_add_i), _a_add, _ov_n, _ov_sum, _a0l, _a1l),
+                    print('bool1: _fix_tjunctions PASS ACCOUNTING: before %d faces, after %d; LOST %d face(s) %.3e (tiled by added pieces %.3e, untiled %.3e over %d face(s), of which %d are stored and their measures sum to %.3e - THE STORED SUM IS NOT THE UNTILED TOTAL); ADDED %d piece(s) %.3e (inside a before face %d piece(s) %.3e, an upper bound); area %.6e -> %.6e'
+                          % (len(_F0), len(_Fc), len(_lost_i), _a_lost, _tiled_sum, _a_lost - _tiled_sum, len(_lost_untiled), len(_unt_shown), float(sum(r[1] for r in _unt_shown)), len(_add_i), _a_add, _ov_n, _ov_sum, _a0l, _a1l),
                           file=__import__('sys').stderr)
         _b0, _n0p = _defect_counts(F)
         _b1, _n1p = _defect_counts(_Fc)
