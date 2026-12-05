@@ -19,18 +19,11 @@ MAIL="${GIT_AUTHOR_EMAIL:-$(git -C "$ROOT" config user.email || true)}"; MAIL="$
 TOKEN_NAME="GitHub PAT studio-toolbox push"
 HOWTO="Get the token in the box where 'tools' works:  tools vault write-file --name '$TOKEN_NAME' --key password --return-channel none  (prints a path), then run:  STUDIO_GH_TOKEN=<that path> bash scripts/commit.sh \"msg\".  If it answers sandbox_not_allowed, give its approval_url to your parent."
 
-TOKEN_FILE="${STUDIO_GH_TOKEN:-}"
-[ -s "$TOKEN_FILE" ] || TOKEN_FILE=/tmp/github_pat
-if [ ! -s "$TOKEN_FILE" ] && command -v tools >/dev/null 2>&1; then
-  out="$(tools vault write-file --name "$TOKEN_NAME" --key password --return-channel none --json 2>&1 || true)"
-  TOKEN_FILE="$(printf '%s' "$out" | sed -n 's/.*"path"[": ]*"\([^"]*\)".*/\1/p')"
-fi
-if [ ! -s "${TOKEN_FILE:-}" ]; then echo "NO PUSH TOKEN. $HOWTO" >&2; exit 2; fi
+TOKEN_FILE=""    # resolved AFTER the commit: a missing credential must never look like an empty commit
 
 ERR="$(mktemp)"; trap 'rm -f "$ERR"' EXIT
 mask() { sed "s#$(cat "$TOKEN_FILE")#***#g"; }
 G=(git -C "$ROOT" -c user.name="$NAME" -c user.email="$MAIL")
-TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
 export GIT_TERMINAL_PROMPT=0
 
 BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
@@ -75,6 +68,20 @@ elif [ -f "$ROOT/scripts/pins.py" ]; then
   fi
 fi
 
+# THE PUSH CREDENTIAL IS RESOLVED HERE, AFTER THE COMMIT AND AFTER THE GATES. It used to be looked up at the top, so a clone with no
+# token at /tmp/github_pat exited 2 BEFORE committing anything and left its work only in a working tree the next run might not
+# inherit. A missing credential must never look like an empty commit: commit locally first, then fail on the PUSH, naming the path.
+TOKEN_FILE="${STUDIO_GH_TOKEN:-}"
+[ -s "$TOKEN_FILE" ] || TOKEN_FILE=/tmp/github_pat
+if [ ! -s "$TOKEN_FILE" ] && command -v tools >/dev/null 2>&1; then
+  out="$(tools vault write-file --name "$TOKEN_NAME" --key password --return-channel none --json 2>&1 || true)"
+  TOKEN_FILE="$(printf '%s' "$out" | sed -n 's/.*"path"[": ]*"\([^"]*\)".*/\1/p')"
+fi
+if [ ! -s "${TOKEN_FILE:-}" ]; then
+  echo "NO PUSH TOKEN - NOTHING WAS PUSHED. The work IS committed locally at $(git -C "$ROOT" rev-parse --short HEAD): push it once a token exists, or rerun this script with STUDIO_GH_TOKEN=<path>. $HOWTO" >&2
+  exit 2
+fi
+TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
 if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG"; exit 0; fi
 mask < "$ERR" >&2
 

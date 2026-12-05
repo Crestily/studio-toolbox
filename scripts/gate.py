@@ -231,8 +231,15 @@ def committed_blob_check(root, ref='HEAD'):
 
 def main():
     args = [a for a in sys.argv[1:]]
-    record = '--record' in args; compare = '--compare' in args; check = '--check' in args
+    record = '--record' in args; compare = '--compare' in args; check = '--check' in args; only_blobs = '--blobs' in args
     args = [a for a in args if not a.startswith('--')]
+    if only_blobs:      # scripts/check_tree.sh: every committed binary artefact, opened from its blob, and nothing else
+        blobs = committed_blob_check(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        print('committed blobs: %d checked, %d would not open%s' %
+              (blobs['checked'], len(blobs['problems']), (' - ' + blobs['note']) if blobs.get('note') else ''))
+        for msg in blobs['problems']:
+            print('    BROKEN %s' % msg)
+        sys.exit(1 if blobs['problems'] else 0)
     paths = args or sorted(glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'exports', '*.npz')))
     sidecar = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'gate_hashes.json')
     rows = []

@@ -499,3 +499,18 @@ Also: commit.sh used to skip the whole mesh gate when exports/ was empty (`ls ex
 form - a clean pass over nothing. It now always runs, and the "opened N of M" line makes the emptiness visible.
 FOUND ON THE WAY: exports/twr1_mesh.npz came BACK once with a different blob of the same 5,891,720 bytes and was still truncated,
 so a re-add can restore the same half-written bytes. This check is the only thing in the repo that sees it.
+
+## 16:52 - a missing token no longer looks like an empty commit, and check_tree.sh is a command
+commit.sh resolved the push credential at the TOP, so a clone with no token at /tmp/github_pat exited 2 BEFORE committing: the
+run's work stayed in a working tree the next run might not inherit, and the exit read as "nothing to do". The credential is now
+resolved AFTER the commit and after both gates, and the failure names the local commit and the token path. A missing credential is
+a PUSH failure, not a commit failure.
+Pinned in core/test_commit_notoken.py: a throwaway repo, the real script, a token path that does not exist - exit 2, the commit
+present with this run's message, and a clean working tree.
+scripts/check_tree.sh: every committed .npz/.npy/.zip/.png/.pdf, opened from its BLOB (gate.py --blobs). Prints
+"committed blobs: N checked, K would not open" and exits 1 on any broken one. 1352 checked, 0 broken on main now. The buildings
+builder proved the method from a detached worktree; this is the same check without needing a checkout, so a good working copy
+sitting on top of a bad object cannot hide it.
+CORRECTION TO THE DIAGNOSIS, from main: the working copy was truncated too - there was no write/commit race, the exporter wrote a
+bad file and nothing reopened it. So the load-bearing fix is the exporter verifying its own output (now in scenes/twr1.py); the
+blob check is a second net, and it is the one that catches a re-add of the same half-written bytes.
