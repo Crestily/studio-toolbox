@@ -1513,8 +1513,14 @@ GRAZE_MERGE_CELL_FRACTION x median face edge already in the tree, and the case i
 1e-4 m apart, which are 0.027 of a cell and would still be rejected by a 2e-3-of-a-cell rule.
 
 THE FACTOR THAT MAKES THE THRESHOLD A RULE RATHER THAN A FIT (main's ask): the two cases it must separate are 21x apart. The step-4 pair is
-4.715e-06 m = 1.26e-3 of a 3.75e-03 m cell, and the tower's 62 sliver nominations are 1e-4 m = 2.7e-2 of a cell. A threshold at 2e-3 of a
-cell sits at 7.5e-06, welding the first and still rejecting the second, with a factor of 21 between them and the line roughly in the middle.
+4.715e-06 m and the tower's 62 sliver nominations are 1e-4 m, a factor of 21 between them, so a line anywhere between the two separates the
+cases by construction rather than by luck.
+
+THE WIDTH, DERIVED, AND CORRECTED AT 6:03 PM (main's arithmetic, taken): the rule is 2e-3 x the MEDIAN FACE EDGE of the mesh, and this entry
+first evaluated it against the 3.75e-03 m CELL, which is the wrong scale, giving 7.5e-06. The median face edge of the 64x18 lift 1.6 mesh is
+measured at 6.6535e-03 m (median over all three edges of every face of blade 0), so 2e-3 x 6.6535e-03 = 1.3307e-05 m. The rule is unchanged;
+the number it produces on this mesh is 1.8x wider than the estimate, and it still sits a factor of 7.5 below the tower's 1e-4 m. The
+derivation is the point, not the number: the scale a threshold is stated against is part of the rule.
 A rule whose two cases were a factor of 1.2 apart would be fitted to the samples and would break on the next object; this one has room.
 
 ## 5:38 PM - the snap at the weld tolerance, tried and REVERTED: raising wtol globally breaks step 1

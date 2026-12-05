@@ -1116,11 +1116,39 @@ def _face_components(V, F):
     return lab
 
 
+def _edge_face_pair_geometry(V, F, faces):
+    """MEASURED relationship between the faces that share one over-used edge: for every pair, the angle between their normals in
+    degrees and the distance from one face's plane to the other's centroid. Sorted by angle, so entry 0 is the most nearly
+    coincident pair. Coincident sheets read near 0 deg and 0 m; a surface cut across another reads tens of degrees. This reports a
+    measurement and does not decide a remedy: the previous text here named "two coincident shells, a placement problem, move a
+    sheet" from the component counts alone, and on the 64x18 step-4 case the faces are a transversal cut (56.4 deg, 4.795e-04 m
+    from the nearest cutter face), so the message sent the reader at a placement problem that did not exist (main, 6:01 PM)."""
+    p = V[F[faces]]
+    cr = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    ar = np.linalg.norm(cr, axis=1) / 2
+    n = cr / np.maximum(2 * ar, 1e-300)[:, None]
+    cen = p.mean(1)
+    # A FACE A MILLIONTH OF THE LARGEST ON THIS EDGE HAS NO RELIABLE NORMAL - its normal is the cross product of two nearly
+    # collinear vectors, so it reports whatever the rounding gave it, and two such faces always look exactly coplanar. Comparing
+    # them produces a confident 0.0 deg that means nothing. They are excluded from the comparison and their AREAS are printed
+    # instead, because "three of the four faces have no area" is the measurement, and it is a different statement from "the
+    # surfaces are coplanar".
+    big = np.nonzero(ar >= 1e-6 * ar.max())[0] if len(ar) else np.array([], int)
+    out = []
+    for ia in range(len(big)):
+        for ib in range(ia + 1, len(big)):
+            a, b = int(big[ia]), int(big[ib])
+            ang = float(np.degrees(np.arccos(np.clip(abs(float(n[a] @ n[b])), -1.0, 1.0))))
+            off = float(abs((cen[b] - cen[a]) @ n[a]))
+            out.append((ang, off))
+    out.sort()
+    return ar, out
+
+
 def _defect_components(M):
-    """For each over-used edge: where its faces sit in face-connectivity components, and what that means. 2+2 over two
-    components = two coincident shells touching along the edge (a placement problem for the scene); all in one component =
-    concurrent sheets of a single surface (the scene cannot be unioned as given); 3+1 or mixed = a self-intersection inside one
-    operand (a third remedy)."""
+    """For each over-used edge: its face count, where those faces sit in face-connectivity components, and the MEASURED angle and
+    offset between the faces on it. The numbers are the report; no remedy is named, because the same component counts arise from a
+    coincident placement and from a transversal cut and the two need opposite handling."""
     V, F = _asmesh(M); lab = _face_components(V, F)
     e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
     key = np.sort(e, 1); key = key[:, 0] * len(V) + key[:, 1]
@@ -1133,10 +1161,18 @@ def _defect_components(M):
         groups = {}
         for c in comps: groups[c] = groups.get(c, 0) + 1
         split = sorted(groups.values(), reverse=True)
-        if len(groups) == 1: verdict = 'concurrent sheets of one surface: this scene cannot be unioned as given'
-        elif len(split) == 2 and split[0] == 2: verdict = 'two coincident shells touching along the edge: a placement problem, move a sheet'
-        else: verdict = 'a self-intersection inside one operand'
-        out.append(dict(mid=mid, k=len(faces), components=comps, verdict=verdict))
+        areas, pairs = _edge_face_pair_geometry(V, F, faces)
+        _nd = int((areas < 1e-6 * areas.max()).sum()) if len(areas) else 0
+        verdict = ('%d face(s) on this edge, in %d component(s) of %s faces, areas %.3e..%.3e m2 (%d of them below a millionth of the '
+                   'largest, so no reliable normal)' % (len(faces), len(groups), split, areas.min(), areas.max(), _nd))
+        if pairs:
+            verdict += ('; among the rest the closest pair is %.1f deg apart in normal direction and %.3e m from one face plane to the '
+                        'other centroid (coincident sheets read near 0 and 0, a surface cut across another reads tens of degrees, and a '
+                        'FAN of faces lying in one plane reads 0 and 0 as well - which is why the areas are printed beside the angle)'
+                        % (pairs[0][0], pairs[0][1]))
+        else:
+            verdict += '; fewer than two of them have a usable normal, so there is no angle to report'
+        out.append(dict(mid=mid, k=len(faces), components=comps, component_faces=split, pairs=pairs[:3], areas=areas, verdict=verdict))
     return out
 
 
@@ -1562,9 +1598,10 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
         if len(best[1]):
             mult = _edge_multiplicities(best)
             if mult:
-                msg += (' Over-used edges by face count %s: an edge carrying %d or more faces is sheets meeting along it, which has NO '
-                        'manifold resolution - no weld, nudge or re-weld can close it, only moving a sheet by a real distance or accepting '
-                        'the defect with allow_defect=True.' % (mult, min(mult)))
+                msg += (' Over-used edges by face count %s: an edge carrying %d or more faces has NO manifold resolution - no weld, nudge '
+                        'or re-weld can close it, because closure is a question of which faces exist, not of where their vertices sit. '
+                        'Only changing the geometry that produced it, or accepting the defect with allow_defect=True, resolves it. What '
+                        'was measured at the first such edge follows; it is not a diagnosis.' % (mult, min(mult)))
                 dc = _defect_components(best)
                 if dc:
                     d0 = dc[0]
