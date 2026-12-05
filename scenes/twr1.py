@@ -400,6 +400,9 @@ def _flat_deviation(u, th0, half_arc=1.6, n_samp=200):
     return dev
 
 
+_ANCHOR_THETA = None
+
+
 def opening_anchor():
     """The cutter's own placement, READ FROM THE SECTION'S DECLARED FLATS - not searched for in a sampled loop.
 
@@ -472,6 +475,8 @@ def opening_anchor():
     print('[anchor] cross-check against the %d-point argmin: it lands at (%.4f, %.4f, %.3f), %.3f m from the declared '
           'anchor, its own flat deviation %.2f deg - CHECK ONLY, the declared value is what places the cutter'
           % (_m, _Pa[0], _Pa[1], _Pa[2], float(np.linalg.norm(_Pa - P0)), float(_d)), flush=True)
+    global _ANCHOR_THETA
+    _ANCHOR_THETA = float(th)
     return P0, n0, tan, dev
 
 def _loop(u, m=M_SECTION):
@@ -562,27 +567,32 @@ if not SECTION_ONLY and not PLATES_ONLY and not NOBAND:
         _fr.append(rail1.loop_curvature(_lb)[0])
 
 
-def _hollow_shell(outer, inner):
+def _hollow_shell(outer, inner, apertures=(), stitch_flip=False):
     """A closed hollow tube from two stacks of rings: outer skin, inner skin, and an annular cap at each end.
 
-    `outer` and `inner` are lists of (m,3) arrays, same length and same m, bottom to top. The result is a single closed
-    manifold body with no boolean: the skins are quad strips and the caps close the thickness at the first and last ring,
-    so the wall thickness is real geometry and an opening cut through both skins leaves a tunnel with a lining.
+    `apertures` is a list of (k0, k1, j0, j1) rectangles in ring/arc INDEX space, each covering the quad rows
+    k0..k1-1 and quad columns j0..j1-1. The wall quads inside a rectangle are omitted from BOTH skins and the hole is
+    stitched across the wall thickness - sill, head and two jambs - so the opening is a tunnel with a real lining and
+    the body stays closed by construction. No boolean, no tolerance, no coplanar contact: there is nothing to intersect.
+
+    `stitch_flip` reverses the lining's winding. Which sense is correct depends on the direction the arc index runs, so
+    the caller builds once, audits, and rebuilds flipped only if the audit reports flipped edges - the answer is measured
+    rather than assumed.
     """
     n = len(outer); m = outer[0].shape[0]
     O = np.asarray(outer); I = np.asarray(inner)
     V = np.vstack([O.reshape(-1, 3), I.reshape(-1, 3)])
-    oi = lambda i, j: i * m + (j % m)
-    ii = lambda i, j: n * m + i * m + (j % m)
     F = []
     j = np.arange(m); j1 = (j + 1) % m
     for i in range(n - 1):
-        # outer skin, wound so the normal points away from the axis
-        a = i * m + j; b = i * m + j1; c = (i + 1) * m + j1; d = (i + 1) * m + j
+        keep = np.ones(m, bool)
+        for (k0, k1, j0, j1a) in apertures:
+            if k0 <= i < k1:
+                keep[j0:j1a] = False
+        a = i * m + j[keep]; b = i * m + j1[keep]; c = (i + 1) * m + j1[keep]; d = (i + 1) * m + j[keep]
         F.append(np.column_stack([a, b, c])); F.append(np.column_stack([a, c, d]))
-        # inner skin, wound the other way so its normal points into the cavity
-        a2 = n * m + i * m + j; b2 = n * m + i * m + j1
-        c2 = n * m + (i + 1) * m + j1; d2 = n * m + (i + 1) * m + j
+        a2 = n * m + i * m + j[keep]; b2 = n * m + i * m + j1[keep]
+        c2 = n * m + (i + 1) * m + j1[keep]; d2 = n * m + (i + 1) * m + j[keep]
         F.append(np.column_stack([a2, c2, b2])); F.append(np.column_stack([a2, d2, c2]))
     # caps: the annulus at the first ring faces down, at the last ring faces up
     for i, up in ((0, False), (n - 1, True)):
@@ -591,7 +601,24 @@ def _hollow_shell(outer, inner):
             F.append(np.column_stack([a, b, b2])); F.append(np.column_stack([a, b2, a2]))
         else:
             F.append(np.column_stack([a, b2, b])); F.append(np.column_stack([a, a2, b2]))
+    # THE TUNNEL LINING: the hole's boundary walked once round, each edge joined to its twin on the inner skin.
+    for (k0, k1, j0, j1a) in apertures:
+        edges = []
+        for jj in range(j0, j1a):                       # sill along row k0, head along row k1, opposite directions
+            edges.append(((k0, jj), (k0, jj + 1)))
+            edges.append(((k1, jj + 1), (k1, jj)))
+        for kk in range(k0, k1):                        # the two jambs, closing the loop
+            edges.append(((kk + 1, j0), (kk, j0)))
+            edges.append(((kk, j1a), (kk + 1, j1a)))
+        for (r1, c1), (r2, c2) in edges:
+            a = r1 * m + c1 % m; b = r2 * m + c2 % m
+            a2 = n * m + a; b2 = n * m + b
+            if stitch_flip:
+                F.append(np.array([[a, b2, b], [a, a2, b2]]))
+            else:
+                F.append(np.array([[a, b, b2], [a, b2, a2]]))
     return V, np.vstack(F)
+
 
 # ---------------------------------------------------------------- the shell
 # A tunnel into stone is not a window. The shell is the building: an outer skin, an inner skin SHELL_T inside it, and an
@@ -599,16 +626,65 @@ def _hollow_shell(outer, inner):
 # two quad strips and two caps in one closed body. The monolith stays as its own body and is never edited - tonight's
 # measurements and its 83286.32 m3 closure are worth keeping.
 SHELL_T = float(os.environ.get('SHELL_T', 0.40))     # metres of wall
+APERTURE = os.environ.get('APERTURE', '1') == '1'   # one opening, authored into the skins' own grid, no boolean
 if os.environ.get('SHELL') == '1':
     _nring = int(os.environ.get('SHELL_RINGS', 60))
+    _U0 = np.linspace(0.0, 1.0, _nring)
+    _uref = float(_U0[len(_U0) // 2])
+    _TH0 = _turn_param(_uref, M_SECTION) if TURN_EQUAL else np.linspace(0.0, 2.0 * np.pi, M_SECTION, endpoint=False)
+    _US = [float(x) for x in _U0]
+    _THS = [float(x) for x in _TH0]
+    _ap = []
+    if APERTURE:
+        # THE OPENING IS AUTHORED ON THE RING, not cut into it. Its band gets its own rings and its own arc samples, so
+        # the jambs, sill and head land on the declared metres instead of being quantised to whatever the ring spacing
+        # happened to be. The wall quads inside the band are omitted and the hole is lined across SHELL_T.
+        _aP0, _an0, _atan, _adev = opening_anchor()
+        _thc = float(_ANCHOR_THETA)
+        _u_lo, _u_hi = u_at_z(OPEN_Z - OPEN_H / 2.0), u_at_z(OPEN_Z + OPEN_H / 2.0)
+        # ARC LENGTH PER RADIAN AT THE ANCHOR, from the surface itself: |dP/dtheta| at that theta. Using the radius
+        # from the ORIGIN put the opening at 2.87 m for an asked 2.40 m, because the section's centre is not the origin.
+        _dth = 1e-4
+        _dP = (np.asarray(surface_point(u_at_z(OPEN_Z), _thc + _dth))
+               - np.asarray(surface_point(u_at_z(OPEN_Z), _thc - _dth))) / (2.0 * _dth)
+        _half = (OPEN_W / 2.0) / max(float(np.linalg.norm(_dP)), 1e-9)
+        _US += [float(x) for x in np.linspace(_u_lo, _u_hi, 5)]
+        _THS += [float(x) for x in np.linspace(_thc - _half, _thc + _half, 7)]
+    _US = sorted(set(np.round(_US, 12)))
+    _THS = sorted(set(np.round(np.mod(_THS, 2.0 * np.pi), 12)))
     _out, _inn = [], []
-    for _u in np.linspace(0.0, 1.0, _nring):
-        _L = _loop(_u)
-        _nn = rail1.loop_normals(_L)
-        _out.append(_L)
-        _inn.append(np.column_stack([_L[:, :2] - _nn[:, :2] * SHELL_T, _L[:, 2]]))
-    _Vs, _Fs = _hollow_shell(_out, _inn)
-    add('shell', (_Vs, _Fs))
+    for _u in _US:
+        _pts = np.asarray([surface_point(_u, _t) for _t in _THS])
+        _nn = np.asarray([_plan_normal(_u, _t) for _t in _THS])
+        _out.append(_pts)
+        _inn.append(np.column_stack([_pts[:, :2] - _nn[:, :2] * SHELL_T, _pts[:, 2]]))
+    if APERTURE:
+        _k0 = _US.index(float(np.round(_u_lo, 12))); _k1 = _US.index(float(np.round(_u_hi, 12)))
+        _j0 = _THS.index(float(np.round(np.mod(_thc - _half, 2.0 * np.pi), 12)))
+        _j1 = _THS.index(float(np.round(np.mod(_thc + _half, 2.0 * np.pi), 12))) + 1
+        if not (_k0 < _k1 and _j0 < _j1):
+            raise ValueError('aperture: the index rectangle collapsed (k %d..%d, j %d..%d) - the sampling cannot hold '
+                             'a %.2f x %.2f m opening' % (_k0, _k1, _j0, _j1, OPEN_W, OPEN_H))
+        _ap = [(_k0, _k1, _j0, _j1)]
+        _cw = float(np.linalg.norm(_out[_k0][_j1 - 1][:2] - _out[_k0][_j0][:2]))
+        _ch = float(abs(_out[_k1][_j0][2] - _out[_k0][_j0][2]))
+        print('[aperture] one opening authored on the ring: %.2f m wide x %.2f m high (asked %.2f x %.2f), rows %d..%d '
+              'of %d, arcs %d..%d of %d, no boolean'
+              % (_cw, _ch, OPEN_W, OPEN_H, _k0, _k1, len(_US), _j0, _j1, len(_THS)), flush=True)
+    _Vs, _Fs = _hollow_shell(_out, _inn, _ap)
+    if _ap:
+        import bool1 as _B3
+        _c0 = _B3.check((_Vs, _Fs))
+        if _c0['flipped_edges']:
+            print('[aperture] lining winding: first attempt left %d flipped edges, rebuilding with the opposite sense'
+                  % _c0['flipped_edges'], flush=True)
+            _Vs, _Fs = _hollow_shell(_out, _inn, _ap, stitch_flip=True)
+            _c1 = _B3.check((_Vs, _Fs))
+            print('[aperture] lining winding: opposite sense gives %d flipped edges, %d boundary, %d non-manifold'
+                  % (_c1['flipped_edges'], _c1['boundary_edges'], _c1['nonmanifold_edges']), flush=True)
+        else:
+            print('[aperture] lining winding: first attempt is consistent (0 flipped edges)', flush=True)
+    add('shell', (_Vs, _Fs))          # the mesh must actually reach the draw list and the export
     # THE AUDIT IS bool1.check, the same one behind the boolean's boundary-edge count. A quantity the audit does not
     # return is NOT printed as a default: the old line used .get with -1/None/nan defaults and printed
     # "closed None manifold None boundary -1 non-manifold -1 volume nan" while exiting 0, i.e. it claimed a
@@ -629,7 +705,7 @@ if os.environ.get('SHELL') == '1':
               % ', '.join(_miss), flush=True)
         raise SystemExit(2)
     print('[shell] T %.2f m, %d rings x %d points: %d verts %d faces | closed %s manifold %s boundary %d non-manifold %d volume %.2f m3  [built directly: no boolean, so no _fix_tjunctions - this closure is a property of the shell, not of the repair]'
-          % (SHELL_T, _nring, _L.shape[0], len(_Vs), len(_Fs), _c['closed'], _c['manifold'],
+          % (SHELL_T, _nring, len(_THS), len(_Vs), len(_Fs), _c['closed'], _c['manifold'],
              _c['boundary_edges'], _c['nonmanifold_edges'], _c['volume']), flush=True)
 
 _rss('floor bands + plates')
@@ -1080,6 +1156,11 @@ else:
         _sv, _sf = _split_creases(_v, _f, _cr)
         MESHES[_k] = (_sv, _sf)
         print('[build] %-6s crease split at %.0f deg: %d verts -> %d, faces %d -> %d' % (_k, _cr, len(_v), len(_sv), len(_f), len(_sf)), flush=True)
+    if os.environ.get('NOSOLID') == '1' and 'stone' in MESHES:
+        # The monolith's outer skin IS the shell's outer skin, so drawing both z-fights. The solid is dropped
+        # from the DRAW list only: MESHES_TRUE keeps it, so the export still writes it as its own group.
+        MESHES.pop('stone')
+        print('[build] NOSOLID=1: the monolith is not drawn - the shell is the body with the opening', flush=True)
 
 if os.environ.get('EXPORT'):
     # A saved mesh so another agent can render the tower without building it: the scene build is what costs the box.
