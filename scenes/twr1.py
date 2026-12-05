@@ -574,6 +574,9 @@ for _nm, _P in (('inner edge', _PIN), ('outer edge', _POUT)):
                          % (_nm, ' and '.join(_ov), np.degrees(_half_v), np.degrees(_half_h), _BW, _BH, _BFOV))
 print('[band] terrace z %.2f  inner %.3f m  outer %.3f m  band %.3f m wide  camera %.2f m above  fov %.2f deg  '
       'both datums inside the frame' % (_BZ, _BIN, _BOUT, _BW, _BH, _BFOV), flush=True)
+# THE CAMERA ITSELF GOES IN THE LINE. A projection rebuilt from BH, BD and fov is a guess that agrees with itself;
+# the pos, target and fov the renderer was handed are the only thing a ray cast can be checked against.
+print('[band] camera pos=(%.4f, %.4f, %.4f) target=(%.4f, %.4f, %.4f) fov=%.4f' % (*_BC, *_BT, _BFOV), flush=True)
 VIEWS['band'] = dict(pos=tuple(_BC), target=tuple(_BT), fov=_BFOV)
 
 COLORS = {'stone': (0.94, 0.92, 0.87), 'section': (0.30, 0.32, 0.36)}
