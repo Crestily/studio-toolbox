@@ -891,3 +891,13 @@ now prints the same line before it measures, with a comment saying why: GAP is a
 axis for it, and two GAP numbers from opposite sides of c4b7ff7/051e791 are not comparable. UNTESTED AT RUNTIME HERE: the eagle build
 exceeds a two-minute call in this box, so the line is verified to parse and is wrapped so a scene that cannot supply the attributes
 prints `config UNAVAILABLE` and still measures.
+
+## 17:41 - the config stamp is SEEN to print, and the fallback is gone
+Verified end to end on a stub scene (a NET with one bone and a constant field, loaded by the same path the real scenes use):
+  config cap=unset cap_follow=unset sweep_cap_limit=0 tip_search=full
+printed before the measure, then the tool failed on the stub's missing bone attributes, which is the stub's fault and not the
+stamp's. AND THE UNAVAILABLE FALLBACK IS REMOVED: core41 is imported at the top of junction_probe, so a config line that cannot be
+printed would mean the tool did not start at all. A try/except there was an unexercised branch, and an UNAVAILABLE nobody has ever
+seen is worse than no fallback - it gets discovered on the night it matters. The line is now unconditional.
+The eagle itself is still not run end to end here (its build exceeds a two-minute call in this box); the stamp does not depend on
+which scene loads, which is why the stub is a valid proof of the stamp.
