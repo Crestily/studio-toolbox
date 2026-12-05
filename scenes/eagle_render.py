@@ -109,6 +109,17 @@ def main():
     H = int(opt.get('--h', 900))
     SS = int(opt.get('--ss', 2))
     PPX = float(opt.get('--ppx', os.environ.get('PPX', '4')))
+    # A RENDER THAT IS KILLED BY MEMORY LEAVES NO ERROR AND NO FILE: exit 137 three seconds in, nothing on stdout.
+    # That is the same class of fault as a clip - a failure that looks like success unless you check for the output.
+    # The cost is W x H x ss^2 pixels; two measured points on this box: 0.31 M px (560 x 560, ss 1) renders in 63 s,
+    # 3.24 M px (900 x 900, ss 2) is killed. The ceiling sits at 1.2 M px between them until someone measures closer.
+    _px = W * H * SS * SS
+    _CEIL = int(os.environ.get('RENDER_PX_CEILING', 1200000))
+    if _px > _CEIL:
+        raise SystemExit('REFUSED: this render is %d x %d at ss %d = %.2f M px, above the ceiling of %.2f M px '
+                         '(RENDER_PX_CEILING). 0.31 M px renders here; 3.24 M px is killed by the box with exit 137 '
+                         'and no message. Lower --w/--h/--ss, or raise the ceiling if you know the box has the memory.'
+                         % (W, H, SS, _px / 1e6, _CEIL / 1e6))
     tag = opt.get('--tag', '')
     box = opt.get('--box')
     # WHAT IS IN THE PICTURE IS DECLARED. A top view of a bird shows the bird's back and nothing under it, so a part

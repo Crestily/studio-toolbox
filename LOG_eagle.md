@@ -1091,3 +1091,42 @@ exit 137 (SIGKILL) about 3 s into the render, after the build printed "mesh 7258
 the bounds - nothing on stdout says why, and the file is simply absent. 560 x 560 at ss=1 renders the same scene in 63 s
 (2.5 M splat points, median radius 1.0 px). The render's memory scales with W x H x ss^2 with no ceiling and no message,
 which is the CLIP's class of fault again: a failure that looks like success unless you check for the file.
+## THE VANE WAS NOT A SOLID: TWO RIM LOOPS BACKWARDS, AND IT WAS MY CODE, NOT THE TOOLBOX
+
+Correcting the entry below: I attributed the inconsistent winding to "the sheet net's mesh()". That was wrong. The feather
+parts never go through skin1's `Network.mesh()`; they are built by `_vane` in `scenes/eagle.py`, a 20-line closed-shell
+helper written in this session. **The fault is object-side code, so it is not a toolbox gap and does not belong in the
+toolbox's column.** What it does belong in is the list of things the exam found about its own construction.
+
+Reproduced with no scene and no curvature: a flat 5 x 4 grid through the same face list gives 76 faces and 16
+inconsistent-winding edges; a curved 26 x 8 grid gives 828 faces and 66. All of them involve rim faces (14 grid-rim and
+2 rim-rim on the flat case). The cause, both parts of it:
+
+1. **Two of the four rim loops were traversed the wrong way round.** With `N = du x dv` the CCW boundary of the (u,v)
+   square seen from `+N` is: j=0 with i increasing, i=nu-1 with j increasing, j=nv-1 with i DECREASING, i=0 with j
+   DECREASING. The old list ran loops 1 and 4 forward.
+2. **Every rim quad was wound the same way as the surface it sits on** instead of opposite to it, so each rim face
+   traversed its shared edge in the same direction as the grid face beside it.
+
+Either one alone is enough to make the mesh non-orientable, and each was invisible on its own: fixing only the loops left
+the count at 16, and fixing only the rim winding left it at 16. The tell that the loops were wrong was the SIGNED VOLUME:
+the flat 1 m x 1 m x 1.2 mm sheet read 4.0e5 mm3 instead of 1.2e6 mm3, and it read 1.2e6 the moment the loops were
+turned round - a number that cannot be right for a mesh whose faces disagree.
+
+With both fixed, on the flat and the curved grid: 0 inconsistent edges, 0 non-manifold, correct positive volume. On the
+built scene at cell 10.0 mm, parts 11 and 17 now pass `bool1.validate` as VALID solids, and `cut_plane` cuts them:
+
+    CUT at y = 0.70 on the outermost primary: 32 capped faces, area 25.7 mm2, chord(x) 37.38 mm, thickness(z) 0.87 mm
+
+The chord is under the vane's 55 mm and the thickness under its 1.2 mm because the plane is perpendicular to y and the
+vane's axis is swept, so the cut is oblique - the section is real and measurable, which is the point.
+
+**Four things were waiting on this and can move now**: the section (a cut, not a view), volume, membership - the shell
+test's 9 of 416 was a membership test on an object whose inside was undefined - and the wing-root fairing.
+
+## THE RENDER REFUSES WHAT IT CANNOT FINISH
+
+`eagle_render.py` now estimates W x H x ss^2 pixels and REFUSES to start above `RENDER_PX_CEILING` (default 1.2 M px),
+printing the estimate, the ceiling and the two measured points: 0.31 M px renders here in 63 s, 3.24 M px is killed by
+the box at exit 137 with nothing on stdout and no file. A silent death is worse than a refusal, and the ceiling is
+provisional between two measured points rather than derived.

@@ -492,11 +492,19 @@ def _vane(P, th):
             a = i * nv + j
             F += [[a, a + nv, a + nv + 1], [a, a + nv + 1, a + 1],
                   [o + a, o + a + nv + 1, o + a + nv], [o + a, o + a + 1, o + a + nv + 1]]
-    rim = [np.arange(nv), np.arange(nv) + (nu - 1) * nv, np.arange(0, nu * nv, nv), np.arange(nv - 1, nu * nv, nv)]
+    # THE RIM'S LOOPS FOLLOW THE SURFACE'S OUTWARD NORMAL AND THE RIM QUADS ARE WOUND OPPOSITE TO THE SURFACE THEY
+    # SIT ON. With N = du x dv the CCW boundary of the (u,v) square seen from +N is: j=0 with i increasing, i=nu-1
+    # with j increasing, j=nv-1 with i decreasing, i=0 with j decreasing. The first list had loops 1 and 4 backwards
+    # and wound every rim quad the SAME way as the top, which left 46 of 642 edges with both faces traversing them
+    # the same way: the vane was not a closed solid, so bool1 refused every cut, boolean and membership test on it.
+    rim = [np.arange(0, nu * nv, nv),
+           np.arange(nv) + (nu - 1) * nv,
+           np.arange((nu - 1) * nv + (nv - 1), -1, -nv),
+           np.arange(nv - 1, -1, -1)]
     for r in rim:
         for i in range(len(r) - 1):
             a, b = r[i], r[i + 1]
-            F += [[a, b, o + b], [a, o + b, o + a]]
+            F += [[b, a, o + a], [b, o + a, o + b]]
     return V, np.array(F, int)
 
 
