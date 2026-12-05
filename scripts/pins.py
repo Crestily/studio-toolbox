@@ -102,8 +102,8 @@ def scope_pins(pins, base):
     ch = changed_files(base)
     if ch is None:
         return pins, [], 'git could not report the change'
-    if not ch:
-        return pins, [], 'nothing changed against %s' % base
+    if not ch:                                   # nothing changed: there is nothing to gate, and 90 s of pins would say nothing about it
+        return [], pins, 'nothing changed against %s' % base
     gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'core/pinrun.py', 'core/pin_count.py'}
     if ch & gate_files:
         return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
