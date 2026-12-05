@@ -931,3 +931,54 @@ Recorded also, because it cost a wasted close-up: bone ctrl points are REST
 positions and plant() moves the legs, so a camera aimed at a ctrl misses the
 posed foot by about 80 mm. Aim at the measured contact cluster - x 0.436 and
 -0.42, y +/-0.12-0.20, z 0.016 - never at the ctrl.
+
+## The hoof stands on its rim: the cap plane, not the frame, not the section
+
+The parent's hypothesis was a degenerate sweep frame. Tested and rejected: B = (0, 1, 0)
+exactly, N = (0.584, 0, 0.811), |cross| = 1 at every station.
+
+The three-way (sweep alone / with parent / full field) collapsed to one way, because the
+hoof's own field already gives the whole-model numbers:
+
+  hoof field alone   z=10 mm   18.0 mm fore-aft
+  hoof field alone   z=30 mm   57.0 mm
+  hoof field alone   z=60 mm  115.0 mm
+  hoof field alone   z=90 mm  153.0 mm
+
+The full model gave 18 and 57. So nothing downstream is eating the hoof - not the blend,
+not the mesher, not the cap trim. THE BLADE IS THE HOOF ON ITS OWN.
+
+What it is:
+
+  posed hoof axis      (0.811, 0, -0.584) = 54.2 deg from vertical, 35.8 from horizontal
+  section at the sole  w 67.0 mm across (B), h 75.0 mm fore-aft (N) - honoured, not lost
+  cap plane            perpendicular to the path, therefore 35.8 deg from horizontal
+  the disc's z range   122 mm on a 110 mm bone
+
+A disc tilted 36 deg touching a horizontal plane touches along an EDGE, and the material
+above the ground is a wedge that widens 18 -> 57 -> 115 -> 153 mm as it rises. That is the
+taper every scan measured. THE HOOF IS NOT THIN AND NOT LOST. IT IS STANDING ON ITS RIM.
+
+Two general faults, in order of how many bodies they touch:
+
+1. A FLAT CAP IS ALWAYS PERPENDICULAR TO THE PATH. A load-bearing sole has to lie on a
+   plane you NAME - the ground - whatever the bone's direction. Every hoof, boot, shoe,
+   pad and ski has this; a claw has the other half of the same parameter (no flat cap,
+   the cap following the curve). One operator with a cap plane and a cap mode covers the
+   family, so the general-primitive condition is met by construction rather than by
+   proving the same thing twice.
+2. THE GROUND CONSTRAINT SOLVED FOR A SOLE THAT DOES NOT EXIST. plant() models the sole
+   as a disc at the bone's end point and puts its lowest point on z = 0, with no term for
+   the sole being FLAT ON the ground. It therefore returns a pose with the axis at 54 deg
+   from vertical and the sole on its rim, and reports success. A constraint that solves a
+   different geometry from the one that gets built is the same fault as an instrument that
+   measures a different body from the one rendered.
+
+The rule this produces: A CAP THAT INHERITS ITS ORIENTATION FROM THE PATH CANNOT BE A
+LOAD-BEARING FACE. Orientation is an input, not a consequence.
+
+Entry 1 of the defect list, final wording: the hoof is a 96 x 107 mm section swept on a
+110 mm path at 54 deg from vertical with a cap plane 36 deg from horizontal, so it stands
+on its rim and the material above the ground is a wedge (18 mm fore-aft at 10 mm up).
+Previous wordings - "no sole", "1:6.4 blade", "the hoof is lost in the sweep" - are
+withdrawn; the section was never the problem.
