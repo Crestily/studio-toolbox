@@ -583,3 +583,63 @@ turns a second-order method into a first-order one and then looks like a geometr
 CLOCKS, this run, kept separate and never added: the shell build for refine 0-4 was 0.06/0.08/0.14/0.39/1.41 s, refine 5 5.52 s,
 refine 6 22.21 s; the check (bool1.check, which is the validation) was 0.00/0.00/0.00/0.01/0.01/0.03/0.13 s. Both are inside the
 120 s build budget at every level measured, refine 6 included.
+
+## 07:48 - the corner is gone, because the seam was never needed: the shell CLOSES, both halves
+
+THE CORNER WAS SELF-INFLICTED. The seam existed for one reason: patch_open's concentric rings need a star-shaped region, and a
+clipped half of this lens is not star-shaped, so the cap was split into halves and each half was a patch. patch_tri has no such
+requirement - it ear-clips any simple polygon - so the split is not needed to build this body at all. Built as TWO patches over
+the WHOLE loop (cap + base, welded round the rim), there is no seam, no seam endpoint, and therefore no corner. The 8 boundary
+edges were the price of a workaround that patch_tri had already made unnecessary, and I kept paying it for two hours because the
+workaround was in the harness and the fix was in the tool.
+
+| refine | faces | volume | error vs quadrature 1892.3590 | % | boundary | non-manifold | flipped | closed | build s | check s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 274 | 1505.2358 | -387.1232 | -20.46 | 0 | 0 | 0 | True | 0.04 | 0.00 |
+| 2 | 818 | 1796.5206 | -95.8384 | -5.06 | 0 | 0 | 0 | True | 0.08 | 0.00 |
+| 3 | 2994 | 1867.6858 | -24.6732 | -1.30 | 0 | 0 | 0 | True | 0.23 | 0.00 |
+| 4 | 11698 | 1885.7724 | -6.5866 | -0.35 | 0 | 0 | 0 | True | 0.84 | 0.01 |
+| 5 | 46514 | 1890.5025 | -1.8565 | -0.098 | 0 | 0 | 0 | True | 3.27 | 0.02 |
+| 6 | 185778 | 1891.7940 | -0.5650 | -0.030 | 0 | 0 | 0 | True | 12.90 | 0.07 |
+| 7 | 742834 | 1892.1714 | -0.1876 | -0.0099 | 0 | 0 | 0 | True | 52.18 | 0.40 |
+
+Ratios 0.248 / 0.257 / 0.267 / 0.282 / 0.304 / 0.332 - second order, the same rate the old route had, at a third of the faces
+(refine 4 is 11,698 faces and -6.5866 here against 30,442 faces and -5.6595 there).
+
+THE CLAIM, written as a claim with its reference, its tolerance and its commit:
+  A trimmed-surface shell - the c = 10 cap of the hills surface over the intersector's closed loop (71 samples, saddle 3.3855,
+  out/ssi1_state.pkl) closed to a flat base at z = 10 - is a CLOSED SOLID with ZERO boundary edges, ZERO non-manifold edges,
+  ZERO flipped edges, and a volume within 0.5 mm3 of an independent quadrature of the same surface over the same loop.
+  Measured at refine 7: 742,834 faces, volume 1892.1714, |V - 1892.3590| = 0.1876 mm3 (0.0099 %), closed True, build 52.18 s,
+  check 0.40 s. Reference: the quadrature 1892.3590 (07:27), which shares none of this mesher's machinery. Tolerance: 0.5 mm3,
+  written before the measurement at 05:42 and never moved. Commit: this one.
+
+WHAT IT DOES NOT COVER, and this has to be in the record before anyone reads the claim as general:
+1. ONE BODY, ONE SURFACE PAIR. One hills surface against one plane, one loop, one wall height. Nothing here says a shell closes
+   on a chair's seat pan, a fillet, or a loop with several components or holes.
+2. THE LOOP IS HELD FIXED BY THE REFERENCE. The quadrature integrates over the SAME 71-sample loop, so this measures the MESHER
+   at that loop, not the trimmed body's true volume. Check 2 (07:19) showed the volume moving with the loop's own density at
+   about 1.4 % per doubling and NOT converged there - two orders of magnitude more than this tolerance. The claim is conditional
+   on the loop and the log has to say so.
+3. NO TRIMMED-SURFACE OPERANDS. This is one trimmed patch against a plane. Union and difference where an operand is itself a
+   trimmed patch, and the split of a trimmed patch by a second loop, are still not done.
+4. THE AUDIT IS TOPOLOGICAL. closed/manifold/flipped count edges; they do not prove the surface is the right surface - the volume
+   against an independent route is what does that, and only for this surface.
+5. NO OFFSET/SHELL THICKNESS. This is a solid between a surface and a plane, not a shell of controlled wall thickness.
+
+CORRECTION TO MY OWN EARLIER CLAIM: the -0.2791 mm3 at refine 7 reported at 07:31 was measured on a body with 8 boundary edges.
+A non-closed mesh has no solid volume - bool1.volume sums signed tets and an open body's sum is a number, not a volume. So the
+"volume half MET" statement at 07:31 was made on an invalid body, and it was right by luck: the closed body's error is -0.1876.
+The rule this belongs under is the one already in the log: a status that says OK over something it cannot guarantee. I should
+have refused to quote a volume from a mesh with boundary edges and reported the boundary count as the blocker instead.
+
+THE SEAM IS STILL NEEDED FOR ONE THING, and it is the next claim: two trimmed patches that must share a REAL CURVE. There the
+seam cannot be dropped, and this run measured what it costs. With the crossings solved (split_loop) but the seam unsampled, the
+four patches weld into a closed body whose seam is a single chord edge shared by FOUR faces (non-manifold 1) - because the chord
+lies in the base plane and is therefore the base's own seam edge. Sampled at 24, that goes to 0 non-manifold and the seam route
+converges FIRST order (ratios 0.343/0.424/0.466/0.485/0.493), and non-manifold edges come back at refine 5 (20) and 6 (150). The
+seam sample count is not the limiter for the volume: 24/48/96/192 at refine 4 give -30.1754 / -31.6665 / -32.3818 / -32.7319,
+converging to about -33.0, so the first-order rate comes from the collinear uv samples on the seam line (zero-area-in-uv triangles
+that interior bisection cannot improve), not from too few of them.
+
+CLOCKS: build and check kept separate in every row above and never added. The build budget is 120 s; refine 7 is 52.18 s.

@@ -63,7 +63,11 @@ def seam_samples(sp, n):
     return q
 
 
-def build(S, loop, u_seam, refine, n_seam=24, k_base=K_BASE):
+N_SEAM = int(os.environ.get('NSEAM', '24'))
+
+
+def build(S, loop, u_seam, refine, n_seam=None, k_base=K_BASE):
+    n_seam = N_SEAM if n_seam is None else n_seam
     t0 = time.time()
     sp = tb.split_loop(S, loop, lambda q: float(S.point(float(q[0]), float(q[1]))[2]) - Z0,
                        axis=0, value=u_seam, tol=1e-12, label='cap z=10 level set')
@@ -85,6 +89,27 @@ def build(S, loop, u_seam, refine, n_seam=24, k_base=K_BASE):
     t_check = time.time() - t1
     return dict(sp=sp, merged=merged, chk=chk, t_build=t_build, t_check=t_check,
                 faces=int(chk['tris']), verts=int(chk['verts']), vol=float(chk['volume']))
+
+
+def build_whole(S, loop, refine):
+    """The SAME body with no seam at all: the cap is one patch over the whole loop and the base is one patch under it.
+
+    The four-patch split was a workaround for patch_open's concentric rings, which need a star-shaped region; patch_tri has no
+    such requirement, so a seam is not needed to build this body. That matters because a seam is not free: a straight seam line
+    carries collinear boundary samples, patch_tri reinserts them, and the triangles between them have zero area in parameter
+    space - which is where the first-order volume rate came from.
+    """
+    t0 = time.time()
+    top = tb.patch_tri(S, loop, refine=refine)
+    bot = tb.patch_tri(S, loop, refine=0, z=Z0)
+    bot['F'] = bot['F'][:, ::-1]
+    V, F, merged = tb.weld_and_check([top, bot])
+    t_build = time.time() - t0
+    t1 = time.time()
+    chk = bool1.check((V, F))
+    t_check = time.time() - t1
+    return dict(merged=merged, chk=chk, t_build=t_build, t_check=t_check, faces=int(chk['tris']),
+                verts=int(chk['verts']), vol=float(chk['volume']))
 
 
 def main(argv):
@@ -112,8 +137,11 @@ def main(argv):
     print('| refine | faces | volume | error vs quadrature %.4f | %% | boundary | non-manifold | flipped | closed | build s | check s |'
           % V_QUAD)
     print('|---|---|---|---|---|---|---|---|---|---|---|')
+    whole = os.environ.get('WHOLE', '') not in ('', '0')
+    if whole:
+        print('MODE: whole-loop patches, no seam (the split is not needed with patch_tri)')
     for lv in levels:
-        r = build(S, loop, u22, lv)
+        r = build_whole(S, loop, lv) if whole else build(S, loop, u22, lv)
         chk = r['chk']
         print('| %d | %d | %.4f | %+.4f | %+.4f | %d | %d | %d | %s | %.2f | %.2f |'
               % (lv, r['faces'], r['vol'], r['vol'] - V_QUAD, 100.0 * (r['vol'] - V_QUAD) / V_QUAD,
