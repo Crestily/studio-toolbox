@@ -463,3 +463,26 @@ exact arm existed WITHOUT the pierce filter, where any number measured inside it
   scripts/chair_measure.py PASS line, scripts/form1_panels.py four-verdict line, scripts/chair_report.py - still print
   si["verdict"] without the arm. They can read si["arm"] and arm_label(si) from today; converting them is follow-through,
   not a gap in the mechanism.
+
+## 21:20 - the three consumers print the arm, and the gate now REFUSES a verdict that does not name one
+CONVERTED, and the prose that asserted the arm instead of reading it is gone:
+  scripts/chair_measure.py  PASS line carries arm_label(si) in R['self_intersection']['arm'] and prints "[exact+pierce@...]";
+                            the format also said "(N pairs, exact test)" as fixed text, which a plane-only run would have
+                            printed as a lie. The words are gone; the arm is the claim.
+  scripts/form1_panels.py   four-verdict line prints self-intersection with [%s] from rep['verdict']['self_intersection_arm'],
+                            which formcheck1.analyse() sets. A report that predates the arm prints [ARM UNSTATED].
+  scripts/chair_report.py   verdict line printed "(%d crossing pairs, exact triangle test; ...)" - a HARD-CODED arm claim on a
+                            number it did not measure. Now "(%d crossing pairs; plane-straddle-only count %d)" with the arm
+                            appended from FC.arm_label(rep['self_intersections']).
+  VISIBLE IS NOT REFUSED, and that was the gap the parent named: [ARM UNSTATED] printed loudly is still only a print, and a
+  reader can quote the number and skip the bracket. scripts/pins.py now has unstated_in(out) and status_for(rc, unstated):
+  a pin whose own output carries a line STARTING with VERDICT and containing ARM UNSTATED is RED whatever its exit code, and
+  the CHECK line names the offending verdict. Keyed on the line STARTING with VERDICT so a test that prints such a line to
+  prove it is malformed is not flagged.
+  PROVED RED ON THE GATE ITSELF, not on a copy of its rule: a temporary pin printing a clean verdict line is green (exit 0);
+  the same pin, same exit code, with [ARM UNSTATED] instead, is red and exit 1 with "ARM UNSTATED in a verdict line" as its
+  CHECK. The probe was removed in the same run and scripts/pins.txt restored.
+  THE TEST: core/test_verdict_arm.py, same pin, now 25 checks in 2.3 s - the two arms disagreeing on one mesh, the printed
+  line naming each arm, the no-arm case printing ARM UNSTATED, the three consumers building their VERDICT line from an arm
+  with no prose claim left in any string constant, and the gate's own unstated_in/status_for refusing an unstated line.
+  A gate that only reports is a gate people read past. This one refuses the push.
