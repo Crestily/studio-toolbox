@@ -2381,3 +2381,22 @@ So the two shoulder pinches are a crease the 0.75 mm blend cannot smooth at a 13
 within a cell and the union's crease is sharper than the cell. The fix may be a blend rather than a burial. It is a
 GLOBAL parameter: it changes every blend on the body, so it needs the silhouette gate before it counts, and it is not
 adopted here.
+
+## The plate, repositioned relative to the fan (Saturday 5 December, 01:13)
+
+`tail_parts()` no longer reads the bone's centreline. It takes the FAN's own mid-envelope line station by station, thins
+the section toward the tip, ends 60 mm inside the fan's tip, and keeps the 26 mm buried root. The same station table,
+after the rebuild (mm):
+
+   x -0.304  plate mid 105.6   fan  92.9..122.3   INSIDE
+   x -0.268  plate mid 130.2   fan 116.2..145.0   INSIDE
+   x -0.232  plate mid 154.4   fan 139.3..167.7   INSIDE
+   x -0.196  plate mid 179.9   fan 168.1..191.2   INSIDE
+   x -0.161  plate mid 203.3   fan 191.0..218.5   INSIDE
+   x -0.125  plate mid 228.4   fan 213.8..241.0   INSIDE
+
+Six of six INSIDE, against five of six OUTSIDE before. Plate 394 V 784 F, chi +2, signed volume +1.7683e-04 m3
+(positive), x -0.316..-0.077 so it ends 58 mm before the fan's tip at -0.374, y +-0.085 inside the fan's +-0.118.
+Its half-thickness now comes from the envelope (half_z minus one cell, clamped) instead of being a constant, so it is a
+few millimetres thick along most of the tail rather than an 11-18 mm blade. The build is unchanged at 17,606 V 35,028 F
+with the same two shoulder pinches, and the render now shows the plate inside the fan rather than above it.

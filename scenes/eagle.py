@@ -365,35 +365,46 @@ def tail_centreline():
 
 
 def tail_parts():
-    """THE TAIL AS ITS OWN CLOSED SOLID - a plate with a REAL EDGE, meshed rather than sampled.
+    """THE TAIL'S FLESH PROXY, POSITIONED RELATIVE TO THE FAN AND NOT TO THE BONE IT REPLACED.
 
-    Why: at 13 mm thick the tail was one cell, and the extractor produced eleven pinch vertices along its midplane
-    (two sheets meeting at a point, which makes chi odd). Refining to h = 10 mm did not remove them, it MOVED them to
-    the plate's edges - so the fault is a feature size, not a resolution setting, and no h removes it. The plate is
-    authored with its own edge, so there is no crease for the extractor to fail on and no edge radius that has to fit
-    inside the thickness (a two-cell radius, 26 mm, does not fit in a 13 mm slab).
+    The first version followed `tail_centreline()` - where the skeleton was - and came out 3 to 73 mm ABOVE the fan's
+    envelope at five of six stations, because the rectrices never lay on that line (at x -0.257 the plate's mid-surface
+    was at z 207 mm and the fan spanned 122-151 mm). No thickness and no shortening would have fixed that: a reference
+    taken from something that stopped describing the thing it is meant to support cannot be corrected by shape.
 
-    Not booleaned into the body: a component boundary inside another solid is not a seam anyone can see, and the
-    union is the one operation in this studio that is currently unproven.
+    So the mid-surface is now the fan's own mid-envelope line, station by station; the section is thinned toward the tip
+    (a feather's root, not a blade's edge); the root is buried 26 mm (two cells) in the rump; and the plate ends well
+    inside the fan. Its half-thickness is set to keep it more than one cell clear of the envelope's bounds wherever the
+    envelope allows it, so it cannot poke through between rectrices at a finer cell than the one it was tested at.
+
+    Not booleaned into the body: a component boundary inside another solid is not a seam anyone can see, and the union
+    is the studio's unproven operation.
     """
     import sweep1 as SP
-    tp = tail_centreline()
-    seg = np.linalg.norm(np.diff(tp, axis=0), axis=1)
-    cum = np.concatenate([[0.0], np.cumsum(seg)]) / max(float(seg.sum()), 1e-12)
-    t = np.linspace(0.0, 1.0, 13)
-    P = np.stack([np.interp(t, cum, tp[:, i]) for i in range(3)], 1)
-    sec = tail_section
-    w = np.array([float(np.atleast_1d(sec(u))[0]) for u in t])     # thin, vertical
-    h = np.array([float(np.atleast_1d(sec(u))[1]) for u in t])     # wide, lateral
-    e = float(np.atleast_1d(sec(0.0))[2])
-    # THE ROOT GOES INSIDE THE RUMP BY TWO CELLS. Left where the bone started - the trunk's own rear pole - the
-    # plate's end cap met the trunk's cap and the two surfaces pinched at two vertices (measured: 2, down from 11
-    # along the midplane). A solid that attaches to another has to be buried in it, not laid against it.
+    rects = tail_fan_carrier()
+    fV = np.vstack([V for V, F in rects])
+    x_root, x_tip = float(fV[:, 0].max()), float(fV[:, 0].min())
+    x_end = x_tip + 0.060                      # END WELL INSIDE THE FAN
+    xs = np.linspace(x_root, x_end, 13)
+    P, W, H = [], [], []
+    for x in xs:
+        sel = np.abs(fV[:, 0] - x) < 0.015
+        if sel.sum() < 4:
+            continue
+        zs, ys = fV[sel, 2], fV[sel, 1]
+        mid_z = 0.5 * (float(zs.min()) + float(zs.max()))
+        half_z = 0.5 * (float(zs.max()) - float(zs.min()))
+        P.append([x, 0.0, mid_z])
+        W.append(max(0.0015, min(0.0090, half_z - 0.013)))     # ONE CELL CLEAR OF THE ENVELOPE WHERE IT FITS
+        H.append(max(0.020, min(0.085, float(np.abs(ys).max()))))
+    P = np.asarray(P, float)
+    W = np.asarray(W, float)
+    H = np.asarray(H, float)
+    # the root goes forward INTO the rump by two cells, so its cap is buried rather than laid against the skin
     _d = P[0] - P[1]; _d /= max(float(np.linalg.norm(_d)), 1e-12)
     P = np.vstack([P[0] + _d * TAIL_ROOT_SINK, P])
-    w = np.concatenate([[w[0]], w]); h = np.concatenate([[h[0]], h])
-    # the frame's E1 comes out LATERAL for a tail that runs aft, and E2 vertical, so the wide semi-axis goes first
-    return [SP.sweep_tube(P, h, w, n=28, e=e)]
+    W = np.concatenate([[W[0]], W]); H = np.concatenate([[H[0]], H])
+    return [SP.sweep_tube(P, H, W, n=28, e=2.6)]
 
 
 def bones():
