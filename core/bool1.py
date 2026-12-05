@@ -1355,6 +1355,15 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             if not QUIET_RETRY:
                 print('bool1: _fix_tjunctions UNRECORDED SURFACE CHANGE: the pass removed %.6e and the loss record names only %.6e, so %.6e of surface left the body without passing through the record (%d lost face(s) named)'
                       % (_Apass0 - _Apass1, _lostm, _unrec, len(_losses_committed)), file=__import__('sys').stderr)
+            if UNRECORDED_SURFACE_REFUSES:
+                # THE FLIP (see the flag's note). A pass that removes surface the record cannot name is refused whole and the body is
+                # returned exactly as it came in, so the refusal can only ever cost a repair, never a shape change nobody wrote down.
+                _tj['exit'] = 'refused-unrecorded-surface'
+                LAST.setdefault('tj_passes', []).append(dict(_tj))
+                if not QUIET_RETRY:
+                    print('bool1: _fix_tjunctions REFUSED THE WHOLE PASS: %.6e of surface left the body and the loss record names only %.6e of it, so the body is returned unchanged'
+                          % (_Apass0 - _Apass1, _lostm), file=__import__('sys').stderr)
+                return V, _F0.copy()
         _Pc = V[F]; _clo = _Pc.min(1); _chi = _Pc.max(1)
         # COPLANARITY IS FILTERED VECTORISED, BEFORE ANY CLIP (measured 4:13 AM: the per-face clip call is what made fin run past 60 s -
         # 709 losses against a body of thousands of faces is millions of Python calls). A tiling piece must lie in the lost face's plane,
@@ -2433,6 +2442,13 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
 AUTO_VERIFY_TOL = 3e-4
 
 
+# FLIP CONDITION, DATED 2026-12-05 (main, 4:25 AM). The unrecorded-surface check prints while the cause of the unrecorded change is
+# unknown, and REFUSES the pass once it is located. The case it is proven on is the pinned body's own 2.355501e-02 of surface that left
+# without passing through the loss record: by the time this flag goes True that number must be zero, and if it cannot be driven to zero
+# then the finding is bigger than the guard and the guard refuses anyway with the residue named. A diagnostic that prints on every run
+# and never fails is a line everyone learns to read past - that is how the 2.355e-02 stayed invisible. A number nobody is required to
+# act on is not a check.
+UNRECORDED_SURFACE_REFUSES = False   # 2026-12-05: prints. FLIP TO TRUE when the cause is located and the pinned residue is zero.
 PASS_ACCOUNTING = False   # True: every pass prints its full before/after accounting and the overlap test runs. DIAGNOSTIC ONLY -
                           # it costs a pass-wide containment scan, measured 3:11 AM: with it on, the pinned test did not finish inside 100 s
                           # against 22 s with it off. A diagnostic that makes the pipeline slower is a diagnostic that gets left on.

@@ -4532,3 +4532,16 @@ REGISTER SENTENCE (main, 4:22 AM), in the file rather than the log: A NUMBER CAR
 LOOP IS NEVER THE END OF THE LOOP. Four instances tonight, all the same shape: the strict containment test at its boundary, tol as the
 clipper's half-plane threshold, the mid-loop guard reading a body under construction, and the per-round area guard against a per-pass
 total.
+
+## 4:26 AM - the unrecorded-surface guard gets its flip condition, dated
+
+Main's point (4:25 AM) and it is the difference between an instrument and a decoration: a check that prints on every run and never
+fails is a line everyone learns to read past, and that is how 2.355e-02 of surface stayed invisible for a night. So the guard now
+carries its own flip, in the file with a date: `UNRECORDED_SURFACE_REFUSES = False` - 2026-12-05, it PRINTS while the cause of the
+unrecorded change is unknown, and it REFUSES the pass once the cause is located. The case it is proven on is the pinned body's own
+2.355501e-02: by the time the flag goes True that number must be zero. If it cannot be driven to zero, the finding is bigger than the
+guard and the guard refuses anyway with the residue named. On the flip the pass is refused whole and the body is returned exactly as
+it came in, so the refusal can only cost a repair and never commit a shape change nobody wrote down.
+
+Pinned test with the flag False: unchanged, 5 pass / 0 failures / 16 lost / 14 unexempted, 35.4 s, and the guard still prints its
+2.355501e-02.
