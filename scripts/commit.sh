@@ -245,7 +245,11 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     _took=$(( $(date +%s) - _t_u ))
     _report="${_report}unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s)"$'\n'
     _f="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, \([0-9]*\) FILES.*/\1/p' | tail -1)"
-    _a="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, [0-9]* FILES, \([0-9]*\) ASSERTIONS.*/\1/p' | tail -1)"
+    # THE ASSERTION COUNT IS NOT NEXT TO THE FILE COUNT. The line reads 'ALL OK, 3 FILES IN SCOPE, 21 SKIPPED BY SCOPE, 0 EXPECTED
+    # RED, 12 ASSERTIONS EXECUTED, ...', so an extraction anchored on 'FILES, <n> ASSERTIONS' matches nothing and returns 0 - and a
+    # run that executed twelve assertions reported "0 assertions executed". An impossible zero is the instrument talking about
+    # itself: the anchor has to be the words next to the number, not the number's usual neighbour.
+    _a="$(printf '%s\n' "$_o" | sed -n 's/.*, \([0-9]*\) ASSERTIONS EXECUTED.*/\1/p' | tail -1)"
     [ -z "$_f" ] && _f=0; [ -z "$_a" ] && _a=0
     # THE COUNTS ARE PART OF A VERDICT, SO ONLY A UNIT THAT RETURNED ONE GETS THEM. A killed unit has no count: printing
     # "0 files, 0 assertions executed" for it reads as a measured zero, which is the same false-green as a gate that reports its
