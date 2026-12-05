@@ -2284,3 +2284,6 @@ capture_output=True)`, which pumps both directions, so the fault is structurally
 checks 1771 committed blobs, 0 fail to open, in 2 s (the 21 s hand measurement included reading them in a slower loop). A size story
 would have meant a week of artefact-policy work and a history rewrite, and the deadlock would have come back. This is the tool
 reporting on its own plumbing: the status said "slow", the fault was in the loop.
+
+## 2026-12-05 03:46 - push stopped on contention, branch left local at db70d45
+Eleven collisions on one batch (nine counted since the deadlock fix). Cause is contention, not a size or a threshold: other agents push to main inside every full-gate cycle (about 3.5 min, two 85 s invocations at roughly 11x load), so origin/main moved between gate and push each time. Per the parent's bounded order I did one rebase+gate+push, then one more, then stopped. Gates were green on every tree (last: 6bb5e868, 35 files, 893 assertions). Branch is 6 commits ahead of origin, clean, nothing pushed. Resume: git fetch, rebase, --gates, --push adjacent.
