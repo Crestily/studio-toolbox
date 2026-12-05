@@ -1,0 +1,38 @@
+{
+ "eagle four-blade, pair A (blades 0,1)": [
+  11496,
+  1,
+  1,
+  67
+ ],
+ "eagle four-blade, pair B (blades 2,3)": [
+  11345,
+  2,
+  2,
+  43
+ ],
+ "fin pair, 64x18 blades78": [
+  11345,
+  2,
+  2,
+  43
+ ],
+ "hollow then cut (subtract)": [
+  9221,
+  0,
+  0,
+  3
+ ],
+ "pair union, 64x18 lift 1.6 (blades 0,1)": [
+  11473,
+  4,
+  4,
+  51
+ ],
+ "perm operand A, 28x10 stack union(0,1) (in the tree, was outside the audit)": [
+  3522,
+  0,
+  0,
+  6
+ ]
+}

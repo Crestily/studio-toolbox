@@ -37,12 +37,46 @@ def hollow_cut():
     d = _npz('bool1_hollow_then_cut.npz')
     return B.subtract((d['A_V'], d['A_F']), (d['B_V'], d['B_F']), allow_defect=True)
 
+# MAIN'S AUDIT-SCOPE LAW (6:54 PM): a change validated on the scenes in the audit is validated on the audit and on nothing else. Two
+# bodies in this tree were outside it and both were carrying defects the audit could not see: the spiral stair, which builds with the
+# repair on and refuses with it off, and the perm test's own operand, which is an invalid solid at every commit and gets 960 boundary
+# edges from a flag the audit never ran. Both are scenes now, and both report their boundary count AND the first bad edge.
+def spiral_stair():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('ss', os.path.join(ROOT, 'scenes', 'stair_spiral.py'))
+    ss = importlib.util.module_from_spec(spec); spec.loader.exec_module(ss)
+    M = ss.build('coarse', cache_dir='/tmp/audit_nocache_%d' % os.getpid())
+    return M if (isinstance(M, tuple) and len(M) == 2) else M[0]
+
+def perm_operand():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('st', os.path.join(ROOT, 'core', 'test_bool1_stack.py'))
+    st = importlib.util.module_from_spec(spec); spec.loader.exec_module(st)
+    st.NU, st.NV, st.LIFT = 28, 10, 1.6
+    _, grids = st.build_row()
+    ms = [st.solid(P, np.full(P.shape[:2], st.TH)) for P, U, V in grids][:3]
+    return B.union(ms[0], ms[1], allow_defect=True)
+
+def _first_bad(M):
+    from collections import defaultdict
+    V, F = M
+    em = defaultdict(int)
+    for f in F:
+        for a, b in ((int(f[0]), int(f[1])), (int(f[1]), int(f[2])), (int(f[2]), int(f[0]))):
+            em[(min(a, b), max(a, b))] += 1
+    for e, n in em.items():
+        if n != 2:
+            return 'first bad edge %s (degree %d)' % (np.round(V[e[0]], 6).tolist(), n)
+    return 'no bad edge'
+
 SCENES = [
     ('pair union, 64x18 lift 1.6 (blades 0,1)', stack_pair),
     ('eagle four-blade, pair A (blades 0,1)', lambda: eagle_pair(0, 1)),
     ('eagle four-blade, pair B (blades 2,3)', lambda: eagle_pair(2, 3)),
     ('fin pair, 64x18 blades78', fin_pair),
     ('hollow then cut (subtract)', hollow_cut),
+    ('spiral stair, coarse build (in the tree, was outside the audit)', spiral_stair),
+    ('perm operand A, 28x10 stack union(0,1) (in the tree, was outside the audit)', perm_operand),
 ]
 
 def one(fn, repair):
@@ -52,10 +86,15 @@ def one(fn, repair):
     try:
         M = fn()
     except Exception as e:
-        return dict(err='%s: %s' % (type(e).__name__, str(e)[:90]), t=time.time() - t)
+        return dict(err='%s: %s' % (type(e).__name__, str(e)[:320]), t=time.time() - t)
     c = B.check(M)
+    rep = B.LAST.get('repair')
+    raw = (rep['before'] if rep else (c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges']))
+    rawf = (len(M[1]) - rep['faces']) if rep else len(M[1])
+    bad = _first_bad(M) if (c['nonmanifold_edges'] or c['flipped_edges'] or c['boundary_edges']) else ''
     return dict(faces=len(M[1]), vol=B.volume(M), nm=c['nonmanifold_edges'], flip=c['flipped_edges'], bnd=c['boundary_edges'],
-                repair=B.LAST.get('repair'), t=time.time() - t)
+                raw_nm=raw[0], raw_flip=raw[1], raw_bnd=raw[2], raw_faces=rawf,
+                repair=rep, bad=bad, t=time.time() - t)
 
 
 # A CUT-OFF RUN MUST ANSWER WHERE IT DIED (main, 6:31 PM). The wrapper arms SIGALRM and, on the alarm, prints the scene and the counters
@@ -67,6 +106,7 @@ _ap.add_argument('--from', dest='i0', type=int, default=0)
 _ap.add_argument('--to', dest='i1', type=int, default=len(SCENES))
 _ap.add_argument('--repair', dest='rep', default='both', choices=['off', 'on', 'both'])
 _ap.add_argument('--alarm', dest='alarm', type=int, default=100)
+_ap.add_argument('--write-baseline', dest='wbase', action='store_true')
 _ARGS = _ap.parse_args()
 _CUR = {'scene': None, 'tag': None, 't0': time.time()}
 
@@ -80,7 +120,28 @@ def _on_alarm(signum, frame):
 signal.signal(signal.SIGALRM, _on_alarm)
 signal.alarm(_ARGS.alarm)
 
-print('%-42s %-8s %7s %-22s %5s %5s %5s %s' % ('scene', 'repair', 'faces', 'volume', 'nm', 'flip', 'bnd', 'note'), flush=True)
+# THE AUDIT WAS GREEN ON A 1768-BOUNDARY BODY (main, 7:01 PM). It printed the boundary count and the repair then removed it, so a body
+# with 1768 holes read as a row like any other and every "the audit is unchanged" tonight was a statement about POST-REPAIR counts.
+# A repaired count can never be the number a regression is judged on. So every line now prints RAW (the build's own counts, before any
+# repair) beside POST (what the repair left), and the RAW column is compared against scripts/audit_baseline.json and any scene whose raw
+# counts moved is NAMED. --write-baseline records the current raw column.
+#
+# WORKED EXAMPLE, the reason this exists: the audit's own pair union printed 1768 boundary edges in its raw column and 0 after the
+# repair, with RESTORE_REFUSED on, and read as a clean row. With the flag off the same build carries 51. Same scene, same audit, one
+# flag, and the audit was green on both - because it never compared its raw column to anything. That is the worked example; the row
+# below is 51 now and 1768 is what it was at 6:59 PM with the flag on.
+#
+# NEW LAW (main, 7:01 PM): A FIX THAT RESTORES THE APPEARANCE OF A REFUSED OPERATION HIDES THE REFUSAL. If a split is refused the face
+# must stay missing, because the missing face is the evidence. It is the exact opposite of "a refusal that deletes the thing it declined
+# to fix is not a refusal", and both are the same mistake: making the surface look right instead of making the state true.
+import json as _json
+BASE_PATH = os.path.join(ROOT, 'scripts', 'audit_baseline.json')
+try:
+    _BASE = _json.load(open(BASE_PATH))
+except Exception:
+    _BASE = {}
+_RAWSEEN = {}
+print('%-42s %-6s %8s %6s %6s %6s | %8s %6s %6s %6s | %s' % ('scene', 'repair', 'RAWfaces', 'nm', 'flip', 'bnd', 'POSTfaces', 'nm', 'flip', 'bnd', 'note'), flush=True)
 for _i, (name, fn) in enumerate(SCENES):
     if _i < _ARGS.i0 or _i >= _ARGS.i1: continue
     tags = [('off', False), ('on', True)] if _ARGS.rep == 'both' else [(('on' if _ARGS.rep == 'on' else 'off'), _ARGS.rep == 'on')]
@@ -90,9 +151,21 @@ for _i, (name, fn) in enumerate(SCENES):
         _CUR['tag'] = tag
         r = one(fn, rep); rows[tag] = r
         if 'err' in r:
-            print('%-42s %-8s RAISED %s' % (name, tag, r['err']), flush=True); continue
-        print('%-42s %-8s %7d %-22.12e %5d %5d %5d %s' % (name, tag, r['faces'], r['vol'], r['nm'], r['flip'], r['bnd'],
-              ('repair %+d faces, |dV| %.2e rel' % (r['repair']['faces'], r['repair']['rel'])) if r.get('repair') else 'no repair applied'), flush=True)
+            print('%-42s %-6s RAISED %s' % (name, tag, r['err']), flush=True); continue
+        _b = _BASE.get(name)
+        _now = [r['raw_faces'], r['raw_nm'], r['raw_flip'], r['raw_bnd']]
+        if _b is None:
+            _cmp = 'no baseline'
+        elif list(_b) == _now:
+            _cmp = 'raw same as baseline'
+        else:
+            _cmp = 'MOVED raw %s -> %s' % (_b, _now)
+        print('%-42s %-6s %8d %6d %6d %6d | %8d %6d %6d %6d | %s %s' % (name, tag, r['raw_faces'], r['raw_nm'], r['raw_flip'], r['raw_bnd'],
+              r['faces'], r['nm'], r['flip'], r['bnd'],
+              ('repair %+d faces, |dV| %.2e rel' % (r['repair']['faces'], r['repair']['rel'])) if r.get('repair') else 'no repair applied',
+              _cmp), flush=True)
+        if tag == 'on' or _ARGS.rep == 'off':
+            _RAWSEEN[name] = _now
     if 'off' in rows and 'on' in rows and 'err' not in rows['off'] and 'err' not in rows['on']:
         off, on = rows['off'], rows['on']
         dv = abs(on['vol'] - off['vol']) / max(abs(off['vol']), 1e-300)
@@ -100,3 +173,7 @@ for _i, (name, fn) in enumerate(SCENES):
               'yes' if (on['nm'] == 0 and on['flip'] == 0 and on['bnd'] == 0) else 'NO (%d/%d/%d)' % (on['nm'], on['flip'], on['bnd'])), flush=True)
 signal.alarm(0)
 print('DONE: scenes %d..%d audited' % (_ARGS.i0, min(_ARGS.i1, len(SCENES))), flush=True)
+
+if _ARGS.wbase:
+    _json.dump(_RAWSEEN, open(BASE_PATH, 'w'), indent=1, sort_keys=True)
+    print('baseline written: %d scenes -> %s' % (len(_RAWSEEN), BASE_PATH), flush=True)

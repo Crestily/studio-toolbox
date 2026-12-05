@@ -2071,3 +2071,49 @@ Pre-pass edge counts on the stuck faces (edge, faces already using it):
 Two of every three edges already carry two faces BEFORE the piece is proposed, so the guard refuses correctly and the split cannot
 help. These are not holes the guard blocks; they are edges already over-full. The fault is upstream of _fix_tjunctions, in what
 pairs faces on those edges.
+
+## 6:56-7:03 PM - the revert, and the flag that was actually doing the damage
+
+MAIN'S RULING 6:54 PM: revert the narrowed duplicate guard. Done at 8b0c3fc, clause restored verbatim, instrumentation kept. Principle
+withdrawn exactly as ruled: deleting the clause was wrong, narrowing it is not earned, the clause does real work and nobody has measured
+which constraint it stands in for.
+
+THE REVERT DID NOT RESTORE THE STAIR. Bisected it, one tree per column, REPAIR_ON_DEFECT off, boundary edges:
+
+    body                        f246633   HEAD   HEAD+guard reverted   +RESTORE_REFUSED off
+    spiral stair, coarse            6       32            32                     6
+    test_bool1_perm operand A       6      960           960                     6
+    d5133ff narrowed guard, restore off: 6 on both bodies.
+
+The guard change is NEUTRAL on both bodies. Main's 6-against-960 evidence was about the symptom; RESTORE_REFUSED (39bfc0d) is the cause.
+Four bodies, one variable: stair 6/32, perm 6/960, tower pair 5/10, audit pair union 51/1768. Flag off by default at 8b0c3fc, table in
+the constant.
+
+NEW LAW (main, 7:01 PM): A FIX THAT RESTORES THE APPEARANCE OF A REFUSED OPERATION HIDES THE REFUSAL. A refused split must leave its
+face missing, because the missing face is the evidence. It is the exact opposite of "a refusal that deletes the thing it declined to fix
+is not a refusal"; both are the same mistake, making the surface look right instead of making the state true.
+
+THE AUDIT WAS GREEN ON A 1768-BOUNDARY BODY. It printed the raw count and the repair then removed it, so every "the audit is unchanged"
+tonight was a statement about POST-repair counts. The audit now prints RAW beside POST and compares RAW to scripts/audit_baseline.json,
+naming any scene that moved. Raw baseline, repair off, restore off, 7:03 PM:
+
+    pair union, 64x18 lift 1.6      11473 faces  4 nm / 4 flip / 51 bnd      (1768 with restore on, 6:59 PM - the worked example)
+    eagle four-blade pair A         11496        1 / 1 / 67                  (1815 with restore on)
+    eagle four-blade pair B         11345        2 / 2 / 43                  (1656 with restore on)
+    fin pair, 64x18 blades78        11345        2 / 2 / 43                  (same mesh as eagle B)
+    hollow then cut                  9221        0 / 0 / 3                   (RAISED in both columns before the flag was turned off)
+    spiral stair, coarse            RAISED: 0 nm / 0 flip / 6 bnd, first bad edge [-0.032011, 0.105050, 0.790070] - f246633's number
+    perm operand A, 28x10 union(0,1) 3522       0 / 0 / 6                   (960 with restore on)
+
+Two bodies were in the tree and outside the audit: the stair and the perm operand. Both are scenes now. Main's audit-scope law applied
+to the audit's own numbers.
+
+REPAIR DELTAS, main's 6:54 order, verbatim, repair forced ON:
+    +652 faces, volume change 6.58e-07 relative (raw 2 nm / 2 flipped / 1768 boundary)
+    +706 faces, volume change 1.73e-06 relative (raw 1 nm / 2 flipped / 1825 boundary)
+    +633 faces, volume change 7.86e-07 relative (raw 2 nm / 2 flipped / 1663 boundary)
+Face count changed, geometry did not: a hole-filler at scale, not a rebuild and not the stair's +3 at 2e-16. With the flag off the raw
+pair union is 51, so most of the repair's work on these scenes was cleaning up after RESTORE_REFUSED.
+
+ORIENT PARITY NOT LANDED: control 3 fails. hollow shell 609.204150 -> 609.204150, solid box 1000 -> 1000, hollow box 10/6 784 -> 784
+pass; cavity-in-a-cavity 5768 -> 4744 with depth vector [0,1,1]. The inner solid reads depth 1 and parity calls the third case a cavity.
