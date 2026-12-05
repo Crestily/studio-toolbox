@@ -181,3 +181,26 @@ radius 1.175 projects to a column where the rail's *silhouette* belongs to a dif
 appear to stop short of the rail while being 10 mm inside it. Contact between post and rail is not decidable from these
 four views - only the bool1.inside count and the junction panel answer it. Stated so no one reads the four views as
 confirming the junction.
+
+## Junction panels: what an opaque solid can and cannot show
+
+Two panels were attempted at 3115 px/m (post 24 mm = 75 px, 0.26 m frame, both scale bars measured back out of the
+saved file at 156 px drawn / 156 px expected).
+
+`junction/panel_top.png` works: the rail is cut away on the viewer's side through the post axis, and the post's top is
+visible inside the tube with the rail's far wall behind it. The cut faces are open and the caption says so.
+
+`junction/panel_foot.png` does not work yet: the tread is a plate whose cap fan and side faces are up to 1.17 m long, and
+a cutaway test applied per triangle (centroid side of the plane) chops those triangles all-or-nothing, so the tread
+around the post disappears and the post's foot is left against background - the same misleading picture in a new place.
+The fix is a triangle clipper that cuts triangles at the plane and makes new vertices, not a per-triangle keep/drop.
+
+The general finding, and the reason this took three attempts: **an opaque rail cannot show a post that ends inside it.**
+From every outside view the rail's own wall is what you see, and the post's top is inside that wall. So contact has to
+be shown either by a cutaway (which needs the clipper above) or by the number (`bool1.inside`: 27 of 33 top-ring
+vertices, 10 mm above the rail underside, 20 mm below its top). The number is already in this report and is the part
+that should be relied on.
+
+Also recorded: `bool1.cylinder` emits one quad strip per side face, so a post is a single 0.024 x 0.886 m triangle pair
+at 3115 px/m - 75 x 2760 px - and `formcheck1.rasterise` allocates by triangle bounding box and is killed by it. The
+panels use a post split into 24 rings for that reason. Any close-up render of a long thin member will hit this.
