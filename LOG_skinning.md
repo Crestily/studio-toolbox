@@ -1975,3 +1975,69 @@ NOT DONE, and it decides whether this is actionable: whether reach 1.5 still fil
 exists for (pastern, knee, hock, shoulder). Reach is core blending and other agents depend on it, so the
 default does not move without main. The pastern's own reach is 4.0 x max(45.0, 47.8, 33.75) = 0.19 m and its
 +10 mm across at z 100 mm is still a hypothesis under this law, not a second confirmation.
+
+## Does reach 1.5 open the creases? No. And the cap main proposed misses the muzzle (core/crease1.py)
+
+One knob (Network reach, 1.5 vs 4.0), FILLET, pose, bone set, joint_k held. h = 0.010, field is h-independent.
+INSTRUMENT: at each joint point q, the distance to the surface along 360 directions in the plane through q that
+holds the child's axis and (chain joints) the crook direction bis; first crossing from inside outward, bisected
+to a 0.4 micrometre bracket. r_min = the closest the surface comes to q; a fillet pulls it out. The corner is
+the turning angle of the outline polyline per 1 degree step: ~1 deg/step on a smooth surface, higher where the
+surface has a crease.
+
+TWO INSTRUMENT FAULTS, both found and fixed in this script before the table below:
+ 1. I first measured the outline angle as the angle subtended at q by P(phi-6) and P(phi+6). That angle IS the
+    12 degree window for any r(phi) at all - a tautology, and it printed 12.0 at every joint. It measured the
+    window, not the shape. Replaced by the turning angle. The r_min column is unaffected by the fault.
+ 2. Unrestricted to the joint's neighbourhood, the sharpest corner on a 400 mm circle is usually another part
+    of the body: 108.9 deg/step at 333 mm from the pastern joint, mask 0.00 (the fillet never acts there). The
+    corner is now searched only within 2.5 x rho of q, and a row whose corner sits at a different radius in the
+    two settings is marked DIFFERENT PLACE and is not a like-for-like comparison.
+
+PREDICTION, written in the file first: r_min and the corner are the same at 1.5 and 4.0 within 0.2 mm and
+1 degree at every joint, because the mask is exactly 1 wherever |P-q| < 0.65 x reach, and the tightest reach
+here is 113 mm (0.65 x 113 = 73 mm). FALSIFIER: any joint moving more than 0.5 mm names a crease farther out.
+
+ joint (parent <- child)  | r_min 1.5   4.0    d | corner 1.5   4.0   d | r@corner mm   | mask 1.5 / 4.0
+ trunk <- foreArmR        |  91.70  91.70  +0.00 |   7.6    9.3  +1.7 |  152.1  152.9 | 1.00 / 1.00
+ foreArmR <- foreCannonR  |  56.07  56.07  +0.00 |  20.1   20.1  +0.0 |   56.4   56.4 | 0.95 / 1.00
+ foreCannonR <- forePasternR | 44.63 44.63 +0.00 |  22.2   22.2  +0.0 |   45.0   45.0 | 0.99 / 1.00
+ forePasternR <- foreHoofR|  45.00  45.00  +0.00 |  83.5   83.5  +0.0 |   45.0   45.0 | 1.00 / 1.00
+ hindFemurR <- hindTibiaR | 101.06 101.06  +0.00 |  34.5   29.9  -4.6 |  103.1  103.5 | 0.98 / 1.00
+ hindTibiaR <- hindCannonR|  53.06  53.06  +0.00 |  24.4   24.4  +0.0 |   53.5   53.5 | 0.99 / 1.00
+ trunk <- neck            | 182.96 182.96  +0.00 |   3.9    6.8  +3.0 |  183.5  183.2 | 0.97 / 1.00
+ neck <- head             | 105.63 105.63  +0.00 |  55.9   55.9  +0.0 |  136.0  136.0 | 0.26 / 1.00
+ head <- jaw              |  80.52  81.75  +1.23 |  35.9   28.1  -7.8 |   91.1   88.5 | 0.58 / 1.00  DP
+ trunk <- tail            | 192.62 193.09  +0.47 |   2.8    8.6  +5.8 |  192.9  195.0 | 0.98 / 1.00  DP
+ head <- earR             |  37.98  38.79  +0.81 |   8.7   15.5  +6.8 |   50.0   55.3 | 1.00 / 1.00  DP
+ hindPasternR <- hindHoofR|  45.00  45.00  +0.00 |  83.5   83.5  +0.0 |   45.0   45.0 | 1.00 / 1.00
+ hindCannonR <- hindPasternR | 45.43 45.43 +0.00 |  20.5   20.5  +0.0 |   45.7   45.7 | 0.97 / 1.00
+13 distinct joint types measured (left and right share). r_min UNCHANGED to 0.005 mm at 10 of them.
+Moves, all toward LESS material at 1.5: jaw +1.23 mm on an 80.5 mm feature (1.5%), ear +0.81 on 38.0 (2.1%),
+tail +0.47 on 192.6 (0.2%). The three movers are exactly the joints whose crease sits beyond 0.65 x reach, so
+the mask is below 1 there at 1.5 (jaw 0.92 at its corner) - the mechanism the prediction was derived from, and
+the reason the 0.5 mm falsifier fires. P1 is falsified in a bounded way at 3 of 13 joints, and the bound is
+1.23 mm, at the muzzle joint itself, in the direction that removes material rather than adding it.
+Corner: identical at 8 of 13. Where it differs and the corner is at the same place: hip -4.6 deg/step (sharper
+at 1.5), shoulder +1.7, neck +3.0. The other three are DIFFERENT PLACE and are not comparisons.
+VERDICT: reach 1.5 OPENS NOTHING. The largest change anywhere is 1.23 mm, and it is on the joint whose muzzle
+is the defect. The crease is AT the joint; reach is a distance from it. That is why one knob fixes the muzzle
+and leaves every crease where it was.
+
+## The cap main proposed, counted (same script, arithmetic only)
+
+cap = min(4.0 x max(rp, rc, rho), k x Lc), Lc = the child bone's path length, 24 joints in the scene:
+  k = 1.50 -> 11 of 24 joints changed, smallest cap/reach 0.70, head<-jaw reach 301.8 mm (UNCHANGED)
+  k = 1.20 -> 12 changed, 298.6 mm      k = 1.00 -> 16 changed, 248.8 mm
+  k = 0.90 -> 16 changed, 223.9 mm      k = 0.86 -> 20 changed, 214.0 mm      k = 0.80 -> 20, 199.1 mm
+THE CAP AT k = 1.5 DOES NOT TOUCH THE MUZZLE. The jaw is 248.8 mm long, so 1.5 x Lc = 373 mm, above the 301.8 mm
+reach it is meant to cut. The muzzle tip is 215.2 mm from the joint, so a cap only reaches it below
+k = 215.2 / 248.8 = 0.86 - and at 0.86 it changes 20 of 24 joints, leaving 4 untouched.
+So the child-length cap fails its own safety test: to fix the one joint it is for, it must touch 20 of 24.
+WHY: the jaw's reach is only 1.2 x the jaw's length. The problem is not that the reach exceeds the child; it is
+that the reach is 5.6 x rho (302 / 54) while the muzzle's own feature - its half-width - is 44 mm. A bound in
+units of the child's LENGTH cannot see a feature that is a fraction of that length. A bound in units of the
+joint's radius can: reach = 1.5 x max(rp, rc, rho) = 113 mm at the jaw, which leaves the tip raw and costs
+0.00 mm at 10 of 13 joint types.
+NOT DONE: any change to the default (reach is core blending, main decides); the 0.5 mm z grid that would settle
+the 3 mm underside bump; the lateral outline at z levels for the cheek, which is next.
