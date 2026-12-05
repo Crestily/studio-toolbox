@@ -2304,3 +2304,41 @@ and the muzzle's inflation (10/12 -> 2/4 mm) and sharpens the cheek's crease in 
 25 deg at pinned rho). The unpinned 0.45 reading of 12 edges is not a better crease than 0.75's 25 - it is a
 different rho. That correction matters because the earlier entry drew 0.45 as better than 0.75 on every axis;
 at a HELD rho it is worse, and the two are not the same comparison.
+
+## 2026-12-04 20:25-20:26 - The gap measure: the slot is 0.05 mm wide and the fillet is 54 mm
+
+Every number about the jaw corner so far has been a proxy. rho is a fillet radius. The 46.29 mm proud step is a
+difference of half-widths at one station. The crease count is a mesh property. None of them is the thing the
+fillet is asked to do: fill the slot between the head's raw surface and the jaw's raw surface where the jaw's
+root emerges. `core/gap1.py` measures that slot on the raw fields - no mesh, no cell size, no blend. At each of
+651 stations over x 0.900-1.050, z 1.500-1.600 it marches y from outside in and bisects for the outermost y
+where a raw field is inside; that point is on that raw surface, and its distance to the OTHER raw surface is
+|phi| / |grad phi|. Both directions are measured, because a closest approach measured from one sheet alone is a
+statement about the sampling of that sheet.
+
+| HJAW_ROOTR | rho mm | reach mm | jaw->head min (where) | head->jaw min (where) | rho / gap | stations with material |
+|---|---|---|---|---|---|---|
+| 1.00 | 54.0 | 301.8 | 0.052 mm at (0.975, 1.585) | 0.226 mm at (1.035, 1.535) | 1039.9 | 310 of 651 |
+| 0.45 | 25.5 | 288.0 | 0.088 mm at (0.935, 1.545) | 0.091 mm at (1.005, 1.520) | 289.6 | 156 of 651 |
+
+**The prediction, written in the file before the run, and what it did.** P1 (a real slot, positive at both
+settings, minimum inside the root band x <= 1.02) HELD in both directions at both settings - four readings, all
+positive, all inside x <= 1.035. P2 (the slot widens as the root shrinks) is HALF REFUTED and the two directions
+are what refutes it: jaw->head goes 0.052 -> 0.088 mm (widens, as predicted) while head->jaw goes 0.226 -> 0.091 mm
+(narrows). The minimum closest approach is not one number and it does not order the two settings the same way from
+the two sides, so the root does not set the slot in a single direction. P3 (rho / gap between 1 and 10) is
+REFUTED BY TWO ORDERS OF MAGNITUDE: 1039.9 and 289.6.
+
+**What that says, and what it does not.** At this corner the two raw surfaces come within 0.05 to 0.23 mm of each
+other, and the fillet radius that fills the corner is 54.0 mm at the default root and 25.5 mm at 0.45. So the
+blend's influence extends over a 54 mm neighbourhood to close a slot that is a twentieth of a millimetre wide. That
+is the arithmetic behind the inflation: material is added across a radius three orders of magnitude larger than the
+opening it closes. It does NOT say the fillet is wrong to act there - cheek3 found one raw field inside at 25 of 25
+constructed points, so a real corner is being filled - and it does NOT identify what sets rho. rho is
+0.75 x min(rp, rc), so it follows the root section, and the root section is what the user is being asked to choose.
+
+**Two caveats, both from the kernel's own printed note.** The metric line says the cheap distance is EXACT within
+0.2 mm of the surface: three of the four readings (0.052, 0.088, 0.091) are inside that band and one (0.226) is
+just outside it, so that one reading is on probation and is named as such. And the band is a box in x and z, not a
+surface: 310 of 651 stations have material at root 1.0 against 156 at 0.45, so the two rows are minima over
+DIFFERENT sets of stations and the counts are printed beside them for exactly that reason.
