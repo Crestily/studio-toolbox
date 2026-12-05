@@ -1341,3 +1341,19 @@ are sewn to two different faces of the real surface. 25283 and 25565 are the rea
 So the fix is not "cut the overlap out of the larger face" in general - it is: remove the FOLD pair 25694/25695 and retriangulate the
 footprint their two edges leave across 25564 and 25446, which is a local operation on four faces and two vertices. That is the shape of
 the next piece of work, and it is the same shape for step 7 of the 64x18 chain.
+
+## 5:22 PM - qualifier to the relative-tolerance law (main's, from the three-way table above)
+
+THE LAW, QUALIFIED: "a relative tolerance makes the threshold a function of what is measuring" holds when the quantity being judged is
+an ABSOLUTE DISTANCE IN THE WORLD - a layout gap, a weld separation, the tower's 1e-4 m sliver spacing. It does NOT hold when the
+question is a RATIO OF THE OBJECT TO ITSELF. "Are these two faces the same face" is a question about each pair's own size, so the pair's
+own size is the correct scale, and a single absolute threshold is what fails: at 0.01 x median edge, all 120 candidates pass, including
+the 85 that differ by 1e-6..1e-5 m and are genuinely different faces. A fixed length cannot separate a coincident pair from a
+neighbouring one when the faces are smaller than the length.
+
+Evidence is the three-way table at 5:20 PM: shortest edge keeps 35 of 120 with a two-decade separation (kept 0.137, rejected 13.56);
+area-equivalent keeps 71 with the separation collapsing to one decade and the threshold range widening to 5.5 million-fold; a fixed
+absolute keeps all 120. The separation is the defence - two decades between what passes and what fails is what a good test looks like
+whatever scale it uses.
+
+A law applied one case too broadly costs more than a law that is missing. Apply this one only to absolute distances.
