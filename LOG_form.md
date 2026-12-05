@@ -1300,3 +1300,38 @@ family (its ladder was still falling at +-170 deg) and its readings fall below t
 are not paths; the edge-graph geodesic converges to the mesh's direction-quantised metric (17.8 per cent, FLAT under a
 245-fold refinement); fast marching is non-monotone on this mesh (under-estimates with exact inputs, 4.400 against 4.472).
 Three instruments, three different failures, one quantity. That is a finding about the quantity's measurement, not bad luck.
+
+## 19:51 geo3 is the fourth failed instrument, and the count invariants say it is not a connectivity fault
+
+Barycentric subdivision plus Dijkstra cannot under-estimate, so every error it shows is TOO LONG, and a too-long answer from a
+scheme that cannot be too short is a connectivity fault. The three invariants say the graph is sound:
+
+  m=1: faces 800 (expect 800), verts 441, used 441, max faces per edge 2, boundary edges 80
+  m=2: faces 3200 (expect 3200), verts 1681, used 1681, max faces per edge 2, boundary edges 160
+  m=3: faces 7200 (expect 7200), verts 3721, used 3721, max faces per edge 2, boundary edges 240
+  m=4: faces 12800 (expect 12800), verts 6561, used 6561, max faces per edge 2, boundary edges 320
+
+Every face count is m^2 times the original, every vertex is used, no edge is in more than two faces, and the boundary count
+grows as 80*m. So the lattice is joined correctly and the fault is elsewhere.
+
+THE OBLIQUE PLANE CONTROL, which is the one that cannot be passed by an existing edge (two points inside triangles, the line
+cutting many elements):
+
+  m=1 +1.58 per cent   m=2 +0.00   m=3 +14.51   m=4 +4.71   m=6 -0.00   m=8 +0.41
+
+and the cylinder helix, analytic 18.621 mm: m=1 21.934 (+17.8), m=2 21.934 (+17.8), m=3 28.371 (+52.4), m=4 22.915 (+23.1).
+
+NOT MONOTONE IN m, AND THAT IS THE FAILURE. Subdividing adds directions to the graph but not densely: the lattice's direction
+set is fixed by the order, so the metric error OSCILLATES with m instead of falling - the answer is good when the true path
+happens to lie along a lattice direction and bad when it does not. That is the same family as geo1 (a graph metric is not the
+surface metric), one level finer, and it is why the plane reads 0.00 at m=2 and m=6 and 14.5 per cent at m=3.
+
+FOUR INSTRUMENTS, FOUR FAILURES, ONE QUANTITY:
+  the perpendicular walk        no minimum in its family (ladder still falling at +-170 deg), and its readings fall below
+                                the exact straight-line floor, so they are not paths at all
+  the edge-graph geodesic       converges to the mesh's direction-quantised metric: 17.8 per cent, FLAT over a 245-fold
+                                refinement
+  fast marching                 non-monotone: under-estimates even with exact inputs (4.400 against 4.472)
+  subdivided-graph geodesic     not monotone in the subdivision order: +0.00 to +14.5 per cent on a plane, +52.4 on the
+                                cylinder at m=3, with all three count invariants passing
+THE SHEET SHIPS ON THE BOUND. The lower bound is exact, already in hand, and nothing waits for a fifth instrument.
