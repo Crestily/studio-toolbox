@@ -4759,3 +4759,29 @@ WHAT IS NOT YET KNOWN, and is the next measurement: the ~1.47 of added surface t
 net nearly cancel, and it is the same question as the double-claimed surface on the pinned target (2 pieces / 2.639e-05 in pass 2,
 4 pieces / 7.060e-05 in pass 3, inside a surviving face, every closure check green). If those are one defect, the honest sentence is
 that the repair pass MOVES surface instead of losing it, and the net-area check cannot see it move.
+
+## 5:04 AM - the balance closes exactly: net area = added - lost. The untiled scalar is not a term in it.
+
+Measured on both bodies, one session. The identity holds on every pass:
+  RAW PAIR pass 1: added 1.140828e+02 - lost 1.141185e+02 = -3.57e-02   against net delta -3.577796e-02
+  RAW PAIR pass 2: added 1.151272e+02 - lost 1.151633e+02 = -3.61e-02   against net delta -3.604279e-02
+  TARGET   pass 1: added 6.101417e+02 - lost 6.101415e+02 = +2e-04      against net delta +1.248906e-04
+  TARGET   pass 2: added 6.101416e+02 - lost 6.101416e+02 = ~0           against net delta -4.547474e-13
+  TARGET   pass 3: added 1.193835e-01 - lost 1.193835e-01 = ~0           against net delta +0.000000e+00
+
+NOTHING IS UNACCOUNTED IN AREA TERMS on either body. The bookkeeping closes. That settles what the untiled scalar is: it is not a term in
+the balance and plays no part in it, while reporting 1.024697e+01 on a pass whose entire area change is 3.604279e-02 and is fully
+explained by added minus lost. It measures whether the pieces that replace a face lie INSIDE that face. A replacement piece that
+straddles the face boundary fails containment, the face reads as partially uncovered, and the scalar calls surface lost that was in fact
+replaced - with the replacement's area sitting in added_area, where it does participate. A broken containment test reported as a loss.
+
+THE RELOCATION IS REAL, AND THIS IS THE SENTENCE FOR THE REGISTER: our loss instrument could not have found a relocation, and now we know
+it was looking at one. The six faces totalling 1.511988e+00 on the raw pair's pass 2 were replaced by pieces whose area IS counted, so
+the area is there, but the pieces are not where the faces were - coverage of those six locations by the final body is 0.000000e+00. The
+pass moved surface instead of losing it, and the balance closed because it counts area and not place.
+
+CEILING ON THAT FINDING, main's constraint and it stands: the raw pair does not close (5391 faces, 21 boundary edges, exit
+no-splits-found with 20 open half-edges remaining), so the honest sentence is that on a body that did not close, surface moved, which is
+consistent with the failure rather than independent of it. On the closed pinned target the same identity closes with residuals 1.6e-04,
+4.5e-13 and 0 and untiled scalars 3.797916e-05, 2.273737e-13 and 0 - no relocation of that size on the closed body either. Until someone
+shows relocation on a closed body, the finding belongs to failed bodies.
