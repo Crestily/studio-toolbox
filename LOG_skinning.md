@@ -1359,3 +1359,46 @@ AFTER THE PREVIOUS ONE IS REFUTED IS A NEW HYPOTHESIS, NOT A CORRECTION, AND IT 
 FALSIFICATION TEST BEFORE ANYTHING IS BUILT ON IT. The cull died on a bit-identical comparison,
 the one-vertex-per-cell story died on the oscillation, and phase survived because it was tested by
 holding h fixed and moving only the grid.
+
+## The classification audit: every settled number sorted into two piles
+
+The rule: A FIELD VALUE AT A NAMED POINT IS EXACT AND PHASE-FREE. A FIELD'S EXTRACTED SURFACE IS
+PHASE-DEPENDENT. Phase spread measured, one h, five grid offsets: 23.5 x 30.9 mm at h = 0.010,
+14.8 x 13.7 at 0.0075, 7.2 x 7.0 at 0.005, 4.8 x 5.7 at 0.0035 - falling with h, which is what a
+sub-cell effect must do.
+
+  NUMBER                                    PILE                STANDS?
+  hoof axis 10.5 deg from vertical          field / pose        STANDS - bone ctrl under a transform
+  four sole ends z = +0.004 m               field / pose        STANDS - ctrl under a transform
+  lowest material at +0.5 mm (the scan's
+    first step, i.e. the sole is at z=0)    field at a point    STANDS
+  hoof footprint 149.5 x 133.0 at z=0.5 mm  field at a point    STANDS - a plane scan of the field
+  hoof footprint 147.5 x 132.0 at z=10 mm   field at a point    STANDS
+  hoof ratio 1.13 at the sole               field at a point    STANDS
+  claw sole 91.2 x 83.2 at z=1 mm           field at a point    STANDS
+  claw tip half-width 0.45 mm, material
+    -0.0 mm past the last ctrl              EXTRACTED BBOX      PROBATION - measured on vertices
+  mesh sole 128.0 x 112.0 (fore) and
+    136.0 x 120.0 (hind) at h=0.010         EXTRACTED BBOX      PROBATION
+  the h table (shrink 110/50/30/2.8/1.4)    EXTRACTED BBOX      WITHDRAWN as a convergence
+                                                                  table - it samples the phase
+  sole ring 135 verts / 11,350 mm2 /
+    3,875 mm at h=0.010                      EXTRACTED BBOX     PROBATION
+  40.0 x 40.0 at h=0.040                    EXTRACTED BBOX      PROBATION - and it is a collapse
+  mesh counts 61,210 v / 122,416 f          EXTRACTED (count)   stands as a count, not as a size
+
+I OVER-CONCEDED A MOMENT AGO AND THIS CORRECTS IT: I put the hoof's 149.5 x 133.0 and 147.5 x
+132.0 "on probation" along with the mesh numbers. THEY ARE NOT THE SAME PILE. Those two are plane
+scans of the field - the field evaluated at named points - and they are exact to the scan step,
+which is why they read 149.5 and 147.5 and hold. The parent's own law sorts them the other way and
+I should have applied it before agreeing. What is on probation is the EXTRACTED numbers: 128 x
+112, 136 x 120, the ring statistics, and the claw's 0.45 mm tip, which came off vertices and not
+off the field.
+
+So the hoof's SHAPE result stands in full: a flat sole at the ground, 149.5 x 133.0 mm, ratio 1.13
+in plan, at 10.5 deg from vertical, on all four feet. What does not stand is any size read off an
+extracted mesh at a coarse cell, including two numbers I built today.
+
+THE GATE'S TOLERANCE IS PRINTED, NEVER ASSUMED: every gate line carries the four readings, the
+mean, the spread and the tolerance, so the gate's own input is visible and cannot be quietly
+re-set. AN AVERAGED NUMBER MUST CARRY ITS SPREAD IN THE SAME LINE.

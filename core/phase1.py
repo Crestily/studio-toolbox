@@ -12,7 +12,7 @@ import skin1 as S, skin_horse as HH, core12 as C12
 CO = np.array([0.0, 0.0, 0.110]); SO = np.array([0.020, 0.0, 0.004])
 GROUND = (np.zeros(3), np.array([0.0, 0.0, -1.0]))
 
-for h in (0.010, 0.0075):
+for h in ([float(v) for v in sys.argv[1:]] or [0.010, 0.0075]):
     net = S.Network([S.Bone('hoof', [CO, SO], HH.hoof_section, up=(0, 1, 0), cap='flat', cap_plane=GROUND)], h=h)
     f = net.fields[0]
     lo = np.asarray(f.bmin, float); hi = np.asarray(f.bmax, float)
