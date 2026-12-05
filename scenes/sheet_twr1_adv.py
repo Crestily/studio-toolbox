@@ -46,6 +46,9 @@ SHEAR = grab(r'SHEAR PROBE[^:]*: ([-+]?[\d.]+) m at the sill to ([-+]?[\d.]+) m 
              r'Straight-line fit slope ([-+][\d.]+) m/m = ([\d.]+) deg from vertical, largest departure from that line '
              r'([\d.]+) m, largest step between samples ([\d.]+) m\. The inner face stands ([\d.]+) to ([\d.]+) m',
              'shear probe')
+SWEEP = grab(r'THETA SWEEP[^:]*: (.+?) deg off plumb\. Tilt runs ([\d.]+) to ([\d.]+) deg, a spread of ([\d.]+) deg, '
+             r'and the anchor at ([\d.]+) deg sits (\w+) in that range\. The largest straight-line departure over the nine '
+             r'meridians is ([\d.]+) m', 'theta sweep')
 
 
 # THE STALENESS GUARD. A sheet drawn from a log is only honest if the log belongs to the build the panels came from, and
@@ -363,7 +366,9 @@ for i, t in enumerate(acap):
     dr.text((40 + APC.width + 24, ay + 8 + i * 22), t, font=F3, fill='#222')
 # THE SECTION AT THE ANCHOR, under the aperture detail, with its own note beside it.
 ay2 = ay + max(APC.height, 8 + len(acap) * 22) + 46
-snote = ['SECTION AT THE ANCHOR, cut by a vertical plane through the opening\'s normal, at %.0f px/m. Drawn from the build\'s probe of the face, not from a model of it.' % SPP,
+snote = ['NEITHER PANEL IS THE OPENING ON ITS OWN. The detail above gives the width, 2.41 m across the face in a flat plane; this section gives the head-to-sill geometry through the wall. Read them together or not at all: a width without the section is a hole with no depth, and a section without the width is a slot of unknown length.',
+         'SECTION AT THE ANCHOR, cut by a vertical plane through the opening\'s normal, at %.0f px/m. Drawn from the build\'s probe of the face, not from a model of it.' % SPP,
+         'THE TILT IS NOT ONE NUMBER FOR THE FACADE, and this section is not the facade. The same 21-sample fit on nine meridians from -60 to +60 deg off the anchor gives %s deg off plumb: it runs %.2f to %.2f deg, a spread of %.2f deg, and the anchor\'s %.2f deg sits %s that range. The largest straight-line departure across all nine is %.5f m, so each is a slope rather than a curve. What is drawn here is ONE MERIDIAN and must not be read as the wall\'s angle.' % (SWEEP.group(1), float(SWEEP.group(2)), float(SWEEP.group(3)), float(SWEEP.group(4)), float(SWEEP.group(5)), SWEEP.group(6), float(SWEEP.group(7))),
          'THE SIDES ARE TILTED %.2f deg off plumb. The face moves %.5f m inward over the %.3f m opening height on a straight line fitted to 21 samples; the largest departure from that line is %.5f m, and the largest step between neighbouring samples is %.5f m. A sheared wall would step; a curved one would bulge; this one is straight to half a millimetre and tilted.' % (TILT, DRIFT_TOT, OPEN_H, SHEAR_RES, SHEAR_STEP),
          'THE %.4f m AT THE HEAD IS THE SUM OF TWO MEASURED PARTS: frame translation %.5f m and radius narrowing %.5f m, with radial direction turning %.5f m. THEY ADD BY IDENTITY, NOT BY AGREEMENT - the three are built from P = C + r*n, so their sum equals the total for any surface and the closure is float64. What IS measured independently is the total, on the surface function the build generates the mesh from - so the decomposition and this drawing agree on the total even though the three terms were never checked against each other. The check that would witness the total against the exported mesh itself, its own ring centroids, has not been run.' % (DRIFT_TOT, LEAN_C, LEAN_R, LEAN_D),
          'THICKNESS %.4f m is the build\'s own offset, measured horizontally at all 21 heights. Perpendicular to a face tilted %.2f deg that is %.4f m, %.1f mm less: the number is a horizontal offset, not a perpendicular thickness.' % (THK_H, TILT, THK_PERP, (THK_H - THK_PERP) * 1000.0),

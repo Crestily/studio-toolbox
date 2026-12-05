@@ -1,5 +1,5 @@
 # written by scripts/record_build.py from /tmp/pq_a.log
-COMMIT=cc0f383248bc34aa74c941b5c6294de03474e432
+COMMIT=531f0238500f889a3ad7928d7ad1c8df3aebdc62
 SHELL_VERTS=52910
 SHELL_FACES=105584
 SHELL_VOLUME=4640.01
