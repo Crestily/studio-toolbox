@@ -96,6 +96,13 @@ else:
                  (8.70, 44, 2.9), (9.60, 88, 4.4)]
 
 
+# WHERE THE CROWN STARTS, DECLARED BY THE BUILD RATHER THAN ASSUMED BY THE AUDIT. The lowest lateral socket is the
+# first place a branch leaves the trunk, so it is the build's own answer to where the crown begins. The audit prints
+# it beside the trunk top and the fixed z every logged row was measured against, because the three are not the same
+# number and a pass condition that binds on crown height has to say which one it is measuring.
+CROWN_START = float(min(z for z, _e, _a in Z_SOCKETS))
+
+
 def _flare(z):
     # the flare is a length in metres, not a fraction of the stem: a taller stem must not stretch it
     # THE FLARE IS SPREAD OVER THE WHOLE ROOT ZONE, NOT CRAMMED INTO THE BOTTOM 0.6 m. Measured with the old

@@ -2250,3 +2250,54 @@ against 2.2 at the baseline. THE COST IS CROWN HEIGHT: 7.98 m against the 12 m t
 measured on a smaller crown. That is the thing to fix next, not the rate.
 LAI AND SHOOT DENSITY ARE THE SAME TARGET IN DIFFERENT UNITS: LAI = 40 leaves/m x 0.75 planted x 0.002184 m2 per leaf x
 density = 0.0655 x (m of shoot per m2). LAI 2-4 therefore IS 30-61 m/m2, which is the user's 23-46 band from the other side.
+
+## Correction: the LAI/density ratio is not a conversion (2026-12-05)
+The two lines above state LAI = 0.0655 x shoot per m2 and call it the same target in different units. That is wrong at
+the precision it claims. Checked against the rows in this log: 39.94 x 0.0655 is 2.62 and the row says 2.51; the
+baseline row gives 0.047 and the step 0.06 row gives 0.063. The ratio varies row to row because the spur cluster (3
+leaves per one-node twig) and per-branch ceil rounding break the linearity. It is a diagnostic with a range, not a
+conversion, and the audit now prints it as one. The bands are still the bands: LAI 2-4 and 32-64 m/m2 are both stated
+and both checked, and neither is derived from the other.
+
+## The coupling, stated as the mechanism (2026-12-05)
+A lineage survives a number of nodes set by vigour decay: competition per node, times apical 0.78 at each fork. Its
+length is nodes x step. Total shoot is nodes x step. So crown height and total shoot both ride on step, and shortening
+the step to buy shoot shrinks the crown by the same factor. Measured at rate 1.60, 48k, VMIN 0.0005: step 0.09 gives a
+10.15 m crown, 0.06 gives 7.98 m, 0.045 gives 7.18 m. No amount of rate or budget tuning can satisfy both bands at
+once. The lever has to change the footprint at an unchanged node count.
+
+## Width is that lever (2026-12-05)
+The footprint is the dilutor and the crown was squat: 10.15 m tall on a 6.60 m equivalent radius, height/radius 1.54,
+where a real tree of that height is 3 to 4. Halving the radius quarters the footprint. All rows below are step 0.09,
+rate 1.60, 48k nodes, VMIN 0.0005, PIPE_N 2.0, leaves untouched at 40 per metre:
+
+  row      up_tip  out   droop  ang_order  crown   footprint  R equiv   shoot      m/m2    LAI   leaves   verdict
+  base     0.20    0.07  0.30   6          10.15 m  136.8 m2   6.60 m   3,614.0    26.42   1.54   96,343  FAIL
+  mild     0.35    0.05  0.20   4          12.05 m   51.6 m2   4.05 m   2,268.8    43.95   2.47   58,347  PASS
+  mild45   0.45    0.05  0.20   4          11.44 m   37.2 m2   3.44 m   2,136.2    57.35   3.25   55,395  PASS
+
+Crown height is above the fixed z 10.40, the reference every other row in this log uses. Footprint fell 62 and 73 per
+cent while shoot fell only 37 and 41, so density rose 1.66x and 2.17x. No leaf parameter moved.
+
+## Two height references, 6.2 m apart (2026-12-05)
+The crown base was the literal 10.40 m in the audit. The build declares its first lateral socket at z 4.20, and the
+trunk top is z 10.40 in every build so far. The same crown therefore reads 12.05 m or 18.25 m depending on the
+reference, and the 11-13 band was declared against the fixed z. The audit now prints both heights and two verdicts, and
+the mild row PASSES on the fixed z and FAILS on the declared socket (18.25 m). Which reference the band belongs to is
+a decision, not a measurement: the socket base would need the band at 17.2-19.2 to mean the same crown.
+
+## Five controls that did not do what they looked like (2026-12-05)
+One fault with five instances: a value named in one place and read in another, with nothing checking that the read
+resolves to the value named.
+1. TIP_FORK, overwritten by the lateral-density law and never read: 0.85 / 0.45 / 0.25 built identical trees. Now raises.
+2. The minimum-stroke radius: NET was never passed, so the 1 px floor never fired.
+3. PIPE_N, a constant in the code while the environment looked like it set it.
+4. A hardcoded "n 1.60" in a print, so the sheet named an exponent the build did not use.
+5. The budget-inert notice read a bare TIP_NODES that does not exist in that scope, so the path that exists to warn
+   would have died with NameError instead of printing.
+
+## The runaway is a defect in the law, not a bad setting (2026-12-05)
+Direction knobs that push tips out of the populated crown let an order-14 lineage leave the competition field, where
+nothing decays its vigour, and it then marches until the node budget ends: 2,216.8 m at 24,900 nodes with up_tip 0.60,
+1,027.1 m at 10,633 nodes with step 0.10 on the width arm. The guard stops the build so no wrong picture ships, but the
+law's only death condition is neighbours. A general engine needs an autonomous cost of extension.
