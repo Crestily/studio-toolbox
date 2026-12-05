@@ -112,11 +112,23 @@ def phase(origin, cell):
                 frac=tuple(c - math.floor(c) for c in cells))
 
 
-def phase_line(ph):
-    """The phase as one printable clause: origin in cells, its fractional part, and the absolute coordinate."""
-    return ('grid origin %s cells (frac %s) at (%s) m'
+PHASE_AXIS_NOTE = ('phase stamped as a record, not a caution: the phase axis was retracted as a fault 2026-12-04 (int32 edge-key '
+                    'overflow in the counter, fixed; mesh_extract 0/0/0 at every phase)')
+
+
+def phase_line(ph, note=True):
+    """The phase as one printable clause: origin in cells, its fractional part, and the absolute coordinate.
+
+    AND THE RETRACTION, by default. A field stamped for a reason that was withdrawn must carry the withdrawal, or the stamp
+    resurrects the reason: a reader who sees a phase on every count with no note concludes the phase is load-bearing, and it is
+    not - it is stamped because it is cheap and the axis is clean. The sentence lives here rather than in one agent's notes module,
+    because every agent that stamps a phase needs the same sentence and one agent's notes cover only that agent's tools.
+    note=False is for a caller that prints the retraction itself, so it cannot appear twice in one header.
+    """
+    line = ('grid origin %s cells (frac %s) at (%s) m'
             % (', '.join('%+.3f' % c for c in ph['cells']), ', '.join('%.3f' % f for f in ph['frac']),
                ', '.join('%+.4g' % x for x in ph['origin'])))
+    return line + '; ' + PHASE_AXIS_NOTE if note else line
 
 
 def snapped_box(bounds_min, bounds_max, cell, pad_cells=1, phase_cells=(0.0, 0.0, 0.0)):

@@ -552,3 +552,15 @@ LIMIT of the reference, stated: the brute force measures distance to the CAP sur
 for e > 0 and ignores the body. Where the nearest solid surface is the body's side, the two numbers differ for a structural reason,
 not a search failure - so the near-surface population in this comparison is not a clean error population. The clean statement is the
 one above: same gate, same answer; the tail is the gate's, and the gate now keeps the points the search needs.
+
+## 16:56 - prov1.phase_line carries the retraction; README states the vertex-count/defect-rate shape
+phase_line now appends the withdrawal by default (note=False for a caller that prints it itself): the phase axis was retracted as a
+fault 2026-12-04 (int32 edge-key overflow in the counter, fixed; mesh_extract 0/0/0 at every phase). A field stamped for a reason
+that was withdrawn must carry the withdrawal, or the stamp resurrects the reason - and it belongs in prov1, not in one agent's notes
+module, because every agent that stamps a phase needs the same sentence.
+README, provenance: a vertex count is not comparable across kernel revisions, a defect RATE is - 5,716/18 of 4,388 (0.41%) on
+0b825e6, 5,830/16 of 4,407 (0.36%) on 74391f2, 5,718/18 of 4,409 (0.41%) on 5a3116d. The rate never left 0.36-0.41%; the count
+wanders by about a hundred. Comparing 5,830 to 5,716 reports a change that is neither a regression nor an improvement.
+CAP, also in this commit: the golden-section search is 14 evaluations rather than 22 (0.618**12 = 0.0032 of the cap depth, 0.03 mm
+on a 10 mm cap, a tenth of a cell). Eagle STAGE=2 EH=0.006: 14.2 s on the shipped search, 9.0 s at 22 evaluations, 8.0 s at 14,
+5.3 s on the dome. Field identical to the shipped search on both accuracy grids (0.0000 mm, 0 sign flips).

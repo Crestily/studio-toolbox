@@ -965,7 +965,7 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                         _g = (np.sqrt(5.0) - 1.0) / 2.0      # names here must not collide with b, c (|pb|, |pc|) that _sec_at reads
                         t1 = thi - _g * (thi - tlo); t2 = tlo + _g * (thi - tlo)
                         f1 = np.hypot(_d_at(t1), e2 - ca2 * t1); f2 = np.hypot(_d_at(t2), e2 - ca2 * t2)
-                        for _ in range(20):
+                        for _ in range(12):      # 14 evaluations: 0.618**12 = 0.0032 of the cap depth (0.03 mm on a 10 mm cap), a tenth of a cell
                             take = f1 <= f2
                             thi = np.where(take, t2, thi); tlo = np.where(take, tlo, t1)
                             n1 = thi - _g * (thi - tlo); n2 = tlo + _g * (thi - tlo)

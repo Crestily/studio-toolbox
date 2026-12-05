@@ -69,7 +69,16 @@ Every number in this repo carries the commit it was measured on, or it is not co
   So every non-manifold, boundary and degenerate-face count is phase-dependent unless its phase is stated. `prov1.phase(origin,
   cell)` prints the box origin in cells, its fractional part and the absolute coordinate; `prov1.stamp(snap, ph=...)` puts it
   beside the core commit. `prov1.snapped_box(...)` gives an extraction box whose phase is declared, so a design change cannot
-  move the phase as a side effect - otherwise two builds that differ in one parameter differ in two ways.
+  move the phase as a side effect - otherwise two builds that differ in one parameter differ in two ways. **A field stamped for a
+  reason that was withdrawn must carry the withdrawal, or the stamp resurrects the reason:** the phase axis was retracted as a
+  fault on 2026-12-04 (int32 edge-key overflow in the counter, fixed; `mesh_extract` 0/0/0 at every phase), so
+  `prov1.phase_line` appends that sentence by default (`note=False` for a caller that prints it itself). A reader who sees a phase
+  on every count with no note concludes the phase is load-bearing, and it is not - it is stamped because it is cheap and clean.
+- **A vertex count is not comparable across kernel revisions; a defect RATE is.** Three readings of the same collar-on head-neck
+  case, kept side by side rather than replaced: 5,716 verts and 18 of 4,388 (0.41%) on core41 `0b825e6`; 5,830 verts and 16 of
+  4,407 (0.36%) on `74391f2`; 5,718 verts and 18 of 4,409 (0.41%) on `5a3116d`. The rate has not left 0.36-0.41 per cent across
+  three revisions; the count wanders by about a hundred. So comparing 5,830 to 5,716 reports a regression or an improvement that
+  is neither.
 - **A pin that is not run is documentation.** `scripts/pins.py --check` runs `scripts/pins.txt` and refuses when a pin that was
   green at the recorded baseline is red now (`scripts/pin_state.json`); `commit.sh` exits 6 on it. The rule is the regression
   rule, not "all green": work in progress can be red, finished work cannot silently break. `--record` moves the baseline,
