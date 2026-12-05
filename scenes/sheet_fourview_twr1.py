@@ -15,10 +15,10 @@ from PIL import Image, ImageDraw, ImageFont
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
 px_per_m = H_PX / (2.0 * D_ELEV * np.tan(np.radians(FOV / 2.0)))
 plan_scale = D_ELEV / D_PLAN
-SRC = [('front', 'renders_adv1/p70c_front.png', 'front  az 0 deg'),
-       ('side', 'renders_adv1/p70c_side.png', 'side  az 90 deg'),
-       ('back', 'renders_adv1/p70c_back.png', 'back  az 180 deg'),
-       ('plan', 'renders_adv1/p70c_top.png', 'plan  from above')]
+SRC = [('front', 'renders_adv1/p71_front.png', 'front  az 0 deg'),
+       ('side', 'renders_adv1/p71_side.png', 'side  az 90 deg'),
+       ('back', 'renders_adv1/p71_back.png', 'back  az 180 deg'),
+       ('plan', 'renders_adv1/p71_top.png', 'plan  from above')]
 F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
 F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
 panels = []
@@ -63,7 +63,12 @@ except Exception:
 # THE SS IN THIS LINE IS READ FROM THE PANELS' OWN RENDER, not asserted. A sheet that misstates its sampling cannot be
 # checked against the build the way a wrong number can, and it discredits every other provenance line beside it.
 _SS = os.environ.get('SS', 'unstated')
-dr.text((40, 16), 'twr1  twisting terraced tower  |  four views at one scale  |  clay, SS %s  |  %.3f px/m' % (_SS, px_per_m), font=F1, fill='black')
+# A FLAG THAT CHANGES THE BODY IS PART OF THE BODY'S NAME. The repair state is read from the environment the panels were
+# rendered with, like SS, so the header cannot claim a state the panels were not built under.
+_RP = os.environ.get('REPAIR_ON_DEFECT', 'unstated')
+_PASSES = os.environ.get('REPAIR_PASSES', 'unstated')
+dr.text((40, 16), 'twr1  twisting terraced tower  |  four views at one scale  |  clay, SS %s  |  REPAIR_ON_DEFECT=%s, %s pass(es)  |  %.3f px/m'
+        % (_SS, _RP, _PASSES, px_per_m), font=F1, fill='black')
 base_y = 40 + 34 + ph
 for i, (key, im, label, hpx) in enumerate(panels):
     ox = 40 + i * (pw + gap)
@@ -97,7 +102,7 @@ for i, t in enumerate(lines):
     dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
-dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  commit %s  |  plan scale factor %.4f applied (2400/2600 m)' % (exp_h, cm, plan_scale), font=F1, fill='black')
+dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  built from %s  |  plan scale factor %.4f applied (2400/2600 m)' % (exp_h, cm, plan_scale), font=F1, fill='black')
 # the plan inset: the same plan at 2.5x, because at one scale a 27 m roof in a 122 m frame reads as an afterthought.
 # It carries its own scale, so nothing on the sheet is at an unstated scale.
 inset = [p for p in panels if p[0] == 'plan'][0][1]

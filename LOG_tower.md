@@ -390,3 +390,33 @@ With the repair wrapper in place (scenes/wrap_build_twr1.py) and FRESHCUT=1, the
 established whether the new boolean is slower or stuck on this cut; that is the first job next run, before any render.
 
 Every number reported tonight comes from the cached cut computed at 18:01 under the boolean BEFORE 7e7b8c3.
+
+## pass 75 - the ladder is the repair flag, measured A/B on one body; the SS=2 sheet; the export re-issued
+
+THE A/B, same body, same code, one flag (commit f9b7285, bool1 ef08ede):
+
+  REPAIR_ON_DEFECT=True   1 _bool_once pass, 12.00 s, build 64.7 s
+                          tris 360154, closed, manifold, 0 boundary, 0 non-manifold, volume 83288.05 -> 83286.32 (drop 1.729)
+                          reveal 0.60 / 0.61 / 0.61 / 0.61
+  REPAIR_ON_DEFECT=False  passes 12.06, 12.19, 9.07, 8.98 s, four rungs, no completion at 110 s, no [open] line
+
+THE PER-RUNG SERIES HOLDS, IT DOES NOT RISE, so the body is hard and not being made worse: the hole factory would show a
+rising t_total and it does not. THE COST IS THE FLAG AND NOTHING ELSE.
+
+AND THE NUMBERS REPRODUCE IN EVERY DIGIT: with the repair on, today's tree produces the same cut as the 18:01 cache taken
+before 7e7b8c3. THE BODY EVERY MEASUREMENT TONIGHT WAS TAKEN ON IS THE BODY THIS TREE PRODUCES WITH THE REPAIR ON. The
+qualifier is no longer "a body of unknown commit" but "a body this tree reproduces".
+
+THIS BODY WAS BUILT WITH THE REPAIR ON. With the repair off the same scene does not complete inside 110 s. A flag that
+changes the body is part of the body's name: the sheet header now reads REPAIR_ON_DEFECT=True, 1 pass beside the commit,
+and /tmp/twr1_cut_599ae0b1b3.PROVENANCE.txt carries the commit, bool1, the flag, the pass count and the numbers.
+
+The sandbox wiped /tmp between runs and the cache had to be recomputed, and the recomputation agreed to the digit - the
+first time a cache here has been rebuilt and verified rather than assumed.
+
+Sheet rebuilt from four SS=2 panels at 800 x 1096 (p71_front/side/back/top), header "clay, SS 2 | REPAIR_ON_DEFECT=True,
+1 pass | 6.539 px/m", footer "built from f9b7285". The floor bands read as continuous lines at SS=2, which is what Main
+established and what the earlier SS=1 panels could not show.
+
+The export exports/twr1_mesh_cut.npz was from 17:05, i.e. BEFORE the height keying, so the sheet's hash named a body that
+was not the one rendered. Re-issued from this build: 9.04 MB, tris 708154, sha256 first 8 = 7a60c91c.
