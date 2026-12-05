@@ -977,3 +977,21 @@ drum 3 9 of 21 - 58 of 132 openings placed, 43.9 per cent, which appears on the 
 sweep in the previous section has the same fault: "120 of 132" is 120 placements = 60 openings, not 120 openings.
 The acceptance for the corner patch is therefore stated in OPENINGS: all 132 must place at some phase, with the patch criterion unchanged, and the
 sheet's openings line must count openings against openings with the placements beside them.
+
+### The patch decomposition: the count was a decision, and the criterion implies its own minimum
+The patch criterion keeps an opening whose outward normal lies within side_cos of a patch direction. side_cos is 0.9000, i.e. a 25.8 deg
+half-width, so one patch covers 51.7 deg of normal and a full turn needs AT LEAST ceil(pi / acos(0.9)) = 7 patches. The scene uses TWO - the
+front and the back - which is a choice, not a consequence.
+Measured against the module rule's own 132 openings, with the criterion unchanged and the patch directions evenly spaced:
+   2 directions (180.0 deg apart):  49 of 132 openings place, 37.1 per cent
+   4 directions ( 90.0 deg apart):  96 of 132, 72.7 per cent
+   5 directions ( 72.0 deg apart): 128 of 132
+   6 directions ( 60.0 deg apart): 132 of 132, 100 per cent
+   7 directions ( 51.4 deg apart): 132 of 132
+   8, 12, 16, 24 directions:       132 of 132
+So the acceptance - all 132 openings place at some phase, criterion unchanged - is met with SIX patches at phase 0.00, and six is below the
+derived minimum of seven only because this plan's normals take discrete values (four flats plus the corner arcs) rather than a continuum. The
+general rule to implement is therefore: the patch count is DERIVED from the criterion (ceil(pi / acos(side_cos)) directions, or the plan's own
+normal set), not fixed at two, and the rule must REPORT any direction it cannot represent instead of silently never considering it.
+(Note the 2-direction row reads 49 here against the 58 measured through ring_placements: ring_placements turns its patch directions with the drum
+per row, this sweep does not. The comparison across patch counts is what the table is for; the 2-direction row is not a correction of 58.)
