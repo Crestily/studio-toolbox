@@ -664,6 +664,18 @@ class Network:
                 continue
             Q = self.P[path]
             r = self.r[path]
+            # THE FIRST INTERNODE OF EVERY BRANCH WAS NEVER MESHED. `path` starts at the branch's own first node,
+            # which sits one internode (median 9.0 cm) beyond the node where the branch attaches; the attach node
+            # itself is exactly on the parent's polyline (median 0.000000 m over 1491 branches). So every branch's
+            # tube began in mid-air, buried inside a thick parent and floating clear of a thin one: measured on the
+            # twig inset, 6.5 cm of air at the base of a twig whose parent radius is 4.7 mm. Prepending the attach
+            # node with the branch's OWN base radius closes it without thickening the child.
+            import os as _os2
+            if not _os2.environ.get('ATTACH_OFF'):
+                _pn = int(self.parent[path[0]])
+                if _pn >= 0:
+                    Q = np.vstack([self.P[_pn][None], Q])
+                    r = np.concatenate([[r[0]], r])
             if station > 0:
                 Q, r = _resample_radius(Q, r, station)
             sides = int(np.clip(np.ceil(2 * np.pi * float(r.max()) / facet), min_sides, max_sides))

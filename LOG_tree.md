@@ -1809,3 +1809,35 @@ config showed 91,845 verts; I could not reproduce it and nothing rests on it.
 **Collar, read from the four-view at the final scale (p86), not from p81.** Front 32.9 px/m, side 33.4, back 32.9, top
 38.4. Stem alone (p82) has no step: flare, slow waver over the lower half, mild swells where the heavy laterals leave.
 In the four-view the same junctions read as swells, not kinks. BUMP_H stays 0.12.
+
+## p87 - the gap at the base of every branch: the first internode was never meshed
+
+Main read p85 and asked which it was: tubes not sharing vertices at a junction (mesh-merge defect) or twigs floating free
+of their parents (growth defect). **It is the mesh, and the cause is one line of `sweep`.**
+
+| measurement | value |
+|---|---|
+| branches with a parent | 1491 |
+| attach node (net.parent of the branch's first node) to the parent's polyline | median 0.000000 m, max 0.000000 m |
+| branch's own first node to the parent's polyline | median 0.0646 m, p99 0.0903 m |
+| internode from the attach node to the branch's first node | median 0.0900 m |
+| that gap as a multiple of the parent radius | median 12.9x, p90 34.1x |
+| parent radius at the attach point | median 0.0047 m |
+| branches with gap > 5 mm | 1491 of 1491 |
+
+`sweep` built each tube from `Q = self.P[path]`, and `path` starts at the branch's own first node, one internode past
+the node where the branch attaches. The attach node is exactly on the parent's polyline, so the graph is right and the
+mesh skipped the first internode. On the trunk the parent radius (0.1 m) and the collar cover it; on a twig the parent
+radius is 4.7 mm and the gap is 6.5 cm, so the base floats in clear air. That is why four-view passes never showed it and
+one inset did.
+
+**The 156 components were 156 twig branches, one tube per branch merged per kind.** That number never described
+connectivity: the mesh is not welded across branches by design, so component count equals branch count whatever the
+geometry does. Mesh-vertex gap to any other geometry, before the fix: median 41 mm, 156 of 156 further than 0.5 mm,
+145 of 156 further than 1 cm. Those distances measure to the parent's *surface*, not to its axis, so they read large even
+for an attached branch; the internode table above is the measurement that decides it.
+
+**Fix:** prepend the attach node with the branch's own base radius before the sweep, so the tube covers its first
+internode without thickening the child. Liveness: `ATTACH_OFF=1` reproduces 92,037 verts, the fix gives 94,595 (one extra
+ring per branch). p87 inset is the same box as p85: forks now close. Four-view at the final scale (p87 front 32.9 px/m)
+is unchanged to the eye, as it should be: 6.5 cm is 2.1 px there.
