@@ -148,3 +148,79 @@ def closure_audit(TP, mesh, tol=None):
     total = float(np.sum(np.linalg.norm(np.roll(B, -1, axis=0) - B, axis=1)))
     return dict(max_dist=float(dists.max()), mean_dist=float(dists.mean()), boundary_len=total, n=len(B),
                 frac_over=float((dists > (tol if tol else 1e9)).mean()))
+
+
+def _pt_in_tri(p, a, b, c):
+    d1 = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    d2 = (c[0] - b[0]) * (p[1] - b[1]) - (c[1] - b[1]) * (p[0] - b[0])
+    d3 = (a[0] - c[0]) * (p[1] - c[1]) - (a[1] - c[1]) * (p[0] - c[0])
+    return (d1 >= 0 and d2 >= 0 and d3 >= 0) or (d1 <= 0 and d2 <= 0 and d3 <= 0)
+
+
+def earclip(P):
+    """Triangulate a simple closed polygon by ear clipping. P is a cycle without a duplicated end. Returns index triples."""
+    P = np.asarray(P, float)
+    n = len(P)
+    idx = list(range(n))
+    s = 0.0
+    for i in range(n):
+        j = (i + 1) % n
+        s += P[i, 0] * P[j, 1] - P[j, 0] * P[i, 1]
+    if s < 0:
+        idx.reverse()
+    tris = []
+    guard = 0
+    while len(idx) > 3 and guard < 5000:
+        guard += 1
+        cut = False
+        for k in range(len(idx)):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            a, b, c = P[i0], P[i1], P[i2]
+            cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            if cr <= 1e-14:
+                continue
+            bad = False
+            for j in idx:
+                if j in (i0, i1, i2):
+                    continue
+                if _pt_in_tri(P[j], a, b, c):
+                    bad = True; break
+            if bad:
+                continue
+            tris.append((i0, i1, i2)); idx.pop(k); cut = True; break
+        if not cut:
+            break
+    if len(idx) == 3:
+        tris.append((idx[0], idx[1], idx[2]))
+    return tris
+
+
+def cap_mesh_exact(S, uv_loop, z0):
+    """The same body as cap_mesh, but with the TRIMMED BOUNDARY ITSELF as mesh edges: the cap is an ear-clipped triangulation
+    of the loop, the wall drops every loop edge to z0, the base is the same triangulation at z0. No staircase, so the trimmed
+    boundary is in the body exactly and a boolean has a real boundary to work with."""
+    uv = np.asarray(uv_loop, float)
+    keep = [0]
+    for i in range(1, len(uv)):
+        if float(np.linalg.norm(uv[i] - uv[keep[-1]])) > 1e-6:
+            keep.append(i)
+    while len(keep) > 3 and float(np.linalg.norm(uv[keep[-1]] - uv[keep[0]])) <= 1e-6:
+        keep.pop()
+    uv = uv[keep]
+    n = len(uv)
+    Vt = np.array([S.point(u, v) for u, v in uv])
+    V = np.vstack([Vt, np.column_stack([Vt[:, 0], Vt[:, 1], np.full(n, z0)])])
+    tris = earclip(uv)
+    if len(tris) != n - 2:
+        raise ValueError('ear clipping produced %d triangles for a %d-point loop (needs %d): the loop is not simple' % (len(tris), n, n - 2))
+    F = [(a, b, c) for a, b, c in tris]
+    F += [(a + n, c + n, b + n) for a, b, c in tris]
+    wall = []
+    for i in range(n):
+        j = (i + 1) % n
+        F.append((i, i + n, j + n)); F.append((i, j + n, j))
+        wall.append((V[i], V[j]))
+    F = np.array(F, int)
+    if volume_signed(V, F) < 0:
+        F = F[:, ::-1]
+    return dict(V=V, F=F, wall=np.array(wall), m=60, n_top=n, tris=len(tris))

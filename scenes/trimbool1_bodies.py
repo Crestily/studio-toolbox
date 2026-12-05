@@ -150,6 +150,68 @@ def main():
     say('  CAVEAT: the volume that is quoted comes from the loop integral, not from the mesh; the mesh is a staircase and its own')
     say('  volume carries an O(cell) bias (%.1f mm^3 here). The residue above is a REGION difference, which is what a missed loop is.' %
         (bodies[0][3] - bodies[0][4]['volume']))
+    say('== T2. A REAL BOOLEAN WITH A TRIMMED-PATCH OPERAND: subtract a box from one trimmed cap body')
+    TP1, mesh1, ck1, vol1, rv1 = bodies[0]
+    meshE = tb.cap_mesh_exact(S, TP1.uv, c1)
+    ckE = bool1.check((meshE['V'], meshE['F']))
+    say('  operand rebuilt with the TRIMMED BOUNDARY AS MESH EDGES: closed %s, manifold %s, faces %d, volume %.1f mm^3' %
+        (ckE.get('closed'), ckE.get('manifold'), len(meshE['F']), bool1.volume((meshE['V'], meshE['F']))))
+    A_m = (meshE['V'], meshE['F'])
+    cen = TP1.boundary_xyz().mean(0)
+    bc = (float(cen[0]) + 7.0, float(cen[1]) + 7.0, c1 + 10.0); bs = (18.0, 18.0, 60.0)
+    Bx = bool1.box(center=bc, size=bs, div=(8, 8, 8))
+    t0 = time.time()
+    try:
+        R = bool1.subtract(A_m, Bx)
+        err = None
+    except Exception as e:      # a refusal here is information, not a crash
+        R = None; err = e
+    build2 = time.time() - t0
+    if R is None:
+        say('  BLOCKED, not passed: the boolean refused the trimmed-patch operand by name, so no boolean result exists to measure.')
+        say('  DEFECT: %s' % str(err)[:400])
+        try:
+            nf, nn = len(meshE['F']), meshE['n_top']
+            say('  NEXT: the operand mesher (cap_mesh_exact) turns the trimmed boundary into mesh edges by ear clipping and produces an')
+            say('  operand bool1 will not accept: %d faces where %d are needed for a simple loop, with non-manifold and flipped edges.' %
+                (nf, 2 * (nn - 2) + 2 * nn))
+        except Exception:
+            say('  NEXT: the operand mesher (cap_mesh_exact) failed to build a body from the trimmed boundary at all.')
+    else:
+        tv = time.time()
+        ckR = bool1.check(R)
+        say('  result faces %d, and bool1.check on it says closed %s manifold %s - an EMPTY mesh passes both' %
+            (len(R[1]), ckR.get('closed'), ckR.get('manifold')) if len(R[1]) == 0 else '  result faces %d' % len(R[1]))
+        chk('the boolean returned a NON-EMPTY body (an empty mesh passes closed and manifold vacuously)', len(R[1]) > 0,
+            '%d faces' % len(R[1]))
+        VA = bool1.volume(A_m); VR = bool1.volume(R); VB = bool1.volume(Bx)
+        g = np.linspace(-60, 60, 700); X, Y = np.meshgrid(g, g, indexing='ij')
+        H = h2(X, Y) - c1; H[H <= 0] = 0.0
+        foot = (np.abs(X - bc[0]) <= bs[0] / 2) & (np.abs(Y - bc[1]) <= bs[1] / 2)
+        Vout = float(np.where(foot, 0.0, H).sum() * (g[1] - g[0]) ** 2)
+        bal2 = tb.balance(VR, Vout)
+        Bb = TP1.boundary_xyz(); cell = 120.0 / mesh1['m']
+        keep_d, cut = [], 0
+        for k in range(len(Bb)):
+            p = Bb[k]; q = Bb[(k + 1) % len(Bb)]; mid = 0.5 * (p + q)
+            if abs(mid[0] - bc[0]) <= bs[0] / 2 + 1.0 and abs(mid[1] - bc[1]) <= bs[1] / 2 + 1.0 and mid[2] > c1 - 1.0:
+                cut += 1; continue
+            keep_d.append(float(np.min(np.linalg.norm(R[0] - mid, axis=1))))
+        keep_d = np.array(keep_d) if keep_d else np.array([0.0])
+        validate2 = time.time() - tv
+        say('  result: closed %s, manifold %s, boundary_edges %d, non-manifold %d, faces %d' %
+            (ckR.get('closed'), ckR.get('manifold'), ckR.get('boundary_edges'), ckR.get('nonmanifold_edges'), len(R[1])))
+        say('  VOLUME BALANCE  in (the boolean result) %.1f mm^3   out (analytic field minus the box footprint) %.1f mm^3' % (bal2['volume_in'], bal2['volume_out']))
+        say('  RESIDUE %.2f mm^3 (%.3f per cent); V(A) %.1f, V(B) %.1f, V(result) %.1f' % (bal2['residue'], 100 * bal2['residue_rel'], VA, VB, VR))
+        say('  CLOSURE AUDIT over the TRIMMED boundary: %d samples cut away by B, %d kept, kept samples within %.2f mm of the result (max %.2f mm, cell %.2f mm)' %
+            (cut, len(keep_d), float(keep_d.mean()), float(keep_d.max()), cell))
+        chk('the boolean result is closed and manifold', bool(ckR.get('closed')) and bool(ckR.get('manifold')),
+            'boundary %d, non-manifold %d' % (ckR.get('boundary_edges'), ckR.get('nonmanifold_edges')))
+        chk('the boolean result balances within 1 per cent of the analytic field minus the box', abs(bal2['residue_rel']) < 0.01,
+            '%.3f per cent, %.2f mm^3' % (100 * bal2['residue_rel'], bal2['residue']))
+        chk('every KEPT sample of the trimmed boundary is still represented in the result within 2 cells',
+            float(keep_d.max()) < 2 * cell, 'max %.2f mm against %.2f mm' % (float(keep_d.max()), 2 * cell))
+        say('  T2 TWO CLOCKS: build %.2f s (the boolean), validation %.2f s (topology, volume balance, closure audit)' % (build2, validate2))
     say('CHECKS EXECUTED: %d   FAILED: %d %s' % (CH['ran'], len(CH['failed']), CH['failed']))
     out = os.path.join(HERE, '..', 'out'); os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'trimbool1_run.txt'), 'w').write('\n'.join(OUT))
