@@ -1,0 +1,27 @@
+{
+ "front": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
+ "right": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
+ "back": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
+ "left": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
+ "sheet": {
+  "path": "renders/stair_rail/p01_1a8318f6/fourview/four_view.png",
+  "size": [
+   1040,
+   1070
+  ],
+  "cell": 1000
+ },
+ "hash8": "5a4a6a25"
+}

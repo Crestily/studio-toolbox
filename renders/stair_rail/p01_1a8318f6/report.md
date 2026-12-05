@@ -153,3 +153,31 @@ oriented cut segments, which is exactly the 24-gon area at r = 0.012, and the po
 
 The sheet is now cut at z = 1.885 m, five millimetres above that cap and still inside tread 9's plate (1.86 .. 1.90).
 All six posts the plane crosses read one loop, 0 open segments, 0.000447 m2 each. Nothing else on the sheet changed.
+
+## Four orthographic views (front / right / back / left), hash 5a4a6a25
+
+`fourview/four_view.png` is the set on one sheet; `fourview/front.png`, `right.png`, `back.png`, `left.png` are the
+panels at 1000 x 1000. Every panel is framed to the subject with a 6 per cent margin on each side, carries its own
+scale bar, and the bar is measured back out of the saved file before the script will finish:
+"bar front measured back: 111 px drawn, 111 px expected in a 1000x1000 file", and the same on all four.
+
+    subject bbox      2.45 x 2.45 x 3.97 m      (the rail's outer surface reaches r 1.225, 25 mm past the tread tips)
+    assembly          25 736 triangles          stair 6 920 + rail 17 280 + 16 posts x 128
+    panel scale       221.7 px/m  (0.50 m = 111 px)  at 6% margin, identical in all four views
+    solids            stair, rail and posts are separate closed bodies, not unioned
+
+What the four views show, and what they cannot:
+
+- The rail runs 2.23 turns and its silhouette is continuous in all four views, with the lead-in past the top tread and
+  the lead-out below the bottom one. The helix advances 0.19 m per tread, so the projection repeats every 4.3 treads,
+  which is what the four panels show.
+- The rail's outer surface is 25 mm outside the tread tips (r 1.225 against 1.200). That is a handrail sitting outside
+  the nosing line, and it is visible in every view as the helix standing slightly proud of the tread ends.
+- The sixteen posts project to different distances from the newel (r cos theta), which is correct for a spiral, and
+  their tops disappear into the rail's band wherever the rail is at their azimuth.
+
+What they cannot show, and the junction sheet therefore still owns: in an orthographic side view a vertical post at
+radius 1.175 projects to a column where the rail's *silhouette* belongs to a different azimuth entirely, so a post can
+appear to stop short of the rail while being 10 mm inside it. Contact between post and rail is not decidable from these
+four views - only the bool1.inside count and the junction panel answer it. Stated so no one reads the four views as
+confirming the junction.
