@@ -5054,3 +5054,33 @@ filter was wrong in principle and cost nothing here.
 CONCLUSION: the filter is fixed and it is NOT the cause of the 4 boundary edges. perm and stack keep the same known-red outcome, in
 the same words, at the same bad edge. L4 pin green 9 pass / 0 failures and the pinned contact set green 5 pass / 0 failures / 16 lost
 / 14 unexempted on the fixed tree, both unchanged, so the change is a no-op on every body measured tonight.
+
+## 5:55 AM - THE BAD EDGE IS ONE CLOSED 4-EDGE LOOP, AND THE TWO SURFACES NEARLY MEET THERE RATHER THAN INTERSECT
+
+perm and stack fail at the same coordinates because it is the same call, not two defects. Measured by recording every `_bool_once`
+result and matching the body that carries a boundary edge at [-0.102379, 0.635522, 0.328416]:
+
+  operation      intersect, wmult 1.0 (the plain pass, before any repair or re-weld)
+  operands       1116 and 1116 faces
+  failing body   1430 faces, 4 boundary edges, and they form ONE CLOSED LOOP - every boundary vertex has degree 2
+  the loop       edges of length 9.206e-03, 1.185e-02, 9.614e-04, 1.785e-03; perimeter 2.379928e-02
+  hole area      3.953616e-06, from the loop polygon in its own mean plane
+
+WHICH OF THE TWO CAUSES IT IS: THEY NEARLY MEET, THEY DO NOT INTERSECT, AND A PATCH WAS DROPPED.
+  side tolerance  tol = 1e-9 * scale = 4.777e-10 (scale 0.477662); weld tolerance wtol = 3e-6 * scale = 1.433e-06
+  the hole's boundary lies ON operand A's surface: distance to A 1.5e-17 and 2.4e-17 at the two edges measured, and the hole's own
+    centroid is 3.101e-17 from A
+  operand B's surface near the hole: the 7 nearest B faces are separated from A by min 1.022e-06, median 3.702e-04, max 1.827e-03;
+    within 2e-2 the nearest B face comes to 1.613e-07, median 6.197e-06 over 43 faces
+So B's closest approach is 300 to 3000 times the side tolerance and at or below the weld tolerance. There is no intersection here to
+miss: the sliver between the two surfaces is thinner than wtol, and a patch of A's surface of area 3.95e-06 is dropped and not
+replaced. This is the second of the two causes, not the first - the fix is not a better intersection test, it is not dropping a patch
+across a gap that the merge tolerance spans.
+
+WHAT IS NOT ESTABLISHED: which stage inside that single pass removes the patch - the split, the weld/T-junction merge at wtol, or the
+cleanup. The hole is present in the `_bool_once` result at wmult 1.0, so it is produced by the plain pass chain and the retry ladder
+only picks the body; the sub-stage needs one more instrument. Recorded here rather than guessed.
+
+STOPPED HERE on main's instruction: report the bad edge and stop. The baseline a next change gets measured against is L4 pin 9 pass /
+0 failures (uncovered 0.0), pinned contact set 5 pass / 0 failures / 16 lost / 14 unexempted, fin EXIT 1 with its single known failure,
+perm/stack EXIT 1 at this hole, union_step EXIT 1 on its invalid input operand (a separate input-side hole, not chased).
