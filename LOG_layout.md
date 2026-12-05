@@ -807,3 +807,17 @@ distance 0.078 m, so the comparison is at the same place and not across the buil
 So the answer to "is the fold inherited or made" is BOTH, in a 47/53 split, and the inherited half has a separate and upstream cause: the outer
 skin folds back 236 times on its own. The 0.52 mm weld move, the 12 duplicate faces and the foldbacks are therefore three symptoms of one
 construction: the offset emits folded sheets, and the outer skin does it before the offset is even applied.
+
+### State at the end of this run, and the next step
+Sheet of record: scenes/renders/tower_sheet_p5_f2a4ea06.png (body hash f2a4ea06), single-process build (TS_P2_OFF=1), header now carries
+"height 32.00 m". Verdict unchanged: FOLDBACKS 659 FAIL, DUPLICATE GEOMETRY FAIL (12), SELF-INTERSECTION PASS with the weld named at both
+tolerances, CREASES 3.20 per cent, 116 placements of 132 design openings, depth 0.364, wall normal 0.351, volume 1497.64 m3.
+Closed this run: the fold check's calibration (0 of 18 on a box, 0 of 384 on a closed capped tube, with the calibration's own limit stated); the
+frame question (world, folds on the inner face); the curvature hypothesis (refuted, corner radii 5.7x to 12.3x the wall); the location of the
+659 (fillet tangent seams and flat runs, all inner, none in the wall body); the one-edge test (311 inherited from 236 folds in the outer skin,
+348 made by the offset).
+Next step, in order:
+ 1. the upstream cause of the 236 folds in the OUTER skin - the outer surface is built from plan_u sampled at PLAN_STEP 0.50 with the twist and
+    the taper applied per height, so a 180 deg fold there is a fold in the sampling or in the twist/taper composition, not in the offset;
+ 2. the miter reading tested on the 348 only, now that the populations are separated: the dihedral of the inner surface's own seams before the fold;
+ 3. the position question on the ring (116 placements of 132 design openings, the 16 short) - the parent's remaining layout item.
