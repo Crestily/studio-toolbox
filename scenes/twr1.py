@@ -801,6 +801,38 @@ if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-su
         # The remainder is the radius profile narrowing at a fixed material angle. It is a difference of two measured
         # quantities, so it is a residual and is labelled as one; the twist term is the independent measurement that says
         # whether the lean is the rotation or the profile.
+        # THE LEAN, AS VECTORS PROJECTED ONTO THE OPENING'S OWN NORMAL. Adding scalars measured along different directions
+        # is arithmetic on quantities with different meanings, which is why the first version failed its closing check by
+        # 0.033 m and why adding a fourth term to close it would have been fitting. Each contribution is a vector here and
+        # every one is projected onto the same normal before anything is added.
+        _zlo, _zhi = OPEN_Z - OPEN_H / 2.0, OPEN_Z + OPEN_H / 2.0
+        _ulo, _uhi = u_at_z(_zlo), u_at_z(_zhi)
+        _n0v = np.asarray(_an0, float)
+        _Pl = np.asarray(surface_point(_ulo, _thc), float); _Ph = np.asarray(surface_point(_uhi, _thc), float)
+        _Clo = np.asarray(_rail_at(_ulo)[0], float); _Chi = np.asarray(_rail_at(_uhi)[0], float)
+        _dP = _Ph - _Pl
+        _dC = _Chi - _Clo
+        _rlo = float(np.linalg.norm(_Pl - _Clo)); _rhi = float(np.linalg.norm(_Ph - _Chi))
+        _nl = (_Pl - _Clo) / max(_rlo, 1e-12); _nh = (_Ph - _Chi) / max(_rhi, 1e-12)
+        _v_rad = (_rhi - _rlo) * _nh            # the radius itself changing, along the upper radial direction
+        _v_dir = _rlo * (_nh - _nl)             # the radial DIRECTION turning at the lower radius
+        _pC, _pR, _pD, _pT = float(_dC @ _n0v), float(_v_rad @ _n0v), float(_v_dir @ _n0v), float(_dP @ _n0v)
+        print('[aperture] LEAN AS VECTORS, each projected onto the opening normal: centre drift %+.5f m | radius %+.5f m | '
+              'radial direction turning %+.5f m | sum %+.5f m | the surface\'s own departure %+.5f m | residual %+.2e m. '
+              'The sum closes by construction (it is the same vector taken apart), so it checks the arithmetic and not the '
+              'physics: the content is the three projected terms and their signs, and the direction term is the one the '
+              'first, scalar version could not see' % (_pC, _pR, _pD, _pC + _pR + _pD, _pT, _pC + _pR + _pD - _pT), flush=True)
+        _chord_v = _jamb[-1] - _jamb[0]
+        _mid = _jamb[len(_jamb) // 2]
+        _sag_ap = float(np.linalg.norm(np.cross(_mid - _jamb[0], _chord_v)) / max(np.linalg.norm(_chord_v), 1e-12))
+        _r0 = float(np.linalg.norm(_out[_k0][_j0][:2])); _r1 = float(np.linalg.norm(_out[_k1][_j0][:2]))
+        # THE LEAN DECOMPOSED, because the section drawing needs to know whether the 0.0635 m is the wall leaning
+        # (a parallelogram void) or the section rotating under a fixed theta (a different object entirely).
+        #   total   : radius at the head row minus radius at the sill row, at the SAME theta   - measured
+        #   twist   : radius change for the twist over the same height at a FIXED u            - measured
+        # The remainder is the radius profile narrowing at a fixed material angle. It is a difference of two measured
+        # quantities, so it is a residual and is labelled as one; the twist term is the independent measurement that says
+        # whether the lean is the rotation or the profile.
         _zlo, _zhi = OPEN_Z - OPEN_H / 2.0, OPEN_Z + OPEN_H / 2.0
         _ulo, _uhi = u_at_z(_zlo), u_at_z(_zhi)
         _dtw = math.radians(TWIST_TOTAL_DEG) * (_uhi - _ulo)
