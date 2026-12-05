@@ -240,7 +240,10 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     _f="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, \([0-9]*\) FILES.*/\1/p' | tail -1)"
     _a="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, [0-9]* FILES, \([0-9]*\) ASSERTIONS.*/\1/p' | tail -1)"
     [ -z "$_f" ] && _f=0; [ -z "$_a" ] && _a=0
-    case "$_u" in pin*) _report="${_report}unit ${_u}: ${_f} files, ${_a} assertions executed"$'\n' ;; esac
+    # THE COUNTS ARE PART OF A VERDICT, SO ONLY A UNIT THAT RETURNED ONE GETS THEM. A killed unit has no count: printing
+    # "0 files, 0 assertions executed" for it reads as a measured zero, which is the same false-green as a gate that reports its
+    # own silence. A killed unit says so and says nothing about what it looked at.
+    case "$_u" in pin*) [ "$_rc" = "0" ] && _report="${_report}unit ${_u}: ${_f} files, ${_a} assertions executed"$'\n' ;; esac
     if [ "$_rc" = "0" ]; then
       printf '%s %s %s\n' "$_u" "$_f" "$_a" >> "$_state"
       [ "$_u" = "mesh" ] && printf '%s\n' "$_took" > "$_mesh_cost_file"
