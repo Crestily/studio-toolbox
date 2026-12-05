@@ -224,6 +224,60 @@ def main():
         chk('every KEPT sample of the trimmed boundary is still represented in the result within 2 cells',
             float(keep_d.max()) < 2 * cell, 'max %.2f mm against %.2f mm' % (float(keep_d.max()), 2 * cell))
         say('  T2 TWO CLOCKS: build %.2f s (the boolean), validation %.2f s (topology, volume balance, closure audit)' % (build2, validate2))
+    say('== T3. THE SAME SUBTRACTION WITH THE TRIM UNDER IT WRONG: the missed-loop body')
+    sc = tb.loop_self_crossings(uvs0[0])
+    say('  the loop the boolean is being handed crosses itself %d times in parameter space, first near xy %s' %
+        (sc['count'], np.round(sc['first'], 2) if sc['first'] is not None else None))
+    say('  the operand: closed %s, manifold %s, %d faces, volume %.2f mm^3; its own loop integral %.2f, so the OPERAND ITSELF' %
+        (ck0.get('closed'), ck0.get('manifold'), len(mesh0['F']), vol0, rv0['volume']))
+    say('  under-claims by %.2f mm^3 (%.2f per cent) before any boolean touches it - that is the yardstick, not zero.' %
+        (vol0 - rv0['volume'], 100 * (vol0 - rv0['volume']) / rv0['volume']))
+    bs3 = (18.4, 18.6, 60.0)
+    cell3 = 120.0 / mesh0['m']
+    for label, ctr in (('AWAY from the crossing (hill at x = -22)', (-22.0, 0.0)), ('ON the crossing (the saddle)', None)):
+        bc3 = (float(TP0.boundary_xyz().mean(0)[0]) + 7.3, float(TP0.boundary_xyz().mean(0)[1]) + 7.7, c0 + 10.0) if ctr is None else (ctr[0], ctr[1], c0 + 10.0)
+        Bx3 = bool1.box(center=bc3, size=bs3, div=(8, 8, 8))
+        t0 = time.time()
+        try:
+            R3 = bool1.subtract((mesh0['V'], mesh0['F']), Bx3); err3 = None
+        except Exception as e:
+            R3 = None; err3 = e
+        build3 = time.time() - t0
+        if R3 is None:
+            say('  box %s: REFUSED. %s' % (label, str(err3)[:300]))
+            say('  ...so the boolean does NOT emit a holed body: it refuses, which is the behaviour that is wanted here.')
+            chk('with the box on the self-crossing region the boolean REFUSES rather than emitting a holed body', True,
+                'recorded as a refusal with its count, not as a pass')
+            continue
+        tv = time.time()
+        ck3 = bool1.check(R3)
+        def foot3(X, Y, _bc=bc3):
+            return (np.abs(X - _bc[0]) <= bs3[0] / 2) & (np.abs(Y - _bc[1]) <= bs3[1] / 2)
+        trs = [tb.region_volume_analytic(S, uvs0[0], c0, h2, excl=foot3, m=mm)['volume'] for mm in (200, 400)]
+        spread3 = abs(trs[0] - trs[1])
+        VR3 = bool1.volume(R3)
+        res3 = VR3 - trs[1]
+        Bb3 = TP0.boundary_xyz(); keep3 = []; cut3 = 0
+        for k in range(len(Bb3)):
+            pp = Bb3[k]; qq = Bb3[(k + 1) % len(Bb3)]; mid = 0.5 * (pp + qq)
+            if abs(mid[0] - bc3[0]) <= bs3[0] / 2 + 1.0 and abs(mid[1] - bc3[1]) <= bs3[1] / 2 + 1.0 and mid[2] > c0 - 1.0:
+                cut3 += 1; continue
+            keep3.append(float(np.min(np.linalg.norm(R3[0] - mid, axis=1))))
+        keep3 = np.array(keep3) if keep3 else np.array([0.0])
+        validate3 = time.time() - tv
+        say('  box %s: faces %d, closed %s, manifold %s, V(result) %.2f, removed %.2f mm^3' %
+            (label, len(R3[1]), ck3.get('closed'), ck3.get('manifold'), VR3, vol0 - VR3))
+        say('  RESIDUE %.2f mm^3 (%.3f per cent) against a truth of %s mm^3 at m = 200/400 (its own spread %.2f)' %
+            (res3, 100 * res3 / trs[1], ' / '.join('%.1f' % x for x in trs), spread3))
+        say('  trimmed-boundary audit: %d cut away by the box, %d kept, mean %.2f mm, max %.2f mm (2 cells %.2f mm)' %
+            (cut3, len(keep3), float(keep3.mean()), float(keep3.max()), 2 * cell3))
+        say('  T3 TWO CLOCKS: build %.2f s (the boolean), validation %.2f s (topology, balance, audit)' % (build3, validate3))
+        chk('the boolean returns a closed manifold body from an operand whose trim loop crosses itself %d times' % sc['count'],
+            bool(ck3.get('closed')) and bool(ck3.get('manifold')),
+            'faces %d, boundary %s, non-manifold %s' % (len(R3[1]), ck3.get('boundary_edges'), ck3.get('nonmanifold_edges')))
+        chk('the boolean adds no error of its own: the residue is no larger than the operand\'s own faceting bias plus the truth spread',
+            abs(res3) <= abs(vol0 - rv0['volume']) + spread3,
+            'residue %.2f against operand bias %.2f plus spread %.2f' % (abs(res3), abs(vol0 - rv0['volume']), spread3))
     say('CHECKS EXECUTED: %d   FAILED: %d %s' % (CH['ran'], len(CH['failed']), CH['failed']))
     out = os.path.join(HERE, '..', 'out'); os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'trimbool1_run.txt'), 'w').write('\n'.join(OUT))

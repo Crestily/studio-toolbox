@@ -145,6 +145,29 @@ def cap_mesh(S, uv_loop, z0, m=60):
     return dict(V=V, F=F, inc=inc, m=m, n_top=int(inc.sum()), wall=np.array(wall) if wall else np.zeros((0, 2, 3)))
 
 
+def loop_self_crossings(uv):
+    """Count the pairs of non-adjacent loop edges that cross, and return the first crossing point. A loop that crosses itself
+    does not define an inside, so no body built from it can be a body of the trimmed surface - but a mask-only body still has a
+    volume, which is why the count is worth a number rather than a verdict."""
+    P = np.asarray(uv, float)
+    n = len(P)
+    hits = []
+
+    def _cr(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    for i in range(n):
+        p1, p2 = P[i], P[(i + 1) % n]
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue
+            p3, p4 = P[j], P[(j + 1) % n]
+            d1 = _cr(p1, p2, p3); d2 = _cr(p1, p2, p4); d3 = _cr(p3, p4, p1); d4 = _cr(p3, p4, p2)
+            if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)) and d1 != 0 and d2 != 0 and d3 != 0 and d4 != 0:
+                hits.append(((p1 + p2 + p3 + p4) / 4.0, (i, j)))
+    return dict(count=len(hits), first=(hits[0][0] if hits else None), pairs=[h[1] for h in hits])
+
+
 def _pt_seg(P, A, B):
     AB = B - A
     L2 = float(AB @ AB)
