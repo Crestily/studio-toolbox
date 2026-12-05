@@ -34,6 +34,7 @@ done
 set -- "${_args[@]+"${_args[@]}"}"
 STAMP="$ROOT/.git/studio_gate_stamp"
 STAMP_REF="$ROOT/.git/studio_gate_stamp.ref"
+. "$ROOT/scripts/stamp_scope.sh"   # content-scoped stamp rule: only gated paths invalidate a stamp
 _cur_branch="$(git -C "$ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
 # THE DEFAULT BRANCH IS THE ONE YOU ARE ON, not main. "It defaults to main" meant an agent that meant to push a branch pushed the
 # trunk, and nothing in the output said which branch was chosen. Pushing main now has to be asked for: name it, or BRANCH=main.
@@ -562,7 +563,7 @@ if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
   # refused by NAME. Discipline would have caught this once; a check catches it every time.
   if [ -s "$STAMP_REF" ]; then
     _gated="$(cat "$STAMP_REF")"; _headnow="$(git -C "$ROOT" rev-parse HEAD)"
-    if [ "$_gated" != "$_headnow" ]; then
+    if [ "$_gated" != "$_headnow" ] && ! stamp_covers_head "$ROOT" "$_gated"; then
       echo "PUSH REFUSED: the gate stamped commit $(printf '%s' "$_gated" | cut -c1-8) and HEAD is $(printf '%s' "$_headnow" | cut -c1-8). The commit(s) between them were NOT gated by this run:" >&2
       git -C "$ROOT" log --oneline "$_gated..HEAD" | head -10 | sed 's/^/  /' >&2
       echo "  Re-run --gates on this tree, or push only the stamped commit. Another agent's push can carry yours to origin with no gate having run on it, which is why this is a refusal and not a warning." >&2
@@ -621,7 +622,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
   # commits were rebased here, HEAD moved off the stamped commit, and the push went out with the stamp still matching - the check I put
   # in the retry loop never ran, because the first rebase happens HERE. A guard in the path that does not execute is the same fault as a
   # check that never ran. So the stamped commit is verified immediately after this rebase too, before anything is pushed.
-  if [ -s "$STAMP_REF" ] && [ "$(git -C "$ROOT" rev-parse HEAD)" != "$(cat "$STAMP_REF")" ]; then
+  if [ -s "$STAMP_REF" ] && [ "$(git -C "$ROOT" rev-parse HEAD)" != "$(cat "$STAMP_REF")" ] && ! stamp_covers_head "$ROOT" "$(cat "$STAMP_REF")"; then
     echo "PUSH REFUSED AFTER REBASE (exit 8): the gate stamped $(cut -c1-8 "$STAMP_REF") and the rebase onto origin/$BRANCH moved HEAD to $(git -C "$ROOT" rev-parse --short HEAD). NOTHING WAS PUSHED. The rebased tree has never been gated and a stamp that still matches after the tree moved measures nothing. Run: bash scripts/commit.sh --gates, then bash scripts/commit.sh --push." >&2
     exit 8
   fi
@@ -653,7 +654,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       # push a tree no gate ever saw while the record still said "gated" - measured tonight: the compiler agent gated 688afcf0, the push
       # rebased it, and origin carried a merge nobody gated. Re-running the gates inside the push path is not something this script can
       # do honestly (it would need the whole budget the gates already spent), so it REFUSES and asks for the two commands in order.
-      if [ -s "$STAMP_REF" ] && [ "$(git -C "$ROOT" rev-parse HEAD)" != "$(cat "$STAMP_REF")" ]; then
+      if [ -s "$STAMP_REF" ] && [ "$(git -C "$ROOT" rev-parse HEAD)" != "$(cat "$STAMP_REF")" ] && ! stamp_covers_head "$ROOT" "$(cat "$STAMP_REF")"; then
         echo "PUSH REFUSED AFTER REBASE (exit 8): the gate stamped $(cut -c1-8 "$STAMP_REF") and the rebase moved HEAD to $(git -C "$ROOT" rev-parse --short HEAD). NOTHING WAS PUSHED. The rebased tree has never been gated, and a stamp that still matches after the tree moved measures nothing. Run: bash scripts/commit.sh --gates, then bash scripts/commit.sh --push." >&2
         exit 8
       fi
