@@ -109,6 +109,7 @@ def leaf_outline(m=100, thick=None, cup=None):
     return np.stack([x, np.concatenate([top, bot]) - LEAF_OUTLINE_SHIFT], 1)
 
 
+LEAF_KEYS = 81                # shape keys along the rail. One number, used by leaf_keys AND by the sole_R derivation in leaf(), so an instrument never holds its own copy of a parameter (a hardcoded 81 here described the old subject when the key count moved).
 LEAF_NORMAL_OFFSET = True    # wall defined along the outline NORMAL (p08: vertical offset thins the wall to 10*cos(slope) at the rim and the extractor gets multi-sheet cells; normal offset: 0/0 over 7 phases)
 
 
@@ -118,7 +119,7 @@ def _leaf_w(u, w0, lobes):
     return w0 * env * (1 + LEAF_SCALLOP * np.cos(2 * np.pi * lobes * u))                  # scalloped edge: `lobes` lobes along the rail
 
 
-def leaf_keys(w0, lobes, nkeys=81, m=100, sole=None, cup=None, x0=0.80, sole_R=None):
+def leaf_keys(w0, lobes, nkeys=LEAF_KEYS, m=100, sole=None, cup=None, x0=0.80, sole_R=None):
     """Shape keys (u, outline, w, h): the crescent top y = cup(1 - x^2) with the inner surface LEAF_THICK below it along the true metre-space normal.
     sole=None keeps the lens (back parallel to the front, so the back curves away from a convex host at the edges). sole=S metres puts the back on a
     FLAT plane S inboard of the rail - the leaf lies on its host - and puts the cup on the outward face only, tapering to a thin edge over the last
@@ -143,14 +144,21 @@ def leaf_keys(w0, lobes, nkeys=81, m=100, sole=None, cup=None, x0=0.80, sole_R=N
     return keys
 
 
-def leaf(row, fold=True, sole=None, cup=None, x0=0.80, sole_R=None):
+def bell_r(z):
+    """Radius of the kalathos at height z: the host the leaves lie on."""
+    return R_BASE + (R_TOP - R_BASE) * np.asarray(z, float) / Z_ABACUS
+
+
+def leaf(row, fold=True, sole=None, cup=None, x0=0.80, sole_R=None, rail_off=None):
     pts, w0, lobes, off = LEAF_ROWS[row]
+    if rail_off is not None:      # rail follows the host: the leaf lies on the bell instead of outrunning it (measured: the drawn rail climbs 0.167 against the bell's 0.0641 and stands the leaf 49 mm off at the top)
+        pts = [(float(bell_r(z)) + rail_off, z) for r, z in pts]
     ctrl = np.array([[r, 0.0, z] for r, z in pts])
     def section(u):
         u = np.asarray(u, float)
         return _leaf_w(u, w0, lobes), np.full(np.shape(u), LEAF_CUP), np.full(np.shape(u), 2.0)
     if sole is not None and sole_R is None:       # host radius under the sole, from the rail itself: the rail follows the host
-        rr = ctrl[:, 0]; idx = np.linspace(0, len(rr) - 1, 81)
+        rr = ctrl[:, 0]; idx = np.linspace(0, len(rr) - 1, LEAF_KEYS)
         sole_R = np.interp(idx, np.arange(len(rr)), rr) - sole
     shape = leaf_keys(w0, lobes, sole=sole, cup=cup, x0=x0, sole_R=sole_R) if LEAF_NORMAL_OFFSET else leaf_outline()
     one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap=LEAF_CAP, shape=shape)
@@ -163,9 +171,9 @@ def leaf(row, fold=True, sole=None, cup=None, x0=0.80, sole_R=None):
     return f
 
 
-def fields(leaves=False, sole=None, cup=None, x0=0.80):
+def fields(leaves=False, sole=None, cup=None, x0=0.80, rail_off=None):
     fs = [bell(), abacus(), volutes()]
-    return fs + ([leaf('lower', sole=sole, cup=cup, x0=x0), leaf('upper', sole=sole, cup=cup, x0=x0)] if leaves else [])
+    return fs + ([leaf('lower', sole=sole, cup=cup, x0=x0, rail_off=rail_off), leaf('upper', sole=sole, cup=cup, x0=x0, rail_off=rail_off)] if leaves else [])
 
 
 def clearances():
@@ -178,8 +186,8 @@ def clearances():
             'reach_gap_to_corner_mm': float(1e3 * (ABACUS_W / 2 * 2 ** 0.5 - s_out.max())), 'eye_over_outer_diameter': float(2 * (V_R1 - V_TUBE1) / (2 * (V_R0 + V_TUBE0))), 'eye_clear_diameter_mm': float(1e3 * 2 * (V_R1 - V_TUBE1)), 'outer_diameter_mm': float(1e3 * 2 * (V_R0 + V_TUBE0)), 'top_of_tube_z_m': float((c[:, 2] + r).max()), 'abacus_underside_z_m': Z_ABACUS}
 
 
-def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012, sole=None, cup=None, x0=0.80):
-    fs = fields(leaves, sole=sole, cup=cup, x0=x0)
+def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012, sole=None, cup=None, x0=0.80, rail_off=None):
+    fs = fields(leaves, sole=sole, cup=cup, x0=x0, rail_off=rail_off)
     radii = [0, fillet_bell_abacus, fillet_volute] + ([fillet_leaf] * 2 if leaves else [])
     return mass1.fillet_fuse(fs, radii, h=h, slabs=slabs)
 

@@ -610,3 +610,24 @@ THE FIX IS THEREFORE ONE THING, NOT TWO: place the plate's outer edge on the env
 because the width was never offset in the parameter.
 THE SHEET: the inner-edge line is off it as of d637d2f, the outer-edge line stays and now carries its numbers on the mark
 and says "Inner edge unmeasured". A red line whose meaning lives in a message is decoration.
+
+## pass 82 - the outer-edge standoff is a field sample at a discontinuity, and it is withdrawn
+
+THE SWEEP, controlled du on the plate's placement, same instrument, seven settings per terrace:
+  z 30  du -0.040 +0.101 | -0.020 +0.153 | -0.010 +0.144 | 0.000 +0.159 | +0.010 -1.493 | +0.020 +0.146 | +0.040 +0.084
+  z 60  du -0.040 +0.010 | -0.020 +0.048 | -0.010 +0.043 | 0.000 +1.621 | +0.010 +0.026 | +0.020 +0.023 | +0.040 +0.016
+  z 90  du -0.040 -0.084 | -0.020 -0.108 | -0.010 -0.173 | 0.000 +1.451 | +0.010 -0.139 | +0.020 -0.152 | +0.040 -0.250
+A 0.010 u move - about 1.25 m of height - takes z 60 from +1.621 to +0.026, a factor of 62. A quantity that unstable is
+not measuring the plate's placement; it is measuring proximity to a step, where the surface is discontinuous and the
+nearest-surface answer is whatever the nearest rail sample happens to be. The three large values sit at du = 0 exactly -
+the built position - because that is the one setting that puts the sample ON the step.
+WITHDRAWN: "the plate's outer edge is 0.16 / 1.62 / 1.45 m off the envelope". It was a field query at a discontinuity and
+it does not survive a 1.25 m perturbation. The sheet's red line has to be replaced, not annotated, and the lap numbers
+(2.09 / 0.63 / 0.80) are not printed anywhere because they are 2.25 minus an unstable number.
+ESTABLISHED: the plate is built from _loop(u_at_z(z) - 0.002) with ring_band width 2.25 m. Whether that lands its outer
+edge on the envelope is UNMEASURED.
+THE MEASUREMENT THAT SETTLES IT, for the morning: the radius difference between the plate's outer loop and the envelope
+loop just below the step at the same theta - a loop-to-loop comparison, not a field query at a corner.
+LESSON, AND IT IS THE HARDEST OF THE NIGHT: AN INSTRUMENT THAT IS DISCONTINUOUS AT THE FEATURE IT IS ASKED ABOUT WILL
+RETURN A NUMBER AT EVERY SETTING AND MEAN NOTHING AT ONE. The check must be placed a known distance from the
+discontinuity, or it must not use that instrument at all.
