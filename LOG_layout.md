@@ -678,3 +678,16 @@ its columns are not the ring's columns and its pitch is not the ring's module. W
 or 49 if only the flat runs are cut) as well as the phase, and the sheet's placements line changes with it. That is the decision to take
 before the wiring, not after: which of the ring's openings the builder cuts - every one within side_cos of the two directions (58), or the
 flat runs alone (49) - because that is what the picture will show.
+
+### The phase is a position now, so the caveat came off and the sheet is a single-process build again
+The caveat line ("column phase is not set by the rule ...") was stale the moment the cutters moved to the ring: it described the pass before.
+It is gone, and the declared block carries the phase as a fact instead: "column phase: the ring's own: first opening one seam pier past the plan
+seam, then one every module". The cache line was only ever in the log, never on the sheet, so the sheet claimed a provenance it did not print;
+the fix is to make the cache unnecessary rather than to print it. The p2 preview renders are now gated behind TS_P2_OFF, and with them out of the
+way the whole scene runs in ONE process in 98 s: build 42 s, analysis, four panels, sheet. `scenes/renders/tower_sheet_p5_f2a4ea06.png` was
+rebuilt that way, so its numbers and its picture are the same run.
+FIRST TWO POINTS OF THE PHASE SWEEP AT A FIXED MODULE (`scripts/probe_phase_sweep.py`, phase as a fraction of the module):
+  phase 0.00: welded non-manifold 1 | duplicate faces 6 | crossing 0 | 82,088 faces  (42 s)
+  phase 0.50: welded non-manifold 4 | duplicate faces 10 | crossing 0 | 82,054 faces  (48 s)
+So the count does move with the phase at a fixed module, and it is not 0 at either of these two. OPEN DISCREPANCY: the probe reads 1 at phase
+0.00 where the sheet reads 2, on what should be the same configuration - to be resolved before the sweep is quoted as a table.

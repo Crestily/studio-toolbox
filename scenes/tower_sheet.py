@@ -83,7 +83,6 @@ verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                                       dup_verdict='PASS' if _si['n_duplicate_faces'] == 0 else 'FAIL', n_duplicate_faces=_si['n_duplicate_faces'],
                                       dup_note=None if _si['n_duplicate_faces'] == 0 else 'open fold item, the count moves 0 to 13 per drum with the inner ring count'),
                opening_line=depth_line,
-               caveat_line='column phase is not set by the rule: where the seam pier falls relative to the two cut faces is not controlled',
                reason_line=('wall built as a normal offset, because a correct measurement outranks a lower count of a defect '
                             'that moves around anyway (sweep: 0 to 13 duplicates either way)'))
 import layout1 as _L
@@ -101,6 +100,7 @@ declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half widt
             ('wall, measured horizontal', '%.3f to %.3f' % (min(_wr[k]['horizontal'][0] for k in range(ND)), max(_wr[k]['horizontal'][1] for k in range(ND))), 'm'),
             ('terrace rings, plane fit', 'tilt max %.2f deg, z spread max %.4f m, resid max %.4f m' % (max(q['tilt_deg'] for q in _pf), max(q['z_spread'] for q in _pf), max(q['res_max'] for q in _pf)), '(%d rings)' % len(_pf)),
             ('design openings, ring (module rule)', DESIGN, '(not placements)'),
+            ('column phase', 'the ring\'s own: first opening one seam pier past the plan seam, then one every module', ''),
             ('module per drum', '%.4f to %.4f' % (min(MODS), max(MODS)), 'm'),
             ('placements through / niche', '%d / %d' % (sum(q['cls'] == 'through' for q in depth_res), sum(q['cls'] == 'niche' for q in depth_res)), '(depth1)'),
             ('twist per drum', '%.0f' % TWIST, 'deg'),

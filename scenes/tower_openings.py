@@ -172,13 +172,13 @@ def plan_at(Q, seg, s, u, Lp):
     return Q[j] + f * (Q[j + 1] - Q[j]), np.array([d[1], -d[0]])
 
 
-def ring_placements(k, rm, rows_z, turn):
+def ring_placements(k, rm, rows_z, turn, phase=0.0):
     """Every opening of the module rule's ring, at each row height, whose outward normal is within side_cos of this drum's direction at that
     height - the SAME patch criterion face_array uses, applied to the ring's own positions instead of to a grid the patch invents.
     Returns (mats, info): one 4x4 per placement, and the wrap measured where a cut opening sits past the flat run's end."""
     P, Q, seg, s, Lp = plan_arc(k)
     n, m, p, w = rm['n'], rm['module'], rm['seam_pier'], OPEN[0]
-    centres = np.array([p + w / 2.0 + i * m for i in range(n)])
+    centres = np.array([p + w / 2.0 + phase + i * m for i in range(n)])
     a = (W0 - SETBACK * k); r = CR * 2 * a                  # half width and corner radius of this drum's plan
     flat_half = a - r                                       # arc from the front centre to the corner's start
     mats = []; wrap = []; cut = 0
@@ -280,7 +280,7 @@ for tag, step, nv in (('cell 0.80 m / 12 bands', 0.80, 12), ('cell 0.60 m / 16 b
     results[tag] = (body, rows)
     if os.environ.get('TS_BUILD_ONLY'):
         line('  TS_BUILD_ONLY: stopping after the build'); sys.exit(0)
-    for t2, kw in (('', dict()), ('_clay', dict(flat=True))):
+    for t2, kw in ((('', dict()), ('_clay', dict(flat=True))) if not os.environ.get('TS_P2_OFF') else ()):
         im = render(body[0], body[1], size=(780, 780), az=18, el=10, fov=30, **kw)
         h = hashlib.sha256(im.tobytes()).hexdigest()[:8]
         fn = 'scenes/renders/tower_openings_p2_%s%s.png' % (h, t2); Image.fromarray(im).save(fn); line('  saved ' + fn)
