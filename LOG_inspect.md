@@ -54,3 +54,37 @@ volume of 1.14 m³ instead of 0.19; that is what the orienter fixes.
 - Standard views: front = camera on -y, side = +x, rear = +y, top = +z, three-quarter = +x/-y.
 - The viewer needs a WebGL context with a stencil buffer (every current browser has one).
 - A phone preview that does not run scripts shows the fallback text; Files then Safari works.
+
+## 2026-12-05 02:46 - joints on the controls, and the axis is not where it looks
+
+What changed.
+
+- pack.py, articulated path: geometry stays in the built world frame, the frame every number on
+  the sheet is measured in. Each node carries its pivot and parent; a joint is a rotation about
+  its pivot, so the viewer needs pivot + parent + axis per node and never a local frame. Overlays
+  ride the same per-node matrix as the geometry, so a wireframe cannot lag a joint at any angle.
+- run.py: joint specs are read from the spec table (cells `<node>.joint_range`, `<node>.joint_axis`),
+  never from the animation sweep. `cells_for` attributes every table cell to a region by the region
+  prefix of the cell id and ranks the region's state as the worst of its cells.
+- viewer: `uniform mat4 uM` set per part, three sliders whose min/max are the table's limits with
+  the cell id printed under each, a pose readout that names the built value beside the moved one,
+  and a per-region table of the cells each region reads and its worst cell.
+- topo.py: non-manifold edges are grouped by the region pair that meets on them.
+- sheets.py: 11c prints the cavity volume from two instruments (closed-surface kernel1 and Pappus)
+  with the difference; 11d names every non-manifold seam; panel 10 is now the cells table; the
+  joint bar is hidden from sheet renders.
+
+Two things learned on the engine lamp, both worth keeping.
+
+1. A joint axis letter in a spec table is the ASSET's axis, and the asset is y-up. "y" is the
+   world vertical, not world y. Read literally as world y the sliders pitch the arm and the body
+   looks broken while the arithmetic is right. The mapping is done once, in joints_for, and printed
+   on the panel: "y" in the asset frame, world z (vertical).
+2. Non-manifold edges have names. The engine lamp has 128 of them, all on one seam, arm1 | arm2
+   (not arm1 | j_base as the earlier count was described). A count alone reads as a defect; the
+   pair of region names makes it a seam, which is what it is.
+
+Evidence: the engine lamp at commit a6296dfd, mesh sha256 a2461288..., gate CLOSED with both
+refusals. Sliders move base -15 to 100, elbow 0 to 135, head -90 to 30, limits from the table;
+top view at base -15 rotates the whole body rigidly about the base pivot; elbow 90 swings the
+forearm in the horizontal plane with the edges still on it.

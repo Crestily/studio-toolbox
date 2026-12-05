@@ -51,17 +51,32 @@ def analyze(regions, parts_of=None, sharp_deg=30.0):
         comps.append({'id': c, 'tris': nF, 'verts': nV, 'edges': nE, 'euler': int(chi), 'closed': closed, 'manifold': manifold, 'boundary_edges': nb,
                       'nonmanifold_edges': nn, 'inconsistent_edges': ni, 'genus': genus, 'volume': float(vol[c]), 'area': float(area[c]),
                       'bbox': [lo.tolist(), hi.tolist()], 'cavity': bool(vol[c] < 0 and closed)})
+    # non-manifold seams: for every edge with more than two faces, which regions meet there.
+    # A count with no names reads as a defect; the names are what make it a seam.
+    seam = {}
+    if nonman.any():
+        tid_sorted = tid[o]                      # face id per directed-edge entry, grouped by edge
+        starts = np.r_[0, np.cumsum(cnt)[:-1]]
+        for gi in np.where(nonman)[0]:
+            fs = tid_sorted[starts[gi]:starts[gi] + cnt[gi]]
+            rs = sorted({ids[int(rof[f])] for f in fs})
+            key = tuple(rs) if len(rs) > 1 else (rs[0], rs[0])
+            seam[key] = seam.get(key, 0) + 1
+    A_nonman_seams = [{'a': k[0], 'b': k[1], 'n': v} for k, v in sorted(seam.items(), key=lambda kv: -kv[1])]
     # boundary loops (open edges chained)
     def loops(emask):
         idx = np.where(emask)[0]
         if len(idx) == 0: return 0
         A = ea[idx]; B = eb[idx]; uu, inv = np.unique(np.r_[A, B], return_inverse=True); n = len(uu)
         gg = coo_matrix((np.ones(len(idx)), (inv[:len(idx)], inv[len(idx):])), shape=(n, n)); return int(connected_components(gg, directed=False)[0])
+    # per-edge owning region (the first triangle that touches the edge): needed to draw
+    # overlays in each region's own frame when a joint moves
+    t_sorted = tid[o]; starts = np.where(first)[0]
+    reg_of_edge = rof[t_sorted[starts]]
     # sharp edges (manifold, dihedral)
     two = np.where(cnt == 2)[0]; sharp = np.zeros(len(cnt), bool)
     if len(two):
         # triangles per edge pair
-        t_sorted = tid[o]; starts = np.where(first)[0]
         t0 = t_sorted[starts[two]]; t1 = t_sorted[starts[two] + 1]
         cosd = np.einsum('ij,ij->i', fnu[t0], fnu[t1]); sharp[two] = cosd < np.cos(np.radians(sharp_deg))
         # region / part boundary edges
@@ -85,13 +100,18 @@ def analyze(regions, parts_of=None, sharp_deg=30.0):
         _, cc = np.unique(ka * len(V) + kb, return_counts=True)
         regs[rid]['boundary_edges'] = int((cc == 1).sum()); regs[rid]['nonmanifold_edges'] = int((cc > 2).sum())
         regs[rid]['closed'] = bool((cc == 1).sum() == 0)
+    seg_by_region = {}
+    for k, rid in enumerate(ids):
+        mk = reg_of_edge == k
+        seg_by_region[rid] = {'sharp': seg(sharp & mk), 'open': seg(boundary & mk), 'nonman': seg((nonman | inconsistent) & mk),
+                              'region': seg(rb & mk), 'part': seg(pb & mk)}
     lo = V[used].min(0); hi = V[used].max(0)
     return {'V': V, 'F': F, 'rof': rof, 'tcomp': tcomp, 'ids': ids, 'comps': comps, 'regions': regs,
             'bbox': [lo.tolist(), hi.tolist()], 'tris': int(nt), 'verts': int(used.sum()),
             'edges': int(len(cnt)), 'boundary_edges': int(boundary.sum()), 'nonmanifold_edges': int(nonman.sum()),
             'inconsistent_edges': int(inconsistent.sum()), 'boundary_loops': loops(boundary), 'sharp_deg': sharp_deg, 'n_sharp': int(sharp.sum()),
             'seg_sharp': seg(sharp), 'seg_open': seg(boundary), 'seg_nonman': seg(nonman | inconsistent), 'seg_region': seg(rb), 'seg_part': seg(pb),
-            'volume': float(vol.sum()), 'area': float(area.sum())}
+            'volume': float(vol.sum()), 'area': float(area.sum()), 'seg_by_region': seg_by_region, 'nonman_seams': A_nonman_seams}
 
 def section(V, F, axis, val):
     """segments of the mesh cut by the plane coord[axis]=val; returns (n,2,3)"""

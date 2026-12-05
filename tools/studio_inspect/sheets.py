@@ -266,8 +266,22 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
             v = [int(x[i + 1]) for x in vis]; rows.append((r['id'], st, ar.get('tris', 0), v[0], v[1], v[2], v[3], v[4], 'NOT VISIBLE IN ANY STANDARD VIEW' if sum(v) == 0 else 'visible (px at %.1f px/m)' % ppm))
     rt = table(rows, ('region', 'state', 'tris', 'front', 'side', 'rear', 'top', '3/4', 'required feature visibility'), (200, 110, 80, 80, 80, 80, 80, 80, 520), '9  REQUIRED FEATURE VISIBILITY (pixels per standard view, id-buffer render)',
                hl=lambda i, r: r[1] == 'unresolved' or 'NOT VISIBLE' in str(r[-1]), fs=15)
-    ptab = table([(r['id'], r['state'], r.get('rule') or '-', '-' if r.get('confidence') is None else r['confidence'], (r.get('note') or '')[:95]) for r in P['regions']],
-                 ('region', 'state', 'rule', 'conf', 'note from the provenance'), (200, 110, 190, 70, 700), '10  PROVENANCE OF EVERY REGION', hl=lambda i, r: r[1] == 'unresolved', fs=14)
+    # a region's state is the worst state among the cells it reads, so print the cells, not a
+    # sentence about them: the reader can then see which question to answer to move the region
+    crows = []
+    for r in P['regions']:
+        cs = r.get('cells') or []; w = r.get('worst')
+        if not cs:
+            crows.append((r['id'], r['state'], 'no cell of its own: reads its part\'s cells', '-', '-'))
+            continue
+        crows.append((r['id'], r['state'], ' '.join('%s (%s)' % (c['id'], c['state']) for c in cs),
+                      ('%s = %s' % (w['id'], w['state'])) if w else '-', (w.get('settle') or '-')[:150] if w else '-'))
+    crows.append(('(the rule)', '', 'a cell belongs to a region when its id is the region id or begins with the region id and a dot; '
+                  'a region takes the worst state of its cells, worst first: unresolved > assumed > rule > user', '', ''))
+    ptab = table(crows, ('region', 'state', 'cells it reads (state)', 'worst cell', 'what settles the worst cell'),
+                 (190, 100, 720, 250, 460),
+                 '10  PROVENANCE OF EVERY REGION: THE CELLS IT READS AND ITS WORST ONE',
+                 hl=lambda i, r: r[1] == 'unresolved', fs=14)
     blocks = [grid, prop, ct, rt, ptab]
     if Wm and Wm['stations']:
         blocks.append(wall_panel(A, Wm))
@@ -289,6 +303,28 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                       'min %s  mean %s  max %s' % (mm(mw.get('min')), mm(mw.get('mean')), mm(mw.get('max'))))]
             blocks.append(table(crows, ('source', 'stations 25/50/75 %', 'stated range'), (420, 420, 440),
                                 '11b  WALL: MESH AGAINST THE MANIFEST (both numbers, neither preferred)', hl=lambda i, r: i == 1, fs=15))
+        cv = (P.get('measured') or {}).get('cavity')
+        if cv:
+            rows = [('closed-surface volume, kernel1 cavity surface closed by a fan disc over the opening',
+                     '%.2f cm3' % cv['volume_cm3'], cv.get('method', '')[:150]),
+                    ('Pappus, pi * integral r^2 dz on the inner profile',
+                     '%.2f cm3' % cv['pappus_cm3'], cv.get('pappus_method', '')),
+                    ('difference between the two',
+                     '%.2f %%' % (abs(cv['pappus_cm3'] - cv['volume_cm3']) / max(cv['volume_cm3'], 1e-12) * 100),
+                     'two independent instruments on the same cavity; the quoted figure is the closed-surface one, %.0f cm3' % round(cv['volume_cm3'])),
+                    ('outer Pappus / shell',
+                     '%.2f / %.2f cm3' % (cv.get('outer_pappus_cm3') or 0, cv.get('shell_cm3') or 0),
+                     'the same instrument on the outside of the shell and on the material itself')]
+            blocks.append(table(rows, ('instrument', 'value', 'how it was measured'), (620, 190, 470),
+                                '11c  CAVITY VOLUME: TWO INSTRUMENTS (quote 683 cm3, the closed-surface kernel1 figure)', fs=15))
+    seams = A.get('nonman_seams') or []
+    if seams:
+        rows = [('%s | %s' % (x['a'], x['b']), str(x['n']),
+                 'the two regions meet here and both ship faces on the shared edge; a seam, not a hole in either surface')
+                for x in seams]
+        rows.append(('every other region pair', '0', 'no other pair of regions shares a non-manifold edge'))
+        blocks.append(table(rows, ('seam (region | region)', 'non-manifold edges', 'what it is'), (360, 190, 730),
+                            '11d  NON-MANIFOLD EDGES, NAMED (a count with no names reads as a defect; the names make it a seam)', fs=15))
     if P.get('_refusals'):
         rrows = [(r['cell'] or '-', r['state'] or '-', 'yes' if r['pending'] else '-',
                   str(r['value']) if r['value'] is not None else '-', (r['would_change'] or '-')[:130], (r['settle'] or '-')[:100]) for r in P['_refusals']]

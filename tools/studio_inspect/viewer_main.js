@@ -13,7 +13,7 @@ function fail(t){const m=document.getElementById('msg');m.style.display='flex';m
 if(!gl)fail('This browser did not give the page WebGL.');
 const ext=gl&&gl.getExtension('OES_standard_derivatives');
 if(gl&&!ext)fail('This browser lacks the derivatives extension the shader needs.');
-const VS='attribute vec3 aPos;uniform mat4 uMV,uP;varying vec3 vP;varying vec3 vM;void main(){vM=aPos;vec4 p=uMV*vec4(aPos,1.);vP=p.xyz;gl_Position=uP*p;}';
+const VS='attribute vec3 aPos;uniform mat4 uMV,uP,uM;varying vec3 vP;varying vec3 vM;void main(){vec4 w=uM*vec4(aPos,1.);vM=w.xyz;vec4 p=uMV*w;vP=p.xyz;gl_Position=uP*p;}';
 const FS='#extension GL_OES_standard_derivatives : enable\nprecision highp float;varying vec3 vP;varying vec3 vM;uniform vec3 uCol;uniform float uFlat;uniform vec4 uClip;uniform float uClipOn;'+
  'void main(){if(uClipOn>.5&&dot(vM,uClip.xyz)>uClip.w)discard;if(uFlat>.5){gl_FragColor=vec4(uCol,1.);return;}\n if(!gl_FrontFacing){gl_FragColor=vec4(uCol*.55+.16,1.);return;}'+
  'vec3 N=normalize(cross(dFdx(vP),dFdy(vP)));if(N.z<0.)N=-N;'+
@@ -23,7 +23,7 @@ let prog,loc={};
 if(gl&&ext){
  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
- for(const n of['uMV','uP','uCol','uFlat','uClip','uClipOn'])loc[n]=gl.getUniformLocation(prog,n);
+ for(const n of['uMV','uP','uM','uCol','uFlat','uClip','uClipOn'])loc[n]=gl.getUniformLocation(prog,n);
  loc.aPos=gl.getAttribLocation(prog,'aPos');gl.enableVertexAttribArray(loc.aPos);
  gl.enable(gl.DEPTH_TEST);gl.clearColor(.925,.925,.918,1);
 }
@@ -32,14 +32,14 @@ const parts=[];   /* geometry parts: one per (region, component) */
 function buildParts(){
  const c=D.centre,s=D.scale/32000;
  for(const P of D.parts){const chs=[];
-  for(const C of P.chunks){
+  for(const C of (P.chs||P.chunks||[])){
    const q=unpack16(C.p,C.n,3),pos=new Float32Array(C.n*3);
    for(let i=0;i<pos.length;i++){const v=q[i];pos[i]=((v&0x8000?v-65536:v))*s;}
    const idx=unpack16(C.i,C.ni,1);
    const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,pos,gl.STATIC_DRAW);
    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
    chs.push({vb,ib,ni:C.ni,idx,eb:null,ne:0});}
-  parts.push({rid:P.rid,state:P.state,comp:P.comp,ri:P.ri,chs});}
+  parts.push({rid:P.rid,state:P.state,comp:P.comp,ri:P.ri,node:(P.node==null?-1:P.node),chs});}
 }
 const ov={};
 function buildOverlays(){
@@ -118,7 +118,7 @@ function matrices(){
  const near=Math.max(dist-R*1.8,dist*.01),far=dist+R*2.2,f=1/Math.tan(FOV/2),asp=cv.width/cv.height,nf=1/(near-far);
  return{V,P:new Float32Array([f/asp,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0])};}
 function drawTris(flat){
- for(const p of parts){if(!vis[p.rid])continue;gl.uniform3fv(loc.uCol,partColor(p));gl.uniform1f(loc.uFlat,flat?1:0);
+ for(const p of parts){if(!vis[p.rid])continue;gl.uniformMatrix4fv(loc.uM,false,partM(p));gl.uniform3fv(loc.uCol,partColor(p));gl.uniform1f(loc.uFlat,flat?1:0);
   for(const ch of p.chs){gl.bindBuffer(gl.ARRAY_BUFFER,ch.vb);gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ch.ib);gl.drawElements(gl.TRIANGLES,ch.ni,gl.UNSIGNED_SHORT,0);}}}
 const capBuf=gl&&gl.createBuffer();
 function capQuad(ax,val){const n=[0,0,0];n[ax]=1;const u=[0,0,0],v=[0,0,0];u[(ax+1)%3]=1;v[(ax+2)%3]=1;const S=R*3.2;
@@ -147,7 +147,9 @@ function draw(){
   const want=[];
   if(m==='edges'||(!m&&S.edg)){want.push('sharp','open','nonman');}
   if(m==='regions'||(!m&&S.bnd)){want.push('region','part','open');}
-  for(const k of want)if(ov[k])lines(ov[k].vb,ov[k].n,LC[k]);
+  for(const p of parts){if(!vis[p.rid])continue;const set=ovr[p.rid];if(!set)continue;
+   gl.uniformMatrix4fv(loc.uM,false,partM(p));
+   for(const k of want)if(set[k])lines(set[k].vb,set[k].n,LC[k]);}
   if(!m||m==='clay'||m==='regions'){for(const p of proxies)lines(p.vb,p.n,[.75,.12,.1]);}
  }
 /* proxy labels */
@@ -157,6 +159,85 @@ function draw(){
    const cx=P[0]*x+P[4]*y+P[8]*z+P[12],cy=P[1]*x+P[5]*y+P[9]*z+P[13],cw=P[3]*x+P[7]*y+P[11]*z+P[15];
    p.el.style.left=((cx/cw)*.5+.5)*w+'px';p.el.style.top=(1-((cy/cw)*.5+.5))*h+'px';p.el.style.display=(S.clay&&false)?'none':'block';}}
 }
+/* ---------- articulation: node tree, per-part model matrix, joint sliders ---------- */
+const IDENT=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+/* world z-up: (x,y,z) -> (x,-z,y) */
+const RZ=new Float32Array([1,0,0,0, 0,0,1,0, 0,-1,0,0, 0,0,0,1]);
+function mul4(a,b){const o=new Float32Array(16);
+ for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;}
+function rotAxis(ax,deg){const t=deg*Math.PI/180,c=Math.cos(t),s=Math.sin(t),m=IDENT.slice();
+ if(ax===0){m[5]=c;m[6]=s;m[9]=-s;m[10]=c;}else if(ax===1){m[0]=c;m[2]=-s;m[8]=s;m[10]=c;}else{m[0]=c;m[1]=s;m[4]=-s;m[5]=c;}
+ return m;}
+function colMajor(a){const m=new Float32Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++)m[c*4+r]=a[r*4+c];return m;}
+let WORLD=null, JOINT={};   /* JOINT[nodeIndex] = {val,min,max,axis,pose} */
+function jointState(){
+ const J=D.joints||[];JOINT={};const idx={};for(const n of (D.nodes||[]))idx[n.name]=n;
+ for(const j of J){const n=idx[j.node];if(!n)continue;const v=JOINT[j.node]?JOINT[j.node].val:j.pose;
+  JOINT[j.node]={val:(v===undefined?j.pose:v),min:j.min,max:j.max,axis:(j.axis_index==null?1:j.axis_index),sign:(j.axis_sign==null?1:j.axis_sign),pose:j.pose,spec:j};}
+}
+function T(v){const m=IDENT.slice();m[12]=v[0];m[13]=v[1];m[14]=v[2];return m;}
+function computeWorld(){
+ const N=D.nodes||[];if(!N.length){WORLD=null;return;}
+ WORLD=new Array(N.length);
+ for(let it=0;it<=N.length;it++){let open=0;
+  for(let i=0;i<N.length;i++){if(WORLD[i])continue;const n=N[i],par=n.parent;
+   if(par>=0&&!WORLD[par]){open++;continue;}
+   const base=(par>=0?WORLD[par]:IDENT),p=n.pivot||[0,0,0],j=JOINT[n.name];
+   let A=IDENT;
+   if(j&&Math.abs(j.val-j.pose)>1e-9){
+    A=mul4(mul4(T(p),rotAxis(j.axis,j.sign*(j.val-j.pose))),T([-p[0],-p[1],-p[2]]));}
+   WORLD[i]=mul4(base,A);}
+  if(!open)break;}
+}
+function partM(p){
+ if(p.node==null||p.node<0||!WORLD||!WORLD[p.node])return IDENT;
+ const c=D.centre,m=WORLD[p.node].slice();
+ m[12]-=c[0];m[13]-=c[1];m[14]-=c[2];return m;}
+/* overlays live in each region's own frame: D.overlays_by_region[rid][kind] */
+const ovr={};
+function buildOverlaysByRegion(){
+ const s=D.scale/32000;
+ for(const rid in (D.overlays_by_region||{})){
+  const set={};for(const k in D.overlays_by_region[rid]){const O=D.overlays_by_region[rid][k];if(!O||!O.n)continue;
+   const q=unpack16(O.p,O.n,3),pos=new Float32Array(O.n*3);
+   for(let i=0;i<pos.length;i++){const v=q[i];pos[i]=((v&0x8000?v-65536:v))*s;}
+   const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,pos,gl.STATIC_DRAW);set[k]={vb,n:O.n};}
+  ovr[rid]=set;}
+}
+function jointBar(){
+ const J=D.joints||[];const bar=document.getElementById('jbar');if(!bar)return;
+ if(!J.length){bar.style.display='none';return;}
+ let h='<b>joints</b> <span class="m">limits from the spec table</span>';
+ J.forEach((j,i)=>{const st=JOINT[j.node]||{val:j.pose};
+  h+='<div class="jr"><label>'+esc(j.node)+' <span class="m">'+esc(j.axis)+'</span></label>'+
+     '<input type="range" data-j="'+i+'" min="'+j.min+'" max="'+j.max+'" step="0.5" value="'+st.val+'">'+
+     '<span class="jv" id="jv'+i+'">'+st.val.toFixed(1)+'&deg;</span>'+
+     '<div class="jm">'+esc(j.min)+'&deg; to '+esc(j.max)+'&deg; &middot; cell <span class="m">'+esc(j.range_cell)+'</span> ('+esc(j.range_state||'')+') &middot; axis cell '+esc(j.axis_cell)+' ('+esc(j.axis_state||'')+'): &ldquo;'+esc(j.axis)+'&rdquo; in the asset frame, world '+esc(j.axis_world)+'</div></div>';});
+ bar.innerHTML=h;bar.style.display='block';
+ bar.querySelectorAll('input[type=range]').forEach(inp=>{
+  inp.addEventListener('input',()=>{const i=+inp.dataset.j,j=J[i];JOINT[j.node].val=+inp.value;
+   document.getElementById('jv'+i).textContent=(+inp.value).toFixed(1)+'\u00b0';
+   computeWorld();poseReadout();draw();});});
+ poseReadout();
+}
+function poseReadout(){
+ const J=D.joints||[];const e=document.getElementById('pose');if(!e)return;
+ if(!J.length){e.textContent='';return;}
+ const moved=J.filter(j=>Math.abs((JOINT[j.node]||{val:j.pose}).val-j.pose)>1e-6);
+ e.innerHTML='pose: '+(moved.length?moved.map(j=>esc(j.node)+' '+JOINT[j.node].val.toFixed(1)+'&deg; <span class="m">(built '+j.pose.toFixed(1)+'&deg;)</span>').join(' &middot; '):'<span class="m">built pose, all joints at their built values</span>');
+}
+/* per-region state table: every spec-table cell each region reads, worst first */
+function cellTable(){
+ const R=D.regions||[];if(!R.length||!R[0].cells)return '';
+ let h='<table class="ct"><tr><th>region</th><th>cells it reads</th><th>worst</th></tr>';
+ for(const r of R){
+  const cells=r.cells||[];const w=r.worst;
+  h+='<tr><td class="m">'+esc(r.id)+'</td><td>'+(cells.length?cells.map(c=>'<span class="cs '+c.state+'">'+esc(c.id)+'</span>').join(' '):'<span class="m">no cell of its own &middot; reads its part&rsquo;s cells</span>')+'</td><td>'+
+   (w?'<b class="cs '+w.state+'">'+w.state+'</b> '+esc(w.id)+(w.settle?' <span class="m">&rarr; '+esc(w.settle)+'</span>':''):'<span class="m">&mdash;</span>')+'</td></tr>';}
+ h+='</table><div class="m" style="font-size:11px;margin-top:3px">a cell belongs to a region when its id is the region id or begins with the region id + &ldquo;.&rdquo; &middot; state order worst first: unresolved &gt; assumed &gt; rule &gt; user</div>';
+ return h;
+}
+
 /* ---------- UI ---------- */
 const fmt=x=>x.toLocaleString('en-US');
 function el_(t,c,h){const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;}
@@ -177,6 +258,7 @@ function panel(){const P=document.getElementById('panel');let h='<div style="dis
  if(D.refusals&&D.refusals.length){h+='<h4>Gate closed because</h4>';for(const r of D.refusals){h+='<div class="row" style="display:block"><b>'+esc(r.cell||'')+'</b>'+
   (r.state?' &middot; '+esc(r.state):'')+(r.pending?' &middot; pending':'')+'<div class="note">assumed '+esc(r.value==null?'':JSON.stringify(r.value))+'</div>'+
   (r.would_change?'<div class="note">would change: '+esc(r.would_change)+'</div>':'')+(r.settle?'<div class="note">settles it: '+esc(r.settle)+'</div>':'')+'</div>';}}
+ if(cellTable()){h+='<h4>Cells each region reads</h4>'+cellTable();}
  h+='<div style="margin:6px 0"><button id="pa">All</button> <button id="pn">None</button></div>';
  const byPart={};for(const r of D.regions)(byPart[r.part]=byPart[r.part]||[]).push(r);
  for(const pn in byPart){h+='<h4>'+esc(pn)+'</h4>';
@@ -225,5 +307,5 @@ addEventListener('resize',()=>{header();draw();});
 /* harness for the sheet renderer: fixed orthographic camera, one scale for every view */
 window.__render=function(o){S.clip=o.clip||{axis:-1,val:0,flip:false};S.mode=o.mode||null;S.ortho=o.ortho?{ppm:o.ppm}:null;az=o.az;el=o.el;draw();};
 window.__viewer={get az(){return az},get el(){return el},get dist(){return dist},S,vis,parts,draw,goTo,D};
-if(gl&&ext){try{buildParts();buildOverlays();buildProxies();}catch(e){fail('Could not decode the mesh: '+e.message);}
- header();legend();panel();info();goTo('three4',true);}
+if(gl&&ext){try{jointState();computeWorld();buildParts();buildOverlays();if(D.overlays_by_region)buildOverlaysByRegion();else buildOverlays();buildProxies();}catch(e){fail('Could not decode the mesh: '+e.message);}
+ header();legend();panel();info();jointBar();goTo('three4',true);}
