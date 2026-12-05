@@ -919,6 +919,66 @@ def _piece_in_face(V, tri, face, tol):
     return bool((((S >= -tol).all(1)) | ((S <= tol).all(1))).all())
 
 
+def _residue_cannot_veto(tr, V, tol, st):
+    """RULE, STATED BEFORE IT IS APPLIED (main, 7:28 AM). A piece may not veto another piece on the strength of one shared directed
+    edge when its own HEIGHT above that edge is below the weld tolerance AND it lies in the refused piece's plane - that is, when it
+    is a residue inside the piece it vetoes rather than a neighbour beside it. THE RESIDUE'S DESTINATION, named: it is REMOVED from
+    the pass and the refused piece is PLACED IN ITS PLACE. The residue's whole area lies inside the refused piece's region (the two
+    are coplanar and on the same side of the shared edge, which is why the directed edge repeats), so the region keeps exactly one
+    cover, the full-size one, and nothing is left uncovered by the swap. Where the two are NOT coplanar, or the residue's height is at
+    or above wtol, the veto STANDS: the rule only removes a veto where the residue is inside the piece it vetoes, and it never removes
+    a veto held by a piece that is really beside the refused one."""
+    _ds = [(int(tr[_i]), int(tr[(_i + 1) % 3])) for _i in range(3)]
+    _tr = os.environ.get('RT_TRACE')
+    _p = lambda _i: np.asarray(V[_i], float)
+    _A, _B, _C = _p(int(tr[0])), _p(int(tr[1])), _p(int(tr[2]))
+    _n = np.cross(_B - _A, _C - _A); _nl = float(np.linalg.norm(_n))
+    if _nl <= 0: return False
+    _n = _n / _nl
+    for _de in _ds:
+        if _de not in st['newdir']: continue
+        _src = st['newdirsrc'].get(_de)
+        if _src is None: continue
+        _m = tuple(int(x) for x in _src[1])
+        mk = (min(_m), int(np.median(_m)), max(_m))
+        pos = st['newpos'].get(mk)
+        if pos is None: continue
+        _a, _b = _p(int(_de[0])), _p(int(_de[1]))
+        _L = float(np.linalg.norm(_b - _a))
+        if _L <= 0: continue
+        _ap = [int(x) for x in _m if int(x) not in (int(_de[0]), int(_de[1]))]
+        if len(_ap) != 1: continue
+        _D = _p(_ap[0])
+        _area = 0.5 * float(np.linalg.norm(np.cross(_b - _a, _D - _a)))
+        _h = 2.0 * _area / _L                       # the residue's own height above the edge it shares
+        _off = abs(float(np.dot(_D - _a, _n)))      # out of the refused piece's plane
+        if _tr: print('RTV residue=%s h=%.3e offplane=%.3e tol=%.3e area=%.3e %s' % (_m, _h, _off, tol, _area,
+                     'VETO REMOVED' if (_h < tol and _off < tol) else 'veto stands'), flush=True)
+        if not (_h < tol and _off < tol): continue
+        k = (int(tr[0]), int(tr[1]), int(tr[2])); k = (min(k), int(np.median(k)), max(k))
+        if k in st['newk']: continue
+        _e = [(_m[_i], _m[(_i + 1) % 3]) for _i in range(3)]
+        _held = {}
+        for _ee in _e:
+            if st['newdirsrc'].get(_ee) == _src:
+                _held[_ee] = st['newdirsrc'].pop(_ee); st['newdir'].discard(_ee)
+        st['newk'].discard(mk)
+        _te = [(int(tr[_i]), int(tr[(_i + 1) % 3])) for _i in range(3)]
+        if any(_ee in st['newdir'] for _ee in _te):
+            for _ee, _v in _held.items(): st['newdir'].add(_ee); st['newdirsrc'][_ee] = _v
+            st['newk'].add(mk)
+            if _tr: print('RTV declined: refused piece collides elsewhere', flush=True)
+            continue
+        st['new'][pos] = tuple(int(x) for x in tr)
+        st['newk'].add(k); st['newsrc'][k] = (_src[0], tuple(int(x) for x in tr))
+        for _ee in _te:
+            st['newdir'].add(_ee); st['newdirsrc'][_ee] = (_src[0], tuple(int(x) for x in tr))
+        st['newpos'][k] = pos; st['newpos'].pop(mk, None)
+        if _tr: print('RTV placed %s where residue %s was' % (tuple(int(x) for x in tr), _m), flush=True)
+        return True
+    return False
+
+
 def _retriangulate_pair(tr, st):
     """LOCAL RETRIANGULATION OF A REFUSED PAIR (main, 7:15 AM). A piece refused by the `dupe_directed_edge` clause collided on ONE
     directed edge with a piece this pass already added. Those two triangles share that edge and lie on opposite sides of it, so
@@ -972,7 +1032,22 @@ def _retriangulate_pair(tr, st):
             for _e in [(_t2[_i], _t2[(_i + 1) % 3]) for _i in range(3)]:
                 st['newdir'].add(_e); st['newdirsrc'][_e] = (_src[0], _t2)
         st['newpos'][k1] = pos; st['newpos'][k2] = len(st['new']) - 1; st['newpos'].pop(mk, None)
-        if _tr: print('RT ok %s -> %s %s' % (tr, t1, t2), flush=True)
+        if _tr:
+            _V = st.get('V')
+            if _V is not None:
+                _p = lambda _i: np.asarray(_V[_i], float)
+                _A, _B, _C, _D = _p(a), _p(b), _p(c), _p(d)
+                _n = np.cross(_B - _A, _C - _A); _n = _n / max(float(np.linalg.norm(_n)), 1e-300)
+                _w = _B - _A; _w = _w / max(float(np.linalg.norm(_w)), 1e-300)
+                _ne = np.cross(_n, _w)                     # in-plane perpendicular to the shared edge
+                _sc = float(np.dot(_C - _A, _ne)); _sd = float(np.dot(_D - _A, _ne))
+                _a1 = 0.5 * float(np.dot(np.cross(_B - _C, _D - _C), _n))
+                _a2 = 0.5 * float(np.dot(np.cross(_D - _C, _A - _C), _n))
+                _am = 0.5 * float(np.dot(np.cross(_B - _A, _D - _A), _n))
+                _ar = 0.5 * float(np.dot(np.cross(_B - _A, _C - _A), _n))
+                print('RTQ piece=%s pair=%s sides=%.3e/%.3e area_refused=%.6e area_pair=%.6e repl=%.6e/%.6e'
+                      % (tuple(int(x) for x in tr), _m, _sc, _sd, abs(_ar), abs(_am), _a1, _a2), flush=True)
+            print('RT ok %s -> %s %s' % (tr, t1, t2), flush=True)
         return True
     return False
 
@@ -1080,11 +1155,17 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 # narrowing does not.
                 _clause = 'key' if _k in _newk else ('directed_edge' if any(_de in _newdir for _de in _ds) else None)
                 if _clause is not None:
+                    if SUB_WTOL_RESIDUE_CANNOT_VETO and _clause == 'directed_edge':
+                        if _residue_cannot_veto(tr, V, tol, dict(newk=_newk, newdir=_newdir, newsrc=_newsrc,
+                                                                 newdirsrc=_newdirsrc, newpos=_newpos, new=new)):
+                            FIX_LAST.setdefault('residue_vetoes_removed', []).append(
+                                dict(face=tuple(int(x) for x in F[f]), piece=tuple(int(x) for x in tr)))
+                            continue
                     if os.environ.get('RT_TRACE'):
                         print('RT clause=%s face=%s piece=%s ndir=%d' % (_clause, tuple(int(x) for x in F[f]), tuple(int(x) for x in tr), len(_newdir)), flush=True)
                     if RETRIANGULATE_REFUSED_PAIR and _clause == 'directed_edge':
                         if _retriangulate_pair(tr, dict(newk=_newk, newdir=_newdir, newsrc=_newsrc, newdirsrc=_newdirsrc,
-                                                       newpos=_newpos, new=new, new_face=new_face)):
+                                                       newpos=_newpos, new=new, new_face=new_face, V=V)):
                             if os.environ.get('RT_TRACE'): print('RT ok %s' % (tuple(int(x) for x in tr),), flush=True)
                             FIX_LAST.setdefault('retriangulated_pairs', []).append(
                                 dict(face=tuple(int(x) for x in F[f]), piece=tuple(int(x) for x in tr)))
@@ -2620,6 +2701,11 @@ AUTO_VERIFY_TOL = 3e-4
 # and never fails is a line everyone learns to read past - that is how the 2.355e-02 stayed invisible. A number nobody is required to
 # act on is not a check.
 UNRECORDED_SURFACE_REFUSES = False   # 2026-12-05: prints. FLIP TO TRUE when the cause is located and the pinned residue is zero.
+SUB_WTOL_RESIDUE_CANNOT_VETO = False  # 2026-12-05 7:30 AM, shape 2. RULE: a piece whose own HEIGHT above the shared directed edge
+                                   # is below wtol AND which lies in the refused piece's plane may not veto. Its destination is named in
+                                   # the rule: it is removed and the refused piece is placed in its place, because the residue's area lies
+                                   # inside the piece it vetoes. Not coplanar, or height at/above wtol -> the veto stands. Ships off until
+                                   # measured on perm (its own before-and-after) and the five pins.
 RETRIANGULATE_REFUSED_PAIR = False  # 2026-12-05 7:20 AM: a piece refused by the dupe clause on ONE directed edge is retriangulated
                                    # together with the piece it collided with, along the quad's other diagonal. Same region, no vertex
                                    # invented, and the shared directed edge is gone. MEASURED 7:20 AM AND SHIPPED OFF: it fires 260 times on

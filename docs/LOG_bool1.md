@@ -5289,3 +5289,43 @@ neighbour, it is a residue, and pairing with it is not a retriangulation of the 
 
 INSTRUMENT: `RT_TRACE=1` prints every clause fire, every declined replacement with its reason, and every replacement made. Off by
 default; it prints nothing in a normal run.
+
+## 7:35 AM - SHAPE 2, THE RESIDUE RULE: STATED FIRST, THEN MEASURED, AND IT SHIPS OFF
+
+THE RULE, WRITTEN BEFORE IT WAS APPLIED, with the residue's destination inside the rule and not in the implementation:
+"A piece may not veto another piece on the strength of one shared directed edge when its own HEIGHT above that edge is below the weld
+tolerance AND it lies in the refused piece's plane - that is, when it is a residue inside the piece it vetoes rather than a neighbour
+beside it. THE RESIDUE'S DESTINATION: it is REMOVED from the pass and the refused piece is PLACED IN ITS PLACE. The residue's whole
+area lies inside the refused piece's region (coplanar, same side of the shared edge, which is why the directed edge repeats), so the
+region keeps exactly one cover, the full-size one, and nothing is left uncovered by the swap. Where the two are NOT coplanar, or the
+residue's height is at or above wtol, the veto STANDS. The rule never removes a veto held by a piece that is really beside the refused
+one."
+
+WHY IT IS THE RIGHT SHAPE, from this morning's fact: the clause matches the SAME directed edge, so the two triangles are consistently
+wound, and if coplanar they lie on the same side and overlap. There is no quad to retriangulate, and every retriangulation along an
+existing diagonal resubmits one of the two pieces. So the only repair available without inventing a vertex is the one that gives the
+residue a destination: it goes, the real piece stays, and no collision is left to refuse.
+
+BUILT: `_residue_cannot_veto` in core/bool1.py, flag `SUB_WTOL_RESIDUE_CANNOT_VETO`, ships False. It measures the residue's height as
+2*area/|shared edge| and its out-of-plane offset from the refused piece's own normal, and it swaps the pieces in place, moving the pass
+sets with them.
+
+MEASURED, flag forced on through a probe, on perm's operand (three solids, all six orders, this tree, 7:29 AM):
+- 1063 residues tested and their veto STOOD (height at or above wtol, or not in the refused piece's plane).
+- 473 vetoes REMOVED, and 379 of those actually placed the refused piece where the residue was; the other 94 were declined because the
+  refused piece then collided with something else.
+- perm gets WORSE: order (0,1,2) prints open 4 then open 70, order (0,2,1) prints open 8 then open 0, and the run aborts with
+  17 boundary edges against the baseline's 4.
+- The interesting part is that it is not uniformly worse: one order's second step came out CLEAN (0 open edges) where the baseline
+  never gets there, and another blew up to 70. So the rule does something real and it is not yet doing the right thing.
+
+THE BEFORE-AND-AFTER, SAID HONESTLY: 4 boundary edges before, 17 after, on perm's own operand today. This is NOT a reproduction of the
+6-to-960 measurement. That number was measured at f246633 by NARROWING THE CLAUSE to exact duplicates - a different mechanism on the
+same operand - and it is context for the class, not this change's baseline. Anyone comparing the two should know they are two changes.
+
+WHAT IT WOULD TAKE TO BE RIGHT, as the next instrument: the 70-edge order is where the swap places a piece that overlaps a THIRD
+neighbour, which the "collides elsewhere" guard only checks as a key or directed-edge clash and not as a geometric overlap. Until that
+is measured the rule cannot be trusted on an operand it has not seen, which is exactly why it ships off.
+
+INSTRUMENT: `RT_TRACE=1` prints every residue tested with its height, its out-of-plane offset and the tolerance, whether the veto stood
+or was removed, and every placement made. Off by default.
