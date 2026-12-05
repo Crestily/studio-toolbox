@@ -1642,3 +1642,30 @@ The two fixture sheets showed as modified after the verification run. A pixel di
 difference in one 14 px line at the foot: "@ae46cbe-dirty" became "@dfa87ae-dirty". Every number, the verdict line and the
 footer's fit are identical, so a re-render reproduces the sheet except for the commit it names - the one line that must change when
 the tree does. Committed with this entry.
+
+## 10:44 CORRECTION TO 10:28, AND THE REASON A CHUNKED SWEEP CANNOT BE TRUSTED WITHOUT A UNION
+
+Two corrections to the entry above, both found by checking it rather than by anything failing.
+
+1. "group 6: 5 green files, 61 assertions" was a TAIL ARTIFACT. I had read that group through `tail -9`; the group holds more
+   files than the tail showed. The counts in that table are right for the groups whose ALL OK line printed and unreliable for
+   group 6, whose summary never printed because it went red. A count read off a truncated listing is not a count.
+
+2. `pins.py --group N --of 8` IS NOT A PARTITION, AND THAT IS THE REAL FINDING OF THE RUN. The split is cost-balanced
+   (split_plan) and the cost table is rewritten as pins are recorded, so the membership of "group 6" changes between two
+   invocations minutes apart: the first pass put cutconform1, multires2, cellalign and slab1_seam::c in it, a later pass put
+   check_face_csr, multires3, rail_arc, ssi1, subdiv1, ring_at and precond1 there, and the coverage pin landed in group 6, then
+   group 8, then groups 3 and 5. A first sweep of all eight groups returned 7 ALL OK and one red and had covered 40 of the 55
+   files in pins.txt; the other 15 were not skipped by the gate, they were never selected in that pass. Full coverage came only
+   from taking the UNION of file names across three sweeps (30 group invocations) and diffing it against `pins.py --list`.
+
+   So what the gate can honestly say is "the group I ran is green", never "the set is green". A chunked sweep without a union
+   check is a report about whichever files happened to land in the chunk, and it reads exactly like a report about the set. That
+   is the same fault as a counter that reports zero of zero, one level up: the number is real, the body it describes is not the
+   one the reader thinks.
+
+3. THE SET, FINALLY, ON dfa87ae: 54 of the 55 files in pins.txt green, one red, and every CHECK line in every completed group
+   read "0 of N check site(s) NEVER RAN". The red is scripts/check_pins_coverage.py naming core/test_bool1_nudge_gate.py
+   (committed in c38cb05, in pins.txt nowhere, in expected_red.txt nowhere), which is the coverage check doing its job, and the
+   line that fixes it belongs to the bool1 lane. The set is 348 s over 58 pins; no single 119 s window runs it, which is why the
+   planner says the bound applies per group and why the union check is not optional.
