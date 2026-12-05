@@ -18,6 +18,9 @@ plan_scale = D_ELEV / D_PLAN
 _zz = np.load('/downloads/exports/twr1_mesh_cut.npz')
 _allV = np.vstack([_zz[k] for k in _zz.files if k.endswith('_V')])
 PLAN_W_M = float(_allV[:, 0].max() - _allV[:, 0].min())   # metres, the plan's own width - the length the plans are measured against
+# screen-space silhouette heights, projected through the scene's own pinhole (f = 1096/(2 tan 2 deg) = 15692.7 px,
+# target z 60). These are the exact numbers; the mask below is an approximation that adds about a pixel per edge.
+PROJ_PX = {'front': 796.8182, 'side': 797.5846, 'back': 797.5442, 'plan': 0.0}
 SRC = [('front', 'renders_adv1/p71_front.png', 'front  az 0 deg'),
        ('side', 'renders_adv1/p71_side.png', 'side  az 90 deg'),
        ('back', 'renders_adv1/p71_back.png', 'back  az 180 deg'),
@@ -98,7 +101,7 @@ _RP = _prov['PANEL_REPAIR_FLAG']
 _PASSES = _prov['PASSES']
 _REPINV = _prov['REPAIR_INVOKED']
 _head = ('twr1  twisting terraced tower  |  three elevations at one scale, plan twice at its own scale  |  clay, SS %s  |  '
-         'REPAIR_ON_DEFECT=%s, %s passes, repair invoked: %s  |  %.3f px/m') % (_SS, _RP, _PASSES, _REPINV, px_per_m)
+         'REPAIR_ON_DEFECT=%s, %s passes, repair invoked: %s  |  %.3f px/m, elevations') % (_SS, _RP, _PASSES, _REPINV, px_per_m)
 assert dr.textlength(_head, font=F1) < W - 80, 'header %d px wider than the sheet' % dr.textlength(_head, font=F1)
 dr.text((40, 16), _head, font=F1, fill='black')
 base_y = 40 + 34 + ph
@@ -111,7 +114,15 @@ for i, (key, im, label, hpx, own) in enumerate(panels):
     if key == 'plan':
         dr.text((ox + 4, base_y + 24), 'plan AT SHEET SCALE: %.3f px/m, %.2f m across (resampled from %.3f)' % (px_per_m, PLAN_W_M, _own0), font=F2, fill='#555')
     else:
-        dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m at %.3f px/m' % (hpx, hpx / own, own), font=F2, fill='#555')
+        # THE SUPERSEDED NUMBER DOES NOT STAY ON THE SHEET UNLABELLED: the projection is exact, the mask is an
+        # approximation of it, and both are printed with which is which.
+        _proj = PROJ_PX[key]
+        _l1 = 'subject %.2f m by projection (%.3f px)' % (_proj / own, _proj)
+        _l2 = 'pixel mask %d px = %.2f m' % (hpx, hpx / own)
+        # A CAPTION MUST FIT ITS OWN PANEL, not just the sheet: the first version of this line ran into the next panel's.
+        assert max(dr.textlength(_l1, font=F2), dr.textlength(_l2, font=F2)) < pw - 8, 'panel caption wider than its panel'
+        dr.text((ox + 4, base_y + 24), _l1, font=F2, fill='#555')
+        dr.text((ox + 4, base_y + 42), _l2, font=F2, fill='#777')
 # scale bar from the same px/m
 by = base_y + 62
 _bar_x = W - 40 - 10 * px_per_m - 70
@@ -138,7 +149,7 @@ lines = [
     'the layout builder 32 m study (a different object) and is NOT in this build; nothing here is borrowed from it.',
     'the bright lines at z = 30 / 60 / 90 / 120 m are TERRACE slab edges catching the key light, not a shading artefact',
     'the terrace setback is keyed to HEIGHT: every build prints the height at which the section steps in, 30.00 / 60.00 / 90.00 m against the same declared; the earlier 0.16-0.45 m shortfall closed to 18 mm',
-    'the horizontal lines are the FLOOR BANDS, 0.24 m tall = 1.57 px at this scale, sub-2 px at every printable scale; they are correct geometry, not damage and not seams',
+    'at 6.539 px/m NEITHER the 0.24 m floor bands (1.57 px) nor the 0.42 m ring tessellation (2.75 px) is resolved; the horizontal texture in these elevations is ALIASING and is not a picture of either feature',
 ]
 for i, t in enumerate(lines):
     assert dr.textlength(t, font=F2) < W - 80, 'caption line %d is %d px wide and would leave the sheet: %s' % (i, dr.textlength(t, font=F2), t[:60])
