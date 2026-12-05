@@ -28,6 +28,68 @@ def seg_pack(seg, c, s):
     return {'n': int(len(q)), 'p': pack16(q.tobytes(), 3)}
 
 
+class ContactCheckError(Exception):
+    """The joint-contact check could not run. It refuses rather than reporting no contacts: a sheet
+    that says "no joint contacts" because the check never ran is a clean-looking sheet with a hole
+    in it, which is the failure this tool exists to make visible."""
+
+
+def contacts_missing():
+    """None when the joint-contact check can run, else the sentence to refuse with, naming the
+    package and how to install it. Same shape as sheets.renderer_missing(): an absent dependency is
+    named before any artifact is written, never discovered as an empty result afterwards."""
+    try:
+        from scipy.spatial import cKDTree  # noqa: F401
+    except Exception as e:
+        return ('joint contacts: scipy is required for the joint-contact check and cannot be imported '
+                '(%s: %s). Without that check the sheet reports no joint contacts and looks clean, so '
+                'nothing is written. Install it: pip install scipy (see DEPENDENCIES.md).'
+                % (type(e).__name__, e))
+    return None
+
+
+def joint_contacts(A, nodes, Wm, byname):
+    """Contacts near a joint axis: a coincident vertex pair within a millimetre of a joint pivot.
+    A point ON the axis cannot separate under a rotation, so if one does, the part is detached from
+    the joint that claims it - the failure the hierarchy check cannot see, because the declaration is
+    right and the geometry is not. Points away from the axis are left out: two abutting shells are
+    supposed to separate when a joint bends. Raises ContactCheckError rather than returning [] when
+    the check cannot run."""
+    miss = contacts_missing()
+    if miss:
+        raise ContactCheckError(miss)
+    from scipy.spatial import cKDTree
+    F = A['F']
+    try:
+        vidx = {}
+        for k, rid in enumerate(A['ids']):
+            vidx[rid] = np.unique(F[A['rof'] == k])
+        piv = {n['name']: [Wm[i][0][3], -Wm[i][2][3], Wm[i][1][3]] for i, n in enumerate(nodes)}
+        ids2 = [r for r in A['ids'] if r in vidx and len(vidx[r])]
+        contacts = []
+        for i in range(len(ids2)):
+            for j in range(i + 1, len(ids2)):
+                ra, rb = ids2[i], ids2[j]
+                Aa = np.asarray(A['V'])[vidx[ra]]; Bb = np.asarray(A['V'])[vidx[rb]]
+                if len(Aa) > 4000: Aa = Aa[::max(1, len(Aa) // 4000)]
+                if len(Bb) > 4000: Bb = Bb[::max(1, len(Bb) // 4000)]
+                d, kk = cKDTree(Bb).query(Aa, k=1)
+                m = int(np.argmin(d))
+                if float(d[m]) > 1e-6: continue
+                pt = Aa[m]
+                for jn, pv in piv.items():
+                    if jn not in byname: continue
+                    if float(np.linalg.norm(pt - np.asarray(pv))) < 1e-3:
+                        contacts.append({'a': ra, 'b': rb, 'joint': jn, 'p': pt.tolist()})
+                        break
+        return contacts
+    except ContactCheckError:
+        raise
+    except Exception as e:
+        raise ContactCheckError('joint contacts: the check failed (%s: %s); refusing rather than '
+                                'reporting no joint contacts' % (type(e).__name__, e))
+
+
 def build_data(P, A, name, scene=None, joints=None):
     lo, hi = np.array(A['bbox'][0]), np.array(A['bbox'][1]); c = (lo + hi) / 2; s = float((hi - lo).max() / 2) or 1.0
     ids = [r['id'] for r in P['regions']]; ridx = {rid: i for i, rid in enumerate(ids)}
@@ -81,37 +143,7 @@ def build_data(P, A, name, scene=None, joints=None):
     D['parts'] = parts
     # overlays stay in the world frame too: the same per-node matrix that moves the geometry
     # moves its edges, so a wireframe cannot lag behind a joint at any angle
-    # contacts near a joint axis: a coincident vertex pair within a millimetre of a joint pivot.
-    # A point ON the axis cannot separate under a rotation, so if one does, the part is detached
-    # from the joint that claims it - the failure the hierarchy check cannot see, because the
-    # declaration is right and the geometry is not. Points away from the axis are left out: two
-    # abutting shells are supposed to separate when a joint bends.
-    try:
-        from scipy.spatial import cKDTree
-        vidx = {}
-        for k, rid in enumerate(A['ids']):
-            vidx[rid] = np.unique(F[A['rof'] == k])
-        piv = {n['name']: [Wm[i][0][3], -Wm[i][2][3], Wm[i][1][3]] for i, n in enumerate(nodes)}
-        ids2 = [r for r in A['ids'] if r in vidx and len(vidx[r])]
-        contacts = []
-        for i in range(len(ids2)):
-            for j in range(i + 1, len(ids2)):
-                ra, rb = ids2[i], ids2[j]
-                Aa = np.asarray(A['V'])[vidx[ra]]; Bb = np.asarray(A['V'])[vidx[rb]]
-                if len(Aa) > 4000: Aa = Aa[::max(1, len(Aa) // 4000)]
-                if len(Bb) > 4000: Bb = Bb[::max(1, len(Bb) // 4000)]
-                d, kk = cKDTree(Bb).query(Aa, k=1)
-                m = int(np.argmin(d))
-                if float(d[m]) > 1e-6: continue
-                pt = Aa[m]
-                for jn, pv in piv.items():
-                    if jn not in byname: continue
-                    if float(np.linalg.norm(pt - np.asarray(pv))) < 1e-3:
-                        contacts.append({'a': ra, 'b': rb, 'joint': jn, 'p': pt.tolist()})
-                        break
-        D['contacts'] = contacts
-    except Exception:
-        D['contacts'] = []
+    D['contacts'] = joint_contacts(A, nodes, Wm, byname)
     D['overlays_by_region'] = {rid: {k: seg_pack(seg, c, s) for k, seg in kinds.items()}
                               for rid, kinds in A.get('seg_by_region', {}).items()}
     D['overlays'] = {}

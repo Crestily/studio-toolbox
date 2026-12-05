@@ -252,7 +252,7 @@ only) fails. NOT covered: layout. panel 12 was refactored into refusal_panel() a
 pin can reach them; the chair inspection and clay sheets re-rendered pixel-identical (excluding the footer commit stamp) after the refactor.
 
 Open items found, not fixed here: repo-root DEPENDENCIES.md omits playwright; pack.py swallows a missing scipy and reports no joint contacts
-(an unobserved absence reading as clean); spec_table() in run.py returns {} silently when the spec table file is missing or unreadable;
+(an unobserved absence reading as clean - FIXED below, defect 6); spec_table() in run.py returns {} silently when the spec table file is missing or unreadable (FIXED below);
 check_pins_coverage reports core/test_form1.py as a stale baseline entry (not this lane's).
 
 ### Defect 5: glbio.write_glb could not write parent nodes (REAL FIX, writer side; the viewer needed no change)
@@ -284,3 +284,42 @@ A spec table that exists and is not a JSON object is now refused by name; a name
 with a SPEC TABLE note that reaches every artifact (it says no joint range, axis or cell state was read). Before, both returned {} with no
 trace, and a sheet with no joints because the table was unreadable read exactly like a body with none. Seen failing under two plants. The
 sample bodies name tables that are not files, so their sheets now carry that note, which is true.
+
+### Defect 6: the joint-contact check refuses instead of reporting "no joint contacts" (decision: refuse, not warn)
+
+pack.py wrapped the whole contact computation in `try: ... except Exception: D['contacts'] = []`. Any failure - a scipy that is not
+there, a KD-tree that cannot be built - produced a sheet that said there were no joint contacts, which is exactly what a body with no
+contact defects says. Main's decision: refuse by name, no artifact written, the same shape spec_table now has. A missing scipy that
+produces "no joint contacts" is a clean-looking sheet with a hole in it.
+
+Reachability, measured rather than assumed: a box with NO scipy at all fails earlier and loudly, because topo.py imports scipy.sparse at
+module top (rc 1, traceback, nothing written). So the reachable case is a scipy that imports while scipy.spatial or the KD-tree fails -
+a partial install, a build without spatial, or a runtime failure. That case is the one the end-to-end demo drives.
+
+Before (HEAD pack.py+run.py, KD-tree made to raise, chair body, /tmp/mut): rc 0, all seven artifacts written, the viewer carries
+"contacts":[] and nothing anywhere says why. 14 s wall, one-core box, load 0.22. After (same body, same fault): rc 3,
+"ERROR joint contacts: the check failed (RuntimeError: KD-tree build failed (simulated)); refusing rather than reporting no joint
+contacts", no artifacts, 0 s wall, load 0.93.
+
+Three changes: pack.contacts_missing() names the package and how to install it before any work, the way sheets.renderer_missing() does;
+pack.joint_contacts() raises ContactCheckError rather than returning [] (and returns [] only when it really found no contact);
+run.py preflights it (exit 3, "cannot check joint contacts: no artifacts written"), catches it at the build_data call site, and copies the
+provenance and GLB into outdir only AFTER the check ran, so "no artifacts written" is true rather than nearly true.
+
+Pinned in group 7, seen failing under plants: a swallow restored in joint_contacts (1 FAIL), the run.py preflight deleted (1 FAIL).
+One plant survives and is an equivalent change, not a hole: making contacts_missing() always answer "the check can run" leaves the
+refusal intact, because the guard inside joint_contacts still fires - only which of the two guards reports it changes.
+
+Not done: topo.py's own scipy.sparse import at module top is a bare traceback rather than a named refusal. It fails loudly and writes
+nothing, so it is not the silent class, and it is left alone.
+
+### Two notes for the next person in this file
+
+A plant that removes one of two guards tests the guard you removed, not the behaviour. Both survivors today were that shape (defect 1's
+null branch, and defect 6's preflight). The pin is described as covering the BEHAVIOUR - the check refuses and names the reason - which is
+why an equivalent change can survive it and still be correct; the way to tell the two apart is to ask whether the refusal still happens,
+not whether the line still exists.
+
+test_articulation.py is deliberately NOT in pins.txt: it drives a real browser at about 20 s a body, 64 s wall for three bodies on the
+one-core box, and the gate's budget is sized to reach the heaviest unit in one invocation (mesh, about 34 s). It is the proof for defect 5
+and it is run by hand when the writer or the viewer changes; the pin carries the same claims without a browser at 0.3 s.

@@ -10,9 +10,12 @@ the AFTER state of each, and each assertion was seen to FAIL on the tool as it s
      joint is NOT parented to the first is caught by the same comparison (the control), and bad chains are refused by name.
      The viewer itself is driven by test_articulation.py (a browser, about 20 s a body), which is not a pin.
   6. an unreadable spec table is refused, an absent one is read as empty WITH a note that reaches every artifact
+  7. the joint-contact check refuses by name when it cannot run (a missing scipy), instead of reporting "no joint contacts"
+     on a clean-looking sheet; and run.py refuses before it writes anything
 """
 import os, sys, json, copy
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+_PW = {k: sys.modules.get(k) for k in ('playwright', 'playwright.sync_api')}
 sys.modules['playwright'] = None            # a clean box: any import of playwright raises ImportError
 sys.modules['playwright.sync_api'] = None
 from prov import required_errors, refusal_list, norm_refusal, normalise
@@ -147,6 +150,69 @@ T, note, err = spec_table({'build': {'spec_table': 'nope.json'}}, d6)
 chk('6 an absent spec table is read as empty WITH a note that says so', T == {} and err is None and note and 'EMPTY' in note and 'nope.json' in note, note)
 T, note, err = spec_table({'build': {'spec_table': 'ok.json'}}, d6)
 chk('6 a good spec table reads with no note and no error', T == {'a.joint_range': 1} and note is None and err is None)
+
+# ---- 7: the joint-contact check refuses when it cannot run (pack.py used to swallow it and report no contacts)
+import pack, io, contextlib
+chk('7 contacts_missing is None when scipy is importable', pack.contacts_missing() is None)
+FACES = np.array([[0,2,1],[1,2,3],[4,5,6],[5,7,6],[0,1,4],[1,5,4],[2,6,3],[3,6,7],[0,4,2],[2,4,6],[1,3,5],[3,7,5]])
+def cube_at(x0, x1):
+    return np.array([[x, y, z] for z in (0.0, 0.1) for y in (0.0, 0.1) for x in (x0, x1)], float)
+Va, Vb = cube_at(0.0, 0.2), cube_at(0.2, 0.4)
+A7 = {'ids': ['a', 'b'], 'V': np.vstack([Va, Vb]), 'F': np.vstack([FACES, FACES + 8]), 'rof': np.array([0] * 12 + [1] * 12)}
+def nodes_at(tx, ty, tz):
+    return [{'name': 'j1', 'parent': -1, 'local': [1, 0, 0, tx, 0, 1, 0, ty, 0, 0, 1, tz, 0, 0, 0, 1]}]
+N7 = nodes_at(0.2, 0.0, 0.0); W7 = pack.world_matrices(N7)
+c7 = pack.joint_contacts(A7, N7, W7, {'j1': 0})
+chk('7 a coincident vertex pair on the joint axis is found (the check really runs)', len(c7) == 1 and c7[0]['joint'] == 'j1' and c7[0]['a'] == 'a' and c7[0]['b'] == 'b', c7)
+Vb2 = Vb.copy(); Vb2[:, 0] += 0.05
+A7b = dict(A7, V=np.vstack([Va, Vb2]))
+chk('7 a body with no coincident pair has no contacts - an empty result the check made', pack.joint_contacts(A7b, N7, W7, {'j1': 0}) == [])
+# the case that is actually reachable on a box that has scipy: it imports, and the KD-tree fails at run time
+import scipy.spatial
+_real_kd = scipy.spatial.cKDTree
+def _boom(*a, **k): raise RuntimeError('KD-tree build failed (simulated)')
+scipy.spatial.cKDTree = _boom
+try:
+    r8 = None
+    try: pack.joint_contacts(A7, N7, W7, {'j1': 0})
+    except pack.ContactCheckError as e: r8 = str(e)
+finally:
+    scipy.spatial.cKDTree = _real_kd
+chk('7 a contact check that FAILS at run time refuses too, instead of reporting no contacts', r8 is not None and 'KD-tree' in r8 and 'refusing' in r8, r8)
+
+_SAVED = {k: sys.modules.get(k, 'ABSENT') for k in ('scipy', 'scipy.spatial')}
+sys.modules['scipy'] = None; sys.modules['scipy.spatial'] = None
+try:
+    m7 = pack.contacts_missing()
+    chk('7 with scipy unimportable, contacts_missing names scipy and how to install it', m7 is not None and 'scipy' in m7 and 'pip install scipy' in m7, m7)
+    r7 = None
+    try: pack.joint_contacts(A7, N7, W7, {'j1': 0})
+    except pack.ContactCheckError as e: r7 = str(e)
+    chk('7 with scipy unimportable, the check REFUSES instead of returning no contacts', r7 is not None and 'scipy' in r7, r7)
+    d7 = tempfile.mkdtemp(); out7 = os.path.join(d7, 'out'); pj7 = os.path.join(d7, 'provenance.json')
+    json.dump({'build': dict(BUILD, mesh='m.glb')}, open(pj7, 'w'))
+    _rg, _vd = run.read_glb, run.validate
+    run.read_glb = lambda p: ([], [], [], []); run.validate = lambda P, g, n: ([], [])
+    for k, v in _PW.items():                     # a box that HAS a renderer, so only the contacts preflight can refuse here
+        if v is None: sys.modules.pop(k, None)
+        else: sys.modules[k] = v
+    try:
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf): rc7 = run.main(pj7, out7)
+        except Exception as ex:                    # a crash here is a FAIL, not a traceback out of the pin
+            rc7 = 'raised %s: %s' % (type(ex).__name__, ex)
+        o7 = buf.getvalue()
+    finally:
+        run.read_glb, run.validate = _rg, _vd
+        sys.modules['playwright'] = None; sys.modules['playwright.sync_api'] = None
+    left = os.listdir(out7) if os.path.exists(out7) else []
+    chk('7 run.py refuses (rc 3) naming the joint-contact check and how to install scipy, and writes no artifact',
+        rc7 == 3 and 'joint contacts' in o7 and 'pip install scipy' in o7 and left == [], (rc7, o7.strip().splitlines()[-2:], left))
+finally:
+    for k, v in _SAVED.items():
+        if v == 'ABSENT': sys.modules.pop(k, None)
+        else: sys.modules[k] = v
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

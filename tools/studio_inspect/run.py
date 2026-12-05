@@ -7,7 +7,7 @@ import numpy as np
 from glbio import read_glb, read_scene
 from topo import analyze
 from prov import load, validate, sha256, normalise, norm_refusal, refusal_list, required_errors
-from pack import build_data, write_viewer, world_matrices
+from pack import build_data, write_viewer, world_matrices, contacts_missing, ContactCheckError
 import wall as wallmod
 import sheets
 
@@ -489,6 +489,9 @@ def main(provp, outdir, name=None):
     miss = sheets.renderer_missing()
     if miss:
         print('ERROR', miss); print('cannot render: no artifacts written'); return 3
+    cm = contacts_missing()
+    if cm:
+        print('ERROR', cm); print('cannot check joint contacts: no artifacts written'); return 3
     scene = read_scene(glb)
     T, spec_note, spec_err = spec_table(P, os.path.dirname(os.path.abspath(provp)))
     if spec_err:
@@ -519,8 +522,12 @@ def main(provp, outdir, name=None):
     P['_tool_commit'] = tool_commit()
     P['_refusals'] = [norm_refusal(e) for e in refusal_list(P['build'].get('gate_refusal'))]
     P['_transform_nodes'] = [t for t in tnodes if t]
+    try:
+        D = build_data(P, A, name, scene=scene, joints=J)
+    except ContactCheckError as e:
+        print('ERROR', e); print('cannot check joint contacts: no artifacts written'); return 3
     for f in (provp, glb): shutil.copy(f, os.path.join(outdir, 'provenance.json' if f == provp else os.path.basename(glb)))
-    vp = os.path.join(outdir, name + '_viewer.html'); D = build_data(P, A, name, scene=scene, joints=J)
+    vp = os.path.join(outdir, name + '_viewer.html')
     D['warnings'] = twarn; sz = write_viewer(D, vp)
     e1 = sheets.clay_sheet(vp, P, A, name, os.path.join(outdir, name + '_clay_sheet.png'))
     e2 = sheets.inspection_sheet(vp, P, A, name, os.path.join(outdir, name + '_inspection_sheet.png'), W)

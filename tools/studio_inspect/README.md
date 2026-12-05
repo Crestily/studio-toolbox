@@ -25,9 +25,12 @@ writes nothing (exit 2). Otherwise `<outdir>` gets:
     <name>_artifacts.json       sha256 + byte size of every artifact, plus the build block
 
 Needs Python 3 with numpy and Pillow. Rendering the sheets also needs the `playwright` Python package
-(`pip install playwright`) and a Chrome binary at /usr/bin/google-chrome (or set STUDIO_CHROME). scipy is
-used where available for joint-contact detection. The repo-root DEPENDENCIES.md does not list playwright yet
-(it is outside this tool's directory); this README is the declaration until it does.
+(`pip install playwright`) and a Chrome binary at /usr/bin/google-chrome (or set STUDIO_CHROME). scipy
+(`pip install scipy`) is needed for joint-contact detection, and the repo-root DEPENDENCIES.md lists all three.
+
+scipy is NOT optional and has no fallback: if the contact check cannot run, `run.py` exits 3 naming the package
+and writes no artifact, because a sheet that reports "no joint contacts" without having run the check is a
+clean-looking sheet with a hole in it. That is a deliberate refusal, not a missing feature.
 
 playwright is imported only when a sheet is drawn, and `run.py` checks for it and for Chrome right after the
 contract validation and before any artifact is written: a missing renderer exits 3 with a message naming what

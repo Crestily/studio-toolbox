@@ -8,7 +8,7 @@ produces a plausible number is worse than an import error.
 | package | version validated | used by | why |
 | --- | --- | --- | --- |
 | numpy | 1.26 (box default) | everything | arrays, the whole engine |
-| scipy | 1.x (box default) | core/fancover1.py, core/fanchord1.py, core/skin1.py where labelled | distance transforms, component labelling, sparse graphs |
+| scipy | 1.x (box default) | core/fancover1.py, core/fanchord1.py, core/skin1.py where labelled; tools/studio_inspect/pack.py (spatial.cKDTree) | distance transforms, component labelling, sparse graphs; the joint-contact check, which refuses by name (exit 3, no artifacts) rather than reporting no contacts when it cannot run |
 | shapely | 2.1.2 | core/fanexact1.py | EXACT polygon-boolean coverage for closure claims - the independent route that shares no code with the raster |
 | matplotlib | 3.x (box default) | render probes | tail/plate/feet renders |
 | Pillow | 9.x (box default) | scenes/eagle_render.py, tools/studio_inspect | four-view sheets, inspection sheets |
