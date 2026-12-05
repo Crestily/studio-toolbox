@@ -346,6 +346,38 @@ def main():
         'upper max %.2f mm, lower max %.2f mm against a %.2f mm tolerance' % (du_.max(), dd_.max(), 2 * 120.0 / meshE['m']))
     chk('the two pieces union back into one closed solid with the patch\'s volume (a COPLANAR interface)', union_ok, union_txt)
     say('  T4 TWO CLOCKS: build %.2f s (intersect + subtract), validation %.2f s (topology, additivity, second-loop distances, union)' % (build4, validate4))
+    say('== T5. THE MULTI-PATCH SHELL AUDIT: two trimmed patches as one closed shell, and the audit walks BOTH boundaries')
+    cell5 = 120.0 / meshE['m']
+    TPs5, Ms5 = [], []
+    t0 = time.time()
+    for uv5 in uvs1:
+        TP5 = trim1.TrimmedPatch(S, uv5, 1, dict())
+        TPs5.append(TP5); Ms5.append(tb.cap_mesh_lens(S, TP5.uv, c1, K=10))
+    Sh5 = bool1.union((Ms5[0]['V'], Ms5[0]['F']), (Ms5[1]['V'], Ms5[1]['F']))
+    build5 = time.time() - t0
+    tv = time.time()
+    ckS5 = bool1.check(Sh5)
+    Vsum5 = sum(bool1.volume((m['V'], m['F'])) for m in Ms5)
+    Vsh5 = bool1.volume(Sh5)
+    Wall5 = np.vstack([m['wall'] for m in Ms5])
+    aud5 = [tb.closure_audit(TP5, {'wall': Wall5}, tol=2 * cell5) for TP5 in TPs5]
+    neg5 = [tb.closure_audit(TP5, {'wall': Ms5[0]['wall']}, tol=2 * cell5) for TP5 in TPs5]
+    validate5 = time.time() - tv
+    say('  the shell: %d faces, closed %s, manifold %s, volume %.4f mm^3 against the sum of its patches %.4f' %
+        (len(Sh5[1]), ckS5.get('closed'), ckS5.get('manifold'), Vsh5, Vsum5))
+    say('  the shell wall carries %d segments from the two patches; the audit walks each patch boundary against ALL of them:' % len(Wall5))
+    for i in range(len(TPs5)):
+        say('    patch %d: %d samples, mean %.2f mm, max %.2f mm (tolerance 2 cells = %.2f mm)' % (i, aud5[i]['n'], aud5[i]['mean_dist'], aud5[i]['max_dist'], 2 * cell5))
+    say('  NEGATIVE CONTROL, the same audit against patch 0\'s wall ALONE: patch 1 mean %.2f mm, max %.2f mm - the audit names the patch that is missing.' %
+        (neg5[1]['mean_dist'], neg5[1]['max_dist']))
+    chk('the two patches form one closed manifold shell whose volume is the sum of the patches',
+        bool(ckS5.get('closed')) and bool(ckS5.get('manifold')) and abs(Vsh5 - Vsum5) / Vsum5 < 1e-9,
+        '%d faces, difference %.2e relative' % (len(Sh5[1]), (Vsh5 - Vsum5) / Vsum5))
+    chk('EVERY patch boundary is represented on the shell wall within 2 cells (per patch, not only the best one)',
+        all(a['max_dist'] < 2 * cell5 for a in aud5), 'max over patches %.2f mm against %.2f mm' % (max(a['max_dist'] for a in aud5), 2 * cell5))
+    chk('the audit NAMES the patch whose boundary the shell does not carry, instead of averaging it away',
+        neg5[1]['max_dist'] > 10 * aud5[1]['max_dist'], 'unrepresented patch max %.2f mm against represented %.2f mm' % (neg5[1]['max_dist'], aud5[1]['max_dist']))
+    say('  T5 TWO CLOCKS: build %.2f s (two patches + the union), validation %.2f s (topology, volume, per-patch audits, control)' % (build5, validate5))
     say('CHECKS EXECUTED: %d   FAILED: %d %s' % (CH['ran'], len(CH['failed']), CH['failed']))
     out = os.path.join(HERE, '..', 'out'); os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'trimbool1_run.txt'), 'w').write('\n'.join(OUT))
