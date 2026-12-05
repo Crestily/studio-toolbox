@@ -154,15 +154,16 @@ def skull_section(u):
 def beak_section(u):
     """Upper mandible: deep at the cere, thin at the tomium, hooked at the tip. n < 2 puts a hard edge top and bottom."""
     u = np.asarray(u, float)
-    w = 0.019 - 0.014 * u ** 0.7
-    h = 0.013 - 0.010 * u ** 0.8
+    # deep and narrow rather than long and shallow: w (vertical, B) carries the depth of the mandible, h its width
+    w = 0.0175 - 0.0085 * u ** 0.8
+    h = 0.0135 - 0.0075 * u ** 0.7
     return (w, h, 1.35)
 
 
 def lower_beak_section(u):
     u = np.asarray(u, float)
-    w = 0.009 - 0.005 * u
-    h = 0.012 - 0.009 * u
+    w = 0.0075 - 0.004 * u
+    h = 0.0105 - 0.0065 * u
     return (w, h, 1.5)
 
 
@@ -287,12 +288,15 @@ def bones():
                         skull_section, parent='neck'))
         L = BEAK_SCALE
         # upper mandible: straight culmen, then the hook turns down. Scaled along its own axis by BEAK_SCALE.
-        pts = np.array([[0.212, 0, 0.426], [0.250, 0, 0.422], [0.286, 0, 0.414],
-                        [0.308, 0, 0.398], [0.302, 0, 0.384]])
+        # AN EAGLE'S BEAK IS SHORT, DEEP AND HOOKED. The culmen of a male golden eagle is 41 mm exposed (Birds of the
+        # World appendix), so the upper mandible runs 41 mm from the cere, not the 96 mm that read as a crow, and it
+        # turns down hard over the last 30%: the hook is what the face is recognised by.
+        pts = np.array([[0.212, 0, 0.428], [0.228, 0, 0.429], [0.243, 0, 0.427],
+                        [0.253, 0, 0.420], [0.2555, 0, 0.4105]])
         base = pts[0].copy()
         pts = base + (pts - base) * L
         b.append(S.Bone('beak', pts, beak_section, parent='skull'))
-        lp = np.array([[0.216, 0, 0.404], [0.252, 0, 0.401], [0.288, 0, 0.396]])
+        lp = np.array([[0.216, 0, 0.408], [0.234, 0, 0.407], [0.2475, 0, 0.4045]])
         b.append(S.Bone('beakLower', lp[0] + (lp - lp[0]) * L, lower_beak_section, parent='skull'))
         if CERE:
             b.append(S.Bone('cere', [(0.202, 0, 0.420), (0.216, 0, 0.423)], cere_section, parent='skull'))
