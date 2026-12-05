@@ -281,7 +281,10 @@ while : ; do
   done <<< "$_plan"
   # THE PLAN'S OWN ARITHMETIC, SHOWN: the ceiling line and the per-pin costs are the numbers the refusals below quote, so an agent
   # reads them instead of inferring them from a refusal message.
-  printf '%s\n' "$_plan" | grep -E '^(CEILING|COSTS|  [0-9])' >&2 || true
+  # THE SCOPE'S MEMBERS ARE FORWARDED, NOT JUST ITS COUNT. pins.py names every pin in scope with the reason it is in; this filter
+  # used to keep only CEILING/COSTS, so the names were computed and then swallowed by the caller - the same fault as printing a count
+  # nobody can check, one layer up.
+  printf '%s\n' "$_plan" | grep -E '^(CEILING|COSTS|  [0-9]|SCOPE |  IN SCOPE|  OUT OF SCOPE)' >&2 || true
   case "$_plan" in
     *"REFUSED: THE SET IS OVER ITS CEILING"*)
       printf '%s\n' "$_plan" | grep -E '^REFUSED: THE SET' >&2
