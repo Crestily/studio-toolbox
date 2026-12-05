@@ -22,7 +22,10 @@ def eye_center(s, a=None):
     o = asym(a); return (s * 0.031, -0.0730 + o['eye_y'][s], 0.0205 + o['eye_z'][s])
 
 def head(h=0.0016, ears=True):
-    import hashlib; key = hashlib.md5(open(__file__, 'rb').read() + open(os.path.join(ROOT, 'core/mass1.py'), 'rb').read() + (str(h) + str(ears) + str(ASYM) + str(EARF)).encode()).hexdigest()[:8]; cf = '/tmp/head_cache_%s.npz' % key  # HEAD_CACHE
+    # THE CODE STAMP, NOT mass1.py ALONE. The head is built by mass1 through the same core/ the rest of the tree shares, so a key
+    # that names one module reloads a body after an edit to any other (the law in core/scenecache.py). h, ears, ASYM and EARF stay
+    # in the key: they are this function's INPUT, not its code.
+    import hashlib, scenecache as _SC; key = hashlib.md5(open(__file__, 'rb').read() + repr(sorted((a, b) for a, b in _SC.code_stamp().items() if a != 'nfiles')).encode() + (str(h) + str(ears) + str(ASYM) + str(EARF)).encode()).hexdigest()[:8]; cf = '/tmp/head_cache_%s.npz' % key  # HEAD_CACHE
     if os.path.exists(cf): d = np.load(cf); return d['V'], d['F']
     V, Fc = _head(h, ears); np.savez(cf, V=V, F=Fc); return V, Fc
 

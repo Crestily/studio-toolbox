@@ -78,7 +78,14 @@ def make(layers=('macro', 'meso', 'micro'), h_coarse=0.012, ppf=3.0, pore=0.0003
 
 keep = tuple(os.environ.get('MSC_LAYERS', 'macro,meso,micro').split(','))
 import hashlib, json
-_k = hashlib.md5(str(AGE).encode() + b''.join(open(os.path.join(ROOT, p), 'rb').read() for p in ('scenes/skin_face.py', 'scenes/head_masses.py', 'core/aniso1.py', 'core/multiscale1.py', 'core/mass1.py')) + ','.join(keep).encode()).hexdigest()[:10]
+# THE KEY IS THIS SCENE'S OWN INPUTS PLUS THE CODE STAMP, NOT A HAND-KEPT LIST OF CORE MODULES. The list here named five files
+# (skin_face.py, head_masses.py, aniso1.py, multiscale1.py, mass1.py) and every other core module that touches this head -
+# relief1, eyes, and anything upstream of them - was outside it, so an edit to any of those reloaded the previous mesh and said
+# nothing. core/scenecache.code_stamp() hashes EVERY core/*.py plus the commit and the boolean's repair flag; a hand-kept list
+# of dependencies is a list of the dependencies someone remembered.
+import scenecache as _SC
+_k = hashlib.md5(str(AGE).encode() + b''.join(open(os.path.join(ROOT, p), 'rb').read() for p in ('scenes/skin_face.py', 'scenes/head_masses.py'))
+                 + repr(sorted((a, b) for a, b in _SC.code_stamp().items() if a != 'nfiles')).encode() + ','.join(keep).encode()).hexdigest()[:10]
 _cf = '/tmp/skinface_%s.npz' % _k
 if os.path.exists(_cf):
     _d = np.load(_cf, allow_pickle=True)

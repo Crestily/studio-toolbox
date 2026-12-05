@@ -938,3 +938,15 @@ NOT MINE, SAME SHAPE, FOR THE OWNER: `scenes/skin_face.py:81` keys its cache on 
 (skin_face.py, head_masses.py, aniso1.py, multiscale1.py, mass1.py) - every other core module that touches that head is outside its
 key, and that list is exactly the thing that gets forgotten. `scenes/bldg1.py:485` is a definition-shadow guard, not a cache, and is
 not affected.
+
+## 18:19 - the face's two cache keys, changed in the KEY ONLY (and the second one nobody named)
+`scenes/skin_face.py:81` keyed its mesh cache on AGE + the bytes of FIVE HAND-PICKED FILES (skin_face.py, head_masses.py,
+aniso1.py, multiscale1.py, mass1.py) + the layer list. relief1.py builds the pores, eyes.py builds the eyeballs, and neither was
+in it - so an edit to the pore relief reloaded the previous head and said nothing. It now keys on its own inputs (its module bytes,
+head_masses.py, AGE, the layers) plus `scenecache.code_stamp()`: every core/*.py, the commit, the dirty bit, the repair flag.
+THE SAME FAULT WAS ONE FILE OVER AND NOBODY HAD NAMED IT: `scenes/head_masses.py:25` keyed the head cache on mass1.py ALONE, so an
+edit to any other core module reloaded the head. Same change, same reason, and it is in the same announcement.
+CHANGED THE KEY ONLY - no geometry, no parameters, no other line. Both files compile. Verified on the key arithmetic with a throwaway
+edit: append ONE COMMENT to core/relief1.py, a module that was in NEITHER list, and both keys move (head c988716a -> 5bc8960c,
+skin_face 16d50d56f9 -> b7cb614544); restore the file and both are back. relief1.py restored clean.
+Both caches live in /tmp, so the change costs one rebuild of the head and one of the skin, once, and nothing else in the tree reads them.
