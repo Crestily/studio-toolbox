@@ -1145,7 +1145,10 @@ def main(argv):
         # LEAST that bound - a lower bound, not a measurement of the whole run. Recording it is what makes the next plan REFUSE the
         # unit instead of killing it again: the cost that the planner reads has to be the one the box delivered, and the recorded
         # 73 s was from a quieter minute on a box that swings 2.1x on the same binary.
-        _groups, _load, _un = split_plan(gate_set() + [r for r in sorted(reg) if r not in gate_set()], of)
+        # PLAN OVER ITEMS, AS THE RUN DOES: the run expands a phased pin into its ::phase items before planning (expand_items), so this
+        # plan must too. Planning bare files here cut a different unit than the one that was killed and wrote a whole-file FLOOR over
+        # test_slab1_seam.py whose three phases were measured (32+35+20 s); the floor then pushed the pin out of its unit twice.
+        _groups, _load, _un = split_plan(expand_items(gate_set() + [r for r in sorted(reg) if r not in gate_set()]), of)
         _g = _groups[max(0, min(len(_groups) - 1, grp - 1))]
         _secs = float(args[args.index('--seconds') + 1]) if '--seconds' in args else 0.0
         _cf = _costs_path()
