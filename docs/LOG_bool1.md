@@ -3889,3 +3889,19 @@ Three back-to-back runs of the identical call, same operands (`/tmp/probe/twr1_p
 Identical to the face, including the per-pass counts and the retry kind. So the correct sheet wording is: closed on the fourth attempt, deterministically, reproducible - not "closed" and not a coin flip.
 
 For the sheet, one line with the numbers already measured: the monolith is 360160 faces after 4 attempts and 110 s; the shell is 53664 faces and closes by construction - 6.7 times the geometry for the same body and the same openings.
+
+## 1:24 AM — the zero-piece cutter face: benign, and the "incomplete cut" lead is withdrawn
+CONFIGURATION: pass-through case, pieces only (no weld, no repair), original frame, tol 1.346e-07.
+
+All 16 cutter faces, pieces and kept area:
+
+| face | area m2 | pieces | kept | kept area m2 | inB |
+|---|---|---|---|---|---|
+| 0,1 | 35.58 each | 69 each | 34 each | 34.35, 34.96 | True |
+| 8,9 | 35.58 each | 77, 69 | 38, 34 | 34.19, 34.98 | True |
+| 4,5,12,13 | 17.79 each | 23, 21, 23, 23 | 11, 9, 11, 13 | 17.13, 17.49, 17.13, 17.48 | True |
+| 2,3,6,7,10,11,14,15 | 0.72 each | 1 each | 0 | 0 | False |
+
+So the faces that contribute nothing are the eight 0.72 m^2 faces of the slab - one piece each, and every one of them reads OUTSIDE the stone. They are correctly dropped: nothing is missing there. All kept cutter area is 207.72 m^2, and every kept piece is on the four 35.58 m^2 and four 17.79 m^2 faces.
+
+That withdraws the lead recorded at 12:50 AM ("part of the cut surface is missing and the stone's seam vertices fall in the gap"). Nothing in the classification is dropping cut surface: with every cutter piece tagged 0, `kB = (tagB == 0) & inB` keeps exactly the pieces whose centroid is inside the stone, and 198 dropped pieces are all outside it by construction. The 0.2907 m shortfall is therefore geometric and not a classification loss: the cutter side's piece boundary does not carry vertices where the stone's seam vertices are, which is the T-junction statement already in the log, not a missing surface.
