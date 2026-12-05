@@ -48,7 +48,8 @@ T = float(round(T / H) * H)
 RAD = max(RAD, 2.0 * H)      # a corner radius under two cells is not a radius, it is a facet: resolution_floor refused at 1.78 cells
 print('floor: plane z = %.1f mm (snapped from %.1f mm), plate thickness %.1f mm = %.2f cells, weld %.2f mm = %.2f cells'
       % (1000 * z0, 1000 * z0_raw, 1000 * T, T / H, 1000 * WELD, WELD / H))
-P1.feature_cells('plate thickness', T, H, H, min_cells=2.0)
+# feature_cells is NOT called here any more: precond1 refuses a cell count for a name that was never measured in
+# this run (the capital's spec, now enforced). It is called on the MEASURED thickness after declared_vs_measured.
 
 # --- footprint: the body's own cut section, padded, rounded --------------------------------------------------------------
 gx = np.arange(bmin[0], bmax[0], 0.002); gy = np.arange(bmin[1], bmax[1], 0.002)
@@ -135,6 +136,12 @@ try:
 except P1.PreconditionError as e:
     THICK = 'REFUSED: ' + str(e)
 print('DECLARED VS MEASURED ' + THICK)
+if np.isfinite(meas):
+    try:
+        P1.feature_cells('plate thickness', meas, H, H, min_cells=2.0)
+        print('FEATURE CELLS plate thickness: %.2f mm = %.2f cells (measured, not declared)' % (1000 * meas, meas / H))
+    except P1.PreconditionError as e:
+        print('FEATURE CELLS REFUSED: %s' % e)
 
 # --- 4. the plate must not poke through the body ------------------------------------------------------------------------
 side = V[(np.abs(V[:, 2] - (z0 - 0.5 * T)) < 0.6 * T) & (np.abs(sd_rect(V)) < 1e-9)]

@@ -649,3 +649,30 @@ House rule added tonight, from the union bug: TOPOLOGY IS SCALE-FREE. A slab and
 closed, manifold and even in ray parity. VOLUME AND BBOX FIRST, THEN TOPOLOGY - they are the only checks that know
 how big the thing is. The slab that replaced the body read 0.00048 m3 against 0.05853 and every closure number was
 clean.
+
+## 16:19 the feature_cells refusal caught this scene, and the junction crease survives the corrected sheet test
+
+precond1.feature_cells now refuses unless declared_vs_measured has been called for the same name in the same run, so
+form1_plate.py died at its first precondition:
+
+  PreconditionError: plate thickness: the cell count is for a wall that was not built - declared_vs_measured(...)
+  has not been called in this run
+
+That is the capital's spec working, and it caught MY scene, which had been asking whether the grid could represent a
+thickness it had not yet measured. The scene now measures first and asks second, on the measured value:
+
+  DECLARED VS MEASURED PASS: declared 13.50 mm, measured 13.50 mm
+  FEATURE CELLS plate thickness: 13.50 mm = 3.00 cells (measured, not declared)
+
+A precondition that refuses the author's own ordering is worth more than one that documents it, and the first thing
+it did was refuse me.
+
+RE-RUN ON CURRENT MAIN (6c95b37, after 8f5c455's corrected sheet test): every plate number holds - 1 component,
+0 boundary edges, 0/200 odd rays, volume 0.05859 m3, flatness 0.634 mm = 0.14 cells with the control at 41.15 cells,
+plate 9.40 mm clear of the body. resolution_floor still FAILS, and the reason is the same under the corrected test:
+sheet_separation min 3.687 mm = 0.82 median edges, 49 pairs, at [0.6762, 0.1654, -0.0677] - the plate top plane where
+the body's wall crosses it. The corrected test did not explain it away.
+
+So the junction cove is the next build, at least two cells, and after it sheet_separation and the component count are
+read together: a cove that is too small leaves the groove, a cove that is right closes it, and if the two numbers do
+not move together the cove is not doing what it is supposed to.
