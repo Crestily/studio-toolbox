@@ -64,16 +64,22 @@ def normal(p, eps=1e-4):
     return g / n if n > 0 else np.array([0.0, 1.0, 0.0])
 
 
+# The near-contact points found by the vertex measure at h 0.0025 and h 0.00125. One point per run, no grid: the
+# field costs about 10 ms a call, and a grid is what made this tool take minutes.
+PTS = [(0.9401, 0.0787, 1.5797), (0.9730, 0.0850, 1.5644)]
 best = (1e9, None)
-for x in np.linspace(0.93, 0.99, 4):
-    for y in np.linspace(0.06, 0.095, 4):
-        for z in np.linspace(1.55, 1.61, 4):
-            p = np.array([x, y, z])
-            if f(p) <= 0:
-                continue
-            g = gap_at(p, normal(p))
-            if 1e-6 < g < best[0]:
-                best = (g, p.copy())
+for q in PTS:
+    p = np.array(q)
+    if f(p) <= 0:                     # not in the outside slab: skip, do not report a zero that means "inside"
+        print('  (%.4f, %.4f, %.4f) is inside the surface (f=%.4f), skipped' % (p[0], p[1], p[2], f(p)), flush=True)
+        continue
+    g = gap_at(p, normal(p))
+    print('  at (%.4f, %.4f, %.4f): slab width %.5f m' % (p[0], p[1], p[2], g), flush=True)
+    if 1e-6 < g < best[0]:
+        best = (g, p.copy())
+if best[1] is None:
+    print('no outside slab found at the listed points: the field is not positive between the sheets there, which is itself the answer')
+    sys.stdout.flush(); os._exit(0)
 print('branch gap %.5f m at (%.3f, %.3f, %.3f)  [field measure, no cell size]  core %s / core41 %s'
       % (best[0], best[1][0], best[1][1], best[1][2], st['core_commit'], st['core41_commit']), flush=True)
 sys.stdout.flush(); os._exit(0)
