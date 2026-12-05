@@ -217,7 +217,12 @@ def main(argv):
         print('\n'.join(pins))
         return 0
     if not pins:
-        print('pins.py: no pins in %s - nothing to gate' % SET_FILE)
+        # TWO DIFFERENT EMPTIES: an empty gate set is a configuration fault, an empty SCOPE is a fact about the diff. Saying
+        # "no pins in pins.txt" for the second one would be a false alarm about a file nobody touched.
+        if base:
+            print('ALL OK, 0 FILES IN SCOPE, 0 SKIPPED BY SCOPE, 0 EXPECTED RED  (%s)' % scope_note.strip())
+        else:
+            print('pins.py: no pins in %s - nothing to gate' % SET_FILE)
         return 0
     state = load_state()
     results = {}
