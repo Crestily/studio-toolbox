@@ -3972,3 +3972,16 @@ The filter on the guarded second repair pass now computes, for every drop, the e
 So the filter does not uniformly reduce the count: it rose in two of the three drops. That is not a contradiction of the principle (a zero-area face is not geometry, and a body whose closure rests on one is filled rather than closed) but it is a limit on how the count may be read: for an already-defective body the boundary-edge count is not a quality measure, and a filter that removes non-geometry can raise it. The number to quote for such a body is the pair (boundary edges, degenerate faces), never the first alone.
 
 `fin`, `perm` and `stack` print no drops at all and their outputs are unchanged; the pinned test is 5 pass / 0 failures with the same numbers as before.
+
+## 2:12 AM — the 48 points are on one surface or the other, never at their meeting
+CONFIGURATION: pass-through case, pieces + weld + first area filter, repair not run, original frame, tol 1.346e-07. Stone face found by point-in-triangle over the 40 nearest centroids (the full 360000-triangle scan does not fit a call), cutter piece the same over the kept pieces.
+
+- 37 of the 48 points lie in the INTERIOR of a stone face (6 or 2 faces contain each) and have NO kept cutter piece under them.
+- 11 of the 48 points lie under a kept cutter piece (2 pieces each) and in NO stone face.
+- 0 of the 48 have their (stone face, cutter face) pair in the broad-phase list - and that is now explained: there is no point where a stone face and a cutter face both meet, so there is no pair to make at those points.
+
+So "the pair was never made" is the wrong description, and the second version of that claim is withdrawn too. What the 48 are: points on the stone's surface where the stone side is open (population a) and points on the cut surface where the cutter side is open (population b). At each, a piece on one side is missing, not a pairing.
+
+That also explains why the shortfall number (0.2907 m to the nearest kept cutter surface) and the pairing question were measuring different populations: population (a) is nowhere near the cut surface, and population (b) is not on the stone at all.
+
+The parameterisation question therefore stands unanswered and better posed: the two sides' boundaries do not meet at these points, so the question is not whether the cutter boundary can be projected onto the stone's seam, but why each side's own boundary is open there - which is a question about the pieces each side emits, not about the interface between them.
