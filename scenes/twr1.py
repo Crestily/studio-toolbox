@@ -469,6 +469,23 @@ def opening_anchor():
                          'equally valid walls by whichever candidate was tested first.' % (_fm, _FACING_TOL))
     P0 = np.asarray(surface_point(u, th), float)
     tan = np.cross(np.array([0.0, 0.0, 1.0]), n0); tan /= max(np.linalg.norm(tan), 1e-12)
+    # THE DRAWING'S OWN ERROR, MEASURED AND WRITTEN DOWN. The aperture detail is drawn on a FLAT plane, but the facade it
+    # comes from is twisted and curved, so over the opening's width and height the real surface sags away from that plane.
+    # A dimension taken off a flat drawing of a curved wall is a dimension of something that does not exist unless that
+    # sagitta is small enough to say so. Sampled on the surface itself, across the opening's height and +-1.2 m of arc.
+    _sag = []
+    _arcmax = 0.0
+    for _dz in (-OPEN_H / 2.0, 0.0, OPEN_H / 2.0):
+        _u2 = u_at_z(OPEN_Z + _dz)
+        for _dt in np.linspace(-0.11, 0.11, 15):
+            _P = np.asarray(surface_point(_u2, th + _dt), float)
+            _sag.append(abs(float((_P - P0) @ n0)))
+            _arcmax = max(_arcmax, float(np.linalg.norm(_P - P0)))
+    print('[aperture] SAGITTA against the flat drawing plane: max %.5f m, mean %.5f m, over +-%.3f m on the surface and '
+          'the opening height %.2f m (%d samples)' % (max(_sag), float(np.mean(_sag)), _arcmax, OPEN_H, len(_sag)), flush=True)
+    with open('/downloads/exports/twr1_sagitta.txt', 'w') as _f:
+        _f.write('SAGITTA_MAX=%.5f\nSAGITTA_MEAN=%.5f\nSAGITTA_ARC=%.3f\nSAGITTA_SAMPLES=%d\n'
+                 % (max(_sag), float(np.mean(_sag)), _arcmax, len(_sag)))
     # CROSS-CHECK ONLY, never the source: the old dense argmin, so the two answers can be compared and any disagreement
     # is visible instead of being decided silently by whichever one ran last.
     _m = 20000

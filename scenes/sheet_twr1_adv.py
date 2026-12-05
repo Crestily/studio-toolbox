@@ -7,7 +7,7 @@ The three elevations and the plan share one scale by construction (same H, same 
 so its own px/m is measured on its own silhouette and it is resampled onto the sheet scale by the measured ratio). The
 aperture panel is a DETAIL and says so: its own camera, its own px/m, not part of the one-scale row.
 """
-import hashlib, math, re, subprocess, sys
+import hashlib, math, os, re, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -17,6 +17,12 @@ H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
 PX_PER_M = H_PX / (2.0 * D_ELEV * math.tan(math.radians(FOV / 2.0)))
 
 log = open(BUILD_LOG).read()
+_SAGF = '/downloads/exports/twr1_sagitta.txt'
+if not os.path.exists(_SAGF):
+    raise SystemExit('sheet: no sagitta file at %s - the detail panel draws the opening on a FLAT plane and cannot claim '
+                     'to be honest about the wall it comes from without that number' % _SAGF)
+_sag = dict(l.split('=', 1) for l in open(_SAGF).read().splitlines() if '=' in l)
+SAG_MAX, SAG_MEAN, SAG_ARC, SAG_N = float(_sag['SAGITTA_MAX']), float(_sag['SAGITTA_MEAN']), float(_sag['SAGITTA_ARC']), int(_sag['SAGITTA_SAMPLES'])
 
 
 def grab(pattern, what):
@@ -159,6 +165,9 @@ lines = [
     'plates require; an opening on a twisted facade does not follow the ring.' % (HEAD_Z, SILL_Z, OPEN_H, MARGIN, SILL_ABOVE),
     'THE ANCHOR IS DECLARED, NOT SEARCHED: theta %.3f deg on the section, printed by the build before any audit runs.' % float(theta.group(1)),
     'THE APERTURE PANEL IS A DRAWING, NOT A FOURTH ELEVATION: its own %.0f px/m against the sheet\'s %.3f, and every line on it is a printed build number.' % (AP_PPM, PX_PER_M),
+    'THE DRAWING IS FLAT AND THE WALL IS NOT: measured on the surface, it deviates from the drawing\'s plane by up to %.3f m over +-%.3f m of arc '
+    '(mean %.3f m, %d samples), so the flat panel is an idealisation at that level and a dimension taken across it carries that error. The opening\'s '
+    'own half-width is %.2f m, inside the sampled span, so %.3f m is an upper bound over the opening.' % (SAG_MAX, SAG_ARC, SAG_MEAN, SAG_N, AP_W / 2.0, SAG_MAX),
     'WHY THESE TWO ELEVATIONS AND NOT THREE: the section is 4-fold, so a side or back elevation would repeat the az 0 silhouette at '
     'every height - the comparison would compare nothing. At az 45 the section is seen corner-on and the twist is visible, which is '
     'the only reason this pair discriminates. The twist itself is measured on the anchor line, not on a silhouette.',
@@ -221,6 +230,7 @@ acap = ['APERTURE  DIMENSIONED DETAIL at %.0f px/m  (NOT the sheet scale)' % DRA
         'head %.3f, sill %.3f, floor band %.3f: the HEAD MARGIN %+.3f m is the gap from the head to the floor above it' % (HEAD_Z, SILL_Z, HEAD_Z + MARGIN, MARGIN),
         'the opening centre sits %.3f m from the anchor the cutter was placed at: 0.2 px at this scale, so it is stated, not drawn' % APART,
         'the sill stands %+.3f m above the terrace at z 30.000; the wall is %.2f m thick, so the void is %.2f m deep behind this face' % (SILL_ABOVE, T_, T_),
+        'the panel shows a wall patch %.2f m wide by %.2f m high at %.0f px/m; the wall continues past all four edges' % (DW / DRAW_PPM, DH / DRAW_PPM, DRAW_PPM),
         'DRAWN, NOT RENDERED: the renderer\'s own point budget refused this camera (3.8M points against 750k) and its only frame was',
         '170 px, speckled and 117 levels darker than the elevations. A dimensioned drawing cannot be speckled, and needs no apology.']
 _avail = W - (40 + DW + 24) - 40
