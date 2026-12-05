@@ -269,12 +269,23 @@ _w = []
 for _t in acap:
     _w.extend(_wrap(_t, F3, _avail, _meas))
 acap = _w
+# THE NOTE BESIDE THE PANEL CAN BE TALLER THAN THE PANEL, and when it is, its last lines land on the footer's rows. The
+# sheet grows here rather than overlapping: a note that collides with the provenance line is a sheet that needs the
+# apology its own caption says it does not need.
+_need_h = ay + 8 + len(acap) * 22 + 70
+if _need_h > Hh:
+    _grown = Image.new('RGB', (W, _need_h), 'white')
+    _grown.paste(img, (0, 0))
+    img = _grown
+    dr = ImageDraw.Draw(img)
+    Hh = _need_h
 for i, t in enumerate(acap):
     dr.text((40 + APC.width + 24, ay + 8 + i * 22), t, font=F3, fill='#222')
 exp_h = hashlib.sha256(open(NPZ, 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
 foot = ['export %s sha256 %s  |  body built from commit %s  |  sheet drawn at %s' % (NPZ.split('/downloads/')[1], exp_h, cm, cm),
         'panel renders: %s  |  build log: %s' % (', '.join(p for _, p, _ in SRC), BUILD_LOG)]
+assert ay + 8 + len(acap) * 22 < Hh - 62, 'the aperture note runs into the footer'
 for i, t in enumerate(foot):
     assert dr.textlength(t, font=F3) < W - 80, 'footer wider than the sheet: %s' % t[:40]
     dr.text((40, Hh - 62 + i * 20), t, font=F3, fill='black')
