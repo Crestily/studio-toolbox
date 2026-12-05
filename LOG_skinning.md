@@ -3175,3 +3175,23 @@ AND THE REFUTATION CLAUSE IS NOW A FIRST-CLASS OUTCOME, not a fallback, as the m
 FIRE WITHOUT MOVING THE POLL OR THE JAW'S UNDERSIDE, A STOP AND THIS SKULL ARE NOT COMPATIBLE IN ONE SECTION, AND THIS
 HEAD CANNOT HAVE A STOP WITHOUT A SECOND BONE. That is the same structural answer the literature already gave, reached
 from the other side, and two independent routes to one answer is worth more than either alone.
+
+## 2026-12-04 21:43 - Two laws, as classes and not as corrections
+
+LAW: WE BOTH PARAMETERISED BY NODE INDEX WHEN THE GEOMETRY IS PARAMETERISED BY LENGTH. The head path's segments are
+94.3, 143.0 and 150.0 mm, so equal-index spacing would put the second node at u = 1/3 while arc length puts it at
+0.2434 - a difference of a ninth of the whole path, enough to move u = 0.70 from x 1.0955 to x 1.1086 and to flip the
+status of a control from "in doubt" to "true". A PARAMETER NAMED u WITH NO STATEMENT OF WHAT IT IS THE FRACTION OF IS
+NOT A PARAMETER. Every u in this log from now on says which: u along the bone's own arc length, u along the path
+including its extension, or u over a normalised index. The main agent gave the wrong number and the arithmetic caught
+it; the class is what matters, because the same assumption is sitting in every "at u = 0.5" in the scene file.
+
+LAW: A CONTROL WITH A STATED MARGIN OF SAFETY IS A CONTROL; A CONTROL WITH NO MARGIN IS A COINCIDENCE THAT HAS NOT BEEN
+TESTED YET. The jaw's underside at x 1.150 is a true control for a dep-only change to the head because the head's own
+lower line sits 16.0 mm above the jaw's there and the change moves it 5.1 mm, leaving 10.9 mm - the margin is the
+reason, and without it the same reading would have been a false control that happened to agree. Every control in this
+log from now on carries its margin beside it, in the same line, or it is not a control.
+
+BOTH OF THESE CAME OUT OF THE SAME CHECK, and that is the argument for doing the domain arithmetic before a change
+rather than after: the change is not applied, nothing in the scene moved, and the prediction is now harder to satisfy
+by accident.
