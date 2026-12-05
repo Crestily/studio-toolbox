@@ -104,8 +104,27 @@ def main():
         S = surface_points(bone, us)
         d = fhost(S)
         out = d > 0
+        # WHICH HOST THIS NUMBER IS ABOUT, PRINTED BEFORE THE NUMBER. A field queried at a point returns a distance
+        # whether or not that surface is the one the part belongs to, so a gap can be large and correct about a host the
+        # part never touched - which is how a shoulder number spent several hours in a feather column. The nearest bone
+        # field over the same root region is printed beside the host asked for, so the two cannot be confused.
+        # THE MEMBER'S OWN FIELD IS EXCLUDED. A bone's root-ring points lie on the bone's own surface, so its own field
+        # is trivially nearest and says nothing; the question is which OTHER bone the root is nearest, which is what
+        # tells the reader whether the host it was asked about is the host it belongs to.
+        _keep = [j for j in range(len(fields)) if names[j] != bn]
+        _near = np.array([np.abs(np.asarray(fields[j](S), float)).ravel() for j in _keep])
+        _which = np.array([_keep[j] for j in np.argmin(_near, axis=0)])
+        _cnt = {}
+        for w in _which:
+            _cnt[names[w]] = _cnt.get(names[w], 0) + 1
+        _top = sorted(_cnt.items(), key=lambda kv: -kv[1])
         print('\n%s against %s, root region u 0..%.2f, %d surface points (%d outside the host)'
               % (bn, host, uroot, len(S), int(out.sum())))
+        print('  HOST STAMP: this measurement is about %s. The nearest bone field over the same root region is %s.'
+              % (host, ', '.join('%s x%d' % kv for kv in _top)))
+        if _top and _top[0][0] != host:
+            print('  WARNING: the member is nearest %s, not %s - the number below is about a host this part may not '
+                  'touch, and it is a far-field distance, not a separation.' % (_top[0][0], host))
         if out.any():
             print('  GAP: largest distance from the member surface to the host surface over the root region: %.2f mm'
                   % (1000 * d[out].max()))

@@ -1364,3 +1364,19 @@ closes as "no instance on this bird" rather than "one instance, 65 mm".
 The lesson, and it is the sharpest of the night: several hours went into a junction whose host was never the host. The
 root-ring points were never compared with the bone they are actually rooted on until now, and one `argmin` over the bone
 fields would have said so at any point.
+## EVERY PROBE PRINTS WHICH HOST IT MEASURED
+
+`junction_probe` now stamps its own output with the host the number is about AND the nearest bone field over the same
+root region, with the member's own field excluded (a bone's root-ring points lie on its own surface, so its own field is
+trivially nearest and says nothing). If the two disagree the probe prints a warning that the number is a far-field
+distance about a host the part may not touch.
+
+Re-run on the humerus against the trunk, cell 10.0 mm, EH=0.010:
+
+    humerusL against trunk, root region u 0..0.30, 224 surface points (201 outside the host)
+      HOST STAMP: this measurement is about trunk. The nearest bone field over the same root region is trunk x224.
+      GAP: 65.18 mm at [0.121 -0.104 0.333], 50 mm from the root along the path
+
+So for the SHOULDER the host was right and the number stands as what it is: the humerus's root ring against the trunk.
+The stamp exists because the same instrument, aimed at the primaries, would have printed a 65 mm about a trunk those
+feathers never touch - and would have been correct about the field and wrong about the object for hours.
