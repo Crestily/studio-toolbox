@@ -43,23 +43,27 @@ else:
         d = np.load('/tmp/chair_%s_%g.npz' % (k, h)); V, F = d['V'], d['F']
         hh = hashlib.sha1(V.tobytes() + F.tobytes()).hexdigest()[:8]
         od = os.path.join('..', 'renders', 'blend', 'p02_chair_h%g_%s' % (h, hh)); os.makedirs(od, exist_ok=True)
-        cell = 420; cen = (lo + hi) / 2; sc = cell * 0.95 / np.max(hi - lo) * 0.8
-        c = V[F].mean(1); m = np.all((c >= lo) & (c <= hi), 1)
-        Vc, Fc = V, F[m]
+        cell = 480; cen = (lo + hi) / 2; sc = cell * 0.95 / np.max(hi - lo) * 0.8
+        Vc, Fc = V, F          # full mesh: a box crop leaves sawtooth cut edges that read as a bad surface
         tiles = []
-        for view in ('front', 'left', 'top', 'three_quarter'):
-            R = FC.camera((0, 0, 1), (0, -1, 0), view)
-            rr = FC.rasterise(Vc, Fc, R, cen, sc, cell, 2)
+        views = [('front', FC.camera((0, 0, 1), (0, -1, 0), 'front'), cen),
+                 ('left', FC.camera((0, 0, 1), (0, -1, 0), 'left'), cen),
+                 ('bottom', FC.camera((0, 0, -1), (0, -1, 0), 'top'), cen + np.array([0.0, 0.0, 0.045])),
+                 ('three_quarter', FC.camera((0, 0, 1), (0, -1, 0), 'three_quarter'), cen)]
+        for view, R, cc in views:
+            rr = FC.rasterise(Vc, Fc, R, cc, sc, cell, 2)
             tiles.append(Image.fromarray((FC.shade(rr) * 255).astype(np.uint8)))
         sub = F[(np.abs(V[F][:, :, 1] - cy).min(1) < 0.5 * h)]
         segs = section_segments(V, sub, cy)
         fig, ax = plt.subplots(figsize=(cell / 100, cell / 100), dpi=100)
         for (p, q) in segs: ax.plot([p[0], q[0]], [p[1], q[1]], 'k-', lw=0.8)
-        ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[2], hi[2]); ax.set_aspect('equal')
+        ax.set_xlim(lo[0], hi[0]); ax.set_ylim(0.385, 0.432); ax.set_aspect('equal')
         ax.set_facecolor('#f0f0f0'); ax.set_title('section y=%.3f' % cy, fontsize=8)
         pth = os.path.join(od, name + '.png'); fig.savefig(pth + '_sec.png'); plt.close(fig)
         tiles.append(Image.open(pth + '_sec.png').convert('L').resize((cell, cell)))
         W = Image.new('L', (cell * 5, cell + 24), 240)
         for i, t in enumerate(tiles): W.paste(t, (i * cell, 24))
-        ImageDraw.Draw(W).text((6, 6), 'p02 %s h=%g hash %s  front left top 3/4 + section' % (name, h, hh), fill=0)
+        lab = ('p02 %s  h %g  hash %s  r 0.022  |  per-population added material vs the arc at its own angle: '
+               'A 90 deg 1.07, B 38.9 deg 0.21 (p27)  |  front left BOTTOM 3/4 + section y=%.3f' % (name, h, hh, cy))
+        ImageDraw.Draw(W).text((6, 6), lab, fill=0)
         W.save(pth); print(pth, flush=True)
