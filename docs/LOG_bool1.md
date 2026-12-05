@@ -5910,3 +5910,50 @@ PINNED: `core/test_corner1.py`, 7 checks, ALL PASS in 0.9 s, in `scripts/pins.tx
 order-dependence as a GAP, on purpose: the day a corner rule is built, that assertion must fail and be changed deliberately.
 
 COMMITTED LOCALLY ONLY - origin is frozen for this lane until main says otherwise.
+## 8:52 AM - the unequal-radius corner rule: main's tangency construction is underdetermined, and its largest member is the inscribed ball
+
+TWO THINGS, and the first is a withdrawal of mine.
+
+1. MAIN'S TANGENCY DERIVATION IS RIGHT AND MY OBJECTION WAS WRONG. I argued the corner surface could not be the boundary of an
+intersection of the meeting solids because the min-form's void is the ball and a concave patch cannot bound a convex
+intersection. The algebra was about the wrong cylinders: I compared the ball against circles of radius r about the CREASE
+LINE, but a rolling-ball fillet is a cylinder of radius r about an axis offset to (r,r), so the ball's centre lies ON all
+three axes, at distance 0 from each, and the ball is tangent to every one of them. Withdrawn in full.
+
+2. THE TANGENCY CONDITIONS DO NOT DETERMINE THE SPHERE. They are three equations - dist(C, axis_i) = r_i - rho - in FOUR
+unknowns (cx, cy, cz, rho). Measured with least squares from six starts, residual and centre:
+   EQUAL 0.50/0.50/0.50:  rho 0.50 -> 0.0     (0.5, 0.5, 0.5)          [the verified ball, the rho = r member]
+                          rho 0.40 -> 3.5e-18 (0.4293, 0.4293, 0.4293)
+                          rho 0.30 -> 6.9e-18 (0.3586, 0.3586, 0.3586)
+   UNEQUAL 0.50/0.25/0.50: rho 0.05 -> 6.9e-18 (0.3914, 0.0633, 0.3914); 0.10 -> 2.8e-17 (0.1439, 0.3177, 0.1439);
+                          0.15 -> 2.8e-17 (0.3207, 0.8006, 0.3207); 0.20 -> 8.7e-19 (0.2854, 0.7096, 0.2854);
+                          0.24 -> 1.4e-17 (0.2571, 0.4073, 0.2571); 0.249 -> 1.4e-17 (0.2507, 0.5292, 0.2507)
+A one-parameter family at both radius sets. "Determined rather than fitted" needs a fourth condition.
+
+3. THE FOURTH CONDITION, and it is the 8:49 candidate main set aside. Take the largest member of the family: the largest sphere
+that fits inside all three fillet voids. dist(C, axis_i) + rho <= r_i gives rho <= min(r_i); at rho = min(r_i) the smallest
+cylinder's constraint puts the centre exactly on that cylinder's axis, leaving two equations for two coordinates. Bisection on
+rho with a minimax feasibility test, measured:
+   equal   0.50/0.50/0.50: rho* = 0.500000, C = (0.50000, 0.50000, 0.50000) - the three axes are concurrent at equal radii,
+           so the constraint set collapses to that point: exactly the verified ball (analytic residual at (r,r,r), rho=r is 0.0).
+   unequal 0.50/0.25/0.50: rho* = 0.250000, C = (0.25000, 0.50000, 0.25000) - distances to the axes 0.25 / 0.0 / 0.25 against
+           allowed 0.25 / 0.0 / 0.25, all three constraints tight, zero slack.
+So rho* = min(r_i) always, the rule needs no fit (one bisection on rho), and it reduces to the ball exactly. The rule is the
+largest ball inscribed in the intersection of the three meeting fillet voids - which is the intersection reading done properly:
+the intersection is the VOID, and the corner is the largest ball inside it.
+
+4. THE COST OF A SINGLE SPHERE, stated before building. A sphere is tangent to a cylinder along a circle only when its centre
+lies on that cylinder's axis. At unequal radii the centre lies on one axis (forced, the smallest) and on neither of the other
+two, and the three axes are pairwise skew when the radii differ, so no centre can lie on two of them. The patch is therefore
+tangent along one curve and touches the other two fillet surfaces at a POINT each: a crease along the rest of those two
+interfaces. Tangent continuity on all three curves at unequal radii is impossible for one sphere.
+
+5. PREDICTION, written before the build, for 0.50/0.25/0.50: rho* = 0.25, C = (0.25, 0.50, 0.25), and the corner volume
+measured as corner1 measures it (material left in the corner cube of side rho*) is rho*^3 = 0.015625, because the sphere
+touches that cube only at its far corner (0.25,0.25,0.25) and removes nothing from it. That is BELOW all three chain values
+0.036165 / 0.045039 / 0.059557, so the corner is governed by the smallest fillet and lands outside the chain's range. If the
+build reads something else, the build is wrong or this rule is.
+
+OPEN, with main, before the build: whether this is the rule, and whether a point contact on the two larger fillets is
+acceptable - if the corner must be tangent along all three curves, the patch cannot be a single sphere. Still frozen; nothing
+pushed.
