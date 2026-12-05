@@ -1847,3 +1847,28 @@ The picture shows no jawline, so what hides it lies after the raw fields: the bl
 0.75 x min(rp, rc) as built, head JOINT_K 0.090) or the taper of the head section, neither tested.
 NEXT single knob: Bone.k on the jaw (blend radius), one value smaller than the default, then the slice
 of the BLENDED field (net.field) at the same stations. Nothing changed yet; a2bb396 + this stay local.
+
+## Head, one knob: FILLET on the blended field (core/headblend1.py), prediction first, and a region slip caught
+
+h = 0.010, grid y 2 mm, z 1 mm, one setting; FILLET 0.75 and 0.0 complete to x 1.14, 0.375 to x 1.10
+(runs killed at the time cap). RAW = head and jaw per-bone fields; BLENDED = net.field.
+PREDICTION (in the file): if the fillet hides the jaw, the blended underside sits HIGHER than raw where
+the jaw hangs below the head, and at FILLET 0.0 blended equals raw. RESULT: the underside is the same
+within 3 mm at every fillet value (blended LOWER by 1-3 mm at 0.75, identical at 0.375 and 0.0). The
+prediction is FALSIFIED: the fillet does not remove the jaw's underside. And the raw underside is
+itself one smooth line, 1467, 1455, 1444, 1433, 1422, 1413, 1404, 1396, 1388, 1381, 1374 mm at x 0.94 to
+1.14 - no step. The jaw hangs below the head but its underside is continuous with the head's; the
+centre-line underside holds no jawline to hide. WHAT IS MISSING IS NOT A STEP IN THAT LINE.
+WIDTH (raw -> blended): at FILLET 0.75 the blended section is wider than raw by 8 mm at x 1.02, 24 mm at
+1.10 (104 -> 124), 24 mm at 1.14 (88 -> 112); at FILLET 0.0 it is equal for x >= 1.04. So the fillet
+authors up to 24 mm of width along the muzzle: a fatter, blunter muzzle, the second place after the
+pastern where the same operator adds form (one setting each; FILLET 0.375 partial only).
+REGION SLIP, caught in the same output: at x 0.94-1.00 blended width 192 to 160 vs raw 156 to 144
+and it persists at FILLET 0.0 - net.field includes the NECK there and my raw is head and jaw only. Those
+rows compare different regions and are void as width evidence; x >= 1.04 is clean.
+COMMENT AUDIT (git blame): the line "the jaw is WIDER than the head it leaves" was written in commit
+7edb1d8, the same commit that added HJAW_SCALE and HJAW_ROOTX, so it was not stale from a moved
+knob; it is contradicted by the fields at six of seven stations (headslice1 above). Whether it
+was wrong at that commit's own parameters was not re-checked.
+NEXT: the jawline as a SIDE feature (cheek/angle): slice the lateral outline at z levels, not the
+centre-line underside; blended minus raw width vs FILLET at x 1.10-1.14 is the muzzle's bluntness knob.
