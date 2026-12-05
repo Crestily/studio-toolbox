@@ -60,6 +60,21 @@ look into with the cutaway and the Cut slider.
 
 `shade.py` and `orient.py` are the sample builders; `samples.py` builds the first three.
 
+## Writing an articulated body
+
+`glbio.write_glb(path, regions, extras=None, joints=None, attach=None)`. `regions` stay in the built world frame (z-up metres).
+Without `joints`/`attach` the body is flat: one root node per region, and nothing can carry a slider. With them:
+
+    joints = [{'name': 'j1', 'parent': None, 'pivot': [x, y, z]}, {'name': 'j2', 'parent': 'j1', 'pivot': [...]}]
+    attach = {'link1': 'j1', 'link2': 'j2'}      # region id -> the joint it hangs under
+
+Each joint is a transform node (no mesh) at its pivot, parented as given; each region's mesh node hangs under its joint with
+its geometry stored in the joint's frame at the built pose. The reader composes the chain back to the same world vertices
+(1e-8 m), and the viewer turns a link about its own pivot with every descendant carried by the parent chain. Declare the joint
+by its node name in the spec table (`j1.joint_range`, `j1.joint_axis`). Bad chains (unknown parent, cycle, non-finite pivot, a
+joint named like a region, an attach to nothing) are refused by name. `test_articulation.py` drives the real viewer on a
+two-link body and compares every vertex with independent forward kinematics (about 60 s on a one-core box, not a pin).
+
 ## Known limits
 
 - The GLB is stored y-up; the reader converts back to z-up for analysis and renders.

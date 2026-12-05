@@ -254,3 +254,33 @@ pin can reach them; the chair inspection and clay sheets re-rendered pixel-ident
 Open items found, not fixed here: repo-root DEPENDENCIES.md omits playwright; pack.py swallows a missing scipy and reports no joint contacts
 (an unobserved absence reading as clean); spec_table() in run.py returns {} silently when the spec table file is missing or unreadable;
 check_pins_coverage reports core/test_form1.py as a stale baseline entry (not this lane's).
+
+### Defect 5: glbio.write_glb could not write parent nodes (REAL FIX, writer side; the viewer needed no change)
+
+Decision: a real fix, not a documented refusal. The reader (read_glb, read_scene) and the viewer already walked parent chains; only
+the writer could not produce one, so no body written by this tool could ever carry a slider.
+
+The reported mechanism needs one correction. The viewer's slider path (WORLD[i] = WORLD[parent] x T(p) R T(-p), p = the node's built
+world position) does NOT disarticulate a chained body: driven in the real page on a two-link body with the chain written, every
+vertex matches independent forward kinematics to 2e-5 mm at four poses (including both joints moved at once). It disarticulates
+exactly when the links are not parented to each other, which is all the old writer could produce.
+
+Before (today's flat write, joints on the mesh nodes, /tmp/scratch/d5): dragging link1 40 deg leaves a 229 mm gap at the hinge axis
+and link2 off by 344 mm from forward kinematics; the pivot is the world origin, not the hinge. write_glb(joints=..., attach=...) raised
+TypeError. Control (joints written but j2 NOT parented to j1): 205 mm gap, 344 mm error. After (chain): gap 0.0000 mm and error
+0.0000 mm at [0,0], [40,0], [40,30], [-25,50]. Three bodies, four poses each, in tools/studio_inspect/test_articulation.py: exit 0 only if
+the chain passes AND both controls are caught.
+
+API: write_glb(path, regions, extras=None, joints=None, attach=None) - see the README section. Flat bodies are written exactly as before
+(pinned). Pinned (no browser): round trip to 1e-6, node tree base/j1/j2 order, node world position = pivot, the viewer's composition equal
+to independent FK at four poses, the sibling control caught (0.333 m), and six refusals. Seen failing under planted regressions:
+children not linked (5 FAIL), geometry kept in world frame (2), joint translation not relative to its parent (4).
+
+Not done: the chair is still a flat GLB. Giving it sliders needs the chair lane to pass joints/attach (spec.json has the 12 joints) and
+to make the pivots and parent chain agree with kinem1's frames; that is the chair lane's build script, outside this tool.
+
+### spec_table() no longer returns {} in silence
+A spec table that exists and is not a JSON object is now refused by name; a name that is not a file next to the manifest is read as empty
+with a SPEC TABLE note that reaches every artifact (it says no joint range, axis or cell state was read). Before, both returned {} with no
+trace, and a sheet with no joints because the table was unreadable read exactly like a body with none. Seen failing under two plants. The
+sample bodies name tables that are not files, so their sheets now carry that note, which is true.

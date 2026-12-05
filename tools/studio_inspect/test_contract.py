@@ -5,6 +5,11 @@ the AFTER state of each, and each assertion was seen to FAIL on the tool as it s
   2. gate_refusal: a bare string is ONE entry; the object form prints every value it carries, extras included
   3. panel 12 follows the gate state, is never hidden on an open gate, and its rows carry the values
   4. sheets imports with no playwright on the box, and says what to install when a render is attempted
+  5. write_glb writes parent chains: a two-link body round-trips to the same world vertices, the node tree is base/j1/j2 in the
+     right order, the chain composed the way the viewer composes it equals independent forward kinematics, a body whose second
+     joint is NOT parented to the first is caught by the same comparison (the control), and bad chains are refused by name.
+     The viewer itself is driven by test_articulation.py (a browser, about 20 s a body), which is not a pin.
+  6. an unreadable spec table is refused, an absent one is read as empty WITH a note that reaches every artifact
 """
 import os, sys, json, copy
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -72,6 +77,76 @@ import tempfile
 d = tempfile.mkdtemp(); pj = os.path.join(d, 'provenance.json')
 json.dump({'build': dict(BUILD, spec_table=None)}, open(pj, 'w'))
 chk('4 a manifest contract error still reports (rc 2) on a box with no renderer', run.main(pj, os.path.join(d, 'out')) == 2 and not os.path.exists(os.path.join(d, 'out')))
+
+# ---- 5: parent chains
+import tempfile, numpy as np
+from glbio import write_glb, read_glb, read_scene
+from pack import world_matrices
+from run import _rmat, spec_table
+def boxv(lo, hi):
+    X = np.array([[x, y, z] for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])], float)
+    return X, np.array([[0,2,1],[1,2,3],[4,5,6],[5,7,6],[0,1,4],[1,5,4],[2,6,3],[3,6,7],[0,4,2],[2,4,6],[1,3,5],[3,7,5]])
+BODY = {'base': boxv((-.1, -.1, 0), (.1, .1, .1)), 'link1': boxv((0, -.05, .1), (.3, .05, .2)), 'link2': boxv((.3, -.05, .1), (.5, .05, .2))}
+p1 = np.array([0, 0, .15]); p2 = np.array([.3, 0, .15])
+def joints(parent2): return [{'name': 'j1', 'parent': None, 'pivot': p1.tolist()}, {'name': 'j2', 'parent': parent2, 'pivot': p2.tolist()}]
+g = os.path.join(tempfile.mkdtemp(), 't.glb')
+write_glb(g, BODY, joints=joints('j1'), attach={'link1': 'j1', 'link2': 'j2'})
+regs, names, tn, js = read_glb(g)
+chk('5 the chain round-trips every vertex to its built world position', max(np.abs(regs[k][0] - BODY[k][0]).max() for k in BODY) < 1e-6)
+chk('5 faces are unchanged', all((regs[k][1] == BODY[k][1]).all() for k in BODY))
+chk('5 the joints are transform nodes, not regions', sorted(tn) == ['j1', 'j2'] and sorted(names) == ['base', 'link1', 'link2'], (tn, names))
+sc = read_scene(g); nd = sc['nodes']; byn = {n['name']: i for i, n in enumerate(nd)}
+def chain(n):
+    out = []; i = byn[n]
+    while i >= 0: out.append(nd[i]['name']); i = nd[i]['parent']
+    return out[::-1]
+chk('5 link2 hangs under j2 under j1 (parent chain per rigid link)', chain('link2') == ['j1', 'j2', 'link2'], chain('link2'))
+chk('5 link1 hangs under j1 only, base is a root', chain('link1') == ['j1', 'link1'] and chain('base') == ['base'])
+Wm = world_matrices(nd); piv = lambda n: np.array([Wm[byn[n]][0][3], -Wm[byn[n]][2][3], Wm[byn[n]][1][3]])
+chk('5 node world positions are the pivots (the viewer turns a node about exactly this point)', np.abs(piv('j1') - p1).max() < 1e-6 and np.abs(piv('j2') - p2).max() < 1e-6, (piv('j1'), piv('j2')))
+def Rp(a, p):
+    A = np.eye(4); A[:3, :3] = _rmat(1, a); T = np.eye(4); T[:3, 3] = p; U = np.eye(4); U[:3, 3] = -p; return T @ A @ U
+def viewer_pose(sc_nodes, vals):
+    """the viewer's composition: WORLD[i] = WORLD[parent] @ (T(p) R T(-p)) for a joint, identity for the rest"""
+    W = {}
+    def get(i):
+        if i in W: return W[i]
+        n = sc_nodes[i]; base = get(n['parent']) if n['parent'] >= 0 else np.eye(4)
+        W[i] = base @ (Rp(vals[n['name']], piv(n['name'])) if n['name'] in vals else np.eye(4)); return W[i]
+    return {n['name']: get(i) for i, n in enumerate(sc_nodes)}
+def fk(a1, a2):
+    M1 = Rp(a1, p1); M2 = M1 @ Rp(a2, p2); ap = lambda M, V: V @ M[:3, :3].T + M[:3, 3]
+    return {'link1': ap(M1, BODY['link1'][0]), 'link2': ap(M2, BODY['link2'][0])}
+def worst(sc_nodes, a1, a2):
+    Wp = viewer_pose(sc_nodes, {'j1': a1, 'j2': a2}); want = fk(a1, a2)
+    return max(np.abs(BODY[k][0] @ Wp[k][:3, :3].T + Wp[k][:3, 3] - want[k]).max() for k in ('link1', 'link2'))
+e = max(worst(nd, a, b) for a, b in ((40, 0), (40, 30), (-25, 50), (60, -60)))
+chk('5 the chain, composed as the viewer composes it, equals independent forward kinematics at four poses', e < 1e-6, e)
+write_glb(g, BODY, joints=joints(None), attach={'link1': 'j1', 'link2': 'j2'})
+nd2 = read_scene(g)['nodes']; byn = {n['name']: i for i, n in enumerate(nd2)}
+e2 = max(worst(nd2, a, b) for a, b in ((40, 0), (40, 30)))
+chk('5 CONTROL: j2 not parented to j1 (a disarticulated body) is caught by the same comparison', e2 > 0.05, e2)
+def refused(**kw):
+    try: write_glb(g, BODY, **kw); return None
+    except ValueError as ex: return str(ex)
+chk('5 an unknown parent is refused by name', 'parent' in (refused(joints=[{'name': 'j1', 'parent': 'zz', 'pivot': [0, 0, 0]}], attach={}) or ''))
+chk('5 a parent cycle is refused', 'cycle' in (refused(joints=[{'name': 'a', 'parent': 'b', 'pivot': [0, 0, 0]}, {'name': 'b', 'parent': 'a', 'pivot': [0, 0, 0]}], attach={}) or ''))
+chk('5 a non-finite pivot is refused', 'pivot' in (refused(joints=[{'name': 'j1', 'parent': None, 'pivot': [0, float('nan'), 0]}], attach={}) or ''))
+chk('5 a joint named like a region is refused', 'region' in (refused(joints=[{'name': 'link1', 'parent': None, 'pivot': [0, 0, 0]}], attach={}) or ''))
+chk('5 attaching a region to an unknown joint is refused', 'attached' in (refused(joints=joints('j1'), attach={'link1': 'nope'}) or ''))
+chk('5 attaching an unknown region is refused', 'attach' in (refused(joints=joints('j1'), attach={'ghost': 'j1'}) or ''))
+write_glb(g, BODY)
+chk('5 a flat body is written exactly as before: three root nodes, no transform nodes', [n['name'] for n in read_scene(g)['nodes']] == ['base', 'link1', 'link2'] and read_glb(g)[2] == [])
+
+# ---- 6: spec table
+d6 = tempfile.mkdtemp(); open(os.path.join(d6, 'bad.json'), 'w').write('{not json'); open(os.path.join(d6, 'list.json'), 'w').write('[1]'); open(os.path.join(d6, 'ok.json'), 'w').write('{"a.joint_range": 1}')
+T, note, err = spec_table({'build': {'spec_table': 'bad.json'}}, d6)
+chk('6 a spec table that exists and is not JSON is refused, naming the file', err is not None and 'bad.json' in err and 'refusing' in err, err)
+chk('6 a spec table that is not an object is refused', spec_table({'build': {'spec_table': 'list.json'}}, d6)[2] is not None)
+T, note, err = spec_table({'build': {'spec_table': 'nope.json'}}, d6)
+chk('6 an absent spec table is read as empty WITH a note that says so', T == {} and err is None and note and 'EMPTY' in note and 'nope.json' in note, note)
+T, note, err = spec_table({'build': {'spec_table': 'ok.json'}}, d6)
+chk('6 a good spec table reads with no note and no error', T == {'a.joint_range': 1} and note is None and err is None)
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

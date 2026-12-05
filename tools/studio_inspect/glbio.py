@@ -11,24 +11,89 @@ after the world transform, so the returned geometry is always z-up metres.
 import json, struct, numpy as np
 
 
-def write_glb(path, regions, extras=None):
-    """regions: ordered dict id -> (V Nx3, F Mx3)"""
+def _y(p):
+    """a z-up vector to glTF y-up: (x, y, z) -> (x, z, -y)"""
+    return np.array([p[0], p[2], -p[1]], np.float64)
+
+
+def _chain_plan(regions, joints, attach):
+    """Validate a parent chain and return (joint order, pivot by joint). Refuses, by name, anything that would write a
+    body that looks articulated and is not: an unknown parent, a cycle, a pivot that is not three finite numbers, a
+    region attached to no joint, or a joint name that is also a region id."""
+    joints = list(joints or []); attach = dict(attach or {})
+    names = [j.get('name') for j in joints]
+    if any(not isinstance(n, str) or not n for n in names): raise ValueError('every joint needs a non-empty string name')
+    if len(set(names)) != len(names): raise ValueError('duplicate joint names: %s' % sorted({n for n in names if names.count(n) > 1}))
+    clash = [n for n in names if n in regions]
+    if clash: raise ValueError('joint name(s) %s are also region ids: a transform node must not be mistaken for geometry' % clash)
+    piv = {}
+    for j in joints:
+        p = j.get('pivot')
+        try: p = np.asarray(p, np.float64)
+        except Exception: p = None
+        if p is None or p.shape != (3,) or not np.all(np.isfinite(p)):
+            raise ValueError('joint %s: pivot must be three finite numbers (world, z-up), got %r' % (j['name'], j.get('pivot')))
+        piv[j['name']] = p
+        if j.get('parent') is not None and j['parent'] not in names:
+            raise ValueError('joint %s: parent %r is not a joint' % (j['name'], j['parent']))
+    par = {j['name']: j.get('parent') for j in joints}
+    order = []; seen = set()
+    for n in names:
+        chain = []; c = n
+        while c is not None and c not in seen:
+            if c in chain: raise ValueError('joint parent cycle through %s' % (chain[chain.index(c):] + [c],))
+            chain.append(c); c = par[c]
+        for c in reversed(chain): order.append(c); seen.add(c)
+    for rid, jn in attach.items():
+        if rid not in regions: raise ValueError('attach names region %r, which is not in regions' % rid)
+        if jn not in piv: raise ValueError('region %s is attached to %r, which is not a joint' % (rid, jn))
+    return order, piv, par, attach
+
+
+def write_glb(path, regions, extras=None, joints=None, attach=None):
+    """regions: ordered dict id -> (V Nx3, F Mx3), vertices in the BUILT WORLD frame (z-up metres), as always.
+
+    Flat body (joints and attach omitted): one root node per region, geometry in world coordinates. Nothing in it can
+    carry a slider, because a joint turns a node and a flat node has no parent to carry its neighbours.
+
+    Articulated body: joints = [{'name', 'parent' (a joint name or None), 'pivot' [x, y, z]}] writes one TRANSFORM node per
+    joint (no mesh, so it is exempt from the region contract), parented as given, whose translation relative to its parent
+    is pivot - parent pivot. attach = {region id: joint name} hangs each region's mesh node under its joint with geometry
+    stored in the joint's frame (V - pivot, no rotation: the body is written at its built pose). Composing the chain
+    returns every vertex to where it was given, so read_glb is unchanged and the viewer turns each link about its own
+    pivot, with every descendant link carried along by the parent chain."""
+    order, piv, par, att = _chain_plan(regions, joints, attach) if (joints or attach) else ([], {}, {}, {})
     bins = []; accessors = []; views = []; meshes = []; nodes = []; off = 0
 
     def add(arr):
         nonlocal off
         b = arr.tobytes(); pad = (-len(b)) % 4; views.append({'buffer': 0, 'byteOffset': off, 'byteLength': len(b)})
         bins.append(b + b'\0' * pad); off += len(b) + pad; return len(views) - 1
+    idx = {}
+    for jn in order:       # parents first, so a parent's index exists before its child is written
+        nd = {'name': jn}
+        t = _y(piv[jn]) - (_y(piv[par[jn]]) if par[jn] is not None else 0.0)
+        if np.any(t != 0.0): nd['translation'] = [float(x) for x in t]
+        idx[jn] = len(nodes); nodes.append(nd)
+    for jn in order:
+        if par[jn] is not None: nodes[idx[par[jn]]].setdefault('children', []).append(idx[jn])
     for rid, (V, F) in regions.items():
-        V = np.asarray(V, np.float64); Y = np.column_stack([V[:, 0], V[:, 2], -V[:, 1]]).astype('<f4')
+        V = np.asarray(V, np.float64)
+        if rid in att: V = V - piv[att[rid]]
+        Y = np.column_stack([V[:, 0], V[:, 2], -V[:, 1]]).astype('<f4')
         I = np.asarray(F, np.int64).astype('<u4').ravel()
         a0 = len(accessors); accessors.append({'bufferView': add(Y), 'componentType': 5126, 'count': int(len(Y)), 'type': 'VEC3',
                                                'min': Y.min(0).tolist(), 'max': Y.max(0).tolist()})
         accessors.append({'bufferView': add(I), 'componentType': 5125, 'count': int(len(I)), 'type': 'SCALAR'})
         meshes.append({'name': rid, 'primitives': [{'attributes': {'POSITION': a0}, 'indices': a0 + 1, 'mode': 4}]})
-        nodes.append({'name': rid, 'mesh': len(meshes) - 1, 'extras': {'region_id': rid}})
-    js = {'asset': {'version': '2.0', 'generator': 'studio_inspect', 'extras': dict({'source_up': 'z', 'stored_as': 'y-up (x,z,-y)', 'units': 'metre'}, **(extras or {}))},
-          'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'accessors': accessors,
+        idx[rid] = len(nodes); nodes.append({'name': rid, 'mesh': len(meshes) - 1, 'extras': {'region_id': rid}})
+        if rid in att: nodes[idx[att[rid]]].setdefault('children', []).append(idx[rid])
+    child = {c for n in nodes for c in n.get('children', [])}
+    roots = [i for i in range(len(nodes)) if i not in child]
+    ex = dict({'source_up': 'z', 'stored_as': 'y-up (x,z,-y)', 'units': 'metre'}, **(extras or {}))
+    if joints: ex['articulated'] = {'joints': [{'name': n, 'parent': par[n], 'pivot': [float(x) for x in piv[n]]} for n in order], 'attach': dict(att)}
+    js = {'asset': {'version': '2.0', 'generator': 'studio_inspect', 'extras': ex},
+          'scene': 0, 'scenes': [{'nodes': roots}], 'nodes': nodes, 'meshes': meshes, 'accessors': accessors,
           'bufferViews': views, 'buffers': [{'byteLength': off}]}
     j = json.dumps(js, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); b = b''.join(bins)
     out = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(j) + 8 + len(b)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(b), 0x004E4942) + b

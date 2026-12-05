@@ -11,9 +11,10 @@ produces a plausible number is worse than an import error.
 | scipy | 1.x (box default) | core/fancover1.py, core/fanchord1.py, core/skin1.py where labelled | distance transforms, component labelling, sparse graphs |
 | shapely | 2.1.2 | core/fanexact1.py | EXACT polygon-boolean coverage for closure claims - the independent route that shares no code with the raster |
 | matplotlib | 3.x (box default) | render probes | tail/plate/feet renders |
-| Pillow | 9.x (box default) | scenes/eagle_render.py | four-view sheets |
+| Pillow | 9.x (box default) | scenes/eagle_render.py, tools/studio_inspect | four-view sheets, inspection sheets |
+| playwright | 1.x (pip) + Chrome at /usr/bin/google-chrome or $STUDIO_CHROME | tools/studio_inspect/sheets.py | renders the viewer page into the clay and inspection sheets; imported only when a sheet is drawn and checked before any artifact is written (exit 3 names it) |
 
-Install for a fresh box: `pip install numpy scipy shapely==2.1.2 matplotlib pillow`.
+Install for a fresh box: `pip install numpy scipy shapely==2.1.2 matplotlib pillow playwright`.
 
 core/fanexact1.py raises SystemExit with a named message when shapely is absent and deliberately does not fall back to
 the raster, because the raster is the instrument it checks rather than a substitute for it.

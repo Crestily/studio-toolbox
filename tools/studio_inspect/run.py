@@ -41,14 +41,21 @@ RANK = {'unresolved': 3, 'assumed': 2, 'rule': 1, 'user': 0, 'unknown': 0}
 
 
 def spec_table(P, base):
+    """(cells, note, error). The spec table is where joint ranges, axes and cell states live, so an empty answer is never
+    silent: a file that exists but cannot be read as a JSON object is an ERROR (refuse), and a name that is not a file next to
+    the manifest is read as an empty table WITH a note that is printed on every artifact, because a sheet with no joints
+    because the table was not found reads exactly like a body that has none."""
     st = (P.get('build') or {}).get('spec_table')
-    if not st: return {}
+    if not st: return {}, None, None
     for cand in (st, os.path.basename(st)):
         p = os.path.join(base, cand)
-        if os.path.exists(p):
-            try: return json.load(open(p))
-            except Exception: return {}
-    return {}
+        if os.path.isfile(p):
+            try: T = json.load(open(p))
+            except Exception as e: return {}, None, 'build.spec_table %r is a file but cannot be read as JSON (%s: %s): refusing rather than reading it as an empty table' % (st, type(e).__name__, e)
+            if not isinstance(T, dict): return {}, None, 'build.spec_table %r must hold a JSON object of cells, got %s: refusing rather than reading it as an empty table' % (st, type(T).__name__)
+            return T, None, None
+    return {}, ('SPEC TABLE: build.spec_table %r is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or '
+                'cell state was read, and no slider can exist on this body' % st), None
 
 
 def _axis_letter(s):
@@ -483,7 +490,10 @@ def main(provp, outdir, name=None):
     if miss:
         print('ERROR', miss); print('cannot render: no artifacts written'); return 3
     scene = read_scene(glb)
-    T = spec_table(P, os.path.dirname(os.path.abspath(provp)))
+    T, spec_note, spec_err = spec_table(P, os.path.dirname(os.path.abspath(provp)))
+    if spec_err:
+        print('ERROR', spec_err); print('contract violated: no artifacts written'); return 2
+    if spec_note: notes.append(spec_note); print('NOTE ', spec_note)
     cpath = os.path.join(os.path.dirname(os.path.abspath(provp)), 'corrections.json')
     for w in apply_corrections(P, load_corrections(cpath)):
         print('NOTE  correction: %s = %s (manifest had %s) - %s' % (w['field'], w['value'], w['manifest'], w['source']))
