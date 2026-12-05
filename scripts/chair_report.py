@@ -199,10 +199,16 @@ else:
     _cr_clause = ('creases: %d of %d edges (%.2f%%) over %g deg at h = %s and %d of %d (%.2f%%) at h = %s; concave over %d and %d'
                   % (cr['over'], cr['edges'], 100 * cr['fraction'], THR, k, cr2['over'], cr2['edges'], 100 * cr2['fraction'], k2,
                      cr['concave_over'], cr2['concave_over']))
-_floor = (('at least %.2f mm = %.2f cells' % (1000 * rep['sheets']['min_separation'], rep['sheets']['min_separation'] / href))
-          if rep['sheets'].get('min_separation') else 'no opposed pair within 3x the threshold')
-line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s (thinnest opposed pair %s vs %.1f mm cell) | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | %s') % (
-    PASS, H8, vd['fold_backs'], vd['resolution_floor'], _floor, cr['median_edge_mm'],
+# THE MEASURED MINIMUM IS AN UPPER BOUND, NOT A LOWER ONE: a finer cell finds more pairs, so the value can only fall as
+# the cell refines (6.62 mm at 4.0, 5.58 at 3.0, 5.48 at 2.5). And a sampled minimum is a FAILURE TO FIND, not a proof
+# that nothing thinner exists between samples. So the line states what was found, at which cell, and how far above the
+# threshold - never "at least".
+_sep = rep['sheets'].get('min_separation')
+_floor = (('no opposed pair thinner than %.2f mm found at h=%.1f mm (%.2f cells, %.2fx the threshold; converging from above - a sampled minimum can only fall as the cell refines)'
+           % (1000 * _sep, 1000 * href, _sep / href, _sep / rep['sheets']['threshold']))
+          if _sep else 'no opposed pair (solid members)')
+line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s %s | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | %s') % (
+    PASS, H8, vd['fold_backs'], vd['resolution_floor'], _floor,
     vd['self_intersection'], rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1), _cr_clause)
 R['verdict_line'] = line
 open(os.path.join(D, TAG + '_verdict.txt'), 'w').write(line + '\n')
@@ -251,7 +257,7 @@ if os.path.exists(_sp):
     _pm = 1.0 / _sc if _sc else 0.0
     _line = ('SCALE BAR measured from the saved file: %d px at %.1f px/m = %.4g m (+/- %.4g m, one pixel), declared %.4g m'
              ' - %s' % (_best, _sc, _meas, _pm, _decl,
-                        ('agrees within one pixel' if abs(_meas - _decl) <= 1.5 * _pm else 'DISAGREES by %.1f%%' % (100 * (_meas / _decl - 1) if _decl else 0.0))))
+                        ('agrees within two endpoint pixels' if abs(_meas - _decl) <= 2.5 * _pm else 'DISAGREES by %.1f%%' % (100 * (_meas / _decl - 1) if _decl else 0.0))))
     _parts.append(_line)
     _out2 = _I.open(_sp).convert('RGB')
     _bh2 = 20 * len(_parts) + 14

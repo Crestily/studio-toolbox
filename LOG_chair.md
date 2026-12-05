@@ -330,3 +330,31 @@ within 3x the threshold (the timber chair is solid members, so it has no two she
 0 crossing pairs, plane-straddle-only 1411 | creases 19301 of 387942 (4.98%) at h=3.0 mm and 15579 of 216444 (7.20%) at
 h=4.0 mm, concave 2023 and 1451. The timber crease population is three times the moulded one, which is the shape: every
 edge of a square member is a hard edge and a visible boolean.
+
+## The floor, stated the way it can be supported (pass 12), and two laws
+
+LAW, and it is the argument for the third cell: A MARGIN THAT GROWS IN CELLS AS THE CELL REFINES IS A GEOMETRIC
+CLEARANCE; ONE THAT SHRINKS IS THE SAMPLING. 1.66 -> 1.86 -> 2.19 cells while the pair went 6.62 -> 5.58 -> 5.48 mm. If
+the thinnest pair were an artefact of the sampling, refining the cell would shrink the margin; it grows, so the clearance
+is real geometry and the verdict gets STRONGER at the finest cell.
+
+LAW, from the same measurement: A SAMPLED MINIMUM IS AN UPPER BOUND AND A FAILURE TO FIND, NOT A PROOF. A finer cell finds
+more pairs, so the measured minimum can only fall as the cell refines; and nothing can be said about the gaps between
+samples. So the verdict line says what the instrument found and how far above the threshold it is, never "at least":
+"resolution floor: PASS | no opposed pair thinner than 5.48 mm found at h=2.5 mm (2.19 cells, 2.19x the threshold;
+converging from above - a sampled minimum can only fall as the cell refines)". Quoting the finest cell is both the
+truest and the strongest statement; quoting a middle cell throws the stronger result away.
+
+PASS 12 is that sheet: reference h=2.5 mm, second cell h=3.0 mm, split shading, creases 10212 of 1108884 (0.92%) at
+2.5 mm and 8724 of 766200 (1.14%) at 3.0 mm, self-intersection 0 crossing pairs with 1236 plane-straddle-only.
+
+TIMBER, "none mm". The timber chair is solid members and has no two sheets to be thin, so the floor sentence reads "no
+opposed pair (solid members)" instead of a value slot pretending to be a length. Its crease population, 4.98% at 3.0 mm
+against 7.20% at 4.0 mm, is about three times the moulded one at both cells, and that is the SHAPE rather than a fault:
+every edge of a square member is a hard edge and a visible boolean, which is what the brief asked for. A reader who sees
+three times the creases will otherwise read three times the trouble.
+
+SCALE BARS, PROJECT CONVENTION. Three agents reached the same answer independently tonight: a bar drawn with a line of
+width w spans its endpoints inclusively, so measuring the drawn bar out of the saved file reads one to two pixels long,
+and the honest form is the measured value with the one-pixel equivalent beside it and the declared value beside that -
+"62 px at 587.3 px/m = 0.1056 m (+/- 0.0017 m, one pixel), declared 0.1024 m - agrees within two endpoint pixels".
