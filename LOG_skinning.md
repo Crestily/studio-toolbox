@@ -3660,3 +3660,37 @@ LOAD, recorded because it explains the swing and must not be "fixed" away: this 
 one core, so any plan built here is sized for a CONTENDED machine. On a quiet box the same plan looks over-provisioned and
 on a busy one under-provisioned. Do not tune the estimates to match whichever box you happen to be on - record the load
 beside the cost, which the gate now does.
+
+## 2026-12-05 10:06 - THE GAP, MEASURED: 0.05 mm at the corner, and rho is not a stand-in for it
+
+WHY THIS ENTRY. Main agent asked for the closest approach of the two raw surfaces along the jaw corner - the number rho has
+been standing in for - because if rho is a stand-in for a measured gap the skinning test tests the geometry, and if it is
+not, the test tests a constant. The second is what the numbers say.
+
+THE NUMBER, one grid (651 stations, 5 mm, both directions), fields only, no mesh:
+  root | rho mm | jaw -> head min mm (at x, z) | head -> jaw min mm (at x, z) | rho/gap
+  1.00 |  60.0  | 0.052 at (0.975, 1.585)      | 0.226 at (1.035, 1.535)      |  1155
+  0.75 |  60.0  | 0.079 at (0.910, 1.545)      | 0.050 at (1.005, 1.535)      |   763
+  0.45 |  60.0  | 0.088 at (0.935, 1.545)      | 0.091 at (1.005, 1.520)      |   683
+THE CLOSEST APPROACH AT 0.75 IS 0.050 mm AND IS DIRECTION-DEPENDENT - 0.079 from the jaw's sheet toward the head, 0.050 the
+other way - which is why the instrument measures both: a closest approach from one sheet alone is a statement about that
+sheet's sampling. Over the whole band the MEDIAN gap is 18.71 mm, so the corner is a near-touch in a small region.
+
+SAMPLING, AND IT IS PART OF THE NUMBER. The minimum is a minimum over stations and falls as the grid refines: 0.39 mm on a
+10 mm grid (176 stations) and 0.050 mm on a 5 mm grid (651 stations) at the same root and the same body. THE HONEST FORM IS
+"below 0.1 mm on a 5 mm station grid, 0.39 mm on a 10 mm grid", never a bare distance - a bare distance reads the grid, not
+the surfaces.
+
+METHOD, no mesh anywhere: for each station (x, z) in x 0.900-1.050, z 1.500-1.600, march y from outside in and bisect (45
+steps, y in [0, 0.160] m) for the outermost y where a raw field is inside; that point is ON that raw surface. Distance from it
+to the other raw surface is |phi| / |grad phi| at the point - first-order, read at the point, not a mesh length. Instrument
+core/gap1.py, with a ROOTS override added today so the same grid applies to any candidate.
+
+RHO IS NOT THE GAP AND DOES NOT READ IT. rho = fillet x min(head radius at the joint's u, jaw root radius): a function of
+the two SECTION radii, computed at build time, with no inter-surface distance anywhere in it. At 0.75 that is 42.4 mm
+derived, or 60.0 mm with the frozen override, against a 0.05 mm gap - a ratio of 763, not the 1 to 10 that gap1's own P3
+predicted. SO A TEST THAT VARIES RHO VARIES A CONSTANT DERIVED FROM THE SECTIONS; it tests the sections, not the slot. The
+gap is measured; rho is not, and must not be quoted as evidence about the corner.
+
+THE TWO NUMBERS THAT ARE GEOMETRY: the gap above (resolution-limited, quoted with its grid) and the crossing angle at the
+closest point, 43.2 degrees at 0.75 on the 10 mm grid.
