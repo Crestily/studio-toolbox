@@ -146,7 +146,8 @@ core/test_trimbool1.py  # 1.5 s: the trimmed-boundary audit's two controls and i
                         # topology check separates them. The malformed-loop body is closed, manifold and PASSES the audit: that
                         # is the hole this pair of pins exists to keep visible. The conforming cut keeps zero bowties and identical
                         # seam edge sets, and the four-patch body CLOSES (SOLID, 0 boundary edges) only when the crossing is solved
-                        # ON THE RIM - the chord-crossing body is kept as the control: 8 boundary edges, still open, still asserted.
+                        # ON THE RIM. THE CHORD-CROSSING BODY IS THE CONTROL AND IT STILL FAILS: 8 boundary edges, still open, and
+                        # the pin asserts that too - the failure was KEPT, not fixed, so neither half can be read alone.
 core/test_bool1_nudge_gate.py  # 0.4 s: NOT MINE - the boolean lane's, pushed at c38cb05 OUTSIDE this list, which made
                                # scripts/check_pins_coverage.py red on origin and stopped every gate run in the repo. Registered here
                                # by the trim lane to unblock the gate, measured 10/10 green at 0.37 s. If it is that lane's pin to

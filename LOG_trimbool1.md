@@ -1233,6 +1233,11 @@ unchanged, and moving it is the rim application's job, not the cut's. The 3.2369
 was before this fix; what changed is only that the crossing vertex is now a point of the boundary curve instead of a point on a
 chord across its corner.
 
+## 11:35 - the gate lesson, one line
+
+A FLOOR ROW NAMES A UNIT, NOT A SLOW PIN. 22 stale floor rows from 08:38-08:45, each written when a UNIT was killed, priced every
+unit holding those pins at ~200 s and made the window guard refuse the whole set; deleting the floor rows and re-measuring priced
+the units at 14-48 s. Look at the floor rows before splitting a test.
 
 ## 11:55 - the plain cut call can no longer return an open body
 
