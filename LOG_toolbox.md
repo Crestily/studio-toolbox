@@ -2068,3 +2068,29 @@ the rest of tonight - a mechanism answering a coarser question than the one aske
 pins.txt now diffs BY LINE: the tests named on the lines a diff ADDS come into scope and nothing else is dragged in by the file's
 existence. The rest of the gate files (pins.py, commit.sh, gate.py, pinrun.py, pin_count.py, expected_red.txt, never_ran_ok.txt) still
 force the whole set, because a change to them changes what every pin means.
+
+## A placeholder must never refuse a run, and the budget must reach the heaviest unit (2026-12-05, 02:11)
+
+TWO MECHANISMS, ONE FAULT: a number that stands where a measurement belongs, deciding whether work happens.
+
+1. NEVER REFUSE ON A DEFAULTED QUANTITY (287dd18). The compiler agent's refusal read "unit 1 of 3 is estimated at ~70 s and this box
+   swings 2.10x (a default, no pin here has been measured twice), so its worst case is 147 s against a 100 s bound". 147 = 70 x 2.10,
+   and the 2.10 is a PLACEHOLDER: nothing in that clone had been measured twice. So the refusal was produced entirely by the default,
+   and it refused the run that would have replaced it. The swing is re-derived from this clone's own records on every run, so the rule
+   is now: a unit whose refusal depends on a DEFAULT runs and is measured; if the bound kills it that is exit 7 UNOBSERVED, the bound is
+   recorded as a FLOOR, and the next run refuses on that measurement instead. Refusal belongs to a quantity that was measured and
+   exceeded its bound. BOTH BRANCHES OBSERVED: with pin_costs.json emptied, "MEASURING, NOT REFUSING: unit 6 of 6 is estimated at ~9 s
+   and its worst case of 18 s is that estimate times 2.10x - and 2.10x is a DEFAULT ... so this unit RUNS"; with the clone's 31
+   twice-measured pins in place, the same command prints "REFUSED BY THE BOUND GUARD (STUDIO_PIN_BOUND=1 s) ... swings 1.20x (from 31
+   pin(s) measured more than once) ... worst case 20 s against a 1 s bound".
+
+2. THE BUDGET MUST REACH THE HEAVIEST UNIT. It was 85 s against mesh ~20-35 s plus pin1 ~40-70 s, so on this box the gate could never
+   reach pin1 in one invocation: it completed across two, reported GATES INCOMPLETE in between, and the natural behaviour under time
+   pressure is to run it twice, see green on the second and never notice the first run skipped a unit. commit.sh now sizes the budget
+   from the estimates it just parsed - heaviest single unit plus mesh, plus 10 per cent - raises it and SAYS SO, and prints the largest
+   single unit beside the budget so a mismatch is visible before a run rather than after one.
+
+THE FAMILY, named because there are now four instances and they are one fault: an unmeasured PIN priced at the largest measured cost
+(became 447 s); an unmeasured SWING defaulted to 2.10x (became 147 s); a KILLED BOUND stored as a cost (a floor read as a measurement,
+became 100 s); and a solver's target reported as a measurement (the compiler agent's arc). Every one is a placeholder standing where a
+measurement belongs, and every one produced a number that looked like evidence.

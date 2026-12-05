@@ -329,6 +329,23 @@ else
   echo "NOTE: the mesh gate has no measured cost yet (.git/mesh_cost absent), so the budget counts it as 50 s. That is a default, not a measurement." >&2
 fi
 _est_of() { printf '%s' "${_est[$1]:-30}"; }
+# THE BUDGET MUST HOLD THE HEAVIEST UNIT PLUS WHATEVER RUNS BEFORE IT. It did not: on this box mesh is ~20-35 s and pin1 ~40-70 s, so an
+# 85 s budget could never reach pin1 in one invocation and the gate completed only across two - which makes completion depend on how
+# many times the gate was invoked, and the natural behaviour under time pressure is to run it twice, see green on the second and never
+# notice the first skipped a unit. Sized here from the estimates that were just parsed, and PRINTED beside them, so the mismatch is
+# visible before a run rather than after one.
+_max_u=0; _max_name=""
+for _u in $_seq; do
+  _e="$(_est_of "$_u")"
+  [ "$_e" -gt "$_max_u" ] && { _max_u="$_e"; _max_name="$_u"; }
+done
+_need=$(( _max_u + ${_est[mesh]:-0} ))
+if [ "$_budget" -lt "$_need" ]; then
+  _old_budget="$_budget"
+  _budget=$(( _need + _need / 10 ))
+  echo "BUDGET RAISED from ${_old_budget} s to ${_budget} s: the heaviest unit is ${_max_name} at ~${_max_u} s and mesh is ~${_est[mesh]:-0} s, so a budget of ${_old_budget} s could not reach ${_max_name} in one invocation. A gate whose completion depends on how many times it was invoked is a gate that reports green on the second run over a unit the first one skipped." >&2
+fi
+echo "BUDGET ${_budget} s; heaviest single unit ${_max_name} ~${_max_u} s; mesh ~${_est[mesh]:-0} s; the budget is sized to reach the heaviest unit in one invocation." >&2
 # WHAT A UNIT EXECUTED IS PART OF ITS VERDICT. The state file holds one line per unit that ran: name, files, assertions. "rc=0 in
 # 0 s" was printed for a unit whose pins were all out of scope - a green line over work that never happened. The counts travel
 # with the unit, so the completion line can state what the set actually looked at, across every invocation and not just this one.
