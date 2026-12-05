@@ -1087,6 +1087,7 @@ def _retriangulate_pair(tr, st):
     return False
 
 
+REFUSED_SITES = []  # 8:31 AM, the register check: (face key, refused piece, centroid) per refusal in the pass now running
 DECISIONS = []      # 8:29 AM, the cascade instrument: (round, face centroid rounded to 1e-6, 'add'|'refuse') per decision
 RES_SITES = []      # 8:22 AM, the attribution instrument: one record per residue swap attempt in the pass now running
 RES_REPORT = []     # one record per pass that left open edges or made swap attempts
@@ -1094,7 +1095,7 @@ RES_REPORT = []     # one record per pass that left open edges or made swap atte
 
 def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
-    del RES_SITES[:]                                  # the attribution is per pass; nothing carries over
+    del RES_SITES[:]; del REFUSED_SITES[:]            # the attribution and the refusal check are per pass; nothing carries over
     # A PASS THAT GIVES UP MUST SAY SO (main, 2:17 AM). The loop used to leave through the same `break` for a closed body and for one
     # still carrying open edges, so the caller could not tell "nothing to do" from "gave up" - the same shape as a gate line that is
     # silent both on success and on not-running. Measured 2:18 AM: on the 360207-face pass-through body the pass took 225 open
@@ -1213,6 +1214,12 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                             continue
                     if os.environ.get('DEC_TRACE'):
                         DECISIONS.append((int(_rd), tuple(np.round(np.asarray(V[F[f]], float).mean(axis=0), 6)), 'refuse'))
+                    if os.environ.get('RES_TRACE'):
+                        _rp = tuple(int(x) for x in tr)
+                        REFUSED_SITES.append(dict(piece=_rp, face=tuple(int(x) for x in F[f]), why=str(_clause),
+                                                  edges=[(min(_rp[i], _rp[(i + 1) % 3]), max(_rp[i], _rp[(i + 1) % 3])) for i in range(3)],
+                                                  centroid=tuple(map(float, np.asarray(V[np.asarray(_rp, np.int64)], float).mean(axis=0))),
+                                                  area=0.5 * float(np.linalg.norm(np.cross(V[_rp[1]] - V[_rp[0]], V[_rp[2]] - V[_rp[0]])))))
                     _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause); _why_f.append(_why)
                     FIX_LAST.setdefault('stuck', []).append(dict(clause=_clause, tri=tuple(int(x) for x in tr), face=tuple(int(x) for x in F[f]),
                         edges=[(min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])), _ecnt.get((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), 0)) for _i in range(3)]))
@@ -1558,7 +1565,10 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     acc=[_r['accepted'] for _r in RES_SITES], open_mid=[tuple(map(float, m)) for m in _mid[:4000]],
                     res_cent=[tuple(map(float, _r['centroid'])) for _r in RES_SITES],
                     pro_cent=[tuple(map(float, _r['pro_centroid'])) for _r in RES_SITES],
-                    res_v=[_r['res_v'] for _r in RES_SITES], pro_v=[_r['pro_v'] for _r in RES_SITES])
+                    res_v=[_r['res_v'] for _r in RES_SITES], pro_v=[_r['pro_v'] for _r in RES_SITES],
+                    refused=[dict(piece=_q['piece'], face=_q['face'], why=_q['why'], edges=_q['edges'],
+                                  centroid=_q['centroid'], area=_q['area']) for _q in REFUSED_SITES],
+                    open_edges=[tuple(int(x) for x in e) for e in _open[:4000]], _V=np.array(V, float, copy=True))
         RES_REPORT.append(_rec)
     LAST.setdefault('tj_passes', []).append(_tj)
     if _tj['open_after'] and not QUIET_RETRY:

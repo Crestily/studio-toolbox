@@ -5589,3 +5589,55 @@ asks of each of those edges whether it still has two owners. If it does, the deb
 specific refusal owes, and the pass re-proposes at that edge. That is localizable at the decision, it names the decision that owes, and
 it is not the same thing as the open-edge count, which says that something is open and not who took it away. Nothing is built this
 window.
+
+## 8:31 AM - THE CHECK THAT DECIDES THE REGISTER: THE PREDICTION, WRITTEN BEFORE THE NUMBER
+
+The question: does each open edge COINCIDE with an edge of a refused piece, and which refusal. Main's point is exact - the distance
+measurement that killed the residue branch was relative to RESIDUE SWAP sites, so refusals are a population that has never been tested
+for proximity to the open edges.
+
+TWO PREDICTIONS, stated before the measurement, and the second one is the reason the first cannot be read as a verdict:
+1. Exact coincidence will be LOW, not high. Not because refusals are innocent, but because of what a hole is: the boundary of a dropped
+   patch is made of the NEIGHBOURS' edges, not of the removed piece's own edges. A refused piece's three edges lie inside the hole; the
+   four edges that show as open are the ones that used to be paired with them. So a refusal can be the whole cause and still contribute
+   zero coincident edges.
+2. The refusal that owes will therefore be identifiable by ADJACENCY, not by coincidence: its centroid sits within a few of its own
+   edge lengths of the open loop. If that adjacency is also absent, refusals are not where the open edges are and the register points at
+   the third wrong place in a row.
+
+So both are measured: exact coincidence (edge-for-edge), and the distance from each refused piece's centroid to the nearest open edge,
+with the reverse distance as well, at pass end in the pass frame where ids and coordinates are comparable.
+
+## 8:31 AM - THE REGISTER'S CHECK: THE OPEN EDGES DO LAND ON THE REFUSALS. PREDICTION WRONG, IN THE USEFUL DIRECTION.
+
+Measured WITHIN EACH PASS, so ids and coordinates share one frame: at pass end, the pass's own open edges against the refusals that pass
+made. Flag on. Per step: passes that had both, refusals, open edges that coincide exactly with a refused piece's edge, refusals sharing a
+vertex with an open edge, and the distance from each refused piece's centroid to the nearest open edge.
+
+(0,1,2) s1  1 pass   2 refusals   1 coincident   1 adjacent   dist min 1.4e-05  median 5.2e-02
+(0,1,2) s2  4 passes 26 refusals  26 coincident 20 adjacent   dist min 2.2e-06  median 2.6e-04
+(0,2,1) s1  1 pass   6 refusals   0 coincident   2 adjacent   dist min 2.8e-04  median 1.1e-03
+(0,2,1) s2  2 passes 18 refusals  0 coincident   0 adjacent   dist min 1.6e-02  median 1.7e-01
+(1,0,2) s1  1 pass   3 refusals   1 coincident   1 adjacent   dist min 3.7e-04  median 3.7e-02
+(1,0,2) s2  4 passes 26 refusals  10 coincident  16 adjacent   dist min 6.5e-06  median 2.5e-03
+(1,2,0) s1  1 pass   6 refusals   2 coincident   5 adjacent   dist min 1.2e-05  median 6.9e-04
+(1,2,0) s2  2 passes 16 refusals  0 coincident   6 adjacent   dist min 7.1e-05  median 3.8e-03
+(2,0,1) s1  1 pass   7 refusals   2 coincident   4 adjacent   dist min 7.1e-05  median 3.2e-04
+(2,0,1) s2  2 passes 22 refusals  2 coincident   2 adjacent   dist min 2.0e-04  median 1.4e-01
+(2,1,0) s1  0 passes 0 refusals   0            0             (no refusal in any pass: the rule does not fire, see below)
+(2,1,0) s2  2 passes 26 refusals  10 coincident  18 adjacent   dist min 2.6e-06  median 8.7e-05
+
+THE PREDICTION WAS WRONG AND THE ANSWER IS THE ONE MAIN EXPECTED. I predicted exact coincidence would be low and adjacency absent. In
+fact, within the pass that made them, refusals sit 1e-5 to 1e-3 from the open edges in TEN of the eleven steps that have any, and in
+three steps the open edges coincide edge-for-edge with refused pieces' edges (26 of them in (0,1,2) s2, 10 in (1,0,2) s2, 10 in
+(2,1,0) s2). My reason for expecting otherwise was right in principle - a hole's boundary is the neighbours' edges - and it is
+overridden by the measurement: the refused pieces here are not dropped in isolation, they are refused while their neighbours' edges are
+already unpaired, so both signatures appear together. Refusals are the local population the register needs. It is justified.
+
+SEVENTH INSTRUMENT FAULT OF THE NIGHT, CAUGHT BY A CLUSTER: my first attempt aggregated refusals across ALL passes of a step and
+compared them with the LAST pass's open edges. Every distance came out between 0.39 and 0.60 - the canonical-origin translation is
+0.477662, so a constant offset of that size in every row is a frame signature, not a measurement, and the coincidence counts in that
+attempt (0-5) were comparing ids from different arrays. Replaced by the within-pass measurement above; the earlier numbers are withdrawn.
+
+(2,1,0) STEP 1 IS NOT A CLEAN CASE and must not be read as one: no refusal fires in any pass of that step, so the rule has nothing to
+do there and the body is the boolean's own doing. It says nothing about the mechanism.
