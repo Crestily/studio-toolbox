@@ -474,3 +474,10 @@ what an amplifier does and not what a source does.
 
 That is the same finding as gap 3 in the report, seen at the pan instead of at the cove: a field offset is a distance only
 where |grad| = 1, and where it is not, the extracted surface is displaced by an amount that varies with the cell.
+
+TIMBER SECTION SERIES, VERIFIED. 24 panels over the height. The 32 mm seat is sampled by four sections at about 8 mm
+steps (50, 52, 52 and 53 per cent of the height) against a 17 mm step elsewhere, so the dense band is present on the
+timber series too. Below the seat, four leg loops of about 1000 mm2 each sum to 4014 mm2, which is 4 x a 24-32 mm square
+member; at 50 per cent the loop jumps to 202331 mm2, the seat; and the dish contour appears again at 52 per cent as a
+14144 mm2-class circle identified by area rather than by eye. The area progression annotates the largest section with its
+position, so the step is named rather than left to the reader.
