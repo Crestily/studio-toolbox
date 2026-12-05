@@ -34,7 +34,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = os.path.join(ROOT, 'core')
 SCENES = os.path.join(ROOT, 'scenes')
 BASELINE = os.path.join(CORE, 'scene_refs_baseline.txt')
-EXPIRY_DAYS = 14
+# SEVEN DAYS, NOT FOURTEEN. This register holds ONE class - a name that does not exist on its module - and that class is not a
+# warning, it is a scene that cannot run at all: every green report that rests on that scene is resting on something that never
+# executed. Fourteen days was the generic register's clock and it is too long for a hard miss. There is no softer class in this file,
+# so there is one clock. At expiry the line names the entry's own note, which is where the scene and its owner are written.
+EXPIRY_DAYS = 7
 DYNAMIC_MARKERS = ('exec(', 'globals()[', 'def __getattr__')
 
 
@@ -180,9 +184,9 @@ def scan():
 
 def load_baseline():
     """{key: recorded_date} from core/scene_refs_baseline.txt; `scene  module.name  YYYY-MM-DD  # note`."""
-    entries = {}
+    entries, notes = {}, {}
     if not os.path.exists(BASELINE):
-        return entries
+        return entries, notes
     for ln, raw in enumerate(open(BASELINE, encoding='utf-8'), 1):
         line = raw.split('#', 1)[0].strip()
         if not line:
@@ -192,14 +196,17 @@ def load_baseline():
             print('BASELINE UNREADABLE line %d: %r - needs `scene  module.name  YYYY-MM-DD`' % (ln, raw.strip()))
             entries[('<unreadable>', str(ln), '')] = '0000-00-00'
             continue
-        entries[(parts[0], parts[1].rsplit('.', 1)[0], parts[1].rsplit('.', 1)[1])] = parts[2]
-    return entries
+        _k = (parts[0], parts[1].rsplit('.', 1)[0], parts[1].rsplit('.', 1)[1])
+        entries[_k] = parts[2]
+        if '#' in raw:
+            notes[_k] = raw.split('#', 1)[1].strip()
+    return entries, notes
 
 
 def main():
     import datetime
     found, checked, nscenes, dynamic = scan()
-    base = load_baseline()
+    base, _notes = load_baseline()
     print('SCENE REFERENCES: %d scene file(s), %d repo-module reference(s) checked' % (nscenes, checked))
     if dynamic:
         print('DYNAMIC: %d scene(s) bind names at runtime, invisible to this check: %s'
@@ -225,8 +232,8 @@ def main():
     for k in stale:
         print('  STALE      %s  %s.%s  (recorded %s, no longer occurs - delete the line)' % (k[0], k[1], k[2], base[k]))
     for k, d, age in expired:
-        print('  EXPIRED    %s  %s.%s  (recorded %s, %s days old, limit %d)'
-              % (k[0], k[1], k[2], d, age if age >= 0 else 'unreadable', EXPIRY_DAYS))
+        print('  EXPIRED    %s  %s.%s  (recorded %s, %s days old, limit %d)  %s'
+              % (k[0], k[1], k[2], d, age if age >= 0 else 'unreadable', EXPIRY_DAYS, _notes.get(k, '')))
 
     print('BASELINE: %d recorded, %d still occur, %d new, %d stale, %d expired (limit %d days)'
           % (len(base), len(found) - len(new), len(new), len(stale), len(expired), EXPIRY_DAYS))

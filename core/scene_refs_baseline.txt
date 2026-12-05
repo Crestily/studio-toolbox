@@ -2,7 +2,8 @@
 # Read by core/test_scene_refs.py. Every line here is a scene that CANNOT run: the attribute access raises at import.
 # Format: scene  module.name  recorded-YYYY-MM-DD  # note
 # Rules, from the test: a reference not listed here FAILS on the commit that introduces it; a line that no longer occurs
-# FAILS until deleted; a line older than 14 days FAILS, and there is no renewal. Fix the scene, then delete the line.
+# FAILS until deleted; a line older than SEVEN days FAILS, and there is no renewal. Seven, not fourteen: this register holds one
+# class and it is a scene that cannot run at all. Fix the scene, then delete the line.
 # The date is the day the register was opened, not the day the defect was introduced - the defect is older than the
 # register, which is the point: none of these was ever caught by anything.
 _tree5_settings.py       tree5.Scene                    2026-12-05  # the settings dump reads T.Scene; tree5.py has no Scene - helper, route to its owner
