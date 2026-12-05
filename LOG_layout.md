@@ -663,3 +663,18 @@ The phase cannot be held fixed as an input because `surfpat1.face_array` has no 
 So half the parent's test is done (pitch at fixed count) and the other half (phase at fixed pitch) needs the phase to become an input first.
 NEXT: place the cutters from the ring positions in `scenes/tower_openings.py` instead of letting face_array distribute them per face - that makes
 the phase explicit and printable, the count reproducible, and retires the caveat line.
+
+### The ring's own positions, and what they say about the 88
+`scripts/probe_ring_phase.py` computes where the module rule's openings actually fall: arc length from the plan's seam (the front centre,
+azimuth 0), the first opening after the seam pier, then one every module. Drum 0: perimeter 90.783, n 45, module 2.0174, seam pier 0.900;
+centres 1.450, 3.467, 5.485, 7.502, 9.520, 11.537 (gaps all 2.0174); the first centre sits at (1.450, -12.300) with outward normal
+(0, -1), which is the front face. Counts on the two faces the builder cuts:
+  drum 0 n 45: flat runs (|ny| > 0.99) 16, within side_cos 0.90 20
+  drum 1 n 37: 14 / 16      drum 2 n 29: 11 / 13      drum 3 n 21: 8 / 9
+  totals: design 132, flat-run placements 49, side_cos placements 58
+So the ring says 58 placements where the per-face grid cuts 88. The reason is not the rule: `surfpat1.face_array` takes the patch the
+side_cos criterion selects (~24 m of plan on this drum, corners included) and then derives its OWN column pitch from that patch length, so
+its columns are not the ring's columns and its pitch is not the ring's module. Wiring the ring in therefore changes the picture (88 to 58,
+or 49 if only the flat runs are cut) as well as the phase, and the sheet's placements line changes with it. That is the decision to take
+before the wiring, not after: which of the ring's openings the builder cuts - every one within side_cos of the two directions (58), or the
+flat runs alone (49) - because that is what the picture will show.
