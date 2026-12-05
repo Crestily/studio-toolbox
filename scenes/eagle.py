@@ -490,6 +490,66 @@ def _vane(P, th):
     return V, np.array(F, int)
 
 
+def tail_fan_carrier(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=0.22, droop=None,
+                     nu=26, nv=8):
+    """THE FAN ONTO ITS CARRIER, through core/inherit1.from_carrier with BANDS.
+
+    The hand-built fan below places each rectrix independently and stacks them by rank along ONE normal. That happens to
+    be crossing-free (all the planes are parallel), but it cannot express what a fan on a rump needs: the fan follows the
+    rump's surface, and each rectrix is a function of the one beneath it. Here the fan's own plane is the carrier (as wide
+    as the FAN, not one vane), and every rectrix is a band that WALKS across it as u grows.
+
+    What the band form has to express, and does:
+      - the fan angle: the band's centre walks with u as u * sin(a) in the carrier's v units;
+      - STAGGER (the middle pair longest): each rectrix gets its own u1 = L_i / L;
+      - the rounded tip: the band NARROWS above u = 0.85 on the same ellipse the hand-built fan uses;
+      - thickness: the same lens profile as a function of u and v.
+    """
+    import inherit1 as I
+    if int(os.environ.get('ETAILCARRY', '1')):
+        return tail_fan_carrier(n=n, L=L, W=W, th=th, gap=gap, spread=spread, stagger=stagger, droop=droop,
+                                nu=nu, nv=nv)
+    droop = TAIL_DROOP if droop is None else droop
+    p0 = np.array(TAIL_BASE)
+    p1 = np.array([-0.410, 0.0, 0.108]); p1 = p0 + (p1 - p0) * TAIL_SCALE
+    ax = (p1 - p0) / np.linalg.norm(p1 - p0)
+    up = np.array([0.0, 0.0, 1.0])
+    lat = np.cross(up, ax); lat /= np.linalg.norm(lat)
+    wid = up - (up @ ax) * ax; wid /= np.linalg.norm(wid)
+    ax = ax * np.cos(np.radians(droop)) + wid * (-np.sin(np.radians(droop)))
+    ax /= np.linalg.norm(ax)
+    FW = 2.0 * L * np.sin(np.radians(0.5 * spread)) + W          # the carrier spans the FAN
+    camber = 0.006
+    uu = np.linspace(0.0, 1.0, 40); vv = np.linspace(-1.0, 1.0, 24)
+    U, V = np.meshgrid(uu, vv, indexing='ij')
+    C = dict(P=(p0[None, None, :] + (U * L)[..., None] * ax[None, None, :]
+                + (V * 0.5 * FW)[..., None] * wid[None, None, :]
+                + (camber * (1.0 - V ** 2))[..., None] * lat[None, None, :]), T=th)
+    half = (0.5 * W) / (0.5 * FW)
+    rects = []
+    for i in range(n):
+        a = np.radians(-0.5 * spread + spread * i / (n - 1))
+        Li = L * (1.0 - stagger * abs(i - 0.5 * (n - 1)) / (0.5 * (n - 1)))
+
+        def band(t, a=a, half=half):
+            t = np.asarray(t, float)
+            c = t * L * np.sin(a) / (0.5 * FW)
+            tip = np.where(t > 0.85, np.sqrt(np.clip(1.0 - ((t - 0.85) / 0.15) ** 2, 0.0, 1.0)), 1.0)
+            return c - half * tip, c + half * tip
+        rects.append((0.02, Li / L, band))
+    grids, rep = I.from_carrier(C, rects, gap=gap, nu=nu, nv=nv)
+    out = []
+    for g in grids:
+        sv = g['U']; q = 0.5 * (g['V'] + 1.0)
+        Tv = th * np.sqrt(np.clip(1.0 - (2 * q - 1) ** 2, 0.0, 1.0)) * (1.0 - 0.75 * sv)
+        out.append(_vane(g['P'], np.maximum(Tv, 0.12 * th)))
+    tipr = [np.linalg.norm(np.asarray(g['P'], float)[-1, :, :] - p0, axis=1).max() for g in grids]
+    print('tail fan on its carrier: %d rectrices as BANDS on one carrier %.0f mm wide (the fan, not one vane); '
+          'lift to %.1f mm; end radii %.0f..%.0f mm'
+          % (len(grids), 1000 * FW, 1000 * rep['lift_last'], 1000 * min(tipr), 1000 * max(tipr)))
+    return out
+
+
 def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=0.22, droop=None, nu=22, nv=7):
     """A fan of n rectrices on the tail's own plane: each vane a rectangle in that plane, rotated about the tail root,
     and separated in RANK along the plane's normal by rank*(th + gap) - an offset family, so crossing is impossible

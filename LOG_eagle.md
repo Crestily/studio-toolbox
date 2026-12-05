@@ -719,3 +719,51 @@ So the answer at low curvature is to stop using the construction, not to increas
 domain is worth three that only state a result.** For a strongly curved carrier - a tail fan, a whorl on a bud - the
 per-sheet behaviour should be the clear case rather than the crossing one; if it is not, that is a finding about the
 threshold.
+
+## 295 IS AN X-EXTENT, NOT A LENGTH
+
+The tail fan's declared vane length is 330 mm. The built fan measures 295 mm in world x. Those are not the same quantity:
+**an x-extent is a projection of the fan onto a world axis, and a vane length is a length.** Computed from the
+construction (scenes/tail_probe.py, analytic - no mesh):
+
+- extent ALONG THE FAN'S OWN AXIS: **330.0 mm** - the longest rectrix, exactly as declared.
+- X-EXTENT, with the fan's stagger: 273.7 mm. Without stagger (every vane full length): 299.4 mm.
+
+So the fan's length is not 35 mm short; it is exactly right, and the number that looked short was measuring a different
+thing. The scene's 295 sits between the two x-extents because the fan is skewed (the width direction is not perpendicular
+to the drooped axis: wid . axd = -sin 12 deg), so the x-extent is set by the outer rectrices and not by the longest one.
+**The number does not need closing. The label on the sheet needs fixing.**
+
+## THE OPERATOR EXPRESSES A TAIL FAN
+
+`inherit1.from_carrier` with bands, carrier as wide as the FAN (289 mm, not one vane): 9 rectrices, clearance **exactly
+1.00x on all eight adjacent pairs** (bands overlap over 100% of the length on every pair). The band form carries
+everything the hand-built fan carried:
+
+- the fan angle: the band's centre walks with u as u * sin(a);
+- STAGGER, the middle pair longest: each rectrix gets its own u1 = L_i / L - a per-sheet u1, which the operator takes;
+- the rounded tip: the band NARROWS above u = 0.85 on the same ellipse;
+- thickness: the same lens profile in u and v.
+
+`scenes/eagle.py` now builds the fan this way (`tail_fan_carrier`, dispatched from `tail_fan` behind `ETAILCARRY`,
+default 1). The hand-built fan stays behind the switch so nothing regresses.
+
+## THE CURVATURE THRESHOLD IS REALLY ABOUT THE LIFT DIRECTION
+
+The design rule above says the per-sheet construction self-intersects below a curvature threshold. The tail tests it and
+sharpens it: **the per-sheet TAIL fan does not cross at all** - 0 of 1586 sample points inside a neighbour on any of the
+eight pairs, exact flat slabs - because every rectrix is lifted along ONE normal (the fan plane's), so all nine lie in
+parallel planes and cannot cross whatever the curvature.
+
+The wing's per-sheet row crosses because it lifts each vane along **its own root's carrier normal**, and those normals
+diverge. So the discriminator is not curvature itself:
+
+**A per-sheet row crosses when the lift direction VARIES from sheet to sheet. Curvature is only the reason it varies.**
+A row lifted along one normal is crossing-free at any curvature; a row lifted along per-sheet normals crosses as soon as
+those normals diverge faster than the gap can absorb - which is what a low-curvature carrier does.
+
+## THE SCENE COSTS A LOT TO IMPORT
+
+`import scenes.eagle` runs module-level sweeps and takes over 110 s before a single line of the caller runs (the cap
+notices alone fill the log). Any probe that needs the scene's geometry should re-derive its frame, as
+`scenes/tail_probe.py` does, rather than import it.
