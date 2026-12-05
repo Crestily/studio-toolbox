@@ -4507,3 +4507,28 @@ ones already named - the drop branch, a later round's duplicate filter, the roll
 the answer is worth 2.355e-02 of surface on the pinned body, so it can be checked against a number rather than hunted.
 
 STATUS: local commit only. union_step's baseline outcome is still uncaptured, so nothing is called green and nothing is pushed.
+
+## 4:24 AM - union_step's baseline captured, and the pass-end counterpart to the area guard
+
+UNION_STEP BASELINE, measured on a worktree at 6f3b8ee (the last pushed tree, without tonight's pass-end work): it ends in
+`bool1.InputError: operand A is not a valid solid: 44 open boundary edges ... 1 non-manifold edges ... 1 edges with inconsistent
+winding`, 82 s, 1109 loss lines. The current tree produces the same refusal with the same counts. So the InputError is union_step's
+known-red OUTCOME, not a regression, and it is a REFUSAL with a count rather than a wrong answer - the safe direction. Recorded that
+way so a change in the refusal reason stays visible even though the verdict does not move.
+
+THE PASS-END COUNTERPART TO THE AREA GUARD (main, 4:22 AM), with NO chosen threshold. The per-round area guard compares each round
+against tol x perimeter, derived per round, so it is blind to the accumulation: the pinned target pass removed 3.604279e-02 of
+surface while the guard stayed silent and the loss record named only 1.248777e-02 of it. The honest form is not a bigger threshold;
+it is that ANY surface a pass removes must be surface the loss record names, so the check is a subtraction against the record and
+its only tolerance is floating-point noise (1e-12 relative), not a shape-dependent limit. It prints:
+  UNRECORDED SURFACE CHANGE: the pass removed 3.604279e-02 and the loss record names only 1.248777e-02, so 2.355501e-02 of surface
+  left the body without passing through the record (8 lost face(s) named)
+Recorded in FIX_LAST['unrecorded_surface'] with the faces; never used to refuse, because refusing here would change behaviour the
+pinned test and the known-red bodies depend on.
+
+PINNED TEST with both: 5 pass, 0 failures, 16 faces lost, 14 with no exemption, 34.6 s.
+
+REGISTER SENTENCE (main, 4:22 AM), in the file rather than the log: A NUMBER CARRIES ITS MOMENT, AND THE MOMENT OF A BLOCK INSIDE A
+LOOP IS NEVER THE END OF THE LOOP. Four instances tonight, all the same shape: the strict containment test at its boundary, tol as the
+clipper's half-plane threshold, the mid-loop guard reading a body under construction, and the per-round area guard against a per-pass
+total.

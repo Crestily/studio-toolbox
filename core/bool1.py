@@ -1341,6 +1341,20 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                   % (_Apass0, _Apass1, _Apass1 - _Apass0, len(_losses_committed), _lostm,
                      'ATTRIBUTION artifact: no surface missing' if abs(_Apass1 - _Apass0) <= 1e-9 * max(_Apass0, 1.0) else 'SURFACE CHANGED'),
                   file=__import__('sys').stderr)
+        # THE PASS-END COUNTERPART TO THE AREA GUARD, AND IT HAS NO CHOSEN THRESHOLD (main, 4:22 AM). The per-round area guard compares
+        # each round against a threshold derived per round (tol x perimeter), so it is blind to the accumulation - measured 4:22 AM:
+        # the pinned target pass removed 3.604e-02 of surface while the guard stayed silent and the loss record accounted for only
+        # 1.249e-02 of it. The honest form is not a bigger threshold: it is that ANY surface the pass removes must be surface the loss
+        # record names, so the check is a subtraction against the record, and the only tolerance in it is floating-point noise
+        # (1e-12 relative), not a shape-dependent limit. Recorded and printed, never used to refuse - refusing here would change
+        # behaviour the pinned test and the known-red bodies depend on.
+        _unrec = (_Apass0 - _Apass1) - _lostm
+        if abs(_unrec) > 1e-12 * max(_Apass0, 1.0):
+            FIX_LAST.setdefault('unrecorded_surface', []).append(dict(before=_Apass0, after=_Apass1, removed=_Apass0 - _Apass1,
+                recorded=_lostm, unrecorded=_unrec, lost_n=len(_losses_committed), faces=[_L['face'] for _L in _losses_committed[:20]]))
+            if not QUIET_RETRY:
+                print('bool1: _fix_tjunctions UNRECORDED SURFACE CHANGE: the pass removed %.6e and the loss record names only %.6e, so %.6e of surface left the body without passing through the record (%d lost face(s) named)'
+                      % (_Apass0 - _Apass1, _lostm, _unrec, len(_losses_committed)), file=__import__('sys').stderr)
         _Pc = V[F]; _clo = _Pc.min(1); _chi = _Pc.max(1)
         # COPLANARITY IS FILTERED VECTORISED, BEFORE ANY CLIP (measured 4:13 AM: the per-face clip call is what made fin run past 60 s -
         # 709 losses against a body of thousands of faces is millions of Python calls). A tiling piece must lie in the lost face's plane,
