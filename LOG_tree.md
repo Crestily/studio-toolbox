@@ -1685,3 +1685,23 @@ TRUNK_SCALE multiplies the WHOLE TREE and the laterals were only 1.24x pipe befo
 a global scale compensating for a stem-only inflation: the fix is to land the stem at 1.0-1.28x pipe through the
 profile (which the fade does) and set TRUNK_SCALE to 1.0, which leaves laterals at 1.24x pipe at the base instead
 of 0.62.
+
+## The stem's uniform 2.3x found: the profile took its base radius from the current radii, not from the law
+Per-stage stem radii at four stations (pipe / profile / pre_trunk / trunk / final), TRUNK_SCALE 1.0:
+
+    pipe     0.3550  0.1279  0.0408  0.0073
+    profile  0.7301  0.3246  0.1243  0.0266
+    final    0.7301  0.3246  0.1243  0.0266
+
+`apply_profile` set r0 = self.r[path[0]], so it inherited every earlier multiplier at the branch base - 0.7301
+where the pipe value was 0.3550 - and then tapered geometrically from there. The stem came out 2.06x pipe at its
+base and 3.64x at 0.9 of its length, uniformly and after the fade, which is why the fade could not decay it.
+
+Fix: `law0=True` takes r0 from the law (net.r_pipe) instead of the current radius. Measured after:
+
+    TRUNK_SCALE 1.00: trunk ratio 1.00; stem 1.00 .92 1.34 1.30 1.43 1.64 1.16 1.25; thickest lateral 1.24 1.14 1.04 .94 .83 .73 .63 .74
+    TRUNK_SCALE 0.50: trunk ratio 0.50; stem .50 .44 .66 .65 .71 .82 .58 .62; lateral .62 .57 .52 .47 .42 .36 .31 .37
+
+So with law0 the stem sits at 1.00x pipe at its base and the whole-tree scale is no longer hiding a stem-only
+inflation. Note the flare is now overwritten at the base by the profile (0.2855 = pipe exactly), so the flare has to
+be re-applied after the profile rather than before it.

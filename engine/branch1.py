@@ -899,7 +899,7 @@ class Network:
                            float(np.mean(area)) if area else float('nan'), len(area))
         return rows
 
-    def apply_profile(self, kinds=('stem',), end_ratio=0.45, power=0.7, fade_to_law=0.0, fade_power=1.0, law=None):
+    def apply_profile(self, kinds=('stem',), end_ratio=0.45, power=0.7, fade_to_law=0.0, fade_power=1.0, law=None, law0=False):
         """A declared radius profile along a branch: the radius at its end as a fraction of its start, and the
         curve between. The pipe distribution decides the ratios between levels; this decides the shape along a
         level, which the pipe cannot - a chain with one child per node is a cylinder, and a trunk whose crown
@@ -916,7 +916,11 @@ class Network:
             if s[-1] <= 1e-9:
                 continue
             t = s / s[-1]
-            r0 = float(self.r[path[0]])
+            # THE PROFILE MUST TAPER THE LAW'S OWN VALUE, NOT THE CURRENT ONE. Taken from self.r it inherits every
+            # earlier multiplier at the base - measured: the stem's profile started at 0.7301 where the pipe value
+            # was 0.3550, so the profile inflated the stem 2.06x at its base and 3.64x at 0.9 of its length, and a
+            # global TRUNK_SCALE was then halving the whole tree to hide it.
+            r0 = float(np.asarray(law, float)[path[0]]) if (law0 and law is not None) else float(self.r[path[0]])
             _rp = r0 * (1.0 - (1.0 - float(end_ratio)) * t ** float(power))
             # A PROFILE THAT REPLACES THE LAW OWNS THE SHAPE WHETHER OR NOT IT SHOULD. Measured: on the stem the
             # final radius sat at 2.99x its pipe value at the base and 7.3x at the top, because the profile is a

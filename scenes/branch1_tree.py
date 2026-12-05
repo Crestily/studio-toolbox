@@ -523,7 +523,7 @@ def build(verbose=True):
         net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER,
                           fade_to_law=float(os.environ.get('PROFILE_FADE', '1.0')),
                           fade_power=float(os.environ.get('PROFILE_FADE_P', '1.0')),
-                          law=getattr(net, 'r_pipe', None))
+                          law=getattr(net, 'r_pipe', None), law0=bool(int(os.environ.get('PROFILE_LAW0', '1'))))
         net.stage('stem profile')
     # NO GEOMETRIC MINIMUM RADIUS. A clamp changes the object to make a picture: at 41.4 px/m a 6 mm twig is
     # 0.49 px, and raising the radius to 12.1 mm to reach one pixel rewrote the radius profile that every other
@@ -816,12 +816,20 @@ def surfaces(net, verbose=True):
                 if _bi is None:
                     continue
                 _pth = net.branches[_bi]['path']
-                _fr = (0.0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90, 1.0)
+                _fr = (0.0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90, 0.95)
                 _ks = [int(round(f * (len(_pth) - 1))) for f in _fr]
                 print('  BRANCH PROFILE %s (%d nodes): ' % (_nm, len(_pth)) + ' '.join(
-                    '%.2f:%.3f/%.3f=%.2f' % (f, float(net.r[_pth[k]]), float(_rp0[_pth[k]]),
+                    '%.2f:%.4f/%.4f=%.2f' % (f, float(net.r[_pth[k]]), float(_rp0[_pth[k]]),
                                               float(net.r[_pth[k]]) / max(1e-9, float(_rp0[_pth[k]])))
                     for f, k in zip(_fr, _ks)))
+        if _rp0 is not None and getattr(net, 'stem_branch', None) is not None:
+            _pthS = net.branches[net.stem_branch]['path']
+            _fr2 = (0.0, 0.30, 0.60, 0.90)
+            _ks2 = [int(round(f * (len(_pthS) - 1))) for f in _fr2]
+            _R2 = globals().get('_RCP', {})
+            print('  STEM PER STAGE: ' + ' | '.join(
+                '%s ' % _nm + ' '.join('%.4f' % float(_R2.get(_nm, net.r)[_pthS[k]]) for k in _ks2)
+                for _nm in ('pipe', 'profile', 'pre_trunk', 'trunk')) + ' | final ' + ' '.join('%.4f' % float(net.r[_pthS[k]]) for k in _ks2))
         _roots = [_i for _i in range(len(net.P)) if int(net.parent[_i]) < 0]
         _c = max(_roots, key=lambda k: float(net.r[k])) if _roots else None
         _chain = []
