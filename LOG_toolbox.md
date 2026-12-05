@@ -1554,3 +1554,21 @@ THE ALL-PHASES-GREEN RULE IS STRUCTURAL, NOT A SEPARATE CHECK: every phase is it
 has run on the tree, and the unit set is derived from the plan, so a phase that did not run means no stamp and no --push. What is NOT
 yet proved end to end is a full --gates over the expanded set, and what is not yet built is a phase-level report line that says which
 phase of a pin is missing when the set is incomplete - today it says "unit pin2 has not run", not "seam phase b has not run".
+
+## a unit's cost is a sum, and a sum of fictions is a fiction (21:02)
+
+With no cost table (a fresh clone) the three seam phase items were costed at 1 s each and PACKED WITH OTHER PINS: the plan printed
+"group 2/3 18 s" containing seam::a and seam::c, a unit that says 18 s and runs 65 s. That is how a fresh clone gets a kill nobody
+warned it about. An unmeasured item is now costed at the LARGEST cost this clone has measured and never shares a unit with another
+unmeasured one; pins.txt no longer carries the whole-file "60-85 s" for a pin that runs as three phase items. Not solved: a clone
+with 23 unknowns and 3 units still has to pack them, and the plan names all 23 when it does.
+
+test_formcheck1.py is the second pin over the ceiling: recorded 69 s, KILLED at its 100 s bound twice tonight (rc=124, load ~1.0), so
+its entry is now the 100 s lower bound and the guard refuses it instead of killing it a third time. It is a flat sequence of
+independent sections, each ending in ok(...) - one assert site - so it phases the same way the seam did, by section, and that is the
+next piece of work.
+
+Also: a stale clone looks exactly like a broken tool. The skinning agent's refusal ("annotated at ~85 s ... SINGLE pin") was the
+whole-file annotation read by a pins.py from before the item expansion; their tree predated it. A tool that changes shape needs the
+clone to have pulled, and nothing in the refusal says which version built the unit. A version stamp in that line would have saved a
+round trip through the parent.
