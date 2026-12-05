@@ -1448,3 +1448,23 @@ QUALIFIER, THE OTHER SIDE (main's, 5:34 PM, one line as asked): "is this triangl
 to ITSELF - height against its own longest edge - so a RELATIVE tolerance is correct here, and a fixed absolute one would be the thing
 that fails, exactly as it did for the vertex-agreement test at 5:20 PM. The law is now usable from both sides: relative for a ratio of the
 object to itself (same face? degenerate triangle?), absolute for a distance in the world (layout gap, weld separation, sliver spacing).
+
+## 5:35 PM - why the zero-height triangle cannot simply be deleted: the fan around it
+
+Usage counts at the step-4 defect: V12937 is used by 7 faces, V12938 by 10, V12935 by 11, V12939 by 4. So 12937 is not a stray vertex that
+came with the degenerate triangle - it is a real vertex of a fan, and the zero-height triangle 33187 [12938,12935,12937] sits inside that
+fan with 12937 lying on the line through 12935-12938.
+
+Consequences, measured rather than assumed:
+  - deleting 33187 alone leaves edge (12935,12938) carrying THREE faces (30823, 33178, 33186), still non-manifold, and opens the two edges
+    (12935,12937) and (12937,12938) that only it was closing;
+  - splitting the edge (12935,12938) at 12937 does not help either: the three remaining faces split into six and each half-edge then carries
+    three faces, so the non-manifold edge is reproduced one level down.
+The four faces are three slivers of the accumulator's own surface (areas 1.81e-06, 1.38e-09, 3.08e-10) plus the degenerate one
+(3.25e-20), all within 4.7e-06 of blade 4 - i.e. a shallow near-contact between blade 2's sheet and blade 4's sheet that the splitter turned
+into a fan of slivers. The repair therefore has to be at the SPLIT, not after it: a split that lands a vertex within round-off of an
+existing edge has to place it ON that edge and re-triangulate the incident faces once, instead of emitting a fan whose triangles are
+degenerate or nearly so. That is the next piece of work, and it is a change to the splitter, not a cleanup pass.
+
+HONEST STATE: the four-blade pin is CLEAN (28f8808), the 64x18 chain fails at step 4 (a true boolean defect, same operand, measured), and
+the collapse is not implemented. Nothing in the tree claims otherwise.
