@@ -1952,3 +1952,49 @@ printed line if the lengths disagree). The bug was in the throwaway script.
 The audit gate has not run to completion on this tree (cut off at the 100 s bash limit once). Nothing pushed.
 The tower's first drum-0 opening subtract is in the layout builder's tree; tests/data holds tower_merged_{V,F}.npy, which
 is the merged tower mesh and not that subtract, so it is not a substitute and its numbers were not guessed.
+
+## 6:24-6:28 PM - THE TOWER PAIR, THREE COLUMNS, AND THE REFUSAL IS NOT A REFUSAL
+
+tests/data/bool1_tower_first_subtract.npz (layout builder, 319e911): v0 1394 verts / f0 2784 faces, v1 724 / f1 1088.
+B.subtract((v0,f0),(v1,f1)) refuses; the mesh comes back with allow_defect=True. Same npz, one session, repair off,
+channel off in all three columns.
+
+  A. pre-fix (worktree pinned at f246633):  3 boundary edges, ONE closed loop of 3 edges at [-10.9675, -9.9099, 0.9663],
+     14647 faces, volume 4380.898059. Degrees 1:0 / >2:0 / 2:3 - the outline of ONE TRIANGLE: a refused split that
+     deleted its parent. This is the hole factory, with a place, and the place is the one the scene names.
+  B. ordering fix, restore OFF:             5 boundary edges, ONE closed loop of 5 edges at [-10.9684, -9.9092, 1.1903],
+     14641 faces, volume 4381.428881.
+  C. ordering fix, restore ON:             10 boundary edges, THREE closed loops - 4 edges at [12.2482, -0.0903, 1.2075],
+     3 at [-5.5642, -12.7505, 1.1617], 3 at [-2.4777, -12.4735, 1.2074] - 14654 faces, volume 4380.897251.
+No open chains in any column: three small holes with places, not slits.
+
+B IS THE COLUMN THAT DECIDES THE READING. The ordering fix alone does not close the hole - it grows it in place, 3 edges
+to 5, at the same location. So the duplicate guard's skip and the classification's refusal both leave the same hole.
+NEITHER BEHAVIOUR IS A REFUSAL: deleting the parent leaves a hole, keeping it leaves a face whose neighbours were split
+and whose edges have no partners.
+
+### The adjacent-face test (column C)
+_fix_tjunctions records refused and dropped faces in FIX_LAST. This operation: 778 faces had a split REFUSED, 0 dropped
+(channel off). Of the 10 boundary edges, 4 have their adjacent face in the refused set; every loop contains at least one
+refused face. So the restore is implicated but cannot be the whole cause, because B has the same hole without it.
+778 refused splits and 10 boundary edges means the refusal is fatal only where it sits inside a split neighbourhood.
+
+CONCLUSION, main's and it is supported by B and C: THE DECISION HAS TO BE MADE BEFORE THE TOPOLOGY IS COMMITTED -
+classify first, then split, so a face is never left whole in a split neighbourhood. That is a restructuring of the pass,
+not another patch to the refusal. Not started without a ruling.
+
+### Pair union loops and the 89/92 gap, resolved by exact edge key
+89 boundary edges at stage 4 by exact sorted vertex-index key, and check() agrees at 89 on the same mesh. The earlier 92
+came from the stage-table script and is withdrawn as an instrument difference, not a body difference.
+Attribution by EXACT KEY, replacing the midpoint match: 80 of the 89 are the same edges as stage 3 (inherited from the
+weld/assembly), 9 are new at stage 4. The midpoint match said 84/5; it undercounted new edges by 4, exactly where the
+edges are sub-micron and clustered. Exact key is the right instrument for that question.
+Shape: 17 closed loops (smallest 3 edges, extents 1e-4 to 5e-3 model units) and 11 open chains, degrees 14 ends / 6
+junctions / 71 middles. Several chains have BOTH ENDS AT THE SAME COORDINATE to three decimals - a sub-tolerance crack,
+not a path across the body.
+
+### Flags added this block
+CLASSIFY_ON_DEFECT = False (off by default, reason stated as unproven rather than harmful), TJ_PREDICATE ('centroid'
+default, 'allverts' selectable, the geometry question left OPEN), RESTORE_REFUSED = True (measured 6:24 PM to be worse
+on the tower pair; the flag exists to measure the ordering fix alone), FIX_LAST (refused/dropped faces per call).
+Nothing pushed. Audit gate not run to completion.

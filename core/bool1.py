@@ -28,6 +28,10 @@ CLASSIFY_ON_DEFECT = False  # OFF BY DEFAULT, AND THE REASON IS UNPROVEN RATHER 
                             # pair union it fires ONCE: 14 over-used / 89 boundary with the channel against 12 / 92 without. One face and
                             # two edges is not a measurement of anything, and a default must be earned by a measurement - "it does not
                             # hurt much" is not one.
+FIX_LAST = {}   # per-call record of _fix_tjunctions: refused faces (as vertex triples), replaced faces, skipped splits
+RESTORE_REFUSED = True  # a refused split puts its parent face back. MEASURED 6:24 PM on the tower's first subtract: with the restore the
+                        # pair refuses at 10 boundary edges in THREE closed loops, without the fix at all it refuses at 3 in ONE loop. So the
+                        # restore is worse on that body; the flag exists to measure the ordering fix alone.
 TJ_PREDICATE = 'centroid'  # centroid | allverts. THE GEOMETRY QUESTION STAYS OPEN AND IS NOT A RULING: a centroid inside is not a
                             # triangle inside, since a straddling face can have its centroid in while two vertices are out, and dropping
                             # it would remove surface the result needs. 'allverts' (drop only when all three vertices are inside) is
@@ -769,10 +773,13 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 if not _decided:
                     _skipped += 1; _refused = True
             if _refused:
+                FIX_LAST.setdefault('refused', []).append(tuple(int(x) for x in F[f]))
+            if _refused and RESTORE_REFUSED:
                 keep[f] = True                                   # put the uncut face back
                 new = new[:_new_mark]                            # and drop whatever this face had already contributed
         if _drop:
             keep[np.fromiter(_drop, int)] = False
+            FIX_LAST.setdefault('dropped', []).extend(tuple(int(x) for x in F[i]) for i in _drop)
         if (_skipped or _replaced) and not QUIET_RETRY:
             print('bool1: _fix_tjunctions skipped %d split triangle(s) that would have doubled the surface, and REPLACED %d existing '
                   'face(s) whose own classification says they are inside the other operand' % (_skipped, _replaced),
