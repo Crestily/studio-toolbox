@@ -3384,3 +3384,47 @@ the main agent before any change, per the standing rule. No radius was tuned fur
 
 ALSO CORRECTED: the "no hard corner at any cell size" phrasing is retired as a claim about the body and kept only as a
 claim about h=0.014 and h=0.010, where it was measured.
+
+## 2026-12-05 00:26 - The ridge is a 0.39 mm slot with an 87 degree corner, not a mask fade; and the three candidates differ only in jaw root width
+
+WHAT THE RESIDUAL RIDGE IS. core/ridge1.py, h=0.010, root 0.75, jaw joint 60 mm, at the ten sharpest edges in the
+jaw-root box: the joint's MASK reads 1.000 at every one of them, at 0.24-0.28 of the joint's reach, and the angle
+between the two RAW surfaces there is 84.7 to 89.5 degrees, median 87.0. Both halves of the hypothesis are therefore
+refuted: it is not the mask fading to zero mid-surface (the fillet is at full strength), and it is not a 50 degree
+analytic crease (the surfaces meet at nearly a right angle). The gating question is answered NO, by measurement, before
+any core edit was made.
+
+WHY THE FILLET CANNOT REMOVE IT: the radius is 60 mm and the two raw surfaces are 0.39 mm apart at that corner. An arc of
+60 mm cannot be tangent to two surfaces a third of a millimetre apart, so it degenerates and the raw crease survives
+untouched - the radius is about 150 times the slot it is meant to fill. This also explains the refinement reversal
+exactly: as cells shrink the reading climbs toward the raw 87 degrees (34.4 -> 37.8 -> 51.4 at h = 0.014 -> 0.010 ->
+0.007, still climbing), because what is being measured is the raw corner and not the blend. Only two things remove that
+ridge: separating the surfaces (a shape change) or a fillet of the order of 0.39 mm, which cannot blend a transition of
+tens of millimetres. It is a shape statement, not a parameter, and it goes to the user.
+
+RETIRED: the "profile across the ridge" in ridge1.py is degenerate - every column sampled the same station - so it
+produced no evidence and nothing from it is quoted anywhere.
+
+THE THREE-CANDIDATE FORM COMPARISON, core/form1.py. Blending frozen at 60 mm for all three, one cell size h=0.010 for
+all three, same cameras, each in its own pass directory (p3_90051ba2, p2_5534be8b, p4_034a3a55). Numbers from the raw
+fields in the mid-plane y=0, so they are exact field values and comparable by construction:
+  root 1.00 | jaw root width 64 mm | cheek step +10 mm (jaw proud)  | creases 2,  sharpest 30.2 | chin -32 mm, 38 mm thick, straight
+  root 0.75 | jaw root width 54 mm | cheek step   0 mm (flush)       | creases 17, sharpest 37.8 | chin -32 mm, 38 mm thick, straight
+  root 0.45 | jaw root width 42 mm | cheek step -12 mm (recessed)    | creases 21, sharpest 42.2 | chin -32 mm, 38 mm thick, straight
+
+THREE FINDINGS, in the order they matter to the choice:
+  1. THE KNOB MOVES THE JAW'S ROOT WIDTH AND NOTHING ELSE. The chin is identical in all three to the millimetre - 32 mm
+     behind the muzzle tip, 38 mm thick, lower silhouette straight within 6 mm of the chin (three points collinear, so
+     the curvature radius is not finite). Chin silhouette therefore CANNOT discriminate between these candidates, and
+     saying so is worth more than inventing a difference.
+  2. THE CHEEK STEP IS EXACTLY ZERO AT 0.75: jaw width equals head width at the crossing station (54.0 mm each). At 1.00
+     the jaw stands 10 mm proud; at 0.45 it sits 12 mm inside.
+  3. FORM AND BLEND QUALITY TRADE AGAINST EACH OTHER: the crease count is best at 1.00 (2 edges, 30.2) and worst at 0.45
+     (21 edges, 42.2), the opposite of the step. No candidate wins both - the separation the user insisted on, measured.
+
+PREDICTION CHECK: projection and chin radius were predicted to grow with the root and were REFUTED on both (identical to
+the millimetre); the crease-count direction was predicted and held.
+
+WHERE THIS STOPS: the project has pivoted to a parametric head shell owned by a new agent, and this body is the record of
+the current head rather than the thing that ships. Nothing further is hardened here; the 17-edge ridge is characterised
+and handed to the user as a shape question, with no core or gating change made.
