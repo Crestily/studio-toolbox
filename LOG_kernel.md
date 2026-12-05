@@ -571,3 +571,45 @@ Not attempted, said plainly: trimming (operation 4) is still UNPROVEN, multi-reg
 constraint solver yet, thickness is still the 2t helper (`core11.shell_offset` remains the real one), and no
 self-intersection claim is made for the fan or the voussoir ring. The horse-head agent's `scripts/ops_audit.py` is not in
 this clone, so operation 7's evidence comes from the repo scan, not from that probe.
+
+## 01:05 - CORRECTION: the 20 deg was the frame's own chord tangent, not the reference. Fixed, and the closed seam too.
+The 00:52 entry above said the near-reversal tangent error (20.02 deg) was "the tangent estimate, not the frame". That
+was wrong, and the test that settles it is one run: at 4x the reference density the number did not move (20.132 at dense
+2400, 20.131 at 9600, 20.131 at 38400), so it could not have been the reference. Where it actually was:
+  surf1.frames took its tangents from the SAMPLES: T[0] = P[1]-P[0], T[-1] = P[-1]-P[-2], one-sided chords at the two
+  ends. On a path whose curvature is concentrated at an end (the near-reversal path starts as a parabola, so the first
+  chord is 20 deg off the true tangent) the frame's own input is wrong, and no amount of reference resolution can see it.
+  The fix: a Curve knows its own tangent. `Curve.frames` now passes `tangents=self.tangent(u)` into surf1.frames, which
+  reflects them instead of differencing the samples. `chord_tangents=True` keeps the old behaviour, so the cost of the
+  defect is a column in the gate rather than a story.
+  Measured, both modes, against the new reference: near-reversal ends 20.132 deg (chord) -> 0.117 deg (curve tangents),
+  and the residual falls 4.0x when the sampling is refined 4x (0.1172 -> 0.0293), which is what a discretisation term
+  does and what the old number never did. Pinned as three assertions in core/test_kernel1.py.
+A second instrument defect, found while measuring the first: on a CLOSED curve `Curve.derivative` wrapped the stencil by
+(t1 + h) instead of the curve's parameter PERIOD, which put the five stencil points 8e-4 off centre and produced a 0.15
+deg tangent error on a perfect circle. `Curve` now carries `_period` (1 for an analytic map, the control span for
+Catmull-Rom) and both `derivative` and `tangent` wrap by it: circle tangent error is now 1.5e-6 deg, and the closed-curve
+closure residuals improved for the same reason (torus knot -0.033 -> -0.011 deg, lifted loop -0.063 -> -0.021).
+What this changed downstream, all measured after the fix: tail frame_interp_err 0.0935 -> 0.0181 deg, arch
+0.1880 -> 0.0038 deg, tail tangent error interior 0.0229 -> 0.00064 deg. Near-reversal max frame rotation went UP,
+18.456 -> 36.245 deg/step, and that is correct: the exact tangent of that path swings 36.36 deg between its last two
+samples, which the chord had been smoothing away. A frame that follows the true tangent turns faster at the end of a
+path that is turning hard, and the table should show it.
+Method, written down because it will be asked again: a number whose explanation is not a measurement is an assertion.
+The way to tell them apart is to vary the suspected cause and watch the number: if it does not move, the cause is
+somewhere else. Both of tonight's defects were found that way, not by looking at a picture.
+
+## 01:05 - INSTRUMENT DEFECTS THE TABLES CAUGHT (permanent list, kept because a picture never shows one)
+ 1. the density field was flat on the wrong axis: declared along the carrier, measured constant across it.
+ 2. frame_error compared two DIFFERENT up vectors at 89.58 deg and reported it as frame error: an instrument measuring
+    its own setup and calling it a result.
+ 3. "13 joints" was printed as 13 blocks. Fourteen joints make thirteen voussoirs.
+ 4. every degree of tangent error sat at the two ends (arch interior 0.0001 deg), so ends and interior are now reported
+    separately and the ends turned out to be the whole 20 deg story above.
+ 5. surf1.curve_points parameterises a Catmull-Rom by arclength AFTER evaluating it, so its samples are not the curve's
+    own parameter. Left alone, recorded here, not on the kernel path.
+ 6. the frame's end tangents were one-sided chords of its own samples: 20.13 deg on the near-reversal path, invisible to
+    a finer reference, fixed by taking the tangent from the curve.
+ 7. a closed curve's stencil wrapped by the wrong modulus: 0.15 deg of tangent error on a circle, a defect in the
+    instrument that read as a property of the curve.
+Every one of these was caught by a printed number disagreeing with a printed intention. None by a render.
