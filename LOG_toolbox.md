@@ -1639,3 +1639,22 @@ TWO THINGS THE NUMBERS SAY THAT THE QUESTION DID NOT ASK:
 - the highest carry counts are all in CHEAP files. Carry only forces a refactor when the pin is near the ceiling, so the ordering that
   matters is cost first (formcheck1 100 s, then seam::b 43 s, sheet1 17 s, check_face_csr 17 s) and carry second. If the box gets
   slower, the next file to watch is seam::b at 43 s (worst case 90 s, still inside 118 s but with only 28 s of room), not sheet1.
+
+## the every-site rule, scoped to the phase (21:04, fixed and proved)
+
+The phase split met an accounting written for the whole file: _run_once compares executed sites with the FILE's parsed list, so one
+phase reported the other phases' sites as NEVER RAN and the gate refused with "1 file(s) whose checks did not all execute:
+core/test_slab1_seam.py::c". The rule was right and its subject was wrong - a gate that cannot go green, which is worse than one that
+cannot fit.
+
+Now: a phase's never-ran line is replaced by a union line, and the UNION of the phases' executed sites is compared with the file's
+list. The union is accumulated per FILE CONTENT HASH, so a phase that ran against older code cannot complete the union for newer code.
+
+Proof, in unit order:
+  ::c  green 26.12s  1 assertion [1/2 sites]  PHASE PARTIAL: 1 of 2 sites across phases so far
+  ::a  green 39.59s  2 assertions [2/2 sites] PHASE UNION COMPLETE: 2 of 2 sites across phases a,c
+  ::b  green 44.61s  3 assertions [2/2 sites] PHASE UNION COMPLETE: 2 of 2 sites across phases a,b,c - nothing added, nothing dropped
+
+OPEN HOLE, stated rather than papered: a pin whose union never completes is reported as PHASE PARTIAL but does not refuse, because a
+refusal in the first phase would stop the later phases from running. With every phase in the same plan the union completes by
+construction; making PARTIAL a refusal at the completion check is the next step and it is a commit.sh change.
