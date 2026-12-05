@@ -11,7 +11,7 @@ import hashlib, math, os, re, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-BUILD_LOG = '/tmp/pn_c.log'          # the run that rendered the elevations: one build, its own audit lines
+BUILD_LOG = '/tmp/pq_a.log'          # the run that rendered the elevations: one build, its own audit lines
 NPZ = '/downloads/exports/twr1_shell.npz'
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
 PX_PER_M = H_PX / (2.0 * D_ELEV * math.tan(math.radians(FOV / 2.0)))
@@ -52,7 +52,8 @@ if not os.path.exists(_PROVF):
 _prov = dict(l.split('=', 1) for l in open(_PROVF).read().splitlines() if '=' in l and not l.startswith('#'))
 _build_commit = _prov['COMMIT']
 _moved = subprocess.check_output(['git', '-C', '/downloads', 'diff', '--name-only', _build_commit, 'HEAD', '--',
-                                 'scenes/twr1.py', 'core', 'scripts/mesh_scene.py']).decode().split()
+                                 'scenes/twr1.py', 'core/rail1.py', 'core/bool1.py', 'core/core16.py',
+                                 'core/shade1.py', 'core/cam.py', 'scripts/mesh_scene.py']).decode().split()
 if _moved:
     raise SystemExit('sheet: THE SHEET IS STALE. The panels come from the build at commit %s, but the build inputs have '
                      'changed since: %s. Re-render the panels, re-record the build, then draw.' % (_build_commit[:8], ', '.join(_moved)))
@@ -77,9 +78,9 @@ APART = float(WHERE.group(7))
 # THE SET IS FRONT, 45 DEGREES, PLAN. The section is four-fold, so side and back are the same silhouette as front at every
 # height and a reader comparing them is comparing nothing; at 45 degrees the section is seen corner-on and the panels
 # discriminate. The sentence about the near-identity stays on the sheet, because that is why the set changed.
-SRC = [('front', 'renders_adv1/pn_front.png', 'elevation  az 0 deg'),
-       ('front45', 'renders_adv1/pn_front45.png', 'elevation  az 45 deg'),
-       ('plan', 'renders_adv1/pn_top.png', 'plan  from above')]
+SRC = [('front', 'renders_adv1/pq_front.png', 'elevation  az 0 deg'),
+       ('front45', 'renders_adv1/pq_front45.png', 'elevation  az 45 deg'),
+       ('plan', 'renders_adv1/pq_top.png', 'plan  from above')]
 
 panels = []
 for key, path, label in SRC:
