@@ -1056,3 +1056,32 @@ disagree about which boundary edges they use at that vertex, so their two fans d
 
 That is what the seam object has to fix, and it is why the test is the fan count rather than a volume rate: the object is right
 when the two sides' triangulations are built from the same seam curve at the same cell size, so the fans join by construction.
+
+## 09:10 - the conforming cut: the rate holds at 0.28, and the crossings are the last hole
+
+PREDICTION before the run: 0.25 per doubling, because the same region as one patch converges at 0.25 and the pinch population
+was the only thing holding the seam route at 0.40.
+
+| refine | faces | volume | error vs 1892.369709189 | ratio | boundary | non-manifold | bowties | closed | build s |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | 2030 | 1809.834306 | -82.535403 | - | 8 | 0 | 0 | False | 0.15 |
+| 3 | 6954 | 1869.571613 | -22.798096 | 0.276 | 8 | 0 | 0 | False | 0.50 |
+| 4 | 25478 | 1885.948227 | -6.421483 | 0.282 | 8 | 0 | 0 | False | 1.83 |
+
+The prediction holds: 0.276 and 0.282 against 0.25 predicted. For comparison, the seam route is -14.13 at refine 4 after the
+boundary fix and -30.18 before it; this route is -6.42. Zero bowtie vertices at every level, so the seam is conformal and the
+pinch population is gone rather than reduced. Each side's base is the SAME triangulation projected to z0, so a side's flat
+footprint is exactly its cap's.
+
+WHICH REFERENCE, since two are in play and main asked: 1892.369709189 is the 71-SAMPLE loop and 1892.381853863 is the 284-sample
+densified loop. Same surface, same plane, different polygon, and the 0.0121 mm3 between them is the loop's own convergence - the
+same quantity as the 0.034 mm3 quoted between 284 and 568. This route is built on the 71-sample loop, so its reference is the
+former. The quadrature itself has been revalidated since it went wrong: exact on the analytic case (-3.8e-11, unchanged across
+N), N-independent on the hills loop (identical at N=100 and N=200), and in agreement with an independent uv midpoint rule WITH
+the xy Jacobian to 0.007 mm3 on the square.
+
+WHAT IS LEFT, and it is now a hole with a shape rather than an argument: 8 boundary edges at EVERY level - four per crossing
+point, where the cap's seam curve terminates on z0 and the base's rim passes through the same vertex, so three sheets meet at a
+point and the hole is one edge wide on each of the four sheets. The fan detector reports ONE fan at those vertices, so this is a
+hole and not a bowtie; the earlier "the crossings are conformal" measurement stands and does not contradict it. No volume is
+quoted from this body until it closes - a volume summed over an open body is a number, not a volume (F4).
