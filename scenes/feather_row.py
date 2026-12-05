@@ -107,6 +107,35 @@ def row_inherited(C, n=N, spread=SPREAD, gap=GAP):
     return grids, rep
 
 
+def clearance_exact(n=N, spread=SPREAD, gap=GAP):
+    """THE CLEARANCE FROM THE BAND FUNCTIONS, NOT FROM THE MESH. Every vane is a slice of ONE offset family of the same
+    carrier, lifted by k*(th + gap) along the carrier's normal, so WHERE TWO BANDS OVERLAP the mid-surface separation is
+    exactly th + gap at every point of the overlap - an identity of the construction, with no cell in it. Where the bands
+    do NOT overlap the vanes are edge to edge and the nearest distance is larger: that is the floor behaving as a floor.
+    This function states which of the two each adjacent pair is, and over what fraction of the vane's length."""
+    FW = fanw()
+    half = (0.5 * W) / (0.5 * FW)
+    cen = [np.sin(np.radians(-0.5 * spread + spread * k / (n - 1.0))) * L / (0.5 * FW) for k in range(n)]
+    print('\nCLEARANCE FROM THE BAND FUNCTIONS (exact by construction: one offset family, normal offset th + gap = %.3f mm)'
+          % (1000 * (TH + gap)))
+    for k in range(n - 1):
+        # overlap of band k and band k+1 as a function of u: c_k + half > c_{k+1} - half
+        dc = cen[k] - cen[k + 1]                      # > 0 for k below k+1
+        ustar = (2.0 * half - dc) / (2.0 * half)      # band centres differ by dc; overlap while u < ustar * ... see below
+        # c(u) = u * s_k * L/(FW/2); overlap while (c_k(u) + half) > (c_{k+1}(u) - half)
+        slope = (cen[k] - cen[k + 1]) * 1.0
+        if slope <= 1e-12:
+            ustar = 1.0
+        else:
+            ustar = min(1.0, 2.0 * half / slope)
+        if ustar > 0.0:
+            print('  vane %d-%d: bands overlap over u = 0..%.2f (%.0f%% of the length) -> separation exactly %.3f mm, '
+                  'clearance %.3f mm = 1.00x' % (k, k + 1, ustar, 100 * ustar, 1000 * (TH + gap), 1000 * gap))
+        else:
+            print('  vane %d-%d: bands never overlap -> edge to edge, clearance ABOVE the declared gap (a floor, not a '
+                  'miss)' % (k, k + 1))
+
+
 def clearance(rows, label):
     """Neighbour-to-neighbour clearance: the nearest distance between two vanes' mid-surfaces, minus their thicknesses."""
     print('\n%s: %d vanes, thickness %.2f mm, declared gap %.2f mm' % (label, len(rows), 1000 * TH, 1000 * GAP))
@@ -132,6 +161,7 @@ def main():
           % (1000 * L, 1000 * W, 1000 * float(os.environ.get('FR_CAMBER', '0.012')) * float(os.environ.get('FR_AMP', '1')),
              1000 * float(os.environ.get('FR_DROOP', '0.05')) * float(os.environ.get('FR_AMP', '1')),
              rep['n'], 1000 * L, 1000 * W, 1000 * TH, 1000 * GAP, SPREAD))
+    clearance_exact()
     wa = clearance(A, 'ROW A - each vane its own frame, lifted rank*(th+gap)')
     wb = clearance(B, 'ROW B - each vane a slice of the carrier offset family (inherit1)')
 

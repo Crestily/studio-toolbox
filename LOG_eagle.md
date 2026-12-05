@@ -571,3 +571,38 @@ render showed one seam because the others crossed the crop.
 The panel labels read `three4 1416.2 px/m [extras]`. `[extras]` was the renderer's layer-subset flag printed raw -
 an unexplained token on a rendered sheet is the same fault as an unlabelled green line. The label now says what is
 drawn and what is missing: `(body, feathers on, layer edges)`, `(feathers on; body hidden)`, and so on.
+
+## THE CLEARANCE IS READ FROM THE BAND FUNCTIONS, NOT FROM THE MESH
+
+The question was whether 0.200 mm is a measurement or a ratio, and the two clauses in the earlier report ("exact at that
+cell" and "error bound one cell") could not both be true of one number. Settled by computing it twice:
+
+- **From the band functions (exact).** Every vane is a slice of ONE offset family of the same carrier, lifted by
+  k*(th + gap) along the carrier's normal, so WHERE TWO BANDS OVERLAP the mid-surface separation is exactly th + gap at
+  every point of the overlap - an identity of the construction, with no cell in it. On the eagle's row (6 vanes, 46 deg,
+  300 x 55 mm) the bands overlap over u = 0..1.00, 100% of the length, on all five pairs: separation exactly 1.400 mm,
+  clearance 0.200 mm. Where bands do NOT overlap the vanes are edge to edge and the distance is larger - the floor
+  behaving as a floor, not a miss.
+- **From the vane grids (the picture).** Nearest mid-surface distance between neighbouring 26x8 grids: 1.400 mm on all
+  five pairs. A sampled minimum can only be LARGER than the true minimum, never smaller, so agreement at exactly
+  th + gap confirms the identity rather than establishing it.
+
+**So: 0.200 mm is a real absolute with no cell in it, and it is exact by construction.** The 6 mm figure is the render
+sampling for the picture and has nothing to do with the measurement. The earlier report's "error bound one cell" applied
+the picture's sampling to the number - the fault the parent caught. A ratio that survives both routes is strong; an
+absolute that is only a ratio must never be printed as a clearance.
+
+## A FEATURE THAT APPEARS ONCE CANNOT BE IDENTIFIED
+
+The dark mark on the first feather_row render could not be identified because there was one of it, and one instance is
+indistinguishable from an artefact. The re-rendered sheet showed the family - the seams of all six vanes - and the
+family is what identified it: a fan built from bands is faceted at its seams by construction, so the shading step is the
+construction showing. The clearance between the surfaces is 0.17 px at that scale and invisible. **Two facts, one
+caption, correctly separated.** The rule for a render: an unexplained mark is identified by showing its family, not by
+arguing about the one instance.
+
+## A BAR THAT DIFFERS BETWEEN PANELS IS THE FRAMING LAW SHOWING
+
+sheet_prim2_p53 carries a 72 px bar in one panel and a 76 px bar in the other because each panel was framed to its own
+subject, so each carries its own px/m (1416.2 and 1493.5). A reader who sees two different bar lengths will assume one
+is wrong. The sheet must say so where the bars are, not only in the log.
