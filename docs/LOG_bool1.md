@@ -4727,3 +4727,35 @@ alternative was a register full of numbers nobody had checked, all pointing at a
 counter that cannot agree with itself about a single pass - sitting underneath and unmeasured. Finding that the instrument is broken is
 worth more than the finding it replaced. The cost of tonight is that a defect report has to be withdrawn; the value is that everything
 from here is measured with an instrument whose two halves are now required to agree.
+
+## 5:02 AM - the accounting has three numbers for one pass and they do not agree; the net-area check is blind to relocation
+
+Raw captured pair A union B, pass 2, one session, PASS_ACCOUNTING on, the untiled records checked against an independent coverage measure
+(`_tri_overlap_area`, Sutherland-Hodgman coverage, NOT the containment predicate):
+
+  net area comparison at pass end:                          -3.604279e-02
+  untiled SCALAR, lost_area - lost_tiled_area:               1.024697e+01
+  untiled RECORD LIST, sum of the 20 faces it names:         1.631773e+00
+
+The scalar and its own record list differ by 8.6. My hypothesis at 4:59 was that the untiled figure was an artifact of a strict
+containment test after the clipper fix. WRONG, and the independent measure says so: the coverage measure agrees with the record list,
+and it is the scalar that disagrees with both.
+
+WHAT THE 20 FACES ARE, measured against the FINAL body:
+- six faces of 2.51998e-01 each, 1.511988e+00 together: TILED at pass time (tiled-by-pass 2.519983e-01, full coverage) and covered by
+  the final body to 0.000000e+00. The pieces that covered them are not in the body the pass handed on, and nothing else covers that
+  surface. That is real surface absent from the result, about 1.51, on a body that already has 21 boundary edges.
+- two faces at 99.87 and 99.92 per cent coverage: rounding-hair misses, not losses. The rest of the 20 are small.
+
+WHY THE NET AREA CANNOT SEE IT: the body loses about 1.51 and gains about 1.47 elsewhere, so the net moves by 0.036. A before/after
+area comparison is nearly invariant under a relocation of surface, which is family member 12 appearing inside the accounting itself
+rather than in one of my probes.
+
+SO THE THREE COUNTERS RANK, on this pass: the untiled RECORD LIST is the only one that matches an independent measurement; the net area
+comparison is blind to relocation by construction; the untiled SCALAR is inconsistent with the records it is derived from and should not
+be quoted again until it is fixed or replaced.
+
+WHAT IS NOT YET KNOWN, and is the next measurement: the ~1.47 of added surface that has no lost face behind it. That is what makes the
+net nearly cancel, and it is the same question as the double-claimed surface on the pinned target (2 pieces / 2.639e-05 in pass 2,
+4 pieces / 7.060e-05 in pass 3, inside a surviving face, every closure check green). If those are one defect, the honest sentence is
+that the repair pass MOVES surface instead of losing it, and the net-area check cannot see it move.
