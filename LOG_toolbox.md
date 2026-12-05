@@ -1381,3 +1381,9 @@ CORRECTION to the entry above, same minute: the 12 of 26 / 14 do not counted the
 searches for. With its own file excluded the numbers are 10 of 22 boundary counters name their body and 12 do not, and the tool prints
 that on every run. The correction is here rather than an edit because the first number went into a report to main in the same minute;
 a count that includes the instrument is the evening's oldest fault and it caught the instrument again.
+TWO MEASURES, NOT ONE RE-RUN - do not compare these two numbers:
+  stage named (the old question): 16 of 26 boundary counters printed a stage word; 10 did not. With the sweep's own file excluded: 12 of 22.
+  body named (the test):           10 of 22 boundary counters print a vertex count beside the boundary count; 12 do not.
+They have different denominators, they answer different questions, and both happen to read "10". Agreement here is a coincidence of
+arithmetic, not corroboration. LAW: TWO MEASURES THAT PRODUCE THE SAME NUMBER ARE MORE DANGEROUS THAN TWO THAT DISAGREE, BECAUSE
+AGREEMENT GETS READ AS CORROBORATION - every measure carries its own name and its own denominator in the same line.
