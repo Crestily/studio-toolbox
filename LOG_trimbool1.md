@@ -1036,3 +1036,23 @@ WHAT THIS CHANGES ABOUT THE NEXT STEP. The base seam sampling is not the remaini
 the note's rule points at is the same object either way: a seam curve sampled at the cell size that BOTH caps' triangulations
 are built from, so the two sides meet face to face along it rather than being welded afterwards. The fan count is the test of
 whether it worked - zero bowties along the seam, measured by scripts/trim1_seamfans.py, at every level.
+
+## 09:07 - the pinch is created by the WELD, not by patch_tri: each patch alone is clean
+
+Before designing the seam object, which patch is at fault:
+
+  half A, one patch alone: 0 bowties at refine 2 (649 faces) and refine 3 (2537 faces)
+  half B, one patch alone: 0 bowties at refine 2 (660 faces) and refine 3 (2580 faces)
+  the whole loop alone:    0 bowties at refine 3 (2925 faces)
+
+So patch_tri produces clean, single-fan patches on every region involved, including the two halves. The pinch exists only after
+the four patches are welded, which makes it the meeting and not either side - the note's cause, in its own words.
+
+WHAT THE BOWTIE VERTEX LOOKS LIKE: a seam sample, 12 incident faces, 2 fans. Its neighbour shells sit at x = 21.96, 21.966 and
+21.972 - the seam is the parameter line u = u_seam, whose 3D x varies by about 0.034 mm with v, so those are the two caps' own
+interior rings either side of the seam plus the seam samples themselves. Both caps use the same seam samples (regA and regB are
+built from the same array), so the weld there is exact and the pinch is not a tolerance miss: the two sides' triangulations
+disagree about which boundary edges they use at that vertex, so their two fans do not join into one cycle.
+
+That is what the seam object has to fix, and it is why the test is the fan count rather than a volume rate: the object is right
+when the two sides' triangulations are built from the same seam curve at the same cell size, so the fans join by construction.
