@@ -1287,3 +1287,19 @@ THE REAL GAP, and it is bigger than the counter was: 0 of the 61 guards has ever
 guards fails, and no pin forces that failure, so every one of them is an assertion whose message and condition have never been
 executed. LAW, from main: A CHECK THAT ONLY FIRES ON FAILURE HAS NEVER BEEN TESTED BY A PASSING RUN. Its existence proves nothing about
 its correctness; only a deliberate failure does. Named gap, not a fix: proving a guard means breaking the guarded call on purpose.
+
+## 19:35 - MUTATION TESTING IS THE OPEN WORK: 0 of 61 guards have ever fired
+Count and files, so "0 of 61" is not read as "0 problems": test_precond1 20, test_refine1 11, test_prov1 10, test_sheet1 10,
+test_thresholds 5, test_iso1 3, test_cap_ellipse 2 - 61 guards, 7 files, 0 ever made to fire.
+LAW, from main: A GUARD THAT HAS NEVER FIRED IS A HYPOTHESIS ABOUT A FAILURE PATH, NOT A CHECK. Its condition may be wrong, its message
+may be wrong, and its branch may raise a second exception that hides the first, and none of that is knowable from a green run.
+Proving one means breaking the guarded call on purpose: mutation testing, tomorrow's work, not tonight's.
+PARTIAL PROOF DONE: the dominant shape here is `try: <call that must refuse>; chk(name, False)`, so the condition is the constant False
+and reached is failed. Injected on a copy: the same file with one guarded call made to NOT refuse prints
+"FAIL 1.2 mm vane at 6 mm cell refused" and exits 1, while the unchanged file prints ALL OK. The pattern is proved; guards whose
+condition is a real expression are not, and those are the ones a firing test would show to be wrong.
+
+## 19:35 - "1 not counted" now names its file
+The gate tail prints the count and the file: "..., 0 file(s) with unexecuted sites, 1 not counted (core/test_cellalign.py)". Two agents
+in one evening read the bare count and could not tell which file it was, because the name lived only inside ZERO_SITE_OK. A count whose
+subject you have to go and look up gets reported as a mystery.

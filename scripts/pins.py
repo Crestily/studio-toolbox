@@ -343,8 +343,12 @@ def main(argv):
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
     _total = sum((r.get('n') or 0) for r in results.values())
     _never = sum(1 for r in results.values() if any('NEVER RAN' in q for q in (r.get('problems') or [])))
-    _zero = sum(1 for r in results.values() if any(('ZERO check sites' in q or 'NAMED EXCEPTION' in q) for q in (r.get('problems') or [])))
-    _tail = ', %d ASSERTIONS EXECUTED, %d file(s) with unexecuted sites, %d not counted' % (_total, _never, _zero)
+    # NAME THEM INLINE. Two agents in one evening read "1 not counted" and could not tell which file it was, because the name lived
+    # only inside the exemption list. A count whose subject you have to go and look up is a count that gets reported as a mystery.
+    _zero_files = [k for k, r in results.items() if any(('ZERO check sites' in q or 'NAMED EXCEPTION' in q) for q in (r.get('problems') or []))]
+    _zero = len(_zero_files)
+    _tail = ', %d ASSERTIONS EXECUTED, %d file(s) with unexecuted sites, %d not counted%s' % (
+        _total, _never, _zero, (' (%s)' % ', '.join(_zero_files)) if _zero_files else '')
     if base:
         print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED%s'
               % (len(pins), len(skipped), len(expected_hits), _tail))
