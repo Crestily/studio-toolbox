@@ -28,6 +28,13 @@ polygon was reduced in between.
    and as uncovered by another, because the same id triple exists in more than one pass's vertex array and the two readings resolve it
    in different ones. Stated as an open hole in docs/LOG_bool1.md (5:45 AM entry); not resolved tonight.
 
+4. A COORDINATE identity held in the wrong frame: `_bool_once` translates the body to a canonical origin, so a point that is
+   [-0.102379, 0.635522, 0.328416] in world coordinates is a different triple inside every stage output, and testing stage outputs
+   against the world coordinates finds nothing at all - which is what my first two stage instruments reported (124 and 60 stage
+   outputs, zero hits). The edge was found only after carrying the identity as `point - origin` per call. Same family as the
+   others: an identifier that crosses a rebuild, here a rebuild of the frame. 6bd823a (the commit that named the stage), 5:56 AM
+   entry in docs/LOG_bool1.md.
+
 ### Instances, trim/boolean-surface lane
 4. `trimbool1.patch_tri` keyed its collinear-boundary-sample table by ORIGINAL loop indices, while ear-clipping returns
    POSITIONS in the reduced ring. The lookup almost never matched, the samples between reduced vertices were dropped, and a

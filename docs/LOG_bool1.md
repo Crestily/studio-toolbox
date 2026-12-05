@@ -5118,3 +5118,39 @@ completely, so it lost nothing. Here it refuses a face the committed body does n
 THIS IS A COMPLETENESS DEFECT, NOT A SAFETY ONE, and that distinction holds: perm and stack end in OutputError because the result has
 4 boundary edges, so the engine refused. It never handed back a holed body and called it valid. The target is a valid intersection
 here, not a suppressed refusal - a fix that makes perm green by loosening what counts as valid is the wrong fix.
+
+## 6:00 AM - THE DUPE CLAUSE FIX IS MORE THAN A CLAUSE, AND THE SHAPE IS THIS
+
+Main's rule is right: a refusal that leaves surface uncovered is not a refusal, it is a drop, and a drop must be replaced. The pass
+must keep the piece, weld a replacement, or report uncovered area and fail. So the question is which of the three is small enough to
+be correct tonight. Two facts decide it, and one of them is in this file already.
+
+FACT 1, THE OBVIOUS FIX HAS ALREADY BEEN MEASURED AND IT IS CATASTROPHIC ON THIS VERY BODY. The comment above the clause records
+6:54 PM yesterday: narrowing it to "same three vertex ids, same winding" - i.e. refusing genuine duplicates and letting adjacency
+through - was measured IDENTICAL on the tower pair and catastrophic elsewhere, "the perm test's operand went from 6 open boundary
+edges at f246633 to 960 with the narrowing". So refusing only exact duplicates does not fix perm; on perm's own operand it was
+measured 160 times worse. That is why the clause is still adjacency-based and the comment says nobody has measured which constraint it
+stands in for.
+
+FACT 2, THE REFUSAL FLAG CANNOT SIMPLY BE FLIPPED. `UNRECORDED_SURFACE_REFUSES` (line 2504) already refuses the whole pass and returns
+the input unchanged, and its dated flip condition - "FLIP TO TRUE when the cause is located and the pinned residue is zero" - is now
+met: the cause is located (a `dupe_directed_edge` refusal dropping a patch of area 3.953616e-06 with no replacement) and the pinned
+residue is zero (L4 uncovered 0.0). But the trigger it uses is `abs(_unrec) > 1e-12 * max(_Apass0, 1.0) or _unc > _unc_thr`, and
+`_unrec` is the retired cross-frame subtraction - pass net minus loss record, two populations - which fires on nearly every pass that
+loses any face at all. Flipping the flag as written would refuse passes for a meaningless reason and change every body measured
+tonight.
+
+THE SHAPE I PROPOSE, and I am not building it without a go-ahead: keep the clause as it is, and make the COMMIT conditional on
+coverage alone. At pass end, if any lost face has a coverage gap above the delivery threshold and no exemption, the pass does not
+commit - it returns its input and records the refusal - instead of committing a body with a hole in it. That is Main's third option
+(report uncovered and fail) and it needs no new tolerance: the coverage number it would act on is already computed by the guard, and
+the L4 residue it must not fire on is zero.
+
+WHAT IT WOULD AND WOULD NOT BUY. It would stop the engine committing a holed body at all, so the failure becomes a refusal at the pass
+that caused it rather than an OutputError four stages later. It would NOT by itself give perm a valid intersection, because rolling
+back that pass leaves the 830-boundary-edge body the pass was handed. If the pipeline then converges differently, perm may go green;
+if it does not, perm stays red and the hole stops being created, which is progress of a different kind and has to be reported as such.
+
+BLAST RADIUS TO MEASURE BEFORE ANY COMMIT: L4 (must stay 9 pass / 0 failures, uncovered 0.0 - its two lost faces are covered, so the
+refusal must not fire), the pinned contact set (16 lost / 14 unexempted, and its own uncovered figure is on the raw pair, so the
+refusal may fire there and change it), fin (single known failure), perm, stack, union_step (untouched, red on its input).
