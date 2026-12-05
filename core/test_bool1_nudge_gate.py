@@ -69,7 +69,7 @@ def run(flux_x):
     def fake(A_, B_, op, tol=None, **kw):
         Bm = B_[0] if isinstance(B_, tuple) else B_
         if np.array_equal(Bm, B0[0]):
-            bool1.LAST['flux'] = dict(vector=[float(flux_x), 0.0, 0.0], sign=1.0, faces=1)
+            bool1.LAST['flux'] = dict(vector=[0.0, float(flux_x), 0.0], sign=1.0, faces=1)
             return opened
         return (clean[0], clean[1])
     bool1._bool_once = fake
@@ -104,7 +104,7 @@ chk('5 rejection does not abandon the ladder: every remaining direction is still
 chk('6 a refusal claims NO shift, because no solid was returned', sh['attempt'] == 0 and sh['magnitude'] == 0.0, str(sh))
 
 # CASE B: the same nudge inside the bound is accepted, returned, and declares what moved and what it cost.
-returned, r, msg = case(10.0)
+returned, r, msg = case(1.0)
 sh = bool1.declared_shift()
 chk('7 a nudge predicted to cost less than OUTPUT_TOL_VOL is ACCEPTED and returned',
     returned and r is not None and len(r[1]) > 0, 'mesh with %d faces' % len(r[1]) if returned else 'OutputError: %s' % msg[:110])

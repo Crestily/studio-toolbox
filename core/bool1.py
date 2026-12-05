@@ -3038,7 +3038,9 @@ def declared_shift():
     sh = LAST.get('shift')
     if sh is None:
         return dict(vector=[0.0, 0.0, 0.0], magnitude=0.0, attempt=0, retries=0)
-    return dict(vector=list(sh['vector']), magnitude=float(sh['magnitude']), attempt=int(sh['attempt']), retries=int(sh['retries']))
+    # THE WHOLE RECORD, not four chosen fields: a caller that has to know which keys exist to find the cost is the same trap as a
+    # missing key reading as "no nudge". cost_rel_predicted is None when the cost could not be measured, which is a statement.
+    out = dict(sh); out['vector'] = list(out['vector']); return out
 
 
 def union(A, B, tol=None, verify=False, verify_tol=1e-4, allow_defect=None):
