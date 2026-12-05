@@ -600,5 +600,16 @@ if os.environ.get('EXPORT'):
             _arr['%s%d_V' % (_k, _i)] = np.asarray(_v, np.float32)
             _arr['%s%d_F' % (_k, _i)] = np.asarray(_f, np.int32)
     np.savez_compressed(_p, **_arr)
-    print('[export] %s  %.2f MB  groups %s  tris %d' % (_p, os.path.getsize(_p) / 1e6, sorted(MESHES),
-          sum(len(_f) for _v, _f in MESHES.values())), flush=True)
+    # WRITE, CLOSE, REOPEN, COUNT, and only then report. A file written and committed in the same step can be committed
+    # half-written and nothing in the commit path checks: exports/twr1_mesh.npz went into the tree truncated at
+    # 5 891 720 bytes with its end-of-central-directory record missing, which blocked every tool that opens an npz.
+    _z = np.load(_p)
+    _got = sorted(_z.files)
+    _n = sum(len(_z[k]) for k in _got)
+    if _got != sorted(_arr) or _n != sum(len(v) for v in _arr.values()):
+        raise IOError('export verify failed: %s has %d arrays / %d values, expected %d / %d'
+                      % (_p, len(_got), _n, len(_arr), sum(len(v) for v in _arr.values())))
+    _z.close()
+    print('[export] %s  %.2f MB  groups %s  tris %d  verified %d arrays / %d values'
+          % (_p, os.path.getsize(_p) / 1e6, sorted(MESHES),
+             sum(len(_f) for _v, _f in MESHES.values()), len(_got), _n), flush=True)
