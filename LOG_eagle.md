@@ -1035,3 +1035,16 @@ and 65.18 mm with 17.68 mm after, at the same cell and on the same probe.
 **What survives the axis is the fraction: 201 of 224 root-ring points outside the trunk, unchanged across two tree states
 and every cell tested.** The fault is real and robust; the millimetres are a reading of what the cap was doing that night.
 Any junction report states the commit it was measured on from now on.
+## THE MILLIMETRES ARE A FAR-FIELD MAXIMUM, NOT A DISTANCE (correction from the probe's author)
+
+`junction_probe`'s GAP is the largest distance from the member's surface to the host's surface over the root region,
+read from the host's FIELD, and the root-ring points that are outside sit tens of millimetres out - the first-order far
+field. A cap change is a change to exactly that far field. That is why the number moved by more than a factor of two
+while 201 of 224 did not: the topology agreed and the far-field model changed underneath it.
+
+So the claim is: **201 of 224 root-ring points outside the host, stable across tree states and cells; the gap is a
+FAR-FIELD MAXIMUM of 65 mm on the current tree, not a true surface distance; 30.27 mm is withdrawn.** Weaker about the
+millimetres, stronger about the fault, and that is the right trade.
+
+The probe now prints `cap`, `cap_follow` and `tip_search` before it measures, so the cap state travels with the number
+instead of depending on the reader to remember which night it was taken.
