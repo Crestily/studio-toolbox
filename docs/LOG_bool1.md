@@ -2740,3 +2740,22 @@ THE THREE LAWS, banked together, because they are one failure in three layers - 
     a silently overridden argument      (`if wall: depth = wall` - every experiment on depth ran on wall)
     a band grid that was not on the body (facade bands on a mass that returns before facade() is called)
     a four-decimal print                (a 0.0243 mm difference thrown away by round(x, 4))
+
+## 8:46 PM - arms on the exact tuple: only the cavity move clears it, and it clears it by closing every opening
+
+Both arms on the live tuple (v printed in full at the head of each run), one variable each:
+
+    depth 0.240, wall 0.240   (as declared)              -> RAISES union_many level 7        104.0 s
+    depth 0.242, wall 0.240   (cutter 2 mm through)      -> RAISES intersect, 33 bnd edges    27.3 s
+    depth 0.240, wall 0.242   (cavity 2 mm in)           -> CLEAN 3160 faces, 0 bnd, 0 nm     12.7 s
+
+SO THE ONLY ARM THAT CLEARS THE REAL CALL IS THE CAVITY MOVE, and what it buys is a 2 mm membrane across every opening: the cavity face sits
+2 mm behind the cutter's back face, so each window stops being a through-hole. That is geometry, not a measurement artefact - it follows from
+the two numbers - and it is why the 3160-face count differs from 3716. A hole that is no longer a hole is not a fix.
+
+THE MARGIN DOES NOT CLEAR IT: it moves the failure from the cutter union at level 7 to an intersect with 33 boundary edges, and gets there 3.8x
+sooner. A defect that changes its address when a parameter moves is not being fixed by that parameter.
+
+SO THERE IS CURRENTLY NO CONFIGURATION THAT BOTH CLEARS THIS BOOLEAN AND KEEPS EVERY WINDOW A THROUGH-HOLE. That is the honest state, and it
+points at the tolerance question rather than at either margin: 0.0243 mm of coordinate decides the outcome, and a boolean asked to resolve
+surfaces that close at building scale is being asked something ill-posed. Next question for the morning, not for tonight.
