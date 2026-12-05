@@ -2503,3 +2503,27 @@ TRUSTWORTHY AND THE TIME IS NOT.
 Reading: at 13 mm the cell already carries everything the head is read from - the hook, the cere, the ridge - and the
 finer cell buys about 3 per cent of head area for 3.5x the faces. That is a decision for the parent, not a rebuild taken
 on a number.
+
+## The enclosed-hole gate has a before number, and the four views are never collapsed (Saturday 5 December, 01:28)
+
+Instrument: /tmp/fanhole.py - nine rectrices only, z-buffered at a FIXED 0.4 mm per pixel in a window of the fan's own
+box plus 8 mm, background flood-filled from the border, any background the flood cannot reach counted as enclosed,
+components labelled. On the fan as it stands, BEFORE any change to a rectrix:
+
+  view            fan px   hole px   hole mm2   holes   largest hole
+  side            19,475     2,619      419.0   1,470   x 59..97 mm, y 39..65 mm
+  top            240,549         0        0.0       0
+  front          163,128         0        0.0       0
+  three-quarter  195,269         0        0.0       0
+
+ZERO IN THREE VIEWS AND 1,470 SLIVERS IN THE FOURTH. That is not a fan that is nearly right; it is three views that are
+BLIND to this fault class, because the nine cards overlap in projection from above, in front and from three-quarter and
+only separate edge-on.
+
+RULE, and the parent's: NEVER COLLAPSE THE FOUR VIEWS INTO ONE NUMBER. Report them separately and require all four. A
+combined figure would dilute 1,470 faults into something that reads like a rounding error, and a check that is blind in
+three quarters of its field must not be the one that decides. For the same reason the silhouette judge stays REPORTED
+and not gated until it has been calibrated.
+
+So for the fan change the side view is the honest instrument and the other three are the check that the outline did not
+break.
