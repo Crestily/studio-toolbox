@@ -4850,3 +4850,29 @@ record, and it must not count coverage from pieces that are not in the committed
 uncovered, on a body that closes, which the guard as written reports as -3.051279e-05.
 
 Probe: /tmp/probe/l4cov.py, seven seconds to re-run.
+
+## 5:22 AM - CORRECTION OF RECORD: the pinned body is NOT clean. Its whole recorded 1.248777e-02 is genuinely absent from the result.
+
+The new pass-end coverage guard reports, on the pinned contact-set body, in one line: "UNCOVERED SURFACE, measured against the
+COMMITTED body: 1.248777e-02 of the 1.248777e-02 named by the loss record is covered by nothing in the result". The entire loss
+record, not a fraction of it. Eight faces leave, their surface leaves with them, and the body closes because an equal area arrives
+somewhere else.
+
+So the corrected picture of the pinned body, stated plainly because the earlier wording reads narrower than the truth: the pinned body
+LOSES ITS WHOLE RECORDED 1.248777e-02 AND RELOCATES IT. What was wrong all night was only the arithmetic that produced the 2.355501e-02
+residue on top of it. "No unrecorded loss at the claimed size, or any size in those three passes" remains true and must not be read as
+"the pinned body was fine" - the recorded loss is real and it is uncovered.
+
+## 5:22 AM - THE PIN: core/test_bool1_l4_silence.py, assertion not string
+
+tests/data/bool1_l4_silence.npz freezes the L4 body and cutter from the subdivision lane's own construction (3458 vertices, 6912
+triangles, 59.9 KB), so the case runs without that lane's build. core/test_bool1_l4_silence.py asserts, in values rather than in printed
+wording, so a reworded line cannot break the pin and a changed number cannot pass it:
+  - the result closes: 0 boundary edges, 0 non-manifold edges, 0 flipped, 5610 faces
+  - the guard fires at all (a check that cannot fire is a decoration)
+  - uncovered surface is 3.048466e-05 within 1e-6 relative, measured against the committed body
+  - the retired cross-frame subtraction disagrees in SIGN (old -3.051279e-05 against new 3.048466e-05), which is why it is retired
+  - two faces lost, both refused dupe_directed_edge, no exemption
+  - both covered by nothing in the committed body (0.000e+00), while the retired piece-based coverage read 50.0 per cent on each -
+    the gap between those two numbers IS the defect
+Run: 9 pass, 0 failure(s), 8.0 s.
