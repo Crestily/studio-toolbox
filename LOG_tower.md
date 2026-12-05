@@ -344,9 +344,13 @@ drum face are the floor bands (FLOOR_BAND_W 0.32 m proud, FLOOR_BAND_H 0.24 m ta
 
   band height in pixels: 0.24 m x 6.33 = 1.5 px at 760 px tall; 0.24 x 9.13 = 2.2 px at 1096 px tall.
 
-  the same crop rendered twice, SS=1 and SS=2, same view and camera: at SS=1 the band row is a continuous run of dashes;
-  at SS=2 the same row is sparse single pixels. So the dashing is sampling, not geometry - a feature thinner than a pixel
-  cannot be continuous, and supersampling changes how it breaks up without making it continuous.
+  the same crop rendered twice, SS=1 and SS=2, same view and camera: at SS=1 the band rows are broken into dashes with
+  gaps; at SS=2 they are continuous thin lines with a stipple. Supersampling closed the gaps, and that is a POSITIVE test
+  for sampling rather than an absence of evidence for a seam: a geometric gap cannot be closed by sampling density, while
+  a sub-pixel feature must become more solid as the sample count rises. A 1.5 px band is 3 subpixels tall at SS=2, so the
+  box filter averages it to near full coverage in two output rows; a real hole stays a hole at any density.
+  (Corrected: the first version of this entry said supersampling made the row sparser, which is the opposite of what the
+  two panels show. The conclusion is unchanged and the argument for it is now the right one.)
 
   the same view at 800 x 1096, which is 9.13 px/m and the scale the sheet is built at: the bands read as continuous
   lines with a stipple, not as dotted rows. What is left is the point renderer's boundary stipple on a 2 px feature, the
@@ -355,3 +359,7 @@ drum face are the floor bands (FLOOR_BAND_W 0.32 m proud, FLOOR_BAND_H 0.24 m ta
 Verdict: geometry, correctly drawn, below the resolving power of a 760 px elevation and resolved at the sheet's own
 1096 px. No mesh change. The band is left at 0.24 m: growing it to 0.45 m would make it read at 760 px, but it would
 also change the object to suit one preview, and the sheet is the deliverable.
+
+Caption rule, general form: a feature that resolves at the deliverable's scale and not at a preview's is a property of
+the SCALE, not of the object. Below about 900 px tall the floor rhythm will not read at this tower's height; that number
+belongs on the sheet so the next person who renders a small preview knows why before filing it as a defect.
