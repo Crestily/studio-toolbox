@@ -1443,3 +1443,8 @@ edge (12935,12938) with three others, which is the 4-face edge and the 2 inconsi
 SO THE NEXT PIECE OF WORK IS: collapse a degenerate face at the split - height <= k x eps x its own longest edge, a machine-precision
 criterion rather than a tuned length - so the zero-height triangle is removed without opening the surface, and the edge goes back to two
 faces. Verify on step 4 of the 64x18 chain and re-run the four-blade pin, which must stay CLEAN.
+
+QUALIFIER, THE OTHER SIDE (main's, 5:34 PM, one line as asked): "is this triangle degenerate" is a question about the triangle relative
+to ITSELF - height against its own longest edge - so a RELATIVE tolerance is correct here, and a fixed absolute one would be the thing
+that fails, exactly as it did for the vertex-agreement test at 5:20 PM. The law is now usable from both sides: relative for a ratio of the
+object to itself (same face? degenerate triangle?), absolute for a distance in the world (layout gap, weld separation, sliver spacing).
