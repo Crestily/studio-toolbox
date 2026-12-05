@@ -2721,3 +2721,42 @@ ZERO UNCOVERED IN BOTH: the fan has no holes in its own plane. The question the 
 answer "closed", and what made the fan look like a hand of cards is the z separation seen edge-on, which is a shingle's
 real structure and not a hole. Consequence for the work: the taper becomes a SHAPE improvement (thick where exposed,
 thin where it tucks) and not a fix for a topology fault - a smaller brief than the one it was.
+
+## RETIRED: the enclosed-hole gate, onto COVERAGE, with the control as its tombstone (Saturday 5 December, 03:10)
+
+WHAT THE OLD GATE WAS: background pixels enclosed by the fan's projected outline, at a fixed 0.4 mm/px, counted in four
+views, target zero. Dated 5 December 2026 and retired for a measured reason, not because a body would not pass it.
+
+WHY IT WAS WRONG: it counts air seen from a viewpoint, and nine plates at a 1.2-1.4 mm pitch seen edge-on have air between
+them by construction. Its pitch table is the evidence that zero was unreachable without interpenetration - 2,619 px /
+419.0 mm2 / 1,470 holes at pitch 1.40 mm, 1,164 / 186.2 / 893 at 1.20, 189 / 30.2 / 139 at 0.80, zero only at 0.40 where
+the plates pass through each other by 0.8 mm - and the CONTROL above is the evidence that the side view is not measuring
+the body: widening the blades 1.5x leaves it at the same 176 see-through rays and makes the median air WORSE, 26.4 ->
+37.9 mm. A metric that gets worse when the defect is removed is not measuring the defect.
+
+WHAT REPLACES IT, view-independent: COVERAGE IN THE FAN'S OWN PLANE. Blades projected onto the plane of the fan (its own
+axis and lateral), rasterised at 0.4 mm/px, uncovered = inside the fan's outline and covered by no blade.
+
+  the fan as it stands   covered 288,372 px = 46,139.5 mm2   outline the same   UNCOVERED 0 px = 0.0 mm2, 0 pieces
+  CONTROL 1.5x wide      covered 362,117 px = 57,938.7 mm2   outline the same   UNCOVERED 0 px = 0.0 mm2, 0 pieces
+
+THE CLAIM CARRIES ITS FLOOR: no uncovered region above 0.16 mm2 (one pixel at 0.4 mm/px) exists in the fan's plane. A gap
+narrower than a pixel is invisible to this instrument and might exist; a finer run (0.1 mm/px, floor 0.01 mm2) is on the
+list rather than a claim of a continuum.
+
+SECOND OPINION, KEPT AND LABELLED: the chord gate (rays inside the footprint, air gap between consecutive surfaces,
+floor 0.4 mm) is REPORTED, not gating. Its numbers - side median 26.37 mm with 97.8 per cent of rays over 3 mm, top /
+front / three-quarter at 1.15 / 1.71 / 1.50 mm median and none over 3 mm - are a statement about where you stand, and the
+control says so.
+
+CONSEQUENCE FOR THE WORK: THE FAN WAS NEVER BROKEN, THE GATE WAS. The z separation is a shingle's real structure. The
+taper is therefore a SHAPE brief - thick where a feather is exposed, thin where it tucks under the next - and not a fix
+for a topology fault. A defect found in the instrument retires a defect chased for hours, and that is a better night's
+work than adding a feature.
+
+THE PATTERN, second time tonight and the first time it was mine: TWO INSTRUMENTS AGREED AND THE AGREEMENT WAS TAKEN AS
+CORROBORATION, when both were making the same mistake because they shared a viewpoint. Agreement is evidence only when
+the paths are independent. This case is worse than the first because the two instruments were built for different reasons
+by different hands and still shared a blind spot - that is the version that will fool us again.
+
+Evidence in the tree, not in /tmp: core/fancover1.py (coverage, both bodies) and core/fanchord1.py (chord, four views).
