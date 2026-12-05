@@ -299,3 +299,25 @@ what patch_tri does and what refine_bisect leaves to the caller - so the caller 
 Also: the intersector already exposes n=40 and tol=0.05 (core/ssi1.py:351), and the patch consumes the loop's own samples
 unchanged (48 loop samples, 38 on each half's rim). So the loop's density is the intersector's to set, as decided, and the
 next measurement is the intersector at n=80 against n=40 with the shell volume compared to 1885.902.
+
+## 06:00 - WITHDRAWN: the bisect shell table (87.47 / 1535.70 / 1807.42 / 1871.22) and the 4.5x
+
+The same harness fault that produced the phantom 146 boundary edges invalidates the whole bisect shell table, not only its
+levels 1 and 2. Every bisect level in that table projected its 3D edge midpoints through h2(x, y) - a height field whose x, y
+are NOT the parameter space the patch is built in. So the vertices were not on the surface, and the volumes are not the
+volumes of that shell. The table is withdrawn, and the "4.5x per level against the old 1.9x" goes with it: it was measured
+through that projection.
+
+What still stands, and it was measured through a valid parameterisation (there the surface IS a height field over the
+square, so S.point(u, v) = (u, v, h) and projecting by h(x, y) is exact):
+- refine_bisect converges at about 0.5 per level after the first step on h = sin(pi x) sin(pi y)(1 + 0.4x + 0.25x^2):
+  errors 9.9282e-02 / 9.5376e-02 / 5.6880e-02 / 2.5734e-02, ratios 0.191 / 0.961 / 0.596 / 0.452.
+- Cause: interior-only bisection never shortens a RIM edge, so the first ring of triangles keeps an O(h) edge and its error
+  does not shrink. That is the finding the refinement was built to test, and it is the finding the rim-tolerance decision
+  follows from.
+- patch_tri refine=2 and bisect level 0 weld the four-patch shell IDENTICALLY (95 merged, 8 boundary edges, the 8 at the
+  non-planar corner x 21.7..22.0, z 10.0..10.02), so the refinement is neutral with respect to the rim.
+
+The next shell measurement has to refine in the patch's OWN parameter space (uv) and map with S.point, which is what
+patch_tri does; refine_bisect leaves that to the caller, so the caller is what needs fixing before any bisect shell number is
+quoted again.
