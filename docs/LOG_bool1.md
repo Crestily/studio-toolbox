@@ -2325,3 +2325,33 @@ real repair?" - does not apply on this tree: there is not one edge with more tha
 five-edge loop, and every other edge in the mesh is paired exactly twice. The earlier ten-edge three-loop picture was the restore flag's.
 
 The histogram prints the set it counts over (all 21964 edges of the final mesh), which is the rule the earlier per-edge counts broke.
+
+## 7:31-7:35 PM - a correction, the OFF column of the test set, and the arithmetic test that could not run
+
+CORRECTION, AND IT IS THE 0-OF-0 FAULT IN MY OWN HAND: I reported at 7:07 PM that test_bool1_stack PASSES. It does not. `python3 -m unittest
+test_bool1_stack` collects ZERO tests from a script-style file and prints OK, and I read that as a pass. Run as a script it raises:
+`bool1.union result is not a valid solid after retries: 0 nm / 0 flip / 6 boundary edges`. So stack is RED, the earlier "green as a direct
+consequence of turning the flag off" is withdrawn, and the lesson is the one already in the log: a test runner that collects nothing reports
+success. Every script-style test in core/ has to be run as a script, not through unittest.
+
+TEST SET, REPAIR OFF, pushed tree 25b640d, per-test cap 22 s:
+
+    doubled pass | inside pass | selfx pass | subtract_monotone pass | tangent pass
+    perm FAIL: operand A is not a valid solid, 6 open boundary edges (its own input, identical at f246633)
+    stack FAIL: 0 nm / 0 flip / 6 boundary edges on its union result
+    fin, translation, union_step: UNMEASURED at the 22 s cap - a gap in the evidence, not a red
+
+REPAIR-ON COLUMN: NOT RUN. The run limit arrived first; it is the first thing next run.
+
+THE SHADE1 ARITHMETIC TEST DID NOT RUN, twice, and both blocks are worth recording:
+  1. With union_many made lenient so the defective mesh would survive, the build continues and then refuses at the next step because the
+     27-boundary result is fed back as an OPERAND: "operand B (cutter) is not a valid solid: 27 open boundary edges".
+  2. With validate also relaxed, it dies in _classify: InsideUncontrolled, the same control that blocked the cavity walk - "a point stepped
+     1-5 percent of a face width inward from the largest face does NOT read as inside". So the defective mesh cannot be classified either.
+So the 27 edges' loop arithmetic is UNTESTED, and the three-body status stands exactly as main put it: the stair's two holes are proved to be
+the area filter's footprint, shade1_building's 27 is untested, and the tower pair's five-edge loop cannot be that fault because a five-sided
+loop has no three sides to satisfy a + b = c.
+
+THE TOWER PAIR'S FIVE EDGES, WITH THEIR TREE: one closed loop of five open edges, first vertex at (-10.982, -9.912, 1.504), measured on
+25b640d. The coordinate does not travel to another tree - 39bfc0d puts the same body's first bad edge at (-11.305266, -17.245808,
+52.485714).
