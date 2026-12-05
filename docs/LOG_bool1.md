@@ -2865,3 +2865,26 @@ NO exactly coincident planes (0 shared). The loop's own plane is normal [0.2101,
 -12.311186 and -13.311186, and A's nearest parallel face is 1.15 deg off parallel. The loop has two very short edges (0.0135 m and 0.0541 m)
 against three long ones (0.45, 0.85, 0.99 m), so it is a sliver where two surfaces cross at a shallow angle, not a coincidence.
 So the tower's defect is a different mechanism from shade1_building's, and the "same family everywhere" reading does not hold.
+
+## 9:12 PM - the failure knows where it is: the level 7 node holds 176 cutter boxes, and the same population unions clean when it is called flat
+
+Asked the failing run which operands were in the node it gave up on (wrapped union_many, printed the operand list of the call that raised):
+
+    failing node: 176 operands, EVERY ONE A 12-FACE BOX, no large operand
+    op 0  faces 12  lo (-11.4247, -18.2906, 52.4857)  hi (-11.1847, -16.1906, 56.0857)
+    op 1  faces 12  lo (-11.4247, -18.2906, 57.0571)  hi (-11.1847, -16.1906, 60.6571)
+    op 2  faces 12  lo (-11.4247, -18.2906, 61.6286)  hi (-11.1847, -16.1906, 65.2286)
+    ... 176 distinct shapes, all of them one-bay, one-row window cutters on the x- wall at first
+So level 7 is a node of the union tree holding 176 cutter boxes - the window cutters, nothing else in it.
+
+AND THE SAME POPULATION IS CLEAN WHEN CALLED FLAT: the 196 cutters on their own, no block and no wall, unioned to 2352 faces with 0 boundary and 0
+non-manifold in 12.2 s. Same boxes, same geometry, different tree shape, different answer.
+
+SO THE DISCRIMINATOR IS THE SHAPE OF THE UNION TREE, NOT A PAIR OF SURFACES. A defect that depends on how the operands were grouped and in which
+order they were merged cannot be a property of two coincident faces: it is a property of the merge order. That is consistent with the whole
+ladder tonight - level 7 at 0.240, an intersect at 0.242, level 7 again at 0.30 and 0.35 - the geometry barely changed and the address moved,
+because the tree changed under it.
+
+NEXT, and it is now a small experiment: the 176 boxes from that node, unioned (a) in the order the node lists them, (b) sorted by bounding-box
+centre along x, y and z, (c) shuffled with a fixed seed. If the answer changes with order alone, the defect is in the merge, and the toolbox fix
+is a deterministic, geometry-based order rather than an index-based one.
