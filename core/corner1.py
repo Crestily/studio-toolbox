@@ -64,13 +64,18 @@ import skin1 as SK
 def fillet_union_n(fields, r):
     """min over N fields with the concave junction replaced by a ball of radius r tangent to all of them.
 
+    *** TARGET - NOT IMPLEMENTED: the code here is the Euclidean (90-degree) form; the metric-aware operator described
+    below needs the two unit normals, which this signature does not carry. See skin1.fillet_union. ***
+
     THE r IS A DISTANCE-SPACE SETBACK, NOT A ROLLING-BALL RADIUS, AND IT EQUALS ONE ONLY AT 90 DEGREES. Measured on the
     two-plane control: a nominal 10 realises 10.000 at a 90 degree wall angle, 15.07 at 75, 24.88 at 59.5, 44.58 at 45 and
     101.95 at 30, and the realised section is an ellipse whose curvature radius varies by 1.6x to 4.1x along one fillet. The
     equal-radii corner verification r^3(1-pi/6) = 0.059550 is a statement about THREE ORTHOGONAL PLANES, the one case where
     this operator is exact; it says nothing about a non-orthogonal junction.
     The metric-aware form, its cone gate and its exact scope (zero set and sign exact, depth band up to 34 per cent of R, so
-    no offset or shell on top) are stated in skin1.fillet_union, which carries the derivation.
+    no offset or shell on top) are stated in skin1.fillet_union, which carries the derivation. On a CURVED operand the metric
+    evaluated at P leaves a residual of order R^2 / R_curvature (measured on hub+arm at R = 10: 10.975 mm realised against
+    nominal 10, +9.75 per cent, against 35.380 for the Euclidean form), so no exactness is claimed off planes.
         """
     fields = list(fields)
     if not fields:

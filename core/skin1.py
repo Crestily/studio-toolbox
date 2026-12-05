@@ -45,6 +45,12 @@ def fillet_union(a, b, r):
     is lifted: a polynomial smooth min instead raises both by up to k/4 over the whole overlap, which is the
     measured joint inflation. r <= 0 falls back to a plain min.
 
+    *** TARGET - NOT IMPLEMENTED. THE CODE BELOW THIS DOCSTRING IS STILL THE EUCLIDEAN FORM (t = sqrt((min(a,r)-r)^2 +
+    (min(b,r)-r)^2), np.where(m >= r, m, min(m, r - t))): no cos phi, no G, no cone gate. What follows describes the
+    operator this function MUST become, not what it does. It cannot be implemented inside the current signature, because
+    the function receives the two distances only and the metric needs the two unit normals: the signature has to gain
+    (na, nb), and every caller has to pass them. Until that lands, treat this function as the 90-degree-only operator. ***
+
     THE RADIUS IS A DISTANCE-SPACE SETBACK, NOT A ROLLING-BALL RADIUS, AND IT IS A RADIUS ONLY AT 90 DEGREES (measured
     2026-12-05). The arc is a circle of radius r in (a, b) distance space, so in real space it is that circle pushed through
     the linear map p -> (a, b): an ELLIPSE. Curvature radius along ONE fillet at nominal 10: 10.000 everywhere at 90 deg;
