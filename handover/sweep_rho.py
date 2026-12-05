@@ -14,6 +14,7 @@ import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
 import prov1 as prov
+from _notes import PHASE_NOTE
 import skin1 as S
 import skin_horse as HH
 from scipy.spatial import cKDTree as KDT
@@ -55,7 +56,7 @@ vb = (V[:, 0] > 0.85) & (V[:, 0] < 1.00) & (V[:, 2] > 1.45) & (V[:, 2] < 1.75)
 cb, where = closest(V, F, vb)
 print('rho %.3f  h %.4f  box %d  verts %d  edges>25 %d of %d (%.2f%%)  folds %d  closest %.4f m = %.2f cells  %s'
       % (rho, h, box, len(V), int((c > 25).sum()), int(m.sum()), 100 * np.mean(c > 25),
-         int((c > 150).sum()), cb, cb / h, prov.stamp(snap, ph=prov.phase(lo, h))), flush=True)
+         int((c > 150).sum()), cb, cb / h, prov.stamp(snap, ph=prov.phase(lo, h)) + '; ' + PHASE_NOTE), flush=True)
 if where is not None:
     print('  closest pair midpoint %.4f %.4f %.4f' % tuple(where), flush=True)
     print('  NOTE closest approach here is a min distance between band VERTICES that do not share an edge: an UPPER BOUND on the surface separation, tightening as h falls. It says the true gap is at most this, never more.', flush=True)

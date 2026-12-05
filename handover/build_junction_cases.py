@@ -13,6 +13,7 @@ import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
 import prov1 as prov
+from _notes import PHASE_NOTE
 import skin1 as S
 import skin_horse as HH
 
@@ -39,7 +40,7 @@ def build(name, box, h, collar):
     p = out_path
     st = prov.stamp_fields(ignore=own)
     np.savez(p, V=V, F=F, joint_centre=j[3], rho=j[2], h=h, collar=collar, **st)
-    print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f  %s' % (p, len(V), len(F), h, collar, prov.stamp(prov.snapshot(), ph=prov.phase(lo, h))), flush=True)
+    print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f  %s' % (p, len(V), len(F), h, collar, prov.stamp(prov.snapshot(), ph=prov.phase(lo, h)) + '; ' + PHASE_NOTE), flush=True)
 
 
 # One case per PROCESS. Building two cases in one process leaks module state: with collar-on built first, the
