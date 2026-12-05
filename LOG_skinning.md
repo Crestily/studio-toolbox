@@ -639,3 +639,37 @@ That is the muscle term's job, stated as a number: mass where the surface dihedr
 is sharp and the surface is not. A threshold anywhere in 20-35 deg would fire at the jaw and the neck and not at the hip
 or the shoulder. **Do not re-gate on a threshold yet** - the population is 24 junctions and one model, and a threshold
 fitted to one exam is the object-specific tool the house rules forbid.
+
+## h = 0.008: the separation survives refinement, but the MAX is not the number - the COUNT is
+
+Same census at h = 0.008 (96,655 verts, 193,312 faces, 289,968 edges), muscle 0.0:
+
+| junction | max dihedral h=0.010 | max h=0.008 | edges over 25 deg at 0.008 |
+|---|---|---|---|
+| neck -> trunk | 44 | 39 | 4 |
+| jaw -> head | **41** | **34** | **10** |
+| earL -> head | 27 | 57 | 9 |
+| earR -> head | 23 | 35 | 3 |
+| foreArmR (shoulder) | 13 | 12 | 0 |
+| foreArmL (shoulder) | - | 14 | 0 |
+| hindFemurR (hip) | 5 | 5 | 0 |
+| hindFemurL (hip) | - | 9 | 0 |
+| head -> neck | 5 | 10 | 0 |
+
+The ORDERING is stable and so is the gap: the jaw is 34-41 and the shoulder and hip are 5-14 at both resolutions, with
+**zero edges over 25 deg at either shoulder or either hip at either h**. The jaw carries 10-14 edges over 25 deg.
+
+**But the max dihedral is NOT h-stable - the jaw's falls from 41 to 34 when the cell shrinks**, because a finer mesh
+resolves the same crease more smoothly. A threshold written on the max would move with h. The count of edges over a
+threshold is stable at 0/0 for the shoulder and hip against 10-14 for the jaw, so **any threshold on this criterion has
+to be written on a count, not on a maximum**, and the count has to be normalised by the junction's own edge count or it
+scales with resolution too.
+
+And the ears are sharper than the jaw at this resolution (earL 57 deg, 9 edges over 25). So the muscle term's population
+is not one junction, it is at least four: jaw, both ears, neck.
+
+Whole-model at h = 0.008: 494 of 289,968 edges over 25 deg (0.17%), 19 over 45, 8 over 60, 8 over 150, **0 boundary
+edges** (still watertight). The fold-backs have moved off the hooves and onto the hind legs:
+(-0.497, -0.193, 0.252) 176 deg, (-0.393, 0.215, 0.039) 155 deg, (-0.369, 0.215, 0.055) 156 deg. A sharp site that
+moves with h is not a feature of the object, it is where the mesh happens to resolve the same field - the same lesson as
+the wandering minimum, now on the census.
