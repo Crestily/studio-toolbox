@@ -55,8 +55,14 @@ R_MAX = R_MAX_FRAC * H            # metres
 # is about 4 to 1, which is a tower; the previous 42 m plan was a chunky mid-rise with terraces on it.
 R_TERRACE = (14.5, 14.5, 14.5, 14.5, 14.5, 14.5, 14.5, 14.5)   # the plan holds; the setback above each terrace does
 R_ROOF = 14.55                                                 # the narrowing, so the taper is a stack of steps
-R_KEYS = tuple(sorted([(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for k in range(len(R_TERRACE))]
-                      + [(0.0, R_TERRACE[0] / H * 1.01), (1.0, R_ROOF / H)]))
+# The key list is built from TERRACES, not from len(R_TERRACE). len(R_TERRACE) is 8 and TERRACES is 4, so the old list
+# carried keys at u = 1.25, 1.5, 1.75 and 2.0 that no height reaches, plus a DUPLICATE key at u = 1.0 - (1.0, 0.12083) from
+# k = 3 and (1.0, 0.12125) from R_ROOF. The interpolator reads across that duplicate and the out-of-range keys, and the
+# result was a dip in the envelope inside drum 4: radius(u) fell to 6.727 m at z = 105 where the parameters say 9.85 m,
+# which is the contraction that was showing up as -3.32 m between z = 95 and 105. One key list, five keys, no duplicates.
+R_KEYS = tuple(sorted([(0.0, R_TERRACE[0] / H * 1.01)]
+                      + [(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for k in range(TERRACES - 1)]
+                      + [(1.0, R_ROOF / H)]))
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
              (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
 M_SECTION = 600                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
