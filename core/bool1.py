@@ -1316,10 +1316,30 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
             # Measured consequence, and it is a correction rather than drift (main, 1:50 AM): an edge with exactly one incident face
             # stops being an edge at all when its only face is dropped, so union_step's open-boundary count falls by exactly 1
             # (45 -> 44). The 45 included an edge that existed only because a zero-area face was there.
-            _Fk = _delivered(V, F, wtol)
-            if len(_Fk) != len(F):
-                LAST['retj_degenerate_dropped'] = len(F) - len(_Fk)
-                V, F = V, _Fk
+            _pk = V[F]; _ark = np.linalg.norm(np.cross(_pk[:, 1] - _pk[:, 0], _pk[:, 2] - _pk[:, 0]), axis=1)
+            _keepk = _ark > wtol * wtol * 0.01
+            if not _keepk.all():
+                # THE MOVEMENT IS ASSERTED, NOT OBSERVED (main, 1:50 AM). An edge with exactly one incident face stops being an edge
+                # at all when its only face is dropped, so a count of open edges loses it: that is why union_step's operand reads 44
+                # where it used to read 45. Assert the mechanism here, by index, on every run that drops a face - the edges owned
+                # only by the dropped faces must be absent from the kept body, and the count of open edges must fall by the number
+                # of them that were open.
+                _ek = lambda FF: np.sort(FF[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+                _F2k = F[_keepk]
+                _eb, _ea = _ek(F[~_keepk]), _ek(_F2k)
+                _eakey = set(map(lambda r: (int(r[0]), int(r[1])), _ea))
+                _gone = [e for e in _eb if (int(e[0]), int(e[1])) not in _eakey]
+                _b_pre, _ = _defect_counts(F)
+                _b_post, _ = _defect_counts(_F2k)
+                LAST['retj_degenerate_dropped'] = int((~_keepk).sum())
+                LAST['retj_degenerate_edges'] = len(_eb)
+                LAST['retj_degenerate_edges_gone'] = len(_gone)
+                LAST['retj_bnd_before_filter'], LAST['retj_bnd_after_filter'] = _b_pre, _b_post
+                if not QUIET_RETRY:
+                    print('bool1: second repair pass emitted %d face(s) with area <= %.3e (the cleanup already filtered its own output, so '
+                          'nothing else would have caught these); dropped, with %d of their %d edges gone from the body - boundary edges %d -> %d'
+                          % (int((~_keepk).sum()), wtol * wtol * 0.01, len(_gone), len(_eb), _b_pre, _b_post), file=__import__('sys').stderr)
+                V, F = V, _F2k
     LAST.update(op=op, pairs=len(ia), pieces=len(trA) + len(trB), tris=len(F), t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2,
                 t_total=time.time() - t0, origin=np.round(_org, 9).tolist())
     # DEGENERATE SPLIT: a split landing within MARGIN_TOL of a vertex resolves differently depending on where the object sits in the

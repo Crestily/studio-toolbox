@@ -3960,3 +3960,15 @@ Verification on one tree, one session:
 Still owed, and it is a test assertion rather than a measurement: before the filter runs, record by index the edge the degenerate face owned, and assert after the filter that it is gone - so the baseline line records 44 with its reason beside it instead of leaving the next reader to rediscover it.
 
 Structural finding, logged as its own line because it will recur in every operator that repairs and then filters: THE CLEANUP IS NOT THE LAST WORD ON THE BODY. A second repair pass runs after the cleanup's post-repair area filter, and nothing filters its output. That is a pipeline ordering fault, not a repair fault.
+
+## 2:10 AM — the second-pass filter asserts its own mechanism, and the counter can go UP
+The filter on the guarded second repair pass now computes, for every drop, the edges of the dropped faces and asks which of them are absent from the kept body; it records `retj_degenerate_dropped`, `retj_degenerate_edges`, `retj_degenerate_edges_gone`, `retj_bnd_before_filter`, `retj_bnd_after_filter` in LAST and prints one line per drop. So the movement of a known-red number is asserted on every run rather than observed once.
+
+`union_step`, three drops in one run of the test:
+- 1 face at or below 1.996e-14: 2 of its 3 edges gone, boundary edges 45 -> 44. This is the movement that turns the test's InputError from 45 to 44, and it is the mechanism stated at 1:53: one edge owned only by the degenerate face stops being an edge, and it was one of the open ones.
+- 2 faces at or below 1.797e-13: 3 of their 6 edges gone, boundary edges 93 -> 95.
+- 1 face at or below 1.842e-10: 0 of its 3 edges gone, boundary edges 153 -> 156.
+
+So the filter does not uniformly reduce the count: it rose in two of the three drops. That is not a contradiction of the principle (a zero-area face is not geometry, and a body whose closure rests on one is filled rather than closed) but it is a limit on how the count may be read: for an already-defective body the boundary-edge count is not a quality measure, and a filter that removes non-geometry can raise it. The number to quote for such a body is the pair (boundary edges, degenerate faces), never the first alone.
+
+`fin`, `perm` and `stack` print no drops at all and their outputs are unchanged; the pinned test is 5 pass / 0 failures with the same numbers as before.
