@@ -509,6 +509,17 @@ def _unit_worst(pins, est, sw):
     return worst, own, box
 
 
+def _worst_firm(pins, est, sw):
+    """The unit's worst case from ONLY the pins that have two or more measurements (single-sample rows are assumed, not costs)."""
+    firm = [q for q in pins if int((_cost_entries().get(q) or {}).get('n') or 0) >= 2 and q in _measured()]
+    t = sum(_cost(q) for q in firm)
+    w = 0.0
+    for q in firm:
+        sp = _pin_spread(q)
+        w += _cost(q) * (sp if sp is not None else sw)
+    return w
+
+
 def _measure_price():
     """WHAT AN UNMEASURED PIN IS PRICED AT FOR PLANNING: the measure bound, NOT the largest cost this clone has ever measured.
 
@@ -1246,6 +1257,14 @@ def main(argv):
                   'placeholder would refuse the run that replaces it, so this unit RUNS. If the %.0f s bound kills it, that is exit 7 '
                   'UNOBSERVED and the bound is recorded as a FLOOR, not a cost; the next run refuses on that measurement instead.'
                   % (grp, of, _est, _worst, _sw, _sw, _bd), file=sys.stderr, flush=True)
+        elif _guard and _worst > _bd and _worst_firm(pins, _est, _sw) <= _bd:
+            # NEVER REFUSE ON AN ASSUMED QUANTITY (the n=1 rule, applied to the guard). The pins in this unit that have two or more
+            # measurements fit the bound; only a single-sample row, priced at that one sample times the box swing, pushes the worst
+            # case over. One sample is not a cost, so it cannot refuse a unit. The unit RUNS and measures it; the bound still kills a
+            # unit that really is slow (exit 7, UNOBSERVED, recorded as a floor).
+            print('MEASURING, NOT REFUSING: unit %d of %d worst case is %.0f s against a %.0f s bound only because of pin(s) with ONE '
+                  'measurement (assumed, not a cost); the pins with two or more measurements fit (%.0f s). The unit runs and measures them.'
+                  % (grp, of, _worst, _bd, _worst_firm(pins, _est, _sw)), file=sys.stderr, flush=True)
         elif _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
