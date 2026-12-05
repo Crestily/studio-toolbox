@@ -50,6 +50,20 @@ def classify(path):
     return 'invisible'
 
 
+def duplicates(lines=None):
+    """Paths registered on more than one LIVE line. A second row is a second claim about the same cost, and it makes the
+    coverage check pass for the wrong reason. A registration is a live line whose first token is a test path."""
+    if lines is None:
+        with open(PINS) as fh:
+            lines = fh.read().split('\n')
+    seen = {}
+    for ln in lines:
+        m = re.match(r'(core/test_\w+\.py)(?:::\w+)?(\s|$)', ln)
+        if m:
+            seen[m.group(1)] = seen.get(m.group(1), 0) + 1
+    return sorted(k for k, v in seen.items() if v > 1)
+
+
 BASELINE = os.path.join(HERE, 'scripts', 'pins_invisible_baseline.txt')
 
 
@@ -94,6 +108,8 @@ def main(argv):
     # script exists to catch.
     assert len(rows) > 0, 'no test files discovered, so this check looked at nothing'
     assert n_active > 0, 'no test file is in the gate at all, so pins.txt is not being read'
+    _dups = duplicates()
+    assert not _dups, '%d test file(s) registered more than once in pins.txt: %s' % (len(_dups), ', '.join(_dups))
     assert not new, '%d test file(s) no gate can run: %s' % (len(new), ', '.join(new))
 
 
