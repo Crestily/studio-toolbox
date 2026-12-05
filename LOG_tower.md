@@ -195,3 +195,12 @@ PARALLEL to the wall, so near-equal is the correct answer, not a flat-shaded pla
 across a 3.4 m frame, which is what 16 deg of normal rotation on a 12 m drum looks like under this light.
 CREASE 30 against CREASE 45 on the same view: max absolute pixel difference 80, mean 0.23 - they agree, as the dihedral gap
 said they would.
+
+### The threshold now comes from the object
+
+The build prints the dihedral histogram before it splits, finds the widest empty band between 10 and 60 degrees, and puts
+CREASE inside it; CREASE still overrides. On this object: 0-2:542 914 | 2-5:13 417 | 5-10:190 | 10-15:414 | 15-20:0 |
+20-25:0 | 25-30:0 | 30-40:2 | 40-60:9 666 | 60-80:3 037 | 80-90.1:2 544, so the widest empty band is 15-25 deg, the smooth
+population's median is 0.44 deg, and the build chooses 20 deg and says why. If there were no empty band it would say so and
+fall back to a placeholder, because an absolute threshold over overlapping populations is a coin toss and the
+second-difference rule is the right one there.

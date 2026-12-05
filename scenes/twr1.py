@@ -656,7 +656,41 @@ if os.environ.get('SPLIT') == '0':
     MESHES = MESHES_TRUE
     print('[build] SPLIT=0: render normals are the area-weighted per-vertex average - sharp edges shade as blends', flush=True)
 else:
-    _cr = float(os.environ.get('CREASE', 30.0))
+    # THE GUARD IS THE HISTOGRAM, NOT THE NUMBER. A crease threshold is only safe if the object separates its
+    # tessellation angles from its geometry angles; print the dihedral histogram, find the widest empty band, and put the
+    # threshold inside it. If there is no empty band the two populations overlap and an absolute threshold is a coin toss,
+    # which is when the second-difference rule is needed instead - so say that out loud rather than pick a number.
+    def _dihedral_gap(v, f):
+        _t = v[f]
+        _fn = np.cross(_t[:, 1] - _t[:, 0], _t[:, 2] - _t[:, 0])
+        _A = 0.5 * np.linalg.norm(_fn, axis=1); _fn /= np.maximum(np.linalg.norm(_fn, axis=1, keepdims=True), 1e-12)
+        _e = np.vstack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); _e.sort(1)
+        _fi = np.tile(np.arange(len(f)), 3)
+        _o = np.lexsort((_fi, _e[:, 1], _e[:, 0])); _e = _e[_o]; _fi = _fi[_o]
+        _s = (_e[1:, 0] == _e[:-1, 0]) & (_e[1:, 1] == _e[:-1, 1])
+        _a = _fi[:-1][_s]; _b = _fi[1:][_s]
+        _ang = np.degrees(np.arccos(np.clip(np.einsum('ij,ij->i', _fn[_a], _fn[_b]), -1, 1)))
+        _edges = [0, 2, 5, 10, 15, 20, 25, 30, 40, 60, 80, 90.1]
+        _h = np.histogram(_ang, bins=_edges)[0]
+        _band = None; _widest = 0.0
+        for _i in range(3, len(_h) - 2):          # only between 10 and 60 deg: below is tessellation, above is geometry
+            if _h[_i] == 0 and _h[_i + 1] == 0:
+                _w = _edges[_i + 2] - _edges[_i]
+                if _w > _widest: _widest = _w; _band = (_edges[_i], _edges[_i + 2])
+        return _h, _edges, _band, float(np.median(_ang[_ang < 5]) if (_ang < 5).any() else 0.0)
+    _h, _edges, _band, _smooth = _dihedral_gap(*MESHES_TRUE['stone'])
+    print('[build] dihedral histogram (deg:edges) ' + ' '.join('%g-%g:%d' % (_edges[i], _edges[i + 1], _h[i]) for i in range(len(_h))), flush=True)
+    if _band is not None:
+        print('[build] widest empty band %.0f-%.0f deg; the smooth population sits at a median of %.2f deg, so an absolute '
+              'threshold inside the band is safe FOR THIS OBJECT because the object separates its two populations'
+              % (_band[0], _band[1], _smooth), flush=True)
+        _auto = 0.5 * (_band[0] + _band[1])
+    else:
+        _auto = 30.0
+        print('[build] NO EMPTY BAND between 10 and 60 deg: the tessellation and the geometry populations overlap, so an '
+              'absolute crease threshold is a coin toss on this object - the second-difference rule is the right one here '
+              'and %.0f deg is only a placeholder' % _auto, flush=True)
+    _cr = float(os.environ.get('CREASE', _auto))
     MESHES = {}
     for _k, (_v, _f) in MESHES_TRUE.items():
         _sv, _sf = _split_creases(_v, _f, _cr)
