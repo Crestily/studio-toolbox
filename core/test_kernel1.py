@@ -257,5 +257,48 @@ chk('the public API is the general operations', all(hasattr(K, n) for n in
     ('Curve', 'Surface', 'Volume', 'Points', 'curve_to_surface', 'distribute', 'ribbon', 'sweep_profile',
      'frame_metrics', 'closure', 'FieldSet', 'param_table')))
 
+
+
+# 9d. MODULE 3, THE ENDPOINT. The kernel's own section-carrying paths REFUSE a collapse and name the replacement, and
+#     tube() builds the same taper as ONE vertex met by a fan with no zero-area faces. These are the two numbers that
+#     decided module 3 (48 zero-area faces and 24 coincident vertices against 0 and one apex), asserted rather than
+#     remembered.
+def _zero_area(V, F):
+    V = np.asarray(V, float)
+    F = np.asarray(F, int)
+    a = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2.0
+    return int((a < 1e-12).sum())
+
+
+_tp = np.array([[0, 0, 0.1 * i] for i in range(5)], float)
+_tn = np.tile([1.0, 0, 0], (5, 1))
+_tb = np.tile([0.0, 1, 0], (5, 1))
+_ts = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+_tsec = np.c_[np.cos(_ts), np.sin(_ts)]
+_raised = None
+try:
+    K.sweep_profile(_tp, _tn, _tb, _tsec, scale=np.array([1.0, 1.0, 1.0, 0.5, 0.0]))
+except ValueError as e:
+    _raised = str(e)
+chk('sweep_profile refuses a terminal zero scale and names tube()', _raised is not None and 'tube()' in _raised,
+    (_raised or 'no refusal')[:100])
+chk('the refusal quotes the measured cost, not a style rule', _raised is not None and '48' in _raised and '24' in _raised,
+    (_raised or 'no refusal')[:100])
+
+_axis = K.Curve(lambda t: np.array([0.0, 0.0, 0.5 * t]), dense=200, name='axis')
+_v, _f = K.tube(_axis, radius=lambda i, s: 0.05 * (1.0 - s), stations=5)
+chk('tube() tapers to a point with NO zero-area faces', _zero_area(_v, _f) == 0, '%d zero-area faces' % _zero_area(_v, _f))
+_tip = np.asarray(_v, float)[-1]
+chk('tube() ends in ONE vertex, not a collapsed ring', int((np.linalg.norm(np.asarray(_v, float) - _tip, axis=1) < 1e-12).sum()) == 1,
+    'vertices at the tip point: %d' % int((np.linalg.norm(np.asarray(_v, float) - _tip, axis=1) < 1e-12).sum()))
+
+_cs = K.curve_to_surface(_axis, lambda u, v: (1.0 - u) * 0.05 * np.array([np.cos(2 * np.pi * v), np.sin(2 * np.pi * v)]), n=8)
+_msg = None
+try:
+    _cs.mesh(nu=8, nv=24)
+except ValueError as e:
+    _msg = str(e)
+chk('curve_to_surface refuses a section that collapses to a point', _msg is not None and 'tube()' in _msg,
+    (_msg or 'no refusal')[:100])
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

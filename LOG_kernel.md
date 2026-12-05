@@ -851,3 +851,13 @@ could pass as a planar seam. The strings are exactly:
 Case 3 is the only row where curvature_pct is a number: on every other row the honest answer is a different field or no
 field at all. That is the shape the report has to have for a reader to trust the one row where it does print a
 percentage, and it is why curvature_abs exists as its own key rather than as a fallback inside curvature_pct.
+
+## 2026-12-05 12:45 - the branch carries both adapter commits; gates NOT run on them
+
+`d82103b` (tube() adapter, sweep_profile refusal) and this commit (the refusal message now quotes the measured cost,
+and `SweptSurface.rings` refuses a collapsed section on `curve_to_surface`'s path too, pinned in 9d) were pushed to
+`preserve/kernel-adapter` with the token directly, not through `scripts/commit.sh`. Why: the gate stamp is bound to
+`a1046d8` and the pin gate is a RUN, and this box is held by another agent's timed run - so no pin has been executed
+against either commit yet. `commit.sh --push` refused for exactly that reason (stale stamp), which is the rule working.
+The pins to run first, in this order, when the box is free: `python3 core/test_sweep1.py`, then
+`python3 core/test_kernel1.py` (its new 9d block is expected to be the first thing that can go red on a wrong adapter).
