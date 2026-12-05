@@ -417,6 +417,62 @@ for qk in np.linspace(-3, 3, 61):
     far = max(far, float(np.linalg.norm(K.apply(P['w'], SW.bodies['w'][0]) - np.array([0, 0, 0]), axis=1).max()))
 chk('G3 reach_body bounds a point swung outward by a downstream hinge (true max %.3f)' % far, SW.reach_body('j', 'w') >= far - 1e-12, 'bound=%.3f' % SW.reach_body('j', 'w'))
 
+# H. PROFILE CERTIFICATE (the pair-local bound): rotation about a shared axis keeps a gap that conservative advancement cannot see.
+print('--- H. profile certificate')
+TW = 2 * np.pi
+# H1: a rod inside a socket plate, constant 0.5 mm axial gap and 1 mm radial gap, turning a full revolution about the shared axis
+rod = bool1.cylinder((0, 0, 0.0), (0, 0, 0.3), 0.03, 40)
+plate = tube((0, 0, 0.3005), (0, 0, 0.36), 0.0, 0.06, 40) if False else bool1.cylinder((0, 0, 0.3005), (0, 0, 0.36), 0.06, 40)
+H = K.Assembly()
+H.add_body('rod', rod).add_body('plate', plate)
+H.add_joint('turn', 'rod', 'plate', 'continuous', (0, 0, 0), (0, 0, 1))
+t0 = time.time()
+r_on = K.ccd_pair(H, 'rod', 'plate', {}, {'turn': TW}, tol=1e-4, use_profile=True)
+t_on = time.time() - t0
+r_off = K.ccd_pair(H, 'rod', 'plate', {}, {'turn': np.pi / 2}, tol=1e-4, use_profile=False, max_iter=100000)
+chk('H1 constant-gap pair, a FULL revolution: O(1) steps with the profile certificate (iterations=%d, %.2f s)' % (r_on['iterations'], t_on),
+    (not r_on['hit']) and r_on['iterations'] <= 2 and r_on.get('certificate') == 'profile')
+chk('H1 control: the same pair WITHOUT it needs many steps for a QUARTER turn (iterations=%d)' % r_off['iterations'], r_off['iterations'] > 100 and not r_off['hit'])
+chk('H1 the certified bound is <= the true gap (0.5 mm) and >= tol', 1e-4 <= r_on['distance'] <= 0.0005 + 1e-9, '%.6f' % r_on['distance'])
+# H2: a pair that genuinely closes gives the SAME contact with and without the certificate (A2 hinge, and a swivel into a wall)
+for nm, asm_, pr in (('A2 hinge into wall', asm2, ('fixed', 'mover')),):
+    ron = K.ccd_pair(asm_, pr[0], pr[1], {}, {'j': rng_ang}, tol=TOL, use_profile=True)
+    roff = K.ccd_pair(asm_, pr[0], pr[1], {}, {'j': rng_ang}, tol=TOL, use_profile=False)
+    chk('H2 %s: same first contact with and without the certificate' % nm, ron['hit'] and roff['hit'] and abs(ron['t'] - roff['t']) < 1e-9 and abs(ron['t'] - exact2) < 2 * TOL / (R_ * rng_ang) + 1e-6,
+        'on=%.6f off=%.6f exact=%.6f' % (ron['t'], roff['t'], exact2))
+# a wheel-like body swung into a post that is NOT on a full circle: profile gap is 0, so no certificate, and the closed-form time still holds
+arm = bool1.box((0.5, 0, 0), (1.0, 0.06, 0.06))
+post = bool1.box((0.0, 0.8, 0), (0.06, 0.06, 0.2))              # at radius 0.77..0.83 on the +y side; arm tip radius 1.0 passes through it
+Hs = two_body('revolute', post, arm, (0, 0, 0), (0, 0, 1), 0.0, np.pi)
+ron = K.ccd_pair(Hs, 'fixed', 'mover', {}, {'j': np.pi}, tol=TOL, use_profile=True)
+roff = K.ccd_pair(Hs, 'fixed', 'mover', {}, {'j': np.pi}, tol=TOL, use_profile=False)
+exact_s = (np.pi / 2 - np.arcsin(0.03 / 0.77) - np.arctan2(0.03, 1.0) * 0) / np.pi   # arm centre line reaches the post's near face x=-0.03 at angle pi/2 - asin(0.03/r) for r on the face; bound check below
+chk('H2 swing into a post (profile gap is zero): same first contact with and without the certificate, and a hit', ron['hit'] and roff['hit'] and abs(ron['t'] - roff['t']) < 1e-9 and ron.get('certificate') is None,
+    'on=%.6f off=%.6f' % (ron['t'], roff['t']))
+# H3: SOUNDNESS against sampling: whenever a certificate is issued the sampled-angle minimum distance is >= it
+rng = np.random.default_rng(11)
+issued = viol = 0
+for _ in range(40):
+    A1 = bool1.box(rng.normal(size=3) * 0.5 + np.array([1.2, 0, 0]), rng.uniform(0.2, 0.6, 3))
+    B1 = bool1.box(rng.normal(size=3) * 0.8, rng.uniform(0.2, 0.8, 3))
+    G = two_body('revolute', B1, A1, (0, 0, 0), rng.normal(size=3), -3.0, 3.0)
+    pb = K.profile_bound(G, 'fixed', 'mover', {}, {'j': 3.0})
+    if pb is None or pb <= 0:
+        continue
+    issued += 1
+    dmin = min(K.mesh_distance(G.mesh('fixed', G.pose({'j': q})[0]), G.mesh('mover', G.pose({'j': q})[0])) for q in np.linspace(0, 3.0, 61))
+    viol += int(dmin < pb - 1e-9)
+chk('H3 soundness: sampled-angle minimum distance >= the profile bound in all %d issued bounds (%d violations)' % (issued, viol), issued >= 5 and viol == 0)
+# H4: prismatic: a slab sliding along z past a wall with a 5 mm lateral gap certifies for any stroke in one step. (The bound is
+# per-triangle boxes in the plane perpendicular to the axis, so it is weak on CURVED concentric surfaces: the chair's column rod in its
+# sleeve, 1 mm radial, is NOT certified by it and stays on advancement.)
+wallp = bool1.box((0.1, 0, 0), (0.1, 1, 1))                        # x in [0.05, 0.15]
+slab = bool1.box((0.0, 0, 0), (0.09, 0.5, 0.5))                     # x in [-0.045, 0.045]: 5 mm gap
+Hp = two_body('prismatic', wallp, slab, (0, 0, 0), (0, 0, 1), 0.0, 5.0)
+rp = K.ccd_pair(Hp, 'fixed', 'mover', {}, {'j': 5.0}, tol=1e-4)
+chk('H4 slab sliding past a wall (5 mm lateral): certified over a 5 m stroke in O(1) steps (iterations=%d)' % rp['iterations'],
+    (not rp['hit']) and rp['iterations'] <= 2 and rp.get('certificate') == 'profile' and abs(rp['distance'] - 0.005) < 1e-9, '%.6f' % rp['distance'])
+
 print('%d/%d checks passed' % (sum(PASS), len(PASS)))
 if not all(PASS):
     sys.exit(1)

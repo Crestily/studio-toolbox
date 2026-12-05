@@ -555,13 +555,117 @@ def _contained(M1, M2):
     return inside(M2, M1[0][0]) or inside(M1, M2[0][0])
 
 
+# ------------------------------------------------------------------------------------------------ profile certificate
+PROFILE_PAIRS = 60_000_000      # triangle-pair budget for the detailed profile bound; above it the bound is not attempted
+
+
+def _tri_boxes_rot(T, o, a):
+    """per-triangle box in (rho, z) about the axis line (o, a): rho = distance to the axis, z = height along it. rho_min is a LOWER
+    bound (0 if the projected triangle covers the axis, else the distance from the axis to the projected triangle's edges)."""
+    a = np.asarray(a, float)
+    h = np.array([1.0, 0, 0]) if abs(a[0]) < 0.9 else np.array([0.0, 1, 0])
+    u = np.cross(h, a); u /= np.linalg.norm(u)
+    v = np.cross(a, u)
+    X = T - o
+    z = X @ a
+    x2, y2 = X @ u, X @ v
+    rho = np.hypot(x2, y2)
+    zmin, zmax = z.min(1), z.max(1)
+    rmax = rho.max(1)
+    # distance from the origin to the 2D triangle (x2, y2)
+    P = np.stack([x2, y2], -1)
+    rmin = np.full(len(T), np.inf)
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        A_, B_ = P[:, i], P[:, j]
+        d = B_ - A_
+        with np.errstate(all='ignore'):
+            t = np.clip(-(A_ * d).sum(1) / (d * d).sum(1), 0, 1)
+        t = np.nan_to_num(t)
+        rmin = np.minimum(rmin, np.linalg.norm(A_ + d * t[:, None], axis=1))
+    c = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    s0 = (P[:, 1, 0] - P[:, 0, 0]) * (0 - P[:, 0, 1]) - (P[:, 1, 1] - P[:, 0, 1]) * (0 - P[:, 0, 0])
+    s1 = (P[:, 2, 0] - P[:, 1, 0]) * (0 - P[:, 1, 1]) - (P[:, 2, 1] - P[:, 1, 1]) * (0 - P[:, 1, 0])
+    s2 = (P[:, 0, 0] - P[:, 2, 0]) * (0 - P[:, 2, 1]) - (P[:, 0, 1] - P[:, 2, 1]) * (0 - P[:, 2, 0])
+    cover = ((s0 >= 0) & (s1 >= 0) & (s2 >= 0)) | ((s0 <= 0) & (s1 <= 0) & (s2 <= 0))
+    rmin = np.where(cover, 0.0, rmin)
+    return np.stack([rmin, zmin], 1), np.stack([rmax, zmax], 1)
+
+
+def _tri_boxes_perp(T, a):
+    """per-triangle box of the projection onto the plane perpendicular to axis a"""
+    a = np.asarray(a, float)
+    h = np.array([1.0, 0, 0]) if abs(a[0]) < 0.9 else np.array([0.0, 1, 0])
+    u = np.cross(h, a); u /= np.linalg.norm(u)
+    v = np.cross(a, u)
+    x2, y2 = T @ u, T @ v
+    return np.stack([x2.min(1), y2.min(1)], 1), np.stack([x2.max(1), y2.max(1)], 1)
+
+
+def _box_gap_min(lo1, hi1, lo2, hi2, stop_below=None):
+    """minimum over all box pairs of the Euclidean gap between boxes; a lower bound of the distance between the point sets"""
+    best = np.inf
+    # whole-body boxes first: one comparison settles a far pair
+    g = np.maximum(np.maximum(lo2.min(0) - hi1.max(0), lo1.min(0) - hi2.max(0)), 0)
+    whole = float(np.linalg.norm(g))
+    if stop_below is not None and whole >= stop_below:
+        return whole
+    if len(lo1) * len(lo2) > PROFILE_PAIRS:
+        return whole
+    step = max(1, int(3_000_000 // max(len(lo2), 1)))
+    for s0 in range(0, len(lo1), step):
+        gp = np.maximum(np.maximum(lo2[None] - hi1[s0:s0 + step][:, None], lo1[s0:s0 + step][:, None] - hi2[None]), 0)
+        best = min(best, float(np.sqrt((gp * gp).sum(2)).min()))
+        if stop_below is not None and best < stop_below:
+            return best                  # cannot certify; the caller falls back to advancement
+    return max(best, whole)
+
+
+def profile_bound(asm, a, b, q0, q1, stop_below=None):
+    """A lower bound on the distance between bodies a and b at EVERY pose of the segment q0 -> q1, in one shot, or None when the
+    segment is not of the one case this covers: the relative motion is a single rotation about one fixed axis (or a single
+    translation along one fixed axis).
+      rotation: a point at (rho, z) about the axis, turned by any angle, stays at the same (rho, z), and its distance to a point
+        (rho', z') is sqrt(dz^2 + rho^2 + rho'^2 - 2 rho rho' cos(dphi)) >= sqrt(dz^2 + (rho - rho')^2). So the distance in the
+        (rho, z) half-plane bounds the distance at ANY angle, however large the turn. Per-triangle (rho, z) boxes, never smaller than
+        the triangle's true extent, give the bound.
+      translation: the distance is at least the distance between the projections on the plane perpendicular to the axis.
+    This is why a swivel seat over a column rod, or a wheel on its axle, certifies in one step instead of 640: the gap those pairs keep is
+    exactly the gap in the profile."""
+    Fa, Fb = asm.q_full(asm.limit_check(q0)[0]), asm.q_full(asm.limit_check(q1)[0])
+    ca, cb = set(asm.chain(a)), set(asm.chain(b))
+    moving = [n for n in (ca ^ cb) if abs(Fb[n] - Fa[n]) > 0.0]
+    if len(moving) != 1:
+        return None
+    jn = moving[0]
+    j = asm.joints[jn]
+    # world poses at the start of the segment; the axis is fixed in the parent of j, which does not move relative to either body but a
+    P = {asm.root: np.eye(4)}
+    for n in asm._order:
+        jj = asm.joints[n]
+        P[jj.child] = P[jj.parent] @ jj.motion(Fa[n])
+    o = apply(P[j.parent], j.origin[None])[0]
+    ax = P[j.parent][:3, :3] @ j.axis
+    ta = apply(P[a], asm.bodies[a][0])[asm.bodies[a][1]]
+    tb = apply(P[b], asm.bodies[b][0])[asm.bodies[b][1]]
+    if j.kind in ('revolute', 'continuous'):
+        l1, h1 = _tri_boxes_rot(ta, o, ax)
+        l2, h2 = _tri_boxes_rot(tb, o, ax)
+    elif j.kind == 'prismatic':
+        l1, h1 = _tri_boxes_perp(ta, ax)
+        l2, h2 = _tri_boxes_perp(tb, ax)
+    else:
+        return None
+    return _box_gap_min(l1, h1, l2, h2, stop_below)
+
+
+
 # ------------------------------------------------------------------------------------------------ CCD
 FAR_REL, NEAR = 0.25, 8.0    # relative slack for far pairs; exact below NEAR x tol
 BRUTE_PAIRS = 60000   # triangle-pair count below which brute force is used
 SETTLE = 1e-3     # contact means distance <= tol * (1 + SETTLE): a pair grazing at exactly tol would otherwise advance forever in steps of ~0
 
 
-def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise'):
+def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise', use_profile=True):
     """first contact of bodies a and b along q0 -> q1 (dicts of free joints). Returns a dict:
        hit (bool), t (first time with distance <= tol, or None), distance (at t if hit; certified lower bound on the min
        distance over [0,1] if not), iterations, status in {'contact', 'clear', 'start_contact', 'contained'}."""
@@ -592,6 +696,14 @@ def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise'):
             d = tree_distance(ta, Pa, tb, Pb)               # near contact the decision needs the exact value
         return d
 
+    if use_profile:
+        pb = profile_bound(asm, a, b, q0, q1, stop_below=tol * (1 + SETTLE) * 1.0000001)
+        if pb is not None and pb >= tol * (1 + SETTLE) * 1.0000001:
+            Pa, Pb = poses(0.0)
+            M1, M2 = (apply(Pa, asm.bodies[a][0]), asm.bodies[a][1]), (apply(Pb, asm.bodies[b][0]), asm.bodies[b][1])
+            if _contained(M1, M2):          # surfaces never touch, so containment cannot change along the segment
+                return dict(hit=True, t=0.0, distance=0.0, iterations=0, status='contained', speed_bound=S)
+            return dict(hit=False, t=None, distance=pb, iterations=0, status='clear', speed_bound=S, certificate='profile')
     t, it = 0.0, 0
     Pa, Pb = poses(0.0)
     M1, M2 = (apply(Pa, asm.bodies[a][0]), asm.bodies[a][1]), (apply(Pb, asm.bodies[b][0]), asm.bodies[b][1])
@@ -619,17 +731,23 @@ def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise'):
             raise KinemError('ccd did not finish in %d iterations (pair %s,%s, t=%g, d=%g): refusing to call it clear' % (it, a, b, t, d))
 
 
-def ccd(asm, pairs, q0, q1, tol=1e-4, stop='raise'):
+def ccd(asm, pairs, q0, q1, tol=1e-4, stop='raise', use_profile=True):
     """first contact per pair along one straight joint-space segment. pairs: list of (a, b). Returns {(a,b): result}"""
     asm.check_connected()
-    return {(a, b): ccd_pair(asm, a, b, q0, q1, tol=tol, stop=stop) for (a, b) in pairs}
+    return {(a, b): ccd_pair(asm, a, b, q0, q1, tol=tol, stop=stop, use_profile=use_profile) for (a, b) in pairs}
 
 
-def ccd_path(asm, pairs, qs, tol=1e-4, stop='raise'):
+def ccd_path(asm, pairs, qs, tol=1e-4, stop='raise', use_profile=True):
     """a driver path (list of q-dicts, e.g. from drive()) = several segments. A pair is clear only if every segment is clear."""
     out = {p: dict(hit=False, t=None, segment=None, distance=np.inf, status='clear') for p in pairs}
     for s in range(len(qs) - 1):
-        r = ccd(asm, [p for p in pairs if not out[p]['hit']], qs[s], qs[s + 1], tol=tol, stop=stop)
+        todo = [p for p in pairs if not out[p]['hit']]
+        if s > 0:
+            # a pair with no relative motion on this segment keeps the gap it had at the start of the path (checked on segment 0)
+            Fa_, Fb_ = asm.q_full(asm.limit_check(qs[s])[0]), asm.q_full(asm.limit_check(qs[s + 1])[0])
+            dq_ = {n: Fb_[n] - Fa_[n] for n in Fa_}
+            todo = [p for p in todo if asm.speed_bound(p[0], p[1], dq_) > 0.0]
+        r = ccd(asm, todo, qs[s], qs[s + 1], tol=tol, stop=stop, use_profile=use_profile)
         for p, v in r.items():
             if v['hit']:
                 out[p] = dict(v, segment=s, t_global=(s + v['t']) / (len(qs) - 1))

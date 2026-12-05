@@ -44,3 +44,25 @@ REAL CHAIR (22 parts, 12 joints, chair lane spec.json; /tmp/data/desk_chair), to
    quarter-turn, so ~640 distance calls per quarter-turn (~14 s). Every other seat-swivel pair certified in 0.1-0.9 s each. This is a cost, not a
    finding about the chair; no contact seen on any pair that finished. The sound fix is a pair-local closing-speed bound (normal component at the
    nearest points, not the full reach); not built.
+
+## 2026-12-05 10:12 AM  pair-local bound: the PROFILE CERTIFICATE (seat swivel certified on the real chair)
+
+BLIND SPOT NAMED. Conservative advancement cannot conclude "this gap never closes": a 0.5 mm gap kept constant by rotation about a shared axis costs
+(gap - tol) / (omega x reach) per step, 1434 steps for a QUARTER turn on a rod-and-plate pair (test H1 control). Not a cost problem, a missing
+conclusion.
+
+THE BOUND (soundness first). When the relative motion on a segment is ONE rotation about ONE fixed axis, a point at (rho, z) stays at (rho, z) however far it turns,
+and its distance to a point (rho', z') is sqrt(dz^2 + rho^2 + rho'^2 - 2 rho rho' cos(dphi)) >= sqrt(dz^2 + (rho - rho')^2). So the distance between the two bodies in the
+(rho, z) half-plane bounds their distance at EVERY angle, in one shot. It is a lower bound by construction: per-triangle (rho, z) boxes never smaller than the triangle
+(rho_min is the distance from the axis to the projected triangle, 0 if it covers the axis), box gaps are lower bounds of point gaps, and the minimum over box pairs
+is a lower bound of the minimum. It can only DECLINE (return None, or a bound below tol) and then advancement runs exactly as before; it never takes a step.
+A translation along one axis has the same form in the perpendicular plane (weak on curved concentric surfaces: boxes; column rod in sleeve stays on advancement).
+Containment is checked first, since surfaces that never touch cannot change containment along the segment.
+
+TESTS, both kinds required. H1: rod/plate 0.5 mm axial, 1 mm radial, FULL revolution: 0 iterations, certificate 0.000500 (true gap 0.5 mm); WITHOUT it a quarter turn takes 1434.
+H2 (the same first contact with and without the bound): hinge into a wall 0.377186 / 0.377186 (closed form 0.377266), swing into a post 0.475168 / 0.475168 with no certificate issued.
+H3 (soundness): 34 random rotating box pairs, sampled-angle minimum distance >= the bound in all 34. H4: slab past a wall, 5 mm lateral, 5 m stroke, certified in 0 steps = 0.005.
+
+REAL CHAIR, tol 0.1 mm: SEAT SWIVEL 360 deg at column 0 and at column 0.1: CLEAR, certified, all 204 cross-link pairs (every seat_assy-vs-base pair certifies in 0 iterations).
+STILL OPEN: caster swivel and caster roll (x5) not yet run on the real chair; column travel was CLEAR before this change and must be re-run after it (same 0.1 mm, same 204).
+Holds on proxies, on the real chair's column travel (pre-change) and seat swivel. NOT yet certified: caster swivel, caster roll, and column travel after the change. No workaround was used.
