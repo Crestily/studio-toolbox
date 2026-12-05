@@ -1,0 +1,40 @@
+{
+ "pass_views": 200,
+ "pass_inset": 201,
+ "commit": "ce835c8",
+ "px_per_metre_full": 32.8,
+ "px_per_metre_inset": 284.1,
+ "inset_box": [
+  2.49,
+  3.49,
+  -4.35,
+  -3.35,
+  16.74,
+  17.74
+ ],
+ "env": {
+  "per_m": null
+ },
+ "leaf_info": {
+  "leaves": 21469,
+  "triangles": 171752,
+  "walked": 614.4,
+  "planted_m": 460.8,
+  "spacing_mm": 21.5,
+  "petiole_deg": 65.0,
+  "blade_area_m2": 0.00219,
+  "leaf_area_m2": 47.01,
+  "size_m": 0.1,
+  "mean_abs_nz": 0.817,
+  "normal_elev_deg": [
+   32.3,
+   65.6,
+   75.7
+  ],
+  "build_s": 2.94
+ },
+ "crown_m2": 187.0,
+ "lai": 0.251,
+ "shoot_per_m2": 3.29,
+ "plate": "/downloads/p200_leaf_plate.png"
+}

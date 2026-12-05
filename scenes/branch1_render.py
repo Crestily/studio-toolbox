@@ -157,6 +157,11 @@ def main():
     # azimuth/elevation per view name; the camera itself is fitted to this subject and this frame
     ANG = {'three4': (37.0, 9.0), 'side': (90.0, 4.0), 'front': (0.0, 4.0), 'back': (180.0, 4.0), 'top': (0.0, 88.0), 'low': (60.0, -6.0),
            'inset': (0.0, 4.0), 'locator': (0.0, 4.0)}
+    APRON = float(os.environ.get('INSET_APRON', '0.5'))
+    # A FITTED FRAME MUST HOLD WHAT IS DRAWN. The subset keeps faces whose centroid is inside the box plus an apron,
+    # so vertices reach past the box; fitting the camera to the bare box put content 23% outside the frame (measured
+    # margins -0.23 T, -0.42 L on the p99 inset). The fit box carries the apron when the view is an inset.
+    _flo, _fhi = (lo - APRON, hi + APRON) if INSET else (lo, hi)
     ONEP = '--onep' in flags
     FIT = {}
     if ONEP:
@@ -166,7 +171,7 @@ def main():
         # the measurement (main, Dec 4).
         for vn in views:
             _az, _el = ANG.get(vn, (37.0, 8.0))
-            FIT[vn] = frame_box(lo, hi, aspect=W / float(H), azimuth=_az, elevation=_el)
+            FIT[vn] = frame_box(_flo, _fhi, aspect=W / float(H), azimuth=_az, elevation=_el)
         _pmin = min(px_per_metre(FIT[vn], H) for vn in views)
         for vn in views:
             v = FIT[vn]
@@ -179,7 +184,7 @@ def main():
     PPMV = {}
     for vn in views:
         az, el = ANG.get(vn, (37.0, 8.0))
-        view = FIT[vn] if ONEP else frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
+        view = FIT[vn] if ONEP else frame_box(_flo, _fhi, aspect=W / float(H), azimuth=az, elevation=el)
         ppm = px_per_metre(view, H)
         # SAMPLING RULE. dens = (ppm/2)^2 gives a 2 px point spacing; a splat is 1 px, so a tube thinner than
         # about 2 px renders as a dotted line at any scale (measured: a twig at 559 px/m came out as dashes with
@@ -193,7 +198,10 @@ def main():
         # sub-pixel spacing along its length so it is continuous, and its width is the pixel.
         DENS_SCALE = {'twig': float(os.environ.get('DENS_TWIG', '4.0')),
                       'fine': float(os.environ.get('DENS_FINE', '6.0')),
-                      'secondary': 2.0, 'primary': 1.5, 'stem': 1.5, 'collar': 1.5}
+                      'secondary': 2.0, 'primary': 1.5, 'stem': 1.5, 'collar': 1.5,
+                      # a leaf is a thin SURFACE, so 2V/A is 0 and the stroke floor cannot speak for it: it is sampled at
+                      # a fixed 4x so a leaf 3 px long at the four-view scale is a filled speck and not a stray dot.
+                      'leaves': 4.0}
         for k in names:
             v, f = mod.MESHES[k]
             if INSET:
@@ -222,6 +230,14 @@ def main():
                 _Vv = abs(float(np.einsum('ij,ij->i', a0, np.cross(b0, c0)).sum())) / 6.0
             _r = RBY.get(k, (2.0 * _Vv / _A) if _A > 0 else 0.0)
             _dk = max(dens * DENS_SCALE.get(k, 2.0), (ppm / (2 * np.pi * _r)) if _r > 1e-6 else 0.0)
+            # INSET DENSITY CAP, DECLARED. Inset density rises with ppm^2 while the area on screen rises with the box^2,
+            # so a fine inset on a dense layer is a memory bomb: measured, a 1.4 m inset box at 500 leaves/m of shoot was
+            # killed at exit 137 on a 2 GB box. The cap is a points-per-square-metre ceiling and it prints when it bites.
+            if INSET:
+                _cap = float(os.environ.get('INSET_DENS_MAX', '250000'))
+                if _dk > _cap:
+                    print('  %-10s inset density %.0f -> capped at %.0f pts/m2' % (k, _dk, _cap))
+                    _dk = _cap
             P, Nn, sp = sample(v, f, _dk)
             V.append(P); N.append(Nn); C.append(np.tile(mod.COLORS.get(k, mod.DEFAULT_COLOR), (len(P), 1))); SP.append(np.full(len(P), sp))
             print('  %-10s %8d pts  spacing %.4f m = %.2f px   r %.4f m = %.2f px across' % (k, len(P), sp, sp * ppm, _r, 2 * _r * ppm))

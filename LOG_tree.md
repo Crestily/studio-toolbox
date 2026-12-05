@@ -2004,3 +2004,41 @@ Global /tmp sidecars are shared state: a throwaway render at another frame size 
 **p94 is SUPERSEDED.** Its four views were each fitted separately and span 32.9-38.4 px/m, so "four views at one scale" was
 false for it. It stays in the log as the pass that exposed the fault and must not be quoted as a one-scale sheet. The
 one-scale sheet is p95 (front 9d14f122, side a37914a0, back 8f540648, top ec479735, inset 27b4edd6).
+
+## Leaves, first pass (p96-p99), engine/leaves.py + scenes/branch1_leafy.py (branch engine untouched)
+Cost, one core, twig+fine walked 614.4 m: per_m 20 -> 12,273 leaves / 98k tris / 1.6 s / ~0 MB; 150 -> 72,179 / 577k / 9.7 s / 90 MB;
+500 -> 233,414 / 1.87M / 31.8 s / 357 MB; 1000 -> 463,749 / 3.71M / 63 s / 774 MB. 8 tris per leaf.
+FINDING: at 500/m the leaf spacing is 2 mm for a 100 mm leaf; leaves fuse into fern sausages and hide the twig (p99 inset).
+Renderable density stays well below 1000/m; a plausible crown is 20-60/m (spacing 17-50 mm). Not yet chosen.
+Inset render of a leaf layer OOMs (exit 137 on 2 GB) without INSET_DENS_MAX; 60000 pts/m2 works (declared, printed).
+Orientation rule: normal = blend(up, radial), golden-angle azimuth. Front-vs-top proof NOT yet done.
+
+## Leaves, second pass (p100, p120-p160): the placement law, then the density sweep
+THE ANGLE WAS A PLACEMENT LAW, NOT A COUNT. The blade axis carried 0.55 of the shoot tangent, so every leaf lay along its
+twig and the leaves fused into a sausage (p99). The angle from the shoot is now a declared parameter (petiole_deg, 65):
+axis = cos(pet)*tang + sin(pet)*radial - droop*up. p100 (1 m box, 284 px/m) shows leaves leaving the shoot and the twig
+visible between them.
+DENSITY SWEEP at the full-tree scale (32.8 px/m, one scale), leaf pixels and branch pixels counted separately, baseline
+being the same views with no leaves (front 104,702 branch px, top 94,102):
+  per_m  spacing  leaves   front leaf/ink  front branch kept   top leaf/ink  top branch kept
+   20    37.5 mm   12,273      0.162            90.5%              0.352           79.7%
+   40    21.5 mm   21,469      0.253            84.0%              0.458           70.4%
+   60    15.0 mm   30,775      0.309            79.5%              0.495           67.0%
+NO DENSITY WINS ON BOTH: leaf cover rises monotonically with density and branch retention falls monotonically. The sweep
+produces a frontier, not a winner. 40 per metre is the density of record: 21.5 mm spacing is 4.6 leaves per leaf length,
+which a real shoot has, and it keeps 84% of the branch pixels from the front and 70% from the top.
+ORIENTATION, two views that disagree: same 1 m box, same px/m, leaf faces show green/ink 0.463 from the front and 0.715
+from the top (ratio 1.54). Normal elevation p10/p50/p90 32/66/76 deg. So the layer is planophile, not flat: no view sees
+the leaves edge-on, and the top sees 1.54x the face area of the front.
+INSET FRAME FIX: the inset camera was fitted to the bare box while the subset keeps an apron, so content sat outside the
+frame (margins -0.23 T, -0.42 L). The fit box now carries the apron; p201 margins are all positive.
+
+## The leafed plate: p200 four views at one scale + p201 leaf-scale inset, commit d37ccd5
+Sheet /downloads/p200_leaf_plate.png, composed by scenes/branch1_leaf_plate.py from the pass files only. Two divisors on
+the face: full views 32.8 px/m (1 px = 30.5 mm), inset 284.1 px/m (1 px = 3.5 mm), both bars drawn in the reader's frame.
+Density of record 40 per metre: 21,469 leaves, 460.8 m of shoot planted, 21.5 mm spacing, 171,752 tris, blade 100 mm,
+blade area 47.0 m2, build measured in the scene.
+VERDICT ON THE FACE: reads as a leafed tree at both scales and does not hide the structure (84% of front branch pixels
+survive); the crown is thin - LAI 0.25 over the 187 m2 crown footprint against 2-4 for a real crown, because there is
+3.3 m of shoot per m2 of crown against 30-60. Closing that is more twig length, i.e. the branch engine, not the leaves.
+Sidecar beside the renders: renders/branch1/tree_b1_p200_leaves_meta.json (env, leaf info, both px/m, LAI, plate path).
