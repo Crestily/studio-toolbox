@@ -312,14 +312,14 @@ _LAZY = {}
 
 
 def __getattr__(name):
-    if name in ('_NET', '_V', '_F', '_POSE', '_SOLES'):
+    if name in ('_NET', '_V', '_F', '_POSE', '_SOLES', 'PARTS'):
         if not _LAZY:
             _LAZY['_NET'], _LAZY['_V'], _LAZY['_F'], _LAZY['_POSE'], _LAZY['_SOLES'] = build()
+            _LAZY['PARTS'] = [dict(verts=_LAZY['_V'], normals=mesh_normals(_LAZY['_V'], _LAZY['_F']),
+                                   colors=(0.72, 0.72, 0.72), rough=0.6, metal=0.0, spacing=H * 1.05)]
         return _LAZY[name]
     raise AttributeError('module %r has no attribute %r' % (__name__, name))
 from core12 import mesh_normals
-PARTS = [dict(verts=_V, normals=mesh_normals(_V, _F), colors=(0.72, 0.72, 0.72), rough=0.6, metal=0.0,
-              spacing=H * 1.05)]
 CAMS = dict(
     side=dict(pos=(0.15, -4.30, 1.30), target=(0.16, 0.0, 0.86), fov=26),
     tq=dict(pos=(2.90, -3.30, 1.95), target=(0.10, 0.0, 0.88), fov=28),
