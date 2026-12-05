@@ -2772,3 +2772,37 @@ core/fancover1.py now takes its pixel from FPXM so the claim can carry the floor
 So the fan's closure is stated as NO UNCOVERED REGION ABOVE 0.01 mm2 IN THE FAN'S OWN PLANE, and the two runs agree on the
 covered area to 0.007 per cent (46,139.5 mm2 at 0.4 mm/px against 46,142.6 at 0.1), which is a cross-check of the
 instrument across two decades of pixel size rather than a repeat of the same measurement.
+
+## The fan's closure has two independent routes, and the tip is a sub-cell singularity (Saturday 5 December, 08:17)
+
+EXACT COVERAGE, no raster: core/fanexact1.py projects the blades onto the fan's plane, builds every triangle as a
+polygon, unions them and takes uncovered = the union's own exterior minus the union. Validated FIRST on a square annulus
+with a known hole (outer 10 x 10, hole 4 x 4 = 16.0000): outline 100.0000, covered 84.0000, uncovered 16.0000 against a
+known 16.0000, OK to 1e-9. Then on the fan:
+
+  exact            covered 46,141.985200 mm2   outline the same   UNCOVERED 0.000000000 mm2 in 7 pieces
+                   whose areas are 2.5e-24 down to 9.6e-29 mm2 - floating-point dust, largest 1.5e-26 of a cell's area
+  raster 0.4 mm/px 46,139.5 mm2 = 2.485 mm2 LOW  (-0.0054 per cent)
+  raster 0.1 mm/px 46,142.6 mm2 = 0.615 mm2 HIGH (+0.0013 per cent)
+
+SO THE FAN IS EXACTLY CLOSED, not merely closed above a floor, and the raster's floor in the claim's units is a couple of
+square millimetres on 46,142, erring in both directions as boundary quantisation should. There is no region the raster
+called covered that the boolean calls uncovered: the largest exact uncovered piece is 2.5e-24 mm2. TWO INDEPENDENT ROUTES
+this time - polygon boolean against pixel fill, no shared code, and the boolean validated against a known answer rather
+than against the raster. The 0.007 per cent pixel-size comparison is superseded as standing evidence and is recorded as a
+CONSISTENCY check only.
+
+THE SHEET TIP IS A SUB-CELL SINGULARITY, and the ring alternative was measured and refused. Measured on the built meshes
+(boundary 0, non-manifold 0, so these are closed solids):
+
+  outer rectrices 0,1,2,6,7,8   2 vertices spanning 0.14 mm at the tip, min triangle angle 0.77 deg, smallest face 0.598 mm2
+  centre rectrices 3,4,5        4 / 16 / 4 vertices spanning 6.44 / 8.73 / 6.45 mm, min triangle angle 0.41 deg
+  primaries                     12 vertices spanning 6.24 mm, min triangle angle 0.22 and 0.18 deg, smallest face 0.074 mm2
+  tip to nearest other vertex   8.3 mm (outer rectrix), 12.9 mm (centre), 35.6-42.4 mm (primary)
+
+0.14 mm is 0.01 cells at h 13.00 mm - a feature ninety times smaller than the cell. A RING-TERMINATED TIP WOULD NOT FIX
+IT: at r = 0.07 mm every k from 2 to 12 gives a smallest edge of 0.04 to 0.14 mm, all below one cell, and even at the
+centre rectrix with r = 4.37 mm the best case is k=2 at 0.67 cells. A CONSTRUCTION THAT CANNOT BE RESOLVED AT THE CELL IS
+NOT A CONSTRUCTION, and a ring there would have looked like a fix. The tip goes on the sheet as an ACCEPTED SINGULARITY
+beside the accepted creases, with its number (0.14 mm = 0.01 cells, triangles down to 0.4 deg on the outer rectrices,
+0.18 deg on the primary).
