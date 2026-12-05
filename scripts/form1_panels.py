@@ -294,6 +294,7 @@ for name, p, closed in seams:
     s_arc = np.concatenate([[0.0], np.cumsum(seg)])
     L = float(s_arc[-1])
     w = []
+    wf = []
     for frac in np.linspace(0.05, 0.95, 10):
         i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
         t = q[i + 1] - q[i - 1]
@@ -305,11 +306,12 @@ for name, p, closed in seams:
         a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
         g = gap_on_surface(q[i], a, n)
         if g is not None:
-            w.append(g)
+            w.append(g); wf.append(float(frac))
     if w:
         widths.append((name, np.array(w)))
-        print('gap on %-14s perpendicular, fan-min on each side: min %.2f mm, median %.2f mm, max %.2f mm over %d stations'
-              % (name, 1000 * min(w), 1000 * float(np.median(w)), 1000 * max(w), len(w)))
+        w = np.asarray(w); wf = np.asarray(wf)
+        print('gap on %-14s min %.2f mm at s=%.2f, median %.2f mm, max %.2f mm at s=%.2f, over %d stations'
+              % (name, 1000 * w.min(), wf[np.argmin(w)], 1000 * float(np.median(w)), 1000 * w.max(), wf[np.argmax(w)], len(w)))
 
 for name, p, closed in seams:
     if not closed:

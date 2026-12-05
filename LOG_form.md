@@ -1012,3 +1012,24 @@ THE SPREAD DID NOT SHRINK: 33.00 to 58.50 before the solve, 33.00 to 58.50 after
 cannot move the spread, so the spread is a separate fault in the blend and it is now the more interesting number: a
 19.5 mm spread on a 36 mm feature means the blend delivers a different gap at different stations along one seam, and no
 correction to the tube will change that.
+
+## 18:51 the spread has a location, and it clusters: max at s = 0.75 on three of four seams
+
+  ring 25%      min 36.00 at s=0.25   median 37.50   max 51.00 at s=0.75
+  ring 50%      min 34.50 at s=0.55   median 37.50   max 52.50 at s=0.75
+  ring 75%      min 36.00 at s=0.05   median 39.00   max 46.50 at s=0.55
+  longitudinal  min 33.00 at s=0.45   median 36.75   max 49.50 at s=0.75
+
+THE MAXIMA ARE NOT SCATTERED: three of four seams put their worst station at s = 0.75 and the fourth at 0.55, while the
+minima scatter across 0.05, 0.25, 0.45, 0.55. A range whose upper end lands in the same place on independent seams is
+a LOCAL FAULT with a location, not blend variance - the wrap line on ring 75% agrees, reading 46.50 just below L, which
+is the same neighbourhood.
+
+So the 19.5 mm spread is not a distribution and the tube-offset solve would have been fitting a number that does not
+exist at three quarters of the way round the section. That is the second time tonight a "spread" turned out to be a
+place - the first was the offset scene's circle, which was the pointed end.
+
+NEXT: look at what is at s = 0.75 on the section - whether the seam passes a high-curvature region there, whether the
+walk is stepping onto a neighbouring feature, or whether the groove is genuinely wider - before any solve.
+
+A SPREAD IS NOT A PROPERTY UNTIL YOU KNOW WHERE ITS EXTREMES ARE.
