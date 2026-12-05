@@ -1256,3 +1256,33 @@ cheap version and it is not acceptable on its own - union_step's own docstring f
 ALSO DONE (main's ask): core/test_bool1_fin.py's docstring no longer states the level-0 pair's result as a law about the chain. It now
 says "load-bearing FOR THE PAIR PINNED HERE, not in general" and carries the measured scope: the full 64x18 row dies at step 7 with the
 drop disabled and enabled alike. Test still ALL OK.
+
+## 5:19 PM - law: a named condition that hands the defect back is not a gate; and the 85 rejected candidates
+
+LAW (main's): A NAMED CONDITION THAT NAMES A DEFECT AND THEN HANDS THE DEFECT BACK IS THE SAME FAULT AS A COUNT THAT LIVES ONLY IN
+LAST. Both look like detection; neither refuses. The clean branch of _bool2 prints "NAMED CONDITION coincident faces on a CLEAN result"
+and writes LAST['doubled_sheets'], then returns a result carrying 1 non-manifold edge and 2 inconsistent-winding edges. Detection that
+does not change the outcome is a log line wearing a check's clothes.
+
+THE 85 REJECTED CANDIDATES, BUCKETED BY REASON (main's ask, on the four-blade result). There is exactly ONE rejection test in
+coincident_face_report - vertex-set agreement within 10% of the shorter face's shortest edge - so the reason buckets are one by
+construction: 85 of 120 candidates rejected, 35 kept. What can be asked instead is whether the tolerance or the geometry did the
+separating, so here is the distribution of best/threshold for the rejected ones:
+
+  ratio best/threshold : min 1.00, median 13.56, max 56.19
+    1x-2x      8 of 85   (borderline: a change in the factor moves these)
+    2x-10x    13 of 85
+   10x-100x   64 of 85   (75% are far outside: geometry, not tolerance)
+   above 100x  0 of 85
+  kept pairs: ratio min 0.000, median 0.137 - the kept pairs agree to about a seventh of what is allowed, i.e. essentially exactly.
+
+VERDICT: the bulk of the filtering is geometric (75% of rejections are more than 10x beyond the threshold, and the kept pairs sit at
+0.14 of it), but the separation is NOT clean at the low end - 8 rejected pairs are within 2x of the threshold, where the factor decides
+the bucket. And the factor is RELATIVE to each face's own shortest edge, so the absolute threshold across these 120 candidates ranges
+1.53e-07 to 2.82e-04 m, a factor of 1840: the same geometric separation is judged against a different absolute distance depending on
+which faces are in the pair. That is main's law about relative tolerances being a function of what is measuring, and it is real here,
+though it is not what decides the 64 faces that are 10x out.
+
+FOLLOW-UP worth doing when the partial-overlap fix lands: make the agreement test absolute in a length the geometry supplies rather
+than relative per face (for instance the pair's own smaller area-equivalent edge), then re-bucket. If the 8 borderline candidates move,
+the per-face relative factor was doing some of the deciding.
