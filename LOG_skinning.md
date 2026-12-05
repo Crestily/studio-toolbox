@@ -2895,3 +2895,36 @@ with no script in the tree that produces it. THE LAW: A NUMBER WHOSE PRODUCING S
 RE-RUN AGAINST A CHANGED BODY, AND TONIGHT THE BODY CHANGED. That is the same shape as the withdrawn numbers one layer
 down - not a wrong number, an uncheckable one - and it is why the collar's own claim about the joint was never tested
 against the collar until now.
+
+## 2026-12-04 21:17 - The curve is complete: a setting DOES meet both thresholds, and it costs 6 edges in the band
+
+head6, h = 0.010, the mesh and the midline profile from the SAME build at each setting, cache cleared by construction
+(each setting reloads the scene). Window x 0.850-1.250 m at 5 mm, z 1.150-1.800 m at 2 mm, y = 0.
+
+  HCOLLAR_D | A: peak above neck | B: band edges | head region | trunk | top x1.100 | lower x1.150 | vs criterion
+    0.040   |       26.0          |      20       |     28      |  214  |   1666.0    |   1368.0     | fails A
+    0.030   |       22.0          |      25       |     35      |  214  |   1666.0    |   1368.0     | fails A
+    0.025   |       20.0          |      25       |     41      |  214  |   1666.0    |   1368.0     | MEETS BOTH
+    0.020   |       18.0          |      26       |     35      |  214  |   1666.0    |   1368.0     | MEETS BOTH
+    0.010   |       14.0          |      25       |     48      |  214  |   1666.0    |   1368.0     | MEETS BOTH
+
+THE VERDICT COLUMN THE SCRIPT PRINTED IS AGAINST THE WITHDRAWN 15 mm THRESHOLD and is not quoted: the re-read above is
+against the restated one (A <= 20.0, B <= 30), stated before these two settings ran. The script's own threshold line is
+corrected to 20.0 in the same commit as this paragraph.
+
+P2, AS FIRST WRITTEN, IS REFUTED ON THE CORRECTED CRITERION: a setting meets both, three of them in fact. What the
+curve actually shows is NOT the hard trade it looked like:
+  - A falls monotonically with depth, 26.0 / 22.0 / 20.0 / 18.0 / 14.0 - exactly the collar's depth term.
+  - B does NOT rise monotonically. It goes 20 / 25 / 25 / 26 / 25 and plateaus at about 25, six edges above as-built.
+    The jump to 43 happens only when the upper half is REMOVED ENTIRELY (head5, HCOLLAR_UP = 0.0), not when its depth
+    is reduced. So the upper half is load-bearing as a PRESENCE and almost free to shrink: what it buys is the
+    difference between 25 and 43, and it keeps buying it at a quarter of its depth.
+  - The head region count is the one that degrades steadily, 28 / 35 / 41 / 35 / 48, and it is noisy in a way the band
+    count is not (41 at 0.025 against 35 at both 0.030 and 0.020) - so it is quoted as a spread, not as a trend.
+
+WHAT THIS MEANS FOR THE ENTRY. There is a setting inside the stated criterion: HCOLLAR_D 0.020 removes 8.0 of the
+collar's 12.0 mm contribution to the peak (26.0 -> 18.0) and costs 6 sharp edges in the band (20 -> 26) with the head
+region up 7 (28 -> 35). That is a measured trade, and it is small enough that the choice between 0.040 and 0.020 is a
+choice about the head's look and not about a fault: both are inside the threshold, one is a 26 mm poll and 20 edges,
+the other an 18 mm poll and 26. THE DEFAULT IS NOT CHANGED BY THIS ENTRY. Changing a scene default moves every body
+built from it, and the main agent decides that, not this log.

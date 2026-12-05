@@ -48,8 +48,8 @@ for d in DS:
     print('  HCOLLAR_D %.3f | poll above neck %+6.1f mm | top x0.900 %7.1f | band %3d | head %3d | trunk %4d | top x1.100 %7.1f | lower x1.150 %7.1f'
           % rows[-1], flush=True)
 
-print('\n  HCOLLAR_D | poll mm | band edges | meets both (poll <= 15, band <= 30)?')
+print('\n  HCOLLAR_D | poll mm | band edges | meets both (peak <= 20.0, band <= 30)?')
 for r in rows:
-    print('  %9.3f | %7.1f | %10d | %s' % (r[0], r[1], r[3], 'YES' if (r[1] <= 15.0 and r[3] <= 30) else 'no'))
-ok = [r for r in rows if r[1] <= 15.0 and r[3] <= 30]
+    print('  %9.3f | %7.1f | %10d | %s' % (r[0], r[1], r[3], 'YES' if (r[1] <= 20.0 and r[3] <= 30) else 'no'))
+ok = [r for r in rows if r[1] <= 20.0 and r[3] <= 30]
 print('\n  P2 %s' % ('REFUTED - a setting meets both' if ok else 'HOLDS - no setting on this curve meets both'))
