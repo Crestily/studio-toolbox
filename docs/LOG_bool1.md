@@ -3928,3 +3928,22 @@ Verification, all on one tree in one session:
 - The pass-through case through the shipped pipeline (`_bool_once`, repair ON): 360277 faces, closed False, manifold True, 33 boundary edges, nm 0, 1 face at or below 1e-17, 70 s - unchanged from before the edit (360277 / 33).
 
 So this is a guard, not a fix: it does not move any number measured tonight. What it does is remove the acceptance rule that let the repair score a hole it had only moved - the 33 -> 45 reopen measured at 12:47 was exactly that, and under this rule the pass that produced it is judged on the body that will be delivered.
+
+## 1:47 AM — the one degenerate face: the cleanup is not the last word on the body
+CONFIGURATION: shipped pipeline `_bool_once`, repair ON, pass-through case, `_cleanup` and `_fix_tjunctions` wrapped to report the degeneracy of whatever they return.
+
+- `_fix_tjunctions` inside `_cleanup` returned 360279 faces carrying 4 faces at or below 1e-17.
+- `_cleanup` returned 360271 faces carrying 0 - its post-repair area filter dropped all four. The filter works where it runs.
+- The guarded second `_fix_tjunctions` (the pass added at 11:59 PM) then returned 360277 faces carrying 1 face at or below 1e-17.
+- FINAL: 360277 faces, closed False, 33 boundary edges, 1 degenerate face. Area 3.528e-18, three collinear vertices on the cutter's floor plane z=32.4 exactly, centroid (-9.7454, 7.4662, 32.4).
+
+So the answer to "which of the two bugs" is the worse one: the pipeline creates the degenerate AFTER the cleanup, in the second repair pass, which runs after the area filter and whose result no filter sees. The cleanup is not the last word on the body.
+
+Attempted and REVERTED: applying `_delivered` to the second pass's output, dropping faces at or below `wtol^2 * 0.01` and recording the count in `LAST['retj_degenerate_dropped']`. The pinned test stays green with identical numbers (5 pass / 0 failures, captured pair 21 boundary edges, target 0 boundary edges, both boxes clean), but `union_step`'s InputError changes from "45 open boundary edges" to "44 open boundary edges". That is a known-red baseline moving, which tonight's rule forbids, so it is reverted and the `_delivered` guard from 1:44 is kept on its own (proved inert: pinned green, four known-red identical, pass-through unchanged at 360277/33).
+
+The unexplained part, and it is the next question: dropping degenerate faces made the operand's open boundary count go DOWN by one, not up. A face with no area contributes boundary edges, so removing it should not reduce the count. Something in that body's bookkeeping counts a degenerate face as closing an edge it does not close.
+
+## 1:48 AM — correction: the "11 honest vertices" are not established
+The claim at 1:25 - "11 of the 48 sit directly under a kept cutter piece and in all 11 the (stone face, cutter face) pair is absent from the broad-phase list" - does not survive a stricter instrument. Asking which STONE face carries each of those points as a vertex (within 1e-9) returns no stone face at all: the 48 points lie on the stone's surface but not at its vertices, so "the stone face that should have been paired" was never identified. The measurement that produced "11" only tested whether a kept cutter piece contains the point.
+
+Withdrawn: the broad-phase claim. What stands: 0 of the 48 have any (stone face, cutter face) pair in the list, and 37 of 48 have no kept cutter piece under them. The question "which stone face and cutter face should have been paired at this point" needs a different instrument: for each point, find the stone EDGE or face interior containing it, not the stone vertex.
