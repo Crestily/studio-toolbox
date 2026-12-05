@@ -28,6 +28,7 @@ render(verts, normals, colors, cam, W, H, ...) -> HxWx3 float in [0,1]
 render_parts(parts, cam, W, H, ...)           -> same; parts = list of dicts (see below)
 """
 
+import os
 import numpy as np
 from scipy import ndimage
 from core16 import splat_buffers
@@ -55,7 +56,7 @@ def _project(P, pos, fw, rt, up, sc, Wf, Hf):
     return px, py, zc
 
 
-def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_through=True, see_through_need=13, see_through_extent=None, see_through_extent_need=7, back_grazing=True):
+def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_through=True, see_through_need=13, see_through_extent=None, see_through_extent_need=7, back_grazing=True, cov_acc=None, cov_area=None):
     """Camera splats: depth + vertex-id buffers, same radius rule and chunking as core16.splat_buffers.
     two_sided=True keeps edge-on and back-facing points (flipping their normals at gather time), which
     is what removes the scalloped silhouette edges the facing cull leaves behind."""
@@ -73,6 +74,22 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
     py = np.round(Hf / 2 - 0.5 - (yc[sel] / zc[sel] / sc) * Hf).astype(np.int64)
     sp = np.broadcast_to(np.asarray(spacing, float), (len(verts),))[sel]
     rv = np.maximum(1, np.ceil(sp * 0.9 / (zc[sel] * sc / Hf)).astype(int)); rv = np.minimum(rv, 24)
+    # SUB-PIXEL COVERAGE (opt-in). Each point carries the projected AREA it stands for (its spacing in px, squared),
+    # and that area is added into the pixels its disc covers. Coverage is the SUM per pixel, mapped to intensity ONCE
+    # by the caller - never an alpha composite point by point, which saturates after three or four neighbours and
+    # makes a thin wire as solid as it is without this path.
+    if cov_acc is None:
+        area = None
+    else:
+        # ONLY THE SURFACE THAT FACES THE CAMERA CARRIES COVERAGE. The splat pass keeps back-facing points to fill the
+        # silhouette, and their area is the hidden half of the surface: accumulating it too made a wire exactly 2x fat.
+        _facing = ((normals[sel].astype(np.float64) * (-v[sel])).sum(1) > 0).astype(np.float64)
+    if cov_acc is not None and cov_area is not None:
+        _ca = np.asarray(cov_area, float)[sel]
+        area = np.where(_ca > 0, _ca, (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2) * _facing
+    elif cov_acc is not None:
+        area = (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2 * _facing
+    cov_flat = cov_acc.reshape(-1) if cov_acc is not None else None
     zb = np.full(Hf * Wf, np.inf); vid = np.full(Hf * Wf, -1, np.int64)
     for rr in np.unique(rv):
         g = np.nonzero(rv == rr)[0]
@@ -80,14 +97,20 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
         for s0 in range(0, len(g), step):
             gg = g[s0:s0 + step]
             gx, gy, gz, gsel = px[gg], py[gg], zc[sel][gg], sel[gg]
+            ncell = 0
             for dy in range(-rr, rr + 1):
                 for dx in range(-rr, rr + 1):
                     if dx * dx + dy * dy > rr * rr + 0.5:
                         continue
+                    ncell += 1
                     x, y = gx + dx, gy + dy
                     ok = (x >= 0) & (x < Wf) & (y >= 0) & (y < Hf)
                     idx = y[ok] * Wf + x[ok]; z = gz[ok]; m = z < zb[idx]
                     zb[idx[m]] = z[m]; vid[idx[m]] = gsel[ok][m]
+                    if cov_flat is not None:
+                        # only the point that WINS the depth test at a pixel contributes to it: the visible surface, counted once
+                        mm = m if m.any() else np.zeros(len(idx), bool)
+                        np.add.at(cov_flat, idx[mm], (area[gg][ok][mm] / ncell))
     zb = zb.reshape(Hf, Wf); vid = vid.reshape(Hf, Wf)
     # fill small splat holes (grazing faces spread points thinner than the radius cap): an empty
     # pixel ringed by hits takes the nearest neighbour's depth and vertex; two passes, never grows
@@ -355,7 +378,8 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
            exposure=0.9, gamma=1.0, ao=0.65, ao_radius=None, ao_samples=12,
            shadow=True, shadow_soft=3.0, shadow_res=1024,
            smooth=1.2, bg=None, glass_layers=2, bloom=0.35,
-           return_linear=False, tile_rows=256, skyline=0.0, wrap=0.55, tangent_plane=True):
+           return_linear=False, tile_rows=256, skyline=0.0, wrap=0.55, tangent_plane=True,
+           subpixel_coverage=False, point_area=None):
     """verts/normals/colors: (n,3) sampled surface. rough/metal/opacity scalars or (n,), emissive
     scalar/(3,)/(n,3). lights: list of dict(dir, color, intensity, shadow). Returns HxWx3 in [0,1].
     wrap: diffuse wrap amount (0 = Lambert, 0.5-0.6 = foliage/fabric); a wrapped term keeps
@@ -386,7 +410,9 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
                 shmaps.append((id(lt),) + _shadow_map(verts[op], sp[op], lt.get('dir', (0.55, -0.45, 0.8)), shadow_res))
     shmaps = {k: (f, m) for k, f, m in shmaps}
 
-    zb, vid, (pos, fw, rt, up, sc) = splat_cam(verts[op], normals[op], cam, W, H, sp[op], ss)
+    cov_acc = np.zeros((H * ss) * (W * ss), np.float64) if subpixel_coverage else None
+    zb, vid, (pos, fw, rt, up, sc) = splat_cam(verts[op], normals[op], cam, W, H, sp[op], ss, cov_acc=cov_acc,
+                                             cov_area=(None if point_area is None else np.asarray(point_area, float)[op]))
     vid = vid.astype(np.int32)
     Hf, Wf = zb.shape
     hit = vid >= 0
@@ -517,6 +543,11 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
         baseb = np.where(hitb[..., None], shade(Pb, Nb, albb, rghb, mtlb, emib, aof, True),
                          backv[None, None].astype(f32))
         covb = hitb.astype(f32)
+        if cov_acc is not None:
+            # coverage mapped to intensity ONCE: a pixel a tenth covered gets a tenth, one covered ten times gets one.
+            # Interior pixels (coverage >= 1) are bit-identical to the opaque path.
+            cc = np.minimum(1.0, cov_acc.reshape(Hf, Wf)[y0:y1]).astype(f32)[..., None]
+            baseb = backv[None, None].astype(f32) * (1.0 - cc) + baseb * cc
         # glass layers composite back to front over the opaques AND the background
         for tzb, tvid, src, tn, tcol, trgh, tmtl, temi, tal in reversed(glass):
             gb = tvid[y0:y1] >= 0
@@ -654,6 +685,8 @@ class RenderBudgetError(RuntimeError):
     """Raised instead of silently degrading: the render cannot be produced honestly within the point budget or memory."""
 
 
+_PAREA = {'last': None}     # per-point projected area (SS px^2) from the last _pixel_resample call
+
 MAX_RELAX = 1.5     # declared limit: the achieved pitch may be at most this factor above the 0.9 px target; beyond it, refuse
 
 
@@ -706,6 +739,19 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
     rng = np.random.RandomState(0)
     n = np.floor(k).astype(np.int64) + (rng.rand(len(k)) < (k - np.floor(k)))
     ti = np.repeat(np.arange(len(ft)), n)
+    # COVERAGE AREA PER POINT: the projected area the point STANDS FOR, not the spacing squared. The sampler deliberately
+    # oversamples near edge-on triangles (COS_FLOOR), so spacing^2 is up to 6.7x the area a point represents on a tube
+    # side; accumulating spacing^2 would draw a thin wire up to 2x fat. Area per point = true projected triangle area / its
+    # point count, so the sum over a feature is its true projected area whatever the sampler did.
+    # The point stands for its sampling CELL (scale_px x scale_px SS px), corrected for the edge-on oversampling:
+    # the sampler's own cos floor inflates the point count on grazing triangles by cos_true/cos_floor, so the cell a
+    # point represents is smaller by that factor. Dividing each triangle's true area by the points it happened to get
+    # is NOT usable: a sub-pixel triangle gets 0 or 1 points by stochastic rounding, which makes the sum quadratic in
+    # area and drops a distant thin wire to near-zero coverage (measured: 0.0045 max against 0.4 true).
+    _cs_true = _tri_cos(a, b, c, pos, floor=0.0)
+    _cs_samp = _tri_cos(a, b, c, pos)
+    _cell = (scale_px ** 2) * (_cs_true / np.maximum(_cs_samp, 1e-6))
+    _PAREA['last'] = _cell[ti].astype(np.float64)
     ii = np.arange(len(ti)); uu = (0.5 + _R2A1 * ii) % 1.0; vv2 = (0.5 + _R2A2 * ii) % 1.0
     fl = uu + vv2 > 1; uu[fl] = 1 - uu[fl]; vv2[fl] = 1 - vv2[fl]; ww = 1 - uu - vv2
     P = ww[:, None] * a[ti] + uu[:, None] * b[ti] + vv2[:, None] * c[ti]
@@ -936,8 +982,11 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
     icolors (k,3) and/or iemissive (k,3) with iid (n,) mapping each vertex to its instance; the
     per-instance value then replaces colors/emissive. That is how a scene lights individual
     windows or tints individual leaves without splitting parts. Concatenates and renders in one call."""
-    V, Nv, C, R, M, E, O, S = [], [], [], [], [], [], [], []
+    V, Nv, C, R, M, E, O, S, PA = [], [], [], [], [], [], [], [], []
     import sys
+    # SUB-PIXEL COVERAGE: opt-in, default OFF (STUDIO_SUBPIXEL_COVERAGE=1 or subpixel_coverage=True).
+    subpixel_coverage = bool(kw.pop('subpixel_coverage', os.environ.get('STUDIO_SUBPIXEL_COVERAGE') == '1'))
+    kw['subpixel_coverage'] = subpixel_coverage
     _nf = sum(1 for p in parts if p.get('faces') is not None and len(p['verts']))
     print('[render path] shade1.render_parts: %d parts, %d with faces (pixel rule: %.1f px sampling, 1 px splats), %d point clouds '
           '(metre spacing, radius capped at %.0f px)' % (len(parts), _nf, sample_px, len(parts) - _nf, max_splat_px or 0), file=sys.stderr, flush=True)
@@ -970,6 +1019,7 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
             v, nv, c, r, m_, e_, o, s = _pixel_resample(v, [nv, c, r, m_, e_, o, s], p['faces'], cam, W, H, kw.get('ss', 2), sample_px,
                                                                   budget=bud.get(pi, 50_000), tri_mask=_VIS.get(pi),
                                                                   max_relax=max_relax, part=pi)
+            PA.append(_PAREA['last'] if _PAREA['last'] is not None else np.full(len(v), -1.0))
             for row in LAST_ALLOCATION:
                 if row['part'] == pi:
                     row['pitch_px'] = _PITCH.get('last'); row['points'] = len(v)
@@ -985,9 +1035,14 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
                 warnings.warn('shade1: %.1f%% of a point-cloud part has spacing wider than %.1f px at its depth; splat radius capped. '
                               'Resample those points at spacing_for_pixels(...) or pass faces.' % (100 * clamp.mean(), max_splat_px))
                 s = np.minimum(s, cap)
+        if len(PA) < pi + 1:
+            PA.append(np.full(len(v), -1.0))
         V.append(v); Nv.append(nv); C.append(c); R.append(r); M.append(m_); E.append(e_)
         O.append(o); S.append(s)
     kw.pop('spacing', None)
+    if subpixel_coverage:
+        print('[render path] subpixel coverage ON: splat area summed per pixel and blended once (no per-point alpha); '
+              'pixels at coverage 1 are unchanged', file=sys.stderr, flush=True)
     if report and LAST_ALLOCATION:
         tp = sum(r.get('points', 0) for r in LAST_ALLOCATION) or 1
         print('part  verts  screen%  demand   budget   points  points%  pitch_px  nn_mean nn_std  cv  region_std')
@@ -997,4 +1052,5 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
             print('  %.2f %.2f %.2f %.3f' % (g['nn_mean'], g['nn_std'], g['cv'], g['region_std']) if g else '  -')
     return render(np.concatenate(V), np.concatenate(Nv), np.concatenate(C), cam, W, H,
                   spacing=np.concatenate(S), rough=np.concatenate(R), metal=np.concatenate(M),
+                  point_area=np.concatenate(PA) if subpixel_coverage and PA else None,
                   emissive=np.concatenate(E), opacity=np.concatenate(O), **kw)
