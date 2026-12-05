@@ -1007,6 +1007,77 @@ def edge_report(M, p0, p1, tol=None):
                          'no coincident partners: the faces are genuinely concurrent - no weld can help, the scene must move a sheet'))
 
 
+DOUBLED_TOL_FACTOR = 1e-3   # coincidence tolerance as a fraction of the median edge (STATED, not scene-relative: on the tower mesh
+                           # the real doubled pair's centroids are 3.7e-5 m apart while 1e-9 x scene scale would be 5e-8 - a tolerance
+                           # 700x too tight, which reports the defect as clean)
+DOUBLED_AREA_REL = 1e-3    # equal area to this relative difference (tower's real pair: 0.015600 vs 0.015611, 7e-4 apart)
+
+
+def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AREA_REL):
+    """Faces that lie on top of each other, sorted into the three DIFFERENT conditions they are, because only one of them can be
+    dropped and even that one only in a special case.
+
+      cancel    coincident + OPPOSITE normals + EQUAL area: a doubled sheet enclosing zero volume.
+      duplicate coincident + SAME normal: a surface laid twice, same side out. Dropping both removes material.
+      partial   coincident + OPPOSITE normals + UNEQUAL area: a partial overlap. Dropping both removes material.
+
+    Two stages, kept apart: a grid on centroids at the tolerance GENERATES candidates, comparing each face with its own cell and the
+    26 neighbours so no true pair is split across a bucket boundary; exact geometry DECIDES - vertex-set agreement within 10% of the
+    shorter face's shortest edge (the same confirmation self_intersection_report uses), then normal sign and area.
+
+    Centroid coincidence alone is NOT coincidence: on the tower mesh it nominates 62 'pairs' that are all slivers 1e-4 m apart with
+    areas 1e-6..1e-5, which is small triangles near each other, not two sheets on top of each other. Requiring the vertex sets to
+    agree is what separates them (tower: 5 real pairs, 62 sliver nominations rejected).
+
+    Replaces drop_fins' index-only test where vertices are distinct: drop_fins removes 0 pairs on the tower mesh, which carries 10
+    coincident faces (4 same-normal pairs + 1 cancelling pair at 0.0156 m2)."""
+    import itertools
+    V, F = _asmesh(M)
+    if len(F) == 0: return dict(cancel=[], duplicate=[], partial=[], rejected=0, tol=0.0, median_edge=0.0)
+    tri = V[F]; el = np.linalg.norm(tri - tri[:, [1, 2, 0]], axis=2)
+    med = float(np.median(el)); tol = tol_factor * med
+    cen = tri.mean(1); cr = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    ar = np.linalg.norm(cr, axis=1) / 2; nrm = cr / np.maximum(2 * ar, 1e-300)[:, None]
+    key = np.floor((cen - cen.min(0)) / max(tol, 1e-300)).astype(np.int64)
+    buckets = {}
+    for i, k in enumerate(map(tuple, key.tolist())): buckets.setdefault(k, []).append(i)
+    cancel = []; dup = []; part = []; rejected = 0
+    for i in range(len(F)):
+        kx, ky, kz = key[i]
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    for j in buckets.get((kx + dx, ky + dy, kz + dz), ()):
+                        if j <= i: continue
+                        if float(np.linalg.norm(cen[j] - cen[i])) > tol: continue
+                        tol_v = 0.1 * min(el[i].min(), el[j].min())
+                        if min(max(np.linalg.norm(tri[i] - tri[j][list(p)], axis=1)) for p in itertools.permutations(range(3))) > tol_v:
+                            rejected += 1; continue      # centroid near, triangles NOT the same triangle: sliver neighbourhood
+                        dot = float(nrm[i] @ nrm[j])
+                        if abs(ar[j] - ar[i]) > area_rel * max(ar[i], ar[j]): part.append((i, j, float(ar[i])))
+                        elif dot < -1 + 1e-6: cancel.append((i, j, float(ar[i])))
+                        elif dot > 1 - 1e-6: dup.append((i, j, float(ar[i])))
+    return dict(cancel=cancel, duplicate=dup, partial=part, rejected=rejected, tol=tol, median_edge=med)
+
+
+def drop_doubled_sheets(M, pairs=None):
+    """Drop both faces of a cancelling doubled-sheet pair ONLY when they are the same triangle with opposite winding - that is the
+    one case where removing both is provably closed and volume-preserving. A coincident-but-not-identical pair is REFUSED and
+    reported: dropping it was measured on the tower mesh (faces 42097/42098, 0.0156 m2, opposite normals, 3.7e-5 m apart) and it
+    opened 4 boundary edges and moved the volume by 1.09e-05. Returns (V, F, n_dropped, refused)."""
+    V, F = _asmesh(M)
+    if pairs is None: pairs = coincident_face_report(M)['cancel']
+    if not pairs: return V, F, 0, []
+    drop = np.zeros(len(F), bool); n = 0; refused = []
+    for i, j, _a in pairs:
+        if set(F[i].tolist()) == set(F[j].tolist()):
+            drop[i] = drop[j] = True; n += 1
+        else:
+            refused.append((i, j, 'coincident but not the same triangle: dropping both opens the surface'))
+    if not n: return V, F, 0, refused
+    return V, F[~drop], n, refused
+
+
 def _defect_sites(M, k=4):
     """Coordinates of the first bad edges of a defective result: list of (midpoint, edge length, how many bad edges share that
     midpoint). Used in the error message so a defect names a place, not only a count."""
@@ -1048,6 +1119,20 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
             LAST['fins_dropped'] = nf; LAST['fins_dropped_clean'] = True
             if not QUIET_RETRY:
                 print('bool1.%s: %d fin pair(s) dropped from a CLEAN result (manifold, zero volume, invisible to the defect gate)' % (op, nf),
+                      file=__import__('sys').stderr)
+        ds = coincident_face_report(best)
+        if ds['cancel'] or ds['duplicate'] or ds['partial']:
+            _a_all = [a for k_ in ('cancel', 'duplicate', 'partial') for _i, _j, a in ds[k_]]
+            LAST['doubled_sheet_areas'] = (min(_a_all), max(_a_all))
+            LAST['doubled_sheets'] = dict(cancel=len(ds['cancel']), duplicate=len(ds['duplicate']), partial=len(ds['partial']))
+            if not QUIET_RETRY:
+                print('bool1.%s: NAMED CONDITION doubled sheet on a CLEAN result: %d cancelling pair(s), %d same-normal duplicate(s), '
+                      '%d partial overlap(s) at tol %.2e m (%.1e x median edge), areas %.1e..%.1e m2. Manifold by this module\'s measure and NON-MANIFOLD '
+                      'after any consumer welds it (measured on the tower mesh: weld at 1e-5 x scale merged 236 vertices and produced '
+                      '6 non-manifold and 12 flipped edges, volume -2.3e-04). Not dropped: these faces are not the same triangle, so '
+                      'removing both opens the surface (4 boundary edges, volume +1.09e-05). Move a sheet, do not weld.'
+                      % (op, len(ds['cancel']), len(ds['duplicate']), len(ds['partial']), ds['tol'], ds['tol'] / max(ds['median_edge'], 1e-300),
+                         min(_a_all), max(_a_all)),
                       file=__import__('sys').stderr)
         LAST['retries'] = 0; LAST.pop('defects', None); return _trust(best) if len(best[1]) else best
     first = best; v_first = volume(first)

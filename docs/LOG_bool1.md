@@ -753,3 +753,50 @@ cannot help because there is nothing duplicated to remove.
 
 edge_report() now REFUSES p0 == p1: a query that cannot distinguish its own inputs cannot produce evidence. (The earlier degenerate
 call returned 8 faces and a verdict anyway, which is the eighth silent no-op of the night.)
+
+## 4:31 PM - doubled sheet: detected, classified, and REFUSED (with the measurement that says why)
+
+What was built (core/bool1.py): `coincident_face_report(M)` and `drop_doubled_sheets(M)`, plus a NAMED CONDITION printed from the
+clean branch of `_bool2`. Two stages kept apart: a centroid grid at the tolerance GENERATES candidates (own cell + 26 neighbours, so
+no pair is split across a bucket boundary - the fault main named in the rounded-hash plan; the first version of this code had a
+worse one, an int64 flat cell key that overflows at tol 1e-9 x scale and collides silently, i.e. the int32 edge key again); exact
+geometry DECIDES - vertex-set agreement within 10% of the shorter face's shortest edge, then normal sign and area.
+
+TOLERANCES ARE STATED, NOT IMPLIED: coincidence 1e-3 x median edge, area equality 1e-3 relative. Scene-relative coincidence is
+wrong for this purpose: at 1e-9 x scale (5e-8 m) the tower's real pair is 700x outside tolerance and reads as clean.
+
+Tower mesh (tests/data/tower_merged_V.npy, 70600 faces, 35140 verts, volume 1476.951135):
+- 1 cancelling pair: faces 42097/42098, 0.0156 m2 each, OPPOSITE normals, centroids 3.73e-05 m apart, areas 0.015600/0.015611.
+  CORRECTION OF MAIN: the pair is not 42030/42031. On the pinned mesh those two are 19.4 m apart with areas 0.0546 and 0.0143. The
+  area main quoted (0.0156) was right; the indices were not.
+- 0 same-normal duplicates, 1 partial overlap, 63 centroid nominations REJECTED as slivers (small triangles near each other, areas
+  1e-6..1e-5, 1e-4..4e-4 m apart). Centroid coincidence alone is not coincidence; the vertex-set test is what separates them.
+- cost 0.80 s on 70600 faces vs 13.9 s for the full self-intersection report.
+
+THE DOUBLED SHEET CANNOT BE DROPPED, MEASURED: 42097/42098 share an edge and differ in the third vertex, so they are not the same
+triangle. Dropping both opened 4 boundary edges and moved the volume by +1.09e-05. `drop_doubled_sheets` therefore drops a pair
+ONLY when the two faces are the same triangle with opposite winding (the one case that is provably closed and volume-preserving),
+and REFUSES otherwise, returning the pair and the reason. Refusal on the tower: 0 dropped, 1 refused, mesh untouched, volume
+1476.951135 unchanged.
+
+WELD: MAIN'S LAW CONFIRMED, AT A TOLERANCE (my own measurement, one session):
+  tol 1e-9..1e-6 x scale: 3 verts merged, 0 nm, 0 flipped, volume 1476.951135
+  tol 1e-5 x scale: 236 merged, 6 nm, 12 flipped, volume 1476.950903
+  tol 1e-4 x scale: 2245 merged, 24 nm, 48 flipped, volume 1476.936870
+So a weld that merges the pair's distinct vertices creates the non-manifold edges, and it is not volume-neutral either. Main's
+74-merged/2-nm figure is formcheck1's own tolerance; 6/236, 4/185, 24/2245 are all ~2% of merged, which is consistent with it. The
+doubled sheet is manifold by this module's measure and non-manifold after a consumer welds it: that is a named condition on the
+result, not a defect in the geometry - a defect that appears in the next tool.
+
+TWO GENERAL FORMS OF THE DEGENERACY, both now named in the same place (main's split, kept because the remedy differs):
+  1. a cutting surface that grazes a surface it meets (the eagle: two shells crossing exactly along one edge, 0.642 mm) - move the
+     CUTTER;
+  2. a later operation's cutting surface lying in a plane an earlier operation already produced (the tower: 0 after the openings, 2
+     after the hollowing subtract, no shift of the window cutters removes them) - move the LATER OPERATION.
+
+Tests: core/test_bool1_doubled.py ALL OK (exact reversed pair dropped with volume delta 0; coincident-not-identical pair detected
+and refused; a pair 1e-12 apart found at cell fractions 0.001/0.5/0.999/1.001, i.e. across the boundary; tower pin as above).
+Effect on an ordinary boolean: the fin union (11344 faces) now prints the condition with 5 partial overlaps, areas 1e-8..1e-11 m2 -
+sliver pairs, not sheets. The print carries the area range so a sliver reads as a sliver. NEXT: give the sliver population its own
+bucket rather than letting it sit under 'partial overlap', and decide whether the check stays unconditional (0.80 s on 70k faces) or
+gates on face count.
