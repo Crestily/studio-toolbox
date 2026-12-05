@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Commit everything in this clone and push it. Works from a fresh anonymous clone.
-# Usage: bash scripts/commit.sh "what changed" [branch] [token-file]        (branch defaults to main; BRANCH=name also works)
+# Usage: bash scripts/commit.sh "what changed" [branch] [token-file]        (branch defaults to the CURRENT branch; BRANCH=name also works)
 # Needs ONE thing a fresh agent may not have: the push token. Looked up in this order, first hit wins:
 #   1. file named by $STUDIO_GH_TOKEN      2. /tmp/github_pat      3. `tools vault write-file` (only if `tools` runs in this box)
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
@@ -34,7 +34,10 @@ done
 set -- "${_args[@]+"${_args[@]}"}"
 STAMP="$ROOT/.git/studio_gate_stamp"
 STAMP_REF="$ROOT/.git/studio_gate_stamp.ref"
-MSG="${1:-}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
+_cur_branch="$(git -C "$ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
+# THE DEFAULT BRANCH IS THE ONE YOU ARE ON, not main. "It defaults to main" meant an agent that meant to push a branch pushed the
+# trunk, and nothing in the output said which branch was chosen. Pushing main now has to be asked for: name it, or BRANCH=main.
+MSG="${1:-}"; BRANCH="${2:-${BRANCH:-${_cur_branch:-main}}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
 GATE_BOUND="${STUDIO_GATE_BOUND:-100}"    # seconds. A gate with no bound is a gate that can be skipped by running out of clock. It was 60 s
                                          # against a mesh gate MEASURED at 46 s tonight: fourteen seconds of margin on a box that
                                          # swings 2.1x on the same binary, so the bound would fire on healthy work. 100 s keeps it
@@ -624,6 +627,14 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
         echo "REBASE FAILED on retry $try (see the git error above)." >&2; exit 4
       fi
       echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
+      # A REBASE REWRITES THE TREE THE GATE STAMPED, and the stamp check above ran BEFORE this loop. So a rebase inside the retry would
+      # push a tree no gate ever saw while the record still said "gated" - measured tonight: the compiler agent gated 688afcf0, the push
+      # rebased it, and origin carried a merge nobody gated. Re-running the gates inside the push path is not something this script can
+      # do honestly (it would need the whole budget the gates already spent), so it REFUSES and asks for the two commands in order.
+      if [ -s "$STAMP_REF" ] && [ "$(git -C "$ROOT" rev-parse HEAD)" != "$(cat "$STAMP_REF")" ]; then
+        echo "PUSH REFUSED AFTER REBASE (exit 8): the gate stamped $(cut -c1-8 "$STAMP_REF") and the rebase moved HEAD to $(git -C "$ROOT" rev-parse --short HEAD). NOTHING WAS PUSHED. The rebased tree has never been gated, and a stamp that still matches after the tree moved measures nothing. Run: bash scripts/commit.sh --gates, then bash scripts/commit.sh --push." >&2
+        exit 8
+      fi
     fi
     if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
       PUSHED="1"; echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}${BYPASS_NOTE:-}"; post_push_checks; exit 0

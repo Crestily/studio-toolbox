@@ -2127,3 +2127,18 @@ The base now falls back to the commit's own parent when the diff against the tip
 "changed HEAD^ (the diff against the tip was empty because this commit has landed, so the scope is what the commit itself changed)". A
 diff against a parent is not a diff against the tip, and a reader has to be able to tell them apart, so it is printed rather than
 implied. If the parent's diff is empty too, the honest empty answer stands unchanged - the message is not softened into a green.
+
+## A push that rebases has pushed a tree no gate saw, and the stamp said gated (2026-12-05, 02:19)
+
+MEASURED TONIGHT BY THE COMPILER AGENT: it gated tree 688afcf0, ran --push, commit.sh rebased its commit over newer commits on main and
+pushed the rebased tree. The stamp still matched, because the stamp is a TREE hash and the pre-push check runs before the retry loop that
+rebases. So origin/main carried a merge nobody gated and the record said it was gated - the same family as the four placeholders: the
+record asserting something no run produced.
+
+The push path now re-checks the stamped COMMIT after every rebase inside the retry loop and REFUSES (exit 8) when HEAD is no longer that
+commit, naming both hashes and the two commands to run in order. Re-running the gates inside the push path is not something this script
+can do honestly - it would need the budget the gates already spent - so a refusal is the answer: better than a green record over an
+untested tree.
+
+AND THE BRANCH DEFAULT IS THE BRANCH YOU ARE ON. It defaulted to main, so an agent that meant to push a branch pushed the trunk and
+nothing in the output said which branch had been chosen. Pushing main now has to be asked for - name it, or BRANCH=main.
