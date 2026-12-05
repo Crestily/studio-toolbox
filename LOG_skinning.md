@@ -429,3 +429,68 @@ rule the log already carries. joint_k 0.150 produced that absence by swelling, w
 per-call switch. skin1 does not plumb cap_follow, so the scene's C.SWEEP_CAP_LIMIT is no longer authoritative and the cap
 shape changed under it. A distance that moves with the kernel is not a distance until it names the kernel; a target set
 against a moving object is not a target.
+## Correction: the 54 micrometres were a deleted line, not the cap, and not cap_follow
+
+The paragraph above says the step at 5a3116d is explained by cap_follow demoting SWEEP_CAP to a seed and skin1 not
+plumbing it. **That attribution is withdrawn.** It was a hypothesis that fit the bisect, and the bisect was right about
+WHERE the step is (5a3116d, flat across 3ecb2a6 and 38445a9) while being wrong about WHY. The builder found the cause by
+`git log -S`: 5a3116d's refactor wrapped the tip search in an if/else and dropped the statement that USES the search's
+answer,
+
+    capd[nz2] = ... * np.hypot(gm, e2 - ca2 * tm)
+
+which 97d0975 had added to kill a 39 mm tail at the tip. Since 5a3116d the search still runs and its result is thrown
+away, so near the tip the field is the cheap first-order form with no exact correction. A line of code disappeared and
+the horse moved 54 micrometres. cap_follow plumbing is still correct work and still needed for the scene to be
+authoritative over its own cap; it is not the explanation for the step and must not be filed as one.
+
+**The instruments were different, so 21 um and 75 um were never two readings of one thing.** The shipped readout changed
+its own y-sampling between 74391f2 and 5a3116d: 4 mm half-width at 0.02 mm steps became 0.5 mm at 0.002 mm. The builder's
+pinned run puts both ends on the fine grid and gives 0.000021 m at 74391f2 against 0.000075 m at 5a3116d along y, with
+28 of 169 lines carrying a positive slab against 27. From here the baseline is the builder's pinned pair, quoted on the
+fine grid (0.002 mm steps). When the deleted line is restored the gap should return to 21 um and the whole slab
+population should move with it.
+
+## Law: a minimum whose argument is a location measures where the location went
+
+WHEN THE ARGUMENT OF A MINIMUM IS A LOCATION, MOVING THE GEOMETRY MOVES THE LOCATION, AND THE MINIMUM THEN MEASURES
+WHERE IT WENT RATHER THAN WHAT CHANGED.
+
+`measure_branch_gap.py` reported the narrowest positive slab in a search region, which is a minimum over a set of
+candidate sites. Move the jaw root by a centimetre and the narrowest site migrates between grid nodes, so the number
+jumps between different places. The evidence, jaw root position on the wide region (x 0.88-1.02, z 1.50-1.66), narrowest
+slab along y:
+
+| HJAW_ROOTX | 0.00 | -0.03 | -0.04 | +0.03 | +0.05 | +0.06 | +0.08 | +0.10 |
+|---|---|---|---|---|---|---|---|---|
+| narrowest, um | 648 | 315 | 465 | 10 | 281 | 440 | 648 | 648 |
+| slab lines of 72 | 38 | 45 | 44 | 38 | 37 | 39 | 43 | 45 |
+
++0.03 is the best reading on the wide grid and among the worst on the narrow one (104 um there). +0.08 and +0.10 land
+on exactly the same site and the same number, which is the signature of the minimum having left the grid and the tool
+reporting the same leftover site twice. **The 10 um is not an improvement and is not quoted as one.**
+
+And the wide grid could not have measured 10 um at all: its t step is 40 um (`linspace(-0.012, 0.012, 601)`), and a width
+below one step is interpolation between two samples, not a measurement. A readout must be sampled finer than the
+smallest thing it reports; the narrow region is 2 um steps and the fine grid is 2 um.
+
+The replacement is the statistic that cannot be gamed by where the grid happens to sample: **the fraction of lines
+carrying a positive slab, with the width distribution (median, quartiles, count under 100 um)**. The narrowest slab stays
+as a location, never as the result. What the root sweep actually says, and it says it at every position across 20 cm of
+x: **a positive slab is present on 37 to 45 of 72 lines whatever the jaw root does.** Root position does not close the
+slot. This is the counts-versus-rates law applied INSIDE one measurement instead of across two commits.
+
+## The jaw's own root blend, provisional on the broken field
+
+Nothing had ever set `joint_k['jaw']`, so the jaw's root blend has always been the derived 0.75 x min(radius) while the
+head's was set by hand. Sweeping it (wide region, current kernel, which still has the deleted line missing):
+
+| joint_k['jaw'] | derived | 0.09 | 0.12 | 0.15 | 0.20 |
+|---|---|---|---|---|---|
+| slab lines of 72 | 38 (53%) | 17 (24%) | 7 (10%) | 2 (3%) | **0** |
+| median width, um | 7534 | 8052 | 7296 | 6524 | - |
+
+A big enough CHILD blend removes the slab outright, which is the same conclusion joint_k['head'] 0.150 reached from the
+other side: the slot closes by FILLING, not by tapering. 0.20 is a swollen jaw joint and is not the answer by itself; it
+bounds the search. **Every number in this section is measured on the field with the deleted hypot correction missing, so
+it is provisional until the fix lands and the region readout is re-run on the corrected field at the fine grid.**
