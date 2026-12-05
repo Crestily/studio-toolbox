@@ -1915,3 +1915,63 @@ reach is 4.0 x max(45.0, 47.8, 33.75) = 0.19 m and the same reach run will move 
 LAWS RECORDED (from main, this window): a fillet whose reach exceeds its feature is a global deformation with a
 local name; a blend that produces material where both inputs are outside is constructing, not interpolating; a
 comparison at each bone's own u = 0 is a comparison at two places; a knob test must predict what stays still.
+
+## The reach run: one knob, and it moves the muzzle (core/reach1.py)
+
+h = 0.010 (the field is h-independent), FILLET 0.75, pose, bone set and joint_k held. ONE knob: Network
+reach (constructor arg, not an env knob). Grid y 2 mm, z 1 mm, one setting. Blended = net.field, raw =
+min(head, jaw) and nothing else, x >= 1.02 only (the neck reaches below that: void, as in headblend1).
+
+ARITHMETIC, from the built network (not from the docstring):
+  jaw<-head joint: rho 54.0 mm at q (0.96, 0, 1.548); |q -> x 1.14| = 215.2 mm.
+  reach 1.5 -> 1.5 x max(rp, rc, rho) = 113.2 mm   < 215.2  -> the muzzle tip is OUTSIDE the sphere
+  reach 2.5 -> 188.6 mm                            < 215.2  -> tip outside, the joint's own neighbourhood inside
+  reach 4.0 -> 301.8 mm (0.302 m)                  > 215.2  -> the WHOLE muzzle is inside
+  mask at (1.14, 0, 1.43): 0.000 / 0.000 / 0.914.  mask at (1.10, 0, 1.45): 0.000 / 0.177 / 1.000.
+
+ x m | RAW zmin  wid | r1.5 zmin  wid  dW | r2.5 zmin  wid  dW | r4.0 zmin  wid  dW | underside dZ 1.5/2.5/4.0
+ 1.02| 1422.0 144.0 | 1422.0 144.0  +0.0 | 1422.0 156.0 +12.0 | 1422.0 156.0 +12.0 |   0.0   0.0   0.0
+ 1.04| 1413.0 140.0 | 1413.0 140.0  +0.0 | 1413.0 148.0  +8.0 | 1412.0 148.0  +8.0 |   0.0   0.0  -1.0
+ 1.06| 1404.0 132.0 | 1404.0 132.0  +0.0 | 1404.0 136.0  +4.0 | 1402.0 136.0  +4.0 |   0.0   0.0  -2.0
+ 1.08| 1396.0 120.0 | 1396.0 120.0  +0.0 | 1396.0 124.0  +4.0 | 1393.0 128.0  +8.0 |   0.0   0.0  -3.0
+ 1.10| 1388.0 104.0 | 1388.0 104.0  +0.0 | 1388.0 104.0  +0.0 | 1385.0 124.0 +20.0 |   0.0   0.0  -3.0
+ 1.12| 1381.0  96.0 | 1381.0  96.0  +0.0 | 1381.0  96.0  +0.0 | 1378.0 120.0 +24.0 |   0.0   0.0  -3.0
+ 1.14| 1374.0  88.0 | 1374.0  88.0  +0.0 | 1374.0  88.0  +0.0 | 1372.0 112.0 +24.0 |   0.0   0.0  -2.0
+ 1.16| 1367.0  84.0 | 1367.0  84.0  +0.0 | 1367.0  84.0  +0.0 | 1367.0 100.0 +16.0 |   0.0   0.0   0.0
+ 1.18| 1372.0  80.0 | 1372.0  80.0  +0.0 | 1372.0  80.0  +0.0 | 1370.0  88.0  +8.0 |   0.0   0.0  -2.0
+Probe (1.14, 0.045, 1.43), the point where both raw fields are outside: raw +1.8 mm at every reach;
+blended +1.8 / +1.8 / -14.7 mm. At reach 1.5 the point that was material out of nothing is gone.
+
+PREDICTIONS, all three written in the file before the run:
+ 1. reach 1.5 -> muzzle width within a few mm of raw at x 1.10-1.14. CONFIRMED, and stronger than predicted:
+    +0.0 mm at every station, 1.02 to 1.18, at the 2 mm grid's own resolution.
+ 2. reach 4.0 -> reproduces +20 at x 1.10 and +24 at x 1.14. CONFIRMED (104 -> 124, 88 -> 112), and +24
+    also at 1.12.
+ 3. underside within 3 mm of raw at every reach. MET AT ITS LIMIT, and I am not calling it clean: 0.0 mm at
+    reach 1.5 at every station, -1 to -3 mm at reach 4.0. The prediction's own falsifier was "if the
+    underside moves with reach, the reading is wrong". It moves 3 mm, which is 3 cells of a 1 mm z grid, and
+    it is a BUMP centred at x 1.08-1.12 that returns to 0 at both ends, not a shift of the whole line. So the
+    underside does follow reach, at the size of the fillet's own bulge; the falsifier fires at its edge. A
+    finer check would need the z grid at 0.5 mm and I have not run it.
+VERDICT: THE MUZZLE'S WIDTH IS SET BY REACH, NOT BY THE FEATURE THE JOINT SITS ON. At the shipped setting the
+fillet acts at mask 0.91 on a muzzle 215 mm from its joint, with a 54 mm radius and a 44 mm muzzle half-width,
+so it is not filleting a seam - it is re-drawing the whole muzzle. Reach 1.5 (113 mm, less than the 215 mm to
+the tip) leaves the muzzle exactly as the two raw fields put it. The response between the settings is not a
+threshold: at 2.5 (189 mm) the near stations still take +12/+8/+4 and the tip takes 0, so the mask's sphere
+edge is the boundary and it sweeps along the muzzle as reach grows.
+
+WITHDRAWAL, in place, of two numbers in "Head, one knob" above: that section's prose says the width gain at
+FILLET 0.75 is "+8 mm at x 1.02" and "+24 mm at 1.10". Its own printed endpoints at 1.10 are 104 -> 124, which
+is +20, not +24, and the recomputed table above gives +12 at 1.02. The endpoints stand (104 -> 124, 88 -> 112
+reproduce exactly); the prose's differences do not. Cause: the prose was written from the printed row without
+re-doing the subtraction. Nothing else in that section depends on them: the falsified prediction is about the
+underside, and the region slip is about x < 1.02.
+
+LAW, restated against this measurement: a fillet whose reach exceeds the feature it sits on is a global
+deformation wearing a local name. Here reach 302 mm against a 54 mm radius and a 215 mm feature, and the
+deformation is the feature's whole width, +20 to +24 mm, not a seam.
+
+NOT DONE, and it decides whether this is actionable: whether reach 1.5 still fills the creases the fillet
+exists for (pastern, knee, hock, shoulder). Reach is core blending and other agents depend on it, so the
+default does not move without main. The pastern's own reach is 4.0 x max(45.0, 47.8, 33.75) = 0.19 m and its
++10 mm across at z 100 mm is still a hypothesis under this law, not a second confirmation.
