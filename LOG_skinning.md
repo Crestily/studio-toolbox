@@ -3643,3 +3643,20 @@ was a HARDCODED dict keyed on the root value, so adding 0.90 raised KeyError ins
 each root, and the measurement reproduces the three original rows exactly (2 / 30.2, 17 / 37.8, 21 / 42.2) - which is the
 check that the numbers that had been quoted were the numbers the body produces. A result hardcoded inside a measurement
 script is a number nobody re-checks.
+
+### 09:26 - A BOUND-GUARD REFUSAL IS A RE-PLAN INSTRUCTION, NOT A BLOCK (note for the gate's notes)
+
+The three-unit plan refused at 09:18: "unit 2 of 3 is estimated at ~70 s and this box swings 1.93x ... worst case 134 s
+against a 100 s bound - it cannot report its own verdict inside the window that runs it. Split it rather than raising the
+bound." Re-planned at STUDIO_PIN_UNITS=6, ran in two passes, and all six units came back green with 105 assertions. THE
+REFUSAL DID ITS JOB: it sent the run to a plan that fits, and it named the number that made the old plan wrong. The next
+person who sees it should read it as an instruction with a parameter, not as a wall - the wall is STUDIO_ALLOW_OVERSIZE,
+which is the one thing not to reach for.
+
+WHERE THIS NOTE BELONGS: in the gate's own notes, which are LOG_toolbox.md, owned by the toolbox agent. It is recorded
+here instead of there because this agent does not edit another agent's log; the toolbox owner can lift it.
+
+LOAD, recorded because it explains the swing and must not be "fixed" away: this box swings 1.93x because four lanes share
+one core, so any plan built here is sized for a CONTENDED machine. On a quiet box the same plan looks over-provisioned and
+on a busy one under-provisioned. Do not tune the estimates to match whichever box you happen to be on - record the load
+beside the cost, which the gate now does.
