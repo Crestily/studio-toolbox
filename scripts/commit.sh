@@ -13,11 +13,18 @@
 # to docs/LOG.md are unstaged with a note, not committed.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODE="full"
-case "${1:-}" in
-  --gates) MODE="gates"; shift ;;
-  --push)  MODE="push";  shift ;;
-esac
+MODE="full"; ALLOW_DRIFT=""
+_args=()
+for _a in "$@"; do
+  case "$_a" in
+    --gates) MODE="gates" ;;
+    --push)  MODE="push" ;;
+    --allow-drift) ALLOW_DRIFT="1" ;;
+    *) _args+=("$_a") ;;
+  esac
+done
+set -- "${_args[@]+"${_args[@]}"}"
+STAMP="$ROOT/.git/studio_gate_stamp"
 MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
 GATE_BOUND="${STUDIO_GATE_BOUND:-60}"     # seconds. A gate with no bound is a gate that can be skipped by running out of clock.
 PIN_BOUND="${STUDIO_PIN_BOUND:-100}"      # seconds, and it MUST stay under the 120 s call window. A bound longer than the window
@@ -95,9 +102,32 @@ elif [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/pins.py" ]; then
   printf '%s\n' "$pin_out" | tail -1
 fi
 
+# THE STAMP: what the gates were run on. --push refuses when the tree has moved since, because a gate that ran on a different tree
+# is a gate that ran on nothing. The escape exists (--allow-drift) and it is RECORDED in the push line, rather than impossible.
+tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | git hash-object --stdin; } | git hash-object --stdin ); }
+
 if [ "$MODE" = "gates" ]; then
-  echo "GATES DONE (--gates): nothing was pushed. The commit is local; push it with: bash scripts/commit.sh --push"
+  tree_stamp > "$STAMP"
+  echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written. Push it with: bash scripts/commit.sh --push"
   exit 0
+fi
+if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
+  _was="$(cat "$STAMP")"; _now="$(tree_stamp)"
+  if [ "$_was" != "$_now" ]; then
+    if [ -n "$ALLOW_DRIFT" ]; then
+      echo "DRIFT ALLOWED (--allow-drift): the gates ran on $(printf '%s' "$_was" | cut -c1-8), the tree is now $(printf '%s' "$_now" | cut -c1-8). Recorded in the push line." >&2
+      DRIFT_NOTE=" [DRIFT: gated $(printf '%s' "$_was" | cut -c1-8), pushed $(printf '%s' "$_now" | cut -c1-8)]"
+    else
+      echo "PUSH REFUSED: the tree changed since the last --gates run (stamp $(printf '%s' "$_was" | cut -c1-8), now $(printf '%s' "$_now" | cut -c1-8)). Run --gates again, or pass --allow-drift and it will be recorded in the push line." >&2
+      exit 7
+    fi
+  else
+    echo "gate stamp matches: the gates ran on this exact tree ($(printf '%s' "$_now" | cut -c1-8))"
+  fi
+elif [ "$MODE" = "push" ]; then
+  echo "PUSH MODE (--push) with NO GATE STAMP: the gates have never been run by --gates in this clone, so this push carries no evidence." >&2
+  [ -z "$ALLOW_DRIFT" ] && exit 7
+  DRIFT_NOTE=" [DRIFT: no gate stamp]"
 fi
 
 # POST-PUSH CHECKS: informative, unbounded, and they run AFTER the object exists on origin. A check that gates the push must be
@@ -125,7 +155,7 @@ if [ ! -s "${TOKEN_FILE:-}" ]; then
   exit 2
 fi
 TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
-if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG"; post_push_checks; exit 0; fi
+if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG$DRIFT_NOTE"; post_push_checks; exit 0; fi
 mask < "$ERR" >&2
 
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
@@ -168,7 +198,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
     fi
     if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
-      echo "pushed to $BRANCH after $try attempts: $MSG"; post_push_checks; exit 0
+      echo "pushed to $BRANCH after $try attempts: $MSG$DRIFT_NOTE"; post_push_checks; exit 0
     fi
     mask < "$ERR" >&2
     if ! grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
