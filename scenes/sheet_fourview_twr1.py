@@ -37,7 +37,7 @@ for key, path, label in SRC:
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
 W = 40 + 4 * pw + 3 * gap + 40 + 360
-Hh = 40 + 34 + ph + 372
+Hh = 40 + 34 + ph + 400
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
     F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
@@ -60,11 +60,12 @@ dr.text((40 + 10 * px_per_m + 10, by - 8), '10 m', font=F2, fill='black')
 lines = [
     'height 120.00 m, 32 floors at 3.75 m, four drums, terraces at z = 30 / 60 / 90 / 120 m',
     'plan: superellipse n 8.22, mean radius at the drum mids 19.432 / 16.834 / 14.322 / 11.749 m',
-    'taper 0.038 m per m of height on every drum; terrace steps measured -1.95 / -2.01 / -2.28 m against 2.20 declared',
+    'taper 0.038 m per m of height on every drum; terrace steps from the drum trend lines -1.63 / -2.03 / -1.95 m against 2.20 declared',
     'twist 4.5 deg per floor; module per drum 2.9901 / 3.0353 / 3.0130 m (stretched) and 3.0000 m constant on drum 4, seam pier 2.725 m',
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
     'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 84819.48 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
     'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
+    'the step shortfall is the taper: a drum ends at 95 per cent of its radius, which subtracts 0.5 to 0.7 m from the apparent step, leaving 0.1 to 0.2 m unexplained',
 ]
 for i, t in enumerate(lines):
     dr.text((40, by + 30 + i * 24), t, font=F2, fill='#222')
