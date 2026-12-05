@@ -1,0 +1,75 @@
+"""The four-view sheet: front, side, back and plan, all four at ONE scale, with a hash that ties them to one build.
+
+One scale is the whole point of a four-view. The three elevations come off the same camera distance and lens, so their
+pixel scale is identical by construction; the plan is shot from a camera 2600 m away instead of 2400 m, and a perspective
+scale goes as 1/distance, so the plan is multiplied by 2400/2600 before it is placed. That factor is computed here and
+printed, not eyeballed: px/m = H / (2 * d * tan(fov/2)) with the scene's own H, d and fov.
+
+Each panel is cropped to the subject's own silhouette with the same margin, and the four are aligned on the subject's base,
+so a reader can compare heights directly across the sheet. The scale bar is drawn from the same px/m the panels were placed
+at, and the hash line names the export (sha256, first 8) and the commit.
+"""
+import hashlib, subprocess, numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
+px_per_m = H_PX / (2.0 * D_ELEV * np.tan(np.radians(FOV / 2.0)))
+plan_scale = D_ELEV / D_PLAN
+SRC = [('front', 'renders_adv1/twr_p51_front.png', 'front  az 0 deg'),
+       ('side', 'renders_adv1/twr_p51_side.png', 'side  az 90 deg'),
+       ('back', 'renders_adv1/twr_p51_back.png', 'back  az 180 deg'),
+       ('plan', 'renders_adv1/twr_p51_top.png', 'plan  from above')]
+panels = []
+for key, path, label in SRC:
+    im = Image.open('/downloads/' + path).convert('RGB')
+    if key == 'plan':
+        im = im.resize((int(round(im.width * plan_scale)), int(round(im.height * plan_scale))), Image.LANCZOS)
+    a = np.asarray(im).astype(int)
+    bg = np.median(np.concatenate([a[0, :, :], a[-1, :, :], a[:, 0, :], a[:, -1, :]]), axis=0)
+    subj = (np.abs(a - bg).sum(2) > 24)
+    ys, xs = np.where(subj)
+    if len(ys) == 0:
+        raise SystemExit('no subject found in %s' % path)
+    m = 26
+    box = (max(0, xs.min() - m), max(0, ys.min() - m), min(im.width, xs.max() + m), min(im.height, ys.max() + m))
+    panels.append((key, im.crop(box), label, int(ys.max() - ys.min() + 1)))
+    print('[sheet] %-5s crop %s  subject %d px tall  %.3f m at %.3f px/m' % (key, box, panels[-1][3], panels[-1][3] / px_per_m, px_per_m), flush=True)
+gap = 18
+pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
+W = 40 + 4 * pw + 3 * gap + 40
+Hh = 40 + 34 + ph + 372
+img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
+try:
+    F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
+    F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
+except Exception:
+    F1 = F2 = ImageFont.load_default()
+dr.text((40, 16), 'twr1  twisting terraced tower  |  four views at one scale  |  clay, SS 2, SPS 0.22  |  %.3f px/m' % px_per_m, font=F1, fill='black')
+base_y = 40 + 34 + ph
+for i, (key, im, label, hpx) in enumerate(panels):
+    ox = 40 + i * (pw + gap)
+    img.paste(im, (ox + (pw - im.width) // 2, base_y - im.height))
+    dr.text((ox + 4, base_y + 6), label, font=F2, fill='black')
+    dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m' % (hpx, hpx / px_per_m), font=F2, fill='#555')
+# scale bar from the same px/m
+by = base_y + 62
+dr.line([(40, by), (40 + 10 * px_per_m, by)], fill='black', width=4)
+for k in range(0, 11, 5):
+    dr.line([(40 + k * px_per_m, by - 5), (40 + k * px_per_m, by + 5)], fill='black', width=2)
+dr.text((40 + 10 * px_per_m + 10, by - 8), '10 m', font=F2, fill='black')
+lines = [
+    'height 120.00 m, 32 floors at 3.75 m, four drums, terraces at z = 30 / 60 / 90 / 120 m',
+    'plan: superellipse n 8.22, mean radius at the drum mids 19.432 / 16.834 / 14.322 / 11.749 m',
+    'taper 0.038 m per m of height on every drum; terrace steps measured -1.95 / -2.01 / -2.28 m against 2.20 declared',
+    'twist 4.5 deg per floor; module per drum 2.9901 / 3.0353 / 3.0130 m (stretched) and 3.0000 m constant on drum 4, seam pier 2.725 m',
+    'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
+    'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 84819.48 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
+    'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
+]
+for i, t in enumerate(lines):
+    dr.text((40, by + 30 + i * 24), t, font=F2, fill='#222')
+exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
+cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
+dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  commit %s  |  plan scale factor %.4f applied (2400/2600 m)' % (exp_h, cm, plan_scale), font=F1, fill='black')
+out = '/downloads/renders_adv1/twr_p52_fourview.png'
+img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
