@@ -1694,3 +1694,15 @@ That plus PARTIAL-as-a-refusal at the completion check closes both holes, and th
 In that order because refusing on a partial union is worth little while the plan can silently change what a unit contains: a gate that
 reports a verdict it did not reach is the failure the whole rebuild exists to prevent, and the unit-number key is the last place it can
 still happen.
+
+## maintenance sweep, 21:19
+
+Pulled to 468464a (then 0448de6 arrived from another agent: a new pin, core/test_verdict_arm.py, 28 pins in the set now).
+- basename collisions outside archive: 3, all pre-existing and none from tonight - core30.py in core/ and docs/, fold_probe.py in
+  core/ and scripts/, tree5.py in docs/ and scenes/. Left alone: the docs copies are not imported by anything in the gate.
+- scene/core imports of bool1/surf1/spatial1: every hit is inside core/ itself, where sys.path[0] is core/, so they resolve to core.
+- core imports: 6/6 of the modules touched tonight import clean (formcheck1, slab1, iso1, core12, pinrun, pin_count).
+- the gate still runs after tonight's changes: unit 8 green, 10 files, 156 assertions, 0 unexecuted sites. Plan sane: 258 s over 28 pins.
+- no breakage reported by any other agent from tonight's pins/commit.sh/seam changes. One repeat of the stale-clone pattern: LOG_form.md
+  notes their clone "is still the 180s-per-pin version" - the same shape as the skinning agent's refusal at 21:00. A tool that changes
+  shape needs the clone to have pulled, and nothing in the output says which version built the unit. That is now two agents in one night.
