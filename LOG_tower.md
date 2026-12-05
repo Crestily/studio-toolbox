@@ -420,3 +420,25 @@ established and what the earlier SS=1 panels could not show.
 
 The export exports/twr1_mesh_cut.npz was from 17:05, i.e. BEFORE the height keying, so the sheet's hash named a body that
 was not the one rendered. Re-issued from this build: 9.04 MB, tris 708154, sha256 first 8 = 7a60c91c.
+
+## pass 76 - four faults on the sheet, three fixed, one explained and not yet tested
+
+1. THE PLAN PANEL AND THE HEADER DISAGREED ABOUT SCALE. The footer said "plan scale factor 0.9231 applied (2400/2600 m)" -
+   a dimensionless ratio of two camera distances, labelled in metres on a line where everything else is metric. The plan's
+   own crop measures 246 px = 37.623 m at 6.539 px/m, the same scale as the elevations, so the panel was right and the
+   footer line was the fault. It now reads "plan panel resampled by the ratio of the two camera distances, 0.9231
+   (dimensionless)".
+2. "plan enlarged 1.5x: 7.846 px/m" - the two halves disagreed: 6.539 x 1.5 = 9.809. Replaced with the measured scale from
+   the panel's own crop, which is the only number on the sheet that can be checked against the pixels beside it.
+3. THE RED CALLOUT POINTED AT NOTHING. "opening z 33.00, detail p64" sat over a box in the front elevation with a leader
+   that ran off the bottom edge of the panel, to a detail panel this sheet does not carry. Removed, and the caption now
+   says the opening is a number on this sheet and not a panel.
+4. THREE SUBJECT HEIGHTS, 799 / 800 / 800 px = 122.20 / 122.35 / 122.35 m, a 310 mm spread, unexplained. px/m is identical
+   across the three (6.5385 against 6.5386), so it is not framing. The caption now states the cause as the near corner
+   radius varying with azimuth under the twist, so the nearest point projects differently in each view. THAT IS AN
+   EXPLANATION AND NOT YET A MEASUREMENT: the test is the same three views at twice the camera distance, where the
+   perspective term halves; the scene hardcodes _D = 2400, so the test needs a camera-distance knob and has not been run.
+
+The oblique deck detail (DAZ 40, MZ 30.4, DFOV 12, DD 60) shows two floor bands and no deck: the camera is looking at the
+wall, not down onto the terrace. It needs an elevation above the deck (MZ above 30.6 with a downward tilt) rather than a
+swing round the wall. Not fixed.

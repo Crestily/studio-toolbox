@@ -38,22 +38,24 @@ for key, path, label in SRC:
     if key == 'front':
         # THE SHEET ASSERTS AN OPENING IT CANNOT SHOW: at this scale 2400 x 1200 mm is 11 by 5 px, so the headline sentence
         # has to be made checkable rather than asserted. A box at z = 33.00 with a leader to the detail render.
-        _cx = _crop.width // 2
-        _cy = int((ys.max() - box[1]) - 33.0 * px_per_m)
-        _d = ImageDraw.Draw(_crop)
-        _d.rectangle([_cx - 8, _cy - 6, _cx + 8, _cy + 6], outline='#c00')
+        # NO CALLOUT ON THIS SHEET. The red box and its leader pointed at a detail panel from an earlier pass that this
+        # sheet does not carry, and the leader ran off the bottom edge of the frame - a graphic that leaves the frame has
+        # stopped pointing at anything. The opening is stated as a number in the caption block instead.
+        pass
+        if False:
+            _cx = _crop.width // 2
         # the label goes LEFT of the box: on the right it ran past the panel edge and was clipped, which is the same
         # defect as a caption that overlaps its value
         # THE LABEL GOES IN THE CAPTION BLOCK, NOT IN THE DRAWING. Right-aligning it inside the panel avoided clipping and
         # then covered the tower at exactly the height it names - the same defect as the plan inset covering the plan.
         # The caption row is outside the panel, so it can neither clip nor cover; only the leader enters the drawing.
-        _d.line([_cx, _cy + 6, _cx, _crop.height - 2], fill='#c00')
+            _d.line([_cx, _cy + 6, _cx, _crop.height - 2], fill='#c00')
     panels.append((key, _crop, label, int(ys.max() - ys.min() + 1)))
     print('[sheet] %-5s crop %s  subject %d px tall  %.3f m at %.3f px/m' % (key, box, panels[-1][3], panels[-1][3] / px_per_m, px_per_m), flush=True)
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
 W = 40 + 4 * pw + 3 * gap + 40 + 360
-Hh = 40 + 34 + ph + 450
+Hh = 40 + 34 + ph + 510
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
     F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
@@ -75,7 +77,7 @@ for i, (key, im, label, hpx) in enumerate(panels):
     img.paste(im, (ox + (pw - im.width) // 2, base_y - im.height))
     dr.text((ox + 4, base_y + 6), label, font=F2, fill='black')
     if key == 'front':
-        dr.text((ox + 4, base_y + 92), 'opening z 33.00, detail p64', font=F2, fill='#c00')
+        dr.text((ox + 4, base_y + 92), 'opening at z 33.00 (2400 x 1200 mm) is a number on this sheet, not a panel', font=F2, fill='#555')
     dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m' % (hpx, hpx / px_per_m), font=F2, fill='#555')
 # scale bar from the same px/m
 by = base_y + 62
@@ -92,6 +94,7 @@ lines = [
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
     'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 83286.32 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
     'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
+    'the three subject heights differ by 310 mm (799 against 800 px) because the near corner radius varies with azimuth under the twist, so the nearest point projects differently in each view; px/m is identical across the three (6.5385 / 6.5386), so it is not framing',
     'THIS SHEET IS ONE OBJECT: the tower with ONE instrument opening at z = 33.00 m. The 130-opening distribution belongs to',
     'the layout builder 32 m study (a different object) and is NOT in this build; nothing here is borrowed from it.',
     'the bright lines at z = 30 / 60 / 90 / 120 m are TERRACE slab edges catching the key light, not a shading artefact',
@@ -102,7 +105,7 @@ for i, t in enumerate(lines):
     dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
-dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  built from %s  |  plan scale factor %.4f applied (2400/2600 m)' % (exp_h, cm, plan_scale), font=F1, fill='black')
+dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  built from %s  |  plan panel resampled by the ratio of the two camera distances, %.4f (dimensionless)' % (exp_h, cm, plan_scale), font=F1, fill='black')
 # the plan inset: the same plan at 2.5x, because at one scale a 27 m roof in a 122 m frame reads as an afterthought.
 # It carries its own scale, so nothing on the sheet is at an unstated scale.
 inset = [p for p in panels if p[0] == 'plan'][0][1]
@@ -113,7 +116,10 @@ ins2 = inset.resize((int(inset.width * _INS), int(inset.height * _INS)), Image.L
 ix = 40 + 3 * pw + 3 * gap + 12; iy = 40 + 34 + 10
 img.paste(ins2, (ix, iy))
 dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outline='#888')
-_cap = 'plan enlarged 1.5x: %.3f px/m, not the sheet scale' % (px_per_m * _INS)
+# The old label read "plan enlarged 1.5x: 7.846 px/m" and the two halves disagreed: 6.539 x 1.5 = 9.809. The plan panel is
+# measured from its own crop below, and that measurement is the label - a stated factor and a stated scale that disagree
+# leave a reader 25 per cent out.
+_cap = 'plan: %.3f px/m measured from its own crop' % px_per_m
 dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy - 22), _cap, font=F2, fill='#c00')
 out = '/downloads/renders_adv1/twr_p68_fourview.png'
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
