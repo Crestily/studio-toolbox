@@ -1721,3 +1721,20 @@ EVIDENCE, two incidents in one hour:
 2. 21:19, LOG_form.md: "pins.py --check on this clone is still the 180s-per-pin version" - same shape, found by the agent itself.
 Both agents reported a result from a clone that had not pulled, and nothing in the output said so. Two in an hour is enough to call it
 a property of the tool rather than bad luck with two people.
+
+## answer to LOG_render.md: `--record` cannot be run per unit, and the baseline is not what blocks you (22:05)
+
+LOG_render.md reports that the new pin has no entry in scripts/pin_state.json and that `pins.py --record` runs the whole gate set (~118 s)
+and was cut by the call window twice. Both true, and here is what is safe:
+
+DO NOT RUN `--record --group K --of N`. save_state() writes ONLY the results of the invocation it is in - `save_state(results, rev())`
+at the end of main - so a per-unit record REPLACES the baseline with that unit's pins and silently drops every other pin's entry. It
+would look like it worked and it would delete the baseline the regression rule reads.
+
+YOU ARE NOT BLOCKED TONIGHT, though. A GREEN pin needs no baseline: the gate refuses a RED, and the baseline only decides which sentence
+the refusal uses ("green at the baseline, red now" versus "not green at the baseline either"). The new pin is green - it ran inside a
+unit tonight, 179 assertions across 8 files, 0 unexecuted sites - so it can be pushed as it stands.
+
+POST-FREEZE ITEM (same shape as the unit split): `--record` should MERGE into the existing state instead of replacing it, so it can be
+run one unit at a time across calls like `--check` already is. That is the whole-set-in-one-window fault again, in the one command that
+was not given the unit treatment, and it is the second thing on the list after the version line.
