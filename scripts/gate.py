@@ -115,21 +115,39 @@ def array_row(name, V, F):
                 bbox='%.3gx%.3gx%.3g' % tuple(bb), volume=vol, hash=h, ok=ok)
 
 
+def unreadable_row(path, e):
+    """A file the gate cannot open, as a NAMED failure. A gate that dies cannot report its own reason: an unreadable input is
+    exactly the class of fault the gate exists to find, so it is a row like any other and it blocks, in the open.
+    How this was found: exports/twr1_mesh.npz was written and committed in the same step (eee6c78) and git stored it
+    half-written - PK header intact, no end-of-central-directory record, 5,891,720 bytes in the committed object - so
+    np.load raised BadZipFile at the top of this file and the gate exited with no reason attached."""
+    return dict(name=os.path.basename(path), nv=0, nf=0, comps=0, boundary=0, nonman=0, winding=0,
+                emin='-', emax='-', ratio='-', sliver=0, ncomp=0, nclosed=0,
+                open_list=['%s could not be opened (%s: %s) - the bytes are not a readable npz. A file written and committed in '
+                           'the same step can be committed half-written: write it, close it, open it, then commit it.'
+                           % (path, type(e).__name__, e)],
+                verdict='UNREADABLE', bbox='-', volume='', hash='-', ok=False)
+
+
 def rows_for_file(path):
-    z = np.load(path)
     out = []
-    # Merged/pieces invariant: a file carrying both forms that disagrees between them never reaches main.
     try:
-        from mesh_npz import check_npz, MeshConsistencyError
-        check_npz(path)
-    except MeshConsistencyError as e:
-        out.append(dict(name=os.path.basename(path), nv=0, nf=0, comps=0, boundary=0, nonman=0,
-                        winding=0, emin='-', emax='-', ratio='-', sliver=0, ncomp=0, nclosed=0,
-                        open_list=[str(e)], verdict='MERGE-MISMATCH', bbox='-', volume='', hash='-', ok=False))
-    for k in z.files:
-        if k.endswith('_F'):
-            g = k[:-2]
-            out.append(array_row(os.path.basename(path) + ':' + g, z[g + '_V'], z[k]))
+        z = np.load(path)
+        files = list(z.files)
+        # Merged/pieces invariant: a file carrying both forms that disagrees between them never reaches main.
+        try:
+            from mesh_npz import check_npz, MeshConsistencyError
+            check_npz(path)
+        except MeshConsistencyError as e:
+            out.append(dict(name=os.path.basename(path), nv=0, nf=0, comps=0, boundary=0, nonman=0,
+                            winding=0, emin='-', emax='-', ratio='-', sliver=0, ncomp=0, nclosed=0,
+                            open_list=[str(e)], verdict='MERGE-MISMATCH', bbox='-', volume='', hash='-', ok=False))
+        for k in files:
+            if k.endswith('_F'):
+                g = k[:-2]
+                out.append(array_row(os.path.basename(path) + ':' + g, z[g + '_V'], z[k]))
+    except Exception as e:                      # any failure to read is the same named failure
+        out.append(unreadable_row(path, e))
     return out
 
 
@@ -142,6 +160,9 @@ def main():
     rows = []
     for p in paths:
         rows += rows_for_file(p)
+    # A clean run says how much it actually looked at, so silence is never mistaken for a pass over nothing.
+    _unreadable = [r for r in rows if r['verdict'] == 'UNREADABLE']
+    print('opened %d of %d files, %d could not be opened' % (len(paths) - len(_unreadable), len(paths), len(_unreadable)))
     if record:
         db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
         for r in rows: db[r['name']] = dict(hash=r['hash'], verdict=r['verdict'])
@@ -156,6 +177,12 @@ def main():
             elif oldh != r['hash']: print('CHANGED %s  %s -> %s' % (r['name'], oldh, r['hash']))
     if check:
         db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
+        unreadable = [r for r in rows if r['verdict'] == 'UNREADABLE']
+        if unreadable:
+            print('UNREADABLE INPUTS - push blocked (a file the gate cannot open is a failure it reports, not an exception that ends it):')
+            for r in unreadable:
+                print('    %s' % (r['open_list'][0] if r['open_list'] else r['name']))
+            sys.exit(1)
         mismatch = [r for r in rows if r['verdict'] == 'MERGE-MISMATCH']
         if mismatch:
             print('MERGED/PIECES MISMATCH - push blocked (the file disagrees with itself; no recorded state grandfathers this):')

@@ -467,3 +467,18 @@ blocked; local wall 0.349 m (range 0.346 to 0.372); 1174 rays left the building"
 nothing about whether it is a window or a recess, and the sheet is where a reader looks.
 Pinned in test_sheet1.py: absent key prints nothing, the sentence appears AFTER CREASES, verbatim, and the rest of the verdict is
 unchanged.
+
+## 16:49 - P0: the gate can now name its failure, and the truncated export is gone
+scripts/gate.py: np.load was outside any try, so exports/twr1_mesh.npz (PK header intact, no end-of-central-directory, 5,891,720
+bytes committed in eee6c78 - written and committed in the same step) killed the gate with BadZipFile before it printed anything,
+exit 5, no reason. Two agents stopped dead on it and one had three commits stranded.
+Now: rows_for_file catches ANY failure to open or read and returns an UNREADABLE row that names the path, the exception and the
+rule; --check blocks on it and prints the reason; and every run prints "opened N of M files, K could not be opened" so a clean run
+says how much it looked at. That line already earns its keep here: this clone has no exports/ checked out, and the old gate would
+have reported a clean pass over nothing.
+Pinned in core/test_gate_unreadable.py: a deliberately truncated npz is a named failure and --check exits 1 with the reason, while
+the whole file beside it IS read - so a gate that refused everything fails the pin too.
+git rm exports/twr1_mesh.npz. Not repaired: it is one reproducible export from a scene in the tree, the cut version it came from is
+valid, and the buildings builder can regenerate it deliberately.
+LAW, from main: an artefact that is written and committed in the same step can be committed half-written - write it, close it, open
+it, then commit it. And: a gate that cannot name its failure has not passed or failed, it has vanished.
