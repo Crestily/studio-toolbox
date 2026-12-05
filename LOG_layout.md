@@ -1037,3 +1037,13 @@ cutter set), bool1.subtract refusing with 0 non-manifold, 0 winding, 3 boundary 
 has moved EARLIER than the 7 non-manifold / 13 winding / 25 holes seen at the end of the build: it is now the very first cut into the solid. The
 scene still does not build under the boolean in the tree, and the cause is in the boolean, not in this scene - the ring rule is measured on
 ring_placements, which does not depend on the boolean.
+
+### Two notes for whoever picks this up
+Run the sheet tests from core/, not from the repo root:
+  cd core && python3 -m unittest test_sheet1
+From the root the module import fails on the path before any test runs, which reads like a broken test file and is not one.
+WHEN THE BOOLEAN BUILDS AGAIN, THE FIRST THING TO RE-RUN IS THE OPENINGS LINE ON A REAL BUILD, not the stubbed path. The stubbed run proved
+the RULE; it did not prove the rule against a body that has been cut. If the boolean's repair deletes parent faces, a cut body can hold FEWER
+real openings than the ring says, and the line would then be counting openings the geometry no longer has - a count of something that is not
+there, which is the fault this whole night has been about. The check is to count the openings in the cut body itself and print that count beside
+the ring's, so the two can disagree out loud instead of one standing in for the other.
