@@ -499,18 +499,17 @@ if not SECTION_ONLY:
     # step is from the surface; the control below shows the loop and the field agree to 0.07 m away from a step, so a
     # non-zero reading here is the loop's step placement and not the setback. The nominal is printed because the
     # quantity it was meant to be is 1.20, and none of the three has ever matched it.
-    # THE SWEEP: does the plate's outer-edge standoff move with the u the plate is placed at? If it does, the outer
-    # fault and the step-placement miss are one fault. Controlled values of du, same instrument, printed as a table.
-    print('[sweep] terrace   du       u+du     outer-edge field (m)')
+    # LOOP-TO-LOOP, NO FIELD QUERY. The plate's outer edge IS an envelope loop plus PLATE_OUT, so a field query at it
+    # asks a nearest-sample instrument about the one place the surface is discontinuous. The geometric questions are:
+    # how far below the step is the plate's loop, and what does the radius do across the step and beside it?
     for _z in TERRACE_Z[:-1]:
-        _u0 = u_at_z(_z)
-        for _du in (-0.040, -0.020, -0.010, 0.0, 0.010, 0.020, 0.040):
-            _uu = min(max(_u0 + _du, 0.0), 1.0)
-            _o = _loop(max(0.0, _uu - 0.002))
-            _c = _o[:, :2].mean(0); _dd = _o[:, :2] - _c
-            _dd /= np.maximum(np.linalg.norm(_dd, axis=1), 1e-12)[:, None]
-            _o = np.column_stack([_o[:, :2] + _dd * PLATE_OUT, _o[:, 2]])
-            print('[sweep] z %5.1f  %+.3f  %.4f  %+.3f' % (_z, _du, _uu, float(rail1.field(_o[:1], _RAIL, _N, _B, section)[0])))
+        _u0 = u_at_z(_z); _up = max(0.0, _u0 - 0.002); _um = max(0.0, _u0 - 0.006); _ua = min(1.0, _u0 + 0.002)
+        _r = lambda _v: np.hypot(_loop(_v)[:, 0], _loop(_v)[:, 1])
+        _zp = float(_loop(_up)[:, 2].mean()); _za = float(_loop(_ua)[:, 2].mean())
+        _rbelow = _r(_up) - _r(_um); _racross = _r(_up) - _r(_ua)
+        print('[step] z %5.1f  plate loop at z %.2f (%.2f m below the step at z %.1f)  |  radius change over 0.004 u BELOW the step %+.3f m  |  '
+              'ACROSS the step %+.3f m (mean, %.3f..%.3f)  |  plate edge sits %+.3f m out of the loop below (PLATE_OUT %.3f)'
+              % (_z, _zp, _z - _zp, _z, float(_rbelow.mean()), float(_racross.mean()), float(_racross.min()), float(_racross.max()), PLATE_OUT, PLATE_OUT))
     print('[terrace] loop-vs-field at the plate edge, 0.002 u below each step (nominal %.2f, never matched): %s'
           % (TERRACE_PROJ, _terrace_check))
 

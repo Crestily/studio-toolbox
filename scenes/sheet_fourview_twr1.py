@@ -9,7 +9,7 @@ Each panel is cropped to the subject's own silhouette with the same margin, and 
 so a reader can compare heights directly across the sheet. The scale bar is drawn from the same px/m the panels were placed
 at, and the hash line names the export (sha256, first 8) and the commit.
 """
-import hashlib, os, subprocess, numpy as np
+import hashlib, math, os, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
@@ -95,7 +95,13 @@ for key, path, label in SRC:
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
 W = 40 + 4 * pw + 3 * gap + 40 + 360
-Hh = 40 + 34 + ph + 660
+# THE BAND PANEL IS A FIFTH PANEL AND IT ADDS HEIGHT, not a cell in the row: the four elevations are one scale and a
+# close-up at 190 px/m has no business in that row. It carries its own scale, stated, like the inset.
+_band = Image.open('/downloads/renders_adv1/p71_band10_dim.png').convert('RGB')
+_BPOS = (2.0406, 19.0126, 35.7068); _BTGT = (2.3445, 19.5251, 30.6000); _BFOV = 31.4358
+_bd = math.sqrt(sum((a - b) ** 2 for a, b in zip(_BPOS, _BTGT)))
+_bppm = _band.height / (2.0 * _bd * math.tan(math.radians(_BFOV) / 2.0))
+Hh = 40 + 34 + ph + 660 + _band.height + 110
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
     F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
@@ -171,6 +177,20 @@ lines = [
 for i, t in enumerate(lines):
     assert dr.textlength(t, font=F2) < W - 80, 'caption line %d is %d px wide and would leave the sheet: %s' % (i, dr.textlength(t, font=F2), t[:60])
     dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
+# the band panel, pasted below the caption block with its own scale and its three surfaces named
+_bx, _by2 = 40, by + 54 + len(lines) * 24 + 40
+img.paste(_band, (_bx, _by2))
+_btxt = [
+    'band detail at terrace 30 (CLAY, SS 2): its own scale %.1f px/m - NOT the sheet scale, which is %.3f px/m' % (_bppm, px_per_m),
+    'one deck, three surfaces by their normals: flat walking plane 0.0 deg (0.65 m) | chamfer 15.5 deg, +0.26 m (0.41 m) | wall 82.1 deg at the inner rim',
+    'deck width 1.702 m between the outer rim (row 163.3) and the inner rim (row 426.4); the row-290 cream/grey boundary is the 0-to-15.5 deg turn',
+    'camera printed by the scene itself: pos (%.4f, %.4f, %.4f) target (%.4f, %.4f, %.4f) fov %.4f deg, %.2f m from the target' % (*_BPOS, *_BTGT, _BFOV, _bd),
+]
+for _i, _t in enumerate(_btxt):
+    _avail = W - (_bx + _band.width + 20) - 40   # THE ASSERT MUST MEASURE FROM WHERE THE TEXT STARTS, not from the sheet's left edge
+    assert dr.textlength(_t, font=F2) < _avail, 'band caption %d is %d px wide against %d available' % (_i, dr.textlength(_t, font=F2), _avail)
+    dr.text((_bx + _band.width + 20, _by2 + 10 + _i * 24), _t, font=F2, fill='#222')
+
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
 # the plan inset: the same plan at 2.5x, because at one scale a 27 m roof in a 122 m frame reads as an afterthought.
@@ -195,11 +215,12 @@ dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outlin
 _cap = 'INSET: %.2fx the sheet scale, %.3f px/m - NOT the sheet scale' % (_INS, _INS_PPM)
 dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy + ins2.height + 6), _cap, font=F2, fill='#c00')
 # the footer is drawn after the inset because it names the inset's scale
+_PAD = 40   # px of white reserved below the last line of the footer, asserted at the end of the script
 _foot1 = ('export exports/twr1_mesh_cut.npz sha256 %s  |  body built from %s  |  sheet drawn at %s'
           % (exp_h, _prov['BODY_COMMIT'], cm))
 _foot2 = ('plan resampled from its own %.3f px/m by factor %.4f. The plan camera covers 2600 m against the elevations\' '
           '2400 m, which is why it is enlarged rather than shrunk.' % (_own0, plan_scale))
-for _ln, _y in ((_foot1, Hh - 34), (_foot2, Hh - 18)):
+for _ln, _y in ((_foot1, Hh - 34 - _PAD), (_foot2, Hh - 18 - _PAD)):
     assert dr.textlength(_ln, font=F2) < W - 80, 'footer %d px wider than the sheet: %s' % (dr.textlength(_ln, font=F2), _ln[:40])
     dr.text((40, _y), _ln, font=F2, fill='black')
 
@@ -218,14 +239,21 @@ _scale_line = ('scale check: %.3f labelled  |  half-max %.3f on the plan\'s own 
                % (px_per_m, HALF_MAX_OWN, _ratio, _at, _res, PLAN_W_M, HALF_MAX_T24, abs(HALF_MAX_OWN - HALF_MAX_T24) / HALF_MAX_OWN * 100.0))
 assert abs(_res - 0.4) < 0.25, 'scale residual %.2f px is not the 0.4 px the log records' % _res
 assert dr.textlength(_scale_line, font=F2) < W - 80, 'scale line %d px wider than the sheet' % dr.textlength(_scale_line, font=F2)
-dr.text((40, Hh - 50), _scale_line, font=F2, fill='#333')
+dr.text((40, Hh - 50 - _PAD), _scale_line, font=F2, fill='#333')
 # THE PLATE STANDOFF GOES ON THE FOUR-VIEW AS A MEASUREMENT. It is a known geometry fault and the fix waits, but a
 # picture that shows the terraces and not this is the one artefact in the set claiming everything is fine.
-_plate_line = ('terrace plate OUTER EDGE: 0.16 / 1.62 / 1.45 m off the envelope at z 30 / 60 / 90 (nominal: on it; '
-               'field positive outside, so all three stand proud). Inner edge unmeasured.')
-for _ln, _y in ((_plate_line, Hh - 66),):
+_plate_line = ('terrace plate: outer edge sits +0.005 m out of the envelope below each step (loop-to-loop, PLATE_OUT), '
+               'step seen across the seam +1.62 / +1.73 / +1.83 m; the earlier +0.16 / 1.62 / 1.45 field readings were the step, not a standoff')
+for _ln, _y in ((_plate_line, Hh - 66 - _PAD),):
     assert dr.textlength(_ln, font=F2) < W - 80, 'plate line %d px wider than the sheet' % dr.textlength(_ln, font=F2)
     dr.text((40, _y), _ln, font=F2, fill='#c00')
 
 out = '/downloads/renders_adv1/twr_p68_fourview.png'
+# THE BOTTOM MARGIN IS A NUMBER, NOT A PASS. A boolean that asks "is anything cut" passes at 2 px and at 0 px equally,
+# and this sheet was at 2 px. The check measures the last inked row and reports the margin it found.
+_a = np.asarray(img).astype(int)
+_ink = np.where((np.abs(_a - 255).sum(2) > 12).any(axis=1))[0]
+_last = int(_ink.max()); _margin = int(Hh - 1 - _last)
+print('[sheet] last inked row %d of %d, bottom margin %d px (minimum %d)' % (_last, Hh - 1, _margin, 12), flush=True)
+assert _margin >= 12, 'bottom margin %d px is under the 12 px minimum: lengthen the sheet' % _margin
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)

@@ -19,6 +19,7 @@ core/test_meshcount_int32.py
 core/test_scenecache_key.py
 core/test_wall_ray.py
 core/test_declared_wall.py
+core/test_formcheck1.py   # 69 s: the resolution floor's own pin. Added because the instrument's vocabulary change (PASS -> UNPROVEN when the threshold is not above twice the sample spacing) went in with nothing in the gate able to see it
 core/test_gate_staged.py   # commit-time: the STAGED bytes of a binary this commit adds or changes, before the commit exists
 core/test_slab1_seam.py   # 60-85 s: was registered EXPECTED RED until 9e5dfbb closed the seam; in the set now so it cannot leave the gate
 # core/test_corner_normals.py   # 35.6 s - correct but slow; --all runs it

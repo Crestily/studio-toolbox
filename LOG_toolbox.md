@@ -1387,3 +1387,17 @@ TWO MEASURES, NOT ONE RE-RUN - do not compare these two numbers:
 They have different denominators, they answer different questions, and both happen to read "10". Agreement here is a coincidence of
 arithmetic, not corroboration. LAW: TWO MEASURES THAT PRODUCE THE SAME NUMBER ARE MORE DANGEROUS THAN TWO THAT DISAGREE, BECAUSE
 AGREEMENT GETS READ AS CORROBORATION - every measure carries its own name and its own denominator in the same line.
+
+## 20:07 - the resolution floor's own pin joins the gate, and the density change is NOT shipped
+core/test_formcheck1.py was run alone and unbuffered first, as ordered: GREEN, 69.10 s, 32 assertions executed, 1/1 sites. It is in
+scripts/pins.txt now. It is the only thing in the repo that can see sheet_separation's vocabulary change, and it was outside the gate.
+core/test_form1.py:127 is NOT added: it asserts on a STORED REPORT, which is a test of last week's output.
+COST: the pin set is now ~130 s of wall time if everything runs (seam 58 s + this 69 s), over the 100 s PIN_BOUND and over the 120 s
+command window. The DEFAULT run is scoped to origin/main, so this costs nothing unless the diff reaches formcheck1 or its importers,
+but STUDIO_PINS_SCOPE=all can no longer complete. Splitting the set is a gate architecture change and is not made here.
+THE DENSITY CHANGE IS NOT SHIPPED, and the reason is measured: the density is capped at 120000 by default and the pin's own sphere case
+needs that density to reach ratio 2.00 - at a 60000 ceiling the sphere reads UNPROVEN instead of PASS ("solid sphere passes the
+resolution floor" fails). A single completion ceiling cannot serve both ends: 60000 is what completes on the stair exam's 25.5 m2 body
+(killed at 100000 and 120000), 120000 is what a small sphere needs to clear the ratio test. The rule needs to be per-body AND the ratio
+test needs the needed-density line, and the pin's expectation for the sphere has to be decided rather than quietly changed. Reverted to
+HEAD; nothing half-corrected is in the tree.
