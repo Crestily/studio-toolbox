@@ -61,7 +61,12 @@ def memory_requirement(bmin, bmax, h, coarse=4, slabs=1, pad=None, cull=None):
                 verts=verts, acc_bytes=acc, need=max(fine, acc))
 
 
-def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pad=None, audit=None):
+def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pad=None, audit=None, workdir=None):
+    """workdir=None: unchanged, everything in memory. workdir=<dir>: each slab's chunk (its merge keys, its vertex positions
+    and its faces in chunk-local index space) is written to workdir as it finishes, and a slab whose chunk is already there is
+    READ instead of recomputed. The merge, the face dedupe and the returned mesh are the same code on both paths, so a resumed
+    run returns the mesh the whole build would have returned, in the same vertex order: chunks are merged in slab order and, in
+    each, in the order the slab emitted its vertices, which is the order the in-memory accumulation uses."""
     # pad defaults to 2 * coarse ghost cells. pad=3 with coarse=4 DROPPED 2 faces at one slab seam on a thin swept sheet (capital leaf, h 4.5 mm, slabs 13: 25,202 faces against 25,204 whole-grid; pad 6 and 9 give 25,204). Cause: the coarse-grid culling decides which fine cells are sampled, so a face next to the seam depends on the coarse block beyond it. scripts/slab_face_equal.py reproduces it with pad=3.
     if pad is None:
         pad = 2 * coarse
@@ -76,6 +81,60 @@ def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pa
     # ONE CULL FOR THE WHOLE GRID, sliced into every slab. The decision that picks which fine cells get sampled must be
     # identical by construction on both sides of a seam, or two slabs triangulate the same cells differently and the union
     # is non-manifold while each side is closed. Computed once here, read by every slab through mesh_extract_ci(cull=...).
+    cpath = None
+    if workdir is not None:
+        # THE PLAN IDENTITY. A resume that keys on a slab number and not on the plan that produced it is a cache, and a cache
+        # that cannot refuse is a lie with a hash: 5 chunks from h 30 mm would stitch happily into a request for 13 at h 8 mm
+        # and the hash gate could not catch it, because that gate compares a clean run against a resumed run and never
+        # compares a resumed run against its PARAMETERS. So the plan is written once, carries h, coarse, pad, slabs, axis,
+        # bounds and a hash of the owned-cell list, and every chunk file NAME carries its id as well as the directory holding it.
+        import hashlib as _hl, json as _js
+        _edges = np.linspace(0, N - 1, slabs + 1).round().astype(np.int64)
+        _plan = dict(h=float(h), coarse=int(coarse), pad=int(pad), slabs=int(slabs), axis=int(axis),
+                     bmin=[float(x) for x in bmin], bmax=[float(x) for x in bmax], edges=_edges.tolist())
+        _pid = _hl.sha256(_js.dumps(_plan, sort_keys=True).encode()).hexdigest()[:12]
+        os.makedirs(workdir, exist_ok=True)
+        _pf = os.path.join(workdir, 'plan.json')
+        if os.path.exists(_pf):
+            _old = _js.load(open(_pf))
+            if _old.get('id') != _pid:
+                _diff = ', '.join('%s %r -> %r' % (k, _old.get('plan', {}).get(k), _plan[k])
+                                  for k in ('h', 'slabs', 'axis', 'coarse', 'pad') if _old.get('plan', {}).get(k) != _plan[k])
+                raise ValueError('slab1 REFUSES this workdir: it holds a plan that is not this one (%s; plan %s against %s). '
+                                 'Stitching it would return a mesh made of another plan\'s slabs. Use a fresh workdir or delete %s.'
+                                 % (_diff or 'bounds or owned-cell list differ', _old.get('id'), _pid, workdir))
+        else:
+            _stale = [f for f in os.listdir(workdir) if f.startswith('slab_')]
+            if _stale:
+                raise ValueError('slab1 REFUSES this workdir: it holds %d chunk(s) and no plan file, so their plan cannot be '
+                                 'checked. Chunks from an unknown plan are not readable. Delete %s or use a fresh workdir.'
+                                 % (len(_stale), workdir))
+            _js.dump(dict(id=_pid, plan=_plan), open(_pf, 'w'))
+        cpath = [os.path.join(workdir, 'slab_%03d_of_%03d_%s.npz' % (k, slabs, _pid)) for k in range(slabs)]
+    pending = [k for k in range(slabs) if cpath is None or not os.path.exists(cpath[k])]
+    if not pending:
+        # EVERY CHUNK IS ON DISK: stitch and return. No field evaluation, no coarse cull, no memory contract - that is the
+        # whole point of resuming, and it is why this branch sits before the cull.
+        allV, allF, key2id = [], [], {}
+        for k in range(slabs):
+            z = np.load(cpath[k]); P = np.asarray(z['P'], float); Fl = z['F']
+            keys = np.floor((P - bmin) / h + 1e-9).astype(np.int64)   # the key is a function of the POSITION, so a chunk's plan
+                                                                      # cannot disagree with a neighbour's about identity
+            gid = np.empty(len(keys), np.int64)
+            for j, kk in enumerate(map(tuple, keys)):
+                g = key2id.get(kk)
+                if g is None:
+                    g = len(allV); key2id[kk] = g; allV.append(P[j])
+                gid[j] = g
+            if len(Fl):
+                allF.append(gid[Fl])
+        F = np.concatenate(allF) if allF else np.zeros((0, 3), np.int64)
+        if len(F):
+            _, first = np.unique(np.sort(F, 1), axis=0, return_index=True)
+            if len(first) != len(F):
+                F = F[np.sort(first)]
+        print('slab1: stitched %d chunks from %s, no field evaluated' % (slabs, workdir), flush=True)
+        return np.asarray(allV, float), F
     cull = coarse_cull(field, bmin, bmax, h=h, coarse=coarse)
     # THE MEMORY CONTRACT, before anything allocates. Same shape as the renderer's pre-flight refusal: print the requirement,
     # refuse with the number, name what would fit. Measured on the pair this was written for: at h = 0.05 mm the fine array of
@@ -102,9 +161,23 @@ def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pa
         lo = max(0, (i0 - pad) // coarse * coarse); hi = min(N - 1, i1 + pad)   # lo on a coarse multiple so the coarse grid is the whole-grid one
         sb, sx = bmin.copy(), bmax.copy()
         sb[axis] = bmin[axis] + lo * h; sx[axis] = bmin[axis] + hi * h
+        if cpath is not None and os.path.exists(cpath[k]):
+            z = np.load(cpath[k]); P = np.asarray(z['P'], float); Fl = np.asarray(z['F'], np.int64)
+            keys = np.floor((P - bmin) / h + 1e-9).astype(np.int64)
+            gid = np.empty(len(keys), np.int64)
+            for j, kk in enumerate(map(tuple, keys)):
+                g = key2id.get(kk)
+                if g is None:
+                    g = len(allV); key2id[kk] = g; allV.append(P[j])
+                gid[j] = g
+            if len(Fl):
+                allF.append(gid[Fl])
+            continue
         r = mesh_extract_ci(field, sb, sx, h=h, coarse=coarse, cull=cull)
         V = np.asarray(r[0], np.float64); F = np.asarray(r[1], np.int64); CL = r[3]
         if len(F) == 0:
+            if cpath is not None:
+                np.savez(cpath[k], keys=np.zeros((0, 3), np.int64), P=np.zeros((0, 3)), F=np.zeros((0, 3), np.int64))
             continue
         cx = np.floor((V[:, axis] - bmin[axis]) / h + 1e-9).astype(np.int64)    # cell index of each vertex along the axis
         # OWNERSHIP BY OVERLAP. A face is kept by every slab its cell span overlaps, so it can be emitted twice and removed by
@@ -122,22 +195,24 @@ def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pa
         F = F[keep]
         used = np.unique(F)
         remap = -np.ones(len(V), np.int64)
-        if CL is None:
-            # The checkerboard repair ran in this slab, so a vertex's cell identity is gone (it adds and moves vertices).
-            # The position key is safe NOW, and only because every node is computed from the shared origin: the same node is
-            # the same float in every slab, so the rounded key is identical across a seam. That is what the shared origin
-            # bought - before it, this was the ulp-fragile path that started all of this.
-            keys = np.round(V[used] * scale).astype(np.int64)
-        else:
-            # EXACT KEY: the vertex's active cell in the WHOLE grid. One vertex per active cell, so the cell index is a unique
-            # identity; the position is the same cell seen through a different origin, and rounding it to 1e-7 h puts the key
-            # on a boundary exactly when the surface sits on nodes.
-            keys = np.asarray(CL, np.int64)[used].copy()
-            keys[:, axis] += lo
-            if audit is not None:
-                # the exact cell set this slab sampled, for a DIRECT seam comparison instead of inferring it from a closed
-                # result: a defect counter that counts one class certifies only that class.
-                audit.append(dict(slab=k, i0=i0, i1=i1, axis=axis, cells=keys))
+        # ONE KEY FOR EVERY SLAB, DERIVED FROM THE POSITION ONLY. This was two keys: the cell index when the checkerboard repair
+        # did not run, the rounded position when it did. A plan where SOME slabs take one path and some the other keys the same
+        # vertex two different ways, so it is emitted twice and never merged. Measured on the capital at h 4.5, slabs 13: 4,364
+        # vertex pairs, ALL of them in the two adjacent chunks that straddled the change of path, welding into 8,728 non-manifold
+        # edges and refusing every crease and fold-back number on a body that is in fact closed and manifold. With the key below,
+        # that stitch gives 323,593 V / 647,252 F with 0 duplicate positions, 0 edges used once and 0 used more than twice.
+        # The floor is exact: every node is computed from the shared origin, so the same node is the same float in every slab, and
+        # the same position floors to the same cell in every slab. The +1e-9 only moves a vertex sitting exactly on a node off the
+        # boundary, and it moves it the same way in every slab, which is what makes it safe where a rounded position was not.
+        keys = np.floor((V[used] - bmin) / h + 1e-9).astype(np.int64)
+        # THE OLD TWO-KEY BRANCH IS GONE. It used the cell index when the checkerboard repair did not run and the rounded
+        # position when it did; a plan that takes both paths keys one vertex two ways, emits it twice and never merges it.
+        # The cell index is kept for the AUDIT only, because it is the exact cell this slab sampled.
+        if audit is not None:
+            CLk = np.asarray(CL, np.int64)[used].copy() if CL is not None else None
+            if CLk is not None:
+                CLk[:, axis] += lo
+            audit.append(dict(slab=k, i0=i0, i1=i1, axis=axis, cells=CLk if CLk is not None else keys))
         gid = np.empty(len(used), np.int64)
         for j, kk in enumerate(map(tuple, keys)):
             g = key2id.get(kk)
@@ -146,6 +221,9 @@ def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pa
             gid[j] = g
         remap[used] = gid
         allF.append(remap[F])
+        if cpath is not None:
+            local = -np.ones(len(V), np.int64); local[used] = np.arange(len(used), dtype=np.int64)
+            np.savez(cpath[k], keys=np.asarray(keys, np.int64), P=V[used], F=local[F])
         del V, F, r
     F = np.concatenate(allF) if allF else np.zeros((0, 3), np.int64)
     if len(F):

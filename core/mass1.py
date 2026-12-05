@@ -28,7 +28,7 @@ def ellipsoid(center, radii, euler_deg=(0, 0, 0), power=2.0, taper=None):
     return f
 
 
-def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4, post=None, min_rim_cells=2.0, slabs=1):
+def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4, post=None, min_rim_cells=2.0, slabs=1, workdir=None):
     """Union fields in order with skin1.fillet_union (exact rounded union, adds material only in the crease, no seam) and
     mesh. radii[i] is the fillet radius where fields[i] joins the union of fields[:i] (radii[0] unused). carve=[(field, k)] subtracts
     with a rounded rim (core41 smooth subtraction); k=0 subtracts with a plain max, which makes a crease rather than a rim. Returns (V, F)."""
@@ -47,7 +47,7 @@ def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4, post=None, min_ri
     bmin = np.min([f.bmin for f in allf], 0) - kmax; bmax = np.max([f.bmax for f in allf], 0) + kmax
     if slabs > 1:                                   # same mesh as the whole grid, peak memory divided by slabs (core/slab1.py, test_slab1.py)
         from slab1 import mesh_extract_slabs
-        V, F = mesh_extract_slabs(d, bmin, bmax, h=h, coarse=coarse, slabs=slabs)
+        V, F = mesh_extract_slabs(d, bmin, bmax, h=h, coarse=coarse, slabs=slabs, workdir=workdir)
     else:
         r = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)
         V, F = np.asarray(r[0], float), np.asarray(r[1], int)

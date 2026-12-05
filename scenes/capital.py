@@ -186,10 +186,10 @@ def clearances():
             'reach_gap_to_corner_mm': float(1e3 * (ABACUS_W / 2 * 2 ** 0.5 - s_out.max())), 'eye_over_outer_diameter': float(2 * (V_R1 - V_TUBE1) / (2 * (V_R0 + V_TUBE0))), 'eye_clear_diameter_mm': float(1e3 * 2 * (V_R1 - V_TUBE1)), 'outer_diameter_mm': float(1e3 * 2 * (V_R0 + V_TUBE0)), 'top_of_tube_z_m': float((c[:, 2] + r).max()), 'abacus_underside_z_m': Z_ABACUS}
 
 
-def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012, sole=None, cup=None, x0=0.80, rail_off=None):
+def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012, sole=None, cup=None, x0=0.80, rail_off=None, workdir=None):
     fs = fields(leaves, sole=sole, cup=cup, x0=x0, rail_off=rail_off)
     radii = [0, fillet_bell_abacus, fillet_volute] + ([fillet_leaf] * 2 if leaves else [])
-    return mass1.fillet_fuse(fs, radii, h=h, slabs=slabs)
+    return mass1.fillet_fuse(fs, radii, h=h, slabs=slabs, workdir=workdir)
 
 
 if __name__ == '__main__':
