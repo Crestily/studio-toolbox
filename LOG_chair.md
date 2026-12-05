@@ -491,3 +491,8 @@ the field.
 
 GAP 3 IS A TOOLBOX FINDING, NOT A CHAIR FINDING. "A field offset is a distance only where |grad| = 1" now has two sites on
 one object - the cove and the seat pan - so it is a statement about the composition operators rather than about a feature.
+
+THE LOCAL 1 mm CHECKS ARE BLOCKED ON THE EXTRACTOR, NOT OPEN ON THE CHAIR. Stated in the report so they do not read as
+unstarted work: mesh_extract is one dense grid with no local refinement path, so a whole-chair fine cell is out of reach at
+any useful cost. If it gains a local path the two checks come back. Until then this exam has nothing left that its own
+instrument cannot reach.
