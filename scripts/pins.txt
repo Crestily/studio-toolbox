@@ -64,3 +64,12 @@ core/test_multires2.py     # 0.91 s: detail finer than the base. a carrier 0.79/
 core/test_shell_wall.py  # ~4 s: the shell's wall (trimmed surface offset inward by t, rim closed). Pins the counts, the
                           # second-order swept-volume law at 1 per cent, the SIGNED first-order deficit Hmean*t, the fold
                           # confined to the trim rim, and that level 0 is a plane. bool1.check cannot see a folded offset.
+core/test_fanbowtie1.py  # 0.0 s: the vertex-fan DETECTOR on cases with known answers - a known bowtie is found, no edge
+                         # test sees it, its chi is odd, and a known solid has no bowtie. The first version of the detector joined
+                         # two fans at a vertex through a path elsewhere in the mesh and reported 0 bowties on a mesh with 4, so the
+                         # instrument is what this pin pays for. The eagle BODY case is core/test_fanbowtie1_body.py and is NOT here:
+                         # it builds the body (22 s) for a parked exam, and it is registered EXPECTED-RED instead.
+# core/test_fanbowtie1_body.py  # EXCLUDED ON PURPOSE, 22 s: builds the eagle body at h 13 mm and fails on its 4 registered
+#                               # bowtie vertices. Too slow for a gate already 85 s long and it is a parked exam, so it lives
+#                               # in expected_red.txt as ACCEPTED, NOT OWED, with the four addresses. It exits 0 when the count
+#                               # reaches 0, which makes the register line stale and fails the gate through the rot check.
