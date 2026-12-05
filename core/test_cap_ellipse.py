@@ -25,7 +25,13 @@ def chk(name, cond, extra=''):
     ok = ok and cond
 
 ctrl = np.array([[0, 0, 0], [0, 0, 0.3], [0, 0, 0.6]], float)
-PROBE = np.array([[0.0, 0.0, 0.602]])
+# THE SWEEP'S RANGE, IN ONE PLACE, BECAUSE EVERY PIN HERE SAMPLES NEAR ITS END AND THREE OF THEM GOT IT WRONG BY ASSUMING.
+# This ctrl runs z = 0 to 0.600, so THE CAP SITS AT 0.600 and a point at 0.30 is the MIDDLE OF THE BODY, where the cap's
+# distance is not even the quantity in play. Two pins in this file were built on a 0.30 sweep and reported 9.5 mm and 297 mm
+# against a kernel that was exact. Anything sampling the cap must use Z_END + cap height * tt, never a literal.
+Z_END = float(ctrl[-1][2])          # where the cap is: the end of the sweep
+Z_END0 = float(ctrl[0][2])          # where the sweep starts, for a pin that measures the body instead
+PROBE = np.array([[0.0, 0.0, Z_END + 0.002]])
 
 def build(section, **kw):
     buf = io.StringIO()
@@ -175,7 +181,7 @@ for _nm, _mk, _ca in (('10 x 40 mm n=5', lambda: C.sweep_field(ctrl, (0.010, 0.0
 # The cap is the union of the section scaled by sc(t) at height ca*t, so the distance to it is min over t of
 # hypot(dist2d(p, sc(t) * outline), e - ca * t) - no kernel in it, only the outline and the height.
 _W2, _H2, _N2 = 0.010, 0.040, 5.0
-_ZC = float(np.asarray(ctrl)[-1][2])   # the cap sits at the END of the test's own ctrl, whatever its length
+_ZC = Z_END   # one place for the sweep's range, at the top of the file
 _th2 = np.linspace(0, 2 * np.pi, 400, endpoint=False); _e2 = 2.0 / _N2
 _UX2 = np.sign(np.cos(_th2)) * np.abs(np.cos(_th2)) ** _e2; _UY2 = np.sign(np.sin(_th2)) * np.abs(np.sin(_th2)) ** _e2
 def _cap_ref(x, y, z, ca=_W2):
