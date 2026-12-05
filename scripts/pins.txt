@@ -79,3 +79,18 @@ core/test_corner1.py  # 0.9 s: the multi-surface corner. N=2 is skin1.fillet_uni
                       # r^3(1-pi/6) to 0.012 per cent of a closed form, the six pairwise chains ARE the symmetric form
                       # (associativity - the order-dependence prediction was refuted), UNEQUAL RADII are order dependent and
                       # that is asserted as the open gap, and the mesh is closed 0/0/0 with the corner within h/2.
+core/test_patch_tri_boundary.py  # 0.6 s: patch_tri keeps EVERY boundary sample it was given. Three defects in one place, all
+                                 # silent until this file measured them: rim was indices into the input loop used as indices into
+                                 # V (IndexError on a small region, interior vertices on a large one); the collinear-run
+                                 # reinsertion ran break after the FIRST edge of a triangle that had a run, so one run per corner
+                                 # triangle was dropped and a seam became a chord (this is what made the seam route first order,
+                                 # 0.48 -> 0.28 per doubling once fixed); and fanning from a corner gave faces with EXACTLY zero
+                                 # area in parameter space, which carry 3D area with no uv footprint. The body it measures is
+                                 # closed with a vertical wall against an exact reference, and the ratio is asserted < 0.35.
+core/test_cutconform1.py  # 3.5 s: the conforming cut. One region triangulated ONCE and then cut, crossings keyed by the EDGE
+                          # they lie on rather than by coordinates, so both sides take the same vertex id and the same seam
+                          # segment and cut() RAISES when the two sides' seam edge sets differ instead of returning a cut that
+                          # only looks shared. Zero bowtie vertices at refine 2/3/4 (was 4/44/240 when two independently meshed
+                          # caps were welded), the seam refines with the cell (134/277/556 vertices), and it carries BOTH
+                          # controls: the old route welded as a body KNOWN to have bowties (44, so a blind detector fails) and
+                          # one patch as a body known to have none.
