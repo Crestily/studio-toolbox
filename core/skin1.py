@@ -46,30 +46,34 @@ def fillet_union(a, b, r):
     measured joint inflation. r <= 0 falls back to a plain min.
 
     THE RADIUS IS A DISTANCE-SPACE SETBACK, NOT A ROLLING-BALL RADIUS, AND IT IS A RADIUS ONLY AT 90 DEGREES (measured
-    2026-12-05, chair lane's table confirmed on this operator's own field). The arc is a circle of radius r in (a, b)
-    distance space, so in real space it is that circle pushed through the linear map p -> (a, b): an ELLIPSE whose
-    semi-axes are 11.615 and 8.913 when r = 10 at a 75 degree wall angle. Its curvature radius therefore varies along one
-    fillet and the "realised radius" is not a single number:
+    2026-12-05). The arc is a circle of radius r in (a, b) distance space, so in real space it is that circle pushed through
+    the linear map p -> (a, b): an ELLIPSE. Curvature radius along ONE fillet at nominal 10: 10.000 everywhere at 90 deg;
+    10.72..15.14..10.72 at 75; 10.43..24.93..13.47 at 59.5; 13.82..44.61..20.00 at 45; 25.07..101.96..40.00 at 30. So there
+    is no realised radius to report a factor for. Mid-arc curvature follows R/r = (sqrt(2)/2) cos(phi/2)/sin^2(phi/2), which
+    reproduces the chair lane's five measured values (10.000, 15.07, 24.88, 44.58, 101.95 for nominal 10) to 0.1 per cent.
 
-        dihedral   curvature radius along the section (r = 10)            spread
-        90 deg     10.000 everywhere                                      1.00x
-        75 deg     10.72 .. 15.14 .. 10.72                                1.60x
-        59.5 deg   10.43 .. 24.93 .. 13.47                                2.39x
-        45 deg     13.82 .. 44.61 .. 20.00                                3.23x
-        30 deg     25.07 .. 101.96 .. 40.00                               4.07x
+    THE METRIC-AWARE OPERATOR, and its exact contract. With u = (a - R, b - R), c = cos phi and G = (M^T M)^-1 = the inverse
+    of the two normals' Gram matrix, the distance to the ball centre is d = sqrt(u^T G u) and the ball's radius is R:
 
-    Mid-arc curvature follows R/r = (sqrt(2)/2) cos(phi/2) / sin^2(phi/2), which reproduces the chair lane's five measured
-    values (10.000, 15.07, 24.88, 44.58, 101.95 for nominal 10) to 0.1 per cent, and this operator's own field-extracted
-    section to 0.06 per cent. So the operator is not mis-measured: it is measuring what it computes, and what it computes
-    is a circle in the wrong metric.
+        in the cone (u_a - c*u_b <= 0 and u_b - c*u_a <= 0):   f = min( min(a,b), R - d )
+        outside the cone:                                      f = min(a, b)
 
-    THE EXACT OPERATOR, for the plane case, is the same construction with the metric of the distance map instead of the
-    identity: f = sqrt((a-R)^T G (a-R)) - R with G = (M^T M)^-1, M = [n_a; n_b]. At 90 degrees G is the identity and this
-    is exactly the current formula. Field-tested: with G, the section fits a circle of radius R at every angle in the table
-    above (10.000 by least squares and by curvature, 30 to 90 degrees). So the fix is the operator's SHAPE, not a
-    correction factor on r. Degenerate when the two surfaces are parallel and coincident (a straight chain), where every
-    point is "corner": callers must gate the fillet to a real joint.
-    """
+    R - d, NOT d - R: the ball is the void and the material is the side of it away from its centre, so the crease is
+    negative. Both signs give the same ZERO SET, which is why a contour test cannot tell them apart and why an earlier
+    version of this docstring claimed a field test it had never run: with d - R the field is positive everywhere in the
+    crease, no material is added, and the "filleted" solid is just the union.
+
+    WHAT THIS IS EXACT FOR: the zero set (the two planes plus the arc) and the SIGN everywhere, given exact distances and
+    exact unit normals. What it is NOT: a true signed distance. The depth is off by up to 3.418 mm at 90 degrees for R = 10
+    (34 per cent of R), 1.927 at 75, 0.873 at 59.5, 0.199 at 45, 0.000 at 30. Meshing is unaffected because only the zero
+    set and sign are used; OFFSET AND SHELL ARE NOT, and an offset or shell applied to a filleted body is a NAMED REFUSAL
+    until the exact distance exists (a min over the truncated plane segments and the arc, not one formula).
+    The operands must be true distances for the metric to be the metric: a field with |grad| != 1 has a wrong G, and the
+    caller's projection is what supplies both the distance and the normal.
+    Degenerate when the two surfaces are parallel and coincident (a straight chain): every point is "corner", so callers
+    must gate the fillet to a real joint. Near-tangential pairs (phi above about 165 deg) are a stated refusal, because the
+    tangency point is not unique there and there is no single answer to be approximate about.
+        """
     a = np.asarray(a, float)
     b = np.asarray(b, float)
     if r is None:

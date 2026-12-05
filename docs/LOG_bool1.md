@@ -6239,3 +6239,32 @@ Main brought the chair lane's control: two planes at dihedral angle phi, nominal
 5. RESTATED CLAIM, in skin1.fillet_union and corner1.fillet_union_n: r is a distance-space setback; the realised rolling-ball
    radius equals r at 90 degrees and grows as the wall angle closes, per the table; the section is an ellipse off 90 degrees,
    so a caller that needs a radius must use the metric-aware operator, not this one.
+
+## 9:56 AM - THE METRIC OPERATOR: sign, cone, and why two of my own tests could not see either
+
+Main built an independent reference for the filleted solid (the two half-planes plus the curvilinear triangle bounded by the
+crease, the tangency points and the arc, brute-forced as an exact signed distance) and it disagrees with my form on SIGN: the
+correct term is min(m, R - d), not min(m, d - R). The ball is the void; the material is the side of it away from the centre.
+
+1. WHY BOTH SIGNS PASSED MY TESTS. They have the same zero set, so a contour test cannot separate them, and my field test's
+   reference solid was A u B - which EXCLUDES the crease, the one region the operator exists to fill. A field that adds nothing
+   passes "no material outside the union" and "inside the union is negative" perfectly. A FIELD TEST WHOSE REFERENCE SOLID
+   EXCLUDES THE REGION THE OPERATOR CREATES CANNOT TEST THE OPERATOR.
+2. THE CONE GATE (chair lane, via main): without it the quadratic form's sublevel set is an ellipse that extends along both
+   planes past their tangency points, adding material where it must not. Measured, exact distances, R = 10, grid over (a,b):
+   cells with f < 0 although the point is outside BOTH planes - 75841 at 90 deg (19.6 per cent of the outside region), 73235 at
+   75, 65331 at 59.5, 53585 at 45, 37901 at 30. With the gate: zero.
+3. AND THE FALLBACK IS min, NOT max. Outside the cone the operator must return min(a,b): max is the intersection field and
+   deletes the body (a = -1, b = 50 is inside A and must be negative; max gives 50). The two directions of the field test are
+   asymmetric and only the inside direction catches a swap: with max, 608400 cells of the union came back positive.
+   The operator is f = min( min(a,b), R - d ) inside the cone and f = min(a,b) outside it - the structure the code already has
+   as min(m, r - t), with the inner term replaced and the cone test added.
+4. THE CHECK POINT, and a correction to the check: at the CORNER (a = b = 0) the field is exactly -R(sec(phi/2) - 1) =
+   -4.1421 at 90 deg, -2.6047 at 75, -1.5181 at 59.5, -0.8239 at 45, -0.3528 at 30. At a = b = R(1 - cos(phi/2)) the field is
+   0, because that point is ON the arc. Both are pinned: one tests the depth, the other the zero set.
+5. WHAT THIS IS AND IS NOT. Zero set exact, sign exact, DEPTH not: max error against main's reference is 3.418 mm at 90 deg
+   (34 per cent of R), 1.927 at 75, 0.873 at 59.5, 0.199 at 45, 0.000 at 30. So it meshes correctly and it may not be offset or
+   shelled: an offset or shell on a filleted body is a named refusal until the exact distance (a min over the truncated plane
+   segments and the arc) exists.
+6. THE INSTRUMENT LESSON, verbatim from main and kept: rays from the apex taking the FIRST crossing sample the fillet and
+   nothing else, so a circle through that arc is 10.000 and says nothing about anything outside it.
