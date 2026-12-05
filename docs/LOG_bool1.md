@@ -1139,3 +1139,41 @@ WHAT THIS COSTS. The signed-distance test is also 14x FASTER than parity on this
 what made it attractive as a default. Speed does not buy a wrong answer. The fix that would earn the default: an exact nearest-TRIANGLE
 search plus an angle-weighted pseudonormal sign, which is exact for a closed consistently-wound mesh. That is the next piece of work,
 and it gets the same winding-number check before any default moves again.
+
+## 5:07-5:12 PM - the fold check, and the replacement that does not win
+
+LAW, as main asked for it: WHEN BOTH INSTRUMENTS AGREE ON A CASE THAT CANNOT SEPARATE THEM, THE AGREEMENT IS SILENCE, NOT
+EVIDENCE. 480 of 480 on a 12-triangle box read like proof and was true and unrepresentative at once, because k=12 is every triangle
+there, so the test could not make the instrument fail and therefore could not make it pass either. An instrument is proved by a case
+where its rival is measurably wrong, not by a case where both agree.
+
+FOLD CHECK (main's ask, before trusting the winding truth). The tower's fold is faces 42097 [17766,16142,14911] and 42098
+[17766,14911,15545], sharing edge 14911-17766, 0.0156 m2 each. tower_merged itself has 0 edges with more than 2 faces and 0 boundary
+edges (105900 = 3F/2 exactly), so the only defect is that fold; the 74-vertex weld and its 2 non-manifold edges belong to a weld
+variant, not this mesh. Distance from the 1996 parity-vs-sdf disputed points to the two fold faces: minimum 1.779 m = 3.7 median edges
+(median max-edge per face 0.786 m), and zero points within one median edge. No disputed point is near the fold, so the winding truth
+is clean at all of them and the 1996 of 1996 result stands as measured.
+
+THE REPLACEMENT: NEAREST TRIANGLE + ANGLE-WEIGHTED PSEUDONORMAL, BUILT AND MEASURED. It loses, on two separate counts, and both are
+worth keeping because they are the reasons parity is the right tool for boolean output.
+
+  1. THE SEARCH. Centroid kNN does not find the nearest triangle on this mesh at any k: it misses on 21 of 200 sampled points at k=12,
+     and still on 11 of 200 at k=96. The reason is size heterogeneity, not density: median max-edge per face 0.786 m, but 8697 faces
+     have a max edge over 1 m, 2144 over 5 m, and the largest is 15.56 m, so a giant triangle's centroid can be 10.37 m from its own
+     vertices (rmax). A ball bound of the form (k-th centroid distance > best + rmax) is therefore vacuous here, which is what the
+     measurement showed: the bound declared the k=64 set complete at every point while the set was still wrong. Main's requirement -
+     state the search's own scale against the mesh's median edge and show stability across two settings - cannot be met on this mesh,
+     because the scale is set by the worst triangle, not the median: rmax/median-edge = 13.2.
+  2. THE INSTRUMENT. Even given the TRUE nearest triangle, found by brute force over all 70600 faces, the angle-weighted pseudonormal
+     is right on 257 of 300 disputed points against parity's 300 of 300. All 43 errors point the same way (pseudonormal says outside,
+     winding truth says inside) and all 43 sit at |w| = 1.0 exactly. That is the pseudonormal theorem's precondition failing rather
+     than a coding slip: the theorem needs a closed 2-manifold with no self-intersection, and this mesh carries a zero-thickness fold
+     plus merged boolean geometry. Parity needs only that the surface is globally closed - it counts crossings, so local
+     self-intersection does not move it - and a boolean guarantees exactly that.
+
+RUNNING TOTAL OF PARITY AGAINST THE WINDING TRUTH ON THIS MESH: 1996 of 1996 (uniform 60000), 673 of 673 (pseudo-vs-parity disputed),
+300 of 300 (the brute-force sample). No counterexample to parity found on real geometry; its one known failure remains the box case
+where a ray passes exactly through a shared edge.
+
+DECISION: the default stays parity. The pseudonormal path is NOT added to the toolbox - an instrument that loses to the incumbent on
+the mesh it has to serve is not worth carrying, and a second implementation of one decision needs a tie-break rule we do not have.
