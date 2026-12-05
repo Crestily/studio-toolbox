@@ -1682,3 +1682,15 @@ The named cases, in the order they are likely to happen:
 The fix has one shape: record the PLAN in the state, not just the unit numbers - the item list per unit, or a hash of it - and reset the
 state when the plan hash changes, exactly as it resets when the tree changes. Then "unit 2 already ran" means "these items already ran".
 That plus PARTIAL-as-a-refusal at the completion check closes both holes, and the second one is meaningless without the first.
+
+## the order to fix it in (21:12)
+
+1. PLAN HASH FIRST. The state records the ITEM LIST per unit - hashed, not the plan's rendered text, so a wording change or a
+   reordering that does not change what runs does not throw away a real result - and the state resets when the item list changes,
+   exactly as it resets when the tree changes. "Unit 2 already ran" then means "these items already ran", which is the only thing it was
+   ever supposed to mean.
+2. PARTIAL-AS-A-REFUSAL SECOND, at the completion check in commit.sh.
+
+In that order because refusing on a partial union is worth little while the plan can silently change what a unit contains: a gate that
+reports a verdict it did not reach is the failure the whole rebuild exists to prevent, and the unit-number key is the last place it can
+still happen.
