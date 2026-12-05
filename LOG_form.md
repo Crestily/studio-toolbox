@@ -752,3 +752,27 @@ Cove rule provenance, per the correction: the OUTSIDE half stands alone (plate c
 = 2.00 accepted). The INSIDE half was demonstrated on a crease whose origin was the 1-cell weld step, so what it shows
 is that a 2-cell cove fixes a 1-cell step; that a genuine zero-radius inside corner needs two cells is not yet shown
 by an independent instance. Open.
+
+## 16:29 UV panelization: the plan for the next pass, and the one thing that decides it
+
+A panelized shell divides the surface into panels with declared gaps between them. The layout is authored in the
+surface's own UV domain, and that is where the trap is:
+
+  A GAP DECLARED IN UV IS NOT A GAP IN METRES. A doubly curved surface stretches the parameter domain, so a
+  constant-width strip in (u, v) lands as a strip whose width in metres varies with the local metric - wide where the
+  surface stretches, narrow where it compresses, and closed entirely where the stretch factor goes to zero (a pole or
+  a degenerate edge). The declared gap has to be in metres and the layout corrected by the first fundamental form:
+  gap_uv = gap_m / sqrt(E du^2 + 2F du dv + G dv^2), evaluated along the seam curve.
+
+Order for the next pass:
+  1. UV domain from the envelope's own parameterization; seam curves at fixed u and fixed v.
+  2. Gap width corrected by the metric so the measured gap is the declared gap everywhere along each seam.
+  3. The groove between panels is an INSIDE corner at both lips: it needs the cove radius, at least two cells, or the
+     same sheet_separation refusal that the plate junction produced.
+  4. Instruments, in the order that has been earning its keep tonight: volume and bbox FIRST (topology is scale-free),
+     then closure (edge parity + ray parity), then declared_vs_measured on the gap at several points along each seam,
+     then sheet_separation for the groove, then the sheet in six views.
+  5. A gap on the concave side of a curve converges: two lips approach each other where the surface curves toward the
+     panel, and where the local radius falls below half the gap the lips cross. That has to be REFUSED before it is
+     built, on the local curvature against the gap, in the same way the helix pitch was refused against the section's
+     axial extent.
