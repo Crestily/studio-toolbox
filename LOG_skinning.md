@@ -394,3 +394,38 @@ regression or an improvement and both would be wrong: what changed is how finely
 
 This is only visible because the three readings sit side by side. A single row updated in place would have hidden three
 kernel revisions of stability behind one number.
+
+## 2026-12-04 17:00 - the pinch is jaw-to-head, not head-to-neck; the collar was the wrong lever
+
+At the narrowest point (0.9400, 0.0790, 1.5550) all 25 bone fields were evaluated: jaw 6.2 mm away, head 27.8 mm, neck
+46.7 mm. The two sheets that come within 75-94 micrometres are the JAW's and the HEAD's at the mouth corner, inside the
+head-neck measurement band - which is why the band's crease count and the vertex closest-approach both pointed there and
+why the label "head-neck" was wrong. The head-neck junction itself is not where the near-contact is.
+
+Levers measured, gap tool, current kernel (core41 16fbfb2):
+
+| lever | gap along y | along the normal | where |
+|---|---|---|---|
+| collar depth 0.040 / 0.070 / 0.100 | 0.000075 all three | 0.000094 | (0.940, 0.079, 1.555) |
+| joint_k['head'] 0.030 / 0.090 | 0.000075 | 0.000094 | same |
+| joint_k['head'] 0.150 | NO positive slab | - | the blend fills the slot |
+| jaw scale 0.85 / 0.72 | 0.000037 | 0.000059 | (0.970, 0.079, 1.585) |
+| jaw root -0.02 m, scale 1.0 | 0.000047 | 0.000051 | (0.930, 0.079, 1.560) |
+| jaw root -0.04 m, scale 1.0 | 0.000012 | 0.000015 | (0.970, 0.079, 1.585) |
+| jaw root -0.06 / -0.08 m, scale 1.0 | 0.000037 | 0.000059 | same |
+
+So the collar is closed as a lever (a 60 mm fatter head root moves the gap by nothing to six decimals), a bigger blend
+radius closes the slot by FILLING it, and the jaw moves it but bottoms out at 37 micrometres - a second near-contact at
+(0.970, 0.079, 1.585) where the jaw is 10.0 mm and the head 11.8 mm away, so the two surfaces run parallel with material
+either side and a slot between them.
+
+**What this junction should be, decided before sweeping further: ONE SURFACE.** The jaw is a separate bone whose root is
+buried inside the head - a mandible emerging from a skull, not a lip meeting a cheek. So the target is not a gap larger
+than N micrometres; it is the ABSENCE of an outside slab between the jaw and the head, i.e. the same buried-bone-root
+rule the log already carries. joint_k 0.150 produced that absence by swelling, which is the wrong way to get it.
+
+**And the gap measure has a kernel in it.** The same point read 0.000021 m along y on core41 74391f2 and 0.000075 on
+5a3116d, 3ecb2a6 and 38445a9 - the step is 5a3116d, the commit that demoted SWEEP_CAP to a seed and made cap_follow the
+per-call switch. skin1 does not plumb cap_follow, so the scene's C.SWEEP_CAP_LIMIT is no longer authoritative and the cap
+shape changed under it. A distance that moves with the kernel is not a distance until it names the kernel; a target set
+against a moving object is not a target.
