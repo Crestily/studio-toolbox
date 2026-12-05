@@ -2749,6 +2749,9 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     but a UserWarning names the three counts separately and LAST['defects'] is set: it is never silent. Set
     STRICT_OUTPUT = True to raise OutputError instead."""
     LAST.pop('reweld_mult', None); LAST.pop('fins_dropped', None); LAST.pop('retry_how', None)
+    # THE SHIFT IS DECLARED FROM THE START, not only when one happens. A caller must be able to read it unconditionally and get
+    # zero rather than a missing key, because a missing key reads as "no nudge" only to someone who knows the key exists.
+    LAST['shift'] = dict(vector=[0.0, 0.0, 0.0], magnitude=0.0, attempt=0, retries=int(retries))
     best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0; bd_raw = bd   # raw = before any repair; every
     # report quotes BOTH from here on: a filter reported as a fix makes the queue look shorter than it is.
     if bd:
@@ -2815,7 +2818,13 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
                   % (op, k + 1, retries, u[0], u[1], u[2], np.linalg.norm(off), 1e-5 * (k + 1)),
                   file=__import__('sys').stderr)
         r = _bool_once(A, (Bm[0] + off, Bm[1]), op, tol); d = _defects(r) if len(r[1]) else 0
-        if d < bd: best, bd = r, d
+        if d < bd:
+            best, bd = r, d
+            # DECLARED, not implied. This result is the solid of the SECOND OPERAND MOVED BY `off`: the shift is not undone
+            # before returning, so the caller's geometry differs from the one it passed in by exactly this vector. stderr and
+            # LAST alone are not a return value - a caller that reads neither cannot know.
+            LAST['shift'] = dict(vector=[float(off[0]), float(off[1]), float(off[2])],
+                                 magnitude=float(np.linalg.norm(off)), attempt=int(k + 1), retries=int(retries))
         if bd == 0: break
     LAST['retries'] = k + 1; LAST['defects'] = bd; LAST['defects_raw'] = bd_raw
     if bd:
@@ -2967,6 +2976,22 @@ def volume_identity(A, B, tol=None):
 
 def _bboxes_overlap(a, b):
     return bool((a[0].min(0) <= b[0].max(0)).all() and (a[0].max(0) >= b[0].min(0)).all())
+
+
+def declared_shift():
+    """The translation the retry loop applied to the SECOND operand of the last boolean call, and whether the result came from it.
+
+    dict(vector=[dx,dy,dz], magnitude, attempt, retries), zero when no nudge was taken. THE SHIFT IS NOT UNDONE: a result whose
+    attempt is non-zero is the solid of the operand you passed in MOVED BY vector, and every measurement of that solid carries the
+    shift. The magnitude is bounded by 1e-5 x scene scale x attempt, i.e. at most 4e-5 x scale over four attempts, and the volume
+    cost of each accepted nudge is checked against OUTPUT_TOL_VOL (1e-4 relative).
+
+    Also a property of the operation: only the SECOND operand moves, so union(A,B) and union(B,A) can differ on the same pair.
+    """
+    sh = LAST.get('shift')
+    if sh is None:
+        return dict(vector=[0.0, 0.0, 0.0], magnitude=0.0, attempt=0, retries=0)
+    return dict(vector=list(sh['vector']), magnitude=float(sh['magnitude']), attempt=int(sh['attempt']), retries=int(sh['retries']))
 
 
 def union(A, B, tol=None, verify=False, verify_tol=1e-4, allow_defect=None):

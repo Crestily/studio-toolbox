@@ -107,3 +107,9 @@ core/test_bool1_sizerefuse.py  # 1.5 s: the coplanar-cap union REFUSES instead o
                                # because the coplanar cap is cut into thousands of pieces sharing boundary vertices, and
                                # query_pairs materialises that list. The guard counts with count_neighbors (same number, no pairs)
                                # and refuses before the list exists, naming the degeneracy and saying the list was NOT built.
+core/test_bool1_shift.py  # 7.7 s: the retry nudge is DECLARED and the boolean is deterministic. A nudge moves the SECOND operand
+                          # by 1e-5 x scale x attempt (<= 4e-5 x scale over four) and is NOT undone, so a result from one is the
+                          # solid of the operand as passed in, MOVED; bool1.declared_shift() now returns it unconditionally, zero
+                          # when none was taken. Determinism pinned both ways: twice in one process (state leaking between calls)
+                          # and in fresh processes at PYTHONHASHSEED=1 and 2 (anything keyed to process state). Chair lane's hub+arm
+                          # repro in tests/data; the failing pair must refuse with boundary edges named and declare no shift.
