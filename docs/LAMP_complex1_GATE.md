@@ -71,3 +71,17 @@ Two range guesses (j_elbow copied from j_base; the j_head contact bound) and one
 2. G4 base-shade and arm1-shade continuous certification: needs a sphere-tree bound, not a finer lattice.
 3. G5 the blend on the real trimmed shade mesh (23 million cells, slabbed run).
 4. The one full G1-G8 run in a single execution with a date stamp. Until that exists there is no interval and no number.
+
+## Planted controls, run 12:54
+
+G2 control, planted open body: arm1 as built is 1140 V, 2280 F, 0 boundary, 0 non-manifold, closed True, verdict SOLID.
+With one triangle removed: 1140 V, 2279 F, 3 boundary edges, closed False, verdict DEFECT. The closure check goes RED on the
+planted body, so the check is seen to fail before it is trusted. CLOSED.
+
+G6 control, planted overlap-only link: two 20 mm boxes offset 8 mm along x, combined as one link with no trim and no weld.
+Result: components 2, closed True, boundary 0, non-manifold 0, volume 16000.0, verdict SOLID.
+THIS IS A FINDING, not a pass. bool1.check answers SOLID for an interpenetrating pair, because each box is separately closed;
+the overlap is only visible from (a) the component count, which is 2 and not 1, and (b) the volume, 16000 mm3 against the
+analytic union 8000 + 8000 - 3200 = 12800 mm3. So the G6 control must assert components == 1 AND volume against the analytic
+union; bool1.check on its own does not catch an overlap-only link and must not be read as if it did. The gate line for G6
+carries that condition from here on.
