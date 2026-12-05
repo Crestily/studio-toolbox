@@ -23,7 +23,10 @@ BOX = dict(headneck=(np.array([0.70, -0.10, 1.30]), np.array([1.24, 0.10, 1.82])
 def build(name, box, h, collar):
     # A number from a dirty tree has no provenance: refuse before building anything.
     out_path = os.path.join(HERE, name + '.npz')
-    commit = prov.require_clean('handover/build_junction_cases.py', ignore=[os.path.relpath(out_path, ROOT)])
+    # Ignore every npz this script writes, not just this one: rebuilding case 2 must not refuse because case 1's
+    # output is still uncommitted. Everything else in the tree still has to be clean.
+    own = [os.path.relpath(os.path.join(HERE, c[0] + '.npz'), ROOT) for c in CASES]
+    commit = prov.require_clean('handover/build_junction_cases.py', ignore=own)
     # collar is the MULTIPLIER on the head-root collar: 1.0 = the shipped 0.040 collar, 0.0 = collar off.
     HH.COLLAR = collar
     net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap='round', joint_k=HH.JOINT_K)
@@ -34,8 +37,9 @@ def build(name, box, h, collar):
     V, F = net.mesh()
     j = [x for x in net.joints if net.bones[x[1]].name in ('head', 'earR')][0]
     p = out_path
-    np.savez(p, V=V, F=F, joint_centre=j[3], rho=j[2], h=h, collar=collar, **prov.stamp(commit))
-    print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f  core %s' % (p, len(V), len(F), h, collar, prov.describe(commit)), flush=True)
+    st = prov.stamp(commit)
+    np.savez(p, V=V, F=F, joint_centre=j[3], rho=j[2], h=h, collar=collar, **st)
+    print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f  core %s%s' % (p, len(V), len(F), h, collar, st['core_commit'], ' +DIRTY' if st['tree_dirty'] else ' clean'), flush=True)
 
 
 # One case per PROCESS. Building two cases in one process leaks module state: with collar-on built first, the
