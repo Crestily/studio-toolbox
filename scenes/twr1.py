@@ -501,6 +501,21 @@ if not SECTION_ONLY:
     # quantity it was meant to be is 1.20, and none of the three has ever matched it.
     print('[terrace] loop-vs-field at the plate edge, 0.002 u below each step (nominal %.2f, never matched): %s'
           % (TERRACE_PROJ, _terrace_check))
+
+    # THE FAULT MEASURED AT EVERY STATION, NOT THREE. The plate's depth is built as a constant offset in u (0.002), so
+    # its size in metres is whatever du/dz happens to give. Three stations cannot bound a quantity that varies with the
+    # local rate, so this prints the whole column: every floor height, its u, du/dz, and the span 0.002 u buys there.
+    print('[span] station z   u        du/dz (u per m)   span of 0.002 u (m)   against SETBACK %.2f' % SETBACK)
+    _spans = []
+    for _k in range(1, FLOORS + 1):
+        _zz = _k * FLOOR_H
+        _uu = u_at_z(_zz); _du = (u_at_z(_zz + 0.5) - u_at_z(_zz - 0.5)) / 1.0
+        _s = float(np.linalg.norm((_loop(_uu)[:, :2] - _loop(max(0.0, _uu - 0.002))[:, :2]), axis=1).mean())
+        _spans.append((round(_zz, 1), round(_uu, 4), round(_du, 6), round(_s, 3)))
+        if _k % 4 == 0 or _k == FLOORS:
+            print('[span] z %6.2f  u %.4f  du/dz %.6f  span %.3f m  %s' % (_zz, _uu, _du, _s, 'AT A TERRACE' if abs(_zz % (TERRACE_EVERY * FLOOR_H)) < 1e-9 else ''))
+    _worst = max(_spans, key=lambda r: r[3]); _least = min(_spans, key=lambda r: r[3])
+    print('[span] span of the plate offset over all %d floor stations: worst %.3f m at z %.1f, least %.3f m at z %.1f, SETBACK %.2f' % (len(_spans), _worst[3], _worst[0], _least[3], _least[0], SETBACK))
     # THE CONTROL FOR THE LINE ABOVE. The plate edge is taken from a loop on the envelope, then the field is asked how
     # far that point is from the surface. If the loop and the field agree, a point the loop places ON the surface reads
     # 0.00. This control queries mid-interval heights, where no step is within reach, so a non-zero reading there is the
