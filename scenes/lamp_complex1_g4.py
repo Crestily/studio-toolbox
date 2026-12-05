@@ -43,14 +43,17 @@ def setup(links):
     return asm, rm, sph
 
 
-def run(links, max_exact=400, verbose=True):
+def run(links, max_exact=400, verbose=True, only=None):
     asm, rm, sph = setup(links)
     V = {n: np.asarray(links[n][0], float) for n in links}
     stats = {}
     for pair, js in PAIRS.items():
+        if only and '%s-%s' % pair != only: continue
         st = dict(sphere_pruned=0, bound_pruned=0, exact_measured=0, leaves=0, worst=(1e9, None), fails=[])
         stack = [tuple((LO[j], HI[j]) for j in ('j_base', 'j_elbow', 'j_head'))]
-        while stack:
+        nodes = 0
+        while stack and nodes < 40000:
+            nodes += 1
             node = stack.pop()
             q = {j: 0.5 * (node[i][0] + node[i][1]) for i, j in enumerate(('j_base', 'j_elbow', 'j_head'))}
             half = {j: 0.5 * (node[i][1] - node[i][0]) for i, j in enumerate(('j_base', 'j_elbow', 'j_head'))}
@@ -83,11 +86,12 @@ def run(links, max_exact=400, verbose=True):
             n1 = list(node); n1[i] = (lo, mid)
             n2 = list(node); n2[i] = (mid, hi)
             stack.append(tuple(n1)); stack.append(tuple(n2))
+        st['nodes'] = nodes
         stats[pair] = st
         if verbose:
             k = '%s-%s' % pair
-            print('%-11s sphere-pruned %4d  bound-pruned %4d  exact %4d  unresolved leaves %d  worst margin %.3f mm %s' % (
-                k, st['sphere_pruned'], st['bound_pruned'], st['exact_measured'], st['leaves'],
+            print('%-11s nodes %5d  sphere-pruned %4d  bound-pruned %4d  exact %4d  unresolved leaves %d  worst margin %.3f mm %s' % (
+                k, st['nodes'], st['sphere_pruned'], st['bound_pruned'], st['exact_measured'], st['leaves'],
                 st['worst'][0] * 1000, 'CERTIFIED' if not st['fails'] else 'FAILS'), flush=True)
     return stats
 
@@ -95,6 +99,7 @@ def run(links, max_exact=400, verbose=True):
 if __name__ == '__main__':
     links = pickle.load(open('/tmp/lamp_links.pkl', 'rb'))
     me = int(sys.argv[1]) if len(sys.argv) > 1 else 400
-    st = run(links, max_exact=me)
+    only = sys.argv[2] if len(sys.argv) > 2 else None
+    st = run(links, max_exact=me, only=only)
     json.dump({('%s-%s' % k): {kk: vv for kk, vv in v.items()} for k, v in st.items()},
               open('/tmp/lamp_g4.json', 'w'), default=str)
