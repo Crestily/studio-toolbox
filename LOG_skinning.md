@@ -3000,3 +3000,32 @@ shade1 refused the 900x700 close-up with "estimated peak 1293 MB (61126 original
 at ss=2) exceeds 85% of the 1481 MB available - REFUSED rather than risk a silent SIGKILL", and the pair was rendered
 at 700x560 instead. A REFUSAL WITH ITS NUMBER IS A MEASUREMENT; a SIGKILL would have been an empty file and no reason.
 Logged beside the stair's ceiling because the same constraint will bind again before morning.
+
+## 2026-12-04 21:27 - Entry 2 (b): the head has NO STOP, and my detector found the wrong feature
+
+core/head7.py, body skin_horse at h = 0.010, FILLET 0.75, HCOLLAR_D 0.040 (as built), top line at y = 0, window x
+0.850-1.250 m at 5 mm and z 1.150-1.800 m at 2 mm, slope over a 20 mm baseline (x - 10 mm to x + 10 mm).
+
+  x mm | 1000  1020  1040  1060  1080  1100  1120  1140  1160  1180  1200  1220  1235(tip)
+  top  | 1740  1732  1722  1710  1694  1666  1612  1568  1540  1514  1488  1464  1442
+  slope| 0.30  0.40  0.60  0.70  1.00  1.90  2.90  1.70  1.30  1.20  1.30  1.20   -
+
+MY DETECTOR WAS WRONG AND IT IS RECORDED THAT WAY: I defined the stop as the first station forward of the poll where the
+slope reaches 1.0, and it fired at x 0.935 - THE POLL'S OWN FALL, not the muzzle's stop - so it reported a 300 mm
+"muzzle" and 89.6 per cent of the head, which is the poll and the face together. A DETECTOR THAT CAN FIRE BEFORE THE
+FEATURE IT IS LOOKING FOR REPORTS THE WRONG FEATURE. P1, P2 and P3 are all refuted as written, and none of them is
+refuted about the body: they are refuted about the instrument.
+
+WHAT THE PROFILE ITSELF SAYS, which is the result and does not depend on the detector: THE HEAD HAS NO STOP. A stop is a
+station where the forehead's slope and the muzzle's slope are separated by a flatter or a turning region. Here the slope
+rises MONOTONICALLY from 0.30 at x 1.000 to a single maximum of 2.90 at x 1.120 and then settles to about 1.2 forward of
+it. There is no flat, no dip and no second feature: one continuous curve with one steepest point. So the muzzle cannot
+be separated from the face by a length at all - "blunt" is not a muzzle that is too long or too short, it is the
+ABSENCE OF A STOP, and any fix phrased as "shorten the muzzle" would be shortening the whole face.
+
+CONTROLS, printed for the next change to be checked against: poll top at x 0.900 = 1792.0 mm, jaw underside at x 1.150 =
+1368.0 mm, tip at x 1.235 with top 1443.0 mm (1442.0 at the 2 mm grid's last station).
+
+WHAT THIS DOES NOT SETTLE, and it is the next step with a source: that a horse has a stop at all, and how pronounced.
+That is a claim about a real animal and it needs a named source, not my memory. This run measures the body; the
+comparison comes after it, with the source named in the line that makes the claim.
