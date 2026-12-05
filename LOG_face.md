@@ -459,3 +459,47 @@ The two disagree in sign, and the honest one is the second: the first divides th
 - THE MODEL: BIZYGOMATIC BREADTH 147.4 mm, at the most lateral zygomatic point (-73.7, -39.0, -6.2) mm. Against 142.62 +/- 6.22 that is +4.8 mm = +0.77 SD, inside the 5th-95th band. So the head is a plausible male head at the cheekbone, and the jaw can now be measured relative to an anchored head instead of to itself.
 - THE BOX IS THE NUMBER, printed with the result so it cannot be misread: y < -15, -20, -25, -30, -35 and -40 mm all give 147.4 mm - the reading is stable across the box, which is what makes it a landmark and not a chosen slice. Including the temporal region (y < 0) gives 151.5 mm and including the ears gives 157.8 mm, so neither is the zygion.
 - NEXT: the gonion relative to this anchored head, with the box justified anatomically (the box must contain the mandibular angle and nothing else - the first pass's box reached the neck and returned the bottom of the neck).
+
+## call sites of the floor's verdict: enumerated by grep, not by memory
+- THE INSTRUMENT'S RETURN VOCABULARY CHANGED (PASS -> UNPROVEN when the threshold is not above twice the sample spacing), so every call site that printed the old word is now stale. Greped across the repo at this commit:
+    ./LOG_chair.md:5:VERDICT  fold-backs PASS | resolution floor PASS (no opposed pair under the 2 mm cell) | self-intersection PASS (0 crossing pairs, exact test) | creases: 31514 of 848745 edges (3.71%) over 25 deg at h=2.0 mm; 17772 of 379038 (4.69%) at h=3.0 mm; concave over 25 deg: 2547 at 2.0, 1544 at 3.0. PEAK NOT QUOTED: global 90/93 deg at 2.0/3.0 mm, but the leg-seat joint patch gives 60 deg at 1.0 mm and 69 deg at 0.7 mm (peak does not survive a second cell size). Counts are faceting numbers of the cell, not the shape.
+    ./LOG_chair.md:27:VERDICT fold-backs PASS | resolution floor FAIL (1.17 mm opposed pair at [-0.228,-0.217,0.398], 50 pairs, against a 3.0 mm cell) | self-intersection PASS (0 pairs, exact) | creases 9243 of 752682 edges (1.23%) over 25 deg at h=3.0, 8429 of 424911 (1.98%) at h=4.0; concave over 5823 / 4934; peaks 96 / 98 deg. One closed manifold, 1 component.
+    ./LOG_chair.md:32:- p1 -> p2: seat rim measured 445.6 mm, not 450: smooth_subtract(k=30 mm) lowers the whole seat top by about k/4. Now a hard subtract (crease of a 4.6 deg dish edge is far under 25). Also legs moved flush with the seat edge (resolution floor FAIL at the front-left, web reaching the edge round), back base raised (back slab end poked 11 mm under the seat).
+    ./LOG_chair.md:44:VERDICT fold-backs PASS | resolution floor PASS | self-intersection PASS (0, exact) | creases 19312 of 387906 edges (4.98%) over 25 deg at h=3.0, 15602 of 216387 (7.21%) at 4.0; concave over 2021 / 1462; peak not quoted (90 at 3.0, 99 at 4.0). Fractions are higher than pass 2's 3.71% only because h is larger (round edges cost more edges per cell).
+    ./LOG_chair.md:51:VERDICT fold-backs PASS | resolution floor PASS | self-intersection PASS (0 pairs, exact test) | creases 9041 of 767136 edges (1.18%) over 25 deg at h=3.0 mm, 7866 of 431298 (1.82%) at h=4.0 mm; concave over 6939 / 5437; peaks 89 / 80 deg, not quoted. One closed manifold, 1 component, 0 non-manifold edges (pass 3: 5).
+    ./LOG_chair.md:74:Variable wall, re-distanced (32cb6cec, h=4.0/5.0, WALLVAR=1): 0 non-manifold edges, closed, 1 component - pinch repair was NOT needed once the field was re-distanced, so gap 2's manifoldness half is closed by the offset, not by fix_pinch. But the variable wall FAILS the resolution floor: 0.486 mm closest approach, 712 opposed pairs at h=4.0 (0.12 cells). Leg shaft wall dips to 8.00 mm. Not acceptable as it stands.
+    ./LOG_chair.md:81:r_leg 16 mm is kept as a design decision with no measured benefit claimed: it makes the cavity arc at the foot 4 mm instead of 2 mm (r_leg - wall), which is what lets a local 1 mm cell read it at all. Pass 6 is otherwise unchanged from pass 4: fold-backs PASS, resolution floor PASS (0 pairs, closest approach 9.77 mm = 2.44 cells), self-intersection PASS (0), creases 7130 of 431289 (1.65%) over 25 deg at h=4.0, 6078 of 276684 (2.20%) at h=5.0; 1 closed component, 0 non-manifold edges.
+    ./LOG_chair.md:92:Pass 7, variable wall at 14 mm, h=4.0/5.0 (be111c95, renders/chair/measure_wallvar_p7_be111c95): fold-backs PASS | resolution floor PASS, 0 opposed pairs, closest approach 6.73 mm = 1.68 cells at h=4.0 | self-intersection PASS (0) | creases 1.65% at h=4.0, 2.19% at h=5.0. The 0.486 mm / 712-pair failure is gone. 1.68 cells is above the 1.5 line but only just, so the same gap is 2.24 cells at h=3.0 and I would not call it comfortable.
+    ./LOG_chair.md:180:THE VERDICT ROW CHANGED, AND NOT BECAUSE OF THE SHADING. Pass 10 prints resolution floor FAIL: thinnest opposed pair
+    ./LOG_chair.md:204:WALL TEST, FIXED. sheet_separation now requires all three: the two faces are ANTIPARALLEL (dot < -0.5), material lies
+    ./LOG_chair.md:295:VERDICT pass 11 bf1a7b04 | fold-backs PASS | resolution floor PASS, thinnest opposed pair 5.58 mm = 1.86 cells at
+    ./LOG_chair.md:307:CELL NOTE FIXED. The auto cell note read "5.58 mm = 0.00 cells" because it looked up a key sheet_separation does not
+    ./LOG_chair.md:328:the split shading at both cells: VERDICT pass 10 b6e65c5b | fold-backs PASS | resolution floor PASS, no opposed pair
+    ./LOG_chair.md:344:"resolution floor: PASS | no opposed pair thinner than 5.48 mm found at h=2.5 mm (2.19 cells, 2.19x the threshold;
+    ./LOG_chair.md:435:not rough; the picture of it is. Which is the same law as the resolution floor's, one level down: quote the cell against
+    ./core/test_formcheck1.py:118:# 9 resolution floor: a hollow shell thinner than its own mesh cell must FAIL, a solid sphere must PASS
+    ./core/test_formcheck1.py:119:sh = FC.sheet_separation(M)
+    ./core/test_formcheck1.py:120:ok('solid sphere passes the resolution floor', sh['verdict'] == 'PASS', str(sh['n_pairs']))
+    ./core/test_formcheck1.py:123:shh = FC.sheet_separation(Mh)
+    ./core/test_formcheck1.py:124:ok('a 2.5 mm shell meshed at 20 mm cells FAILS the resolution floor', shh['verdict'] == 'FAIL' and shh['min_separation'] < 0.004,
+    ./core/test_form1.py:127:        assert rep['verdict']['resolution_floor'] == 'PASS', (nm, rep['sheets'])
+    ./core/sheet1.py:12:  1. VERDICT LINE, same words every time: fold-backs; resolution floor with the closest approach in METRES AND
+    ./core/sheet1.py:24:  resolution_floor dict(closest_m, cell_m, h_m, ok)      closest approach, and whether the grid supports it
+    ./core/sheet1.py:71:    rf = v.get('resolution_floor') or {}
+    ./core/formcheck1.py:129:    sheet_separation could not see the two sheets of a wall because both were wound outward and so faced the same way, reading
+    ./core/formcheck1.py:758:def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, seed=0):
+    ./core/formcheck1.py:1551:    rep['sheets'] = sheet_separation(M)
+    ./core/formcheck1.py:1560:        fl.append('resolution floor PASS with margin - %s; closest opposite-facing approach %s at %s' % (
+    ./core/formcheck1.py:1563:        fl.append('resolution floor PASS with no opposite-facing pair inside %.0f cells - %s; the closest approach is at least '
+    ./core/formcheck1.py:1607:                          resolution_floor=rep['sheets']['verdict'],
+    ./core/formcheck1.py:1620:        vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s | creases %s' % (
+    ./core/formcheck1.py:1621:            v['fold_backs'], v['resolution_floor'], v['self_intersection'], v['creases'])
+    ./core/test_sheet1.py:14:v = dict(folds=0, resolution_floor=dict(closest_m=0.0018, cell_m=0.0035, h_m=0.0035, ok=True),
+    ./core/test_sheet1.py:20:v2 = dict(v, resolution_floor=dict(closest_m=0.012, cell_m=0.0035, h_m=0.0035, ok=True))
+    ./core/test_sheet1.py:104:_ok_v = dict(folds=0, resolution_floor=dict(closest_m=0.02, cell_m=0.01, verdict='OK'),
+    ./core/test_sheet1.py:117:           resolution_floor=dict(closest_m=1.97, cell_m=0.5, h_m=0.5, ok=True), folds='0 of 10 edges', creases=dict(fraction=0.0, count=0, angle_deg=20, h_m=0.5))
+    ./core/test_sheet1.py:124:_v2 = dict(folds=0, resolution_floor=dict(closest_m=0.02, cell_m=0.01, h_m=0.01, ok=True),
+    ./core/test_sheet1.py:158:                resolution_floor={'closest_m': 1.97, 'cell_m': 0.5, 'h_m': 0.4603, 'ok': True},
+    ./LOG_form.md:110:- Freeform verdict line at f = 0.45, h = 6 mm: fold-backs PASS, resolution floor PASS, self-intersection PASS,
+    ./LOG_form.md:137:    mesh valid: closed, 0 boundary edges, fold-backs PASS, resolution floor PASS, self-intersection PASS, creases 0 chains
+- The list above is grep-derived and exhaustive for this tree at this commit; it is not a memory of who printed what. Each of these reads the floor and must be re-run before its sheet is trusted.
