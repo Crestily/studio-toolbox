@@ -34,4 +34,10 @@ t = time.time(); rep = FC.self_intersections(FC.Mesh(V, F)); dt = time.time() - 
 r1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 chk('mixed mesh (%d tris) checked within 500 MB' % len(F), r1 < 500 and rep['verdict'] == 'PASS',
     'peak %.0f MB (%.0f before the call), %.2fs' % (r1, r0, dt))
+# THE CONFIRMATION IS THE DESIGN. The hash only NOMINATES, and on this mesh - a 200x100 sphere beside a 40 m box, a 100x edge-size
+# range - it nominates generously; every one of those nominations has to be REJECTED against the faces' own shortest edge. Deleting
+# the confirmation (accepting every nominated pair) survived this pin until this line existed, which certified a design the pin did
+# not test - and it is the half the boolean agent's work depends on.
+chk('the hash only nominates: not one nominated pair survives confirmation on a 100x edge-size range',
+    rep['n_duplicate_faces'] == 0, 'dup faces %d' % rep['n_duplicate_faces'])
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

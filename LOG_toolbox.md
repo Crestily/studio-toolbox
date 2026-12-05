@@ -406,3 +406,14 @@ measured deviation (mm, fraction of min(w,h), tolerance in mm, path position, th
 only refusal, for a caller demanding round with no fallback, and its message states the rule. SWEEP_CAP=1 keeps a real cap.
 Pinned in both directions (an ellipse builds round and prints nothing; n=5 and a cubed outline build flat and print the
 deviation), because a pin that tested only the refusal passed on the version that broke every scene.
+
+## 16:36 - ring_at's dead refusal: proved dead here, deleted on main by the surface kernel, and the self-intersection confirmation pinned
+ring_at's "cannot separate two candidate rings" branch could not fire: sel is every vertex with ds <= d0 + tol, so d_next (the first
+vertex outside sel) always has d_next - d0 > tol. Proved by arming the branch to raise and running the whole gate set - green, and
+only core/test_ring_at.py calls ring_at at all - so the branch is deleted (by the surface kernel's own change on main, which reached the same conclusion; this entry is the
+independent proof - arming it to raise left the whole gate set green, and only core/test_ring_at.py calls ring_at at all). The two-station case is
+caught by the all-vertices-in-tol guard and by the SVD slab check, and the pin now asserts the second one explicitly through the
+`thickness` it reports: a tube with rings at 0.000 and 0.004 plus one at 0.300 refuses with thickness 0.0196 m.
+formcheck1.self_intersections: the pin now asserts n_duplicate_faces == 0 on the 50400-triangle mixed mesh (a 200x100 sphere beside
+a 40 m box, a 100x edge-size range), where the hash nominates generously and every nomination must be rejected against the faces'
+own shortest edge. Deleting the confirmation survived the pin before this line existed.

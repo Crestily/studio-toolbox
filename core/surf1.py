@@ -438,16 +438,12 @@ def ring_at(M, centre, tol):
                   'axis (%.0f%% of the ring diameter): it holds vertices from more than one station. Two rings '
                   'closer than the tolerance cannot be separated by distance.' % (tol, d0, sv[2], 100 * sv[2] / max(sv[0], 1e-12)))
             return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol, thickness=float(sv[2]))
-    elif len(sel) < 3:
-        print('ring_at: REFUSED - only %d vertices within tol %.6g of distance %.6f: a ring needs at least three, so this '
-              'is a corner, a cap fan or a stray vertex, not a station.' % (len(sel), tol, d0))
-        return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol)
-    # a station ring is CENTRED on the query point; a stray corner or a cap fan is not. This is what refuses a query far
-    # from any station instead of returning whichever three vertices happened to be nearest.
-    cen_off = float(np.linalg.norm(V[sel].mean(0) - np.asarray(centre, float)))
-    if cen_off > 0.25 * max(d0, 1e-12):
-        print('ring_at: REFUSED - the shell within tol %.6g of distance %.6f is centred %.4g m from the query point '
-              '(%.0f%% of its radius), so it does not surround it: not a station ring.' % (tol, d0, cen_off, 100 * cen_off / max(d0, 1e-12)))
-        return np.zeros(0, int), False, dict(d_ring=d0, d_next=float(ds[len(sel)]), tol=tol, centre_offset=cen_off)
-    d_next = float(ds[len(sel)])   # by construction > d0 + tol: the two-station case is caught by the slab check above
+    d_next = float(ds[len(sel)])
+    # A BRANCH THAT CANNOT FIRE WAS DELETED HERE (16:36). It refused when d_next - d0 <= tol, on the story that two stations
+    # closer than the tolerance would show up as two distances inside it. They cannot: sel is every vertex with ds <= d0 + tol,
+    # so d_next, the first vertex outside sel, always satisfies d_next - d0 > tol. Proved both ways: by the guard itself, and by
+    # arming the branch to raise and running the whole gate set, where nothing reached it (only core/test_ring_at.py calls this
+    # function at all). The two-station case is caught by the two checks above - the all-vertices-in-tol refusal, and the SVD
+    # slab check, which reports `thickness` so a caller can see the shell spans a slab. A dead refusal is worse than none: the
+    # next reader would test it, see it pass, and believe the case was handled.
     return np.sort(sel), True, dict(d_ring=d0, d_next=d_next, tol=tol)
