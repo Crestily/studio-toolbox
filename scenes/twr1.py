@@ -822,6 +822,29 @@ if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-su
               'The sum closes by construction (it is the same vector taken apart), so it checks the arithmetic and not the '
               'physics: the content is the three projected terms and their signs, and the direction term is the one the '
               'first, scalar version could not see' % (_pC, _pR, _pD, _pC + _pR + _pD, _pT, _pC + _pR + _pD - _pT), flush=True)
+        # THE FACE ACROSS THE OPENING'S HEIGHT, SAMPLED. A decomposition says how far the face moves between the sill and the
+        # head and nothing at all about whether it moves along a straight line. A face that translates linearly is a plane at
+        # an angle; a face that translates in steps is a stack of vertical panels; a face that bulges is neither. The section
+        # drawing is a different object in each case, and only the samples can say which one this wall is. Every position is
+        # projected onto the opening normal, so they are all measured along one direction and can be compared.
+        _zs = np.linspace(_zlo, _zhi, 21)
+        _xs = np.asarray([float((np.asarray(surface_point(u_at_z(_z), _thc), float) - _Pl) @ _n0v) for _z in _zs])
+        _xs_in = np.asarray([float((np.asarray(surface_point(u_at_z(_z), _thc), float)
+                                    - np.asarray(_plan_normal(u_at_z(_z), _thc), float) * SHELL_T - _Pl) @ _n0v)
+                             for _z in _zs])
+        _dz = _zs - _zlo
+        _A = np.column_stack([_dz, np.ones_like(_dz)])
+        _coef = np.linalg.lstsq(_A, _xs, rcond=None)[0]
+        _res = float(np.abs(_xs - _A @ _coef).max())
+        _step = float(np.abs(np.diff(_xs)).max())
+        _thk = np.abs(_xs - _xs_in)
+        _ang = math.degrees(math.atan2(abs(float(_coef[0])), 1.0))
+        print('[aperture] SHEAR PROBE, the outer face sampled at 21 heights between sill and head, positions projected onto the '
+              'opening normal: %.5f m at the sill to %.5f m at the head, over %.3f m of rise. Straight-line fit slope %+.5f m/m '
+              '= %.2f deg from vertical, largest departure from that line %.5f m, largest step between samples %.5f m. The inner '
+              'face stands %.4f to %.4f m from the outer face along the same normal. Positions every %.2f m: %s'
+              % (_xs[0], _xs[-1], _zhi - _zlo, float(_coef[0]), _ang, _res, _step, float(_thk.min()), float(_thk.max()),
+                 (_zhi - _zlo) / 20.0, ' '.join('%+.4f' % v for v in _xs[::2])), flush=True)
         _chord_v = _jamb[-1] - _jamb[0]
         _mid = _jamb[len(_jamb) // 2]
         _sag_ap = float(np.linalg.norm(np.cross(_mid - _jamb[0], _chord_v)) / max(np.linalg.norm(_chord_v), 1e-12))
