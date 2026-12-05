@@ -41,4 +41,63 @@ im2, _, _ = sheet1.make_sheet([(V, F)], v, path.replace('.png', '_sec.png'), sec
 chk('section panel placed, sheet grew a row', im2.size[1] > im.size[1], '%s vs %s' % (im2.size, im.size))
 chk('footer bar names its scope on a mixed sheet', 'panels without [own scale]' in sheet1.bar_caption(20.0, True), sheet1.bar_caption(20.0, True))
 chk('footer bar stays plain when every panel is shared', sheet1.bar_caption(20.0, False) == '20 m', sheet1.bar_caption(20.0, False))
+
+# 4. parts-sum invariant: a merged copy is not the sum of its parts, and that refuses
+chk('parts_total accepts a consistent file', sheet1.parts_total([500, 700], 1200) == 1200)
+try:
+    sheet1.parts_total([500, 700], 2400); chk('parts_total refuses a 2x merged copy', False)
+except ValueError as e:
+    chk('parts_total refuses a 2x merged copy', 'sum to 1200' in str(e), str(e)[:60])
+
+# 5. per-surface tonal range: the surface's number first, the whole subject second, and a warning when the surface is flat
+def _cube(lo, hi):
+    """A small closed cube with outward winding, built here so the surface test does not depend on another module's
+    box convention (bool1.box takes cells, not metres)."""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    P = np.array([[lo[0], lo[1], lo[2]], [hi[0], lo[1], lo[2]], [hi[0], hi[1], lo[2]], [lo[0], hi[1], lo[2]],
+                  [lo[0], lo[1], hi[2]], [hi[0], lo[1], hi[2]], [hi[0], hi[1], hi[2]], [lo[0], hi[1], hi[2]]])
+    Q = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    Fc = []
+    for a, b, c, d in Q:
+        Fc += [(a, b, c), (a, c, d)]
+    return P, np.array(Fc, np.int64)
+
+Vb, Fb = _cube((0.4, 0.4, 1.0), (0.6, 0.6, 1.2))
+Vm = np.vstack([V, Vb]); Fm = np.vstack([F, Fb + len(V)])
+surf = {'along +Z (plan)': dict(name='cap face', box=((0.39, 0.39, 1.19), (0.61, 0.61, 1.21)))}
+im3, sc3, h3, inf3 = sheet1.make_sheet([(Vm, Fm)], v, path.replace('.png', '_surf.png'), surfaces=surf, cell=300,
+                                       parts=dict(total=len(Fm), parts=[len(F), len(Fb)]), return_info=True)
+s3 = inf3['surfaces'].get('along +Z (plan)')
+chk('the surface panel reports the surface first and the whole subject second', s3 and s3['name'] == 'cap face' and 'surface' in s3 and 'whole' in s3, s3)
+# the warning branch on the chair's own numbers: the panel banded across 25.8 levels while the view said 137
+wc = sheet1.tone_caption('back panel', 25.8, 137, 33)
+chk('the surface number comes FIRST and the whole subject second', wc.startswith('back panel tonal 26 of 255 (whole subject 137)'), wc[:60])
+chk('a surface under a fifth of the view range is WARNED', 'WARNING' in wc and '19% of the view' in wc, wc[-70:])
+chk('a surface with the view\'s own range is not warned', 'WARNING' not in sheet1.tone_caption('cap face', 137, 137, 120))
+chk('the panel reports a distinct-level count', s3['distinct'] > 0, s3['distinct'])
+chk('the parts invariant is printed and holds', inf3['parts']['sum'] == len(Fm), inf3['parts'])
+try:
+    sheet1.make_sheet([(Vm, Fm)], v, path, surfaces={'along +Z (plan)': dict(box=((0, 0, 0), (1, 1, 1)))}, return_info=True)
+    chk('an unnamed surface is refused', False)
+except ValueError as e:
+    chk('an unnamed surface is refused', 'needs a name' in str(e), str(e)[:50])
+
+# 6. detail inset: its own scale, its own bar, and the locator drawn from the SAME numbers
+ins = dict(name='cap detail', region=((0.35, 0.35, 0.95), (0.65, 0.65, 1.25)), view='along +Z (plan)', cell=300)
+im4, sc4, h4, inf4 = sheet1.make_sheet([(Vm, Fm)], v, path.replace('.png', '_inset.png'), insets=[ins], cell=300, return_info=True)
+i4 = inf4['insets'][0]
+chk('the inset is at a higher resolution than the overview', i4['px_per_m'] > i4['overview_px_per_m'] * 1.5,
+    (round(i4['px_per_m'], 2), round(i4['overview_px_per_m'], 2)))
+chk('the inset states its calibration ratio', abs(i4['ratio'] - i4['px_per_m'] / i4['overview_px_per_m']) < 1e-9, round(i4['ratio'], 3))
+x0, y0, x1, y1 = i4['locator']
+chk('the locator sits inside the panel it marks', 0 <= x0 < x1 <= 300 and 0 <= y0 < y1 <= 300, i4['locator'])
+chk('the locator is the region at the panel scale, not a guess',
+    abs((x1 - x0) - 0.3 * i4['overview_px_per_m']) < 6 and abs((y1 - y0) - 0.3 * i4['overview_px_per_m']) < 6, i4['locator'])
+chk('the sheet grew a panel for the inset', im4.size[0] * im4.size[1] > im3.size[0] * im3.size[1])
+try:
+    sheet1.make_sheet([(Vm, Fm)], v, path, insets=[dict(name='bad', region=((1, 1, 1), (1, 1, 1)))], return_info=True)
+    chk('an inset with no extent is refused', False)
+except ValueError as e:
+    chk('an inset with no extent is refused', 'no extent' in str(e), str(e)[:40])
+
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

@@ -25,11 +25,11 @@ def bake(sdf, lo, hi, res=0.006, pad=0.01, chunk=250000):
 
 def mesh(bk, level=0.0):
     """Closed indexed triangle mesh with smooth normals from the field gradient."""
-    from skimage import measure
+    import iso1                      # numpy-only marching tetrahedra: no skimage, so this cannot stop running silently
     g = bk['grid']
     res = bk['res']
-    v, f, _n, _val = measure.marching_cubes(g, level=level, spacing=(res, res, res))
-    v = v.astype(np.float32) + np.asarray(bk['origin'], np.float32)
+    v, f = iso1.isosurface(g, lo=bk['origin'], h=res, level=level)
+    v = v.astype(np.float32)
     f = f.astype(np.uint32)
     grad = np.gradient(g, res)
     idx = (v - np.asarray(bk['origin'], np.float32)) / res

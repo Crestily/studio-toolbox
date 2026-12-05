@@ -130,31 +130,129 @@ def _views(ext, order):
     return out
 
 
+def parts_total(parts, total, what='mesh'):
+    """A merged copy must equal the sum of its parts. Refuses otherwise.
+
+    The point renderer loaded a mesh at exactly 2x because a file carried both per-part arrays and a merged copy, and it
+    rendered double for an unknown number of passes before anyone noticed. Cheap invariant, large blast radius.
+    """
+    n = [int(x) for x in parts]
+    s = sum(n)
+    if s != int(total):
+        raise ValueError('%s: %d parts sum to %d, but the merged copy has %d - the file carries both and they disagree '
+                         '(a merged copy is not the sum of its parts)' % (what, len(n), s, int(total)))
+    return s
+
+
+def _surface_faces(V, F, spec):
+    """Resolve a surface spec to face indices plus its NAME. An unlabelled per-surface number is worse than a labelled
+    whole-subject one, so the name is required."""
+    name = spec.get('name')
+    if not name:
+        raise ValueError('a surface needs a name: the caption has to say which surface the number is about')
+    if 'faces' in spec:
+        idx = np.asarray(spec['faces'], np.int64)
+    elif 'comp' in spec:
+        _, lab = FC.components(F, len(V))
+        idx = np.nonzero(lab == int(spec['comp']))[0]
+    elif 'box' in spec:
+        lo, hi = np.asarray(spec['box'][0], float), np.asarray(spec['box'][1], float)
+        cen = V[F].mean(1)
+        idx = np.nonzero(((cen >= lo) & (cen <= hi)).all(1))[0]
+    else:
+        raise ValueError('surface %r: give faces, comp or box' % name)
+    if not len(idx):
+        raise ValueError('surface %r selects no faces - the number would be about nothing' % name)
+    return idx, name
+
+
+def _tone(img, mask):
+    """Peak-to-peak grey levels, 0..255, over the pixels in `mask`."""
+    if mask is None or not mask.any():
+        return 0.0
+    return float(255.0 * np.ptp(img[mask]))
+
+
+def _distinct(img, mask):
+    if mask is None or not mask.any():
+        return 0
+    return int(len(np.unique(np.round(img[mask] * 255.0).astype(np.int16))))
+
+
+def _fid_mask(r, img, faces):
+    """Pixels at the image's resolution that show one of `faces` (the rasteriser's id buffer, downsampled with it)."""
+    m = np.isin(r['fid'], np.asarray(faces, np.int64))
+    if m.shape[0] != img.shape[0]:
+        ss = r['ss']
+        m = m.reshape(img.shape[0], ss, img.shape[1], ss).mean(axis=(1, 3)) >= 0.5
+    return m
+
+
+def tone_caption(name, surface, whole, distinct, warn_frac=0.2):
+    """The panel's tonal line: THE SURFACE FIRST, the whole subject second.
+
+    The chair sheet said "tonal 137 of 255 levels" under every view, which was true and useless: the panel that banded spanned
+    25.8. The view had range, the surface did not. Same fault as the grazing fraction and the crease window.
+    """
+    line = '%s tonal %.0f of 255 (whole subject %.0f); %d distinct levels' % (name, surface, whole, distinct)
+    if whole > 0 and surface < warn_frac * whole:
+        line += '   WARNING: %s spans %.0f%% of the view\'s range - the view has range, the surface does not' % (
+            name, 100.0 * surface / whole)
+    return line
+
+
+def _panel_bar(d, x, y, cell, scale, fs, label=True, lines=1):
+    """A scale bar drawn INSIDE a panel that carries its own scale. `lines` lifts it clear of the caption block."""
+    tgt = 0.25 * cell / scale
+    mag = 10 ** np.floor(np.log10(max(tgt, 1e-9)))
+    bar = min([m * mag for m in (1, 2, 5, 10)], key=lambda b: abs(b - tgt))
+    bx0, by0 = x + cell - 12 - scale * bar, y + cell - 34 - 13 * max(0, lines - 1)
+    d.line([(bx0, by0), (bx0 + scale * bar, by0)], fill=(30, 30, 30), width=3)
+    if label:
+        d.text((bx0, by0 - 16), '%.3g m' % bar, fill=(40, 40, 40), font=fs)
+    return bar
+
+
 def make_sheet(meshes, verdict, path, title='', declared=None, views=None, sections=None,
-               cell=CELL, ss=2, cols=2, root=None, commit=None):
-    """Draw the sheet and save it. Returns (PIL image, scale pixels-per-metre, hash8).
+               cell=CELL, ss=2, cols=2, root=None, commit=None, surfaces=None, insets=None, parts=None,
+               return_info=False, warn_frac=0.2):
+    """Draw the sheet and save it. Returns (PIL image, scale pixels-per-metre, hash8), plus `info` if return_info.
 
     views:    optional list of (label, R) with R rows = right, up, depth. Default: one view per axis plus ISO.
     sections: optional list of dict(img=<PIL image or HxW or HxWx3 array>, caption=str, area=(w, h)). Pre-rendered
               only: sheet1 places them in the grid and prints their captions; it never computes a section.
+    surfaces: optional dict label -> dict(name=..., faces=/comp=/box=). The panel then prints the TONAL RANGE OF THAT
+              SURFACE first and the whole subject second, with a warning when the surface spans under `warn_frac` of the
+              view's range - the panel that banded spanned 25.8 levels while the view said 137, and the view's number was
+              true and useless.
+    insets:   optional list of dict(name=..., region=((lo3),(hi3)), view=<label or index>, cell=..., note=...). Each inset
+              gets the region at its own higher scale with its own bar, prints its px/m and its ratio to the overview, and
+              the locator rectangle is drawn on the overview in the SAME loop iteration that renders the inset, so the two
+              cannot drift.
+    parts:    optional dict(total=<n>, parts=[...]) - asserts the merged copy equals the sum of its parts, or refuses.
     """
     if isinstance(meshes, tuple):
         meshes = [meshes]
     meshes = [(np.asarray(V, float), np.asarray(F, np.int64)) for V, F in meshes]
     V = np.vstack([m[0] for m in meshes])
     F = np.vstack([m[1] + off for m, off in zip(meshes, np.cumsum([0] + [len(m[0]) for m in meshes[:-1]]))])
+    info = dict(insets=[], surfaces={}, parts=None, scale=None)
+    if parts is not None:
+        info['parts'] = dict(total=int(parts['total']), sum=parts_total(parts['parts'], parts['total']))
     lo, hi, ext, order = _axes(meshes)
     centre = (lo + hi) / 2
     views = views or _views(ext, order)
     views = [v if isinstance(v, dict) else dict(label=v[0], R=v[1]) for v in views]
     sections = sections or []
+    surfaces = surfaces or {}
     # one shared scale from the largest projected extent of every view
     big = 0.0
     for v in views:
         P = (V - centre) @ v['R'].T
         big = max(big, np.ptp(P[:, 0]), np.ptp(P[:, 1]))
     scale = 0.90 * cell / max(big, 1e-12)
-    imgs = []
+    info['scale'] = scale
+    imgs, rasters, masks_img = [], [], []
     for v in views:
         R = v['R']
         P = (V - centre) @ R.T
@@ -162,10 +260,76 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
         ext_v = max(np.ptp(P[:, 0]), np.ptp(P[:, 1]))
         v['scale'] = 0.90 * cell / max(ext_v, 1e-12) if v.get('own_scale') else scale
         r = FC.rasterise(V, F, R, c, v['scale'], cell, ss)
-        imgs.append(FC.shade(r))
-    hdr_h = 120 + 18 * max(1, len(declared or []))
-    ftr_h = 54
-    npanel = len(views) + len(sections)
+        img = FC.shade(r)
+        m = r['mask']
+        if m.shape[0] != img.shape[0]:
+            m = m.reshape(img.shape[0], ss, img.shape[1], ss).mean(axis=(1, 3)) >= 0.5
+        imgs.append(img); rasters.append(r); masks_img.append(m)
+
+    # ---- per-surface tonal range: the surface first, the whole subject second
+    cap_lines = []
+    for i, v in enumerate(views):
+        whole = _tone(imgs[i], masks_img[i])
+        spec = surfaces.get(v['label'])
+        if spec is None:
+            cap_lines.append(['tonal %.0f of 255 levels (whole subject)' % whole])
+            continue
+        idx, name = _surface_faces(V, F, spec)
+        fm = _fid_mask(rasters[i], imgs[i], idx)
+        st = _tone(imgs[i], fm)
+        dl = _distinct(imgs[i], fm)
+        cap_lines.append([tone_caption(name, st, whole, dl, warn_frac)])
+        info['surfaces'][v['label']] = dict(name=name, surface=st, whole=whole, distinct=dl, ratio=(st / whole) if whole else 0.0,
+                                            faces=int(len(idx)))
+
+    rasters = None      # the id buffers are not needed past the captions; holding them cost ~300 MB on a 2x2 sheet
+
+    # ---- detail insets: the locator and the inset come from ONE set of region numbers, in the same iteration
+    panels_extra = []
+    loc_on_view = {}
+    for ins in (insets or []):
+        name = ins.get('name') or 'detail'
+        region = ins.get('region')
+        if region is None:
+            raise ValueError('inset %r: give region=((lo3),(hi3))' % name)
+        rlo, rhi = np.asarray(region[0], float), np.asarray(region[1], float)
+        rsize = rhi - rlo
+        if (rsize <= 0).any():
+            raise ValueError('inset %r: region has no extent (%r..%r)' % (name, rlo, rhi))
+        vlabel = ins.get('view', views[0]['label'])
+        vi = next((k for k, v in enumerate(views) if v['label'] == vlabel), None)
+        if vi is None:
+            vi = int(vlabel) if str(vlabel).isdigit() else 0
+        v = views[vi]
+        R = v['R']
+        icell = int(ins.get('cell', cell))
+        rc = 0.5 * (rlo + rhi)
+        P = (np.array([rlo, rhi]) - rc) @ R.T
+        rext = max(np.ptp(P[:, 0]), np.ptp(P[:, 1]))
+        iscale = 0.90 * icell / max(rext, 1e-12)
+        r = FC.rasterise(V, F, R, rc, iscale, icell, ss)
+        img = FC.shade(r)
+        # the locator on the overview panel: same R, same centre, same scale as the panel it sits on
+        Po = (V - centre) @ R.T
+        co = centre + 0.5 * (Po[:, 0].min() + Po[:, 0].max()) * R[0] + 0.5 * (Po[:, 1].min() + Po[:, 1].max()) * R[1]
+        sc_o = v['scale']
+        corners = np.array([[x, y, z] for x in (rlo[0], rhi[0]) for y in (rlo[1], rhi[1]) for z in (rlo[2], rhi[2])])
+        Pc = (corners - co) @ R.T
+        px = cell / 2 + sc_o * Pc[:, 0]
+        py = cell / 2 - sc_o * Pc[:, 1]
+        box = (px.min(), py.min(), px.max(), py.max())
+        ratio = iscale / sc_o
+        loc_on_view[vi] = box          # the locator belongs on the OVERVIEW panel, not on the inset itself
+        panels_extra.append(dict(label='detail %s [own scale]' % name, img=img, own_scale=True, scale=iscale,
+                                 view_index=vi, locator=None,
+                                 lines=['%s at %.1f px/m (x%.2f the panel\'s %.1f px/m)' % (name, iscale, ratio, sc_o),
+                                        'locator %.3g x %.3g x %.3g m on "%s"' % (rsize[0], rsize[1], rsize[2], v['label'])]))
+        info['insets'].append(dict(name=name, px_per_m=iscale, overview_px_per_m=sc_o, ratio=ratio, locator=box,
+                                   view=v['label'], region=(rlo.tolist(), rhi.tolist())))
+
+    hdr_h = 120 + 18 * max(1, len(declared or [])) + (16 if info['parts'] else 0)
+    ftr_h = 54 + (16 if any(info['surfaces']) else 0)
+    npanel = len(views) + len(sections) + len(panels_extra)
     rows = int(np.ceil(npanel / cols))
     W, H = cols * cell, rows * cell + hdr_h + ftr_h
     sheet = Image.new('RGB', (W, H), (int(BG * 255),) * 3)
@@ -180,42 +344,53 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
     d.text((8, y), 'DECLARED VALUES', fill=(60, 60, 60), font=fs); y += 15
     for name, value, unit in (declared or []):
         d.text((8, y), '%-26s %s %s' % (name, value, unit), fill=(70, 70, 70), font=fs); y += 14
+    if info['parts']:
+        d.text((8, y), 'parts %d sum to %d = total %d (invariant holds)' % (len(parts['parts']), info['parts']['sum'],
+                                                                            info['parts']['total']), fill=(70, 70, 70), font=fs)
     top = hdr_h
-    panels = [(v['label'] + (' [own scale]' if v.get('own_scale') else ''), 'view', img) for v, img in zip(views, imgs)] + \
-             [(sec.get('caption', 'section'), 'section', sec) for sec in sections]
-    for i, (lab, kind, payload) in enumerate(panels):
+    panels = []
+    for i, v in enumerate(views):
+        panels.append(dict(label=v['label'] + (' [own scale]' if v.get('own_scale') else ''), img=imgs[i],
+                           own_scale=bool(v.get('own_scale')), scale=v['scale'], view_index=i,
+                           locator=loc_on_view.get(i),
+                           lines=cap_lines[i] + ['x %.3g   y %.3g   z %.3g m' % tuple(ext)]))
+    for sec in sections:
+        img = sec['img']
+        if not isinstance(img, Image.Image):
+            arr = np.asarray(img)
+            img = Image.fromarray((arr * 255).astype(np.uint8) if arr.dtype != np.uint8 else arr)
+        if img.mode != 'RGB':
+            img = img.convert('RGB')
+        aw, ah = sec.get('area', (cell, cell))
+        panels.append(dict(label=sec.get('caption', 'section'), img=img.resize((aw, ah)), own_scale=False,
+                           scale=scale, view_index=None, locator=None, lines=[]))
+    panels += panels_extra
+    for i, pn in enumerate(panels):
         x, yy = (i % cols) * cell, top + (i // cols) * cell
-        if kind == 'view':
-            sheet.paste(Image.fromarray((payload * 255).astype(np.uint8), 'L').convert('RGB'), (x, yy))
-        else:
-            img = payload['img']
-            if not isinstance(img, Image.Image):
-                arr = np.asarray(img)
-                img = Image.fromarray((arr * 255).astype(np.uint8) if arr.dtype != np.uint8 else arr)
-            if img.mode != 'RGB':
-                img = img.convert('RGB')
-            aw, ah = payload.get('area', (cell, cell))
-            sheet.paste(img.resize((aw, ah)), (x, yy))
+        img = pn['img']
+        if not isinstance(img, Image.Image):
+            img = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), 'L').convert('RGB')
+        img = img.copy()
+        if pn['locator'] is not None:                     # drawn here, on the panel, from the inset's own numbers
+            x0, y0, x1, y1 = pn['locator']
+            ImageDraw.Draw(img).rectangle([x0, y0, x1, y1], outline=(220, 40, 40), width=2)
+        sheet.paste(img, (x, yy))
         d.rectangle([x, yy, x + cell - 1, yy + cell - 1], outline=(190, 190, 190))
-        if kind == 'view' and views[i].get('own_scale'):
-            sc = views[i]['scale']
-            tgt = 0.25 * cell / sc
-            mag = 10 ** np.floor(np.log10(max(tgt, 1e-9)))
-            bar = min([m * mag for m in (1, 2, 5, 10)], key=lambda b: abs(b - tgt))
-            bx0, by0 = x + cell - 12 - sc * bar, yy + cell - 34
-            d.line([(bx0, by0), (bx0 + sc * bar, by0)], fill=(30, 30, 30), width=3)
-            d.text((bx0, by0 - 16), '%.3g m' % bar, fill=(40, 40, 40), font=fs)
-        d.text((x + 8, yy + 6), lab, fill=(30, 30, 30), font=fn)
-        if kind == 'view':
-            d.text((x + 8, yy + cell - 20), 'x %.3g   y %.3g   z %.3g m' % tuple(ext), fill=(90, 90, 90), font=fs)
-    # scale bar: a round number of metres about a fifth of the panel
+        if pn['own_scale']:
+            _panel_bar(d, x, yy, cell, pn['scale'], fs, lines=len(pn['lines'][:3]))
+        d.text((x + 8, yy + 6), pn['label'], fill=(30, 30, 30), font=fn)
+        for k, line in enumerate(pn['lines'][:3]):
+            d.text((x + 8, yy + cell - 20 - 13 * (len(pn['lines'][:3]) - 1 - k)), line, fill=(90, 90, 90), font=_font(10))
     target = 0.2 * cell / scale
     mag = 10 ** np.floor(np.log10(max(target, 1e-9)))
     bar = min([m * mag for m in (1, 2, 5, 10)], key=lambda b: abs(b - target))
     bx, by = 8, H - 26
     d.line([(bx, by), (bx + scale * bar, by)], fill=(30, 30, 30), width=3)
-    mixed = any(v.get('own_scale') for v in views)
+    mixed = any(v.get('own_scale') for v in views) or bool(panels_extra)
     d.text((bx + scale * bar + 6, by - 8), bar_caption(bar, mixed), fill=(40, 40, 40), font=fs)
+    if any(info['surfaces']):
+        d.text((8, H - 44), 'a high distinct-level count does not mean the surface is clean: dither fixes starvation, not '
+                            'banding (2 levels added to a 155-level window, 33 to a 111-level one)', fill=(60, 60, 60), font=_font(10))
     h8 = mesh_hash(meshes)
     cm = commit or source_commit(root)
     pn = (verdict or {}).get('pass_no')
@@ -223,7 +398,8 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
            'hash %s  commit %s  pass %s' % (h8, cm, pn), fill=(60, 60, 60), font=fs)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     sheet.save(path)
-    return sheet, scale, h8
+    info['path'] = path
+    return (sheet, scale, h8, info) if return_info else (sheet, scale, h8)
 
 
 def bar_caption(bar, mixed):

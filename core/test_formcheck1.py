@@ -2,7 +2,7 @@
 Each metric has one case where the right answer is known analytically or from the original function."""
 import ast, os, sys
 import numpy as np
-from skimage import measure
+import iso1
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import formcheck1 as FC
 
@@ -11,8 +11,8 @@ def mesh_of(f, lo, hi, h):
     ax = [np.arange(lo[i], hi[i], h) for i in range(3)]
     X, Y, Z = np.meshgrid(*ax, indexing='ij')
     g = f(np.stack([X, Y, Z], -1))
-    v, fc, _, _ = measure.marching_cubes(g, 0.0, spacing=(h, h, h))
-    return v + np.array(lo), fc
+    v, fc = iso1.isosurface(g, lo=lo, h=h, level=0.0)      # was skimage.measure.marching_cubes; the pin could not run
+    return v, fc
 
 
 def ok(name, cond, info=''):

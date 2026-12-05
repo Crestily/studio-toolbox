@@ -314,3 +314,13 @@ Use `scripts/mesh_npz.py`: `V, F, parts = load_mesh_npz(path)` loads the merged 
 for each group present in both forms, len(merged) must equal the sum of its pieces, verts and faces,
 else the loader refuses with MeshConsistencyError. A trailing digit is a piece index only when the
 bare group arrays also exist, so a standalone name like `drum2_V` still loads.
+
+## Every invariant asserts its own input is non-trivial first
+
+A check that passes on a degenerate input is not a check. A pin's test box was wound mixed, so its signed volume summed to
+zero: the "volume unchanged by refinement" assertion compared 0 with 0 and would have passed while proving nothing. The fix is
+the general form: assert the input is non-trivial BEFORE asserting anything about the output. `volume_before == 1.0` first,
+then `volume_after == volume_before`.
+
+Same family, from the other side: a report line that can be blank and is trusted while empty, and a helper that reported a
+level-2 cell it never built. A number that describes the intention rather than the artefact is not a measurement.

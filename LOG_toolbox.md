@@ -160,3 +160,38 @@ so a mesh count can be a property of where the grid sits. prov1.phase(origin, ce
 phase_line(); stamp(snap, ph=...) puts it beside the core; snapped_box() declares the phase so a design change cannot move it;
 phase_changed() detects two builds whose phases differ. Pinned including THE TRAP: an unsnapped box (bounds minus a pad) changes
 its phase when the operands move, a snapped one does not. README provenance section extended with the phase and the pin gate.
+
+## 16:10 - sheet1 detail insets + per-surface tonal range + parts invariant; iso1 replaces skimage
+Parent order, in order.
+
+sheet1.make_sheet gains three things, all pinned in core/test_sheet1.py:
+1. surfaces=<label -> dict(name=, faces=/comp=/box=)>. The panel prints THE SURFACE'S tonal range first and the whole subject
+   second, with a distinct-level count, and a WARNING when the surface spans under a fifth of the view's range. The chair case
+   is the pin: tone_caption('back panel', 25.8, 137, 33) -> "back panel tonal 26 of 255 (whole subject 137); 33 distinct
+   levels   WARNING: back panel spans 19% of the view's range - the view has range, the surface does not". An unnamed surface
+   is refused: the caption has to say which surface it is about.
+2. insets=[dict(name=, region=((lo3),(hi3)), view=, cell=)]. Each inset renders at its own scale, gets its own in-panel bar,
+   and prints its px/m and its ratio to the overview ("cap at 1453.8 px/m (x6.08 the panel's 239.2 px/m)"). The locator
+   rectangle is computed in the SAME loop iteration as the inset, from the same region numbers, and drawn on the OVERVIEW
+   panel - verified as pixels in /downloads/sheet_inset.png: red box around the cap on "along +Z (plan)", and the inset panel
+   showing that cap filling the panel with a 0.05 m bar. First version drew the locator on the inset itself, which the pixel
+   read caught; the number and the picture disagreed in the way this project keeps catching.
+3. parts=dict(total=, parts=[...]) and parts_total(): a merged copy must equal the sum of its parts, or it refuses. The sheet
+   prints "parts 2 sum to 24 = total 24 (invariant holds)". Pin: a 2x merged copy is refused by name.
+Footer also carries the dither note: a high distinct-level count does not mean the surface is clean (2 levels added to a
+155-level window, 33 to a 111-level one).
+Memory: a 2x2 sheet at cell 520 held four 1040^2 id buffers past the captions (~300 MB) and three sheets in one process were
+OOM-killed; the rasters are now dropped after the captions and the pin renders the extra sheets at cell 300.
+
+core/iso1.py - marching tetrahedra in numpy, replacing skimage.measure.marching_cubes. The reason: core/test_formcheck1.py
+could not run at all (ModuleNotFoundError), and a pin that cannot run is worse than no pin. scripts/meshpath.py and
+scripts/meshtool.py had the same import; all three now call iso1.isosurface(g, lo, h, level).
+test_formcheck1 now RUNS: 38 s, "all passed". The skimage dependency is gone from the repo.
+Three bugs its own pin caught, in order of danger:
+  - the flat index assumed x-fastest while g.ravel() is C-order. A SPHERE still came out at 0.0003 of its radius, so the easy
+    case passed; the torus had 70318 of 82470 vertices off the surface. The asymmetric case is now the pin.
+  - each tetrahedron's winding was arbitrary, so a closed sphere had the right AREA (3.1403) and a volume of 0.0257 instead of
+    0.5236. Every triangle is now pointed from the inside of its tet to the outside, and the pin checks the volume.
+  - the first version reported a level-2 cell it never built (a number describing the intention, not the artefact).
+Pin also holds: area/volume within tolerance and converging as h shrinks, a non-zero level giving that offset sphere, and a
+half space producing an OPEN sheet with a boundary - a closure test that has only ever seen a closed mesh is untested.

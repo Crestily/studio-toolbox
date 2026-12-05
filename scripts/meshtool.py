@@ -31,11 +31,11 @@ def bake(objs, lo, hi, res=0.025, pad=0.05, chunk=300000):
 def mesh_from_grid(bk, level=0.0, smooth_normals=True):
     """Closed indexed triangle mesh from the baked field, with smooth normals taken from the
     field gradient (not from the cube steps, so facets do not show)."""
-    from skimage import measure
+    import iso1                      # numpy-only marching tetrahedra: no skimage, so this cannot stop running silently
     g = bk['grid'].astype(np.float32)
     res = bk['res']
-    verts, faces, _n, _v = measure.marching_cubes(g, level=level, spacing=(res, res, res))
-    verts = verts.astype(np.float32) + np.asarray(bk['origin'], np.float32)
+    verts, faces = iso1.isosurface(g, lo=bk['origin'], h=res, level=level)
+    verts = verts.astype(np.float32)
     faces = faces.astype(np.uint32)
     if smooth_normals:
         grad = np.gradient(g, res)                     # d/dx, d/dy, d/dz, axis order (x,y,z)
