@@ -4168,3 +4168,30 @@ Re-taken with the edge excluded and coincident ends allowed:
 - tower after 1 round, 63 open: 13 tips, 6 inside-partner, 2 coincident (21 T-junctions), 26 no collinear partner, 16 partner not overlapping.
 
 What that says about the pass: round 1 fixes 162 of the 182 T-junctions on the tower and then stops at a body whose remaining 42 non-T-junction edges it has no operation for, of which 26 have no partner anywhere on the body. A missing neighbour is not a stitching failure, and the tolerance finding of 2:17 covers the 19 T-junctions that remain, not the 42.
+
+## 2:54 AM — the splitter case, hand-checkable: 0 overshoots, and 10 of 18 remaining edges have no neighbour piece at all
+CASE: cube [-1,1]^3 minus a box rotated 30 degrees about z, pushed through the +z face and the +x side. Pieces + weld + first area filter, repair NOT run. tol 3.842e-09, wtol 1.153e-05. Pieces A 42 (kept 37), B 32 (kept 28).
+
+Main's three numbers, answered:
+1. THE OVERSHOOT IS ZERO. Of the 44 open half-edges on the raw body: 25 are an edge lying inside a longer partner, 9 are a tip the pass can split here, 8 have no collinear partner, 2 have a partner that does not overlap, and **0 are the true mutual overshoot** I built by hand in the two-triangle control. So the class I invented does not occur in a case the splitter built. The hand-built control was a case that does not arise, which is worth knowing before anyone trims anything.
+2. WHERE THE PARAMETERS CAME FROM, for the class that does occur: the open edges are the ends of pieces that were cut at parameters the splitter chose, and 25 of 44 lie strictly inside a longer partner - the two sides subdivided the same line at different parameters.
+3. A SPLITTER CHOOSING AT THE INTERSECTION: on this case it would have produced neither the 25 inside-partner edges nor the 9 tips, because both sides would have ended at the same points. That remains analytic; what is measured is that the case the splitter builds contains no overshoot to trim, so trimming is not the repair.
+
+THE PASS ON THIS BODY, one round at a time at the shipped tolerance: 44 -> 18 open half-edges in round 1 (65 -> 77 faces), then `no-splits-found` and 18 unchanged for rounds 2 to 6. So the splitter-built case reproduces the tower's behaviour in miniature: the pass closes part of it and stalls.
+Of those 18, 10 have NO collinear partner. For the first four of the 10 I searched every piece the splitter produced, kept and dropped, for an edge collinear with and overlapping the open edge: **no piece owns one in any of the four**. The neighbour was NEVER CREATED. Not dropped by the area filter, not lost in the weld - never produced. That is the missing-piece defect, it reproduces on a body small enough to check by hand, and it is the next thing to chase.
+
+Tolerance check on the classification, because a tolerance that decides the answer is the defect one level down: at 0.1x, 1x and 10x the collinearity tolerance the count of open edges with a collinear overlapping partner is 8 of 18 at all three settings. The classification does not move with the tolerance.
+
+## 2:55 AM — THE FAMILY: a green produced by the thing it is supposed to rule out
+The shortest test for the whole class: ASK WHETHER THE NUMBER COULD HAVE COME OUT DIFFERENTLY. If it could not, nothing was measured.
+1. A CHECK THAT NEVER RAN. Looks like: a test reports OK. Caught by: noticing zero tests were collected. Cheapest earlier test: assert the number of things checked is greater than zero, in the same line that reports success.
+2. A METRIC WHOSE CEILING IS THE INSTRUMENT. Looks like: a count that always reads as good. Caught by: re-running with a different instrument. Cheapest earlier test: ask what the maximum and minimum possible values of the metric are, and whether the observed value is the maximum.
+3. A GREEN THAT DEPENDS ON A DELETION. Looks like: 6 open half-edges became 4 while 0.5 of 0.7 m2 left the body. Caught by: counting the geometry as well as the defect. Cheapest earlier test: assert the total area or volume is unchanged whenever a pass claims an improvement.
+4. A COUNT OVER THE WRONG SET. Looks like: "the far-field triangles were deleted". Caught by: counting the output faces directly. Cheapest earlier test: name the set in the same line as the number.
+5. AN ID USED AS AN IDENTITY. Looks like: a 9-loop decomposition. Caught by: grouping by coordinate instead of vertex id. Cheapest earlier test: any join or grouping across a weld, checked against a coordinate-keyed version.
+6. A TOTAL OVER A SET THAT EXCLUDED THE THING BEING MISSED. Looks like: "part of the cut surface is missing". Caught by: summing the kept pieces against the analytic intersection area. Cheapest earlier test: check the sum against an independent quantity, not against itself.
+7. A PRINTED NUMBER COMPARED AGAINST EXACT IDS. Looks like: "11 honest vertices". Caught by: comparing exact coordinates. Cheapest earlier test: never compare a rounded print to an exact identifier.
+8. A BROAD-PHASE LIST READ AS A GEOMETRIC STATEMENT. Looks like: "the pair was never made". Caught by: classifying each point by what it lies inside. Cheapest earlier test: state what the candidate set can and cannot contain before using it.
+9. A SEARCH THAT CANNOT FAIL. Looks like: "225 of 225 open edges", 100% of anything. Caught by: excluding the edge from being its own partner. Cheapest earlier test: ask whether the query could return zero, and if not, fix the query before trusting the count.
+10. A TEST THAT ANSWERS A WEAKER QUESTION. Looks like: "all 63 remaining edges are T-junctions" (a vertex inside a span is not a collinear partner). Caught by: requiring the partner to be collinear and to overlap. Cheapest earlier test: write down the question in one sentence and check the predicate against it word by word.
+11. A TOLERANCE THAT DECIDES THE CLASSIFICATION. Looks like: a class count that moves when the tolerance moves. Caught by: re-running at 0.1x and 10x. Cheapest earlier test: report the count at three tolerances by default.
