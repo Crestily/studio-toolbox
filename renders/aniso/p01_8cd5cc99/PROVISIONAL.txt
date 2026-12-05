@@ -1,0 +1,5 @@
+PROVISIONAL, WITHDRAWN. Do not quote ratio.json or ratio.png from this directory.
+Reason: the spectral peak estimator (axis-marginal power, 5-bin smoothing, parabolic refinement) reads
+  axial sinusoids with per-axis error +4.2% at 10 mm, +2.3% at 5, +1.7% at 3.33, -0.7% at 12 (not constant)
+  oblique plane-wave fields with ratio errors of -7.3% (spec 2) and +32% (spec 3).
+Autocorrelation fails the same oblique case (12/3, 11/5). See docs/LOG_msc1.md.
