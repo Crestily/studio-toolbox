@@ -2421,3 +2421,18 @@ SET. Unchanged at 235 s of a 192 s admission limit, so still no gate green and s
 WHAT THIS SAYS ABOUT THE "GROWN n.nx ITS NOTE" FLAG. Two of the three flags were real defects (405x and 1308x redundant work, far outside any swing) and the third was the box. The signal has a floor at the box's own swing, 2.2-2.4x, because it compares a measurement against a number recorded at an unknown load - sheet_min_chunked is flagged 2.9x tonight on the same basis. So a flag between 1x and the swing means nothing; above the swing it is worth a look, which is exactly what happened here. Worth fixing in the plan later: store the load beside the note, or compare against the pin's own recorded range.
 
 SET: 235 s -> 212 s of a 192 s admission limit (240 s ceiling), 42 pins priced, 0 unmeasured, 23 s recovered. 20 s still to find. Unit 1 (formcheck1 alone) is still refused at 47 s x 2.34 = 110 s against the 100 s bound.
+
+## 2026-12-05 07:26 - the GROWN flag gets a floor, and slab1_seam's edge count stops being a Python loop
+
+FAMILY ENTRY, third member of the same shape as the ceiling string and the zero-second cache: WORK DONE PER CALLER THAT IS A PROPERTY OF THE THING BEING CALLED.
+1. code_stamp() hashed every file under core/ and ran two git commands, once per read-set name, 418 times, to answer one question about the environment (test_env_audit, 78d1b82).
+2. _module_getattr() parsed a whole module to look for a module-level __getattr__, once per REFERENCE, 1308 times, when it is a property of the file (test_scene_refs, 6d555ec).
+3. The GROWN flag compared a measurement against a note written at an unknown load, so its floor was zero and its noise was the box's own 2.2-2.4x swing (this entry).
+Each one is memoised on its arguments or given a floor that means something; in every case the value a caller gets is the value the first caller measured, and a genuine change still recomputes.
+
+THE FLAG'S FLOOR. It now fires only when the measured cost is above max(1.5, the box's swing) times the note, and says the swing in the message. check_face_csr at 2.0x no longer appears at all (it had not grown: the same pin at the note's own commit took 16.38 s against 16.3 s today). sheet_min_chunked at 2.9x still appears, correctly, because 2.9 is above the 2.34 swing - and the parent's instruction stands: a flag is not a finding, so it gets read rather than acted on.
+
+SLAB1_SEAM, 78.7 s -> 62.3 s (51f6179). Phase b spent 11.7 s of its 37 s in the pin's own `closed()`: a per-face Python loop building a dict of `tuple(sorted(...))` keys to count distinct edges - 17 million dict lookups and 15 million sorts - for a set that is arithmetic on the face array. Now one integer key per corner pair (lo * n + hi), np.unique counts them, and chi / boundary / >2 follow from the counts. The loop is kept as closed_loop as the reference.
+Identity, exactly: 60 random meshes (some with boundary, some doubled into closed-ish surfaces), the empty mesh and a single triangle all agree with closed_loop, and all three phases print byte-identical output before and after (phases a/b/c diffed line by line, 13/14/8 lines). Costs recorded through the gate: a 23.13 s, b 24.89 s, c 14.32 s, all green.
+
+SET: 235 s -> **196 s** of a 192 s admission limit (240 s ceiling), 42 pins priced, 0 unmeasured. 39 s recovered in this pass, 4 s short of the admission limit. Unit 1 is still refused at 47 s x 2.34 = 110 s against the 100 s bound, so formcheck1 is the last thing standing between this branch and a green.
