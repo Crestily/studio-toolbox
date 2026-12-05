@@ -460,3 +460,14 @@ Both at z about 12.1, in drum 2 (z 8 to 16), on the wall at about (6.2, -8.1), n
 (normal 0.574 0.819 0). Partners: 42030 and 42031 are a coincident pair with OPPOSITE normals (same centroid, 0.0156 m2 each), i.e. a doubled
 sheet. The other four faces (areas 0.0007 to 0.0635 m2) have NO coincident partner: coplanar slivers, not duplicates.
 self_intersection_report: FAIL, 0 crossing pairs, 10 duplicate faces. coincident_triangles: 10.
+
+## 4-way edges: both counts are right, they measure different things (pinned mesh tests/data/tower_merged_*.npy, commit below)
+bool1.check on the stored arrays: 0 non-manifold, 0 boundary, 35140 vertices. formcheck1.Mesh welds first: 35066 vertices (74 merged), 2 non-manifold
+edges, 0 boundary; bool1.check on those welded arrays also gives 2. So the 4-way edges are not an indexing artefact: they appear when the weld joins
+the distinct vertices of the doubled sheet (faces 42030/42031) with their neighbours. Unwelded the mesh is manifold; welded it is not. The tower's
+verdict says "MERGED body NOT manifold (formcheck1, after weld)" and stays PARTIAL on foldbacks and creases because formcheck1 refuses a welded mesh with them.
+## Cutter-offset hypothesis TESTED on drum 2 (scripts/probe_drum_cutter_offset.py 1 0.5 DS...), not confirmed
+Cutters shifted along their depth axis by ds, duplicate faces after the openings / after the hollow:
+  ds  0.000: 0 / 2     ds +0.050: 2 / 2     ds -0.050: 0 / 2     ds +0.200: 2 / 4
+At ds 0 the duplicates are NOT there after the openings are cut (0) and appear at the hollowing subtract (2). Shifting the cutters did not remove them
+at either sign. So the cutter plane is not the cause on this drum; the hollow step is where they enter.
