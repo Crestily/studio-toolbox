@@ -994,7 +994,18 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     LAST.pop('reweld_mult', None); LAST.pop('fins_dropped', None); LAST.pop('retry_how', None)
     best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0; bd_raw = bd   # raw = before any repair; every
     # report quotes BOTH from here on: a filter reported as a fix makes the queue look shorter than it is.
-    if bd == 0: LAST['retries'] = 0; LAST.pop('defects', None); return _trust(best) if len(best[1]) else best
+    if bd == 0:
+        # A CLEAN RESULT IS NOT A RESULT THAT NEEDS NO CLEANING: a fin (two faces on the same three vertices, opposite winding) is
+        # perfectly manifold, so check() reports the result clean and the ladder below never runs the one step that removes it. Fin
+        # dropping is volume-preserving and returns the input untouched when there are none, so it runs unconditionally.
+        Vf, Ff, nf = drop_fins(best)
+        if nf:
+            best = _compact(Vf, Ff) if '_compact' in globals() else (Vf, Ff)
+            LAST['fins_dropped'] = nf; LAST['fins_dropped_clean'] = True
+            if not QUIET_RETRY:
+                print('bool1.%s: %d fin pair(s) dropped from a CLEAN result (manifold, zero volume, invisible to the defect gate)' % (op, nf),
+                      file=__import__('sys').stderr)
+        LAST['retries'] = 0; LAST.pop('defects', None); return _trust(best) if len(best[1]) else best
     first = best; v_first = volume(first)
     Vf, Ff, nf = drop_fins(best)
     if nf:

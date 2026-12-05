@@ -647,3 +647,19 @@ one's cleanup. The debris does not accumulate; it is transient.
 
 FIX (next): run drop_fins() unconditionally (it is volume-preserving and returns the input untouched when there are none), not only on
 the defective path, then check whether the 18872-face result then has the same component count as level 3.
+
+## 4 Dec 4:09 PM - the fix: drop_fins runs on CLEAN results too; level 2 goes from 4 components to 1
+
+_bool2 now runs drop_fins() on the zero-defect path as well, because a fin is manifold and therefore invisible to the defect gate.
+Level-2 step of the 28x10 stack, before and after:
+  before: 18872 faces, 0 nm, 0 flip, 0 boundary, FOUR components, one 2-face fin at -1.4e-19, coincident_triangles 18
+  after:  18870 faces, 0 nm, 0 flip, 0 boundary, ONE component, no debris, coincident_triangles 12
+So the fin was the whole of the component difference: one 2-face fin pair removed (volume-preserving, 9.95e-15 relative reported on the
+other step's ladder), and the debris finding closes with a one-line cause and a one-line fix.
+
+RULE: A CLEAN RESULT IS NOT A RESULT THAT NEEDS NO CLEANING. Any repair step that is volume-preserving and idempotent runs
+unconditionally; gating repairs on a diagnostic only ever repairs what the diagnostic can see, and a fin is invisible to check() by
+construction.
+
+Named separately: coincident_triangles on this result is 12 (18 before the fin drop), a different class from the fin - faces sharing
+geometry with a neighbour rather than a sliver of their own. Reported here so the number appears in a table, not only in a diagnostic.
