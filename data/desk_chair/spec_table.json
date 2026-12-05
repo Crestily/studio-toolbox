@@ -149,7 +149,7 @@
   "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  },
  "roll1.joint_axis": {
-  "state": "unresolved",
+  "state": "rule",
   "value": [
    -0.309017,
    -0.951057,
@@ -157,8 +157,17 @@
   ],
   "unit": "direction",
   "source": "spec.json joint roll1 axis [-0.309017, -0.951057, 0.0]",
-  "settle": "the viewer turns a joint about one letter (x, y or z); this axis is not a world axis, so it needs an arbitrary-axis slider before it can be driven",
   "motion": "rotation"
+ },
+ "roll1.joint_range": {
+  "state": "assumed",
+  "value": [
+   0.0,
+   360.0
+  ],
+  "unit": "deg",
+  "motion": "rotation",
+  "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  },
  "swivel2.joint_axis": {
   "state": "rule",
@@ -178,7 +187,7 @@
   "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  },
  "roll2.joint_axis": {
-  "state": "unresolved",
+  "state": "rule",
   "value": [
    0.809017,
    -0.587785,
@@ -186,8 +195,17 @@
   ],
   "unit": "direction",
   "source": "spec.json joint roll2 axis [0.809017, -0.587785, 0.0]",
-  "settle": "the viewer turns a joint about one letter (x, y or z); this axis is not a world axis, so it needs an arbitrary-axis slider before it can be driven",
   "motion": "rotation"
+ },
+ "roll2.joint_range": {
+  "state": "assumed",
+  "value": [
+   0.0,
+   360.0
+  ],
+  "unit": "deg",
+  "motion": "rotation",
+  "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  },
  "swivel3.joint_axis": {
   "state": "rule",
@@ -207,7 +225,7 @@
   "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  },
  "roll3.joint_axis": {
-  "state": "unresolved",
+  "state": "rule",
   "value": [
    0.809017,
    0.587785,
@@ -215,8 +233,17 @@
   ],
   "unit": "direction",
   "source": "spec.json joint roll3 axis [0.809017, 0.587785, 0.0]",
-  "settle": "the viewer turns a joint about one letter (x, y or z); this axis is not a world axis, so it needs an arbitrary-axis slider before it can be driven",
   "motion": "rotation"
+ },
+ "roll3.joint_range": {
+  "state": "assumed",
+  "value": [
+   0.0,
+   360.0
+  ],
+  "unit": "deg",
+  "motion": "rotation",
+  "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  },
  "swivel4.joint_axis": {
   "state": "rule",
@@ -236,7 +263,7 @@
   "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  },
  "roll4.joint_axis": {
-  "state": "unresolved",
+  "state": "rule",
   "value": [
    -0.309017,
    0.951057,
@@ -244,7 +271,16 @@
   ],
   "unit": "direction",
   "source": "spec.json joint roll4 axis [-0.309017, 0.951057, 0.0]",
-  "settle": "the viewer turns a joint about one letter (x, y or z); this axis is not a world axis, so it needs an arbitrary-axis slider before it can be driven",
   "motion": "rotation"
+ },
+ "roll4.joint_range": {
+  "state": "assumed",
+  "value": [
+   0.0,
+   360.0
+  ],
+  "unit": "deg",
+  "motion": "rotation",
+  "source": "continuous joint: the lane never set a limit, so this is the full turn as a slider range, chosen here and marked assumed rather than rule"
  }
 }

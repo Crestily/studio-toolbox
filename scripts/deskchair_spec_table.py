@@ -43,13 +43,12 @@ def cells(spec):
         n = j['name']; ax = j['axis']; letter = axis_letter(ax)
         prism = (j['type'] == 'prismatic')
         axv = [round(float(x), 6) for x in ax]
-        if letter:
-            T[n + '.joint_axis'] = dict(state='rule', value=letter, unit='direction', source='spec.json joint %s axis %s' % (n, axv), motion='prismatic' if prism else 'rotation')
-        else:
-            T[n + '.joint_axis'] = dict(state='unresolved', value=axv, unit='direction', source='spec.json joint %s axis %s' % (n, axv),
-                                        settle='the viewer turns a joint about one letter (x, y or z); this axis is not a world axis, so it needs an arbitrary-axis slider before it can be driven', motion='rotation')
-        if not letter:
-            continue
+        # the axis as certified: a world axis is written as its letter, anything else as the vector itself.
+        # A vector axis was unresolved until the viewer could turn about an arbitrary axis; it can now, so the
+        # recorded vector is the rule and there is nothing left to settle.
+        T[n + '.joint_axis'] = dict(state='rule', value=(letter if letter else axv), unit='direction',
+                                    source='spec.json joint %s axis %s' % (n, axv),
+                                    motion='prismatic' if prism else 'rotation')
         if prism:
             lo, hi = j['range_m']
             T[n + '.joint_range'] = dict(state='rule', value=[float(lo), float(hi)], unit='m', motion='prismatic',
