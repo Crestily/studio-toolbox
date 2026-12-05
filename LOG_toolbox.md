@@ -2040,3 +2040,20 @@ about whose diff it was reading.
 
 NOT DONE, and named so it is not mistaken for done: load is recorded on every measurement but the older entries carry the load of the run
 that wrote them and nothing re-measures them; the ceiling is enforced in the plan and by commit.sh, not inside pins.py's own --check path.
+
+## Every refusal names its guard, and every bypass names what it turns off (2026-12-05, 02:01)
+
+FOUND BY THE COMPILER AGENT: STUDIO_ALLOW_OVERSIZE=1 printed that the guard was disabled and then refused anyway. The mechanism is
+that the flag sets the WINDOW to 1000 s, which turns off the window guard, and the unit was then refused by the BOUND guard
+(STUDIO_PIN_BOUND, 100 s) - a different guard, whose message did not say so. A bypass that reports having done something it did not do
+is worse than no bypass: the operator believes a guard is overridden and the run refuses for a reason they can no longer see.
+
+So the refusals now name themselves: REFUSED BY THE WINDOW GUARD, REFUSED BY THE BOUND GUARD (with the bound it read),
+REFUSED BY THE FLOOR RULE, REFUSED BY THE CEILING. And the oversize bypass states exactly what it turns off and what it does not: the
+window guard, and NOT the bound, ceiling, floor or never-ran rules - so a unit over the bound is KILLED and that is exit 7 UNOBSERVED,
+not red. Proved by running --check with STUDIO_PIN_BOUND=1: "REFUSED BY THE BOUND GUARD (STUDIO_PIN_BOUND=1 s): unit 1 of 6 is
+estimated at ~41 s ... worst case is 49 s against a 1 s bound".
+
+STILL OPEN, and next: a pin with no recent measurement whose ESTIMATE times the swing exceeds the bound is refused at any unit count.
+That is refusing to measure a thing in order to protect the measurement; the floor mechanism already has the right shape, and refusal
+belongs to a pin whose recent MEASUREMENT exceeds the bound. Then: load on every cost entry.

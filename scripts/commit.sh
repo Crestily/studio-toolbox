@@ -227,7 +227,7 @@ _window="${STUDIO_WINDOW:-118}"
 # refused by default; running it anyway is a deliberate, printed act, and what it produces if the bound kills it is UNOBSERVED
 # (exit 7), never red. Without an escape the refusal would block every push in the repo until somebody splits a pin at 2 a.m.
 if [ "${STUDIO_ALLOW_OVERSIZE:-}" = "1" ]; then
-  echo "OVERSIZE UNITS ALLOWED (STUDIO_ALLOW_OVERSIZE=1): the 30 per cent guard is DISABLED for this run. A unit that cannot report a verdict inside one window runs anyway, and a bound that kills it is UNOBSERVED (exit 7), not red." >&2
+  echo "OVERSIZE UNITS ALLOWED (STUDIO_ALLOW_OVERSIZE=1). THIS BYPASS TURNS OFF EXACTLY ONE GUARD: the WINDOW guard (a unit priced over 70 per cent of the ${_window:-118} s window). It does NOT turn off the BOUND guard (STUDIO_PIN_BOUND=${PIN_BOUND} s, which kills a unit that runs too long), the ceiling, the floor rule or the never-ran rule. A unit whose worst case exceeds the bound will be KILLED, and a killed bound is UNOBSERVED (exit 7), not red. If the run still refuses, the refusal names the guard that produced it and it is not this one." >&2
   _window="1000"
 fi
 _pin_scope_arg="--scope ${STUDIO_PINS_SCOPE_REF:-origin/main}"
@@ -382,7 +382,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     elif [ "$_e" -gt "$(( _window * 7 / 10 ))" ]; then
       _solo_note=""
       case "$_plan" in *"group $(( ${_u#pin} ))/"*) _cnt="$(printf '%s\n' "$_plan" | awk -v k="${_u#pin}" '$2 ~ "^"k"/" {n=split($0,a,","); print n}')"; [ "$_cnt" = "1" ] && _solo_note=" This unit is a SINGLE pin: --of cannot split it any further, so the PIN itself has to be split - it can never report a verdict inside one window at this cost." ;; esac
-      echo "REFUSED: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound.${_solo_note} The loud escape, if it must run anyway: STUDIO_ALLOW_OVERSIZE=1 (a bound that then kills it is exit 7, UNOBSERVED, not red)." >&2
+      echo "REFUSED BY THE WINDOW GUARD: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound.${_solo_note} The loud escape, if it must run anyway: STUDIO_ALLOW_OVERSIZE=1 (a bound that then kills it is exit 7, UNOBSERVED, not red)." >&2
       exit 8
     fi
     _eb="$_e"
