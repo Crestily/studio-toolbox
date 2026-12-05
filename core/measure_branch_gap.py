@@ -27,7 +27,7 @@ pose, _ = HH.plant(net); net.pose(pose)
 F = net.field
 
 xs = np.linspace(0.92, 0.98, 13); zs = np.linspace(1.55, 1.61, 13)
-ts = np.linspace(-0.004, 0.004, 401)
+ts = np.linspace(-0.0005, 0.0005, 501)   # 2 micrometre steps: the slab came out at 37 micrometres, so 0.02 mm could not resolve it
 X, Z = np.meshgrid(xs, zs, indexing='ij')
 base = np.stack([X.ravel(), np.full(X.size, 0.079), Z.ravel()], 1)
 P = base[:, None, :] + ts[None, :, None] * np.array([0.0, 1.0, 0.0])
@@ -60,6 +60,6 @@ if best[1] is None:
 else:
     print('branch gap %.6f m at (%.4f, %.4f, %.4f), measured along y  [field measure, no cell size]  core %s / core41 %s'
           % (best[0], best[1][0], best[1][1], best[1][2], st['core_commit'], st['core41_commit']), flush=True)
-print('grid: %d lines x %d samples, y half-width 4 mm at 0.02 mm; %d lines had a positive slab'
+print('grid: %d lines x %d samples, y half-width 0.5 mm at 0.002 mm; %d lines had a positive slab'
       % (len(base), len(ts), int(pos.any(1).sum())), flush=True)
 sys.stdout.flush(); os._exit(0)
