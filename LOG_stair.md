@@ -313,3 +313,25 @@ face. Most of the visible area is the TOP SURFACES of material below the plane -
 so the dark cut faces are a minority of the picture. That is correct for a plan section at a height that passes through
 one part of a spiralling stair, and it is the reason the caption says what is dark rather than implying everything
 visible is cut.
+
+### Contact sheet: the section renders, the read-back does not yet work
+
+scripts/stair_contact_section.py cuts a radial vertical plane through the stair's axis at two stations (treads 4 and
+12), caps rail, treads and newel separately, and renders at elevation 0 - so image-vertical IS world z and a vertical
+distance on the sheet needs no foreshortening correction. Build 96d7bb06, gated against the four-view.
+
+What the geometry says, and it is the useful part: rail top 1.85036 at station 4 (nosing 0.95000) and 3.37036 at
+station 12 (nosing 2.47000) - 0.9004 m vertical at both stations, identical to 0.1 mm. The 0.8996 m in the pass report
+is the PERPENDICULAR distance to the rail's surface; the vertical equivalent is 0.9004 m, the ratio being 1/cos(9.724
+deg) = 1.01458 applied to the 25 mm crown. Both numbers describe the same rail and the sheet's subject is the vertical.
+
+Two things this cost, both worth writing down:
+1. n must point AWAY from the tread at the station, or the half that is kept is the half the tread is not in: the tread
+   occupies ph..ph+pitch, so keeping the other half leaves only the nosing edge, a zero-width sliver.
+2. z_rail_centre() returns a HEIGHT. Using it as a radius put the rail 0.8 m outside the frame, and the inclination
+   must be atan2(dz_dth, centreline radius) - using RAIL_R instead of the centreline radius inflated the crown by 8x and
+   turned 0.90 m into 1.08 m.
+
+NOT WORKING: the pixel read-back. Two colour classifiers (tan for the tread's cut face, neutral for the rail's) both
+come back empty at 736 px/m, so the sheet exists and the number does not. The mesh numbers above are what the sheet is
+drawn from, not what has been measured off it - the sheet is not yet evidence for the height claim.
