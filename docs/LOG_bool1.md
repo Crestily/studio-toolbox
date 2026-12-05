@@ -4905,3 +4905,26 @@ every narrowing measured so far - edge-count at 6:54 PM, area overlap now - cost
 where the FACE IS DROPPED, not where the piece is refused. `RESTORE_REFUSED` is not that fix (measured worse on three bodies at 6:26/6:56
 PM). The untried option is committing the accepted pieces of a face and dropping only the refused one - a partial commit, which the code
 currently forbids on purpose, and which therefore needs its own body and its own measurement before it is even a candidate.
+
+## 5:20 AM - CORRECTION of the 5:15 dupe table: the AREAS in it are in the wrong frame. The structural claim stands; the size claim does not.
+
+Checked the frame before letting the 5:15 table stand, and it does not survive: face (1123, 1061, 1130) measures 1.007172e-01 when its ids
+are read from the INPUT vertex array Vm, while the pass recorded its own measure as 8.893980e-06 - a factor of about 11300. The pass works
+on its own vertex array (len 3458 before, 2807 after), so ids taken from a record and looked up in Vm are in a different space. Every area
+in the 5:15 dupe table was computed that way.
+
+WITHDRAWN from 5:15: the size comparisons - "8.968e-03 against 1.710e-02", "6.130e-02 against 2.927e-01", "6.019e-02 against
+1.123e-02", and the sentence "different sizes, up to 5x". Those numbers are not measurements of anything.
+
+WHAT STANDS, because it is an identity comparison inside a single record and needs no coordinates:
+  - each refused piece is a DIFFERENT triangle from the one it matched (different vertex triples, not a re-winding);
+  - each shares exactly ONE directed edge with it (two shared ids out of three);
+  - the matched piece comes from a DIFFERENT parent face in all three cases;
+  - the clause that fired is `new_directed_edge` in all three cases;
+  - L3 has 0 such refusals and loses 0 faces; L4 has 3 and loses 2.
+That is enough for the mechanism claim - the clause refuses adjacency, not duplication - and it is exactly what the clause's own comment
+describes as the fan case. The size argument was decoration and it was wrong.
+
+FIFTH FRAME ERROR OF THE NIGHT, and the same shape as the other four: a number recomputed in a frame other than the one the record was
+taken in. The rule already in this log says a figure names its frame; it needs the sharper form - AN ID IS NOT A COORDINATE, and ids from
+a record may only be resolved in the array that record was written from.
