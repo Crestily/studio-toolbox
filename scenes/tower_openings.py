@@ -172,10 +172,70 @@ def plan_at(Q, seg, s, u, Lp):
     return Q[j] + f * (Q[j + 1] - Q[j]), np.array([d[1], -d[0]])
 
 
+def ring_normals(k, rm, rows_z, phase=0.0):
+    """Every ring opening's outward normal, in the plan's own frame, at each row height: the SURFACE'S OWN NORMAL SET, enumerated rather
+    than assumed. A cover is a statement about this set, not about the continuum of directions a ring could in principle have."""
+    P, Q, seg, s, Lp = plan_arc(k)
+    centres = np.array([rm['seam_pier'] + OPEN[0] / 2.0 + phase + i * rm['module'] for i in range(rm['n'])])
+    out = []
+    for z in rows_z:
+        for u in centres:
+            pt2, nr2 = plan_at(Q, seg, s, u % Lp, Lp)
+            out.append((float(z), np.array([nr2[0], nr2[1]])))
+    return out
+
+
+def patch_cover(k, samples, side_cos, step=0.25):
+    """THE MINIMAL COVER OF THE SURFACE'S OWN NORMAL SET at this criterion, and every direction it leaves uncovered.
+
+    Not a count: the criterion keeps a normal whose direction is within acos(side_cos) of a patch direction, so the question is which set of
+    directions covers the normals this surface actually has. Greedy: take the direction that covers the most still-uncovered normals, repeat.
+    Candidates are drawn from the normal set itself, since the best direction for a cluster of normals is one of them.
+    Returns (turns, uncovered) - `uncovered` is the list of (z, normal) the chosen set cannot reach, which is the report the two-direction rule
+    never made: it did not fail to place those openings, it never considered them."""
+    if not samples:
+        return [], []
+    # The comparison is in the PLAN's frame: ring_placements twists both the normal and the patch direction by the drum's ramp, so the two
+    # cancel and a patch direction is fixed in the plan frame by its turn alone. Getting this wrong costs openings - a cover computed in the
+    # twisted frame left 7 of 132 unplaced while reporting zero uncovered.
+    ang = np.array([np.degrees(np.arctan2(n[1], n[0])) % 360.0 for _, n in samples])
+    cand = np.unique(np.round(ang / step) * step) % 360.0
+    def pdir(t):
+        return np.array([np.sin(np.radians(t)), -np.cos(np.radians(t))])
+    turns = []
+    left = np.ones(len(samples), bool)
+    while left.any():
+        best, best_n = None, -1
+        for t in cand:
+            d = pdir(t)
+            cov = int((np.array([samples[i][1] @ d for i in np.nonzero(left)[0]]) > side_cos).sum())
+            if cov > best_n:
+                best, best_n = t, cov
+        if best is None or best_n <= 0:
+            break
+        turns.append(float(best))
+        d = pdir(best)
+        for i in np.nonzero(left)[0]:
+            if float(samples[i][1] @ d) > side_cos:
+                left[i] = False
+    return turns, [samples[i] for i in np.nonzero(left)[0]]
+
+
+def patch_turns(side_cos):
+    """The continuum bound, kept for reference and for a surface with no enumerable normal set: one direction covers 2*acos(side_cos) of the
+    normal circle, so a full turn needs at least ceil(pi / acos(side_cos)) of them. NOT the rule - the rule is patch_cover over the surface's
+    own normals; a fixed count is how a general rule becomes an object-specific one."""
+    half = float(np.arccos(np.clip(float(side_cos), -1.0, 1.0)))
+    n = int(np.ceil(np.pi / max(half, 1e-9)))
+    return [360.0 * i / n for i in range(n)]
+
+
 def ring_placements(k, rm, rows_z, turn, phase=0.0):
-    """Every opening of the module rule's ring, at each row height, whose outward normal is within side_cos of this drum's direction at that
-    height - the SAME patch criterion face_array uses, applied to the ring's own positions instead of to a grid the patch invents.
-    Returns (mats, info): one 4x4 per placement, and the wrap measured where a cut opening sits past the flat run's end."""
+    """Every opening of the module rule's ring, at each row height, whose outward normal is within side_cos of ONE OF the patch directions
+    (`turn` as a scalar keeps the old two-patch behaviour; a list is the derived set from patch_turns). The criterion is unchanged - only the
+    set of directions it is applied against. Returns (mats, info): one 4x4 per placement, and the wrap measured where a cut opening sits past
+    the flat run's end."""
+    turns = [float(turn)] if np.isscalar(turn) else [float(t) for t in turn]
     P, Q, seg, s, Lp = plan_arc(k)
     n, m, p, w = rm['n'], rm['module'], rm['seam_pier'], OPEN[0]
     centres = np.array([p + w / 2.0 + phase + i * m for i in range(n)])
@@ -184,24 +244,28 @@ def ring_placements(k, rm, rows_z, turn, phase=0.0):
     mats = []; wrap = []; cut = 0
     for z in rows_z:
         f = 1.0 - TAPER * (z - k * DRUM_H) / DRUM_H; ang = np.radians(TWIST * z / DRUM_H)
-        c_, s_ = np.cos(ang), np.sin(ang); dirv = side_dir(k, turn)(z)
+        c_, s_ = np.cos(ang), np.sin(ang)
+        dirs = [(tv, side_dir(k, tv)(z)) for tv in turns]
         for u in centres:
             pt2, nr2 = plan_at(Q, seg, s, u, Lp)
             nr = np.array([nr2[0] * c_ - nr2[1] * s_, nr2[0] * s_ + nr2[1] * c_])     # the normal turns with the drum
-            if float(nr @ np.array(dirv[:2])) <= SIDE_COS: continue
+            hit = [(tv, d) for tv, d in dirs if float(nr @ np.array(d[:2])) > SIDE_COS]
+            if not hit: continue
+            tv = hit[0][0]
             pos = np.array([(pt2[0] * f) * c_ - (pt2[1] * f) * s_, (pt2[0] * f) * s_ + (pt2[1] * f) * c_, z])
             Z = np.array([nr[0], nr[1], 0.0]); Y = np.array([0.0, 0.0, 1.0]); X = np.cross(Y, Z)
             M = np.eye(4); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = X, Y, Z, pos
             mats.append(M); cut += 1
             # how far past the flat run's end this opening sits, on whichever face it is on
             uu = u % Lp
-            if turn == 0.0:                      # the front flat run straddles the seam at u = 0, so it has TWO ends
+            if abs(((tv + 180.0) % 360.0) - 180.0) < 1e-6:   # the front flat run straddles the seam at u = 0, so it has TWO ends
                 over = 0.0 if (uu <= flat_half or uu >= Lp - flat_half) else min(uu - flat_half, (Lp - flat_half) - uu)
-            else:                                # the back flat run straddles u = Lp/2
+            else:                                            # the far flat run straddles u = Lp/2
                 ctr = Lp / 2.0; over = max(abs(uu - ctr) - flat_half, 0.0)
-            if over > 0: wrap.append((over, float(np.degrees(np.arccos(min(1.0, abs(float(nr @ np.array(dirv[:2])))))))))
+            if over > 0: wrap.append((over, float(np.degrees(np.arccos(min(1.0, abs(float(nr @ np.array(hit[0][1][:2])))))))))
     info = dict(cut=cut, wrap_m=(max(w[0] for w in wrap) if wrap else 0.0),
-                wrap_deg=(max(w[1] for w in wrap) if wrap else 0.0), corner_arc=0.25 * 2 * np.pi * r, n_wrap=len(wrap))
+                wrap_deg=(max(w[1] for w in wrap) if wrap else 0.0), corner_arc=0.25 * 2 * np.pi * r, n_wrap=len(wrap),
+                turns=turns)
     return mats, info
 
 

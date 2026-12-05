@@ -995,3 +995,22 @@ general rule to implement is therefore: the patch count is DERIVED from the crit
 normal set), not fixed at two, and the rule must REPORT any direction it cannot represent instead of silently never considering it.
 (Note the 2-direction row reads 49 here against the 58 measured through ring_placements: ring_placements turns its patch directions with the drum
 per row, this sweep does not. The comparison across patch counts is what the table is for; the 2-direction row is not a correction of 58.)
+
+### The patch rule implemented as a COVER, and all 132 openings place
+scenes/tower_openings.py: ring_normals(k, rm, rows_z, phase) enumerates every ring opening's outward normal at each row height - the surface's
+OWN normal set, not a continuum - and patch_cover(k, samples, side_cos) takes the minimal greedy cover of that set at the criterion and returns
+(turns, uncovered). patch_turns stays only as the continuum bound, named as such, and is no longer the rule. build() now calls the cover and
+PRINTS the uncovered count, so a surface nobody has tried yet reports the directions it cannot represent instead of silently never considering
+them. Verified through the scene's own ring_placements at phase 0.00, criterion unchanged:
+  drum 0: 90 normals, cover 7 directions, 0 uncovered, 45 of 45 openings placed
+  drum 1: 74 normals, cover 7, 0 uncovered, 37 of 37
+  drum 2: 58 normals, cover 7, 0 uncovered, 29 of 29
+  drum 3: 42 normals, cover 6, 0 uncovered, 21 of 21
+  total 132 of 132 openings placed (against 58 under the two-patch rule)
+One bug found and fixed on the way, worth recording because it is the kind that reports success while failing: the first cover compared the
+plan-frame normal against a TWISTED patch direction and reported zero uncovered while ring_placements placed only 125 of 132. The comparison has
+to be in one frame - ring_placements twists the normal and the direction together, so a patch direction is fixed in the plan frame by its turn
+alone. A cover that says zero uncovered while the placement count disagrees means one of the two is in the wrong frame, and the count is the one
+measured on the object.
+Build state, stated the way main ruled it must be: THE SCENE DOES NOT BUILD UNDER THE BOOLEAN IN THE TREE AS OF ff78ea5 AND LATER, and the cause
+is under investigation in the boolean (a refused split deletes its parent face and adds nothing), not in this scene.
