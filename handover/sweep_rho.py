@@ -13,7 +13,7 @@ Refuses to run on a dirty tree: a number from a dirty tree has no provenance.
 import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
-import provenance as prov
+import prov1 as prov
 import skin1 as S
 import skin_horse as HH
 from scipy.spatial import cKDTree as KDT
@@ -40,8 +40,9 @@ def closest(V, F, vb):
 
 
 rho = float(sys.argv[1]); h = float(sys.argv[2]); box = int(sys.argv[3])
-commit = prov.require_clean('handover/sweep_rho.py')
-st = prov.stamp(commit)
+prov.assert_clean(None, 'handover/sweep_rho.py')
+st = prov.stamp_fields()
+snap = prov.snapshot()
 lo, hi = BOX[box]
 HH.COLLAR = 1.0; HH.JOINT_K['head'] = rho
 net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K)
@@ -52,9 +53,9 @@ m = (mid[:, 0] > 0.85) & (mid[:, 0] < 1.00) & (mid[:, 2] > 1.45) & (mid[:, 2] < 
 c = ca[m]
 vb = (V[:, 0] > 0.85) & (V[:, 0] < 1.00) & (V[:, 2] > 1.45) & (V[:, 2] < 1.75)
 cb, where = closest(V, F, vb)
-print('rho %.3f  h %.4f  box %d  verts %d  edges>25 %d of %d (%.2f%%)  folds %d  closest %.4f m = %.2f cells  core %s / core41 %s'
+print('rho %.3f  h %.4f  box %d  verts %d  edges>25 %d of %d (%.2f%%)  folds %d  closest %.4f m = %.2f cells  %s'
       % (rho, h, box, len(V), int((c > 25).sum()), int(m.sum()), 100 * np.mean(c > 25),
-         int((c > 150).sum()), cb, cb / h, st['core_commit'], st['core41_commit']), flush=True)
+         int((c > 150).sum()), cb, cb / h, prov.stamp(snap, ph=prov.phase(lo, h))), flush=True)
 if where is not None:
     print('  closest pair midpoint %.4f %.4f %.4f' % tuple(where), flush=True)
     print('  NOTE closest approach here is a min distance between band VERTICES that do not share an edge: an UPPER BOUND on the surface separation, tightening as h falls. It says the true gap is at most this, never more.', flush=True)

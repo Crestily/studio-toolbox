@@ -15,12 +15,12 @@ Reported: the narrowest positive slab in metres and where it is. No cells column
 import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'scenes')]
-import provenance as prov
+import prov1 as prov
 import skin1 as S
 import skin_horse as HH
 
-commit = prov.require_clean('core/measure_branch_gap.py')
-st = prov.stamp(commit)
+prov.assert_clean(None, 'core/measure_branch_gap.py')
+st = prov.stamp_fields()
 HH.COLLAR = 1.0; HH.JOINT_K['head'] = 0.090
 net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap='round', joint_k=HH.JOINT_K)
 pose, _ = HH.plant(net); net.pose(pose)
