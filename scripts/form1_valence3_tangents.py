@@ -76,6 +76,15 @@ def main():
         print('  %s: angle %.6f deg, deviation from collinear %.6f deg' % (name, ang, dev))
         if dev > 1e-6:
             ok = False
+    # THE PARTITION, which is the go/no-go for a vertex patch: the three patches plus the wedge must tile the circle.
+    wedge = angle(-Sv, -Su)
+    tot = thA + thB + thC + wedge
+    print('')
+    print('  THE WEDGE between B\'s far edge (-Sv) and C\'s far edge (-Su): %.6f deg' % wedge)
+    print('  A %.6f + B %.6f + C %.6f + vertex patch %.6f = %.6f' % (thA, thB, thC, wedge, tot))
+    print('  so a vertex patch whose two edges lie ON B\'s and C\'s far edges has corner %.6f at V and the partition is %.6f'
+          % (wedge, tot))
+
     print('')
     print('VERDICT: %s' % ('all three seams can be made antiparallel - a split-the-angle rule would close it'
                            if ok else 'the three corner angles do not partition 360 deg, so NO assignment of the three seam '
