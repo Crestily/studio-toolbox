@@ -19,6 +19,8 @@ SRC = [('front', 'renders_adv1/twr_p62_front.png', 'front  az 0 deg'),
        ('side', 'renders_adv1/twr_p62_side.png', 'side  az 90 deg'),
        ('back', 'renders_adv1/twr_p62_back.png', 'back  az 180 deg'),
        ('plan', 'renders_adv1/twr_p62_top.png', 'plan  from above')]
+F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
+F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
 panels = []
 for key, path, label in SRC:
     im = Image.open('/downloads/' + path).convert('RGB')
@@ -32,7 +34,21 @@ for key, path, label in SRC:
         raise SystemExit('no subject found in %s' % path)
     m = 26
     box = (max(0, xs.min() - m), max(0, ys.min() - m), min(im.width, xs.max() + m), min(im.height, ys.max() + m))
-    panels.append((key, im.crop(box), label, int(ys.max() - ys.min() + 1)))
+    _crop = im.crop(box)
+    if key == 'front':
+        # THE SHEET ASSERTS AN OPENING IT CANNOT SHOW: at this scale 2400 x 1200 mm is 11 by 5 px, so the headline sentence
+        # has to be made checkable rather than asserted. A box at z = 33.00 with a leader to the detail render.
+        _cx = _crop.width // 2
+        _cy = int((ys.max() - box[1]) - 33.0 * px_per_m)
+        _d = ImageDraw.Draw(_crop)
+        _d.rectangle([_cx - 8, _cy - 6, _cx + 8, _cy + 6], outline='#c00')
+        # the label goes LEFT of the box: on the right it ran past the panel edge and was clipped, which is the same
+        # defect as a caption that overlaps its value
+        _pw = _crop.width
+        _d.line([_cx + 8, _cy, _pw - 10, _cy - 14], fill='#c00')
+        for _j, _t in enumerate(('opening z 33.00', 'detail p64')):
+            _d.text((_pw - 6 - _d.textlength(_t, font=F2), _cy - 30 + _j * 13), _t, font=F2, fill='#c00')
+    panels.append((key, _crop, label, int(ys.max() - ys.min() + 1)))
     print('[sheet] %-5s crop %s  subject %d px tall  %.3f m at %.3f px/m' % (key, box, panels[-1][3], panels[-1][3] / px_per_m, px_per_m), flush=True)
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
@@ -80,9 +96,9 @@ dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  commit %s
 inset = [p for p in panels if p[0] == 'plan'][0][1]
 # 1.5x, and placed AFTER the fourth panel rather than in the right-hand margin: at 2.5x the inset was wider than the
 # margin and it covered the plan panel it is meant to explain. A drawing that hides its own source is worse than no inset.
-_INS = 1.5
+_INS = 1.2
 ins2 = inset.resize((int(inset.width * _INS), int(inset.height * _INS)), Image.LANCZOS)
-ix = 40 + 4 * pw + 3 * gap + 12; iy = 40 + 34 + 10
+ix = 40 + 3 * pw + 3 * gap + 12; iy = 40 + 34 + 10
 img.paste(ins2, (ix, iy))
 dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outline='#888')
 _cap = 'plan enlarged 1.5x: %.3f px/m, not the sheet scale' % (px_per_m * _INS)

@@ -230,3 +230,14 @@ edge. The sheet states, in its own lines: THIS SHEET IS ONE OBJECT - the tower w
 z = 30/60/90/120 are terrace slab edges catching the key light, not a shading artefact.
 It is at 4.534 px/m against p52's 6.539, because p62 was rendered at 560x760 rather than 800x1096; a finer sheet is a
 re-render, not a recompose.
+
+### The sheet makes its headline checkable, and its open list is not empty
+
+A callout at z = 33.00 on the front elevation with a leader to "opening z 33.00 / detail p64", because at 4.534 px/m the
+opening is 11 x 5 px and a sheet whose headline sentence is "this is the tower with ONE instrument opening" has to let the
+reader find it. First attempt put the label right of the box and it was clipped by the panel edge; second attempt put it
+left and it was clipped on the other side; it is now right-aligned inside the panel, which is the only placement that
+cannot clip. The enlarged plan moved to 1.2x and into the blank beside the back elevation, so the four at-scale panels read
+as one row.
+AND THE OPEN LIST IS NOT EMPTY: the step shortfall of 0.16 to 0.45 m, largest on drum 2, is stated on this sheet and it is
+an open measurement, not a closed one. The tower has one open item after tonight and this is it.
