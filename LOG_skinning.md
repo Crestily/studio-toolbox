@@ -1244,3 +1244,35 @@ how a rim is sampled and not an error in where one crossing is placed.
 Also settled here: FIELD for the analytic sole, MESH for anything a picture can show, and the
 whole-horse mesh at h = 0.010 (128 mm) differs from the isolated bone's (120 mm) only because
 the pastern's blend adds material the isolated bone does not have. Three numbers, three objects.
+
+## The coarse cull is exonerated: identical meshes with it on and off
+
+The hypothesis offered for the threshold was mesh_extract's `near = |vc| < diag` cull - a coarse
+block deciding which cells are sampled at h, so a flat disc's rim could be lost. Called directly,
+same field, coarse=4 against coarse=1:
+
+  h=0.0400   64 verts, 40.0 x 40.0   |   64 verts, 40.0 x 40.0
+  h=0.0200  206 verts, 100.0 x 80.0  |  206 verts, 100.0 x 80.0
+  h=0.0100  898 verts, 120.0 x 100.0 |  898 verts, 120.0 x 100.0
+  h=0.0050 3708 verts, 147.2 x 132.0 | 3708 verts, 147.2 x 132.0
+
+IDENTICAL VERTEX COUNTS AND IDENTICAL FOOTPRINTS AT EVERY CELL. The cull is not dropping this
+rim. Eliminated, and it cost one run.
+
+Where the threshold is: in the SURFACE-NETS VERTEX PLACEMENT, not in which cells are sampled. A
+cell the sole plane cuts only partially gets ONE vertex at the mean of its edge crossings, and
+near a sharp rim that mean is pulled inward. At the fine end that is a linear 0.56 cells per side
+and correctable; at h = 0.040 the sole is four cells across, so nearly every cell is a rim cell
+and the "disc" is four vertices wide.
+
+Not fixed here, deliberately. One vertex per cell cannot hold a sharp rim four cells across, and
+whether the answer is more vertices, snapped rim vertices, or refusing to measure small features
+at coarse h is a design decision above this task - and the surface kernel agent is already inside
+that function. Two agents in mesh_extract in one night is how a good fix becomes a bad merge.
+
+THE GATE THIS ARGUES FOR, and it is the parent's: a size check runs at h and at h/2, computes the
+per-cell shrink at both, and REFUSES to print a size unless the two agree within a stated
+tolerance - printing both numbers and the h each was taken at when it refuses. A SIZE THAT HAS
+NOT BEEN SHOWN TO CONVERGE IS NOT A SIZE. The four numbers above are already its proof case: it
+must REFUSE 0.010 against 0.005 (3.00 against 0.56) and PASS 0.005 against 0.0025 (0.56 against
+0.56).
