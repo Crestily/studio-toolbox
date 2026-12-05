@@ -811,3 +811,26 @@ FIX DIRECTION, next run: the tip search must be given an exact section distance 
 the rim band), or the first-order form needs the same limit treatment at depth that the axis just got. The rim band's own trigger
 (|d2| <= 2*bnd2) is what keeps the exact path from covering this population, so the band's width is the knob - and a band chosen
 for the BODY's rim is being asked to cover a population the CAP creates at a different depth.
+
+## 17:22 - CORRECTION: the 12 mm residual is MY REFERENCE, not the kernel. The half-extents were swapped in the instrument
+The decisive check was the mirror test: the field at (0, 21.9 mm) read 12.961 mm while my reference read 1.449, and at (21.9 mm, 0)
+the field read 1.449 while my reference read 12.961 - the two swapped. Then the body-and-cap test at the seam: at z 0.299 (the
+section governs) and z 0.301 (the cap governs) the signs agree on both axes, so the cap is NOT rotated against the body it caps;
+the kernel is self-consistent. So I re-ran the reference with the two half-extents exchanged:
+  point                       field      reference (as written)   reference (half-extents swapped)
+  (0, 0.0213, 0.3092)        13.202 mm         0.727 mm                   13.202 mm
+  (0, 0.0219, 0.3069)        12.961 mm         1.449 mm                   12.961 mm
+  (0, 0.0211, 0.3073)        12.327 mm         1.181 mm                   12.327 mm
+  (-0.00471, 0.02143, .3069) 12.510 mm         1.159 mm                   12.510 mm
+THE FIELD MATCHES THE SWAPPED REFERENCE TO THE LAST DECIMAL. The kernel's cap distance is exact at these points and the 12 mm
+residual - and the 26 mm "rim residual" with it - was my instrument's frame, not the object. A wrong instrument reporting a defect
+where the geometry is sound is the failure this file names at the top, and it is mine, twice, in two entries.
+WHAT SURVIVES AND WHAT DOES NOT: the negative results in the 17:14/17:16/17:17/17:21 entries all stand (the search is not the
+fault, the height is not the fault, the floor is not the fault) - each was measured by replacing that candidate in the KERNEL and
+watching the answer not move, which a frame error in my reference cannot produce. What does NOT survive is every positive claim
+built on that reference: there is no 12 mm mid-radius residual and no 26 mm rim residual, and the tip correction's magnitude is not
+known to be wrong at all.
+THE LAW, and it is the one that costs the most: AN INSTRUMENT WITH A FRAME CONVENTION IN IT MUST BE CHECKED AGAINST THE OBJECT'S OWN
+SYMMETRY BEFORE IT IS USED TO ACCUSE THE OBJECT. The cheapest such check was available all night and takes ten seconds: evaluate the
+mirror point. A reference that disagrees with the kernel by exactly a transposition is not measuring the kernel.
+The axis fix (17:19) stands on its own evidence - it was measured against the field's own neighbour, not against this reference.
