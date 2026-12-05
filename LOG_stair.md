@@ -301,3 +301,15 @@ their headers, and the read-backs hold: rail 9.63 mm against 9.92 mm expected, f
 A SHEET OF RECORD IS ONLY OF RECORD UNTIL THE BUILD MOVES. The four-view's 5a4a6a25 was not wrong when it was written;
 the mesh moved under it and the sheet became history without saying so. The gate is what makes that visible: the sheet
 that no longer matches its build can no longer be used to stamp another sheet.
+
+### Plan section as a sheet (step 2)
+
+scripts/stair_plan_sheet.py renders the z = 1.885 section from directly above, on the capped clipper, per component,
+cut faces dark: newel 0.037905, treads 0.670972, rail 0.011428, five posts at 0.000447, TOTAL 0.722541 m2, build
+96d7bb06, 312 px/m, 200 mm bar measured back 63 px against 62 px expected.
+
+What the sheet shows and what it does not: looking down, only the material that the plane actually cuts reads as a cut
+face. Most of the visible area is the TOP SURFACES of material below the plane - the treads' tops and the newel's shaft -
+so the dark cut faces are a minority of the picture. That is correct for a plan section at a height that passes through
+one part of a spiralling stair, and it is the reason the caption says what is dark rather than implying everything
+visible is cut.

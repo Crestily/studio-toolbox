@@ -185,7 +185,7 @@ def measure_step(png, scale, kind, expect_mm, region, cx_px=450):
     return got_mm
 
 
-def render(parts, ctr, frame_m, cell, out_png, head, notes, az_deg=35.0, bar_m=0.05):
+def render(parts, ctr, frame_m, cell, out_png, head, notes, az_deg=35.0, bar_m=0.05, Rm=None):
     """parts: list of (V, F, own) with own = part index; cap faces get own + 10."""
     V = np.vstack([p[0] for p in parts])
     Fs, own, off = [], [], 0
@@ -196,7 +196,8 @@ def render(parts, ctr, frame_m, cell, out_png, head, notes, az_deg=35.0, bar_m=0
     F = np.vstack(Fs)
     own = np.concatenate(own)
 
-    Rm = camera_below(az_deg=az_deg, el_deg=-16.0)
+    if Rm is None:
+        Rm = camera_below(az_deg=az_deg, el_deg=-16.0)
     scale = 0.90 * cell / frame_m
     r = SP.rasterise_ids(V, F, Rm, ctr, scale, cell, 2)
     base = np.array([GREY, GREEN, TAN])
