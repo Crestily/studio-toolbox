@@ -75,6 +75,12 @@ def shade1_building():
     # KNOWN BAD, AND THIS ROW RECORDS THE STATE ONLY - it carries no intention and no fix. Four columns, 7:14-7:21 PM, union_many
     # level 7, 1850 faces in: origin/main 66e67e5 0 nm / 0 flip / 21 bnd / 5395 faces out; d84a124 0 / 4 / 66 / 5384; HEAD bb2389d
     # 0 / 0 / 27 / 5389; HEAD with RESTORE_REFUSED on 0 / 0 / 78 / 5380. First bad edge at (-3.71, -18.2, 63.4) in three of the four.
+    # THE COORDINATE IS TREE-SPECIFIC: 39bfc0d alone puts the first bad edge at (-11.305266, -17.245808, 52.485714) and the pushed tip
+    # puts it at (-3.71, -17.70, 61.63) - the duplicate-separation change MOVED the hole rather than adding edges to the same one, so a fix
+    # written at a coordinate taken from another tree fixes nothing and reports success.
+    # STANDING INSTRUCTION, not a note: the six extra edges are the classification channel's OFF state still costing seven per commit in
+    # that area (39bfc0d +7, 43dc296 +7). RE-MEASURE THIS ROW AFTER ANY FUTURE CLASSIFICATION WORK - a third commit there could cost
+    # another seven and nobody would know unless the number is taken each time.
     for _p in (os.path.join(ROOT, 'subjects'), os.path.join(ROOT, 'scenes')):
         if _p not in sys.path: sys.path.insert(0, _p)
     import bldg1

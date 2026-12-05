@@ -2310,3 +2310,18 @@ cliff 35 -> 66 at d5133ff was the narrowed duplicate guard, which tonight's reve
 So the six remaining edges above origin/main's 21 sit in two FEATURE commits, and neither is a pure regression: 39bfc0d is what let the
 classification run at all, and 43dc296 is the commit that turned the channel off with its reason stated. Reverting either restores an old
 behaviour rather than removing a mistake - which is the case for fixing forward, not for reverting.
+
+## 7:30 PM - the tower pair: there are no over-full edges on this tree
+
+Tower first subtract at the pushed tree, repair off, restore off, classification off:
+
+    faces 14641   nm 0   flip 0   boundary 5   volume 4381.428881
+    edge degree histogram over the FINAL mesh (21964 edges): {1: 5, 2: 21959}
+    over-full edges (>2 faces): 0
+    boundary loops: one closed loop of 5, at (-10.982, -9.912, 1.504)
+
+So the question the last several hours were built on - "are the stuck proposals refused by a real over-full edge, or is the guard blocking a
+real repair?" - does not apply on this tree: there is not one edge with more than two faces. The residual is five boundary edges in a single
+five-edge loop, and every other edge in the mesh is paired exactly twice. The earlier ten-edge three-loop picture was the restore flag's.
+
+The histogram prints the set it counts over (all 21964 edges of the final mesh), which is the rule the earlier per-edge counts broke.
