@@ -3,6 +3,8 @@ centres D apart). Analytic psi: cos psi = |1 - D^2/(2 r^2)|. Grids 4/2/1 mm, ban
 import sys; sys.path[:0] = ['core']
 import joincheck1 as J
 r = 0.05
+EXPECT = {'SEPARATED': 'SEPARATED', 'GRAZE   overlap 0.2': 'UNRESOLVED', 'GRAZE   overlap 1 ': 'CROSSING', 'MID': 'CROSSING', 'KNIFE': 'CROSSING'}
+BAD = 0
 cases = [('SEPARATED   gap 20 mm', 0.12), ('GRAZE   overlap 0.2 mm', 0.0998), ('GRAZE   overlap 1 mm', 0.099),
          ('MID    psi~43 (jaw)', None), ('KNIFE  psi=90', 2 ** 0.5 * r)]
 import math
@@ -13,7 +15,9 @@ for name, D in cases:
     rows = J.join_report(fa, fb, (-0.02, 0.02, -0.06, 0.06), [0.004, 0.002, 0.001], 0.1)
     ok, ratio = J.classify(rows)
     ex = J.psi_exact(r, D) if D < 2 * r else None
-    print('%-24s D=%.4f exact psi %s | crossing=%s psi spread=%s' % (name, D, '%.1f' % ex if ex is not None else '-', ok, ratio and round(ratio, 2)))
+    want = [v for k, v in EXPECT.items() if name.startswith(k)][0]
+    BAD += (ok != want)
+    print('%-24s D=%.4f exact psi %s | verdict=%s expected=%s %s psi spread=%s' % (name, D, '%.1f' % ex if ex is not None else '-', ok, want, 'OK' if ok == want else 'WRONG', ratio and round(ratio, 2)))
     for q in rows:
         print('    h %.0f mm valid %5d min|d| %s mm flips %4d psi %s nu %s' % (1000 * q['h'], q['valid'], q['mind'] is not None and round(q['mind'], 4), q['flips'], q['psi'] is not None and round(q['psi'], 1), q['nu'] is not None and round(q['nu'], 1)))
 
@@ -28,5 +32,8 @@ for rr in (0.025, 0.05, 0.10):
         fa, fb = J.spheres(rr, D)
         rows = J.join_report(fa, fb, (-0.02, 0.02, -0.12, 0.12), [0.004, 0.002, 0.001], 0.2)
         ok, ratio = J.classify(rows)
-        line.append('%2d:%s' % (psi, 'Y' if ok else ('n(%s)' % (ratio and round(ratio, 1)))))
+        line.append('%2d:%s' % (psi, {'CROSSING': 'C', 'UNRESOLVED': 'u', 'SEPARATED': 's'}[ok]))
     print('r %3.0f mm  ' % (1000 * rr) + '  '.join(line), flush=True)
+
+print('\nCONTROL VERDICTS WRONG: %d (must be 0). Only CROSSING passes; SEPARATED and UNRESOLVED are the asserted failures.' % BAD)
+sys.exit(1 if BAD else 0)

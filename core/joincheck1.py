@@ -68,14 +68,16 @@ def join_report(fa, fb, band, grids, ytop):
 
 
 def classify(rows):
-    """Assertion 1, REVISED after the sweep falsified the flip-count ratio band (it rejected genuine crossings at r=25 psi 30/45 and
-    r=50 psi 20: integer lattice counts do not halve cleanly). Now: flips > 0 on the finest grid, flips never fall with refinement,
-    Returns (crossing, psi_spread); the spread is reported, not asserted (a 2 deg bound failed the knife at 90: 2.9)."""
+    """Three-way verdict. SEPARATED: no flip on any grid. UNRESOLVED: flips on fewer than TWO grids (a crossing smaller than ~the station
+    spacing is invisible whatever its angle; the bound is a LENGTH, not a psi). CROSSING: flips on the two finest grids, never falling with
+    refinement. Only CROSSING passes. UNRESOLVED MEANS REFINE THE GRID AND ASK AGAIN, NEVER 'SEPARATED' (one sweep cell, r 50 mm psi 5, reads UNRESOLVED on a genuine crossing: lattice alignment). Returns (verdict, psi_spread_over_flip_grids or None); the spread is reported, not asserted."""
     fl = [q['flips'] for q in rows]
     ps = [q['psi'] for q in rows if q['psi'] is not None]
-    if fl[-1] == 0 or any(b < a for a, b in zip(fl, fl[1:])) or not ps:
-        return False, None
-    return True, max(ps) - min(ps)   # spread is REPORTED, not asserted: the sweep showed it is lattice noise (up to ~13 deg at r=25 mm psi 5)
+    if sum(fl) == 0:
+        return 'SEPARATED', None
+    if fl[-1] == 0 or fl[-2] == 0 or any(b < a for a, b in zip(fl, fl[1:])):
+        return 'UNRESOLVED', None
+    return 'CROSSING', max(ps) - min(ps)
 
 
 def spheres(r, D):

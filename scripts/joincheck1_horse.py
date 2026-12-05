@@ -7,5 +7,6 @@ pose, soles = HH.plant(net); net.pose(pose)
 f = {b.name: g for b, g in zip(net.bones, net.fields)}
 for a, b in (('jaw', 'head'), ('head', 'jaw')):
     rows = J.join_report(f[a], f[b], (0.900, 1.050, 1.500, 1.600), [float(x) for x in os.environ.get('GRIDS', '0.005,0.0025').split(',')], 0.160)
+    print('   VERDICT', J.classify(rows))
     for q in rows:
         print('%s->%s h %.2f mm valid %d flips %d psi %s nu %s' % (a, b, 1000 * q['h'], q['valid'], q['flips'], q['psi'] and round(q['psi'], 1), q['nu'] and round(q['nu'], 1)), flush=True)
