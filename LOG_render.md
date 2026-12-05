@@ -292,3 +292,16 @@ A scene that does not pin it cannot claim a pixel-derived number afterwards.
 - scripts/gate.py --check (mine) covers the npz exports and the render-path invariant - the ten-framing coverage probe. scripts/pins.py (the toolbox builder's) covers a 19-file pin set of python tests. The two green lines are about different sets of files and neither covers the other's, so a green line that does not name its gate gets quoted later as if it covered work it never touched.
 - Same for verification: a report that says a body is verified names the check that verified it.
 - My record on 5b03a19, with the gate named: scripts/gate.py --check - 1 export opened, 1596 committed blobs checked and none broken, render path invariant green (10 framings, totals within 2 per cent, tilted interiors at 1).
+
+## Shading pre-flight: the numbers are printed BEFORE anything is allocated, and a refusal names the requirement
+- Fault reported from another agent's run: deck4/deck5 at 5.18 M resampled points against a 6 M budget died with EXIT 2 and only a UserWarning on stderr, while runs at 1.57 M against 3 M and 2.03 M against a 1 M part budget COMPLETED. So the kill correlates with the TOTAL resampled count, not with any single part's budget - and the per-part warning fires on runs that SUCCEED (the pitch was relaxed and the render finished), so reading stderr alone gives the reverse of what happened.
+- Two things were true and both are now fixed in core/shade1.py:
+  (a) NO PRE-FLIGHT. render_parts now prints, before any allocation:
+      shade1 pre-flight: DEMAND <n> points across <k> parts against a <budget> budget (<pct> of the budget); ALLOCATED <m>; largest <part> allocated <x>; frame <W>x<H> ss=<ss>
+  The DEMAND comes from _demand_and_cover (stashed per call), so a run that dies leaves the number it wanted, not only the number it was given.
+  (b) A REFUSAL WAS ONLY A TRACEBACK. The per-part budget refusal and the memory refusal now PRINT their numbers to stderr before raising ("shade1 REFUSED: ..."), so the requirement is on the record even when the exception is caught or the process is killed afterwards.
+- PROVED on a scene in this checkout (exports/twr1_mesh_cut.npz, 420x640 ss=1), same code path, two budgets:
+  budget 10,000   -> pre-flight "DEMAND 152284 ... (1523% of the budget); ALLOCATED 10001", then "REFUSED: part 0: demand 152284 points at 0.90 px exceeds its budget 10001; pitch relaxed to 3.69 px (x4.10, limit x1.50). A part needs budget >= 152284 to hold 0.90 px."
+  budget 1,500,000 -> pre-flight "DEMAND 152284 ... (10% of the budget); ALLOCATED 152285", then COMPLETED.
+- NOT REPRODUCED HERE: deck4 and deck5 are not in this checkout (no scene of either name, and there is no exit(2) anywhere in the repository), so the two settings that died cannot be re-run from my tree - the refusal proof above uses a scene I have. Whoever owns deck4/deck5 should re-run those two exact settings; with the pre-flight in place the log will carry the demand number even if the process still dies.
+- A refusal names the requirement; an exit 2 names nothing. And exit 2 with nothing but a UserWarning was never an error path - it is a crash wearing one.
