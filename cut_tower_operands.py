@@ -21,7 +21,7 @@ P0 = np.array(meta['P0']); n0 = np.array(meta['n0'])
 u = -n0 / np.linalg.norm(n0)
 
 t0 = time.time()
-res = B.subtract(stone, cut, strict=False)      # strict=False: the mesh, so the bad edges can be located
+res = B.subtract(stone, cut, allow_defect=True)   # allow_defect: the mesh, so the bad edges can be located
 wall = time.time() - t0
 V, F = res
 chk = B.check(res)
