@@ -673,3 +673,38 @@ edges** (still watertight). The fold-backs have moved off the hooves and onto th
 (-0.497, -0.193, 0.252) 176 deg, (-0.393, 0.215, 0.039) 155 deg, (-0.369, 0.215, 0.055) 156 deg. A sharp site that
 moves with h is not a feature of the object, it is where the mesh happens to resolve the same field - the same lesson as
 the wandering minimum, now on the census.
+
+## The muscle term keeps its name and has lost both of its reasons
+
+The term was built to close the jaw seam. Since then:
+
+1. **The seam it was built for is not a defect.** The 21 um is a chord in open outside space across a slot open at one
+   end, and the mesh is watertight with zero boundary edges at both h = 0.010 and h = 0.008.
+2. **The junction it was aimed at is not the sharpest one.** The census puts an ear at 57 deg and the jaw at 34-41, with
+   the shoulder at 12-14 and the hip at 5-9 and zero edges over 25 deg at either.
+
+It is therefore a **JUNCTION-MASS TERM with a population of at least four** (jaw, both ears, neck), and it has to earn
+that on its own terms instead of inheriting the jaw's authority. **A term that keeps its original name and its original
+rationale while its population has moved to different junctions is how a fix becomes folklore.**
+
+## The dark dots are not in the geometry either
+
+Three candidates, three exclusions, at h = 0.008 (96,655 verts, 193,312 faces):
+- **a hole** - no. 0 boundary edges of 289,968; the mesh is watertight.
+- **a crease** - no. Nothing over 45 deg within 20 mm of the withers; the sharp sites are on the hind legs and the ears.
+- **a face wound backwards** - 1 of 8,055 sampled faces (every 24th, so about 24 in the mesh) has its winding pointing
+  into the material by the field's own gradient, and the one site is at **(0.545, -0.136, 0.079)**, a front hoof, not the
+  withers.
+
+So the dots are an artefact of the render path, and none of the three geometric causes fits them. **A dot in an image is
+not evidence of a defect until a measure that could produce it locates it** - and the way to settle these two is to cast
+the dot's own pixel ray into the mesh and see what it hits, not to keep looking at the picture.
+
+## Law: a maximum moves with resolution and a rate does not
+
+Third instance tonight, and they are one law:
+- the narrowest slab in a region (a minimum over sites) reports where the minimum went;
+- the widest crack in the field is not the crack the mesh shows;
+- **the jaw's max surface dihedral falls 41 -> 34 when h goes 0.010 -> 0.008, while the count over 25 deg stays 10-14 at
+  the jaw and 0 at the shoulder and the hip.** A threshold written on a maximum moves with the mesh; a threshold written
+  on a rate does not, and even the rate has to be normalised by the junction's own edge count.
