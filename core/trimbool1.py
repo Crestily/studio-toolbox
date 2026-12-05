@@ -170,12 +170,14 @@ def loop_integrity(uv):
                 crossings=loop_self_crossings(P)['count'])
 
 
-def patch_open(S, uv_loop, K=10, z=None):
+def patch_open(S, uv_loop, K=10, z=None, keep_collinear=False):
     """One trimmed patch as an OPEN surface: the exact rim ring plus K-1 concentric interior rings, no base and no wall. Two
     patches that must share one curve are two of these whose rims are the same curve; whether they are is a measurement
     (seam_gap), not an assumption. z=None takes the surface heights; z=const builds the flat patch at that height, which is how
     a cap and its base are the two patches of one shell."""
-    uv = _dedup_loop(uv_loop)
+    # collinear points are KEPT here: a seam is a straight line in parameter space, so dropping collinear points would collapse
+    # the very samples the two patches have to share, and the weld would then leave a T-junction instead of a seam.
+    uv = _dedup_loop(uv_loop, drop_collinear=not keep_collinear)
     s_ = 0.0
     for i in range(len(uv)):
         j = (i + 1) % len(uv)
