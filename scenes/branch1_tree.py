@@ -969,6 +969,10 @@ def surfaces(net, verbose=True):
     _rfin = _hash.md5(np.ascontiguousarray(np.round(np.asarray(net.r, float), 6)).tobytes()).hexdigest()[:8]
     _led = getattr(net, 'ledger', [])
     _ok = bool(_led) and (_rfin == _led[-1][1])
+    _term = [b for b in range(len(net.branches)) if not net.bchildren[b]]
+    _one = [b for b in _term if len(net.branches[b]['path']) == 1]
+    print('  TIPS: %d terminal branches = %d short shoots (one internode) + %d longer terminal twigs'
+          % (len(_term), len(_one), len(_term) - len(_one)))
     print('  MESH CHECK: %d kind groups, %d branches, %d verts %d tris, every group non-empty: %s' % (
         _br, len(net.branches), _nv, _nf, all(len(v) > 0 for v, f in MESHES.values())))
     print('  STAGE ASSERTION: radii at the mesh %s, last stage to write radii "%s" %s' % (

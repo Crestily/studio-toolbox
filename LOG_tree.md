@@ -1888,3 +1888,20 @@ p91 is the same inset box: side twigs now appear along every limb, which is what
 
 Still open: the growth side (why forks create children that cannot survive one step), the per-vertex radius floor, and
 the 0.5 m apron test for the air at both ends of a few strokes.
+
+## p92 - the air at both ends was the face subset, and the builder now reports what it skips
+
+**The apron test main asked for, run as stated: same box, apron 0.15 m vs 0.5 m.** At 0.5 m every stroke that showed air
+at both ends now runs on to its parent; the ones at the lower left of p89 and p91 join a fork and continue. So it was the
+crop, not geometry: the face subset keeps faces by centroid, and a child's base can sit inside the box while the parent's
+faces near it fall outside a 0.15 m apron. Default apron is now 0.5 m (`INSET_APRON`).
+
+**A builder that skips input reports what it skipped, every run:**
+  SWEEP: 1492 branches meshed, 0 skipped
+and when something is skipped it names the kinds and the reason. Before this, `sweep` dropped 944 one-node branches in
+silence and 85 m of short shoot was in the graph and in no picture.
+
+**Tip counts are now named by class:**
+  TIPS: 1050 terminal branches = 944 short shoots (one internode) + 106 longer terminal twigs
+Short shoots are kept by decision (main, Dec 4: a one-internode twig is a legitimate short shoot, which is what a bare
+crown is made of). The fork is not changed.

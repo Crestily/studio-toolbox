@@ -175,7 +175,8 @@ def main():
                 # OOM (measured: exit 137 at 1.4k/1400). Subsetting the faces first keeps the cost at the area on
                 # screen. Faces are kept by centroid within the box plus a 0.15 m apron so edges do not open up.
                 cen = v[f].mean(1)
-                inb = ((cen >= lo - 0.15) & (cen <= hi + 0.15)).all(1)
+                _ap = float(os.environ.get('INSET_APRON', '0.5'))
+                inb = ((cen >= lo - _ap) & (cen <= hi + _ap)).all(1)
                 f = f[inb]
                 if not len(f):
                     continue

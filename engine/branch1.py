@@ -658,6 +658,7 @@ class Network:
         as round as its own size needs), a radius at every station, round caps at the tips. Returns a list of
         (V, F, branch id) so the caller can group them by kind or colour."""
         out = []
+        skipped = []
         for b, br in enumerate(self.branches):
             path = br['path']
             # A ONE-NODE BRANCH IS A REAL INTERNODE, NOT NOTHING. Measured: 944 branches carry a single node that sits
@@ -665,6 +666,7 @@ class Network:
             # belonged to no branch and was never meshed. They are skipped only when they have no parent, because then
             # there is no segment at all.
             if len(path) < 2 and int(self.bparent[b]) < 0:
+                skipped.append(b)
                 continue
             Q = self.P[path]
             r = self.r[path]
@@ -686,6 +688,12 @@ class Network:
             sh = None if shape is None else (lambda u, th, Bv, Nv, b=b: shape(b, u, th, Bv, Nv))
             V, F = _tube(Q, r, sides, cap=cap, shape=sh)
             out.append((V, F, b))
+        # A BUILDER THAT SKIPS INPUT MUST REPORT WHAT IT SKIPPED, every run. `sweep` used to drop every branch with
+        # len(path) < 2 in silence, and 944 one-node branches (85 m of short shoot) were in the graph and absent from
+        # every picture. A picture cannot show what was never drawn.
+        print('  SWEEP: %d branches meshed, %d skipped%s'
+              % (len(out), len(skipped),
+                 (' (%s, no segment to mesh)' % ', '.join(sorted({self.kind[b] for b in skipped}))) if skipped else ''))
         return out
 
     def taper_tips(self, frac=0.3, cap=0.02, floor=0.05, name='tip taper'):
