@@ -1248,3 +1248,25 @@ geodesic converges to the mesh's direction-quantised metric (17.8 per cent flat 
 
 THE METHOD NOTE, since it has now caught three faults in one night: THE CONTROL IS THE ONLY THING THAT KNOWS. geo2 looked
 plausible on the cylinder at the coarse mesh (-3.4 per cent) and was already 10.4 per cent wrong on a plane.
+
+## 19:48 geo2's fault is LOCAL, and it is proved by feeding the solve the exact answers
+
+Test: on the flat plane, give the local solve the EXACT distances at both known vertices of every triangle and see whether the
+candidate for the third is below the exact distance at that vertex.
+
+  WORST local solve given EXACT inputs: vertex 46 from (25,24): candidate 4.400 mm, exact 4.472 mm, err -0.072 mm
+  211 of 441 vertices end below the exact distance after the full march
+
+So the marching logic is not the fault: the update formula itself returns a value SHORTER than the true distance even when its
+inputs are perfect. T1 = T2 + alpha*x0 + y0*sqrt(1 - alpha^2) is the linear interpolant over the triangle with |grad T| = 1, and
+on a CURVED front that interpolation under-estimates off the base edge. A first-order upwind eikonal scheme is supposed to
+over-estimate; this one cannot, by construction.
+
+THE DIAGNOSTIC THAT MATTERS, AND IT IS THE ONE TO KEEP: WHEN AN ITERATIVE SOLVER IS WRONG, FEED ITS LOCAL STEP THE EXACT
+ANSWER AND TEST THE STEP ALONE. It separates the marching from the update in one run, and it says which of the two to fix. Here
+it is the update, and no amount of heap or causality work would have found that.
+
+NEXT: the local solve must be replaced, not tuned. The two candidates are the Kimmel-Sethian quadratic with the causality test on
+both base vertices, or a scheme that cannot under-estimate by construction - barycentric subdivision of each triangle and
+Dijkstra on the subdivided graph, which converges to the surface metric because the subdivided edges span every direction. The
+second is slower and provable; the first is standard and needs care.
