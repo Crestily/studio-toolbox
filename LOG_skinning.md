@@ -995,3 +995,51 @@ The counts agree with the h=0.010 mesh measured earlier in this log, so the base
 the same body every other number tonight came from and not a fresh one. After the cap-plane
 parameter lands with its default, this line must read to the character. Any other result
 means the change moved a body nobody asked it to move.
+
+## A cap on a plane you name: built, measured, and the two faults are coupled
+
+core/capplane1.py adds the missing capability and nothing else. It builds the ordinary sweep
+on a path EXTENDED past the named plane along the path's own end tangent, then intersects the
+result with the half-space behind that plane. The sweep's own flat cap ends up buried past the
+plane and is cut away, so the visible end face IS the plane. It is a wrapper: core41 is
+untouched, so every existing body is bit-identical by construction, and there is no default
+path for the change to move. The parameter is the pair (point, outward normal). Its other value
+is the claw's: name no plane and you have the ordinary sweep whose cap follows the curve.
+
+MEASURED ON THE POSED HOOF, plane z = 0, outward normal (0,0,-1), extension 348.5 mm:
+
+  z =   1 mm   fore-aft 241.5 mm   across 133.0 mm   ratio 1.82
+  z =  10 mm              204.0             133.0          1.53
+  z =  60 mm              253.5             133.0          1.91
+
+A flat sole now exists and it lies on the plane. But it is 241 mm long, and that is not a hoof.
+THE TWO FAULTS ARE COUPLED: the hoof's end sits 116 mm above the ground, so cutting a 54 deg
+oblique tube on the ground plane slices 116 mm of it and the sole is the oblique section, which
+is 2h / cos(tilt) = 150 / 0.584 = 257 mm long. The cap plane cannot fix a foot that is not on
+the ground, and moving the foot to the ground cannot make its sole flat. BOTH, or neither.
+
+WITH THE END ON THE GROUND the cut is a trim of a few millimetres and the sole is the section's
+own outline: 134 mm across by 150 mm fore-aft, ratio 1.12 - inside the 15 per cent acceptance.
+That 1.12 is ARITHMETIC FROM THE SECTION (2w, 2h at u = 1), not a measurement of a built body,
+and it stays arithmetic until the pose is fixed.
+
+SO THE SECOND FAULT IS THE BLOCKER AND ITS FIX IS NOW PRECISE: plant() must put the SOLE PLANE
+on the ground, not a modelled disc's lowest point. Its own model is wrong by 55 mm - it predicts
+the end disc's lowest point at 0.055 m and the built field reaches the ground - because it
+models the disc with w along B and h along N and no term for the cap plane's orientation. The
+rule is the one this log already has: CALL THE REAL THING. The constraint should solve against
+the built field's own lowest point, not against a hand model of it.
+
+TWO MEASUREMENT FAULTS OF MY OWN, both worth keeping:
+
+1. MY FIRST WINDOW CLIPPED THE BODY. The first run scanned x from 0.30 to 0.80 and reported
+   191.5 mm fore-aft; the sole is 241.5 mm and the window cut 50 mm off it. A WINDOW NARROWER
+   THAN THE THING IT MEASURES REPORTS THE WINDOW. The second run widened it and the number
+   moved by a quarter. Every scan from now on prints its own window beside its answer.
+2. The section clamp over the extension is a straight prism, so the flared sole does not keep
+   flaring past the original end. That is a choice, it is stated in the module, and it is why
+   the across number is exactly 133 mm at every height instead of growing.
+
+Entry 1 of the defect list is unchanged and still the top entry: the foot. Its cause is now two
+named faults, in the order they must be fixed - the pose puts the sole on the ground, then the
+cap plane makes the sole flat.
