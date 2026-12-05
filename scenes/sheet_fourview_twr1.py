@@ -87,10 +87,20 @@ except Exception:
 _SS = os.environ.get('SS', 'unstated')
 # A FLAG THAT CHANGES THE BODY IS PART OF THE BODY'S NAME. The repair state is read from the environment the panels were
 # rendered with, like SS, so the header cannot claim a state the panels were not built under.
-_RP = os.environ.get('REPAIR_ON_DEFECT', 'unstated')
-_PASSES = os.environ.get('REPAIR_PASSES', 'unstated')
-dr.text((40, 16), 'twr1  twisting terraced tower  |  three elevations at one scale, plan shown twice at its own measured scale  |  clay, SS %s  |  REPAIR_ON_DEFECT=%s, %s pass(es)  |  %.3f px/m'
-        % (_SS, _RP, _PASSES, px_per_m), font=F1, fill='black')
+# A NUMBER LABELLED WITH AN INSTRUMENT THAT DID NOT MAKE IT is the fault this sheet has been caught on most. The pass
+# count is read from the build's own provenance file, not from an environment variable a human set: an env var states
+# what someone intended, the build states what ran. No file, no sheet.
+_PROV = '/downloads/exports/twr1_build_provenance.txt'
+if not os.path.exists(_PROV):
+    raise SystemExit('no build provenance at %s: refusing to label the sheet with a build it cannot name' % _PROV)
+_prov = dict(l.split('=', 1) for l in open(_PROV).read().splitlines() if '=' in l and not l.startswith('#'))
+_RP = _prov['PANEL_REPAIR_FLAG']
+_PASSES = _prov['PASSES']
+_REPINV = _prov['REPAIR_INVOKED']
+_head = ('twr1  twisting terraced tower  |  three elevations at one scale, plan twice at its own scale  |  clay, SS %s  |  '
+         'REPAIR_ON_DEFECT=%s, %s passes, repair invoked: %s  |  %.3f px/m') % (_SS, _RP, _PASSES, _REPINV, px_per_m)
+assert dr.textlength(_head, font=F1) < W - 80, 'header %d px wider than the sheet' % dr.textlength(_head, font=F1)
+dr.text((40, 16), _head, font=F1, fill='black')
 base_y = 40 + 34 + ph
 for i, (key, im, label, hpx, own) in enumerate(panels):
     ox = 40 + i * (pw + gap)
@@ -99,7 +109,7 @@ for i, (key, im, label, hpx, own) in enumerate(panels):
     if key == 'front':
         dr.text((ox + 4, base_y + 92), 'opening at z 33.00 (2400 x 1200 mm) is a number on this sheet, not a panel', font=F2, fill='#555')
     if key == 'plan':
-        dr.text((ox + 4, base_y + 24), 'plan %.2f m across at %.3f px/m (was %.3f)' % (PLAN_W_M, px_per_m, _own0), font=F2, fill='#555')
+        dr.text((ox + 4, base_y + 24), 'plan AT SHEET SCALE: %.3f px/m, %.2f m across (resampled from %.3f)' % (px_per_m, PLAN_W_M, _own0), font=F2, fill='#555')
     else:
         dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m at %.3f px/m' % (hpx, hpx / own, own), font=F2, fill='#555')
 # scale bar from the same px/m
@@ -147,8 +157,8 @@ dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outlin
 # The old label read "plan enlarged 1.5x: 7.846 px/m" and the two halves disagreed: 6.539 x 1.5 = 9.809. The plan panel is
 # measured from its own crop below, and that measurement is the label - a stated factor and a stated scale that disagree
 # leave a reader 25 per cent out.
-_cap = 'enlarged %.2fx from the plan panel: %.3f px/m measured, %.2fx the sheet scale - NOT the sheet scale' % (_INS, _INS_PPM, _INS_PPM / px_per_m)
-dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy - 22), _cap, font=F2, fill='#c00')
+_cap = 'INSET: %.2fx the sheet scale, %.3f px/m - NOT the sheet scale' % (_INS, _INS_PPM)
+dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy + ins2.height + 6), _cap, font=F2, fill='#c00')
 # the footer is drawn after the inset because it names the inset's scale
 _foot = ('export exports/twr1_mesh_cut.npz sha256 %s  |  built from %s  |  plan resampled from its own %.3f px/m to the sheet scale, factor %.4f '
          '(plan camera 2600 m against elevations 2400 m: ENLARGED, not shrunk)') % (exp_h, cm, _own0, plan_scale)
