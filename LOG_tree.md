@@ -2158,3 +2158,16 @@ floor disabled and must be re-rendered before it is treated as final.
 LEAF_DENS_SCALE (default 4.0) now controls points per leaf: at a 3 px leaf, 2.8 points leaves a shoot looking dotted;
 14 gives 8.7 points and a solid blade. Render control only; the leaf layer is unchanged.
 NOT ANSWERED: whether ~95 per cent of a real tree's branch length sits in wood under 3 mm. Needs a source, not an opinion.
+
+## TWO DEFECTS THE DENSITY WORK EXPOSED (rate 1.60, VMIN 0.0005, 48k)
+1. THE TRUNK SCALES WITH TIP COUNT. Same rules, 7,536 tips: built trunk radius 1.526 m at the base, dbh 3.05 m on a 20.6 m
+tree = 14.8 per cent of height. Baseline (1,492 tips): dbh 0.801 m = 3.4 per cent. A real 20 m tree is 3-4 per cent. The
+pipe model reads the tip count (pipe-implied r 0.742 m, profile ratio 2.06), so every tip added thickens the trunk. The
+trunk must come from height and slenderness, not from how many twigs the crown carries. This is why the dense candidates
+looked squat and lumpy at the base.
+2. THE 3 m CLOSE-UP OOMs. 129,045 points inside a 3 m box with 635,292 branch triangles and 97,289 leaves at 157.8 px/m,
+density capped at 60,000 per m2: exit 137 on the 2 GB box. The cap must bound TOTAL points, not points per square metre -
+total is the quantity that runs out - or the close-up needs a genuinely local face subset.
+Order for the next pass: re-render the accepted plate with the stroke fix (the delivered sheet carried a disabled rule),
+then the two-frame sheet with a point-bounded close-up, then the trunk-from-slenderness fix, then the citation on real twig
+diameters.
