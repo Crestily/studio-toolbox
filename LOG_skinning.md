@@ -745,3 +745,23 @@ the gradient - the sign of the dot is noise, and I read noise as a defect.
 sample happened to be a near-tie. Third withdrawal tonight, and all three are the same shape: a number produced by a test
 that could not distinguish its two outcomes (a 40 um grid measuring 10 um; an empty set read as a zero; a sign read at a
 near-tie). **A test whose two outcomes are one rounding apart is not a test.**
+
+## The fold-backs are folds on thick material, not knife edges
+
+`core/fold_probe.py` walks IN along the field's own gradient from the fold point to the far surface, which is the local
+material thickness with no mesh convention in it. At h = 0.008:
+
+| fold site | max dihedral | edges over 90 deg within 20 mm | material thickness through the fold |
+|---|---|---|---|
+| (-0.497, -0.193, 0.252) | 176 deg | 4 | **0.0862 m** |
+| (-0.393, 0.215, 0.039) | 155 deg | 2 | **0.0282 m** |
+| (-0.369, 0.215, 0.055) | 156 deg | 2 | **0.0300 m** |
+
+So they are not knife edges - there is 28 to 86 mm of material on the far side of each - and they are not a cap or a
+taper. They are **2 to 4 isolated edges where the surface turns back on itself over thick material**, on the hind legs at
+the pastern and just above the hoof. Small, located, and real: a fold-back at 176 deg is a local inversion, not a
+near-tie, and it is the only sharp geometry in the model that is not an ear.
+
+They are also the only census finding that MOVED between resolutions (hooves at h = 0.010, hind legs at h = 0.008), which
+means the count of them is not stable even though each instance is. **What persists is that there are a handful of local
+inversions on the hind legs; the number of them is a property of the mesh and the place is a property of the object.**
