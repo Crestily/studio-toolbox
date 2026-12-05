@@ -628,9 +628,11 @@ footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells
 footer += ('  BODY: this panelized envelope only (tube offset -0.75 mm). LOWER BOUND, EXACT: longitudinal >= %.2f mm ='
            ' AT MOST %.2f mm short of 36.00. ring 75%% INVALID (its station picks a neighbouring feature).'
            % (1000 * _LO['longitudinal'][0], 1000 * (GAP - _LO['longitudinal'][0])))
-if _PH:
-    footer += ('  FOLD-BACKS UNPROVEN: %s at x-phase 0 vs %s at x-phase 1/2 over 8 grid phases - the word moves with the'
-               ' alignment.' % ('/'.join(map(str, _x0)), '/'.join(map(str, _x1))))
+# THE FOOTER REPEATED THE VERDICT LINE IN A LONGER FORM, AND THAT IS HOW IT CLIPPED: the verdict line already carries
+# "fold-backs UNPROVEN", so the clause restating it with the counts bought nothing and cost 15 characters past the margin.
+# Measured: 1908 px (11 clear) without it, 1914 (5) with it, and cutting it once the short way moved the wrap the wrong way
+# (1914, 5). So the counts live in renders/form1/fold_phases.json and in the log, the verdict line stands as the instrument
+# drew it, and the footer says only what the verdict line cannot.
 
 rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                     out_prefix=OUT + '/panels', title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),

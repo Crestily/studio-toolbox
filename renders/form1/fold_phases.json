@@ -12,21 +12,51 @@
    "concave": 660,
    "chains": 25,
    "dropped": 369,
-   "locs": []
+   "locs": [],
+   "run": "A",
+   "log": "/tmp/phaseA.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   },
   "001": {
    "folds": 0,
    "concave": 670,
    "chains": 21,
    "dropped": 393,
-   "locs": []
+   "locs": [],
+   "run": "A",
+   "log": "/tmp/phaseA.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   },
   "010": {
    "folds": 0,
    "concave": 706,
    "chains": 32,
    "dropped": 363,
-   "locs": []
+   "locs": [],
+   "run": "A",
+   "log": "/tmp/phaseA.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   },
   "011": {
    "folds": 0,
@@ -35,7 +65,17 @@
    "chains": 17,
    "dropped": 359,
    "locs": [],
-   "source": "phase2.log"
+   "source": "phase2.log",
+   "run": "B",
+   "log": "/tmp/phase2.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   },
   "100": {
    "folds": 22,
@@ -70,7 +110,17 @@
      168.9
     ]
    ],
-   "source": "phase2.log"
+   "source": "phase2.log",
+   "run": "B",
+   "log": "/tmp/phase2.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   },
   "101": {
    "folds": 18,
@@ -90,7 +140,17 @@
      190.8
     ]
    ],
-   "source": "phase2.log"
+   "source": "phase2.log",
+   "run": "B",
+   "log": "/tmp/phase2.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   },
   "110": {
    "folds": 17,
@@ -110,7 +170,17 @@
      302.6
     ]
    ],
-   "source": "phase3.log"
+   "source": "phase3.log",
+   "run": "C",
+   "log": "/tmp/phase3.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   },
   "111": {
    "folds": 21,
@@ -140,8 +210,19 @@
      174.1
     ]
    ],
-   "source": "phase3.log"
+   "source": "phase3.log",
+   "run": "C",
+   "log": "/tmp/phase3.log",
+   "build_signature_lines": [
+    "panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no; the FINISHED opening is the declared gap",
+    "panels: h = 4.50 mm, gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells",
+    "seams: ring 25% (461 pts, closed), ring 50% (732 pts, closed), ring 75% (555 pts, closed), longitudinal (486 pts, open)",
+    "field probe (negative = solid): body interior -141.0 mm, outside 519.0 mm, groove centre 4.2 mm",
+    "VOLUME 0.06238 m3, bbox 1082.3 x 345.6 x 486.1 mm (body was 1082.3 x 346.4 x 489.9 mm)",
+    "CLOSURE ray parity: 0/200 odd rays"
+   ]
   }
  },
- "note": "eight grid phases of the same carved field, lattice origin moved 0 or half a cell in each axis. Assembled from three sweep runs (phaseA/phase2/phase3 logs); a full re-run of PHASETEST rewrites it from one process."
+ "note": "eight grid phases of the same carved field, lattice origin moved 0 or half a cell in each axis. Assembled from three sweep runs (phaseA/phase2/phase3 logs); a full re-run of PHASETEST rewrites it from one process.",
+ "pedigree": "each phase records the run and log that produced it, and every run carried the same header lines: h, gap, depth, cove, tube requested/used, the seam list, the field probe and the body volume. The key does not include the lattice phase - the phase is what varies - so the pedigree is the per-phase run and log, checked here and stored with it."
 }
