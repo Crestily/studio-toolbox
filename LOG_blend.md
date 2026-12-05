@@ -149,3 +149,17 @@ skin_horse is loaded for its definitions only: the module builds and meshes the 
  curve min radius of curvature 0.004145 m (p10 0.010886), tight fraction 0.405 at r 0.03: diagnostic only.
 What it refuses on: the measured ear sheet thickness, not the sheet separation. The skinning agent's 0.67-cell closest approach does not reproduce as a junction feature here; along a junction curve that exists, the thinnest solid is 9.9 mm. Moving the ear changes nothing, because the binding measurement is the ear's own thickness. Thickening to allow r 0.030 at h 0.004 needs lfs >= 0.060 m, i.e. an ear 6.1x thicker; the affordable blend at this resolution is r 0.0049 m, and to reach 3.5 cells at that radius h must come down to 0.0014 m.
 Limit: one cell size, no collar, one side of the ear (y>0), joint fillet disabled, fields from skin1 at h 0.004 rather than the shipped npz.
+
+## p17 capital leaf notch (core e64ec00, h 0.0045, scripts/blend_capital.py)
+The capital crotch is between two lobes of ONE solid, so blend() cannot be called on it (it takes two solids); the refusal is arithmetic on measured numbers through the primitive's own three limits.
+Measured, not declared: leaf('lower', fold=False), meshed at h 0.0045 (nv 13908, nf 28036, 1 component, 0 boundary, 68 non-manifold at one phase, origin = bmin - h = (0.2815, -0.1835, -0.1435), volume 9.292e-4). Sheet thickness by marching along vertex normals, 3000 samples: min 0.00112, p10 0.00788, median 0.00900 m against the declared LEAF_THICK 0.010. Concave edges over 25 deg: 1050 of 42122 (any over 25 deg 3414).
+Limits: cap = 0.5 x lfs_p10 = 0.00394 m = 0.88 cells; 0.5 x lfs_min = 0.00056 m = 0.12 cells; 3.5-cell floor = 0.01575 m. The interval [floor, cap] is EMPTY: r must be at least 0.01575 and at most 0.00394. REFUSED.
+The derived trough radius of curvature, 12.3 mm from the lobe formula, is below the floor as well, so no legal radius could fill the notch even if the sheet were thicker. Fixes with numbers: a leaf 31.5 mm thick (3.5x) for the floor radius, or h 0.0011 m for the 3.9 mm cap. The leaf is 2.0 cells thick at h 0.0045, which is where the 68 non-manifold edges come from; the sheet itself is under-resolved at that cell.
+Limit: one cell size, one phase, one leaf (no 8-fold), thickness from the field along vertex normals.
+
+## p18 which limit binds on the stair, by measurement (core e64ec00, scripts/blend_thresh.py, engine/thresholds.py)
+blend() now records its three comparisons with engine.thresholds.REC, polarity set so margin < 0 means refused. Five stair calls, h 0.0047 unless stated:
+ cap (cap - r): 5 evals, min |margin| 2.8e-17 (ratio 0.00) at r = cap = 0.020, 1 past (r 0.021). IN CHARGE.
+ floor (r/h - 3.5): 5 evals, min |margin| 0.0957 cells at r 0.016 (3.40 cells), 3 past (3.40, 2.00, 1.00 cells). 
+ tangency (0.2 - tf): 5 evals, min |margin| 0.1993 (tf 0.00075), 0 past.
+So on the stair the cap is the comparison at its line and the floor sits 0.78 cells clear at r = cap (cap 0.020 = 4.26 cells at h 0.0047); the floor binds only when r drops to 3.4 cells or h rises (0.01 and 0.02 rows). Refusals recorded: r 0.021 and 0.030 on the cap; r 0.016 at h 0.0047, r 0.020 at h 0.01 and h 0.02 on the floor.

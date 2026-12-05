@@ -200,9 +200,20 @@ def tangency(A, B, h):
 
 
 def blend(A, B, r, h, policy='refuse', coarse=4):
+    """Blend two solids at their junction, or refuse with the measurement that forbids it.
+
+    PRECONDITION 1, the one that binds most often (main, p16/p17): a fillet radius r requires the THIN SOLID AT THE
+    JUNCTION to be at least 2r thick. Every junction between a thin part and a thick one is limited by the thin part,
+    so r <= 0.5 x measured lfs, and nothing about moving the parts relieves it. The horse ear is 9.9 mm, so the largest
+    blend it can take is 4.9 mm; the capital leaf is 8-9 mm, so 4 mm. This sits above tangency because it is met far
+    more often.
+    PRECONDITION 2: the two surfaces must cross along a curve, not touch over an area (tangency gate below).
+    PRECONDITION 3: r must be at least MIN_CELLS cells at this h, or the grid cannot carry the fillet.
+    """
     if policy not in ('refuse', 'cap'):
         raise BlendRefused("policy must be 'refuse' or 'cap'")
     tf, npts = tangency(A, B, h)
+    _rec('blend1/tangency (0.2-tf, past<0 = refused)', TANGENT_FRACTION, tf)
     if tf > TANGENT_FRACTION:
         raise BlendRefused('%.0f%% of %d junction points have parallel surface normals (|cos| > %.2f): the two surfaces are coincident or '
                            'tangent over an area, not crossing along a curve; no blend is defined. Separate or overlap them first.' % (100 * tf, npts, TANGENT_COS))
@@ -211,6 +222,8 @@ def blend(A, B, r, h, policy='refuse', coarse=4):
         raise BlendRefused('no junction: A and B are not within %.4g m of each other' % (1.5 * h))
     cap = CAP_FRACTION * fs['lfs_min']
     info = dict(r_requested=float(r), cap=cap, lfs=fs, capped=False, h=h)
+    _rec('blend1/cap (cap-r, past<0 = refused)', cap, r)
+    _rec('blend1/floor (r/h-3.5, past<0 = refused)', r / h, MIN_CELLS)
     if r > cap * (1 + 1e-3):
         if policy == 'refuse':
             raise BlendRefused('radius %.4g m exceeds the cap %.4g m = %.2f x measured local feature size %.4g m (thinnest '
@@ -241,6 +254,15 @@ def plain_union(A, B, h, coarse=4):
     V, F = np.asarray(V, float), np.asarray(F, int)
     V, F, _ = C.fix_pinch(V, F, field=d)
     return BOOL.weld((V, F), 0.15 * h)
+
+
+def _rec(name, value, threshold):
+    """Record a threshold comparison with engine/thresholds.py, so the limit that is in charge is found by measurement."""
+    try:
+        from engine.thresholds import REC
+    except Exception:
+        return None
+    return REC.check(name, value, threshold)
 
 
 def mesh_report(V, F):
