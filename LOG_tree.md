@@ -2103,3 +2103,26 @@ occupancy 1.9 -> 2.6 per cent. Density scales roughly as step^-0.5: reaching 30 
 0.01 m at this budget, which is not a shoot, it is a dotted line. So neither the node budget nor the step length is the
 lever. What is left is the FORK LAW - more lateral buds per unit of parent length, so the same budget produces more,
 shorter, more numerous terminal shoots inside the same volume. That is capability A and it is where the next step goes.
+
+## TIP_FORK IS A DEAD KNOB, AND THE FORK LAW IS THE FIRST LEVER THAT MOVES OCCUPANCY
+TIP_FORK 0.85 / 0.45 / 0.25 produced IDENTICAL builds (983.0 m, 1492 branches, 12.12 m crown). Reason, in the code: when
+dep_a > 0 and dep_scale > 0 the lateral-density branch overwrites the fork interval (_fl = 0.0 if cmass >= (nf+0.5)/_n else
+1e9), so fork_len is never read. The build's own threshold table said it: grow_tips/fork_quantile is "dead_by_margin".
+The live fork control is the LATERAL DENSITY: _n = dep_rate * parent_length, i.e. TIP_DEP_RATE laterals per metre.
+TIP_DEP_RATE at 12k nodes (the node budget caps total length, so the crown shrinks as the rate rises):
+  rate  branches  length  crown H  footprint  occupancy  m/m2   m/m3
+  0.40   1,492    983.0   12.12 m    84.9 m2    2.3%    11.57  0.95
+  0.80   1,458    969.8    9.16 m    60.6 m2    4.5%    16.01  1.75
+  1.60   1,767    969.8    6.56 m    37.3 m2    6.5%    25.99  3.97
+So the fork law raises occupancy 2.3 -> 6.5 per cent, which the budget and the step length never did - but at a fixed node
+budget it buys that by shrinking the crown. Restoring the crown with more nodes:
+  24k + rate 0.80: 2,654 branches, 1,981.5 m, H 11.32 m (original 12.12), footprint 114.1 m2, occupancy 4.5%,
+                  17.36 m/m2, 1.53 m/m3. Per order: secondary 110 / 410.5 m (20.7%), twig 343 / 770.4 m (38.9%),
+                  fine 2,182 / 644.4 m (32.5%). Twig share 33.1 -> 38.9 per cent, secondary 23.0 -> 20.7: the new
+                  length is terminal, which is what capability A asked for.
+  48k + rate 0.80: 4,678 branches, 3,944.1 m, H 15.19 m, footprint 255.2 m2, occupancy 3.6%, 15.46 m/m2, 1.02 m/m3.
+                  The crown outgrows the density again: for a given rate there is an intermediate budget that maximises
+                  density, and it is not the largest one.
+Best candidate so far: 24k nodes at rate 0.80 - crown height within 7 per cent of the original, occupancy doubled
+(2.3 -> 4.5), density +50 per cent (11.57 -> 17.36 m/m2). Target 30-60 still 1.7x away, so the next axis is rate at
+fixed crown size, not budget.
