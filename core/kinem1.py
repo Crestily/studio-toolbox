@@ -38,6 +38,15 @@ class KinemError(ValueError):
     pass
 
 
+class KinemPenetration(KinemError):
+    """two meshes cross (or one lies inside the other) where a distance was asked for. `lower_bound` is a LOWER bound on the
+    penetration depth, in model units: the true depth is AT LEAST this. Never print it as the depth."""
+    def __init__(self, msg, lower_bound=0.0, pair=None):
+        ValueError.__init__(self, msg)
+        self.lower_bound = lower_bound
+        self.pair = pair
+
+
 # ------------------------------------------------------------------------------------------------ rigid helpers
 def _unit(a):
     a = np.asarray(a, float)
@@ -370,13 +379,67 @@ def _exact_pairs(a, b, best):
     return False, best
 
 
-def mesh_distance(M1, M2, upper=None):
+DEPTH_VERTICES = 64     # at most this many vertices per mesh are tested for depth; any subset still gives a valid LOWER bound
+
+
+def mesh_distance(M1, M2, upper=None, on_cross='raise', pair=None):
+    """minimum distance between two triangle surfaces, >= 0. If the surfaces CROSS the distance is not defined as a non-negative
+    number, and this function no longer pretends: on_cross='raise' (default) raises KinemPenetration naming `pair` and giving a LOWER
+    bound on the depth; on_cross='zero' returns 0.0 and is for a caller that has written down why a crossing only needs to read as
+    "not clear" (CCD: a crossing is contact and the decision is d <= tol). A 0.0 therefore never means "interpenetrating" unless the
+    caller asked for it. Use mesh_signed_distance to read the depth. Note: one mesh wholly INSIDE the other is not a crossing of the
+    surfaces and reads as the positive surface-to-surface distance here; mesh_signed_distance reports it as penetration."""
+    if on_cross not in ('raise', 'zero'):
+        raise KinemError("on_cross must be 'raise' or 'zero', not %r" % (on_cross,))
     with np.errstate(all='ignore'):
-        return _mesh_distance(M1, M2, upper)
+        d, crossed = _mesh_dist_x(M1, M2, upper)
+    if crossed and on_cross == 'raise':
+        lb = _depth_lower_bound(M1, M2)
+        raise KinemPenetration('meshes cross%s: penetration depth is AT LEAST %.6g (a lower bound, not the depth); '
+                               "pass on_cross='zero' to read 0.0 on purpose, or use mesh_signed_distance"
+                               % ('' if pair is None else ' for pair %r' % (pair,), lb), lb, pair)
+    return d
 
 
-def _mesh_distance(M1, M2, upper=None):
-    """minimum distance between two triangle surfaces; 0.0 when they cross. Exact (vertex-triangle and edge-edge minima, plus
+def mesh_signed_distance(M1, M2, upper=None):
+    """(d, crossed). Clear: crossed False, d > 0 the exact minimum distance. Penetrating (surfaces cross, or one mesh wholly inside
+    the other): crossed True and d = -L where L is a LOWER bound on the penetration depth, so the true depth is AT LEAST |d|.
+    Why a lower bound: L is the largest distance, over tested vertices of one mesh lying inside the other, from that vertex to the
+    other surface; a vertex must travel at least that far to leave, so any translation that separates the bodies is at least L. It is
+    NOT the depth (the true minimum separating translation can be larger) and must be printed as 'at least'. L = 0 is possible
+    when the crossing only touches (no vertex is strictly inside); crossed still says so."""
+    with np.errstate(all='ignore'):
+        d, crossed = _mesh_dist_x(M1, M2, upper)
+        if not crossed and _contained(M1, M2):
+            crossed = True
+        if not crossed:
+            return d, False
+        return -_depth_lower_bound(M1, M2), True
+
+
+def _depth_lower_bound(M1, M2):
+    best = 0.0
+    for (A, B) in ((M1, M2), (M2, M1)):
+        V = A[0]
+        idx = np.unique(np.linspace(0, len(V) - 1, min(len(V), DEPTH_VERTICES)).astype(int))
+        T = B[0][B[1]]
+        for i in idx:
+            p = V[i]
+            if not _inside_vote(B, p):
+                continue
+            step = 200000
+            m = np.inf
+            for s0 in range(0, len(T), step):
+                t = T[s0:s0 + step]
+                P = np.repeat(p[None], len(t), 0)
+                cp = _closest_pt_tri(P, t[:, 0], t[:, 1], t[:, 2])
+                m = min(m, float(np.linalg.norm(cp - P, axis=1).min()))
+            best = max(best, m)
+    return best
+
+
+def _mesh_dist_x(M1, M2, upper=None):
+    """(distance, crossed): minimum distance between two triangle surfaces, 0.0 with crossed True when they cross. Exact (vertex-triangle and edge-edge minima, plus
     edge-triangle crossing). Candidate triangle pairs are culled by bounding box gap against an upper bound from vertex pairs,
     so the cull cannot discard the pair that holds the minimum."""
     V1, F1 = M1
@@ -404,8 +467,8 @@ def _mesh_distance(M1, M2, upper=None):
         a, b = T1[ii], T2[jj]
         crossed, best = _exact_pairs(a, b, best)
         if crossed:
-            return 0.0
-    return float(best)
+            return 0.0, True
+    return float(best), False
 
 
 # ------------------------------------------------------------------------------------------------ sphere tree (rigid-invariant)
@@ -530,29 +593,32 @@ def _tree_distance(t1, P1, t2, P2, upper, batch, rel):
 
 
 
+def _inside_vote(M, p):
+    """is point p inside the closed mesh M? parity ray cast, own implementation, 3 directions voted"""
+    V, F = M
+    T = V[F]
+    votes = 0
+    for d in (np.array([0.5773, 0.4811, 0.6561]), np.array([-0.3, 0.9, 0.31]), np.array([0.2, -0.35, 0.91])):
+        d = d / np.linalg.norm(d)
+        A, B, C = T[:, 0], T[:, 1], T[:, 2]
+        e1, e2 = B - A, C - A
+        h = np.cross(d, e2)
+        a = (e1 * h).sum(1)
+        with np.errstate(all='ignore'):
+            f = 1 / a
+            s = p - A
+            u = f * (s * h).sum(1)
+            qv = np.cross(s, e1)
+            v = f * (d * qv).sum(1)
+            t = f * (e2 * qv).sum(1)
+        hit = (np.abs(a) > 1e-14) & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)
+        votes += int(hit.sum() % 2 == 1)
+    return votes >= 2
+
+
 def _contained(M1, M2):
-    """one vertex of M1 inside closed M2, or one of M2 inside M1 (parity ray cast, own implementation, 3 directions voted)"""
-    def inside(M, p):
-        V, F = M
-        T = V[F]
-        votes = 0
-        for d in (np.array([0.5773, 0.4811, 0.6561]), np.array([-0.3, 0.9, 0.31]), np.array([0.2, -0.35, 0.91])):
-            d = d / np.linalg.norm(d)
-            A, B, C = T[:, 0], T[:, 1], T[:, 2]
-            e1, e2 = B - A, C - A
-            h = np.cross(d, e2)
-            a = (e1 * h).sum(1)
-            with np.errstate(all='ignore'):
-                f = 1 / a
-                s = p - A
-                u = f * (s * h).sum(1)
-                qv = np.cross(s, e1)
-                v = f * (d * qv).sum(1)
-                t = f * (e2 * qv).sum(1)
-            hit = (np.abs(a) > 1e-14) & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)
-            votes += int(hit.sum() % 2 == 1)
-        return votes >= 2
-    return inside(M2, M1[0][0]) or inside(M1, M2[0][0])
+    """one vertex of M1 inside closed M2, or one of M2 inside M1"""
+    return _inside_vote(M2, M1[0][0]) or _inside_vote(M1, M2[0][0])
 
 
 # ------------------------------------------------------------------------------------------------ profile certificate
@@ -690,7 +756,8 @@ def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise', use_pro
     def dist(t):
         Pa, Pb = poses(t)
         if small:      # the tree's per-call overhead loses to brute force on tiny bodies; both are exact and agree (test_kinem1 G)
-            return mesh_distance((apply(Pa, asm.bodies[a][0]), asm.bodies[a][1]), (apply(Pb, asm.bodies[b][0]), asm.bodies[b][1]))
+            # on_cross='zero' ON PURPOSE: in CCD a crossing is contact, and the decision is d <= tol, so 0.0 is the right reading here
+            return mesh_distance((apply(Pa, asm.bodies[a][0]), asm.bodies[a][1]), (apply(Pb, asm.bodies[b][0]), asm.bodies[b][1]), on_cross='zero')
         d = tree_distance(ta, Pa, tb, Pb, rel=FAR_REL)      # a lower bound: sound for the advancement step
         if d <= NEAR * tol:
             d = tree_distance(ta, Pa, tb, Pb)               # near contact the decision needs the exact value

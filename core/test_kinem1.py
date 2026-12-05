@@ -154,7 +154,7 @@ if PHASE in ('all', 'a'):
     seen = []
     for k in range(11):
         P, _ = asm3.pose({'j': 10.0 * k / 10})
-        seen.append(bool(K.mesh_distance(asm3.mesh('fixed', P), asm3.mesh('mover', P)) <= 0))
+        seen.append(bool(K.mesh_signed_distance(asm3.mesh('fixed', P), asm3.mesh('mover', P))[1]))      # crossed flag, not a clamped 0.0
     chk('A3 control: 10 sampled poses see NO overlap although the motion collides (sampling is not a proof)', not any(seen))
 
     # ============================================================================ B. the reference, validated on A
@@ -433,7 +433,7 @@ if PHASE in ('all', 'a'):
     for _ in range(40):
         Ra = K.rot_about((0, 0, 0), rng.normal(size=3), rng.uniform(0, 6)); Ra[:3, 3] = rng.normal(size=3) * 0.2
         Rb = K.rot_about((0, 0, 0), rng.normal(size=3), rng.uniform(0, 6)); Rb[:3, 3] = rng.normal(size=3) * 1.2 + np.array([1.8, 0, 0])
-        ref = K.mesh_distance((K.apply(Ra, Sp[0]), Sp[1]), (K.apply(Rb, Bx[0]), Bx[1]))
+        ref = K.mesh_distance((K.apply(Ra, Sp[0]), Sp[1]), (K.apply(Rb, Bx[0]), Bx[1]), on_cross='zero')    # random poses may overlap; tree_distance reads 0 there too, so 0 vs 0 is the comparison
         worst = max(worst, abs(K.tree_distance(ta, Ra, tb, Rb) - ref))
         lb = K.tree_distance(ta, Ra, tb, Rb, rel=0.25)
         viol += int(lb > ref + 1e-12 or lb < ref / 1.25 - 1e-12 - 1e-9 * 0)
@@ -494,7 +494,7 @@ if PHASE in ('all', 'a'):
         if pb is None or pb <= 0:
             continue
         issued += 1
-        dmin = min(K.mesh_distance(G.mesh('fixed', G.pose({'j': q})[0]), G.mesh('mover', G.pose({'j': q})[0])) for q in np.linspace(0, 3.0, 61))
+        dmin = min(K.mesh_distance(G.mesh('fixed', G.pose({'j': q})[0]), G.mesh('mover', G.pose({'j': q})[0]), on_cross='zero') for q in np.linspace(0, 3.0, 61))   # a crossing reads 0 < bound: counted as a violation, the safe direction
         viol += int(dmin < pb - 1e-9)
     chk('H3 soundness: sampled-angle minimum distance >= the profile bound in all %d issued bounds (%d violations)' % (issued, viol), issued >= 5 and viol == 0)
     # H4: prismatic: a slab sliding along z past a wall with a 5 mm lateral gap certifies for any stroke in one step. (The bound is
@@ -506,6 +506,39 @@ if PHASE in ('all', 'a'):
     rp = K.ccd_pair(Hp, 'fixed', 'mover', {}, {'j': 5.0}, tol=1e-4)
     chk('H4 slab sliding past a wall (5 mm lateral): certified over a 5 m stroke in O(1) steps (iterations=%d)' % rp['iterations'],
         (not rp['hit']) and rp['iterations'] <= 2 and rp.get('certificate') == 'profile' and abs(rp['distance'] - 0.005) < 1e-9, '%.6f' % rp['distance'])
+
+
+if PHASE in ('all', 'a'):
+    # I. signed distance: a reading must be able to express penetration (the lamp lane read 0.0000 for a pose that was 3 mm interpenetrating)
+    print('--- I. signed distance and the penetration lower bound')
+    IA = bool1.box((0, 0, 0), (1, 1, 1))
+    def IB(g):      # small box whose near face sits g metres off the +x face of IA (g < 0 is overlap); its corners sit inside IA's face area
+        return bool1.box((0.5 + g + 0.15, 0, 0), (0.3, 0.3, 0.3))
+    d3, c3 = K.mesh_signed_distance(IA, IB(-0.003))
+    chk('I1 3 mm interpenetration: crossed, d = -3.000 mm (at least 3 mm)', c3 and abs(d3 + 0.003) < 1e-9, 'd=%.6f mm crossed=%s' % (d3 * 1000, c3))
+    try:
+        K.mesh_distance(IA, IB(-0.003), pair=('IA', 'IB'))
+        raised, msg = False, ''
+    except K.KinemPenetration as e:
+        raised, msg = True, str(e)
+        lbv = e.lower_bound
+    chk('I2 mesh_distance on a crossing RAISES (not 0.0), names the pair and says "at least"', raised and "('IA', 'IB')" in msg and 'AT LEAST' in msg and abs(lbv - 0.003) < 1e-9, msg[:80])
+    chk("I3 on_cross='zero' is the only way to read the old 0.0, and it is spelled out",
+        K.mesh_distance(IA, IB(-0.003), on_cross='zero') == 0.0 and abs(K.mesh_distance(IA, IB(0.003)) - 0.003) < 1e-9)
+    gaps = [0.002 - 0.00025 * (k + 0.5) for k in range(20)]       # 2 mm apart -> 3 mm of overlap, 20 steps; zero crossed between steps 7 and 8
+    sw = [K.mesh_signed_distance(IA, IB(g)) for g in gaps]
+    ds = np.array([x[0] for x in sw]); cs = [x[1] for x in sw]
+    flips = int(np.sum(np.sign(ds[1:]) != np.sign(ds[:-1])))
+    first_neg = int(np.argmax(ds < 0))
+    print('   sweep (mm): ' + ' '.join('%+.3f' % (x * 1000) for x in ds))
+    chk('I4 sweep through contact: monotone, one sign flip, at the step the geometry says (first negative = step 8), d = gap at every step',
+        bool(np.all(np.diff(ds) < 0)) and flips == 1 and first_neg == 8 and cs == [g < 0 for g in gaps] and float(np.abs(ds - np.array(gaps)).max()) < 1e-9,
+        'flips=%d first_neg=%d maxerr=%.1e' % (flips, first_neg, np.abs(ds - np.array(gaps)).max()))
+    old = [K.mesh_distance(IA, IB(g), on_cross='zero') for g in gaps]
+    chk('I5 the old clamped reading cannot tell the 12 overlapping poses apart (all 0.0) - the signed ones are 12 different negatives',
+        all(v == 0.0 for v in old[8:]) and len(set(np.round(ds[8:], 9))) == 12)
+    dc, cc = K.mesh_signed_distance(IA, bool1.box((0, 0, 0), (0.2, 0.2, 0.2)))
+    chk('I6 one body wholly inside the other (no surface crossing) is penetration too: crossed, d = -400 mm (at least)', cc and abs(dc + 0.4) < 1e-9, 'd=%.3f mm' % (dc * 1000))
 
 print('%d/%d checks passed' % (sum(PASS), len(PASS)))
 if not all(PASS):
