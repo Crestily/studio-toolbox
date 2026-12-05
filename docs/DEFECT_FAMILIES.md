@@ -234,3 +234,12 @@ nobody in the project wrote - and the analytic case below shows it does not.
    which means the recorded N = 200 row was under-resolved in a way the recipe does not describe (the straddling-cell rule and
    the grid origin are the two conventions that can produce exactly that gap). The limit survived the rebuild; the row did not,
    and nothing in the record said which row was the number.
+
+### The ten-second check for a frame fault, beside the canonical-origin trap
+
+A distance table whose EVERY ROW lands in a narrow band around a number the code already contains is a frame offset, not a measurement.
+The canonical-origin translation in `_bool_once` is 0.477662 on the perm operand; a table of refused-piece-to-open-edge distances read
+0.39 to 0.60 on every row of every step at 8:31 AM, and the correct within-pass measurement reads 1e-5 to 1e-3. Two more of the night's
+seven instrument faults were caught the same way: by a value that looked like a constant rather than a distribution. The check costs ten
+seconds - compare the band the table sits in with the constants the stage already uses - and it would have caught three of the seven
+before they reached a report.
