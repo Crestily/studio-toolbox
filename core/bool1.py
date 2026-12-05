@@ -894,8 +894,10 @@ def _defect_components(M):
     return out
 
 
-DEBRIS_FACES = 8        # a component with fewer faces than this is debris (a fragment of a split, not a solid)
-DEBRIS_VOL_REL = 1e-9   # ...or whose |signed volume| is below this fraction of the whole mesh's |volume|
+DEBRIS_VOL_REL = 1e-9   # THE criterion: a component whose |signed volume| is below this fraction of the mesh's own cannot be material
+DEBRIS_FACES = 4        # a hard guard only, set below a tetrahedron: fewer than 4 faces cannot be closed at all. The face count is
+                        # CONTEXT printed beside the volume, never a criterion on its own - a tetrahedron is a solid with 4 faces, so a
+                        # higher face threshold would refuse legitimate small components and get the check switched off.
 
 
 def debris_report(M):
@@ -908,7 +910,7 @@ def debris_report(M):
     for c in np.unique(lab):
         m = lab == c; Fc = F[m]; nf = int(m.sum())
         v = volume((V, Fc)); idx = np.unique(Fc); mid = V[idx].mean(0)
-        if nf < DEBRIS_FACES or abs(v) < DEBRIS_VOL_REL * tot:
+        if nf < DEBRIS_FACES or abs(v) < DEBRIS_VOL_REL * tot:   # volume is the criterion; faces < 4 can only be unclosable
             out.append(dict(component=int(c), faces=nf, volume=v, at=np.round(mid, 5).tolist()))
     return out
 
