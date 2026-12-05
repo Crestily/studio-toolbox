@@ -39,6 +39,10 @@ def _parts():
 def section():
     """Cut every feather part that crosses the plane, keep the outboard piece, and report each section."""
     m = _parts()
+    # THE SECTIONS COINCIDE IN PROJECTION. Looking along the span, six sections cut at six different y land on top of
+    # each other and read as one silhouette, so the frame is not what makes a thickness unreadable - the overlap is.
+    # Each piece is displaced in z by k * EXPLODE for legibility, and the caption says so.
+    EXP = float(os.environ.get('SECTION_EXPLODE', '0.005'))
     out_v, out_f, rows, off = [], [], [], 0
     for k, (v, f) in enumerate(m.EXTRA_PARTS):
         v = np.asarray(v, float); f = np.asarray(f)
@@ -65,6 +69,7 @@ def section():
             a = 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum()
             rows.append((k, np.ptp(X[:, [0, 2]] @ Vt[:, np.argmax(w)]),
                          np.ptp(X[:, [0, 2]] @ Vt[:, np.argmin(w)]), a, 1000 * (y1 - y0), 100 * FRAC))
+        Vc = Vc + np.array([0.0, 0.0, EXP * len(out_v)])
         out_v.append(Vc); out_f.append(Fc + off); off += len(Vc)
     for k, ch, th, a, span, pct in rows:
         print('part %2d: span %5.0f mm  cut at %.0f%% of it: chord %6.2f mm  thickness %.3f mm  area %6.2f mm2'

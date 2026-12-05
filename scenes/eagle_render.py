@@ -149,6 +149,26 @@ def main():
     if box:
         q = [float(t) for t in box.split(',')]
         lo = np.array(q[0::2]); hi = np.array(q[1::2])
+        # THE COST IS THE SAMPLED POINT COUNT, NOT THE PIXELS. points ~ total face area x (ppm x PPX)^2, so zooming in
+        # on a small object raises the cost with the square of the zoom while W, H, ss and PPX never change. A 0.08 x
+        # 0.026 m inset framed in a 520 px box is 20000 px/m and was killed at the settings that render the whole bird.
+        # The estimate is printed and refused above RENDER_POINT_CEILING, before anything is sampled.
+        _area = 0.0
+        for (Vx, Fx) in ([(V, F)] if 'body' in SHOW else []) + [v for v, f in (getattr(m, 'EXTRA_PARTS', None) or [])] \
+                + [v for v, f in (getattr(m, 'LAYERS', None) or [])]:
+            _t = np.asarray(Vx)[np.asarray(Fx)]
+            _area += 0.5 * np.linalg.norm(np.cross(_t[:, 1] - _t[:, 0], _t[:, 2] - _t[:, 0]), axis=1).sum()
+        _span = float(np.max(hi - lo))
+        _ppm = min(W, H) / max(_span, 1e-9)
+        _pts = _area * (_ppm * PPX) ** 2
+        _pceil = float(os.environ.get('RENDER_POINT_CEILING', '6e6'))
+        print('cost estimate: %.4f m2 of surface at %.0f px/m and PPX %d = %.2f M sampled points (ceiling %.1f M)'
+              % (_area, _ppm, PPX, _pts / 1e6, _pceil / 1e6))
+        if _pts > _pceil:
+            raise SystemExit('REFUSED: the estimate is %.2f M sampled points, above RENDER_POINT_CEILING %.1f M. The '
+                             'cost scales with the surface area times the square of the zoom, so a tight --box is the '
+                             'expensive case. Raise the ceiling if the box has the memory, or lower --ppx.'
+                             % (_pts / 1e6, _pceil / 1e6))
     print('bounds %s .. %s  size %s' % (lo.round(3), hi.round(3), (hi - lo).round(3)))
 
     # A PANEL IS FRAMED TO ITS SUBJECT, NOT TO A FIXED SCALE: the scale is an OUTPUT of the framing. Fixing the scale

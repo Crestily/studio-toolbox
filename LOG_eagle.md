@@ -1452,3 +1452,23 @@ What the bird produced that was worth having: the row's sections at equal fracti
 at flat thickness 0.915 to 0.975 mm, t/chord falling 2.38 to 1.75 per cent), the row's two ends as two different problems
 (23 deg at the outer end, 84-87 deg at the inner), the primaries rooted on `handR` at 0.1 to 2.3 mm, and the winding rule
 for a grid-to-solid operator written down where the next person will find it.
+## A SECTION SHEET NEEDS SMALL MULTIPLES, NOT A BETTER FRAME
+
+Two more attempts at the section panel, and both fail for the same reason, which is not the frame:
+
+1. Framed tight on the sections (`--box -0.06,0.02,0.5,0.75,0.294,0.320`), the six sections land on top of each other and
+   read as one silhouette: looking along the span, sections cut at six different y coincide in projection. The frame was
+   never the problem; the OVERLAP is.
+2. Exploded 5 mm in z so they separate, the six blades are 4 px apart at the framing the renderer chooses and each is
+   about 1 px thick at 800.6 px/m. A 0.9 mm section over a 55 mm chord and a 120 mm stack cannot show thickness at a
+   legible sheet size.
+
+So the honest conclusion for the vocabulary item: **a thickness comparison needs SMALL MULTIPLES - one small panel per
+section, each framed to its own box - not one frame, not two, and not an explode.** `eagle_render.py` draws one view per
+call; a contact-sheet layout of six framed panels is the thing that is missing, and it is a renderer feature rather than a
+geometry one.
+
+And the renderer's cost estimate gained its own lesson: the pre-flight estimates points as surface area x (ppm x PPX)^2,
+but it computes ppm from the --box span while the renderer then frames to the DRAWN POINTS, so the estimate said 1.88 M
+where the render actually ran at 5272 px/m. The estimate is printed and the refusal gate exists; the number in it is only
+right when the box is what frames the view.
