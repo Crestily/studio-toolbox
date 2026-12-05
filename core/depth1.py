@@ -89,8 +89,12 @@ def opening_depths(V, F, mats, size, grid=(5, 5), jamb=0.3, thru=0.9, tol=1e-6):
     return out
 
 
-def depth_verdict(res, declared=None):
-    """One sentence, computed from `res` (the list opening_depths returns): median, range, count, how many are niches, the wall."""
+def depth_verdict(res, declared=None, noun='openings', design=None):
+    """One sentence, computed from `res` (the list opening_depths returns): median, range, count, how many are niches, the wall.
+
+    `noun` names what was measured and `design` gives the count it is a sample of: a builder that cuts two faces of a closed ring
+    measures PLACEMENTS, not the building's openings, and "88 openings" on a sheet then reads as the design count. Measured
+    4 Dec: 88 placements on 2 faces per drum of a 132-opening ring."""
     ok = [r for r in res if r['cls'] != 'unmeasured']
     if not ok: return 'opening depth: not measured (%d openings, none had a measurable wall)' % len(res)
     d = np.array([r['depth'] for r in ok]); wl = np.array([r['wall'] for r in ok])
@@ -98,7 +102,7 @@ def depth_verdict(res, declared=None):
     nich = sum(r['cls'] == 'niche' for r in ok); blk = sum(r['cls'] == 'blocked' for r in ok); thr = sum(r['cls'] == 'through' for r in ok)
     unm = len(res) - len(ok)
     dec = ('declared %.3f m; ' % declared) if declared is not None else ''
-    s = ('opening depth, %smeasured %.3f m, range %.3f to %.3f, over %d openings; %d through, %d niche, %d blocked%s; local wall ALONG THE OPENING AXIS %.3f m (range %.3f to %.3f); along the surface normal %.3f m (range %.3f to %.3f)'
-         % (dec, np.median(d), d.min(), d.max(), len(ok), thr, nich, blk, ('; %d UNMEASURED' % unm) if unm else '', np.median(wl), wl.min(), wl.max(), np.median(wn_), wn_.min(), wn_.max()))
+    s = ('opening depth, %smeasured %.3f m, range %.3f to %.3f, over %d %s%s; %d through, %d niche, %d blocked%s; local wall ALONG THE OPENING AXIS %.3f m (range %.3f to %.3f); along the surface normal %.3f m (range %.3f to %.3f)'
+         % (dec, np.median(d), d.min(), d.max(), len(ok), noun, (' of %d design openings' % design) if design else '', thr, nich, blk, ('; %d UNMEASURED' % unm) if unm else '', np.median(wl), wl.min(), wl.max(), np.median(wn_), wn_.min(), wn_.max()))
     oe = sum(r['n_open_ended'] for r in ok)
     return s + ('; %d rays left the building' % oe if oe else '')

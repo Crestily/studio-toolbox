@@ -627,3 +627,25 @@ openings, every drum stretched (dev +0.87 / +0.73 / +0.51 / +0.12 per cent), eve
 2. Print the placements line as "88 placements through on 2 faces per drum of N design openings, 0 niche", N from this builder.
 3. The phase (where the seam pier falls relative to the two cut faces) is NOT yet controlled: face_array distributes columns across a
    face and has no column-phase input. Say so on the sheet until the ring positions drive the cutters directly.
+
+### The module rule is in the builder, and the sheet of record is b0f772ff
+`scenes/tower_openings.py` now computes each drum's perimeter at the plan step and calls `layout1.ring_module(P, OPEN[0], SPACING[1] -
+OPEN[0], SPACING[1])`; the rule's MODULE is what reaches the cutters as the column pitch, so the rule drives the geometry and not only a
+report line. On this study: drum 0 P 90.783 n 45 module 2.0174 (+0.87%) seam 0.900 stretched (residue at nominal 1.683); drum 1
+P 74.541 n 37 module 2.0146 (+0.73%) seam 0.900 (1.441); drum 2 P 58.295 n 29 module 2.0102 (+0.51%) seam 0.900 (1.195); drum 3
+P 42.050 n 21 module 2.0024 (+0.12%) seam 0.900 (0.950). Design openings 45+37+29+21 = 132 at the study's own width 1.10 and pier 0.90;
+every drum stretched, no drum over the 2 per cent tolerance. Placements stay 88 (12+12, 12+12, 12+12, 8+8 on two faces per drum), so the
+placements line reads "88 placements through on 2 faces per drum of 132 design openings, 0 niche" - `depth1.depth_verdict` now takes
+`noun` and `design` so the sheet says placements and never openings for a cutter count.
+The re-issued sheet is scenes/renders/tower_sheet_p5_b0f772ff.png, a NEW hash because the pitch moved the cutters. Merged volume is
+unchanged at 1515.80 m3; the WELDED merged body now has 6 non-manifold edges (it was 2) and the stored per-drum meshes are still closed
+and manifold (0), so the extra edges are at the weld, not in the drums. The verdict stays PARTIAL for FOLDBACKS and CREASES.
+NOT controlled yet: the PHASE. `surfpat1.face_array` distributes columns across a face and has no column-phase input, so where the seam
+pier falls relative to the two cut faces is not set by the rule; the count and the pitch are.
+
+### Two wall numbers on one sheet, labelled as two
+The declared block printed "wall, measured normal 0.340 to 0.351" beside a depth line saying "along the surface normal 0.351 (range
+0.346 to 0.353)" with nothing to say they were different samples. They are: wall_range measures the RADIAL STEP AT THE RING VERTICES
+between rings, depth1 measures the wall AT THE OPENINGS along each opening's own normal. The rows now read "wall, radial step at ring
+vertices (normal) 0.340 to 0.351" and "wall, at the openings (normal, depth1) 0.351 (range 0.346 to 0.353)", and the depth1 figure is the
+one to stand behind: it is the wall where the wall matters, and 0.340 against a declared 0.350 reads as a thin wall that was never measured.

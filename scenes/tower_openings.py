@@ -167,8 +167,13 @@ def build(plan_step, nv, axis):
         Vo, Fo = prism(drum_plan(k), k * DRUM_H, (k + 1) * DRUM_H, nv, k)
         solid = B.merge((Vo, Fo)); v_solid = B.volume(solid)
         kw = dict(side_cos=SIDE_COS, n_cols='auto', u_start=U0, axis=axis, min_gap=min(OPEN[0], OPEN[1]), u_range=(k * DRUM_H, k * DRUM_H + U_SPAN))
-        gf = S.face_array(Vo, Fo, side=side_dir(k), spacing=SPACING, **kw)
-        gb = S.face_array(Vo, Fo, side=side_dir(k, 180.0), spacing=SPACING, **kw)
+        # THE MODULE RULE (layout1.ring_module): n once around this drum's own perimeter, and the module that makes its seam pier equal
+        # the normal pier. The pitch that reaches the cutters is the rule's module, so the rule drives the geometry and not only a report.
+        _P = float(np.linalg.norm(np.diff(np.r_[drum_plan(k), drum_plan(k)[:1]], axis=0), axis=1).sum())
+        _rm = L.ring_module(_P, OPEN[0], SPACING[1] - OPEN[0], SPACING[1])
+        _sp = (SPACING[0], _rm['module'])
+        gf = S.face_array(Vo, Fo, side=side_dir(k), spacing=_sp, **kw)
+        gb = S.face_array(Vo, Fo, side=side_dir(k, 180.0), spacing=_sp, **kw)
         mats = np.concatenate([gf.mats, gb.mats])
         cut = [(Vb @ M[:3, :3].T + M[:3, 3], Fb) for M in mats]
         t0 = time.time()
@@ -180,7 +185,9 @@ def build(plan_step, nv, axis):
         rep = {r['name']: r for r in gf.report}
         gap = rep['gap']['worst'] if 'gap' in rep else float('nan')
         cov = rep['coverage']['message'] if 'coverage' in rep else ''
-        rows.append(dict(k=k, near=len(gf.points), far=len(gb.points), rws=len(set(gf.row)), cols=sorted({int(r['n']) for r in gf.rows})[0],
+        line('   module rule: perimeter %.3f m, n %d, module %.4f m (%+.2f%% of %.2f), seam pier %.3f m, %s mode, residue at nominal %.3f m'
+             % (_P, _rm['n'], _rm['module'], _rm['dev_pct'], _rm['nominal'], _rm['seam_pier'], _rm['mode'], _rm['residue_at_nominal']))
+        rows.append(dict(k=k, P=_P, rule=_rm, near=len(gf.points), far=len(gb.points), rws=len(set(gf.row)), cols=sorted({int(r['n']) for r in gf.rows})[0],
                          axis_off=off.max(), gap=gap, cut=dt, faces=len(shell[1]), vol=B.volume(shell), v_solid=v_solid,
                          closed=ck['closed'], manifold=ck['manifold'], comp=nc, mats=mats, z=(gf.points[:, 2].min(), gf.points[:, 2].max()), cov=cov,
                          levels=sorted({round(float(z), 3) for z in gf.points[:, 2]})))

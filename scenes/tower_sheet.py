@@ -56,7 +56,9 @@ _o = 0
 for r in rows:
     dr = depth_res[_o:_o + len(r['mats'])]; _o += len(r['mats'])
     print('  drum %d: %s' % (r['k'], D.depth_verdict(dr, declared=None)))
-depth_line = D.depth_verdict(depth_res, declared=WALL)
+DESIGN = sum(r['rule']['n'] for r in rows)
+MODS = [r['rule']['module'] for r in rows]
+depth_line = D.depth_verdict(depth_res, declared=WALL, noun='placements on 2 faces per drum', design=DESIGN)
 print('depth: ' + depth_line)
 _ln = np.array([q['lean_deg'] for q in depth_res]); _wn = np.array([q['wall_normal'] for q in depth_res]); _wa = np.array([q['wall'] for q in depth_res])
 print('lean test over %d openings: lean %.1f to %.1f deg (median %.1f); wall along axis %.3f to %.3f; wall x cos(lean) %.3f to %.3f (median %.3f); corr(wall, 1/cos lean) %.3f'
@@ -93,10 +95,13 @@ for _k in range(ND):
 _wr = [wall_range(k) for k in range(ND)]
 for _k in range(ND): print('wall drum %d: horizontal %.3f to %.3f, normal %.3f to %.3f (declared normal %.3f)' % (_k, *_wr[_k]['horizontal'], *_wr[_k]['normal'], WALL))
 declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
-            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared (normal)', '%.2f' % WALL, 'm'), ('wall, measured normal', '%.3f to %.3f' % (min(_wr[k]['normal'][0] for k in range(ND)), max(_wr[k]['normal'][1] for k in range(ND))), 'm'),
+            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared (normal)', '%.2f' % WALL, 'm'), ('wall, radial step at ring vertices (normal)', '%.3f to %.3f' % (min(_wr[k]['normal'][0] for k in range(ND)), max(_wr[k]['normal'][1] for k in range(ND))), 'm'),
+            ('wall, at the openings (normal, depth1)', '%.3f (range %.3f to %.3f)' % (float(np.median(_wn)), _wn.min(), _wn.max()), 'm'),
             ('wall, measured horizontal', '%.3f to %.3f' % (min(_wr[k]['horizontal'][0] for k in range(ND)), max(_wr[k]['horizontal'][1] for k in range(ND))), 'm'),
             ('terrace rings, plane fit', 'tilt max %.2f deg, z spread max %.4f m, resid max %.4f m' % (max(q['tilt_deg'] for q in _pf), max(q['z_spread'] for q in _pf), max(q['res_max'] for q in _pf)), '(%d rings)' % len(_pf)),
-            ('openings through / niche', '%d / %d' % (sum(q['cls'] == 'through' for q in depth_res), sum(q['cls'] == 'niche' for q in depth_res)), '(depth1)'),
+            ('design openings, ring (module rule)', DESIGN, '(not placements)'),
+            ('module per drum', '%.4f to %.4f' % (min(MODS), max(MODS)), 'm'),
+            ('placements through / niche', '%d / %d' % (sum(q['cls'] == 'through' for q in depth_res), sum(q['cls'] == 'niche' for q in depth_res)), '(depth1)'),
             ('twist per drum', '%.0f' % TWIST, 'deg'),
             ('opening w x h', '%.2f x %.2f' % (OPEN[0], OPEN[1]), 'm'), ('row step', '%.2f' % SPACING[0], 'm'),
             ('column step', '%.2f' % SPACING[1], 'm'), ('rows per drum', ROWS, ''),
