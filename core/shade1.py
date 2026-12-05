@@ -89,7 +89,10 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
         # -1 means "no per-point area for this point" (a point cloud); 0 means a back-facing triangle, which really covers
         # nothing. Treating 0 as missing put the spacing^2 fallback on every back face and made the coverage sum 1.67x
         # the true visible area at every framing.
-        area = np.where(_ca >= 0, _ca, (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2) * _facing
+        # The per-point cell already encodes facing (a back-facing triangle's area is 0), so the vertex-normal facing test
+        # is not applied on top: averaged vertex normals near a fold or a band edge point sideways and dropped whole patches
+        # of a solid body (the tower came out speckled and 20% light). _facing is kept only for the spacing^2 fallback.
+        area = np.where(_ca >= 0, _ca, (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2 * _facing)
     elif cov_acc is not None:
         area = (sp * Hf / np.maximum(zc[sel] * sc, 1e-12)) ** 2 * _facing
     cov_flat = cov_acc.reshape(-1) if cov_acc is not None else None
@@ -100,7 +103,14 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
         for s0 in range(0, len(g), step):
             gg = g[s0:s0 + step]
             gx, gy, gz, gsel = px[gg], py[gg], zc[sel][gg], sel[gg]
-            ncell = sum(1 for dy in range(-rr, rr + 1) for dx in range(-rr, rr + 1) if dx * dx + dy * dy <= rr * rr + 0.5)
+            # COVERAGE KERNEL: a point's area is spread with a CENTRE-WEIGHTED kernel, not uniformly over its disc. Uniform
+            # spreading made each pixel's coverage a sum of many small shares, and on a dense body the per-pixel sum
+            # fluctuated (tower: median 1.02 but 38% of pixels under 0.9) which reads as grain and lightening. With the
+            # centre carrying half the area, a pixel's coverage is dominated by the point that lands in it.
+            _kd = [(dx, dy, 1.0 / (1.0 + dx * dx + dy * dy)) for dy in range(-rr, rr + 1) for dx in range(-rr, rr + 1)
+                   if dx * dx + dy * dy <= rr * rr + 0.5]
+            ncell = sum(w for _, _, w in _kd)
+            _kw = {(dx, dy): w for dx, dy, w in _kd}
             for dy in range(-rr, rr + 1):
                 for dx in range(-rr, rr + 1):
                     if dx * dx + dy * dy > rr * rr + 0.5:
@@ -113,7 +123,7 @@ def splat_cam(verts, normals, cam, W, H, spacing, ss, two_sided=True, see_throug
                         # EVERY point adds its share of the cell it stands for; the depth test is not applied here because a
                         # surface's coverage is the sum over its points, and keeping only the depth winner per pixel drops the
                         # neighbours that fill the rest of the pixel (measured: 0.61x the true area).
-                        np.add.at(cov_flat, idx, (area[gg][ok] / ncell))
+                        np.add.at(cov_flat, idx, (area[gg][ok] * (_kw[(dx, dy)] / ncell)))
     zb = zb.reshape(Hf, Wf); vid = vid.reshape(Hf, Wf)
     # fill small splat holes (grazing faces spread points thinner than the radius cap): an empty
     # pixel ringed by hits takes the nearest neighbour's depth and vertex; two passes, never grows
@@ -549,7 +559,13 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
         if cov_acc is not None:
             # coverage mapped to intensity ONCE: a pixel a tenth covered gets a tenth, one covered ten times gets one.
             # Interior pixels (coverage >= 1) are bit-identical to the opaque path.
-            cc = np.minimum(1.0, cov_acc.reshape(Hf, Wf)[y0:y1]).astype(f32)[..., None]
+            # COVERAGE IS SMOOTHED before it is mapped to intensity. A point set at ~1 px pitch gives a per-pixel sum with
+            # large variance even where the mean is exactly 1 (tower: median 1.02, 38% of pixels under 0.9), and that
+            # variance reads as grain and lightening on a solid body. A 3x3 box on the coverage buffer removes it without
+            # moving the mean, and a thin feature stays a continuous faint line instead of a dotted one.
+            _cv = cov_acc.reshape(Hf, Wf)[y0:y1]
+            _cv = ndimage.uniform_filter(_cv, 3) if _cv.size else _cv
+            cc = np.minimum(1.0, _cv).astype(f32)[..., None]
             baseb = backv[None, None].astype(f32) * (1.0 - cc) + baseb * cc
         # glass layers composite back to front over the opaques AND the background
         for tzb, tvid, src, tn, tcol, trgh, tmtl, temi, tal in reversed(glass):
@@ -755,8 +771,11 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
         Lpx = (e * _ppm[:, None]).max(1)
         thin = pa / np.maximum(Lpx, 1e-9) < 1.0
         n_floor = np.where(thin, np.ceil(L3 / float(min_density_m)), 0).astype(np.int64)
+        # KEEP THE AREA RULE'S STOCHASTIC ROUNDING as the base. Replacing it with floor(k) halved the point count on a
+        # closed body (148k -> 78k on the tower) and left the surface half covered: the rounding is what makes
+        # E[points] = k, and dropping it is a systematic under-sample of every sub-cell triangle.
+        _base = n.copy()
         n = np.maximum(n, n_floor)
-        _base = np.floor(k).astype(np.int64)
         _extra = n - _base
         if n.sum() > budget and _extra.sum() > 0:
             # THE FLOOR MUST NOT BREAK THE BUDGET: on a scene whose features are all sub-pixel it would add points without
@@ -791,7 +810,13 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
         _dd = pos - (a + b + c) / 3.0
         _sg = (_nn * _dd).sum(1) / np.maximum(np.linalg.norm(_nn, axis=1) * np.linalg.norm(_dd, axis=1), 1e-30)
         _Atrue = (0.5 * np.linalg.norm(_nn, axis=1)) * np.clip(_sg, 0, None) * (Hf / np.maximum(zmin * sc, 1e-12)) ** 2
-        _cell = _Atrue / np.maximum(n, 1)
+        # A triangle that got NO point (k < 1 and the rounding came up short) still owns its area. Left out, the partition
+        # covers only the sampled triangles and a solid body loses about 20% of its coverage: the tower came out speckled
+        # and light. Rescale the sampled triangles' cells by (all projected area)/(sampled projected area) so the sum over
+        # the part is the part's true projected area - the same closed-form check the probe uses.
+        _sampled = float(_Atrue[n > 0].sum())
+        _scale = float(_Atrue.sum()) / _sampled if _sampled > 0 else 1.0
+        _cell = (_Atrue / np.maximum(n, 1)) * _scale
     else:
         _cell = (scale_px ** 2) * (_cs_true / np.maximum(_cs_samp, 1e-6))
     _PAREA['last'] = _cell[ti].astype(np.float64)
