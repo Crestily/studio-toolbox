@@ -329,6 +329,26 @@ def save(parts, names, info, key, out_dir=None, cam=None, module=None, draw_key=
                 keys[k] = repr(v)
         index.append(keys)
     np.savez_compressed(stem + '.npz', **arrays)
+    # THE READ SET IS A UNION, NOT THE LATEST BUILD'S ANSWER. Two builds of the same code can take different paths through
+    # it (a knob, a file on disk) and read different variables; if the second one's set replaced the first's, a later
+    # switch back to the first path would serve the second path's mesh - a permanent stale serve, not one bad render.
+    # A variable that mattered once can matter again, so an entry keeps every variable any build of this code has been
+    # seen to read. Only an entry built under the SAME code is merged with: another build's reads are not evidence here.
+    if os.path.exists(stem + '.json'):
+        try:
+            prev = json.load(open(stem + '.json'))
+            if (prev.get('code') or {}).get('core') == code_stamp().get('core') and prev.get('env_watched'):
+                if env_reads is None:
+                    # THIS BUILD COULD NOT BE WATCHED (the module was already imported, or the caller forced a rebuild in
+                    # the same process). The evidence from a watched build of the SAME code still stands, so it is carried
+                    # forward rather than erased: without this, one forced rebuild silently widens the key back to every
+                    # variable and the narrowing is undone by the next person who re-runs the scene.
+                    env_reads, env_reads_other, env_watched = set(prev.get('env_reads') or []), set(prev.get('env_reads_other') or []), True
+                else:
+                    env_reads = set(env_reads) | set(prev.get('env_reads') or [])
+                    env_reads_other = set(env_reads_other or []) | set(prev.get('env_reads_other') or [])
+        except Exception:
+            pass
     json.dump(dict(key=key, names=list(names), parts=index, info=info,
                    cam=(None if cam is None else list(map(float, cam))), module=module,
                    draw_key=draw_key, cut_axes=cut_axes, draw_axes=draw_axes,
@@ -458,6 +478,7 @@ def build_or_load(mod_name, cam_pos, clay=False, force=False, quiet=False):
         allk = _env_all()
         print('scenecache: the build read %d of %d STUDIO_* variables (%s); the cut key carries only those' % (
             len([k for k in studio_reads if k in allk]), len(allk), ', '.join(studio_reads) or 'none'), flush=True)
+        print('scenecache: cut key env: %s' % cut_axes['env'], flush=True)
         if other_reads:
             print('scenecache: the build also read %s, which is NOT a STUDIO_* name - carried in the cut key too, because '
                   'a build input the prefix does not cover is still a build input' % ', '.join(other_reads), flush=True)

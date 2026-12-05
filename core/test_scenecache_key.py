@@ -262,5 +262,46 @@ for k, v in env_saved.items():
         os.environ[k] = v
 SC.CACHE_DIR = saved_cache      # restored LAST: a test that writes into the repo's real cache dir leaves junk behind it
 
+
+# 14. THE READ SET IS A UNION ACROSS BUILDS OF THE SAME CODE, not the latest build's answer. Two builds can take different
+# paths through the same code and read different variables. If the second one's set replaced the first's, a later switch
+# back to the first path would serve the second path's mesh - a permanent stale serve, not one bad render.
+# The two paths are taken INSIDE assemble(), which the cache can watch on every call. An import-time module's body runs
+# once per process, so a second path through it is not observable in-process at all - a limit of the instrument, stated
+# here rather than discovered later by someone trusting it.
+open(os.path.join(scenes_tmp, 'pin_scene_twopath.py'), 'w').write(
+    "import os, numpy as np\n"
+    "def assemble(cam_pos, clay=False):\n"
+    "    flag = os.path.exists(os.environ.get('PIN_FLAG', '/nonexistent'))\n"
+    "    K = os.environ.get('PIN_PATH_A', 'x') if flag else os.environ.get('PIN_PATH_B', 'y')\n"
+    "    return [dict(verts=np.zeros((4, 3)) + float(len(K)), faces=np.array([[0, 1, 2]]))], ['a'], {}\n")
+SC.CACHE_DIR = os.path.join(tmp, 'twopath_cache')   # its own dir: a test must not write into the repo's real cache
+flagfile = os.path.join(tmp, 'flag_on')
+os.environ['PIN_FLAG'] = flagfile
+os.environ['PIN_PATH_A'] = 'aaa'
+os.environ['PIN_PATH_B'] = 'bbb'
+if os.path.exists(flagfile):
+    os.remove(flagfile)
+with contextlib.redirect_stdout(io.StringIO()):
+    SC.build_or_load('pin_scene_twopath', CAM_A)          # path B: reads PIN_PATH_B
+open(flagfile, 'w').write('1')
+with contextlib.redirect_stdout(io.StringIO()):
+    SC.build_or_load('pin_scene_twopath', CAM_A, force=True)   # path A, SAME key, forced rebuild
+ents = [json.load(open(os.path.join(SC.CACHE_DIR, f))) for f in os.listdir(SC.CACHE_DIR)
+        if f.endswith('.json') and json.load(open(os.path.join(SC.CACHE_DIR, f))).get('module') == 'pin_scene_twopath']
+reads = set()
+for e in ents:
+    reads |= set(e.get('env_reads') or []) | set(e.get('env_reads_other') or [])
+chk('the read set UNIONS across builds of the same code, so a variable that mattered once still matters',
+    {'PIN_PATH_A', 'PIN_PATH_B'} <= reads, '%d entr(ies) in %s, read set %s' % (len(ents), SC.CACHE_DIR, sorted(reads)))
+os.environ['PIN_PATH_B'] = 'zzz'
+_st, _ot = SC._recorded_env('pin_scene_twopath')
+_env_now = SC._axes('pin_scene_twopath', CAM_A, False, env_keys=_st, env_extra=_ot)[0]['env']
+chk('...so switching back to the first path still moves the cut key', 'PIN_PATH_B=zzz' in _env_now, _env_now)
+for k in ('PIN_FLAG', 'PIN_PATH_A', 'PIN_PATH_B'):
+    os.environ.pop(k, None)
+os.remove(flagfile)
+SC.CACHE_DIR = saved_cache
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)
