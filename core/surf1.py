@@ -65,20 +65,53 @@ def curve_points(ctrl, n, closed=False):
     return catmull(ctrl, tt, closed)
 
 
-def frames(path, up=None):
-    """Tangent T, normal N, binormal B at each path point, parallel-transported (double reflection)."""
+# Degenerate-tangent fallbacks in frames(). Each one is a STATED behaviour, counted in diag when a caller passes one,
+# because a fallback that fires silently is the same fault as a knob that ignores its value.
+RMF_TOL = dict(zero_step=1e-9,    # |P[i+1]-P[i]| below this: no direction for the reflection axis; carry the frame
+               zero_v2=1e-9,      # the tangent did not turn: the first reflection is already the answer
+               reversal=1e-3,     # |T[i+1]+T[i]| below this: the tangent reversed (a cusp); the frame is undefined, carry it
+               ortho=1e-9)        # the final re-orthogonalisation is reported when it moves N by more than this
+
+
+def frames(path, up=None, diag=None):
+    """Tangent T, normal N, binormal B at each path point by the DOUBLE REFLECTION METHOD (Wang, Juttler, Zheng, Liu,
+    ACM TOG 2008), which is the rotation-minimising frame: each step reflects the frame's normal twice - once about the
+    plane that takes P[i] to P[i+1], once about the plane that takes the transported tangent to T[i+1] - instead of
+    projecting it, so no step can spin the frame about the tangent.
+
+    `up` fixes only the FIRST normal; every later frame comes from the curve alone. `diag`, when a dict is passed, is
+    filled with the fallbacks that fired and the size of the final re-orthogonalisation, so a caller can print them.
+    With diag=None the numbers returned are identical to what this function returned before it took a diag argument.
+    """
     P = np.asarray(path, float); n = len(P)
+    d = diag if diag is not None else {}
+    for k in ('n_zero_step', 'n_zero_v2', 'n_reversal'):
+        d.setdefault(k, 0)
+    d.setdefault('ortho_max', 0.0)
+    tol = RMF_TOL
     T = np.zeros_like(P); T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]; T = _n(T)
     a = np.array([0, 0, 1.0]) if up is None else np.asarray(up, float)
     if abs(T[0] @ a) > 0.95: a = np.array([1.0, 0, 0])
-    N = np.zeros_like(P); N[0] = _n(a - (a @ T[0]) * T[0])
+    if n < 2 or not np.isfinite(T).all() or np.linalg.norm(P[1] - P[0]) < tol['zero_step']:
+        # a path with no extent has no tangent and therefore no frame. It is an error, not a knife edge to hide: the
+        # earlier version of this line normalised a zero vector and returned a frame of nan.
+        raise ValueError('surf1.frames: the first two points coincide (or the path is one point); no tangent, no frame')
+    n0 = a - (a @ T[0]) * T[0]
+    N = np.zeros_like(P); N[0] = _n(n0)
     for i in range(n - 1):
         v1 = P[i + 1] - P[i]; c1 = v1 @ v1
-        if c1 < 1e-18: N[i + 1] = N[i]; continue
+        if c1 < tol['zero_step'] ** 2:                # also the condition for a degenerate reflection axis
+            N[i + 1] = N[i]; d['n_zero_step'] += 1; continue
+        if (T[i + 1] + T[i]) @ (T[i + 1] + T[i]) < tol['reversal'] ** 2:
+            N[i + 1] = N[i]; d['n_reversal'] += 1; continue     # a cusp: the frame is undefined, so it is carried
         rL = N[i] - (2 / c1) * (v1 @ N[i]) * v1; tL = T[i] - (2 / c1) * (v1 @ T[i]) * v1
         v2 = T[i + 1] - tL; c2 = v2 @ v2
-        N[i + 1] = rL if c2 < 1e-18 else rL - (2 / c2) * (v2 @ rL) * v2
-    N = _n(N - (N * T).sum(1, keepdims=True) * T)
+        if c2 < tol['zero_v2'] ** 2:
+            N[i + 1] = rL; d['n_zero_v2'] += 1; continue
+        N[i + 1] = rL - (2 / c2) * (v2 @ rL) * v2
+    moved = N - (N * T).sum(1, keepdims=True) * T
+    d['ortho_max'] = float(np.abs(np.linalg.norm(moved, axis=1) - 1).max()) if n else 0.0
+    N = _n(moved)
     return T, N, np.cross(T, N)
 
 

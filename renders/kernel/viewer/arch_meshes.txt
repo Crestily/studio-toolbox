@@ -1,0 +1,13 @@
+arch_00=/tmp/kernel_proof/arch_00.npz:0.88,0.85,0.78
+arch_01=/tmp/kernel_proof/arch_01.npz:0.82,0.78,0.70
+arch_02=/tmp/kernel_proof/arch_02.npz:0.88,0.85,0.78
+arch_03=/tmp/kernel_proof/arch_03.npz:0.82,0.78,0.70
+arch_04=/tmp/kernel_proof/arch_04.npz:0.88,0.85,0.78
+arch_05=/tmp/kernel_proof/arch_05.npz:0.82,0.78,0.70
+arch_06=/tmp/kernel_proof/arch_06.npz:0.88,0.85,0.78
+arch_07=/tmp/kernel_proof/arch_07.npz:0.82,0.78,0.70
+arch_08=/tmp/kernel_proof/arch_08.npz:0.88,0.85,0.78
+arch_09=/tmp/kernel_proof/arch_09.npz:0.82,0.78,0.70
+arch_10=/tmp/kernel_proof/arch_10.npz:0.88,0.85,0.78
+arch_11=/tmp/kernel_proof/arch_11.npz:0.82,0.78,0.70
+arch_12=/tmp/kernel_proof/arch_12.npz:0.88,0.85,0.78
