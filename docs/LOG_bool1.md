@@ -629,3 +629,21 @@ Per-step debris in the 28x10 stack (LIFT 1.6), union_many reduction, every step 
 So the fragment is created by one specific union - two four-blade results - and it does not survive the next step. It is not a leaf
 artefact and it is not carried through the whole chain. Next: instrument _bool_once before _cleanup/_fix_tjunctions on that step to
 see whether the 2-face patch exists before the fixer runs or is produced by it.
+
+## 4 Dec 4:09 PM - the debris is a FIN: two faces on the SAME three vertices, opposite winding, and drop_fins never ran because the result had zero defects
+
+Level-2 step of the 28x10 stack. The 2-face fragment is faces [4668, 4666, 9242] and [9242, 4666, 4668] - the same three vertices in
+opposite order - on three vertices within 1e-4 m of each other, volume -1.4e-19. That is exactly a fin: a zero-thickness double-sided
+sheet, which drop_fins() exists to remove. Its nearest face in the rest of the result is 6.7e-06 away, so it is not coincident with a
+neighbour: it is its own sliver at a four-blade junction point. Global coincident_triangles on the result: 18.
+
+Why it survived: the result of that union has ZERO non-manifold, ZERO flipped and ZERO boundary edges, and the repair ladder only calls
+drop_fins() when the defect count is non-zero. A zero-defect result can still carry a fin, because a fin is perfectly manifold (each
+edge carries two faces, in opposite directions, so check() reports it clean). The defect classification and the fin test are different
+questions, and the ladder conflates them: it treats "no defects" as "nothing to clean".
+
+HEADLINE: intermediate results are not trustworthy and final ones are, because the fin is created by one union and removed by the next
+one's cleanup. The debris does not accumulate; it is transient.
+
+FIX (next): run drop_fins() unconditionally (it is volume-preserving and returns the input untouched when there are none), not only on
+the defective path, then check whether the 18872-face result then has the same component count as level 3.
