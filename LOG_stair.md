@@ -477,3 +477,16 @@ counts agree: three holes of three, three and five are three holes and two cause
 STILL REFUSING: the tread cut faces come back as one contiguous band starting at the top of the measurement region, so the
 band selector cannot find the datum tread's face. The sheet exits non-zero and its caption says it has never passed. It is
 a drawing without a verified number on it; the height claim still rests on the section panels and the four-view height line.
+
+## 19:41 - the perpendicular to the tread's own face, measured and named
+
+The datum tread's top face, selected by CONTAINING the datum in plan (a membership test) and at the datum's height (a second
+membership test - every tread is stacked above the last, so plan containment alone returned the tread at z = 2.09 m):
+
+  normal (0.000000, -0.000000, 1.000000)   area 0.290370 m2   centroid (-0.5292, -0.5585, 0.9500)
+  perpendicular from the rail top to that face: 0.899641 m, which is 0.000 mm from the vertical.
+
+So 0.8996 IS both, and now it is shown rather than claimed: the face's own measured normal is +z to six decimals, so the
+perpendicular along it and the vertical are the same number because the tread's top is flat and level. The perpendicular to
+the RAIL AXIS is 0.832498 m, 67.1 mm lower, and is a different quantity - it is printed beside the other two, labelled
+"not a height".

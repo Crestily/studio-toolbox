@@ -32,18 +32,36 @@ import stair_section_panels as SP2         # noqa: E402
 
 
 def tread_normal(TV, TF, Q, radius=0.20):
-    C = TV[TF].mean(axis=1)
-    N = np.cross(TV[TF[:, 1]] - TV[TF[:, 0]], TV[TF[:, 2]] - TV[TF[:, 0]])
-    area = np.linalg.norm(N, axis=1)
-    keep = area > 1e-14
-    N = N[keep] / area[keep][:, None]
-    C, area = C[keep], area[keep]
-    d = np.linalg.norm(C - Q, axis=1)
-    sel = (d < radius) & (N[:, 2] > 0.5)
-    if not sel.any():
+    """The tread's top face, selected by CONTAINING the datum in plan - a membership test, not a proximity test.
+
+    Returns (normal, area, centroid) of the largest upward-facing triangle whose plan projection contains Q's plan
+    position. A proximity test (nearest centroid) can pick a face the datum is not on; containment cannot.
+    """
+    tri = TV[TF]
+    N = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    area = 0.5 * np.linalg.norm(N, axis=1)
+    ok = area > 1e-12
+    tri, N, area = tri[ok], N[ok], area[ok]
+    n = N / (2 * area)[:, None]
+    q = np.asarray(Q[:2], float)
+    a, b, c = tri[:, 0, :2], tri[:, 1, :2], tri[:, 2, :2]
+
+    def side(p1, p2):
+        return (q[0] - p2[:, 0]) * (p1[:, 1] - p2[:, 1]) - (p1[:, 0] - p2[:, 0]) * (q[1] - p2[:, 1])
+
+    d = [side(a, b), side(b, c), side(c, a)]
+    pos = (d[0] > 0) | (d[1] > 0) | (d[2] > 0)
+    neg = (d[0] < 0) | (d[1] < 0) | (d[2] < 0)
+    inside = ~(pos & neg)
+    # CONTAINMENT IN PLAN IS NOT ENOUGH: every tread is stacked above the last, so the datum's plan position is inside
+    # every tread's top face. The face must also be at the datum's height, which is a second membership test, not a
+    # preference - the first version returned the tread at z = 2.09 m.
+    cz = tri.mean(axis=1)[:, 2]
+    cand = np.nonzero(inside & (n[:, 2] > 0.5) & (np.abs(cz - Q[2]) < 0.05))[0]
+    if not len(cand):
         return None
-    n = (N[sel] * area[sel][:, None]).sum(axis=0)
-    return n / np.linalg.norm(n)
+    k = cand[np.argmax(area[cand])]
+    return n[k], float(area[k]), tri[k].mean(axis=0)
 
 
 def station(i):
@@ -188,8 +206,12 @@ def main():
         #  (3) perpendicular to the RAIL'S AXIS: a different quantity. It is the clearance square to the rail, and it
         #      is NOT the height. Printed so the two cannot be mistaken for one another.
         TV, TF = parts['stair_parts']['treads']
-        Q = np.array([0.90 * np.cos(ph), 0.90 * np.sin(ph), P[2]])
-        nt = tread_normal(TV, TF, Q)
+        # The datum's plan position sits exactly on the tread's LEADING EDGE, so a containment test finds nothing there.
+        # Ask 1 deg inside the plate instead: the top is flat, so the perpendicular is the same and the face is real.
+        ph_q = ph + np.radians(1.0)
+        Q = np.array([0.90 * np.cos(ph_q), 0.90 * np.sin(ph_q), P[2]])
+        nt3 = tread_normal(TV, TF, Q)
+        nt = nt3[0] if nt3 else None
         rail_top_pt = np.array([R_C * np.cos(ph), R_C * np.sin(ph), top_z])
         if nt is None:
             perp_t = None
@@ -200,6 +222,8 @@ def main():
             print('  vertical (rail top - nosing) %.6f m' % expect)
             print('  perpendicular to the tread\'s own top face (normal from the mesh, %.3f deg from +z) %.6f m '
                   '(%.3f mm from the vertical)' % (tilt, perp_t, 1000 * (perp_t - expect)))
+            print('  the face it was measured to: normal (%.6f, %.6f, %.6f), area %.6f m2, centroid (%.4f, %.4f, %.4f)'
+                  % (nt3[0][0], nt3[0][1], nt3[0][2], nt3[1], nt3[2][0], nt3[2][1], nt3[2][2]))
         T = np.array([-np.sin(ph), np.cos(ph), info_b['dz_dth']]); T /= np.linalg.norm(T)
         dvec = P - np.array([R_C * np.cos(ph), R_C * np.sin(ph), rc])
         perp_ax = float(np.linalg.norm(dvec - (dvec @ T) * T)) - R.RAIL_R
