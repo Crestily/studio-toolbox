@@ -1927,3 +1927,36 @@ along `lat`, the horizontal one. One swap, and the fan is 235 mm wide in y and 2
 
 Also: `EWING_DIHED` is now `EWING_ROT_DEG`, because 8.0 of rotation measures 6.87 of dihedral - a knob named for its
 output is a knob the next person sets to the output and gets something else.
+
+## The eye: from an open tube to a closed solid, and boundary edges 96 -> 0 (Saturday 5 December, 00:48)
+
+The audit said all 96 boundary edges were the two eyeballs, 48 each. Measured properly they were worse than "open":
+each was chi +0 with TWO 24-edge boundary loops - an open TUBE with both poles missing - plus 68 degenerate triangles
+in the collapsed pole rows. An open surface cannot be cut, shaded or boolean-tested as a solid, so no shape work on
+those eyes could have been right.
+
+`core/eye1.py` is the general operation: `ball()` (a closed sphere, pole fans over a real ring), `cap_shell()` (a
+closed lid: a spherical shell over a cap, rimmed), `orbit_ring()` (a closed torus rim) and `eye_in_orbit()` (the four
+per eye, aperture set by `lid_open`). It knows about spheres and rings, not about birds. `core/test_eye1.py` gates
+each part closed with its volume against the analytic value:
+
+    ball       closed, boundary 0, degenerate 0 | 3534.05 mm3 vs 4/3 pi r^3 3591.36  (1.60 %)
+    cap_shell  closed, boundary 0, degenerate 0 |  567.28 mm3 vs analytic    573.40  (1.07 %)
+    orbit_ring closed, boundary 0, degenerate 0 |  619.37 mm3 vs 2 pi^2 R r^2 627.51 (1.30 %)
+    eye_in_orbit: 4 parts, 0 with a fault
+
+Two faults in my own first draft, both caught by the gate: a list plus an (n,3) array BROADCASTS, so `[top] + rings`
+added the pole to every ring vertex and left 480 vertices with faces indexing past the end; and a cap built from
+theta = 0 collapses a whole ring onto the pole, which is 32 degenerate triangles and 32 open edges per surface - the
+same fault, in miniature, as the eye it replaces.
+
+In the eagle, `eye_parts()` now calls it (ball, two lid shells, orbit rim, per side):
+
+    BEFORE  boundary 96 | non-manifold 0 | degenerate 430 | components 25 | 23 parts
+    AFTER   boundary  0 | non-manifold 0 | degenerate 294 | components 31 | 29 parts
+    mesh 15016 V 29932 F | export sha256 4931fa7c00c5cd4661dce1ab05b86d9e2b1bbd790577a45b943386b0b6d427ad
+
+BOUNDARY EDGES ARE ZERO. The 294 remaining degenerate triangles are all feather sheets - 22 per primary, 30 on one
+rectrix - and no longer any eye. Still open: the body's chi -6 (genus 4), the 36-face stray island inside the belly,
+and the feather sheets' degenerate pole rows, which are the same class of fault the eye had and want the same
+treatment in `_vane`.
