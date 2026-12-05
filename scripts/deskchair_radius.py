@@ -51,7 +51,7 @@ if CASE == 'off':   # hub + arm 0 + ONE more arm at 90+OFF deg: does the section
 Fb = corner1.fillet_union_n(fs, J.RAD)
 if os.environ.get('OP') == 'rolling':   # HARNESS ONLY: R - d with the cone gate (scripts/deskchair_rolling.rolling_union), two fields
     import deskchair_rolling as DR
-    Fb = DR.rolling_union(fs[0], fs[1], J.RAD); Fb.bmin = np.minimum(fs[0].bmin, fs[1].bmin); Fb.bmax = np.maximum(fs[0].bmax, fs[1].bmax)
+    Fb = (DR.rolling_union_C if os.environ.get('CV') else DR.rolling_union)(fs[0], fs[1], J.RAD); Fb.bmin = np.minimum(fs[0].bmin, fs[1].bmin); Fb.bmax = np.maximum(fs[0].bmax, fs[1].bmax)
 print('CASE', CASE, 'fields', len(fs))
 P, c0 = section_points(Fb, 0)
 c, r, mx = fit_circle(P)

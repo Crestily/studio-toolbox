@@ -81,3 +81,29 @@ if __name__ == '__main__':
     F = rolling_union(fa, fb, r); t = time.time(); F(Q); t1 = time.time() - t
     band = float((np.minimum(fa(Q), fb(Q)) < r).mean())
     print('  skin1.fillet_union %.3f s, rolling %.3f s (%.1fx), fraction of points inside the band m<r: %.2f (cost only lands there)' % (t0, t1, t1 / t0, band))
+
+def rolling_union_C(fa, fb, r, K=6, e=1e-3):
+    """HARNESS ONLY. Centre-based variant: find the ball centre C (a(C) = b(C) = r) by Newton in the span of the two gradients, starting at P, with gradients
+    re-evaluated at C each step; then d = |P - C| (Euclidean, no metric) and the cone test uses the normals AT C. Exact when the operands are true distances."""
+    def f(P):
+        P = np.asarray(P, float); a = fa(P); b = fb(P); m = np.minimum(a, b)
+        out = m.copy(); idx = np.where(m < r)[0]
+        if len(idx):
+            Q = P[idx]; C = Q.copy()
+            for _ in range(K):
+                ga = grad_fd(fa, C, e)[1]; gb = grad_fd(fb, C, e)[1]
+                ga /= np.linalg.norm(ga, axis=1, keepdims=True); gb /= np.linalg.norm(gb, axis=1, keepdims=True)
+                ra = r - fa(C); rb = r - fb(C)
+                c = (ga * gb).sum(1); den = np.maximum(1 - c ** 2, 1e-9)
+                # delta = x ga + y gb, with delta.ga = ra, delta.gb = rb
+                x = (ra - c * rb) / den; y = (rb - c * ra) / den
+                C = C + x[:, None] * ga + y[:, None] * gb
+            ga = grad_fd(fa, C, e)[1]; gb = grad_fd(fb, C, e)[1]
+            ga /= np.linalg.norm(ga, axis=1, keepdims=True); gb /= np.linalg.norm(gb, axis=1, keepdims=True)
+            c = np.clip((ga * gb).sum(1), -0.999999, 0.999999); v = Q - C
+            va = (v * ga).sum(1); vb = (v * gb).sum(1); den = 1 - c ** 2
+            s = -(va - c * vb) / den; t = -(vb - c * va) / den      # v = -(s ga + t gb)  <=>  inside the cone when s, t >= 0
+            d = np.linalg.norm(v, axis=1)
+            out[idx] = np.where((s >= 0) & (t >= 0), np.minimum(m[idx], r - d), m[idx])
+        return out
+    return f
