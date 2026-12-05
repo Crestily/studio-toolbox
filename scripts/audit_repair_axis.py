@@ -139,8 +139,11 @@ _ap.add_argument('--to', dest='i1', type=int, default=len(SCENES))
 _ap.add_argument('--repair', dest='rep', default='both', choices=['off', 'on', 'both'])
 _ap.add_argument('--alarm', dest='alarm', type=int, default=100)
 _ap.add_argument('--write-baseline', dest='wbase', action='store_true')
+_ap.add_argument('--contain', dest='contain', default='material', choices=['material', 'closure'],
+                 help='which containment oracle _classify uses: inside() with its own material control, or the orientation-free count')
 _ARGS = _ap.parse_args()
 _CUR = {'scene': None, 'tag': None, 't0': time.time()}
+B.CONTAIN_ORACLE = _ARGS.contain
 
 def _on_alarm(signum, frame):
     print('LAST: alarm after %ds in scene %r repair=%r; LAST counters %s'

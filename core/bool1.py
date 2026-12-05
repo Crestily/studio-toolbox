@@ -712,12 +712,46 @@ def _split_pieces(PA, PB, ia, ib, tol):
     return np.concatenate(out_t), np.concatenate(out_p), np.concatenate(out_g)
 
 
+CONTAIN_ORACLE = 'material'   # 'material' = inside() with its own control; 'closure' = an orientation-free count whose only
+                              # precondition is closure. The material control asks a point stepped inward from the largest face to read
+                              # inside: true of a solid, FALSE of a cavity shell and false of a mesh with a hole. Measured 7:35 PM on
+                              # shade1_building's 27-boundary result: _classify dies there, which blocks studying the very bodies the
+                              # boolean produces when it fails. Set by measurement, never by preference.
+
+
+def contains(M, Q, method='parity'):
+    """CONTAINMENT IS A COUNT, NOT A SIGN (main, 7:10 PM): True where Q lies inside the closed surface M, asked without any view on
+    winding and with closure as the only precondition.
+
+    Two checks, both orientation-free and both true of any closed surface: a point translated three mesh diameters away must read
+    OUTSIDE, and the same point must get the same answer when the query is made from a second direction. Winding is not consulted,
+    because whether a shell is outward is a separate fact and, in the caller this exists for, it is the fact being decided.
+    """
+    V, F = _asmesh(M); Q = np.asarray(Q, float)
+    if len(F) == 0 or len(Q) == 0: return np.zeros(len(Q), bool)
+    d = float(np.linalg.norm(V.max(0) - V.min(0))) or 1.0
+    for k, axis in enumerate((np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0]))):
+        far = Q + 3.0 * d * axis
+        if bool(inside(M, far, method=method, control=False).any()):
+            raise InsideUncontrolled('bool1.contains: UNCONTROLLED - a query point translated %.6g m (3 mesh diameters) along %s reads '
+                                     'as INSIDE a surface it is outside of; the surface is not closed, so no count from it is a '
+                                     'measurement' % (3.0 * d, 'xyz'[k]))
+    a = inside(M, Q, method=method, control=False)
+    b = inside(M, Q + 1e-3 * d * np.array([0.0, 0.0, 1.0]), method=method, control=False)
+    n = int((a != b).sum())
+    if n:
+        LAST['contains_unstable'] = n
+    return a
+
+
 def _classify(PA, PB_mesh, tris, tag):
     """in/out for untagged pieces by ray cast against B."""
     c = tris.mean(1)
     ins = np.zeros(len(tris), bool)
     w = np.nonzero(tag == 0)[0]
-    if len(w): ins[w] = inside(PB_mesh, c[w], method='parity')
+    if len(w):
+        ins[w] = (inside(PB_mesh, c[w], method='parity') if CONTAIN_ORACLE == 'material'
+                  else contains(PB_mesh, c[w]))
     return ins
 
 

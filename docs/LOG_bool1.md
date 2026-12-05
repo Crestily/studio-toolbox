@@ -2398,3 +2398,23 @@ THE ONE COLUMN DIFFERENCE THAT MATTERS: union_step PASSES with the repair on and
 afternoon wrote: it asserts a clean pair union, which is only true of a REPAIRED operand. It is the fifth pin tonight written against a
 repaired body, and it now has a raw-baseline ceiling in the OFF column and a clean pass in the ON column, which is the honest shape - the
 test is measuring the repair, not the union step.
+
+## 8:01-8:03 PM - the oracle: containment split out as an orientation-free count, and measured identical on every scene
+
+inside()'s control asks that a point stepped 1-5 percent of a face width inward from the largest face read INSIDE. That is true of a solid,
+false of a cavity shell, and false of a mesh with a hole - and it now blocks two unrelated questions: the cavity walk (solved locally in
+orient) and the classification of a DEFECTIVE body (shade1_building's 27-boundary result dies in _classify).
+
+Added contains(M, Q): the containment COUNT, asked without any view on winding, with closure as its only precondition and two checks that
+are orientation-free and true of any closed surface - a point three mesh diameters away must read outside, and the same query from a second
+direction must agree. Wired at the _classify call site behind CONTAIN_ORACLE ('material' default, 'closure' selectable), and the audit takes
+--contain so both can be measured on one tree.
+
+MEASURED, repair off, tree 47e040b, eight scenes, closure against material: EVERY ROW RAW-IDENTICAL - pair union 11473 4/4/51, eagle A
+11496 1/1/67, eagle B 11345 2/2/43, fin same, hollow-then-cut 9221 0/0/3, perm 3522 0/0/6, stair RAISED 0/0/6, hollow-union 144 0/0/0.
+So the count is the same count on every body the audit holds; the difference is only in what it will accept as a subject.
+
+NOT FLIPPED. The default stays 'material' until a body that the material oracle refuses is measured through to a number under 'closure' -
+and the first attempt at exactly that ran past the 115 s cap inside shade1_building's own subtracts (it got much further than before:
+degenerate splits, nudges 1-4, a rolled-back pass at 1624 -> 1234 boundary edges). The build did not finish, so nothing is claimed about
+it. That is the first thing next run.
