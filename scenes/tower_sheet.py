@@ -29,9 +29,26 @@ def R_of(az, el):
 views = [('az %.0f deg  el %.0f deg' % (az, el), R_of(az, el)) for az, el in VIEWS]
 n_near = sum(r['near'] for r in rows); n_far = sum(r['far'] for r in rows)
 closest = min(r['gap'] for r in rows)
-verdict = dict(pass_no='p5',
+import formcheck1 as FC
+_V, _F = body[0], body[1]
+_M = FC.Mesh(np.asarray(_V, float), np.asarray(_F))
+cr = FC.creases(_M)
+if cr.get('refused'):
+    folds, crease_v = None, None
+    print('creases REFUSED: %s' % cr.get('reason'))
+else:
+    folds = '%d of %d edges over %.0f deg (h %s, cell %s)%s' % (cr['n_fold_edges'], cr['n_edges'], cr['fold_deg'], sheet1._len(STEP), sheet1._len(STEP),
+                                                            '' if cr['n_fold_edges'] == 0 else ' FAIL')
+    crease_v = dict(fraction=cr['frac_above'], count=cr['n_concave_edges'], angle_deg=cr['threshold_deg'], h_m=STEP)
+    print('creases: %d concave edges over %.0f deg of %d (%.3f%%); %d chains kept, %d thin, %d dropped short; sharpest concave %.1f deg; convex above thr %d'
+          % (cr['n_concave_edges'], cr['threshold_deg'], cr['n_edges'], 100 * cr['frac_above'], len(cr['chains']), len(cr['thin_chains']),
+             cr['dropped_chains'], cr['sharpest_concave'], cr['n_convex_edges_above']))
+    for c in cr['chains'][:5]:
+        print('  chain %d edges %.2f m max %.1f deg at %s' % (c['edges'], c['length'], c['max_deg'], np.round(c['at'], 2).tolist()))
+verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                resolution_floor=dict(closest_m=closest, cell_m=STEP, h_m=STEP, ok=closest >= 1.5 * STEP),
-               self_intersection=dict(verdict='closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID',
+               self_intersection=dict(verdict=('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID')
+                                      + ('' if not cr.get('refused') else '; MERGED body NOT manifold (%d non-manifold edges, formcheck1)' % _M.n_nonmanifold_edges),
                                       n_crossing_pairs=0, n_duplicate_faces=0))
 declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
             ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall', '%.2f' % WALL, 'm'), ('twist per drum', '%.0f' % TWIST, 'deg'),

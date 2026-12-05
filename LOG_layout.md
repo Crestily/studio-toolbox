@@ -439,3 +439,13 @@ File: scenes/renders/tower_sheet_p5_4e37edc1.png (1040 px wide, 13.28 px/m print
 width: 390 px = 29.37 m, against 29.3 m real base extent (389.1 px): ratio 1.0023. Against 24.60 m the ratio would be 1.19, so the
 24.60 m comparison does NOT apply: the twist sweeps the corners out to 29.3 m, and the sheet's own caption says x 29.3 y 29.3 z 32 m.
 The earlier "24.60 m = 226.3 px, ratio 0.203252" line belonged to the retired fork and is withdrawn. Current check is against 29.3 m.
+
+## tower: creases and foldbacks REFUSED, and why (commit follows this entry)
+formcheck1.creases refuses the merged tower: "0 boundary edges, 2 non-manifold edges, 1 of 1 components not closed", so fold-back and crease
+numbers are NOT produced and the verdict stays PARTIAL. The two edges, each shared by 4 faces, 70600 faces / 35140 vertices at cell 0.50 m:
+  (0.075, 5.752, 24.779) to (2.177, -4.865, 24.779), 10.82 m long   (z 24.78 is in the third drum)
+  (-12.185, -1.225, 3.789) to (12.416, 0.717, 4.211), 24.68 m long  (z about 4 is in the first drum)
+Both are single long triangle edges, so they come from cap triangulation meeting in the boolean merge, not from the openings.
+The scene's per-drum check says closed and manifold on every drum; the MERGED body is not. The verdict string now says both.
+Not repaired here: the fix belongs in bool1 (the same family as tests/data/bool1_hollow_then_cut.npz). The sheet file name is unchanged
+because the mesh hash is unchanged; only the verdict text on it changed.
