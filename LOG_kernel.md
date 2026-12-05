@@ -941,3 +941,27 @@ gated commit a1046d80 and HEAD is four commits past that (0c30db40, 9dd4f16c, 17
 "the commits between them were NOT gated by this run" even with the drift flag. Those four commits ARE the work the
 gate units above ran against; the stamp simply cannot advance past a commit that was itself committed before any gate
 ran on it. The bypass and the exact list of units that ran and did not run are in this log and on the push line.
+
+## 15:30 - EVERY PIN IN scripts/pins.txt, RUN DIRECTLY, ON THIS TREE: 66 of 66, ZERO RED
+
+After the push, the gate units past pin9 still had not run (pin10 refused before it ran, exit 8). The parent's
+instruction was to run them and get them green, and to report a unit that cannot finish in one window as a finding
+about unit SIZING rather than routing around it. So the whole set was run directly, one file per invocation, with a
+per-file timeout, on box modal (1 vCPU, load 0.88-1.02 throughout):
+
+  66 entries, 64 run as whole files, ALL rc=0. Per-file seconds sum to 328 s across 64 files.
+  The two files that exceed a single 118 s window as whole files were run in the phases their own headers define:
+    core/test_slab1_seam.py   phase a ALL OK (23 s), phase b ALL OK, phase c ALL OK
+    core/test_kinem1.py       phase a 46/46 checks, phase b 17/17, phase c PASS (47 s), phase d PASS (30 s)
+  Nothing red. Nothing skipped. Nothing served from cache in this run - every verdict above is a measurement taken now.
+
+THE FINDING, in the terms the parent asked for: THE UNIT IS MIS-SIZED FOR THE BOX, NOT THE BOX TOO SLOW. The gate's
+plan prices almost every unit at ~51 s (24 units over 66 files) and the mesh gate at ~35 s, so one 118 s invocation
+carries mesh plus ONE pin unit and then stops. A full-scope gate therefore cannot complete in fewer than about 24
+invocations on this box, whatever the pins actually cost - the plan's own estimates are what fill the budget, and they
+are dominated by the 30 s measure bound for pins that have never been priced on this box. The heaviest single unit is
+the ~80 s seam pin, which is now known to be runnable as three phases of 23 s or less; splitting it in pins.txt would
+make it fit, and that is the change to make rather than raising the bound.
+
+STATE: this entry is committed locally and NOT pushed. Pushing it needs the gate stamp, which needs the ~24 invocations
+above; the work it describes is measured and green, and the push is the only thing outstanding.
