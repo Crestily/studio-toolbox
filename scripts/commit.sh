@@ -121,6 +121,17 @@ if [ -n "$_dels" ]; then
   fi
 fi
 
+# WHAT WAS CARRIED ALONG. commit.sh stages the working tree (git add -A), which is the point of it and also how one agent's half-finished
+# work gets published inside another agent's commit with a message that names neither. A deletion is now a hard stop; a modification is
+# not unrecoverable, so this is a printed list and not a block. If the same file turns up carried along twice in a night, that is the
+# evidence for making it a hard stop rather than the argument for it.
+_staged_n="$(git -C "$ROOT" diff --cached --name-only | grep -c . || true)"
+if [ "$_staged_n" != "0" ]; then
+  echo "STAGED IN THIS COMMIT: ${_staged_n} file(s), carried from the working tree - nothing on the command line names them:" >&2
+  git -C "$ROOT" diff --cached --name-status | head -15 | sed 's/^/  /' >&2
+  [ "$_staged_n" -gt 15 ] && echo "  ... and $(( _staged_n - 15 )) more" >&2
+fi
+
 # STAGED BLOB CHECK (milliseconds, before the commit exists): a binary validated only on the way out is validated too late. The
 # truncated export was written, staged, committed and pushed without anything opening it, and the first thing to read it was a gate
 # days later in somebody else's clone. This opens the staged bytes of every binary THIS commit adds or CHANGES - a pass rewrites its

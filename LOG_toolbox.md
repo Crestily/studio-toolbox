@@ -1782,3 +1782,11 @@ TWO RULES FROM THE INCIDENT, both checks that run at the moment the damage happe
 ON THE LIST WITH ITS NUMBERS, not tonight's job: core/test_sheet1.py is green at 8.66 s with 31 assertions executed and prints
 "11 of 42 check site(s) NEVER RAN (line 144, 146, 148, 151, 164, 165, 166, 120, 122, 129, 130)" plus 3 guard sites. A pin where a quarter
 of its checks never execute cannot go fully green, and tonight another agent lost a window to exactly that shape on a different pin.
+
+## what was carried along is printed (01:02)
+
+commit.sh stages the working tree, which is the point of it and also how one agent's half-finished work gets published inside another
+agent's commit with a message that names neither. A deletion is a hard stop (de95db8); a modification is not unrecoverable, so this is a
+printed list: "STAGED IN THIS COMMIT: N file(s), carried from the working tree - nothing on the command line names them", then the
+name-status lines, 15 of them and a count for the rest. Shown even when a subject was given. If the same file turns up carried along
+twice in a night, that is the evidence for a hard stop rather than the argument for one.
