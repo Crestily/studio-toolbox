@@ -833,3 +833,17 @@ from the nearest face plane - which is the wall's own 0.350 m, not the fillet ta
 further offset theory: it points at the wall thickness entering the outer surface's construction, not at the plan's curvature.
 (Withdrawn in this section: my first run of the plan-frame placement printed a nonsense figure of 463.90 deg per arc step; the step arithmetic
 was wrong and the number is withdrawn. The classification counts above do not use it.)
+
+### WITHDRAWN: "the outer skin folds 236 times on its own" and the 47/53 inherited split
+The depth check kills both. The 236 edges my radius test called "outer skin" sit 0.37 / 0.404 / 0.445 m inside the wall (10th / 50th / 90th
+percentile) with only 2 of 236 within 0.05 m of the outer face. They are INNER-surface folds that happened to be the largest radius in their
+0.25 m x 1 deg bin, because a bin often holds no outer edge at all at this facet size, so the bin's maximum was an inner edge.
+Consequences, stated plainly:
+  - the claim "the outer skin has 236 fold edges of 55,009 on its own" is WITHDRAWN; it was a classifier artefact
+  - the 47/53 inherited-versus-offset split is WITHDRAWN with it, and so is the reading that 311 folds come down from the outer tessellation -
+    the "nearest outer edge" at a median 0.078 m was usually another inner edge, which is exactly why 311 of them read 161 to 171 deg
+  - what SURVIVES and was measured independently of the classifier: of the 659 folds, 657 sit 0.30 m or more inside the wall and 2 within 0.05 m
+    of the outer face, so the fold population is on the INNER surface, essentially all of it
+The lesson is the same one as the weld tolerance: a classifier that decides what counts as the same thing decided the answer. A radius-bin
+maximum is not the outer skin. The next run measures depth for every edge from the plan boundary radius computed analytically (flat-face or
+corner-arc solution, vectorised) and redoes the split from that.

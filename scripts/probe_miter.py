@@ -66,6 +66,26 @@ if fi_:
     step = np.degrees(0.50 / max(1e-9, np.median([s0[2] for s0 in seg if s0[0] == 'fillet'])))
     print('    fillet folds: angle along the arc, deg: percentiles %s; the plan samples the arc at %.2f deg steps (PLAN_STEP 0.50 m)'
           % (np.round(np.percentile(fi_, [10, 50, 90]), 2).tolist(), step), flush=True)
+# DEPTH CHECK ON THE OUTER FOLDS: is the "outer skin" classification right for them, or are they inner edges that happened to be the largest
+# radius in their bin? Depth = wall radius in that direction and height, minus the edge's own radius.
+def wall_radius(x, y, z):
+    k = min(3, int(z // 8.0)); f = 1.0 - g['TAPER'] * (z - 8.0 * k) / 8.0
+    half = (g['W0'] - g['SETBACK'] * k) * f
+    P = g['plan_u'](half, g['CR'] * 2 * half, 0.50); Q = np.r_[P, P[:1]]
+    a0 = np.radians(g['TWIST'] * z / 8.0); c, s0 = np.cos(-a0), np.sin(-a0)
+    d = np.array([x * c - y * s0, x * s0 + y * c]); d = d / max(np.linalg.norm(d), 1e-12)
+    best = 0.0
+    for i in range(len(Q) - 1):
+        aa = Q[i]; e = Q[i + 1] - Q[i]
+        MM = np.array([[d[0], -e[0]], [d[1], -e[1]]])
+        if abs(np.linalg.det(MM)) < 1e-12: continue
+        t, u = np.linalg.solve(MM, aa)
+        if 0 <= u <= 1 and t > 0: best = max(best, t)
+    return best
+print('  DEPTH CHECK ON THE OUTER FOLDS (%d):' % int(of.sum()), flush=True)
+dd = np.array([wall_radius(m[0], m[1], m[2]) - float(np.hypot(m[0], m[1])) for m in M[of]])
+print('    depth inside the wall: percentiles %s; at the outer face (<0.05): %d; at the inner face (0.30 to 0.40): %d; deeper: %d'
+      % (np.round(np.percentile(dd, [10, 50, 90]), 3).tolist(), int((dd < 0.05).sum()), int(((dd >= 0.30) & (dd < 0.40)).sum()), int((dd >= 0.40).sum())), flush=True)
 best = np.full(len(Mf), 1e9); bang = np.full(len(Mf), np.nan)
 for i in range(0, len(Mf), 64):
     d = np.linalg.norm(Mf[i:i + 64, None, :] - Mo[None, :, :], axis=2)
