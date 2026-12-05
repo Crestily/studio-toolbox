@@ -1107,6 +1107,46 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         # The criterion is RELATIVE because this runs on imperfect bodies: boundary edges and non-manifold edges may not increase.
         # A rollback is reported, never silent - a pass that rolls back every time has disabled the splitter, not fixed it.
         _Fc = np.vstack([F[keep], np.array(new, np.int64).reshape(-1, 3)])
+        # THE TILING TEST BACKWARDS (main, 3:08 AM). A hole is a body that is not closed. An OVERLAP is a body that claims surface
+        # twice: every closure check stays green while the area and the volume are both wrong. So every piece this pass added is tested
+        # against every face that SURVIVED the pass - faces that were already on the body, not pieces of this pass. A piece whose three
+        # vertices lie in a surviving face's plane and inside its triangle is an overlap. Same instrument as the forward test, pointed
+        # the other way: plane and inside by the pass's own tol, measure as a float sum. Records and prints; decides nothing.
+        _adds = _pieces_all + new
+        if _adds:
+            _Aadd = np.asarray(_adds, np.int64)
+            _addk = {tuple(sorted(int(x) for x in t)) for t in _Aadd}
+            _surv = np.array([t for t in F[keep] if tuple(sorted(int(x) for x in t)) not in _addk], np.int64)
+            if len(_surv):
+                _Ps = V[_surv]; _lo = _Ps.min(1); _hi = _Ps.max(1)
+                _PA = V[_Aadd]; _PAc = _PA.mean(1)
+                _ov = 0; _ovarea = 0.0; _ovrec = []
+                for _i in range(len(_Aadd)):
+                    _c = _PAc[_i]
+                    _mm = ((_c >= _lo - tol) & (_c <= _hi + tol)).all(1)
+                    if not _mm.any(): continue
+                    _t = _PA[_i]
+                    for _j in np.nonzero(_mm)[0]:
+                        _q = _Ps[_j]
+                        _nq = np.cross(_q[1] - _q[0], _q[2] - _q[0]); _nl = float(np.linalg.norm(_nq))
+                        if _nl <= 0.0: continue
+                        _nh = _nq / _nl
+                        if (np.abs((_t - _q[0]) @ _nh) > tol).any(): continue
+                        _u = _q[1] - _q[0]; _u = _u / float(np.linalg.norm(_u)); _w = np.cross(_nh, _u)
+                        _q2 = np.stack([(_q - _q[0]) @ _u, (_q - _q[0]) @ _w], -1)
+                        _t2 = np.stack([(_t - _q[0]) @ _u, (_t - _q[0]) @ _w], -1)
+                        _S = np.stack([(_q2[(k + 1) % 3, 0] - _q2[k, 0]) * (_t2[:, 1] - _q2[k, 1])
+                                       - (_q2[(k + 1) % 3, 1] - _q2[k, 1]) * (_t2[:, 0] - _q2[k, 0]) for k in range(3)], -1)
+                        if not (((_S >= -tol).all(1) | (_S <= tol).all(1)).all()): continue
+                        _pm = 0.5 * float(np.linalg.norm(np.cross(_t[1] - _t[0], _t[2] - _t[0])))
+                        _ov += 1; _ovarea += _pm
+                        _ovrec.append(dict(piece=tuple(int(x) for x in _Aadd[_i]), inside=tuple(int(x) for x in _surv[_j]), area=_pm))
+                        break
+                if _ov:
+                    FIX_LAST.setdefault('piece_overlaps', []).append(dict(count=_ov, area=_ovarea, pairs=_ovrec[:20]))
+                    if not QUIET_RETRY:
+                        print('bool1: _fix_tjunctions ADDED A PIECE INSIDE A FACE THAT SURVIVED THE PASS: %d piece(s), %.3e of surface claimed twice (first %s inside %s); every closure check stays green while the area and the volume are wrong'
+                              % (_ov, _ovarea, _ovrec[0]['piece'], _ovrec[0]['inside']), file=__import__('sys').stderr)
         # JUDGED ON THE DELIVERED BODY (main, 1:05 AM). The counts below are taken after the same area filter the cleanup applies
         # to its output, so a pass whose boundary gain disappears when its degenerate faces are removed scores as no gain here
         # instead of as a success that the next stage silently undoes. The unfiltered counts are kept beside them for the report.

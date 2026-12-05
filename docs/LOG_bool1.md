@@ -4324,3 +4324,29 @@ something else. Also unverified: the boundary half of Main's test (I measured ar
 except on measure zero, and the edge-level check has not been run).
 
 PUSH: still held. Everything is committed locally only.
+
+## 3:09 AM - the tiling test backwards: overlaps exist, and they are two orders of magnitude too small to pay for the losses
+
+Main's mirror measurement (3:08 AM): for every piece the pass ADDS, ask whether it is contained in a face that SURVIVED. A piece
+inside a surviving face is an overlap - a body that claims surface twice, keeps every closure check green, and reports an area and a
+volume that are both wrong. Same instrument as the forward test, pointed the other way: the piece's three vertices must lie in the
+surviving face's plane and inside its triangle, both by the pass's own tol; measure is a float sum. Records and prints, decides
+nothing. Candidates are every piece any round of the pass added, and the surviving set excludes the pass's own pieces by vertex
+triple, so the test cannot call a split an overlap.
+
+RESULT on the pinned run: overlaps are REAL and they have the mirror shape. First instance: piece (834, 2238, 835) lies inside
+surviving face (616, 834, 835) - it shares the edge 834-835 with it and puts its third vertex inside, which is the exact mirror of
+the lost faces (a face whose third vertex is elsewhere, refused through `dupe_directed_edge`). Other passes: (2786, 2868, 342)
+inside (2888, 342, 2868), 2 to 14 pieces per pass.
+
+BUT THE SIZE DOES NOT PAY FOR THE LOSSES. Overlaps measured: 4.382e-05, 2.639e-05, 7.060e-05, and one at 8.014e-20. The unaccounted
+loss is 1.19e-02. That is two orders of magnitude apart. So the six losses and the preserved total area are NOT one defect reached
+through overlap: something else is offsetting the area, and the next question stays open - which faces or pieces the pass adds
+elsewhere in the same pass, or which faces the area guard's comparison over the whole pass hides.
+
+An overlap is still a defect worth its own line and it is not in any count we have: closure checks cannot see it. It is now recorded
+as FIX_LAST['piece_overlaps'] with the piece, the surviving face it lies in, and the area claimed twice.
+
+Honest limit: the containment test is the pass's tol on plane and barycentric signs, so a piece lying in a surviving face's plane
+but just outside its triangle is not counted; and the printed total is a sum over the pass's pieces, not a measure of the union, so
+two overlapping pieces inside the same face are counted twice.
