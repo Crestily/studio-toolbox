@@ -404,3 +404,35 @@ DROPPED from the plan. A plan item whose reason has died should die with it rath
 need for denser loops appears later from a different direction it can come back on its own evidence, but it does not stay in
 the plan as a leftover. The volume error is a property of the patch triangulation, and the fix that did work was edge
 bisection inside patch_tri (07:22).
+
+## 07:26 - the independent quadrature says the MESH is right and the LENS REFERENCE is biased low by 6.46 mm3
+
+INDEPENDENT QUADRATURE, on the surface itself, over the same uv domain, through no mesh: V_quad = int (z(u,v) - 10) *
+|det d(x,y)/d(u,v)| du dv, with boundary cells sub-sampled 3x3 so the loop's area is not clipped away. Converged:
+N=200 gives 1892.3261, N=400 gives 1892.3590, and the footprint comes out 426.9009 against the loop's own 426.8996
+(3e-6 relative), so the domain is right. V_quad = 1892.3590.
+
+| refine | faces | volume | error vs QUADRATURE | % | boundary |
+|---|---|---|---|---|---|
+| 2 | 1962 | 1807.2149 | -85.1441 | -4.500 | 8 |
+| 3 | 7658 | 1871.0271 | -21.3319 | -1.127 | 8 |
+| 4 | 30442 | 1886.6995 | -5.6595 | -0.299 | 8 |
+| 5 | 121578 | 1890.6946 | -1.6644 | -0.088 | 8 |
+| 6 | 486122 | 1891.7672 | -0.5918 | -0.031 | 8 |
+
+Ratios of |error| against the quadrature: 0.2505 / 0.2654 / 0.2943 / 0.3556. Monotone, about a quarter per step, no
+divergence anywhere. The refine-5 "divergence" reported at 07:22 was NOT the mesh: it was the reference. The mesh has one
+error, negative and converging; the reference had a positive bias, and their sum crossed zero between refine 3 and refine 4
+and then followed the bias. That is the two-errors reading, with the bias on the reference's side rather than the mesh's.
+
+SO THE REFERENCE IS WRONG: cap_mesh_lens converges second order (ratio 0.248, K=10..80) to 1885.902, which is 6.46 mm3
+(0.34 %) BELOW the direct quadrature of the same surface over the same loop. A construction that converges cleanly to a
+biased limit is worse than one that does not converge at all, because the clean ratio looks like evidence. The reference for
+every volume in this lane is the QUADRATURE, 1892.3590, not the lens.
+
+Against the 0.5 mm3 tolerance, judged on the quadrature: refine 6 is 0.5918 mm3 outside (0.031 %). Refine 7 should land near
+0.15 mm3 but costs about 1.9M faces and two and a half minutes, which is the honest price and is worth paying once, not
+every run.
+
+The shell's boundary edges stay at 8 (the known non-planar corner) at every level, so the volume and the corner are separate
+open items and neither has moved the other.
