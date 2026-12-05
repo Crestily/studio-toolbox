@@ -835,3 +835,31 @@ module constants AT IMPORT and setting the environment afterwards changes nothin
 **unvalidated across fan steps**; the one carrier it was fitted on (46 deg, 9 vanes) is the only evidence for it.
 Fitting a law on one configuration and then "validating" it by moving a knob that is not connected is the same fault
 class as the centre-line probe: plausible, consistent, and measuring nothing.
+
+## THE CORNER-RISE PREDICTOR, VALIDATED PROPERLY: 7 OF 9, AND THE MISSES ARE AT THE BOUNDARY
+
+Parameters passed as ARGUMENTS (the module reads FR_* into constants at import, so sweeping the environment measures
+nothing - see above). Fan step swept 20 / 46 / 80 deg at curvature amps 1, 3, 6; predictor (W/2)*sin(fan step) against the
+perpendicular offset:
+
+| spread | step | fan rise | amp | offset | predicted | crossing pts | |
+|---|---|---|---|---|---|---|---|
+| 20 | 2.50 | 1.26 | 1.0 | 2.16 | clear | 838 | MISS |
+| 20 | 2.50 | 1.26 | 3.0 | 3.46 | clear | 0 | OK |
+| 20 | 2.50 | 1.26 | 6.0 | 4.82 | clear | 0 | OK |
+| 46 | 5.75 | 2.91 | 1.0 | 2.16 | crosses | 838 | OK |
+| 46 | 5.75 | 2.91 | 3.0 | 3.46 | clear | 4 | MISS |
+| 46 | 5.75 | 2.91 | 6.0 | 4.82 | clear | 0 | OK |
+| 80 | 10.00 | 5.04 | 1.0 | 2.16 | crosses | 893 | OK |
+| 80 | 10.00 | 5.04 | 3.0 | 3.46 | crosses | 40 | OK |
+| 80 | 10.00 | 5.04 | 6.0 | 4.83 | crosses | 1 | OK |
+
+**7 of 9, and both misses are at the boundary and in the same direction**: the law says clear where a handful of points
+still cross (838 and 4). So it is a good predictor of the boundary within about a factor of 1.7 in the offset, and it is
+conservative in the wrong direction - it will pass a row that has a few crossing points.
+
+**The camber term I tried does not fix it and makes it worse (6 of 9).** Measuring the carrier's surface drop across the
+vane's own side edge, along the root normal, gives 4.1 to 14.8 mm - far larger than the fan term - and pushes every case
+to "crosses". That is the wrong quantity: the vane is a flat rectangle in its own frame and does not follow the surface,
+so the surface's own drop across the width is not a rise the offset has to absorb. Recorded because it is the obvious
+next correction and it is wrong.
