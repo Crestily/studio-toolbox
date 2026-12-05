@@ -581,3 +581,40 @@ Re-run on current main after the rebase (8ebb9a0) - every offset number identica
 2.42 cells, median 10.09/10.08 mm, 100% facing both directions, declared vs measured PASS (9.89 vs 10.00 mm),
 VERDICT folds PASS / floor PASS / self-intersection PASS, volume 0.00888 m3. Nothing in core moved under the
 offset scene.
+
+## 16:13 floor plates, first pass: the union was an intersection, and the plate top is a half-cell staircase
+
+Four findings, one of them mine and three of them instruments. The scene is scripts/form1_plate.py; the plate is
+13.5 mm thick = 3.00 cells at h = 4.50 mm, the floor plane is snapped to a multiple of h, the body is cut one
+cell below the plate top so the union has real interior overlap, and the plate is 15 mm wider than the cut
+section with a 9 mm corner radius (2.0 cells - it was 8 mm = 1.78 cells and resolution_floor refused it).
+
+1. MIN IS UNION, MAX IS INTERSECTION. I wrote union = max(body_cut, plate). max() of two fields is their
+   intersection, and the plate's outside test is positive everywhere above the plate top, so the union erased
+   the entire body: the extracted mesh was the slab alone, bbox z -67.7..-64.2 mm, x 54.7..853.2 mm, reported as
+   2 "components" with a material volume of 0.00048 m3 against a body of 0.05853. With min() the same scene is
+   1 closed component, 152112 faces, 228168 edges, 0 boundary edges, 0/200 odd rays, volume 0.05853 m3.
+   A volume three orders of magnitude off is the cheapest detector of this class of error and I should have
+   looked at it before the closure numbers.
+
+2. A FLOOR PLANE MUST BE SNAPPED TO THE EXTRACTOR'S GRID PHASE, NOT TO A MULTIPLE OF h. Snapping to a multiple
+   of h is not the same as snapping to a node: the plate top now measures 2.065 mm = 0.46 cells of deviation
+   from its own fitted plane (control, the body above it, reads 188.0 mm = 41.77 cells, so the instrument
+   fires). A flat plate cannot be 0.46 cells out, so the top face is a half-cell staircase: the grid phase,
+   not the plane, is what is wrong. The repo already has prov1's grid phase and snapped_box for exactly this;
+   the next pass snaps the floor to the phase the extractor actually uses and re-reads flatness, which should
+   go to 0.000 mm. NOT DONE - this is where the scene stands.
+
+3. A NaN MEASUREMENT PASSES declared_vs_measured. Before the bottom-face selector was fixed it returned nan and
+   the refusal printed PASS: nan > tol is False, so the comparison is false and the precondition is satisfied.
+   The scene now guards it, but the hole is in precond1, which the toolbox builder owns: a non-finite measured
+   value must REFUSE, with the same weight as a 35% shortfall. Reported, not fixed by me.
+
+4. resolution_floor still FAILS on this scene and the report does not say why - the flag list carries the
+   crease line (1087 concave edges above 25 deg, 0.48%, in 5 chains) and nothing else, and rep has no
+   resolution detail key to print. Open: either the plate rim is under the floor somewhere or the analysis is
+   counting a facet class it does not name. Next pass prints the floor's own reason line before anything else.
+
+Also fixed in this pass, both my own instrument faults: flatness selected vertices by z == z0 exactly (an
+isosurface vertex is interpolated along a grid edge, so it found 0 vertices on a plane the extractor had just
+laid flat), and it included the corner shoulder, which is off the plane by construction.
