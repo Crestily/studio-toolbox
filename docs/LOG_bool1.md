@@ -1998,3 +1998,42 @@ CLASSIFY_ON_DEFECT = False (off by default, reason stated as unproven rather tha
 default, 'allverts' selectable, the geometry question left OPEN), RESTORE_REFUSED = True (measured 6:24 PM to be worse
 on the tower pair; the flag exists to measure the ordering fix alone), FIX_LAST (refused/dropped faces per call).
 Nothing pushed. Audit gate not run to completion.
+
+## 6:37-6:40 PM - THE DUPLICATE TEST NAMED A TRIANGLE AND MATCHED AN EDGE
+
+Measured with FIX_LAST['dupes'] recording the proposed triangle, the triangle it matched, both source faces and the clause that
+matched. Tower pair, channel off: 424 dupe refusals; all ten sampled came through `new_directed_edge`, none through the key clause.
+First row: proposed (5860,1655,5858) from face (5861,1655,5860) matched (1655,5858,5861) from that SAME face - DIFFERENT
+TRIANGLES sharing only the directed edge (1655,5858). In a fan around a split vertex that is every neighbour, so the pass could
+not close a fan: the last four rungs proposed three, refused three, added nothing, and left 10 boundary edges. The three stuck
+faces are not a hole with a duplicate proposal; they are a hole the guard would not let the pass close. All ten boundary edges are
+used by exactly one live face and every one of those faces is a pre-pass face.
+
+### Three columns, same tower pair, channel off, one session
+  A. old test (`_k in _newk or any(directed edge in _newdir)`)   final 14654 faces, boundary 10, nm 0, stuck at 3 proposals / 3 refused
+  B. triangle test only (`_k in _newk`)                          final 11468 faces, boundary 7774, nm 0 - EVERY pass rolled back, because
+                                                                 dropping the edge clause lets a piece land as a THIRD face on an edge
+                                                                 (nm 0 -> 5, 2, 4, 6 ...). The edge clause was standing in for a real
+                                                                 constraint and removing it is not the fix.
+  C. edge-count test (`_k in _newk` or adding the piece would push any edge past two faces)   final 14654 faces, boundary 10, nm 0,
+                                                                 stuck at the same 3 proposals / 3 refused as A.
+So the triangle-vs-edge fault is REAL and the test is now correct in principle, but IT DOES NOT MOVE THE TOWER PAIR: the stuck
+three are refused for a reason the new test still reports. The next diagnostic is which clause refuses those three now.
+
+### Four-scene audit after the change (unchanged from before it)
+pair union off 10830 / 2 nm / 2 flip / 1764 bnd, on 11486 / 0 / 0 / 0, DELTA +656, |dV| 7.500e-05, repair finished yes.
+eagle pair A off 10816 / 1 / 2 / 1815, on 11534 / 0 / 0 / 0, DELTA +718, |dV| 4.724e-05, finished yes.
+eagle pair B off 10716 / 2 / 2 / 1656, on 11348 / 0 / 0 / 0, DELTA +632, |dV| 6.444e-05, finished yes.
+hollow then cut raises in both columns: result 5004 verts / 9118 faces / volume 8184.386060 against [573.564, 609.204], one
+component, 405 nm / 405 flip / 3107 bnd. The volume was taken on the result mesh, not on a parent or a complement - the surface is
+folded and a signed volume over it is not a volume. A and B are each clean on their own (2556/5104 and 144/108, 0/0/0).
+
+### Guard policies, measured but CONFOUNDED (main, 6:38 PM: do not compare policies on a broken mechanism)
+strict: 19 passes, 12 committed, 7 rolled back (0 worse, 7 improved-but-defective), final boundary 10 / nm 0.
+lenient: 54 passes, all committed, final boundary 10 / nm 0. Same final state; the comparison is confounded by the stuck splitter
+and is not a statement about the policies.
+
+### Flags added this block
+COMMIT_POLICY ('strict' | 'lenient'), FIX_LAST['rollback'] counters, FIX_LAST['dupes'], FIX_LAST['passes'] with b0/b1/nm0/nm1,
+FIX_LAST['last_pass'], and scripts/audit_repair_axis.py now takes --from/--to/--repair/--alarm with a LAST: line on SIGALRM and
+flushed rows, so a cut-off run answers instead of vanishing. Audit completes: scenes 0-2 in 24 s, scene 3 in 8 s, scene 4 raises.

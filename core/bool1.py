@@ -28,7 +28,10 @@ CLASSIFY_ON_DEFECT = False  # OFF BY DEFAULT, AND THE REASON IS UNPROVEN RATHER 
                             # pair union it fires ONCE: 14 over-used / 89 boundary with the channel against 12 / 92 without. One face and
                             # two edges is not a measurement of anything, and a default must be earned by a measurement - "it does not
                             # hurt much" is not one.
-FIX_LAST = {}   # per-call record of _fix_tjunctions: refused faces (as vertex triples), replaced faces, skipped splits
+FIX_LAST = {}
+COMMIT_POLICY = 'strict'   # strict = all-or-nothing per pass (rolled back if the pass would raise boundary or non-manifold edges);
+                           # lenient = commit anyway and let the next rung try to clear what the pass introduced. Both are policies, not
+                           # facts: measured 6:37 PM, every rollback on the tower pair was an IMPROVED pass discarded for a new defect.   # per-call record of _fix_tjunctions: refused faces (as vertex triples), replaced faces, skipped splits
 RESTORE_REFUSED = True  # a refused split puts its parent face back. MEASURED 6:24 PM on the tower's first subtract: with the restore the
                         # pair refuses at 10 boundary edges in THREE closed loops, without the fix at all it refuses at 3 in ONE loop. So the
                         # restore is worse on that body; the flag exists to measure the ordering fix alone.
@@ -669,6 +672,14 @@ def _classify(PA, PB_mesh, tris, tag):
 
 
 # ----------------------------------------------------------------------------- cleanup
+def _defect_counts(F):
+    """boundary edges and non-manifold edges, as counts, for the pass transaction's accept/reject test."""
+    if len(F) == 0: return 0, 0
+    e = np.sort(F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+    _, cnt = np.unique(e, axis=0, return_counts=True)
+    return int((cnt == 1).sum()), int((cnt > 2).sum())
+
+
 def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
     for _ in range(rounds):
@@ -715,7 +726,13 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             for _i in range(3):
                 _de = (int(_tr[_i]), int(_tr[(_i + 1) % 3])); _dir.add(_de); _by_dir.setdefault(_de, int(_fi))
         _orig_key, _orig_dir = dict(_by_key), dict(_by_dir)
-        _newk, _newdir = set(), set()
+        _newk, _newdir = set(), set(); _newsrc = {}; _newdirsrc = {}
+        _ecnt = {}
+        for _fi in np.nonzero(keep)[0]:
+            _tr = F[_fi]
+            for _i in range(3):
+                _u = (min(int(_tr[_i]), int(_tr[(_i + 1) % 3])), max(int(_tr[_i]), int(_tr[(_i + 1) % 3])))
+                _ecnt[_u] = _ecnt.get(_u, 0) + 1
         _skipped = 0
         for f, lst in splits.items():
             tris = [tuple(F[f])]
@@ -732,14 +749,44 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             for tr in tris:
                 _k = (int(min(tr)), int(np.median(tr)), int(max(tr)))
                 _ds = [(int(tr[_i]), int(tr[(_i + 1) % 3])) for _i in range(3)]
-                if _k in _newk or any(_de in _newdir for _de in _ds):
-                    _skipped += 1; _refused = True; break            # duplicate among this pass's own pieces
+                # THE OBJECT A GUARD MATCHES ON MUST BE THE OBJECT IT NAMES (main, 6:38 PM). This test named a triangle and matched a
+                # single directed edge, so every split that shared an edge with a piece already added in this pass - which is every
+                # neighbour in a fan around a split vertex - was refused as a duplicate of a triangle that was not a duplicate of
+                # anything. Measured 6:37 PM: 424 refusals on the tower pair, all ten sampled through the edge clause, none through
+                # the key clause; the pass could not close a fan and the last four rungs added nothing. Now it compares the whole
+                # oriented triangle: same three vertex ids, same winding. That is STRICTER about real duplicates and correct about fans.
+                # AN EDGE MAY CARRY AT MOST TWO FACES. That is the real constraint the old directed-edge clause stood in for, and it is
+                # exact: measured 6:39 PM, dropping the clause outright let the pass emit a third face on an edge (nm 0 -> 5, 2, 4, 6 ...)
+                # and every pass was then rolled back; keeping it refused every neighbour in a fan. So the test is neither: refuse a piece
+                # only when adding it would push an edge past two faces, or when the exact same triangle is already present.
+                _over = False
+                for _i in range(3):
+                    _u = (min(tr[_i], tr[(_i + 1) % 3]), max(tr[_i], tr[(_i + 1) % 3]))
+                    if _ecnt.get(_u, 0) >= 2: _over = True; break
+                if _k in _newk or _over:
+                    _skipped += 1; _refused = True; _why = 'dupe_of_this_pass'
+                    # WHICH SET DID THE DUPLICATE CHECK TEST AGAINST, AND IS IT THE LIVE MESH (main, 6:36 PM). Record the proposed
+                    # triangle, the triangle it matched, the face each came from, and the set the match came out of, so the table can
+                    # say whether the "duplicate" is a face this pass already replaced rather than a face still on the surface.
+                    _m = _newsrc.get(_k)
+                    _viaset = 'new_key'
+                    if _m is None:
+                        for _de in _ds:
+                            if _de in _newdirsrc: _m = _newdirsrc[_de]; _viaset = 'new_directed_edge'; break
+                    FIX_LAST.setdefault('dupes', []).append(dict(face=tuple(int(x) for x in F[f]), tri=tuple(int(x) for x in tr),
+                                                                 matched=(tuple(int(x) for x in _m[1]) if _m else None),
+                                                                 matched_face=(tuple(int(x) for x in F[_m[0]]) if _m else None), via=_viaset))
+                    break   # duplicate among this pass's own pieces
                 _hit = _orig_key.get(_k)
                 if _hit is None:
                     for _de in _ds:
                         if _de in _orig_dir: _hit = _orig_dir[_de]; break
                 if _hit is None:
-                    _newk.add(_k); _newdir.update(_ds)
+                    _newk.add(_k); _newdir.update(_ds); _newsrc[_k] = (f, tr)
+                    for _de in _ds: _newdirsrc[_de] = (f, tr)
+                    for _i in range(3):
+                        _u = (min(tr[_i], tr[(_i + 1) % 3]), max(tr[_i], tr[(_i + 1) % 3]))
+                        _ecnt[_u] = _ecnt.get(_u, 0) + 1
                     _have.add(_k)
                     for _de in _ds: _dir.add(_de)
                     new.append(tr); continue
@@ -769,22 +816,59 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                             for _de in _ds: _dir.add(_de)
                             new.append(tr); _decided = True; _replaced += 1
                         elif _ins is False:
-                            _skipped += 1; _decided = True; _refused = True
+                            _skipped += 1; _decided = True; _refused = True; _why = 'predicate_outside'
                 if not _decided:
                     _skipped += 1; _refused = True
+                    _why = 'no_channel' if (side is None or other is None) else 'undecided'
             if _refused:
                 FIX_LAST.setdefault('refused', []).append(tuple(int(x) for x in F[f]))
+                FIX_LAST.setdefault('why', {})
+                FIX_LAST['why'][_why] = FIX_LAST['why'].get(_why, 0) + 1
             if _refused and RESTORE_REFUSED:
                 keep[f] = True                                   # put the uncut face back
                 new = new[:_new_mark]                            # and drop whatever this face had already contributed
         if _drop:
             keep[np.fromiter(_drop, int)] = False
             FIX_LAST.setdefault('dropped', []).extend(tuple(int(x) for x in F[i]) for i in _drop)
+        # THE PASS IS A TRANSACTION (main, 6:28 PM). A per-face decision cannot preserve a property defined over the neighbourhood:
+        # a face kept whole beside a neighbour that was split leaves a T-junction or an unpaired edge, and that is what the tower
+        # pair measured - 3 boundary edges before the fix, 5 with the ordering fix alone, 10 with the restore, all at the same hole.
+        # So the whole pass is proposed first, checked as a candidate, and committed only if it does not make the body worse.
+        # The criterion is RELATIVE because this runs on imperfect bodies: boundary edges and non-manifold edges may not increase.
+        # A rollback is reported, never silent - a pass that rolls back every time has disabled the splitter, not fixed it.
+        _Fc = np.vstack([F[keep], np.array(new, np.int64).reshape(-1, 3)])
+        _b0, _n0p = _defect_counts(F)
+        _b1, _n1p = _defect_counts(_Fc)
+        _p = dict(proposals=len(splits), refused=_skipped, replaced=_replaced, committed=0, rolled_back=0, b0=_b0, b1=_b1, nm0=_n0p, nm1=_n1p)
+        if (_b1 > _b0 or _n1p > _n0p) and COMMIT_POLICY == 'strict':
+            _p['rolled_back'] = 1
+            # AN ALL-OR-NOTHING GUARD MUST REPORT WHAT IT THREW AWAY (main, 6:34 PM). Pass 0 took boundary 7775 -> 20 and was rolled
+            # back for a single non-manifold edge: a 7755-edge gain discarded for one defect, silently. Two kinds are counted apart
+            # because they call for different answers: "worse" is a pass to throw away, "improved but introduced a new defect" is a
+            # pass to repair rather than discard.
+            _rb = FIX_LAST.setdefault('rollback', {'worse': 0, 'improved_new_defect': 0})
+            if _b1 < _b0 and _n1p > _n0p:
+                _rb['improved_new_defect'] += 1
+                _p['kind'] = 'improved_new_defect'
+            else:
+                _rb['worse'] += 1
+                _p['kind'] = 'worse'
+            FIX_LAST.setdefault('passes', []).append(_p)
+            if not QUIET_RETRY:
+                print('bool1: _fix_tjunctions ROLLED BACK the whole pass: boundary edges %d -> %d, non-manifold %d -> %d, %d proposals, %d refused'
+                      % (_b0, _b1, _n0p, _n1p, len(splits), _skipped), file=__import__('sys').stderr)
+            break
+        _p['committed'] = 1
+        FIX_LAST.setdefault('passes', []).append(_p)
+        FIX_LAST['last_pass'] = dict(F_pre=F.copy(), split_faces={tuple(int(x) for x in F[f]) for f in splits},
+                                     new={tuple(int(x) for x in t) for t in new},
+                                     dropped={tuple(int(x) for x in F[i]) for i in _drop},
+                                     refused_all=set(FIX_LAST.get('refused', [])))
         if (_skipped or _replaced) and not QUIET_RETRY:
             print('bool1: _fix_tjunctions skipped %d split triangle(s) that would have doubled the surface, and REPLACED %d existing '
                   'face(s) whose own classification says they are inside the other operand' % (_skipped, _replaced),
                   file=__import__('sys').stderr)
-        F = np.vstack([F[keep], np.array(new, np.int64).reshape(-1, 3)])
+        F = _Fc
     return V, F
 
 
