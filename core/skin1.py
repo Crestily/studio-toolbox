@@ -165,7 +165,16 @@ class Network:
     fillet   fillet radius as a fraction of the smaller of the two radii at the joint (0.75 default; 0 = plain union)
     reach    the fillet is gated to a sphere of reach x the joint radius: a fillet belongs at a joint, not between
              two parts that happen to run close together
-    muscle   bend-driven joint mass: 0 = off, 1 = a mass about one joint radius across at a 90 degree bend
+    muscle   bend-driven joint mass: 0 = off, 1 = a mass about one joint radius across at a 90 degree bend.
+             AN ARTIST'S CONTROL WITH NO AUTOMATIC GATE, and its original justification is RETRACTED. It was
+             added to close a 21 um slot at the horse's mouth corner; that slot turned out to be a chord in open
+             outside space across a slot open at one end, in a mesh that is watertight with zero boundary edges,
+             so it was never a defect and muscle was closing nothing. The surface dihedral was then proposed as a
+             gate and does not work as one: it fires at the eagle's wing root and wrist (70-84 deg) and at nothing
+             on the horse's limbs (12 deg), so it measures HOW a limb root was built, not WHETHER the junction
+             needs mass. Measured, not assumed - LOG_skinning.md, 'second body (eagle)'. A knob is not a claim:
+             set it because the shape wants it, never because a number says a junction needs it. At 0.5 on the
+             horse it puts a visible ball on the shoulder and on the hip.
     groove   bend-driven fold line at the crook: 0 = off, 1 = a groove one half joint radius wide at 90 degrees
     """
     def __init__(self, bones, h=0.006, fillet=0.75, reach=4.0, muscle=0.0, groove=0.0, cap='round', pose=None,
