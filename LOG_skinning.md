@@ -537,3 +537,39 @@ live branches:
 - **There is exactly one seam site on the narrow region, not a population of them.** 27 lines carry a slab, 26 of them
   are open outside seen edge-on, 1 is under 100 um. A single site is a construction question, not a statistical one, and
   its width is a property of that place - not of the junction in general.
+
+## The 10 um is retracted: an interpolation, not a measurement
+
+The 10 um that the jaw root sweep produced on the wide region at HJAW_ROOTX +0.03 **never existed as a property of the
+object**. That grid steps 40 um in t, and a width below one step is the interpolation between two samples, not something
+the samples resolved. The same region on the corrected field reads 888 um at its narrowest. The number stays here with
+its withdrawal rather than being deleted, because a stamp for a reason that was withdrawn resurrects the reason.
+
+**A number produced by a grid that cannot resolve the thing it is measuring is an interpolation, not a measurement.**
+
+## Muscle closes the seam, and the config line is why the tip search incident is explainable
+
+Corrected field (core41 051e791, core dc0c58e), narrow region, 2 um grid, only HMUSCLE changed:
+
+| muscle | slab lines of 169 | under 100 um | narrowest |
+|---|---|---|---|
+| 0.0 (every reading before this) | 28 | 1 | 21 um |
+| 0.5 | **0** | 0 | - |
+| 1.0 | **0** | 0 | - |
+
+The single seam site closes completely at muscle 0.5, which is the passing branch of the cell test. It closes through
+the parameter the spec names - local muscle-like deformation, a bend-driven joint mass - and not through a jaw blend
+radius: joint_k['jaw'] 0.20 closed the same slot but by swelling, and slot width and joint scale are not separable
+through a blend radius. Wide region at muscle 0.5: 4 of 72 lines carry a slab (6%, from 37 at 51%), narrowest near
+contact 693 um (0.07 cells) at (1.0200, 0.0700, 1.6600) - a second, sub-cell site at the front of the head that the
+broken field's louder numbers had been hiding.
+
+**Not yet sufficient.** muscle 0.5 adds mass at every bend above 1.0 rad in the whole network, so the shoulder and neck
+may swell. A field readout closing a seam is necessary and not sufficient; the render at 0.0 and 0.5 side by side, same
+pose and camera, is what decides it, and it has not been done.
+
+And the incident that proves the config line: between the broken tree and 051e791, `SWEEP_TIP_SEARCH`'s own default moved
+from 'cone' to 'full' (deliberately, with the cone gate's 28.37 mm / 17.11 mm height-gate error stated in the constant).
+The scene does not pin it, so the object changed under the scene. The only reason that is explainable at all is that
+every run prints `tip_search=` from the module global. **A default is part of the configuration even when the scene never
+touched it, and a config line that reads the wrong variable prints a value it never read.**
