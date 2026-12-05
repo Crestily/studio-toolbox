@@ -53,6 +53,39 @@ def _components(nv, F):
         return [np.where(fl == k)[0] for k in np.unique(fl)]
 
 
+def pinches(F, nv):
+    """VERTICES WHERE TWO SURFACE SHEETS MEET AT A SINGLE POINT. Such a vertex has an incident-face fan that is not
+    one cycle, and it makes Euler characteristic ODD - which is the tell, because a clean closed surface always has
+    chi = 2 - 2g, an even number. Two spheres touching at one vertex read as one component with chi 3."""
+    from collections import defaultdict
+    inc = defaultdict(list)
+    for fi, (a, b, c) in enumerate(F):
+        inc[int(a)].append(fi); inc[int(b)].append(fi); inc[int(c)].append(fi)
+    edge_faces = defaultdict(list)
+    for fi, (a, b, c) in enumerate(F):
+        for u, v in ((a, b), (b, c), (c, a)):
+            edge_faces[(min(u, v), max(u, v))].append(fi)
+    out = []
+    for v, fs in inc.items():
+        if len(fs) < 2:
+            continue
+        par = {f: f for f in fs}
+        def find(x):
+            while par[x] != x:
+                par[x] = par[par[x]]; x = par[x]
+            return x
+        for f in fs:
+            a, b, c = F[f]
+            for u, w in ((a, b), (b, c), (c, a)):
+                if v in (u, w):
+                    for g in edge_faces[(min(u, w), max(u, w))]:
+                        if g in par:
+                            par[find(g)] = find(f)
+        if len({find(f) for f in fs}) > 1:
+            out.append(int(v))
+    return out
+
+
 def audit(V, F, name='mesh', quiet=False):
     V = np.asarray(V, float)
     F = np.asarray(F, int)
@@ -87,11 +120,15 @@ def audit(V, F, name='mesh', quiet=False):
             loop_sizes.append(int((lab == k).sum()))
         holes = loop_sizes
     comps = _components(len(V), F)
+    pinch = pinches(F, len(V)) if boundary == 0 and nonmanifold == 0 else []
     if not quiet:
         print('  %-22s %6d V %6d F | boundary %4d | non-manifold %3d | degenerate %4d | components %3d'
               % (name, len(V), len(F), boundary, nonmanifold, degen, len(comps)))
         if boundary:
             print('    %d boundary loop(s), sizes %s' % (len(loop_sizes), sorted(loop_sizes, reverse=True)[:12]))
+        if pinch:
+            print('    %d PINCH vertex/vertices (two sheets meeting at one point): %s'
+                  % (len(pinch), ', '.join('%d at (%+.3f, %+.3f, %+.3f)' % (i, *V[i]) for i in pinch[:6])))
         for i, fc in enumerate(comps):
             vs = np.unique(F[fc].ravel())
             lo, hi = V[vs].min(0), V[vs].max(0)
@@ -100,7 +137,7 @@ def audit(V, F, name='mesh', quiet=False):
             print('    comp %2d  %6d F %6d V  chi %+4d  bbox %.3f x %.3f x %.3f m  at (%+.3f, %+.3f, %+.3f)'
                   % (i, len(fc), len(vs), chi, hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], *lo))
     return dict(name=name, verts=len(V), faces=len(F), boundary=boundary, nonmanifold=nonmanifold,
-                degenerate=degen, components=len(comps), holes=len(holes),
+                degenerate=degen, components=len(comps), holes=len(holes), pinches=len(pinch),
                 closed=(boundary == 0 and nonmanifold == 0))
 
 

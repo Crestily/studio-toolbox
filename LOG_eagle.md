@@ -1978,3 +1978,27 @@ A component count that rises from 25 to 31 is not a regression and will be read 
 why: eight closed solids replaced two open grids. Print what the components ARE beside the count, always.
 
 Still open: the body's chi -6 (genus 4) and the 36-face stray island at (-0.070, +0.042, +0.008).
+
+## The thin-feature guard, and a correction to my own genus claim (Saturday 5 December, 00:53)
+
+THE GUARD. `Network.build()` now prints, before anything is extracted:
+
+    thin-feature guard: thinnest declared feature 1.20 mm (clawHalluxL) = 0.1 cells at h 13.00 mm;
+    25 of 37 bones are thinner than one cell - EXPECT FRAGMENTS: clawHalluxL 1.20 mm, clawHalluxR 1.20 mm,
+    clawtoeInL 1.20 mm, clawtoeInR 1.20 mm, clawtoeMidL 1.20 mm, clawtoeMidR 1.20 mm
+
+That is the build explaining the island before an audit finds it. A feature 0.5 mm across at a 13 mm cell becomes
+fragments; h was a parameter whose effect was invisible until someone measured the output, and now the build says
+what to expect. 25 of 37 bones are under one cell, which is why the component count needs reading beside this line
+rather than on its own.
+
+THE CORRECTION. I reported chi -6 as "genus 4, so the wing and leg roots pierce the trunk twice". That was wrong on
+both halves and the stage runs show it: with NO WINGS (STAGE=1) the body is already chi -6, so the wings are not
+implicated at all. And chi is not a trustworthy genus here, because the audit found 18 PINCH vertices - points where
+two surface sheets meet at a single vertex, all at the rump around (-0.244, -0.028..+0.046, +0.210) - and a pinch
+makes Euler characteristic ODD (STAGE=3 measured chi -9, which no closed surface can have). `audit1.py` now reports
+pinch vertices explicitly, because an odd chi is the tell that a genus number is meaningless until they are gone.
+
+So the honest state of the body's topology: closed, manifold, no degenerate faces, at least four handles, and 18
+pinch vertices at the rump that have to go before the handle count means anything. The pinches are where to look
+first: they are a self-touching surface at the tail's root, not a wing or leg attachment.
