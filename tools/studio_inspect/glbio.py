@@ -16,18 +16,64 @@ def _y(p):
     return np.array([p[0], p[2], -p[1]], np.float64)
 
 
+WORLD_AXES = {'x': (1.0, 0.0, 0.0), 'y': (0.0, 1.0, 0.0), 'z': (0.0, 0.0, 1.0)}
+
+
+def _joint_axis(name, kind, axis):
+    """A joint's axis as a unit triple in the body's own z-up frame. A letter is a world axis; a triple is any
+    direction (a caster roll is a horizontal tangent 72 degrees off x, which no letter can name). Refuses by name
+    rather than defaulting, because a joint whose axis is guessed turns about the wrong line and looks fine."""
+    if axis is None or (isinstance(axis, str) and not axis.strip()):
+        if kind == 'prismatic':
+            raise ValueError('joint %s is prismatic and carries no axis: a slide has to say which line it slides '
+                             'along, and guessing one would move the part in a direction nobody declared' % name)
+        return WORLD_AXES['y'], 'y'
+    if isinstance(axis, str):
+        k = axis.strip().lower()[:1]
+        if k not in WORLD_AXES:
+            raise ValueError('joint %s: axis %r is neither a world axis letter (x, y, z) nor a three-number '
+                             'direction' % (name, axis))
+        return WORLD_AXES[k], k
+    try:
+        v = np.asarray(axis, np.float64).reshape(-1)
+    except Exception:
+        raise ValueError('joint %s: axis %r is not a direction' % (name, axis))
+    if v.shape != (3,) or not np.all(np.isfinite(v)):
+        raise ValueError('joint %s: axis must be three finite numbers, got %r' % (name, axis))
+    n = float(np.linalg.norm(v))
+    if n < 1e-9:
+        raise ValueError('joint %s: axis %r has zero length, so it names no line' % (name, axis))
+    u = v / n
+    letter = None
+    for k, w in WORLD_AXES.items():
+        if np.allclose(np.abs(u), w, atol=1e-9): letter = k
+    return tuple(float(x) for x in u), letter
+
+
 def _chain_plan(regions, joints, attach):
-    """Validate a parent chain and return (joint order, pivot by joint). Refuses, by name, anything that would write a
-    body that looks articulated and is not: an unknown parent, a cycle, a pivot that is not three finite numbers, a
-    region attached to no joint, or a joint name that is also a region id."""
+    """Validate a parent chain and return (joint order, pivot by joint, parent by joint, attach, kind and axis by
+    joint). Refuses, by name, anything that would write a body that looks articulated and is not: an unknown parent, a
+    cycle, a pivot that is not three finite numbers, a region attached to no joint, a joint name that is also a region
+    id, an unknown kind, or a prismatic joint with no axis."""
     joints = list(joints or []); attach = dict(attach or {})
     names = [j.get('name') for j in joints]
     if any(not isinstance(n, str) or not n for n in names): raise ValueError('every joint needs a non-empty string name')
     if len(set(names)) != len(names): raise ValueError('duplicate joint names: %s' % sorted({n for n in names if names.count(n) > 1}))
     clash = [n for n in names if n in regions]
     if clash: raise ValueError('joint name(s) %s are also region ids: a transform node must not be mistaken for geometry' % clash)
-    piv = {}
+    piv = {}; spec = {}
     for j in joints:
+        # kind and axis are OPTIONAL and are written only when the caller declares them. A joint that says nothing about
+        # its axis is not a joint about y: writing a default into the file would assert something nobody declared, which
+        # is the fault this tool exists to catch. A prismatic joint, which cannot work without one, is refused instead.
+        kind = str(j.get('kind') or '').strip().lower() or None
+        if kind is not None and kind not in ('revolute', 'prismatic'):
+            raise ValueError('joint %s: kind %r is not revolute or prismatic' % (j['name'], j.get('kind')))
+        if kind == 'prismatic' or j.get('axis') is not None:
+            ax, letter = _joint_axis(j['name'], kind or 'revolute', j.get('axis'))
+            spec[j['name']] = {'kind': kind or 'revolute', 'axis': list(ax), 'axis_letter': letter}
+        else:
+            spec[j['name']] = {'kind': None, 'axis': None, 'axis_letter': None}
         p = j.get('pivot')
         try: p = np.asarray(p, np.float64)
         except Exception: p = None
@@ -47,7 +93,7 @@ def _chain_plan(regions, joints, attach):
     for rid, jn in attach.items():
         if rid not in regions: raise ValueError('attach names region %r, which is not in regions' % rid)
         if jn not in piv: raise ValueError('region %s is attached to %r, which is not a joint' % (rid, jn))
-    return order, piv, par, attach
+    return order, piv, par, attach, spec
 
 
 def write_glb(path, regions, extras=None, joints=None, attach=None):
@@ -56,13 +102,15 @@ def write_glb(path, regions, extras=None, joints=None, attach=None):
     Flat body (joints and attach omitted): one root node per region, geometry in world coordinates. Nothing in it can
     carry a slider, because a joint turns a node and a flat node has no parent to carry its neighbours.
 
-    Articulated body: joints = [{'name', 'parent' (a joint name or None), 'pivot' [x, y, z]}] writes one TRANSFORM node per
+    Articulated body: joints = [{'name', 'parent' (a joint name or None), 'pivot' [x, y, z], 'kind' ('revolute' or
+    'prismatic', default revolute), 'axis' (a letter x/y/z or a direction [x, y, z], both in the body's z-up frame)}]
+    writes one TRANSFORM node per
     joint (no mesh, so it is exempt from the region contract), parented as given, whose translation relative to its parent
     is pivot - parent pivot. attach = {region id: joint name} hangs each region's mesh node under its joint with geometry
     stored in the joint's frame (V - pivot, no rotation: the body is written at its built pose). Composing the chain
     returns every vertex to where it was given, so read_glb is unchanged and the viewer turns each link about its own
     pivot, with every descendant link carried along by the parent chain."""
-    order, piv, par, att = _chain_plan(regions, joints, attach) if (joints or attach) else ([], {}, {}, {})
+    order, piv, par, att, jspec = _chain_plan(regions, joints, attach) if (joints or attach) else ([], {}, {}, {}, {})
     bins = []; accessors = []; views = []; meshes = []; nodes = []; off = 0
 
     def add(arr):
@@ -91,7 +139,14 @@ def write_glb(path, regions, extras=None, joints=None, attach=None):
     child = {c for n in nodes for c in n.get('children', [])}
     roots = [i for i in range(len(nodes)) if i not in child]
     ex = dict({'source_up': 'z', 'stored_as': 'y-up (x,z,-y)', 'units': 'metre'}, **(extras or {}))
-    if joints: ex['articulated'] = {'joints': [{'name': n, 'parent': par[n], 'pivot': [float(x) for x in piv[n]]} for n in order], 'attach': dict(att)}
+    if joints:
+        jl = []
+        for n in order:
+            d = {'name': n, 'parent': par[n], 'pivot': [float(x) for x in piv[n]]}
+            if jspec[n]['kind'] is not None: d['kind'] = jspec[n]['kind']
+            if jspec[n]['axis'] is not None: d['axis'] = jspec[n]['axis']
+            jl.append(d)
+        ex['articulated'] = {'joints': jl, 'attach': dict(att)}
     js = {'asset': {'version': '2.0', 'generator': 'studio_inspect', 'extras': ex},
           'scene': 0, 'scenes': [{'nodes': roots}], 'nodes': nodes, 'meshes': meshes, 'accessors': accessors,
           'bufferViews': views, 'buffers': [{'byteLength': off}]}

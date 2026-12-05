@@ -4,7 +4,7 @@ usage: python3 run.py <provenance.json> <outdir> [--name NAME]   (the GLB is bui
 import sys, os, json, shutil, subprocess, math, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from glbio import read_glb, read_scene
+from glbio import read_glb, read_scene, _joint_axis
 from topo import analyze
 from prov import load, validate, sha256, normalise, norm_refusal, refusal_list, required_errors
 from pack import build_data, write_viewer, world_matrices, contacts_missing, ContactCheckError
@@ -105,9 +105,19 @@ def joints_for(P, scene, T):
         d = decl.get(nm) or {}
         v = d.get('range_deg') or (rng.get('value') if isinstance(rng, dict) else rng)
         if not (isinstance(v, list) and len(v) == 2): continue
-        axis_txt = str(d.get('axis') or (ax.get('value') if isinstance(ax, dict) else ax) or 'y')
-        letter = _axis_letter(axis_txt)
-        ai = 'xyz'.index(letter)
+        axis_raw = d.get('axis') if d.get('axis') is not None else (ax.get('value') if isinstance(ax, dict) else ax)
+        # the joint KIND. A declaration says what the joint does, not only how far: a rotation about a pivot or a
+        # slide along a line. "motion" is the cell's own word; a range in metres or millimetres says the same thing.
+        motion = str(d.get('motion') or (rng.get('motion') if isinstance(rng, dict) else '')
+                     or (ax.get('motion') if isinstance(ax, dict) else '') or '').strip().lower()
+        unit = str(d.get('unit') or (rng.get('unit') if isinstance(rng, dict) else '')
+                   or (ax.get('unit') if isinstance(ax, dict) else '') or '').strip().lower()
+        kind = 'prismatic' if (motion == 'prismatic' or unit in ('m', 'mm')) else 'revolute'
+        if kind == 'prismatic' and motion == 'rotation':
+            raise ValueError('%s: the range cell says unit %r and motion rotation; a rotation cannot be measured in '
+                             'metres, so the declaration contradicts itself' % (nm, unit))
+        axv, letter = _joint_axis(nm, kind, axis_raw)
+        ai = 'xyz'.index(letter) if letter else -1
         # the letter names the axis in the body's own frame, which is z-up here: the base and the
         # arm joints pitch about y, the vertical is z. No y-up remap: the tool reads the mesh into
         # the same z-up frame, so the letter is used as it is and then checked against the sweep.
@@ -117,12 +127,15 @@ def joints_for(P, scene, T):
         # f(theta) - f(built theta), and the two flips cancel or they do not - so take the slope off
         # the formula and the handedness off the declaration instead of guessing either.
         sign = sg
-        f = _rot_expr(d.get('node_rotation_deg'))
+        f = None if kind == 'prismatic' else _rot_expr(d.get('node_rotation_deg'))
         if f is not None:
             slope = 1.0 if (f(1.0) - f(0.0)) > 0 else -1.0
             neg = ('about -' in str(d.get('positive') or '').lower())
             sign = sg * (-slope if neg else slope)
-        out.append({'node': nm, 'axis': letter, 'axis_index': ai, 'axis_sign': sign, 'axis_world': 'xyz'[ai],
+        axis_text = letter if letter else '[%s]' % ', '.join('%.4f' % x for x in axv)
+        out.append({'node': nm, 'axis': letter or axis_text, 'axis_index': ai, 'axis_sign': sign,
+                    'axis_vec': [float(x) for x in axv], 'axis_world_letter': letter,
+                    'kind': kind, 'unit': ('m' if kind == 'prismatic' else 'deg'),
                     'min': float(v[0]), 'max': float(v[1]),
                     'pose': float(pose.get(nm, 0.0)), 'range_cell': nm + '.joint_range',
                     'range_state': rng.get('state') if isinstance(rng, dict) else None,
@@ -185,7 +198,13 @@ def verify_motion(P, scene, joints, pivots):
             dv = j['axis_sign'] * (float(m.get(key[nm]) or 0.0) - float(j['pose']))
             if abs(dv) < 1e-12: continue
             p = np.array(pivots.get(nm, [0, 0, 0]), float)
-            A = np.eye(4); A[:3, :3] = _rmat(j['axis_index'], dv)
+            A = np.eye(4)
+            if j.get('kind') == 'prismatic':
+                A[:3, 3] = np.asarray(j.get('axis_vec') or [0.0, 0.0, 1.0], float) * dv
+            elif j.get('axis_world_letter'):
+                A[:3, :3] = _rmat(j['axis_index'], dv)
+            else:
+                A[:3, :3] = _rmat_v(j.get('axis_vec'), dv)
             Tp = np.eye(4); Tp[:3, 3] = p
             Tm = np.eye(4); Tm[:3, 3] = -p
             M = M @ (Tp @ A @ Tm)
@@ -201,6 +220,15 @@ def verify_motion(P, scene, joints, pivots):
         notes.append('slider motion checked against measured.motion_glb: %d poses, worst shade-tip error %.3f mm'
                      % (len(motion), worst[0] * 1000))
     return err, notes
+
+
+def _rmat_v(vec, deg):
+    """rotation by deg about an arbitrary unit axis (Rodrigues), the form a joint whose axis is not a world axis
+    needs: a caster roll is a horizontal tangent and no letter can name it."""
+    v = np.asarray(vec, float).reshape(3); v = v / (np.linalg.norm(v) or 1.0)
+    t = np.deg2rad(deg); c, sn = np.cos(t), np.sin(t)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) * c + sn * K + (1 - c) * np.outer(v, v)
 
 
 def _axis_world(letter):
@@ -308,7 +336,16 @@ def tree_check(P, scene, T, regs=None):
         # root node), so the sweep's axis is read as it stands. Reading it as a y-up asset and
         # remapping it is what turned a pitch into a yaw on the first pass.
         world = gl
-        want = {'x': (1.0, 0.0, 0.0), 'y': (0.0, 1.0, 0.0), 'z': (0.0, 0.0, 1.0)}[_axis_letter(ax_val)]
+        rng_c = T.get(nm + '.joint_range')
+        motion_a = str(d.get('motion') or (rng_c.get('motion') if isinstance(rng_c, dict) else '') or '').lower()
+        try:
+            want, _l = _joint_axis(nm, ('prismatic' if motion_a == 'prismatic' else 'revolute'), ax_val)
+        except ValueError as e:
+            err.append(str(e)); continue
+        if motion_a == 'prismatic':
+            err.append('%s is declared PRISMATIC (it slides) but the GLB animates a rotation about it: a rotation '
+                       'sample on a slide means the declaration and the body disagree about what the joint does' % nm)
+            continue
         if abs(abs(world[0] * want[0] + world[1] * want[1] + world[2] * want[2]) - 1.0) > 1e-3:
             err.append('%s: the GLB sweeps about (%.2f, %.2f, %.2f) in world terms but the declaration names "%s", '
                        'which is (%.2f, %.2f, %.2f) - the sliders would turn the wrong way'

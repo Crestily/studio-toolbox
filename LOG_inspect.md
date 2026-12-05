@@ -323,3 +323,54 @@ not whether the line still exists.
 test_articulation.py is deliberately NOT in pins.txt: it drives a real browser at about 20 s a body, 64 s wall for three bodies on the
 one-core box, and the gate's budget is sized to reach the heaviest unit in one invocation (mesh, about 34 s). It is the proof for defect 5
 and it is run by hand when the writer or the viewer changes; the pin carries the same claims without a browser at 0.3 s.
+
+### One push, three hashes, and a token deleted too early
+
+The gate prints two hashes that are not the same kind of thing: the STAMP is this clone's HEAD+status hash (982ce5f4 here), and the
+GATED TREE is the git tree of the gated commit (95322b68 at 7a066beb). Reporting both without saying which is which reads as three
+hashes for one push once a rebase lands the commit (tree 51e3c738 at 1f33b0f2). The content is what matters and it is checkable:
+`git diff 75322860 7a066beb | git patch-id` and `git diff 78b5a14 1f33b0f2 | git patch-id` both give 483caf9f, and the two diffs touch
+the same six files. The trees differ because the rebase put the chair lane's 78b5a14 (spec_table.json, deskchair_glb.py,
+deskchair_spec_table.py) underneath the same six-file change. Check the patch-id, not the tree, when a rebase is in the path.
+
+Process error, recorded so it does not become a habit: the vault token file was deleted in the same command that ran the first push
+attempt of 1f33b0f2. That push failed on the rebase, and the retry then found no token and reported NO PUSH TOKEN. Nothing duplicated -
+the rebase produced one commit - but the token file goes in a separate command, after the push has reported success, never beside it.
+
+### Defect 7: a joint was assumed to be a rotation about a world axis (REAL FIX: a kind and an arbitrary axis)
+
+One assumption, two failures on the chair. The viewer composed T(p) rotAxis(letter, deg) T(-p) and the slider printed degrees,
+so (1) the gas column, which translates 0 to 0.100 m along z, could not be expressed at all, and (2) four of the five caster
+rolls are horizontal tangents 72 degrees apart - [-0.309,-0.951,0], [0.809,-0.588,0], [0.809,0.588,0], [-0.309,0.951,0] - which
+no letter can name, so they could not be driven. The chair lane had withheld their range cells rather than draw a slider turning
+a wheel about the wrong line, which was the right call; the tool now makes the cells safe to add.
+
+The fix is general, not a chair special case: any slide, plunger, drawer or telescoping section needs it.
+  writer  joints take 'kind' ('revolute' or 'prismatic') and 'axis' (a letter OR a direction), both in the body frame (z up).
+          A prismatic joint with no axis is refused by name; a zero-length axis, an unknown kind and an axis that is neither a
+          letter nor three numbers are refused too. Kind and axis are written into the GLB ONLY when declared: writing a default
+          of "revolute about y" would assert something nobody declared, which is this day's whole subject.
+  viewer  a prismatic joint composes T(axis x travel); a revolute joint about a world axis keeps the old letter path exactly, and
+          one about any other axis uses Rodrigues (rotAxisV, which agrees with rotAxis bit for bit on x, y and z). Sliders print
+          millimetres for a slide and degrees for a turn; the pose readout follows.
+  self-check  a slide legitimately separates a coincident pair ON its axis, so for a prismatic joint the page now requires the
+          pair to move by exactly the distance travelled AND along the axis, instead of requiring it not to move.
+
+Driven in the real page (test_jointkind.py, 66 s wall for four bodies and eight poses, load 0.69 to 1.40, one-core box):
+  slide    j2 slides 100 mm along z        max vertex error 0.00001 mm at three poses
+  slant    j2 turns about the 72-degree caster axis  0.00001 mm at three poses, 90 and -35 degrees
+  yaxis    j2 turns about y (the old path)           0.00002 mm - the old behaviour is unchanged
+  rotated  the same body declared a ROTATION, 100 degrees where the truth is a 100 mm slide: caught 331.3 mm out
+On the real body (the chair's articulated GLB at 78b5a14, sha eb7a0f30, rendered through run.py in 15 s at load 1.00): driving
+column_travel to 0.100 m moves column_inner, mech, spine, back and seat by exactly 100.000 mm in z and moves none of the 17
+base, hub, arm, sleeve and wheel parts, with no page error and no self-check failure. 8 sliders on that body: the column as a
+slide in mm, seven rotations in degrees. The four remaining casters still have no range cell - that is the chair lane's cell to
+add now that the axis can be expressed, not the tool's.
+
+Pinned in group 8 (92 assertions now, 0.5 s): the writer carries kind and axis only when declared, six refusals, Rodrigues equal
+to the letter rotation to 1e-12 on x/y/z, and the plant - a 100 mm slide differs from the same value driven as a rotation by the
+whole travel. Seen failing under three plants: a default kind/axis written into the file (1 FAIL), the prismatic-no-axis refusal
+removed (1 FAIL), joints_for ignoring the declared motion (2 FAIL).
+Writer default output is unchanged: regenerating the chair's articulated GLB with the chair lane's own script gives sha eb7a0f30,
+byte-identical to what that lane pushed, because nothing is written when nothing is declared.
+

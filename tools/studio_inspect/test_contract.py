@@ -12,6 +12,10 @@ the AFTER state of each, and each assertion was seen to FAIL on the tool as it s
   6. an unreadable spec table is refused, an absent one is read as empty WITH a note that reaches every artifact
   7. the joint-contact check refuses by name when it cannot run (a missing scipy), instead of reporting "no joint contacts"
      on a clean-looking sheet; and run.py refuses before it writes anything
+  8. a joint has a KIND (revolute or prismatic) and an ARBITRARY AXIS vector, not a world-axis letter: the writer carries
+     both only when declared, refuses a prismatic joint with no axis, and a slide differs from the same value driven as a
+     rotation by the whole travel (so a viewer without a kind field is caught by a vertex comparison). The page-level
+     proof is test_jointkind.py (a browser, about 66 s for four bodies), which is not a pin.
 """
 import os, sys, json, copy
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -84,6 +88,7 @@ chk('4 a manifest contract error still reports (rc 2) on a box with no renderer'
 # ---- 5: parent chains
 import tempfile, numpy as np
 from glbio import write_glb, read_glb, read_scene
+from run import _rmat_v
 from pack import world_matrices
 from run import _rmat, spec_table
 def boxv(lo, hi):
@@ -213,6 +218,55 @@ finally:
     for k, v in _SAVED.items():
         if v == 'ABSENT': sys.modules.pop(k, None)
         else: sys.modules[k] = v
+
+# ---- 8: joint kind and an arbitrary axis
+g8 = os.path.join(tempfile.mkdtemp(), 'k.glb')
+JA = [{'name': 'j1', 'parent': None, 'pivot': p1.tolist(), 'kind': 'prismatic', 'axis': 'z'},
+      {'name': 'j2', 'parent': 'j1', 'pivot': p2.tolist(), 'kind': 'revolute', 'axis': [-0.309017, -0.951057, 0.0]}]
+write_glb(g8, BODY, joints=JA, attach={'link1': 'j1', 'link2': 'j2'})
+ex8 = read_glb(g8)[3]['asset']['extras']['articulated']['joints']
+byn8 = {j['name']: j for j in ex8}
+chk('8 a prismatic joint is written with its kind', byn8['j1'].get('kind') == 'prismatic', byn8['j1'])
+chk('8 a letter axis is written as a unit triple in the body frame', np.allclose(byn8['j1'].get('axis'), [0, 0, 1], atol=1e-12), byn8['j1'].get('axis'))
+chk('8 an axis 72 degrees off x is written as itself, not snapped to a letter', np.allclose(byn8['j2'].get('axis'), [-0.309017, -0.951057, 0], atol=1e-6), byn8['j2'].get('axis'))
+write_glb(g8, BODY, joints=[{'name': 'j1', 'parent': None, 'pivot': p1.tolist()}, {'name': 'j2', 'parent': 'j1', 'pivot': p2.tolist()}], attach={'link1': 'j1', 'link2': 'j2'})
+ex8b = read_glb(g8)[3]['asset']['extras']['articulated']['joints']
+chk('8 a joint that declares nothing writes NO kind and NO axis - the file asserts nothing it was not told',
+    all('kind' not in j and 'axis' not in j for j in ex8b), ex8b)
+def refused8(**kw):
+    try: write_glb(g8, BODY, **kw); return None
+    except ValueError as ex: return str(ex)
+chk('8 a prismatic joint with no axis is refused by name', 'prismatic' in (refused8(joints=[{'name': 'j1', 'parent': None, 'pivot': [0, 0, 0], 'kind': 'prismatic'}], attach={}) or ''))
+chk('8 an unknown kind is refused', 'kind' in (refused8(joints=[{'name': 'j1', 'parent': None, 'pivot': [0, 0, 0], 'kind': 'screw'}], attach={}) or ''))
+chk('8 a zero-length axis is refused', 'zero length' in (refused8(joints=[{'name': 'j1', 'parent': None, 'pivot': [0, 0, 0], 'axis': [0, 0, 0]}], attach={}) or ''))
+chk('8 an axis that is neither a letter nor three numbers is refused', 'axis' in (refused8(joints=[{'name': 'j1', 'parent': None, 'pivot': [0, 0, 0], 'axis': 'w'}], attach={}) or ''))
+for i, nm8 in enumerate('xyz'):
+    chk('8 Rodrigues about %s equals the old letter rotation exactly' % nm8,
+        np.abs(_rmat_v([1.0 if k == i else 0.0 for k in range(3)], 37.0) - run._rmat(i, 37.0)).max() < 1e-12)
+SL8 = [-0.309017, -0.951057, 0.0]
+Rv8 = _rmat_v(SL8, 90.0)
+chk('8 Rodrigues about the 72-degree axis is a rotation (orthonormal, det 1)', np.abs(Rv8 @ Rv8.T - np.eye(3)).max() < 1e-12 and abs(np.linalg.det(Rv8) - 1) < 1e-12)
+Pv8 = np.array([0.0, 0.0, 0.15]); Pt8 = np.array([0.05, 0.02, 0.25])          # a point off the axis
+slide8 = Pt8 + np.array([0.0, 0.0, 0.100])
+rot8 = Pv8 + _rmat_v([0, 0, 1], 0.1) @ (Pt8 - Pv8)
+chk('8 a slide of 100 mm and the same value driven as a rotation differ by the whole travel (the plant)',
+    np.linalg.norm(slide8 - rot8) > 0.099, np.linalg.norm(slide8 - rot8) * 1000)
+def scene8(names):
+    return {'nodes': [{'name': n, 'parent': -1, 'local': [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]} for n in names]}
+T8 = {'col.joint_range': {'state': 'rule', 'value': [0.0, 0.1], 'unit': 'm', 'motion': 'prismatic'},
+      'col.joint_axis': {'state': 'rule', 'value': 'z'},
+      'roll.joint_range': {'state': 'assumed', 'value': [0.0, 360.0], 'unit': 'deg', 'motion': 'rotation'},
+      'roll.joint_axis': {'state': 'unresolved', 'value': SL8}}
+J8 = {j['node']: j for j in run.joints_for({'build': {}}, scene8(['col', 'roll']), T8)}
+chk('8 joints_for reads a slide as prismatic, in metres', J8['col']['kind'] == 'prismatic' and J8['col']['unit'] == 'm' and J8['col']['max'] == 0.1, J8.get('col'))
+chk('8 joints_for reads a rotation as revolute, in degrees', J8['roll']['kind'] == 'revolute' and J8['roll']['unit'] == 'deg', J8.get('roll'))
+chk('8 joints_for carries the 72-degree axis vector and no world-axis letter', np.allclose(J8['roll']['axis_vec'], SL8, atol=1e-9) and J8['roll']['axis_world_letter'] is None, J8['roll'].get('axis_vec'))
+chk('8 joints_for keeps a world axis as a letter AND a vector', J8['col']['axis_world_letter'] == 'z' and np.allclose(J8['col']['axis_vec'], [0, 0, 1]), J8['col'].get('axis_vec'))
+T8b = dict(T8); T8b['col.joint_range'] = {'state': 'rule', 'value': [0.0, 0.1], 'unit': 'm', 'motion': 'rotation'}
+try:
+    run.joints_for({'build': {}}, scene8(['col']), T8b); r8 = None
+except ValueError as ex: r8 = str(ex)
+chk('8 a range in metres marked "rotation" is refused as a contradiction', r8 is not None and 'contradict' in r8, r8)
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

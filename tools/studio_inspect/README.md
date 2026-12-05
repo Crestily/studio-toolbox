@@ -36,6 +36,28 @@ playwright is imported only when a sheet is drawn, and `run.py` checks for it an
 contract validation and before any artifact is written: a missing renderer exits 3 with a message naming what
 to install, and a manifest with a contract error still reports that error on a box with no renderer (exit 2).
 
+## Joints: a kind and an axis
+
+A joint is a node with a declared range. It also needs to say WHAT it does and WHICH line it does it about, and the
+articulated path used to assume both: a rotation, about one letter x, y or z. That assumption failed twice on one body.
+A gas column translates 0 to 0.100 m along z and could not be expressed at all; four caster rolls are horizontal
+tangents 72 degrees apart, which no letter can name, so four wheels could not be driven.
+
+`write_glb(..., joints=[{'name', 'parent', 'pivot', 'kind', 'axis'}])`:
+  kind   'revolute' (turns about a pivot) or 'prismatic' (slides along a line). Omitted means undeclared, and nothing is
+         written into the file about it: a joint that says nothing about its axis is not a joint about y.
+  axis   a letter x/y/z, or a direction [x, y, z]. Both are in the body frame (z up, metres), the frame the regions are
+         given in, and a direction is normalised on the way in. A prismatic joint with no axis is refused by name.
+
+The declaration normally lives in the spec table, not the GLB: `<node>.joint_range` with `unit` and `motion` says the
+kind (a range in m or mm is a slide, in deg a rotation), and `<node>.joint_axis` carries either a letter or a triple.
+The viewer turns a revolute joint about its axis and slides a prismatic one along it, prints degrees for the first and
+millimetres for the second, and a range in metres marked "rotation" is refused as a contradiction rather than guessed at.
+
+Proven in the real page by test_jointkind.py (a browser, about 66 s for four bodies, not a pin): a slide of 100 mm
+matches the closed form to 1e-5 mm at three poses, a joint about the 72-degree caster axis matches Rodrigues to 1e-5 mm,
+a world-axis joint is unchanged to 2e-5 mm, and the same body declared as a rotation is caught 331 mm out.
+
 ## Contract
 
 `provenance.json`, schema `studio.provenance/0`:

@@ -171,12 +171,24 @@ function mul4(a,b){const o=new Float32Array(16);
 function rotAxis(ax,deg){const t=deg*Math.PI/180,c=Math.cos(t),s=Math.sin(t),m=IDENT.slice();
  if(ax===0){m[5]=c;m[6]=s;m[9]=-s;m[10]=c;}else if(ax===1){m[0]=c;m[2]=-s;m[8]=s;m[10]=c;}else{m[0]=c;m[1]=s;m[4]=-s;m[5]=c;}
  return m;}
+/* rotation by deg about an arbitrary unit direction. For x, y and z it agrees with rotAxis to the last bit
+   (checked in test_contract.py group 8); it exists because a caster roll's axis is a horizontal tangent 72
+   degrees off x, which no letter can name. */
+function rotAxisV(v,deg){const t=deg*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+ const x=v[0],y=v[1],z=v[2],k=1-c,m=IDENT.slice();
+ const r00=c+x*x*k, r01=x*y*k-z*s, r02=x*z*k+y*s;
+ const r10=y*x*k+z*s, r11=c+y*y*k, r12=y*z*k-x*s;
+ const r20=z*x*k-y*s, r21=z*y*k+x*s, r22=c+z*z*k;
+ m[0]=r00;m[1]=r10;m[2]=r20; m[4]=r01;m[5]=r11;m[6]=r21; m[8]=r02;m[9]=r12;m[10]=r22;
+ return m;}
 function colMajor(a){const m=new Float32Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++)m[c*4+r]=a[r*4+c];return m;}
 let WORLD=null, JOINT={};   /* JOINT[nodeIndex] = {val,min,max,axis,pose} */
 function jointState(){
  const J=D.joints||[];JOINT={};const idx={};for(const n of (D.nodes||[]))idx[n.name]=n;
  for(const j of J){const n=idx[j.node];if(!n)continue;const v=JOINT[j.node]?JOINT[j.node].val:j.pose;
-  JOINT[j.node]={val:(v===undefined?j.pose:v),min:j.min,max:j.max,axis:(j.axis_index==null?1:j.axis_index),sign:(j.axis_sign==null?1:j.axis_sign),pose:j.pose,spec:j};}
+  const axv=(j.axis_vec&&j.axis_vec.length===3)?j.axis_vec:(j.axis_index===0?[1,0,0]:(j.axis_index===2?[0,0,1]:[0,1,0]));
+  JOINT[j.node]={val:(v===undefined?j.pose:v),min:j.min,max:j.max,axis:(j.axis_index==null?1:j.axis_index),sign:(j.axis_sign==null?1:j.axis_sign),pose:j.pose,
+   kind:(j.kind||'revolute'),axv:axv,waxis:!!j.axis_world_letter,unit:(j.unit||'deg'),spec:j};}
 }
 function T(v){const m=IDENT.slice();m[12]=v[0];m[13]=v[1];m[14]=v[2];return m;}
 function computeWorld(){
@@ -188,7 +200,10 @@ function computeWorld(){
    const base=(par>=0?WORLD[par]:IDENT),p=n.pivot||[0,0,0],j=JOINT[n.name];
    let A=IDENT;
    if(j&&Math.abs(j.val-j.pose)>1e-9){
-    A=mul4(mul4(T(p),rotAxis(j.axis,j.sign*(j.val-j.pose))),T([-p[0],-p[1],-p[2]]));}
+    const dv=j.sign*(j.val-j.pose);
+    if(j.kind==='prismatic'){A=T([j.axv[0]*dv,j.axv[1]*dv,j.axv[2]*dv]);}
+    else if(j.waxis){A=mul4(mul4(T(p),rotAxis(j.axis,dv)),T([-p[0],-p[1],-p[2]]));}
+    else{A=mul4(mul4(T(p),rotAxisV(j.axv,dv)),T([-p[0],-p[1],-p[2]]));}}
    WORLD[i]=mul4(base,A);}
   if(!open)break;}
 }
@@ -237,7 +252,8 @@ function selfCheck(){
   for(const j of (D.joints||[])){
    const ni=N.findIndex(n=>n.name===j.node); if(ni<0) continue;
    const save=JOINT[j.node].val;
-   let probe=j.pose+30; if(probe>j.max) probe=j.pose-30; if(probe<j.min) probe=j.max;
+   const mmj=(j.kind==='prismatic');const d30=mmj?0.02:30;
+   let probe=j.pose+d30; if(probe>j.max) probe=j.pose-d30; if(probe<j.min) probe=j.max;
    JOINT[j.node].val=probe; computeWorld();
    const now=key(), down=sub(ni);
    parts.forEach((p,i)=>{const moved=now[i]!==base[i], should=down.has(p.node);
@@ -255,7 +271,13 @@ function selfCheck(){
     const ax=Ma[0]*x+Ma[4]*y+Ma[8]*z+Ma[12],ay=Ma[1]*x+Ma[5]*y+Ma[9]*z+Ma[13],az=Ma[2]*x+Ma[6]*y+Ma[10]*z+Ma[14];
     const bx=Mb[0]*x+Mb[4]*y+Mb[8]*z+Mb[12],by=Mb[1]*x+Mb[5]*y+Mb[9]*z+Mb[13],bz=Mb[2]*x+Mb[6]*y+Mb[10]*z+Mb[14];
     const gap=Math.hypot(ax-bx,ay-by,az-bz);
-    if(gap>1.5e-3) fails.push('at '+j.node+' the pair '+c.a+' / '+c.b+' sitting on the joint axis came apart by '+(gap*1000).toFixed(1)+' mm - a part is detached from the joint that claims it');}
+    if(mmj){
+     /* a slide legitimately separates a pair ON its axis, by exactly the distance it travelled and along the axis.
+        Anything else - no separation, or separation off the axis - is the failure. */
+     const want=Math.abs(JOINT[j.node].val-j.pose),ux=(ax-bx),uy=(ay-by),uz=(az-bz);
+     const al=gap>1e-12?Math.abs(ux*j.axv[0]+uy*j.axv[1]+uz*j.axv[2])/gap:0;
+     if(Math.abs(gap-want)>1.5e-3||al<0.999) fails.push('at '+j.node+' the pair '+c.a+' / '+c.b+' on the slide axis moved '+(gap*1000).toFixed(1)+' mm when the slide travelled '+(want*1000).toFixed(1)+' mm, and '+((1-al)*100).toFixed(2)+' per cent of it is off the axis - the part is not riding the slide');
+    } else if(gap>1.5e-3) fails.push('at '+j.node+' the pair '+c.a+' / '+c.b+' sitting on the joint axis came apart by '+(gap*1000).toFixed(1)+' mm - a part is detached from the joint that claims it');}
    JOINT[j.node].val=save; computeWorld();
   }
  }
@@ -277,15 +299,16 @@ function jointBar(){
  const J=D.joints||[];const bar=document.getElementById('jbar');if(!bar)return;
  if(!J.length){bar.style.display='none';return;}
  let h='<b>joints</b> <span class="m">limits from the spec table</span>';
- J.forEach((j,i)=>{const st=JOINT[j.node]||{val:j.pose};
-  h+='<div class="jr"><label>'+esc(j.node)+' <span class="m">'+esc(j.axis)+'</span></label>'+
-     '<input type="range" data-j="'+i+'" min="'+j.min+'" max="'+j.max+'" step="0.5" value="'+st.val+'">'+
-     '<span class="jv" id="jv'+i+'">'+st.val.toFixed(1)+'&deg;</span>'+
-     '<div class="jm">'+esc(j.min)+'&deg; to '+esc(j.max)+'&deg; &middot; cell <span class="m">'+esc(j.range_cell)+'</span> ('+esc(j.range_state||'')+') &middot; axis cell '+esc(j.axis_cell)+' ('+esc(j.axis_state||'')+'): &ldquo;'+esc(j.axis)+'&rdquo; in the body frame (z up), checked against the sweep</div></div>';});
+ J.forEach((j,i)=>{const st=JOINT[j.node]||{val:j.pose};const mm=(j.kind==='prismatic');const u=mm?' mm':'&deg;';const s=mm?1000:1;
+  h+='<div class="jr"><label>'+esc(j.node)+' <span class="m">'+esc(j.axis)+(mm?' &middot; slide':'')+'</span></label>'+
+     '<input type="range" data-j="'+i+'" min="'+(j.min*s)+'" max="'+(j.max*s)+'" step="0.5" value="'+(st.val*s)+'">'+
+     '<span class="jv" id="jv'+i+'">'+(st.val*s).toFixed(1)+u+'</span>'+
+     '<div class="jm">'+(j.min*s).toFixed(1)+u+' to '+(j.max*s).toFixed(1)+u+' &middot; '+esc(j.kind||'revolute')+' &middot; cell <span class="m">'+esc(j.range_cell)+'</span> ('+esc(j.range_state||'')+') &middot; axis cell '+esc(j.axis_cell)+' ('+esc(j.axis_state||'')+'): &ldquo;'+esc(j.axis)+'&rdquo; in the body frame (z up), checked against the sweep</div></div>';});
  bar.innerHTML=h;bar.style.display='block';
  bar.querySelectorAll('input[type=range]').forEach(inp=>{
-  inp.addEventListener('input',()=>{const i=+inp.dataset.j,j=J[i];JOINT[j.node].val=+inp.value;
-   document.getElementById('jv'+i).textContent=(+inp.value).toFixed(1)+'\u00b0';
+  inp.addEventListener('input',()=>{const i=+inp.dataset.j,j=J[i];const mm=(j.kind==='prismatic');const s=mm?1000:1;
+   JOINT[j.node].val=(+inp.value)/s;
+   document.getElementById('jv'+i).textContent=(+inp.value).toFixed(1)+(mm?' mm':'\u00b0');
    computeWorld();poseReadout();fitPosed();draw();});});
  poseReadout();
 }
@@ -293,7 +316,8 @@ function poseReadout(){
  const J=D.joints||[];const e=document.getElementById('pose');if(!e)return;
  if(!J.length){e.textContent='';return;}
  const moved=J.filter(j=>Math.abs((JOINT[j.node]||{val:j.pose}).val-j.pose)>1e-6);
- e.innerHTML='pose: '+(moved.length?moved.map(j=>esc(j.node)+' '+JOINT[j.node].val.toFixed(1)+'&deg; <span class="m">(built '+j.pose.toFixed(1)+'&deg;)</span>').join(' &middot; '):'<span class="m">built pose, all joints at their built values</span>');
+ const uu=j=>((j.kind==='prismatic')?' mm':'&deg;');const ss=j=>((j.kind==='prismatic')?1000:1);
+ e.innerHTML='pose: '+(moved.length?moved.map(j=>esc(j.node)+' '+(JOINT[j.node].val*ss(j)).toFixed(1)+uu(j)+' <span class="m">(built '+(j.pose*ss(j)).toFixed(1)+uu(j)+')</span>').join(' &middot; '):'<span class="m">built pose, all joints at their built values</span>');
 }
 /* per-region state table: every spec-table cell each region reads, worst first */
 function cellTable(){
