@@ -732,15 +732,17 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 raise ValueError("cap='round' was demanded with cap_fallback=False and " + _msg +
                                  " A refusal belongs on the input, a fallback belongs on the derived choice: leave "
                                  "cap_fallback=True (the default) and the object builds with a flat cap and this message.")
-            # THE RIGHT FALLBACK IS THE SECTION-FOLLOWING CAP, not flat. Measured on a boxy section (n = 5) by the surface kernel:
-            #   flat cap:            rim-corner error 29.9 mm, tangent jump 85 degrees
-            #   the dome:            2.2 mm, 2.0 degrees - but its BOUNDARY is the ellipse, not the outline
-            #   section-following:  the outline's own boundary, and 2.233 / 2.345 / 1.837 mm max with medians 0.011 / 0.009 /
-            #                       0.004 across w/h 4 n5, w/h 4 n2 and w/h 1 n2 (7c63c55: the old 25 mm tip error was the tip
-            #                       SEARCH, five shrink samples on a surface with dz/dx about 6, not the cap's geometry)
-            # So the section-following cap is equal to the dome in the maximum, better in the median, and it CLOSES the mesh.
-            # Flat has the right boundary and an 85 degree tangent jump, which is not a degraded cap but a discontinuity. So the
-            # fallback follows the section, and the line says which cap was used. A cap is only right if it gets BOTH numbers.
+            # THE RIGHT FALLBACK IS THE SECTION-FOLLOWING CAP, not flat. Measured by the surface kernel on the same section:
+            #   cap                 max error   median    tangent jump   boundary
+            #   the dome            2.233 mm    0.015     2.0 deg        WRONG (the bounding ellipse)
+            #   flat               29.898 mm   14.069     85.3 deg       right, but NO SURFACE
+            #   section-following   2.233 mm    0.011     2.1 deg        BOTH, and the only one that closes the caller's mesh
+            # So the fallback is not a compromise between a smooth wrong cap and a right-edged wrong one: it is the only one of
+            # the three that is right on both measures, and the shape correctness costs nothing at the rim (2.1 against 2.0).
+            # A DISTANCE MEASURE CANNOT SEE A DISCONTINUITY AT THE RIM - a point can be close to the surface across a crease - so
+            # flat's 85.3 degrees is a wall rather than a cap and no rim-corner distance would have caught it. That is why both
+            # numbers are here. COST, outstanding: SWEEP_CAP=1 takes more than the 100 s command limit on the freeform where the
+            # default takes 61.8 s, so this fallback is accurate and not yet cheap - do not read it as free.
             cap_limit = 1
             print('sweep_field: cap ROUND -> SECTION-FOLLOWING (the cap built as the sweep\'s own limit). ' + _msg +
                   ' The object builds with a cap that follows the section\'s outline; this line says which cap it got.')

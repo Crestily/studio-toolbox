@@ -443,3 +443,16 @@ SEARCH (five shrink samples on a surface with dz/dx about 6), and it now measure
 0.009 / 0.004 - equal to the dome in the maximum, better in the median, and it closes the mesh. Flat stays the only wrong answer at
 29.9 mm / 85 degrees.
 AUTHORING: a pin must test the object, not the label - five of eleven pins would have passed a label test.
+
+## 16:40 - the cap table, complete: max, median, tangent jump and boundary
+  cap                 max error   median    tangent jump   boundary
+  the dome            2.233 mm    0.015     2.0 deg        WRONG (the bounding ellipse)
+  flat               29.898 mm   14.069     85.3 deg       right boundary, NO SURFACE
+  section-following   2.233 mm    0.011     2.1 deg        BOTH, and the only one that closes the caller's mesh
+The fallback is therefore not a compromise between a smooth wrong cap and a right-edged wrong one - it is the only one of the three
+that is right on both measures, and the shape correctness costs nothing at the rim (2.1 against 2.0 degrees).
+Carry the kernel's sentence with it: A DISTANCE MEASURE CANNOT SEE A DISCONTINUITY AT THE RIM, because a point can be close to the
+surface across a crease. Flat's 85.3 degrees is a wall rather than a cap, and no rim-corner distance would have caught it - which is
+why the table has both columns.
+COST, OUTSTANDING: SWEEP_CAP=1 costs more than the 100 s command limit on the freeform where the default takes 61.8 s. The fallback
+is accurate and NOT YET CHEAP; nobody should read it as free.
