@@ -4207,3 +4207,15 @@ THE ZERO, named: the mutual-overshoot class was main's hypothesis, a hand-built 
 TWO GUARDS TO BECOME REPO DEFAULTS, not log advice (next window, with the pinned test and the four known-red on one tree in one session):
 1. Assert the geometry total is unchanged whenever a pass claims an improvement - the cheapest guard against every member of the family that deletes something to look better.
 2. Report any class count at three tolerances by default - the cheapest guard against an instrument choosing its own answer.
+
+## 2:56 AM — GUARD LANDED: a pass that claims an improvement may not change the geometry total
+In the `_fix_tjunctions` pass transaction: the total surface area of the candidate is compared with the total of the body it came from, and if it differs by more than `tol x total perimeter` the pass records `FIX_LAST['area_changed']` and prints `CHANGED THE GEOMETRY: surface area A -> B (delta ...) while claiming an improvement; a split cannot change the area, so this pass removed part of the body`. It records and prints; it does not refuse, because a guard that silently changes the result would be the next member of the family.
+
+THE THRESHOLD IS DERIVED, NOT CHOSEN. A split may move a vertex by at most `tol`, so it can change a face's area by at most about tol x that face's perimeter, and the body by at most tol x total perimeter. Measured 2:54 AM: with a flat 1e-9 relative threshold the guard fired four times on the pinned test for +-1.403e-04 on 2536.7 (5.5e-08 relative) - ordinary split noise - and a guard that cries wolf is a guard that gets ignored. With the derived bound it is silent on every legitimate pass and still catches the case it was built for.
+
+VERIFIED, one tree, one session:
+- fires on the two-triangle control where the face deletion happens: area 1.000 -> 0.500, delta -5.000e-01.
+- silent on the pinned test: 5 pass, 0 failures, no guard line.
+- silent on fin (11351 faces both ways, 0 fin pairs, same FAIL as baseline), on perm and stack (same OutputError at 4 boundary edges, same first bad edge) and on union_step (44 open boundary edges, the authorised 44, pin 27 <= 43).
+
+STILL TO LAND: the second guard, "report any class count at three tolerances by default". Its home is a `_class_counts(V, F, tol)` helper called from the diagnostic paths, printing the count at 0.1x, 1x and 10x, so no class number is ever quoted from a single tolerance again.

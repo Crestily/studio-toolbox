@@ -989,6 +989,26 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         _b1, _n1p = _defect_counts(_Fc)
         _b0d, _n0pd = _defect_counts(_delivered(V, F, tol))
         _b1d, _n1pd = _defect_counts(_delivered(V, _Fc, tol))
+        # THE GEOMETRY TOTAL IS THE GUARD A DEFECT COUNT CANNOT GIVE (main, 2:54 AM). A split subdivides triangles and cannot change the
+        # area; so if a pass that claims an improvement changes the area, it did not improve the body, it removed part of it. Measured
+        # 2:24 AM on a two-triangle control: 6 open half-edges became 4 while 0.5 of the body's 0.7 m2 left with a face the pass dropped.
+        # Recorded and printed, never silently accepted, and never used to refuse - refusing here would change behaviour that the pinned
+        # test and the four known-red bodies depend on, and a guard that silently changes the result is the family's next member.
+        _a0 = 0.5 * float(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum())
+        _a1 = 0.5 * float(np.linalg.norm(np.cross(V[_Fc[:, 1]] - V[_Fc[:, 0]], V[_Fc[:, 2]] - V[_Fc[:, 0]]), axis=1).sum())
+        # THE THRESHOLD IS DERIVED, NOT CHOSEN (main, 2:54 AM - a tolerance that decides the answer is the defect one level down). A split
+        # may move a vertex by at most `tol`, so it can change a face's area by at most about tol x that face's perimeter, and the whole body
+        # by at most tol x total perimeter. Measured 2:54 AM: with a flat 1e-9 relative threshold the guard fired four times on the pinned
+        # test for +-1.4e-04 on 2536.7 (5.5e-08 relative), which is ordinary split noise, and a guard that cries wolf is ignored.
+        _perim = float(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1).sum()
+                       + np.linalg.norm(V[F[:, 2]] - V[F[:, 1]], axis=1).sum()
+                       + np.linalg.norm(V[F[:, 0]] - V[F[:, 2]], axis=1).sum())
+        if abs(_a1 - _a0) > tol * _perim:
+            FIX_LAST.setdefault('area_changed', []).append(dict(before=_a0, after=_a1, delta=_a1 - _a0, faces=len(F) - len(_Fc)))
+            if not QUIET_RETRY:
+                print('bool1: _fix_tjunctions CHANGED THE GEOMETRY: surface area %.6e -> %.6e (delta %+.3e) while claiming an improvement; '
+                      'a split cannot change the area, so this pass removed part of the body' % (_a0, _a1, _a1 - _a0),
+                      file=__import__('sys').stderr)
         _p = dict(proposals=len(splits), refused=_skipped, replaced=_replaced, committed=0, rolled_back=0, b0=_b0, b1=_b1, nm0=_n0p, nm1=_n1p,
                   b0_delivered=_b0d, b1_delivered=_b1d, nm0_delivered=_n0pd, nm1_delivered=_n1pd)
         if (_b1d > _b0d or _n1pd > _n0pd) and COMMIT_POLICY == 'strict':
