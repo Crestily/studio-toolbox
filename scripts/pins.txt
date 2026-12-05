@@ -131,3 +131,19 @@ core/test_kinem1.py  # 60 s on one shared core (54 checks; re-measured at 59.5 t
                      # tunnelling plate on purpose. CCD vs closed form 0.399960/0.4, 0.377186/0.377266, 0.528990/0.529; certificate sharp at
                      # 2 x tol and hits at 0.5 x tol; sphere-tree distance == brute force; reach bound where a downstream hinge swings a point
                      # outward; chair joints on PROXY bodies with two negative controls. Holds on proxies, NOT yet on the real chair.
+core/test_trim1.py  # 1.7 s: the trim's loop refusal AT THE LOOP, where malformed input still is. The recorded refused saddle
+                     # loop (12 self-crossings) is refused by both entry points with the COUNT and the crossing POINTS; the
+                     # CONSTRUCTOR refuses it too, because the body in T0 was built by calling TrimmedPatch directly and bypassing
+                     # the check that already existed - a check with a bypass is not a check. .unchecked() is the only route to
+                     # such a patch and it demands a reason. Also pins the doubled segment (invisible to any sign test) and an
+                     # intersector branch closed in 3D and open in uv.
+core/test_trimbool1.py  # 1.5 s: the trimmed-boundary audit's two controls and its blind spot. Honoured trim 1.245 mm = 0.25
+                        # cells, ignored trim 39.137 mm = 7.83 cells, and BOTH bodies closed and manifold - asserted, because no
+                        # topology check separates them. The malformed-loop body is closed, manifold and PASSES the audit: that
+                        # is the hole this pair of pins exists to keep visible. The conforming cut keeps zero bowties and identical
+                        # seam edge sets, and the four-patch body CLOSES (SOLID, 0 boundary edges) only when the crossing is solved
+                        # ON THE RIM - the chord-crossing body is kept as the control: 8 boundary edges, still open, still asserted.
+core/test_bool1_nudge_gate.py  # 0.4 s: NOT MINE - the boolean lane's, pushed at c38cb05 OUTSIDE this list, which made
+                               # scripts/check_pins_coverage.py red on origin and stopped every gate run in the repo. Registered here
+                               # by the trim lane to unblock the gate, measured 10/10 green at 0.37 s. If it is that lane's pin to
+                               # place, this line is where it goes; the file's own claims are that lane's to keep true.

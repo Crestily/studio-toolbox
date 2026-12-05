@@ -8,7 +8,9 @@ property of that loop, so every check here is about the loop:
                      trim is a hole in a shell that will pass every closure check we have.
   open-loop          the loop does not close in parameter space: trimming it leaves the boundary open.
   outside-domain     part of the loop is outside [0,1]^2, where the patch does not exist.
-  self-intersecting  the loop crosses itself: the inside is not defined.
+  self-intersecting  the loop crosses itself: the inside is not defined. The refusal carries the COUNT and the
+                     crossing points, found on the loop polyline in parameter space before any body exists - this is
+                     malformed INPUT, and a distance audit over a built body cannot see it because there is no body yet.
   zero-area          the loop encloses nothing.
 
 A refusal is an EXCEPTION, not a status string in a dict, because a caller that ignores a returned status is the exact bug this
@@ -37,24 +39,40 @@ def _close(P):
     return P[:-1] if gap < 1e-15 or np.allclose(P[0], P[-1]) else P
 
 
-def _self_intersects(P):
-    n = len(P)
-    A = P; B = np.roll(P, -1, axis=0)
+def _self_crossings(P):
+    """EVERY pair of non-adjacent loop edges that cross, with the parameter-space point where they cross.
 
-    def cross(o, a, b):
-        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    Segment-segment crossing on the loop POLYLINE, in parameter space, before any body exists. A loop that crosses itself does
+    not bound a region, so there is nothing to trim, nothing to mesh, and no volume that means anything - and the self-crossings
+    are exact and cheap to find here, on the loop, where the malformed input still is. Strict signs on purpose: a shared
+    ENDPOINT (the loop closing on itself) is not a crossing. The doubled-segment case - the same edge walked twice - has no
+    crossing point and no sign test catches it, so it is returned with the segment's midpoint.
+    """
+    P = np.asarray(P, float)
+    n = len(P)
+    hits = []
+
+    def _cr(o, a, b):
+        return float((a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]))
 
     for i in range(n):
+        p1, p2 = P[i], P[(i + 1) % n]
         for j in range(i + 2, n):
             if i == 0 and j == n - 1:
                 continue
-            if np.allclose(A[i], A[j], atol=1e-12) and np.allclose(B[i], B[j], atol=1e-12):
-                return (i, j)          # a doubled segment: the same edge walked twice, which no sign test catches
-            d1, d2 = cross(A[i], B[i], A[j]), cross(A[i], B[i], B[j])
-            d3, d4 = cross(A[j], B[j], A[i]), cross(A[j], B[j], B[i])
+            p3, p4 = P[j], P[(j + 1) % n]
+            if ((np.allclose(p1, p3, atol=1e-12) and np.allclose(p2, p4, atol=1e-12)) or
+                    (np.allclose(p1, p4, atol=1e-12) and np.allclose(p2, p3, atol=1e-12))):
+                hits.append(dict(pair=(i, j), uv=((p1 + p2) / 2.0).tolist(), kind='doubled'))
+                continue
+            d1, d2 = _cr(p1, p2, p3), _cr(p1, p2, p4)
+            d3, d4 = _cr(p3, p4, p1), _cr(p3, p4, p2)
+            if d1 == 0.0 or d2 == 0.0 or d3 == 0.0 or d4 == 0.0:
+                continue
             if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)):
-                return (i, j)
-    return None
+                t = d1 / (d1 - d2)
+                hits.append(dict(pair=(i, j), uv=(p3 + t * (p4 - p3)).tolist(), kind='cross'))
+    return hits
 
 
 def loop_uv(R, which=1):
@@ -75,9 +93,15 @@ def validate(uv):
     if lo.min() < -DOMAIN_TOL or hi.max() > 1 + DOMAIN_TOL:
         raise TrimRefusal('outside-domain', 'the loop leaves the patch parameter domain: uv range %s..%s' %
                           (np.round(lo, 4).tolist(), np.round(hi, 4).tolist()))
-    hit = _self_intersects(uv)
-    if hit is not None:
-        raise TrimRefusal('self-intersecting', 'the loop crosses itself between points %d and %d' % hit, dict(pair=hit))
+    hits = _self_crossings(uv)
+    if hits:
+        h = hits[0]
+        raise TrimRefusal(
+            'self-intersecting',
+            'the loop crosses itself %d time(s) in parameter space; the first between points %d and %d at uv (%.4f, %.4f)'
+            % (len(hits), h['pair'][0], h['pair'][1], h['uv'][0], h['uv'][1]),
+            dict(count=len(hits), pair=h['pair'], pairs=[x['pair'] for x in hits], points=[x['uv'] for x in hits],
+                 kinds=sorted({x['kind'] for x in hits})))
     x, y = uv[:, 0], uv[:, 1]
     area = 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
     if area < 1e-14:
@@ -87,10 +111,36 @@ def validate(uv):
 
 
 class TrimmedPatch:
-    """A patch plus one validated closed loop in its parameter space. The patch exists only inside that loop."""
+    """A patch plus one validated closed loop in its parameter space. The patch exists only inside that loop.
 
-    def __init__(self, S, uv, which, stats, build_s=0.0):
-        self.S = S; self.uv = uv; self.which = which; self.stats = stats; self.build_s = build_s
+    The loop is validated HERE, in the constructor, so there is no route into a TrimmedPatch that skips the check. The only way
+    to hold a patch whose loop the trim REFUSES is .unchecked(): a different name, a required reason, and validated=False on the
+    object, because every body in this repo built from a refused loop is one built to show what ignoring the trim costs.
+    """
+
+    def __init__(self, S, uv, which=1, build_s=0.0):
+        self.S = S
+        P = np.asarray(uv, float)
+        # A loop is a POLYGON, closed by its last edge - the form every region in this repo is written in, a rectangle being four
+        # points. A loop that repeats its first point is normalised here by dropping the duplicate. The question "does this loop
+        # CLOSE in parameter space" is not asked of a polygon (its closing edge is the last edge by definition); it is asked of
+        # the intersector's raw branch, in loop_uv, where a branch closed in 3D and open in uv is a real defect.
+        self.uv = P[:-1] if (len(P) > 2 and np.allclose(P[0], P[-1])) else P
+        self.which = which
+        self.stats = validate(self.uv)
+        self.validated = True; self.why = None; self.build_s = build_s
+
+    @classmethod
+    def unchecked(cls, S, uv, which, why):
+        """A patch from a loop the trim REFUSES, for a measurement of what a mask-only body does with it. The reason is
+        REQUIRED: the loop is not checked, so the object has to carry the fact that it was not, and why."""
+        if not str(why or '').strip():
+            raise TrimRefusal('unchecked-needs-reason',
+                              'a patch built from an unvalidated loop must say why: TrimmedPatch.unchecked(..., why="...")')
+        self = cls.__new__(cls)
+        self.S = S; self.uv = np.asarray(uv, float); self.which = which
+        self.stats = dict(unchecked=True, why=str(why)); self.validated = False; self.why = str(why); self.build_s = 0.0
+        return self
 
     def boundary_xyz(self):
         return np.array([self.S.point(u, v) for u, v in self.uv])
@@ -127,13 +177,10 @@ def trim(S, R, which=1):
     """Trim S by the loop ssi1 found between S and another surface. Refuses on anything it cannot guarantee."""
     t0 = __import__('time').time()
     uv = loop_uv(R, which)
-    stats = validate(uv)
-    return TrimmedPatch(S, uv, which, stats, __import__('time').time() - t0)
+    return TrimmedPatch(S, uv, which, build_s=__import__('time').time() - t0)
 
 
 def trim_by_uv(S, uv, which=1):
     """Trim by a loop the caller supplies. Same checks; used to show what a GAPPED loop does to a trim."""
     t0 = __import__('time').time()
-    uv = _close(np.asarray(uv, float))
-    stats = validate(uv)
-    return TrimmedPatch(S, uv, which, stats, __import__('time').time() - t0)
+    return TrimmedPatch(S, uv, which, build_s=__import__('time').time() - t0)

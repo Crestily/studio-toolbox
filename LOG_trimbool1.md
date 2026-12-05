@@ -1124,3 +1124,52 @@ a uniform sample set scales linearly with the spacing. So 3.236963e-02 should go
 SECOND CHECK, same run, and it is a structural tell rather than a number: after the rim application the crossing must be an
 ordinary N=2 case. If the code needs a branch that asks whether a point is near a region boundary, the curve object is still two
 objects wearing one name, and the run stops there and reports rather than absorbing the branch.
+
+## 11:20 - the refusal moves to the LOOP, and the audit's blind spot becomes a pin
+
+Main's diagnosis, and it is the right one: the trimmed-boundary audit is a DISTANCE instrument over a built body. It can see a
+trim that went somewhere wrong; it cannot see malformed INPUT, because at the moment the loop is malformed there is no body to
+measure. The refusal belongs on the loop polyline in parameter space, before any build.
+
+WHAT WAS ACTUALLY WRONG. `validate` already counted self-crossings and `trim_by_uv` already refused - but the body in T0 was
+built by calling `trim1.TrimmedPatch(...)` DIRECTLY, with `dict(note='validate bypassed on purpose')` as its stats. So the check
+existed and there was a documented route around it. A check with a bypass is not a check.
+
+WHAT CHANGED (core/trim1.py):
+  - `_self_crossings` returns EVERY crossing pair WITH its parameter-space point (was: the first pair only), and also catches a
+    DOUBLED segment - the same edge walked twice, in either direction - which no sign test sees.
+  - the refusal names the count and the first crossing point: "the loop crosses itself 12 time(s) in parameter space; the first
+    between points 81 and 191 at uv (0.4952, 0.4930)", and carries count / pairs / points / kinds in its detail.
+  - `TrimmedPatch.__init__` validates. There is no argument that turns it off. The only route to a patch from a refused loop is
+    `TrimmedPatch.unchecked(S, uv, which, why)` - a different name, a REQUIRED reason, and validated=False on the object, so a
+    body built that way carries the fact in its own record.
+  - a loop is a POLYGON, closed by its last edge (a rectangle is four points, which is how every region in this repo is written);
+    the closure question is asked of the intersector's raw branch in loop_uv, where a branch closed in 3D and open in uv is a
+    real defect, and it still refuses with its gap.
+
+THE MEASUREMENT THAT MAKES IT A PIN, not a story: the recorded refused saddle loop (out/ssi1_state.pkl, row +0.01) crosses
+itself 12 times. Its body is closed, manifold, and PASSES the audit - mean 1.357 mm against a 10.00 mm tolerance at m=24 (0.73
+mm against 4.00 mm at the scene's m=60). Both facts are asserted in core/test_trimbool1.py: the audit passes it, and topology
+does not see it either.
+
+FOUR PINS, all green, both in scripts/pins.txt:
+  core/test_trim1.py      1.7 s  the 12-crossing loop refused at the loop by both entry points, with the count and the points;
+                                 the CONSTRUCTOR refuses it (the bypass is closed); .unchecked() cannot be taken without a
+                                 reason; the honest loop passes with a real area; a doubled segment refused; an intersector
+                                 branch closed in 3D and open in uv refused with its gap.
+  core/test_trimbool1.py  1.5 s  the audit's two controls: honoured trim 1.245 mm = 0.25 cells, ignored trim 39.137 mm = 7.83
+                                 cells, BOTH closed and manifold (asserted: no topology check separates them); the malformed
+                                 loop's body passes the audit; the conforming cut keeps zero bowties and identical seam edge
+                                 sets AND its body stays OPEN.
+  (already in pins) core/test_patch_tri_boundary.py, core/test_cutconform1.py.
+
+THE CONFORMING CUT'S BODY IS OPEN, so no volume balance may be quoted from it: 8 boundary edges at refine 2 and 3, four per
+crossing point, one per sheet. Measured volume error against the conforming reference 1892.369709189: -82.535 mm3 at refine 2,
+-22.798 at refine 3. The 0.001 per cent balance in this log belongs to the T0 MISSED-LOOP body (line 22), which is exactly why
+balance cannot catch a wrong trim - not to the cut. The pin asserts boundary_edges == 8 and closed == False so the number cannot
+be read off this body by accident.
+
+STILL OPEN, and not started (status: OPEN, unclaimed):
+  1. subtraction on a body built from a wrong loop - what a boolean does with a mask-only operand.
+  2. split by a second loop.
+  3. the closure audit over a MULTI-PATCH shell (T5 measures it; the audit has not been shown to catch a wrong trim there).

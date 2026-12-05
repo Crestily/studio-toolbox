@@ -57,7 +57,7 @@ def closed_uvs(Q, which=1):
 
 def body(S, uv, z0, m=60):
     """DELIBERATELY BYPASSES trim1.validate: this builds the body a boolean would emit if it treated the loop only as a mask."""
-    TP = trim1.TrimmedPatch(S, uv, 1, dict(note='validate bypassed on purpose'))
+    TP = trim1.TrimmedPatch.unchecked(S, uv, 1, why='measuring what a mask-only body does with a loop the trim refuses')
     mesh = tb.cap_mesh(S, uv, z0, m=m)
     chk_ = bool1.check((mesh['V'], mesh['F']))
     vol = bool1.volume((mesh['V'], mesh['F']))
@@ -93,7 +93,7 @@ def main():
     bal0 = tb.balance(rv0['volume'], truth0['volume'])
     audit0 = tb.closure_audit(TP0, mesh0, tol=2.0 / mesh0['m'])
     rect = np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
-    TPrect = trim1.TrimmedPatch(S, rect, 1, dict())
+    TPrect = trim1.TrimmedPatch(S, rect, 1)
     audit_ignored = tb.closure_audit(TPrect, mesh0, tol=2.0 / mesh0['m'])
     validate0 = time.time() - tv
     say('  the body it produces: closed %s, manifold %s, chi %s, faces %d' % (ck0.get('closed'), ck0.get('manifold'), ck0.get('chi'), len(mesh0['F'])))
@@ -373,7 +373,7 @@ def main():
     TPs5, Ms5 = [], []
     t0 = time.time()
     for uv5 in uvs1:
-        TP5 = trim1.TrimmedPatch(S, uv5, 1, dict())
+        TP5 = trim1.TrimmedPatch(S, uv5, 1)
         TPs5.append(TP5); Ms5.append(tb.cap_mesh_lens(S, TP5.uv, c1, K=10))
     Sh5 = bool1.union((Ms5[0]['V'], Ms5[0]['F']), (Ms5[1]['V'], Ms5[1]['F']))
     build5 = time.time() - t0

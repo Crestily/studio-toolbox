@@ -12,3 +12,34 @@ THRESHOLD: the first run's k1 spread check (> 0.5 /m) failed at 0.296 /m. I had 
 SECTION TITLE: "partition of unity" now has two checks (basis sums and derivative sums at 42 parameters; a one-point net with weights evaluates to that point).
 VERTEX STRESS (scenes/freeform1_vertex.py, 7 checks, 0 failed): three patches at a valence-3 vertex cannot be closed by continue_surface. Dv_B = alpha Dv_A and at the shared corner Dv_A is the tangent of A's other edge, so B's seam leaves V along -Sv and C's along -Su. The two seam directions differ by exactly A's corner angle (119.371 deg measured, equal to the computed Su-Sv angle to 1e-6). First residual is a G0 gap: control rows 1 and 2 of the seam differ by 17.3 and 52.0 mm, max seam gap 31.0 mm, row 0 agrees. A and B, A and C are each G1 to 1e-14 deg: the break is at the vertex only. Control: valence 4 with 90 deg corners closes exactly (rows 0..2 agree to 0). NOT measured: G1/G2 along the C|D seam away from V.
 WHAT A VERTEX BLEND MUST SUPPLY (hypothesis, not tested): a tangential shear term in the cross-derivative, Dv_B = alpha Dv_A + beta(u) Du_A, so the seam direction at V is free; that keeps G1 and removes the collinear constraint. Plus twist compatibility at V for G2, and a multi-sided patch when the angles do not allow a regular fill.
+
+## Round 3 - the valence-3 tangent experiment: no assignment exists (2026-12-05 11:15)
+
+Main's order: at V, the three seam tangents the three patches require pairwise, and whether any assignment satisfies all three.
+No meshing. Script: scripts/form1_valence3_tangents.py (builds the same three patches as scenes/freeform1_vertex.py and reads each
+patch's two edge directions at V off its own control net).
+
+THE THREE CORNER ANGLES AT V
+  A (Su, Sv)                            119.370890 deg
+  B (shared seam edge, far edge)         60.629110 deg
+  C (shared seam edge, far edge)         60.629110 deg
+  SUM                                   240.629110 deg
+  MISSING WEDGE                         119.370890 deg = A's corner angle exactly
+
+THE PAIRWISE SEAM TEST: A|B and A|C are collinear to 0.000000 deg (they are the shared edges by construction). B|C - the seam
+with no patch between it - meets at 119.370890 deg where a shared seam needs 0 or 180; the mismatch from collinear is
+60.629110 deg.
+
+VERDICT: NO assignment of the three seam tangents closes this vertex. The constraint is OVER-determined by the geometry, not
+under-determined, so no rule for choosing seam directions can help.
+
+AND IT IS NOT AN ARTIFACT OF 120 DEG: under the collinear-continuation rule each continuation patch's corner at V is
+180 - theta_A, so any valence-3 set built this way sums to theta_A + 2(180 - theta_A) = 360 - theta_A - always short by exactly
+A's corner angle. The wedge is structural.
+
+THIS CORRECTS THE ROUND-2 HYPOTHESIS. Round 2 said a tangential shear term (Dv_B = alpha Dv_A + beta(u) Du_A) would leave the
+seam direction at V free and so "remove the collinear constraint". It does remove it, and the vertex still does not close: a free
+seam direction can be any single line, and what the three patches need is for the THREE corner angles to tile the circle, which
+they do not. What the vertex needs is a patch spanning the wedge, with its own corner angles summing with the others to 360 -
+a new primitive, not a constraint change. The alpha hypothesis was already dead (a scalar on a vector cannot fix a direction
+error equal to the corner angle); this experiment kills the wider class it belonged to.
