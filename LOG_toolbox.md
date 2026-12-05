@@ -216,3 +216,20 @@ Capital agent's evidence: 103 non-manifold edges in, 206 out, boundary 0 to 0, v
 predicts - a midpoint lies on the old surface, so splitting a torn mesh splits the tear. Docstring now says it in those words,
 the verdict names the before-count as well as the after-count, and the pin holds a deliberately torn mesh (an edge with three
 faces): non-manifold reported before and after, verdict starting "OPEN after refinement", and the words "does not repair".
+
+## 16:14 - maintenance sweep + liveness1 scene scan (first run, scene by scene, not a blind import)
+Sweep: pull clean, all 10 gate pins green, every module touched tonight imports (prov1, iso1, refine1, sheet1, liveness1,
+window1, precond1, surf1, formcheck1), no other agent's LOG reports a breakage from tonight's changes. Two coordination notes
+found in other logs: LOG_render.md is waiting on the sheet1 inset feature to re-render the picture-of-record crop (it has now
+landed), and LOG_layout.md has not re-measured sheet1's scale bar against 24.60 m since the fork was deleted.
+
+liveness1, scene by scene, one subprocess each (scenes render on import, so a blind mass import was not an option). Only three
+scenes in the repo expose a module-level `mesh()` builder, so the scan covers three:
+- scenes/donkey_agent.py: dead_geometry ['H', 'EXPOSURE'] - both do nothing at any value. live [], non_geometry [], rejected [].
+  Its own build also prints "section thickness 11.00 mm under a 16.00 mm cell - UNDER-RESOLVED", which is a separate real flag.
+- scenes/chair_moulded.py: rejected ['WALL', 'FADE'] - the builder raises on every alternate value, so neither is proven live;
+  rejected is its own bucket and is NOT counted as dead. Needs the scene owner to say whether that is a validation refusal or a
+  crash.
+- scenes/chair_timber.py: no module-level numeric constants, so the scan has nothing to read. Its numbers live in a dict or in
+  lowercase names, which means the ALL_CAPS convention is a coverage gap for liveness scanning.
+No false dead entries: the unknown-means-geometry default reported only names that really do nothing.
