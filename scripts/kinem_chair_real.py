@@ -55,13 +55,22 @@ rest = {}
 if os.environ.get('SKIPREST'):
     print('rest pass: SKIPPED (SKIPREST is set) - no rest-gap result. This line is NOT a pass and the list below is NOT empty because the gaps are fine.', flush=True)
 for a, b in ([] if os.environ.get('SKIPREST') else pairs):
-    d = K.tree_distance(A.tree(a), np.eye(4), A.tree(b), np.eye(4), rel=0.25)      # lower bound; exact only when it could matter
-    if d < 8e-3:
-        d = K.tree_distance(A.tree(a), np.eye(4), A.tree(b), np.eye(4))
-    rest[(a, b)] = d
-low = sorted((d, p) for p, d in rest.items() if d < 5e-3)
+    # BOTH directions: a one-way min|d| is a BOUND, because each direction can reach its closest point on a different grid.
+    dab = K.tree_distance(A.tree(a), np.eye(4), A.tree(b), np.eye(4), rel=0.25)
+    dba = K.tree_distance(A.tree(b), np.eye(4), A.tree(a), np.eye(4), rel=0.25)
+    if min(dab, dba) < 8e-3:
+        dab = K.tree_distance(A.tree(a), np.eye(4), A.tree(b), np.eye(4))
+        dba = K.tree_distance(A.tree(b), np.eye(4), A.tree(a), np.eye(4))
+    rest[(a, b)] = (dab, dba)
 if not os.environ.get('SKIPREST'):
-    print('rest pass: RAN over %d pairs - gaps < 5 mm: %s (%.1fs)' % (len(rest), [(p, round(d * 1000, 3)) for d, p in low], time.time() - t0), flush=True)
+    low = sorted((min(v), p) for p, v in rest.items() if min(v) < 5e-3)
+    rows = []
+    for d, (a, b) in low:
+        dab, dba = rest[(a, b)]
+        agree = abs(dab - dba) <= 1e-9
+        rows.append('%s<->%s %.3f mm (a->b %.3f, b->a %.3f, %s)' % (a, b, min(dab, dba) * 1e3, dab * 1e3, dba * 1e3, 'both directions agree = measured' if agree else 'directions differ = BOUND, true gap <= %.3f' % (min(dab, dba) * 1e3)))
+    print('rest pass: RAN over %d pairs, both directions each - gaps < 5 mm: %d (%.1fs)' % (len(rest), len(rows), time.time() - t0), flush=True)
+    for r in rows: print('   ' + r, flush=True)
 TWO = 2 * np.pi
 def seg(joint, base=None, n=4):
     return [dict(base or {}, **{joint: TWO * k / n}) for k in range(n + 1)]
