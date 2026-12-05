@@ -2232,3 +2232,23 @@ and the audit, repair off, every solid-body scene unchanged against the raw base
 
 A body with a cavity can now enter a boolean. The published cavity numbers, 8184.39 included, are measurable again from here and are not
 settled until re-measured on this path.
+
+## 7:46 PM - the [::-1] grep, and hollow_then_cut measured on the fixed path
+
+GREP FOR `[::-1]` ON FACE OR INDEX ARRAYS, whole repo: no second instance of the fault. Every other use is either a 3-element list
+(layout1.py 425/432 `tri[::-1]`, the three probe scripts) where reversing the list IS reversing the winding because the list is the
+triangle, or an ordering of points/rows that is not a winding at all (core41.py, bend1.py, depth1.py, formcheck1.py). The bug needed a
+list OF faces, and orient() was the only place one was passed that way.
+
+HOLLOW THEN CUT, measured from scratch on the current path (repair off, restore off, parity orient):
+
+    A (hollow shell)   609.204150 in 5104 faces, two shells
+    cutter              35.640000
+    result             9221 faces, 0 nm / 0 flip / 3 boundary, volume 597.235835
+
+against the withdrawn reading of 8184.386060 in 9118 faces, and against the band [573.564, 609.204] the old log recorded as the expected
+range. 597.235835 is inside that band. Two changes are in the path and must not be conflated: the restore flag off is what moved this scene
+from raising at 8184.386 to 597.235835 (the audit's baseline at 7:03 already had it), and the parity orient is what lets a hollow body enter
+a boolean at all. This scene is the first: it was already correct at 7:03.
+
+The 3 remaining boundary edges are a real, small defect in the cut and are the next thing on this body.
