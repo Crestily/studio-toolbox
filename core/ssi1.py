@@ -24,6 +24,68 @@ from scipy.spatial import cKDTree
 
 import freeform1 as ff
 
+SAFETY = 2.0     # multiplier on the estimated mesh deviation; an estimate times two, not a proof
+
+
+# ---------------------------------------------------------------- distance helpers (vectorised over pairs)
+def _pt_seg(p, a, b):
+    ab = b - a; t = np.einsum('ij,ij->i', p - a, ab) / np.maximum(np.einsum('ij,ij->i', ab, ab), 1e-300)
+    t = np.clip(t, 0, 1)
+    return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+
+
+def _pt_tri(p, T):
+    """Distance from points p (m,3) to triangles T (m,3,3)."""
+    a, b, c = T[:, 0], T[:, 1], T[:, 2]
+    n = np.cross(b - a, c - a); nn = np.maximum(np.einsum('ij,ij->i', n, n), 1e-300)
+    w = p - a
+    u = np.einsum('ij,ij->i', np.cross(b - a, w), n) / nn      # barycentric of the projection (weights of c, b via cross products)
+    v = np.einsum('ij,ij->i', np.cross(w, c - a), n) / nn
+    inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+    plane = np.abs(np.einsum('ij,ij->i', w, n)) / np.sqrt(nn)
+    edge = np.minimum(np.minimum(_pt_seg(p, a, b), _pt_seg(p, b, c)), _pt_seg(p, c, a))
+    return np.where(inside, plane, edge)
+
+
+def _seg_seg(p1, q1, p2, q2):
+    """Min distance between segments p1q1 and p2q2, vectorised (Ericson, clamped)."""
+    d1, d2, r = q1 - p1, q2 - p2, p1 - p2
+    a = np.einsum('ij,ij->i', d1, d1); e = np.einsum('ij,ij->i', d2, d2); f = np.einsum('ij,ij->i', d2, r)
+    c = np.einsum('ij,ij->i', d1, r); b = np.einsum('ij,ij->i', d1, d2)
+    den = a * e - b * b
+    s = np.where(den > 1e-18, np.clip((b * f - c * e) / np.where(den > 1e-18, den, 1), 0, 1), 0.0)
+    t = (b * s + f) / np.maximum(e, 1e-300)
+    s = np.where(t < 0, np.clip(-c / np.maximum(a, 1e-300), 0, 1), np.where(t > 1, np.clip((b - c) / np.maximum(a, 1e-300), 0, 1), s))
+    t = np.clip(t, 0, 1)
+    return np.linalg.norm((p1 + s[:, None] * d1) - (p2 + t[:, None] * d2), axis=1)
+
+
+def _tri_tri_dist(P, Q):
+    """Min distance between triangles P (m,3,3) and Q (m,3,3), 0 is NOT returned for crossing pairs (caller marks those)."""
+    ds = []
+    for k in range(3):
+        ds.append(_pt_tri(P[:, k], Q)); ds.append(_pt_tri(Q[:, k], P))
+    for i in range(3):
+        for j in range(3):
+            ds.append(_seg_seg(P[:, i], P[:, (i + 1) % 3], Q[:, j], Q[:, (j + 1) % 3]))
+    return np.min(ds, axis=0)
+
+
+def _deviation(S, n):
+    """ESTIMATE (not a bound) of how far the n x n mesh sits from the true surface: the true surface at cell centres and edge
+    midpoints against the cell's two triangles. Doubled by the caller as a safety factor."""
+    us, vs, X = S.grid_fast(n, n)
+    us2, vs2, Y = S.grid_fast(2 * n - 1, 2 * n - 1)
+    worst = 0.0
+    for di, dj in ((1, 1), (1, 0), (0, 1)):
+        ii = np.arange(n - 1); jj = np.arange(n - 1)
+        I, J = np.meshgrid(ii, jj, indexing='ij'); I = I.ravel(); J = J.ravel()
+        pts = Y[2 * I + di, 2 * J + dj]
+        a, b, c, d = X[I, J], X[I + 1, J], X[I + 1, J + 1], X[I, J + 1]
+        t1 = np.stack([a, b, c], 1); t2 = np.stack([a, c, d], 1)
+        worst = max(worst, float(np.minimum(_pt_tri(pts, t1), _pt_tri(pts, t2)).max()))
+    return worst
+
 
 def _tess(S, n):
     us, vs, X = S.grid_fast(n, n)
@@ -115,7 +177,7 @@ def _run(S1, S2, n, tol, merge, max_depth=6):
     scale = float(max(np.ptp(X1, 0).max(), np.ptp(X2, 0).max()))
     eps = 1e-10 * scale
     lo1, hi1 = X1[F1].min(1), X1[F1].max(1); lo2, hi2 = X2[F2].min(1), X2[F2].max(1)
-    segs = []; coplanar = 0; pairs = 0
+    segs = []; coplanar = 0; pairs = 0; hit = set()
     pad = 1e-9 * scale
     c1, c2 = (lo1 + hi1) / 2, (lo2 + hi2) / 2
     rad = float(np.linalg.norm(hi1 - lo1, axis=1).max() + np.linalg.norm(hi2 - lo2, axis=1).max()) / 2 + pad
@@ -132,15 +194,41 @@ def _run(S1, S2, n, tol, merge, max_depth=6):
                 continue
             if isinstance(r, str):
                 coplanar += 1; continue
+            hit.add((int(i), int(j)))
             q0, q1 = r
             uv = []
             for q in (q0, q1):
                 b1 = _bary(q, X1[F1[i]]); b2 = _bary(q, X2[F2[j]])
                 uv.append(np.r_[b1 @ UV1[F1[i]], b2 @ UV2[F2[j]]])
             segs.append((q0, q1, uv[0], uv[1]))
+    # ---- near-miss test: nearest-partner pairs that do NOT cross and sit closer than the mesh can resolve
+    e1 = _deviation(S1, n); e2 = _deviation(S2, n)
+    thresh = SAFETY * (e1 + e2)
+    cell = float(max(np.linalg.norm(X1[F1][:, 0] - X1[F1][:, 1], axis=1).max(), np.linalg.norm(X2[F2][:, 0] - X2[F2][:, 1], axis=1).max()))
+    I_, J_ = [], []
+    for i in range(len(F1)):
+        m = np.all((lo2 <= hi1[i] + thresh + pad) & (hi2 >= lo1[i] - thresh - pad), axis=1)
+        js = np.nonzero(m)[0]
+        I_.append(np.full(len(js), i)); J_.append(js)
+    I_ = np.concatenate(I_) if I_ else np.zeros(0, int); J_ = np.concatenate(J_) if J_ else np.zeros(0, int)
+    near = []; cell_rule = 0
+    if len(I_):
+        dd = _tri_tri_dist(X1[F1[I_]], X2[F2[J_]])
+        isHit = np.array([(int(a), int(b)) in hit for a, b in zip(I_, J_)])
+        dd = np.where(isHit, 0.0, dd)
+        bi = np.full(len(F1), np.inf); bj = np.full(len(F2), np.inf)
+        np.minimum.at(bi, I_, dd); np.minimum.at(bj, J_, dd)
+        tol0 = 1e-12 * scale
+        mut = (dd <= bi[I_] + tol0) & (dd <= bj[J_] + tol0) & (dd > tol0) & (dd <= thresh)
+        for k in np.nonzero(mut)[0]:
+            ci = X1[F1[I_[k]]].mean(0)
+            near.append(dict(distance=float(dd[k]), xyz=ci, tri1=int(I_[k]), tri2=int(J_[k]), uv1=UV1[F1[I_[k]]].mean(0), uv2=UV2[F2[J_[k]]].mean(0)))
+        cell_rule = int(((dd > tol0) & (dd <= cell) & (dd <= bi[I_] + tol0) & (dd <= bj[J_] + tol0)).sum())
+    near.sort(key=lambda r: r['distance'])
+    nm = dict(near_miss=near, deviation=(e1, e2), threshold=thresh, cell=cell, cell_rule_pairs=cell_rule)
     t_tri = time.time() - t0
     if not segs:
-        return dict(branches=[], coplanar_pairs=coplanar, pairs=pairs, segments=0, t_tri=t_tri, t_refine=0.0, scale=scale)
+        return dict(branches=[], coplanar_pairs=coplanar, pairs=pairs, segments=0, t_tri=t_tri, t_refine=0.0, scale=scale, **nm)
     pts = np.array([[s[0], s[1]] for s in segs]).reshape(-1, 3)
     prm = np.array([[s[2], s[3]] for s in segs]).reshape(-1, 4)
     tree = cKDTree(pts); pr = tree.query_pairs(merge * scale, output_type='ndarray')
@@ -226,20 +314,66 @@ def _run(S1, S2, n, tol, merge, max_depth=6):
         branches.append(dict(kind=kind, xyz=outp, params=outx, residual_max=float(res.max()), length=L, closure_gap=closure,
                              n_points=len(outp), unrefined_seam_pairs=skipped, junction_nodes=int(sum(d >= 3 for d in deg.values()))))
     return dict(branches=branches, coplanar_pairs=coplanar, pairs=pairs, segments=len(segs), t_tri=t_tri, t_refine=time.time() - t1,
-                scale=scale, refine_fail=refine_fail, newton_calls=nref)
+                scale=scale, refine_fail=refine_fail, newton_calls=nref, **nm)
 
 
-def intersect(S1, S2, n=40, tol=0.05, merge=1e-6, verify=True):
-    """Returns dict: branches (list of dict kind/xyz/params/residual_max/length/closure_gap), counts by kind, timings, and when
-    verify=True a rerun at 2n whose branch count and length are compared. tol is the chord error in model units."""
-    r = _run(S1, S2, n, tol, merge)
-    out = dict(r)
-    out['counts'] = {k: sum(1 for b in r['branches'] if b['kind'] == k) for k in ('closed', 'open', 'junction')}
-    out['n'] = n
-    if verify:
-        r2 = _run(S1, S2, 2 * n, tol, merge)
-        c2 = {k: sum(1 for b in r2['branches'] if b['kind'] == k) for k in ('closed', 'open', 'junction')}
-        L1 = sum(b['length'] for b in r['branches']); L2 = sum(b['length'] for b in r2['branches'])
-        out['verify'] = dict(counts_2n=c2, length_n=L1, length_2n=L2, stable=(c2 == out['counts'] and abs(L1 - L2) <= 0.01 * max(L2, 1e-12)),
-                             t_2n=r2['t_tri'] + r2['t_refine'])
+def _counts(r):
+    return {k: sum(1 for b in r['branches'] if b['kind'] == k) for k in ('closed', 'open', 'junction')}
+
+
+def _on_boundary(S, u, v, rel=1e-6):
+    u0, u1 = S.U[S.p], S.U[-S.p - 1]; v0, v1 = S.V[S.q], S.V[-S.q - 1]
+    return (abs(u - u0) < rel * (u1 - u0) or abs(u - u1) < rel * (u1 - u0) or abs(v - v0) < rel * (v1 - v0) or abs(v - v1) < rel * (v1 - v0))
+
+
+def _refusals(S1, S2, r, level):
+    out = []
+    for nmr in r['near_miss'][:5]:
+        out.append(dict(kind='near-miss', level=level, msg='two mesh triangles that do not cross sit %.4g apart, under the %.4g the mesh cannot resolve (deviation estimates %.3g and %.3g, x%g): a loop could hide here or two loops could be about to merge' %
+                        (nmr['distance'], r['threshold'], r['deviation'][0], r['deviation'][1], SAFETY), xyz=nmr['xyz'], uv1=nmr['uv1'], uv2=nmr['uv2']))
+    if len(r['near_miss']) > 5:
+        out.append(dict(kind='near-miss', level=level, msg='... and %d more near-miss pairs' % (len(r['near_miss']) - 5)))
+    for b in r['branches']:
+        if b['kind'] == 'junction':
+            out.append(dict(kind='junction', level=level, msg='a curve component has a node where 3 or more segments meet (branch point or tangential contact)', xyz=b['xyz'][0]))
+        if b['kind'] == 'open':
+            for end in (b['params'][0], b['params'][-1]):
+                if not (_on_boundary(S1, end[0], end[1]) or _on_boundary(S2, end[2], end[3])):
+                    out.append(dict(kind='open-interior-end', level=level, msg='an open curve ends in the interior of both patches (it neither closes nor leaves through an edge)', xyz=S1.point(end[0], end[1])))
+                    break
+    if r['coplanar_pairs']:
+        out.append(dict(kind='coplanar', level=level, msg='%d triangle pairs are coplanar: overlapping surface regions are not handled' % r['coplanar_pairs']))
+    if r.get('refine_fail'):
+        out.append(dict(kind='refine', level=level, msg='%d curve points did not converge in Newton' % r['refine_fail']))
+    return out
+
+
+def intersect(S1, S2, n=40, tol=0.05, merge=1e-6, levels=(1, 2, 3), len_rel=5e-3):
+    """Status-first intersection. Returns a dict with status 'OK' or 'REFUSED'.
+    OK means: at every level n*levels, (a) no near-miss pair (a non-crossing triangle pair that is the nearest partner of both
+    and closer than the mesh's estimated deviation x SAFETY), (b) no junction, no open curve ending in the interior of both
+    patches, no coplanar pairs, every Newton converged, AND (c) all levels give the same closed/open counts and total length
+    within len_rel. Any failure is REFUSED, with the reasons and their locations; counts are then withheld
+    (counts=None, counts_ignored_refusal keeps them for diagnosis). The guarantee in one sentence: when this says OK, no
+    non-crossing pair of the n-mesh is nearer than the mesh can resolve and the finer meshes agree."""
+    lv = []; reasons = []; t0 = time.time()
+    for k, m in enumerate(levels):
+        r = _run(S1, S2, n * m, tol, merge); lv.append(r)
+        rs = _refusals(S1, S2, r, n * m); reasons += rs
+        if k == 0 and rs:
+            break                                   # refused at the base mesh: no point paying for finer ones
+    base = lv[0]
+    out = dict(base); out['n'] = n; out['levels_run'] = [n * m for m in levels[:len(lv)]]
+    cs = [_counts(r) for r in lv]; Ls = [sum(b['length'] for b in r['branches']) for r in lv]
+    if len(lv) == len(levels):
+        if any(c != cs[0] for c in cs):
+            reasons.append(dict(kind='levels-disagree-count', level=0, msg='branch counts differ across mesh levels %s: %s' % (out['levels_run'], cs)))
+        if max(Ls) - min(Ls) > len_rel * max(max(Ls), 1e-12):
+            reasons.append(dict(kind='levels-disagree-length', level=0, msg='total curve length differs across levels by more than %.2g relative: %s' % (len_rel, [round(x, 6) for x in Ls])))
+    out['counts_ignored_refusal'] = cs[0]
+    out['lengths'] = Ls; out['per_level_counts'] = cs
+    out['status'] = 'REFUSED' if reasons else 'OK'
+    out['refusals'] = reasons
+    out['counts'] = None if reasons else cs[0]
+    out['t_total'] = time.time() - t0
     return out
