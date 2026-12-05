@@ -710,3 +710,72 @@ is exactly what core/test_kernel1.py had this morning:
 So the volume sign is the first check that sees a wholly inverted solid, which is the fault that passed every topology
 test on a taper at half volume in another lane. Both breaks are now permanent assertions in the pin (9c), so the ladder
 fails loudly if any of its three rungs stops seeing what it was added to see.
+
+## 12:45 - MODULE 5 DESIGN, written before the code, with the numbers each acceptance case must produce
+Module 5 is NEW CODE, not a comparison: there is no continuity-to-declared-order API anywhere on origin (checked at
+49cb8b7 and e19ffea). This is the API written down first so the acceptance test has something to be wrong against.
+
+WHAT IT MEASURES. Two patches meeting along a seam, at a DECLARED order. A patch is the kernel's Surface domain: a map
+(u, v) -> (3,) with first and second derivatives. The seam is a correspondence the CALLER supplies, in each patch's own
+parameter space: seam = {'A': (n,2) array of (u,v), 'B': (n,2) array}, corresponding points at the same index. The module
+does not guess correspondence - a wrong correspondence shows up as a large gap, and the report prints the gap at every
+sample so it is visible rather than averaged away.
+
+THE THREE NUMBERS, each defined once:
+  gap         max |P_A(u_i,v_i) - P_B(u_i,v_i)| over the seam, in model units and in mm (mm assumes the model unit is
+              the metre; the assumption is printed, not silently made - thick1's lesson).
+  tangent     angle between the two unit normals at the same sample, arccos(nA . nB) in [0, 180] deg. ORIENTED, never
+              |nA . nB|: a fold is positionally perfect and reads 180 deg, and the sign-blind form reads 0.0 deg on the
+              same fold. That is the whole reason the zero-gap control exists.
+  curvature   normal curvature ACROSS the seam, k = II/I for the in-patch direction perpendicular to the seam, then
+              |kA - kB| / max(|kA|, |kB|) as a percentage. Reported as None, with a reason, when the seam is not G1:
+              curvature across a crease is not a small number, it is undefined, and a number there would be a lie.
+
+SIGNATURE
+  continuity(A, B, seam, order, tol=None, sign_aware=True) -> report
+    A, B        kernel Surface domains (map + first and second derivatives).
+    seam        {'A': (n,2), 'B': (n,2)} as above. n >= 3, equal lengths, all points inside each patch's domain.
+    order       'G0' | 'G1' | 'G2'. THE DECLARED ORDER IS AN ARGUMENT AND IS NEVER LOWERED: an order this function
+                cannot evaluate raises ContinuityError naming it, rather than answering a weaker question.
+    tol         {'gap_mm': 0.01, 'tangent_deg': 0.5, 'curvature_pct': 2.0} by default, overridable per key.
+    sign_aware  True by default. False exists ONLY to demonstrate the fold failure in the pin; nothing should call it.
+
+RETURN SHAPE
+  {'order': 'G2',
+   'measured': {'gap_mm': float, 'tangent_deg': float, 'curvature_pct': float or None},
+   'ok':       {'G0': bool, 'G1': bool, 'G2': bool or None},      # each number against its OWN tolerance
+   'meets':    {'G0': bool, 'G1': bool, 'G2': bool},              # cumulative: G1 requires G0, G2 requires G1
+   'worst':    {'G0': {'value': float, 'param_A': (u,v), 'param_B': (u,v)}, ...},
+   'tol':      {...}, 'units': {'gap': 'model unit / mm', 'tangent': 'deg', 'curvature': 'per cent'},
+   'reason':   {'G2': 'not measurable across a crease'} or {} }
+
+  `ok` and `meets` are both there on purpose, and the difference is the point of the G0 case below: translating one patch
+  0.5 mm leaves the tangents IDENTICAL, so ok['G1'] is True while meets['G1'] is False because position failed. Reporting
+  one flag would either blame the tangents for a translation or let a translated body pass.
+
+REFUSALS (ContinuityError, never a degraded answer)
+  order not in ('G0','G1','G2'); seam arrays of different length or n < 3; a seam point outside its patch's domain;
+  a patch that cannot supply second derivatives when order is 'G2'; a non-finite sample.
+
+THE FIVE ACCEPTANCE CASES, with the number each must produce on the FIRST run. Expected values are written here, before
+the code, so a first run that disagrees is a defect and not a surprise. Tolerances: gap 0.01 mm, tangent 0.5 deg,
+curvature 2 per cent.
+
+  case                          gap_mm        tangent_deg     curvature_pct   ok G0/G1/G2        meets
+  1 G0 broken: B translated 0.5 mm   0.500      0.000 (exact)   0.0             F / T / T          F / F / F
+  2 G1 broken: 12 deg crease, gap 0  0.000      12.000           None (undefined) T / F / None       T / F / F
+  3 G2 broken: kappa jump 40 per cent 0.000      0.000           40.0            T / T / F          T / T / F
+  4 zero-gap control: a fold          0.000     180.000           None            T / F / None       T / F / F
+    and the same fold measured sign-blind (sign_aware=False) must read 0.000 deg, which is the wrong answer the control
+    exists to catch: the pin asserts the sign-aware reading is 180 and the sign-blind reading is 0 on the same geometry.
+  5 correct body                      0.000      0.000           0.0             T / T / T          T / T / T
+
+  Case 1's tangent is 0.000 and its ok['G1'] is True on purpose: a translation does not rotate anything, and a report
+  that blamed the tangent would send the caller to fix the wrong thing.
+  Case 2's curvature is None on purpose: at a crease the across-seam curvature is not a small number, it is undefined.
+  Case 4 is the one a naive implementation passes: gap zero, |dot| of the normals one, so "perfect continuity" on a fold.
+
+WHAT THIS DOES NOT DO, said now rather than after: it does not move anything. It measures and reports; the constraint
+SOLVER (adjusting control points to reach a declared order) is the second half of module 5 and gets its own design once
+the measurement has been seen to be right. Measuring with a broken instrument and then solving against it would be the
+expensive version of tonight's mistakes.
