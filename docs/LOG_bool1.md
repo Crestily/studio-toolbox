@@ -4088,3 +4088,17 @@ So on this control the boundary count improves while a face disappears. That is 
 
 What this control does NOT answer, and cannot: main's question of where the overshoot comes from. The overshoot here is 0.4 on each side by construction - I placed it. A hand-built case cannot say whether the splitter's parameter choice produces overshoot on a real boolean, because no splitter ran. That needs a case the boolean itself builds, which is the first item of the next window.
 What is analytic and true only for this control: if both sides subdivided at the shared intersection parameters, the two edges would coincide and there would be no overshoot and no boundary edge here at all.
+
+## 2:24 AM — the face deletion, path proved on the control
+Same constructed control as 2:26 (two triangles, A-B and D-E collinear and overshooting, tol 2.4e-09). Read out of FIX_LAST after one round, not inferred:
+
+- Both faces were scheduled for splitting: FIX_LAST['last_pass']['split_faces'] contains both (A,B,C) and (D,E,F), and `keep[f]` is set False for every scheduled face BEFORE any replacement triangle is tested. So a scheduled face leaves the body at the moment it is scheduled.
+- Face 1 (A,B,C), split at D, emitted (A,D,C) and (D,B,C). Both accepted.
+- Face 2 (D,E,F), split at B, emitted (D,B,F) and (B,E,F).
+- (D,B,F) was REFUSED, and FIX_LAST['dupes'] names the clause and the triangle it matched: clause `new_directed_edge`, refused (D,B,F), matched (D,B,C) - a triangle from FACE 1, on the other side of the shared line, that this same pass had added a moment earlier. The two triangles share the directed edge D->B and are not duplicates of each other in any sense: one has its third vertex at C(0,1,0), the other at F(0.7,-1,0).
+- The refusal executes `break`, which abandons the rest of that face's split triangles, so (B,E,F) was never tested and never added.
+- Net: face 2's 0.500 m2 is gone, 6 open half-edges became 4, and the two that vanished are the ones face 2 owned.
+
+So the count improved by exactly the number of edges the deleted face owned. This is the third time tonight that a count improved because geometry left the body, and the guard's own comment asks for a body where its directed-edge clause fails and a narrowing does not - this control is that body, in the narrow sense that the clause refused two triangles that share only a directed edge and lie on opposite sides of it.
+
+What I am NOT saying: that the clause should be narrowed. The log records that a previous narrowing took perm from 6 open edges to 960 and the spiral stair union from 6 to 32, and nothing here has measured the clause's real work. The ordering is the fault that is proved: THE PASS COMMITS THE REMOVAL OF A FACE BEFORE IT KNOWS WHETHER ANY REPLACEMENT SURVIVES. A face must leave the body only when every replacement triangle for it is accepted, and a split that is refused in part must be refused whole and reported with the face and the clause.
