@@ -355,3 +355,27 @@ tonight that an instrument could not reach its question.
   hand-rolling a blend is a worse problem than PCHIP being C1 - and offer C2 only to a caller whose test can tell the
   difference. The first thing to write is that test: keys that DIFFER, with the second-derivative jump printed, because
   the test as written passes on a blend that has the defect.
+
+## 21:03 - the key-modes helper exists, its test can fail, and the answer is that the mode is not an author of a field band
+core/keys1.py (new, shared) + scripts/probe_key_modes.py. Three modes, named by continuity order, with the trade printed
+rather than described - a 30 -> 50 -> 30 mm section:
+  linear  C0  slope jumps 0.067 and 0.13 at the keys            overshoot 0.0000 mm
+  pchip   C1  curvature jumps 1.332 and 1.599                    overshoot 0.0000 mm   (what core41 already does)
+  cubic2  C2  value, slope and curvature all ~0                  overshoot 5.98 mm on this section, 0.057 mm on 30 50 28 46 30
+So C2 is not free and the price is MEASURED: 6 mm of overshoot on a 50 mm section, i.e. 12 per cent, and 0.06 mm on a
+section whose keys vary less. keys1.section_keys hands any mode to sweep_field as a dense key list; keys1.residual_jump
+reports what the kernel's own PCHIP still kinks by afterwards (1.4e-5 for linear, 4.1e-7 for pchip and cubic2), which is
+the honest limit of the dense-key route and not a claim that the kink is gone.
+  THE FIELD DOES NOT SEE THE MODE AT ALL. p99.9 by 20th of u, keys that differ: raw 5 keys (curvature jump 0.27) median
+  0.0780 p99 0.5896; linear 0.0701 / 0.5824; pchip 0.0780 / 0.5896 - IDENTICAL TO RAW; cubic2 0.0771 / 0.5929. Every
+  series is flat 0.58 - 0.88 mm with no bin at a key above its neighbours, and a curvature jump of 0.27 against one of
+  0.00 gives the same field to four decimals.
+  So: A C2 BLEND REMOVES A REAL GEOMETRIC DISCONTINUITY AND DOES NOT REMOVE A BAND IN THE DISTANCE FIELD. The form
+  agent's proposed fix is a real fix to a real discontinuity; it is not a fix to their band, and if their band survives
+  it that is evidence the band is not the blend.
+  WHAT THE INSTRUMENT DOES NOT COVER, said before it can be mistaken for a clearance: this measures the distance field
+  against its own geometry. Their band is a curvature row on the ENVELOPE, which is a different instrument, and the
+  curve's curvature is the one quantity here that genuinely differs between modes - keys1.jumps is that instrument. The
+  envelope's band still needs its own curvature measurement before anyone can say what authored it.
+  AND THE HELPER'S REAL JOB, which is not interpolation: three agents hand-rolling a blend is a worse defect than PCHIP
+  being C1. keys1 names the mode, prints what it costs, and gives one place to change.
