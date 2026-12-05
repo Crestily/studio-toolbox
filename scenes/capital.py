@@ -109,15 +109,35 @@ def leaf_outline(m=100, thick=None, cup=None):
     return np.stack([x, np.concatenate([top, bot]) - LEAF_OUTLINE_SHIFT], 1)
 
 
+LEAF_NORMAL_OFFSET = True    # wall defined along the outline NORMAL (p08: vertical offset thins the wall to 10*cos(slope) at the rim and the extractor gets multi-sheet cells; normal offset: 0/0 over 7 phases)
+
+
+def _leaf_w(u, w0, lobes):
+    u = np.asarray(u, float)
+    env = np.clip(np.sin(np.pi * np.clip(u * 0.9 + 0.04, 0, 1) ** 0.7), 0.12, 1.0)      # widens from the base, narrows to the tip
+    return w0 * env * (1 + LEAF_SCALLOP * np.cos(2 * np.pi * lobes * u))                  # scalloped edge: `lobes` lobes along the rail
+
+
+def leaf_keys(w0, lobes, nkeys=81, m=100):
+    """Shape keys (u, outline, w, h): the crescent top y = cup(1 - x^2) with the inner surface LEAF_THICK below it along the true metre-space normal."""
+    keys = []
+    for u in np.linspace(0, 1, nkeys):
+        w = float(_leaf_w(u, w0, lobes)); x = np.linspace(-1, 1, m // 2); X = x * w; Y = LEAF_CUP * (1 - x ** 2)
+        n = np.stack([-np.gradient(Y, X), np.ones_like(X)], 1); n /= np.linalg.norm(n, axis=1, keepdims=True)
+        top = np.stack([X, Y], 1); bot = top - LEAF_THICK * n
+        P = np.concatenate([top, bot[::-1]], 0) - np.array([0, LEAF_OUTLINE_SHIFT * LEAF_CUP])
+        keys.append((float(u), np.stack([P[:, 0] / w, P[:, 1] / LEAF_CUP], 1), w, LEAF_CUP))
+    return keys
+
+
 def leaf(row, fold=True):
     pts, w0, lobes, off = LEAF_ROWS[row]
     ctrl = np.array([[r, 0.0, z] for r, z in pts])
     def section(u):
         u = np.asarray(u, float)
-        env = np.clip(np.sin(np.pi * np.clip(u * 0.9 + 0.04, 0, 1) ** 0.7), 0.12, 1.0)      # widens from the base, narrows to the tip
-        w = w0 * env * (1 + LEAF_SCALLOP * np.cos(2 * np.pi * lobes * u))                              # scalloped edge: `lobes` lobes along the rail
-        return w, np.full(np.shape(u), LEAF_CUP), np.full(np.shape(u), 2.0)
-    one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap=LEAF_CAP, shape=leaf_outline())
+        return _leaf_w(u, w0, lobes), np.full(np.shape(u), LEAF_CUP), np.full(np.shape(u), 2.0)
+    shape = leaf_keys(w0, lobes) if LEAF_NORMAL_OFFSET else leaf_outline()
+    one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap=LEAF_CAP, shape=shape)
     if not fold:
         return one
     def f(P):
