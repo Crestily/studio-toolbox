@@ -48,3 +48,7 @@ for i, j in itertools.combinations(range(7), 2):
 print('cone points in >=1 pair: %d, in >=2 pairs: %d (%.1f%% of cone points), in >=3: %d' % ((cnt >= 1).sum(), (cnt >= 2).sum(), 100 * (cnt >= 2).sum() / max((cnt >= 1).sum(), 1), (cnt >= 3).sum()))
 print('per pair cone points:', {'%s-%s' % k: int(v) for k, v in pairs_hit if v})
 k3 = (Ac < r).sum(1); print('cone-candidate points with >=3 fields within r: %d of %d' % ((k3 >= 3).sum(), len(Qc)))
+i, j = 2, 3
+al = Ac[:, i] - r; be = Ac[:, j] - r; c = np.clip((G[i] * G[j]).sum(1), -0.999, 0.999)
+h = (al - c * be <= 0) & (be - c * al <= 0) & (Ac[:, i] < r) & (Ac[:, j] < r)
+ph = np.degrees(np.arccos(c[h])); print('arm0-arm1 cone points: phi min/median/max %.1f / %.1f / %.1f ; >165: %d of %d ; position range x %s..%s r_xy %.0f..%.0f' % (ph.min(), np.median(ph), ph.max(), (ph > 165).sum(), h.sum(), Qc[h][:,0].min().round(0), Qc[h][:,0].max().round(0), np.hypot(Qc[h][:,0],Qc[h][:,1]).min(), np.hypot(Qc[h][:,0],Qc[h][:,1]).max()))
