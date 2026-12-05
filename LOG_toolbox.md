@@ -2114,3 +2114,16 @@ asserts the contract and passes. A check that has never executed is a check whos
 
 THE REGISTER ENTRY IS GONE, not renewed: the sites run, so there is no debt to carry. The count pinned at eleven was correct and is now
 zero by the only means the register accepts - the work, not a new date.
+
+## Scope falls back to the commit's parent when the tip diff is empty (2026-12-05, 02:18)
+
+THE THIRD RECORD DEFECT OF THE NIGHT, and it is the same shape as the other two: the record asserting something no run produced. Scope is
+the diff against origin/main, so the moment a commit LANDS the diff is empty, every pin is out of scope, and the gate answers "GATES
+COMPLETE (SCOPE EMPTY): every pin was out of scope for this diff, so the pins looked at nothing. That is a fact about the diff, not a
+pass." The sentence is honest and the behaviour made the gate unable to answer the only question anyone asks of a trunk - is main green? -
+because it could not examine a commit after it landed.
+
+The base now falls back to the commit's own parent when the diff against the tip is empty, and the SCOPE line says which base it used:
+"changed HEAD^ (the diff against the tip was empty because this commit has landed, so the scope is what the commit itself changed)". A
+diff against a parent is not a diff against the tip, and a reader has to be able to tell them apart, so it is printed rather than
+implied. If the parent's diff is empty too, the honest empty answer stands unchanged - the message is not softened into a green.

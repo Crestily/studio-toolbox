@@ -133,8 +133,21 @@ def scope_pins(pins, base):
     ch = changed_files(base)
     if ch is None:
         return pins, [], 'git could not report the change'
-    if not ch:                                   # nothing changed: there is nothing to gate, and 90 s of pins would say nothing about it
-        return [], pins, 'nothing changed against %s' % base
+    if not ch:
+        # THE DIFF AGAINST THE TIP IS EMPTY THE MOMENT A COMMIT LANDS, which made the gate unable to examine a landed commit at all:
+        # every pin went out of scope and the run said "GATES COMPLETE (SCOPE EMPTY)" - an honest sentence about an empty diff, and
+        # useless for the one question anyone asks of a trunk ("is main green?"). So the base falls back to the commit's own parent,
+        # and the SCOPE line SAYS which base it used: a diff against a parent is not a diff against the tip and a reader must be able
+        # to tell them apart. If the parent diff is empty too, the honest empty answer stands.
+        _parent = base + '^'
+        _pch = changed_files(_parent)
+        if _pch:
+            ch = _pch
+            base = _parent
+            globals()['_SCOPE_BASE_NOTE'] = ('HEAD^ (the diff against the tip was empty because this commit has landed, so the scope is '
+                                             'what the commit itself changed)')
+        else:
+            return [], pins, 'nothing changed against %s (and nothing against %s)' % (base, _parent)
     # scripts/pins.txt IS DATA, NOT GATE CODE, and it used to be in this set. That made adding ONE pin line put all 32 pins in scope, so
     # the honest act of adding a pin was the most expensive thing an agent could do and the self-serve rule was unusable in practice.
     # It diffs by LINE now: the tests named on the lines this diff ADDS come into scope, and the file's mere presence drags nothing.
@@ -167,7 +180,8 @@ def scope_pins(pins, base):
     # nothing silently would be a pass over nothing. So it runs nothing and SAYS SO, on the same line as the pass.
     if not out:
         return [], pins, 'the diff touches no pin'
-    return out, skipped, 'changed against %s: %s' % (base, ', '.join(sorted(ch))[:160])
+    _note = globals().pop('_SCOPE_BASE_NOTE', None) or ('against %s' % base)
+    return out, skipped, 'changed %s: %s' % (_note, ', '.join(sorted(ch))[:160])
 
 
 def expected_red():
