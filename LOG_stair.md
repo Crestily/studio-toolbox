@@ -240,3 +240,22 @@ Measured off the sheet: 9.63 mm (30.0 px against 30.9 px). The 30 px against 40.
 Foot panel: 19.32 mm measured against 20.00 mm from the mesh - confirmed to within 0.7 mm, about 1.1 px per edge, and it
 cannot confirm better. Its fit's sign convention is still wrong (it reports the magnitude with the wrong sign when the
 caption grows to three lines); the number is quotable, the sign handling is not yet right.
+
+### Plan section at z = 1.885 on the capped clipper: two implementations agree
+
+scripts/stair_plan_section2.py cuts each component with cut1.cut(), so every component's section is a CLOSED solid.
+Areas against the first, open-cut version (stair_section.py), same plane:
+
+  newel   0.037905 m2  1 loop,  48 true edges, closed, 0 boundary edges   (was 0.037905)
+  treads  0.670972 m2  1 loop,  67 true edges, closed, 0 boundary edges   (was 0.670972)
+  rail    0.011428 m2  1 loop, 102 true edges, closed, 0 boundary edges   (was 0.011428)
+  posts   5 x 0.000447 = 0.002236 m2, 1 loop, 24 true edges each, all closed  (was 0.000447 each)
+  TOTAL   0.722541 m2   (was ~0.7225)
+
+Two independent implementations, one cutting triangles and leaving them open, one clipping and capping, agree to six
+decimals on every component. That is the cross-check the capped version needed: a clipper that closed for the wrong
+reason would not reproduce these.
+
+CORRECTION: the first plan section said SIX posts at that plane. It is FIVE (posts 5 to 9). z0 = 0.19(i+1) - 0.020, so
+post 10 starts at 2.0700, above the plane, and post 9 starts at 1.8800, five millimetres below it. The six was a
+miscount, not a geometry change.
