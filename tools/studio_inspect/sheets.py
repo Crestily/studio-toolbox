@@ -222,7 +222,7 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
     def p(mode, title, sub, clip=None, a=az, e=el):
         im = rd.shot(a, e, ppm, mode, clip); caption(im, title, sub); scalebar(im, ppm); return im
     S.append(p('wire', '1  WIREFRAME', 'every triangle edge, %d triangles' % A['tris']))
-    S.append(p('edges', '2  EDGE DISPLAY', 'dark: crease > %d deg (%d)  red: open (%d)  magenta: non-manifold (%d) - all three counted at the built pose' % (A['sharp_deg'], A['n_sharp'], A['boundary_edges'], A['nonmanifold_edges'])))
+    S.append(p('edges', '2  EDGE DISPLAY (BUILT POSE)', 'crease > %d deg (%d)  open (%d)  non-manifold (%d)' % (A['sharp_deg'], A['n_sharp'], A['boundary_edges'], A['nonmanifold_edges'])))
     im = p('regions', '3  PART BOUNDARIES', 'colour = region, teal = region seam (%d), orange = part seam (%d)' % (len(A['seg_region']), len(A['seg_part'])))
     proxy_labels(im, P, c, az, el, ppm); S.append(im)
     csub = 'plane z = %.3f, upper half removed' % c[2]
