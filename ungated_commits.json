@@ -22,5 +22,6 @@
   "core/jawblend3.py",
   "scripts/headview1.py",
   "scenes/skin_horse.py"
- ]
+ ],
+ "_there_is_no_repo_wide_answer_here": "SCOPING MEANS THERE IS NO REPO-WIDE ANSWER TO 'which commits are ungated' IN THIS FILE - only a per-task answer. This register knows the skinning task's paths and nothing else. A repo-wide view is the union of every task's path set, and composing that union is the toolbox owner's job, not this file's. A zero from scripts/check_ungated.py is a statement about the skinning task's commits since the frontier, NOT a statement about the repository."
 }

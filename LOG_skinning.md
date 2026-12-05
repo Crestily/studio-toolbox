@@ -3510,3 +3510,30 @@ window"), so NEITHER CARRIES A STAMP - they are ungated commits that happen to h
 not the same thing as gated ones. 38d8f4e is ungated and says so in its own message. The sentence in 38d8f4e's body
 calling 442ccef and 4132640 "gated-and-stamped" is WRONG and is corrected here rather than edited away. A reader of the
 log should treat every commit after 1acaf8c as ungated until a gate run stamps them.
+
+## 2026-12-05 02:05 - The ridge scales monotonically with the jaw root, and two record notes
+
+THE RIDGE ACROSS THE THREE CANDIDATES, core/ridge3.py. Blend frozen at the jaw joint's 60 mm for all three, ONE cell size
+h=0.010 for all three, same box (x 0.860-1.000, z 1.470-1.590), the fraction as the comparator and no length column:
+  root 1.00 | 1862 edges in box |  2 over 25 deg | 0.11 per cent | sharpest 30.2
+  root 0.75 | 1930 edges in box | 17 over 25 deg | 0.88 per cent | sharpest 37.8
+  root 0.45 | 1934 edges in box | 21 over 25 deg | 1.09 per cent | sharpest 42.2
+The denominators are within 4 per cent of each other, so the three fractions are directly comparable and the raw counts and
+the fractions agree. THE FRACTION RISES MONOTONICALLY AS THE ROOT RECEDES, and the sharpest dihedral rises with it. The
+ridge therefore scales with how far the jaw's root stands out of the head: 10 mm proud at 1.00 and it nearly vanishes (2
+edges, 0.11 per cent), flush at 0.75 (0.88 per cent), 12 mm recessed at 0.45 (1.09 per cent). A jaw recessed inside the
+cheek leaves a crease at its own rear underside, and the crease is monotone in the recession.
+THE ANGLE IS STATED AS WHAT THREE SETTINGS SUPPORT: it rises with the recession, 30.2 -> 37.8 -> 42.2, and three settings
+establish the rise and nothing about a limit.
+THE TRADE, unchanged and now measured on this axis too: the smoothest rear underside comes from the jaw standing proud,
+which is the swollen cheek; the neutral cheek at 0.75 costs a 0.88 per cent ridge; recessing to 0.45 costs the most.
+
+NOTE ON COMMIT a940ff8, recorded because a reader of git log will see it: its SUBJECT has unsubstituted placeholders
+("frontier names the gated tree %s (stamp %s)") because the message was passed through a shell string that did not expand
+them. THE COMMIT IS NOT BROKEN - the register it committed carries the correct frontier hash and stamp. It is not amended,
+because it is pushed and rewriting shared history to fix a cosmetic string is a worse trade than a visible blemish.
+
+NOTE ON SCOPE, carried in ungated_commits.json in the same words: the register is scoped to this task's paths, so there is
+NO repo-wide answer to "which commits are ungated" in it - only a per-task answer. A repo-wide view is the union of every
+task's path set, which is the toolbox owner's to compose. A zero from scripts/check_ungated.py is a statement about the
+skinning task's commits since the frontier, not about the repository.
