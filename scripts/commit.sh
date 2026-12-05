@@ -80,7 +80,10 @@ elif [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/pins.py" ]; then
   _t_pin=$(date +%s)
   if ! pin_out="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check 2>&1)"; then
     echo "$pin_out" >&2
-    echo "PUSH BLOCKED BY scripts/pins.py (exit 6, or its ${PIN_BOUND}s bound expired): a red test refuses the push. Fix it, register it in expected_red.txt if it is red on purpose, or if the pin is out of date update it in the same commit and run: python3 scripts/pins.py --record" >&2
+    # WHICH FILE: a bound that expires must say where it got to. pins.py flushes per file, so the tail of its output names the file
+    # it was in when the clock ran out - "it printed nothing" and "it hung" must never be the same observation.
+    printf '%s\n' "$pin_out" | tail -4 >&2
+    echo "PUSH BLOCKED BY scripts/pins.py (exit 6). Either a red test refuses the push - fix it, register it in expected_red.txt if it is red on purpose, or if the pin is out of date update it in the same commit and run: python3 scripts/pins.py --record - OR its ${PIN_BOUND}s bound expired, in which case the last file line above is where it was." >&2
     exit 6
   fi
   echo "pins.py --check $(( $(date +%s) - _t_pin ))s, bound ${PIN_BOUND}s"
