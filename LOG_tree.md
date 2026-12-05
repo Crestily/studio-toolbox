@@ -1954,3 +1954,23 @@ front-view coordinates written to the sidecar), and the hashes are read off the 
 A small lesson worth keeping: the first attempt at the locator re-imported the scene inside the plate and got an empty
 subject, so the box projection failed. The rect is now produced by the render that owns the camera and the plate only
 scales it.
+
+## p95 - one pixel per metre in every view, and the label now comes from the run
+
+The plate said "four orthographic views at one scale" beside "32.9-38.4 px/m". Those cannot both be true: each view was
+fitted to its own bounding box, so a length that looked equal in two views was not equal. `--onep` fits every view first
+and then pushes each camera back to the SMALLEST fitted px/m of the set, so the tightest view still fits and the rest gain
+margin. p95: front 32.9, side 32.9, back 32.9, top 32.9 px/m, 272,993 points in every view. Front and back came out
+byte-identical to p94's (9d14f122, 8f540648) because those two already sat at the minimum, which is the proof that only
+the framing of side and top moved. p94 stays the fitted set; p95 is the one-scale set and the plate uses it.
+
+**The scale label is now derived, not written.** The renderer records each view's px/m in /tmp/views_ppm.json and the plate
+prints "ONE SCALE, x px/m in every view" only when they agree, otherwise "each view fitted separately" with the four
+numbers. A caption cannot drift from its measurement if the caption is generated from it.
+
+Count reconciled on the plate: attach check covers the 1491 branches that have a parent (worst 0.00 parent radii), and the
+sweep meshes all 1492, the trunk being the one branch with no parent. The two numbers agree once the membership is said.
+
+**Catalogue card** (scenes/branch1_card.py, printed on the plate): height 23.65 m, crown spread 15.45 m = 0.653 H, crown
+base 10.40 m = 0.440 H (lowest 0.10 m slab whose radius exceeds 0.20 of the widest), trunk diameter at breast height
+0.801 m = 3.4% of height, 1492 branches, 1050 terminal of which 944 short shoots, 12,294 nodes.

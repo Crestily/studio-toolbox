@@ -157,9 +157,29 @@ def main():
     # azimuth/elevation per view name; the camera itself is fitted to this subject and this frame
     ANG = {'three4': (37.0, 9.0), 'side': (90.0, 4.0), 'front': (0.0, 4.0), 'back': (180.0, 4.0), 'top': (0.0, 88.0), 'low': (60.0, -6.0),
            'inset': (0.0, 4.0), 'locator': (0.0, 4.0)}
+    ONEP = '--onep' in flags
+    FIT = {}
+    if ONEP:
+        # ONE PIXEL PER METRE IN EVERY VIEW, so a length that looks equal in two views IS equal. Each view is fitted to
+        # the subject first, then every camera is pushed back to the SMALLEST fitted px/m of the set: the tightest view
+        # still fits and the others gain margin. Printing a range beside the words "one scale" was a label written before
+        # the measurement (main, Dec 4).
+        for vn in views:
+            _az, _el = ANG.get(vn, (37.0, 8.0))
+            FIT[vn] = frame_box(lo, hi, aspect=W / float(H), azimuth=_az, elevation=_el)
+        _pmin = min(px_per_metre(FIT[vn], H) for vn in views)
+        for vn in views:
+            v = FIT[vn]
+            pv = px_per_metre(v, H)
+            if pv > _pmin + 1e-9:
+                c = np.array(v['target'], float); pos = np.array(v['pos'], float)
+                d = float(np.linalg.norm(pos - c)); u = (pos - c) / d
+                FIT[vn] = dict(pos=tuple(c + d * pv / _pmin * u), target=tuple(c), fov=v['fov'])
+        print('ONE SCALE: %d views at %.1f px/m (the smallest fitted of the set)' % (len(views), _pmin))
+    PPMV = {}
     for vn in views:
         az, el = ANG.get(vn, (37.0, 8.0))
-        view = frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
+        view = FIT[vn] if ONEP else frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
         ppm = px_per_metre(view, H)
         # SAMPLING RULE. dens = (ppm/2)^2 gives a 2 px point spacing; a splat is 1 px, so a tube thinner than
         # about 2 px renders as a dotted line at any scale (measured: a twig at 559 px/m came out as dashes with
@@ -210,6 +230,8 @@ def main():
         sc, zz = project(view, V, W, H)
         m = (sc[:, 1].min() / H, 1 - sc[:, 1].max() / H, sc[:, 0].min() / W, 1 - sc[:, 0].max() / W)
         print('view %-7s %.1f px/m  %d points  margins T/B/L/R %.3f %.3f %.3f %.3f' % (vn, ppm, len(V), *m))
+        if not INSET:
+            PPMV[vn] = round(ppm, 1)
         if INSET:
             import json as _json
             # WHERE THE DETAIL SITS ON THE WHOLE SUBJECT, as a rect in normalised front-view coordinates, so a plate can
@@ -237,6 +259,15 @@ def main():
             img = soft_render(V, N, C, grp, view, W, H, mod.LIGHT, spacing=SP, ss=SS, **kw)
             write(outdir, 'tree_b1', pas, vn, 'colour', img, W, H, lo, hi)
             print('  colour %.1f s' % (time.time() - t))
+    _dump_ppm(PPMV)
+
+
+def _dump_ppm(PPMV):
+    # THE LABEL IS DERIVED FROM THE RUN, not written beside it: a caption that says "one scale" over a printed range is
+    # how a label outlives the measurement it described (main, Dec 4).
+    import json as _json
+    if PPMV:
+        _json.dump(PPMV, open('/tmp/views_ppm.json', 'w'))
 
 
 def write(outdir, name, pas, view, kind, img, W, H, lo, hi):

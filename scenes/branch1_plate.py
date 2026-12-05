@@ -60,7 +60,7 @@ def main():
         dl.rectangle([r_[0] * lw, r_[1] * loc.height, r_[2] * lw, r_[3] * loc.height],
                      outline=(200, 30, 30), width=2)
 
-    cap_h = 150
+    cap_h = 182
     W = PAD + 4 * (VW + PAD) + INS + PAD
     col_h = INS + (PAD + loc.height if loc is not None else 0)
     H = cap_h + max(2 * (VH + PAD), col_h) + PAD
@@ -79,14 +79,32 @@ def main():
         hashes[v] = os.path.basename(find(pas, v, 'clay')).rsplit('_', 1)[1][:8]
     ih = os.path.basename(find(pas, 'inset', 'clay')).rsplit('_', 1)[1][:8]
 
+    # SCALE LABEL FROM THE RUN'S OWN NUMBERS
+    vp = {}
+    if os.path.exists('/tmp/views_ppm.json'):
+        vp = json.load(open('/tmp/views_ppm.json'))
+    if vp and len(vp) > 1:
+        vals = [vp[v] for v in vp]
+        if max(vals) - min(vals) < 0.05:
+            scale_txt = 'four orthographic views at ONE SCALE, %.1f px/m in every view' % vals[0]
+        else:
+            scale_txt = 'each view fitted separately; px/m printed per view: ' + ', '.join('%s %.1f' % (k, vp[k]) for k in vp)
+    else:
+        scale_txt = 'four orthographic views (scale not recorded for this run)'
     lines = [
-        'branch1  bare crown, clay and colour, four orthographic views at one scale   pass %d' % pas,
+        'branch1  bare crown, clay and colour, %s   pass %d' % (scale_txt, pas),
         'clay sha8  ' + '  '.join('%s %s' % (v, hashes[v]) for v in VIEWS) + '   inset %s' % ih,
-        'views 820x1100 at 32.9-38.4 px/m, margins 0.13-0.25 every side, flat neutral ground   '
+        'views 820x1100, margins 0.13-0.28 every side, flat neutral ground   '
         'inset 1400x1400 at %.0f px/m, box 2.2 m, scale bars 0.5 m and 0.1 m' % ppm,
-        'tips 944 short shoots + 106 longer terminal twigs   attach check 1491 branches at 0.00 parent radii   '
-        'sweep 1492 meshed, 0 skipped',
+        'tips 944 short shoots + 106 longer terminal twigs   attach check covers the 1491 branches that have a parent '
+        '(worst 0.00 parent radii); sweep meshes all 1492, the trunk being the one with no parent',
     ]
+    if os.path.exists('/tmp/branch1_card.json'):
+        c = json.load(open('/tmp/branch1_card.json'))
+        lines.append('card  height %.2f m  spread %.2f m (%.2f H)  crown base %.2f m (%.2f H)  dbh %.3f m (%.1f%% H)  '
+                     'branches %d' % (c['height_m'], c['spread_m'], c['spread_over_height'], c['crown_base_m'],
+                                      c['crown_base_over_height'], c['dbh_m'], 100 * c['dbh_over_height'],
+                                      c['branches']))
     for i, t in enumerate(lines):
         d.text((PAD, 14 + i * 32), t, font=font(22 if i == 0 else 18), fill=(20, 20, 20))
 
