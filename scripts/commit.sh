@@ -135,8 +135,13 @@ _pin_scope_arg="--scope ${STUDIO_PINS_SCOPE_REF:-origin/main}"
 # STUDIO_PINS_SCOPE_REF names the base the scope is measured against (default origin/main). It exists so a gate can be proved on a
 # diff that is KNOWN to touch one pin, instead of on whatever origin happens to be: proving a gate on an empty diff proves the
 # plumbing and nothing about the work.
-_state="$ROOT/.git/pin_units_state"
-_mesh_cost_file="$ROOT/.git/mesh_cost"
+# THE STATE LIVES IN THE GIT DIR, NOT IN "$ROOT/.git". In a linked worktree "$ROOT/.git" is a FILE, so every write and read of the
+# state went to a path that cannot exist: the file was never created, the skip check always said "not done", and a gate run from a
+# worktree would re-run every unit forever while reporting itself as resumable. --absolute-git-dir is the one answer that is right
+# in a clone and in a worktree both.
+_gitdir="$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null || printf '%s' "$ROOT/.git")"
+_state="$_gitdir/pin_units_state"
+_mesh_cost_file="$_gitdir/mesh_cost"
 _seq=""
 [ -f "$ROOT/scripts/gate.py" ] && _seq="mesh"
 if [ "${STUDIO_PINS:-on}" != "off" ] && [ -f "$ROOT/scripts/pins.py" ]; then
