@@ -897,3 +897,20 @@ FINDING: on a curved parent the ordering is NOT uniform. Round is worse than smi
 (12.4 vs 8.0 deg at L/k=10.6) and better only at the tightest (2.4 vs 2.7 at L/k=2.2). So "the rounded union leaves less crease"
 is a flat-parent statement; on a curved parent it flips with the ratio. That is worth carrying into any recommendation about which
 operator to prefer.
+
+## 4:40 PM - the crossover measured: on a curved parent the operator ordering reverses, and where it reverses moves with the parent
+
+Same part E configuration, k chosen to hit L/k = 10.6, 6.0, 4.0, 3.0, 2.2 (L = 0.212 measured on the plain-min mesh), residual
+concave angle in degrees:
+  sphere Rp=0.13 (1.3 x the child radius), alpha=45: smin 4.2 / 4.8 / 5.4 / 6.0 / 6.4 ; round 5.2 / 5.6 / 6.4 / 7.3 / 6.3
+  sphere Rp=0.25 (2.5 x),                     alpha=45: smin 8.0 / 4.9 / 3.4 / 2.7 / 2.7 ; round 12.4 / 7.0 / 3.9 / 2.7 / 2.4
+So on the large parent smin is 55% worse to 13% worse down to L/k=4, the two curves MEET at L/k = 3.0 (2.7 vs 2.7), and round is
+better only below that (2.4 vs 2.7 at L/k 2.2). On the small parent there is NO crossover inside the swept range: smin wins at every
+point except a 0.1 deg tie at the tightest, which is inside the noise.
+The crossover therefore MOVES WITH THE PARENT, in the direction main predicted: the smaller parent would need a still tighter k to
+reach it, beyond k=0.095. With L held at 0.212 across these configs, k and k/Rp cannot be separated from these data alone - that
+needs a config with a different L (a different alpha) at the same Rp.
+REPRODUCIBILITY CAVEAT, and it is in the estimator not the mesh: the plain-min volume for sphere Rp=0.13 alpha=45 came out -0.09% vs
+MC in the earlier run and -0.23% in this one. The mesh is deterministic; the Monte Carlo estimate (2e6 samples) is not, and 0.1-0.2%
+is its error. Any volume percentage quoted against MC carries that.
+Non-monotonicity again, small parent round curve: 5.2, 5.6, 6.4, 7.3, 6.3 - rises then falls at the last sample.
