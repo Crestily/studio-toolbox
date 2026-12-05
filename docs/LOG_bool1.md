@@ -1224,3 +1224,35 @@ below - the blades overlap where they cross, counted once. This is not an error;
 
 OPEN, and the next thing to look at: why intersect at step 7 produces 1 non-manifold edge and 2 inconsistent-winding edges on the
 contact between blade 6 and the accumulated row, at a grid where every operand validates.
+
+## 5:15-5:17 PM - the step-7 defect: not tangency, a coincident-face event the detector already sees
+
+MAIN'S TANGENCY HYPOTHESIS, TESTED ON THE FOUR-BLADE PIN AND REFUTED. The single non-manifold edge (v6281-v12766, 0.64 mm) carries
+FOUR faces, and their normals separate cleanly:
+
+  face 25283  area 6.154e-07  normal [-0.0558 -0.3111  0.9487]
+  face 25695  area 6.744e-09  normal [-0.0558 -0.3111  0.9487]   angle to 25283: 0.00 deg  (same plane, same side, 91x smaller)
+  face 25565  area 8.122e-09  normal [-0.0605 -0.3250  0.9438]   angle to 25283: 0.88 deg  (a sliver off the same plane)
+  face 25694  area 7.677e-09  normal [ 0.0590  0.3207 -0.9453]   angle to 25283: 179.39 deg (opposite facing)
+
+Two surfaces tangent along a curve would show a near-zero dihedral between two long faces. What is here is a coincident-face event:
+one face pair exactly coplanar and opposite-facing, plus a sliver 0.88 deg off that plane, plus a face that is an exact same-normal
+duplicate of the largest one. Each end vertex carries 8 incident faces. So the defect is local coincidence at a contact, not a tangency
+of the row's construction.
+
+THE DETECTOR ALREADY SEES IT AND THE BOOLEAN SHIPS ANYWAY. coincident_face_report on this result: sheet 1, fold 3, stacked 0,
+duplicate 0, partial 7, sliver 24 (24 pairs, 2523 faces below one cell of width, 2 width classes), rejected 85 candidates, tol
+3.75e-06 m = 1e-3 x median edge (0.00375 m). Nothing is dropped, and correctly so: duplicate = 0, so no pair is the same triangle, and
+drop_doubled_sheets only drops same-triangle pairs because dropping these opens the surface (measured on the tower: 4 boundary edges,
+volume +1.09e-05).
+
+THE GAP, STATED PLAINLY: the NAMED CONDITION at the clean branch is a RECORDER, not a GATE. It prints the bucket counts and writes
+LAST['doubled_sheets'], and then the result is returned with 1 non-manifold edge and 2 inconsistent-winding edges on it. A named
+condition that names a defect and returns it anyway is the same fault as a defect count that is only in LAST. The fix is geometric and
+it is the next piece of work: a partial overlap (a face lying in another face's plane, opposite orientation) has to be resolved by
+cutting the overlap out of the larger face and re-triangulating, which removes the pair without opening the surface. Refusing is the
+cheap version and it is not acceptable on its own - union_step's own docstring forbids pinning the test to raising.
+
+ALSO DONE (main's ask): core/test_bool1_fin.py's docstring no longer states the level-0 pair's result as a law about the chain. It now
+says "load-bearing FOR THE PAIR PINNED HERE, not in general" and carries the measured scope: the full 64x18 row dies at step 7 with the
+drop disabled and enabled alike. Test still ALL OK.

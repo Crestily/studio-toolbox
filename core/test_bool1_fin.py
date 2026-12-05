@@ -1,6 +1,11 @@
-"""The fin drop is load-bearing, not cosmetic: at 64x18 LIFT 1.6 the level-0 union of blades 7 and 8 leaves one fin pair (two faces on
-the same three vertices with opposite orientation) when drop_fins is disabled, and the chain that follows cannot be repaired. This pins
-that pair so removing the unconditional fin drop fails here instead of in a scene.
+"""The fin drop is load-bearing FOR THE PAIR PINNED HERE, not in general: at 64x18 LIFT 1.6 the level-0 union of blades 7 and 8 leaves
+one fin pair (two faces on the same three vertices with opposite orientation) when drop_fins is disabled. This pins that pair so
+removing the unconditional fin drop fails here instead of in a scene.
+
+SCOPE, measured 5:12 PM (docs/LOG_bool1.md): that is a statement about the level-0 pair, not about the row. On the full 64x18 LIFT 1.6
+row of ten blades the chain dies at step 7 inside intersect, with drop_fins DISABLED and with it ENABLED, on the same defect class
+(1 non-manifold edge, 2 inconsistent-winding edges). The drop changes only 2 faces at step 1 of that row, so it is not what decides
+whether the chain completes.
 Run: python3 core/test_bool1_fin.py"""
 import os, sys, warnings, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
