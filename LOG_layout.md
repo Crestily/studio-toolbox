@@ -433,3 +433,9 @@ the edge. Bar: 133 px for 10 m at 13.28 px/m = 10.02 m; the 29.3 m real base ext
 plan width) measures 388 px against 389 expected, 0.3 per cent. Check the bar against 29.3 m, not 24.60 m.
 Verdict: a missing check gives "PARTIAL, not verified: <names>" and the not-measured words are no longer repeated after it.
 STILL OPEN on the tower: foldbacks and creases not run (so PARTIAL), end disks (plug version), real-numbers control.
+
+## sheet1 bar RE-MEASURED on current main (commit 7a0e529, after the fork was deleted and sheet1 4fef6fc landed)
+File: scenes/renders/tower_sheet_p5_4e37edc1.png (1040 px wide, 13.28 px/m printed). Footer bar 10 m: 133 px = 10.02 m. Panel az 0 silhouette
+width: 390 px = 29.37 m, against 29.3 m real base extent (389.1 px): ratio 1.0023. Against 24.60 m the ratio would be 1.19, so the
+24.60 m comparison does NOT apply: the twist sweeps the corners out to 29.3 m, and the sheet's own caption says x 29.3 y 29.3 z 32 m.
+The earlier "24.60 m = 226.3 px, ratio 0.203252" line belonged to the retired fork and is withdrawn. Current check is against 29.3 m.
