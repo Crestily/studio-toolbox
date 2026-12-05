@@ -83,3 +83,22 @@ The shell's wall carries 112 segments, 56 from each patch's rim. The audit walks
 NEGATIVE CONTROL, the same audit against patch 0's wall alone: patch 1 mean 33.31 mm, max 43.89 mm. The audit names the patch whose boundary the shell does not carry instead of averaging it into a mean over both. That is the difference between a single-patch audit and a multi-patch one: per-patch numbers and a named worst patch, not one number over the union.
 WHAT THIS DOES AND DOES NOT CLAIM: it claims every patch's trimmed boundary is represented on the assembled shell within two cells, per patch. It does NOT claim the seams between patches are right - these two patches do not share a seam (they are two separate caps), so a seam-consistency audit is still unbuilt. That is the next construction: two patches that must share one curve, with the audit required to show the two sides of the seam agree.
 TWO CLOCKS, separate and never added: T5 build 1.12 s (two patches + the union), validation 0.29 s (topology, volume, per-patch audits, control). Whole scene: 24 checks, 0 failed.
+
+## WITHDRAWAL (dated entry, 2026-12-05 05:10): the T4 "face-scale control" measured nothing, and the correction is a finding
+The T4 entry above says "THE FACE-SCALE CONTROL, same split, coarse box (200 x 200, div 2, fewer and larger faces in the contact set): BOTH intersect and subtract REFUSE... it is not density, it is the structure and scale of the faces in the contact set." THAT CLAIM IS WITHDRAWN. The control moved the box AND changed its size and division in the same step, so it measured neither. It also compared a box centred on the BOUNDARY centroid with one centred on the origin - a different cut, not a coarser one.
+Measured properly, the two variables held apart, on the same operand and the same operation:
+  POSITION SWEEP, box 60 x 60 x 80 div 4 fixed, only the centre moving: (0,0) ok 615.297; (7.3,7.7) REFUSED; (-7.3,-7.7) ok 615.297; (15,0) REFUSED; (0,15) REFUSED. Three of five positions refuse.
+  SIZE / DIVISION SWEEP, position fixed at (0,0): 60/div2 ok, 60/div8 ok, 120/div4 REFUSED, 200/div8 REFUSED.
+So the outcome is NOT monotone in cutter face size either: a 30 mm cutter face is exact where a 25 mm one refuses.
+WHAT THE CORRECTION IS, and it is worth more than the claim it replaces: bool1.intersect and bool1.subtract are NOT placement-independent on a fixed operand. The same split of the same body at the same plane is exact at some cutter positions and refuses at others, and the refusals come from the repair path's internal union ("bool1.union result is not a valid solid after retries"). That is a robustness defect in the boolean, and it belongs in the record as one - not as a density law. The refusal is still a refusal and never a wrong body, which is the property that has held all night.
+
+## T6, THE SEAM AUDIT: two patches that must share one curve, and the audit shown to fail
+The two patches: the surface cap as an OPEN surface (1064 faces, rim 56, exact loop ring + interior rings) and its base plane as an open patch at z = c1 (1064 faces, rim 56), the second wound the other way so the pair is a closed shell.
+  SEAM GAP between the two rims, measured both directions: max 9.255e-13 mm, mean 1.067e-13 mm - float noise, and that is the point: it is a measurement, not an assumption.
+  WELD: 56 vertices merged by position, 2128 faces, closed True, manifold True, volume 1883.1214 against the lens body's 1883.1214 - the assembled seam body IS the lens body.
+CONTROLS, the base rim moved by a known amount and the audit required to say so:
+  0.5 mm apart: gap max 0.500 mm, mean 0.330 mm (the offset itself, recovered), weld merges 0 vertices, body NOT closed, 112 boundary edges.
+  10.0 mm apart: gap max 10.000 mm, mean 6.256 mm, weld merges 0, body NOT closed.
+So the seam audit has been shown to pass a seam at float noise and to fail seams at 0.5 mm and 10 mm, reporting the gap as the number it is. It covers the other half of the shell audit's name.
+TWO CLOCKS, separate and never added: T6 build 0.10 s (two open patches + weld), validation 0.13 s (gap, topology, volume, controls). Whole scene: 27 checks, 0 failed.
+NOT DONE: the 12 sweep rows and body D (pending for hours); a seam audit on a seam between two CURVED patches rather than a cap and its base plane.

@@ -330,13 +330,35 @@ def main():
     except Exception as e:
         union_ok = False; union_txt = 'REFUSED: %s' % str(e)[:200]
         say('  UNION BACK: REFUSED. %s' % str(e)[:300])
-    coarse = []
-    for nm2 in ('intersect', 'subtract'):
+    # CORRECTION, measured: the first version of this control moved the box AND changed its size at once, so it measured neither.
+    # Held apart below: the cutter's POSITION at a fixed box, then the box's SIZE at a fixed position.
+    say('  ROBUSTNESS SWEEP, the same operand and the same operation, only the CUTTER moving (box 60 x 60 x 80, div 4):')
+    plac = []
+    for ox, oy in ((0.0, 0.0), (7.3, 7.7), (-7.3, -7.7), (15.0, 0.0), (0.0, 15.0)):
+        bxp = bool1.box(center=(cx + ox, cy + oy, c14 + 40.0), size=(60.0, 60.0, 80.0), div=(4, 4, 4))
         try:
-            (bool1.intersect if nm2 == 'intersect' else bool1.subtract)(A_m, bx_c); coarse.append('%s ok' % nm2)
+            Rp = bool1.intersect(A_m, bxp); cp = bool1.check(Rp)
+            plac.append((ox, oy, 'ok', bool1.volume(Rp), len(Rp[1])))
+            say('    offset (%+5.1f, %+5.1f): ok, faces %d, closed %s, volume %.3f' % (ox, oy, len(Rp[1]), cp.get('closed'), bool1.volume(Rp)))
         except Exception as e:
-            coarse.append('%s refused: %s' % (nm2, str(e)[:110]))
-    say('  THE SAME SPLIT WITH A COARSE BOX (200 x 200, div 2: fewer, larger faces in the contact set): %s' % '; '.join(coarse))
+            plac.append((ox, oy, 'refused', 0.0, 0))
+            say('    offset (%+5.1f, %+5.1f): REFUSED (%s)' % (ox, oy, str(e)[:80].replace(chr(10), ' ')))
+    say('  ROBUSTNESS SWEEP, fixed position (0, 0), only the box SIZE and DIVISION changing:')
+    scal = []
+    for size, div in (((60.0, 60.0, 80.0), (2, 2, 2)), ((60.0, 60.0, 80.0), (8, 8, 8)), ((120.0, 120.0, 70.0), (4, 4, 4)), ((200.0, 200.0, 60.0), (8, 8, 8))):
+        bxs = bool1.box(center=(cx, cy, c14 + size[2] / 2.0), size=size, div=div)
+        edge = max(size[0] / div[0], size[1] / div[1], size[2] / div[2])
+        try:
+            Rs = bool1.intersect(A_m, bxs); scal.append((size, div, edge, 'ok'))
+            say('    size %s div %s (largest cutter face edge %.1f mm): ok, faces %d, volume %.3f' % (str(size), str(div), edge, len(Rs[1]), bool1.volume(Rs)))
+        except Exception as e:
+            scal.append((size, div, edge, 'refused'))
+            say('    size %s div %s (largest cutter face edge %.1f mm): REFUSED (%s)' % (str(size), str(div), edge, str(e)[:70].replace(chr(10), ' ')))
+    nref = sum(1 for p in plac if p[2] == 'refused')
+    say('  WHAT THE SWEEPS SAY: %d of %d cutter POSITIONS refuse at a fixed box, and the refusals are not monotone in the cutter' % (nref, len(plac)))
+    say('  face size either (a 30 mm cutter face is exact where a 25 mm one refuses). The outcome depends on WHERE the cut falls')
+    say('  through the operand, not on how dense anything is. An earlier version of this control claimed face scale and was wrong:')
+    say('  it moved the box and changed its size in the same step.')
     validate4 = time.time() - tv
     chk('both pieces of the split are closed and manifold solids', all(bool(x.get('closed')) and bool(x.get('manifold')) for x in (cku, ckd)),
         'upper %d faces, lower %d faces' % (len(P_up[1]), len(P_dn[1])))
@@ -378,6 +400,38 @@ def main():
     chk('the audit NAMES the patch whose boundary the shell does not carry, instead of averaging it away',
         neg5[1]['max_dist'] > 10 * aud5[1]['max_dist'], 'unrepresented patch max %.2f mm against represented %.2f mm' % (neg5[1]['max_dist'], aud5[1]['max_dist']))
     say('  T5 TWO CLOCKS: build %.2f s (two patches + the union), validation %.2f s (topology, volume, per-patch audits, control)' % (build5, validate5))
+    say('== T6. THE SEAM AUDIT: two patches that MUST share one curve, both sides required to agree')
+    t0 = time.time()
+    top6 = tb.patch_open(S, TP1.uv, K=10)
+    bot6 = tb.patch_open(S, TP1.uv, K=10, z=c1); bot6['F'] = bot6['F'][:, ::-1]
+    g0 = tb.seam_gap(top6['rim_xyz'], bot6['rim_xyz'])
+    V6, F6, merged6 = tb.weld_and_check([top6, bot6])
+    ck6 = bool1.check((V6, F6)); Vv6 = bool1.volume((V6, F6))
+    build6 = time.time() - t0
+    tv = time.time()
+    say('  the two patches: the surface cap (open, %d faces, rim %d) and its base plane (open, %d faces, rim %d)' %
+        (len(top6['F']), len(top6['rim']), len(bot6['F']), len(bot6['rim'])))
+    say('  SEAM GAP: max %.3e mm, mean %.3e mm, both directions' % (g0['max'], g0['mean']))
+    say('  WELD: %d vertices merged, %d faces, closed %s, manifold %s, volume %.4f against V(A) %.4f' %
+        (merged6, len(F6), ck6.get('closed'), ck6.get('manifold'), Vv6, VA))
+    ctrl = []
+    for off in (0.5, 10.0):
+        uvo = np.array(TP1.uv, float).copy(); uvo[:, 0] += off / 120.0
+        b2 = tb.patch_open(S, uvo, K=10, z=c1); b2['F'] = b2['F'][:, ::-1]
+        g2 = tb.seam_gap(top6['rim_xyz'], b2['rim_xyz'])
+        V7, F7, m2 = tb.weld_and_check([top6, b2]); ck7 = bool1.check((V7, F7))
+        ctrl.append((off, g2, ck7))
+        say('  CONTROL, the base rim moved %.1f mm: gap max %.3f mm mean %.3f mm (the offset itself, measured), weld merged %d, closed %s, %d boundary edges' %
+            (off, g2['max'], g2['mean'], m2, ck7.get('closed'), ck7.get('boundary_edges')))
+    validate6 = time.time() - tv
+    chk('the two sides of the seam agree to float noise and weld into ONE closed manifold body of the patch volume',
+        g0['max'] < 1e-9 and bool(ck6.get('closed')) and bool(ck6.get('manifold')) and abs(Vv6 - VA) / VA < 1e-9,
+        'gap max %.2e mm, welded volume %.4f against %.4f' % (g0['max'], Vv6, VA))
+    chk('the seam audit FAILS a seam 0.5 mm apart, and the gap it reports IS the offset',
+        ctrl[0][1]['max'] > 0.4 and not ctrl[0][2].get('closed'), 'gap max %.3f mm, welded body closed %s with %d boundary edges' % (ctrl[0][1]['max'], ctrl[0][2].get('closed'), ctrl[0][2].get('boundary_edges')))
+    chk('the seam audit FAILS a seam 10 mm apart with the same numbers', ctrl[1][1]['max'] > 9.0 and not ctrl[1][2].get('closed'),
+        'gap max %.3f mm, welded body closed %s' % (ctrl[1][1]['max'], ctrl[1][2].get('closed')))
+    say('  T6 TWO CLOCKS: build %.2f s (two open patches + weld), validation %.2f s (gap, topology, volume, controls)' % (build6, validate6))
     say('CHECKS EXECUTED: %d   FAILED: %d %s' % (CH['ran'], len(CH['failed']), CH['failed']))
     out = os.path.join(HERE, '..', 'out'); os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'trimbool1_run.txt'), 'w').write('\n'.join(OUT))

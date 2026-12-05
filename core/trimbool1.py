@@ -170,6 +170,89 @@ def loop_integrity(uv):
                 crossings=loop_self_crossings(P)['count'])
 
 
+def patch_open(S, uv_loop, K=10, z=None):
+    """One trimmed patch as an OPEN surface: the exact rim ring plus K-1 concentric interior rings, no base and no wall. Two
+    patches that must share one curve are two of these whose rims are the same curve; whether they are is a measurement
+    (seam_gap), not an assumption. z=None takes the surface heights; z=const builds the flat patch at that height, which is how
+    a cap and its base are the two patches of one shell."""
+    uv = _dedup_loop(uv_loop)
+    s_ = 0.0
+    for i in range(len(uv)):
+        j = (i + 1) % len(uv)
+        s_ += uv[i, 0] * uv[j, 1] - uv[j, 0] * uv[i, 1]
+    if s_ < 0:
+        uv = uv[::-1].copy()
+    n = len(uv)
+    P0, vis = _seed(uv)
+    V, top = [], {}
+    for k in range(1, K):
+        t = k / float(K)
+        top[k] = []
+        for i in range(n):
+            q = P0 + t * (uv[i] - P0)
+            w = S.point(float(q[0]), float(q[1]))
+            V.append((float(w[0]), float(w[1]), float(w[2]) if z is None else float(z)))
+            top[k].append(len(V) - 1)
+    rim = []
+    for i in range(n):
+        w = S.point(float(uv[i, 0]), float(uv[i, 1]))
+        V.append((float(w[0]), float(w[1]), float(w[2]) if z is None else float(z)))
+        rim.append(len(V) - 1)
+    ap = len(V)
+    w = S.point(float(P0[0]), float(P0[1])); V.append((float(w[0]), float(w[1]), float(w[2]) if z is None else float(z)))
+    F = []
+    for i in range(n):
+        j = (i + 1) % n
+        F.append((ap, top[1][i], top[1][j]))
+    for k in range(1, K - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            a, b = top[k][i], top[k][j]; c, d = top[k + 1][j], top[k + 1][i]
+            F.append((a, c, b)); F.append((a, d, c))
+    for i in range(n):
+        j = (i + 1) % n
+        F.append((top[K - 1][i], rim[j], top[K - 1][j])); F.append((top[K - 1][i], rim[i], rim[j]))
+    return dict(V=np.array(V, float), F=np.array(F, int), rim=rim, rim_xyz=np.array([V[i] for i in rim]),
+                seed=P0, K=K, n_top=n)
+
+
+def seam_gap(rimA, rimB):
+    """How far apart two boundary curves are, both directions: mean and max of the point-to-polyline distance. This is the
+    measurement a seam audit needs, and it is a measurement that can fail - a seam that is 10 mm apart reports 10 mm."""
+    def _to_seg(P, Q):
+        d = np.full(len(P), np.inf)
+        for k in range(len(Q)):
+            a = Q[k]; b = Q[(k + 1) % len(Q)]
+            ab = b - a
+            L2 = float(ab @ ab)
+            for i, p in enumerate(P):
+                t = 0.0 if L2 <= 0 else max(0.0, min(1.0, float((p - a) @ ab) / L2))
+                d[i] = min(d[i], float(np.linalg.norm(p - (a + t * ab))))
+        return d
+    dAB = _to_seg(np.asarray(rimA, float), np.asarray(rimB, float))
+    dBA = _to_seg(np.asarray(rimB, float), np.asarray(rimA, float))
+    return dict(max=max(float(dAB.max()), float(dBA.max())), mean=float(0.5 * (dAB.mean() + dBA.mean())),
+                a_to_b_max=float(dAB.max()), b_to_a_max=float(dBA.max()), n=len(rimA), n_other=len(rimB))
+
+
+def weld_and_check(parts, tol=1e-6):
+    """Assemble open patches into one body by welding coincident vertices, and return the body with bool1's topology. A seam
+    that does not coincide leaves boundary edges, so the weld is where a bad seam shows up as a count."""
+    V = np.vstack([np.asarray(p['V'], float) for p in parts])
+    F = []
+    off = 0
+    for p in parts:
+        F.append(np.asarray(p['F'], int) + off)
+        off += len(p['V'])
+    F = np.vstack(F)
+    key = np.round(V / tol).astype(np.int64)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    V2 = V[first]
+    F2 = inv[F]
+    F2 = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]
+    return V2, F2, len(V) - len(V2)
+
+
 def loop_self_crossings(uv):
     """Count the pairs of non-adjacent loop edges that cross, and return the first crossing point. A loop that crosses itself
     does not define an inside, so no body built from it can be a body of the trimmed surface - but a mask-only body still has a
