@@ -483,3 +483,80 @@ a probe. By their own standard those three numbers are A HYPOTHESIS ABOUT A MEAS
 survived by being quoted, and every quotation made them look more established. The probe is to be rewritten from the
 plate-edge definition in twr1.py so the three field distances print with the plate's own coordinates beside them; if it
 returns different numbers, these do not stay on any sheet unlabelled.
+
+## pass 78 - the plate-edge check reproduces, and the plates are not where its nominal says
+
+THE INSTRUMENT EXISTS AND IT IS A PRINT IN THE BUILD. scenes/twr1.py line 486 prints, every build, the field at the
+plate's outer edge against TERRACE_PROJ = 1.2. My earlier entry in pass 77 headed these numbers "uninstrumented" and
+that heading was wrong: they are measured and reproducible, and I could not find them because I searched my probe
+scripts and the check is a print. A number I cannot find the instrument for is a number whose instrument I have not
+looked for in the right place.
+
+WHAT IT PRINTS, current tree, 200x200 build 42.5 s:
+  [terrace] loop-vs-field at the plate edge, 0.002 u below each step (nominal 1.20, never matched):
+    [(30.0, 0.16), (60.0, 1.62), (90.0, 1.45)]
+  against the nominal 1.20:  -1.04 / +0.42 / +0.25. The sign flips between the first and the other two, so this is not
+  a constant offset and not a scale error. IT IS A GEOMETRY FAULT IN THE PLATE, produced by a placement fault at the
+  step: the plate's outer edge is BUILT from _loop(max(0.0, u - 0.002)) and the field at that point is 0.16, 1.62 and
+  1.45 m from the envelope. The plate does not meet the building at z 60 by 1.62 m and sits inside it by 0.16 m at z 30.
+  "The plates are where the loop puts them" is a restatement, not a finding: the loop puts them where the label and the
+  nominal both deny.
+
+THE CONTROL, AND IT DECIDES WHICH ONE IS THE SUBJECT. The field is right and the loop's step placement is wrong.
+  [terrace] CONTROL u=0.125  loop point (-14.351, -5.840,  15.698)  field -0.070  nominal 0.000
+  [terrace] CONTROL u=0.375  loop point (-12.456, -4.569,  47.115)  field -0.010  nominal 0.000
+  [terrace] CONTROL u=0.625  loop point ( -9.632,  0.173,  78.650)  field -0.039  nominal 0.000
+  [terrace] CONTROL u=0.875  loop point (-12.268, -1.142, 106.534)  field -0.475  nominal 0.000
+  Three points agree to within 0.07 m away from any step, so the loop and the field agree there and the step edge is
+  what parts them. THE FOURTH IS PLACED BY ARITHMETIC AND INHERITS THE FAULT IT TESTS: u is not a height (the rail is
+  not linear in u; u = 0.25/0.50/0.75 sat at z 31.4/62.99/93.01 before the step was keyed to height), so u 0.875 is not
+  at a height anyone chose and its -0.475 m is the map drifting, not a surface disagreement. Three points are placed by
+  a property, one by arithmetic, and only the first three are evidence.
+  WHAT MAKES THE CONTROL SIMPLE: the mid-interval heights are at least 0.25 u (about 30 m) from any step and the
+  section has no other discontinuity in that span. That is a property of TERRACE_EVERY 8 floors x FLOOR_H 3.75, not a
+  choice made to flatter the number.
+
+THE PRINT'S LABEL IS THE SMALLEST OF THE THREE THINGS WRONG. A label that disagrees with its number does not make the
+number a labelling problem - it makes the number unread, and the number is still a measurement of the geometry. The line
+now reads "loop-vs-field at the plate edge, 0.002 u below each step (nominal 1.20, never matched)" and the check prints
+the quadruple (u, the loop's point, the field's value, the nominal) so the reader can see which of the four moves.
+OPEN, and it decides the panel: whether 1.20 is the intended horizontal setback or the intended distance to the surface
+is a question the print was never asking, and the plates are not at 1.20 by any reading since 1.20 appears nowhere in
+the three. The terrace plates are on the band panel, and the panel does not go on the sheet without this stated.
+
+## pass 79 - state at the stop: four things closed, one fault found, one edge never measured
+
+THE FINDING, FIRST, because the morning should read this before anything else: THE TERRACE PLATE'S OUTER EDGE IS OFF THE
+ENVELOPE BY 0.16 / 1.62 / 1.45 m AT z 30 / 60 / 90, against a nominal of ON IT. rail1.field is signed positive outside,
+so all three stand PROUD: the z 30 plate is 1.04 m too tight to the building and the z 60 and z 90 plates stick out 0.42
+and 0.25 m too far. The sign flip is in the miss, not in the plates.
+THE INNER EDGE IS UNMEASURED. A feature defined by two edges cannot be called correct when only one has been measured,
+and the step the plate actually spans has never been printed against the declared SETBACK of 2.20 m.
+
+THE CHECK THAT SHOULD HAVE CAUGHT IT NEVER COMPUTED THE QUANTITY IT NAMED. TERRACE_PROJ = 1.2 is documented as "metres
+the field is queried out to"; the code queries the raw loop point and never applies the offset, so a point on the lower
+envelope reads 0.000 and a point 1.20 m out would read +1.200 - and the check asks about neither. Three quantities had
+been collapsed into one line: the setback (2.20), the query offset (1.20), and the plate edge's own distance from the
+envelope (0.16 / 1.62 / 1.45). The print reported the third under the label of the first.
+
+THE PLAN SCALE IS DERIVED AT BUILD TIME. Half-max on the plan's own render reads 6.041 px/m over 265 rows; the bounding
+box at threshold 24 read 6.107 and the sheet was resampled from the recording. The caption, the resample factor and the
+scale check now all read one derived number, and the factor came out 1.0823 against the camera ratio 2600/2400 = 1.0833,
+0.09 per cent apart. The sheet's scale line prints it with an assert on the residual.
+  NOTE FOR ANYONE WHO MEASURES THE PLAN PANEL ON THE SHEET: the threshold-24 mask reads 6.349 there, 2.9 per cent below
+  the 6.539 it is placed at. That is not a scale error - it is LANCZOS ringing sitting under the mask on a resampled
+  edge, the same artifact as the old 6.261. The scale that counts is 6.041 measured on the un-resampled render.
+
+THE CIRCULAR LINE IS GONE. My first scale check read "6.107 x 1.0706 = 6.539, residual 0.0 px", and 1.0706 was
+px_per_m / _own0, so the residual could only ever be zero. The cure was not a better ratio but removing the second value
+of the same quantity.
+
+THE BAND PANEL IS EXPLAINED AND CLOSED. The scene prints its own camera; with the real camera the deck column
+ray-casts to the deck at every row and the normals name three surfaces - flat walking plane (0 deg) outboard, a 15.5 deg
+chamfer at r 19.15-19.56, and the wall at 82 deg at r 18.95. Deck width 1.702 m, outer rim row 163.3, inner rim row
+426.4. My 24 degrees is withdrawn: a differenced slope is an approximation of a normal, and the normal is the
+measurement. Panel drawing: renders_adv1/p71_band10_dim.png.
+
+NEXT RUN, IN ORDER: (1) the three prints - offset the plate edge 1.20 m outward and query expecting +1.20 (tests the
+field), the raw plate-edge field (tests the plate), and the step the plate spans against 2.20 (tests the inner edge);
+(2) fix the loop's step placement; (3) the band panel onto the sheet with the plate fault carried as numbers.

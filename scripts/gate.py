@@ -229,14 +229,62 @@ def committed_blob_check(root, ref='HEAD'):
     return dict(checked=len(ents), problems=problems)
 
 
+# ----------------------------------------------------------------------------------------------------------------------------
+# THE BLOBS A COMMIT IS ABOUT TO ADD. A binary that is only validated on the way out is validated too late: the truncated export
+# was written, staged, committed and pushed without anything opening it, and the first thing to read it was a gate, days later,
+# in somebody else's clone. This opens the STAGED bytes - what the commit will actually contain - so a truncated artefact fails at
+# the commit that made it, while the agent that made it still has the build in hand. Cost is milliseconds per staged file because
+# it looks only at this commit's paths and never at history. LIMIT, same as _blob_ok: it is structural - the archive opens and the
+# container's own directory reads - and it does not decompress every member.
+def staged_blob_check(root):
+    """Binary artefacts staged in the index, opened from the staged blob. Returns counts and named problems with their sizes."""
+    lst = subprocess.run(['git', '-C', root, 'diff', '--cached', '--name-only', '--diff-filter=AM', '-z'], capture_output=True)
+    if lst.returncode != 0:
+        return dict(checked=0, problems=[], staged=0,
+                    note='not a git work tree (%s)' % (lst.stderr.decode('utf-8', 'replace').strip()[:120] or 'diff failed'))
+    paths = [q.decode('utf-8', 'replace') for q in lst.stdout.split(b'\x00') if q]
+    paths = [q for q in paths if q.lower().endswith(BLOB_READ)]
+    problems, checked = [], 0
+    for q in paths:
+        got = subprocess.run(['git', '-C', root, 'cat-file', 'blob', ':' + q], capture_output=True)
+        if got.returncode != 0:
+            problems.append('%s: the STAGED blob could not be read (%s)' % (q, got.stderr.decode('utf-8', 'replace').strip()[:100]))
+            continue
+        checked += 1
+        okk, why = _blob_ok(q, got.stdout)
+        if not okk:
+            _n = len(got.stdout)
+            _sz = ('%.2f MB' % (_n / 1e6)) if _n >= 1000000 else (('%.0f kB' % (_n / 1000.0)) if _n >= 1000 else ('%d bytes' % _n))
+            problems.append('%s: %s (%s)' % (q, why, _sz))
+    return dict(checked=checked, problems=problems, staged=len(paths))
+
+
 def main():
     args = [a for a in sys.argv[1:]]
     record = '--record' in args; compare = '--compare' in args; check = '--check' in args; only_blobs = '--blobs' in args
+    staged_only = '--staged' in args
     # THE BLOB LOAD IS A CHECK, NOT A GATE: it opens every committed binary artefact and takes about two minutes on a full clone.
     # It says whether the committed bodies still load - information you want AFTER the object exists on origin, not a precondition
     # for creating it. --no-blobs is what commit.sh runs before the push; scripts/check_tree.sh runs the load after it.
     no_blobs = '--no-blobs' in args
     args = [a for a in args if not a.startswith('--')]
+    if staged_only:     # commit.sh: the blobs THIS commit stages, opened BEFORE the commit exists. Exit 1 refuses the commit.
+        try:
+            _r = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+            root = _r.stdout.strip() if _r.returncode == 0 and _r.stdout.strip() else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        except Exception:
+            root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        st = staged_blob_check(root)
+        print('staged blobs: %d checked, %d would not open%s' %
+              (st['checked'], len(st['problems']), (' - ' + st['note']) if st.get('note') else ''))
+        for msg in st['problems']:
+            print('    BROKEN %s' % msg)
+        if st['problems']:
+            print('A STAGED BLOB THAT DOES NOT OPEN IS NOT COMMITTED. The commit was refused before it existed, so the half-written '
+                  'bytes never reach the object store. Re-export it from its own build - do not copy another pass\'s file over it: '
+                  'bytes that do not match the code that wrote them are a provenance fault of their own.')
+            sys.exit(1)
+        sys.exit(0)
     if only_blobs:      # scripts/check_tree.sh: every committed binary artefact, opened from its blob, and nothing else
         blobs = committed_blob_check(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         print('committed blobs: %d checked, %d would not open%s' %

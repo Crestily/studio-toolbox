@@ -1222,3 +1222,84 @@ nothing imports either by name, so it is a latent trap rather than a fault; note
 another agent's notes may cite the path). Shared-module resolution: scenes importing bool1, surf1 and spatial1 all resolve to
 core/ (verified by import, not by grep). Core imports all load; thresholds and ladder1 are engine modules and load as engine.*.
 Other agents' logs: no breakage reported against tonight's changes; the layout agent's four scene renames are its own and already done.
+
+## 19:31 - the 28 never-run sites were all guards, and the pin gate now refuses an unexecuted check
+Read the sites, as ordered. THE 28 NEVER-RUN SITES ACROSS 7 FILES WERE ALL GUARDS - every one a chk('...', False) inside a try whose
+call is supposed to raise, so "never ran" is their normal state and their absence is the pass. Classified by shape in core/pinrun.py
+(_is_guard), sites carry their kind, and the file line reports guards as a count, not as a problem:
+  test_precond1 20, test_refine1 11, test_prov1 10, test_sheet1 10, test_thresholds 5, test_iso1 3, test_cap_ellipse 2.
+So the honest number was always ZERO unexecuted checks, and the 28 was the counter's arithmetic, not the suite's fault. Same class as
+the 185/185 double count: when a count looks like a dead check, suspect the instrument first.
+LAW, from main, and it is the one that found this: A FIXED INSTRUMENT THAT REPORTS A WORSE NUMBER HAS FOUND WHAT THE BROKEN ONE COULD
+NOT SEE.
+Then the flip, on the corrected count: a file whose check sites did not all execute now REFUSES the gate. Proved twice, both exit 1
+naming the file - a chk(..., True) inside `if x > 5` with x=1 ("1 of 2 check site(s) NEVER RAN (line 3)"), and a pin nobody calls
+(0 of 1 executed). A guard is not counted as unexecuted, and a zero-site file is a refusal unless it is a NAMED exception:
+ZERO_SITE_OK = {core/test_cellalign.py: 'expression style: ok &= <cond>, ...'}. The tail of the pass line says both counts.
+Full set: 21 FILES, 460 ASSERTIONS EXECUTED, 0 unexecuted sites, 1 not counted (cellalign), seam 58.5 s, whole gate ~73 s.
+
+## 19:31 - fold_probe: two files, one name, do not merge
+core/fold_probe.py (89 lines) and scripts/fold_probe.py (11 lines). Different files, no import by name, do not merge. Not renamed:
+another agent's notes cite the paths, and a rename is not a small safe fix.
+
+## 19:31 - a binary is now opened at COMMIT time, from the STAGED bytes
+The truncated export was written, staged, committed and pushed without anything opening it; the first reader was a gate in somebody
+else's clone. Validating on the way out is too late. gate.py --staged opens the staged bytes of every binary artefact this commit
+adds or CHANGES - a pass rewrites its export in place, so M is the common case and an added-only check would miss the fault that
+started this - reads the index blob, and prints "staged blobs: N checked, K would not open" plus "BROKEN <path>: <exception> (5.89
+MB)". commit.sh runs it before `git commit`, exits 7 with the named file, and a 20 s bound that expires says so rather than blaming a
+blob. Cost: milliseconds, this commit's paths only, never history.
+LIMIT, in the function: structural - the archive opens and its container directory reads; it does not decompress every member.
+Pinned in core/test_gate_staged.py: the STAGED bytes are what is read (a good working copy does not save the commit), the failure
+names path, exception and size, a staged text file is not counted, a bad file that is NOT staged is not counted, and the exact
+command commit.sh runs exits 1 - then exits 0 once the whole file is staged.
+LAW, from main: A BINARY THAT IS ONLY VALIDATED ON THE WAY OUT IS VALIDATED TOO LATE.
+
+## 19:33 - P0: a successful push reported itself as a failure, for thirteen minutes
+scripts/commit.sh printed "$MSG$DRIFT_NOTE" ON THE SUCCESS PATH (twice: the first push and the retry loop). DRIFT_NOTE is only ever
+ASSIGNED inside the drift branches, so under `set -u` it was unbound on a plain run - and the script died AT THAT LINE, which is AFTER
+the push succeeded and BEFORE post_push_checks ran. Every push through commit.sh since b1ae456 (19:19:28) ended with
+"scripts/commit.sh: line 219: DRIFT_NOTE: unbound variable" and exit 1: it read as a failure, post_push_checks never ran, and the
+correct reaction to a failure - push again, re-run both gates - is exactly the wasted work. 33 commits landed in that window. Nothing
+about their measurements is wrong (the tree they measured is the tree they pushed); what is missing is the post-push blob check, which
+by construction did not run for any of them.
+Fixed both ways: DRIFT_NOTE="" where the push variables are declared, and ${DRIFT_NOTE:-} at both print sites.
+LAW, from main: A SUCCESS PATH THAT CANNOT REACH ITS OWN POST-CHECK IS A SUCCESS PATH THAT REPORTS FAILURE, AND IT MAKES EVERY USER OF
+IT DO THE WORK TWICE. Worse than a failing gate: a failing gate stops you, this one lets you succeed and tells you that you did not.
+
+## 19:33 - the npz story, closed with its mechanics
+exports/twr1_mesh.npz was removed upstream in 998ec2d at 16:50:49; the kernel's clone still carried it as a committed blob, hash
+8d9c2f7, 5,891,720 bytes, and was 417 commits behind, including c4631d4 (the try/except) and 97996fa (the committed-blob check).
+`git status` was CLEAN the whole time, because git status reads the working tree and a broken committed OBJECT is invisible to it.
+LAW: A CLEAN WORKING TREE SAYS NOTHING ABOUT THE OBJECTS. Every check that reads the disk passes on a repository whose committed blobs
+are broken - which is why the committed-blob check is a third fix and not a nicety.
+LAW: A GATE THAT FAILS WITHOUT NAMING ITS SUBJECT SENDS EVERYONE TO THE WRONG PLACE CONFIDENTLY, AND THE MORE CAREFUL THEY ARE THE
+LONGER THEY LOOK. Second appearance tonight in different clothes (an error naming the check rather than the object).
+
+## 19:33 - the 28 sites, classified, and the gap that replaces them
+61 guards across 7 files (test_precond1 20, test_refine1 11, test_prov1 10, test_sheet1 10, test_thresholds 5, test_iso1 3,
+test_cap_ellipse 2). Genuinely unreachable check sites: 0. So the "28 never-run sites" were never dead checks - they were failure
+branches, and the counter was reporting the class it could not see.
+LAW, from main: AN UNEXECUTED CHECK AND AN UNREACHED CHECK ARE NOT THE SAME THING. A check that does not run because the code took the
+error path is a PASS. A check that does not run because nothing can reach it is dead. A counter that cannot tell them apart reports the
+first as the second, and its number goes UP when the instrument gets better.
+THE REAL GAP, and it is bigger than the counter was: 0 of the 61 guards has ever been made to fire. A guard runs only when the thing it
+guards fails, and no pin forces that failure, so every one of them is an assertion whose message and condition have never been
+executed. LAW, from main: A CHECK THAT ONLY FIRES ON FAILURE HAS NEVER BEEN TESTED BY A PASSING RUN. Its existence proves nothing about
+its correctness; only a deliberate failure does. Named gap, not a fix: proving a guard means breaking the guarded call on purpose.
+
+## 19:35 - MUTATION TESTING IS THE OPEN WORK: 0 of 61 guards have ever fired
+Count and files, so "0 of 61" is not read as "0 problems": test_precond1 20, test_refine1 11, test_prov1 10, test_sheet1 10,
+test_thresholds 5, test_iso1 3, test_cap_ellipse 2 - 61 guards, 7 files, 0 ever made to fire.
+LAW, from main: A GUARD THAT HAS NEVER FIRED IS A HYPOTHESIS ABOUT A FAILURE PATH, NOT A CHECK. Its condition may be wrong, its message
+may be wrong, and its branch may raise a second exception that hides the first, and none of that is knowable from a green run.
+Proving one means breaking the guarded call on purpose: mutation testing, tomorrow's work, not tonight's.
+PARTIAL PROOF DONE: the dominant shape here is `try: <call that must refuse>; chk(name, False)`, so the condition is the constant False
+and reached is failed. Injected on a copy: the same file with one guarded call made to NOT refuse prints
+"FAIL 1.2 mm vane at 6 mm cell refused" and exits 1, while the unchanged file prints ALL OK. The pattern is proved; guards whose
+condition is a real expression are not, and those are the ones a firing test would show to be wrong.
+
+## 19:35 - "1 not counted" now names its file
+The gate tail prints the count and the file: "..., 0 file(s) with unexecuted sites, 1 not counted (core/test_cellalign.py)". Two agents
+in one evening read the bare count and could not tell which file it was, because the name lived only inside ZERO_SITE_OK. A count whose
+subject you have to go and look up gets reported as a mystery.

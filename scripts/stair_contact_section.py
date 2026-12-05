@@ -188,7 +188,11 @@ def main():
         png = os.path.join(a.out, 'contact_station_%02d.png' % st)
         s, region = SP2.render(out, ctr, frame_m, a.cell, png,
                                'stair_rail   pass 01   CONTACT   rail over nosing, tread %d   build %s' % (st, BH),
-                               [REPAIR, 'RADIAL SECTION at tread %d (azimuth %.2f deg): rail and tread cut and capped, '
+                               [REPAIR,
+                                'THIS SHEET HAS NOT PASSED ITS OWN READ-BACK. It is a drawing without a verified number on '
+                                'it: the height it is meant to show is supported by the section panels and the four-view '
+                                'height line, not by this file.',
+                                'RADIAL SECTION at tread %d (azimuth %.2f deg): rail and tread cut and capped, '
                                 'cut faces dark.' % (st, np.degrees(ph)),
                                 'nosing top to rail top, measured back off this file: see the report; cell %.3f m '
                                 '(coarse build), extracted not bisected.' % (a.max_edge,)],

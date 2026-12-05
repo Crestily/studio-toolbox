@@ -483,7 +483,23 @@ if not SECTION_ONLY:
                  'OK' if _rmin > (SETBACK + 0.05) * 0.5 else 'FOLDS'))
         add('slab', rail1.ring_band(_out, width=SETBACK + 0.05, height=PLATE_T, rim=RIM_PLATE))
         _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
-    print('[terrace] level z, field at the plate edge (should equal %.2f): %s' % (TERRACE_PROJ, _terrace_check))
+    # THIS LINE DOES NOT MEASURE THE SETBACK. It asks the field how far a loop point two thousandths of u below a
+    # step is from the surface; the control below shows the loop and the field agree to 0.07 m away from a step, so a
+    # non-zero reading here is the loop's step placement and not the setback. The nominal is printed because the
+    # quantity it was meant to be is 1.20, and none of the three has ever matched it.
+    print('[terrace] loop-vs-field at the plate edge, 0.002 u below each step (nominal %.2f, never matched): %s'
+          % (TERRACE_PROJ, _terrace_check))
+    # THE CONTROL FOR THE LINE ABOVE. The plate edge is taken from a loop on the envelope, then the field is asked how
+    # far that point is from the surface. If the loop and the field agree, a point the loop places ON the surface reads
+    # 0.00. This control queries mid-interval heights, where no step is within reach, so a non-zero reading there is the
+    # loop and the field disagreeing and not the step's doing.
+    _ctrl = []
+    for _u in (0.125, 0.375, 0.625, 0.875):
+        _p = _loop(_u)[:1]
+        _ctrl.append((round(_u, 3), round(float(rail1.field(_p, _RAIL, _N, _B, section)[0]), 3)))
+    for _u, _v in _ctrl:
+        _p = _loop(_u)[:1]
+        print('[terrace] CONTROL u=%.3f  loop point (%.3f, %.3f, %.3f)  field %+.3f  nominal 0.000' % (_u, _p[0, 0], _p[0, 1], _p[0, 2], _v))
 
 
 MESHES = {k: merge(p) for k, p in G.items() if p}

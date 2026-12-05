@@ -215,3 +215,110 @@ commit, and it is the builder's pin, so it moves with the builder's agreement ra
 defaults to 0 and everything above is measured behind the switch.
 REGRESS at SWEEP_CAP=1: 8 arrays changed (horse 0.212, flat 0.0122, round 0.0713, shape_round 0.0849, roll 0.0126,
 pieces 0.0122, pieces_phi 0.0558, integer 0.0122) - the band plus this cap, deliberate.
+
+## 16:48 - the cap gate is right and it is NOT the eagle's regression: a gate that excludes almost nothing is a cost
+State for whoever picks this up, so nobody redesigns a gate that was never wrong:
+1. THE GATE IS IN THE PER-CALL PATH. core41.py line 881 `if cap_limit:`, lines 908-909 the reach-cylinder test. The
+   per-call fallback sets cap_limit = 1, so it runs the GATED search, not the 17-evaluation one. Step "put the gate in
+   the other path" is already done.
+2. THE EAGLE'S REGRESSION IS REAL AND IS NOT THAT. Its builds were 35 to 40 s at EH = 0.006 this evening and are now over
+   115 s at the same cell, and over 115 s at EH = 0.01, with the cap line reporting SECTION-FOLLOWING per bone. The
+   freeform went the other way (over 100 s -> 35.7 s) because it is ONE object with two caps while the eagle is many
+   bones with many caps.
+3. A GATE THAT EXCLUDES ALMOST NOTHING IS NOT A GATE, IT IS A COST. The gate is a spatial test on the cap's own reach
+   cylinder, designed on a fat cap where most of the cap box is outside it. A THIN section has a thin cylinder, so nearly
+   its whole cap box is inside and the test costs more than it saves. That is why cost scales with CAP COUNT rather than
+   with points, and it is the same law as the tip search's first gate in a different dress: the gate has to be keyed on
+   what makes the work unnecessary, not on a shape that is only exclusionary in one regime.
+4. THE TEST THAT SETTLES IT, 20 minutes: ONE bone with one cap against the same bone cut in two, at the same cell. If the
+   time doubles per cap rather than per point, the cost is the per-cap exact outline evaluation for G and the fix is to
+   evaluate G on the SECTION OUTLINE THE BODY ALREADY BUILDS - reuse it, do not rebuild it per cap. If it does not double,
+   it is the search, and the fix is fewer evaluations.
+5. DO NOT RETIRE SWEEP_CAP AND DO NOT TOUCH THE GATE until that number exists. Both are correct as they stand; the
+   regression is elsewhere.
+
+## 19:26 - the cap's max is not the cap's: 2.413 mm sits inside the BODY, and the cap's own number is p99 0.41 mm
+20000 points within 3 mm of the surface, w/h 4 n 5, section-following cap: median 0.0073 mm, p95 0.0965, p99 0.4135,
+max 2.413. Every point in the tail sits at t = -0.07 to -0.09, i.e. 2 to 3 mm INSIDE the body before the cap begins, at
+the outline's corner angles (16, 36, 158, 174, 192, 342 deg). So the cap's own number is p99 = 0.41 mm, and the 2.2 mm
+maximum belongs to the section's corner within 3 mm of the end plane.
+  TWO MEASUREMENTS THAT AGREE AT THE SAME VALUE MAY BOTH BE MEASURING THE SAME THIRD THING. The dome and the
+  section-following cap both read 2.2 mm, which looked like the new cap matching the old one and was actually both
+  instruments reaching the section's corner. Reproduction is the usual test for a suspicious number and here it was the
+  trap: ask what each measurement INCLUDES before letting them corroborate each other. Beside "two numbers that share a
+  guess are one number", that is the second way agreement lies - sharing a subject rather than an input.
+  A MAX IS A PROPERTY OF THE WORST POINT, NOT OF THE FEATURE. If the worst point is outside the feature, the max is not
+  the feature's number and quoting it makes the feature look twenty times worse than it is. Print the max's location, or
+  print the percentile, or both.
+- TANGENT JUMP AT THE RIM, INHERITED BY DESIGN, both numbers: 2.1 deg at w/h 4 n 5 and 0.7 deg at w/h 1 n 2. The jump
+  tracks the section's CORNER SHARPNESS, so a cap that follows the outline inherits the corner; smoothing it away would
+  be the fault. Read the 2.1 with the 0.7 beside it, or it looks like a defect.
+- p99.9 by tenth of t across the cap: 0.63 0.97 0.80 0.86 0.83 0.90 1.35 0.23 0.26 1.04 mm - flat, no band at any
+  station. That is the positive control for the key-blend question in a different place: a cap built as the sweep's own
+  limit does NOT band where the dome did, so the dome's banding was a property of the DOME'S CONSTRUCTION, not of caps,
+  sweeps or the blend. A negative result in a comparable place is the strongest kind of control: it says the mechanism is
+  local to the construction, not to the tool.
+
+## 19:27 - the dome does NOT band either: both caps are flat across the cap, and the max is the same body-side corner
+Same instrument, 20000 points within 3 mm, w/h 4 n 2 (an ellipse, so the dome is reachable and the per-call fallback does
+not promote it):
+  dome  p99.9 by tenth of t: 0.17 0.17 0.16 0.16 0.13 0.13 0.11 0.10 0.16 0.73 mm; median 0.0073, p95 0.0709,
+        p99 0.2768, max 2.353 at t = -0.063
+  section-following, same section: flat to 0.17 as well; cap's p99 0.41 mm at w/h 4 n 5
+So the two caps do NOT differ by banding. Both are flat across the cap except a rise at the last tenth (the tip, 0.73),
+and both put their maximum at the SAME body-side corner, t = -0.063 and -0.067. Two caps, one behaviour, one shared
+corner. That is a result about caps as a class, and it is silent about the key blend.
+  AN INSTRUMENT POINTED AT A QUESTION IT CANNOT REACH IS NOT A NULL RESULT, IT IS A NULL INSTRUMENT. My test section is
+  CONSTANT along u; a key-blend band is a step in w, h and the coefficients at every key, so a section that never steps
+  cannot show one. "Neither cap bands" is a statement about the test, not about the blend. A measurement that cannot
+  reach its question can still answer a different one - record the different one under its own name.
+  The family, now complete: agreement lies by SHARING AN INPUT (two numbers, one guess), by SHARING A SUBJECT (the dome
+  and the cap both reaching the section's corner at 2.2 mm), and by SHARING NOTHING WITH THE QUESTION (a constant
+  section asked about a stepping one). All three look like answers.
+
+## 19:27 - PLAN, not yet run: the stepping-section test for the key blend, with its prediction written first
+Build a sweep whose section STEPS at keys - w and h taking different values at consecutive keys - then the p99.9 series
+by tenth of u WITH THE KEYS MARKED.
+  PREDICTION, WRITTEN BEFORE THE TEST: if the blend is the author, the series shows A BAND CENTRED ON A KEY with the
+  inter-key intervals FLAT. If it rises across the whole key interval instead of peaking at the key, the blend is not
+  doing it and the cause is in the section interpolation itself. Recorded now so the result cannot be read to fit
+  whichever answer arrives.
+A stepping-section case is a new scene file, so it waits behind the corrupt npz in its own commit.
+
+## 19:33 - the key blend does NOT band: the same geometry with the keys removed reproduces the band to four decimals
+scripts/probe_key_blend_band.py, run on fc40dcd. 0.30 m straight run, section stepping 30->50, 50->28, 28->46 mm at
+keys 0.20/0.26, 0.45/0.50, 0.72/0.78, 20000 points within 3 mm of the surface, p99.9 by twentieth of u:
+  A  keys carry the step      p99.9 2.1214  median 0.0955  p99 1.1735  max 2.992 mm
+                              ramp bins 1.85 (0.20)  2.93 (0.45)  1.54 1.48 (0.70 0.75); flat bins 0.59 to 0.87
+  B  same keys, every w,h equal   p99.9 0.6563  max 1.441 mm, flat 0.56 to 0.67 in EVERY bin
+  C  same geometry, NO keys   p99.9 2.1214  p99 1.1735  max 2.992 mm, and the whole 20-bin series identical to A
+  1.0-1.5 mm shell, which is the discriminator (it holds the distance fixed): A 1.29 0.63 0.44 0.48 0.53 1.97 0.26 ...
+  C 1.29 0.63 0.44 0.48 0.53 1.97 0.26 - the same numbers.
+The prediction at 19:27 had two branches and the answer is a third: the author is neither the blend nor the section
+interpolation but the DISTANCE ESTIMATE. C removes the key code entirely - one plain outline, w and h from a smoothstep
+section function - and reproduces A on every statistic, so the band follows the geometry's rate of change and not how
+the geometry got there. Where the flare turns 50 -> 28 mm over 15 mm of path the surface's radius of curvature is about
+2.5 mm, the same order as the measurement distance (up to 2.5 mm), and a first-order form is what "exact on the surface,
+first-order away from it" says it should be there. Not a defect, and not the blend.
+  A PREDICTION WITH TWO BRANCHES CAN BE ANSWERED BY NEITHER. The test that settles "is it the blend" is not a case that
+  steps at keys - both of the branches' cases still have the blend in them - it is the same geometry with the keys
+  removed. A/B has to separate the mechanism, not the settings.
+  B is the control that blocks the other misreading: the keys machinery with nothing to interpolate is flat to 0.66 mm,
+  so the PCHIP path costs nothing on its own.
+  u = 0 reads 1.14 - 1.15 in ALL THREE cases including B, so it is the cap plane at that end and not a key; the other
+  end (0.95) reads 0.64 - 0.78. Unexplained, and named here rather than smoothed away.
+
+## 19:33 - four laws from the stale base, all of them instruments that lie by omission
+- A CLEAN WORKING TREE SAYS NOTHING ABOUT THE OBJECTS. git status reads the working tree; the truncated export was a
+  COMMITTED blob (8d9c2f7, 5,891,720 bytes) and no command against the disk could have shown it. The question nobody
+  asked was how far behind the clone was - 417 commits, past the deletion (998ec2d) and the gate hardening (c4631d4).
+- A GATE THAT FAILS WITHOUT NAMING ITS SUBJECT IS DIAGNOSED AS A FAILURE OF THE WRONG THING, by everyone, every time.
+  The old gate died with BadZipFile and no filename, and three agents spent an evening hunting a corrupt file that had
+  already been deleted upstream.
+- A CHECK THAT RUNS ONLY AS PART OF A LARGER SCRIPT INHERITS EVERY FAULT OF THAT SCRIPT. The post-push blob check was
+  correct and never ran: commit.sh prints $DRIFT_NOTE on the success path, that variable is only assigned inside the
+  --push branches, and set -u killed the script three lines after a push that had already worked. Ran it by hand on the
+  pushed tree: 1640 committed blobs checked, 0 would not open.
+- A SCOPED RESULT MUST CARRY ITS SCOPE COUNT IN THE SAME LINE AS ITS VERDICT, or the verdict is read as universal.
+  "ALL OK, 0 FILES IN SCOPE, 0 SKIPPED BY SCOPE, 0 EXPECTED RED" is honest only with the parenthetical that says 0 pins
+  were in scope against 20 skipped, and a scoped pass should be closed with a full run of the same check.

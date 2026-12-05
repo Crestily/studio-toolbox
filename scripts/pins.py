@@ -42,6 +42,13 @@ STATE_FILE = os.path.join(ROOT, 'scripts', 'pin_state.json')
 # 180 s across clones, so bounding the TOTAL bounds which clone you are on rather than whether the code regressed.
 PER_PIN_TIMEOUT = int(os.environ.get('STUDIO_PIN_TIMEOUT', '100'))
 
+# ZERO SITES IS A REFUSAL OR A NAMED EXCEPTION, NEVER A PASS (docs/AUTHORING.md). A file whose checks are neither `assert` nor
+# `chk(...)` reports 0 of 0, which reads exactly like a file where everything ran and nothing failed. It is the opposite: it is a
+# file the counter cannot see. Each entry here names the file AND the style that puts it out of reach.
+ZERO_SITE_OK = {
+    'core/test_cellalign.py': 'expression style: ok &= <cond>, printed per configuration - no assert, no chk(...)',
+}
+
 
 def gate_set():
     if not os.path.exists(SET_FILE):
@@ -209,17 +216,26 @@ def run(rel):
         except OSError:
             pass
     if rc == 0:
-        ids = {i for i, _ in parsed}
+        ids = {i for i, _, k in parsed if k == 'check'}
+        guards = {i for i, _, k in parsed if k == 'guard'}
         if n is None:
             problems.append('no "ASSERTIONS EXECUTED: N" line - the file did not report what it checked')
         elif n == 0 and not ids:
-            problems.append('ZERO check sites: not counted at all (its checks are neither assert nor chk)')
+            if rel in ZERO_SITE_OK:
+                problems.append('not counted, NAMED EXCEPTION: %s' % ZERO_SITE_OK[rel])
+            else:
+                problems.append('ZERO check sites and no named exception: the counter cannot see this file, which is not the same as '
+                                'a clean one (add it to ZERO_SITE_OK with its style, or give it assert/chk checks)')
         missing = sorted(ids - got)
         if missing:
-            where = ', '.join(str(ln) for i, ln in parsed if i in missing)
+            where = ', '.join(str(ln) for i, ln, _k in parsed if i in missing)
             problems.append('%d of %d check site(s) NEVER RAN (line %s)' % (len(missing), len(ids), where[:110]))
+        if guards:
+            problems.append('%d guard site(s) (chk(..., False): they run only when the thing they guard fails) - not counted as '
+                            'unexecuted checks' % len(guards))
     return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2),
-                n=n, parsed=len(parsed), sites=len(got), problems=problems)
+                n=n, parsed=sum(1 for _i, _l, k in parsed if k == 'check'), sites=len(got & {i for i, _l, k in parsed if k == 'check'}),
+                guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems)
 
 
 def load_state():
@@ -275,7 +291,7 @@ def main(argv):
     state = load_state()
     results = {}
     regressions = []
-    expected_hits, rot = [], []
+    expected_hits, rot, broken = [], [], []
     for rel in pins:
         r = run(rel)
         results[rel] = r
@@ -289,13 +305,17 @@ def main(argv):
                 print('%-34s %-7s %6.2fs  EXPECTED RED: %s - %s' % (rel, r['status'], r['seconds'], reg[rel]['commit'],
                                                                     reg[rel]['reason']))
             continue
+        if any('NEVER RAN' in q for q in (r.get('problems') or [])):
+            broken.append(rel)
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''
         if r['status'] != 'green':
             regressions.append(rel)
             flag = ('  <-- REGRESSION (green at %s)' % state.get('rev', '?')) if was == 'green' else \
                 '  <-- RED AND UNREGISTERED (not named in expected_red.txt; it was not green at the baseline either)'
-        _count = ('  [%d checks, %d/%d sites]' % (r['n'], r['sites'], r['parsed'])) if r.get('n') is not None else ''
+        _count = ('  [%d checks, %d/%d sites%s]' % (r['n'], r['sites'], r['parsed'],
+                                                     (', %d guards' % r['guards']) if r.get('guards') else '')) \
+            if r.get('n') is not None else ''
         print('%-34s %-7s %6.2fs  %s%s%s' % (rel, r['status'], r['seconds'], r['last'], _count, flag), flush=True)
         for _p in r.get('problems') or []:
             print('    CHECK %s: %s' % (rel, _p), flush=True)
@@ -304,6 +324,11 @@ def main(argv):
         print('pins: baseline recorded at %s (%d green, %d red)' % (rev(), sum(1 for r in results.values() if r['status'] == 'green'),
                                                                    sum(1 for r in results.values() if r['status'] != 'green')))
         return 0
+    if broken:
+        print('\nPIN GATE: %d file(s) whose checks did not all execute: %s' % (len(broken), ', '.join(broken)), file=sys.stderr)
+        print('A pin whose checks did not all execute is not a pin. The count exists only because the check ran; see the CHECK lines '
+              'above. A guard (chk(..., False) in a try whose call should raise) is not counted as unexecuted.', file=sys.stderr)
+        return 1
     if rot:
         print('\nPIN GATE: %d EXPECTED-RED test(s) now PASS: %s' % (len(rot), ', '.join(rot)), file=sys.stderr)
         print('An exemption that outlives its reason is a permanent permission. Delete the line from expected_red.txt and add the '
@@ -318,8 +343,12 @@ def main(argv):
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
     _total = sum((r.get('n') or 0) for r in results.values())
     _never = sum(1 for r in results.values() if any('NEVER RAN' in q for q in (r.get('problems') or [])))
-    _zero = sum(1 for r in results.values() if any('ZERO check sites' in q for q in (r.get('problems') or [])))
-    _tail = ', %d ASSERTIONS EXECUTED, %d file(s) with unexecuted sites, %d not counted' % (_total, _never, _zero)
+    # NAME THEM INLINE. Two agents in one evening read "1 not counted" and could not tell which file it was, because the name lived
+    # only inside the exemption list. A count whose subject you have to go and look up is a count that gets reported as a mystery.
+    _zero_files = [k for k, r in results.items() if any(('ZERO check sites' in q or 'NAMED EXCEPTION' in q) for q in (r.get('problems') or []))]
+    _zero = len(_zero_files)
+    _tail = ', %d ASSERTIONS EXECUTED, %d file(s) with unexecuted sites, %d not counted%s' % (
+        _total, _never, _zero, (' (%s)' % ', '.join(_zero_files)) if _zero_files else '')
     if base:
         print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED%s'
               % (len(pins), len(skipped), len(expected_hits), _tail))

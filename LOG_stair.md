@@ -407,3 +407,52 @@ ARITHMETIC: vertical rail top minus nosing 0.899641 m. Perpendicular to the rail
 DIFFERENT quantity, labelled "not a height" on the sheet. Perpendicular to the tread's own face is still unmeasured; the
 face must be selected by CONTAINING the datum in plan, not by centroid distance, and when it is found its normal, area and
 centroid go beside the number.
+
+## 19:32 - the hole is the footprint of a deleted face, not a misplaced vertex
+
+SHARED OPEN QUESTION, above my own numbers: tonight three bodies fail the same way - a building, this staircase and a
+tower - each as ONE small closed loop of boundary edges, with zero over-full edges anywhere (the tower pair measures
+14641 faces, 0 over-full, 5 boundary in one loop). Three bodies with the same fault shape is a property of the operator,
+not of the bodies. My body says what the operator is doing; the test below applies to all three.
+
+WHAT THE DEFECT IS. Best rung of the stair union, repair off, boundary edges grouped into holes:
+
+  phase 0      6 boundary edges, 2 holes, both triangles
+                 hole A  0.127, 220.0405, 220.1675 mm   needle, 0.127 mm base
+                 hole B  40.0,  150.0,  190.0 mm        and 40 + 150 = 190 EXACTLY
+  phase DTH/2  3 boundary edges, 1 hole
+                 hole A  0.12, 145.2796, 145.3996 mm    needle
+
+Every hole is a three-edge hole, and two of the three missing faces are exactly degenerate: one collinear to the digit, two
+with a 0.12 mm base against 145 mm sides. That is the signature of a face that failed an area test, not of one that was
+never built.
+
+WHERE IT IS DROPPED. core/bool1.py, in the union step, before the check that reports the holes:
+  F = F[ar > tol * tol]            # degenerate faces
+  F = F[ar > tol * tol * 0.01]     # and near-degenerate
+A collinear triangle has zero area and the first line removes it. Removing it leaves the three edges it shared with its
+neighbours with no partner - which is exactly a three-edge hole whose sides are the lengths that triangle had. The numbers
+reproduce: 40 + 150 = 190.
+
+THE GUARD'S PREDICTION IS HALF RIGHT. "This face is degenerate and cannot contribute" is true of its AREA and false of its
+ROLE: the face is load-bearing because its edges bound the surface. Deleting it without healing the patch is what makes the
+surface open. The splitter's skip is NOT the cause - ten skipped splits against two holes - so the refusal rule I was
+about to blame is innocent here.
+
+THE FIX DIRECTION, not applied: when a face fails the area test, collapse its degenerate vertex pair so the neighbours
+share an edge, or delete it together with its neighbours and re-triangulate the patch. Never delete it alone. bool1 already
+has both a weld and a patch re-triangulation, so this is repairing an existing mechanism, not adding one.
+
+THE TEST FOR ANY OTHER BODY, one line: take the hole's edge lengths and check whether two of the three sum to the third, or
+whether one side is sub-millimetre against two long ones. If they do, the same filter is deleting degenerate faces there.
+
+AND THE FOUR CANDIDATES THIS KILLED, recorded so they are not re-opened: the nudge (two distance policies, same place), an
+unbounded cutting plane (the tread is a closed prism, read in the source), a tessellation vertex (facet midpoints, three
+times: 0.10982 / 0.10978 / 0.10977 against cos(180/48) x 0.11 = 0.10976), and a shared construction azimuth (the sets are
+disjoint when the phase moves: 0 common edges). Two knobs each took 6 to 3 - fixed nudge distance and half a going - with
+no third instance, so no law.
+
+SCOPE OF THAT CLAIM, corrected: the stair's two holes are the degenerate-face filter, PROVED by the arithmetic above.
+shade1_building's 27 boundary edges are UNTESTED. The tower pair's hole is FIVE edges in one closed loop, which cannot be a
+deleted triangle and is therefore NOT this fault - it stays open. A shared fault shape is not a shared cause until the
+counts agree: three holes of three, three and five are three holes and two causes until the arithmetic says otherwise.

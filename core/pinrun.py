@@ -63,10 +63,20 @@ def _blocks(tree):
                 yield h.body
 
 
+def _is_guard(call):
+    """A GUARD, not a check: `chk('... refused', False)` sitting in a try whose call is SUPPOSED to raise.
+
+    It runs only when the thing it guards fails, so "it never ran" is the normal, correct state of every guard in the suite - and
+    counting guards as must-run sites turns 28 correct guards into 28 apparent dead checks (measured across 7 pin files, every one
+    of them this shape). A guard is reported separately and never counts as a check that did not run.
+    """
+    return len(call.args) >= 2 and isinstance(call.args[1], ast.Constant) and call.args[1].value is False
+
+
 def _instrument(tree, sites):
-    def bump(node):
+    def bump(node, kind='check'):
         i = len(sites)
-        sites.append((i, getattr(node, 'lineno', 0)))
+        sites.append((i, getattr(node, 'lineno', 0), kind))
         call = ast.Call(func=ast.Name(id='_pin_bump', ctx=ast.Load()), args=[ast.Constant(i)], keywords=[])
         return ast.Expr(value=call)
 
@@ -81,8 +91,8 @@ def _instrument(tree, sites):
         new = []
         for stmt in body:
             if not isinstance(stmt, ast.Assert):
-                for _ in _chk_calls_in(stmt):
-                    new.append(bump(stmt))
+                for _c in _chk_calls_in(stmt):
+                    new.append(bump(stmt, 'guard' if _is_guard(_c) else 'check'))
             new.append(stmt)
         body[:] = new
     ast.fix_missing_locations(tree)
@@ -90,7 +100,10 @@ def _instrument(tree, sites):
 
 
 def parse_sites(path):
-    """The check sites the SOURCE contains, with the same ids _instrument hands out. Read-only; the file is not run."""
+    """The check sites the SOURCE contains, with the same ids _instrument hands out. Read-only; the file is not run.
+
+    Each site is (id, line, kind) with kind 'check' (a must-run check) or 'guard' (a chk(..., False) that runs only when the thing
+    it guards fails)."""
     sites = []
     _instrument(ast.parse(open(path).read(), path), sites)
     return sites
@@ -116,7 +129,8 @@ def run(path):
         pin_count.report()
     out = os.environ.get('PIN_SITE_OUT')
     if out:
-        json.dump(dict(n=pin_count.N, sites=sorted(pin_count.SITES), parsed=len(sites)), open(out, 'w'))
+        json.dump(dict(n=pin_count.N, sites=sorted(pin_count.SITES), parsed=len(sites),
+                       guards=sorted(i for i, _, k in sites if k == 'guard')), open(out, 'w'))
     return rc
 
 
