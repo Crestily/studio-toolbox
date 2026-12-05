@@ -3585,3 +3585,29 @@ of a split whose other half was committed. The fault is on the ACCEPT side, not 
 propose and commit a split and its partner TOGETHER rather than commit the first and refuse the second - a structural change to the pass,
 not a threshold. Not attempted tonight: the code records that narrowing this clause was already measured as catastrophic once (perm 6 -> 960
 edges, stair newel/tread 6 -> 32), so it needs its own window and its own four-test sweep.
+
+## 12:21 AM - THE DIRECTED-EDGE NARROWING MEASURED ON THE PASS-THROUGH CASE: 33 -> 231. REVERTED.
+
+Change tried, one edit: the duplicate test against pieces added in the SAME pass now refuses only when the proposed triangle IS the same
+triangle (`_k in _newk`, sorted vertex triple), instead of when it shares one directed edge. Collision with a face already on the surface
+untouched.
+
+  baseline        360277 faces, 33 bnd, 0 nm, 86.4 s
+  narrowing       360205 faces, 231 bnd, 0 nm, 30.4 s        <- six times worse
+  + channel on    360205 faces, 231 bnd, 0 nm, 54.2 s, volume 83204.831949   (CLASSIFY_ON_DEFECT=True; why becomes {dupe_key: 28, no_channel: 14})
+  reverted        360277 faces, 33 bnd, 0 nm, 86.6 s        <- baseline restored, verified by re-running
+
+SO ACCEPTING THE 34 FAN NEIGHBOURS OPENS 198 MORE BOUNDARY EDGES: each accepted triangle's third edge (multiplicity 0) becomes a boundary
+edge and nothing pairs it. And the pair story is REFUTED: with the narrowing applied the partner is refused on WHOLE-TRIANGLE IDENTITY, i.e.
+it is the same triangle as one already added, so committing it too would add a second copy of an existing face, not close anything.
+
+That makes the 12:16 reading wrong twice in the same direction: one interior edge per refused triangle was read as "half of a pair", but the
+third edge is not waiting for a partner - it is free, and accepting the triangle hangs it. Those triangles cannot be added at all.
+
+REVERTED at e024621, tree clean, baseline re-measured after the revert (33 / 360277 / 86.6 s). /tmp/raw_passthrough.pkl holds the true
+baseline again.
+
+WHERE THE LAST INCH ACTUALLY IS, as the next question rather than the next change: the repair gets 225 -> 33 in four passes, then the
+TRANSACTION rejects the last two proposals (33 -> 35 and 33 -> 34). So the final boundary is refused by the pass's own accept test, not by
+the duplicate clause. The next measurement is what those two proposals were in the FINAL pass, and whether the accept test rejects them for
+a real reason (they would add a non-manifold edge) or an artefact of a proposal that is only half-formed.
