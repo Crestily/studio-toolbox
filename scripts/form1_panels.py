@@ -238,6 +238,9 @@ rep0 = K.component_roles(M)
 print('topology %d components, depth %s, roles %s' % (M.n_comp, rep0['depth'].tolist(), rep0['role'].tolist()))
 
 # --- 4/5. the gap on the mesh, at stations along each seam, and across the wrap --------------------------------------------
+# ONLYLONG=1 measures the longitudinal seam alone on the SAME carved body (the carve keeps every seam).
+if os.environ.get('ONLYLONG'):
+    seams = [s for s in seams if not s[2]]
 lip = np.abs(tree.query(V, workers=1)[0] - 0.5 * GAP) < 0.6 * H      # vertices on the groove's lip
 on_surface = np.abs(np.asarray(g_env(V), float)) < 0.6 * H
 print('groove lips: %d vertices within 0.6 cells of gap/2; %d vertices on the surface' % (int(lip.sum()), int(on_surface.sum())))
@@ -256,7 +259,7 @@ def project_many(P):
 
 def walk_to_lip(P0, A, step=None, max_steps=80):
     """Walk a BATCH of surface points along their own directions until the carved field leaves the groove."""
-    step = step or (H / 3.0)
+    step = step or (H / (6.0 if os.environ.get('STEPDIV') else 3.0))   # STEPDIV=1 halves the walk to H/6 = 0.75 mm
     P = np.array(P0, float)
     A = np.array(A, float)
     tot = np.zeros(len(P))
@@ -277,9 +280,20 @@ def walk_to_lip(P0, A, step=None, max_steps=80):
 # length, so the instrument never reads below the true gap (measured: min 18.00 for a declared 18.00, median 27.75, max
 # 72.00 - the minimum is the tell). The perpendicular is the SHORTEST arc, so the walk is repeated over a fan of
 # directions about the across direction and the shortest is kept, on each side.
-FAN = np.deg2rad(np.linspace(-50, 50, 11))
+FAN = np.deg2rad(np.linspace(-50, 50, 11)) if not os.environ.get('FANWIDE') else np.deg2rad(np.linspace(-85, 85, 13))
+# FANWIDE=1 widens the fan to +-85 deg. It is set because 8 of ring 75%'s 9 alone stations had their shortest arc AT THE
+# FAN EDGE, which means the true shortest lies outside a +-50 fan and every one of those numbers is too long.
+LAST_FAN = []
+
+# THE STEP IS H/3 = 1.50 mm, WHICH IS ALSO THE TOLERANCE. Every station reading in this scene is an exact multiple of
+# 1.50 mm (33.00, 34.50, 36.00, 37.50, 39.00, 40.50, 43.50, 46.50, 48.00, 49.50, 51.00, 52.50), because the walk moves in
+# fixed steps and stops on the first sample outside the groove. So the instrument's resolution IS the tolerance, and a
+# PASS at 1.50 mm is a one-quantum agreement. A reading at the fan's edge means the true shortest arc lies OUTSIDE the
+# fan and the number is too long - that is a fault in the instrument, not in the groove, so it is flagged per station.
 
 def gap_on_surface(p, a, n):
+    global LAST_FAN
+    LAST_FAN = []
     ds = []
     for sgn in (1.0, -1.0):
         A = []
@@ -290,11 +304,13 @@ def gap_on_surface(p, a, n):
         P0 = np.repeat(p[None, :], len(A), 0)
         w = walk_to_lip(P0, A)
         ds.append(np.nanmin(w) if np.isfinite(w).any() else np.nan)
+        LAST_FAN.append(float(FAN[int(np.nanargmin(w))]) if np.isfinite(w).any() else np.nan)
     if not (np.isfinite(ds[0]) and np.isfinite(ds[1])):
         return None
     return float(ds[0] + ds[1])
 
 widths = []
+fan_edge = [0]
 for name, p, closed in seams:
     q = np.vstack([p, p[:1]]) if closed else p
     seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
@@ -322,14 +338,18 @@ for name, p, closed in seams:
         a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
         g = gap_on_surface(q[i], a, n)
         dj = float(otree.query(q[i], workers=1)[0]) if otree is not None else np.inf
+        edge = any(np.isfinite(t) and abs(abs(t) - FAN[-1]) < 1e-9 for t in LAST_FAN)
+        fan_edge[0] += int(edge)
         if g is not None:
             w.append(g); wf.append(float(frac)); wj.append(dj)
-            rows.append((float(frac), 1000 * g, 1000 * dj))
+            rows.append((float(frac), 1000 * g, 1000 * dj, edge))
     if w:
         w = np.asarray(w); wf = np.asarray(wf); wj = np.asarray(wj)
         alone = wj > 0.5 * GAP
-        print('gap by station on %-14s %s   (star = within the tube radius of another seam, junction)'
-              % (name, '  '.join('%.2f:%.1f%s' % (f, g, '*' if not al else '') for (f, g, dj), al in zip(rows, alone))))
+        print('gap by station on %-14s %s   (star = within the tube radius of another seam, junction; + = shortest arc'
+              ' found at the fan edge, so the number is too long)'
+              % (name, '  '.join('%.2f:%.1f%s%s' % (f, g, '*' if not al else '', '+' if ed else '')
+                                 for (f, g, dj, ed), al in zip(rows, alone))))
         if (~alone).any():
             print('JUNCTION on %-14s %d of %d stations EXCLUDED (s = %.2f-%.2f, nearest other seam %s mm): the two grooves'
                   ' merge there, so those stations have no gap of their own. No junction number is defined and none is'
@@ -340,7 +360,7 @@ for name, p, closed in seams:
             print('JUNCTION on %-14s none: no station within the tube radius of another seam' % name)
         if alone.any():
             wa = w[alone]
-            widths.append((name, wa))
+            widths.append((name, wa, wf[alone]))
             print('gap on %-14s ALONE min %.2f mm at s=%.2f, median %.2f mm, max %.2f mm at s=%.2f, over %d of %d stations'
                   % (name, 1000 * wa.min(), wf[alone][np.argmin(wa)], 1000 * float(np.median(wa)), 1000 * wa.max(),
                      wf[alone][np.argmax(wa)], int(alone.sum()), len(w)))
@@ -375,13 +395,57 @@ if len(floor_v):
     except P1.PreconditionError as e:
         print('DECLARED VS MEASURED depth REFUSED: %s' % e)
 
-allw = np.concatenate([w for _, w in widths]) if widths else np.array([np.nan])
-try:
-    P1.declared_vs_measured('panel gap', GAP, float(np.median(allw)), tol_m=0.0015, h_m=H)
-    GAPLINE = 'PASS: declared %.2f mm, measured median %.2f mm' % (1000 * GAP, 1000 * float(np.median(allw)))
-except P1.PreconditionError as e:
-    GAPLINE = 'REFUSED: ' + str(e)
-print('DECLARED VS MEASURED gap ' + GAPLINE)
+allw = np.concatenate([w for _, w, _ in widths]) if widths else np.array([np.nan])
+
+# RING 75% AS ITS OWN OBJECT. It is the only unexplained fault left (median 39.00, max 46.50, wrap difference 10.50 mm
+# against 0.00 and 3.00), its wrap stations are 192.8 mm from any other seam, and the junction is already excluded from
+# it. So it is measured along its own length at fine spacing and NOT tested against the junction.
+for name, p, closed in seams:
+    if name != 'ring 75%' or not closed:
+        continue
+    q = np.vstack([p, p[:1]])
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    s_arc = np.concatenate([[0.0], np.cumsum(seg)])
+    L = float(s_arc[-1])
+    otree = cKDTree(np.vstack([np.asarray(o) for n2, o, _ in seams if n2 != name]))
+    fine = []
+    for frac in np.linspace(0.02, 0.98, 11):
+        i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
+        t = q[i + 1] - q[i - 1]
+        t = t / max(np.linalg.norm(t), 1e-12)
+        n = grad_n(q[i][None, :])[0]
+        a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
+        g = gap_on_surface(q[i], a, n)
+        dj = float(otree.query(q[i], workers=1)[0])
+        if g is not None:
+            fine.append((float(frac), 1000 * g, 1000 * dj))
+    print('RING 75%% FINE SWEEP  ' + '  '.join('%.2f:%.1f%s' % (f, g, '*' if d <= 500 * GAP else '') for f, g, d in fine))
+    fg = np.array([g for _, g, _ in fine]); ff = np.array([f for f, _, _ in fine])
+    print('RING 75%% FINE: min %.2f at s=%.2f, max %.2f at s=%.2f, %d stations, %.2f mm of spread along the seam'
+          % (fg.min(), ff[np.argmin(fg)], fg.max(), ff[np.argmax(fg)], len(fg), fg.max() - fg.min()))
+
+# A PASS COMPUTED ON A POOLED STATISTIC IS NOT A PASS ON ITS MEMBERS. The pooled median read 36.00 against a declared
+# 36.00, a green line over four seams whose own medians were 36.00 / 36.00 / 39.00 / 33.75. So each seam is evaluated on
+# its own line, and the global number is a COUNT of members within tolerance - never the verdict.
+per = []
+for name, w, ws in widths:
+    med = float(np.median(w))
+    try:
+        P1.declared_vs_measured('panel gap on ' + name, GAP, med, tol_m=0.0015, h_m=H)
+        ok = True
+    except P1.PreconditionError:
+        ok = False
+    per.append((name, med, ok, float(np.max(w)), float(ws[int(np.argmax(w))])))
+    print('DECLARED VS MEASURED gap, %-14s %s: declared %.2f mm, measured median %.2f mm (%+.2f mm)'
+          % (name, 'PASS' if ok else 'REFUSED', 1000 * GAP, 1000 * med, 1000 * (med - GAP)))
+n_in = sum(1 for r in per if r[2])
+bad = [r for r in per if not r[2]]
+if bad:
+    GAPLINE = ('%d of %d seams within tolerance; %s median %.2f mm against declared %.2f mm, max %.2f mm at s=%.2f'
+               % (n_in, len(per), bad[0][0], 1000 * bad[0][1], 1000 * GAP, 1000 * bad[0][3], bad[0][4]))
+else:
+    GAPLINE = '%d of %d seams within tolerance (pooled median %.2f mm, printed for reference and not as the verdict)' \
+              % (n_in, len(per), 1000 * float(np.median(allw)))
 
 footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells, cove %.1f mm = %.2f cells; %d seams '
           '(%d ring, %d open)' % (1000 * GAP, GAP / H, 1000 * DEPTH, DEPTH / H, 1000 * COVE, COVE / H, len(seams),

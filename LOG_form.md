@@ -1074,3 +1074,46 @@ WHAT PASSES AND WHAT THE PASS HIDES: the declared-vs-measured uses the median ac
 own medians are 36.00 / 36.00 / 39.00 / 33.75. A global median of 36.00 is a PASS over seams that disagree by 5.25 mm.
 Ring 75% is the only unexplained fault left: median 39.00, max 46.50 at s = 0.55, wrap difference 10.50 against 0.00 and
 3.00 on the others, and its wrap stations are 192.8 mm from any other seam.
+
+## 19:06 the pooled PASS hid two members, and ring 75% was the instrument, not the geometry
+
+PER SEAM, as ordered, with the pooled number demoted to a count:
+
+  DECLARED VS MEASURED gap, ring 25%       PASS     declared 36.00, measured median 36.00 (+0.00)
+  DECLARED VS MEASURED gap, ring 50%       PASS     declared 36.00, measured median 36.00 (+0.00)
+  DECLARED VS MEASURED gap, ring 75%       REFUSED  declared 36.00, measured median 39.00 (+3.00)
+  DECLARED VS MEASURED gap, longitudinal   REFUSED  declared 36.00, measured median 33.75 (-2.25)
+  flag: 2 of 4 seams within tolerance; ring 75% median 39.00 mm against declared 36.00 mm, max 46.50 mm at s=0.55
+
+The pooled median read 36.00 and the flag read PASS. Two of the four members were out, and one of them by 3.00 mm - six
+per cent of the declared gap. A PASS COMPUTED ON A POOLED STATISTIC IS NOT A PASS ON ITS MEMBERS: it describes the
+disagreement, it is not evidence of agreement.
+
+THEN RING 75% TURNED OUT TO BE THE INSTRUMENT. Every station is now flagged when its shortest arc is found AT THE FAN
+EDGE, because that means the true shortest lies outside the fan and the number is too long:
+
+  ring 25%   6 of 9 alone stations at the fan edge
+  ring 50%   1 of 9
+  ring 75%   8 of 9        <- the seam that refused, saturated on the instrument
+  longitudinal 3 of 8
+
+The fan was +-50 deg in 11 directions. Widened to +-85 deg in 13 (FANWIDE=1), nothing else changed:
+
+  ring 75%   REFUSED 39.00  ->  PASS 36.00 (+0.00)
+  ring 75%   wrap difference 10.50 mm  ->  1.50 mm
+  ring 75%   fine spread along the seam 16.50 mm  ->  6.00 mm
+  flag: 3 of 4 seams within tolerance; longitudinal median 34.50 mm against declared 36.00 mm, max 36.00 mm at s=0.15
+
+So the 10.50 mm wrap difference, the 39.00 median and the 16.50 mm spread along ring 75% were ONE fault: a fan too narrow
+for a surface that curves away from the across direction there. The geometry was never wrong. That is the fourth spread
+tonight that was not a spread, and the first one that was the instrument's field of view rather than its selectivity.
+
+WHAT IS LEFT, AND IT IS THE RESOLUTION: the longitudinal reads a median of 34.50 against 36.00, one quantum low, and its
+max is exactly 36.00. The walk's step is H/3 = 1.50 mm and the tolerance is 1.50 mm - THE INSTRUMENT'S RESOLUTION IS THE
+TOLERANCE. Every station reading in this scene is an exact multiple of 1.50 mm. So a one-step refusal cannot be told apart
+from a resolution limit, and the next move is H/6 with the wide fan, not a geometry change.
+
+GATES: gate.py --check exit 0 (3 lines, no reds). pins.py --check on this clone is still the 180s-per-pin version and
+passes at 105.84 s over 20 files - but the cost is one file: core/test_slab1_seam.py takes 92.25 s of the 105.84. That is
+the file the new 100 s bound will name on this clone. NOT PUSHED: the new bound would refuse this commit and the order is
+not to route around it. Held for the builder's scope flag.
