@@ -145,6 +145,31 @@ def cap_mesh(S, uv_loop, z0, m=60):
     return dict(V=V, F=F, inc=inc, m=m, n_top=int(inc.sum()), wall=np.array(wall) if wall else np.zeros((0, 2, 3)))
 
 
+def loop_integrity(uv):
+    """The properties a self-crossing loop might be caught by, measured rather than assumed: the turning number (rotation
+    number, exactly +/-1 for a simple closed curve), the signed area against the parity area (a doubly-wound lune makes the
+    signed area larger than the parity area), and the crossing count itself. Reported together because on the loops this project
+    has, the first two DO NOT DISCRIMINATE and only the crossing count does - which is the finding, not the measurement."""
+    P = np.asarray(uv, float)
+    n = len(P)
+    tot = 0.0
+    for i in range(n):
+        a = P[i] - P[i - 1]; b = P[(i + 1) % n] - P[i]
+        na = float(np.hypot(a[0], a[1])); nb = float(np.hypot(b[0], b[1]))
+        if na < 1e-12 or nb < 1e-12:
+            continue
+        tot += float(np.arctan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]))
+    area = 0.5 * float(sum(P[i, 0] * P[(i + 1) % n, 1] - P[(i + 1) % n, 0] * P[i, 1] for i in range(n)))
+    m = 400
+    g = (np.arange(m) + 0.5) / m
+    U, V = np.meshgrid(g, g, indexing='ij')
+    pts = np.stack([U.ravel(), V.ravel()], 1)
+    parity = float(_inside(P, pts).mean())
+    return dict(turning=tot / (2 * np.pi), area_signed=area, area_parity=parity,
+                area_ratio=(area / parity if parity else float('nan')),
+                crossings=loop_self_crossings(P)['count'])
+
+
 def loop_self_crossings(uv):
     """Count the pairs of non-adjacent loop edges that cross, and return the first crossing point. A loop that crosses itself
     does not define an inside, so no body built from it can be a body of the trimmed surface - but a mask-only body still has a

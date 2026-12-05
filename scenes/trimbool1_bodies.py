@@ -228,6 +228,13 @@ def main():
     sc = tb.loop_self_crossings(uvs0[0])
     say('  the loop the boolean is being handed crosses itself %d times in parameter space, first near xy %s' %
         (sc['count'], np.round(sc['first'], 2) if sc['first'] is not None else None))
+    li_w = tb.loop_integrity(uvs0[0]); li_g = tb.loop_integrity(TP1.uv)
+    say('  LOOP INTEGRITY, the properties a self-crossing loop might be caught by, measured on the wrong loop and on a good one:')
+    say('    wrong loop: crossings %d, turning %+.4f, signed/parity area %.4f' % (li_w['crossings'], li_w['turning'], li_w['area_ratio']))
+    say('    good loop:  crossings %d, turning %+.4f, signed/parity area %.4f' % (li_g['crossings'], li_g['turning'], li_g['area_ratio']))
+    chk('the crossing count separates a self-crossing loop from a good one, and the ORIENTATION properties do not: the wrong loop still turns +/-1 and still has signed area = parity area',
+        li_w['crossings'] > 0 and abs(abs(li_w['turning']) - 1.0) < 0.01 and abs(li_w['area_ratio'] - 1.0) < 0.01 and li_g['crossings'] == 0,
+        'so the closure audit, which measures distance from the loop to the body wall, has no property to measure here: the loop is a valid closed curve with a sign-consistent orientation, it is simply not injective')
     say('  the operand: closed %s, manifold %s, %d faces, volume %.2f mm^3; its own loop integral %.2f, so the OPERAND ITSELF' %
         (ck0.get('closed'), ck0.get('manifold'), len(mesh0['F']), vol0, rv0['volume']))
     say('  under-claims by %.2f mm^3 (%.2f per cent) before any boolean touches it - that is the yardstick, not zero.' %
@@ -278,6 +285,67 @@ def main():
         chk('the boolean adds no error of its own: the residue is no larger than the operand\'s own faceting bias plus the truth spread',
             abs(res3) <= abs(vol0 - rv0['volume']) + spread3,
             'residue %.2f against operand bias %.2f plus spread %.2f' % (abs(res3), abs(vol0 - rv0['volume']), spread3))
+    say('== T4. THE SPLIT: the trimmed patch cut by a SECOND LOOP (the level set at c = 14, cut as a plane)')
+    c14 = 14.0
+    cx = float(TP1.boundary_xyz()[:, 0].mean()); cy = float(TP1.boundary_xyz()[:, 1].mean())
+    t0 = time.time()
+    bx_t = bool1.box(center=(cx, cy, c14 + 40.0), size=(60.0, 60.0, 80.0), div=(4, 4, 4))
+    bx_c = bool1.box(center=(0.0, 0.0, c14 + 30.0), size=(200.0, 200.0, 60.0), div=(2, 2, 2))
+    P_up = bool1.intersect(A_m, bx_t); P_dn = bool1.subtract(A_m, bx_t)
+    build4 = time.time() - t0
+    tv = time.time()
+    cku = bool1.check(P_up); ckd = bool1.check(P_dn)
+    Vu = bool1.volume(P_up); Vd = bool1.volume(P_dn)
+    say('  upper piece (above the plane): faces %d, closed %s, manifold %s, volume %.4f mm^3' % (len(P_up[1]), cku.get('closed'), cku.get('manifold'), Vu))
+    say('  lower piece (below the plane):  faces %d, closed %s, manifold %s, volume %.4f mm^3' % (len(P_dn[1]), ckd.get('closed'), ckd.get('manifold'), Vd))
+    say('  ADDITIVITY: V(upper) + V(lower) = %.4f against V(A) %.4f, difference %.2e mm^3 (%.2e relative)' % (Vu + Vd, VA, Vu + Vd - VA, (Vu + Vd - VA) / VA))
+    def _split_truth(m):
+        g = (np.arange(m) + 0.5) / m; h = 1.0 / m
+        U, V = np.meshgrid(g, g, indexing='ij'); pts = np.stack([U.ravel(), V.ravel()], 1)
+        P = pts[tb._inside(np.asarray(TP1.uv, float), pts)]
+        Z = np.array([S.point(u, v)[2] for u, v in P])
+        du = np.array([(S.point(u + h / 2, v)[:2] - S.point(u - h / 2, v)[:2]) / h for u, v in P])
+        dv = np.array([(S.point(u, v + h / 2)[:2] - S.point(u, v - h / 2)[:2]) / h for u, v in P])
+        jac = np.abs(du[:, 0] * dv[:, 1] - du[:, 1] * dv[:, 0])
+        return (float(np.sum(np.clip(Z - c14, 0, None) * jac) * h * h),
+                float(np.sum((np.clip(Z, None, c14) - c1) * jac) * h * h))
+    tu, td = _split_truth(300)
+    say('  the truth for the two pieces: upper %.3f, lower %.3f mm^3 (analytic, over the loop region)' % (tu, td))
+    say('  residues: upper %+.3f, lower %+.3f mm^3; the operand\'s own faceting bias is %+.3f' % (Vu - tu, Vd - td, VA - rv1['volume']))
+    sig = 14.0
+    r14 = sig * float(np.sqrt(np.log(20.0 / c14)))
+    th = np.linspace(0, 2 * np.pi, 200, endpoint=False)
+    circle = np.column_stack([22.0 + r14 * np.cos(th), r14 * np.sin(th), np.full(200, c14)])
+    du_ = np.array([float(np.min(np.linalg.norm(P_up[0] - p, axis=1))) for p in circle])
+    dd_ = np.array([float(np.min(np.linalg.norm(P_dn[0] - p, axis=1))) for p in circle])
+    say('  THE SECOND LOOP against the analytic curve where the surface meets z = 14 (circle r = %.3f mm about x = 22):' % r14)
+    say('    upper piece mean %.2f mm max %.2f mm; lower piece mean %.2f mm max %.2f mm (cell %.2f mm)' %
+        (du_.mean(), du_.max(), dd_.mean(), dd_.max(), 120.0 / meshE['m']))
+    try:
+        U4 = bool1.union(P_up, P_dn); ckU4 = bool1.check(U4); VU4 = bool1.volume(U4)
+        say('  UNION BACK: faces %d, closed %s, manifold %s, volume %.4f against V(A) %.4f (%.2e relative)' %
+            (len(U4[1]), ckU4.get('closed'), ckU4.get('manifold'), VU4, VA, (VU4 - VA) / VA))
+        union_ok = bool(ckU4.get('closed')) and bool(ckU4.get('manifold')) and abs((VU4 - VA) / VA) < 1e-3
+        union_txt = 'closed %s manifold %s, volume difference %.2e relative' % (ckU4.get('closed'), ckU4.get('manifold'), (VU4 - VA) / VA)
+    except Exception as e:
+        union_ok = False; union_txt = 'REFUSED: %s' % str(e)[:200]
+        say('  UNION BACK: REFUSED. %s' % str(e)[:300])
+    coarse = []
+    for nm2 in ('intersect', 'subtract'):
+        try:
+            (bool1.intersect if nm2 == 'intersect' else bool1.subtract)(A_m, bx_c); coarse.append('%s ok' % nm2)
+        except Exception as e:
+            coarse.append('%s refused: %s' % (nm2, str(e)[:110]))
+    say('  THE SAME SPLIT WITH A COARSE BOX (200 x 200, div 2: fewer, larger faces in the contact set): %s' % '; '.join(coarse))
+    validate4 = time.time() - tv
+    chk('both pieces of the split are closed and manifold solids', all(bool(x.get('closed')) and bool(x.get('manifold')) for x in (cku, ckd)),
+        'upper %d faces, lower %d faces' % (len(P_up[1]), len(P_dn[1])))
+    chk('the split is ADDITIVE: the two pieces\' volumes sum to the volume of the patch they came from', abs(Vu + Vd - VA) / VA < 1e-6,
+        'difference %.2e mm^3, %.2e relative' % (Vu + Vd - VA, (Vu + Vd - VA) / VA))
+    chk('the second loop is where the surface meets the plane, against the analytic circle', du_.max() < 2 * 120.0 / meshE['m'],
+        'upper max %.2f mm, lower max %.2f mm against a %.2f mm tolerance' % (du_.max(), dd_.max(), 2 * 120.0 / meshE['m']))
+    chk('the two pieces union back into one closed solid with the patch\'s volume (a COPLANAR interface)', union_ok, union_txt)
+    say('  T4 TWO CLOCKS: build %.2f s (intersect + subtract), validation %.2f s (topology, additivity, second-loop distances, union)' % (build4, validate4))
     say('CHECKS EXECUTED: %d   FAILED: %d %s' % (CH['ran'], len(CH['failed']), CH['failed']))
     out = os.path.join(HERE, '..', 'out'); os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'trimbool1_run.txt'), 'w').write('\n'.join(OUT))

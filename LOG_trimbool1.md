@@ -53,3 +53,25 @@ TWO PLACEMENTS OF THE SAME BOX, same operand, same boolean - the contact set is 
 WHAT THIS ADDS UP TO: a wrong trim does not corrupt a boolean - the boolean is faithful to whatever operand it is given, and the accounting cannot see the wrongness because the operand's own bias (0.53 per cent) and the truth integral's noise (0.5 per cent) are both larger than the difference the wrong loop makes. The defect surfaces only where the wrong loop's own walls enter the CONTACT SET, and there it surfaces as a refusal with a hole count (15), not as a wrong number.
 TWO CLOCKS, separate and never added: T3 build 0.34 s (the boolean), validation 22.01 s (topology, two truth integrals, audit). Whole scene: 16 checks, 0 failed.
 NOT DONE, PENDING and unclaimed: the split of a trimmed patch by a second loop; a multi-patch shell audit (the closure audit is single-patch here); the 12 sweep rows; body D.
+
+## THE CLOSURE AUDIT'S CLAIM NARROWS (dated entry, 2026-12-05 04:56): it does not detect an invalid loop
+What it passed, and should not be read as having cleared: a body built from a loop with 12 self-crossings, 214 samples kept, 0 cut away, mean 0.73 mm, max 1.25 mm against a 4.00 mm tolerance. The audit exists to catch a wrong trim and said this body was fine.
+THE PROPERTY QUESTION, answered by measurement rather than by argument. Three candidate properties of a self-crossing loop, measured on the wrong loop and on a good one (core/trimbool1.loop_integrity):
+  crossings                 12        vs 0
+  turning number (rotation)  -1.0000  vs -1.0000
+  signed / parity area        0.9998  vs -0.9990 (0.999 in magnitude)
+NONE OF THE ORIENTATION PROPERTIES DISCRIMINATES. The loop is not sign-flipped, it does not swap interior for exterior, and it does not double-count its area: its 12 crossings are slivers whose lunes are 2e-4 of the enclosed area. What it violates is INJECTIVITY - it is not a simple curve - and that is a property of the loop's edges against each other (an O(n^2) pair test), not of the loop's distance to any body.
+So the audit has nothing to measure here, and that is a scope limit rather than a tolerance: closure_audit measures whether the body's WALL FOLLOWS THE LOOP IT WAS GIVEN. It cannot detect that the loop is not a valid boundary, because the loop is its input and it is invariant to whether that input is valid. The claim on record is narrowed to exactly that sentence. Loop validity stays trim1's claim (trim1 refuses this loop, kind self-intersecting, between points 81 and 191), and the audit must not be cited as covering it. A mask-only body bypasses trim1 and therefore bypasses the only check that would have caught it.
+loop_integrity() is in core/trimbool1.py so the negative result is reproducible: crossings, turning, signed/parity area, all four numbers.
+
+## T4, THE SPLIT: the trimmed patch cut by a SECOND LOOP (the level set at c = 14)
+The split is a plane cut at z = 14 of the same lens body, so the split curve is the second loop - the level set where the surface meets z = 14 - and the two pieces are the region above the plane and the region below it inside the trim loop.
+  upper piece: 1110 faces, closed, manifold, 615.2965 mm^3
+  lower piece: 1718 faces, closed, manifold, 1267.8248 mm^3
+  ADDITIVITY: the two volumes sum to 1883.1213 against V(A) 1883.1214, a difference of -2.95e-05 mm^3 (-1.56e-08 relative). The split conserves volume to float noise.
+  TRUTH: analytic upper 620.366, lower 1272.067. Residues -5.069 and -4.243 mm^3, summing to -9.31 - which is the operand's own faceting bias of -9.069. The split redistributes the operand's existing error and adds nothing of its own.
+  THE SECOND LOOP against the analytic circle where h = 14 (r = 8.361 mm about x = 22): upper mean 0.18 mm max 0.78 mm, lower mean 0.18 mm max 0.78 mm, against a 3.64 mm cell. The split curve is where the surface actually crosses the plane, from both sides.
+  UNION BACK: 2828 faces, closed, manifold, volume 1883.1213 against V(A) 1883.1214 (-1.56e-08 relative). The interface is a COPLANAR contact set (both pieces own a face in z = 14) and it cost nothing here - which is the case the density probe says to watch, and on this pair it is clean.
+  THE FACE-SCALE CONTROL, same split, coarse box (200 x 200, div 2, fewer and larger faces in the contact set): BOTH intersect and subtract REFUSE with boundary-edge holes. Same operation, same plane, same operand; only the face scale of the contact set differs, and the outcome flips from exact to refused. That is the density probe's conclusion arriving from the other side: it is not density, it is the structure and scale of the faces in the contact set.
+TWO CLOCKS, separate and never added: T4 build 0.92 s (intersect + subtract), validation 17.08 s (topology, additivity, second-loop distances, union). Whole scene: 21 checks, 0 failed.
+NOT DONE, PENDING and unclaimed: the multi-patch shell audit (the closure audit is still single-patch); the 12 sweep rows; body D.
