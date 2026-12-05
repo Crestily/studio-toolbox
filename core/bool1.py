@@ -849,6 +849,40 @@ def _delivered(V, F, tol):
     return F[ar > tol * tol * 0.01]
 
 
+def _tri_overlap_area(V, t1, t2, tol):
+    """Area of the intersection of two coplanar triangles: Sutherland-Hodgman, clipping t1's polygon against t2's three
+    half-planes in a 2D basis taken from t2. Zero when they are not coplanar within tol. This is the COVERAGE measure: a piece
+    that overshoots a face by a rounding hair still covers it, where a strict all-vertices-inside test calls it a miss and turns a
+    near-tie into a category (measured 3:41 AM: face (336, 974, 342) was covered to 100.02 per cent of its own measure and read as
+    untiled). tol is used as the 2D side threshold as well; it is a diagnostic number, not a decision."""
+    q = V[np.asarray(t2, np.int64)]; t = V[np.asarray(t1, np.int64)]
+    nq = np.cross(q[1] - q[0], q[2] - q[0]); nl = float(np.linalg.norm(nq))
+    if nl <= 0.0: return 0.0
+    nh = nq / nl
+    if (np.abs((t - q[0]) @ nh) > tol).any(): return 0.0
+    u = q[1] - q[0]; lu = float(np.linalg.norm(u))
+    if lu <= 0.0: return 0.0
+    u = u / lu; w = np.cross(nh, u)
+    q2 = np.stack([(q - q[0]) @ u, (q - q[0]) @ w], -1)
+    if (q2[1, 0] - q2[0, 0]) * (q2[2, 1] - q2[0, 1]) - (q2[1, 1] - q2[0, 1]) * (q2[2, 0] - q2[0, 0]) < 0: q2 = q2[::-1]
+    pts = list(np.stack([(t - q[0]) @ u, (t - q[0]) @ w], -1))
+    for k in range(3):
+        if not pts: return 0.0
+        a = q2[k]; b = q2[(k + 1) % 3]
+        out = []
+        for i in range(len(pts)):
+            pt = pts[i]; rt = pts[(i + 1) % len(pts)]
+            sp = (b[0] - a[0]) * (pt[1] - a[1]) - (b[1] - a[1]) * (pt[0] - a[0])
+            sr = (b[0] - a[0]) * (rt[1] - a[1]) - (b[1] - a[1]) * (rt[0] - a[0])
+            if sp >= -tol: out.append(pt)
+            if (sp > tol and sr < -tol) or (sp < -tol and sr > tol):
+                out.append(pt + (sp / (sp - sr)) * (rt - pt))
+        pts = out
+    if len(pts) < 3: return 0.0
+    P = np.asarray(pts); x = P[:, 0]; y = P[:, 1]
+    return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+
 def _piece_in_face(V, tri, face, tol):
     """True when all three vertices of `tri` lie in the plane of `face` and inside its triangle, both within the pass's tol.
     One instrument, two uses: a piece inside a face that SURVIVED is an overlap, and a before face covered by added pieces is a
@@ -1064,22 +1098,25 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 # tests use the pass's own tol; the area comparison is a floating-point equality against the face's own measure.
                 _tiled = 0.0; _npz = 0
                 if (len(new) or _pieces_all) and _meas > 0.0:
-                    _P = V[np.asarray(new + _pieces_all, dtype=np.int64)]
-                    _nrm = np.cross(_p[1] - _p[0], _p[2] - _p[0]); _nh = _nrm / _meas
-                    _u = _p[1] - _p[0]; _u = _u / float(np.linalg.norm(_u)); _w = np.cross(_nh, _u)
-                    _cop = (np.abs((_P - _p[0]) @ _nh) <= tol).all(1)
-                    if _cop.any():
-                        _Q = _P[_cop]
-                        _q2 = np.stack([(_Q - _p[0]) @ _u, (_Q - _p[0]) @ _w], -1)          # (k, 3 vertices, 2)
-                        _t2 = np.stack([(_p - _p[0]) @ _u, (_p - _p[0]) @ _w], -1)[:, :2]
-                        _S = np.stack([(_t2[(i + 1) % 3, 0] - _t2[i, 0]) * (_q2[..., 1] - _t2[i, 1])
-                                       - (_t2[(i + 1) % 3, 1] - _t2[i, 1]) * (_q2[..., 0] - _t2[i, 0]) for i in range(3)], -1)
-                        _ins = ((_S >= -tol).all(2) | (_S <= tol).all(2)).all(1)   # every vertex of the piece inside the face
-                        if _ins.any():
-                            _Qi = _Q[_ins]
-                            _tiled = float(np.linalg.norm(np.cross(_Qi[:, 1] - _Qi[:, 0], _Qi[:, 2] - _Qi[:, 0]), axis=1).sum())
-                            _npz = int(_ins.sum())
-                _is_tiled = _meas > 0.0 and abs(_tiled - _meas) <= 1e-9 * _meas
+                    # COVERAGE, NOT STRICT CONTAINMENT (measured 3:41 AM): a piece that overshoots the face by a rounding hair covers
+                    # it, and an all-vertices-inside test calls that a miss - face (336, 974, 342) was covered to 100.02 per cent of
+                    # its own measure and read as untiled. Intersection area per piece, summed; summing pieces rather than measuring
+                    # the union makes this an UPPER BOUND on coverage, stated.
+                    # THE QUESTION IS "DOES THE BODY NOW CONTAIN THE FACE'S TILING", NOT "DID THIS PASS TILE IT" (main, 3:08 AM; the
+                    # same scope error as the per-round check, one level up: a tiling partner added by an EARLIER PASS is on the body
+                    # and is not in this pass's pieces). Candidates are the body as it stands at this moment - the kept faces plus the
+                    # pieces this round has added so far - and the face itself is excluded by triple.
+                    _body = np.vstack([F[keep], np.asarray(new, np.int64).reshape(-1, 3)]) if len(new) else F[keep]
+                    _body = _body[[tuple(sorted(int(x) for x in t)) != tuple(sorted(int(x) for x in F[f])) for t in _body]]
+                    if len(_body):
+                        _Pall = V[np.asarray(_body, np.int64)]
+                        _plo = _Pall.min(1); _phi = _Pall.max(1)
+                        _flo = _p.min(0); _fhi = _p.max(0)
+                        _cand = np.nonzero(((_phi >= _flo - tol) & (_plo <= _fhi + tol)).all(1))[0]
+                        for _j in _cand:
+                            _o = _tri_overlap_area(V, _body[_j], F[f], tol)
+                            if _o > 0.0: _tiled += _o; _npz += 1
+                _is_tiled = _meas > 0.0 and _tiled >= (1.0 - 1e-9) * _meas
                 if _is_tiled: _exempt = 'tiled_by_pass_pieces'
                 elif _why_f and all(w == 'dupe_key' for w in _why_f): _exempt = 'duplicate'
                 elif _meas <= _thr: _exempt = 'below_delivery_threshold'
@@ -1187,14 +1224,23 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             _Aadd2 = _Fc[np.asarray(_add_i, np.int64)] if _add_i else np.zeros((0, 3), np.int64)
             _a_lost = _mfun(_F0[np.asarray(_lost_i, np.int64)]) if _lost_i else 0.0
             _a_add = _mfun(_Aadd2) if len(_Aadd2) else 0.0
+            # COVERAGE, NOT STRICT CONTAINMENT (measured 3:41 AM): a piece that overshoots a face by a rounding hair covers it, and
+            # an all-vertices-inside test calls that a miss. Coverage is the intersection area summed over the added pieces that can
+            # touch the face at all (bounding box first, then exact), so the number is a measure and not a category. Summing pieces
+            # rather than measuring the union means two pieces over the same spot count twice: an UPPER BOUND on coverage, stated.
             _tiled_sum = 0.0; _lost_untiled = []
+            _Padd_all = V[_Aadd2] if len(_Aadd2) else np.zeros((0, 3, 3))
+            _plo = _Padd_all.min(1) if len(_Aadd2) else None
+            _phi = _Padd_all.max(1) if len(_Aadd2) else None
             for _i in _lost_i:
                 _ft = _F0[_i]; _got = 0.0
-                for _j in range(len(_Aadd2)):
-                    if _piece_in_face(V, _Aadd2[_j], _ft, tol):
-                        _got += 0.5 * float(np.linalg.norm(np.cross(V[_Aadd2[_j][1]] - V[_Aadd2[_j][0]], V[_Aadd2[_j][2]] - V[_Aadd2[_j][0]])))
-                _fm = 0.5 * float(np.linalg.norm(np.cross(V[_ft[1]] - V[_ft[0]], V[_ft[2]] - V[_ft[0]])))
-                if _fm > 0.0 and abs(_got - _fm) <= 1e-9 * _fm:
+                _fp = V[_ft]; _fm = 0.5 * float(np.linalg.norm(np.cross(_fp[1] - _fp[0], _fp[2] - _fp[0])))
+                if len(_Aadd2):
+                    _flo = _fp.min(0); _fhi = _fp.max(0)
+                    _cand = np.nonzero(((_phi >= _flo - tol) & (_plo <= _fhi + tol)).all(1))[0]
+                    for _j in _cand:
+                        _got += _tri_overlap_area(V, _Aadd2[_j], _ft, tol)
+                if _fm > 0.0 and _got >= (1.0 - 1e-9) * _fm:
                     _tiled_sum += _fm
                 else:
                     _lost_untiled.append((tuple(int(x) for x in _ft), _fm, _got))

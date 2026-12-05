@@ -4400,3 +4400,32 @@ only when it is True. Reason, measured: with it on, the pinned test did not fini
 5 pass / 0 failure(s) / 16 face(s) lost (12 with no exemption). A diagnostic that makes the pipeline slower is a diagnostic that gets
 left on, and the no-common-case-slowdown rule applies to a diagnostic exactly as it applies to a branch. Every number in the 3:08,
 3:09 and 3:11 sections was taken with PASS_ACCOUNTING = True and is a diagnostic-configuration number, not a pipeline number.
+
+## 3:46 AM - the two untiled faces, named: the pinned body is closed and they are a near-tile and a needle
+
+Main's item 1. Measured on the pinned target pass (probe /tmp/probe/untiled2.py, PASS_ACCOUNTING = True): the final body is 7382
+faces with 0 boundary edges and 0 non-manifold edges. THE BODY IS CLOSED WITHOUT THEM, so the untiled residue is not a hole, and the
+3:11/3:13 line "a hole in the body that certifies the work, 0.07 per cent of its area" is WITHDRAWN.
+
+The two faces:
+ - (336, 974, 342), measure 4.320e-01, plane y = -3.69357, a triangle 0.24 x 3.6. Covered by added pieces to 4.321e-01, which is
+   100.02 per cent of its own measure. The covering pieces overshoot its boundary by a hair and the all-vertices-inside test called
+   that a miss.
+ - (2874, 2796, 2798), measure 3.798e-05, plane x = -11.184665, a needle with edges 0.371173, 0.371274, 0.000228. Covered to
+   2.639e-05, 69.5 per cent. The plane is one the final body has faces in (distance 0.0).
+
+THE TILING TEST NOW MEASURES COVERAGE, NOT CONTAINMENT (`_tri_overlap_area`: Sutherland-Hodgman clip of one triangle against the
+other's three half-planes in a 2D basis; returns 0 when they are not coplanar within tol). Reason: a strict all-vertices-inside test
+turns a near-tie at the boundary into a category, and the category then reads as a defect - family member ten. With coverage, the
+pinned target pass reads: LOST 503 faces 6.101e+02, TILED 6.101e+02 - every lost face covered - and exactly ONE untiled face, the
+needle above at 69.5 per cent. Upper bound caveat: coverage sums pieces rather than measuring a union, so two pieces over one spot
+count twice.
+
+THE GUARD'S OWN EXEMPTION USES THE SAME COVERAGE NOW, with candidates being THE BODY AS IT STANDS (kept faces plus this round's
+pieces so far) rather than this pass's piece list, because the question is "does the body now contain the face's tiling". That moved
+a number and the movement is not explained yet: face (2836, 2453, 849) read "tiled by 3 pieces summing to 5.373e-04" at 3:07 with the
+pass's piece list as candidates, and reads 0 pieces / 0.000e+00 against the body. The plausible reading - NOT established - is that
+those three pieces belonged to a round that did not commit, in which case the 3:07 tiling was measured against geometry the body
+never received. That is the same scope error as member eight, one level up, and it is the next thing to establish.
+
+VERDICT UNCHANGED at 23.2 s with PASS_ACCOUNTING = False: `5 pass, 0 failure(s), 16 face(s) lost (14 with no exemption)`.
