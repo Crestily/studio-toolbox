@@ -1276,3 +1276,42 @@ tolerance - printing both numbers and the h each was taken at when it refuses. A
 NOT BEEN SHOWN TO CONVERGE IS NOT A SIZE. The four numbers above are already its proof case: it
 must REFUSE 0.010 against 0.005 (3.00 against 0.56) and PASS 0.005 against 0.0025 (0.56 against
 0.56).
+
+## Not a step and not a ramp: the measured size is a property of where the grid falls
+
+The transition between h = 0.010 and h = 0.005, probed at four points between them. One hoof bone,
+field footprint 150.0 x 133.0 mm, sole ring measured on the vertices below 1.5 mm:
+
+  h        fore-aft  across   shrink   shrink/h   ring: verts / area mm2 / perimeter mm
+  0.01000    120.0    100.0    30.0      3.00      135 / 11350 /  3875
+  0.00875    139.4    126.6    10.6      1.21      246 / 16019 /  6379
+  0.00750    135.0    120.0    15.0      2.00      283 / 14119 /  6429
+  0.00625    145.7    128.2     4.3      0.69      507 / 17070 /  9593
+  0.00500    147.2    132.0     2.8      0.56      737 / 16877 / 11631
+  0.00400    146.7    130.8     3.3      0.83     1194 / 17500 / 15161
+
+SHRINK/h IS 3.00, 1.21, 2.00, 0.69, 0.56, 0.83. It does not fall and it does not step - it
+BOUNCES, and the bounce does not track h. So the step I described in the previous entry was not
+one mechanism switching to another, and my "one vertex per cell" mechanism does not predict this
+either: a rounding mechanism gives a ramp.
+
+THE CAUSE IS GRID PHASE. The grid is anchored to the field's bounding box and the rim sits
+wherever it sits, so every h samples the rim at a different sub-cell position and the bounding box
+of the surviving vertices jumps with it. AT FEW CELLS ACROSS A FEATURE THE MEASURED SIZE IS A
+PROPERTY OF WHERE THE GRID FALLS, NOT OF THE FEATURE.
+
+AND THE TOPOLOGY IS NOT THE SWITCH: the sole is a proper closed ring at every h from 0.004 to
+0.010 - 135 verts, 11,350 mm2, 3,875 mm of perimeter at h = 0.010, not a degenerate strip. The
+40.0 x 40.0 with across 0.0 at h = 0.040 is the only collapse and it is off this table's end.
+
+WHAT FOLLOWS: no table of corrections can work here, because the error is not monotone in h. The
+only honest instrument is a convergence test - h against h/2 must agree, and where they do not the
+check prints both numbers and refuses to give a size. A SIZE THAT HAS NOT BEEN SHOWN TO CONVERGE
+IS NOT A SIZE, and on this table even the 0.005/0.004 pair disagrees by 48 per cent in the
+per-cell residual, so the tolerance has to be set from measurement rather than from taste.
+
+WITHDRAWN IN PLACE: "the whole-horse sole reads 128 mm against the isolated bone's 120 mm because
+the pastern's blend adds material". Two different fields mean two different bounding boxes mean two
+different grid phases, so that difference is not evidence of a blend effect. The only way to
+separate them is the same field with and without the parent bone, which is a different run and has
+not been done.
