@@ -904,6 +904,9 @@ PHASED = {
     # examines: a = the meshes and the three analyse calls, b = the resolution floor, the capsule and self-intersection. Same file,
     # same one assertion site; the all-mode run and the union of the phases make exactly the same 32 verdicts.
     'core/test_formcheck1.py': ('STUDIO_FC1_PHASE', ('a', 'b')),
+    # kinem1 is 60 s whole and a single pin. Phase a = sections A-E, G, H (37 checks), b = section F (17 checks); the kinem lane proved the
+    # union 54 = 54 by sorted check names (LOG_kinem.md, KINEM1 PHASE SPLIT). Added by the gate owner from that patch.
+    'core/test_kinem1.py': ('STUDIO_KINEM_PHASE', ('a', 'b')),
 }
 
 

@@ -126,7 +126,7 @@ core/test_multires4.py    # 17.0 s: Phase 3 level 3, the carrier the six-sample 
 core/test_form1.py                 # 29 s with the mesh fixtures current (105 s if the pair has to be rebuilt): the mass library own pin, and the resolution floor vocabulary control - a spacing above half the threshold must answer UNPROVEN. This file was outside the gate when 1acaf8c replaced form1.py with a print script and broke eight consumers.
 core/test_aniso_ratio.py  # 5 s: anisotropic engine ratio as a MEAN over 8 seeds on the mesh, stacked-isotropic control, separation > 1.8,
                           # instrument on axial (0.5%) and oblique (mean 3%) content, 2 samples-per-wavelength refusal (aniso_measure).
-core/test_kinem1.py  # 60 s on one shared core (54 checks; re-measured at 59.5 to 60.8 s wall, not adjusted): kinematic assembly + continuous collision detection. The reference (dense sampled
+core/test_kinem1.py  # whole file 60 s; SCHEDULED AS TWO PHASE ITEMS (::a 34 s, ::b 26 s). 60 s on one shared core (54 checks; re-measured at 59.5 to 60.8 s wall, not adjusted): kinematic assembly + continuous collision detection. The reference (dense sampled
                      # poses judged by bool1.inside) is validated against three closed forms BEFORE it judges, and at 10 poses it MISSES the
                      # tunnelling plate on purpose. CCD vs closed form 0.399960/0.4, 0.377186/0.377266, 0.528990/0.529; certificate sharp at
                      # 2 x tol and hits at 0.5 x tol; sphere-tree distance == brute force; reach bound where a downstream hinge swings a point
