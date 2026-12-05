@@ -2431,3 +2431,22 @@ core/skin1.py now prints, after the joints are built:
 It prints in mm AND in cells so the next body inherits the rule rather than a number, and it names the joints that are
 gated off - a joint with no fillet at all is a crease by construction. Not used to change any value: the fold at the
 shoulder is not a fillet problem and melting the anatomy to pass a topology test is the worst trade available.
+
+## The tail proxy is a ROOT STUB, and zero visibility is not achievable (Saturday 5 December, 01:18)
+
+The plate now spans 55 mm into the fan from the buried root instead of the fan's whole length (TAIL_STUB, 0.055 default).
+Visibility counted with a z-buffer rasteriser at a FIXED 0.4 mm per pixel anchored on the fan's box, so the numbers are
+comparable between runs and are areas, not counts in a fitted frame:
+
+                          side        top        front      three-quarter
+  full plate (240 mm)   1,649 mm2  21,758 mm2  14,511 mm2   16,348 mm2
+  root stub (55 mm)       435 mm2   3,532 mm2   1,952 mm2    2,289 mm2
+
+The stub is four to seven times less visible and it is NOT invisible. ZERO IS NOT ACHIEVABLE while the proxy is a solid
+under a fan of nine separated bands: the bands have gaps by design, so any solid beneath them shows through those gaps
+from every direction, and moving it to the envelope's lower bound made it worse rather than better (113,330 against
+107,497 pixels in the earlier fitted-frame count). The honest options are to accept a visible skin area with this
+number attached, or to close the fan's gaps, which is a change to the fan and therefore to the outline.
+
+Note also that in the full-plate top view the plate covered MORE pixels than the fan (135,988 against 124,528): the
+proxy was the largest object on screen. At the stub it is 3,532 mm2 against the fan's 233,520.

@@ -62,6 +62,7 @@ TAIL_THICK = float(os.environ.get('ETW', '1.0'))
 # plate. Kept only for the A/B that judges the fix; the plate is the answer.
 TAIL_MODE = os.environ.get('TAIL_MODE', 'explicit')
 TAIL_ROOT_SINK = 0.026      # two cells at h 13 mm: the plate's root is buried in the rump, not laid against it
+TAIL_STUB = float(os.environ.get('ESTUB', '0.055'))   # how far into the fan the root stub reaches
 PRIMARIES = int(os.environ.get('EPRIM', '1'))
 # THE PRIMARY ROW'S PLANFORM, as two numbers that decide the wing's aspect ratio. PRIM_ANG is the vane's axis
 # measured off the SPAN axis, hanging BACK: at 39 deg a 0.72 m primary puts the trailing edge 450 mm behind the
@@ -384,8 +385,12 @@ def tail_parts():
     rects = tail_fan_carrier()
     fV = np.vstack([V for V, F in rects])
     x_root, x_tip = float(fV[:, 0].max()), float(fV[:, 0].min())
-    x_end = x_tip + 0.060                      # END WELL INSIDE THE FAN
-    xs = np.linspace(x_root, x_end, 13)
+    # A ROOT STUB, not a second tail. Measured: a 239 mm plate under nine separated bands is visible from every
+    # direction (7,766 / 100,919 / 107,497 / 86,950 pixels), and moving it to the envelope's lower bound made it worse
+    # (7,915 / 101,339 / 113,330 / 90,733). Nine bands cannot hide a full-length plate, so the proxy stands in for the
+    # tail's ROOT, which is the only thing a flesh proxy is for.
+    x_end = x_root - TAIL_STUB
+    xs = np.linspace(x_root, x_end, 7)
     P, W, H = [], [], []
     for x in xs:
         sel = np.abs(fV[:, 0] - x) < 0.015
