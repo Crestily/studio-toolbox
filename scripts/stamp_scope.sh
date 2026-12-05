@@ -19,3 +19,14 @@ stamp_covers_head() {
   printf '%s\n' "$changed" | sed 's/^/  /' | head -40 >&2
   return 0
 }
+
+# patch_id_now REPO BRANCH : the patch-id of the change this clone would push - everything between the merge base with
+# origin/<branch> and HEAD, as one content hash. A rebase rewrites the commit hash and the tree id of the base and leaves the
+# patch-id alone, so a stamp that carries it answers "was the content that was gated the content being pushed?" without a
+# person comparing tree hashes. Empty when there is no origin ref or nothing to diff, and callers fall back to the tree.
+patch_id_now() {
+  local repo="$1" branch="$2" base
+  base="$(git -C "$repo" merge-base "origin/$branch" HEAD 2>/dev/null || true)"
+  [ -n "$base" ] || { printf ''; return 0; }
+  git -C "$repo" diff "$base" HEAD 2>/dev/null | git -C "$repo" patch-id --stable 2>/dev/null | cut -d' ' -f1
+}

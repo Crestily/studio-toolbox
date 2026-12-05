@@ -34,6 +34,7 @@ done
 set -- "${_args[@]+"${_args[@]}"}"
 STAMP="$ROOT/.git/studio_gate_stamp"
 STAMP_REF="$ROOT/.git/studio_gate_stamp.ref"
+STAMP_PATCH="$ROOT/.git/studio_gate_stamp.patchid"
 . "$ROOT/scripts/stamp_scope.sh"   # content-scoped stamp rule: only gated paths invalidate a stamp
 _cur_branch="$(git -C "$ROOT" symbolic-ref --short -q HEAD 2>/dev/null || true)"
 # THE DEFAULT BRANCH IS THE ONE YOU ARE ON, not main. "It defaults to main" meant an agent that meant to push a branch pushed the
@@ -77,7 +78,13 @@ export GIT_TERMINAL_PROMPT=0
 # recorded what it MEASURED makes every resumed run look like a new tree, and resume is the entire point of splitting the set into
 # units. Excluded from the stamp, they are also excluded from this script's auto-commit, for the same reason one level down: a
 # commit of pin_costs.json moves HEAD between two --gates calls and silently invalidates the units that already ran.
-tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | grep -vE '(^| )(scripts/pin_costs|scripts/pin_state)\.json$' ; } | git hash-object --stdin ); }
+# THE GATE'S OWN OUTPUT IS NOT CONTENT. tree_stamp() hashed the whole working-tree status, so a completed gate left the tree
+# dirty with the files the gate itself rewrote (renders/, gate_hashes.json), the push's fetch-rebase then refused to start with
+# unstaged changes, and reverting them moved the stamp so the push refused for drift. Gate-then-push deadlocked whenever origin
+# moved in between, which on this repo is always. Renders and the gate's own sidecars are OUTPUTS: the gate does not gate them,
+# they are regenerated from the code it did gate. A new path the gate writes belongs in this pattern.
+STAMP_IGNORE='(^| )(scripts/pin_costs|scripts/pin_state|gate_hashes)\.json$|(^| )renders/'
+tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | grep -vE "$STAMP_IGNORE" ; } | git hash-object --stdin ); }
 BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
 # STAGING IS A FULL-MODE ACT ONLY. --gates and --push must be able to run on a tree with nothing staged: the first
 # version of this refusal fired in --gates mode and told a gate run to name the files it was committing. A check that refuses
@@ -556,20 +563,28 @@ fi
 if [ "$MODE" = "gates" ]; then
   tree_stamp > "$STAMP"
   git -C "$ROOT" rev-parse HEAD > "$STAMP_REF"
+  patch_id_now "$ROOT" "$BRANCH" > "$STAMP_PATCH"
   # THE GATE'S OWN STAMP IS NOT A GIT OBJECT. tree_stamp() is HEAD plus a hash of the working tree's status, which is right for the
   # resume keys and useless to a reader trying to match "which content was gated" to a checkout. Print git's TREE ID beside it: that is
   # the object you can check out, and it is the one another agent can compare against.
-  echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written (this clone's HEAD+status hash). GATED TREE: git tree $(git -C "$ROOT" rev-parse 'HEAD^{tree}' | cut -c1-12) at commit $(git -C "$ROOT" rev-parse --short HEAD). Push it with: bash scripts/commit.sh --push"
+  echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written (this clone's HEAD+status hash). GATED TREE: git tree $(git -C "$ROOT" rev-parse 'HEAD^{tree}' | cut -c1-12) at commit $(git -C "$ROOT" rev-parse --short HEAD). GATED PATCH-ID: $(cut -c1-12 "$STAMP_PATCH") (the content, which survives a rebase; compare this, not the tree). Push it with: bash scripts/commit.sh --push"
   exit 0
 fi
 if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
   _was="$(cat "$STAMP")"; _now="$(tree_stamp)"
   if [ "$_was" != "$_now" ]; then
-    if [ -n "$ALLOW_DRIFT" ]; then
+    # A REBASE IS NOT DRIFT. The stamp moved, but if the patch-id of the change is the same, the content that was gated is the
+    # content being pushed and only the base under it moved. Checked here rather than left to a person comparing tree ids.
+    _pid_was="$(cat "$STAMP_PATCH" 2>/dev/null | tr -d '[:space:]')"
+    _pid_now="$(patch_id_now "$ROOT" "$BRANCH" | tr -d '[:space:]')"
+    if [ -n "$_pid_was" ] && [ "$_pid_was" = "$_pid_now" ]; then
+      echo "DRIFT IS A REBASE: stamp $(printf '%s' "$_was" | cut -c1-8) -> $(printf '%s' "$_now" | cut -c1-8), and the PATCH-ID is unchanged ($(printf '%s' "$_pid_was" | cut -c1-12)): the content gated is the content being pushed, only the base under it moved." >&2
+      DRIFT_NOTE=" [REBASED: gated $(printf '%s' "$_was" | cut -c1-8), pushed $(printf '%s' "$_now" | cut -c1-8), SAME PATCH-ID $(printf '%s' "$_pid_was" | cut -c1-12)]"
+    elif [ -n "$ALLOW_DRIFT" ]; then
       echo "DRIFT ALLOWED (--allow-drift): the gates ran on $(printf '%s' "$_was" | cut -c1-8), the tree is now $(printf '%s' "$_now" | cut -c1-8). Recorded in the push line." >&2
       DRIFT_NOTE=" [DRIFT: gated $(printf '%s' "$_was" | cut -c1-8), pushed $(printf '%s' "$_now" | cut -c1-8)]"
     else
-      echo "PUSH REFUSED: the tree changed since the last --gates run (stamp $(printf '%s' "$_was" | cut -c1-8), now $(printf '%s' "$_now" | cut -c1-8)). Run --gates again, or pass --allow-drift and it will be recorded in the push line." >&2
+      echo "PUSH REFUSED: the tree changed since the last --gates run (stamp $(printf '%s' "$_was" | cut -c1-8), now $(printf '%s' "$_now" | cut -c1-8)) AND the patch-id differs too ($(printf '%s' "${_pid_was:-none}" | cut -c1-12) gated, $(printf '%s' "${_pid_now:-none}" | cut -c1-12) now), so the content itself changed. Run --gates again, or pass --allow-drift and it will be recorded in the push line." >&2
       exit 7
     fi
   else
