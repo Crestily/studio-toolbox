@@ -3289,3 +3289,25 @@ contact set and not any part of it.
 
 That is also why tonight's five orderings gave five addresses and every pairwise search came up empty: the failing object is a property of
 the whole contact set, and every smaller object anyone looks at is genuinely clean.
+
+## 11:08 PM - PINNED: core/test_bool1_contact_set.py, five checks, all pass, 17.8 s
+
+The defect now has a test that asserts it is still there, so a fix has something to turn green and the case cannot be quietly lost:
+
+    PASS  the captured pair still leaves boundary edges in the raw boolean   5389 faces, bnd 27, nm 0, flipped 0
+    PASS  the bad sites are still on the contact planes                      first site (-3.710663, -17.696709, 61.628571)
+    PASS  captured A + the three added bodies still breaks                   7381 faces, bnd 3
+    PASS  boxes[0:44] + trio is still clean                                  658 faces,  bnd 0
+    PASS  boxes[44:88] + trio is still clean                                 2650 faces, bnd 0
+
+THE CONSTRUCTION MATTERS AND IS PINNED IN THE TEST, because two attempts to rebuild it produced different numbers:
+  - A must be the CAPTURED left operand of the failing level 7 step (1536 faces, from tests/data/bool1_final_merge_pair.npz). A fresh
+    union_many(boxes[0:88]) merges to a different mesh and gives 5006 faces / 6 boundary edges instead of 7381 / 3. A reconstruction of a
+    population is not the population - the same law that killed the "tree shape" hypothesis at 9:38.
+  - the trio's ORDER matters: [165, 174, 175] reproduces; [175, 165, 174] merges to a different mesh and does not.
+  - the halves must be merged TOGETHER WITH the trio in one union_many call; merging the half first and then unioning the trio gives a
+    different tree and different counts (2460 faces, 6 boundary edges for boxes[44:88]).
+
+THAT THE SAME GEOMETRY GIVES 3, 6 OR 0 BOUNDARY EDGES DEPENDING ONLY ON HOW THE SAME BODIES ARE GROUPED INTO CALLS is the multiplicity
+condition showing itself in the instrument: the defect lives in the merge's bookkeeping of a global contact set, so the grouping that
+produces it is part of the case. Any future report of this defect must ship the grouping, not just the solids.
