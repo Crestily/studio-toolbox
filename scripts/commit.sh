@@ -78,7 +78,12 @@ if [ "${STUDIO_PINS:-on}" = "off" ]; then
   echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
 elif [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/pins.py" ]; then
   _t_pin=$(date +%s)
-  if ! pin_out="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check 2>&1)"; then
+  # SCOPED BY DEFAULT: the pins the diff can reach, against origin/main, expanded through imports. The full set is 90 s and 80 s of
+  # it is one file that has nothing to do with most commits; a gate whose cost is unrelated to the change teaches agents to route
+  # around it. The pass line says how many were skipped, so a scoped pass never reads as a full one. STUDIO_PINS_SCOPE=all runs everything.
+  _scope_arg="--scope origin/main"
+  [ "${STUDIO_PINS_SCOPE:-}" = "all" ] && _scope_arg=""
+  if ! pin_out="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check $_scope_arg 2>&1)"; then
     echo "$pin_out" >&2
     # WHICH FILE: a bound that expires must say where it got to. pins.py flushes per file, so the tail of its output names the file
     # it was in when the clock ran out - "it printed nothing" and "it hung" must never be the same observation.
