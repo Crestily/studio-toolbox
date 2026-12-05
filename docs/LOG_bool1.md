@@ -937,3 +937,24 @@ volume accuracy - the baseline all the crease comparisons rest on - is still UNM
 NEXT: settle the 3.8% (the intersection integral is the suspect: at t=0 the sphere cross-section radius 0.13 exceeds the cylinder
 radius 0.1, so the lens term is the full disc there), then replace the MC reference with the closed form for every sphere-parent
 config and re-quote the crease/volume comparisons against it.
+
+## 4:43 PM - the 3.8% was MINE, not the MC: the lens is concentric, and the plain-min baseline is now measured
+
+Main's correction: the sphere's cross-section and the cylinder's at any station are CONCENTRIC (both centred on the axis foot), so
+the lens area is pi*min(rho_s, rc)^2 - piecewise quadratic in t, closed form, nothing to resolve. I had passed d = t (the distance
+from the sphere centre to the axis point) as the CENTRE DISTANCE between the two circles, which is wrong: the centre distance is 0.
+That under-estimated the lens, which over-estimated the union - exactly the sign of the 3.8%.
+
+EXACT, now: V_int = pi rc^2 * min(t1, Lc) + pi*(R^2 t - t^3/3) from t1 to min(R, Lc), with t1 = sqrt(R^2 - rc^2).
+  sphere Rp=0.13 + flat-ended cylinder child (rc 0.1, Lc 0.5, axis from the sphere centre): crossing t1 = 0.0831
+    V_sph 9.202772e-03 + V_cyl 1.570796e-02 - V_int 3.401391e-03 = UNION 2.150976662e-02
+    plain-min MESH volume 2.149979295e-02 -> error -0.0464%
+  sphere Rp=0.25: crossing t1 = 0.2291 ; UNION 7.362691248e-02 ; plain-min mesh 7.361332077e-02 -> error -0.0185%
+THE BASELINE IS MEASURED AT LAST: the plain-min mesh is accurate to 0.02-0.05% against the exact union, so the crease comparisons in
+parts C/D/E rest on a mesh whose volume is good to five parts in ten thousand. The MC reference at 2e6 read 2.1533e-02 for Rp=0.13,
+0.11% high - consistent with its measured 0.15% sd. So the MC was never wrong, only imprecise, and both earlier statements ("the MC
+is disqualified", "the closed form disagrees by 3.8%") are WITHDRAWN.
+
+A/B's helper has the SAME flat-ended SDF (core/test_fuse_join.py `cyl`, docstring claims "exact capped-cylinder" - it is not), but A/B
+are internally consistent: their analytic 2*pi*r^2*L - 16*r^3/3 is the Steinmetz intersection of two FLAT-ENDED cylinders, which is
+the shape they build. So A/B's numbers stand; only the docstring is wrong.
