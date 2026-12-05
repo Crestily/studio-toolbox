@@ -357,3 +357,12 @@ pass.
 trunk_frac is declared, default 1.0 (only the trunk itself). It cannot be 0.5 for this subject: the measured blunt stub sits at
 0.329 / 0.454 = 0.72 of the trunk, so an exclusion at half the trunk throws away the very case the check was built for. Pinned
 both ways - at the default the stub stays in and fails, at trunk_frac 0.5 it leaves and the population line says why.
+
+## 16:25 - terminal_radius: zero-length branches are a defect, not a population question
+Parent: the branching agent's tree has 942 of 1492 branches at zero length, 90 per cent of its terminal nodes. They are not
+twigs - there is no tube to measure - and they must not be absorbed silently, because they are what that agent is fixing now.
+terminal_radius takes min_len (default 1e-6 m), excludes a terminal node under it from the radius population, counts it in
+zero_length, and prints it in defect language in BOTH the population line and the verdict: "N terminal nodes are zero length
+(ids ...) - the graph has branches with no geometry, which is a growth defect, not a population question". trunk_frac stays at
+1.0. Pinned: 4 terminal nodes with 3 zero length gives 1 twig examined and the defect named, the real twig is still tested and
+still fails, and a graph of only zero-length branches says NO TWIGS EXAMINED with the defect beside it.

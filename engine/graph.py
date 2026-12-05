@@ -149,7 +149,7 @@ STRUCTURE_TAGS = ('trunk', 'root', 'stump', 'base')
 
 
 def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'branch', 'support'), tag=None,
-                    trunk_frac=1.0, structure_tags=STRUCTURE_TAGS):
+                    trunk_frac=1.0, structure_tags=STRUCTURE_TAGS, min_len=1e-6):
     """Every terminal TWIG must end below a declared fraction of its parent's radius, or below an absolute threshold.
 
     THE ROOT IS NOT A LEAF, and neither is the trunk ending. A node with no children is only a twig if something could have
@@ -164,6 +164,12 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
     trunk's radius, so an exclusion at half the trunk would have thrown away the very case. The default excludes only a terminal
     node as thick as the thickest node in the graph; lower trunk_frac when a subject's trunk continuation really is thick, and
     the population line will say what left.
+
+    A ZERO-LENGTH BRANCH IS NOT A TWIG AND IS REPORTED AS A DEFECT, NOT EXCLUDED SILENTLY. The branching agent's tree has 942 of
+    1492 branches at zero length and they are 90 per cent of its terminal nodes: a branch with no geometry cannot have a tube to
+    measure, so it leaves the radius population, and the population line says so in defect language every run - "N terminal nodes
+    are zero length - the graph has branches with no geometry, which is a growth defect, not a population question". A silent
+    exclusion would hide exactly what that agent is fixing.
 
     A twig's radius is r0 (where it meets its parent) against the parent's r1 (where the parent ends). Returns dict(leaves,
     examined, terminal_total, excluded, trunk, offenders, worst, verdict, population). Every offender carries its own numbers and
@@ -181,11 +187,15 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
                     verdict='NO LEAVES FOUND - nothing was checked, which is not a pass',
                     population='0 terminal nodes in the graph')
     trunk = max(max(float(n.r0), float(n.r1)) for n in nodes if n.shape == 'seg') or 0.0
-    twigs, excluded = [], []
+    twigs, excluded, zero = [], [], []
     for n in terminal:
         r = max(float(n.r0), float(n.r1))
         why = None
-        if (n.tag or '') in structure_tags:
+        length = float(np.linalg.norm(np.asarray(n.U, float)))
+        if length < min_len:
+            zero.append(dict(id=n.id, tag=n.tag, length=length))
+            why = 'length %.3g m is under %.3g m: no tube to measure' % (length, min_len)
+        elif (n.tag or '') in structure_tags:
             why = 'tagged %r: structure, not a twig' % n.tag
         elif trunk > 0 and r >= trunk_frac * trunk:
             why = 'radius %.4g m is %.2f of the trunk %.4g m (trunk_frac %.2f): the trunk ending, not a twig' % (
@@ -194,15 +204,22 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
             excluded.append(dict(id=n.id, tag=n.tag, radius=r, why=why))
         else:
             twigs.append(n)
+    struct = [e for e in excluded if e['id'] not in [z['id'] for z in zero]]
     population = ('%d terminal twigs examined out of %d terminal nodes; %d excluded as structure%s'
-                  % (len(twigs), len(terminal), len(excluded),
+                  % (len(twigs), len(terminal), len(struct),
                      (': ' + '; '.join('%s (%s) r %.4g m - %s' % (e['id'], e['tag'], e['radius'], e['why'])
-                                       for e in excluded)) if excluded else ''))
+                                       for e in struct)) if struct else ''))
+    defect = ''
+    if zero:
+        defect = ('%d terminal nodes are zero length (ids %s) - the graph has branches with no geometry, which is a growth '
+                  'defect, not a population question' % (len(zero), ', '.join(str(z['id']) for z in zero[:8])
+                                                         + (', ...' if len(zero) > 8 else '')))
+        population += '\n' + defect
     if not twigs:
-        return dict(leaves=0, examined=0, terminal_total=len(terminal), excluded=excluded, trunk=trunk, offenders=[],
-                    worst=None, population=population,
+        return dict(leaves=0, examined=0, terminal_total=len(terminal), excluded=excluded, zero_length=len(zero),
+                    trunk=trunk, offenders=[], worst=None, population=population,
                     verdict='NO TWIGS EXAMINED - every terminal node was excluded as structure, so nothing was checked, '
-                            'which is not a pass')
+                            'which is not a pass' + (('; ' + defect) if defect else ''))
     off, worst = [], None
     for n in twigs:
         p = nodes[n.parent]
@@ -219,8 +236,10 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
     verdict = ('PASS: every terminal twig tapers below %.2f of its parent' % frac) if not off else (
         'FAIL: %d of %d terminal twigs do not taper below %.2f of the parent (worst %.2f at %s) - a chain that stopped early'
         % (len(off), len(twigs), frac, worst['ratio'], worst['at']))
-    return dict(leaves=len(twigs), examined=len(twigs), terminal_total=len(terminal), excluded=excluded, trunk=trunk,
-                offenders=off, worst=worst, verdict=verdict, population=population)
+    if defect:
+        verdict += '; ' + defect
+    return dict(leaves=len(twigs), examined=len(twigs), terminal_total=len(terminal), excluded=excluded,
+                zero_length=len(zero), trunk=trunk, offenders=off, worst=worst, verdict=verdict, population=population)
 
 
 def report_terminal(r):
