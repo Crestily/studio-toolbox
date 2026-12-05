@@ -519,6 +519,47 @@ _UX, _UY = _WNX * np.cos(_DAZ) - _WNY * np.sin(_DAZ), _WNX * np.sin(_DAZ) + _WNY
 VIEWS['detail'] = dict(pos=(_MX + _UX * _DD, _MY + _UY * _DD, _MZ + float(os.environ.get('DZOFF', 0.0))),
                        target=(_MX - _WNX * _TG, _MY - _WNY * _TG, _MZ), fov=_DFOV)
 
+# THE BAND VIEW: the terrace deck as an AREA, framed from the two datums the panel is for - the band's inner edge (the
+# wall of the drum above the terrace) and its outer edge (the plate rim of the drum below) - rather than from the wall
+# point, which is what made three oblique attempts read as a wall with a strip in it. The camera sits over the band's
+# centre, so the target is INSIDE the wall and no outward target is needed.
+_BZ = float(os.environ.get('BZ', TERRACE_Z[0]))          # the terrace the band belongs to, metres (30.0)
+_BIN = radius(u_at_z(_BZ + 0.05))                        # inner edge: the drum above the terrace
+_BOUT = radius(u_at_z(_BZ - 0.05))                       # outer edge: the plate rim of the drum below
+_WNH = np.array([_WNX, _WNY]) / np.hypot(_WNX, _WNY)     # the wall's outward normal, unit
+_R33 = float(np.hypot(_MX, _MY))
+_PIN = np.array([_MX, _MY]) + _WNH * (_BIN - _R33)       # inner datum, on the same ray as the wall point
+_POUT = np.array([_MX, _MY]) + _WNH * (_BOUT - _R33)     # outer datum
+_PMID = 0.5 * (_PIN + _POUT)
+_BW = float(np.linalg.norm(_POUT - _PIN))                # the band's width in metres, measured between its own datums
+_BH = float(os.environ.get('BH', max(2.0, 3.0 * _BW)))   # camera height above the deck
+_BD = float(os.environ.get('BD', 0.35 * _BW))            # camera offset back along the normal, so the deck is an area
+_BC = np.array([_PMID[0] + _WNH[0] * _BD, _PMID[1] + _WNH[1] * _BD, _BZ + PLATE_T + _BH])
+_BT = np.array([_PMID[0], _PMID[1], _BZ + PLATE_T])
+_BAX = _BT - _BC
+_BL = float(np.linalg.norm(_BAX)); _BAX = _BAX / _BL
+# THE FRAME IS CHECKED BEFORE ANYTHING IS SHADED, and the check names the datum and its overrun. A camera that leaves
+# its own subject out of frame is a refusal with a reason, not a bad picture discovered afterwards.
+_BFOV = float(os.environ.get('BFOV', 2.0 * np.degrees(np.arctan(0.85 * _BW / _BL))))
+_UP = np.array([0.0, 0.0, 1.0])
+_SIDE = np.cross(_UP, _BAX); _SIDE = _SIDE / np.linalg.norm(_SIDE)
+_UPV = np.cross(_BAX, _SIDE)
+_half_v = np.radians(_BFOV) * 0.5
+_half_h = np.arctan(np.tan(_half_v) * 0.9)               # 720x560 frame, the shorter axis is vertical
+for _nm, _P in (('inner edge', _PIN), ('outer edge', _POUT)):
+    _V = np.array([_P[0], _P[1], _BZ + PLATE_T]) - _BC
+    _d = _V / np.linalg.norm(_V)
+    _av = abs(np.arctan2(float(np.dot(_d, _UPV)), float(np.dot(_d, _BAX))))
+    _ah = abs(np.arctan2(float(np.dot(_d, _SIDE)), float(np.dot(_d, _BAX))))
+    if _av > _half_v or _ah > _half_h:
+        raise SystemExit('BAND FRAME REFUSED: %s leaves the frame by %.2f deg vertically, %.2f deg horizontally '
+                         '(frame half-angles %.2f / %.2f deg; band %.3f m wide, camera %.2f m above it, fov %.2f deg). '
+                         'Raise BFOV or BH, or widen the frame.' % (_nm, np.degrees(_av - _half_v), np.degrees(_ah - _half_h),
+                         np.degrees(_half_v), np.degrees(_half_h), _BW, _BH, _BFOV))
+print('[band] terrace z %.2f  inner %.3f m  outer %.3f m  band %.3f m wide  camera %.2f m above  fov %.2f deg  '
+      'both datums inside the frame' % (_BZ, _BIN, _BOUT, _BW, _BH, _BFOV), flush=True)
+VIEWS['band'] = dict(pos=tuple(_BC), target=tuple(_BT), fov=_BFOV)
+
 COLORS = {'stone': (0.94, 0.92, 0.87), 'section': (0.30, 0.32, 0.36)}
 DEFAULT_COLOR = (0.72, 0.72, 0.74)
 MATERIALS_OF = {'stone': 'matte', 'section': 'matte'}
