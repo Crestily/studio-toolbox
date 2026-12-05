@@ -510,6 +510,24 @@ def build(verbose=True):
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
 
     # ---------------------------------------------------------------- 3 taper
+    # A RUNAWAY SHOOT IS NOT A TREE. At TIP_DEP_RATE 2.40 the growth let one primary branch run to 40,417 nodes and
+    # z 2,701 m - a 2.7 km tree from a 12 m crown - because that tip's vigour never fell below the floor and nothing
+    # counted how far it had gone. The gate is a share of the node budget, which is a sampling property and so does not
+    # depend on the species: no single branch may hold more than 20 per cent of the nodes.
+    _sizes = [len(br['path']) for br in net.branches]
+    _big = int(np.argmax(_sizes))
+    if _sizes[_big] > 0.20 * max(1, len(net.P)):
+        _p = net.branches[_big]['path']
+        try:
+            _bz = max(float(np.asarray(net.P[i], float)[2]) for i in _p)
+        except Exception as _e:
+            _bz = float('nan')
+            print('  (runaway branch z not measurable: %s)' % _e)
+        _bk = str(net.kind[_big]) if len(getattr(net, 'kind', [])) > _big else 'unlabelled yet'
+        raise SystemExit('RUNAWAY BRANCH: branch %d (kind %s) holds %d of %d nodes (%.0f per cent) and reaches z %.1f m. '
+                         'One shoot that never stops is not a tree: the growth law let a tip run instead of forking or '
+                         'dying. Nothing is rendered from this build.' %
+                         (_big, _bk, _sizes[_big], len(net.P), 100.0 * _sizes[_big] / max(1, len(net.P)), _bz))
     _PIPE_N = float(os.environ.get('PIPE_N', str(PIPE_N)))
     _PIPE_TR = float(os.environ.get('PIPE_TIP_R', '0.0028'))
     # THE RESOLVED PIPE PARAMETERS, PRINTED BECAUSE A KNOB THAT IS NOT READ IS WORSE THAN NO KNOB. PIPE_N was a constant
@@ -855,7 +873,7 @@ def surfaces(net, verbose=True):
         if _base is not None and _rp0 is not None:
             print('  TRUNK vs TIP COUNT: %d tips -> pipe-implied trunk r %.4f m, built %.4f m, ratio %.2f (n %.2f, r_tip %.4f)'
                   % (_nleaf, float(_rp0[_base]), float(net.r[_base]), float(net.r[_base]) / max(1e-9, float(_rp0[_base])),
-                     _PIPE_N, float(os.environ.get('PIPE_TIP_R', '0.0028'))))
+                     float(os.environ.get('PIPE_N', str(PIPE_N))), float(getattr(net, 'tip_radius', 0.0028))))
         # RADIUS ALONG ONE BRANCH AGAINST ITS OWN PIPE VALUE. A ratio that starts near 1.0 at the base and falls
         # along the branch is an aggressive taper; a ratio flat at about 0.5 along the whole branch is a branch
         # uniformly at half pipe, which taper tuning cannot fix. The two look identical in a distribution.

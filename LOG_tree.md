@@ -2211,3 +2211,22 @@ Per order in the candidate: secondary 274 / 697.3 m (19.3%), twig 1,280 / 1,264.
 (39.8%). Fine share rose 32.9 -> 39.8 per cent: the extra length is terminal, which is what capability A asked for.
 SMALL COUPLING FOUND: PIPE_N moves the graph length by 0.2 per cent (983.0 at n 1.60, 981.1 at n 2.00) because radii feed
 the tip-taper stage. Worth knowing before anyone reads a 0.2 per cent length difference as growth.
+
+## A RUNAWAY SHOOT, GATED; AND WHERE THE LEAF COUNT COMES FROM
+RUNAWAY: at TIP_DEP_RATE 2.40 with a 72,000 node budget the growth let ONE primary branch run to 40,417 nodes and
+z = 3,373 m - a 2.7 km tree grown from a 12 m crown - because that tip's vigour never fell below the floor and nothing
+counted how far it had gone. Gated in the build: no single branch may hold more than 20 per cent of the nodes, and the
+gate names the branch, its node count, its share and its top z. Verified both ways - rate 2.40 stops with the message,
+the working configuration builds unchanged.
+ALSO: at TIP_VMIN 0.0005 the node budget above about 48,000 is INERT - budgets of 60,000 and 72,000 both produced the same
+47,601-node build. The vigour floor binds before the budget does, so a larger budget at that floor measures nothing.
+LEAF COUNT, the 15 per cent the user's audit question is about: 40 leaves per metre over 460.8 m planted gives 18,432
+leaves. The projection is 21,249 = 18,432 + 3 per one-node spur (939 spurs = 889 fine + 50 twig) = 2,817. The measured
+leaf layer at the same settings produced 21,469, 1.0 per cent above the projection, because each branch gets
+ceil(L x 40) leaves and 1,209 short branches round up. So nothing is placed outside twig and fine, the 25 per cent start
+skip is applied per branch, and the count is spacing + spur clusters + rounding. The audit's 460.8 m remains the correct
+denominator for the spacing rule; the count carries two declared additions.
+COST TO CARRY ON THE CANDIDATE ROW: crown height falls 12.09 -> 10.15 m as the rate rises. That is a regression against the
+12 m target, not a side effect, and it belongs beside the 5.4 per cent dbh.
+NEXT: hold the crown and raise the shoot inside it. Footprint is the number to watch, because it is what has been diluting
+the density: shoot grew 3.7x while the footprint grew 1.6x.
