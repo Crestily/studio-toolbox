@@ -43,9 +43,11 @@ HEAD_Z, SILL_Z, OPEN_H = float(head.group(1)), float(head.group(2)), float(head.
 MARGIN, SILL_ABOVE = float(margin.group(1)), float(margin.group(2))
 APART = float(WHERE.group(7))
 
+# THE SET IS FRONT, 45 DEGREES, PLAN. The section is four-fold, so side and back are the same silhouette as front at every
+# height and a reader comparing them is comparing nothing; at 45 degrees the section is seen corner-on and the panels
+# discriminate. The sentence about the near-identity stays on the sheet, because that is why the set changed.
 SRC = [('front', 'renders_adv1/pf2_front.png', 'front  az 0 deg'),
-       ('side', 'renders_adv1/pf2_side.png', 'side  az 90 deg'),
-       ('back', 'renders_adv1/pf2_back.png', 'back  az 180 deg'),
+       ('front45', 'renders_adv1/pg2_front45.png', 'front  az 45 deg'),
        ('plan', 'renders_adv1/pf2_top.png', 'plan  from above')]
 
 panels = []
@@ -83,9 +85,11 @@ for key, path, label in SRC:
     print('[sheet] %-5s subject %d px = %.2f m at %.3f px/m  bg %s' % (key, hpx, hpx / PX_PER_M, PX_PER_M, bg.astype(int).tolist()), flush=True)
 
 # the aperture panel: its own camera, so its own scale, and it is a detail rather than a fifth elevation
-APC = Image.open('/downloads/renders_adv1/pf1_ap.png').convert('RGB')
-AP_D, AP_FOV = 2.5, 45.0
-AP_PPM = APC.width / (2.0 * AP_D * math.tan(math.radians(AP_FOV) / 2.0))
+APC0 = Image.open('/downloads/renders_adv1/pg2_ap.png').convert('RGB')
+AP_D, AP_FOV, AP_DISP = 2.5, 58.0, 3
+AP_PPM_RENDER = APC0.width / (2.0 * AP_D * math.tan(math.radians(AP_FOV) / 2.0))
+APC = APC0.resize((APC0.width * AP_DISP, APC0.height * AP_DISP), Image.NEAREST)
+AP_PPM = AP_PPM_RENDER * AP_DISP
 
 F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 18)
 F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
@@ -94,7 +98,7 @@ F3 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 13)
 gap = 18
 pw = max(p[1].width for p in panels)
 ph = max(p[1].height for p in panels)
-W = 40 + 4 * pw + 3 * gap + 40
+W = max(40 + 3 * pw + 2 * gap + 40, 1280)
 lines = [
     'ONE OBJECT: the twisting terraced tower as this build produced it. Three elevations and a plan at ONE scale, %.3f px/m '
     '(H %d px, camera %.0f m, lens %.1f deg); the plan camera sits at %.0f m, so the plan was measured on its own silhouette '
@@ -107,8 +111,9 @@ lines = [
     'sill %+.3f m above the terrace at z 30.000. Sills and heads are LEVEL, as the reference picture shows and as level floor '
     'plates require; an opening on a twisted facade does not follow the ring.' % (HEAD_Z, SILL_Z, OPEN_H, MARGIN, SILL_ABOVE),
     'THE ANCHOR IS DECLARED, NOT SEARCHED: theta %.3f deg on the section, printed by the build before any audit runs.' % float(theta.group(1)),
-    'THE APERTURE PANEL IS A DETAIL, NOT A FIFTH ELEVATION: camera %.1f m out along the opening\'s own normal, lens %.0f deg, '
-    'its own %.1f px/m against the sheet\'s %.3f, and its own background because it was rendered on the aperture path.' % (AP_D, AP_FOV, AP_PPM, PX_PER_M),
+    'THE APERTURE PANEL IS A DETAIL, NOT A FOURTH ELEVATION: camera %.1f m out along the opening\'s own normal, lens %.0f deg, '
+    'its own %.1f px/m against the sheet\'s %.3f, and it is shown at %dx its render (%.1f px/m at render, nearest-neighbour, so no '
+    'pixel is invented).' % (AP_D, AP_FOV, AP_PPM, PX_PER_M, AP_DISP, AP_PPM_RENDER),
     'THE THREE ELEVATIONS ARE NEAR-IDENTICAL BY CONSTRUCTION: the section is 4-fold, so front, side and back show the same silhouette at '
     'every height - which is why a front/side comparison cannot detect the twist, and why the twist is measured on the anchor line instead.',
     'NOT RESOLVED AT THIS SCALE: the %.2f m wall band is %.1f px and the ring tessellation is smaller still, so the horizontal texture in '
@@ -166,10 +171,17 @@ ay = top + NLINE * 24 + 40
 img.paste(APC, (40, ay))
 dr.rectangle([38, ay - 2, 40 + APC.width + 1, ay + APC.height + 1], outline='#888')
 acap = ['APERTURE DETAIL  %.1f px/m  (NOT the sheet scale)' % AP_PPM,
-        'camera 2.5 m out along the opening normal, lens 45 deg, aimed at the hole centre',
-        'at this scale the %.2f m opening spans %.0f px; on the elevations it spans %.1f px' % (AP_W, AP_W * AP_PPM, AP_W * PX_PER_M),
-        'THIS FRAME CLIPS THE OPENING: %.0f px of opening in a %d px panel, so the jambs run past both edges. It is a detail of the' % (AP_W * AP_PPM, APC.width),
-        'reveal and the lining, not a whole elevation of the hole; the whole hole is the number above, and its closure is the audit line.']
+        'camera %.1f m out along the opening normal, lens %.0f deg, aimed at the hole centre' % (AP_D, AP_FOV),
+        'the %.2f m opening spans %.0f px in a %d px panel: the whole hole is in frame with margin' % (AP_W, AP_W * AP_PPM, APC.width),
+        'the render is %d px at %.1f px/m because the renderer\'s own point budget refused a bigger frame for this camera ' % (APC0.width, AP_PPM_RENDER),
+        '(demand 3.8M points against a 750k budget); the panel is enlarged nearest-neighbour, so no pixel is invented.',
+        'ITS BACKGROUND IS DARKER THAN THE ELEVATIONS\' (113,114,121 against 230,233,238): the aperture camera path shades the ',
+        'same clay against its own surround. The isolated dark speckles are the point rule at 61 px/m, not holes in the shell.']
+_avail = W - (40 + APC.width + 24) - 40
+_w = []
+for _t in acap:
+    _w.extend(_wrap(_t, F3, _avail, _meas))
+acap = _w
 for i, t in enumerate(acap):
     dr.text((40 + APC.width + 24, ay + 8 + i * 22), t, font=F3, fill='#222')
 exp_h = hashlib.sha256(open(NPZ, 'rb').read()).hexdigest()[:8]

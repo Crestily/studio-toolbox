@@ -432,17 +432,35 @@ def opening_anchor():
              else 'a lobe with %d-fold symmetry, which preserves the four flats' % int(LOBES)), flush=True)
     u = u_at_z(OPEN_Z)
     tw = math.radians(TWIST_TOTAL_DEG) * u
-    best = None
+    # THE EXTREMUM GUARD: the choice that DEFINES the feature prints its margin over the runner-up, and if that margin is
+    # zero within tolerance the feature is undefined on this section and the build stops. The deciding quantity here is
+    # the facing (the dot product of each flat's outward normal with -y), because that is the rule that picks the flat;
+    # the flatness deviation is printed beside it with its own margin and is explicitly NOT the deciding one, since two
+    # flats can be equally flat and the facing still separates them.
+    _cands = []
     for k in range(4):
-        th = tw + k * math.pi / 2.0
-        n = _plan_normal(u, th)
-        face = float(n @ np.array([0.0, -1.0, 0.0]))
-        if best is None or face > best[0]:
-            best = (face, th, n)
-    face, th, n0 = best
+        th_k = tw + k * math.pi / 2.0
+        n_k = _plan_normal(u, th_k)
+        _cands.append((float(n_k @ np.array([0.0, -1.0, 0.0])), th_k, n_k, _flat_deviation(u, th_k)))
+    _cands.sort(key=lambda c: -c[0])
+    face, th, n0, dev = _cands[0]
+    _FACING_TOL = 1e-6
+    _fm = _cands[0][0] - _cands[1][0]
+    _swing = math.degrees(math.acos(max(-1.0, min(1.0, _cands[1][0] / max(abs(_cands[0][0]), 1e-12)))))
+    print('[anchor] facing margin: selected flat faces -y at %.9f, runner-up at %.9f, MARGIN %.9f (tolerance %.0e); '
+          'the two normals differ by %.3f deg in plan, so the runner-up is a DIFFERENT wall, not a neighbour of this one'
+          % (face, _cands[1][0], _fm, _FACING_TOL, _swing), flush=True)
+    _fl = sorted([c[3] for c in _cands])
+    print('[anchor] flatness margin (NOT the deciding extremum): flattest %.4f deg, next %.4f deg, MARGIN %.4f deg - '
+          'two flats of a four-fold section are equally flat by construction, which is why facing decides'
+          % (_fl[0], _fl[1], _fl[1] - _fl[0]), flush=True)
+    if _fm <= _FACING_TOL:
+        raise SystemExit('THE FEATURE IS UNDEFINED ON THIS SECTION: two flats face -y equally (margin %.3e against a '
+                         'tolerance of %.0e), so the anchor is not a point this section picks out. Rotate the section, '
+                         'change the twist datum, or declare the anchor by hand - do not let the build pick one of two '
+                         'equally valid walls by whichever candidate was tested first.' % (_fm, _FACING_TOL))
     P0 = np.asarray(surface_point(u, th), float)
     tan = np.cross(np.array([0.0, 0.0, 1.0]), n0); tan /= max(np.linalg.norm(tan), 1e-12)
-    dev = _flat_deviation(u, th)
     # CROSS-CHECK ONLY, never the source: the old dense argmin, so the two answers can be compared and any disagreement
     # is visible instead of being decided silently by whichever one ran last.
     _m = 20000
@@ -848,7 +866,10 @@ VIEWS = {'front': dict(pos=(0.0, -_D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
          'back': dict(pos=(0.0, _D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
          'top': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
          'section': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
-         'three4': dict(pos=(-_D * 0.72, _D * 0.68, 60.0 + _D * 0.12), target=(0.0, 0.0, 60.0), fov=_F)}
+         'three4': dict(pos=(-_D * 0.72, _D * 0.68, 60.0 + _D * 0.12), target=(0.0, 0.0, 60.0), fov=_F),
+         # A 45 DEGREE AZIMUTH: the section is four-fold, so front, side and back are the same silhouette at every height
+         # and comparing them compares nothing. At 45 degrees the section is seen corner-on and the panels discriminate.
+         'front45': dict(pos=(-_D * 0.70711, -_D * 0.70711, 60.0), target=(0.0, 0.0, 60.0), fov=_F)}
 # A long-lens detail view: the same near-orthographic camera at a chosen height and a narrow field, so a 0.3 m band is
 # 10 px instead of 2. This is how a sub-pixel fault becomes a measured one.
 _DZ = float(os.environ.get('DZ', 60.0))
