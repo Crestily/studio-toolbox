@@ -336,3 +336,22 @@ instead of the panel's. None of them made the result look worse, which is why no
 So: when a picture raises a question about topology, answer it with a closure test - cast N rays from outside the bounding box,
 count crossings per ray, and report the rays with an odd count. Zero odd means closed; anything else names the rays and the
 faces they hit. Cheap, general, and it answers the one question a render cannot.
+
+## Prefer the formulation whose correctness does not depend on enumerating cases
+
+Marching tetrahedra over marching cubes, for this reason: every tetrahedron has 16 sign cases with an unambiguous answer, so
+there is no ambiguous-case table and no asymptotic decider to get wrong. A case table is a place where a mistake is silent.
+Same instinct as a ramp with a declared exponent rather than a threshold: if correctness rests on a list, the list is the
+fragile part.
+
+## A pin whose subject is symmetric cannot detect an indexing or ordering fault
+
+A sphere passed a grid-stride bug that had the flat index running along the wrong axis - it came out at 0.0003 of its radius -
+while the torus put 70318 of its 82470 vertices off the surface. Every geometry pin needs at least one ASYMMETRIC case, or it
+is testing the bug's best friend.
+
+## Check the same object with two independent measures
+
+A closed sphere came out with the right area to four digits (3.1403 against 3.1416) and a volume twenty times too small
+(0.0257 against 0.5236). The faces were all there; the winding was arbitrary. One number agreed and the other did not, and the
+disagreement was the finding: a single measure can be right by accident and you will never know which one you are looking at.
