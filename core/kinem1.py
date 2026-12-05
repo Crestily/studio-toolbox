@@ -206,6 +206,13 @@ class Assembly:
             P[j.child] = P[j.parent] @ j.motion(qf[n])
         return P, clamped
 
+    def tree(self, body):
+        if not hasattr(self, '_trees'):
+            self._trees = {}
+        if body not in self._trees:
+            self._trees[body] = SphereTree(*self.bodies[body])
+        return self._trees[body]
+
     def mesh(self, body, P):
         V, F = self.bodies[body]
         return apply(P[body], V), F
@@ -230,28 +237,26 @@ class Assembly:
             stack += [j.child for j in self.joints.values() if j.parent == b]
         return out
 
+    def reach_body(self, jname, body):
+        """upper bound on |x - o_j| for any point x of ONE body, over the whole motion of every joint downstream of j. By the triangle
+        inequality along the chain j = k0, k1, ..., km (the joints between j and the body): |x - o_j| <= sum |o_k(i+1) - o_k(i)| +
+        |x - o_km| + the travel of every prismatic joint on the chain. A rotation preserves the distance of a point to its OWN
+        origin and of that origin to the previous one, so each term is a rest-pose number. (Taking the rest distance of x to o_j
+        directly is NOT a bound once a joint between them swings x outward.)"""
+        ch = self.chain(body)
+        if jname not in ch:
+            return 0.0
+        ch = ch[ch.index(jname):]
+        O = [self.joints[n].origin for n in ch]
+        V, _ = self.bodies[body]
+        tot = sum(float(np.linalg.norm(O[i + 1] - O[i])) for i in range(len(O) - 1))
+        tot += float(np.linalg.norm(V - O[-1], axis=1).max())
+        tot += sum(max(abs(self.joints[n].lo), abs(self.joints[n].hi)) for n in ch if self.joints[n].kind == 'prismatic')
+        return tot
+
     def reach(self, jname):
-        """upper bound on the distance, over the WHOLE range of motion of the downstream joints, from joint jname's origin to any
-        point of its subtree. Distance to the axis line <= distance to the origin."""
-        j = self.joints[jname]
-        o = j.origin
-        r = 0.0
-        # a point in body b is moved by joints between j and b; each downstream rotation keeps its own origin fixed and so keeps
-        # |x - o_k| ; each moves o_k relative to o only through joints above k. Bound by induction along the chain.
-        def sub(body, o_ref, travel_above):
-            V, _ = self.bodies[body]
-            m = float(np.linalg.norm(V - o_ref, axis=1).max()) + travel_above
-            for k in self.joints.values():
-                if k.parent == body:
-                    tk = 0.0
-                    if k.kind == 'prismatic':
-                        tk = max(abs(k.lo), abs(k.hi))
-                    m = max(m, sub(k.child, o_ref, travel_above + tk))
-            return m
-        pj = 0.0
-        if j.kind == 'prismatic':
-            pj = max(abs(j.lo), abs(j.hi))
-        return sub(j.child, o, pj)
+        """the same bound over every body downstream of joint jname"""
+        return max(self.reach_body(jname, b) for b in self.bodies if jname in self.chain(b))
 
     def speed_bound(self, a, b, dq):
         """bound on |d/dt (x_a - x_b)| for any point x_a on a and x_b on b, motion q(t) = q0 + t dq (dq: full dict)"""
@@ -260,7 +265,14 @@ class Assembly:
         for n in ca ^ cb:
             j = self.joints[n]
             d = abs(dq[n])
-            s += d * (1.0 if j.kind == 'prismatic' else self.reach(n))
+            if d == 0.0:
+                continue
+            if j.kind == 'prismatic':
+                s += d
+            else:
+                # only the points of the body that is downstream of j can move because of j (the other body is rigid under j)
+                body = a if n in ca else b
+                s += d * self.reach_body(n, body)
         return s
 
 
@@ -340,6 +352,24 @@ def _seg_hits_tri(p, q, A, B, C):
     return opp & inside
 
 
+def _exact_pairs(a, b, best):
+    """exact distance over aligned triangle pairs a[i], b[i] (n,3,3): (crossed, min(best, min distance)).
+    Edge-triangle crossings both ways, then vertex-triangle and edge-edge minima."""
+    for (X, Y) in ((a, b), (b, a)):
+        for e in ((0, 1), (1, 2), (2, 0)):
+            if _seg_hits_tri(X[:, e[0]], X[:, e[1]], Y[:, 0], Y[:, 1], Y[:, 2]).any():
+                return True, 0.0
+    for (X, Y) in ((a, b), (b, a)):
+        for k in range(3):
+            cp = _closest_pt_tri(X[:, k], Y[:, 0], Y[:, 1], Y[:, 2])
+            best = min(best, float(np.linalg.norm(cp - X[:, k], axis=1).min()))
+    for e1 in ((0, 1), (1, 2), (2, 0)):
+        for e2 in ((0, 1), (1, 2), (2, 0)):
+            d = _seg_seg_dist(a[:, e1[0]], a[:, e1[1]], b[:, e2[0]], b[:, e2[1]])
+            best = min(best, float(d.min()))
+    return False, best
+
+
 def mesh_distance(M1, M2, upper=None):
     with np.errstate(all='ignore'):
         return _mesh_distance(M1, M2, upper)
@@ -372,25 +402,132 @@ def _mesh_distance(M1, M2, upper=None):
             continue
         ii = ii + s
         a, b = T1[ii], T2[jj]
-        # edge-triangle crossings both ways
-        for (X, Y) in ((a, b), (b, a)):
-            for e in ((0, 1), (1, 2), (2, 0)):
-                if _seg_hits_tri(X[:, e[0]], X[:, e[1]], Y[:, 0], Y[:, 1], Y[:, 2]).any():
-                    crossed = True
-                    break
-            if crossed:
-                break
+        crossed, best = _exact_pairs(a, b, best)
         if crossed:
             return 0.0
-        for (X, Y) in ((a, b), (b, a)):
-            for k in range(3):
-                cp = _closest_pt_tri(X[:, k], Y[:, 0], Y[:, 1], Y[:, 2])
-                best = min(best, float(np.linalg.norm(cp - X[:, k], axis=1).min()))
-        for e1 in ((0, 1), (1, 2), (2, 0)):
-            for e2 in ((0, 1), (1, 2), (2, 0)):
-                d = _seg_seg_dist(a[:, e1[0]], a[:, e1[1]], b[:, e2[0]], b[:, e2[1]])
-                best = min(best, float(d.min()))
     return float(best)
+
+
+# ------------------------------------------------------------------------------------------------ sphere tree (rigid-invariant)
+LEAF = 12
+
+
+class SphereTree:
+    """Median-split hierarchy over the triangles of a body in its REST frame. A node is a bounding sphere (centre, radius); a rigid
+    motion moves the centre and leaves the radius, so the tree is built ONCE per body and posed by transforming centres only."""
+
+    def __init__(self, V, F, leaf=LEAF):
+        V = np.asarray(V, float)
+        T = V[F]
+        cen = T.mean(1)
+        order = np.arange(len(F))
+        C, R, Lc, Rc, S, E = [], [], [], [], [], []
+        stack = [(0, len(F), -1, 0)]
+        self.order = order
+        while stack:
+            s0, s1, parent, side = stack.pop()
+            idx = order[s0:s1]
+            pts = T[idx].reshape(-1, 3)
+            lo, hi = pts.min(0), pts.max(0)
+            c = (lo + hi) / 2
+            r = float(np.linalg.norm(pts - c, axis=1).max())
+            me = len(C)
+            C.append(c); R.append(r); Lc.append(-1); Rc.append(-1); S.append(s0); E.append(s1)
+            if parent >= 0:
+                (Lc if side == 0 else Rc)[parent] = me
+            if s1 - s0 > leaf:
+                ax = int(np.argmax(cen[idx].max(0) - cen[idx].min(0)))
+                o = np.argsort(cen[idx][:, ax], kind='stable')
+                order[s0:s1] = idx[o]
+                m = (s0 + s1) // 2
+                stack.append((s0, m, me, 0))
+                stack.append((m, s1, me, 1))
+        self.c, self.r = np.array(C), np.array(R)
+        self.l, self.rt = np.array(Lc), np.array(Rc)
+        self.s, self.e = np.array(S), np.array(E)
+        self.V, self.F = V, np.asarray(F)
+
+    def leaf_tris(self, nodes):
+        return np.concatenate([self.order[s:e] for s, e in zip(self.s[nodes], self.e[nodes])]) if len(nodes) else np.zeros(0, int)
+
+
+def tree_distance(t1, P1, t2, P2, upper=None, batch=400000, rel=0.0):
+    """minimum distance between posed bodies via dual traversal of their sphere trees; 0.0 on a crossing. A node pair is discarded
+    only when its sphere lower bound exceeds the best exact distance found, so the minimum cannot be discarded. rel = 0 is exact.
+    rel > 0 discards pairs whose bound times (1 + rel) exceeds the best, and returns best / (1 + rel): a LOWER bound on the true
+    distance (the true value lies in [that, best]). Far pairs get cheap; a caller that needs the exact value near contact asks again."""
+    with np.errstate(all='ignore'):
+        return _tree_distance(t1, P1, t2, P2, upper, batch, rel)
+
+
+def _tree_distance(t1, P1, t2, P2, upper, batch, rel):
+    c1 = t1.c @ P1[:3, :3].T + P1[:3, 3]
+    c2 = t2.c @ P2[:3, :3].T + P2[:3, 3]
+    # triangle soups, posed lazily per leaf pair batch
+    def tris(t, P, ids):
+        return t.V[t.F[ids]] @ P[:3, :3].T + P[:3, 3]
+    best = np.inf if upper is None else float(upper)
+    # vertex-sample upper bound: vertices lie ON the surfaces, so any vertex-vertex distance bounds the surface distance from above
+    sa = t1.V[::max(1, len(t1.V) // 4000)] @ P1[:3, :3].T + P1[:3, 3]
+    sb = t2.V[::max(1, len(t2.V) // 4000)] @ P2[:3, :3].T + P2[:3, 3]
+    best = min(best, float(cKDTree(sb).query(sa)[0].min()) * (1 + 1e-9) + 1e-12)
+    # greedy descent for a first upper bound
+    i = j = 0
+    while t1.l[i] >= 0 or t2.l[j] >= 0:
+        cand = []
+        for a in ([t1.l[i], t1.rt[i]] if t1.l[i] >= 0 else [i]):
+            for b in ([t2.l[j], t2.rt[j]] if t2.l[j] >= 0 else [j]):
+                cand.append((np.linalg.norm(c1[a] - c2[b]), a, b))
+        _, i, j = min(cand)
+    ia, ib = t1.order[t1.s[i]:t1.e[i]], t2.order[t2.s[j]:t2.e[j]]
+    A, B = tris(t1, P1, ia), tris(t2, P2, ib)
+    ga, gb = np.repeat(np.arange(len(ia)), len(ib)), np.tile(np.arange(len(ib)), len(ia))
+    crossed, best = _exact_pairs(A[ga], B[gb], best)
+    if crossed:
+        return 0.0
+    pi, pj = np.array([0]), np.array([0])
+    while len(pi):
+        lb = np.linalg.norm(c1[pi] - c2[pj], axis=1) - t1.r[pi] - t2.r[pj]
+        keep = lb * (1 + rel) <= best
+        pi, pj, lb = pi[keep], pj[keep], lb[keep]
+        if not len(pi):
+            break
+        leaf1, leaf2 = t1.l[pi] < 0, t2.l[pj] < 0
+        both = leaf1 & leaf2
+        if both.any():
+            li, lj = pi[both], pj[both]
+            o = np.argsort(lb[both])
+            li, lj = li[o], lj[o]
+            for k0 in range(0, len(li), 2000):
+                # re-prune with the improving best before each batch
+                bb = np.linalg.norm(c1[li[k0:k0 + 2000]] - c2[lj[k0:k0 + 2000]], axis=1) - t1.r[li[k0:k0 + 2000]] - t2.r[lj[k0:k0 + 2000]]
+                sel = bb * (1 + rel) <= best
+                if not sel.any():
+                    break
+                ci, cj = li[k0:k0 + 2000][sel], lj[k0:k0 + 2000][sel]
+                ta = [np.arange(t1.s[x], t1.e[x]) for x in ci]
+                tb = [np.arange(t2.s[x], t2.e[x]) for x in cj]
+                ra = np.concatenate([np.repeat(x, len(y)) for x, y in zip(ta, tb)])
+                rb = np.concatenate([np.tile(y, len(x)) for x, y in zip(ta, tb)])
+                A, B = tris(t1, P1, t1.order[ra]), tris(t2, P2, t2.order[rb])
+                crossed, best = _exact_pairs(A, B, best)
+                if crossed:
+                    return 0.0
+        rest = ~both
+        pi, pj = pi[rest], pj[rest]
+        if not len(pi):
+            break
+        # split the node with the larger radius that is not a leaf
+        l1, l2 = t1.l[pi] < 0, t2.l[pj] < 0
+        split1 = (~l1) & (l2 | (t1.r[pi] >= t2.r[pj]))
+        ni, nj = [], []
+        a = pi[split1]; b = pj[split1]
+        ni += [t1.l[a], t1.rt[a]]; nj += [b, b]
+        a = pi[~split1]; b = pj[~split1]
+        ni += [a, a]; nj += [t2.l[b], t2.rt[b]]
+        pi, pj = np.concatenate(ni), np.concatenate(nj)
+    return float(best) / (1 + rel)
+
 
 
 def _contained(M1, M2):
@@ -419,6 +556,8 @@ def _contained(M1, M2):
 
 
 # ------------------------------------------------------------------------------------------------ CCD
+FAR_REL, NEAR = 0.25, 8.0    # relative slack for far pairs; exact below NEAR x tol
+BRUTE_PAIRS = 60000   # triangle-pair count below which brute force is used
 SETTLE = 1e-3     # contact means distance <= tol * (1 + SETTLE): a pair grazing at exactly tol would otherwise advance forever in steps of ~0
 
 
@@ -432,22 +571,36 @@ def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise'):
     dq = {n: Fb[n] - Fa[n] for n in Fa}
     S = asm.speed_bound(a, b, dq)
 
-    def meshes(t):
+    def poses(t):
         q = {n: Fa[n] + t * dq[n] for n in Fa}
         P = {asm.root: np.eye(4)}
         for n in asm._order:
             j = asm.joints[n]
             P[j.child] = P[j.parent] @ j.motion(q[n])
-        return asm.mesh(a, P), asm.mesh(b, P)
+        return P[a], P[b]
+
+    ta, tb = asm.tree(a), asm.tree(b)
+
+    small = len(asm.bodies[a][1]) * len(asm.bodies[b][1]) <= BRUTE_PAIRS
+
+    def dist(t):
+        Pa, Pb = poses(t)
+        if small:      # the tree's per-call overhead loses to brute force on tiny bodies; both are exact and agree (test_kinem1 G)
+            return mesh_distance((apply(Pa, asm.bodies[a][0]), asm.bodies[a][1]), (apply(Pb, asm.bodies[b][0]), asm.bodies[b][1]))
+        d = tree_distance(ta, Pa, tb, Pb, rel=FAR_REL)      # a lower bound: sound for the advancement step
+        if d <= NEAR * tol:
+            d = tree_distance(ta, Pa, tb, Pb)               # near contact the decision needs the exact value
+        return d
 
     t, it = 0.0, 0
-    M1, M2 = meshes(0.0)
-    if _contained(M1, M2) and mesh_distance(M1, M2) > 0:
+    Pa, Pb = poses(0.0)
+    M1, M2 = (apply(Pa, asm.bodies[a][0]), asm.bodies[a][1]), (apply(Pb, asm.bodies[b][0]), asm.bodies[b][1])
+    if dist(0.0) > 0 and _contained(M1, M2):
         return dict(hit=True, t=0.0, distance=0.0, iterations=0, status='contained', speed_bound=S)
     mind = np.inf
     while True:
         it += 1
-        d = mesh_distance(M1, M2)
+        d = dist(t)
         if it == 1:
             if d <= tol:
                 return dict(hit=True, t=0.0, distance=d, iterations=1, status='start_contact', speed_bound=S)
@@ -464,7 +617,6 @@ def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise'):
             return dict(hit=False, t=None, distance=max(tol, d - S * dt), iterations=it, status='clear', speed_bound=S)
         if it >= max_iter:
             raise KinemError('ccd did not finish in %d iterations (pair %s,%s, t=%g, d=%g): refusing to call it clear' % (it, a, b, t, d))
-        M1, M2 = meshes(t)
 
 
 def ccd(asm, pairs, q0, q1, tol=1e-4, stop='raise'):

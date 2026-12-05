@@ -389,6 +389,34 @@ for p in cases:
     ok = (rc[p]['hit'] == (rf is not None)) and (not rc[p]['hit'] or abs(rc[p]['t'] - rf) <= 1 / 90 + 1e-9)
     chk('F7 %s/%s: CCD agrees with the validated reference' % p, ok, 'ccd t=%s ref t=%s' % (rc[p]['t'], rf))
 
+# G. the sphere-tree distance against the brute-force distance, and the reach bound where a downstream joint swings a point OUTWARD
+print('--- G. tree vs brute, reach soundness')
+rng = np.random.default_rng(5)
+Sp = bool1.sphere((0, 0, 0), 1.0, 30, 15)
+Bx = bool1.box((0, 0, 0), (1, 1.4, 0.8), (3, 3, 3))
+ta, tb = K.SphereTree(*Sp), K.SphereTree(*Bx)
+worst, worst_lb, viol = 0.0, 0.0, 0
+for _ in range(40):
+    Ra = K.rot_about((0, 0, 0), rng.normal(size=3), rng.uniform(0, 6)); Ra[:3, 3] = rng.normal(size=3) * 0.2
+    Rb = K.rot_about((0, 0, 0), rng.normal(size=3), rng.uniform(0, 6)); Rb[:3, 3] = rng.normal(size=3) * 1.2 + np.array([1.8, 0, 0])
+    ref = K.mesh_distance((K.apply(Ra, Sp[0]), Sp[1]), (K.apply(Rb, Bx[0]), Bx[1]))
+    worst = max(worst, abs(K.tree_distance(ta, Ra, tb, Rb) - ref))
+    lb = K.tree_distance(ta, Ra, tb, Rb, rel=0.25)
+    viol += int(lb > ref + 1e-12 or lb < ref / 1.25 - 1e-12 - 1e-9 * 0)
+chk('G1 tree distance == brute-force distance on 40 random poses of a sphere and a box (max |diff|)', worst < 1e-12, '%.2e' % worst)
+chk('G2 rel=0.25 returns a lower bound within a factor 1.25 of the exact distance on all 40 (%d violations)' % viol, viol == 0)
+SW = K.Assembly()
+SW.add_body('r', bool1.box((0, 0, -1), (1, 1, 1)))
+SW.add_body('u', bool1.box((1, 0, 0), (0.2, 0.2, 0.2)))
+SW.add_body('w', bool1.box((2, 0, 0), (0.2, 0.2, 0.2)))
+SW.add_joint('j', 'r', 'u', 'revolute', (0, 0, 0), (0, 0, 1), -3, 3)
+SW.add_joint('k', 'u', 'w', 'revolute', (1, 0, 0), (0, 0, 1), -3, 3)    # swings w around u: w can be 2 m from o_j... and back
+far = 0.0
+for qk in np.linspace(-3, 3, 61):
+    P, _ = SW.pose({'j': 0.7, 'k': qk})
+    far = max(far, float(np.linalg.norm(K.apply(P['w'], SW.bodies['w'][0]) - np.array([0, 0, 0]), axis=1).max()))
+chk('G3 reach_body bounds a point swung outward by a downstream hinge (true max %.3f)' % far, SW.reach_body('j', 'w') >= far - 1e-12, 'bound=%.3f' % SW.reach_body('j', 'w'))
+
 print('%d/%d checks passed' % (sum(PASS), len(PASS)))
 if not all(PASS):
     sys.exit(1)
