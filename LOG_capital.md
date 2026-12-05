@@ -254,3 +254,11 @@ GRID PHASE: every non-manifold and boundary count above this line is of UNKNOWN 
 - The volute junction is present at exactly one cell and absent at both neighbours, with slabs, culling and phase all cleared at the cell where it appears. Its presence is a property of that cell, not of the object.
 ## LAW (verbatim, Main): a count with the wrong phase is worse than a count with no phase, because it looks controlled.
 ## PROJECT PATTERN, fourth instance in two files: a value located at one height (or one slab, or one call) reported at another. The toolbox builder named three tonight (a discarded assignment, the apex sign, the cone gate); this log adds the phase stamp taken from the last slab and reported as the grid's. Four instances across two modules makes it a code-review checklist, not an anecdote.
+
+## VOLUTE JUNCTION MECHANISM: a sub-cell GAP at the volute's foot, not the extractor's diagonal choice (h 4.5, radial sample z 0.2384, r 0.40-0.56)
+- Antidiagonal corners (az -40 and az +130, both defective): THREE radial crossings. Field -0.043, +0.111, +0.056, -0.113 mm over r 0.4670 to 0.4710, out again at r 0.4830. Two surfaces separated by a gap of at most about 0.3 mm, with the field within 0.32 mm of zero across 3.5 cells.
+- Diagonal corner (az +45, clean): ONE crossing at r 0.4780 (-0.157 to +0.338 mm). The volute foot and the bell merge into one surface; nothing to resolve, no hole.
+- The two defective cells carry the same eight corner values to two decimals (mirrored ordering), so the fault reproduces exactly at both occurrences.
+- So the hole is the extractor's symptom of a sub-cell gap, not a wrong diagonal choice. The fix is geometric: merge the foot into the bell (one surface) or separate it by more than a cell. No extractor change removes it.
+- THE SCENE'S CLEARANCE METRIC DOES NOT COVER THIS REGION: S.clearances() reports min_gap_volute_to_bell -20.2 mm (tube buried 20 mm) along the spiral CENTRELINE; the foot at z 0.238, r 0.47 is a different part of the volute and has no declared clearance. The scene checks one junction and ships another.
+- NOT EXPLAINED, stated as unmeasured: the four corners are related by 90 deg rotations, yet only the antidiagonal pair shows the gap. Either the volute copies are not identical, or the gap exists at all four and the two radial samples per corner missed the diagonal pair.
