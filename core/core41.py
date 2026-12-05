@@ -878,15 +878,27 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 # fifth of the cap, against 1.7 mm elsewhere). There the surface is steep, so take the exact distance instead:
                 # the cap is the union of the scaled outlines at their own heights, so the distance is the minimum over t of
                 # hypot(dist2d(p, s(t) O), e - ca t). Five heights, and only where the cheap form is unreliable.
-                nz2 = np.nonzero(tt > 0.6)[0]
+                # EXACT near the cap: the cap is the union of the scaled outlines at their own heights, so the distance is
+                # min over t of hypot(dist2d(p, s(t) O), e - ca t), a smooth one-minimum function of t. A ternary search per
+                # point solves it to (2/3)**24 of the cap depth (0.03 mm on a 30 mm cap), with no approximation at the tip,
+                # where the five-height sampling and the first-order form above were 25 mm wrong. Only points within half a
+                # cap depth of the surface pay for it; the far field keeps the cheap form.
+                nz2 = np.nonzero(np.abs(G) <= 0.5 * ca)[0]
                 if len(nz2):
-                    best = None
-                    for tv in (0.6, 0.7, 0.8, 0.9, 1.0):
-                        sv = max(np.sqrt(max(1.0 - tv * tv, 0.0)), 1e-4)
-                        Gv = _sec_at(np.full(G.shape, sv), sel=nz2)
-                        dv = np.hypot(Gv, ec[nz2] - ca[nz2] * tv)
-                        best = dv if best is None else np.minimum(best, dv)
-                    capd[nz2] = np.sign(capd[nz2]) * best
+                    e2 = ec[nz2]; ca2 = ca[nz2]
+                    tlo = np.zeros(len(nz2)); thi = np.ones(len(nz2))
+
+                    def _d_at(tv):
+                        tfull = tt.copy(); tfull[nz2] = tv
+                        return _sec_at(np.maximum(np.sqrt(np.maximum(1.0 - tfull ** 2, 0.0)), 1e-4), sel=nz2)
+                    for _ in range(24):
+                        m1 = tlo + (thi - tlo) / 3.0; m2 = thi - (thi - tlo) / 3.0
+                        d1 = np.hypot(_d_at(m1), e2 - ca2 * m1); d2 = np.hypot(_d_at(m2), e2 - ca2 * m2)
+                        take = d1 <= d2
+                        thi = np.where(take, m2, thi); tlo = np.where(take, tlo, m1)
+                    tm = 0.5 * (tlo + thi)
+                    gm = _d_at(tm)
+                    capd[nz2] = np.where(gm < 0, -1.0, 1.0) * np.hypot(gm, e2 - ca2 * tm)
                 capd = np.maximum(capd, -rr)
             elif smooth_lookup and shape is None:
                 # q3 = sqrt(q^2 + t^2) closes the section with the same exponent; distance = (q3 - 1) / |grad q3|. At e = 0 this
