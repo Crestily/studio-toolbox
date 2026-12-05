@@ -351,7 +351,15 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                  (190, 100, 720, 250, 460),
                  '10  PROVENANCE OF EVERY REGION: THE CELLS IT READS AND ITS WORST ONE',
                  hl=lambda i, r: r[1] == 'unresolved', fs=14)
-    blocks = [grid, prop, ct, rt, ptab]
+    cls = P.get('_jointclass') or []
+    ctab = None
+    if cls:
+        crows2 = [(c['node'], c['kind'], 'yes' if c['mesh'] else 'no', 'yes' if c['children'] else 'no', c['why']) for c in cls]
+        ctab = table(crows2, ('node', 'classified as', 'carries geometry', 'holds children', 'why'),
+                     (250, 140, 150, 130, 800),
+                     '10b  HOW EACH NODE WAS CLASSIFIED (a declared range makes a joint, geometry makes a part, a name decides nothing)',
+                     fs=14)
+    blocks = [grid, prop, ct, rt, ptab] + ([ctab] if ctab else [])
     if Wm and Wm['stations']:
         blocks.append(wall_panel(A, Wm))
         wrows = []
@@ -399,7 +407,6 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                   str(r['value']) if r['value'] is not None else '-', (r['would_change'] or '-')[:130], (r['settle'] or '-')[:100]) for r in P['_refusals']]
         blocks.append(table(rrows, ('cell', 'state', 'pending', 'value it assumed', 'what would change', 'what settles it'),
                             (190, 110, 80, 250, 500, 480), '12  WHY THE GATE IS CLOSED (all six fields, nothing summarised away)', fs=14))
-    clearance_panel(P, blocks)
     jr = P.get('_jointrows') or []
     if jr:
         rows = []
@@ -434,19 +441,13 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
         d.text((0, 0), 'why the verdict column stops at the span:', font=F(14, True), fill=(40, 40, 38))
         for k, line in enumerate(lines): d.text((0, 26 + k * 20), line, font=F(14), fill=(60, 60, 56))
         blocks.append(im)
-    cls = P.get('_jointclass') or []
-    if cls:
-        rows = [(c['node'], c['kind'], 'yes' if c['mesh'] else 'no', 'yes' if c['children'] else 'no', c['why']) for c in cls]
-        blocks.append(table(rows, ('node', 'classified as', 'carries geometry', 'holds children', 'why'),
-                            (250, 140, 150, 130, 800),
-                            '10b  HOW EACH NODE WAS CLASSIFIED (a declared range makes a joint, geometry makes a part, a name decides nothing)',
-                            fs=14))
     warns = P.get('_warnings') or []
     if warns:
         wrows = [(w.split(':')[0] if ':' in w else '-', (w.split(':', 1)[-1].strip() if ':' in w else w)[:520]) for w in warns]
         blocks.append(table(wrows, ('about', 'what the check reported'), (170, 1150),
                             '13b  WHAT EVERY CHECK REPORTED, THE ONES THAT PASSED INCLUDED',
                             fs=14))
+    clearance_panel(P, blocks)
     body = stack(blocks, W)
     # dimension line of unit mismatch check not needed
     out = stamp(body, P, name + '  geometry inspection sheet', A, 'sections, tables and counts are computed from the GLB   tool studio_inspect @ ' + tc_short(P.get('_tool_commit')))

@@ -211,3 +211,5 @@ Panel 10b prints the node classification rule and its result, so a clevis node r
 corrections.json is a new input beside the manifest: a measured field, the value that replaces it, the pose it was taken at and who measured it. Panel 14b prints both numbers with both sources. It exists because the manifest's shade-base figure was 1.3 mm low and the correction lived only in a message.
 
 Follow-up: the panel 13 header row collided ("samples" printed over "rotation)"). Headers shortened and column widths retuned, and table() now prints a warning whenever a header cell is wider than its column, so the next one is caught by the tool instead of by a reader. All headers on this sheet now fit.
+
+Panel order: the classification table was landing after 13b, so the sheet read 13, 10b, 13b, 14. The panels are now built in numeric order - 10, 10b, 11 to 11d, 12, 13, 13b, 14, 14b, then the interference caveat - because a sheet whose numbering jumps teaches the reader to stop trusting the numbers.
