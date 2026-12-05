@@ -2474,3 +2474,21 @@ Answers to main's three questions, all from the captured defective mesh (5389 fa
 NEW LAW, main 8:09 PM: A DEFECT THAT SURVIVES THE FIX FOR ONE MECHANISM IS EVIDENCE OF A SECOND MECHANISM, NOT EVIDENCE THAT THE FIX FAILED.
 Two of seven loops matched the area filter's footprint to the digit and five did not - the filter's signature confirmed and its scope
 bounded in the same run.
+
+## 8:14 PM - the period names itself: 4.5714 m is 32/7, and loop 0 is the one that crosses a mass boundary
+
+Q1. THE DECLARED FLOOR HEIGHT IS 4.20 m (scenes/bldg1.py line 25, FLOOR = 4.20; WIN uses floor=4.2 with 3.6 m tall openings). THE MEASURED
+SPACING IS 4.5714 m, WHICH IS NOT 4.20. It is 32/7: the height of mass 2 (z0 52.000, z1 84.000, h 32.000) divided into SEVEN equal steps.
+The alternatives do not fit - 32/4.2 = 7.62, so eight steps would be 4.000 m and six would be 5.333 m; only seven gives 4.5714, and seven is
+what floor(32/4.2) gives where round() would give eight. So the period belongs to the mass's own even division of its height, not to the
+declared floor height, and a function in this path floors where another one rounds.
+
+Q2. THE OFFSET IS CONSTANT: all four slivers sit 3.228 / 3.232 / 3.229 / 3.232 m above a step line of mass 2. Four independent offsets
+agreeing to 4 mm is a constant, so they are one feature of one per-step operation, not a scatter.
+
+Q3. LOOP 0 IS THE ONE THAT CROSSES A MASS BOUNDARY: z 78.089 is 0.089 m above mass 3's z0 = 78.000. The other three (64.371, 68.946,
+73.515) are inside mass 2 and on no boundary. So the sliver whose faces are back to back is the one at a level change, and the three
+coplanar ones are inside a single mass - a datum question answered, not a mesh question.
+
+NOT CLAIMED: which function cuts at that offset, and whether the 180-degree pair at 78.089 is the same mechanism crossing a seam or a
+different one. Naming it needs the code path read at 3.23 m above a step line.
