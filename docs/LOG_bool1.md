@@ -1842,3 +1842,32 @@ step I skipped between 6:15 and 6:16 by writing the log before running the gate.
 
 THE GATE WORKED: the audit that main insisted on as a precondition is the thing that caught this, one minute after it was pushed, on five
 scenes I would otherwise have declared behaviour-neutral on the strength of one stage table.
+
+## 6:17 PM - the guard's cost on a small body is 5 per cent, and the ladder is where the time actually goes
+
+Main's regression report: the studio buildings builder's opening cut went from about 37 s to 112 s and did not finish, under 7e7b8c3,
+with the cache forced fresh. My measurement on the body I can run (step-1 pair union, 64x18 lift 1.6), same session, two trees, same
+scene:
+
+  commit 3986ab9 (before the splitter guard)   union 10.97 s   faces 11466   nm 2 flip 2 bnd 52   one _bool_once pass t_total 1.043 s
+  HEAD (guard + classification wiring)         union 11.51 s   faces 11466   nm 2 flip 2 bnd 52   one _bool_once pass t_total 1.099 s
+
+So the guard costs about 5 per cent per pass on this body, and the output is IDENTICAL (11466 / 2 / 2 / 52 in both trees), which is the
+result the guard was supposed to give: same geometry, same defects, a little more work.
+
+AND THE NUMBER THAT MATTERS MORE THAN THE 5 PER CENT: the union takes 10.97 s while ONE _bool_once pass takes 1.043 s. The other ~10 s is
+the retry ladder - nudges and re-welds, each a full boolean pass - because with the repair off the step-1 result is defective and the ladder
+runs. So the wall time of a boolean on a defective body is dominated by HOW MANY PASSES THE LADDER TAKES, not by the cost of one pass. A
+five per cent regression per pass is invisible; a change that moves a body from one ladder rung to the next is a multiple. LAST['retries']
+carries the rung, and it is the first number to read on any timing report.
+
+WHAT I CANNOT SAY, and will not: I cannot reproduce the buildings scene, so I cannot say whether its 37 s to 112 s is a 3x constant on that
+body, a stuck stage, or a ladder that now runs further because the refused splits leave more boundary edges for the retries to chew on. The
+last of those is the most likely of the three, because it is the one my change can cause: refusing a split that used to be taken leaves a
+hole, a hole keeps the result defective, and a defective result keeps the ladder going. That is a hypothesis with a mechanism, not a
+measurement.
+
+WHAT TO ASK THAT BUILDER FOR, and it is three numbers off its own scene: LAST['retries'] under both commits, LAST['t_broad'], t_split,
+t_classify, t_total for one pass, and the wall time. If retries moved, the ladder is the regression and the guard is only the trigger; if
+t_split moved by a multiple, the guard's own per-round work is quadratic somewhere and I will find it in the set and dict construction,
+which is rebuilt over every face on every one of the six rounds.

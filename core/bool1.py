@@ -63,10 +63,13 @@ def _scale(*Ms):
     return float(np.linalg.norm(hi - lo)) or 1.0
 
 
-def weld(M, tol):
+def weld(M, tol, keep_mask=False):
+    """keep_mask=True also returns the mask of faces that survived: a caller that carries a per-face array (the splitter's side channel)
+    needs to filter it alongside the faces, because weld drops a face whenever two of its vertices merge, and an array indexed against the
+    pre-weld list would silently describe the wrong faces afterwards."""
     V, F = _asmesh(M)
     n = len(V)
-    if n == 0: return V, F
+    if n == 0: return (V, F, np.ones(len(F), bool)) if keep_mask else (V, F)
     pairs = cKDTree(V).query_pairs(tol, output_type='ndarray')
     if len(pairs):
         g = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
@@ -77,7 +80,7 @@ def weld(M, tol):
     Vn = np.stack([np.bincount(lab, V[:, k], nc) / cnt for k in range(3)], 1)
     F = lab[F]
     keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
-    return Vn, F[keep]
+    return (Vn, F[keep], keep) if keep_mask else (Vn, F[keep])
 
 
 def _compact(V, F):
@@ -803,7 +806,12 @@ def _repair(V, F, wtol, max_loop=24, rounds=6):
 
 def _cleanup(V, F, tol, side=None, other=None):
     _n0 = len(F)
-    V, F = weld((V, F), tol)
+    if side is not None:
+        V, F, _wm = weld((V, F), tol, keep_mask=True)
+        side = np.asarray(side)
+        side = side[_wm] if len(side) == len(_wm) else None
+    else:
+        V, F = weld((V, F), tol); _wm = None
     # THE SIDE CHANNEL MUST LINE UP WITH THE FACES OR IT IS NOT USED. weld can change the face count, and a side array indexed against a
     # different face list would silently classify the wrong face - the worst failure available here, because it would look like a
     # decision. Mismatch -> the classification test is switched off for this operation and says so.
