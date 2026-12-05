@@ -165,6 +165,7 @@ def main():
             mid = 0.5 * (sc.max(0) + sc.min(0))
             s_now = (H / 2.0) / (d * tn)
             target = target + right * ((mid[0] - W / 2.0) / s_now) - up * ((mid[1] - H / 2.0) / s_now)
+        ppm_v = (H / 2.0) / (d * tn)
         return dict(pos=tuple(target + d * u), target=tuple(target), fov=FOV, dist=d), ppm_v
 
     _L = rig('overcast')
