@@ -204,3 +204,13 @@ that should be relied on.
 Also recorded: `bool1.cylinder` emits one quad strip per side face, so a post is a single 0.024 x 0.886 m triangle pair
 at 3115 px/m - 75 x 2760 px - and `formcheck1.rasterise` allocates by triangle bounding box and is killed by it. The
 panels use a post split into 24 rings for that reason. Any close-up render of a long thin member will hit this.
+
+## Why thin members read as lines in the four-view
+
+The four-view is a proportion sheet, not a member-detail sheet. At 222 px/m a 24 mm post is 6 px and a 40 mm tread is
+9 px, so a member's dark side facet is a third of its width and reads as an edge. Every member is shaded - sampled
+across post 8 at mid height the greys run 163, 176, 172, 160, 116, 165, six pixels with four tones - so this is not a
+flat fill with a drawn outline, and there is no second shading path: `formcheck1.rasterise` is called once on the
+concatenated assembly and `formcheck1.shade` once on the result, and `shade` has no edge term. The lever is pixels per
+metre: a bigger delivered image or a tighter frame, not a change of state. Contact and member detail belong to the
+junction section, not to this sheet.
