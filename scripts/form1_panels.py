@@ -385,6 +385,47 @@ for name, p, closed in seams:
         print('WRAP %-14s: gap at s just below L %.2f mm, just above 0 %.2f mm, difference %.3f mm'
               % (name, 1000 * vals[1], 1000 * vals[0], 1000 * abs(vals[1] - vals[0])))
 
+# --- THE LOWER BOUND THAT CANNOT FAIL: the straight-line distance between the two lips ------------------------------
+# Any path along the surface is at least as long as the straight line through space, so the straight-line distance
+# between the two lip curves is an EXACT LOWER BOUND on the intrinsic gap - no geodesic, no scheme, no convergence
+# argument. Three instruments failed to measure this gap tonight (the perpendicular walk has no minimum in its family,
+# the edge-graph geodesic converges to a direction-quantised metric, fast marching is non-monotone on this mesh), and
+# this bound is what a failed instrument cannot take away.
+LIPV = V[lip] if lip.any() else np.zeros((0, 3))
+print('STRAIGHT-LINE LOWER BOUND on the gap, per seam (exact arithmetic; the intrinsic gap is still unmeasured):')
+for name, p, closed in seams:
+    q = np.vstack([p, p[:1]]) if closed else p
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    s_arc = np.concatenate([[0.0], np.cumsum(seg)])
+    L = float(s_arc[-1])
+    _oth = [np.asarray(o) for n2, o, _ in seams if n2 != name]
+    otree = cKDTree(np.vstack(_oth)) if _oth else None
+    rows = []
+    for frac in np.linspace(0.05, 0.95, 10):
+        i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
+        if otree is not None and float(otree.query(q[i], workers=1)[0]) <= 0.5 * GAP:
+            continue                                   # junction: no gap of its own
+        t = q[i + 1] - q[i - 1]
+        t = t / max(np.linalg.norm(t), 1e-12)
+        n = grad_n(q[i][None, :])[0]
+        a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
+        rel = LIPV - q[i]
+        along = rel @ a
+        perp = np.linalg.norm(rel - along[:, None] * a[None, :], axis=1)
+        near = (np.abs(along) < 1.4 * GAP) & (perp < 0.45 * GAP)
+        neg = near & (along < 0); pos = near & (along > 0)
+        if not (neg.any() and pos.any()):
+            continue
+        vA = LIPV[neg][np.argmin(np.linalg.norm(LIPV[neg] - q[i], axis=1))]
+        vB = LIPV[pos][np.argmin(np.linalg.norm(LIPV[pos] - q[i], axis=1))]
+        rows.append((float(frac), 1000 * float(np.linalg.norm(vB - vA))))
+    if rows:
+        dv = np.array([r[1] for r in rows]); ff = np.array([r[0] for r in rows])
+        print('  LOWER BOUND %-14s min %.2f mm at s=%.2f, median %.2f mm, max %.2f mm, over %d stations'
+              % (name, dv.min(), ff[np.argmin(dv)], float(np.median(dv)), dv.max(), len(dv)))
+    else:
+        print('  LOWER BOUND %-14s no station with lips on both sides' % name)
+
 if len(floor_v):
     dep = float(np.median(-G_V[(np.abs(G_V + DEPTH) < 0.6 * H) & (D_V < 0.5 * GAP + 0.6 * H)]))
     print('DEPTH measured from the groove floor: median %.2f mm = %s (declared %.2f mm)'

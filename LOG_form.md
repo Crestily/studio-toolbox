@@ -1270,3 +1270,33 @@ NEXT: the local solve must be replaced, not tuned. The two candidates are the Ki
 both base vertices, or a scheme that cannot under-estimate by construction - barycentric subdivision of each triangle and
 Dijkstra on the subdivided graph, which converges to the surface metric because the subdivided edges span every direction. The
 second is slower and provable; the first is standard and needs care.
+
+## 19:49 the straight-line lower bound is in, and it RETIRES the perpendicular's numbers: they were below it
+
+Any path along the surface is at least as long as the straight line through space, so the straight-line distance between the
+two lips is an EXACT lower bound on the intrinsic gap - no geodesic, no scheme, no convergence argument. Measured on the
+current build (gap 36.00 declared, cove 2 cells, tube offset -0.75 mm), junction stations excluded:
+
+  LOWER BOUND ring 25%       min 35.40 mm at s=0.05, median 37.82, max 40.81
+  LOWER BOUND ring 50%       min 36.55 mm at s=0.05, median 38.69, max 42.70
+  LOWER BOUND ring 75%       min 10.11 mm at s=0.65, median 39.26, max 47.74     <- the 10.11 is an artefact, see below
+  LOWER BOUND longitudinal   min 34.55 mm at s=0.45, median 35.52, max 36.66
+
+THE LONGITUDINAL'S LOWER BOUND IS 34.55 mm, AND THE PERPENDICULAR WALK READ 33.00 mm ON THE SAME SEAM. A surface path cannot
+be shorter than the straight line, so a reading below the lower bound is not an imprecise measurement - it is not a
+measurement of a path at all. The perpendicular walk accumulates distance until it leaves a lip BAND, and it can leave on the
+near side of the far lip, so its total is shorter than the straight line between the two lips. That retires the whole
+perpendicular column, including the "at least 3.75 mm short" sentence: the sentence is now AT MOST 1.45 mm short, on a
+quantity that is a bound rather than the gap.
+
+THE 10.11 mm ON RING 75% IS THE BOUND INSTRUMENT'S OWN FAULT AND IT IS THE SAME FAMILY AS THE JUNCTION: the lip candidates
+are every lip vertex on the mesh, so at a station where another groove comes near, the nearest lip on one side can belong to
+the OTHER groove. The lower bound must take its lip candidates from the seam's own groove, and until it does, that station's
+number is a number from the wrong place. It is printed rather than hidden because a bound instrument that can silently pick a
+neighbouring feature is exactly how tonight's other three faults happened.
+
+THE THREE FAILED INSTRUMENTS, IN ONE LINE, SO THE FOURTH ATTEMPT STARTS HERE: the perpendicular walk has no minimum in its
+family (its ladder was still falling at +-170 deg) and its readings fall below the exact straight-line lower bound, so they
+are not paths; the edge-graph geodesic converges to the mesh's direction-quantised metric (17.8 per cent, FLAT under a
+245-fold refinement); fast marching is non-monotone on this mesh (under-estimates with exact inputs, 4.400 against 4.472).
+Three instruments, three different failures, one quantity. That is a finding about the quantity's measurement, not bad luck.
