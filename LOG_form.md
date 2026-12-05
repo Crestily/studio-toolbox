@@ -676,3 +676,32 @@ the body's wall crosses it. The corrected test did not explain it away.
 So the junction cove is the next build, at least two cells, and after it sheet_separation and the component count are
 read together: a cove that is too small leaves the groove, a cove that is right closes it, and if the two numbers do
 not move together the cove is not doing what it is supposed to.
+
+## 16:22 floor plates: the junction cove closes the groove and resolution_floor flips to PASS
+
+One rule, applied in both directions: EVERY CORNER, INSIDE OR OUTSIDE, NEEDS A DECLARED RADIUS OF AT LEAST TWO CELLS.
+The plate's outside corner was refused at 1.78 cells and accepted at 2.0. The inside corner - where the body's wall
+crosses the plate top - was a zero-radius crease and sheet_separation read 0.82 cells there. The cove is a polynomial
+smooth union (smin) with radius k = 9.0 mm = 2.00 cells, and the plate footprint grew from 15 mm to 30 mm of margin so
+the cove has room on the plate top.
+
+The two numbers moved together, which is the test of whether the cove did what it was supposed to:
+
+  sheet_separation   before 3.687 mm = 0.82 cells, 49 pairs, resolution_floor FAIL
+                     after  resolution_floor PASS
+  components         before 1, after 1 (unchanged - the cove welds, it does not split)
+  concave chains     before 4, after 2 (the junction chains are gone)
+  material volume    before 0.05859 m3, after 0.05910 m3 (the fillet adds material, as a fillet must)
+  plate clearance    before 9.40 mm, after 15.43 mm (the wider footprint)
+
+VERDICT folds PASS, resolution floor PASS, self-intersection PASS, creases scored. 1 component, 0 boundary edges,
+0/200 odd rays.
+
+One number moved the wrong way and it is the selector, not the plate: flatness read 0.634 mm = 0.14 cells before the
+cove and 1.532 mm = 0.34 cells after. The flat-top selector takes vertices within half a cell of the plane that are
+clear of the body by more than one cell, and the cove's own surface now sits inside that window near the junction. A
+flatness claim on this scene needs a selector that excludes the cove's reach (distance from the junction curve greater
+than the cove radius), or it is measuring the fillet and calling it a wobble in the plate.
+
+Still open on this scene: the weld=0 control (a plate that only touches must show a boundary edge or a second
+component, or "welded" is an assertion), the flatness selector above, and the sheet check.

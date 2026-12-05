@@ -28,7 +28,8 @@ OUT = ROOT + '/renders/form1'
 H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0045
 WELD = float(sys.argv[2]) if len(sys.argv) > 2 else H          # one cell of real overlap, or 0 for the control
 T = 0.012                                                       # plate thickness, declared
-PAD = 0.015                                                     # footprint margin beyond the cut section
+PAD = 0.030                                                     # footprint margin: the cove needs room on the plate top
+COVE = 0.009                                                    # junction cove radius, raised below to two cells
 RAD = 0.008                                                     # plate corner radius, raised below to clear the floor
 FLOOR_FRAC = 0.35                                               # where the floor plane sits up the body
 
@@ -45,7 +46,12 @@ z0_raw = float(bmin[2] + FLOOR_FRAC * (bmax[2] - bmin[2]))
 # when it sits at bmin + k*h. Snapping to a multiple of h put the plate top between nodes (measured 0.46 cells out).
 z0 = float(bmin[2] + round((z0_raw - bmin[2]) / H) * H)
 T = float(round(T / H) * H)
-RAD = max(RAD, 2.0 * H)      # a corner radius under two cells is not a radius, it is a facet: resolution_floor refused at 1.78 cells
+RAD = max(RAD, 2.0 * H)
+# EVERY CORNER, INSIDE OR OUTSIDE, NEEDS A DECLARED RADIUS OF AT LEAST TWO CELLS. The outside corner (the plate's own
+# corner radius) was refused at 1.78 cells and accepted at 2.0. The inside corner - the junction where the body's wall
+# crosses the plate top - is a zero-radius crease by construction and sheet_separation read 0.82 cells there. The cove
+# is a smooth union with radius k, which is the only thing that puts a radius on a concave crease.
+COVE = max(COVE, 2.0 * H)      # a corner radius under two cells is not a radius, it is a facet: resolution_floor refused at 1.78 cells
 print('floor: plane z = %.1f mm (snapped from %.1f mm), plate thickness %.1f mm = %.2f cells, weld %.2f mm = %.2f cells'
       % (1000 * z0, 1000 * z0_raw, 1000 * T, T / H, 1000 * WELD, WELD / H))
 # feature_cells is NOT called here any more: precond1 refuses a cell count for a name that was never measured in
@@ -61,6 +67,7 @@ if not inside.any():
 xs, ys = P2[inside, 0], P2[inside, 1]
 cx, cy = 0.5 * (xs.min() + xs.max()), 0.5 * (ys.min() + ys.max())
 half = np.array([0.5 * (xs.max() - xs.min()) + PAD, 0.5 * (ys.max() - ys.min()) + PAD])
+print('junction cove: radius %.1f mm = %.2f cells' % (1000 * COVE, COVE / H))
 print('plate footprint: section %.1f x %.1f mm at the floor, plate %.1f x %.1f mm, corner radius %.1f mm'
       % (1000 * (xs.max() - xs.min()), 1000 * (ys.max() - ys.min()), 2000 * half[0], 2000 * half[1], 1000 * RAD))
 
@@ -76,11 +83,16 @@ def body_cut(Q):
     Q = np.asarray(Q, float)
     return np.maximum(np.asarray(g_env(Q), float), (z0 - WELD) - Q[:, 2])
 
+def smin(a, b, k):
+    """Polynomial smooth minimum: a union with a fillet of radius about k in every concave crease."""
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
+    return b * (1.0 - h) + a * h - k * h * (1.0 - h)
+
 def union(Q):
     # MIN IS UNION, MAX IS INTERSECTION. max() here returns the plate's outside test above the plate top, which erases
     # the whole body: measured as a mesh that was only the slab (bbox z -67.7..-64.2, x 54.7..853) with 2 "components".
     Q = np.asarray(Q, float)
-    return np.minimum(body_cut(Q), plate(Q))
+    return smin(body_cut(Q), plate(Q), COVE)
 
 r = mesh_extract(union, bmin - np.array([0, 0, T + 0.01]), bmax, h=H)
 V, F = np.asarray(r[0], float), np.asarray(r[1], int)
