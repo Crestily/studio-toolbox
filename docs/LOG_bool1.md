@@ -3103,3 +3103,37 @@ first pair with more than 1000 faces each, /tmp/halves.py).
 EVERY SITE SITS ON A PLANE THE NUDGE MOVED: y -18.216662 is the cavity plane -18.216971470 displaced by the nudge's 0.3095 mm, and x
 -3.710663 / -3.714891 / -3.720079 straddle the cavity x- plane -3.714885862. So the reproduction confirms the ladder as the mechanism and
 gives a two-mesh case that costs 70 s instead of 104 s and does not need the builder.
+
+## 10:12 PM - THE CHAIN, MEASURED END TO END: the ladder is NOT the final step's cause - the displacement is BAKED INTO the operands
+
+Two controls on the captured pair (tests/data/bool1_final_merge_pair.npz).
+
+1. THE SAME MERGE WITH THE LADDER BYPASSED ENTIRELY: `_bool_once(A, B, 'union')`, no nudges, no re-weld.
+
+    raw union, no ladder -> 5389 faces, 0 nm, 0 flipped, 27 BOUNDARY edges, 7.6 s
+    the same 4 bad sites, to the digit:
+      (-3.710663, -17.696709, 61.628571), (-3.710663, -17.663966, 61.628571),
+      (-3.714891, -18.216662, 63.491909), (-3.720079, -18.216662, 65.249503)
+
+So the final step's ladder is NOT what produces the defect: the raw boolean produces it identically, and the ladder then spends 62 s
+(70.3 s against 7.6 s) and moves nothing. My hypothesis that the retry creates the defect AT THIS STEP is refuted by its own control.
+
+2. WHERE THE 0.3095 mm ACTUALLY LIVES - inside the operands. Face planes with a +/-y normal, grouped:
+
+    A (1536 faces): 22 distinct y offsets, none within 2 m of the cavity plane - A carries no displaced copy.
+    B (1850 faces): -18.216971470 (the cavity plane EXACTLY) and, at the other end, the pair
+                    18.216662346  =  18.216971470 - 0.000309124
+                    18.456662346  =  18.456971470 - 0.000309124
+
+0.000309124 m is the nudge's y displacement. So B was built by a merge whose ladder nudged it, and the displaced planes are baked into
+the operand. The final merge then runs a raw boolean against a body that carries planes 0.31 mm apart, and that is where its 27 boundary
+edges land.
+
+THE CHAIN, each link measured and none inferred:
+    (a) exact coplanarity at the cavity planes - 0.000000000 m, measured earlier tonight;
+    (b) a LOWER-LEVEL nudge displaces faces by 0.3095 mm along a random unit vector and bakes near-coincident planes into the merged operand;
+    (c) the final raw boolean, with no ladder at all, turns those near-coincident planes into 27 boundary edges in 7.6 s;
+    (d) the final step's ladder costs 62 s more and changes neither the count nor the site.
+
+So the ladder is still the author of the near-miss, one level down, and the last step's ladder is pure cost. That is a finding about where
+to look, not a fix: the candidate remains the rule that a retry must move along the normal of the plane it means to separate, or refuse.
