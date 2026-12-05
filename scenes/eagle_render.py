@@ -168,6 +168,32 @@ def main():
         ppm_v = (H / 2.0) / (d * tn)
         return dict(pos=tuple(target + d * u), target=tuple(target), fov=FOV, dist=d), ppm_v
 
+    def frame_to_points(P, az, el):
+        """FIT TO THE POINTS THAT ARE ACTUALLY DRAWN. A bounding box has EMPTY CORNERS - the corner at the wing tip and
+        the far side of the body is a place where there is nothing - so fitting the box leaves the subject at half the
+        panel while the margin claims 6%. Measured back out of the saved sheet: the side panel filled 53% x 40% against
+        a declared 88%. The cloud is the subject; fit the cloud."""
+        u = _cam_dir(az, el)
+        _, right, up = _basis(u)
+        P = np.asarray(P, float)
+        tn = np.tan(np.radians(FOV) / 2)
+        want_x, want_y = (1 - 2 * PAD) * W, (1 - 2 * PAD) * H
+        # d and the centre must be solved TOGETHER: d depends on the distance from the frame centre to each point, so
+        # solving d about the bounding-box centre and then moving the centre leaves the fit wrong (three4 came out at
+        # 0.14 margins against a declared 0.06). Six passes, d re-solved each time about the current centre.
+        target = 0.5 * (lo + hi)
+        d = 4.0 * float(np.linalg.norm(hi - lo))
+        for _ in range(6):
+            q = P - target
+            d = max(float(np.max(q @ u + np.abs(q @ right) * H / (want_x * tn))),
+                    float(np.max(q @ u + np.abs(q @ up) * H / (want_y * tn))))
+            v_t = dict(pos=tuple(target + d * u), target=tuple(target), fov=FOV, dist=d)
+            sc, _ = project(v_t, P, W, H)
+            mid = 0.5 * (sc.max(0) + sc.min(0))
+            s_now = (H / 2.0) / (d * tn)
+            target = target + right * ((mid[0] - W / 2.0) / s_now) - up * ((mid[1] - H / 2.0) / s_now)
+        return dict(pos=tuple(target + d * u), target=tuple(target), fov=FOV, dist=d), (H / 2.0) / (d * tn)
+
     _L = rig('overcast')
     LIGHT = _L['light']
     CLAY_KW = dict(_L['clay'])
@@ -175,41 +201,53 @@ def main():
     for vn in views:
         az, el = ANG.get(vn, (37.0, 8.0))
         view, ppm = frame_to_subject(az, el)
-        print('view %-7s framed to the subject: %.1f px/m at %dx%d, margin %.0f%% each side'
-              % (vn, ppm, W, H, 100 * PAD), flush=True)
+
         # DENSITY IS DECLARED, THE COUNT IS DERIVED: PPX points per pixel each way at the render scale, so the point
         # count follows from the span and the scale and does not have to be re-tuned when the subject's size changes.
         # (A fixed count is a guess the moment the subject gets bigger: 17667 points over 1.1 m left holes bigger
         # than the cell.)
-        s_m = 1.0 / (ppm * np.sqrt(PPX))
-        dens = 1.0 / (s_m * s_m)
-        print('density: %.1f points per pixel -> spacing %.4f m; count derived from the frame, not set' % (PPX, s_m))
-        if 'body' in SHOW:
-            Vc, Fc = (V, F) if not box else crop_mesh(V, F, lo, hi)
-            out = sample_mesh_blue(Vc, Fc, dens)
-            P, N = out['P'], out['N']
-            if box:
-                keep = ((P > lo - 0.004) & (P < hi + 0.004)).all(1)
-                P, N = P[keep], N[keep]
-            sp = float((dens * float(out['achieved'])) ** -0.5)
-        else:
-            P = np.zeros((0, 3)); N = np.zeros((0, 3)); out = dict(achieved=1.0)
-            sp = float(dens ** -0.5)
-        for (Vx, Fx) in (getattr(m, 'EXTRA_PARTS', []) if 'extras' in SHOW else []):
-            # the extras are cropped and clipped to the SAME box as the body: a part outside the frame is not in the
-            # picture, and leaving it in the point set made the margins negative on a tail crop (primaries at the
-            # wing tips were being drawn into a 0.2 m tail box)
-            Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
-            if len(Vx2) == 0 or len(Fx2) == 0:   # a part entirely outside the box: sample1.blue_noise raises on an
-                continue                          # empty point set, so the caller has to skip it
-            ox = sample_mesh_blue(Vx2, Fx2, dens * 4.0)
-            if box:
-                kk = ((ox['P'] > lo - 0.004) & (ox['P'] < hi + 0.004)).all(1)
-                ox = dict(P=ox['P'][kk], N=ox['N'][kk])
-            if len(ox['P']) == 0:
-                continue
-            P = np.vstack([P, ox['P']])
-            N = np.vstack([N, ox['N']])
+        def build_points(ppm_, scale=1.0):
+            s_m_ = 1.0 / (ppm_ * np.sqrt(PPX))
+            dens = scale / (s_m_ * s_m_)
+            if 'body' in SHOW:
+                Vc, Fc = (V, F) if not box else crop_mesh(V, F, lo, hi)
+                out = sample_mesh_blue(Vc, Fc, dens)
+                P, N = out['P'], out['N']
+                if box:
+                    keep = ((P > lo - 0.004) & (P < hi + 0.004)).all(1)
+                    P, N = P[keep], N[keep]
+                sp = float((dens * float(out['achieved'])) ** -0.5)
+            else:
+                P = np.zeros((0, 3)); N = np.zeros((0, 3))
+                sp = float(dens ** -0.5)
+            for (Vx, Fx) in (getattr(m, 'EXTRA_PARTS', []) if 'extras' in SHOW else []):
+                # the extras are cropped and clipped to the SAME box as the body: a part outside the frame is not in
+                # the picture, and leaving it in the point set made the margins negative on a tail crop (primaries at
+                # the wing tips were being drawn into a 0.2 m tail box)
+                Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
+                if len(Vx2) == 0 or len(Fx2) == 0:   # a part entirely outside the box: sample1.blue_noise raises on
+                    continue                          # an empty point set, so the caller has to skip it
+                ox = sample_mesh_blue(Vx2, Fx2, dens * 4.0)
+                if box:
+                    kk = ((ox['P'] > lo - 0.004) & (ox['P'] < hi + 0.004)).all(1)
+                    ox = dict(P=ox['P'][kk], N=ox['N'][kk])
+                if len(ox['P']) == 0:
+                    continue
+                P = np.vstack([P, ox['P']])
+                N = np.vstack([N, ox['N']])
+            return P, N, sp
+
+        # coarse pass only to find where the subject lands on screen, then fit to those points and sample for real
+        P, N, sp = build_points(ppm, 0.06)
+        view, ppm = frame_to_points(P, az, el)
+        P, N, sp = build_points(ppm, 1.0)
+        # a coarse cloud and a full cloud are not the same set of points, so fit again on the one that will be drawn
+        view2, ppm2 = frame_to_points(P, az, el)
+        if abs(ppm2 - ppm) / ppm > 0.02:
+            view, ppm = view2, ppm2
+            P, N, sp = build_points(ppm, 1.0)
+        print('view %-7s framed to the drawn points: %.1f px/m at %dx%d, margin %.0f%% each side, spacing %.4f m'
+              % (vn, ppm, W, H, 100 * PAD, sp), flush=True)
         lay = []
         for (Vx, Fx) in ((getattr(m, 'LAYERS', None) or []) if 'layers' in SHOW else []):
             Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
