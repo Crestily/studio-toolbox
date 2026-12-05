@@ -63,7 +63,10 @@ PRIMARIES = int(os.environ.get('EPRIM', '1'))
 # modified dihedral". Cornell's All About Birds: "soars with wings slightly raised in a V, or dihedral". NEITHER
 # GIVES A NUMBER, so the angle is a CHOICE, stated as one: WING_DIHED is the rotation applied at the shoulder, and
 # the build prints the dihedral it MEASURED afterwards, which is the number that counts (rest droop is -3.04).
-WING_DIHED = float(os.environ.get('EWING_DIHED', '8.0'))
+# AND THE KNOB IS NAMED FOR WHAT IT SETS, NOT FOR WHAT COMES OUT: EWING_ROT_DEG is a rotation applied at the shoulder,
+# 8.0 of which measures 6.87 of actual dihedral, because a rotation and a leading-edge slope are different quantities.
+# A knob whose name is the output is a knob the next person sets to the output and gets something else.
+WING_DIHED = float(os.environ.get('EWING_ROT_DEG', '8.0'))
 PRIM_ANG = float(os.environ.get('EPRIM_ANG', '39'))
 PRIM_L = float(os.environ.get('EPRIM_L', '0.72'))
 # EPRIM2=1 builds the primaries as an INHERITED row on a cambered carrier instead of as flat vanes in the wing plane.
@@ -569,9 +572,14 @@ def tail_fan_carrier(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, 
     camber = 0.006
     uu = np.linspace(0.0, 1.0, 40); vv = np.linspace(-1.0, 1.0, 24)
     U, V = np.meshgrid(uu, vv, indexing='ij')
+    # THE FAN SPREADS ALONG `lat`, NOT `wid`. `wid` is the vertical component perpendicular to the tail's axis, so a
+    # carrier built on it makes the tail fan UP AND DOWN: measured on the built bird, the whole fan was 283 mm long,
+    # 16 mm wide in y and 277 mm tall in z - a fish's caudal fin or a peacock's display, not an eagle's tail, which
+    # fans horizontally (y ~ 280 mm, z ~ 20-40 mm). Nine rectrices were there the whole time; they were in the wrong
+    # plane, which is why the tail read as a serrated trapezoid from the side. Camber now rides on `wid`.
     C = dict(P=(p0[None, None, :] + (U * L)[..., None] * ax[None, None, :]
-                + (V * 0.5 * FW)[..., None] * wid[None, None, :]
-                + (camber * (1.0 - V ** 2))[..., None] * lat[None, None, :]), T=th)
+                + (V * 0.5 * FW)[..., None] * lat[None, None, :]
+                + (camber * (1.0 - V ** 2))[..., None] * wid[None, None, :]), T=th)
     half = (0.5 * W) / (0.5 * FW)
     rects = []
     for i in range(n):
@@ -675,6 +683,7 @@ def wing_primaries(n=6, L=None, W=0.075, th=0.0012, gap=0.0002, spread=18.0, sta
     for sgn in (1.0, -1.0):
         p0 = np.array([WING_ROOT['hand'][0], sgn * WING_ROOT['hand'][1], WING_ROOT['hand'][2]])
         p1 = np.array([WING_ROOT['wrist'][0], sgn * WING_ROOT['wrist'][1], WING_ROOT['wrist'][2]])
+        pe = np.array([WING_ROOT['elbow'][0], sgn * WING_ROOT['elbow'][1], WING_ROOT['elbow'][2]])
         span = np.array([0.0, sgn, 0.0])
         back = np.array([-1.0, 0.0, 0.0])
         nrm = np.array([0.0, 0.0, 1.0])
@@ -685,7 +694,11 @@ def wing_primaries(n=6, L=None, W=0.075, th=0.0012, gap=0.0002, spread=18.0, sta
             a = np.radians(PRIM_ANG + (t - 0.5) * spread)
             d = np.cos(a) * span + np.sin(a) * back
             d /= np.linalg.norm(d)
-            root = p1 + (p0 - p1) * (0.10 + 0.80 * t)
+            # THE ROOTS RUN FROM THE FOREARM TO THE HAND'S TIP, not from the wrist: rooted only on the hand, the fan's
+            # leading edge begins where the arm's trailing edge stops, and the silhouette breaks at that step - a
+            # notch, which is a shape fault and not a resolution one. Rooted from the elbow the fan's leading edge
+            # overlaps the arm's trailing edge along its whole length, as a real wing's does.
+            root = pe + (p0 - pe) * (0.30 + 0.70 * t)
             rank = (n - 1 - i)
             off = nrm * (rank * (th + gap))
             Li = L * (0.84 + 0.16 * t)                  # the outermost primary is the longest

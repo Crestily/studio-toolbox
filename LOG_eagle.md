@@ -1873,3 +1873,57 @@ A CACHE FAULT WORTH RECORDING: `np.save('/tmp/eagle_full.npz')` reported success
 (mtime and shape both old), so the first sheet rendered from that cache was the OLD bird at the old span. The sheet
 above is built in-process by the renderer, not from a cache. An artifact that reports success is not an artifact;
 the picture is.
+
+## The mesh audit, and where the 96 boundary edges actually are (Saturday 5 December, 00:45)
+
+`core/audit1.py` takes ANY V/F pair and prints boundary edges, non-manifold edges, degenerate triangles, connected
+components with face counts, bboxes and Euler characteristic per component, plus the number and sizes of boundary
+loops (a count of open edges says nothing about whether it is one rim or twenty pinpricks). `core/test_audit1.py`
+gates it on cases whose answers are arithmetic: closed cube (chi +2), cube minus a face (3 edges, 1 loop - the cube is
+twelve triangles, so the hole is a triangle; the first test expected 4, the tool said 3, and the tool was right),
+a fin on an edge (non-manifold 1), a collapsed triangle, two cubes (2 components). Nothing in it knows what a bird is.
+
+AUDIT OF THE CURRENT BUILD (`EH=0.013 STAGE=5 python3 core/audit1.py scenes/eagle.py`):
+
+    body      4124 V  8256 F | boundary 0 | non-manifold 0 | degenerate 0 | components 2
+      comp 0   8220 F  4104 V  chi  -6  bbox 0.553 x 0.954 x 0.472 m
+      comp 1     36 F    20 V  chi  +2  bbox 0.030 x 0.007 x 0.017 m  at (-0.070, +0.042, +0.008)
+    part 0/1   288 V   528 F | boundary 48 each | degenerate 68 each          <- THE EYES
+    part 6     416 V   828 F | boundary 0 | degenerate 30                     <- one rectrix
+    part 11-22 216 V   428 F | boundary 0 | degenerate 22 each                <- the twelve primaries
+    GATE boundary edges 96 (limit 0) | non-manifold edges 0 (limit 0) | degenerate triangles 430 (limit 0)
+
+The second tool's numbers (98 boundary, 430 degenerate, 25 components) were taken on the older viewer file at 36,937
+triangles; this build is 23,640 and reproduces 96 / 0 / 430 / 25 almost exactly. THE FAULTS ARE LOCALISED NOW, and
+they are not where the shape argument was:
+
+- BOUNDARY EDGES ARE THE EYES, ALL OF THEM: 48 per eye, 96 total. The eyeball grid is an open surface, so neither eye
+  is a closed solid. The body itself has ZERO boundary edges - it is closed.
+- DEGENERATE TRIANGLES ARE THE FEATHER SHEETS: 68 per eye (the poles), 22 per primary (12 of them), 30 on one
+  rectrix. 430 total, and the body carries NONE.
+- THE BODY IS CLOSED BUT NOT SIMPLY CONNECTED: chi -6 is genus 4. Four handles pass through the trunk - the wing and
+  leg roots are the candidates, and a union that pierces a trunk twice makes a tunnel. A closed genus-4 body is a
+  topology fault that no view would ever have shown me.
+- AND THERE IS A STRAY 36-FACE ISLAND inside the belly at (-0.070, +0.042, +0.008), 30 x 7 x 17 mm, chi +2, closed.
+  It is not the body and not a part; it is a piece of something that should not exist.
+
+## The tail fans VERTICALLY, and it was nine rectrices the whole time (Saturday 5 December, 00:42)
+
+The user called it a vertical fan and he was exactly right, in the same words, before I had measured it. Measured on
+the built fan: whole fan 283 mm long, 16 mm wide in y, 277 mm TALL in z - each rectrix a vertical band 114-273 mm
+tall. Nine rectrices were there all along, as bands on one carrier; THE PLANE WAS WRONG, not the count. Cause:
+`tail_fan_carrier` spread the fan along `wid`, the vertical component perpendicular to the tail's axis, instead of
+along `lat`, the horizontal one. One swap, and the fan is 235 mm wide in y and 272 mm long. Camber now rides on `wid`.
+
+## Two rules that outlive the eagle (Saturday 5 December)
+
+- A POSE DOES NOT REACH A SEPARATE MESH. A transform applied to a bone chain reaches nothing that is its own mesh:
+  the vanes are separate parts, so rotating the shoulder lifted the arm and left the feathers flat. Every rig in the
+  toolbox has this shape, so the rule is: any transform on a chain must be applied to the vertices of every part
+  parented to it, as a matrix, explicitly.
+- AN ARTIFACT THAT REPORTS SUCCESS IS NOT AN ARTIFACT. `np.save('/tmp/eagle_full.npz')` returned without error and the
+  file on disk was unchanged (old mtime, old shape), so the first sheet under that tag was the OLD bird with a header
+  claiming the new one. Caught by reading the image, not the exit code. The sheet that shipped is built in-process.
+
+Also: `EWING_DIHED` is now `EWING_ROT_DEG`, because 8.0 of rotation measures 6.87 of dihedral - a knob named for its
+output is a knob the next person sets to the output and gets something else.
