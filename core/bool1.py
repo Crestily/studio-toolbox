@@ -812,7 +812,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         _tj['splits'] += int(found)
         if not found:
             _tj['exit'] = 'no-splits-found'; break
-        keep = np.ones(len(F), bool); new = []
+        keep = np.ones(len(F), bool); new = []; new_face = []   # new_face: the face each entry of `new` was cut from, so the pieces a single face contributed can be identified and rolled back together
         for f in splits: keep[f] = False
         # A SPLIT MUST NOT EMIT A TRIANGLE THAT ALREADY EXISTS. Measured 6:09 PM: this function took the 2 over-used edges the weld leaves
         # and produced 104, every one a same-direction doubling, and the duplicate-triple filter downstream then deleted BOTH copies of
@@ -843,6 +843,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         _skipped = 0
         for f, lst in splits.items():
             tris = [tuple(F[f])]
+            _drops_f = []                                        # existing faces this face's pieces displaced, so a refusal can put them back
             for _e, v, _t in lst:
                 for ti, tr in enumerate(tris):
                     done = False
@@ -898,7 +899,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                         _ecnt[_u] = _ecnt.get(_u, 0) + 1
                     _have.add(_k)
                     for _de in _ds: _dir.add(_de)
-                    new.append(tr); continue
+                    new.append(tr); new_face.append(f); continue
                 # THE COLLISION IS A DECISION, NOT A REFUSAL (main, 6:10 PM). The new triangle inherits the winding of the face it
                 # was cut from, so it always agrees with its own piece; the disagreement lives in the EXISTING face E. E belongs on
                 # this surface only if it is OUTSIDE the other operand, which is the same test that kept its piece in the first
@@ -919,11 +920,11 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                                 _ins = bool(inside(_om, _cE[None, :], method='parity')[0])
                         except Exception: _ins = None
                         if _ins is True:
-                            _drop.add(_hit)
+                            _drop.add(_hit); _drops_f.append(_hit)
                             _newk.add(_k); _newdir.update(_ds)
                             _have.add(_k)
                             for _de in _ds: _dir.add(_de)
-                            new.append(tr); _decided = True; _replaced += 1
+                            new.append(tr); new_face.append(f); _decided = True; _replaced += 1
                         elif _ins is False:
                             _skipped += 1; _decided = True; _refused = True; _why = 'predicate_outside'
                 if not _decided:
@@ -934,8 +935,29 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 FIX_LAST.setdefault('why', {})
                 FIX_LAST['why'][_why] = FIX_LAST['why'].get(_why, 0) + 1
             if _refused and RESTORE_REFUSED:
+                # A PARTIAL OPERATION MUST NOT COMMIT HALF (main, 2:24 AM). A face leaves the body only when every replacement
+                # triangle for it is accepted; a split refused in part is refused whole. Measured 2:24 AM on a two-triangle
+                # control: face 2 was scheduled for a split, one of its two pieces was refused by the `new_directed_edge` clause
+                # (it matched a DIFFERENT triangle from another face that merely shares a directed edge), the refusal broke out
+                # and abandoned the rest, and face 2 left the body - 6 open half-edges became 4 while 0.5 of the body's 0.7 m2
+                # went with it. The count improved by exactly the number of edges the deleted face carried.
+                # ROLLING BACK EXACTLY (main, 2:24 AM): the earlier restore truncated `new` and left the duplicate sets stale, so a
+                # piece that no longer existed kept refusing real triangles. That is why restore-on measured worse than restore-off
+                # (tower first subtract 5 -> 10, spiral stair 6 -> 32); the sets are now rebuilt from what actually survives, so
+                # those numbers are a confound to re-take, not a verdict on restoring. _have/_dir/_ecnt are not read by any decision
+                # in this pass and are left alone.
                 keep[f] = True                                   # put the uncut face back
-                new = new[:_new_mark]                            # and drop whatever this face had already contributed
+                del new[_new_mark:]; del new_face[_new_mark:]    # and drop whatever this face had already contributed
+                for _E in _drops_f:
+                    if _E in _drop:
+                        _drop.discard(_E); _replaced -= 1        # a displaced face comes back too
+                _newk.clear(); _newdir.clear(); _newsrc.clear(); _newdirsrc.clear()
+                for _fj, _tn in zip(new_face, new):
+                    _kk = (int(min(_tn)), int(np.median(_tn)), int(max(_tn)))
+                    _newk.add(_kk); _newsrc[_kk] = (_fj, _tn)
+                    for _i in range(3):
+                        _de = (int(_tn[_i]), int(_tn[(_i + 1) % 3]))
+                        _newdir.add(_de); _newdirsrc[_de] = (_fj, _tn)
         if _drop:
             keep[np.fromiter(_drop, int)] = False
             FIX_LAST.setdefault('dropped', []).extend(tuple(int(x) for x in F[i]) for i in _drop)
