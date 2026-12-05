@@ -4484,3 +4484,26 @@ RUNTIME, measured and honest: the pass-end block is FREE on the pinned test - 33
 time has risen from 23.9 s earlier in the session, which I attribute to machine load (five agents on one box) but have NOT separated
 from my own changes. fin 67 s with 884 pass-end losses, union_step 67 s with 890, and union_step now ends in an InputError about
 operand A (44 open boundary edges); whether that is its known-red outcome or a regression is NOT established and it is not pushed.
+
+## 4:22 AM - one subtraction: the pass takes 3.604e-02 of surface off a closed body
+
+Main's decisive test (4:21 AM): print the pass's total surface before and after, one subtraction, and it decides whether this is an
+attribution hunt or a geometry hunt. Implemented and printed for every pass that loses a face, before any exemption is decided.
+
+PINNED TARGET PASS: total surface 4.261463475e+03 -> 4.261427433e+03, DELTA -3.604e-02, with 8 lost faces totalling 1.249e-02. The
+body is closed and manifold at the end (7382 faces, 0 boundary edges, 0 non-manifold edges).
+
+SO IT IS THE SECOND BRANCH: surface is genuinely gone, not mis-attributed. Two numbers come out of that subtraction and they are
+different: the pass removes 3.604e-02 of surface, and the guard's own records account for only 1.249e-02 of it. 2.355e-02 of surface
+leaves the body without passing through the loss record at all. In relative terms the pass takes 8.5e-6 of the body's surface, on a
+body that stays closed - which means something closed over the gap with different geometry, and the shape changed.
+
+WHY THE AREA GUARD WAS SILENT, and it is the same moment problem a fourth time: guard one compares area before and after EACH ROUND
+and its threshold is derived per round (tol x perimeter). Each round's change sits under that threshold; the accumulation across
+rounds does not. A per-round guard cannot see a per-pass total, and a per-round number is not a measurement of what the pass did.
+
+NOT ESTABLISHED, and it is the next measurement: where the 2.355e-02 that the record does not account for goes. The candidates are the
+ones already named - the drop branch, a later round's duplicate filter, the rollback of a later round - but the subtraction now says
+the answer is worth 2.355e-02 of surface on the pinned body, so it can be checked against a number rather than hunted.
+
+STATUS: local commit only. union_step's baseline outcome is still uncaptured, so nothing is called green and nothing is pushed.

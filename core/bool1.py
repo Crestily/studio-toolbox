@@ -926,6 +926,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     _tj = dict(examined=0, splits=0, rounds_used=0, open_before=None, open_after=None, exit='rounds-exhausted')
     new = []; new_face = []; _pieces_all = []   # carried across rounds: a face lost in round 2 may be tiled by a piece round 1 added
     _losses = []; _losses_committed = []   # losses are recorded mid-loop and DECIDED at pass end, against the committed body
+    _Apass0 = 0.5 * float(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum()) if len(F) else 0.0
     _F0 = F.copy(); _F0row = {tuple(sorted(int(x) for x in t)): i for i, t in enumerate(F)}   # the pass's own input, kept for the full accounting
     for _ in range(rounds):
         d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
@@ -1329,6 +1330,17 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     # number. Anything else is a REAL LOSS: the body shrank and nothing put the geometry back. Recorded, printed, and counted on
     # the verdict line, which now carries the moment this count was taken.
     if _losses_committed:
+        # ONE SUBTRACTION DECIDES WHICH HUNT THIS IS (main, 4:21 AM). If the pass's total surface is unchanged, no surface is missing
+        # and the "loss" is an ATTRIBUTION artifact - the region is covered by geometry the test does not count as that face's tiling.
+        # If the total shrank by the lost measure, surface is genuinely gone from a closed manifold and the body's shape changed, which
+        # is a bigger finding than a tiling miss. Printed for every pass that lost a face, before any exemption is decided.
+        _Apass1 = 0.5 * float(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum()) if len(F) else 0.0
+        _lostm = sum(_L['measure'] for _L in _losses_committed)
+        if not QUIET_RETRY:
+            print('bool1: _fix_tjunctions PASS AREA: %.9e -> %.9e (delta %+.3e) with %d lost face(s) totalling %.3e - %s'
+                  % (_Apass0, _Apass1, _Apass1 - _Apass0, len(_losses_committed), _lostm,
+                     'ATTRIBUTION artifact: no surface missing' if abs(_Apass1 - _Apass0) <= 1e-9 * max(_Apass0, 1.0) else 'SURFACE CHANGED'),
+                  file=__import__('sys').stderr)
         _Pc = V[F]; _clo = _Pc.min(1); _chi = _Pc.max(1)
         # COPLANARITY IS FILTERED VECTORISED, BEFORE ANY CLIP (measured 4:13 AM: the per-face clip call is what made fin run past 60 s -
         # 709 losses against a body of thousands of faces is millions of Python calls). A tiling piece must lie in the lost face's plane,
