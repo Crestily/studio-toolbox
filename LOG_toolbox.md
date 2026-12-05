@@ -1706,3 +1706,18 @@ Pulled to 468464a (then 0448de6 arrived from another agent: a new pin, core/test
 - no breakage reported by any other agent from tonight's pins/commit.sh/seam changes. One repeat of the stale-clone pattern: LOG_form.md
   notes their clone "is still the 180s-per-pin version" - the same shape as the skinning agent's refusal at 21:00. A tool that changes
   shape needs the clone to have pulled, and nothing in the output says which version built the unit. That is now two agents in one night.
+
+## POST-FREEZE, TOP OF LIST: a gate unit prints the tool version it RAN, and the tree stamp (21:20)
+
+The change, with the sentence that has to survive into it: the line must name THE VERSION THE UNIT RAN, NOT THE VERSION NOW ON DISK.
+Those two differ in exactly the case that matters, and a line written by the stale tool would certify itself.
+
+Same fix the surface kernel made at a different layer an hour ago: every verdict prints its own arm and code commit, so a verdict cannot
+be quoted without the thing that produced it. A gate unit prints the tool version and the tree stamp it ran on, for the same reason.
+
+EVIDENCE, two incidents in one hour:
+1. 21:00, the skinning agent: "unit pin1 is annotated at ~85 s ... This unit is a SINGLE pin". 85 s was the whole-file annotation in
+   pins.txt read by a pins.py from before the ::item expansion; their tree predated it. The refusal named a number and no version.
+2. 21:19, LOG_form.md: "pins.py --check on this clone is still the 180s-per-pin version" - same shape, found by the agent itself.
+Both agents reported a result from a clone that had not pulled, and nothing in the output said so. Two in an hour is enough to call it
+a property of the tool rather than bad luck with two people.
