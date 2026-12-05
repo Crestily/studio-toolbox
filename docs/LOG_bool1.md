@@ -2162,3 +2162,16 @@ tolerance question. The control is doing its job.
 Consequence: the audit had no scene with a hollow body entering a boolean - hollow-then-cut subtracts a solid - so this had no row. It has
 one now, pinned at its wrong number with the expected value in its name. And every published number from a cavity body, 8184.39 included,
 is downstream of this and is not a settlement until orient() is fixed.
+
+## 7:09-7:19 PM - the known-bad scene is in the baseline, and the union_step pin is fixed against it
+
+ORDER 1 (main, 7:08 PM) done before any fix: the hollow-into-union scene is in scripts/audit_baseline.json at its KNOWN BAD numbers,
+[96 faces, 0 nm, 0 flip, 0 bnd] beside the closed form 144 faces / 5768.0000 in the scene's own name. Seven scenes now. --write-baseline
+merges instead of overwriting, so a slice run cannot delete the rows it did not run.
+
+test_bool1_union_step: the withdrawn pin (nm 0 / flip 0 on each pair union) is replaced by the raw baseline's own numbers as a ceiling,
+printed beside the measured ones:
+    OLD PIN (withdrawn): nm 0 / flip 0 on each pair union - never true raw, written against a repaired operand
+    NEW PIN (A): raw baseline faces 11496 nm 1 flip 1 bnd 67 (ceiling); measured nm 1 flip 1 bnd 67
+    NEW PIN (B): raw baseline faces 11345 nm 2 flip 2 bnd 43 (ceiling); measured nm 2 flip 2 bnd 43
+The pin and the baseline can no longer disagree, and the pin still fires if the union step makes an operand worse than it is.

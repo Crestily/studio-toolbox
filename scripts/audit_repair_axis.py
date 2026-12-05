@@ -188,5 +188,8 @@ signal.alarm(0)
 print('DONE: scenes %d..%d audited' % (_ARGS.i0, min(_ARGS.i1, len(SCENES))), flush=True)
 
 if _ARGS.wbase:
-    _json.dump(_RAWSEEN, open(BASE_PATH, 'w'), indent=1, sort_keys=True)
-    print('baseline written: %d scenes -> %s' % (len(_RAWSEEN), BASE_PATH), flush=True)
+    # MERGE, never overwrite: a slice run must not delete the rows it did not run. A baseline that shrinks is a baseline that stopped
+    # being the list of what can break silently.
+    _merged = dict(_BASE); _merged.update(_RAWSEEN)
+    _json.dump(_merged, open(BASE_PATH, 'w'), indent=1, sort_keys=True)
+    print('baseline written: %d scenes in this slice, %d total -> %s' % (len(_RAWSEEN), len(_merged), BASE_PATH), flush=True)

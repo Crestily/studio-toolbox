@@ -17,6 +17,12 @@
   2,
   43
  ],
+ "hollow shell into a union with an interior solid (EXPECTED 5768 in 144 faces)": [
+  96,
+  0,
+  0,
+  0
+ ],
  "hollow then cut (subtract)": [
   9221,
   0,
