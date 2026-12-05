@@ -3706,3 +3706,35 @@ THREE SEPARATE FAULTS:
 
 NOT ANSWERED: whether the 189-loop's endpoints all lie on one surface, and whether there is a ring of missing faces just inside it. Both are
 one pass over /tmp/repairoff.pkl and matter less now that the loop is 31 m long rather than an opening's outline.
+
+## 12:28 AM - A PERFECT OPERAND GOES IN AND A DAMAGED BODY COMES OUT, IN THREE WAYS. TWO CAUSES KILLED BY CONTROL.
+
+THE SENTENCE FOR THE TOP OF THE DEFECT REPORT: the stone operand is a perfect closed manifold - 360000 faces, closed True, manifold True,
+0 boundary, 0 non-manifold, 0 flipped - and the subtract returns it with 231 boundary edges in nine loops, two of them 0.76 m and 3.72 m
+from the cutter, one at z 95.24 which is 62 m above it. THE SUBTRACT DAMAGES GEOMETRY THE CUTTER NEVER TOUCHES. That is a different bug from
+"the cut leaves 231 boundary edges", and it was hidden because the repair closed it.
+
+THE FOUR HUBS (degree >= 6 in the boundary graph), world coordinates:
+  deg 18 at (-9.6884,  7.3846, 33.6000)   distance to nearest cutter plane 4.44e-15
+  deg 18 at (16.3033, -5.2280, 33.6000)   distance 3.55e-15
+  deg  6 at (15.0735, -7.2890, 32.4479)   distance 0.00e+00
+  deg  6 at (-8.5203,  9.4821, 32.5667)   distance 2.66e-15
+BOTH DEGREE-18 HUBS ARE AT z = 33.6000 EXACTLY - the cutter's HEAD plane - at OPPOSITE ENDS of it, near the corners (-10.205, 9.755) and
+(16.526, -7.425) of the cutter's bbox x[-10.205,16.526] y[-7.425,9.755] z[32.400,33.600]. The worst junctions in the mesh sit ON the cutter
+surface at the two ends of the run, so the 189-edge network is anchored at two vertex-level events rather than being 41 independent failures.
+
+TWO CAUSES KILLED BY CONTROL:
+- GLOBAL WELD COLLAPSE: refuted. The stone has ZERO vertex pairs closer than tol (1.346e-07) in 180002 vertices, so a weld at that tolerance
+  has nothing to collapse anywhere. The output has zero close pairs too.
+- BROAD-PHASE PAIRING: refuted. 178 pairs; the paired stone triangles' bbox is x[10.014,37.036] y[13.148,30.713] z[32.341,33.601] against the
+  cutter's x[10.167,36.899] y[13.338,30.518] z[32.400,33.600], and ZERO of 534 paired vertices lie more than 0.5 m outside the cutter's box.
+- THE AREA FILTER (earlier): refuted. The smallest face in the stone has ar 1.087e-02 against a threshold of 1.811e-16 - ten orders of
+  magnitude clear. There is nothing in the operand for that filter to delete.
+
+WHAT IS LEFT: CLASSIFICATION. A centroid decided against the wrong side. The hubs sit exactly on the cutter's head plane, which is where a
+classification is undefined, and the two far-field loops at (19.78,-9.19,0.56) and (-0.16,17.33,95.24) are the only unexplained thing left and
+are also a classification question. Both remaining faults may be one suspect.
+
+AND THE 189-LOOP'S STRUCTURE, measured: it is a NETWORK, not a seam and not a rim. Vertex degrees inside the component: 91 of degree 2, 37 of
+degree 4, 2 of degree 6, 2 of degree 18. A closed curve around an opening is all degree 2; two parallel chains sewn at their ends give two
+junctions. This has 41 junction vertices. Whole mesh: 231 edges, 168 vertices, degrees {2: 121, 4: 43, 6: 2, 18: 2}.
