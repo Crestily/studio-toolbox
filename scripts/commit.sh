@@ -20,7 +20,11 @@ case "${1:-}" in
 esac
 MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
 GATE_BOUND="${STUDIO_GATE_BOUND:-60}"     # seconds. A gate with no bound is a gate that can be skipped by running out of clock.
-PIN_BOUND="${STUDIO_PIN_BOUND:-240}"      # seconds. The pin set is ~95 s of that, 80 s of it one file (test_slab1_seam).
+PIN_BOUND="${STUDIO_PIN_BOUND:-100}"      # seconds, and it MUST stay under the 120 s call window. A bound longer than the window
+                                         # it is measured in can never fire: the harness kills the call first (exit 124), which is
+                                         # indistinguishable from a hang. 240 s was set here for a while and never printed once - it
+                                         # was a claim about behaviour that could not happen. The pin set is ~95 s of that 100, and
+                                         # ~80 s of it is one file (test_slab1_seam), which is why the bound and the scope flag exist.
 NAME="${GIT_AUTHOR_NAME:-$(git -C "$ROOT" config user.name || true)}"; NAME="${NAME:-studio agent}"
 MAIL="${GIT_AUTHOR_EMAIL:-$(git -C "$ROOT" config user.email || true)}"; MAIL="${MAIL:-studio-agent@users.noreply.github.com}"
 TOKEN_NAME="GitHub PAT studio-toolbox push"
