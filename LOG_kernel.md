@@ -187,7 +187,7 @@ The stair exam was waiting on this and I did not read notes/ at the start of the
   a slab along its thinnest axis) and by nothing else. A branch that reads like a guard and never runs is worse than no
   branch: the next reader tests it, sees it pass, and concludes the case is covered.
 
-## 16:41 - the section-following cap is the default: both numbers, and it is cheaper than the dome
+## 16:41 - the section-following cap wins on both numbers and is cheaper; the default flip waits on one pin
 Reference for every number below: brute-force distance to the scaled-outline surface, 6000 points within 3 mm of the cap.
   dome (half-ellipsoid of the bounding box)   2.233 mm max, 0.015 median, 2.0 deg tangent - SMOOTH, WRONG BOUNDARY
   flat                                       29.898 mm max, 14.069 median, 85.3 deg   - RIGHT BOUNDARY, NO SURFACE
@@ -208,5 +208,10 @@ proxy that is anti-correlated with it where it matters:
 - the cost fix could not gate on the coarse distance either (it is 7.9 mm where the truth is 0.2 mm, i.e. unreliable
   exactly where the refine is needed). It gates on GEOMETRY: inside the cylinder of the section's own reach plus half a
   cap depth, known before any distance is computed.
-REGRESS: 8 arrays changed (horse 0.212, flat 0.0122, round 0.0713, shape_round 0.0849, roll 0.0126, pieces 0.0122,
-pieces_phi 0.0558, integer 0.0122) - the band plus this cap, deliberate. RENDERS BEFORE THIS COMMIT ARE NOT COMPARABLE.
+WHY IT IS STILL NOT THE DEFAULT: core/test_cap_ellipse.py pins the OLD contract - that a section whose outline is not an
+ellipse degrades to a FLAT cap and says so. The section-following cap replaces that contract, so the pin is red at
+SWEEP_CAP=1 (6 of its 10 assertions) and pins.py blocks the push. Flipping the default means moving that pin in the same
+commit, and it is the builder's pin, so it moves with the builder's agreement rather than silently. Until then SWEEP_CAP
+defaults to 0 and everything above is measured behind the switch.
+REGRESS at SWEEP_CAP=1: 8 arrays changed (horse 0.212, flat 0.0122, round 0.0713, shape_round 0.0849, roll 0.0126,
+pieces 0.0122, pieces_phi 0.0558, integer 0.0122) - the band plus this cap, deliberate.
