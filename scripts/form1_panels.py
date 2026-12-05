@@ -425,6 +425,15 @@ for name, p, closed in seams:
         vA = own_lip[neg][np.argmin(np.linalg.norm(own_lip[neg] - q[i], axis=1))]
         vB = own_lip[pos][np.argmin(np.linalg.norm(own_lip[pos] - q[i], axis=1))]
         rows.append((float(frac), 1000 * float(np.linalg.norm(vB - vA))))
+        if len(rows) == 1 or rows[-1][1] < min(r[1] for r in rows[:-1]):
+            # WHAT IS THE WORST STATION ACTUALLY PICKING UP? The candidates are now this seam's own lips, so a reading this
+            # small is not a neighbour's lip any more - print the two points and how far each sits from the seam curve.
+            _srt = cKDTree(q)
+            print('    smallest so far on %s at s=%.2f: |vB-vA| %.2f mm; vA %.1f mm from the seam curve, vB %.1f mm;'
+                  ' separation along a %.1f mm'
+                  % (name, frac, 1000 * float(np.linalg.norm(vB - vA)),
+                     1000 * float(_srt.query(vA, workers=1)[0]), 1000 * float(_srt.query(vB, workers=1)[0]),
+                     1000 * float(abs(np.dot(vB - vA, a)))))
     if rows:
         dv = np.array([r[1] for r in rows]); ff = np.array([r[0] for r in rows])
         LOWER.append((name, float(dv.min()) / 1000.0, float(np.median(dv)) / 1000.0))
@@ -532,8 +541,13 @@ footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells
 # font is about 2340 px against a 1920 px canvas, so a long footer is clipped at the right margin - measured on the previous
 # render as two lines reaching x=1919 of 1920. The words below are therefore kept short, and scripts/sheet_fit.py measures the
 # rendered sheet afterwards and says CLIPS or FITS on the pixels rather than on the eye.
-footer += ('  GAP: perpendicular column RETIRED (below the straight-line floor). INTRINSIC GAP UNMEASURED (4 instruments '
-           'failed). LOWER BOUND, EXACT: longitudinal >= %.2f mm = AT MOST %.2f mm short of 36.00.'
+# A NUMBER ON A SHEET THAT A READER CAN ONLY MISREAD MUST COME OFF THE SHEET. ring 75%'s lower bound of 10.11 mm is a
+# candidate-set artefact at one station and the candidate-set fix did not cure it, so it is marked INVALID in the same line
+# rather than printed beside three sound numbers where it would read as a ring twenty-six millimetres short.
+# AND THE VERDICT NAMES ITS BODY: "fold-backs PASS" on this envelope and "fold-backs withdrawn" on another body are not a
+# contradiction, and a reader who is not told which body cannot tell.
+footer += ('  BODY: this panelized envelope only (tube offset -0.75 mm). LOWER BOUND, EXACT: longitudinal >= %.2f mm ='
+           ' AT MOST %.2f mm short of 36.00. ring 75%% INVALID (its station picks a neighbouring feature).'
            % (1000 * _LO['longitudinal'][0], 1000 * (GAP - _LO['longitudinal'][0])))
 
 rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
@@ -543,4 +557,7 @@ rep['flags'].insert(0, 'DECLARED VS MEASURED gap ' + GAPLINE)
 rep['flags'].insert(0, 'CLOSURE %s: %d components, %d boundary edges, %d/%d odd rays' % (
     'PASS' if cl['closed'] else 'FAIL', M.n_comp, sum(e['not_two'] for e in cl['edge']), cl['odd_rays'], cl['n_rays']))
 print('VERDICT', rep['verdict'])
+for _k, _v in (rep.get('floor') or {}).items() if isinstance(rep.get('floor'), dict) else []:
+    print('FLOOR', _k, _v)
+print('FLOORKEYS', [k for k in rep.keys()])
 print('flags', rep['flags'][:4])

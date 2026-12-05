@@ -1405,3 +1405,28 @@ demonstrably clipped. It is the same 7.2 px/char assumption in a different line,
 
 A SHEET THAT WOULD CLIP ITS OWN FOOTER MUST REFUSE TO RENDER. Overflow is arithmetic and it is known before the image is
 written; a clipped sheet is a sheet that chose not to check. The check now exists and runs on the artifact.
+
+## 20:05 the floor verdict changed under this sheet: UNPROVEN, not PASS
+
+The instrument changed tonight and this sheet printed the old word. After rebasing onto the builder's formcheck1, the SAME body,
+same build, same call returns:
+
+  VERDICT {'fold_backs': 'PASS', 'creases': 'scored', 'resolution_floor': 'UNPROVEN', 'self_intersection': 'PASS', 'note': ''}
+
+so the sheet's verdict line now reads "resolution floor UNPROVEN". A THRESHOLD MUST BE ABOVE TWICE THE SPACING OF THE SEARCH
+THAT TESTS IT, or a pair sitting at the threshold falls between two samples and is stepped over by every one of them - a PASS
+on that spacing is a statement about the spacing, not about the mesh. This body joins the enumeration as one of the call sites
+that printed the old word.
+
+TWO THINGS STILL OWED ON THAT LINE, AND THEY ARE NOT DONE: the threshold and the sample spacing for THIS body are not yet in
+the footer - the instrument returns them in the floor dict, not in rep['verdict'], and the sheet needs one more pass to carry
+them. Until then the sheet says UNPROVEN without its two numbers, which is the right word and an incomplete line.
+
+THE FOOTER, MEASURED THREE TIMES TONIGHT AND CLIPPED TWICE:
+  attempt 1: 6 footer lines, ink to x=1919 of 1920 on lines 1 and 5  -> CLIPS
+  attempt 2: 3 footer lines, widest x=1918 (1 px)                    -> CLIPS
+  attempt 3: 3 footer lines, widest x=1908 (11 px clear), 1870, 1560 -> FITS
+and the current footer carries: BODY named (this panelized envelope only, tube offset -0.75 mm), the exact lower bound
+(longitudinal >= 34.55 mm = AT MOST 1.45 mm short of 36.00), and ring 75% marked INVALID rather than printed as a sound number
+beside three true ones. A LOWER BOUND THAT IS TOO SMALL IS NOT SAFE: it is a false alarm pointing the opposite way, and it
+would have been believed because the three numbers beside it are correct.
