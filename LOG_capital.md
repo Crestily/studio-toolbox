@@ -230,3 +230,19 @@ GRID PHASE: every non-manifold and boundary count above this line is of UNKNOWN 
 - mass1 calls mesh_extract with coarse=4, and slab1.py's own defect was exactly this culling: "the coarse-grid culling decides which fine cells are sampled, so a face beside the seam depends on the coarse block beyond it".
 - A volute tube grazing the bell is near-tangential: all four coarse samples can read positive while a fine cell is crossed, so the cell is culled and leaves a hole. That predicts a hole appearing as the cell gets small enough for the fine cell to be crossed while the coarse block is not: 0 at 5.5, 4 at 4.5. It also predicts the reflection asymmetry, because the coarse blocks are lattice-aligned and the grazing contact is not.
 - DECISIVE TEST: full capital at 4.5 mm with coarse=1 (no culling). Four edges vanish -> culling is the cause, a toolbox finding, not a capital one. They persist -> culling cleared, and the extractor's diagonal choice is next.
+
+## SLABS CLEARED at 4.5 mm, and the PHASE STAMPS ON EVERY SLABBED BUILD WERE WRONG
+- Full capital at 4.5 mm with slabs=1: 428,204 verts / 857,514 faces, boundary 10, non-manifold 18, and the same ten boundary edges at the same coordinates to 4 decimals as the slabs=13 build. So the slab path reproduces the single grid exactly here, and the leaf-junction edges are NOT slab-seam artefacts.
+- PHASE STAMP ERROR (mine): the phase printed by the mesh_extract spy is the bmin of the LAST call, and on a slabbed build that is the last slab's bmin, not the build's grid. So the "phase (0.667, 0.667, 0.42)" recorded for the stage chain and for p08/p09 at 5.5 and 4.5 is the last slab's phase and is NOT the lattice the mesh was extracted on.
+- TRUE global lattice phases, computed from gbmin = min(field bmin) - kmax = (-0.775, -0.775, -0.164111) and phase = (gbmin/h) mod 1: 5.5 mm (0.091, 0.091, 0.162); 4.5 mm (0.778, 0.778, 0.531); 4.0 mm (0.25, 0.25, 0.972); 3.5 mm (0.571, 0.571, 0.111); 3.0 mm (0.667, 0.667, 0.296). The 4.0 mm stamp was right by luck; the other two were wrong.
+- So the three-cell series has cell and phase confounded (as reported) AND every phase quoted before this entry must be replaced by the table above.
+
+## COARSE CULLING CLEARED (local box on the global lattice, snapped to the coarse blocks, h 4.5)
+- coarse=4, 2 and 1 all give the same two interior boundary edges at (0.3596, -0.3007, 0.2384) and (0.3604, -0.3007, 0.2410), 0.04 and 2.69 mm from the capital's own defect. Unculled, the defect is still there: the culling is not the cause.
+- coarse=4 adds 409 vertices the unculled build does not have (only4 409, only1 0), so the culling does change the mesh, just not at the defect.
+
+## THE DEFECTIVE CELL IS AMBIGUOUS IN THE NEAR-ZERO REGIME (h 4.5, cell idx [252,105,89])
+- Eight corner values (mm): -0.00, +0.087, +0.025, -0.09, -0.628, -0.439, +1.09, +1.11. Every corner within 1.1 mm = 0.25 cells of zero; 4 of 8 positive, a checkerboard on the k=0 face and a diagonal 2-2 split on k=1.
+- The 45 deg comparison cell was not a surface cell at all (all eight corners inside, -3.8 to -2.9 mm), so the diagonal comparison must sample the cell containing the crossing on the corner radius, chosen by the same criterion in both cases.
+## LAW: a local box that changes a parameter is not a smaller version of the build, it is a different build. The box failed to reproduce the leaf junction at 4.5 mm (0 interior boundary edges against the full build's 6, one at 0.0 mm from the box centre) and is not to be used for counts.
+## LAW: a comparison cell that is not the same kind of cell is not a comparison.
