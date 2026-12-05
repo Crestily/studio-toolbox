@@ -163,6 +163,31 @@ Et = None
 import formcheck1 as FC                                        # noqa: E402
 Tt = FC.edge_table(FC._tri(Ft) if hasattr(FC, '_tri') else Ft)
 chk('a closed section meshes to a closed solid', int((Tt['cnt'] == 1).sum()) == 0, 'boundary %d' % int((Tt['cnt'] == 1).sum()))
+
+# 9b. THE ORIENTATION LADDER, in this order because this is the order that can SEE the fault: directed-edge winding,
+#     then signed volume, then chi. An inverted solid is closed, manifold and chi +2, so chi is a property of
+#     connectivity and cannot be the check that sees orientation. Adopted from core/sweep1.py, where a taper passed
+#     every topology test at HALF its analytic volume because the apex fan was wound against the sides.
+from collections import Counter                                  # noqa: E402
+_de = Counter()
+for _a, _b, _c in np.asarray(Ft, int):
+    for _e in ((_a, _b), (_b, _c), (_c, _a)):
+        _de[_e] += 1
+chk('every directed edge appears exactly once (consistent winding)',
+    all(n == 1 for n in _de.values()) and all((b, a) in _de for a, b in _de),
+    '%d directed edges, %d repeated, %d unpaired' % (len(_de), sum(1 for n in _de.values() if n > 1),
+                                                     sum(1 for a, b in _de if (b, a) not in _de)))
+_Vt = np.asarray(Vt, float)
+_vol = float((_Vt[np.asarray(Ft, int)[:, 0]] * np.cross(_Vt[np.asarray(Ft, int)[:, 1]],
+                                                        _Vt[np.asarray(Ft, int)[:, 2]])).sum() / 6.0)
+_an = 0.20 * 0.05 * line.length                              # the section is a rectangle carried along a straight line
+chk('signed volume is POSITIVE, not merely close', _vol > 0, '%.8f m3' % _vol)
+chk('signed volume within 2 per cent of the analytic solid', abs(_vol - _an) / _an < 0.02,
+    '%.8f vs %.8f (%.2f %%)' % (_vol, _an, 100 * abs(_vol - _an) / _an))
+_V = len(np.unique(np.asarray(Ft, int)))
+_E = len(_de) // 2
+_chi = _V - _E + len(Ft)
+chk('chi of the closed solid is 2', _chi == 2, 'V %d - E %d + F %d = %d' % (_V, _E, len(Ft), _chi))
 try:
     band.mesh(nu=8, nv=4, caps='both')
     chk('caps on an open section are refused', False)
