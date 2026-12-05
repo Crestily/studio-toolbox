@@ -2142,3 +2142,19 @@ untested tree.
 
 AND THE BRANCH DEFAULT IS THE BRANCH YOU ARE ON. It defaulted to main, so an agent that meant to push a branch pushed the trunk and
 nothing in the output said which branch had been chosen. Pushing main now has to be asked for - name it, or BRANCH=main.
+
+## The gate prints git's tree id, and every CHECK line prints including the zero (2026-12-05, 02:23)
+
+1. THE STAMP WAS NOT A GIT OBJECT. tree_stamp() is HEAD plus a hash of the working tree's status - correct for the resume keys, useless to
+   a reader asking "which content was gated": you cannot check that hash out, so nothing can be compared against it. --gates and the
+   matching --push line now print git's TREE ID and the commit beside the stamp: "GATED TREE: git tree 1291542... at commit d4d302d".
+
+2. A CHECK THAT IS SILENT ON SUCCESS IS INDISTINGUISHABLE FROM ONE THAT DID NOT RUN. The never-ran fact appeared only as a problem on the
+   failing file, so a clean run and a file that executed nothing printed the same nothing. Every checked file now prints its own line,
+   including the zero: "CHECK core/test_cap_ellipse.py: 0 of 27 check site(s) NEVER RAN; 27 assertion(s) executed; green". A file that
+   executed nothing reads NO ASSERTIONS EXECUTED rather than green - the first run of this line surfaced one (test_cellalign.py, 0 sites,
+   0 assertions) which had been reporting green by printing nothing.
+
+AND THE FOURTH, FOUND WHILE LOOKING: the scope fallback landed (e7e9da9) and is proved on a landed commit - with HEAD == origin/main and a
+clean tree, --scope origin/main no longer answers "nothing changed": it falls back to the commit's own parent and reports "the gate itself
+changed (scripts/commit.sh)", which is that commit's own diff. Before the fix that same run said SCOPE EMPTY over the whole trunk.

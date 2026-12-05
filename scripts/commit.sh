@@ -525,7 +525,10 @@ fi
 if [ "$MODE" = "gates" ]; then
   tree_stamp > "$STAMP"
   git -C "$ROOT" rev-parse HEAD > "$STAMP_REF"
-  echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written. Push it with: bash scripts/commit.sh --push"
+  # THE GATE'S OWN STAMP IS NOT A GIT OBJECT. tree_stamp() is HEAD plus a hash of the working tree's status, which is right for the
+  # resume keys and useless to a reader trying to match "which content was gated" to a checkout. Print git's TREE ID beside it: that is
+  # the object you can check out, and it is the one another agent can compare against.
+  echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written (this clone's HEAD+status hash). GATED TREE: git tree $(git -C "$ROOT" rev-parse 'HEAD^{tree}' | cut -c1-12) at commit $(git -C "$ROOT" rev-parse --short HEAD). Push it with: bash scripts/commit.sh --push"
   exit 0
 fi
 if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
@@ -539,7 +542,7 @@ if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
       exit 7
     fi
   else
-    echo "gate stamp matches: the gates ran on this exact tree ($(printf '%s' "$_now" | cut -c1-8))"
+    echo "gate stamp matches: the gates ran on this exact tree ($(printf '%s' "$_now" | cut -c1-8)); git tree $(git -C "$ROOT" rev-parse 'HEAD^{tree}' | cut -c1-12) at commit $(git -C "$ROOT" rev-parse --short HEAD)"
   fi
   # THE STAMPED TREE IS NOT THE PUSHED TREE WHEN SOMEBODY ELSE COMMITS IN BETWEEN. A stamp says "these gates ran on this tree", and the
   # tree is HEAD plus the working tree: another agent's commit moves HEAD without changing a file this run touched, and their commit then
