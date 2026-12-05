@@ -7,6 +7,11 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, core12 as C, formcheck1 as FC
 
+def chk(name, ok, detail=''):
+    print(('  ok   ' if ok else '  FAIL ') + name + ('  ' + detail if detail else ''))
+    assert ok, name
+
+
 T, WALL = 0.044, 0.012
 def slab_wall(Q):
     f = np.abs(Q[:, 2] - 0.45) - T / 2          # slab centred at 0.450, thickness 44 mm
@@ -18,6 +23,11 @@ for h in (0.0015, 0.0014):                       # 8.000 cells (coincident) and 
     tri = V[F]; A = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
     M = FC.Mesh(V, F); ang = FC.edge_dihedrals(M)[0]
     deg = int((A < 1e-10).sum()); nm = int(M.n_nonmanifold_edges); peak = float(np.abs(ang).max())
+    # COUNTABLE, NOT JUST PRINTED. The comparisons used to exist only as `ok &= good`, which pinrun cannot see (no assert, no chk),
+    # so this file reported 0 check sites and the gate had to carry it as a named exception. Same two comparisons, same printed
+    # line, same exit path - now each one is a site the counter can watch execute.
+    chk('h=%.4f (wall/h = %.3f cells): no degenerate faces' % (h, WALL / h), deg == 0, 'degenerate %d' % deg)
+    chk('h=%.4f (wall/h = %.3f cells): no non-manifold edges' % (h, WALL / h), nm == 0, 'non-manifold %d' % nm)
     good = deg == 0 and nm == 0
     ok &= good
     print('h=%.4f (wall/h = %.3f cells) F %d degenerate %d non-manifold %d peak %.1f  %s' % (h, WALL / h, len(F), deg, nm, peak, 'PASS' if good else 'FAIL'))
