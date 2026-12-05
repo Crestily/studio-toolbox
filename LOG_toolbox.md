@@ -1511,3 +1511,14 @@ broken exclusion. The face agent measured it under the FIXED exclusion: 1.3684 m
 never wrong - the CLAIM that it was the closest approach was, and the pair it named was a one-ring pair. Withdrawing a number and
 withdrawing a claim about a number are different acts, and mine said the first when the second was true. scripts/sheet_min.py's own
 defect (tile where repeat was needed) stands and is fixed; its published number does not need replacing.
+
+## pin_costs.json: regenerated locally, never committed (decision, 20:52)
+
+The cost table was a generated, committed, rewritten-by-every-run file. Nineteen agents pushing to one repo means any two who ran the
+pins gate and committed collided on it; the skinning agent hit exactly that tonight. It is a stopwatch cache and the measurements are
+per box (nproc 1 shared, the same binary swings 2.1x), so sharing it across clones bought nothing.
+
+Decision: the table lives in the clone's git dir (`git rev-parse --absolute-git-dir`/pin_costs.json), is gitignored, and is rebuilt
+from what each run measures. A pin with no entry is costed at the MEDIAN of this clone's measurements for planning only and is NAMED
+as unmeasured in the plan line; the run that touches it measures it and writes the entry. An understated estimate cannot make the gate
+pass - it can only let a unit start and have its bound kill it, which is exit 7, UNOBSERVED, never green.

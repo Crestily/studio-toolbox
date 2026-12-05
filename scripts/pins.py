@@ -186,6 +186,50 @@ def all_pins():
 COSTS_FILE = 'pin_costs.json'
 
 
+def _gitdir():
+    """The clone's own git dir. THE COST TABLE LIVES HERE AND IS NEVER COMMITTED.
+
+    It was scripts/pin_costs.json, generated, committed, and rewritten by every run - with nineteen agents pushing to one repo, any
+    two who ran the pins gate and committed collided on it, and a stopped agent paid for a stopwatch cache. The measurements are also
+    per box (nproc 1 shared, the same binary swings 2.1x), so sharing them across clones bought nothing and cost a conflict each time.
+    In the git dir it is per clone, it never enters a commit, and it rebuilds itself: every run records what it measured.
+    """
+    try:
+        out = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--absolute-git-dir'],
+                             capture_output=True, text=True).stdout.strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    return os.path.join(ROOT, '.git')
+
+
+def _costs_path():
+    return os.path.join(_gitdir(), COSTS_FILE)
+
+
+def _measured():
+    try:
+        return {k: float(v) for k, v in json.load(open(_costs_path())).items()}
+    except Exception:
+        return {}
+
+
+def _fallback_cost():
+    """What an unmeasured pin is costed at for PLANNING, and it is the median of what this clone has measured, not a small constant.
+
+    A pin with no entry has never run in this clone, so nothing here measured it. The median is used only to place it and to size the
+    budget; the run itself measures it and writes the entry, which is the 'rebuilt on demand' half of the rule. It cannot make the
+    gate PASS on an unmeasured cost - an understated estimate can only let a unit start and then have the bound kill it, which is
+    exit 7, UNOBSERVED, never green - and the plan NAMES every unmeasured pin so nobody reads the estimate as a measurement.
+    """
+    v = sorted(_measured().values())
+    if not v:
+        return 1.0
+    mid = v[len(v) // 2] if len(v) % 2 else 0.5 * (v[len(v) // 2 - 1] + v[len(v) // 2])
+    return max(1.0, mid)
+
+
 def _cost(path):
     """MEASURED cost first (pin_costs.json, written by every run), then the annotation in pins.txt, then None.
 
@@ -193,12 +237,9 @@ def _cost(path):
     the window guard refuse a healthy unit. A default assumption standing in for a measurement is the same fault as a bound set from
     taste.
     """
-    try:
-        j = json.load(open(os.path.join(ROOT, 'scripts', COSTS_FILE)))
-        if path in j:
-            return float(j[path])
-    except Exception:
-        pass
+    j = _measured()
+    if path in j:
+        return j[path]
     try:
         for line in open(os.path.join(ROOT, SET_FILE), encoding='utf-8'):
             body = line.split('#', 1)
@@ -225,9 +266,10 @@ def split_plan(pins, of):
     for q in heavy:
         i = load.index(min(load))
         groups[i].append(q); load[i] += _cost(q)
+    _fb = _fallback_cost()
     for q in sorted(unmeasured):            # a pin with no measured cost joins the lightest group and is named as unmeasured
         i = load.index(min(load))
-        groups[i].append(q); load[i] += 1.0    # an unmeasured pin is assumed at 1 s (measured pins run 0.07-1.5 s); it is named as unmeasured
+        groups[i].append(q); load[i] += _fb   # costed at the median of this clone's measurements, NAMED as unmeasured below
     return groups, load, unmeasured
 
 
@@ -357,7 +399,7 @@ def main(argv):
         _groups, _load, _un = split_plan(gate_set(), of)
         _g = _groups[max(0, min(len(_groups) - 1, grp - 1))]
         _secs = float(args[args.index('--seconds') + 1]) if '--seconds' in args else 0.0
-        _cf = os.path.join(ROOT, 'scripts', COSTS_FILE)
+        _cf = _costs_path()
         try:
             _c = json.load(open(_cf))
         except Exception:
@@ -375,7 +417,9 @@ def main(argv):
             for k, g in enumerate(groups):
                 print('group %d/%d  %.0f s  %s' % (k + 1, len(groups), load[k], ', '.join(os.path.basename(q) for q in g)))
             if unmeasured:
-                print('UNMEASURED cost (counted as 1 s each): %s' % ', '.join(unmeasured))
+                print('NO MEASURED COST in this clone (%d): %s - costed at %.1f s each for planning only; the run that touches them '
+                      'measures them and writes the entry' % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured),
+                                                             _fallback_cost()))
             print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
             return 0
         pins = groups[max(0, min(len(groups) - 1, grp - 1))]
@@ -480,7 +524,7 @@ def main(argv):
               'itself is out of date, update the pin in the same commit and run: python3 scripts/pins.py --record', file=sys.stderr)
         return 1
     try:                                     # record what each pin MEASURED, so the next plan is arithmetic, not an assumption
-        _cf = os.path.join(ROOT, 'scripts', COSTS_FILE)
+        _cf = _costs_path()
         _c = json.load(open(_cf)) if os.path.exists(_cf) else {}
         for _k, _r in results.items():
             if _r.get('status') in ('green', 'red'):
