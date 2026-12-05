@@ -97,11 +97,48 @@ edge_pts = np.array([[2, 2, z] for z in np.linspace(-1.8, 1.8, 60)] + [[2, y, 2]
 pts = np.vstack([e[None, :] - t * ray[None, :] for e in edge_pts for t in (0.5, 1.0, 2.0, 4.0)])
 truth = np.all(np.abs(pts) <= 2.0, axis=1)
 sdf_in, _ = B.inside_sdf((Vb, Fb), pts)
-par_in = B.inside((Vb, Fb), pts, control=False)
+par_in = B.inside((Vb, Fb), pts, control=False, method='parity')
 ck('edge-grazing rays: signed-distance test is exact (%d of %d)' % (int((sdf_in == truth).sum()), len(pts)),
    int((sdf_in == truth).sum()) == len(pts))
 ck('edge-grazing rays: parity misclassifies %d of %d (the eagle signature)' % (int((par_in != truth).sum()), len(pts)),
    int((par_in != truth).sum()) > 0, 'parity correct %d of %d' % (int((par_in == truth).sum()), len(pts)))
+
+# 7. THE GENERALISATION CHECK THAT OVERTURNED SECTION 6's CONCLUSION. Section 6 is measured on a 12-triangle box, where the signed-
+#    distance test's 12 nearest triangle CENTROIDS are every triangle, so its sign is exact there and the result does not generalise.
+#    On the real 70600-face tower the nearest centroid is not the nearest triangle and the sign goes wrong near the surface. Truth
+#    here is the GENERALIZED WINDING NUMBER, an independent instrument: |w| = 1 inside a clean box, 0 outside (checked on 40 points).
+Vt = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tests', 'data', 'tower_merged_V.npy'))
+Ft = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tests', 'data', 'tower_merged_F.npy'))
+
+
+def _winding(V, F, P):
+    T = V[F]
+    out = np.empty(len(P))
+    for i in range(0, len(P), 25):
+        p = P[i:i + 25, None, :]
+        u, v, w = T[:, 0] - p, T[:, 1] - p, T[:, 2] - p
+        nu, nv, nw = (np.linalg.norm(x, axis=2) for x in (u, v, w))
+        num = (u * np.cross(v, w)).sum(2)
+        den = nu * nv * nw + (u * v).sum(2) * nw + (u * w).sum(2) * nv + (v * w).sum(2) * nu
+        out[i:i + 25] = (2 * np.arctan2(num, den)).sum(1) / (4 * np.pi)
+    return out
+
+
+_bx = B.box((0, 0, 0), (2, 2, 2)); _bV, _bF = B._asmesh(_bx)
+_rq = np.random.default_rng(3).uniform(-3, 3, (40, 3))
+_w = _winding(_bV, _bF, _rq); _t = np.all(np.abs(_rq) <= 1.0, axis=1)
+ck('winding-number truth is sound on a box (%d of 40)' % int(((np.abs(_w) > 0.5) == _t).sum()),
+   int(((np.abs(_w) > 0.5) == _t).sum()) == 40)
+
+cq = Vt.min(0) + np.random.default_rng(0).random((8000, 3)) * (Vt.max(0) - Vt.min(0))
+par = B.inside((Vt, Ft), cq, control=False)          # the default path, named
+sdf, _sd = B.inside_sdf((Vt, Ft), cq)
+dis = np.nonzero(par != sdf)[0]
+wt = np.abs(_winding(Vt, Ft, cq[dis])) > 0.5
+ck('tower 70600 faces: default (parity) matches winding truth on every disputed point (%d of %d)' % (int((par[dis] == wt).sum()), len(dis)),
+   bool((par[dis] == wt).all()) and len(dis) > 0, 'disputed %d of 8000' % len(dis))
+ck('tower: signed-distance test is wrong on those points (%d of %d) - the reason it is not the default' % (int((sdf[dis] != wt).sum()), len(dis)),
+   int((sdf[dis] != wt).sum()) == len(dis))
 
 print('\n%s' % ('ALL OK' if not bad else 'FAILURES: %s' % bad))
 sys.exit(1 if bad else 0)

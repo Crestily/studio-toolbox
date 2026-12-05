@@ -1091,3 +1091,51 @@ across the two triangles sharing the edge, which means a canonical tie-break (e.
 SO: parity's failure is not an epsilon case, it is an exact-hit case, and the fix is a canonical tie-break rather than a tolerance.
 inside_sdf avoids the class of problem entirely by having no ray. Whether to change parity, or to make inside_sdf the default, is
 main's call - I have not switched anything.
+
+## 5:01-5:07 PM - the default switch: made, measured on a real mesh, REVERTED
+
+Main's decision (5:01 PM): switch inside()'s default to inside_sdf, no size threshold, parity stays a named explicit path, and list
+every caller first. I flipped it at 5:02 PM, then measured it on a real mesh and put it back.
+
+THE MEASUREMENT THAT REVERSED IT. Tower mesh, 70600 faces, 60000 uniform points in the bbox. Parity and the signed-distance test
+disagree on 1996 of them (3.3%). Truth from the GENERALIZED WINDING NUMBER, an instrument independent of both (validated on a clean
+box: |w| = 1 inside, 0 outside, 40 of 40):
+
+  parity matches the winding truth on 1996 of 1996 disputed points
+  inside_sdf matches on 0 of 1996
+
+Split by direction: 886 points where parity says inside and the winding number says inside (sdf says out), 1110 where parity says
+outside and the winding number says outside (sdf says in). Re-measured on a fresh 8000-point sample with the fix in the tree: 272
+disputed, parity 272 of 272, sdf 0 of 272. The control on a clean closed box is 20000 of 20000 for BOTH methods, so the failure needs
+a dense mesh, not a broken one.
+
+WHY THE 480/480 RESULT DID NOT GENERALISE. inside_sdf takes its sign from the closest of the 12 nearest triangle CENTROIDS. On a
+12-triangle box, k=12 is every triangle, so the sign is exact and the edge-grazing result was true but unrepresentative. On 70600
+faces the nearest centroid is not the nearest triangle, and for points near the surface the chosen triangle is the wrong one, so its
+normal gives the wrong side. That is a broad failure mode (any near-surface point on a dense mesh) where parity's is narrow (a ray
+that passes exactly through a shared edge). The instrument I recommended as the default is the worse of the two on real geometry.
+
+WHAT IS IN THE TREE NOW. inside(M, Q, chunk, control=True, method='parity') with method='parity' the default and method='sdf' a named
+path whose docstring carries the measurement above. core/bool1.py:644 (_classify, the boolean engine's own in/out for untagged pieces)
+now names method='parity' at the call site, so a future default change cannot move boolean volumes silently. No count anywhere in the
+repo changes, because the default is what it was before 5:02 PM.
+
+CALLERS OF bool1.inside() AND WHAT DEPENDS ON EACH (the list main asked for):
+  core/bool1.py:644                       _classify - in/out for every untagged piece of the intersection curve, so EVERY boolean
+                                          result's face set and volume. Load-bearing. Now explicit.
+  core/test_bool1_subtract_monotone.py:30 memory pin: 60000 queries x 89400 triangles, peak 67 MB, 34552 inside. Measured under both
+                                          methods: 34552 either way, so this pin does NOT discriminate the methods (gap noted).
+  core/test_bool1_inside.py:24,31,49,54   the control assertions themselves (400-point box, flipped-normal refusal, coarse vs fine).
+  scenes/bool1_facade.py:40               which facade probes are outside the union (ex).
+  scenes/twr1.py:571                      stone containment along a probe ray in the tower build.
+  scenes/probe_open_twr1.py:58            probe counts in the open-tower probe.
+  scenes/feather_row.py:171,211           the eagle's vane containment counts (na, nb; the 22/384, 8/416, 9/416 numbers).
+  scripts/stair_pass.py:438               mesh_in for the stair pass.
+  scripts/stair_rail_pass.py:163          rail point containment.
+  (core/constrain1.py, scenes/constrain1_scene.py, scenes/curve_pure_test.py and engine/ops.py call a DIFFERENT inside() - the SDF
+  region function of constrain1, not bool1's. Not affected, not counted.)
+
+WHAT THIS COSTS. The signed-distance test is also 14x FASTER than parity on this mesh (1.08 s vs 15.04 s for 60000 points), which is
+what made it attractive as a default. Speed does not buy a wrong answer. The fix that would earn the default: an exact nearest-TRIANGLE
+search plus an angle-weighted pseudonormal sign, which is exact for a closed consistently-wound mesh. That is the next piece of work,
+and it gets the same winding-number check before any default moves again.

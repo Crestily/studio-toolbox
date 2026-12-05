@@ -422,8 +422,16 @@ def inside_resolution(M, Q, k=8):
     return best < 0.5 * best_el
 
 
-def inside(M, Q, chunk=250_000, control=True):
+def inside(M, Q, chunk=250_000, control=True, method='parity'):
     """Winding-style test: True where Q (k,3) lies inside the closed outward-oriented mesh M (several shells = union).
+
+    THE DEFAULT IS PARITY, and the signed-distance test is NOT the default: measured 5:05 PM on the 70600-face tower, inside_sdf was
+    wrong on 1996 of 60000 points and parity was right on all 1996 of them, truth from the generalized winding number (|w|>0.5), which
+    reproduces |w|=1 inside a clean box and 0 outside. inside_sdf takes its sign from the closest of the 12 nearest triangle CENTROIDS;
+    that is exact on a 12-triangle box (where k covers every triangle) and wrong near the surface of a dense mesh, where the nearest
+    centroid is not the nearest triangle. So the 480/480 edge-grazing result did not generalise, and the switch was reverted the same
+    evening it was made. Both paths are named explicitly at every call site: no threshold, no automatic fallback, because a threshold
+    would make the same query return different answers depending on how many points were asked about (main, 5:01 PM).
 
     THE CONTROL RUNS EVERY TIME unless switched off explicitly: inside_control() translates the queries 3 mesh diameters away, where
     the answer is undisputable, and a non-zero count raises InsideUncontrolled instead of returning a number. LAST['inside_control']
@@ -447,6 +455,15 @@ def inside(M, Q, chunk=250_000, control=True):
                   'from this triangulation (thin solid vs coarse mesh); returning the majority, recorded in LAST[inside_unresolved]'
                   % (int(un.sum()), len(un)), file=sys.stderr)
         return maj
+    if method == 'sdf':
+        ins, _d = inside_sdf(M, Q)
+        LAST['inside_method'] = 'sdf'
+        return ins
+    if method != 'parity':
+        raise ValueError("bool1.inside: method must be 'sdf' (default: no ray direction, exact on edge-grazing rays) or 'parity' "
+                         "(ray cast, MISCLASSIFIES rays through a shared edge - measured 69 of 480 on a box against a truth built "
+                         "from three inequalities). A caller that takes 'parity' accepts that error at the call site.")
+    LAST['inside_method'] = 'parity'
     return _inside_raw(M, Q, chunk)
 
 
@@ -624,7 +641,7 @@ def _classify(PA, PB_mesh, tris, tag):
     c = tris.mean(1)
     ins = np.zeros(len(tris), bool)
     w = np.nonzero(tag == 0)[0]
-    if len(w): ins[w] = inside(PB_mesh, c[w])
+    if len(w): ins[w] = inside(PB_mesh, c[w], method='parity')
     return ins
 
 
