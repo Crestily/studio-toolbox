@@ -3542,3 +3542,18 @@ creates and the failure sits on it, not on a pre-existing coplanar contact. WHAT
 statement: the edges are on the cutter's floor and head planes and between them - on the tunnel's own new surfaces.
 
 The third class stands. The single-plane phrasing does not.
+
+## 12:15 AM - A REPORTING FAULT IN THE DEFECT REPORTER: `_defect_sites` CLUSTERS, TRUNCATES TO FOUR, AND READS LIKE A POPULATION
+
+`_defect_sites(M, k=4)` (line 1802) collects every bad edge, dedupes them by the ROUNDED MIDPOINT of the edge, counts how many bad edges
+share each midpoint, sorts by that count, and returns AT MOST FOUR. It is what the error message and every probe print.
+
+So a result with 33 boundary edges printed four tuples, all four at z = 32.400000, and I read that as "every bad edge is on that plane" and
+sent it upward. The 33 edges in fact span the cutter's full height. A CLUSTER CENTRE IS NOT A POPULATION, and this is the same class of
+error as the reconstruction that was not the population and the count that was not an identity: the tool answers a narrower question than
+the one its output looks like it answers, and the shape of the output hides which question was asked.
+
+It is not a bug in the clustering - clustering is what the message needs. It is a bug in what the output CLAIMS: four tuples with no total
+next to them read as four defects. Anyone reading a 4 from this function and believing there are four will be wrong, and the fix is that the
+line it prints should carry the total it clustered (33 bad edges in 4 clusters) rather than the clusters alone. Not changed tonight - the
+reporter is shared machinery and the defect work is not finished - but written down here so the next reader of a 4 knows what it is.
