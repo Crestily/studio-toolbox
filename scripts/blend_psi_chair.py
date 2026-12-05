@@ -6,7 +6,7 @@ def wrap(f, lo, hi):
     g = lambda Q: np.asarray(f(Q), float); g.bmin = np.array(lo, float); g.bmax = np.array(hi, float); return g
 seat = wrap(CM.seat(), (-0.25, -0.24, 0.36), (0.25, 0.24, 0.47))
 leg = wrap(CM.leg(cx, cy), (cx - 0.04, cy - 0.04, -0.04), (cx + 0.04, cy + 0.04, 0.45 - 0.044 + 0.022))
-h = 0.003
+h = float(sys.argv[1]) if len(sys.argv) > 1 else 0.003
 P0 = BL.junction_points(seat, leg, h); Q, ok = BL.refine_curve(seat, leg, P0, h); Q = Q[ok]
 def nrm(F, Pt):
     e = 0.5 * h
