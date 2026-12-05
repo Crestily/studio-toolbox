@@ -17,11 +17,16 @@ iterating, and the iteration would be scope creep paid for in the number the sto
 
 ## RESUME ORDER, first thing a resuming run must do
 
-1. Finish the corner refinement on base-shade (checkpoint /tmp/g4ckpt_base-shade.pkl, 305 nodes, 127 certified and pruned,
-   14 unresolved leaves, queue 24; cells must go to about 0.025 deg in the corner only).
+1. Finish the corner refinement on base-shade. Checkpoint is now data/g4ckpt_base-shade.json (and /tmp/g4ckpt_base-shade.pkl):
+   850 nodes, 401 certified and pruned, 0 unresolved leaves, queue 35, worst certified margin 0.866 mm at (114.83, 134.99, 60.52),
+   refined at a 0.003 deg floor. It is converging but the queue is not yet draining: the corner cells need a bound below the
+   0.1213 mm measured minimum, which is about 0.0125 deg, and each node costs about 1.6 s. Resume with
+   python3 scenes/lamp_complex1_g4b.py base-shade 60 0.003 0.0125 until the queue is empty.
 2. arm1-shade, same method, from scratch (/tmp/g4ckpt_arm1-shade.pkl).
 3. The slabbed real-shade blend, h = 0.34 mm, about 23 million cells.
-4. The one full G1-G8 run, in a single execution, with a date stamp at the end.
+4. The one full G1-G8 run: scenes/lamp_complex1_gate_run.py runs it in a single execution in 46 s and was run at 13:16 and
+   13:17 on 2026-12-05. Its output is data/lamp_gate_run_1317.json. Verdict CLOSED with G4b and G5 named open, every other row
+   PASS with its number, G3 marked CARRIED because it was computed in an earlier execution.
 The clock keeps running through the resume: it is one continuous measurement of one body.
 
 
