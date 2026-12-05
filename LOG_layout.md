@@ -880,3 +880,22 @@ What follows for the record: the sheet cannot be read as a property of the geome
 the construction. The 659 folds, the 12 duplicate faces and the 0.52 mm weld are now candidates for the repair's own handiwork, because a repair
 that deletes and adds faces is exactly the kind of step that produces all three. Nothing about WHERE the folds are survives as a statement about
 the object until the split is redone on an unrepaired body or the repair is named in the verdict line as part of the construction.
+
+### The repair measured against the folds and the duplicates: it is innocent of the folds
+The unrepaired body cannot be had through this path - with _repair replaced by a no-op the result carries 25 boundary edges, 7 non-manifold and
+13 winding, and feeding that as operand A to the next stage is refused; bypassing that validation as well runs past the run window. So the repair
+was measured directly, by counting the folds before and after each of its seven calls on the real build:
+  faces 14593 -> 14594   edges-with-two-faces 21881 -> 21891   FOLDS 14 -> 15
+  faces 28652 -> 28620   edges-with-two-faces 42956 -> 42930   FOLDS 251 -> 254
+  faces 11661 -> 11654   edges-with-two-faces 17493 -> 17481   FOLDS 0 -> 0
+  faces 22918 -> 22894   edges-with-two-faces 34364 -> 34341   FOLDS 173 -> 186
+  faces  9008 ->  9008   edges-with-two-faces 13509 -> 13512   FOLDS 0 -> 0
+  faces 18092 -> 18080   edges-with-two-faces 27129 -> 27120   FOLDS 152 -> 150
+  faces 12510 -> 12512   edges-with-two-faces 18760 -> 18768   FOLDS 78 -> 77
+  final body 82102 faces, 123153 edges with two faces, 659 folds
+The folds exist BEFORE every repair (14, 251, 173, 152, 78 at the stages) and the seven repairs together add 14 and remove 3. The 659 is therefore
+a property of the cut-and-hollow construction, not of the repair, and the inner-surface population, the refuted curvature hypothesis and the
+refuted miter remain statements about the object.
+Duplicates, by identical vertex triples: 0 in the final body, with 1 appearing mid-stage at two of the seven repairs and not surviving. That is NOT
+the sheet's measure - the sheet's 12 are coincident triangles (same plane, overlapping), which has not yet been counted per stage, so the
+DUPLICATE GEOMETRY line is still unruled-out as the repair's own handiwork and must not be quoted as a property of the object until it is.
