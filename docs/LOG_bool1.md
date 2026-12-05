@@ -6104,3 +6104,29 @@ CONCLUSION in the form main asked for: widening the weld tolerance would not clo
 question) and the split produces no shared edges at all, so the split's vertex placement is the target. That is the case for
 the conformal split, and the numbers that justify it are 5571 open edges on 1857 faces out of the split, 251 left after weld on
 a closed input pair, and 3 at the nominal position after the t-junction pass.
+## 9:36 AM - DECISIVE: the split IS conformal in geometry; every open edge out of weld has a matching partner edge
+
+The right instrument (edge-pair matching, not nearest-vertex): for each of the 251 open edges out of weld, look for an existing
+edge (u', v') with u' near u and v' near v, searching at 10x, 100x and 1000x tol.
+
+   open edges: 251
+   with a geometrically matching partner edge: 251
+   without: 0
+   partner offset in units of tol: MEDIAN 0.00, MAX 9.90
+
+So the pieces DO meet. Every open edge has its counterpart edge in the mesh, at a vertex offset of 0 to 9.9 tol (at tol 0.127
+that is up to 1.26 mm, but the median is zero - most are exact and a tail is not). The split is conformal in GEOMETRY and not
+conformal in INDICES: the same geometric point is computed twice, twice rounded differently, and weld's proximity merge misses
+the tail.
+
+That settles the instrument question main raised: widening the weld tolerance is not the fix and would not be one - a 10x-tol
+tail is a placement difference, and widening tol to catch it would also merge vertices that should stay apart. The fix is to
+compute the cut vertex ONCE and share the index between the pieces on both sides of the cut, which is exactly the conformal
+split: closure produced where the pieces are cut.
+
+NUMBERS THIS ITEM IS JUDGED BY, all on the chair lane's hub+arm repro at the nominal position:
+   split output:      1857 faces, 5571 boundary edges = 3 x 1857, no shared edges (pure soup)
+   after weld:         251 boundary edges (267 on another retry)
+   after t-junctions:  3 boundary edges  <- THE ACCEPTANCE NUMBER AT THE NOMINAL POSITION
+   open edges with a matching partner: 251 of 251 (offset median 0.00 tol, max 9.90 tol)
+   operands: hub 480 faces 0/0/0, arm 1248 faces 0/0/0
