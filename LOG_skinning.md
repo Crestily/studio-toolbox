@@ -1733,3 +1733,32 @@ box minimum), NOT the world origin. The phases printed above (x 0.2/0.5 at h .01
 are against the world origin and are therefore NOT the grid phases. WITHDRAWN as phases. The
 conclusion "L and R agree exactly, so a mirror plane, so two distinct phase classes" rests on the
 mesh numbers, which stand; the phase values do not. Needs the real bmin printed.
+
+## The across gap was the blend: raw per-bone vs blended vs mesh (core/blend3_1.py)
+
+h = 0.010, mesh 61210 v / 122416 f, foreHoofL window +/-90 mm, field grid s = 1 mm (ONE setting: field
+columns carry a 1-2 mm quantisation; no second setting run). net.field is the BLENDED field mesh()
+extracts; RAW is the min over the side's per-bone fields.
+
+ z mm | RAW fa ac | BLENDED fa ac | MESH fa ac | B-R fa ac | M-B fa ac
+  0.5 | 149 132   | 149 132       | 124.3 108.0 | 0 0       | -24.7 -24.0
+ 10   | 147 132   | 147 132       | 146.5 129.8 | 0 0       | -0.5 -2.2
+ 50   | 130 114   | 130 114       | 130.8 114.9 | 0 0       | +0.8 +0.9
+ 70   | 123 106   | 123 108       | 123.6 109.0 | 0 +2      | +0.6 +1.0
+ 80   | 121 104   | 121 110       | 121.9 109.5 | 0 +6      | +0.9 -0.5
+ 90   | 117 106   | 119 112       | 120.0 111.8 | +2 +6     | +1.0 -0.2
+100   | 114 104   | 117 114       | 115.3 113.1 | +3 +10    | -1.7 -0.9
+
+The across gap above 70 mm is BLEND minus RAW (+2 to +10 mm). Against the blend the mesh agrees
+within 1.7 mm at every height from 10 to 100 mm. The extraction was fine there; the profile was
+reading a different field than the mesh was cut from. WITHDRAWN: "the across gap is signal at 10-90x
+the copy spread" and "a real disagreement between field and mesh" - both compared two different
+fields. The finding is that the blend adds up to 10 mm across at the pastern/hoof junction.
+WHAT SURVIVES: the sole. Blended field says 149x132 at 0.5 mm, mesh 124x108: that 24 mm is
+extraction resolution (sole 0.05 cells thick), independent of the blend.
+FIRST QUESTION FOR ANY TWO DISAGREEING NUMBERS: are they numbers of the same thing?
+
+ANCHOR, printed: mesh_extract bmin (-1.0045, -0.3371, -0.2426), bmax (1.346, 0.3371, 1.8448). Real
+grid phase of foreHoofL, frac of (pos - bmin)/h: x 0.648, y 0.715, z 0.661. The earlier world-origin
+phases (0.2/0.5/0.4/0.0) stay withdrawn. bmin y = -bmax y, so L and R are mirror-phased in y only
+if the grid steps divide it; not verified for the right foot or hind feet.
