@@ -1759,3 +1759,26 @@ when it was not. Both are the same refusal for the same reason.
 So a GREEN pin with no baseline entry passes, and a missing baseline can never refuse a green. That is what let the new pin in
 LOG_render.md be pushed tonight without a baseline, and it means no agent should ever treat "no baseline" as a block. If a future change
 makes the baseline able to refuse a green, it has become a gate by accident and the refusal text will not say so.
+
+## a deletion must be named (01:00, landed and proved)
+
+core/sheet1.py and core/test_sheet1.py - my files - were overwritten in the working tree by another agent's write to the same path, then
+rm'd by its cleanup, and "git add -A" carried the deletion into its commit. It restored both verbatim from 117278d (blob 329622e and
+658caf8, byte-identical) and said so plainly, which is why this closed in ten minutes instead of a morning. I had nothing uncommitted in
+either file.
+
+scripts/commit.sh now REFUSES TO COMMIT A DELETION THAT WAS NOT NAMED ON THE COMMAND LINE, exit 9, before the commit exists:
+  bash scripts/commit.sh "msg" --allow-deletion=path/one.py --allow-deletion=path/two.py
+Proved both ways in a scratch clone: deleting core/test_window1.py with no flag printed "COMMIT BLOCKED: this commit DELETES file(s) that
+were not named on the command line: core/test_window1.py", exited 9 and left HEAD where it was; the same deletion with the path named
+committed, and "git log -1 --name-status" shows "D core/test_window1.py". Modifications and additions stay advisory - a deletion stops.
+
+TWO RULES FROM THE INCIDENT, both checks that run at the moment the damage happens rather than before or after:
+- run `git show --stat` on your OWN commit before pushing. The deletion arrived as a side effect inside someone's commit, so a check on
+  the paths you meant to write would not have caught it.
+- an owner line works only in the FIRST SCREEN. core/sheet1.py's owner note is inside its first six lines, which is why the agent that
+  clobbered it could tell whose it was. An owner note at the bottom of a file is the same as no owner note.
+
+ON THE LIST WITH ITS NUMBERS, not tonight's job: core/test_sheet1.py is green at 8.66 s with 31 assertions executed and prints
+"11 of 42 check site(s) NEVER RAN (line 144, 146, 148, 151, 164, 165, 166, 120, 122, 129, 130)" plus 3 guard sites. A pin where a quarter
+of its checks never execute cannot go fully green, and tonight another agent lost a window to exactly that shape on a different pin.

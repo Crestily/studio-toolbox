@@ -6,7 +6,8 @@
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
 # Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed), 5 mesh gate blocked,
 #             6 pin gate blocked (a pin that was green at the baseline is red now), 7 a staged blob does not open,
-#             8 a gate unit was refused before it ran (cannot report a verdict inside one window) or the set is incomplete.
+#             8 a gate unit was refused before it ran (cannot report a verdict inside one window) or the set is incomplete,
+#             9 this commit deletes a file that was not named with --allow-deletion=PATH.
 # Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
 # under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
 # and retries in a FETCH-REBASE-PUSH loop (up to MAX_PUSH_TRIES, default 5). It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
@@ -19,12 +20,13 @@ MODE="full"; ALLOW_DRIFT=""; DRIFT_NOTE=""   # ALWAYS BOUND: it is printed on th
                                          # it killed the script AFTER a successful push and BEFORE post_push_checks: every push read as a
                                          # failure and every careful agent re-ran both gates for nothing. A success path that cannot reach
                                          # its own post-check reports failure.
-_args=()
+_args=(); ALLOW_DEL=()
 for _a in "$@"; do
   case "$_a" in
     --gates) MODE="gates" ;;
     --push)  MODE="push" ;;
     --allow-drift) ALLOW_DRIFT="1" ;;
+    --allow-deletion=*) ALLOW_DEL+=("${_a#--allow-deletion=}") ;;
     *) _args+=("$_a") ;;
   esac
 done
@@ -97,6 +99,28 @@ if ! "${G[@]}" diff --cached --quiet -- scripts/pin_costs.json scripts/pin_state
   "${G[@]}" reset -q -- scripts/pin_costs.json scripts/pin_state.json
   echo "NOTE: the gate's own bookkeeping (scripts/pin_costs.json, scripts/pin_state.json) is NOT committed by this run. It stays on disk for pins.py to read and update. Committing it mid-sequence moves HEAD and makes the pin units that already ran look like they ran on a different tree." >&2
 fi
+# A DELETION MUST BE NAMED. On 2026-12-04 an agent's cleanup rm'd core/sheet1.py and core/test_sheet1.py - another agent's live
+# files - and "git add -A" carried the deletion into its commit as a side effect. It was caught by reading the log for that path and
+# restored byte-identical, but anything uncommitted in those files would have been gone. A deletion riding inside a commit is rare, is
+# never intended at the moment it happens, and is unrecoverable when it takes uncommitted work with it: that is the profile for a hard
+# stop, not a warning. Modifications and additions stay advisory; a deletion stops the commit unless each path is named.
+#   bash scripts/commit.sh "msg" --allow-deletion=path/one.py --allow-deletion=path/two.py
+_dels="$(git -C "$ROOT" diff --cached --name-status | awk '$1=="D"{print $2}')"
+if [ -n "$_dels" ]; then
+  _unallowed=""
+  while read -r _p; do
+    [ -z "$_p" ] && continue
+    _ok=0
+    for _a in ${ALLOW_DEL[@]+"${ALLOW_DEL[@]}"}; do [ "$_a" = "$_p" ] && _ok=1; done
+    [ "$_ok" = "0" ] && _unallowed="${_unallowed} ${_p}"
+  done <<< "$_dels"
+  if [ -n "$_unallowed" ]; then
+    echo "COMMIT BLOCKED: this commit DELETES file(s) that were not named on the command line:${_unallowed}" >&2
+    echo "A deletion that rides inside a commit as a side effect is never intended at the moment it happens and is unrecoverable when it takes someone's uncommitted work with it. If the deletion is meant, name each path: bash scripts/commit.sh \"msg\" --allow-deletion=PATH (repeatable). Nothing was committed." >&2
+    exit 9
+  fi
+fi
+
 # STAGED BLOB CHECK (milliseconds, before the commit exists): a binary validated only on the way out is validated too late. The
 # truncated export was written, staged, committed and pushed without anything opening it, and the first thing to read it was a gate
 # days later in somebody else's clone. This opens the staged bytes of every binary THIS commit adds or CHANGES - a pass rewrites its
