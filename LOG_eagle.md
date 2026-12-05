@@ -1023,3 +1023,15 @@ position fix.
 
 The shell test (`bool1.inside`) is now OFF by default (`FR_SHELL=0`) rather than crashing the script: it failed its own
 control (9 of 416 inside at a 5 mm separation) and the inherited row needs no test at all.
+
+## A NEW PROVENANCE AXIS: THE CAP STATE
+
+Every junction number measured before `c4b7ff7` is incomparable with every one after it, because the cap state is a
+configuration that the junction measurement does not pin. It sits beside the axes already carried (cell, sweep path,
+frame, sampling) and it is the one most likely to bite, because the cap chain was closed tonight and everything
+downstream of it now has a before and an after: the wing root read 30.27 mm with 24.38 mm of leading edge proud before,
+and 65.18 mm with 17.68 mm after, at the same cell and on the same probe.
+
+**What survives the axis is the fraction: 201 of 224 root-ring points outside the trunk, unchanged across two tree states
+and every cell tested.** The fault is real and robust; the millimetres are a reading of what the cap was doing that night.
+Any junction report states the commit it was measured on from now on.
