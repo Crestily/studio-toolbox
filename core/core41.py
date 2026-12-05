@@ -1012,9 +1012,11 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
             else:
                 capd = (np.sqrt(xb ** 2 + xc ** 2 + (ec / ca) ** 2) - 1.0) * rr
             d = np.where(e > 0, capd, ds_)
+            f._local = (wi, hi, locals().get('SH', None), pb / wi, pc / hi)   # the section THIS point was measured on
             return d, s_ + R['i0'], np.arctan2(pc / hi, pb / wi)
         out = (ds_ > 0) & (e > 0)
         d = np.where(out, np.hypot(ds_, e), np.maximum(ds_, e))
+        f._local = (wi, hi, locals().get('SH', None), pb / wi, pc / hi)   # the section THIS point was measured on
         return d, s_ + R['i0'], np.arctan2(pc / hi, pb / wi)
 
     def ev(Q):
@@ -1062,7 +1064,21 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     f.station_ds = float(ds)
     f.station_ctrl = C
     f.station_up = up
-    f.station_frames = _frames(P, up)          # (T, B, N) per station, the same frames the field divides by
+    f.station_frames = _frames(P, up)
+    def local(Q):
+        """The section a query was measured on, at the FRACTIONAL u the lookup refined to:
+        (w, h, outline, unit x, unit y). The station arrays are the values at the path SAMPLE and the field
+        interpolates between samples, so a probe dividing by the station's (w, h) is not dividing by the ones
+        the point was measured with. Read-only; no geometry and no distance changes."""
+        Q = np.atleast_2d(np.asarray(Q, float))
+        out = []
+        for q in Q:
+            ev(q[None, :])
+            wi, hi, SH, ux, uy = f._local
+            out.append((float(np.atleast_1d(wi)[0]), float(np.atleast_1d(hi)[0]), SH,
+                        float(np.atleast_1d(ux)[0]), float(np.atleast_1d(uy)[0])))
+        return out
+    f.local = local          # (T, B, N) per station, the same frames the field divides by
     return f
 
 

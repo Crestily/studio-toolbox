@@ -3073,3 +3073,24 @@ sweep's own) and one remains: the per-point fractional-u section. The next step 
 or eval() return the (w, h) and outline it used at that point, or to expose the interpolated section at a fractional u. Until
 then, whether the four points are off their outline (construction) or on it with the outlines crossing (shape) cannot be
 answered, and it is not answered here.
+
+## The interpolated section is exposed; the verdict is STILL UNDETERMINED, and that is the verdict (Saturday 5 December, 08:34)
+
+f.local(Q) now returns the section a query was MEASURED on, at the fractional u the lookup refined to: (w, h, outline, unit
+x, unit y), read off the same variables the distance was computed from. Read-only; the field, its distance and its gradient
+are untouched, and the module imports and evaluates clean afterwards.
+
+WHAT IT GIVES: the field's OWN unit coordinates for the nine surface points, no reconstruction anywhere.
+
+  vertex  840  fan 0 (x +1.12, y +0.85), (+0.93, +0.87), (+1.19, +0.79)      fan 1 (-0.01, +0.85), (+0.70, +0.96), (-0.01, +0.99)
+  vertex 1027  fan 0 (+0.96, -0.86), (+0.61, -0.98), (+1.12, -0.84)          fan 1 (-0.01, -0.84), (-0.01, -0.99), (-0.03, -0.84)
+  vertex 3309  fan 0 (-0.42, -0.51), (-0.12, -0.53)                          fan 1 (+0.35, -0.56), (+0.54, -0.53), (+0.30, -0.58)
+
+WHAT IS STILL MISSING, AND IT IS THE LAST PIECE: the outline that goes with those numbers came back None from the accessor -
+the distance on this path is not computed through the SH branch the accessor reads - so the polygon comparison that decides
+on-the-outline versus off-the-outline cannot be made. The unit coordinates alone are suggestive and not decisive: several
+points sit at |x| above 1.0, past the outline's own thickness extent, which a surface point should not do, and the field
+distance at those same points is -0.03 to -4.5 mm rather than 0.
+
+VERDICT: UNDETERMINED. Per the rule set for this window, that means the four vertices are declared and the exam shelves. The
+expected-red stays as it is and I have not made it permanent: that is your decision, not mine.
