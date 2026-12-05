@@ -379,3 +379,26 @@ the honest limit of the dense-key route and not a claim that the kink is gone.
   envelope's band still needs its own curvature measurement before anyone can say what authored it.
   AND THE HELPER'S REAL JOB, which is not interpolation: three agents hand-rolling a blend is a worse defect than PCHIP
   being C1. keys1 names the mode, prints what it costs, and gives one place to change.
+
+## 21:07 - the exact self-intersection test's controls: the one the pin did not have, and the switch it never compared
+scripts/probe_exact_controls.py against formcheck1.self_intersections, six controls, all green:
+  1 clean closed sphere, 3480 triangles      PASS  0 crossings, 0 duplicates, 0 plane-straddle pairs
+  2 two triangles that pierce                FAIL  1 crossing
+  3 two triangles that STRADDLE both planes and do NOT pierce   PASS with exact=True, FAIL with exact=False
+  4 shallow-angle pierce, 4 degrees          FAIL  1 crossing
+  5 the sphere plus one copied face          FAIL  2 duplicate faces - the count is FACES INVOLVED, not pairs, so one
+                                             copied face reads 2; anyone reading it as a pair count is off by one
+  6 tol_factor 0.005 / 0.02 / 0.05           clean PASS, pierce FAIL, near-miss PASS at all three (tol 1.05e-5, 4.19e-5,
+                                             1.05e-4 m against a 2.09e-3 m median edge) - the verdict is about the
+                                             geometry, not about the tolerance
+  CASE 3 IS THE CONTROL THE PIN WAS MISSING. core/test_formcheck_selfx.py covers adjacency (the concave union edge) and
+  the two positives, but nothing that straddles without piercing - so the pierce condition was pinned only through a case
+  that adjacency already explains. A straddle is not a crossing, an interval overlap is not a crossing, and the pierce is.
+  AND THE SWITCH WAS NEVER COMPARED: that pin's docstring says "the verdict unchanged", and no line in it runs exact=False.
+  The claim was about one arm of a two-armed switch. Both arms now run on the same three meshes, and the only mesh whose
+  verdict differs is the one the condition exists for - which is what makes the condition load-bearing rather than
+  decorative, and is the same test as tonight's index: agree with the slow path, on every answer.
+  WHAT IT DOES NOT COVER: coplanar partial overlap that is not an exact duplicate (a stated limit of the test, needs a 2D
+  polygon clip), scene-scale meshes (these are hand-built pairs and one sphere), and the clean sphere reads 0
+  plane-straddle pairs, so it does NOT exercise the old false-positive class - the concave union edge in the pin is what
+  does that, and the two belong together.
