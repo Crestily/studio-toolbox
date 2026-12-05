@@ -2050,3 +2050,11 @@ The box is now chosen from the geometry: leaf centres binned, the densest 1 m ne
 a 0.5 m apron around a 1 m box makes a 2 m fit - so the inset pass declares INSET_APRON 0.22, giving 394.6 px/m
 (1 px = 2.5 mm) and a panel filled across its whole diagonal. Plate recomposed from p200 + p204, commit ce835c8.
 Density of record stays 40 per metre; the orientation ratio stays 1.54 as a stated fact.
+
+## Generality test (tests/leaves_general.py) and the colour row
+The leaf layer is run on a hand-built branching net that never touches the tree engine: 17 branches, 51 nodes -> 579
+leaves, 4,632 tris, 19.2 m walked, 24.9 mm spacing, and on a net with a one-node spur, which still gets its declared
+cluster. Nothing in the rule is tree-shaped: it reads node positions, paths and kinds.
+THE PLATE NOW CARRIES TWO ROWS at the same cameras and the same 32.8 px/m: clay (form: does the crown read, does the
+structure survive) and colour (foliage: does it read as a leafed tree). Nothing restyled between them; pass 200 clay,
+pass 202 colour, pass 204 inset at 394.6 px/m. Sheet 1700x1769.
