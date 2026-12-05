@@ -1278,6 +1278,15 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
             # The parent of a lateral is the segment since the last fork, so travelled and cmass reset there.
             _fl = fork_len * (internode_decay ** order)
             if dep_a > 0 and dep_scale > 0:
+                # A KNOB THAT SILENTLY IGNORES ITS VALUE IS WORSE THAN NO KNOB. With the lateral-density law active the
+                # fork interval below is overwritten, so fork_len is never read: measured, 0.85 / 0.45 / 0.25 built
+                # identical trees to the decimal (983.0 m, 1492 branches). The build's own threshold table had already
+                # said so - grow_tips/fork_quantile is dead_by_margin. So setting it now fails loudly instead.
+                if abs(float(fork_len) - 0.60) > 1e-9:
+                    raise SystemExit('fork_len=%.3f has NO EFFECT while the lateral-density law is active '
+                                     '(dep_a > 0 and dep_scale > 0): the fork interval is overwritten by the density '
+                                     'rule, so fork_len is never read. Measured: 0.85/0.45/0.25 built identical trees. '
+                                     'Tune dep_rate (laterals per metre of parent) instead.' % float(fork_len))
                 _L = (float(dep_len[order]) if (dep_len is not None and order < len(dep_len)
                                                and dep_len[order] > 0) else
                       float(dep_scale) * (float(dep_len_decay) ** order))
