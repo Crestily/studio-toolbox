@@ -1803,3 +1803,22 @@ measurement; the local surface curvature at the junction was not computed. The j
 question (is the 10 mm at z 100 mm this joint or the pastern/cannon one) is not traced.
 THE PASTERN QUESTION IS MOHAMED'S: the fillet adds up to 10 mm across above the hoof, and whether that is
 the shape he wants or an unchosen default is his decision. Not decided here.
+
+## Defect list entry 2 (the head): the state as it is now, before any change
+
+renders_skin1/head_defect_p1_528f555b.png - closeup1, scenes/skin_horse.py, HH = 0.010 (point/face path of
+closeup1; the renderer warned the point budget was relaxed from 0.90 to 1.16 px pitch, so nothing under
+about 15 mm is evidence), camera pos (1.04, -1.1, 1.52) target (1.04, 0, 1.52) fov 24, 900x700, side
+(-y), clay, flat grey bg. Pose-planted body at the 6b5c7be tree, FILLET 0.75, JOINT_K head 0.090.
+Visually inspected: (a) the poll is a convex bulge that rises above the neck line and falls steeply to
+the face, (b) the muzzle ends in a blunt rounded block, (c) the lower jaw does not read as a form:
+there is one soft underside line from throat to chin with a faint shading smudge near the jaw root and
+no jaw angle or cheek. All three claims of entry 2 are CONFIRMED on the present body; the list text
+stands. Nothing changed yet.
+Known cause candidates, from the scene file, to be tested one at a time and not assumed: the jaw bone
+root is wider (0.082 m) than the head's half-width at the same station (0.068 to 0.075 m), so its
+surface runs out through the head's side and the two nearly coincide (scene comment, HJAW_ROOTX and
+HJAW_SCALE are the existing sweep knobs); the head bone has a collar and JOINT_K head = 0.090 blends
+the head into the neck; the head section is a single superellipse n = 2.30 with one dep/wid taper.
+Each is a hypothesis about the scene file, none re-measured tonight. Next: a field slice of the head
+at three stations (dep, wid per u) to see whether a jaw exists as separate material, then one change.
