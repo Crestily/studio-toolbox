@@ -649,3 +649,17 @@ The declared block printed "wall, measured normal 0.340 to 0.351" beside a depth
 between rings, depth1 measures the wall AT THE OPENINGS along each opening's own normal. The rows now read "wall, radial step at ring
 vertices (normal) 0.340 to 0.351" and "wall, at the openings (normal, depth1) 0.351 (range 0.346 to 0.353)", and the depth1 figure is the
 one to stand behind: it is the wall where the wall matters, and 0.340 against a declared 0.350 reads as a thin wall that was never measured.
+
+### The welded body's non-manifold count moves with the PITCH at a fixed column count
+`scripts/probe_pitch_vs_phase.py` varies the column pitch with everything else held (same grid origin, same cutter width, same hollow), on the
+merged welded body:
+  module 1.9500: columns per face (6,6) (7,7) (6,6) (5,5) = 48 | welded non-manifold edges 6 | duplicate faces 18 | crossing 0
+  module 2.0000: (6,6) (6,6) (6,6) (4,4) = 44 | 2 | 26 | 0
+  module 2.0174: (6,6) (6,6) (6,6) (4,4) = 44 | 4 | 24 | 0
+The last two rows are the discriminating case: the COLUMN COUNT is identical (44) and the pitch differs by 0.87 per cent, and the non-manifold
+count is 2 against 4. So the count is a function of where the columns LAND, not of how many there are - the phase, driven by the pitch. The
+sheet of record reads 6 because each drum takes its OWN module (2.0174 / 2.0146 / 2.0102 / 2.0024) rather than one module for all four.
+The phase cannot be held fixed as an input because `surfpat1.face_array` has no column-phase parameter: it distributes columns across a face.
+So half the parent's test is done (pitch at fixed count) and the other half (phase at fixed pitch) needs the phase to become an input first.
+NEXT: place the cutters from the ring positions in `scenes/tower_openings.py` instead of letting face_array distribute them per face - that makes
+the phase explicit and printable, the count reproducible, and retires the caveat line.

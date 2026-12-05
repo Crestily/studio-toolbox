@@ -83,6 +83,7 @@ verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                                       dup_verdict='PASS' if _si['n_duplicate_faces'] == 0 else 'FAIL', n_duplicate_faces=_si['n_duplicate_faces'],
                                       dup_note=None if _si['n_duplicate_faces'] == 0 else 'open fold item, the count moves 0 to 13 per drum with the inner ring count'),
                opening_line=depth_line,
+               caveat_line='column phase is not set by the rule: where the seam pier falls relative to the two cut faces is not controlled',
                reason_line=('wall built as a normal offset, because a correct measurement outranks a lower count of a defect '
                             'that moves around anyway (sweep: 0 to 13 duplicates either way)'))
 import layout1 as _L
@@ -106,7 +107,7 @@ declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half widt
             ('opening w x h', '%.2f x %.2f' % (OPEN[0], OPEN[1]), 'm'), ('row step', '%.2f' % SPACING[0], 'm'),
             ('column step', '%.2f' % SPACING[1], 'm'), ('rows per drum', ROWS, ''),
             ('parapet below overhang', '%.2f' % ((rows[0]['k'] + 1) * DRUM_H - (rows[0]['levels'][-1] + OPEN[1] / 2.0)), 'm'),
-            ('cell', '%.2f' % STEP, 'm'), ('windows', n_near + n_far, '(%d near + %d far)' % (n_near, n_far)),
+            ('cell', '%.2f' % STEP, 'm'), ('placements', n_near + n_far, '(%d near + %d far)' % (n_near, n_far)),
             ('merged volume', '%.2f' % B.volume(body), 'm3')]
 title = 'tower openings: four drums, plumb openings, cut then hollowed, one shared scale'
 out = 'scenes/renders/tower_sheet_p5_%s.png' % sheet1.mesh_hash([body])

@@ -120,3 +120,11 @@ _l = sheet1.verdict_line(_sv)
 chk('split form: crossings PASS and duplicates FAIL are two statements', 'SELF-INTERSECTION PASS (0 crossing pairs)' in _l and 'DUPLICATE GEOMETRY FAIL (26 faces; open fold item)' in _l and 'SELF-INTERSECTION FAIL' not in _l, _l[-120:])
 _o = sheet1.verdict_line(dict(self_intersection=dict(verdict='FAIL', n_crossing_pairs=3, n_duplicate_faces=1)))
 chk('old form unchanged without dup_verdict', 'SELF-INTERSECTION FAIL (3 crossing pairs, 1 duplicate faces)' in _o and 'DUPLICATE GEOMETRY' not in _o, _o[-90:])
+
+# caveat_line: a third optional passthrough, printed last, absent by default
+_v2 = dict(folds=0, resolution_floor=dict(closest_m=0.02, cell_m=0.01, h_m=0.01, ok=True),
+           self_intersection=dict(verdict='PASS', n_crossing_pairs=0, dup_verdict='FAIL', n_duplicate_faces=26),
+           creases=dict(fraction=0.001, count=2, angle_deg=30.0, h_m=0.01))
+_c = sheet1.verdict_line(dict(_v2, caveat_line='column phase is not set by the rule'))
+chk('caveat_line prints LAST', _c.endswith('column phase is not set by the rule'), _c[-70:])
+chk('no caveat_line, no extra claim', 'column phase' not in sheet1.verdict_line(_v2), sheet1.verdict_line(_v2)[-50:])

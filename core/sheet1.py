@@ -115,6 +115,12 @@ def verdict_line(v):
     _reason = v.get('reason_line')
     if _reason:
         parts.append(str(_reason))
+    # THIRD OPTIONAL PASSTHROUGH: a stated limitation - a variable the numbers on the sheet depend on that nothing pins. Same discipline,
+    # and it exists because a count that moves with an unstated variable must not sit on a sheet silently. First use: the tower's column
+    # phase, which decides where the seam pier falls relative to the two cut faces and is set by nothing.
+    _caveat = v.get('caveat_line')
+    if _caveat:
+        parts.append(str(_caveat))
     missing = [n for n, ok in (('FOLDBACKS', folds is not None), ('RESOLUTION floor', bool(rf)),
                                ('SELF-INTERSECTION', bool(si)), ('CREASES', bool(cr))) if not ok]
     if missing:
@@ -365,8 +371,12 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
     y = 6
     d.text((8, y), title or 'clay, orthographic, one scale, one light', fill=(20, 20, 20), font=ft); y += 22
     vl = verdict_line(verdict or {})
-    for line in _wrap(vl, d, fs, W - 16):
-        d.text((8, y), line, fill=(40, 40, 40), font=fs); y += 15
+    # ONE CLAIM PER LINE. verdict_line joins its claims with '  |  ' so the string stays a single sentence for logs and messages; on the
+    # sheet each claim gets its own line and the pipes come out, because six claims in one wrapped paragraph is complete and unreadable.
+    for claim in vl.split('  |  '):
+        for line in _wrap(claim, d, fs, W - 16):
+            d.text((8, y), line, fill=(40, 40, 40), font=fs); y += 15
+        y += 2
     y += 4
     d.text((8, y), 'DECLARED VALUES', fill=(60, 60, 60), font=fs); y += 15
     for name, value, unit in (declared or []):
