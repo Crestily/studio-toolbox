@@ -1127,95 +1127,97 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         # The criterion is RELATIVE because this runs on imperfect bodies: boundary edges and non-manifold edges may not increase.
         # A rollback is reported, never silent - a pass that rolls back every time has disabled the splitter, not fixed it.
         _Fc = np.vstack([F[keep], np.array(new, np.int64).reshape(-1, 3)])
-        # THE TILING TEST BACKWARDS (main, 3:08 AM). A hole is a body that is not closed. An OVERLAP is a body that claims surface
-        # twice: every closure check stays green while the area and the volume are both wrong. So every piece this pass added is tested
-        # against every face that SURVIVED the pass - faces that were already on the body, not pieces of this pass. A piece whose three
-        # vertices lie in a surviving face's plane and inside its triangle is an overlap. Same instrument as the forward test, pointed
-        # the other way: plane and inside by the pass's own tol, measure as a float sum. Records and prints; decides nothing.
-        _adds = _pieces_all + new
-        if _adds:
-            _Aadd = np.asarray(_adds, np.int64)
-            _addk = {tuple(sorted(int(x) for x in t)) for t in _Aadd}
-            _surv = np.array([t for t in F[keep] if tuple(sorted(int(x) for x in t)) not in _addk], np.int64)
-            if len(_surv):
-                _Ps = V[_surv]; _lo = _Ps.min(1); _hi = _Ps.max(1)
-                _PA = V[_Aadd]; _PAc = _PA.mean(1)
-                _ov = 0; _ovarea = 0.0; _ovrec = []
-                for _i in range(len(_Aadd)):
-                    _c = _PAc[_i]
-                    _mm = ((_c >= _lo - tol) & (_c <= _hi + tol)).all(1)
-                    if not _mm.any(): continue
-                    _t = _PA[_i]
-                    for _j in np.nonzero(_mm)[0]:
-                        _q = _Ps[_j]
-                        _nq = np.cross(_q[1] - _q[0], _q[2] - _q[0]); _nl = float(np.linalg.norm(_nq))
-                        if _nl <= 0.0: continue
-                        _nh = _nq / _nl
-                        if (np.abs((_t - _q[0]) @ _nh) > tol).any(): continue
-                        _u = _q[1] - _q[0]; _u = _u / float(np.linalg.norm(_u)); _w = np.cross(_nh, _u)
-                        _q2 = np.stack([(_q - _q[0]) @ _u, (_q - _q[0]) @ _w], -1)
-                        _t2 = np.stack([(_t - _q[0]) @ _u, (_t - _q[0]) @ _w], -1)
-                        _S = np.stack([(_q2[(k + 1) % 3, 0] - _q2[k, 0]) * (_t2[:, 1] - _q2[k, 1])
-                                       - (_q2[(k + 1) % 3, 1] - _q2[k, 1]) * (_t2[:, 0] - _q2[k, 0]) for k in range(3)], -1)
-                        if not (((_S >= -tol).all(1) | (_S <= tol).all(1)).all()): continue
-                        _pm = 0.5 * float(np.linalg.norm(np.cross(_t[1] - _t[0], _t[2] - _t[0])))
-                        _ov += 1; _ovarea += _pm
-                        _ovrec.append(dict(piece=tuple(int(x) for x in _Aadd[_i]), inside=tuple(int(x) for x in _surv[_j]), area=_pm))
-                        break
-                if _ov:
-                    FIX_LAST.setdefault('piece_overlaps', []).append(dict(count=_ov, area=_ovarea, pairs=_ovrec[:20]))
-                    if not QUIET_RETRY:
-                        print('bool1: _fix_tjunctions ADDED A PIECE INSIDE A FACE THAT SURVIVED THE PASS: %d piece(s), %.3e of surface claimed twice (first %s inside %s); every closure check stays green while the area and the volume are wrong'
-                              % (_ov, _ovarea, _ovrec[0]['piece'], _ovrec[0]['inside']), file=__import__('sys').stderr)
+        if PASS_ACCOUNTING:
+            # THE TILING TEST BACKWARDS (main, 3:08 AM). A hole is a body that is not closed. An OVERLAP is a body that claims surface
+            # twice: every closure check stays green while the area and the volume are both wrong. So every piece this pass added is tested
+            # against every face that SURVIVED the pass - faces that were already on the body, not pieces of this pass. A piece whose three
+            # vertices lie in a surviving face's plane and inside its triangle is an overlap. Same instrument as the forward test, pointed
+            # the other way: plane and inside by the pass's own tol, measure as a float sum. Records and prints; decides nothing.
+            _adds = _pieces_all + new
+            if _adds:
+                _Aadd = np.asarray(_adds, np.int64)
+                _addk = {tuple(sorted(int(x) for x in t)) for t in _Aadd}
+                _surv = np.array([t for t in F[keep] if tuple(sorted(int(x) for x in t)) not in _addk], np.int64)
+                if len(_surv):
+                    _Ps = V[_surv]; _lo = _Ps.min(1); _hi = _Ps.max(1)
+                    _PA = V[_Aadd]; _PAc = _PA.mean(1)
+                    _ov = 0; _ovarea = 0.0; _ovrec = []
+                    for _i in range(len(_Aadd)):
+                        _c = _PAc[_i]
+                        _mm = ((_c >= _lo - tol) & (_c <= _hi + tol)).all(1)
+                        if not _mm.any(): continue
+                        _t = _PA[_i]
+                        for _j in np.nonzero(_mm)[0]:
+                            _q = _Ps[_j]
+                            _nq = np.cross(_q[1] - _q[0], _q[2] - _q[0]); _nl = float(np.linalg.norm(_nq))
+                            if _nl <= 0.0: continue
+                            _nh = _nq / _nl
+                            if (np.abs((_t - _q[0]) @ _nh) > tol).any(): continue
+                            _u = _q[1] - _q[0]; _u = _u / float(np.linalg.norm(_u)); _w = np.cross(_nh, _u)
+                            _q2 = np.stack([(_q - _q[0]) @ _u, (_q - _q[0]) @ _w], -1)
+                            _t2 = np.stack([(_t - _q[0]) @ _u, (_t - _q[0]) @ _w], -1)
+                            _S = np.stack([(_q2[(k + 1) % 3, 0] - _q2[k, 0]) * (_t2[:, 1] - _q2[k, 1])
+                                           - (_q2[(k + 1) % 3, 1] - _q2[k, 1]) * (_t2[:, 0] - _q2[k, 0]) for k in range(3)], -1)
+                            if not (((_S >= -tol).all(1) | (_S <= tol).all(1)).all()): continue
+                            _pm = 0.5 * float(np.linalg.norm(np.cross(_t[1] - _t[0], _t[2] - _t[0])))
+                            _ov += 1; _ovarea += _pm
+                            _ovrec.append(dict(piece=tuple(int(x) for x in _Aadd[_i]), inside=tuple(int(x) for x in _surv[_j]), area=_pm))
+                            break
+                    if _ov:
+                        FIX_LAST.setdefault('piece_overlaps', []).append(dict(count=_ov, area=_ovarea, pairs=_ovrec[:20]))
+                        if not QUIET_RETRY:
+                            print('bool1: _fix_tjunctions ADDED A PIECE INSIDE A FACE THAT SURVIVED THE PASS: %d piece(s), %.3e of surface claimed twice (first %s inside %s); every closure check stays green while the area and the volume are wrong'
+                                  % (_ov, _ovarea, _ovrec[0]['piece'], _ovrec[0]['inside']), file=__import__('sys').stderr)
         # JUDGED ON THE DELIVERED BODY (main, 1:05 AM). The counts below are taken after the same area filter the cleanup applies
         # to its output, so a pass whose boundary gain disappears when its degenerate faces are removed scores as no gain here
         # instead of as a success that the next stage silently undoes. The unfiltered counts are kept beside them for the report.
-        # FULL ACCOUNTING OF THE PASS (main, 3:09 AM), because the two instruments each saw half of it and neither saw the leak.
-        # Every face before is either present after, or covered by pieces the after set added (the tiling test), or LOST with its
-        # measure. Every face after is either a before face, or ADDED with its measure and the before face it lies in (the overlap
-        # test). Two sums side by side: if lost and added are both zero the pass did nothing, if they balance the pass rearranged
-        # triangles, and if they do not balance the difference is the leak to the digit. Records and prints, decides nothing.
-        _mk = [tuple(sorted(int(x) for x in t)) for t in _Fc]
-        _a0l = 0.5 * float(np.linalg.norm(np.cross(V[_F0[:, 1]] - V[_F0[:, 0]], V[_F0[:, 2]] - V[_F0[:, 0]]), axis=1).sum())
-        _a1l = 0.5 * float(np.linalg.norm(np.cross(V[_Fc[:, 1]] - V[_Fc[:, 0]], V[_Fc[:, 2]] - V[_Fc[:, 0]]), axis=1).sum())
-        _k0 = set(_F0row); _k1 = set(_mk)
-        _lost_i = [i for k, i in _F0row.items() if k not in _k1]
-        _add_i = [i for i, k in enumerate(_mk) if k not in _k0]
-        _mfun = lambda A: 0.5 * float(np.linalg.norm(np.cross(V[A[:, 1]] - V[A[:, 0]], V[A[:, 2]] - V[A[:, 0]]), axis=1).sum())
-        _Aadd2 = _Fc[np.asarray(_add_i, np.int64)] if _add_i else np.zeros((0, 3), np.int64)
-        _a_lost = _mfun(_F0[np.asarray(_lost_i, np.int64)]) if _lost_i else 0.0
-        _a_add = _mfun(_Aadd2) if len(_Aadd2) else 0.0
-        _tiled_sum = 0.0; _lost_untiled = []
-        for _i in _lost_i:
-            _ft = _F0[_i]; _got = 0.0
-            for _j in range(len(_Aadd2)):
-                if _piece_in_face(V, _Aadd2[_j], _ft, tol):
-                    _got += 0.5 * float(np.linalg.norm(np.cross(V[_Aadd2[_j][1]] - V[_Aadd2[_j][0]], V[_Aadd2[_j][2]] - V[_Aadd2[_j][0]])))
-            _fm = 0.5 * float(np.linalg.norm(np.cross(V[_ft[1]] - V[_ft[0]], V[_ft[2]] - V[_ft[0]])))
-            if _fm > 0.0 and abs(_got - _fm) <= 1e-9 * _fm:
-                _tiled_sum += _fm
-            else:
-                _lost_untiled.append((tuple(int(x) for x in _ft), _fm, _got))
-        _ov_sum = 0.0; _ov_n = 0; _ov_pairs = []
-        if len(_Aadd2) and len(_F0):
-            _Ps = V[_F0]; _lo = _Ps.min(1); _hi = _Ps.max(1)
-            for _j in range(len(_Aadd2)):
-                _c = V[_Aadd2[_j]].mean(0)
-                _mm = ((_c >= _lo - tol) & (_c <= _hi + tol)).all(1)
-                for _f in np.nonzero(_mm)[0]:
-                    if _piece_in_face(V, _Aadd2[_j], _F0[_f], tol):
-                        _ov_n += 1
-                        _ov_sum += 0.5 * float(np.linalg.norm(np.cross(V[_Aadd2[_j][1]] - V[_Aadd2[_j][0]], V[_Aadd2[_j][2]] - V[_Aadd2[_j][0]])))
-                        _ov_pairs.append((tuple(int(x) for x in _Aadd2[_j]), tuple(int(x) for x in _F0[_f])))
-                        break
-        if _lost_i or _add_i:
-            FIX_LAST.setdefault('accounting', []).append(dict(before=len(_F0), after=len(_Fc), lost_n=len(_lost_i), lost_area=_a_lost,
-                lost_tiled_area=_tiled_sum, lost_untiled=_lost_untiled[:20], added_n=len(_add_i), added_area=_a_add,
-                overlap_n=_ov_n, overlap_area=_ov_sum, overlap_pairs=_ov_pairs[:20], area_before=_a0l, area_after=_a1l))
-            if not QUIET_RETRY:
-                print('bool1: _fix_tjunctions PASS ACCOUNTING: before %d faces, after %d; LOST %d face(s) %.3e (tiled by added pieces %.3e, untiled %.3e over %d face(s)); ADDED %d piece(s) %.3e (inside a before face %d piece(s) %.3e, an upper bound); area %.6e -> %.6e'
-                      % (len(_F0), len(_Fc), len(_lost_i), _a_lost, _tiled_sum, _a_lost - _tiled_sum, len(_lost_untiled), len(_add_i), _a_add, _ov_n, _ov_sum, _a0l, _a1l),
-                      file=__import__('sys').stderr)
+        if PASS_ACCOUNTING:
+            # FULL ACCOUNTING OF THE PASS (main, 3:09 AM), because the two instruments each saw half of it and neither saw the leak.
+            # Every face before is either present after, or covered by pieces the after set added (the tiling test), or LOST with its
+            # measure. Every face after is either a before face, or ADDED with its measure and the before face it lies in (the overlap
+            # test). Two sums side by side: if lost and added are both zero the pass did nothing, if they balance the pass rearranged
+            # triangles, and if they do not balance the difference is the leak to the digit. Records and prints, decides nothing.
+            _mk = [tuple(sorted(int(x) for x in t)) for t in _Fc]
+            _a0l = 0.5 * float(np.linalg.norm(np.cross(V[_F0[:, 1]] - V[_F0[:, 0]], V[_F0[:, 2]] - V[_F0[:, 0]]), axis=1).sum())
+            _a1l = 0.5 * float(np.linalg.norm(np.cross(V[_Fc[:, 1]] - V[_Fc[:, 0]], V[_Fc[:, 2]] - V[_Fc[:, 0]]), axis=1).sum())
+            _k0 = set(_F0row); _k1 = set(_mk)
+            _lost_i = [i for k, i in _F0row.items() if k not in _k1]
+            _add_i = [i for i, k in enumerate(_mk) if k not in _k0]
+            _mfun = lambda A: 0.5 * float(np.linalg.norm(np.cross(V[A[:, 1]] - V[A[:, 0]], V[A[:, 2]] - V[A[:, 0]]), axis=1).sum())
+            _Aadd2 = _Fc[np.asarray(_add_i, np.int64)] if _add_i else np.zeros((0, 3), np.int64)
+            _a_lost = _mfun(_F0[np.asarray(_lost_i, np.int64)]) if _lost_i else 0.0
+            _a_add = _mfun(_Aadd2) if len(_Aadd2) else 0.0
+            _tiled_sum = 0.0; _lost_untiled = []
+            for _i in _lost_i:
+                _ft = _F0[_i]; _got = 0.0
+                for _j in range(len(_Aadd2)):
+                    if _piece_in_face(V, _Aadd2[_j], _ft, tol):
+                        _got += 0.5 * float(np.linalg.norm(np.cross(V[_Aadd2[_j][1]] - V[_Aadd2[_j][0]], V[_Aadd2[_j][2]] - V[_Aadd2[_j][0]])))
+                _fm = 0.5 * float(np.linalg.norm(np.cross(V[_ft[1]] - V[_ft[0]], V[_ft[2]] - V[_ft[0]])))
+                if _fm > 0.0 and abs(_got - _fm) <= 1e-9 * _fm:
+                    _tiled_sum += _fm
+                else:
+                    _lost_untiled.append((tuple(int(x) for x in _ft), _fm, _got))
+            _ov_sum = 0.0; _ov_n = 0; _ov_pairs = []
+            if len(_Aadd2) and len(_F0):
+                _Ps = V[_F0]; _lo = _Ps.min(1); _hi = _Ps.max(1)
+                for _j in range(len(_Aadd2)):
+                    _c = V[_Aadd2[_j]].mean(0)
+                    _mm = ((_c >= _lo - tol) & (_c <= _hi + tol)).all(1)
+                    for _f in np.nonzero(_mm)[0]:
+                        if _piece_in_face(V, _Aadd2[_j], _F0[_f], tol):
+                            _ov_n += 1
+                            _ov_sum += 0.5 * float(np.linalg.norm(np.cross(V[_Aadd2[_j][1]] - V[_Aadd2[_j][0]], V[_Aadd2[_j][2]] - V[_Aadd2[_j][0]])))
+                            _ov_pairs.append((tuple(int(x) for x in _Aadd2[_j]), tuple(int(x) for x in _F0[_f])))
+                            break
+            if _lost_i or _add_i:
+                FIX_LAST.setdefault('accounting', []).append(dict(before=len(_F0), after=len(_Fc), lost_n=len(_lost_i), lost_area=_a_lost,
+                    lost_tiled_area=_tiled_sum, lost_untiled=_lost_untiled[:20], added_n=len(_add_i), added_area=_a_add,
+                    overlap_n=_ov_n, overlap_area=_ov_sum, overlap_pairs=_ov_pairs[:20], area_before=_a0l, area_after=_a1l))
+                if not QUIET_RETRY:
+                    print('bool1: _fix_tjunctions PASS ACCOUNTING: before %d faces, after %d; LOST %d face(s) %.3e (tiled by added pieces %.3e, untiled %.3e over %d face(s)); ADDED %d piece(s) %.3e (inside a before face %d piece(s) %.3e, an upper bound); area %.6e -> %.6e'
+                          % (len(_F0), len(_Fc), len(_lost_i), _a_lost, _tiled_sum, _a_lost - _tiled_sum, len(_lost_untiled), len(_add_i), _a_add, _ov_n, _ov_sum, _a0l, _a1l),
+                          file=__import__('sys').stderr)
         _b0, _n0p = _defect_counts(F)
         _b1, _n1p = _defect_counts(_Fc)
         _b0d, _n0pd = _defect_counts(_delivered(V, F, tol))
@@ -2325,6 +2327,9 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
 AUTO_VERIFY_TOL = 3e-4
 
 
+PASS_ACCOUNTING = False   # True: every pass prints its full before/after accounting and the overlap test runs. DIAGNOSTIC ONLY -
+                          # it costs a pass-wide containment scan, measured 3:11 AM: with it on, the pinned test did not finish inside 100 s
+                          # against 22 s with it off. A diagnostic that makes the pipeline slower is a diagnostic that gets left on.
 QUIET_RETRY = False   # False: every retry that changed a result prints one line to stderr with its volume cost
 
 

@@ -4381,3 +4381,22 @@ as one. Same family as the scoped-to-the-wrong-set error: a check that agrees wi
 
 Held for the next window: the boundary half of the tiling test; the four no-plane edges; the fin/perm/stack/union_step re-take against
 a full baseline. Push still held by Main's lane.
+
+## 3:13 AM - the design statement, the family sentence, and the accounting gated off the pipeline
+
+THE PASS REARRANGES, AS A NUMBER AND NOT AS AN OPINION. On the pinned target pass: 503 faces out, 2347 pieces in, same total
+measure, area unchanged to the last printed digit (2.887093e+03 -> 2.887093e+03). A T-junction fix that retriangulates the whole
+neighbourhood instead of splitting the offending edge is a different defect from the one this track went looking for. "The pass
+rearranges" is a design statement and will be argued about; "503 out, 2347 in, same measure" is not. The retriangulation question is
+a design change and is NOT to be started in a work window - it needs Main and Mohamed in it.
+
+FAMILY MEMBER NINE, in the words Main asked for: A COUNT THAT IS 100 PER CENT OF ITS OWN POPULATION IS MEASURING ITS POPULATION, NOT
+THE WORLD. Instance: the accounting's overlap column read "inside a before face 2347 piece(s)" - 2347 of 2347 - because a piece lies
+inside the face it was cut from and the accounting's before set includes the parents. Caught in the same run that produced it, by its
+own implausibility, and not cited as a finding.
+
+THE ACCOUNTING IS GATED OFF THE PIPELINE. `PASS_ACCOUNTING = False` in `core/bool1.py`; the full accounting and the overlap scan run
+only when it is True. Reason, measured: with it on, the pinned test did not finish inside 100 s; with it off, 23.2 s and the same
+5 pass / 0 failure(s) / 16 face(s) lost (12 with no exemption). A diagnostic that makes the pipeline slower is a diagnostic that gets
+left on, and the no-common-case-slowdown rule applies to a diagnostic exactly as it applies to a branch. Every number in the 3:08,
+3:09 and 3:11 sections was taken with PASS_ACCOUNTING = True and is a diagnostic-configuration number, not a pipeline number.
