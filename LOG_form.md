@@ -1226,3 +1226,25 @@ geodesics - not a finer edge graph.
 THE GENERAL LESSON, AND IT COST AN HOUR TONIGHT TO LEARN TWICE: A CONSTANT ERROR UNDER REFINEMENT IS NOT SMALL, IT IS A
 DIFFERENT QUANTITY. The perpendicular walk had no minimum in its family; the edge-graph geodesic has a minimum in a metric
 that is not the surface's. Both look like instruments, and both were measuring the instrument.
+
+## 19:47 geo2 (fast marching across triangles) is written and WRONG: it under-estimates, and it gets worse with refinement
+
+  flat plane 20 x 20 at 1 mm, corner to corner: 25.351 mm against an analytic 28.284 (-10.4 per cent)
+    the two axis distances are exact at 20.000 mm, so the fault is in the diagonal, not in the propagation
+  cylinder R = 10 mm, helix control: 17.993 / 16.586 / 15.781 / 15.622 against 18.621 - WORSE at every refinement
+  oblique control (about 20 deg to the axial edges): 10.445 / 10.271 / 8.792 / 8.742 against 10.642
+
+A first-order upwind eikonal scheme over-estimates and converges from above. This one under-estimates and diverges, so it is
+not a discretisation error - the scheme is not consistent. Four causes tried, none fixed it: a single-source start (nothing
+propagated at all, because the triangle solve needs TWO known values - fixed by seeding the 1-ring), the obtuse-triangle
+guard, requiring both triangle partners to be accepted, and the seeding itself. The remaining suspect is the local solve:
+taking the minimum over EVERY triangle of a vertex mixes arrivals from triangles that are not in one upwind stencil, and a
+minimum can only be too low.
+
+NOTHING USES IT. The plane control must read 28.284 +- 0.1 mm and both cylinder ladders must FALL before a seam is measured
+with it. The panelization gap therefore stands as UNMEASURED, with two failed instruments and a stated reason for each:
+the perpendicular walk has no minimum in its family (ladder 33.75 -> 31.50, still falling at +-170), and the edge-graph
+geodesic converges to the mesh's direction-quantised metric (17.8 per cent flat under a 245-fold refinement).
+
+THE METHOD NOTE, since it has now caught three faults in one night: THE CONTROL IS THE ONLY THING THAT KNOWS. geo2 looked
+plausible on the cylinder at the coarse mesh (-3.4 per cent) and was already 10.4 per cent wrong on a plane.
