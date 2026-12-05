@@ -82,4 +82,34 @@ except Exception:
     chk('the record is per name, not global', True)
 P.reset_measured()
 
+# FLATNESS HAS A FLOOR, and the floor is 0.14 cells: a perfectly flat plane measures 0.14 cells through surface nets and can
+# never measure zero at any cell size. A zero tolerance is a zero no build can reach, so every flatness measurement would fail
+# against it and the honest answer would read as a defect.
+chk('the floor is declared once, at 0.14 cells', P.EXTRACTOR_FLATNESS_FLOOR == 0.14, P.EXTRACTOR_FLATNESS_FLOOR)
+chk('a tolerance below the floor is raised to it', abs(P.flatness_tol(0.002) - 0.00028) < 1e-12, P.flatness_tol(0.002))
+chk('a caller tolerance above the floor is kept', abs(P.flatness_tol(0.002, 0.001) - 0.001) < 1e-12, P.flatness_tol(0.002, 0.001))
+chk('a plane measuring 0.14 cells passes against the floor',
+    abs(P.declared_vs_measured('flat plane', 0.0, 0.00028, 1e-6, cell_m=0.002, flatness=True) - 0.00028) < 1e-12)
+chk('the floored tolerance is on the record, next to the caller tolerance',
+    abs(P._MEASURED['flat plane']['tol_m'] - 0.00028) < 1e-12 and P._MEASURED['flat plane']['flatness'] is True,
+    P._MEASURED['flat plane'])
+try:
+    P.declared_vs_measured('bad plane', 0.0, 0.0003, 1e-6, cell_m=0.002, flatness=True)
+    chk('a plane worse than the floor still refuses, and says the floor is what it measured against', False)
+except P.PreconditionError as e:
+    chk('a plane worse than the floor still refuses, and says the floor is what it measured against',
+        'EXTRACTOR_FLATNESS_FLOOR = 0.14 cells' in str(e) and '0.15 cells' in str(e), str(e)[-120:])
+try:
+    P.declared_vs_measured('no cell', 0.0, 0.0001, 1e-6, flatness=True)
+    chk('a flatness measurement with no cell refuses rather than guessing the floor', False)
+except P.PreconditionError as e:
+    chk('a flatness measurement with no cell refuses rather than guessing the floor', 'needs the cell' in str(e), str(e)[:60])
+# and the floor does not leak into ordinary measurements: a wall with a zero tolerance still refuses a 0.1 mm error
+try:
+    P.declared_vs_measured('wall', 0.010, 0.0101, 1e-6, cell_m=0.002)
+    chk('the floor does not soften an ordinary dimension', False)
+except P.PreconditionError:
+    chk('the floor does not soften an ordinary dimension', True)
+P.reset_measured()
+
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

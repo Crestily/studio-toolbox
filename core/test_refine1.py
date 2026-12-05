@@ -77,21 +77,39 @@ try:
 except ValueError as e:
     chk('refuses a feature nowhere near the mesh', 'empty' in str(e), str(e)[:60])
 
-# a boundary mesh stays a boundary mesh of the same size: the stitch must not invent or close edges
+# AN OPEN MESH IS REFUSED BY DEFAULT, and the refusal names the boundary count rather than saying "not closed"
 cen = V[F].mean(axis=1)
 Vb, Fb = V.copy(), F[cen[:, 0] < 0.999]
-_, _, ib = R.refine(Vb, Fb, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
+nb = R._closed(Fb)['boundary']
+chk('the open test mesh really is open', nb > 0, nb)
+try:
+    R.refine(Vb, Fb, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
+    chk('refuses an open mesh by default', False)
+except ValueError as e:
+    chk('refuses an open mesh by default', 'not sound' in str(e) and ('%d boundary edge' % nb) in str(e), str(e)[:90])
+# declared, so the stitch can be measured on an open mesh at all: it must keep the boundary count exactly
+_, _, ib = R.refine(Vb, Fb, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625, allow_unsound=True)
 chk('an open mesh keeps its boundary count exactly', ib['closed_after']['boundary'] == ib['closed_before']['boundary'],
     (ib['closed_before']['boundary'], ib['closed_after']['boundary']))
+chk('the declared case records the defect it was given', ib['input_defect'] and 'boundary' in ib['input_defect'], ib['input_defect'])
 
-# a TORN mesh: refine1 refines it, reports the tear, and does NOT claim to have healed it (the capital leaf, 103 -> 206)
+# A TORN MESH IS REFUSED, NOT REFINED (the capital leaf: 103 non-manifold in, 206 out, exactly twice)
 Vt, Ft = V.copy(), F.copy()
 Ft = np.vstack([Ft, np.array([[0, 1, 2], [0, 1, 2]], np.int64)])      # an edge with more than two faces
-_, _, it = R.refine(Vt, Ft, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
-chk('a torn input is named, and the non-manifold count is reported before and after',
-    it['verdict'].startswith('OPEN after refinement') and it['nonmanifold_after'] >= it['nonmanifold_before'] > 0,
+nt = R._closed(Ft)['nonmanifold']
+chk('the torn test mesh really is torn', nt > 0, nt)
+try:
+    R.refine(Vt, Ft, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
+    chk('refuses a torn mesh by default, naming the non-manifold count', False)
+except ValueError as e:
+    chk('refuses a torn mesh by default, naming the non-manifold count',
+        'not sound' in str(e) and ('%d non-manifold edge' % nt) in str(e) and '206' in str(e), str(e)[:90])
+_, _, it = R.refine(Vt, Ft, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625, allow_unsound=True)
+chk('declared: the tear doubles instead of closing, and both counts are reported',
+    it['nonmanifold_after'] >= it['nonmanifold_before'] > 0 and it['closed_after']['boundary'] == 0,
     (it['nonmanifold_before'], it['nonmanifold_after']))
-chk('the verdict says refine1 does not repair a torn mesh', 'does not repair' in it['verdict'], it['verdict'][:80])
+chk('declared: the verdict still says refine1 does not repair a torn mesh', 'does not repair' in it['verdict'], it['verdict'][:80])
+chk('declared: the input defect is on the record', it['input_defect'] and 'non-manifold' in it['input_defect'], it['input_defect'])
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

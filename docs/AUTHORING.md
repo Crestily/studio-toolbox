@@ -378,3 +378,39 @@ the two is faulty and you do not yet know which, so both answers are suspect unt
 DISAGREE rather than picking a side; that is the rule applied. Every one of tonight's instrument faults - an inflated radius, a
 fillet measured as a wall, a view's tonal range reported as a panel's, an int32 edge key that read as closed - would have been
 caught by this rule rather than by luck.
+
+## Phase is relative, so moving the box and the object together tests nothing
+
+The capital's first phase sweep translated the leaf and dragged the extraction box along with it: the phase between them never
+changed, so the sweep measured nothing and returned a flat line that read as "phase does not matter". Anything stated as a
+relation between two things - grid phase, clearance, overlap, registration, parallax - can only be swept by moving ONE side of
+it. If a sweep moves both, the parameter is constant and the result is a no-op wearing a result's clothes. It is the fourth
+silent no-op of the night, and the same shape as GROUND='0' and an unwired BUMP_MIN_W: a test that could not have failed.
+
+The tell is the same in all four: the output never moved, and nothing in the run said the input had never moved either. So a
+sweep states its own parameter range as measured values, not as requested ones - the phase the build actually used, printed,
+before and after - and a sweep whose parameter did not move refuses.
+
+## A refusal that does not reach the flag list is a refusal nobody can act on
+
+`resolution_floor` was literally `rep['sheets']['verdict']`: it failed inside one report and never reached the flag list, so the
+run printed a FAIL with nothing to act on and the flag list said clean. Every check in the box has two paths - the one that
+prints where it was raised, and the one people actually read - and a check that only reaches the first has not reported at all.
+So a refusal carries itself to the flag list, with the name of the check, the number, the threshold and where it was found.
+
+## Every corner, inside or outside, needs a declared radius of at least two cells
+
+Outside: an 8 mm radius refused at 1.78 cells, 9 mm accepted at 2.00. Inside: a zero-radius junction refused at 0.82 cells.
+Same threshold, same cause, both directions. A corner is a curvature feature, and a feature under two cells is a sampling
+limit, not a shape: the extractor cannot resolve which side of the surface a cell is on, so the corner comes out rounded,
+chamfered or torn depending on where the grid happens to land. Declare the radius and check it against the cell before the
+build; `precond1.feature_cells` is the check, and 2.0 is its floor for a reason.
+
+## A tolerance is a zero the build can reach, or it is a defect report about the extractor
+
+Flatness was being measured against a tolerance of zero. Surface nets puts each vertex at the mean of its cell's edge crossings,
+so a perfectly flat plane measures 0.14 cells and can never measure zero at any cell size: every scene that measured flatness
+failed against a number no build could reach, and the honest answer read as a defect. `precond1.EXTRACTOR_FLATNESS_FLOOR` is
+0.14 cells, declared once as a FLOOR rather than a default (a larger caller tolerance wins), and a flatness refusal says the
+floor is what it measured against. Before setting a tolerance, ask what the instrument's own floor is: a tolerance under it
+measures the instrument, not the object.

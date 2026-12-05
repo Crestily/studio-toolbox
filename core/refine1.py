@@ -21,10 +21,14 @@ T-junction. The check that it is a stitch and not a tear is `closed_after`: a me
 after, and the pin asserts it, along with the volume, which refinement must not change at all - a midpoint on an edge lies on
 the old surface, so the shape is identical and only the sampling changed.
 
-IT REFINES A SOUND MESH; IT DOES NOT REPAIR A BROKEN ONE. A midpoint lies on the old surface, so splitting the faces of an
-already torn mesh splits the tear instead of closing it: the capital agent ran this on a leaf with 103 non-manifold edges from
-extraction and got 206, boundary still 0, with the verdict correctly saying OPEN after refinement, stitch wrong, do not measure.
-If the input is not closed, fix the extraction first - this module will report the tear, not heal it.
+IT REFINES A SOUND MESH; IT DOES NOT REPAIR A BROKEN ONE, AND SINCE THE CAPITAL'S LEAF IT REFUSES A BROKEN ONE. A midpoint
+lies on the old surface, so splitting the faces of an already torn mesh splits the tear instead of closing it: the capital agent
+ran this on a leaf with 103 non-manifold edges from extraction and got 206 - exactly twice, the signature of a repair that
+doubles the defect - boundary still 0, with a verdict that said OPEN. A tool that doubles a defect while reporting a number is
+worse than one that declines, so refine() now checks closure and manifoldness of its INPUT before it plans anything and raises
+ValueError naming the defect: the boundary edge count and the non-manifold edge count. Fix the extraction or the weld first.
+`allow_unsound=True` exists only so a caller can measure a defect deliberately (the pin does, to reproduce the doubling), and it
+records the defect in `info['input_defect']` so no downstream count can claim a sound input.
 
 LIMIT: the refinement is isotropic and face-based, so the refined cell is base_cell / 2**level whatever the feature's own shape
 wants; a sliver feature narrower than the refined cell still needs a coarser cell or a thicker feature, and this module says so
@@ -64,7 +68,7 @@ def _faces_near(V, F, features, radius):
 
 
 def refine(V, F, features, base_cell, target_cell=None, level=None, radius=None, max_level=6, min_cells=3.0,
-           feature_size=None):
+           feature_size=None, allow_unsound=False):
     """Refine around `features` to `target_cell` (or an explicit `level`), stitching the transition.
 
     Returns (V2, F2, info). `info` reports the refined region's extent, both cells, the level, the touched fraction of the
@@ -73,6 +77,9 @@ def refine(V, F, features, base_cell, target_cell=None, level=None, radius=None,
     V = np.asarray(V, float)
     F = np.asarray(F, np.int64)
     V_orig, F_orig = V, F
+    sound = _closed(F)
+    if not sound['closed'] and not allow_unsound:
+        raise ValueError(_unsound(sound))
     if target_cell is not None and level is None:
         p = plan(base_cell, target_cell, max_level=max_level)
         level, cell = p['level'], p['cell']
@@ -100,7 +107,8 @@ def refine(V, F, features, base_cell, target_cell=None, level=None, radius=None,
     info = dict(p, base_cell=base_cell, cell=cell, level=level, radius=radius,
                 faces_before=int(faces_before), faces_after=int(len(F)), verts_before=int(verts_before), verts_after=int(len(V)),
                 refined_faces=refined, fraction_refined=float(refined) / float(len(F)),
-                extent=_extent(V[F[marked_final]]), closed_before=_closed(F_orig), closed_after=_closed(F),
+                extent=_extent(V[F[marked_final]]), closed_before=sound, closed_after=_closed(F),
+                input_defect=None if sound['closed'] else _unsound(sound, short=True),
                 volume_before=_volume(V_orig, F_orig), volume_after=_volume(V, F))
     info['stitched_faces'] = info['faces_after'] - info['faces_before'] - 3 * refined
     info['nonmanifold_before'] = info['closed_before']['nonmanifold']
@@ -165,6 +173,23 @@ def _closed(F):
             c[_edge_key(*e)] += 1
     return dict(closed=all(v == 2 for v in c.values()),
                 boundary=sum(1 for v in c.values() if v == 1), nonmanifold=sum(1 for v in c.values() if v > 2))
+
+
+def _unsound(c, short=False):
+    """The refusal message: which defect, how much of it, and what it would do if refined anyway."""
+    parts = []
+    if c['boundary']:
+        parts.append('%d boundary edge%s (faces on one side only)' % (c['boundary'], '' if c['boundary'] == 1 else 's'))
+    if c['nonmanifold']:
+        parts.append('%d non-manifold edge%s (more than two faces on an edge)'
+                     % (c['nonmanifold'], '' if c['nonmanifold'] == 1 else 's'))
+    what = ' and '.join(parts) or 'not closed'
+    if short:
+        return what
+    return ('input mesh is not sound: %s. refine1 refines a sound mesh and does not repair a torn one - a midpoint lies on the '
+            'old surface, so splitting a torn edge splits the tear instead of closing it (the capital leaf went 103 '
+            'non-manifold in and 206 out, exactly twice). Fix the extraction or the weld first; pass allow_unsound=True only '
+            'to measure the defect deliberately, which records it in info[\'input_defect\'].' % what)
 
 
 def _volume(V, F):

@@ -34,6 +34,12 @@ here computes anything expensive: these are divisions and comparisons on numbers
       from the same wrong coefficients - nothing else could see it. Message prints both measured extents
       against 1.000, what the declared w and h therefore actually produce, and the factor to fix.
 
+  flatness_tol(cell_m, tol_m=0.0) / declared_vs_measured(..., flatness=True)
+      The flatness tolerance FLOOR: EXTRACTOR_FLATNESS_FLOOR = 0.14 cells. Surface nets puts each vertex at the mean of
+      its cell's edge crossings, so a perfectly flat plane measures 0.14 cells and cannot measure zero at any cell size.
+      A zero tolerance is a zero no build can reach, and the honest answer then reads as a defect. Declared here once, as a
+      floor (a larger caller tolerance wins), and the refusal message says the floor is what it measured against.
+
   nudge_off_grid(value_m, cell_m, name, frac=0.37)
       Returns the value, nudged off an exact multiple of the cell by frac of a cell and SAYING SO on the output.
       Exact coincidence between a declared number and the sampling is a degenerate configuration, not a special
@@ -186,7 +192,26 @@ def coincident(name_a, name_b, gap_m, cell_m):
     return g
 
 
-def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=None):
+EXTRACTOR_FLATNESS_FLOOR = 0.14      # cells. Surface nets puts each vertex at the mean of its cell's edge crossings.
+
+
+def flatness_tol(cell_m, tol_m=0.0):
+    """The tolerance a flatness measurement can actually reach: a perfectly flat plane measures 0.14 cells, never zero.
+
+    Surface nets places each vertex at the mean of its cell's edge crossings, so a plane is sampled as a staircase whose vertices
+    sit up to a fraction of a cell off it: measured 0.14 cells on a perfectly flat plane, and that number does not shrink with the
+    cell - it is a property of the extractor, not of the sampling density. A tolerance of zero is therefore a zero no build can
+    reach, and every scene that measures flatness fails against it while the honest answer reads as a defect.
+
+    So the floor is declared here once, as a floor rather than a default: a caller's own tolerance is honoured when it is larger,
+    and raised to EXTRACTOR_FLATNESS_FLOOR cells when it is smaller. Returns the tolerance in metres.
+    """
+    if float(cell_m) <= 0:
+        raise PreconditionError('flatness_tol needs a positive cell, got %r: 0.14 cells of what?' % (cell_m,))
+    return max(float(tol_m), EXTRACTOR_FLATNESS_FLOOR * float(cell_m))
+
+
+def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=None, flatness=False):
     """A DECLARED DIMENSION IS A CLAIM ABOUT THE BUILD, and a claim is only true if something measured it.
 
     Every scene has at most a handful of declared dimensions that matter, and each one belongs in a measured-vs-declared line.
@@ -197,6 +222,11 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
 
     Refuses when |achieved - declared| > tol_m, printing both in mm and in cells (cell = h when h is given).
     Returns the signed difference (achieved - declared) in metres when it passes.
+
+    flatness=True marks the measurement as a FLATNESS measurement, whose tolerance is floored at EXTRACTOR_FLATNESS_FLOOR cells:
+    a perfectly flat plane measures 0.14 cells through this extractor and cannot measure zero at any cell size, so a tolerance
+    below the floor is a zero the build cannot reach. The refusal message then says the floor is what it is measuring against,
+    so nobody reads the floored tolerance as the caller's own number.
     """
     if not np.isfinite(float(achieved_m)):
         raise PreconditionError(
@@ -207,6 +237,18 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
         raise PreconditionError('%s: declared value is not finite (%r)' % (name, declared_m))
     diff = float(achieved_m) - float(declared_m)
     c = float(cell_m if cell_m is not None else (h_m if h_m is not None else 0.0))
+    floor_note = ''
+    if flatness:
+        if c <= 0:
+            raise PreconditionError('%s: a flatness measurement needs the cell, to floor its tolerance at %g cells'
+                                    % (name, EXTRACTOR_FLATNESS_FLOOR))
+        floored = flatness_tol(c, tol_m)
+        if floored > float(tol_m):
+            floor_note = (' The tolerance was raised from %.3f mm to %.3f mm by EXTRACTOR_FLATNESS_FLOOR = %g cells: surface '
+                          'nets puts each vertex at the mean of its cell\'s edge crossings, so a perfectly flat plane measures '
+                          '%.2f cells and can never measure zero at any cell size.'
+                          % (1000 * tol_m, 1000 * floored, EXTRACTOR_FLATNESS_FLOOR, EXTRACTOR_FLATNESS_FLOOR))
+        tol_m = floored
     cells = (lambda v: ('%.2f cells' % (v / c)) if c > 0 else 'cells: h not given')
     if abs(diff) > float(tol_m):
         raise PreconditionError(
@@ -215,7 +257,9 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
             'construction is wrong or the field is not a distance where the dimension was declared (|grad| != 1 gives a '
             'short wall at a cove: measured 6.53 mm for a declared 10.00 mm). Measure, do not declare.'
             % (name, 1000 * declared_m, cells(declared_m), 1000 * achieved_m, cells(achieved_m), 1000 * diff, cells(abs(diff)),
-               1000 * tol_m))
+               1000 * tol_m) + floor_note)
     _MEASURED[name] = dict(declared_m=float(declared_m), achieved_m=float(achieved_m), tol_m=float(tol_m),
-                           h_m=None if h_m is None else float(h_m), cell_m=None if cell_m is None else float(cell_m))
+                           h_m=None if h_m is None else float(h_m), cell_m=None if cell_m is None else float(cell_m),
+                           flatness=bool(flatness),
+                           floor_m=(EXTRACTOR_FLATNESS_FLOOR * c) if flatness else None)
     return diff
