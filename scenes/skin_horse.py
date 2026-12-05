@@ -70,9 +70,17 @@ def head_section(u):
     return (dep, wid, 2.30)
 
 
+# The jaw's root radius (0.082 m) against the head's half-width at the same station (wid 0.068 at u = 0, ~0.075 with the
+# collar): the jaw is WIDER than the head it leaves, so its surface runs out through the head's side surface and the two
+# nearly coincide - that is the 75 micrometre slab the field measure found at (0.940, 0.079, 1.555), and it is why
+# neither the collar nor the head's blend radius moved it. Overridable for the sweep.
+JAW_SCALE = float(os.environ.get('HJAW_SCALE', '1.0'))
+JAW_ROOTX = float(os.environ.get('HJAW_ROOTX', '0.0'))
+
+
 def jaw_section(u):
     u = np.asarray(u, float)
-    r = 0.082 - 0.040 * u
+    r = JAW_SCALE * (0.082 - 0.040 * u)
     return (r, r * 0.92, 2.20)
 
 
@@ -125,7 +133,7 @@ def bones():
                     neck_section, parent='trunk'))
     b.append(S.Bone('head', [(0.900, 0, 1.660), (0.990, 0, 1.632), (1.085, 0, 1.525), (1.190, 0, 1.418)],
                     head_section, parent='neck'))
-    b.append(S.Bone('jaw', [(0.960, 0, 1.548), (1.060, 0, 1.470), (1.165, 0, 1.408)], jaw_section, parent='head'))
+    b.append(S.Bone('jaw', [(0.960 + JAW_ROOTX, 0, 1.548), (1.060, 0, 1.470), (1.165, 0, 1.408)], jaw_section, parent='head'))
     for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
         b.append(S.Bone('ear' + sfx, [(0.968, s * 0.048, 1.642), (0.936, s * 0.060, 1.722), (0.918, s * 0.068, 1.788)],
                         ear_section, up=(0, 1, 0), parent='head'))
