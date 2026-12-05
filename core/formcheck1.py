@@ -85,6 +85,7 @@ def components(F, nv):
 
 def edge_table(F):
     """Undirected edge table: (edge key rows, count per edge, face-of-row, first/second rows of 2-face edges)."""
+    F = np.asarray(F, np.int64)      # int32 faces overflow the a*nv+b edge key above 46340 vertices
     nv = int(F.max()) + 1
     E = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
     key = np.minimum(E[:, 0], E[:, 1]) * nv + np.maximum(E[:, 0], E[:, 1])

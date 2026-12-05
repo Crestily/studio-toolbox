@@ -244,7 +244,9 @@ def plain_union(A, B, h, coarse=4):
 
 
 def mesh_report(V, F):
-    F = np.asarray(F)
+    # int64 edge keys: the key is a*len(V)+b, which overflows int32 once len(V) > 46340. mesh_extract and bool1.weld return int32
+    # faces, so with int32 the keys collided and the report invented non-manifold edges that moved with the lattice phase.
+    F = np.asarray(F, np.int64)
     E = np.sort(F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), 1)
     _, cnt = np.unique(E[:, 0] * len(V) + E[:, 1], return_counts=True)
     from scipy.sparse import coo_matrix

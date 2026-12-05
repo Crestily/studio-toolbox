@@ -10,4 +10,5 @@ core/test_window1.py
 core/test_liveness1.py
 core/test_formcheck_selfx.py
 core/test_cellalign.py
+core/test_meshcount_int32.py
 # core/test_corner_normals.py   # 35.6 s - correct but slow; --all runs it
