@@ -195,3 +195,77 @@ def deform(V, F, regions, mode='blend', preserve_curvature=0, keep_volume=None, 
     return (out, info) if return_info else out
 
 def _takes_subset(R): return False
+
+
+# ---------------------------------------------------------------- anisotropic surface relief (metric field)
+def _h2(ix, iy, seed):
+    """2D value-noise hash, integer lattice -> [-1,1]. Self-contained so this module needs nothing but numpy."""
+    h = (ix * 374761393 + iy * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    h = (h ^ (h >> 13)) * 1274126177 & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0 * 2.0 - 1.0
+
+
+def _vnoise2(u, v, seed=0):
+    """Bilinear value noise on the unit lattice, smoothstep interpolated. Unit feature wavelength."""
+    iu = np.floor(u).astype(np.int64); iv = np.floor(v).astype(np.int64)
+    fu = u - iu; fv = v - iv
+    su = fu * fu * (3 - 2 * fu); sv = fv * fv * (3 - 2 * fv)
+    a = _h2(iu, iv, seed); b = _h2(iu + 1, iv, seed)
+    c = _h2(iu, iv + 1, seed); d = _h2(iu + 1, iv + 1, seed)
+    return (a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv
+
+
+def _bands(lam_u, lam_v, n_dir, seed, jitter=0.15):
+    """Wavevectors drawn on the ELLIPSE of constant feature length: |(lam_u kx, lam_v ky)| = 2*pi. A circle is the
+    isotropic case; the ellipse is the whole of the anisotropy, and its two semi-axes are the two wavelengths."""
+    rng = np.random.default_rng(seed)
+    th = rng.uniform(0.0, 2 * np.pi, n_dir)
+    r = 1.0 + rng.uniform(-jitter, jitter, n_dir)
+    return (2 * np.pi * r * np.cos(th) / lam_u, 2 * np.pi * r * np.sin(th) / lam_v,
+            rng.uniform(0.0, 2 * np.pi, n_dir))
+
+
+def metric_field(amp, lam_u, lam_v, angle=0.0, octaves=1, lacunarity=2.0, gain=0.5, seed=0, n_dir=24, sharp=1.0):
+    """ANISOTROPIC SURFACE RELIEF, band-limited in METRIC coordinates: the feature wavelength is lam_u along the region's
+    first in-plane axis and lam_v along its second, ON THE SAME PATCH, because every wavevector of the band lies on the
+    ellipse |(lam_u kx, lam_v ky)| = 2*pi. A scalar frequency cannot express two lengths at once; a 2x2 metric can.
+
+    This is not stacked octaves: each octave is its OWN ellipse, so the anisotropy is carried at every scale. Stacking
+    isotropic octaves puts every octave's spectrum on a circle and cannot produce a ratio other than 1.
+
+    amp is the RMS normal displacement of the first octave; later octaves take amp*gain^k. angle rotates the metric
+    inside the region's plane, in degrees. n_dir sets how many wavevectors per band (the band's narrowness).
+    """
+    a = np.radians(angle); ca, sa = np.cos(a), np.sin(a)
+    bands = []
+    for k in range(octaves):
+        kx, ky, ph = _bands(lam_u / lacunarity ** k, lam_v / lacunarity ** k, n_dir, seed + 17 * k)
+        bands.append((kx, ky, ph, amp * gain ** k))
+    norm = 1.0 / np.sqrt(n_dir / 2.0)
+    def f(R, P, N):
+        q = R.local(P)
+        u = ca * q[:, 0] + sa * q[:, 1]
+        v = -sa * q[:, 0] + ca * q[:, 1]
+        out = np.zeros(len(P))
+        for kx, ky, ph, w in bands:
+            out += w * np.cos(np.outer(u, kx) + np.outer(v, ky) + ph).sum(1)
+        out *= norm
+        if sharp != 1.0:
+            out = np.sign(out) * np.abs(out) ** sharp
+        return N * out[:, None]
+    return f
+
+
+def stacked_isotropic(amp, lam_min, lam_max, octaves, gain=0.5, seed=0):
+    """THE CONTROL, not a capability: the SAME band-limited machinery, one isotropic band per octave at a different
+    scale - which is exactly what "stacked octaves" means. Every band is a circle, so the measured wavelength along any
+    two directions is the same and the ratio stays at 1. It exists so the measurement can be shown to read 1 when
+    there is no anisotropy: an instrument that cannot fail proves nothing."""
+    lams = np.geomspace(lam_max, lam_min, octaves)
+    ops = [metric_field(amp * gain ** k, lam, lam, seed=seed + 101 * k) for k, lam in enumerate(lams)]
+    def f(R, P, N):
+        out = np.zeros(len(P))
+        for op in ops:
+            out += op(R, P, N)[:, 0]
+        return N * out[:, None]
+    return f
