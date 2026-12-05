@@ -66,3 +66,20 @@ H3 (soundness): 34 random rotating box pairs, sampled-angle minimum distance >= 
 REAL CHAIR, tol 0.1 mm: SEAT SWIVEL 360 deg at column 0 and at column 0.1: CLEAR, certified, all 204 cross-link pairs (every seat_assy-vs-base pair certifies in 0 iterations).
 STILL OPEN: caster swivel and caster roll (x5) not yet run on the real chair; column travel was CLEAR before this change and must be re-run after it (same 0.1 mm, same 204).
 Holds on proxies, on the real chair's column travel (pre-change) and seat swivel. NOT yet certified: caster swivel, caster roll, and column travel after the change. No workaround was used.
+
+## 2026-12-05 10:26 AM  all three motion families certified on the real chair (rebuilt after a sandbox reset from patches 0001-0003)
+
+The distance between two rigid bodies depends only on their relative transform, so a pair with no relative motion on a segment has a constant distance on that segment and skipping it is exact, not an approximation.
+(That is the rule behind the ccd_path skip: static pairs are checked on the first segment and skipped on later ones.)
+
+RE-RUN AFTER THE SKIP CHANGE, real chair (22 parts, 12 joints, 204 cross-link pairs, tol 0.1 mm, one motion per call, rest-gap pass skipped here, measured earlier):
+  column travel 0 -> 0.1 m    CLEAR, certified >= 0.1 mm, 204 pairs, 55.9 s  (same verdict and pair count as before the change)
+  caster 0..4 swivel 360      CLEAR, certified >= 0.1 mm each (52.4 to 53.9 s)
+  caster 0..4 roll 360        CLEAR, certified >= 0.1 mm each (43.0 to 44.4 s)
+  seat swivel 360 at column 0 and 0.1: CLEAR (previous entry, after the profile certificate).
+Gate pin core/test_kinem1.py: 54/54, 59.5 s wall on one core this run (60.8 s earlier); the pins.txt cost was re-measured and set to 60 s, not adjusted.
+
+NOT COVERED: motions are certified one at a time, not combined; only the 204 cross-link pairs (parts of one link overlap by design); tolerance 0.1 mm, so
+"CLEAR" means no approach under 0.1 mm, and the 0.5 mm rest clearances are deliberate; downward column travel is not modelled (the column only extends);
+the wheel is its own closed body on its own axle, as the chair lane specified. The certificate says nothing about the parts' own mesh quality.
+Holds on proxies, and on the real chair's column travel (re-run after the change), seat swivel, and caster swivel and roll on all five casters. No workaround used.
