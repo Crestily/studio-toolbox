@@ -31,7 +31,9 @@ floor=box((-300,-200,-10),(300,200,0))
 convex=box((-250,-100,0),(-150,0,100))
 Lw1=box((0,-100,0),(120,-80,100)); Lw2=box((0,-100,0),(20,40,100))       # inside corner of an L at (20,-80)
 rp=ramp(120,280,-100,60,0,160)                                              # slope about 45 deg ... steep
-meshes=[floor,convex,Lw1,Lw2,rp]
+occl_front=box((-120,-150,0),(-40,-130,120))      # thin slab in front ...
+occl_back=box((-150,-60,0),(-10,-40,160))          # ... partly hiding a taller slab behind it (a genuine depth jump, both faces flat/smooth)
+meshes=[floor,convex,Lw1,Lw2,rp,occl_front,occl_back]
 ex=np.array([1.0,0,0]); ey=np.array([0,0.35,0.94]); ey/=np.linalg.norm(ey); ez=np.cross(ex,ey)
 # camera: look from +y side, elevated
 q=np.radians(25); e=np.radians(25); ez=np.array([np.sin(q)*np.cos(e),-np.cos(q)*np.cos(e),np.sin(e)]); ex=np.cross([0,0,1.0],ez); ex/=np.linalg.norm(ex); ey=np.cross(ez,ex)
@@ -46,5 +48,8 @@ for nm,pt in (('convex box edge (top front edge, x=-200)',(-200,0,100)),('convex
     print('%-45s old dark px %5d  new dark px %5d'%(nm,dark(a)[sl].sum(),dark(b)[sl].sum()))
 x,y=win((200,-20,80)); m=np.ones(a.shape,bool); m[max(y-130,0):y+130,max(x-130,0):x+130]=False
 diff=(np.abs(a-b)>8)&m; print('pixels that differ (>8 grey levels) outside the ramp window: %d of %d (box edges, L corner, floor, silhouettes all outside it)'%(diff.sum(),m.sum()))
+x,y=win((-60,-140,60)); r=60; sl=(slice(max(y-r,0),y+r),slice(max(x-r,0),x+r))
+Ea=(np.abs(np.diff(a[sl],axis=1))>25).sum()+(np.abs(np.diff(a[sl],axis=0))>25).sum(); Eb=(np.abs(np.diff(b[sl],axis=1))>25).sum()+(np.abs(np.diff(b[sl],axis=0))>25).sum()
+print('occlusion window (front slab over back slab): strong grey steps old %d new %d; dark px old %d new %d'%(Ea,Eb,dark(a)[sl].sum(),dark(b)[sl].sum()))
 print('total dark px old %d new %d'%(dark(a).sum(),dark(b).sum()))
 S=Image.new('L',(W*2,H)); S.paste(A,(0,0)); S.paste(B,(W,0)); S.save(sys.argv[1])
