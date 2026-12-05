@@ -2230,3 +2230,23 @@ COST TO CARRY ON THE CANDIDATE ROW: crown height falls 12.09 -> 10.15 m as the r
 12 m target, not a side effect, and it belongs beside the 5.4 per cent dbh.
 NEXT: hold the crown and raise the shoot inside it. Footprint is the number to watch, because it is what has been diluting
 the density: shoot grew 3.7x while the footprint grew 1.6x.
+
+## THE DECLARED GROWTH VOLUME WAS NEVER A BOUND, AND SHORTER STEPS REACH LAI 2-4
+VOLUME GATE (physical, beside the 20 per cent node-share cap): every build now prints how far the crown has grown past the
+declared attractor box, and a crown past CROWN_TOL (default 3.0) stops the build naming the branch, the radius, the height
+and the multiple.
+THE UNCOMFORTABLE MEASUREMENT: the declared box is z 5.20-11.40 with radius 5.90, and the working tree's crown is
+10.40-22.52 with radius 7.7 - an overshoot of x1.98 in height and x1.31 in radius. So the attractors have only ever biased
+the direction of growth; nothing stopped a shoot leaving the volume, which is exactly the failure the runaway exposed.
+BUDGET INERT NOTICE: when growth stops more than 10 per cent short of TIP_NODES the build prints that the budget is inert
+at that vigour floor and names the node count at which it stops mattering.
+SHORTER STEPS INSIDE THE SAME RATE REACH THE TARGET. rate 1.60, 48,000 nodes, VMIN 0.0005, n 2.00, tip area 0.03675:
+  step   length   crown H  footprint  occupancy  m/m2   twig+fine  leaves   LAI   tris    overshoot r/z
+  0.090  3,614.0   10.15 m   136.8 m2     3.9%    26.42   2,702.0   96,343  1.54  770,744   - / -
+  0.060  2,578.6    7.98 m    64.6 m2     7.9%    39.94   2,112.7   74,328  2.51  594,628   0.90 / 1.61
+  0.045  2,006.1    7.18 m    46.9 m2     7.4%    42.80   1,643.1   57,236  2.67  457,893    - / -
+So LAI 2.51 at step 0.06 is inside his 2-4 band and the shoot density 39.94 is inside 23-46, with occupancy 7.9 per cent
+against 2.2 at the baseline. THE COST IS CROWN HEIGHT: 7.98 m against the 12 m target, so the same branching law is being
+measured on a smaller crown. That is the thing to fix next, not the rate.
+LAI AND SHOOT DENSITY ARE THE SAME TARGET IN DIFFERENT UNITS: LAI = 40 leaves/m x 0.75 planted x 0.002184 m2 per leaf x
+density = 0.0655 x (m of shoot per m2). LAI 2-4 therefore IS 30-61 m/m2, which is the user's 23-46 band from the other side.

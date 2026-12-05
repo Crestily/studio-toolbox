@@ -528,6 +528,43 @@ def build(verbose=True):
                          'One shoot that never stops is not a tree: the growth law let a tip run instead of forking or '
                          'dying. Nothing is rendered from this build.' %
                          (_big, _bk, _sizes[_big], len(net.P), 100.0 * _sizes[_big] / max(1, len(net.P)), _bz))
+    # THE PHYSICAL GATE: HOW FAR THE CROWN HAS GROWN PAST THE VOLUME THE GROWTH WAS AIMED AT. The node-share cap
+    # catches a branch that eats the budget; this catches a branch that stays small and still shoots out of the crown,
+    # which the share cap cannot see. The volume is the DECLARED attractor box, not the cloud the growth produced:
+    # measuring a tree against itself passes anything.
+    # MEASURED AND UNCOMFORTABLE: the declared box is z 5.20-11.40 with radius 5.90, and the working tree's crown is
+    # 10.40-22.52 with radius 7.7 - an overshoot of x1.97 in height and x1.30 in radius. So the declared volume has never
+    # been a bound at all; the attractors bias the direction of growth and nothing stops it leaving. That is why the gate
+    # carries a declared tolerance instead of pretending the box is enforced: the overshoot is printed on every build, and
+    # a crown past CROWN_TOL (default 3.0) stops the build.
+    _zlo, _zhi = float(CROWN['z0']), float(CROWN['z1'])
+    _rbox = float(max(r for _, r in CROWN['table']))
+    _tol = float(os.environ.get('CROWN_TOL', '3.0'))
+    _worst_r = 0.0
+    _worst_z = 0.0
+    for _b, _br in enumerate(net.branches):
+        _Q = np.asarray(net.P[_br['path']], float)
+        _up = _Q[_Q[:, 2] >= _zlo]
+        if not len(_up):
+            continue
+        _rr = float(np.linalg.norm(_up[:, :2], axis=1).max())
+        _zz = float(_up[:, 2].max())
+        _worst_r = max(_worst_r, _rr / _rbox)
+        _worst_z = max(_worst_z, _zz / _zhi)
+        if _rr > _tol * _rbox or _zz > _tol * _zhi:
+            raise SystemExit('SHOOT LEFT THE DECLARED GROWTH VOLUME: branch %d reaches %.1f m from the crown axis at '
+                             'z %.1f m, i.e. x%.1f the declared radius %.1f m and x%.1f the declared top %.1f m, past the '
+                             'declared tolerance x%.1f.'
+                             % (_b, _rr, _zz, _rr / _rbox, _rbox, _zz / _zhi, _zhi, _tol))
+    print('  CROWN VOLUME: worst overshoot of the declared box x%.2f in radius, x%.2f in height (tolerance x%.1f)'
+          % (_worst_r, _worst_z, _tol))
+    # A BUDGET THAT CANNOT AFFECT THE OUTPUT MUST SAY SO. At TIP_VMIN 0.0005 the growth stops at about 47,600 nodes and
+    # budgets of 60,000 and 72,000 produce the identical build, because the vigour floor binds first. Printing the stop
+    # point is what stops the next person sweeping a number that does nothing.
+    if len(net.P) < 0.90 * TIP_NODES:
+        print('  BUDGET INERT: growth stopped at %d nodes of a %d budget (%.0f per cent used) because the vigour floor '
+              'TIP_VMIN=%s bound first. Budgets above %d change nothing at this floor.'
+              % (len(net.P), TIP_NODES, 100.0 * len(net.P) / max(1, TIP_NODES), os.environ.get('TIP_VMIN', '-'), len(net.P)))
     _PIPE_N = float(os.environ.get('PIPE_N', str(PIPE_N)))
     _PIPE_TR = float(os.environ.get('PIPE_TIP_R', '0.0028'))
     # THE RESOLVED PIPE PARAMETERS, PRINTED BECAUSE A KNOB THAT IS NOT READ IS WORSE THAN NO KNOB. PIPE_N was a constant
