@@ -4229,3 +4229,56 @@ MEASURED, and this is the part that matters:
 - two-triangle control: fires, `LOST A FACE: (3, 4, 5)` - the face deletion, named.
 - PINNED TEST `test_bool1_contact_set.py`: **fires twice** - `LOST A FACE: (2836, 2453, 849)` and `LOST A FACE: (2394, 2855, 2458)` - and the test still reports 5 pass / 0 failures. The area guard, with its derived threshold, did NOT fire on the same bodies: these two losses are below tol x perimeter, or they are area-neutral because what was dropped was matched by what was added.
 So the pinned bodies are losing faces today, inside a green test, and only the count invariant sees it. That is the strongest instance of the family found tonight, because the deletion is happening on the body that certifies the work.
+
+## 3:05 AM - the verdict line, the two exemptions, and what the two pinned faces actually are
+
+CORRECTION to the 3:00 section: the count invariant does not fire twice on the pinned run, it fires EIGHT times on one body and the
+body is repaired twice in the run, so the run total is 16. The two triples named at 3:00 were the first two of eight. Nothing else
+in that section changes; the correction is that the number was a page of the record, not the record.
+
+VERDICT LINE (main, 3:00 AM). `core/test_bool1_contact_set.py` now prints, on one line with the pass/fail counts, how many faces
+the run lost and how many of those had no exemption. Measured on the pinned run: `VERDICT: 5 pass, 0 failure(s), 16 face(s) lost
+(14 with no exemption)   <-- GREEN TEST THAT ALTERED THE BODY`. The exit code still follows the assertions only: making a lost
+face fail this test would turn a pinned target red for a cause nobody has established yet, and a test that goes red for an
+unproved cause is not a test. The exemption-free count is what to assert on once the cause is named. The counter is
+`bool1.LOSS_TOTAL`, monotone over the process and never cleared, because `FIX_LAST` is per-call and a verdict line needs the run.
+
+THE TWO EXEMPTIONS (main, 3:00 AM), and neither is a tolerance on the count:
+ (a) DUPLICATE - every piece the face proposed carried the same vertex triple as a piece already added and contributing, so the
+     surface already holds that geometry. An identity on vertex ids. A piece that merely SHARES A DIRECTED EDGE is not a
+     duplicate and is not exempt.
+ (b) BELOW THE DELIVERY THRESHOLD - the face's own measure is at or below the area filter `_delivered` applies (tol^2 * 0.01),
+     so the body the cleanup hands on would not contain it either way. That is the cleanup's own threshold, not a number chosen
+     for this guard.
+A zero contribution with neither exemption is a real loss and is recorded as refusal-grade: `FIX_LAST['face_lost']` now carries
+the face, every refusal reason it collected, its measure, the threshold it was compared against, and the exemption that covered it
+or None.
+
+WHAT THE TWO NAMED FACES ARE (the 3:00 pair, now with measures; both refused through `dupe_directed_edge`, i.e. the clause that
+matched a DIFFERENT triangle merely sharing a directed edge - the same clause as the 2:24 two-triangle control):
+ - (2836, 2453, 849): measure 5.373e-04 (twice the area, m2), threshold 1.588e-10, refused ['dupe_directed_edge'], EXEMPTION NONE.
+   A real triangle, well above the delivery filter, deleted from the body by a clause that matched (2836, 2384, 2383) on the
+   shared directed edge 2384->2383. It is not a duplicate of anything: third vertex 849 against 2836.
+ - (2394, 2855, 2458): measure 0.000e+00, i.e. a degenerate zero-area triangle, EXEMPTION below_delivery_threshold. The area
+   filter would have dropped it in any case.
+So of the two, one is covered by exemption (b) and one is not covered by either: the pinned body HAS been silently altered by the
+`dupe_directed_edge` clause, on a face of 2.7e-04 m2. The other six faces lost in the same pass are the same story: measures
+3.363e-04, 6.589e-03, 1.044e-04, 4.407e-04, 4.409e-03, 7.106e-05 - six real triangles, all refused through `dupe_directed_edge`,
+none exempt. Seven of the eight lost faces on the pinned body are real geometry; one is a sliver the filter would have taken.
+
+GUARD ONE IS SILENT WHERE GUARD TWO IS LOUD, AND THAT IS THE PROXY SENTENCE WITH A NUMBER ON IT. The area guard recorded ZERO
+`area_changed` entries in this run while 14 faces left the body, because it compares the TOTAL area before and after a pass and a
+total can be preserved while individual faces are lost. The count is the claim; the area is the proxy. Not yet established: which
+faces were added in the same pass that offset those measures, i.e. whether the total was preserved by replacement or by accident.
+
+ONE PATH TO A CLASS COUNT (main, 3:00 AM). The classifier inside `_class_counts` is now a CLOSURE (`_tally_at`), not a module-level
+function. A bespoke counting loop cannot import it, so counting classes any other way means reimplementing the classifier, and a
+reimplementation is visible in a diff. No policy, no threshold, no mute-able guard; the alternative is simply more work.
+
+KNOWN-RED STATUS (same tree, same session, one run each): perm and stack still end in the same `OutputError` with 4 boundary edges
+at the same point, unchanged. fin and union_step ran to completion with no failure lines. The tail comparison against the 2:11
+baseline was taken over different line sets (the baseline captured no union_step section), so it is not a like-for-like diff and
+the fin/union_step pair needs re-taking next window against a full captured baseline, not a tail.
+
+NOT DONE, HELD: the push. Main has asked for a fifteen-minute lane hold while the toolbox agent lands a 32-unit gate; everything
+above is committed locally and pushes once the lane is clear.

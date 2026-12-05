@@ -29,6 +29,10 @@ CLASSIFY_ON_DEFECT = False  # OFF BY DEFAULT, AND THE REASON IS UNPROVEN RATHER 
                             # two edges is not a measurement of anything, and a default must be earned by a measurement - "it does not
                             # hurt much" is not one.
 FIX_LAST = {}
+# MONOTONE, NEVER CLEARED: how many faces a scheduled split dropped and nothing put back, over the whole process. FIX_LAST is a
+# per-call record and a caller that inspects it sees only its own pass; a verdict line needs the run. The count is the claim
+# itself (main, 2:58 AM): a scheduled face must contribute at least one piece, so zero is a measurement, not a proxy.
+LOSS_TOTAL = {}
 COMMIT_POLICY = 'strict'   # strict = all-or-nothing per pass (rolled back if the pass would raise boundary or non-manifold edges);
                            # lenient = commit anyway and let the next rung try to clear what the pass introduced. Both are policies, not
                            # facts: measured 6:37 PM, every rollback on the tower pair was an IMPROVED pass discarded for a new defect.   # per-call record of _fix_tjunctions: refused faces (as vertex triples), replaced faces, skipped splits
@@ -792,9 +796,10 @@ def _class_counts(V, F, tol, label='', factors=(0.1, 1.0, 10.0), quiet=False):
         return {f: {} for f in factors}
     C = V[ukp[:, 0]]; D = V[ukp[:, 1]]
     eps = 1e-12 * max(1.0, float(np.linalg.norm(V.max(0) - V.min(0))))
-    out = {}
-    for fac in factors:
-        lt = tol * fac
+    # THE ONLY PATH TO A CLASS COUNT (main, 3:00 AM). The classifier is a CLOSURE, not a module-level function: a bespoke loop
+    # cannot import it, so counting classes any other way means reimplementing this, and a reimplementation is visible in a diff.
+    # That is cheaper than a policy nobody can enforce. Do not hoist it to module scope.
+    def _tally_at(lt):
         tally = {}
         for oi in opidx:
             a, b = ukp[oi]
@@ -819,10 +824,15 @@ def _class_counts(V, F, tol, label='', factors=(0.1, 1.0, 10.0), quiet=False):
             elif sub: k = 'partner inside this edge (tip)'
             else: k = 'true mutual overshoot'
             tally[k] = tally.get(k, 0) + 1
+        return tally
+
+    out = {}
+    for fac in factors:
+        tally = _tally_at(tol * fac)
         out[fac] = tally
         if not quiet:
             print('bool1: _class_counts %s tol %.3e (x%g): %d open half-edge(s); %s'
-                  % (label, lt, fac, len(opidx), ', '.join('%s %d' % (k, tally[k]) for k in sorted(tally, key=lambda x: -tally[x]))),
+                  % (label, tol * fac, fac, len(opidx), ', '.join('%s %d' % (k, tally[k]) for k in sorted(tally, key=lambda x: -tally[x]))),
                   file=__import__('sys').stderr)
     return out
 
@@ -917,6 +927,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                             tris[ti] = (a, v, c); tris.append((v, b, c)); done = True; break
                     if done: break
             _refused = False; _new_mark = len(new)
+            _why_f = []                                          # every refusal this face collected, in order (an exemption reads the list, not the last word)
             for tr in tris:
                 _k = (int(min(tr)), int(np.median(tr)), int(max(tr)))
                 _ds = [(int(tr[_i]), int(tr[(_i + 1) % 3])) for _i in range(3)]
@@ -935,7 +946,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 # narrowing does not.
                 _clause = 'key' if _k in _newk else ('directed_edge' if any(_de in _newdir for _de in _ds) else None)
                 if _clause is not None:
-                    _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause)
+                    _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause); _why_f.append(_why)
                     FIX_LAST.setdefault('stuck', []).append(dict(clause=_clause, tri=tuple(int(x) for x in tr), face=tuple(int(x) for x in F[f]),
                         edges=[(min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])), _ecnt.get((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), 0)) for _i in range(3)]))
                     # WHICH SET DID THE DUPLICATE CHECK TEST AGAINST, AND IS IT THE LIVE MESH (main, 6:36 PM). Record the proposed
@@ -989,10 +1000,10 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                             for _de in _ds: _dir.add(_de)
                             new.append(tr); new_face.append(f); _decided = True; _replaced += 1
                         elif _ins is False:
-                            _skipped += 1; _decided = True; _refused = True; _why = 'predicate_outside'
+                            _skipped += 1; _decided = True; _refused = True; _why = 'predicate_outside'; _why_f.append(_why)
                 if not _decided:
                     _skipped += 1; _refused = True
-                    _why = 'no_channel' if (side is None or other is None) else 'undecided'
+                    _why = 'no_channel' if (side is None or other is None) else 'undecided'; _why_f.append(_why)
             if _refused:
                 FIX_LAST.setdefault('refused', []).append(tuple(int(x) for x in F[f]))
                 FIX_LAST.setdefault('why', {})
@@ -1011,10 +1022,29 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             # while the open-edge count fell. This check fires on that control and on nothing else measured so far.
             _emitted = len(new) - _new_mark
             if not keep[f] and _emitted == 0:
-                FIX_LAST.setdefault('face_lost', []).append(tuple(int(x) for x in F[f]))
+                # A ZERO CONTRIBUTION IS EXEMPT IN EXACTLY TWO CASES, AND NEITHER ONE IS A TOLERANCE ON THE COUNT (main, 3:00 AM).
+                # (a) DUPLICATE: every piece this face proposed carried the same vertex triple as a piece already added and
+                #     contributing, so the surface already holds that geometry - the refusal lost nothing. This is an identity on
+                #     vertex ids; a piece that merely SHARES AN EDGE is not a duplicate and is not exempt (measured 2:24 AM: a
+                #     triangle matched one from another face through `new_directed_edge` and 0.5 of a 0.7 m2 body went with it).
+                # (b) BELOW THE DELIVERY THRESHOLD: the face's own measure is at or below the area filter `_delivered` applies
+                #     (tol^2 * 0.01), so the body the cleanup hands on would not contain it whether the split was refused or not.
+                # Neither number is chosen here: (a) is an identity and (b) is the threshold the cleanup already runs at.
+                # A zero contribution with NEITHER exemption is a REAL LOSS: the body shrank and nothing put the geometry back.
+                # It is recorded with what changed, printed, and counted on the test's verdict line.
+                _p = V[F[f]]
+                _meas = float(np.linalg.norm(np.cross(_p[1] - _p[0], _p[2] - _p[0])))
+                _thr = tol * tol * 0.01
+                if _why_f and all(w == 'dupe_key' for w in _why_f): _exempt = 'duplicate'
+                elif _meas <= _thr: _exempt = 'below_delivery_threshold'
+                else: _exempt = None
+                LOSS_TOTAL['faces_lost'] = LOSS_TOTAL.get('faces_lost', 0) + 1
+                if _exempt is None: LOSS_TOTAL['faces_lost_unexempted'] = LOSS_TOTAL.get('faces_lost_unexempted', 0) + 1
+                FIX_LAST.setdefault('face_lost', []).append(dict(face=tuple(int(x) for x in F[f]), exempt=_exempt,
+                    refused=list(_why_f), measure=_meas, threshold=_thr, emitted=0))
                 if not QUIET_RETRY:
-                    print('bool1: _fix_tjunctions LOST A FACE: %s was scheduled for a split, contributed 0 piece(s), and left the body'
-                          % (tuple(int(x) for x in F[f]),), file=__import__('sys').stderr)
+                    print('bool1: _fix_tjunctions LOST A FACE: %s was scheduled for a split, contributed 0 piece(s), and left the body; refused %s; measure %.3e against delivery threshold %.3e; exemption %s'
+                          % (tuple(int(x) for x in F[f]), _why_f, _meas, _thr, _exempt or 'NONE - THE BODY WAS ALTERED'), file=__import__('sys').stderr)
             elif keep[f] and _emitted:
                 FIX_LAST.setdefault('face_kept_and_split', []).append(tuple(int(x) for x in F[f]))
             if _refused and RESTORE_REFUSED:

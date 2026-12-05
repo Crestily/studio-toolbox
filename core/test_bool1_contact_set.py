@@ -17,10 +17,11 @@ import numpy as np, bool1 as B
 warnings.simplefilter('ignore')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FAIL = []
+FAIL = []; PASSED = [0]
 def ok(name, cond, detail=''):
     print(('PASS  ' if cond else 'FAIL  ') + name + (('  ' + detail) if detail else ''), flush=True)
-    if not cond: FAIL.append(name)
+    if cond: PASSED[0] += 1
+    else: FAIL.append(name)
 
 def pair():
     z = np.load(os.path.join(HERE, '..', 'tests', 'data', 'bool1_final_merge_pair.npz'))
@@ -54,5 +55,14 @@ for tag, subs in (('boxes[0:44]', Ms[0:44]), ('boxes[44:88]', Ms[44:88])):
     c3 = B.check(S1)
     ok('%s + trio is still clean' % tag, c3['boundary_edges'] == 0, '%d faces, bnd %d' % (len(S1[1]), c3['boundary_edges']))
 
-print('\n%d failure(s)' % len(FAIL))
+# THE VERDICT LINE CARRIES WHAT THE BODY DID, NOT ONLY WHAT THE ASSERTIONS SAID (main, 3:00 AM). Measured 3:00 AM: this run
+# reported 5 pass / 0 failures while _fix_tjunctions lost two faces inside it, and the area guard was silent on both. Passes and
+# failures are a statement about the assertions; faces lost is a statement about the body. A green test that changed the body must
+# not read the same as a green test that did not, so the count goes on the same line as the verdict, and the count is monotone over
+# the whole process (bool1.LOSS_TOTAL), not per call. The exit code still follows the assertions only: making a lost face fail here
+# would turn a pinned target red for a reason nobody has yet established, and a test that goes red for an unproved cause is not a
+# test. When the cause is established, the exemption-free count is the thing to assert on.
+_lost = B.LOSS_TOTAL.get('faces_lost', 0); _real = B.LOSS_TOTAL.get('faces_lost_unexempted', 0)
+print('\nVERDICT: %d pass, %d failure(s), %d face(s) lost (%d with no exemption)%s'
+      % (PASSED[0], len(FAIL), _lost, _real, '   <-- GREEN TEST THAT ALTERED THE BODY' if (not FAIL and _real) else ''))
 sys.exit(1 if FAIL else 0)
