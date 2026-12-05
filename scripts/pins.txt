@@ -1,5 +1,9 @@
 # The pin gate set: fast, deterministic, no external services. commit.sh refuses a push when one of these goes green -> red.
 # Add a test here once it is fast and green. Slow or environment-dependent tests stay out (scripts/pins.py --all runs those).
+core/test_split_loop.py  # 0.1 s: a seam crossing is solved ON the surface, not interpolated along the loop's chord. Proved by
+                          # the rival being measurably wrong (2.128e-01 against 3.1e-13 from the closed form), plus two refusals
+                          # (a seam that misses the loop, a residual with no sign change). It was written and pushed at 07:41
+                          # OUTSIDE this list, which is the gate-can't-see-it defect docs/AUTHORING.md names.
 core/test_prov1.py
 core/test_iso1.py
 core/test_closure_rays.py
