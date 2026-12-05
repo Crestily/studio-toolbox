@@ -337,3 +337,25 @@ CHECK 2 (loop density n = 40 / 80 / 160) IS SET UP BUT NOT RUN. The loops in use
 earlier intersector run at a fixed n, and the two surfaces for that run live in scenes/ssi1_bodies.py. Re-running the
 intersector at 80 and 160 and rebuilding the four-patch shell from each loop is the next run's work; nothing was measured
 tonight at a second loop density.
+
+## 07:18 - CHECK 2: the rim is NOT the limit. Densifying the loop four times does not move the error.
+
+Tolerance stated before the measurement: |V_shell - V_ref(loop, K=80 lens)| <= 0.5 mm3, boundary edges expected 8 (the known
+corner). Loop densified by midpoint insertion with every new point Newton-projected onto the SAME intersection curve
+(ssi1._newton), so the curve is unchanged and only its sampling changes.
+
+| level | loop pts | faces | V_shell | V_ref (K=80) | error | % | boundary |
+|---|---|---|---|---|---|---|---|
+| 0 | 71 | 1638 | 1369.0280 | 1885.8602 | -516.8323 | -27.4057 | 8 |
+| 1 | 142 | 2916 | 1355.4867 | 1886.0368 | -530.5502 | -28.1304 | 8 |
+| 2 | 284 | 5472 | 1348.6744 | 1892.0629 | -543.3885 | -28.7194 | 8 |
+
+Ratios of |error|: 1.027, 1.024. Quadrupling the loop's sample count makes the error slightly WORSE, not smaller, while the
+reference moves by 6 mm3 in the same range. So the rim is not the limit of the shell's volume error, and an intersector
+sampling tolerance would not have fixed it.
+
+The limit is the TOP PATCHES' interior refinement, which is the first-order story already measured through patch_tri: refine
+2/3/4 gives -514.02 / -269.34 / -140.08 (ratios 0.524, 0.520) at one fixed loop. The fix is edge bisection done in the patch's
+OWN uv space and mapped with S.point - inside patch_tri, not through the 3D midpoint projection that invalidated the earlier
+bisect table. Until that exists, no shell volume in this lane is within tolerance, and the loop's density is not where the
+error lives.
