@@ -894,3 +894,40 @@ measure and not the picture found it.**
 The fix is a section, not a shape tweak: a hoof is a hard, roughly circular section with a flat sole cap on a short path,
 tapered at the coronet. That is the same primitive a claw, a boot or any other foot would use, which is the
 general-primitive condition the hoof work has to meet before the horse is re-rendered.
+
+## The hoof section is right and the surface ignores it
+
+The foot measured 18 mm fore-aft by 115 mm across at z = 10 mm, one material
+interval, no fork. I read that as a thin section and said the fix was a new
+section. It is not. Read the scene's own hoof_section(u):
+
+  u = 0 (coronet)  half-widths 47.8 x 53.6 mm, exponent 2.0
+  u = 1 (sole)     half-widths 67.0 x 75.0 mm, exponent 3.5
+
+That is a fat, round-ish hoof 96 x 107 mm across at the coronet growing to
+134 x 150 mm at the sole. The bone's path runs 110 mm from the coronet
+(0.352, 0.14, 0.112) to the sole (0.372, 0.14, 0.004), direction
+(0.18, 0, -0.98) - nearly vertical, which is right.
+
+The section promises about 130 x 150 mm of material at the height where the
+field finds 18 x 115 mm. The two disagree by a factor of seven. THE HOOF IS
+NOT MODELLED THIN; IT IS LOST BETWEEN ITS SECTION AND THE SURFACE.
+
+The withdrawal: "the fix is a section with a flat sole cap" (previous entry)
+is withdrawn. The section already has the shape and the cap already exists
+(cap='flat'). A new primitive built to replace it would be object-specific by
+construction and would hide a sweep or blend bug the same way the empty hit
+mask hid the empty case.
+
+Where the volume can go, in the order worth testing, one axis at a time:
+  1. the sweep of a 110 mm capped bone on its own, no parent, no blend;
+  2. the same bone with the parent pastern present but blend off;
+  3. the full field.
+Three numbers, one thing changing between them. A short capped bone is what a
+claw, a boot, a horn and a nail all are, so whatever this test finds is a
+general fault with a general fix, and the hoof follows from it.
+
+Recorded also, because it cost a wasted close-up: bone ctrl points are REST
+positions and plant() moves the legs, so a camera aimed at a ctrl misses the
+posed foot by about 80 mm. Aim at the measured contact cluster - x 0.436 and
+-0.42, y +/-0.12-0.20, z 0.016 - never at the ctrl.
