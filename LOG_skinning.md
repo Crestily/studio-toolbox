@@ -3405,7 +3405,9 @@ tens of millimetres. It is a shape statement, not a parameter, and it goes to th
 RETIRED: the "profile across the ridge" in ridge1.py is degenerate - every column sampled the same station - so it
 produced no evidence and nothing from it is quoted anywhere.
 
-THE THREE-CANDIDATE FORM COMPARISON, core/form1.py. Blending frozen at 60 mm for all three, one cell size h=0.010 for
+THE THREE-CANDIDATE FORM COMPARISON, scripts/form1_candidates.py [CORRECTED 04:38 5 Dec: this entry said core/form1.py, and
+that path was a LIBRARY I had overwritten - the script now lives at scripts/form1_candidates.py, see the entry below].
+Blending frozen at 60 mm for all three, one cell size h=0.010 for
 all three, same cameras, each in its own pass directory (p3_90051ba2, p2_5534be8b, p4_034a3a55). Numbers from the raw
 fields in the mid-plane y=0, so they are exact field values and comparable by construction:
   root 1.00 | jaw root width 64 mm | cheek step +10 mm (jaw proud)  | creases 2,  sharpest 30.2 | chin -32 mm, 38 mm thick, straight
@@ -3577,3 +3579,29 @@ rather than a false repo-wide one.
 
 WHO OWNS IT: standardising tags across tasks is the toolbox owner's call, not this task's. This entry records the
 destination and the reasons, and leaves the file-based mechanism working until that call is made.
+
+## 2026-12-05 04:38 - I broke a shared library by taking a file name I had not checked
+
+THE FAULT, mine. core/form1.py was not a free name. It was the form1 LIBRARY - Mass, Key, modes_from_radius, radius, bump -
+imported by core/form2.py, core/test_form1.py, core/test_form2.py, scripts/form1_freeform.py and scripts/form1_helix.py. I
+wrote my three-candidate measurement into that path without looking, and the write replaced the library with a print
+script. Every one of those importers was broken from then until another agent found it, restored the library from the
+parent commit and moved my script to scripts/form1_candidates.py, whose docstring now records what happened. THE PIN SET DID
+NOT CATCH IT, because the one test that would have failed on the import was outside the gate - so a green gate ran over a
+tree whose library had been deleted, which is a second fault and not mine to fix.
+
+THE NUMBERS SURVIVE THE MOVE, and that is checked rather than assumed: scripts/form1_candidates.py was re-run at 04:38 on
+the restored library and prints the same table character for character - jaw projection -32.00 mm in all three, chin 38.0
+mm thick and straight in all three, jaw root width 64.0 / 54.0 / 42.0 mm, cheek step +10.00 / 0.00 / -12.00 mm, mesh 2 /
+17 / 21 over 25 degrees with sharpest 30.2 / 37.8 / 42.2. The provenance of the comparison is a file that changed path, not
+a number that changed value.
+
+WHAT I SHOULD HAVE DONE, and it is one command: before writing any new file under core/, ask git whether the path is taken
+(git ls-files core/form1.py) and whether anything imports the name (grep -rn "import form1"). Both are a second's work.
+THE RULE FROM HERE: an instrument does not get a core/ name it has not checked. A measurement belongs in scripts/, or in a
+file named for the task, not in the module directory where every other agent's imports live.
+
+THE WIDER LESSON, recorded because this is the third self-inflicted fault tonight and all three have the same shape: a
+mechanism that can pass while the thing it is meant to protect is broken. The gate ran green over a deleted library; the
+register's zero needed a bookkeeping commit to be true; the frontier could not see a fetch. Each was found by using the
+mechanism in the state it was built for, never by reading it.
