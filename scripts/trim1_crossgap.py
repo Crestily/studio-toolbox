@@ -39,7 +39,7 @@ def main(argv):
     print('|---|---|---|---|---|')
     prev = None
     for lv in levels:
-        r = cc.cut(S, loop, 0, u22, refine=lv)
+        r = cc.cut(S, loop, 0, u22, refine=lv, chord_crossing_open_body=True)
         V = r['V']
         d = []
         for c in cr:

@@ -56,12 +56,18 @@ def rim_plane_solver(S, z0, iters=60):
     return solve
 
 
-def cut(S, loop, axis, value, refine=2, rim_solve=None):
+def cut(S, loop, axis, value, refine=2, rim_solve=None, chord_crossing_open_body=False):
     """Return dict(V, uv, FA, FB, seam, segA, segB).
 
     `rim_solve(p, q, axis, value) -> uv` is called for a crossing that lands on a RIM edge (an edge of the triangulation used by
     one triangle) and must return the point where the seam meets the BOUNDARY CURVE. Without it the crossing is the chord's
     crossing with the seam line, which is off the rim curve by O(chord^2) - see rim_plane_solver for the measured consequence.
+
+    THE PLAIN CALL NEVER RETURNS THE OPEN BODY. With rim_solve=None: if every rim vertex lies on one plane z = z0 (to 1e-9 mm,
+    the loop's own samples are on it to 1e-12) rim_plane_solver(S, z0) is used, so a plain call returns the closed body. If a
+    crossing lands on a rim edge and the rim is NOT on one such plane, no rim solver exists for it and the call raises
+    ValueError naming the crossing; it does not fall back to the chord. The chord crossing, which returns an OPEN body (8
+    boundary edges on the hills loop), is reachable only by chord_crossing_open_body=True, kept as the control the pin needs.
 
     V is shared: a seam vertex belongs to both sides as the same index. segA and segB are the sets of seam edges each side
     uses, and the contract is that they are equal - the function checks it and raises rather than returning a cut that only
@@ -80,6 +86,7 @@ def cut(S, loop, axis, value, refine=2, rim_solve=None):
             _ec[(min(a, b), max(a, b))] += 1
     rim_edges = {k for k, v in _ec.items() if v == 1}
     cross = {}
+    _auto = [None]
     fa, fb = [], []
     segA, segB = set(), set()
 
@@ -90,8 +97,22 @@ def cut(S, loop, axis, value, refine=2, rim_solve=None):
         if k in cross:
             return cross[k]
         p, q = uvlist[k[0]], uvlist[k[1]]
-        if rim_solve is not None and k in rim_edges:
-            P = np.asarray(rim_solve(p, q, axis, value), float)
+        if k in rim_edges and rim_solve is None and not chord_crossing_open_body:
+            rim_ids = sorted({i for e in rim_edges for i in e})
+            zs = np.array([float(S.point(float(uvlist[i][0]), float(uvlist[i][1]))[2]) for i in rim_ids])
+            if float(zs.max() - zs.min()) <= 1e-9:
+                _auto[0] = rim_plane_solver(S, float(zs.mean()))
+            else:
+                raise ValueError('cut: the seam crosses the rim at uv (%.6f, %.6f) on edge %r and the rim is not on one plane '
+                                 '(z spans %.3e mm over %d rim vertices), so the rim solver cannot resolve this crossing; the '
+                                 'chord crossing would return an open body and is not used. Pass rim_solve=, or '
+                                 'chord_crossing_open_body=True to ask for the open body.'
+                                 % (p[0] + (value - p[axis]) / (q[axis] - p[axis]) * (q[0] - p[0]) if axis == 1 else value,
+                                    p[1] + (value - p[axis]) / (q[axis] - p[axis]) * (q[1] - p[1]) if axis == 0 else value,
+                                    k, float(zs.max() - zs.min()), len(rim_ids)))
+        solver = rim_solve if rim_solve is not None else _auto[0]
+        if solver is not None and k in rim_edges:
+            P = np.asarray(solver(p, q, axis, value), float)
         else:
             t = (value - p[axis]) / (q[axis] - p[axis])
             P = p + t * (q - p)
