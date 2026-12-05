@@ -3488,3 +3488,18 @@ The entry above is corrected here on three points and left standing otherwise.
 MECHANISM AND CONCLUSION STAND: fewer flagged edges, each sharper, in a smaller footprint, is what resolving a
 near-perpendicular corner looks like, and an artefact would dissolve instead. The corner is real, its raw angle is 87
 degrees by direct field measurement, and a 60 mm fillet cannot be tangent across a 0.39 mm slot.
+
+### 01:48 - WHAT THE FLATTENING MEANS, AND WHY 0.7 IS NOT YET A LIMIT (uncommitted: held for the gate)
+
+The fractions in the entry above are 1.91, 0.88, 0.75 per cent of the box over 25 degrees at h = 14, 10, 7 mm. The step
+shrinks eightfold (-1.03 then -0.13). WHAT A FLATTENING MEANS IS STRONGER THAN "the shrink is nearly done", and it is
+worth stating precisely: on a smooth surface the dihedral between adjacent faces goes to zero as the cell shrinks, so NO
+smooth region can hold a share of the box above a 25 degree threshold at infinite refinement. A flagged fraction that
+flattens to a NONZERO value therefore has one explanation - a genuine corner, whose share of the box is its own area
+divided by the box's. The limit, if it holds, is a physical quantity: the crease occupies about 0.7 per cent of that box.
+That is the same shape as the raw-angle measurement in ridge1.py, arrived at from a different direction.
+
+AND 0.7 IS NOT QUOTED AS THE LIMIT. Two points whose difference shrinks eightfold can put the limit anywhere from about
+0.74 to well under half, and a fourth cell would settle it. So the claim recorded here is exactly this: the fraction
+flattens with refinement, a nonzero limit would mean a genuine corner with that area share, and the value needs one more
+cell before it is quoted. Anyone who wants to check it needs the fourth row, not a reading of the trend.
