@@ -3021,3 +3021,34 @@ CONSEQUENCE FOR THE FIX: the bounded repair I proposed does not apply. A crossin
 and not the interpolation between neighbours, and the location is the section's own edge, where the authored polygon closes
 to a point. That is a shape-side question with a construction side to it, and it is not inside the sub-millimetre bound, so
 it stops here and goes back as a number rather than as a repair.
+
+## A zero-thickness edge is a DEGENERATE SURFACE REGION - the third form of one root cause (Saturday 5 December, 08:31)
+
+THE ROOT CAUSE HAS THREE FORMS AND THEY ARE NOT THE SAME RULE:
+
+  1. INSIDE THE SURFACE - a feature smaller than the cell is a SINGULARITY TO DECLARE (the feather tip at 0.14 mm = 0.01 cells).
+  2. BETWEEN TWO SHEETS - a separation smaller than the cell WELDS THEM AT A VERTEX and the body is not a solid (the four
+     bowtie vertices, where the surface passes through itself).
+  3. ALONG AN EDGE - A ZERO-THICKNESS EDGE IS A DEGENERATE SURFACE REGION. The two sides of the skin are ZERO apart along it,
+     so a mesh cannot represent it, no edge count sees anything wrong, and it can produce a self-intersection.
+
+THE CONSEQUENCES, STATED PLAINLY BECAUSE THEY ARE THE RULE: a sharp leading or trailing edge is a LEGITIMATE AUTHORED SHAPE
+and must not be thickened to suit the mesh; it must be DECLARED, with its consequences, wherever the body is described; and
+any consumer that assumes a manifold surface has to know that this region is exactly where that assumption ends. Declaring it
+is not a licence to leave the body non-solid - the declaration is what tells the next instrument which assumption it may not
+lean on.
+
+THE EAGLE'S INSTANCE: airfoil_unit closes its outline to a single point at BOTH chord ends (yt = 0 at xc = 0 and at xc = 1), so
+the wing carries a knife edge along the leading edge and along the trailing edge. Measured in the sweep's own frame, at each
+of the four bowtie vertices one fan lies ON THE SKIN (unit section coords B/w +0.57 to +0.80, N/h 0.60 to 0.89) and the other
+lies ON THE CHORD AXIS (B/w -0.19 to -0.01, |N/h| 1.00) - the axis is the only place on the section where the two sides are
+zero apart. The wing pair is four stations apart with negligible curvature (h/R 0.02), so this is not a bend and not station
+density; it is the edge, closing.
+
+PREDICTION STATED BEFORE THE PROBE, and it is only HALF CONFIRMED: I predicted the closing point lands on the wrong side of
+the section at one of the four stations rather than the outlines overlapping in their own plane - i.e. a construction fault
+rather than a shape consequence. The probe is consistent with that (the chord-axis fan is the closing point, and the other
+fan is the skin beside it) but it does NOT settle it: the (w, h) used in my reconstruction come from the chord law, not from
+the sweep's own interpolated arrays, and at |N/h| = 1.00 the point sits between the outline's two ends (0.6 and 1.4 in unit
+chord), which a surface point cannot. So the reconstruction is still not the sweep's, and the construction-versus-shape
+verdict is NOT taken here. It goes back as an open measurement rather than as an answer.
