@@ -96,8 +96,8 @@ qa, qb = t2(np.array([ja, jb]))
 qao, qbo = t2(np.array([ja + off, jb + off]))
 dr.line([tuple(qa), tuple(qao)], fill='#06c', width=1); dr.line([tuple(qb), tuple(qbo)], fill='#06c', width=1)
 dr.line([tuple(qao), tuple(qbo)], fill='#06c', width=2)
-for pt in (qao, qbo):
-    dr.line([tuple(pt - np.array([0, 9])), tuple(pt + np.array([0, 9]))], fill='#06c', width=2)
+for pt in (qao, qbo):                     # ticks in black: same-coloured ticks made the bar unmeasurable when read
+    dr.line([tuple(pt - np.array([0, 9])), tuple(pt + np.array([0, 9]))], fill='black', width=2)   # back out of the file
 lab = (qao + qbo) / 2 + np.array([0, -30])
 dr.text((lab[0] - 26, lab[1]), '%.0f' % (width * 1000), font=F1, fill='#06c')
 # depth dimension: from the mouth line to the recess back face, along the wall normal, drawn at the mouth centre
@@ -106,9 +106,11 @@ qm = t2(np.array([mid]))[0]; qb2 = t2(np.array([back]))[0]
 dr.line([tuple(qm), tuple(qb2)], fill='#c00', width=3)
 for pt in (qm, qb2):
     dr.line([tuple(pt - t * 10), tuple(pt + t * 10)], fill='#c00', width=2)
-lbl = (qm + qb2) / 2 + nrm * 30
-dr.text((lbl[0] - 12, lbl[1] - 10), '600 declared', font=F2, fill='#c00')
-dr.text((lbl[0] - 12, lbl[1] + 10), '426 measured', font=F2, fill='#c00')
+# labels out on a clear leader: declared above measured, the leader touching the edge they belong to
+lp = qb2 + nrm * 34
+dr.line([tuple(qb2), tuple(lp)], fill='#c00', width=1)
+dr.text((lp[0] - 20, lp[1] - 24), '600 declared', font=F2, fill='#c00')
+dr.text((lp[0] - 20, lp[1] + 2), '426 measured', font=F2, fill='#c00')
 # scale bar beside the feature
 bx = box2[2] - 180; by = box2[3] - 30
 dr.line([(bx, by), (bx + 1.0 * s2, by)], fill='black', width=4)
@@ -131,6 +133,7 @@ q1 = t1(P); dr.line([tuple(p) for p in q1] + [tuple(q1[0])], fill='black', width
 dr.line([tuple(p) for p in t1(R)], fill='#c00', width=5)
 tip1 = t1(np.array([c]))[0] + np.array([np.cos(ang), np.sin(ang)]) * (6.0 * s1)
 dr.line([tuple(t1(np.array([c]))[0]), tuple(tip1)], fill='#080', width=2)
+dr.text((tip1[0] + 6, tip1[1] - 6), 'twist datum', font=F2, fill='#080')
 dr.text((box1[0] + 8, box1[1] - 32), 'locator, plan at z = %.2f m   scale 1:%d (no dimensions)' % (Z, den1), font=F3, fill='black')
 
 y0 = H - 250
@@ -149,3 +152,31 @@ for i, (tx, f) in enumerate(lines):
     dr.text((70, y0 + 14 + i * 30), tx, font=f, fill='black')
 img.save('/downloads/renders_adv1/twr_p47_section_dims.png')
 print('[sheet] saved')
+# ---- read the sheet back out of the file and check the bar, the scale and the dimension against each other
+from PIL import Image as _I
+im = np.asarray(_I.open('/downloads/renders_adv1/twr_p47_section_dims.png').convert('RGB')).astype(int)
+bar_row = int(round(by)) - 1
+bar = im[bar_row - 3:bar_row + 4, :, :]
+dark = (bar.sum(2) < 200).any(0)
+xs = np.where(dark)[0]
+xs = xs[(xs > bx - 20) & (xs < bx + 1.0 * s2 + 40)]
+bar_px = float(xs.max() - xs.min()) if len(xs) else float('nan')
+blue = (np.abs(im[:, :, 0] - 0) < 90) & (np.abs(im[:, :, 1] - 102) < 90) & (np.abs(im[:, :, 2] - 204) < 80)
+ys, xs2 = np.where(blue)
+# only the pixels ON the dimension bar: within 4 px of the line through its own endpoints. A bounding box over all blue
+# pixels also catches the two perpendicular leaders and read 3853 mm for a 2401 mm bar - the first version of this check.
+d0v = qbo - qao; L0 = np.linalg.norm(d0v); u0 = d0v / L0
+rel = np.stack([xs2 - qao[0], ys - qao[1]], 1)
+along = rel @ u0
+perp = np.abs(rel @ np.array([-u0[1], u0[0]]))
+on = perp < 4.0
+if on.sum() > 10:
+    dim_px = float(along[on].max() - along[on].min())
+else:
+    dim_px = float('nan')
+px_per_m = bar_px / 1.0
+print('[check] bar %.1f px for 1 m -> %.2f px/m; the printed scale 1:%d implies %.2f px/m (%.1f per cent apart)'
+      % (bar_px, px_per_m, den2, (1000.0 / den2) * PX_PER_MM, 100.0 * abs(px_per_m - (1000.0 / den2) * PX_PER_MM) / px_per_m))
+print('[check] blue dimension bar %.1f px on the line (of %.1f px between its endpoints) = %.0f mm by the bar, against the measured %.0f mm'
+      % (dim_px, L0, dim_px / px_per_m * 1000, width * 1000))
+print('[check] difference %.1f mm (%.2f per cent) - bar, printed scale and dimension agree if this is under a pixel' % (abs(dim_px / px_per_m * 1000 - width * 1000), 100.0 * abs(dim_px / px_per_m * 1000 - width * 1000) / (width * 1000)))
