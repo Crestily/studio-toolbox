@@ -299,3 +299,22 @@ So the fix is in the FIELD, not the cell: the collar-to-neck transition has to s
 distance that does not depend on h. h 0.00125 would put them 0.00075 m apart at the same 0.6-cell ratio and change
 nothing. Stop spending resolution here. The monotone fall in crease fraction with h is a real resolution result and
 stands; the fold-back certification at this junction is a dead end until the sheets are separated by design.
+
+### h 0.00125: no plateau, so tangency stays a hypothesis
+
+| h | closest approach | cells | where |
+|---|---|---|---|
+| 0.0100 | 0.0065 m | 0.65 | - |
+| 0.0025 | 0.0016 m | 0.66 | (0.973, 0.085, 1.564) |
+| 0.00125 | 0.0007 m | 0.53 | (0.940, 0.079, 1.580) |
+
+The cell halved and the closest approach halved with it, so there is no fixed gap: the measure is still sampling-limited
+and the true separation is at most 0.0007 m and may be zero. Tangency is live, not proven. The closest pair also MOVED,
+so the near-contact is spread along the lateral side at y ~ 0.08 - the same lateral crest the residual creases sit on -
+rather than pinching at one point. Crease fraction kept falling: 0.16% at h 0.0025, 0.10% at h 0.00125 (box 10), folds 0.
+
+**A min distance between band vertices that do not share an edge is an UPPER BOUND on the surface separation** and it
+tightens as h falls. It says the true gap is at most that value, never more. A gap measure that shrinks with the cell is
+an instrument that flatters the work - it reports room that may not be there - so it is labelled as a bound wherever it
+is printed. To settle whether the gap is zero, measure the separation directly: project the two sheets onto each other
+along the surface normal, or read the field's distance between the two isosurface branches, neither of which has an h in it.
