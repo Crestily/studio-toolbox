@@ -442,3 +442,44 @@ was not the one rendered. Re-issued from this build: 9.04 MB, tris 708154, sha25
 The oblique deck detail (DAZ 40, MZ 30.4, DFOV 12, DD 60) shows two floor bands and no deck: the camera is looking at the
 wall, not down onto the terrace. It needs an elevation above the deck (MZ above 30.6 with a downward tilt) rather than a
 swing round the wall. Not fixed.
+
+## pass 77 - the band panel explained by its own normals; the plan scale calibrated at half-max; three numbers retired
+
+THE BAND PANEL. The scene now prints its own camera on every band render, and that print is what ended a four-round
+misreading: `surface_point(u, theta)` takes theta in the SECTION's rotated frame, so the camera I reconstructed by hand
+was on the opposite side of the tower - (2.0406, 19.0126, 35.7068) against my (-6.84, -19.05, 35.64) - and I had
+verified it against a second computation of the same wrong azimuth. One guess computed twice agreed with itself.
+
+  With the real camera the deck column ray-casts to the deck at every row (t 5.39-5.83, z 30.05-30.32) and the hit
+  triangle's own normal names THREE surfaces in one column:
+    rows 150-270  normal (0,0,1)              0.0 deg    r 20.42 -> 19.77   the flat walking plane
+    rows 310-390  normal (+0.12,+0.24,+0.96)  15.3-15.6  r 19.56 -> 19.15   a chamfer rising 0.26 m
+    row  430      normal (+0.44,+0.89,+0.14)  82.1 deg   r 18.95            the wall it meets at the inner rim
+
+  The cream/grey boundary at row 290 is exactly the 0 deg -> 15.5 deg turn. Deck width at this azimuth 1.702 m outer
+  rim (row 163.3) to inner rim (row 426.4), of which 0.65 m is the flat, 0.41 m the chamfer and the rest the wall.
+  MY 24 DEGREES IS WITHDRAWN: differencing coarse z samples across 0.61 m approximates a slope; the surface's normal
+  IS the slope, and it says 15.5. A differenced slope is an approximation of a normal.
+  Cross-check: the earlier 20 deg group at r 12.94-13.44 is a different feature at a different radius, and the drum
+  above the deck has its own rim near r 13 - a column at one azimuth can pass near a surface of the storey above, so a
+  surface count in a column needs its radii printed beside it.
+
+THE PLAN SCALE, CALIBRATED. Half-max per row on the plan's own render (renders_adv1/p71_top.png): plateau is the 90th
+percentile of the row's deviation from background inside the mask, edges where the row crosses half of that. 265 rows.
+  half-max, plan's own render   6.041 px/m   (widest row 275 px, plateau 350, half 175)
+  threshold 24, same render     6.063 px/m   (276 px)
+  sheet scale, labelled         6.539 px/m
+  plan's own value, old label   6.107 px/m
+  6.261 "re-measured"           the RESAMPLED plan on the sheet, LANCZOS edge under a threshold of 24
+  6.041 x 2600/2400 = 6.545 against 6.539 labelled: residual 0.09 per cent, 0.4 px over 45.5 m.
+  The threshold choice moves the measurement 0.4 per cent; the 7.7 per cent between 6.041 and 6.539 is the distance
+  ratio, not an error. 6.539 was never a measurement of the plan render - it is the sheet scale the plan is PUT AT.
+  The earlier "6.261 against 6.539, 4.3 per cent" compared two different objects, and it is retired.
+
+THE THREE PLATE-EDGE NUMBERS, RETIRED AS UNINSTRUMENTED. 0.16 / 1.62 / 1.45 m against a target of 1.20 m is carried from
+an earlier pass and NO SCRIPT IN THE TREE PRODUCES IT: scenes/probe_step5_twr1.py is the terrace-step-vs-shape-factor
+check (it prints 1.1165 and the three terrace residuals) and /tmp/twr1_pre_u2z.py is a pre-change copy of the scene, not
+a probe. By their own standard those three numbers are A HYPOTHESIS ABOUT A MEASUREMENT RATHER THAN A MEASUREMENT. They
+survived by being quoted, and every quotation made them look more established. The probe is to be rewritten from the
+plate-edge definition in twr1.py so the three field distances print with the plate's own coordinates beside them; if it
+returns different numbers, these do not stay on any sheet unlabelled.
