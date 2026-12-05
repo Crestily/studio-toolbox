@@ -33,7 +33,7 @@ R = 3.0
 R_F = 0.5
 
 
-def check(name, ok, detail=''):
+def chk(name, ok, detail=''):
     print(('PASS  ' if ok else 'FAIL  ') + name + ('   ' + detail if detail else ''))
     PASS.append(bool(ok))
 
@@ -66,25 +66,25 @@ def main():
     P = np.random.RandomState(0).uniform(-R, R, (200000, 3))
     d = [A(P), B(P), C(P)]
 
-    check('1 N=2 is skin1.fillet_union exactly',
+    chk('1 N=2 is skin1.fillet_union exactly',
           float(np.abs(K.fillet_union_n([A, B], R_F)(P) - SK.fillet_union(d[0], d[1], R_F)).max()) == 0.0,
           'max difference 0.0')
 
     near = sum((x < R_F).astype(int) for x in d)
     sel = near <= 1
     m = float(np.abs(K.fillet_union_n(fs, R_F)(P) - np.minimum(np.minimum(d[0], d[1]), d[2]))[sel].max())
-    check('2 locality: equals min where at most one field is within r', m == 0.0,
+    chk('2 locality: equals min where at most one field is within r', m == 0.0,
           '%d of %d points, max difference %.1e' % (sel.sum(), len(P), m))
 
     ana = K.corner_volume_analytic(R_F)
     q = quad(K.fillet_union_n(fs, R_F))
-    check('3 the corner is the ball: r^3 (1 - pi/6) within 0.1 per cent', abs(q / ana - 1) <= 1e-3,
+    chk('3 the corner is the ball: r^3 (1 - pi/6) within 0.1 per cent', abs(q / ana - 1) <= 1e-3,
           'quadrature %.6f, closed form %.6f (%+.3f per cent)' % (q, ana, 100 * (q / ana - 1)))
 
     sym = (np.maximum(R_F, np.minimum(np.minimum(d[0], d[1]), d[2]))
            - np.sqrt(np.maximum(R_F - d[0], 0) ** 2 + np.maximum(R_F - d[1], 0) ** 2 + np.maximum(R_F - d[2], 0) ** 2))
     worst = max(float(np.abs(K.chained(fs, R_F, o)(P) - sym).max()) for o in itertools.permutations(range(3)))
-    check('4 the six chains ARE the symmetric form (associativity, refuting the order-dependence prediction)', worst <= 1e-12,
+    chk('4 the six chains ARE the symmetric form (associativity, refuting the order-dependence prediction)', worst <= 1e-12,
           'max difference over six orders %.1e' % worst)
 
     radii = {(0, 1): 0.5, (0, 2): 0.25, (1, 2): 0.5}
@@ -98,7 +98,7 @@ def main():
 
     vols = [quad(chained_unequal(o)) for o in itertools.permutations(range(3))]
     spread = (max(vols) - min(vols)) / max(vols)
-    check('5 UNEQUAL RADII ARE ORDER DEPENDENT (the open gap): at least 3 answers, spread >= 20 per cent',
+    chk('5 UNEQUAL RADII ARE ORDER DEPENDENT (the open gap): at least 3 answers, spread >= 20 per cent',
           len(set(round(v, 6) for v in vols)) >= 3 and spread >= 0.2,
           'volumes %s, spread %.1f per cent of the largest' % (', '.join('%.5f' % v for v in vols), 100 * spread))
 
@@ -111,7 +111,7 @@ def main():
         c = bool1.check((V, np.asarray(F, int)))
         m = np.all((V >= -1e-9) & (V <= R_F + 1e-9), axis=1) & (V.sum(1) > 0)
         err = float(np.abs(np.linalg.norm(V[m] - R_F, axis=1) - R_F).max()) if m.any() else float('nan')
-        check('6 mesh at h %.3f: closed, 0/0/0, corner within h/2' % h,
+        chk('6 mesh at h %.3f: closed, 0/0/0, corner within h/2' % h,
               bool(c['closed']) and int(c['boundary_edges']) == 0 and int(c['nonmanifold_edges']) == 0
               and int(c['flipped_edges']) == 0 and err <= h / 2,
               'bnd %d nm %d flip %d closed %s, corner error %.4f (h/2 = %.4f)'

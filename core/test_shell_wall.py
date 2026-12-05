@@ -34,7 +34,7 @@ from trim1_shell import load_loop       # noqa: E402
 PASS = []
 
 
-def check(name, ok, detail=''):
+def chk(name, ok, detail=''):
     print(('PASS  ' if ok else 'FAIL  ') + name + ('   ' + detail if detail else ''))
     PASS.append(bool(ok))
 
@@ -48,39 +48,39 @@ def main():
         r = sw.report(V, F, t)
         c = r['chk']
         tag = 'lv %d t %.2f' % (lv, t)
-        check('1 counts %s: 0 boundary / 0 non-manifold / 0 flipped / closed' % tag,
+        chk('1 counts %s: 0 boundary / 0 non-manifold / 0 flipped / closed' % tag,
               int(c['boundary_edges']) == 0 and int(c['nonmanifold_edges']) == 0 and int(c['flipped_edges']) == 0
               and bool(c['closed']),
               'bnd %d nm %d flip %d closed %s' % (c['boundary_edges'], c['nonmanifold_edges'], c['flipped_edges'], c['closed']))
-        check('2 volume law %s: |V/(A t - intH t^2) - 1| <= 1%%' % tag, abs(r['rel2']) <= 0.01,
+        chk('2 volume law %s: |V/(A t - intH t^2) - 1| <= 1%%' % tag, abs(r['rel2']) <= 0.01,
               'rel %+.4f%%  V %.4f  law %.4f' % (100 * r['rel2'], r['vol'], r['A'] * t - r['intH'] * t * t))
         Hmean = r['intH'] / r['A']
         # The signed direction is asserted at every case; the magnitude only where the patch's own area has converged (level 4).
         # The agreement is limited by the patch's faceting, not by the wall: at level 3 the patch's area is 0.5 per cent below
         # its converged value and the deficit misses its prediction by 0.63 points, at level 4 by 0.17. A 0.5-point band at
         # level 4 is therefore a statement about the wall; the same band at level 3 would be a statement about the mesher.
-        check('3 first-order deficit %s: V/(A t) below 1 by Hmean t (%.4f%%)%s' % (tag, 100 * Hmean * t,
+        chk('3 first-order deficit %s: V/(A t) below 1 by Hmean t (%.4f%%)%s' % (tag, 100 * Hmean * t,
               ', within 0.5 pt' if lv == 4 else ''),
               r['rel1'] < 0.0 and (abs(r['rel1'] + Hmean * t) <= 0.005 if lv == 4 else True),
               'rel %+.4f%%  predicted %+.4f%%' % (100 * r['rel1'], -100 * Hmean * t))
         # The worst measured share in the four cases is 0.65 per cent (level 3, t = 1). The assertion is set at 1.0 per cent so
         # that it fails on a change that spreads or doubles the folded area, and the measured value is printed beside it.
-        check('5 fold area share %s <= 1.0%%' % tag, r['fo']['area_share'] <= 0.01,
+        chk('5 fold area share %s <= 1.0%%' % tag, r['fo']['area_share'] <= 0.01,
               '%d inverted, %.4f%% of the area' % (r['fo']['count'], 100 * r['fo']['area_share']))
 
     # 7 and 8: the fold control is the normal weighting. Level 3 at t = 0.1 is the case the angle weighting takes to zero, and
     # the comparison against area weighting is asserted so that a revert to it fails here rather than in a report.
     V3, F3 = sw.surface(3, S, loop)
-    check('7 no fold at lv 3 t 0.10 with angle-weighted normals', sw.folds(V3, F3, 0.1)['count'] == 0,
+    chk('7 no fold at lv 3 t 0.10 with angle-weighted normals', sw.folds(V3, F3, 0.1)['count'] == 0,
           '%d inverted' % sw.folds(V3, F3, 0.1)['count'])
     a4 = sw.folds(V3, F3, 0.2)['count']
     b4 = sw.folds(V3, F3, 0.2, sw.vertex_normals(V3, F3, 'area'))['count']
-    check('8 angle weighting folds strictly less than area weighting (lv 3 t 0.20)', a4 < b4,
+    chk('8 angle weighting folds strictly less than area weighting (lv 3 t 0.20)', a4 < b4,
           'angle %d, area %d' % (a4, b4))
 
     V, F = sw.surface(4, S, loop)
     fo = sw.folds(V, F, 0.1)
-    check('4 any fold sits at the trim rim (lv 4 t 0.10)', fo['count'] == 0 or fo['near_rim'] >= 0.8 * fo['count'],
+    chk('4 any fold sits at the trim rim (lv 4 t 0.10)', fo['count'] == 0 or fo['near_rim'] >= 0.8 * fo['count'],
           '%d inverted, %d within two cells (%.3f)' % (fo['count'], fo['near_rim'], fo['h']))
 
     V0, F0 = sw.surface(0, S, loop)
@@ -89,7 +89,7 @@ def main():
     n = n / np.linalg.norm(n, axis=1)[:, None]
     # normals from cross products of coordinates ~25 carry ~1e-12 of relative noise; a real curvature at level 0 would show
     # more than 1e-6, so 1e-9 separates "a plane to double precision" from "a surface".
-    check('6 level 0 is a plane, not a refinement level', float(np.abs(n - n[0]).max()) < 1e-9,
+    chk('6 level 0 is a plane, not a refinement level', float(np.abs(n - n[0]).max()) < 1e-9,
           'max normal deviation from the first face %.2e' % float(np.abs(n - n[0]).max()))
 
     bad = PASS.count(False)
