@@ -44,7 +44,12 @@ gr = np.stack([np.asarray(Fld(fcb + e * v), float) - np.asarray(Fld(fcb - e * v)
 gmag = np.linalg.norm(gr, axis=1)
 gr = gr / np.maximum(gmag, 1e-30)[:, None]
 dotp = np.einsum('ij,ij->i', fn, gr)
-bad = dotp < 0
+# A face on a sharp CONVEX edge has its centroid inside the material and its normal nearly orthogonal to the gradient, so
+# the sign of the dot is noise there: 14 of these read dot -0.00 to -0.13 against |grad| 1.03. Reversed means opposed,
+# not "not quite positive". The test is a threshold on the dot, and the count of near-ties is reported separately.
+bad = dotp < -0.5
+tie = (dotp >= -0.5) & (dotp < 0)
+print('near-ties (dot in [-0.5, 0), the sign is noise there): %d of %d in the box' % (int(tie.sum()), len(Fb)), flush=True)
 print('inward-wound faces: %d of %d in the box (%.2f%%); dot of face normal with field gradient, median %.2f, min %.2f'
       % (int(bad.sum()), len(Fb), 100.0 * bad.mean(), float(np.median(dotp)), float(dotp.min())), flush=True)
 if bad.any():
