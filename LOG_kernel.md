@@ -166,3 +166,23 @@ in the kernel; it should be in the sweep_field docstring until the cap is fixed.
 REGRESS with SWEEP_CAP=0: 7 arrays changed, max|diff| 0.0122 - horse, flat, round, roll, pieces, pieces_phi, integer.
 That is the BAND, which is deliberate and is the intended change of this commit. With SWEEP_CAP=1 it is 8, the extra one
 being shape_round, which is the cap geometry.
+
+## 16:35 - surf1.ring_at on the stair's own case: 24/24 stations, 0.0000 mm, and the two ways it was silently wrong
+The stair exam was waiting on this and I did not read notes/ at the start of the run, so it waited. Read notes/ first.
+- HELIX RAIL, the stair's shape: r 1.0 m, 0.3 m rise per turn, 3 turns, 24 stations, 24-sided 20 mm section, caps both
+  ends. 24/24 stations resolve, worst height error 0.0000 mm against the centreline. A query between two stations
+  refuses at both a 0.1 mm and a 20 mm tolerance. core/test_ring_at.py ALL OK.
+- THE CALLER'S TRAP, and it is the request's own class: pass the MESH's station centres (surf1.curve_points(path,
+  stations), placed by ARC LENGTH), never path[i] sampled by parameter. My first test did the latter and resolved 1 of 24
+  stations - the same resampling mismatch that produced the 0.0751 m going and the 19 mm-low handrail.
+- FINDING 1, an end station refused while every middle one worked: 22/24. A capped tube has a vertex exactly at the
+  query point, so the nearest shell was that single vertex and the ring around it was never reached. A vertex at the query
+  is now skipped as a cap centre. The population the helper's input shape excluded was the ends of the object.
+- FINDING 2, and it is the failure the request itself calls worst: a query far from any station returned the nearest
+  three vertices as exact. A silent guess where a refusal belonged. Two refusals now: the shell's centroid must sit
+  within 25% of its radius of the query (a station ring is centred on it, a corner or a cap fan is not), and a shell under
+  three vertices is refused. Both print the number they failed on.
+- The `d_next - d0 <= tol` branch is GONE. It could not fire: sel is every vertex with ds <= d0 + tol, so the first one
+  outside always has d_next - d0 > tol. The two-station case is caught by the SVD slab check (the shell within tol spans
+  a slab along its thinnest axis) and by nothing else. A branch that reads like a guard and never runs is worse than no
+  branch: the next reader tests it, sees it pass, and concludes the case is covered.
