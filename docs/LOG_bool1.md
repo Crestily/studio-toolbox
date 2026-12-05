@@ -2661,3 +2661,29 @@ THE PATTERN TO COPY ALREADY EXISTS IN THIS REPO, twice, and both are refusals ma
 The toolbox already knows this shape: say it at the point of declaration, with the two numbers that are equal, instead of discovering it as a
 raise at union_many level 7. windows() needs the same treatment for depth vs wall: refuse `depth == wall`, or add the margin in the tool and let
 the caller keep passing the wall thickness.
+
+## 8:36 PM - RETRACTION: the depth experiment was not one variable, and with one variable the margin makes it WORSE
+
+I claimed depth 0.240 raises and 0.242 / 0.238 build clean, on the same tree in one session. That was wrong, and the fault is the harness, not the
+arithmetic. The old windows() read `if wall: depth = wall`, so every one of those runs used depth = wall = 0.240 whatever I passed. The two
+"clean" runs and the failing run were THE SAME CONFIGURATION - one measured standalone, the other inside the build. I compared a harness, not a
+depth, and reported it as a cause.
+
+RE-MEASURED PROPERLY: the margin is now a parameter (CUT_MARGIN), so one variable really moves, same tree, same session, same process:
+
+    CUT_MARGIN 0.000 -> depth 0.2400 -> CLEAN 3716 faces, 0 bnd   (44.7 s)
+    CUT_MARGIN 0.002 -> depth 0.2420 -> RAISE union_many level 6, 3 boundary edges   (18.5 s)
+
+and the 0.242 raise reproduces 3 runs out of 3 in fresh processes, while 0.240 is clean twice in fresh processes. So in isolation the margin
+makes mass 2's own windows call WORSE, and depth == wall is NOT what fails there.
+
+WHAT IS STILL TRUE:
+  - adv1.windows subtracts the cutters and the hollowing box in one pass, and with `wall` set the cutter depth equals the wall thickness. The
+    coincidence is real geometry; it is just not sufficient to produce the defect.
+  - the build still dies inside adv1.windows, at union_many level 7, and it does so in the build and not standalone. THE DISCRIMINATOR IS THE
+    BUILD CONTEXT AND IT IS NOT ISOLATED. The mass-2 standalone call at the same numbers is clean, so the failing call may not even be mass 2.
+  - the 2 mm margin and the 2 mm cavity move are both WITHDRAWN as fixes: the margin is measured worse in isolation, the cavity move was measured
+    to leave a membrane, and neither is on a proved cause.
+
+The margin edit was NOT committed (saved at /tmp/margin_attempt.patch); the tree is back at 577b4b8 plus this log entry. The refusal half of
+that edit (declaring depth and wall together) is still a real defect and still worth doing, but it is a cleanup, not a fix for this.
