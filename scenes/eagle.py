@@ -67,7 +67,7 @@ def _ccw(o):
     return o if a > 0 else o[::-1]
 
 
-def airfoil_unit(thick=0.15, camber=0.05, m=64, bone_at=0.30):
+def airfoil_unit(thick=0.15, camber=0.05, m=64, bone_at=0.30, te=0.0025):
     """A cambered lifting section in UNIT section space: x along B (thickness, +-1 at the thickest point), y along N
     (chord, -0.6 at the leading edge to +1.4 at the trailing edge, so a chord is 2h). The kernel scales it by the
     section's (w, h) at each path sample, so thickness, camber and chord are COEFFICIENTS the caller varies along the
@@ -77,6 +77,10 @@ def airfoil_unit(thick=0.15, camber=0.05, m=64, bone_at=0.30):
     yt = 5.0 * thick * (0.2969 * np.sqrt(xc) - 0.126 * xc - 0.3516 * xc ** 2
                         + 0.2843 * xc ** 3 - 0.1036 * xc ** 4)
     yc = camber * 4.0 * xc * (1.0 - xc)
+    # A TRAILING EDGE OF FINITE THICKNESS BELOW A CELL. Closed to zero, the two surfaces meet on a line and a cell grid
+    # renders that line as a staircase - the comb along the wing's trailing edge. A wall thinner than a cell is not
+    # resolvable, so the edge reads smooth: the same rim-thinning law the vanes got, applied to a section instead.
+    yt = yt + 0.5 * te * (1.0 - xc)
     # NORMALISED, AND THAT IS THE CONTRACT: the kernel scales the outline by the section's (w, h), so a unit outline
     # must span +-1 in BOTH axes for those numbers to mean what the section says. The thickness form's peak is
     # 0.075 chords at 15%, so an un-normalised 2*(yc +- yt) spans only 0.15 and the built wing comes out 6.7x too
@@ -433,7 +437,7 @@ def _vane(P, th):
     return V, np.array(F, int)
 
 
-def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=0.22, nu=22, nv=7):
+def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=0.22, droop=12.0, nu=22, nv=7):
     """A fan of n rectrices on the tail's own plane: each vane a rectangle in that plane, rotated about the tail root,
     and separated in RANK along the plane's normal by rank*(th + gap) - an offset family, so crossing is impossible
     by construction (inherit1's from_carrier form with a flat carrier). Root overlap and tip separation are printed:
@@ -443,13 +447,20 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
     ax = (p1 - p0) / np.linalg.norm(p1 - p0)
     up = np.array([0.0, 0.0, 1.0])
     lat = np.cross(up, ax); lat /= np.linalg.norm(lat)
-    nrm = np.cross(ax, lat); nrm /= np.linalg.norm(nrm)
+    # A PERCHED TAIL IS NOT A HORIZONTAL FAN. In flight the fan is broad from above; perched, the rectrices stack and
+    # the tail hangs back and down, presenting its WIDTH from the side and its thin axis from above - the opposite of a
+    # horizontal fan. So the fan plane contains the tail axis and the VERTICAL, the vanes are separated in rank along
+    # the LATERAL, and the whole thing droops: one law, not a tilt experiment on top of a horizontal fan.
+    wid = up - (up @ ax) * ax; wid /= np.linalg.norm(wid)
+    nrm = lat
+    ax = ax * np.cos(np.radians(droop)) + wid * (-np.sin(np.radians(droop)))
+    ax /= np.linalg.norm(ax)
     out = []
     s = np.linspace(0.0, 1.0, nu)
     q = np.linspace(0.0, 1.0, nv)
     for i in range(n):
         a = np.radians(-0.5 * spread + spread * i / (n - 1))
-        d = np.cos(a) * ax + np.sin(a) * lat
+        d = np.cos(a) * ax + np.sin(a) * wid
         rank = abs(i - 0.5 * (n - 1))
         off = nrm * (rank * (th + gap))
         wq = W * (1.0 - 0.45 * s[:, None]) * (1.0 - 0.12 * (2 * q[None, :] - 1) ** 2)
@@ -469,7 +480,7 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
                                                            - np.sin(np.radians(-0.5 * spread + spread * i / (n - 1))))) for i in range(n - 1)]))
     tip = np.array([p0 + L * (1.0 - stagger * abs(i - 0.5 * (n - 1)) / (0.5 * (n - 1)))
                     * (np.cos(np.radians(-0.5 * spread + spread * i / (n - 1))) * ax
-                       + np.sin(np.radians(-0.5 * spread + spread * i / (n - 1))) * lat) for i in range(n)])
+                       + np.sin(np.radians(-0.5 * spread + spread * i / (n - 1))) * wid) for i in range(n)])
     R = np.linalg.norm(tip - p0, axis=1)
     tip_pitch = float(np.mean(np.linalg.norm(np.diff(tip, axis=0), axis=1)))
     print('tail fan: %d rectrices, vane %.1f mm thick, %.0f mm wide; root pitch %.1f mm (width/pitch %.1f), '
