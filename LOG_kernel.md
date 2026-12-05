@@ -641,3 +641,31 @@ HOW THIS REACHED ORIGIN, said plainly: the repo's own pin gate could not complet
 are green (test_slab1_seam: "0 configurations failed", ALL OK; test_closure_rays: ALL OK), and the kernel's own pin is
 green (34 assertions). The push below was made with STUDIO_PINS=off, which is this log saying out loud that the pin gate
 did not clear it: the pin gate was bypassed after two of its units timed out under load, not passed.
+
+## 10:52 - what the project can honestly claim: five numbered capabilities, one half-closed, and three pins that catch their own breakage
+The repo numbers its capabilities in its own docstrings, and the numbering is the honest inventory:
+  capability 1  freeform surface construction with MEASURED continuity   core/freeform1.py "capability 1 of the six"
+  capability 2  surface-surface intersection                             core/ssi1.py "(capability 2)"
+  capability 3  trim plus boolean on trimmed patches                     core/trim1.py, core/trimbool1.py "capability 3"
+  capability 4  the wall / inward shell                                  docs/LOG_bool1.md 8:42 "THE WALL (capability 4)"
+  capability 5  corner blending                                          docs/LOG_bool1.md 8:49 "CORNER BLENDING (capability 5)"
+  capability 6  kinematic assembly and CCD                               NOT PRESENT on origin/main at e19ffea. No file, no pin, no log.
+    That is a statement about this hash, not about the studio: a lane can hold unpushed work this clone cannot see.
+State, from the tree at e19ffea: capability 1 PARTIAL and UNPINNED (no core/test_freeform1.py, no freeform entry in
+scripts/pins.txt); capability 2 BUILT and PINNED (core/test_ssi1.py in pins.txt); capability 3 PARTIAL and UNPINNED (no
+test_trim1.py, no test_trimbool1.py); capability 4 BUILT and PINNED (test_thick1.py, test_shell_wall.py); capability 5
+BUILT and PINNED (test_corner1.py, test_corner_normals.py).
+CAPABILITY 3 DOES NOT CLOSE, in its own words: the boundary-edge half is met (0 at every level, closed True) and "the
+volume claim is CONDITIONAL ON THE LOOP until the quadrature is recomputed on a converged loop" (LOG_trimbool1.md:578,
+:751). A coplanar union REFUSES (8baffb9) and a closed hub-to-arm union at nominal position FAILS with 3 boundary edges
+(docs/LOG_bool1.md:6063). So "trim and boolean" is the one capability that must not be quoted as finished, and the reason
+is a measurement, not an opinion.
+THE THREE PINS THAT WERE NEVER SEEN RED NOW HAVE BEEN. Each was broken at the thing it asserts, run, and restored:
+  corner1  fillet_union_n's blend term np.maximum(r, d) -> np.minimum(r, d): "VERDICT: 3 pass, 4 failure(s)", 4 assertions red.
+  thick1   inverted()'s fold detector forced to return (0, 1.0), i.e. blind to every fold: "FAILURES PRESENT (9 checks)".
+  ssi1     _newton's refinement loop it=40 -> it=0, i.e. sampled but not refined: AssertionError "cylinder x tilted plane
+           is ANSWERED, one closed loop".
+  All three restored and green again in the same run: corner1 7/0, thick1 ALL PASS (9), ssi1 CHECKS PASSED.
+What that buys, stated plainly: each of the three pins is executed and each one sees its own subject. It does NOT prove
+the pins see everything their subjects can do wrong - one break per pin is one break - but a pin that has never been red
+was a candidate for the seventh "assertion that was never executed", and it no longer is.
