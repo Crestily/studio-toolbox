@@ -3137,3 +3137,24 @@ THE CHAIN, each link measured and none inferred:
 
 So the ladder is still the author of the near-miss, one level down, and the last step's ladder is pure cost. That is a finding about where
 to look, not a fix: the candidate remains the rule that a retry must move along the normal of the plane it means to separate, or refuse.
+
+## 10:12 PM - THE WHOLE MERGE IS CLEAN WHEN THE NUDGE IS NEUTRALISED: 0 defects, 2774 faces, 9.1 s against a raise at 104 s
+
+Experiment (analysis only, nothing changed in the code): union_many on the captured 176 operands, with a wrapper on union that remembers the
+unmoved second operand and a wrapper on _bool_once that SNAPS any nudged copy back to it. The ladder still runs; every translation it makes
+is cancelled before the boolean sees it.
+
+    union_many, nudges neutralised -> CLEAN 2774 faces, 0 nm, 0 flipped, 0 boundary, 9.1 s, exactly 1 nudge attempt neutralised
+    the same 176 operands with the ladder as it is -> RAISES at level 7 after 104.0 s
+
+So ONE nudge, at one level of the tree, is the difference between a clean 2774-face result in 9.1 s and a failure at 104 s. Not the
+coplanarity on its own, not the tree shape, not the order: the translation.
+
+WHAT THIS DOES NOT SAY, stated before anyone reads it as a fix:
+  - It does not say the ladder is unnecessary. The ladder fires because SOME step's raw result had defects, so there is a real defect at that
+    step that the nudge was called for; neutralising the nudge lets the code fall through to the re-weld ladder, and the clean result may be
+    the RE-WELD's rather than the raw boolean's. I did not isolate which: LAST at the end of the run shows retry_how None, reweld_mult None,
+    retries 0, because LAST is per-call and the final union was clean, so the per-step repair history is not recoverable from it.
+  - The next experiment is therefore to record, per merge step, which repair ran (nudge / re-weld / fin drop / peel) and whether the step's
+    RAW result was clean, so the 9.1 s clean can be attributed. That is a measurement, not a change.
+  - Snapping a nudged operand back is not a legitimate behaviour for the tool: it is an instrument used here to remove one variable.
