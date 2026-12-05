@@ -3905,3 +3905,16 @@ All 16 cutter faces, pieces and kept area:
 So the faces that contribute nothing are the eight 0.72 m^2 faces of the slab - one piece each, and every one of them reads OUTSIDE the stone. They are correctly dropped: nothing is missing there. All kept cutter area is 207.72 m^2, and every kept piece is on the four 35.58 m^2 and four 17.79 m^2 faces.
 
 That withdraws the lead recorded at 12:50 AM ("part of the cut surface is missing and the stone's seam vertices fall in the gap"). Nothing in the classification is dropping cut surface: with every cutter piece tagged 0, `kB = (tagB == 0) & inB` keeps exactly the pieces whose centroid is inside the stone, and 198 dropped pieces are all outside it by construction. The 0.2907 m shortfall is therefore geometric and not a classification loss: the cutter side's piece boundary does not carry vertices where the stone's seam vertices are, which is the T-junction statement already in the log, not a missing surface.
+
+## 1:25 AM — why the cutter side has no vertex there: the pair was never made
+CONFIGURATION: pass-through case, pieces + weld + first area filter, repair not run, original frame, tol 1.346e-07.
+
+For each of the 48 ring vertices that are not coincident with a kept cutter-piece vertex: take the stone faces carrying that vertex, take the kept cutter pieces whose triangle contains the point, and ask whether that (stone face, cutter face) pair appears in the broad-phase list `_pairs` returned.
+
+- 0 of 48 have their pair in the list.
+- 37 of 48 have no kept cutter piece under them at all - they sit on the seam itself, where no kept piece covers the point, so for those the question is not yet well posed.
+- The remaining 11 sit directly under a kept cutter piece, and in all 11 the pair is absent from the broad-phase list.
+
+So the mechanism is upstream of the splitter's geometry: at those places the stone face and the cutter face were never handed to `_split_pieces` as a pair, so no split was attempted and the cutter side's boundary could not carry the stone's vertex. It is a pairing miss, not a split-parameter or tolerance question, and no amount of projecting vertices would have been reached by the current code path.
+
+Next question, and it decides whether a Steiner-point projection is even correct: is the cutter's piece boundary generated from a parameterisation that can be inverted onto the stone's seam, or from a different source? If the latter, the projection would have to be applied at every such junction forever, which is a statement about the library rather than about this seam.
