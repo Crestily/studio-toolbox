@@ -613,7 +613,7 @@ def _ol_spacing(w, h):
     return SWEEP_OUTLINE_DS / max(float(np.max(w)), float(np.max(h)), 1e-9)
 
 
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True, cap_len=None):
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True, cap_len=None, cap_fallback=True):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
     Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
     .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
@@ -637,9 +637,13 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     given). A flat fan (h tiny) gets a knife-edge cap from cap_depth * min(w, h); cap_len gives it a real depth.
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
     cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. THE ROUND CAP IS EXACT ONLY FOR
-    AN ELLIPTICAL SECTION (n = 2), and that is now an ASSERTION, not a comment: a section more than SWEEP_ELLIPSE_TOL (1%) of
-    min(w, h) from the ellipse of its own bounding box is REFUSED, with the measured deviation in mm and as a fraction, the path
-    position, and the three ways out. Measured case: h = 30 mm on a 10 mm wall ended in a 56 mm lens, 5.6x the wall.
+    AN ELLIPTICAL SECTION (n = 2), and that is checked rather than documented: a section more than SWEEP_ELLIPSE_TOL (1%) of
+    min(w, h) from the ellipse of its own bounding box BUILDS WITH A FLAT CAP, and the run prints the measured deviation in mm and
+    as a fraction, the path position and the tolerance. The object always builds - a check on a derived quantity must not refuse
+    the input it was derived from - and the derived choice is what degrades, in the open. cap_fallback=False is the only way to
+    get a refusal, and it is for a caller who explicitly demands a round cap and supplies no fallback. Measured case: h = 30 mm on
+    a 10 mm wall ended in a 56 mm lens, 5.6x the wall; the eagle's egg trunk (3.99 mm off) and its wing airfoil (46.5 mm, 238%)
+    are the objects the first, refusing version stopped.
     DISTANCE WITH shape=: every shape path (plain outline, key list, callable) measures exact distance in metres to the outline scaled by (w, h). Before this change a
     plain outline used unit-space distance times min(w, h), wrong by up to 23 mm (|grad| 0.2) at w/h = 5: shape1_test now gives +0.0100 where it gave +0.0080.
     The superellipse default (shape=None) used the same flawed first-order distance until SWEEP_METRIC_VERSION 2 (set env SWEEP_METRIC=1 to get the old one back).
@@ -689,9 +693,11 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         if kw_ is not None: w, h = kw_, kh_
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
     if cap == 'round' and not SWEEP_CAP_LIMIT:
-        # A documented "exact only for elliptical sections" is an assertion, not a comment: the cap is a half-ellipsoid of the
-        # section's bounding box, so a section that is not an ellipse gets an end that is not its own shape, and the caller is
-        # the only one who can know whether that matters. Refuse with the measured deviation instead of building it silently.
+        # A CHECK ON A DERIVED QUANTITY MUST NOT REFUSE THE INPUT IT WAS DERIVED FROM. The cap is derived from the section; the
+        # section is the caller's object. So a section outside the tolerance does not fail the build - the CAP degrades to flat
+        # and the run SAYS SO with the measured deviation. The object always builds; the derived choice is what changes, and it
+        # changes in the open. A refusal here stopped the eagle's egg trunk (3.99 mm off, 5.4%) and its wing airfoil (46.5 mm,
+        # 238%) - two objects that build perfectly well with a flat end - which is how this was found.
         _dv, _fr, _di = _ellipse_deviation(w, h, n, SHT)
         if _fr > SWEEP_ELLIPSE_TOL:
             # Name the way out the caller is already nearest, so the refusal is a next step and not a wall.
@@ -713,17 +719,20 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 _what = 'a keyed section'
             else:
                 _what = 'an outline of %d points' % np.asarray(shape).reshape(-1, 2).shape[0]
-            raise ValueError(
-                "cap='round' on a section that is not an ellipse: the round cap is a half-ellipsoid of the section's bounding "
-                "(w, h) with axial depth cap_depth * min(w, h), so it ends the sweep in the ellipse of that bounding box rather "
-                "than in the section's own shape. This section is %s and sits %.2f mm from that ellipse (%.1f%% of min(w,h) = "
-                "%.2f mm) at path position %.3f, against a stated tolerance of %.1f%% (%.3f mm at min(w,h) = %.2f mm). Measured "
-                "case: a section with h = 30 mm on a 10 mm wall ended in a lens 56 mm thick, 5.6x the wall. Ways out: cap='flat' "
-                "(the interim), cap_len to state the cap's depth in metres, or SWEEP_CAP=1 for the cap built as the sweep's own "
-                "limit, which follows the section and is 25 mm wrong near the tip.%s"
-                % (_what, 1000.0 * _dv, 100.0 * _fr, 1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])),
-                   float(u[_di]), 100.0 * SWEEP_ELLIPSE_TOL, 1000.0 * SWEEP_ELLIPSE_TOL * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])),
-                   1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), _near))
+            _msg = ("the section is %s and sits %.2f mm from the ellipse of its bounding (w, h) - %.1f%% of min(w,h) = %.2f mm "
+                    "- at path position %.3f, against a tolerance of %.1f%% (%.3f mm). The round cap is a half-ellipsoid of that "
+                    "bounding box, so it would end the sweep in a shape the section is not (measured: h 30 mm on a 10 mm wall "
+                    "ended in a 56 mm lens, 5.6x the wall).%s"
+                    % (_what, 1000.0 * _dv, 100.0 * _fr,
+                       1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), float(u[_di]),
+                       100.0 * SWEEP_ELLIPSE_TOL,
+                       1000.0 * SWEEP_ELLIPSE_TOL * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), _near))
+            if not cap_fallback:
+                raise ValueError("cap='round' was demanded with cap_fallback=False and " + _msg +
+                                 " A refusal belongs on the input, a fallback belongs on the derived choice: leave "
+                                 "cap_fallback=True (the default) and the object builds with a flat cap and this message.")
+            print('sweep_field: cap ROUND -> FLAT. ' + _msg + ' The object builds; the cap degraded, and this line says so.')
+            cap = 'flat'
     T, B, N = _frames(P, up)
     if roll is not None:     # twist the section about the path: roll(u) in radians (array or scalar), same sense as B -> N
         rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))

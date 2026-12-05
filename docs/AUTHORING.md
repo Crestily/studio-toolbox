@@ -456,3 +456,22 @@ And the corollary, from the same exercise: A MUTATION THAT DOES NOT MUTATE IS NO
 the injected line was a no-op - casting an edge key to int32 after computing it in int64 with an int32 face array, where the
 product had already wrapped before the cast. Say so plainly when it happens, or the next reader sees "1 survivor" and assumes a
 hole that is not there.
+
+## A refusal belongs on the input; a fallback belongs on the derived choice
+
+A check on a DERIVED quantity must not refuse the INPUT it was derived from. The cap is derived from the section; the section is
+the caller's object. So when the section is not an ellipse the right answer is not "refuse the object" - it is "degrade the cap,
+and say so with the measurement". The first version of that check refused, and it stopped the eagle's egg trunk (3.99 mm from its
+bounding ellipse, 5.4%) and its wing airfoil (46.5 mm, 238%), two objects that build perfectly well with a flat end. It also
+turned a tolerance into a switch with one working setting: "the section is an ellipse".
+
+So `sweep_field` builds round when the section is within tolerance, and otherwise builds FLAT and prints the deviation in mm, as a
+fraction of min(w,h), the path position and the tolerance. The object always builds; the derived thing degrades, in the open. The
+only refusal left is `cap_fallback=False`, for a caller who explicitly demands a round cap and supplies no fallback.
+
+This is not the same as the `feature_cells` refusal, which is kept loud: that one refuses a missing PRECONDITION, where the object
+genuinely cannot be built correctly. A refusal on the input protects the object; a refusal on a derived choice punishes it.
+
+And the pin lesson from the same fix: pin BOTH directions. A pin that only tested the refusal passed on the refusing version and
+told nobody it was breaking every scene. The two cases that matter are the ellipse that builds round with nothing said, and the
+airfoil that builds flat with its deviation reported.

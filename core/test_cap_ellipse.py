@@ -1,11 +1,15 @@
-"""Pin for the round cap's capability check: the cap is a half-ellipsoid of the section's BOUNDING box, so it ends a
-non-elliptical section in a shape the section is not. A limit nobody checks their own case against is the same as no limit, so
-the limit is now an assertion with the measured deviation in its message.
+"""Pin for the round cap's capability check, in BOTH directions: an ellipse builds round with nothing said, and a section that is
+not an ellipse BUILDS with a flat cap and a printed deviation.
 
-Measured case behind it: the capital's leaf passes h = 30 mm on a 10 mm wall, and every leaf in every render ended in a lens
-56 mm thick, 5.6x the wall, tapering over about 25 mm.
+Measured case behind it: the capital's leaf passes h = 30 mm on a 10 mm wall and every leaf ended in a lens 56 mm thick, 5.6x the
+wall, because the round cap is a half-ellipsoid of the section's BOUNDING box.
+
+And the correction behind the pin: the first version REFUSED the non-elliptical section, which stopped the eagle's egg trunk
+(3.99 mm off, 5.4%) and its wing airfoil (46.5 mm, 238%) - objects that build perfectly well with a flat end. A check on a derived
+quantity must not refuse the input it was derived from, so the cap degrades and the run says so. A pin that tested only the
+refusal would have passed on that version and told nobody.
 """
-import os, sys
+import io, os, sys, contextlib
 import numpy as np
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import core41 as C
@@ -19,74 +23,67 @@ def chk(name, cond, extra=''):
     ok = ok and cond
 
 ctrl = np.array([[0, 0, 0], [0, 0, 0.3], [0, 0, 0.6]], float)
+PROBE = np.array([[0.0, 0.0, 0.602]])          # just past the end: negative inside a cap, positive outside a flat end
 
-# ---- the measuring function: an ellipse measures zero, anything else measures its own deviation
+def build(section, **kw):
+    """sweep_field with stdout captured: (field, printed text)."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        f = C.sweep_field(ctrl, section, ds=0.005, **kw)
+    return f, buf.getvalue()
+
+# ---- the measuring function
 d2 = C._ellipse_deviation(np.array([0.010]), np.array([0.030]), np.array([2.0]))
 chk('an ellipse deviates from itself by nothing', d2[0] < 1e-12 and d2[1] < 1e-10, d2)
 d5 = C._ellipse_deviation(np.array([0.010]), np.array([0.030]), np.array([5.0]))
 chk('a superellipse with n = 5 deviates by millimetres, and says so as a fraction too', d5[0] > 0.001 and d5[1] > 0.1, d5)
 sq = np.array([[[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]]])
-dsq = C._ellipse_deviation(np.array([0.010]), np.array([0.010]), None, sq)
-chk('a square outline is far from its ellipse', dsq[1] > 0.2, dsq)
+chk('a square outline is far from its ellipse', C._ellipse_deviation(np.array([0.010]), np.array([0.010]), None, sq)[1] > 0.2)
 
-# ---- an ELLIPTICAL section gets the cap: the check does not fire on the case the cap was designed for
-f = C.sweep_field(ctrl, (0.010, 0.030, 2.0, 0.0, 0.0), ds=0.005, cap='round')
-Q = np.array([[0.0, 0.0, 0.6 + 0.004], [0.0, 0.0, 0.3], [0.0, 0.0, 0.62]])
-v = f(Q)
-chk('an elliptical section still builds, and the field is finite out in the cap', np.all(np.isfinite(v)), np.round(v, 4))
+# ---- DIRECTION ONE: an ellipse gets the round cap, and nothing is said
+f, out = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round')
+chk('an elliptical section builds ROUND', float(f(PROBE)[0]) < 0.0, float(f(PROBE)[0]))
+chk('and says nothing: no degradation line for a case the cap was designed for', 'ROUND -> FLAT' not in out, out.strip()[:80])
 
-# ---- a NON-ELLIPTICAL section is refused, with the deviation and the ways out in the message
+# ---- DIRECTION TWO: a section that is not an ellipse BUILDS, with a flat cap and the deviation on the record
+f5, out5 = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='round')
+chk('a superellipse with n = 5 BUILDS - the object is not refused', float(f5(PROBE)[0]) > 0.0, float(f5(PROBE)[0]))
+chk('the cap it got is FLAT, and the line says so', 'cap ROUND -> FLAT' in out5, out5.strip()[:60])
+chk('the line measures the deviation in mm and as a fraction', 'mm from the ellipse' in out5 and '% of min(w,h)' in out5,
+    out5[out5.find('sits'):out5.find('sits') + 80])
+chk('the line prints the tolerance as an absolute mm as well as a fraction',
+    'against a tolerance of 1.0% (' in out5, out5[out5.find('against a tolerance'):out5.find('against a tolerance') + 60])
+chk('the line names the section and the path position', 'superellipse with n = 5.00' in out5 and 'path position' in out5, '')
+chk('the line carries the measured 56 mm case', '56 mm' in out5 and '5.6x the wall' in out5, '')
+
+# ---- the only refusal is a caller who demands round AND supplies no fallback
 try:
-    C.sweep_field(ctrl, (0.010, 0.030, 5.0, 0.0, 0.0), ds=0.005, cap='round')
-    chk('a superellipse with n = 5 is REFUSED with cap=round', False)
+    C.sweep_field(ctrl, (0.010, 0.030, 5.0, 0.0, 0.0), ds=0.005, cap='round', cap_fallback=False)
+    chk('cap_fallback=False is the one refusal left', False)
 except ValueError as e:
-    m = str(e)
-    chk('a superellipse with n = 5 is REFUSED with cap=round', 'not an ellipse' in m, m[:80])
-    chk('the message measures the deviation in mm and as a fraction',
-        'mm from that ellipse' in m and '% of min(w,h)' in m, m[m.find('sits'):m.find('sits') + 90])
-    chk('the message names the section it refused', 'superellipse with n = 5.00' in m, m[:200])
-    chk('the message names the path position', 'path position' in m, m[m.find('path position'):m.find('path position') + 30])
-    chk('the message gives the three ways out', "cap='flat'" in m and 'cap_len' in m and 'SWEEP_CAP=1' in m, m[-160:])
-    chk('the tolerance is printed as an absolute mm as well as a fraction, so the comparison needs no arithmetic',
-        'against a stated tolerance of 1.0% (' in m and 'mm at min(w,h)' in m, m[m.find('against a stated'):m.find('against a stated') + 70])
-    chk('the message carries the measured case', '56 mm' in m and '5.6x the wall' in m, m[-200:])
+    chk('cap_fallback=False is the one refusal left', 'demanded with cap_fallback=False' in str(e), str(e)[:90])
+    chk('and that refusal names the rule', 'refusal belongs on the input' in str(e), str(e)[-140:])
 
-# ---- the ways out work
-C.sweep_field(ctrl, (0.010, 0.030, 5.0, 0.0, 0.0), ds=0.005, cap='flat')
-chk("cap='flat' is unaffected", True)
+# ---- the other ways out still work
 _keep = C.SWEEP_CAP_LIMIT
 try:
     C.SWEEP_CAP_LIMIT = 1
-    C.sweep_field(ctrl, (0.010, 0.030, 5.0, 0.0, 0.0), ds=0.005, cap='round')
-    chk('SWEEP_CAP=1 (the cap as the sweep own limit) is allowed: that cap follows the section', True)
+    f_lim, out_lim = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='round')
+    chk('SWEEP_CAP=1 keeps a real cap: the section-following cap is allowed and stays round',
+        'ROUND -> FLAT' not in out_lim and float(f_lim(PROBE)[0]) < 0.0, (out_lim.strip()[:60], float(f_lim(PROBE)[0])))
 finally:
     C.SWEEP_CAP_LIMIT = _keep
+f_flat, _ = build((0.010, 0.030, 5.0, 0.0, 0.0), cap='flat')
+chk("cap='flat' is unaffected", float(f_flat(PROBE)[0]) > 0.0, float(f_flat(PROBE)[0]))
 
-# ---- an OUTLINE section: an ellipse outline passes, a non-ellipse outline refuses and names its point count
+# ---- outlines: an elliptical outline keeps its cap, a non-elliptical one degrades and says so
 t = np.linspace(0, 2 * np.pi, 64, endpoint=False)
 ell = np.stack([np.cos(t), np.sin(t)], -1)
-C.sweep_field(ctrl, (0.010, 0.030, 2.0, 0.0, 0.0), ds=0.005, cap='round', shape=ell)
-chk('an elliptical outline passes', True)
-try:
-    C.sweep_field(ctrl, (0.010, 0.030, 2.0, 0.0, 0.0), ds=0.005, cap='round', shape=ell ** 3)
-    chk('a non-elliptical outline is REFUSED and the message names it as an outline', False)
-except ValueError as e:
-    chk('a non-elliptical outline is REFUSED and the message names it as an outline',
-        'not an ellipse' in str(e) and 'an outline of' in str(e), str(e)[:120])
-
-# the refusal names the way out the caller is already nearest, so it reads as a next step
-try:
-    C.sweep_field(ctrl, (0.010, 0.030, 2.2, 0.0, 0.0), ds=0.005, cap='round')
-    chk('a nearly-elliptical section is refused but told it is nearly there', False)
-except ValueError as e:
-    chk('a nearly-elliptical section is refused but told it is nearly there',
-        'Nearest:' in str(e) and 'nearly an ellipse (n = 2.20' in str(e), str(e)[-120:])
-try:
-    C.sweep_field(ctrl, (0.010, 0.030, 5.0, 0.0, 0.0), ds=0.005, cap='round', cap_len=0.004)
-    chk('a caller already setting cap_len is told it does not fix the shape', False)
-except ValueError as e:
-    chk('a caller already setting cap_len is told it does not fix the shape',
-        'not its shape' in str(e), str(e)[-150:])
+f_o, out_o = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round', shape=ell)
+chk('an elliptical outline builds round and says nothing', 'ROUND -> FLAT' not in out_o and float(f_o(PROBE)[0]) < 0.0, out_o.strip()[:60])
+f_s, out_s = build((0.010, 0.030, 2.0, 0.0, 0.0), cap='round', shape=ell ** 3)
+chk('a non-elliptical outline BUILDS flat and names itself as an outline',
+    float(f_s(PROBE)[0]) > 0.0 and 'an outline of' in out_s, out_s[out_s.find('section is'):out_s.find('section is') + 40])
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)
