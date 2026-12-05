@@ -727,3 +727,21 @@ one inward-wound face in the mesh is at a front hoof).
 
 **A dot in an image is not evidence of a defect until a measure that could produce it locates it.** Four instruments,
 four exclusions, one conclusion: look at the render path next, not the model.
+
+## The reversed faces were a near-tie, not a defect - the third withdrawal tonight
+
+`core/winding_probe.py`, every face in a 120 mm box around the front hoof at h = 0.008, no stride:
+
+- 1766 faces in the box.
+- 14 of them read dot(normal, field gradient) between -0.00 and -0.13 against |grad| 1.03, and **every one has its
+  centroid 4-7 mm inside the material.**
+- With "reversed" meaning OPPOSED (dot < -0.5): **0 of 1766.** Total area of the 14 near-ties: 0.000286 m2 of 0.0397 m2.
+
+So there are no faces wound into the material. The 14 are triangles on a sharp CONVEX rim, where the centroid of a
+triangle whose three vertices are all on the surface lies inside the material and the face normal is nearly orthogonal to
+the gradient - the sign of the dot is noise, and I read noise as a defect.
+
+**The "about 24 faces wound into the material" I reported to main is withdrawn.** It came from 1 sample in 8,055, and the
+sample happened to be a near-tie. Third withdrawal tonight, and all three are the same shape: a number produced by a test
+that could not distinguish its two outcomes (a 40 um grid measuring 10 um; an empty set read as a zero; a sign read at a
+near-tie). **A test whose two outcomes are one rounding apart is not a test.**
