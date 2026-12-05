@@ -102,6 +102,11 @@ if [ "$MODE" = "push" ]; then
 fi
 _t_gate=$(date +%s)
 if [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/gate.py" ]; then
+  # THREE WINDOWS, NOT ONE, and it says so in the output rather than in a doc: with origin moving every few minutes, --scope origin/main
+  # pulls OTHER agents' changed files into the pin set, so --gates alone can take most of a 120 s call. Measured tonight: gates ~20 s
+  # (mesh) + the scoped pin set (65-130 s), push seconds, the post-push blob check ~2 min for 1640 blobs. Run them as separate calls;
+  # an agent that discovers this by being killed learns the wrong lesson about its own work.
+  echo "NOTE: gates, push and the post-push blob check are THREE separate windows (~20 s mesh + 65-130 s scoped pins; push seconds; ~2 min blob check). Run --gates, then --push, in separate calls." >&2
   if ! gate_out="$(cd "$ROOT" && timeout "$GATE_BOUND" python3 scripts/gate.py --check --no-blobs 2>&1)"; then
     echo "$gate_out" >&2
     echo "PUSH BLOCKED BY scripts/gate.py (exit 5, or its ${GATE_BOUND}s bound expired). Fix the NEW open array(s) above, or if the defect is expected and owned, record it with: python3 scripts/gate.py --record" >&2

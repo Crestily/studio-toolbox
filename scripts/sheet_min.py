@@ -16,7 +16,13 @@ VN = np.zeros_like(V)
 for k in range(3): np.add.at(VN, F[:, k], fn)
 VN /= np.maximum(np.linalg.norm(VN, axis=1), 1e-30)[:, None]
 # CSR: vertex -> faces
-fl = F.ravel(); fo = np.tile(np.arange(len(F)), 3); o = np.argsort(fl); fl = fl[o]; fo = fo[o]
+# F.ravel() IS FACE-MAJOR (f0v0, f0v1, f0v2, f1v0, ...), so the face owning flat entry j is j // 3: np.repeat, not np.tile.
+# np.tile gave [0,1,0,1,0,1] against a two-face mesh where the answer is [0,0,0,1,1,1], so EVERY entry of this vertex->face table
+# named an unrelated face and every ring() below read the wrong faces. Found 2026-12-04 by main's tile/repeat sweep, the same fault
+# that was fixed in scripts/sheet_min_proved.py (0.9099 mm -> 1.2223 mm on the head).
+# AND THE CHECK IS MEMBERSHIP, NOT A COUNT: a count of faces per vertex agrees on all 154,152 vertices while every entry is wrong.
+fl = F.ravel(); fo = np.repeat(np.arange(len(F)), 3); o = np.argsort(fl); fl = fl[o]; fo = fo[o]
+assert (F[fo] == fl[:, None]).any(axis=1).all(), 'vertex->face table is wrong: some entry names a face that does not own that vertex'
 start = np.searchsorted(fl, np.arange(len(V) + 1))
 TG = spatial1.TriGrid(V, F, cell=0.004); tree = cKDTree(V)
 cand = []
