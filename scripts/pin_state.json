@@ -2,80 +2,85 @@
  "pins": {
   "core/test_cap_ellipse.py": {
    "last": "ALL OK",
-   "seconds": 0.21,
+   "seconds": 0.34,
    "status": "green"
   },
   "core/test_cellalign.py": {
    "last": "CELL ALIGNED ISOSURFACE: PASS",
-   "seconds": 0.32,
+   "seconds": 0.37,
    "status": "green"
   },
   "core/test_closure_rays.py": {
    "last": "ALL OK",
-   "seconds": 0.48,
+   "seconds": 0.62,
    "status": "green"
   },
   "core/test_formcheck_selfx.py": {
    "last": "ALL OK",
-   "seconds": 0.78,
+   "seconds": 0.88,
    "status": "green"
   },
   "core/test_iso1.py": {
    "last": "ALL OK",
-   "seconds": 1.47,
+   "seconds": 2.1,
    "status": "green"
   },
   "core/test_liveness1.py": {
    "last": "ALL OK",
-   "seconds": 0.05,
+   "seconds": 0.06,
    "status": "green"
   },
   "core/test_meshcount_int32.py": {
    "last": "ok: counters agree for int32 and int64 faces on 160000 vertices",
-   "seconds": 0.39,
+   "seconds": 0.42,
+   "status": "green"
+  },
+  "core/test_phasebias.py": {
+   "last": "ALL OK",
+   "seconds": 0.27,
    "status": "green"
   },
   "core/test_precond1.py": {
    "last": "ALL OK",
-   "seconds": 0.05,
+   "seconds": 0.06,
    "status": "green"
   },
   "core/test_prov1.py": {
    "last": "ALL OK",
-   "seconds": 0.14,
+   "seconds": 0.22,
    "status": "green"
   },
   "core/test_refine1.py": {
    "last": "ALL OK",
-   "seconds": 0.07,
+   "seconds": 0.09,
    "status": "green"
   },
   "core/test_ring_at.py": {
    "last": "ALL OK",
-   "seconds": 0.04,
+   "seconds": 0.06,
    "status": "green"
   },
   "core/test_sheet1.py": {
    "last": "ALL OK",
-   "seconds": 4.6,
+   "seconds": 6.53,
    "status": "green"
   },
   "core/test_terminal_radius.py": {
    "last": "ALL OK",
-   "seconds": 0.05,
+   "seconds": 0.08,
    "status": "green"
   },
   "core/test_thresholds.py": {
    "last": "ALL OK",
-   "seconds": 0.15,
+   "seconds": 0.27,
    "status": "green"
   },
   "core/test_window1.py": {
    "last": "ALL OK",
-   "seconds": 0.05,
+   "seconds": 0.07,
    "status": "green"
   }
  },
- "rev": "d5308fb",
- "ts": "2026-12-04T16:32:36"
+ "rev": "1634ed6",
+ "ts": "2026-12-04T16:37:57"
 }

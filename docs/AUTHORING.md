@@ -475,3 +475,18 @@ genuinely cannot be built correctly. A refusal on the input protects the object;
 And the pin lesson from the same fix: pin BOTH directions. A pin that only tested the refusal passed on the refusing version and
 told nobody it was breaking every scene. The two cases that matter are the ellipse that builds round with nothing said, and the
 airfoil that builds flat with its deviation reported.
+
+## Every measurement has a floor, and the floor is measured on the same instrument first
+
+The blend agent withdrew every volume line in its log because the floor under them had never been measured. Same field, no blend,
+meshed at grid phases 0.0 and 0.5 of a cell: 0.025159007 against 0.025175170 m3 - a bias of 1.616e-5 m3, which is 3.1 times the
+entire 90 degree fillet it was trying to measure. "Added volume against analytic" was noise divided by noise for a whole evening,
+and unlike the other instrument faults tonight this one has NO visible failure mode: the number looks like a number.
+
+So the extractor's phase bias is measured at the cell in use and printed beside the cell: `core/phasebias.py` builds the same field
+at phases 0.0 and 0.5 and prints "phase bias at this cell: X m3 (cell H m, phases 0.0/0.5)". It is a property of the field and the
+cell, so it is measured on the field being quoted rather than taken from a table, and no agent can quote a smaller local measure
+without seeing that it cannot.
+
+The general form: before quoting a number, measure what the instrument reports when the thing being measured is not there. A floor
+that is never measured is a floor that gets quoted through.
