@@ -171,7 +171,6 @@ def provenance(scene, export=None):
     print('  commit    %s' % commit)
     if export:
         print('  export    %s' % os.path.abspath(export))
-    return sha
         print('  export sha256 %s' % sha(export))
         print('  NOTE: the mesh audited below IS this exported array set, not a re-export. A viewer that packs a')
         print('        different mesh must be checked against this hash, or the audit is of a body nobody saw.')

@@ -2027,3 +2027,27 @@ pinches, never as a genus - the eagle's -9 was a fault indicator read as a measu
 GEOMETRY hash of the arrays because an npz is a zip with timestamps: the same mesh can hash differently twice, so
 "identical export hash" was never the determinism proof it looked like. Geometry hash of the audited export:
 7128ee0c2499b7947e65ada7283cfc2529ccd0f9f7b28a7a5650bc69401cb076.
+
+## sheet_from_grid does not carry a sharper tip than the live vane, and audit1 had a syntax error in a pushed commit (Saturday 5 December, 00:57)
+
+THE MEASUREMENT THE DEAD COPY EARNED. Same rectrix grid, both shell builders, four tip widths, audited each time:
+
+    tip width    live _vane (hand-written)                 inherit1.sheet_from_grid
+     100 %       closed yes bnd 0 deg  0 chi +2            closed yes bnd 0 deg  0 chi +2
+      50 %       closed yes bnd 0 deg  0 chi +2            closed yes bnd 0 deg  0 chi +2
+      15 %       closed yes bnd 0 deg  0 chi +2            closed yes bnd 0 deg  0 chi +2
+       0 %       closed yes bnd 0 deg 22 chi +2            closed yes bnd 0 deg 22 chi +2
+
+THEY ARE THE SAME OPERATOR ON THIS INPUT. `sheet_from_grid` does not carry a point that the hand-written copy cannot,
+so PRIM_TIP_FLOOR is a real mesher limit and not a constraint that an existing operator had already removed. Both
+collapse at a 0 % tip with exactly 22 degenerate triangles. The operator is therefore redundant on the feather rather
+than better, and the eagle is not wrong to have run the hand-written one - but a dead copy of a better-intentioned
+operator is still a liability, and the note at its old site says so. It is NOT deleted: `core/test_sheet_solid.py`
+exercises it, so removing it is its own change with its own gate.
+
+AND A NEAR MISS OF MINE, WORTH MORE THAN THE MEASUREMENT. When I added the geometry hash I left a stray `return` inside
+`provenance()` and committed audit1.py with an IndentationError - a pushed commit whose module cannot be imported. It
+surfaced one call later when a probe tried to import it. The audit that printed 0/0/0 had already run, so no number
+was produced by broken code, but the tool was unimportable for two commits. The gate that would have caught it is the
+same one this log keeps asking for: import what you are about to commit, or run its test, in the same command that
+commits it.
