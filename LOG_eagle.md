@@ -1048,3 +1048,46 @@ millimetres, stronger about the fault, and that is the right trade.
 
 The probe now prints `cap`, `cap_follow` and `tip_search` before it measures, so the cap state travels with the number
 instead of depending on the reader to remember which night it was taken.
+## A SECTION IS NOT A VIEW, AND THE CUT REFUSES THE FEATHER: THE VANE IS NOT A SOLID
+
+Asked for the fifth panel, I rendered the side view with the body dropped (`--show extras`), which is the only camera
+placement that looks down the span. It does not show a section. Looking along the span projects the whole wing onto its
+thickness: the feathers read as one band 469 mm long and about 20 mm tall, which is the planform EDGE-ON plus the lift,
+not a chord-thickness section at a station. No camera can produce a section, because a section is a CUT, not a view.
+
+The toolbox has the operator: `bool1.cut_plane(M, point, normal, keep='below', cap=True)`. It refuses every feather
+vane:
+
+    bool1.InputError: operand A is not a valid solid: 35 edges with inconsistent winding (some faces are flipped
+    relative to neighbours)
+
+Measured on the built scene, cell 10.0 mm, parts 11 (right wing outermost primary) and 17 (its mirror), EH=0.010:
+
+| part | verts | faces | edges | non-manifold | inconsistent winding |
+|---|---|---|---|---|---|
+| 11 | 216 | 428 | 642 | 0 | **46** |
+| 17 | 216 | 428 | 642 | 0 | **46** |
+
+`bool1.validate` reports 35 on the same parts; my count is 46 of 642 raw edges before its weld and degenerate
+tolerance. Both numbers are the same fault; the count is instrument-dependent and the verdict is not.
+
+**The flipped faces are not a tip defect.** Their edge midpoints span the vane's whole length (y 0.5295..0.8292, the full
+300 mm) and its whole thickness (z 0.2965..0.3170), all at valence 2. A rounded tip built wrong would cluster at one end;
+this is scattered through the sheet.
+
+**It is not the carrier dispatch either.** `ETAILCARRY=1` (the fan as BANDS through `inherit1.from_carrier`) and
+`ETAILCARRY=0` (the fan built by hand) give the SAME 216 verts, 428 faces and the SAME 35 invalid edges. The two paths
+share the sheet's own mesh, so the fault is in the sheet net's `mesh()`, downstream of both the carrier parameterisation
+and the fan layout - which is why the band-parameter bug could be fixed without touching it.
+
+What this costs, and it is the reason it matters more than a cosmetic winding: a non-solid is refused by every solid
+operation. No boolean, no cut, no section, no volume, and **no meaningful inside/outside** - so the shell test's failed
+control (9 of 416 inside at a 5 mm separation) is most likely not a weak instrument but a membership test run on an
+object whose inside is undefined. The fairing at the wing root, the section vocabulary and the membership instrument all
+sit downstream of this one fault.
+
+Also measured this run, on the same cell: **the render is killed by memory with no error.** 900 x 900 at ss=2 dies at
+exit 137 (SIGKILL) about 3 s into the render, after the build printed "mesh 7258 verts 14557 faces built in 36.3 s" and
+the bounds - nothing on stdout says why, and the file is simply absent. 560 x 560 at ss=1 renders the same scene in 63 s
+(2.5 M splat points, median radius 1.0 px). The render's memory scales with W x H x ss^2 with no ceiling and no message,
+which is the CLIP's class of fault again: a failure that looks like success unless you check for the file.
