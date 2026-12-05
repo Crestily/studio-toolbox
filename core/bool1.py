@@ -925,6 +925,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     # This is a reporting change only: no coordinate, no tolerance, no split decision moves, and the geometry is identical before and after.
     _tj = dict(examined=0, splits=0, rounds_used=0, open_before=None, open_after=None, exit='rounds-exhausted')
     new = []; new_face = []; _pieces_all = []   # carried across rounds: a face lost in round 2 may be tiled by a piece round 1 added
+    _losses = []; _losses_committed = []   # losses are recorded mid-loop and DECIDED at pass end, against the committed body
     _F0 = F.copy(); _F0row = {tuple(sorted(int(x) for x in t)): i for i, t in enumerate(F)}   # the pass's own input, kept for the full accounting
     for _ in range(rounds):
         d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
@@ -954,7 +955,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         _tj['splits'] += int(found)
         if not found:
             _tj['exit'] = 'no-splits-found'; break
-        keep = np.ones(len(F), bool); _pieces_all.extend(new); new = []; new_face = []
+        keep = np.ones(len(F), bool); _pieces_all.extend(new); new = []; new_face = []; _losses = []
         _kid = np.nonzero(keep)[0]; _BP = V[F[_kid]] if len(_kid) else np.zeros((0, 3, 3)); _Blo = _BP.min(1) if len(_BP) else None; _Bhi = _BP.max(1) if len(_BP) else None   # _kid hoisted with the boxes: keep changes during the round (drops), so re-deriving it per face would misalign index and box   # the kept faces' coordinates and boxes, hoisted once per round: the coverage test below runs per lost face and must not rebuild them   # new_face: the face each entry of `new` was cut from, so the pieces a single face contributed can be identified and rolled back together; _pieces_all: every piece any earlier round of this pass added, so a tiling partner from an earlier round is in scope
         for f in splits: keep[f] = False
         # A SPLIT MUST NOT EMIT A TRIANGLE THAT ALREADY EXISTS. Measured 6:09 PM: this function took the 2 over-used edges the weld leaves
@@ -1105,45 +1106,16 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 _p = V[F[f]]
                 _meas = float(np.linalg.norm(np.cross(_p[1] - _p[0], _p[2] - _p[0])))
                 _thr = tol * tol * 0.01
-                # THE EXEMPTION IS A TILING, NOT A DUPLICATE AND NOT A DEGENERACY (main, 3:05 AM). A face that is split shares a
-                # directed edge with its own pieces, so `dupe_directed_edge` firing on a face whose third vertex is elsewhere is a
-                # TILING signature read as a duplicate signature. The check needs no chosen number: the pieces gained in this pass
-                # must sum in area to the face that left. Area equality inside the face implies boundary equality except on a set
-                # of measure zero, so area is the whole test and the boundary is a consequence, not a second tolerance. Geometry
-                # tests use the pass's own tol; the area comparison is a floating-point equality against the face's own measure.
-                _tiled = 0.0; _npz = 0
-                if (len(new) or _pieces_all) and _meas > 0.0:
-                    # COVERAGE, NOT STRICT CONTAINMENT (measured 3:41 AM): a piece that overshoots the face by a rounding hair covers
-                    # it, and an all-vertices-inside test calls that a miss - face (336, 974, 342) was covered to 100.02 per cent of
-                    # its own measure and read as untiled. Intersection area per piece, summed; summing pieces rather than measuring
-                    # the union makes this an UPPER BOUND on coverage, stated.
-                    # THE QUESTION IS "DOES THE BODY NOW CONTAIN THE FACE'S TILING", NOT "DID THIS PASS TILE IT" (main, 3:08 AM; the
-                    # same scope error as the per-round check, one level up: a tiling partner added by an EARLIER PASS is on the body
-                    # and is not in this pass's pieces). Candidates are the body as it stands at this moment - the kept faces plus the
-                    # pieces this round has added so far - and the face itself is excluded by triple.
-                    # The kept faces are hoisted once per round (_BP/_Blo/_Bhi); the pieces this round has added so far are few and are
-                    # tested directly. The face itself cannot be among them: it is scheduled, so keep[f] is False.
-                    _flo = _p.min(0); _fhi = _p.max(0)
-                    if len(_BP):
-                        _cand = np.nonzero(((_Bhi >= _flo - tol) & (_Blo <= _fhi + tol)).all(1))[0]
-                        for _j in _cand:
-                            _o = _tri_overlap_area(V, F[_kid[_j]], F[f], tol)
-                            if _o > 0.0: _tiled += _o; _npz += 1
-                    for _tr in new:
-                        _o = _tri_overlap_area(V, _tr, F[f], tol)
-                        if _o > 0.0: _tiled += _o; _npz += 1
-                _is_tiled = _meas > 0.0 and _tiled >= (1.0 - 1e-9) * _meas
-                if _is_tiled: _exempt = 'tiled_by_pass_pieces'
-                elif _why_f and all(w == 'dupe_key' for w in _why_f): _exempt = 'duplicate'
-                elif _meas <= _thr: _exempt = 'below_delivery_threshold'
-                else: _exempt = None
-                LOSS_TOTAL['faces_lost'] = LOSS_TOTAL.get('faces_lost', 0) + 1
-                if _exempt is None: LOSS_TOTAL['faces_lost_unexempted'] = LOSS_TOTAL.get('faces_lost_unexempted', 0) + 1
-                FIX_LAST.setdefault('face_lost', []).append(dict(face=tuple(int(x) for x in F[f]), exempt=_exempt,
-                    refused=list(_why_f), measure=_meas, threshold=_thr, emitted=0, tiled=_tiled, tiled_pieces=_npz))
+                # A MID-LOOP NUMBER IS A MEASUREMENT OF WHERE THE LOOP HAD GOT TO, NOT OF WHAT THE PASS DID (main, 3:53 AM). The
+                # coverage test used to run HERE, against a body still under construction: the pieces that tile this face are added
+                # later in this round or in a later round, so at this moment they are absent and the guard called a split a loss. It
+                # was unreliable in the other direction too - pieces belonging to a round that never committed read as a tiling. The
+                # loss is therefore RECORDED here and DECIDED once, at pass end, against the committed body. Face-local facts that do
+                # not depend on the body (the refusal reasons, the face's own measure) travel with the record.
+                _losses.append(dict(face=tuple(int(x) for x in F[f]), measure=_meas, threshold=_thr, refused=list(_why_f)))
                 if not QUIET_RETRY:
-                    print('bool1: _fix_tjunctions LOST A FACE: %s was scheduled for a split, contributed 0 piece(s), and left the body; refused %s; measure %.3e, tiled by %d piece(s) of this pass summing to %.3e; delivery threshold %.3e; exemption %s'
-                          % (tuple(int(x) for x in F[f]), _why_f, _meas, _npz, _tiled, _thr, _exempt or 'NONE - THE BODY WAS ALTERED'), file=__import__('sys').stderr)
+                    print('bool1: _fix_tjunctions LOST A FACE (mid-loop record, exemption decided at pass end): %s was scheduled for a split, contributed 0 piece(s), and left the body; refused %s; measure %.3e; delivery threshold %.3e'
+                          % (tuple(int(x) for x in F[f]), _why_f, _meas, _thr), file=__import__('sys').stderr)
             elif keep[f] and _emitted:
                 FIX_LAST.setdefault('face_kept_and_split', []).append(tuple(int(x) for x in F[f]))
             if _refused and RESTORE_REFUSED:
@@ -1341,6 +1313,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                   'face(s) whose own classification says they are inside the other operand' % (_skipped, _replaced),
                   file=__import__('sys').stderr)
         F = _Fc
+        _losses_committed.extend(_losses)
     _d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); _u = np.sort(_d, axis=1)
     _k = _u[:, 0].astype(np.int64) * len(V) + _u[:, 1]
     _cnt = np.unique(_k, return_counts=True)[1]
@@ -1349,6 +1322,51 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     if _tj['open_after'] and not QUIET_RETRY:
         print('bool1: _fix_tjunctions exit=%s after %d round(s): examined %d open half-edge(s), made %d split(s), %d open half-edge(s) REMAIN'
               % (_tj['exit'], _tj['rounds_used'], _tj['examined'], _tj['splits'], _tj['open_after']), file=__import__('sys').stderr)
+    # THE TILING EXEMPTION IS DECIDED HERE, ONCE, AGAINST THE COMMITTED BODY (main, 3:53 AM). A face that left a committed pass
+    # is exempt only if (a) the body that came out covers it - coverage, not containment, because a piece that overshoots by a
+    # rounding hair still covers; or (b) every piece it proposed was a key duplicate, an identity on vertex ids; or (c) its own
+    # measure is at or below the delivery threshold the cleanup already applies (tol^2 * 0.01). None of the three is a chosen
+    # number. Anything else is a REAL LOSS: the body shrank and nothing put the geometry back. Recorded, printed, and counted on
+    # the verdict line, which now carries the moment this count was taken.
+    if _losses_committed:
+        _Pc = V[F]; _clo = _Pc.min(1); _chi = _Pc.max(1)
+        # COPLANARITY IS FILTERED VECTORISED, BEFORE ANY CLIP (measured 4:13 AM: the per-face clip call is what made fin run past 60 s -
+        # 709 losses against a body of thousands of faces is millions of Python calls). A tiling piece must lie in the lost face's plane,
+        # so the exact clipper only ever sees faces whose normal is parallel to the face's and whose vertices are in its plane.
+        _FN = np.cross(_Pc[:, 1] - _Pc[:, 0], _Pc[:, 2] - _Pc[:, 0]) if len(_Pc) else np.zeros((0, 3))
+        _FL = np.linalg.norm(_FN, axis=1) if len(_Pc) else np.zeros(0)
+        _FU = _FN / np.maximum(_FL, 1e-300)[:, None] if len(_Pc) else np.zeros((0, 3))
+        _ck = [tuple(sorted(int(x) for x in t)) for t in F]
+        for _L in _losses_committed:
+            _ft = np.asarray(_L['face'], np.int64); _p = V[_ft]
+            _meas = _L['measure']; _thr = _L['threshold']
+            _cov = 0.0; _npz = 0
+            _flo = _p.min(0); _fhi = _p.max(0)
+            _kf = tuple(sorted(int(x) for x in _ft))
+            if len(_Pc):
+                _nrm = np.cross(_p[1] - _p[0], _p[2] - _p[0]); _nl = float(np.linalg.norm(_nrm))
+                _nh = _nrm / _nl if _nl > 0.0 else np.zeros(3)
+                _box = ((_chi >= _flo - tol) & (_clo <= _fhi + tol)).all(1)
+                _par = (np.abs(_FU @ _nh) >= 1.0 - 1e-6) if _nl > 0.0 else np.zeros(len(_Pc), bool)
+                _plane = (np.abs((_Pc - _p[0]) @ _nh) <= tol).all(1) if _nl > 0.0 else np.zeros(len(_Pc), bool)
+                for _j in np.nonzero(_box & _par & _plane)[0]:
+                    if _ck[_j] == _kf: continue
+                    _o = _tri_overlap_area(V, F[_j], _ft, tol)
+                    if _o > 0.0: _cov += _o; _npz += 1
+            # THE CHEAP EXEMPTIONS ARE DECIDED FIRST AND THE COVERAGE SCAN ONLY RUNS FOR WHAT IS LEFT (measured 4:17 AM: union_step
+            # has 565 losses and the scan alone pushed it past its timeout). The order changes which label a face gets, never whether
+            # it is exempt: a key duplicate and a face below the delivery threshold are exempt whatever the body says.
+            if _L['refused'] and all(w == 'dupe_key' for w in _L['refused']): _ex = 'duplicate'
+            elif _meas <= _thr: _ex = 'below_delivery_threshold'
+            elif _meas > 0.0 and _cov >= (1.0 - 1e-9) * _meas: _ex = 'tiled_by_committed_body'
+            else: _ex = None
+            LOSS_TOTAL['faces_lost'] = LOSS_TOTAL.get('faces_lost', 0) + 1
+            if _ex is None: LOSS_TOTAL['faces_lost_unexempted'] = LOSS_TOTAL.get('faces_lost_unexempted', 0) + 1
+            FIX_LAST.setdefault('face_lost', []).append(dict(face=_L['face'], exempt=_ex, refused=_L['refused'], measure=_meas,
+                threshold=_thr, coverage=_cov, pieces=_npz, moment='pass_end'))
+            if _ex is None and not QUIET_RETRY:
+                print('bool1: _fix_tjunctions LOST A FACE AT PASS END: %s left the committed body, contributed 0 piece(s), and the body covers it to %.3e of its %.3e measure; refused %s; NO EXEMPTION'
+                      % (_L['face'], _cov, _meas, _L['refused']), file=__import__('sys').stderr)
     return V, F
 
 

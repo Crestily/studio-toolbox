@@ -63,6 +63,10 @@ for tag, subs in (('boxes[0:44]', Ms[0:44]), ('boxes[44:88]', Ms[44:88])):
 # would turn a pinned target red for a reason nobody has yet established, and a test that goes red for an unproved cause is not a
 # test. When the cause is established, the exemption-free count is the thing to assert on.
 _lost = B.LOSS_TOTAL.get('faces_lost', 0); _real = B.LOSS_TOTAL.get('faces_lost_unexempted', 0)
-print('\nVERDICT: %d pass, %d failure(s), %d face(s) lost (%d with no exemption)%s'
+# EVERY NUMBER CARRIES ITS MOMENT AND ITS POPULATION (main, 3:53 AM). The lost-face counts are taken at PASS END against the
+# committed body; the runs quoted before 3:55 AM counted the same event MID-LOOP, on a body still under construction, and are not
+# comparable with these. That is why the moment is on the verdict line and not in a footnote: a number that has lost either its
+# moment or its population is a claim, not a measurement.
+print('\nVERDICT: %d pass, %d failure(s), %d face(s) lost (%d with no exemption)   [counted at PASS END on the committed body; pre-3:55 AM figures were mid-loop and are NOT comparable]%s'
       % (PASSED[0], len(FAIL), _lost, _real, '   <-- GREEN TEST THAT ALTERED THE BODY' if (not FAIL and _real) else ''))
 sys.exit(1 if FAIL else 0)

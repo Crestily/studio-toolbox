@@ -4458,3 +4458,29 @@ with tol - on fin a face of measure 3.886e-09 read as covered to 3.357e-06, 860 
 Fixed to an exact threshold of zero (tol stays on the coplanarity test only) and the pieces' boxes are hoisted per round. Pushed as
 6f3b8ee with the pinned test re-gated on that tree: same verdict, 23.9 s. fin after the fix: 976 lost faces, 286 exempt as tiled, 14
 as slivers, 648 with no exemption.
+
+## 4:20 AM - the exemption moved to pass end, and it CORRECTS the 3:54 section
+
+THE CHANGE (main, 3:53 AM): the tiling exemption is no longer decided mid-loop. A loss is recorded where it happens and decided once,
+after the round loop, against the committed body - coverage against F (the pass's output), with the cheap exemptions first (a key
+duplicate; a face at or below the delivery threshold) and the coverage scan only for what is left. The verdict line now carries the
+moment: `[counted at PASS END on the committed body; pre-3:55 AM figures were mid-loop and are NOT comparable]`.
+
+PINNED TEST on that change: 5 pass, 0 failures, 16 faces lost, 14 with no exemption - the same totals as the mid-loop count, now
+taken at pass end.
+
+CORRECTION TO THE 3:54 SECTION, and it is mine: "at pass end the accounting reads TILED 6.101e+02 - every lost face covered" was
+WRONG. The accounting block runs INSIDE the round loop, so those ACCT lines are per ROUND, not per pass; I read them as pass end.
+The pass-end measurement says the opposite for the eight guard-recorded faces: the committed body covers them to 0.000e+00,
+1.018e-10, 3.201e-12, 1.976e-10, 7.554e-05, 1.147e-04, and 0.000e+00 of their own measures. So (2836, 2453, 849) is NOT covered at
+pass end; the pieces that tiled it existed at the end of the round that lost it and are not in the body the pass hands on. The
+"settled" line in the 3:54 section stands only in the weaker form: the pieces were real geometry, not phantoms, and the guard's zero
+was a timing artifact - but they do not survive the pass.
+
+WHAT IS NOW OPEN AND IS THE NEXT QUESTION: what removes the tiling pieces between the round that added them and the end of the pass.
+Candidates, none established: a later round's duplicate filter, the COMMIT_POLICY rollback of a later round, or the drop branch.
+
+RUNTIME, measured and honest: the pass-end block is FREE on the pinned test - 33.6 s with it disabled, 33.8 s enabled. The absolute
+time has risen from 23.9 s earlier in the session, which I attribute to machine load (five agents on one box) but have NOT separated
+from my own changes. fin 67 s with 884 pass-end losses, union_step 67 s with 890, and union_step now ends in an InputError about
+operand A (44 open boundary edges); whether that is its known-red outcome or a regression is NOT established and it is not pushed.
