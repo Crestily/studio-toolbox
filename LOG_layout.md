@@ -510,3 +510,29 @@ Merged volume 1476.95 -> 1495.10 m3 (thicker upper wall). Sheet p5 hash 9dd6883b
 Correction of my own sheet: the verdict hard-coded "0 crossing pairs, 0 duplicate faces". It now runs B.self_intersection_report on the merged body: 0 crossing, 2 duplicate faces, FAIL.
 formcheck1 after weld: 8 non-manifold edges (was 2 before the wall change; the stored mesh is manifold either way). Foldbacks and creases are still not run, so still PARTIAL.
 slab1 pad defect (main, 4:35 PM): none of my probes use slab1, so no number here is affected.
+
+## A VERDICT LINE MUST BE COMPUTED FROM THE OBJECT IT NAMES (own entry)
+The tower verdict printed "0 crossing pairs, 0 duplicate faces" from literals in scenes/tower_sheet.py (n_crossing_pairs=0, n_duplicate_faces=0). Nothing measured them. It printed a PASS for an
+object that has 2 duplicate faces. The call that replaces it, scenes/tower_sheet.py:
+    _si = B.self_intersection_report(body)          # body is the MERGED mesh
+    self_intersection=dict(verdict=('FAIL: ' if _si['verdict'] != 'PASS' else '') + ..., n_crossing_pairs=_si['n_crossing_pairs'], n_duplicate_faces=_si['n_duplicate_faces'])
+Result on the merged tower: FAIL, 0 crossing pairs, 2 duplicate faces.
+AUDIT of every other literal feeding a verdict string (grep over scenes/, scripts/, sheet1, layout1, surfpat1, constrain1, vary1, nest1):
+  - n_crossing_pairs= / n_duplicate_faces= literals: none left (scripts/stair_rail_pass.py:131 is a computed PASS/FAIL).
+  - scenes/tower_sheet.py h_m=STEP (twice, resolution floor and creases): FOUND ASSUMED. It said the mesh edge h equals the cell. Now h_m = median edge length of the merged mesh, measured:
+    473.8 mm against the 500 mm cell, so the verdict now reads "h 473.8 mm, cell 500.0 mm".
+  - closed/manifold per drum: computed from rows (B.check per drum). ok flag of the resolution floor: computed (closest >= 1.5 x cell). pass_no='p5' is a label, not a claim.
+## Non-manifold edges after the weld went 2 -> 8 with the wall change: NOT a regression
+The tower was already FAIL on this before (2 edges after weld, stored mesh manifold). The wall change moved the cavity surface and the fold moved with it; the weld law (welding joins the two sheets
+a fold keeps apart) applies at either count. Do not read 2 -> 8 as the wall change breaking a passing case.
+## core/depth1.py: opening_depths(V, F, mats, size, grid=(5,5), jamb=0.3, thru=0.9), depth_verdict(res, declared)  (hole or niche)
+Method: rays along the normal through the whole line (Moller-Trumbore). Two jamb rays 0.3 m beside the mouth give the outer surface position and the local wall (solid run from the outer surface to the
+next crossing). A 5 x 5 grid of rays across the mouth gives the void run: from the outer surface plane to the first solid going inward. depth = min(void run, wall): a hole that gets through is as deep as the
+wall, not as deep as the room behind it. class: niche if median void run < 0.9 x wall, through otherwise, blocked if the mouth rays start inside solid.
+Hand cases (core/test_depth1.py, all pass): 0.10 m niche in a 0.35 m wall -> 0.1000, ratio 0.2857, niche; hole through a plate -> 0.35, through, 25 of 25 rays leave; hole into a 9.3 m room -> depth 0.35, void run 9.65;
+moving the frame 0.2 m either way along the normal gives the same 0.100 (the jamb sets the surface, not the frame).
+Departure from the spec as written: the spec says depth = median void run. For a hole into a room that is the room (9.65 m), so I report min(void run, wall) and keep the void run beside it.
+TOWER (merged, cell 0.50 m, 88 openings, 20 s): "opening depth, declared 0.350 m; measured 0.349 m, range 0.346 to 0.372, over 88 openings; 88 through, 0 niche, 0 blocked; local wall 0.349 m (range 0.346 to 0.372); 1174 rays left the building".
+Per drum: 0 measured 0.347 (24 through), 1: 0.350, 2: 0.350 (range to 0.370), 3: 0.358 (16 through, range 0.350 to 0.372). "Declared 0.350" there is the wall, not an opening depth: no opening depth is declared; a through-opening is the wall by definition.
+1174 of 2200 mouth rays never meet solid again: the line runs through the room and out of a far-wall window. Those rays need narrowing if a far-side void run is wanted; they do not change the depth, which comes from the jamb.
+The spread 0.346 to 0.372 is the wall measured ALONG THE LEAN of the normal (axis plumb, up to 24 deg off the surface normal), not a thicker wall.

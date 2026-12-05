@@ -30,6 +30,10 @@ views = [('az %.0f deg  el %.0f deg' % (az, el), R_of(az, el)) for az, el in VIE
 n_near = sum(r['near'] for r in rows); n_far = sum(r['far'] for r in rows)
 closest = min(r['gap'] for r in rows)
 import formcheck1 as FC
+_T = np.asarray(body[0], float)[np.asarray(body[1])]
+H_MED = float(np.median(np.linalg.norm(_T - _T[:, [1, 2, 0]], axis=2)))   # the mesh's own median edge length, measured
+import depth1 as D
+import time as _time
 _V, _F = body[0], body[1]
 _M = FC.Mesh(np.asarray(_V, float), np.asarray(_F))
 cr = FC.creases(_M)
@@ -39,20 +43,30 @@ if cr.get('refused'):
 else:
     folds = '%d of %d edges over %.0f deg (h %s, cell %s)%s' % (cr['n_fold_edges'], cr['n_edges'], cr['fold_deg'], sheet1._len(STEP), sheet1._len(STEP),
                                                             '' if cr['n_fold_edges'] == 0 else ' FAIL')
-    crease_v = dict(fraction=cr['frac_above'], count=cr['n_concave_edges'], angle_deg=cr['threshold_deg'], h_m=STEP)
+    crease_v = dict(fraction=cr['frac_above'], count=cr['n_concave_edges'], angle_deg=cr['threshold_deg'], h_m=H_MED)
     print('creases: %d concave edges over %.0f deg of %d (%.3f%%); %d chains kept, %d thin, %d dropped short; sharpest concave %.1f deg; convex above thr %d'
           % (cr['n_concave_edges'], cr['threshold_deg'], cr['n_edges'], 100 * cr['frac_above'], len(cr['chains']), len(cr['thin_chains']),
              cr['dropped_chains'], cr['sharpest_concave'], cr['n_convex_edges_above']))
     for c in cr['chains'][:5]:
         print('  chain %d edges %.2f m max %.1f deg at %s' % (c['edges'], c['length'], c['max_deg'], np.round(c['at'], 2).tolist()))
+_t = _time.time()
+depth_res = D.opening_depths(body[0], body[1], np.concatenate([r['mats'] for r in rows]), (OPEN[0], OPEN[1]))
+print('depth1: %d openings, %.1f s' % (len(depth_res), _time.time() - _t))
+_o = 0
+for r in rows:
+    dr = depth_res[_o:_o + len(r['mats'])]; _o += len(r['mats'])
+    print('  drum %d: %s' % (r['k'], D.depth_verdict(dr, declared=None)))
+depth_line = D.depth_verdict(depth_res, declared=WALL)
+print('depth: ' + depth_line)
+for q in depth_res[:3]: print('  sample: depth %.3f wall %.3f void run %.3f class %s open-ended rays %d  %s' % (q['depth'], q['wall'], q['void_run'], q['cls'], q['n_open_ended'], q['note']))
 _si = B.self_intersection_report(body)      # MEASURED on the merged body; these two numbers were hard-coded 0 before
 verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
-               resolution_floor=dict(closest_m=closest, cell_m=STEP, h_m=STEP, ok=closest >= 1.5 * STEP),
+               resolution_floor=dict(closest_m=closest, cell_m=STEP, h_m=H_MED, ok=closest >= 1.5 * STEP),
                self_intersection=dict(verdict=('FAIL: ' if _si['verdict'] != 'PASS' else '') + ('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID')
                                       + ('' if not cr.get('refused') else '; MERGED body NOT manifold (%d non-manifold edges, formcheck1)' % _M.n_nonmanifold_edges),
                                       n_crossing_pairs=_si['n_crossing_pairs'], n_duplicate_faces=_si['n_duplicate_faces']))
 declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
-            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared', '%.2f' % WALL, 'm'), ('wall, measured', '%.3f to %.3f' % (min(wall_range(k)[0] for k in range(ND)), max(wall_range(k)[1] for k in range(ND))), 'm'), ('twist per drum', '%.0f' % TWIST, 'deg'),
+            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared', '%.2f' % WALL, 'm'), ('openings through / niche', '%d / %d' % (sum(q['cls'] == 'through' for q in depth_res), sum(q['cls'] == 'niche' for q in depth_res)), '(depth1)'), ('wall, measured', '%.3f to %.3f' % (min(wall_range(k)[0] for k in range(ND)), max(wall_range(k)[1] for k in range(ND))), 'm'), ('twist per drum', '%.0f' % TWIST, 'deg'),
             ('opening w x h', '%.2f x %.2f' % (OPEN[0], OPEN[1]), 'm'), ('row step', '%.2f' % SPACING[0], 'm'),
             ('column step', '%.2f' % SPACING[1], 'm'), ('rows per drum', ROWS, ''),
             ('parapet below overhang', '%.2f' % ((rows[0]['k'] + 1) * DRUM_H - (rows[0]['levels'][-1] + OPEN[1] / 2.0)), 'm'),
