@@ -145,7 +145,7 @@ def main(argv):
             regressions.append(rel)
             flag = ('  <-- REGRESSION (green at %s)' % state.get('rev', '?')) if was == 'green' else \
                 '  <-- RED AND UNREGISTERED (not named in expected_red.txt; it was not green at the baseline either)'
-        print('%-34s %-7s %6.2fs  %s%s' % (rel, r['status'], r['seconds'], r['last'], flag))
+        print('%-34s %-7s %6.2fs  %s%s' % (rel, r['status'], r['seconds'], r['last'], flag), flush=True)
     if mode == 'record':
         save_state(results, rev())
         print('pins: baseline recorded at %s (%d green, %d red)' % (rev(), sum(1 for r in results.values() if r['status'] == 'green'),
