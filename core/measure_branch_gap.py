@@ -22,7 +22,10 @@ import skin_horse as HH
 prov.assert_clean(None, 'core/measure_branch_gap.py')
 st = prov.stamp_fields()
 HH.COLLAR = 1.0; HH.JOINT_K['head'] = float(os.environ.get('HJ_K', '0.090'))
-print('collar depth %.3f width %.3f  joint_k head %.3f' % (HH.COLLAR_D, HH.COLLAR_W, HH.JOINT_K['head']), flush=True)
+import core41 as _C
+CFG = dict(cap_follow=True, cap=HH.HORSE_CAP, tip_search=os.environ.get('SWEEP_TIP_SEARCH', 'default'),
+           fillet=HH.FILLET, muscle=HH.MUSCLE, collar_d=HH.COLLAR_D, collar_w=HH.COLLAR_W, joint_k_head=HH.JOINT_K['head'])
+print('config ' + ' '.join('%s=%s' % kv for kv in sorted(CFG.items())), flush=True)
 net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K, cap_follow=True)
 pose, _ = HH.plant(net); net.pose(pose)
 F = net.field
@@ -34,7 +37,6 @@ if REGION == 'narrow':      # the jaw-to-head slot: comparable with every readin
 else:                       # the whole junction, for claims that a slab is absent
     xs = np.linspace(0.88, 1.02, 8); zs = np.linspace(1.50, 1.66, 9); ymid = 0.070
     ts = np.linspace(-0.012, 0.012, 601)
-ts = np.linspace(-0.012, 0.012, 601)   # 2 micrometre steps: the slab came out at 37 micrometres, so 0.02 mm could not resolve it
 X, Z = np.meshgrid(xs, zs, indexing='ij')
 base = np.stack([X.ravel(), np.full(X.size, ymid), Z.ravel()], 1)
 P = base[:, None, :] + ts[None, :, None] * np.array([0.0, 1.0, 0.0])
