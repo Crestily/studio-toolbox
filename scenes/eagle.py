@@ -52,6 +52,20 @@ SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
 TAIL_FAN = int(os.environ.get('ETAILFAN', '1'))
 TAIL_DROOP = float(os.environ.get('EDROOP', '12.0'))
 PRIMARIES = int(os.environ.get('EPRIM', '1'))
+# THE PRIMARY ROW'S PLANFORM, as two numbers that decide the wing's aspect ratio. PRIM_ANG is the vane's axis
+# measured off the SPAN axis, hanging BACK: at 39 deg a 0.72 m primary puts the trailing edge 450 mm behind the
+# hand, which is where a golden eagle's 593 mm chord comes from. The row used to run along the arm at 46 deg of
+# spread, i.e. outboard, which extended the span by 300 mm and added 163 mm of chord in total: measured AR 13.8
+# against the real 3.4, and a fan that is all span and no depth reads as a LINE from the front.
+# THE DIHEDRAL. Measured on the built bird before this knob existed: -3.04 deg, i.e. the wings DROOP, and a droop
+# is why the front view reads as a straight line however wide the chord is. HawkWatch International's golden eagle
+# flight account: soars "with a dihedral (sometimes as steep as a Turkey Vulture)", glides "with bowed wings or
+# modified dihedral". Cornell's All About Birds: "soars with wings slightly raised in a V, or dihedral". NEITHER
+# GIVES A NUMBER, so the angle is a CHOICE, stated as one: WING_DIHED is the rotation applied at the shoulder, and
+# the build prints the dihedral it MEASURED afterwards, which is the number that counts (rest droop is -3.04).
+WING_DIHED = float(os.environ.get('EWING_DIHED', '8.0'))
+PRIM_ANG = float(os.environ.get('EPRIM_ANG', '39'))
+PRIM_L = float(os.environ.get('EPRIM_L', '0.72'))
 # EPRIM2=1 builds the primaries as an INHERITED row on a cambered carrier instead of as flat vanes in the wing plane.
 # Off by default: the two must be comparable, not silently swapped.
 PRIM2 = int(os.environ.get('EPRIM2', '0'))
@@ -447,8 +461,13 @@ def build(stage=None, wing=None, h=None, fold=None):
     net = S.Network(bones(), h=h or H, fillet=FILLET, muscle=MUSCLE, groove=GROOVE, cap='round')
     if stage >= 3:
         wing = WING if wing is None else wing
-        if wing == 'folded':
-            net.pose(wing_pose((148.0, 120.0) if fold is None else fold))
+        pose = wing_pose((148.0, 120.0) if fold is None else fold) if wing == 'folded' else {}
+        if WING_DIHED:
+            # the whole wing rotates about the FORE-AFT axis through the shoulder: the humerus is the chain's root,
+            # so posing it carries the forearm, the hand and (below, in _build_once) the vanes that hang off them
+            for sfx in ('R', 'L'):
+                pose['humerus' + sfx] = ((1, 0, 0), (1.0 if sfx == 'R' else -1.0) * WING_DIHED)
+        net.pose(pose)
     V, F = net.mesh()
     return net, V, F
 
@@ -642,35 +661,43 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
     return out
 
 
-def wing_primaries(n=6, L=0.300, W=0.055, th=0.0012, gap=0.0002, spread=46.0, stagger=0.34, nu=18, nv=6):
+def wing_primaries(n=6, L=None, W=0.075, th=0.0012, gap=0.0002, spread=18.0, stagger=0.16, nu=18, nv=6):
     """THE TIP BREAKS INTO PRIMARIES. A wing tip that ends on one smooth edge has no tip at all; five or six slots with
     the outermost longest is the silhouette a bird of prey is recognised by. Same law as the tail fan: vanes in one
     plane, separated in rank along that plane's normal by rank*(th + gap) so crossing is impossible by construction,
-    staggered lengths, rounded tips. Only the frame differs - the wing's plane is horizontal."""
+    staggered lengths, rounded tips. Only the frame differs - the wing's plane is horizontal.
+
+    THE FRAME IS THE WHOLE ARGUMENT (see PRIM_ANG): the vanes run BACK into the chord off the span axis, because a
+    primary's job is DEPTH. Built along the arm instead, the row adds span and no chord, and the wing comes out 4x
+    too narrow - a plank, which is exactly how it read."""
+    L = PRIM_L if L is None else L
     out = []
     for sgn in (1.0, -1.0):
         p0 = np.array([WING_ROOT['hand'][0], sgn * WING_ROOT['hand'][1], WING_ROOT['hand'][2]])
         p1 = np.array([WING_ROOT['wrist'][0], sgn * WING_ROOT['wrist'][1], WING_ROOT['wrist'][2]])
-        ax = (p0 - p1); ax /= np.linalg.norm(ax)
+        span = np.array([0.0, sgn, 0.0])
+        back = np.array([-1.0, 0.0, 0.0])
         nrm = np.array([0.0, 0.0, 1.0])
-        lat = np.cross(nrm, ax) * sgn; lat /= np.linalg.norm(lat)
         s = np.linspace(0.0, 1.0, nu)
         q = np.linspace(0.0, 1.0, nv)
         for i in range(n):
-            a = np.radians(-0.5 * spread + spread * i / (n - 1))
-            d = np.cos(a) * ax + np.sin(a) * lat
+            t = i / max(n - 1, 1)                       # 0 = at the wrist, 1 = at the hand's tip
+            a = np.radians(PRIM_ANG + (t - 0.5) * spread)
+            d = np.cos(a) * span + np.sin(a) * back
+            d /= np.linalg.norm(d)
+            root = p1 + (p0 - p1) * (0.10 + 0.80 * t)
             rank = (n - 1 - i)
             off = nrm * (rank * (th + gap))
-            Li = L * (1.0 - stagger * i / (n - 1))
+            Li = L * (0.84 + 0.16 * t)                  # the outermost primary is the longest
             wq = W * (1.0 - 0.35 * s[:, None]) * (1.0 - 0.15 * (2 * q[None, :] - 1) ** 2)
             tipf = np.where(s > 0.86, np.sqrt(np.clip(1.0 - ((s - 0.86) / 0.14) ** 2, 0.0, 1.0)), 1.0)
             wq = wq * tipf[:, None]
-            P = (p0[None, None, :] + off[None, None, :] + s[:, None, None] * Li * d[None, None, :]
+            P = (root[None, None, :] + off[None, None, :] + s[:, None, None] * Li * d[None, None, :]
                  + (q - 0.5)[None, :, None] * wq[:, :, None] * np.cross(d, nrm)[None, None, :])
             Tv = th * np.sqrt(np.clip(1.0 - (2 * q[None, :] - 1) ** 2, 0, 1)) * (1.0 - 0.7 * s[:, None]) + 0.12 * th
             out.append(_vane(P, Tv))
-    print('wing primaries: %d per wing, %.0f mm long (outermost) to %.0f mm (innermost), %.0f mm wide, %.0f deg spread'
-          % (n, 1000 * L, 1000 * L * (1 - stagger), 1000 * W, spread))
+    print('wing primaries: %d per wing, %.0f mm long (outermost) to %.0f mm (innermost), %.0f mm wide, %.0f deg off the '
+          'SPAN axis, hanging BACK into the chord' % (n, 1000 * L, 1000 * L * (0.84 + 0.16 * 0), 1000 * W, PRIM_ANG))
     return out
 
 
@@ -729,6 +756,22 @@ def _build_once():
         parts = parts + tail_fan()
     if STAGE >= 3 and PRIMARIES:
         parts = parts + (wing_primaries_carrier() if PRIM2 else wing_primaries())
+        if WING_DIHED:
+            # THE VANES ARE SEPARATE MESHES AND A POSE DOES NOT REACH THEM. They are built at rest, so they take the
+            # same shoulder rotation the bone chain got, as a matrix on their own vertices - otherwise the arm lifts
+            # and the feathers stay flat, which is the worst of both.
+            sh = WING_ROOT['shoulder']
+            out = []
+            for (Pv, Fv) in parts:
+                c = Pv.mean(0)
+                sgn = 1.0 if c[1] > 0 else -1.0
+                a = np.radians(sgn * WING_DIHED)
+                ax = np.array([1.0, 0.0, 0.0])
+                K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+                R = np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * (K @ K)
+                o = np.array([sh[0], 0.0, sh[2]])
+                out.append((((Pv - o) @ R.T) + o, Fv))
+            parts = out
     if SOCKET > 0 and STAGE >= 2:
         for s2 in (1.0, -1.0):
             net.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),
@@ -752,3 +795,11 @@ if __name__ == '__main__':
     print('  bbox x %+.3f..%+.3f  y %+.3f..%+.3f  z %+.3f..%+.3f' % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
     print('  length %.3f  height %.3f  width %.3f  length/height %.2f'
           % (hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1], (hi[0] - lo[0]) / (hi[2] - lo[2])))
+    # MEASURED FROM THE BUILT VERTICES, including the separate parts - not from the intent. A span printed by the
+    # builder that the build did not produce is the failure this line exists to stop.
+    A = np.vstack([V] + [P for (P, Q) in EXTRA_PARTS]) if EXTRA_PARTS else V
+    span = 2.0 * float(np.abs(A[:, 1]).max())
+    wing = A[np.abs(A[:, 1]) > 0.35]
+    chord = float(wing[:, 0].max() - wing[:, 0].min()) if len(wing) else 0.0
+    print('  MEASURED span %.3f m (golden eagle 2.020) | chord %.0f mm at |y|>350 mm (real 593) | AR %.1f (real 3.4)'
+          % (span, 1000 * chord, span / max(chord, 1e-9)))
