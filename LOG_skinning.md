@@ -318,3 +318,24 @@ tightens as h falls. It says the true gap is at most that value, never more. A g
 an instrument that flatters the work - it reports room that may not be there - so it is labelled as a bound wherever it
 is printed. To settle whether the gap is zero, measure the separation directly: project the two sheets onto each other
 along the surface normal, or read the field's distance between the two isosurface branches, neither of which has an h in it.
+
+## 2026-12-04 16:30-16:41 - core41 refused the cap, and the cap is inside the ear band
+
+core41 9cf0e9f started refusing `cap='round'` on a non-elliptical section (this head: superellipse n = 2.15, 6.21 mm =
+3.5% off its bounding ellipse, 1% tolerance) and, in the same window, began degrading ROUND -> FLAT with a warning rather
+than raising. The scene stopped building at import, then built silently with flat caps.
+
+Flat caps are not a substitute. Head-neck, h 0.010, rho 0.090, box 8:
+  FLAT                  194 of 5,529 edges >25 (3.51%), fold-backs 8, closest 0.0007 m
+  limit cap (SWEEP_CAP)  18 of 4,388 (0.41%), fold-backs 0, closest 0.0061 m = 0.61 cells
+The flat rim of the head's proximal cap lands near the neck surface and the band sees it. The scene now sets
+`core41.SWEEP_CAP_LIMIT = 1` directly on the module - an env var set by the scene is read too late, because skin1 imports
+core41 first.
+
+Rebuilt on core41 0b825e6, clean tree, limit cap, all three handover meshes re-measured:
+  head-neck collar on : 5,716 verts, 18 of 4,388 (0.41%), folds 0, closest 0.0061 m = 0.61 cells
+  head-neck collar off: 5,496 verts, 66 of 4,913 (1.34%), folds 5, closest 0.0002 m = 0.02 cells
+  ear                 : 7,071 verts, 79 of 15,982 (0.49%), folds 0, closest 0.0027 m = 0.67 cells
+The ear moved from 0.10% to 0.49% with the cap change, because the ear band (z > 1.68) includes the ear tips and the cap
+is inside the measured region. The head-neck barely moved (16 -> 18 edges): its band excludes the bone ends. So an ear
+number is only comparable to another ear number built with the same cap, and that is now written beside the table.

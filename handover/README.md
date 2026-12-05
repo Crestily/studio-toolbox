@@ -3,23 +3,28 @@
 Three junction meshes as plain triangle data, so the blend agent can measure against the same geometry instead of
 rebuilding it. Each `.npz` holds `V` (n,3 float, metres, z-up), `F` (m,3 int), `joint_centre`, `rho`, `h`, `collar`.
 
-**CORE: every number below was built and measured with the surface kernel `core/core41.py` at `9c25857`, clean tree.** A number is only
+**CORE: every number below was built and measured with the surface kernel `core/core41.py` at `0b825e6`, clean tree, and with the cap as the sweep's own limit (`core41.SWEEP_CAP_LIMIT = 1`, set by the scene).** A number is only
 comparable to another number built on the same core: `core/core41.py` changed at 15:36-15:39 tonight (rim band
 6 mm -> 0.2 mm, SWEEP_CAP default 0) and moved the collar-on count from 18 of 4,374 (0.41%) to 16 of 4,371 (0.37%)
 with no change to the scene. `core/provenance.py` now makes this mechanical: `require_clean()` refuses to write a
-number from a dirty tree, and every npz carries `core_commit`, `core41_commit`, `tree_dirty` and `stamp_utc`. The
-three files below were built a few commits apart, so their `core_commit` differs, and they predate the
-`core41_commit` field (added after them). Their kernel is `core41.py` at `9c25857` for all three, verified with
-`git log -1 -- core/core41.py`; that is the hash that has to match for the numbers to be comparable.
+number from a dirty tree, and every npz carries `core_commit`, `core41_commit`, `tree_dirty` and `stamp_utc`. All three now carry `core41_commit 0b825e6` and were built on a clean tree at `c1f277b`.
+
+**The ear row is cap-sensitive and the head-neck is not.** core41 9cf0e9f refuses `cap='round'` on a non-elliptical
+section (this head: superellipse n = 2.15, 6.21 mm = 3.5% off its bounding ellipse against a 1% tolerance) and
+otherwise silently degrades ROUND -> FLAT. The scene therefore sets `core41.SWEEP_CAP_LIMIT = 1`, which keeps a closed
+dome. Measured at h 0.010, rho 0.090 on the head-neck: FLAT gives 194 of 5,529 (3.51%) with 8 fold-backs; the limit cap
+gives 18 of 4,388 (0.41%) with 0. On the ear the ear band (z > 1.68) includes the ear tips, so the cap is inside the
+measured region: the ellipsoid dome read 16 of 15,988 (0.10%) and the limit cap reads 79 of 15,982 (0.49%). Both are
+fold-back 0 and UNSUPPORTED, but an ear number is only comparable to another ear number built with the same cap.
 
 **STATUS: UNSUPPORTED at these cell sizes.** Every row's closest approach is under the 1.5-cell line, so none of
 the fold-back zeros is certified against a cell change. The column is the reason; read it before the count.
 
 | file | what | h | verts | edges >25 deg in band | fold-backs | closest approach | status |
 |---|---|---|---|---|---|---|---|
-| `horse_headneck_collar_on.npz` | head-neck, collar on | 0.010 | 5,708 | 16 of 4,371 (0.37%) | 0 | 0.0065 m = 0.65 cells | UNSUPPORTED (<1.5 cells) |
-| `horse_headneck_collar_off.npz` | head-neck, collar off | 0.010 | 5,494 | 64 of 4,889 (1.31%) | 5 | 0.0002 m = 0.02 cells | fold-backs real: two sheets 0.2 mm apart |
-| `horse_ear.npz` | ear junction alone | 0.004 | 7,072 | 16 of 15,988 (0.10%) | 0 | 0.0027 m = 0.67 cells | UNSUPPORTED (<1.5 cells) |
+| `horse_headneck_collar_on.npz` | head-neck, collar on | 0.010 | 5,716 | 18 of 4,388 (0.41%) | 0 | 0.0061 m = 0.61 cells | UNSUPPORTED (<1.5 cells) |
+| `horse_headneck_collar_off.npz` | head-neck, collar off | 0.010 | 5,496 | 66 of 4,913 (1.34%) | 5 | 0.0002 m = 0.02 cells | fold-backs real: two sheets 0.2 mm apart |
+| `horse_ear.npz` | ear junction alone | 0.004 | 7,071 | 79 of 15,982 (0.49%) | 0 | 0.0027 m = 0.67 cells | UNSUPPORTED (<1.5 cells) |
 
 The collar-off row is the baseline the collar exists to fix: 5 fold-backs with the sheets 0.2 mm apart. The
 collar removes both the pinch and 46 of the 64 crease edges.
