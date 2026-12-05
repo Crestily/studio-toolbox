@@ -5368,3 +5368,28 @@ boundary edges in its error text are one order's, not the operand's. Recorded so
 "the other orders were clean".
 
 ONE THING I TOLD MAIN AT 7:36 AND HAVE TO CORRECT BEFORE IT BECOMES A NEXT STEP: I said the next instrument should count residues removed with no promoted piece covering their region, as case (b). That case cannot happen in this code. The swap is ATOMIC: the residue's key and its held directed edges are popped, and if the promoted piece clashes on a key, on a directed edge, or on the overlap guard, they are all restored before the loop continues; on success `new[pos]` is replaced by the promoted piece at the residue's own position. So the residue leaves the pass only when the promoted piece takes its place. What can still happen is the promoted piece taking the residue's POSITION but not covering the residue's whole region, which the overlap guard bounds against the neighbours and not against the residue itself. That is the real (b): the promoted piece covers part of the residue and leaves the rest, and the count to take is the uncovered part of the residue's own area, measured with the same coverage measure at the moment of the swap.
+
+## 7:38 AM - THE TEST NOW REPORTS EVERY ORDER, AND THE BASELINE POPULATION EXISTS FOR THE FIRST TIME (F4)
+
+Main approved the fix at 7:36 and named its shape: wrap each order in try/except, print that order's line BEFORE the ladder runs, print
+the exception and carry on. Done. Main said F5 and Main was right: the file looked like it ended at F3 when I read it, but
+another lane's F4 landed while this was being written, so the instance is F5 and the rebase resolved the collision by keeping both.
+
+BASELINE, flag off, ladder chain, all six orders, open boundary edges per step, taken 7:36 AM on this tree:
+
+(0, 1, 2)   7                      ladder raised after step 1: 4 boundary edges
+(0, 2, 1)  16 | 11                 ladder raised after step 2: 5 open
+(1, 0, 2)   4                      ladder raised after step 1: 4 boundary edges
+(1, 2, 0)  12 | 18                 ladder raised after step 2: 4 open
+(2, 0, 1)  24 | 11                 ladder raised after step 2: 12 open
+(2, 1, 0)   0 | 19                 no raise
+
+So the figure the file's error text has been quoting all night, "4 boundary edges", is the ladder of order (0,1,2) and also of order
+(1,0,2) - it is not the operand's number and never was. Two of six orders raise at step 1, three at step 2, one not at all.
+
+NOTE THE TWO CHAINS ARE DIFFERENT INSTRUMENTS and their numbers are not comparable. The table above feeds each step through the nudge
+ladder (`B.union`); the per-order table in the 7:34 AM entry feeds each step the previous step's RAW result. On the raw chain the same
+baseline reads 7|20, 16|14, 4|20, 12|26, 24|25, 0|19. Both are correct for what they measure; anyone comparing them is comparing a
+boolean with a boolean-plus-ladder.
+
+COST: the gate now takes 72 s instead of 27 s, because all six orders run instead of stopping at the first raise.

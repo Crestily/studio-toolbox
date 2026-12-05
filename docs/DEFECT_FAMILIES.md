@@ -115,3 +115,20 @@ Companion to F3, and the pair is worth reading together. F3 is a number that con
 number that arrives at a limit set by the formula rather than by the body. Both are failures of the measure rather than of the
 geometry, both survive every internal check the method has, and both are caught only by asking what the number is ABLE to say
 before asking what it said. A converging sequence is not a measurement (F3); a boundary value is not a measurement (F4).
+## F5. A result emitted only after a loop completes, so a partial run is indistinguishable from a complete one
+
+The instrument reports its result at the END of the loop, and the first member that raises leaves the loop, so everything it did
+before the raise is unreported and everything after it never runs. The run exits with a number, the number is quoted, and nothing in
+the output says which part of the population produced it. This is the same failure as F3 and F2 from the reader's side: the
+instrument lies not by computing wrong but by not saying what it did and did not do.
+
+Test: for every number a harness emits, ask (a) does it name the set it counted over, and (b) is there a line proving the run reached
+the end. A harness whose per-member line is printed after the work, and whose work is not individually guarded, fails both.
+
+Instances:
+1. boolean lane, 2026-12-05 7:36 AM: `core/test_bool1_perm.py` printed its per-order line only after `B.check` returned and ran the
+   ladder call OUTSIDE any try, so the first order that raised killed the run. On the baseline the file printed NO per-order line at
+   all, and the "4 boundary edges" in its error text - read all night as the operand's figure - was one order's (two orders' ladders
+   raise with that same text). Fixed by printing each order's line before the ladder and catching per order: the same tree then
+   reports all six orders, four of which raise and are marked. Consequence: the gate takes 72 s instead of 27 s, and the operand's
+   per-order population exists for the first time.

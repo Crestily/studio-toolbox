@@ -9,12 +9,22 @@ warnings.simplefilter('ignore')
 T.NU, T.NV, T.LIFT = 28, 10, 1.6
 rows, grids = T.build_row(); ms = [T.solid(P, np.full(P.shape[:2], T.TH)) for P, U, V in grids][:3]
 bad = []
+# EVERY ORDER REPORTS, EVEN THE ONE THAT RAISES (main approved 7:36 AM, F5). The line used to be printed only after the whole order
+# finished, and the ladder call was outside any try, so the first order that raised killed the run and the remaining orders printed
+# nothing - a partial run that read as a complete one, and its "4 boundary edges" error text was quoted as the OPERAND's figure when
+# it was one order's. Now each order's line is printed BEFORE the ladder, a raise is printed with the order and the loop carries on.
 for order in itertools.permutations(range(3)):
-    acc = ms[order[0]]; per = []
+    acc = ms[order[0]]; per = []; raised = None
     for j in order[1:]:
-        r = B._bool_once(acc, ms[j], 'union'); c = B.check(r)
-        per.append('nm %d flip %d open %d' % (c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges']))
-        if B._defects(r): bad.append(order)
-        acc = B.union(acc, ms[j], allow_defect=True)   # the ladder column inspects the result on purpose: STRICT_OUTPUT raises by default now
-    print(order, ' | '.join(per))
+        try:
+            r = B._bool_once(acc, ms[j], 'union'); c = B.check(r)
+            per.append('nm %d flip %d open %d' % (c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges']))
+            if B._defects(r): bad.append(order)
+        except Exception as e:
+            raised = 'raised on step %d: %s' % (len(per) + 1, str(e).split(':')[-1].strip()[:120]); break
+        try:
+            acc = B.union(acc, ms[j], allow_defect=True)   # the ladder column inspects the result on purpose: STRICT_OUTPUT raises by default now
+        except Exception as e:
+            raised = 'ladder raised after step %d: %s' % (len(per), str(e).split(':')[-1].strip()[:120]); break
+    print('%s : %s%s' % (order, ' | '.join(per) if per else '(none)', ('  [' + raised + ']') if raised else ''), flush=True)
 print('FAIL: %d of 6 orders have raw defects' % len(set(bad)) if bad else 'ALL OK'); sys.exit(1 if bad else 0)
