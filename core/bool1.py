@@ -331,11 +331,31 @@ def _pt_tri_dist(Q, tri):
     return np.where(inside_tri, planar, edge)
 
 
+def _rot_from(seed):
+    """A rotation about a random axis: the parity test is only as good as its ray direction, and the honest way to know whether one
+    direction was good is to ask another the same question."""
+    r = np.random.default_rng(seed)
+    ax = r.normal(size=3); ax /= np.linalg.norm(ax); ang = float(r.uniform(0.3, 2.8))
+    K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+
+
+def inside_stability(M, Q, n_dirs=3):
+    """Points whose membership DEPENDS ON THE RAY DIRECTION: the same queries tested along several independent directions, any
+    disagreement returned as undecidable. This measures the failure mode itself rather than a geometric proxy - measured 4:59 PM, a
+    distance-to-surface proxy flagged every interior point of a 1.2 mm slab even on a 1.5 mm-triangle mesh, where the answers are in
+    fact stable. Returns (mask_undecidable, majority_result)."""
+    V, F = _asmesh(M); Q = np.asarray(Q, float)
+    if len(F) == 0 or len(Q) == 0: return np.zeros(len(Q), bool), np.zeros(len(Q), bool)
+    res = [_inside_raw(M, Q, R=_rot() if d == 0 else _rot_from(101 + d)) for d in range(n_dirs)]
+    R = np.stack(res, 0)
+    und = R.any(0) != R.all(0)
+    return und, (R.sum(0) * 2 > n_dirs)
+
+
 def inside_resolution(M, Q, k=8):
-    """Points whose membership CANNOT be decided from this mesh: the distance from the point to the nearest triangle SURFACE is below
-    half that triangle's own longest edge, so the parity test is resolving a slab finer than the surface it counts crossings on. The
-    eagle's case is a 1.2 mm shell triangulated at up to 12 mm, where every point inside the shell is nearer the surface than the
-    triangles are wide. Returns a boolean mask, True = undecidable."""
+    """Geometric flag, kept as a SECOND opinion: points closer to the nearest triangle surface than half that triangle's longest edge.
+    Where it and inside_stability() disagree, stability wins, because stability measures the actual test."""
     V, F = _asmesh(M); Q = np.asarray(Q, float)
     if len(F) == 0 or len(Q) == 0: return np.zeros(len(Q), bool)
     tri = V[F]; cen = tri.mean(1)
@@ -369,20 +389,23 @@ def inside(M, Q, chunk=250_000, control=True):
                   'a point stepped 1-5 percent of a face width inward from the largest face does NOT read as inside (inverted orientation?)'
             raise InsideUncontrolled('bool1.inside: UNCONTROLLED - %s; the test cannot distinguish its own control, so no count from it '
                                      'is a measurement' % why)
-        un = inside_resolution(M, Q); LAST['inside_unresolved'] = int(un.sum())
+        un, maj = inside_stability(M, Q)
+        geo = inside_resolution(M, Q)
+        LAST['inside_unresolved'] = int(un.sum()); LAST['inside_resolution_flag'] = int(geo.sum())
         if un.any():
-            print('bool1.inside: %d of %d query points lie within half a triangle of the surface and CANNOT be decided from this '
-                  'triangulation (thin solid vs coarse mesh); recorded in LAST[inside_unresolved]'
+            print('bool1.inside: %d of %d query points give DIFFERENT answers along different ray directions and cannot be decided '
+                  'from this triangulation (thin solid vs coarse mesh); returning the majority, recorded in LAST[inside_unresolved]'
                   % (int(un.sum()), len(un)), file=sys.stderr)
+        return maj
     return _inside_raw(M, Q, chunk)
 
 
-def _inside_raw(M, Q, chunk=250_000):
+def _inside_raw(M, Q, chunk=250_000, R=None):
     """Winding-style test: True where Q (k,3) lies inside the closed outward-oriented mesh M (several shells = union)."""
     V, F = _asmesh(M); Q = np.asarray(Q, float)
     nq = len(Q)
     if len(F) == 0 or nq == 0: return np.zeros(nq, bool)
-    R = _rot(); Vr = V @ R.T; Qr = Q @ R.T
+    R = _rot() if R is None else R; Vr = V @ R.T; Qr = Q @ R.T
     P = Vr[F]; x, y, z = P[..., 0], P[..., 1], P[..., 2]
     d = (x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0]) - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])
     good = np.abs(d) > 1e-14 * max(1.0, float(np.abs(Vr).max()) ** 2)

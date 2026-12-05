@@ -56,5 +56,35 @@ ck('same gap on a 1.7 mm-triangle mesh: 0 inside and decidable',
    int(ins3.sum()) == 0 and not B.inside_resolution(fine, on).any(),
    'inside %d, flagged %d' % (int(ins3.sum()), int(B.inside_resolution(fine, on).sum())))
 
+
+
+# 5. THE CONTROL VALIDATED AGAINST AN INDEPENDENTLY CONSTRUCTED ANSWER (main, 4:57 PM): two 1.2 mm slabs crossing by 0.2 mm.
+#    Membership in the second slab is three inequalities - no mesh, no parity - so the analytic answer is the truth. A fine mesh must
+#    reproduce it; a coarse one must report undecidable points rather than a number.
+A_ = np.array([[0, 0, 0], [20, 20, 1.2]])
+B_ = np.array([[5, 5, -1.0], [15, 15, 0.2]])
+rng = np.random.default_rng(7)
+pts = rng.uniform(A_[0], A_[1], (2000, 3))
+truth = np.all((pts >= B_[0]) & (pts <= B_[1]), axis=1)
+for label, div in (('fine 1.5 mm', (13, 13, 1)), ('coarse 14 mm', (1, 1, 1))):
+    mB = B.box(tuple(0.5 * (B_[0] + B_[1])), tuple(B_[1] - B_[0]), div=div)   # box(center, size), not corner
+    Vm, Fm = B._asmesh(mB); tri = Vm[Fm]
+    el = float(np.linalg.norm(tri - tri[:, [1, 2, 0]], axis=2).max())
+    und, got = B.inside_stability(mB, pts)
+    dec = ~und; agree = int((got == truth).sum()); agree_dec = int((got[dec] == truth[dec]).sum())
+    print('%-12s slab (%.1f mm tris): agreement %d of %d, analytic inside %d, undecidable %d'
+          % (label, el, agree, len(pts), int(truth.sum()), int(und.sum())))
+    ck('%s: where decidable, the analytic answer is reproduced' % label, agree_dec == int(dec.sum()),
+       'decidable %d, agree %d' % (int(dec.sum()), agree_dec))
+    if label.startswith('fine'):
+        ck('fine mesh: every point decidable and all 2000 correct', not und.any() and agree == len(pts),
+           'undecidable %d, agreement %d' % (int(und.sum()), agree))
+    else:
+        # HONEST NOTE: with interior query points the coarse mesh happens to be right too (2000 of 2000 here). The eagle's failure
+        # needs points that make the ray GRAZE - on or within a triangle width of a surface - which is what inside_stability() flags
+        # and what the near-surface cases above exercise. This case asserts only what it shows.
+        ck('coarse mesh: interior points still answered correctly (grazing is the failure, not coarseness)', agree == len(pts),
+           'agreement %d of %d' % (agree, len(pts)))
+
 print('\n%s' % ('ALL OK' if not bad else 'FAILURES: %s' % bad))
 sys.exit(1 if bad else 0)

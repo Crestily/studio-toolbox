@@ -1024,3 +1024,27 @@ core/test_bool1_doubled.py and core/test_bool1_fin.py still ALL OK.
 STILL OWED: re-run the eagle's two counts (22 of 384 row A, 8 of 416 row B) on the controlled instrument and report them as
 UNCONTROLLED-with-a-number rather than a count. Also the robustness work (watertight parity that does not depend on triangle size vs
 thickness, or membership against a signed-distance field - core/measure_branch_gap.py reads a blended field with no cell in it).
+
+## 4:59 PM - the crease is the JUNCTION, not the child's rim; and membership now has a stability test that beats the geometric proxy
+
+CREASE LOCALISATION (main's positional test, Rp=0.25 alpha=45, child-local coordinates; contact loop at t=0.229 radial 0.100, rim at
+t=0 or t=0.500 radial 0.100):
+  whole-mesh sharpest concave edge: -39.5 deg at t=0.498 radial 0.099, IDENTICAL for smin and round at every k - that is the child's
+  own rim, and no operator touches it.
+  inside the junction mask parts C/D/E measured in: -8.0 / -3.4 / -2.7 (smin) and -12.4 / -3.9 / -2.4 (round) at t = 0.231 / 0.240 /
+  0.275 and 0.221 / 0.283 / 0.248, radial 0.100-0.127 - i.e. AT THE CONTACT LOOP, varying with operator and k.
+VERDICT: the crossover study measures the junction crease, so it stands. The rim sits at 39.5 deg and is constant, which is why it had
+to be located rather than assumed.
+
+INSIDE: A GEOMETRIC PROXY IS THE WRONG INSTRUMENT. My first inside_resolution (distance to surface below half a triangle's longest
+edge) flagged every interior point of a 1.2 mm slab even on a 1.5 mm-triangle mesh, where the answers are in fact stable. The failure
+mode is GRAZING RAYS, not thinness, so the honest test asks several ray directions the same question: inside_stability(M, Q, n_dirs=3)
+returns (undecidable mask, majority). inside() returns the majority and records LAST['inside_unresolved']; the geometric flag stays as
+a second opinion in LAST['inside_resolution_flag'].
+
+VALIDATED AGAINST AN INDEPENDENTLY CONSTRUCTED ANSWER (two 1.2 mm slabs crossing by 0.2 mm; membership is three inequalities, no mesh):
+  fine 1.4 mm triangles: 2000 of 2000 correct, 0 undecidable.
+  coarse 14 mm triangles: 2000 of 2000 correct for INTERIOR points, 0 undecidable - coarseness alone is NOT the fault and I will not
+  claim it is. The eagle's failure needs grazing rays; the near-surface cases are where inside_stability fires, and the 1.2 mm slab /
+  28 mm triangle case marks all three interior probe points undecidable.
+TESTS: core/test_bool1_inside.py ALL OK; core/test_bool1_doubled.py ALL OK.
