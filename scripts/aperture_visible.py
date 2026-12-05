@@ -64,11 +64,38 @@ onsil = d2 < R * R
 yb = np.where(onsil, c[1] - np.sqrt(np.maximum(R * R - d2, 0.0)), 1e9)
 vis = onsil & (yb < zbuf) & (zbuf < 1e8)
 area = vis.sum() * px * px * 1e6
+def label(mask):
+    lab = np.zeros(mask.shape, int); n = 0
+    for j, i in zip(*np.nonzero(mask)):
+        if lab[j, i]:
+            continue
+        n += 1; lab[j, i] = n; stack = [(j, i)]
+        while stack:
+            a, b = stack.pop()
+            for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                y, x = a + da, b + db
+                if 0 <= y < mask.shape[0] and 0 <= x < mask.shape[1] and mask[y, x] and not lab[y, x]:
+                    lab[y, x] = n; stack.append((y, x))
+    return lab, n
+
+
 if vis.any():
-    vx = X[vis] * 1e3; vz = Z[vis] * 1e3
+    lab, nlab = label(vis)                                  # ISLANDS MATTER: the ball can poke through a lid and that sliver is a
+    sizes = [(lab == k).sum() for k in range(1, nlab + 1)]  # separate visible island, not part of the opening
+    main = int(np.argmax(sizes)) + 1
+    m = lab == main
+    vx = X[m] * 1e3; vz = Z[m] * 1e3
     print('h %.2f mm  eye %+d  raster %.2f mm  verts %d  faces %d' % (h * 1e3, side, px * 1e3, len(V), len(F)))
-    print('  visible opening: x %.2f..%.2f (extent %.2f mm), z %.2f..%.2f (extent %.2f mm), area %.1f mm2, %d px'
-          % (vx.min(), vx.max(), vx.max() - vx.min(), vz.min(), vz.max(), vz.max() - vz.min(), area, vis.sum()))
+    print('  visible opening (largest island): x %.2f..%.2f (extent %.2f mm), z %.2f..%.2f (extent %.2f mm), area %.1f mm2, %d px'
+          % (vx.min(), vx.max(), vx.max() - vx.min(), vz.min(), vz.max(), vz.max() - vz.min(), m.sum() * px * px * 1e6, m.sum()))
+    print('  islands: %d; all-visible extent x %.2f, z %.2f (the whole mask, islands included)'
+          % (nlab, (X[vis].max() - X[vis].min()) * 1e3, (Z[vis].max() - Z[vis].min()) * 1e3))
+    for k in range(1, nlab + 1):
+        if k == main:
+            continue
+        mm_ = lab == k
+        print('    island %d: %d px, area %.2f mm2, x %.2f..%.2f, z %.2f..%.2f'
+              % (k, mm_.sum(), mm_.sum() * px * px * 1e6, X[mm_].min() * 1e3, X[mm_].max() * 1e3, Z[mm_].min() * 1e3, Z[mm_].max() * 1e3))
     print('  ball silhouette in the window: %.2f mm wide, %.2f mm tall; slot x half-axis 15.3 mm (30.6 mm wide)'
           % (2 * np.sqrt(R ** 2 - max(0.0, (c[2] - z0)) ** 2) * 1e3 if False else 2 * R * 1e3, 2 * R * 1e3))
 else:
