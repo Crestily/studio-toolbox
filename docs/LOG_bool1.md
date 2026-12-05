@@ -3611,3 +3611,29 @@ WHERE THE LAST INCH ACTUALLY IS, as the next question rather than the next chang
 TRANSACTION rejects the last two proposals (33 -> 35 and 33 -> 34). So the final boundary is refused by the pass's own accept test, not by
 the duplicate clause. The next measurement is what those two proposals were in the FINAL pass, and whether the accept test rejects them for
 a real reason (they would add a non-manifold edge) or an artefact of a proposal that is only half-formed.
+
+## 12:24 AM - THE PASS CENSUS, AND THE STAGE BETWEEN THE TWO REPAIR CALLS THAT OPENS 12 BOUNDARY EDGES
+
+Wrapped `_fix_tjunctions` and printed the audit counts in and out of each call (89.0 s, same operands, same call):
+
+  CALL 1  in: 360207 faces, bnd 225  ->  out: 360279 faces, bnd 33
+  (a cleanup stage removes 8 faces and takes bnd 33 -> 45)
+  CALL 2  in: 360271 faces, bnd 45   ->  out: 360277 faces, bnd 33
+  FINAL 360277 faces, bnd 33, nm 0
+
+Per pass: (70,34, 225->108) (30,14, 108->42) (7,4, 42->34) (4,4, 34->33) (3,2, 33->35 ROLLED BACK) | (6,3, 45->40) (6,3, 40->33) (2,3, 33->34 ROLLED BACK)
+
+TWO FACTS OUT OF THIS THAT CHANGE THE FRAMING:
+1. THE BOOLEAN MAKES 225 BOUNDARY EDGES, NOT 33. The repair closes 192 of them, reaches 33 at pass 4, and stalls. 33 is a REPAIR FLOOR. The
+   question is not why the boolean leaves 33; it is why the repair stops at 33, and separately why the boolean leaves 225.
+2. A CLEANUP STAGE REMOVES 8 FACES AFTER THE REPAIR AND OPENS 12 BOUNDARY EDGES (33 -> 45). 8 faces removed without re-stitching is
+   exactly 12 new edges on a chain (8*3/2). The final is 33 rather than 45 only because the guarded second repair call undoes it.
+
+THE STAGE IS NAMED, from `_cleanup` (line 1014): the order is weld, drop faces with area <= tol*tol (1031-1033), `_fix_tjunctions` (1034), then
+TWO MORE FACE FILTERS AFTER THE REPAIR - area > tol*tol*0.01 (1036) and drop duplicate triples (1040) - then check (1041). Removing a face
+from a closed mesh opens three boundary edges by construction, so any face filter placed AFTER the repair can only re-open what the repair
+closed. One of those two filters (1036 or 1040) is the one removing the 8; separating them needs one instrumented run.
+
+AND THE ACCEPT TEST IS NOT PROTECTING MANIFOLDNESS AT THE STALL. Both rollbacks record nm 0 -> 0 with only boundary edges rising (33 -> 35,
+33 -> 34). So the final proposals are refused because accepting them raises the boundary count, not because they would create a non-manifold
+edge - the pass is proposing an incomplete set, each triangle hanging a free edge. Same conclusion as the 231 experiment, from the other side.
