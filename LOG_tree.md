@@ -2032,3 +2032,13 @@ from the top (ratio 1.54). Normal elevation p10/p50/p90 32/66/76 deg. So the lay
 the leaves edge-on, and the top sees 1.54x the face area of the front.
 INSET FRAME FIX: the inset camera was fitted to the bare box while the subset keeps an apron, so content sat outside the
 frame (margins -0.23 T, -0.42 L). The fit box now carries the apron; p201 margins are all positive.
+
+## The leafed plate: p200 four views at one scale + p201 leaf-scale inset, commit d37ccd5
+Sheet /downloads/p200_leaf_plate.png, composed by scenes/branch1_leaf_plate.py from the pass files only. Two divisors on
+the face: full views 32.8 px/m (1 px = 30.5 mm), inset 284.1 px/m (1 px = 3.5 mm), both bars drawn in the reader's frame.
+Density of record 40 per metre: 21,469 leaves, 460.8 m of shoot planted, 21.5 mm spacing, 171,752 tris, blade 100 mm,
+blade area 47.0 m2, build measured in the scene.
+VERDICT ON THE FACE: reads as a leafed tree at both scales and does not hide the structure (84% of front branch pixels
+survive); the crown is thin - LAI 0.25 over the 187 m2 crown footprint against 2-4 for a real crown, because there is
+3.3 m of shoot per m2 of crown against 30-60. Closing that is more twig length, i.e. the branch engine, not the leaves.
+Sidecar beside the renders: renders/branch1/tree_b1_p200_leaves_meta.json (env, leaf info, both px/m, LAI, plate path).

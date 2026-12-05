@@ -23,8 +23,10 @@ CLUSTER = int(os.environ.get('LEAF_CLUSTER', '3'))
 PET = float(os.environ.get('LEAF_PETIOLE', '65'))
 SEED = int(os.environ.get('LEAF_SEED', '7'))
 
+_t0 = __import__('time').time()
 _V, _F, INFO = L.place_leaves(T.NET, kinds=('twig', 'fine'), per_metre=PER_M, size=SIZE, up_weight=UPW,
                               out_weight=OUTW, droop=DROOP, cluster=CLUSTER, seed=SEED, petiole_deg=PET)
+INFO['build_s'] = round(__import__('time').time() - _t0, 2)
 MESHES = dict(T.MESHES)
 MESHES['leaves'] = (_V, _F)
 COLORS = dict(T.COLORS)
