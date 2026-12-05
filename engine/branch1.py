@@ -672,7 +672,7 @@ class Network:
             out.append((V, F, b))
         return out
 
-    def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25, child_k=1.0, ramp_power=2.0):
+    def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25, child_k=1.0, ramp_power=2.0, min_width=0.0):
         """A COLLAR IS A LOCAL INCREASE IN THE PARENT'S OWN RADIUS, NOT A SEPARATE SOLID. Unioning a fillet
         solid onto a parent and child leaves two radii meeting at a corner, and the union of two tubes is a
         swelling whatever the fillet is - measured: 13 collar components on a trunk with 7 attachments, visible as
@@ -712,7 +712,11 @@ class Network:
             k = ppath.index(pn)
             Q = self.P[ppath]
             s_ = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
-            width = max(1e-9, float(w) * rp)
+            # THE BUMP'S AXIAL REACH SCALES WITH THE PARENT RADIUS, so on a thin upper stem the same 12% lands over
+            # a few centimetres and reads as a kink: measured 0.47 m of stem at z 8.91 and 0.16 m at z 15.53 for the
+            # same amplitude. min_width puts a floor under the reach so the collar is distributed where the stem is
+            # thin, without changing its height.
+            width = max(1e-9, float(w) * rp, float(min_width))
             g = np.exp(-((s_ - float(s_[k])) / width) ** 2)
             # THE SWELL'S HEIGHT IS CARRIED BY THE CHILD, NOT BY THE PARENT. A bump taller than the child's own
             # radius is a pimple by construction: the parent bulges and the child never rises out of it.

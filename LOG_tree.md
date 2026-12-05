@@ -1765,3 +1765,13 @@ So a 12% radius increase is applied over 0.16 to 0.47 m on a 22 m stem, and the 
 is thinnest. That is the kink, and it is the ramp's axial reach rather than its height. The ramp value is saturated
 for 1611 of 1634 departures (median 1.000), so the ramp is not modulating anything in the bulk - it is a step with a
 name, as measured.
+
+## Stem rendered alone: gentle swells, no step, and a min_width table that was invalid
+p82 is the stem kind alone (ONLY_KINDS=stem), no ground. It shows the flare, a slow waver, and mild swells where the
+heavy laterals leave; no sharp step anywhere, and the top third drawn as a dotted line because it is sub-pixel. So the
+kink in the full four-view is part the collars and part laterals passing in front of the trunk.
+
+The min_width table I ran before that is invalid: the scene's bump_departures call never received BUMP_MIN_W (the
+patch had no assert and did not match), so all three settings were the same run. Same class as GROUND='0'. The
+parameter now reaches the engine, and the parent's self-similarity argument stands on its own: the bump's reach is
+2.7 stem diameters at every station, so a minimum reach would only scale a self-similar feature into another.

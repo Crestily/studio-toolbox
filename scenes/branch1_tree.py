@@ -705,7 +705,7 @@ def surfaces(net, verbose=True):
     _bh = float(_os.environ.get('BUMP_H', '0.12'))
     _bw = float(_os.environ.get('BUMP_W', '1.8'))
     if _bh > 0:
-        _nb = net.bump_departures(h=_bh, w=_bw, min_ratio=float(_os.environ.get('BUMP_MIN_R', '0.25')),
+        _nb = net.bump_departures(h=_bh, w=_bw, min_ratio=float(_os.environ.get('BUMP_MIN_R', '0.25')), min_width=float(_os.environ.get('BUMP_MIN_W', '0.0')),
                                  child_k=float(_os.environ.get('BUMP_CHILD_K', '1.0')))
         net.stage("bumps")
         print('  radius bumps at %d departures (h %.2f, width %.1f parent radii)' % (_nb, _bh, _bw))
@@ -746,6 +746,11 @@ def surfaces(net, verbose=True):
     net.collar_list = coll
     for V, F, b in coll:
         groups.setdefault('collar', []).append((V, F))
+    _only = os.environ.get('ONLY_KINDS', '').strip()
+    if _only:
+        _keep = set(x.strip() for x in _only.split(','))
+        groups = {k: v for k, v in groups.items() if k in _keep}
+        print('  ONLY_KINDS %s -> %d groups' % (_only, len(groups)))
     MESHES = {k: B.merge(v) for k, v in groups.items()}
     if int(_os.environ.get('CLIP_GROUND', '0') or 0):
         # A PLANE POSITIONED BY WHATEVER IS LOWEST MOVES WHENEVER THE GEOMETRY DOES. The plane sits where the
