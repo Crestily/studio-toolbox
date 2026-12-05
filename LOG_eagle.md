@@ -863,3 +863,20 @@ vane's own side edge, along the root normal, gives 4.1 to 14.8 mm - far larger t
 to "crosses". That is the wrong quantity: the vane is a flat rectangle in its own frame and does not follow the surface,
 so the surface's own drop across the width is not a rise the offset has to absorb. Recorded because it is the obvious
 next correction and it is wrong.
+
+## THE CARRIER'S FAN IS IN THE OBJECT, AND ITS ROOT IS NOT ATTACHED TO THE RUMP
+
+`EH=0.006 ETAILCARRY=1 python3 scenes/eagle_render.py scenes/eagle.py 63 side --w 500 --h 500 --tag tailcarry3`
+wrote `sheet_tailcarry3_p63.png` (723.9 px/m, margin 6% each side). Read off the saved file: the label now reads
+`side 723.9 px/m (body, feathers on, layer edges)` - the `[extras]` fix verified on a sheet; the caption band draws; the
+50 mm bar draws; and the build log above the render confirms the fan is the carrier's (9 rectrices as BANDS on one
+carrier 284 mm wide, lift to 11.2 mm).
+
+**What the sheet shows and the numbers did not: the fan reads as a flat plate standing off the rump.** There is daylight
+between the fan's leading edge and the body, and the fan's root plane meets the body nowhere. That is the wing-body
+junction fault (a sheet meeting a solid: 30.27 mm gap, 24.38 mm of leading edge proud) reproduced on a second part. The
+operator is correct in its own terms; the fan's root is simply not attached to the rump, and the fairing gap is now the
+exam's top open item with two instances.
+
+Timing, so sheets are sized to what fits: build 55.2 s; one view at 500 px, ss=2, 94 s end to end (5.35 M points, clay
+2.2 s). Two views did not complete inside the window and wrote no sheet.
