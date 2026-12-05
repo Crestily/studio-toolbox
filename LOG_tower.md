@@ -170,3 +170,13 @@ having been shaded with slightly averaged normals that tilted toward the key lig
 calling a fix: an over-split and a correct split look the same in a single image.
 Next: run CREASE=45 and CREASE=20 on the same view, and report the wall's per-facet normal spread, so the threshold is
 chosen from a measurement rather than from this picture.
+
+### The crease threshold is decided by the geometry, and it is not the cause of the flattening
+
+Dihedral angles across every interior edge of the cut build (scenes/probe_crease_twr1.py, 540 231 paired edges):
+    0-2 deg 521 338 | 2-5 13 417 | 5-10 190 | 10-15 414 | 15-20 0 | 20-25 0 | 25-30 0 | 30-40 2 | 40-60 66 | 60-80 3 037 | 80-90 1 344
+There is NOTHING between 15 and 30 degrees, so the threshold is insensitive: 20, 30 and 45 degrees give 4 872, 4 872 and
+4 870 creases. 30 stays, and the flattening in p66 cannot be an over-split.
+The wall's own joints: horizontal-normal edges have a median dihedral of 0.48 deg, p90 1.09, max 6.09 - the outer surface is
+SMOOTH, not 24 facets 15 deg apart. So the split does not touch the wall at all, and the wall's 175 -> 140 fall in p66 has
+another cause that is not yet found. That is the open question, not the threshold.
