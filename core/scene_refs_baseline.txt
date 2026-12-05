@@ -8,10 +8,6 @@
 # register, which is the point: none of these was ever caught by anything.
 _tree5_settings.py       tree5.Scene                    2026-12-05  # the settings dump reads T.Scene; tree5.py has no Scene - helper, route to its owner
 calla.py                 sheet1.ramp                    2026-12-05  # calla samples sheet1.ramp; sheet1 has no ramp
-capital.py               form1.Key                      2026-12-05  # capital reads form1 as a module of names; form1.py is a print script with no names at all
-capital.py               form1.Mass                     2026-12-05  # capital reads form1 as a module of names; form1.py is a print script with no names at all
-capital.py               form1.modes_from_radius        2026-12-05  # capital reads form1 as a module of names; form1.py is a print script with no names at all
-eagle_wing.py            eagle_nest.LAYERS              2026-12-05  # eagle_wing reads eagle_nest.LAYERS; eagle_nest has no LAYERS
 flower_legend.py         sheet1.grid_spacing            2026-12-05  # flower_legend reads sheet1.grid_spacing; sheet1 has no grid_spacing
 flower_legend.py         sheet1.ramp                    2026-12-05  # flower_legend samples sheet1.ramp; sheet1 has no ramp
 flower_legend.py         sheet1.smooth_noise            2026-12-05  # flower_legend reads sheet1.smooth_noise; sheet1 has no smooth_noise
