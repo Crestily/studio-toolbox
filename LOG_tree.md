@@ -2058,3 +2058,23 @@ cluster. Nothing in the rule is tree-shaped: it reads node positions, paths and 
 THE PLATE NOW CARRIES TWO ROWS at the same cameras and the same 32.8 px/m: clay (form: does the crown read, does the
 structure survive) and colour (foliage: does it read as a leafed tree). Nothing restyled between them; pass 200 clay,
 pass 202 colour, pass 204 inset at 394.6 px/m. Sheet 1700x1769.
+
+## DENOMINATOR AUDIT (scenes/branch1_audit.py), before any growth. The user caught a real error.
+The sheet said "460.8 m of shoot" and "3.3 m of shoot per m2 of crown". 460.8 / 187 = 2.46, not 3.3. Both numbers are
+right and they are different quantities: 460.8 m is the PLANTED length (the leaf rule starts 25 per cent along each
+branch, 0.75 x 614.4), while 3.3 came from the GRAPH length 614.4 m of the two leaf-carrying kinds (twig 325.5 + fine
+288.9) divided by the 187.5 m2 envelope circle. One line of the sheet used the length the leaves are on, the other used
+the length the twigs are. Corrected: every density now states which length and which denominator it uses.
+SHOOT LENGTH BY KIND (graph, all kinds): secondary 63 branches 225.9 m (23.0%), twig 206 / 325.5 m (33.1%), fine 1209 /
+288.9 m (29.4%); total 983.0 m. Stem and primary below the crown base are in the remainder. Of the 1209 fine branches
+889 are one-node spurs, mean fine length 0.24 m.
+CROWN: base 10.40 m, top 22.52 m, height 12.12 m. Footprint measured on a 0.25 m grid (cells containing shoot) 84.9 m2;
+the envelope circle pi*r^2 with r = spread/2 = 7.72 m is 187.5 m2. Volume: prism 1,029 m3, ellipsoid 686 m3.
+OCCUPANCY: 0.5 m cells, 457 occupied of 20,250 in the crown box = 2.3 per cent. The interior is empty, measured.
+DENSITIES, every pair explicit: per envelope 187.5 m2 - twig+fine graph 3.28, planted 2.46, all kinds graph 5.24.
+Per measured footprint 84.9 m2 - twig+fine graph 7.24, planted 5.43, all kinds graph 11.57. Per prism volume 1,029 m3 -
+twig+fine graph 0.60, planted 0.45, all kinds 0.96 m/m3.
+TARGET IN CONSISTENT UNITS: LAI 2-4 at 40 leaves per metre needs 4,300-8,600 m of leaf-carrying shoot, i.e. 7-14x the
+current 614.4 m. That is 23-46 m of shoot per m2 of envelope, so the brief's 30-60 is a per-m2 figure; as a per-m3
+figure it would be 30,000-60,000 m of shoot and 1.2M leaves, which the leaf layer cannot be asked to carry at 40 per
+metre. The unit is the one thing in the brief that needed correcting, and the target itself stands.
