@@ -906,3 +906,20 @@ so the corrected sheet is the next run's first item at a coarser build cell, and
 The rump is bulbous and the neck thin, so the side view reads closer to a pigeon than to an eagle. This is a proportion
 question, not a toolbox one, and the exam does not turn on it - but it is written here so that nobody later assumes the
 proportions were chosen.
+
+## THE RUMP AND THE FAN'S GAP ARE ABOUT THE SAME FEATURE
+
+"Bulbous rump" and "the fan's root plane meets the rump nowhere" are statements about the same place, so the proportion
+note is not automatically innocent of the gap. What I can say now, before measuring: the fan's carrier is a plane through
+the tail root with its own width and lift, built without any reference to the trunk's surface, so **the gap is produced by
+the fan's construction and not by the body plan** - the body's curvature only decides how large the gap turns out to be.
+The proportion of the rump changes the SIZE of the near-miss, not its existence. The measurement next run (the same probe
+as the wing, side by side) will say whether the rump's bulge is what makes the tail's number larger or smaller than the
+wing's, and that is the one thing the body plan can be blamed for.
+
+## THE WINDOW IS FIXED BY SPLITTING BUILD FROM RENDER, NOT BY COARSENING THE CELL
+
+Build 55 s plus render 55 s does not fit one 110 s window, and coarsening EH to 0.010 buys tonight's sheet by changing the
+thing being measured. The fix is to save the built scene after the build and reload it in a second call, so the render gets
+a whole window at the cell that is actually wanted. EH=0.010 is used tonight only with the cell and px/m printed in the
+label, and the save-and-reload path replaces it as soon as it is on the tree.
