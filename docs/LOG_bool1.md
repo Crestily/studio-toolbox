@@ -4545,3 +4545,67 @@ it came in, so the refusal can only cost a repair and never commit a shape chang
 
 Pinned test with the flag False: unchanged, 5 pass / 0 failures / 16 lost / 14 unexempted, 35.4 s, and the guard still prints its
 2.355501e-02.
+
+## 4:40 AM - the density probe: the loss does not scale with density, and that is a result
+
+Main asked (4:38 AM) whether unrecorded surface loss GROWS with input density on a smooth closed body, and set the design: one
+sphere, same centre, same radius, same cutter, same position, nothing varying but nu and nv; two cut angles at every density; per run
+total surface, removed, recorded, unrecorded, and unrecorded as a fraction of that body's own surface; no tuning of guard, epsilon or
+threshold between runs; a refusal reported as the result.
+
+NINE RUNS, all completed, nothing refused, 2.3 s for the six planned runs and 1.0 s for the largest of the extra three. Sphere r = 10
+at the origin, three densities, two cutters: a plane at z = 0 crossing the equator perpendicular, and a plane at z = -9 taking a
+shallow cap near the pole. Faces in -> faces out, boundary edges, non-manifold edges, and the pass's own accounting:
+
+  perp   528 ->  286   bnd 0 nm 0   UNRECORDED 0.000000e+00   unrecorded/in 0.000e+00
+  perp  2208 -> 1150   bnd 0 nm 0   UNRECORDED 0.000000e+00   unrecorded/in 0.000e+00
+  perp  9024 -> 4606   bnd 0 nm 0   UNRECORDED 0.000000e+00   unrecorded/in 0.000e+00
+  graze  528 ->  574   bnd 0 nm 0   UNRECORDED 0.000000e+00   unrecorded/in 0.000e+00
+  graze 2208 -> 2110   bnd 0 nm 0   UNRECORDED 0.000000e+00   unrecorded/in 0.000e+00
+  graze 9024 -> 8254   bnd 0 nm 0   UNRECORDED 0.000000e+00   unrecorded/in 0.000e+00
+
+The unrecorded figure is zero at every density and both angles. The large before/after surface difference on those runs is the cut
+itself (about 3.09e+02 for the equatorial plane, about 3.0 for the cap), not a loss - it is the cutter's work and the pass accounts
+for none of it because the pass did not do it.
+
+THE ZERO IS A MEASUREMENT, NOT A DEAD INSTRUMENT. Two controls. First, the guard fires with 2.355501e-02 on the pinned body, so it
+can fire. Second, and this is the one that matters here, the pass was not idle on these runs: on the 9024-face grazing cut it
+recorded 1 pass, 300 open half-edges examined, 102 splits, 3 rounds, open half-edges 288 -> 0, exit closed, 0 faces lost. The repair
+path did real work on the dense bodies and lost nothing doing it.
+
+THIRD CONFIGURATION, added because the first two only test a clean transversal crossing: a second sphere of the SAME radius, offset
+0.25, subtracted from the first - the case where two surfaces cross at a shallow angle. 528 -> 768, 2208 -> 2688, 9024 -> 9984, area
+delta about 1e-13, UNRECORDED 0.000000e+00 on all three. The face count rises because of splits; the surface is the first sphere's,
+essentially unchanged. So that configuration did not cut at all: same-radius coincidence is resolved as coincidence, which is a
+coincidence-handling result and NOT a test of a near-tangent chain of crossings. A proper test of that mechanism needs a cutter that
+crosses at a shallow angle over an extended region - a second sphere of slightly DIFFERENT radius, so the two surfaces are nowhere
+identical - and that is a separate probe.
+
+WHAT THIS SETTLES AND WHAT IT DOES NOT. It settles the density claim as asked: on a smooth closed body cut transversally, unrecorded
+surface loss does not grow with density - it is zero at 528, 2208 and 9024 faces at both angles, and the repair pass does its work
+without losing a face. It does not settle the pinned body's 2.355501e-02, and it points away from density as the cause: that body's
+pass replaced 503 faces with 2347 pieces inside a contact set full of coplanar and duplicate faces. The defect tracks contact-set
+structure, not mesh density. The three deltas (drop branch, later-round duplicate filter, COMMIT_POLICY rollback) are still the way
+to attribute it, and each must sum toward the same 2.355501e-02.
+
+HONEST LIMIT OF THE INSTRUMENT: the guard records surface removed only inside passes that LOSE a face. Zero faces lost means there is
+nothing to attribute, so zero is the correct reading, but it also means the probe exercises the guard only where the pass had work to
+do - which on these runs it did, see the 102 splits above.
+
+## 4:40 AM - two facts about the numbers, recorded because a report cannot be read without them
+
+UNIT. The boolean kernel is in-house: `numpy` plus `scipy.spatial` only, stated in the bool1.py header. A grep of the whole repo for
+manifold, trimesh, open3d, shapely, clipper and pyclipper returns zero hits; scipy appears only as sparse/spatial plumbing in aniso1,
+surfpat1 and vary1. So published cleanup evidence for Manifold does not transfer to this kernel - whatever it does with coplanar
+contact sets is not evidence about what ours does.
+
+BASIS. Every surface figure in this log is model-units squared: 0.5 * sum |cross| over all triangles, with no scaling anywhere in the
+path. The repo declares no physical unit anywhere; coordinates are in the tens. On the pinned body - the captured 1536-face left
+operand unioned with cutters 165/174/175, output 7382 faces, 0 boundary edges, 0 non-manifold - total surface is 4.261463475e+03,
+removed 3.604279e-02 (8.5e-06 of the body), recorded 1.248777e-02, unrecorded 2.355501e-02. From now on every such figure is
+reported as a FRACTION of the body's own surface, because 2.4e-05 of a body is a different statement from 2.4e-05 of nothing.
+
+THE MISSING UNIT IS A REAL GAP, and the smallest correct fix is a declaration, not a conversion layer: one unit field on the scene
+file, plus a line in the kernel's conventions that lengths are in the scene's unit, areas in that unit squared, volumes in that unit
+cubed. That makes a number readable and stops "model units squared" reaching a report. Not touched tonight; it is outside the
+coplanar-contact scope Main unfroze.
