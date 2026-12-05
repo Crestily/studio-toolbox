@@ -1,5 +1,11 @@
 # The pin gate set: fast, deterministic, no external services. commit.sh refuses a push when one of these goes green -> red.
 # Add a test here once it is fast and green. Slow or environment-dependent tests stay out (scripts/pins.py --all runs those).
+core/test_patch_tri.py  # 0.1 s: patch_tri keeps every boundary sample it is given, including collinear ones in parameter
+                        # space. This is the F1 fix's own pin and it was ALSO outside this list until check_pins_coverage.py
+                        # was written at 07:58 and named it - the second invisible pin of mine in one night.
+scripts/check_pins_coverage.py  # 0.1 s: every core/test_*.py is either in this file or recorded in
+                                # scripts/pins_invisible_baseline.txt, and a NEW invisible one fails the gate by name. Written because
+                                # core/test_split_loop.py was pushed outside this file at 07:41 - the lesson did not catch it, a check does.
 core/test_split_loop.py  # 0.1 s: a seam crossing is solved ON the surface, not interpolated along the loop's chord. Proved by
                           # the rival being measurably wrong (2.128e-01 against 3.1e-13 from the closed form), plus two refusals
                           # (a seam that misses the loop, a residual with no sign change). It was written and pushed at 07:41

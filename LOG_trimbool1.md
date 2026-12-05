@@ -663,7 +663,7 @@ samples is 0.80 mm3, 0.042 per cent, with the limit at about 1886.59.
 SO THE 1.4 PER CENT PER DOUBLING I WROTE INTO THE CLAIM'S NON-COVERAGES AT 07:48 WAS NOT A PROPERTY OF THE LOOP. It came from
 check 2's error series (-516.8 / -530.6 / -543.4 at 142 / 284 / 568 samples), which compared a REFINE-2 MESH against the lens
 reference and was therefore dominated by the mesh's own error, not by the loop - and against a reference that is itself retired
-for being 6.46 mm3 low (F3). I took a series that measured one thing and attributed it to another, which is F5 instance 3 in
+for being 6.46 mm3 low (F3). I took a series that measured one thing and attributed it to another, which is F7 instance 3 in
 the family entry written above, and I did it in the very sentence where I was warning that the claim was conditional on the
 loop. The warning was right in shape and wrong in number, and the number was the part a reader would have used.
 
@@ -703,3 +703,18 @@ bisect the boundary. The measurement that distinguishes them is the same sweep w
 means the seam was under-resolved, a rate near 0.49 means the collinear samples are structurally bad and no amount of sampling
 helps. That is why more samples did nothing (24 to 192 converge to the same -33.0): the samples were added UNIFORMLY along a
 line whose triangles are degenerate in parameter space whatever their count.
+
+## 07:58 - F5 was taken: my family entry is F7, and the numbering collision is checked rather than assumed
+
+The entry I wrote as F5 at 07:54 is F7. F5 belongs to the boolean lane ("a result emitted only after a loop completes, so a
+partial run is indistinguishable from a complete one") and F6 to the multires lane ("a test whose assertion is algebraically
+implied by the construction it tests"). Checked on origin/main after fetching, both ways: `git show origin/main:docs/
+DEFECT_FAMILIES.md | grep '^## '` lists F1..F6 plus my entry, and `git diff origin/main -- docs/DEFECT_FAMILIES.md` is EMPTY,
+so neither of the other lanes' entries was touched by my rebases and nothing was overwritten - the only defect was my label.
+Renumbered to F7 here and in every reference in this log; the commit messages that say F5 are history and cannot be rewritten,
+so they are wrong by one number and this paragraph is the correction.
+
+Added the instance the relay asked for, and it is the one that explains why three instances in one night is not carelessness:
+the harness is not only where a workaround lives, it is where a workaround is INVISIBLE. A workaround in a tool is read every
+time the tool is read; a workaround in a caller is read only when that caller is read, and the caller is the thing everybody
+assumes is honest.

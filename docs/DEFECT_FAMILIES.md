@@ -161,15 +161,19 @@ three are caught only by an independent route to the same quantity - a second me
 
 ---
 
-## F5. An artefact of the assembly read as a property of the body
+## F7. An artefact of the assembly read as a property of the body
 
 The thing being measured is built by an assembly - a harness, a workaround, a split, a parameter map, a projection - and a
 feature that belongs to the assembly is then read as a feature of the geometry. Nothing in the measurement is wrong: the
 number is real, it reproduces, and it moves the way the claimed cause would move it. What is wrong is the attribution. This is
 the family that costs the most time, because the artefact is stable, so every repeat measurement confirms it.
 
-The reason it survives is structural: THE WORKAROUND LIVES IN THE HARNESS AND THE FIX LIVES IN THE TOOL, so when the tool is
-fixed the workaround stays, and the artefact it creates outlives the reason for it. The test: for every feature of the result,
+The reason it survives is structural, and it is two things. First, THE WORKAROUND LIVES IN THE HARNESS AND THE FIX LIVES IN THE
+TOOL, so when the tool is fixed the workaround stays, and the artefact it creates outlives the reason for it. Second, AND THIS IS
+WHY IT SURVIVES REVIEW: the harness is not only where a workaround lives, it is where a workaround is INVISIBLE. A workaround in a
+tool is read every time the tool is read; a workaround in a caller is read only when that caller is read, and the caller is the
+thing everybody assumes is honest. Three instances in one night in one lane is the argument for a standing check rather than for
+more care. The test: for every feature of the result,
 ask what in the ASSEMBLY would produce exactly that feature, and then delete that part of the assembly and see whether the
 feature goes with it. A feature that disappears when the workaround is removed was never the body's.
 
