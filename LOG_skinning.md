@@ -1081,3 +1081,42 @@ moved body; the reason goes on the record rather than being inferred from the di
 Entry 1 of the defect list, final: THE SECTION IS CORRECT, THE CAP CAN NOW LIE ON A PLANE YOU
 NAME, AND THE FOOT WAS 116 MM ABOVE THE GROUND BECAUSE A DISC MODEL PUT IT THERE. The sweep was
 never the fault, the section was never the fault, and the pose was not a property of the body.
+
+## The named plane wired into the hoof: a flat sole, and the horse stands on four feet
+
+core/skin1.py now lets a bone carry cap_plane=(point, outward normal) in world space; a bone that
+names one is built by core/capplane1.sole_capped_sweep, and every other bone takes the same call
+it always did, so the branch cannot move a body that does not ask for a plane. The horse's four
+hoof bones name the ground: point (0,0,0), normal (0,0,-1).
+
+FIELD SCAN, whole model, windows printed (x 0.20..0.95, y -0.15..0.45):
+
+  z =  0.5 mm   fore-aft 149.0   across 132.0   ratio 1.13
+  z = 10   mm             147.0          130.0          1.13
+  z = 30   mm             139.0          122.0          1.14
+  z = 60   mm             126.0          110.0          1.15
+  z = 90   mm             117.0          106.0          1.10
+
+THE SOLE IS FLAT AND IT IS AT THE GROUND. The prediction was 1.02 from 1/cos(10.5 deg) = 1.017,
+which assumes a circular section. The section is 2w x 2h = 134 x 150 mm, its own ratio is 1.12,
+and 1.12 x 1.017 = 1.14 - measured 1.13. SO THE MECHANISM IS CONFIRMED AND THE RESIDUAL IS THE
+SECTION'S OWN ASPECT, not the plane's. The plane is where it says it is. The 12 per cent is a
+scene choice about how round a hoof is, and it sits inside the 15 per cent acceptance.
+
+RENDER, pass 6:
+  renders_skin1/horse_hoofplane_p6_75f659cc.png   1100x750, side view, clay, flat background
+  scripts/render2.py scenes/skin_horse.py, HVIEW=side, HH=0.010, --ss 1 --clay --flat-bg
+    --no-bloom --old --no-match, point-splat path at 0.9 px sampling
+  mesh 61210 v / 122416 f, sha256 75f659cc (core41 untouched; the scene changed twice - the pose
+    and now the plane - and both reasons are on the record)
+  smallest visible feature: the frame spans about 1.6 m across 1100 px, so 1.5 mm per pixel; the
+    sole is 149 mm, about 100 px. Nothing on the foot is at the resolution limit.
+
+WHAT THE IMAGE SHOWS: four feet with a flat sole and a vertical wall, standing on the ground,
+where the pass-5 image had four rounded stubs that stopped in mid-air. THIS IS THE SAME OBJECT
+WITH THE POSE CORRECTED AND A SOLE ADDED - not a rebuild; entries 2 to 5 of the defect list are
+untouched, and the knee knob, the head and the withers notch are all still there.
+
+Two things the image shows that the numbers did not: the front hooves read as short bells rather
+than as hooves with a coronet band, and the hind pair sits slightly further back than the front
+pair relative to the barrel. Neither is measured yet and neither is on the defect list.

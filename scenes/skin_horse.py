@@ -150,7 +150,7 @@ def bones():
         b.append(S.Bone('forePastern' + sfx, [fe, (0.343, fe[1], 0.220), co],
                         limb(0.042, 0.045, swell=((0.10, 0.10, 0.14),)), up=(0, 1, 0), parent='foreCannon' + sfx))
         b.append(S.Bone('foreHoof' + sfx, [co, so], hoof_section, up=(0, 1, 0), parent='forePastern' + sfx,
-                        cap='flat'))
+                        cap='flat', cap_plane=(np.zeros(3), np.array([0.0, 0.0, -1.0]))))
 
         h = LEGS[sfx]['hind']
         hp, st, hk, fe, co, so = (np.array(h[k], float) for k in ('hip', 'stifle', 'hock', 'fetlock', 'coronet', 'sole'))
@@ -164,7 +164,7 @@ def bones():
         b.append(S.Bone('hindPastern' + sfx, [fe, (-0.522, fe[1], 0.220), co],
                         limb(0.042, 0.045, swell=((0.10, 0.10, 0.14),)), up=(0, 1, 0), parent='hindCannon' + sfx))
         b.append(S.Bone('hindHoof' + sfx, [co, so], hoof_section, up=(0, 1, 0), parent='hindPastern' + sfx,
-                        cap='flat'))
+                        cap='flat', cap_plane=(np.zeros(3), np.array([0.0, 0.0, -1.0]))))
     return b
 
 
