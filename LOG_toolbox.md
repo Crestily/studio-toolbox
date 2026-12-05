@@ -901,3 +901,40 @@ printed would mean the tool did not start at all. A try/except there was an unex
 seen is worse than no fallback - it gets discovered on the night it matters. The line is now unconditional.
 The eagle itself is still not run end to end here (its build exceeds a two-minute call in this box); the stamp does not depend on
 which scene loads, which is why the stub is a valid proof of the stamp.
+
+## 18:17 - THE CACHE KEY NOW INCLUDES THE CODE, and core/scenecache.py had the same fault
+main's law, and the answer to whether this module already had it: IT DID NOT. `_key` was the scene module's bytes + camera + clay +
+every STUDIO_* variable. The scene's INPUT, exactly. Nothing about the engine that turns that input into a mesh, so a scene file
+unchanged across four boolean changes reloaded the mesh it built under the first one - and the reload prints nothing that would
+let you doubt it.
+WHAT THE KEY CARRIES NOW (`core/scenecache.py`): `code_stamp()` = a sha256 over EVERY `core/*.py` (globbed, not a hand-kept list -
+a list is a thing someone forgets to extend and the forgotten module is the one that changes the answer), plus the commit, the
+`core/` dirty bit, and the boolean's default `REPAIR_ON_DEFECT` read from `bool1.py`'s SOURCE by regex (importing a module to
+describe a key is a side effect in a function whose whole job is to run before any import). `REPAIR_ON_DEFECT = False` is a source
+constant, so the core hash already covers it; it is named in the stamp anyway because the parent's case is that flag, and a key
+that covers a flag by accident is a key whose coverage nobody can read.
+THE HEADER NAMES BOTH ON BOTH PATHS. One `_header()` for build and reload: `commit ff9e513 core 11d2a1c3... DIRTY repair=False`.
+An entry written before this change has no `code` field and is labelled `UNSTAMPED ENTRY ... treat its body as unverified` rather
+than trusted by default.
+`find_cached` IS THE ONE PATH THAT CAN DODGE THE KEY (it reloads a build it never runs, by module name), so it is the one path that
+checks by hand: an entry built under another commit or another core hash is REFUSED with both stamps printed, not warned about. A
+stale body that prints a warning still gets measured, and the number looks like a number.
+`region_cached` HAD THE FAULT IN ITS PUREST FORM: its stem was `region_<key>`, and `scenes/shade1_tree.py` passes
+`'%s_r%d' % (name, _ri)` - a REGION NAME AND AN INDEX. That string is identical under every commit this repo will ever have. The
+stem now carries the CALLING MODULE's bytes (from the frame, so the caller keeps passing the cheap name it always did) + the code
+stamp + STUDIO_*, and prints HIT/BUILT with the commit. Off by default (STUDIO_REGION_CACHE != 1), which is why it never showed.
+FOUND ON THE WAY, pre-existing: `_key` used `importlib.util.find_spec` with only `import importlib` imported, so it worked only when
+something else in the process had already imported `importlib.util`. A stub scene on a clean process died with
+`AttributeError: module 'importlib' has no attribute 'util'`. Fixed with `import importlib.util`.
+SEEN END TO END, not asserted: stub scene in a temp cache - BUILT `d0aa95ee...` core `822d513a...`; RELOADED the same key on the
+second call; appended ONE COMMENT to `core/bool1.py` and the same scene at the same camera BUILT a different key `50c36924...` under
+core `96688d40...`; restored the file and it RELOADED the original body again (`d0aa95ee...`). bool1.py restored clean.
+THE PIN (`core/test_scenecache_key.py`, 15 assertions, added to scripts/pins.txt): identical input under different core bytes gets a
+different key; under a flipped repair flag, different; under identical code, the SAME key (or nothing would ever hit); the two input
+controls (camera, clay) still move it, so the first assertion is not passing because the key is random; find_cached refuses a
+stale entry and returns a fresh one; the region stem differs for the same region name under different code and hits again under the
+same code; both headers name commit, core and flag, and an unstamped entry says so. Gate green, cap pin green.
+NOT MINE, SAME SHAPE, FOR THE OWNER: `scenes/skin_face.py:81` keys its cache on a HAND-KEPT LIST of core modules
+(skin_face.py, head_masses.py, aniso1.py, multiscale1.py, mass1.py) - every other core module that touches that head is outside its
+key, and that list is exactly the thing that gets forgotten. `scenes/bldg1.py:485` is a definition-shadow guard, not a cache, and is
+not affected.
