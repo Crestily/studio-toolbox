@@ -1011,3 +1011,50 @@ is the evidence that the swap moves the magnitude and not the verdict.
    2.19 mm. THE VERDICT DOES NOT FLIP AND THE MARGIN LANDS AT THE RAY'S 1.66 MM, which is the 0.53 mm the pairing contributed.
    The leaf mesh is not on disk, so the pin asserts the numbers through precond1 rather than rebuilding the leaf; the instruments
    themselves are pinned on constructed meshes above, which is where the failure modes live.
+
+## 18:32 - TWO LAWS FROM THE SWAP, written where a reader will meet them (docs/AUTHORING.md)
+1. A LOWER BOUND THAT CAN EXCEED THE TRUE VALUE IS NOT A LOWER BOUND. Measured: a constructed 8.30 mm wall at a 4.5 mm step reads
+   10.04 mm by pairing and would PASS a declared 10.00 mm check; the ray reads 8.30. So the pairing's two failures have OPPOSITE
+   SIGNS - thin at a converging rim, thick enough to pass on a coarse offset grid - and the rule is: FOR A PAIRING THICKNESS THE
+   FAILS SURVIVE AND THE PASSES DO NOT.
+2. A REFUSAL FOR THE WRONG REASON READS AS A MEASUREMENT. The chain's step 3 could never evaluate and printed a real cell count
+   inside a sentence about "a wall that was not built". Two such paths in one night (the other was the boolean's structurally-zero
+   `_replaced`) makes it a class: a path that cannot run still produces output that reads like a result.
+
+## 18:35 - THIRD DEAD-PATH HUNT: two live breakages, one dead pin, one swallowed instrument
+Asked to hunt branches, refusals and counters that can only be reached under a condition nobody satisfies. Six mechanical scans over
+core/ (152 modules) plus a hand check of every hit. NOTHING FIXED - reported to main first, as instructed.
+1. TWO SCENE SCRIPTS CANNOT RUN PAST A REFUSAL THAT MISDESCRIBES ITSELF, both from the name-mismatch class fixed in the chain today:
+   - `scripts/form1_helix.py:47` calls `P1.feature_cells('thinnest section', ...)` and NOTHING in the tree ever calls
+     `declared_vs_measured('thinnest section', ...)`. The call therefore ALWAYS raises "the cell count is for a wall that was not
+     built", uncaught, and the script stops before it builds anything. Introduced by 5a9d392 at 15:39, which replaced a working local
+     refusal with the shared one - the refactor that carries the call but not the registration.
+   - `scripts/form1_offset.py:38` calls `P1.feature_cells('wall thickness', ...)` and the matching `declared_vs_measured('wall
+     thickness', ...)` is at line 74, AFTER it, in the same module-level flow. Same guaranteed refusal, same abort, since cf54f0a at
+     15:49. Every render in renders/form1 predates both commits, so nothing has noticed.
+   Both read as findings about the geometry ("a wall that was not built") and both are the chain asking for a registration that
+   never happened. THIS IS THE THIRD-DEAD-PATH CLASS IN THE WILD, TWICE, and it was found by scanning call sites rather than by
+   anyone reading the logs.
+2. A PIN THAT HAS NEVER PRINTED: `core/test_sheet1.py` defines two pytest-style functions after its module-level checks -
+   `test_content_tag_names_the_file_after_what_is_in_it` and `test_ownership_line_prints_after_the_duplicate_count` - and nothing
+   calls them. The file has no `if __name__` runner and the pin gate runs it as a script, so it prints ALL OK without either test
+   executing. The second one is the ownership_line pin the layout builder reported as "pinned by a new test": the assertions are
+   real, they are just never run. (This is main's own law landing on a pin file: a check that has never printed is a hypothesis
+   about a check.)
+3. A SWALLOWED INSTRUMENT: `core/bool1.py:1107` wraps `REC.check('bool1/split_edge_param', ...)` and
+   `REC.check('bool1/split_to_operand_vertex', ...)` in `try: ... except Exception: pass`. The two numbers a reader uses
+   (`LAST['split_min_margin']`, `LAST['split_min_to_vertex']`) are assigned OUTSIDE the try and are safe; the SHARED margin recorder
+   can be silently empty and nothing says so. Reachable, not dead - reported as a soft one. (The import does work: engine.thresholds
+   resolves from both the core-only and the repo-root path, tested.)
+4. CLEAN, and worth saying so: no duplicate top-level definitions anywhere in core/ (the shadowing class the buildings guard watches
+   for); no `if`/`while` on a literal except `shade1.py:455 if False:` (documented disable with its reason) and six `while True`
+   loops; no guard on a parameter that every literal call site satisfies (AST scan over all 152 modules); no LAST[] counter set to a
+   constant and never incremented; no LAST[] counter written twice in one function.
+5. FLAGS: 16 module-level flags have only their definition site. Cross-checked against attribute assignment elsewhere:
+   bool1.DEBUG is set by scenes/wrap_build_twr1.py, score1.POCKETS by scripts/score.py, bool1.REPAIR_ON_DEFECT by
+   scripts/audit_repair_axis.py - all reachable. QUIET_TRUST, QUIET_RETRY, PRISM_REPORT, STRICT, STRICT_OUTPUT are live at their
+   defaults. No dead guard from this class.
+6. 15 refusal messages in core/ appear in no log in the tree. 13 are argument validation (policy strings, shape-key completeness, u
+   ranges, colour shapes, positive diameters) which only fire on a caller bug - that is what they are for, and their silence is
+   correct. The other two, refine1's "give target_cell or level" and sheet1's "a surface needs a name", are caller contracts of the
+   same kind. None of them is a dead path.

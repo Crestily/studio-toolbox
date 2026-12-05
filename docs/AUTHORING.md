@@ -548,3 +548,27 @@ is rotated against the body. That test is cheap and it is independent of any ref
 CONFIDENCE: every negative result survives, because each was produced by replacing a candidate in the KERNEL and watching the answer
 not move, and a frame error in a reference cannot manufacture that; every positive claim built on the reference goes. State the
 split that way, or a reader who sees one retraction will discount the negatives too.
+
+## A lower bound that can exceed the true value is not a lower bound
+
+A vertex pairing was treated as a conservative instrument: it reads a wall thin, so a pairing FAIL is a real defect and a pairing PASS
+is at worst cautious. MEASURED, THAT IS FALSE IN THE DIRECTION THAT MATTERS. A constructed wall 8.30 mm thick, sampled at a 4.5 mm
+step, reads 10.04 mm by pairing - it would PASS a declared 10.00 mm check - while the ray on the same body reads 8.30. So a pairing
+can read a 17 per cent-short wall as the declared thickness, and the two failures have opposite signs: at a converging rim it reads
+thin (the capital's min 0.91 mm is a rim pair), on a coarse offset grid it reads thick enough to pass.
+
+The rule that follows: FOR A PAIRING-DERIVED THICKNESS THE FAILS SURVIVE AND THE PASSES DO NOT. A refusal is still evidence, because
+the instrument had to find something closer than the tolerance to produce it. A pass is not evidence, because the instrument's error
+is not bounded on the side that would make the wall safe.
+
+## A refusal for the wrong reason reads as a measurement
+
+`declared_vs_measured` and `feature_cells` are keyed by a NAME, and `feature_cells` refuses unless `declared_vs_measured` ran under the
+same name in the same run. The chain in scripts/declared_wall_check.py passed two different names for one function, so STEP 3 COULD
+NEVER EVALUATE: every feature_cells line it printed was a refusal for the name mismatch, phrased as "the cell count is for a wall that
+was not built", with a real cell count sitting inside the sentence. Read in a log it looks like a verdict about the geometry.
+
+The same shape twice in one night (with the boolean's unreachable classification branch, whose `_replaced` counter was structurally
+zero and read exactly like a counter that found nothing) makes it a class rather than a coincidence: a path that cannot run still
+produces output, and the output is indistinguishable from a result. So a check must be shown to FIRE on a case that satisfies it
+before its silence means anything, and any refusal that quotes a number should be read as a question about which reason produced it.
