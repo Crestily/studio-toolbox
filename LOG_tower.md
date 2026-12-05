@@ -180,3 +180,18 @@ There is NOTHING between 15 and 30 degrees, so the threshold is insensitive: 20,
 The wall's own joints: horizontal-normal edges have a median dihedral of 0.48 deg, p90 1.09, max 6.09 - the outer surface is
 SMOOTH, not 24 facets 15 deg apart. So the split does not touch the wall at all, and the wall's 175 -> 140 fall in p66 has
 another cause that is not yet found. That is the open question, not the threshold.
+
+### The flattening was my measurement region, not the render
+
+p64's 175 and p66's 139 were the SAME rows measuring different things: in p64 the sill's front edge was a wide bright
+band because its normals were blends, so the median of rows 435-475 was the band; in p66 those rows are the wall and the
+sill is a single bright row. Profiles across the sill's front edge in p66:
+  x=250: ... 134 133 132 | 180 166 | 145 145 145 ...        x=350: ... 133 132 | 230 167 | 146 146 ...
+  x=450: ... 134 133 132 | 209 147 | 147 147 ...
+ONE bright pixel and one transition pixel. A nosing catching the key light is one pixel of edge doing its job, so the
+acceptance view is right on that count.
+The wall did not darken. Row 380 reads 143-148 across the wall and 139 across the recess back face - and the back face is
+PARALLEL to the wall, so near-equal is the correct answer, not a flat-shaded plane. The wall carries a 9-level gradient
+across a 3.4 m frame, which is what 16 deg of normal rotation on a 12 m drum looks like under this light.
+CREASE 30 against CREASE 45 on the same view: max absolute pixel difference 80, mean 0.23 - they agree, as the dihedral gap
+said they would.
