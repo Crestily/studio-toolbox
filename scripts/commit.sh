@@ -141,13 +141,20 @@ declare -A _est=()
 _plan="$(cd "$ROOT" && timeout 20 python3 scripts/pins.py --plan --of "$_units" 2>&1)"
 while read -r _gl; do
   case "$_gl" in
-    GROUP\ *)
-      _gk="$(printf '%s' "$_gl" | sed -n 's/^GROUP \([0-9]*\) of.*/\1/p')"
-      _ge="$(printf '%s' "$_gl" | sed -n 's/.*~\([0-9]*\) s of.*/\1/p')"
+    group\ [0-9]*)
+      # 'group 1/3  73 s  test_slab1_seam.py' - the plan's own line, parsed by field. A parse that yields nothing must SAY so
+      # rather than fall through to the default: on the first run of this loop it silently made every unit look like 30 s, and an
+      # estimate that is a constant while the units are not is the same fault as a bound set from an assumption.
+      _gk="$(printf '%s' "$_gl" | awk '{split($2,a,"/"); print a[1]}')"
+      _ge="$(printf '%s' "$_gl" | awk '{print $3}')"
+      case "$_ge" in ''|*[!0-9]*) _ge="" ;; esac
       [ -n "$_gk" ] && [ -n "$_ge" ] && _est["pin$_gk"]="$_ge"
       ;;
   esac
 done <<< "$_plan"
+_plan_units=0
+for _u in $_seq; do case "$_u" in pin*) [ -n "${_est[$_u]:-}" ] && _plan_units=$(( _plan_units + 1 ));; esac; done
+[ "$_plan_units" = "0" ] && [ "${STUDIO_PINS:-on}" != "off" ] && echo "NOTE: 'pins.py --plan --of ${_units}' produced no per-unit estimates, so every pin unit is counted as 30 s. The budget is then a guess and the guard below cannot refuse anything." >&2
 if [ -s "$_mesh_cost_file" ]; then
   _est["mesh"]="$(cat "$_mesh_cost_file")"
 else
@@ -178,7 +185,9 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   if [ "${STUDIO_PINS:-on}" = "off" ]; then
     echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
   fi
-  echo "GATE UNITS: ${_seq} (of ${_units} pin units, budget ${_budget}s, window ${_window}s). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
+  _estline=""
+  for _u in $_seq; do _estline="${_estline} ${_u}~$(_est_of "$_u")s"; done
+  echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
   _gate_out=""; _pin_out=""; _failed=""; _report=""
   for _u in $_seq; do
     if grep -qx "$_u" <(tail -n +2 "$_state"); then
