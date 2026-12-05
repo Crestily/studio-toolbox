@@ -66,3 +66,15 @@ For each edge: the 4 incident faces' normals, pairwise |n.n| > 0.999 (coplanar),
 So 231 of 271 (85%) have an overlapping same-orientation coplanar pair on the tread end faces, which is the coincident tangent-surface class the boolean agent is pinning (here as parallel overlapping, not back-to-back); 40 (15%) are a different class (4-face pinch). The antiparallel count of 0 says it is NOT the fin pair. The blend removes all of them (0 non-manifold after blend at both cells), likely because the blend moves the end-face surface off the grid plane at the junction; not tested.
 Caveat: pairs are tested per edge from face normals only; a face pair with parallel normals on the same side of the edge may be adjacent rather than overlapping if the faces are long, so 'overlap' is an upper bound; area overlap not computed.
 Numbers before 15:44 (p02 h 0.010 rows) are on the old core41 (rim band 6 mm); stair p01 numbers (3:24) were measured at an earlier core41 too, rim band 6 mm (the stair uses analytic fields, not sweep_field, so core41 sweep metric does not enter them, but core41._runion and fix_pinch do: unchanged in those commits as far as git log shows, not re-measured).
+
+## p08 WITHDRAWN: "the blend removes the 271 non-manifold edges" (core d16930c, stair h 0.0041)
+Control run: the SAME plain hard union, same h 0.0041, same cell size, extraction box moved (grid phase only):
+ blend1.plain_union (box = bounds - h):     271 non-manifold edges (reproduced at d16930c)
+ box = bounds - 0.03, shift 0.00 cell:        4
+ box = bounds - 0.03, shift 0.37 cell:        6
+ box = bounds - 0.03, shift 0.71 cell:        0
+ runion r 0.004 (1 cell), shift 0:           62
+ runion r 0.008 (2 cells), shift 0:           0
+ blend1 r 0.020 (4.9 cells), box = bounds - r: 0
+So the non-manifold count of the plain union is a function of the grid phase, 0 to 271 at one cell size, and a small-radius blend can ADD them (62 vs 4 at the same phase). The earlier "blend removes 271" compared a bad phase with a different phase. Not demonstrated: no topology win, no kernel-vs-radius-law result either. What is established: 4-face edges on coplanar overlapping end-face sheets appear at some grid phases of the plain union (p07 face test stands as a description of the 271 at that phase), and a 4.9-cell blend gave 0 at the phase tried. A proper test needs the same grid phase for hard and blend over >= 5 phases, which is not done.
+Also stands: no crease win at a smooth junction (head-neck); stair concave creases 1247 -> 157 and 1552 -> 176 (before and after at the same phase and h), unaffected by this correction since both rows came from the same box.
