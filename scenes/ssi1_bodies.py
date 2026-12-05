@@ -139,6 +139,8 @@ def main():
         ana2 = np.abs(b['xyz'][:, 2] - (0.35 * b['xyz'][:, 0] + 5)).max()
         phi = np.linspace(0, 2 * np.pi, 200001); Lx = np.sqrt((r * np.sin(phi)) ** 2 + (r * np.cos(phi)) ** 2 + (0.35 * r * np.sin(phi)) ** 2)
         Lan = float(np.trapezoid(Lx, phi))
+        say('  ' + ssi1.cert_legend())
+        say('  certificate: %s' % ', '.join('%s s %.4f %s' % c for c in R.get('loop_certs', [])))
         say('  loop: %d points, length %.4f mm (analytic %.4f), residual |S1-S2| max %.1e, closure gap %.1e mm, seam pairs not densified %d' %
             (b['n_points'], b['length'], Lan, b['residual_max'], b['closure_gap'], b['unrefined_seam_pairs']))
         say('  analytic implicit check on the curve: |r - 30| max %.1e mm, plane equation max %.1e mm' % (ana * 2 * r / 2 / r * 1, ana2))
@@ -190,6 +192,7 @@ def main():
         fe = max(abs(hills.point(a, b)[2] - float(h2(*hills.point(a, b)[:2]))) for a, b in np.random.default_rng(5).uniform(.05, .95, (60, 2)))
         say('  saddle height analytic %.4f; NURBS fit to the field: max z error %.3f mm (interpolation of a 41 x 41 grid)' % (saddle, fe))
         say('  %-8s %-9s %-11s %-9s %-8s %s' % ('c-saddle', 'expected', 'flood-fill', 'status', 'count', 'detail'))
+        say('  ' + ssi1.cert_legend())
         sweep = [10.0 - saddle, 2.0, 0.3, 0.1, 0.05, 0.02, 0.01, 0.003, 0.001, -0.001, -0.003, -0.01, -0.05, -0.3, -2.0]
         full = list(sweep)
         if CROWS: sweep = sweep[CROWS[0]:CROWS[1]]
@@ -205,6 +208,8 @@ def main():
             else:
                 nref += 1; cnt = '-'; det = 'withheld (would have said %d); %s' % (Q['counts_ignored_refusal']['closed'], Q['refusals'][0]['kind'])
             say('  %-8.3f %-9s %-11s %-9s %-8s %s' % (ds, exp_, ind, Q['status'], cnt, det))
+            certs = Q.get('loop_certs')
+            say('       certificate: %s' % (', '.join('%s s %.4f %s' % c for c in certs) if certs is not None else 'row pre-dates the certificate (stored before check 1)'))
             say('       (cost %.1f s, %d pairs, %d near-miss pairs, threshold %.2e mm)' % (Q['t_total'], Q['pairs'], len(Q['near_miss']), Q['threshold']))
             # SAVED PER ROW, not only at the end: a sweep row costs about a minute, the scene no longer fits in one commit
             # window, and a run cut short must keep the rows it did finish instead of losing the whole pass.
@@ -224,6 +229,8 @@ def main():
         ls = sorted(round(bb['length'], 2) for bb in Q['branches'])
         rr = [np.hypot(bb['xyz'][:, 0], bb['xyz'][:, 1]) for bb in Q['branches']]
         say('  independent loop count %d (1 region above + 2 below - 1). status %s, counts %s, per-level %s' % (ind, Q['status'], Q['counts'], Q['per_level_counts']))
+        say('  ' + ssi1.cert_legend())
+        say('  certificate: %s' % ', '.join('%s s %.4f %s' % c for c in Q.get('loop_certs', [])))
         say('  loop mean radii %s mm, lengths %s' % ([round(float(x.mean()), 2) for x in rr], ls))
         chk('D: status OK and both loops of the annulus found (independent count 2)', Q['status'] == 'OK' and Q['counts']['closed'] == ind == 2, str([r_['msg'][:120] for r_ in Q['refusals']][:1]))
         chk('D: the two loops are nested concentric circles (inner mean radius < outer, ratio plausible)', len(rr) == 2 and abs(rr[0].mean() - rr[1].mean()) > 8)

@@ -26,6 +26,40 @@ import freeform1 as ff
 
 SAFETY = 2.0     # multiplier on the estimated mesh deviation; an estimate times two, not a proof
 
+# THE LOOP CERTIFICATE (check 1 of the 2026-12-05 near-saddle work): s = min over a loop's samples of |n_a x n_b|, the sin
+# of the crossing angle. A loop below S_LOOP_REFUSE is UNCERTIFIED and REFUSED by kind 'uncertified-loop', so a trim or
+# boolean cannot consume it.
+S_LOOP_REFUSE = 0.1206  # MEASURED, not chosen: the largest s among the five rows the engine refused on the 2026-12-05
+                        # saddle sweep (the c-saddle +0.05 row; LOG_ssi1.md). What it buys: every row the engine actually
+                        # refused falls below it, so no refused loop is ever certified. What it costs: four of the ten
+                        # correct rows also fall below it (all single-loop side, s 0.0105-0.0579) - the certificate
+                        # over-refuses good loops. s does not separate refused rows from correct ones on that body; it is
+                        # insurance against the both-levels-agree-wrong case, not a predictor of refusal.
+                        # Replaces the provisional 0.30, which is retired (0.30 would have refused 13 of the 15 sweep rows,
+                        # 8 of them measured correct - a blanket).
+S_LOOP_CERT = 0.50      # PROVISIONAL, never swept: the CERTIFIED / CERTIFIED-WITH-REVIEW edge is an unmeasured number,
+                        # not a measurement, and must not read as one.
+
+def _band(s):
+    return 'CERTIFIED' if s >= S_LOOP_CERT else ('CERTIFIED WITH REVIEW' if s >= S_LOOP_REFUSE else 'UNCERTIFIED')
+
+def cert_legend():
+    return ('loop certificate: s = min |n_a x n_b| along the loop; UNCERTIFIED below %.4f (MEASURED on the 2026-12-05 '
+            'saddle sweep, replaces the retired provisional 0.30), CERTIFIED WITH REVIEW up to %.2f, CERTIFIED at or above '
+            '%.2f (the %.2f edge is provisional, never swept)' % (S_LOOP_REFUSE, S_LOOP_CERT, S_LOOP_CERT, S_LOOP_CERT))
+
+def _loop_s(S1, S2, branch):
+    """min over the loop's refined samples of |n_a x n_b|. One cross product per sample; the surfaces' own derivs."""
+    smin = 1e9
+    for x in branch['params']:
+        a = S1.derivs(x[0], x[1]); b = S2.derivs(x[2], x[3])
+        na = np.cross(a[1], a[2]); nb = np.cross(b[1], b[2])
+        la, lb = np.linalg.norm(na), np.linalg.norm(nb)
+        if la < 1e-300 or lb < 1e-300:
+            return 0.0                    # a degenerate normal is as far from certified as it gets
+        smin = min(smin, float(np.linalg.norm(np.cross(na / la, nb / lb))))
+    return smin
+
 
 # ---------------------------------------------------------------- distance helpers (vectorised over pairs)
 def _pt_seg(p, a, b):
@@ -355,7 +389,11 @@ def intersect(S1, S2, n=40, tol=0.05, merge=1e-6, levels=(1, 2, 3), len_rel=5e-3
     patches, no coplanar pairs, every Newton converged, AND (c) all levels give the same closed/open counts and total length
     within len_rel. Any failure is REFUSED, with the reasons and their locations; counts are then withheld
     (counts=None, counts_ignored_refusal keeps them for diagnosis). The guarantee in one sentence: when this says OK, no
-    non-crossing pair of the n-mesh is nearer than the mesh can resolve and the finer meshes agree."""
+    non-crossing pair of the n-mesh is nearer than the mesh can resolve and the finer meshes agree.
+    THE LOOP CERTIFICATE: every branch carries 's' (min |n_a x n_b| over its refined samples) and 'band' (CERTIFIED /
+    CERTIFIED WITH REVIEW / UNCERTIFIED; see cert_legend()). A closed loop with s below S_LOOP_REFUSE is refused by kind
+    'uncertified-loop': near tangency the levels can agree on a wrong topology, so the loop is withheld from any trim or
+    boolean that would consume it. out['loop_certs'] lists (kind, s, band) per branch."""
     lv = []; reasons = []; t0 = time.time()
     for k, m in enumerate(levels):
         r = _run(S1, S2, n * m, tol, merge); lv.append(r)
@@ -370,6 +408,16 @@ def intersect(S1, S2, n=40, tol=0.05, merge=1e-6, levels=(1, 2, 3), len_rel=5e-3
             reasons.append(dict(kind='levels-disagree-count', level=0, msg='branch counts differ across mesh levels %s: %s' % (out['levels_run'], cs)))
         if max(Ls) - min(Ls) > len_rel * max(max(Ls), 1e-12):
             reasons.append(dict(kind='levels-disagree-length', level=0, msg='total curve length differs across levels by more than %.2g relative: %s' % (len_rel, [round(x, 6) for x in Ls])))
+    # THE LOOP CERTIFICATE: every branch carries its s (min |n_a x n_b| over its refined samples) and its band.
+    # A closed loop below S_LOOP_REFUSE is UNCERTIFIED and refused by name, so no trim or boolean can consume a loop the
+    # levels could have agreed on wrongly. One cross product per sample; the cost is nothing next to the triangulation.
+    for bi, b in enumerate(out['branches']):
+        b['s'] = _loop_s(S1, S2, b); b['band'] = _band(b['s'])
+        if b['kind'] == 'closed' and b['s'] < S_LOOP_REFUSE:
+            reasons.append(dict(kind='uncertified-loop', level=0,
+                                msg='loop %d is UNCERTIFIED: s = min |n_a x n_b| = %.6f along it, below the measured %.4f (2026-12-05 saddle sweep). Near tangency the levels can agree on a wrong topology, so the loop is refused rather than consumed' % (bi, b['s'], S_LOOP_REFUSE),
+                                s=b['s'], xyz=b['xyz'][0]))
+    out['loop_certs'] = [(b['kind'], b['s'], b['band']) for b in out['branches']]
     out['counts_ignored_refusal'] = cs[0]
     out['lengths'] = Ls; out['per_level_counts'] = cs
     out['status'] = 'REFUSED' if reasons else 'OK'
