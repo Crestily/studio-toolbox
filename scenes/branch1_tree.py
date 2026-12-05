@@ -796,6 +796,16 @@ def surfaces(net, verbose=True):
         # left this block silent (measured: 'chain len 0' printed and nothing else), and a silent measurement is
         # worse than none. The rule is the one that worked: from the thickest root, follow the child carrying
         # most of the parent's radius, stop below a declared fraction of it.
+        # THE TRUNK AGAINST ITS OWN TIP COUNT. Pipe is the one law a real branching structure obeys within ten or
+        # twenty percent: r_base = tips**(1/n) * r_tip. If the built trunk is half of that, the tree is thin for its
+        # crown and TRUNK_SCALE is a compensation, not a calibration.
+        _nleaf = sum(1 for _i in range(len(net.P)) if not _kk.get(_i))
+        _rp0 = getattr(net, 'r_pipe', None)
+        _base = max((_i for _i in range(len(net.P)) if int(net.parent[_i]) < 0), key=lambda k: float(net.r[k]), default=None)
+        if _base is not None and _rp0 is not None:
+            print('  TRUNK vs TIP COUNT: %d tips -> pipe-implied trunk r %.4f m, built %.4f m, ratio %.2f (n %.2f, r_tip %.4f)'
+                  % (_nleaf, float(_rp0[_base]), float(net.r[_base]), float(net.r[_base]) / max(1e-9, float(_rp0[_base])),
+                     PIPE_N, float(os.environ.get('PIPE_TIP_R', '0.0028'))))
         _roots = [_i for _i in range(len(net.P)) if int(net.parent[_i]) < 0]
         _c = max(_roots, key=lambda k: float(net.r[k])) if _roots else None
         _chain = []

@@ -1636,3 +1636,15 @@ So the answer to "what limits a lateral's tip count" is the vigour threshold: it
 within an order of magnitude 5871 times. The other three cannot limit anything at this config: order never gets
 closer than 4 to its cap of 14, nf never gets closer than 93 to forks_per_tip's 99, and the fork quantile threshold
 sits eleven orders of magnitude below the accumulated mass, i.e. it is always already satisfied.
+
+## The trunk against its own tip count
+One row, real config: 1635 tips, pipe exponent 1.60, tip radius 0.0028 m.
+
+    TRUNK_SCALE 0.50: pipe-implied trunk r 0.2855 m, built 0.3650 m, ratio 1.28
+    TRUNK_SCALE 1.00: pipe-implied trunk r 0.2855 m, built 0.7301 m, ratio 2.56
+
+So the trunk is NOT half of what its tip count implies: at the working setting it is 1.28 times the pipe value, and
+the median final/pipe of 0.47 over all nodes describes the BRANCH population, not the trunk. TRUNK_SCALE 0.50 is a
+calibration that lands the stem at 1.28x pipe; the thin look comes from the taper along the branches (axial_taper
+0.55 and the per-branch smoothing), not from the stem's base radius. If the stem should sit at 1.00x pipe the scale
+would be 0.39, and if the crown is twiggy the place to look is the branch taper, not TRUNK_SCALE.
