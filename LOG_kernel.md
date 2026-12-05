@@ -779,3 +779,52 @@ WHAT THIS DOES NOT DO, said now rather than after: it does not move anything. It
 SOLVER (adjusting control points to reach a declared order) is the second half of module 5 and gets its own design once
 the measurement has been seen to be right. Measuring with a broken instrument and then solving against it would be the
 expensive version of tonight's mistakes.
+
+## 12:46 - MODULE 5 DESIGN REV 2: the curvature floor, bounds instead of equalities, and the reversed correspondence
+Supersedes the table and the curvature definition in the 12:45 section above; the signature, the return shape, the
+refusals and the two decisions stand unchanged.
+
+CORRECTION 1 - THE CURVATURE RATIO DIVIDED BY ZERO ON A PLANAR SEAM. |kA - kB| / max(|kA|, |kB|) has no value when both
+curvatures are at or near zero, and a flat panel joined to a flat panel is the most common G2 seam there is: it is 0/0.
+The measure now has a floor, and the floor is a number in the report:
+    floor = 0.01 per model unit   (a radius of curvature of 100 model units: flat, at studio scale)
+    if max(|kA|, |kB|) >= floor:  curvature_pct = 100 * |kA - kB| / max(|kA|, |kB|), units per cent
+    else:                         curvature_pct = None, curvature_abs = |kA - kB| in 1/model-unit,
+                                  reason 'both curvatures below the 0.01 per model unit floor'
+It is NOT clamped to 0.0. A planar seam is G2 and the report says so from the ABSOLUTE difference, which is the number
+that actually exists there. Printing 0.0 would be the same lie as a distance clamp: a value that reads like a measurement
+and is not one. The report carries 'curvature_floor': 0.01 and 'units': {'curvature_abs': '1/model unit'} so a reader can
+see exactly where the switch happened and re-run with a different floor if their object is smaller than the studio.
+
+CORRECTION 2 - ZEROS ARE BOUNDS, NOT EQUALITIES. Nothing in floating point is exact, and an assertion of 0.000 that
+first prints 2.4e-7 is a false alarm that costs someone an hour. Every expected zero in the table is now a bound:
+    gap_mm       < 1e-6        tangent_deg  < 1e-6        curvature_pct  < 1e-6 (or the absolute form < 1e-6 per unit)
+and every assertion is written as a bound (abs(x) < tol), never as x == 0.
+
+CORRECTION 3 - A SIXTH CASE: THE CORRESPONDENCE REVERSED. Feed the same two patches with the seam arrays in opposite
+index order. This is the mistake a caller will actually make, and the requirement is not a number but a DIAGNOSIS: it
+must look like a huge gap at every sample with the worst location at one END of the seam, so the next person blames the
+caller and not the geometry. A reversed correspondence that presented as a subtle tangent error would send someone to
+re-derive a patch that is correct.
+
+THE TABLE, REV 2 (expected values; every zero is a bound of 1e-6):
+
+  case                                 gap_mm    tangent_deg  curvature            ok G0/G1/G2      meets
+  1  G0 broken: B translated 0.5 mm    0.500     < 1e-6       0.0 (abs form)       F / T / T        F / F / F
+  2  G1 broken: 12 deg crease, no gap  < 1e-6    12.000       None (undefined)     T / F / None     T / F / F
+  3  G2 broken: kappa jump 40 %        < 1e-6    < 1e-6       40.0                 T / T / F        T / T / F
+  4  zero-gap control: a fold          < 1e-6    180.000      None                 T / F / None     T / F / F
+     same fold, sign_aware=False       < 1e-6    < 1e-6       None                 T / T / None     T / T / None
+     (the sign-blind reading is the wrong answer the control exists to catch: 180 vs 0 on identical geometry)
+  5  correct body                      < 1e-6    < 1e-6       < 1e-6 (abs form)    T / T / T        T / T / T
+  6  correspondence reversed           large     garbage       None                 F / F / None     F / F / F
+     asserted: gap is large at EVERY sample and the worst location is at an END of the seam (index 0 or n-1), i.e. the
+     report names a caller error, not a geometry error.
+
+THE TWO DECISIONS, stated so the next person does not "simplify" them away:
+  - the module MEASURES AND DOES NOT MOVE ANYTHING. The solver half of module 5 gets its own design after this
+    measurement has been seen to be right, because solving against an instrument nobody has broken deliberately is the
+    expensive version of tonight's mistakes.
+  - ok and meets are BOTH returned. ok is each number against its own tolerance; meets is cumulative. Case 1 is why: a
+    translation leaves the tangents identical, so ok['G1'] is True while meets['G1'] is False. One flag would either
+    blame the tangents for a translation or let a translated body pass.
