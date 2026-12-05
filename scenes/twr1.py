@@ -538,7 +538,7 @@ _report()
 # One opening, cut out of the envelope with a mesh boolean. The cutter is a prism placed on the surface normal at the
 # middle of the flattest run of wall facing the camera: an opening that straddles a corner gets a shallow reveal at its
 # edges, which is a placement fault rather than a cutter fault.
-CUT = os.environ.get('CUT') == '1'
+CUT = os.environ.get('CUT') == '1'   # kept for callers that still set it; the cut itself is unconditional now (see NOCUT)
 SCUT = os.environ.get('SCUT') == '1'      # a horizontal section through the opening: the reveal as a dimensioned distance
 SECZ = float(os.environ.get('SECZ', OPEN_Z if 'OPEN_Z' in dir() else 33.0))
 PIER = 0.60                      # metres of wall between openings. The module is the design intent and the opening
@@ -594,18 +594,25 @@ def _cut_openings():
     print('[open] reveal depth at four points inset %.2f m from the rim: %s  spread %.0f%% of the deepest'
           % (_ins, _rev, 100.0 * (max(_dd) - min(_dd)) / max(_dd) if _dd else float('nan')))
 
-if CUT:
+# THE OPENINGS ARE CUT IN THE BUILD, NOT BEHIND A RENDER FLAG. A render-time option makes the picture and the
+# measurement two different objects: three passes of elevations were produced of a shell with no openings while every
+# opening number was taken on the cut mesh, and a picture looks authoritative in a way a number does not. The scene
+# cache pays the boolean once and reloads it, so the cost argument for the flag is gone. NOCUT=1 is the debug escape
+# and it says so out loud, because a silent escape is how the shell comes back.
+if os.environ.get('NOCUT') == '1':
+    print('[build] NOCUT=1: the openings are NOT cut - this mesh is NOT the object the measurements describe', flush=True)
+else:
     _cut_openings()
-    if SCUT:
-        import bool1 as _B2
-        _z = float(os.environ.get('SECZ', 33.0))
-        G['stone'][0] = _B2.cut_plane(G['stone'][0], (0.0, 0.0, _z), (0.0, 0.0, 1.0), keep='below', cap=True)
-        G['slab'] = []; G['frame'] = []
-        _c2 = _B2.check(G['stone'][0])
-        print('[section] horizontal cut at z=%.2f m: closed %s, manifold %s, boundary %d, tris %d'
-              % (_z, _c2.get('closed'), _c2.get('manifold'), _c2.get('boundary_edges', -1), len(G['stone'][0][1])))
-    MESHES = {k: merge(p) for k, p in G.items() if p}
-    _rss('MESHES after the cut')
+if SCUT:
+    import bool1 as _B2
+    _z = float(os.environ.get('SECZ', 33.0))
+    G['stone'][0] = _B2.cut_plane(G['stone'][0], (0.0, 0.0, _z), (0.0, 0.0, 1.0), keep='below', cap=True)
+    G['slab'] = []; G['frame'] = []
+    _c2 = _B2.check(G['stone'][0])
+    print('[section] horizontal cut at z=%.2f m: closed %s, manifold %s, boundary %d, tris %d'
+          % (_z, _c2.get('closed'), _c2.get('manifold'), _c2.get('boundary_edges', -1), len(G['stone'][0][1])))
+MESHES = {k: merge(p) for k, p in G.items() if p}
+_rss('MESHES after the cut')
 
 if os.environ.get('EXPORT'):
     # A saved mesh so another agent can render the tower without building it: the scene build is what costs the box.

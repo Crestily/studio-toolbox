@@ -96,3 +96,23 @@ normal (0.671 / 0.559 m). The 2.5 per cent disagreement between the figure and t
 message quoted the span, the figure the mean depth. With one definition the mechanism is tighter, not looser: mean depths
 0.6542 / 0.5445 differ by 0.1097 m against 0.109 m predicted from the wall's slope (0.7 mm), and the area ratio 1.2014
 matches the depth ratio 1.2013.
+
+### The cut is in the build now, and the build's opening count is ONE
+
+The cut is no longer behind a render flag: _cut_openings() runs on every build (NOCUT=1 is the debug escape and prints
+that the mesh is not the object the measurements describe). A render-time option made the picture and the measurement two
+different objects, which is what produced three passes of windowless elevations beside a measured window.
+What the build then reports: one opening 2.40 x 1.20 m at z=33.00, module 3.00 m, pier 0.60 m, flat run deviation 0.00
+deg, tris 360 154, closed, manifold, 0 boundary, 0 non-manifold, volume 84 821.21 -> 84 819.48 (drop 1.730 m3), reveal
+depth 0.60 / 0.60 / 0.60 / 0.61 at the four inset points.
+ONE opening, because _cut_openings() cuts exactly one - it is the instrument for developing and measuring the window, not
+a distribution. So the build's down-facing faces inside the body are 34 faces, 1.31 m2, all at z = 33.6: one soffit. The
+130 design openings and the 88 cutter placements are the layout builder's file, not this one.
+
+### The 5.9 cm explanation was wrong, and here is the right one
+
+The detail view's field of view is in degrees - fov 4.0 from 2400 m is 167.6 m of frame, which is how the orthographic set
+is built. But 0.12 deg at 2400 m is 5.03 m, not 5.9 cm: the 5.9 cm came from computing the same fov at the NEW 40 m camera
+distance, which is 60 times nearer. The old detail camera stood at 2400 m, so the p53 frame was 5.03 m wide at 159 px/m,
+and the dots were the metre-spaced point set (0.33 m pitch = 52 px) with 11 px splats - the sampler, not the frame. A
+plausible cause with arithmetic that does not reproduce is how a false law gets written; this one did not reproduce.
