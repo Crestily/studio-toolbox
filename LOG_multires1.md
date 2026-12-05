@@ -109,3 +109,112 @@ THE PREDICTION, stated so it can be wrong in public:
   so the pattern cannot be represented at all: the predicted amplitude ratio is far from 1 (anywhere from 0 to 1.5 - the
   width of that prediction is the point) and the predicted surface error is of the order of the band's own amplitude. That
   is detail replaced by noise of the same size, which is exactly the failure the hierarchy exists to prevent.
+
+## Level 2 detail finer than the base: THE MEASUREMENT
+
+Files: `scripts/multires2_chain.py`, `core/test_multires2.py` (pin, 0.91 s). Run: `python3 scripts/multires2_chain.py`,
+and `... --bool` for the boolean rows (they spend their time inside the engine's own retries, so a run can select rows with
+`MULTIRES2_ROWS`). Levels here are subdivisions of the cage: L2 = 1728 tris, L3 = 6912, L4 = 27648. `subdiv1_chain`'s table
+numbers the same 1728-tri mesh L3, so match the two logs on triangle counts, not on level names.
+
+### The prediction missed, and this is where it missed
+
+The cost and the prediction were committed before this script existed (previous section, commit `ea9f90f`). Measured:
+
+- Predicted "the fine band survives at L3 at amplitude 1.000 and rel ~1e-14". IT DOES NOT. At L3 the band's relative error
+  is 1.064 and its correlation is 0.250: the level-3 base offers 1.57 samples per wavelength for a 0.09 band, still under
+  Nyquist, so what comes out is an alias, not a weak copy. The claim is restated, not the threshold moved.
+- Predicted cost "4x triangles for one level". True, and exactly true (1728 / 6912 / 27648), but ONE LEVEL IS NOT ENOUGH,
+  so the real cost of carrying this band is 16x, not 4x.
+- Predicted "amplitude ratio anywhere from 0 to 1.5 and surface error of the order of the band amplitude at L2". The
+  numbers land inside that (0.663 and 8.7e-4 against a 7.4e-4 band rms) but for the reason the prediction got wrong: at
+  0.79 samples per wavelength the amplitude ratio is not attenuation, it is noise (correlation 0.055).
+- Predicted "4x verts, exactly". Not exact: 3.9931x, because a subdivision level adds one face point per face and one edge
+  point per edge (V' = V + E + F), not four verts per vert.
+
+### 1. A carrier's spacing bounds what it can hold
+
+    level  tris   verts   mean edge  max edge  samples/wavelength (0.09 band)
+    L2     1728   866       0.11465   0.19296                0.79   below Nyquist
+    L3     6912   3458      0.05718   0.09657                1.57   below Nyquist
+    L4     27648  13826     0.02857   0.04829                3.15   above
+
+### 2. The field the SURFACE has, between its vertices (the number Test 3 does not contain)
+
+    band   wavelength  level  rms(true)  rms(error)  amplitude   rel       corr   samples/wl  kernel keeps
+    band1  broad       L2     1.236e-02   1.185e-04     0.992   +9.593e-03  1.000      -         -
+    band1  broad       L3     1.239e-02   2.964e-05     0.998   +2.392e-03  1.000      -         -
+    band1  broad       L4     1.240e-02   7.410e-06     1.000   +5.976e-04  1.000      -         -
+    band2  0.25        L2     3.096e-03   2.486e-03     0.658   +8.031e-01  0.599     2.18      0.474
+    band2  0.25        L3     3.096e-03   9.146e-04     0.790   +2.954e-01  0.973     4.37      0.839
+    band2  0.25        L4     3.099e-03   2.505e-04     0.938   +8.085e-02  0.999     8.75      0.958
+    band3  0.09        L2     7.431e-04   8.688e-04     0.663   +1.169e+00  0.055     0.79      below
+    band3  0.09        L3     7.465e-04   7.943e-04     0.691   +1.064e+00  0.250     1.57      below
+    band3  0.09        L4     7.485e-04   3.675e-04     0.695   +4.909e-01  0.894     3.15      0.709
+
+The last column is the explanation, and it is printed every run: a piecewise-linear carrier keeps (sin x / x)^2 of a
+sinusoid's amplitude, with x = pi / (samples per wavelength). It matches the measurement to 0.014 at L4 on the fine band and
+to 0.02 on the 0.25 band, so the level-4 loss is the interpolation kernel, not a defect in the hierarchy. Above Nyquist the
+amplitude a level keeps is therefore predictable before the model is built, which is the design rule this slice buys:
+
+    about 6 samples per wavelength keeps detail to within ten per cent - the carrier's edge must be at most a sixth of
+    the finest detail's wavelength. At 0.09 that means an edge of 0.015, which is a level-5 carrier.
+
+### 3. Cost, measured, against the cost that was written down first
+
+    level  tris   verts   field KB  mesh KB   base s   apply s  recover s  total s  tris ratio  time ratio
+    L2     1728   866         6.77    60.80   0.0089   0.00024   0.00024  0.0094      1.00        1.00
+    L3     6912   3458       27.02   243.05   0.0373   0.00090   0.00089  0.0398      4.00        4.24
+    L4     27648  13826     108.02   972.05   0.1556   0.00347   0.00343  0.1633     16.00       17.38
+
+Subdivision and the field are cheap at every level; the level is not what costs. What costs is the boolean, below.
+
+### 4. Test 3 on each carrier: the finding is that it cannot fail
+
+    carrier  tris   verdict  survival amplitude    rel      corr   representation rel (0.09 band)
+    L2      1728   SOLID       1.000          +3.073e-15  1.000          1.169
+    L3      6912   SOLID       1.000          +3.161e-15  1.000          1.064
+    L4      27648  SOLID       1.000          +3.119e-15  1.000          0.491
+
+In the hierarchy path the recovered field is the stored field by algebra: Vd = B + d n, so (Vd - B).n = d. Test 3's
+amplitude 1.000 and rel 3e-15 on that path are therefore not evidence about the model - they are the identity, and they are
+identical on a carrier that holds the band and on two carriers that do not. A detail the base never carried passes Test 3 at
+1.000. Test 3 as written is a valid test of the correspondence and an invalid test of the detail, and the document's Test 3
+needs the representation number beside it or it will pass noise.
+
+### 5. Downstream cost: the detail at the level that carries it breaks the boolean
+
+Same transverse cutter as link 3, every row a run, the engine's own loss record read (stdout AND stderr):
+
+    carrier                 level  tris    boolean s  verdict   faces lost  unrecorded
+    all three bands         L2     1728        0.12    SOLID          1          1  (-9.777260e-09 removed)
+    all three bands         L3     6912        0.36    SOLID          0          0
+    all three bands         L4     27648      48.19    REFUSED        -          -   11 boundary edges, first bad edge
+                                                                                   [0.96768, -0.15000, 0.13393]
+    control: no fine band   L4     27648      31.67    REFUSED        -          -   6 boundary edges, first bad edge
+                                                                                   [0.09992, 0.39950, -0.51279]
+    control: no detail      L4     27648      22.85    SOLID          2          3  (-1.109585e-05 removed)
+
+THE REFUSAL IS THE RESULT AND IS NOT ROUTED ROUND: `bool1.subtract` raised `OutputError` after its retries on both detailed
+level-4 bodies - 11 boundary edges with the fine band, 6 without it - and returned no body. So at the density that can hold
+the detail, the boolean does not lose a face quietly, it declines the cut. The no-detail control at the same density returns
+SOLID and still loses 2 faces and reports 3 unrecorded surface changes of 1.1e-05, so that density is at the engine's limit
+whether or not detail is carried; the detail is what pushes it from dirty to refused. One cutter at one place: this is one
+observation, not a law about density.
+
+### What this changes in the phase
+
+- Detail finer than the base is not a matter of memory: it is a matter of the carrier's edge against the band's wavelength,
+  and the cost is set by the level the band forces, not by the field.
+- Level 2 fine geometry (0.25 band) is also not fully held at L2 (rel 0.803, corr 0.599) - the phase's own Level 2 number
+  was measured on a band its carrier could not represent. That band is held at L3 (rel 0.295, corr 0.973), so the phase's
+  Level 2 should be carried at L3, and Level 3 detail at L5.
+- The document's Test 3 needs the representation measure added. Without it the test passes a hierarchy that carries noise.
+
+### NOT COVERED
+
+- An adaptive base (subdividing only where the fine band lives) is NOT built. It would give up the fixed vertex ordering the
+  correspondence rests on, and that trade is named, not taken.
+- The kernel formula is checked against this one band family (two standing waves and a broad bump), not arbitrary detail.
+- The boolean rows are one cutter at one place at one density each.
+- No unit anywhere: every length is a model unit, every number a ratio or a count.
