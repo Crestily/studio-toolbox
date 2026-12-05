@@ -1468,3 +1468,30 @@ degenerate or nearly so. That is the next piece of work, and it is a change to t
 
 HONEST STATE: the four-blade pin is CLEAN (28f8808), the 64x18 chain fails at step 4 (a true boolean defect, same operand, measured), and
 the collapse is not implemented. Nothing in the tree claims otherwise.
+
+## 5:36 PM - main's MERGE decision, implemented as a named kernel parameter, MEASURED, and it does not fix step 4
+
+Implemented as asked: GRAZE_MERGE_CELL_FRACTION = 2e-3, a fraction of the mesh's own median face edge rather than a bare length, with
+merge_grazing_vertices() merging only vertices incident to an over-used edge (a whole-mesh weld at this tolerance is what produced 6
+non-manifold and 12 flipped edges on the tower at 1e-5 x scale). It prints the number of pairs merged, the tolerance, the median edge and
+the largest distance merged.
+
+RESULT ON THE STEP-4 RESULT, three settings, same session:
+
+  cell_fraction  pairs merged  largest merged  faces   nm  flip  boundary   volume change
+  2e-3           1             4.72e-06        33186    2    4      0         4.20e-19
+  1e-3           0             -               33188    1    2      0         0
+  5e-3           1             4.72e-06        33186    2    4      0         4.20e-19
+
+IT MAKES THE DEFECT WORSE: 1 non-manifold edge and 2 inconsistent-winding edges become TWO non-manifold edges and FOUR. Volume is
+preserved to 4.2e-19, so the merge is geometrically sound and topologically wrong. The reason is in the earlier measurement: the two
+vertices are 4.7e-06 apart, but they are not two sheets grazing - they sit in a fan that ALREADY carries four faces on one edge, so
+collapsing them reproduces the fault on the neighbouring edges instead of removing it. MERGE is the right policy for two sheets that come
+within a fraction of a cell of touching and are otherwise locally manifold; this junction is not that.
+
+SO THE POLICY QUESTION IS ANSWERED FOR THE CASE MAIN ASKED ABOUT AND THE ANSWER IS "NOT THIS CASE". The merge stays in the tree as a
+measured instrument with its result in the docstring, NOT wired into _bool2. Step 4 remains a true boolean defect, and the pin remains a
+failure. The next move is the splitter one: the fan of slivers has to not be produced, because no local operation on it is safe.
+
+CORRECTION TO THE FRAMING, plainly: 4.715e-06 m is 4.7 MICRONS, not a tenth of a micron - one two-thousandth of the 3.75e-03 m cell, which
+is what the numbers say and what the parameter is defaulted against.

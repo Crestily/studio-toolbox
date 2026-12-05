@@ -1271,6 +1271,69 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
                 sliver_width_range=((float(sliv_w.min()), float(sliv_w.max())) if len(sliv_w) else (0.0, 0.0)))
 
 
+# A KERNEL PARAMETER, NAMED AND DEFAULTED AGAINST A CELL, not a bare number (main's decision, 5:35 PM): when two sheets come within this
+# fraction of a meshing cell of each other at a junction, the kernel MERGES them and PRINTS the amount merged. Measured 5:35 PM at step 4 of
+# the 64x18 row: blade 2's sheet and blade 4's sheet pass 4.715e-06 m apart against a median face edge of 3.75e-03 m, which is 1.26e-3 of a
+# cell - 4.7 microns in a 3.75 mm cell. At any resolution this project meshes at, those are the same surface, and the kernel is the only thing
+# in the pipeline that can tell them apart. The alternatives were REFUSE (defensible, and it makes the kernel weaker than the objects it is
+# for) and PUSH THE OPERANDS APART (rejected: it changes the input to make the test pass, the same fault as the nudge that was hiding step 4).
+# The merge is LOCAL: only vertices incident to an over-used edge are considered, because a blanket weld at this tolerance is what produced 6
+# non-manifold and 12 flipped edges on the tower mesh at 1e-5 x scale.
+GRAZE_MERGE_CELL_FRACTION = 2e-3
+
+
+def merge_grazing_vertices(M, cell_fraction=None, quiet=False):
+    """Merge vertices that are within cell_fraction x the mesh's median face edge of each other AND incident to an over-used edge, then drop
+    the faces that collapse to a repeated index. Local by construction: the vertex pool is the vertices of the faces on edges carrying more
+    than two faces, so a whole-mesh weld never happens here. Returns (V, F, n_pairs_merged, max_distance_merged).
+
+    MEASURED 5:36 PM AND IT DOES NOT FIX THE STEP-4 DEFECT - IT MAKES IT WORSE, so it is NOT wired into _bool2. On the step-4 result it
+    merges one pair at 4.715e-06 m (cf 2e-3 and 5e-3 both) with the volume unchanged to 4.2e-19, and the result goes from 1 non-manifold
+    edge and 2 inconsistent-winding edges to TWO non-manifold edges and FOUR. At cf 1e-3 it merges nothing and the defect is unchanged.
+    So the step-4 structure is not two sheets grazing: the two vertices are 4.7e-06 apart, but merging them collapses faces in a fan that
+    already has four faces on one edge, which reproduces the fault on the neighbouring edges. Kept in the tree as a measured instrument
+    with its result stated, not as a repair."""
+    V, F = _asmesh(M)
+    cf = GRAZE_MERGE_CELL_FRACTION if cell_fraction is None else float(cell_fraction)
+    if len(F) < 2: return V, F, 0, 0.0
+    tri = V[F]
+    med = float(np.median(np.linalg.norm(tri - tri[:, [1, 2, 0]], axis=2)))
+    tol = cf * med
+    emap = {}
+    for fi, t in enumerate(F):
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            emap.setdefault((min(a, b), max(a, b)), []).append(int(fi))
+    bad = [e for e, l in emap.items() if len(l) > 2]
+    if not bad: return V, F, 0, 0.0
+    pool = sorted({int(v) for e in bad for v in e} | {int(v) for e in bad for f in emap[e] for v in F[f]})
+    P = V[np.array(pool)]
+    pairs = cKDTree(P).query_pairs(tol, output_type='ndarray')
+    if not len(pairs): return V, F, 0, 0.0
+    par = {v: v for v in pool}
+
+    def find(x):
+        while par[x] != x:
+            par[x] = par[par[x]]; x = par[x]
+        return x
+    dists = []
+    for i, j in pairs:
+        a, b = pool[int(i)], pool[int(j)]
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            par[max(ra, rb)] = min(ra, rb); dists.append(float(np.linalg.norm(V[a] - V[b])))
+    if not dists: return V, F, 0, 0.0
+    F2 = F.copy()
+    for v in pool:
+        r = find(v)
+        if r != v: F2[F2 == v] = r
+    keep = (F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])
+    F2 = F2[keep]
+    if not quiet:
+        print('bool1: merged %d grazing vertex pair(s) at %.2e m (%.2e x the median face edge %.2e m), largest %.3e m, dropped %d collapsed '
+              'face(s)' % (len(dists), tol, cf, med, max(dists), int((~keep).sum())), file=__import__('sys').stderr)
+    return V, F2, len(dists), max(dists)
+
+
 def resolve_fold_flaps(M, max_rounds=4):
     """Remove a CLOSED ZERO-THICKNESS APPENDAGE and retriangulate its footprint. Found from the DEFECT, not from a coincidence bucket:
     a fold pair (two faces, opposite normals, one shared edge) is normally load-bearing topology and must be moved, not cut. The one
