@@ -1669,3 +1669,30 @@ Two corrections to the entry above, both found by checking it rather than by any
    (committed in c38cb05, in pins.txt nowhere, in expected_red.txt nowhere), which is the coverage check doing its job, and the
    line that fixes it belongs to the bool1 lane. The set is 348 s over 58 pins; no single 119 s window runs it, which is why the
    planner says the bound applies per group and why the union check is not optional.
+
+## 10:46 THE STANDARD FOR A CHUNKED SWEEP, AND TWO LINES NOBODY HAD EXECUTED
+
+1. HOW TO SAY THE SET IS GREEN, from here on, in any lane:
+   take the UNION of file names across every sweep, DIFF it against `pins.py --list`, and only then say the set is green. A
+   single sweep says "the group I ran is green". Because the split is cost-balanced and the costs are rewritten as pins are
+   recorded, a partition whose members change between calls cannot be swept, only sampled - and a sample wears the word sweep
+   perfectly well, which is why the union check is the only thing that tells the two apart. On this tree the union of three
+   sweeps (30 group invocations) was 54 of 55 files green and one red; the first sweep alone was 40 of 55, and it read as a
+   complete result.
+
+2. A COMMITTED SHEET CAN NEVER MATCH A GATE RUN. The sheet's footer carries the HEAD hash it was drawn at, so every commit
+   changes the pixels of its own footer and the next verification run re-dirties the tracked file: the tree is permanently dirty
+   and the sheet gets re-committed forever (80b7737 did exactly this). The fix is not to commit harder. The gate must render to an
+   UNTRACKED path and check the render's measured properties - the numbers, the verdict line - while the committed sheet stays a
+   deliverable regenerated at deliberate points, not on every run. Until that lands, a run that re-renders a tracked sheet will
+   show it as modified and it should be left alone.
+
+3. formcheck.py:49, THE LINE NOBODY HAD RUN, now run: `python3 scripts/formcheck.py renders/form1/keeled.npz --name keeled`,
+   13.2 s, exit 0. What it actually says:
+       VERDICT   fold-backs: PASS   |   resolution floor: PASS   |   self-intersection: PASS   |   creases: scored
+   and the number behind that word, from the report json: threshold 6.0070 mm, median edge 6.0070 mm (factor 1.0), sample
+   spacing 2.982 mm, n_pairs 0, min_separation None. So the floor is a PASS by the thr > 2 x spacing arm - 6.0070 against
+   5.9640 - AND IT CLEARS THE TWO-SAMPLE CONDITION BY 0.043 mm. A body one per cent coarser, or a sample spacing one per cent
+   finer, turns the same word into UNPROVEN. The text report prints the word and never the margin, so the line reads as a clean
+   pass where the arithmetic says "pass by four hundredths of a millimetre". That is the stale floor line: not a wrong verdict,
+   a verdict printed without the quantity that decides it.
