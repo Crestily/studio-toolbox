@@ -482,3 +482,48 @@ does this per view; the four views are no longer at one shared scale and no long
 10. **Measure the wall as a distance between the two sheets of the BUILT section**, cut at the station - a vertex pair
     cannot find an edge the mesh does not have, and a band sample reports the band (2.46 mm) rather than the wall
     (0.25 mm).
+
+## TWO FRAMING LAWS, AND THE WING HAS A SECTION
+
+**1. A frame must be fitted to the DRAWN POINTS, not to the box that contains them.** A bounding box has empty corners -
+the corner at the wing tip against the far side of the body is a place where there is nothing - so the box's projection
+is strictly bigger than the subject's and the subject can never fill the frame. Measured on p49: the side panel filled
+53% x 40% of its panel while the margin claimed 88%. Every sheet in this project that fitted a box was under-filled by
+an unknown amount. Fixed by fitting the point cloud that is actually drawn; measured back out of the saved file, the
+margins are now 0.056-0.059 against a declared 0.06 with 88-89% fill, and three4 grew 23% (417.9 -> 514.5 px/m).
+
+**2. A fit solved about one origin is invalid at another.** The distance was solved about the bounding-box centre and
+then the frame centre was moved for centring, and the distance is a function of the distance from that centre to every
+point, so the move broke the solve: three4 came out at 0.14 margins from that cause alone. The centre and the distance
+have to be solved TOGETHER (six passes, the distance re-solved about the current centre each time). Anything in this
+repo that fits a parameter about one reference and then transforms the reference is invalid, and there may be more.
+
+**THE WING HAS A SECTION.** Read from the scene's own coefficients: 39.1 mm on a 230 mm chord at the shoulder (17.0%),
+33.2 on 208 at the humerus mid (16.0%), 20.6 on 152 at the forearm mid (13.5%), 10.5 on 100 at the hand mid (10.5%),
+7.2 on 80 at the tip (9.0%). The built mesh at the hand's mid station measures 11.77 mm against 10.50 declared at a 6 mm
+cell. `renders/eagle/wing_sections.png` draws all of them at one scale. The wing reads as a flat plate in the four-view
+sheet for a reason that is not the geometry: no view in that sheet is ACROSS the span, and the front view looks along the
+body axis, which is the chord direction, so a 33 mm section is 11 px at 336 px/m. A four-view sheet of a bird cannot show
+a wing's section, and the sheet should say so rather than leave a reader to conclude there is none.
+
+**THE PRIMARIES ARE ON THE BIRD**: 6 per wing, 300 mm outermost to 198 mm, 55 mm wide, 1.2 mm vanes, and they are the
+scalloped trailing edge in the top view. At 336 px/m a 1.2 mm vane is 0.4 px, so the row reads as a scallop and not as
+feathers. That is a resolution statement, not a missing part.
+
+## TOOLBOX REQUEST: SHEET-TO-SOLID TANGENTIAL FAIRING
+
+Same form as the stair's three. **The primitive:** a fairing that takes a sheet (a swept surface with a chord and a thin
+edge) and a solid, and makes the sheet LEAVE the solid's surface tangentially along a stated line, rather than ending
+inside it or standing off it. **The failure it is for, measured:** the eagle's wing root against the trunk - GAP 30.27 mm
+at the widest point of the root region, the wing's leading edge 24.38 mm outside the trunk's surface, 157 of the 224
+points on the first 10 mm of the root ring outside the body. **Why it is general:** every sheet meeting a solid at an
+angle needs it - a wing into a body, a fin into a fuselage, a leaf blade into a stem, a roof plane into a wall, a plate
+into a bracket. The feet passing proves a TUBE meeting a tube; this is a sheet meeting a solid, a different connection
+with a different requirement, and the tool that builds one does not build the other.
+
+## INHERIT1 NEEDED WEDGES, NOT SLICES
+
+`from_carrier` took one (u0, u1, v0, v1) per sheet - parallel slices, which express a shingle course, a scale row or a
+petal whorl. A FAN is not parallel slices: adjacent primaries overlap at the tips and not at the root, so each vane's
+band has to WALK across the carrier as u grows. A rect may now be (u0, u1, band) with band(u) -> (v0(u), v1(u)).
+Without it a fan could only be built as a different object.

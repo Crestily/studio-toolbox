@@ -165,7 +165,11 @@ def from_carrier(carrier, rects, gap=0.0002, nu=28, nv=10):
     stack's height is set by the thickness, not by how far apart the roots had to be pushed.
 
     carrier  dict(P=(nu,nv,3) mid-surface, N=(nu,nv,3) optional, T=thickness)
-    rects    one (u0, u1, v0, v1) per sheet, in carrier parameter coordinates, BOTTOM sheet first
+    rects    one (u0, u1, v0, v1) per sheet, in carrier parameter coordinates, BOTTOM sheet first.
+             A rect may instead be (u0, u1, band) with band(u) -> (v0(u), v1(u)): THE BAND MOVES WITH u, which is what a
+             FAN needs. Parallel slices express a shingle course, a scale row or a petal whorl, but a fan is a set of
+             WEDGES - the vanes overlap at the tips and not at the root, and a fixed v band cannot say that. Without this
+             a fan could only be built as parallel slices, which is a different object.
     Returns (grids, report): grids are dict(P, T, U, V, N, lift) ready for nest1.
     """
     P = np.asarray(carrier['P'], float)
@@ -175,8 +179,13 @@ def from_carrier(carrier, rects, gap=0.0002, nu=28, nv=10):
     vv = np.linspace(-1, 1, nv)
     U, V = np.meshgrid(uu, vv, indexing='ij')
     grids = []
-    for k, (u0, u1, v0, v1) in enumerate(rects):
+    for k, rect in enumerate(rects):
+        u0, u1 = rect[0], rect[1]
         uc = u0 + (u1 - u0) * U
+        if len(rect) == 3 and callable(rect[2]):
+            v0, v1 = rect[2](uc)          # a moving band: v0 and v1 as functions of the carrier's u
+        else:
+            v0, v1 = rect[2], rect[3]
         vc = v0 + (v1 - v0) * (0.5 * (V + 1.0))
         Pc = _bilinear(P, uc, vc)
         Nc = _bilinear(N, uc, vc)
