@@ -95,3 +95,56 @@ def read_glb(path):
         nm = nd.get('name') or ('node%d' % i)
         regs[nm] = (np.vstack(Vs), np.vstack(Fs)); names.append(nm)
     return regs, names, tnodes, js
+
+
+def _parse(path):
+    d = open(path, 'rb').read(); magic, ver, ln = struct.unpack('<III', d[:12])
+    if magic != 0x46546C67 or ver != 2: raise ValueError('not a GLB 2.0 file')
+    p = 12; js = None; bn = b''
+    while p < len(d):
+        cl, ct = struct.unpack('<II', d[p:p + 8]); body = d[p + 8:p + 8 + cl]; p += 8 + cl
+        if ct == 0x4E4F534A: js = json.loads(body)
+        elif ct == 0x004E4942: bn = body
+
+    def acc(i):
+        a = js['accessors'][i]; v = js['bufferViews'][a['bufferView']]
+        dt = {5126: '<f4', 5125: '<u4', 5123: '<u2'}[a['componentType']]
+        k = {'VEC3': 3, 'VEC4': 4, 'SCALAR': 1}[a['type']]
+        n = a['count'] * k
+        arr = np.frombuffer(bn, dt, n, v['byteOffset'] + a.get('byteOffset', 0))
+        return arr.reshape(a['count'], k) if k > 1 else arr
+    return js, acc
+
+
+def read_scene(path):
+    """The articulation side: the node tree with local transforms, each region's geometry in its
+    OWN frame (glTF y-up, untransformed), and the rotation channels of every animation.
+    read_glb assembles the same file into one world-space body for measuring; this keeps the
+    parts apart so a viewer can move a joint and stay correct."""
+    js, acc = _parse(path)
+    nodes = js['nodes']; parent = {}
+    for i, nd in enumerate(nodes):
+        for c in nd.get('children', []): parent[c] = i
+    out_nodes = []
+    for i, nd in enumerate(nodes):
+        out_nodes.append({'name': nd.get('name') or ('node%d' % i), 'parent': parent.get(i, -1),
+                          'local': _local(nd).ravel().tolist(),
+                          'mesh': js['meshes'][nd['mesh']]['name'] if 'mesh' in nd else None})
+    regs = {}
+    for i, nd in enumerate(nodes):
+        if 'mesh' not in nd: continue
+        Vs = []; Fs = []; base = 0
+        for q in js['meshes'][nd['mesh']]['primitives']:
+            V = acc(q['attributes']['POSITION']).astype(np.float64)
+            Vs.append(V); Fs.append(acc(q['indices']).astype(np.int64).reshape(-1, 3) + base); base += len(V)
+        regs[nd.get('name') or ('node%d' % i)] = (np.vstack(Vs), np.vstack(Fs))
+    anims = []
+    for a in js.get('animations', []):
+        for ch in a.get('channels', []):
+            if ch['target']['path'] != 'rotation': continue
+            smp = a['samplers'][ch['sampler']]
+            t = acc(smp['input']).ravel().astype(float); q = acc(smp['output']).astype(float)
+            anims.append({'name': a.get('name'), 'node': nodes[ch['target']['node']].get('name'),
+                          'times': t.tolist(), 'quats': q.tolist()})
+    roots = [r for s in js.get('scenes', []) for r in s.get('nodes', [])]
+    return {'nodes': out_nodes, 'regs': regs, 'anims': anims, 'roots': roots}

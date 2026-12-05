@@ -13,12 +13,19 @@ import sheets
 
 
 def tool_commit():
-    """the commit of the tool that drew the artifacts: the body's commit says which build, this says which instrument"""
+    """the commit of the tool that drew the artifacts: the body's commit says which build, this says which instrument.
+    An artifact that cannot name its instrument is a defect, so this never returns a quiet 'unknown'."""
+    d = os.path.dirname(os.path.abspath(__file__))
     try:
-        return subprocess.check_output(['git', '-C', os.path.dirname(os.path.abspath(__file__)), 'rev-parse', 'HEAD'],
-                                       text=True, stderr=subprocess.DEVNULL).strip()
+        h = subprocess.check_output(['git', '-C', d, 'rev-parse', 'HEAD'], text=True, stderr=subprocess.DEVNULL).strip()
+        st = subprocess.run(['git', '-C', d, 'status', '--porcelain', '--', '.'], capture_output=True, text=True).stdout.strip()
+        return h + ('-dirty' if st else '')
     except Exception:
-        return 'unknown (tool not in a git checkout)'
+        pass
+    env = (os.environ.get('STUDIO_TOOL_COMMIT') or '').strip()
+    if env:
+        return env
+    return 'UNVERSIONED-COPY'
 
 
 def _norm_state(s):

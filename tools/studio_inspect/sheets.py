@@ -59,8 +59,14 @@ def stamp(img, P, title, A, extra=''):
     d.text((12, y), 'sha256 ' + B['mesh_sha256'], font=F(13, mono=True), fill=(50, 50, 48))
     for i, l in enumerate(lines): d.text((12, 86 + 20 * i - 6), 'refusal: ' + l, font=F(14), fill=(179, 38, 30))
     for i, l in enumerate(notes): d.text((12, 86 + 20 * len(lines) + 22 * i - 6), l, font=F(14, True), fill=(138, 90, 0))
-    d.text((12, out.height - 26), 'studio_inspect/0   built from the engine mesh %s   %s' % (B['mesh'], extra), font=F(13), fill=(90, 90, 86))
-    info = PngImagePlugin.PngInfo(); info.add_text('studio.commit', B['commit']); info.add_text('studio.mesh_sha256', B['mesh_sha256']); info.add_text('studio.spec_table', B['spec_table']); info.add_text('studio.gate', B['gate'])
+    tc = str(P.get('_tool_commit') or '')
+    bad = tc.startswith('UNVERSIONED')
+    foot = 'studio_inspect/0   built from the engine mesh %s   %s' % (B['mesh'], extra)
+    d.text((12, out.height - 26), foot, font=F(13), fill=(90, 90, 86))
+    if bad:
+        d.text((12, out.height - 44), 'TOOL NOT NAMED: this copy of the tool is not in a git checkout, so this sheet cannot say which '
+               'instrument drew it - the same defect class as a dirty tree', font=F(13, True), fill=(179, 38, 30))
+    info = PngImagePlugin.PngInfo(); info.add_text('studio.commit', B['commit']); info.add_text('studio.mesh_sha256', B['mesh_sha256']); info.add_text('studio.spec_table', B['spec_table']); info.add_text('studio.gate', B['gate']); info.add_text('studio.tool_commit', str(P.get('_tool_commit') or ''))
     if notes: info.add_text('studio.manifest_notes', ' | '.join(notes))
     out.info_png = info; return out
 
