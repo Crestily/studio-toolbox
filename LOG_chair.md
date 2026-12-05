@@ -198,3 +198,26 @@ GOTCHA, NOT A BUG. `Mesh(V, F)` renumbers vertices, so its `.F` is not the F you
 to anything downstream (the rasteriser, corner normals) or the normals will be aligned to the wrong triangle ids. It cost
 an hour of chasing a phantom rasteriser fault: a brute-force reference built from the pre-Mesh arrays disagreed with the
 rasteriser on 766 of 4096 cube pixels, and the rasteriser was right.
+
+## Instrument fixes after pass 10, and the closure claim re-measured
+
+WALL TEST, FIXED. sheet_separation now requires all three: the two faces are ANTIPARALLEL (dot < -0.5), material lies
+between the sheets, and the faces are not adjacent. Either condition alone admits a class of pair that is not a wall:
+antiparallel alone missed a hollow's cavity shell (the 9.7 mm wall reading PASS), material-between alone admits a CORNER,
+where two faces meet at a sharp edge and are arbitrarily close with nothing between them. Measured on this chair after the
+fix, at h=4.0 mm, n=120000 samples: 2 pairs pass "material between" under one cell and 0 pass antiparallel, so the count
+is 0 and the closest opposed pair is back to 6.62 mm = 1.66 cells, exactly the pass-9 figure. The verdict returns to PASS
+with the fixed instrument, and the diagnostic that settles it is the two counts side by side, now printed in the numbers.
+The pass-10 FAIL was the instrument, not the chair; it is logged as an open finding naming the instrument and the commit
+(297e4a7) rather than the mesh.
+
+SHEET, THREE FIXES. The header said h = 4.0 mm while the footer said "h not given", because analyse was called without h:
+it is now passed, so the footer and the header agree. The scale bar said "0.1023 units" while every other number on the
+sheet is metres: contact_sheet and analyse take a unit label and the chair sheet passes m. A per-view caption could sit
+on the object and read as part of it (the three-quarter caption ran into the backrest): every caption now draws its own
+ground before its text.
+
+CLOSURE, TWO MEASURES. The edge key was a*len(V)+b in int32 until it was fixed, which overflows above 46340 vertices, so
+this mesh (143536 vertices, 430620 edges) is exactly the case that fault would have hit. Re-measured with
+scripts/closure_ray.py, which uses no edge keys at all: edge parity 0 edges not shared by exactly two faces of 430620,
+ray parity 0 of 400 odd rays, 287080 faces. The two measures fail differently and they agree, so CLOSED stands.
