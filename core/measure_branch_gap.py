@@ -153,8 +153,15 @@ if best[1] is not None:
             fa, fbv = V2[a], V2[b]
             return ts[a] + (ts[b] - ts[a]) * (fa / (fa - fbv)) if fa != fbv else ts[a]
         w = cr(hi, min(hi + 1, len(ts) - 1)) - cr(max(lo - 1, 0), lo)
-        print('along the gradient normal at the same point: %.6f m  (normal %.3f %.3f %.3f)'
-              % (w, n[0], n[1], n[2]), flush=True)
+        gn = float(np.linalg.norm(g))
+        if lo == 0 or hi == len(ts) - 1:
+            # The run containing the point does not close inside the range: this point is in OPEN outside space, not in
+            # a slab between two sheets, so the number is the length of the search range and not a gap.
+            print('along the gradient normal: the outside run does not close inside %.0f um of the point, so this site '
+                  'is in open outside space and the reading is not a gap  (|g| %.3g)' % (1e6 * ts[-1], gn), flush=True)
+        else:
+            print('along the gradient normal at the slab midpoint: %.6f m  (normal %.3f %.3f %.3f, |g| %.3g)'
+                  % (w, n[0], n[1], n[2], gn), flush=True)
     else:
         print('along the gradient normal the field is not positive anywhere: the branches have no outside slab '
               'between them in that direction, which means they touch', flush=True)
