@@ -183,3 +183,28 @@ its own numbers, and is never used as a crease or fold-back count.
 - No mesh-derived smallest-wall measure in the library (above).
 - The height read off the mesh (0.864 to 0.901 m) is not quotable: it came from a 16-point section with 22.5 deg crown
   sampling. Re-measure at a denser section before any 0.900 m claim goes on a sheet.
+
+## Section panels: the clipper, and what it changes
+
+scripts/cut1.py is a general plane cut with a capped section face. It is proved on four meshes that are not the stair:
+a box (4 edges, area and kept volume exact), a cylinder cut parallel to its axis (4 edges, area exact), the same
+cylinder cut across (24 edges, area exact), and two disjoint solids cut by one plane (2 loops, 4 edges each). All four
+come back closed by index with 0 boundary edges.
+
+What it took: the seam edge direction has to be read off the clipped polygon, not off the order the crossing points
+were created (one-outside-two-inside puts them adjacent through the closing edge, so their creation order is reversed);
+the cap has to traverse the reversed seam; and the merge table has to be seeded with the INPUT vertices, or every
+original vertex that survives inside a clipped triangle is re-created as a duplicate and the far side of the solid
+comes back with a boundary.
+
+scripts/stair_section_panels.py builds the two junction sections on it. The cut plane contains the rail's tangent and
+the post's axis, so the rail is cut LENGTHWISE - a plane normal to the rail would give a tube's cross-section, which
+says nothing about how deep the post goes.
+
+Measured, post 8: rail axis z 2.58839, underside 2.56339, top 2.61339. Post top z 2.57646 = 13.07 mm above the
+underside, 36.93 mm below the top, 11.93 mm below the rail axis, 8.08 mm inside the rail's surface (16.92 mm from the
+rail axis; the post's axis is 12 mm inside it). The design margin is 10.00 mm above the tangency level sqrt(R^2 - r^2).
+
+CORRECTION: the cutaway sheet's note said "post top 10 mm above the rail underside, 20 mm below its top". The 10 mm is
+the design margin above the tangency level, not a distance to the rail's underside (which is 13.07 mm), and the post's
+top is 36.93 mm below the rail's top, not 20 mm. The section sheets carry the re-measured numbers.
