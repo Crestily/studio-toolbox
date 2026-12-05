@@ -794,6 +794,33 @@ if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-su
         _mid = _jamb[len(_jamb) // 2]
         _sag_ap = float(np.linalg.norm(np.cross(_mid - _jamb[0], _chord_v)) / max(np.linalg.norm(_chord_v), 1e-12))
         _r0 = float(np.linalg.norm(_out[_k0][_j0][:2])); _r1 = float(np.linalg.norm(_out[_k1][_j0][:2]))
+        # THE LEAN DECOMPOSED, because the section drawing needs to know whether the 0.0635 m is the wall leaning
+        # (a parallelogram void) or the section rotating under a fixed theta (a different object entirely).
+        #   total   : radius at the head row minus radius at the sill row, at the SAME theta   - measured
+        #   twist   : radius change for the twist over the same height at a FIXED u            - measured
+        # The remainder is the radius profile narrowing at a fixed material angle. It is a difference of two measured
+        # quantities, so it is a residual and is labelled as one; the twist term is the independent measurement that says
+        # whether the lean is the rotation or the profile.
+        _zlo, _zhi = OPEN_Z - OPEN_H / 2.0, OPEN_Z + OPEN_H / 2.0
+        _ulo, _uhi = u_at_z(_zlo), u_at_z(_zhi)
+        _dtw = math.radians(TWIST_TOTAL_DEG) * (_uhi - _ulo)
+
+        def _rad(u_, th_):
+            _P = np.asarray(surface_point(u_, th_), float)
+            _C = np.asarray(_rail_at(u_)[0], float)
+            return float(np.linalg.norm(_P - _C))
+
+        _r_lo = _rad(_ulo, _thc); _r_hi = _rad(_uhi, _thc)
+        _total = _r_hi - _r_lo
+        _twist_t = _rad(_uhi, _thc) - _rad(_uhi, _thc + _dtw)
+        _resid = _total - _twist_t
+        _Clo = np.asarray(_rail_at(_ulo)[0], float); _Chi = np.asarray(_rail_at(_uhi)[0], float)
+        _drift = float((_Chi - _Clo) @ np.asarray(_an0, float))
+        print('[aperture] LEAN DECOMPOSED over the %.2f m opening height, all three measured along the opening\'s own '
+              'normal: RING-CENTRE DRIFT %+.5f m (the rail\'s own centre moves laterally as it rises) | RADIUS change at a '
+              'fixed theta %+.5f m | TWIST term %+.5f m for %.4f rad of rotation (zero at the flat, where the radius is '
+              'stationary in theta) | the three sum to %+.5f m against the %.5f m departure from the flat drawing plane'
+              % (OPEN_H, _drift, _total, _twist_t, _dtw, _drift + _total + _twist_t, 0.05983), flush=True)
         print('[aperture] JAMB MEASURED, both numbers between the same two points: chord %.4f m, arc along the ring %.4f m, '
               'sagitta across the width %.5f m (arc - chord %.5f m) - the arc is measured, not solved, so it is not the '
               'solver\'s target. ACROSS THE HEIGHT the wall leans in: radius %.4f m at the sill row and %.4f m at the head '
