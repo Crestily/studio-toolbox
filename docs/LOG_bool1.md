@@ -5869,3 +5869,6 @@ PINNED: `core/test_shell_wall.py`, now 20 checks, ALL PASS in 2.1 s. Added: zero
 strictly better than area weighting at level 3 t = 0.2 (2 against 20), so a revert to the old weighting fails here.
 
 GATE: L4 pin 9 pass / 0 failures. Nothing in `core/` changed except the pin and the `CALL_LABEL` line already pushed.
+
+NOTE ON THE THREE GAP LISTS ABOVE: the wall's rim fold, the boolean's inherited open seams and the mesher's welded bowties are
+one structural cause, written up in `docs/CONFORMALITY.md` (8:48 AM). Read that before treating any of them as a local gap.

@@ -3,6 +3,11 @@
 Status: OPEN, attributed, bounded. Written 2026-12-05 8:35 AM to close the lane's work on it rather than continue chasing it. Read
 `docs/ELIMINATED_bool1_hole.md` first: eleven branches have been tested and killed, and re-testing any of them is wasted work.
 
+## This defect is one instance of a structural cause
+
+Read `docs/CONFORMALITY.md` first: the split stage emitting pieces with no shared vertex set is one of three measured
+instances of a boundary that is not shared conformally between the things that meet there.
+
 ## Symptom
 
 `core/test_bool1_perm.py` and `core/test_bool1_stack.py` both end in `OutputError`: "0 non-manifold edges, 0 edges with inconsistent

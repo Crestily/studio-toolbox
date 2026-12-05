@@ -83,7 +83,7 @@ RESULTS (measured after the prediction above was written; the prediction is not 
   a property of the patch (and at 2.16, 4.11, 27.4, 62.4 across levels 1 to 4 it is a 1/h resolution artefact at the crease), not
   the fold metric. The fold metric is theta against h/t.
 
-  NAMED GAP, DELIBERATELY OPEN: the fold is not eliminated. What is left is a normal field whose spread over small triangles is
+  NAMED GAP, DELIBERATELY OPEN (and it is one instance of the conformality constraint in docs/CONFORMALITY.md): the fold is not eliminated. What is left is a normal field whose spread over small triangles is
   15 to 16 degrees, and clearing it needs theta <= h/t on EVERY triangle, which no weighting of the same normals achieves. The
   two routes are a surface-level quality floor on the rim band (which patch_tri cannot give while it never subdivides boundary
   edges) or an offset that is not a normal offset at the rim. Neither is built. The wall is usable below the onset and the onset
