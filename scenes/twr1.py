@@ -463,6 +463,12 @@ def opening_anchor():
           'n0 (%.4f, %.4f), facing %.3f, flat deviation %.2f deg over +-1.6 m of arc'
           % (math.degrees(th), math.degrees(tw), int(round((th - tw) / (math.pi / 2))), P0[0], P0[1], P0[2],
              n0[0], n0[1], face, dev), flush=True)
+    print('[anchor] opening ON THE RING: centre z %.3f (OPEN_Z %.2f, so the ring centre sits %+.3f m from the '
+          'datum), head %.3f, sill %.3f, OPEN_H %.2f | FRAMES NAMED: heights are world z; the floor band is horizontal '
+          'at 33.630 (floor 33.75 less half thickness 0.12), the terrace below is at 30.000. HEAD MARGIN %+.3f m, '
+          'sill above the terrace %+.3f m'
+          % (P0[2], OPEN_Z, P0[2] - OPEN_Z, P0[2] + OPEN_H / 2.0, P0[2] - OPEN_H / 2.0, OPEN_H,
+             33.630 - (P0[2] + OPEN_H / 2.0), (P0[2] - OPEN_H / 2.0) - 30.000), flush=True)
     print('[anchor] cross-check against the %d-point argmin: it lands at (%.4f, %.4f, %.3f), %.3f m from the declared '
           'anchor, its own flat deviation %.2f deg - CHECK ONLY, the declared value is what places the cutter'
           % (_m, _Pa[0], _Pa[1], _Pa[2], float(np.linalg.norm(_Pa - P0)), float(_d)), flush=True)
@@ -798,30 +804,6 @@ def _loop(u, m=M_SECTION):
     return np.asarray([surface_point(u, t) for t in _t])
 
 
-def u_at_z(z):
-    """The rail parameter whose section sits at height z in metres. The rail's z is NOT linear in u - its control
-    points are at u = 0, 0.35, 0.70, 1.00 - so a height cannot be used as a parameter. This cost an opening that was
-    2.3 m higher than its own label said it was.
-    """
-    lo, hi = 0.0, 1.0
-    for _ in range(60):
-        mid = 0.5 * (lo + hi)
-        # THE RAIL'S OWN HEIGHT, not the mean z of a sampled loop. Bisecting on _loop(mid, 24) made the answer depend
-        # on the sampling: at M_SECTION 60/30 the anchor sat at theta 39.013 deg and at 200/100 at 38.856 deg, a
-        # 0.34 m move on the plan for a parameter that is supposed to be fixed. _rail_at is the same rail the sweep
-        # draws, so the anchor agrees with the surface it places the cutter on.
-        # THE RING'S MEAN HEIGHT AT A FIXED 64 POINTS, independent of M_SECTION. Two things this is NOT:
-        #  - the rail's own z. The ring is not horizontal (the frame's N and B carry z components), so at N_RAIL 300
-        #    the rail sits at 33.000 while the section point at the anchor sits at 32.892.
-        #  - 512 points. At 512 the bisection costs 30k surface_point calls per query and the build stopped reaching
-        #    its own first print inside 90 s; u_at_z is called by the plates, bands and step audits too.
-        # The residual dependence is on N_RAIL, and that is geometry, not sampling: N_RAIL is how finely the rail
-        # itself is resampled, so changing it changes the building.
-        if float(_loop(mid, 64)[:, 2].mean()) < z:
-            lo = mid
-        else:
-            hi = mid
-    return 0.5 * (lo + hi)
 
 
 if not SECTION_ONLY:
@@ -933,7 +915,7 @@ if os.environ.get('SHELL') == '1':
         print('[shell] NOT MEASURED: the audit returned no %s - the build will not print a quantity it did not compute'
               % ', '.join(_miss), flush=True)
         raise SystemExit(2)
-    print('[shell] T %.2f m, %d rings x %d points: %d verts %d faces | closed %s manifold %s boundary %d non-manifold %d volume %.2f m3'
+    print('[shell] T %.2f m, %d rings x %d points: %d verts %d faces | closed %s manifold %s boundary %d non-manifold %d volume %.2f m3  [built directly: no boolean, so no _fix_tjunctions - this closure is a property of the shell, not of the repair]'
           % (SHELL_T, _nring, _L.shape[0], len(_Vs), len(_Fs), _c['closed'], _c['manifold'],
              _c['boundary_edges'], _c['nonmanifold_edges'], _c['volume']), flush=True)
 

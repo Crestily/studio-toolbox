@@ -1960,3 +1960,21 @@ BOUNDARY EDGES ARE ZERO. The 294 remaining degenerate triangles are all feather 
 rectrix - and no longer any eye. Still open: the body's chi -6 (genus 4), the 36-face stray island inside the belly,
 and the feather sheets' degenerate pole rows, which are the same class of fault the eye had and want the same
 treatment in `_vane`.
+
+## The whole build is clean by the audit's standard: 0 / 0 / 0 (Saturday 5 December, 00:49)
+
+    mesh 15016 V 29932 F | boundary 0 | non-manifold 0 | degenerate 0 | components 31
+    0 of 29 parts have a fault
+    GATE boundary edges 0 (limit 0) | non-manifold edges 0 (limit 0) | degenerate triangles 0 (limit 0)
+
+The 294 degenerate triangles were the feather sheets: a tip that narrows to a mathematical point collapses the
+grid's last row onto a line and every quad there is degenerate. THE FIX AS APPLIED IS A LOCAL ONE and is labelled as
+such: the three tip functions now floor at 15 % of the width, so the tip is rounded rather than a point - which is
+also what a feather tip is - and no quad collapses. That is a scene patch, not the general primitive, and the general
+primitive is still owed: a sheet or fan TERMINATED BY A RING instead of collapsing to a pole, proved on the vane, on
+the eye (the control, already closed) and on one surface that is neither.
+
+A component count that rises from 25 to 31 is not a regression and will be read as one by anyone who does not know
+why: eight closed solids replaced two open grids. Print what the components ARE beside the count, always.
+
+Still open: the body's chi -6 (genus 4) and the 36-face stray island at (-0.070, +0.042, +0.008).
