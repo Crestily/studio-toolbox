@@ -966,3 +966,43 @@ caught it, and it stays marked as NOT VALIDATED so nobody reads a rate out of it
 BLOCKED ON: docs/CONFORMALITY.md, which is not in this clone yet (it lands on origin when the freeze lifts). Designing the
 base's seam sampling before reading it risks inventing a second convention for a boundary that patch_tri already has one for,
 which is worse than the defect. The seam sampling step waits for that file.
+
+## 09:04 - the base seam, designed against docs/CONFORMALITY.md (NOT BUILT)
+
+Read the note first; it names the cause as one missing object with three instances, and its rule for a new stage is that the
+shared representation must be refinable on both sides at once and a function of the cell, not of whichever patch owns it.
+
+WHAT THE SEAM ALREADY SATISFIES. The seam is a straight parameter line u = u_seam whose crossings with the loop are solved on
+the surface, and the caps' seam curve is the surface curve sampled at the current seam density. The base's seam edge is the
+SAME sample list projected to z0, because both are built from the same region loop through patch_tri. So the meeting is
+already carried by one sample list that both sides derive from, and refining NSEAM refines both at once. Instance four is
+therefore not the same shape as instance one: patch_tri's rim is a fixed list that ONE patch hands to another, while this seam
+is generated from a shared parameter line at whatever density is asked for.
+
+WHAT THE RULE DOES NOT ANSWER, and this is the question for the boolean lane rather than something I settle alone. At the two
+CROSSING points the cap's seam curve terminates exactly ON z0, and the base's rim also passes through that same point. At those
+two points three sheets meet - cap half A, cap half B, and the base - and no sampling on either side removes it, because the
+point is where the surface meets the plane. There are two shapes this can take:
+
+(a) THE CROSSING IS A FIRST-CLASS VERTEX that all three sheets share by construction: one vertex, six faces, and the two caps
+    and the base all name it. That is a conformal meeting in the note's sense and it needs no new convention.
+(b) THE SEAM STOPS SHORT OF z0 by one cell and the base's seam edge carries the last segment, so the crossing is never a
+    three-sheet vertex at all.
+
+I read (a) as the rule's own answer - "two surfaces that come within a cell are either joined along a curve or kept a full cell
+apart" applied to an endpoint - but it changes how the caps' rims are built at exactly two vertices, and that is a boundary
+convention, so it goes to main and to that lane before it is built.
+
+MEASUREMENT THAT DECIDES BETWEEN THEM, and it is cheap: the non-manifold count at refine 5 is 38 after the boundary fix (it was
+20 before). If those 38 sit at the two crossings, (a) is the fix. If they are spread along the seam, the seam itself is still
+not shared conformally and (b) is the fix. That count by LOCATION is the next measurement, not a rate.
+
+## 09:04 - state of the wall helper and the square control
+
+trimbool1.wall_faces is now the single rule both scripts call, and half A's closed body volume equals its patch-only integral
+exactly (878.335648 at refine 2), so the builder is internally consistent for a body ABOVE the plane. It is NOT validated for a
+body BELOW the plane: the square in scripts/trim1_straightedge.py, which measured 0.248/0.252/0.260 through its own inline
+rule, returns its old +7.5 mm3 plateau through the shared helper. Both windings are uniform there, and a uniform flip is
+invisible because that script reverses the whole mesh when the volume is negative - which is itself the reason the square was
+never a control for the WINDING, only for the rate. Until that is resolved the square test is not a control and the helper is
+not trusted below the plane.
