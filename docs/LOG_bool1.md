@@ -3158,3 +3158,34 @@ WHAT THIS DOES NOT SAY, stated before anyone reads it as a fix:
   - The next experiment is therefore to record, per merge step, which repair ran (nudge / re-weld / fin drop / peel) and whether the step's
     RAW result was clean, so the 9.1 s clean can be attributed. That is a measurement, not a change.
   - Snapping a nudged operand back is not a legitimate behaviour for the tool: it is an instrument used here to remove one variable.
+
+## 10:35 PM - RETRACTION: "one nudge at one level is the whole failure" is WRONG - the clean 9.1 s run was on a DIFFERENT POPULATION
+
+The neutralisation wrapper at 10:12 remembered the unmoved operand per union call and snapped any differing operand back to it, testing the
+match on SHAPE ONLY. On the step with 858 faces a nested _bool_once call received a different mesh with the SAME VERTEX COUNT (431
+vertices), and the wrapper replaced it with the remembered one - a substitution of 52.24 METRES. The "clean 2774 faces in 9.1 s" was
+therefore computed on a body that was not the body.
+
+With the instrument corrected (snap only when the displacement is below 1e-3 m, so a real nudge and nothing else):
+
+    SNAP 1: max|dV| 3.091e-04 m, 858 faces
+    SNAP 2: max|dV| 5.909e-04 m, 858 faces
+    SNAP 3: max|dV| 3.095e-04 m, 1242 faces
+    SNAP 4: max|dV| 5.915e-04 m, 1242 faces
+    union_many, all four real nudges neutralised -> RAISES at level 7 after 77.5 s
+
+SO THE LADDER IS NOT THE CAUSE OF THE FINAL FAILURE. Four real nudges cancelled and it still fails; the 104 s -> 77.5 s difference is the
+cost of the nudges, not their effect.
+
+WHAT SURVIVES: the raw union of the captured pair with no ladder at all gives 27 boundary edges at the same four sites in 7.6 s (measured
+directly, not through a wrapper), and operand B carries the displaced plane pair 18.216662346 / 18.456662346, exactly 0.000309124 m below the
+exact cavity planes, which is what a nudge leaves behind.
+WHAT DOES NOT SURVIVE: that removing those displacements makes the merge clean (it does not), and the attribution of the clean result to the
+re-weld (there was no clean result to attribute).
+
+LESSON, and it is the same one as the band grid, the 4-dp print, the 3-of-176 operand order, and the 12-face box: AN INSTRUMENT MUST PROVE
+IT IS LOOKING AT WHAT IT THINKS IT IS LOOKING AT. A shape match is not an identity match. The corrected wrapper tests the magnitude of the
+difference, because a nudge has a known size and a different operand does not.
+
+NEXT: bisect INSIDE the captured pair. The raw union fails deterministically in 7.6 s and does not depend on the ladder at all, which makes
+it the cheapest failing object in the repo.
