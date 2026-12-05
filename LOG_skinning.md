@@ -3195,3 +3195,38 @@ log from now on carries its margin beside it, in the same line, or it is not a c
 BOTH OF THESE CAME OUT OF THE SAME CHECK, and that is the argument for doing the domain arithmetic before a change
 rather than after: the change is not applied, nothing in the scene moved, and the prediction is now harder to satisfy
 by accident.
+
+## 2026-12-04 21:49 - The u audit: what every named constant in the scene actually lands on
+
+core/ucheck1.py, read-only, no scene change. Every bone's node u by ARC LENGTH, and then every u constant the section
+functions use, converted to the x and z it actually lands on.
+
+  bone   u at each node (arc length)
+  trunk  0 / 0.2139 / 0.4170 / 0.6084 / 1
+  neck   0 / 0.2931 / 0.5847 / 1
+  head   0 / 0.2434 / 0.6129 / 1
+  jaw    0 / 0.3852 / 1
+  tail   0 / 0.5336 / 1
+  earR   0 / 0.4740 / 1
+  foreArm / foreCannon / hindFemur / hindCannon: middle node at 0.50 +- 0.02
+  forePastern / hindPastern: middle node at 0.468; foreTibia-class bones 0.43-0.52; hooves: two nodes, 0 and 1.
+
+WHAT THE NAMED CONSTANTS LAND ON, mm:
+  head u 0.09 -> x 933.3, z 1649.6 (the collar)   |  u 0.32 -> x 1009.7, z 1609.8 (the forehead bump)
+  head u 0.36 -> x 1020.0, z 1598.2 (the width bump) |  u 0.50 -> x 1056.0, z 1557.7  |  u 0.70 -> x 1108.6, z 1500.9
+  jaw  u 0.18 -> x 995.3, z 1520.5  |  jaw u 0.50 -> x 1058.1, z 1471.5 (where the root knob's taper ends)
+  neck u 0.22 -> x 476.3  |  neck u 0.28 -> x 508.1  |  earR u 0.35 -> x 947.9  |  tail u 0.18 -> x -703.9
+  trunk u 0.13 -> x -534.0, u 0.52 -> x -89.1, u 0.93 -> x 375.1 (each bump and dip, in the barrel)
+
+WHAT IT SETTLES. P2 HOLDS: the head's forehead bump at u 0.32 lands at x 1.0097, which is 75 mm BEHIND the third node
+(x 1.085) - so the section's features are placed where the arc length puts them, not where a node index would, and the
+two are far apart on this bone. P3 HOLDS: the jaw's root taper ends at x 1.0581.
+P1 IS REFUTED AND THE REFUTATION IS TRIVIAL: the four hooves have their nodes at exactly equal u spacing because they
+have TWO nodes, at u 0 and u 1. A two-node bone cannot be unequally spaced, so the prediction was wrong in a way that
+teaches nothing - recorded rather than quietly dropped, because a prediction that is refuted by a degenerate case still
+has to be reported as refuted.
+
+WHAT THIS DOES NOT SETTLE: whether any of those constants is in the RIGHT place. The audit says where each one lands;
+whether the forehead bump belongs at x 1.010 or at the third node is a question about the head's shape and it is not
+answered by the audit. What it removes is the possibility of arguing about the station from the number: u 0.32 is
+x 1.0097 on this bone, full stop, and every later sentence about it can be checked against that line.
