@@ -2476,3 +2476,13 @@ is quantized to about 0.1 (2 mm of height over a 20 mm station) and the 20 mm be
 A bend smaller than 2 mm of height per 10 mm of length is invisible to this instrument, which is 0.2 in the same
 units - so the shoulder's 0.200 is AT the resolution floor, not comfortably above it, and the head's 1.400 is the
 only bend here that is well clear of it.
+
+**STATUS OF ENTRY 4, and it supersedes the status paragraph above only in one clause.** The correction above was
+written before the bend had an instrument, so it says the bend is OPEN. It is now measured, by bend1 in the section
+above it: the shoulder's change of direction at the scene's setting is 0.200 over 20 mm (11.3 degrees), it is the
+fillet's own ramp, and the hardest bend on the top line is 1.400 at x 0.930 where no fillet setting moves anything.
+So the entry's state is: **the dip is refuted at the scene's setting; the shoulder bend is measured and is 11.3
+degrees; the neck's crest bend is 54 degrees and is the sections'; and what is still OPEN is the neck's WIDTH step
+(the "tube socketed into the barrel" reading) and everything at x > 1.000.** The correction's sentence "the bend is
+OPEN" is left standing rather than edited, because the record of what was known at 20:38 is worth more than a
+tidy file.
