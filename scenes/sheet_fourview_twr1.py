@@ -221,10 +221,13 @@ assert dr.textlength(_scale_line, font=F2) < W - 80, 'scale line %d px wider tha
 dr.text((40, Hh - 50), _scale_line, font=F2, fill='#333')
 # THE PLATE STANDOFF GOES ON THE FOUR-VIEW AS A MEASUREMENT. It is a known geometry fault and the fix waits, but a
 # picture that shows the terraces and not this is the one artefact in the set claiming everything is fine.
-_plate_line = ('terrace plate edge 0.16 / 1.62 / 1.45 m off the envelope at z 30 / 60 / 90 (nominal: on it; '
+_plate_line = ('terrace plate: outer edge 0.16 / 1.62 / 1.45 m off the envelope at z 30 / 60 / 90 (nominal: on it; '
                'field positive outside, so all three stand proud)')
-assert dr.textlength(_plate_line, font=F2) < W - 80, 'plate line %d px wider than the sheet' % dr.textlength(_plate_line, font=F2)
-dr.text((40, Hh - 66), _plate_line, font=F2, fill='#c00')
+_plate_line2 = ('terrace plate: inner edge spans 1.636 / 0.060 / 1.893 m against the declared SETBACK 2.20 '
+                '(short 0.56 / 2.14 / 0.31; at z 60 the plate is 6 cm deep)')
+for _ln, _y in ((_plate_line, Hh - 82), (_plate_line2, Hh - 66)):
+    assert dr.textlength(_ln, font=F2) < W - 80, 'plate line %d px wider than the sheet' % dr.textlength(_ln, font=F2)
+    dr.text((40, _y), _ln, font=F2, fill='#c00')
 
 out = '/downloads/renders_adv1/twr_p68_fourview.png'
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
