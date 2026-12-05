@@ -456,3 +456,14 @@ surface across a crease. Flat's 85.3 degrees is a wall rather than a cap, and no
 why the table has both columns.
 COST, OUTSTANDING: SWEEP_CAP=1 costs more than the 100 s command limit on the freeform where the default takes 61.8 s. The fallback
 is accurate and NOT YET CHEAP; nobody should read it as free.
+
+## 16:43 - sheet1: one optional passthrough on the verdict line, after CREASES
+Parent, from the layout agent: the tower's opening depth sentence only reached the scene output. verdict_line now prints v['opening_line']
+after CREASES, verbatim, and prints nothing when the key is absent. It is a STRING passthrough, not a structured field, on purpose: the
+verdict line is a reading surface, the caller owns the wording, and a passthrough cannot print a number the caller did not measure.
+Same discipline as phasebias returning '' rather than a line of zeros when it is off.
+First use: "opening depth, declared 0.350 m; measured 0.349 m, range 0.346 to 0.372, over 88 openings; 88 through, 0 niche, 0
+blocked; local wall 0.349 m (range 0.346 to 0.372); 1174 rays left the building" (core/depth1.py) - an opening 1.10 by 1.80 m says
+nothing about whether it is a window or a recess, and the sheet is where a reader looks.
+Pinned in test_sheet1.py: absent key prints nothing, the sentence appears AFTER CREASES, verbatim, and the rest of the verdict is
+unchanged.

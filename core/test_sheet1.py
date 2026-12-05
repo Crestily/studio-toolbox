@@ -100,4 +100,15 @@ try:
 except ValueError as e:
     chk('an inset with no extent is refused', 'no extent' in str(e), str(e)[:40])
 
+# ONE OPTIONAL PASSTHROUGH, after CREASES: the caller's own sentence, printed as given and never invented
+_ok_v = dict(folds=0, resolution_floor=dict(closest_m=0.02, cell_m=0.01, verdict='OK'),
+             self_intersection=dict(verdict='PASS', n_crossing_pairs=0, n_duplicate_faces=0),
+             creases=dict(fraction=0.01, count=3, angle_deg=30.0, h_m=0.0035))
+LINE = 'opening depth, declared 0.350 m; measured 0.349 m, range 0.346 to 0.372, over 88 openings; 88 through, 0 niche, 0 blocked; local wall 0.349 m (range 0.346 to 0.372); 1174 rays left the building'
+base = sheet1.verdict_line(dict(_ok_v))
+with_open = sheet1.verdict_line(dict(_ok_v, opening_line=LINE))
+chk('with no opening_line the verdict is exactly what it was', 'opening depth' not in base, base[-60:])
+chk('the passthrough is printed AFTER CREASES', with_open.index('CREASES') < with_open.index('opening depth'), with_open[-90:])
+chk('and it is printed verbatim, so a number on the sheet is a number the caller measured', LINE in with_open, with_open[-60:])
+
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

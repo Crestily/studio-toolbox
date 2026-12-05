@@ -94,6 +94,14 @@ def verdict_line(v):
                         _len(cr.get('h_m', float('nan')))))
     else:
         parts.append('CREASES not measured')
+    # ONE OPTIONAL PASSTHROUGH, after CREASES: a pre-formatted sentence the caller measured and owns the wording of. It is a string
+    # and not a structured field on purpose - the verdict line is a reading surface, and a passthrough cannot print a number the
+    # caller did not measure. Absent key, nothing is printed: the same discipline as phasebias returning '' rather than a line of
+    # zeros when it is off. First use: the tower's opening depth (88 openings, all through, 0 niche), which belongs on the sheet
+    # rather than in a log, because an opening 1.10 by 1.80 m says nothing about whether it is a window or a recess.
+    _extra = v.get('opening_line')
+    if _extra:
+        parts.append(str(_extra))
     missing = [n for n, ok in (('FOLDBACKS', folds is not None), ('RESOLUTION floor', bool(rf)),
                                ('SELF-INTERSECTION', bool(si)), ('CREASES', bool(cr))) if not ok]
     if missing:
