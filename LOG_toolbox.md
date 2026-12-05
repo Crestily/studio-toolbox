@@ -1121,3 +1121,30 @@ as a regression they caused. So the exemption is a mechanism, not a one-off.
    by NO gate) is the next item and is being enumerated now.
 6. Cost: the file takes 54-58 s, so the pin gate goes from about 12 s to about 70 s per push. Worth saying because it is paid on
    every push by every agent.
+
+## 18:50 - THE ROT CHECK FIRED ON ITS FIRST REAL OCCURRENCE, AND THE REGISTRY IS EMPTY AGAIN
+The eagle closed the slab seam at 9e5dfbb. core/test_slab1_seam.py went green (I ran it: 0 configurations failed, ALL OK, 83 s) and
+the registration in expected_red.txt that said "red on purpose" was suddenly a lie about the tree. The gate refused with "ROT: named
+EXPECTED RED and it PASSES" - the case the check was built for, caught within hours of the check being written, on a fix made by a
+different agent.
+
+1. The registration is cleared. The file is in scripts/pins.txt instead, so a test that went green does not leave the gate - clearing
+   the line alone would have made it invisible again, the same fault in the other direction. Gate: "ALL OK, 20 FILES, 0 EXPECTED RED".
+2. THE FLIP IS IN AND PROVED: an unregistered red now refuses the push, whether or not it was ever green. Probe: a one-line
+   core/test_probe_red.py with `assert 1 == 2` and pins.txt pointed at it. Exit 1, "PIN GATE: 1 red test(s)", per-file
+   "<-- RED AND UNREGISTERED (not named in expected_red.txt; it was not green at the baseline either)". Probe removed, gate green.
+3. commit.sh now prints the pin gate's summary line on success, not only on failure.
+4. New law in docs/AUTHORING.md: A REGISTRY OF KNOWN-BAD THINGS DECAYS IN BOTH DIRECTIONS, AND A CHECK THAT ONLY CATCHES ONE
+   DIRECTION IS HALF A CHECK - with the limit stated beside it, that the registry is a register of claims and not a proof.
+
+## 18:50 - THE INVENTORY: WHICH GATES EXIST, AND WHAT SITS OUTSIDE ALL OF THEM
+commit.sh calls exactly TWO gates. scripts/gate.py --check covers exports/*.npz open-array verdicts, every committed
+.npz/.npy/.zip/.png/.pdf opened from its own blob, and the ten-framing coverage probe. scripts/pins.py --check covers the pin set.
+Nothing else in the tree is a gate: scripts/check_tree.sh is gate.py --blobs run by hand, and the other *_check.py scripts are
+instruments no push passes through.
+
+57 core/test_*.py exist. 19 were in the pin set (20 now, with the seam). So 37 core test files were outside every gate, plus 8
+scripts/test_*.py. Running 36 of them: FIVE RED (test_bool1_fin, test_bool1_perm, test_bool1_stack, test_bool1_union_step, and
+test_core9, which calls core9.chamfer_edge and that function no longer exists), ONE EXIT 77 (test_bool1_translation - a skip-style
+code, so something in it decides not to run), ONE TIMEOUT (test_fuse_join, no result in 100 s), 29 green. Nothing fixed, nothing
+registered, no other agent's test touched: this is the state of the ungated half of the repo, written down as it is.

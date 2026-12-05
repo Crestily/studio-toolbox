@@ -591,3 +591,18 @@ but docs/AUTHORING.md is what a later reader is held to; do not maintain two cop
 The second half of the rule is the exemption: `expected_red.txt` at the repo root names tests that are red ON PURPOSE, with the
 commit that made them red, the reason and an owner. A named red does not fail the gate; a NAMED RED THAT PASSES DOES, because an
 exemption that outlives its reason is how a red test becomes a permanent permission.
+
+## A registry of known-bad things decays in both directions
+
+`expected_red.txt` names tests that are red on purpose. Its rot check fails the gate when a named test PASSES, and that check fired
+on its first real occurrence, within hours of being written: the eagle closed the slab seam (9e5dfbb), the test went green, and the
+registration that said "this is red on purpose" was suddenly a lie about the tree. A stale green is one thing; A STALE RED IS THE
+OTHER, AND BOTH ARE A REGISTRY THAT NO LONGER DESCRIBES THE TREE. A check that only catches one direction is half a check.
+
+The same rule governs the other side: a red test that is NOT named refuses the push. Being red and unnamed is how a test stays
+invisible - core/test_slab1_seam.py sat outside every gate for a night precisely because nothing required it to be either green or
+registered.
+
+And the limit, stated so nobody mistakes the registry for a safety net: it is a REGISTER OF CLAIMS, NOT A PROOF. The rot check
+catches a stale green; nothing catches a dishonest reason. That is acceptable because a bad reason is visible in review while an
+unrun test is not - but it means a line in the file is a claim its owner makes, and review is where it is checked.
