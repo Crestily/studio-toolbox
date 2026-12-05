@@ -223,3 +223,42 @@ edge to 17 digits (0.9676807244885098 / 0.09991578003413826); times moved by und
 - The kernel formula is checked against this one band family (two standing waves and a broad bump), not arbitrary detail.
 - The boolean rows are one cutter at one place at one density each.
 - No unit anywhere: every length is a model unit, every number a ratio or a count.
+
+## A cage edit that changes TOPOLOGY: the design question, answered before anything is built
+
+Everything in this log rests on one premise, asserted in the multires1 pin: a primary-form edit moves the cage's VERTICES and
+leaves the face set alone, so the level-L mesh of the edited cage has the same vertices in the same order, and a per-vertex
+field has a home. A topology-changing edit removes exactly that. The question is not "does the detail survive" but "what
+correspondence is there to survive through", and the answer has to be stated before a measurement can mean anything.
+
+WHAT FAILS. Vertex identity. After an edit that adds faces - an extrude, a bevel, a loop insertion - the edited cage has a
+different vertex set, so "the same vertex" is not defined, and a material per-vertex field cannot be carried. There is no
+order-preserving map from the old vertex list to the new one, and inventing one by index is the workaround that would make
+the numbers look right while measuring nothing.
+
+WHAT SURVIVES. A spatial correspondence, and only that: a point on the old detailed surface maps to a point on the new one.
+The field therefore has to be TRANSFERRED - nearest point on the new base, offset along the new base normal - and the
+transfer is now part of the measurement rather than an implementation detail. That changes what Test 3 is allowed to claim:
+
+  Test 3 across a topology change = (transfer the field, then edit, then recover), and its error is the SUM of two things
+  that must be reported separately: the transfer's own resampling error, measured by transferring the field across the
+  unedited topology change, and the edit's contribution, measured as the difference between that floor and the total.
+
+Without that split, a projection that loses detail reads as an edit that loses detail, and the hierarchy gets blamed for the
+transfer. The limit, stated plainly: after a topology-changing edit, "the detail survived" is no longer a property of the
+hierarchy at all. It is a property of the transfer, and a hierarchy that cannot state its transfer function has no claim
+about detail across such an edit. The document should say that, because the alternative - quoting a survival number across a
+topology change - is a number whose meaning nobody can recover later.
+
+WHAT WOULD MAKE IT CLEAN. An edit that is itself subdivision-consistent - subdividing a band of the cage - keeps a vertex
+map from old to new by construction (every new vertex lies on a known old edge or face), so the transfer is exact there and
+the floor is zero by proof, not by measurement. A general design edit (extrude, bevel, loop) does not, and gets the
+projection and its measured floor.
+
+PREDICTIONS, stated before the run, so they can be wrong in public:
+  - the transfer floor alone, on the unedited topology change, is small for the broad band (below 1e-2 relative) and large
+    for the fine 0.09 band (above 0.5 relative) - the fine band is finer than the sampling, and a projection cannot beat the
+    sampling any more than a field can;
+  - the 0.25 band lands between them, of order 1e-1;
+  - the body stays SOLID through the edit, and if `bool1.subtract` is later handed it, the loss record is read as in
+    section 5 rather than the verdict alone.
