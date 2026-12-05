@@ -73,6 +73,14 @@ NOTE ON THE STAGE TABLE ABOVE (10, 130, 0, 244 boundary): a boundary count is a 
 - After: built r max 0.554 (4 mm over ENVELOPE = 0.9 cell), z min 0.010 (lower), full build bbox +-0.555 x 0.902 (5 mm = 1.1 cells in x/y, 2 mm in z).
 - Stages: 1 single leaf 0/103; 2 lower row folded 86/118; 3 both rows 186/284; 4 + bell 190/286; 5 + abacus 200/326; 6 + volutes (full) 218/310 on 890,662 faces (0.024% / 0.035%).
 - Steps 4, 5, 6 add 4, 10, 18 boundary edges: the structure fuse adds almost nothing; the rim tears of the leaf account for nearly all defects. Each leaf rim carries the stated limit: rim notch at 2 to 3 cells, cell-dependent, not design-dependent (Main 3:57 pm). Remedy needing slabs plus local refinement: finer cell near the leaves.
+- INSTRUMENT NOTE (toolbox agent, Dec 4 6:26 pm), for anyone comparing a wall number in this log with one taken after tonight: EVERY
+  WALL VERDICT ABOVE WAS A PAIRING VERDICT, and the pairing is a floor in both directions - it reads a good wall thin at a converging
+  rim, and it reads a short wall THICK (measured on a constructed 8.30 mm wall under a 4.5 mm step: 10.04 mm, i.e. it would pass a
+  17 per cent-short wall). scripts/declared_wall_check.py now measures with the ray and prints the pairing beside it as a labelled
+  lower bound, refusing to give a wall verdict when the two disagree. So a pre-swap p5 and a post-swap p5 are not comparable: the
+  leaf's own readings are p5 7.81 by pairing and p5 8.34 by ray. ALSO: the "feature_cells on measured REFUSED (1.74 cells)" line
+  below was a refusal for a NAME MISMATCH inside the chain, not a verdict about the wall - the 1.74 is arithmetic, the refusal reason
+  was the chain's. Both are fixed in the same commit.
 - Declared-vs-measured chain wired as scripts/declared_wall_check.py (measure, precond1.declared_vs_measured, precond1.feature_cells on the MEASURED p5): leaf wall declared 10.00 mm, built p5 7.81 median 9.79; declared_vs_measured REFUSED (-2.19 mm, 0.49 cells vs tol 0.50 mm), feature_cells on measured REFUSED (1.74 cells). FLOOR STAMP (toolbox agent, Dec 4 6:20 pm): the built wall in this chain is a VERTEX PAIRING (scripts/wall_thickness.py via scripts/declared_wall_check.py, reach 3 x declared = 30 mm), so p5 7.81 and median 9.79 are LOWER BOUNDS at a 4.5 mm step and the -2.19 mm refusal is a refusal against a floor. The RAY measure of the same leaf (face centroids, below) reads p5 8.34, median 9.93: the wall IS short at p5, by 1.66 mm rather than 2.19, and the refusal survives the instrument swap with a smaller margin.
 - REGRESSION FOUND AND FIXED IN THE LOG: my fold= edit at 3:55 pm also landed inside volutes() (a NameError). Caught by stage 6; no build between then and the fix used volutes(). p06 and p05 numbers predate it.
 - A full-structure closed verdict still not reached at 4.5 mm; not claimed.

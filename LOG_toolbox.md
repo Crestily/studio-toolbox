@@ -977,3 +977,37 @@ THE ONE LIVE GENERATOR LEFT, FOR THE RAY-PATH ITEM: scripts/declared_wall_check.
 feeds precond1.declared_vs_measured from it. So every wall verdict it produces from now on is a verdict against a floor. It is the
 capital agent's script and I have not touched it; the swap to wall_ray_faces belongs with the ray-path pin, and the comparison above
 is the evidence that the swap moves the magnitude and not the verdict.
+
+## 18:26 - THE RAY PATH PINNED, THE CHAIN SWAPPED ONTO IT, AND TWO THINGS THE MEASUREMENT CHANGED
+1. THE RAY IS A PINNED INSTRUMENT (`core/test_wall_ray.py`, 10 assertions, 0.19 s). Five things pinned, in both directions:
+   - THE RIVAL IS MEASURABLY WRONG, which is the only kind of case that proves an instrument: a 2 mm slab whose two grids are
+     offset by half a cell. The PAIRING RETURNS NOTHING on it (0 of 72 vertices) - it cannot see a wall that is there - and the RAY
+     reads 0.002000 m with a spread of 0.000e+00 across all 82 accepted faces.
+   - THE CONTROL: on an aligned 10 mm slab both read 0.010000, so the case above is not passing because the instruments are unrelated.
+   - REACH IS A REFUSAL: a 60 mm wall with max_t 50 mm returns nan on all 100 faces; at max_t 100 mm it reads 0.060000.
+   - THE GLANCING FILTER IS LIVE: on an 80 degree wedge, 2 first hits are rejected at 30 degrees of tolerance and both are accepted
+     at 85, and the accepted count goes 4 -> 6. A filter whose tolerance is not pinned is the same fault one level down.
+   - THE RAY'S OWN ARTEFACT, and it is why the ordered swap alone would have been wrong: ON A COARSELY SAMPLED CURVED SHELL THE RAY
+     RUNS ALONG A CHORD AND CROSSES THE LUMEN. A 2 mm shell at r 20 mm with 8 segments reads 0.036955 m by ray - the diameter, not
+     the wall - while the pairing reads 0.0020 correctly. THE RAY IS NOT SIMPLY BETTER THAN THE PAIRING. It is exact on a flat wall
+     and it has this artefact on a coarse curved one, and the capital's leaf is curved.
+2. SO `scripts/declared_wall_check.py` MEASURES WITH BOTH AND REFUSES WHEN THEY DISAGREE, rather than swapping one for the other.
+   The ray's p5 gives the verdict when the two agree within 20 per cent of the declared wall; the pairing is printed beside it
+   LABELLED as a lower bound with its sampling step; a ray that lands on fewer than 10 per cent of faces is refused on coverage
+   before any number is used; and a disagreement beyond the margin refuses to give a wall verdict at all and prints both readings,
+   because on that body the chain does not know which instrument is wrong and a verdict from the wrong one is worse than none.
+3. THE PAIRING'S ERROR HAS A DIRECTION AND IT IS THE DANGEROUS ONE. An 8.30 mm wall under a 4.5 mm step reads 10.04 mm BY PAIRING -
+   it does not merely read low, it reads HIGH ENOUGH TO PASS A THIN WALL. The doc's case is a good wall reading thin (the rim pair
+   on a converging sheet); this is the same instrument making a 17 per cent-short wall look like the wall that was declared. Both
+   are floors in the sense that the instrument is not measuring the wall; only one of them gets investigated.
+4. A LIVE BUG IN THE CHAIN'S THIRD STEP, AND IT EXPLAINS A LINE IN THE CAPITAL'S LOG. `check()` called declared_vs_measured under
+   one name ('... p5') and feature_cells under another ('... measured p5'), and precond1.feature_cells REFUSES unless
+   declared_vs_measured ran under the SAME NAME. So STEP 3 COULD NEVER EVALUATE: every feature_cells line the chain ever printed was
+   a refusal for the name, not a count for the wall - including the capital's "feature_cells on measured REFUSED (1.74 cells)",
+   whose 1.74 is real arithmetic and whose refusal reason was the mismatch. Now one name for both steps, and feature_cells is NOT RUN
+   when the wall was refused first (a cell count for a wall that failed is a count for nothing).
+5. THE SWAP'S REGRESSION CASE, ARITHMETIC RATHER THAN A BUILD (`core/test_declared_wall.py`, 11 assertions): the capital leaf's own
+   readings through the same preconditions - ray p5 8.34 against a declared 10.00 refuses at 1.66 mm, pairing p5 7.81 refuses at
+   2.19 mm. THE VERDICT DOES NOT FLIP AND THE MARGIN LANDS AT THE RAY'S 1.66 MM, which is the 0.53 mm the pairing contributed.
+   The leaf mesh is not on disk, so the pin asserts the numbers through precond1 rather than rebuilding the leaf; the instruments
+   themselves are pinned on constructed meshes above, which is where the failure modes live.
