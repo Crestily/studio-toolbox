@@ -12,6 +12,7 @@ from PIL import Image
 
 W0, CR, DRUM_H, ND = 12.3, 0.18, 8.0, 4
 SETBACK, TAPER, TWIST, WALL = 2.20, 0.05, 36.0, 0.35
+PLAN_STEP = 0.50                            # the plan's sampling step; build() sets it per run, and a cached build never calls build()
 OPEN, SPACING, SIDE_COS, U0 = (1.1, 1.8, 1.0), (2.4, 2.0), 0.9, 0.66
 ROWS = 2                                   # two rows: three at 2.40 m leaves 0.72 m (0.30 cells) of parapet, and three at 1.56 m would overlap
 U_SPAN = U0 * SPACING[0] + (ROWS - 1) * SPACING[0] + 0.02   # the height field is absolute, so each drum's range starts at its own base
@@ -157,6 +158,53 @@ def components(V, F):
 
 Vb, Fb = L.box(*OPEN)
 
+def plan_arc(k):
+    """This drum's plan polygon, its per-vertex arc length from the seam (the plan's first vertex, the front centre) and its total."""
+    P = drum_plan(k); Q = np.r_[P, P[:1]]
+    seg = np.linalg.norm(np.diff(Q, axis=0), axis=1); s = np.r_[0.0, np.cumsum(seg)]
+    return P, Q, seg, s, float(s[-1])
+
+
+def plan_at(Q, seg, s, u, Lp):
+    """Point and OUTWARD normal on the plan at arc length u (counter-clockwise, so outward is to the right of travel)."""
+    u = u % Lp; j = min(int(np.searchsorted(s, u, side='right') - 1), len(seg) - 1)
+    f = (u - s[j]) / max(seg[j], 1e-12); d = (Q[j + 1] - Q[j]) / max(seg[j], 1e-12)
+    return Q[j] + f * (Q[j + 1] - Q[j]), np.array([d[1], -d[0]])
+
+
+def ring_placements(k, rm, rows_z, turn):
+    """Every opening of the module rule's ring, at each row height, whose outward normal is within side_cos of this drum's direction at that
+    height - the SAME patch criterion face_array uses, applied to the ring's own positions instead of to a grid the patch invents.
+    Returns (mats, info): one 4x4 per placement, and the wrap measured where a cut opening sits past the flat run's end."""
+    P, Q, seg, s, Lp = plan_arc(k)
+    n, m, p, w = rm['n'], rm['module'], rm['seam_pier'], OPEN[0]
+    centres = np.array([p + w / 2.0 + i * m for i in range(n)])
+    a = (W0 - SETBACK * k); r = CR * 2 * a                  # half width and corner radius of this drum's plan
+    flat_half = a - r                                       # arc from the front centre to the corner's start
+    mats = []; wrap = []; cut = 0
+    for z in rows_z:
+        f = 1.0 - TAPER * (z - k * DRUM_H) / DRUM_H; ang = np.radians(TWIST * z / DRUM_H)
+        c_, s_ = np.cos(ang), np.sin(ang); dirv = side_dir(k, turn)(z)
+        for u in centres:
+            pt2, nr2 = plan_at(Q, seg, s, u, Lp)
+            nr = np.array([nr2[0] * c_ - nr2[1] * s_, nr2[0] * s_ + nr2[1] * c_])     # the normal turns with the drum
+            if float(nr @ np.array(dirv[:2])) <= SIDE_COS: continue
+            pos = np.array([(pt2[0] * f) * c_ - (pt2[1] * f) * s_, (pt2[0] * f) * s_ + (pt2[1] * f) * c_, z])
+            Z = np.array([nr[0], nr[1], 0.0]); Y = np.array([0.0, 0.0, 1.0]); X = np.cross(Y, Z)
+            M = np.eye(4); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = X, Y, Z, pos
+            mats.append(M); cut += 1
+            # how far past the flat run's end this opening sits, on whichever face it is on
+            uu = u % Lp
+            if turn == 0.0:                      # the front flat run straddles the seam at u = 0, so it has TWO ends
+                over = 0.0 if (uu <= flat_half or uu >= Lp - flat_half) else min(uu - flat_half, (Lp - flat_half) - uu)
+            else:                                # the back flat run straddles u = Lp/2
+                ctr = Lp / 2.0; over = max(abs(uu - ctr) - flat_half, 0.0)
+            if over > 0: wrap.append((over, float(np.degrees(np.arccos(min(1.0, abs(float(nr @ np.array(dirv[:2])))))))))
+    info = dict(cut=cut, wrap_m=(max(w[0] for w in wrap) if wrap else 0.0),
+                wrap_deg=(max(w[1] for w in wrap) if wrap else 0.0), corner_arc=0.25 * 2 * np.pi * r, n_wrap=len(wrap))
+    return mats, info
+
+
 
 def build(plan_step, nv, axis):
     """Four drums, each: solid -> openings cut in -> hollowed. Returns the merged body and one report line per drum."""
@@ -171,10 +219,11 @@ def build(plan_step, nv, axis):
         # the normal pier. The pitch that reaches the cutters is the rule's module, so the rule drives the geometry and not only a report.
         _P = float(np.linalg.norm(np.diff(np.r_[drum_plan(k), drum_plan(k)[:1]], axis=0), axis=1).sum())
         _rm = L.ring_module(_P, OPEN[0], SPACING[1] - OPEN[0], SPACING[1])
-        _sp = (SPACING[0], _rm['module'])
-        gf = S.face_array(Vo, Fo, side=side_dir(k), spacing=_sp, **kw)
-        gb = S.face_array(Vo, Fo, side=side_dir(k, 180.0), spacing=_sp, **kw)
-        mats = np.concatenate([gf.mats, gb.mats])
+        gf = S.face_array(Vo, Fo, side=side_dir(k), spacing=SPACING, **kw)          # kept for its report only: rows, coverage, gap
+        gb = S.face_array(Vo, Fo, side=side_dir(k, 180.0), spacing=SPACING, **kw)
+        _rz = [k * DRUM_H + U0 * SPACING[0] + i * SPACING[0] for i in range(ROWS)]
+        _mn, _in = ring_placements(k, _rm, _rz, 0.0); _mf, _if = ring_placements(k, _rm, _rz, 180.0)
+        mats = np.array(_mn + _mf) if (_mn or _mf) else np.zeros((0, 4, 4))
         cut = [(Vb @ M[:3, :3].T + M[:3, 3], Fb) for M in mats]
         t0 = time.time()
         holed = B.subtract(solid, cut)                                          # openings into the SOLID first
@@ -187,13 +236,16 @@ def build(plan_step, nv, axis):
         cov = rep['coverage']['message'] if 'coverage' in rep else ''
         line('   module rule: perimeter %.3f m, n %d, module %.4f m (%+.2f%% of %.2f), seam pier %.3f m, %s mode, residue at nominal %.3f m'
              % (_P, _rm['n'], _rm['module'], _rm['dev_pct'], _rm['nominal'], _rm['seam_pier'], _rm['mode'], _rm['residue_at_nominal']))
-        rows.append(dict(k=k, P=_P, rule=_rm, near=len(gf.points), far=len(gb.points), rws=len(set(gf.row)), cols=sorted({int(r['n']) for r in gf.rows})[0],
+        _wr = max(_in['wrap_m'], _if['wrap_m']); _wd = max(_in['wrap_deg'], _if['wrap_deg']); _wn = _in['n_wrap'] + _if['n_wrap']
+        line('   ring placements: %d near + %d far = %d of %d ring openings; %d wrap past the flat run, worst %.3f m (%.0f deg, %.1f%% of the %.3f m corner arc)'
+             % (_in['cut'], _if['cut'], _in['cut'] + _if['cut'], _rm['n'], _wn, _wr, _wd, 100.0 * _wr / max(_in['corner_arc'], 1e-9), _in['corner_arc']))
+        rows.append(dict(k=k, P=_P, rule=_rm, near=_in['cut'], far=_if['cut'], wrap=_in['wrap_m'] if _in['wrap_m'] > _if['wrap_m'] else _if['wrap_m'], rws=len(set(gf.row)), cols=sorted({int(r['n']) for r in gf.rows})[0],
                          axis_off=off.max(), gap=gap, cut=dt, faces=len(shell[1]), vol=B.volume(shell), v_solid=v_solid,
                          closed=ck['closed'], manifold=ck['manifold'], comp=nc, mats=mats, z=(gf.points[:, 2].min(), gf.points[:, 2].max()), cov=cov,
                          levels=sorted({round(float(z), 3) for z in gf.points[:, 2]})))
-        line('  drum %d: %d near + %d far (%d rows x %d columns), plumb-vs-normal worst %.2f deg, closest pair %.2f m, cut+hollow %.1f s, '
+        line('  drum %d: %d near + %d far ring placements over %d rows, plumb-vs-normal worst %.2f deg, closest pair %.2f m, cut+hollow %.1f s, '
              'faces %d, volume %.2f m3 of solid %.2f, closed %s manifold %s components %d' % (
-                 k, len(gf.points), len(gb.points), len(set(gf.row)), rows[-1]['cols'], off.max(), gap, dt, len(shell[1]),
+                 k, _in['cut'], _if['cut'], ROWS, off.max(), gap, dt, len(shell[1]),
                  rows[-1]['vol'], v_solid, ck['closed'], ck['manifold'], nc))
         lv = rows[-1]['levels']; top = (k + 1) * DRUM_H; half_o = OPEN[1] / 2.0
         clear = [top - (z + half_o) for z in lv]
@@ -211,10 +263,23 @@ def build(plan_step, nv, axis):
 
 
 os.makedirs('scenes/renders', exist_ok=True)
+# A BUILD CACHE, for the one case where the scene no longer fits a single run: 116 ring placements take 47 s to cut and the analysis and
+# renders that follow need the rest of the window. TS_CACHE=<path> saves the built (body, rows) once and loads it after; the sheet that
+# loads it prints that it did, so a cached sheet says so on its own face. TS_BUILD_ONLY=1 stops after the build.
+import pickle
+_CACHE = os.environ.get('TS_CACHE')
+_HAVE = bool(_CACHE) and os.path.exists(_CACHE)
 results = {}
 for tag, step, nv in (('cell 0.80 m / 12 bands', 0.80, 12), ('cell 0.60 m / 16 bands', 0.60, 16)):
     line('PLUMB, ' + tag)
-    body, rows = build(step, nv, 'plumb'); results[tag] = (body, rows)
+    if _HAVE:
+        body, rows = pickle.load(open(_CACHE, 'rb')); line('  build LOADED from cache %s (not rebuilt)' % _CACHE)
+    else:
+        body, rows = build(step, nv, 'plumb')
+        if _CACHE: pickle.dump((body, rows), open(_CACHE, 'wb')); line('  build saved to cache %s' % _CACHE)
+    results[tag] = (body, rows)
+    if os.environ.get('TS_BUILD_ONLY'):
+        line('  TS_BUILD_ONLY: stopping after the build'); sys.exit(0)
     for t2, kw in (('', dict()), ('_clay', dict(flat=True))):
         im = render(body[0], body[1], size=(780, 780), az=18, el=10, fov=30, **kw)
         h = hashlib.sha256(im.tobytes()).hexdigest()[:8]
