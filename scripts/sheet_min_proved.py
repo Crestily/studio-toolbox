@@ -25,6 +25,11 @@ VN /= np.maximum(np.linalg.norm(VN, axis=1), 1e-30)[:, None]
 fl = F.ravel(); fo = np.repeat(np.arange(len(F)), 3); o = np.argsort(fl); fl = fl[o]; fo = fo[o]
 start = np.searchsorted(fl, np.arange(len(V) + 1))
 ctree = cKDTree(C)
+REG = {'left canthus': ((-50e-3, -30e-3, -80e-3, -62e-3, 10e-3, 30e-3)),
+       'right canthus': ((30e-3, 50e-3, -80e-3, -62e-3, 10e-3, 30e-3)),
+       'left ear': ((-100e-3, -60e-3, -20e-3, 50e-3, -50e-3, 20e-3)),
+       'right ear': ((60e-3, 100e-3, -20e-3, 50e-3, -50e-3, 20e-3))}
+bestreg = {k: (np.inf, None) for k in REG}
 best = (np.inf, None, None)
 # start from a known candidate to give the pruning a tight bound
 best = (0.001368, None, None)
@@ -49,8 +54,13 @@ for i in range(len(V)):
         if n @ ((cp[0] - p) / d) > -0.1: continue
         examined += 1
         if d < best[0]: best = (d, i, int(t))
+        for k, (x0, x1, y0, y1, z0, z1) in REG.items():
+            if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and z0 <= p[2] <= z1 and d < bestreg[k][0]:
+                bestreg[k] = (d, i)
 print('examined %d triangle-point pairs exactly' % examined)
 if best[1] is not None:
     print('PROVED MINIMUM: %.4f mm (%.3f cells) at (%.2f, %.2f, %.2f) mm' % (best[0] * 1e3, best[0] / 0.0016, *(V[best[1]] * 1e3)))
 else:
     print('no pair closer than 1.368 mm was found, and the gate proves none exists')
+for k, (d, i) in bestreg.items():
+    print('   %-14s %s' % (k, ('%.4f mm (%.3f cells) at (%.1f, %.1f, %.1f)' % (d * 1e3, d / 0.0016, *(V[i] * 1e3))) if i is not None else 'no pair in this region'))
