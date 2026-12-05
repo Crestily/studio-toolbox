@@ -987,3 +987,21 @@ number, and 30.27 mm must carry its cell from now on or be dropped.**
 **The sheet-to-solid item therefore reads:** one real instance (the wing root), size 30 to 65 mm depending on the cell,
 and one part wrongly accused (the tail fan, buried 33.78 mm deep). A single number that a coarser cell doubles is not a
 finding; a range with its dependence stated is.
+
+## THE WING GAP DID NOT MOVE WITH THE CELL - IT MOVED WITH THE CAP
+
+Measured on the current tree, humerus against trunk, root region u 0..0.30:
+
+| cell | GAP | leading edge proud | root-ring points outside |
+|---|---|---|---|
+| 6.0 mm | 65.18 mm | 17.68 mm | 201 of 224 |
+| 10.0 mm | 65.18 mm | 17.68 mm | 201 of 224 |
+
+**Identical at both cells**, so the cell is not what changed. The 30.27 mm / 24.38 mm / 157 of 224 quoted earlier tonight
+was measured on an EARLIER TREE, and the tree changed underneath it: `c4b7ff7` made the cone gate plus golden-section cap
+tip search the default, and `051e791` restored that search's answer after `5a3116d` had discarded it. The humerus's root
+end is a cap, so the wing's root cap is exactly what those commits changed.
+
+**So the statement the instrument supports is:** 201 of 224 root-ring points lie outside the trunk - the FRACTION is
+stable, and it is the claim; the gap is 65 mm on the current tree at every cell tested, and the 30 mm figure is withdrawn
+because it does not reproduce. A number that changes when the cap does is a reading of the cap, not of the wing.
