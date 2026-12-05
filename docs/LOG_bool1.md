@@ -979,3 +979,25 @@ docstrings now say flat-ended and say why.
 
 THE BASELINE: plain-min mesh -0.046% (Rp 0.13) and -0.019% (Rp 0.25) against the exact union. Every crease comparison in the project
 rests on a mesh whose volume is good to 0.02-0.05%, and that is worth more than the volume percentages it retires.
+
+## 4:55 PM - re-quoted against the closed form, and the alpha sweep RULES OUT k/Rp
+
+RE-QUOTED (sphere parent + flat-ended cylinder child, plain-min mesh against the exact union, one session):
+  Rp=0.13 alpha=90: exact 2.150976662e-02  mesh 2.149637763e-02  -0.0622%
+  Rp=0.13 alpha=45: exact 2.150976662e-02  mesh 2.149979295e-02  -0.0464%
+  Rp=0.25 alpha=90: exact 7.362691248e-02  mesh 7.361012241e-02  -0.0228%
+  Rp=0.25 alpha=45: exact 7.362691248e-02  mesh 7.361332077e-02  -0.0185%
+The exact union is the same for both alphas because the child's axis passes through the sphere's centre in both cases; only the mesh
+changes. So the plain-min baseline is -0.019% to -0.062% across these four configs, replacing the MC-quoted -0.09%/+0.08% lines.
+
+ALPHA SWEEP at fixed Rp=0.25, alpha=25 (curves, residual concave angle in degrees):
+  smin  8.8 / 5.3 / 4.0 / 3.8 / 3.5   at L/k = 10.6 / 6 / 4 / 3 / 2.2
+  round 13.0 / 8.1 / 6.1 / 3.8 / 3.2
+The curves meet at L/k = 3.0 again, exactly as at alpha=45. BUT THE SWEEP CANNOT SEPARATE L/k FROM k/Rp, and the reason is
+geometric: for a SPHERE parent the contact loop's extent L does not depend on alpha or on Rp - it measured 0.212 x 0.211 at alpha 25
+and 0.212 x 0.212 at alpha 45, essentially 2 x rc, the child's own diameter. With L constant, L/k is just k, and k/Rp moves only with
+Rp. So the alpha axis was the wrong one to vary.
+WHAT THE DATA DOES RULE OUT: k/Rp is NOT the controlling variable. Rp=0.25 crosses at k about 0.070 (k/Rp 0.28); if k/Rp controlled,
+Rp=0.13 would cross at k about 0.036, and at k=0.0353 the small parent reads smin 4.8 against round 5.6 - smin still winning. And at
+k=0.0963 the small parent is still not crossed (6.4 vs 6.3, a tie), so its crossover in absolute k is ABOVE 0.096 while the large
+parent's is 0.070. The crossover in absolute k therefore GROWS with the parent radius but NOT proportionally to it.
