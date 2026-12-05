@@ -202,6 +202,11 @@ SOLID and still loses 2 faces and reports 3 unrecorded surface changes of 1.1e-0
 whether or not detail is carried; the detail is what pushes it from dirty to refused. One cutter at one place: this is one
 observation, not a law about density.
 
+PROVENANCE OF THESE FIVE ROWS: they were first taken on `46a5717`, and `core/bool1.py` grew 164 lines under them before
+this commit. Every row was re-run on HEAD (`df69dc5`): same verdicts, same face and unrecorded counts, and the same first bad
+edge to 17 digits (0.9676807244885098 / 0.09991578003413826); times moved by under 2 per cent (48.19 -> 47.82, 31.67 ->
+30.39, 22.85 -> 22.84, 0.36 -> 0.38). The table is HEAD's numbers, not the older engine's.
+
 ### What this changes in the phase
 
 - Detail finer than the base is not a matter of memory: it is a matter of the carrier's edge against the band's wavelength,
