@@ -1,6 +1,16 @@
 import sys, time, traceback
 sys.path[:0] = ['/downloads', '/downloads/core', '/downloads/scripts']
 import bool1
+bool1.DEBUG = True
+import os as _os, subprocess as _sp
+# A RUN THAT DOES NOT PRINT ITS COMMIT CANNOT BE COMPARED WITH ANOTHER RUN: two timings from tonight (112 s and 96 s) could
+# not be attributed to a tree. This line is now the first thing every run says, with the boolean's default flag beside it,
+# because REPAIR_ON_DEFECT changes the output for an identical input.
+print('[run] commit %s  REPAIR_ON_DEFECT=%s  FRESHCUT=%s  bool1 %s'
+      % (_sp.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip(),
+         getattr(bool1, 'REPAIR_ON_DEFECT', '?'), _os.environ.get('FRESHCUT', '0'),
+         _sp.check_output(['git', '-C', '/downloads', 'log', '-1', '--format=%h', '--', 'core/bool1.py']).decode().strip()),
+      flush=True)
 _orig = bool1._repair
 _calls = []
 def _wrapped(V, F, *a, **k):
