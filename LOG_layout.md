@@ -449,3 +449,14 @@ Both are single long triangle edges, so they come from cap triangulation meeting
 The scene's per-drum check says closed and manifold on every drum; the MERGED body is not. The verdict string now says both.
 Not repaired here: the fix belongs in bool1 (the same family as tests/data/bool1_hollow_then_cut.npz). The sheet file name is unchanged
 because the mesh hash is unchanged; only the verdict text on it changed.
+
+## CORRECTION: the two 4-way edge coordinates I reported at 4:24 PM were WRONG (index bug in my probe), and what the right ones show
+I indexed formcheck1's half-edge array with a unique-edge id and printed vertices of the unwelded mesh, so the two "10.82 m / 24.68 m" edges
+(z 24.78 and z 3.8 to 4.2) do not exist and the "cap triangulation" reading built on them is WITHDRAWN. Fixed in scripts/probe_merge_4way_edges.py.
+Right ones (merged tower, cell 0.50 m, 70600 faces; mesh saved as tests/data/tower_merged_V.npy / _F.npy):
+  edge A (6.002 -7.997 12.273)-(6.225 -8.154 12.026), 0.30 m, faces 40542 42029 42030 42031
+  edge B (6.225 -8.154 12.026)-(6.253 -8.173 12.110), 0.09 m, faces 31377 33417 42030 42031
+Both at z about 12.1, in drum 2 (z 8 to 16), on the wall at about (6.2, -8.1), not at a drum boundary. All six distinct faces share one plane
+(normal 0.574 0.819 0). Partners: 42030 and 42031 are a coincident pair with OPPOSITE normals (same centroid, 0.0156 m2 each), i.e. a doubled
+sheet. The other four faces (areas 0.0007 to 0.0635 m2) have NO coincident partner: coplanar slivers, not duplicates.
+self_intersection_report: FAIL, 0 crossing pairs, 10 duplicate faces. coincident_triangles: 10.
