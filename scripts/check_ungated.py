@@ -1,5 +1,10 @@
 """Say, from the branch alone, which commits were never gated. Exit 1 while any commit after the last gated one exists.
 
+THIS IS A REPORTING TOOL, NOT A GATE UNIT. Do not add it to the pin set and do not call it from scripts/commit.sh: it is
+red by construction until the gate runs and the frontier advances, so a gate that depended on it could never pass and the
+frontier could never advance to clear it. A check whose failure condition is the thing it is waiting for is the fault
+this file exists to record, not one to reproduce. If it must be enforced, enforce it at push time by whoever pushes.
+
 The gate stamp lives in .git/studio_gate_stamp: local to one clone, one value, naming a tree and not a commit. So a
 commit that was never gated cannot be recognised from git log, and the only honest record is a rule that history can be
 checked against. The rule is in ungated_commits.json: a commit is gated if and only if it is an ancestor of

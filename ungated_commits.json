@@ -6,5 +6,7 @@
  "last_gated_stamp": "5ae3e49457b90dc6e4cce723a9a4e2d664f49f75",
  "gate_stamp_location": ".git/studio_gate_stamp",
  "why_the_gate_stopped": "scripts/commit.sh refuses BEFORE running any unit: unit pin1 is annotated at ~447 s against a 118 s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Pin costs accumulated tonight; the refusal is not caused by the commits after it. STUDIO_ALLOW_OVERSIZE was deliberately not used.",
- "_owner": "skinning task agent (LOG_skinning.md)"
+ "_owner": "skinning task agent (LOG_skinning.md)",
+ "_gating_is_a_frontier_not_a_per_commit_event": "GATING IS A FRONTIER PROPERTY, NOT A PER-COMMIT EVENT. When the frontier advances after a green run, every commit between the old frontier and the new one is marked gated - and the middle commits were never run on their own trees. That is the right behaviour, because a green run at HEAD does say the tree at HEAD is good, but 'gated' here means 'contained in a tree that was gated', never 'this commit's own tree was run'. A reader who takes it to mean the second is wrong for every commit in the middle of a batch.",
+ "_checker_is_not_a_gate_unit": "scripts/check_ungated.py is a REPORTING tool, not a gate unit, and must never be added to the pin set or called from scripts/commit.sh. It exits 1 while the ungated set is non-empty, which is true until the gate runs and the frontier advances - so a gate that depended on it could never pass, and the frontier could never advance to clear it. If it is to be enforced at all, it is enforced at push time by whoever pushes, not by the thing whose passing it depends on."
 }
