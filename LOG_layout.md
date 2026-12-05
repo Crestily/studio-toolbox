@@ -477,3 +477,15 @@ Hand cases (core/test_tube_segment.py, all pass): 10 x 10 outer, 8 x 8 inner, 6 
 z=3 gives 172 + 108 = 280. Real drum 0 (twisted, tapered, cell 0.50 m, scripts/test_drum_plug_volume.py): plug/plug 610.566 m3 against outer prism 4472.486
 minus cavity prism 3861.920 = 610.566, closed and manifold, 13984 faces. A fan on the outer ring only would add the cavity back as a solid disk; the plug
 fans the inner ring too (facing into the cavity). The earlier "240.55 vs 585.62" tube-slab loss is the floor and roof this closes. Not yet run with the window cutters.
+
+## Duplicates in the hollowed drum: control, sweeps and location (drum 2 = k 1, cell 0.50 m; scripts/probe_hollow_control.py, probe_hollow_offset.py, probe_hollow_where.py)
+Note on the end-disk volume check above: it compares two representations built from the same ring stacks (mesh against prisms), so it shows the mesh does what
+the rings say. It is not a check that the rings are the drum that was drawn.
+CONTROL, no windows (solid minus inner prism, which is a closed hollow with floor and roof): 0 duplicates, 0 non-manifold, 0 boundary at inner rows 8, 18 and 30.
+WITH windows: 0 after the openings; at the hollow, 0 / 2 / 4 duplicates at inner rows 8 / 18 / 30. So it takes the windowed body: an interaction, not the hollow alone.
+Hollow shifts (counted after the hollow): inset +0.05 -> 2, -0.05 -> 4, +0.20 -> 2; z-shift +0.05 -> 2, -0.05 -> 2, +0.20 -> 4. No shift reaches 0. Inner ring count does (8 rows -> 0).
+Plan step 0.50 / 0.47 / 0.53 / 0.60 / 0.80: duplicates after the hollow 2 / 4 / 2 / 6 / 2. Not a one-cell-size accident.
+LOCATION (rows 18): duplicates at (6.160, -8.108, 12.136), the same point the pinned tower mesh gave. In window 9's own frame that is width +0.550 = exactly the half width 0.55,
+height -0.152, depth -0.103: ON THE WINDOW'S SIDE REVEAL PLANE, inside the wall. The inner ring z levels are 11.785 and 12.215, so it is between rows, not on one.
+Not found: why the inner prism's triangulation puts a face against the reveal plane only at some ring counts. Open.
+Pair type: the boolean agent says the pair is a zero-thickness fold (shared edge, different third vertex), not a doubled sheet; I did not verify that myself.
