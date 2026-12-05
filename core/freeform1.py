@@ -193,6 +193,14 @@ class NurbsSurface:
         G = np.array([[self.point(a, b) for b in vs] for a in us])
         return G
 
+    def grid_fast(self, nu, nv):
+        """Vectorised tensor grid on the full domain: returns (us, vs, X[nu, nv, 3]). Same values as grid() to rounding."""
+        us = np.linspace(self.U[self.p], self.U[-self.p - 1], nu); vs = np.linspace(self.V[self.q], self.V[-self.q - 1], nv)
+        Nu = basis_matrix(us, self.P.shape[0], self.p, self.U); Nv = basis_matrix(vs, self.P.shape[1], self.q, self.V)
+        PW = np.concatenate([self.P * self.W[..., None], self.W[..., None]], axis=2)
+        H = np.einsum('ai,ijk,bj->abk', Nu, PW, Nv)
+        return us, vs, H[..., :3] / H[..., 3:4]
+
     def mesh(self, nu=40, nv=40):
         G = self.grid(nu, nv); a, b = G.shape[:2]
         idx = np.arange(a * b).reshape(a, b)
@@ -330,7 +338,7 @@ def continue_surface(A, edge, alpha, order, far_rows, q=3, V=None, name='cont'):
 
 
 # ------------------------------------------------------------------ the instrument
-def measure_join(A, ea, B, eb, n=129, include_knots=True):
+def measure_join(A, ea, B, eb, n=129, include_knots=True, flip_b=False):
     """Measure continuity along a shared edge. ea/eb in 'v0','v1'. Stations: n uniform in u plus every interior knot of A,
     so a join that is right between knots and wrong at one is still caught. Returns a dict, no pass/fail: the caller owns
     thresholds. Normals are used as the surfaces define them (Su x Sv); a reversed neighbour shows up as a ~180 degree
@@ -356,11 +364,13 @@ def measure_join(A, ea, B, eb, n=129, include_knots=True):
         e1 = Sua / np.linalg.norm(Sua)
         SA, nA = A.shape_operator_frame(a, va, e1)
         SB, nB = B.shape_operator_frame(b, vb, e1)
+        if flip_b:
+            nB = -nB; SB = -SB                  # explicit and recorded: B's side is oriented opposite by construction
         ang.append(np.degrees(np.arctan2(np.linalg.norm(np.cross(nA, nB)), nA @ nB)))   # arccos loses ~1e-6 deg near 0
         dS.append(np.linalg.norm(SA - SB)); smax = max(smax, np.linalg.norm(SA), np.linalg.norm(SB))
         kA.append(SA[1, 1]); kB.append(SB[1, 1])
     dS = np.array(dS)
-    return dict(stations=len(ua), g0_gap_max=float(max(gap)), g1_deg_max=float(max(ang)), g1_deg_mean=float(np.mean(ang)),
+    return dict(b_normal_flipped=bool(flip_b), stations=len(ua), g0_gap_max=float(max(gap)), g1_deg_max=float(max(ang)), g1_deg_mean=float(np.mean(ang)),
                 g2_dS_max=float(dS.max()), g2_rel=float(dS.max() / smax) if smax > 0 else 0.0, s_scale=float(smax),
                 kappa_cross_A=(float(min(kA)), float(max(kA))), kappa_cross_B=(float(min(kB)), float(max(kB))))
 

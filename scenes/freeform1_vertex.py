@@ -96,7 +96,19 @@ def main():
     chk('valence 4 at 90 degrees: C and D leave V in the same direction', angle(tcn, tdn) < 1e-6)
     # residual rows differ only if the two alphas/spans differ; here the construction is symmetric
     chk('valence 4: the constrained control rows agree (rows 0,1,2 within 1e-9 mm)', max(np.linalg.norm(C4.P[0, k] - D.P[0, k]) for k in range(3)) < 1e-9)
-    print('  open: along the C|D seam away from V, G1 and G2 were NOT built or measured here (only the vertex rows).')
+    Ct4, Dt4 = C4.swap_uv(), D.swap_uv()
+    seam = ff.measure_join(Ct4, 'v0', Dt4, 'v0', n=65)
+    seamf = ff.measure_join(Ct4, 'v0', Dt4, 'v0', n=65, flip_b=True)
+    print('  C|D seam along its whole length (65 stations): g0 %.2e mm; normal angle %.3f deg raw, %.3f deg with D explicitly flipped' % (seam['g0_gap_max'], seam['g1_deg_max'], seamf['g1_deg_max']))
+    print('  G2 on the seam (flipped): shape-operator difference rel %.3e' % seamf['g2_rel'])
+    chk('C|D seam is G0 along its whole length (gap < 1e-9 mm), not only at V', seam['g0_gap_max'] < 1e-9)
+    Bt4 = B4.swap_uv(); tmp = ff.continue_surface(Bt4, 'v0', alpha, 1, np.zeros((2, Bt4.P.shape[0], 3)))
+    far_bad = straight_far(tmp, 2); far_bad[:, 1, 2] += 8.0       # negative control: bend D's second column out of the plane in the far rows
+    Dbad = ff.continue_surface(Bt4, 'v0', alpha, 1, far_bad)
+    sb = ff.measure_join(Ct4, 'v0', Dbad.swap_uv(), 'v0', n=65, flip_b=True)
+    print('  negative control (D second column lifted 8 mm in the far rows): seam g0 %.2e mm, g1 %.3f deg' % (sb['g0_gap_max'], sb['g1_deg_max']))
+    chk('the seam G1 measurement bites: a perturbed D reads > 0.1 deg while the unperturbed one reads < 1e-6', sb['g1_deg_max'] > 0.1 and seamf['g1_deg_max'] < 1e-6)
+    print('  C|D seam G1 result: %s' % ('HOLDS' if min(seam['g1_deg_max'], seamf['g1_deg_max']) < 1e-6 else 'DOES NOT HOLD away from V'))
     print('CHECKS EXECUTED: %d   FAILED: %d %s' % (CH['ran'], len(CH['failed']), CH['failed']))
     return 1 if CH['failed'] else 0
 
