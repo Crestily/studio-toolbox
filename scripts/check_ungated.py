@@ -1,18 +1,19 @@
-"""Print every commit on this branch that was never gated, from ungated_commits.json. Exit 1 if any is listed.
+"""Say, from the branch alone, which commits were never gated. Exit 1 while any commit after the last gated one exists.
 
-A machine reads this so nobody has to read a log paragraph to know which commits were checked. It answers one question:
-is there a commit on this branch whose provenance is NOT a gate run? Today the answer is yes, and the entries name them.
+The gate stamp lives in .git/studio_gate_stamp: local to one clone, one value, naming a tree and not a commit. So a
+commit that was never gated cannot be recognised from git log, and the only honest record is a rule that history can be
+checked against. The rule is in ungated_commits.json: a commit is gated if and only if it is an ancestor of
+last_gated_commit. This script applies it and prints the set. Nobody has to read a log paragraph to know.
 """
 import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-fn = os.path.join(ROOT, 'ungated_commits.json')
-doc = json.load(open(fn))
-rows = doc.get('ungated', [])
-print('ungated commits on this branch: %d' % len(rows))
-for r in rows:
-    ok = subprocess.call(['git', '-C', ROOT, 'cat-file', '-e', r['commit'] + '^{commit}'],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
-    print('  %s  %s  %s%s' % (r['short'], r['date'], 'present' if ok else 'MISSING FROM HISTORY',
-                              '' if r.get('cleared_by') is None else '  cleared by %s' % r['cleared_by']))
-    print('      %s' % r['content'])
-sys.exit(1 if any(r.get('cleared_by') is None for r in rows) else 0)
+doc = json.load(open(os.path.join(ROOT, 'ungated_commits.json')))
+last = doc['last_gated_commit']
+out = subprocess.run(['git', '-C', ROOT, 'rev-list', '--reverse', '%s..HEAD' % last],
+                     capture_output=True, text=True).stdout.split()
+print('last gated commit: %s (%s)' % (doc['last_gated_short'], last))
+print('ungated commits after it: %d' % len(out))
+for c in out:
+    subj = subprocess.run(['git', '-C', ROOT, 'log', '-1', '--format=%s', c], capture_output=True, text=True).stdout.strip()
+    print('  %s  %s' % (c[:8], subj[:96]))
+sys.exit(1 if out else 0)
