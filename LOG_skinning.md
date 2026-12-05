@@ -520,3 +520,20 @@ The proper readout of the 'narrow' region, at a 2 um step: 27 of 169 lines carry
 but **only 1 of 169 is under 100 um** and that one is the 75 um site. Most of the 27 are the open outside seen edge-on,
 not a slot. A slab line count alone cannot tell those apart, which is why the distribution and not the fraction is the
 number to quote.
+
+## One of the two passing outcomes is already excluded, so the fix has one shape
+
+Stated plainly, because a pass/fail test with one branch already dead is a much stronger statement than one with two
+live branches:
+
+- **"Opens past the cell" means 10 mm, which is 133 times the current width.** The jaw would have to be visibly different
+  for the mesh to keep the two sheets apart. That branch is not available at this junction.
+- **So the answer is CLOSE IT**, and the only open question is how.
+- **The jaw blend's 0.20 filling the slot while swelling the joint says the blend is the wrong instrument, not that the
+  amount is wrong.** A child blend big enough to fill a 75 um slot must be big enough to change the joint's shape,
+  because the slot's width and the joint's scale are not separable through a blend radius. The table (derived 38 lines,
+  0.09 17, 0.12 7, 0.15 2, 0.20 0) is a BOUND, not a dial. The fix is making the two surfaces meet where the construction
+  intends them to meet.
+- **There is exactly one seam site on the narrow region, not a population of them.** 27 lines carry a slab, 26 of them
+  are open outside seen edge-on, 1 is under 100 um. A single site is a construction question, not a statistical one, and
+  its width is a property of that place - not of the junction in general.
