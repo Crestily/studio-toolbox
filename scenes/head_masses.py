@@ -9,7 +9,10 @@ BROW_Z, NOSE_BASE_Z = 0.032, -0.040
 EYE_R = 0.0125
 NECK_Z = -0.095 - 0.079 + 0.0   # shoulder line: visible neck 0.079 m below the chin (chin z about -0.095)
 SHOULDER_HW = 0.165
-ASYM = float(os.environ.get('MSC_ASYM', '1.5'))      # millimetres: independent small offsets of eye line, nose bridge, mouth, ear height
+ASYM = 0.0      # millimetres: independent small offsets of eye line, nose bridge, mouth, ear height. ZERO, and not settable from the
+                # environment (parent's ruling): this is an EXAM body, and a symmetric body makes asymmetry a SIGNAL rather than a
+                # parameter. At 1.5 mm the ears differed by 0.75 mm in z and a fault test spent a crop proving it was configured.
+                # A presentation face that wants a human asymmetry is a separate, named body built for looking, not this one.
 EARF = float(os.environ.get('MSC_EAR_FILLET', '4')) / 1000  # ear-to-head fillet radius, mm; the ear is a thin child on a thick parent      # millimetres: independent small offsets of eye line, nose bridge, mouth, ear height
 
 def asym(a=None):
