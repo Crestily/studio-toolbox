@@ -554,3 +554,30 @@ the merged tree and both entry points now agree (positional: 2 comps, depth [0 1
 stable: roles ['solid', 'cavity']).
 
 Remaining on this scene: the sheet still carries the known footer/label defect; geometry is done.
+
+## 16:05 the occlusion test: the circle in the axial views is the pointed end, not the cavity and not a hole
+
+The offset sheet shows a circle inside the silhouette in LEFT and RIGHT. Two readings - the outer sheet has a
+hole, or the renderer draws what is behind the near sheet - and the picture cannot tell them apart. Asked the
+surface instead of the picture (scripts/form1_offset_occlusion.py, committed with this entry):
+
+  components 2, roles ['solid', 'cavity'], faces [170332, 155164], comp_closed [True, True]
+  comp 0 (solid): 170332 faces, 255498 edges, 0 edges not shared by exactly two faces
+  comp 1 (cavity): 155164 faces, 232746 edges, 0 edges not shared by exactly two faces
+  ray parity, outer sheet alone: 0/400 directions odd (0 = closed, no holes) - every ray crosses it twice
+  ray parity, both components: 0/200 odd
+  outer-only topology: 1 component, depth [0], roles ['solid'], volume 0.06321 m3
+
+So: the outer sheet is closed by two independent tests, and the circle is not the cavity - the outer-only
+render carries it too. It is the POINTED END of the envelope seen down the long axis: a spindle's tip head-on
+is a small bright disc inside a shoulder ring, which is exactly what the LEFT and RIGHT views show, and it is
+visible in both renders because it is real geometry.
+
+The rule for the log, because this is the second time an image has been read as a defect: a sheet is not
+evidence of occlusion. "Does something show through" is answered by closure and ray parity, never by the
+picture. The outer-only render stays in the repo as the control.
+
+Re-run on current main after the rebase (8ebb9a0) - every offset number identical: wall closest 9.682 mm =
+2.42 cells, median 10.09/10.08 mm, 100% facing both directions, declared vs measured PASS (9.89 vs 10.00 mm),
+VERDICT folds PASS / floor PASS / self-intersection PASS, volume 0.00888 m3. Nothing in core moved under the
+offset scene.
