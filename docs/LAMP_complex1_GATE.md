@@ -25,12 +25,20 @@ G4  clearance - adjacent pairs are in designed contact (bearing and stop), so "c
       arm2-shade  min 0.49132 mm at -30 deg over the declared -30..90; first contact at -36.2385 deg, 6.24 deg outside the range.
     Non-adjacent pairs, by sphere bound then exact distance then the R_max*dtheta motion bound as a pruning rule:
       base-arm2   CERTIFIED: 13 nodes, 7 pruned by the bound, 13 exact, worst certified margin 848.333 mm.
-      base-shade  sampled min 12.6933 mm at (base 50, elbow 135, head 45). CONTINUOUS CERTIFICATION OPEN: to certify 12.69 mm
-                  the elbow step must be at most 2*12.69/329.89 rad = 4.4 deg, i.e. about 2500 exact poses, roughly an hour on
-                  this box. A single bounding sphere per link is too loose here (base sphere ~90 mm radius and shade ~60 mm
-                  overlap at poses where the bodies are 300 mm apart), so the recursion cannot prune. The fix is a sphere-tree
-                  bound, not more compute.
-      arm1-shade  sampled min 23.6172 mm at (base 82.5, elbow 135, head 90). Same open status and same arithmetic.
+      base-shade  sampled min 12.6933 mm at (base 50, elbow 135, head 45). CONTINUOUS CERTIFICATION IN PROGRESS.
+                  scenes/lamp_complex1_g4b.py runs the motion bound as the pruning rule with an EXACT distance at every node and
+                  checkpoints every 20 nodes, so the pair can be finished across runs. At 225 nodes: 100 nodes certified and
+                  pruned, 0 unresolved leaves, queue 26, worst certified margin 43.766 mm at (base 114.55, elbow 134.21,
+                  head 62.34). The recursion prunes far better than a uniform lattice would: the earlier estimate of about 2500
+                  poses came from sizing a uniform lattice at the 4.4 deg elbow step that 12.69 mm requires, and the adaptive
+                  recursion does not need a uniform step, because away from the tight region the gap is large and the same
+                  bound prunes at a coarse step. What it does need is a few hundred nodes at about 1.6 s each, i.e. tens of
+                  minutes, not an hour.
+                  A bounding sphere per link is only a cheap pre-filter here and it does NOT tighten the certificate: the
+                  governing term is R_max * half_width, how far a vertex can travel, not how well the body's location is known.
+                  A sphere tree would improve the distance estimate and leave the bound untouched, so it is not the fix and it
+                  was not built.
+      arm1-shade  sampled min 23.6172 mm at (base 82.5, elbow 135, head 90). Same method, same open status.
     NOT a G4 failure: nothing sampled went negative. The open rows are unclosed, not red.
 
 G5  blend - refusal control FIRES: on an analytic reproduction of the shade shell (outer cone R55 at z0 to R20 at z70, inner
