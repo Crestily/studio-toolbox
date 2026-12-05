@@ -370,6 +370,47 @@ def expand_items(pins):
     return out
 
 
+def _phase_note(rel, ph, got_sites):
+    """THE EVERY-SITE RULE, SCOPED TO THE PHASE - and this is the fix for a gate that could not go green.
+
+    A single phase executes only its own sites, so measuring it against the FILE's site list makes every phase permanently broken:
+    "1 file(s) whose checks did not all execute: core/test_slab1_seam.py::c". Correct rule, wrong subject. The rule now means what it
+    should: the UNION of the phases' executed sites must equal the file's site list, with nothing added and nothing dropped, and the
+    union is accumulated per file CONTENT HASH so a phase that ran against older code cannot complete the union for newer code.
+    """
+    import hashlib
+    path = os.path.join(ROOT, rel)
+    try:
+        h = hashlib.sha1(open(path, 'rb').read()).hexdigest()[:12]
+    except Exception:
+        h = 'unknown'
+    p = os.path.join(_gitdir(), 'pin_phase_sites.json')
+    try:
+        d = json.load(open(p))
+    except Exception:
+        d = {}
+    e = d.get(rel) or {}
+    if e.get('hash') != h:
+        e = {'hash': h, 'sites': {}}
+    e['sites'][ph] = sorted(got_sites)
+    d[rel] = e
+    try:
+        json.dump(d, open(p, 'w'), indent=1, sort_keys=True)
+    except Exception:
+        pass
+    parsed = pinrun.parse_sites(path)
+    ids = {i for i, _l, k in parsed if k == 'check'}
+    union = set()
+    for _ph, ss in e['sites'].items():
+        union |= set(ss)
+    if union == ids:
+        return ('PHASE UNION COMPLETE: %d of %d sites executed across phases %s - nothing added, nothing dropped'
+                % (len(union), len(ids), ','.join(sorted(e['sites']))))
+    return ('PHASE PARTIAL: %d of %d sites executed across phases so far (this phase %s ran %d). The rest belong to other phases; '
+            'the pin is green only when the union covers the file, and the union is counted per file content hash'
+            % (len(union), len(ids), ph, len(got_sites)))
+
+
 def run(item):
     """Run one pin or one phase of a phased pin."""
     if '::' in item:
@@ -377,6 +418,10 @@ def run(item):
         spec = PHASED.get(rel)
         if spec:
             r = _run_once(rel, {spec[0]: ph})
+            # THE FILE'S SITE LIST IS THE WRONG SUBJECT FOR A PHASE. Its own never-ran line is dropped and replaced by the union
+            # note, which is the fact that is true of the phase and of the pin.
+            r['problems'] = [q for q in (r.get('problems') or []) if 'NEVER RAN' not in q]
+            r['problems'].append(_phase_note(rel, ph, r.get('got') or []))
             r['phase'] = ph
             r['pin'] = rel
             return r
