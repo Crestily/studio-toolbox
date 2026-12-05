@@ -6157,3 +6157,34 @@ Every one of them reproduces from a fresh process with any hash seed.
 
 PIN TO ADD with the next change: run the case twice in one process and assert the two results are identical, so determinism is a
 pinned property and not a one-night observation.
+## 9:37 AM - WHAT THE RETRY LOOP PERTURBS: operand B only, 4-17 micrometres, deterministic, printed, and NOT undone
+
+Main asked the question that matters: the retry loop "perturbs the operands" - what, how much, and does the caller learn it. Read
+from the code and measured on hub+arm.
+
+1. WHAT MOVES. `_bool2`: `Bm = _asmesh(B); rng = np.random.default_rng(7); sc = _scale(A, B)`, then per attempt k
+   `off = rng.normal(size=3); off = off/|off| * 1e-5 * sc * (k+1)`, and the call is `_bool_once(A, (Bm[0] + off, Bm[1]), ...)`.
+   So: THE SECOND OPERAND ONLY, TRANSLATION ONLY, no rotation, direction from a FIXED SEED (7) so the same body explores the same
+   directions every run, magnitude 1e-5 x scene scale x attempt number, retries = 4.
+   Measured on hub+arm (scale 424.7 mm): attempts 1-4 move B by 0.0042, 0.0085, 0.0127, 0.0170 mm - i.e. 4 to 17 MICROMETRES.
+2. IS IT UNDONE? NO. The accepted result is the boolean of A with the SHIFTED B, and nothing subtracts the shift afterwards. The
+   returned solid is the solid of the perturbed operand. (There is a second, different nudge in `_bool_once` for a degenerate
+   split: NUDGE_OFF_GRID = 1e-7 x scale, applied to BOTH operands along a fixed direction and then TRANSLATED BACK with
+   `r2[0] - eps*d_ + _org`, so that one does not move the returned geometry.)
+3. IS IT REPORTED? To stderr, per attempt, with the unit vector and the distance: "nudge attempt 1 of 4, unit (0.0030, 0.7368,
+   -0.6761), distance 4.247e-03 m (1.0e-05 x scale)". It is also in LAST['retries'], and `_note_retry` records it with its volume
+   cost, with OUTPUT_TOL_VOL = 1e-4 relative as the acceptance bound for a re-weld candidate. But it is NOT in the return value:
+   the caller gets a mesh and no number saying how far the operand it passed in was moved. A caller that does not read stderr or
+   LAST cannot know.
+4. DOES AN ATTEMPT EVER SUCCEED WITH A PERTURBATION? YES. The recorded basis (one stack, n = 5 successful nudges) has volume
+   changes of 1.1e-4, 6.4e-5, 1.8e-5, 2.4e-5, 3.7e-5 relative to the larger operand. So successes built from moved geometry exist
+   and are returned as successes. On hub+arm no attempt succeeded: all four ran and the result still carried 3 boundary edges.
+5. SCALE COMPARISON, the useful part for the chair: the internal nudge is 4-17 um on this pair. The chair lane's workaround needed
+   70-370 um. The internal nudge is 4 to 20 times SMALLER than the shift that made the chair's joins work, so it cannot be what
+   the chair lane was compensating for. That does not make the nudge acceptable - it makes it a different, smaller defect with the
+   same shape.
+
+THE CHANGE THIS IMPLIES (not made tonight, needs main's call): the nudge is documented, deterministic, stderr-printed and capped at
+4e-5 x scale, but it returns a solid of the perturbed operands with no returned number. The minimal honest change is to RETURN the
+shift (a result field or a documented LAST key) and state the acceptance bound, so a caller can decide whether 17 um matters to
+its interference. The stronger change, if main wants it, is to refuse by default and let the caller opt in.
