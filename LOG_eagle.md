@@ -695,3 +695,27 @@ parallel and cut through each other; at 3.5x they fan apart and clear.
 **So the per-sheet law cannot be described by a gap at all.** Its fault changes kind with curvature: crossing at one
 curvature, over-separation at another. Any sheet that quotes one number for it is quoting the wrong quantity for one of
 the two carriers. The inherited row is 1.00x at both, by construction, and needs no test.
+
+## HOW THE CROSSING WAS FOUND, IN ORDER - THE MOST VALUABLE SEQUENCE TONIGHT
+
+1. A positive number: the per-sheet row's worst clearance 1.348 mm = 6.74x the declared floor. Nothing about it looked wrong.
+2. A second instrument was proposed for a different question (can a point of one vane be inside the other?) and FAILED ITS
+   OWN CONTROL - it reported 9 of 416 inside at a 5 mm separation.
+3. The question was rebuilt analytically, with no mesh in it: three inequalities on an exact flat slab.
+4. The fault appeared: 844 of 27540 sample points inside a neighbour.
+
+A plausible number, a control that refused to let the first instrument pass, an analytic rebuild, a fault. The number was
+never the problem; it was the wrong quantity, on geometry that crossed by 3 per cent of its samples. **A control is not
+optional, and an instrument that fails toward a clean-looking answer is worse than none.**
+
+## THE PER-SHEET CONSTRUCTION HAS A CURVATURE THRESHOLD BELOW WHICH IT SELF-INTERSECTS
+
+A design rule, not a comparison. The lift is along the carrier normal AT THE ROOT, so neighbouring vanes tilt apart at
+their roots in proportion to the curvature. Below the threshold the vanes are nearly parallel and cut through each other -
+**and no gap makes the law valid there, because the vanes are not separated at all.** Above it the separation grows with
+curvature and a clearance number becomes meaningful.
+
+So the answer at low curvature is to stop using the construction, not to increase a number. **A law that states its own
+domain is worth three that only state a result.** For a strongly curved carrier - a tail fan, a whorl on a bud - the
+per-sheet behaviour should be the clear case rather than the crossing one; if it is not, that is a finding about the
+threshold.
