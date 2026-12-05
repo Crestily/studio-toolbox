@@ -2058,3 +2058,48 @@ cluster. Nothing in the rule is tree-shaped: it reads node positions, paths and 
 THE PLATE NOW CARRIES TWO ROWS at the same cameras and the same 32.8 px/m: clay (form: does the crown read, does the
 structure survive) and colour (foliage: does it read as a leafed tree). Nothing restyled between them; pass 200 clay,
 pass 202 colour, pass 204 inset at 394.6 px/m. Sheet 1700x1769.
+
+## DENOMINATOR AUDIT (scenes/branch1_audit.py), before any growth. The user caught a real error.
+The sheet said "460.8 m of shoot" and "3.3 m of shoot per m2 of crown". 460.8 / 187 = 2.46, not 3.3. Both numbers are
+right and they are different quantities: 460.8 m is the PLANTED length (the leaf rule starts 25 per cent along each
+branch, 0.75 x 614.4), while 3.3 came from the GRAPH length 614.4 m of the two leaf-carrying kinds (twig 325.5 + fine
+288.9) divided by the 187.5 m2 envelope circle. One line of the sheet used the length the leaves are on, the other used
+the length the twigs are. Corrected: every density now states which length and which denominator it uses.
+SHOOT LENGTH BY KIND (graph, all kinds): secondary 63 branches 225.9 m (23.0%), twig 206 / 325.5 m (33.1%), fine 1209 /
+288.9 m (29.4%); total 983.0 m. Stem and primary below the crown base are in the remainder. Of the 1209 fine branches
+889 are one-node spurs, mean fine length 0.24 m.
+CROWN: base 10.40 m, top 22.52 m, height 12.12 m. Footprint measured on a 0.25 m grid (cells containing shoot) 84.9 m2;
+the envelope circle pi*r^2 with r = spread/2 = 7.72 m is 187.5 m2. Volume: prism 1,029 m3, ellipsoid 686 m3.
+OCCUPANCY: 0.5 m cells, 457 occupied of 20,250 in the crown box = 2.3 per cent. The interior is empty, measured.
+DENSITIES, every pair explicit: per envelope 187.5 m2 - twig+fine graph 3.28, planted 2.46, all kinds graph 5.24.
+Per measured footprint 84.9 m2 - twig+fine graph 7.24, planted 5.43, all kinds graph 11.57. Per prism volume 1,029 m3 -
+twig+fine graph 0.60, planted 0.45, all kinds 0.96 m/m3.
+TARGET IN CONSISTENT UNITS: LAI 2-4 at 40 leaves per metre needs 4,300-8,600 m of leaf-carrying shoot, i.e. 7-14x the
+current 614.4 m. That is 23-46 m of shoot per m2 of envelope, so the brief's 30-60 is a per-m2 figure; as a per-m3
+figure it would be 30,000-60,000 m of shoot and 1.2M leaves, which the leaf layer cannot be asked to carry at 40 per
+metre. The unit is the one thing in the brief that needed correcting, and the target itself stands.
+
+## NODE BUDGET IS NOT THE LEVER (measured at 12k / 24k / 48k, same rules)
+TIP_NODES   branches  total length  crown H  footprint  occupancy(0.5 m)  all-kinds m/m2  twig+fine per 187.5 m2
+  12,000      1,492       983.0 m     12.12 m     84.9 m2       2.3%             11.57            3.28
+  24,000      2,824     1,934.2 m     14.97 m    166.4 m2       2.2%             11.63            3.86
+  48,000      5,165     3,888.7 m     19.33 m    361.1 m2       1.9%             10.77            5.60
+Shoot length rises 4.0x and the crown grows with it: height +60 per cent, footprint 4.3x, so length per unit crown area is
+FLAT (11.57 -> 11.63 -> 10.77) and length per unit volume FALLS (0.95 -> 0.78 -> 0.56 m/m3). Occupancy does not move
+(2.3 -> 2.2 -> 1.9 per cent). This is the shell-thickening failure mode named before the test: a budget increase buys a
+bigger tree, not a denser crown. The lever has to shorten and subdivide terminal shoots inside the same volume, not add
+nodes to the same law.
+LEAF COST AT 40 PER METRE, projected from planted length (0.75 x twig+fine, plus 3 per one-node spur): 12k -> 21.5k
+leaves / 172k tris; 24k -> 46.1k / 369k; 48k -> 96.7k / 774k. The 7-14x target (4,300-8,600 m of twig+fine) is
+150k-300k leaves and 1.2M-2.4M triangles, i.e. 7-14x today's leaf count.
+
+## STEP LENGTH TRADES CROWN SIZE FOR DENSITY, AND DOES NOT REACH THE TARGET (48k nodes, same rules)
+TIP_STEP   branches  total length  crown H  footprint  occupancy  all-kinds m/m2  twig+fine per 187.5 m2
+  0.090     5,165     3,888.7 m     19.33 m    361.1 m2     1.9%         10.77            5.60
+  0.060     4,101     2,674.1 m     16.90 m    220.4 m2     2.3%         12.13            4.09
+  0.045     3,266     2,053.5 m     15.27 m    153.9 m2     2.6%         13.35            3.35
+Halving the step cuts total length to 0.53x and the footprint to 0.43x, so density rises only 1.24x (10.77 -> 13.35) and
+occupancy 1.9 -> 2.6 per cent. Density scales roughly as step^-0.5: reaching 30 m/m2 from 13.35 would need a step of about
+0.01 m at this budget, which is not a shoot, it is a dotted line. So neither the node budget nor the step length is the
+lever. What is left is the FORK LAW - more lateral buds per unit of parent length, so the same budget produces more,
+shorter, more numerous terminal shoots inside the same volume. That is capability A and it is where the next step goes.
