@@ -213,10 +213,57 @@ def check(M):
     _, dc = np.unique(dk, return_counts=True)
     b = int((cnt == 1).sum()); nm = int((cnt > 2).sum()); badorient = int((dc > 1).sum())
     good = (b == 0 and nm == 0 and badorient == 0)
-    return dict(closed=b == 0, manifold=(nm == 0 and badorient == 0), empty=False,
-                verdict='SOLID' if good else 'DEFECT',
-                boundary_edges=b, nonmanifold_edges=nm,
-                flipped_edges=badorient, volume=volume((V, F)), tris=len(F), verts=len(V))
+    vol = volume((V, F))
+    out = dict(closed=b == 0, manifold=(nm == 0 and badorient == 0), empty=False,
+               verdict='SOLID' if good else 'DEFECT',
+               boundary_edges=b, nonmanifold_edges=nm,
+               flipped_edges=badorient, volume=vol, tris=len(F), verts=len(V))
+    if good:
+        _classify_components(V, F, out)
+    return out
+
+
+def _classify_components(V, F, out):
+    """THE SOLIDITY CONTRACT. check() used to answer a closure question (every edge used twice) that callers read as a solidity
+    question: two separately closed boxes, overlapping, were SOLID (components 2, volume 16000 against an analytic union of 12800).
+      components == 1                                                  -> SOLID
+      components > 1 and exactly one ROOT component, every other one a CAVITY -> SOLID_HOLLOW
+      anything else                                                    -> MULTI (a refusal; the count and volumes are in 'why')
+    A CAVITY is a component whose signed volume is OPPOSITE in sign to a component that contains one of its vertices. A ROOT is a
+    component that is not a cavity. Two overlapping or disjoint positive shells are two roots, so MULTI. Vectorised, one pass over the
+    edges: this runs in every check() call and must not slow the pipeline."""
+    e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    key = np.sort(e, 1); key = key[:, 0] * len(V) + key[:, 1]
+    order = np.argsort(key, kind='stable'); ks = key[order]
+    first = np.nonzero(np.r_[True, ks[1:] != ks[:-1]])[0]
+    cntk = np.diff(np.r_[first, len(ks)])
+    two = first[cntk == 2]
+    fa = order[two] // 3; fb = order[two + 1] // 3
+    g = coo_matrix((np.ones(len(fa)), (fa, fb)), shape=(len(F), len(F)))
+    nc, lab = connected_components(g, directed=False)
+    out['components'] = int(nc)
+    if nc == 1:
+        return
+    comps = [F[lab == k] for k in range(nc)]
+    vols = [volume((V, Fk)) for Fk in comps]
+    out['component_volumes'] = [float(x) for x in vols]
+    is_cavity = [False] * nc
+    for k in range(nc):
+        q = V[comps[k][0, 0]][None, :]
+        for j in range(nc):
+            if j == k or vols[j] * vols[k] >= 0:
+                continue
+            if bool(inside((V, comps[j]), q, control=False)[0]):
+                is_cavity[k] = True
+                break
+    roots = nc - sum(is_cavity)
+    if roots == 1:
+        out['verdict'] = 'SOLID_HOLLOW'
+    else:
+        out['verdict'] = 'MULTI'
+        out['why'] = ('%d separate shells, %d of them not nested as a cavity: not one solid. Signed volumes %s, sum %.1f; shells that '
+                      'overlap are counted twice in that sum, so it exceeds the volume of their union.'
+                      % (nc, roots, ', '.join('%.0f' % x for x in vols[:6]), float(sum(vols))))
 
 
 # ----------------------------------------------------------------------------- primitives
