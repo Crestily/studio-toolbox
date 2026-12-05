@@ -219,3 +219,14 @@ neighbourhood that is otherwise nearly flat. The 3 the absolute rule catches and
 the opening, where the whole neighbourhood is sharp so nothing stands out.
 So on this object the two rules agree on 4 869 of 4 872 absolute creases and the second difference adds 603. The histogram
 guard stays the default; the second-difference rule is the fallback and it is the stricter of the two.
+
+### The four-view sheet, rebuilt from the cut build
+
+twr_p68_fourview.png, 1542x1081, 4.534 px/m, all four panels from the same cut build (p62 front/side/back/top at 560x760
+SS=2). Two defects fixed while composing it: the 2.5x plan inset was wider than the right-hand margin and covered the plan
+panel it explains (now 1.5x, placed after the fourth panel, caption clamped to the page), and the caption ran off the right
+edge. The sheet states, in its own lines: THIS SHEET IS ONE OBJECT - the tower with one instrument opening at z=33.00, the
+130-opening distribution belongs to the layout builder's 32 m study and is not in this build; and the bright lines at
+z = 30/60/90/120 are terrace slab edges catching the key light, not a shading artefact.
+It is at 4.534 px/m against p52's 6.539, because p62 was rendered at 560x760 rather than 800x1096; a finer sheet is a
+re-render, not a recompose.

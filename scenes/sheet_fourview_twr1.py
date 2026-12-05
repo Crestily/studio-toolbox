@@ -12,13 +12,13 @@ at, and the hash line names the export (sha256, first 8) and the commit.
 import hashlib, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
+H_PX, D_ELEV, D_PLAN, FOV = 760, 2400.0, 2600.0, 4.0
 px_per_m = H_PX / (2.0 * D_ELEV * np.tan(np.radians(FOV / 2.0)))
 plan_scale = D_ELEV / D_PLAN
-SRC = [('front', 'renders_adv1/twr_p51_front.png', 'front  az 0 deg'),
-       ('side', 'renders_adv1/twr_p51_side.png', 'side  az 90 deg'),
-       ('back', 'renders_adv1/twr_p51_back.png', 'back  az 180 deg'),
-       ('plan', 'renders_adv1/twr_p51_top.png', 'plan  from above')]
+SRC = [('front', 'renders_adv1/twr_p62_front.png', 'front  az 0 deg'),
+       ('side', 'renders_adv1/twr_p62_side.png', 'side  az 90 deg'),
+       ('back', 'renders_adv1/twr_p62_back.png', 'back  az 180 deg'),
+       ('plan', 'renders_adv1/twr_p62_top.png', 'plan  from above')]
 panels = []
 for key, path, label in SRC:
     im = Image.open('/downloads/' + path).convert('RGB')
@@ -65,6 +65,9 @@ lines = [
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
     'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 84819.48 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
     'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
+    'THIS SHEET IS ONE OBJECT: the tower with ONE instrument opening at z = 33.00 m. The 130-opening distribution belongs to',
+    'the layout builder 32 m study (a different object) and is NOT in this build; nothing here is borrowed from it.',
+    'the bright lines at z = 30 / 60 / 90 / 120 m are TERRACE slab edges catching the key light, not a shading artefact',
     'the step shortfall is the taper: a drum ends at 95 per cent of its radius, which subtracts 0.5 to 0.7 m from the apparent step, leaving 0.16 to 0.45 m unexplained, largest on the second drum',
 ]
 for i, t in enumerate(lines):
@@ -75,10 +78,14 @@ dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  commit %s
 # the plan inset: the same plan at 2.5x, because at one scale a 27 m roof in a 122 m frame reads as an afterthought.
 # It carries its own scale, so nothing on the sheet is at an unstated scale.
 inset = [p for p in panels if p[0] == 'plan'][0][1]
-ins2 = inset.resize((int(inset.width * 2.5), int(inset.height * 2.5)), Image.LANCZOS)
-ix = W - 40 - ins2.width; iy = 40 + 34 + 10
+# 1.5x, and placed AFTER the fourth panel rather than in the right-hand margin: at 2.5x the inset was wider than the
+# margin and it covered the plan panel it is meant to explain. A drawing that hides its own source is worse than no inset.
+_INS = 1.5
+ins2 = inset.resize((int(inset.width * _INS), int(inset.height * _INS)), Image.LANCZOS)
+ix = 40 + 4 * pw + 3 * gap + 12; iy = 40 + 34 + 10
 img.paste(ins2, (ix, iy))
 dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outline='#888')
-dr.text((ix, iy - 22), 'plan enlarged 2.5x for legibility: %.3f px/m, not the sheet scale' % (px_per_m * 2.5), font=F2, fill='#c00')
-out = '/downloads/renders_adv1/twr_p52_fourview.png'
+_cap = 'plan enlarged 1.5x: %.3f px/m, not the sheet scale' % (px_per_m * _INS)
+dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy - 22), _cap, font=F2, fill='#c00')
+out = '/downloads/renders_adv1/twr_p68_fourview.png'
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
