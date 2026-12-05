@@ -121,14 +121,30 @@ def _is_interpreter(fname):
     return 'site-packages' in f or '/lib/python' in f
 
 
+_INTERPISH = ('PYTHON', '_PYTHON', 'SCIPY_', 'NUMPY_', 'OMP_', 'MKL_', 'OPENBLAS_', 'DEB_PYTHON', 'SOURCE_DATE_EPOCH',
+              'MPLBACKEND', 'XDG_', 'LS_COLORS', 'LESS', 'PAGER', 'EDITOR', 'TERM_PROGRAM', 'SSH_')
+
+
+def _interpreterish(name):
+    return any(name.startswith(p) for p in _INTERPISH)
+
+
 def _env_axis(keys=None, extra=()):
     """The variables that can reach the thing this key is about, with their values.
-    keys=None means EVERY STUDIO_* variable, which is the answer when there is no evidence about the build yet.
-    extra carries the non-STUDIO_ variables the build was SEEN to read: a build input outside the STUDIO_ prefix is
-    invisible to a key that only globs STUDIO_*, and this tree has one (scenes/shade1_test_tube.py reads TEST_VARIANT and
-    its mesh changes with it), so the prefix is not the boundary - what the build reads is."""
-    keys = list(_env_all() if keys is None else sorted(keys)) + [k for k in sorted(extra) if k not in _AMBIENT]
-    return ' '.join('%s=%s' % (k, os.environ[k]) for k in keys if k in os.environ) or '-'
+
+    keys=None means NO EVIDENCE about the build, and the answer is then EVERY variable that is not the process's own
+    surroundings: all of them, not only the STUDIO_* ones. That is deliberate and it is the one place this module chooses
+    to be too broad rather than too narrow. Measured: scenes/bldg1.py reads MASSING, FUSE, WINDOWS, WINGS and GLASS, and
+    scenes/branch1_tree.py reads eighty more like SHELL_DEPTH and MODE - all of them MESH inputs, none of them STUDIO_*.
+    A key that kept only the STUDIO_ prefix when it had no evidence would serve a MASSING=1 mesh to a MASSING=0 build, and
+    nothing would say so. Too broad costs a rebuild and is felt at once; too narrow costs correctness and is felt later.
+    extra carries the non-STUDIO_ variables a watched build was SEEN to read."""
+    if keys is None:
+        names = sorted(k for k in os.environ if k not in _AMBIENT and not _interpreterish(k))
+    else:
+        names = sorted(keys)
+    names += [k for k in sorted(extra) if k not in _AMBIENT and k not in names]
+    return ' '.join('%s=%s' % (k, os.environ[k]) for k in names if k in os.environ) or '-'
 
 
 @contextlib.contextmanager

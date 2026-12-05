@@ -359,3 +359,21 @@ A scene that does not pin it cannot claim a pixel-derived number afterwards.
     STUDIO_TEST_VARIANT=blue (alone)   -> "variant1: IGNORED STUDIO_TEST_VARIANT='blue' ... TEST_VARIANT='raw' is what this build uses", BUILT 16 points
     TEST_VARIANT=blu                   -> REFUSED: "TEST_VARIANT='blu' is not one of ('raw', 'blue')"
 - WHAT IT DOES NOT COVER: enforcement is a scan for direct environ reads of the variant names it knows (TEST_VARIANT); a variant passed in as a function argument, or read under a name not in that list, is outside it. Two scenes used to read it inline (shade1_test_tube, shade1_test_wall); both now resolve through core/variant1.py. The resolver does not make a wrong variant impossible, it makes a wrongly NAMED one loud.
+
+## The environment namespace, audited: three names carry two meanings, and every mesh input is in the cut key
+- THE HAZARD IS NOT AN ENV READ OUTSIDE SOME BOUNDARY, IT IS ONE NAME READ IN TWO PLACES WITH TWO MEANINGS. A render knob and a mesh input sharing a name is a declared parameter silently overridden by whoever writes it, and whichever side wins, the other one lies about what it is.
+- AUDITED BY READING CALL SITES (scripts/env_audit.py, ast over core/ and scenes/): 519 env read sites, 402 distinct names, 51 names read in more than one file. The render path is CLEAN: core/shade1.py reads no non-STUDIO_ variable at all, so no mesh input is read by the renderer and no renderer knob is read by a scene.
+- THREE MEANING COLLISIONS, each one name read as a FLAG in one file and as a NUMBER in another, both readings live:
+    FOV      flag  scenes/branch1_tree.py:44   (attractors behind the tip do not vote; '0'/'1')
+             number scenes/mountain_render.py:79, scenes/spiral_solid.py:114   (camera field of view, degrees: 36, 17)
+             today: FOV=1 sets the mesh flag True AND gives the camera a 1-degree field; FOV=36 leaves the mesh flag False. Whichever module runs wins its own reading and neither knows about the other.
+    SIDE     flag  scenes/clear1.py:7   (which side a clearance sweep pushes, int, '-1')
+             number scenes/eagle_nest.py:201 (which blade is above), scenes/mountain_build2.py:13 (a scale, 0.80)
+             today: a value set for the numeric side CRASHES the flag side - clear1 does int('0.8'), which raises.
+    SPACING  flag  scenes/flower_legend.py:172 ('grid' = a spacing MODE)
+             number scenes/relief_trunk.py:7 (0.018 m), scenes/spiral_solid.py:109 (None)
+             today: SPACING=grid makes relief_trunk float('grid') raise; SPACING=0.018 silently changes flower_legend's mode test to False.
+  None of the three is on the render path, so none is the render-knob-vs-mesh-input collision. They are the same fault one level down: one name, two meanings, in two scenes that share a process.
+- EVERY MESH INPUT IS IN THE CUT KEY, PROVED PER NAME, NOT ARGUED. core/test_env_audit.py builds a module that reads exactly the 378 non-STUDIO_ names the scenes read (a watched build, so all 378 are recorded), then changes each name's value in turn and requires the cut key to move: 378 of 378 proved, none missing, none skipped. Demonstrated able to fail by dropping MASSING from the key on purpose: the pin named MASSING and went red.
+- The pin also refuses a NEW meaning collision: the triaged set is asserted exactly ({FOV, SIDE, SPACING}), so a fourth one stops the push and gets read rather than joining a list nobody looks at.
+- NOT DONE, and it needs a run of its own: the new pin has no baseline entry in scripts/pin_state.json. `pins.py --record` runs the whole gate set (~118 s) and the call window cuts it before it writes, twice tonight. The pin is green and in scripts/pins.txt, so the gate is not blocked; the baseline needs one `pins.py --record` in a window that can hold it.
