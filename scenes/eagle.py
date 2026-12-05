@@ -52,6 +52,9 @@ SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
 TAIL_FAN = int(os.environ.get('ETAILFAN', '1'))
 TAIL_DROOP = float(os.environ.get('EDROOP', '12.0'))
 PRIMARIES = int(os.environ.get('EPRIM', '1'))
+# EPRIM2=1 builds the primaries as an INHERITED row on a cambered carrier instead of as flat vanes in the wing plane.
+# Off by default: the two must be comparable, not silently swapped.
+PRIM2 = int(os.environ.get('EPRIM2', '0'))
 WING_CHORD = tuple(float(x) for x in os.environ.get('ECHORD', '0.230,0.185,0.120,0.080').split(','))
 
 
@@ -577,12 +580,51 @@ def wing_primaries(n=6, L=0.300, W=0.055, th=0.0012, gap=0.0002, spread=46.0, st
     return out
 
 
+def wing_primaries_carrier(n=6, L=0.300, W=0.055, th=0.0012, gap=0.0002, spread=46.0, camber=0.012, nu=16, nv=9):
+    """THE SAME ROW, INHERITED. A carrier as wide as the FAN (240 mm at the tips, not one vane), cambered like the hand
+    and flattening outboard, and every vane a WEDGE of that carrier's offset family: its band walks across the carrier as
+    u grows, so neighbours overlap at the tips and not at the root, which is what a primary row does. The rank lift is
+    k*(thickness + gap) on the carrier's own normal, so two vanes cannot cross by construction rather than by tuning.
+    Same numbers as wing_primaries() so the two rows can be compared vane for vane."""
+    import inherit1 as I1
+    out = []
+    for sgn in (1.0, -1.0):
+        p0 = np.array([WING_ROOT['hand'][0], sgn * WING_ROOT['hand'][1], WING_ROOT['hand'][2]])
+        p1 = np.array([WING_ROOT['wrist'][0], sgn * WING_ROOT['wrist'][1], WING_ROOT['wrist'][2]])
+        ax = (p0 - p1); ax /= np.linalg.norm(ax)
+        nrm = np.array([0.0, 0.0, 1.0])
+        lat = np.cross(nrm, ax) * sgn; lat /= np.linalg.norm(lat)
+        FW = 2.0 * L * np.sin(np.radians(0.5 * spread)) + W
+        u = np.linspace(0.0, 1.0, nu)
+        v = np.linspace(-1.0, 1.0, nv)
+        U, V = np.meshgrid(u, v, indexing='ij')
+        zoff = camber * (1.0 - V ** 2) * (1.0 - 0.5 * U)
+        P = (p0[None, None, :] + (U * L)[:, :, None] * ax[None, None, :]
+             + (V * 0.5 * FW)[:, :, None] * lat[None, None, :] + zoff[:, :, None] * nrm[None, None, :])
+        rects = []
+        for i in range(n):
+            a = np.radians(-0.5 * spread + spread * i / (n - 1))
+            half = (0.5 * W) / (0.5 * FW)
+
+            def band(uu, a=a, half=half):
+                c = np.asarray(uu, float) * L * np.sin(a) / (0.5 * FW)
+                return c - half, c + half
+            rects.append((0.02, 1.0, band))
+        grids, rep = I1.from_carrier(dict(P=P, T=th), rects, gap=gap, nu=nu, nv=8)
+        for g in grids:
+            out.append(_vane(g['P'], np.full(g['P'].shape[:2], th)))
+    print('wing primaries (inherited): %d per wing, %d mm long, %d mm wide, %.2f mm thick, gap %.2f mm, fan %.0f deg, '
+          'carrier %.0f mm wide, camber %.0f mm at the root'
+          % (n, 1000 * L, 1000 * W, 1000 * th, 1000 * gap, spread, 1000 * FW, 1000 * camber))
+    return out
+
+
 NET, V, F = build()
 EXTRA_PARTS = (eye_parts() if STAGE >= 2 else [])
 if STAGE >= 1 and TAIL_FAN:
     EXTRA_PARTS = EXTRA_PARTS + tail_fan()
 if STAGE >= 3 and PRIMARIES:
-    EXTRA_PARTS = EXTRA_PARTS + wing_primaries()
+    EXTRA_PARTS = EXTRA_PARTS + (wing_primaries_carrier() if PRIM2 else wing_primaries())
 if SOCKET > 0 and STAGE >= 2:
     for s2 in (1.0, -1.0):
         NET.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),
