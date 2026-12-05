@@ -23,6 +23,16 @@ from scipy.sparse.csgraph import connected_components
 LAST = {}
 DEBUG = False
 TOL_REL = 1e-9; WTOL_REL = 3e-6  # timing / counts of the most recent operation
+CLASSIFY_ON_DEFECT = False  # OFF BY DEFAULT, AND THE REASON IS UNPROVEN RATHER THAN HARMFUL (main, 6:23 PM, withdrawing the predicate
+                            # ruling it made one message earlier). The branch now runs, the control discriminates three ways, and on the
+                            # pair union it fires ONCE: 14 over-used / 89 boundary with the channel against 12 / 92 without. One face and
+                            # two edges is not a measurement of anything, and a default must be earned by a measurement - "it does not
+                            # hurt much" is not one.
+TJ_PREDICATE = 'centroid'  # centroid | allverts. THE GEOMETRY QUESTION STAYS OPEN AND IS NOT A RULING: a centroid inside is not a
+                            # triangle inside, since a straddling face can have its centroid in while two vertices are out, and dropping
+                            # it would remove surface the result needs. 'allverts' (drop only when all three vertices are inside) is
+                            # implemented and selectable, but nothing has fired often enough to choose between them. Do not pick one
+                            # without a body that fires more than once.
 REPAIR_ON_DEFECT = False   # OFF BY DEFAULT (main, 6:05 PM). _repair deletes faces and moves the volume (measured on the 64x18 chain:
                            # -15/-70/-138 faces, 4.3e-06/9.1e-06/6.9e-06 relative), so a count taken after it is the repair's count and
                            # not the build's. With it off, the result that comes back is what the boolean actually produced and the
@@ -740,8 +750,13 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 if side is not None and other is not None and _hit < len(side):
                     _sd = int(side[_hit]); _om = other[1 - _sd] if _sd in (0, 1) else None
                     if _om is not None and len(_om[1]):
-                        _cE = V[F[_hit]].mean(0)
-                        try: _ins = bool(inside(_om, _cE[None, :], method='parity')[0])
+                        try:
+                            if TJ_PREDICATE == 'allverts':
+                                _pts = V[F[_hit]]
+                                _ins = bool(inside(_om, _pts, method='parity').all())
+                            else:
+                                _cE = V[F[_hit]].mean(0)
+                                _ins = bool(inside(_om, _cE[None, :], method='parity')[0])
                         except Exception: _ins = None
                         if _ins is True:
                             _drop.add(_hit)
@@ -1068,7 +1083,10 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
         return np.zeros((0, 3)), np.zeros((0, 3), np.int64)
     Vall = T.reshape(-1, 3); Fall = np.arange(len(Vall)).reshape(-1, 3)
     _side = np.concatenate([np.zeros(int(np.count_nonzero(kA)), np.int8), np.ones(int(np.count_nonzero(kB)), np.int8)])
-    V, F = _cleanup(Vall, Fall, wtol, side=_side, other=(A, B))   # A and B here are the translated, welded operands: the frame the pieces live in
+    if CLASSIFY_ON_DEFECT:
+        V, F = _cleanup(Vall, Fall, wtol, side=_side, other=(A, B))   # A and B here are the translated, welded operands: the frame the pieces live in
+    else:
+        V, F = _cleanup(Vall, Fall, wtol)                            # channel OFF by default: measured harm, see CLASSIFY_ON_DEFECT
     LAST.update(op=op, pairs=len(ia), pieces=len(trA) + len(trB), tris=len(F), t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2,
                 t_total=time.time() - t0, origin=np.round(_org, 9).tolist())
     # DEGENERATE SPLIT: a split landing within MARGIN_TOL of a vertex resolves differently depending on where the object sits in the
