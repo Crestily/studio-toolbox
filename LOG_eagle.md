@@ -1572,3 +1572,36 @@ fix, the memory remedy exists in core and is unwired, and the memory remedy can 
 capability remains a curve-driven LOCAL patch at local h stitched into the two operands' own meshes - the rounded union
 differs from the plain union only within r of the junction curve, so the patch is a band of width ~r around a curve the
 module already computes - but it now has to be built on a merger that is exact, and that is a prerequisite, not a detail.
+
+## THE SEAM TEST EXISTS AND IT IS RED, ON PURPOSE, AND IT NAMES THE BOUNDARY TO THE CELL
+
+`core/test_slab1_seam.py` counts BOUNDARY EDGES - the check `test_slab1.py` never makes - and runs the node-exact case its
+own comment steps around. On the tree as it stands it fails, and the sweep either side of the boundary is the proof of the
+diagnosis:
+
+    R/h 149.630   whole 422 120 V / 844 236 F  boundary 0     slabs 10/20, axis 0/2: all closed, all identical to whole
+    R/h 150.000   whole 423 992 V / 847 980 F  boundary 0     slabs 10 axis 0: 16 boundary | 20 axis 0: 14 | 10 axis 2: 16 | 20 axis 2: 16
+    R/h 150.370   whole 426 296 V / 852 588 F  boundary 0     slabs 10/20, axis 0/2: all closed, all identical to whole
+
+**A key on a rounding boundary fails at the boundary and nowhere else**: 0.37 cells either side is clean, the exact integer is
+open. That is the same shape as the phase axis and the same shape as the fixed-y section table - the failure lives on a
+measure, and a sweep across it is what makes the diagnosis instead of the symptom.
+
+THE FIX IS IMPLEMENTED AND MEASURED AND **NOT SHIPPED**, because it closes the hole and does not yet reproduce the whole grid:
+
+- `core12.mesh_extract_ci()` returns each vertex's active cell (it already computed `ci`); `mesh_extract` is a one-line
+  wrapper over it, so all 48 call sites are untouched. No 48-site signature change for a rounding bug.
+- `slab1` keys the seam merge on the CELL INDEX in the whole grid instead of a position rounded to 1e-7 h, owns a face by
+  OVERLAP rather than by the largest cell index among its vertices, and dedupes faces by sorted vertex ids.
+- Result at the failing configuration: **boundary edges 16 -> 0.** The surface closes.
+- Result against the whole grid: **+6 vertices, +20 faces** (423 998 / 848 000 against 423 992 / 847 980). Not identical, so not
+  shipped. And the face-set comparison itself needs care: comparing positions rounded to 1e-9 m reports 381 extra and 375
+  missing vertices while the COUNT differs by 6, so most of that difference is the comparison's own rounding boundary, not
+  the mesh - the same lesson one layer down, again.
+
+Work in progress is saved outside the tree at `/tmp/slab_fix_wip.patch`. Next: attribute the 6 vertices and 20 faces, then prove
+on the sphere sweep, the fixed `test_slab1.py` and `scripts/slab_face_equal.py` together, and only then re-point `blend()` at
+the slabbed extract.
+
+**A RED GATE IS NOW IN `core/`.** `python3 core/test_slab1_seam.py` fails on this commit and is meant to: it is the evidence
+that the defect is real, and it goes green with the fix above. Nobody should read it as a regression introduced here.
