@@ -675,3 +675,23 @@ crossing. It is the fault class of the whole night, caught this time by an instr
 The lesson stated plainly: the per-sheet law does not build a row that is too loose, it builds a row whose vanes cross,
 and the loose number was the symptom. A distance measurement cannot see this, and a shell parity test on a 1.2 mm shell
 with 12 mm triangles cannot be trusted to. The construction can.
+
+## THE PER-SHEET ROW'S BEHAVIOUR CHANGES WITH CURVATURE IN KIND, NOT IN MAGNITUDE
+
+The same analytic slab test, on the same per-sheet law, on two carriers:
+
+| carrier | grid worst clearance | points inside a neighbour (exact) | verdict |
+|---|---|---|---|
+| generic 9-vane | +1.348 mm = 6.74x | **844 of 27540**, all eight pairs, both directions | INTERPENETRATING |
+| generic 9-vane at 3.5x curvature | +1.841 mm = 9.20x | **0 of 27540** | clears |
+
+The 6.74x is a positive distance measured on a row whose vanes pass through each other - wrong in sign, not in magnitude.
+The 9.20x is a real separation on a row that does not cross.
+
+**Why, in one line:** the lift is along the carrier normal AT THE ROOT, so the more the carrier curves, the more
+neighbouring vanes tilt apart at their roots and the sooner they stop crossing. At low curvature they are nearly
+parallel and cut through each other; at 3.5x they fan apart and clear.
+
+**So the per-sheet law cannot be described by a gap at all.** Its fault changes kind with curvature: crossing at one
+curvature, over-separation at another. Any sheet that quotes one number for it is quoting the wrong quantity for one of
+the two carriers. The inherited row is 1.00x at both, by construction, and needs no test.
