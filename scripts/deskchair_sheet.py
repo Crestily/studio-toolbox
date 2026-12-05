@@ -22,7 +22,7 @@ def render(meshes, ex, ey, W, H, scale, center, ss=2):
     for V, F in meshes:
         CN, A = normals_corner(V, F)
         npx = A * (scale * ss) ** 2
-        k = np.maximum(np.ceil(npx * 14.0).astype(int), 1)
+        k = np.maximum(np.ceil(npx * float(__import__('os').environ.get('DENS', '14'))).astype(int), 1)
         tri = np.repeat(np.arange(len(F)), k)
         u = rng.random((len(tri), 2)); flip = u.sum(1) > 1; u[flip] = 1 - u[flip]
         b = np.stack([1 - u.sum(1), u[:, 0], u[:, 1]], 1)
