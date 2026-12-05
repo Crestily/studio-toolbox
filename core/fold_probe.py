@@ -62,6 +62,11 @@ def thickness(p, eps=1e-4):
     return 0.5 * (a + b), d, n
 
 
+# WHERE is it: the nearest bone names the anatomy, and the sorted angles within 10 mm say whether a legitimate hard edge
+# (a hoof wall meeting a sole is about 90 deg) sits beside an inversion (over 150). A defect you cannot point at is a
+# statistic; a defect at a named place with a legitimate edge next to it is a modelling error.
+bones = HH.bones(); paths = [np.asarray(q, float) for q in net.paths]; bnames = [b.name for b in bones]
+btree = [KDT(q) for q in paths]
 near = KDT(mid)
 for p in pts:
     idx = near.query_ball_point(p, 0.02)
@@ -71,6 +76,12 @@ for p in pts:
           % (p[0], p[1], p[2], len(idx), c.max(), int((c > 90).sum())), flush=True)
     print('    material thickness through the fold: %s m  (|grad| %.2f, direction %s)'
           % ('%.4f' % t if t is not None else 'no far surface within 0.30 m', gmag, np.round(d, 2) if d is not None else '-'), flush=True)
+    dd = np.array([tr.query(p)[0] for tr in btree])
+    print('    nearest bone: %s at %.1f mm' % (bnames[int(np.argmin(dd))], 1000 * float(dd.min())), flush=True)
+    ii = near.query_ball_point(p, 0.010)
+    if ii:
+        a10 = np.sort(ca[ii])[::-1]
+        print('    edges within 10 mm: %d; the sharpest: %s deg' % (len(ii), ', '.join('%.0f' % x for x in a10[:8])), flush=True)
 try:
     print(prov.stamp(prov.snapshot()), flush=True)
 except Exception as e:
