@@ -891,3 +891,39 @@ PLUS A ONE-SIDED ERROR. Print min, median and max side by side; the minimum is t
 GATE COVERAGE NOTE (for its owner, not for me to fix): commit 7107cbb touched only scripts/ and LOG_form.md and the
 pre-push gate reported green without examining any file in that commit. That is a gate passing on files it did not look
 at, which is the coverage hole the toolbox builder is enumerating.
+
+## 18:41 the 3k prediction is REFUTED, and the confound that produced it was mine
+
+I predicted the fold-back threshold at gap = 3k = 27.00 mm and said the prediction was the test. It failed:
+
+  gap 18.00, cove 9.00   fold_backs FAIL   (tube half-width 0.00 -> clamped to 0.5H = 2.25 mm)
+  gap 18.00, cove 4.50   fold_backs FAIL   (tube half-width 4.50 mm)
+  gap 24.00, cove 9.00   fold_backs PASS   (tube half-width 3.00 mm)
+  gap 36.00, cove 9.00   fold_backs PASS   (tube half-width 9.00 mm)
+
+TWO THINGS FALL OUT AND BOTH MATTER:
+
+1. THE FLIP IS BETWEEN 18.00 AND 24.00, NOT AT 27.00. n = 3 is refuted as stated: 24.00 < 27.00 and it passes.
+2. AND gap 18.00 FAILS EVEN WITH THE COVE HALVED TO 4.50 mm, which rules out "the sum of the cove radii across the
+   groove" as the sole criterion. If three coves of 4.50 had to fit in 18.00 mm they would (13.50 < 18.00) and it would
+   have passed. It did not.
+
+THE CONFOUND IS MINE AND IT IS WHY THE LAW LOOKED CLEAN ON TWO POINTS: the original gap 18.00 failure ran with the
+tube-short-by-cove correction, and at that gap 0.5*GAP - COVE = 9.00 - 9.00 = 0.00 mm, so the tube was CLAMPED to
+half a cell. The groove that failed was not an 18.00 mm groove at all - it was a 4.50 mm slot, and the fold-backs were
+about the slot's ASPECT (4.50 mm wide against 9.00 mm deep), not about its width alone. A correction that clamps is a
+correction that silently changes the experiment, and two points agreed with the wrong story because one of them was a
+different experiment.
+
+NEW HYPOTHESIS, and it is the one the numbers point at: a groove's coves must fit in BOTH directions across it - the
+width AND the depth - so the refusal is min(width, 2*depth) > n*k, not width > n*k. At gap 18.00 / cove 4.50 the width
+is 18.00 and 2*depth is 18.00, and 2k = 9.00 is close enough to bite at the floor and at both lips. At gap 24.00 /
+cove 9.00 the slot is 6.00 mm wide at the floor and 9.00 mm deep, and it passes - so this hypothesis is not yet right
+either, and the next run measures it rather than asserting it.
+
+WHAT IS NOT IN DOUBT: the fixed fan-min instrument reads on both sides of the declared value, the wrap is clean where
+the instrument is clean, and the scenes at gap 24.00 and 36.00 build closed with every verdict line passing.
+
+THE LESSON, in the same family as tonight's others: A THRESHOLD LAW FOUND FROM TWO POINTS AGREES WITH THE WRONG STORY
+WHEN ONE OF THE POINTS IS A DIFFERENT EXPERIMENT. Clamping is the usual way a parameter silently becomes a different
+experiment, and the clamp is invisible in the output unless it is printed. It is now printed.
