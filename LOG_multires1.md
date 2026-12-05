@@ -512,3 +512,90 @@ measurement, but the number it is a question about is 442,368 triangles for one 
 NOT COVERED: one band shape, one edit, one carrier per row; a boolean on the level-6 carrier was NOT attempted, because the
 level-4 carrier already refuses at 27,648 triangles and 442,368 would be a different experiment, not a bigger one; no pin for
 this script yet; no unit.
+
+## The level-6 residual, SEPARATED: it is AMPLITUDE, not phase
+
+Files: `scripts/multires4_phase.py`. Run: `python3 scripts/multires4_phase.py` (17.5 s). Every number below comes from that one command.
+
+THE QUESTION, and the reading it invites. A relative error of 0.151 with correlation 0.994 looks like a PHASE shift: a shift keeps
+the shape and only turns the cosine, so a large rel with a high corr reads as "the detail is there, it has just moved". It is not a
+shift, and the algebra excludes it before any fit runs:
+
+    a pure shift with the amplitude kept forces   rel = sqrt(2 - 2*corr)
+    at the measured corr that bound is            0.107
+    the measured rel is                           0.151, which is 41 per cent above it
+
+The mirror error is to read the high corr as good news at all: correlation is the COSINE, so a pure SCALE leaves it at exactly
+1.000 by construction. corr is blind to amplitude. A high corr beside a large rel could only ever have been amplitude.
+
+THE SECOND TRAP, named so it is not sprung twice. corr(residual, band) after a least-squares scale is 1.3e-15 - zero BY
+CONSTRUCTION, because the scale was fitted against the band. It is printed by the script as a construction check and is not
+evidence about the carrier. A test the construction decides cannot discriminate.
+
+THE MEASUREMENT. The band A sin(kx)cos(ky) shifts into four product terms, so the fit uses all four (a two-term fit can only hold
+a shift along x); the amplitude is re-solved at each trial shift, and what neither amplitude nor shift explains is reported on its
+own. A shift that WOULD produce rel 0.151 with the amplitude kept is 0.0240 wavelength, 0.15 mean edges, about 800x the shift the
+field actually has.
+
+    level  samples/wl  rel    corr   amplitude  shift (wavelengths)   rel after amplitude  rel with amplitude forced to 1
+    L4          1.58   1.060  0.268    0.191   (+0.0004, +0.0006)            0.685                   1.060  (aliased: no amplitude is meaningful)
+    L5          3.15   0.497  0.890    0.615   (-0.0001, +0.0000)            0.315                   0.497
+    L6          6.30   0.151  0.994    0.883   (-0.0000, -0.0000)            0.095                   0.151
+
+At L6 the shift terms are 1.7e-4 and 1.9e-4 of the in-phase term, which is 0.0002 of a mean edge. Freeing the amplitude takes
+0.151 down to 0.095; forcing it to 1 at the best shift leaves 0.151 unchanged, i.e. no shift helps at all.
+
+THE VERDICT, and it is the opposite of the convenient one: the carrier is NOT better than its own headline number. corr 0.994 must
+not be read as "the detail is there, it just moved". The 0.151 is real loss - about a tenth of it structure and the rest amplitude.
+
+## A global fidelity number on a non-uniform mesh is a MIXTURE
+
+Same script, same run. The mesh is not uniform: face mean edge spans 0.00187 to 0.00964, a 5.15x range, and area-weighted the
+middle half of the surface sits between 5.41 and 6.81 samples per wavelength (across faces, 4.67 to 23.21). So the kernel is
+evaluated at EACH REGION's own spacing and compared with the amplitude measured there:
+
+    bin  samples   mean edge  samples/wl  measured amp  kernel there  rel in bin  rel after LOCAL amp
+    1    100000      0.00608        7.40         0.936         0.941       0.085                0.056
+    2    100000      0.00701        6.42         0.906         0.923       0.115                0.066
+    3     99999      0.00793        5.67         0.866         0.902       0.160                0.087
+    4    100001      0.00887        5.07         0.827         0.879       0.210                0.120
+
+Letting the amplitude vary by region takes the residual from 0.095 to 0.086, and the amplitude in each region is the kernel's value
+at that region's spacing. THE AMPLITUDE LOSS AND THE STRUCTURE ARE ONE DEFECT: piecewise-linear shrinkage, evaluated locally. The
+global 0.883 is a mixture across a 5.15x edge range, not a property of the carrier. Bin 1 measuring 0.936, ABOVE the body's global
+kernel of 0.920, is what a mixture predicts and what a single-defect story would not.
+
+The kernel is right to 0.005 where the mesh is finest and 0.052 optimistic in the coarsest bin, because (sin x/x)^2 is a 1D
+uniform-grid result and a mean triangle edge is not the sample spacing along the band's own direction - this band runs at 45
+degrees to the axes. That is a correction term that grows with coarseness, not a constant, and it is why the measured amplitude sits
+below the body-average kernel rather than above it.
+
+THE LAW, for whoever reads this next:
+
+    A GLOBAL FIDELITY NUMBER ON A NON-UNIFORM MESH IS A MIXTURE. Its value is set by the edge-size distribution, not by the
+    carrier, and two carriers cannot be compared by one global number unless they are compared at the same spacing.
+
+AND ITS COROLLARY, which is the trap in the very next step: THE ADAPTIVE BASE WILL IMPROVE THE GLOBAL NUMBER FOR FREE. Adaptive
+puts fine triangles where the detail is, so the mixture shifts toward the fine bins and the global residual drops without the
+carrier being any better. Acceptance is therefore quoted PER BIN, at matched spacing, against the uniform L6 bin it replaces. If the
+fine-bin number does not move, the carrier did not improve and only the mixture did.
+
+CROSS-LANE, and it is the same boundary twice in one morning: the multi-scale lane measured an aliasing boundary at 1.66 samples per
+wavelength on a grid, from its finest octave falling below Nyquist; this band aliases at 1.58 samples per wavelength (rel 1.060,
+corr 0.268) and needs 6.30 to be clean. Two lanes, two problems, one threshold either side of Nyquist - so the six-sample rule is
+not a local observation about this carrier.
+
+## The boolean on the level-6 carrier: a cost curve, and NO survival number
+
+The carrier was built, checked and handed to the same transverse cutter as every earlier row. It was not cut.
+
+    carrier   tris     bool1.check                  subtract
+    L6        442,368  SOLID, 0 boundary, 0.4 s     DID NOT FINISH in 112 s (217 loss lines, still inside _fix_tjunctions)
+    L5        110,592  -                            DID NOT FINISH in 108 s (207 loss lines)
+    L4         27,648  -                            REFUSED after 48.0 s: 2 non-manifold edges, 3 edges with inconsistent
+                                                    winding, 11 boundary edges (824 loss lines)
+
+The first carrier that finishes REFUSES, and the two above it do not finish. A single process here cannot be held longer than about
+115 s, so the L6 cut is UNOBSERVED - not refused, not passed. Extrapolating the two measured points (48 s at 27,648 triangles, >108 s
+at 110,592, four times the triangles per level) puts the L6 cut at ten-plus minutes; that is an extrapolation and it is labelled as
+one. The carrier is still a REPRESENTATION, not a body.
