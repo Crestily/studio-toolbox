@@ -246,3 +246,11 @@ GRID PHASE: every non-manifold and boundary count above this line is of UNKNOWN 
 - The 45 deg comparison cell was not a surface cell at all (all eight corners inside, -3.8 to -2.9 mm), so the diagonal comparison must sample the cell containing the crossing on the corner radius, chosen by the same criterion in both cases.
 ## LAW: a local box that changes a parameter is not a smaller version of the build, it is a different build. The box failed to reproduce the leaf junction at 4.5 mm (0 interior boundary edges against the full build's 6, one at 0.0 mm from the box centre) and is not to be used for counts.
 ## LAW: a comparison cell that is not the same kind of cell is not a comparison.
+
+## PHASE CONTROL AT 4.5 mm PASSES: half a cell of shift changes nothing but the coordinates
+- Field shifted by h/2 in x and y, same cell, same coarse, same fields: phase (0.778, 0.778, 0.531) -> (0.278, 0.278, 0.531). Result: V 428,204 / F 857,514, boundary 10, non-manifold 18, leaf junction 6, volute junction 4 - IDENTICAL counts, every edge moved by exactly h/2, azimuths unchanged to within 0.5 deg (-172.1 -> -172.3, -97.9 -> -97.7, +129.9 -> +129.5, -39.9 -> -39.5).
+- So at 4.5 mm BOTH junctions are stable under slabs (1 vs 13), coarse culling (4, 2, 1) and phase (two phases half a cell apart). They are features of the build at that cell, not of any of the three controls.
+- What remains is the cell itself: leaf junction 8 (5.5), 6 (4.5), 4 (4.0); volute junction 0 (5.5), 4 (4.5), 0 (4.0); base caps 0, 0, 12.
+- The volute junction is present at exactly one cell and absent at both neighbours, with slabs, culling and phase all cleared at the cell where it appears. Its presence is a property of that cell, not of the object.
+## LAW (verbatim, Main): a count with the wrong phase is worse than a count with no phase, because it looks controlled.
+## PROJECT PATTERN, fourth instance in two files: a value located at one height (or one slab, or one call) reported at another. The toolbox builder named three tonight (a discarded assignment, the apex sign, the cone gate); this log adds the phase stamp taken from the last slab and reported as the grid's. Four instances across two modules makes it a code-review checklist, not an anecdote.
