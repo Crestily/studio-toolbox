@@ -94,8 +94,8 @@ def main():
     v_mid = 0.5 * (loop[:, 1].min() + loop[:, 1].max())
     u22 = seam_u(S, v_mid)
 
-    def body(rim_solve):
-        r = cc.cut(S, loop, 0, u22, refine=2, rim_solve=rim_solve)
+    def body(rim_solve, **kw):
+        r = cc.cut(S, loop, 0, u22, refine=2, rim_solve=rim_solve, **kw)
         assert r['segA'] == r['segB'], 'the two sides do not use the same seam edges'
         V = r['V']
         Vb = np.column_stack([V[:, 0], V[:, 1], np.full(len(V), Z0)])
@@ -105,9 +105,26 @@ def main():
         n, _bow, _ = cc.pair_bowties(Vw, Fw, np.zeros((0, 3), int))
         return bool1.check((Vw, Fw)), n
 
-    ck_chord, n_chord = body(None)
+    ck_chord, n_chord = body(None, chord_crossing_open_body=True)
     ck_rim, n_rim = body(cc.rim_plane_solver(S, Z0))
-    print('   chord crossing (the default): closed %s, boundary edges %d, bowties %d, volume %+.3f from the conforming reference'
+    ck_plain, n_plain = body(None)
+    print('   PLAIN call (no rim_solve): closed %s, boundary edges %d, bowties %d, volume %+.3f'
+          % (ck_plain['closed'], int(ck_plain['boundary_edges']), n_plain, float(ck_plain['volume']) - VREF))
+    assert ck_plain['closed'] and int(ck_plain['boundary_edges']) == 0 and n_plain == 0, (
+        'the PLAIN call returned an open body (%d boundary edges): a caller who does not know rim_solve gets a non-solid'
+        % int(ck_plain['boundary_edges']))
+    assert abs(float(ck_plain['volume']) - float(ck_rim['volume'])) < 1e-9, 'the plain call is not the rim-solved body'
+    # non-planar rim: the plain call must REFUSE, naming the crossing, not return the chord body
+    h2 = hills()
+    St = height_patch(lambda x, y: float(h2(x, y)) + 0.5 * float(x), name='hills_tilted')
+    try:
+        cc.cut(St, loop, 0, seam_u(St, v_mid), refine=2)
+        raise AssertionError('the plain call on a rim that is not on one plane returned a body instead of refusing')
+    except ValueError as e:
+        msg = str(e)
+        assert 'rim solver cannot resolve' in msg and 'crosses the rim at uv' in msg, msg
+        print('   non-planar rim, plain call REFUSES: ' + msg[:150] + '...')
+    print('   chord crossing (chord_crossing_open_body=True): closed %s, boundary edges %d, bowties %d, volume %+.3f from the conforming reference'
           % (ck_chord['closed'], int(ck_chord['boundary_edges']), n_chord, float(ck_chord['volume']) - VREF))
     print('   crossing solved on the rim    : closed %s, boundary edges %d, bowties %d, volume %+.3f from the conforming reference'
           % (ck_rim['closed'], int(ck_rim['boundary_edges']), n_rim, float(ck_rim['volume']) - VREF))

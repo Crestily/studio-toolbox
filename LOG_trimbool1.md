@@ -1163,6 +1163,7 @@ FOUR PINS, all green, both in scripts/pins.txt:
                                  sets AND its body stays OPEN.
   (already in pins) core/test_patch_tri_boundary.py, core/test_cutconform1.py.
 
+[SUPERSEDED for the rim-planar case by the 'BOOLEAN ON A TRIMMED PATCH: WAS OPEN, IS NOW CLOSED' section below (commit 6531dfd); and the plain call itself no longer returns this open body (see the 11:55 entry at the end). The numbers in the next paragraph (8 boundary edges, -82.535, -22.798) are the CHORD body, now reachable only with chord_crossing_open_body=True.]
 THE CONFORMING CUT'S BODY IS OPEN, so no volume balance may be quoted from it: 8 boundary edges at refine 2 and 3, four per
 crossing point, one per sheet. Measured volume error against the conforming reference 1892.369709189: -82.535 mm3 at refine 2,
 -22.798 at refine 3. The 0.001 per cent balance in this log belongs to the T0 MISSED-LOOP body (line 22), which is exactly why
@@ -1231,3 +1232,10 @@ One line, so it cannot be over-read: the crossings now sit ON the rim curve betw
 unchanged, and moving it is the rim application's job, not the cut's. The 3.236963e-02 / 1.481905e-02 shortfall is exactly as it
 was before this fix; what changed is only that the crossing vertex is now a point of the boundary curve instead of a point on a
 chord across its corner.
+
+
+## 11:55 - the plain cut call can no longer return an open body
+
+cutconform1.cut(..., rim_solve=None) used to return the chord body (8 boundary edges, closed False, -82.535 / -22.798 mm3) with no refusal. Now: rim vertices on one plane z = z0 (span <= 1e-9 mm) -> rim_plane_solver is used and the plain call returns the closed body (boundary 0, volume -82.388, equal to the explicit rim-solved body); rim not on one plane and a crossing on a rim edge -> ValueError naming the crossing uv, the edge and the z span, saying the rim solver cannot resolve it; the chord body only by chord_crossing_open_body=True. Pin core/test_trimbool1.py test 3 asserts all four. Proof on one tree: old plain call = chord body (8 boundary, open); new plain call = closed, 0 boundary; tilted surface (rim z span 11.69 mm) plain call refuses.
+Scope: 'planar' means a plane z = const in the surface's own frame; a rim on a tilted plane is refused, not solved. That is a gap, not a pass.
+RULE FOR THIS LOG: a superseded section is marked AT the section, not only at the new one.

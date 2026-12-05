@@ -42,7 +42,7 @@ def main(argv):
 
     v_mid = 0.5 * (loop[:, 1].min() + loop[:, 1].max())
     u22 = seam_u(S, v_mid)
-    r = cc.cut(S, loop, 0, u22, refine=lv)
+    r = cc.cut(S, loop, 0, u22, refine=lv, chord_crossing_open_body=True)
     V, uv = r['V'], r['uv']
     Vb = np.column_stack([V[:, 0], V[:, 1], np.full(len(V), Z0)])
     parts = [dict(V=V, F=r['FA']), dict(V=V, F=r['FB']), dict(V=Vb, F=r['FA'][:, ::-1]), dict(V=Vb, F=r['FB'][:, ::-1])]
