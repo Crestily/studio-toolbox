@@ -421,6 +421,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
       break
     fi
     _rc=0; _t_u=$(date +%s); _o=""
+    _load_u0="$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')"
     case "$_u" in
       mesh)
         _o="$(cd "$ROOT" && timeout "$GATE_BOUND" python3 scripts/gate.py --check --no-blobs 2>&1)" || _rc=$?
@@ -432,7 +433,8 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
         ;;
     esac
     _took=$(( $(date +%s) - _t_u ))
-    _rep "unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s)"
+    _load_u1="$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')"
+    _rep "unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s, load ${_load_u0} at start, ${_load_u1} at end, nproc $(nproc 2>/dev/null || echo '?'))"
     _f="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, \([0-9]*\) FILES.*/\1/p' | tail -1)"
     # THE ASSERTION COUNT IS NOT NEXT TO THE FILE COUNT. The line reads 'ALL OK, 3 FILES IN SCOPE, 21 SKIPPED BY SCOPE, 0 EXPECTED
     # RED, 12 ASSERTIONS EXECUTED, ...', so an extraction anchored on 'FILES, <n> ASSERTIONS' matches nothing and returns 0 - and a
@@ -471,6 +473,9 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
       # refuse this unit instead of killing it again. Without it the planner keeps reading a stale 73 s and keeps killing a unit
       # that costs more than 100 s on this box, and a kill reported as red teaches every reader the wrong lesson.
       STUDIO_WINDOW="$_window" python3 scripts/pins.py --note-timeout --group "${_failed#pin}" --of "$_units" --seconds "$PIN_BOUND" >&2 || true
+      # BOUND EXCEEDED UNDER LOAD vs A SLOW UNIT (parent, 08:45): both numbers are named so a reader can tell a busy box from a slow
+      # unit. This only RECORDS the load; the bound does not scale with it (a second question, deliberately not implemented).
+      echo "UNIT ${_failed} BOUND EXCEEDED (${PIN_BOUND} s bound, ran ${_took} s, estimated ~${_e} s) with the box at load ${_load_u0} at start and ${_load_u1} at the kill, nproc $(nproc 2>/dev/null || echo '?'). Compare ${_took} s against the estimate and the load against nproc: a unit far past its estimate on a quiet box is slow; one near its estimate times the swing on a loaded box is a busy box. The gate does not decide which; the numbers are here so a reader can." >&2
       echo "PUSH BLOCKED BY A TIMEOUT (exit ${_rc}), NOT BY A WRONG NUMBER. Nothing about the timed-out file(s) above was measured; the box is shared (nproc $(nproc 2>/dev/null || echo '?'), load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')). Re-run that unit alone - 'python3 scripts/pins.py --check --group ${_failed#pin} --of ${_units}' - and push when it is green." >&2
       exit 7
     fi
