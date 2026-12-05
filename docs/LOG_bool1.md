@@ -2573,3 +2573,24 @@ The x-,y+ failure reports duplicate faces "first near [-11.18, 5.0009, 53.6857]"
 which is also every x- cutter's back face, because depth = wall. So both symptoms - the slivers at union_many level 7 and the duplicate faces in
 the cutter operand - sit on the same four planes: the inner box's four faces, each coincident with the back face of the cutters on that side.
 One cause, two places it gets caught.
+
+## 8:26 PM - main's test: move the OTHER operand. Window depth held at 0.240, the inner box moved 2 mm each way
+
+windows() takes depth FROM wall (`if wall: depth = wall`), so the two operands cannot be separated by the public arguments. Ran a copy of the
+live function with that one line replaced by a held DEPTH_HOLD = 0.24, everything else identical, so `wall` moves only the hollowing box:
+
+    wall 0.238  cavity 2 mm BIGGER, cutter breaks 2 mm through its face   -> RAISES, union_many level 6   (14.1 s)
+    wall 0.242  cavity 2 mm SMALLER, 2 mm of material left behind each cutter -> CLEAN 3160 faces, 0 bnd, 0 nm   (9.4 s)
+
+SO MOVING THE INNER BOX CLEARS THE RAISE - but only in the direction that leaves material behind the cutter, and that direction changes the
+model: each opening stops being a through-hole and leaves a 2 mm membrane across it. The face count says so as well as the geometry does
+(3160 against 3716).
+
+AND THE TWO "CUT THROUGH BY 2 mm" CONFIGURATIONS DISAGREE, WHICH IS ITS OWN FINDING:
+    depth 0.242, wall 0.240  (cutter overshoots a 0.24 cavity by 2 mm)  -> CLEAN 3716 faces
+    depth 0.240, wall 0.238  (cutter overshoots a 0.238 cavity by 2 mm) -> RAISES at level 6
+Same nominal relationship, different result, so the outcome depends on which operand moved and on the union tree that follows from it, not only
+on the final coincidence. A fix therefore has to be chosen and then carried through the whole audit, not derived from one clean run.
+
+WHAT IS VISIBLE IN EACH: depth 0.242 changes nothing visible - the reveal is bounded by the wall thickness (0.24) and the extra 2 mm is entirely
+inside the void. Moving the cavity in 2 mm leaves a membrane behind every window, which is a real change to the model even though it is 2 mm.
