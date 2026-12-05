@@ -27,7 +27,7 @@ def f(p):
     return float(F(np.asarray(p, float)[None, :])[0])
 
 
-def gap_at(p, d, span=0.02, n=401):
+def gap_at(p, d, span=0.006, n=121):
     ts = np.linspace(-span, span, n)
     vals = np.array([f(p + t * d) for t in ts])
     k = int(np.argmin(np.abs(ts)))
@@ -40,7 +40,7 @@ def gap_at(p, d, span=0.02, n=401):
 
     def root(a, b):
         fa = f(p + a * d)
-        for _ in range(60):
+        for _ in range(45):
             m = 0.5 * (a + b); fm = f(p + m * d)
             if (fm > 0) == (fa > 0): a, fa = m, fm
             else: b = m
@@ -56,9 +56,9 @@ def normal(p, eps=1e-4):
 
 
 best = (1e9, None)
-for x in np.linspace(0.90, 1.02, 13):
-    for y in np.linspace(0.02, 0.10, 9):
-        for z in np.linspace(1.50, 1.66, 17):
+for x in np.linspace(0.90, 1.02, 7):
+    for y in np.linspace(0.03, 0.10, 5):
+        for z in np.linspace(1.51, 1.65, 8):
             p = np.array([x, y, z])
             if f(p) <= 0:
                 continue
