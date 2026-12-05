@@ -39,7 +39,7 @@ def join_report(fa, fb, band, grids, ytop):
         ok = (np.asarray(fa(np.c_[G2[:, 0], np.zeros(len(G2)), G2[:, 1]])).ravel() < 0) & \
              (np.asarray(fa(np.c_[G2[:, 0], np.full(len(G2), ytop), G2[:, 1]])).ravel() > 0)
         if not ok.any():
-            rows.append(dict(h=h, valid=0, mind=None, flips=0, psi=None, nu=None)); continue
+            rows.append(dict(h=h, valid=0, mind=None, flips=0, psi=None, nu=None, nu_pctl=None, frac_nu_gt120=None)); continue
         y = surf(fa, G2, ytop); P = np.c_[G2[:, 0], y, G2[:, 1]]
         gb = grad(fb, P); ga = grad(fa, P)
         sd = np.asarray(fb(P)).ravel() / np.maximum(np.linalg.norm(gb, axis=1), 1e-12)
@@ -55,7 +55,7 @@ def join_report(fa, fb, band, grids, ytop):
                 else:
                     pairs += [a * len(ZS) + b + 1, a * len(ZS) + b]
         flips = len(pairs) // 2
-        psi = None; nu = None
+        psi = None; nu = None; pc = None; f120 = None
         if pairs:
             idx = np.unique(pairs)
             na = ga[idx] / np.linalg.norm(ga[idx], axis=1)[:, None]
@@ -63,7 +63,8 @@ def join_report(fa, fb, band, grids, ytop):
             cs = np.clip((na * nb).sum(1), -1, 1)
             psi = float(np.degrees(np.median(np.arccos(np.abs(cs)))))
             nu = float(np.degrees(np.median(np.arccos(cs))))
-        rows.append(dict(h=h, valid=int(ok.sum()), mind=1000 * float(np.abs(sd[ok]).min()), flips=flips, psi=psi, nu=nu))
+            nua = np.degrees(np.arccos(cs)); pc = np.percentile(nua, [5, 25, 50, 75, 95]).round(1).tolist(); f120 = round(float((nua > 120).mean()), 3)
+        rows.append(dict(h=h, valid=int(ok.sum()), mind=1000 * float(np.abs(sd[ok]).min()), flips=flips, psi=psi, nu=nu, nu_pctl=pc, frac_nu_gt120=f120))
     return rows
 
 
