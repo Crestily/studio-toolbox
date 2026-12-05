@@ -8,7 +8,7 @@ failure has not passed or failed, it has vanished.
 So this pin tests the FAILURE MODE, not the happy path: it builds a truncated npz on purpose, and it also asserts that the whole
 file next to it is read, so a gate that refused everything would not pass either.
 """
-import os, sys, subprocess, tempfile, importlib.util
+import os, sys, shutil, subprocess, tempfile, importlib.util
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,6 +48,25 @@ out = p.stdout + p.stderr
 chk('--check exits non-zero on it instead of dying with no reason', p.returncode == 1, p.returncode)
 chk('and prints the reason and how many files it opened',
     'UNREADABLE INPUTS' in out and 'could not be opened' in out and 'opened 0 of 1 files' in out, out.strip().splitlines()[:3])
+
+# ---- THE COMMITTED BLOB, which the working-tree read structurally cannot see: the truncation exists only in the object
+d2 = tempfile.mkdtemp()
+def git(*a):
+    return subprocess.run(['git', '-C', d2] + list(a), capture_output=True, text=True)
+git('init', '-q'); git('config', 'user.email', 'p@example.com'); git('config', 'user.name', 'pin')
+os.makedirs(os.path.join(d2, 'exports'), exist_ok=True)
+shutil.copy(good, os.path.join(d2, 'exports', 'ok.npz'))
+git('add', '-A'); git('commit', '-q', '-m', 'the whole npz, in the object store')
+open(os.path.join(d2, 'exports', 'ok.npz'), 'wb').write(raw[:len(raw) // 2])
+git('add', '-A'); git('commit', '-q', '-m', 'the same path, half-written, in the object store')
+blobs = gate.committed_blob_check(d2)
+chk('the committed blob is checked, not the working tree', blobs['checked'] == 1, blobs['checked'])
+chk('and the half-written object is NAMED even though the working copy is the same bytes',
+    len(blobs['problems']) == 1 and 'exports/ok.npz' in blobs['problems'][0], blobs['problems'][:1])
+git('rm', '-q', '--cached', 'exports/ok.npz'); git('commit', '-q', '-m', 'remove it')
+chk('with the object gone the check is clean again, so the pin tests the object and not the path',
+    gate.committed_blob_check(d2)['problems'] == [], gate.committed_blob_check(d2))
+
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

@@ -482,3 +482,20 @@ git rm exports/twr1_mesh.npz. Not repaired: it is one reproducible export from a
 valid, and the buildings builder can regenerate it deliberately.
 LAW, from main: an artefact that is written and committed in the same step can be committed half-written - write it, close it, open
 it, then commit it. And: a gate that cannot name its failure has not passed or failed, it has vanished.
+
+## 16:51 - the gate now reads the COMMITTED BLOB, not just the working tree
+gate.py reads the working tree, and the truncation that blocked this repo exists ONLY in the committed object: the export was
+being written while git read it, git captured a partial file, the write completed, and every working copy has been valid since.
+So the gate never saw a bad one and only a fresh clone did. committed_blob_check() now re-opens every tracked .npz/.npy/.zip/.png/
+.pdf from its blob (git ls-tree -r --long + one cat-file --batch stream) and names any that will not open. It prints
+"committed blobs: N checked, K would not open" on every run, and --check blocks on any problem.
+LIMIT, stated in the function: structural. It opens the archive and reads the container's directory; it does not decompress every
+member (75 MB of npz on every push). An npz with no members is NOT a failure - np.savez() with nothing to save writes exactly
+that, and two files in this tree are it - so the rule is "the archive opens", not "it holds something".
+Pin (core/test_gate_unreadable.py) builds a real git repo, commits a whole npz, then commits the SAME PATH half-written, and
+asserts the half-written OBJECT is named while the working copy holds the same bytes; removing the object makes the check clean.
+So the pin tests the object, not the path.
+Also: commit.sh used to skip the whole mesh gate when exports/ was empty (`ls exports/*.npz`), which is the same fault in another
+form - a clean pass over nothing. It now always runs, and the "opened N of M" line makes the emptiness visible.
+FOUND ON THE WAY: exports/twr1_mesh.npz came BACK once with a different blob of the same 5,891,720 bytes and was still truncated,
+so a re-add can restore the same half-written bytes. This check is the only thing in the repo that sees it.

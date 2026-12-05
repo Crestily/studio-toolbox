@@ -52,7 +52,7 @@ fi
 
 # PRE-PUSH GATE (mesh): a scene whose exports fail the gate cannot be pushed without the author seeing it.
 # --check blocks only NEW open arrays (a known-open array being fixed is progress, not a failure).
-if [ -f "$ROOT/scripts/gate.py" ] && ls "$ROOT"/exports/*.npz >/dev/null 2>&1; then
+if [ -f "$ROOT/scripts/gate.py" ]; then    # ALWAYS run it: skipping it when exports/ is empty made it report a clean pass over nothing
   if ! gate_out="$(cd "$ROOT" && python3 scripts/gate.py --check 2>&1)"; then
     echo "$gate_out" >&2
     echo "PUSH BLOCKED BY scripts/gate.py (exit 5). Fix the NEW open array(s) above, or if the defect is expected and owned, record it with: python3 scripts/gate.py --record" >&2

@@ -17,7 +17,10 @@ Use declare(name, value, unit) from this file - a printed block, not a framework
   declare('crown radius', 7.5, 'm')
 A number in a report that is not in the header is a guess, and anyone can see it.
 """
-import sys, os, glob, json, hashlib
+import io
+import subprocess
+import sys
+import zipfile, os, glob, json, hashlib
 import numpy as np
 
 
@@ -151,6 +154,81 @@ def rows_for_file(path):
     return out
 
 
+# ----------------------------------------------------------------------------------------------------------------------------
+# THE COMMITTED BLOB, not the working tree. gate.py reads the working tree, and the truncation that blocked this repo exists
+# ONLY in the committed object: exports/twr1_mesh.npz was being written while git read it, git captured a partial file, the write
+# then completed, and the working copy has been valid ever since. Every agent who was there when it happened has a good file, the
+# gate never saw a bad one, and only a fresh clone sees the fault. So a gate that reads the working tree cannot detect a fault that
+# exists only in the object it is about to push: this re-opens each committed binary artefact FROM THE BLOB.
+BLOB_READ = ('.npz', '.npy', '.zip', '.png', '.pdf')
+
+
+def _blob_ok(path, data):
+    """(ok, reason) for one committed blob, by its own format. Structural: it opens the archive and reads the container's own
+    directory, and does NOT decompress every member (a 75 MB tree on every push). That is enough for the fault this exists for -
+    a zip whose end-of-central-directory record never made it into the object - and it is stated here so nobody reads a pass as
+    a full member-by-member verification."""
+    low = path.lower()
+    try:
+        if low.endswith(('.npz', '.zip')):
+            # Opening reads the central directory, which is the record that never made it into the truncated object. An archive with
+            # no members is NOT a failure: np.savez() with nothing to save writes exactly that, and two files in this tree are it.
+            z = zipfile.ZipFile(io.BytesIO(data))
+            z.namelist()
+            return True, ''
+        if low.endswith('.npy'):
+            v = np.load(io.BytesIO(data), allow_pickle=False)
+            del v
+            return True, ''
+        if low.endswith('.png'):
+            return (True, '') if data[:8] == b'\x89PNG\r\n\x1a\n' and b'IEND' in data[-16:] else (False, 'no PNG signature, or no IEND at the end')
+        if low.endswith('.pdf'):
+            return (True, '') if b'%%EOF' in data[-2048:] else (False, 'no %%EOF near the end')
+    except Exception as e:
+        return False, '%s: %s' % (type(e).__name__, e)
+    return True, ''
+
+
+def committed_blob_check(root, ref='HEAD'):
+    """Every tracked binary artefact in `ref`, re-opened from its committed blob. Returns counts and named problems."""
+    lst = subprocess.run(['git', '-C', root, 'ls-tree', '-r', '--long', '-z', ref], capture_output=True)
+    if lst.returncode != 0:
+        return dict(checked=0, problems=[], note='not a git work tree (%s)' % (lst.stderr.decode('utf-8', 'replace').strip()[:120] or 'ls-tree failed'))
+    ents = []
+    for rec in lst.stdout.split(b'\x00'):
+        if not rec:
+            continue
+        meta, _, path = rec.partition(b'\t')
+        f = meta.split()
+        if len(f) < 4 or f[1] != b'blob':
+            continue
+        p = path.decode('utf-8', 'replace')
+        if p.lower().endswith(BLOB_READ):
+            ents.append((p, f[2].decode()))
+    problems = []
+    if not ents:
+        return dict(checked=0, problems=[], note='no committed binary artefacts at %s' % ref)
+    pr = subprocess.Popen(['git', '-C', root, 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    pr.stdin.write(''.join(sha + '\n' for _, sha in ents).encode())
+    pr.stdin.close()
+    for p, sha in ents:
+        hdr = pr.stdout.readline().split()
+        if len(hdr) < 3 or hdr[1] != b'blob':
+            problems.append('%s: blob %s is not readable in the object store (%s)' % (p, sha, b' '.join(hdr).decode('utf-8', 'replace')[:80]))
+            continue
+        n = int(hdr[2])
+        data = pr.stdout.read(n)
+        pr.stdout.read(1)
+        if len(data) != n:
+            problems.append('%s: short read from the object store (%d of %d bytes)' % (p, len(data), n))
+            continue
+        okk, why = _blob_ok(p, data)
+        if not okk:
+            problems.append('%s: %s' % (p, why))
+    pr.wait()
+    return dict(checked=len(ents), problems=problems)
+
+
 def main():
     args = [a for a in sys.argv[1:]]
     record = '--record' in args; compare = '--compare' in args; check = '--check' in args
@@ -163,6 +241,10 @@ def main():
     # A clean run says how much it actually looked at, so silence is never mistaken for a pass over nothing.
     _unreadable = [r for r in rows if r['verdict'] == 'UNREADABLE']
     print('opened %d of %d files, %d could not be opened' % (len(paths) - len(_unreadable), len(paths), len(_unreadable)))
+    _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    blobs = committed_blob_check(_ROOT)
+    print('committed blobs: %d checked, %d would not open%s' %
+          (blobs['checked'], len(blobs['problems']), (' - ' + blobs['note']) if blobs.get('note') else ''))
     if record:
         db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
         for r in rows: db[r['name']] = dict(hash=r['hash'], verdict=r['verdict'])
@@ -182,6 +264,11 @@ def main():
             print('UNREADABLE INPUTS - push blocked (a file the gate cannot open is a failure it reports, not an exception that ends it):')
             for r in unreadable:
                 print('    %s' % (r['open_list'][0] if r['open_list'] else r['name']))
+            sys.exit(1)
+        if blobs['problems']:
+            print('UNREADABLE COMMITTED BLOBS - push blocked (the working copy may be fine; the OBJECT is what somebody clones):')
+            for msg in blobs['problems']:
+                print('    %s' % msg)
             sys.exit(1)
         mismatch = [r for r in rows if r['verdict'] == 'MERGE-MISMATCH']
         if mismatch:
