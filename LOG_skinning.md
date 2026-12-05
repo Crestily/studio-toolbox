@@ -3428,3 +3428,36 @@ the millimetre); the crease-count direction was predicted and held.
 WHERE THIS STOPS: the project has pivoted to a parametric head shell owned by a new agent, and this body is the record of
 the current head rather than the thing that ships. Nothing further is hardened here; the 17-edge ridge is characterised
 and handed to the user as a shape question, with no core or gating change made.
+
+## 2026-12-05 01:44 - The ridge counted the only way a count compares across cells, and my earlier reasoning corrected
+
+ROOT 0.75 IS THE RECORD VALUE AND NOW THE SCENE DEFAULT. Main agent, 00:40: "proceed at root 0.75 as the record value".
+scenes/skin_horse.py: JAW_ROOTR = float(os.environ.get('HJAW_ROOTR', '0.75')), with the reason in a comment. The other
+two candidates stay one variable away because the re-test showed the root is a free shape decision with no blend penalty
+attached - the three are PRESERVED for comparison, not chosen, so the root can be changed later at no cost.
+
+THE COUNT, DONE PROPERLY. A fixed box holds about 1/h^2 interior edges, so a raw count across cell sizes is not
+comparable - the same physical ridge presents as more edges when the cells are finer. core/ridge2.py therefore prints
+the denominator beside the count, the scale-free fraction, and the ridge's extent (count x h, a proxy, labelled one):
+  h 14.0 mm | 993 edges in box | 19 over 25 deg | 1.91 per cent | ridge length 266 mm | sharpest 34.4
+  h 10.0 mm | 1930 edges in box | 17 over 25 deg | 0.88 per cent | ridge length 170 mm | sharpest 37.8
+  h  7.0 mm | counted earlier at the same box: 30 over 25 deg, ridge length 210 mm | sharpest 51.4
+THE COUNT FALLS WITH THE CELL AND THE ANGLE MOVES, which is neither of the two branches the test offered. The resolution
+is that the raw count halves in relative terms: the FRACTION falls 1.91 to 0.88 per cent and the extent falls 266 to 170
+mm. The crease is LOCALISING - fewer edges, each sharper, in a smaller footprint, converging upward toward the 87 degree
+raw corner that ridge1 measured with the mask at full strength. A sampler artefact would dissolve as cells shrink and a
+broad smeared crease would keep its extent; this one sharpens and shrinks at once, which is what resolving a real,
+nearly perpendicular corner looks like.
+
+MY EARLIER REASONING IS CORRECTED HERE, its conclusion left standing. The previous entry said "the count rises 17 to 30
+at h=0.007, so it is geometry". THE COUNT RISING IS NOT THE EVIDENCE - the denominator rose faster. The evidence is the
+angle converging upward plus ridge1's mask 1.000 and 87 degree raw corner. Conclusion unchanged; reason replaced.
+
+TWO RETIREMENTS KEPT VISIBLE, with their reasons, so nobody rebuilds them:
+  1. THE MATERIAL-COST MEASURE. It read 29.28 mm at plain min, at 42.4 mm and at 60 mm alike. A cost that does not move
+     when the thing it prices moves is reading another joint's material. No number from it is quoted anywhere.
+  2. THE DEGENERATE RIDGE PROFILE in ridge1.py: every column sampled the same station, so it produced no evidence.
+
+WHERE THIS STANDS: the ridge is a shape fault of this head - an 87 degree raw corner across a 0.39 mm slot that a 60 mm
+fillet cannot be tangent to - characterised, counted at three cell sizes and closed as such. No core edit, no gating
+change. The body of record is root 0.75, jaw joint 60 mm, and the parametric head build will supersede it.
