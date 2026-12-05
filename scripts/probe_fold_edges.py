@@ -34,11 +34,10 @@ for k in range(4):
 print('  z percentiles of the fold edges: %s' % np.round(np.percentile(Zs, [0, 10, 25, 50, 75, 90, 100]), 2).tolist(), flush=True)
 print('  659 against the design: 659/132 = %.3f (rem %d), 659/116 = %.3f (rem %d), 132x5 = %d, 116x5 = %d'
       % (659/132.0, 659 % 132, 659/116.0, 659 % 116, 132*5, 116*5), flush=True)
-import layout1 as L, formcheck1 as FC
-for nm, mk in (('box', lambda: L.box(2.0, 2.0, 2.0)), ('cylinder 64', lambda: L.cylinder(1.0, 3.0, 64))):
-    Vb_, Fb_ = mk(); mm = FC.Mesh(np.asarray(Vb_, float), np.asarray(Fb_))
-    cb = FC.creases(mm)
-    print('  CALIBRATION %-12s: fold edges over %.0f deg = %s of %s edges' % (nm, cb.get('fold_deg', float('nan')), cb.get('n_fold_edges'), cb.get('n_edges')), flush=True)
+rows_z = np.array([8.0 * k + z for k in range(4) for z in (1.58, 3.98)])
+near = np.min(np.abs(Zs[:, None] - rows_z[None, :]), axis=1)
+print('  fold edges within 0.15 m of a row height: %d of %d (%.1f per cent); within 0.30 m: %d (%.1f per cent)'
+      % (int((near < 0.15).sum()), len(Zs), 100.0 * (near < 0.15).mean(), int((near < 0.30).sum()), 100.0 * (near < 0.30).mean()), flush=True)
 for i in np.argsort(-ang)[:6]:
     m = 0.5 * (Vw[ks[pairs][i, 0]] + Vw[ks[pairs][i, 1]])
     print('  sharpest %.1f deg at (%.2f, %.2f, %.2f)' % (ang[i], m[0], m[1], m[2]), flush=True)

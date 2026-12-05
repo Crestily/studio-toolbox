@@ -748,3 +748,12 @@ CALIBRATION, because a threshold that has never been applied to a known body is 
 tube was refused by creases (an open mesh has no closed manifold), so the calibration is one clean body deep, not two.
 NEXT: locate the 659 by coordinate (the probe already prints the sharpest six) and compare their positions with the 116 window reveals; and
 calibrate on a second CLOSED body before quoting the check as trustworthy.
+
+### Where the 659 are NOT: not the opening rows
+  fold edges within 0.15 m of a row height (1.58 / 3.98 m per drum): 15 of 659 = 2.3 per cent; within 0.30 m: 201 = 30.5 per cent
+So they are not the reveals' top and bottom edges, which was the leading hypothesis from the z percentiles. The sharpest are exactly 180.0 deg -
+two triangles folded flat against each other - at (-4.49, 10.68, 4.74), (-9.22, 10.66, 1.64), (-7.38, 0.83, 18.48), (6.83, -6.22, 19.08),
+(6.80, -5.52, 18.48). A 180 deg edge is a fold, not a crease: the defect the boolean builder names as "move a sheet, do not weld".
+Per drum 249 / 183 / 150 / 77, none at the drum boundaries (z 8, 16, 24). The 659 is a real property of this body at a 150 deg threshold, and
+what it MEANS for a building with sharp reveals is not yet established - the check needs the second calibration body (a closed clean mesh from
+the repo) before the number is quoted as a finding about the object rather than about the threshold.
