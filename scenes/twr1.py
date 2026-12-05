@@ -423,6 +423,58 @@ if not SECTION_ONLY and not PLATES_ONLY and not NOBAND:
         _fr.append(rail1.loop_curvature(_lb)[0])
 
 
+def _hollow_shell(outer, inner):
+    """A closed hollow tube from two stacks of rings: outer skin, inner skin, and an annular cap at each end.
+
+    `outer` and `inner` are lists of (m,3) arrays, same length and same m, bottom to top. The result is a single closed
+    manifold body with no boolean: the skins are quad strips and the caps close the thickness at the first and last ring,
+    so the wall thickness is real geometry and an opening cut through both skins leaves a tunnel with a lining.
+    """
+    n = len(outer); m = outer[0].shape[0]
+    O = np.asarray(outer); I = np.asarray(inner)
+    V = np.vstack([O.reshape(-1, 3), I.reshape(-1, 3)])
+    oi = lambda i, j: i * m + (j % m)
+    ii = lambda i, j: n * m + i * m + (j % m)
+    F = []
+    j = np.arange(m); j1 = (j + 1) % m
+    for i in range(n - 1):
+        # outer skin, wound so the normal points away from the axis
+        a = i * m + j; b = i * m + j1; c = (i + 1) * m + j1; d = (i + 1) * m + j
+        F.append(np.column_stack([a, b, c])); F.append(np.column_stack([a, c, d]))
+        # inner skin, wound the other way so its normal points into the cavity
+        a2 = n * m + i * m + j; b2 = n * m + i * m + j1
+        c2 = n * m + (i + 1) * m + j1; d2 = n * m + (i + 1) * m + j
+        F.append(np.column_stack([a2, c2, b2])); F.append(np.column_stack([a2, d2, c2]))
+    # caps: the annulus at the first ring faces down, at the last ring faces up
+    for i, up in ((0, False), (n - 1, True)):
+        a = i * m + j; b = i * m + j1; a2 = n * m + i * m + j; b2 = n * m + i * m + j1
+        if up:
+            F.append(np.column_stack([a, b, b2])); F.append(np.column_stack([a, b2, a2]))
+        else:
+            F.append(np.column_stack([a, b2, b])); F.append(np.column_stack([a, a2, b2]))
+    return V, np.vstack(F)
+
+# ---------------------------------------------------------------- the shell
+# A tunnel into stone is not a window. The shell is the building: an outer skin, an inner skin SHELL_T inside it, and an
+# annular cap at the base and the roof, so the wall has a thickness an opening can pass through. Built WITHOUT a boolean:
+# two quad strips and two caps in one closed body. The monolith stays as its own body and is never edited - tonight's
+# measurements and its 83286.32 m3 closure are worth keeping.
+SHELL_T = float(os.environ.get('SHELL_T', 0.40))     # metres of wall
+if os.environ.get('SHELL') == '1':
+    _nring = int(os.environ.get('SHELL_RINGS', 60))
+    _out, _inn = [], []
+    for _u in np.linspace(0.0, 1.0, _nring):
+        _L = _loop(_u)
+        _nn = rail1.loop_normals(_L)
+        _out.append(_L)
+        _inn.append(np.column_stack([_L[:, :2] - _nn[:, :2] * SHELL_T, _L[:, 2]]))
+    _Vs, _Fs = _hollow_shell(_out, _inn)
+    add('shell', (_Vs, _Fs))
+    _st = stats(_Vs, _Fs)
+    print('[shell] T %.2f m, %d rings x %d points: %d verts %d faces | closed %s manifold %s boundary %d non-manifold %d volume %.2f m3'
+          % (SHELL_T, _nring, _L.shape[0], len(_Vs), len(_Fs), _st.get('closed'), _st.get('manifold'),
+             _st.get('boundary_edges', -1), _st.get('nonmanifold_edges', -1), _st.get('volume', float('nan'))), flush=True)
+
 _rss('floor bands + plates')
 if _fr:
     print('[frame] min loop curvature radius over all 31 floor bands=%.2f m vs half width=%.2f m  %s'
@@ -708,7 +760,8 @@ PIER = 0.60                      # metres of wall between openings. The module i
                                  # is narrower than it, so a row of openings leaves a pier instead of butting up
 OPEN_W, OPEN_H = PANEL_W - PIER, 1.20   # metres: one opening at the 3.00 m module, 1.20 m tall, 0.60 m pier
 OPEN_Z = 33.0                    # metres: 3 m above the z=30 terrace, in the shaft wall of the drum above it
-OPEN_DEEP, OPEN_PROUD = 0.60, 0.25   # metres inside the wall, and metres the cutter's outer face stands proud
+OPEN_DEEP = float(os.environ.get('OPEN_DEEP', 0.60))   # metres inside the wall; 0.60 is a pocket, 29.4 is pass-through
+OPEN_PROUD = float(os.environ.get('OPEN_PROUD', 0.25))   # metres the cutter's outer face stands proud
 def _cut_openings():
     import bool1 as B          # imported here, after every module is loaded: importing it at module level hits a
                                # partially initialised module through the core import chain
