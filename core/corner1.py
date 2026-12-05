@@ -64,10 +64,12 @@ import skin1 as SK
 def fillet_union_n(fields, r):
     """min over N fields with the concave junction replaced by a ball of radius r tangent to all of them.
 
-    *** TARGET - NOT IMPLEMENTED: the code here is the Euclidean (90-degree) form; the metric-aware operator described
-    below needs the two unit normals, which this signature does not carry. See skin1.fillet_union. ***
+    N = 2 IS THE CENTRE FORM (skin1.fillet_union: exact rolling-ball radius at every dihedral angle, guarded to solve only
+    outside both operands). N >= 3 IS STILL THE EUCLIDEAN N-NORM BELOW, on purpose: the chair lane measured 0 of 196,939
+    candidate points in three or more pair cones, so the chair has no true triple point and an N-way rule is not required
+    for this body; it is refused where required rather than guessed.
 
-    THE r IS A DISTANCE-SPACE SETBACK, NOT A ROLLING-BALL RADIUS, AND IT EQUALS ONE ONLY AT 90 DEGREES. Measured on the
+    FOR N >= 3: THE r IS A DISTANCE-SPACE SETBACK, NOT A ROLLING-BALL RADIUS, AND IT EQUALS ONE ONLY AT 90 DEGREES. Measured on the
     two-plane control: a nominal 10 realises 10.000 at a 90 degree wall angle, 15.07 at 75, 24.88 at 59.5, 44.58 at 45 and
     101.95 at 30, and the realised section is an ellipse whose curvature radius varies by 1.6x to 4.1x along one fillet. The
     equal-radii corner verification r^3(1-pi/6) = 0.059550 is a statement about THREE ORTHOGONAL PLANES, the one case where
@@ -115,6 +117,16 @@ def _plain(fields):
 
 
 def _two(a, b, r):
+    """two callables go to the CENTRE form (exact radius at every dihedral angle, guarded); the wrapper keeps the bounds"""
+    f = SK.fillet_union(a, b, r)
+    f.bmin = np.minimum(a.bmin, b.bmin)
+    f.bmax = np.maximum(a.bmax, b.bmax)
+    return f
+
+
+def _two_euclid(a, b, r):
+    """the pairwise step of a CHAIN. Its left operand is an already-blended field, NOT a distance, and a centre solve fed a
+    non-distance solves for a FALSE centre, so the Euclidean array step is the only honest thing here. Kept on purpose."""
     def f(P):
         return SK.fillet_union(a(P), b(P), r)
     f.bmin = np.minimum(a.bmin, b.bmin)
@@ -127,7 +139,7 @@ def chained(fields, r, order):
     fs = [fields[i] for i in order]
     acc = fs[0]
     for g in fs[1:]:
-        acc = _two(acc, g, r)
+        acc = _two_euclid(acc, g, r)
     return acc
 
 

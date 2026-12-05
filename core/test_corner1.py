@@ -66,9 +66,15 @@ def main():
     P = np.random.RandomState(0).uniform(-R, R, (200000, 3))
     d = [A(P), B(P), C(P)]
 
-    chk('1 N=2 is skin1.fillet_union exactly',
-          float(np.abs(K.fillet_union_n([A, B], R_F)(P) - SK.fillet_union(d[0], d[1], R_F)).max()) == 0.0,
-          'max difference 0.0')
+    n2 = np.asarray(K.fillet_union_n([A, B], R_F)(P))
+    dc = float(np.abs(n2 - np.asarray(SK.fillet_union(A, B, R_F)(P))).max())
+    eu = SK.fillet_union(d[0], d[1], R_F)
+    out = (d[0] >= 0) & (d[1] >= 0)
+    de = float(np.abs(n2 - eu)[out].max())
+    dsign = int(((n2 < 0) != (eu < 0)).sum())
+    chk('1 N=2 is skin1.fillet_union (centre form) exactly, and the 90-degree form outside both operands to 1e-3, same sign everywhere',
+          dc == 0.0 and de < 1e-3 and dsign == 0,
+          'vs centre form %.1e, vs Euclidean %.1e outside both operands, %d sign differences anywhere' % (dc, de, dsign))
 
     near = sum((x < R_F).astype(int) for x in d)
     sel = near <= 1
@@ -92,7 +98,7 @@ def main():
     def chained_unequal(order):
         acc, name = fs[order[0]], order[0]
         for nxt in order[1:]:
-            acc = K._two(acc, fs[nxt], radii[tuple(sorted((name, nxt)))])
+            acc = K._two_euclid(acc, fs[nxt], radii[tuple(sorted((name, nxt)))])
             name = nxt
         return acc
 
