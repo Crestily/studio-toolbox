@@ -183,8 +183,22 @@ def all_pins():
     return sorted(got)
 
 
+COSTS_FILE = 'pin_costs.json'
+
+
 def _cost(path):
-    """The cost annotation on a pin's own line in pins.txt ('# 69 s'), or None when it has never been measured."""
+    """MEASURED cost first (pin_costs.json, written by every run), then the annotation in pins.txt, then None.
+
+    An unmeasured pin was assumed to cost 10 s, which inflated a unit estimate to 89 s for files that run in under a second and made
+    the window guard refuse a healthy unit. A default assumption standing in for a measurement is the same fault as a bound set from
+    taste.
+    """
+    try:
+        j = json.load(open(os.path.join(ROOT, 'scripts', COSTS_FILE)))
+        if path in j:
+            return float(j[path])
+    except Exception:
+        pass
     try:
         for line in open(os.path.join(ROOT, SET_FILE), encoding='utf-8'):
             body = line.split('#', 1)
@@ -213,7 +227,7 @@ def split_plan(pins, of):
         groups[i].append(q); load[i] += _cost(q)
     for q in sorted(unmeasured):            # a pin with no measured cost joins the lightest group and is named as unmeasured
         i = load.index(min(load))
-        groups[i].append(q); load[i] += 10.0
+        groups[i].append(q); load[i] += 1.0    # an unmeasured pin is assumed at 1 s (measured pins run 0.07-1.5 s); it is named as unmeasured
     return groups, load, unmeasured
 
 
@@ -309,6 +323,7 @@ def main(argv):
     mode = 'check'
     base = None
     grp, of = 1, 1
+    explicit_of = '--of' in list(argv)
     args = list(argv)
     for i, a in enumerate(args):
         if a in ('--check', '--record', '--all', '--list'):
@@ -323,17 +338,27 @@ def main(argv):
             base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith('--') else 'origin/main'
     reg = expected_red()
     pins = all_pins() if mode == 'all' else gate_set()
-    if mode == 'plan' or of > 1:
+    if mode == 'plan' or of > 1 or explicit_of:
         groups, load, unmeasured = split_plan(pins, of)
         if mode == 'plan':
             for k, g in enumerate(groups):
                 print('group %d/%d  %.0f s  %s' % (k + 1, len(groups), load[k], ', '.join(os.path.basename(q) for q in g)))
             if unmeasured:
-                print('UNMEASURED cost (counted as 10 s each): %s' % ', '.join(unmeasured))
+                print('UNMEASURED cost (counted as 1 s each): %s' % ', '.join(unmeasured))
             print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
             return 0
         pins = groups[max(0, min(len(groups) - 1, grp - 1))]
-        print('GROUP %d of %d: %d pins, ~%.0f s' % (grp, of, len(pins), load[grp - 1]), flush=True)
+        # A UNIT WHOSE COST IS NEAR THE WINDOW CANNOT REPORT ITS OWN VERDICT. Refusing here is worth more than any bound: it catches the
+        # fault before it costs a run, on the tool's own arithmetic, instead of after a kill that looks like a red. 30 per cent headroom
+        # because the box swings 2.1x on the same binary (nproc 1, nineteen agents).
+        _window = float(os.environ.get('STUDIO_WINDOW', '118'))
+        _est = load[grp - 1]
+        if _est > 0.7 * _window:
+            print('REFUSED: unit %d of %d is annotated at ~%.0f s against a %.0f s window - within 30 per cent, so it cannot report its own '
+                  'verdict inside the window that runs it. Re-plan with more units (--of %d) rather than raising the bound.'
+                  % (grp, of, _est, _window, of * 2), file=sys.stderr)
+            return 8
+        print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
     scope_note = ''
     if base and mode != 'all':
         pins, skipped, why = scope_pins(pins, base)
@@ -426,6 +451,15 @@ def main(argv):
               'that made it red, the reason and an owner - one line, in the same commit. If the change is intended and the pin '
               'itself is out of date, update the pin in the same commit and run: python3 scripts/pins.py --record', file=sys.stderr)
         return 1
+    try:                                     # record what each pin MEASURED, so the next plan is arithmetic, not an assumption
+        _cf = os.path.join(ROOT, 'scripts', COSTS_FILE)
+        _c = json.load(open(_cf)) if os.path.exists(_cf) else {}
+        for _k, _r in results.items():
+            if _r.get('status') in ('green', 'red'):
+                _c[_k] = round(float(_r.get('seconds') or 0), 2)
+        json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
+    except Exception:
+        pass
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
     _total = sum((r.get('n') or 0) for r in results.values())
     _never = sum(1 for r in results.values() if any('NEVER RAN' in q for q in (r.get('problems') or [])))
