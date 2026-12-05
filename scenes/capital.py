@@ -90,6 +90,8 @@ def volutes():
 # ---- acanthus leaves (p06): a leaf is a thin cupped sheet swept along a rail, two rows of eight by polar_fold. Numbers only.
 LEAF_THICK = 0.010          # sheet thickness, 2.9 cells at h 3.5 mm: the leaf is meant to be resolvable, not a sheet thinner than a cell
 LEAF_CUP = 0.030            # sag of the cup at mid-width, metres
+LEAF_CAP = 'round'          # sweep end cap; the round cap is a half-ellipsoid of the section's bounding box (measured p08: 56 mm thick lens on a 10 mm wall)
+LEAF_OUTLINE_SHIFT = 0.0     # section y shift in units of LEAF_CUP: 0 = p06/p07 (crescent 20-30 mm off the rail axis); 0.8333 puts the centre of the wall on the rail
 LEAF_SCALLOP = 0.16         # edge lobe depth as a fraction of width
 LEAF_ROWS = {   # (rail control points (radius, z), half width at the widest, lobes, angular offset deg)
     # rails pulled in (p07) after the envelope check: p06 rails reached built r 0.627 (102 mm = 22.7 cells over the +-0.525 box). Design error, not a toolbox fault.
@@ -104,7 +106,7 @@ def leaf_outline(m=100, thick=None, cup=None):
     x = np.concatenate([np.linspace(-1, 1, m // 2), np.linspace(1, -1, m // 2)])
     top = 1 - x[:m // 2] ** 2
     bot = (1 - x[m // 2:] ** 2) - thick / cup
-    return np.stack([x, np.concatenate([top, bot])], 1)
+    return np.stack([x, np.concatenate([top, bot]) - LEAF_OUTLINE_SHIFT], 1)
 
 
 def leaf(row, fold=True):
@@ -115,7 +117,7 @@ def leaf(row, fold=True):
         env = np.clip(np.sin(np.pi * np.clip(u * 0.9 + 0.04, 0, 1) ** 0.7), 0.12, 1.0)      # widens from the base, narrows to the tip
         w = w0 * env * (1 + LEAF_SCALLOP * np.cos(2 * np.pi * lobes * u))                              # scalloped edge: `lobes` lobes along the rail
         return w, np.full(np.shape(u), LEAF_CUP), np.full(np.shape(u), 2.0)
-    one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap='round', shape=leaf_outline())
+    one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap=LEAF_CAP, shape=leaf_outline())
     if not fold:
         return one
     def f(P):
