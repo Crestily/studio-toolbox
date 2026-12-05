@@ -847,3 +847,10 @@ Consequences, stated plainly:
 The lesson is the same one as the weld tolerance: a classifier that decides what counts as the same thing decided the answer. A radius-bin
 maximum is not the outer skin. The next run measures depth for every edge from the plan boundary radius computed analytically (flat-face or
 corner-arc solution, vectorised) and redoes the split from that.
+
+### The instrument the next run needs: an analytic plan depth with no binning in it
+core/plandepth.py solves the plan boundary radius per point - flat face h/cos(t), or the corner arc
+(h - c)*sqrt(2)*cos(pi/4 - t) + sqrt(c^2 - ((h - c)*sqrt(2)*sin(pi/4 - t))^2) - with the tangent angle arctan((h - c)/h) deciding which.
+No binning, so two points that share a bin cannot influence each other, which is exactly what went wrong with the radius-bin classifier.
+core/test_plandepth.py pins it: 120 random directions and heights against a numeric ray walk of plan_u agree to under 5 mm, which is the walk's
+own 0.02 m arc sampling; a face centre reads the half width exactly and a diagonal reads (h - c)*sqrt(2) + c exactly.
