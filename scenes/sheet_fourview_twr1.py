@@ -44,10 +44,10 @@ for key, path, label in SRC:
         _d.rectangle([_cx - 8, _cy - 6, _cx + 8, _cy + 6], outline='#c00')
         # the label goes LEFT of the box: on the right it ran past the panel edge and was clipped, which is the same
         # defect as a caption that overlaps its value
-        _pw = _crop.width
-        _d.line([_cx + 8, _cy, _pw - 10, _cy - 14], fill='#c00')
-        for _j, _t in enumerate(('opening z 33.00', 'detail p64')):
-            _d.text((_pw - 6 - _d.textlength(_t, font=F2), _cy - 30 + _j * 13), _t, font=F2, fill='#c00')
+        # THE LABEL GOES IN THE CAPTION BLOCK, NOT IN THE DRAWING. Right-aligning it inside the panel avoided clipping and
+        # then covered the tower at exactly the height it names - the same defect as the plan inset covering the plan.
+        # The caption row is outside the panel, so it can neither clip nor cover; only the leader enters the drawing.
+        _d.line([_cx, _cy + 6, _cx, _crop.height - 2], fill='#c00')
     panels.append((key, _crop, label, int(ys.max() - ys.min() + 1)))
     print('[sheet] %-5s crop %s  subject %d px tall  %.3f m at %.3f px/m' % (key, box, panels[-1][3], panels[-1][3] / px_per_m, px_per_m), flush=True)
 gap = 18
@@ -66,6 +66,8 @@ for i, (key, im, label, hpx) in enumerate(panels):
     ox = 40 + i * (pw + gap)
     img.paste(im, (ox + (pw - im.width) // 2, base_y - im.height))
     dr.text((ox + 4, base_y + 6), label, font=F2, fill='black')
+    if key == 'front':
+        dr.text((ox + 4, base_y + 44), 'opening z 33.00, detail p64', font=F2, fill='#c00')
     dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m' % (hpx, hpx / px_per_m), font=F2, fill='#555')
 # scale bar from the same px/m
 by = base_y + 62
