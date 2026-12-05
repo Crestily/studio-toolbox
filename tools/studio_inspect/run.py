@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """studio_inspect: GLB + provenance.json -> viewer.html, clay sheet, inspection sheet, inspection.json, artifacts.json.
 usage: python3 run.py <provenance.json> <outdir> [--name NAME]   (the GLB is build.mesh next to provenance.json)"""
-import sys, os, json, shutil, subprocess
+import sys, os, json, shutil, subprocess, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from glbio import read_glb, read_scene
 from topo import analyze
 from prov import load, validate, sha256, normalise, norm_refusal
-from pack import build_data, write_viewer
+from pack import build_data, write_viewer, world_matrices
 import wall as wallmod
 import sheets
 
@@ -73,6 +73,75 @@ def joints_for(P, scene, T):
     return out
 
 
+def _axis_world(letter):
+    """the spec table names the axis in the asset's own frame, which is y-up: asset y is the world
+    vertical, asset z is world -y. Return the world axis as a unit triple."""
+    return {'x': (1.0, 0.0, 0.0), 'y': (0.0, 0.0, 1.0), 'z': (0.0, -1.0, 0.0)}.get(str(letter)[-1].lower(), (0.0, 0.0, 1.0))
+
+
+def tree_check(P, scene, T, regs=None):
+    """Two files, one truth. The GLB's node tree is checked against declarations it did not write:
+    the spec table's joints, and the manifest's own measured joint positions. A check that reads its
+    expectation out of the file it is checking cannot see an error in that file - a wrong parent
+    moves the expectation with the error - so these expectations come from outside the tree.
+    Returns (errors, warnings); errors refuse the run."""
+    err = []; warn = []
+    regs = regs or {}
+    nodes = scene['nodes']; byname = {n['name']: i for i, n in enumerate(nodes)}
+    Wm = world_matrices(nodes)
+    declared = {k.split('.')[0] for k in T if k.endswith('.joint_range')}
+    innodes = set(byname)
+    for d in sorted(declared - innodes):
+        err.append('%s: the spec table declares this joint (its .joint_range cell) but the GLB has no node of that name' % d)
+    for n in nodes:
+        nm = n['name']
+        if nm.startswith('j_') and nm not in declared and not any(k.startswith(nm + '.') for k in T):
+            warn.append('%s: a node named like a joint that the spec table says nothing about' % nm)
+    # 1. the node tree's own pivot against the manifest's measured joint position. A wrong parent
+    #    moves a joint by decimetres; this is not a tolerance argument.
+    jx = (P.get('measured') or {}).get('joint_xyz') or {}
+    for nm, want in jx.items():
+        if nm not in byname:
+            err.append('%s: measured.joint_xyz names this joint but the GLB has no such node' % nm); continue
+        W = Wm[byname[nm]]
+        got = [float(W[0][3]), float(-W[2][3]), float(W[1][3])]
+        d = sum((got[i] - float(want[i])) ** 2 for i in range(3)) ** 0.5
+        if d > 1e-3:
+            err.append('%s: the node tree puts this joint at (%.4f, %.4f, %.4f) but measured.joint_xyz says '
+                       '(%.4f, %.4f, %.4f) - %.1f mm apart, which is what a wrong parent or a wrong pivot looks like'
+                       % (nm, got[0], got[1], got[2], want[0], want[1], want[2], d * 1000))
+    # 2. the axis the GLB actually rotates about, against the axis the table declares
+    for a in (scene.get('anims') or []):
+        nm = a.get('node'); quats = a.get('quats') or []
+        if not nm or not quats or (nm + '.joint_axis') not in T: continue
+        comp = [0.0, 0.0, 0.0]
+        for q in quats:
+            for k in range(3):
+                if abs(q[k]) > abs(comp[k]): comp[k] = q[k]
+        n = sum(c * c for c in comp) ** 0.5 or 1.0
+        gl = [c / n for c in comp]
+        world = [gl[0], -gl[2], gl[1]]                      # asset y-up -> world z-up
+        want = _axis_world((T[nm + '.joint_axis'] or {}).get('value'))
+        if abs(abs(world[0] * want[0] + world[1] * want[1] + world[2] * want[2]) - 1.0) > 1e-3:
+            err.append('%s: the GLB sweeps about (%.2f, %.2f, %.2f) in world terms but %s.joint_axis declares %s, '
+                       'which is (%.2f, %.2f, %.2f) - the sliders would turn the wrong way'
+                       % (nm, world[0], world[1], world[2], nm, (T[nm + '.joint_axis'] or {}).get('value'), want[0], want[1], want[2]))
+        # 3. the sweep against the declared range: a disagreement to print, not to refuse on
+        rng = (T.get(nm + '.joint_range') or {}).get('value')
+        if isinstance(rng, list) and len(rng) == 2:
+            ang = []
+            for q in quats:
+                v = sum(q[k] * q[k] for k in range(3)) ** 0.5
+                a2 = 2.0 * math.degrees(math.atan2(v, q[3]))
+                if sum(q[k] * comp[k] for k in range(3)) < 0: a2 = -a2
+                ang.append(a2)
+            lo, hi = min(ang), max(ang)
+            if lo < rng[0] - 0.5 or hi > rng[1] + 0.5:
+                warn.append('%s: the GLB sweeps %.1f to %.1f deg but %s.joint_range is %.1f to %.1f - the animation '
+                            'leaves the declared range, so the sweep is not the limit' % (nm, lo, hi, nm, rng[0], rng[1]))
+    return err, warn
+
+
 def cells_for(P, T):
     """per region: every spec-table cell it reads, grouped by the region prefix of the cell id, worst first"""
     for r in P['regions']:
@@ -104,6 +173,12 @@ def main(provp, outdir, name=None):
     T = spec_table(P, os.path.dirname(os.path.abspath(provp)))
     P = cells_for(P, T)
     J = joints_for(P, scene, T)
+    terr, twarn = tree_check(P, scene, T, regs)
+    if terr:
+        for e in terr: print('ERROR', e)
+        print('contract violated: no artifacts written')
+        return 2
+    for w in twarn: print('WARN ', w)
     A = analyze(regs, {r['id']: r['part'] for r in P['regions']})
     W = wallmod.measure(A)
     P['_notes'] = notes

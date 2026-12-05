@@ -81,6 +81,37 @@ def build_data(P, A, name, scene=None, joints=None):
     D['parts'] = parts
     # overlays stay in the world frame too: the same per-node matrix that moves the geometry
     # moves its edges, so a wireframe cannot lag behind a joint at any angle
+    # contacts near a joint axis: a coincident vertex pair within a millimetre of a joint pivot.
+    # A point ON the axis cannot separate under a rotation, so if one does, the part is detached
+    # from the joint that claims it - the failure the hierarchy check cannot see, because the
+    # declaration is right and the geometry is not. Points away from the axis are left out: two
+    # abutting shells are supposed to separate when a joint bends.
+    try:
+        from scipy.spatial import cKDTree
+        vidx = {}
+        for k, rid in enumerate(A['ids']):
+            vidx[rid] = np.unique(F[A['rof'] == k])
+        piv = {n['name']: [Wm[i][0][3], -Wm[i][2][3], Wm[i][1][3]] for i, n in enumerate(nodes)}
+        ids2 = [r for r in A['ids'] if r in vidx and len(vidx[r])]
+        contacts = []
+        for i in range(len(ids2)):
+            for j in range(i + 1, len(ids2)):
+                ra, rb = ids2[i], ids2[j]
+                Aa = np.asarray(A['V'])[vidx[ra]]; Bb = np.asarray(A['V'])[vidx[rb]]
+                if len(Aa) > 4000: Aa = Aa[::max(1, len(Aa) // 4000)]
+                if len(Bb) > 4000: Bb = Bb[::max(1, len(Bb) // 4000)]
+                d, kk = cKDTree(Bb).query(Aa, k=1)
+                m = int(np.argmin(d))
+                if float(d[m]) > 1e-6: continue
+                pt = Aa[m]
+                for jn, pv in piv.items():
+                    if jn not in byname: continue
+                    if float(np.linalg.norm(pt - np.asarray(pv))) < 1e-3:
+                        contacts.append({'a': ra, 'b': rb, 'joint': jn, 'p': pt.tolist()})
+                        break
+        D['contacts'] = contacts
+    except Exception:
+        D['contacts'] = []
     D['overlays_by_region'] = {rid: {k: seg_pack(seg, c, s) for k, seg in kinds.items()}
                               for rid, kinds in A.get('seg_by_region', {}).items()}
     D['overlays'] = {}

@@ -243,6 +243,19 @@ function selfCheck(){
    parts.forEach((p,i)=>{const moved=now[i]!==base[i], should=down.has(p.node);
     if(moved&&!should) fails.push(j.node+' moved '+p.rid+' which is not downstream of it');
     if(!moved&&should) fails.push(j.node+' did not move '+p.rid+' which is downstream of it');});
+   /* second check, different source: a coincident pair of vertices sitting ON this joint's axis
+      cannot separate when the joint turns. If it does, a part is detached from the joint that
+      claims it - which the declaration check cannot see, because the declaration is right. */
+   for(const c of (D.contacts||[])){
+    if(c.joint!==j.node)continue;
+    const pa=parts.find(p=>p.rid===c.a),pb=parts.find(p=>p.rid===c.b);
+    if(!pa||!pb)continue;
+    const Ma=partM(pa),Mb=partM(pb),cc=D.centre;
+    const x=c.p[0]-cc[0],y=c.p[1]-cc[1],z=c.p[2]-cc[2];
+    const ax=Ma[0]*x+Ma[4]*y+Ma[8]*z+Ma[12],ay=Ma[1]*x+Ma[5]*y+Ma[9]*z+Ma[13],az=Ma[2]*x+Ma[6]*y+Ma[10]*z+Ma[14];
+    const bx=Mb[0]*x+Mb[4]*y+Mb[8]*z+Mb[12],by=Mb[1]*x+Mb[5]*y+Mb[9]*z+Mb[13],bz=Mb[2]*x+Mb[6]*y+Mb[10]*z+Mb[14];
+    const gap=Math.hypot(ax-bx,ay-by,az-bz);
+    if(gap>1.5e-3) fails.push('at '+j.node+' the pair '+c.a+' / '+c.b+' sitting on the joint axis came apart by '+(gap*1000).toFixed(1)+' mm - a part is detached from the joint that claims it');}
    JOINT[j.node].val=save; computeWorld();
   }
  }

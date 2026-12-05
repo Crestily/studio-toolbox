@@ -159,3 +159,37 @@ info line reads "sharp 1,280 open 0 non-manifold 128 AT THE BUILT POSE", with th
 the same body reads 128 built and 2 at base -15 / elbow 90 / head 30. The inspection sheet says
 built pose in the edge-display caption, in the facts row and in panel 11d. An edge count without
 its pose is meaningless because the weld depends on where the surfaces sit.
+
+## 2026-12-05 03:05 - two checks with two sources, and two that had to go
+
+The expectation cannot come from the file being checked. A wrong parent moves the expectation with
+the error, and no tolerance fixes that: at a millimetre from the axis a 30 degree turn separates by
+half a millimetre, so any tolerance loose enough not to cry wolf swallows the fault. So the checks
+now read from a second file.
+
+1. HIERARCHY, GLB against the manifest. For every joint in measured.joint_xyz, the node tree's own
+   world translation of that joint must agree within 1 mm. Proven by negative test: re-parent arm2
+   under j_base in a copy of the GLB (sha256 updated so the contract check passes) and the tool
+   refuses with "j_head: the node tree puts this joint at (0.3000, 0.0000, 0.0180) but
+   measured.joint_xyz says (0.6000, 0.0000, 0.0180) - 300.0 mm apart". 300 mm, not a tolerance
+   argument. The same check covers the declared joints existing as nodes both ways, and the axis
+   the GLB actually sweeps about against <joint>.joint_axis, mapped from the asset frame once.
+
+2. COINCIDENCE ON THE AXIS, in the viewer. A pair of coincident vertices within a millimetre of a
+   joint pivot cannot separate when that joint turns; if it does, a part is detached from the joint
+   that claims it. The lamp yields two such pairs (base|arm1 at j_base, arm2|head at j_head) and
+   neither separates. Points away from the axis are deliberately not tested: two abutting shells
+   are supposed to separate when a joint bends, which is why the first version of this check was
+   wrong at 3.9 mm on arm1|arm2 and was deleted rather than shipped.
+
+TWO MORE THAT DID NOT SURVIVE CONTACT WITH THE BODY, recorded so nobody rebuilds them blind:
+- "the parts on either side of a joint must touch" is false for this lamp: the joint housings are
+  separate collars floating around the arm, 12.0 mm from the base and 4.5 mm from each arm. It
+  would refuse the correct body.
+- the nearest-ancestor formulation has the same fault for the same reason.
+
+WHAT THE CHECKS FOUND ON THE REAL MANIFEST (warnings, not refusals - a spec disagreement, not a
+build fault): j_base sweeps -10 to 105 degrees against a declared range of -15 to 100, and j_head
+sweeps -30 to 90 against a declared range of -90 to 30. The head is not merely outside its range,
+it runs the opposite sign to the declared convention. Either the animation or the joint_zero cell
+is wrong, and the gate agent should say which.
