@@ -2798,3 +2798,37 @@ constants, HCOLLAR_D and HCOLLAR_W, added deliberately for a different defect (t
 The next one-knob run is therefore an ASYMMETRIC collar: keep the depth below the bone axis and drop it above, so
 the joint keeps its material and the poll stops standing above the neck line. That is a scene change, one constant,
 with the jaw's underside and the face as the two controls that must not move.
+
+## 2026-12-04 21:09 - The criterion for the collar's upper half, written BEFORE the counts, and the frame result
+
+THE FRAME RESULT, in the words it needs: a bone axis tilted 17 degrees means a dy in the section frame is not straight
+down, so a section-frame split of the collar gives half a drop and half a lost depth BY CONSTRUCTION. That is not a
+tuning problem, it is the wrong frame, and refusing to tune dy until the number looks right is the difference between
+a fix and a fit. Negative result about the METHOD, separate from the collar: a section-frame split of a tilted bone
+cannot separate upper from lower, at any dy. This line exists to stop the next person trying it.
+
+AND THE DELETION COLUMN REFRAMES THE DEFECT: with the collar gone entirely the poll still stands 14.0 mm above its own
+neck line, so the bulge is 40 mm of collar plus 14 mm of legitimate skull. The collar owns 26 of the 40 mm, not all of
+it, and any fix that drives the number to zero will be removing skull.
+
+THE CRITERION FOR THE UPPER HALF, stated before the three counts are run, because the counts will be read by whoever
+wants a particular answer and a threshold chosen after seeing them is a rationalisation with a decimal point:
+
+  MEASURE: core/census1.py at h = 0.010, cache cleared between settings, three settings - symmetric (HCOLLAR_UP=1.0),
+  upper half off (HCOLLAR_UP=0.0), no collar (HCOLLAR=0.0). Two numbers per setting: the head<-neck junction's own-
+  sheet max dihedral and edge count, and the whole-mesh edge count over 25 degrees.
+
+  THE UPPER HALF IS LOAD-BEARING (parameterise it) if ANY of these holds at upper-off:
+    (i)   the head<-neck own-sheet max dihedral exceeds 25 degrees, the repo's own sharp threshold; or
+    (ii)  the whole-mesh over-25 edge count rises by more than 10 edges above symmetric; or
+    (iii) a sharp edge appears in the junction band where symmetric has none.
+  THE UPPER HALF IS NOT LOAD-BEARING (delete it, do not parameterise it) if none of those holds.
+
+  WHY 10 EDGES, chosen before the numbers: the symmetric whole-mesh count is 251, so 10 is 4 per cent of it, and a
+  40 mm section change at a junction that mattered would move a count of 251 by more than that. If the three settings
+  come out within a few edges of each other, the collar's upper half is not doing joint work at all.
+
+  THE 18-EDGE AND 64-EDGE NUMBERS IN THE SCENE COMMENT (scenes/skin_horse.py lines 39-41) ARE NOT REPRODUCIBLE BY ANY
+  SCRIPT IN THIS TREE - no file references HCOLLAR except my own head2/3/4 and the scene. They were measured by the
+  junction-blend agent and quoted, not owned. They are not the criterion above for exactly that reason: a number
+  whose producing script is not in the repo cannot be re-run against a changed body.
