@@ -13,14 +13,20 @@ sys.path[:0] = [HERE, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'subjects')
 import tree5
 from core12 import mesh_extract, mesh_normals
 from core24 import instances, instance_tint
+from scenecache import region_cached
 
 O = {o.name: o for o in tree5.scene.objs}
 meshes = {}
 for name, ex in tree5.EXTRACT.items():
     regions = ex if isinstance(ex, list) else [ex]
     vs, fs = [], []
-    for rg in regions:
-        vv, ff, nn = mesh_extract(O[name].sdf, rg['lo'], rg['hi'], h=rg['h'], slack=1.25)
+    for _ri, rg in enumerate(regions):
+        # PER-REGION CHECKPOINT (core/scenecache.py). The extraction below is what makes this scene's build exceed a
+        # call. With STUDIO_REGION_CACHE=1 each region is saved under (name, region index) and reloaded on the next run;
+        # with it unset this is the original call, unchanged. A cached build must be proved BIT-IDENTICAL to an uncached
+        # one before any measurement uses it.
+        vv, ff, nn = region_cached('%s_r%d' % (name, _ri),
+                                   lambda rg=rg: mesh_extract(O[name].sdf, rg['lo'], rg['hi'], h=rg['h'], slack=1.25))
         fs.append(ff + sum(len(x) for x in vs)); vs.append(vv)
     meshes[name] = (np.concatenate(vs) if vs else np.zeros((0, 3)),
                     np.concatenate(fs) if fs else np.zeros((0, 3), int))

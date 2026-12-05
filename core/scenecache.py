@@ -113,3 +113,23 @@ def build_or_load(mod_name, cam_pos, clay=False, force=False, quiet=False):
             mod_name, time.time() - t, len(parts), sum(len(p['verts']) for p in parts), key), flush=True)
     save(parts, names, info, key, cam=cam_pos, module=mod_name)
     return parts, names, info
+
+
+def region_cached(key, fn):
+    """Per-REGION checkpoint for a build that cannot finish inside one call.
+
+    Off unless STUDIO_REGION_CACHE=1, and with it off this is exactly fn(): the scene's own code path, unchanged.
+    The caller is responsible for proving the assembled result BIT-IDENTICAL to an uncached build (concatenated arrays
+    and a mesh hash) before any measurement uses it - a cache that is not bit-identical is changing the artefact, and
+    every number taken from it would be a number about the cache.
+    """
+    if os.environ.get('STUDIO_REGION_CACHE') != '1':
+        return fn()
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    stem = os.path.join(CACHE_DIR, 'region_%s' % key)
+    if os.path.exists(stem + '.npz'):
+        z = np.load(stem + '.npz')
+        return z['v'], z['f'], z['n']
+    v, f, n = fn()
+    np.savez_compressed(stem + '.npz', v=np.asarray(v), f=np.asarray(f), n=np.asarray(n))
+    return v, f, n
