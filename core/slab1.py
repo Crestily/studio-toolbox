@@ -15,7 +15,10 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 from core12 import mesh_extract
 
 
-def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pad=3):
+def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pad=None):
+    # pad defaults to 2 * coarse ghost cells. pad=3 with coarse=4 DROPPED 2 faces at one slab seam on a thin swept sheet (capital leaf, h 4.5 mm, slabs 13: 25,202 faces against 25,204 whole-grid; pad 6 and 9 give 25,204). Cause: the coarse-grid culling decides which fine cells are sampled, so a face next to the seam depends on the coarse block beyond it. scripts/slab_face_equal.py reproduces it with pad=3.
+    if pad is None:
+        pad = 2 * coarse
     bmin = np.asarray(bmin, float); bmax = np.asarray(bmax, float)
     if slabs <= 1:
         r = mesh_extract(field, bmin, bmax, h=h, coarse=coarse)
