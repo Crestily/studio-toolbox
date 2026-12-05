@@ -1821,3 +1821,24 @@ TOWER ACCEPTANCE, set by main at 6:13 PM and not negotiable: the tower BUILDS, o
 distance to the other operand and the cell that made parity unstable. A refusal with a named ambiguity is a pass. Nothing is to be tuned to
 make it build. That test has not been run: the tower's builder is not in this tree's boolean scenes as I have them, so the run ends with the
 test written and the tower unmeasured.
+
+## 6:16 PM - the side channel does not survive weld, and the audit caught it before anything else did
+
+Honest correction to the 6:15 entry, which was written before the audit ran: the classification wiring CRASHED every scene in the audit
+(IndexError: boolean index did not match indexed array, 10984 faces against a shorter side array). Cause: _cleanup welds FIRST, and weld
+changes the face count, so a side array built from the assembled pieces no longer indexes the faces it is supposed to describe.
+
+That is the worst failure available in this change - a side array indexed against a different face list would classify the wrong face and
+report a decision it did not make - so the alignment is now checked rather than assumed: if the side channel's length does not match the
+face count after weld, the channel is DROPPED and the operation says so on stderr, and the classification test is off for that operation.
+
+With that in place the audit table is byte-identical to the 6:12 table, scene by scene and to twelve digits. So: the wiring is in, the
+channel is off, and the classification test does not currently fire anywhere. That is the state, and it is stated rather than implied by a
+green table.
+
+NEXT, precisely: make weld report which faces it keeps (or return the mapping) so the side channel can be filtered alongside the faces,
+then re-run the audit and require it to be identical AGAIN before the test is allowed to fire - the same two-step main asked for, and the
+step I skipped between 6:15 and 6:16 by writing the log before running the gate.
+
+THE GATE WORKED: the audit that main insisted on as a precondition is the thing that caught this, one minute after it was pushed, on five
+scenes I would otherwise have declared behaviour-neutral on the strength of one stage table.

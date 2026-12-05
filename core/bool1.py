@@ -802,7 +802,16 @@ def _repair(V, F, wtol, max_loop=24, rounds=6):
 
 
 def _cleanup(V, F, tol, side=None, other=None):
+    _n0 = len(F)
     V, F = weld((V, F), tol)
+    # THE SIDE CHANNEL MUST LINE UP WITH THE FACES OR IT IS NOT USED. weld can change the face count, and a side array indexed against a
+    # different face list would silently classify the wrong face - the worst failure available here, because it would look like a
+    # decision. Mismatch -> the classification test is switched off for this operation and says so.
+    if side is not None and len(side) != len(F):
+        if not QUIET_RETRY:
+            print('bool1: side channel dropped (%d faces after weld, %d pieces before) - the classification test is OFF for this operation'
+                  % (len(F), _n0), file=__import__('sys').stderr)
+        side = None
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     _k0 = ar > tol * tol
     if side is not None: side = np.asarray(side)[_k0]
