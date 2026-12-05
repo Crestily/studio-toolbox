@@ -2158,3 +2158,14 @@ nothing in the output said which branch had been chosen. Pushing main now has to
 AND THE FOURTH, FOUND WHILE LOOKING: the scope fallback landed (e7e9da9) and is proved on a landed commit - with HEAD == origin/main and a
 clean tree, --scope origin/main no longer answers "nothing changed": it falls back to the commit's own parent and reports "the gate itself
 changed (scripts/commit.sh)", which is that commit's own diff. Before the fix that same run said SCOPE EMPTY over the whole trunk.
+
+## The rebase guard was in the path that never runs (2026-12-05, 02:28)
+
+CORRECTION TO MY OWN FIX, twenty minutes old. I added the "refuse when the rebase moved HEAD off the stamped commit" check inside the retry
+loop. Then a real push at 02:26 printed "pushed to main after 2 attempts" and origin received a REBASED commit - the guard had not fired,
+because the first rebase is not in the retry loop at all: it is the `pull --rebase origin "$BRANCH"` that runs before the loop. So the fix
+sat in a path that does not execute, which is the same fault as the checks that never ran in test_sheet1.py, and I shipped it as done.
+
+The check now sits immediately after that first rebase as well (both paths), before anything is pushed. Its refusal is the intended
+behaviour on this repo: on a busy night the push will rebase, refuse, and ask for --gates on the rebased tree. Two gate cycles per push is
+the price of a record that describes the tree that actually went out.

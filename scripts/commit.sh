@@ -606,6 +606,14 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
     fi
     echo "PULL FAILED before the rebase could start (see the git error above). Fix that and rerun." >&2; exit 4
   fi
+  # THE REBASE THAT ACTUALLY FIRES IS THIS ONE, NOT THE ONE IN THE RETRY LOOP. Measured at 02:26: the push said "after 2 attempts", the
+  # commits were rebased here, HEAD moved off the stamped commit, and the push went out with the stamp still matching - the check I put
+  # in the retry loop never ran, because the first rebase happens HERE. A guard in the path that does not execute is the same fault as a
+  # check that never ran. So the stamped commit is verified immediately after this rebase too, before anything is pushed.
+  if [ -s "$STAMP_REF" ] && [ "$(git -C "$ROOT" rev-parse HEAD)" != "$(cat "$STAMP_REF")" ]; then
+    echo "PUSH REFUSED AFTER REBASE (exit 8): the gate stamped $(cut -c1-8 "$STAMP_REF") and the rebase onto origin/$BRANCH moved HEAD to $(git -C "$ROOT" rev-parse --short HEAD). NOTHING WAS PUSHED. The rebased tree has never been gated and a stamp that still matches after the tree moved measures nothing. Run: bash scripts/commit.sh --gates, then bash scripts/commit.sh --push." >&2
+    exit 8
+  fi
   # A rebase rewrites the working tree of ANY other agent mid-run in this clone. Print what came in, with hashes.
   echo "PULL BROUGHT IN (the tree under any running build just changed):" >&2
   git -C "$ROOT" log --oneline "$PRE_PULL..origin/$BRANCH" | sed 's/^/  /' >&2
