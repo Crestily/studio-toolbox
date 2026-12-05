@@ -430,14 +430,20 @@ if PHASE in ('all', 'a'):
     Bx = bool1.box((0, 0, 0), (1, 1.4, 0.8), (3, 3, 3))
     ta, tb = K.SphereTree(*Sp), K.SphereTree(*Bx)
     worst, worst_lb, viol = 0.0, 0.0, 0
+    ncross = flag_mismatch = 0
     for _ in range(40):
         Ra = K.rot_about((0, 0, 0), rng.normal(size=3), rng.uniform(0, 6)); Ra[:3, 3] = rng.normal(size=3) * 0.2
         Rb = K.rot_about((0, 0, 0), rng.normal(size=3), rng.uniform(0, 6)); Rb[:3, 3] = rng.normal(size=3) * 1.2 + np.array([1.8, 0, 0])
         ref = K.mesh_distance((K.apply(Ra, Sp[0]), Sp[1]), (K.apply(Rb, Bx[0]), Bx[1]), on_cross='zero')    # random poses may overlap; tree_distance reads 0 there too, so 0 vs 0 is the comparison
-        worst = max(worst, abs(K.tree_distance(ta, Ra, tb, Rb) - ref))
-        lb = K.tree_distance(ta, Ra, tb, Rb, rel=0.25)
+        tr = K.tree_distance(ta, Ra, tb, Rb, on_cross='zero')            # CCD-style reading, 0.0 on a crossing
+        sd, sc = K.mesh_signed_distance((K.apply(Ra, Sp[0]), Sp[1]), (K.apply(Rb, Bx[0]), Bx[1]))
+        ncross += int(sc)
+        flag_mismatch += int((tr == 0.0) != sc)                              # tree reads 0.0 exactly where the signed call says the bodies penetrate
+        worst = max(worst, abs(tr - ref))
+        lb = K.tree_distance(ta, Ra, tb, Rb, rel=0.25, on_cross='zero')
         viol += int(lb > ref + 1e-12 or lb < ref / 1.25 - 1e-12 - 1e-9 * 0)
     chk('G1 tree distance == brute-force distance on 40 random poses of a sphere and a box (max |diff|)', worst < 1e-12, '%.2e' % worst)
+    chk('G1b the tree reads 0.0 exactly on the poses the signed distance calls penetrating (%d of 40 cross; %d disagreements)' % (ncross, flag_mismatch), flag_mismatch == 0)
     chk('G2 rel=0.25 returns a lower bound within a factor 1.25 of the exact distance on all 40 (%d violations)' % viol, viol == 0)
     SW = K.Assembly()
     SW.add_body('r', bool1.box((0, 0, -1), (1, 1, 1)))
@@ -539,6 +545,23 @@ if PHASE in ('all', 'a'):
         all(v == 0.0 for v in old[8:]) and len(set(np.round(ds[8:], 9))) == 12)
     dc, cc = K.mesh_signed_distance(IA, bool1.box((0, 0, 0), (0.2, 0.2, 0.2)))
     chk('I6 one body wholly inside the other (no surface crossing) is penetration too: crossed, d = -400 mm (at least)', cc and abs(dc + 0.4) < 1e-9, 'd=%.3f mm' % (dc * 1000))
+    ta7, tb7 = K.SphereTree(*IA), K.SphereTree(*IB(-0.003))
+    try:
+        K.tree_distance(ta7, np.eye(4), tb7, np.eye(4), pair=('IA', 'IB')); r8, m8, l8 = False, '', 0.0
+    except K.KinemPenetration as e:
+        r8, m8, l8 = True, str(e), e.lower_bound
+    chk('I7 tree_distance on a 3 mm crossing RAISES (not 0.0) with the pair and "AT LEAST"; on_cross=\'zero\' still reads 0.0 for the CCD loop; a 3 mm gap is exactly 3 mm',
+        r8 and "('IA', 'IB')" in m8 and 'AT LEAST' in m8 and abs(l8 - 0.003) < 1e-9 and K.tree_distance(ta7, np.eye(4), tb7, np.eye(4), on_cross='zero') == 0.0
+        and abs(K.tree_distance(ta7, np.eye(4), K.SphereTree(*IB(0.003)), np.eye(4)) - 0.003) < 1e-9, m8[:70])
+    inner = bool1.box((0, 0, 0), (0.2, 0.2, 0.2))
+    def raises(f):
+        try:
+            f(); return False
+        except K.KinemPenetration as e:
+            return 'inside' in str(e) and abs(e.lower_bound - 0.4) < 1e-9
+    chk('I8 one body wholly inside the other: mesh_distance and tree_distance both REFUSE (no surface crossing, still penetration), lower bound 400 mm',
+        raises(lambda: K.mesh_distance(IA, inner)) and raises(lambda: K.tree_distance(ta7, np.eye(4), K.SphereTree(*inner), np.eye(4)))
+        and K.mesh_distance(IA, inner, on_cross='zero') == 0.0)
 
 print('%d/%d checks passed' % (sum(PASS), len(PASS)))
 if not all(PASS):

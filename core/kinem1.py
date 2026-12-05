@@ -387,17 +387,20 @@ def mesh_distance(M1, M2, upper=None, on_cross='raise', pair=None):
     number, and this function no longer pretends: on_cross='raise' (default) raises KinemPenetration naming `pair` and giving a LOWER
     bound on the depth; on_cross='zero' returns 0.0 and is for a caller that has written down why a crossing only needs to read as
     "not clear" (CCD: a crossing is contact and the decision is d <= tol). A 0.0 therefore never means "interpenetrating" unless the
-    caller asked for it. Use mesh_signed_distance to read the depth. Note: one mesh wholly INSIDE the other is not a crossing of the
-    surfaces and reads as the positive surface-to-surface distance here; mesh_signed_distance reports it as penetration."""
+    caller asked for it. Use mesh_signed_distance to read the depth. One mesh wholly INSIDE the other has no surface crossing, but it
+    is the same failure and is treated the same way (raise, or 0.0 under on_cross='zero')."""
     if on_cross not in ('raise', 'zero'):
         raise KinemError("on_cross must be 'raise' or 'zero', not %r" % (on_cross,))
     with np.errstate(all='ignore'):
         d, crossed = _mesh_dist_x(M1, M2, upper)
+        contained = (not crossed) and _contained(M1, M2)     # containment is a crossing-class event with no crossing: same refusal
+        if contained:
+            d, crossed = 0.0, True
     if crossed and on_cross == 'raise':
         lb = _depth_lower_bound(M1, M2)
-        raise KinemPenetration('meshes cross%s: penetration depth is AT LEAST %.6g (a lower bound, not the depth); '
+        raise KinemPenetration('meshes %s%s: penetration depth is AT LEAST %.6g (a lower bound, not the depth); '
                                "pass on_cross='zero' to read 0.0 on purpose, or use mesh_signed_distance"
-                               % ('' if pair is None else ' for pair %r' % (pair,), lb), lb, pair)
+                               % ('lie one inside the other' if contained else 'cross', '' if pair is None else ' for pair %r' % (pair,), lb), lb, pair)
     return d
 
 
@@ -514,13 +517,29 @@ class SphereTree:
         return np.concatenate([self.order[s:e] for s, e in zip(self.s[nodes], self.e[nodes])]) if len(nodes) else np.zeros(0, int)
 
 
-def tree_distance(t1, P1, t2, P2, upper=None, batch=400000, rel=0.0):
-    """minimum distance between posed bodies via dual traversal of their sphere trees; 0.0 on a crossing. A node pair is discarded
+def tree_distance(t1, P1, t2, P2, upper=None, batch=400000, rel=0.0, on_cross='raise', pair=None):
+    """minimum distance between posed bodies via dual traversal of their sphere trees. A crossing is refused, not clamped: on_cross=
+    'raise' (default) raises KinemPenetration with a lower bound on the depth (and also refuses one body wholly inside the other);
+    on_cross='zero' returns 0.0 on a SURFACE crossing and is for the CCD hot loop, where a crossing is contact and the decision is
+    d <= tol (containment is not tested there: ccd_pair tests it once at t = 0). A node pair is discarded
     only when its sphere lower bound exceeds the best exact distance found, so the minimum cannot be discarded. rel = 0 is exact.
     rel > 0 discards pairs whose bound times (1 + rel) exceeds the best, and returns best / (1 + rel): a LOWER bound on the true
     distance (the true value lies in [that, best]). Far pairs get cheap; a caller that needs the exact value near contact asks again."""
+    if on_cross not in ('raise', 'zero'):
+        raise KinemError("on_cross must be 'raise' or 'zero', not %r" % (on_cross,))
     with np.errstate(all='ignore'):
-        return _tree_distance(t1, P1, t2, P2, upper, batch, rel)
+        d, crossed = _tree_distance(t1, P1, t2, P2, upper, batch, rel)
+        if on_cross == 'zero':
+            return d
+        M1 = (t1.V @ P1[:3, :3].T + P1[:3, 3], t1.F)
+        M2 = (t2.V @ P2[:3, :3].T + P2[:3, 3], t2.F)
+        contained = (not crossed) and _contained(M1, M2)
+    if crossed or contained:
+        lb = _depth_lower_bound(M1, M2)
+        raise KinemPenetration('meshes %s%s: penetration depth is AT LEAST %.6g (a lower bound, not the depth); '
+                               "pass on_cross='zero' to read 0.0 on purpose"
+                               % ('lie one inside the other' if contained else 'cross', '' if pair is None else ' for pair %r' % (pair,), lb), lb, pair)
+    return d
 
 
 def _tree_distance(t1, P1, t2, P2, upper, batch, rel):
@@ -547,7 +566,7 @@ def _tree_distance(t1, P1, t2, P2, upper, batch, rel):
     ga, gb = np.repeat(np.arange(len(ia)), len(ib)), np.tile(np.arange(len(ib)), len(ia))
     crossed, best = _exact_pairs(A[ga], B[gb], best)
     if crossed:
-        return 0.0
+        return 0.0, True
     pi, pj = np.array([0]), np.array([0])
     while len(pi):
         lb = np.linalg.norm(c1[pi] - c2[pj], axis=1) - t1.r[pi] - t2.r[pj]
@@ -575,7 +594,7 @@ def _tree_distance(t1, P1, t2, P2, upper, batch, rel):
                 A, B = tris(t1, P1, t1.order[ra]), tris(t2, P2, t2.order[rb])
                 crossed, best = _exact_pairs(A, B, best)
                 if crossed:
-                    return 0.0
+                    return 0.0, True
         rest = ~both
         pi, pj = pi[rest], pj[rest]
         if not len(pi):
@@ -589,7 +608,7 @@ def _tree_distance(t1, P1, t2, P2, upper, batch, rel):
         a = pi[~split1]; b = pj[~split1]
         ni += [a, a]; nj += [t2.l[b], t2.rt[b]]
         pi, pj = np.concatenate(ni), np.concatenate(nj)
-    return float(best) / (1 + rel)
+    return float(best) / (1 + rel), False
 
 
 
@@ -758,9 +777,9 @@ def ccd_pair(asm, a, b, q0, q1, tol=1e-4, max_iter=100000, stop='raise', use_pro
         if small:      # the tree's per-call overhead loses to brute force on tiny bodies; both are exact and agree (test_kinem1 G)
             # on_cross='zero' ON PURPOSE: in CCD a crossing is contact, and the decision is d <= tol, so 0.0 is the right reading here
             return mesh_distance((apply(Pa, asm.bodies[a][0]), asm.bodies[a][1]), (apply(Pb, asm.bodies[b][0]), asm.bodies[b][1]), on_cross='zero')
-        d = tree_distance(ta, Pa, tb, Pb, rel=FAR_REL)      # a lower bound: sound for the advancement step
+        d = tree_distance(ta, Pa, tb, Pb, rel=FAR_REL, on_cross='zero')      # on_cross='zero' on purpose (see ccd_pair small path); a lower bound: sound for the advancement step
         if d <= NEAR * tol:
-            d = tree_distance(ta, Pa, tb, Pb)               # near contact the decision needs the exact value
+            d = tree_distance(ta, Pa, tb, Pb, on_cross='zero')               # near contact the decision needs the exact value
         return d
 
     if use_profile:
