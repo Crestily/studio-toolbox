@@ -765,3 +765,17 @@ edges, so the tower's 659 is a property of THAT body rather than of the instrume
 reveals is still open, but the number is now quotable as a measurement of the object with its threshold named, which is what a sheet needs.
 LIMIT OF THE CALIBRATION, stated rather than implied: both calibration bodies are coarse (18 and 384 edges) and neither has the tower's mixed
 triangle sizes, so the calibration shows the check does not blanket-fail, not that it is exact at this tessellation.
+
+### The fold coordinates are WORLD, and the folds are on the INNER face of the wall
+Checked against this sheet's own declared radii rather than another tower's. My drums' half widths are 12.30 / 10.10 / 7.90 / 5.70 m with a 5 per cent
+taper and 36 deg of twist over the full height, and the plan is a rounded square, so a radius runs from the half width at a face centre to about
+1.41 x it at a corner. At each fold's own direction and height the wall radius and the distance inside it:
+  (-4.49, 10.68, 4.74)  drum 0: wall 11.94, point 0.354 m inside, ratio 0.970
+  (-9.22, 10.66, 1.64)  drum 0: wall 14.58, point 0.484 m inside, ratio 0.967
+  (-7.38, 0.83, 18.48)  drum 2: wall  7.78, point 0.351 m inside, ratio 0.955
+  (6.83, -6.22, 19.08)  drum 2: wall  9.62, point 0.384 m inside, ratio 0.960
+  (6.80, -5.52, 18.48)  drum 2: wall  9.19, point 0.436 m inside, ratio 0.953
+The wall is declared 0.350 m. Every one of the five sits within 0.35 to 0.48 m of the outer surface, i.e. ON THE INNER FACE of the wall, the
+hollow's own skin. So the frame is world, no conversion is needed before the location run, and the place to look is the inward offset surface -
+which is the surface the scene builds by a normal offset, and the surface whose triangles the boolean has already been shown to move at a 0.52 mm weld.
+The corner figures are approximate to a few centimetres (the ray meets the rounded corner at a 0.50 m step), which does not change the reading.
