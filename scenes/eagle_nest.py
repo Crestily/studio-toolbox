@@ -244,5 +244,20 @@ def main():
     print('== scene: stack %d verts, union %d verts, both in one frame; union shifted %s' % (len(Vstack), len(Uv), SHIFT))
     return V, F
 
+# IMPORTING MUST NOT BUILD. This module used to end with `V, F = main()`, so every import of it built a ten-blade row
+# (over 90 s) and published LAYERS into globals() as a side effect. eagle_wing reads EN.LAYERS, so the name existed only
+# if something else had already run main(): a name that resolves by accident, with the accident load-bearing. The build
+# now happens on the first access to V, F or LAYERS through the module __getattr__ below, so the name is still there for
+# every caller and the import costs nothing.
+def __getattr__(name):
+    if name in ('V', 'F', 'LAYERS'):
+        if 'V' not in globals():
+            v, f = main()
+            globals()['V'] = v
+            globals()['F'] = f
+        return globals()[name]
+    raise AttributeError(name)
 
-V, F = main()
+
+if __name__ == '__main__':
+    V, F = main()

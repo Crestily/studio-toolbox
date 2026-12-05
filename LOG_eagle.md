@@ -2644,3 +2644,23 @@ statement BEFORE the after number. Then the taper (z offset driven by the overla
 Also measured and NOT quoted as a result: a linear ramp across each rectrix's width (k 0 to 1.4 mm) took the side holes
 from 2,619 to about 1,030 px and the hole COUNT from 1,470 to 355, but my edge-gap measure there compared the wrong edges
 of adjacent plates, so the no-interpenetration claim in that probe is unverified and it is not evidence of anything yet.
+
+## eagle_nest built on import and published LAYERS as a side effect; the wing read the accident (Saturday 5 December, 03:08)
+
+scenes/eagle_nest.py ended with `V, F = main()` at module scope, so importing it built a ten-blade row and published
+LAYERS into globals() only as a side effect of that call. scenes/eagle_wing.py line 33 reads EN.LAYERS, so the reference
+existed only if something had already run eagle_nest's main(): a name that resolves by accident, with the accident
+load-bearing. Measured: importing eagle_nest printed the row's own scene output and the whole wing import took over 90 s.
+
+FIX, in the module and not in the scene (the wing scene was not written by me; the module is the eagle's and the defect
+is in it): the module-level build is gone, `V, F = main()` is under an `if __name__ == '__main__'` guard, and a module
+__getattr__ builds on the FIRST ACCESS to V, F or LAYERS and caches the result. Importing must not build; eagle_nest.LAYERS
+must still work for the wing. Both hold:
+
+  import eagle_nest            0.11 s, no build
+  EN.LAYERS                    builds on first access (1.6 s), cached on the second, 10 (V, F) pairs
+  EN.__getattr__('V') / ('F')  same path
+
+RULE, the parent's and the second time tonight: WHEN A STATIC CHECK SAYS A NAME IS MISSING AND THE RUNTIME SAYS IT
+RESOLVES, THE RUNTIME IS USUALLY THE LIAR. A name that exists only after something else ran is not a name, it is an
+ordering assumption.
