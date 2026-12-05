@@ -143,3 +143,44 @@ State after the fix: the four-patch shell is still NOT closed - 8 boundary edges
 corners, where the c=10 loop's own surface height is 10.011 rather than the cap plane's 10.000, so the top rim point and the
 base rim point at the same uv do not coincide. Volume 1369.1021 against the lens 1883.1214, so a 27 % volume error remains
 that the 8-edge sliver does not explain: the shell claim stays OPEN and the curved-to-curved seam is NOT claimed.
+
+## 05:41 - the 27 % is diagnosed: the tops converge first order, the footprint is exact
+
+Question put before the measurement: is the loss the top surfaces under-covering, or the base patches over-covering the loop?
+
+MEASURED, per patch (each patch's own divergence integral, and its xy footprint):
+
+| patch | faces | divergence volume | xy area | int z dA |
+|---|---|---|---|---|
+| topL | 414 | +334.9462 | +213.9487 | +2814.5026 |
+| topR | 405 | +2457.1545 | +212.9509 | +2823.7402 |
+| botL | 414 | -713.1622 | -213.9487 | -2139.4867 |
+| botR | 405 | -709.8363 | -212.9509 | -2129.5090 |
+
+The two footprints sum to 426.8996, which is the loop's own xy area to the last digit, and each base contributes exactly
+-10 x its own footprint. So the bases cover the loop exactly and are not over-covering: the bases are not the error. All of
+the loss is in the tops' surface heights: mean surface height over the footprint 13.2074 at refine=2, where the lens's own
+cap mesh gives 14.4103.
+
+WHICH, THEN: the top patches under-resolve the surface, not the region. Refinement sweep on the same four-patch assembly,
+all closed-shape checks otherwise unchanged (8 boundary edges, 0 non-manifold at every step):
+
+| refine | faces | volume | error vs lens | mean z | seconds |
+|---|---|---|---|---|---|
+| 2 | 1638 | 1369.1021 | -514.0193 (-27.296 %) | 13.2074 | 0.13 |
+| 3 | 4914 | 1613.7801 | -269.3413 (-14.303 %) | 13.7806 | 0.35 |
+| 4 | 14742 | 1743.0419 | -140.0795 (-7.439 %) | 14.0834 | 1.03 |
+
+The error halves per step (ratios 0.524, 0.520). That is FIRST-order convergence, and the reason is structural: patch_tri's
+1-to-3 centroid split adds a vertex but subdivides NO edge, so the longest edge in the patch never shortens. The lens's cap
+mesh refines rings and rim together and converges second order - measured, K = 10/20/40/80 gives 1883.1214 / 1885.2138 /
+1885.7319 / 1885.8602, increments 2.0924 / 0.5181 / 0.1283 (ratios 0.248, 0.248), so its limit is 1885.902 and its own K=10
+value is 2.78 mm3 low. The 1883.1214 I have been quoting as "the lens" is a faceted number too, and the reference is the
+converged 1885.902.
+
+THE TOLERANCE, written before the next shell measurement: the four-patch shell is accepted when |V - 1885.902| <= 0.5 mm3
+(0.027 %) AND boundary edges 0 AND non-manifold edges 0. The numbers in the tables above were taken before this line was
+written and carry no tolerance claim.
+
+NOT YET FIXED, and it is a different function, not a patch: patch_tri needs a conforming edge-bisection refinement (1-to-4
+with neighbour propagation) for curvature to converge second order. Registered as a capability gap.
