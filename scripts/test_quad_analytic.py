@@ -11,10 +11,12 @@ Volume = integral of k*u over the disc = k * c * pi * r^2, by symmetry about u =
 The quadrature's straddling-cell rule is what this tests: the disc's boundary crosses grid cells, and a rule that mishandles them
 shows up here as a bias that does not vanish, not as noise.
 """
+import os
 import sys
 import numpy as np
 
-import trim1_quad as tq
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trim1_quad as tq      # noqa: E402
 
 
 class Plane:
