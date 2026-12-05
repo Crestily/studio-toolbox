@@ -366,3 +366,19 @@ zero_length, and prints it in defect language in BOTH the population line and th
 (ids ...) - the graph has branches with no geometry, which is a growth defect, not a population question". trunk_frac stays at
 1.0. Pinned: 4 terminal nodes with 3 zero length gives 1 twig examined and the defect named, the real twig is still tested and
 still fails, and a graph of only zero-length branches says NO TWIGS EXAMINED with the defect beside it.
+
+## 16:27 - the round cap's known limit is an assertion now (core41.sweep_field)
+Parent, from the capital: cap='round' is a half-ellipsoid sized from the section's BOUNDING (w, h), exact for an elliptical
+section and silently approximate for any other. The leaf passes h = 30 mm on a 10 mm wall, so every leaf ended in a lens 56 mm
+thick, 5.6x the wall, and no render said so.
+sweep_field now REFUSES cap='round' on a section that is not an ellipse within SWEEP_ELLIPSE_TOL (1% of min(w, h)), and the
+message carries the measured deviation in mm and as a fraction of min(w,h), the path position, the section's own description
+(superellipse n, an outline of N points, keys, callable) and the three ways out: cap='flat' (the capital's interim), cap_len to
+state the depth, or SWEEP_CAP=1 for the cap built as the sweep's own limit, which follows the section and is 25 mm wrong near the
+tip. _ellipse_deviation() does the measuring before any build, so the error is known from the section alone.
+Measured: n = 2 -> 1e-17 m (builds); n = 5 on w 10 / h 30 mm -> 5.26 mm, 52.6% of min(w,h), refused; a square outline -> 41% of
+its half-extent, refused; an elliptical outline -> builds.
+Pinned in core/test_cap_ellipse.py (gate set): the deviation function on an ellipse, a superellipse and a square; the elliptical
+section still builds with the field finite in the cap; the refusal names the deviation, the section, the path position, the
+measured 56 mm case and all three ways out; cap='flat' and SWEEP_CAP=1 both pass; an elliptical outline passes and a non-elliptical
+outline is refused as an outline.

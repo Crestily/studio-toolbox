@@ -76,5 +76,17 @@ e.reset()
 r.reset()
 chk('reset clears both the rows and the declarations', r.counts()['declared'] == 0 and r.counts()['evaluated'] == 0, r.counts())
 
+# THE MARGINAL BAND: within one order of magnitude but not reaching the line. Found by mutation - collapsing the band into
+# dead_by_margin survived every other case here, which left a whole state unpinned.
+m = ThresholdRecorder()
+m.check('nearly_there', 3.0, 1.0)                 # min ratio 2.0: connected, close, never reached
+chk('a comparison at twice its threshold is MARGINAL, not dead', m.taxonomy('nearly_there')['state'] == 'marginal',
+    m.taxonomy('nearly_there'))
+chk('and the report says so', 'marginal' in m.report().splitlines()[-1], m.report().splitlines()[-1])
+m.check('far_off', 50.0, 1.0)
+chk('marginal and dead by margin are different rows in one report',
+    m.taxonomy('nearly_there')['state'] != m.taxonomy('far_off')['state'], (m.taxonomy('nearly_there'), m.taxonomy('far_off')))
+chk('coverage counts the marginal one separately', m.counts()['marginal'] == 1 and m.counts()['dead_by_margin'] == 1, m.counts())
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

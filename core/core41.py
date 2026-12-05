@@ -488,6 +488,49 @@ def _superellipse_outlines(n, m=128):
     return np.stack([np.sign(c) * np.abs(c) ** e, np.sign(sn) * np.abs(sn) ** e], -1)
 
 
+SWEEP_ELLIPSE_TOL = float(_os.environ.get('SWEEP_ELLIPSE_TOL', 0.01))   # fraction of min(w, h): how far a section may sit from an ellipse and still get the round cap
+
+
+def _ellipse_deviation(w, h, n=None, outline=None, m=256):
+    """How far a section sits from the ELLIPSE of its own half-extents: (metres, fraction of min(w, h), worst sample).
+
+    The round cap of the default path is a half-ellipsoid of the section's bounding (w, h) - exponent 2 in both section
+    directions - so it ends the sweep in the section's own shape only when that section IS an ellipse. For any other section the
+    end is a shape the section is not, and the size of that error is exactly this deviation: no measurement of the finished mesh
+    is needed to know it before the build. Measured on the capital's leaf: the section passes h = 30 mm on a 10 mm wall, and the
+    end came out a lens 56 mm thick - 5.6 times the wall - because the cap is sized from the bounding box, not the outline.
+
+    w, h, n may be per-path-sample arrays; outline is (len(w), m, 2) unit outlines or None. Returns 0.0 for a true ellipse.
+    """
+    w = np.atleast_1d(np.asarray(w, float)); h = np.atleast_1d(np.asarray(h, float))
+    worst = (0.0, 0.0, 0)
+    if outline is not None:
+        O = np.asarray(outline, float)
+        for i in range(len(w)):
+            p = O[i] * np.stack([w[i], h[i]])
+            r = np.hypot(p[:, 0], p[:, 1])
+            th = np.arctan2(p[:, 1], p[:, 0])
+            r_e = 1.0 / np.sqrt((np.cos(th) / w[i]) ** 2 + (np.sin(th) / h[i]) ** 2)
+            d = float(np.max(np.abs(r - r_e)))
+            if d > worst[0]:
+                worst = (d, d / min(w[i], h[i]), i)
+        return worst
+    nn = np.atleast_1d(np.asarray(2.0 if n is None else n, float))
+    t = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False)
+    c, sn = np.cos(t), np.sin(t)
+    for i in range(len(w)):
+        e = 2.0 / max(nn[min(i, len(nn) - 1)], 0.3)
+        x = np.sign(c) * np.abs(c) ** e * w[i]
+        y = np.sign(sn) * np.abs(sn) ** e * h[i]
+        r = np.hypot(x, y)
+        th = np.arctan2(y, x)
+        r_e = 1.0 / np.sqrt((np.cos(th) / w[i]) ** 2 + (np.sin(th) / h[i]) ** 2)
+        d = float(np.max(np.abs(r - r_e)))
+        if d > worst[0]:
+            worst = (d, d / min(w[i], h[i]), i)
+    return worst
+
+
 SWEEP_OUTLINE_DS = float(_os.environ.get('SWEEP_OUTLINE_DS', 0.0))   # metres of ARC LENGTH between outline points, at most half the extraction cell. 0 = off (keep the outline as given) until the fast path lands
 
 
@@ -593,8 +636,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
     cap_len: None, or the round cap's along-axis depth in METRES (additive: cap_depth keeps its meaning, times min(w, h), and is ignored when cap_len is
     given). A flat fan (h tiny) gets a knife-edge cap from cap_depth * min(w, h); cap_len gives it a real depth.
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
-    cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. KNOWN LIMIT: the round cap is
-    exact only for elliptical sections (n=2); for any other section exponent it is an elliptic approximation of the end.
+    cap_depth * min(w, h) at that end, so an end needs no hand-shrunk radii to avoid a flat disc. THE ROUND CAP IS EXACT ONLY FOR
+    AN ELLIPTICAL SECTION (n = 2), and that is now an ASSERTION, not a comment: a section more than SWEEP_ELLIPSE_TOL (1%) of
+    min(w, h) from the ellipse of its own bounding box is REFUSED, with the measured deviation in mm and as a fraction, the path
+    position, and the three ways out. Measured case: h = 30 mm on a 10 mm wall ended in a 56 mm lens, 5.6x the wall.
     DISTANCE WITH shape=: every shape path (plain outline, key list, callable) measures exact distance in metres to the outline scaled by (w, h). Before this change a
     plain outline used unit-space distance times min(w, h), wrong by up to 23 mm (|grad| 0.2) at w/h = 5: shape1_test now gives +0.0100 where it gave +0.0080.
     The superellipse default (shape=None) used the same flawed first-order distance until SWEEP_METRIC_VERSION 2 (set env SWEEP_METRIC=1 to get the old one back).
@@ -643,6 +688,30 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         SHT, kw_, kh_ = _interp_keys(KEYS, u)
         if kw_ is not None: w, h = kw_, kh_
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
+    if cap == 'round' and not SWEEP_CAP_LIMIT:
+        # A documented "exact only for elliptical sections" is an assertion, not a comment: the cap is a half-ellipsoid of the
+        # section's bounding box, so a section that is not an ellipse gets an end that is not its own shape, and the caller is
+        # the only one who can know whether that matters. Refuse with the measured deviation instead of building it silently.
+        _dv, _fr, _di = _ellipse_deviation(w, h, n, SHT)
+        if _fr > SWEEP_ELLIPSE_TOL:
+            if shape is None:
+                _what = 'a superellipse with n = %.2f' % float(np.atleast_1d(n)[_di])
+            elif callable(shape):
+                _what = 'a callable section'
+            elif isinstance(shape, (list, tuple)):
+                _what = 'a keyed section'
+            else:
+                _what = 'an outline of %d points' % np.asarray(shape).reshape(-1, 2).shape[0]
+            raise ValueError(
+                "cap='round' on a section that is not an ellipse: the round cap is a half-ellipsoid of the section's bounding "
+                "(w, h) with axial depth cap_depth * min(w, h), so it ends the sweep in the ellipse of that bounding box rather "
+                "than in the section's own shape. This section is %s and sits %.2f mm from that ellipse (%.1f%% of min(w,h) = "
+                "%.2f mm) at path position %.3f, against a stated tolerance of %.1f%%. Measured case: a section with h = 30 mm on "
+                "a 10 mm wall ended in a lens 56 mm thick, 5.6x the wall. Ways out: cap='flat' (the interim), cap_len to state the "
+                "cap's depth in metres, or SWEEP_CAP=1 for the cap built as the sweep's own limit, which follows the section and "
+                "is 25 mm wrong near the tip."
+                % (_what, 1000.0 * _dv, 100.0 * _fr, 1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])),
+                   float(u[_di]), 100.0 * SWEEP_ELLIPSE_TOL))
     T, B, N = _frames(P, up)
     if roll is not None:     # twist the section about the path: roll(u) in radians (array or scalar), same sense as B -> N
         rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))

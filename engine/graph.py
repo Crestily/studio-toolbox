@@ -165,11 +165,14 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
     node as thick as the thickest node in the graph; lower trunk_frac when a subject's trunk continuation really is thick, and
     the population line will say what left.
 
-    A ZERO-LENGTH BRANCH IS NOT A TWIG AND IS REPORTED AS A DEFECT, NOT EXCLUDED SILENTLY. The branching agent's tree has 942 of
-    1492 branches at zero length and they are 90 per cent of its terminal nodes: a branch with no geometry cannot have a tube to
-    measure, so it leaves the radius population, and the population line says so in defect language every run - "N terminal nodes
-    are zero length - the graph has branches with no geometry, which is a growth defect, not a population question". A silent
-    exclusion would hide exactly what that agent is fixing.
+    A ONE-INTERNODE BRANCH IS NOT A TWIG, AND IT IS NOT A DEFECT. The branching agent's tree has 942 of 1492 branches with a
+    single node in the path: there is no segment to measure along, so a radius ratio is not defined for them, and they leave the
+    radius population. They are short shoots - spurs - which apple, beech, birch and most bare winter trees carry along every
+    limb; the branching agent has ruled to keep them, mesh them and count them as tips, and meshing them is why the crown now
+    reads full. So the population line states the reason as the population fact it is - "N terminal nodes are one-internode short
+    shoots - no segment to measure, so outside the radius population. Legitimate geometry, not a defect." - and they stay counted
+    so the number stays visible. Defect language is kept for genuine faults (an unwired flag, a declared-but-unread parameter),
+    because stamping a defect on the thing a crown is made of sends the next reader to delete it.
 
     A twig's radius is r0 (where it meets its parent) against the parent's r1 (where the parent ends). Returns dict(leaves,
     examined, terminal_total, excluded, trunk, offenders, worst, verdict, population). Every offender carries its own numbers and
@@ -183,7 +186,7 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
     terminal = [n for n in nodes if n.id not in child and n.parent >= 0 and n.shape == 'seg'
                 and (tag is None or n.tag == tag)]
     if not terminal:
-        return dict(leaves=0, examined=0, terminal_total=0, excluded=[], trunk=0.0, offenders=[], worst=None,
+        return dict(leaves=0, examined=0, terminal_total=0, excluded=[], no_segment=0, trunk=0.0, offenders=[], worst=None,
                     verdict='NO LEAVES FOUND - nothing was checked, which is not a pass',
                     population='0 terminal nodes in the graph')
     trunk = max(max(float(n.r0), float(n.r1)) for n in nodes if n.shape == 'seg') or 0.0
@@ -194,7 +197,7 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
         length = float(np.linalg.norm(np.asarray(n.U, float)))
         if length < min_len:
             zero.append(dict(id=n.id, tag=n.tag, length=length))
-            why = 'length %.3g m is under %.3g m: no tube to measure' % (length, min_len)
+            why = 'length %.3g m is under %.3g m: no segment to measure' % (length, min_len)
         elif (n.tag or '') in structure_tags:
             why = 'tagged %r: structure, not a twig' % n.tag
         elif trunk > 0 and r >= trunk_frac * trunk:
@@ -209,17 +212,17 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
                   % (len(twigs), len(terminal), len(struct),
                      (': ' + '; '.join('%s (%s) r %.4g m - %s' % (e['id'], e['tag'], e['radius'], e['why'])
                                        for e in struct)) if struct else ''))
-    defect = ''
+    note = ''
     if zero:
-        defect = ('%d terminal nodes are zero length (ids %s) - the graph has branches with no geometry, which is a growth '
-                  'defect, not a population question' % (len(zero), ', '.join(str(z['id']) for z in zero[:8])
-                                                         + (', ...' if len(zero) > 8 else '')))
-        population += '\n' + defect
+        note = ('%d terminal nodes are one-internode short shoots (ids %s) - no segment to measure, so outside the radius '
+                'population. Legitimate geometry, not a defect.'
+                % (len(zero), ', '.join(str(z['id']) for z in zero[:8]) + (', ...' if len(zero) > 8 else '')))
+        population += '\n' + note
     if not twigs:
-        return dict(leaves=0, examined=0, terminal_total=len(terminal), excluded=excluded, zero_length=len(zero),
+        return dict(leaves=0, examined=0, terminal_total=len(terminal), excluded=excluded, no_segment=len(zero),
                     trunk=trunk, offenders=[], worst=None, population=population,
                     verdict='NO TWIGS EXAMINED - every terminal node was excluded as structure, so nothing was checked, '
-                            'which is not a pass' + (('; ' + defect) if defect else ''))
+                            'which is not a pass' + (('; ' + note) if note else ''))
     off, worst = [], None
     for n in twigs:
         p = nodes[n.parent]
@@ -236,10 +239,10 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
     verdict = ('PASS: every terminal twig tapers below %.2f of its parent' % frac) if not off else (
         'FAIL: %d of %d terminal twigs do not taper below %.2f of the parent (worst %.2f at %s) - a chain that stopped early'
         % (len(off), len(twigs), frac, worst['ratio'], worst['at']))
-    if defect:
-        verdict += '; ' + defect
+    if note:
+        verdict += '; ' + note
     return dict(leaves=len(twigs), examined=len(twigs), terminal_total=len(terminal), excluded=excluded,
-                zero_length=len(zero), trunk=trunk, offenders=off, worst=worst, verdict=verdict, population=population)
+                no_segment=len(zero), trunk=trunk, offenders=off, worst=worst, verdict=verdict, population=population)
 
 
 def report_terminal(r):

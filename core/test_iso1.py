@@ -67,5 +67,23 @@ for bad, why in ((dict(g=np.zeros((2, 2, 2)), level=5.0), 'level outside the fie
     except ValueError:
         chk('refuses ' + why, True)
 
+# THE GLOBAL WINDING CORRECTION: the same surface with the field's SIGN INVERTED. Every other case here is built with the
+# inside negative, and per-tet orientation happens to come out outward for those, so deleting the correction survived the whole
+# pin. A field whose inside is POSITIVE is the case that needs it - found by mutation.
+n = 61                                                  # the grid has to SPAN the sphere: at n = 48 the box stops at +0.34 m and
+x = np.linspace(-0.6, 0.6, n)                           # the surface is cut, which reads as a closed lens of half the volume
+X, Y, Z = np.meshgrid(x, x, x, indexing='ij')
+g_inv = 0.5 - np.sqrt(X ** 2 + Y ** 2 + Z ** 2)          # inside is positive: the opposite sign convention
+Vi, Fi = iso1.isosurface(g_inv, lo=(-0.6,) * 3, h=0.02, level=0.0)
+voli = iso1._volume(Vi, Fi)
+chk('an inverted field still gives a POSITIVE volume (the correction is doing the work)', voli > 0, round(voli, 5))
+chk('and the same sphere volume as the normal sign, to 2%', abs(voli - 4.0 / 3.0 * np.pi * 0.5 ** 3) / (4.0 / 3.0 * np.pi * 0.5 ** 3) < 0.02,
+    round(voli, 5))
+tri = Vi[Fi]
+nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+cen = tri.mean(axis=1)
+chk('its faces point OUTWARD, not merely consistently',
+    float(np.mean(np.einsum('ij,ij->i', nrm, cen))) > 0, float(np.mean(np.einsum('ij,ij->i', nrm, cen))))
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

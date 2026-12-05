@@ -111,5 +111,21 @@ chk('declared: the tear doubles instead of closing, and both counts are reported
 chk('declared: the verdict still says refine1 does not repair a torn mesh', 'does not repair' in it['verdict'], it['verdict'][:80])
 chk('declared: the input defect is on the record', it['input_defect'] and 'non-manifold' in it['input_defect'], it['input_defect'])
 
+# EXACTLY THREE FACES ON ONE EDGE is the smallest tear there is, and it is the case a definition of "non-manifold" has to get
+# right: > 2 counts it, > 3 misses it. Found by mutation - the > 3 definition survived the doubling case above, because that
+# mesh happened to carry a four-face edge too.
+V3_, F3_ = box()
+edge = (int(F3_[0][0]), int(F3_[0][1]))
+apex = int(np.argmax(np.linalg.norm(V3_ - V3_[edge[0]], axis=1)))     # a vertex away from the edge, so only that edge gains a face
+Ft3 = np.vstack([F3_, np.array([[edge[0], edge[1], apex]], np.int64)])
+c3 = R._closed(Ft3)
+chk('a mesh with one three-face edge is non-manifold exactly once',
+    c3['nonmanifold'] == 1 and c3['boundary'] > 0, c3)
+try:
+    R.refine(V3_, Ft3, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
+    chk('three faces on one edge refuses, and the count is one', False)
+except ValueError as e:
+    chk('three faces on one edge refuses, and the count is one', '1 non-manifold edge ' in str(e), str(e)[:100])
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

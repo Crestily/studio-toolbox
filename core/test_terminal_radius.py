@@ -56,21 +56,23 @@ chk('trunk_frac 0.5 excludes the measured blunt stub, and the population says so
     r_half['verdict'].startswith('NO TWIGS EXAMINED') and '0.72 of the trunk' in r_half['population'], r_half['population'])
 chk('at the default it stays in the population and fails', G.terminal_radius(tree(0.329))['verdict'].startswith('FAIL'))
 
-# ZERO-LENGTH BRANCHES: the branching agent's tree has 942 of 1492 branches at zero length, 90 per cent of its terminal nodes.
-# They are not twigs (no tube to measure) and they are NOT silently dropped: the population line names them as a growth defect.
+# ONE-INTERNODE SHORT SHOOTS: the branching agent's tree has 942 of 1492 branches with a single node in the path. They are not
+# twigs (no segment to measure) and they are NOT silently dropped, and they are NOT a defect: they are the spurs a crown is made
+# of. The population line states the population fact and stays counted.
 g = G.Graph()
 t = g.add('trunk', 'seg', (0, 0, 0), (0, 0, 0.454), r0=0.454, r1=0.454)
 g.add('stub', 'seg', (0, 0, 0.454), (0, 0, 0.1), r0=0.329, r1=0.329, parent=t.id, rel='branch')
 for k in range(3):
     g.add('dead', 'seg', (0, 0, 0.3), (0, 0, 0.0), r0=0.01, r1=0.01, parent=t.id, rel='branch')
 rz = G.terminal_radius(g)
-chk('a zero-length branch is out of the radius population', rz['terminal_total'] == 4 and rz['examined'] == 1,
+chk('a one-internode short shoot is out of the radius population', rz['terminal_total'] == 4 and rz['examined'] == 1,
     (rz['terminal_total'], rz['examined']))
-chk('and it is counted, not absorbed', rz['zero_length'] == 3, rz['zero_length'])
-chk('the population line calls it a growth defect, not a population question',
-    '3 terminal nodes are zero length' in rz['population'] and 'growth defect' in rz['population'], rz['population'])
+chk('and it is counted, not absorbed', rz['no_segment'] == 3, rz['no_segment'])
+chk('the population line states the population fact and does not call it a defect',
+    '3 terminal nodes are one-internode short shoots' in rz['population'] and 'Legitimate geometry, not a defect' in rz['population']
+    and 'defect, not' not in rz['population'].replace('Legitimate geometry, not a defect', ''), rz['population'])
 chk('the verdict carries it too, so it is on the line people read',
-    'growth defect' in rz['verdict'] and rz['verdict'].startswith('FAIL'), rz['verdict'][:90])
+    'short shoots' in rz['verdict'] and rz['verdict'].startswith('FAIL'), rz['verdict'][:90])
 chk('the real twig is still tested', rz['offenders'] and rz['offenders'][0]['id'] == 1, rz['offenders'])
 
 gz = G.Graph()
@@ -78,8 +80,9 @@ t = gz.add('trunk', 'seg', (0, 0, 0), (0, 0, 0.454), r0=0.454, r1=0.454)
 for k in range(5):
     gz.add('dead', 'seg', (0, 0, 0.3), (0, 0, 0.0), r0=0.01, r1=0.01, parent=t.id, rel='branch')
 rz2 = G.terminal_radius(gz)
-chk('a graph of only zero-length branches says nothing was checked and names the defect',
-    rz2['verdict'].startswith('NO TWIGS EXAMINED') and '5 terminal nodes are zero length' in rz2['verdict'], rz2['verdict'])
+chk('a graph of only short shoots says nothing was checked and says why',
+    rz2['verdict'].startswith('NO TWIGS EXAMINED') and '5 terminal nodes are one-internode short shoots' in rz2['verdict'],
+    rz2['verdict'])
 
 # a chain of three: only the terminal one is a leaf, and the ratio is against ITS parent, not the trunk
 g = G.Graph()
@@ -90,6 +93,17 @@ rr = G.terminal_radius(g)
 chk('only the end of a chain is a leaf', rr['leaves'] == 1, rr['leaves'])
 chk('the ratio is against the leaf\'s own parent', rr['verdict'].startswith('FAIL') and abs(rr['worst']['parent_radius'] - 0.5) < 1e-12,
     rr['worst'])
+
+# THE PARENT'S RADIUS IS TAKEN WHERE THE PARENT ENDS (r1), not where it starts: on a tapering parent the two differ by a factor
+# and the verdict flips. Found by mutation: swapping r1 for r0 survived every other case in this pin.
+g = G.Graph()
+a = g.add('trunk', 'seg', (0, 0, 0), (0, 0, 1), r0=0.5, r1=0.2)
+g.add('twig', 'seg', (0, 0, 1), (0, 0, 1.2), r0=0.15, r1=0.05, parent=a.id, rel='branch')
+rt = G.terminal_radius(g)
+chk('a twig at 0.75 of a tapering parent FAILS (against r1, not r0)', rt['verdict'].startswith('FAIL'), rt['verdict'][:80])
+chk('the offender quotes the parent END radius', abs(rt['worst']['parent_radius'] - 0.2) < 1e-12, rt['worst'])
+chk('against the parent start radius it would have passed, so this case is the one that separates them',
+    rt['worst']['radius'] / 0.5 < 0.6, rt['worst']['radius'] / 0.5)
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

@@ -109,4 +109,24 @@ nd = L.taxonomy(m_nd)['states']
 chk('not read + MOVES -> NON-DETERMINISTIC BUILD, never a pass', nd['UNREAD_MOVES'] == 'non_deterministic', nd)
 chk('the counts add up to the declared constants', sum(tx['counts'].values()) == len(tx['static']['declared']), tx['counts'])
 
+# THE TAXONOMY ITSELF, which is a different path from check(): a validated parameter the builder READS is CONNECTED, UNPROVEN
+# and must never drift into live. Found by mutation - that drift survived every case above, because none of them called
+# taxonomy() at all.
+path2 = _os.path.join(d, 'scene_taxonomy.py')
+open(path2, 'w').write(textwrap.dedent('''
+    import numpy as np
+    HEIGHT = 2.0
+    UNREAD = 7.0
+    def mesh():
+        if HEIGHT != 2.0:
+            raise ValueError('validated: only 2.0 builds')
+        return (np.array([[0, 0, 0], [HEIGHT, 0, 0], [0, 1, 0]], float), np.array([[0, 1, 2]]))
+'''))
+spec2 = importlib.util.spec_from_file_location('scene_taxonomy', path2)
+mod2 = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(mod2)
+tax = L.taxonomy(mod2)['states']
+chk('a validated parameter the builder reads is CONNECTED, UNPROVEN', tax.get('HEIGHT') == 'connected_unproven', tax)
+chk('and never drifts into live', tax.get('HEIGHT') != 'live', tax)
+chk('a declared constant nothing reads is DEAD BY PATHWAY', tax.get('UNREAD') == 'dead_by_pathway', tax)
+
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

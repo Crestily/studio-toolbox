@@ -5,6 +5,7 @@ core/test_iso1.py
 core/test_closure_rays.py
 core/test_terminal_radius.py
 core/test_thresholds.py
+core/test_cap_ellipse.py
 core/test_refine1.py
 core/test_sheet1.py
 core/test_precond1.py
