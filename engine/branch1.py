@@ -898,7 +898,7 @@ class Network:
                            float(np.mean(area)) if area else float('nan'), len(area))
         return rows
 
-    def apply_profile(self, kinds=('stem',), end_ratio=0.45, power=0.7):
+    def apply_profile(self, kinds=('stem',), end_ratio=0.45, power=0.7, fade_to_law=0.0, fade_power=1.0, law=None):
         """A declared radius profile along a branch: the radius at its end as a fraction of its start, and the
         curve between. The pipe distribution decides the ratios between levels; this decides the shape along a
         level, which the pipe cannot - a chain with one child per node is a cylinder, and a trunk whose crown
@@ -916,7 +916,17 @@ class Network:
                 continue
             t = s / s[-1]
             r0 = float(self.r[path[0]])
-            self.r[path] = r0 * (1.0 - (1.0 - float(end_ratio)) * t ** float(power))
+            _rp = r0 * (1.0 - (1.0 - float(end_ratio)) * t ** float(power))
+            # A PROFILE THAT REPLACES THE LAW OWNS THE SHAPE WHETHER OR NOT IT SHOULD. Measured: on the stem the
+            # final radius sat at 2.99x its pipe value at the base and 7.3x at the top, because the profile is a
+            # height curve and the pipe value collapses toward the top while the curve does not. The blend below
+            # hands the branch back to the law over its length with a declared exponent: at t = 0 the profile
+            # decides, at t = 1 the law decides, and fade_to_law = 0 leaves the old behaviour untouched.
+            if law is not None and float(fade_to_law) > 0.0:
+                _w = float(fade_to_law) * t ** float(fade_power)
+                _lw = np.maximum(np.asarray(law, float)[path], 1e-9)
+                _rp = _rp * (_lw / np.maximum(_rp, 1e-9)) ** _w
+            self.r[path] = _rp
         n_clamped = 0
         for i in self._topo_nodes():
             q = self.parent[i]

@@ -253,6 +253,15 @@ def build(verbose=True):
     def fvol(P):
         return crown_v(P)
 
+    # EVERY STAGE'S RADIUS, kept so a final radius can be split into the factor each stage applied. A product
+    # with no factors names the biggest aggregate, not the owner (measured: the stem profile looked like the owner
+    # of a 7.3x inflation at one node while its band median was 1.24).
+    RCP = {}
+    def _snap(_n):
+        RCP[_n] = np.asarray(net.r, float).copy()
+    globals()['_RCP'] = RCP
+    globals()['_SNAP'] = _snap
+
     def fw(P):
         # THE CROWN IS A SHELL, NOT A BALL. A branch grows toward foliage, and a real crown is a surface of
         # foliage with wood and air inside it; the interior is not what a branch is reaching for. Geometrically
@@ -483,6 +492,7 @@ def build(verbose=True):
 
     # ---------------------------------------------------------------- 3 taper
     net.pipe(exponent=PIPE_N, tip_radius=float(os.environ.get('PIPE_TIP_R','0.0028')), base_radius=R_STEM, axial_taper=AXIAL_TAPER).stage('pipe radii')
+    globals()['_RCP']['pipe'] = np.asarray(net.r, float).copy()
     # THE LEADER MUST TAPER TO A TWIG. Appended as plain nodes it took the pipe's radius and came out as a thick
     # bare club standing out of the crown - measured in p57. Its radius now runs from the trunk's own top radius
     # down to a twig radius over the appended run.
@@ -501,7 +511,10 @@ def build(verbose=True):
         net.r[br['path']] = np.maximum(net.r[br['path']], 0.006)
     net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine')).stage('kinds')
     if STEM_END_RATIO < 0.999:
-        net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER)
+        net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER,
+                          fade_to_law=float(os.environ.get('PROFILE_FADE', '0.0')),
+                          fade_power=float(os.environ.get('PROFILE_FADE_P', '1.0')),
+                          law=getattr(net, 'r_pipe', None))
         net.stage('stem profile')
     # NO GEOMETRIC MINIMUM RADIUS. A clamp changes the object to make a picture: at 41.4 px/m a 6 mm twig is
     # 0.49 px, and raising the radius to 12.1 mm to reach one pixel rewrote the radius profile that every other
@@ -663,12 +676,14 @@ def surfaces(net, verbose=True):
     _st = float(os.environ.get('SWEEP_STATION', '0.0'))
     _ms = int(os.environ.get('SWEEP_MAXSIDES', '22'))
     import os as _os
+    globals()['_RCP']['pre_trunk'] = np.asarray(net.r, float).copy()
     _ts = float(_os.environ.get('TRUNK_SCALE', '1.0'))
     if _ts != 1.0:
         # TRUNK DIAMETER OVER HEIGHT IS A DECLARED RATIO, NOT AN EMERGENT ONE. Measured before this: trunk
         # diameter just below the first branch 0.990 m on a 17.00 m tree = 5.8% of height, against 2-3% for a
         # real tree. Scaling every radius keeps every proportion and moves only that ratio.
         net.r = net.r * _ts
+        globals()['_RCP']['trunk'] = np.asarray(net.r, float).copy()
     # THE BUMP MUST BE IN THE RADIUS BEFORE THE SWEEP. Measured: with the call below the sweep, BUMP_H 0.12
     # and BUMP_H 0.0 gave byte-identical renders, and 887 departures were 'bumped' in a field the mesh
     # never read. Any number measured on net.r after the sweep describes a surface the render lacks.
@@ -796,6 +811,20 @@ def surfaces(net, verbose=True):
         for _i in range(len(net.P) - 1, -1, -1):
             _k3 = _kk.get(_i, [])
             _nt2[_i] = sum(_nt2[_k3]) if _k3 else 1.0
+        _RCP2 = globals().get('_RCP', {})
+        if _RCP2:
+            print('  factor rows (pipe bottom-up -> pipe end -> profile -> trunk -> final), axis fork children:')
+            for _i in _chain:
+                _kd = _kk.get(_i, [])
+                if len(_kd) < 2:
+                    continue
+                for _c2 in sorted(_kd, key=lambda k: -float(net.r[k])):
+                    _v = [float(_RCP2.get(_nm, net.r)[_c2]) for _nm in ('pipe', 'profile', 'trunk')]
+                    _rb = float(getattr(net, 'r_pipe', net.r)[_c2])
+                    print('    z %6.2f %s  pipe_bu %.4f  pipe_end %.4f (x%.2f)  profile %.4f (x%.2f)  trunk %.4f  final %.4f'
+                          % (float(net.P[_i][2]), 'cont' if _c2 == sorted(_kd, key=lambda k: -float(net.r[k]))[0] else 'lat ',
+                             _rb, _v[0], _v[0] / max(1e-9, _rb), _v[1], _v[1] / max(1e-9, _v[0]), _v[2],
+                             float(net.r[_c2])))
         for _i in _chain:
             _kids = _kk.get(_i, [])
             if len(_kids) < 2:
@@ -840,6 +869,7 @@ def surfaces(net, verbose=True):
     _br = sum(1 for _k in MESHES if _k not in ('ground', 'collar'))
     # THE STAGE-ORDER ASSERTION. The ledger says what each stage wrote; this checks that nothing wrote the radii
     # after the last stamped stage, which is the failure mode that bit twice (the bump erased by the sweep, the
+    globals()['_RCP']['profile'] = np.asarray(net.r, float).copy()
     # leader taper overwritten by apply_profile). A mesh built from a radius array that no stage claims is a mesh
     # nobody can attribute, and that is worth failing on rather than printing and moving past.
     import hashlib as _hash

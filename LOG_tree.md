@@ -1514,3 +1514,25 @@ the two widens exactly where the tree should be handing over to the pipe law.
 
 Also recorded, because it is the cleanest statement of which term does what: with the collar clip off, the max gain
 column is identical (0.1200) and only the tail moves, because the cap min(h, k*ratio) binds in the bulk.
+
+## The multiplier decomposed into stage factors: the profile owns the stem, and the band median could not see it
+Each stage now snapshots its radius (`_RCP`: pipe bottom-up, pipe end, profile, pre_trunk, trunk). Factors at the
+axis fork children, working config:
+
+    z      side  pipe_bu  pipe_end (x)  profile (x)  trunk  final
+    4.19   cont  0.2069   0.2613  1.26  0.4909  1.88  1.0    0.4909
+    4.19   lat   0.0028   0.0048  1.71  0.0048  1.00  1.0    0.0048
+    5.95   cont  0.1866   0.2099  1.12  0.4796  2.28  1.0    0.4796
+    5.95   lat   0.0636   0.1091  1.71  0.1222  1.12  1.0    0.1222
+    8.76   cont  0.0531   0.0721  1.36  0.3873  5.37  1.0    0.3873
+    8.76   lat   0.1651   0.1260  0.76  0.1260  1.00  1.0    0.1260
+
+The profile is the owner: x1.88 at z 4.19 rising to x5.37 at z 8.76, and it is the last stage that moves these radii
+(TRUNK_SCALE is 1.0 here). The band median of 1.24 was not a counter-argument: `apply_profile(kinds=('stem',))`
+touches stem branches only, so the 7617 nodes in the z 8-10 band are almost all laterals that the profile never
+sees. An aggregate median over a band cannot see a factor that acts on one kind of branch.
+
+The two sides of the top fork are moved in opposite directions by different stages: the tip-heavy lateral (681 tips)
+is THINNED 24% by pipe's own smoothing/accumulate/axial_taper (x0.76), while the tip-poor continuation is inflated
+x5.37 by the profile. That is why the radius-continuity walk follows the thin-tipped child and ends in a blunt stub:
+the walk is reading the profile, not the tip load.
