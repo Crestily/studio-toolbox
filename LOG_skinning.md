@@ -2041,3 +2041,66 @@ joint's radius can: reach = 1.5 x max(rp, rc, rho) = 113 mm at the jaw, which le
 0.00 mm at 10 of 13 joint types.
 NOT DONE: any change to the default (reach is core blending, main decides); the 0.5 mm z grid that would settle
 the 3 mm underside bump; the lateral outline at z levels for the cheek, which is next.
+
+## The lateral outline at z levels: the jaw's root is 46 mm proud of the head's cheek (core/cheek1.py, cheek2.py)
+
+Instrument: at each (x, z) on a 2 mm y grid, the largest |y| with material, for the head field, the jaw field
+and net.field. The head and jaw columns are raw fields, so they cannot change with reach: they are the
+instrument's own control, and they came back identical to 0.000000 mm at 1.5 and 4.0. Good instrument.
+
+WHERE THE JAW IS OUTSIDE THE HEAD (jaw_w - head_w, mm; positive = the jaw pokes out of the head's side):
+   z\x    0.90   0.93   0.96   0.99   1.02   1.05   1.08   1.11   1.14
+  1.44      -      -      -      -      -      -    +42    +14      0
+  1.47      -      -      -      -      -    +34    +12      0    -16
+  1.50      -      -      -      -    +32    +12      0    -24      -
+  1.53      -      -    +46    +24    +10     -4    -30      -      -
+  1.56    -18    +32    +18     +6     -8    -32      -      -      -
+  1.59    -68    -10      0    -10    -34      -      -      -      -
+  1.62      -      -    -34    -46      -      -      -      -      -
+The jaw's surface is outside the head's along a DIAGONAL BAND from (x 1.08, z 1.44) up to (x 0.93, z 1.56).
+That band is a crossing ring: the jaw's surface leaves the head's side surface through it, and a ring where two
+surfaces cross is a crease by construction. This is the cheek/angle defect, located.
+cheek2.py, bisected to 0.05 mm at five stations - the step is 46 mm, 23 cells of the 2 mm grid, not a grid artefact:
+  (0.960, 1.530) head half-width 26.75, jaw 73.04, jaw - head +46.29
+  (1.020, 1.500)                 33.98       64.07            +30.09
+  (1.080, 1.440)                  8.25       50.63            +42.38
+  (0.930, 1.560)                 36.19       68.47            +32.27
+  (1.110, 1.470)                 45.45       45.29             -0.16   (the band's edge, where they cross)
+THE CAUSE IS THE JAW'S ROOT SECTION, NOT THE BLEND. The jaw's root radius is 82 mm and at the jaw's own height
+(z 1.53) the head is only 26.75 mm half-wide, because that is 75 mm above the head's underside where its section
+is narrow. The scene's own comment (scenes/skin_horse.py, line 73) compares the jaw's 0.082 root radius against
+the head's 0.068-0.075 MAX half-width, which is the head at its centre height; at the height where the jaw
+actually leaves, the head is 26.75. So the comment's qualitative claim is right and its numbers understate the
+step by a factor of three.
+
+CORRECTION TO THE COMMENT AUDIT ABOVE, in place: I closed that audit as "wrong on the day it was written". The
+part I audited - comparing the jaw's root radius against the head's half-width AT ITS OWN u = 0 - is still a
+comparison at two places and still a fault. But the conclusion it draws, "the jaw is WIDER than the head it
+leaves, so its surface runs out through the head's side surface", is CONFIRMED here by measurement, and by more
+than it claims: 46 mm, not 7 to 14 mm. The audit's verdict was too broad; the fault was in the arithmetic, not
+in the geometry it described.
+
+CORRECTION TO "REACH 1.5 OPENS NOTHING", in place: the crease test searched the corner only within 2.5 x rho of
+each joint point (135 mm at the jaw) and marked a row DIFFERENT PLACE when the corner moved radially by more
+than 1 mm. At the jaw the corner moved 91.1 -> 88.5 mm and sharpened 28.1 -> 35.9 deg/step at 1.5, and I excluded
+it on that flag. The lateral outline shows that ring is the same physical feature at both settings - the fill
+moves the corner 2.6 mm outward, which is what filling it means - so the exclusion was too strict and the
+comparison is valid. Corrected verdict: reach 1.5 leaves 10 of 13 joint types unchanged to 0.005 mm, and at the
+jaw it SHARPENS the crossing ring by 7.8 deg/step. That is a real cost, and it is at the ring the lateral
+outline just located.
+
+AND THE ADDED WIDTH AT THE CHEEK IS TWO THINGS, not one. blended - max(head, jaw), mm:
+  at reach 4.0, up to 24 mm; at reach 1.5, up to 22 mm. But the 22 mm at 1.5 is at the BACK of the head
+  (x 0.90-0.96, z 1.62-1.68), which is the head<-neck joint (q at 0.900, 1.660, reach 154 mm at 1.5), not the jaw.
+  Along the FRONT of the cheek (x 1.05-1.14, z 1.44-1.50) the added width at 4.0 is 4 to 16 mm and at 1.5 it is
+  ZERO. Largest |blend(4.0) - blend(1.5)| on the grid: 16.0 mm at (z 1.47, x 1.11).
+So my prediction P2 ("reach does not change the cheek") is FALSIFIED: the fillet's footprint on the cheek
+reaches 160-210 mm from the joint, where the mask falls off, so the front of the cheek is the muzzle's problem
+in a second place. What survives at 1.5 is the near field (the head-neck fillet); what vanishes is the far field.
+And where it survives, 4.0 adds material outside BOTH raw surfaces - construction again, up to 24 mm of it.
+
+WHAT THIS MEANS FOR THE DEFECT. Entry 2 is not one defect. The muzzle's +24 mm and the cheek's +46 mm step are
+both consequences of one thing: the jaw's root is far too big for the head at the height where it leaves. The
+fillet is being asked to hide a section error, and at 4.0 it does so by constructing 16-24 mm of material; at
+1.5 it stops constructing and leaves the crossing ring sharp. Neither reach is the fix. The fix is the jaw's root
+section, which is a scene knob (HJAW_SCALE), not core blending - and that is the next one-knob run.
