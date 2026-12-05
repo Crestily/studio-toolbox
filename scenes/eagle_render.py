@@ -154,8 +154,12 @@ def main():
         # 0.026 m inset framed in a 520 px box is 20000 px/m and was killed at the settings that render the whole bird.
         # The estimate is printed and refused above RENDER_POINT_CEILING, before anything is sampled.
         _area = 0.0
-        for (Vx, Fx) in ([(V, F)] if 'body' in SHOW else []) + [v for v, f in (getattr(m, 'EXTRA_PARTS', None) or [])] \
-                + [v for v, f in (getattr(m, 'LAYERS', None) or [])]:
+        # THE PAIRS, NOT THE VERTEX ARRAYS. This loop used to unpack [v for v, f in parts] - a list of VERTEX ARRAYS - as
+        # (Vx, Fx), so with --box and any extra part it raised "too many values to unpack (expected 2)" instead of
+        # printing its estimate. The pre-flight gate crashed on exactly the renders it exists to guard, and it only ever
+        # ran when --box was given, which is why nobody had hit it. A gate that raises is not a gate.
+        for (Vx, Fx) in ([(V, F)] if 'body' in SHOW else []) + list(getattr(m, 'EXTRA_PARTS', None) or []) \
+                + list(getattr(m, 'LAYERS', None) or []):
             _t = np.asarray(Vx)[np.asarray(Fx)]
             _area += 0.5 * np.linalg.norm(np.cross(_t[:, 1] - _t[:, 0], _t[:, 2] - _t[:, 0]), axis=1).sum()
         _span = float(np.max(hi - lo))
