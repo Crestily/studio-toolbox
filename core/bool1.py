@@ -815,15 +815,28 @@ def split_margins(A, B, R):
     Pa, Qa = ed(A); Pb, Qb = ed(B)
     S = np.vstack([Pa, Pb]); E = np.vstack([Qa, Qb])
     tr = cKDTree((S + E) / 2); V = _asmesh(R)[0]
-    _, idx = tr.query(V, k=3); out = []
+    tv = cKDTree(np.vstack([Pa, Pb]))          # every operand vertex: a split landing near one is the degenerate coincidence
+    _, idx = tr.query(V, k=3); out = []; fv = []
     for v, ii in zip(V, idx):
         for j in ii:
             a, b = S[j], E[j]; ab = b - a; L2 = ab @ ab
             t = float((v - a) @ ab) / L2; d = float(np.linalg.norm(v - (a + np.clip(t, 0, 1) * ab)))
             if d <= 1e-6 * np.sqrt(L2):
-                if 1e-12 < t < 1 - 1e-12: out.append(min(t, 1 - t))
+                if 1e-12 < t < 1 - 1e-12:
+                    out.append(min(t, 1 - t))
+                    dvv, _ = tv.query(v)
+                    fv.append(float(dvv) / np.sqrt(L2))     # distance to the nearest operand vertex, in edge lengths
                 break
-    return np.array(out)
+    out = np.array(out); fv = np.array(fv)
+    try:                                            # record both comparisons in the shared instrument, if it is importable
+        from engine.thresholds import REC
+        if len(out): REC.check('bool1/split_edge_param', float(out.min()), MARGIN_TOL)
+        if len(fv): REC.check('bool1/split_to_operand_vertex', float(fv.min()), MARGIN_TOL)
+    except Exception:
+        pass
+    LAST['split_min_margin'] = float(out.min()) if len(out) else None
+    LAST['split_min_to_vertex'] = float(fv.min()) if len(fv) else None
+    return out
 
 
 def _defects(M):

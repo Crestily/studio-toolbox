@@ -693,3 +693,16 @@ same three vertices with opposite orientation parity).
 So the unconditional fin drop has one live instance on the current tree, at 64x18 level 0 blades 7+8, and on 28x10 it is defensive.
 The 28x10 claim from the earlier entry is withdrawn in the direction the sweep shows: no fin appears there at all, with or without the
 fix, so nothing about 28x10 demonstrates the fix.
+
+## 4 Dec 4:17 PM - split margins wired into engine/thresholds.py: the vertex-distance comparison catches the degeneracy, the edge-parameter one does not
+
+split_margins() now records two comparisons through REC.check, both with MARGIN_TOL as the threshold:
+  bool1/split_edge_param        - min(t, 1-t) along the operand edge the split lies on
+  bool1/split_to_operand_vertex - distance from the split point to the NEAREST OPERAND VERTEX, in edge lengths
+Eagle crossing pair, one union:
+  min edge-parameter margin 0.00406 (bottomed out, never near the threshold)
+  min distance to an operand vertex 0.0 (a split landing EXACTLY on an operand vertex)
+So the answer to "does the split plane outrank the endpoint distance" is yes, and the reason is concrete: the vertex-distance metric
+sees the degenerate coincidence at exactly 0.0, while the edge-parameter metric bottoms out at 4e-3 and reports nothing unusual. The
+endpoint distance is the wrong quantity - what matters is whether a split lands on a vertex of the other mesh, not how far along its
+own edge it sits.
