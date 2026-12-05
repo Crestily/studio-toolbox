@@ -284,7 +284,12 @@ def main():
     if len(panels) >= 1:
         cols = 1 if len(panels) == 1 else 2
         rows = (len(panels) + cols - 1) // cols
-        sheet = Image.new('RGB', (cols * W, rows * H), (250, 250, 250))
+        # A SHEET THAT CANNOT SHOW A PROPERTY MUST SAY SO. No view in a four-view of a bird is ACROSS the span, so the
+        # wing's section cannot appear in any of them: the front view looks along the body axis, which is the chord
+        # direction, so 33 mm of humerus is 11 px. A reader who is not told will read the absence as the property.
+        CAPTION = opt.get('--caption', '')
+        cap_h = 26 if CAPTION else 0
+        sheet = Image.new('RGB', (cols * W, rows * H + cap_h), (250, 250, 250))
         d = ImageDraw.Draw(sheet)
         for k, (vn, img, ppm_v) in enumerate(panels):
             x, y = (k % cols) * W, (k // cols) * H
@@ -303,6 +308,9 @@ def main():
             d.line([bx, by - 5, bx, by + 5], fill=(40, 40, 40), width=2)
             d.line([bx + bar_px, by - 5, bx + bar_px, by + 5], fill=(40, 40, 40), width=2)
             d.text((bx + bar_px + 8, by - 6), '%.0f mm' % (1000 * bar_m), fill=(40, 40, 40))
+        if CAPTION:
+            d.rectangle([0, rows * H, cols * W - 1, rows * H + cap_h - 1], fill=(232, 232, 232))
+            d.text((10, rows * H + 7), CAPTION, fill=(30, 30, 30))
         sp_path = os.path.join(outdir, 'sheet%s_p%02d.png' % (('_' + tag) if tag else '', int(pas)))
         sheet.save(sp_path)
         print('wrote %s' % os.path.basename(sp_path))
