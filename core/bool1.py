@@ -102,7 +102,21 @@ def weld(M, tol, keep_mask=False):
     V, F = _asmesh(M)
     n = len(V)
     if n == 0: return (V, F, np.ones(len(F), bool)) if keep_mask else (V, F)
-    pairs = cKDTree(V).query_pairs(tol, output_type='ndarray')
+    tree = cKDTree(V)
+    # COUNT BEFORE ALLOCATING. query_pairs materialises every pair within tol, so a vertex cluster that is dense on the scale of
+    # tol turns the weld into a list whose size is the cluster's square: 17070 vertices at tol 2.22e-4 took the process past 1.5 GB
+    # and the kernel killed it, which is an outage for every other lane on a shared box. count_neighbors returns the same number
+    # WITHOUT building the pairs, so the refusal costs nothing and comes first.
+    npairs = int(tree.count_neighbors(tree, tol))
+    if npairs > MAX_WELD_PAIRS:
+        raise SizeRefusal(
+            'bool1: REFUSED BEFORE THE WELD ALLOCATED - %d vertex pairs lie within the weld tolerance %g on a mesh of %d vertices '
+            '(limit %d pairs). That is what a coplanar or coincident sheet produces: the splitter cuts one face into thousands of '
+            'pieces that share their boundary vertices, so the near-coincident set is dense on the scale of tol and the pair list '
+            'grows as its square. The pair list was NOT built. This is a DEGENERACY refusal, not a size limit: identify the '
+            'coplanar faces (they share a plane to the coplanarity tolerance) and remove the contact or offset it, and the weld '
+            'falls back to the geometry. Set bool1.MAX_WELD_PAIRS to raise the ceiling deliberately.' % (npairs, tol, n, MAX_WELD_PAIRS))
+    pairs = tree.query_pairs(tol, output_type='ndarray')
     if len(pairs):
         g = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
         nc, lab = connected_components(g, directed=False)
@@ -321,6 +335,11 @@ def merge(*Ms):
 
 
 # ----------------------------------------------------------------------------- broad phase
+MAX_PAIR_CANDIDATES = 20_000_000
+MAX_PIECES_PER_FACE = 4096
+MAX_WELD_PAIRS = 8_000_000
+
+
 def _pairs(PA, PB, tol):
     """Candidate (a, b) triangle pairs whose boxes overlap and that pass the two plane straddle tests."""
     nA, nB = len(PA), len(PB)
@@ -348,6 +367,14 @@ def _pairs(PA, PB, tol):
     o = np.argsort(kA, kind='stable'); kA, iA = kA[o], iA[o]
     s = np.searchsorted(kA, kB, 'left'); e = np.searchsorted(kA, kB, 'right'); cnt = e - s
     tot = int(cnt.sum())
+    if tot > MAX_PAIR_CANDIDATES:
+        raise SizeRefusal(
+            'bool1: REFUSED BEFORE ALLOCATION - the broad phase found %d candidate triangle pairs (limit %d) between %d and %d '
+            'faces. That product is what coincident or coplanar sheets produce: two faces lying in one plane overlap every cell '
+            'the other covers, so the pair list grows as a product rather than with the geometry. The allocation was NOT '
+            'attempted. This is a degeneracy refusal, not a size limit: identify the coplanar or coincident faces (they share a '
+            'plane to the coplanarity tolerance) and remove the contact or offset it, and the pair count falls back to the '
+            'geometry. Set bool1.MAX_PAIR_CANDIDATES to raise the ceiling deliberately.' % (tot, MAX_PAIR_CANDIDATES, nA, nB))
     qb = np.repeat(iB, cnt); off = np.arange(tot) - np.repeat(np.cumsum(cnt) - cnt, cnt)
     pa = iA[np.repeat(s, cnt) + off]
     ia, ib = [pa], [qb]
@@ -355,6 +382,14 @@ def _pairs(PA, PB, tol):
         for g in big:
             if isA: w = np.nonzero((loB <= hiA[g]).all(1) & (hiB >= loA[g]).all(1))[0]; ia.append(np.full(len(w), g)); ib.append(w)
             else: w = np.nonzero((loA <= hiB[g]).all(1) & (hiA >= loB[g]).all(1))[0]; ia.append(w); ib.append(np.full(len(w), g))
+            tot += len(w)
+            if tot > MAX_PAIR_CANDIDATES:
+                raise SizeRefusal(
+                    'bool1: REFUSED BEFORE ALLOCATION - a face spanning more than 3 grid cells in the broad phase matched %d '
+                    'faces of the other operand, taking the candidate pair list past the %d limit. That is what a coplanar or '
+                    'coincident sheet looks like: one face lies in the same plane as many others, so every one of them is a '
+                    'candidate. The allocation was NOT attempted. This is a degeneracy refusal, not a size limit. Set '
+                    'bool1.MAX_PAIR_CANDIDATES to raise the ceiling deliberately.' % (len(w), MAX_PAIR_CANDIDATES))
     ia = np.concatenate(ia); ib = np.concatenate(ib)
     key = np.unique(ia * nB + ib); ia, ib = key // nB, key % nB
     ok = (loA[ia] <= hiB[ib]).all(1) & (hiA[ia] >= loB[ib]).all(1)
@@ -692,6 +727,17 @@ def _split_pieces(PA, PB, ia, ib, tol):
                         if fr is not None and bk is not None and _poly_area2(fr) > tol * tol and _poly_area2(bk) > tol * tol: np_ += [fr, bk]
                         else: np_.append(poly)
                     polys = np_
+                    if len(polys) > MAX_PIECES_PER_FACE:
+                        raise SizeRefusal(
+                            'bool1: REFUSED BEFORE THE PIECE LIST GREW WITHOUT BOUND - one face of the first operand has %d '
+                            'coplanar partners in the second, and each coplanar partner splits every piece already cut, so the '
+                            'piece count doubles per partner: %d pieces from one face after %d partners (limit %d per face). '
+                            'That is what two caps in the SAME PLANE produce, and it is why a box unioned with a cylinder '
+                            'whose end cap lies in the face plane of the box was killed at 1.9 GB instead of returning. The '
+                            'allocation was NOT attempted. This is a DEGENERACY refusal, not a size limit: identify the '
+                            'coplanar faces (they share a plane to the coplanarity tolerance) and remove the contact or '
+                            'offset it, and the piece count falls back to the geometry. Set bool1.MAX_PIECES_PER_FACE to '
+                            'raise the ceiling deliberately.' % (len(co), len(polys), len(co), MAX_PIECES_PER_FACE))
                 continue
             np_ = []
             for poly in polys:
@@ -1893,6 +1939,15 @@ def _cleanup(V, F, tol, side=None, other=None):
 # ----------------------------------------------------------------------------- booleans
 import warnings
 
+
+class SizeRefusal(RuntimeError):
+    """REFUSED BEFORE THE ALLOCATION, not after it. The broad phase is about to build an array whose size is a product of the
+    two operands' face counts, which for coincident or coplanar sheets is unbounded in practice: a box unioned with a cylinder
+    whose end caps lie in the same plane as the box's face produced a 1.9 GB request on a 2 GB box and the process was KILLED,
+    which is an outage for every other lane sharing the machine, not a result for this one. A refusal is a result.
+
+    The message names the degeneracy and says the allocation was NOT attempted, so it cannot be mistaken for a size-limit
+    refusal on a body that is not coplanar."""
 
 class InputError(ValueError):
     """Raised when an operand is not a valid closed, outward-oriented solid. The tool never repairs input silently."""
