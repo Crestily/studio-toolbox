@@ -3763,3 +3763,30 @@ clean pairs, no weld and a perfect operand).
 
 Also on the record: the boolean makes 225 boundary edges and the repair closes 192 of them to a floor of 33. The "33" quoted all night was
 the repair's residual, never the boolean's output, and the repair's 192 includes holes the boolean made far from the cut.
+
+## 12:44 AM — the far-field holes are withdrawn; the raw output strands three islands at the cut
+Tree 2f83be4, all numbers one session, stone 360000 faces / cutter 16 faces, `_bool_once(stone, cutter, 'subtract')`.
+
+**WITHDRAWN: "the subtract deletes two stone triangles far from the cut."** A stage trace of the whole `_bool_once` body, with a presence test for each target triangle at every stage (face sets keyed by vertices rounded to 1e-9 m), shows both triangles present at every stage and in the final mesh:
+
+| stage | faces | bnd | farA | farB |
+|---|---|---|---|---|
+| S0 merged piece list | 360234 | 1080702 | present | present |
+| S1 after weld | 360208 | 224 | present | present |
+| S2 area filter tol^2 | 360207 | 225 | present | present |
+| S3 repair inside cleanup | 360279 | 33 | present | present |
+| S4 area filter tol^2*0.01 | 360271 | 45 | present | present |
+| S5 duplicate-triple filter | 360271 | 45 | present | present |
+| S6 compacted | 360271 | 45 | present | present |
+| S7 guarded second repair | 360277 | 33 | present | present |
+| S8 final | 360277 | 33 | present | present |
+
+Both target triangles also have all three of their stone neighbours present in the raw and in the final mesh (farA face 1620, neighbours 421/1623/1621; farB face 276822). How the wrong claim was built: nearest-vertex query -> those three vertices treated as the hole's vertices -> a face on those vertices not found in the output read as "deleted". Only the first step was measured.
+
+**The far-field 3-edge loops do not exist in the pipeline's output.** The 9-loop decomposition (189 + six 6s + two 3s) was measured on the 360205-face / 231-boundary-edge configuration with the in-cleanup repair disabled. That is a diagnostic configuration, not the shipped path. In the raw pipeline output the loops are one 132-edge ring (extent 26.1 x 16.8 x 1.26 m, centroid (3.65, 0.84, 32.94)) plus six 5-edge loops, all six at the cutter's floor/head planes (z 32.437 / 33.517, extent 0.15 x 0.25 x 0.42).
+
+**NEW: the raw output has four components, not one.** Stone 1 component. Raw (weld + first area filter, before any repair) 360207 faces, 4 components: 360196 + islands of 4, 4 and 3 faces. All three islands lie in the cutter's z band, z 32.4108 to 33.6, x -9.69 to 16.30, y -7.30 to 9.49, i.e. on the cutter's floor and head planes. Island areas run from 6.05e-05 to 3.02e+01 m^2, so an island is not a sliver cluster: each contains large stone faces stranded with a few tiny pieces. Final mesh after repair: 1 component, 360277 faces, 33 boundary edges in loops of 17, 6, 4, 4, every loop centroid at z 32.4-33.3.
+
+So the repair does not only close holes: it absorbs three stranded components. What the shipped subtract actually does is split the stone's own faces on the cutter's floor and head planes and fail to stitch the pieces back to their neighbours.
+
+Confirmed in the same trace, unchanged: the duplicate-triple filter drops 0 faces; the second area filter drops exactly 8 faces (areas 1.5e-15 to 3.2e-18, centroids all at z 32.4 or 33.3) and takes 33 boundary edges to 45; the guarded second repair takes 45 back to 33.
