@@ -32,9 +32,13 @@ FIX_LAST = {}
 COMMIT_POLICY = 'strict'   # strict = all-or-nothing per pass (rolled back if the pass would raise boundary or non-manifold edges);
                            # lenient = commit anyway and let the next rung try to clear what the pass introduced. Both are policies, not
                            # facts: measured 6:37 PM, every rollback on the tower pair was an IMPROVED pass discarded for a new defect.   # per-call record of _fix_tjunctions: refused faces (as vertex triples), replaced faces, skipped splits
-RESTORE_REFUSED = True  # a refused split puts its parent face back. MEASURED 6:24 PM on the tower's first subtract: with the restore the
-                        # pair refuses at 10 boundary edges in THREE closed loops, without the fix at all it refuses at 3 in ONE loop. So the
-                        # restore is worse on that body; the flag exists to measure the ordering fix alone.
+RESTORE_REFUSED = False  # a refused split puts its parent face back. MEASURED FALSE IS BETTER ON ALL THREE BODIES THAT EXERCISE IT:
+                        #   tower first subtract   5 boundary edges with restore off, 10 with restore on (6:26 PM)
+                        #   spiral stair (coarse)  6 with restore off, 32 with restore on (6:56 PM, guard reverted)
+                        #   test_bool1_perm operand A  6 with restore off, 960 with restore on (6:57 PM, guard reverted)
+                        # The flag was turned on at 39bfc0d to keep a refusal from losing the face it cut. It keeps that face and leaves
+                        # a hole instead. Off by default until a body shows a case where it helps. Every number above was measured with
+                        # REPAIR_ON_DEFECT off and COMMIT_POLICY strict.
 TJ_PREDICATE = 'centroid'  # centroid | allverts. THE GEOMETRY QUESTION STAYS OPEN AND IS NOT A RULING: a centroid inside is not a
                             # triangle inside, since a straddling face can have its centroid in while two vertices are out, and dropping
                             # it would remove surface the result needs. 'allverts' (drop only when all three vertices are inside) is
@@ -107,16 +111,49 @@ def _compact(V, F):
 
 
 def orient(M):
-    """Flip every shell whose signed volume is negative (shells = vertex-connected components)."""
+    """Orient every shell OUTWARD or INWARD by NESTING PARITY (main, 6:41 PM).
+
+    The old rule flipped every shell whose own signed volume was negative. That is a LOCAL decision about a GLOBAL fact: on a body
+    with a cavity the inner shell is SUPPOSED to be negative, so the old rule turned the cavity inside out and the wall stopped
+    existing. Measured on the hollow shell in tests/data/bool1_hollow_then_cut.npz: volume 609.204150 -> 8326.488004, per-shell
+    [+4467.8461, -3858.6419] -> [+4467.8461, +3858.6419]; the arithmetic closes exactly (4467.8461 - 3858.6419 = 609.2042 and
+    4467.8461 + 3858.6419 = 8326.488), so this is not a tolerance question.
+
+    A shell contained by an ODD number of other shells is a cavity and must point inward; an even number means outward. The parity is
+    counted against SHELLS, not faces or regions. Containment is the module's own ray test; a shell whose test raises is counted in
+    LAST['orient_ambiguous'] rather than being guessed.
+    """
     V, F = _asmesh(M)
     n = len(V)
+    if n == 0 or len(F) == 0: return V, F
     g = coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(n, n))
     nc, lab = connected_components(g, directed=False)
     comp = lab[F[:, 0]]
     p = V[F]
     vol = np.bincount(comp, np.einsum('ij,ij->i', p[:, 0], np.cross(p[:, 1], p[:, 2])) / 6, nc)
-    flip = vol[comp] < 0
-    F = F.copy(); F[flip] = F[flip][:, [0, 2, 1]]
+    shells = [np.nonzero(comp == c)[0] for c in range(nc)]
+    depth = np.zeros(nc, np.int64); amb = 0
+    span = float(np.linalg.norm(V.max(0) - V.min(0))) or 1.0
+    for c in range(nc):
+        fs = shells[c]
+        ar = np.linalg.norm(np.cross(p[fs, 1] - p[fs, 0], p[fs, 2] - p[fs, 0]), axis=1)
+        f0 = int(fs[int(np.argmax(ar))]); tri = p[f0]
+        nrm = np.cross(tri[1] - tri[0], tri[2] - tri[0]); ln = float(np.linalg.norm(nrm))
+        q = tri.mean(0) + (1e-7 * span) * (nrm / ln if ln > 0 else np.array([0.0, 0.0, 1.0]))
+        for d in range(nc):
+            if d == c: continue
+            fd = shells[d]
+            try:
+                if bool(inside((V, F[fd]), q[None, :], method='parity')[0]): depth[c] += 1
+            except Exception:
+                amb += 1
+    LAST['orient_ambiguous'] = amb
+    LAST['orient_depth'] = depth.tolist()
+    flip = np.zeros(nc, bool)
+    for c in range(nc):
+        want_negative = (depth[c] % 2 == 1)
+        if (vol[c] > 0) == want_negative: flip[c] = True
+    F = F.copy(); F[flip[comp]] = F[flip[comp]][:, [0, 2, 1]]
     return V, F
 
 
@@ -755,21 +792,15 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 # anything. Measured 6:37 PM: 424 refusals on the tower pair, all ten sampled through the edge clause, none through
                 # the key clause; the pass could not close a fan and the last four rungs added nothing. Now it compares the whole
                 # oriented triangle: same three vertex ids, same winding. That is STRICTER about real duplicates and correct about fans.
-                # AN EDGE MAY CARRY AT MOST TWO FACES. That is the real constraint the old directed-edge clause stood in for, and it is
-                # exact: measured 6:39 PM, dropping the clause outright let the pass emit a third face on an edge (nm 0 -> 5, 2, 4, 6 ...)
-                # and every pass was then rolled back; keeping it refused every neighbour in a fan. So the test is neither: refuse a piece
-                # only when adding it would push an edge past two faces, or when the exact same triangle is already present.
-                _over = False
-                for _i in range(3):
-                    _u = (min(tr[_i], tr[(_i + 1) % 3]), max(tr[_i], tr[(_i + 1) % 3]))
-                    if _ecnt.get(_u, 0) >= 2: _over = True; break
-                if _k in _newk:
-                    _clause = 'key'
-                elif _over:
-                    _clause = 'edge_count'
-                else:
-                    _clause = None
-                if _k in _newk or _over:
+                # REVERTED (main, 6:54 PM). The narrowing below (exact triangle plus an edge-count-of-two constraint) was measured on the
+                # tower pair as IDENTICAL to this test and on two other bodies as catastrophic: the perm test's operand went from 6 open
+                # boundary edges at f246633 to 960 with the narrowing, and the spiral stair's newel/tread union from 6 to 32. A guard
+                # change that costs 954 edges on a body the audit did not cover is not a guard. The original directed-edge clause is
+                # restored verbatim, and what survives of the reading is only this: THE CLAUSE DOES REAL WORK AND NOBODY HAS YET
+                # MEASURED WHICH CONSTRAINT IT STANDS IN FOR. Do not narrow it again without a body where this test fails and the
+                # narrowing does not.
+                _clause = 'key' if _k in _newk else ('directed_edge' if any(_de in _newdir for _de in _ds) else None)
+                if _clause is not None:
                     _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause)
                     FIX_LAST.setdefault('stuck', []).append(dict(clause=_clause, tri=tuple(int(x) for x in tr), face=tuple(int(x) for x in F[f]),
                         edges=[(min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])), _ecnt.get((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), 0)) for _i in range(3)]))
