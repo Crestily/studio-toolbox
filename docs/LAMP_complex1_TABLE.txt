@@ -1,0 +1,55 @@
+CONTROL (must refuse, and does): refused: 5 necessary DOF(s) unresolved: base.form; head.form; j_base.joint_range, j_elbow.joint_range, j_head.joint_range; head.open_closed; scope.overall_reach
+asked (necessary and unresolved before answers): 5
+counts after answers: {'User Supplied': 6, 'Rule Derived': 2, 'Assumed': 27, 'Unresolved': 0, 'cells': 35, 'policy': 'a prediction derives after 3 clean cases on 2 objects', 'questions': 0}
+overridden: 0 (no answer differs from a rule-derived value: no Ledger record exists for this object)
+rules that fired: R-plane-ground, R-units
+inventory (Gate): ['arm1', 'arm2', 'base', 'head', 'head.cavity', 'j_base', 'j_elbow', 'j_head']
+inventory (EXTRA, script-level, unchecked by the Gate): ['base.bore', 'base.stops', 'elbow_hub.bore', 'elbow_hub.stops', 'head.collar', 'head.collar_shade_blend', 'head.shade_collar_ssi']
+
+WITH EVERY SPEC/DESIGN VALUE SUPPLIED: counts {'User Supplied': 16, 'Rule Derived': 5, 'Assumed': 14, 'Unresolved': 0, 'cells': 35, 'questions': 0}
+  OVERRIDE base.target_dims       rule R-dims         derived {'diameter': 0.1125, 'height': 0.0135} -> user {'diameter': 0.16, 'height': 0.012}
+  OVERRIDE arm1.target_dims       rule R-dims         derived {'length': 0.18, 'section': 0.01125} -> user {'length': 0.25, 'section': 0.015}
+  OVERRIDE arm2.target_dims       rule R-dims         derived {'length': 0.18, 'section': 0.01125} -> user {'length': 0.2, 'section': 0.015}
+  OVERRIDE head.target_dims       rule R-dims         derived {'length': 0.09, 'diameter': 0.081} -> user {'diameter': 0.11, 'length': 0.07}
+  OVERRIDE head.smallest_feature  rule R-feature      derived 0.081 -> user 0.003
+  OVERRIDE j_base.joint_axis      rule R-joint-axis   derived y -> user z
+  OVERRIDE j_elbow.joint_range    rule R-joint-range  derived [0.0, 2.0071] -> user [0.0, 2.3562]
+  OVERRIDE j_head.joint_range     rule R-joint-range  derived [0.0, 2.0071] -> user [-0.5236, 1.5708]
+overridden (user value differs from the Assumed candidate, beyond the rule tolerance): 8 (reason None, in-memory ledger only)
+
+QUESTIONS (5), answer these and the gate opens
+scope          overall_reach      User Supplied = 0.45
+scope          units_origin       Rule Derived  = {"forward": "x", "origin": "floor point under the first support part", "units": "m", "up": "z"} <- R-units
+arm1           form               Assumed       = "straight bar between its joints" (candidate R-form-link, below floor or from a guess)
+arm1           layer_count        Assumed       = 1 (candidate R-layers, below floor or from a guess) from arm1.open_closed
+arm1           open_closed        Assumed       = "closed solid" (candidate R-closed, below floor or from a guess)
+arm1           plane_of_extent    Assumed       = {"normal": "y"} (candidate R-plane-link, below floor or from a guess) from j_base.joint_axis, j_elbow.joint_axis
+arm1           smallest_feature   Assumed       = 0.01125 (candidate R-feature, below floor or from a guess) from arm1.target_dims
+arm1           target_dims        Assumed       = {"length": 0.18, "section": 0.01125} (candidate R-dims, below floor or from a guess) from scope.overall_reach, arm1.form
+arm2           form               Assumed       = "straight bar between its joints" (candidate R-form-link, below floor or from a guess)
+arm2           layer_count        Assumed       = 1 (candidate R-layers, below floor or from a guess) from arm2.open_closed
+arm2           open_closed        Assumed       = "closed solid" (candidate R-closed, below floor or from a guess)
+arm2           plane_of_extent    Assumed       = {"normal": "y"} (candidate R-plane-link, below floor or from a guess) from j_elbow.joint_axis, j_head.joint_axis
+arm2           smallest_feature   Assumed       = 0.01125 (candidate R-feature, below floor or from a guess) from arm2.target_dims
+arm2           target_dims        Assumed       = {"length": 0.18, "section": 0.01125} (candidate R-dims, below floor or from a guess) from scope.overall_reach, arm2.form
+base           form               User Supplied = "flat disc with shoulder boss"
+base           layer_count        Assumed       = 1 (candidate R-layers, below floor or from a guess) from base.open_closed
+base           open_closed        Assumed       = "closed solid" (candidate R-closed, below floor or from a guess)
+base           plane_of_extent    Rule Derived  = {"normal": "z", "note": "rests on the ground, extends in the ground plane"} <- R-plane-ground
+base           smallest_feature   Assumed       = 0.0135 (candidate R-feature, below floor or from a guess) from base.target_dims
+base           target_dims        Assumed       = {"diameter": 0.1125, "height": 0.0135} (candidate R-dims, below floor or from a guess) from scope.overall_reach, base.form
+head           form               User Supplied = "cone shade with collar"
+head           layer_count        User Supplied = 1
+head           open_closed        User Supplied = "open shell, one end"
+head           plane_of_extent    Assumed       = {"normal": "y"} (candidate R-plane-link, below floor or from a guess) from j_head.joint_axis
+head           smallest_feature   Assumed       = 0.081 (candidate R-feature, below floor or from a guess) from head.target_dims
+head           target_dims        Assumed       = {"diameter": 0.081, "length": 0.09} (candidate R-dims, below floor or from a guess) from scope.overall_reach, head.form
+j_base         joint_axis         Assumed       = "y" (candidate R-joint-axis, below floor or from a guess)
+j_base         joint_range        User Supplied = [0.0, 2.0071]
+j_base         joint_type         Assumed       = "revolute" (candidate R-joint-type, below floor or from a guess)
+j_elbow        joint_axis         Assumed       = "y" (candidate R-joint-axis, below floor or from a guess)
+j_elbow        joint_range        Assumed       = [0.0, 2.0071] (candidate R-joint-range, below floor or from a guess) from j_base.joint_range
+j_elbow        joint_type         Assumed       = "revolute" (candidate R-joint-type, below floor or from a guess)
+j_head         joint_axis         Assumed       = "y" (candidate R-joint-axis, below floor or from a guess)
+j_head         joint_range        Assumed       = [0.0, 2.0071] (candidate R-joint-range, below floor or from a guess) from j_base.joint_range
+j_head         joint_type         Assumed       = "revolute" (candidate R-joint-type, below floor or from a guess)
