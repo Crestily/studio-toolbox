@@ -663,3 +663,22 @@ construction.
 
 Named separately: coincident_triangles on this result is 12 (18 before the fin drop), a different class from the fin - faces sharing
 geometry with a neighbour rather than a sliver of their own. Reported here so the number appears in a table, not only in a diagnostic.
+
+## 4 Dec 4:12 PM - CORRECTION: the "18872 faces, 4 components -> 18870, 1 component" comparison is invalid; both numbers were measured on different code
+
+Main's arithmetic check caught it: removing two faces cannot take four components to one. Re-measured on the current tree, same
+level-2 step, with drop_fins disabled everywhere and with it enabled:
+  drop_fins DISABLED: 18844 faces, 0 nm, 0 flip, ONE mesh component (sizes [18844]), 0 debris components
+  drop_fins ENABLED : 18870 faces, 0 nm, 0 flip, ONE mesh component (sizes [18870]), 0 debris components
+So on the current tree the level-2 result is one component either way, and no fin appears at that step at all. The "18872 faces, four
+components, one 2-face fin" figure was measured EARLIER in the night, before canonicalisation, the off-grid nudge and the unconditional
+fin drop were in - each of which changes every intermediate in the chain. The before/after pair was two different programs, not two
+settings, and the closing claim does not close.
+
+What survives, and it is what matters: the 2-face fragment seen at level 2 WAS two faces on the same three vertices in opposite order
+([4668, 4666, 9242] and [9242, 4666, 4668]), it WAS invisible to check() because a fin is manifold, and the gate that skipped
+drop_fins WAS the defect count. Those are direct observations of that mesh. What does not survive is that the fix took four components
+to one: that needs a single-tree before/after, and the before state cannot be reconstructed without reverting three changes.
+
+Lesson, same shape as the two-class sentence: a before/after pair must be measured in one session on one tree, or it is not a
+measurement of the change.
