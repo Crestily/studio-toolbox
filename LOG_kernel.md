@@ -828,3 +828,26 @@ THE TWO DECISIONS, stated so the next person does not "simplify" them away:
   - ok and meets are BOTH returned. ok is each number against its own tolerance; meets is cumulative. Case 1 is why: a
     translation leaves the tangents identical, so ok['G1'] is True while meets['G1'] is False. One flag would either
     blame the tangents for a translation or let a translated body pass.
+
+## 12:48 - MODULE 5 DESIGN REV 3: both curvature fields written out in every row, and the reason string asserted
+Supersedes the table in REV 2. The API, the floor rule, the bounds rule and the two decisions are unchanged.
+
+TWO DIFFERENT REASONS PRODUCE None IN curvature_pct - below the floor, and not measurable across a crease - so the
+report carries a reason STRING per case and the pin asserts the string, not just the None. Without that, case 2 (a
+12 deg crease) and case 5 (a flat, perfectly continuous seam) are indistinguishable in the output and a real crease
+could pass as a planar seam. The strings are exactly:
+  'below floor'        both curvatures under 0.01 per model unit; curvature_abs carries the number
+  'not measurable'     the seam is not G1; curvature across a crease is undefined, so nothing is computed
+
+  case                                 gap_mm   tangent_deg  curvature_pct  curvature_abs        reason          ok G0/G1/G2     meets
+  1  G0 broken: B translated 0.5 mm    0.500    < 1e-6       None           < 1e-6 per unit      below floor     F / T / T       F / F / F
+  2  G1 broken: 12 deg crease, no gap  < 1e-6   12.000       None           not computed         not measurable  T / F / None    T / F / F
+  3  G2 broken: kappa jump 40 %        < 1e-6   < 1e-6       40.0           not asserted         -               T / T / F       T / T / F
+  4  zero-gap control: a fold          < 1e-6   180.000      None           not computed         not measurable  T / F / None    T / F / F
+     same fold, sign_aware=False       < 1e-6   < 1e-6       None           not computed         not measurable  T / T / None    T / T / None
+  5  correct body                      < 1e-6   < 1e-6       None           < 1e-6 per unit      below floor     T / T / T       T / T / T
+  6  correspondence reversed           large    garbage      None           not computed         not measurable  F / F / None    F / F / F
+
+Case 3 is the only row where curvature_pct is a number: on every other row the honest answer is a different field or no
+field at all. That is the shape the report has to have for a reader to trust the one row where it does print a
+percentage, and it is why curvature_abs exists as its own key rather than as a fallback inside curvature_pct.
