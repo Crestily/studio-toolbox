@@ -2004,3 +2004,11 @@ Global /tmp sidecars are shared state: a throwaway render at another frame size 
 **p94 is SUPERSEDED.** Its four views were each fitted separately and span 32.9-38.4 px/m, so "four views at one scale" was
 false for it. It stays in the log as the pass that exposed the fault and must not be quoted as a one-scale sheet. The
 one-scale sheet is p95 (front 9d14f122, side a37914a0, back 8f540648, top ec479735, inset 27b4edd6).
+
+## Leaves, first pass (p96-p99), engine/leaves.py + scenes/branch1_leafy.py (branch engine untouched)
+Cost, one core, twig+fine walked 614.4 m: per_m 20 -> 12,273 leaves / 98k tris / 1.6 s / ~0 MB; 150 -> 72,179 / 577k / 9.7 s / 90 MB;
+500 -> 233,414 / 1.87M / 31.8 s / 357 MB; 1000 -> 463,749 / 3.71M / 63 s / 774 MB. 8 tris per leaf.
+FINDING: at 500/m the leaf spacing is 2 mm for a 100 mm leaf; leaves fuse into fern sausages and hide the twig (p99 inset).
+Renderable density stays well below 1000/m; a plausible crown is 20-60/m (spacing 17-50 mm). Not yet chosen.
+Inset render of a leaf layer OOMs (exit 137 on 2 GB) without INSET_DENS_MAX; 60000 pts/m2 works (declared, printed).
+Orientation rule: normal = blend(up, radial), golden-angle azimuth. Front-vs-top proof NOT yet done.
