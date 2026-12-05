@@ -111,6 +111,10 @@ def main():
     PPX = float(opt.get('--ppx', os.environ.get('PPX', '4')))
     tag = opt.get('--tag', '')
     box = opt.get('--box')
+    # WHAT IS IN THE PICTURE IS DECLARED. A top view of a bird shows the bird's back and nothing under it, so a part
+    # that lies under another part cannot be checked from that view at all; --show extras renders the feather parts
+    # with the body dropped, which is the only way a vertical fan can be seen from above (or confirmed to be a line).
+    SHOW = set(t.strip() for t in (opt.get('--show', 'body,extras,layers')).split(',') if t.strip())
     outdir = os.path.join(ROOT, 'renders', 'eagle')
     os.makedirs(outdir, exist_ok=True)
 
@@ -122,7 +126,8 @@ def main():
     print('mesh %d verts %d faces  built in %.1f s' % (len(V), len(F), time.time() - t))
     # THE FRAME INCLUDES THE EXTRA PARTS: feathers live outside the body mesh, and a bbox taken from the body alone
     # crops the wing tips out of the picture (margins went negative at p40).
-    _all = [V] + [v for v, f in (getattr(m, 'EXTRA_PARTS', None) or [])]
+    _all = ([V] if 'body' in SHOW else []) + [v for v, f in (getattr(m, 'EXTRA_PARTS', None) or [])] \
+        + [v for v, f in (getattr(m, 'LAYERS', None) or [])]
     lo = np.min([a.min(0) for a in _all], axis=0)
     hi = np.max([a.max(0) for a in _all], axis=0)
     if box:
@@ -155,20 +160,37 @@ def main():
         s_m = 1.0 / (ppm * np.sqrt(PPX))
         dens = 1.0 / (s_m * s_m)
         print('density: %.1f points per pixel -> spacing %.4f m; count derived from the frame, not set' % (PPX, s_m))
-        Vc, Fc = (V, F) if not box else crop_mesh(V, F, lo, hi)
-        out = sample_mesh_blue(Vc, Fc, dens)
-        P, N = out['P'], out['N']
-        if box:
-            keep = ((P > lo - 0.004) & (P < hi + 0.004)).all(1)
-            P, N = P[keep], N[keep]
-        for (Vx, Fx) in getattr(m, 'EXTRA_PARTS', []):
-            ox = sample_mesh_blue(Vx, Fx, dens * 4.0)
+        if 'body' in SHOW:
+            Vc, Fc = (V, F) if not box else crop_mesh(V, F, lo, hi)
+            out = sample_mesh_blue(Vc, Fc, dens)
+            P, N = out['P'], out['N']
+            if box:
+                keep = ((P > lo - 0.004) & (P < hi + 0.004)).all(1)
+                P, N = P[keep], N[keep]
+            sp = float((dens * float(out['achieved'])) ** -0.5)
+        else:
+            P = np.zeros((0, 3)); N = np.zeros((0, 3)); out = dict(achieved=1.0)
+            sp = float(dens ** -0.5)
+        for (Vx, Fx) in (getattr(m, 'EXTRA_PARTS', []) if 'extras' in SHOW else []):
+            # the extras are cropped and clipped to the SAME box as the body: a part outside the frame is not in the
+            # picture, and leaving it in the point set made the margins negative on a tail crop (primaries at the
+            # wing tips were being drawn into a 0.2 m tail box)
+            Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
+            if len(Vx2) == 0 or len(Fx2) == 0:   # a part entirely outside the box: sample1.blue_noise raises on an
+                continue                          # empty point set, so the caller has to skip it
+            ox = sample_mesh_blue(Vx2, Fx2, dens * 4.0)
+            if box:
+                kk = ((ox['P'] > lo - 0.004) & (ox['P'] < hi + 0.004)).all(1)
+                ox = dict(P=ox['P'][kk], N=ox['N'][kk])
+            if len(ox['P']) == 0:
+                continue
             P = np.vstack([P, ox['P']])
             N = np.vstack([N, ox['N']])
-        sp = float((dens * float(out['achieved'])) ** -0.5)
         lay = []
-        for (Vx, Fx) in (getattr(m, 'LAYERS', None) or []):
+        for (Vx, Fx) in ((getattr(m, 'LAYERS', None) or []) if 'layers' in SHOW else []):
             Vx2, Fx2 = (Vx, Fx) if not box else crop_mesh(Vx, Fx, lo, hi)
+            if len(Vx2) == 0 or len(Fx2) == 0:
+                continue
             ox = sample_mesh_blue(Vx2, Fx2, dens)   # layers at the same declared density as the base: at a quarter
             # density a 1.2 mm vane is sampled sparser than its own thickness and the row reads as speckle
             if box:
@@ -208,7 +230,7 @@ def main():
             # each label sits on a filled strip at the top of ITS OWN panel, with the panel outlined, so a reader
             # never has to infer which panel a label belongs to
             d.rectangle([x, y, x + W - 1, y + H - 1], outline=(205, 205, 205))
-            lab = '%s  %.1f px/m' % (vn, ppm)
+            lab = '%s  %.1f px/m  [%s]' % (vn, ppm, '+'.join(sorted(SHOW)))
             d.rectangle([x, y, x + W - 1, y + 24], fill=(238, 238, 238))
             d.text((x + 10, y + 6), lab, fill=(30, 30, 30))
         sp_path = os.path.join(outdir, 'sheet%s_p%02d.png' % (('_' + tag) if tag else '', int(pas)))
