@@ -141,6 +141,7 @@ def main():
     # INSET. A detail view is the SAME geometry under a camera fitted to a world-space sub-box, so the pixel is
     # finer instead of the object being fatter: a twig 8 mm across is 0.5 px on a 23 m tree at 120 px/m and 5 px
     # on a 1.4 m box at 800 px/m. The box is general (any subject, any box); geometry outside it is not drawn.
+    lo_full, hi_full = lo.copy(), hi.copy()
     INSET = opt.get('--inset')
     if INSET:
         b = [float(v) for v in INSET.split(',')]
@@ -211,7 +212,15 @@ def main():
         print('view %-7s %.1f px/m  %d points  margins T/B/L/R %.3f %.3f %.3f %.3f' % (vn, ppm, len(V), *m))
         if INSET:
             import json as _json
-            _json.dump(dict(px_per_m=round(ppm, 1), box=[float(x) for x in INSET.split(',')], view=vn,
+            # WHERE THE DETAIL SITS ON THE WHOLE SUBJECT, as a rect in normalised front-view coordinates, so a plate can
+            # mark it without re-importing the scene (an import there built an empty subject once and cost a run).
+            _vf = frame_box(lo_full, hi_full, aspect=820 / 1100.0, azimuth=0.0, elevation=4.0)
+            _bb = [float(x) for x in INSET.split(',')]
+            _cc = np.array([[x, y, z] for x in (_bb[0], _bb[1]) for y in (_bb[2], _bb[3])
+                            for z in (_bb[4], _bb[5])])
+            _sc, _ = project(_vf, _cc, 820, 1100)
+            _rect = (_sc.min(0) / np.array([820.0, 1100.0])).tolist() + (_sc.max(0) / np.array([820.0, 1100.0])).tolist()
+            _json.dump(dict(px_per_m=round(ppm, 1), box=_bb, view=vn, locator_rect=_rect,
                             w=W, h=H, points=int(len(V)), spacing_median_px=round(float(np.median(SP)) * ppm, 2)),
                        open('/tmp/inset_ppm.json', 'w'))
         if min(m) < 0.03:
