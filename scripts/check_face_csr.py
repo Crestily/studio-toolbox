@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
 """THE EXCLUSION'S OWN TEST: a vertex-to-face index must agree with brute force on every vertex.
 
-The reverse pass printed a 0.0000 mm minimum between two triangles that share a vertex, because its one-ring exclusion was
-built from a vertex-to-face lookup that disagreed with brute force. The lesson is not "be careful": it is that an exclusion
-has to be tested against a pair that MUST be excluded, and the index it is built from has to be tested against brute force.
-This checks the CSR against np.nonzero on every vertex and reports the first disagreement.
-usage: python3 scripts/check_face_csr.py [--cell 0.0016]
+WHAT IT COMPARES. A vertex-to-face CSR (flat face array sorted by vertex id, plus a start array) against
+np.nonzero((F == v).any(1)) for every vertex of the mesh. It compares MEMBERSHIP, not counts - a count-level check passes
+the bug this test exists for. Run alone it builds the symmetric head at h 1.60 through scenes/head_masses.py; the same
+function works on any (V, F) pair, which is what the toolbox needs.
+
+WHAT IT PRINTS WHEN IT PASSES. One line per spot-checked vertex ("vertex 18936: 9 faces, agrees"), a counts line, the pair
+that exposed the original bug, and VERDICT: the index agrees with brute force.
+
+WHY IT EXISTS. A reverse pass printed a 0.0000 mm minimum between two triangles that SHARE A VERTEX, because its one-ring
+exclusion was built from a vertex-to-face lookup that used np.tile where np.repeat was needed: the face ids came out as
+[0,1,2,...,N-1,0,1,...] against a flat vertex array laid out face by face, so every lookup returned the faces of an
+unrelated part of the mesh. The counts agreed on all 154,152 vertices while the membership was wrong on every vertex tested,
+so only a brute-force comparison could see it. The thin-wall number that came out of the broken exclusion was 0.9099 mm and
+the correct one is 1.2223 mm.
+
+WHAT IT NEEDS IN THE TREE. numpy, and scenes/head_masses.py plus core/ importable (sys.path gets core/ and scenes/). No data
+files, no network, no arguments. usage: python3 scripts/check_face_csr.py [--cell 0.0016]
 """
 import argparse, sys
 import numpy as np

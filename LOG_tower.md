@@ -671,3 +671,25 @@ read like a distance. THE COST OF THE WRONG INSTRUMENT WAS THE WHOLE INQUIRY, no
 costs what the wrong instrument charges to disprove it.
 TOOLBOX NOTE FOR THE MORNING: a nearest-sample field query should REFUSE at a step, the way the band frame refusal
 refuses, instead of returning a plausible number. An instrument that cannot say "not here" will be believed everywhere.
+
+## pass 85 - the cost of the missing refusal, written beside the proposal
+
+THE PROPOSAL: a nearest-sample field query must REFUSE at a step, the way the band frame refusal refuses, instead of
+returning a plausible number. An instrument that cannot say "not here" will be believed everywhere.
+
+THE COST, which is what makes the proposal more than a preference. The terrace plate line of inquiry produced four rounds
+of reconciliation, and every one of them came from the field query being pointed at a discontinuity:
+  1. "the plate spans 1.636 / 0.060 / 1.893 m against SETBACK 2.20" - a loop-to-loop distance I named after the plate's
+     depth, when the depth is ring_band width 2.25 m by construction. Withdrawn in pass 81.
+  2. "at z 60 the plate is a 6 cm sliver, 72 per cent of the terrace hangs over nothing" - the lap derived from round 1.
+     Wrong, not merely unstable: the true offset is nearer 0.005 m, so the lap is nearer 2.245 m. Withdrawn in pass 82.
+  3. "the plate's outer edge is 0.16 / 1.62 / 1.45 m off the envelope" - the field's answer at the step, quoted four
+     times before a controlled du sweep showed it moves by a factor of 62 under a 1.25 m perturbation. Withdrawn in
+     pass 82.
+  4. the withdrawal of all three, which took the loop-to-loop measurement to establish what the field could never have
+     said: the outer edge is +0.005 m out of the envelope at every terrace, which is PLATE_OUT exactly.
+Four rounds, one clean negative, and a red line on the sheet that had to be replaced twice. The fault was never in the
+body: it was in an instrument that answered a question it could not answer, at the one place the surface is
+discontinuous, in a number that looked like a distance.
+IF THE QUERY HAD REFUSED AT THE STEP, round 1 would have read "not here", and rounds 2, 3 and 4 would not have existed.
+That is the whole cost of the missing refusal, and it is the argument for building it.
