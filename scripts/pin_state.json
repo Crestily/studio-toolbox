@@ -2,12 +2,12 @@
  "pins": {
   "core/test_cap_ellipse.py": {
    "last": "ALL OK",
-   "seconds": 0.19,
+   "seconds": 0.21,
    "status": "green"
   },
   "core/test_cellalign.py": {
    "last": "CELL ALIGNED ISOSURFACE: PASS",
-   "seconds": 0.32,
+   "seconds": 0.33,
    "status": "green"
   },
   "core/test_closure_rays.py": {
@@ -17,12 +17,12 @@
   },
   "core/test_formcheck_selfx.py": {
    "last": "ALL OK",
-   "seconds": 0.74,
+   "seconds": 0.77,
    "status": "green"
   },
   "core/test_iso1.py": {
    "last": "ALL OK",
-   "seconds": 1.55,
+   "seconds": 1.49,
    "status": "green"
   },
   "core/test_liveness1.py": {
@@ -32,12 +32,12 @@
   },
   "core/test_meshcount_int32.py": {
    "last": "ok: counters agree for int32 and int64 faces on 160000 vertices",
-   "seconds": 0.36,
+   "seconds": 0.37,
    "status": "green"
   },
   "core/test_precond1.py": {
    "last": "ALL OK",
-   "seconds": 0.04,
+   "seconds": 0.05,
    "status": "green"
   },
   "core/test_prov1.py": {
@@ -57,7 +57,7 @@
   },
   "core/test_sheet1.py": {
    "last": "ALL OK",
-   "seconds": 4.34,
+   "seconds": 4.44,
    "status": "green"
   },
   "core/test_terminal_radius.py": {
@@ -67,7 +67,7 @@
   },
   "core/test_thresholds.py": {
    "last": "ALL OK",
-   "seconds": 0.14,
+   "seconds": 0.16,
    "status": "green"
   },
   "core/test_window1.py": {
@@ -76,6 +76,6 @@
    "status": "green"
   }
  },
- "rev": "8ce11a2",
- "ts": "2026-12-04T16:28:11"
+ "rev": "e8b039c",
+ "ts": "2026-12-04T16:30:54"
 }

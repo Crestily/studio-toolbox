@@ -694,6 +694,17 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         # the only one who can know whether that matters. Refuse with the measured deviation instead of building it silently.
         _dv, _fr, _di = _ellipse_deviation(w, h, n, SHT)
         if _fr > SWEEP_ELLIPSE_TOL:
+            # Name the way out the caller is already nearest, so the refusal is a next step and not a wall.
+            _h = []
+            _n_i = float(np.atleast_1d(n)[_di])
+            if shape is None and abs(_n_i - 2.0) <= 0.5:
+                _h.append('the section is nearly an ellipse (n = %.2f; at n = 2 it passes)' % _n_i)
+            if cap_len is not None or float(cap_depth) != 1.0:
+                _h.append("cap_len/cap_depth are already set, and they change the cap's DEPTH, not its shape, so neither fixes this")
+            if _fr <= 5.0 * SWEEP_ELLIPSE_TOL:
+                _h.append('the deviation is %.1fx the tolerance, so a section a little closer to an ellipse passes'
+                          % (_fr / SWEEP_ELLIPSE_TOL))
+            _near = (' Nearest: ' + '; '.join(_h) + '.') if _h else ''
             if shape is None:
                 _what = 'a superellipse with n = %.2f' % float(np.atleast_1d(n)[_di])
             elif callable(shape):
@@ -706,12 +717,13 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 "cap='round' on a section that is not an ellipse: the round cap is a half-ellipsoid of the section's bounding "
                 "(w, h) with axial depth cap_depth * min(w, h), so it ends the sweep in the ellipse of that bounding box rather "
                 "than in the section's own shape. This section is %s and sits %.2f mm from that ellipse (%.1f%% of min(w,h) = "
-                "%.2f mm) at path position %.3f, against a stated tolerance of %.1f%%. Measured case: a section with h = 30 mm on "
-                "a 10 mm wall ended in a lens 56 mm thick, 5.6x the wall. Ways out: cap='flat' (the interim), cap_len to state the "
-                "cap's depth in metres, or SWEEP_CAP=1 for the cap built as the sweep's own limit, which follows the section and "
-                "is 25 mm wrong near the tip."
+                "%.2f mm) at path position %.3f, against a stated tolerance of %.1f%% (%.3f mm at min(w,h) = %.2f mm). Measured "
+                "case: a section with h = 30 mm on a 10 mm wall ended in a lens 56 mm thick, 5.6x the wall. Ways out: cap='flat' "
+                "(the interim), cap_len to state the cap's depth in metres, or SWEEP_CAP=1 for the cap built as the sweep's own "
+                "limit, which follows the section and is 25 mm wrong near the tip.%s"
                 % (_what, 1000.0 * _dv, 100.0 * _fr, 1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])),
-                   float(u[_di]), 100.0 * SWEEP_ELLIPSE_TOL))
+                   float(u[_di]), 100.0 * SWEEP_ELLIPSE_TOL, 1000.0 * SWEEP_ELLIPSE_TOL * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])),
+                   1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), _near))
     T, B, N = _frames(P, up)
     if roll is not None:     # twist the section about the path: roll(u) in radians (array or scalar), same sense as B -> N
         rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))

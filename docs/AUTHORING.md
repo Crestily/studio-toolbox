@@ -433,3 +433,26 @@ Pairing opposed vertices at 4.5 mm across a 10 mm wall returns a LOWER BOUND on 
 good wall look thin - the instrument reports a defect where the geometry is sound. Wall and gap thicknesses are RAY measures: cast
 along the inward normal, take the first hit, and quote that distance. Whatever reads thickness needs a ray path, and a thickness
 reported from a vertex pairing alone must be refused rather than quoted with a caveat, because a caveat is not read.
+
+## A pin must contain the case where its subject's defining decision changes the answer
+
+Five of eleven pins in the gate set passed with their subject broken, and the reason was the same in every one: each tested its
+subject in the subject's EASY configuration.
+
+- the winding pin built every case inside-negative, so the global winding correction never had to act;
+- the refinement pin's torn mesh happened to carry a four-face edge as well as the three-face one it was testing, so a definition
+  of "non-manifold" as more than three survived;
+- the threshold pin had nothing sitting between one and ten times its threshold, so a collapsed marginal band survived;
+- the terminal-radius pin's parents were all straight, so the parent's start and its end were the same point;
+- the liveness pin never called `taxonomy()` at all - it pinned a different function's buckets.
+
+A pin whose cases all sit in the easy configuration certifies nothing, and it certifies nothing LOUDLY, which is worse than
+silence: a green pin is counted as coverage. So a pin has to contain the case where the decision under test actually changes the
+answer - the inverted sign, the exactly-three-face edge, the ratio between the bands, the tapering parent, the function that is
+actually being changed. It is the window rule from the other side: there the population was defined by what the factor acts on,
+and here the cases are defined by what the decision changes.
+
+And the corollary, from the same exercise: A MUTATION THAT DOES NOT MUTATE IS NOT A PIN GAP. One injected fault survived because
+the injected line was a no-op - casting an edge key to int32 after computing it in int64 with an int32 face array, where the
+product had already wrapped before the cast. Say so plainly when it happens, or the next reader sees "1 survivor" and assumes a
+hole that is not there.

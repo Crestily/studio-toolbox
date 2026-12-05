@@ -47,6 +47,8 @@ except ValueError as e:
     chk('the message names the section it refused', 'superellipse with n = 5.00' in m, m[:200])
     chk('the message names the path position', 'path position' in m, m[m.find('path position'):m.find('path position') + 30])
     chk('the message gives the three ways out', "cap='flat'" in m and 'cap_len' in m and 'SWEEP_CAP=1' in m, m[-160:])
+    chk('the tolerance is printed as an absolute mm as well as a fraction, so the comparison needs no arithmetic',
+        'against a stated tolerance of 1.0% (' in m and 'mm at min(w,h)' in m, m[m.find('against a stated'):m.find('against a stated') + 70])
     chk('the message carries the measured case', '56 mm' in m and '5.6x the wall' in m, m[-200:])
 
 # ---- the ways out work
@@ -71,6 +73,20 @@ try:
 except ValueError as e:
     chk('a non-elliptical outline is REFUSED and the message names it as an outline',
         'not an ellipse' in str(e) and 'an outline of' in str(e), str(e)[:120])
+
+# the refusal names the way out the caller is already nearest, so it reads as a next step
+try:
+    C.sweep_field(ctrl, (0.010, 0.030, 2.2, 0.0, 0.0), ds=0.005, cap='round')
+    chk('a nearly-elliptical section is refused but told it is nearly there', False)
+except ValueError as e:
+    chk('a nearly-elliptical section is refused but told it is nearly there',
+        'Nearest:' in str(e) and 'nearly an ellipse (n = 2.20' in str(e), str(e)[-120:])
+try:
+    C.sweep_field(ctrl, (0.010, 0.030, 5.0, 0.0, 0.0), ds=0.005, cap='round', cap_len=0.004)
+    chk('a caller already setting cap_len is told it does not fix the shape', False)
+except ValueError as e:
+    chk('a caller already setting cap_len is told it does not fix the shape',
+        'not its shape' in str(e), str(e)[-150:])
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)
