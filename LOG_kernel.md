@@ -974,3 +974,16 @@ window, so it got skipped and reported afterwards. Fixing the unit sizing is the
 guard affordable enough to keep, and an affordable guard is the only kind that stays on. A partial fix that looks like a
 fix is the same failure one level up, so if the gate still needs a dozen invocations after the split and the pricing, it
 gets said plainly rather than declared fixed.
+
+## 15:39 - carried into the cost-store work: the scope fallback that prints nothing
+
+A new pin from another lane reported "unresolved import in its closure, so the scope cannot be computed" on a file that
+imports cleanly, so the pin runs conservatively on EVERY pass. Correct but expensive, and expensive in exactly the way
+the sizing work is about: an item that always runs and can never be scoped inflates every unit's estimate.
+
+Where it happens: scripts/pins.py, the closure walk around lines 168-188. When an import name is not in the index it adds
+'?' to the closure, and a closure containing '?' is ALWAYS in scope (the comment at line 84 states the rule: a scope that
+cannot be computed is a full run, never a skip). The fallback is right; what is missing is the NAME. The reason string
+should carry the import that could not be resolved, e.g. 'unresolved import: engine.fieldset', so the next person can fix
+the index instead of paying for it on every pass forever. A conservative fallback that prints nothing is how a gate
+becomes expensive with nobody able to see why.
