@@ -2731,3 +2731,35 @@ MATERIAL (its bone ends at z 112 mm) while min(pastern, hoof) reads 87.0 mm and 
 z 300 mm the union reads 91.0 mm and the full field 96.0 mm, the 5.0 mm being the fillet. So the three fields are
 genuinely three, and the identical readings at z 10 mm mean what they appear to mean: the section is in the volume
 at the ground and the blend adds nothing there.
+
+## 2026-12-04 21:03 - Entry 2's poll is the head's own SECTION, not the blend: the fillet moves the jaw's underside by 2.0 mm and the poll by 0.0
+
+core/head1.py, h = 0.010, pose-planted body at the b6fe554 tree, FILLET 0.75 against 0.0, MIDLINE profile at y = 0:
+window x 0.850-1.400 m (111 stations at 5 mm), z 1.150-1.800 m (326 levels at 2 mm). Every number below is on that
+window and that cell size.
+
+TOP LINE (zmax at y = 0), mm:
+  x       850    900    950   1000   1050   1100   1150   1200   1235(tip)
+  0.75   1766   1792   1764   1740   1716   1666   1552   1488   1442
+  0.00   1766   1792   1764   1740   1716   1666   1552   1488   1442
+LOWER LINE (zmin at y = 0), mm: identical at every station except x 1100 and 1150, where FILLET 0.0 is 2.0 mm LOWER
+(1388 vs 1386, 1370 vs 1368) - the jaw's root underside, which is the one place the fillet acts on this profile.
+
+THE THREE PREDICTIONS, written in the file before the run:
+ P1 HOLDS. The poll peaks 26.0 mm above the neck line (1792.0 at x 0.900 against 1766.0 at x 0.850) and the line is
+    15 mm below that peak at x 1.005, 105 mm past it. Claim (a) is measured, not just seen in a render.
+ P2 REFUTED, and this is the finding. The peak does not move by 0.0 mm at FILLET 0.0. THE POLL BULGE IS NOT THE
+    BLEND'S CONSTRUCTION: it is the head bone's own section at u = 0 (dep), and no fillet setting will remove it.
+    The entry's next knob is therefore a SECTION knob on the head bone, not a blend knob - the same class of answer
+    as the jaw's root, which was a rho knob, and the opposite of the withers, where the fillet added 26.0 mm.
+ P3 REFUTED. The muzzle does not end in a flat cap: the top line falls 28.0 mm over the last 20 mm of x before the
+    tip at x 1.235, so the end is a ROUNDED nose of roughly a 20-30 mm radius, not a cut block. "Blunt" is therefore
+    not a missing cap - it is the length of the muzzle and the absence of a lip/nostril form, which this profile
+    cannot see and a section change would have to supply.
+ CONTROL: half-height at tip - 60 mm reads 75.0 mm at both settings, exact, as it must - that station is outside
+    the fillet's reach.
+
+WHAT THIS CHANGES. Entry 2's three claims are now: (a) MEASURED and attributed to the head's section, not the blend;
+(b) MEASURED and the fault is length and lip, not a flat end; (c) measured earlier (the jaw's root section is too big
+for the head where it leaves, and HJAW_ROOTR is a rho knob). Two of the three point at the same place: the head
+bone's own SECTION, which is a scene value the field reads faithfully. The blend is not what makes the head wrong.
