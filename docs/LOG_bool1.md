@@ -2175,3 +2175,30 @@ printed beside the measured ones:
     NEW PIN (A): raw baseline faces 11496 nm 1 flip 1 bnd 67 (ceiling); measured nm 1 flip 1 bnd 67
     NEW PIN (B): raw baseline faces 11345 nm 2 flip 2 bnd 43 (ceiling); measured nm 2 flip 2 bnd 43
 The pin and the baseline can no longer disagree, and the pin still fires if the union step makes an operand worse than it is.
+
+## 7:26-7:34 PM - control 3, probe first: the walk is right, the oracle refuses an inward-wound shell
+
+HARNESS: scripts/control3_probe.py, run. Three nested shells by CONCATENATION (20/14/8 cubes) so the walk is tested away from the boolean.
+Truth: outer depth 0, middle 1, inner 2. All three probe rules give it:
+
+    shell 0 (outer)  A stored-normal (-6.666667,-3.333333,-10.000003) inside [] -> depth 0, expected 0 OK
+    shell 0 (outer)  B inside-own-surface (-6.666667,-3.333333,-9.999997) inside [] -> 0 OK
+    shell 0 (outer)  C known-interior (9,0,0) inside [] -> 0 OK
+    shell 1 (middle) A (-4.666667,-2.333333,-7.000003) inside [0] -> 1, expected 1 OK
+    shell 1 (middle) B (-4.666667,-2.333333,-6.999997) inside [0] -> 1 OK
+    shell 1 (middle) C (6,0,0) inside [0] -> 1 OK
+    shell 2 (inner)  A (-2.666667,-1.333333,-4.000003) inside [0,1] -> 2, expected 2 OK
+    shell 2 (inner)  B (-2.666667,-1.333333,-3.999997) inside [0,1] -> 2 OK
+    shell 2 (inner)  C (2,0,0) inside [0,1] -> 2 OK
+
+So the depth walk and the probe rule are BOTH correct on a body whose shells are all wound outward. Main's probe hypothesis is refuted for that
+body: the largest-face centroid offset lands on the outside of the shell it belongs to and gives the right depth.
+
+THE FAILURE IS THE ORACLE, NOT THE WALK. On the body the boolean actually produces (144 faces, 5768.0000, shells +8000 / -2744 / +512, the
+cavity correctly wound inward by the parity orient), inside() against the cavity shell raises InsideUncontrolled at every query point:
+as-stored it answers False even for the point (0,0,0), and its own control fails (interior_probe None, ok False). Flipped to outward, the
+same shell answers correctly (True at (2,0,0) and (6,0,0), False at (500,0,0), control ok). So the walk is asking a shell that is inward
+because it is a cavity to prove it is a solid, and inside() refuses. The walk and its oracle were each waiting for the other.
+
+Measured on the union body with the query shell flipped to outward: STILL depth [0,1,1], amb 2, volume 4744. So the flip alone does not
+clear it and the next step is to print WHICH (shell, shell) pair raises and what the query point is - not to guess again.
