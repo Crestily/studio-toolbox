@@ -1488,6 +1488,87 @@ The same run gives a free symmetry check, because the left and right sections ar
 | 14 / 20 | 43.43 / 43.43 | 0.960 / 0.938 |
 | 15 / 21 | 48.19 / 48.19 | **0.958 / 0.954** |
 
-The chords are identical to 0.01 mm and the thicknesses differ by up to 26 um (2.8 per cent). So the row is mirrored in
-PLAN exactly and not in THICKNESS - the lens is built from a formula whose two sides are not identical, and a symmetry
-check on the section costs nothing and would catch it.
+**RETRACTED, and the retraction is the finding.** The chords are identical to 0.01 mm and the thicknesses differ by up to
+26 um (2.8 per cent) - but 26 um against a 10.0 mm cell is **0.0026 cells**, and a number below the instrument's own cell
+size cannot be evidence of asymmetry. Quoted in microns it looks like a fault; quoted in cells it is noise.
+
+And the field itself is side-independent **by construction**, which settles it: `sgn` appears in `scenes/eagle.py` only in
+POSITIONS (lines 439-441, 651-656, 685-690 - the y coordinate of the forearm, hand and wrist, and the sign of the lateral
+direction). The thickness `Tv` and the width `wq` contain no `sgn` term, so at the mirrored point the field takes the same
+`(s, q)` and returns the same value. **The mirror is exact in the field.** What differs by 26 um is the SAMPLE: the mesher's
+grid anchor, the boolean, `fix_pinch` and the weld are not mirror-invariant operations, so the same field sampled twice
+gives thicknesses that differ below the cell size.
+
+So the row stands as: **the plan is mirrored exactly (0.01 mm) and the thickness is mirrored exactly in the field; the
+26 um is sampling at 0.0026 cells.** A symmetry claim needs the cell in the same line as the microns, and then it needs
+the field tested at the mirrored point rather than the sample compared across two grids.
+
+## ITEM 3, THE SCALE-SEPARATED BLEND: THE ANALYSIS HALF IS ALREADY SEPARATED, THE CONSTRUCTION HALF IS NOT
+
+Reading `core/blend1.py` for what it can and cannot do without writing new geometry. Every measurement `blend()` makes is
+already windowed and already independent of the body's size:
+
+| function | what it costs | windowed? |
+|---|---|---|
+| `junction_points(A,B,h)` | a 0.5h grid over the INTERSECTION of the two boxes | yes - the intersection, not the union |
+| `refine_curve(A,B,P,h)` | Newton projection of those points onto A = B = 0 | yes, operates on the points found |
+| `curve_radii(A,B,h,win=)` | KD-tree circle fits within `win` of each curve point | yes, `win` defaults to 3h |
+| `feature_size(A,B,h)` | thickness of each solid along the normal, at the junction points | yes |
+| `tangency(A,B,h)` | normal angle at the junction points | yes |
+| `masked_pop(V,F,curve_pts,h,window=)` | dihedral population in bands around the curve | yes, takes a window |
+
+So the whole gate chain - tangency, the radius cap, the local feature size, the curvature cap - runs at O(junction) cost on
+a 1.66 m body. That is the half that is already scale-separated.
+
+`blend()` then ends in one line that is not:
+
+    V, F = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)[:2]      # bmin/bmax = the UNION of both boxes
+
+**The wall is arithmetic, not memory, and it is worse than the number I first reported.** Two constants and one measured
+thickness decide it:
+
+- cap = `CAP_FRACTION` x lfs = 0.5 x 0.509 mm = **0.2545 mm**
+- floor: r >= `MIN_CELLS` x h = 3.5h, so h <= cap / 3.5 = **0.0727 mm**
+
+The floor is SEVEN TIMES FINER than the sheet itself, and `policy='cap'` makes it worse, not better: capping r at 0.2545 mm
+and then demanding r >= 3.5h forces h down. At h = 0.0727 mm the fine array over a 1.66 m box is (1.66/7.27e-5)^3 =
+**1.2e13 cells**, and `mesh_extract` materialises the FULL fine array - `V` (float32), `mask` (bool) and `ins` (bool), plus a
+`np.repeat` temporary and an `ascontiguousarray` copy - so `V` alone is 47 TB. My earlier 1.28e12 cells / 10 TB used the
+SHEET's h, which the floor already refuses; the true figure is 10x that, and the mechanism is the full-array allocation,
+not the number of cells the surface crosses. `mesh_extract` is area-adaptive in FIELD CALLS and volume-allocating in
+MEMORY, and the memory is what kills it.
+
+Measured, on this box (2 GB): a 1.0e9-cell box (1001^3, h 1 mm) whole-grid extract is **exit 137 with nothing on stdout** in
+1.5 s; the same field in 20 slabs runs at **747 MB peak** and returns 954 138 vertices / 1 908 178 faces. So the memory half
+of item 3 has a remedy already in the repo - `core/slab1.mesh_extract_slabs` - and `blend()` does not use it.
+
+**AND THAT REMEDY HAS ITS OWN SILENT FAILURE, WHICH IS THE REAL FINDING OF THIS PASS.** `slab1` assigns each face to the slab
+owning the largest cell index among its vertices, where the cell index comes from `floor((V - bmin)/h)` on a POSITION whose
+origin is the slab's own `bmin`; it then merges vertices across slabs by a position key rounded to 1e-7 h. On a sphere at
+R/h = 150 cells exactly - a node-exact surface - the key sits on a rounding boundary, two slabs compute different keys for
+the same vertex, and the face between them is **dropped by both**. The result is an OPEN SURFACE with no error anywhere:
+
+    sphere R 0.45 m, h 0.003 m, box 1 m, whole grid: 424 166 V / 848 328 F, 0 boundary edges
+    slabs 10 pad  8 axis 0:  424 170 V / 848 330 F,  8 boundary edges
+    slabs 20 pad  8 axis 0:  424 178 V / 848 334 F, 24 boundary edges
+    slabs 20 pad  8 axis 2:  424 178 V / 848 328 F, 32 boundary edges
+    slabs 40 pad 16 axis 2:  424 174 V / 848 332 F, 16 boundary edges
+
+10 of 24 (slabs, pad, axis) configurations open the surface; every one of them is a BOUNDARY edge (used once), never a
+non-manifold one, which is the signature of a face dropped by both owners rather than duplicated. `core/test_slab1.py`
+passes because it compares face SETS at non-degenerate `h` and never counts boundary edges - its own comment says "not
+0.013: that puts the bar end exactly on a grid node", so the test was written to avoid the one case that breaks it.
+
+A general fix is designed and NOT written: **own a face by OVERLAP (keep it in every slab its cell span overlaps) and then
+dedupe faces by sorted vertex ids**, which makes a face impossible to drop twice. I wrote and measured that ownership change
+and it is not sufficient on its own - with the position key still ulp-fragile it turned 24 boundary edges into 24 boundary
+plus 6 non-manifold, because half the duplicates merged and half did not. The key has to become exact first, which means the
+cell index has to come out of `mesh_extract` (it already computes `ci`) instead of being re-derived from a position. Two
+changes, in that order, and the second one is a return-signature change at 48 call sites. Reverted uncommitted; the
+reproducer is `scripts/slab_seam_open.py`.
+
+So item 3's honest state: **the analysis is scale-separated, the construction is not, the arithmetic forbids any global-h
+fix, the memory remedy exists in core and is unwired, and the memory remedy can silently open the surface.** The wanted
+capability remains a curve-driven LOCAL patch at local h stitched into the two operands' own meshes - the rounded union
+differs from the plain union only within r of the junction curve, so the patch is a band of width ~r around a curve the
+module already computes - but it now has to be built on a merger that is exact, and that is a prerequisite, not a detail.
