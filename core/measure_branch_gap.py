@@ -124,6 +124,16 @@ else:
     print('slab on 0 of %d lines at a %.0f um step: no line in the region has outside space between the branches'
           % (len(base), 1e6 * (ts[1] - ts[0])), flush=True)
 
+# The distance is not the pass/fail test, the CELL is. A slot narrower than one build cell cannot be represented by the
+# mesh: the two sheets collapse onto each other along a line, and that line is the crease. Either the slot closes
+# completely (one surface) or it opens past the cell (two surfaces the mesh keeps apart). Anything between is a seam.
+H_CELL = 0.010
+if len(WF):
+    print('against the build cell h=%.3f m: narrowest near contact %.2f cells, median near contact %.2f cells '
+          '-> %s' % (H_CELL, WF[0] / H_CELL, float(np.median(WF)) / H_CELL,
+                     'sub-cell, the mesh collapses it to a line (a seam)' if WF[0] < H_CELL else 'the mesh can keep them apart'),
+          flush=True)
+
 if best[1] is None:
     print('no positive slab found in the search region: the field is not positive anywhere between the sheets there, '
           'which is itself the answer - the branches have no outside space between them.')
