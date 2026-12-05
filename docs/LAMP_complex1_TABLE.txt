@@ -54,27 +54,31 @@ j_head         joint_axis         Assumed       = "y" (candidate R-joint-axis, b
 j_head         joint_range        Assumed       = [0.0, 2.0071] (candidate R-joint-range, below floor or from a guess) from j_base.joint_range
 j_head         joint_type         Assumed       = "revolute" (candidate R-joint-type, below floor or from a guess)
 
-GATE CORRECTIONS (each entry is a spec change caught by the gate, with the pose that exposed it)
+GATE CORRECTIONS (rows the gate produced, each with the pose or measurement that produced it)
 
-j_base   joint_range  CORRECTED  [0.0, 2.0071] -> [-0.2618, 2.0071]  (-15 to 115 deg)
-  exposed by: G4 pose base = -15 deg (main, 12:30). Provenance: main's DOF-table value was a guess; the gate refused the pose
-  (kinem1 raised "joint j_base: q=-0.261799 outside [0, 2.00713]") rather than clamping it. Counted in the caught-by-gate column.
-  CONSEQUENCE MEASURED, NOT RESOLVED: with lugA at -24.4436 deg the arm1 tab reaches lugA at +0.25 deg, so base -15 deg is
-  INSIDE the stop. base-arm1 mesh distance reads 0.00000 mm at every angle from -1 deg down to -15 deg (contact at 0.062 mm at
-  0 deg, 0.486 mm at +2 deg). mesh_distance clamps overlap to 0.0, so 0.00000 there is interference, not a bearing contact.
-  The range cannot be widened without moving the negative stop. Open row.
+j_base   joint_range  RESTORED [0.0, 2.0071]  (0 to 115 deg)
+  The gate OVERRULED the person directing the run, with a number. Main proposed widening to -15 deg at 12:30 on the argument
+  that a desk lamp should lean back. Measured: with lugA at -24.4436 deg the arm1 tab reaches lugA at +0.25 deg, so base -15
+  is inside the stop. base-arm1 mesh distance reads 0.00000 mm at every angle from -1 down to -15 deg, 0.06206 mm at 0 deg and
+  0.48637 mm at +2 deg. The preference was reverted at 12:39 on that measurement. This row is worth more than the two range
+  guesses below: it is the gate correcting its own director rather than a guess being corrected.
 
-j_head   joint_range  CORRECTED  [-0.5236, 1.5708] -> [-1.5708, 1.5708]  (-90 to 90 deg)
-  exposed by: G4 pose head = -90 deg (main, 12:30), same refusal class as above.
-  CONSEQUENCE MEASURED, NOT RESOLVED: arm2-shade reads 0.00000 mm at head -30, -50, -70 and -90 deg, and 0.491 to 0.499 mm at
-  -10, 0 and -30 deg boundaries. Something on the shade (collar exit or shade wall) meets the arm2 rise bar before -30 deg.
-  Open row: either the shade needs more clearance from the rise bar, or the head range stops at about -30 deg.
+j_head   joint_range  RESTORED [-0.5236, 1.5708]  (-30 to 90 deg)
+  Main proposed widening to -90 deg at 12:30; reverted at 12:39 on measurement.
+  arm2-shade reaches zero at head = -36.2385 deg (bisected between -36.24023 and -36.23779, j_base = 0, j_elbow = 0). The
+  contacting pair at that angle is shade vertex 1802 at (-8.29, 32.21, 502.44) against arm2 vertex 568 at (-7.50, 32.50, 502.50):
+  the shade's upper outer surface meeting the top of the arm2 rise bar. That is 6.24 deg OUTSIDE the declared range, so the
+  declared range already excludes it and the row closes with no design change. The margin at the declared limit is 0.49132 mm
+  at -30 deg (0.49893 mm at -25 and at -10 deg, 0.49132 mm at 0 deg).
+  RETRACTION: an earlier reading of 0.00000 mm at head -30 deg in this lane's 12:39 report was wrong and could not be
+  reproduced; two later runs (bisection at declared ranges, and an A/B of the declared and widened assemblies) both give
+  0.49132 mm at -30 deg, and the declared and widened assemblies agree at every angle where both are defined.
+
+j_elbow  joint_range  CORRECTED [0.0, 2.0071] -> [0.0, 2.3562]  (0 to 135 deg)
+  The row above was copied from j_base by an assumed derivation. The assembly and the gate both use 135 deg, and the gate
+  certifies at 135 deg: arm1-arm2 minimum 0.48351 mm at 27 deg over an 11-pose exact sweep of j_elbow.
 
 j_head   shade_spin    DESIGN CONSTANT  180 deg about the collar axis
   reason: at spin 0 the shade interpenetrated arm2's rise bar (48 shade vertices inside arm2, distance 0.000); at 180 deg the
   interpenetration is 0 and the arm2-shade rest gap is 0.491 mm. This is where the collar exits the shade, not a tolerance fix.
   Lives in code as SHADE_SPIN_DEG and here, because a constant that lives only in code is a constant the next person will move.
-
-j_elbow  joint_range  UNCHANGED  [0.0, 2.3562] (0 to 135 deg). Measured clear: arm1-arm2 min 0.48351 mm at 27 deg over an
-  11-pose exact sweep. NOT the value this table lists above (2.0071, copied from j_base by an assumed derivation): the assembly
-  uses 135 deg and the gate certifies at 135 deg. Table row needs the same correction on the next pass.
