@@ -289,7 +289,10 @@ what makes them a comparison rather than three anecdotes:
     27648 tris, all three bands    REFUSED  11 boundary edges
 
 So at a fixed triangle count the boolean degrades monotonically as the surface gains variation: it tolerates a smooth operand
-and refuses a varied one, and the more variation the more boundary edges. That is a statement about SURFACE VARIATION at
+and refuses a varied one, and the more variation the more boundary edges. Precisely: THREE SURFACE STATES IN INCREASING
+VARIATION, which is not a controlled sweep - the middle row moves two bands at once, so these rows cannot separate "more
+triangles made it worse" from "more curvature made it worse" from "two bands interacting made it worse", and no row here is
+the broad band alone. That is a statement about SURFACE VARIATION at
 fixed operand size - it says operand size is not the only variable, which is the part the boolean lane may not have. It is
 recorded here as information for that lane, not as a direction: that lane is working a different defect and should not
 switch. The caveat travels with it: one cutter, one place, one density per row, three rows at the top density, and no
@@ -301,6 +304,22 @@ claim about why the retriangulation leaves boundary edges.
   rule "ask what implementation would make this assertion fail; if the answer is none it is not a test", and the sibling
   line tying F3, F4 and F6 together as one failure at three depths, all surviving every internal check and caught only by an
   independent route to the same quantity.
+- QUEUED, not run, and deliberately behind the transfer measurement: a controlled four-row sweep at a fixed 27,648
+  triangles - no detail, the 0.25 band alone, the broad band alone, both - which turns the ordering above into a
+  single-variable comparison for the cost of one run.
+- A standing line in the gate output (`scripts/commit.sh`): `PINS: N assertions executed`, and where N is zero it says in
+  words that zero assertions is not a pass. A gate that reports green while asserting nothing is the same defect as a test
+  whose assertion its construction implies - a pass that cannot fail - and the fix is to make the zero unreadable as one.
 - The carrier rule and its table in `docs/AUTHORING.md`: (sin x / x)^2, about six samples per wavelength for ten per cent,
   a carrier's edge at most a sixth of the finest detail's wavelength, and the corollary that an aliased band is worse than
   an absent one because it reports a wrong shape instead of a missing one.
+
+## The gate-standing-print change is split out of this commit, on purpose
+
+The commit that carried this log and the authoring change also carried a one-line standing print in `scripts/commit.sh` -
+`PINS: N assertions executed`, and where N is zero, in words, that zero assertions is not a pass. That half is deliberately
+NOT on origin with the rest: touching the gate puts the whole pin set in scope, one pin file is measured at ~76 s against a
+100 s bound with a 1.67x box swing, and the gate refuses it before it runs. The refusal is right - the alternatives were to
+widen the bound or to take the oversize escape, and a green after either is a pass that was never given a chance to fail,
+which is F6 one layer out. The change waits as a separate local commit until the owning lane splits that pin. Nothing was
+dropped; a reader who finds the authoring rule on origin without the print is reading a split, not an omission.

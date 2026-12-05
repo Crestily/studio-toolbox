@@ -644,3 +644,16 @@ Corollary, and the reason the hierarchy is worth building at all: a band finer t
 lower amplitude. It is ALIASED, which is worse than absent, because it reports a wrong shape instead of a missing one. At
 1.57 samples per wavelength the 0.09 band's relative error is 1.064 with correlation 0.250 - the surface reads as detailed
 and is not - and the amplitude ratio of 0.691 there is noise, not attenuation.
+
+## Specify the hierarchy by a band-to-carrier mapping, not by level names
+
+A level name describes a form's RANK in the hierarchy - primary form, secondary form, fine geometry, surface detail. It does
+not describe the mesh that can hold that rank's detail, and the two must not be read as the same thing. Measured
+(`LOG_multires1.md`): Level 2's own band keeps 66 per cent of its amplitude on the level-2 carrier and 79 per cent on the
+level-3 carrier, and neither reaches the six-sample rule. Anyone who reads "Level 2 detail" as "detail carried at Level 2"
+will build something that silently aliases.
+
+Specify a mapping instead, band by band: each band's wavelength and amplitude, the carrier whose edge satisfies
+edge <= wavelength/6, and the cost of that carrier. The level names then say what the form is for; the mapping says what mesh
+each band needs, and a model whose bands need different carriers is a model whose final mesh is set by its finest band, not
+by its primary form.
