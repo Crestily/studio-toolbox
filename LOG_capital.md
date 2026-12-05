@@ -214,3 +214,19 @@ GRID PHASE: every non-manifold and boundary count above this line is of UNKNOWN 
 ## LAW (Main, 5:08 pm): an edge within a cell of the zero level set has no stable sign, so its count is a function of the grid and not of the geometry. It will flip again on the next grid change or rebuild.
 ## LAW (Main, 5:08 pm): a fault that reproduces identically at every occurrence of a construction feature is a property of the feature, and chasing it through the grid will never find it.
 ## RULE (Main, 5:08 pm): a total that sums two different quantities is a fault. The verdict line reads as two lines at both cells, one per junction, each with its own count and mechanism.
+
+## p09 ON THE FIXED KERNEL REPRODUCES p08 BIT-IDENTICALLY (provenance closed)
+- Same mesh hash c6e21e5b at the first cell, same counts at both cells, same self-intersection numbers: 5.5 mm 285,860 V / 573,314 F, OPEN, boundary 8, non-manifold 8, area 6.676, 4 coincident faces at 0.11 mm, thinnest opposite-facing pair 1.58 mm; 4.5 mm 428,204 V / 857,514 F, OPEN, boundary 10, non-manifold 18, area 6.694, 12 coincident faces at 0.09 mm, thinnest opposite-facing pair 1.60 mm.
+- So p08's figures are the shipped kernel's figures, not an upper bound needing correction. The cap fix moved nothing on this object, consistent with the leaf carrying cap='flat' explicitly. The stamp now names a configuration that has been reproduced.
+
+## RECONCILIATION of the four thin numbers (one quantity, three records)
+- 1.58 mm at 5.5 and 1.60 mm at 4.5 are formcheck's thinnest opposite-facing pair on the FULL CAPITAL (120,000 samples at 7.5 mm spacing, tolerance 0.11 and 0.09 mm). They agree across a cell change, so they are the number that stands.
+- 0.62 and 2.35 mm are the FIELD cast on the SINGLE LEAF at one face with a grazing exit; two runs of the same deterministic code disagreed by 1.7 mm, which is not two estimates of a quantity but evidence that the instrument has a floor it is reading. Struck from the record except as that evidence.
+- Quoted forms: leaf wall median 9.90 / p5 8.12 mm; capital thinnest opposite-facing pair 1.58 to 1.60 mm. Different instruments on different objects, not the same quantity.
+
+## LAW: a statistic that includes the boundary cannot measure the interior. Three instances tonight: the sphere interior reading, the coverage interior shortfall, and a 137-vertex open mesh asked to say something about an ambiguity inside a closed solid, where the zero set reaching the box walls makes the asymmetry legitimate and the answer meaningless. Constructive form: a symmetry test of an extractor needs a CLOSED solid fully inside the box.
+
+## OPEN HYPOTHESIS, next build: the coarse-grid culling (coarse=4 in mass1) explains both the count pattern and the reflection asymmetry
+- mass1 calls mesh_extract with coarse=4, and slab1.py's own defect was exactly this culling: "the coarse-grid culling decides which fine cells are sampled, so a face beside the seam depends on the coarse block beyond it".
+- A volute tube grazing the bell is near-tangential: all four coarse samples can read positive while a fine cell is crossed, so the cell is culled and leaves a hole. That predicts a hole appearing as the cell gets small enough for the fine cell to be crossed while the coarse block is not: 0 at 5.5, 4 at 4.5. It also predicts the reflection asymmetry, because the coarse blocks are lattice-aligned and the grazing contact is not.
+- DECISIVE TEST: full capital at 4.5 mm with coarse=1 (no culling). Four edges vanish -> culling is the cause, a toolbox finding, not a capital one. They persist -> culling cleared, and the extractor's diagonal choice is next.

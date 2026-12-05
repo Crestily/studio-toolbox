@@ -1,0 +1,542 @@
+{
+ "mesh": {
+  "vertices": 428204,
+  "faces": 857514,
+  "components": 1,
+  "closed": false,
+  "boundary_edges": 10,
+  "nonmanifold_edges": 18,
+  "volume": 0.0,
+  "area": 6.694284340356632,
+  "bbox_min": [
+   -0.5288114547729492,
+   -0.5288114547729492,
+   1.2092049583856124e-11
+  ],
+  "bbox_max": [
+   0.530096173286438,
+   0.530096173286438,
+   0.9022985696792603
+  ],
+  "diag": 1.7483459149573728,
+  "median_edge": 0.004500593995389666
+ },
+ "silhouette": {
+  "height": 0.9022985696671681,
+  "front_width": 1.0589076280593872,
+  "side_width": 1.0589076280593872,
+  "front_w_over_h": 1.1735667811708796,
+  "side_w_over_h": 1.1735667811708796,
+  "front_over_side_width": 1.0,
+  "front_silhouette_area": 0.9159511352850312,
+  "side_silhouette_area": 0.9159511352850312,
+  "area_ratio_front_over_side": 1.0,
+  "band_span_front": [
+   1.0496335713493892,
+   1.0496335713493892,
+   1.0496335713493892,
+   1.0109017052479357,
+   1.0457603847392438,
+   1.0573799445696799,
+   1.0573799445696799,
+   1.0457603847392438,
+   1.0457603847392438,
+   1.0457603847392438,
+   1.0612531311798252,
+   1.0535067579595345,
+   1.0457603847392438,
+   1.0380140115189531,
+   1.0225212650783717,
+   1.0070285186377903,
+   0.9992821454174997,
+   0.9837893989769183,
+   0.9644234659261915,
+   0.9450575328754649
+  ],
+  "band_span_side": [
+   1.0496335713493892,
+   1.0496335713493892,
+   1.0496335713493892,
+   1.0109017052479357,
+   1.0457603847392438,
+   1.0573799445696799,
+   1.0573799445696799,
+   1.0457603847392438,
+   1.0457603847392438,
+   1.0457603847392438,
+   1.0612531311798252,
+   1.0535067579595345,
+   1.0457603847392438,
+   1.0380140115189531,
+   1.0225212650783717,
+   1.0070285186377903,
+   0.9992821454174997,
+   0.9837893989769183,
+   0.9644234659261915,
+   0.9450575328754649
+  ],
+  "band_ratio_front_over_side": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "band_solid_front": [
+   1.0492814634757397,
+   1.0496335713493892,
+   1.0394224430135515,
+   0.9992821454174997,
+   1.0322042316037352,
+   1.053858865833184,
+   1.055120585713762,
+   1.0359013642770556,
+   1.033495293807117,
+   1.029944872747817,
+   1.04892935560209,
+   1.0467286813917802,
+   1.0408308745081498,
+   1.0280082794427445,
+   1.015420422959772,
+   1.0028032241539955,
+   0.991535772197209,
+   0.9760430257566276,
+   0.95603156160421,
+   0.9098760878333112
+  ],
+  "band_solid_side": [
+   1.0492814634757397,
+   1.0496335713493892,
+   1.0394224430135515,
+   0.9992821454174997,
+   1.0322042316037352,
+   1.053858865833184,
+   1.055120585713762,
+   1.0359013642770556,
+   1.033495293807117,
+   1.029944872747817,
+   1.04892935560209,
+   1.0467286813917802,
+   1.0408308745081498,
+   1.0280082794427445,
+   1.015420422959772,
+   1.0028032241539955,
+   0.991535772197209,
+   0.9760430257566276,
+   0.95603156160421,
+   0.9098760878333112
+  ],
+  "bands_top_first": 20
+ },
+ "sheet": {
+  "scale_px_per_unit": 129.09266976455768,
+  "cell": 200,
+  "fit_margin": {
+   "front": 31,
+   "left": 31,
+   "back": 31,
+   "right": 31,
+   "top": 31,
+   "three_quarter": 6
+  },
+  "bar_declared_units": 0.1456318165414651
+ },
+ "shading": {
+  "mode": "flat",
+  "split_deg": null
+ },
+ "axis": {
+  "mode": "up",
+  "vector": [
+   0.0,
+   0.0,
+   1.0
+  ]
+ },
+ "sections": {
+  "areas": [
+   2.838294860408104,
+   3.7048850333130265,
+   5.18947614158147,
+   5.197663526031047,
+   6.572176173463712,
+   5.740652800278544,
+   6.674878368909473,
+   6.52966871968618,
+   7.158828929508079,
+   7.623853141443061,
+   7.077735237354467,
+   6.938134275048824,
+   6.567051573393861,
+   6.154745544691538,
+   5.963929545551863,
+   5.954377852785324,
+   5.058141712511042,
+   5.567952545000319,
+   5.632749401074266,
+   5.58627012490669,
+   5.074714756861589,
+   4.6874899517174216,
+   4.661556143502153,
+   4.7111903442465985,
+   5.963474975703471,
+   6.616033623578336,
+   5.277456284023019,
+   5.972832901286819,
+   5.139095477233578,
+   5.23833016783879,
+   4.78469814554883,
+   3.8479276274905523,
+   4.201624327115046,
+   4.132987446467258,
+   4.129878026764869,
+   4.129946285134749
+  ],
+  "fractions": [
+   0.02999999999988131,
+   0.07086956521774783,
+   0.11173913043450605,
+   0.15260869565237256,
+   0.19347826086913078,
+   0.23434782608699734,
+   0.27521739130486383,
+   0.31608695652162205,
+   0.35695652173948855,
+   0.3800000000004256,
+   0.3950000000004173,
+   0.3978260869562468,
+   0.410000000000409,
+   0.4250000000004006,
+   0.4386956521741133,
+   0.4400000000003923,
+   0.455000000000384,
+   0.4700000000003756,
+   0.47956521739087155,
+   0.4850000000003673,
+   0.5000000000003589,
+   0.5150000000003506,
+   0.5204347826087381,
+   0.5300000000003423,
+   0.5450000000003339,
+   0.5613043478266044,
+   0.6021739130433629,
+   0.6430434782612292,
+   0.6839130434779876,
+   0.724782608695854,
+   0.7656521739126124,
+   0.8065217391304788,
+   0.8473913043483453,
+   0.8882608695651035,
+   0.9291304347829701,
+   0.9699999999997282
+  ],
+  "loops": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   9,
+   17,
+   9,
+   9,
+   11,
+   9,
+   9,
+   11,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   5,
+   5,
+   5,
+   9,
+   9,
+   9,
+   9,
+   5,
+   5,
+   1,
+   1,
+   1
+  ],
+  "step_ratios": [
+   1.3053206997599678,
+   1.4007117886032956,
+   1.0015776899683522,
+   1.264448177637664,
+   0.8734782283313424,
+   1.1627385597306286,
+   0.9782453490239378,
+   1.0963540781058394,
+   1.0649581400134025,
+   0.9283672056692813,
+   0.98027604062259,
+   0.9465154914932297,
+   0.9372159599944725,
+   0.9689969312696843,
+   0.9983984229368266,
+   0.849482823825995,
+   1.1007901441804777,
+   1.0116374655764857,
+   0.9917483855825876,
+   0.9084263101126628,
+   0.9236952570347732,
+   0.994467442387633,
+   1.0106475604318594,
+   1.265810663537759,
+   1.1094259052873594,
+   0.7976767628893433,
+   1.1317635959143773,
+   0.8604117279300387,
+   1.0193097581169344,
+   0.9134014069836461,
+   0.804215336148269,
+   1.0919187505236836,
+   0.9836642033403981,
+   0.9992476580820379,
+   1.0000165279384614
+  ],
+  "largest_rise": {
+   "ratio": 1.4007117886032956,
+   "at_fraction": 0.09130434782612694
+  },
+  "largest_drop": {
+   "ratio": 0.7976767628893433,
+   "at_fraction": 0.5817391304349837
+  },
+  "pinches": [],
+  "bulges": [],
+  "max_over_min_area": 2.6860680501485548,
+  "metric": "outline length",
+  "pinches_bulges_refused": "mesh is not a closed manifold: 10 boundary edges, 18 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.",
+  "closed_components": 0,
+  "overlap_note": "",
+  "axis_extent": 0.9022985696671681,
+  "open_components_present": true
+ },
+ "left_right": {
+  "plane_offset_along_right": 0.0006423592567443848,
+  "offset_from_bbox_centre": 0.0,
+  "max": 0.020201005910245526,
+  "p99": 0.0123589441302356,
+  "p95": 0.010121228437078456,
+  "mean": 0.005275674750806486,
+  "max_frac_diag": 0.011554353024434558,
+  "p99_frac_diag": 0.007068935285919622,
+  "p95_frac_diag": 0.005789030849381558,
+  "mean_frac_diag": 0.003017523423524065,
+  "sample_spacing": 0.010562736656407303,
+  "max_at": [
+   -0.4962116130200939,
+   0.25870044507614887,
+   0.8371234555289907
+  ],
+  "max_side": "right"
+ },
+ "creases": {
+  "refused": true,
+  "reason": "mesh is not a closed manifold: 10 boundary edges, 18 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.",
+  "threshold_deg": 25.0,
+  "fold_deg": 150.0
+ },
+ "sheets": {
+  "threshold": 0.004500593995389666,
+  "factor": 1.0,
+  "median_edge": 0.004500593995389666,
+  "samples": 120000,
+  "sample_spacing": 0.007468982717633324,
+  "pairs_within_threshold": 700528,
+  "n_pairs": 20,
+  "min_separation": 0.0016018418409099052,
+  "at": [
+   0.15870948991749878,
+   0.5025102865270465,
+   0.6082772955887239
+  ],
+  "searched_to": 0.013501781986168998,
+  "n_pairs_antiparallel": 95,
+  "n_pairs_material_between": 89,
+  "min_separation_median_edges": 0.35591787274097714,
+  "normals_dot": -0.7193588659669293,
+  "thin_at": [
+   0.15870948991749878,
+   0.5025102865270465,
+   0.6082772955887239
+  ],
+  "verdict": "FAIL"
+ },
+ "units": {
+  "h": null,
+  "cell": null,
+  "median_edge": 0.004500593995389666,
+  "line": "cell = h not given, median edge = 4.50 mm"
+ },
+ "walls": null,
+ "topology": {
+  "components": 1,
+  "nesting_depth": [
+   0
+  ],
+  "roles": [
+   "solid"
+  ],
+  "volume": 0.0,
+  "note": "one component, solid"
+ },
+ "curvature": {
+  "verdict": "FAIL",
+  "ratio_threshold": 2.0,
+  "sign_deg": 1.0,
+  "scale": 1.900433028553226,
+  "n_edges": 1286236,
+  "n_hot": 55894,
+  "frac_hot": 0.04345547784387935,
+  "max_ratio": 8286.12610451368,
+  "at": [
+   -0.36022794246673584,
+   -0.29290831089019775,
+   0.0923885777592659
+  ],
+  "chains": [
+   {
+    "edges": 9,
+    "max_ratio": 3.639570076380313,
+    "at": [
+     -0.36022794246673584,
+     -0.29290831089019775,
+     0.0923885777592659
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 5.205359829635029,
+    "at": [
+     -0.5116971135139465,
+     -0.08195057883858681,
+     0.450205996632576
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 5.550782969730114,
+    "at": [
+     -0.44730082154273987,
+     -0.22824999690055847,
+     0.5558885633945465
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 8.284275116487589,
+    "at": [
+     -0.4407861530780792,
+     -0.23742400109767914,
+     0.7670639753341675
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 25.329956706024795,
+    "at": [
+     -0.42649585008621216,
+     -0.4461900293827057,
+     0.6841385960578918
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 2.709311521095139,
+    "at": [
+     -0.21924999356269836,
+     0.44708865880966187,
+     0.5513885915279388
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 8.621348314968921,
+    "at": [
+     -0.11409188061952591,
+     -0.46545588970184326,
+     0.3881485164165497
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 6.244679735488392,
+    "at": [
+     -0.10313616693019867,
+     0.46764083206653595,
+     0.4218144118785858
+    ]
+   },
+   {
+    "edges": 4,
+    "max_ratio": 13.716331700845043,
+    "at": [
+     0.05965216085314751,
+     0.5078661143779755,
+     0.3645564019680023
+    ]
+   }
+  ]
+ },
+ "self_intersections": {
+  "verdict": "FAIL",
+  "tol": 9.001187990779333e-05,
+  "tol_factor": 0.02,
+  "median_edge": 0.004500593995389666,
+  "n_crossing_pairs": 0,
+  "n_duplicate_faces": 12,
+  "n_exact_duplicate_triples": 6,
+  "n_exact_duplicate_faces": 12,
+  "n_coincident_distinct_vertex_faces": 0,
+  "crossing_at": null,
+  "duplicate_at": [
+   -0.5102957487106323,
+   -0.07187741249799728,
+   0.3437967399756114
+  ],
+  "exact": true,
+  "n_plane_straddle_pairs": 2390,
+  "n_straddle_pairs_before_pierce": 0,
+  "note": "coplanar partial overlap that is not an exact duplicate is not detected (needs a 2D polygon clip)"
+ },
+ "verdict": {
+  "fold_backs": "REFUSED",
+  "creases": "REFUSED",
+  "resolution_floor": "FAIL",
+  "self_intersection": "FAIL",
+  "note": "crease numbers are refused: mesh is not a closed manifold: 10 boundary edges, 18 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first."
+ },
+ "flags": [
+  "REFUSED crease, fold-back and pinch/bulge numbers: mesh is not a closed manifold: 10 boundary edges, 18 non-manifold edges, 1 of 1 components not closed. Signed dihedral has no outward side on such faces, so crease, fold-back and pinch/bulge numbers are not produced. Close or fuse the mesh first.",
+  "RESOLUTION FLOOR: FAIL - two opposite-facing sheets are 1.602 mm = 0.36 median edges (h not given, so no cell count) apart at [0.159, 0.503, 0.608] (cell = h not given, median edge = 4.50 mm), under the 4.5 mm median edge: the feature is thinner than the mesh can separate, so the mesher bridges it. No fillet fixes this; the cell, the representation or a declared minimum feature size has to change.",
+  "SELF-INTERSECTION: FAIL - 0 crossing triangle pairs and 12 faces in the same place as another (tolerance 0.09 mm). The object is not a surface: a boolean on it is undefined, a volume is wrong. First at [-0.51, -0.072, 0.344].",
+  "  of which: 6 EXACT DUPLICATE VERTEX TRIPLES (12 faces sharing the same three indices - structural, found by the index hash) and 0 COINCIDENT FACES WITH DISTINCT VERTICES (geometric, found by the tolerance test). Two different measurements: a cold check and an in-process check that answer different questions look like a disagreement when they share a name."
+ ]
+}
