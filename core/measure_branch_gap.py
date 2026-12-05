@@ -22,9 +22,11 @@ import skin_horse as HH
 prov.assert_clean(None, 'core/measure_branch_gap.py')
 st = prov.stamp_fields()
 HH.COLLAR = 1.0; HH.JOINT_K['head'] = float(os.environ.get('HJ_K', '0.090'))
+if 'HJ_K_JAW' in os.environ: HH.JOINT_K['jaw'] = float(os.environ['HJ_K_JAW'])   # the jaw's OWN root blend
 import core41 as _C
 CFG = dict(cap_follow=True, cap=HH.HORSE_CAP, tip_search=_C.SWEEP_TIP_SEARCH,
-           fillet=HH.FILLET, muscle=HH.MUSCLE, collar_d=HH.COLLAR_D, collar_w=HH.COLLAR_W, joint_k_head=HH.JOINT_K['head'])
+           fillet=HH.FILLET, muscle=HH.MUSCLE, collar_d=HH.COLLAR_D, collar_w=HH.COLLAR_W, joint_k_head=HH.JOINT_K['head'],
+           joint_k_jaw=HH.JOINT_K.get('jaw', 'derived'))
 print('config ' + ' '.join('%s=%s' % kv for kv in sorted(CFG.items())), flush=True)
 net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K, cap_follow=True)
 pose, _ = HH.plant(net); net.pose(pose)
@@ -43,8 +45,7 @@ P = base[:, None, :] + ts[None, :, None] * np.array([0.0, 1.0, 0.0])
 V = np.asarray(F(P.reshape(-1, 3)), float).reshape(len(base), len(ts))
 
 pos = V > 0
-print('slab present on %d of %d lines (a line is one (x,z) site across the full t range)'
-      % (int(pos.any(axis=1).sum()), len(base)), flush=True)
+W = []                      # one width per line that carries a slab: the whole distribution, not its minimum
 best = (1e9, None)
 for i in range(len(base)):
     if not pos[i].any():
@@ -62,8 +63,22 @@ for i in range(len(base)):
         return ts[a] + (ts[b] - ts[a]) * (fa / (fa - fbv)) if fa != fbv else ts[a]
 
     w = cross(hi, min(hi + 1, len(ts) - 1)) - cross(max(lo - 1, 0), lo)
+    if w > 1e-7:
+        W.append(w)
     if 1e-7 < w < best[0]:
         best = (w, base[i].copy())
+
+# The narrowest slab in a grid is a wandering minimum: move a parameter and the narrowest SITE migrates between nodes,
+# so the minimum jumps between different places and reads as a response to the parameter. What does not move is how
+# much of the region carries a slab at all. Report that, with the spread, and keep the narrowest only as a location.
+if W:
+    W = np.sort(np.asarray(W))
+    q = lambda f: float(np.percentile(W, f))
+    print('slab on %d of %d lines (%.0f%%)  width um: median %.0f  q25 %.0f  q75 %.0f  min %.0f  max %.0f  under 100 um %d'
+          % (len(W), len(base), 100.0 * len(W) / len(base), 1e6 * q(50), 1e6 * q(25), 1e6 * q(75),
+             1e6 * W[0], 1e6 * W[-1], int((W < 1e-4).sum())), flush=True)
+else:
+    print('slab on 0 of %d lines: no line in the region has outside space between the branches' % len(base), flush=True)
 
 if best[1] is None:
     print('no positive slab found in the search region: the field is not positive anywhere between the sheets there, '
