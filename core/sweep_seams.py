@@ -34,7 +34,15 @@ print('config ' + ' '.join('%s=%s' % kv for kv in sorted(CFG.items())), flush=Tr
 net = S.Network(HH.bones(), h=H, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K,
                 cap_follow=True)
 pose, _ = HH.plant(net); net.pose(pose)
-V, F = net.mesh()
+CACHE = '/tmp/seam_mesh_%s.npz' % ('%.4f' % H).replace('.', '')
+if os.path.exists(CACHE):
+    z = np.load(CACHE); V, F = z['V'], z['F']
+    print('mesh from %s (built once at h=%.4f by this same script; meshing 62k verts takes 58 s and does not fit one run)'
+          % (CACHE, H), flush=True)
+else:
+    V, F = net.mesh()
+    np.savez(CACHE, V=V, F=F)
+    print('mesh built and cached at %s' % CACHE, flush=True)
 N = len(V)
 print('mesh %d verts %d faces at h=%.4f m  [the mesh the renderer receives, not the field]' % (N, len(F), H), flush=True)
 
