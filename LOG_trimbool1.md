@@ -852,3 +852,35 @@ COST, recorded because the cost of the claim is now itself a fact: refine 6 is 7
 INSIDE the 120 s build budget. Refine 7 is 3,069,646 faces, build 217.41 s, check 1.71 s - 1.8 times the budget. So the
 budget-compliant form of the claim is refine 6 at 0.3753 mm3 of the 0.5 tolerance, and refine 7 is the diagnostic that shows the
 error still falling second order on a converged loop (0.3753 -> 0.0973 is a ratio of 0.26).
+
+## 08:46 - the curved seam: the rate does not care how finely the seam is sampled, so the operator would not have helped
+
+PREDICTION, written before the run: 0.25 per doubling if the seam-adjacent slivers were the cause (under-resolved seam), 0.49 if
+the zero-area-in-uv triangles are structural. Discriminating measurement: the rate at two seam densities, since a resolution
+cause must improve with density and a structural one must not.
+
+| seam samples | refine 3 | refine 4 | refine 5 | ratios | non-manifold at 5 |
+|---|---|---|---|---|---|
+| 24 | 1827.6345 | 1862.1836 | 1877.7269 | 0.466, 0.485 | 20 |
+| 96 | 1823.5276 | 1859.9772 | 1876.5971 | 0.470, 0.487 | 0 |
+
+THE SECOND BRANCH IS THE ANSWER: the rate is 0.48 at BOTH densities. Quadrupling the seam samples moved it by 0.004. So the seam
+is not under-resolved - and it never was, because a seam sample sits on the surface by construction (the seam is a straight uv
+line and the surface is a graph over uv, so sampling the line and mapping through S.point is exact). The first-order rate belongs
+to the triangulation ADJACENT to the seam, which is degenerate in parameter space whatever the sample count.
+
+SO THE CONFORMING 1D BISECTION OPERATOR WOULD NOT HAVE CHANGED THE OUTCOME, and building it first would have cost a run to learn
+what this table says in 25 seconds. The honest record of that: uniform re-spacing along the seam line IS a 1D refinement in the
+seam parameter - the operator's distinguishing feature was meant to be solving each new point on the surface, and every seam
+sample already is.
+
+ONE THING DID IMPROVE WITH DENSITY, and it is worth keeping: non-manifold edges at refine 5 fall from 20 at 24 samples to 0 at 96.
+So the 4-face seam edge (the chord lying in the base plane, shared by both cap halves and both base halves) is fixed by sampling
+the seam finely enough that the cap's seam polyline no longer coincides with the base's chord. That part of the earlier diagnosis
+was right; the RATE diagnosis was wrong.
+
+NEXT OPERATOR, stated before building it: the seam-adjacent triangles need an INTERIOR VERTEX placed beside the seam rather than a
+finer boundary, so the triangles stop being zero-width in parameter space and interior bisection has something to bisect. Predicted
+rate 0.25 per doubling at fixed seam density if that is the cause; if it stays at 0.48, the cause is patch_tri's ear-clipping
+connecting collinear boundary samples and the fix is a different triangulation of the seam strip (a structured strip between the
+seam polyline and an offset polyline), not a vertex.
