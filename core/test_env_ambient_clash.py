@@ -43,7 +43,11 @@ for c in clashes:
     print('CLASH %s' % c)
 # THE COUNT IS PART OF THE CHECK: a scan that reads no files passes vacuously, which is the same false green as a pin whose
 # assertions never executed.
-ok = files > 10 and total > 100 and not clashes
-print('AMBIENT CLASH %s' % ('PASS - no scene reads a process-surroundings name' if ok
-                            else 'FAIL - %d clash(es), or the scan itself saw nothing' % len(clashes)))
-raise SystemExit(0 if ok else 1)
+# ASSERTIONS, NOT A PRINT AND AN EXIT: a pin whose checks never execute is not a pin, and a file that ends in print + SystemExit
+# counts zero sites. pinrun rewrites each assert to bump its counter, so these are the pin.
+assert files > 10, 'the scan saw %d scene file(s) - a scan that reads nothing passes vacuously' % files
+assert total > 100, 'the scan saw %d literal env read(s) - that is not this repo any more' % total
+for c in clashes:
+    print('CLASH %s' % c)
+assert not clashes, ('%d scene(s) read a process-surroundings name: %s' % (len(clashes), '; '.join(clashes)))
+print('AMBIENT CLASH PASS - %d scene file(s), %d literal env read(s), none ambient' % (files, total))
