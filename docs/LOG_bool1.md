@@ -4122,3 +4122,19 @@ ON THE CONTROL, both ways, same session: restore off - 2 faces, 4 open half-edge
 WHAT THIS MEANS: the two requirements conflict in this code. "No face leaves the body" and "the seam is stitched" cannot both hold when the refusal is local, because the neighbour's split has already been committed and cannot be un-committed by re-adding one face. A refusal that restores one face without rolling back the neighbouring splits leaves the body strictly worse than either refusing the whole pass or accepting the split.
 
 THE CHANGE IS COMMITTED INERT: the bookkeeping is exact, `RESTORE_REFUSED` stays False, the pinned test is 5 pass / 0 failures, and fin, perm, stack and union_step are unchanged from the 2:21 baseline (fin 11351 faces both ways with 0 fin pairs and the same FAIL line; perm and stack the same OutputError at 4 boundary edges with the same first bad edge; union_step 44 open boundary edges, the authorised 44, pins 44 <= 67 and 27 <= 43). Turning it on is not a fix and is not done.
+
+## 2:50 AM — route 1 measured: no rollback boundary fixes the deletion without losing the stitching
+Four configurations, one tree, one session, the same `test_bool1_contact_set.py` command shape. The two numbers that matter are the pinned target (which must close) and the raw captured pair (which must stay where the test expects it).
+
+| configuration | pinned target | raw captured pair | pinned test |
+|---|---|---|---|
+| shipped: refused face is dropped (`RESTORE_REFUSED=False`) | 7382 faces, bnd 0 | 5391 faces, bnd 21 | 5 pass / 0 fail |
+| refused face is put back (`RESTORE_REFUSED=True`, exact rollback) | 7380 faces, bnd 10 | 5380 faces, bnd 78 | 3 pass / 2 fail |
+| whole call refused on ANY refusal (`REFUSE_PASS_ON_ANY_REFUSAL=True`) | 5537 faces, bnd 2853 | 4372 faces, bnd 1462 | 3 pass / 2 fail |
+| whole call refused on `dupe_*` only (`REFUSE_PASS_ON_DUPE=True`) | 7382 faces, bnd 0 | 4372 faces, bnd 1462 | 4 pass / 1 fail |
+
+Caveat on the third row, so it is not read as geometry: most of its refusals are `no_channel`, which happens when the pass is called without side/other and an undecidable collision cannot be classified. That is a property of how that test calls the pass, not a geometric refusal, so 2853 and 1462 are not pure measures. The fourth row is the fair pass-granularity test - it refuses only on the `dupe_*` clauses, the ones that can delete a face - and it still leaves the raw pair at 1462 open edges against 21 when the pass is allowed to commit.
+
+ANSWER TO THE QUESTION ASKED: at pass granularity the pass does not commit on a real body. On the raw captured pair it refuses and the body stays essentially raw. The stitching that the shipped configuration buys - 21 open edges on a 360k-face body, 0 on the pinned target - is bought by committing split-and-drop, and every way of drawing the rollback boundary that forbids the deletion also forbids the stitching. So the deletion is not a granularity bug that a better rollback boundary can fix: the pass's value and its fault come from the same commit.
+
+That does not make the fault acceptable and it does not make the count honest. It means the repair is in the wrong place, which is what the splitter hypothesis says. `REFUSE_PASS_ON_DUPE` and `REFUSE_PASS_ON_ANY_REFUSAL` stay False and are recorded as diagnostics, not as candidates.

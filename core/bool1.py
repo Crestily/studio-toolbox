@@ -32,6 +32,13 @@ FIX_LAST = {}
 COMMIT_POLICY = 'strict'   # strict = all-or-nothing per pass (rolled back if the pass would raise boundary or non-manifold edges);
                            # lenient = commit anyway and let the next rung try to clear what the pass introduced. Both are policies, not
                            # facts: measured 6:37 PM, every rollback on the tower pair was an IMPROVED pass discarded for a new defect.   # per-call record of _fix_tjunctions: refused faces (as vertex triples), replaced faces, skipped splits
+REFUSE_PASS_ON_DUPE = False   # DIAGNOSTIC ONLY, default off: refuse the whole call when a piece is refused as a duplicate among this pass's own
+                              # pieces (the `dupe_*` clauses - the ones that can delete a face), but not when the decision channel is absent
+                              # (`no_channel`, which is a property of how the pass was called, not of the geometry).
+REFUSE_PASS_ON_ANY_REFUSAL = False  # DIAGNOSTIC ONLY, default off: if any face's split is refused, the whole call refuses and the body
+                                   # is returned exactly as it went in. This is the strict reading of A PARTIAL OPERATION MUST NOT COMMIT HALF at
+                                   # pass granularity: nothing is deleted and nothing half-commits, at the cost of not stitching at all on a
+                                   # body where any piece is refused. Measured 2:49 AM: turning this on is a measurement, not a fix - see the log.
 RESTORE_REFUSED = False  # a refused split puts its parent face back. MEASURED FALSE IS BETTER ON ALL THREE BODIES THAT EXERCISE IT:
                         #   tower first subtract   5 boundary edges with restore off, 10 with restore on (6:26 PM)
                         #   spiral stair (coarse)  6 with restore off, 32 with restore on (6:56 PM, guard reverted)
@@ -934,6 +941,13 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 FIX_LAST.setdefault('refused', []).append(tuple(int(x) for x in F[f]))
                 FIX_LAST.setdefault('why', {})
                 FIX_LAST['why'][_why] = FIX_LAST['why'].get(_why, 0) + 1
+            if _refused and (REFUSE_PASS_ON_ANY_REFUSAL or (REFUSE_PASS_ON_DUPE and str(_why).startswith('dupe'))):
+                _tj['exit'] = 'refused-whole'
+                LAST.setdefault('tj_passes', []).append(dict(_tj))
+                if not QUIET_RETRY:
+                    print('bool1: _fix_tjunctions REFUSED THE WHOLE PASS: a split on face %s was refused (%s), so the body is returned unchanged rather than committed in part'
+                          % (tuple(int(x) for x in F[f]), _why), file=__import__('sys').stderr)
+                return V, F.copy()
             if _refused and RESTORE_REFUSED:
                 # A PARTIAL OPERATION MUST NOT COMMIT HALF (main, 2:24 AM). A face leaves the body only when every replacement
                 # triangle for it is accepted; a split refused in part is refused whole. Measured 2:24 AM on a two-triangle
