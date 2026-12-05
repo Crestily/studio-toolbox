@@ -1556,3 +1556,19 @@ PROFILE_FADE 0 -> 1, same config and seed, factor row printing the side the radi
 Profile factor on the stem: x1.88..x5.37 before, x1.00..x1.24 after (most nodes x1.00..x1.12). The axis no longer
 ends at the stub: 74 -> 154 nodes, 6 -> 53 forks. Still to measure under the fade: the crown-top fraction the chain
 reaches and the blunt-end count. The flag defaults to 0, so main's behaviour is unchanged until it is set.
+
+## Fade acceptance: blunt ends hold, and the chain-top statistic is the wrong one
+    PROFILE_FADE 0: chain 74 nodes, 6 forks, last chain node z 9.65, crown top 11.35 -> 0.850 of the height.
+    PROFILE_FADE 1: chain 154 nodes, 53 forks, last chain node z 7.82, crown top 11.35 -> 0.689.
+    Blunt ends (leaf with r > 0.03 m): 0 under both settings.
+
+The blunt-end count holds at 0, which is the part of the acceptance that is met outright. The reach number went
+DOWN, and the reason is visible in the fork table: under the fade the chain climbs to about z 9.2 through the
+681-tip side and then follows children that descend, so the LAST node of the chain is a descending tip at 7.82 and
+it is not the top of the axis. "Last node z" was the wrong statistic; the one that answers the acceptance is the
+MAXIMUM z over the chain. That is the next measurement, and it is printed as a max, not as the last row.
+
+The method sentence, because it is the cleanest demonstration of the night: the fix was chosen from a decomposition
+rather than from a look, and its acceptance was a number that had a wrong value before and a right one after. The
+walk took the 111-tip child and now takes the 681-tip child, and the chain went from 74 nodes and 6 forks to 154
+and 53 because the axis no longer stops at a stub. Nothing about the picture was consulted.

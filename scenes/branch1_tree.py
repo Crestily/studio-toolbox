@@ -805,6 +805,9 @@ def surfaces(net, verbose=True):
                 _first = _i
                 break
         print('  chain len %d, forking nodes on it %d' % (len(_chain), sum(1 for _i in _chain if len(_kk.get(_i, [])) >= 2)))
+        if _chain:
+            _cz = float(net.P[_chain[-1]][2]); _tz = float(np.max(net.P[:, 2]))
+            print('  chain top z %.2f of crown top %.2f (reaches %.3f of the height)' % (_cz, _tz, _cz / max(1e-9, _tz)))
         # EVERY FORK ON THE AXIS, not just the first: the first forking node is a 1-tip twig, so the structural
         # fork has to be identified by its numbers rather than by its position on the chain.
         _nt2 = np.zeros(len(net.P), float)
