@@ -1,0 +1,88 @@
+"""Pin for refine1: local refinement must not tear, must not move the surface, and must say which cell a count came from."""
+import os, sys
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import refine1 as R
+
+ok = True
+def chk(name, cond, extra=''):
+    global ok
+    print(('PASS ' if cond else 'FAIL ') + name + (' ' + str(extra) if extra else ''))
+    ok = ok and bool(cond)
+
+def box(n=4, size=1.0):
+    """Closed axis-aligned box surface, n segments per side, welded by coordinate."""
+    pts, idx, faces = {}, [], []
+
+    def vid(p):
+        k = tuple(np.round(p, 9))
+        if k not in pts:
+            pts[k] = len(idx); idx.append(k)
+        return pts[k]
+
+    for axis in range(3):
+        for s in (0.0, 1.0):
+            for i in range(n):
+                for j in range(n):
+                    u0, u1 = i / n * size, (i + 1) / n * size
+                    v0, v1 = j / n * size, (j + 1) / n * size
+                    quad = []
+                    for (u, v) in ((u0, v0), (u1, v0), (u1, v1), (u0, v1)):
+                        p = [0.0, 0.0, 0.0]
+                        p[axis] = s * size
+                        a, b = [x for x in range(3) if x != axis]
+                        p[a], p[b] = u, v
+                        quad.append(vid(p))
+                    a, b, c, d = quad
+                    # consistent OUTWARD winding, so the volume is 1.0 and not a mixed-winding zero: a vacuous volume
+                    # invariant would have passed this pin while proving nothing
+                    if (axis == 0 and s == 0.0) or (axis == 1 and s == 1.0) or (axis == 2 and s == 0.0):
+                        faces += [(a, c, b), (a, d, c)]
+                    else:
+                        faces += [(a, b, c), (a, c, d)]
+    return np.array(idx, float), np.array(faces, np.int64)
+
+V, F = box()
+cell = 0.25
+V2, F2, info = R.refine(V, F, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
+chk('closed before', info['closed_before']['closed'], info['closed_before'])
+chk('closed after refinement (the stitch holds)', info['closed_after']['closed'], info['closed_after'])
+chk('the test box is wound outward, so the volume invariant means something', abs(info['volume_before'] - 1.0) < 1e-12, info['volume_before'])
+chk('volume unchanged - refinement does not move the surface',
+    abs(info['volume_after'] - info['volume_before']) < 1e-12, '%+.3e' % (info['volume_after'] - info['volume_before']))
+chk('level and achieved cell are reported', info['level'] == 2 and abs(info['cell'] - 0.0625) < 1e-12, (info['level'], info['cell']))
+chk('the refined region really is finer: measured cell near target',
+    abs(info['cell_measured'] - 0.0625) < 0.02, round(info['cell_measured'], 5))
+chk('only part of the mesh was refined', 0.0 < info['fraction_refined'] < 0.5, round(info['fraction_refined'], 3))
+chk('extent is the touched region, not the whole box', max(info['extent']) < 0.75, [round(x, 3) for x in info['extent']])
+chk('verdict is OK', info['verdict'] == 'OK', info['verdict'])
+line = R.report(info)
+chk('report names both cells and the fraction', '0.0625' in line and '0.25' in line and '% of the population' in line, line)
+
+V3, F3, i3 = R.refine(V, F, [[0.0, 0.0, 0.0]], base_cell=cell, level=1)
+chk('explicit level also closed and volume-true', i3['closed_after']['closed'] and abs(i3['volume_after'] - 1.0) < 1e-12)
+
+_, _, i4 = R.refine(V, F, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625, feature_size=0.05)
+chk('an undersampled feature after refinement is NAMED, not silently passed', i4['verdict'].startswith('STILL UNDERSAMPLED'), i4['verdict'])
+
+for bad, why in ((dict(base_cell=cell, target_cell=0.5), 'coarser target'), (dict(base_cell=cell, target_cell=0.001, max_level=3), 'max_level'),
+                 (dict(base_cell=cell, target_cell=0.0625, radius=0.1), 'radius under a cell')):
+    try:
+        R.refine(V, F, [[0.0, 0.0, 0.0]], **bad); chk('refuses ' + why, False)
+    except ValueError:
+        chk('refuses ' + why, True)
+
+try:
+    R.refine(V, F, [[9.0, 9.0, 9.0]], base_cell=cell, target_cell=0.0625); chk('refuses a feature nowhere near the mesh', False)
+except ValueError as e:
+    chk('refuses a feature nowhere near the mesh', 'empty' in str(e), str(e)[:60])
+
+# a boundary mesh stays a boundary mesh of the same size: the stitch must not invent or close edges
+cen = V[F].mean(axis=1)
+Vb, Fb = V.copy(), F[cen[:, 0] < 0.999]
+_, _, ib = R.refine(Vb, Fb, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
+chk('an open mesh keeps its boundary count exactly', ib['closed_after']['boundary'] == ib['closed_before']['boundary'],
+    (ib['closed_before']['boundary'], ib['closed_after']['boundary']))
+
+print('ALL OK' if ok else 'FAIL')
+sys.exit(0 if ok else 1)

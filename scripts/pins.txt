@@ -1,0 +1,12 @@
+# The pin gate set: fast, deterministic, no external services. commit.sh refuses a push when one of these goes green -> red.
+# Add a test here once it is fast and green. Slow or environment-dependent tests stay out (scripts/pins.py --all runs those).
+core/test_prov1.py
+core/test_refine1.py
+core/test_sheet1.py
+core/test_precond1.py
+core/test_ring_at.py
+core/test_window1.py
+core/test_liveness1.py
+core/test_formcheck_selfx.py
+core/test_cellalign.py
+# core/test_corner_normals.py   # 35.6 s - correct but slow; --all runs it

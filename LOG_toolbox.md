@@ -131,3 +131,32 @@ Also fixed on this pass: core/formcheck1.py component_roles(V, F, lab, comp_clos
 Mesh constructor uses, so every multi-component Mesh raised UnboundLocalError; two pins were red from the commit that added the
 stable entry point (test_formcheck_selfx, test_cellalign). Both green now. That is the core-edit class above: an unannounced
 core change that broke two pins.
+
+## 16:05 - refine1 (local refinement), pins.py (pin gate), prov1 phase
+Parent order: local refinement first, since two exams were waiting on it (capital leaf rim notch 2-3 cells; buildings 600 mm
+reveal on 375 mm cells = 1.60 cells).
+
+core/refine1.py: refine(V, F, features, base_cell, target_cell=..., level=..., radius, max_level, min_cells, feature_size) ->
+(V2, F2, info). Marked faces split 1-to-4, neighbours sharing a new midpoint split along it, so the transition is a stitch and
+not a T-junction; the level is looped, so a reported level-2 cell really is the built cell. report() prints both cells (base and
+refined), the measured cell, the region extent, the touched fraction of the face population and the verdict. Refusals: target
+coarser than base, level above max_level, radius under one base cell, a feature with no face centroid near it. Verdict names
+STILL UNDERSAMPLED, OPEN after refinement, or VOLUME CHANGED rather than passing silently.
+Pins (core/test_refine1.py, ALL OK) - closed before/after, volume unchanged to 1e-12, measured cell at the target, only part of
+the mesh touched, the extent is the region and not the box, both cells in the report line, undersampled verdict, all four
+refusals, and an open mesh keeping its boundary count exactly.
+Two bugs its own pin caught: the first version split once and reported level 2 (a reported cell that was not the built cell);
+and the test box was wound mixed, so the volume invariant summed to 0 and would have passed while proving nothing - the pin now
+asserts volume_before == 1.0 first.
+
+scripts/pins.py + scripts/pins.txt + scripts/pin_state.json: the pin gate. Regression rule, as ordered - green at the baseline
+and red now is a refusal (exit 1, names the pin); never-green is a warning; --record moves the baseline; --all runs every
+core/test_*.py; STUDIO_PINS=off skips loudly. Gate set is 9 pins in about 9 s (test_corner_normals is 35.6 s and stays in --all).
+Verified end to end with a probe pin: recorded green, then red -> "PIN GATE: 1 regression(s)" and exit 1.
+commit.sh: pin gate after the mesh gate, exit 6, header exit codes updated.
+
+prov1 phase (blend agent's finding): non-manifold count of a hard union went 271, 4, 6, 0 purely by shifting the extraction box,
+so a mesh count can be a property of where the grid sits. prov1.phase(origin, cell) -> cells, frac, absolute origin;
+phase_line(); stamp(snap, ph=...) puts it beside the core; snapped_box() declares the phase so a design change cannot move it;
+phase_changed() detects two builds whose phases differ. Pinned including THE TRAP: an unsnapped box (bounds minus a pad) changes
+its phase when the operands move, a snapped one does not. README provenance section extended with the phase and the pin gate.

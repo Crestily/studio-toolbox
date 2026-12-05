@@ -4,7 +4,8 @@
 # Needs ONE thing a fresh agent may not have: the push token. Looked up in this order, first hit wins:
 #   1. file named by $STUDIO_GH_TOKEN      2. /tmp/github_pat      3. `tools vault write-file` (only if `tools` runs in this box)
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
-# Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed), 5 gate blocked.
+# Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed), 5 mesh gate blocked,
+#             6 pin gate blocked (a pin that was green at the baseline is red now).
 # Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
 # under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
 # and retries ONCE. It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
@@ -49,7 +50,7 @@ if [ -n "$BEFORE" ] && [ "$BEFORE" != "$AFTER" ]; then
   fi
 fi
 
-# PRE-PUSH GATE: a scene whose exports fail the gate cannot be pushed without the author seeing it.
+# PRE-PUSH GATE (mesh): a scene whose exports fail the gate cannot be pushed without the author seeing it.
 # --check blocks only NEW open arrays (a known-open array being fixed is progress, not a failure).
 if [ -f "$ROOT/scripts/gate.py" ] && ls "$ROOT"/exports/*.npz >/dev/null 2>&1; then
   if ! gate_out="$(cd "$ROOT" && python3 scripts/gate.py --check 2>&1)"; then
@@ -58,6 +59,20 @@ if [ -f "$ROOT/scripts/gate.py" ] && ls "$ROOT"/exports/*.npz >/dev/null 2>&1; t
     exit 5
   fi
   [ -n "$gate_out" ] && echo "$gate_out" >&2
+fi
+
+# PIN GATE: a pin that was GREEN at the recorded baseline and is RED now refuses the push. Two pins sat red on main tonight from
+# an unannounced core edit (component_roles left V unbound), and a pin that is not run is documentation. The rule is the
+# regression rule, not "all green", so work in progress can be red without letting finished work break.
+# STUDIO_PINS=off is the deliberate escape hatch: it prints loudly, it does not hide.
+if [ "${STUDIO_PINS:-on}" = "off" ]; then
+  echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
+elif [ -f "$ROOT/scripts/pins.py" ]; then
+  if ! pin_out="$(cd "$ROOT" && python3 scripts/pins.py --check 2>&1)"; then
+    echo "$pin_out" >&2
+    echo "PUSH BLOCKED BY scripts/pins.py (exit 6): a pin that was green at the recorded baseline is red now. Fix it, or if the change is intended, update the pin in the same commit and run: python3 scripts/pins.py --record" >&2
+    exit 6
+  fi
 fi
 
 if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG"; exit 0; fi

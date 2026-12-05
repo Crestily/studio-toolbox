@@ -6,7 +6,8 @@ between builds" that does not exist; what changed its geometry was another agent
 rebase at 15:39. Fourteen agents on one repo makes that the normal condition, not an edge case.
 
 Three rules, all cheap:
-  1. every number carries `stamp()` - the short commit and whether the tree was clean;
+  1. every number carries `stamp()` - the short commit and whether the tree was clean - and, for any count that came out of a
+     mesher, the extraction grid's phase: `stamp(snap, ph=phase(box_origin, cell))`;
   2. a dirty tree is not a number: `log_write` / `log_append` REFUSE from one (a clean HEAD is reproducible, a dirty tree is
      a number with no provenance);
   3. a build snapshots the core at process start and `check_unchanged` refuses to publish if it moved.
@@ -22,6 +23,7 @@ Usage in a scene or exam script:
 LIMIT: it proves the commit and the working-tree state, nothing about whether a dependency outside the repo changed, and it
 cannot see an edit that was committed and then reverted inside the same run. It catches a moved core, not a stale idea.
 """
+import math
 import os
 import subprocess
 import time
@@ -83,14 +85,59 @@ def snapshot(root=None):
                 core_rev=_git(r, 'rev-parse', 'HEAD:core') if _has_core(r) else '', t=time.time())
 
 
-def stamp(snap=None, root=None):
+def phase(origin, cell):
+    """Where the extraction grid sits, for any count that came out of a mesher.
+
+    The blend agent measured that the non-manifold count of a plain hard union is set by the EXTRACTION BOX'S GRID PHASE: same
+    union, same cell, same operands, and the count went 271, 4, 6, 0 purely by shifting the box. So a mesh count can be a
+    property of where the grid sits rather than of the geometry, and every non-manifold, boundary and degenerate-face count is
+    phase-dependent unless its phase is stated. This returns the phase to print beside the count.
+    """
+    o = tuple(float(x) for x in origin)
+    cells = tuple(x / float(cell) for x in o)
+    return dict(origin=o, cell=float(cell), cells=cells,
+                frac=tuple(c - math.floor(c) for c in cells))
+
+
+def phase_line(ph):
+    """The phase as one printable clause: origin in cells, its fractional part, and the absolute coordinate."""
+    return ('grid origin %s cells (frac %s) at (%s) m'
+            % (', '.join('%+.3f' % c for c in ph['cells']), ', '.join('%.3f' % f for f in ph['frac']),
+               ', '.join('%+.4g' % x for x in ph['origin'])))
+
+
+def snapped_box(bounds_min, bounds_max, cell, pad_cells=1, phase_cells=(0.0, 0.0, 0.0)):
+    """An extraction box whose grid phase is DECLARED, so a design change cannot move the phase as a side effect.
+
+    If the box defaults to bounds minus a pad, then any change to the operands moves the phase, and two builds that differ in
+    one design parameter differ in two ways. Snapping the origin to whole cells plus a declared fractional phase keeps the
+    phase fixed while the bounds move; `phase(snapped['origin'], cell)['frac']` is the declared phase every time.
+    """
+    c = float(cell)
+    lo, hi = tuple(float(x) for x in bounds_min), tuple(float(x) for x in bounds_max)
+    ph = tuple(float(x) for x in phase_cells)
+    origin = tuple((math.floor(lo[i] / c) - pad_cells + ph[i]) * c for i in range(3))
+    top = tuple((math.ceil(hi[i] / c) + pad_cells + ph[i]) * c for i in range(3))
+    return dict(origin=origin, size=tuple(top[i] - origin[i] for i in range(3)), cell=c, pad_cells=pad_cells,
+                phase_cells=ph, frac=ph)
+
+
+def phase_changed(a, b, tol=1e-9):
+    """True when two builds' grid phases differ, which alone can move a mesh count."""
+    if a is None or b is None:
+        return False
+    return any(abs(x - y) > tol for x, y in zip(a['frac'], b['frac'])) or abs(a['cell'] - b['cell']) > tol
+
+
+def stamp(snap=None, root=None, ph=None):
     """One line to put beside a number: '[core ab7a019 clean]' or '[core ab7a019 DIRTY 3 file(s): a, b, c]'."""
     if snap is None:
         snap = snapshot(root)
+    tail = '; ' + phase_line(ph) if ph is not None else ''
     if not snap['dirty']:
-        return '[core %s clean]' % snap['short']
+        return '[core %s clean%s]' % (snap['short'], tail)
     files = ', '.join(snap['dirty'][:3]) + (', ...' if len(snap['dirty']) > 3 else '')
-    return '[core %s DIRTY %d file(s): %s]' % (snap['short'], len(snap['dirty']), files)
+    return '[core %s DIRTY %d file(s): %s%s]' % (snap['short'], len(snap['dirty']), files, tail)
 
 
 def assert_clean(root=None, what=''):

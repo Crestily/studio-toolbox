@@ -26,7 +26,8 @@ no image model, no training and no reference tracing: reference images are only 
 - `scripts/` - `bootstrap.sh` (restore after a wipe), `commit.sh` (milestone snapshot and push),
   `gate.py` (repo-wide mesh gate: one table per array - components, boundary/non-manifold/flipped
   edges, edge range, bbox, volume, content hash - exits non-zero on any non-closed manifold;
-  `--record`/`--compare` catch a later stage silently overwriting an earlier stage's array),
+  `--record`/`--compare` catch a later stage silently overwriting an earlier stage's array), `pins.py` (pin gate:
+  refuses a push when a pin that was green at the recorded baseline is red now),
   the sheet builders, the mesh/viewer exporters, the recovery helpers.
 - `archive/` - every older tree and every recovery bundle, moved here and never deleted: `v1`, `v3`,
   `g`, `s2`, `core3_tree`, `core4`, `fit`, `r3`, `restored`, `viewer`, `bundles`, `RECOVERED`,
@@ -49,6 +50,17 @@ Every number in this repo carries the commit it was measured on, or it is not co
   depend on it notes the new core in its own log. `commit.sh` prints `CORE EDIT <short-hash>: core/ changed - <files>` whenever
   the commit it is pushing touched `core/`. The ownership rule says who may edit `precond1`/`sheet1`; this rule says what
   happens to everyone else's numbers when they do.
+
+- **A mesher count carries the grid phase.** The blend agent measured that the non-manifold count of a plain hard union is set
+  by the extraction box's grid phase: same union, same cell, same operands, and the count went 271, 4, 6, 0 by shifting the box.
+  So every non-manifold, boundary and degenerate-face count is phase-dependent unless its phase is stated. `prov1.phase(origin,
+  cell)` prints the box origin in cells, its fractional part and the absolute coordinate; `prov1.stamp(snap, ph=...)` puts it
+  beside the core commit. `prov1.snapped_box(...)` gives an extraction box whose phase is declared, so a design change cannot
+  move the phase as a side effect - otherwise two builds that differ in one parameter differ in two ways.
+- **A pin that is not run is documentation.** `scripts/pins.py --check` runs `scripts/pins.txt` and refuses when a pin that was
+  green at the recorded baseline is red now (`scripts/pin_state.json`); `commit.sh` exits 6 on it. The rule is the regression
+  rule, not "all green": work in progress can be red, finished work cannot silently break. `--record` moves the baseline,
+  `--all` runs every `core/test_*.py`, `STUDIO_PINS=off` skips the gate loudly.
 
 ### The pattern behind tonight's instrument faults
 

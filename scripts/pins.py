@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""PIN GATE: refuse a push when a pin that was GREEN at the previous push is RED now.
+
+A pin that is not run is documentation. Two pins sat RED on main tonight from a core edit nobody announced
+(test_formcheck_selfx, test_cellalign - component_roles left V unbound on the positional path), and the boolean agent was
+about to build on the broken function. This is the same shape as scripts/gate.py blocking an OPEN array, applied to the pins.
+
+The rule is the regression rule, not "all green": the suite is still settling, so a pin that has never been green is a warning
+and a pin that was green and is red is a refusal. That lets work in progress be red without letting finished work break.
+
+    python3 scripts/pins.py --check      # gate: exit 1 on a green -> red regression, names the pin
+    python3 scripts/pins.py --record     # run the gate set and store the result as the new baseline
+    python3 scripts/pins.py --all        # run every core/test_*.py (slow; not the gate)
+    python3 scripts/pins.py --list
+
+The gate set is scripts/pins.txt, so a slow or environment-dependent test does not have to hold up every push; it is still
+run by --all and can be added to the set once it is fast and green.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SET_FILE = os.path.join(ROOT, 'scripts', 'pins.txt')
+STATE_FILE = os.path.join(ROOT, 'scripts', 'pin_state.json')
+PER_PIN_TIMEOUT = int(os.environ.get('STUDIO_PIN_TIMEOUT', '180'))
+
+
+def gate_set():
+    if not os.path.exists(SET_FILE):
+        return []
+    out = []
+    for ln in open(SET_FILE):
+        ln = ln.split('#')[0].strip()
+        if ln:
+            out.append(ln)
+    return out
+
+
+def all_pins():
+    d = os.path.join(ROOT, 'core')
+    return sorted('core/' + f for f in os.listdir(d) if f.startswith('test_') and f.endswith('.py'))
+
+
+def run(rel):
+    path = os.path.join(ROOT, rel)
+    if not os.path.exists(path):
+        return dict(status='missing', last='file not found', seconds=0.0)
+    t0 = time.time()
+    try:
+        p = subprocess.run([sys.executable, path], cwd=ROOT, capture_output=True, text=True, timeout=PER_PIN_TIMEOUT)
+        rc, out = p.returncode, (p.stdout or '') + (p.stderr or '')
+    except subprocess.TimeoutExpired:
+        return dict(status='timeout', last='no result in %ds' % PER_PIN_TIMEOUT, seconds=float(PER_PIN_TIMEOUT))
+    lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
+    last = lines[-1] if lines else '(no output)'
+    return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2))
+
+
+def load_state():
+    try:
+        return json.load(open(STATE_FILE))
+    except Exception:
+        return dict(pins={})
+
+
+def save_state(results, rev):
+    json.dump(dict(rev=rev, ts=time.strftime('%Y-%m-%dT%H:%M:%S'), pins=results), open(STATE_FILE, 'w'), indent=1,
+              sort_keys=True)
+
+
+def rev():
+    try:
+        return subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True,
+                              text=True).stdout.strip()
+    except Exception:
+        return ''
+
+
+def main(argv):
+    mode = 'check'
+    for a in argv:
+        if a in ('--check', '--record', '--all', '--list'):
+            mode = a[2:]
+    pins = all_pins() if mode == 'all' else gate_set()
+    if mode == 'list':
+        print('\n'.join(pins))
+        return 0
+    if not pins:
+        print('pins.py: no pins in %s - nothing to gate' % SET_FILE)
+        return 0
+    state = load_state()
+    results = {}
+    regressions = []
+    for rel in pins:
+        r = run(rel)
+        results[rel] = r
+        was = state.get('pins', {}).get(rel, {}).get('status')
+        flag = ''
+        if was == 'green' and r['status'] != 'green':
+            regressions.append(rel)
+            flag = '  <-- REGRESSION (green at %s)' % state.get('rev', '?')
+        elif r['status'] != 'green' and was != 'green':
+            flag = '  (warning: not green, and was not green before - not a regression)'
+        print('%-34s %-7s %6.2fs  %s%s' % (rel, r['status'], r['seconds'], r['last'], flag))
+    if mode == 'record':
+        save_state(results, rev())
+        print('pins: baseline recorded at %s (%d green, %d red)' % (rev(), sum(1 for r in results.values() if r['status'] == 'green'),
+                                                                   sum(1 for r in results.values() if r['status'] != 'green')))
+        return 0
+    if regressions:
+        print('\nPIN GATE: %d regression(s): %s' % (len(regressions), ', '.join(regressions)), file=sys.stderr)
+        print('A pin that was green at %s is red now. Fix it, or if the change is intended, update the pin in the same commit '
+              'and record the new baseline: python3 scripts/pins.py --record' % state.get('rev', '?'), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
