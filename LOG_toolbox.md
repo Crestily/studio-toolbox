@@ -697,3 +697,27 @@ with a tolerance BETWEEN the corrected and the first-order errors cannot be hone
 What it needs first is this residual explained. The pins that do exist (test_cap_ellipse's "cap CLOSES" and "outline-metric depth")
 already fail with the correction absent and pass with it, so the property is pinned; the magnitude is not, and pretending otherwise
 would be the "number going the right way while the picture is wrong" failure this log keeps naming.
+
+## 17:15 - the cap residual is NOT the height law a fourth time, and the measurement that says so
+Main's hypothesis, which was the right one to test first: the field's distance to the cap is a minimum over t, the minimum sits at a
+height that differs from the point's own height, so the residual should track that difference - the same fault as the discarded
+assignment, the apex sign and the cone gate, a fourth time. TESTED, 400 points inside the cap on the fat n=5 w/h 4 section, r <=
+0.55*rmx, against the brute-force minimum over t (and its argmin):
+  corr(err, t* - tt)     = -0.375        corr(|err|, |t* - tt|) = -0.107
+  corr(err, r)           = +0.686        corr(err, tt)          = +0.180
+and binned by the height difference the median error is flat (1.03, 0.91, 1.13, 0.43, -0.02, -0.59 mm across |t*-tt| bins from
+0.02 to 1.0). So THE ERROR DOES NOT TRACK THE HEIGHT DIFFERENCE. The hypothesis is not confirmed and the residual is a different
+mechanism, which is worth knowing: four instances of one law in one file would have been a statement about the file; this is not
+the fourth.
+What it DOES track is radial position, +0.686, and the population is thin rather than a shift: signed error median 0.172 mm, p90
+6.208 mm, max 12.476 mm. The worst points all sit in a RING at r about 20-22 mm on a section whose half-extents are 10 and 40 mm:
+  err 12.476 mm  tt 0.92  t* 0.85  r 21.3 mm  field 13.218 mm  brute 0.742 mm
+  err 11.361 mm  tt 0.69  t* 0.80  r 21.9 mm  field 12.514 mm  brute 1.154 mm
+  err 11.015 mm  tt 0.73  t* 0.79  r 21.1 mm  field 11.710 mm  brute 0.695 mm
+At those points the reference's minimum is at t* 0.79-0.85, i.e. the nearest cap surface is at a height where the outline has shrunk
+to about the point's own radius - the point is just inside the funnel wall. The field reads 11-13 mm, which is not the own-height
+distance (5.7 mm outside the scaled outline), not the minimum (0.7 mm), and not the floor (10 mm) either. So the quantity the code
+evaluates there is none of the three, and the next step is the section distance AT THE SCALED OUTLINE - _sec_at(sc) - at a point
+that sits near the scaled outline's own reach rather than near its axis or its rim.
+Stated, not chased further tonight: this is one mechanism with two faces (mid-radius 12.5 mm, rim 26 mm) and it is NOT the horse's
+54 um, which is closed. The magnitude guard for the tip correction waits on it, as the 17:14 entry says.
