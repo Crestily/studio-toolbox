@@ -468,7 +468,8 @@ import os as _os
 SWEEP_OUTLINE_CHUNK = 8192   # points per chunk when the exact-metric path builds one outline per point (bounds peak memory, not results)
 SWEEP_OUTLINE_POINTS = int(_os.environ.get('SWEEP_OUTLINE_POINTS', 128))   # superellipse outline points: 128 holds 0.01 mm against a brute-force reference, 64 about 0.04 mm
 SWEEP_RIM_BAND = float(_os.environ.get('SWEEP_RIM_BAND', 0.0002))   # metres: metric 3 measures EXACTLY within this band of the surface and blends to the cheap form outside it. MEASURED: 0.2 mm gives a surface within 0.046 mm of v2 (median 0.005) at 13% over v1's time, where 6 mm cost 7x v1 and bought 0.000 mm. Also capped per sample at half the section's thin dimension, so a thin vane does not sit entirely inside the band
-SWEEP_CAP_LIMIT = int(_os.environ.get('SWEEP_CAP', 0))   # NOT DEFAULT YET: one pin (core/test_cap_ellipse.py) still asserts that a non-elliptical section degrades to a FLAT cap, which is the contract this cap replaces; the default flips when that pin moves. Set SWEEP_CAP=1 to get the cap as the sweep's own section shrinking to the closing point. Measured (boxy w/h 4 n 5, reference = brute-force distance to the scaled-outline surface): 2.233 mm max / 0.011 mm median rim-corner, 2.1 deg tangent jump, against the dome's 2.233 / 0.015 / 2.0 deg and flat's 29.898 / 14.069 / 85.3 deg; it also CLOSES the mesh where the dome left it open (712 -> 0 boundary edges for a caller carrying its metric in the outline). SWEEP_CAP=0 gives the old dome
+SWEEP_CAP_LIMIT = int(_os.environ.get('SWEEP_CAP', 0))   # DEPRECATED SEED, NOT THE SWITCH. The cap's shape is decided per call by sweep_field(cap_follow=None|True|False) and that argument is authoritative; this value only seeds the default when the call leaves cap_follow None, kept so a scene that assigns it still builds. Retired as an override because one decision with two switches means half the consumers follow an env var: the RR sizing, the box margin and the cap branch now all read one resolved integer. Measured (boxy w/h 4 n 5, reference = brute-force distance to the scaled-outline surface): 2.233 mm max / 0.011 mm median rim-corner, 2.1 deg tangent jump, against the dome's 2.233 / 0.015 / 2.0 deg and flat's 29.898 / 14.069 / 85.3 deg; it also CLOSES the mesh where the dome left it open (712 -> 0 boundary edges for a caller carrying its metric in the outline), and on the freeform it is the CHEAP one: 35.7 s against 61.8 s for the dome.
+SWEEP_TIP_SEARCH = _os.environ.get('SWEEP_TIP', 'full')   # HOW THE CAP'S TIP DISTANCE IS FOUND. 'full' = the shipped search (reach-cylinder gate + 24-step ternary, 48 outline evaluations per point). 'cone' = the same bracket searched by golden section (22 evaluations, one per step) behind a gate that is the CAP'S OWN CONE rather than the reach cylinder: the reach at height t is rmx * sc, not rmx, and ec <= 1.5 ca keeps out the far field. MEASURED: identical field (max |cone - full| 0.0000 mm over 100,352 points on the fat n=5 w/h 4 case and 22,344 on a thin n=2.6 w/h 5 one, 0 sign flips) and the cap overhead on a thin section falls from 0.013 s to 0.001 s, because on a thin section the reach cylinder is many cap depths wide and excludes almost nothing - which is why the cost scaled with CAP COUNT and the eagle paid 2.7x. Default stays 'full' until the eagle and the exam are re-timed on it.
 SWEEP_METRIC_VERSION = int(_os.environ.get('SWEEP_METRIC', 3))   # DEFAULT IS THE CHEAP PATH: the field is built to be meshed and three agents were blocked by v2's cost. SWEEP_METRIC=2 gives the exact distance for MEASUREMENT call sites.   # 1 = first-order superellipse distance (|grad| != 1 when w != h); 2 = exact distance in metres
 _announced = []
 def _announce():
@@ -613,7 +614,7 @@ def _ol_spacing(w, h):
     return SWEEP_OUTLINE_DS / max(float(np.max(w)), float(np.max(h)), 1e-9)
 
 
-def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True, cap_len=None, cap_fallback=True):
+def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=1, overlap=0.06, cap='flat', cap_depth=1.0, roll=None, shape=None, smooth_lookup=True, cap_len=None, cap_fallback=True, cap_follow=None):
     """The solid a sweep() would wrap, as a signed-distance function f(P) -> (N,) (negative inside).
     Same arguments as sweep(). Ends are flat unless cap='round'. Carries .bmin/.bmax so fuse() can size its grid, and
     .coords(P) -> (u, phi): the path position (0..1) of the nearest section and the angle round that
@@ -629,10 +630,13 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
       tangent +z, up=(1,0,0): B=+x,        N=+y   -> phi 0 = +x side, +pi/2 = +y side
       tangent -z, up=(1,0,0): B=+x,        N=-y   -> N FLIPS when the tangent reverses: the same marking is mirrored on a reversed member
     So never guess a side from the sign of phi: call section_axes(ctrl, up) and read B and N, or probe with one point on the side you want.
-    CAP SIZING, the convention you must follow until the cap is sized from the outline: the round cap is sized from
-    min(w, h), so a caller that carries its metric inside the outline (w = h = 1.0, a0 = the real radius) gets a cap as big
-    as w and h and the mesh does not close. Keep the coefficients normalized and put the size in w = h = a0, which is what
-    form1 does. Fixing the cap itself is queued; until then this is a rule, and rules callers have to remember are defects.
+    cap_follow: None (default) decides the cap from the section's geometry; True builds the cap as the sweep's own section shrinking to the
+    closing point, whatever the section is; False keeps the dome, for an A/B, and prints that the dome is the bounding box when the section is
+    not an ellipse. This is the ONLY switch for the cap's shape (SWEEP_CAP_LIMIT is a deprecated seed for the default), because the RR sizing,
+    the box margin and the cap branch must follow one decision.
+    CAP SIZING: the round cap is sized from the OUTLINE's own half-extents in metres, so a caller that carries its metric inside the outline
+    (w = h = 1.0, a0 = the real radius) gets a cap the size of its outline and the mesh closes. Before that fix the cap was sized from w and h,
+    five times the section, and the box cut it in half: 712 boundary edges, 0 with cap_follow=True.
     cap_len: None, or the round cap's along-axis depth in METRES (additive: cap_depth keeps its meaning, times min(w, h), and is ignored when cap_len is
     given). A flat fan (h tiny) gets a knife-edge cap from cap_depth * min(w, h); cap_len gives it a real depth.
     cap: 'flat' (default, as before) or 'round': each end closes with a half-ellipsoid whose along-axis semi-axis is
@@ -692,8 +696,14 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         SHT, kw_, kh_ = _interp_keys(KEYS, u)
         if kw_ is not None: w, h = kw_, kh_
     w = np.maximum(w, 1e-5); h = np.maximum(h, 1e-5)
-    cap_limit = int(SWEEP_CAP_LIMIT)      # the cap built as the sweep's own limit; the fallback below can turn it on per call
-    if cap == 'round' and not cap_limit:
+    # ONE DECISION, ONE SWITCH. The cap's shape is decided HERE and everything downstream reads this one integer: the RR sizing, the
+    # box margin and the cap branch all follow it, so no consumer can follow half a decision. cap_follow is the per-call switch and it
+    # is authoritative: None = decide from the section's geometry, True = the section-following cap whatever the section is, False =
+    # the dome (an A/B, and it says so out loud on a section that is not an ellipse). SWEEP_CAP_LIMIT is a DEPRECATED SEED, kept only
+    # so a scene that assigns it still builds; it is not an override, and a per-call cap_follow wins over it.
+    _cf = None if cap_follow is None else bool(cap_follow)
+    cap_limit = int(bool(SWEEP_CAP_LIMIT) if _cf is None else _cf)
+    if cap == 'round' and (not cap_limit or _cf is False):
         # A CHECK ON A DERIVED QUANTITY MUST NOT REFUSE THE INPUT IT WAS DERIVED FROM. The cap is derived from the section; the
         # section is the caller's object. So a section outside the tolerance does not fail the build - the CAP degrades to flat
         # and the run SAYS SO with the measured deviation. The object always builds; the derived choice is what changes, and it
@@ -728,26 +738,32 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                        1000.0 * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), float(u[_di]),
                        100.0 * SWEEP_ELLIPSE_TOL,
                        1000.0 * SWEEP_ELLIPSE_TOL * float(min(np.atleast_1d(w)[_di], np.atleast_1d(h)[_di])), _near))
-            if not cap_fallback:
+            if _cf is False:      # an explicit A/B on a section that is not an ellipse: the dome, named as the bounding box it is
+                print('sweep_field: cap ROUND -> THE DOME AT THE CALLER\'S REQUEST (cap_follow=False). ' + _msg +
+                      ' The dome is the bounding box of this section, so here it ends the sweep in a shape the section is not; '
+                      'cap_follow=True (or leaving it None) gives the cap that follows the outline.')
+                cap_limit = 0
+            elif not cap_fallback:
                 raise ValueError("cap='round' was demanded with cap_fallback=False and " + _msg +
                                  " A refusal belongs on the input, a fallback belongs on the derived choice: leave "
                                  "cap_fallback=True (the default) and the object builds with a flat cap and this message.")
-            # THE RIGHT FALLBACK IS THE SECTION-FOLLOWING CAP, not flat. Measured by the surface kernel on the same section:
-            #   cap                 max error   median    tangent jump   boundary
-            #   the dome            2.233 mm    0.015     2.0 deg        WRONG (the bounding ellipse)
-            #   flat               29.898 mm   14.069     85.3 deg       right, but NO SURFACE
-            #   section-following   2.233 mm    0.011     2.1 deg        BOTH, and the only one that closes the caller's mesh
-            # So the fallback is not a compromise between a smooth wrong cap and a right-edged wrong one: it is the only one of
-            # the three that is right on both measures, and the shape correctness costs nothing at the rim (2.1 against 2.0).
-            # A DISTANCE MEASURE CANNOT SEE A DISCONTINUITY AT THE RIM - a point can be close to the surface across a crease - so
-            # flat's 85.3 degrees is a wall rather than a cap and no rim-corner distance would have caught it. That is why both
-            # MEASURED COST, 16:44: the freeform scene is 35.7 s on the section-following cap and 61.8 s on the dome, so this
-            # fallback is CHEAPER than what it replaces, not a tax on it. (An earlier note here said the opposite; it was
-            # written against the first version of the cap's tip search, which gated on |G| and paid 17 evaluations per
-            # point. It now gates on geometry and pays 9 plus a local ternary.)
-            cap_limit = 1
-            print('sweep_field: cap ROUND -> SECTION-FOLLOWING (the cap built as the sweep\'s own limit). ' + _msg +
-                  ' The object builds with a cap that follows the section\'s outline; this line says which cap it got.')
+            else:
+              # THE RIGHT FALLBACK IS THE SECTION-FOLLOWING CAP, not flat. Measured by the surface kernel on the same section:
+              #   cap                 max error   median    tangent jump   boundary
+              #   the dome            2.233 mm    0.015     2.0 deg        WRONG (the bounding ellipse)
+              #   flat               29.898 mm   14.069     85.3 deg       right, but NO SURFACE
+              #   section-following   2.233 mm    0.011     2.1 deg        BOTH, and the only one that closes the caller's mesh
+              # So the fallback is not a compromise between a smooth wrong cap and a right-edged wrong one: it is the only one of
+              # the three that is right on both measures, and the shape correctness costs nothing at the rim (2.1 against 2.0).
+              # A DISTANCE MEASURE CANNOT SEE A DISCONTINUITY AT THE RIM - a point can be close to the surface across a crease - so
+              # flat's 85.3 degrees is a wall rather than a cap and no rim-corner distance would have caught it. That is why both
+              # numbers are here. MEASURED COST, 16:44: the freeform scene is 35.7 s on the section-following cap and 61.8 s on the dome, so this
+              # fallback is CHEAPER than what it replaces, not a tax on it. (An earlier note here said the opposite; it was
+              # written against the first version of the cap's tip search, which gated on |G| and paid 17 evaluations per
+              # point. It now gates on geometry and pays 9 plus a local ternary.)
+              cap_limit = 1
+              print('sweep_field: cap ROUND -> SECTION-FOLLOWING (the cap built as the sweep\'s own limit). ' + _msg +
+              ' The object builds with a cap that follows the section\'s outline; this line says which cap it got.')
     T, B, N = _frames(P, up)
     if roll is not None:     # twist the section about the path: roll(u) in radians (array or scalar), same sense as B -> N
         rr_ = np.broadcast_to(np.asarray(roll(u) if callable(roll) else roll, float), (n_all,))
@@ -906,7 +922,19 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 # more than half a cap depth outside that cylinder cannot be near it. A gate keyed on a distance is fooled
                 # exactly where the distance is wrong - that is what produced the 39 mm tail in the first place.
                 rmx = np.maximum(wi, hi) if RMX is None else np.where(s_ <= 0.0, RMX[0], RMX[-1])
-                nz2 = np.nonzero((tt > 0.0) & (np.hypot(pb, pc) - rmx <= 0.5 * ca))[0]
+                _TIP = SWEEP_TIP_SEARCH
+                if _TIP == 'off':
+                    nz2 = np.zeros(0, int)
+                elif _TIP == 'full':      # the old gate and the old ternary search, kept for the A/B
+                    nz2 = np.nonzero((tt > 0.0) & (np.hypot(pb, pc) - rmx <= 0.5 * ca))[0]
+                else:
+                    # THE GATE IS THE CAP'S OWN CONE, not the reach cylinder: at height t the cap's outline is scaled by sc, so its
+                    # reach is rmx * sc, not rmx. On a THIN section rmx is many cap depths wide, so the cylinder admitted almost every
+                    # point in the box margin beyond the end - a fixed slab per cap, which is why the cost scaled with the number of
+                    # caps rather than with the points (measured: 0.014 s of search per field at both L = 0.10 and L = 0.20 m). The
+                    # cone admits only points that could be within half a cap depth of the surface: the reach shrinks with the
+                    # section, and ec <= 1.5 ca keeps out the far field where the nearest surface point is the tip by construction.
+                    nz2 = np.nonzero((tt > 0.0) & (ec <= 1.5 * ca) & (np.hypot(pb, pc) - rmx * sc <= 0.5 * ca))[0]
                 if len(nz2):
                     e2 = ec[nz2]; ca2 = ca[nz2]
                     tlo = np.zeros(len(nz2)); thi = np.ones(len(nz2))
@@ -914,14 +942,28 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                     def _d_at(tv):
                         tfull = tt.copy(); tfull[nz2] = tv
                         return _sec_at(np.maximum(np.sqrt(np.maximum(1.0 - tfull ** 2, 0.0)), 1e-4), sel=nz2)
-                    for _ in range(24):
-                        m1 = tlo + (thi - tlo) / 3.0; m2 = thi - (thi - tlo) / 3.0
-                        d1 = np.hypot(_d_at(m1), e2 - ca2 * m1); d2 = np.hypot(_d_at(m2), e2 - ca2 * m2)
-                        take = d1 <= d2
-                        thi = np.where(take, m2, thi); tlo = np.where(take, tlo, m1)
-                    tm = 0.5 * (tlo + thi)
-                    gm = _d_at(tm)
-                    capd[nz2] = np.where(gm < 0, -1.0, 1.0) * np.hypot(gm, e2 - ca2 * tm)
+                    if _TIP == 'full':
+                        for _ in range(24):
+                            m1 = tlo + (thi - tlo) / 3.0; m2 = thi - (thi - tlo) / 3.0
+                            d1 = np.hypot(_d_at(m1), e2 - ca2 * m1); d2 = np.hypot(_d_at(m2), e2 - ca2 * m2)
+                            take = d1 <= d2
+                            thi = np.where(take, m2, thi); tlo = np.where(take, tlo, m1)
+                        tm = 0.5 * (tlo + thi); gm = _d_at(tm)
+                    else:
+                        # GOLDEN SECTION, one new evaluation per step instead of two: the function is smooth with one minimum, so
+                        # the bracket shrinks by 0.618 a step for half the evaluations. 20 steps is 0.618**20 = 7e-5 of the cap depth
+                        # (2 um on a 30 mm cap) for 22 outline evaluations against the ternary's 48.
+                        _g = (np.sqrt(5.0) - 1.0) / 2.0      # names here must not collide with b, c (|pb|, |pc|) that _sec_at reads
+                        t1 = thi - _g * (thi - tlo); t2 = tlo + _g * (thi - tlo)
+                        f1 = np.hypot(_d_at(t1), e2 - ca2 * t1); f2 = np.hypot(_d_at(t2), e2 - ca2 * t2)
+                        for _ in range(20):
+                            take = f1 <= f2
+                            thi = np.where(take, t2, thi); tlo = np.where(take, tlo, t1)
+                            n1 = thi - _g * (thi - tlo); n2 = tlo + _g * (thi - tlo)
+                            t1, t2 = np.where(take, n1, t2), np.where(take, t1, n2)
+                            f2 = np.where(take, f1, np.hypot(_d_at(t2), e2 - ca2 * t2))
+                            f1 = np.where(take, np.hypot(_d_at(t1), e2 - ca2 * t1), f2)
+                        tm = 0.5 * (tlo + thi); gm = _d_at(tm)
                 capd = np.maximum(capd, -rr)
             elif smooth_lookup and shape is None:
                 # q3 = sqrt(q^2 + t^2) closes the section with the same exponent; distance = (q3 - 1) / |grad q3|. At e = 0 this

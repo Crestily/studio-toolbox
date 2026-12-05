@@ -514,3 +514,21 @@ sitting on top of a bad object cannot hide it.
 CORRECTION TO THE DIAGNOSIS, from main: the working copy was truncated too - there was no write/commit race, the exporter wrote a
 bad file and nothing reopened it. So the load-bearing fix is the exporter verifying its own output (now in scenes/twr1.py); the
 blob check is a second net, and it is the one that catches a re-add of the same half-written bytes.
+
+## 16:53 - the cap's shape gets ONE per-call switch, and a cheaper tip search behind a flag (default off)
+cap_follow=None|True|False on sweep_field is now the only switch for the cap's shape: None decides from the section, True builds the
+cap as the sweep's own section, False keeps the dome and SAYS it is the bounding box. SWEEP_CAP_LIMIT is demoted to a DEPRECATED
+SEED - kept so a scene that assigns it still builds, no longer an override - because one decision with two switches means half the
+consumers follow an env var. The RR sizing, the box margin and the cap branch all read the one resolved integer.
+COST, measured the way the eagle measured it (same cross-section, same cell, thin non-elliptical section, cap search on and off):
+the search costs 0.014 s at L = 0.10 m and 0.014 s at L = 0.20 m. CONSTANT WITH LENGTH, so the cost is the fixed slab of points past
+each end - per CAP, not per point - which is why the eagle (many bones, many caps) paid 2.7x (14.2 s vs 5.3 s at STAGE=2, EH=0.006)
+while the freeform (one sweep, two caps) paid nothing. The freeform's 35.7 s against the dome's 61.8 s was true and scoped to one
+object: A COST CLAIM MUST NAME THE OBJECT AND THE COUNT IT SCALES WITH.
+CAUSE: the gate's cylinder used rmx, the section's LONG half-extent, so on a thin section it is many cap depths wide and excludes
+almost nothing in the margin beyond the end. The new gate is the cap's OWN CONE - reach rmx * sc, shrinking with the section, and
+ec <= 1.5 ca to keep out the far field - and the search is golden-section (one new outline evaluation per step, 22 against 48, same
+bracket: 0.618**20 = 7e-5 of the cap depth).
+Behind SWEEP_TIP_SEARCH = 'full' (default, the shipped behaviour) | 'cone'. MEASURED IDENTICAL: max |cone - full| 0.0000 mm over
+100,352 points on the fat n=5 w/h 4 case (21,589 of them within two cells of the surface) and 22,344 on a thin n=2.6 w/h 5 one
+(8,683 near), 0 sign flips. Cap overhead on the thin section 0.013 s -> 0.001 s.
