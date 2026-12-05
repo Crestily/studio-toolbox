@@ -260,27 +260,15 @@ def main():
 
 
 def slab(grid, T=TH):
-    """A closed thin shell from a mid-surface grid: two sheets and a rim. Enough to see a vane."""
-    P = np.asarray(grid['P'], float)
-    Nn = np.asarray(grid['N'], float) if grid.get('N') is not None else I.normals(P)
-    nu, nv = P.shape[:2]
-    top = P + 0.5 * T * Nn
-    bot = P - 0.5 * T * Nn
-    V = np.concatenate([top.reshape(-1, 3), bot.reshape(-1, 3)])
-    off = nu * nv
-    F = []
+    """A closed thin solid from a mid-surface grid. DELEGATED to core/inherit1.sheet_from_grid.
 
-    def quad(a, b, c, d):
-        F.append([a, b, c]); F.append([a, c, d])
-    for i in range(nu - 1):
-        for j in range(nv - 1):
-            a = i * nv + j
-            quad(a, a + 1, a + nv + 1, a + nv)
-            quad(off + a, off + a + nv, off + a + nv + 1, off + a + 1)
-    for i in range(nu - 1):
-        quad(i * nv, off + i * nv, off + (i + 1) * nv, (i + 1) * nv)
-        quad(i * nv + nv - 1, (i + 1) * nv + nv - 1, off + (i + 1) * nv + nv - 1, off + i * nv + nv - 1)
-    return V, np.asarray(F, int)
+    The copy that used to live here closed only two of the four rim sides and never closed the i=0 and i=nu-1 ends at
+    all: an open sleeve called a closed shell, which bool1.inside refused by name ("a point stepped inward does NOT
+    read as inside ... no count from it is a measurement").
+    """
+    return I.sheet_from_grid(np.asarray(grid['P'], float),
+                             np.full(np.asarray(grid['P']).shape[:2], float(T)) if np.ndim(T) == 0 else T,
+                             np.asarray(grid['N'], float) if grid.get('N') is not None else None)
 
 
 def render(A, B):

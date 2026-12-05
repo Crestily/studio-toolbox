@@ -477,6 +477,19 @@ def eye_parts():
 
 # ------------------------------------------------------------------ the rectrix fan (a tail, not a slab)
 def _vane(P, th):
+    """Closed shell from a mid-surface grid P (nu, nv, 3) and a thickness th: two offset surfaces and four rim strips.
+
+    DELEGATED. This used to be twenty lines written here, with two of the four rim loops backwards and every rim quad
+    wound with the surface instead of against it - 46 of 642 edges with both faces traversing them the same way, so the
+    vane was not a closed solid and bool1 refused every cut and boolean on it. The operator now lives in
+    core/inherit1.sheet_from_grid with core/test_sheet_solid.py asserting zero inconsistent edges and volume = area x T.
+    """
+    import inherit1 as _I
+    return _I.sheet_from_grid(P, th)
+
+
+# ------------------------------------------------------------------ the rectrix fan (a tail, not a slab)
+def _vane(P, th):
     """Closed shell from a mid-surface grid P (nu, nv, 3) and a thickness th: two offset surfaces and four rim strips."""
     nu, nv = P.shape[:2]
     du, dv = np.gradient(P, axis=0), np.gradient(P, axis=1)

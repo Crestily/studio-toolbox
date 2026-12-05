@@ -195,3 +195,57 @@ def from_carrier(carrier, rects, gap=0.0002, nu=28, nv=10):
     rep = dict(n=len(grids), thickness=T, gap=gap, lift_last=float(grids[-1]['lift']) if grids else 0.0,
                height=float(grids[-1]['lift'] + T) if grids else 0.0)
     return grids, rep
+
+
+def sheet_from_grid(P, T, N=None):
+    """A CLOSED THIN SOLID from a mid-surface grid: two offset surfaces and four rim strips.
+
+    `from_carrier` returns grids; this is the missing step that turns one into a solid a boolean can be asked about.
+    It lives here because every scene in this repo wrote its own copy of these twenty lines and both copies were
+    wrong - one had two of the four rim loops backwards AND wound every rim quad with the surface instead of against
+    it, which left 46 of 642 edges with both faces traversing them the same way; the other never closed two of the
+    four sides at all and shipped an open sleeve it called a closed shell. Neither was visible as an error: the first
+    only showed up when bool1.cut_plane refused the part, and the second only when bool1.inside refused to answer.
+
+    THE RULE, so nobody has to rediscover it: with N = du x dv the CCW boundary of the (u,v) square seen from +N is
+    j=0 with i increasing, i=nu-1 with j increasing, j=nv-1 with i DECREASING, i=0 with j DECREASING; and a rim quad
+    on a boundary edge a->b is wound b, a, o+a, o+b - the OPPOSITE way to the surface it sits on, because the two
+    faces share that edge.
+
+    P  (nu, nv, 3) mid-surface. T scalar or (nu, nv) thickness. N (nu, nv, 3) optional unit normals; default is
+    normals(P), which follows the grid's own (u, v) order.
+    Returns (V, F) for bool1, ready for validate / cut_plane / inside / volume.
+
+    THE TEST THAT CATCHES A MISTAKE IN ONE LINE is the signed volume: a closed, consistently wound sheet of area A and
+    thickness T has volume A*T. A 1 m x 1 m x 1.2 mm sheet reads 1.2e6 mm3 when it is right and 4.0e5 when two rim
+    loops are backwards. core/test_sheet_solid.py asserts it, plus zero inconsistent-winding edges.
+    """
+    P = np.asarray(P, float)
+    nu, nv = P.shape[:2]
+    if nu < 2 or nv < 2:
+        raise ValueError('sheet_from_grid: a grid needs at least 2 x 2 points, got %d x %d' % (nu, nv))
+    N = normals(P) if N is None else np.asarray(N, float)
+    if N.shape != P.shape:
+        raise ValueError('sheet_from_grid: N must be the same shape as P, got %s against %s' % (N.shape, P.shape))
+    T = np.broadcast_to(np.asarray(T, float), (nu, nv)) if np.ndim(T) else np.full((nu, nv), float(T))
+    if T.shape != (nu, nv):
+        raise ValueError('sheet_from_grid: T must be a scalar or (nu, nv), got %s against %s' % (T.shape, (nu, nv)))
+    top = P + 0.5 * T[..., None] * N
+    bot = P - 0.5 * T[..., None] * N
+    V = np.concatenate([top.reshape(-1, 3), bot.reshape(-1, 3)])
+    o = nu * nv
+    F = []
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            a = i * nv + j
+            F += [[a, a + nv, a + nv + 1], [a, a + nv + 1, a + 1],
+                  [o + a, o + a + nv + 1, o + a + nv], [o + a, o + a + 1, o + a + nv + 1]]
+    rim = [np.arange(0, nu * nv, nv),                       # j = 0, i increasing
+           np.arange(nv) + (nu - 1) * nv,                   # i = nu-1, j increasing
+           np.arange((nu - 1) * nv + (nv - 1), -1, -nv),    # j = nv-1, i decreasing
+           np.arange(nv - 1, -1, -1)]                       # i = 0, j decreasing
+    for r in rim:
+        for k in range(len(r) - 1):
+            a, b = r[k], r[k + 1]
+            F += [[b, a, o + a], [b, o + a, o + b]]
+    return V, np.asarray(F, int)

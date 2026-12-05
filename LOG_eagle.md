@@ -1175,3 +1175,23 @@ the root is 1.344 mm. A ratio computed against a nominal parameter is not a meas
 
 So the caption may say: this panel is a section at 57 per cent of the span; chord 37.4 mm, thickness 0.86 mm, and the cut
 agrees with the built thickness to 0.6 per cent. It may not say the section scales proportionally.
+## THE OPERATOR EXISTS NOW, AND ROW B'S CONTROL PASSES
+
+`core/inherit1.sheet_from_grid(P, T, N=None)` is the operator the repo was missing: a mid-surface grid in, a closed
+thin solid out, with the winding rule written in the docstring and the reason it is written down (two hand-written
+copies in this repo, two different faults). `core/test_sheet_solid.py` asserts the two checks that cannot be fooled:
+
+    flat 5x4         faces   76  inconsistent 0  non-manifold 0  volume 1200000.000 mm3  expected 1200000.000  PASS
+    curved 26x8      faces  828  inconsistent 0  non-manifold 0  volume   21803.403 mm3  expected   21804.202  PASS
+    curved, lens T   faces  828  inconsistent 0  non-manifold 0  volume   10693.340 mm3  expected   10693.732  PASS
+
+Both scenes now delegate to it: `eagle._vane` and `feather_row.slab` are three-line wrappers, so there is one
+implementation and one test instead of two implementations and no test.
+
+**And the control that could not be built now runs and passes.** Row B, 2074 re-sampled points per vane per direction
+through `bool1.inside`:
+
+    TOTAL 0 sample points inside a neighbour  (no crossing found, both directions)
+
+So the inherited row is non-crossing by membership as well as by construction, the instrument was never the problem,
+and the 9 of 416 is explained completely: it was a membership test on an object with no inside.
