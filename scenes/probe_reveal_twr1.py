@@ -67,11 +67,14 @@ dz = cen[:, 2] - Z
 box = (np.abs(dt) < 1.35) & (dwall < 0.05) & (dwall > -0.95) & (np.abs(dz) < 0.75)
 print('[reveal] faces within the mouth box (|t| < 1.35 m, 0.05 m outside to 0.95 m inside the wall, |z-33| < 0.75 m): %d' % box.sum(), flush=True)
 nt = n @ T3; nw = n @ W3; nz = n @ Z3
+# The horizontal pair is filtered by HEIGHT as well as by normal. Without the height filter the sill group held faces at
+# z 32.4000 to 33.6000 - 1.2000 m of height inside a group that should be one plane - and its area came out 9 per cent
+# over the soffit's. A face whose normal is +z but which spans the opening height is not the sill.
 groups = {
     'left jamb  (normal -t)': box & (nt < -0.75),
     'right jamb (normal +t)': box & (nt > 0.75),
-    'sill       (normal +z)': box & (nz > 0.75),
-    'soffit     (normal -z)': box & (nz < -0.75),
+    'sill       (normal +z, z<32.45)': box & (nz > 0.75) & (dz < -0.55),
+    'soffit     (normal -z, z>33.55)': box & (nz < -0.75) & (dz > 0.55),
 }
 print('[reveal] groups are chosen by a normal test of 0.75 against the face axis; every face in a group passes it by construction', flush=True)
 alltilt = []

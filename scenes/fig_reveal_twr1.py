@@ -16,7 +16,7 @@ dwall = (cen[:, :2] - foot) @ wn; dt = (cen[:, :2] - foot) @ ex; dz = cen[:, 2] 
 box = (np.abs(dt) < 1.35) & (dwall < 0.05) & (dwall > -0.95) & (np.abs(dz) < 0.75)
 nt = n @ T3; nz = n @ Z3
 G = [('left jamb', box & (nt < -0.75), (210, 30, 30)), ('right jamb', box & (nt > 0.75), (210, 30, 30)),
-     ('sill', box & (nz > 0.75), (20, 90, 200)), ('soffit', box & (nz < -0.75), (20, 150, 80))]
+     ('sill', box & (nz > 0.75) & (dz < -0.55), (20, 90, 200)), ('soffit', box & (nz < -0.75) & (dz > 0.55), (20, 150, 80))]
 areas = {nm: float(0.5 * np.linalg.norm(np.cross(tri[m, 1] - tri[m, 0], tri[m, 2] - tri[m, 0]), axis=1).sum()) if m.sum() else 0.0
          for nm, m, _ in G}
 tilt = {nm: (np.degrees(np.arcsin(np.clip(np.abs(nz[m]), 0, 1))) if m.sum() else np.array([np.nan])) for nm, m, _ in G}
@@ -96,8 +96,8 @@ rows = [
     ('soffit lean out of vertical', '%.3f deg' % np.nanmax(tilt['soffit'])),
     ('jamb face area each', '%.3f m2' % areas['left jamb']),
     ('  depth from the area', '%.3f m' % (areas['left jamb'] / 1.200)),
-    ('sill / soffit area', '%.2f / %.2f m2' % (areas['sill'], areas['soffit'])),
-    ('  expected for 2.400 x 0.600', '1.44 m2 each'),
+    ('sill / soffit area', '%.3f / %.3f m2' % (areas['sill'], areas['soffit'])),
+    ('  depth each, from the area / 2.400', '%.3f / %.3f m' % (areas['sill'] / 2.400, areas['soffit'] / 2.400)),
 ]
 for i, (a, b) in enumerate(rows):
     dr.text((tx, 80 + i * 22), a, font=F2, fill='#333')

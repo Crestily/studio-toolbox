@@ -60,3 +60,17 @@ spacing each point covers 21 x 21 px and the surface fills; it was measured to c
 interior at 1.0000 on flat surfaces at any angle. It is not on yet. So the detail elevation is BLOCKED ON THE COVERAGE
 PATH and it is the first render to run after that switch, because a sparse cloud at high zoom is where a cell-area splat
 and a capped disc differ most and the subject is real.
+
+### The sill/soffit split is the wall, and the grouping was hiding it
+
+Sill 1.5701 m2 against soffit 1.3069 m2 for two faces geometry calls identical. Plan-projected areas are the SAME as the
+3D areas on both (1.5701 and 1.3069), and both have a tangent extent of 2.4001 m, so the opening IS the 2.400 m wide box
+the rest of the figure claims and the asymmetry is not a projection effect.
+The grouping was the first fault: with only the 0.75 normal test, the sill group held faces at z 32.4000 to 33.6000 -
+1.2000 m of height inside a group that should be one plane. Filtering by height as well (sill z < 32.45, soffit z > 33.55)
+leaves 11 and 34 faces and the areas do not change, so the extra faces were small.
+What remains, and it is the answer: the sill reaches 0.6706 m into the wall and the soffit 0.5589 m, a difference of
+0.1117 m, against the 0.109 m predicted from the wall's outer surface being further out at sill height than at soffit
+height (measured 0.1328 m over 1.40 m of height). Areas 1.5701 / 1.3069 = 1.2014 and depths 0.6706 / 0.5589 = 1.1999 -
+the same ratio, which is the closure. The split measures the wall, to 2.7 mm against a prediction made from a different
+instrument.
