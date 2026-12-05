@@ -97,7 +97,7 @@ for _k in range(ND):
           % (_k, _zt, _pf[-1]['n'], _pf[-1]['tilt_deg'], _pf[-1]['z_spread'], _pf[-1]['res_median'], _pf[-1]['res_p90'], _pf[-1]['res_max']))
 _wr = [wall_range(k) for k in range(ND)]
 for _k in range(ND): print('wall drum %d: horizontal %.3f to %.3f, normal %.3f to %.3f (declared normal %.3f)' % (_k, *_wr[_k]['horizontal'], *_wr[_k]['normal'], WALL))
-declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
+declared = [('drums', 4, ''), ('height, total', '%.2f' % (ND * DRUM_H), 'm'), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
             ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared (normal)', '%.2f' % WALL, 'm'), ('wall, radial step at ring vertices (normal)', '%.3f to %.3f' % (min(_wr[k]['normal'][0] for k in range(ND)), max(_wr[k]['normal'][1] for k in range(ND))), 'm'),
             ('wall, at the openings (normal, depth1)', '%.3f (range %.3f to %.3f)' % (float(np.median(_wn)), _wn.min(), _wn.max()), 'm'),
             ('wall, measured horizontal', '%.3f to %.3f' % (min(_wr[k]['horizontal'][0] for k in range(ND)), max(_wr[k]['horizontal'][1] for k in range(ND))), 'm'),
@@ -112,7 +112,7 @@ declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half widt
             ('parapet below overhang', '%.2f' % ((rows[0]['k'] + 1) * DRUM_H - (rows[0]['levels'][-1] + OPEN[1] / 2.0)), 'm'),
             ('cell', '%.2f' % STEP, 'm'), ('placements', n_near + n_far, '(%d near + %d far)' % (n_near, n_far)),
             ('merged volume', '%.2f' % B.volume(body), 'm3')]
-title = 'tower openings: four drums, plumb openings, cut then hollowed, one shared scale'
+title = 'tower openings: four drums, height %.2f m, plumb openings, cut then hollowed, one shared scale' % (ND * DRUM_H)
 out = 'scenes/renders/tower_sheet_p5_%s.png' % sheet1.mesh_hash([body])
 img, scale_px_per_m, h8 = sheet1.make_sheet([body], verdict, out, title=title, declared=declared, views=views)
 print('saved %s (hash %s, %.2f px per metre)' % (out, h8, scale_px_per_m))
