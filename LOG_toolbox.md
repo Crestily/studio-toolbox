@@ -2470,3 +2470,22 @@ Ways out, none of which I will take without a decision:
 2. Re-run the gate when the box swing lands at or below 2.12x, which admits unit 1 at 47 s x 2.12 = 100 s. That is luck, not engineering, and it would be recorded as such.
 3. Change the rule so a pin with ONE measurement does not inherit the box's cross-pin spread. Defensible in principle - the box swing is the spread ACROSS pins, not the spread OF this pin - but it is a new rule and it needs stating before it is applied, like rule (a) did.
 NOT DONE: I did not raise PIN_BOUND, did not raise the window, did not hand-write a measurement, and did not touch rasterise.
+
+## 2026-12-05 07:41 - formcheck1 split into two phases, and the gate runs green end to end
+
+THE SPLIT (57fcb45). formcheck1 is 47 s and a SINGLE pin: --of cannot divide one pin, and 47 s x the box's 2.34x swing is 110 s against a 100 s bound, so no unit holding it could report a verdict. It is now two phases of the same file, selected by STUDIO_FC1_PHASE, in the slab1_seam shape: **a** runs the meshes and the three analyse calls, **b** runs the resolution floor, the capsule and self-intersection. The ASSERTION SITES are unchanged - the file has exactly one, the assert inside ok() - and the phase only decides which sections reach it.
+Identity, exactly: the all-mode run makes 32 verdicts and 32 assertions; the union of the two phases makes the same 32 verdicts with nothing added and nothing missing (23 in a, 17 in b, 8 shared by the fixtures both phases build). Costs through the gate: a 30.17 s, b 20.45 s, both green, both reporting PHASE UNION COMPLETE 1 of 1 sites.
+WHY THE EARLIER REVERT DOES NOT APPLY (the parent's reasoning, recorded): that split was built when the pin was 71-105 s with a 62 s single statement inside phase c, so no split could put a unit under the bound. Since the nesting vectorisation that statement is 0.55 s and the pin is 47 s, so two phases of 30 and 20 s put every unit at 77 s worst case against a 100 s bound. What made the split useless then is gone; what makes it right now is the bound.
+
+THE GATE, END TO END. `commit.sh --gates` at STUDIO_PIN_UNITS=6, four invocations because the script's own 85 s budget spends about 70 s per invocation and never re-runs a unit that already ran:
+mesh 35 s green; pin1 34 s (6 files, 116 assertions); pin2 35 s (6 files, 87); pin3 35 s (7 files, 94); pin4 36 s (8 files, 129); pin5 32 s (9 files, 419); pin6 40 s (9 files, 177).
+GATES COMPLETE on tree 00faa877, commit 57fcb45, git tree be1e29fd549d; the pin units covered 45 files. Set: 199 s of a 208 s admission limit, six units of 33 s, every unit inside the bound.
+
+### NAMED STRUCTURAL PROBLEM (parent's request, not solved tonight): THE MEASUREMENT DEADLOCK
+Rule (a) admits a unit on a pin's OWN measured spread once the pin has three recorded measurements. The only thing that records a measurement is the gate. The gate refuses to run a unit until the rule is satisfied. So a pin that is new, or whose size changes, cannot get its first three measurements through the gate that needs them - which is exactly what happened to formcheck1 tonight, and it would have blocked any pin over 42 s (100 / 2.34) forever.
+Two candidate exits, neither taken:
+1. A way to record a measurement OUTSIDE the gate: an explicit `pins.py --measure <pin>` that runs one pin, records its cost and its load, and says plainly that this is a measurement and not a verdict. It has to be incapable of reporting green - a measurement is not a pass - or it becomes a way to skip the gate.
+2. A rule that admits a first run deliberately and cheaply: a unit whose pins have NO recorded range runs once, alone, with its own window and its kill recorded as a FLOOR rather than a cost - which is what the guard already does when the swing is a DEFAULT, extended to the case where the pin itself has no history. The cost is one deliberately allowed run per new pin, and the guard's whole point (catching a pin that has gone slow) is untouched because it applies from the second measurement onward.
+Left unapplied, with the reasoning, as instructed.
+
+HOUSEKEEPING: a stray untracked `core/_fc1_old.py` (a copy of the pre-split pin, left by an identity check whose cleanup never ran) was in the tree during that first green run. Deleted before the re-gate, and the re-gate below covers the tree as it actually is. The stamp is HEAD plus the working-tree status hash, so an untracked file changes it: the lesson is that a temp file inside core/ is not free while a gate is running.
