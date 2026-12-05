@@ -1572,3 +1572,19 @@ Also: a stale clone looks exactly like a broken tool. The skinning agent's refus
 whole-file annotation read by a pins.py from before the item expansion; their tree predated it. A tool that changes shape needs the
 clone to have pulled, and nothing in the refusal says which version built the unit. A version stamp in that line would have saved a
 round trip through the parent.
+
+## formcheck1 does NOT phase like the seam did (21:04)
+
+Phase map, if it were self-contained: a = sections 1-3 (lines 23-75, including the h=0.004 cylinder mesh), b = 4-7 (76-110),
+c = 8-11 (111-148). 32 ok() calls, one assert site inside ok(), so the identity proof would be the list of 32 ok() names.
+
+BUT THE SECTIONS SHARE STATE, and that is the difference from the seam, where each R loop built everything it examined. Here M (the
+sphere mesh from section 1) is used by sections 9 and 11, `box`/`bf` from section 6 are used by 7, 8 and 11, and `rep` from section 6
+is read by section 11. A phase run in its own process would either fail with NameError or have to rebuild that setup, and rebuilding
+it changes what the phase costs and, for section 11's `rep['verdict']['self_intersection']`, changes what it is asserting about
+which object.
+
+So formcheck1's phasing is a REFACTOR, not a selector: the shared setup (the sphere mesh, the box mesh and its analyse() report) has
+to move into a function both the whole-file run and every phase call, and the assertion list has to come out identical. That is the
+right change and it is not a five-minute one, and doing it at 21:05 with no time to prove the 32-name identity would be exactly the
+half-proved gate the parent warned about.
