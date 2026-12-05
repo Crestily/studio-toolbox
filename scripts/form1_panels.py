@@ -392,6 +392,8 @@ for name, p, closed in seams:
 # the edge-graph geodesic converges to a direction-quantised metric, fast marching is non-monotone on this mesh), and
 # this bound is what a failed instrument cannot take away.
 LIPV = V[lip] if lip.any() else np.zeros((0, 3))
+LOWER = []
+_LO = {}
 print('STRAIGHT-LINE LOWER BOUND on the gap, per seam (exact arithmetic; the intrinsic gap is still unmeasured):')
 for name, p, closed in seams:
     q = np.vstack([p, p[:1]]) if closed else p
@@ -421,6 +423,8 @@ for name, p, closed in seams:
         rows.append((float(frac), 1000 * float(np.linalg.norm(vB - vA))))
     if rows:
         dv = np.array([r[1] for r in rows]); ff = np.array([r[0] for r in rows])
+        LOWER.append((name, float(dv.min()) / 1000.0, float(np.median(dv)) / 1000.0))
+        _LO[name] = (float(dv.min()) / 1000.0, float(np.median(dv)) / 1000.0)
         print('  LOWER BOUND %-14s min %.2f mm at s=%.2f, median %.2f mm, max %.2f mm, over %d stations'
               % (name, dv.min(), ff[np.argmin(dv)], float(np.median(dv)), dv.max(), len(dv)))
     else:
@@ -514,9 +518,22 @@ else:
     GAPLINE = '%d of %d seams within tolerance (pooled median %.2f mm, printed for reference and not as the verdict)' \
               % (n_in, len(per), 1000 * float(np.median(allw)))
 
+# THE SHEET MUST SAY WHICH QUANTITY ITS GAPS ARE, IN THE LOG'S WORDS. The perpendicular column is printed and marked
+# RETIRED because its readings fall below the exact straight-line floor, so they are not paths; the intrinsic gap is
+# UNMEASURED because four instruments failed for four stated reasons; and the exact lower bound is what survives.
 footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells, cove %.1f mm = %.2f cells; %d seams '
           '(%d ring, %d open)' % (1000 * GAP, GAP / H, 1000 * DEPTH, DEPTH / H, 1000 * COVE, COVE / H, len(seams),
                                   sum(1 for _, _, c in seams if c), sum(1 for _, _, c in seams if not c)))
+# The footer is wrapped by the sheet to its own width, so it is written as ONE blob: newlines collapse inside the wrap and
+# a hand-broken line can then be clipped at the canvas edge, which is what happened on the first attempt.
+footer += ('  GAP: the perpendicular column is RETIRED - its readings fall below the straight-line floor, so they are not '
+           'paths at all. INTRINSIC GAP UNMEASURED: four instruments failed - perpendicular walk (no minimum in its family), '
+           'edge-graph geodesic (direction-quantised), fast marching (non-monotone), subdivided graph (not monotone in order). '
+           'LOWER BOUND, EXACT by straight-line minimum: longitudinal >= %.2f mm, ring 25%% >= %.2f mm, ring 50%% >= %.2f mm, '
+           'ring 75%% >= %.2f mm. So the longitudinal gap is AT MOST %.2f mm short of the declared %.2f mm.'
+           % (1000 * _LO['longitudinal'][0], 1000 * _LO['ring 25%'][0], 1000 * _LO['ring 50%'][0],
+              1000 * _LO['ring 75%'][0], 1000 * (GAP - _LO['longitudinal'][0]), 1000 * GAP))
+
 rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                     out_prefix=OUT + '/panels', title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),
                     footer=footer, h=H)

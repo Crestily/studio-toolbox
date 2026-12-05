@@ -1335,3 +1335,44 @@ FOUR INSTRUMENTS, FOUR FAILURES, ONE QUANTITY:
   subdivided-graph geodesic     not monotone in the subdivision order: +0.00 to +14.5 per cent on a plane, +52.4 on the
                                 cylinder at m=3, with all three count invariants passing
 THE SHEET SHIPS ON THE BOUND. The lower bound is exact, already in hand, and nothing waits for a fifth instrument.
+
+## 19:55 the sheet, inspected, and it says which quantity its gaps are
+
+renders/form1/panels_sheet.png, six views at one scale, inspected rather than assumed. Footer, in the LOG's words:
+
+  VERDICT fold-backs PASS | resolution floor PASS | self-intersection PASS | creases scored   h = 4.50 mm, cell = 4.50 mm,
+  median edge = 4.49 mm | panelized shell: gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells;
+  4 seams (3 ring, 1 open)
+  GAP: the perpendicular column is RETIRED - its readings fall below the straight-line floor, so they are not paths at all.
+  INTRINSIC GAP UNMEASURED: four instruments failed - perpendicular walk (no minimum in its family), edge-graph geodesic
+  (direction-quantised), fast marching (non-monotone), subdivided graph (not monotone in order).
+  LOWER BOUND, EXACT by straight-line minimum: longitudinal >= 34.55 mm, ring 25% >= 35.40 mm, ring 50% >= 36.55 mm,
+  ring 75% >= 10.11 mm. So the longitudinal gap is AT MOST 1.45 mm short of the declared 36.00 mm.
+
+THE FOOTER TOOK TWO ATTEMPTS AND THE FAULT WAS MINE: the first version hand-broke the text with newlines, and the sheet wraps
+its footer itself, so the newlines collapsed and the last line was clipped at the canvas edge. Written as one blob and wrapped
+by the sheet, all five lines render and none is cut. A caption that is clipped is worse than no caption: it looks complete.
+
+WHAT THE RENDER SHOWS AND WHAT IT CANNOT: the three ring seams and the longitudinal seam are visible on the body in all six
+views, and at 0.35 px/mm a 36 mm groove is about 13 px, which is the scale the bands read at. A RENDER ANSWERS WHAT SOMETHING
+LOOKS LIKE; it cannot measure a 36 mm gap to a millimetre and nothing here is read off the picture.
+
+## Two laws from the geodesic work, both about controls
+
+AN EXACT ZERO IN A SUBDIVISION LADDER IS NOT EXACTNESS, IT IS AN ALIGNMENT. geo3's oblique plane control read +0.00 per cent
+at m=2 and m=6 and +14.51 per cent at m=3. A discretisation that is exact at two orders and fourteen per cent wrong between
+them is not converging - at those orders the true path lay along a lattice direction. A CONTROL MUST BE HELD IN THE COORDINATE
+SYSTEM THE SCHEME OPERATES IN: holding indices fails on a moving mesh, holding physical positions fails on a moving lattice,
+and only the barycentric position inside an element is invariant under refinement. Three layers of one fault tonight, each of
+which looked like a fix.
+
+FOUR INSTRUMENTS ON ONE QUANTITY IS ENOUGH TO SAY THE QUANTITY IS BADLY POSED AS STATED. The next person should change the
+question - measure the gap at a FIXED STATION along a NAMED DIRECTION - rather than try a fifth scheme.
+
+## And one for the gate, from the skinning agent's measurement
+
+A TIMEOUT BOUND EXPRESSED IN SECONDS IS A BOUND ON THE MACHINE, NOT ON THE TEST. The same core/test_slab1_seam.py took 86 s
+alone and more than 180 s under a render load in the same clone: a 2.1x swing. Express the bound as a multiple of a WARM time
+measured in the same run, or print the warm time beside it and refuse on the ratio, and make the per-file line say TIMED OUT
+rather than RED - a wall-clock refusal and a failed assertion are different facts. A TIMING GATE AND A RENDER MUST NOT RUN AT
+THE SAME TIME, or the gate measures the render.
