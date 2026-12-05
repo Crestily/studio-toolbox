@@ -35,6 +35,24 @@ def _on_alarm(sig, frm):
             if isinstance(v, (int, float)) or k in ('retries', 'stage', 'op')}
     print('[run] ALARM at %ds - cut off. LAST (retries / stage timings): %s' % (_ALARM, keep), flush=True)
     sys.exit(0)
+import threading
+# PER-RUNG TIMING, which needs no counter in a file I must not touch: a sampler reads bool1.LAST while the build runs and prints
+# t_total whenever it changes, so one line per pass. A t_total that HOLDS across rungs is a hard body and a ladder that will
+# converge; a t_total that RISES is the hole factory, measured directly. A rung count derived from wall/t_total undercounts
+# exactly when the body is degrading, so this series is worth more than the count it replaces.
+_seen = [None]
+def _sample():
+    while True:
+        time.sleep(1.5)
+        try:
+            tt = bool1.LAST.get('t_total')
+        except Exception:
+            continue
+        if tt is not None and tt != _seen[0]:
+            _seen[0] = tt
+            print('[rung] t_total %.3f s  boundary? %s  tris %s' % (float(tt), bool1.LAST.get('boundary_edges', '-'),
+                  bool1.LAST.get('tris', '-')), flush=True)
+threading.Thread(target=_sample, daemon=True).start()
 signal.signal(signal.SIGALRM, _on_alarm)
 signal.alarm(_ALARM)
 t = time.time()
