@@ -1380,3 +1380,75 @@ Re-run on the humerus against the trunk, cell 10.0 mm, EH=0.010:
 So for the SHOULDER the host was right and the number stands as what it is: the humerus's root ring against the trunk.
 The stamp exists because the same instrument, aimed at the primaries, would have printed a 65 mm about a trunk those
 feathers never touch - and would have been correct about the field and wrong about the object for hours.
+## THE SHOULDER IS JOINED, SO THE FAIRING ITEM HAS NO INSTANCE ON THIS BIRD
+
+The humerus's root region - the bone axis sampled at 1 mm for the first 20 mm from its trunk end, 15 points per side -
+against the BUILT BODY MESH, exact point-to-triangle distance and `bool1.inside`, cell 10.0 mm, EH=0.010:
+
+| bone | points | surface distance, median (min..max) | inside the body |
+|---|---|---|---|
+| humerusR | 15 | 16.27 mm (12.42..21.55) | 15 of 15 |
+| humerusL | 15 | 16.12 mm (11.96..21.65) | 15 of 15 |
+
+The humerus's root is 12 to 22 mm INSIDE the body on both sides. The shoulder is joined, the skin engine's FILLET owns
+it, and the feather row is rooted on `handR` at 0.1 to 2.3 mm. **There is no sheet-to-solid instance on this bird.**
+The item closes as a clean negative, which is the better result: it says the sheet-to-solid problem lives in the engine
+and not in the eagle.
+
+---
+
+# THE EXAM'S RESULT: THE GAP LIST
+
+Asked for a bird built only from general engines, as an exam of the toolbox. The list is what the bird found, and it is
+short because every failure this night traced to object-side code or to a number read as something it was not.
+
+**1. NO ENGINE IS BROKEN, AND THAT IS THE HEADLINE.** Nothing in `skin1`, `multiscale1`, `join1`, `fiber1`, `branch1`,
+`inherit1` or `bool1` produced a wrong answer. `bool1.validate` refused a non-solid by name, `bool1.inside` refused an
+undefined inside by name and said "no count from it is a measurement", and `blend1` refuses a radius above its measured
+cap. The instruments held.
+
+**2. A MISSING GRID-TO-SOLID OPERATOR - the one real gap, now closed.** `inherit1.from_carrier` returns grids and nothing
+in core turned a grid into a solid, so every scene wrote its own twenty lines and BOTH copies in this repo were wrong in
+different ways: one had two of four rim loops backwards and wound every rim quad with its surface (46 of 642 edges
+inconsistent, 0 now), the other never closed two of the four sides and shipped an open sleeve. Fixed in core as
+`inherit1.sheet_from_grid` with `core/test_sheet_solid.py` (zero inconsistent edges, volume = area x thickness on flat,
+curved and lens-thickness sheets) and both scenes reduced to three-line wrappers. Commits be378aa, 583284b.
+
+**3. A BLEND THAT CANNOT AFFORD THE SCALE RATIO.** `blend1.blend` exists and is well specified - measured feature size,
+`CAP_FRACTION = 0.5`, `MIN_CELLS = 3.5`, a named refusal carrying r, the cap and where. At this bird's ratio it cannot
+run: a 0.509 mm sheet needs h < 0.0727 mm, which over a 0.628 x 1.658 x 0.471 m body is 1.28e12 cells, **10 TB**
+(2 TB for the 0.862 mm outermost vane). The module already owns the machinery that would fix it - `refine_curve`,
+`curve_radii(win=)`, `masked_pop(window=)` - and `blend()` is the whole-solid uniform-grid path with no window. **The
+capability the exam asks for is a scale-separated field, or a blend driven by the junction curve locally, not another
+blend.** Commit bd43f7b.
+
+**4. THE RENDER HAS NO MEMORY CONTRACT.** A render is killed by the box at exit 137 about three seconds in, with nothing
+on stdout and no file written - the clip's class of fault in the render code. Cost is W x H x ss^2 x PPX^2; the same
+settings rendered the whole scene once and were killed on a smaller object the next time, so the margin is real but not
+safe. `eagle_render.py` now estimates and REFUSES above `RENDER_PX_CEILING` instead of dying silently. Commits 086e2ad,
+75bc901.
+
+**5. A SECTION IS A CUT, NOT A VIEW.** No camera can show a section: looking along the span projects the whole wing onto
+its thickness and gives the planform edge-on. `bool1.cut_plane` produces the section once the part is a solid, and with
+the winding fixed it does. The sheet vocabulary needs a cut panel, not another view. Commit 1a2985f.
+
+**6. A PARAMETER IS NOT A GEOMETRY - the house rule, three instances in three files.** The nominal 1.2 mm thickness is
+not the root's 1.344 mm (the lens adds 0.12 th). The 65 mm "gap" is a far-field MAXIMUM, not a distance: the real
+separation is 1.4 mm median, 5.37 mm max, and 18 of 48 root-ring points are inside. A fixed y is not a fixed place on
+five vanes of different lengths: it was 57 to 96 per cent of their spans, and the table it produced was five samples of
+one lens.
+
+**7. HOST PROVENANCE.** A field-based gap is happy to be large about a host the part never touched. Every probe must print
+which host it measured: `junction_probe` now stamps the host and the nearest bone field over the same root region, with
+the member's own field excluded, and warns when they disagree. Commit 68ae58f.
+
+**8. THE CAP STATE IS A PROVENANCE AXIS** beside cell, sweep path, frame and sampling: every junction number before
+`c4b7ff7` is incomparable with every after. The probe prints cap, cap_follow and tip_search before it measures.
+
+**9. THE BIRD'S OWN SILHOUETTE FAULT IS STILL OPEN**: bulbous at the rump, thin at the neck, and the rump is where the
+tail fan meets the body, so the two are one feature. Recorded so nobody later assumes it was intended.
+
+What the bird produced that was worth having: the row's sections at equal fractions (chord grows inboard 38.5 to 55.7 mm
+at flat thickness 0.915 to 0.975 mm, t/chord falling 2.38 to 1.75 per cent), the row's two ends as two different problems
+(23 deg at the outer end, 84-87 deg at the inner), the primaries rooted on `handR` at 0.1 to 2.3 mm, and the winding rule
+for a grid-to-solid operator written down where the next person will find it.
