@@ -1839,6 +1839,13 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     Bm = _asmesh(B); rng = np.random.default_rng(7); sc = _scale(_asmesh(A), Bm)
     for k in range(retries):
         off = rng.normal(size=3); off = off / np.linalg.norm(off) * 1e-5 * sc * (k + 1)
+        if not QUIET_RETRY:
+            # THE NUDGE IS PRINTED, because a retry line that says "attempt 3" and not where it moved cannot be reasoned
+            # about afterwards. Deterministic by seed, so the same body explores the same directions every run.
+            u = off / np.linalg.norm(off)
+            print('bool1.%s: nudge attempt %d of %d, unit (%.4f, %.4f, %.4f), distance %.3e m (%.1e x scale)'
+                  % (op, k + 1, retries, u[0], u[1], u[2], np.linalg.norm(off), 1e-5 * (k + 1)),
+                  file=__import__('sys').stderr)
         r = _bool_once(A, (Bm[0] + off, Bm[1]), op, tol); d = _defects(r) if len(r[1]) else 0
         if d < bd: best, bd = r, d
         if bd == 0: break

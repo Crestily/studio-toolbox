@@ -244,6 +244,10 @@ def render(parts, ctr, frame_m, cell, out_png, head, notes, az_deg=35.0, bar_m=0
     d.text((x0, y0 - 20), '%.0f mm = %.0f px   (%.0f px/m, frame %.2f m)'
            % (bar_m * 1000, bar_m * scale, scale, frame_m), fill=(20, 20, 22), font=f_bar)
     im.save(out_png)
+    # THE ID BUFFER IS SAVED BESIDE THE IMAGE so a read-back can find a PART'S cut face by identity instead of by
+    # "topmost solid" - which, on a section that keeps the whole rail, finds the far side of the rail sweeping overhead.
+    np.savez(out_png.replace('.png', '_ids.npz'), idbuf=r['idbuf'], own=own, Rm=Rm, ctr=ctr, scale=scale,
+             cell=cell, ss=r['ss'], band_top=band_top, y0=y0, x0=x0, L=L)
     check_bar(out_png, x0, y0 + 2, L)
     region = (40, y0 - 32)     # the caption band is excluded from any measurement, and its height is asserted
     return scale, region
