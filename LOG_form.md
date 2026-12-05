@@ -618,3 +618,34 @@ section with a 9 mm corner radius (2.0 cells - it was 8 mm = 1.78 cells and reso
 Also fixed in this pass, both my own instrument faults: flatness selected vertices by z == z0 exactly (an
 isosurface vertex is interpolated along a grid edge, so it found 0 vertices on a plane the extractor had just
 laid flat), and it included the corner shoulder, which is off the plane by construction.
+
+## 16:16 floor plates: the floor is on the extractor's grid phase; resolution_floor's reason is the junction crease
+
+Two of the three open items closed, the third named.
+
+1. THE GRID PHASE IS bmin, NOT ZERO. core12.mesh_extract samples the field at P = bmin + i*h, so a plane is on the
+   grid only at bmin + k*h. Snapping the floor to a multiple of h put the plate top between nodes and the flat top
+   read 2.065 mm = 0.46 cells from its own fitted plane. Snapped to bmin + k*h (z0 = -65.972 mm): 93.7% of the
+   plate-top vertices sit exactly on z0 and the max deviation is 0.634 mm = 0.14 cells, with the control (the body
+   above the plate) at 185.2 mm = 41.15 cells. The residual 6% is the corner shoulder, which is off the plane by
+   construction. A flat plate reads 0.14 cells, not zero, because surface nets places each vertex at the mean of its
+   cell's edge crossings - that is the extractor's floor, and it is the number a flatness claim has to be judged at.
+
+2. resolution_floor = rep['sheets']['verdict'], so the reason was never in the flag list. It is sheet_separation:
+   FAIL at 3.687 mm = 0.82 median edges, 49 pairs, at [0.676, 0.165, -0.0677] - the plate top plane, at the point
+   where the body's wall crosses it. THE PLATE-TO-BODY JUNCTION IS A ZERO-RADIUS CONCAVE CREASE, and the extractor
+   renders it as a one-cell groove: two sheets 0.82 cells apart, opposed. That is not a mesher artefact to be
+   explained away - an inside corner with no radius is not authorable at this cell size, and the fix is a declared
+   cove radius at the junction of at least two cells, exactly as the plate's own corner radius had to go from 8 mm
+   (1.78 cells, refused) to 9 mm (2.0 cells, accepted). Open: build the junction cove and re-read sheet_separation.
+
+3. The weld=0 control is still not built, so the "welded, not touching" claim is untested.
+
+Also: commit.sh's push retry is now a fetch-rebase-push LOOP (MAX_PUSH_TRIES, default 5), each retry fetching first.
+It failed twice tonight with "PUSH FAILED AGAIN after a clean rebase" when origin/main had simply moved once more,
+and a hand fetch + rebase + push went through both times; a single retry loses that race on a repo this busy.
+
+House rule added tonight, from the union bug: TOPOLOGY IS SCALE-FREE. A slab and a cube and a dust speck are all
+closed, manifold and even in ray parity. VOLUME AND BBOX FIRST, THEN TOPOLOGY - they are the only checks that know
+how big the thing is. The slab that replaced the body read 0.00048 m3 against 0.05853 and every closure number was
+clean.

@@ -8,7 +8,7 @@
 #             6 pin gate blocked (a pin that was green at the baseline is red now).
 # Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
 # under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
-# and retries ONCE. It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
+# and retries in a FETCH-REBASE-PUSH loop (up to MAX_PUSH_TRIES, default 5). It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
 # LOG rule: nobody edits docs/LOG.md. Append to your own LOG_<subject>.md at the repo root. Changes staged
 # to docs/LOG.md are unstaged with a note, not committed.
 set -u
@@ -96,9 +96,37 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
   echo "PULL BROUGHT IN (the tree under any running build just changed):" >&2
   git -C "$ROOT" log --oneline "$PRE_PULL..origin/$BRANCH" | sed 's/^/  /' >&2
   echo "  Any run that started before this must re-stamp its numbers: core/prov1.py snapshot() + check_unchanged()." >&2
-  if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH after rebase: $MSG"; exit 0; fi
-  mask < "$ERR" >&2
-  echo "PUSH FAILED AGAIN after a clean rebase. The real git error is above; act on that, not on guesses." >&2; exit 4
+  # RETRY LOOP, NOT A SECOND ATTEMPT. On a repo where many agents push to main, a single retry loses the race again:
+  # measured twice in one evening ("PUSH FAILED AGAIN after a clean rebase" when the remote had simply moved once more,
+  # and a hand fetch + rebase + push went through both times). Each retry therefore FETCHES FIRST and rebases onto
+  # whatever arrived while the previous attempt was being rejected, up to MAX_PUSH_TRIES.
+  MAX_PUSH_TRIES="${MAX_PUSH_TRIES:-5}"
+  for try in $(seq 2 "$MAX_PUSH_TRIES"); do
+    if ! "${G[@]}" -c "$TOK" fetch -q origin "$BRANCH" 2>"$ERR"; then
+      mask < "$ERR" >&2; echo "FETCH FAILED on retry $try (see above). Not a race; act on that error." >&2; exit 4
+    fi
+    if ! "${G[@]}" merge-base --is-ancestor "origin/$BRANCH" HEAD 2>/dev/null; then
+      PRE2="$(git -C "$ROOT" rev-parse HEAD)"
+      if ! "${G[@]}" -c "$TOK" rebase "origin/$BRANCH" >"$ERR" 2>&1; then
+        mask < "$ERR" >&2
+        if [ -d "$ROOT/.git/rebase-merge" ] || [ -d "$ROOT/.git/rebase-apply" ]; then
+          echo "REBASE CONFLICT in: $("${G[@]}" diff --name-only --diff-filter=U | tr '\n' ' ')" >&2
+          echo "Fix: edit those files (append-only logs: keep BOTH sides), git add them, GIT_EDITOR=true git rebase --continue, rerun this script. Never use -X theirs." >&2; exit 3
+        fi
+        echo "REBASE FAILED on retry $try (see the git error above)." >&2; exit 4
+      fi
+      echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
+    fi
+    if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
+      echo "pushed to $BRANCH after $try attempts: $MSG"; exit 0
+    fi
+    mask < "$ERR" >&2
+    if ! grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
+      echo "PUSH FAILED on retry $try and it is NOT a race (the git error is above). Act on that, not on guesses." >&2; exit 4
+    fi
+    echo "  origin/$BRANCH moved again during retry $try - fetching and trying again." >&2
+  done
+  echo "PUSH FAILED after $MAX_PUSH_TRIES attempts, every one a lost race. The branch is moving faster than this script can retry; push by hand." >&2; exit 4
 fi
 
 if grep -qiE "401|403|authentication failed|permission denied|could not read username" "$ERR"; then

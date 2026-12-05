@@ -41,7 +41,9 @@ bmin, bmax = np.asarray(g_env.bmin, float), np.asarray(g_env.bmax, float)
 # "flat" top is a ramp of half-cells and the flatness test measures nothing (measured: an off-grid floor put 0 vertices
 # on the plane). Snap the floor and the plate bottom to grid nodes, and print the snap.
 z0_raw = float(bmin[2] + FLOOR_FRAC * (bmax[2] - bmin[2]))
-z0 = float(round(z0_raw / H) * H)
+# THE PHASE IS bmin, NOT ZERO: core12.mesh_extract samples the field at P = bmin + i*h, so a plane is on the grid only
+# when it sits at bmin + k*h. Snapping to a multiple of h put the plate top between nodes (measured 0.46 cells out).
+z0 = float(bmin[2] + round((z0_raw - bmin[2]) / H) * H)
 T = float(round(T / H) * H)
 RAD = max(RAD, 2.0 * H)      # a corner radius under two cells is not a radius, it is a facet: resolution_floor refused at 1.78 cells
 print('floor: plane z = %.1f mm (snapped from %.1f mm), plate thickness %.1f mm = %.2f cells, weld %.2f mm = %.2f cells'
@@ -110,9 +112,13 @@ outside = np.asarray(g_env(V), float) > 0
 # and AWAY FROM THE RIM: within half a cell of the plane the corner shoulder also has vertices, and they are off the
 # plane by construction. A flatness that includes the fillet measures the fillet (measured: 0.49 cells before this).
 interior = sd_rect(V) < -H
-top = V[near_top & outside & interior]
+clear_of_body = np.asarray(g_env(V), float) > H     # the seam is within half a cell of the plane by construction
+top = V[near_top & interior & clear_of_body]
 curved = V[np.abs(V[:, 2] - z0) > 1e-3]
 ft = flatness(top, 'plate top'); fc = flatness(curved, 'body')
+if len(top):
+    at_plane = float(np.mean(np.abs(top[:, 2] - z0) < 1e-9))
+    print('FLATNESS phase check: %.1f%% of the plate top vertices sit exactly on z0 = %.3f mm' % (100 * at_plane, 1000 * z0))
 print('FLATNESS plate top: %s over %d vertices' % (
     ('%.3f mm = %s' % (1000 * ft, K.counts_in_units(ft, H, M.edge_median))) if ft is not None else 'no vertices on the plane', len(top)))
 print('FLATNESS control (the body above the plate, same instrument): %.1f mm = %s'
@@ -144,8 +150,9 @@ rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_section
 rep['flags'].insert(0, 'CLOSURE %s: %d components, %d boundary edges, %d/%d odd rays' % (
     'PASS' if cl['closed'] else 'FAIL', M.n_comp, sum(e['not_two'] for e in cl['edge']), cl['odd_rays'], cl['n_rays']))
 rep['flags'].insert(0, 'DECLARED VS MEASURED ' + THICK)
-for k in ('resolution', 'resolution_floor', 'floor'):
-    if k in rep:
+print('REP KEYS', sorted(rep.keys()))
+for k in sorted(rep.keys()):
+    if 'resol' in k.lower() or 'floor' in k.lower():
         print('resolution detail', k, rep[k])
 print('VERDICT', rep['verdict'])
 print('flags', rep['flags'][:4])
