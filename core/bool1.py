@@ -2072,14 +2072,64 @@ def _many_outcome(Ms, tol=None, verify=False):
     return (('clean', len(r[1]), c['boundary_edges'], c['nonmanifold_edges']), r, None)
 
 
-def union_many_verdict(Ms, tol=None, verify=False, strict=False):
+PLANE_EPS = 1e-9   # metres. A DECLARED epsilon, not a tuned threshold: it asks one question, whether two faces lie in the same plane.
+
+
+def _face_planes(Ms, eps=PLANE_EPS):
+    """Every face plane of every operand, as (canonical normal, offset, operand index). The canonical sign makes n and -n the same
+    plane, so an outward face and an inward one on one plane are recognised as one plane."""
+    rows, own = [], []
+    for k, m in enumerate(Ms):
+        V, F = _asmesh(m)
+        if len(F) == 0: continue
+        T = V[np.asarray(F)]
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        a = np.linalg.norm(n, axis=1); good = a > eps * eps
+        if not good.any(): continue
+        n = n[good] / a[good][:, None]; T0 = T[good][:, 0]
+        d = np.einsum('ij,ij->i', n, T0)
+        ax = np.argmax(np.abs(n), axis=1)
+        sg = np.sign(n[np.arange(len(n)), ax]); sg[sg == 0] = 1.0
+        rows.append(np.column_stack([n * sg[:, None], d * sg])); own.append(np.full(len(n), k))
+    if not rows: return np.zeros((0, 4)), np.zeros(0, np.int64)
+    return np.vstack(rows), np.concatenate(own)
+
+
+def degenerate_population(Ms, eps=PLANE_EPS, look=4):
+    """Do two DIFFERENT operands have a face lying in the same plane? A sort over the face planes, then offsets compared between
+    NEARBY rows in the same normal group, so a pair within eps is found without an all-pairs test. Cost is a sort of the face planes.
+
+    LIMIT, stated rather than hidden: normals are grouped by rounding at eps, so two planes whose normals differ by less than eps but
+    fall either side of a rounding boundary are not compared. Axis-aligned cutters from one builder cannot land there; a rotated
+    population could, and this then reports non-degenerate - the pre-flight is a proof only within its stated grouping."""
+    P, own = _face_planes(Ms, eps)
+    n = len(P)
+    if n < 2: return False, dict(n_planes=n, n_operands=len(Ms), pair=None)
+    key = np.round(P[:, :3] / eps).astype(np.int64)
+    order = np.lexsort((P[:, 3], key[:, 2], key[:, 1], key[:, 0]))
+    P, own, key = P[order], own[order], key[order]
+    for step in range(1, look + 1):
+        if step >= n: break
+        m = (np.all(key[step:] == key[:-step], axis=1) & (own[step:] != own[:-step])
+             & (np.abs(P[step:, 3] - P[:-step, 3]) <= eps))
+        if m.any():
+            i = int(np.nonzero(m)[0][0])
+            return True, dict(n_planes=n, n_operands=len(Ms),
+                              pair=(int(own[i]), int(own[i + step])),
+                              plane=[round(float(x), 12) for x in P[i, :3]],
+                              offsets=[round(float(P[i, 3]), 12), round(float(P[i + step, 3]), 12)])
+    return False, dict(n_planes=n, n_operands=len(Ms), pair=None)
+
+def union_many_verdict(Ms, tol=None, verify=False, strict=True, eps=PLANE_EPS):
     """union_many WITH A VERDICT. Merges the population in the caller's order; if that raises, merges the same population in the
     canonical geometry order and compares the two outcomes.
 
-      clean on the first pass      -> returned at once, so the common case is untouched (no second pass, no slowdown) - BUT this
-                                      means the default CANNOT see a population that is clean in the caller's order and broken in the
-                                      canonical one. strict=True merges both orders always and refuses that case too, at twice the
-                                      cost on every call. The trade is stated here because it is a choice, not a detail.
+      clean, non-degenerate        -> returned at once, WITH the reason printed: a pre-flight proved no two operands share a face
+                                      plane within eps, so one order was enough and the second merge is skipped. Nearly free.
+      clean, degenerate            -> both orders merged and compared; a disagreement is refused, never returned.
+      strict=False                 -> the caller's choice: never merge a second order. It CANNOT see a population that is clean in the
+                                      caller's order and broken in the canonical one, which is the one outcome this tool must not
+                                      produce silently - so it is not the default.
       same outcome, both raising   -> the original error propagates: one reproducible defect, one verdict.
       anything else                -> NoVerdict naming BOTH outcomes, because the population has no verdict to give. A population
                                       that is clean in one order and raises in the other is refused, never returned.
@@ -2090,6 +2140,17 @@ def union_many_verdict(Ms, tol=None, verify=False, strict=False):
     if len(Ms) < 2: raise ValueError('union_many_verdict needs at least two operands')
     a, mesh, err = _many_outcome(Ms, tol, verify)
     if mesh is not None and not strict: return mesh
+    deg, ev = degenerate_population(Ms, eps)
+    if not deg:
+        note = ('bool1.union_many_verdict: one order was enough - no two of the %d operands share a face plane within %.3g m (%d face '
+                'planes checked, none shared), so this population is non-degenerate and the second merge is skipped'
+                % (len(Ms), eps, ev['n_planes']))
+        LAST['verdict_note'] = note
+        if not QUIET_RETRY:
+            import sys as _sys; print(note, file=_sys.stderr)
+        if mesh is not None: return mesh
+        raise err
+    LAST['verdict_note'] = 'degenerate: operands %s share the plane %s at offsets %s' % (ev['pair'], ev['plane'], ev['offsets'])
     b, mesh2, err2 = _many_outcome(_geom_order(Ms), tol, verify)
     if mesh is not None and mesh2 is not None:
         if b == a: return mesh

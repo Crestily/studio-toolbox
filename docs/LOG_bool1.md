@@ -2966,3 +2966,58 @@ TWO LIMITS, stated in the code and here:
      the caller's order and broken in the canonical one is returned. strict=True merges both orders always and refuses that case, at
      twice the cost on every call. That trade is a choice, not a detail, and it is written in the docstring.
   3. Two orders agreeing on a WRONG answer pass this test. The coplanar-plane work is not replaced by the refusal.
+
+## 9:44 PM - THE 0.3 mm IS THE TOOL'S OWN NUDGE, matched to 0.3 micrometres
+
+The sorted arm's first bad point sits at y -18.216662346 against the cavity plane -18.216971470, 0.00031 m apart. That offset is not a
+dimension in the scene. It is the retry ladder's translation of the cutter:
+
+    nudge attempt 1 of 4, unit (0.0030, 0.7368, -0.6761), distance 4.200e-04 m (1.0e-05 x scale)
+    nudge y displacement          0.7368 x 4.200e-04 = 0.000309456 m
+    cavity y- plane              -18.216971470
+    plane + displacement         -18.216662014
+    observed first bad point y   -18.216662346
+    residual                      3.3e-7 m   (the unit vector in the log is rounded to 4 dp; that is the whole of the difference)
+
+So a face that sat EXACTLY on the cavity plane is translated 0.3095 mm off it by the retry that exists to clear a defect, and the next
+merge trips on the near-coincidence the retry created. The defect did not move because the geometry changed; it moved because the tool
+moved the geometry. The ladder ran 6 nudges in the sorted arm (4.196e-04, 4.200e-04, 4.200e-04, 8.400e-04, 1.260e-03, 1.680e-03 m) and
+4 in shuffle seed 0 (4.2e-4, 8.4e-4, 1.26e-3, 1.68e-3 m).
+
+THE AUTO_VERIFY_TOL LEAD IS RETIRED: 3e-4 is a RELATIVE VOLUME residual, dimensionless, and cannot place a face anywhere. A coincidence
+of digits, checked first and killed in a sentence so it could not sit in the log looking causal.
+
+IS THE NUDGE DIRECTION NON-REPRODUCIBLE? No, and the answer is precise. core/bool1.py builds `rng = np.random.default_rng(7)` INSIDE
+each boolean call, so the direction sequence is fixed by seed and the first attempt of every call uses the same unit vector - observed
+identically as (0.0030, 0.7368, -0.6761) in both the sorted arm and shuffle seed 0. So the defect is reproducible for a fixed population
+in a fixed order. What it is NOT invariant to is the ORDER: a different caller order changes which operand pair reaches the ladder and how
+many draws precede a given attempt, so the same body can fail at a different address under a different order - which is exactly what the
+census measured, and is a second, independent reason the refusal had to exist.
+
+NAMED, MEASURED, UNCHANGED: whether a retry that TRANSLATES a cutter can ever be legitimate when the defect it is clearing is the
+coplanarity the translation creates is now a first-class question and it is NOT answered tonight.
+
+## 9:44 PM - STRICT DEFAULT WITH A CHEAP NON-DEGENERACY PRE-FLIGHT
+
+union_many_verdict now defaults to strict=True, paid for by a pre-flight instead of by doubling every call:
+
+    PLANE_EPS = 1e-9 m, a DECLARED epsilon (one question: are two faces in the same plane)
+    _face_planes(Ms)        every face plane as (canonical normal, offset, operand), canonical sign so n and -n are one plane
+    degenerate_population   sort the planes, group normals at eps, compare offsets of NEARBY rows from DIFFERENT operands
+
+    clean + non-degenerate -> returned at once WITH the reason printed: "one order was enough - no two of the 176 operands share a
+                              face plane within 1e-09 m (N face planes checked, none shared), so this population is non-degenerate and
+                              the second merge is skipped", and the same text in LAST['verdict_note']
+    clean + degenerate     -> both orders merged and compared; a disagreement is refused, never returned
+    strict=False           -> the caller's choice, documented as the one that CANNOT see clean-vs-broken
+
+MEASURED: the pre-flight costs 0.012 s on the 176 cutters (2112 face planes) and 0.002 s on 20. It finds the population degenerate, and
+the plane it names first is z 52.485714 shared by two cutters in the same row - benign coplanarity between disjoint cutters. So the
+pre-flight is CONSERVATIVE: any shared plane between any two operands buys the second merge. That is the safe direction (it can only cost
+time, never a false clean) and it is the stated behaviour.
+
+LIMIT, in the code and here: normals are grouped by rounding at eps, so two planes whose normals differ by less than eps but straddle a
+rounding boundary are not compared, and the pre-flight then reports non-degenerate. Axis-aligned cutters from one builder cannot land
+there; a rotated population could. The pre-flight is a proof only within its stated grouping.
+
+core/test_bool1_no_verdict.py: 8 checks, all pass, 36.0 s.

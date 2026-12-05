@@ -19,17 +19,30 @@ def fixture():
     return [(z['V%03d' % k], z['F%03d' % k]) for k in range(n)]
 
 Ms = fixture()
-three = [Ms[0], Ms[1], Ms[2]]
+three = [Ms[0], Ms[1], Ms[2]]          # three window cutters: they share face planes, so they are DEGENERATE
+loose = [B.box((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), div=(1, 1, 1)),
+         B.box((5.0, 5.0, 5.0), (0.7, 0.8, 0.9), div=(1, 1, 1))]   # no shared face plane: NON-degenerate
 _orig = B.union_many
 
-# 1. the common case is untouched: a clean population returns on the first pass, with no second merge
+# 1. NON-degenerate population: the pre-flight proves it, the second merge is skipped, and the reason is stated
 calls = {'n': 0}
 def counted(Ms_, tol=None, verify=False):
     calls['n'] += 1; return _orig(Ms_, tol, verify=verify)
 B.union_many = counted
-u = B.union_many_verdict(three)
+u = B.union_many_verdict(loose)
+note = B.LAST.get('verdict_note', '')
 B.union_many = _orig
-ok('clean population returned from one merge (no second pass)', calls['n'] == 1, 'merges=%d faces=%d' % (calls['n'], len(np.asarray(u[1]))))
+ok('non-degenerate population: one merge, reason stated', calls['n'] == 1 and 'one order was enough' in note,
+   'merges=%d faces=%d' % (calls['n'], len(np.asarray(u[1]))))
+
+# 1b. DEGENERATE population: the pre-flight finds a shared plane and both orders are merged
+calls['n'] = 0
+B.union_many = counted
+u2 = B.union_many_verdict(three)
+note2 = B.LAST.get('verdict_note', '')
+B.union_many = _orig
+ok('degenerate population: two merges, shared plane named', calls['n'] == 2 and 'share the plane' in note2,
+   'merges=%d faces=%d note=%s' % (calls['n'], len(np.asarray(u2[1])), note2[:70]))
 
 # 2. two orders, ONE address -> the original error propagates (one reproducible defect, one verdict)
 def same(Ms_, tol=None, verify=False):
@@ -71,9 +84,14 @@ except B.NoVerdict:
     ok('strict refuses clean-vs-raise', True)
 k['n'] = 0
 try:
-    B.union_many_verdict(three); ok('default returns the clean first pass (stated limit)', True, 'clean-vs-raise is invisible without strict')
+    B.union_many_verdict(three); ok('default refuses clean-vs-raise on a degenerate population', False, 'returned a mesh')
 except B.NoVerdict:
-    ok('default returns the clean first pass (stated limit)', False, 'refused')
+    ok('default refuses clean-vs-raise on a degenerate population', True)
+k['n'] = 0
+try:
+    B.union_many_verdict(three, strict=False); ok('strict=False returns the clean first pass (the caller owns that choice)', True)
+except B.NoVerdict:
+    ok('strict=False returns the clean first pass (the caller owns that choice)', False, 'refused')
 B.union_many = _orig
 
 # 5. real geometry: the captured 176 window cutters, caller order = shuffle seed 0. Both orders raise, at different addresses.
