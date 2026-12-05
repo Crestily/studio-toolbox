@@ -28,12 +28,12 @@ sys.path[:0] = [ROOT, HERE, os.path.join(ROOT, 'core')]
 import inherit1 as I                                   # noqa: E402
 from scipy.spatial import cKDTree                      # noqa: E402
 
-TH = 0.0012          # vane thickness, m
-GAP = 0.0002         # declared clearance between neighbouring vanes, m
-N = 9                # vanes in the row
-SPREAD = 40.0        # fan half-angle, degrees
-L = 0.300            # vane length, m
-W = 0.058            # vane width, m
+TH = float(os.environ.get('FR_TH', '0.0012'))     # vane thickness, m
+GAP = float(os.environ.get('FR_GAP', '0.0002'))   # declared clearance between neighbouring vanes, m
+N = int(os.environ.get('FR_N', '9'))              # vanes in the row
+SPREAD = float(os.environ.get('FR_SPREAD', '40.0'))   # fan angle, degrees
+L = float(os.environ.get('FR_L', '0.300'))        # vane length, m
+W = float(os.environ.get('FR_W', '0.058'))        # vane width, m
 
 
 def carrier(nu=48, nv=20):
@@ -45,7 +45,9 @@ def carrier(nu=48, nv=20):
     x = U * L
     y = V * 0.5 * W * (1.0 + 0.4 * U)          # the fan widens along its length
     amp = float(os.environ.get('FR_AMP', '1'))
-    z = amp * (0.012 * (1.0 - V ** 2) * (1.0 - 0.35 * U) - 0.05 * U ** 2)   # camber, and a spanwise droop
+    cmb = float(os.environ.get('FR_CAMBER', '0.012'))    # camber across the chord, m
+    drp = float(os.environ.get('FR_DROOP', '0.05'))      # spanwise droop, m
+    z = amp * (cmb * (1.0 - V ** 2) * (1.0 - 0.35 * U) - drp * U ** 2)
     return dict(P=np.stack([x, y, z], -1), T=TH)
 
 
@@ -117,10 +119,11 @@ def main():
     C = carrier()
     A = row_independent(C)
     B, rep = row_inherited(C)
-    print('carrier: %.0f x %.0f mm, doubly curved (camber %.0f mm, spanwise droop %.0f mm); inherit1 from_carrier: '
-          '%d vanes, stack height %.2f mm'
-          % (1000 * L, 1000 * W, 1000 * 0.012 * float(os.environ.get('FR_AMP', '1')),
-             1000 * 0.05 * float(os.environ.get('FR_AMP', '1')), rep['n'], 1000 * rep['height']))
+    print('carrier: %.0f x %.0f mm, doubly curved (camber %.0f mm, spanwise droop %.0f mm); %d vanes, %.0f mm long, '
+          '%.0f mm wide, %.2f mm thick, gap %.2f mm, fan %.0f deg'
+          % (1000 * L, 1000 * W, 1000 * float(os.environ.get('FR_CAMBER', '0.012')) * float(os.environ.get('FR_AMP', '1')),
+             1000 * float(os.environ.get('FR_DROOP', '0.05')) * float(os.environ.get('FR_AMP', '1')),
+             rep['n'], 1000 * L, 1000 * W, 1000 * TH, 1000 * GAP, SPREAD))
     wa = clearance(A, 'ROW A - each vane its own frame, lifted rank*(th+gap)')
     wb = clearance(B, 'ROW B - each vane a slice of the carrier offset family (inherit1)')
 
