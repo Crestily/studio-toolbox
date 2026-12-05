@@ -3819,3 +3819,12 @@ is the one the design can lean on.
 JUNCTIONS, BOTH DIRECTIONS, 2 s on the export at HEAD: CROSSING in all four directed readings, flips non-decreasing with refinement,
 min|d| 0.001-0.014 mm. nu bimodal everywhere (frac>120 0.378-0.414, frac<60 0.389-0.416), highest 155.0, both directions within 2 deg on
 every percentile. The crevice side of a real body is present; the near-180 antiparallel case is still not exercised.
+
+## 2026-12-05 11:27 - THE PIN'S ANCHORS ARE SYNTHETIC AND DID NOT MOVE WHEN THE CHAIR PARTS WERE RE-EXPORTED (checked, not assumed)
+core/test_joincheck1.py builds its own UV spheres (r 50 mm, 96x48) and its own analytic fields; nothing in the pin or its import closure
+(joincheck1, joincheck_mesh1) reads data/ or any .npz, so a change to the chair export cannot reach it. CHECKED ANYWAY, because "cannot
+reach it" is the kind of claim that is usually right and occasionally not: the identical test file was run in a worktree at 815e77c (before
+3b8d7e0/9ef81e8 re-exported seat and back at 20716 triangles) and again at HEAD, and the two outputs are IDENTICAL line for line, all 30
+assertions, same values. The HEAD run also includes the rows_table addition to joincheck_mesh1.py, so that addition is confirmed to leave
+the measuring path alone. The pin's 20.0 mm / nu 90.6-91.6 / nu 43.2-42.8 anchors are not stale and do not need re-reading when the chair
+parts change; the chair numbers that DO depend on the export are the ones in the table above, and they carry the export's identity.
