@@ -80,10 +80,13 @@ def main(argv):
           % (len(base), len(fixed)))
     if fixed:
         print('  STALE: %s' % ', '.join(fixed))
-    if new:
-        for f in new:
-            print('  INVISIBLE: %s appears nowhere in scripts/pins.txt and is not in the baseline - no gate can run it' % f)
-        raise SystemExit(1)
+    for f in new:
+        print('  INVISIBLE: %s appears nowhere in scripts/pins.txt and is not in the baseline - no gate can run it' % f)
+    # the check sites: the counter reads assert statements, and a check whose failure is a printed line is the defect this
+    # script exists to catch.
+    assert len(rows) > 0, 'no test files discovered, so this check looked at nothing'
+    assert n_active > 0, 'no test file is in the gate at all, so pins.txt is not being read'
+    assert not new, '%d test file(s) no gate can run: %s' % (len(new), ', '.join(new))
 
 
 if __name__ == '__main__':
