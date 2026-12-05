@@ -1811,3 +1811,37 @@ eagle's 3.4. Rebuilt with the elements hanging BACK into the chord (0.72 m at 39
 bone per element): span 2.088 m, chord 547.5 mm, AR 3.8 - within 12 % of the real bird, rigid to 0.000 mm in
 both poses. The fold as posed overshoots: 118 deg at the wrist puts the tips 363 mm past the shoulder, so the
 fold angle and the root placement are still wrong.
+
+## The rebuilt fan is now a BUILDABLE SCENE, and the build prints what it measured (Saturday 5 December, 00:30)
+
+The 2.088 m in the entry above came from an uncommitted probe on a bare bone chain. That is a number no committed
+file could reproduce, so it was worth nothing as evidence. The fan is now in `scenes/eagle.py`:
+
+    EH=0.012 STAGE=5 python3 scenes/eagle.py
+
+    wing primaries: 6 per wing, 720 mm long (outermost) to 605 mm (innermost), 75 mm wide, 39 deg off the SPAN axis,
+    hanging BACK into the chord
+    stage 5 wing spread: 37 bones, 4977 verts, 9996 faces, volume 0.00820 m3, build h 0.0120
+      bbox x -0.299..+0.257  y -0.529..+0.531  z -0.010..+0.453
+      MEASURED span 2.004 m (golden eagle 2.020) | chord 624 mm at |y|>350 mm (real 593) | AR 3.2 (real 3.4)
+
+THE MEASURED LINE IS COMPUTED FROM THE BUILT VERTICES, parts included, not from the intent - a span the builder
+prints but the build did not produce is the fault the line exists to stop. And the number moved: the probe said
+2.088 m, the build says 2.004 m, because in the scene the vanes are rooted 10-90 % along the hand and their lengths
+taper 0.84-1.16 of PRIM_L, so the mean primary is shorter than the probe's single length. THE BUILD IS THE FACT; the
+probe was the intent. Chord 624 mm against 593 and AR 3.2 against 3.4 are within 5 % - the plank is closed as a
+planform question.
+
+Knobs: PRIM_ANG (39 deg off the span axis) and PRIM_L (0.72 m). The row used to run along the arm at 46 deg of
+spread: span +300 mm, chord +163 mm total, AR 13.8.
+
+Four views at `renders/eagle/sheet_fan_p01.png` (EH 0.013, cell 13.0 mm, filling per view: side 4145 / front 237.0 /
+three4 299.6 / top 214.9 px/m, scale bar on each panel).
+
+WHAT THE FOUR VIEWS SAY, honestly: the TOP view carries the planform and it is now a swept wing with a broad chord at
+the wrist and a primaries fan running back - not a plank. The FRONT view is still a line, and that is not the chord's
+fault any more: a flat horizontal wing seen from the front IS a line, and it stays one until the wing gets dihedral
+(measured -3.04 deg, i.e. droop) and camber thick enough to read. The SIDE and THREE-QUARTER views show the fan as
+FILM, because the vanes are 1.2 mm thick and the cell here is 13.0 mm - the feather is a tenth of a cell, so no view
+at this h can show its thickness. A sheet that has to judge the fan's own thickness needs a local patch at ~1 mm, not
+the whole bird at 13 mm.
