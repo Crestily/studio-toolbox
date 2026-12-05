@@ -950,3 +950,30 @@ CHANGED THE KEY ONLY - no geometry, no parameters, no other line. Both files com
 edit: append ONE COMMENT to core/relief1.py, a module that was in NEITHER list, and both keys move (head c988716a -> 5bc8960c,
 skin_face 16d50d56f9 -> b7cb614544); restore the file and both are back. relief1.py restored clean.
 Both caches live in /tmp, so the change costs one rebuild of the head and one of the skin, once, and nothing else in the tree reads them.
+
+## 18:22 - the thickness floors sweep: WHICH INSTRUMENT MADE EACH NUMBER, stamped on the numbers
+The law is docs/AUTHORING.md's: a vertex pairing cannot measure a gap wider than its own sampling step, so a pairing-derived
+thickness is a LOWER BOUND and the step is its resolution. Two instruments in the tree, and they are not interchangeable:
+  scripts/wall_thickness.py - VERTEX PAIRING (nearest opposite-facing vertex within reach, resolution = median edge). FLOORS.
+  scripts/wall_ray.py       - RAY CAST (first hit along the inward normal; wall_ray for vertices, wall_ray_faces for centroids with
+                              glancing hits rejected). Independent of vertex sampling. THE ONE TO QUOTE.
+Swept every log for thickness numbers and classified each by the script its section names, not by what the sentence sounds like.
+LANDED IN LOG_capital.md, attributed and dated, on the numbers themselves rather than in a note (the capital agent's log, edited
+with main's authorisation):
+  line 55  - median 9.75 / p5 7.79 / min 0.91 = PAIRING, step 4.5 mm, LOWER BOUNDS. Ray on the same leaf: median 9.93, p5 8.34.
+  line 64  - p5 10.62 at 4.5 mm and 10.91 at 5.5 mm = PAIRING, LOWER BOUNDS at each step. The thickness axis of the H1 rejection
+             rests on a floor (and H1 was overturned at 14 mm on other grounds, so this is about the instrument, not the verdict).
+  line 76  - p5 7.81 / median 9.79 = PAIRING via scripts/declared_wall_check.py, reach 3 x declared = 30 mm, step 4.5 mm. So the
+             -2.19 mm declared_vs_measured REFUSAL IS A REFUSAL AGAINST A FLOOR. Ray on the same leaf: p5 8.34, median 9.93 - the
+             wall IS short at p5, by 1.66 mm rather than 2.19, and the refusal SURVIVES the instrument swap with a smaller margin.
+             That is the useful outcome of a stamp: the verdict stands and its magnitude was the instrument's.
+  line 153 - NOT A PAIRING. 8.34 mm and the 0.12 mm minimum are wall_ray_faces (face centroids, glancing rejected). Stamped as the
+             RAY, not as a floor, because stamping it a floor would be the same fault in the other direction: a number labelled
+             with an instrument that did not make it.
+CHECKED AND NOT FLOORS: LOG_layout 493/507 (scripts/probe_wall_thickness.py - point-to-POLYLINE distance at one z, so its bound is
+the plan step, not a vertex pairing), LOG_eagle 482 (a recommendation to pair, not a number), LOG_skinning 582 (near-contact pair
+counts, not thickness). No other log carries a pairing-derived thickness.
+THE ONE LIVE GENERATOR LEFT, FOR THE RAY-PATH ITEM: scripts/declared_wall_check.py measures with W.thickness - the pairing - and
+feeds precond1.declared_vs_measured from it. So every wall verdict it produces from now on is a verdict against a floor. It is the
+capital agent's script and I have not touched it; the swap to wall_ray_faces belongs with the ray-path pin, and the comparison above
+is the evidence that the swap moves the magnitude and not the verdict.
