@@ -2031,6 +2031,7 @@ def union_many(Ms, tol=None, verify=False):
                 sites = _defect_sites(r) if len(r[1]) else []
                 where = (' First bad edge near %s (edge %.3g, %d bad edges at that point).' % (sites[0][0].tolist(), sites[0][1], sites[0][2])) if sites else ''
                 mult = _edge_multiplicities(r) if len(r[1]) else {}
+                LAST['many_bad_site'] = (sites[0][0].tolist() if sites else None)
                 three = (' Over-used edges by face count %s: sheets meeting along an edge have no manifold resolution.' % mult) if mult else ''
                 raise OutputError('bool1.union_many: step at level %d, operands %s (%d faces) + %s (%d faces) produced a mesh with %d non-manifold edges, %d flipped edges, '
                                   '%d boundary edges (%d faces out). Earlier steps were clean: %s.%s' % (level, ids[i], len(Ms[i][1]), ids[i + 1], len(Ms[i + 1][1]),
@@ -2039,6 +2040,72 @@ def union_many(Ms, tol=None, verify=False):
         Ms, ids = nxt, nid; level += 1
     return Ms[0]
 
+
+class NoVerdict(OutputError):
+    """Raised when two merge orders of ONE population give two different outcomes. Neither is returned: a boolean that can give two
+    answers for one body has no verdict to give, and picking one of them is not a result (main, 9:37 PM). Determinism is not
+    correctness - a canonical order makes an answer reproducible, and reproducible is not the same as right."""
+
+
+def _geom_order(Ms):
+    """Canonical, geometry-based operand order: bounding-box centre along x, then y, then z, then the extents. It is a function of
+    the solids, not of the caller's list order, so the same set of solids always merges in the same tree."""
+    keyed = []
+    for k, m in enumerate(Ms):
+        V = np.asarray(_asmesh(m)[0], float); lo = V.min(0); hi = V.max(0)
+        keyed.append((tuple(np.round(np.concatenate([(lo + hi) * 0.5, hi - lo]), 12)), k, m))
+    keyed.sort(key=lambda kv: (kv[0], kv[1]))
+    return [m for _, _, m in keyed]
+
+
+def _many_outcome(Ms, tol=None, verify=False):
+    """One union_many, described as an ADDRESS rather than as a message: ('clean', faces, bnd, nm) or ('raised', kind, level,
+    faces_out, nm, flipped, bnd, first bad point). The refusal compares addresses, never text."""
+    LAST.pop('many_bad_site', None); MANY_TRACE.clear()
+    try:
+        r = union_many(Ms, tol, verify=verify)
+    except Exception as e:
+        st = MANY_TRACE[-1] if MANY_TRACE else {}
+        return (('raised', type(e).__name__, st.get('level'), st.get('faces_out'), st.get('nm'), st.get('flipped'), st.get('boundary'),
+                 tuple(np.round(LAST.get('many_bad_site'), 9)) if LAST.get('many_bad_site') else None), None, e)
+    c = check(r) if len(r[1]) else dict(nonmanifold_edges=0, flipped_edges=0, boundary_edges=0)
+    return (('clean', len(r[1]), c['boundary_edges'], c['nonmanifold_edges']), r, None)
+
+
+def union_many_verdict(Ms, tol=None, verify=False, strict=False):
+    """union_many WITH A VERDICT. Merges the population in the caller's order; if that raises, merges the same population in the
+    canonical geometry order and compares the two outcomes.
+
+      clean on the first pass      -> returned at once, so the common case is untouched (no second pass, no slowdown) - BUT this
+                                      means the default CANNOT see a population that is clean in the caller's order and broken in the
+                                      canonical one. strict=True merges both orders always and refuses that case too, at twice the
+                                      cost on every call. The trade is stated here because it is a choice, not a detail.
+      same outcome, both raising   -> the original error propagates: one reproducible defect, one verdict.
+      anything else                -> NoVerdict naming BOTH outcomes, because the population has no verdict to give. A population
+                                      that is clean in one order and raises in the other is refused, never returned.
+
+    LIMIT: this makes a disagreement LOUD. It does not make either order right, and it cannot detect a defect both orders share -
+    two orders agreeing on a wrong answer pass here, which is why the coplanar-plane work is not replaced by this."""
+    Ms = list(Ms)
+    if len(Ms) < 2: raise ValueError('union_many_verdict needs at least two operands')
+    a, mesh, err = _many_outcome(Ms, tol, verify)
+    if mesh is not None and not strict: return mesh
+    b, mesh2, err2 = _many_outcome(_geom_order(Ms), tol, verify)
+    if mesh is not None and mesh2 is not None:
+        if b == a: return mesh
+        raise NoVerdict('bool1.union_many_verdict: NO VERDICT - one population (%d operands), two merge orders, two different CLEAN results, '
+                        'so this body has no answer to give and neither is returned. Caller order: %s. Canonical geometry order: %s.'
+                        % (len(Ms), _fmt_many_addr(a), _fmt_many_addr(b)))
+    if mesh2 is None and b == a: raise err
+    raise NoVerdict('bool1.union_many_verdict: NO VERDICT - one population (%d operands), two merge orders, two different outcomes, so '
+                    'this body has no answer to give and neither outcome is returned. Caller order: %s. Canonical geometry order: %s.'
+                    % (len(Ms), _fmt_many_addr(a), _fmt_many_addr(b)))
+
+
+def _fmt_many_addr(a):
+    if a[0] == 'clean': return 'clean (%d faces, %d boundary, %d non-manifold)' % (a[1], a[2], a[3])
+    return ('raised %s at level %s (%s faces out, %d nm, %d flipped, %d boundary, first bad point %s)'
+            % (a[1], a[2], a[3], a[4] or 0, a[5] or 0, a[6] or 0, [round(float(x), 9) for x in a[7]] if a[7] else None))
 
 def intersect_many(Ms, tol=None, allow_defect=None):
     r = _asmesh(Ms[0])

@@ -2920,3 +2920,49 @@ order arms are cheap from then on.
 The tower pair's five-edge loop is THE TOWER SHALLOW-ANGLE SLIVER: two surfaces crossing at 1.15 deg, edges 0.0135 m and 0.0541 m against 0.45 /
 0.85 / 0.99 m, planar to 5e-6 on a plane that belongs to neither operand, with 0 coincident planes shared between A and B. It is NOT the
 shade1_building mechanism and the two must never be quoted interchangeably. The "same family everywhere" reading does not hold.
+
+## 9:38 PM - CENSUS: five orders of the captured 176 cutters, five failures, four addresses, none clean
+
+The population is the one the build actually unions (captured at union_many entry, tests/data/bool1_windows_176_cutters.npz), default
+'material' oracle, same tree, same session:
+
+    caller (node) order   RAISES level 7, 104.0 s
+    sorted by centre      RAISES, 21.6 s - intersect result invalid: 8 boundary edges, first near (-4.538808305, -18.216662346, 75.342573349)
+    shuffle seed 0        RAISES level 5, 13.3 s, 3 boundary edges, first near (-11.184665454, 5.680835211, 52.485714286)
+    shuffle seed 1        RAISES level 6, 39.9 s
+    shuffle seed 2        RAISES level 6, 55.6 s
+
+Read as a CENSUS, not a search for a lucky order. No order is clean. Order decides the level and the form of the failure and never the
+outcome, which is the knife-edge reading with its teeth: the coplanar plane (x -11.184665454, y -18.216662, z 52.485714 - cavity planes
+and the first row line) is where it always surfaces.
+
+THIRD INSTRUMENT CORRECTION, same shape as the first two: I reported the sorted arm as "identical order to node order" after reading the
+FIRST THREE operands. Compared properly, 99 of 176 positions differ. A PARTIAL VIEW REPORTED AS THE WHOLE - the band grid, the 4-dp
+print, and this. The sorted arm is a genuine arm and it was then run, above.
+
+## 9:40 PM - THE REFUSAL IS BUILT: union_many_verdict
+
+core/bool1.py gains NoVerdict(OutputError), _geom_order, _many_outcome and union_many_verdict(Ms, tol, verify, strict=False).
+
+    clean on the first pass    -> returned at once; one merge, no second pass, no common-case slowdown (measured: merges=1)
+    both orders, same address  -> the original error propagates: one reproducible defect, one verdict
+    anything else              -> NoVerdict naming BOTH addresses; neither outcome is returned. A population clean in one order and
+                                  raising in the other is refused, never returned.
+
+The address is a tuple, never message text: ('clean', faces, bnd, nm) or ('raised', kind, level, faces_out, nm, flipped, bnd, first bad
+point), where the first bad point is recorded by union_many in LAST['many_bad_site'] on its own raise path.
+
+MEASURED ON REAL GEOMETRY: the captured 176 cutters with the caller order set to shuffle seed 0 refuse in 35.2 s, naming
+"raised OutputError at level 5 (2579 faces out, 0 nm, 0 flipped, 3 boundary, first bad point [-11.184665454, 5.680835211, 52.485714286])"
+against "raised OutputError at level 5 (768 faces out, 0 nm, 0 flipped, 0 boundary, first bad point None)". The second address is thin
+because that raise came from intersect's own check, not from union_many's step check - a known thinness of the address, not a wrong one.
+
+core/test_bool1_no_verdict.py: 6 checks, all pass, 35.7 s.
+
+TWO LIMITS, stated in the code and here:
+  1. THE ORDER IS STILL THE CALLER'S. The refusal makes a disagreement loud; it does not choose an order and it is NOT a fix. Switching
+     the default merge to _geom_order would change every result in the toolbox and needs its own night.
+  2. THE DEFAULT CANNOT SEE A CLEAN-VS-BROKEN PAIR. It merges a second order only when the first raises, so a population that is clean in
+     the caller's order and broken in the canonical one is returned. strict=True merges both orders always and refuses that case, at
+     twice the cost on every call. That trade is a choice, not a detail, and it is written in the docstring.
+  3. Two orders agreeing on a WRONG answer pass this test. The coplanar-plane work is not replaced by the refusal.
