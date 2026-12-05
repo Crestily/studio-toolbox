@@ -33,24 +33,27 @@ allp = np.vstack([np.asarray(N.P[br['path']], float) for br in N.branches])
 # and the build's own branching start - the lowest node not on the axis branch class, where the first lateral leaves
 # the trunk - is the true crown height and the one the verdict reads.
 _CB_FIXED = 10.40
-_cb_build = float(getattr(T, 'CROWN_START', _CB_FIXED))
-_ax = [np.asarray(N.P[br['path']], float) for b, br in enumerate(N.branches) if N.kind[b] == 'axis']
-_trunk_top = float(max(float(q[:, 2].max()) for q in _ax)) if _ax else _CB_FIXED
-crown_base = _CB_FIXED          # the footprint denominator stays on the fixed z, because every logged row was
-up = allp[allp[:, 2] >= crown_base]   # measured on it; the height column is printed against both references
+# THE CROWN BEGINS WHERE FOLIAGE DOES, AND ALL THREE NUMBERS COME FROM THAT ONE MEASUREMENT. The base was first the
+# literal 10.40 m (the trunk top of one build), then the first lateral socket at z 4.20. Neither is where the leaves are,
+# and a denominator chosen by hand is the reference-under-a-constraint problem again: it can be satisfied by moving the
+# reference. The leaf-bearing set is the twig and fine classes, which are the classes the leaf layer attaches to, so the
+# base, the height above it and the footprint over it are one set of cells rather than two assumptions.
+_leafbr = [np.asarray(N.P[br['path']], float) for b, br in enumerate(N.branches) if N.kind[b] in ('twig', 'fine')]
+_lb = np.vstack(_leafbr) if _leafbr else allp
+crown_base = float(_lb[:, 2].min())
+up = _lb
 zmax = float(allp[:, 2].max())
 cell = 0.25
 ix = np.floor(up[:, 0] / cell).astype(int); iy = np.floor(up[:, 1] / cell).astype(int)
 foot = len(set(zip(ix, iy))) * cell * cell
 h = zmax - crown_base
-_h_build = zmax - _cb_build
 _rad = np.hypot(up[:, 0], up[:, 1])
 _r90 = float(np.percentile(_rad, 90)); _rmax = float(_rad.max()); _req = float(np.sqrt(foot / np.pi))
-print('crown base: fixed z %.2f m (footprint and every logged row use this), build declares its first lateral at z %.2f m,'
-      ' trunk top z %.2f m' % (_CB_FIXED, _cb_build, _trunk_top))
-print('crown top %.2f m; height %.2f m above the fixed z, %.2f m above the build\'s own branching start'
-      % (zmax, h, _h_build))
-print('crown radius: equivalent sqrt(foot/pi) %.2f m, p90 %.2f m, max %.2f m; height/equiv-radius %.2f' % (_req, _r90, _rmax, h / max(1e-9, _req)))
+print('crown base %.2f m = lowest node on a leaf-bearing shoot (twig/fine, the classes the leaf layer attaches to); '
+      '%d leaf-bearing nodes; the old fixed z was %.2f, delta %+.2f' % (crown_base, len(_lb), _CB_FIXED, crown_base - _CB_FIXED))
+print('crown top %.2f m; height %.2f m above the crown base' % (zmax, h))
+print('crown radius over the leaf-bearing cells: equivalent sqrt(foot/pi) %.2f m, p90 %.2f m, max %.2f m; '
+      'height/equiv-radius %.2f' % (_req, _r90, _rmax, h / max(1e-9, _req)))
 print('FOOTPRINT (0.25 m grid, occupied cells) %.1f m2' % foot)
 print('VOLUME prism %.0f m3   ellipsoid %.0f m3' % (foot*h, (4/3)*np.pi*(np.sqrt(foot/np.pi))**2*(h/2)))
 # OCCUPANCY in 3D, 0.5 m cells, and the largest empty gap inside the crown prism.
@@ -87,17 +90,8 @@ if not (_LAI_BAND[0] <= _lai <= _LAI_BAND[1]):
     _fails.append('LAI %.2f outside %.1f-%.1f' % (_lai, _LAI_BAND[0], _LAI_BAND[1]))
 if not (_DEN_BAND[0] <= tot / foot <= _DEN_BAND[1]):
     _fails.append('shoot %.2f m/m2 outside %.0f-%.0f' % (tot / foot, _DEN_BAND[0], _DEN_BAND[1]))
-# TWO VERDICTS, ONE PER HEIGHT REFERENCE, BECAUSE THE BAND WAS DECLARED AGAINST ONE OF THEM. The 11-13 m band was set
-# on the fixed z every logged row uses; the build's own branching start sits 6.2 m lower, so the same crown reads 6.2 m
-# taller against it. Printing one number would let the reference choose the verdict.
-_hb_fails = []
-if not (_H_BAND[0] <= _h_build <= _H_BAND[1]):
-    _hb_fails.append('crown height %.2f m outside %.1f-%.1f' % (_h_build, _H_BAND[0], _H_BAND[1]))
-_hb_fails += [f for f in _fails if not f.startswith('crown height')]
 _ratio = ('  (LAI/density ratio %.4f; it is NOT a constant: leaves are not exactly linear in shoot because the spur '
           'cluster and per-branch rounding break it, it varies row to row - 0.047 at the baseline, 0.063 at step 0.06 - '
           'so it is a diagnostic, not a conversion)' % (_lai / (tot / foot)))
-print('VERDICT [base = fixed z %.2f m, the reference every logged row uses]: %s%s'
-      % (_CB_FIXED, 'PASS - height, leaf area index and shoot density all in band' if not _fails else 'FAIL - ' + '; '.join(_fails), _ratio))
-print('VERDICT [base = build\'s own branching start z %.2f m]: %s'
-      % (_cb_build, 'PASS - height, leaf area index and shoot density all in band' if not _hb_fails else 'FAIL - ' + '; '.join(_hb_fails)))
+print('VERDICT [base = the crown base, measured from the lowest leaf-bearing shoot]: %s%s'
+      % ('PASS - height, leaf area index and shoot density all in band' if not _fails else 'FAIL - ' + '; '.join(_fails), _ratio))

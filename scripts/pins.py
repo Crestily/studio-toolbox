@@ -953,7 +953,18 @@ def main(argv):
         _sw, _sn = _swing()
         _bd = _bound()
         _worst = _guard * _sw
-        if _guard and _worst > _bd:
+        # NEVER REFUSE ON A DEFAULTED QUANTITY. The swing is re-derived from this clone's own measurements, and when there are none it is
+        # a DEFAULT (2.10x) - and a default is exactly the kind of number that refuses a run it would have replaced. Measured: a unit
+        # estimated at ~70 s was refused at "worst case 147 s" where 147 = 70 x 2.10 and the 2.10 was a placeholder, so the refusal was
+        # produced entirely by the placeholder. A unit whose refusal depends on a default RUNS and is measured; if the bound kills it,
+        # the kill is recorded as a FLOOR and the next run refuses for splitting - which is a refusal on a measurement.
+        if _guard and _worst > _bd and _sn == 0:
+            print('MEASURING, NOT REFUSING: unit %d of %d is estimated at ~%.0f s and its worst case of %.0f s is that estimate times '
+                  '%.2fx - and %.2fx is a DEFAULT, because no pin in this clone has been measured twice. A refusal produced by a '
+                  'placeholder would refuse the run that replaces it, so this unit RUNS. If the %.0f s bound kills it, that is exit 7 '
+                  'UNOBSERVED and the bound is recorded as a FLOOR, not a cost; the next run refuses on that measurement instead.'
+                  % (grp, of, _est, _worst, _sw, _sw, _bd), file=sys.stderr, flush=True)
+        elif _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
             print('REFUSED BY THE BOUND GUARD (STUDIO_PIN_BOUND=%.0f s): unit %d of %d is estimated at ~%.0f s and this box swings %.2fx (%s), so its worst case is %.0f s against a '

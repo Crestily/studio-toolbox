@@ -2301,3 +2301,39 @@ Direction knobs that push tips out of the populated crown let an order-14 lineag
 nothing decays its vigour, and it then marches until the node budget ends: 2,216.8 m at 24,900 nodes with up_tip 0.60,
 1,027.1 m at 10,633 nodes with step 0.10 on the width arm. The guard stops the build so no wrong picture ships, but the
 law's only death condition is neighbours. A general engine needs an autonomous cost of extension.
+
+## The crown base is measured from the lowest leaf-bearing shoot (2026-12-05)
+The base was the literal 10.40 m, then the first lateral socket at 4.20 m. Neither is where the foliage is, and a
+denominator chosen by hand can be satisfied by moving the denominator. The audit now takes the leaf-bearing set (the
+twig and fine classes, which are exactly the classes the leaf layer attaches to) and reports the base as its minimum z,
+the height above it, and the footprint over the same cells: one measurement, not two assumptions.
+
+  row      crown base  height above it  footprint  m/m2    LAI   leaves
+  base     5.28 m      15.26 m          134.6 m2   26.84   1.56  96,343
+  mild     7.62 m      14.83 m           46.6 m2   48.73   2.74  58,347
+  mild45   7.62 m      14.22 m           36.8 m2   58.03   3.29  55,395
+
+The literal was 2.8 to 5.1 m too high. Against the measured base nothing is inside 11-13 m: every row is 14.2 to 15.3 m.
+The PASS reported for the mild row at 12.05 m was against a base 2.8 m too high. The density and the LAI stand; the
+height does not.
+
+## An autonomous cost of extension (2026-12-05)
+TIP_COST, a vigour decay per metre travelled that applies whether or not there are neighbours: a shoot pays for its own
+length in tissue and hydraulic resistance, alone, with no reference to anything near it. 0.0 is the old law exactly.
+The two runaway configurations, on and off:
+
+  config                                cost 0                        cost 0.05
+  up_tip 0.60, out 0.03, droop 0.15     2,216.8 m at 24,900 nodes     crown top 21.19 m, 1,566.7 m shoot
+  mild width, step 0.10                 1,027.1 m at 10,633 nodes     crown top 20.70 m, 1,919.7 m shoot
+
+The escaping shoot collapses from 2,216.8 m to at most 21.2 m and from 1,027.1 m to at most 20.7 m, and the guard stops
+firing on both. The cost is not free: the mild row moves 2,268.8 to 1,939.9 m of shoot (-14.5 per cent), 58,347 to
+49,172 leaves, LAI 2.74 to 2.62, crown height 14.83 to 13.05 m. Fifteen per cent of shoot is the price of a law with an
+equilibrium.
+
+## Pass 400: the width row is a pollard in plan (2026-12-05)
+Four views at one scale, 32.0 px/m, renders/branch1/tree_b1_p400_*.png. Elevation reads as a tree: root flare, lean,
+a clear fork into two or three limbs. The top view does not: a starburst of straight spokes radiating from a point with
+no visible forks inside the disc and three whips crossing outside it. The width was bought by turning every tip toward
+vertical and stiffening it, and that bias applies to every order equally, so every lateral straightens into a rod and
+they converge on one vertical target. The escaping whips are the near-runaway lineages in mild form.
