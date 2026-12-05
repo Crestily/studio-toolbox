@@ -523,3 +523,40 @@ the quadruple (u, the loop's point, the field's value, the nominal) so the reade
 OPEN, and it decides the panel: whether 1.20 is the intended horizontal setback or the intended distance to the surface
 is a question the print was never asking, and the plates are not at 1.20 by any reading since 1.20 appears nowhere in
 the three. The terrace plates are on the band panel, and the panel does not go on the sheet without this stated.
+
+## pass 79 - state at the stop: four things closed, one fault found, one edge never measured
+
+THE FINDING, FIRST, because the morning should read this before anything else: THE TERRACE PLATE'S OUTER EDGE IS OFF THE
+ENVELOPE BY 0.16 / 1.62 / 1.45 m AT z 30 / 60 / 90, against a nominal of ON IT. rail1.field is signed positive outside,
+so all three stand PROUD: the z 30 plate is 1.04 m too tight to the building and the z 60 and z 90 plates stick out 0.42
+and 0.25 m too far. The sign flip is in the miss, not in the plates.
+THE INNER EDGE IS UNMEASURED. A feature defined by two edges cannot be called correct when only one has been measured,
+and the step the plate actually spans has never been printed against the declared SETBACK of 2.20 m.
+
+THE CHECK THAT SHOULD HAVE CAUGHT IT NEVER COMPUTED THE QUANTITY IT NAMED. TERRACE_PROJ = 1.2 is documented as "metres
+the field is queried out to"; the code queries the raw loop point and never applies the offset, so a point on the lower
+envelope reads 0.000 and a point 1.20 m out would read +1.200 - and the check asks about neither. Three quantities had
+been collapsed into one line: the setback (2.20), the query offset (1.20), and the plate edge's own distance from the
+envelope (0.16 / 1.62 / 1.45). The print reported the third under the label of the first.
+
+THE PLAN SCALE IS DERIVED AT BUILD TIME. Half-max on the plan's own render reads 6.041 px/m over 265 rows; the bounding
+box at threshold 24 read 6.107 and the sheet was resampled from the recording. The caption, the resample factor and the
+scale check now all read one derived number, and the factor came out 1.0823 against the camera ratio 2600/2400 = 1.0833,
+0.09 per cent apart. The sheet's scale line prints it with an assert on the residual.
+  NOTE FOR ANYONE WHO MEASURES THE PLAN PANEL ON THE SHEET: the threshold-24 mask reads 6.349 there, 2.9 per cent below
+  the 6.539 it is placed at. That is not a scale error - it is LANCZOS ringing sitting under the mask on a resampled
+  edge, the same artifact as the old 6.261. The scale that counts is 6.041 measured on the un-resampled render.
+
+THE CIRCULAR LINE IS GONE. My first scale check read "6.107 x 1.0706 = 6.539, residual 0.0 px", and 1.0706 was
+px_per_m / _own0, so the residual could only ever be zero. The cure was not a better ratio but removing the second value
+of the same quantity.
+
+THE BAND PANEL IS EXPLAINED AND CLOSED. The scene prints its own camera; with the real camera the deck column
+ray-casts to the deck at every row and the normals name three surfaces - flat walking plane (0 deg) outboard, a 15.5 deg
+chamfer at r 19.15-19.56, and the wall at 82 deg at r 18.95. Deck width 1.702 m, outer rim row 163.3, inner rim row
+426.4. My 24 degrees is withdrawn: a differenced slope is an approximation of a normal, and the normal is the
+measurement. Panel drawing: renders_adv1/p71_band10_dim.png.
+
+NEXT RUN, IN ORDER: (1) the three prints - offset the plate edge 1.20 m outward and query expecting +1.20 (tests the
+field), the raw plate-edge field (tests the plate), and the step the plate spans against 2.20 (tests the inner edge);
+(2) fix the loop's step placement; (3) the band panel onto the sheet with the plate fault carried as numbers.
