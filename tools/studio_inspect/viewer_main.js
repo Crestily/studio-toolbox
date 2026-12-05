@@ -206,12 +206,27 @@ function fitPosed(){
  const asp=cv.width/cv.height;
  const vf=FOV, hf=2*Math.atan(Math.tan(vf/2)*asp);          /* a portrait viewport is limited by the horizontal field */
  const f=Math.min(vf,hf);
- dist=Math.max(rad/Math.sin(f/2)*1.2,rad*1.05);
+ dist=Math.max(rad/Math.sin(f/2)*1.45,rad*1.05);
 }
 function partM(p){
  if(p.node==null||p.node<0||!WORLD||!WORLD[p.node])return IDENT;
- const c=D.centre,m=WORLD[p.node].slice();
- m[12]-=c[0];m[13]-=c[1];m[14]-=c[2];return m;}
+ /* The node matrices are in WORLD coordinates and the vertex data is centred (V - centre).
+    A matrix for centred data is T(-c) W T(+c): the rotation stays, and the translation becomes
+    W.c - c. Getting this wrong keeps the built pose looking right (W is the identity there) and
+    tears the body apart the moment a joint moves, because each part is shifted by its own amount. */
+ const W=WORLD[p.node],c=D.centre,m=W.slice();
+ m[12]=W[0]*c[0]+W[4]*c[1]+W[8]*c[2]+W[12]-c[0];
+ m[13]=W[1]*c[0]+W[5]*c[1]+W[9]*c[2]+W[13]-c[1];
+ m[14]=W[2]*c[0]+W[6]*c[1]+W[10]*c[2]+W[14]-c[2];
+ return m;}
+function selfCheck(){
+ /* at the built pose every part matrix must be the identity: this is the check that would have
+    caught a matrix applied in the wrong space, and it costs one frame at load */
+ computeWorld();let worst=0;
+ for(const p of parts){const m=partM(p);for(let i=0;i<16;i++){const want=(i%5===0)?1:0;worst=Math.max(worst,Math.abs(m[i]-want));}}
+ if(worst>1e-6){const e=document.getElementById('msg');if(e){e.textContent='VIEWER SELF-CHECK FAILED: at the built pose a part matrix is not the identity (worst element off by '+worst.toFixed(4)+'), so the pose will not be trustworthy. Do not read the geometry off this page.';e.style.display='flex';}}
+ return worst;
+}
 /* overlays live in each region's own frame: D.overlays_by_region[rid][kind] */
 const ovr={};
 function buildOverlaysByRegion(){
@@ -328,4 +343,4 @@ addEventListener('resize',()=>{header();draw();});
 window.__render=function(o){S.clip=o.clip||{axis:-1,val:0,flip:false};S.mode=o.mode||null;S.ortho=o.ortho?{ppm:o.ppm}:null;az=o.az;el=o.el;draw();};
 window.__viewer={get az(){return az},get el(){return el},get dist(){return dist},S,vis,parts,draw,goTo,D};
 if(gl&&ext){try{jointState();computeWorld();buildParts();buildOverlays();if(D.overlays_by_region)buildOverlaysByRegion();else buildOverlays();buildProxies();}catch(e){fail('Could not decode the mesh: '+e.message);}
- header();legend();panel();info();jointBar();goTo('three4',true);}
+ header();legend();panel();info();jointBar();selfCheck();goTo('three4',true);}
