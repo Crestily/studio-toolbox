@@ -218,20 +218,56 @@ fi
 # written by the last run that measured it. An unmeasured mesh gate falls back to 50 s and SAYS SO, so a stale default can
 # never pass itself off as a measurement.
 declare -A _est=()
-_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
-while read -r _gl; do
-  case "$_gl" in
-    group\ [0-9]*)
-      # 'group 1/3  73 s  test_slab1_seam.py' - the plan's own line, parsed by field. A parse that yields nothing must SAY so
-      # rather than fall through to the default: on the first run of this loop it silently made every unit look like 30 s, and an
-      # estimate that is a constant while the units are not is the same fault as a bound set from an assumption.
-      _gk="$(printf '%s' "$_gl" | awk '{split($2,a,"/"); print a[1]}')"
-      _ge="$(printf '%s' "$_gl" | awk '{print $3}')"
-      case "$_ge" in ''|*[!0-9]*) _ge="" ;; esac
-      [ -n "$_gk" ] && [ -n "$_ge" ] && _est["pin$_gk"]="$_ge"
-      ;;
+# THE TOOL DOES THE ARITHMETIC, SO AN AGENT DOES NOT HAVE TO KNOW A VARIABLE EXISTS. If any unit comes back priced over the
+# admission limit, the plan is re-cut with more units and re-priced - up to three doublings, 12 units - and the raise is printed.
+# Before this, the only answer to "unit 1 is 447 s" was a message telling whoever was blocked to discover STUDIO_PIN_UNITS; two
+# agents spent twenty minutes on a gate that could have re-cut itself. What is NOT automatic is the ceiling: a set that is over it
+# refuses, because that one needs a person to decide which pin goes.
+_units_wanted="$_units"
+_raise=0
+while : ; do
+  _plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units_wanted" 2>&1)"
+  unset _est 2>/dev/null; declare -A _est=()
+  while read -r _gl; do
+    case "$_gl" in
+      group\ [0-9]*)
+        # 'group 1/3  73 s  test_slab1_seam.py' - the plan's own line, parsed by field. A parse that yields nothing must SAY so
+        # rather than fall through to the default: on the first run of this loop it silently made every unit look like 30 s, and an
+        # estimate that is a constant while the units are not is the same fault as a bound set from an assumption.
+        _gk="$(printf '%s' "$_gl" | awk '{split($2,a,"/"); print a[1]}')"
+        _ge="$(printf '%s' "$_gl" | awk '{print $3}')"
+        case "$_ge" in ''|*[!0-9]*) _ge="" ;; esac
+        [ -n "$_gk" ] && [ -n "$_ge" ] && _est["pin$_gk"]="$_ge"
+        ;;
+    esac
+  done <<< "$_plan"
+  # THE PLAN'S OWN ARITHMETIC, SHOWN: the ceiling line and the per-pin costs are the numbers the refusals below quote, so an agent
+  # reads them instead of inferring them from a refusal message.
+  printf '%s\n' "$_plan" | grep -E '^(CEILING|COSTS|  [0-9])' >&2 || true
+  case "$_plan" in
+    *"REFUSED: THE SET IS OVER ITS CEILING"*)
+      printf '%s\n' "$_plan" | grep -E '^REFUSED: THE SET' >&2
+      echo "GATE REFUSED BEFORE RUNNING (exit 8): the pin set is over its CEILING. This is not a red and nothing was measured. A pin is admitted only if the gate still fits, so shrink or remove one rather than raising the ceiling; the costs above are ordered so the decision is one line." >&2
+      exit 8 ;;
   esac
-done <<< "$_plan"
+  _worst=0; _worst_u=""
+  for _u in $(seq 1 "$_units_wanted"); do
+    _e="${_est[pin$_u]:-0}"
+    [ "$_e" -gt "$_worst" ] && { _worst="$_e"; _worst_u="pin$_u"; }
+  done
+  _admit=$(( _window * 7 / 10 ))
+  if [ "$_worst" -le "$_admit" ] || [ "$_raise" -ge 3 ] || [ "${STUDIO_PINS:-on}" = "off" ]; then break; fi
+  _new=$(( _units_wanted * 2 )); [ "$_new" -gt 12 ] && _new=12
+  if [ "$_new" -le "$_units_wanted" ]; then break; fi
+  echo "UNITS RAISED: ${_worst_u} came back priced at ${_worst} s against a ${_window} s window (admission limit ${_admit} s), so the plan was re-cut from ${_units_wanted} to ${_new} units and re-priced." >&2
+  _units_wanted="$_new"; _raise=$(( _raise + 1 ))
+done
+if [ "$_units_wanted" != "$_units" ]; then
+  _units="$_units_wanted"
+  _seq=""
+  [ -f "$ROOT/scripts/gate.py" ] && _seq="mesh"
+  if [ "${STUDIO_PINS:-on}" != "off" ] && [ -f "$ROOT/scripts/pins.py" ]; then for _i in $(seq 1 "$_units"); do _seq="$_seq pin$_i"; done; fi
+fi
 # A FLOOR IS NOT AN ESTIMATE. 'FLOOR unit 1 pin core/test_formcheck1.py at_least 100 load 0.96 kills 1' says this unit's price
 # came from a bound a run was KILLED at, not from a measurement. The 30 per cent guard has nothing to compare in that case: the
 # refusal it would produce is the one that made the gate unpassable (a killed 100 s bound refused the 41.5 s pin it came from).

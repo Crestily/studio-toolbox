@@ -2003,3 +2003,40 @@ the artifact and below the defect instead of being a number that felt large enou
 THE RULE, standing: A THING THAT WEAKENS GOES TO DEPRECATED WITH ITS HISTORY INTACT, NEVER DELETED AND NEVER CHANGED UNDERNEATH ITS
 CALLERS. And the corollary this pin exists for: A DEPRECATION WITHOUT A PIN IS A COMMENT - so the pin states the tolerance the accessor
 actually meets, names which of the two accessors moves, and proves both assertions execute.
+
+## The gate did not grow; its estimate was a fiction, and now it has a ceiling (2026-12-05, 01:50)
+
+TWO AGENTS COULD NOT PUSH. The skinning agent was refused before running - "unit pin1 is annotated at ~447 s against a 118 s window" -
+and the compiler agent's full check timed out at 100 s without finishing. The parent's question was what grew.
+
+NOTHING GREW. The per-pin table (now printed on every plan) says the whole set is 139 s over 32 pins: formcheck1 44.51 s, the three seam
+phases 23.95 + 22.64 + 12.88 s, check_face_csr 8.77 s, sheet_min_chunked 5.17 s, env_audit 5.12 s, sheet1 4.43 s, rail_arc 2.51 s, and 24
+pins under 2.4 s. Against the number written beside each pin when it was added, the largest movement is 1.7x (sheet_min_chunked 3.00 ->
+5.17 s); every other pin is within 1.2x. The swing in this clone is 1.07x.
+
+THE 447 WAS ARITHMETIC, AND IT REPRODUCED. An unmeasured pin was priced for planning at the LARGEST cost this clone has ever measured -
+formcheck1 at 44.51 s - and then multiplied by every unmeasured pin in the set. Ten new pins: 10 x 44.51 = 445.1 s, plus the two measured
+pins in that unit, is 447. Run on the real planner, ten new pins took the plan from 139 s to 629.6 s and put a unit at 149.5 s. The number
+was not a snapshot of this box and not a measurement of anything: it was ten copies of somebody else's pin. That is also why the verdict
+differed between two agents in the same minute - the plan is SCOPED TO THE DIFF, so an agent whose diff added pins was priced with the
+fiction and an agent whose diff did not was priced with measurements. The gate was never inconsistent about the tree; it was inconsistent
+about whose diff it was reading.
+
+1. AN UNMEASURED PIN IS PRICED AT THE MEASURE BOUND, 30 s (STUDIO_MEASURE_BOUND), not at the largest measured cost. It is also placed
+   only where the unit still fits the admission limit with it inside, so a 30 s unknown cannot push a 45 s unit over the window. Same ten
+   pins now: 75 / 54 / 83 / 76 / 76 / 76 s, and 20 pins re-cut to 12 units are all under 76 s.
+
+2. THE GATE HAS A CEILING: 240 s (STUDIO_GATE_CEILING), admission at 80 per cent of it, 192 s. The measured set is 139 s, so there is room
+   for about 53 s more and then adding a pin means shrinking or removing another - not raising the ceiling. A set over the admission limit
+   REFUSES (exit 8) and prints the heaviest pins first, so the decision is one line. The ceiling counts MEASURED pins only: unmeasured pins
+   are priced at the measure bound and floors are not costs, so neither can be used to refuse the run that would measure them.
+
+3. THE PLAN PRINTS ITS ARITHMETIC: a CEILING line and a COSTS table with each pin's measured seconds, its range and load, the number
+   written beside it in pins.txt, and GROWN marked when it exceeds that number by more than 1.5x. A cost that grew is a finding, so it
+   is printed rather than remembered.
+
+4. THE TOOL RE-CUTS ITSELF: if a unit comes back priced over the admission limit, commit.sh re-plans with double the units (up to 12) and
+   says so. Telling a blocked agent to discover STUDIO_PIN_UNITS was the previous answer and it cost two agents twenty minutes.
+
+NOT DONE, and named so it is not mistaken for done: load is recorded on every measurement but the older entries carry the load of the run
+that wrote them and nothing re-measures them; the ceiling is enforced in the plan and by commit.sh, not inside pins.py's own --check path.
