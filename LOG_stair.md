@@ -290,3 +290,14 @@ stair_section_panels.py now computes the build hash with the four-view's own rec
 to render when it disagrees with the recorded value - a sheet must not carry a build hash that is not the build it was
 drawn from. Consequence: the four-view must be re-rendered on the current build before the section sheets can be
 stamped, and only then can the set be judged.
+
+### Four-view re-rendered on the current build: the set is one build again
+
+stair_fourview.py on the current build: assembly 25718 tris, bbox [-1.225 -1.225 0.000] .. [1.225 1.225 3.970],
+hash 96d7bb06 - matching the recomputed build hash exactly. Bars measured back 111/111 px in all four panels.
+Both section sheets now print "build hash 96d7bb06, four-view sheet records 96d7bb06 -> SAME BUILD" and carry it in
+their headers, and the read-backs hold: rail 9.63 mm against 9.92 mm expected, foot 18.94 mm against 20.00 mm.
+
+A SHEET OF RECORD IS ONLY OF RECORD UNTIL THE BUILD MOVES. The four-view's 5a4a6a25 was not wrong when it was written;
+the mesh moved under it and the sheet became history without saying so. The gate is what makes that visible: the sheet
+that no longer matches its build can no longer be used to stamp another sheet.

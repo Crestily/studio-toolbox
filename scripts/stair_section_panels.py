@@ -245,6 +245,15 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     solid, info, parts = R.build('coarse', union=False)
+    BH = build_hash(parts)
+    fj = os.path.join(ROOT, 'renders', 'stair_rail', 'p01_1a8318f6', 'fourview', 'fourview.json')
+    if os.path.exists(fj):
+        import json
+        rec = json.load(open(fj)).get('hash8')
+        print('build hash %s, four-view sheet records %s -> %s' % (BH, rec, 'SAME BUILD' if rec == BH else 'DIFFERENT'))
+        if rec != BH:
+            raise SystemExit('BUILD HASH DIFFERS FROM THE FOUR-VIEW SHEET: %s vs %s - re-render the four-view first'
+                             % (BH, rec))
     sp = parts['specs'][a.post]
     RV, RF = parts['rail']
     PV, PF = post_segmented(sp)
