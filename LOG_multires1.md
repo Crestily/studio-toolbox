@@ -426,6 +426,16 @@ displacement, and the broad band is not even displaced (0.401 relative, correlat
 
 ### The controlled boolean sweep, all four rows: the monotone ordering is FALSIFIED
 
+DETERMINISM FLAG - READ THIS BEFORE THE TABLE. The same body and the same cutter produced 2 faces lost and 3 unrecorded
+surface changes at 22.85 s on one run of the no-detail row, and 0 lost and 0 unrecorded at 36.25 s on another. That is not
+explained here. The engine has a RETRY LOOP (`bool1._bool2`, `retries=4`, six attempts) and each attempt PERTURBS the
+operands - the boolean lane has measured weld counts (1845,323) (1842,316) (1845,313) (1841,319) (1846,314) (1827,303)
+(1808,280) (1797,267) (1781,251) across attempts, identical across runs. So the leading explanation is that these two results
+are two different ATTEMPTS of the same call rather than two runs: the pipeline is deterministic, and a single call is not,
+because the result depends on which attempt succeeds. Until that is settled by re-running each row and recording
+`bool1.LAST['retries']` and the nudge lines, every number in the table below is one attempt's number and no comparison between
+rows is safe. Do not read the sweep first.
+
 Fixed 27,648 triangles, one cutter, one place, the loss record read from stdout and stderr. Surface variation is the only
 variable:
 
