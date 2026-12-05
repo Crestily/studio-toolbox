@@ -127,7 +127,11 @@ outside = np.asarray(g_env(V), float) > 0
 # and AWAY FROM THE RIM: within half a cell of the plane the corner shoulder also has vertices, and they are off the
 # plane by construction. A flatness that includes the fillet measures the fillet (measured: 0.49 cells before this).
 interior = sd_rect(V) < -H
-clear_of_body = np.asarray(g_env(V), float) > H     # the seam is within half a cell of the plane by construction
+# SELECT BY DISTANCE FROM THE FEATURE UNDER TEST, NOT BY DISTANCE TO THE PLANE. The cove's blend region reaches about
+# COVE from the body surface, so every vertex within that reach of the body is fillet, not plate. The old window
+# (clear of the body by more than one cell) swallowed the cove and reported the fillet as a wobble: 0.34 cells.
+G_V = np.asarray(g_env(V), float)
+clear_of_body = G_V > max(H, COVE)
 top = V[near_top & interior & clear_of_body]
 curved = V[np.abs(V[:, 2] - z0) > 1e-3]
 ft = flatness(top, 'plate top'); fc = flatness(curved, 'body')
@@ -136,6 +140,11 @@ if len(top):
     print('FLATNESS phase check: %.1f%% of the plate top vertices sit exactly on z0 = %.3f mm' % (100 * at_plane, 1000 * z0))
 print('FLATNESS plate top: %s over %d vertices' % (
     ('%.3f mm = %s' % (1000 * ft, K.counts_in_units(ft, H, M.edge_median))) if ft is not None else 'no vertices on the plane', len(top)))
+old = V[near_top & interior & (G_V > H)]
+if len(old):
+    fo = flatness(old, 'x')
+    print('FLATNESS old selector (clear of the body by one cell, includes the cove): %.3f mm = %s'
+          % (1000 * fo, K.counts_in_units(fo, H, M.edge_median)))
 print('FLATNESS control (the body above the plate, same instrument): %.1f mm = %s'
       % (1000 * fc, K.counts_in_units(fc, H, M.edge_median)))
 

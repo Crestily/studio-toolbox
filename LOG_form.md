@@ -729,3 +729,26 @@ What survives: the cove rule (2.00 cells, outside and inside both measured), and
 coplanar plate-to-body contact extracts as one closed component. What does NOT survive: any statement that the weld
 depth is needed. If a pinhole exists at all it needs a configuration where the contact ring is sub-cell (a tangential
 contact, or a much finer cell), and that is a different experiment, not a fix.
+
+## 16:27 flatness selector: distance from the feature under test, not distance to the plane
+
+The cove sits near the plate top, so a selector defined by distance to the plane swallowed it. The selector now takes
+plate-top vertices that are clear of the body by more than the COVE radius - distance from the junction, which is the
+feature under test:
+
+  FLATNESS plate top (clear of the body by more than the cove): 0.333 mm = 0.07 cells over 6141 vertices
+  FLATNESS old selector (clear of the body by one cell, includes the cove): 1.532 mm = 0.34 cells
+  FLATNESS control (the body above the plate, same instrument): 200.2 mm = 44.49 cells
+  FLATNESS phase check: 86.6% of the plate top vertices sit exactly on z0 = -65.972 mm
+
+Both selectors are printed, so the difference is a measurement and not a choice of tolerance. 0.07 cells is the plate;
+0.34 was the fillet. VERDICT unchanged: folds PASS, resolution floor PASS, self-intersection PASS, creases scored.
+
+THE RULE, and it generalises past flatness: A SELECTOR DEFINED BY DISTANCE TO A PLANE WILL ALWAYS CATCH WHATEVER IS PUT
+NEAR THE PLANE. Define the population by distance from the feature under test, or the next piece of geometry someone
+adds gets measured as a defect in the last one.
+
+Cove rule provenance, per the correction: the OUTSIDE half stands alone (plate corner 8 mm = 1.78 cells refused, 9 mm
+= 2.00 accepted). The INSIDE half was demonstrated on a crease whose origin was the 1-cell weld step, so what it shows
+is that a 2-cell cove fixes a 1-cell step; that a genuine zero-radius inside corner needs two cells is not yet shown
+by an independent instance. Open.
