@@ -25,15 +25,22 @@ run by --all and can be added to the set once it is fast and green.
 import ast
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'core'))
+import pinrun                     # instruments a pin file and counts its checks AS THEY EXECUTE
 SET_FILE = os.path.join(ROOT, 'scripts', 'pins.txt')
 RED_FILE = os.path.join(ROOT, 'expected_red.txt')
 STATE_FILE = os.path.join(ROOT, 'scripts', 'pin_state.json')
-PER_PIN_TIMEOUT = int(os.environ.get('STUDIO_PIN_TIMEOUT', '180'))
+# PER FILE, and it must stay under the 120 s call window: a bound longer than the window it is measured in can never fire. This is
+# the bound that catches a SEAM regression - test_slab1_seam is 86 per cent of the gate's total and its cost varies 78 s to over
+# 180 s across clones, so bounding the TOTAL bounds which clone you are on rather than whether the code regressed.
+PER_PIN_TIMEOUT = int(os.environ.get('STUDIO_PIN_TIMEOUT', '100'))
 
 
 def gate_set():
@@ -160,18 +167,59 @@ def all_pins():
 
 
 def run(rel):
+    """Run one pin through core/pinrun.py: its exit code, the number of checks that EXECUTED, and the sites that ran.
+
+    The count is not parsed out of the source. pinrun rewrites each `assert` and each `chk(...)` to bump a counter before it runs, so
+    a number exists only if the check ran - which is what core/test_sheet1.py did not do for a night while it printed ALL OK with two
+    of its pins unexecuted. The site SET is compared with the source's own sites and the difference is REPORTED, not refused: the
+    baseline has never been read, and a gate that goes red for everyone over an unread finding is the same fault as one that never
+    fires. ZERO SITES is reported too - a file the counter cannot see is not a clean file.
+    """
     path = os.path.join(ROOT, rel)
     if not os.path.exists(path):
-        return dict(status='missing', last='file not found', seconds=0.0)
+        return dict(status='missing', last='file not found', seconds=0.0, n=None, parsed=0, sites=0, problems=['file not found'])
+    parsed = pinrun.parse_sites(path)
+    fd, tmp = tempfile.mkstemp(suffix='.json')
+    os.close(fd)
+    env = dict(os.environ, PIN_SITE_OUT=tmp)
     t0 = time.time()
     try:
-        p = subprocess.run([sys.executable, path], cwd=ROOT, capture_output=True, text=True, timeout=PER_PIN_TIMEOUT)
+        p = subprocess.run([sys.executable, os.path.join(ROOT, 'core', 'pinrun.py'), path], cwd=ROOT, capture_output=True,
+                           text=True, timeout=PER_PIN_TIMEOUT, env=env)
         rc, out = p.returncode, (p.stdout or '') + (p.stderr or '')
     except subprocess.TimeoutExpired:
-        return dict(status='timeout', last='no result in %ds' % PER_PIN_TIMEOUT, seconds=float(PER_PIN_TIMEOUT))
+        return dict(status='timeout', last='no result in %ds' % PER_PIN_TIMEOUT, seconds=float(PER_PIN_TIMEOUT), n=None,
+                    parsed=len(parsed), sites=0, problems=[])
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
     last = lines[-1] if lines else '(no output)'
-    return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2))
+    n = None
+    for ln in lines:
+        m = re.match(r'ASSERTIONS EXECUTED: (\d+)$', ln)
+        if m:
+            n = int(m.group(1))
+    got, problems = set(), []
+    try:
+        d = json.load(open(tmp))
+        got = set(d.get('sites') or [])
+    except Exception:
+        pass
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    if rc == 0:
+        ids = {i for i, _ in parsed}
+        if n is None:
+            problems.append('no "ASSERTIONS EXECUTED: N" line - the file did not report what it checked')
+        elif n == 0 and not ids:
+            problems.append('ZERO check sites: not counted at all (its checks are neither assert nor chk)')
+        missing = sorted(ids - got)
+        if missing:
+            where = ', '.join(str(ln) for i, ln in parsed if i in missing)
+            problems.append('%d of %d check site(s) NEVER RAN (line %s)' % (len(missing), len(ids), where[:110]))
+    return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2),
+                n=n, parsed=len(parsed), sites=len(got), problems=problems)
 
 
 def load_state():
@@ -247,7 +295,10 @@ def main(argv):
             regressions.append(rel)
             flag = ('  <-- REGRESSION (green at %s)' % state.get('rev', '?')) if was == 'green' else \
                 '  <-- RED AND UNREGISTERED (not named in expected_red.txt; it was not green at the baseline either)'
-        print('%-34s %-7s %6.2fs  %s%s' % (rel, r['status'], r['seconds'], r['last'], flag), flush=True)
+        _count = ('  [%d checks, %d/%d sites]' % (r['n'], r['sites'], r['parsed'])) if r.get('n') is not None else ''
+        print('%-34s %-7s %6.2fs  %s%s%s' % (rel, r['status'], r['seconds'], r['last'], _count, flag), flush=True)
+        for _p in r.get('problems') or []:
+            print('    CHECK %s: %s' % (rel, _p), flush=True)
     if mode == 'record':
         save_state(results, rev())
         print('pins: baseline recorded at %s (%d green, %d red)' % (rev(), sum(1 for r in results.values() if r['status'] == 'green'),
@@ -265,11 +316,16 @@ def main(argv):
               'itself is out of date, update the pin in the same commit and run: python3 scripts/pins.py --record', file=sys.stderr)
         return 1
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
+    _total = sum((r.get('n') or 0) for r in results.values())
+    _never = sum(1 for r in results.values() if any('NEVER RAN' in q for q in (r.get('problems') or [])))
+    _zero = sum(1 for r in results.values() if any('ZERO check sites' in q for q in (r.get('problems') or [])))
+    _tail = ', %d ASSERTIONS EXECUTED, %d file(s) with unexecuted sites, %d not counted' % (_total, _never, _zero)
     if base:
-        print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED' % (len(pins), len(skipped), len(expected_hits)))
+        print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED%s'
+              % (len(pins), len(skipped), len(expected_hits), _tail))
         return 0
-    print('ALL OK, %d FILES, %d EXPECTED RED%s%s' % (len(pins), len(expected_hits), scope_note,
-                                                   (' (%d red, never green - warnings)' % len(warned)) if warned else ''))
+    print('ALL OK, %d FILES, %d EXPECTED RED%s%s' % (len(pins), len(expected_hits), _tail,
+                                                   (' (%d red, never green)' % len(warned)) if warned else ''))
     return 0
 
 

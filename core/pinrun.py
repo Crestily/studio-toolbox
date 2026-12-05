@@ -42,14 +42,25 @@ def _chk_calls_in(stmt):
 
 
 def _blocks(tree):
-    """Every statement list in the tree: module body, function bodies, if/for/while/with bodies, try bodies and handlers."""
+    """Every statement list in the tree, ONCE: module body, function bodies, if/for/while/with bodies, try bodies and handlers.
+
+    THE `seen` SET IS LOAD-BEARING. ast.walk visits an ExceptHandler node as well as the Try that owns it, and a handler has a
+    .body attribute, so its block was yielded twice and instrumented twice: two site ids on one line, one of which could never run.
+    A TRAVERSAL THAT BOTH DESCENDS EXPLICITLY AND USES A GENERIC WALK WILL VISIT SOME NODES TWICE, AND THE SECOND SITE IT CREATES IS
+    DEAD BY CONSTRUCTION. The symptom is a count that looks like a dead check in the test, so it sends the reader looking at the
+    wrong object - it was found in test_sheet1 as "5 of 64 sites never ran", two of them on line 185, and the test was fine.
+    """
+    seen = set()
     for node in ast.walk(tree):
         for attr in ('body', 'orelse', 'finalbody'):
             v = getattr(node, attr, None)
-            if isinstance(v, list) and v and isinstance(v[0], ast.stmt):
+            if isinstance(v, list) and v and isinstance(v[0], ast.stmt) and id(v) not in seen:
+                seen.add(id(v))
                 yield v
         for h in (getattr(node, 'handlers', None) or []):
-            yield h.body
+            if id(h.body) not in seen:
+                seen.add(id(h.body))
+                yield h.body
 
 
 def _instrument(tree, sites):
