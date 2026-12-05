@@ -91,21 +91,37 @@ if len(P):
 # every child bone, on one number: the sharpest surface edge near where the child LEAVES the parent. The bone's root
 # point is inside the material, so a ball around it usually contains no surface at all - what has to be measured is the
 # surface along the child's own path, which is where its sheet emerges from the parent's.
-print('sharpest surface edge along each child bone path (within 1.5 cells of the path):', flush=True)
-near = KDT(mid)
+# Every child bone, on one number, with no radius guessed: take the surface vertices whose NEAREST medial axis is that
+# child's, and whose station along it is in the first quarter - that is the child's own sheet as it leaves the parent -
+# then report the sharpest edge between two such vertices. A fixed ball around the path was wrong: the jaw's surface is
+# 80 mm from its centreline, so a 15 mm ball found no surface at all.
+net = S.Network(HH.bones(), h=H, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K,
+                cap_follow=True)
+pose, _ = HH.plant(net); net.pose(pose)
+paths = [np.asarray(q, float) for q in net.paths]
+names = [b.name for b in HH.bones()]
+dist = np.stack([KDT(q).query(V)[0] for q in paths], 1)
+near_bone = np.argmin(dist, 1)
+print('sharpest surface edge on each child bone own sheet near its root (nearest axis = that bone, first quarter):',
+      flush=True)
+E0 = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
 for b in HH.bones():
     if not b.parent: continue
-    P0 = np.asarray(b.ctrl, float)
-    pts = [P0[i] + t * (P0[i + 1] - P0[i]) for i in range(len(P0) - 1) for t in np.linspace(0, 1, 12)]
-    idx = near.query_ball_point(np.asarray(pts), 1.5 * H)
-    idx = sorted({i for sub in idx for i in sub})
-    if not idx:
-        print('  %-11s parent %-11s no surface edges within 1.5 cells of the path' % (b.name, b.parent), flush=True)
+    k = names.index(b.name)
+    q = paths[k]
+    L = float(np.sum(np.linalg.norm(np.diff(q, axis=0), axis=1)))
+    s_of = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
+    dq, iq = KDT(q).query(V)
+    station = s_of[iq]
+    onb = (near_bone == k) & (dq < 0.02) & (station < 0.25 * L)
+    em = onb[E0[:, 0]] & onb[E0[:, 1]]
+    if not em.any():
+        print('  %-11s parent %-11s no edges on its own sheet in the first quarter' % (b.name, b.parent), flush=True)
         continue
-    c = ca[idx]
-    k = int(np.argmax(c))
+    c = ca[em]
+    j = int(np.argmax(c))
     print('  %-11s parent %-11s edges %5d  max %.0f deg at (%.3f, %.3f, %.3f)  p95 %.0f  over 25 deg %d'
-          % (b.name, b.parent, len(idx), c.max(), *mid[idx[k]], np.percentile(c, 95), int((c > 25).sum())), flush=True)
+          % (b.name, b.parent, int(em.sum()), c.max(), *mid[em][j], np.percentile(c, 95), int((c > 25).sum())), flush=True)
 
 try:
     print(prov.stamp(prov.snapshot()), flush=True)
