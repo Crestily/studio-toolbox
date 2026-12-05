@@ -41,6 +41,7 @@ GROOVE = float(os.environ.get('EGROOVE', '0.0'))
 # beak length multiplier: the local-edit test (criterion 6) changes this one number and nothing else
 BEAK_SCALE = float(os.environ.get('EBEAK', '1.0'))
 CERE = int(os.environ.get('ECERE', '1'))
+TARSUS_FEATHER = os.environ.get('ETARSFEATHER', '1') != '0'
 BROW = int(os.environ.get('EBROW', '1'))
 RING = int(os.environ.get('ERING', '1'))
 SOCKET = float(os.environ.get('ESOCKET', '0.0'))
@@ -185,9 +186,29 @@ def tail_section(u):
 
 
 def tarsus_section(u):
+    """A GOLDEN EAGLE'S TARSUS IS FEATHERED TO THE TOES (the "booted" eagle), so the leg is not a bare 10 mm tube
+    between the trousers and the foot: it is a feathered column that tapers from the ankle into the toes. The radius
+    here is the feather envelope, not the bone."""
     u = np.asarray(u, float)
-    r = 0.0105 - 0.002 * u
+    r = 0.0175 - 0.0055 * u
     return (r, r * 0.95, 2.2)
+
+
+def shag(k=9, amp=0.16, fade=0.55, m=64):
+    """A FEATHERED SILHOUETTE IS NOT A SMOOTH TUBE: the section's radius carries a small angular ripple whose amplitude
+    fades along the member, so the rim breaks into feather tips instead of running as a clean circle. A general outline
+    modifier - it is the section's own polar form times (1 + amp(u) cos(k phi)) - so any swept member can be given a
+    shaggy rim without a new sweep path."""
+    def f(u):
+        u = np.atleast_1d(np.asarray(u, float))
+        ph = np.linspace(0.0, 2 * np.pi, m, endpoint=False)
+        out = []
+        for uu in u:
+            a = amp * max(0.0, 1.0 - float(uu) / fade)
+            rr = 1.0 + a * np.cos(k * ph)
+            out.append(np.stack([rr * np.cos(ph), rr * np.sin(ph)], 1))
+        return np.stack(out, 0)
+    return f
 
 
 def tibia_section(u):
@@ -366,7 +387,11 @@ def bones():
             b.append(S.Bone('tibia' + sfx, [(0.000, y, 0.255), (0.000, y, 0.195), (FOOT_X, y, ANKLE_Z)],
                             tibia_section, up=(0, 1, 0), parent='trunk'))
             b.append(S.Bone('tarsus' + sfx, [(FOOT_X, y, ANKLE_Z), (FOOT_X, y, 0.088), (FOOT_X, y, 0.034)],
-                            tarsus_section, up=(0, 1, 0), parent='tibia' + sfx))
+                            tarsus_section, up=(0, 1, 0), parent='tibia' + sfx,
+                            # a callable section cannot take the network's round cap (the cap is an ellipse of the
+                            # bounding (w,h) and a shag is not), and both ends of the tarsus are inside a neighbour,
+                            # so flat ends are the right answer here rather than an interim
+                            cap='flat', shape=(shag() if TARSUS_FEATHER else None)))
 
     if STAGE >= 4:
         for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
