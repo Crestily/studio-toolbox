@@ -2037,3 +2037,37 @@ and is not a statement about the policies.
 COMMIT_POLICY ('strict' | 'lenient'), FIX_LAST['rollback'] counters, FIX_LAST['dupes'], FIX_LAST['passes'] with b0/b1/nm0/nm1,
 FIX_LAST['last_pass'], and scripts/audit_repair_axis.py now takes --from/--to/--repair/--alarm with a LAST: line on SIGALRM and
 flushed rows, so a cut-off run answers instead of vanishing. Audit completes: scenes 0-2 in 24 s, scene 3 in 8 s, scene 4 raises.
+
+## 6:40-6:41 PM - orient() DESTROYS EVERY CAVITY (proved on the hollow shell)
+
+  A volume before orient: 609.204150
+  A has 2 shells; per-shell signed volume: [ +4467.8461, -3858.6419 ]  (outer positive, cavity negative - correct)
+  A volume AFTER orient:  8326.488004
+  after orient, per-shell signed volume: [ +4467.8461, +3858.6419 ]  (the cavity has been turned inside out)
+
+`orient()` flips every shell whose signed volume is negative. Correct for a solid; fatal for a body with a cavity, because the
+cavity shell is supposed to be negative. The wall disappears and the body reads as the whole outer solid.
+
+THIS IS THE CAUSE OF hollow_then_cut's 8184.39, and of the box probe: A minus a solid 8 mm box raised at volume 7658.75, A minus a
+thin plate at 8273.54, A minus a thin-walled shell at 7195.46, all against a bracket of [V(A)-V(B), V(A)] = up to 609.204. A's outer
+box is 29.28 x 29.28 x 8 = about 6858, so every one of those numbers is the outer solid, not the wall. It is also why
+hollow_then_cut is the only scene in the audit that fails: it is the only one whose operand is hollow. A and B are each clean on
+their own (2556/5104 and 144/108, 0 nm / 0 flip / 0 bnd), so the cutters were never the problem - a solid cube reproduces it.
+
+NOT FIXED. The correct rule is nesting parity: a shell inside an odd number of other shells is a cavity and must point inward.
+Controls for the fix: hollow box with one cavity, a cavity inside a cavity, and a plain solid, each oriented and each volume checked
+against closed form. orient() is called from everywhere; a wrong fix there is worse than the fault.
+
+## 6:40 PM - the tower pair's residual 10: over-full edges upstream, not the splitter
+
+Clause counts for the whole tower-pair operation, channel off, corrected test: dupe_edge_count 504, no_channel 175, dupe_key 5.
+Pre-pass edge counts on the stuck faces (edge, faces already using it):
+  (4308,6497) 2 | (4660,6497) 1 | (4308,4660) 0
+  (6505,6506) 2 | (6506,6507) 0 | (6505,6507) 2
+  (6509,6516) 2 | (3359,6509) 0 | (3359,6516) 2
+  (6521,6522) 0 | (3371,6521) 0 | (3371,6522) 2
+  (6521,6522) 0 | (6522,6524) 0 | (6521,6524) 2
+  (2645,6527) 2 | (2645,6526) 0 | (6526,6527) 2
+Two of every three edges already carry two faces BEFORE the piece is proposed, so the guard refuses correctly and the split cannot
+help. These are not holes the guard blocks; they are edges already over-full. The fault is upstream of _fix_tjunctions, in what
+pairs faces on those edges.

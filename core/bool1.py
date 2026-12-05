@@ -763,8 +763,16 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 for _i in range(3):
                     _u = (min(tr[_i], tr[(_i + 1) % 3]), max(tr[_i], tr[(_i + 1) % 3]))
                     if _ecnt.get(_u, 0) >= 2: _over = True; break
+                if _k in _newk:
+                    _clause = 'key'
+                elif _over:
+                    _clause = 'edge_count'
+                else:
+                    _clause = None
                 if _k in _newk or _over:
-                    _skipped += 1; _refused = True; _why = 'dupe_of_this_pass'
+                    _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause)
+                    FIX_LAST.setdefault('stuck', []).append(dict(clause=_clause, tri=tuple(int(x) for x in tr), face=tuple(int(x) for x in F[f]),
+                        edges=[(min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])), _ecnt.get((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), 0)) for _i in range(3)]))
                     # WHICH SET DID THE DUPLICATE CHECK TEST AGAINST, AND IS IT THE LIVE MESH (main, 6:36 PM). Record the proposed
                     # triangle, the triangle it matched, the face each came from, and the set the match came out of, so the table can
                     # say whether the "duplicate" is a face this pass already replaced rather than a face still on the surface.
