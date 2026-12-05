@@ -110,11 +110,15 @@ def Z(z):
 
 
 _w2 = AP_W / 2.0
-_dp.rectangle([0, 0, DW, DH], fill='#e6e9ec')                                  # the wall field
-_dp.rectangle([X(-_w2), Z(HEAD_Z), X(_w2), Z(SILL_Z)], fill='#3d434b')          # the void
+_dp.rectangle([0, 0, DW, DH], fill='#cfd4d9')                                  # THE WALL FACE: the panel is the wall
+_BAND0, _BANDT = HEAD_Z + MARGIN, 0.24                                          # floor band bottom and thickness, from the build
+_dp.rectangle([0, Z(_BAND0 + _BANDT), DW, Z(_BAND0)], fill='#f2f4f6')           # the floor band, drawn as a band
+_dp.line([(0, Z(_BAND0)), (DW, Z(_BAND0))], fill='#9aa0a6', width=1)
+_dp.line([(0, Z(_BAND0 + _BANDT)), (DW, Z(_BAND0 + _BANDT))], fill='#9aa0a6', width=1)
+_dp.rectangle([X(-_w2), Z(HEAD_Z), X(_w2), Z(SILL_Z)], fill='#2b3038')          # THE VOID, darker than the face
 _dp.rectangle([X(-_w2) + 7, Z(HEAD_Z) + 7, X(_w2) - 7, Z(SILL_Z) - 7], fill='#5b626c')   # the lining, seen through it
 for _z, _c, _lbl in ((HEAD_Z, '#1b3f7a', 'head %.3f m' % HEAD_Z),
-                     (HEAD_Z + MARGIN, '#7a1b1b', 'floor band %.3f m   HEAD MARGIN %+.3f m' % (HEAD_Z + MARGIN, MARGIN)),
+                     (HEAD_Z + MARGIN, '#7a1b1b', 'floor band %.3f m, %.2f m thick   HEAD MARGIN %+.3f m' % (HEAD_Z + MARGIN, _BANDT, MARGIN)),
                      (SILL_Z, '#1b3f7a', 'sill %.3f m' % SILL_Z)):
     _dp.line([(X(-_w2) - 100, Z(_z)), (X(_w2) + 100, Z(_z))], fill=_c, width=2)
     _dp.text((X(-_w2) - 96, Z(_z) - 20), _lbl, font=F3, fill=_c)
@@ -143,7 +147,7 @@ pw = max(p[1].width for p in panels)
 ph = max(p[1].height for p in panels)
 W = max(40 + 3 * pw + 2 * gap + 40, 1280)
 lines = [
-    'ONE OBJECT: the twisting terraced tower as this build produced it. Three elevations and a plan at ONE scale, %.3f px/m '
+    'ONE OBJECT: the twisting terraced tower as this build produced it. Two elevations and a plan at ONE scale, %.3f px/m '
     '(H %d px, camera %.0f m, lens %.1f deg); the plan camera sits at %.0f m, so the plan was measured on its own silhouette '
     'and resampled by that ratio, not by a nominal one.' % (PX_PER_M, H_PX, D_ELEV, FOV, D_PLAN),
     'SHELL AUDIT, printed by the build: wall thickness %.2f m, %d rings x %d points, %d verts, %d faces | closed %s, manifold %s, '
@@ -212,7 +216,7 @@ for i, t in enumerate(_wrapped):
 ay = top + NLINE * 24 + 40
 img.paste(APC, (40, ay))
 dr.rectangle([38, ay - 2, 40 + APC.width + 1, ay + APC.height + 1], outline='#888')
-acap = ['APERTURE  DRAWN ELEVATION at %.0f px/m  (NOT the sheet scale)' % DRAW_PPM,
+acap = ['APERTURE  DIMENSIONED DETAIL at %.0f px/m  (NOT the sheet scale)' % DRAW_PPM,
         'every dimension here is a number the build printed: %.2f m wide against %.2f asked, %.2f m high against %.2f asked' % (AP_W, ASK_W, AP_H, ASK_H),
         'head %.3f, sill %.3f, floor band %.3f: the HEAD MARGIN %+.3f m is the gap from the head to the floor above it' % (HEAD_Z, SILL_Z, HEAD_Z + MARGIN, MARGIN),
         'the opening centre sits %.3f m from the anchor the cutter was placed at: 0.2 px at this scale, so it is stated, not drawn' % APART,
