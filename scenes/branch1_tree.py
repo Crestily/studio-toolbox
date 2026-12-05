@@ -841,6 +841,18 @@ def surfaces(net, verbose=True):
                              ' CHAIN' if _c2 == _nxtc else '      ',
                              _rb, _v[0], _v[0] / max(1e-9, _rb), _v[1], _v[1] / max(1e-9, _v[0]), _v[2],
                              float(net.r[_c2])))
+        # A STUB IS ONE LEADER CARRYING NEARLY ALL THE TIP LOAD; A DECURRENT CROWN IS TWO TO FOUR LEADERS OF
+        # COMPARABLE RADIUS, EACH WITH A REAL SHARE. Reach alone cannot tell the two apart, so the terminal fork
+        # prints its leaders, their radii, the spread and their tip shares.
+        if _chain and _kk.get(_chain[-1]):
+            _tl = _kk[_chain[-1]]
+            _lr = sorted([float(net.r[k]) for k in _tl], reverse=True)
+            _lw = sorted([float(_nt2[k]) for k in _tl], reverse=True)
+            _tw = sum(_lw) or 1.0
+            print('  terminal fork z %.2f: %d leaders, radii %s m, max/min %.2f, tip shares %s'
+                  % (float(net.P[_chain[-1]][2]), len(_tl), ' '.join('%.3f' % v for v in _lr),
+                     (_lr[0] / max(1e-9, _lr[-1])) if len(_lr) > 1 else 0.0,
+                     ' '.join('%.3f' % (v / _tw) for v in _lw)))
         for _i in _chain:
             _kids = _kk.get(_i, [])
             if len(_kids) < 2:

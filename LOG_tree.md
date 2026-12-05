@@ -1586,3 +1586,21 @@ the walk now correctly prefers heads downward from there. So the reach is 0.775 
 is not a radius question: above z 8.79 no upward child carries the tip load, so the stem genuinely ends there and
 the top 2.5 m of the crown is carried by laterals. That is the tip-allocation question (the per-lateral fork budget),
 which is the next item, not a profile or taper term.
+
+## Terminal fork in leaders, and TIP_SHARE is inert at this config
+The reach criterion is replaced by the leader distribution at the axis's terminal fork (a stub is one leader
+carrying nearly all the tip load; a decurrent crown is two to four leaders of comparable radius):
+
+    PROFILE_FADE 0: chain reach 0.850, terminal fork z 9.65: 1 leader, r 0.046 m, tip share 1.000
+    PROFILE_FADE 1: chain reach 0.775, terminal fork z 8.79: 2 leaders, r 0.126 / 0.066 m, max/min 1.90,
+                    tip shares 0.860 / 0.140
+
+So without the fade the axis ends in a single strand carrying everything; with it the axis ends in a genuine
+two-leader fork whose radii are within 1.9x of each other. Reach is context, not a pass/fail.
+
+Liveness of TIP_SHARE at this config: 0.45 and 0.70 give identical radii, tip shares, chain length and reach, to
+four decimals, with and without the fade. TIP_SHARE multiplies the lateral's vigour, but the only thing vigour
+controls downstream is whether a lineage falls under vigour_min, and TIP_VMIN is 0.002 here, so nothing dies and
+nothing changes. The parameters actually in charge of a lateral's tip count are the fork quantile law
+(dep_rate = 0.40, dep_scale = 17.54) and forks_per_tip (default 99, i.e. never binding). That is the fork budget to
+derive 0.384 against, not TIP_SHARE.
