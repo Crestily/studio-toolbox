@@ -1748,3 +1748,20 @@ Also: GROUND=0 removes the ground mesh (the "ground plane at" line disappears) b
 remains in the picture, so the arc is drawn from one of the five branch kinds rather than from the ground. The root
 system is the likely source, but roots are not a separate kind, so excluding them from the record views needs the
 scene to keep the root system out of the kinded mesh.
+
+## The arc was the ground, and GROUND=0 was a no-op because '0' is a truthy string
+KIND BOX, real config: ground 192 verts, x -5.50..5.50, y -5.50..5.50, z -1.17..-1.12 - an 11 m disc 5 cm thick at
+z -1.15, which is exactly the "wire arc" under the flare in every elevation. The two renders that "still had it"
+were renders with GROUND=0, and `if os.environ.get('GROUND'):` is TRUE for the string '0'. Both flags are now parsed
+with int(). p81 front, GROUND=0 CLIP_GROUND=0: no arc, clean flat background. The roots are not meshed at all - no
+kind's box extends below z -1.12 - so the earlier root explanation was wrong twice over.
+
+## The collar bump's axial extent, which is the kink
+The bump is a Gaussian of width w * r_parent along the stem, w = 1.8. At the three kink stations:
+    z 8.91  parent r 0.086 -> width 0.154 m; above 10% of the bump over 0.47 m
+    z 13.47 parent r 0.052 -> width 0.093 m; above 10% over 0.28 m
+    z 15.53 parent r 0.029 -> width 0.051 m; above 10% over 0.16 m
+So a 12% radius increase is applied over 0.16 to 0.47 m on a 22 m stem, and the sharpest of them sits where the stem
+is thinnest. That is the kink, and it is the ramp's axial reach rather than its height. The ramp value is saturated
+for 1611 of 1634 departures (median 1.000), so the ramp is not modulating anything in the bulk - it is a step with a
+name, as measured.

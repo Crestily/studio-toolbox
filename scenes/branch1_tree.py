@@ -747,13 +747,13 @@ def surfaces(net, verbose=True):
     for V, F, b in coll:
         groups.setdefault('collar', []).append((V, F))
     MESHES = {k: B.merge(v) for k, v in groups.items()}
-    if _os.environ.get('CLIP_GROUND'):
+    if int(_os.environ.get('CLIP_GROUND', '0') or 0):
         # A PLANE POSITIONED BY WHATEVER IS LOWEST MOVES WHENEVER THE GEOMETRY DOES. The plane sits where the
         # base's own bottom ring sits, and the mesh is clipped to it, so nothing pokes through.
         _zp = float(_os.environ.get('GROUND_Z', '0'))
         for _k, (_v, _f) in list(MESHES.items()):
             _v = _v.copy(); _v[:, 2] = np.maximum(_v[:, 2], _zp); MESHES[_k] = (_v, _f)
-    if _os.environ.get('GROUND'):
+    if int(_os.environ.get('GROUND', '0') or 0):
         # A GROUND PLANE AT THE BASE'S OWN LOWEST POINT, so the roots are seen to go into the ground instead of
         # hanging below a line nobody drew. The plane cuts the base; it is not decoration.
         _zg = float(np.min(np.concatenate([m[0][:, 2] for m in MESHES.values()])))
@@ -788,6 +788,12 @@ def surfaces(net, verbose=True):
     if verbose:
         for k, (V, F) in MESHES.items():
             print('  %-10s %7d verts %7d tris' % (k, len(V), len(F)))
+    # EVERY KIND'S BOUNDING BOX, so a stray shape in a picture can be attributed to a kind by its extent instead of
+    # by removing candidates one at a time.
+    for k, (V, F) in MESHES.items():
+        if len(V):
+            print('  KIND BOX %-10s %6d verts  x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f' % (
+                k, len(V), V[:, 0].min(), V[:, 0].max(), V[:, 1].min(), V[:, 1].max(), V[:, 2].min(), V[:, 2].max()))
     # THE FIRST FORK'S RADIUS RATIO, MEASURED AND PRINTED BESIDE ITS TARGET. TIP_SHARE decides how much vigour
     # the first lateral takes; the radius it ends up with is set by the pipe law from the tips below it, so the
     # ratio cannot be read off the share. Declaring the target and printing the achieved ratio keeps the two
