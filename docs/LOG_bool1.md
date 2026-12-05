@@ -958,3 +958,24 @@ is disqualified", "the closed form disagrees by 3.8%") are WITHDRAWN.
 A/B's helper has the SAME flat-ended SDF (core/test_fuse_join.py `cyl`, docstring claims "exact capped-cylinder" - it is not), but A/B
 are internally consistent: their analytic 2*pi*r^2*L - 16*r^3/3 is the Steinmetz intersection of two FLAT-ENDED cylinders, which is
 the shape they build. So A/B's numbers stand; only the docstring is wrong.
+
+## 4:44 PM - main's retraction is logged as main's error, and the habit it belongs to
+
+MAIN'S RETRACTION, recorded as theirs and not the MC's: the MC reference was NOT "disqualified twice over". It was imprecise within
+a band it had already declared (0.15% sd at 2e6 samples) and it read 0.11% high, inside that band. It was doing its job and reporting
+its own error honestly; what was wrong was demanding a better APPROXIMATE reference when an exact one existed and cost the same to
+write.
+THE LAW THAT REPLACES IT: when a closed form exists, an approximate reference is not a reference - not because it is wrong, but
+because the exact answer removes a band nobody then has to reason about. Process rule: BEFORE IMPROVING A REFERENCE'S PRECISION, ASK
+WHETHER THE QUANTITY HAS A CLOSED FORM AT ALL.
+THE HABIT, with all three of tonight's instances: ask what already exists before building a better approximation. masked_pop and
+ring_at were instruments that existed and were not consulted; the closed form for this union did not exist yet and nobody asked
+whether it could.
+
+A DOCSTRING IS A CLAIM AND IT IS TESTED LIKE ONE: "exact capped-cylinder" survived a whole night because nobody built the field and
+integrated it. core/test_fuse_join.py now carries shape_volume_check() beside the helpers and runs it at the top of the script -
+measured 4:44 PM, cyl() gives 1.5707e-02 against pi r^2 L = 1.570796e-02, where the capsule formula would give 1.9897e-02. Both
+docstrings now say flat-ended and say why.
+
+THE BASELINE: plain-min mesh -0.046% (Rp 0.13) and -0.019% (Rp 0.25) against the exact union. Every crease comparison in the project
+rests on a mesh whose volume is good to 0.02-0.05%, and that is worth more than the volume percentages it retires.

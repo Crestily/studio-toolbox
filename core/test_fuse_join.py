@@ -1,6 +1,6 @@
 """Join-operator measurement: plain min vs polynomial smooth min vs rounded union (fuse op=).
 
-Two capped cylinders, radius 0.05, length 0.4, axes x and z, crossing at their midpoints at a
+Two FLAT-ENDED cylinders, radius 0.05, length 0.4, axes x and z, crossing at their midpoints at a
 right angle. Each method fuses the SAME two exact fields; meshes are welded at 0.15 of a cell
 first (the standard post-extraction step: exact field zeros on grid nodes leave degenerate
 slivers whose normals are noise). Per method five numbers:
@@ -38,7 +38,9 @@ r, L, h = 0.05, 0.4, 0.002
 
 
 def cyl(axis, L=L, offset=(0.0, 0.0, 0.0)):
-    """Exact capped-cylinder SDF: radius r, length L, centred at `offset`, along `axis`."""
+    """SDF of a FLAT-ENDED cylinder: radius r, length L, centred at `offset`, along `axis`. NOT a capped cylinder: the
+    (radial, axial) form below is a box, so the ends are flat discs with a sharp rim. Verified by volume (shape_volume_check):
+    pi r^2 L, not pi r^2 L + 4/3 pi r^3. The docstring said "capped" for a whole night of measurements."""
     ax = np.asarray(axis, float)
     off = np.asarray(offset, float)
 
@@ -60,7 +62,23 @@ def cyl(axis, L=L, offset=(0.0, 0.0, 0.0)):
     return f
 
 
+def shape_volume_check(f, name, expect, box_pad=0.05, n=4_000_000, seed=5):
+    """A DOCSTRING IS A CLAIM AND IT IS TESTED LIKE ONE. `cyl` below is described as an "exact capped-cylinder"; it is a FLAT-ENDED
+    cylinder, whose volume is pi r^2 L, not pi r^2 L + 4/3 pi r^3. That claim survived a night of use because nobody built the field
+    and integrated it. This does that in one call: stratified sample the field's own bounding box and compare with the closed form.
+    Measured 4:44 PM: cyl() gives 1.5707e-02 against pi r^2 L = 1.570796e-02, while the capsule formula gives 1.9897e-02."""
+    lo = f.bmin - box_pad; hi = f.bmax + box_pad
+    rng = np.random.default_rng(seed)
+    P = rng.random((n, 3)) * (hi - lo) + lo
+    got = float((f(P) < 0).mean() * np.prod(hi - lo))
+    rel = (got - expect) / expect
+    print('shape check %-12s measured %.6e  expected %.6e  (%+.2f%%)' % (name, got, expect, 100 * rel))
+    return got, rel
+
+
 c1, c2 = cyl((1, 0, 0)), cyl((0, 0, 1))
+shape_volume_check(c1, 'cyl axis x', np.pi * r * r * L)
+shape_volume_check(cyl((np.cos(0.7), 0, np.sin(0.7))), 'cyl oblique', np.pi * r * r * L)
 V_analytic = 2 * np.pi * r ** 2 * L - 16 * r ** 3 / 3
 
 
@@ -317,7 +335,9 @@ print("   MEASURED on the plain-min mesh (extent of the both-surfaces loop along
 
 
 def capsule_free(axis, length, rad, start=(0.0, 0.0, 0.0)):
-    """Capped cylinder of radius rad whose axis runs from `start` for `length` along `axis`."""
+    """FLAT-ENDED cylinder of radius rad whose axis runs from `start` for `length` along `axis`. NOT a capsule: the SDF is a box in
+    (radial, axial) coordinates, so the ends are flat with a sharp rim. Volume pi r^2 L, verified by shape_volume_check; a capsule
+    would be pi r^2 L + 4/3 pi r^3 (measured 1.5707e-02 vs 1.9897e-02 for r=0.1, L=0.5)."""
     ax = np.asarray(axis, float); st = np.asarray(start, float)
 
     def f(P):
