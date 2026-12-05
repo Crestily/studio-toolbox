@@ -1800,3 +1800,24 @@ down to the collision site, and one parity query per collision:
 That is a smaller change than provenance threading, it uses a test the module already trusts, and it makes the refusal a decision instead
 of a blanket rule. It is NOT implemented: the run ends with the tree clean at b0b2f6f and the audit table in place, which is the gate
 main set before anything else lands in _fix_tjunctions.
+
+## 6:15 PM - the classification test is wired and is behaviour-neutral on this body; the repair's magnitude is a property of the defect
+
+Implemented as designed at 6:14 PM: _bool_once passes the two operands (in the translated, welded frame the pieces live in) and a per-face
+SIDE bit down through _cleanup into _fix_tjunctions, and the collision site now DECIDES instead of refusing. Existing face E, hit by a split
+triangle: classify E's centroid against the other operand; inside -> E is spurious, drop it and take the split triangle; outside -> refuse
+and let the hole stay visible; parity unstable -> refuse and report.
+
+Measured on the step-1 pair union, same tree, same session: stage 4 is 11477 faces, 2 over-used, 2 same-direction doubled, 43 boundary -
+IDENTICAL to the table before the wiring, and REPLACED 0 in every round. So on this body every collision is a legitimate face E outside the
+other operand and the refusal stands: the test changes nothing here, which is the correct result for a body whose collisions are not
+classification errors. The audit table is also unchanged scene by scene.
+
+MAIN'S SENTENCE, kept because it is the cleanest statement of the axis: the repair's cost did not grow - the DEFECT it is asked to fix
+changed from doubled faces to holes, and the repair responds by ADDING material where before it DELETED it. That is why 4.3e-06 became
+2.45e-03, and it is why a repair's magnitude is a property of the defect, not of the repair.
+
+TOWER ACCEPTANCE, set by main at 6:13 PM and not negotiable: the tower BUILDS, or it REFUSES AND NAMES the edge, the face, the centroid's
+distance to the other operand and the cell that made parity unstable. A refusal with a named ambiguity is a pass. Nothing is to be tuned to
+make it build. That test has not been run: the tower's builder is not in this tree's boolean scenes as I have them, so the run ends with the
+test written and the tower unmeasured.

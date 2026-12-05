@@ -652,7 +652,7 @@ def _classify(PA, PB_mesh, tris, tag):
 
 
 # ----------------------------------------------------------------------------- cleanup
-def _fix_tjunctions(V, F, tol, rounds=6):
+def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
     for _ in range(rounds):
         d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
@@ -684,10 +684,13 @@ def _fix_tjunctions(V, F, tol, rounds=6):
         # the identical triples it emitted, turning a doubled face into a hole (45 faces removed, 49 boundary edges left beside the 37
         # over-used ones). The check is index-level, against the faces that are staying plus the ones already added in this round: no
         # coordinate moves, and the downstream filter has nothing left to delete.
-        _have = set(); _dir = set()
-        for _tr in F[keep]:
-            _have.add((int(min(_tr)), int(np.median(_tr)), int(max(_tr))))
-            for _i in range(3): _dir.add((int(_tr[_i]), int(_tr[(_i + 1) % 3])))
+        _have = set(); _dir = set(); _by_key = {}; _by_dir = {}; _drop = set(); _replaced = 0
+        for _fi in np.nonzero(keep)[0]:
+            _tr = F[_fi]
+            _kk = (int(min(_tr)), int(np.median(_tr)), int(max(_tr)))
+            _have.add(_kk); _by_key.setdefault(_kk, int(_fi))
+            for _i in range(3):
+                _de = (int(_tr[_i]), int(_tr[(_i + 1) % 3])); _dir.add(_de); _by_dir.setdefault(_de, int(_fi))
         _skipped = 0
         for f, lst in splits.items():
             tris = [tuple(F[f])]
@@ -702,16 +705,45 @@ def _fix_tjunctions(V, F, tol, rounds=6):
                     if done: break
             for tr in tris:
                 _k = (int(min(tr)), int(np.median(tr)), int(max(tr)))
-                # a triangle that already exists, OR one that would cover a side of an edge another face already covers in the same
-                # direction, is a doubling of the surface and not a repair of a crack: refuse it, and let the crack stay visible.
-                if _k in _have or any((int(tr[_i]), int(tr[(_i + 1) % 3])) in _dir for _i in range(3)):
+                # a hit in the NEW set is a duplicate among the triangles this pass is adding: refuse, there is nothing to decide.
+                _dupe = _k in _have or any((int(tr[_i]), int(tr[(_i + 1) % 3])) in _dir for _i in range(3))
+                _hit = None if _dupe else (_by_key.get(_k) if _k in _by_key else next(
+                    (_by_dir[(int(tr[_i]), int(tr[(_i + 1) % 3]))] for _i in range(3)
+                     if (int(tr[_i]), int(tr[(_i + 1) % 3])) in _by_dir), None))
+                if _dupe:
                     _skipped += 1; continue
-                _have.add(_k)
-                for _i in range(3): _dir.add((int(tr[_i]), int(tr[(_i + 1) % 3])))
-                new.append(tr)
-        if _skipped and not QUIET_RETRY:
-            print('bool1: _fix_tjunctions skipped %d split triangle(s) that already existed as faces (a split that would have doubled '
-                  'the surface on the same side of an edge)' % _skipped, file=__import__('sys').stderr)
+                if _hit is None:
+                    _have.add(_k)
+                    for _i in range(3): _dir.add((int(tr[_i]), int(tr[(_i + 1) % 3])))
+                    new.append(tr); continue
+                # THE COLLISION IS A DECISION, NOT A REFUSAL (main, 6:10 PM). The new triangle inherits the winding of the face it was
+                # cut from, so it always agrees with its own piece; the disagreement lives in the EXISTING face E. E belongs on this
+                # surface only if it is OUTSIDE the other operand, which is the same test that kept its piece in the first place. So
+                # classify E's centroid against the other operand: inside -> E is spurious, drop it and take the split triangle (the
+                # hole closes without a doubling); outside -> E is legitimate, refuse and let the hole stay visible.
+                _decided = False
+                if side is not None and other is not None and _hit < len(side):
+                    _sd = int(side[_hit]); _om = other[1 - _sd] if _sd in (0, 1) else None
+                    if _om is not None and len(_om[1]):
+                        _cE = V[F[_hit]].mean(0)
+                        try: _ins = bool(inside(_om, _cE[None, :], method='parity')[0])
+                        except Exception: _ins = None
+                        if _ins is True:
+                            _drop.add(_hit)
+                            _have.add(_k)
+                            for _i in range(3): _dir.add((int(tr[_i]), int(tr[(_i + 1) % 3])))
+                            new.append(tr); _decided = True; _replaced += 1
+                        elif _ins is False:
+                            _skipped += 1; _decided = True
+                if not _decided:
+                    _skipped += 1
+                continue
+        if _drop:
+            keep[np.fromiter(_drop, int)] = False
+        if (_skipped or _replaced) and not QUIET_RETRY:
+            print('bool1: _fix_tjunctions skipped %d split triangle(s) that would have doubled the surface, and REPLACED %d existing '
+                  'face(s) whose own classification says they are inside the other operand' % (_skipped, _replaced),
+                  file=__import__('sys').stderr)
         F = np.vstack([F[keep], np.array(new, np.int64).reshape(-1, 3)])
     return V, F
 
@@ -769,11 +801,13 @@ def _repair(V, F, wtol, max_loop=24, rounds=6):
     return F
 
 
-def _cleanup(V, F, tol):
+def _cleanup(V, F, tol, side=None, other=None):
     V, F = weld((V, F), tol)
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
-    F = F[ar > tol * tol]
-    V, F = _fix_tjunctions(V, F, tol)
+    _k0 = ar > tol * tol
+    if side is not None: side = np.asarray(side)[_k0]
+    F = F[_k0]
+    V, F = _fix_tjunctions(V, F, tol, side=side, other=other)
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     F = F[ar > tol * tol * 0.01]
     # internal faces: identical triple appearing more than once (cancelled or duplicated) is dropped
@@ -1001,7 +1035,8 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
         LAST.update(op=op, pairs=len(ia), tris=0, t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2, t_total=time.time() - t0)
         return np.zeros((0, 3)), np.zeros((0, 3), np.int64)
     Vall = T.reshape(-1, 3); Fall = np.arange(len(Vall)).reshape(-1, 3)
-    V, F = _cleanup(Vall, Fall, wtol)
+    _side = np.concatenate([np.zeros(int(np.count_nonzero(kA)), np.int8), np.ones(int(np.count_nonzero(kB)), np.int8)])
+    V, F = _cleanup(Vall, Fall, wtol, side=_side, other=(A, B))   # A and B here are the translated, welded operands: the frame the pieces live in
     LAST.update(op=op, pairs=len(ia), pieces=len(trA) + len(trB), tris=len(F), t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2,
                 t_total=time.time() - t0, origin=np.round(_org, 9).tolist())
     # DEGENERATE SPLIT: a split landing within MARGIN_TOL of a vertex resolves differently depending on where the object sits in the
