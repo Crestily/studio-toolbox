@@ -83,7 +83,14 @@ def verdict_line(v):
                         _len(rf['cell_m']), flag))
     else:
         parts.append('RESOLUTION floor: not measured')
-    if si:
+    if si and 'dup_verdict' in si:
+        # SPLIT form: crossings and duplicate geometry are two quantities with two verdicts. A zero-crossing mesh with duplicate faces
+        # must not read "SELF-INTERSECTION FAIL": it does not intersect itself. `verdict` here is the crossing verdict only.
+        n_ = si.get('note')
+        parts.append('SELF-INTERSECTION %s (%d crossing pairs%s)' % (si.get('verdict', '?'), si.get('n_crossing_pairs', -1), ('; ' + n_) if n_ else ''))
+        d_ = si.get('dup_note')
+        parts.append('DUPLICATE GEOMETRY %s (%d faces%s)' % (si['dup_verdict'], si.get('n_duplicate_faces', -1), ('; ' + d_) if d_ else ''))
+    elif si:
         parts.append('SELF-INTERSECTION %s (%d crossing pairs, %d duplicate faces)'
                      % (si.get('verdict', '?'), si.get('n_crossing_pairs', -1), si.get('n_duplicate_faces', -1)))
     else:
@@ -102,6 +109,12 @@ def verdict_line(v):
     _extra = v.get('opening_line')
     if _extra:
         parts.append(str(_extra))
+    # SECOND OPTIONAL PASSTHROUGH, after the opening line: a one-line reason for a design decision, in the caller's own words. Same
+    # discipline as opening_line - a string, absent by default, so a sheet without a decision to explain is unchanged. First use: why the
+    # tower's wall is a normal offset rather than a horizontal one, which is a judgement the picture cannot carry by itself.
+    _reason = v.get('reason_line')
+    if _reason:
+        parts.append(str(_reason))
     missing = [n for n, ok in (('FOLDBACKS', folds is not None), ('RESOLUTION floor', bool(rf)),
                                ('SELF-INTERSECTION', bool(si)), ('CREASES', bool(cr))) if not ok]
     if missing:
@@ -280,7 +293,13 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
         whole = _tone(imgs[i], masks_img[i])
         spec = surfaces.get(v['label'])
         if spec is None:
-            cap_lines.append(['tonal %.0f of 255 levels (whole subject)' % whole])
+            # NO declared surface: no caption. The number that used to go here was the whole-subject grey-level range, which is a figure
+            # about the render's shading, not about the object - it measures how much of the 0-255 range the lighting spans, and it cannot
+            # be acted on by anyone reading a sheet about a building. A number nobody can account for is worse than a blank line (main's
+            # ruling, 4 Dec): it is either explained in one sentence or it comes off. It comes off. Declared surfaces keep theirs, because
+            # there the surface's own range against the view's is a real finding (the panel that banded spanned 26 of 255 while the view
+            # said 137).
+            cap_lines.append([])
             continue
         idx, name = _surface_faces(V, F, spec)
         fm = _fid_mask(rasters[i], imgs[i], idx)

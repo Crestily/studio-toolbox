@@ -64,13 +64,25 @@ print('lean test over %d openings: lean %.1f to %.1f deg (median %.1f); wall alo
 for _k in range(ND):
     _m = np.array([r['k'] == _k for r in rows for _ in r['mats']])
     print('  drum %d: lean %.1f to %.1f, wall along axis %.3f to %.3f, wall x cos %.3f to %.3f' % (_k, _ln[_m].min(), _ln[_m].max(), _wa[_m].min(), _wa[_m].max(), _wn[_m].min(), _wn[_m].max()))
+_jL = np.array([q['jambs'][0] for q in depth_res if len(q['jambs']) == 2]); _jR = np.array([q['jambs'][1] for q in depth_res if len(q['jambs']) == 2])
+_aL = np.array([q['jamb_lean'][0] for q in depth_res if len(q['jambs']) == 2]); _aR = np.array([q['jamb_lean'][1] for q in depth_res if len(q['jambs']) == 2])
+_nL = _jL * np.cos(np.radians(_aL)); _nR = _jR * np.cos(np.radians(_aR))
+_cj = np.corrcoef(np.r_[_jL, _jR], 1 / np.cos(np.radians(np.r_[_aL, _aR])))[0, 1]
+print('jamb test over %d openings (own normal per jamb): along the axis L %.3f to %.3f, R %.3f to %.3f, |L-R| max %.3f median %.3f; along each jamb\'s own normal L %.3f to %.3f, R %.3f to %.3f, |L-R| max %.3f median %.3f; corr(jamb wall, 1/cos lean_j) %.3f'
+      % (len(_jL), _jL.min(), _jL.max(), _jR.min(), _jR.max(), abs(_jL - _jR).max(), np.median(abs(_jL - _jR)), _nL.min(), _nL.max(), _nR.min(), _nR.max(), abs(_nL - _nR).max(), np.median(abs(_nL - _nR)), _cj))
+print('  jamb lean L %.1f to %.1f deg, R %.1f to %.1f deg; lean difference |aL-aR| max %.1f median %.1f' % (_aL.min(), _aL.max(), _aR.min(), _aR.max(), abs(_aL - _aR).max(), np.median(abs(_aL - _aR))))
 for q in depth_res[:3]: print('  sample: depth %.3f wall %.3f void run %.3f class %s open-ended rays %d  %s' % (q['depth'], q['wall'], q['void_run'], q['cls'], q['n_open_ended'], q['note']))
 _si = B.self_intersection_report(body)      # MEASURED on the merged body; these two numbers were hard-coded 0 before
 verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                resolution_floor=dict(closest_m=closest, cell_m=STEP, h_m=H_MED, ok=closest >= 1.5 * STEP),
-               self_intersection=dict(verdict=('FAIL: ' if _si['verdict'] != 'PASS' else '') + ('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID')
-                                      + ('' if not cr.get('refused') else '; MERGED body NOT manifold (%d non-manifold edges, formcheck1)' % _M.n_nonmanifold_edges),
-                                      n_crossing_pairs=_si['n_crossing_pairs'], n_duplicate_faces=_si['n_duplicate_faces']))
+               self_intersection=dict(verdict='PASS' if _si['n_crossing_pairs'] == 0 else 'FAIL', n_crossing_pairs=_si['n_crossing_pairs'],
+                                      note=('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'a DRUM IS NOT CLOSED/MANIFOLD')
+                                           + ('' if not cr.get('refused') else '; the WELDED merged body has %d non-manifold edges' % _M.n_nonmanifold_edges),
+                                      dup_verdict='PASS' if _si['n_duplicate_faces'] == 0 else 'FAIL', n_duplicate_faces=_si['n_duplicate_faces'],
+                                      dup_note=None if _si['n_duplicate_faces'] == 0 else 'open fold item, the count moves 0 to 13 per drum with the inner ring count'),
+               opening_line=depth_line,
+               reason_line=('wall built as a normal offset, because a correct measurement outranks a lower count of a defect '
+                            'that moves around anyway (sweep: 0 to 13 duplicates either way)'))
 import layout1 as _L
 _Vb = np.asarray(body[0], float); _pf = []
 for _k in range(ND):

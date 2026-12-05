@@ -84,7 +84,8 @@ def opening_depths(V, F, mats, size, grid=(5, 5), jamb=0.3, thru=0.9, tol=1e-6):
         note = ''
         if openended: note = '%d of %d mouth rays never met solid again: the line leaves the building, so the opening reaches past more than one wall' % (openended, len(runs))
         out.append(dict(depth=depth, wall=wall, ratio=depth / wall, void_run=void, cls=cls, n_through=through, n_blocked=blocked,
-                        n_open_ended=openended, note=note, lean_deg=lean, wall_normal=wall * np.cos(np.radians(lean)), jambs=[float(x) for x in T_list], jamb_sides=side_of))
+                        n_open_ended=openended, note=note, lean_deg=lean, wall_normal=wall * np.cos(np.radians(lean)), jambs=[float(x) for x in T_list], jamb_sides=side_of,
+                        jamb_lean=[float(np.degrees(np.arccos(np.clip(abs(v_ @ n), 0, 1)))) for v_ in nrm]))
     return out
 
 

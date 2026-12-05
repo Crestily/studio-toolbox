@@ -559,3 +559,71 @@ WALL, NORMAL BUILD, all drums: normal 0.340 to 0.351 (declared 0.350); horizonta
 TERRACE RING PLANE FIT (top ring of each drum, vertices of the merged body at z = 8, 16, 24, 32, SVD): tilt 0.000 deg, z spread 0.000000 m, residual median / p90 / max 0.000000 m at 338 / 274 / 210 / 89 vertices. Planar and level, by construction. Any sloped look on a side view at el 4 deg is the 36 deg twist per drum seen edge-on.
 CAUTION, not hidden: duplicate faces on the merged tower went from 2 (horizontal wall) to 26 (normal wall), and non-manifold edges after the weld 8 -> 2. The per-drum sweep over inner rows 8 / 18 / 30 shows the count wanders 0 to 13 with either mode (drum 0: horizontal 2/4/8, normal 6/8/13; drum 1: 0/4/4 and 6/8/0; drum 2: 2/2/2 and 0/6/2; drum 3: 0/0/0 and 0/0/4). It is the open fold item (named by bool1, cause not isolated), not a result of the normal offset as such; but the sheet-of-record number is 26 FAIL.
 (The earlier drum-2 sweep, 0/2/4, used the old inner shell built with plan_u + prism; inner_prism now builds rings from the outer ring points, so those counts do not carry over.)
+
+## JAMBS ON THEIR OWN NORMAL, THE SPLIT VERDICT, AND THE MODULE RULE (4 Dec, evening)
+
+### The jamb asymmetry was mostly the frame, and the parent's hypothesis holds
+Measured each jamb along ITS OWN normal instead of both along the opening axis, over all 88 openings on the normal build:
+along the axis L 0.349 to 0.386, R 0.349 to 0.386, |L-R| max 0.018, median 0.008; along each jamb's own normal L and R 0.343 to
+0.353, |L-R| max 0.008, median 0.002; corr(wall, 1/cos(lean_j)) 0.974; jamb lean 0.0 to 25.5 deg, |aL-aR| max 11.9, median 6.0.
+The asymmetry collapses (max 0.018 to 0.008, median 0.008 to 0.002) when each jamb is measured in its own frame, so most of the
+0.358 to 0.372 spread was two jambs read in one frame, not geometry. The residual 0.008 is at the faceting noise level (~0.01).
+`depth1.opening_depths` now returns `jamb_lean` per jamb so this is recomputable, and `core/test_depth1.py` still passes.
+
+### The verdict line was two quantities in one sentence
+"SELF-INTERSECTION FAIL ... (0 crossing pairs, 26 duplicate faces)" reads as a self-intersection when the crossing count is zero.
+`sheet1.verdict_line` now takes an optional `dup_verdict` and prints two sentences: "SELF-INTERSECTION PASS (0 crossing pairs; ...)"
+and "DUPLICATE GEOMETRY FAIL (26 faces; ...)". Without the key the old form is unchanged, so the toolbox builder's other callers
+are unaffected. Two pins in `core/test_sheet1.py`. The tower sheet now reads: PARTIAL, not verified: FOLDBACKS, CREASES |
+RESOLUTION floor ... | SELF-INTERSECTION PASS (0 crossing pairs; closed and manifold on every drum; the WELDED merged body has 2
+non-manifold edges) | DUPLICATE GEOMETRY FAIL (26 faces; open fold item, the count moves 0 to 13 per drum with the inner ring
+count) | opening depth ... | wall built as a normal offset, because a correct measurement outranks a lower count of a defect that
+moves around anyway (sweep: 0 to 13 duplicates either way).
+
+### The sheet of record's wall, in words that name the frame
+Kept the NORMAL wall. The sheet carries the reason as its own passthrough line (`reason_line`, a second optional string after
+`opening_line`, absent by default). The wall numbers on that sheet: along the surface normal 0.351 m median, range 0.346 to 0.353,
+against 0.350 declared; opening depth 0.360 m along the opening axis, which is 0.351/cos(lean) and is NOT a wall measurement.
+The declared block also prints wall_range's normal figure (0.340 to 0.351), which samples the radial step at the ring vertices
+between rings; the depth1 figure is the one to stand behind because it is measured at the openings.
+
+### "Tonal 154 of 255" is off the panel
+It was the whole-subject grey-level range of the shading: how much of the 0 to 255 range the lighting spans on that render. A figure
+about the picture, not the object, and nothing a reader of a building sheet can act on. `make_sheet` now prints NO caption when the
+caller declared no surface; the per-surface caption stays where a surface IS declared, because there the surface's range against the
+view's is a real finding (the panel that banded read 26 of 255 against a view of 137). One pin removed with it.
+
+### The duplicate sweep, and the 26 against the 22
+The sweep varies the INNER RING COUNT of the hollow: 8, 18 and 30 rows around the ring at fixed wall thickness, in both wall modes,
+6 configurations per drum. It does not vary the plan cell or the module. The sheet of record is inner ring 18 (plan ring 20), normal
+wall, plan cell 0.50 m, which IS inside the sweep. `scripts/probe_dup_per_drum.py` at that configuration: drum 0 8, drum 1 8,
+drum 2 6, drum 3 0 duplicates = 22; the MERGED body reads 26. All 26 located by coordinate (z 1.16-4.16, 8.75-12.15, 17.26-18.14):
+none at a drum boundary (z 8, 16, 24), so the extra 4 are not made at the seams. They appear because the detector's tolerance is
+2 per cent of the TESTED MESH'S OWN median edge, and the merged mesh's median edge differs from each drum's, so 2 more faces in
+drum 0 and 2 more in drum 1 fall inside it. A relative tolerance makes the instrument's threshold a function of what it measures:
+22 duplicates are real and 4 are the tolerance, and a count taken across populations of different scale is not comparable. The
+catalogue line carries that, not 26 and 22 side by side unexplained.
+
+### ring_module: the count and the pitch once around a closed ring
+`core/layout1.py: ring_module(perimeter, width, pier, module=None, tol=0.02)` returns n, module, dev, seam_pier, mode, nominal and
+residue_at_nominal. n is the LARGEST count whose seam pier (P + pier - n*module) is still non-negative at the nominal module, not
+floor(P/module); then module = P/n so the seam pier equals the normal pier exactly; if that module deviates more than tol (2 per cent)
+the drum takes the constant-module mode and the seam pier carries the residue. `core/test_ring_module.py` 10 of 10 pass, including
+the buildings builder's four twr1 drums: P 122.605 / 106.200 / 90.377 / 74.125 at width 2.40, pier 0.60, module 3.00 gives n 41 / 35
+/ 30 / 24, modules 2.9904 / 3.0343 / 3.0126 / 3.0000, seam piers 0.600 / 0.600 / 0.600 / 2.725, the last constant. n, mode and seam
+pier match its rows exactly; modules differ by at most 0.001 m from the P values fed in. floor(P/module) would have said 40 on drum 1.
+
+### My tower study is NOT twr1, and the export fix cannot move it
+`scenes/tower_openings.py` imports surfpat1, layout1, bool1 and surf_view only: no twr1, no R_KEYS, no export. Its plan comes from
+its own W0 12.3, SETBACK 2.20, CR 0.18, DRUM_H 8.0, 4 drums. Its four perimeters at the 0.50 m plan step are 90.783, 74.541,
+58.295, 42.050 m against twr1's 122.605, 106.200, 90.377, 74.125 m: one setback smaller, and 32 m tall against 120 m. So a
+re-render of ab2ec2ec reproduces the same mesh and the same hash, and the buildings builder's radius fix does not reach this sheet.
+Under the module rule at its own openings (width 1.10, pier 0.90, module 2.00) my drums come out n 45 / 37 / 29 / 21 = 132 design
+openings, every drum stretched (dev +0.87 / +0.73 / +0.51 / +0.12 per cent), every seam pier 0.900.
+
+### NEXT (state for the next run)
+1. Wire ring_module into the PLACEMENTS in `scenes/tower_openings.py`: per drum, n and module from the rule at that drum's perimeter,
+   so the geometry changes and the sheet gets a new hash. Until then the sheet's 88 cutter placements stand as placements, not openings.
+2. Print the placements line as "88 placements through on 2 faces per drum of N design openings, 0 niche", N from this builder.
+3. The phase (where the seam pier falls relative to the two cut faces) is NOT yet controlled: face_array distributes columns across a
+   face and has no column-phase input. Say so on the sheet until the ring positions drive the cutters directly.

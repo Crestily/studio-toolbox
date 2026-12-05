@@ -112,3 +112,11 @@ chk('the passthrough is printed AFTER CREASES', with_open.index('CREASES') < wit
 chk('and it is printed verbatim, so a number on the sheet is a number the caller measured', LINE in with_open, with_open[-60:])
 
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)
+
+# split self-intersection / duplicate geometry (tower: 0 crossings, 26 duplicate faces must not read "SELF-INTERSECTION FAIL")
+_sv = dict(self_intersection=dict(verdict='PASS', n_crossing_pairs=0, n_duplicate_faces=26, dup_verdict='FAIL', dup_note='open fold item'),
+           resolution_floor=dict(closest_m=1.97, cell_m=0.5, h_m=0.5, ok=True), folds='0 of 10 edges', creases=dict(fraction=0.0, count=0, angle_deg=20, h_m=0.5))
+_l = sheet1.verdict_line(_sv)
+chk('split form: crossings PASS and duplicates FAIL are two statements', 'SELF-INTERSECTION PASS (0 crossing pairs)' in _l and 'DUPLICATE GEOMETRY FAIL (26 faces; open fold item)' in _l and 'SELF-INTERSECTION FAIL' not in _l, _l[-120:])
+_o = sheet1.verdict_line(dict(self_intersection=dict(verdict='FAIL', n_crossing_pairs=3, n_duplicate_faces=1)))
+chk('old form unchanged without dup_verdict', 'SELF-INTERSECTION FAIL (3 crossing pairs, 1 duplicate faces)' in _o and 'DUPLICATE GEOMETRY' not in _o, _o[-90:])

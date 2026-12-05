@@ -444,3 +444,44 @@ def plane_fit(P, up=(0.0, 0.0, 1.0)):
     r = np.abs((P - c) @ n)
     return dict(n=len(P), centroid=c, normal=n, tilt_deg=float(np.degrees(np.arccos(np.clip(n @ up, -1, 1)))), res_median=float(np.median(r)),
                 res_p90=float(np.percentile(r, 90)), res_max=float(r.max()), z_spread=float(P[:, 2].max() - P[:, 2].min()))
+
+def ring_module(perimeter, width, pier, module=None, tol=0.02):
+    """How many elements fit once around a closed ring, and at what pitch. Numbers only: a perimeter, an element width, a pier.
+
+    The count is the LARGEST n whose seam pier is still non-negative at the NOMINAL module, not floor(perimeter / module). Those differ
+    wherever the residue is large: floor() takes the count from the perimeter and then dumps the whole residue into one wide seam pier,
+    which reads as a gap in the rhythm. Counting up until the seam pier runs out keeps every pier inside the tolerance and puts the
+    residue where it belongs - into the module.
+
+    Then the drum's module is set so the seam pier equals the normal pier exactly: module = perimeter / n. If that module deviates from
+    nominal by more than `tol` (2 per cent by default), the drum takes the CONSTANT-module mode instead - module stays nominal and the
+    seam pier carries the residue - because a rhythm that is visibly stretched is worse than one wide pier.
+
+    Returns dict(n, module, dev, dev_pct, seam_pier, mode, nominal, residue_at_nominal). `dev` is the signed fraction the fitted module
+    differs from nominal; `residue_at_nominal` is the seam pier the nominal module would have left, which is what makes the count
+    checkable by hand.
+
+    Checked against the buildings builder's four twr1 drums (perimeters 122.605, 106.200, 90.377, 74.125 m, width 2.40, pier 0.60,
+    nominal module 3.00): n 41 / 35 / 30 / 24, modules 2.9904 / 3.0343 / 3.0126 / 3.0000, seam piers 0.600 / 0.600 / 0.600 / 2.725,
+    the last one constant. n, mode and seam pier match its rows exactly; the modules differ by at most 0.001 m, from the P values fed in.
+    """
+    P = float(perimeter); w = float(width); p = float(pier)
+    m0 = float(module) if module is not None else w + p
+    if not (P > 0 and w > 0 and m0 > 0):
+        raise ValueError('ring_module: perimeter, width and module must all be positive (got %r, %r, %r)' % (perimeter, width, m0))
+    if p < 0:
+        raise ValueError('ring_module: pier must be non-negative (got %r)' % (pier,))
+    # the seam pier at the nominal module is  P + pier - n * module  (n elements and n piers around a closed ring: the seam pier is the
+    # nth pier). It is non-negative while n <= (P + pier) / module, so the largest such n is the floor of that quotient.
+    n = int(np.floor((P + p) / m0))
+    if n < 1:
+        raise ValueError('ring_module: perimeter %.3f m cannot hold one element %.3f m wide with a %.3f m pier at a %.3f m module'
+                         % (P, w, p, m0))
+    residue = P + p - n * m0
+    fitted = P / n
+    dev = fitted / m0 - 1.0
+    if abs(dev) > float(tol):
+        return dict(n=n, module=m0, dev=0.0, dev_pct=0.0, seam_pier=residue, mode='constant', nominal=m0, residue_at_nominal=residue,
+                    fitted_module=fitted, fitted_dev_pct=100.0 * dev)
+    return dict(n=n, module=fitted, dev=dev, dev_pct=100.0 * dev, seam_pier=p, mode='stretched', nominal=m0, residue_at_nominal=residue,
+                fitted_module=fitted, fitted_dev_pct=100.0 * dev)
