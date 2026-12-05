@@ -3503,3 +3503,10 @@ AND 0.7 IS NOT QUOTED AS THE LIMIT. Two points whose difference shrinks eightfol
 0.74 to well under half, and a fourth cell would settle it. So the claim recorded here is exactly this: the fraction
 flattens with refinement, a nonzero limit would mean a genuine corner with that area share, and the value needs one more
 cell before it is quoted. Anyone who wants to check it needs the fourth row, not a reading of the trend.
+
+PROVENANCE OF THE THREE COMMITS ABOVE, stated because I got it wrong first. 442ccef and 4132640 were made by
+scripts/commit.sh but the gate REFUSED before running any unit ("unit pin1 is annotated at ~447 s against a 118 s
+window"), so NEITHER CARRIES A STAMP - they are ungated commits that happen to have been written by the script, which is
+not the same thing as gated ones. 38d8f4e is ungated and says so in its own message. The sentence in 38d8f4e's body
+calling 442ccef and 4132640 "gated-and-stamped" is WRONG and is corrected here rather than edited away. A reader of the
+log should treat every commit after 1acaf8c as ungated until a gate run stamps them.
