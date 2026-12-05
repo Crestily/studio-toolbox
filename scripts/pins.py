@@ -781,6 +781,10 @@ PHASED = {
     # a phase selector, so the ASSERTION SITES are unchanged and only the configurations that reach them differ. The pin is green
     # ONLY when every phase ran green on this tree: a phase that timed out or never ran is not a pass, and the problem line names it.
     'core/test_slab1_seam.py': ('STUDIO_SEAM_PHASE', ('a', 'b', 'c')),
+    # formcheck1 is 47 s and a SINGLE pin, so --of cannot split it and 47 x the box swing cannot pass the bound. Split by what it
+    # examines: a = the meshes and the three analyse calls, b = the resolution floor, the capsule and self-intersection. Same file,
+    # same one assertion site; the all-mode run and the union of the phases make exactly the same 32 verdicts.
+    'core/test_formcheck1.py': ('STUDIO_FC1_PHASE', ('a', 'b')),
 }
 
 
