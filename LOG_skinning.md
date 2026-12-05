@@ -2686,3 +2686,48 @@ tail's 755.7 and the neck's 715.0) and the second-smallest rho (54.0 against the
 four hours of this log is the tractable one, and the reason it was tractable is the same reason it was measured.**
 The rest of the risk sits at the hip, the neck root and the tail root, where reach is two to two and a half times
 larger and where nothing has yet been rendered.
+
+## 2026-12-04 21:01 - Entry 1's 18 mm does not reproduce, and the three stages are shown to be three stages
+
+The three-step test written earlier tonight was run. One pose, three fields, one thing changing between them:
+the hoof bone's own RAW field; min(pastern, hoof) with the blend off; the full field.
+
+| z | hoof alone (RAW) | min(pastern, hoof) | the full field |
+|---|---|---|---|
+| 10 mm | 147.0 mm fore-aft | 147.0 | 147.0 |
+| 200 mm | NO MATERIAL | 87.0 | 87.0 |
+| 300 mm | NO MATERIAL | 91.0 | **96.0** |
+
+**The stages are distinct where they must be.** The hoof bone spans z 112 mm (coronet) to 4 mm (sole), so at z 200
+and 300 mm it has no material of its own - and the other two fields do. At z 300 mm the full field is 5.0 mm wider
+than the union, which is the fillet adding material. A three-stage sweep in which nothing ever differed would have
+been one stage measured three times; this one differs exactly where the geometry says it must.
+
+**At the ground the three are identical to 0.1 mm.** So at z = 10 mm the section is IN the volume, the blend adds
+nothing there, and nothing downstream collapses it. Across (y) at x 436 mm is 104.0 mm (y 88..192).
+
+**And the log's 18 mm fore-aft does not reproduce.** Fore-aft at z 10 mm over y 100-200 mm: 138.0, 146.0, 147.0,
+146.0, 138.0, 98.0 mm. The smallest fore-aft interval anywhere in that sweep is 98.0 mm; there is no y at which an
+18 mm blade exists. The log's "18 mm fore-aft by 115 mm across, a 1:6.6 blade" was measured by a scan whose pose and
+z were not printed beside it, and tonight's own law is that a number without its body, build and cell size is not
+evidence.
+
+**Status of entry 1, restated and not softened: the diagnosis is CONTESTED, not withdrawn and not confirmed.** Two
+instruments disagree by a factor of eight at the same z, and one of them is wrong. What is established tonight is
+the negative half - at z 10 mm the raw field already delivers a foot 147.0 mm fore-aft by 104.0 mm across, which is
+a hoof-shaped foot and not a blade - and what is NOT established is the log's number, which no run so far can
+re-derive. Until that scan is reproduced with its pose, or shown to be unreproducible, no repair is built on either
+number.
+
+**MARKED UNREPRODUCED, 21:02.** The log's 18.0 mm fore-aft at z 10 mm is now marked **UNREPRODUCED**: one attempt
+to recover the pose and the z its scan used found neither in its own entry, and the entry prints no y either. It
+failed to print three conditions - the pose, the z beyond "10 mm", and the y it scanned at - and a number without
+its conditions cannot be checked, only quoted. It is left standing with this marker beside it rather than deleted:
+the two numbers measured tonight sit above it with theirs (147.0 mm fore-aft at y 140 mm, 104.0 mm across at x
+436 mm, z 10 mm, one pose, three fields identical), and the disagreement is the record.
+
+**The stage switch is proven to take, at a z where the pastern is present.** At z 200 mm the hoof bone alone has NO
+MATERIAL (its bone ends at z 112 mm) while min(pastern, hoof) reads 87.0 mm and the full field reads 87.0 mm; at
+z 300 mm the union reads 91.0 mm and the full field 96.0 mm, the 5.0 mm being the fillet. So the three fields are
+genuinely three, and the identical readings at z 10 mm mean what they appear to mean: the section is in the volume
+at the ground and the blend adds nothing there.
