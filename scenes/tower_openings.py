@@ -69,6 +69,42 @@ def drum_plan(k, inset=0.0):
     return plan_u(half - inset, r - inset, PLAN_STEP)
 
 
+def inner_prism(k, wall, nv):
+    """The cavity: the drum's outline TAPERED FIRST, then offset inward by `wall` in the tapered frame, so the wall is `wall` at every height.
+    (Offsetting the plan and then letting prism() taper it shrinks the wall with the taper: 0.349 m at the base of a drum to 0.326 m at its top.)
+    Floor and roof are `wall` thick. Every ring is resampled to the first ring's point count so the rings stack."""
+    z0, z1 = k * DRUM_H + wall, (k + 1) * DRUM_H - wall; rings = []; n0 = None
+    for zz in np.linspace(z0, z1, nv):
+        f = 1.0 - TAPER * (zz - k * DRUM_H) / DRUM_H; half = (W0 - SETBACK * k) * f; r = CR * 2 * (W0 - SETBACK * k) * f
+        P = plan_u(half - wall, r - wall, PLAN_STEP)
+        if n0 is None: n0 = len(P)
+        if len(P) != n0:
+            Q = np.r_[P, P[:1]]; sc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; t = np.linspace(0, sc[-1], n0, endpoint=False)
+            P = np.c_[np.interp(t, sc, Q[:, 0]), np.interp(t, sc, Q[:, 1])]
+        ang = np.radians(TWIST * zz / DRUM_H); c, s_ = np.cos(ang), np.sin(ang)
+        rings.append(np.c_[P[:, 0] * c - P[:, 1] * s_, P[:, 0] * s_ + P[:, 1] * c, np.full(n0, zz)])
+    V = np.concatenate(rings); F = []
+    for j in range(nv - 1):
+        for q in range(n0):
+            a_, b_ = j * n0 + q, j * n0 + (q + 1) % n0; c_, d_ = (j + 1) * n0 + (q + 1) % n0, (j + 1) * n0 + q
+            F.append([a_, b_, c_]); F.append([a_, c_, d_])
+    for (j, flip) in ((0, True), (nv - 1, False)):
+        cc = V[j * n0:(j + 1) * n0].mean(0); V = np.vstack([V, cc]); ci = len(V) - 1
+        for q in range(n0):
+            tri = [j * n0 + q, j * n0 + (q + 1) % n0, ci]; F.append(tri[::-1] if flip else tri)
+    return V, np.array(F, int)
+
+
+def wall_range(k, nr=5):
+    """Measured horizontal wall of drum k: the distance from every cavity vertex to the outer outline at the same height, min and max over nr heights."""
+    Vi, _ = inner_prism(k, WALL, nr); nn = (len(Vi) - 2) // nr; lo, hi = 9e9, 0.0
+    for j in range(nr):
+        zz = Vi[j * nn, 2]; o, _ = prism(drum_plan(k), zz, zz + 1e-6, 2, k); o = o[:len(drum_plan(k)), :2]; i = Vi[j * nn:(j + 1) * nn, :2]
+        A, B_ = o, np.roll(o, -1, 0); d = B_ - A; L2 = (d ** 2).sum(1); t = np.clip(((i[:, None, :] - A) * d).sum(2) / L2, 0, 1)
+        dist = np.linalg.norm(i[:, None, :] - (A + t[..., None] * d), axis=2).min(1); lo = min(lo, dist.min()); hi = max(hi, dist.max())
+    return lo, hi
+
+
 def side_dir(k, turn=0.0):
     """This drum's own 36 degree ramp, turned by `turn` for the far face."""
     return lambda z: (np.sin(np.radians(turn + TWIST * z / DRUM_H)), -np.cos(np.radians(turn + TWIST * z / DRUM_H)), 0.0)
@@ -106,7 +142,7 @@ def build(plan_step, nv, axis):
         cut = [(Vb @ M[:3, :3].T + M[:3, 3], Fb) for M in mats]
         t0 = time.time()
         holed = B.subtract(solid, cut)                                          # openings into the SOLID first
-        shell = B.subtract(holed, prism(drum_plan(k, WALL), k * DRUM_H + WALL, (k + 1) * DRUM_H - WALL, max(nv - 2, 4), k))
+        shell = B.subtract(holed, inner_prism(k, WALL, max(nv - 2, 4)))
         dt = time.time() - t0
         ck = B.check(shell); nc = components(*shell)
         off = np.degrees(np.arccos(np.clip((S._n(gf.mats[:, :3, 2]) * S._n(gf.normal)).sum(1), -1, 1)))

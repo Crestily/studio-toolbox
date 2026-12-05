@@ -45,13 +45,14 @@ else:
              cr['dropped_chains'], cr['sharpest_concave'], cr['n_convex_edges_above']))
     for c in cr['chains'][:5]:
         print('  chain %d edges %.2f m max %.1f deg at %s' % (c['edges'], c['length'], c['max_deg'], np.round(c['at'], 2).tolist()))
+_si = B.self_intersection_report(body)      # MEASURED on the merged body; these two numbers were hard-coded 0 before
 verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                resolution_floor=dict(closest_m=closest, cell_m=STEP, h_m=STEP, ok=closest >= 1.5 * STEP),
-               self_intersection=dict(verdict=('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID')
+               self_intersection=dict(verdict=('FAIL: ' if _si['verdict'] != 'PASS' else '') + ('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID')
                                       + ('' if not cr.get('refused') else '; MERGED body NOT manifold (%d non-manifold edges, formcheck1)' % _M.n_nonmanifold_edges),
-                                      n_crossing_pairs=0, n_duplicate_faces=0))
+                                      n_crossing_pairs=_si['n_crossing_pairs'], n_duplicate_faces=_si['n_duplicate_faces']))
 declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
-            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall', '%.2f' % WALL, 'm'), ('twist per drum', '%.0f' % TWIST, 'deg'),
+            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared', '%.2f' % WALL, 'm'), ('wall, measured', '%.3f to %.3f' % (min(wall_range(k)[0] for k in range(ND)), max(wall_range(k)[1] for k in range(ND))), 'm'), ('twist per drum', '%.0f' % TWIST, 'deg'),
             ('opening w x h', '%.2f x %.2f' % (OPEN[0], OPEN[1]), 'm'), ('row step', '%.2f' % SPACING[0], 'm'),
             ('column step', '%.2f' % SPACING[1], 'm'), ('rows per drum', ROWS, ''),
             ('parapet below overhang', '%.2f' % ((rows[0]['k'] + 1) * DRUM_H - (rows[0]['levels'][-1] + OPEN[1] / 2.0)), 'm'),

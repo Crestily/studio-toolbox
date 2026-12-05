@@ -497,3 +497,16 @@ the corner radius both reduced), then tapered and turned by the same prism() as 
   drum 1: z 0.35: 0.3423 to 0.3492   z 4.00: 0.3345 to 0.3412
 So within one ring the wall varies by 0.007 m (2 per cent), against the inner points sitting 9.3 to 12.4 m from the centroid. A scaled polygon would vary by that ratio (about 25 per cent).
 Across height it falls from 0.349 to 0.326 m: that is the 5 per cent taper shrinking both outlines, so the wall at the top is 0.95 of declared. Both are real numbers the sheet's declared block does not carry.
+
+## OPEN: fold in the windowed hollow, mechanism not understood (stopped by main's call, 4:35 PM)
+Script: scripts/probe_drum_cutter_offset.py 1 0.5 0 (drum 2, cell 0.50 m). Counts: windows alone 0 duplicates; hollow alone 0 (inner rows 8, 18, 30);
+windowed hollow 0 / 2 / 4 at inner rows 8 / 18 / 30. Located at width +0.550 (= half-width) in the window's frame, between inner rings. bool1 names it a fold ("move it"),
+not droppable. No shift of the hollow or the cutters removes it. Why the triangulation lands a face in the jamb plane at some ring counts is not known.
+## Wall order of operations FIXED in scenes/tower_openings.py: inner_prism(k, wall, nv), taper first, then offset in the tapered frame
+Before (offset the plan, then taper): wall 0.349 m at a drum's base falling to 0.326 m at its top (drum 2), a 6 per cent loss that is the taper's own ratio.
+After (drum 2, scripts/probe_wall_thickness.py): 0.3423 to 0.3500 at z 8.35, 0.3425 to 0.3500 at z 12.00, 0.3459 to 0.3510 at z 15.65: no trend with height.
+Across all four drums on the sheet: wall measured 0.337 to 0.358 m (declared 0.350), so the remaining spread is outline faceting at cell 0.50 m (about 3 per cent), not height.
+Merged volume 1476.95 -> 1495.10 m3 (thicker upper wall). Sheet p5 hash 9dd6883b now prints "wall, declared 0.35" and "wall, measured".
+Correction of my own sheet: the verdict hard-coded "0 crossing pairs, 0 duplicate faces". It now runs B.self_intersection_report on the merged body: 0 crossing, 2 duplicate faces, FAIL.
+formcheck1 after weld: 8 non-manifold edges (was 2 before the wall change; the stored mesh is manifold either way). Foldbacks and creases are still not run, so still PARTIAL.
+slab1 pad defect (main, 4:35 PM): none of my probes use slab1, so no number here is affected.

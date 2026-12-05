@@ -16,7 +16,7 @@ def go(ds):
         Vc = Vb @ M[:3, :3].T + M[:3, 3] + ds * M[:3, 2]              # shift along the cutter's own z (depth axis, the wall normal)
         cut.append((Vc, Fb))
     holed = B.subtract(solid, cut)
-    sh = B.subtract(holed, prism(drum_plan(K, WALL), K * DRUM_H + WALL, (K + 1) * DRUM_H - WALL, 18, K))
+    sh = B.subtract(holed, inner_prism(K, WALL, 18))
     for nm, m in (('after openings', holed), ('after hollow', sh)):
         si = B.self_intersection_report(m); ck = B.check(m)
         print('  ds %+.3f %-15s faces %6d nonmanifold edges %d boundary %d duplicate faces %d crossing %d volume %.3f' % (
