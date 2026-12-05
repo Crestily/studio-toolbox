@@ -37,11 +37,27 @@ for key, path, label in SRC:
         # which is the inverse of the distance ratio: it moved the plan AWAY from the sheet scale and then the label
         # claimed the sheet scale anyway. Measure the plan's own scale off its own silhouette, scale by the ratio that
         # lands it on the sheet scale, then measure again below.
+        # THE PLAN'S OWN SCALE IS MEASURED AT BUILD TIME BY HALF-MAX, NOT BY A BOUNDING BOX. A bounding box at a fixed
+        # threshold takes the outermost antialiased pixel, which reads the silhouette WIDE and the scale HIGH (6.107);
+        # the half-max rule finds each row's edge where the row crosses half its own plateau, which is a property of the
+        # image and not of a threshold anyone chose, and it reads 6.041. One method, one number: the caption, the
+        # resample factor and the scale check all read _own0 below, so they cannot disagree.
         _a0 = np.asarray(im).astype(int)
         _bg0 = np.median(np.concatenate([_a0[0, :, :], _a0[-1, :, :], _a0[:, 0, :], _a0[:, -1, :]]), axis=0)
-        _s0 = (np.abs(_a0 - _bg0).sum(2) > 24)
-        _y0, _x0 = np.where(_s0)
-        _own0 = (_x0.max() - _x0.min() + 1) / PLAN_W_M
+        _dev0 = np.abs(_a0 - _bg0).sum(2).astype(float)
+        _m0 = _dev0 > 24
+        _w0 = []
+        for _r in range(_dev0.shape[0]):
+            _ix = np.where(_m0[_r])[0]
+            if _ix.size < 8: continue
+            _half = np.percentile(_dev0[_r, _ix], 90) / 2.0
+            _j = np.where(_dev0[_r] >= _half)[0]
+            if _j.size >= 2: _w0.append(_j[-1] - _j[0] + 1)
+        _own0 = float(max(_w0)) / PLAN_W_M
+        _by, _bx = np.where(_m0)
+        _bbox = (_bx.max() - _bx.min() + 1) / PLAN_W_M
+        print('[sheet] plan own scale by half-max %.3f px/m over %d rows (bounding box at 24 reads %.3f)'
+              % (_own0, len(_w0), _bbox), flush=True)
         plan_scale = px_per_m / _own0
         im = im.resize((int(round(im.width * plan_scale)), int(round(im.height * plan_scale))), Image.LANCZOS)
         print('[sheet] plan render own scale %.3f px/m; scaled by %.4f to reach the sheet scale %.3f px/m' % (_own0, plan_scale, px_per_m), flush=True)
@@ -181,8 +197,8 @@ dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy + ins2.height + 6), 
 # the footer is drawn after the inset because it names the inset's scale
 _foot1 = ('export exports/twr1_mesh_cut.npz sha256 %s  |  body built from %s  |  sheet drawn at %s'
           % (exp_h, _prov['BODY_COMMIT'], cm))
-_foot2 = ('plan resampled from its own %.3f px/m to the sheet scale, factor %.4f '
-          '(plan camera 2600 m against elevations 2400 m: ENLARGED, not shrunk)' % (_own0, plan_scale))
+_foot2 = ('plan resampled from its own %.3f px/m by factor %.4f. The plan camera covers 2600 m against the elevations\' '
+          '2400 m, which is why it is enlarged rather than shrunk.' % (_own0, plan_scale))
 for _ln, _y in ((_foot1, Hh - 34), (_foot2, Hh - 18)):
     assert dr.textlength(_ln, font=F2) < W - 80, 'footer %d px wider than the sheet: %s' % (dr.textlength(_ln, font=F2), _ln[:40])
     dr.text((40, _y), _ln, font=F2, fill='black')
@@ -203,6 +219,12 @@ _scale_line = ('scale check: %.3f labelled  |  half-max %.3f on the plan\'s own 
 assert abs(_res - 0.4) < 0.25, 'scale residual %.2f px is not the 0.4 px the log records' % _res
 assert dr.textlength(_scale_line, font=F2) < W - 80, 'scale line %d px wider than the sheet' % dr.textlength(_scale_line, font=F2)
 dr.text((40, Hh - 50), _scale_line, font=F2, fill='#333')
+# THE PLATE STANDOFF GOES ON THE FOUR-VIEW AS A MEASUREMENT. It is a known geometry fault and the fix waits, but a
+# picture that shows the terraces and not this is the one artefact in the set claiming everything is fine.
+_plate_line = ('terrace plate edge 0.16 / 1.62 / 1.45 m off the envelope at z 30 / 60 / 90 (nominal: on it; '
+               'field positive outside, so all three stand proud)')
+assert dr.textlength(_plate_line, font=F2) < W - 80, 'plate line %d px wider than the sheet' % dr.textlength(_plate_line, font=F2)
+dr.text((40, Hh - 66), _plate_line, font=F2, fill='#c00')
 
 out = '/downloads/renders_adv1/twr_p68_fourview.png'
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
