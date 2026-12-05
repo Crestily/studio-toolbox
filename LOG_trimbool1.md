@@ -1085,3 +1085,25 @@ point, where the cap's seam curve terminates on z0 and the base's rim passes thr
 point and the hole is one edge wide on each of the four sheets. The fan detector reports ONE fan at those vertices, so this is a
 hole and not a bowtie; the earlier "the crossings are conformal" measurement stands and does not contradict it. No volume is
 quoted from this body until it closes - a volume summed over an open body is a number, not a volume (F4).
+
+## 09:28 - the crossing shortfall is CONSTANT in h: the rim does not reach the crossing at all
+
+PREDICTION before the run: constant in h, because the loop's sample spacing does not change when the interior is refined, so the
+crossing keeps landing between the same two rim samples. A constant shortfall is the signature of a topological defect, the same
+reading as a constant boundary-edge count.
+
+| refine | shortfall crossing 1 (mm) | shortfall crossing 2 (mm) | ratio 1 | ratio 2 |
+|---|---|---|---|---|
+| 2 | 3.236963e-02 | 1.481905e-02 | - | - |
+| 3 | 3.236963e-02 | 1.481905e-02 | 1.000 | 1.000 |
+| 4 | 3.236963e-02 | 1.481905e-02 | 1.000 | 1.000 |
+| 5 | 3.236963e-02 | 1.481905e-02 | 1.000 | 1.000 |
+
+Exact to every printed digit across four levels, and the ratio is exactly 1.000. So this is not a first-order shortfall on a
+second-order scheme, and it is not a slow one either: the nearest vertex to each crossing is the SAME VERTEX at every level,
+because the cut can only create a vertex on an edge of the triangulation and the rim's edges are the loop's fixed samples. The
+seam stops at the last interior edge and the 8 open edges are those four shortfalls, one per sheet per crossing.
+
+The number that must go to zero when the rim becomes refinable is therefore 3.236963e-02 and 1.481905e-02, and it must fall with
+h rather than stay at these values. Until it does, a closed body would be closed by something other than the rim reaching the
+crossing, which is the failure mode to watch for.
