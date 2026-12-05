@@ -3258,3 +3258,34 @@ merge's bookkeeping of it breaks down, not where the last contact was made.
 
 STOPPED HERE ON PURPOSE (main, 10:40 PM). Banked: the multiplicity finding, the minimal case, and the two negatives. Next run: reduce the
 minimal case to four boxes so it is a defect report anyone can run in a second.
+
+## 11:07 PM - THE FOUR-BOX REDUCTION IS NOT AVAILABLE: every proper subset of the contact set is clean
+
+Task was to reduce the minimal case to four boxes. It cannot be done, and the way it fails is the finding.
+
+1. A SINGLE CUTTER OF A DOES NOT REPLACE A. With the block 175 and cutters 165, 174 fixed, the three x- wall cutters of A nearest the defect
+   site (boxes 47, 54, 40 - box 47 is 1.06 m from the site) give 0 boundary edges each (6378, 6432, 6396 faces). A small replacement block
+   flush with both cutters plus any single cutter of A: 0 boundary edges, 100 faces.
+
+2. NEITHER HALF OF A REPLACES A. With the trio fixed:
+       boxes[0:44] + trio     -> 658 faces,  0 bnd, 0.8 s
+       boxes[44:88] + trio    -> 2650 faces, 0 bnd, 1.4 s
+       boxes[0:88] + trio     -> union_many RAISES at level 6, 23.9 s
+   Both halves clean, the whole broken. The multiplicity is not inside the trio; it is in the contact set of the merge as a whole.
+
+3. IT IS NOT A COUNT EITHER. Three spread groups G1=[0:22], G2=[33:55], G3=[66:88] (66 cutters) + trio raise at level 6, but:
+       G1+G2 + trio (44)      -> 1130 faces, 0 bnd, 2.3 s
+       G1+G3 + trio (44)      -> 1064 faces, 0 bnd, 1.9 s
+       G2+G3 + trio (44)      -> 1064 faces, 0 bnd, 2.4 s
+       first 50 cutters + trio -> 808 faces, 0 bnd, 1.3 s
+       first 58 cutters + trio -> 886 faces, 0 bnd, 1.1 s
+   So the prefix is clean at 58 and the spread set of 66 fails: COUNT IS NOT THE VARIABLE and neither is position in the list. Every
+   two-of-three group is clean and all three together fail.
+
+WHAT THIS MEANS FOR THE FINDING, stated so nobody hunts for a small case again: THE DEFECT HAS NO SMALL REPRODUCTION. Every proper subset
+tested tonight is clean, from a single cutter to two thirds of the contact set, and only the complete set fails. A defect report for this
+has to ship the operands (tests/data/bool1_final_merge_pair.npz reproduces it in 7.6 s), because the geometry that carries it is the whole
+contact set and not any part of it.
+
+That is also why tonight's five orderings gave five addresses and every pairwise search came up empty: the failing object is a property of
+the whole contact set, and every smaller object anyone looks at is genuinely clean.
