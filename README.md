@@ -39,8 +39,14 @@ Every number in this repo carries the commit it was measured on, or it is not co
 
 - **Stamp every number.** `git rev-parse --short HEAD` beside the number, in every log, from every agent. `core/prov1.py`:
   `snap = prov1.snapshot()` at process start, then `prov1.stamp(snap)` -> `[core ab7a019 clean]`.
+- **The kernel commit is the one that governs comparability.** `prov1.kernel_rev('core/core41.py')` is the last commit that
+  touched the file under test; the repo commit only says when a build ran. `snapshot()` carries both and `stamp()` prints
+  `[core ab7a019 kernel 5f3a2c1 clean]`. core41 changed under one clone at 15:36-15:39 and moved a count with no change to the
+  scene, with the agent's own commits sitting on top of it, so HEAD alone would not have caught it.
 - **A dirty tree is not a number.** `prov1.log_append(path, text)` and `prov1.log_write(...)` refuse with `DirtyTree` when
-  anything is uncommitted. A clean HEAD is reproducible; a dirty tree is a number with no provenance.
+  anything is uncommitted. A clean HEAD is reproducible; a dirty tree is a number with no provenance. Pass
+  `ignore=('out_',)` for the build's own outputs, or the second case refuses on the first case's npz. `prov1.stamp_fields()`
+  returns the same provenance as a dict, for npz headers, where a printed line cannot go.
 - **The core can move under a running build.** `scripts/commit.sh` runs `git pull --rebase` inside a live session, so any
   agent's push rewrites the working tree of every other agent mid-run. Two agents hit this within twenty minutes and both
   spent real time on false diagnoses; one chased a "state leak between builds" that does not exist. So: `snap = prov1.snapshot()`

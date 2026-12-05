@@ -70,6 +70,18 @@ def dirty_paths(root=None, paths=()):
     return [ln[3:] for ln in out.stdout.splitlines() if ln.strip()]
 
 
+def kernel_rev(path='core/core41.py', root=None):
+    """The last commit that touched the file under test. THIS is the hash that has to match for two numbers to be comparable.
+
+    The repo commit only says when a build ran. core41 changed under one clone at 15:36-15:39 and moved a count with no change
+    to the scene, and the agent's own commits sat on top of it, so HEAD alone would not have caught it.
+    """
+    try:
+        return _git(root, 'log', '-1', '--format=%h', '--', path)
+    except RuntimeError:
+        return ''
+
+
 def _has_core(r):
     try:
         _git(r, 'rev-parse', 'HEAD:core')
@@ -78,10 +90,11 @@ def _has_core(r):
         return False
 
 
-def snapshot(root=None):
-    """Call once at process start. Holds the core commit and whether the tree was clean, plus the wall clock."""
+def snapshot(root=None, kernel_path='core/core41.py'):
+    """Call once at process start. Holds the core commit, the KERNEL commit, the dirty list and the wall clock."""
     r = _root(root)
     return dict(rev=rev(r, short=False), short=rev(r, short=True), dirty=dirty_paths(r),
+                kernel=kernel_rev(kernel_path, r), kernel_path=kernel_path,
                 core_rev=_git(r, 'rev-parse', 'HEAD:core') if _has_core(r) else '', t=time.time())
 
 
@@ -129,20 +142,32 @@ def phase_changed(a, b, tol=1e-9):
     return any(abs(x - y) > tol for x, y in zip(a['frac'], b['frac'])) or abs(a['cell'] - b['cell']) > tol
 
 
-def stamp(snap=None, root=None, ph=None):
+def stamp(snap=None, root=None, ph=None, config=None):
     """One line to put beside a number: '[core ab7a019 clean]' or '[core ab7a019 DIRTY 3 file(s): a, b, c]'."""
     if snap is None:
         snap = snapshot(root)
     tail = '; ' + phase_line(ph) if ph is not None else ''
+    if config:
+        tail += '; config ' + ' '.join('%s=%s' % (k, v) for k, v in sorted(config.items()))
+    k = (' kernel %s' % snap['kernel']) if snap.get('kernel') else ''
     if not snap['dirty']:
-        return '[core %s clean%s]' % (snap['short'], tail)
+        return '[core %s%s clean%s]' % (snap['short'], k, tail)
     files = ', '.join(snap['dirty'][:3]) + (', ...' if len(snap['dirty']) > 3 else '')
-    return '[core %s DIRTY %d file(s): %s%s]' % (snap['short'], len(snap['dirty']), files, tail)
+    return '[core %s%s DIRTY %d file(s): %s%s]' % (snap['short'], k, len(snap['dirty']), files, tail)
 
 
-def assert_clean(root=None, what=''):
-    """Refuse to publish a number from a dirty tree."""
-    d = dirty_paths(root)
+def _ignored(path, ignore):
+    """An ignore entry is a path or a PREFIX of one: 'out_' silences out_case1.npz and out/case2.npz alike."""
+    return any(path.startswith(i) for i in ignore)
+
+
+def assert_clean(root=None, what='', ignore=()):
+    """Refuse to publish a number from a dirty tree.
+
+    `ignore` is a tuple of repo-relative paths or prefixes. Without it a build refuses its own next run: the build script writes
+    tracked npz outputs, so the second case refuses on the first case's uncommitted output.
+    """
+    d = [p for p in dirty_paths(root) if not _ignored(p, ignore)]
     if d:
         raise DirtyTree('%s: working tree is dirty (%d file(s): %s). Commit or stash first - a number from a dirty tree has '
                         'no provenance.' % (what or 'build', len(d), ', '.join(d[:5])))
@@ -159,18 +184,30 @@ def check_unchanged(snap, root=None, what=''):
     return True
 
 
-def log_write(path, text, root=None, what=''):
+def log_write(path, text, root=None, what='', ignore=()):
     """Write a log entry, stamped, from a CLEAN tree only. Refuses with DirtyTree otherwise."""
-    assert_clean(root, what or os.path.basename(path))
+    assert_clean(root, what or os.path.basename(path), ignore=ignore)
     line = text.rstrip() + '  ' + stamp(None, root) + '\n'
     with open(path, 'a') as f:
         f.write(line)
     return line
 
 
-def log_append(path, text, root=None, what=''):
+def log_append(path, text, root=None, what='', ignore=()):
     """Alias of log_write: append a stamped line to a log, clean tree only."""
-    return log_write(path, text, root=root, what=what)
+    return log_write(path, text, root=root, what=what, ignore=ignore)
+
+
+def stamp_fields(root=None, ignore=(), extra=None, kernel_path='core/core41.py'):
+    """The same provenance as a DICT, for npz headers: a mesh file cannot hold a printed line."""
+    snap = snapshot(root, kernel_path)
+    d = [p for p in snap['dirty'] if not _ignored(p, ignore)]
+    out = dict(core_commit=snap['short'], core41_commit=snap['kernel'], kernel_path=snap['kernel_path'],
+               tree_dirty=bool(d), dirty_files=','.join(d[:10]),
+               stamp_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(snap['t'])))
+    if extra:
+        out.update(extra)
+    return out
 
 
 if __name__ == '__main__':

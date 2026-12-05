@@ -195,3 +195,18 @@ Three bugs its own pin caught, in order of danger:
   - the first version reported a level-2 cell it never built (a number describing the intention, not the artefact).
 Pin also holds: area/volume within tolerance and converging as h shrinks, a non-zero level giving that offset sphere, and a
 half space producing an OPEN sheet with a boundary - a closure test that has only ever seen a closed mesh is untested.
+
+## 16:11 - prov1 absorbs the skinning agent's handover: kernel commit, ignore list, dict form for npz headers
+1. assert_clean(root, what, ignore=()) and log_append(..., ignore=()): an ignore entry is a path or a PREFIX of one ('out_'
+   silences out_case1.npz and out/case2.npz). Without it a build refuses its own next run, because the build script writes
+   tracked npz outputs. A tracked edit is still refused with an ignore list in place - pinned.
+2. kernel_rev(path='core/core41.py'): `git log -1 --format=%h -- <path>`, the last commit that touched the file under test.
+   snapshot() carries kernel + kernel_path, and stamp() prints '[core ab7a019 kernel 5f3a2c1 clean]'. The repo commit says when
+   a build ran; the kernel commit says whether two numbers are comparable.
+3. stamp_fields(root, ignore, extra, kernel_path) -> dict(core_commit, core41_commit, kernel_path, tree_dirty, dirty_files,
+   stamp_utc, + extra) for npz headers, since a mesh file cannot hold a printed line.
+stamp() also takes config= (the resolved build configuration) and ph= (the grid phase), so a number carries one stamp with
+four fields instead of four conventions.
+Pins: kernel_rev returns the core41 commit and NOT HEAD; the stamp line carries both; an untracked output refuses the next run;
+a declared output is ignored; a prefix ignore works; a tracked edit is still refused; stamp_fields is a dict with extras and a
+UTC stamp; stamp_fields honours the ignore list. ALL OK.
