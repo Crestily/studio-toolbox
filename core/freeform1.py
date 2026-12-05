@@ -214,6 +214,11 @@ class NurbsSurface:
         V = 1.0 - self.V[::-1]
         return NurbsSurface(self.P[:, ::-1], self.W[:, ::-1], self.U, V, self.p, self.q, self.name + '~v')
 
+    def swap_uv(self):
+        """Same surface with u and v exchanged (normal flips). Lets a u-edge be treated as a v-edge by continue_surface and
+        measure_join, which only know v-edges."""
+        return NurbsSurface(self.P.transpose(1, 0, 2), self.W.T, self.V, self.U, self.q, self.p, self.name + '~T')
+
     def as_kernel_surface(self, nu=48, nv=48):
         """Adapter to kernel1.Surface on [0,1]^2 so frames, ribbons and sweeps can use it."""
         import kernel1

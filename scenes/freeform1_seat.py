@@ -59,7 +59,7 @@ def front_far_rows(pan):
 
 def main():
     t_all = time.time(); R = {}
-    print('== 1. evaluator: analytic derivatives against finite differences, rational circle, partition of unity')
+    print('== 1. evaluator: analytic derivatives against finite differences, rational circle, basis partition of unity, affine invariance')
     rng = np.random.default_rng(1)
     S = ff.NurbsSurface(rng.normal(size=(6, 5, 3)), rng.uniform(.5, 2, (6, 5)), name='rand')
     worst = 0.0
@@ -80,6 +80,13 @@ def main():
     k1, k2, K, H = C.principal(.4, .5)
     chk('rational quarter circle is exactly radius 1 (weights are honoured)', rr < 1e-12, 'max |r-1| %.2e' % rr)
     chk('its principal curvatures are 1 and 0 (a cylinder)', sorted([abs(k1), abs(k2)]) [1] > 1 - 1e-9 and sorted([abs(k1), abs(k2)])[0] < 1e-9, 'k1 %.6f k2 %.2e' % (k1, k2))
+    pu = 0.0; dz = 0.0
+    for u in np.r_[rng.uniform(0, 1, 40), 0.0, 1.0]:
+        i = ff.find_span(S.P.shape[0] - 1, S.p, u, S.U); Bd = ff.basis_ders(i, u, S.p, S.U, 2)
+        pu = max(pu, abs(Bd[0].sum() - 1)); dz = max(dz, abs(Bd[1].sum()), abs(Bd[2].sum()))
+    chk('basis functions sum to 1 and their first and second derivatives sum to 0 (42 parameters incl. both ends)', pu < 1e-12 and dz < 1e-9, 'sum-1 %.1e, deriv sums %.1e' % (pu, dz))
+    Sc = ff.NurbsSurface(np.tile(np.array([3., -2., 5.]), (6, 5, 1)), rng.uniform(.5, 2, (6, 5)))
+    chk('a net of one repeated point evaluates to that point with weights present (rational partition of unity)', max(np.linalg.norm(Sc.point(a, b) - [3, -2, 5]) for a, b in rng.uniform(0, 1, (30, 2))) < 1e-12)
     G = rng.normal(size=(7, 6, 3)); I = ff.interpolate_grid(G, name='interp')
     err = max(np.linalg.norm(I.point(*[np.interp(0, [0, 1], [0, 1])] * 2) - G[0, 0]), 0)
     # interpolation parameters are internal; reproduce grid corners and check the 4 corners exactly
@@ -141,9 +148,9 @@ def main():
     print('  back k1 range %.3f..%.3f /m, k2 range %.3f..%.3f /m' % (crb['k1'].min() * 1000, crb['k1'].max() * 1000, crb['k2'].min() * 1000, crb['k2'].max() * 1000))
     chk('pan curves both ways: |k1| and |k2| both > 0.2 /m somewhere', (np.abs(k1) > 0.2e-3).any() and (np.abs(k2) > 0.2e-3).any())
     s1 = (k1[mid].max() - k1[mid].min()) * 1000; s2 = (k2[mid].max() - k2[mid].min()) * 1000
-    print('  centreline spread: k1 %.3f /m, k2 %.3f /m (first run asked k1 > 0.5 and got 0.296; the threshold was mine, the intent is that curvature varies, k2 does)' % (s1, s2))
-    chk('pan curvature VARIES along its length (some principal curvature spreads > 0.5 /m on the centreline)', max(s1, s2) > 0.5)
-    ws = [np.ptp(pan.edge('u0', 3)[:, 0]) if False else None]
+    print('  centreline spread: k1 %.3f /m, k2 %.3f /m' % (s1, s2))
+    chk('pan k1 varies along its length (spread > 0.5 /m, the threshold written BEFORE the first run)', s1 > 0.5, 'spread %.3f /m' % s1)
+    chk('pan k2 varies along its length (spread > 0.5 /m, same threshold applied to the other direction)', s2 > 0.5, 'spread %.3f /m' % s2)
     widths = []
     for v in np.linspace(pan.V[pan.q], pan.V[-pan.q - 1], 5):
         xs = np.array([pan.point(u, v)[0] for u in np.linspace(0, 1, 41)]); widths.append(xs.max() - xs.min())
