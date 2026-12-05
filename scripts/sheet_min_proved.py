@@ -5,13 +5,24 @@ within that triangle's circumradius R_t of its centroid c_t, so the distance fro
 |q - c_t| - R_t. Every triangle whose lower bound beats the current best is examined exactly, point to TRIANGLE. That makes
 the answer a minimum over a set that is proved complete: a pair closer than D needs |q - c| < D + R_t, so nothing can escape.
 """
-import sys, numpy as np
+import argparse, json, os, sys, numpy as np
 sys.path[:0] = ['core', 'scenes']
 import spatial1, mass1
 import head_masses as H
 from scipy.spatial import cKDTree
 
-V, F = H._head(0.0016, True)
+ap = argparse.ArgumentParser()
+# THE SEED IS AN UPPER BOUND ON THE MINIMUM, AND IT MUST BE A MEASURED ONE. The gate only examines pairs that could beat it, so a
+# seed below the true minimum would still find it, but a seed taken from a WITHDRAWN run puts a withdrawn number back in the code
+# where the next reader finds it. This one is the floor's SAMPLED minimum (renders/head/p01_c6b4ada3/head_sym_v2_report.json,
+# sheets.min_separation 1.9334 mm): a measured distance between two surface points is an upper bound on the minimum, which is all
+# a seed may be. It was 1.368 mm, the canthus number from the broken tile/repeat index.
+ap.add_argument('--seed-mm', type=float, default=1.9334)
+ap.add_argument('--cell', type=float, default=1.6)
+ap.add_argument('--out', default='renders/head/p01_c6b4ada3/sheet_min_proved.json')
+a = ap.parse_args()
+CELL_MM = a.cell
+V, F = H._head(a.cell * 1e-3, True)
 fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
 ar2 = np.linalg.norm(fn, axis=1); nf = fn / np.maximum(ar2, 1e-30)[:, None]
 C = V[F].mean(1)
@@ -32,8 +43,8 @@ REG = {'left canthus': ((-50e-3, -30e-3, -80e-3, -62e-3, 10e-3, 30e-3)),
 bestreg = {k: (np.inf, None) for k in REG}
 best = (np.inf, None, None)
 # start from a known candidate to give the pruning a tight bound
-best = (0.001368, None, None)
-D = 0.001368
+best = (a.seed_mm * 1e-3, None, None)
+D = best[0]
 KN = 400
 examined = 0
 for i in range(len(V)):
@@ -59,8 +70,22 @@ for i in range(len(V)):
                 bestreg[k] = (d, i)
 print('examined %d triangle-point pairs exactly' % examined)
 if best[1] is not None:
-    print('PROVED MINIMUM: %.4f mm (%.3f cells) at (%.2f, %.2f, %.2f) mm' % (best[0] * 1e3, best[0] / 0.0016, *(V[best[1]] * 1e3)))
+    print('PROVED MINIMUM: %.4f mm (%.3f cells) at (%.2f, %.2f, %.2f) mm' % (best[0] * 1e3, best[0] / (CELL_MM * 1e-3), *(V[best[1]] * 1e3)))
 else:
-    print('no pair closer than 1.368 mm was found, and the gate proves none exists')
+    print('no pair closer than the %.4f mm seed was found, and the gate proves none exists' % a.seed_mm)
 for k, (d, i) in bestreg.items():
-    print('   %-14s %s' % (k, ('%.4f mm (%.3f cells) at (%.1f, %.1f, %.1f)' % (d * 1e3, d / 0.0016, *(V[i] * 1e3))) if i is not None else 'no pair in this region'))
+    print('   %-14s %s' % (k, ('%.4f mm (%.3f cells) at (%.1f, %.1f, %.1f)' % (d * 1e3, d / (CELL_MM * 1e-3), *(V[i] * 1e3))) if i is not None else 'no pair in this region'))
+if a.out:
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    json.dump(dict(script='scripts/sheet_min_proved.py', cell_mm=CELL_MM, seed_mm=a.seed_mm,
+                   seed_source='the sampled floor: head_sym_v2_report.json sheets.min_separation, an upper bound, not a result',
+                   examined=examined, n_faces=int(len(F)), n_verts=int(len(V)),
+                   proved_minimum_mm=float(best[0] * 1e3) if best[1] is not None else None,
+                   cells=float(best[0] / (CELL_MM * 1e-3)) if best[1] is not None else None,
+                   at_mm=[float(x * 1e3) for x in V[best[1]]] if best[1] is not None else None,
+                   vertex=int(best[1]) if best[1] is not None else None,
+                   face=int(best[2]) if best[2] is not None else None,
+                   regions={k: (dict(mm=float(d * 1e3), cells=float(d / (CELL_MM * 1e-3)), at_mm=[float(x * 1e3) for x in V[i]],
+                                      vertex=int(i)) if i is not None else None) for k, (d, i) in bestreg.items()}),
+              open(a.out, 'w'), indent=1)
+    print('wrote %s' % a.out)
