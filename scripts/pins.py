@@ -106,6 +106,22 @@ def changed_files(base):
     return out
 
 
+def _added_pin_lines(base):
+    """The tests named on the lines a diff ADDS to pins.txt. Adding a pin is a one-line act and must cost one pin."""
+    try:
+        d = subprocess.run(['git', '-C', ROOT, 'diff', '--unified=0', base, '--', SET_FILE],
+                           capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return set()
+    out = set()
+    for ln in d.splitlines():
+        if ln.startswith('+') and not ln.startswith('+++'):
+            body = ln[1:].split('#', 1)[0].strip()
+            if body:
+                out.add(body)
+    return out
+
+
 def scope_pins(pins, base):
     """The pins whose subject could have changed: a pin is in scope when it, or anything in its import closure, is in the diff.
 
@@ -119,10 +135,14 @@ def scope_pins(pins, base):
         return pins, [], 'git could not report the change'
     if not ch:                                   # nothing changed: there is nothing to gate, and 90 s of pins would say nothing about it
         return [], pins, 'nothing changed against %s' % base
-    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
+    # scripts/pins.txt IS DATA, NOT GATE CODE, and it used to be in this set. That made adding ONE pin line put all 32 pins in scope, so
+    # the honest act of adding a pin was the most expensive thing an agent could do and the self-serve rule was unusable in practice.
+    # It diffs by LINE now: the tests named on the lines this diff ADDS come into scope, and the file's mere presence drags nothing.
+    gate_files = {'scripts/pins.py', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
                   'core/pin_count.py', 'scripts/commit.sh', 'scripts/gate.py'}
     if ch & gate_files:
         return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
+    ch = set(ch) | _added_pin_lines(base)
     idx = _module_index()
     # names, not paths: a file is 'core/precond1.py' and the module it defines is 'precond1', which is what an import names
     changed_mods = {os.path.basename(f)[:-3] for f in ch if f.endswith('.py') and os.path.basename(f)[:-3] in idx}
@@ -422,7 +442,7 @@ def ceiling_check(pins):
           % (_sum, _ceil, _admit, len(_known), len(_un), _measure_bound(), len(_fl)), flush=True)
     if _sum > _admit:
         _rows = sorted(((_cost(q), q) for q in _known), reverse=True)
-        print('REFUSED: THE SET IS OVER ITS CEILING - %.0f s of measured pins against an admission limit of %.0f s (%.0f s ceiling, '
+        print('REFUSED BY THE CEILING: THE SET IS OVER ITS CEILING - %.0f s of measured pins against an admission limit of %.0f s (%.0f s ceiling, '
               '20 per cent margin). A pin is admitted only if the gate still fits inside the ceiling, so adding one now means '
               'SHRINKING OR REMOVING ANOTHER - not raising the ceiling. Heaviest first: %s'
               % (_sum, _admit, _ceil, ', '.join('%s %.1f s' % (os.path.basename(q), s) for s, q in _rows[:8])), file=sys.stderr, flush=True)
@@ -925,7 +945,7 @@ def main(argv):
                       'replaces the floor.' % (_e['seconds'], _e['load'], _e['kills'], _window), file=sys.stderr, flush=True)
                 _guard = 0.0          # a floor is not an estimate, so there is nothing for the 30 per cent rule to compare
             else:
-                print('REFUSED: unit %d of %d holds a pin whose only record is a FLOOR (killed at %.0f s on load %s, %d time(s)): %s. '
+                print('REFUSED BY THE FLOOR RULE: unit %d of %d holds a pin whose only record is a FLOOR (killed at %.0f s on load %s, %d time(s)): %s. '
                       'A floor is not a cost and cannot be planned around. If the unit holds more than that pin, re-plan with more '
                       'units; if it IS that pin, two runs at the bound have both died and the PIN has to be split.'
                       % (grp, of, _e['seconds'], _e['load'], _e['kills'], os.path.basename(_q)), file=sys.stderr)
@@ -936,9 +956,9 @@ def main(argv):
         if _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
-            print('REFUSED: unit %d of %d is estimated at ~%.0f s and this box swings %.2fx (%s), so its worst case is %.0f s against a '
+            print('REFUSED BY THE BOUND GUARD (STUDIO_PIN_BOUND=%.0f s): unit %d of %d is estimated at ~%.0f s and this box swings %.2fx (%s), so its worst case is %.0f s against a '
                   '%.0f s bound - it cannot report its own verdict inside the window that runs it. Split it rather than raising the '
-                  'bound.%s' % (grp, of, _est, _sw, ('from %d pin(s) measured more than once' % _sn) if _sn else 'a default, no pin here '
+                  'bound.%s' % (_bd, grp, of, _est, _sw, ('from %d pin(s) measured more than once' % _sn) if _sn else 'a default, no pin here '
                   'has been measured twice', _worst, _bd, _solo), file=sys.stderr)
             return 8
         if _guard and _worst > 0.9 * _bd:

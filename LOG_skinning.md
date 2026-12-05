@@ -3428,3 +3428,152 @@ the millimetre); the crease-count direction was predicted and held.
 WHERE THIS STOPS: the project has pivoted to a parametric head shell owned by a new agent, and this body is the record of
 the current head rather than the thing that ships. Nothing further is hardened here; the 17-edge ridge is characterised
 and handed to the user as a shape question, with no core or gating change made.
+
+## 2026-12-05 01:44 - The ridge counted the only way a count compares across cells, and my earlier reasoning corrected
+
+ROOT 0.75 IS THE RECORD VALUE AND NOW THE SCENE DEFAULT. Main agent, 00:40: "proceed at root 0.75 as the record value".
+scenes/skin_horse.py: JAW_ROOTR = float(os.environ.get('HJAW_ROOTR', '0.75')), with the reason in a comment. The other
+two candidates stay one variable away because the re-test showed the root is a free shape decision with no blend penalty
+attached - the three are PRESERVED for comparison, not chosen, so the root can be changed later at no cost.
+
+THE COUNT, DONE PROPERLY. A fixed box holds about 1/h^2 interior edges, so a raw count across cell sizes is not
+comparable - the same physical ridge presents as more edges when the cells are finer. core/ridge2.py therefore prints
+the denominator beside the count, the scale-free fraction, and the ridge's extent (count x h, a proxy, labelled one):
+  h 14.0 mm | 993 edges in box | 19 over 25 deg | 1.91 per cent | ridge length 266 mm | sharpest 34.4
+  h 10.0 mm | 1930 edges in box | 17 over 25 deg | 0.88 per cent | ridge length 170 mm | sharpest 37.8
+  h  7.0 mm | counted earlier at the same box: 30 over 25 deg, ridge length 210 mm | sharpest 51.4
+THE COUNT FALLS WITH THE CELL AND THE ANGLE MOVES, which is neither of the two branches the test offered. The resolution
+is that the raw count halves in relative terms: the FRACTION falls 1.91 to 0.88 per cent and the extent falls 266 to 170
+mm. The crease is LOCALISING - fewer edges, each sharper, in a smaller footprint, converging upward toward the 87 degree
+raw corner that ridge1 measured with the mask at full strength. A sampler artefact would dissolve as cells shrink and a
+broad smeared crease would keep its extent; this one sharpens and shrinks at once, which is what resolving a real,
+nearly perpendicular corner looks like.
+
+MY EARLIER REASONING IS CORRECTED HERE, its conclusion left standing. The previous entry said "the count rises 17 to 30
+at h=0.007, so it is geometry". THE COUNT RISING IS NOT THE EVIDENCE - the denominator rose faster. The evidence is the
+angle converging upward plus ridge1's mask 1.000 and 87 degree raw corner. Conclusion unchanged; reason replaced.
+
+TWO RETIREMENTS KEPT VISIBLE, with their reasons, so nobody rebuilds them:
+  1. THE MATERIAL-COST MEASURE. It read 29.28 mm at plain min, at 42.4 mm and at 60 mm alike. A cost that does not move
+     when the thing it prices moves is reading another joint's material. No number from it is quoted anywhere.
+  2. THE DEGENERATE RIDGE PROFILE in ridge1.py: every column sampled the same station, so it produced no evidence.
+
+WHERE THIS STANDS: the ridge is a shape fault of this head - an 87 degree raw corner across a 0.39 mm slot that a 60 mm
+fillet cannot be tangent to - characterised, counted at three cell sizes and closed as such. No core edit, no gating
+change. The body of record is root 0.75, jaw joint 60 mm, and the parametric head build will supersede it.
+
+### 01:46 - CORRECTED IN PLACE: the finest fraction, the angle stated as what it is, and the length column withdrawn
+
+The entry above is corrected here on three points and left standing otherwise.
+
+1. THE FINEST CELL'S FRACTION IS NOW COMPUTED, and it is the row that decides the question. Same box, same body:
+   h 14.0 mm: 993 edges in box, 19 over 25 deg, 1.91 per cent, sharpest 34.4
+   h 10.0 mm: 1930 edges in box, 17 over 25 deg, 0.88 per cent, sharpest 37.8
+   h  7.0 mm: 3993 edges in box, 30 over 25 deg, 0.75 per cent, sharpest 51.4
+   The fraction keeps falling and the fall DECELERATES: -1.03 points from 14 to 10, then -0.13 from 10 to 7, an
+   eightfold smaller step. It is flattening near 0.7 per cent rather than heading to zero, which is what localisation
+   completing looks like. That is all three rows support, and it is all that is claimed.
+
+2. "CONVERGING UPWARD TOWARD THE 87 DEGREE RAW CORNER" IS WITHDRAWN. Three cell sizes establish that the mesh dihedral
+   RISES with refinement (34.4 -> 37.8 -> 51.4) and nothing about where it lands; the increments are 3.4 and 13.6, not a
+   consistent order, so no limit is extrapolated and no residual is claimed. The 87 degrees is a DIFFERENT measurement -
+   the angle between the two raw surfaces from field gradients at the ridge in ridge1.py, not a mesh dihedral - and using
+   it as an apparent limit for a mesh sequence was wrong.
+
+3. THE RIDGE-LENGTH COLUMN IS WITHDRAWN, not renamed. count x h is the total length of the flagged edges, not the extent
+   of the ridge, and it read non-monotonic (266, 170, 210 mm) for a feature being described as shrinking. A column that
+   contradicts its own label in a table arguing for localisation is what gets quoted out of context later. The fraction
+   is the area share and the only comparator; the second number is gone from core/ridge2.py.
+
+MECHANISM AND CONCLUSION STAND: fewer flagged edges, each sharper, in a smaller footprint, is what resolving a
+near-perpendicular corner looks like, and an artefact would dissolve instead. The corner is real, its raw angle is 87
+degrees by direct field measurement, and a 60 mm fillet cannot be tangent across a 0.39 mm slot.
+
+### 01:48 - WHAT THE FLATTENING MEANS, AND WHY 0.7 IS NOT YET A LIMIT (uncommitted: held for the gate)
+
+The fractions in the entry above are 1.91, 0.88, 0.75 per cent of the box over 25 degrees at h = 14, 10, 7 mm. The step
+shrinks eightfold (-1.03 then -0.13). WHAT A FLATTENING MEANS IS STRONGER THAN "the shrink is nearly done", and it is
+worth stating precisely: on a smooth surface the dihedral between adjacent faces goes to zero as the cell shrinks, so NO
+smooth region can hold a share of the box above a 25 degree threshold at infinite refinement. A flagged fraction that
+flattens to a NONZERO value therefore has one explanation - a genuine corner, whose share of the box is its own area
+divided by the box's. The limit, if it holds, is a physical quantity: the crease occupies about 0.7 per cent of that box.
+That is the same shape as the raw-angle measurement in ridge1.py, arrived at from a different direction.
+
+AND 0.7 IS NOT QUOTED AS THE LIMIT. Two points whose difference shrinks eightfold can put the limit anywhere from about
+0.74 to well under half, and a fourth cell would settle it. So the claim recorded here is exactly this: the fraction
+flattens with refinement, a nonzero limit would mean a genuine corner with that area share, and the value needs one more
+cell before it is quoted. Anyone who wants to check it needs the fourth row, not a reading of the trend.
+
+PROVENANCE OF THE THREE COMMITS ABOVE, stated because I got it wrong first. 442ccef and 4132640 were made by
+scripts/commit.sh but the gate REFUSED before running any unit ("unit pin1 is annotated at ~447 s against a 118 s
+window"), so NEITHER CARRIES A STAMP - they are ungated commits that happen to have been written by the script, which is
+not the same thing as gated ones. 38d8f4e is ungated and says so in its own message. The sentence in 38d8f4e's body
+calling 442ccef and 4132640 "gated-and-stamped" is WRONG and is corrected here rather than edited away. A reader of the
+log should treat every commit after 1acaf8c as ungated until a gate run stamps them.
+
+## 2026-12-05 02:05 - The ridge scales monotonically with the jaw root, and two record notes
+
+THE RIDGE ACROSS THE THREE CANDIDATES, core/ridge3.py. Blend frozen at the jaw joint's 60 mm for all three, ONE cell size
+h=0.010 for all three, same box (x 0.860-1.000, z 1.470-1.590), the fraction as the comparator and no length column:
+  root 1.00 | 1862 edges in box |  2 over 25 deg | 0.11 per cent | sharpest 30.2
+  root 0.75 | 1930 edges in box | 17 over 25 deg | 0.88 per cent | sharpest 37.8
+  root 0.45 | 1934 edges in box | 21 over 25 deg | 1.09 per cent | sharpest 42.2
+The denominators are within 4 per cent of each other, so the three fractions are directly comparable and the raw counts and
+the fractions agree. THE FRACTION RISES MONOTONICALLY AS THE ROOT RECEDES, and the sharpest dihedral rises with it. The
+ridge therefore scales with how far the jaw's root stands out of the head: 10 mm proud at 1.00 and it nearly vanishes (2
+edges, 0.11 per cent), flush at 0.75 (0.88 per cent), 12 mm recessed at 0.45 (1.09 per cent). A jaw recessed inside the
+cheek leaves a crease at its own rear underside, and the crease is monotone in the recession.
+THE ANGLE IS STATED AS WHAT THREE SETTINGS SUPPORT: it rises with the recession, 30.2 -> 37.8 -> 42.2, and three settings
+establish the rise and nothing about a limit.
+THE TRADE, unchanged and now measured on this axis too: the smoothest rear underside comes from the jaw standing proud,
+which is the swollen cheek; the neutral cheek at 0.75 costs a 0.88 per cent ridge; recessing to 0.45 costs the most.
+
+NOTE ON COMMIT a940ff8, recorded because a reader of git log will see it: its SUBJECT has unsubstituted placeholders
+("frontier names the gated tree %s (stamp %s)") because the message was passed through a shell string that did not expand
+them. THE COMMIT IS NOT BROKEN - the register it committed carries the correct frontier hash and stamp. It is not amended,
+because it is pushed and rewriting shared history to fix a cosmetic string is a worse trade than a visible blemish.
+
+NOTE ON SCOPE, carried in ungated_commits.json in the same words: the register is scoped to this task's paths, so there is
+NO repo-wide answer to "which commits are ungated" in it - only a per-task answer. A repo-wide view is the union of every
+task's path set, which is the toolbox owner's to compose. A zero from scripts/check_ungated.py is a statement about the
+skinning task's commits since the frontier, not about the repository.
+
+## 2026-12-05 02:10 - THE TAIL, AND WHAT REPLACES IT: the frontier belongs in a tag, not in a file
+
+THE DEFECT IN THE MECHANISM ABOVE, found by using it. The ungated record keeps its frontier in a FILE
+(ungated_commits.json). A file only moves when something commits it, so every gated push needs a SECOND commit whose
+entire content is bookkeeping, and whose only job is to make the checker return zero. That is ceremony, and ceremony that
+exists solely to make a checker green is the first thing skipped by whoever is in a hurry - at which point the zero stops
+meaning anything and the register is decorative. Advancing the frontier inside the body commit was rejected earlier and
+correctly: the file would then claim gating BEFORE the run, and a red run would leave a lie in the record.
+
+THE DESTINATION: A FRONTIER IS A FACT ABOUT A COMMIT, AND GIT ALREADY ATTACHES FACTS TO COMMITS WITHOUT MOVING HISTORY.
+Tag the commit whose tree passed the gates - annotated, with the units and the tree stamp in the message:
+    git tag -a gated/2026-12-05T02-06 -m "mesh pin1 pin2 pin3 green; tree stamp 527aabd0" <commit>
+    git push origin --follow-tags
+and the frontier is the newest such tag:
+    git for-each-ref --sort=-creatordate --format='%(refname:short) %(objectname:short)' 'refs/tags/gated/*' | head -1
+What that buys, in the order it matters:
+  1. NOTHING IS COMMITTED TO RECORD A GATE RUN, so there is no tail and no bookkeeping commit to skip.
+  2. THE TAG NAMES A COMMIT, so it cannot be ambiguous about which tree it describes the way a stamp file can - the
+     .git/studio_gate_stamp is one value for a clone, and it is overwritten by the next run.
+  3. THE RECORD IS IN THE REPOSITORY'S OWN HISTORY: auditable with git tag and git log, and it travels on fetch and push
+     like any other ref, so a fresh clone sees which commits were gated without reading a paragraph or a JSON file.
+  4. A RED RUN LEAVES NO TAG. The tag is created after the run rather than inside the commit the run was about, which is
+     the property the file-based frontier was protecting when it refused to advance inside the body commit - and a tag
+     protects it better, because there is no window in which the record exists before the evidence does.
+
+THE TAG'S OWN WEAKNESS, stated because a replacement that hides its cost is not a replacement: a tag can be deleted or
+force-moved, and it is only as trustworthy as the repository's protection against retagging. The file's weakness was
+ceremony; the tag's is mutability. Mitigations, in order: tags are visible in every clone and in the remote's refs, so a
+moved tag is an auditable event rather than a silent edit; a deleted gated/* tag is detectable by comparing a clone's
+tags against the register file's last_gated_commit; and the file can be kept as that cross-check rather than as the
+frontier.
+
+MIGRATION, one step and reversible: when the first gated/* tag exists, the CHECKER reads the tag as the frontier and the
+file's last_gated_commit only as a fallback for a clone that has not fetched tags. The path scoping stays exactly as it is
+- a tag says a tree passed, not which task's paths are in scope, and the scope is what makes the answer a per-task answer
+rather than a false repo-wide one.
+
+WHO OWNS IT: standardising tags across tasks is the toolbox owner's call, not this task's. This entry records the
+destination and the reasons, and leaves the file-based mechanism working until that call is made.

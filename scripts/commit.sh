@@ -20,13 +20,14 @@ MODE="full"; ALLOW_DRIFT=""; DRIFT_NOTE=""   # ALWAYS BOUND: it is printed on th
                                          # it killed the script AFTER a successful push and BEFORE post_push_checks: every push read as a
                                          # failure and every careful agent re-ran both gates for nothing. A success path that cannot reach
                                          # its own post-check reports failure.
-_args=(); ALLOW_DEL=()
+_args=(); ALLOW_DEL=(); PATHS=()
 for _a in "$@"; do
   case "$_a" in
     --gates) MODE="gates" ;;
     --push)  MODE="push" ;;
     --allow-drift) ALLOW_DRIFT="1" ;;
     --allow-deletion=*) ALLOW_DEL+=("${_a#--allow-deletion=}") ;;
+    --paths=*) IFS=',' read -r -a _pp <<< "${_a#--paths=}"; for _p1 in "${_pp[@]}"; do [ -n "$_p1" ] && PATHS+=("$_p1"); done ;;
     *) _args+=("$_a") ;;
   esac
 done
@@ -74,12 +75,46 @@ export GIT_TERMINAL_PROMPT=0
 # commit of pin_costs.json moves HEAD between two --gates calls and silently invalidates the units that already ran.
 tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | grep -vE '(^| )(scripts/pin_costs|scripts/pin_state)\.json$' ; } | git hash-object --stdin ); }
 BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
-# NOBODY'S HALF-FINISHED WORK RIDES IN SOMEBODY ELSE'S COMMIT. This was "git add -A", which stages every other agent's partial edits AND
-# every untracked file in a tree that nineteen agents share: measured tonight, a commit reached origin inside another agent's push while
-# its own push path refused, and five commits between 20:41 and 20:48 carried one agent's files under another agent's message. -u stages
-# TRACKED modifications only. A new file is staged explicitly with 'git add <path>' before this script runs, and the untracked ones are
-# NAMED below rather than swept in silently - a file that is not in the commit should be a fact the committer can see.
-"${G[@]}" add -u
+# STAGING IS A FULL-MODE ACT ONLY. --gates and --push must be able to run on a tree with nothing staged: the first
+# version of this refusal fired in --gates mode and told a gate run to name the files it was committing. A check that refuses
+# the mode that runs it is the same fault as a bound that cannot fire.
+if [ "$MODE" = "full" ]; then
+# NOBODY'S HALF-FINISHED WORK RIDES IN SOMEBODY ELSE'S COMMIT, AND THE SCRIPT NO LONGER DECIDES WHAT IS YOURS. It was "git add -A",
+# then "git add -u": both still stage every other agent's partial edits in a tree nineteen agents share, and -u still sweeps a loose
+# change into somebody else's commit under somebody else's message. The skinning agent hit exactly that tonight and had to choose between
+# committing ungated and losing its own change into another agent's changeset. A tool that cannot tell whose change it is must not
+# report success for a transaction it did not understand, so now the commit carries ONLY the paths this agent names:
+#   bash scripts/commit.sh "msg" --paths=core/rail1.py,core/test_rail_arc.py     (repeatable; STUDIO_PATHS=... also works)
+# or a pre-staged index (git add <paths> first, then no --paths). Anything else in the index REFUSES the commit and is named, because in
+# a shared tree an extra staged path is somebody else's work and absorbing it is the fault, not the convenience.
+if [ "${#PATHS[@]}" -gt 0 ]; then
+  if ! "${G[@]}" add -- "${PATHS[@]}" 2>&1; then
+    echo "COMMIT BLOCKED: 'git add' failed for the path(s) named for this commit. Nothing was committed." >&2
+    exit 9
+  fi
+  _extra=""
+  while read -r _p; do
+    [ -z "$_p" ] && continue
+    _ok=0
+    for _a in "${PATHS[@]}"; do [ "$_a" = "$_p" ] && _ok=1; done
+    [ "$_ok" = "0" ] && _extra="${_extra} ${_p}"
+  done <<< "$(git -C "$ROOT" diff --cached --name-only)"
+  if [ -n "$_extra" ]; then
+    echo "COMMIT REFUSED: the index holds file(s) this commit did not name:${_extra}" >&2
+    echo "In a shared tree an extra staged path is somebody else's work, and absorbing it publishes their half-finished change under your message. Nothing was committed. Unstage what is not yours (git restore --staged PATH) or name it too if it is yours (--paths=...)." >&2
+    exit 9
+  fi
+else
+  if [ -z "$(git -C "$ROOT" diff --cached --name-only)" ]; then
+    echo "COMMIT REFUSED: no --paths were given and the index is empty, so this commit would have to guess which changes are yours. Nineteen agents share this tree; guessing is how one agent's work gets published under another agent's message. Nothing was committed." >&2
+    echo "  bash scripts/commit.sh \"msg\" --paths=path/one.py,path/two.py    (or: git add <paths> first, then no --paths)" >&2
+    echo "Tracked changes waiting in the tree, which are NOT necessarily yours:" >&2
+    git -C "$ROOT" status --porcelain | head -20 | sed 's/^/  /' >&2
+    exit 9
+  fi
+  echo "COMMITTING THE PRE-STAGED INDEX (no --paths named): $(git -C "$ROOT" diff --cached --name-only | grep -c . || true) file(s) already staged by this agent" >&2
+fi
+fi   # end: staging is a full-mode act only
 _un="$(git -C "$ROOT" ls-files --others --exclude-standard)"
 if [ -n "$_un" ]; then
   _un_n="$(printf '%s\n' "$_un" | grep -c . || true)"
@@ -140,7 +175,7 @@ fi
 # evidence for making it a hard stop rather than the argument for it.
 _staged_n="$(git -C "$ROOT" diff --cached --name-only | grep -c . || true)"
 if [ "$_staged_n" != "0" ]; then
-  echo "STAGED IN THIS COMMIT: ${_staged_n} file(s), carried from the working tree - nothing on the command line names them:" >&2
+  if [ "${#PATHS[@]}" -gt 0 ]; then echo "STAGED IN THIS COMMIT: ${_staged_n} file(s), the ones named for this commit:" >&2; else echo "STAGED IN THIS COMMIT: ${_staged_n} file(s) from the pre-staged index:" >&2; fi
   git -C "$ROOT" diff --cached --name-status | head -15 | sed 's/^/  /' >&2
   [ "$_staged_n" -gt 15 ] && echo "  ... and $(( _staged_n - 15 )) more" >&2
 fi
@@ -192,7 +227,7 @@ _window="${STUDIO_WINDOW:-118}"
 # refused by default; running it anyway is a deliberate, printed act, and what it produces if the bound kills it is UNOBSERVED
 # (exit 7), never red. Without an escape the refusal would block every push in the repo until somebody splits a pin at 2 a.m.
 if [ "${STUDIO_ALLOW_OVERSIZE:-}" = "1" ]; then
-  echo "OVERSIZE UNITS ALLOWED (STUDIO_ALLOW_OVERSIZE=1): the 30 per cent guard is DISABLED for this run. A unit that cannot report a verdict inside one window runs anyway, and a bound that kills it is UNOBSERVED (exit 7), not red." >&2
+  echo "OVERSIZE UNITS ALLOWED (STUDIO_ALLOW_OVERSIZE=1). THIS BYPASS TURNS OFF EXACTLY ONE GUARD: the WINDOW guard (a unit priced over 70 per cent of the ${_window:-118} s window). It does NOT turn off the BOUND guard (STUDIO_PIN_BOUND=${PIN_BOUND} s, which kills a unit that runs too long), the ceiling, the floor rule or the never-ran rule. A unit whose worst case exceeds the bound will be KILLED, and a killed bound is UNOBSERVED (exit 7), not red. If the run still refuses, the refusal names the guard that produced it and it is not this one." >&2
   _window="1000"
 fi
 _pin_scope_arg="--scope ${STUDIO_PINS_SCOPE_REF:-origin/main}"
@@ -322,7 +357,9 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then printf '%s\n' "$_ts" > "$_state"; fi
   _estline=""
   for _u in $_seq; do _estline="${_estline} ${_u}~$(_est_of "$_u")s"; done
-  echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
+  if [ "${#PATHS[@]}" -gt 0 ]; then echo "PATHS NAMED (the commit carries only these): ${PATHS[*]}" >&2; fi
+echo "RE-CUT PATH: ${_raise} re-cut(s) this run; the path has only been seen to fire when that number is above zero." >&2
+echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
   _gate_out=""; _pin_out=""; _failed=""; _report=""
   for _u in $_seq; do
     if _done_p "$_u" "$_state"; then
@@ -345,7 +382,7 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     elif [ "$_e" -gt "$(( _window * 7 / 10 ))" ]; then
       _solo_note=""
       case "$_plan" in *"group $(( ${_u#pin} ))/"*) _cnt="$(printf '%s\n' "$_plan" | awk -v k="${_u#pin}" '$2 ~ "^"k"/" {n=split($0,a,","); print n}')"; [ "$_cnt" = "1" ] && _solo_note=" This unit is a SINGLE pin: --of cannot split it any further, so the PIN itself has to be split - it can never report a verdict inside one window at this cost." ;; esac
-      echo "REFUSED: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound.${_solo_note} The loud escape, if it must run anyway: STUDIO_ALLOW_OVERSIZE=1 (a bound that then kills it is exit 7, UNOBSERVED, not red)." >&2
+      echo "REFUSED BY THE WINDOW GUARD: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound.${_solo_note} The loud escape, if it must run anyway: STUDIO_ALLOW_OVERSIZE=1 (a bound that then kills it is exit 7, UNOBSERVED, not red)." >&2
       exit 8
     fi
     _eb="$_e"

@@ -2192,3 +2192,112 @@ KNOWN DEVIATION TO CARRY ON THE SHEET: at n = 2.0 the built trunk radius is 0.55
 5.4 per cent of height. Real trees of that size are 3-4 per cent, so it is plausible now instead of 14.8 per cent, and
 still about a third fat. Not chased; state the number on the face so a reader who measures it off the picture finds it in
 the caption.
+
+## PARAMETER READER (engine/params.py) AND THE FIRST SHOOT-LENGTH EXPERIMENT WITH A PHYSICAL TRUNK
+THE READER, and why it is not the goal: every build now prints "PARAMETERS RESOLVED (N set, all read)" with the values it
+actually used, and stops if a build parameter is set in the environment that no source file reads. The check is a static
+scan for os.environ.get('KEY' so it cannot drift from the code. Verified both ways: 42 keys set and all read on a normal
+build; TIP_BOGUS=1 stops the build with the key named. This exists so the shoot-length experiments are reproducible - the
+experiments are the goal, the reader is what makes them trustworthy.
+A TIP CARRIES AN AREA, NOT A RADIUS: PIPE_TIP_AREA declares the total tip area and the tip radius falls as 1/sqrt(N), so
+the trunk stops depending on sampling. 0.03675 m2 reproduces the baseline exactly (1,492 tips -> r 0.00280 m).
+FIRST EXPERIMENT, trunk physical in both arms (n = 2.00, tip area 0.03675), leaf layer untouched at 40 per metre:
+  arm                        tips  shoot m  crown H  footprint  occupancy  m/m2   twig+fine  leaves   LAI(occ)  LAI(env)
+  baseline 12k r0.40 V0.002  1,492    983.0   12.09 m    85.1 m2     2.2%    11.53    614.4    21,249    0.55      0.25
+  rate 1.60 48k VMIN 0.0005  7,536  3,614.0   10.15 m   136.8 m2     3.9%    26.42   2,702.0   96,343    1.54      1.12
+LAI is stated against BOTH denominators because the user caught one denominator swap already: occupied cells (0.25 m grid)
+and the envelope circle (187.5 m2). Shoot length per crown area is 2.3x, LAI 2.8x, occupancy 1.8x, triangles 4.5x.
+Per order in the candidate: secondary 274 / 697.3 m (19.3%), twig 1,280 / 1,264.4 m (35.0%), fine 5,954 / 1,437.7 m
+(39.8%). Fine share rose 32.9 -> 39.8 per cent: the extra length is terminal, which is what capability A asked for.
+SMALL COUPLING FOUND: PIPE_N moves the graph length by 0.2 per cent (983.0 at n 1.60, 981.1 at n 2.00) because radii feed
+the tip-taper stage. Worth knowing before anyone reads a 0.2 per cent length difference as growth.
+
+## A RUNAWAY SHOOT, GATED; AND WHERE THE LEAF COUNT COMES FROM
+RUNAWAY: at TIP_DEP_RATE 2.40 with a 72,000 node budget the growth let ONE primary branch run to 40,417 nodes and
+z = 3,373 m - a 2.7 km tree grown from a 12 m crown - because that tip's vigour never fell below the floor and nothing
+counted how far it had gone. Gated in the build: no single branch may hold more than 20 per cent of the nodes, and the
+gate names the branch, its node count, its share and its top z. Verified both ways - rate 2.40 stops with the message,
+the working configuration builds unchanged.
+ALSO: at TIP_VMIN 0.0005 the node budget above about 48,000 is INERT - budgets of 60,000 and 72,000 both produced the same
+47,601-node build. The vigour floor binds before the budget does, so a larger budget at that floor measures nothing.
+LEAF COUNT, the 15 per cent the user's audit question is about: 40 leaves per metre over 460.8 m planted gives 18,432
+leaves. The projection is 21,249 = 18,432 + 3 per one-node spur (939 spurs = 889 fine + 50 twig) = 2,817. The measured
+leaf layer at the same settings produced 21,469, 1.0 per cent above the projection, because each branch gets
+ceil(L x 40) leaves and 1,209 short branches round up. So nothing is placed outside twig and fine, the 25 per cent start
+skip is applied per branch, and the count is spacing + spur clusters + rounding. The audit's 460.8 m remains the correct
+denominator for the spacing rule; the count carries two declared additions.
+COST TO CARRY ON THE CANDIDATE ROW: crown height falls 12.09 -> 10.15 m as the rate rises. That is a regression against the
+12 m target, not a side effect, and it belongs beside the 5.4 per cent dbh.
+NEXT: hold the crown and raise the shoot inside it. Footprint is the number to watch, because it is what has been diluting
+the density: shoot grew 3.7x while the footprint grew 1.6x.
+
+## THE DECLARED GROWTH VOLUME WAS NEVER A BOUND, AND SHORTER STEPS REACH LAI 2-4
+VOLUME GATE (physical, beside the 20 per cent node-share cap): every build now prints how far the crown has grown past the
+declared attractor box, and a crown past CROWN_TOL (default 3.0) stops the build naming the branch, the radius, the height
+and the multiple.
+THE UNCOMFORTABLE MEASUREMENT: the declared box is z 5.20-11.40 with radius 5.90, and the working tree's crown is
+10.40-22.52 with radius 7.7 - an overshoot of x1.98 in height and x1.31 in radius. So the attractors have only ever biased
+the direction of growth; nothing stopped a shoot leaving the volume, which is exactly the failure the runaway exposed.
+BUDGET INERT NOTICE: when growth stops more than 10 per cent short of TIP_NODES the build prints that the budget is inert
+at that vigour floor and names the node count at which it stops mattering.
+SHORTER STEPS INSIDE THE SAME RATE REACH THE TARGET. rate 1.60, 48,000 nodes, VMIN 0.0005, n 2.00, tip area 0.03675:
+  step   length   crown H  footprint  occupancy  m/m2   twig+fine  leaves   LAI   tris    overshoot r/z
+  0.090  3,614.0   10.15 m   136.8 m2     3.9%    26.42   2,702.0   96,343  1.54  770,744   - / -
+  0.060  2,578.6    7.98 m    64.6 m2     7.9%    39.94   2,112.7   74,328  2.51  594,628   0.90 / 1.61
+  0.045  2,006.1    7.18 m    46.9 m2     7.4%    42.80   1,643.1   57,236  2.67  457,893    - / -
+So LAI 2.51 at step 0.06 is inside his 2-4 band and the shoot density 39.94 is inside 23-46, with occupancy 7.9 per cent
+against 2.2 at the baseline. THE COST IS CROWN HEIGHT: 7.98 m against the 12 m target, so the same branching law is being
+measured on a smaller crown. That is the thing to fix next, not the rate.
+LAI AND SHOOT DENSITY ARE THE SAME TARGET IN DIFFERENT UNITS: LAI = 40 leaves/m x 0.75 planted x 0.002184 m2 per leaf x
+density = 0.0655 x (m of shoot per m2). LAI 2-4 therefore IS 30-61 m/m2, which is the user's 23-46 band from the other side.
+
+## Correction: the LAI/density ratio is not a conversion (2026-12-05)
+The two lines above state LAI = 0.0655 x shoot per m2 and call it the same target in different units. That is wrong at
+the precision it claims. Checked against the rows in this log: 39.94 x 0.0655 is 2.62 and the row says 2.51; the
+baseline row gives 0.047 and the step 0.06 row gives 0.063. The ratio varies row to row because the spur cluster (3
+leaves per one-node twig) and per-branch ceil rounding break the linearity. It is a diagnostic with a range, not a
+conversion, and the audit now prints it as one. The bands are still the bands: LAI 2-4 and 32-64 m/m2 are both stated
+and both checked, and neither is derived from the other.
+
+## The coupling, stated as the mechanism (2026-12-05)
+A lineage survives a number of nodes set by vigour decay: competition per node, times apical 0.78 at each fork. Its
+length is nodes x step. Total shoot is nodes x step. So crown height and total shoot both ride on step, and shortening
+the step to buy shoot shrinks the crown by the same factor. Measured at rate 1.60, 48k, VMIN 0.0005: step 0.09 gives a
+10.15 m crown, 0.06 gives 7.98 m, 0.045 gives 7.18 m. No amount of rate or budget tuning can satisfy both bands at
+once. The lever has to change the footprint at an unchanged node count.
+
+## Width is that lever (2026-12-05)
+The footprint is the dilutor and the crown was squat: 10.15 m tall on a 6.60 m equivalent radius, height/radius 1.54,
+where a real tree of that height is 3 to 4. Halving the radius quarters the footprint. All rows below are step 0.09,
+rate 1.60, 48k nodes, VMIN 0.0005, PIPE_N 2.0, leaves untouched at 40 per metre:
+
+  row      up_tip  out   droop  ang_order  crown   footprint  R equiv   shoot      m/m2    LAI   leaves   verdict
+  base     0.20    0.07  0.30   6          10.15 m  136.8 m2   6.60 m   3,614.0    26.42   1.54   96,343  FAIL
+  mild     0.35    0.05  0.20   4          12.05 m   51.6 m2   4.05 m   2,268.8    43.95   2.47   58,347  PASS
+  mild45   0.45    0.05  0.20   4          11.44 m   37.2 m2   3.44 m   2,136.2    57.35   3.25   55,395  PASS
+
+Crown height is above the fixed z 10.40, the reference every other row in this log uses. Footprint fell 62 and 73 per
+cent while shoot fell only 37 and 41, so density rose 1.66x and 2.17x. No leaf parameter moved.
+
+## Two height references, 6.2 m apart (2026-12-05)
+The crown base was the literal 10.40 m in the audit. The build declares its first lateral socket at z 4.20, and the
+trunk top is z 10.40 in every build so far. The same crown therefore reads 12.05 m or 18.25 m depending on the
+reference, and the 11-13 band was declared against the fixed z. The audit now prints both heights and two verdicts, and
+the mild row PASSES on the fixed z and FAILS on the declared socket (18.25 m). Which reference the band belongs to is
+a decision, not a measurement: the socket base would need the band at 17.2-19.2 to mean the same crown.
+
+## Five controls that did not do what they looked like (2026-12-05)
+One fault with five instances: a value named in one place and read in another, with nothing checking that the read
+resolves to the value named.
+1. TIP_FORK, overwritten by the lateral-density law and never read: 0.85 / 0.45 / 0.25 built identical trees. Now raises.
+2. The minimum-stroke radius: NET was never passed, so the 1 px floor never fired.
+3. PIPE_N, a constant in the code while the environment looked like it set it.
+4. A hardcoded "n 1.60" in a print, so the sheet named an exponent the build did not use.
+5. The budget-inert notice read a bare TIP_NODES that does not exist in that scope, so the path that exists to warn
+   would have died with NameError instead of printing.
+
+## The runaway is a defect in the law, not a bad setting (2026-12-05)
+Direction knobs that push tips out of the populated crown let an order-14 lineage leave the competition field, where
+nothing decays its vigour, and it then marches until the node budget ends: 2,216.8 m at 24,900 nodes with up_tip 0.60,
+1,027.1 m at 10,633 nodes with step 0.10 on the width arm. The guard stops the build so no wrong picture ships, but the
+law's only death condition is neighbours. A general engine needs an autonomous cost of extension.

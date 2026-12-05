@@ -93,7 +93,10 @@ JAW_ROOTX = float(os.environ.get('HJAW_ROOTX', '0.0'))
 # half of the jaw - the muzzle - is bit-identical at any setting. Added for the cheek/angle defect: the
 # jaw's root radius is 82 mm and the head is 26.75 mm half-wide at the height where the jaw leaves (z 1.53),
 # so the root is 46 mm proud and its surface exits the head's side along a crossing ring.
-JAW_ROOTR = float(os.environ.get('HJAW_ROOTR', '1.0'))
+# The RECORD value is 0.75 (main agent, 00:40 5 Dec: "proceed at root 0.75 as the record value"). The other two
+# candidates stay one variable away, because the re-test showed the root is a free shape decision with no blend
+# penalty attached (smoothest at 1.00, worst at 0.45) - preserved for comparison, not chosen.
+JAW_ROOTR = float(os.environ.get('HJAW_ROOTR', '0.75'))
 
 
 def jaw_section(u):

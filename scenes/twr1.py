@@ -794,6 +794,88 @@ if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-su
         _mid = _jamb[len(_jamb) // 2]
         _sag_ap = float(np.linalg.norm(np.cross(_mid - _jamb[0], _chord_v)) / max(np.linalg.norm(_chord_v), 1e-12))
         _r0 = float(np.linalg.norm(_out[_k0][_j0][:2])); _r1 = float(np.linalg.norm(_out[_k1][_j0][:2]))
+        # THE LEAN DECOMPOSED, because the section drawing needs to know whether the 0.0635 m is the wall leaning
+        # (a parallelogram void) or the section rotating under a fixed theta (a different object entirely).
+        #   total   : radius at the head row minus radius at the sill row, at the SAME theta   - measured
+        #   twist   : radius change for the twist over the same height at a FIXED u            - measured
+        # The remainder is the radius profile narrowing at a fixed material angle. It is a difference of two measured
+        # quantities, so it is a residual and is labelled as one; the twist term is the independent measurement that says
+        # whether the lean is the rotation or the profile.
+        # THE LEAN, AS VECTORS PROJECTED ONTO THE OPENING'S OWN NORMAL. Adding scalars measured along different directions
+        # is arithmetic on quantities with different meanings, which is why the first version failed its closing check by
+        # 0.033 m and why adding a fourth term to close it would have been fitting. Each contribution is a vector here and
+        # every one is projected onto the same normal before anything is added.
+        _zlo, _zhi = OPEN_Z - OPEN_H / 2.0, OPEN_Z + OPEN_H / 2.0
+        _ulo, _uhi = u_at_z(_zlo), u_at_z(_zhi)
+        _n0v = np.asarray(_an0, float)
+        _Pl = np.asarray(surface_point(_ulo, _thc), float); _Ph = np.asarray(surface_point(_uhi, _thc), float)
+        _Clo = np.asarray(_rail_at(_ulo)[0], float); _Chi = np.asarray(_rail_at(_uhi)[0], float)
+        _dP = _Ph - _Pl
+        _dC = _Chi - _Clo
+        _rlo = float(np.linalg.norm(_Pl - _Clo)); _rhi = float(np.linalg.norm(_Ph - _Chi))
+        _nl = (_Pl - _Clo) / max(_rlo, 1e-12); _nh = (_Ph - _Chi) / max(_rhi, 1e-12)
+        _v_rad = (_rhi - _rlo) * _nh            # the radius itself changing, along the upper radial direction
+        _v_dir = _rlo * (_nh - _nl)             # the radial DIRECTION turning at the lower radius
+        _pC, _pR, _pD, _pT = float(_dC @ _n0v), float(_v_rad @ _n0v), float(_v_dir @ _n0v), float(_dP @ _n0v)
+        print('[aperture] LEAN AS VECTORS, each projected onto the opening normal: centre drift %+.5f m | radius %+.5f m | '
+              'radial direction turning %+.5f m | sum %+.5f m | the surface\'s own departure %+.5f m | residual %+.2e m. '
+              'The sum closes by construction (it is the same vector taken apart), so it checks the arithmetic and not the '
+              'physics: the content is the three projected terms and their signs, and the direction term is the one the '
+              'first, scalar version could not see' % (_pC, _pR, _pD, _pC + _pR + _pD, _pT, _pC + _pR + _pD - _pT), flush=True)
+        # THE FACE ACROSS THE OPENING'S HEIGHT, SAMPLED. A decomposition says how far the face moves between the sill and the
+        # head and nothing at all about whether it moves along a straight line. A face that translates linearly is a plane at
+        # an angle; a face that translates in steps is a stack of vertical panels; a face that bulges is neither. The section
+        # drawing is a different object in each case, and only the samples can say which one this wall is. Every position is
+        # projected onto the opening normal, so they are all measured along one direction and can be compared.
+        _zs = np.linspace(_zlo, _zhi, 21)
+        _xs = np.asarray([float((np.asarray(surface_point(u_at_z(_z), _thc), float) - _Pl) @ _n0v) for _z in _zs])
+        _xs_in = np.asarray([float((np.asarray(surface_point(u_at_z(_z), _thc), float)
+                                    - np.asarray(_plan_normal(u_at_z(_z), _thc), float) * SHELL_T - _Pl) @ _n0v)
+                             for _z in _zs])
+        _dz = _zs - _zlo
+        _A = np.column_stack([_dz, np.ones_like(_dz)])
+        _coef = np.linalg.lstsq(_A, _xs, rcond=None)[0]
+        _res = float(np.abs(_xs - _A @ _coef).max())
+        _step = float(np.abs(np.diff(_xs)).max())
+        _thk = np.abs(_xs - _xs_in)
+        _ang = math.degrees(math.atan2(abs(float(_coef[0])), 1.0))
+        print('[aperture] SHEAR PROBE, the outer face sampled at 21 heights between sill and head, positions projected onto the '
+              'opening normal: %.5f m at the sill to %.5f m at the head, over %.3f m of rise. Straight-line fit slope %+.5f m/m '
+              '= %.2f deg from vertical, largest departure from that line %.5f m, largest step between samples %.5f m. The inner '
+              'face stands %.4f to %.4f m from the outer face along the same normal. Positions every %.2f m: %s'
+              % (_xs[0], _xs[-1], _zhi - _zlo, float(_coef[0]), _ang, _res, _step, float(_thk.min()), float(_thk.max()),
+                 (_zhi - _zlo) / 20.0, ' '.join('%+.4f' % v for v in _xs[::2])), flush=True)
+        _chord_v = _jamb[-1] - _jamb[0]
+        _mid = _jamb[len(_jamb) // 2]
+        _sag_ap = float(np.linalg.norm(np.cross(_mid - _jamb[0], _chord_v)) / max(np.linalg.norm(_chord_v), 1e-12))
+        _r0 = float(np.linalg.norm(_out[_k0][_j0][:2])); _r1 = float(np.linalg.norm(_out[_k1][_j0][:2]))
+        # THE LEAN DECOMPOSED, because the section drawing needs to know whether the 0.0635 m is the wall leaning
+        # (a parallelogram void) or the section rotating under a fixed theta (a different object entirely).
+        #   total   : radius at the head row minus radius at the sill row, at the SAME theta   - measured
+        #   twist   : radius change for the twist over the same height at a FIXED u            - measured
+        # The remainder is the radius profile narrowing at a fixed material angle. It is a difference of two measured
+        # quantities, so it is a residual and is labelled as one; the twist term is the independent measurement that says
+        # whether the lean is the rotation or the profile.
+        _zlo, _zhi = OPEN_Z - OPEN_H / 2.0, OPEN_Z + OPEN_H / 2.0
+        _ulo, _uhi = u_at_z(_zlo), u_at_z(_zhi)
+        _dtw = math.radians(TWIST_TOTAL_DEG) * (_uhi - _ulo)
+
+        def _rad(u_, th_):
+            _P = np.asarray(surface_point(u_, th_), float)
+            _C = np.asarray(_rail_at(u_)[0], float)
+            return float(np.linalg.norm(_P - _C))
+
+        _r_lo = _rad(_ulo, _thc); _r_hi = _rad(_uhi, _thc)
+        _total = _r_hi - _r_lo
+        _twist_t = _rad(_uhi, _thc) - _rad(_uhi, _thc + _dtw)
+        _resid = _total - _twist_t
+        _Clo = np.asarray(_rail_at(_ulo)[0], float); _Chi = np.asarray(_rail_at(_uhi)[0], float)
+        _drift = float((_Chi - _Clo) @ np.asarray(_an0, float))
+        print('[aperture] LEAN DECOMPOSED over the %.2f m opening height, all three measured along the opening\'s own '
+              'normal: RING-CENTRE DRIFT %+.5f m (the rail\'s own centre moves laterally as it rises) | RADIUS change at a '
+              'fixed theta %+.5f m | TWIST term %+.5f m for %.4f rad of rotation (zero at the flat, where the radius is '
+              'stationary in theta) | the three sum to %+.5f m against the %.5f m departure from the flat drawing plane'
+              % (OPEN_H, _drift, _total, _twist_t, _dtw, _drift + _total + _twist_t, 0.05983), flush=True)
         print('[aperture] JAMB MEASURED, both numbers between the same two points: chord %.4f m, arc along the ring %.4f m, '
               'sagitta across the width %.5f m (arc - chord %.5f m) - the arc is measured, not solved, so it is not the '
               'solver\'s target. ACROSS THE HEIGHT the wall leans in: radius %.4f m at the sill row and %.4f m at the head '
@@ -805,6 +887,44 @@ if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-su
               '%.3f m apart; the hole\'s outward normal %.3f against -y'
               % (_cen[0], _cen[1], _cen[2], _aP0[0], _aP0[1], _aP0[2], float(np.linalg.norm(_cen - _aP0)),
                  float(np.dot(_an0, np.array([0.0, -1.0, 0.0])))), flush=True)
+        # THE WITNESS. The frame translation in the decomposition is taken from the analytic rail, so it is a term in an
+        # identity and nothing outside that identity has confirmed it. Here the same displacement is taken from the BUILT
+        # GRID: the mean of each ring's own outer-skin vertices, which knows nothing about the rail, the centre or the
+        # decomposition. A centroid is not a rail centre - on a superellipse sampled uniformly in theta they are different
+        # points - so this checks the DISPLACEMENT between the two rings, not the two centres.
+        _mclo = np.asarray(_out[_k0], float).mean(0); _mchi = np.asarray(_out[_k1], float).mean(0)
+        _md = _mchi - _mclo
+        # THE THETA SWEEP. One meridian is a sample, and the section drawing is one meridian. If the tilt varies around the
+        # ring then the anchor's angle is peculiar to the anchor and a section drawn from it is not the facade's angle. Each
+        # meridian gets the same 21 samples and the same straight-line fit, so the numbers are comparable one to one.
+        _sweep = []
+        for _off in (-60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0):
+            _t_ = _thc + math.radians(_off)
+            # EACH MERIDIAN IS PROJECTED ONTO ITS OWN NORMAL, not onto the anchor's. The section is a superellipse, so the
+            # local normal swings by tens of degrees around the ring; projecting every meridian onto the anchor's normal
+            # would measure the lean through a cosine of that swing and report the swing, not the lean. That is the same
+            # error the scalar decomposition made, one level up, and it is the reason this loop is written twice.
+            _nl_ = np.asarray(_plan_normal(u_at_z(_zlo), _t_), float)
+            _x_ = np.asarray([float((np.asarray(surface_point(u_at_z(_z), _t_), float) - _Pl) @ _nl_) for _z in _zs])
+            _s_ = float(np.linalg.lstsq(_A, _x_, rcond=None)[0][0])
+            _r_ = float(np.abs(_x_ - _A @ np.linalg.lstsq(_A, _x_, rcond=None)[0]).max())
+            _sweep.append((_off, _s_, _r_))
+        _tilts = [math.degrees(math.atan2(abs(_s_), 1.0)) for _, _s_, _ in _sweep]
+        print('[aperture] THETA SWEEP, the same 21-sample fit on nine meridians from -60 to +60 deg off the anchor: %s deg off '
+              'plumb. Tilt runs %.2f to %.2f deg, a spread of %.2f deg, and the anchor at %.2f deg sits %s in that range. The '
+              'largest straight-line departure over the nine meridians is %.5f m, so every one of them is a slope and not a '
+              'curve. EACH MERIDIAN IS PROJECTED ONTO ITS OWN NORMAL: the section is a superellipse and the local normal '
+              'swings tens of degrees around the ring, so a sweep projected onto the anchor\'s normal would report that '
+              'swing and not the lean.'
+              % (' '.join('%+.0f:%.2f' % (o, t) for (o, _, _), t in zip(_sweep, _tilts)), min(_tilts), max(_tilts),
+                 max(_tilts) - min(_tilts), _tilts[_sweep.index([w for w in _sweep if w[0] == 0.0][0])],
+                 'at the minimum' if abs(_tilts[4] - min(_tilts)) < 0.01 else ('at the maximum' if abs(_tilts[4] - max(_tilts)) < 0.01 else 'inside'),
+                 max(r for _, _, r in _sweep)), flush=True)
+        print('[aperture] WITNESS from the built grid, not the rail: the sill row\'s own vertex centroid and the head row\'s '
+              'differ by (%+.5f, %+.5f, %+.5f) m, which projected onto the opening normal is %+.5f m against the rail\'s '
+              '%+.5f m - a difference of %+.5f m. A centroid of a theta-sampled superellipse is not a rail centre, so this '
+              'witnesses the displacement between the two rings and not either centre.'
+              % (_md[0], _md[1], _md[2], float(_md @ _n0v), _pC, float(_md @ _n0v) - _pC), flush=True)
         print('[aperture] one opening authored on the ring: %.2f m wide x %.2f m high (asked %.2f x %.2f), rows %d..%d '
               'of %d, arcs %d..%d of %d, no boolean'
               % (_cw, _ch, OPEN_W, OPEN_H, _k0, _k1, len(_US), _j0, _j1, len(_THS)), flush=True)
