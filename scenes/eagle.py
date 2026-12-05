@@ -55,6 +55,13 @@ TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
 SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
 TAIL_FAN = int(os.environ.get('ETAILFAN', '1'))
 TAIL_DROOP = float(os.environ.get('EDROOP', '12.0'))
+# MEASUREMENT SWITCH, not a shape knob: scales the tail plate's thin dimension, to test whether the 11 pinch vertices
+# along its midplane are the plate being one cell thick. Left at 1.0 in every build that is not that test.
+TAIL_THICK = float(os.environ.get('ETW', '1.0'))
+# MEASUREMENT SWITCH: 'implicit' declares the tail as a thin bone (the old path), 'explicit' meshes it as a closed
+# plate. Kept only for the A/B that judges the fix; the plate is the answer.
+TAIL_MODE = os.environ.get('TAIL_MODE', 'explicit')
+TAIL_ROOT_SINK = 0.026      # two cells at h 13 mm: the plate's root is buried in the rump, not laid against it
 PRIMARIES = int(os.environ.get('EPRIM', '1'))
 # THE PRIMARY ROW'S PLANFORM, as two numbers that decide the wing's aspect ratio. PRIM_ANG is the vane's axis
 # measured off the SPAN axis, hanging BACK: at 39 deg a 0.72 m primary puts the trailing edge 450 mm behind the
@@ -211,7 +218,7 @@ def lower_beak_section(u):
 def tail_section(u):
     """A fan: thin sagittally (w), wide laterally (h), widening towards the tip."""
     u = np.asarray(u, float)
-    w = 0.0090 - 0.0035 * u
+    w = (0.0090 - 0.0035 * u) * TAIL_THICK
     h = (0.030 + 0.055 * u ** 0.75)
     return (w, h, 2.6)
 
@@ -342,14 +349,8 @@ def wing_plan(c0, c1, k0, k1, cam=0.05, m=32, flip=False):
 
 
 
-def bones():
-    b = []
-    # the trunk: one cross-section, its size read off u, so the breast, the waist and the shoulder shelf are the
-    # section law rather than a second surface. w is the vertical half-size (B), h the lateral one (N).
-    b.append(S.Bone('trunk', [(-0.095, 0, 0.235), (-0.010, 0, 0.283), (0.060, 0, 0.315), (0.105, 0, 0.335)],
-                    trunk_section, shape=lambda u: np.repeat(egg_shape()[None], len(np.atleast_1d(u)), 0)))
-    b.append(S.Bone('neck', [(0.092, 0, 0.328), (0.122, 0, 0.372), (0.146, 0, 0.410)],
-                    neck_section, parent='trunk'))
+def tail_centreline():
+    """The tail's centreline, shared by the implicit bone and the explicit plate."""
     tp = np.array([(-0.093, 0, 0.237), (-0.250, 0, 0.178), (-0.410, 0, 0.108)])
     tp = tp[0] + (tp - tp[0]) * TAIL_SCALE
     # the bone stops INSIDE the fan: a carrier that shows beyond its plumage reads as construction, not as a bird
@@ -360,12 +361,56 @@ def bones():
     _lat0 = np.cross(np.array([0.0, 0.0, 1.0]), _ax0); _lat0 /= np.linalg.norm(_lat0)
     _rot = np.radians(TAIL_DROOP)
     _ax1 = _ax0 * np.cos(_rot) - np.cross(_lat0, _ax0) * np.sin(_rot)
-    tp = tp[0] + np.outer((tp - tp[0]) @ _ax0, _ax1)
+    return tp[0] + np.outer((tp - tp[0]) @ _ax0, _ax1)
+
+
+def tail_parts():
+    """THE TAIL AS ITS OWN CLOSED SOLID - a plate with a REAL EDGE, meshed rather than sampled.
+
+    Why: at 13 mm thick the tail was one cell, and the extractor produced eleven pinch vertices along its midplane
+    (two sheets meeting at a point, which makes chi odd). Refining to h = 10 mm did not remove them, it MOVED them to
+    the plate's edges - so the fault is a feature size, not a resolution setting, and no h removes it. The plate is
+    authored with its own edge, so there is no crease for the extractor to fail on and no edge radius that has to fit
+    inside the thickness (a two-cell radius, 26 mm, does not fit in a 13 mm slab).
+
+    Not booleaned into the body: a component boundary inside another solid is not a seam anyone can see, and the
+    union is the one operation in this studio that is currently unproven.
+    """
+    import sweep1 as SP
+    tp = tail_centreline()
+    seg = np.linalg.norm(np.diff(tp, axis=0), axis=1)
+    cum = np.concatenate([[0.0], np.cumsum(seg)]) / max(float(seg.sum()), 1e-12)
+    t = np.linspace(0.0, 1.0, 13)
+    P = np.stack([np.interp(t, cum, tp[:, i]) for i in range(3)], 1)
+    sec = tail_section
+    w = np.array([float(np.atleast_1d(sec(u))[0]) for u in t])     # thin, vertical
+    h = np.array([float(np.atleast_1d(sec(u))[1]) for u in t])     # wide, lateral
+    e = float(np.atleast_1d(sec(0.0))[2])
+    # THE ROOT GOES INSIDE THE RUMP BY TWO CELLS. Left where the bone started - the trunk's own rear pole - the
+    # plate's end cap met the trunk's cap and the two surfaces pinched at two vertices (measured: 2, down from 11
+    # along the midplane). A solid that attaches to another has to be buried in it, not laid against it.
+    _d = P[0] - P[1]; _d /= max(float(np.linalg.norm(_d)), 1e-12)
+    P = np.vstack([P[0] + _d * TAIL_ROOT_SINK, P])
+    w = np.concatenate([[w[0]], w]); h = np.concatenate([[h[0]], h])
+    # the frame's E1 comes out LATERAL for a tail that runs aft, and E2 vertical, so the wide semi-axis goes first
+    return [SP.sweep_tube(P, h, w, n=28, e=e)]
+
+
+def bones():
+    b = []
+    # the trunk: one cross-section, its size read off u, so the breast, the waist and the shoulder shelf are the
+    # section law rather than a second surface. w is the vertical half-size (B), h the lateral one (N).
+    b.append(S.Bone('trunk', [(-0.095, 0, 0.235), (-0.010, 0, 0.283), (0.060, 0, 0.315), (0.105, 0, 0.335)],
+                    trunk_section, shape=lambda u: np.repeat(egg_shape()[None], len(np.atleast_1d(u)), 0)))
+    b.append(S.Bone('neck', [(0.092, 0, 0.328), (0.122, 0, 0.372), (0.146, 0, 0.410)],
+                    neck_section, parent='trunk'))
     # A tail is a FAN of rectrices: wide and thin, widening to the tip, and SQUARE-CUT at the end rather than
-    # round-capped - a round cap is what made it read as a blunt slab. The fan itself (separate feathers on this
-    # carrier) is the next piece; this is the carrier the fan will sit on.
-    b.append(S.Bone('tail', tp,
-                    tail_section, parent='trunk', cap='flat'))
+    # round-capped - a round cap is what made it read as a blunt slab. In explicit mode it is MESHED (tail_parts)
+    # rather than declared: at 13 mm thick it is one cell, and the extractor pinched eleven vertices along its
+    # midplane. The same centreline feeds both, so the two paths differ in mesher and nothing else.
+    if TAIL_MODE == 'implicit':
+        b.append(S.Bone('tail', tail_centreline(),
+                        tail_section, parent='trunk', cap='flat'))
 
     if STAGE >= 2:
         b.append(S.Bone('skull', [(0.138, 0, 0.412), (0.180, 0, 0.428), (0.218, 0, 0.430)],
@@ -814,6 +859,8 @@ def _build_once():
     parts = (eye_parts() if STAGE >= 2 else [])
     if STAGE >= 4 and FOOT_MODE != 'implicit':
         parts = parts + foot_parts()
+    if TAIL_MODE != 'implicit':
+        parts = parts + tail_parts()
     if STAGE >= 1 and TAIL_FAN:
         parts = parts + tail_fan()
     if STAGE >= 3 and PRIMARIES:

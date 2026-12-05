@@ -2315,3 +2315,34 @@ the scene, because the kernel agent is writing an adapter in front of it and tho
 THE OPEN QUESTION IT RAISES, queued behind the pinches and the handle count: can a SHEET's tip terminate at a single
 vertex met by a fan of the last row, instead of collapsing the last row? That is the same trick that removed the tube
 end's degenerate ring, and if it works on a sheet then PRIM_TIP_FLOOR goes away for a reason rather than by replacement.
+
+## The tail is an explicit plate, and the pinches fall 11 -> 2 to a different address (Saturday 5 December, 01:09)
+
+`tail_parts()` builds the tail as its own closed solid from the same centreline the bone used: a superellipse plate
+(e = 2.6, thin vertical, wide lateral, 13 stations) swept by core/sweep1, which gained a section exponent for this and a
+fifth pinned case - a plate at e 2.6 whose volume is 1.12 % of the analytic superellipse prism, closed, chi +2, 0
+degenerate, winding consistent. Not booleaned into the body, as directed: a component boundary inside another solid is
+not a seam anyone can see, and the union is the studio's unproven operation.
+
+MEASURED, EH=0.013 STAGE=5:
+
+  implicit tail   17,578 V 34,972 F 46 parts 49 components   11 pinch vertices along the plate's midplane, body chi -9
+  explicit plate  17,606 V 35,028 F 46 parts 49 components    2 pinch vertices, body chi +0 (EVEN - one handle)
+
+THE ELEVEN ARE GONE. The two that remain are NOT the tail: they sit at (-0.087, -0.029, +0.325) and (-0.087, +0.035,
++0.326), where the body field is +0.50 and +1.88 mm and the nearest declared features are humerusL 4.18 mm and trunk
+5.14 mm on one side, humerusR 3.39 mm on the other. That is the SHOULDER, where the wing's humerus root meets the
+trunk - the same class of fault at the next address, and the address the handle count already points at, since the body
+is now chi +0, i.e. genus one.
+
+They were there all along. The earlier runs listed six pinch vertices and the audit prints the first six, so the two at
+the shoulder were behind the tail's five in the queue of things it prints. A truncated list is not a short list.
+
+A ROOT HAS TO BE BURIED, NOT LAID AGAINST. The plate's first build put its root cap exactly on the trunk's rear pole -
+the same point - and pinched at two vertices. Sinking the root two cells (26 mm) inside the rump fixed it. That is the
+rule from the earlier entry applied to a solid instead of a sheet: overlap by more than a cell, and the cap disappears
+inside the body.
+
+THE PLATE, BY THE ORIENTATION LADDER the claws set: 394 V 784 F | boundary 0 | degenerate 0 | chi +2 | winding 0 |
+signed volume +3.3281e-04 m3 (POSITIVE). One closed component, and it is its own component in the build - it is not
+unioned into the body and it does not need to be.

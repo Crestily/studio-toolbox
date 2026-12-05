@@ -46,8 +46,12 @@ def _frames(P):
     return T, E1, E2
 
 
-def sweep_tube(P, R, ry=None, n=24):
+def sweep_tube(P, R, ry=None, n=24, e=2.0):
     """Closed solid swept along the polyline P (m,3) with semi-axes R (and ry, default R) per station.
+
+    `e` is the section's superellipse exponent: e = 2 is an ellipse, and a larger e squares the section off toward a
+    plate. A plate is what a tail is, and a plate with a real edge is the whole reason a tail gets meshed rather than
+    sampled - an extractor at one cell cannot hold a 13 mm slab's edge and pinches at its midplane.
 
     A station whose two radii are both 0 becomes a single vertex, and the surface meets it in a fan - so a claw
     tapers to a real point with no degenerate triangles and no tip floor."""
@@ -65,7 +69,14 @@ def sweep_tube(P, R, ry=None, n=24):
             idx = []
             for t in th:
                 idx.append(len(V))
-                V.append(P[i] + R[i] * np.cos(t) * E1[i] + ry[i] * np.sin(t) * E2[i])
+                c, s_ = np.cos(t), np.sin(t)
+                if e == 2.0:
+                    cx, cy = c, s_
+                else:
+                    k = 2.0 / e
+                    cx = np.sign(c) * abs(c) ** k
+                    cy = np.sign(s_) * abs(s_) ** k
+                V.append(P[i] + R[i] * cx * E1[i] + ry[i] * cy * E2[i])
             rings.append(idx)
     F = []
     # a terminal RING is closed by a fan to its own centre; a terminal POINT is closed by the side loop itself,

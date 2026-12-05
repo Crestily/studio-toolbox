@@ -68,6 +68,13 @@ def main():
     P4 = np.array([[0.0, 0.0, 0.0], [0.030, 0.0, -0.004], [0.060, 0.0, -0.008]])
     V, F = SW.sweep_tube(P4, np.array([0.0095, 0.0075, 0.0062]), n=n)
     ok &= case("blunt toe (ring end)", V, F)
+    # 5. a PLATE: a superellipse section, which is what a tail is. Volume against the superellipse prism.
+    from math import gamma
+    w5, h5, L5, e5 = 0.0063, 0.0743, 0.100, 2.6
+    P5 = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, L5 / 2], [0.0, 0.0, L5]])
+    V, F = SW.sweep_tube(P5, w5, h5, n=n, e=e5)
+    A = 4.0 * w5 * h5 * gamma(1 + 1 / e5) ** 2 / gamma(1 + 2 / e5)
+    ok &= case("plate (superellipse e2.6)", V, F, want_vol=A * L5, tol=0.03)
     print("PASSED" if ok else "FAILED")
     return 0 if ok else 1
 
