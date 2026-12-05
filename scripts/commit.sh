@@ -32,6 +32,7 @@ for _a in "$@"; do
 done
 set -- "${_args[@]+"${_args[@]}"}"
 STAMP="$ROOT/.git/studio_gate_stamp"
+STAMP_REF="$ROOT/.git/studio_gate_stamp.ref"
 MSG="${1:-}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
 GATE_BOUND="${STUDIO_GATE_BOUND:-100}"    # seconds. A gate with no bound is a gate that can be skipped by running out of clock. It was 60 s
                                          # against a mesh gate MEASURED at 46 s tonight: fourteen seconds of margin on a box that
@@ -73,7 +74,19 @@ export GIT_TERMINAL_PROMPT=0
 # commit of pin_costs.json moves HEAD between two --gates calls and silently invalidates the units that already ran.
 tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | grep -vE '(^| )(scripts/pin_costs|scripts/pin_state)\.json$' ; } | git hash-object --stdin ); }
 BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
-"${G[@]}" add -A
+# NOBODY'S HALF-FINISHED WORK RIDES IN SOMEBODY ELSE'S COMMIT. This was "git add -A", which stages every other agent's partial edits AND
+# every untracked file in a tree that nineteen agents share: measured tonight, a commit reached origin inside another agent's push while
+# its own push path refused, and five commits between 20:41 and 20:48 carried one agent's files under another agent's message. -u stages
+# TRACKED modifications only. A new file is staged explicitly with 'git add <path>' before this script runs, and the untracked ones are
+# NAMED below rather than swept in silently - a file that is not in the commit should be a fact the committer can see.
+"${G[@]}" add -u
+_un="$(git -C "$ROOT" ls-files --others --exclude-standard)"
+if [ -n "$_un" ]; then
+  _un_n="$(printf '%s\n' "$_un" | grep -c . || true)"
+  echo "NOT STAGED (untracked, NOT in this commit - 'git add <path>' first if it should be): ${_un_n} file(s)" >&2
+  printf '%s\n' "$_un" | head -15 | sed 's/^/  /' >&2
+  [ "$_un_n" -gt 15 ] && echo "  ... and $(( _un_n - 15 )) more" >&2
+fi
 if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
   "${G[@]}" reset -q -- docs/LOG.md
   echo "NOTE: docs/LOG.md changes NOT committed. Rule: nobody edits docs/LOG.md - append to your own LOG_<subject>.md at the repo root." >&2
@@ -418,6 +431,7 @@ fi
 
 if [ "$MODE" = "gates" ]; then
   tree_stamp > "$STAMP"
+  git -C "$ROOT" rev-parse HEAD > "$STAMP_REF"
   echo "GATES DONE (--gates): nothing was pushed. Stamp $(cut -c1-8 "$STAMP") written. Push it with: bash scripts/commit.sh --push"
   exit 0
 fi
@@ -433,6 +447,20 @@ if [ "$MODE" = "push" ] && [ -s "$STAMP" ]; then
     fi
   else
     echo "gate stamp matches: the gates ran on this exact tree ($(printf '%s' "$_now" | cut -c1-8))"
+  fi
+  # THE STAMPED TREE IS NOT THE PUSHED TREE WHEN SOMEBODY ELSE COMMITS IN BETWEEN. A stamp says "these gates ran on this tree", and the
+  # tree is HEAD plus the working tree: another agent's commit moves HEAD without changing a file this run touched, and their commit then
+  # carries OURS to origin inside their own push. Measured tonight: my --push refused on a stale stamp and the commit reached origin
+  # anyway, carried by another agent's push. So the commit the gate stamped is recorded, and a push whose HEAD is not that commit is
+  # refused by NAME. Discipline would have caught this once; a check catches it every time.
+  if [ -s "$STAMP_REF" ]; then
+    _gated="$(cat "$STAMP_REF")"; _headnow="$(git -C "$ROOT" rev-parse HEAD)"
+    if [ "$_gated" != "$_headnow" ]; then
+      echo "PUSH REFUSED: the gate stamped commit $(printf '%s' "$_gated" | cut -c1-8) and HEAD is $(printf '%s' "$_headnow" | cut -c1-8). The commit(s) between them were NOT gated by this run:" >&2
+      git -C "$ROOT" log --oneline "$_gated..HEAD" | head -10 | sed 's/^/  /' >&2
+      echo "  Re-run --gates on this tree, or push only the stamped commit. Another agent's push can carry yours to origin with no gate having run on it, which is why this is a refusal and not a warning." >&2
+      exit 8
+    fi
   fi
 elif [ "$MODE" = "push" ]; then
   echo "PUSH MODE (--push) with NO GATE STAMP: the gates have never been run by --gates in this clone, so this push carries no evidence." >&2

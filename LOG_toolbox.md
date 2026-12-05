@@ -1945,3 +1945,28 @@ and 502 assertions executed across the invocations, six units at STUDIO_PIN_UNIT
 THE RULE, as the parent put it, now standing: ONE MESSAGE PER CHANGE, WRITTEN AFTER READING THE DIFF, NOT BEFORE. A duplicate commit is
 visible in git log; a message that describes two changes as one is not, so the second failure is the worse one and the fix is to write
 the message from the diff rather than from memory of what you meant to do.
+
+## A stamp that proves nothing, closed with two checks (2026-12-05, 01:40)
+
+OBSERVED TONIGHT, and it is not an illustration of the shared-tree problem but a hole in the guarantee: my --push refused with a stale
+stamp (correct), and my commit reached origin anyway, carried inside another agent's commit.sh. So a commit can reach main with no gate
+having run on the tree that was pushed, and the stamp proves nothing, because the thing it stamped is not the thing that was pushed.
+
+1. NO MORE "git add -A". It stages every other agent's partial edits and every untracked file in a tree nineteen agents share; five
+   commits between 20:41 and 20:48 carried one agent's files under another agent's message. It is "git add -u" now: tracked
+   modifications only. A new file is staged explicitly with "git add <path>" before the script runs, and the untracked ones are NAMED
+   in the output ("NOT STAGED (untracked, NOT in this commit ...): N file(s)") rather than swept in silently.
+
+2. THE PUSH MUST BE THE COMMIT THE GATE STAMPED. --gates now writes the commit it gated to .git/studio_gate_stamp.ref, and --push
+   refuses when HEAD is not that commit, naming every commit in between and saying they were not gated by this run. It is a check, not
+   discipline, and it holds with --allow-drift too, which is exactly the case that let the ungated commit through.
+
+PROVED in a scratch clone, both: a run with one tracked edit and one untracked file committed only the tracked edit and printed the
+untracked file by name; and after --gates on 76ada0cb, an empty commit from "another agent" made --push --allow-drift refuse with
+"PUSH REFUSED: the gate stamped commit 76ada0cb and HEAD is 129bddfa. The commit(s) between them were NOT gated by this run:
+129bddf another agent's commit, ungated".
+
+WHAT THIS DOES NOT CLOSE, written down because it is the next hole: another agent's --gates run stamps THEIR tree, which contains my
+commit, and their pins are scoped to the diff against origin/main - so my files are in their scope and the mesh gate is whole-tree. The
+guarantee is therefore strong for my own push and indirect for somebody else's. Worktree-per-agent is the structural fix and it is now
+first on the queue, ahead of the eleven sheet1 sites.
