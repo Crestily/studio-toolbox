@@ -1762,3 +1762,24 @@ ANCHOR, printed: mesh_extract bmin (-1.0045, -0.3371, -0.2426), bmax (1.346, 0.3
 grid phase of foreHoofL, frac of (pos - bmin)/h: x 0.648, y 0.715, z 0.661. The earlier world-origin
 phases (0.2/0.5/0.4/0.0) stay withdrawn. bmin y = -bmax y, so L and R are mirror-phased in y only
 if the grid steps divide it; not verified for the right foot or hind feet.
+
+## The blend's added width, and the parameter that produces it (core/blend3_1.py, HFILLET env)
+
+h = 0.010, foreHoofL, field grid s = 1 mm (one setting). MUSCLE = 0.0 and JOINT_K names only head and
+ears in this scene, so the only blend parameter acting on the pastern/hoof junction is FILLET
+(Network default blend = 'fillet', radius = FILLET x the smaller section radius at the joint; read
+from the skin1 docstring, not traced in code). Falsification: change FILLET and re-measure.
+
+ ADDED width, blended minus raw, fa/ac mm:      z 70     z 80     z 90      z 100
+   FILLET 0.75 (scene default)                  0 / +2   0 / +6   +2 / +6    +3 / +10
+   FILLET 0.375                                 0 / 0    0 / 0    0 / 0     0 / +2
+   FILLET 0.0                                   0 / 0    0 / 0    0 / 0     0 / 0
+ (mesh vs blended stays within 1.7 mm in all three runs; mesh 60590 v at 0.375, 60900 v at 0.0.)
+
+So the +10 mm across at 100 mm IS the fillet: it halves and more when the radius halves and is zero
+at zero. That settles the cause. NOT DONE: the curvature radius at the junction compared against the
+fillet radius; the added width as a function of z above 100 mm; whether 10 mm is the intended pastern.
+
+PHASES, real anchor (pos - bmin)/h at h = 0.010: foreHoofR/L x 0.648, hindHoofR/L x 0.948, all four
+y 0.715 and z 0.661. So fore and hind differ in x by 0.3 cell and every other axis is shared: the
+1.9 mm sole spread is a spread over TWO close phases in one axis, a weak lower bound.
