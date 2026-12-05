@@ -735,7 +735,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
             # THE RIGHT FALLBACK IS THE SECTION-FOLLOWING CAP, not flat. Measured on a boxy section (n = 5) by the surface kernel:
             #   flat cap:            rim-corner error 29.9 mm, tangent jump 85 degrees
             #   the dome:            2.2 mm, 2.0 degrees - but its BOUNDARY is the ellipse, not the outline
-            #   section-following:  the outline's own boundary, and a real surface instead of an abrupt edge
+            #   section-following:  the outline's own boundary, and 2.233 / 2.345 / 1.837 mm max with medians 0.011 / 0.009 /
+            #                       0.004 across w/h 4 n5, w/h 4 n2 and w/h 1 n2 (7c63c55: the old 25 mm tip error was the tip
+            #                       SEARCH, five shrink samples on a surface with dz/dx about 6, not the cap's geometry)
+            # So the section-following cap is equal to the dome in the maximum, better in the median, and it CLOSES the mesh.
             # Flat has the right boundary and an 85 degree tangent jump, which is not a degraded cap but a discontinuity. So the
             # fallback follows the section, and the line says which cap was used. A cap is only right if it gets BOTH numbers.
             cap_limit = 1

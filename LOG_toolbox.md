@@ -430,3 +430,16 @@ the dome only where the section really is an ellipse. A cap is only right if it 
 each passed one and failed the other. Implemented as a per-call `cap_limit` so the RR sizing, the bbox margin and the cap branch
 all follow the same decision. Pinned: n=5 builds a real cap (field negative past the end) and says SECTION-FOLLOWING; an
 elliptical section and an elliptical outline build the dome and say nothing; cap='flat' stays flat; SWEEP_CAP=1 is the same cap.
+
+## 16:39 - phasebias: cached per (field, cell), on the verdict line, exams on and render loops off
+Parent's change: cache it, and the cost argument disappears. phase_bias(..., key=...) caches per (key, cell), where key is the
+caller's STABLE identity for the field and its parameters, not the object's identity - a rebuilt closure is a different object with
+the same field, so hashing id() would cache nothing while looking like it caches. verdict_line(field, lo, hi, h, key) returns the
+line, and is ON by default (PHASEBIAS=1, exams) and '' when disabled (PHASEBIAS=0 or enabled=False, render loops). Pinned: the first
+call pays two meshes, the second with the same key pays nothing, a different cell measures again, no key means no cache, and the off
+switch returns an empty string rather than a line of zeros.
+The three-way cap table is updated with the surface kernel's 7c63c55: the section-following cap's 25 mm tip error was the tip
+SEARCH (five shrink samples on a surface with dz/dx about 6), and it now measures 2.233 / 2.345 / 1.837 mm max with medians 0.011 /
+0.009 / 0.004 - equal to the dome in the maximum, better in the median, and it closes the mesh. Flat stays the only wrong answer at
+29.9 mm / 85 degrees.
+AUTHORING: a pin must test the object, not the label - five of eleven pins would have passed a label test.

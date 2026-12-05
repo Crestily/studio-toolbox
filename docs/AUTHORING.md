@@ -490,3 +490,14 @@ without seeing that it cannot.
 
 The general form: before quoting a number, measure what the instrument reports when the thing being measured is not there. A floor
 that is never measured is a floor that gets quoted through.
+
+## A pin must test the object, not the label
+
+The lesson of the audit in one line. "n=5 builds a real cap (the field is negative past the end, so it is not a flat cut) and says
+SECTION-FOLLOWING" tests the object and the line; a pin that only checked the message string would have passed on a build that got
+the wrong cap and printed the right word. Five of eleven pins certified nothing, and every one of them would have passed a label
+test - they were checking that the code said the thing, not that the thing happened.
+
+So the assertion is on the measurable consequence: the field's sign past the end, the volume, the boundary count, the non-manifold
+count, the returned empty set. The message is asserted too, because a wrong label on a right picture is its own fault, but it is
+never the only assertion.
