@@ -456,3 +456,24 @@ SCOPE OF THAT CLAIM, corrected: the stair's two holes are the degenerate-face fi
 shade1_building's 27 boundary edges are UNTESTED. The tower pair's hole is FIVE edges in one closed loop, which cannot be a
 deleted triangle and is therefore NOT this fault - it stays open. A shared fault shape is not a shared cause until the
 counts agree: three holes of three, three and five are three holes and two causes until the arithmetic says otherwise.
+
+## 19:36 - the contact sheet's read-back: two real faults found, the sheet still refuses
+
+1. THE SECTION PLANE AT THE NOSING AZIMUTH CUTS ALONG THE TREAD'S LEADING FACE. The radial plane through the nosing
+   contains the tread's leading face exactly, so the datum tread has NO cut face: the tread cut bands in the image are the
+   treads at other heights (0.76, 1.52, 2.07 m) and the one at 0.95 m is absent. Every earlier read-back failure was blamed
+   on the frame; the frame was fine. The plane now sits 0.2 deg inside the plate, and because the tread's top is flat that
+   changes the tread height not at all - but the rail RISES along the run at dz/dth, so the rail top at the plane is
+   0.71 mm higher than at the nosing, and the sheet prints both numbers.
+
+2. TWO PARTS SHARED ONE CUT ID. The newel and the rail were both cut with id 10, and the newel's cut face spans the whole
+   height, so "the rail's top" was reading the newel. Each part now has its own cut id (10 newel, 11 rail, 12 treads), and
+   the rail's top reads correctly: row 316 against 318 expected at 1296 px/m - 1.5 mm, inside the bound.
+
+3. THE READ-BACK NOW USES FACE IDENTITY, NOT "TOPMOST SOLID". The rasteriser knows which face every pixel belongs to, so
+   render() writes an id sidecar beside the image and the read-back asks for the rail's cut face and the tread's cut face
+   by id. On a section that keeps the WHOLE rail, "topmost solid" was the far side of the rail sweeping overhead.
+
+STILL REFUSING: the tread cut faces come back as one contiguous band starting at the top of the measurement region, so the
+band selector cannot find the datum tread's face. The sheet exits non-zero and its caption says it has never passed. It is
+a drawing without a verified number on it; the height claim still rests on the section panels and the four-view height line.

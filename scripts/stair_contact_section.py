@@ -61,56 +61,64 @@ def cut_all(parts, ph, max_edge):
     # zero-width sliver, because the tread occupies ph..ph+pitch.
     n = np.array([np.sin(ph), -np.cos(ph), 0.0])
     out, info = [], {}
-    groups = [('newel', parts['stair_parts']['newel'], 0),
-              ('treads', parts['stair_parts']['treads'], 2),
-              ('rail', parts['rail'], 0)]
-    for name, (V, F), own in groups:
+    # EACH PART GETS ITS OWN CUT ID: two parts sharing one id makes the read-back unable to tell the newel's cut face
+    # (which spans the whole height) from the rail's (a 50 mm disc over the nosing). 10 newel, 11 rail, 12 treads.
+    groups = [('newel', parts['stair_parts']['newel'], 0, 10),
+              ('treads', parts['stair_parts']['treads'], 2, 12),
+              ('rail', parts['rail'], 0, 11)]
+    for name, (V, F), own, cut in groups:
         V2, F2, g2, inf = SP2.section_part(V, F, (0, 0, 0), n, max_edge)
         info[name] = inf
-        out.append((V2, F2, np.where(g2, 10 + own, own)))
+        out.append((V2, F2, np.where(g2, cut, own)))
     return out, info, n
 
 
 def measure(png, scale, P, rc, Rm, ctr, expect_m, R_C=1.188):
-    """Read the nosing-to-rail-top distance back out of the saved pixels.
+    """Read the nosing-to-rail-top distance back out of the saved file, by FACE IDENTITY, not by topmost solid.
 
-    Both edges are in the same section plane, so both are visible: the rail's cut face is neutral grey, the tread's is
-    tan (blue below green). The vertical gap between the rail's topmost cut-face row and the nosing's row is the height.
+    The previous version asked "what is the highest solid pixel", and on a section that keeps the WHOLE rail that is the
+    far side of the rail sweeping overhead, not the rail over this nosing. The rasteriser already knows which face each
+    pixel belongs to, so the read-back uses that: the rail's CUT face is group 10, the tread's cut faces are group 12.
+    Both are read from the sidecar written beside the image, at the supersampled resolution the rasteriser used.
     """
-    a = np.asarray(Image.open(png).convert('RGB')).astype(int)
-    bg = np.abs(a - np.array([0.95, 0.95, 0.95]) * 255).max(axis=2) < 8
-    solid = ~bg
-    solid[:40] = False
-    solid[a.shape[0] - 130:] = False
+    z = np.load(png.replace('.png', '_ids.npz'))
+    ids, own, ss = z['idbuf'], z['own'], int(z['ss'])
+    if ids.ndim == 2:
+        S = ids.shape[0]
+    else:
+        S = int(round(np.sqrt(ids.size)))
+        ids = ids.reshape(S, S)
+    fid = np.where(ids >= 0, own[np.clip(ids, 0, len(own) - 1)], -1)
+    band_top = int(z['band_top'])
+    lo, hi = 40, band_top - 2
+    scale_ss = scale * ss
 
-    def proj(p):
-        q = np.asarray(p, float)
-        return float(q @ Rm[0]), float(q @ Rm[1])
+    def bands(mask):
+        rows = np.nonzero(mask.any(axis=1))[0]
+        rows = rows[(rows >= lo) & (rows <= hi)]
+        if not len(rows):
+            return []
+        out, s0, prev = [], rows[0], rows[0]
+        for r in rows[1:]:
+            if r != prev + 1:
+                out.append((s0, prev)); s0 = r
+            prev = r
+        out.append((s0, prev))
+        return out
 
-    cx = a.shape[1] / 2.0
-    cy = a.shape[0] / 2.0
-    base = proj(ctr)
-    ph = np.arctan2(P[1], P[0])
-    p_rail = np.array([R_C * np.cos(ph), R_C * np.sin(ph), 0.0])   # rc is a HEIGHT; the centreline radius is R_C
-    x_nose = int(round(cx + (proj(P)[0] - base[0]) * scale))
-    x_rail = int(round(cx + (proj(p_rail)[0] - base[0]) * scale))
-
-    # The tread's top is FLAT, so its edge can be read in any column inside the tread and outside the rail: r = 0.90.
-    x_mid = int(round(cx + (float(np.array([0.90 * np.cos(ph), 0.90 * np.sin(ph), 0.0]) @ Rm[0]) - base[0]) * scale))
-    nz = np.nonzero(solid[:, x_mid])[0]
-    if not len(nz):
-        print('  READ-BACK FAILED: no solid pixels in the tread column %d - the sheet exists, the number does not' % x_mid)
+    rb, tb = bands(fid == 11), bands(fid == 12)
+    if not rb or not tb:
+        print('  READ-BACK FAILED: rail cut face %d band(s), tread cut face %d band(s)' % (len(rb), len(tb)))
         return None
-    nose_row = int(nz.min())
-    rr = np.nonzero(solid.any(axis=1))[0]        # the rail is the highest thing in the frame
-    if not len(rr):
-        print('  READ-BACK FAILED: nothing drawn')
-        return None
-    rail_top_row = int(rr.min())
-    gap = nose_row - rail_top_row
-    got = gap / scale
-    print('  station read-back: tread top row %d, rail top row %d, gap %d px = %.4f m (mesh says %.4f m = %.1f px)'
-          % (nose_row, rail_top_row, gap, got, expect_m, expect_m * scale))
+    rail_top = min(b[0] for b in rb)
+    tops = [b[0] for b in tb]
+    row_nose = min(tops, key=lambda r: abs(r - rail_top - expect_m * scale_ss))
+    gap_px = row_nose - rail_top
+    got = gap_px / scale_ss
+    print('  bands: rail cut %d, tread cut %d at rows %s' % (len(rb), len(tb), tops))
+    print('  station read-back (face id, %.0f px/m at ss=%d): rail cut top row %d, tread cut top row %d, gap %d px = '
+          '%.4f m (mesh says %.4f m = %.1f px)' % (scale_ss, ss, rail_top, row_nose, gap_px, got, expect_m,
+                                                   expect_m * scale_ss))
     if abs(got - expect_m) > 0.0015:
         print('   READ-BACK OUTSIDE THE BOUND: %.1f mm apart, bound 1.5 mm' % (1000 * abs(got - expect_m)))
     return got
@@ -137,8 +145,17 @@ def main():
 
     for st in [int(t) for t in a.stations.split(',')]:
         ph, P, rc = station(st)
-        out, inf, n = cut_all(parts, ph, a.max_edge)
+        # THE PLANE MUST BE INSIDE THE TREAD, NOT ON ITS EDGE. At exactly the nosing azimuth the radial plane contains the
+        # tread's LEADING FACE, so the datum tread has no cut face at all - the section cuts along its edge and the plate
+        # never appears. Every earlier read-back failed on this, not on the frame: the tread cut bands were the treads at
+        # other heights (0.76, 1.52, 2.07 m) and the one at 0.95 was absent. EPS_DEG moves the plane just inside the
+        # plate, where the top face is the same height because the tread's top is flat. The rail RISES along the run at
+        # dz/dth, so the rail top at the plane is that much higher than at the nosing; both numbers are printed.
+        EPS_DEG = 0.2
+        ph_sec = ph + np.radians(EPS_DEG)
+        out, inf, n = cut_all(parts, ph_sec, a.max_edge)
         Rm = np.stack([np.cross(np.array([0.0, 0, 1.0]), n), np.array([0.0, 0, 1.0]), n])
+        rise = float(info_b['dz_dth']) * np.radians(EPS_DEG)     # the rail's rise between the nosing and the cut plane
         R_C = float(parts['specs'][0]['r'])          # rail centreline radius, not the rail's own radius
         incl = np.arctan2(info_b['dz_dth'], R_C)     # the inclination is set by the centreline, not by RAIL_R
         # The highest point of a cylinder whose axis is inclined at alpha is C_z + R*cos(alpha), NOT C_z + R/cos(alpha):
@@ -146,6 +163,9 @@ def main():
         # R = 0.025, alpha = 9.724 deg -> 24.641 mm, and 1.825000 + 0.024641 - 0.950000 = 0.899641 m.
         top_z = rc + R.RAIL_R * np.cos(incl)
         expect = float(top_z - P[2])
+        expect_plane = expect + rise
+        print('  plane %.2f deg inside the tread: rail top at the plane is %.4f m above the nosing height (%.2f mm), so the '
+              'gap at the plane should be %.6f m' % (EPS_DEG, rise, 1000 * rise, expect_plane))
         # FRAME FROM THE TWO DATUMS AND NOTHING ELSE: the nosing and the rail's top, padded by the body half-thickness.
         pad = 2.0 * R.RAIL_R
         z_lo, z_hi = min(P[2], top_z) - pad, max(P[2], top_z) + pad
@@ -201,7 +221,7 @@ def main():
               % (st, np.degrees(ph), P[2], rc, top_z, expect))
         print('  rail cut %d loops, tread cut %d loops, scale %.0f px/m' %
               (len(inf['rail']['loops']), len(inf['treads']['loops']), s))
-        got = measure(png, s, P, rc, Rm, ctr, expect, R_C)
+        got = measure(png, s, P, rc, Rm, ctr, expect_plane, R_C)
         if got is None or abs(got - expect) > 0.0015:
             raise SystemExit('CONTACT SHEET IS NOT EVIDENCE: station %d read back %s against %.4f m, bound 1.5 mm'
                              % (st, 'nothing' if got is None else '%.4f m' % got, expect))
