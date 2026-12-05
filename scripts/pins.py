@@ -24,6 +24,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SET_FILE = os.path.join(ROOT, 'scripts', 'pins.txt')
+RED_FILE = os.path.join(ROOT, 'expected_red.txt')
 STATE_FILE = os.path.join(ROOT, 'scripts', 'pin_state.json')
 PER_PIN_TIMEOUT = int(os.environ.get('STUDIO_PIN_TIMEOUT', '180'))
 
@@ -36,6 +37,26 @@ def gate_set():
         ln = ln.split('#')[0].strip()
         if ln:
             out.append(ln)
+    return out
+
+
+def expected_red():
+    """Tests that are RED ON PURPOSE: path -> dict(commit, reason, owner), from expected_red.txt at the repo root.
+
+    A registered test is RUN by this gate even when it is not in the pin set, so that its rot can be detected: a registered test
+    that passes fails the gate. Without that, an exemption outlives its reason and the red test becomes a permanent permission.
+    """
+    if not os.path.exists(RED_FILE):
+        return {}
+    out = {}
+    for ln in open(RED_FILE):
+        ln = ln.split('#')[0].strip()
+        if not ln:
+            continue
+        f = [x.strip() for x in ln.split('|')]
+        if len(f) < 4:
+            raise SystemExit('expected_red.txt: needs path | commit | reason | owner, got %r' % ln)
+        out[f[0]] = dict(commit=f[1], reason=f[2], owner=f[3])
     return out
 
 
@@ -84,7 +105,11 @@ def main(argv):
     for a in argv:
         if a in ('--check', '--record', '--all', '--list'):
             mode = a[2:]
+    reg = expected_red()
     pins = all_pins() if mode == 'all' else gate_set()
+    for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
+        if p not in pins:
+            pins.append(p)
     if mode == 'list':
         print('\n'.join(pins))
         return 0
@@ -94,9 +119,20 @@ def main(argv):
     state = load_state()
     results = {}
     regressions = []
+    expected_hits, rot = [], []
     for rel in pins:
         r = run(rel)
         results[rel] = r
+        if rel in reg:
+            if r['status'] == 'green':
+                rot.append(rel)
+                print('%-34s %-7s %6.2fs  <-- ROT: named EXPECTED RED and it PASSES. Delete the line from expected_red.txt and add '
+                      'the path to scripts/pins.txt' % (rel, r['status'], r['seconds']))
+            else:
+                expected_hits.append(rel)
+                print('%-34s %-7s %6.2fs  EXPECTED RED: %s - %s' % (rel, r['status'], r['seconds'], reg[rel]['commit'],
+                                                                    reg[rel]['reason']))
+            continue
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''
         if was == 'green' and r['status'] != 'green':
@@ -110,11 +146,19 @@ def main(argv):
         print('pins: baseline recorded at %s (%d green, %d red)' % (rev(), sum(1 for r in results.values() if r['status'] == 'green'),
                                                                    sum(1 for r in results.values() if r['status'] != 'green')))
         return 0
+    if rot:
+        print('\nPIN GATE: %d EXPECTED-RED test(s) now PASS: %s' % (len(rot), ', '.join(rot)), file=sys.stderr)
+        print('An exemption that outlives its reason is a permanent permission. Delete the line from expected_red.txt and add the '
+              'path to scripts/pins.txt in the same commit.', file=sys.stderr)
+        return 1
     if regressions:
         print('\nPIN GATE: %d regression(s): %s' % (len(regressions), ', '.join(regressions)), file=sys.stderr)
         print('A pin that was green at %s is red now. Fix it, or if the change is intended, update the pin in the same commit '
               'and record the new baseline: python3 scripts/pins.py --record' % state.get('rev', '?'), file=sys.stderr)
         return 1
+    warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
+    print('ALL OK, %d FILES, %d EXPECTED RED%s' % (len(pins), len(expected_hits),
+                                                   (' (%d red, never green - warnings)' % len(warned)) if warned else ''))
     return 0
 
 

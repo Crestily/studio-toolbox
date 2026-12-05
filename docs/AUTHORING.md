@@ -572,3 +572,19 @@ The same shape twice in one night (with the boolean's unreachable classification
 zero and read exactly like a counter that found nothing) makes it a class rather than a coincidence: a path that cannot run still
 produces output, and the output is indistinguishable from a result. So a check must be shown to FIRE on a case that satisfies it
 before its silence means anything, and any refusal that quotes a number should be read as a question about which reason produced it.
+
+## A gate line names its gate and the files it covered
+
+There is more than one gate in this repo. `scripts/pins.py` runs a named set of python tests; the point renderer's
+`scripts/gate.py --check` checks npz exports and a render-path invariant. Neither covers the other's files, and until now neither
+printed what it had run, so "gate green" meant "one of several gates, unnamed, was green" - read by everyone as a property of the
+repo.
+
+The rule: A REPORT THAT SAYS A GATE IS GREEN NAMES THE GATE AND THE FILES IT COVERED, or it says nothing. `scripts/pins.py` now
+prints its own count line (`ALL OK, N FILES, K EXPECTED RED`), and `scripts/gate.py` names the artefact set it opened. A green line
+that does not name its scope gets quoted later as if it covered work it never touched - and a test outside every gate is exactly
+where an unexecuted pin hides.
+
+The second half of the rule is the exemption: `expected_red.txt` at the repo root names tests that are red ON PURPOSE, with the
+commit that made them red, the reason and an owner. A named red does not fail the gate; a NAMED RED THAT PASSES DOES, because an
+exemption that outlives its reason is how a red test becomes a permanent permission.

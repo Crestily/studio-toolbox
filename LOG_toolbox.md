@@ -1099,3 +1099,25 @@ the breakage by 26 and 36 minutes. Everything else in that entry stands, includi
    has no test count anywhere, so a report of the form "ALL OK, N TESTS" is not something this gate produces. The count in that
    form came from a reading of the file, not from the gate - which is exactly how two unexecuted pins passed for a night. 19 files
    in the gate set, all green after these changes.
+
+## 18:36 - EXPECTED-RED REGISTRY, AND THE PIN SET DOES NOT REACH core/test_slab1_seam.py
+The eagle put a deliberately red test in the tree (2fb084f, core/test_slab1_seam.py: a node-exact seam drops a face, 8-16 boundary
+edges at R/h 150.000 exactly against clean at 149.63 and 150.37). Fifteen agents push through this gate and every one would read it
+as a regression they caused. So the exemption is a mechanism, not a one-off.
+
+1. `expected_red.txt` at the repo root: `path | commit that made it red | reason | owner`. One line today, the eagle's.
+2. `scripts/pins.py` reads it. A registered test is RUN by the gate even when it is not in the pin set (that is what makes the rot
+   check possible), printed as `EXPECTED RED: <commit> - <reason>`, and does not fail the push. An unregistered red behaves exactly
+   as before: refused when it was green at the recorded baseline, a warning when it never was.
+3. THE ROT CHECK: a registered test that PASSES fails the gate. Verified by registering a known-green pin (test_window1) as a probe:
+   exit 1, "PIN GATE: 1 EXPECTED-RED test(s) now PASS: core/test_window1.py", plus the per-file ROT line. The probe line was removed
+   and the file restored to its one real entry.
+4. The gate's last line is now `ALL OK, 20 FILES, 1 EXPECTED RED`. It named no files before; the AUTHORING law added tonight says a
+   gate line must name its gate and its scope.
+
+5. AND THE FACT BEHIND IT, which is bigger than the registry: **core/test_slab1_seam.py WAS NOT IN THE PIN SET.** scripts/pins.txt
+   lists 19 files and this is not one of them, so before tonight the gate never ran it at all - it was outside every gate, and the
+   red test would have been invisible rather than confusing. The registry pulls it in; the general question (which files are covered
+   by NO gate) is the next item and is being enumerated now.
+6. Cost: the file takes 54-58 s, so the pin gate goes from about 12 s to about 70 s per push. Worth saying because it is paid on
+   every push by every agent.
