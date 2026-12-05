@@ -104,7 +104,9 @@ dist = np.stack([KDT(q).query(V)[0] for q in paths], 1)
 near_bone = np.argmin(dist, 1)
 print('sharpest surface edge on each child bone own sheet near its root (nearest axis = that bone, first quarter):',
       flush=True)
-E0 = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+# ca and mid are per UNIQUE edge, in the same sorted order as uk, so the per-edge test has to be built on uk and not on
+# the three-edges-per-face array (370644 rows against 185322)
+EA0 = (uk // (len(V) + 1)).astype(int); EB0 = (uk % (len(V) + 1)).astype(int)
 for b in HH.bones():
     if not b.parent: continue
     k = names.index(b.name)
@@ -114,7 +116,7 @@ for b in HH.bones():
     dq, iq = KDT(q).query(V)
     station = s_of[iq]
     onb = (near_bone == k) & (station < 0.25 * L)
-    em = onb[E0[:, 0]] & onb[E0[:, 1]]
+    em = onb[EA0] & onb[EB0]
     if not em.any():
         print('  %-11s parent %-11s no edges on its own sheet in the first quarter' % (b.name, b.parent), flush=True)
         continue
