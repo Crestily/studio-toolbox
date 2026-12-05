@@ -15,6 +15,23 @@ inside any real tolerance. The ranges are not narrowed either: the combination i
 mechanism. A body that passes at 0.12 mm is a better demonstration of the timing than a body that passes at 3 mm after
 iterating, and the iteration would be scope creep paid for in the number the stopwatch is for.
 
+## G4 IS RED: THE SHADE INTERPENETRATES THE BASE
+
+Measured 13:32 at base 114.5508, elbow 134.8682, head 60.2344 (all inside the declared ranges): mesh_distance 0.00000 mm, which
+is its clamp for crossing, and bool1.inside_sdf finds 3 shade vertices INSIDE the base solid, nearest shade-to-base vertex
+distance 0.0435 mm. Perturbation shows a pocket rather than a tangency: elbow +0.1 deg still 4 inside, head -0.1 deg still 4
+inside, elbow -0.1 deg clears to 0 inside with a 0.03559 mm gap, head +0.1 deg clears with 0.04660 mm. So the shade rim dips
+into the base disc by roughly 0.04 to 0.06 mm at full lean with the elbow raised and the head near 60 deg.
+
+Three numbers for the same pair, each worse: a 5-point lattice said 12.6933 mm, the certificate found 0.1213 mm, and the cell
+that would not prune holds an interference. That cell is why the queue stopped draining - a gap of 0 can never satisfy
+gap minus bound > 0, so the recursion kept splitting it.
+
+The 0.1213 mm design margin recorded above was measured OUTSIDE this pocket and is superseded: the true margin at the worst
+declared pose is negative. The body cannot be certified as built. Design options, none chosen here: shorten the shade rim
+(contact at the rim, radius 81.17 mm), reduce the base disc below R80, narrow a declared range (base to about 114 deg or head to
+about 61 deg at that elbow), or rotate the shade spin.
+
 ## RESUME ORDER, first thing a resuming run must do
 
 1. Finish the corner refinement on base-shade. Checkpoint is now data/g4ckpt_base-shade.json (and /tmp/g4ckpt_base-shade.pkl):
