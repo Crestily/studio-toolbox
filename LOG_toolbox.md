@@ -1658,3 +1658,27 @@ Proof, in unit order:
 OPEN HOLE, stated rather than papered: a pin whose union never completes is reported as PHASE PARTIAL but does not refuse, because a
 refusal in the first phase would stop the later phases from running. With every phase in the same plan the union completes by
 construction; making PARTIAL a refusal at the completion check is the next step and it is a commit.sh change.
+
+## the named case that opens the PARTIAL hole (21:10, read-only analysis)
+
+Asked for: the plan shape where a phase is dropped while the set still reports complete. The answer is bigger than the phase case and
+it is in the state file.
+
+THE STATE KEYS ON UNIT NUMBERS, NOT ON THE ITEMS INSIDE THEM. .git/pin_units_state holds "pin1 pin2 pin3" and a tree stamp. The units
+themselves are rebuilt on every call from three inputs: the pin set (pins.txt), the scope (STUDIO_PINS_SCOPE / _REF), and the unit
+count (STUDIO_PIN_UNITS). Change ANY of them between two --gates calls and unit 2 is a different set of items than the unit 2 that was
+recorded as done - so the sequence skips work it never did and still reports GATES COMPLETE.
+
+The named cases, in the order they are likely to happen:
+1. STUDIO_PIN_UNITS differs between calls (3, then 8, or an agent copying a different command). Unit numbers are not stable across a
+   re-plan. This needs no phase at all: any item can be skipped this way.
+2. The scope differs between calls (default origin/main, then STUDIO_PINS_SCOPE=all, or a different SCOPE_REF). A scoped 3-item plan
+   and a full 26-item plan number their units the same way.
+3. pins.txt gains or loses a pin between calls, or PHASED loses a phase. The item list changes and every unit number after the change
+   points at different items. A dropped phase is the PARTIAL case: its sites are in no other phase, the union never completes, and
+   today that is reported and not refused.
+4. Two agents running --gates in the same clone at once with different settings. They share .git/pin_units_state.
+
+The fix has one shape: record the PLAN in the state, not just the unit numbers - the item list per unit, or a hash of it - and reset the
+state when the plan hash changes, exactly as it resets when the tree changes. Then "unit 2 already ran" means "these items already ran".
+That plus PARTIAL-as-a-refusal at the completion check closes both holes, and the second one is meaningless without the first.
