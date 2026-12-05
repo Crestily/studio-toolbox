@@ -34,3 +34,15 @@ one and only disappears when the cell falls below the pair's own separation (her
 0.5 per cent, so the pair's separation lies between 2.1 and 8.2 mm); a hash artefact appears at a loose tolerance and
 vanishes as the cell tightens. The first law says the number can move with the tolerance; this one says how to tell
 whether it moved because the mesh has a defect or because the cell found a neighbour that is not one.
+
+### Law: a step measured across a fixed height interval on a tapered body is a step plus the taper over that interval
+
+The terrace step was reported as -1.95 / -2.01 / -2.28 m against 2.20 declared by comparing the mean radius at z-5 with z+5.
+On a body that tapers at 0.038 m/m, five metres of taper inside each drum is 0.38 m added to the step, and the probe that
+produced it looked entirely reasonable - two samples either side of the feature, difference taken, compared to the
+declared value. Measuring each drum's own trend line from its mid-heights and extrapolating to the terrace plane gives
+-1.63 / -2.03 / -1.95 m, and the taper accounts for most of the shortfall (a drum ends at 95 per cent of its radius, which
+subtracts 0.73 / 0.62 / 0.51 m), leaving 0.16 to 0.45 m unexplained with the largest on the second drum.
+Two rules follow. A step is a discontinuity: measure it by extrapolating the two trend lines to the plane, never by
+differencing two samples a fixed distance apart. And a residual quoted as a range must contain the largest measured
+residual - 0.1 to 0.2 m was a narrower range than the numbers supported.

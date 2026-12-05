@@ -65,7 +65,7 @@ lines = [
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
     'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 84819.48 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
     'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
-    'the step shortfall is the taper: a drum ends at 95 per cent of its radius, which subtracts 0.5 to 0.7 m from the apparent step, leaving 0.1 to 0.2 m unexplained',
+    'the step shortfall is the taper: a drum ends at 95 per cent of its radius, which subtracts 0.5 to 0.7 m from the apparent step, leaving 0.16 to 0.45 m unexplained, largest on the second drum',
 ]
 for i, t in enumerate(lines):
     dr.text((40, by + 30 + i * 24), t, font=F2, fill='#222')

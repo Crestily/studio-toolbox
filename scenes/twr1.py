@@ -471,7 +471,10 @@ VIEWS = {'front': dict(pos=(0.0, -_D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
 # 10 px instead of 2. This is how a sub-pixel fault becomes a measured one.
 _DZ = float(os.environ.get('DZ', 60.0))
 _DFOV = float(os.environ.get('DFOV', _F))
-VIEWS['detail'] = dict(pos=(0.0, -_D, _DZ), target=(0.0, 0.0, _DZ), fov=_DFOV)
+# DX moves the detail camera sideways so it can frame a feature that is not on the axis: the opening sits at x = -4.05 m,
+# and a detail view that cannot be aimed at the thing it is meant to show is a picture of empty wall.
+_DX = float(os.environ.get('DX', 0.0))
+VIEWS['detail'] = dict(pos=(_DX, -_D, _DZ), target=(_DX, 0.0, _DZ), fov=_DFOV)
 
 COLORS = {'stone': (0.94, 0.92, 0.87), 'section': (0.30, 0.32, 0.36)}
 DEFAULT_COLOR = (0.72, 0.72, 0.74)
