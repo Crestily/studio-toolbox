@@ -47,6 +47,11 @@ PINCH_FLAG = 0.80        # a local minimum in the section area below this fracti
 BULGE_FLAG = 1.25        # a local maximum above this multiple of the higher neighbouring trough
 WIDE = 3.0               # how far past the resolution threshold the closest-approach number is searched
 PAIR_BLOCK = 20000       # query points per block in sheet_separation's pair enumeration: same pair SET, peak is one block's
+PAIR_BLOCK_BYTES = 52000.0   # measured transient per query point inside a block: about 355 pairs x 145 B (the pair index
+                             # arrays, the float64 vectors and the two fancy-indexed normal arrays). Only the BLOCK SIZE comes from this,
+                             # never a verdict: any block size gives the identical pair set, so a bad estimate costs
+                             # memory or time and cannot cost an answer. That is why this calibrates per run while a
+                             # refusal threshold calibrated on the same estimate could not (see LOG_stair.md 21:18).
 SHEET_FACTOR = 1.0       # two OPPOSITE-FACING sheets closer than this x the mesh's median edge are thinner than the mesh can resolve
 SHEET_OPPOSED = -0.5     # normals must be at least this opposed (dot) to count as two sheets rather than one surface
 
@@ -799,6 +804,18 @@ def curvature_steps(M, ratio_thr=CURV_STEP, min_edges=CURV_CHAIN):
     return out
 
 
+def _mem_available():
+    """Bytes the OS says can be handed out without swapping, or None where there is no such file."""
+    try:
+        with open('/proc/meminfo') as f:
+            for line in f:
+                if line.startswith('MemAvailable:'):
+                    return float(line.split()[1]) * 1024.0
+    except OSError:
+        pass
+    return None
+
+
 def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, seed=0):
     """THE RESOLUTION FLOOR. Minimum distance between two OPPOSITE-FACING sheets of the surface, against the mesh's own median edge.
     A feature thinner than the cell cannot be meshed: the two sheets get bridged and the mesh folds back on itself, so the fault
@@ -828,10 +845,15 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
     # time gives the identical set, checked against query_pairs on the stair: 5,311,328 pairs at n 60000 and 21,200,369 at
     # n 120000, exact, with a peak that does not grow with n (803 MB at n 120000, 4.1 s) where the one-shot version died.
     tree = cKDTree(P)
+    # THE BLOCK IS SIZED FROM WHAT IS AVAILABLE NOW, not from a constant, because this box is shared: a 20000-point block
+    # peaks at 1260 MB on the stair at the default n, which fits alone and does not fit beside a second run. 20% of
+    # MemAvailable per block leaves room for another caller doing the same thing.
+    _avail = _mem_available()
+    _blk_n = PAIR_BLOCK if _avail is None else int(np.clip(0.15 * _avail / PAIR_BLOCK_BYTES, 2000, 40000))
     _n_raw = _n_anti = _n_mat = _n_opp = 0
     _best = _best_thin = None
-    for _s in range(0, n_eff, PAIR_BLOCK):
-        _blk = np.arange(_s, min(_s + PAIR_BLOCK, n_eff))
+    for _s in range(0, n_eff, _blk_n):
+        _blk = np.arange(_s, min(_s + _blk_n, n_eff))
         _lists = tree.query_ball_point(P[_blk], WIDE * thr)
         _lens = np.fromiter((len(_l) for _l in _lists), np.int64, len(_lists))
         if not _lens.sum():

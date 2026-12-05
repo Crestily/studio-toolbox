@@ -629,3 +629,25 @@ the stamp is there so no reader can open that directory and read a verdict about
    ratio 2.742, 0 pairs, min_sep 40.0000 mm at (0.6232, -0.8350, 2.4500) - 6.6 s, peak RSS 1259 MB. The 120000 row of the
    20:20 table is therefore an INSTRUMENT run now, not a surrogate; the chunked driver stays as the independent check of
    it. core/test_formcheck1.py, the floor's own pin, passes in 41 s (it took 76 s before).
+
+## 21:26 - the default fits alone and not beside itself: the block is now sized per run
+
+At a fixed 20000-point block the default n peaked at 1260 MB RSS on this body. On this box (1.9 GB, shared with every
+other agent) that fits once and does not fit beside a second run of the same call, and a second run gets exit 137 - a red
+that is not a red. Where it goes, measured: the enumeration alone (query_ball_point lists plus the concatenate, 7.1M
+neighbour entries per block) is 481 MB, and the vectorised stage adds the pair index arrays, dv, u and two fancy-indexed
+normal arrays at about 145 B per pair, another ~1.0 GB at 7.1M pairs. That is 355 pairs per query point on this body.
+
+So the block is sized from MemAvailable at call time: clip(0.15 * available / 52000 B, 2000, 40000) query points, where
+52000 B per point is the measured 355 pairs x 145 B. At 1.74 GB available that is 5022 points.
+
+Measured after the change, same body, default n: PASS, threshold 40.0000 mm, spacing 14.5902 mm, ratio 2.742, 0 pairs,
+min_sep 40.0000 mm at (0.6232, -0.8350, 2.4500) - 6.1 s, PEAK RSS 398 MB, down from 1260 MB, with the pair set unchanged
+at 21,200,369 (query_pairs exact) and n 60000 unchanged at 5,311,328 / UNPROVEN / 40.0000 mm. Three runs at the default
+now fit inside this box's 1.9 GB instead of one.
+
+WHY THIS IS THE GUARD THAT WORKS, where the refusal in the entry above was not: only the BLOCK SIZE comes from the
+estimate. The pair set and the verdict are identical for any block size - 5022 points and 20000 points both return
+21,200,369 pairs and PASS - so a bad estimate costs memory or time and cannot cost an answer. The refusal let that same
+body-specific estimate decide whether a caller got an answer at all, so a bad estimate took someone else's run away;
+that is why it had to be withdrawn and this does not.
