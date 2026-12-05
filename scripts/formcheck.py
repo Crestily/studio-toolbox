@@ -36,6 +36,39 @@ def vec(s):
     return tuple(float(x) for x in s.split(','))
 
 
+# SAMPLES PER FEATURE IS THE NUMBER THE FLOOR VERDICT IS MADE OF, AND IT HAS TWO LANDMARKS, NOT ONE. The decision's own arm is
+# "threshold > 2 x sample spacing", which is the feature spanning more than two samples: that is the REPRESENTABILITY FLOOR, the
+# point below which content is not represented at all, NOT the point at which it is resolved. Measured elsewhere in this repo:
+# the multi-scale lane found 1.66 samples per wavelength aliasing and about 6 clean; subdivision found 1.58 aliasing and 6.30
+# clean. So a body between the floor and six samples per feature passes the test and is still not resolved, and the single word
+# PASS cannot say which of the two it is. This prints which one, with the arithmetic, because a reader who sees "at the floor"
+# knows to distrust the fine detail on that sheet and a reader who sees "PASS" does not.
+FLOOR_SAMPLES = 2.0
+CLEAN_SAMPLES = 6.0
+
+
+def floor_line(sh):
+    """The floor verdict with the condition it passed, the numbers behind it, and how far it is from each landmark."""
+    thr, sp, v = sh.get('threshold'), sh.get('sample_spacing'), sh.get('verdict', '?')
+    med = 1000.0 * (sh.get('median_edge') or 0.0)
+    if sh.get('not_meaningful'):
+        return ('floor %s on a NOT-MEANINGFUL reading: the field is exactly zero on this body, so there is no feature to resolve '
+                '(median edge %.4g mm)' % (v, med))
+    if not thr or not sp:
+        return ('floor %s, and the threshold or the sample spacing was not recorded, so the margin CANNOT be printed' % v)
+    spf = thr / sp
+    head = ('floor %s at %.2f samples per feature: threshold %.4g mm against a sample spacing of %.4g mm, median edge %.4g mm, '
+            '%d pair(s) under it' % (v, spf, 1000.0 * thr, 1000.0 * sp, med, sh.get('n_pairs', 0)))
+    if v != 'PASS':
+        return head
+    if spf < CLEAN_SAMPLES:
+        return (head + ' - AT THE REPRESENTABILITY FLOOR, NOT RESOLVED: %.2f samples per feature is %.1f per cent above the '
+                'floor of %.1f and %.1f per cent below the %.1f measured clean elsewhere in this repo, so the fine detail on this '
+                'body is not to be trusted and one per cent either way flips this word'
+                % (spf, 100.0 * (spf / FLOOR_SAMPLES - 1.0), FLOOR_SAMPLES, 100.0 * (1.0 - spf / CLEAN_SAMPLES), CLEAN_SAMPLES))
+    return head + ' - cleanly resolved: %.2f samples per feature, at or above the %.1f measured clean' % (spf, CLEAN_SAMPLES)
+
+
 def text_report(name, r):
     m, s, sec, lr, cr = r['mesh'], r['silhouette'], r['sections'], r['left_right'], r['creases']
     L = []
@@ -47,7 +80,7 @@ def text_report(name, r):
     if vd:
         L.append('')
         L.append('VERDICT   fold-backs: %s   |   resolution floor: %s   |   self-intersection: %s   |   creases: %s' % (
-            vd['fold_backs'], vd.get('resolution_floor', '-'), vd.get('self_intersection', '-'), vd['creases']))
+            vd['fold_backs'], vd.get('resolution_floor', 'NOT REPORTED'), vd.get('self_intersection', '-'), vd['creases']))
         si = r.get('self_intersections') or {}
         if si:
             L.append('          %d crossing triangle pairs, %d faces in the same place as another, tolerance %.3g mm%s' % (
@@ -55,6 +88,7 @@ def text_report(name, r):
                 (', first at ' + str(np.round(si['crossing_at'], 3).tolist())) if si.get('crossing_at') else ''))
         sh = r.get('sheets') or {}
         if sh:
+            L.append('          ' + floor_line(sh))
             L.append('          thinnest opposite-facing pair %.3g mm at %s, against a %.3g mm median edge (%d pairs under it, %d samples at %.2g mm spacing)' % (
                 1000 * (sh['min_separation'] or 0), np.round(sh['at'], 3).tolist() if sh['at'] else '-',
                 1000 * sh['threshold'], sh['n_pairs'], sh['samples'], 1000 * sh['sample_spacing']))
