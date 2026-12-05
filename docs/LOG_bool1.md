@@ -4021,3 +4021,29 @@ CONFIGURATION: both bodies, pieces + weld + first area filter, repair NOT run, o
 - tower pass-through (360207 faces, 540423 edges, 225 open): **225 of 225** open edges have a collinear overlapping partner, 499 overlaps in total, 0 without one. Line tol 2.90e-06.
 
 WITHDRAWN, mine, 10 minutes old: I first measured the tower with a midpoint KDTree whose search radius was derived from the OPEN edges' length distribution, and reported 134 of 225. That radius silently excluded candidate partners longer than about twice the open edge, which on a 29-unit-tall body is most of the long edges the seam runs along. The instrument was answering "collinear with a nearby short edge", not "collinear with any edge". Exhaustive test: 225 of 225. The withdrawn number is kept here beside its replacement. That is the fifth instrument-caught wrong number tonight; the pattern is the same each time - the instrument was never asked what it actually measured.
+
+## 2:18 AM — why `_fix_tjunctions` closes one body and not the other: the pass's own numbers
+CONFIGURATION for every line below: pieces + weld + first area filter, repair NOT run, then `_fix_tjunctions` called directly on that raw body with its shipped default tol; original frame. Cube-and-slab: 52 faces, 110 edges, 64 open half-edges, 0 over-used, tol 4.899e-09, wtol 1.470e-05. Tower pass-through: 360207 faces, 540423 edges, 225 open half-edges, 0 over-used, tol 1.346e-07, wtol 4.037e-04. ("Open half-edges" and "open edges" are the same count here: each open edge carries exactly one half-edge.)
+
+The pass's own numbers, printed rather than inferred from the outcome:
+- cube, round 1: examines 64 open half-edges; candidate vertices 40, which is 40 of 40 vertices in the body; finds 28 split points on 22 faces. One round closes it: 52 -> 80 faces, 64 -> 0 open half-edges.
+- tower, round 1: examines 225 open half-edges; candidate vertices 162, which is 162 of 180149 vertices (0.09%); finds 70 split points on 48 faces. 225 -> 63 open half-edges, 360207 -> 360277 faces, 7.5 s.
+- tower, rounds 2 through 14: finds nothing, 0.1 s each, 63 open half-edges unchanged. The loop exits on `if not found: break`, not on the `rounds` cap. It returns the body with 63 open half-edges and no error.
+
+So the cap is not the limit and there is no silent work limit. What the pass depends on, and what the 63 remaining edges look like:
+- All 63 have a vertex strictly inside their span, so every one of them is a T-junction of the kind the pass targets. But the nearest such vertex is **not within the pass's tolerance on any of the 63**: perpendicular distances min 2.401e-07, median 7.239e-06, and 0 of 63 are within tol = 1.346e-07. At the weld tolerance the same body was welded at, 4.037e-04, 49 of 63 are within reach. On the cube the same test finds 22 of 64 within tol - the 22 faces the pass then splits.
+- The pass tests `norm(v - (a + t*ab)) <= tol` with tol = TOL_REL * body scale = 1e-9 * scale, while the geometry it is handed was welded at WTOL_REL * scale = 3e-6 * scale. The pass's tolerance is 3000x tighter than the tolerance its input was built to. On the cube the seam error is exactly 0 (axis-aligned integers) so 1e-9 * scale is enough. On the tower the operands are themselves outputs of earlier operations and carry seam error around 1e-6 absolute on a 29 m body; the pass measures that as "no defect here" and stops.
+- The other dependence, measured on the raw bodies: 21 of 225 open edges on the tower and 6 of 64 on the cube lie STRICTLY INSIDE a longer edge, so the edge that has to be split is the longer one, not the open one. On the cube all 6 of those longer edges carry 1 face, so they are themselves in the pass's candidate list and get split. The pass has no branch for the case where the longer edge carries 2 faces: it never splits an interior edge.
+
+None of this is a cause for a fix yet, and none of it says the tolerance should be raised. The two statements that are measured: the pass's tolerance is not derived from the error in its input, and a body that still has open edges leaves the loop through the same `break` that a closed body leaves it through, with no error and no count in LAST.
+
+## 2:18 AM — RULE: an instrument must be asked what it actually measures
+Before a number is used, ask what the instrument actually measured, and check it with a second instrument built on different assumptions. A second look at the same output is not a check; it is the same instrument agreeing with itself.
+
+Six instances in one night, each caught by a second instrument, none caught by re-reading the first result:
+1. "The far-field triangles were deleted" - the count was over the wrong set (pieces, not output faces). Second instrument: count the output faces directly.
+2. "The 9-loop decomposition" - the probe grouped boundary edges by vertex id, and vertex ids are not stable identities across a weld. Second instrument: group by coordinate.
+3. "Part of the cut surface is missing" - the area was summed over a set that excluded the kept cutter pieces. Second instrument: sum kept-piece areas against the analytic intersection area.
+4. "11 honest vertices" - a rounded print was compared against exact vertex ids. Second instrument: exact coordinate comparison.
+5. "The pair was never made" - the pairing probe's broad-phase list was read as a geometric statement. Second instrument: classify each point by what it lies inside.
+6. "134 of 225 open edges are T-junctions" - a KDTree radius derived from the open edges' own length distribution silently excluded longer partners. Second instrument: the exhaustive line test with no radius, which returned 225 of 225.
