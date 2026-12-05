@@ -5339,8 +5339,9 @@ swap is declined above `tol*tol*0.01`, the delivery filter's own threshold.
 COUNTS ON PERM'S OPERAND, flag forced on through a probe, 7:32-7:34 AM: without the guard, 473 vetoes removed and 379 placements;
 with it, 250 removed and 167 placements, 16 declined on overlap. So the guard is doing work rather than agreeing with the edge test.
 
-PER ORDER, RAW CHAIN. Each step is fed the previous step's raw result (`_bool_once` output), no nudge ladder, so these are the
-boolean's own numbers. Six orders, first step then second step, open boundary edges:
+PER ORDER, RAW CHAIN. WHICH CHAIN: these are RAW `_bool_once` numbers, each step fed the previous step's raw result, no nudge ladder.
+The ladder-chain table in the 7:38 AM entry reads the same tree at the same flag as 7|20, 16|14, 4|20, 12|26, 24|25, 0|19 and is NOT a
+reading of this machine. Six orders, first step then second step, open boundary edges:
 
               baseline          shape 2 + guard
 (0, 1, 2)     7  -> 20          4  -> 18
@@ -5375,7 +5376,10 @@ Main approved the fix at 7:36 and named its shape: wrap each order in try/except
 the exception and carry on. Done. Main said F5 and Main was right: the file looked like it ended at F3 when I read it, but
 another lane's F4 landed while this was being written, so the instance is F5 and the rebase resolved the collision by keeping both.
 
-BASELINE, flag off, ladder chain, all six orders, open boundary edges per step, taken 7:36 AM on this tree:
+BASELINE, flag off, ladder chain, all six orders, open boundary edges per step, taken 7:36 AM on this tree. WHICH CHAIN: every step
+here is fed through `B.union(...)`, the nudge ladder, so these are boolean-plus-ladder numbers; the raw-chain table in the 7:34 AM entry
+reads the same tree at the same flag as 7|20, 16|14, 4|20, 12|26, 24|25, 0|19 and is NOT a reading of this machine. A figure from one
+chain is not a figure about the other, and this lane has already withdrawn five findings for exactly that:
 
 (0, 1, 2)   7                      ladder raised after step 1: 4 boundary edges
 (0, 2, 1)  16 | 11                 ladder raised after step 2: 5 open
@@ -5393,3 +5397,17 @@ baseline reads 7|20, 16|14, 4|20, 12|26, 24|25, 0|19. Both are correct for what 
 boolean with a boolean-plus-ladder.
 
 COST: the gate now takes 72 s instead of 27 s, because all six orders run instead of stopping at the first raise.
+
+## 7:42 AM - THE NUMBER AND ITS POPULATION, AND THE FAMILIES FILE DOING ITS JOB
+
+THE SENTENCE THAT GOES WITH THE NUMBER wherever the number appears: "4 boundary edges" is not the operand's figure. It is the ladder of
+order (0,1,2) and also of order (1,0,2). Of six orders, two raise at step 1, three at step 2, and one does not raise at all. Any
+sentence that quotes 4 as perm's own result is quoting one ladder on one order, and it will outlive this correction in memory, so it
+belongs beside the number and not only in the entry that corrects it.
+
+THE FAMILIES FILE WORKS: two lanes independently found instrument defects of the same class on the same night - a value landing on the
+boundary of what is arithmetically possible, and a result emitted only after a loop completes - and neither overwrote the other. The
+collision on F4 was resolved by keeping both and numbering this lane's entry F5. That is the file doing the job it exists for.
+
+BOTH CHAIN TABLES NOW CARRY A "WHICH CHAIN" HEADER that names its own machine and what the other chain reads at the same point, so a
+reader who wants to compare them has to read the warning first.
