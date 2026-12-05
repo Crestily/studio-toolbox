@@ -887,6 +887,44 @@ if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-su
               '%.3f m apart; the hole\'s outward normal %.3f against -y'
               % (_cen[0], _cen[1], _cen[2], _aP0[0], _aP0[1], _aP0[2], float(np.linalg.norm(_cen - _aP0)),
                  float(np.dot(_an0, np.array([0.0, -1.0, 0.0])))), flush=True)
+        # THE WITNESS. The frame translation in the decomposition is taken from the analytic rail, so it is a term in an
+        # identity and nothing outside that identity has confirmed it. Here the same displacement is taken from the BUILT
+        # GRID: the mean of each ring's own outer-skin vertices, which knows nothing about the rail, the centre or the
+        # decomposition. A centroid is not a rail centre - on a superellipse sampled uniformly in theta they are different
+        # points - so this checks the DISPLACEMENT between the two rings, not the two centres.
+        _mclo = np.asarray(_out[_k0], float).mean(0); _mchi = np.asarray(_out[_k1], float).mean(0)
+        _md = _mchi - _mclo
+        # THE THETA SWEEP. One meridian is a sample, and the section drawing is one meridian. If the tilt varies around the
+        # ring then the anchor's angle is peculiar to the anchor and a section drawn from it is not the facade's angle. Each
+        # meridian gets the same 21 samples and the same straight-line fit, so the numbers are comparable one to one.
+        _sweep = []
+        for _off in (-60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0):
+            _t_ = _thc + math.radians(_off)
+            # EACH MERIDIAN IS PROJECTED ONTO ITS OWN NORMAL, not onto the anchor's. The section is a superellipse, so the
+            # local normal swings by tens of degrees around the ring; projecting every meridian onto the anchor's normal
+            # would measure the lean through a cosine of that swing and report the swing, not the lean. That is the same
+            # error the scalar decomposition made, one level up, and it is the reason this loop is written twice.
+            _nl_ = np.asarray(_plan_normal(u_at_z(_zlo), _t_), float)
+            _x_ = np.asarray([float((np.asarray(surface_point(u_at_z(_z), _t_), float) - _Pl) @ _nl_) for _z in _zs])
+            _s_ = float(np.linalg.lstsq(_A, _x_, rcond=None)[0][0])
+            _r_ = float(np.abs(_x_ - _A @ np.linalg.lstsq(_A, _x_, rcond=None)[0]).max())
+            _sweep.append((_off, _s_, _r_))
+        _tilts = [math.degrees(math.atan2(abs(_s_), 1.0)) for _, _s_, _ in _sweep]
+        print('[aperture] THETA SWEEP, the same 21-sample fit on nine meridians from -60 to +60 deg off the anchor: %s deg off '
+              'plumb. Tilt runs %.2f to %.2f deg, a spread of %.2f deg, and the anchor at %.2f deg sits %s in that range. The '
+              'largest straight-line departure over the nine meridians is %.5f m, so every one of them is a slope and not a '
+              'curve. EACH MERIDIAN IS PROJECTED ONTO ITS OWN NORMAL: the section is a superellipse and the local normal '
+              'swings tens of degrees around the ring, so a sweep projected onto the anchor\'s normal would report that '
+              'swing and not the lean.'
+              % (' '.join('%+.0f:%.2f' % (o, t) for (o, _, _), t in zip(_sweep, _tilts)), min(_tilts), max(_tilts),
+                 max(_tilts) - min(_tilts), _tilts[_sweep.index([w for w in _sweep if w[0] == 0.0][0])],
+                 'at the minimum' if abs(_tilts[4] - min(_tilts)) < 0.01 else ('at the maximum' if abs(_tilts[4] - max(_tilts)) < 0.01 else 'inside'),
+                 max(r for _, _, r in _sweep)), flush=True)
+        print('[aperture] WITNESS from the built grid, not the rail: the sill row\'s own vertex centroid and the head row\'s '
+              'differ by (%+.5f, %+.5f, %+.5f) m, which projected onto the opening normal is %+.5f m against the rail\'s '
+              '%+.5f m - a difference of %+.5f m. A centroid of a theta-sampled superellipse is not a rail centre, so this '
+              'witnesses the displacement between the two rings and not either centre.'
+              % (_md[0], _md[1], _md[2], float(_md @ _n0v), _pC, float(_md @ _n0v) - _pC), flush=True)
         print('[aperture] one opening authored on the ring: %.2f m wide x %.2f m high (asked %.2f x %.2f), rows %d..%d '
               'of %d, arcs %d..%d of %d, no boolean'
               % (_cw, _ch, OPEN_W, OPEN_H, _k0, _k1, len(_US), _j0, _j1, len(_THS)), flush=True)
