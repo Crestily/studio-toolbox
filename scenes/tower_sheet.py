@@ -84,7 +84,11 @@ verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                                            + '; the merged body has %d non-manifold edges at a %.2f mm weld (1e-5 x the diagonal) and %d at 1e-9, so they are made by the weld, and every check above is measured at 1e-9'
                                               % (_M.n_nonmanifold_edges, 1e-5 * _DIAG * 1000.0, _M_TIGHT.n_nonmanifold_edges),
                                       dup_verdict='PASS' if _si['n_duplicate_faces'] == 0 else 'FAIL', n_duplicate_faces=_si['n_duplicate_faces'],
-                                      dup_note=None if _si['n_duplicate_faces'] == 0 else 'open fold item, the count moves 0 to 13 per drum with the inner ring count'),
+                                      dup_note=None if _si['n_duplicate_faces'] == 0 else
+                                      ('at a %.2f mm tolerance (2 per cent of this body\'s median edge), and made by the repair: 0 before it at six of its seven calls, 14 / 6 / 2 after it at three' % (1000.0 * _si['tol']))),
+               ownership_line=('the fold-backs are the geometry\'s - present before every repair; the duplicate faces are the repair\'s; '
+                               'the repair ran once per boolean stage, seven times, and with it off the same build refuses at 7 non-manifold edges, '
+                               '13 inconsistent winding and 25 boundary holes'),
                opening_line=depth_line,
                reason_line=('wall built as a normal offset, because a correct measurement outranks a lower count of a defect '
                             'that moves around anyway (sweep: 0 to 13 duplicates either way)'))

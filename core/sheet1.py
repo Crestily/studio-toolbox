@@ -90,6 +90,12 @@ def verdict_line(v):
         parts.append('SELF-INTERSECTION %s (%d crossing pairs%s)' % (si.get('verdict', '?'), si.get('n_crossing_pairs', -1), ('; ' + n_) if n_ else ''))
         d_ = si.get('dup_note')
         parts.append('DUPLICATE GEOMETRY %s (%d faces%s)' % (si['dup_verdict'], si.get('n_duplicate_faces', -1), ('; ' + d_) if d_ else ''))
+        # OWNERSHIP, immediately after the duplicate count, because that count and the fold count can have different owners: on the tower the
+        # duplicate faces are made by the repair while the fold-backs are present before it. A reader who takes the two numbers as one defect
+        # gets a wrong model of the body, so the sheet says whose each number is. Absent key, nothing is printed.
+        _own = v.get('ownership_line')
+        if _own:
+            parts.append(_own)
     elif si:
         parts.append('SELF-INTERSECTION %s (%d crossing pairs, %d duplicate faces)'
                      % (si.get('verdict', '?'), si.get('n_crossing_pairs', -1), si.get('n_duplicate_faces', -1)))

@@ -951,3 +951,17 @@ So the three symptoms now have two owners, established by bracketing each repair
   folds 659 - upstream, in the cut-and-hollow geometry, present before every repair
   duplicates 12 - the repair's, 0 before at six of seven stages, 14 / 6 / 2 after at three
   weld move - upstream, present before every repair, and reduced by it
+
+### The position question, answered without a boolean: the phase recovers 4 of the 16, and 132 is not reachable
+scripts/probe_ring_position.py sweeps the column phase over one module in 181 steps and counts placements through both faces, using the scene's
+own ring_placements - pure layout arithmetic, no mesh, so it ran while the boolean cannot build the scene:
+  drum 0  n 45  module 2.0174  best 40 of 45 at phase 0.000 of the module; worst over the sweep 38; 2 distinct totals
+  drum 1  n 37  module 2.0146  best 32 of 37 at phase 0.000; worst 30; 2 distinct totals
+  drum 2  n 29  module 2.0102  best 28 of 29 at phase 0.409; worst 26; 2 distinct totals
+  drum 3  n 21  module 2.0024  best 20 of 21 at phase 0.122; worst 18; 2 distinct totals
+  best across the four drums 120 of 132 designed (the sheet places 116 at phase 0.00)
+So the phase is worth 4 openings and no phase places all 132: the loss is NOT a phase accident. Two distinct totals per drum over the whole
+sweep means the count can only take two values per drum, which is what a ring whose openings sit on a lattice with the patch criterion would
+give - the openings that fall on the corner arcs face neither patch and are dropped whatever the phase. The remaining 12 of 132 are therefore a
+property of the ring-plus-patch construction, not of where the ring starts, and recovering them needs a different rule (a corner face as its own
+patch, or a corner opening) rather than a better phase.

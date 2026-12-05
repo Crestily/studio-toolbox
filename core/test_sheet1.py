@@ -149,3 +149,18 @@ def test_content_tag_names_the_file_after_what_is_in_it():
     p2 = os.path.join(d, 'plain.png')
     img2, _, _ = sheet1.make_sheet((V, F), {'pass_no': 1}, p2, title='t')
     assert os.path.exists(p2) and img2.info['path'] == p2, 'without content_tag the name is exactly what the caller asked for'
+
+
+def test_ownership_line_prints_after_the_duplicate_count():
+    """Two numbers can have two owners: on the tower the duplicate faces are the repair's and the fold-backs are not. The sheet says so,
+    immediately after the count, so a reader who takes the two numbers as one defect cannot. Absent key, nothing is printed."""
+    import sheet1
+    base = dict(folds='659 FAIL', creases={'fraction': 0.032, 'count': 3942, 'angle_deg': 25.0, 'h_m': 0.4603},
+                resolution_floor={'closest_m': 1.97, 'cell_m': 0.5, 'h_m': 0.4603, 'ok': True},
+                self_intersection={'verdict': 'PASS', 'n_crossing_pairs': 0, 'dup_verdict': 'FAIL', 'n_duplicate_faces': 12,
+                                   'dup_note': 'at a 9.21 mm tolerance'})
+    without = sheet1.verdict_line(dict(base))
+    with_ = sheet1.verdict_line(dict(base, ownership_line="the fold-backs are the geometry's"))
+    assert 'ownership' not in without and "the geometry's" not in without, 'the line must not appear when the caller did not set it'
+    assert with_.index('DUPLICATE GEOMETRY') < with_.index("the geometry's"), 'ownership must follow the count it is about'
+    assert with_.endswith("the geometry's"), 'ownership is the last thing on the line, so it cannot be skimmed past'
