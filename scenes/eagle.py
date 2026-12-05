@@ -274,6 +274,8 @@ def bones():
                     neck_section, parent='trunk'))
     tp = np.array([(-0.093, 0, 0.237), (-0.250, 0, 0.178), (-0.410, 0, 0.108)])
     tp = tp[0] + (tp - tp[0]) * TAIL_SCALE
+    # the bone stops INSIDE the fan: a carrier that shows beyond its plumage reads as construction, not as a bird
+    tp = tp[0] + (tp - tp[0]) * 0.62
     # A tail is a FAN of rectrices: wide and thin, widening to the tip, and SQUARE-CUT at the end rather than
     # round-capped - a round cap is what made it read as a blunt slab. The fan itself (separate feathers on this
     # carrier) is the next piece; this is the carrier the fan will sit on.
@@ -409,7 +411,8 @@ def _vane(P, th):
     du, dv = np.gradient(P, axis=0), np.gradient(P, axis=1)
     N = np.cross(du, dv)
     N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
-    top, bot = P + 0.5 * th * N, P - 0.5 * th * N
+    T = np.broadcast_to(np.asarray(th, float), (nu, nv)) if np.ndim(th) else np.full((nu, nv), float(th))
+    top, bot = P + 0.5 * T[..., None] * N, P - 0.5 * T[..., None] * N
     V = np.vstack([top.reshape(-1, 3), bot.reshape(-1, 3)])
     o = nu * nv
     F = []
@@ -426,7 +429,7 @@ def _vane(P, th):
     return V, np.array(F, int)
 
 
-def tail_fan(n=11, L=0.330, W=0.052, th=0.0012, gap=0.0002, spread=64.0, stagger=0.14, nu=22, nv=7):
+def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=0.22, nu=22, nv=7):
     """A fan of n rectrices on the tail's own plane: each vane a rectangle in that plane, rotated about the tail root,
     and separated in RANK along the plane's normal by rank*(th + gap) - an offset family, so crossing is impossible
     by construction (inherit1's from_carrier form with a flat carrier). Root overlap and tip separation are printed:
@@ -452,7 +455,12 @@ def tail_fan(n=11, L=0.330, W=0.052, th=0.0012, gap=0.0002, spread=64.0, stagger
         Li = L * (1.0 - stagger * abs(i - 0.5 * (n - 1)) / (0.5 * (n - 1)))
         P = (p0[None, None, :] + off[None, None, :] + s[:, None, None] * Li * d[None, None, :]
              + (q - 0.5)[None, :, None] * wq[:, :, None] * np.cross(d, nrm)[None, None, :])
-        out.append(_vane(P, th))
+        # RIM THINNING: the vane is thickest on its own centreline and thins to nothing at both side edges and
+        # towards the tip, so the rim wall that the camera sees at a grazing angle is below a cell and stops being
+        # resolvable. A constant-thickness slab shows its edge as a dark outline on every view; a lens does not.
+        Tv = th * np.sqrt(np.clip(1.0 - (2 * q[None, :] - 1) ** 2, 0.0, 1.0)) * (1.0 - 0.75 * s[:, None])
+        Tv = np.maximum(Tv, 0.12 * th)
+        out.append(_vane(P, Tv))
     root_pitch = float(np.mean([np.linalg.norm(L * 0.05 * (np.sin(np.radians(-0.5 * spread + spread * (i + 1) / (n - 1)))
                                                            - np.sin(np.radians(-0.5 * spread + spread * i / (n - 1))))) for i in range(n - 1)]))
     tip = np.array([p0 + L * (1.0 - stagger * abs(i - 0.5 * (n - 1)) / (0.5 * (n - 1)))
