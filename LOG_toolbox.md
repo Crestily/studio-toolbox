@@ -1935,3 +1935,13 @@ second message was written by appending "Plus the expected-red register" to the 
 a change that no longer exists. Neither is dead history and nothing is doubled in the tree; the messages are what is wrong. Not
 rewriting history at 01:31 with nineteen agents pushing to main: this entry is the record instead, and the rule for next time is one
 message per change, written after the diff is read.
+
+## Gate and commits (2026-12-05, 01:36)
+
+Pushed: 9051787 (b, the derived swing), ebf16c5 (a scene may not read a process-surroundings name; twr1 WALL_SHELL and the new pin),
+6c32204 (the pin's asserts). The gate that cleared them: GATES COMPLETE on tree 7b69b7a7, units mesh + pin1..pin6 all green, 32 files
+and 502 assertions executed across the invocations, six units at STUDIO_PIN_UNITS=6. Origin 6c32204, HEAD 6c32204.
+
+THE RULE, as the parent put it, now standing: ONE MESSAGE PER CHANGE, WRITTEN AFTER READING THE DIFF, NOT BEFORE. A duplicate commit is
+visible in git log; a message that describes two changes as one is not, so the second failure is the worse one and the fix is to write
+the message from the diff rather than from memory of what you meant to do.
