@@ -45,7 +45,8 @@ P = base[:, None, :] + ts[None, :, None] * np.array([0.0, 1.0, 0.0])
 V = np.asarray(F(P.reshape(-1, 3)), float).reshape(len(base), len(ts))
 
 pos = V > 0
-W = []                      # one width per line that carries a slab: the whole distribution, not its minimum
+Wc = np.full(len(base), np.nan)   # coarse width per line: the whole distribution, not its minimum
+bt = 0.0                          # t of the slab midpoint on the narrowest line, so the normal is taken IN the slab
 best = (1e9, None)
 for i in range(len(base)):
     if not pos[i].any():
@@ -64,21 +65,64 @@ for i in range(len(base)):
 
     w = cross(hi, min(hi + 1, len(ts) - 1)) - cross(max(lo - 1, 0), lo)
     if w > 1e-7:
-        W.append(w)
+        Wc[i] = w
     if 1e-7 < w < best[0]:
-        best = (w, base[i].copy())
+        best = (w, base[i].copy()); bt = 0.5 * (cross(max(lo - 1, 0), lo) + cross(hi, min(hi + 1, len(ts) - 1)))
+
+# SECOND PASS AT THE FINE STEP. A slab narrower than one coarse step can be sampled clean inside it and never seen, so
+# the coarse fraction is a LOWER bound and its widths are step-limited: 'wide' steps 40 um and cannot report 10 um at
+# all. Every line whose coarse slab is under 2 mm is a near contact, so it gets re-measured at 2 um over its own slab
+# plus one coarse step either side, all lines in one field call (the field costs per call, not per point).
+FINE = 2e-6
+W = Wc[~np.isnan(Wc)]
+near = [i for i in range(len(base)) if not np.isnan(Wc[i]) and Wc[i] < 2e-3]
+WF = []
+if near:
+    step = float(ts[1] - ts[0])
+    spans = []
+    for i in near:
+        j = np.where(pos[i])[0]
+        spans.append((float(ts[j[0]] - step), float(ts[j[-1]] + step)))
+    n = min(int(np.ceil(max(b - a for a, b in spans) / FINE)) + 1, 4000)
+    u = np.linspace(0.0, 1.0, n)
+    Q = np.stack([base[i][None, :] + (a + u * (b - a))[:, None] * np.array([0.0, 1.0, 0.0])
+                  for i, (a, b) in zip(near, spans)])
+    Vf = np.asarray(F(Q.reshape(-1, 3)), float).reshape(len(near), n)
+    pf = Vf > 0
+    for r in range(len(near)):
+        if not pf[r].any():
+            continue
+        j = np.where(pf[r])[0]; lo, hi = int(j[0]), int(j[-1])
+        a, b = spans[r]
+        zlo = (u[lo - 1] + (u[lo] - u[lo - 1]) * (Vf[r][lo - 1] / (Vf[r][lo - 1] - Vf[r][lo]))) if lo > 0 and Vf[r][lo - 1] != Vf[r][lo] else u[lo]
+        zhi = (u[hi] + (u[hi + 1] - u[hi]) * (Vf[r][hi] / (Vf[r][hi] - Vf[r][hi + 1]))) if hi < n - 1 and Vf[r][hi] != Vf[r][hi + 1] else u[hi]
+        WF.append((zhi - zlo) * (b - a))
+    WF = np.asarray(WF)
+    if len(WF) and WF.min() < best[0]:
+        r = int(np.argmin(WF))
+        j = np.where(pf[r])[0]; lo, hi = int(j[0]), int(j[-1])
+        a, b = spans[r]
+        best = (float(WF[r]), base[near[r]].copy())
+        bt = a + 0.5 * (u[lo] + u[hi]) * (b - a)      # the slab's midpoint: a point that IS in the outside slab
+    WF = np.sort(WF)
 
 # The narrowest slab in a grid is a wandering minimum: move a parameter and the narrowest SITE migrates between nodes,
 # so the minimum jumps between different places and reads as a response to the parameter. What does not move is how
 # much of the region carries a slab at all. Report that, with the spread, and keep the narrowest only as a location.
-if W:
+def dist(W, label):
     W = np.sort(np.asarray(W))
     q = lambda f: float(np.percentile(W, f))
-    print('slab on %d of %d lines (%.0f%%)  width um: median %.0f  q25 %.0f  q75 %.0f  min %.0f  max %.0f  under 100 um %d'
-          % (len(W), len(base), 100.0 * len(W) / len(base), 1e6 * q(50), 1e6 * q(25), 1e6 * q(75),
+    print('%s: slab on %d of %d lines (%.0f%%)  width um: median %.0f  q25 %.0f  q75 %.0f  min %.0f  max %.0f  under 100 um %d'
+          % (label, len(W), len(base), 100.0 * len(W) / len(base), 1e6 * q(50), 1e6 * q(25), 1e6 * q(75),
              1e6 * W[0], 1e6 * W[-1], int((W < 1e-4).sum())), flush=True)
+
+if len(W):
+    dist(W, 'coarse step %.0f um (fraction is a LOWER bound; widths are step-limited)' % (1e6 * (ts[1] - ts[0])))
+    if len(WF):
+        dist(WF, 'near contacts (<2 mm) re-measured at %.0f um' % (1e6 * FINE))
 else:
-    print('slab on 0 of %d lines: no line in the region has outside space between the branches' % len(base), flush=True)
+    print('slab on 0 of %d lines at a %.0f um step: no line in the region has outside space between the branches'
+          % (len(base), 1e6 * (ts[1] - ts[0])), flush=True)
 
 if best[1] is None:
     print('no positive slab found in the search region: the field is not positive anywhere between the sheets there, '
@@ -88,7 +132,7 @@ else:
           % (best[0], best[1][0], best[1][1], best[1][2], st['core_commit'], st['core41_commit']), flush=True)
 # The y direction is not the gap's own normal. Take the gradient normal at the narrowest line and re-measure along it.
 if best[1] is not None:
-    p0 = best[1].copy()
+    p0 = best[1].copy(); p0[1] += bt
     eps = 2e-5
     Q = np.vstack([p0] + [p0 + eps * e for e in np.eye(3)] + [p0 - eps * e for e in np.eye(3)])
     v = np.asarray(F(Q), float).reshape(-1)
