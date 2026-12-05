@@ -305,7 +305,18 @@ if __name__ == '__main__':
             print('    %-12s u=%.2f  area %.5f  nominal %.5f  %+5.1f%%' % (nm, row[0], row[1], row[2], row[3]))
 
 
-_NET, _V, _F, _POSE, _SOLES = build()
+# Lazy, not eager: with the limit cap a full build of this scene costs over 100 s, and every tool that imports the scene
+# paid that before it could measure anything - which is why the branch-gap tool timed out three times at import. The
+# names stay for callers that used them; the build happens on first access.
+_LAZY = {}
+
+
+def __getattr__(name):
+    if name in ('_NET', '_V', '_F', '_POSE', '_SOLES'):
+        if not _LAZY:
+            _LAZY['_NET'], _LAZY['_V'], _LAZY['_F'], _LAZY['_POSE'], _LAZY['_SOLES'] = build()
+        return _LAZY[name]
+    raise AttributeError('module %r has no attribute %r' % (__name__, name))
 from core12 import mesh_normals
 PARTS = [dict(verts=_V, normals=mesh_normals(_V, _F), colors=(0.72, 0.72, 0.72), rough=0.6, metal=0.0,
               spacing=H * 1.05)]
