@@ -28,6 +28,7 @@ core/test_window1.py
 core/test_liveness1.py
 core/test_formcheck_selfx.py
 core/test_formcheck_report.py   # 0.2 s: the formcheck report's floor line names WHICH condition it passed - AT THE REPRESENTABILITY FLOOR (2 samples per feature) or cleanly resolved (6, measured clean elsewhere), with the margin to both - so a body passing by 0.7 per cent cannot read like a body passing by a mile. Eight assertion sites, one per branch, and seven of the eight were seen to fail under the old bare word; the eighth seen to fail under a restored dash default
+core/test_bool1_nudge_gate.py   # 1.3 s, 10/10 green. REGISTERED BY THE FORM LANE, NOT FIXED BY IT: the file is the bool1 lane's and this line only makes the gate run it, because no gate could and the coverage check named it. A nudge is accepted on a predicted volume cost (flux x offset) and the record carries the prediction labelled as one
 core/test_cellalign.py
 core/test_meshcount_int32.py
 core/test_scenecache_key.py
