@@ -233,3 +233,21 @@ scenes in the repo expose a module-level `mesh()` builder, so the scan covers th
 - scenes/chair_timber.py: no module-level numeric constants, so the scan has nothing to read. Its numbers live in a dict or in
   lowercase names, which means the ALL_CAPS convention is a coverage gap for liveness scanning.
 No false dead entries: the unknown-means-geometry default reported only names that really do nothing.
+
+## 16:15 - precond1: a precondition is not satisfied by the absence of a measurement; commit.sh fetches before its retry
+Parent order, from the authoring agent.
+1. declared_vs_measured REFUSES a non-finite measured value: "measured value is not finite (nan) - no measurement was taken".
+   It used to print PASS because nan > tol is False, so an absent measurement satisfied the check that exists to catch absent
+   measurements. A non-finite declared value is refused too.
+2. feature_cells REFUSES unless declared_vs_measured has been called for the SAME NAME in the same run: "the cell count is for
+   a wall that was not built". A module-level _MEASURED dict is written by declared_vs_measured; measured_names() and
+   reset_measured() are the handles. The record is per name - pinned.
+   BLAST RADIUS, and it is the point of the change: scripts/form1_helix.py:47, scripts/form1_offset.py:38 and
+   scripts/form1_plate.py:49 all call feature_cells on a DECLARED thickness with no measurement, so those three now refuse.
+   That is the capital's case exactly (1.74 cells measured against comfortably above two declared), and the refusal is where
+   the flattering number used to be. Their owners need to measure the built feature first; I have not invented a measurement
+   for them. scripts/declared_wall_check.py is already in the right order.
+   The pin's own cases now measure first, in the same commit as the rule.
+3. commit.sh fetches before it rebases on the retry. Without the fetch the rebase could be told about a remote that had moved
+   again, and the script reported "PUSH FAILED AGAIN after a clean rebase" when the rebase was fine - two hand workarounds for
+   another agent tonight. bash -n clean.

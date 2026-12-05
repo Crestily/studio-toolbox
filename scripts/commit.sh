@@ -81,6 +81,9 @@ mask < "$ERR" >&2
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
   echo "CAUSE: non-fast-forward - origin/$BRANCH moved under this clone (normal on this repo: many agents push to main). Rebasing onto it and retrying the push once." >&2
   PRE_PULL="$(git -C "$ROOT" rev-parse HEAD)"
+  # FETCH FIRST: without it the rebase can be told about a remote that has already moved again, and the retry reports
+  # "PUSH FAILED AGAIN after a clean rebase" when the rebase was fine and the branch had simply moved twice.
+  "${G[@]}" -c "$TOK" fetch -q origin "$BRANCH" >"$ERR" 2>&1 || true
   if ! "${G[@]}" -c "$TOK" pull --rebase origin "$BRANCH" >"$ERR" 2>&1; then
     mask < "$ERR" >&2
     if [ -d "$ROOT/.git/rebase-merge" ] || [ -d "$ROOT/.git/rebase-apply" ]; then

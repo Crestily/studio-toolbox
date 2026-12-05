@@ -7,7 +7,11 @@ ok = True
 def chk(name, cond, note=''):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name, note)
 
-# 1. feature under two cells: the 1.2 mm vane at a 6 mm cell extracted an EMPTY mesh
+# 1. feature under two cells: the 1.2 mm vane at a 6 mm cell extracted an EMPTY mesh.
+#    Each case measures first: feature_cells now refuses a name with no measurement in this run.
+P.reset_measured()
+for _n, _d in (('vane', 0.0012), ('post', 0.024), ('ok', 0.012)):
+    P.declared_vs_measured(_n, _d, _d, 1e-6, h_m=0.0015)
 try:
     P.feature_cells('vane', 0.0012, 0.006, 0.006); chk('1.2 mm vane at 6 mm cell refused', False)
 except P.PreconditionError as e:
@@ -53,4 +57,29 @@ try:
 except P.PreconditionError as e:
     chk('declared_vs_measured refuses a shortfall', 'DECLARED 10.000 mm' in str(e) and 'MEASURED 6.532 mm' in str(e), str(e)[:100])
 chk('declared_vs_measured silent when it matches', abs(P.declared_vs_measured('wall thickness', 0.010, 0.0101, tol_m=0.001, h_m=0.004) - 0.0001) < 1e-9, '')
+
+# --- a precondition is not satisfied by the ABSENCE of a measurement (authoring agent: nan printed PASS)
+import math
+P.reset_measured()
+try:
+    P.declared_vs_measured('wall', 0.010, float('nan'), 0.0005, h_m=0.0015); chk('nan measured value is refused', False)
+except Exception as e:
+    chk('nan measured value is refused, and says no measurement was taken', 'not finite' in str(e) and 'no measurement was taken' in str(e), str(e)[:70])
+chk('a refused nan leaves no measurement on record', P.measured_names() == [], P.measured_names())
+
+try:
+    P.feature_cells('wall thickness', 0.010, 0.006, 0.006); chk('feature_cells refuses a name that was never measured', False)
+except Exception as e:
+    chk('feature_cells refuses a name that was never measured, and names the configuration',
+        'not been called' in str(e) and 'wall thickness' in str(e), str(e)[:80])
+
+P.declared_vs_measured('wall thickness', 0.010, 0.0098, 0.0005, h_m=0.0015, cell_m=0.006)
+chk('a passing measurement is recorded', P.measured_names() == ['wall thickness'], P.measured_names())
+chk('feature_cells then works for that name', P.feature_cells('wall thickness', 0.010, 0.005, 0.005) == 2.0)
+try:
+    P.feature_cells('a different wall', 0.010, 0.005, 0.005); chk('the record is per name, not global', False)
+except Exception:
+    chk('the record is per name, not global', True)
+P.reset_measured()
+
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

@@ -63,9 +63,32 @@ def cells(feature_m, cell_m):
     return float(feature_m) / float(cell_m)
 
 
+_MEASURED = {}       # name -> dict(declared_m, achieved_m, tol_m, h_m, cell_m), written by declared_vs_measured
+
+
+def measured_names():
+    """The names measured in THIS run. feature_cells refuses a name that is not here."""
+    return sorted(_MEASURED)
+
+
+def reset_measured():
+    """Clear the run's measurement record (tests, and a scene that measures in two passes)."""
+    _MEASURED.clear()
+
+
 def feature_cells(name, smallest_m, cell_m, h_m, min_cells=2.0):
     """Refuse a declared feature thinner than min_cells cells across. Cell AND h are both required and both
-    printed, so a caller's wrong convention (h vs 2.5h) is visible in the message."""
+    printed, so a caller's wrong convention (h vs 2.5h) is visible in the message.
+
+    It also REFUSES unless declared_vs_measured has been called for the SAME NAME in the same run: a cell count for a declared
+    dimension is a count for a wall that may not have been built. The capital's case is the reason - 1.74 cells on the measured
+    wall against comfortably above two on the declared one, and the declared number is the one that flatters.
+    """
+    if name not in _MEASURED:
+        raise PreconditionError(
+            '%s: the cell count is for a wall that was not built - declared_vs_measured(%r, ...) has not been called in this '
+            'run, so nothing here says the feature exists at the size being tested. Measure the build first, then ask whether '
+            'the grid can represent it.' % (name, name))
     n = cells(smallest_m, cell_m)
     if n < min_cells:
         raise PreconditionError(
@@ -175,6 +198,13 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
     Refuses when |achieved - declared| > tol_m, printing both in mm and in cells (cell = h when h is given).
     Returns the signed difference (achieved - declared) in metres when it passes.
     """
+    if not np.isfinite(float(achieved_m)):
+        raise PreconditionError(
+            '%s: measured value is not finite (%r) - no measurement was taken. A precondition satisfied by the absence of a '
+            'measurement is the fault this check exists to catch: nan > tol is False, so a nan used to print PASS.'
+            % (name, achieved_m))
+    if not np.isfinite(float(declared_m)):
+        raise PreconditionError('%s: declared value is not finite (%r)' % (name, declared_m))
     diff = float(achieved_m) - float(declared_m)
     c = float(cell_m if cell_m is not None else (h_m if h_m is not None else 0.0))
     cells = (lambda v: ('%.2f cells' % (v / c)) if c > 0 else 'cells: h not given')
@@ -186,4 +216,6 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
             'short wall at a cove: measured 6.53 mm for a declared 10.00 mm). Measure, do not declare.'
             % (name, 1000 * declared_m, cells(declared_m), 1000 * achieved_m, cells(achieved_m), 1000 * diff, cells(abs(diff)),
                1000 * tol_m))
+    _MEASURED[name] = dict(declared_m=float(declared_m), achieved_m=float(achieved_m), tol_m=float(tol_m),
+                           h_m=None if h_m is None else float(h_m), cell_m=None if cell_m is None else float(cell_m))
     return diff
