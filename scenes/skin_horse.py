@@ -10,6 +10,13 @@ hardest common quadruped. Renderer world is z-up, x forward, y lateral, metres.
   python3 scripts/render2.py scenes/skin_horse.py /tmp/horse 1600 1000 --ss 2 --clay --flat-bg --no-bloom
 """
 import os, sys, numpy as np
+
+# SWEEP_CAP must be set before core41 is imported, so it is set here rather than beside the build. The head section is a
+# superellipse (n = 2.15), 6.21 mm = 3.5% off its bounding ellipse, and core41 9cf0e9f refuses cap='round' on a
+# non-elliptical section against a 1% tolerance. SWEEP_CAP=1 builds the cap as the sweep's own limit, which keeps a closed
+# dome and moves the head-neck count by two edges (16 of 4,371 -> 18 of 4,388). cap='flat' is NOT a substitute: the flat
+# rim lands near the neck surface and the junction reads 194 of 5,529 (3.51%) with 8 fold-backs.
+os.environ.setdefault('SWEEP_CAP', '1')
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core')]
 import core41 as C, skin1 as S
@@ -194,11 +201,13 @@ def plant(net, base=None):
     return base, out
 
 
-# HORSE_CAP: core41 9cf0e9f refuses cap='round' on a non-elliptical section (this head is a superellipse n = 2.15,
-# 6.21 mm = 3.5% off the bounding ellipse against a 1% tolerance), so the default is now 'flat' - the cap is truncated
-# rather than domed. The junction bands (x 0.85-1.00 / z 1.45-1.75 and the ear band) exclude the bone ends, so this
-# should not move a junction number; the measurement that confirms or refutes that is in LOG_skinning.md.
-HORSE_CAP = os.environ.get('HORSE_CAP', 'flat')
+# The head section is a superellipse (n = 2.15), 6.21 mm = 3.5% off its bounding ellipse, and core41 9cf0e9f refuses
+# cap='round' on a non-elliptical section against a 1% tolerance. The dome was the geometry every number in this scene
+# was measured on, so the scene states the cap it needs: SWEEP_CAP=1 builds the cap as the sweep's own limit, which
+# keeps a closed dome and moves the head-neck count by two edges (16 of 4,371 -> 18 of 4,388). cap='flat' was measured
+# and is NOT a substitute: the flat rim lands near the neck surface and the junction reads 194 of 5,529 (3.51%) with 8
+# fold-backs. SWEEP_CAP must be set before core41 is imported, so it is set here, at the top of the scene.
+HORSE_CAP = os.environ.get('HORSE_CAP', 'round')
 
 
 def build(h=None, fillet=None):
