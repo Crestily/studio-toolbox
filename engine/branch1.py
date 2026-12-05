@@ -1282,5 +1282,12 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
             P.append(P[i] + d * adv); par.append(i); dirs.append(d); ORD.append(order); VIG.append(float(vig))
             nxt.append([len(P) - 1, d.copy(), float(vig), order, acc, fc, nf, travelled + adv, cmass])
         tips = nxt
+    # DEAD BY PATHWAY IS CHECKABLE: a parameter whose only downstream effect is a comparison that is never
+    # approached cannot matter, however connected it looks. vigour is compared against vigour_min to decide
+    # whether a lineage dies; the margin below is how far the whole population sits from that line.
+    _vg = np.asarray(VIG, float)
+    print('  vigour margin: min %.4f vs vigour_min %.4f (x%.1f); %d of %d nodes within 10x of the line'
+          % (float(_vg.min()), float(vigour_min), float(_vg.min() / max(1e-9, float(vigour_min))),
+             int((_vg < 10.0 * float(vigour_min)).sum()), len(_vg)))
     return dict(P=np.array(P, float), parent=np.array(par, int), direction=np.array(dirs, float),
                 order=np.array(ORD, int), vigour=np.array(VIG, float))

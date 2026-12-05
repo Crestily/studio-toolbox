@@ -1604,3 +1604,18 @@ controls downstream is whether a lineage falls under vigour_min, and TIP_VMIN is
 nothing changes. The parameters actually in charge of a lateral's tip count are the fork quantile law
 (dep_rate = 0.40, dep_scale = 17.54) and forks_per_tip (default 99, i.e. never binding). That is the fork budget to
 derive 0.384 against, not TIP_SHARE.
+
+## Dead by pathway: TIP_DEP_RATE and TIP_SHARE both
+Three settings of TIP_DEP_RATE (0.40 / 0.60 / 0.80) at the working config with the fade on give identical structure
+to four decimals: axis fork z 5.97 cont 0.275 / lat 0.122, tip share 0.152, chain 68 nodes 6 forks, reach 0.775,
+terminal fork 2 leaders 0.126 / 0.066 tip shares 0.860 / 0.140. Same for TIP_SHARE 0.45 vs 0.70. So neither
+parameter reaches the output at this config, and the reason is the third category: DEAD BY PATHWAY. TIP_SHARE's only
+downstream effect is the vigour_min comparison, and TIP_VMIN is 0.002, far below any vigour the run produces;
+forks_per_tip defaults to 99 and never binds. A cap that never binds and a threshold never approached are
+parameters that cannot matter, however connected they look.
+
+## Fourth silent no-op, not yet explained
+A "vigour margin" print added at the end of grow_tips emits nothing, though the module the scene imports is
+engine/branch1.py, the function has exactly one return (line 1292, immediately after the print), and the print is
+present in the module source by inspect.getsource. Not resolved in this run. Next run: replace the print with a
+raise-based assertion so a missing line fails the build instead of printing silence.
