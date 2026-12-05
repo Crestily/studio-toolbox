@@ -2307,3 +2307,24 @@ INSTANCE 2 is the same defect as the first: the string was changed by a commit t
 RECORD: deleting .git/pin_units_state at 5:32 to force cold runs invalidated the 5:29 green on tree 50b051be. That green also passed on a STALE-LOW estimate: formcheck1 was estimated at ~40 s, the 5:29 run recorded 73 s, and the bound guard (73 s x 2.20 swing = 161 s against a 100 s bound) now refuses pin1 before it runs (exit 8, reproduced twice: 5:32 cache off, 5:33 cache on). So the 5:29 green is execution evidence, not a reproducible pass.
 FORMCHECK1, where the time is (measured 5:35 to 5:44): 11 sections in one file, 32 assertions. Sections 1 to 8 together about 36 s, section 9 about 72 s in the chain, 10 and 11 about 2 s. cProfile on the section 9/10 phase: 84 s of 96 s inside core/formcheck1.py component_roles, via _inside_component called 388,752 times (a per-face Python loop with np.cross on tiny arrays). Timed alone: FC.Mesh(shell, 17,856 faces) = 61.8 s; FC.Mesh(solid sphere, 68,460 faces) = 0.1 s. ONE STATEMENT, the construction of the hollow-shell mesh in section 9, is 61.8 s of the pin's ~71 s CPU. The solid sphere has one component, the shell has two, and the roles code is what scales on that.
 PHASING DOES NOT FIX IT: I built a phased test (a = sections 1-5 at 9 s, b = 6/7/8/11 at 26 s, c = 9/10 at 72 s, assertions 11 + 17 + 4 = 32 = the original 32, whitespace-insensitive diff +24 lines and 0 deleted). Phase c is still 62 s from that one call, 62 x 2.2 = 136 s > 100 s. A unit cannot be smaller than a statement. Not committed; patch kept at /tmp/formcheck1_phases.patch (workspace only). The fix is in core/formcheck1.py, which is not my file, or in the test's shell parameters, which would change what the test examines.
+
+## 2026-12-05 06:00 - formcheck1 nesting depth vectorised (53b519a), and the cost file it exposed
+
+Landed 53b519a (unpushed): the vectorised `_nesting_depth`, the new pin, and the pins.py cached-record fix.
+formcheck1 assertions: 32 before, 32 after. `Mesh(hollow shell, 17,856 faces)` 61.8 s -> 0.55 s. Pin 71-105 s -> 43-45 s.
+
+Identity evidence (the bar was exact): old per-pair loop vs new pass on all 624 shell components, 0 mismatches, but every depth there is 0, so that check is weak on its own. Synthetic nested meshes depths 0..3, 0 mismatches. Recorder diff of `component_roles` output (depth, role, sign per call) before vs after across 13 test files: 16 calls, 0 files differing, including the 624-component shell and the 220-component closure_rays mesh. Dumps /tmp/roles_before, /tmp/roles_after.
+
+New pin `core/test_nesting_depth.py` (group 6): concentric spheres, nested + siblings, cavity in cavity, an inward-ray representative that exercises the own-crossing exclusion, an open outer shell. Two mutations were tried and both fail it: counting an open component as a container, and dropping the own-crossing exclusion.
+
+Where the remaining 43 s goes (cProfile, plain run): rasterise 18.9 s over 18 calls, sheet_separation 6.0 s, iso1.isosurface 5.6 s (the pin building its own meshes), left_right_deviation 3.1 s. None of these are the nesting pass any more.
+
+### Instrument bug found, same family as the ceiling string match: a cache hit written as a measurement
+`.git/pin_costs.json` held 12 entries recorded as `seconds: 0.0, min: 0.0` because a cache hit was written as a 0 s measurement: cap_ellipse, declared_wall, env_ambient_clash, liveness1, multires1, phasebias, precond1, rail_arc, refine1, thresholds, variant1, check_face_csr. Plus a stale formcheck1 entry (73 s, measured before the vectorisation). All 13 deleted; backup /tmp/pin_costs_before_repair.json. pins.py now refuses to record a cached result as a cost.
+
+Consequence, stated plainly: the 5:29 and 5:40 greens ran against a cost file where 12 pins read 0 s. Their admission arithmetic was fiction. The green is execution evidence, not a budget statement.
+
+### After the repair the set does not fit, and the gate cannot run at all
+`--plan --of 6`: CEILING 196 s of a 240 s ceiling, admission limit 192 s, over by 4 s; 35 pins priced, 7 unmeasured (test_thresholds, test_cap_ellipse, test_phasebias, test_refine1, test_precond1, test_liveness1, test_declared_wall) priced at the 30 s measure bound and NOT counted in the 196.
+`--check --group N`: REFUSED BY THE BOUND GUARD for every unit - the smallest unit is estimated at 58 s and this box swings 2.38x, so worst case 139 s against a 100 s bound. With a 100 s bound and a 2.38x swing a unit is safe only under 42 s, and the six units are packed at 58-88 s because the 7 unmeasured pins are packed at their 30 s placeholder weight.
+So: no green can be produced tonight, and nothing was pushed. The commit.sh ceiling match was NOT touched (the set does not fit, which is the parent's stated condition), and the branch stands ahead 12, behind 2.
