@@ -2395,3 +2395,19 @@ WHAT WOULD CLOSE IT (not done, needs a decision that is not mine):
 1. Give the pin countable checks: `chk(deg == 0, ...)` and `chk(nm == 0, ...)` in place of `ok &= good`. One line, in another lane's file (fe34ccc, the core12 surface lane), and it deletes the exemption rather than managing it.
 2. Or make `ZERO_SITE_OK` expiring like its two siblings. It is currently a bare dict with no owner, no date and no renewal, while `expected_red.txt` and `never_ran_ok.txt` both carry owner + expires + one renewal. It is the only register in the gate that never has to justify itself again.
 I recommend 1, with 2 as the fallback if the pin's owner is not available.
+
+## 2026-12-05 07:17 - cellalign made countable, and the exemption deleted (two steps, in that order)
+
+STEP 1, the pin (bacd875). `ok &= good` was the only form the two comparisons took, so pinrun had no site to watch. Each comparison is now its own `chk(...)` call - `deg == 0` and `nm == 0`, per configuration - with the local `chk` helper the other pins use. The printed PASS/FAIL line, the measured numbers (F 55112 / 60552, degenerate 0, non-manifold 0, peak 21.7 / 14.8) and the `ok`/`sys.exit` path are unchanged.
+Count before: 0 sites, "ASSERTIONS EXECUTED: 0". Count after: 3 sites, "ASSERTIONS EXECUTED: 8" (two chk calls per configuration, and the helper's own assert counts too, the same as every other pin that uses the helper).
+Falsified, because a pin whose assertion has never failed is not a pin: a copy with the degenerate comparison inverted (`deg < -1`) printed "FAIL h=0.0015 ... no degenerate faces", raised AssertionError and exited 1. /tmp/cellalign_mutated.py; the repo file is untouched.
+Gate, BEFORE the exemption was removed, on unit 9 of 12: `core/test_cellalign.py green 0.59s ASSERTIONS EXECUTED: 8 [8 checks, 3/3 sites]`, ALL OK, 6 files, 121 assertions, 0 not counted.
+
+STEP 2, the register (04e039c). The ZERO_SITE_OK entry is gone and the dict stays, with a note saying why it is empty. The parent's order was explicit - prove the count first, then remove, then re-run - so the removal is covered by a green that measured the file rather than by the same edit that changed it.
+Gate AFTER the removal, on the unit that now holds it (unit 11 of 12): `core/test_cellalign.py green 0.60s ASSERTIONS EXECUTED: 8 [8 checks, 3/3 sites]`, ALL OK, 6 files, 109 assertions, 0 not counted, 0 files with unexecuted sites.
+
+THE REGISTER'S FULL CONTENTS, which is the answer to "how big is it": ONE entry, this one, added in c5c926a (the commit that first made pins refuse an unexecuted check). It named the file and its style and nothing else - no owner, no date, no renewal, while expected_red.txt and never_ran_ok.txt both carry owner + expires + one renewal. It is now empty. So there is no list to review and no case yet for making it expire; the honest next move is to keep it empty and, if a second entry ever appears, give that one an owner and a date at the moment it is written.
+Separate and by design, not exemptions: the `chk(..., False)` GUARD sites (kernel1 5, refine1 5, precond1 10, subdiv1 2) are checks that run only when the thing they guard fails. They are reported and explicitly not counted as unexecuted checks.
+
+REBASE. Rebased onto origin/main before any of this: clean, 17 commits replayed, branch is now 19 ahead and 0 behind. No conflict; none of their new commits touch the gate files.
+SET. Unchanged at 235 s of a 192 s admission limit, so still no gate green and still nothing pushed. The 45 s of real work in the three-target plan is what stands between this branch and a push.
