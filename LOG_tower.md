@@ -46,3 +46,17 @@ subtracts 0.73 / 0.62 / 0.51 m), leaving 0.16 to 0.45 m unexplained with the lar
 Two rules follow. A step is a discontinuity: measure it by extrapolating the two trend lines to the plane, never by
 differencing two samples a fixed distance apart. And a residual quoted as a range must contain the largest measured
 residual - 0.1 to 0.2 m was a narrower range than the numbers supported.
+
+### The detail elevation is blocked on the coverage path, not on a missing face mode
+
+Corrected after looking at the numbers rather than the picture. The failed detail render came back with splat radius
+median 4.0 px, p95 4.0, max 5.0 - a radius that is essentially CONSTANT - in a 900 px frame covering 4.2 m, where the
+point spacing at SPS 0.10 is about 21 px. A 4 px splat cannot fill a 21 px gap whatever the coverage does, so the failure
+is a CAP, not a redistribution. The cap is correct in the regime it was written for (at low px/m an unbounded splat
+swallows thin features - the 2.1x and 5.0x widening on the footer) and wrong in this one, where the cloud is sparse and
+the splat has to grow to meet it.
+The fix is the renderer's coverage path, which assigns each point its own CELL AREA instead of a fixed disc, so at 21 px
+spacing each point covers 21 x 21 px and the surface fills; it was measured to conserve area to about 1 per cent with the
+interior at 1.0000 on flat surfaces at any angle. It is not on yet. So the detail elevation is BLOCKED ON THE COVERAGE
+PATH and it is the first render to run after that switch, because a sparse cloud at high zoom is where a cell-area splat
+and a capped disc differ most and the subject is real.
