@@ -1430,3 +1430,68 @@ and the current footer carries: BODY named (this panelized envelope only, tube o
 (longitudinal >= 34.55 mm = AT MOST 1.45 mm short of 36.00), and ring 75% marked INVALID rather than printed as a sound number
 beside three true ones. A LOWER BOUND THAT IS TOO SMALL IS NOT SAFE: it is a false alarm pointing the opposite way, and it
 would have been believed because the three numbers beside it are correct.
+
+## 20:15 FOLD-BACKS ARE ALIGNMENT-DEPENDENT ON THIS BODY, AND THE WORD COMES OFF THE VERDICT LINE
+
+The panelized envelope's fold-back PASS was taken on ONE sampling lattice. Eight phases of the same carved field, lattice
+origin moved 0 or half a cell in each axis, h 4.50 mm throughout:
+
+  x-phase 0    000:0  001:0  010:0  011:0     (concave edges 660 / 670 / 706 / 588, chains 25 / 21 / 32 / 17)
+  x-phase 1/2  100:22 101:18 110:17 111:21    (concave edges 890 / 790 / 895 / 846, chains 46 / 39 / 51 / 45)
+
+CONTROL: phase 000 on a box padded one cell per axis returns the nominal body exactly - 0 folds, 660 concave edges, 25 chains,
+369 dropped. So the padding does nothing and every difference above is the alignment.
+
+THE SPLIT IS ON THE X PHASE ALONE, which is the axis the ring seams are stationed along: a half-cell shift there re-samples
+every groove's lips and cove corners differently. Eight distinct fold centroids across the four failing phases, one recurring
+(x 750.8 mm, y 50-55, z 168-181) and the rest appearing in some phases and not others. A SURFACE FAULT IS INVARIANT UNDER
+RESAMPLING; A SAMPLER FAULT MOVES WITH THE ALIGNMENT. The one-alignment PASS is a statement about the lattice.
+
+THE RECORD is renders/form1/fold_phases.json, keyed to the build signature [h, gap, depth, cove, tube offset] and, per phase,
+to the run and log that produced it. The eight phases do not fit one 120 s call, so they are three runs; all three printed
+the same six header lines (tube requested/used, h/gap/depth/cove, the four seams with their point counts, the field probe,
+the volume and the ray parity), asserted equal before the record was pushed. A count can agree while the membership is wrong:
+a record stitched from three runs is a membership question, and the pedigree is the answer to it.
+
+THE SHEET'S VERDICT LINE NOW READS: fold-backs UNPROVEN | resolution floor UNPROVEN | self-intersection PASS | creases scored.
+The script redraws the sheet after the instrument's one-alignment word. The footer does NOT restate it: the clause that did
+was 15 characters past the margin (1908 px, 11 clear without it; 1914, 5 with it), and a footer that repeats the verdict line
+buys nothing. The four counts live in the record and here.
+
+## 20:18 THREE LAWS OUT OF THIS, EACH ONE EARNED TONIGHT
+
+1. "CREASES SCORED" NEEDS ITS RANGE. 588 to 706 without folds, 790 to 895 with them, chains 17 to 51 - quoted as a range with
+   the phases named, or it will be read as a fixed number. A population that moves 21 per cent with the alignment is a
+   property of the body AND the lattice, not of the body.
+
+2. THE WORD THAT KEEPS BEING WRONG IS THE ONE THAT SUMMARISES. PASS, FAIL, watertight, scored, flat - each died because it
+   summarised a population of measurements in one word, and the population moved when the sampling moved. The numbers
+   survived; the words did not. Five bodies now.
+
+3. THE WINDOW LAW. An eight-phase sweep does not fit one 120 s call, so it became three runs and a stitched record; a footer
+   fix is 70 s render plus 75 s pins plus 24 s gate plus a push, which is four windows for one line of text; and the fix that
+   made the footer clip was a sentence nobody needed, because the verdict line already said it. EVERY TIME THE WORK WAS RIGHT
+   AND THE UNIT WAS WRONG: the measurement was a whole-body sweep, the unit was one call; the edit was one clause, the unit
+   was a render, a fit check, a pin set, a gate and a push. Size the unit to the work before starting it.
+
+## 20:24 THE FOOTER NOW CHECKS ITSELF, IN PIXELS, IN THE SHEET'S OWN FONT
+
+Three renders went into one line of text, and the reason is worth more than the fix: the sheet wraps its footer on a
+CHARACTER count (263 chars, an assumed 7.2 px per character) while the footer is DRAWN at 14 px, where ordinary words run
+about 7.28 px per character. So a greedy line can end five pixels past the margin, and it did: x=1914 of 1920, twice, with
+the middle line filled to the limit while the third line had 359 px of slack.
+
+Two fit checks were wrong before one was right, and each was wrong in a way worth naming:
+  - measured at 13 px it read 1770 px where the sheet drew 1914. A FIT CHECK IN THE WRONG FONT IS A FIT CHECK OF ANOTHER LINE.
+  - at 14 px it read 1907 where the ink landed at 1914. getlength UNDERSTATES THE INK by about seven pixels, so the limit
+    for a getlength is about seven below the pixel limit the render actually accepts (1908 of ink passed, 1914 clipped).
+
+The check now lives in scripts/form1_panels.py before the sheet is drawn: it wraps with the sheet's own width, measures every
+line in the sheet's own footer font, and trims a stated list of clauses in a stated order until the widest line fits, printing
+each trim. If no trim closes the gap it REFUSES to render. Tonight it trimmed three: the parenthetical on ring 75%, the word
+"panelized" in the BODY line, and "panelized shell:" to "gap". Measured after: FITS, widest footer line x=1895 of 1920, 24 px
+clear, third line 1099.
+
+AND THE FIRST FIX WAS A SENTENCE NOBODY NEEDED. The footer repeated the verdict line in a longer form ("FOLD-BACKS UNPROVEN:
+0/0/0/0 vs 22/18/17/21...") on a sheet whose verdict line already says "fold-backs UNPROVEN". Cutting it was the right first
+move and I went the other way: shortened it, which moved the wrap and clipped again.

@@ -234,6 +234,61 @@ for e in cl['edge']:
     print('closure comp %d: %d faces, %d edges, %d edges not shared by exactly two faces'
           % (e['component'], e['faces'], e['edges'], e['not_two']))
 print('CLOSURE ray parity: %d/%d odd rays' % (cl['odd_rays'], cl['n_rays']))
+
+if os.environ.get('PHASETEST'):
+    # A SURFACE FAULT IS INVARIANT UNDER RESAMPLING; A SAMPLER FAULT MOVES WITH THE ALIGNMENT. The fold-back verdict on this
+    # body was taken on ONE sampling lattice (surface nets on a grid whose origin is bmin), so it is a measurement of the
+    # SURFACE only if it survives the lattice being moved. Eight phases: 0 and half a cell in each axis, same carved field,
+    # same seams, same h, so the object is identical and only the sampling changes. The phase-000 entry is the control: it
+    # must reproduce the nominal body's count, or the padded box is itself a change of object and nothing below is a phase test.
+    _lo, _hi = bmin - H, bmax + H
+    _nom = K.creases(M)
+    print('PHASE control (nominal body, unpadded box): folds %d verdict %s | concave edges %s chains %d dropped %d'
+          % (_nom.get('n_fold_edges', -1), _nom.get('verdict', 'REFUSED'), _nom.get('n_concave_edges'),
+             len(_nom.get('chains', [])), _nom.get('dropped_chains', 0)))
+    _seen = {}
+    _plist = os.environ.get('PHASES')
+    _trips = [tuple(int(c) for c in t) for t in _plist.split(',')] if _plist else [(i, j, l) for i in range(2) for j in range(2) for l in range(2)]
+    for (i, j, l) in _trips:
+                _off = np.array([i, j, l], float) * (0.5 * H)
+                _rp = mesh_extract(carve, _lo + _off, _hi + _off, h=H)
+                _Vp, _Fp = np.asarray(_rp[0], float), np.asarray(_rp[1], int)
+                _Mp = K.Mesh(_Vp, _Fp)
+                _cr = K.creases(_Mp)
+                if _cr.get('refused'):
+                    print('PHASE %d%d%d REFUSED %s' % (i, j, l, _cr.get('reason')))
+                    continue
+                _cen = [tuple(round(1000 * float(c), 1) for c in f['centroid']) for f in _cr['folds']]
+                print('PHASE %d%d%d folds %d verdict %s | concave edges %s chains %d dropped %d | closed %s comps %d verts %d'
+                      % (i, j, l, _cr['n_fold_edges'], _cr['verdict'], _cr['n_concave_edges'],
+                         len(_cr['chains']), _cr['dropped_chains'], _Mp.all_closed, _Mp.n_comp, len(_Vp)))
+                for c in _cen:
+                    print('    fold at %s mm' % (c,))
+                _seen[(i, j, l)] = (_cr['n_fold_edges'], _cr['n_concave_edges'], len(_cr['chains']), _cr['dropped_chains'], tuple(_cen))
+    if _seen:
+        _f = [v[0] for v in _seen.values()]
+        _c = [v[1] for v in _seen.values()]
+        _locs = set()
+        for v in _seen.values():
+            _locs |= set(v[4])
+        print('PHASE SUMMARY: %d phases, fold edges min %d median %d max %d; concave edges min %d median %d max %d;'
+              ' %d distinct fold locations across all phases'
+              % (len(_seen), min(_f), int(np.median(_f)), max(_f), min(_c), int(np.median(_c)), max(_c), len(_locs)))
+    import json
+    _fn = OUT + '/fold_phases.json'
+    _rec = dict(sig=[H, GAP, DEPTH, COVE, OFF], phases={})
+    try:
+        _old = json.load(open(_fn))
+        if _old.get('sig') == _rec['sig']:
+            _rec['phases'] = _old.get('phases', {})
+    except Exception:
+        pass
+    for _k, _v in _seen.items():
+        _rec['phases']['%d%d%d' % _k] = dict(folds=_v[0], concave=_v[1], chains=_v[2], dropped=_v[3],
+                                             locs=[list(c) for c in _v[4]])
+    json.dump(_rec, open(_fn, 'w'), indent=1)
+    print('PHASE RECORD %s: %d of 8 phases stored for this build signature' % (_fn, len(_rec['phases'])))
+    raise SystemExit('PHASETEST done')
 rep0 = K.component_roles(M)
 print('topology %d components, depth %s, roles %s' % (M.n_comp, rep0['depth'].tolist(), rep0['role'].tolist()))
 
@@ -531,6 +586,30 @@ else:
     GAPLINE = '%d of %d seams within tolerance (pooled median %.2f mm, printed for reference and not as the verdict)' \
               % (n_in, len(per), 1000 * float(np.median(allw)))
 
+# THE FOLD-BACK WORD ON THIS SHEET IS NOT THE INSTRUMENT'S ONE-ALIGNMENT WORD. Measured tonight on this body, eight grid
+# phases of the same carved field: 0/0/0/0 fold edges at x-phase 0 and 22/18/17/21 at x-phase 1/2, with the locations moving
+# across the body between phases. A SURFACE FAULT IS INVARIANT UNDER RESAMPLING; A SAMPLER FAULT MOVES WITH THE ALIGNMENT.
+# So the single-alignment PASS is a statement about the lattice, and it must not stand in the strongest position on the
+# sheet. The record is keyed to the build signature: a sweep from another h, gap, depth, cove or tube offset is a sweep of
+# another object and is refused rather than borrowed.
+_PH = None
+try:
+    import json as _json
+    _ph = _json.load(open(OUT + '/fold_phases.json'))
+    if _ph.get('sig') == [H, GAP, DEPTH, COVE, OFF] and len(_ph.get('phases', {})) == 8:
+        _PH = _ph['phases']
+    else:
+        print('fold-back phases: record present but NOT for this build (%s vs %s) or incomplete - the one-alignment word stands'
+              % (_ph.get('sig'), [H, GAP, DEPTH, COVE, OFF]))
+except Exception:
+    _PH = None
+if _PH:
+    _x0 = [_PH[k]['folds'] for k in sorted(_PH) if k[0] == '0']
+    _x1 = [_PH[k]['folds'] for k in sorted(_PH) if k[0] == '1']
+    _cc = sorted(v['concave'] for v in _PH.values())
+    print('FOLD-BACKS ACROSS 8 GRID PHASES: x-phase 0 -> %s, x-phase 1/2 -> %s; concave edges %d..%d'
+          % ('/'.join(map(str, _x0)), '/'.join(map(str, _x1)), _cc[0], _cc[-1]))
+
 # THE SHEET MUST SAY WHICH QUANTITY ITS GAPS ARE, IN THE LOG'S WORDS. The perpendicular column is printed and marked
 # RETIRED because its readings fall below the exact straight-line floor, so they are not paths; the intrinsic gap is
 # UNMEASURED because four instruments failed for four stated reasons; and the exact lower bound is what survives.
@@ -547,8 +626,13 @@ footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells
 # AND THE VERDICT NAMES ITS BODY: "fold-backs PASS" on this envelope and "fold-backs withdrawn" on another body are not a
 # contradiction, and a reader who is not told which body cannot tell.
 footer += ('  BODY: this panelized envelope only (tube offset -0.75 mm). LOWER BOUND, EXACT: longitudinal >= %.2f mm ='
-           ' AT MOST %.2f mm short of 36.00. ring 75%% INVALID (its station picks a neighbouring feature).'
+           ' AT MOST %.2f mm short of 36.00. ring 75%% INVALID (station picks a neighbour).'
            % (1000 * _LO['longitudinal'][0], 1000 * (GAP - _LO['longitudinal'][0])))
+# THE FOOTER REPEATED THE VERDICT LINE IN A LONGER FORM, AND THAT IS HOW IT CLIPPED: the verdict line already carries
+# "fold-backs UNPROVEN", so the clause restating it with the counts bought nothing and cost 15 characters past the margin.
+# Measured: 1908 px (11 clear) without it, 1914 (5) with it, and cutting it once the short way moved the wrap the wrong way
+# (1914, 5). So the counts live in renders/form1/fold_phases.json and in the log, the verdict line stands as the instrument
+# drew it, and the footer says only what the verdict line cannot.
 
 rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                     out_prefix=OUT + '/panels', title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),
@@ -556,6 +640,56 @@ rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_section
 rep['flags'].insert(0, 'DECLARED VS MEASURED gap ' + GAPLINE)
 rep['flags'].insert(0, 'CLOSURE %s: %d components, %d boundary edges, %d/%d odd rays' % (
     'PASS' if cl['closed'] else 'FAIL', M.n_comp, sum(e['not_two'] for e in cl['edge']), cl['odd_rays'], cl['n_rays']))
+if _PH:
+    # The instrument drew its one-alignment word; this redraw puts the measured one in the same position, and the footer says
+    # where it came from. Same body, same views, same scale, same footer text apart from the two lines added above.
+    rep['verdict']['fold_backs'] = 'UNPROVEN'
+    _v = rep['verdict']
+    _vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s | creases %s' % (
+        _v['fold_backs'], _v['resolution_floor'], _v['self_intersection'], _v['creases'])
+    # A SHEET THAT WOULD CLIP ITS OWN FOOTER MUST REFUSE TO RENDER, AND THE FIT IS MEASURED IN PIXELS. The sheet wraps its
+    # footer on a CHARACTER count (263 chars at this cell size) against an assumed 7.2 px per character, while ordinary words
+    # run about 7.28, so a greedy line can end five pixels past the margin - measured tonight at x=1914 of 1920 twice, and
+    # the first attempt at fixing it by hand moved the wrap the wrong way. So the footer is measured here, in pixels, with the
+    # sheet's own font, and trimmed clause by clause in a stated order until it fits. If it cannot be made to fit it refuses.
+    import textwrap
+    from PIL import ImageFont
+    _ft = None
+    for _pth in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/dejavu/DejaVuSans.ttf'):
+        try:
+            _ft = ImageFont.truetype(_pth, 14)   # THE SHEET'S OWN FOOTER FONT. Measured at 13 px it read 1770 where the
+                                                 # sheet drew 1914: a fit check in the wrong font is a fit check of another line.
+            break
+        except OSError:
+            pass
+    _fw = max(40, int((3 * 640 - 20) / 7.2))
+    def _wid(t):
+        return max(int(_ft.getlength(l)) for l in textwrap.wrap(t, _fw))
+    _LIMIT = 1893   # getlength UNDERSTATES THE INK: a line measured 1907 here rendered ink to x=1914. The render
+                    # accepted 1908 of ink and rejected 1914, so the limit for a getlength is about seven pixels below 1900.
+    _full = _vline + '   [' + K.units_line(H, M.edge_median) + ']' + (('   ' + footer) if footer else '')
+    print('FOOTER fit: %d lines, widest %d px against a %d px limit' % (len(textwrap.wrap(_full, _fw)), _wid(_full), _LIMIT))
+    for _a, _b in [(' (station picks a neighbour)', ''), ('this panelized envelope only', 'this envelope only'),
+                   ('panelized shell: gap', 'gap'), ('; 4 seams (3 ring, 1 open)', ''),
+                   ('LOWER BOUND, EXACT: ', 'EXACT LOWER BOUND: '), ('AT MOST ', 'at most ')]:
+        if _wid(_full) <= _LIMIT:
+            break
+        if _a in _full:
+            _full = _full.replace(_a, _b, 1)
+            print('FOOTER trim %r -> %r: widest now %d px' % (_a, _b, _wid(_full)))
+    print('FOOTER final: %d lines, widest %d px' % (len(textwrap.wrap(_full, _fw)), _wid(_full)))
+    if _ft is not None and _wid(_full) > _LIMIT:
+        raise SystemExit('REFUSED: footer is %d px against a %d px limit and no trim in the list closes the gap' % (_wid(_full), _LIMIT))
+    _prs = K.proportions(M, (0, 0, 1), (0, -1, 0))
+    _notes = {'front': 'W %.4g x H %.4g   W/H %.3f' % (_prs['front'][0], _prs['front'][1], _prs['front'][0] / max(_prs['front'][1], 1e-12)),
+              'left': 'D %.4g x H %.4g   D/H %.3f' % (_prs['left'][0], _prs['left'][1], _prs['left'][0] / max(_prs['left'][1], 1e-12)),
+              'top': 'W %.4g x D %.4g   W/D %.3f' % (_prs['top'][0], _prs['top'][1], _prs['top'][0] / max(_prs['top'][1], 1e-12))}
+    _sh2, _, _ = K.contact_sheet(M, (0, 0, 1), (0, -1, 0), cell=640,
+                                 title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),
+                                 notes=_notes, footer=_full, shading='flat', split_deg=None, unit_label='units',
+                                 Nc=K.sheet_normals(M, 'flat', None))
+    _sh2.save(OUT + '/panels_sheet.png')
+    print('SHEET REDRAWN with fold-backs UNPROVEN in the verdict line (phase evidence in the footer)')
 print('VERDICT', rep['verdict'])
 for _k, _v in (rep.get('floor') or {}).items() if isinstance(rep.get('floor'), dict) else []:
     print('FLOOR', _k, _v)
