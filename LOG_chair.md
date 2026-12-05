@@ -411,3 +411,30 @@ stops being axis-friendly and the extracted surface terraces.
 
 THE MEMBER AT FAULT IS THE PAN, NOT THE WALL. Recorded because the whole exam argues about the wall and a reader who has
 followed it will assume otherwise.
+
+CORRECTION, AND THE TWO TANGENCY TESTS. The entry above says the pan's facet deviation is ten times larger at the fine
+cell. That was TWO errors at once: the selection window (normal z > 0.5) caught the wall band and the seat's edge roll,
+and the figure quoted as "rms 0.0011 rad" was the rms of a normal DOT PRODUCT, not an angle. Re-measured with a
+near-vertical selection (nz > 0.985) and reported as an angle:
+
+  flat rim, facet angle against the area-weighted mean of edge-neighbours: 3.186 deg at 4.0 mm, 2.590 at 3.0,
+  1.648 at 2.5, 2.007 at 2.4.
+  dished pan, same instrument: 0.329, 0.334, 0.844, 0.696 deg.
+
+The flat surface's facet deviation FALLS as the cell refines. The surface converges, and the convergence-failure reading
+was mine, not the mesh's.
+
+TANGENCY, TWO TESTS, BOTH NEGATIVE. (1) Dish against flat rim at a fixed 2.5 mm cell: dish 0.844 deg, rim 1.648 deg -
+the dish is SMOOTHER than the flat seat, so the roughness is not on the dish. (2) Dish radius moved by rebuilding at dish
+depths 4, 8 and 16 mm (R = 4.51, 2.26, 1.14 m): 0.639, 0.844, 2.218 deg. A near-tangent field would make the flatter dish
+rougher and would carry the roughness with R; it does neither, and the rim control is identical to three decimals between
+the 4 and 8 mm builds because it is the same triangles. The dish's tangency is innocent.
+
+WHAT THE PAN'S SURFACE IS: sound, and the ripple is the READOUT. The last sub-degree of facet-to-facet normal change is
+enough to move the grey one or two levels, read out at 3 px per cycle at 2.5 mm against 4.5 px at 4.0 mm. The surface is
+not rough; the picture of it is. Which is the same law as the resolution floor's, one level down: quote the cell against
+the render, and do not let a readout artefact be filed as a geometry fault.
+
+LAW, from the correction itself: A SELECTION WINDOW IS PART OF THE INSTRUMENT, and a normal dot product is not an angle.
+Both errors made the number look ten times worse than it was, and both would have survived into the report if the second
+test had not disagreed.

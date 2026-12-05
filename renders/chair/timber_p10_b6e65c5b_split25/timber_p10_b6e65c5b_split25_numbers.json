@@ -198,17 +198,6 @@
   "bands_top_first": 20
  },
  "creases_global": {
-  "4.0 mm": {
-   "edges": 216444,
-   "over": 15579,
-   "fraction": 0.07197704718079503,
-   "concave_over": 1451,
-   "convex_over": 14128,
-   "peak": 97.43682415853317,
-   "peak_concave": 88.65330408342501,
-   "median_edge_mm": 4.0003144227333705,
-   "closed": true
-  },
   "3.0 mm": {
    "edges": 387942,
    "over": 19301,
@@ -219,30 +208,41 @@
    "peak_concave": 88.90838747106983,
    "median_edge_mm": 3.0001660812762427,
    "closed": true
+  },
+  "4.0 mm": {
+   "edges": 216444,
+   "over": 15579,
+   "fraction": 0.07197704718079503,
+   "concave_over": 1451,
+   "convex_over": 14128,
+   "peak": 97.43682415853317,
+   "peak_concave": 88.65330408342501,
+   "median_edge_mm": 4.0003144227333705,
+   "closed": true
   }
  },
  "creases_joint": {
-  "2.50 mm": {
-   "edges": 17582,
-   "over": 335,
-   "fraction": 0.01905357752246616,
-   "concave_over": 58,
-   "convex_over": 277,
-   "peak": 58.734472210197005,
-   "peak_concave": 56.782512236185326,
-   "median_edge_mm": 2.500138001217846,
+  "1.00 mm": {
+   "edges": 106113,
+   "over": 489,
+   "fraction": 0.004608294930875576,
+   "concave_over": 246,
+   "convex_over": 243,
+   "peak": 60.27561031839435,
+   "peak_concave": 60.27561031839435,
+   "median_edge_mm": 1.000027665667812,
    "closed": false,
    "note": "edges counted only inside the inner box (6 mm clear of the mesh clip)"
   },
-  "2.00 mm": {
-   "edges": 27098,
-   "over": 571,
-   "fraction": 0.021071665805594508,
-   "concave_over": 122,
-   "convex_over": 449,
-   "peak": 62.07032407011606,
-   "peak_concave": 62.07032407011606,
-   "median_edge_mm": 2.000058455969441,
+  "0.70 mm": {
+   "edges": 216489,
+   "over": 204,
+   "fraction": 0.0009423111566869448,
+   "concave_over": 185,
+   "convex_over": 19,
+   "peak": 67.97996549136339,
+   "peak_concave": 67.97996549136339,
+   "median_edge_mm": 0.7000185435856874,
    "closed": false,
    "note": "edges counted only inside the inner box (6 mm clear of the mesh clip)"
   }
@@ -266,5 +266,5 @@
   "back_rake_deg_from_post_axis": 12.059071660909423,
   "loops_at_z0.65 (2 posts + slats)": 9
  },
- "verdict_line": "VERDICT  pass 10 b6e65c5b | fold-backs: PASS | resolution floor: PASS (thinnest opposed pair none mm vs 3.0 mm cell) | self-intersection: PASS (0 crossing pairs, exact triangle test; plane-straddle-only count 1411) | creases: 19301 of 387942 edges (4.98%) over 25 deg at h = 3.0 mm and 15579 of 216444 (7.20%) at h = 4.0 mm; concave over 2023 and 1451"
+ "verdict_line": "VERDICT  pass 10 b6e65c5b | fold-backs: PASS | resolution floor: PASS no opposed pair (solid members) | self-intersection: PASS (0 crossing pairs, exact triangle test; plane-straddle-only count 1411) | creases: 19301 of 387942 edges (4.98%) over 25 deg at h = 3.0 mm and 15579 of 216444 (7.20%) at h = 4.0 mm; concave over 2023 and 1451"
 }
