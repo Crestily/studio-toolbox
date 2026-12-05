@@ -5957,3 +5957,40 @@ build reads something else, the build is wrong or this rule is.
 OPEN, with main, before the build: whether this is the rule, and whether a point contact on the two larger fillets is
 acceptable - if the corner must be tangent along all three curves, the patch cannot be a single sphere. Still frozen; nothing
 pushed.
+## 8:56 AM - the three-sided vertex blend: at unequal radii there are no three boundary curves to join
+
+Main's construction (8:52): a three-sided patch joining the three fillet boundary curves with G1 to each cylinder, with the
+inscribed spheres as a containment invariant, and the patch not a single sphere. Before building the patch I measured the
+boundary curves it would join. They do not exist in the form the construction assumes.
+
+EQUAL radii 0.50/0.50/0.50 (set: the three cove trims, each cove cut where its own ball touches the third face, i.e. at
+height = its own radius): the three trim circles are z = r, y = r, x = r, all radius r about (r,r,r), and they are CONCURRENT
+at the three plane tangency points (0,r,r), (r,0,r), (r,r,0). Pairwise minimum gap 0.000000 for all three pairs. The hole is
+exactly the spherical triangle on the ball, so the patch is the ball and prediction 1 is a tautology in this case, not a test.
+
+UNEQUAL 0.50/0.25/0.50, same trim rule (each cove cut at its own radius: xy at z = 0.50, xz at y = 0.25, yz at x = 0.50):
+  min gap xy-xz = 0.056450 at (0.0789, 0.2304, 0.5) / (0.1088, 0.25, 0.4563)
+  min gap xz-yz = 0.056450 at (0.4563, 0.25, 0.1088) / (0.5, 0.2304, 0.0789)
+  min gap yz-xy = 0.000000, and that meeting is at (0.5, 1.0, 0.5) - the FAR side of the corner, not at the corner.
+Trim the coves at height rho* = 0.25 instead and the two gaps become 0.059020 each, same structure.
+
+WHAT THAT MEANS. The small cove ends at y = 0.25 and the two large coves' surfaces run to y = 0.50, so the small fillet's trim
+floats 0.0565 away from each large fillet and there are three curves only if you count a meeting a whole corner away. The
+corner hole is not bounded by three curves meeting pairwise at three points, so there is nothing for a three-sided patch to
+join. 0.0565 is also the size of the step a naive join would leave, which is the crease main refuses - so the setback cannot
+be found, it has to be chosen and the patch has to bridge it.
+
+TRIPLE POINTS (all three cove cylinders through one point), solved from 200 starts with residuals <= 1.1e-11:
+  equal 0.50/0.50/0.50: 4 points, one at (0.146447)^3 = r(sqrt2 - 1) and three with one coordinate 0.853553.
+  unequal 0.50/0.25/0.50: 4 points - (0.073223, 0.239497, 0.073223), (0.426777, 0.005391, 0.426777),
+     (0.073223, 0.760503, 0.073223), (0.426777, 0.994609, 0.426777). So the cylinders DO meet; it is the trims that do not.
+
+INSTRUMENT CAVEAT, so nobody builds on it: my first boundary-arc tracer is not trustworthy. A nearest-neighbour walk along the
+xy-xz curve from one triple point stops 0.553 short of the next one, and the third field changes sign along the walk (-0.295 to
++0.177), which means the walk jumps between branches. That is a fault signature, not a geometric result; the arcs need
+arc-length continuation with branch tracking before anything is measured on them. No patch has been built.
+
+NEXT: a parameterised setback (general, no object names) - each cove cut at a setback distance along its crease, the three arcs
+bridged by one G1 patch - then main's four predictions measured on it: the ball at 1e-15 at equal radii, a zero tangent probe
+on all three joins, containment in every inscribed sphere, and the 0.50/0.25/0.50 corner volume strictly between 0.015625 and
+0.036165. Still frozen; nothing pushed.
