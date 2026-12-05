@@ -4876,3 +4876,32 @@ wording, so a reworded line cannot break the pin and a changed number cannot pas
   - both covered by nothing in the committed body (0.000e+00), while the retired piece-based coverage read 50.0 per cent on each -
     the gap between those two numbers IS the defect
 Run: 9 pass, 0 failure(s), 8.0 s.
+
+## 5:15 AM - the duplicate mechanism, proved; and the discriminator that fixes L4 costs 1441 boundary edges on another body
+
+THE CAUSE, measured on the pinned L4 body and on L3, same cutter, same session:
+  L3  1728 tris -> 1560 faces, 0 boundary, 0 non-manifold | dupes 0  stuck 0  LOST 0
+  L4  6912 tris -> 5610 faces, 0 boundary, 0 non-manifold | dupes 3  stuck 3  LOST 2
+All three L4 refusals are the SAME case, and none of them is a duplicate:
+  proposed (2710, 2782, 2711) 8.968e-03  vs matched (2713, 2710, 2782) 1.710e-02  shared ids {2710, 2782}, different faces
+  proposed (1123, 1063, 1130) 6.130e-02  vs matched (1123, 1063, 782)  2.927e-01  shared ids {1063, 1123}, different faces
+  proposed (1061, 1130, 1135) 6.019e-02  vs matched (1135, 1061, 1065) 1.123e-02  shared ids {1061, 1135}, different faces
+Different triangles, one shared directed edge, different parent faces, different sizes. That is a FAN NEIGHBOUR, which is exactly what the
+clause's own comment says it should not refuse - and the parent face then leaves with zero pieces, which the new coverage guard measures
+as 3.048466e-05 uncovered. So the clause is not detecting duplication, it is detecting adjacency, and at L4 the split produces adjacent
+pieces from different faces within one pass (3 times) where L3 produces none.
+
+THE CANDIDATE FIX, TRIED AND REVERTED. The clause stands in for "these two pieces cover the same surface", and the right object for that
+is AREA OVERLAP, not a shared edge: two fan neighbours share a boundary and overlap in zero area; two real duplicates cover area. That
+discriminator has not been tried here (the narrowing reverted at 6:54 PM used an edge-count constraint, a different object). Implemented
+with `_tri_overlap_area` as the refusal condition, measured:
+  L4 uncovered surface: 3.048466e-05 -> 1.203928e-08, a factor of 2533 smaller - the loss nearly disappears
+  the captured raw pair's boundary edges: 21 -> 1462, and the pinned test goes 4 pass / 1 failure
+So it buys 3e-05 of surface on one body and costs 1441 boundary edges on another. NOT A FIX, reverted, tree green again (pinned
+5 pass / 0 failures / 16 lost / 14 unexempted, L4 pin 9 pass / 0 failure).
+
+WHAT THAT MEANS FOR THE NEXT ATTEMPT, and it narrows the search rather than widening it: the directed-edge clause is load-bearing, and
+every narrowing measured so far - edge-count at 6:54 PM, area overlap now - costs far more than it buys. So the loss has to be prevented
+where the FACE IS DROPPED, not where the piece is refused. `RESTORE_REFUSED` is not that fix (measured worse on three bodies at 6:26/6:56
+PM). The untried option is committing the accepted pieces of a face and dropping only the refused one - a partial commit, which the code
+currently forbids on purpose, and which therefore needs its own body and its own measurement before it is even a candidate.
