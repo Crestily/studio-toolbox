@@ -2860,3 +2860,38 @@ is made with both numbers on the table instead of one of them hidden.
 WHAT THE ENTRY NOW SAYS. (a) is the collar's upper half: 26 of the poll's 40 mm, load-bearing at the joint by 23
 edges. The fix is not a deletion and not a parameterisation of the asymmetry - it is a smaller upper collar, chosen
 off a curve, or a crease fixed at the joint by other means with the collar reduced. That is the next run.
+
+## 2026-12-04 21:16 - The criterion restated BEFORE the rest of the curve, because the first version's number did not follow from its own words
+
+THE FIRST VERSION WAS WRONG AND IT IS WITHDRAWN IN PLACE, not deleted: it read "the poll falls to 15 mm or under (half
+the collar's contribution)". 15 does not follow from any quantity in this log. The collar's contribution to the PEAK
+above the neck line is 26.0 - 14.0 = 12.0 mm (the no-collar floor is 14.0), so half of it removed is a peak at 20.0 mm,
+not 15. The 40 mm at x 0.900 is a different quantity (1792 to 1752 at the fixed station) and half of THAT is already
+delivered by upper-off, which head5 refused. And 15 is 1 mm above the no-collar floor, which is a demand to delete
+essentially the whole collar. A criterion whose number cannot be recomputed from its own words is the thing that gets
+argued about after the curve.
+
+THE CRITERION, on a named quantity, restated before the remaining settings run:
+  QUANTITY A - the peak above the neck line: top line at x 0.900 minus the top line at x 0.850, both at y = 0, h = 0.010.
+    Threshold: <= 20.0 mm, i.e. AT LEAST HALF of the collar's 12.0 mm contribution removed (26.0 -> 20.0).
+  QUANTITY B - the head-neck band's sharp-edge count: edges over 25 degrees with midpoint in x 0.78-0.95, z 1.45-1.75,
+    from the h = 0.010 mesh. Threshold: <= 30, halfway between the as-built 20 and the upper-half-off 43.
+  A setting is ACCEPTABLE if A and B both hold. IF NO SETTING MEETS BOTH, IT COMES TO THE MAIN AGENT AS A TRADE WITH
+  BOTH COLUMNS AND IT DOES NOT GET A VERDICT WORD.
+
+THE CURVE SO FAR (head6, h = 0.010, mesh and field from the same build, window x 0.850-1.250 m at 5 mm, z 1.150-1.800
+m at 2 mm, y = 0):
+  HCOLLAR_D | peak above neck (A) | band edges (B) | head region | trunk | top x1.100 | lower x1.150 | verdict
+    0.040   |       26.0           |      20        |     28      |  214  |   1666.0    |   1368.0     | fails A
+    0.030   |       22.0           |      25        |     35      |  214  |   1666.0    |   1368.0     | fails A
+    0.020   |       18.0           |      26        |     35      |  214  |   1666.0    |   1368.0     | MEETS BOTH
+The trunk holds at 214 at every setting and the face (top x 1.100) and the jaw's underside (lower x 1.150) do not move
+by 0.1 mm - the three controls hold. And P2 AS FIRST WRITTEN IS REFUTED ON THE CORRECTED CRITERION: a setting does meet
+both, at HCOLLAR_D 0.020. P1's monotonicity holds for A (26.0 / 22.0 / 18.0) and is VIOLATED for B (20 / 25 / 26),
+which is the whole shape of the trade: the peak falls as the collar shrinks while the band count rises.
+
+THE UNREPRODUCIBLE 18 AND 64 ARE A REPO DEFECT, not a curiosity about the collar: a number quoted in a scene comment
+with no script in the tree that produces it. THE LAW: A NUMBER WHOSE PRODUCING SCRIPT IS NOT IN THE REPO CANNOT BE
+RE-RUN AGAINST A CHANGED BODY, AND TONIGHT THE BODY CHANGED. That is the same shape as the withdrawn numbers one layer
+down - not a wrong number, an uncheckable one - and it is why the collar's own claim about the joint was never tested
+against the collar until now.
