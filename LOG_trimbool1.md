@@ -1239,6 +1239,14 @@ A FLOOR ROW NAMES A UNIT, NOT A SLOW PIN. 22 stale floor rows from 08:38-08:45, 
 unit holding those pins at ~200 s and made the window guard refuse the whole set; deleting the floor rows and re-measuring priced
 the units at 14-48 s. Look at the floor rows before splitting a test.
 
+## 11:43 - the duplicate registration, one line
+
+A SECOND RECORD OF A THING IS NOT CORROBORATION, IT IS A SECOND THING THAT CAN DISAGREE. scripts/pins.txt already carried
+core/test_bool1_nudge_gate.py at line 31 - "1.3 s, 10/10 green. REGISTERED BY THE FORM LANE, NOT FIXED BY IT" - and I added a
+second line for it at 146 because check_pins_coverage.py was red and main said to register it, without first checking whether it
+was registered. Coverage went green on a line that duplicated one already there. The lesson cuts both ways: a missing record and a
+doubled record look the same to a check that only asks "is the name present". (And the first line was the FORM lane's, not the
+boolean lane's, which is a third thing I asserted before reading.)
 ## 11:55 - the plain cut call can no longer return an open body
 
 cutconform1.cut(..., rim_solve=None) used to return the chord body (8 boundary edges, closed False, -82.535 / -22.798 mm3) with no refusal. Now: rim vertices on one plane z = z0 (span <= 1e-9 mm) -> rim_plane_solver is used and the plain call returns the closed body (boundary 0, volume -82.388, equal to the explicit rim-solved body); rim not on one plane and a crossing on a rim edge -> ValueError naming the crossing uv, the edge and the z span, saying the rim solver cannot resolve it; the chord body only by chord_crossing_open_body=True. Pin core/test_trimbool1.py test 3 asserts all four. Proof on one tree: old plain call = chord body (8 boundary, open); new plain call = closed, 0 boundary; tilted surface (rim z span 11.69 mm) plain call refuses.
