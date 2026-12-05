@@ -3230,3 +3230,42 @@ WHAT THIS DOES NOT SETTLE: whether any of those constants is in the RIGHT place.
 whether the forehead bump belongs at x 1.010 or at the third node is a question about the head's shape and it is not
 answered by the audit. What it removes is the possibility of arguing about the station from the number: u 0.32 is
 x 1.0097 on this bone, full stop, and every later sentence about it can be checked against that line.
+
+## 2026-12-04 22:05 - The arithmetic says the taper moves the WRONG WAY: thinning the muzzle makes it MORE of a wedge
+
+core/nasofrontal1b.py, ARITHMETIC ONLY - the head path and the head section evaluated directly, no field, no fillet, no
+cap, so every number here is labelled arithmetic and none of it is a measurement of the body. Written before the change
+was applied, and it changes the plan.
+
+THE QUESTION. The nasofrontal prediction asks the muzzle's forward slope to fall from 1.27 to at or below 0.19 (the
+forehead's 0.49 minus 0.3). The proposed change takes DEPTH off the head's section forward of u 0.70. But the top line
+is the PATH's own height plus dep times N_z, so taking depth off can only lower the top line forward of the stop - and
+lowering the top line forward of the stop is exactly what makes a profile fall faster, not slower.
+
+  u     | x mm   | dep mm | top mm (A=0) | top mm (A=60 mm) | slope A=0 | slope A=60
+  0.70  | 1108.6 |   65.9 |       1547.1 |           1547.1 |      1.15 |     1.40
+  0.76  | 1124.9 |   63.1 |       1528.6 |           1520.2 |      1.13 |     1.65
+  0.86  | 1152.0 |   58.9 |       1497.9 |           1475.5 |      1.13 |     1.64
+  0.96  | 1179.2 |   54.7 |       1467.4 |           1430.9 |      1.13 |     1.64
+With A = 60 mm (more than the whole half-depth there) the forward slope goes UP from 1.13 to 1.64. With the ENTIRE
+half-depth removed forward of the stop - the most any dep taper can ever do - the forward slope is 2.68. The detector
+needs 0.19.
+
+P1 AND P2 HOLD, AND THEY HOLD IN THE OPPOSITE DIRECTION FROM THE CHANGE: no dep-only taper can bring the muzzle to
+0.19 at any A, and the largest possible one makes the muzzle nearly two and a half times steeper. A WEDGE CANNOT BE
+TURNED INTO A STOP BY THINNING IT - thinning is what makes a wedge.
+
+WHAT THE ARITHMETIC IMPLIES FOR THE FIX, stated as an implication and not as a plan: to make the muzzle FLATTER than the
+forehead, the top line forward of the stop has to sit HIGHER relative to the path, not lower. The section cannot do that
+without the muzzle becoming fatter than it is; what turns a wedge into a stop is the PATH - a flatter nasal segment,
+which means a different last segment or an added node on the head bone. That is a bigger change than a section taper,
+it is a change to the skeleton rather than to a section, and it is the main agent's call, not this log's.
+
+WHY THIS IS WORTH WRITING BEFORE THE RUN RATHER THAN AFTER: the run would have shown the same thing as a failed
+prediction with a number that looked like a defect. The arithmetic says the change is aimed at the wrong mechanism and
+would move the profile the wrong way, so the run should not be made as specified - and the structural answer now has
+THREE independent routes: the literature (a stop is a skeletal boundary), the detector (this profile has no station
+where the muzzle is flatter), and the arithmetic (no depth change can create one).
+
+WHAT THIS DOES NOT SETTLE: whether a flatter nasal path would look right. That is a shape question and it needs the
+change, the render and the eye, in that order - and after the morning message, not before it.
