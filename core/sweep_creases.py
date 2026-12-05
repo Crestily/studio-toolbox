@@ -67,6 +67,41 @@ if len(bnd):
         print('  (%.3f, %.3f, %.3f)  %3d boundary edges  extent %.3f m'
               % (c[0], c[1], c[2], int(m.sum()), np.ptp(BP[m], axis=0).max()), flush=True)
 
+# A dark dot on a smooth, watertight surface is neither a hole (no boundary edges) nor a crease (no sharp edges). The
+# remaining candidate is a face whose winding disagrees with the field, i.e. a normal pointing INTO the material: a
+# shading artifact that looks like a defect and is not one. Test it against the field's own gradient, which is the only
+# definition of outward that does not depend on the mesh.
+net0 = S.Network(HH.bones(), h=H, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K,
+                 cap_follow=True)
+pose0, _ = HH.plant(net0); net0.pose(pose0)
+fc = V[F].mean(1)
+fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-30)
+e = 2e-4
+gr = np.stack([np.asarray(net0.field(fc + e * v), float) - np.asarray(net0.field(fc - e * v), float)
+               for v in np.eye(3)], 1) / (2 * e)
+gr /= np.maximum(np.linalg.norm(gr, axis=1, keepdims=True), 1e-30)
+bad = np.einsum('ij,ij->i', fn, gr) < 0
+print('faces whose winding points INTO the material (the field is the only definition of outward): %d of %d'
+      % (int(bad.sum()), len(F)), flush=True)
+if bad.any():
+    BP0 = fc[bad]
+    lab = -np.ones(len(BP0), int); bt = KDT(BP0)
+    for i in range(len(BP0)):
+        if lab[i] >= 0: continue
+        stack = [i]; lab[i] = i
+        while stack:
+            x = stack.pop()
+            for y in bt.query_ball_point(BP0[x], 2 * H):
+                if lab[y] < 0:
+                    lab[y] = x; stack.append(y)
+    fl = np.unique(lab)
+    print('flipped-face sites (linked at %.4f m): %d' % (2 * H, len(fl)), flush=True)
+    for q in sorted(fl, key=lambda z: -int((lab == z).sum()))[:8]:
+        m = lab == q
+        c = BP0[m].mean(0)
+        print('  (%.3f, %.3f, %.3f)  %4d faces  extent %.3f m' % (c[0], c[1], c[2], int(m.sum()), np.ptp(BP0[m], axis=0).max()), flush=True)
+
 # sites of sharp surface: single linkage at two cells, so one crease line is one site however many edges it has
 sharp = ca > 45
 P = mid[sharp]
