@@ -143,8 +143,15 @@ def leaf_keys(w0, lobes, nkeys=81, m=100, sole=None, cup=None, x0=0.80, sole_R=N
     return keys
 
 
-def leaf(row, fold=True, sole=None, cup=None, x0=0.80, sole_R=None):
+def bell_r(z):
+    """Radius of the kalathos at height z: the host the leaves lie on."""
+    return R_BASE + (R_TOP - R_BASE) * np.asarray(z, float) / Z_ABACUS
+
+
+def leaf(row, fold=True, sole=None, cup=None, x0=0.80, sole_R=None, rail_off=None):
     pts, w0, lobes, off = LEAF_ROWS[row]
+    if rail_off is not None:      # rail follows the host: the leaf lies on the bell instead of outrunning it (measured: the drawn rail climbs 0.167 against the bell's 0.0641 and stands the leaf 49 mm off at the top)
+        pts = [(float(bell_r(z)) + rail_off, z) for r, z in pts]
     ctrl = np.array([[r, 0.0, z] for r, z in pts])
     def section(u):
         u = np.asarray(u, float)
@@ -163,9 +170,9 @@ def leaf(row, fold=True, sole=None, cup=None, x0=0.80, sole_R=None):
     return f
 
 
-def fields(leaves=False, sole=None, cup=None, x0=0.80):
+def fields(leaves=False, sole=None, cup=None, x0=0.80, rail_off=None):
     fs = [bell(), abacus(), volutes()]
-    return fs + ([leaf('lower', sole=sole, cup=cup, x0=x0), leaf('upper', sole=sole, cup=cup, x0=x0)] if leaves else [])
+    return fs + ([leaf('lower', sole=sole, cup=cup, x0=x0, rail_off=rail_off), leaf('upper', sole=sole, cup=cup, x0=x0, rail_off=rail_off)] if leaves else [])
 
 
 def clearances():
@@ -178,8 +185,8 @@ def clearances():
             'reach_gap_to_corner_mm': float(1e3 * (ABACUS_W / 2 * 2 ** 0.5 - s_out.max())), 'eye_over_outer_diameter': float(2 * (V_R1 - V_TUBE1) / (2 * (V_R0 + V_TUBE0))), 'eye_clear_diameter_mm': float(1e3 * 2 * (V_R1 - V_TUBE1)), 'outer_diameter_mm': float(1e3 * 2 * (V_R0 + V_TUBE0)), 'top_of_tube_z_m': float((c[:, 2] + r).max()), 'abacus_underside_z_m': Z_ABACUS}
 
 
-def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012, sole=None, cup=None, x0=0.80):
-    fs = fields(leaves, sole=sole, cup=cup, x0=x0)
+def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012, sole=None, cup=None, x0=0.80, rail_off=None):
+    fs = fields(leaves, sole=sole, cup=cup, x0=x0, rail_off=rail_off)
     radii = [0, fillet_bell_abacus, fillet_volute] + ([fillet_leaf] * 2 if leaves else [])
     return mass1.fillet_fuse(fs, radii, h=h, slabs=slabs)
 
