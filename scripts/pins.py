@@ -402,7 +402,8 @@ def _cost_entries():
     for k, v in raw.items():
         if isinstance(v, dict):
             out[k] = dict(seconds=float(v.get('seconds') or 0.0), floor=bool(v.get('floor')), load=v.get('load'),
-                          kills=int(v.get('kills') or 1), at=v.get('at'), lo=v.get('min'), hi=v.get('max'))
+                          kills=int(v.get('kills') or 1), at=v.get('at'), lo=v.get('min'), hi=v.get('max'),
+                          n=int(v.get('n') or 0))
         else:
             try:
                 out[k] = dict(seconds=float(v), floor=False, load=None, kills=0, at=None)
@@ -413,8 +414,14 @@ def _cost_entries():
 
 def _measured():
     """Measured costs only. A floor is excluded here, which is what makes a floored pin fall through to the unmeasured path in
-    split_plan and get a unit of its own - the run of that unit is the re-measure."""
-    return {k: e['seconds'] for k, e in _cost_entries().items() if not e['floor']}
+    split_plan and get a unit of its own - the run of that unit is the re-measure.
+
+    A SINGLE MEASUREMENT IS NOT A COST EITHER (parent, 07:49). It is a sample of unknown bias: one run of a 30 s pin on a box at 1.9x
+    is a 69 s number, and a table that cannot tell a sample from a cost prices its worst sample as its estimate - which is how another
+    lane's plan read "core/test_formcheck1.py 69.00 s" for a pin whose measured cost is 30.0 s at n=3. A row needs two measurements to
+    be a cost. Below that it falls through to the unmeasured path and is priced at the measure bound, in the same words as a pin that
+    has never run, and the print says which one it is."""
+    return {k: e['seconds'] for k, e in _cost_entries().items() if not e['floor'] and int(e.get('n') or 0) >= 2}
 
 
 def _floor_of(path):
@@ -523,6 +530,32 @@ def set_cost(pins):
     return sum(_cost(q) for q in pins if _cost(q) is not None)
 
 
+def _admission_cost(q):
+    """THE COST AN ADMISSION DECISION IS MADE ON: the MINIMUM this clone has observed, from a row with at least three
+    measurements - never the measurement this run just took.
+
+    THE RULE (parent, 07:49). An admission limit must never be compared against a measurement taken on the machine that is being
+    admitted, because then the machine decides its own verdict. Tonight's instance: the same 43-pin set measured 199 s at 07:16 and
+    223 s at 07:48 with nothing changed between them but a docs commit, and the mesh gate went 35 s to 68 s on the same binary. The
+    set did not grow; the box did. A busy box should make a run SLOW and SAY SO, not refuse a gate that is not too big.
+
+    Why the minimum and not the last: a pin's cost is a property of the pin, and load only ever adds to it, so the fastest observed
+    run of a pin is the closest thing to its cost. Why n >= 3: one measurement has no range, so it would enter the sum as an
+    unqualified number wearing a measurement's clothes - that is exactly how a stale single-measurement row (test_formcheck1.py at
+    47.01 s, n=None) came out as another lane's "76 s pin" once the box swing was applied to it. A row below three measurements is
+    still priced, at its last measurement, and the print says how many rows were eligible.
+    """
+    e = _cost_entries().get(q)
+    if not isinstance(e, dict) or e.get('floor'):
+        return _cost(q)
+    if int(e.get('n') or 0) >= 3 and e.get('lo'):
+        try:
+            return float(e['lo'])
+        except (TypeError, ValueError):
+            return e['seconds']
+    return e['seconds']
+
+
 def ceiling_check(pins):
     """REFUSE A SET THAT CANNOT FIT ITS CEILING, AND NAME WHAT TO SHRINK. Returns 0 to proceed, 8 to refuse.
 
@@ -532,21 +565,37 @@ def ceiling_check(pins):
     _admit = 0.8 * _ceil
     _un = [q for q in pins if _cost(q) is None]
     _fl = [q for q in pins if _floor_of(q) is not None]
-    _known = [q for q in pins if _cost(q) is not None and _floor_of(q) is None]
+    _meas = _measured()
+    _known = [q for q in pins if q in _meas and _floor_of(q) is None]
+    _assumed = [q for q in pins if q not in _meas and _floor_of(q) is None and _cost(q) is not None]
     _sum = set_cost(_known)
+    _adm = sum(_admission_cost(q) for q in _known)
+    _elig = sum(1 for q in _known if int((_cost_entries().get(q) or {}).get('n') or 0) >= 3 and (_cost_entries().get(q) or {}).get('lo'))
     print('CEILING: the measured set is %.0f s of a %.0f s ceiling (admission limit %.0f s, 20 per cent margin); %d pin(s) priced, %d '
           'unmeasured (priced at the %.0f s measure bound, not counted), %d floor(s) (not counted)'
           % (_sum, _ceil, _admit, len(_known), len(_un), _measure_bound(), len(_fl)), flush=True)
-    if _sum > _admit:
-        _rows = sorted(((_cost(q), q) for q in _known), reverse=True)
-        print('REFUSED BY THE CEILING: THE SET IS OVER ITS CEILING - %.0f s of measured pins against an admission limit of %.0f s (%.0f s ceiling, '
+    if _assumed:
+        print('ASSUMED, NOT COUNTED: %d pin(s) have exactly one measurement, which is a sample of unknown bias and not a cost - they are '
+              'priced for planning from that sample times the box swing and excluded from the admission sum: %s'
+              % (len(_assumed), ', '.join('%s %.2f s' % (os.path.basename(q), _cost(q)) for q in _assumed[:8])), flush=True)
+    print('ADMISSION: %.0f s, summed from the MINIMUM each pin has been observed at (%d of %d priced pins have 3 or more measurements; the '
+          'rest are priced at their last measurement). The fresh measurements in this clone total %.0f s - that is what the box just did, '
+          'and it is printed so the report can say so, but it is not the number this decision is made on: an admission limit compared '
+          'against a measurement taken on the machine being admitted lets the machine decide its own verdict.'
+          % (_adm, _elig, len(_known), _sum), flush=True)
+    if _adm > _admit:
+        _rows = sorted(((_admission_cost(q), q) for q in _known), reverse=True)
+        print('REFUSED BY THE CEILING: THE SET IS OVER ITS CEILING - %.0f s of pins at their minimum observed cost against an admission limit of %.0f s (%.0f s ceiling, '
               '20 per cent margin). A pin is admitted only if the gate still fits inside the ceiling, so adding one now means '
-              'SHRINKING OR REMOVING ANOTHER - not raising the ceiling. Heaviest first: %s'
-              % (_sum, _admit, _ceil, ', '.join('%s %.1f s' % (os.path.basename(q), s) for s, q in _rows[:8])), file=sys.stderr, flush=True)
+              'SHRINKING OR REMOVING ANOTHER - not raising the ceiling. Heaviest first (min observed, then last measured, then n): %s'
+              % (_adm, _admit, _ceil, ', '.join('%s %.1f s (min %.1f, n %s)'
+                                                % (os.path.basename(q), c, c,
+                                                   (_cost_entries().get(q) or {}).get('n') or '?') for c, q in _rows[:8])),
+              file=sys.stderr, flush=True)
         return 8
-    if _sum > 0.9 * _admit:
+    if _adm > 0.9 * _admit:
         print('NEAR THE CEILING: %.0f s of an admission limit of %.0f s - the next pin added has to buy its room from an existing one'
-              % (_sum, _admit), file=sys.stderr, flush=True)
+              % (_adm, _admit), file=sys.stderr, flush=True)
     return 0
 
 
@@ -561,7 +610,20 @@ def print_costs(pins, top=8):
             continue
         c = _cost(q)
         if c is None:
-            rows.append((float(_measure_bound()), q, 'UNMEASURED, priced at the %.0f s measure bound' % _measure_bound()))
+            _e1 = _cost_entries().get(q) or {}
+            _n1 = int(_e1.get('n') or 0)
+            if _n1 == 1 and not _e1.get('floor'):
+                rows.append((float(_measure_bound()), q,
+                             'ASSUMED, one measurement of %.1f s at load %s - a sample of unknown bias, not a cost (priced at the '
+                             '%.0f s measure bound)' % (float(_e1.get('seconds') or 0.0), _e1.get('load'), _measure_bound())))
+            else:
+                rows.append((float(_measure_bound()), q, 'UNMEASURED, priced at the %.0f s measure bound' % _measure_bound()))
+            continue
+        _e0 = _cost_entries().get(q) or {}
+        if not _e0.get('floor') and int(_e0.get('n') or 0) < 2 and q not in _measured():
+            rows.append((c, q, 'ASSUMED, one measurement of %.1f s at load %s - a sample of unknown bias, not a cost (priced for '
+                               'planning at %.1f s, excluded from the admission sum)'
+                         % (float(_e0.get('seconds') or 0.0), _e0.get('load'), c)))
             continue
         _m = _measured().get(q)
         _rng = ''
@@ -625,6 +687,18 @@ def _cost(path):
     j = _measured()
     if path in j:
         return j[path]
+    # A ONE-SAMPLE ROW MUST NOT FALL THROUGH TO ITS NOTE. The note is older than the sample and would resurrect a number the sample
+    # already replaced, which is the same mistake in the other direction.
+    _e = _cost_entries().get(path)
+    if isinstance(_e, dict) and not _e.get('floor') and int(_e.get('n') or 0) < 2:
+        # PRICED FOR PLANNING, NOT ADMITTED AS A COST. The one sample times the box swing is an upper estimate of what the pin costs,
+        # and it is the only thing here that has ever been near this pin, so it packs units far better than the measure bound would
+        # (eight pins measured once at 0.1 s each would otherwise be priced at 30 s each and make a 94 s unit out of 0.8 s of work).
+        # It is NOT a cost: ceiling_check admits only rows with two or more measurements, and the table prints this one as ASSUMED.
+        try:
+            return min(_measure_bound(), float(_e.get('seconds') or 0.0) * _swing()[0])
+        except (TypeError, ValueError):
+            return None
     return _annotation_cost(path)
 
 
@@ -1154,12 +1228,29 @@ def main(argv):
         elif _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
+            # A REFUSAL MUST NAME ITS POPULATION (parent, 07:49). This message named the unit and the numbers but not the pins that
+            # composed it, so another lane read "one unit at ~76 s" and concluded a single pin file was at fault: the only reading
+            # the message permitted. It was not a pin - it was a stale single-measurement row multiplied by the box swing, and the
+            # turn it cost was spent on a conflict the message should have prevented. Every pin in the refused unit is named here with
+            # the number it was priced at, its n, the multiplier applied to it and the resulting worst case, so the next reader
+            # inherits the arithmetic instead of a guess.
+            _pop = []
+            for _q in sorted(pins, key=lambda _x: -(_cost(_x) or 0.0)):
+                _c = _cost(_q)
+                _c = _measure_price() if _c is None else _c
+                _sp = _pin_spread(_q)
+                _n = (_cost_entries().get(_q) or {}).get('n')
+                _pop.append('%s %.1f s (n %s, %s -> %.1f s)'
+                            % (os.path.basename(_q), _c, _n if _n else 'unmeasured',
+                               ('own spread %.2fx' % _sp) if _sp else ('box swing %.2fx' % _sw), _c * (_sp or _sw)))
             print('REFUSED BY THE BOUND GUARD (STUDIO_PIN_BOUND=%.0f s): unit %d of %d is estimated at ~%.0f s and its worst case is %.0f s '
                   '(%d pin(s) at their own measured spread, %d at the box swing %.2fx, %s), against a %.0f s bound - it cannot report its own '
                   'verdict inside the window that runs it. Split it rather than raising the bound.%s'
                   % (_bd, grp, of, _est, _worst, _own, _boxn, _sw,
                      ('from %d pin(s) measured more than once' % _sn) if _sn else 'a default, no pin here has been measured twice',
                      _bd, _solo), file=sys.stderr)
+            print('POPULATION OF THE REFUSED UNIT, heaviest first: %s'
+                  % '; '.join(_pop), file=sys.stderr)
             return 8
         if _guard and _worst > 0.9 * _bd:
             print('NEAR THE BOUND: unit %d of %d worst case %.0f s (%.0f s x %.2fx) against a %.0f s bound - only just inside, so a bad '
