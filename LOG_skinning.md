@@ -765,3 +765,29 @@ near-tie, and it is the only sharp geometry in the model that is not an ear.
 They are also the only census finding that MOVED between resolutions (hooves at h = 0.010, hind legs at h = 0.008), which
 means the count of them is not stable even though each instance is. **What persists is that there are a handful of local
 inversions on the hind legs; the number of them is a property of the mesh and the place is a property of the object.**
+
+## The fold-backs at 176 deg do not read as a flap at 50 mm framing
+
+`scripts/closeup1.py` renders one place through the scene's own parts and the scene's own renderer (shade1.render_parts
+with render2's pin). Camera 0.16 m off the site, fov 18, 900x700, so the frame spans about 50 mm:
+
+**(-0.497, -0.193, 0.252), the 176 deg fold-back: a smooth, slightly convex surface filling the frame. No flap, no crease,
+no step, no fold line.** The only marks are a faint diagonal speckle from the resampler, which is the render path at its
+own budget (it refused a 0.9 px pitch - 11.5M points - and ran at 2.62 px with the relaxation stated).
+
+So the fold-backs are real in the mesh and do not read at this scale. Four edges at an 8 mm cell is a 16 mm feature, and
+16 mm of inverted winding inside a 50 mm frame is not visible because the surface either side of it is the same surface.
+**A mesh inversion that neither the dihedral map's neighbours nor a close-up can show is a data defect, not a shape
+defect** - worth fixing for anything that renders backfaces or integrates volume, not worth a night of shape work.
+
+## Correction: the horse's renders are SPLAT renders, and my last claim that they were face renders was wrong
+
+`scenes/skin_horse.py` builds `PARTS` with verts, normals, colours, rough, metal, spacing - **and no `faces` key.**
+render2's `--no-densify` flag exists because SOME scenes pass faces; this one does not. So every horse image tonight,
+including the muscle 0.0 / 0.5 pair the muscle decision was made on, is a point-splat render at the mesh's own spacing.
+shade1 says so out loud on a close-up: "100.0% of a point-cloud part has spacing wider than 4.0 px at its depth; splat
+radius capped".
+
+That does not change the muscle verdict - a ~100 mm shoulder ball in 14 mm splats is unambiguous - but the caveat I
+withdrew a few hours ago was RIGHT and my withdrawal was wrong. Third time tonight the same shape: I corrected a claim
+without checking the thing the correction depended on.
