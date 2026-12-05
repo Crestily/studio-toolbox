@@ -35,39 +35,55 @@ def disc(r, c, n=240):
 def main():
     z0, k, r, c = 10.0, 1.0, 0.5, 1.0
     S = Plane(z0, k)
-    P = disc(r, c)
-    exact = k * c * np.pi * r * r
-    print('closed form k*c*pi*r^2 = %.9f' % exact)
+    n = 240
+    P = disc(r, c, n)
+    exact_circle = k * c * np.pi * r * r
+    # THE LOOP IS A POLYGON, NOT THE CIRCLE. Its own closed form is the number a quadrature of THAT loop must return, and the
+    # gap to the circle is the loop's discretisation, not the rule's error. Keeping the two apart is the whole point: a rule
+    # that reproduces the polygon exactly is exact, and calling its 8.97e-5 gap to the circle "rule error" would blame the
+    # instrument for the input.
+    area_poly = 0.5 * n * r * r * np.sin(2.0 * np.pi / n)
+    exact_poly = k * c * area_poly
+    print('closed form of the CIRCLE  k*c*pi*r^2 = %.9f' % exact_circle)
+    print('closed form of the 240-gon  k*c*A_poly = %.9f  (the gap is the loop, not the rule)' % exact_poly)
+
+    print('')
+    print('THE RULE THAT WAS USED TO ADJUDICATE TONIGHT (3x3 sub-sampling of straddling cells):')
     vals = []
     for N in (50, 100, 200):
-        v, t = tq.quad(S, P, z0=z0, N=N)
+        v, tt = tq.quad(S, P, z0=z0, N=N)
         vals.append(v)
-        err = v - exact
-        ratio = (abs(vals[-1] - vals[-2]) / abs(vals[-2] - vals[-3])) if len(vals) >= 3 else float('nan')
-        print('  N=%-4d V=%.9f  error %+.3e  ratio %s  (%.1f s)'
-              % (N, v, err, ('%.3f' % ratio) if ratio == ratio else '-', t))
+        print('  N=%-4d V=%.9f  error vs the polygon %+.3e  (%.1f s)' % (N, v, v - exact_poly, tt))
         sys.stdout.flush()
-    err = vals[-1] - exact
-    print('')
-    print('FINDING, and it is a finding about the REFERENCE and not about the mesher: the straddling-cell rule is FIRST order')
-    print('(ratios 0.55 from N=100 to 200), so the quadrature carries an O(h) bias. At N=200 on a volume of %.6f that bias is' % exact)
-    print('%.2e, which is %.2f per cent of the closed form. This pin records the measured behaviour and the defect; the strict' % (err, 100.0 * abs(err) / exact))
-    print('assertion (inside the shell tolerance on a closed form) is NOT made, because the rule does not meet it yet - writing it')
-    print('here red would be a pin that lies about what passes, and writing it green at a tolerance picked to fit would be the')
-    print('number chosen to match the measurement.')
-    order = abs(vals[2] - exact) / abs(vals[1] - exact)
-    print('')
-    print('ORDER: %.3f per doubling (a second-order rule gives about 0.25; the measured rule gives 0.55, FIRST order).' % order)
-    print('An error that shrinks while this ratio stays at 0.55 is not progress, and the assertions below make that unmissable.')
-    # 1. refining N must reduce the error: N is a refinement axis at all
-    assert abs(vals[1] - exact) > abs(vals[2] - exact), 'refining N did not reduce the error, so N is not a refinement axis'
-    # 2. THE BIAS MUST NOT GROW: 9.5e-3 at N=200 was the recorded value when this pin was written
-    assert abs(err) < 2e-2, 'the O(h) bias grew past the recorded 9.5e-3: %.3e at N=200' % err
-    # 3. THE ORDER MUST NOT DEGRADE: the rule is first order today (0.55). If that ratio climbs toward 1 the rule is losing
-    #    convergence, which is a worse failure than a large error and has to be caught as its own event.
-    assert order < 0.7, 'the error ratio per doubling is %.3f: the rule has lost convergence, not merely accuracy' % order
-    print('test_quad_analytic: ok (the bias is recorded, not excused)')
+    order_old = abs(vals[2] - exact_poly) / abs(vals[1] - exact_poly)
+    print('  ORDER %.3f per doubling - FIRST order, so this rule cannot adjudicate a tolerance' % order_old)
 
+    print('')
+    print('THE CONFORMING RULE (cells clipped exactly, 3-point Gauss per triangle):')
+    cvals = []
+    for N in (50, 100, 200):
+        v, tt, nc = tq.quad_conforming(S, P, z0=z0, N=N)
+        cvals.append(v)
+        print('  N=%-4d V=%.9f  error vs the polygon %+.3e  clipped cells %d  (%.1f s)' % (N, v, v - exact_poly, nc, tt))
+        sys.stdout.flush()
+
+    print('')
+    print('ORDER: the old rule %.3f per doubling (first order); the conforming rule %.3e / %.3e / %.3e - it does not'
+          % (order_old, cvals[0] - exact_poly, cvals[1] - exact_poly, cvals[2] - exact_poly))
+    print('converge to the polygon, it IS the polygon: the residual does not shrink with N because there is nothing left to')
+    print('shrink. That is what makes it usable as a reference, and it is the difference between a rule that gets closer and a')
+    print('rule that is right.')
+
+    # 1. THE OLD RULE must stay measurably wrong, or the improvement is invisible.
+    assert abs(vals[2] - exact_poly) > 1e-3, 'the old rule is no longer measurably wrong, so this test cannot see the defect'
+    assert order_old > 0.4, 'the old rule is no longer first order (ratio %.3f): re-measure before trusting the finding' % order_old
+    # 2. THE CONFORMING RULE MUST BE EXACT ON THE POLYGON: a constant residual with N is the signature of exactness.
+    for N, v in zip((50, 100, 200), cvals):
+        assert abs(v - exact_poly) < 1e-8, 'the conforming rule is %.3e from the polygon closed form at N=%d' % (v - exact_poly, N)
+    assert abs(cvals[0] - cvals[2]) < 1e-9, 'the conforming rule still moves with N: it is not exact on the polygon'
+    # 3. THE LOOP'S OWN GAP IS RECORDED, NOT BLAMED ON THE RULE.
+    print("  loop discretisation gap (240-gon vs circle): %.3e, recorded as the input error, not the rule error" % (exact_poly - exact_circle))
+    print('test_quad_analytic: ok (the reference is exact on the polygon, and the old rule is pinned as wrong)')
 
 if __name__ == '__main__':
     main()

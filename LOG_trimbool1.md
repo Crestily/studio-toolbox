@@ -615,6 +615,48 @@ THE CLAIM, written as a claim with its reference, its tolerance and its commit:
   written before the measurement at 05:42 and never moved. Commit: this one.
 
 
+
+### 08:19 - THE REFERENCE IS REBUILT AND VALIDATED. The volume half comes back with a number under it.
+
+The withdrawal above stands as the record of what was true at 08:12. This entry supersedes it, and it does so the only way a
+withdrawal can be lifted: by fixing the instrument, not by re-arguing the claim.
+
+THE CONFORMING RULE, built as stated at 08:12 and validated before it was used: cells fully inside are integrated whole, cells
+fully outside are skipped, and every cell the boundary crosses is CLIPPED exactly (Sutherland-Hodgman, the cell as the convex
+clip) and integrated with a 3-point Gauss rule per triangle. On the analytic case it is EXACT: -3.800e-11 / -3.807e-11 /
+-3.806e-11 at N = 50 / 100 / 200 against the 240-gon's own closed form (k*c*A_poly = 0.785308449), a residual that does not
+shrink with N because there is nothing left to shrink. The old sub-sampling rule on the same case: +3.069e-02 / +1.709e-02 /
++9.592e-03, ratio 0.561, first order. Both are pinned in scripts/test_quad_analytic.py, and the pin fails if the old rule stops
+being measurably wrong or if the conforming rule moves with N.
+
+THE SEPARATION THAT MATTERS: the 240-gon's volume is 8.971e-05 below the CIRCLE's closed form, and that gap is the LOOP's
+discretisation, not the rule's error. A rule that reproduces the polygon exactly is exact; blaming it for the polygon's gap to
+the circle would be blaming the instrument for the input.
+
+ON THE HILLS LOOP, the conforming rule gives 1892.369709189 at N = 100 and the same at N = 200 - again independent of N, which
+is the signature of a rule that is right rather than a rule that is getting closer. So the reference this lane has been using all
+night was low:
+
+| rule | N | volume | vs the conforming reference |
+|---|---|---|---|
+| conforming (exact for the polygon) | 100 and 200 | 1892.369709189 | - |
+| old sub-sampling, my rebuild | 400 | 1892.3539 | -0.0158 |
+| old sub-sampling, recorded 07:27 | 400 | 1892.3590 | -0.0107 |
+| old sub-sampling, my rebuild | 200 | 1892.2259 | -0.1438 |
+
+THE CLAIM, restored with the wording the relay asked for, which names the reference's row and says the row is not the reference:
+  On the 71-sample loop, the trimmed-surface shell is a closed solid with zero boundary, zero non-manifold and zero flipped edges
+  at every refinement level 1 through 7, and at refine 7 its volume is 1892.1714 mm3, which is 0.1983 mm3 (0.0105 per cent)
+  below a reference that is EXACT for the loop it integrates - 1892.369709189 mm3, verified independent of the grid at N = 100
+  and N = 200 and verified to 3.8e-11 against a closed form - and therefore within the 0.5 mm3 tolerance. The reference is a
+  converged value for this loop, not a single measurement, and the 71-sample loop it integrates is itself not the end of the
+  story: the loop's own convergence moves the volume by 0.80 mm3 between 71 and 568 samples (ratio 0.23 per doubling).
+
+WHAT IS STILL OPEN, and it is now one measurement rather than a design: run the conforming reference on the 284- and 568-sample
+loops, rebuild the shell at refine 7 on the 568-sample loop, and the claim becomes absolute - on the loop at N samples, whose
+own convergence is under X mm3, the volume is within 0.5 mm3 of the reference over that same loop. Until then the number above
+is conditional on a loop whose own movement (0.80 mm3) is larger than the mesher's error (0.1983 mm3), and the log says so in
+the same paragraph as the claim rather than in a footnote.
 ### 08:12 - THE VOLUME HALF OF THAT CLAIM IS WITHDRAWN. The topological half stands.
 
 A correction directly beneath the claim above, because a reader who stops at the claim is now misinformed.
