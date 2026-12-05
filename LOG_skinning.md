@@ -840,3 +840,33 @@ also carry shade1's own warning when the spacing exceeds 4 px at their depth, wh
 limitation rather than hiding it - the failure earlier was that the limitation only spoke on a close-up nobody had run.
 
 Render path, camera, resolution and the smallest visible feature go with every image from here.
+
+## Defect list from the image the user has seen (pass 5), ranked by how much unrealness each accounts for
+
+Image: renders_skin1/horse_defect_p5_<hash8>.png, side view, 1100x750, ss 1, clay/flat-bg/no-bloom. **Render path, in the
+renderer's own words: "1 parts, 0 with faces (pixel rule 0.9 px sampling, 1 px splats), 1 point clouds (metre spacing,
+radius capped at 4 px)".** Point splats at 10.5 mm spacing, so nothing under ~30 mm is evidence in this image.
+
+1. **THE HOOVES ARE STUBS, NOT FEET.** The legs taper to a small rounded point and stop. No wall, no sole, no coronet band,
+   no pastern angle. At the contact point with the ground - where a viewer's eye goes on a standing animal - the model has
+   nothing. This is the largest single contributor: everything above it could be a stylisation, and the feet are what make
+   it read as a mannequin rather than an animal. **Unresolved within this entry:** the front foot appears to fork into two
+   prongs in the side view. That is most likely the near and far hooves at slightly different depths, but a close-up would
+   settle it and the close-up at (0.352, 0.140, 0.090) FAILED in the renderer (empty hit mask, tonemap raised on a
+   zero-size array), so it is stated here as open rather than guessed.
+2. **THE HEAD IS A LUMP ON A TUBE.** The poll is a bulge above and behind the skull, the muzzle ends blunt, and there is no
+   jawline: the lower jaw does not read as a separate form, so the head reads as a snout rather than a skull with a jaw.
+   The ear is a flat lump merged into the bulge. Second largest: a head is what a viewer checks first.
+3. **THE MID-LEG JOINTS ARE KNOBS.** The foreleg has a bulbous swelling at the knee and the hind leg at the hock, each
+   about twice the width of the limb above and below it. A horse's knee and hock are angular, not round. This is the one
+   item on the list the muscle/joint-mass machinery could plausibly address, and it is NOT the jaw.
+4. **THE WITHERS NOTCH.** Where the neck leaves the body there is a deep concave dip on the top line, and the neck reads
+   as a tube socketed into the barrel rather than as a continuation of it. Visible as a hard change of direction in the
+   silhouette at the shoulder.
+5. **THE TAIL IS A STUB.** About one hoof-length, straight, pointing back.
+6. **Two dark pixels on the withers.** Render-path artefact, geometry excluded four ways (see the pixel-ray entry). Not
+   on the list as a defect.
+
+**Ranking rule: by how much of the unrealness each accounts for, and each entry names the CELL it was judged at (10 mm)
+and the smallest feature the image could show (~30 mm).** Entries 1 and 2 are the top two; 3 is the one with a mechanism
+already in the code.
