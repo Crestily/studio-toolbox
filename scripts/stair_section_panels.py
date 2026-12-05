@@ -90,6 +90,23 @@ def section_part(V, F, p0, n, max_edge):
     return V3, F3, g3, info
 
 
+def build_hash(parts):
+    """The BUILD hash, computed exactly as stair_fourview.hash8 computes it, so every sheet in the set names one build.
+
+    A sheet's own mesh hash identifies the sheet; only the build hash ties the elevations and the sections to the same
+    geometry. Checked against the recorded fourview.json, not asserted from memory.
+    """
+    import hashlib
+    h = hashlib.sha1()
+    posts = parts['posts']
+    PV = np.vstack([M[0] for M in posts])
+    PF = np.vstack([m[1] + sum(len(o[0]) for o in posts[:k]) for k, m in enumerate(posts)])
+    for V, F in [(PV, PF), parts['rail'], parts['stair']]:
+        h.update(np.ascontiguousarray(V, dtype=np.float64).tobytes())
+        h.update(np.ascontiguousarray(F, dtype=np.int64).tobytes())
+    return h.hexdigest()[:8]
+
+
 def mesh_hash(V, F):
     import hashlib
     return hashlib.sha1(np.ascontiguousarray(V, np.float64).tobytes()
@@ -270,7 +287,7 @@ def main():
         png = os.path.join(a.out, 'section_top.png')
         s, region = render([(rail[0], rail[1][sel_r], own_r), (post[0], post[1][sel_p], own_p)],
                        ct, 0.26, a.cell, png,
-                       'stair_rail   pass 01   SECTION   post %d into the rail' % a.post,
+                       'stair_rail   pass 01   SECTION   post %d into the rail   build %s' % (a.post, BH),
                        ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
                         'union could not show this - the post is embedded in solid rail.',
                         'post top 13.07 mm above the rail underside, 36.93 mm below its top, 8.08 mm inside the rail '
@@ -308,7 +325,7 @@ def main():
         png = os.path.join(a.out, 'section_foot.png')
         s, region = render([(tread[0], tread[1][sel_t], own_t), (post[0], post[1][sel_p], own_p)],
                        cb, 0.26, a.cell, png,
-                       'stair_rail   pass 01   SECTION   post %d into tread %d' % (a.post, a.post),
+                       'stair_rail   pass 01   SECTION   post %d into tread %d   build %s' % (a.post, a.post, BH),
                        ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
                         'union could not show this - the post base is embedded in solid tread.',
                         'post base 20.00 mm below the tread top, inside the 40 mm plate.',

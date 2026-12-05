@@ -277,3 +277,16 @@ instrument.
 
 Still cosmetic and not fixed: the caption is drawn over the geometry, so on the rail sheet the lines cross the post's
 dark green column and the contrast is poor. Legible, not good. A light band behind the caption block is the fix.
+
+### The set is not one build: the hash check found it before the judgement did
+
+Recomputing stair_fourview.hash8 on the CURRENT build gives 96d7bb06. The four-view sheet in
+renders/stair_rail/p01_1a8318f6/fourview/fourview.json records 5a4a6a25. Same recipe, same parts dict, different
+number - so the four-view sheet was rendered from a build that no longer exists, or the mesh changed under it since
+(tonight's bool1/union-guard and section commits are the likely cause). Either way the elevations and the section panels
+do NOT describe one build, and judging them together before fixing that would be judging two objects.
+
+stair_section_panels.py now computes the build hash with the four-view's own recipe, prints the comparison, and REFUSES
+to render when it disagrees with the recorded value - a sheet must not carry a build hash that is not the build it was
+drawn from. Consequence: the four-view must be re-rendered on the current build before the section sheets can be
+stamped, and only then can the set be judged.
