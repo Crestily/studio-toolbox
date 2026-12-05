@@ -577,3 +577,23 @@ and shifts back (LAST['nudge_off_grid']). Same four positions, all four nudged b
 Still 2/4/4 three times and 1/2/5 once. So the tie is not being broken by a 5e-08 m nudge: whatever decides the 1/2/5 outcome
 survives a perturbation that is 1e5 times larger than the marginal distance. The nudge is not the answer either, and the reason to
 keep it is only that it makes a marginal run reproducible, not that it makes runs agree.
+
+## 4 Dec 4:06 PM - the two prints: broad phase is IDENTICAL at every position; the canonicalised geometry is not
+
+Print 1, canonicalised vertex arrays against the first position (max abs difference, raw and after lexicographic sort):
+  (0.5,0.37,-0.21):  1.110e-16 / 1.110e-16
+  (-3,12,4.5):       1.776e-15 / 1.776e-15
+  (1000,-1000,0):    9.992e-14 / 9.992e-14
+So the "rigid translation" is not rigid: the shift in and the shift back round, and the canonicalised operands differ by up to 1e-13
+at a 1000 m offset. The meshes being compared are therefore not the same mesh.
+
+Print 2, broad-phase cell assignment (sha1 of the (triangle, cell) index arrays, and how many triangles changed cell against the
+first position): ALL FOUR positions hash to 0bb9d85493c5 with 0 triangles changed cell. The broad phase is a constant of the
+configuration, so it is ruled out as the cause - and that is also why a 5e-8 m nudge does nothing: it cannot move a triangle across
+a cell boundary.
+
+Together: the positions differ only by float rounding of the canonicalisation (1e-16 to 1e-13), the cell assignment is identical, and
+the 1/2/5 outlier is the 1.8e-15 case, not the largest one. So the residual position dependence comes from split decisions sitting
+close enough to a boundary that a 1e-15 coordinate difference flips them, and neither the margin metric (which is measured on edges,
+not on split-plane crossings) nor the cell hash sees it. Instruments ruled out so far: endpoint margin, offset magnitude, off-grid
+nudge, broad-phase cells. What is left is the exact-coincidence case at the split plane itself.
