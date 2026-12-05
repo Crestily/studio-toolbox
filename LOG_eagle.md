@@ -2664,3 +2664,32 @@ must still work for the wing. Both hold:
 RULE, the parent's and the second time tonight: WHEN A STATIC CHECK SAYS A NAME IS MISSING AND THE RUNTIME SAYS IT
 RESOLVES, THE RUNTIME IS USUALLY THE LIAR. A name that exists only after something else ran is not a name, it is an
 ordering assumption.
+
+## The enclosed-hole gate is RETIRED, and the chord gate has its before number (Saturday 5 December, 03:09)
+
+DEPRECATED, not deleted, dated 5 December 2026: the "background pixels enclosed by the fan's outline" gate. What it
+measured: background inside the fan's projected outline, at a fixed 0.4 mm/px, in four views. Why it is retired: it
+cannot be passed by an honest shingle, because nine plates at a 1.2-1.4 mm pitch seen edge-on have air between them by
+construction, and the only way to zero was to drive the plates through each other - its own pitch table (2,619 px /
+419.0 mm2 / 1,470 holes at 1.40 mm, 1,164 / 186.2 / 893 at 1.20, 189 / 30.2 / 139 at 0.80, zero only at 0.40 where the
+interpenetration is 0.8 mm) is the evidence and it stays beside this entry. The distance-transform replacement is also
+kept as a tombstone: it saturated at 0.8 mm because the sliver is two pixels wide, so it measured the instrument.
+
+THE CHORD GATE, replacement, and its BEFORE number on the fan as it stands: rays cast only inside the fan's own projected
+footprint at 1.6 mm spacing; air gap = the largest distance between consecutive surfaces along the ray; instrument floor
+0.4 mm (one pixel); threshold FIXED BEFORE ANY CHANGE at 3.0 mm, from a rectrix being 1.2 mm thick.
+
+  view            rays in footprint   see-through (no surface)   air gap median   p90     max      over 3 mm
+  side                        1,380                176 = 12.8 %       26.37 mm   51.03   58.24    1,178 = 97.8 %
+  top                        15,041                 63 =  0.4 %        1.15 mm    1.33    1.60        0 = 0.0 %
+  front                      10,183                 15 =  0.1 %        1.71 mm    1.97    2.56        0 = 0.0 %
+  three-quarter              12,203                 19 =  0.2 %        1.50 mm    1.75    2.14        0 = 0.0 %
+
+The side view's median free path is 26 mm against a 0.4 mm floor - sixty-five times the floor - and the other three sit
+under 3 mm with a 2.56 mm maximum. The metric discriminates and is not resolution-bound. Four views, never collapsed.
+
+TWO BUGS ON THE WAY, both the same shape - a ray caster that misses everything reports a catastrophe, which is the mirror
+of a gate that passes everything: (1) origins in the view frame but triangles in world coordinates, so every ray missed
+and all four views read 100 per cent see-through; (2) rays restricted to the footprint but the frame mix still present
+for top and front. FIXED BY TRANSFORMING THE TRIANGLES INTO THE VIEW FRAME, and the check that would have caught both is
+a single hand-cast ray through the fan's middle (6 hits, tt 0.154..0.158 s) before trusting the grid.
