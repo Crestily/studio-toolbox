@@ -969,6 +969,22 @@ def _residue_cannot_veto(tr, V, tol, st):
             st['newk'].add(mk)
             if _tr: print('RTV declined: refused piece collides elsewhere', flush=True)
             continue
+        # THE PROMOTED PIECE HAS TO SIT IN THE RESIDUE'S PLACE, NOT ACROSS A NEIGHBOUR (7:33 AM). Removing a veto and placing the
+        # refused piece is only the rule if the placed piece covers the residue's region; a key or directed-edge clash does not test
+        # that, and the 70-edge order at 7:29 AM is what a piece landing across its neighbours looks like. Coverage measure, not a
+        # category: the overlap area against every edge-adjacent piece, refused above the delivery threshold.
+        _ov = 0.0; _ovp = None
+        for _ee in _te:
+            for _q in (_ee, (_ee[1], _ee[0])):
+                _s2 = st['newdirsrc'].get(_q)
+                if _s2 is None or tuple(_s2[1]) == tuple(int(x) for x in tr): continue
+                _a = _tri_overlap_area(V, tuple(int(x) for x in tr), _s2[1], tol)
+                if _a > _ov: _ov, _ovp = _a, _s2[1]
+        if _ov > tol * tol * 0.01:
+            for _ee, _v in _held.items(): st['newdir'].add(_ee); st['newdirsrc'][_ee] = _v
+            st['newk'].add(mk)
+            if _tr: print('RTV declined: promoted piece overlaps %s by %.3e (threshold %.3e)' % (_ovp, _ov, tol * tol * 0.01), flush=True)
+            continue
         st['new'][pos] = tuple(int(x) for x in tr)
         st['newk'].add(k); st['newsrc'][k] = (_src[0], tuple(int(x) for x in tr))
         for _ee in _te:

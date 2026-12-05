@@ -5329,3 +5329,40 @@ is measured the rule cannot be trusted on an operand it has not seen, which is e
 
 INSTRUMENT: `RT_TRACE=1` prints every residue tested with its height, its out-of-plane offset and the tolerance, whether the veto stood
 or was removed, and every placement made. Off by default.
+
+## 7:34 AM - SHAPE 2 WITH THE OVERLAP GUARD: EVERY ORDER IMPROVES, NONE IS CLEAN, THE 0 DOES NOT SURVIVE
+
+The guard Main asked for at 7:32 is built into `_residue_cannot_veto`: before the swap, the promoted piece's overlap area against
+every edge-adjacent piece is measured with `_tri_overlap_area` (the same coverage measure as this morning, not a category), and the
+swap is declined above `tol*tol*0.01`, the delivery filter's own threshold.
+
+COUNTS ON PERM'S OPERAND, flag forced on through a probe, 7:32-7:34 AM: without the guard, 473 vetoes removed and 379 placements;
+with it, 250 removed and 167 placements, 16 declined on overlap. So the guard is doing work rather than agreeing with the edge test.
+
+PER ORDER, RAW CHAIN. Each step is fed the previous step's raw result (`_bool_once` output), no nudge ladder, so these are the
+boolean's own numbers. Six orders, first step then second step, open boundary edges:
+
+              baseline          shape 2 + guard
+(0, 1, 2)     7  -> 20          4  -> 18
+(0, 2, 1)    16  -> 14          8  ->  3
+(1, 0, 2)     4  -> 20          3  -> 16
+(1, 2, 0)    12  -> 26          8  -> 14
+(2, 0, 1)    24  -> 25         13  -> 11
+(2, 1, 0)     0  -> 19          0  -> 14
+
+EVERY ORDER IMPROVES AT BOTH STEPS, or holds at zero in the one case that starts at zero. Twelve numbers, twelve improvements or
+holds. That is the first variant tonight that moves every member of a population in the same direction, and it says the mechanism is
+right.
+
+THE 0 DOES NOT SURVIVE, and Main asked for exactly this check. The `open 0` seen at 7:29 was on the LADDER chain (the test feeds each
+step through `B.union(...)`), and it was measured before the guard existed. On the raw chain with the guard, (0,2,1) is 8 then 3. So
+that 0 was not the rule's virtue in the form it was measured, and nobody should build on it. What is left is weaker and more useful:
+a rule that improves every order and closes none.
+
+NO CLEAN BODY, so it does not ship on. Flag `SUB_WTOL_RESIDUE_CANNOT_VETO` stays False.
+
+THE TEST'S OWN PER-ORDER COLUMN CANNOT BE READ OFF THIS, and that is a defect in the test rather than in the rule: `test_bool1_perm.py`
+prints its per-order line only after `B.check(r)` returns, and the ladder call that follows is OUTSIDE any try, so the first order that
+raises kills the run before the remaining orders print. On the baseline that means the file shows NO per-order line at all - the 4
+boundary edges in its error text are one order's, not the operand's. Recorded so the next person does not read the missing lines as
+"the other orders were clean".
