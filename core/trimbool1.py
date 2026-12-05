@@ -709,3 +709,116 @@ def refine_bisect(V, F, passes=1):
                 out += [(a, m0, m1), (m0, b, m1), (a, m1, c)]
         F = out
     return np.array(V, float), np.array(F, dtype=int)
+
+
+def split_loop(S, uv_loop, resid, axis=0, value=None, tol=1e-12, maxit=200, label=''):
+    """Split a closed uv loop by a STRAIGHT line in parameter space (u = value, or v = value when axis=1), and solve each
+    crossing ON THE SURFACE instead of interpolating it in parameter space.
+
+    WHY THIS EXISTS (2026-12-05, four-patch shell, 8 corner boundary edges). The crossing of a closed loop with the line
+    u = value was computed by linear interpolation along the loop's CHORD in uv. A chord is a straight line in parameter
+    space and the trimmed boundary is not: at u = value the interpolated point sits at the surface height of the chord, not
+    at the surface height of the boundary. Measured on the c = 10 cap: the two crossings came out at z - 10 = +0.00778 and
+    +0.02159 mm, which is 4 orders of magnitude above the 1e-6 weld tolerance, so the cap patch's seam endpoints and the
+    base patch's seam endpoints (which are at z = 10 exactly) could not weld, and the shell reported 8 boundary edges at
+    every refinement level. The endpoints were never the cap plane disagreeing with the loop - the loop's own samples are
+    on the plane to 9.255e-13. They were an interpolant of the loop being read as a sample of the loop.
+
+    HOW: `resid(uv) -> float` is the scalar whose zero IS the trimmed boundary - for a cap at z0 that is
+    S.point(u, v)[2] - z0. With u pinned to `value`, the boundary crosses the line at the root of resid as a function of
+    the free coordinate, so each crossing is a 1-D root find bracketed around the chord, bisected to `tol`, and the routine
+    RAISES if a bracket or the tolerance is not reached. It never returns a plausible point instead of a converged one.
+
+    THE RULE, generalised beyond this function: any polyline whose vertices are claimed to lie on a curve must have its
+    vertices projected onto that curve, endpoints included, because endpoints are the ones a clip never re-samples; and a
+    routine that projects must say WHICH curve it projected onto and WITH WHAT RESIDUAL, so a caller can tell a projection
+    that converged from one that landed somewhere plausible. This returns `label`, `resid` per crossing, `tol` and
+    `loop_resid` (the residual at the loop's own samples, the evidence that the loop itself is on the boundary) for exactly
+    that reason. See docs/AUTHORING.md, "A projection says which curve and what residual".
+    """
+    P = np.asarray(uv_loop, float)
+    if len(P) > 1 and np.allclose(P[0], P[-1]):
+        P = P[:-1]
+    if len(P) < 4:
+        raise ValueError('split_loop: a loop needs at least 4 samples, got %d' % len(P))
+    s_ = 0.0
+    for i in range(len(P)):
+        j = (i + 1) % len(P)
+        s_ += P[i, 0] * P[j, 1] - P[j, 0] * P[i, 1]
+    if s_ < 0:
+        P = P[::-1].copy()
+    axis = int(axis)
+    free = 1 - axis
+    if value is None:
+        value = 0.5 * (P[:, axis].min() + P[:, axis].max())
+    value = float(value)
+    loop_resid = float(max(abs(resid(p)) for p in P))
+
+    def pt(w):
+        q = np.empty(2)
+        q[axis] = value
+        q[free] = w
+        return q
+
+    found = []
+    n = len(P)
+    for i in range(n):
+        a, b = P[i], P[(i + 1) % n]
+        fa, fb = a[axis] - value, b[axis] - value
+        if fa * fb >= 0.0:
+            continue
+        lo, hi = (a[free], b[free]) if a[free] < b[free] else (b[free], a[free])
+        flo, fhi = resid(pt(lo)), resid(pt(hi))
+        span = (hi - lo) if hi > lo else 1e-6
+        for _ in range(60):
+            if flo * fhi < 0.0:
+                break
+            lo2, hi2 = lo - span, hi + span
+            flo2, fhi2 = resid(pt(lo2)), resid(pt(hi2))
+            if flo2 * flo < 0.0:
+                hi, fhi = lo, flo
+                lo, flo = lo2, flo2
+            elif fhi2 * fhi < 0.0:
+                lo, flo = hi, fhi
+                hi, fhi = hi2, fhi2
+            else:
+                lo, hi, flo, fhi = lo2, hi2, flo2, fhi2
+            span *= 1.5
+        else:
+            raise ValueError('split_loop: no bracket for a crossing of %s = %.12f on edge %d (label %r) - the seam is '
+                             'tangent to the boundary there, or the loop is not on the level set of resid'
+                             % ('uv'[axis], value, i, label))
+        # THE TOLERANCE IS ON THE RESIDUAL, NOT ON THE BRACKET WIDTH. A bracket 1e-12 wide leaves a residual of
+        # slope x 1e-12 - measured 6.2e-11 at a slope of about 60 on the cap - so gating on the width would pass a point
+        # that is nowhere near the surface and then report it as converged. Bisect until the residual itself is inside tol,
+        # stop early only when the bracket has collapsed to float spacing, and let the check below refuse the rest.
+        w, it = lo, 0
+        for it in range(1, maxit + 1):
+            mid = 0.5 * (lo + hi)
+            fm = resid(pt(mid))
+            w = mid
+            if fm == 0.0 or abs(fm) <= tol:
+                break
+            if abs(hi - lo) <= 4.0 * np.finfo(float).eps * max(1.0, abs(mid)):
+                break
+            # the sign test compares fm against flo, not against zero: the bracket works whichever way round the two
+            # ends' signs are, so no swap is needed and none can desynchronise a value from its coordinate.
+            if (fm < 0.0) == (flo < 0.0):
+                lo, flo = mid, fm
+            else:
+                hi, fhi = mid, fm
+        r = float(resid(pt(w)))
+        if abs(r) > tol:
+            raise ValueError('split_loop: crossing on edge %d converged to residual %.3e > tol %.1e after %d iterations '
+                             '(label %r)' % (i, r, tol, it, label))
+        found.append((i, pt(w), r, it))
+    if len(found) != 2:
+        raise ValueError('split_loop: a straight seam must cross a closed loop exactly twice, got %d crossings of '
+                         '%s = %.12f (label %r)' % (len(found), 'uv'[axis], value, label))
+    found.sort(key=lambda t: t[0])
+    (i1, q1, r1, it1), (i2, q2, r2, it2) = found
+    A = [q1] + [P[j] for j in range(i1 + 1, i2 + 1)] + [q2]
+    B = [q2] + [P[j % n] for j in range(i2 + 1, i1 + 1 + n)] + [q1]
+    return dict(A=np.array(A, float), B=np.array(B, float), crossings=np.array([q1, q2], float),
+                resid=np.array([r1, r2], float), loop_resid=loop_resid, axis=axis, value=value, tol=float(tol),
+                iterations=(it1, it2), label=label)

@@ -525,3 +525,61 @@ WHAT THIS MEANS FOR THE SHELL CLAIM, and it should be in the record in these wor
 an independent quadrature of the same surface over the same loop (1892.3590, a route that shares none of the mesher's
 machinery) - not against the lens, which is retired. The corner is the ONLY thing between this shell and its claim. So if the
 corner fix does not close, that is a failure of the seam routine, and nobody later should read it as doubt about the volume.
+
+## 07:41 - the corner: crossings solved on the surface, boundary edges 8 -> 0, and a second defect they were hiding
+
+BUILT: `trimbool1.split_loop` - splits a closed uv loop by a straight parameter line and SOLVES each crossing on the surface
+(resid = S.point(u,v)[2] - z0, 1-D bisection with the seam coordinate pinned), raising rather than returning a plausible point
+when the bracket or the tolerance is not reached. Pinned by `core/test_split_loop.py`, which is proved by a rival that is
+measurably wrong rather than by a case where both agree: on a bowl whose level set is a known circle the solved crossing is
+3.1e-13 from the closed form while the chord interpolation it replaces is off by 2.128e-01. Two refusals are pinned too (a seam
+that misses the loop, a residual with no sign change).
+
+Two bugs of my own found by that test before it ever reached the shell, both worth the record because both would have shipped
+as plausible numbers: (1) I gated convergence on the BRACKET WIDTH, and a 1e-12-wide bracket leaves a residual of slope x 1e-12
+- measured 6.2e-11 at a slope of about 60 on this cap. The tolerance belongs on the residual. (2) Swapping a bracket's
+coordinates to put the negative end first inverted it (hi < lo), which made the width negative and the collapse test fire on
+iteration 1, returning the bracket's own end point as the answer.
+
+THE CROSSINGS, solved: uv (+0.683333, +0.402869) -> [22.0000, -11.6558, 10.000000], z-10 = +7.07e-13; uv (+0.683333,
++0.597131) -> [22.0000, 11.6558, 10.000000], z-10 = -2.91e-13. Against +0.00778 and +0.02159 from the chord. The loop's own
+samples sit on the plane to 9.255e-13. Also confirmed: the plane x = 22 is exactly the parameter line u = 0.6833333 (x varies
+by 7.11e-15 over v at that u), so the seam is a straight uv line and the split is exact, not an approximation.
+
+WHAT SOLVING THE CROSSINGS ALONE DID, measured: boundary edges 8 -> 0 at refine 0 through 4, and the volume at refine 0 went
+from nonsense to 0.0000 - because the four patches now welded into a CLOSED body whose interior seam is a single chord edge
+shared by FOUR faces. non-manifold 1 at every level, flipped 2. So the 8 boundary edges had been hiding a topology defect:
+the cap's seam edge, unsampled, is the straight chord between the two crossings, which lies in the base plane and is therefore
+the same 3D edge as the base's own seam edge. Four faces on one edge is not a solid.
+
+THE FIX FOR THAT, and it is the same lesson one level down: the seam is a real 3D curve on the cap (z from 10 up to 19.886 and
+back), so it must be SAMPLED, not spanned. With 24 seam samples in uv, the cap's seam is a curve above the base and the two are
+separate edges of two faces each.
+
+| refine | faces | volume | error vs quadrature 1892.3590 | % | boundary | non-manifold | flipped | closed |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 230 | -68.6249 | -1960.9839 | -103.63 | 0 | 69 | 138 | True |
+| 1 | 456 | 1447.7786 | -444.5804 | -23.49 | 0 | 0 | 0 | True |
+| 2 | 1360 | 1739.6654 | -152.6936 | -8.07 | 0 | 0 | 0 | True |
+| 3 | 4976 | 1827.6345 | -64.7245 | -3.42 | 0 | 0 | 0 | True |
+| 4 | 19440 | 1862.1836 | -30.1754 | -1.59 | 0 | 0 | 0 | True |
+| 5 | 77296 | 1877.7269 | -14.6321 | -0.77 | 0 | 20 | 40 | True |
+| 6 | 308720 | 1885.1451 | -7.2139 | -0.38 | 0 | 150 | 300 | True |
+
+MY PREDICTION WAS HALF RIGHT AND THE HALF THAT FAILED IS THE ONE THAT MATTERS. Predicted: boundary edges 8 -> 0 at every
+level, and volume moving by less than 0.01 mm3. Boundary edges: 0 at every level, prediction held. Volume: the error is now
+-7.2139 at refine 6, which is 26x the old route's -0.2791 at a comparable face count, and the ratios are 0.343 / 0.424 /
+0.466 / 0.485 / 0.493 - approaching 0.5, FIRST ORDER, where the old route's were 0.2505 / 0.2654 / 0.2943 / 0.3556. And
+non-manifold edges reappear at refine 5 (20) and refine 6 (150). So this construction trades the corner for a slower volume
+rate and a new high-refinement topology defect, and the seam samples are the prime suspect for both: 24 collinear uv samples
+on the boundary give ear clipping a row of zero-area-in-uv triangles whose interior bisection can only converge first order,
+and at refine 5-6 they start welding onto each other.
+
+NOT CLAIMED. Capability 3 does NOT close: the boundary-edge half of the shell claim is met (0 at every level, closed True), the
+volume half is not met by this route, and a seam-topology defect appears above refine 4. The next step is the seam sample count
+as a refinement axis rather than a constant - 24 was chosen as a constant, which is exactly the kind of fixed parameter that
+turns a second-order method into a first-order one and then looks like a geometry limit.
+
+CLOCKS, this run, kept separate and never added: the shell build for refine 0-4 was 0.06/0.08/0.14/0.39/1.41 s, refine 5 5.52 s,
+refine 6 22.21 s; the check (bool1.check, which is the validation) was 0.00/0.00/0.00/0.01/0.01/0.03/0.13 s. Both are inside the
+120 s build budget at every level measured, refine 6 included.
