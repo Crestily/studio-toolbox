@@ -1534,3 +1534,48 @@ plausible-looking body at step 1; what stopped it was _auto_verify re-running th
 condition - "concurrent sheets of one surface: this scene cannot be unioned as given" - rather than describing a symptom. A kernel that
 refuses an ambiguous union and says why is worth more than one that returns something nobody can trust, and this is the case that shows the
 guard earning its place: it caught a change made deliberately, at the first step it could, before any picture was drawn from it.
+
+## 5:59 PM - the scoped snap at the T-junction, tried BOTH ways and REVERTED: the selector, not the width, is what fails
+
+Main's 5:37 PM instruction was to snap the split point ONTO the existing vertex at the split. I implemented it two ways in
+_fix_tjunctions and measured both on the 64x18 lift 1.6 chain, on one tree in one session, against the same four meshes with the widened
+test switched off (GRAZE_MERGE_CELL_FRACTION = 0 makes snap = tol, which reproduces HEAD exactly: 11480 / 18710 / 25938 faces at steps
+1-3, all 0/0/0, and step 4 raising with 1 non-manifold + 2 flipped edges - the known failure, reproduced, so the control is sound).
+
+The width on this chain is NOT the 7.5e-06 the 5:37 entry estimated: the median face edge of the 64x18 mesh is 6.6535e-03 m, so
+2e-3 of it is 1.3307e-05 m. The rule is unchanged; the number it produces on this mesh is 1.8x wider than the estimate.
+
+VARIANT A - widened test AND moving the vertex onto the edge (V[v] = a + t*ab, the literal "snap the point onto the edge"):
+  step 1: 11148 faces, 0/0/0, but only after the re-weld ladder ran 3 times to clear 6 RAW defect edges, volume change 1.57e-06 of the
+          larger operand, 2881 vertices MOVED (max move 1.327e-05), 12 _fix_tjunctions calls, 7.2 s against 0.7 s for the control.
+  step 2: RAISED. re-weld x30 to clear 12 raw defect edges, then the auto-verify intersect refused: an edge at
+          [-0.20408, 0.70918, 0.33071] carrying 4 faces in components [1, 1, 5, 5].
+So the snap did not reach step 4 at all; it broke step 2, and it damaged step 1, which was clean.
+
+VARIANT B - widened test only, NO geometry moved at all (the existing vertex is reused as the split vertex by index, so the vertex array
+is never written): this is exactly "snap the split onto the existing vertex" and it is the variant that cannot hide anything, because it
+adds triangles along existing edges and changes no coordinate.
+  step 1: 11138 faces, 0/0/0 only after re-weld x3 cleared 18 RAW defect edges, volume change 1.82e-06, 5208 vertices reused as split
+          points beyond tol (largest gap 1.328e-05), 12 calls, 7.0 s.
+  step 2: RAISED with 4 non-manifold edges and 8 flipped edges.
+Variant B is therefore worse than variant A on step 1 (18 raw defect edges against 6) and fails at the same place. The geometry move was
+not the culprit. Removing it did not rescue the idea, which is the useful part: I did not have to wonder whether I had implemented it
+wrongly, because the version that moves nothing fails too.
+
+WHAT THE MEASUREMENT SAYS THE FAULT IS: the selector. "A vertex within 1.33e-05 of a boundary edge" is true of 5208 vertices in a mesh
+that has ZERO T-junction defects. At that width the test does not describe a defect, it describes a dense mesh: after a boolean cut the
+surface carries thousands of vertices within a hundredth of a cell of some non-incident edge, and splitting at every one of them piles up
+degenerate faces that then need the re-weld ladder, which is what changes the volume. The pair this was built for is vertex-to-vertex
+(V12938-V12939 = 4.715e-06 apart); a vertex-to-edge distance cannot tell that pair from ordinary mesh density. That is the same shape of
+error as the global wtol: right order of magnitude, wrong predicate.
+
+REVERTED, tree clean, nothing shipped. Fourth local repair on this defect measured and rejected, and the first one where the negative
+result also kills a whole family of repairs: no widening of the T-junction membership test, in any direction, will work, because the test
+is satisfied by healthy input at every width wide enough to catch the defect.
+
+THE LEAD THIS LEAVES (next, and it is a different question): at step 3 the control run prints a NAMED CONDITION - 3 partial overlaps at
+tol 3.64e-06 m, with the module saying in as many words "Move a sheet, do not weld", and stating that the result is manifold by this
+module's measure and non-manifold after any consumer welds it. The step-4 defect edge sits 4.4-4.9e-06 off blade 4, the same scale. So
+the question is no longer "which repair" but "is the step-4 defect already present, and already named, in the step-3 accumulator" - and if
+it is, the chain's step 4 is a placement degeneracy of the test scene, not a boolean fault, and the kernel's job is to name it, which it
+already does.
