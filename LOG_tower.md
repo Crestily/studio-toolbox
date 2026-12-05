@@ -116,3 +116,19 @@ is built. But 0.12 deg at 2400 m is 5.03 m, not 5.9 cm: the 5.9 cm came from com
 distance, which is 60 times nearer. The old detail camera stood at 2400 m, so the p53 frame was 5.03 m wide at 159 px/m,
 and the dots were the metre-spaced point set (0.33 m pitch = 52 px) with 11 px splats - the sampler, not the frame. A
 plausible cause with arithmetic that does not reproduce is how a false law gets written; this one did not reproduce.
+
+### The serrated rim is the coverage path, and the old path cannot be its control
+
+Main's test - render the same view on the old path and see whether the serration vanishes - cannot be run at this
+magnification: the old path produces 145 240 points at this zoom with a median splat of 8.5 px and 92.7 per cent of
+points wider than 4 px, so p63 is a field of coins and resolves no edge at all. A control that cannot resolve the feature
+is not a control.
+What settles it is the mesh plus the crop: the soffit's own rim sits at z 33.6000-33.6012, a 1.2 mm spread over 2.4 m of
+width, which at the 229 px/m of p61 is 0.27 px. A rim straight to a quarter of a pixel cannot produce a dotted edge. The
+full-size crop of the soffit edge (_edge_ss2.png) shows one-pixel dots along the rim, which is what a 1 px splat does to a
+rim that is not axis-aligned. So the rim is the coverage path's, the mesh is clean, and the file to open is the renderer's.
+
+### Framing
+
+p64 is the same view with a 3.4 m frame and the target lifted to z=33.15: the opening, both jambs, the wall above and
+below, and the floor band above all inside the frame. That is the acceptance view for the coverage path.
