@@ -2066,3 +2066,28 @@ point, but the fan from the last grid row to that ring was mis-wired: measured b
 the 0 % tip. A primitive that cannot pass its gate does not go into core - the same rule that kept a half-written wing
 patch out of the tree earlier tonight. Deleted rather than committed broken; the gate above is the specification the
 next attempt has to meet.
+
+## core/sweep1.py: a swept tube that can end in a point (Saturday 5 December, 00:58)
+
+THE PRIMITIVE THE CLAWS AND TOES NEED, and the first core operation tonight that passed its gate on the first
+honest attempt. `sweep_tube(P, R, ry=None, n=24)` sweeps a closed solid along a polyline with per-station semi-axes,
+carrying the section by parallel transport so a curved sweep does not spin about its own axis. A station with both
+radii zero becomes ONE VERTEX and the surface meets it in a fan, so a claw tapers to a real point: no collapsed
+last row, no zero-area triangles, no tip floor. That is the difference between this and the vane grids, which
+narrow by collapsing a row of coincident vertices (22 degenerate triangles at 0 % tip, the reason PRIM_TIP_FLOOR
+exists at all).
+
+MEASURED, four cases, all closed / 0 degenerate / chi +2 / winding consistent:
+
+  cylinder r10 L100          volume 3.1058e-05 vs 3.1416e-05  (1.14 %, limit 1.5 %)  PASS
+  taper to a point (claw)    volume 5.1764e-06 vs 5.2360e-06  (1.14 %)               PASS
+  curved taper to a point                                                           PASS
+  blunt toe (ring end)                                                              PASS
+
+The 1.14 % is the inscribed 24-gon against the circle, not error in the sweep.
+
+A GATE THAT WOULD HAVE PASSED A BROKEN MESH: the first taper came out at HALF its analytic volume with boundary 0,
+0 degenerate and chi +2 - because the apex fan was wound against the sides. Every topology test passed. So the pin
+now checks three things a closed surface can still get wrong: each DIRECTED edge appears exactly once (inconsistent
+winding), the signed volume against the analytic solid (orientation), and chi only after both. A closed mesh with
+half its volume inside out is exactly the class of failure that reports success.
