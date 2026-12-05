@@ -216,18 +216,18 @@ def _measured():
 
 
 def _fallback_cost():
-    """What an unmeasured pin is costed at for PLANNING, and it is the median of what this clone has measured, not a small constant.
+    """What an unmeasured pin is costed at for PLANNING: the LARGEST cost this clone has measured, never a median or a small constant.
 
-    A pin with no entry has never run in this clone, so nothing here measured it. The median is used only to place it and to size the
-    budget; the run itself measures it and writes the entry, which is the 'rebuilt on demand' half of the rule. It cannot make the
-    gate PASS on an unmeasured cost - an understated estimate can only let a unit start and then have the bound kill it, which is
-    exit 7, UNOBSERVED, never green - and the plan NAMES every unmeasured pin so nobody reads the estimate as a measurement.
+    A pin with no entry has never run in this clone, so nothing here measured it. The MEDIAN was used first, and it packed the three
+    seam phases (1 s each, unmeasured) into units the plan called 18 s that then ran 65 s: an estimate that is a fiction gets
+    multiplied by every item that shares the unit. The largest measured cost is the conservative direction - an unknown item is
+    treated as the most expensive thing this box has been seen to do - and the plan NAMES every unmeasured item so nobody reads the
+    number as a measurement. The run itself measures it and writes the entry, which is the 'rebuilt on demand' half of the rule.
     """
     v = sorted(_measured().values())
     if not v:
         return 1.0
-    mid = v[len(v) // 2] if len(v) % 2 else 0.5 * (v[len(v) // 2 - 1] + v[len(v) // 2])
-    return max(1.0, mid)
+    return max(1.0, v[-1])
 
 
 def _cost(path):
@@ -267,9 +267,13 @@ def split_plan(pins, of):
         i = load.index(min(load))
         groups[i].append(q); load[i] += _cost(q)
     _fb = _fallback_cost()
-    for q in sorted(unmeasured):            # a pin with no measured cost joins the lightest group and is named as unmeasured
-        i = load.index(min(load))
-        groups[i].append(q); load[i] += _fb   # costed at the median of this clone's measurements, NAMED as unmeasured below
+    _has_unmeasured = set()
+    for q in sorted(unmeasured):
+        # AN UNMEASURED ITEM DOES NOT SHARE A UNIT WITH ANOTHER UNMEASURED ONE. Two unknowns in one unit are two fictions added
+        # together, and the unit that the plan called 18 s then ran 65 s. Alone, the run measures it and the entry exists next time.
+        _cand = [k for k in range(len(groups)) if k not in _has_unmeasured] or [load.index(min(load))]
+        i = min(_cand, key=lambda k: load[k])
+        groups[i].append(q); load[i] += _fb; _has_unmeasured.add(i)
     return groups, load, unmeasured
 
 
