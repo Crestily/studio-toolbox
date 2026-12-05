@@ -1,0 +1,42 @@
+{
+ "build": {
+  "commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+  "tree_clean": true,
+  "mesh": "desk_chair_911878e5.glb",
+  "mesh_sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
+  "spec_table": "spec_table.json",
+  "gate": "open",
+  "gate_refusal": [
+   "COLUMN BORE NOT MODELLED: rod starts at z 0.307 above the sleeve top 0.306, the sleeve has no bore, so travel opens 61.0 mm at +0.060 m (101.0 mm at +0.100 m); the assembled sheet holds the column at 0 for this reason."
+  ],
+  "gate_note": "the lane gate has not been run on this build; the closure instrument is green on all 22 bodies (closed, 0 boundary, 0 non-manifold, 0 flipped) and that is a different instrument. No region is unresolved, assumed or hand-set. The one refusal above is a modelling defect, not a closure failure."
+ },
+ "notes": [],
+ "tool_commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+ "artifacts": {
+  "desk_chair_911878e5.glb": {
+   "sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
+   "bytes": 1229932
+  },
+  "desk_chair_clay_sheet.png": {
+   "sha256": "c36782b670ed8d3a5a1163f0df6fbcc22b4ab47e1f91b90ecee09012cfc12a4f",
+   "bytes": 237834
+  },
+  "desk_chair_inspection.json": {
+   "sha256": "1d630f0a72c5695b7ec77d952af5f14d3815684da97cc1b8ed2a6b3bdbdb5e0b",
+   "bytes": 21313
+  },
+  "desk_chair_inspection_sheet.png": {
+   "sha256": "1fc3546e5d5847c4492f5834a1913045f84fb57927a075ddacc7f3a9acda1d92",
+   "bytes": 791863
+  },
+  "desk_chair_viewer.html": {
+   "sha256": "e5d90b6e991ed551d164a5b1e63b72ac10a12fa5bd67e4f4bfe0f4b1da182f55",
+   "bytes": 497114
+  },
+  "provenance.json": {
+   "sha256": "58598fe89902e07d60b243b973ab5adf51af2784d05a353ef4aca3b15a1d2ff5",
+   "bytes": 8581
+  }
+ }
+}

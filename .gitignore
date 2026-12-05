@@ -5,3 +5,5 @@ _*.png
 .scenecache/
 scripts/pin_costs.json
 renders/desk_chair/state/
+exports/desk_chair_*.glb
+renders/desk_chair/inspect/*.glb

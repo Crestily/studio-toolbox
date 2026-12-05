@@ -1,0 +1,507 @@
+{
+ "schema": "studio.provenance/0",
+ "build": {
+  "commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+  "tree_clean": true,
+  "mesh": "desk_chair_911878e5.glb",
+  "mesh_sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
+  "spec_table": "spec_table.json",
+  "gate": "open",
+  "gate_refusal": [
+   "COLUMN BORE NOT MODELLED: rod starts at z 0.307 above the sleeve top 0.306, the sleeve has no bore, so travel opens 61.0 mm at +0.060 m (101.0 mm at +0.100 m); the assembled sheet holds the column at 0 for this reason."
+  ],
+  "gate_note": "the lane gate has not been run on this build; the closure instrument is green on all 22 bodies (closed, 0 boundary, 0 non-manifold, 0 flipped) and that is a different instrument. No region is unresolved, assumed or hand-set. The one refusal above is a modelling defect, not a closure failure."
+ },
+ "build_hash": "911878e5",
+ "parts": [
+  {
+   "name": "base",
+   "region_ids": [
+    "hub",
+    "arm0",
+    "arm1",
+    "arm2",
+    "arm3",
+    "arm4",
+    "sleeve"
+   ]
+  },
+  {
+   "name": "column_inner",
+   "region_ids": [
+    "column_inner"
+   ]
+  },
+  {
+   "name": "seat_assy",
+   "region_ids": [
+    "mech",
+    "spine",
+    "back",
+    "seat"
+   ]
+  },
+  {
+   "name": "fork0",
+   "region_ids": [
+    "fork0"
+   ]
+  },
+  {
+   "name": "wheel0",
+   "region_ids": [
+    "wheel0"
+   ]
+  },
+  {
+   "name": "fork1",
+   "region_ids": [
+    "fork1"
+   ]
+  },
+  {
+   "name": "wheel1",
+   "region_ids": [
+    "wheel1"
+   ]
+  },
+  {
+   "name": "fork2",
+   "region_ids": [
+    "fork2"
+   ]
+  },
+  {
+   "name": "wheel2",
+   "region_ids": [
+    "wheel2"
+   ]
+  },
+  {
+   "name": "fork3",
+   "region_ids": [
+    "fork3"
+   ]
+  },
+  {
+   "name": "wheel3",
+   "region_ids": [
+    "wheel3"
+   ]
+  },
+  {
+   "name": "fork4",
+   "region_ids": [
+    "fork4"
+   ]
+  },
+  {
+   "name": "wheel4",
+   "region_ids": [
+    "wheel4"
+   ]
+  }
+ ],
+ "regions": [
+  {
+   "id": "hub",
+   "part": "base",
+   "state": "rule",
+   "rule": "revolve (deskchair_build.py:94, profile 6 points, k=40)",
+   "location": [
+    [
+     -0.064,
+     -0.064,
+     0.078
+    ],
+    [
+     0.064,
+     0.064,
+     0.154
+    ]
+   ]
+  },
+  {
+   "id": "arm0",
+   "part": "base",
+   "state": "rule",
+   "rule": "sweep (deskchair_build.py:99, curved path 26 stations, tapering superellipse section n=3, k=24)",
+   "location": [
+    [
+     -0.034,
+     0.0256,
+     0.067
+    ],
+    [
+     0.034,
+     0.3315,
+     0.1427
+    ]
+   ]
+  },
+  {
+   "id": "arm1",
+   "part": "base",
+   "state": "rule",
+   "rule": "sweep (deskchair_build.py:99, curved path 26 stations, tapering superellipse section n=3, k=24)",
+   "location": [
+    [
+     -0.3202,
+     -0.0231,
+     0.067
+    ],
+    [
+     -0.0164,
+     0.1201,
+     0.1427
+    ]
+   ]
+  },
+  {
+   "id": "arm2",
+   "part": "base",
+   "state": "rule",
+   "rule": "sweep (deskchair_build.py:99, curved path 26 stations, tapering superellipse section n=3, k=24)",
+   "location": [
+    [
+     -0.2094,
+     -0.2784,
+     0.067
+    ],
+    [
+     0.0103,
+     -0.0033,
+     0.1427
+    ]
+   ]
+  },
+  {
+   "id": "arm3",
+   "part": "base",
+   "state": "rule",
+   "rule": "sweep (deskchair_build.py:99, curved path 26 stations, tapering superellipse section n=3, k=24)",
+   "location": [
+    [
+     -0.0103,
+     -0.2784,
+     0.067
+    ],
+    [
+     0.2094,
+     -0.0033,
+     0.1427
+    ]
+   ]
+  },
+  {
+   "id": "arm4",
+   "part": "base",
+   "state": "rule",
+   "rule": "sweep (deskchair_build.py:99, curved path 26 stations, tapering superellipse section n=3, k=24)",
+   "location": [
+    [
+     0.0164,
+     -0.0231,
+     0.067
+    ],
+    [
+     0.3202,
+     0.1201,
+     0.1427
+    ]
+   ]
+  },
+  {
+   "id": "sleeve",
+   "part": "base",
+   "state": "rule",
+   "rule": "revolve (deskchair_export.py:22, profile 6 points, k=40)",
+   "location": [
+    [
+     -0.04,
+     -0.04,
+     0.138
+    ],
+    [
+     0.04,
+     0.04,
+     0.306
+    ]
+   ]
+  },
+  {
+   "id": "column_inner",
+   "part": "column_inner",
+   "state": "rule",
+   "rule": "revolve (deskchair_export.py:23, profile 2 points, k=40)",
+   "location": [
+    [
+     -0.022,
+     -0.022,
+     0.307
+    ],
+    [
+     0.022,
+     0.022,
+     0.4275
+    ]
+   ]
+  },
+  {
+   "id": "mech",
+   "part": "seat_assy",
+   "state": "rule",
+   "rule": "rbox (deskchair_build.py:92, 250 x 210 x 48, r=4)",
+   "location": [
+    [
+     -0.125,
+     -0.12,
+     0.428
+    ],
+    [
+     0.125,
+     0.09,
+     0.476
+    ]
+   ]
+  },
+  {
+   "id": "spine",
+   "part": "seat_assy",
+   "state": "rule",
+   "rule": "sweep (deskchair_build.py:84, quadratic bezier 40 stations, 30 x 9 section n=3, k=40)",
+   "location": [
+    [
+     -0.0301,
+     -0.2369,
+     0.4476
+    ],
+    [
+     0.0301,
+     -0.0648,
+     0.6901
+    ]
+   ]
+  },
+  {
+   "id": "back",
+   "part": "seat_assy",
+   "state": "rule",
+   "rule": "freeform_patch + cushion + collapse_corners (deskchair_build.py:60, rim B START 0.75, wall 24, nu=72)",
+   "location": [
+    [
+     -0.2186,
+     -0.3329,
+     0.5656
+    ],
+    [
+     0.2186,
+     -0.1958,
+     1.0291
+    ]
+   ]
+  },
+  {
+   "id": "seat",
+   "part": "seat_assy",
+   "state": "rule",
+   "rule": "freeform_patch + cushion + collapse_corners (deskchair_build.py:27, rim B START 0.60, wall 24, nu=72)",
+   "location": [
+    [
+     -0.24,
+     -0.23,
+     0.4368
+    ],
+    [
+     0.24,
+     0.23,
+     0.4958
+    ]
+   ]
+  },
+  {
+   "id": "fork0",
+   "part": "fork0",
+   "state": "rule",
+   "rule": "bool1.union of 5 solids (deskchair_export.py:33, housing cylinder + bridge rbox + 2 plates + axle)",
+   "location": [
+    [
+     -0.025,
+     0.308,
+     0.019
+    ],
+    [
+     0.0251,
+     0.352,
+     0.0665
+    ]
+   ]
+  },
+  {
+   "id": "wheel0",
+   "part": "wheel0",
+   "state": "rule",
+   "rule": "bool1.subtract (deskchair_export.py:40, cylinder r24 minus bore r6)",
+   "location": [
+    [
+     -0.01,
+     0.306,
+     0.0
+    ],
+    [
+     0.0101,
+     0.354,
+     0.048
+    ]
+   ]
+  },
+  {
+   "id": "fork1",
+   "part": "fork1",
+   "state": "rule",
+   "rule": "bool1.union of 5 solids (deskchair_export.py:33, housing cylinder + bridge rbox + 2 plates + axle)",
+   "location": [
+    [
+     -0.34,
+     0.0738,
+     0.019
+    ],
+    [
+     -0.2877,
+     0.1301,
+     0.0665
+    ]
+   ]
+  },
+  {
+   "id": "wheel1",
+   "part": "wheel1",
+   "state": "rule",
+   "rule": "bool1.subtract (deskchair_export.py:40, cylinder r24 minus bore r6)",
+   "location": [
+    [
+     -0.3398,
+     0.085,
+     0.0
+    ],
+    [
+     -0.2879,
+     0.119,
+     0.048
+    ]
+   ]
+  },
+  {
+   "id": "fork2",
+   "part": "fork2",
+   "state": "rule",
+   "rule": "bool1.union of 5 solids (deskchair_export.py:33, housing cylinder + bridge rbox + 2 plates + axle)",
+   "location": [
+    [
+     -0.2237,
+     -0.296,
+     0.019
+    ],
+    [
+     -0.1642,
+     -0.238,
+     0.0665
+    ]
+   ]
+  },
+  {
+   "id": "wheel2",
+   "part": "wheel2",
+   "state": "rule",
+   "rule": "bool1.subtract (deskchair_export.py:40, cylinder r24 minus bore r6)",
+   "location": [
+    [
+     -0.2162,
+     -0.2923,
+     0.0
+    ],
+    [
+     -0.1717,
+     -0.2416,
+     0.048
+    ]
+   ]
+  },
+  {
+   "id": "fork3",
+   "part": "fork3",
+   "state": "rule",
+   "rule": "bool1.union of 5 solids (deskchair_export.py:33, housing cylinder + bridge rbox + 2 plates + axle)",
+   "location": [
+    [
+     0.1642,
+     -0.296,
+     0.019
+    ],
+    [
+     0.2237,
+     -0.238,
+     0.0665
+    ]
+   ]
+  },
+  {
+   "id": "wheel3",
+   "part": "wheel3",
+   "state": "rule",
+   "rule": "bool1.subtract (deskchair_export.py:40, cylinder r24 minus bore r6)",
+   "location": [
+    [
+     0.1717,
+     -0.2923,
+     0.0
+    ],
+    [
+     0.2162,
+     -0.2416,
+     0.048
+    ]
+   ]
+  },
+  {
+   "id": "fork4",
+   "part": "fork4",
+   "state": "rule",
+   "rule": "bool1.union of 5 solids (deskchair_export.py:33, housing cylinder + bridge rbox + 2 plates + axle)",
+   "location": [
+    [
+     0.2877,
+     0.0738,
+     0.019
+    ],
+    [
+     0.34,
+     0.1301,
+     0.0665
+    ]
+   ]
+  },
+  {
+   "id": "wheel4",
+   "part": "wheel4",
+   "state": "rule",
+   "rule": "bool1.subtract (deskchair_export.py:40, cylinder r24 minus bore r6)",
+   "location": [
+    [
+     0.2879,
+     0.085,
+     0.0
+    ],
+    [
+     0.3398,
+     0.119,
+     0.048
+    ]
+   ]
+  }
+ ],
+ "notes": [
+  "parts of one link overlap by design (arms into hub, spine into back wall, mech into seat); only cross-link pairs must clear",
+  "fork and wheel are made with the boolean operator: a wheel bore is a drill and that is where a boolean belongs, but the fork is a union of five solids done with bool1.union, not a field union - the field-union path was not used for it"
+ ]
+}

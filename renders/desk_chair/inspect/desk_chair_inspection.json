@@ -1,0 +1,1336 @@
+{
+ "bbox": [
+  [
+   -0.339924,
+   -0.332878,
+   0.0
+  ],
+  [
+   0.339924,
+   0.354,
+   1.029021
+  ]
+ ],
+ "tris": 67622,
+ "verts": 33835,
+ "edges": 101433,
+ "boundary_edges": 0,
+ "nonmanifold_edges": 0,
+ "inconsistent_edges": 0,
+ "boundary_loops": 0,
+ "n_sharp": 8184,
+ "volume": 0.01668903731812888,
+ "area": 1.4876474861668902,
+ "comps": [
+  {
+   "id": 0,
+   "tris": 2678,
+   "verts": 1339,
+   "edges": 4017,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.9472590606765335e-05,
+   "area": 0.012306496316715444,
+   "bbox": [
+    [
+     -0.339924,
+     0.073883,
+     0.019
+    ],
+    [
+     -0.287773,
+     0.130068,
+     0.0665
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 1,
+   "tris": 410,
+   "verts": 205,
+   "edges": 615,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.3817494547923296e-05,
+   "area": 0.007145466470829194,
+   "bbox": [
+    [
+     -0.339764,
+     0.085049,
+     0.0
+    ],
+    [
+     -0.287933,
+     0.118903,
+     0.048
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 2,
+   "tris": 1248,
+   "verts": 626,
+   "edges": 1872,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0005483783457560185,
+   "area": 0.050370237339246976,
+   "bbox": [
+    [
+     -0.320156,
+     -0.023065,
+     0.067084
+    ],
+    [
+     -0.016407,
+     0.120046,
+     0.142627
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 3,
+   "tris": 20716,
+   "verts": 10360,
+   "edges": 31074,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0048450636921631525,
+   "area": 0.44187980708756447,
+   "bbox": [
+    [
+     -0.24,
+     -0.23,
+     0.436869
+    ],
+    [
+     0.24,
+     0.23,
+     0.495745
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 4,
+   "tris": 2680,
+   "verts": 1340,
+   "edges": 4020,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.947249019454431e-05,
+   "area": 0.012306524223729038,
+   "bbox": [
+    [
+     -0.223652,
+     -0.295924,
+     0.019
+    ],
+    [
+     -0.164286,
+     -0.238028,
+     0.0665
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 5,
+   "tris": 20716,
+   "verts": 10360,
+   "edges": 31074,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.004422246376985294,
+   "area": 0.4058644341592017,
+   "bbox": [
+    [
+     -0.218531,
+     -0.332878,
+     0.565664
+    ],
+    [
+     0.21853,
+     -0.195867,
+     1.029021
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 6,
+   "tris": 410,
+   "verts": 205,
+   "edges": 615,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.3817450994098144e-05,
+   "area": 0.0071454693564565646,
+   "bbox": [
+    [
+     -0.216166,
+     -0.29227,
+     0.0
+    ],
+    [
+     -0.171772,
+     -0.241681,
+     0.048
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 7,
+   "tris": 1248,
+   "verts": 626,
+   "edges": 1872,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0005483770261004325,
+   "area": 0.050370177514511956,
+   "bbox": [
+    [
+     -0.209341,
+     -0.278373,
+     0.067084
+    ],
+    [
+     0.010272,
+     -0.003328,
+     0.142627
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 8,
+   "tris": 192,
+   "verts": 98,
+   "edges": 288,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0024243660172799998,
+   "area": 0.14141391945476875,
+   "bbox": [
+    [
+     -0.125,
+     -0.12,
+     0.428
+    ],
+    [
+     0.125,
+     0.09,
+     0.476
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 9,
+   "tris": 480,
+   "verts": 242,
+   "edges": 720,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0008469624061613334,
+   "area": 0.04619845284417883,
+   "bbox": [
+    [
+     -0.064,
+     -0.064,
+     0.078
+    ],
+    [
+     0.064,
+     0.064,
+     0.154
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 10,
+   "tris": 480,
+   "verts": 242,
+   "edges": 720,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0005887036237759992,
+   "area": 0.04243598127522878,
+   "bbox": [
+    [
+     -0.04,
+     -0.04,
+     0.138
+    ],
+    [
+     0.04,
+     0.04,
+     0.306
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 11,
+   "tris": 1248,
+   "verts": 626,
+   "edges": 1872,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0005483786437651361,
+   "area": 0.05037024056749921,
+   "bbox": [
+    [
+     -0.034,
+     0.025696,
+     0.067084
+    ],
+    [
+     0.034,
+     0.331475,
+     0.142627
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 12,
+   "tris": 3200,
+   "verts": 1602,
+   "edges": 4800,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.00027088781101914354,
+   "area": 0.041075935218132104,
+   "bbox": [
+    [
+     -0.03,
+     -0.236881,
+     0.44763
+    ],
+    [
+     0.03,
+     -0.064834,
+     0.690085
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 13,
+   "tris": 2670,
+   "verts": 1335,
+   "edges": 4005,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.947265495539196e-05,
+   "area": 0.012306526081334241,
+   "bbox": [
+    [
+     -0.025,
+     0.308,
+     0.019
+    ],
+    [
+     0.025,
+     0.352,
+     0.0665
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 14,
+   "tris": 160,
+   "verts": 82,
+   "edges": 240,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.00018246755590799996,
+   "area": 0.019667936159594827,
+   "bbox": [
+    [
+     -0.022,
+     -0.022,
+     0.307
+    ],
+    [
+     0.022,
+     0.022,
+     0.4275
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 15,
+   "tris": 1248,
+   "verts": 626,
+   "edges": 1872,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0005483770307797383,
+   "area": 0.05037017751457676,
+   "bbox": [
+    [
+     -0.010272,
+     -0.278373,
+     0.067084
+    ],
+    [
+     0.209341,
+     -0.003328,
+     0.142627
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 16,
+   "tris": 410,
+   "verts": 205,
+   "edges": 615,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.381768029333333e-05,
+   "area": 0.0071454720971396,
+   "bbox": [
+    [
+     -0.01,
+     0.306,
+     0.0
+    ],
+    [
+     0.01,
+     0.354,
+     0.048
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 17,
+   "tris": 1248,
+   "verts": 626,
+   "edges": 1872,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.0005483783445483499,
+   "area": 0.05037023733939724,
+   "bbox": [
+    [
+     0.016407,
+     -0.023065,
+     0.067084
+    ],
+    [
+     0.320156,
+     0.120046,
+     0.142627
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 18,
+   "tris": 2678,
+   "verts": 1339,
+   "edges": 4017,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.947247290918336e-05,
+   "area": 0.012306551025966886,
+   "bbox": [
+    [
+     0.164286,
+     -0.295924,
+     0.019
+    ],
+    [
+     0.223652,
+     -0.238028,
+     0.0665
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 19,
+   "tris": 410,
+   "verts": 205,
+   "edges": 615,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.3817450081916844e-05,
+   "area": 0.007145469374404703,
+   "bbox": [
+    [
+     0.171772,
+     -0.29227,
+     0.0
+    ],
+    [
+     0.216166,
+     -0.241681,
+     0.048
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 20,
+   "tris": 2682,
+   "verts": 1341,
+   "edges": 4023,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.947263072536253e-05,
+   "area": 0.012306508275672865,
+   "bbox": [
+    [
+     0.287773,
+     0.073883,
+     0.019
+    ],
+    [
+     0.339924,
+     0.130068,
+     0.0665
+    ]
+   ],
+   "cavity": false
+  },
+  {
+   "id": 21,
+   "tris": 410,
+   "verts": 205,
+   "edges": 615,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 3.3817528577762125e-05,
+   "area": 0.007145466470740339,
+   "bbox": [
+    [
+     0.287933,
+     0.085049,
+     0.0
+    ],
+    [
+     0.339764,
+     0.118903,
+     0.048
+    ]
+   ],
+   "cavity": false
+  }
+ ],
+ "regions": {
+  "hub": {
+   "tris": 480,
+   "verts": 242,
+   "area": 0.046198452844178776,
+   "bbox": [
+    [
+     -0.064,
+     -0.064,
+     0.078
+    ],
+    [
+     0.064,
+     0.064,
+     0.154
+    ]
+   ],
+   "components": [
+    9
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "arm0": {
+   "tris": 1248,
+   "verts": 626,
+   "area": 0.05037024056749925,
+   "bbox": [
+    [
+     -0.034,
+     0.025696,
+     0.067084
+    ],
+    [
+     0.034,
+     0.331475,
+     0.142627
+    ]
+   ],
+   "components": [
+    11
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "arm1": {
+   "tris": 1248,
+   "verts": 626,
+   "area": 0.05037023733924696,
+   "bbox": [
+    [
+     -0.320156,
+     -0.023065,
+     0.067084
+    ],
+    [
+     -0.016407,
+     0.120046,
+     0.142627
+    ]
+   ],
+   "components": [
+    2
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "arm2": {
+   "tris": 1248,
+   "verts": 626,
+   "area": 0.050370177514511935,
+   "bbox": [
+    [
+     -0.209341,
+     -0.278373,
+     0.067084
+    ],
+    [
+     0.010272,
+     -0.003328,
+     0.142627
+    ]
+   ],
+   "components": [
+    7
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "arm3": {
+   "tris": 1248,
+   "verts": 626,
+   "area": 0.05037017751457677,
+   "bbox": [
+    [
+     -0.010272,
+     -0.278373,
+     0.067084
+    ],
+    [
+     0.209341,
+     -0.003328,
+     0.142627
+    ]
+   ],
+   "components": [
+    15
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "arm4": {
+   "tris": 1248,
+   "verts": 626,
+   "area": 0.05037023733939723,
+   "bbox": [
+    [
+     0.016407,
+     -0.023065,
+     0.067084
+    ],
+    [
+     0.320156,
+     0.120046,
+     0.142627
+    ]
+   ],
+   "components": [
+    17
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "sleeve": {
+   "tris": 480,
+   "verts": 242,
+   "area": 0.042435981275228754,
+   "bbox": [
+    [
+     -0.04,
+     -0.04,
+     0.138
+    ],
+    [
+     0.04,
+     0.04,
+     0.306
+    ]
+   ],
+   "components": [
+    10
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "column_inner": {
+   "tris": 160,
+   "verts": 82,
+   "area": 0.019667936159594838,
+   "bbox": [
+    [
+     -0.022,
+     -0.022,
+     0.307
+    ],
+    [
+     0.022,
+     0.022,
+     0.4275
+    ]
+   ],
+   "components": [
+    14
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "mech": {
+   "tris": 192,
+   "verts": 98,
+   "area": 0.14141391945476872,
+   "bbox": [
+    [
+     -0.125,
+     -0.12,
+     0.428
+    ],
+    [
+     0.125,
+     0.09,
+     0.476
+    ]
+   ],
+   "components": [
+    8
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "spine": {
+   "tris": 3200,
+   "verts": 1602,
+   "area": 0.04107593521813204,
+   "bbox": [
+    [
+     -0.03,
+     -0.236881,
+     0.44763
+    ],
+    [
+     0.03,
+     -0.064834,
+     0.690085
+    ]
+   ],
+   "components": [
+    12
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "back": {
+   "tris": 20716,
+   "verts": 10360,
+   "area": 0.40586443415920226,
+   "bbox": [
+    [
+     -0.218531,
+     -0.332878,
+     0.565664
+    ],
+    [
+     0.21853,
+     -0.195867,
+     1.029021
+    ]
+   ],
+   "components": [
+    5
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "seat": {
+   "tris": 20716,
+   "verts": 10360,
+   "area": 0.441879807087563,
+   "bbox": [
+    [
+     -0.24,
+     -0.23,
+     0.436869
+    ],
+    [
+     0.24,
+     0.23,
+     0.495745
+    ]
+   ],
+   "components": [
+    3
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "fork0": {
+   "tris": 2670,
+   "verts": 1335,
+   "area": 0.012306526081334226,
+   "bbox": [
+    [
+     -0.025,
+     0.308,
+     0.019
+    ],
+    [
+     0.025,
+     0.352,
+     0.0665
+    ]
+   ],
+   "components": [
+    13
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "wheel0": {
+   "tris": 410,
+   "verts": 205,
+   "area": 0.007145472097139619,
+   "bbox": [
+    [
+     -0.01,
+     0.306,
+     0.0
+    ],
+    [
+     0.01,
+     0.354,
+     0.048
+    ]
+   ],
+   "components": [
+    16
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "fork1": {
+   "tris": 2678,
+   "verts": 1339,
+   "area": 0.012306496316715456,
+   "bbox": [
+    [
+     -0.339924,
+     0.073883,
+     0.019
+    ],
+    [
+     -0.287773,
+     0.130068,
+     0.0665
+    ]
+   ],
+   "components": [
+    0
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "wheel1": {
+   "tris": 410,
+   "verts": 205,
+   "area": 0.007145466470829198,
+   "bbox": [
+    [
+     -0.339764,
+     0.085049,
+     0.0
+    ],
+    [
+     -0.287933,
+     0.118903,
+     0.048
+    ]
+   ],
+   "components": [
+    1
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "fork2": {
+   "tris": 2680,
+   "verts": 1340,
+   "area": 0.012306524223729024,
+   "bbox": [
+    [
+     -0.223652,
+     -0.295924,
+     0.019
+    ],
+    [
+     -0.164286,
+     -0.238028,
+     0.0665
+    ]
+   ],
+   "components": [
+    4
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "wheel2": {
+   "tris": 410,
+   "verts": 205,
+   "area": 0.007145469356456564,
+   "bbox": [
+    [
+     -0.216166,
+     -0.29227,
+     0.0
+    ],
+    [
+     -0.171772,
+     -0.241681,
+     0.048
+    ]
+   ],
+   "components": [
+    6
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "fork3": {
+   "tris": 2678,
+   "verts": 1339,
+   "area": 0.012306551025966908,
+   "bbox": [
+    [
+     0.164286,
+     -0.295924,
+     0.019
+    ],
+    [
+     0.223652,
+     -0.238028,
+     0.0665
+    ]
+   ],
+   "components": [
+    18
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "wheel3": {
+   "tris": 410,
+   "verts": 205,
+   "area": 0.007145469374404707,
+   "bbox": [
+    [
+     0.171772,
+     -0.29227,
+     0.0
+    ],
+    [
+     0.216166,
+     -0.241681,
+     0.048
+    ]
+   ],
+   "components": [
+    19
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "fork4": {
+   "tris": 2682,
+   "verts": 1341,
+   "area": 0.012306508275672885,
+   "bbox": [
+    [
+     0.287773,
+     0.073883,
+     0.019
+    ],
+    [
+     0.339924,
+     0.130068,
+     0.0665
+    ]
+   ],
+   "components": [
+    20
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  },
+  "wheel4": {
+   "tris": 410,
+   "verts": 205,
+   "area": 0.007145466470740338,
+   "bbox": [
+    [
+     0.287933,
+     0.085049,
+     0.0
+    ],
+    [
+     0.339764,
+     0.118903,
+     0.048
+    ]
+   ],
+   "components": [
+    21
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  }
+ },
+ "build": {
+  "commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+  "tree_clean": true,
+  "mesh": "desk_chair_911878e5.glb",
+  "mesh_sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
+  "spec_table": "spec_table.json",
+  "gate": "open",
+  "gate_refusal": [
+   "COLUMN BORE NOT MODELLED: rod starts at z 0.307 above the sleeve top 0.306, the sleeve has no bore, so travel opens 61.0 mm at +0.060 m (101.0 mm at +0.100 m); the assembled sheet holds the column at 0 for this reason."
+  ],
+  "gate_note": "the lane gate has not been run on this build; the closure instrument is green on all 22 bodies (closed, 0 boundary, 0 non-manifold, 0 flipped) and that is a different instrument. No region is unresolved, assumed or hand-set. The one refusal above is a modelling defect, not a closure failure."
+ },
+ "notes": [],
+ "refusals": [
+  {
+   "cell": null,
+   "state": null,
+   "pending": null,
+   "value": null,
+   "would_change": null,
+   "settle": null,
+   "text": "COLUMN BORE NOT MODELLED: rod starts at z 0.307 above the sleeve top 0.306, the sleeve has no bore, so travel opens 61.0 mm at +0.060 m (101.0 mm at +0.100 m); the assembled sheet holds the column at 0 for this reason."
+  }
+ ],
+ "joints": [],
+ "corrections": [],
+ "joint_reconciliation": [],
+ "joint_classification": [
+  {
+   "node": "hub",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "arm0",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "arm1",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "arm2",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "arm3",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "arm4",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "sleeve",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "column_inner",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "mech",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "spine",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "back",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "seat",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "fork0",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "wheel0",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "fork1",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "wheel1",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "fork2",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "wheel2",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "fork3",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "wheel3",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "fork4",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "wheel4",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  }
+ ],
+ "transform_nodes": [],
+ "wall": null,
+ "tool_commit": "f57cc7b345043da0dbf7d557c4662723a2097be7"
+}
