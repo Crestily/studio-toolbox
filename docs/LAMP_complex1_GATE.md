@@ -32,6 +32,28 @@ declared pose is negative. The body cannot be certified as built. Design options
 (contact at the rim, radius 81.17 mm), reduce the base disc below R80, narrow a declared range (base to about 114 deg or head to
 about 61 deg at that elbow), or rotate the shade spin.
 
+## THE FIX APPLIED: base disc R80 -> R72
+
+Measured option cost at 13:48-13:50 over a 168-pose grid (base 110-115, elbow 132-135, head 55-61, 1 deg steps):
+  DISC_R 80.0  deepest penetration 3.4326 mm at (110, 135, 57)
+  DISC_R 77.0  2.1854 mm at (111, 135, 58)
+  DISC_R 75.5  1.2020 mm at (115, 135, 59)
+  DISC_R 75.0  1.1332 mm at (110, 135, 59)
+  DISC_R 74.0  0.7822 mm at (110, 135, 59)
+  DISC_R 73.0  0.1004 mm at (110, 135, 59)
+  DISC_R 72.5  0.0000 mm - first clean radius
+  DISC_R 72.0  0.0000 mm - chosen, 0.5 mm margin
+Cost: footprint diameter 160 -> 144 mm (-10 percent), base area -19 percent, and the tipping margin for the same lateral load
+falls with the support radius, so -10 percent. The full declared joint range is kept, per main's ruling that the body moves and
+the envelope does not.
+
+Option 1, shade rim: NOT radial. The penetrating shade vertices sit at z 7.96 to 11.97 inside a disc whose top is at z 12, so
+shrinking the shade radially moves the rim inward over the disc and does not clear it; only raising the rim does, by about 4.2 mm
+on a 70 mm shade (-6 percent of shade height). Not implemented: it needs a re-run of the SSI, trim and weld on the shade.
+
+Option 3, shade spin: NOT MEASURED VALIDLY. A reconstruction outside the real pipeline returned zero penetration at every spin
+including 180 deg, where the real body shows 3.43 mm, so that test was measuring a different body and its result is discarded.
+
 ## RESUME ORDER, first thing a resuming run must do
 
 1. Finish the corner refinement on base-shade. Checkpoint is now data/g4ckpt_base-shade.json (and /tmp/g4ckpt_base-shade.pkl):
