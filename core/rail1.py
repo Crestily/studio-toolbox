@@ -21,7 +21,18 @@ import numpy as np
 
 
 def catmull(pts, n=200):
-    """A centripetal Catmull-Rom curve through the control points, sampled n times, endpoints duplicated."""
+    """A centripetal Catmull-Rom curve through the control points, sampled n times, endpoints duplicated.
+
+    DEPRECATED 2026-12-05, AND NOT CHANGED. Its index-to-position mapping depends on n: n is divided over the SEGMENTS, so the same
+    index fraction is a different point for every n. Measured on four control points, index fraction 0.75 is 0.126 m apart between
+    n=300 and n=20001 (0.274 m on the buildings agent's four points), while 0.5 agrees to 0.001 m. Any consumer that interpolates this
+    by index therefore depends on how finely somebody else sampled the rail - a parameter that is not a parameter.
+
+    Use at_arc() for anything that means "a position along the rail": it maps the fraction through ARC LENGTH, so 0.75 is three
+    quarters of the way along the curve for any n. This function stays exactly as it is for the callers that already sample it, until
+    each of them migrates: a thing that weakens goes to Deprecated with its history intact, never deleted and never changed underneath
+    its callers.
+    """
     P = np.asarray(pts, float)
     if len(P) == 2:                                   # a straight rail is a curve with two points
         t = np.linspace(0.0, 1.0, n)[:, None]
@@ -44,6 +55,31 @@ def catmull(pts, n=200):
             b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3
             out.append((t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2)
     return np.asarray(out)
+
+
+def arc_table(pts, n=200):
+    """The sampled curve and its CUMULATIVE ARC LENGTH: (s, P) where s[i] is the distance along the curve to P[i]."""
+    P = catmull(pts, n)
+    d = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    return np.concatenate([[0.0], np.cumsum(d)]), P
+
+
+def at_arc(pts, u, n=4096):
+    """THE POINT AT ARC FRACTION u ALONG THE CURVE, independent of how finely it was sampled.
+
+    u is measured along ARC LENGTH, not over the sample indices: u = 0.75 is three quarters of the way along the curve whether the
+    rail was sampled 300 times or 20001. That is the whole difference from catmull()[index], whose index fraction moves with n by
+    0.126 m at 0.75 on four control points.
+
+    n is the sampling density used to MEASURE the arc length, not the parameterization: the answer converges as n grows, and the pin
+    states the tolerance it actually meets (core/test_rail_arc.py). u is clamped to [0, 1]; u = 0 and u = 1 are the ends of the curve.
+    """
+    s, P = arc_table(pts, n)
+    L = float(s[-1])
+    if L <= 0.0:
+        return np.asarray(P[0], float)
+    u = min(1.0, max(0.0, float(u)))
+    return np.array([np.interp(u * L, s, P[:, k]) for k in range(P.shape[1])])
 
 
 def frames(P):

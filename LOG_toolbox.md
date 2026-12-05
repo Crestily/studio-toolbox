@@ -1970,3 +1970,73 @@ WHAT THIS DOES NOT CLOSE, written down because it is the next hole: another agen
 commit, and their pins are scoped to the diff against origin/main - so my files are in their scope and the mesh gate is whole-tree. The
 guarantee is therefore strong for my own push and indirect for somebody else's. Worktree-per-agent is the structural fix and it is now
 first on the queue, ahead of the eleven sheet1 sites.
+
+## The rail has two accessors now, and the index-based one is Deprecated with a pin (2026-12-05, 01:45)
+
+THE DEFECT, measured rather than argued. rail1.catmull divides n over the curve's SEGMENTS (`k = n // seg + (1 if i < n % seg else 0)`)
+and puts the endpoint on the last segment only, so the mapping from index to position along the rail depends on n. On my four control
+points the same index fraction 0.75 is 0.1259 m apart between n=300 and n=20001, while 0.5 agrees to 0.001 m (the parent measured
+0.274 m on the buildings agent's four points; same defect, different curve). Any consumer that interpolates by index therefore depends
+on how finely somebody else sampled the rail, which is a parameter that is not a parameter.
+
+THE FIX IS ADDITIVE, because the alternative moves every scene that calls catmull. core/rail1.py gains arc_table(pts, n) -> (s, P), the
+cumulative arc length of the sampled curve, and at_arc(pts, u, n=4096), the point at arc fraction u via np.interp, clamped to [0, 1].
+catmull's BEHAVIOUR IS UNCHANGED: its docstring is now DEPRECATED 2026-12-05 with the numbers and the reason, and it stays exactly as it
+is for the callers that already sample it, until each of them migrates. NO CONSUMER HAS MIGRATED YET - that is deliberate and it is the
+next piece of work, one site at a time, so a migration that moves a picture is a one-line revert.
+
+THE PIN, core/test_rail_arc.py, 2.5 s (min 2.386 max 2.514, load 0.29, three runs). Both halves the parent asked for:
+  arc position agrees across n     n=300 vs n=20001 worst 0.00032 m over u in {0.1, .25, .5, .75, .9} (tolerance 1e-3, 3.2x)
+                                   n=1200 vs n=20001 worst 0.00002 m                                     (tolerance 3e-4, 19x)
+  the index-based one is the one that moves   0.1259 m at u=0.75 between n=300 and n=20001 (threshold 0.05 m)
+  ends are exactly the control points, u clamps both ways, twenty equal-u chords sum just BELOW the curve length (45.4503 against
+  45.5039 m: a chord is shorter than its arc, and a sum ABOVE the length would mean u is not going through arc length), steps even to
+  1.00x.
+
+AND THE PIN ITSELF IS PROVED TO FIRE, which is the part that is usually skipped. `python3 core/test_rail_arc.py --prove` re-runs the
+same assertions against two deliberately broken rails: at_arc replaced by the index mapping fires "at_arc moved with n ... by 0.030337
+m", and catmull made n-independent - the change the deprecation forbids - fires "the index-based mapping did NOT move (0.0380 m)".
+The unbroken rail passes in the same run. That second number is why the index threshold is 0.05 and not 0.01: a genuinely n-independent
+catmull still shows 0.038 m of gap at n=300 from integer-index quantization (index 0.75 rounds to sample 224 of 299), so 0.05 sits above
+the artifact and below the defect instead of being a number that felt large enough.
+
+THE RULE, standing: A THING THAT WEAKENS GOES TO DEPRECATED WITH ITS HISTORY INTACT, NEVER DELETED AND NEVER CHANGED UNDERNEATH ITS
+CALLERS. And the corollary this pin exists for: A DEPRECATION WITHOUT A PIN IS A COMMENT - so the pin states the tolerance the accessor
+actually meets, names which of the two accessors moves, and proves both assertions execute.
+
+## The gate did not grow; its estimate was a fiction, and now it has a ceiling (2026-12-05, 01:50)
+
+TWO AGENTS COULD NOT PUSH. The skinning agent was refused before running - "unit pin1 is annotated at ~447 s against a 118 s window" -
+and the compiler agent's full check timed out at 100 s without finishing. The parent's question was what grew.
+
+NOTHING GREW. The per-pin table (now printed on every plan) says the whole set is 139 s over 32 pins: formcheck1 44.51 s, the three seam
+phases 23.95 + 22.64 + 12.88 s, check_face_csr 8.77 s, sheet_min_chunked 5.17 s, env_audit 5.12 s, sheet1 4.43 s, rail_arc 2.51 s, and 24
+pins under 2.4 s. Against the number written beside each pin when it was added, the largest movement is 1.7x (sheet_min_chunked 3.00 ->
+5.17 s); every other pin is within 1.2x. The swing in this clone is 1.07x.
+
+THE 447 WAS ARITHMETIC, AND IT REPRODUCED. An unmeasured pin was priced for planning at the LARGEST cost this clone has ever measured -
+formcheck1 at 44.51 s - and then multiplied by every unmeasured pin in the set. Ten new pins: 10 x 44.51 = 445.1 s, plus the two measured
+pins in that unit, is 447. Run on the real planner, ten new pins took the plan from 139 s to 629.6 s and put a unit at 149.5 s. The number
+was not a snapshot of this box and not a measurement of anything: it was ten copies of somebody else's pin. That is also why the verdict
+differed between two agents in the same minute - the plan is SCOPED TO THE DIFF, so an agent whose diff added pins was priced with the
+fiction and an agent whose diff did not was priced with measurements. The gate was never inconsistent about the tree; it was inconsistent
+about whose diff it was reading.
+
+1. AN UNMEASURED PIN IS PRICED AT THE MEASURE BOUND, 30 s (STUDIO_MEASURE_BOUND), not at the largest measured cost. It is also placed
+   only where the unit still fits the admission limit with it inside, so a 30 s unknown cannot push a 45 s unit over the window. Same ten
+   pins now: 75 / 54 / 83 / 76 / 76 / 76 s, and 20 pins re-cut to 12 units are all under 76 s.
+
+2. THE GATE HAS A CEILING: 240 s (STUDIO_GATE_CEILING), admission at 80 per cent of it, 192 s. The measured set is 139 s, so there is room
+   for about 53 s more and then adding a pin means shrinking or removing another - not raising the ceiling. A set over the admission limit
+   REFUSES (exit 8) and prints the heaviest pins first, so the decision is one line. The ceiling counts MEASURED pins only: unmeasured pins
+   are priced at the measure bound and floors are not costs, so neither can be used to refuse the run that would measure them.
+
+3. THE PLAN PRINTS ITS ARITHMETIC: a CEILING line and a COSTS table with each pin's measured seconds, its range and load, the number
+   written beside it in pins.txt, and GROWN marked when it exceeds that number by more than 1.5x. A cost that grew is a finding, so it
+   is printed rather than remembered.
+
+4. THE TOOL RE-CUTS ITSELF: if a unit comes back priced over the admission limit, commit.sh re-plans with double the units (up to 12) and
+   says so. Telling a blocked agent to discover STUDIO_PIN_UNITS was the previous answer and it cost two agents twenty minutes.
+
+NOT DONE, and named so it is not mistaken for done: load is recorded on every measurement but the older entries carry the load of the run
+that wrote them and nothing re-measures them; the ceiling is enforced in the plan and by commit.sh, not inside pins.py's own --check path.

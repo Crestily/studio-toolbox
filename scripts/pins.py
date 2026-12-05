@@ -296,6 +296,29 @@ def _load_avg():
         return None
 
 
+def _measure_bound():
+    """THE BOUND A MEASURE-FIRST RUN IS PRICED AT, and the reason an unmeasured pin can no longer make the gate unpassable."""
+    try:
+        return float(os.environ.get('STUDIO_MEASURE_BOUND', '30'))
+    except Exception:
+        return 30.0
+
+
+def _ceiling():
+    """THE GATE'S STATED CEILING: a wall-clock budget for the whole set, so the gate stays runnable as the project grows.
+
+    A gate with no ceiling grows until it cannot finish inside the window that runs it, and then it is bypassed by whoever is in a
+    hurry - which is what happened tonight, when a fictional estimate made the gate unpassable for two agents. The ceiling is the
+    admission rule: a pin is admitted only if the set still fits inside it with margin, so ADDING A PIN MEANS SHRINKING OR REMOVING
+    ANOTHER. 240 s is the stated number against a measured set of 139 s: the ceiling is not today's cost, it is the cost this gate is
+    allowed to reach before somebody has to make a decision about it.
+    """
+    try:
+        return float(os.environ.get('STUDIO_GATE_CEILING', '240'))
+    except Exception:
+        return 240.0
+
+
 def _cost_entries():
     """EVERY COST HAS A SHAPE, AND A FLOOR IS NOT A COST.
 
@@ -362,8 +385,85 @@ def _bound():
         return 100.0
 
 
+def _measure_price():
+    """WHAT AN UNMEASURED PIN IS PRICED AT FOR PLANNING: the measure bound, NOT the largest cost this clone has ever measured.
+
+    THE FICTION THAT BLOCKED TWO AGENTS. An unmeasured pin was priced at the largest measured cost (44.51 s, formcheck1) and then
+    multiplied by every unmeasured pin in the set: ten new pins made unit 1 read 447 s against a 118 s window, and the gate refused
+    before running anything. Nothing had grown - the set was 139 s and every pin was within 1.7x of the number written beside it when
+    it was added. The estimate was not a snapshot of the box and it was not a measurement; it was ten copies of somebody else's cost.
+
+    An unmeasured pin is priced at the bound it will be RUN under instead, which is the only number about it anybody actually knows.
+    The run measures it, the entry is written, and from then on the planner reads a measurement. An unknown is cheap to find out and
+    expensive to guess.
+    """
+    return min(_fallback_cost(), _measure_bound())
+
+
+def set_cost(pins):
+    """The cost of the pins that HAVE a cost. Unmeasured pins and floors are excluded and counted separately: a floor is not a cost
+    and an unmeasured pin has none yet, so neither may be added into the number the ceiling is compared against."""
+    return sum(_cost(q) for q in pins if _cost(q) is not None)
+
+
+def ceiling_check(pins):
+    """REFUSE A SET THAT CANNOT FIT ITS CEILING, AND NAME WHAT TO SHRINK. Returns 0 to proceed, 8 to refuse.
+
+    Both the plan and the run consume this, so the number the agent is refused on is the number the run is measured against.
+    """
+    _ceil = _ceiling()
+    _admit = 0.8 * _ceil
+    _un = [q for q in pins if _cost(q) is None]
+    _fl = [q for q in pins if _floor_of(q) is not None]
+    _known = [q for q in pins if _cost(q) is not None and _floor_of(q) is None]
+    _sum = set_cost(_known)
+    print('CEILING: the measured set is %.0f s of a %.0f s ceiling (admission limit %.0f s, 20 per cent margin); %d pin(s) priced, %d '
+          'unmeasured (priced at the %.0f s measure bound, not counted), %d floor(s) (not counted)'
+          % (_sum, _ceil, _admit, len(_known), len(_un), _measure_bound(), len(_fl)), flush=True)
+    if _sum > _admit:
+        _rows = sorted(((_cost(q), q) for q in _known), reverse=True)
+        print('REFUSED: THE SET IS OVER ITS CEILING - %.0f s of measured pins against an admission limit of %.0f s (%.0f s ceiling, '
+              '20 per cent margin). A pin is admitted only if the gate still fits inside the ceiling, so adding one now means '
+              'SHRINKING OR REMOVING ANOTHER - not raising the ceiling. Heaviest first: %s'
+              % (_sum, _admit, _ceil, ', '.join('%s %.1f s' % (os.path.basename(q), s) for s, q in _rows[:8])), file=sys.stderr, flush=True)
+        return 8
+    if _sum > 0.9 * _admit:
+        print('NEAR THE CEILING: %.0f s of an admission limit of %.0f s - the next pin added has to buy its room from an existing one'
+              % (_sum, _admit), file=sys.stderr, flush=True)
+    return 0
+
+
+def print_costs(pins, top=8):
+    """THE PER-PIN COST TABLE, ON EVERY PLAN: measured seconds, the load it was measured at, its range, and the number written
+    beside it in pins.txt when it was added. A pin that has grown is a finding, so it is marked GROWN rather than left to be noticed."""
+    rows = []
+    for q in pins:
+        _e = _floor_of(q)
+        if _e:
+            rows.append((float(_e['seconds']), q, 'FLOOR at_least %.0f s load %s kills %d' % (_e['seconds'], _e['load'], _e['kills'])))
+            continue
+        c = _cost(q)
+        if c is None:
+            rows.append((float(_measure_bound()), q, 'UNMEASURED, priced at the %.0f s measure bound' % _measure_bound()))
+            continue
+        _m = _measured().get(q)
+        _rng = ''
+        if _m is not None:
+            _ent = _cost_entries().get(q) or {}
+            _rng = ' (range %s-%s s, load %s)' % (_ent.get('lo'), _ent.get('hi'), _ent.get('load'))
+        _note = _annotation_cost(q)
+        _flag = ' GROWN %.1fx its note' % (c / _note) if (_note and c > 1.5 * _note) else ''
+        rows.append((c, q, '%.2f s%s, note %s%s' % (c, _rng, ('%.2f s' % _note) if _note else 'none', _flag)))
+    rows.sort(reverse=True)
+    print('COSTS, heaviest first (%d pins, %.0f s of measured cost):' % (len(rows), set_cost(pins)), flush=True)
+    for c, q, d in rows[:top]:
+        print('  %8.2f  %-40s %s' % (c, q, d), flush=True)
+    if len(rows) > top:
+        print('  ... %d more, %.1f s' % (len(rows) - top, sum(r[0] for r in rows[top:])), flush=True)
+
+
 def _fallback_cost():
-    """What an unmeasured pin is costed at for PLANNING: the LARGEST cost this clone has measured, never a median or a small constant.
+    """What an unmeasured pin would be costed at if the measure bound did not cap it: the LARGEST cost this clone has measured.
 
     A pin with no entry has never run in this clone, so nothing here measured it. The MEDIAN was used first, and it packed the three
     seam phases (1 s each, unmeasured) into units the plan called 18 s that then ran 65 s: an estimate that is a fiction gets
@@ -377,16 +477,9 @@ def _fallback_cost():
     return max(1.0, v[-1])
 
 
-def _cost(path):
-    """MEASURED cost first (pin_costs.json, written by every run), then the annotation in pins.txt, then None.
-
-    An unmeasured pin was assumed to cost 10 s, which inflated a unit estimate to 89 s for files that run in under a second and made
-    the window guard refuse a healthy unit. A default assumption standing in for a measurement is the same fault as a bound set from
-    taste.
-    """
-    j = _measured()
-    if path in j:
-        return j[path]
+def _annotation_cost(path):
+    """The number written beside a pin in pins.txt when it was added, e.g. '# 0.06 s: ...'. It is the only record of what the pin
+    cost when somebody last looked at it, which is what makes growth visible instead of remembered."""
     try:
         for line in open(os.path.join(ROOT, SET_FILE), encoding='utf-8'):
             body = line.split('#', 1)
@@ -397,6 +490,19 @@ def _cost(path):
     except Exception:
         pass
     return None
+
+
+def _cost(path):
+    """MEASURED cost first (pin_costs.json, written by every run), then the annotation in pins.txt, then None.
+
+    An unmeasured pin was assumed to cost 10 s, which inflated a unit estimate to 89 s for files that run in under a second and made
+    the window guard refuse a healthy unit. A default assumption standing in for a measurement is the same fault as a bound set from
+    taste.
+    """
+    j = _measured()
+    if path in j:
+        return j[path]
+    return _annotation_cost(path)
 
 
 def split_plan(pins, of):
@@ -430,12 +536,26 @@ def split_plan(pins, of):
     for q in heavy:
         i = min(_free(range(len(groups))), key=lambda k: load[k])
         groups[i].append(q); load[i] += _cost(q)
-    _fb = _fallback_cost()
+    _fb = _measure_price()
+    # A MEASURE PIN MAY NOT PUSH A UNIT OVER THE ADMISSION LIMIT. The unit the plan prices at 135 s is refused before it runs, so putting
+    # a 30 s unknown into a unit that already holds the 45 s formcheck pin does not make the gate safer - it makes it unpassable in a
+    # different way. Capacity is the same 30 per cent headroom the guard uses: a unit that holds a measure pin must still fit under
+    # 0.7 of the window WITH it priced at the measure bound.
+    # The SAME integer arithmetic the guard in commit.sh uses (`_window * 7 / 10`), because a capacity rule that admits a unit the guard
+    # then refuses is worse than no rule: 82.64 s rounds to a printed 83 against an integer limit of 82 and the gate refuses by a hair.
+    try:
+        _admit = int(float(os.environ.get('STUDIO_WINDOW', '118')) * 7 // 10)
+    except Exception:
+        _admit = 82
     for q in sorted(unmeasured):
-        # AN UNMEASURED ITEM DOES NOT SHARE A UNIT WITH ANOTHER UNMEASURED ONE. Two unknowns in one unit are two fictions added
-        # together, and the unit that the plan called 18 s then ran 65 s. Alone, the run measures it and the entry exists next time.
+        # AN UNMEASURED ITEM DOES NOT SHARE A UNIT WITH ANOTHER UNMEASURED ONE WHERE IT CAN BE HELPED. Two unknowns in one unit are two
+        # fictions added together, and the unit that the plan called 18 s then ran 65 s. Alone, the run measures it and the entry exists
+        # next time. What it is PRICED at is the measure bound, not the largest cost this clone ever measured: ten new pins priced at
+        # 44.51 s each made unit 1 read 447 s against a 118 s window and refused a gate whose real set was 139 s.
         _all = _free(range(len(groups)))
-        _cand = [k for k in _all if k not in _has_unmeasured] or _all
+        _fits = [k for k in _all if load[k] + _fb <= _admit]
+        _cand = ([k for k in _fits if k not in _has_unmeasured] or _fits or
+                 [min(_all, key=lambda k: load[k])])
         i = min(_cand, key=lambda k: load[k])
         groups[i].append(q); load[i] += _fb; _has_unmeasured.add(i)
     return groups, load, unmeasured
@@ -759,9 +879,10 @@ def main(argv):
             for k, g in enumerate(groups):
                 print('group %d/%d  %.0f s  %s' % (k + 1, len(groups), load[k], ', '.join(os.path.basename(q) for q in g)))
             if unmeasured:
-                print('NO MEASURED COST in this clone (%d): %s - costed at %.1f s each for planning only; the run that touches them '
-                      'measures them and writes the entry' % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured),
-                                                             _fallback_cost()))
+                print('NO MEASURED COST in this clone (%d): %s - priced at the %.0f s MEASURE BOUND each for planning only, NOT at the '
+                      'largest measured cost (%.1f s here, which is somebody else\'s pin); the run that touches them measures them and '
+                      'writes the entry' % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured),
+                                            _measure_price(), _fallback_cost()))
             _fl = [(k + 1, q, _floor_of(q)) for k, g in enumerate(groups) for q in g if _floor_of(q)]
             for _k, _q, _e in _fl:
                 print('FLOOR unit %d pin %s at_least %.0f load %s kills %d'
@@ -782,7 +903,11 @@ def main(argv):
                 if _w > 0.9 * _bd:
                     print('NEAR THE BOUND: unit %d worst case %.0f s (%.0f s x %.2f) against a %.0f s bound - only just inside, so a '
                           'bad night kills it' % (_k + 1, _w, load[_k], _sw, _bd))
+            _rc = ceiling_check(pins)
+            print_costs(pins)
             print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
+            if _rc:
+                return _rc
             return 0
         pins = groups[max(0, min(len(groups) - 1, grp - 1))]
         # A UNIT WHOSE COST IS NEAR THE WINDOW CANNOT REPORT ITS OWN VERDICT. Refusing here is worth more than any bound: it catches the
