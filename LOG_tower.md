@@ -132,3 +132,25 @@ rim that is not axis-aligned. So the rim is the coverage path's, the mesh is cle
 
 p64 is the same view with a 3.4 m frame and the target lifted to z=33.15: the opening, both jambs, the wall above and
 below, and the floor band above all inside the frame. That is the acceptance view for the coverage path.
+
+### The bright rim is a band, and the rim carries two defects from two owners
+
+The pixel check was read wrong the first time: the peaks at image x about 140 and x about 300-440 are a 140 px RANGE, not
+two points, so what is there is a bright BAND along the sill's lower edge, brightest in two places. The thing to explain is
+why the band is brighter at two places, not why a 5 px face is too small for a 30 px patch.
+ONE SENTENCE FOR THE FILE: the rim carries two independent defects from two owners at the same line of pixels - the
+renderer's dotted rim (a 1 px splat on an oblique edge) and the build's bright rim (a blended normal crossing the key
+light) - and fixing either leaves the edge still wrong, so a later pass must not go looking in the other file.
+
+### How general the blended-normal defect is
+
+Every face in the cut build whose three vertex normals span more than 20 degrees (scenes/probe_sharp_twr1.py):
+  over 20 deg: 10 159 of 360 154 faces, 2.821 per cent, 391.41 m2 of 13 806.8 (2.835 per cent)
+  over 40 deg:  9 735 faces, 328.07 m2
+  over 60 deg:  6 883 faces, 206.42 m2
+  over 80 deg:  1 105 faces, 44.76 m2
+The flagged faces' median edge is 0.3462 m against the build's 0.3601 m, so they are not slivers - they are ordinary faces
+that happen to span an edge. They sit at z deciles 0, 30, 60, 90 and 120 (1200 to 2535 faces each), which is the terrace
+and floor band levels, and they are spread evenly round the azimuths. So this is not a corner artefact at the window: it is
+2.8 per cent of the whole surface, concentrated where a horizontal band meets a vertical wall, and the window corner is
+only where the key light made it visible.
