@@ -3234,3 +3234,27 @@ ALSO MEASURED AND NEGATIVE, in the same session:
 
 WHAT IS LEFT STANDING: an exact coplanar contact set of two or more separate contacts on one plane, inside a large merge, with the raw
 boolean producing boundary edges at the contact sites. Every simpler explanation tested tonight has been refuted by its own control.
+
+## 10:40 PM - THE FINDING, AND THE LAW UNDER IT
+
+THE FINDING, as the statement of the defect: AN EXACT COPLANAR CONTACT SET OF TWO OR MORE SEPARATE CONTACTS ON ONE PLANE, INSIDE A LARGE
+MERGE, AND THE RAW BOOLEAN LEAVES BOUNDARY EDGES AT THE CONTACT SITES.
+
+THE LAW UNDER IT: A DEFECT THAT NO PAIR REPRODUCES IS NOT A DEFECT OF A PAIR. 165 and 174 are 2.65 m apart in x and 5.54 m in z, they do
+not touch each other, each half is clean alone, and together they are broken. Five orderings, two shuffles, a sorted arm and a flat union all
+returned different addresses because they were all being asked the same wrong question: where is the bad pair.
+
+WHERE THE MINIMAL CASE'S OWN BOUNDARY EDGES SIT, measured after the bisect closed:
+
+    A + {165, 174, 175} -> 7381 faces, 0 nm, 0 flipped, 3 boundary edges, 7.4 s
+      site (-11.184665, -3.693570, 78.445426)  edge 9.9486e-01
+      site (-11.184665, -3.693570, 78.445995)  edge 9.9373e-01
+      site (-11.184665, -3.693570, 77.948563)  edge 1.1374e-03
+
+Note the x: -11.184665 is the CAVITY x- PLANE, not the y plane the two cutters are flush on. All three sites sit on a second coplanar contact
+plane, at a place none of the three added bodies touches. So the defect surfaces at a contact that is in A, not at the contacts that were
+added - which is what a multiplicity condition looks like: the contact set is global to the merge, and the boundary edges appear wherever the
+merge's bookkeeping of it breaks down, not where the last contact was made.
+
+STOPPED HERE ON PURPOSE (main, 10:40 PM). Banked: the multiplicity finding, the minimal case, and the two negatives. Next run: reduce the
+minimal case to four boxes so it is a defect report anyone can run in a second.
