@@ -1001,3 +1001,26 @@ WHAT THE DATA DOES RULE OUT: k/Rp is NOT the controlling variable. Rp=0.25 cross
 Rp=0.13 would cross at k about 0.036, and at k=0.0353 the small parent reads smin 4.8 against round 5.6 - smin still winning. And at
 k=0.0963 the small parent is still not crossed (6.4 vs 6.3, a tie), so its crossover in absolute k is ABOVE 0.096 while the large
 parent's is 0.070. The crossover in absolute k therefore GROWS with the parent radius but NOT proportionally to it.
+
+## 4:57 PM - bool1.inside now carries its own control, and refuses a count it cannot stand behind
+
+Main's finding from the eagle: a containment test read 9 of 416 points inside for vanes 5 mm apart, so every count it produced was
+misclassification - thin solid (1.2 mm) against coarse triangulation (12 mm triangles). Implemented in core/bool1.py:
+
+1. inside_control(M, Q): the same queries translated 3 mesh diameters away must ALL read outside, AND a point stepped 1-5% of a face
+   width inward from the largest face must read INSIDE. Both halves are needed: the far-field test alone cannot see an inverted
+   orientation, because flipping every face makes the far points read outside too (measured: the flipped box passes the far-field
+   test and fails the interior probe).
+2. inside() runs the control EVERY TIME. On failure it raises InsideUncontrolled and returns nothing - a membership test that cannot
+   report its own control is in the same class as a gate that cannot name its failure. Diagnostics land in LAST['inside_control'].
+3. inside_resolution(M, Q): the points this triangulation CANNOT decide - exact point-to-triangle distance below half that triangle's
+   longest edge. inside() counts and prints them into LAST['inside_unresolved'].
+   Measured on the eagle's geometry (1.2 mm slab, 28 mm triangles): all 3 interior probe points undecidable; a point 5 mm off the face
+   undecidable; a point 60 mm off decidable. On a 1.7 mm-triangle mesh the same 5 mm gap is decidable and reads 0 inside.
+
+TESTS: core/test_bool1_inside.py ALL OK (sound box control passes; flipped normals refused by the interior probe; slab interior
+undecidable; coarse 5 mm pair 63 of 64 undecidable = the eagle's situation is the MESH, not a bug; fine mesh decidable with 0 inside).
+core/test_bool1_doubled.py and core/test_bool1_fin.py still ALL OK.
+STILL OWED: re-run the eagle's two counts (22 of 384 row A, 8 of 416 row B) on the controlled instrument and report them as
+UNCONTROLLED-with-a-number rather than a count. Also the robustness work (watertight parity that does not depend on triangle size vs
+thickness, or membership against a signed-distance field - core/measure_branch_gap.py reads a blended field with no cell in it).

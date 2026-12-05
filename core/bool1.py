@@ -282,7 +282,102 @@ def _rot():
     return _R
 
 
-def inside(M, Q, chunk=250_000):
+class InsideUncontrolled(RuntimeError):
+    """Raised when a membership test cannot show its own control. A count from an uncontrolled instrument is not a measurement
+    (main, 4:55 PM): the eagle's containment test read 9 of 416 points inside for a pair separated by 5 mm, so every count it had
+    produced was misclassification."""
+
+
+def inside_control(M, Q, sep_factor=3.0):
+    """KNOWN-SEPARATION CONTROL for inside(): the same query points translated by sep_factor x the mesh diameter must ALL be outside.
+    No geometry can dispute that separation, so a non-zero count means the membership test is broken (sign, parity, degenerate face)
+    and its counts must not be reported. Returns dict(n_inside, separation, ok)."""
+    V, F = _asmesh(M); Q = np.asarray(Q, float)
+    if len(Q) == 0 or len(F) == 0: return dict(n_inside=0, separation=0.0, interior_probe=None, ok=True)
+    diam = float(np.linalg.norm(V.max(0) - V.min(0)))
+    sep = sep_factor * max(diam, 1e-300)
+    n = int(_inside_raw(M, Q + np.array([sep, 0.0, 0.0])).sum())
+    # SECOND HALF OF THE CONTROL: a point known to be INSIDE must read inside. The far-field test alone cannot see an inverted
+    # orientation - flipping every face makes the far points read OUTSIDE too, so only an interior probe catches it.
+    tri = V[F]; ar = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    i = int(np.argmax(ar)); a, b, c = tri[i]
+    nrm = np.cross(b - a, c - a); nrm = nrm / max(float(np.linalg.norm(nrm)), 1e-300)
+    short = float(min(np.linalg.norm(b - a), np.linalg.norm(c - b), np.linalg.norm(a - c)))
+    inner = None
+    for frac in (0.05, 0.02, 0.01):
+        pp = tri[i].mean(0) - nrm * (frac * short)
+        if bool(_inside_raw(M, pp[None, :])[0]): inner = float(frac); break
+    ok = (n == 0) and (inner is not None)
+    return dict(n_inside=n, separation=sep, interior_probe=inner, ok=ok)
+
+
+def _pt_tri_dist(Q, tri):
+    """Exact distance from each point to its paired triangle, vectorised (Q (n,3), tri (n,3,3))."""
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    ab, ac, aq = b - a, c - a, Q - a
+    n = np.cross(ab, ac)
+    planar = np.abs(np.einsum('ij,ij->i', n, aq)) / np.maximum(np.linalg.norm(n, axis=1), 1e-300)
+    d00 = np.einsum('ij,ij->i', ab, ab); d01 = np.einsum('ij,ij->i', ab, ac); d11 = np.einsum('ij,ij->i', ac, ac)
+    d20 = np.einsum('ij,ij->i', aq, ab); d21 = np.einsum('ij,ij->i', aq, ac)
+    den = d00 * d11 - d01 * d01
+    v = (d11 * d20 - d01 * d21) / np.maximum(den, 1e-300)
+    w = (d00 * d21 - d01 * d20) / np.maximum(den, 1e-300)
+    inside_tri = (v >= 0) & (w >= 0) & (v + w <= 1)
+
+    def seg(P, A, B):
+        abv = B - A; t = np.einsum('ij,ij->i', P - A, abv) / np.maximum(np.einsum('ij,ij->i', abv, abv), 1e-300)
+        t = np.clip(t, 0.0, 1.0); return np.linalg.norm(P - (A + abv * t[:, None]), axis=1)
+    edge = np.minimum(np.minimum(seg(Q, a, b), seg(Q, b, c)), seg(Q, c, a))
+    return np.where(inside_tri, planar, edge)
+
+
+def inside_resolution(M, Q, k=8):
+    """Points whose membership CANNOT be decided from this mesh: the distance from the point to the nearest triangle SURFACE is below
+    half that triangle's own longest edge, so the parity test is resolving a slab finer than the surface it counts crossings on. The
+    eagle's case is a 1.2 mm shell triangulated at up to 12 mm, where every point inside the shell is nearer the surface than the
+    triangles are wide. Returns a boolean mask, True = undecidable."""
+    V, F = _asmesh(M); Q = np.asarray(Q, float)
+    if len(F) == 0 or len(Q) == 0: return np.zeros(len(Q), bool)
+    tri = V[F]; cen = tri.mean(1)
+    el = np.linalg.norm(tri - tri[:, [1, 2, 0]], axis=2).max(1)
+    kk = int(min(k, len(F)))
+    dist, idx = cKDTree(cen).query(Q, k=kk)
+    dist = np.atleast_2d(dist).reshape(len(Q), kk); idx = np.atleast_2d(idx).reshape(len(Q), kk)
+    best = np.full(len(Q), np.inf); best_el = np.full(len(Q), np.inf)
+    for j in range(kk):
+        t = idx[:, j]
+        d = _pt_tri_dist(Q, tri[t])
+        take = d < best
+        best = np.where(take, d, best); best_el = np.where(take, el[t], best_el)
+    return best < 0.5 * best_el
+
+
+def inside(M, Q, chunk=250_000, control=True):
+    """Winding-style test: True where Q (k,3) lies inside the closed outward-oriented mesh M (several shells = union).
+
+    THE CONTROL RUNS EVERY TIME unless switched off explicitly: inside_control() translates the queries 3 mesh diameters away, where
+    the answer is undisputable, and a non-zero count raises InsideUncontrolled instead of returning a number. LAST['inside_control']
+    and LAST['inside_unresolved'] record both diagnostics either way. inside_resolution() flags the points this mesh cannot decide;
+    they are counted and printed, because a count that silently includes them is the eagle's failure mode."""
+    import sys
+    if control:
+        c = inside_control(M, Q)
+        LAST['inside_control'] = c
+        if not c['ok']:
+            why = ('%d of %d query points read as INSIDE after being translated %.6g m (3 mesh diameters) away'
+                   % (c['n_inside'], len(np.asarray(Q)), c['separation'])) if c['n_inside'] else \
+                  'a point stepped 1-5 percent of a face width inward from the largest face does NOT read as inside (inverted orientation?)'
+            raise InsideUncontrolled('bool1.inside: UNCONTROLLED - %s; the test cannot distinguish its own control, so no count from it '
+                                     'is a measurement' % why)
+        un = inside_resolution(M, Q); LAST['inside_unresolved'] = int(un.sum())
+        if un.any():
+            print('bool1.inside: %d of %d query points lie within half a triangle of the surface and CANNOT be decided from this '
+                  'triangulation (thin solid vs coarse mesh); recorded in LAST[inside_unresolved]'
+                  % (int(un.sum()), len(un)), file=sys.stderr)
+    return _inside_raw(M, Q, chunk)
+
+
+def _inside_raw(M, Q, chunk=250_000):
     """Winding-style test: True where Q (k,3) lies inside the closed outward-oriented mesh M (several shells = union)."""
     V, F = _asmesh(M); Q = np.asarray(Q, float)
     nq = len(Q)
