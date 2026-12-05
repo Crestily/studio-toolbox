@@ -1942,3 +1942,15 @@ and it costs points only where they are needed.
 **One number to read carefully: four kinds share a p5 of 0.00184 m while their medians span 0.09155 to 0.00369 m.** That
 is what a long taper does - five per cent of every kind reaches the finest scale - so the p5 floor is effectively ONE
 GLOBAL FLOOR, not five independent ones. Nobody should read the per-kind table as five separate controls.
+
+## p94 plate - the sheet as one page
+
+`scenes/branch1_plate.py <pass>` composes the page from that pass's own renders: four orthographic views at one scale in
+clay, the same four in colour beneath, the twig detail inset with 0.5 m and 0.1 m scale bars, a locator carrying the
+inset's box, and a caption with the hashes and the census numbers. Nothing is re-rendered and nothing is typed by hand:
+the scale bars come from the frame's own px/m, the locator rect comes from the render that made the inset (normalised
+front-view coordinates written to the sidecar), and the hashes are read off the filenames.
+
+A small lesson worth keeping: the first attempt at the locator re-imported the scene inside the plate and got an empty
+subject, so the box projection failed. The rect is now produced by the render that owns the camera and the plate only
+scales it.

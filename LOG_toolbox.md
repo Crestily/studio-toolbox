@@ -1554,3 +1554,143 @@ THE ALL-PHASES-GREEN RULE IS STRUCTURAL, NOT A SEPARATE CHECK: every phase is it
 has run on the tree, and the unit set is derived from the plan, so a phase that did not run means no stamp and no --push. What is NOT
 yet proved end to end is a full --gates over the expanded set, and what is not yet built is a phase-level report line that says which
 phase of a pin is missing when the set is incomplete - today it says "unit pin2 has not run", not "seam phase b has not run".
+
+## a unit's cost is a sum, and a sum of fictions is a fiction (21:02)
+
+With no cost table (a fresh clone) the three seam phase items were costed at 1 s each and PACKED WITH OTHER PINS: the plan printed
+"group 2/3 18 s" containing seam::a and seam::c, a unit that says 18 s and runs 65 s. That is how a fresh clone gets a kill nobody
+warned it about. An unmeasured item is now costed at the LARGEST cost this clone has measured and never shares a unit with another
+unmeasured one; pins.txt no longer carries the whole-file "60-85 s" for a pin that runs as three phase items. Not solved: a clone
+with 23 unknowns and 3 units still has to pack them, and the plan names all 23 when it does.
+
+test_formcheck1.py is the second pin over the ceiling: recorded 69 s, KILLED at its 100 s bound twice tonight (rc=124, load ~1.0), so
+its entry is now the 100 s lower bound and the guard refuses it instead of killing it a third time. It is a flat sequence of
+independent sections, each ending in ok(...) - one assert site - so it phases the same way the seam did, by section, and that is the
+next piece of work.
+
+Also: a stale clone looks exactly like a broken tool. The skinning agent's refusal ("annotated at ~85 s ... SINGLE pin") was the
+whole-file annotation read by a pins.py from before the item expansion; their tree predated it. A tool that changes shape needs the
+clone to have pulled, and nothing in the refusal says which version built the unit. A version stamp in that line would have saved a
+round trip through the parent.
+
+## formcheck1 does NOT phase like the seam did (21:04)
+
+Phase map, if it were self-contained: a = sections 1-3 (lines 23-75, including the h=0.004 cylinder mesh), b = 4-7 (76-110),
+c = 8-11 (111-148). 32 ok() calls, one assert site inside ok(), so the identity proof would be the list of 32 ok() names.
+
+BUT THE SECTIONS SHARE STATE, and that is the difference from the seam, where each R loop built everything it examined. Here M (the
+sphere mesh from section 1) is used by sections 9 and 11, `box`/`bf` from section 6 are used by 7, 8 and 11, and `rep` from section 6
+is read by section 11. A phase run in its own process would either fail with NameError or have to rebuild that setup, and rebuilding
+it changes what the phase costs and, for section 11's `rep['verdict']['self_intersection']`, changes what it is asserting about
+which object.
+
+So formcheck1's phasing is a REFACTOR, not a selector: the shared setup (the sphere mesh, the box mesh and its analyse() report) has
+to move into a function both the whole-file run and every phase call, and the assertion list has to come out identical. That is the
+right change and it is not a five-minute one, and doing it at 21:05 with no time to prove the 32-name identity would be exactly the
+half-proved gate the parent warned about.
+
+## LAW: a pin is phaseable by selector only if each phase owns its inputs (21:06)
+
+The seam phased cleanly because each R loop built everything it examined. formcheck1 shares M, box/bf and rep across sections, so a
+phase run in its own process either dies with NameError or rebuilds the setup - and a rebuilt `rep` is A DIFFERENT REPORT, which means
+section 11 would assert on a different object and the identity proof would be worthless even if every number matched. Same shape as an
+isolated test that stubs the stage above it and changes the parameters it is testing.
+
+## formcheck1 refactor: the setup list, ready to execute (21:06)
+
+Cross-section inputs, from reading the file. Every other name is defined and used inside one section.
+  R = 0.5                     defined s1, used s4 (the bumped sphere's radius)
+  M = FC.Mesh(sphere mesh)    defined s1 (mesh_of at h=0.02 over (-.6,.6)^3), used s9 (sheet_separation), s11 (self_intersections)
+  box, bf                     defined s6, used s7, s8, s11
+  rep, Mb = FC.analyse(...)   defined s6, used s11 for rep['verdict']['self_intersection'] - THE ONE THAT MUST NOT BE REBUILT ANYWHERE ELSE
+
+The shape that keeps the identity proof honest: one `setup()` that returns those five names, called ONCE per process and passed to
+whichever sections the phase selects, so every phase sees the same objects the whole-file run sees - not equal objects, the same
+construction. Section 6 itself calls analyse() for its own assertions; the phase that runs 6 defines rep and the phases that only
+READ it receive it.
+
+  phase a  s1-s3   needs nothing from setup (builds its own sphere mesh and the h=0.004 cylinder mesh; the bulk of the 100 s)
+  phase b  s4-s7   needs R, box, bf, rep
+  phase c  s8-s11  needs M, box, bf, rep
+  whole    s1-s11  needs nothing (it is today's run)
+
+Identity proof to run: the list of the 32 ok() names, in order, before and after. 32 ok() calls, one assert site inside ok().
+Not the executed count, not the timing.
+
+## survey: does any other pin need a refactor rather than a selector? (21:08, read-only)
+
+Method, so it can be repeated: parse each pin with ast, walk its top-level statements in order, and for every name USED in statement j
+find its last defining statement i; a name is CARRIED when j - i >= 2 (used two or more statements after it was built, with no rebuild
+in between) and statement i is an assignment from a CALL - an object constructed once and read later. A name every section rebuilds
+before using (V, F, M in most files) is not carried, and a selector can phase such a file as it stands.
+
+ANSWER: NO SECOND REFACTOR IS NEEDED FOR THE SET TO CLOSE. formcheck1 is the only pin above the 56 s ceiling (100 s measured), and 22 of
+the 24 pins cost 24 s or less, so they never need phasing at all. formcheck1's carried objects are the ones already listed (M, box, bf,
+rep and the derived F/V/Mc/Mt), 14 of them, which is why it is a refactor and not a selector.
+
+Carried-constructed counts, highest first: scenecache_key 23 (1 s), sheet1 22 (17 s), cap_ellipse 17 (1 s), wall_ray 16 (0 s),
+formcheck1 14 (100 s), gate_staged 11 (0 s), prov1 11 (0 s), liveness1 11 (0 s), refine1 9 (0 s), sheet_min_chunked 9, iso1 8 (3 s),
+formcheck_selfx 8, closure_rays 8, phasebias 8, terminal_radius 8, thresholds 6, meshcount_int32 4, declared_wall 4, ring_at 4,
+window1 2, and ZERO for slab1_seam, check_face_csr, cellalign, precond1.
+
+TWO THINGS THE NUMBERS SAY THAT THE QUESTION DID NOT ASK:
+- the seam scores ZERO carried objects, which is the same property that let it phase by selector: each phase owns its inputs. The law
+  and the measurement agree, which is the first time tonight a rule written down before the measurement predicted its number.
+- the highest carry counts are all in CHEAP files. Carry only forces a refactor when the pin is near the ceiling, so the ordering that
+  matters is cost first (formcheck1 100 s, then seam::b 43 s, sheet1 17 s, check_face_csr 17 s) and carry second. If the box gets
+  slower, the next file to watch is seam::b at 43 s (worst case 90 s, still inside 118 s but with only 28 s of room), not sheet1.
+
+## the every-site rule, scoped to the phase (21:04, fixed and proved)
+
+The phase split met an accounting written for the whole file: _run_once compares executed sites with the FILE's parsed list, so one
+phase reported the other phases' sites as NEVER RAN and the gate refused with "1 file(s) whose checks did not all execute:
+core/test_slab1_seam.py::c". The rule was right and its subject was wrong - a gate that cannot go green, which is worse than one that
+cannot fit.
+
+Now: a phase's never-ran line is replaced by a union line, and the UNION of the phases' executed sites is compared with the file's
+list. The union is accumulated per FILE CONTENT HASH, so a phase that ran against older code cannot complete the union for newer code.
+
+Proof, in unit order:
+  ::c  green 26.12s  1 assertion [1/2 sites]  PHASE PARTIAL: 1 of 2 sites across phases so far
+  ::a  green 39.59s  2 assertions [2/2 sites] PHASE UNION COMPLETE: 2 of 2 sites across phases a,c
+  ::b  green 44.61s  3 assertions [2/2 sites] PHASE UNION COMPLETE: 2 of 2 sites across phases a,b,c - nothing added, nothing dropped
+
+OPEN HOLE, stated rather than papered: a pin whose union never completes is reported as PHASE PARTIAL but does not refuse, because a
+refusal in the first phase would stop the later phases from running. With every phase in the same plan the union completes by
+construction; making PARTIAL a refusal at the completion check is the next step and it is a commit.sh change.
+
+## the named case that opens the PARTIAL hole (21:10, read-only analysis)
+
+Asked for: the plan shape where a phase is dropped while the set still reports complete. The answer is bigger than the phase case and
+it is in the state file.
+
+THE STATE KEYS ON UNIT NUMBERS, NOT ON THE ITEMS INSIDE THEM. .git/pin_units_state holds "pin1 pin2 pin3" and a tree stamp. The units
+themselves are rebuilt on every call from three inputs: the pin set (pins.txt), the scope (STUDIO_PINS_SCOPE / _REF), and the unit
+count (STUDIO_PIN_UNITS). Change ANY of them between two --gates calls and unit 2 is a different set of items than the unit 2 that was
+recorded as done - so the sequence skips work it never did and still reports GATES COMPLETE.
+
+The named cases, in the order they are likely to happen:
+1. STUDIO_PIN_UNITS differs between calls (3, then 8, or an agent copying a different command). Unit numbers are not stable across a
+   re-plan. This needs no phase at all: any item can be skipped this way.
+2. The scope differs between calls (default origin/main, then STUDIO_PINS_SCOPE=all, or a different SCOPE_REF). A scoped 3-item plan
+   and a full 26-item plan number their units the same way.
+3. pins.txt gains or loses a pin between calls, or PHASED loses a phase. The item list changes and every unit number after the change
+   points at different items. A dropped phase is the PARTIAL case: its sites are in no other phase, the union never completes, and
+   today that is reported and not refused.
+4. Two agents running --gates in the same clone at once with different settings. They share .git/pin_units_state.
+
+The fix has one shape: record the PLAN in the state, not just the unit numbers - the item list per unit, or a hash of it - and reset the
+state when the plan hash changes, exactly as it resets when the tree changes. Then "unit 2 already ran" means "these items already ran".
+That plus PARTIAL-as-a-refusal at the completion check closes both holes, and the second one is meaningless without the first.
+
+## the order to fix it in (21:12)
+
+1. PLAN HASH FIRST. The state records the ITEM LIST per unit - hashed, not the plan's rendered text, so a wording change or a
+   reordering that does not change what runs does not throw away a real result - and the state resets when the item list changes,
+   exactly as it resets when the tree changes. "Unit 2 already ran" then means "these items already ran", which is the only thing it was
+   ever supposed to mean.
+2. PARTIAL-AS-A-REFUSAL SECOND, at the completion check in commit.sh.
+
+In that order because refusing on a partial union is worth little while the plan can silently change what a unit contains: a gate that
+reports a verdict it did not reach is the failure the whole rebuild exists to prevent, and the unit-number key is the last place it can
+still happen.

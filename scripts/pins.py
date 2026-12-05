@@ -216,18 +216,18 @@ def _measured():
 
 
 def _fallback_cost():
-    """What an unmeasured pin is costed at for PLANNING, and it is the median of what this clone has measured, not a small constant.
+    """What an unmeasured pin is costed at for PLANNING: the LARGEST cost this clone has measured, never a median or a small constant.
 
-    A pin with no entry has never run in this clone, so nothing here measured it. The median is used only to place it and to size the
-    budget; the run itself measures it and writes the entry, which is the 'rebuilt on demand' half of the rule. It cannot make the
-    gate PASS on an unmeasured cost - an understated estimate can only let a unit start and then have the bound kill it, which is
-    exit 7, UNOBSERVED, never green - and the plan NAMES every unmeasured pin so nobody reads the estimate as a measurement.
+    A pin with no entry has never run in this clone, so nothing here measured it. The MEDIAN was used first, and it packed the three
+    seam phases (1 s each, unmeasured) into units the plan called 18 s that then ran 65 s: an estimate that is a fiction gets
+    multiplied by every item that shares the unit. The largest measured cost is the conservative direction - an unknown item is
+    treated as the most expensive thing this box has been seen to do - and the plan NAMES every unmeasured item so nobody reads the
+    number as a measurement. The run itself measures it and writes the entry, which is the 'rebuilt on demand' half of the rule.
     """
     v = sorted(_measured().values())
     if not v:
         return 1.0
-    mid = v[len(v) // 2] if len(v) % 2 else 0.5 * (v[len(v) // 2 - 1] + v[len(v) // 2])
-    return max(1.0, mid)
+    return max(1.0, v[-1])
 
 
 def _cost(path):
@@ -267,9 +267,13 @@ def split_plan(pins, of):
         i = load.index(min(load))
         groups[i].append(q); load[i] += _cost(q)
     _fb = _fallback_cost()
-    for q in sorted(unmeasured):            # a pin with no measured cost joins the lightest group and is named as unmeasured
-        i = load.index(min(load))
-        groups[i].append(q); load[i] += _fb   # costed at the median of this clone's measurements, NAMED as unmeasured below
+    _has_unmeasured = set()
+    for q in sorted(unmeasured):
+        # AN UNMEASURED ITEM DOES NOT SHARE A UNIT WITH ANOTHER UNMEASURED ONE. Two unknowns in one unit are two fictions added
+        # together, and the unit that the plan called 18 s then ran 65 s. Alone, the run measures it and the entry exists next time.
+        _cand = [k for k in range(len(groups)) if k not in _has_unmeasured] or [load.index(min(load))]
+        i = min(_cand, key=lambda k: load[k])
+        groups[i].append(q); load[i] += _fb; _has_unmeasured.add(i)
     return groups, load, unmeasured
 
 
@@ -366,6 +370,47 @@ def expand_items(pins):
     return out
 
 
+def _phase_note(rel, ph, got_sites):
+    """THE EVERY-SITE RULE, SCOPED TO THE PHASE - and this is the fix for a gate that could not go green.
+
+    A single phase executes only its own sites, so measuring it against the FILE's site list makes every phase permanently broken:
+    "1 file(s) whose checks did not all execute: core/test_slab1_seam.py::c". Correct rule, wrong subject. The rule now means what it
+    should: the UNION of the phases' executed sites must equal the file's site list, with nothing added and nothing dropped, and the
+    union is accumulated per file CONTENT HASH so a phase that ran against older code cannot complete the union for newer code.
+    """
+    import hashlib
+    path = os.path.join(ROOT, rel)
+    try:
+        h = hashlib.sha1(open(path, 'rb').read()).hexdigest()[:12]
+    except Exception:
+        h = 'unknown'
+    p = os.path.join(_gitdir(), 'pin_phase_sites.json')
+    try:
+        d = json.load(open(p))
+    except Exception:
+        d = {}
+    e = d.get(rel) or {}
+    if e.get('hash') != h:
+        e = {'hash': h, 'sites': {}}
+    e['sites'][ph] = sorted(got_sites)
+    d[rel] = e
+    try:
+        json.dump(d, open(p, 'w'), indent=1, sort_keys=True)
+    except Exception:
+        pass
+    parsed = pinrun.parse_sites(path)
+    ids = {i for i, _l, k in parsed if k == 'check'}
+    union = set()
+    for _ph, ss in e['sites'].items():
+        union |= set(ss)
+    if union == ids:
+        return ('PHASE UNION COMPLETE: %d of %d sites executed across phases %s - nothing added, nothing dropped'
+                % (len(union), len(ids), ','.join(sorted(e['sites']))))
+    return ('PHASE PARTIAL: %d of %d sites executed across phases so far (this phase %s ran %d). The rest belong to other phases; '
+            'the pin is green only when the union covers the file, and the union is counted per file content hash'
+            % (len(union), len(ids), ph, len(got_sites)))
+
+
 def run(item):
     """Run one pin or one phase of a phased pin."""
     if '::' in item:
@@ -373,6 +418,10 @@ def run(item):
         spec = PHASED.get(rel)
         if spec:
             r = _run_once(rel, {spec[0]: ph})
+            # THE FILE'S SITE LIST IS THE WRONG SUBJECT FOR A PHASE. Its own never-ran line is dropped and replaced by the union
+            # note, which is the fact that is true of the phase and of the pin.
+            r['problems'] = [q for q in (r.get('problems') or []) if 'NEVER RAN' not in q]
+            r['problems'].append(_phase_note(rel, ph, r.get('got') or []))
             r['phase'] = ph
             r['pin'] = rel
             return r
