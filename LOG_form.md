@@ -515,3 +515,42 @@ TWO INSTRUMENT DEFECTS THIS BUILD FOUND, both in formcheck1 and both the same fa
   claim is only true if something measured it. Refuses when they differ by more than the tolerance, printing both in mm and in
   cells. First worked example, the hollow wall: DECLARED 10.000 mm (2.50 cells) but MEASURED 6.532 mm (1.63 cells), a difference
   of -3.468 mm (0.87 cells) against a 1.000 mm tolerance -> REFUSED, and the refusal is now the first line on the offset sheet.
+
+## 16:05 offset: hollow built from a redistanced envelope field - wall holds at 2.4-2.5 cells
+
+The wall was the open defect from the first offset build: requested 10.00 mm, and the closest
+cavity-to-outer-surface distance came out at 6.538 mm = 1.63 cells. Two changes:
+
+1. REDISTANCE THE BASE FIELD, NOT THE HOLLOW. Offsetting the finished hollow cannot recover a wall
+   the field never had - the base field's zero set is what places both sheets, so the band is
+   rebuilt there: h_surface 4.00 mm over |field| < 20.0 mm, 766496 surface samples, exact to about
+   1.00 mm. The hollow is then built off that field, not pushed off itself.
+2. The wall metric is nearest-vertex across components, driven by the cavity's own vertices
+   (77584 of them), not a uniform sample of both surfaces. Uniform sampling on the two sheets is
+   what read PASS on a 9.7 mm wall at a 4.0 mm cell in the first place.
+
+Result, in cells at h = 3.50 mm, cell = 3.50 mm, median edge = 3.45 mm:
+
+  WALL solid<->cavity: closest 9.682 mm = 2.42 cells (2.43 median edges), median 10.09 mm,
+    85168/85168 vertices facing (100%)
+  WALL cavity<->solid: closest 9.682 mm = 2.42 cells (2.43 median edges), median 10.08 mm,
+    77584/77584 vertices facing (100%)
+  DECLARED VS MEASURED PASS: declared 10.00 mm, measured min 9.89 mm (1 mm tolerance)
+
+Note the two minima are different measurements and both are reported: 9.89 mm is nearest distance
+from cavity vertices to the outer surface (what the refusal is defined on), 9.682 mm is the
+bidirectional closest-pair across the wall. The 2.5-cell request lands at 2.42 cells closest,
+10.09 mm median - the wall is now the declared wall, not a 1.63-cell pinch.
+
+VERDICT {'fold_backs': 'PASS', 'creases': 'scored', 'resolution_floor': 'PASS',
+'self_intersection': 'PASS'} - topology 2 components, nesting depth [0, 1], roles
+['solid', 'cavity'], material volume 0.00888 m3 (cavity subtracted, not summed).
+
+Why the first run died on UnboundLocalError: component_roles(V, F, lab, comp_closed) - the
+positional form the Mesh constructor calls - left V unbound, so every multi-component Mesh raised
+before any check ran. The traceback in the offset log was that path, not the stable
+component_roles(M) pin. The toolbox builder fixed it upstream; this build is the first offset run on
+the merged tree and both entry points now agree (positional: 2 comps, depth [0 1], volume 0.00888;
+stable: roles ['solid', 'cavity']).
+
+Remaining on this scene: the sheet still carries the known footer/label defect; geometry is done.
