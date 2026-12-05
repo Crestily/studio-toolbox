@@ -2759,3 +2759,31 @@ sooner. A defect that changes its address when a parameter moves is not being fi
 SO THERE IS CURRENTLY NO CONFIGURATION THAT BOTH CLEARS THIS BOOLEAN AND KEEPS EVERY WINDOW A THROUGH-HOLE. That is the honest state, and it
 points at the tolerance question rather than at either margin: 0.0243 mm of coordinate decides the outcome, and a boolean asked to resolve
 surfaces that close at building scale is being asked something ill-posed. Next question for the morning, not for tonight.
+
+## 8:47 PM - the tolerance question RESOLVED: the two surfaces are 0.000 mm apart by construction, so it is geometry, not tolerance
+
+Measured without any boolean, straight from the live numbers (cx, cy, hx, hy from the exact tuple; wall = depth = 0.24):
+
+    side   cutter back plane      cavity face            distance
+    x+     -3.714885862           -3.714885862            0.000000000 m  = 0.000000 mm
+    x-    -11.184665454          -11.184665454            0.000000000 m  = 0.000000 mm
+    y+     +8.064169775           +8.064169775            0.000000000 m  = 0.000000 mm
+    y-    -18.216971470          -18.216971470            0.000000000 m  = 0.000000 mm
+    z:     cavity faces at 52.240000000 and 83.760000000; nearest opening edges at 52.485714286 and 83.514285714 - no coincidence in z.
+
+FOUR PLANES COINCIDENT EXACTLY, ZERO MILLIMETRES APART, BY CONSTRUCTION - not by a tolerance failing to separate them. So the answer to "is
+the tolerance wrong for a 100 m building, or does the geometry put two surfaces closer than any tolerance can separate" is the second, and the
+distance is not merely small, it is zero. A tolerance cannot separate a distance of zero: that configuration is degenerate, and a degenerate
+configuration is exactly one where an arbitrarily small perturbation decides the outcome - which is what the 0.0243 mm of cx does. That is not
+evidence of a tolerance bug; it is what exact degeneracy looks like from the outside.
+
+CONSEQUENCE FOR THE FIX: the caller must not build the coincidence. Either the cutter passes through (depth > wall) or it stops short (depth <
+wall); both are caller-side numbers, and both change something a person can see or a model means - the first a 2 mm overshoot inside the void,
+the second a 2 mm membrane across every opening. THE TOOLBOX'S JOB IS TO REFUSE THE EQUAL CASE, not to widen the tolerance until the case stops
+raising. Making the boolean permissive enough to stop raising would stop it asking.
+
+## 8:47 PM - performance finding, two numbers, left alone until the cause is settled
+
+The failing path costs 104.0 s and the clearing path costs 12.7 s: 8.2x for the same call with one number moved. Every build of this scene pays
+the 104 s. A work unit that costs 8x when it fails is the same class as the rest of tonight's findings - a unit that does not fit its window -
+and it is recorded here with both numbers rather than chased.
