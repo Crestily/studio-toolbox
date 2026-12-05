@@ -1822,3 +1822,28 @@ HJAW_SCALE are the existing sweep knobs); the head bone has a collar and JOINT_K
 the head into the neck; the head section is a single superellipse n = 2.30 with one dep/wid taper.
 Each is a hypothesis about the scene file, none re-measured tonight. Next: a field slice of the head
 at three stations (dep, wid per u) to see whether a jaw exists as separate material, then one change.
+
+## Head slice: candidate 1 (the jaw contains the head's side) is FALSIFIED by its own prediction
+
+core/headslice1.py, h = 0.010, RAW per-bone fields (head, jaw) printed separately, grid s = 1 mm, one
+setting. PREDICTION, written in the file before it ran: if the jaw is a mass containing the head's side,
+then at every station its across width >= the head's and its material below the head's lower edge is
+small (< 10 mm).
+
+ x m  | head wid  zmin  zmax | jaw wid  zmin  zmax  (mm) | jaw below head edge | jaw outside head, 1 mm2 cells
+ 0.94 | 156  1537  1749 | 146  1467  1623 | -70 | 10612
+ 1.02 | 144  1487  1732 | 128  1422  1602 | -65 |  8547
+ 1.10 | 104  1424  1667 | 100  1388  1515 | -36 |  3896
+ 1.14 |  90  1391  1568 |  86  1374  1481 | -17 |  1721
+ 1.18 |  82  1372  1514 |  72  1372  1449 |   0 |     0
+ (stations 0.98, 1.06 in the output: same pattern)
+
+RESULT: the jaw is NARROWER than the head at six of seven stations (146 vs 156, 128 vs 144, 100 vs
+104, ...) and reaches 70 mm BELOW the head's lower edge at x 0.94-0.98, 36 mm at 1.10, 17 at 1.14. The
+jaw is a separate mass hanging under the head in the raw fields. Candidate 1 is dead; the old scene
+comment about the jaw being wider than the head is not what these fields show at these stations.
+So per "present but invisible = a parameter, absent = a build": the form is PRESENT in the fields.
+The picture shows no jawline, so what hides it lies after the raw fields: the blend (jaw rho =
+0.75 x min(rp, rc) as built, head JOINT_K 0.090) or the taper of the head section, neither tested.
+NEXT single knob: Bone.k on the jaw (blend radius), one value smaller than the default, then the slice
+of the BLENDED field (net.field) at the same stations. Nothing changed yet; a2bb396 + this stay local.
