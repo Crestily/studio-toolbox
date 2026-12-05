@@ -554,3 +554,28 @@ is also the mesh's median edge). The pair count is zero only because the compari
 NOT COVERED: parts['stair'] only - newel and treads, no rail, no posts. No sheet carries a floor line (no sheet script calls
 sheet_separation; the caption bands print the hash, the repair line, the boundary counters and the scale bar), so this
 verdict changes nothing that a sheet claims and no sheet was re-rendered.
+
+## 20:22 - the chunked floor driver landed, pinned, and a field name that lies
+
+The 120000 row of the entry above is now reproducible from the repo instead of from /tmp:
+- scripts/sheet_min_chunked.py - a driver, not a second opinion: same three conditions, chunked over the pair set, with
+  --check running formcheck1.sheet_separation itself at the same n and diffing every reported field.
+- renders/stair_rail/p01_1a8318f6/mesh_stair_coarse.npz - the body the floor was measured on (parts['stair'], 3455 verts,
+  6906 tris), so the number can be re-read without rebuilding.
+- core/test_sheet_min_chunked.py, in scripts/pins.txt (3 s): a 2.0 mm wall against a 1.0 mm threshold must PASS, a 0.5 mm
+  wall must FAIL, and the chunked path must agree with the instrument on all 7 fields in both, with the pair set split
+  across 655 chunks in the failing case.
+
+Re-read through the script from the saved file: n 60000 UNPROVEN, spacing 20.6337 mm, ratio 1.939, min_sep 40.0000 mm;
+n 95000 PASS, spacing 16.3980 mm, ratio 2.439, min_sep 40.0001 mm - both AGREE with the instrument on all 7 fields; n 120000
+PASS, spacing 14.5902 mm, ratio 2.742, min_sep 40.0000 mm at the plate.
+
+A FIELD NAME THAT LIES, found while diffing: sheet_separation reports 'pairs_within_threshold' as int(len(pr)), which is
+the count inside WIDE*thr = 3*thr, not inside thr. On the thin-wall pin that is 3,271,000 raw against 182,611 actually
+inside the threshold. The driver keeps the instrument's field verbatim so the diff can see it, and reports the count the
+name describes separately as 'pairs_inside_threshold'. A count carries three names - what it counts, the stage and the
+instrument - and this one has carried the wrong first name since it was written.
+
+Also stamped, not rewritten: renders/stair_rail/p01_1a8318f6/report.md now opens with SUPERSEDED, naming hash 2d995239 and
+25722 tris and pointing at fourview/fourview.json. Its verdict line still says what the pre-repair study found at 15:33;
+the stamp is there so no reader can open that directory and read a verdict about a mesh that no longer exists.

@@ -1,3 +1,8 @@
+SUPERSEDED 2026-12-04 20:20 - this report describes hash 1a8318f6, 31910 tris: the PRE-REPAIR rail study of 15:33.
+The build in this directory is now hash 2d995239, 25722 tris, and the repair line is in fourview/fourview.json. The live
+verdict for the current build is fourview/fourview.json (and LOG_stair.md); the verdict line and the numbers below are
+kept as the record of what the pre-repair study found and are NOT the current build's. Nothing below this line was edited.
+
 VERDICT   fold-backs: REFUSED (not a closed manifold)   |   resolution floor: FAIL   |   self-intersection: FAIL   |   creases: scored
           pitch check (rail section against its own neighbour one turn away): PASS - section 0.050 m against a 1.279 m pitch
           closest approach: rail to tread 0.1468 m = 3.4 cells; post into rail 0.0100 m = 0.23 cells.
