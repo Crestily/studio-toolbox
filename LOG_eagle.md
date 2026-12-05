@@ -330,3 +330,62 @@ raw sum against a declared area would have shown a 89% error that is not there.
 **GRID PERTURBATION** (the parent's test): same wing at cell 0.0060 and 0.0065 moves each wing's planform by 0.8-1.3%,
 while the right/left gap stayed at 3.4% and 3.0% across both cells - so the gap was NOT discretisation, which is what
 sent me looking for the mirrored asymmetry above. The perturbation did its job: it refused the convenient answer.
+
+## THE FEATHER ROW: A SURFACE THAT INHERITS THE ONE BENEATH IT
+
+**The exam's finding, and it closed.** A row of vanes on a curved carrier - a fan on a rounded rump, primaries on a
+cambered hand, shingles, petals, scale rows - has a property per-sheet placement cannot express: each vane's surface is a
+FUNCTION OF the one beneath it. Give every sheet its own frame and neighbours tilt relative to each other, so the only
+fix a per-sheet law has is to lift them further apart, and the lift is a stand-in for a relation the toolbox could not
+say.
+
+`core/inherit1.py` says it: an upper sheet is evaluated ON the lower sheet's offset surface, cast along the base's normal
+and placed at half the two thicknesses plus a declared clearance. `from_carrier` does it for a whole row at once: every
+vane is a slice of ONE offset family of the carrier's own surface, so crossing is impossible by construction rather than
+by tuning.
+
+`scenes/feather_row.py`, carrier 300 x 58 mm, doubly curved (12 mm camber, 50 mm droop), 9 vanes 1.2 mm thick, declared
+gap 0.2 mm, cell 0.6 mm:
+
+| law | worst neighbour clearance | spread over the eight pairs |
+|---|---|---|
+| A, each vane its own frame, lifted rank*(th+gap) | **1.346 mm = 6.73x the gap** | 1.346 .. 3.223 mm |
+| B, each vane a slice of the carrier offset family | **0.200 mm = 1.00x the gap** | 0.200 .. 0.421 mm |
+
+At 3.5x the curvature (42 mm camber, 175 mm droop) A goes to 8.89x and spreads 1.778 .. 4.643 mm; B is still exactly
+0.200 mm. A per-sheet law cannot state what clearance it will get - it is whatever the crossings happened to need - and
+that is the difference between an engine that can make a feather row and one that can only make one feather repeated.
+
+In B the pairs that only partly overlap sit higher (0.39-0.42 mm): the clearance is a FLOOR, not a target, and an
+inherited row cannot be talked into being closer than the declared gap.
+
+**The tail fan was never the test case.** It is flat by construction (vanes in one plane, separated in rank along that
+plane's normal), so its offset family is trivial and it is already inherited. The operator's home in this bird is the
+primaries on the cambered hand, which is the next step.
+
+## THE WALL AT A TRAILING EDGE, AND WHAT A CELL DOES TO IT
+
+A vertex-pair search cannot find an edge the mesh does not have. Cut the built mesh with the station plane and read the
+two sheets off the SECTION CURVE instead (`scenes/section_probe.py`). At the hand's mid station, declared:
+
+  wall at the trailing edge 0.25 mm; at xc 0.95 1.46 mm; at xc 0.90 2.60 mm. Hand tip 0.20 mm, humerus root 0.57 mm.
+
+The trailing edge is a knife edge at 4% of a 6 mm cell, so the mesh CLOSES the section where the wall reaches one cell:
+the built chord is 89.4 mm on the left wing against 100 mm declared, ending at +62 mm from the bone, which is exactly
+the chord station where the declared wall reaches 6 mm. The visible chord is 11% shorter than the declared one and no
+renderer can show the edge. **A section whose declared trailing edge is thinner than a cell is not built; the kernel
+silently rounds it off at one cell, and the caller's chord is not what the mesh has.**
+
+The right wing ends 18 mm earlier (+44 mm, chord 71.1 mm) and the cell does not explain that: a second asymmetry on the
+wing that carried the mirrored-chord bug, open.
+
+The 2.46 mm "trailing edge thickness" reported earlier was a BAND. The wall is 0.25 mm. Anything a render shows there is
+the cell, not the edge.
+
+## A PICTURE THAT CANNOT CONTAIN ITS SUBJECT
+
+The tail fan lies in a VERTICAL plane (7 mm deep in y), so a top view cannot show it at all - it is a line under a
+100 mm body. The top panel that appeared to show a wedge was the body's own rear taper. `--show body|extras|layers` in
+`scenes/eagle_render.py` renders a declared subset and prints the subset in the panel label; with the body hidden the
+fan is a 7 mm line in plan and a full fan in side view. **State which parts a view contains, and when a part lies under
+another part, that view is not a check on it.**
