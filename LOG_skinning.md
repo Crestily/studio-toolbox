@@ -2425,3 +2425,54 @@ and this instrument prints heights.
 **Not yet excluded:** the head end of the range (x > 1.000) and the underside of the neck. Neither is in this
 sweep, and the neck's "tube socketed into the barrel" reading could be a step in the neck's WIDTH rather than in
 its top line. Both are named here rather than left as an absence.
+
+**CORRECTION, 20:38, and it is the status of the entry rather than a number.** The section above must not be read
+as closing entry 4. Written plainly: **the notch is closed in the NEGATIVE at the scene's setting - the dip is not
+there - and the BEND is OPEN.** They arrived in one sentence in the defect list and they are two defects: one is a
+height and this instrument refuted it, the other is a slope and this instrument cannot measure a slope at all. A
+reader in a week should not be able to take entry 4 as done, so the state of the entry is: dip refuted, bend
+unmeasured, and the neck's width step unmeasured too.
+
+(The mid-plane catch stays in the section above as written, both readings side by side. A correction that leaves
+only the second reading behind is indistinguishable from never having made the error.)
+
+## 2026-12-04 20:37 - The bend, measured as a slope: 11 degrees over 20 mm at the shoulder, and a 7x harder one at the head that is not the fillet's
+
+The unmeasured half of entry 4. `core/bend1.py` reads the same silhouette top line as withers1 (outermost z over
+nine y values, every 10 mm in x from 0.400 to 1.000) and differentiates it: s = dh/dx by central differences, then
+the change in s over a 20 mm window. The window is stated because it is the smallest span this sampling can speak
+about.
+
+| x mm | top 0.75 | top 0.0 | slope 0.75 | slope 0.0 | bend 0.75 | bend 0.0 |
+|---|---|---|---|---|---|---|
+| 460 | 1588.0 | 1562.0 | 0.000 | 0.000 | 0.000 | **1.000** |
+| 480 | 1588.0 | 1572.0 | 0.100 | 0.400 | 0.100 | 0.100 |
+| 500 | 1590.0 | 1580.0 | 0.100 | 0.500 | 0.000 | 0.100 |
+| 520 | 1592.0 | 1590.0 | 0.200 | 0.400 | **0.200** | 0.100 |
+| 540 | 1598.0 | 1598.0 | 0.300 | 0.400 | 0.100 | 0.000 |
+| 560 | 1606.0 | 1606.0 | 0.500 | 0.500 | 0.100 | 0.100 |
+
+**Prediction, and what it did.** P1 (the largest 20 mm slope change at the scene's setting lies in x 0.460-0.560
+and is at least 0.20): HELD, exactly at its own bound - 0.200 at x 0.520, and the slope profile shows the ramp
+plainly: 0.000 at 0.480, 0.100 at 0.510, 0.200 at 0.520, 0.300 at 0.540, 0.400 at 0.550, 0.500 at 0.560. P2 (the
+largest 20 mm slope change at FILLET 0.0 is at least 1.5x the 0.75 value): REFUTED AS WRITTEN, and the refutation is
+the interesting part - the largest 20 mm slope change in the WHOLE range is 1.400 at x 0.930 at BOTH settings, ratio
+1.00, because the top line peaks at 1792.0 there and turns down toward the head. Inside the withers band the ratio
+is 5.00 (1.000 against 0.200), so the prediction is true of the place it was about and false of the range it was
+measured over. P3 (beyond x 0.600 the two slope profiles agree to within 0.02): HELD to 0.000 over 41 stations.
+Must-not-move: the plateau is 1588.0 mm flat at all nine stations from x 0.400 to 0.480 at the scene's setting.
+
+**What it says.** At the scene's setting the shoulder's change of direction is 0.200 over 20 mm, which is 11.3
+degrees, and it is not a kink: the top line leaves its flat 1588.0 mm and reaches a slope of 0.5 over about 80 mm.
+At FILLET 0.0 the same band holds a 1.000 change at the bottom of the 20.0 mm dip, so the ramp at the scene's
+setting IS the fillet's work - it has replaced a turn-down-and-back-up with a single 80 mm ramp. And the hardest
+change of direction anywhere on this top line, 1.400 over 20 mm (54 degrees) at x 0.930, is identical at both
+settings: the neck's crest bend is the SECTIONS', not the fillet's, and it is seven times harder than anything at
+the shoulder. If the user's "hard change of direction" is at the shoulder, it is this 11 degree ramp; if it is the
+head end, no fillet setting will move it.
+
+**The instrument's resolution, stated because it bounds every slope here.** The z search grid is 2 mm, so a slope
+is quantized to about 0.1 (2 mm of height over a 20 mm station) and the 20 mm bend numbers move in steps of 0.1.
+A bend smaller than 2 mm of height per 10 mm of length is invisible to this instrument, which is 0.2 in the same
+units - so the shoulder's 0.200 is AT the resolution floor, not comfortably above it, and the head's 1.400 is the
+only bend here that is well clear of it.
