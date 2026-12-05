@@ -1346,3 +1346,19 @@ Next in the queue, scoped read-only so the run that builds it starts from number
   REPAIR_FLAG, REPAIRED.
 The four classes the sweep has to report are not built yet: REPAIR NOT IN PATH (with the import check), the stage beside every boundary
 count, "repair invoked: yes/no" beside every class, and the N-reach-bool1 / M-do-not count. This entry is the starting inventory only.
+
+## 19:49 - scripts/repair_sweep.py: the four classes, built and run
+Per repair site: the class, whether the module that holds it is IN PATH (import graph, breadth-first from scenes/*.py and
+scripts/*.py - NOT a grep: 94 modules in this tree mention repair and do not reach bool1), the flag's default, and "repair invoked:
+yes/no" beside every class, because ON-that-never-runs and OFF-that-runs-anyway look identical from outside.
+Classes: FLAG-GATED (a repair call behind REPAIR_ON_DEFECT), DIRECT (no flag in front of it), SCRIPT (a scripts/repair_*.py entry
+point - including one with no call named repair inside, because classifying by the names it happens to call is how a class comes back
+empty and reads as "the code does not do this"), OTHER (a repair reference that is neither).
+Refusals, all three printed as such: an unparseable or unplaceable site prints UNCLASSIFIED with its reason; a class with NO SITE is
+named and the script exits 1 (proved: before the SCRIPT fix the run exited 1 with "NO SITE in class(es): SCRIPT"); and STAGE BESIDE
+THE COUNT - every function that prints a boundary count is checked for a stage word in the same function, and 10 of 26 print a count
+with no stage (core/bool1.py _cleanup, _defects, _describe, union_many, simplify, check; scripts/repair_capture.py boundary_counts;
+scripts/audit_repair_axis.py one; scenes/wrap_build_twr1.py _sample). A repair that moves the volume has changed the body, so a count
+taken after it is the repair's count until the stage says otherwise.
+LIMIT, in the docstring: static. It reads source, not results; it can say whether an invocation exists, in which class, and whether its
+module is reachable - not whether the repair succeeded.
