@@ -451,3 +451,8 @@ unbounded cutting plane (the tread is a closed prism, read in the source), a tes
 times: 0.10982 / 0.10978 / 0.10977 against cos(180/48) x 0.11 = 0.10976), and a shared construction azimuth (the sets are
 disjoint when the phase moves: 0 common edges). Two knobs each took 6 to 3 - fixed nudge distance and half a going - with
 no third instance, so no law.
+
+SCOPE OF THAT CLAIM, corrected: the stair's two holes are the degenerate-face filter, PROVED by the arithmetic above.
+shade1_building's 27 boundary edges are UNTESTED. The tower pair's hole is FIVE edges in one closed loop, which cannot be a
+deleted triangle and is therefore NOT this fault - it stays open. A shared fault shape is not a shared cause until the
+counts agree: three holes of three, three and five are three holes and two causes until the arithmetic says otherwise.
