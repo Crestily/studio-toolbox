@@ -668,3 +668,16 @@ The guard is one line and it is mechanical: after any edit that a message, a log
 for the new text and print the count. An edit that returns successfully is not an edit that applied. This belongs in the same pass
 as the assertion-count line and the pins-coverage check: the record has to be checked against the tree, because the intent to
 change a file is indistinguishable from the change once the sentence describing it has been written.
+## When a GROWN flag fires
+
+The per-pin cost table marks a pin GROWN when its measured cost is above max(1.5, the box's own swing) times the number written beside it in `scripts/pins.txt`. That flag compares a measurement against a note recorded at an unknown load, so it can only tell you the cost moved; it cannot tell you why.
+
+The standard response, in this order:
+
+1. **Run the pin from the commit that wrote its note, on today's box.** About 15 s:
+   `git worktree add -q /tmp/wt <commit> && python3 /tmp/wt/core/pinrun.py /tmp/wt/<pin>`
+   If it takes the same seconds as today's tree, the flag is the box and there is nothing to fix: `check_face_csr` read 2.0x and took 16.4 s at its note's own commit against 16.3 s now. If it takes the note's seconds, the growth is real and you go to step 2.
+2. **Compare what the pin proves now against what it proved then.** Real growth is often the pin doing more: `test_sheet_min_chunked` went 3.03 s / 10 assertions to 8.57 s / 19 assertions, so its 2.8x is the check growing and any "saving" would delete a check.
+3. **Only then profile it, and look for one shape first: work done per caller that is a property of the thing being called.** A stamp recomputed once per item (418 times in `test_env_audit`), a module's `__getattr__` parsed once per reference (1308 times in `test_scene_refs`), a set counted with a per-face Python dict of sorted tuples (`test_slab1_seam`, 17 million lookups). Memoise on the arguments or vectorise the arithmetic, keep the old implementation beside it as the reference, and show the verdicts or the printed numbers are byte-identical before and after.
+
+A flag is not a finding. Act on the worktree test and the profile, never on the ratio alone.

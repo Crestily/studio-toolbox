@@ -2445,3 +2445,17 @@ Note the flag behaved correctly on both: it fired for sheet_min_chunked (2.9x, a
 FORCHECK1'S sheet_separation AND left_right_deviation (9.1 s together): READ, NO DEFECT FOUND, NO SAVING TAKEN. sheet_separation samples up to 120,000 surface points, builds a cKDTree, and enumerates the pairs inside WIDE*threshold one block at a time, with the block sized from MemAvailable (the comment records why: the one-shot enumeration OOM-killed the box at 14.7M pairs). The neighbour exclusion is already a vectorised searchsorted against a sorted key array. left_right_deviation is the same shape. Both are the work itself, not overhead around it: the only way to make them cheaper is to sample fewer points or widen the exclusion, which changes what the resolution floor proves. That is a decision for the instrument's owner with a reason, not a saving to take at the end of a run.
 
 SO THE SET STANDS AT 196 s of a 192 s admission limit, 4 s over, with every pin measured and every flag above the swing explained. Reported to the parent rather than reaching for rasterise, as instructed.
+
+## 2026-12-05 07:29 - the ceiling is raised to 260 s, once, with the rule written beside it
+
+CEILING 240 s -> 260 s, margin unchanged at 20 per cent, so the admission limit is 208 s and the 196 s set is admitted with 12 s of headroom. PIN_BOUND is untouched at 100 s. Set by the parent in daylight, on the numbers from tonight: 39 s of real waste removed (env_audit 12.6 -> 3.5, scene_refs 15.4 -> 1.9, slab1_seam 78.7 -> 62.3), every placeholder measured, every GROWN flag above the box's own swing explained. 240 was chosen when the gate was smaller than 42 pins, and the set that needs 196 s now is honest work rather than a set nobody was watching.
+THE RULE, IN THE PARENT'S WORDS, in scripts/pins.py beside the number: 260 s is the last raise. If the set passes 208 s again, the answer is to cut work or to split the gate, not to raise the ceiling.
+
+THE FULL SET IS NOT WHAT A PERSON WAITS FOR. Measured, not asserted:
+- full set: 196 s of 42 pins (the worst case, when a gate file itself changes).
+- a commit touching one core file (78d1b82, core/test_env_audit.py): SCOPE 4 of 40 pins in scope, 36 skipped, closure env_audit + scenecache; the four priced at 13 s, and a scoped `--check` of it took 18 s of wall clock.
+- a commit that touches scripts/pins.py, commit.sh, pinrun.py or the registers: all 40 in scope, i.e. the full 196 s. That is deliberate - the gate's own files force a full run.
+So the honest headline is "196 s worst case, about 18 s on a normal commit", and nobody should read the full-set number as the cost of every commit. A scope that comes back empty falls back to the commit's own parent, and the SCOPE line says which base it used, so a landed commit is still examinable.
+
+### The reusable response to a GROWN flag, now in docs/AUTHORING.md
+Run the pin from the commit that wrote its note, in a worktree, on today's box. It costs about 15 s and it separates real growth from the box, which the flag alone cannot do: check_face_csr looked like 2.0x growth and took the same 16.4 s at its note's own commit (the box), while sheet_min_chunked's 2.9x was real (3.03 s and 10 assertions then, 8.57 s and 19 now).
