@@ -60,19 +60,24 @@ if len(P):
         print('  (%.3f, %.3f, %.3f)  %4d edges  max %.0f deg  extent %.3f m'
               % (c[0], c[1], c[2], int(m.sum()), ca[sharp][m].max(), np.ptp(P[m], axis=0).max()), flush=True)
 
-# every child bone's root joint, on one number: the sharpest surface edge within two cells of where the child leaves
-print('sharpest surface edge near each child bone root (two cells of the root point):', flush=True)
+# every child bone, on one number: the sharpest surface edge near where the child LEAVES the parent. The bone's root
+# point is inside the material, so a ball around it usually contains no surface at all - what has to be measured is the
+# surface along the child's own path, which is where its sheet emerges from the parent's.
+print('sharpest surface edge along each child bone path (within 1.5 cells of the path):', flush=True)
 near = KDT(mid)
 for b in HH.bones():
     if not b.parent: continue
-    r = np.asarray(b.ctrl[0], float)
-    idx = near.query_ball_point(r, 2 * H)
+    P0 = np.asarray(b.ctrl, float)
+    pts = [P0[i] + t * (P0[i + 1] - P0[i]) for i in range(len(P0) - 1) for t in np.linspace(0, 1, 12)]
+    idx = near.query_ball_point(np.asarray(pts), 1.5 * H)
+    idx = sorted({i for sub in idx for i in sub})
     if not idx:
-        print('  %-6s parent %-6s root (%.3f, %.3f, %.3f)  no edges within two cells' % (b.name, b.parent, *r), flush=True)
+        print('  %-11s parent %-11s no surface edges within 1.5 cells of the path' % (b.name, b.parent), flush=True)
         continue
     c = ca[idx]
-    print('  %-6s parent %-6s root (%.3f, %.3f, %.3f)  edges %5d  max %.0f deg  p95 %.0f  over 25 deg %d'
-          % (b.name, b.parent, r[0], r[1], r[2], len(idx), c.max(), np.percentile(c, 95), int((c > 25).sum())), flush=True)
+    k = int(np.argmax(c))
+    print('  %-11s parent %-11s edges %5d  max %.0f deg at (%.3f, %.3f, %.3f)  p95 %.0f  over 25 deg %d'
+          % (b.name, b.parent, len(idx), c.max(), *mid[idx[k]], np.percentile(c, 95), int((c > 25).sum())), flush=True)
 
 try:
     print(prov.stamp(prov.snapshot()), flush=True)
