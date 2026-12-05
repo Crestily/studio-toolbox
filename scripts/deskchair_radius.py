@@ -2,7 +2,7 @@
 Two independent readings: (a) the field's own zero set, rays from the nominal ball centre, bisection on f (no mesh, no cell);
 (b) the surface-nets mesh section at two cells. Both fitted with an algebraic least-squares circle, and the fit residual printed.
 Arm 0 (theta 90 deg), plane z = 112 mm, nominal radius 10 mm. Also the h=3.0 duplicate run."""
-import sys, numpy as np
+import sys, os, numpy as np
 sys.path[:0] = ['scripts', 'core']
 import deskchair_junction as J, corner1, core12, bool1
 
@@ -13,6 +13,7 @@ def fit_circle(P):
     res = np.abs(np.hypot(P[:, 0] - c[0], P[:, 1] - c[1]) - r)
     return c[:2], r, res.max()
 
+J.RAD = float(os.environ.get('RADV', J.RAD))
 th = np.radians(90); ct, st = np.cos(th), np.sin(th)
 def to_world(xl, yl): return np.array([xl * ct - yl * st, xl * st + yl * ct])
 fs = [J.hub_field(), J.column_field()] + [J.arm_field(np.radians(90 + 72 * k)) for k in range(5)]
@@ -48,6 +49,9 @@ if CASE == 'off':   # hub + arm 0 + ONE more arm at 90+OFF deg: does the section
     fs = [J.hub_field(), J.arm_field(np.radians(90)), J.arm_field(np.radians(90 + float(os.environ['OFF'])))]
     CASE = 'two'
 Fb = corner1.fillet_union_n(fs, J.RAD)
+if os.environ.get('OP') == 'rolling':   # HARNESS ONLY: R - d with the cone gate (scripts/deskchair_rolling.rolling_union), two fields
+    import deskchair_rolling as DR
+    Fb = DR.rolling_union(fs[0], fs[1], J.RAD); Fb.bmin = np.minimum(fs[0].bmin, fs[1].bmin); Fb.bmax = np.maximum(fs[0].bmax, fs[1].bmax)
 print('CASE', CASE, 'fields', len(fs))
 P, c0 = section_points(Fb, 0)
 c, r, mx = fit_circle(P)
@@ -55,7 +59,7 @@ print('(a) field zero set: %d points, realised radius %.3f mm (nominal %.1f, %+.
 # (b) mesh sections
 for h in tuple(float(x) for x in os.environ.get('HS', '2.0,1.0').split(',')):
     if CASE == 'two':
-        Fq = corner1.fillet_union_n(fs, J.RAD); V, Fc, _ = core12.mesh_extract(Fq, Fq.bmin - 6, Fq.bmax + 6, h=h); V = np.asarray(V, float); Fc = np.asarray(Fc, np.int64)
+        Fq = Fb; V, Fc, _ = core12.mesh_extract(Fq, Fq.bmin - 6, Fq.bmax + 6, h=h); V = np.asarray(V, float); Fc = np.asarray(Fc, np.int64)
     else:
         F, V, Fc = J.build(J.RAD, h)
     T = V[Fc]; z = T[..., 2] - ZP
