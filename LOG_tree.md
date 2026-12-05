@@ -1865,3 +1865,26 @@ Residual: at the four-view scale the crown's upper region still beads. Cause is 
 a tapered tip is 5% of that, so the sampler under-samples exactly there (points per metre falls with the local radius).
 The next step is a per-vertex radius floor, whose cost at 33 px/m is ~1.1M points at 820x1100 (affordable), or a
 line-drawn fallback for sub-pixel tubes at inset scale.
+
+## p91 - the 944 "zero length" branches are one-internode twigs that were never meshed
+
+| measurement | value |
+|---|---|
+| branches with a path of one node | 944 of 1492 |
+| distance from that node to the node it attaches to | median 0.0900 m, max 0.0918 m |
+| branches sitting exactly on their parent node | 0 |
+| kinds | fine 889, twig 50, secondary 5 |
+| terminal branches | 1050 = 944 one-internode + 106 longer |
+| length they represent, unmeshed | 944 x 0.090 = 85 m of twig |
+
+So they are not zero length: each is a 9 cm internode whose segment belonged to no branch, because the segmentation
+gives a branch that starts at a fork child and ends immediately a path of one node, and `sweep` skipped any branch with
+`len(path) < 2`. The growth emits them because a fork creates both children and each then takes exactly one step before
+its vigour falls under vigour_min, so the population of tips was 90% one-internode twigs.
+
+**Mesh fix:** sweep now meshes a one-node branch when it has a parent (the prepended attach node gives it two points);
+only a one-node branch with no parent is skipped, because then there is no segment at all. Verts 94,595 -> 111,587.
+p91 is the same inset box: side twigs now appear along every limb, which is what those 944 branches are.
+
+Still open: the growth side (why forks create children that cannot survive one step), the per-vertex radius floor, and
+the 0.5 m apron test for the air at both ends of a few strokes.

@@ -660,7 +660,11 @@ class Network:
         out = []
         for b, br in enumerate(self.branches):
             path = br['path']
-            if len(path) < 2:
+            # A ONE-NODE BRANCH IS A REAL INTERNODE, NOT NOTHING. Measured: 944 branches carry a single node that sits
+            # one internode (median 0.0900 m) from the node it attaches to, so each is 9 cm of branch whose segment
+            # belonged to no branch and was never meshed. They are skipped only when they have no parent, because then
+            # there is no segment at all.
+            if len(path) < 2 and int(self.bparent[b]) < 0:
                 continue
             Q = self.P[path]
             r = self.r[path]
