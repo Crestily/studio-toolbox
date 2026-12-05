@@ -23,7 +23,7 @@ prov.assert_clean(None, 'core/measure_branch_gap.py')
 st = prov.stamp_fields()
 HH.COLLAR = 1.0; HH.JOINT_K['head'] = float(os.environ.get('HJ_K', '0.090'))
 import core41 as _C
-CFG = dict(cap_follow=True, cap=HH.HORSE_CAP, tip_search=os.environ.get('SWEEP_TIP_SEARCH', 'default'),
+CFG = dict(cap_follow=True, cap=HH.HORSE_CAP, tip_search=_C.SWEEP_TIP_SEARCH,
            fillet=HH.FILLET, muscle=HH.MUSCLE, collar_d=HH.COLLAR_D, collar_w=HH.COLLAR_W, joint_k_head=HH.JOINT_K['head'])
 print('config ' + ' '.join('%s=%s' % kv for kv in sorted(CFG.items())), flush=True)
 net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K, cap_follow=True)
