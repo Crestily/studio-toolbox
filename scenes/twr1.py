@@ -68,7 +68,7 @@ R_KEYS = tuple(sorted([(0.0, R_TERRACE[0] / H * 1.01)]
                       + [(1.0, R_ROOF / H)]))
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
              (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
-M_SECTION = 600                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
+M_SECTION = int(os.environ.get('M_SECTION', 600))                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
 TURN_EQUAL = True        # sample the section at equal turning angle rather than at equal theta. A uniform theta puts
                          # one point every 0.235 m on the flats and about 15 around a 2.19 m corner, so the corner is
                          # faceted at 6.5 deg; a corner-clustered theta fixed the corner apex and made the flat-to-corner
@@ -77,7 +77,7 @@ TURN_EQUAL = True        # sample the section at equal turning angle rather than
                          # 360 deg, so m samples give 360/m deg per facet, 0.9 deg at m=400.
 _T_SECTION = None        # filled below, once numpy is imported
                                   # band's outline dithers: this is a mesh resolution choice, not a render setting
-N_RAIL = 300                      # rail samples
+N_RAIL = int(os.environ.get('N_RAIL', 300))                      # rail samples
 
 
 def _interp(keys, u):
@@ -357,6 +357,28 @@ def add(key, mesh):
 
 # a parapet at the roof and a plinth at the base: both are the same closed band swept along the surface's own section at
 # that height, so neither can drift from the envelope, and both close the sweep's flat caps with an edge that reads
+
+PIER = 0.60                      # metres of wall between openings
+OPEN_W, OPEN_H = PANEL_W - PIER, 1.00   # metres: one opening at the 3.00 m module; OPEN_H 1.00 leaves 0.13 m clear of the floor band at 33.75
+OPEN_Z = 33.0                    # metres: 3 m above the z=30 terrace, in the shaft wall of the drum above it
+def opening_anchor():
+    """The cutter's own placement: the loop point at OPEN_Z whose outward normal most faces -y, in the flattest run.
+
+    ONE SOURCE FOR THE AZIMUTH. The detail camera used to carry its own MX/MY/WNX/WNY constants and they had drifted to a
+    different azimuth from the argmin search that places the cutter, so the long-lens view could be aimed at a wall with
+    no hole in it. Everything that needs the opening's azimuth now asks this function.
+    """
+    lo = _loop(u_at_z(OPEN_Z)); nn = rail1.loop_normals(lo)
+    seg = np.linalg.norm(np.roll(lo, -1, 0) - lo, axis=1); arc = np.r_[0.0, np.cumsum(seg)[:-1]]
+    per = float(arc[-1] + seg[-1]); dev = np.zeros(len(lo))
+    for i in range(len(lo)):
+        d = np.abs(((arc - arc[i] + per / 2) % per) - per / 2); j = d < 1.6
+        dev[i] = np.degrees(np.arccos(np.clip(nn[j] @ nn[i], -1.0, 1.0))).max()
+    dev = np.where((nn @ np.array([0.0, -1.0, 0.0])) > 0.5, dev, 999.0)
+    k = int(np.argmin(dev)); P0, n0 = lo[k], nn[k]
+    tan = np.cross(np.array([0.0, 0.0, 1.0]), n0); tan /= np.linalg.norm(tan)
+    return P0, n0, tan, float(dev[k])
+
 def _loop(u, m=M_SECTION):
     if m == M_SECTION and TURN_EQUAL:
         _t = _turn_param(u, m)
@@ -617,8 +639,9 @@ _DFOV = float(os.environ.get('DFOV', _F))
 # The detail view is AIMED AT THE MOUTH, not at the axis. Aiming it at the axis and sliding it sideways framed a wall:
 # the opening sits on the wall's outward normal at (-4.0469, -11.4848) and 40 m out along that normal is where a long
 # lens sees the reveal faces at true size. Every number here is a measured value from probe_reveal_twr1.py.
-_MX = float(os.environ.get('MX', -4.0469)); _MY = float(os.environ.get('MY', -11.4848)); _MZ = float(os.environ.get('MZ', 33.0))
-_WNX, _WNY = float(os.environ.get('WNX', -0.510)), float(os.environ.get('WNY', -0.860))
+_AX, _AN, _AT, _ADEV = opening_anchor()
+_MX = float(os.environ.get('MX', _AX[0])); _MY = float(os.environ.get('MY', _AX[1])); _MZ = float(os.environ.get('MZ', OPEN_Z))
+_WNX, _WNY = float(os.environ.get('WNX', _AN[0])), float(os.environ.get('WNY', _AN[1]))
 _DD = float(os.environ.get('DD', 40.0))      # how far out along the wall normal the camera stands
 _TG = float(os.environ.get('TG', 0.35))      # how far INSIDE the wall the camera looks, so the recess is centred
 # DAZ swings the camera round the mouth, in degrees, from the wall normal. A straight-in elevation puts every reveal face
@@ -756,29 +779,13 @@ _report()
 CUT = os.environ.get('CUT') == '1'   # kept for callers that still set it; the cut itself is unconditional now (see NOCUT)
 SCUT = os.environ.get('SCUT') == '1'      # a horizontal section through the opening: the reveal as a dimensioned distance
 SECZ = float(os.environ.get('SECZ', OPEN_Z if 'OPEN_Z' in dir() else 33.0))
-PIER = 0.60                      # metres of wall between openings. The module is the design intent and the opening
-                                 # is narrower than it, so a row of openings leaves a pier instead of butting up
-OPEN_W, OPEN_H = PANEL_W - PIER, 1.20   # metres: one opening at the 3.00 m module, 1.20 m tall, 0.60 m pier
-OPEN_Z = 33.0                    # metres: 3 m above the z=30 terrace, in the shaft wall of the drum above it
 OPEN_DEEP = float(os.environ.get('OPEN_DEEP', 0.60))   # metres inside the wall; 0.60 is a pocket, 29.4 is pass-through
 OPEN_PROUD = float(os.environ.get('OPEN_PROUD', 0.25))   # metres the cutter's outer face stands proud
 def _cut_openings():
     import bool1 as B          # imported here, after every module is loaded: importing it at module level hits a
                                # partially initialised module through the core import chain
-    _lo = _loop(u_at_z(OPEN_Z))
-    _nn = rail1.loop_normals(_lo)
-    _seg = np.linalg.norm(np.roll(_lo, -1, 0) - _lo, axis=1)
-    _arc = np.r_[0.0, np.cumsum(_seg)[:-1]]
-    _per = float(_arc[-1] + _seg[-1])
-    _dev = np.zeros(len(_lo))
-    for _i in range(len(_lo)):
-        _d = np.abs(((_arc - _arc[_i] + _per / 2) % _per) - _per / 2)
-        _j = _d < 1.6
-        _dev[_i] = np.degrees(np.arccos(np.clip(_nn[_j] @ _nn[_i], -1.0, 1.0))).max()
-    _dev = np.where((_nn @ np.array([0.0, -1.0, 0.0])) > 0.5, _dev, 999.0)
-    _k = int(np.argmin(_dev))
-    _P0, _n0 = _lo[_k], _nn[_k]
-    _tan = np.cross(np.array([0.0, 0.0, 1.0]), _n0); _tan /= np.linalg.norm(_tan)
+    _P0, _n0, _tan, _devk = opening_anchor()   # ONE SOURCE FOR THE AZIMUTH: the camera asks the same function
+    _lo = _loop(u_at_z(OPEN_Z)); _nn = rail1.loop_normals(_lo)
     _poly = np.array([(-OPEN_W / 2, -OPEN_H / 2), (OPEN_W / 2, -OPEN_H / 2),
                       (OPEN_W / 2, OPEN_H / 2), (-OPEN_W / 2, OPEN_H / 2)])
     # up=_tan sets the cutter's own x axis to the wall's tangent: prism picks its frame from the axis otherwise, and an
@@ -803,7 +810,7 @@ def _cut_openings():
     _chk = B.check(G['stone'][0])
     print('[open] one opening %.2f x %.2f m (module %.2f m, pier %.2f m) at z=%.2f m (asked for %.1f), flat run deviation %.2f deg, '
           'tris %d, closed %s, manifold %s, boundary edges %d, non-manifold %d, volume %.2f -> %.2f (drop %.3f)'
-          % (OPEN_W, OPEN_H, PANEL_W, PIER, float(_P0[2]), OPEN_Z, _dev[_k], len(G['stone'][0][1]), _chk.get('closed'),
+          % (OPEN_W, OPEN_H, PANEL_W, PIER, float(_P0[2]), OPEN_Z, _devk, len(G['stone'][0][1]), _chk.get('closed'),
              _chk.get('manifold'), _chk.get('boundary_edges', -1), _chk.get('nonmanifold_edges', -1), _v0,
              B.volume(G['stone'][0]), _v0 - B.volume(G['stone'][0])))
     # The reveal, measured as the depth from the outer wall face to the opening's inner edge, at four points inset from

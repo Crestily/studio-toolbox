@@ -2042,3 +2042,19 @@ VERDICT ON THE FACE: reads as a leafed tree at both scales and does not hide the
 survive); the crown is thin - LAI 0.25 over the 187 m2 crown footprint against 2-4 for a real crown, because there is
 3.3 m of shoot per m2 of crown against 30-60. Closing that is more twig length, i.e. the branch engine, not the leaves.
 Sidecar beside the renders: renders/branch1/tree_b1_p200_leaves_meta.json (env, leaf info, both px/m, LAI, plate path).
+
+## Inset framing fixed (p203, p204): a detail panel must be filled
+The 1 m inset box was centred on a branch, not on a leaf cluster, and the panel came out about 40 per cent background.
+The box is now chosen from the geometry: leaf centres binned, the densest 1 m neighbourhood taken (174 leaves within
+0.45 m of (-2.39, 0.14, 18.22)), box centred on that centroid. The fit apron was also the reason the panel was loose -
+a 0.5 m apron around a 1 m box makes a 2 m fit - so the inset pass declares INSET_APRON 0.22, giving 394.6 px/m
+(1 px = 2.5 mm) and a panel filled across its whole diagonal. Plate recomposed from p200 + p204, commit ce835c8.
+Density of record stays 40 per metre; the orientation ratio stays 1.54 as a stated fact.
+
+## Generality test (tests/leaves_general.py) and the colour row
+The leaf layer is run on a hand-built branching net that never touches the tree engine: 17 branches, 51 nodes -> 579
+leaves, 4,632 tris, 19.2 m walked, 24.9 mm spacing, and on a net with a one-node spur, which still gets its declared
+cluster. Nothing in the rule is tree-shaped: it reads node positions, paths and kinds.
+THE PLATE NOW CARRIES TWO ROWS at the same cameras and the same 32.8 px/m: clay (form: does the crown read, does the
+structure survive) and colour (foliage: does it read as a leafed tree). Nothing restyled between them; pass 200 clay,
+pass 202 colour, pass 204 inset at 394.6 px/m. Sheet 1700x1769.

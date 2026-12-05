@@ -1772,3 +1772,42 @@ is worth trying at all.**
 
 Gates re-run after the contract went in: core/test_slab1_seam.py ALL OK, every configuration printing its requirement
 (0.41 GB against 1.00 GB) and refusing nothing.
+
+## The fan of stiff elements: skin() generalises, weights() cannot - a TOOLBOX gap (Saturday 5 December, after the 11:55 order)
+
+A wing is a limb whose skeleton is one bone chain with a fan of stiff elements off it. Built the eagle's real
+chain (humerus / forearm / hand at the WING_ROOT stations) and hung six stiff rods off the hand, 209-289 mm,
+then folded the wrist 40 degrees. A stiff element must not change length. Measured:
+
+    LBS, weights from net.weights()      worst -23.883 mm of 263.1 mm   (-9.08 %)   FAIL
+    DQ,  weights from net.weights()      worst  -7.973 mm of 246.2 mm   (-3.24 %)   FAIL
+    LBS, one bone per element            worst   0.000 mm                ( 0.00 %)   PASS
+    DQ,  one bone per element            worst   0.000 mm                ( 0.00 %)   PASS
+
+The weights are the whole argument in six numbers. One rod's ROOT, sitting on the hand, is
+(0.000, 0.000, 1.000); its TIP, 290 mm out, is (0.113, 0.330, 0.557). One stiff element split across three
+bones, with the split varying along the element - that is the shear, and no exponent on the field removes it.
+
+WEIGHTS FROM A DISTANCE FIELD CANNOT EXPRESS OWNERSHIP, BECAUSE DISTANCE HAS NO TOPOLOGY. `Network.weights()`
+is inverse distance to each bone's medial axis, normalised, sharp=3. It cannot tell a feather bolted to the
+hand from a surface that merely lies near the forearm. `skin()` is fine - one-hot weights are exactly rigid
+under both LBS and DQ - so the missing capability is small and general: A WAY TO SAY THIS ELEMENT BELONGS TO
+THIS BONE. Every fan, every stiff plate, every claw that must not shear needs it, and none of them should have
+to know it is a bird. THIS IS A TOOLBOX GAP, NOT AN EAGLE GAP. Open item; the eagle uses one-hot per element
+as a LOCAL WORKAROUND, labelled as such on any sheet that shows it.
+
+Second gap on the same fold, recorded so it does not hide behind the first: on the wing SURFACE, the engine's
+own mesh-skinning baselines strain edges by max 20.7 % (LBS) and 21.1 % (DQ), mean 0.50 %. DQ does not help
+the surface - it only helped the rods 3x. The mesh-skinning path is a comparison baseline, not a deformation
+to build a wing on.
+
+Test: `core/test_skin_fan.py` (asserts the one-hot case is rigid AND that the field case is not - if the field
+ever passes, the test has stopped testing the gap).
+
+And the planform numbers that came out of the same probe, because they say why the front view is a plank:
+built dihedral -3.04 deg (dz/dy -0.0531), arm chord 209.5 mm at y=100 falling to 82.0 at y=500, primaries
+adding 163.5 mm of chord total while extending the span by 300 mm, ASPECT RATIO 13.8 against the golden
+eagle's 3.4. Rebuilt with the elements hanging BACK into the chord (0.72 m at 39 deg off the span axis, one
+bone per element): span 2.088 m, chord 547.5 mm, AR 3.8 - within 12 % of the real bird, rigid to 0.000 mm in
+both poses. The fold as posed overshoots: 118 deg at the wrist puts the tips 363 mm past the shoulder, so the
+fold angle and the root placement are still wrong.

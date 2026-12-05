@@ -20,8 +20,8 @@ def f(sz, bold=False):
         return ImageFont.load_default()
 
 
-def one(pas, view):
-    c = sorted(glob.glob(os.path.join(RD, 'tree_b1_p%03d_%s_*_*.png' % (pas, view))))
+def one(pas, view, kind='clay'):
+    c = sorted(glob.glob(os.path.join(RD, 'tree_b1_p%03d_%s_%s_*.png' % (pas, view, kind))))
     if not c:
         raise SystemExit('missing render: pass %d view %s' % (pas, view))
     return c[-1]
@@ -47,6 +47,7 @@ def wrap(d, text, fnt, width):
 
 def main():
     vp = int(sys.argv[1]); ip = int(sys.argv[2])
+    cp = int(sys.argv[sys.argv.index('--colour') + 1]) if '--colour' in sys.argv else 0
     commit = sys.argv[sys.argv.index('--commit') + 1]
     out = '/downloads/p%03d_leaf_plate.png' % vp
     if '--out' in sys.argv:
@@ -69,29 +70,36 @@ def main():
     W = 1700; PAD = 40
     views = ['front', 'side', 'back', 'top']
     pw = 380; ph = int(pw * 1100 / 820.0); gap = 12
-    sheet = Image.new('RGB', (W, 1560), (246, 245, 243))
+    sheet = Image.new('RGB', (W, 2100), (246, 245, 243))
     d = ImageDraw.Draw(sheet)
     d.text((PAD, 26), 'BARE TREE, LEAFED  -  the branch engine untouched, a leaf layer added on top', font=f(30, True), fill=(25, 25, 25))
-    d.text((PAD, 66), 'pass %d four views + pass %d leaf-scale inset   |   build r-hash a9c39389 / P-hash 0c09dc68   |   commit %s'
-           % (vp, ip, commit), font=f(18), fill=(70, 70, 70))
-    y = 100
-    for i, v in enumerate(views):
-        im = Image.open(one(vp, v)).convert('RGB').resize((pw, ph), Image.LANCZOS)
-        x = PAD + i * (pw + gap)
-        sheet.paste(im, (x, y))
-        d.rectangle([x, y, x + pw - 1, y + ph - 1], outline=(200, 198, 194))
-        # SCALE BAR IN THE PANEL'S OWN FRAME: 2 m at the pass px/m, then scaled by the panel's own factor.
-        fac = pw / 820.0
-        bar = 2.0 * vppm * fac
-        bx, by = x + 14, y + ph - 22
-        d.line([bx, by, bx + bar, by], fill=(20, 20, 20), width=3)
-        d.line([bx, by - 5, bx, by + 5], fill=(20, 20, 20), width=3)
-        d.line([bx + bar, by - 5, bx + bar, by + 5], fill=(20, 20, 20), width=3)
-        d.text((bx, by - 20), '2 m', font=f(13), fill=(20, 20, 20))
-        d.text((x + 8, y + 6), v, font=f(14, True), fill=(40, 40, 40))
-    y2 = y + ph + 26
+    d.text((PAD, 66), 'pass %d four views clay%s + pass %d leaf-scale inset   |   build r-hash a9c39389 / P-hash 0c09dc68   |   commit %s'
+           % (vp, (' + pass %d the same four views in colour' % cp) if cp else '', ip, commit), font=f(18), fill=(70, 70, 70))
+    def draw_row(pas, kind, ytop, rowlabel):
+        for i, v in enumerate(views):
+            im = Image.open(one(pas, v, kind)).convert('RGB').resize((pw, ph), Image.LANCZOS)
+            x = PAD + i * (pw + gap)
+            sheet.paste(im, (x, ytop))
+            d.rectangle([x, ytop, x + pw - 1, ytop + ph - 1], outline=(200, 198, 194))
+            # SCALE BAR IN THE PANEL'S OWN FRAME: 2 m at the pass px/m, then scaled by the panel's own factor.
+            fac = pw / 820.0
+            bar = 2.0 * vppm * fac
+            bx, by = x + 14, ytop + ph - 22
+            d.line([bx, by, bx + bar, by], fill=(20, 20, 20), width=3)
+            d.line([bx, by - 5, bx, by + 5], fill=(20, 20, 20), width=3)
+            d.line([bx + bar, by - 5, bx + bar, by + 5], fill=(20, 20, 20), width=3)
+            d.text((bx, by - 20), '2 m', font=f(13), fill=(20, 20, 20))
+            d.text((x + 8, ytop + 6), v, font=f(14, True), fill=(40, 40, 40))
+        d.text((PAD, ytop - 21), rowlabel, font=f(15, True), fill=(40, 40, 40))
+        return ytop + ph
+
+    y = 132
+    y = draw_row(vp, 'clay', y, 'CLAY - form: does the crown read as a tree, and does the structure survive')
+    if cp:
+        y = draw_row(cp, 'colour', y + 54, 'COLOUR - foliage: same cameras, same scale, same geometry, nothing restyled')
+    y2 = y + 30
     # the leaf-scale inset
-    im = Image.open(one(ip, 'front')).convert('RGB').resize((pw, ph), Image.LANCZOS)
+    im = Image.open(one(ip, 'front', 'clay')).convert('RGB').resize((pw, ph), Image.LANCZOS)
     sheet.paste(im, (PAD, y2))
     d.rectangle([PAD, y2, PAD + pw - 1, y2 + ph - 1], outline=(200, 198, 194))
     fac = pw / 820.0
@@ -106,7 +114,7 @@ def main():
     tx = PAD + pw + 28; tw = W - tx - PAD
     lines = [
         ('h', 'Two scales, declared'),
-        ('b', 'Full views %.1f px/m (1 px = %.1f mm). Inset %.1f px/m (1 px = %.1f mm). A full-tree view cannot show leaf '
+        ('b', 'Both rows at %.1f px/m (1 px = %.1f mm). Inset %.1f px/m (1 px = %.1f mm). A full-tree view cannot show leaf '
               'identity at any density, only mass and silhouette; an inset cannot show whether the crown reads. Both are '
               'here, each with its own divisor printed.' % (vppm, 1000.0 / vppm, ippm, 1000.0 / ippm)),
         ('h', 'The leaf system'),
@@ -150,7 +158,7 @@ def main():
     sheet = sheet.crop((0, 0, W, max(yy + 34, y2 + ph + 26)))
     sheet.save(out)
     side = dict(pass_views=vp, pass_inset=ip, commit=commit, px_per_metre_full=vppm, px_per_metre_inset=ippm,
-                inset_box=[2.49, 3.49, -4.35, -3.35, 16.74, 17.74], env=dict(per_m=info['leaves'] and None),
+                inset_box=(mi.get('inset') or {}).get('box'), env=dict(per_m=info['leaves'] and None),
                 leaf_info=info, crown_m2=CROWN_M2, lai=round(lai, 3), shoot_per_m2=round(shoot_per_m2, 2),
                 plate=out)
     json.dump(side, open(os.path.join(RD, 'tree_b1_p%03d_leaves_meta.json' % vp), 'w'), indent=1)
