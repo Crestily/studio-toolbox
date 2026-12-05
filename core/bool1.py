@@ -1348,6 +1348,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     # measure is at or below the delivery threshold the cleanup already applies (tol^2 * 0.01). None of the three is a chosen
     # number. Anything else is a REAL LOSS: the body shrank and nothing put the geometry back. Recorded, printed, and counted on
     # the verdict line, which now carries the moment this count was taken.
+    _unc_unexempt = 0
     if _losses_committed:
         # ONE SUBTRACTION DECIDES WHICH HUNT THIS IS (main, 4:21 AM). If the pass's total surface is unchanged, no surface is missing
         # and the "loss" is an ATTRIBUTION artifact - the region is covered by geometry the test does not count as that face's tiling.
@@ -1455,7 +1456,41 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
             if _ex is None and not QUIET_RETRY:
                 print('bool1: _fix_tjunctions LOST A FACE AT PASS END: %s left the committed body, contributed 0 piece(s), and the body covers it to %.3e of its %.3e measure; refused %s; NO EXEMPTION'
                       % (_L['face'], _cov, _meas, _L['refused']), file=__import__('sys').stderr)
+            # A DROP MUST NOT BE COMMITTED (main, 5:55 AM). A face that leaves the body, is not exempt, and is covered by nothing in the
+            # committed body is surface the pass removed and nothing replaced - the shape measured at 5:56 AM on perm, where a
+            # `dupe_directed_edge` refusal removed a patch of 3.953616e-06 and opened a 4-edge hole. The clause is not changed (narrowing
+            # it was measured catastrophic on perm's own operand, 6 -> 960 boundary edges at f246633); the COMMIT is. The test is the
+            # coverage number already computed here, not the retired cross-frame subtraction that UNRECORDED_SURFACE_REFUSES uses, and
+            # that is why this is its own flag and its own name.
+            if _ex is None and (_meas - _cov) > _thr:
+                _unc_unexempt += 1
+    if REFUSE_UNCOVERED_COMMIT and _unc_unexempt:
+        LAST['tj_refused_uncovered'] = LAST.get('tj_refused_uncovered', 0) + 1
+        _tj['exit'] = 'refused-uncovered-commit'
+        LAST.setdefault('tj_passes', []).append(dict(_tj))
+        if not QUIET_RETRY:
+            print('bool1: _fix_tjunctions REFUSED TO COMMIT: %d face(s) left the body with no exemption and are covered by nothing in it, '
+                  'so the body is returned as it came in rather than committed with a hole' % _unc_unexempt, file=__import__('sys').stderr)
+        return V, _F0.copy()
     return V, F
+
+
+def _call_tj(V, F, tol, refuse=True, **kw):
+    """EVERY CALL TO _fix_tjunctions GOES THROUGH HERE, so that a refusal is visible to the caller (main, 5:55 AM). Without this a
+    pass that returns its input unchanged is indistinguishable from a pass that ran and produced that body, and a caller that treats
+    an unchanged input as a result commits a broken body - a late loud failure replaced by an early silent one."""
+    n0 = LAST.get('tj_refused_uncovered', 0)
+    _save = globals().get('REFUSE_UNCOVERED_COMMIT', True)
+    globals()['REFUSE_UNCOVERED_COMMIT'] = bool(refuse) and _save
+    try:
+        V2, F2 = _fix_tjunctions(V, F, tol, **kw)
+    finally:
+        globals()['REFUSE_UNCOVERED_COMMIT'] = _save
+    if LAST.get('tj_refused_uncovered', 0) > n0:
+        LAST['tj_refusal_seen_by_caller'] = LAST.get('tj_refusal_seen_by_caller', 0) + 1
+        print('bool1: CALLER SAW THE REFUSAL: the pass declined to commit uncovered surface and returned its input unchanged (%d faces)'
+              % len(F2), file=__import__('sys').stderr)
+    return V2, F2
 
 
 def _repair(V, F, wtol, max_loop=24, rounds=6):
@@ -1537,7 +1572,7 @@ def _cleanup(V, F, tol, side=None, other=None):
     if CLEANUP_TRACE and len(F) != len(_k0):
         print('bool1._cleanup: %d faces before, %d degenerate (area <= tol^2) dropped BEFORE the repair' % (len(_k0), len(_k0) - len(F)), file=__import__('sys').stderr)
     _m0 = len(F)
-    V, F = _fix_tjunctions(V, F, tol, side=side, other=other)
+    V, F = _call_tj(V, F, tol, refuse=False, side=side, other=other)
     if CLEANUP_TRACE:
         print('bool1._cleanup: repair returned %d faces (was %d), bnd %d' % (len(F), _m0, _defect_counts(F)[0]), file=__import__('sys').stderr)
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
@@ -1786,7 +1821,7 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
     # its result is kept only when boundary edges strictly fall and non-manifold edges do not rise.
     _b0r, _n0r = _defect_counts(F)
     if _b0r:
-        _V2r, _F2r = _fix_tjunctions(V, F, wtol)
+        _V2r, _F2r = _call_tj(V, F, wtol)
         _b2r, _n2r = _defect_counts(_F2r)
         LAST['retj_b0'], LAST['retj_b1'] = _b0r, _b2r
         if _b2r < _b0r and _n2r <= _n0r:
@@ -2502,6 +2537,17 @@ AUTO_VERIFY_TOL = 3e-4
 # and never fails is a line everyone learns to read past - that is how the 2.355e-02 stayed invisible. A number nobody is required to
 # act on is not a check.
 UNRECORDED_SURFACE_REFUSES = False   # 2026-12-05: prints. FLIP TO TRUE when the cause is located and the pinned residue is zero.
+REFUSE_UNCOVERED_COMMIT = False   # 2026-12-05 6:00 AM: a pass that would commit a body with a face uncovered and unexempted returns
+                                  # its input unchanged and says so, and every caller records that it saw the refusal. SEPARATE from the
+                                  # flag above on purpose: that one triggers on the retired cross-frame subtraction (pass net minus loss
+                                  # record), which fires on nearly every pass that loses a face; this one triggers on the coverage gap,
+                                  # the number proved correct at 5:38 AM. Measured not to fire on L4, whose two lost faces are covered.
+                                  # OFF, because it does not fix perm and in its broad form makes the delivered body worse: at both call
+                                  # sites perm's error moves from 4 boundary edges to 814, because the pass that drops the patch is
+                                  # INSIDE _cleanup, where the pass input is an intermediate split soup (830 boundary edges) and
+                                  # refusing returns that soup rather than a good body; restricted to the post-cleanup repair, perm is
+                                  # unchanged at the same 4 edges and the same point. Kept with the machinery and both measurements so
+                                  # the next attempt starts from them instead of re-deriving them.
 PASS_ACCOUNTING = False   # True: every pass prints its full before/after accounting and the overlap test runs. DIAGNOSTIC ONLY -
                           # it costs a pass-wide containment scan, measured 3:11 AM: with it on, the pinned test did not finish inside 100 s
                           # against 22 s with it off. A diagnostic that makes the pipeline slower is a diagnostic that gets left on.

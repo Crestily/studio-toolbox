@@ -5154,3 +5154,34 @@ if it does not, perm stays red and the hole stops being created, which is progre
 BLAST RADIUS TO MEASURE BEFORE ANY COMMIT: L4 (must stay 9 pass / 0 failures, uncovered 0.0 - its two lost faces are covered, so the
 refusal must not fire), the pinned contact set (16 lost / 14 unexempted, and its own uncovered figure is on the raw pair, so the
 refusal may fire there and change it), fin (single known failure), perm, stack, union_step (untouched, red on its input).
+
+## 6:05 AM - THE COMMIT-LEVEL REFUSAL BUILT AND MEASURED: it is safe, it is not a fix, and it is OFF
+
+Built main's third option as its own flag with its own name, `REFUSE_UNCOVERED_COMMIT`, separate from `UNRECORDED_SURFACE_REFUSES`
+(whose trigger is the retired cross-frame subtraction). At pass end, a lost face with no exemption and a coverage gap above the
+delivery threshold makes the pass return its input unchanged and record the refusal. Every call to `_fix_tjunctions` now goes through
+`_call_tj`, which snapshots the refusal counter and prints `CALLER SAW THE REFUSAL` when it moved, so an unchanged input cannot be
+mistaken for a result.
+
+CALLER PROPAGATION: CLEAN. With the refusal active at both call sites, perm produced 26 refusals and 26 caller sightings - every one
+seen. Restricted to the post-cleanup repair, 1 and 1. No caller treated an unchanged input as a success silently.
+
+THE MEASUREMENTS, in the order main asked for:
+| body | refusal at both call sites | refusal at the post-cleanup repair only | flag OFF (baseline) |
+|---|---|---|---|
+| L4 pin | 9 pass / 0 failures, uncovered 0.0 | 9 pass / 0 failures, uncovered 0.0 | 9 pass / 0 failures, uncovered 0.0 |
+| perm | EXIT 1, but 814 boundary edges at [0.015330, 0.470835, 0.334408] - a DIFFERENT, worse body | EXIT 1, 4 boundary edges at [-0.102379, 0.635522, 0.328416] - unchanged | EXIT 1, same 4 edges at the same point |
+| pinned contact set | not run | not run | 5 pass / 0 failures, 16 lost, 14 unexempted |
+| fin | not run | not run | EXIT 1, its single known failure |
+
+WHY IT IS OFF, and this is the finding rather than a failure of the build. The pass that drops the patch is INSIDE `_cleanup`, and
+`_cleanup`'s own call to the repair receives an intermediate split soup (1110 faces, 830 boundary edges). Refusing to commit there
+returns that soup, so the operation hands on a body with 814 boundary edges instead of 4: the hole stops being created and a much
+worse body takes its place. Restricted to the post-cleanup repair, where the pass input is a nearly finished body, the refusal cannot
+reach the pass that causes the damage, so perm is unchanged. Neither variant produces a valid intersection, and one of them makes the
+delivered body worse, so the flag ships OFF with both measurements in its note.
+
+WHAT THIS ESTABLISHES FOR TOMORROW: the drop has to be prevented where the pieces are PROPOSED, not where the pass commits, because at
+the commit point the only alternative body available is a soup. That is the clause, and narrowing the clause was measured catastrophic
+on this same operand (6 -> 960 boundary edges at f246633), so the shape of the real fix is a replacement that is proposed and welded
+for the refused patch - not a looser refusal and not a refused commit.
