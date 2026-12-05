@@ -2051,3 +2051,18 @@ surfaced one call later when a probe tried to import it. The audit that printed 
 was produced by broken code, but the tool was unimportable for two commits. The gate that would have caught it is the
 same one this log keeps asking for: import what you are about to commit, or run its test, in the same command that
 commits it.
+
+## The sheet primitive has an acceptance test now, and one failed attempt (Saturday 5 December, 00:58)
+
+THE GATE, written down so the next attempt is judged by a number instead of by existing. A rectrix grid at 100, 50,
+15 and 0 % tip width, each built by the primitive, each audited: CLOSED, chi +2, ZERO degenerate triangles at every
+one of the four, and with PRIM_TIP_FLOOR removed from the build. The 0 % case is the whole point - both existing
+shell builders (`scenes/eagle._vane` and `core/inherit1.sheet_from_grid`) give exactly 22 degenerate triangles there,
+which is why the floor exists at all. If the primitive passes 0 %, the floor goes for a reason. If it cannot, the
+floor was the correct answer and stays, said plainly.
+
+MY FIRST ATTEMPT FAILED ITS OWN GATE AND IS NOT COMMITTED. `rim_sheet` closed the sheet onto a ring round the tip
+point, but the fan from the last grid row to that ring was mis-wired: measured boundary 30, chi -9, degenerate 38 at
+the 0 % tip. A primitive that cannot pass its gate does not go into core - the same rule that kept a half-written wing
+patch out of the tree earlier tonight. Deleted rather than committed broken; the gate above is the specification the
+next attempt has to meet.
