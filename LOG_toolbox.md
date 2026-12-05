@@ -1222,3 +1222,35 @@ nothing imports either by name, so it is a latent trap rather than a fault; note
 another agent's notes may cite the path). Shared-module resolution: scenes importing bool1, surf1 and spatial1 all resolve to
 core/ (verified by import, not by grep). Core imports all load; thresholds and ladder1 are engine modules and load as engine.*.
 Other agents' logs: no breakage reported against tonight's changes; the layout agent's four scene renames are its own and already done.
+
+## 19:31 - the 28 never-run sites were all guards, and the pin gate now refuses an unexecuted check
+Read the sites, as ordered. THE 28 NEVER-RUN SITES ACROSS 7 FILES WERE ALL GUARDS - every one a chk('...', False) inside a try whose
+call is supposed to raise, so "never ran" is their normal state and their absence is the pass. Classified by shape in core/pinrun.py
+(_is_guard), sites carry their kind, and the file line reports guards as a count, not as a problem:
+  test_precond1 20, test_refine1 11, test_prov1 10, test_sheet1 10, test_thresholds 5, test_iso1 3, test_cap_ellipse 2.
+So the honest number was always ZERO unexecuted checks, and the 28 was the counter's arithmetic, not the suite's fault. Same class as
+the 185/185 double count: when a count looks like a dead check, suspect the instrument first.
+LAW, from main, and it is the one that found this: A FIXED INSTRUMENT THAT REPORTS A WORSE NUMBER HAS FOUND WHAT THE BROKEN ONE COULD
+NOT SEE.
+Then the flip, on the corrected count: a file whose check sites did not all execute now REFUSES the gate. Proved twice, both exit 1
+naming the file - a chk(..., True) inside `if x > 5` with x=1 ("1 of 2 check site(s) NEVER RAN (line 3)"), and a pin nobody calls
+(0 of 1 executed). A guard is not counted as unexecuted, and a zero-site file is a refusal unless it is a NAMED exception:
+ZERO_SITE_OK = {core/test_cellalign.py: 'expression style: ok &= <cond>, ...'}. The tail of the pass line says both counts.
+Full set: 21 FILES, 460 ASSERTIONS EXECUTED, 0 unexecuted sites, 1 not counted (cellalign), seam 58.5 s, whole gate ~73 s.
+
+## 19:31 - fold_probe: two files, one name, do not merge
+core/fold_probe.py (89 lines) and scripts/fold_probe.py (11 lines). Different files, no import by name, do not merge. Not renamed:
+another agent's notes cite the paths, and a rename is not a small safe fix.
+
+## 19:31 - a binary is now opened at COMMIT time, from the STAGED bytes
+The truncated export was written, staged, committed and pushed without anything opening it; the first reader was a gate in somebody
+else's clone. Validating on the way out is too late. gate.py --staged opens the staged bytes of every binary artefact this commit
+adds or CHANGES - a pass rewrites its export in place, so M is the common case and an added-only check would miss the fault that
+started this - reads the index blob, and prints "staged blobs: N checked, K would not open" plus "BROKEN <path>: <exception> (5.89
+MB)". commit.sh runs it before `git commit`, exits 7 with the named file, and a 20 s bound that expires says so rather than blaming a
+blob. Cost: milliseconds, this commit's paths only, never history.
+LIMIT, in the function: structural - the archive opens and its container directory reads; it does not decompress every member.
+Pinned in core/test_gate_staged.py: the STAGED bytes are what is read (a good working copy does not save the commit), the failure
+names path, exception and size, a staged text file is not counted, a bad file that is NOT staged is not counted, and the exact
+command commit.sh runs exits 1 - then exits 0 once the whole file is staged.
+LAW, from main: A BINARY THAT IS ONLY VALIDATED ON THE WAY OUT IS VALIDATED TOO LATE.

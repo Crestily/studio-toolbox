@@ -5,7 +5,7 @@
 #   1. file named by $STUDIO_GH_TOKEN      2. /tmp/github_pat      3. `tools vault write-file` (only if `tools` runs in this box)
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
 # Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed), 5 mesh gate blocked,
-#             6 pin gate blocked (a pin that was green at the baseline is red now).
+#             6 pin gate blocked (a pin that was green at the baseline is red now), 7 a staged blob does not open.
 # Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
 # under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
 # and retries in a FETCH-REBASE-PUSH loop (up to MAX_PUSH_TRIES, default 5). It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
@@ -49,6 +49,24 @@ BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
 if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
   "${G[@]}" reset -q -- docs/LOG.md
   echo "NOTE: docs/LOG.md changes NOT committed. Rule: nobody edits docs/LOG.md - append to your own LOG_<subject>.md at the repo root." >&2
+fi
+# STAGED BLOB CHECK (milliseconds, before the commit exists): a binary validated only on the way out is validated too late. The
+# truncated export was written, staged, committed and pushed without anything opening it, and the first thing to read it was a gate
+# days later in somebody else's clone. This opens the staged bytes of every binary THIS commit adds or CHANGES - a pass rewrites its
+# export in place, so a modified npz is the common case and a check on new paths only would miss it - and it looks at this commit's
+# paths only, never at history, so it costs milliseconds. The bound is 20 s and a bound that expires says so instead of blaming a blob.
+if [ -f "$ROOT/scripts/gate.py" ]; then
+  staged_out="$(cd "$ROOT" && timeout 20 python3 scripts/gate.py --staged 2>&1)"; _sbrc=$?
+  if [ "$_sbrc" = "124" ]; then
+    echo "COMMIT BLOCKED: scripts/gate.py --staged exceeded its 20 s bound. Nothing was committed." >&2
+    exit 7
+  fi
+  if [ "$_sbrc" != "0" ]; then
+    echo "$staged_out" >&2
+    echo "COMMIT BLOCKED BY scripts/gate.py --staged (exit 7): a binary this commit stages does not open. Nothing was committed, so no half-written blob entered the object store." >&2
+    exit 7
+  fi
+  printf '%s\n' "$staged_out" | tail -1
 fi
 "${G[@]}" commit -q -m "$MSG" || echo "nothing new to commit (pushing any earlier local commits)"
 # PROVENANCE: if this commit touched core/, say so with the hash, because it invalidates every number measured before it.
