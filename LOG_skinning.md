@@ -360,3 +360,18 @@ resolution fault, and the fix is a physical separation by design.** Refining fur
 
 Also: the scene now builds lazily. With the limit cap a full build costs over 100 s, and every tool importing the scene
 paid it at import - the branch-gap tool timed out three times on the import, not on its own work.
+
+**The direction was dominating, not the sampling.** The same point reads 37 um at 0.02 mm steps along y, 21 um at
+0.002 mm steps along y, and 45 um along the gradient normal (normal -0.311, 0.950, -0.005). The normal is the honest
+direction and 45 um is the number: 0.025% of a 180 mm body. Convergence in sampling is not convergence in direction, and
+a later reader must not take 45 um as settled when only the direction was fixed.
+
+**Tangency is a finding, not a pass. The open work is the design fix: a physical separation in the collar-to-neck
+transition, and the number it has to beat is 45 micrometres.** No finer measure will separate the sheets; a finer measure
+would only locate the contact better.
+
+**The import-time build was the real infrastructure fault behind the three timeouts.** A module that builds its object at
+import charges every importer, and the bill lands on whoever measures last: the branch-gap tool was billed for a 100 s
+build it never asked for. Lazy build through a module `__getattr__`, with `PARTS` lazy too because it read the mesh at
+module level and defeated the wrapper. Same family as core41's silent ROUND -> FLAT: the thing that reports is not the
+thing that broke, and a cap that changes its own construction is a wrong answer wearing the right label.
