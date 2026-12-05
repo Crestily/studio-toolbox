@@ -1064,3 +1064,15 @@ TESTS: core/test_bool1_inside.py ALL OK; core/test_bool1_doubled.py ALL OK.
    slab (1000 of 1000 each, same as parity), and on a mesh with a duplicated face (2000 of 2000; parity is also unaffected because a
    duplicated face adds two crossings, so the parity is unchanged). I have NOT produced a case where parity fails and inside_sdf
    succeeds, so the claim I can defend is: no ray direction exists to be grazed, and it agrees with parity everywhere I have measured.
+
+## 5:01 PM - the measured case: parity misclassifies rays through a shared edge, the signed-distance test does not
+
+480 query points, each whose ray passes EXACTLY through a box edge (truth is three inequalities, no mesh involved):
+  parity:            411 of 480 correct, 69 MISCLASSIFIED (14%)
+  inside_sdf:        480 of 480 correct
+That is the eagle's signature - a fraction of points near edges flipping - reproduced on a case with an independent truth. The earlier
+agreement tests (box, thin slab, doubled face, 1e-4 either side) showed no failure because none of them made a ray pass through an
+edge; this one does, and it separates the two instruments. So the signed-distance test is not merely structurally free of ray
+direction: it is measurably correct where parity is measurably wrong.
+PINNED in core/test_bool1_inside.py (both halves: sdf exact, parity wrong, so a future change that makes parity right or sdf wrong
+will show).

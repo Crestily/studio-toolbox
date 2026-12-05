@@ -86,5 +86,22 @@ for label, div in (('fine 1.5 mm', (13, 13, 1)), ('coarse 14 mm', (1, 1, 1))):
         ck('coarse mesh: interior points still answered correctly (grazing is the failure, not coarseness)', agree == len(pts),
            'agreement %d of %d' % (agree, len(pts)))
 
+
+
+# 6. THE MEASURED CASE: rays that pass EXACTLY through a shared edge. Parity counts a crossing on a shared edge once or not at all, so
+#    it misclassifies; the signed-distance test has no ray and gets all of them right. This is the eagle's signature - a fraction of
+#    points near edges flipping - reproduced on a case where the truth is three inequalities.
+Rd = B._rot(); ray = Rd.T @ np.array([0.0, 0.0, 1.0]); ray = ray / np.linalg.norm(ray)
+box = B.box((0, 0, 0), (4, 4, 4)); Vb, Fb = B._asmesh(box)
+edge_pts = np.array([[2, 2, z] for z in np.linspace(-1.8, 1.8, 60)] + [[2, y, 2] for y in np.linspace(-1.8, 1.8, 60)])
+pts = np.vstack([e[None, :] - t * ray[None, :] for e in edge_pts for t in (0.5, 1.0, 2.0, 4.0)])
+truth = np.all(np.abs(pts) <= 2.0, axis=1)
+sdf_in, _ = B.inside_sdf((Vb, Fb), pts)
+par_in = B.inside((Vb, Fb), pts, control=False)
+ck('edge-grazing rays: signed-distance test is exact (%d of %d)' % (int((sdf_in == truth).sum()), len(pts)),
+   int((sdf_in == truth).sum()) == len(pts))
+ck('edge-grazing rays: parity misclassifies %d of %d (the eagle signature)' % (int((par_in != truth).sum()), len(pts)),
+   int((par_in != truth).sum()) > 0, 'parity correct %d of %d' % (int((par_in == truth).sum()), len(pts)))
+
 print('\n%s' % ('ALL OK' if not bad else 'FAILURES: %s' % bad))
 sys.exit(1 if bad else 0)
