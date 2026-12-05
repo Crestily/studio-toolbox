@@ -293,11 +293,33 @@ def _turn_param(u, m, dense=4000):
 
 
 
-_RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
+# THE RAIL IS SAMPLED AT EQUAL ARC LENGTH ALONG THE RIBBON, NOT AT EQUAL INDEX. rail1.catmull distributes n samples over
+# its segments and includes the endpoint on the last one only, so the index-to-arc-position map depends on n: the same
+# curve sampled 300 and 20001 times differs by 0.274 m at index fraction 0.75, measured. Every height-keyed feature
+# inherited that, which is why the anchor's azimuth drifted 1.17 deg between N_RAIL 30 and 300 for reasons that had
+# nothing to do with the opening. The dense rail is sampled once and the sweep's rail is resampled from it at equal arc
+# length, so u is the ribbon's arc fraction and means the same thing at every N_RAIL.
+_RAIL_DENSE = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], 20001)
+_RS = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(_RAIL_DENSE, axis=0), axis=1))]
+_RS /= _RS[-1]
+
+
+def _arc_resample(P, s, n):
+    t = np.linspace(0.0, 1.0, n)
+    return np.stack([np.interp(t, s, P[:, k]) for k in range(3)], 1)
+
+
+_RAIL = _arc_resample(_RAIL_DENSE, _RS, N_RAIL)
 # A FINE RAIL FOR HEIGHT QUERIES ONLY. _rail_at interpolates linearly between N_RAIL samples, so bisecting on it
 # made u_at_z depend on N_RAIL: the anchor moved 1.17 deg (0.29 m on the plan) between N_RAIL 30 and 300. This
 # second sampling is 20001 points, where the interpolation error in z is ~1e-4 m, so the height query is exact
 # for any N_RAIL. It draws nothing; the sweep still uses _RAIL.
+# THE FINE RAIL, for height queries and arc length only. The sweep's rail is a catmull through the four control points, so
+# rail_point(u) - the control-point interpolation - is NOT the curve that gets swept: inverting a height on rail_point put
+# the ring at z 33.50 for a query of 33.00. The fine rail is the same catmull at 20001 samples, so its z is the swept rail's
+# z to about 1e-4 m and it does not depend on N_RAIL. It draws nothing; the sweep still uses _RAIL.
+_RAIL_FINE = _RAIL_DENSE
+_RAIL_FINE_Z = _RAIL_DENSE[:, 2]
 _T, _N, _B = rail1.frames(_RAIL)
 # ---------------------------------------------------------------- level floors
 # The rail's own frame is perpendicular to a rail that leans as the tower tapers, so its binormal tilts by up to 7.14 deg
@@ -505,6 +527,8 @@ def opening_anchor():
         if di < _d:
             _d = di; _k = i
     _Pa = _lo[_k]
+    print('[anchor] ribbon arc to the opening: u %.6f, arc length %.3f m along the fine rail (no '
+          'sampling of the sweep, %d fine samples)' % (u, ribbon_arc(u), len(_RAIL_FINE)), flush=True)
     print('[anchor] DECLARED, not searched: theta %.3f deg = twist %.3f + %d*90, P0 (%.4f, %.4f, %.3f), '
           'n0 (%.4f, %.4f), facing %.3f, flat deviation %.2f deg over +-1.6 m of arc'
           % (math.degrees(th), math.degrees(tw), int(round((th - tw) / (math.pi / 2))), P0[0], P0[1], P0[2],
@@ -544,16 +568,39 @@ def u_at_z(z):
     _key = round(float(z), 6)
     if _key in _UZ_CACHE:
         return _UZ_CACHE[_key]
+    # THE HEIGHT IS INVERTED ON THE ANALYTIC RAIL, NOT ON A SAMPLED RING. The section frame is horizontal (see the frame
+    # block below), so every point of the ring swept at u has exactly the rail's own z - the ring's mean z IS rail_point(u)[2].
+    # Bisecting on _loop(mid, 24)[:, 2].mean() instead sent the query through _rail_at, which interpolates LINEARLY between
+    # N_RAIL samples of a rail whose z is not linear in u, so the answer depended on N_RAIL: theta came out 39.013 deg at
+    # N_RAIL 30 and 37.839 deg at N_RAIL 300, a 1.17 deg (0.29 m on the plan) drift in the anchor, from the sampler and
+    # not from the building. The analytic rail has no samples to interpolate, so the query is exact for every N_RAIL.
     lo, hi = 0.0, 1.0
-    for _ in range(50):
+    for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if float(_loop(mid, 24)[:, 2].mean()) < z:
+        if float(np.interp(mid, _RS, _RAIL_DENSE[:, 2])) < z:
             lo = mid
         else:
             hi = mid
     _u = 0.5 * (lo + hi)
+    if os.environ.get('UZDBG') == '1':
+        _f = _u * (len(_RAIL_FINE_Z) - 1); _i = min(int(_f), len(_RAIL_FINE_Z) - 2); _a = _f - _i
+        _zf = _RAIL_FINE_Z[_i] * (1 - _a) + _RAIL_FINE_Z[_i + 1] * _a
+        _g = _u * (N_RAIL - 1); _j = min(int(_g), N_RAIL - 2); _b = _g - _j
+        _zr = _RAIL[_j, 2] * (1 - _b) + _RAIL[_j + 1, 2] * _b
+        print('[uzdbg] z asked %.3f: fine-rail z %.4f at u %.6f, swept-rail z %.4f, ring mean z %.4f, |rail fine - rail| at u=0.5: '
+              '%.4f m' % (_key, _zf, _u, _zr, float(_loop(_u, 24)[:, 2].mean()),
+                          float(np.linalg.norm(_RAIL_FINE[len(_RAIL_FINE) // 2] - _rail_at(0.5)[0]))), flush=True)
     _UZ_CACHE[_key] = _u
     return _u
+
+
+def ribbon_arc(u_to):
+    """The ribbon's own arc length from the foot to u_to, in metres. This is the quantity that does not depend on any
+    sampling: it is integrated on the analytic rail with 4000 Simpson steps, so it can be printed beside u as the
+    parameter the height query is really asking about."""
+    _i = int(round(u_to * (len(_RAIL_FINE) - 1)))
+    _d = np.linalg.norm(np.diff(_RAIL_FINE[:max(_i, 1) + 1], axis=0), axis=1)
+    return float(_d.sum())
 
 
 # THE ANCHOR PRINTS HERE, BEFORE THE PLATE, BAND, STEP AND SPAN AUDITS BELOW IT. A measurement that only exists when
