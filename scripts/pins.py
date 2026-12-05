@@ -191,6 +191,16 @@ def scope_pins(pins, base):
             reasons[pin] = 'the pin file itself'
         else:
             skipped.append(pin)
+    # THE COVERAGE CHECK IS ALWAYS IN SCOPE. Its subject is which test files EXIST, not what changed, and its imports (glob, os, re)
+    # never meet a diff, so scope selection skipped it on exactly the diffs it exists to catch: a lane added a test file nothing
+    # registered, saw every unit green, and pushed a red trunk (found by the kernel lane at 09:12; origin d68b086 had to register
+    # two files). It costs 0.1 s. Forced in here rather than special-cased in the gate so the SCOPE line names it and its reason.
+    _cov = 'scripts/check_pins_coverage.py'
+    for _q in list(skipped):
+        if _q.endswith(_cov):
+            skipped.remove(_q)
+            out.append(_q)
+            reasons[_q] = 'ALWAYS IN SCOPE: it checks which test files exist, not what changed'
     # NOTHING IN THE DIFF TOUCHES A PIN. Running all 20 anyway would make a docs commit pay 90 s for a test that cannot see it; running
     # nothing silently would be a pass over nothing. So it runs nothing and SAYS SO, on the same line as the pass.
     if not out:
