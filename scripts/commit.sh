@@ -384,9 +384,12 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
 echo "RE-CUT PATH: ${_raise} re-cut(s) this run; the path has only been seen to fire when that number is above zero." >&2
 echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
   _gate_out=""; _pin_out=""; _failed=""; _report=""
+  # EACH UNIT REPORTS THE MOMENT IT FINISHES. The report used to be printed once, after the loop, so a run killed from outside
+  # (a call window, a wrapper timeout) printed nothing about the units that HAD run: "I did not look" and "I looked" read the same.
+  _rep() { _report="${_report}$1"$'\n'; printf '%s\n' "$1" >&2; }
   for _u in $_seq; do
     if _done_p "$_u" "$_state"; then
-      _report="${_report}unit ${_u}: already ran on this tree (not re-run) - $(_did_p "$_u" "$_state")"$'\n'
+      _rep "unit ${_u}: already ran on this tree (not re-run) - $(_did_p "$_u" "$_state")"
       continue
     fi
     _e="$(_est_of "$_u")"
@@ -429,7 +432,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
         ;;
     esac
     _took=$(( $(date +%s) - _t_u ))
-    _report="${_report}unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s)"$'\n'
+    _rep "unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s)"
     _f="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, \([0-9]*\) FILES.*/\1/p' | tail -1)"
     # THE ASSERTION COUNT IS NOT NEXT TO THE FILE COUNT. The line reads 'ALL OK, 3 FILES IN SCOPE, 21 SKIPPED BY SCOPE, 0 EXPECTED
     # RED, 12 ASSERTIONS EXECUTED, ...', so an extraction anchored on 'FILES, <n> ASSERTIONS' matches nothing and returns 0 - and a
@@ -440,7 +443,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     # THE COUNTS ARE PART OF A VERDICT, SO ONLY A UNIT THAT RETURNED ONE GETS THEM. A killed unit has no count: printing
     # "0 files, 0 assertions executed" for it reads as a measured zero, which is the same false-green as a gate that reports its
     # own silence. A killed unit says so and says nothing about what it looked at.
-    case "$_u" in pin*) [ "$_rc" = "0" ] && _report="${_report}unit ${_u}: ${_f} files, ${_a} assertions executed"$'\n' ;; esac
+    case "$_u" in pin*) [ "$_rc" = "0" ] && _rep "unit ${_u}: ${_f} files, ${_a} assertions executed" ;; esac
     if [ "$_rc" = "0" ]; then
       printf '%s %s %s\n' "$_u" "$_f" "$_a" >> "$_state"
       [ "$_u" = "mesh" ] && printf '%s\n' "$_took" > "$_mesh_cost_file"
@@ -448,7 +451,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
       _failed="$_u"; break
     fi
   done
-  printf '%s' "$_report" >&2
+  # (units were already printed as they finished by _rep)
   _missing=""
   for _u in $_seq; do _done_p "$_u" "$_state" || _missing="$_missing $_u"; done
   if [ -n "$_failed" ]; then
