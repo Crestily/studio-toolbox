@@ -863,3 +863,20 @@ new file instead of silently overwriting the one a previous report pointed at - 
 core/test_sheet1.py pins it: the untagged name must not survive, the tag must be the hash of the file's own bytes, and without the flag the name is
 exactly what the caller asked for. Sheet of record is now scenes/renders/tower_sheet_p5_f2a4ea06_78781eb6.png (body f2a4ea06, content 78781eb6),
 title carries height 32.00 m and the body hash, declared block carries "height, total 32.00 m".
+
+### THE SHEET OF RECORD IS A REPAIRED BODY, AND WITH THE REPAIR OFF THE TOWER DOES NOT CLOSE
+Bisect: the last bool1 that builds this scene is 312cd50 (18:04); ff78ea5 (18:07) is where it stops, because that commit flipped _repair off by
+default. 7e7b8c3 only changed the shape of the refusal that follows, so the boolean builder's change did not break my scene - it exposed what my
+scene was already doing. (Corrects an earlier line in this log and in a report to main that blamed 7e7b8c3.)
+Measured in a worktree pinned at 312cd50 with bool1._repair wrapped: the sheet's own build calls it SEVEN times, once per boolean stage, and it
+changes the face count at five: 14593->14594, 28652->28620, 11661->11654, 22918->22894, 9008->9008, 18092->18080, 12510->12512. Final body
+82102 faces. Every number on the sheet of record - 123153 edges, 659 folds, 12 duplicate faces, the 0.52 mm weld move, every wall figure - is a
+measurement of that repaired body, and at 312cd50 the repair ran silently whenever a result was not closed and manifold, so no log of mine could
+have shown it.
+With the repair skipped (a no-op in place of _repair) the same build REFUSES: 7 non-manifold edges, 13 edges with inconsistent winding, 25 boundary
+edges (holes), over-used edges {3 faces: 6, 4 faces: 1}, first at [-1.933, -13.207, 3.955] with three faces of 4.078e-06 to 5.621e-03 m2 in one
+component. So the object does not close honestly through this path, and the repair is load-bearing for the sheet existing at all.
+What follows for the record: the sheet cannot be read as a property of the geometry until the repair is either named on its face or removed from
+the construction. The 659 folds, the 12 duplicate faces and the 0.52 mm weld are now candidates for the repair's own handiwork, because a repair
+that deletes and adds faces is exactly the kind of step that produces all three. Nothing about WHERE the folds are survives as a statement about
+the object until the split is redone on an unrepaired body or the repair is named in the verdict line as part of the construction.
