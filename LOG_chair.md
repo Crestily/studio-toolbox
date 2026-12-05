@@ -481,3 +481,13 @@ timber series too. Below the seat, four leg loops of about 1000 mm2 each sum to 
 member; at 50 per cent the loop jumps to 202331 mm2, the seat; and the dish contour appears again at 52 per cent as a
 14144 mm2-class circle identified by area rather than by eye. The area progression annotates the largest section with its
 position, so the step is named rather than left to the reader.
+
+TWO THINGS THAT MAKE THE THREE NUMBERS READABLE. (1) The sphere's 14 reversals at 0.02 grey levels is the INSTRUMENT'S
+FLOOR at this cell, not a small ripple - it is what smooth means on this instrument. Stated as the floor, the solid
+field's 0.29 is a real signal at fifteen times it, not a judgement call about what counts as rough. (2) The PERIODS
+differ: 1.34 cells on the sphere against 1.90 and 1.91 on the chair. That is a second, free refutation of the extraction
+lattice - a periodic artefact of the grid would carry the SAME period in both builds, and instead the period moved with
+the field.
+
+GAP 3 IS A TOOLBOX FINDING, NOT A CHAIR FINDING. "A field offset is a distance only where |grad| = 1" now has two sites on
+one object - the cove and the seat pan - so it is a statement about the composition operators rather than about a feature.
