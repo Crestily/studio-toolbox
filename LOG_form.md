@@ -776,3 +776,27 @@ Order for the next pass:
      panel, and where the local radius falls below half the gap the lips cross. That has to be REFUSED before it is
      built, on the local curvature against the gap, in the same way the helix pitch was refused against the section's
      axial extent.
+
+## 16:31 correction: the metric is the diagnostic, the (s, d) frame is the answer
+
+The first fundamental form gives the LOCAL scale, so gap_uv varies along a seam: a constant-width strip in (u, v)
+cannot deliver a constant gap in metres, and correcting it point by point is still wrong at the next point. The
+correction is not the fix; it is the check.
+
+  THE FRAME: author the seam in (s, d), s = arc length ALONG the seam and d = geodesic distance ACROSS it, both on the
+  surface. In that frame E = 1, F = 0, G = 1 by construction, so gap_uv = gap_m exactly, everywhere, with nothing to
+  correct. A constant width in (s, d) IS a constant width in metres.
+
+  THE CHECK: measure the gap in metres at several points along each seam and expect THE SAME number, not a corrected
+  one. If the corrected and uncorrected numbers agree, the frame is sound. The metric stops being a thing to fight and
+  becomes the instrument that proves the frame.
+
+ONE LAW, TWO INSTANCES - logged once so it does not become two names for one rule:
+
+  A FEATURE CLOSES ON ITSELF WHEN ITS SIZE EXCEEDS TWICE THE LOCAL RADIUS OF CURVATURE.
+
+  blend agent: a fillet of radius r needs the solid at the junction at least 2r thick.
+  this scene:  a gap g on the concave side needs the local radius at least g/2, i.e. 2R >= g.
+
+Both are preconditions, applied before the geometry is built: the helix pitch refusal was the same family (pitch
+against the section's axial extent), and it is why that refusal was cheap.
