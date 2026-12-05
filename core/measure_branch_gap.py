@@ -23,13 +23,19 @@ pose, _ = HH.plant(net); net.pose(pose)
 F = net.field
 
 
+def fb(P):
+    """Field at many points in ONE call: the sweep field costs ~10 ms per call, so batching is the difference
+    between seconds and minutes."""
+    return np.asarray(F(np.atleast_2d(np.asarray(P, float))), float).reshape(-1)
+
+
 def f(p):
-    return float(F(np.asarray(p, float)[None, :])[0])
+    return float(fb(np.asarray(p, float)[None, :])[0])
 
 
 def gap_at(p, d, span=0.006, n=61):
     ts = np.linspace(-span, span, n)
-    vals = np.array([f(p + t * d) for t in ts])
+    vals = fb(p[None, :] + ts[:, None] * d[None, :])
     k = int(np.argmin(np.abs(ts)))
     if vals[k] <= 0:
         return 0.0
@@ -39,12 +45,15 @@ def gap_at(p, d, span=0.006, n=61):
     while hi < n - 1 and vals[hi + 1] > 0: hi += 1
 
     def root(a, b):
-        fa = f(p + a * d)
+        # both crossings bisected together: two points per evaluation instead of two calls per iteration
+        A = np.array([a]); B = np.array([b])
+        fa = fb(p[None, :] + A[:, None] * d[None, :])
         for _ in range(30):
-            m = 0.5 * (a + b); fm = f(p + m * d)
-            if (fm > 0) == (fa > 0): a, fa = m, fm
-            else: b = m
-        return 0.5 * (a + b)
+            M = 0.5 * (A + B)
+            fm = fb(p[None, :] + M[:, None] * d[None, :])
+            same = (fm > 0) == (fa > 0)
+            A = np.where(same, M, A); fa = np.where(same, fm, fa); B = np.where(same, B, M)
+        return 0.5 * (A + B)[0]
 
     return root(ts[max(lo - 1, 0)], ts[lo]) * -1 + root(ts[hi], ts[min(hi + 1, n - 1)])
 
