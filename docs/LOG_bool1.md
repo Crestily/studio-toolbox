@@ -4965,3 +4965,42 @@ expensive. The cap is put back afterwards. The guard's coverage loop was also na
 with the bounding-box test still deciding; L4's uncovered figure is identical to six significant figures before and after the
 narrowing, so it changes the cost and not the answer. The loop and its print now run only under `PASS_ACCOUNTING`, so the default
 pipeline pays nothing for the diagnostic.
+
+## 5:40 AM - THE LOSS MEASURE WAS A PARALLELOGRAM AREA, AND 50.0 PER CENT WAS THE TELL
+
+Every lost face's measure was `norm(cross(p1-p0, p2-p0))` - the PARALLELOGRAM area, exactly twice the triangle's - while every
+coverage figure in the file is a true area from `_tri_overlap_area`. The two were compared across a factor of two, with three
+consequences: coverage could never exceed 50 per cent of a lost face's measure; the uncovered total was therefore at least half the
+lost surface on every body; and the `tiled_by_committed_body` exemption, `coverage >= measure`, COULD NEVER FIRE - a guard that
+cannot pass, the same defect class as a guard that cannot fail.
+
+Measured on L4, coordinates taken inside the pass's own V at the moment of the call:
+
+| lost face | record measure | true triangle area | ratio | coverage | coverage / true area |
+|---|---|---|---|---|---|
+| (1123, 1061, 1130) | 8.893980e-06 | 4.446990e-06 | 2.000000 | 4.446990e-06 | 100.0 per cent |
+| (1063, 1135, 1061) | 2.159068e-05 | 1.079534e-05 | 2.000000 | 1.079534e-05 | 100.0 per cent |
+
+So the answer to the half-covered-face question is NEITHER hypothesis. It is not a split with a missing piece and it is not a piece
+at half its area: both faces are fully covered by the committed body, both are now exempt `tiled_by_committed_body`, and the
+uncovered surface on L4 is 0.000000e+00, not 1.524233e-05. The two dupe refusals lost nothing, which is what the dupe mechanism
+entry always claimed.
+
+THE BALANCE IDENTITY WAS NOT AFFECTED, and the terms are why: it is computed from `_a_lost = _mfun(_F0[lost_i])` and
+`_a_add = _mfun(_Aadd2)` with `_mfun = 0.5 * norm(cross(...))` (lines 1217-1218), against the net `_a1l - _a0l` (lines 1215-1216),
+same convention. `_lostm` never entered it; it entered only the retired cross-frame subtraction `_unrec` and the uncovered sum.
+Measured residual `added - lost - (area_after - area_before)` on all fifteen L4 accounting records: largest 9.9e-16 against terms of
+order 1e-2. The identity stands.
+
+WHERE THE 1.229750e-02 REALLY COMES FROM. It is a record on the CAPTURED RAW PAIR (`_bool_once(A, B)`: 5391 faces, 21 boundary
+edges, a body that does not close), not on the pinned target. Corrected, that record reads uncovered 6.057525e-03 of 6.243887e-03
+over 7 faces. The closed pinned target (`_bool_once(A, A + trio)`: 7382 faces, 0 boundary edges) produces NO record at all - it
+loses no face and has no uncovered surface. Both half constructions likewise produce none.
+
+FAMILY MEMBER 6, and the reason this took four minutes to see: A NUMBER THAT LANDS EXACTLY ON THE BOUNDARY OF WHAT IS POSSIBLE IS A
+CONVENTION SHOWING THROUGH, NOT A MEASUREMENT. Exactly 50.0 per cent on both faces was the half a doubled measure must produce. It
+sits beside the id-triple error: both are an instrument reporting on itself rather than on the body.
+
+NOT FIXED, recorded: the cleanup's own area filter `_delivered` compares the same parallelogram area against `tol^2 * 0.01`, so it
+keeps faces with a true area above half that threshold. Changing it changes which faces the pipeline delivers, which is not this
+night's work; it is written down here so the number is not mistaken for a true-area filter later.

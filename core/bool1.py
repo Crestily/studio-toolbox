@@ -1105,8 +1105,16 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 # A zero contribution with NEITHER exemption is a REAL LOSS: the body shrank and nothing put the geometry back.
                 # It is recorded with what changed, printed, and counted on the test's verdict line.
                 _p = V[F[f]]
-                _meas = float(np.linalg.norm(np.cross(_p[1] - _p[0], _p[2] - _p[0])))
-                _thr = tol * tol * 0.01
+                # THE MEASURE IS THE TRIANGLE'S OWN AREA, NOT THE PARALLELOGRAM'S (measured 5:38 AM, L4). `norm(cross(...))` without
+                # the half is twice the area, and every coverage figure in this file is a true area, so the two were being compared
+                # across a factor of two: coverage could never exceed 50 per cent of a lost face's measure, the uncovered total was
+                # always at least half the lost surface, and the `tiled_by_committed_body` exemption below - coverage >= measure -
+                # COULD NEVER FIRE AT ALL, which is why two fully covered faces on L4 were reported as lost with no exemption. Both
+                # L4 faces read 2.000000 on measure/area and 100.0 per cent on coverage once the convention matched. The threshold
+                # is halved with it, so exemption (c) exempts exactly the faces it exempted before: the cleanup's own delivery
+                # filter compares the parallelogram against tol^2*0.01, i.e. a true area against half that.
+                _meas = 0.5 * float(np.linalg.norm(np.cross(_p[1] - _p[0], _p[2] - _p[0])))
+                _thr = 0.5 * tol * tol * 0.01
                 # A MID-LOOP NUMBER IS A MEASUREMENT OF WHERE THE LOOP HAD GOT TO, NOT OF WHAT THE PASS DID (main, 3:53 AM). The
                 # coverage test used to run HERE, against a body still under construction: the pieces that tile this face are added
                 # later in this round or in a later round, so at this moment they are absent and the guard called a split a loss. It
