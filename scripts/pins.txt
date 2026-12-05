@@ -3,6 +3,9 @@
 core/test_patch_tri.py  # 0.1 s: patch_tri keeps every boundary sample it is given, including collinear ones in parameter
                         # space. This is the F1 fix's own pin and it was ALSO outside this list until check_pins_coverage.py
                         # was written at 07:58 and named it - the second invisible pin of mine in one night.
+scripts/test_quad_analytic.py  # 4.2 s: the volume quadrature against a CLOSED FORM (plane over a disc = k*c*pi*r^2).
+                              # FINDING: the straddling-cell rule is first order (ratios 0.55), so the reference the shell's
+                              # tolerance is judged against carries an O(h) bias of 9.5e-3 on a volume of 0.785 at N=200.
 scripts/check_pins_coverage.py  # 0.1 s: every core/test_*.py is either in this file or recorded in
                                 # scripts/pins_invisible_baseline.txt, and a NEW invisible one fails the gate by name. Written because
                                 # core/test_split_loop.py was pushed outside this file at 07:41 - the lesson did not catch it, a check does.
