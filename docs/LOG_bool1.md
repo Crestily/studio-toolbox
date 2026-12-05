@@ -1651,3 +1651,36 @@ AND THE SAME LAW CATCHES THE LADDER: the tangent test still passes, but its own 
 1". The clean count there is the NUDGE's count - the retry ladder moves the cutter by up to 4e-5 of the scene scale and then reports 0/0.
 By main's law that is a measurement of the nudge, not of the build, and it is the next thing that has to be either justified as a placement
 correction (which is what a nudge claims to be) or reported as one more repair wearing the build's name.
+
+## 6:09 PM - STAGE ATTRIBUTION: the assembly is clean, _fix_tjunctions CREATES the same-direction doubling
+
+Main's question was whether the assembly keeps an original it should drop, or keeps two overlapping pieces. Neither: the pieces are
+clean, and the doubling is manufactured afterwards. Measured by stopping _cleanup at each stage on the step-1 pair union (64x18 lift 1.6,
+blades 0 and 1), counting over-used edges, of which how many have two faces traversing in the same direction, plus boundary edges:
+
+  stage                            faces   over-used   same-dir   boundary   nm   flip
+  1 pieces as assembled            10984        0           0       32952      0     0
+  2 + weld (wtol 1.43e-06)         10836        2           2        1764      2     2
+  3 + area filter tol*tol          10834        2           2        1768      2     2
+  4 + _fix_tjunctions              11572      104         104          37    104   146
+  5 + area filter 0.01 tol*tol     11542       78          78          34     78   111
+  6 + duplicate-triple drop        11497       37          37          49     37    44
+
+THE PIECES ARE CLEAN: 10984 assembled triangles with ZERO over-used edges. Every edge is unpaired at that stage because the pieces carry
+their own vertex indices, so the count says nothing about geometry - but it does say the assembly emitted no doubled face of its own.
+Weld reveals 2. Then _fix_tjunctions takes those 2 and produces 104, and every one of the 104 is a same-direction doubling: the splitter's
+output is what puts two faces on the same side of an edge. The two later filters knock it down (104 -> 78 -> 37) without ever removing the
+class, which is why the count I have been staring at all night is 36 or 37 and why no amount of splitting fixes it: the splitter is the
+producer.
+
+AND THE DUPLICATE-TRIPLE DROP IS DESTRUCTIVE, not a cleanup: stage 5 to 6 removes 45 faces and 37 over-used edges survive, which means
+_fix_tjunctions emits triangles with IDENTICAL vertex triples and the drop removes BOTH copies (`F[cnt[inv] == 1]`), turning a doubled
+face into a hole. That is the mechanism behind the 49 boundary edges beside the 37 over-used ones: the filter is answering a duplication
+question with a deletion.
+
+SO THE NEXT FIX IS IN _fix_tjunctions AND IT IS A CORRECTNESS FIX, NOT A REPAIR: it must not emit a triangle that already exists, and it
+must not emit two triangles covering the same side of an edge. Both are index-level checks against the faces it is about to add, cost
+nothing, and change no coordinate. The duplicate-triple drop then has nothing to drop, which is what a filter should look like.
+
+Also noted for the audit main asked for (repair on/off per scene, one line each): the pieces-clean result above means the audit must be run
+on the same stage boundaries, because a scene whose _repair delta is zero can still have had its geometry decided by _fix_tjunctions.
