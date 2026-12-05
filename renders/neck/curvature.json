@@ -1,0 +1,55 @@
+{
+ "mesh": "/tmp/head_sym_v2.npz",
+ "cell_mm": 1.6,
+ "column_keys_mm": [
+  0.0,
+  -174.0,
+  -183.5,
+  -193.0,
+  -202.5,
+  -212.0,
+  -221.5,
+  -231.0,
+  -240.5,
+  -250.0,
+  -285.0,
+  -295.0,
+  -310.0
+ ],
+ "column_hw_mm": [
+  0.049,
+  0.049,
+  0.05835362953709372,
+  0.07527326280831646,
+  0.09520128258399427,
+  0.11562450458982802,
+  0.13456505935065216,
+  0.15025792369797722,
+  0.16099506456704749,
+  0.165,
+  0.165,
+  0.132,
+  0.07425000000000001
+ ],
+ "keys_in_visible_neck": 0,
+ "keys_in_visible_neck_at_mm": [],
+ "envelope_bins": 601,
+ "envelope_w_mean_mm": 49.0,
+ "envelope_w_spread_mm": 0.0,
+ "envelope_slope_mm_per_mm": -1.9582847366432933e-16,
+ "residual_rms_mm": 0.0,
+ "residual_max_mm": 7.105427357601002e-15,
+ "envelope_fft_period_mm": null,
+ "envelope_ac_period_mm": null,
+ "envelope_ac_value": 0.9916805324459235,
+ "curvature_max_per_mm": 0.0,
+ "curvature_rms_per_mm": 0.0,
+ "flat_to_mm": 7.105427357601002e-15,
+ "keys1_band": {
+  "modes": {
+   "linear": "jumps 0.0000, overshoot 0.0000 mm",
+   "pchip": "jumps 0.0000, overshoot 0.0000 mm",
+   "cubic2": "jumps 0.0000, overshoot 0.0000 mm"
+  }
+ }
+}
