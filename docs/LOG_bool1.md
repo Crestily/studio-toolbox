@@ -2296,3 +2296,17 @@ tonight withdrew was worth 39 of the 45 edges the cliff added.
 
 NOT CLAIMED: that 21 is the floor. origin/main is a tree that cannot rebuild this scene either; 21 is simply the best number any column has
 shown.
+
+## 7:27-7:29 PM - the pushed state, and the six edges split into the two commits that cost them
+
+shade1_building at the pushed tip a8dce91: 0 nm / 0 flip / 27 boundary / 5389 faces out, 104.6 s. IDENTICAL to pre-merge HEAD bb2389d, so
+the 89+13 commits the merge brought in do not touch this body and the pushed state is 27, not 21.
+
+THE SIX EDGES ARE NOT THE FLAG. 39bfc0d with RESTORE_REFUSED forced False gives 28 boundary / 5554 faces - the same 28 it gives with the
+flag on - so the restore-parent change costs nothing on this body and the +7 belongs to the other half of that commit, the separation of
+this-pass duplicates from original-face collisions. 43dc296 (the classification channel off by default) costs the next +7, 28 -> 35. The
+cliff 35 -> 66 at d5133ff was the narrowed duplicate guard, which tonight's revert removed.
+
+So the six remaining edges above origin/main's 21 sit in two FEATURE commits, and neither is a pure regression: 39bfc0d is what let the
+classification run at all, and 43dc296 is the commit that turned the channel off with its reason stated. Reverting either restores an old
+behaviour rather than removing a mistake - which is the case for fixing forward, not for reverting.
