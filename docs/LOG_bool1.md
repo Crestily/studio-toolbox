@@ -5463,3 +5463,30 @@ Sutherland-Hodgman clip in the residue's own plane) was run on all 42 accepted s
    still stand at pass end (case (a)) and to compare that count with the flag off and on. If the rule's benefit is fewer standing
    refusals, the rule is doing its job through the clause rather than through coverage, and the coverage question was the wrong question
    from the start.
+
+## 8:24 AM - WHAT THE RULE ACTUALLY DOES: NOT FEWER REFUSALS EITHER
+
+The other half of the attribution, and it removes the last easy explanation. Counted per step, same tree, same probe, flag off then on:
+the refused-piece records `FIX_LAST['refused']` keeps, and the pass records' `_skipped`.
+
+              step 1 refusals      step 2 refusals        step 1 open     step 2 open
+(0, 1, 2)     13 -> 12             110 -> 116             7 -> 4          20 -> 18
+(0, 2, 1)     18 -> 18             124 ->  88            16 -> 8          14 ->  3
+(1, 0, 2)     12 -> 12             114 -> 100             4 -> 3          20 -> 16
+(1, 2, 0)     30 -> 26              76 ->  58            12 -> 8          26 -> 14
+(2, 0, 1)     33 -> 30             114 -> 112            24 -> 13         25 -> 11
+(2, 1, 0)     24 -> 24              70 ->  72             0 -> 0          19 -> 14
+
+So the rule does NOT reduce standing refusals: step 1 is flat or slightly lower, step 2 is lower in three orders and HIGHER in two.
+`_skipped` is 0 in every pass of both modes, which is itself worth knowing: the refusal count lives in the refused-piece records and not
+in the pass bookkeeping, so "skipped" was never the population to count the clause's cost on.
+
+PUT TOGETHER WITH THE COVERAGE RESULT, the rule improves all twelve open-edge numbers and neither of the two explanations survives: the
+residues are not where the open edges are, and the refusals do not fall. What is left, and it is the only candidate standing, is that
+removing a sub-wtol piece and placing the full-size piece in its place changes the TILING locally - the residue's edges were part of the
+mesh's edge bookkeeping and the piece that takes its place carries a different set. That is a statement about which pieces are in the
+body, not about coverage and not about refusals, and it is testable: count the pieces in the committed body with the flag off and on, and
+the edges that change owner.
+
+NOT CLAIMED: that the rule is therefore correct. It improves every order and closes none, and a rule whose mechanism is unmeasured is not
+a rule anyone should ship. It ships off, as it has all night.
