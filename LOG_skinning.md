@@ -1120,3 +1120,37 @@ untouched, and the knee knob, the head and the withers notch are all still there
 Two things the image shows that the numbers did not: the front hooves read as short bells rather
 than as hooves with a coronet band, and the hind pair sits slightly further back than the front
 pair relative to the barrel. Neither is measured yet and neither is on the defect list.
+
+## One operator, two values: a hoof and a claw out of the same bone sweep
+
+scenes/hoof_claw.py is the general-primitive proof, and it is a test rather than a claim. Two
+bones go through the same Network, the same sweep and the same section machinery. The only
+difference between them is one optional argument.
+
+  A  hoof   path 46 mm, near vertical, end at the ground, CAP PLANE NAMED (0,0,0)/(0,0,-1)
+  B  claw   curved path, taper to a point, NO PLANE NAMED - the cap follows the curve
+
+MEASURED, h = 0.002, 7,690 v / 15,372 f, windows printed (x,y -80..80 mm for the hoof):
+
+  A at z =  1 mm   fore-aft 91.2   across 83.2   ratio 1.10
+  A at z = 10 mm             86.8          78.4          1.11
+  A at z = 25 mm             77.2          69.6          1.11
+  B tip: material reaches -0.0 mm past the last control point, half-width within 1 mm of it
+    0.45 mm - A POINT, and the tip lies on the curve, not on the path's chord.
+
+So: name the ground and the sweep is cut flat there, ratio 1.10 at the sole, which is a
+load-bearing foot; name nothing and the same sweep comes to a point that follows the curve,
+which is a claw. NO HOOF FLAG, NO CLAW FLAG, no branch on a bone's name anywhere - the parameter
+is the pair (point, normal) or its absence.
+
+RENDER: renders_skin1/hoof_claw_p1_d9887d8b.png, 950x620, side, clay, flat background,
+scripts/render2.py scenes/hoof_claw.py, point-splat path, --ss 1 --clay --flat-bg --no-bloom.
+Frame spans about 0.42 m across 950 px so 0.44 mm per pixel; the hoof's sole is 83 mm, about
+190 px, and the claw's tip is under a pixel - the tip is measured, not seen. The image shows the
+hoof standing with a hard flat bottom edge and the claw curving to a point above it.
+
+A FILTER FAULT OF MY OWN, logged because it produced a plausible number: the first tip statistic
+read 35.19 mm half-width, because I selected "the claw's vertices" by x > 4 mm and half the hoof
+sits at x > 4 mm. THE SELECTOR NAMED A REGION AND CALLED IT AN OBJECT. Fixed by selecting on the
+claw's own field being at the surface and the hoof's being clear of it; the answer moved from
+35.19 mm to 0.45 mm. An empty selector is not a zero and a loose selector is not a selection.
