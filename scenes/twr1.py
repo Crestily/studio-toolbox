@@ -433,7 +433,15 @@ def opening_anchor():
     u = u_at_z(OPEN_Z)
     tw = math.radians(TWIST_TOTAL_DEG) * u
     # THE EXTREMUM GUARD: the choice that DEFINES the feature prints its margin over the runner-up, and if that margin is
-    # zero within tolerance the feature is undefined on this section and the build stops. The deciding quantity here is
+    # zero within tolerance the feature is undefined on this section and the build stops.
+    # WHICH EXTREMUM DECIDES IS PART OF THE GUARD. Two quantities are candidates here: the facing and the flatness. The
+    # flatness cannot decide, because two flats of a four-fold section are equally flat by construction - its margin is
+    # 0.0000 deg on every build - so guarding flatness would stop every run on a parameter nobody cares about, and a guard
+    # that fires on a harmless parameter is a guard that gets switched off within a week. The facing decides, so the facing
+    # carries the guard. Do not simplify this back to "guard the extremum": guard the one that chooses.
+    # A MARGIN IS ONLY EVIDENCE IF THE RUNNER-UP IS A DIFFERENT CANDIDATE, so the angle between the two normals is printed
+    # beside the margin. 0.36 of a dot product between two walls 54 deg apart in plan means something; the same margin
+    # between two neighbouring sample points would mean nothing. The deciding quantity here is
     # the facing (the dot product of each flat's outward normal with -y), because that is the rule that picks the flat;
     # the flatness deviation is printed beside it with its own margin and is explicitly NOT the deciding one, since two
     # flats can be equally flat and the facing still separates them.

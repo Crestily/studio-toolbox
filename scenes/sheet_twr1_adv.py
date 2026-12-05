@@ -46,8 +46,8 @@ APART = float(WHERE.group(7))
 # THE SET IS FRONT, 45 DEGREES, PLAN. The section is four-fold, so side and back are the same silhouette as front at every
 # height and a reader comparing them is comparing nothing; at 45 degrees the section is seen corner-on and the panels
 # discriminate. The sentence about the near-identity stays on the sheet, because that is why the set changed.
-SRC = [('front', 'renders_adv1/pf2_front.png', 'front  az 0 deg'),
-       ('front45', 'renders_adv1/pg2_front45.png', 'front  az 45 deg'),
+SRC = [('front', 'renders_adv1/pf2_front.png', 'elevation  az 0 deg'),
+       ('front45', 'renders_adv1/pg2_front45.png', 'elevation  az 45 deg'),
        ('plan', 'renders_adv1/pf2_top.png', 'plan  from above')]
 
 panels = []
@@ -79,17 +79,60 @@ for key, path, label in SRC:
         print('[sheet] plan own scale %.3f px/m by camera geometry, resampled x%.4f to the sheet scale; plan width %.2f px = '
               '%.2f m against the mesh\'s own %.2f m (residual %.2f m)' % (own, PX_PER_M / own, _wpx, _wpx / PX_PER_M, PLAN_W_M, _wpx / PX_PER_M - PLAN_W_M), flush=True)
     m = 26
-    box = (max(0, xs.min() - m), max(0, ys.min() - m), min(im.width, xs.max() + m), min(im.height, ys.max() + m))
+    # NO MARGIN UNDER THE FOOT. A 26 px margin under the body is renderer-background grey (230,233,238) sitting on white
+    # sheet paper (255,255,255) and it reads as a bright band under the object - on a closed shell that looks like an open
+    # base. The panel is cropped flush at the subject's last row and the base line is drawn instead.
+    box = (max(0, xs.min() - m), max(0, ys.min() - m), min(im.width, xs.max() + m), min(im.height, ys.max()))
     hpx = int(ys.max() - ys.min() + 1)
     panels.append((key, im.crop(box), label, hpx, bg.astype(int).tolist()))
     print('[sheet] %-5s subject %d px = %.2f m at %.3f px/m  bg %s' % (key, hpx, hpx / PX_PER_M, PX_PER_M, bg.astype(int).tolist()), flush=True)
 
 # the aperture panel: its own camera, so its own scale, and it is a detail rather than a fifth elevation
-APC0 = Image.open('/downloads/renders_adv1/pg2_ap.png').convert('RGB')
-AP_D, AP_FOV, AP_DISP = 2.5, 58.0, 3
-AP_PPM_RENDER = APC0.width / (2.0 * AP_D * math.tan(math.radians(AP_FOV) / 2.0))
-APC = APC0.resize((APC0.width * AP_DISP, APC0.height * AP_DISP), Image.NEAREST)
-AP_PPM = AP_PPM_RENDER * AP_DISP
+# THE APERTURE IS DRAWN, NOT RENDERED. The render route is refused by the renderer's own point budget for this camera
+# (demand 3.8M points against 750k), and the only frame it would give was 170 px, speckled and 117 levels darker than
+# the elevations. A panel that needs a caption saying its own pixels are not real is not doing its job, so the opening
+# is drawn as a dimensioned elevation at a stated scale, from the numbers the build printed.
+F3 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 13)
+DRAW_PPM = 200.0
+DW, DH = int(round(3.8 * DRAW_PPM)), int(round(2.0 * DRAW_PPM))
+APC = Image.new('RGB', (DW, DH), 'white')
+_dp = ImageDraw.Draw(APC)
+_ox = DW / 2.0
+_oz = DH - int(round(0.55 * DRAW_PPM))
+
+
+def X(m):
+    return _ox + m * DRAW_PPM
+
+
+def Z(z):
+    return _oz - (z - SILL_Z) * DRAW_PPM
+
+
+_w2 = AP_W / 2.0
+_dp.rectangle([0, 0, DW, DH], fill='#e6e9ec')                                  # the wall field
+_dp.rectangle([X(-_w2), Z(HEAD_Z), X(_w2), Z(SILL_Z)], fill='#3d434b')          # the void
+_dp.rectangle([X(-_w2) + 7, Z(HEAD_Z) + 7, X(_w2) - 7, Z(SILL_Z) - 7], fill='#5b626c')   # the lining, seen through it
+for _z, _c, _lbl in ((HEAD_Z, '#1b3f7a', 'head %.3f m' % HEAD_Z),
+                     (HEAD_Z + MARGIN, '#7a1b1b', 'floor band %.3f m   HEAD MARGIN %+.3f m' % (HEAD_Z + MARGIN, MARGIN)),
+                     (SILL_Z, '#1b3f7a', 'sill %.3f m' % SILL_Z)):
+    _dp.line([(X(-_w2) - 100, Z(_z)), (X(_w2) + 100, Z(_z))], fill=_c, width=2)
+    _dp.text((X(-_w2) - 96, Z(_z) - 20), _lbl, font=F3, fill=_c)
+_dy = Z(SILL_Z) + 30
+_dp.line([(X(-_w2), _dy), (X(_w2), _dy)], fill='black', width=2)
+for _x in (X(-_w2), X(_w2)):
+    _dp.line([(_x, _dy - 7), (_x, _dy + 7)], fill='black', width=2)
+_wl = '%.2f m   (asked %.2f)' % (AP_W, ASK_W)
+_dp.text(((DW - _dp.textlength(_wl, font=F3)) / 2, _dy + 12), _wl, font=F3, fill='black')
+_hx = X(_w2) + 46
+_dp.line([(_hx, Z(HEAD_Z)), (_hx, Z(SILL_Z))], fill='black', width=2)
+for _z in (HEAD_Z, SILL_Z):
+    _dp.line([(_hx - 7, Z(_z)), (_hx + 7, Z(_z))], fill='black', width=2)
+_dp.text((_hx + 10, (Z(HEAD_Z) + Z(SILL_Z)) / 2 - 8), '%.2f m' % AP_H, font=F3, fill='black')
+_sb = DW - 24 - int(round(1.0 * DRAW_PPM))
+_dp.line([(_sb, DH - 18), (_sb + int(round(1.0 * DRAW_PPM)), DH - 18)], fill='black', width=4)
+_dp.text((_sb, DH - 38), '1 m at %.0f px/m' % DRAW_PPM, font=F3, fill='black')
+AP_PPM = DRAW_PPM
 
 F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 18)
 F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
@@ -111,11 +154,10 @@ lines = [
     'sill %+.3f m above the terrace at z 30.000. Sills and heads are LEVEL, as the reference picture shows and as level floor '
     'plates require; an opening on a twisted facade does not follow the ring.' % (HEAD_Z, SILL_Z, OPEN_H, MARGIN, SILL_ABOVE),
     'THE ANCHOR IS DECLARED, NOT SEARCHED: theta %.3f deg on the section, printed by the build before any audit runs.' % float(theta.group(1)),
-    'THE APERTURE PANEL IS A DETAIL, NOT A FOURTH ELEVATION: camera %.1f m out along the opening\'s own normal, lens %.0f deg, '
-    'its own %.1f px/m against the sheet\'s %.3f, and it is shown at %dx its render (%.1f px/m at render, nearest-neighbour, so no '
-    'pixel is invented).' % (AP_D, AP_FOV, AP_PPM, PX_PER_M, AP_DISP, AP_PPM_RENDER),
-    'THE THREE ELEVATIONS ARE NEAR-IDENTICAL BY CONSTRUCTION: the section is 4-fold, so front, side and back show the same silhouette at '
-    'every height - which is why a front/side comparison cannot detect the twist, and why the twist is measured on the anchor line instead.',
+    'THE APERTURE PANEL IS A DRAWING, NOT A FOURTH ELEVATION: its own %.0f px/m against the sheet\'s %.3f, and every line on it is a printed build number.' % (AP_PPM, PX_PER_M),
+    'WHY THESE TWO ELEVATIONS AND NOT THREE: the section is 4-fold, so a side or back elevation would repeat the az 0 silhouette at '
+    'every height - the comparison would compare nothing. At az 45 the section is seen corner-on and the twist is visible, which is '
+    'the only reason this pair discriminates. The twist itself is measured on the anchor line, not on a silhouette.',
     'NOT RESOLVED AT THIS SCALE: the %.2f m wall band is %.1f px and the ring tessellation is smaller still, so the horizontal texture in '
     'the elevations is aliasing and is not a picture of either feature. The opening is %.1f px wide on the front elevation: a number on '
     'this sheet, not a thing you can see.' % (OPEN_H, OPEN_H * PX_PER_M, AP_W * PX_PER_M),
@@ -170,14 +212,14 @@ for i, t in enumerate(_wrapped):
 ay = top + NLINE * 24 + 40
 img.paste(APC, (40, ay))
 dr.rectangle([38, ay - 2, 40 + APC.width + 1, ay + APC.height + 1], outline='#888')
-acap = ['APERTURE DETAIL  %.1f px/m  (NOT the sheet scale)' % AP_PPM,
-        'camera %.1f m out along the opening normal, lens %.0f deg, aimed at the hole centre' % (AP_D, AP_FOV),
-        'the %.2f m opening spans %.0f px in a %d px panel: the whole hole is in frame with margin' % (AP_W, AP_W * AP_PPM, APC.width),
-        'the render is %d px at %.1f px/m because the renderer\'s own point budget refused a bigger frame for this camera ' % (APC0.width, AP_PPM_RENDER),
-        '(demand 3.8M points against a 750k budget); the panel is enlarged nearest-neighbour, so no pixel is invented.',
-        'ITS BACKGROUND IS DARKER THAN THE ELEVATIONS\' (113,114,121 against 230,233,238): the aperture camera path shades the ',
-        'same clay against its own surround. The isolated dark speckles are the point rule at 61 px/m, not holes in the shell.']
-_avail = W - (40 + APC.width + 24) - 40
+acap = ['APERTURE  DRAWN ELEVATION at %.0f px/m  (NOT the sheet scale)' % DRAW_PPM,
+        'every dimension here is a number the build printed: %.2f m wide against %.2f asked, %.2f m high against %.2f asked' % (AP_W, ASK_W, AP_H, ASK_H),
+        'head %.3f, sill %.3f, floor band %.3f: the HEAD MARGIN %+.3f m is the gap from the head to the floor above it' % (HEAD_Z, SILL_Z, HEAD_Z + MARGIN, MARGIN),
+        'the opening centre sits %.3f m from the anchor the cutter was placed at: 0.2 px at this scale, so it is stated, not drawn' % APART,
+        'the sill stands %+.3f m above the terrace at z 30.000; the wall is %.2f m thick, so the void is %.2f m deep behind this face' % (SILL_ABOVE, T_, T_),
+        'DRAWN, NOT RENDERED: the renderer\'s own point budget refused this camera (3.8M points against 750k) and its only frame was',
+        '170 px, speckled and 117 levels darker than the elevations. A dimensioned drawing cannot be speckled, and needs no apology.']
+_avail = W - (40 + DW + 24) - 40
 _w = []
 for _t in acap:
     _w.extend(_wrap(_t, F3, _avail, _meas))
