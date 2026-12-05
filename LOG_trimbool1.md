@@ -643,3 +643,63 @@ converging to about -33.0, so the first-order rate comes from the collinear uv s
 that interior bisection cannot improve), not from too few of them.
 
 CLOCKS: build and check kept separate in every row above and never added. The build budget is 120 s; refine 7 is 52.18 s.
+
+## 07:54 - the loop measured: it converges at 0.23 per doubling, and the 1.4 per cent was my own reference's bias
+
+Ordered before the curved seam: rebuild the loop at three densities, run the shell at a fixed refinement for each, report the
+volume against loop density with the ratio. `scripts/trim1_loop_density.py`, refine 4, whole-loop patches, bases at refine 0,
+each new loop made by Newton-projecting every chord midpoint onto the intersection curve so it stays on the same curve:
+
+| loop samples | projection residual | faces | volume | change | ratio | boundary | non-manifold | closed | build s | check s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 71 | 9.25e-13 | 11,698 | 1885.7724 | - | - | 0 | 0 | True | 0.85 | 0.01 |
+| 142 | 8.92e-13 | 23,910 | 1886.3887 | +0.6162 | - | 0 | 0 | True | 1.82 | 0.01 |
+| 284 | 7.46e-13 | 48,334 | 1886.5353 | +0.1467 | 0.238 | 0 | 0 | True | 3.66 | 0.02 |
+| 568 | 5.83e-13 | 97,182 | 1886.5691 | +0.0337 | 0.230 | 0 | 0 | True | 7.97 | 0.04 |
+
+THE LOOP CONVERGES AT 0.23 PER DOUBLING - second order in the loop's own spacing - and the whole movement from 71 to 568
+samples is 0.80 mm3, 0.042 per cent, with the limit at about 1886.59.
+
+SO THE 1.4 PER CENT PER DOUBLING I WROTE INTO THE CLAIM'S NON-COVERAGES AT 07:48 WAS NOT A PROPERTY OF THE LOOP. It came from
+check 2's error series (-516.8 / -530.6 / -543.4 at 142 / 284 / 568 samples), which compared a REFINE-2 MESH against the lens
+reference and was therefore dominated by the mesh's own error, not by the loop - and against a reference that is itself retired
+for being 6.46 mm3 low (F3). I took a series that measured one thing and attributed it to another, which is F5 instance 3 in
+the family entry written above, and I did it in the very sentence where I was warning that the claim was conditional on the
+loop. The warning was right in shape and wrong in number, and the number was the part a reader would have used.
+
+THE HONEST SENTENCE, corrected and with its number:
+  The mesher is correct for a given loop: at refine 7 the closed shell is 0.1876 mm3 from an independent quadrature of the same
+  surface over the same loop (0.0099 per cent). The loop's own convergence contributes about 0.80 mm3 of movement between 71 and
+  568 samples and converges at 0.23 per doubling, so the body's volume is uncertain by about 0.8 mm3 from the loop alone - more
+  than the 0.5 mm3 tolerance - and the reference quadrature was itself computed over the 71-sample loop, so it carries the same
+  loop bias. Capability 3's volume claim is therefore CONDITIONAL ON THE LOOP until the quadrature is recomputed on a converged
+  loop and the shell rebuilt on it. That is a run, not a paragraph, and it is the next measurement.
+
+THE REFUSAL RULE, adopted from the relay and written here in the shape it was given:
+  A volume summed over an open body is a number, not a volume. The right response to an open body is to refuse to quote a
+  volume at all and report the boundary count as the blocker. This belongs under the entry already in this log - a status that
+  says OK over something it cannot guarantee - with one addition that matters more than the rule: the person who was misled was
+  not a future reader of the log, it was the person relaying the number onward within the hour. A number in this log does not
+  stay in this log. At 07:31 I quoted -0.2791 mm3 from a body with 8 boundary edges; it was relayed to the user as the volume
+  being inside tolerance and had to be corrected. The cost of a refused number is a delay; the cost of an unguaranteed one is
+  somebody else's correction.
+
+THE PAIR OF TOLERANCE BUGS, recorded together because both are a tolerance in the wrong place:
+1. Convergence gated on the BRACKET WIDTH. A bracket 1e-12 wide leaves a residual of slope x 1e-12 - measured 6.2e-11 at a
+   slope of about 60 on this cap - so the point passed as converged while sitting 6e-11 off the surface. The tolerance belongs
+   on the residual, and the bracket width only decides when to stop trying.
+2. A COORDINATE SWAP THAT INVERTED THE BRACKET. Putting the negative end first by swapping lo and hi as well as their values
+   made hi < lo, the width negative, the collapse test fire on iteration 1, and the routine return the bracket's own end point
+   as an answer. A converged-looking answer returned by a test that had nothing to converge. Fixed by comparing the new value's
+   sign against the low end's instead of against zero, so no swap is needed and none can desynchronise a value from its
+   coordinate.
+
+NEXT, stated before it is built: THE SEAM NEEDS A 1D BISECTION IN ITS OWN PARAMETER. The seam polyline is refined by bisecting
+each seam SEGMENT in the seam's free coordinate, each new point solved by split_loop's root find so it stays on the level set,
+and the new sample inserted on BOTH patches so the seam stays conforming. Predicted rate: 0.25 per doubling of seam samples
+(second order in the seam parameter) IF the slivers are the cause; if it stays at the 0.49 measured with uniform sampling, then
+the cause is the zero-area-in-uv triangles themselves and the fix is to put an interior vertex beside the seam rather than to
+bisect the boundary. The measurement that distinguishes them is the same sweep with conforming 1D bisection: a rate near 0.25
+means the seam was under-resolved, a rate near 0.49 means the collinear samples are structurally bad and no amount of sampling
+helps. That is why more samples did nothing (24 to 192 converge to the same -33.0): the samples were added UNIFORMLY along a
+line whose triangles are degenerate in parameter space whatever their count.

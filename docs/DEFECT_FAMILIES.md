@@ -158,3 +158,35 @@ Companion to F3 and F4, and all three are the same failure at different depths: 
 the wrong limit, F4 is a value that arrives at a limit the formula set rather than the body, F6 is a test that never had a
 limit to reach because its assertion is the construction. All three survive every internal check the method has, and all
 three are caught only by an independent route to the same quantity - a second measure the construction does not determine.
+
+---
+
+## F5. An artefact of the assembly read as a property of the body
+
+The thing being measured is built by an assembly - a harness, a workaround, a split, a parameter map, a projection - and a
+feature that belongs to the assembly is then read as a feature of the geometry. Nothing in the measurement is wrong: the
+number is real, it reproduces, and it moves the way the claimed cause would move it. What is wrong is the attribution. This is
+the family that costs the most time, because the artefact is stable, so every repeat measurement confirms it.
+
+The reason it survives is structural: THE WORKAROUND LIVES IN THE HARNESS AND THE FIX LIVES IN THE TOOL, so when the tool is
+fixed the workaround stays, and the artefact it creates outlives the reason for it. The test: for every feature of the result,
+ask what in the ASSEMBLY would produce exactly that feature, and then delete that part of the assembly and see whether the
+feature goes with it. A feature that disappears when the workaround is removed was never the body's.
+
+### Instances, trim/boolean-surface lane, 2026-12-05
+1. EIGHT CORNER BOUNDARY EDGES, carried for two hours as a non-planar corner of the cap: "the loop's own surface height there
+   is 10.011 against the cap plane's 10.000". There is no corner. The cap was split into two halves because patch_open's
+   concentric rings need a star-shaped region and a clipped half is not; patch_tri needs no such thing, so the split was never
+   needed, and the 8 edges were the two seam endpoints of a seam that did not have to exist. Built as two whole-loop patches:
+   closed, 0 boundary, 0 non-manifold, at every refinement level, and second order at a third of the faces. The workaround
+   outlived the tool it worked around.
+2. AN INTERPOLANT OF THE LOOP READ AS A SAMPLE OF THE LOOP: the seam endpoints were computed by linear interpolation along the
+   loop's chord in parameter space, giving z - 10 = +0.00778 and +0.02159, and those were quoted as the loop's own heights at
+   the corner. The loop's samples are on the plane to 9.255e-13. Also an F1 instance (a point used as if it belonged to a set
+   it was never in).
+3. A PARAMETER MAP ASSUMED RATHER THAN MEASURED: a 3D edge midpoint was projected through the height function as h(x, y) when
+   the patch's uv is not (x, y), which produced volumes of -7.95e7 and inf and supported a bisect-shell table that was
+   withdrawn at 06:01. The map was the harness's assumption, and the numbers were read as the method failing.
+
+The pair worth reading with F4: F4 is a number the FORMULA could not exceed; F5 is a number the ASSEMBLY produced and the body
+was credited with. Both look like findings. Neither is.
