@@ -3385,3 +3385,28 @@ coin flip came out harmless in this run and is recorded as a hazard, not as this
 
 Instrumentation lives in /tmp probes (probe_tag.py, probe_area.py, probe_planes.py, probe_contacts.py); the numbers above are the ones
 worth keeping. Nothing in the merge has been changed.
+
+## 11:52 PM - THE THREE BOUNDARY EDGES ARE A CLOSED 3-EDGE LOOP: ONE ZERO-AREA SLIVER ON THE INTERSECTION LINE OF THE TWO CONTACT PLANES
+
+Read the result's boundary edges directly instead of the pieces' centroids:
+
+  (-11.184665, -3.693570, 77.947995) -> (-11.184665, -3.693570, 78.942857)   length 0.994862437
+  (-11.184665, -3.693570, 77.949132) -> (-11.184665, -3.693570, 78.942857)   length 0.993725066
+  (-11.184665, -3.693570, 77.947995) -> (-11.184665, -3.693570, 77.949132)   length 0.001137371
+
+ALL THREE VERTICES HAVE THE SAME x AND THE SAME y. They are collinear, on the line where the plane with 77 contacts meets the plane with 28.
+A closed loop of three edges is one missing triangle, and a triangle with collinear vertices has ZERO AREA: a degenerate sliver 0.995 m long
+and 1.1374 mm wide lying flat along that line. The two long edges share their top vertex and differ by 1.14 mm at the bottom; the 1.14 mm
+edge closes the loop.
+
+SO THE DEFECT IS ONE SLIVER, not a general boundary mismatch: along the intersection line one side's pieces end at z = 77.947995 and the
+other side's end at z = 77.949132, and the 1.14 mm between them is on neither side.
+
+IT WAS NEVER GENERATED, NOT FILTERED. `_split_pieces` drops a piece whose area is <= tol*tol (4.2e-8 squared = 1.8e-15 m2) and the final
+triangle filter drops any triangle with |cross| <= tol*tol. A 0.995 m x 1.14 mm sliver would have area 5.7e-4 m2, which is 11 orders of
+magnitude above that threshold - so the area filter cannot be what removed it. The two sides must be computing their clip point on that
+line from different operands' edges, or from the same edge with different arithmetic; that is the next measurement.
+
+AND A RETRACTION, recorded so it does not survive as a result: the earlier check "no piece on either side has a vertex at those three
+points" came back 0 on both sides, but it compared WORLD coordinates against pieces that live in the translated frame of `_bool_once`. It
+proves nothing and is not a measurement.
