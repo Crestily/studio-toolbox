@@ -1871,3 +1871,26 @@ WHAT TO ASK THAT BUILDER FOR, and it is three numbers off its own scene: LAST['r
 t_classify, t_total for one pass, and the wall time. If retries moved, the ladder is the regression and the guard is only the trigger; if
 t_split moved by a multiple, the guard's own per-round work is quadratic somewhere and I will find it in the set and dict construction,
 which is rebuilt over every face on every one of the six rounds.
+
+## 6:19 PM - the weld face report is in and the channel now survives it; the cut regression is stood down as my own bug
+
+1. WELD FACE REPORT, DONE. weld(..., keep_mask=True) returns the mask of faces that survive the merge, and _cleanup filters the side
+channel with it. Evidence that the channel now lines up, and it is evidence of absence rather than a green table: the five-scene audit ran
+with NO "side channel dropped" line on any scene, and every scene reported "REPLACED 0 existing face(s)" - so the classification test
+fired on all five and found no case where the existing face is inside the other operand. On the pair union the stage table is unchanged at
+stage 4 = 11477 faces / 2 over-used / 43 boundary.
+
+2. THE CUT REGRESSION IS STOOD DOWN, AND IT WAS MY BUG. The buildings builder's cut did not finish because of 831ba88, the side-channel
+IndexError: 360130 faces against a 360112-face mask, eighteen faces, raised inside _cleanup at the side index. Its tree had 831ba88 and not
+ff9e513. So the 112 s was my broken push arriving after a timeout, not a slow boolean. Nothing about the guard's cost was ever the cause,
+and the timing table I measured (5 per cent per pass, identical output) stands as the guard's own number, not as an explanation of that
+scene. The retry-ladder law stands on the boolean's own scene, where it is measured: 10.97 s of union against 1.043 s for one pass.
+
+3. THE AUDIT CAUGHT A LIVE REGRESSION, NOT A THEORETICAL ONE. It ran on five bodies about a minute after the push and failed on all five,
+which is the only reason the window was ten minutes of one agent's run instead of a night of everybody's. A broken push is not a local
+mistake, it is a distributed one: any tree that rebases inside the window inherits it, and no care at the pushing end changes that. What
+changes it is the check running on more than one body in the same commit, which is what five scenes bought.
+
+4. QUEUE FROM HERE: the tower acceptance block, as recorded at 6:13 PM - it builds, or it refuses and names the edge, the face, the
+centroid's distance to the other operand and the cell that made parity unstable; a refusal with a named ambiguity is a pass; nothing is
+tuned to make it build. Then the full test set in both columns, which was interrupted by the run limit and is NOT reported as run.
