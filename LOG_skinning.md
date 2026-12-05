@@ -3754,3 +3754,23 @@ Finest grid (2.5 mm), both directions, nu percentiles 5/25/50/75/95 and fraction
  root 0.45: [44.7, 47.2, 50.4, 54.7, 57.1] / [44.9, 47.2, 50.3, 53.5, 56.7], 0.01 / 0.0.
 RESTATED: the horse corner is NOT a single-valued 43 deg crossing. It has an upper tail: 95th percentile 94 to 110 deg at roots 1.0, 0.9, 0.75 (the tail grows as the root falls to 0.75 and vanishes at 0.45, 57), and the fraction above 120 is 0.0 (0.01 once at root 0.45, one reading). So "never approaches the crevice side" holds on percentiles too, now established rather than assumed: no horse reading reaches 120, the highest 95th percentile is 110. The coverage gap on the horse is REAL, not an artefact of medians.
 SHAPE OF THE FAILURE (parent, 11:12): IDENTICAL OUTPUTS ACROSS CASES THAT SHOULD DIFFER ARE A STRONGER FAILURE SIGNAL THAN ANY SINGLE WRONG VALUE. A wrong value looks like a bug in the thing under test; an identical value looks like nothing at all. The mesh anchor's first run gave the same numbers for separated, knife and 43.2 (a variable overwritten inside my sphere builder), and only that identity exposed it.
+
+## 2026-12-05 11:23 - THE JOINCHECK INSTRUMENTS BECOME A PIN; THE TWO SCRIPTS THAT ONLY PRINTED NUMBERS ARE DELETED
+PIN: core/test_joincheck1.py, listed in scripts/pins.txt, 30 assertions, 6.1 s, green. Field path (core/joincheck1.py): five analytic
+anchors, BOTH directions, verdict asserted in each, flip counts exact, angles to 0.1 deg. The UNRESOLVED graze (overlap 0.2 mm, flips
+0/0/6) is asserted SPECIFICALLY - never "separated", never "crossing": it is the verdict the classifier invents when the geometry is
+neither, and that is the output already seen once. Mesh path (core/joincheck_mesh1.py, two UV spheres 96x48): separated min|d| 20.0 mm,
+knife nu 90.6/91.6/91.6, nu 43.2 case 43.2/42.8/42.8, per level, as VALUES, not ranges. A guard asserts that two cases that should
+differ DO differ: identical outputs across different inputs is a failure signal, and it is the only thing that caught the sphere-builder bug.
+SWEEP pinned as a pattern (r 25/50/100 mm x psi 5-90: 20 of 21 CROSSING, the one UNRESOLVED at r 50 psi 5) with the caveat attached:
+lattice luck at the boundary, not a threshold, not a lower-bound measurement.
+DELETED: scripts/joincheck1_controls.py and scripts/joincheck_mesh_anchor.py. Both are now this pin. They printed numbers nobody was
+obliged to read, and an instrument with no pin is a script. The numbers they produced stay in the entries above, under their dates.
+A->B IS NOT B->A (found while pinning, and it prices every min|d| above): graze 0.2 mm reads flips 0/0/6 A->B and 0/4/0 B->A; graze 1 mm
+0/6/18 and 0/10/16. Verdicts agree in both directions, counts do not. Separated min|d| per grid: A->B 23.3485 / 20.0 / 21.6938, B->A
+23.3485 / 23.3485 / 20.0 - the two directions reach the closest point on DIFFERENT grids, so one direction's finest grid is an UPPER bound
+on a gap (A->B at 1 mm reads 21.69 against a true 20.0). A min|d| is a bound unless both directions agree on it.
+GATE STAMP (parent, 11:20): a gate stamp that says matched is evidence only if something was in scope, and "0 of 59 pins in scope" is a
+statement about the scoper, not about the change.
+STANDING LIMITATION, unchanged and not owed: the near-180 antiparallel crevice case is exercised by no real body - horse reaches 110,
+chair spine reaches 157 only as tilted piercing - and it is an untested edge, not a gap owed.
