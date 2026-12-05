@@ -58,7 +58,8 @@ dist = np.stack([KDT(q).query(V)[0] for q in paths], 1)
 near_bone = np.argmin(dist, 1)
 print('per junction: max dihedral on the child own sheet in the first quarter, the RATE over 25 deg, and the geometry',
       flush=True)
-print('  %-12s %-12s %6s %8s %8s %8s %8s' % ('child', 'parent', 'edges', 'max', 'rate25', 'radius_mm', 'len_mm'), flush=True)
+print('  %-12s %-12s %6s %8s %8s %8s %8s' % ('child', 'parent', 'edges', 'max_deg', 'rate25', 'r_mm', 'L_mm'), flush=True)
+print('  (r_mm is the child section half-width at its root, in millimetres; UNNAMED means the section did not return one)', flush=True)
 rows = []
 for b in bones:
     if not b.parent:
@@ -83,8 +84,11 @@ for b in bones:
         r = float('nan')
     rate = float((c > 25).sum()) / len(c)
     rows.append((b.name, b.parent, len(c), c.max(), rate, 1000 * r, 1000 * L))
-    print('  %-12s %-12s %6d %8.0f %8.4f %8.1f %8.1f'
-          % (b.name, b.parent, len(c), c.max(), rate, 1000 * r, 1000 * L), flush=True)
+    # a number must name its unit or it does not print: a section that returns a parameter instead of a half-width reads
+    # 2.2 m across, and 2.2 m across is not a radius on any body in this repo, so the column refuses it
+    rtxt = '%8.1f' % (1000 * r) if (r == r and 0.0 < r < 0.5) else '  UNNAMED'
+    print('  %-12s %-12s %6d %8.0f %8.4f %s %8.1f'
+          % (b.name, b.parent, len(c), c.max(), rate, rtxt, 1000 * L), flush=True)
 
 print('does the rate track radius over length?  junction      r/L      rate25', flush=True)
 for name, par, n, mx, rate, r, L in sorted(rows, key=lambda t: -t[4]):
