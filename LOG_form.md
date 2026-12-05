@@ -1575,3 +1575,17 @@ NOTE ON THE FIXTURES' PEDIGREE: the two npz files were built before the meta exi
 yesterday), from the same library content - form1.py was restored byte for byte from 1acaf8c^ at 03:02 - and masses() has not
 changed. The meta's V hashes prove the files are the ones named. Delete renders/form1/keeled.meta.json and the pair rebuilds
 from scratch in about 3.5 minutes if anyone wants that proof instead of this one.
+
+## 10:18 THREE THINGS THE PIN GATE FOUND IN test_form1 THAT I DID NOT
+
+1. A BRANCHED ASSERTION IS A CHECK SITE THAT NEVER RUNS. The decision table written as if/elif with an assert in each branch left
+   three of four sites unexecuted on any one body, and "a pin whose checks did not all execute is not a pin". Rewritten as ONE
+   expression with four outcomes, so every site runs on every body and the failure message still carries the threshold, the
+   spacing and the expected word.
+2. KEYING THE FIXTURE ON THIS FILE'S OWN SHA WAS WRONG, AND COST 3.5 MINUTES TO PROVE IT. Editing a comment invalidated both
+   meshes and started a full rebuild that I then killed at the window. The key now covers what determines the fixture - the
+   library, the source of masses() and the constants it closes over, and (h, k) - and stops there.
+3. check_phase_blend_collapse HAD NEVER RUN. It was defined and never called from main(), so the assertion behind the whole
+   representation choice (blend (amplitude, phase) linearly and a fading feature collapses) was dead coverage in its own test
+   file. Now called. It is worse than the docstring says: the phase blend gives -0.363 at the midpoint where the coefficient
+   blend gives 0.275, the correct half keel - the feature does not fade to 53%, it INVERTS.

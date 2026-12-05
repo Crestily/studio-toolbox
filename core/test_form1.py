@@ -27,9 +27,14 @@ def _sha_array(A):
 
 
 def _fixture_key(h, k):
-    """WHAT MAKES A FIXTURE STALE: the library that builds the mass, this file that defines it, and the two numbers."""
+    """WHAT MAKES A FIXTURE STALE: the library that builds the mass, THE FUNCTION AND CONSTANTS THAT DEFINE IT, and the two
+    numbers - and nothing else. Keying on this file's whole sha was the first attempt and it is wrong in a way that costs three
+    and a half minutes: editing a comment in this file rebuilt both meshes. A key must cover what determines the fixture and
+    stop there."""
+    import hashlib, inspect
+    _defn = inspect.getsource(masses) + repr(SPINE.tolist()) + repr((W, H))
     return dict(form1_sha256=_sha_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'form1.py')),
-                test_sha256=_sha_file(os.path.abspath(__file__)), h=h, k=k)
+                masses_sha256=hashlib.sha256(_defn.encode()).hexdigest(), h=h, k=k)
 
 
 def fixture(name, mass, h, k):
@@ -48,8 +53,8 @@ def fixture(name, mass, h, k):
             z = np.load(path)
             V, Fc = np.asarray(z['V'], float), np.asarray(z['F'], int)
             assert _sha_array(V) == meta.get(name + '_V_sha256'), '%s.npz does not match its meta' % name
-            print('  fixture %s is current: %d verts (h %.4g, k %.4g), form1 %s, this test %s'
-                  % (name, len(V), h, k, key['form1_sha256'][:12], key['test_sha256'][:12]))
+            print('  fixture %s is current: %d verts (h %.4g, k %.4g), form1 %s, masses %s'
+                  % (name, len(V), h, k, key['form1_sha256'][:12], key['masses_sha256'][:12]))
             return V, Fc
     except FileNotFoundError:
         pass
@@ -153,7 +158,11 @@ def check_roll_axis():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    res = dict(modes=check_modes(), fade=check_fade(), roll=check_roll_axis())
+    # A TEST FILE WITH A FUNCTION NOBODY CALLS IS DEAD COVERAGE: check_phase_blend_collapse was defined and never invoked, so its
+    # assertion (the representation this whole module was built on - blending (amplitude, phase) collapses a fading feature to
+    # 53% of the blend) had never run in this file. The pin gate found it as "1 of 18 check sites NEVER RAN (line 119)".
+    res = dict(modes=check_modes(), fade=check_fade(), roll=check_roll_axis(),
+               phase_blend=check_phase_blend_collapse())
     mA, mB = masses()
     V, Fc = fixture('keeled', mA, 0.006, 0.01)
     repA, MA = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis=(1, 0, 0), out_prefix=os.path.join(OUT, 'keeled'), title='keeled mass, keel fades 45% to 100%, w!=h')
@@ -183,14 +192,13 @@ def main():
         _thr, _sp = fl['threshold'], fl.get('sample_spacing')
         _where = '%s: threshold %.3f mm, spacing %s mm, %d pairs' % (
             nm, 1e3 * _thr, ('n/a' if _sp is None else '%.3f' % (1e3 * _sp)), fl.get('n_pairs') or 0)
-        if fl.get('not_meaningful'):
-            assert fl['verdict'] == 'PASS', _where
-        elif fl.get('n_pairs'):
-            assert fl['verdict'] == 'FAIL' and fl['min_separation'] < _thr, _where
-        elif _thr > 2.0 * _sp:
-            assert fl['verdict'] == 'PASS', _where
-        else:
-            assert fl['verdict'] == 'UNPROVEN', _where
+        # THE DECISION TABLE AS ONE EXPRESSION, SO EVERY SITE EXECUTES ON EVERY RUN. A branch only one fixture body can take is a
+        # check site that never runs, and a pin whose checks did not all execute is not a pin - the gate said so on the first
+        # attempt. One assert, four outcomes, and the failure message names the threshold, the spacing and the expected word.
+        _pairs = fl.get('n_pairs') or 0
+        _expected = ('PASS' if fl.get('not_meaningful') else
+                     ('FAIL' if _pairs else ('PASS' if _thr > 2.0 * _sp else 'UNPROVEN')))
+        assert fl['verdict'] == _expected and (not _pairs or fl['min_separation'] < _thr), _where + ', expected ' + _expected
         res[nm]['floor'] = dict(verdict=fl['verdict'], threshold_mm=round(1e3 * _thr, 3),
                                 spacing_mm=(None if _sp is None else round(1e3 * _sp, 3)), pairs=fl.get('n_pairs') or 0)
     # THE VOCABULARY CONTROL, WITHOUT WHICH THE ASSERTION ABOVE IS NOT A TEST OF THE INSTRUMENT. Same mesh, same threshold,
