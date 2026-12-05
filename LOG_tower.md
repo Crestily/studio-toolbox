@@ -252,3 +252,25 @@ size: "front az 0 deg / subject 555 px = 122.41 m" then "opening z 33.00, detail
 the bar and "10 m" at the right, and the notes starting below.
 The lesson is the one that caught it: a line I had not looked at is not verified, and the line I had not looked at was the
 one with the fault.
+
+### The terrace step is closed: SETBACK is not the step, and the residual was never geometry
+
+The old number was "steps -1.63/-2.03/-1.95 m against 2.20 declared, 0.16-0.45 m unexplained". Both halves of that are wrong,
+and the second one was wrong because the first was: 2.20 was never the step that should be measured.
+What the scene's own formula does (twr1.py:127):
+    r(u) = (interp(R_KEYS,u)*H - SETBACK*k + SETBACK) * (1 - DRUM_TAPER*frac)
+Across a terrace the k term adds one SETBACK and the (1 - 0.05*frac) term goes from 0.95 to 1.0, so the step in the scene's
+own scale is SETBACK - DRUM_TAPER*r_scale + small k terms = 1.3657 / 1.4755 / 1.5854 m, NOT 2.20. The drum's 5 per cent
+taper eats about 0.73 m of it, by construction.
+And the instrument's radius is not the scene's: the area-equivalent radius R = sqrt(A/pi) of a slice is 1.1214 times the
+scene's scale parameter (measured at nine heights, spread 1.1174 to 1.1235 - stable, so it is a shape factor and not scatter).
+Measured steps, by two trend lines extrapolated to the step plane, on the area-equivalent radius:
+    terrace 30: 1.5493 m   predicted 1.5315   residual +0.0178
+    terrace 60: 1.6474 m   predicted 1.6547   residual -0.0073
+    terrace 90: 1.7702 m   predicted 1.7780   residual -0.0078
+So the step is explained to 18 mm at worst. The 0.16-0.45 m "unexplained" was the taper term plus the shape factor, both of
+which are known quantities, and the old probe measured across a fixed interval so it carried the interval's taper as well.
+
+STILL OPEN, and it is a POSITION question rather than a magnitude one: the MESH steps at z = 31.25 / 63.00 / 93.00, i.e. 1.25,
+3.00 and 3.00 m ABOVE the nominal terrace heights where the formula puts the discontinuity (30 / 60 / 90). The magnitude
+matches the formula to 18 mm, so the profile is right; where the transition sits in z is not explained yet.
