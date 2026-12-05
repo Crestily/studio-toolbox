@@ -589,3 +589,14 @@ B = z x N, and surface_point interpolating rather than snapping.**
 sheet may be cut from it. The cut mesh is exports/twr1_mesh_cut.npz (180 078 verts, 360 154 faces, 4.03 MB), written by a
 CUT=1 build; a sheet states which build produced its input. A stale export named the same as a fresh one is how a wrong
 sheet gets made at speed.
+
+**Width closed, depth not measurable on this mesh.** On a constant-z cut of the CUT mesh at z = 33.00 the mouth width is
+2.401 m against 2.400 declared - so the earlier 2437 mm was the slope chord (1/cos of the 6 deg tilt) plus a chord-fit
+detector, and the 1.5 per cent excess is gone. The depth disagrees between two probes on the same mesh: the scene's four
+marches inset 0.15 m from the rim read 0.600 four times, while a march from the mouth centre reads 0.426 m. Leading
+candidate is precond1's own finding - 600 mm in 375 mm cells is 1.60 cells and the cut is coarse at the centre, where the
+rim probes have more vertices. The test is the ordered refinement to a 300 mm cell at the opening, not another probe.
+
+**Loop chaining is an instrument too.** Keying section-segment endpoints in 3D produced a "loop" of 2 253 points from 1 207
+segments - a doubled path - and a mouth width of 0.000 m. Keyed in 2D it is a clean 1 202-point loop. A chaining routine
+that does not check its loop length against its segment count will report a width of zero and look like a real answer.
