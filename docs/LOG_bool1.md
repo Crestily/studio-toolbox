@@ -5428,3 +5428,38 @@ the residue and leaves the rest". Two outcomes, and they are different builds:
 - If instead some residues ARE covered by their replacement and the residue survives anyway, the defect is DOWNSTREAM of the swap and a
   second pass over the residue is the answer.
 Nothing is built this run, whichever way it comes out.
+
+## 8:24 AM - THE ATTRIBUTION: THE COVERAGE DISTRIBUTION, AND ONE INSTRUMENT OF MINE THAT FAILED IN THE FRAME TRAP
+
+MEASURED, flag forced on, perm's operand, six orders, both steps, this tree. Instrument: at the moment of each accepted swap, the
+coverage of the residue by the piece that replaced it, `_tri_overlap_area(residue, promoted)/area(residue)`; the open boundary edges at
+pass end; and each open edge's distance to the nearest residue triangle. A second, independent overlap instrument (my own
+Sutherland-Hodgman clip in the residue's own plane) was run on all 42 accepted swaps as the check.
+
+1. THE COVERAGE DISTRIBUTION. 42 accepted swaps across the twelve steps. Coverage above 0.99: 2 of 42. Median: 0.0000. Of the rest, 6
+   fall in 0.5-0.99, 23 in (0, 0.5), and 11-19 are exactly zero depending on the instrument (see 3). Per step, the two high ones are
+   (1,0,2) step 1 at 1.0000 and (1,2,0) step 1 at 0.9985; every second step has no swap above 0.5 at all.
+   VERIFIED BY THE SECOND INSTRUMENT on the extremes: both find exactly 2 swaps above 0.99, and the engine's zero-coverage cases are
+   genuinely zero (the independent clip reads a maximum of 6.3e-17 on them).
+2. WHERE THE REMAINING OPEN EDGES ARE: NOT AT THE RESIDUES. Distance from each open-edge midpoint to the nearest residue triangle, per
+   step: minimum 0 to 4.6e-3, median 4.6e-3 to 1.4e-1, maximum up to 2.9e-1. Two passes of twenty-odd had any open edge at distance
+   zero. So (b) as defined - an open edge inside the residue's own region - is 0 in every order, and the open edges sit one to a
+   hundred residue-lengths away from the swap sites. That is measured inside the pass frame, where the coordinates are comparable.
+3. ONE INSTRUMENT FAULT, MINE, THE SIXTH OF THE NIGHT: I also tried to measure coverage of each residue by the FINAL committed body, by
+   testing the residue's three vertices and its centroid against the body's faces after `_bool_once` returned. It read 0 of 42 in every
+   order, twice, including after I loosened the plane tolerance to 1e-6 and widened the candidate radius twentyfold. A uniform zero is
+   the signature of an instrument fault, not a fact: `_bool_once` returns a body in a different frame from the pass coordinates I
+   recorded (F1 instance 4, the canonical-origin trap), so every point test failed. NOT REPORTED AS A FINDING. The correct place for it
+   is inside the pass, where V and F share a frame, and it is the first thing to redo next run.
+4. THE CLAIM, TESTED AGAINST 1 AND 2: the first branch is not confirmed and the second is not confirmed either. Two of 42 swaps do cover
+   their residue above 0.99, so "no residue is ever covered" is false; but the open edges are nowhere near the residues, so "the promoted
+   piece leaves part of the residue uncovered" is not what makes the remaining holes either. What the numbers say is that the residue's
+   region is not where the surface is missing, which is consistent with what the residues are: a piece that shares a DIRECTED edge with
+   the piece it vetoed lies on the same side of that edge, so its region is not a distinct patch of surface but an overlap of the piece
+   that was refused and then placed. Removing it therefore need not open anything, and the coverage condition on the swap is not the
+   missing half. The remaining open edges have another cause, and it is not this rule.
+5. WHAT THAT MEANS FOR SHAPE 2: it still improves all six orders at both steps (7:36 AM table), and the mechanism is not "it fills the
+   residue's hole". The next run should find out what it actually does: the cheap instrument is to count, per order, the refusals that
+   still stand at pass end (case (a)) and to compare that count with the flag off and on. If the rule's benefit is fewer standing
+   refusals, the rule is doing its job through the clause rather than through coverage, and the coverage question was the wrong question
+   from the start.

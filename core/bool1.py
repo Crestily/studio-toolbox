@@ -983,14 +983,33 @@ def _residue_cannot_veto(tr, V, tol, st):
         if _ov > tol * tol * 0.01:
             for _ee, _v in _held.items(): st['newdir'].add(_ee); st['newdirsrc'][_ee] = _v
             st['newk'].add(mk)
-            if _tr: print('RTV declined: promoted piece overlaps %s by %.3e (threshold %.3e)' % (_ovp, _ov, tol * tol * 0.01), flush=True)
+            try:
+                _c2 = float(_tri_overlap_area(V, _m, tuple(int(x) for x in tr), tol)) / max(_area, 1e-300)
+            except Exception:
+                _c2 = -1.0
+            RES_SITES.append(dict(res=tuple(int(x) for x in _m), pro=tuple(int(x) for x in tr), area=float(_area),
+                                  cov=_c2, accepted=False, centroid=np.asarray(V[np.asarray(_m, np.int64)], float).mean(axis=0),
+                                  pro_centroid=np.asarray(V[np.asarray(tuple(int(x) for x in tr), np.int64)], float).mean(axis=0),
+                                  res_v=[tuple(map(float, V[int(x)])) for x in _m],
+                                  pro_v=[tuple(map(float, V[int(x)])) for x in tr]))
+            if _tr: print('RTV declined: promoted piece overlaps %s by %.3e (threshold %.3e), coverage %.6f' % (_ovp, _ov, tol * tol * 0.01, _c2), flush=True)
             continue
         st['new'][pos] = tuple(int(x) for x in tr)
         st['newk'].add(k); st['newsrc'][k] = (_src[0], tuple(int(x) for x in tr))
         for _ee in _te:
             st['newdir'].add(_ee); st['newdirsrc'][_ee] = (_src[0], tuple(int(x) for x in tr))
         st['newpos'][k] = pos; st['newpos'].pop(mk, None)
-        if _tr: print('RTV placed %s where residue %s was' % (tuple(int(x) for x in tr), _m), flush=True)
+        _c = 0.0
+        try:
+            _c = float(_tri_overlap_area(V, _m, tuple(int(x) for x in tr), tol)) / max(_area, 1e-300)
+        except Exception:
+            _c = -1.0
+        RES_SITES.append(dict(res=tuple(int(x) for x in _m), pro=tuple(int(x) for x in tr), area=float(_area),
+                              cov=_c, accepted=True, centroid=np.asarray(V[np.asarray(_m, np.int64)], float).mean(axis=0),
+                              pro_centroid=np.asarray(V[np.asarray(tuple(int(x) for x in tr), np.int64)], float).mean(axis=0),
+                              res_v=[tuple(map(float, V[int(x)])) for x in _m],
+                              pro_v=[tuple(map(float, V[int(x)])) for x in tr]))
+        if _tr: print('RTV placed %s where residue %s was (coverage %.6f)' % (tuple(int(x) for x in tr), _m, _c), flush=True)
         return True
     return False
 
@@ -1068,8 +1087,13 @@ def _retriangulate_pair(tr, st):
     return False
 
 
+RES_SITES = []      # 8:22 AM, the attribution instrument: one record per residue swap attempt in the pass now running
+RES_REPORT = []     # one record per pass that left open edges or made swap attempts
+
+
 def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
+    del RES_SITES[:]                                  # the attribution is per pass; nothing carries over
     # A PASS THAT GIVES UP MUST SAY SO (main, 2:17 AM). The loop used to leave through the same `break` for a closed body and for one
     # still carrying open edges, so the caller could not tell "nothing to do" from "gave up" - the same shape as a gate line that is
     # silent both on success and on not-running. Measured 2:18 AM: on the 360207-face pass-through body the pass took 225 open
@@ -1518,6 +1542,19 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     _k = _u[:, 0].astype(np.int64) * len(V) + _u[:, 1]
     _cnt = np.unique(_k, return_counts=True)[1]
     _tj['open_after'] = int((_cnt == 1).sum())
+    if os.environ.get('RES_TRACE') and (RES_SITES or _tj['open_after']):   # diagnostic only: never on the pipeline's path
+        _uk, _uck = np.unique(_k, return_counts=True)          # counts are per UNIQUE edge; _u has one row per face-edge
+        _op = _uk[_uck == 1]
+        _open = np.stack([_op // len(V), _op % len(V)], axis=1) if len(_op) else np.zeros((0, 2), np.int64)
+        _mid = 0.5 * (np.asarray(V, float)[_open[:, 0]] + np.asarray(V, float)[_open[:, 1]]) if len(_open) else np.zeros((0, 3))
+        _rec = dict(pass_index=len(LAST.get('tj_passes', [])), open=int(len(_open)), sites=len(RES_SITES),
+                    accepted=sum(1 for _r in RES_SITES if _r['accepted']),
+                    cov=[_r['cov'] for _r in RES_SITES], area=[_r['area'] for _r in RES_SITES],
+                    acc=[_r['accepted'] for _r in RES_SITES], open_mid=[tuple(map(float, m)) for m in _mid[:4000]],
+                    res_cent=[tuple(map(float, _r['centroid'])) for _r in RES_SITES],
+                    pro_cent=[tuple(map(float, _r['pro_centroid'])) for _r in RES_SITES],
+                    res_v=[_r['res_v'] for _r in RES_SITES], pro_v=[_r['pro_v'] for _r in RES_SITES])
+        RES_REPORT.append(_rec)
     LAST.setdefault('tj_passes', []).append(_tj)
     if _tj['open_after'] and not QUIET_RETRY:
         print('bool1: _fix_tjunctions exit=%s after %d round(s): examined %d open half-edge(s), made %d split(s), %d open half-edge(s) REMAIN'
