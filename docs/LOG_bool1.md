@@ -2716,3 +2716,27 @@ cx -7.4498 and cx -7.449775657921024 is what decides the boolean, and printing t
 
 NEXT, and it is now a clean one-variable experiment: re-run the margin and cavity sweeps on the EXACT tuple above (44.9 s clean, 104 s raise per
 arm), and only then say anything about a fix.
+
+## 8:45 PM - the knife edge in metres, the tolerance question it raises, and the first arm on the exact tuple
+
+THE DISTANCE, ABSOLUTE, BECAUSE THE DISTANCE IS THE NUMBER: the rounded cx I used all evening was 7.4498 m and the live one is
+7.449775657921024 m, a difference of 0.0000243 m = 0.0243 mm. As a fraction of the coordinate that is about 3.3e-6, three parts in a million
+(not two in ten thousand - that ratio was wrong by a factor of sixty because I gave it without its denominator).
+
+AND THAT RAISES THE QUESTION THAT MATTERS MORE THAN A MARGIN: a boolean that resolves on one side of 0.0243 mm and dies on the other, at
+building scale, is not being asked a well-posed question. Either the tolerance is wrong for a 100 m building, or the geometry is putting two
+surfaces closer together than any tolerance can separate. Not chased tonight; recorded as the question the number raises.
+
+FIRST ARM ON THE EXACT TUPLE (depth held at 0.242 with wall 0.24, everything else as the scene sets it, exact v from the live call):
+
+    depth 0.240 (as declared)   -> RAISES bool1.union_many level 7                       after 104.0 s
+    depth 0.242 (held)          -> RAISES bool1.intersect, 33 boundary edges             after  27.3 s
+
+So the margin does not clear the real call: it MOVES the failure, from the cutter union at level 7 to an intersect with 33 boundary edges, and
+it arrives there 3.8x sooner. A defect that changes its address when a parameter moves is not being fixed by that parameter - and this is the
+first arm measured on the right tuple, so it is the first one that counts.
+
+THE THREE LAWS, banked together, because they are one failure in three layers - THE THING BEING MEASURED WAS NOT THE THING THAT WAS RUNNING:
+    a silently overridden argument      (`if wall: depth = wall` - every experiment on depth ran on wall)
+    a band grid that was not on the body (facade bands on a mass that returns before facade() is called)
+    a four-decimal print                (a 0.0243 mm difference thrown away by round(x, 4))
