@@ -1,3 +1,44 @@
 # Test files that no gate runs, recorded by name as of 2026-12-05. This is DEBT, not a clean bill: the count is the finding.
 # check_pins_coverage.py refuses a NEW invisible file (one neither in scripts/pins.txt nor here). Removing a line from this
 # list is how the debt gets paid: put the file in pins.txt and delete it here in the same commit.
+core/test_audit1.py
+core/test_bool1_contact_set.py
+core/test_bool1_doubled.py
+core/test_bool1_fin.py
+core/test_bool1_inside.py
+core/test_bool1_l4_silence.py
+core/test_bool1_no_verdict.py
+core/test_bool1_perm.py
+core/test_bool1_selfx.py
+core/test_bool1_stack.py
+core/test_bool1_subtract_monotone.py
+core/test_bool1_tangent.py
+core/test_bool1_translation.py
+core/test_bool1_union_step.py
+core/test_commit_notoken.py
+core/test_component_roles.py
+core/test_core11.py
+core/test_core9.py
+core/test_depth1.py
+core/test_eye1.py
+core/test_form1.py
+core/test_fuse_join.py
+core/test_gate_unreadable.py
+core/test_join1.py
+core/test_msc1.py
+core/test_nest1.py
+core/test_plandepth.py
+core/test_plane_fit.py
+core/test_ring_module.py
+core/test_selfint.py
+core/test_shading.py
+core/test_sheet_solid.py
+core/test_skin_capmatch.py
+core/test_skin_chain.py
+core/test_skin_converge.py
+core/test_skin_cut.py
+core/test_skin_fan.py
+core/test_skin_radius.py
+core/test_slab1.py
+core/test_sweep1.py
+core/test_tube_segment.py

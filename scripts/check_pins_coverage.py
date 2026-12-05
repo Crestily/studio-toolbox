@@ -74,6 +74,14 @@ def main(argv):
         base = set(l.strip() for l in open(BASELINE) if l.strip() and not l.startswith('#'))
     except FileNotFoundError:
         base = set()
+    if '--write-baseline' in argv:
+        hdr = ('# Test files that no gate runs, recorded by name as of 2026-12-05. This is DEBT, not a clean bill: the count is the finding.\n'
+               '# check_pins_coverage.py refuses a NEW invisible file (one neither in scripts/pins.txt nor here). Removing a line from this\n'
+               '# list is how the debt gets paid: put the file in pins.txt and delete it here in the same commit.\n')
+        with open(BASELINE, 'w') as fh:
+            fh.write(hdr + '\n'.join(sorted(invisible)) + '\n')
+        print('check_pins_coverage: baseline written with %d known-invisible files' % len(invisible))
+        return
     new = [f for f in invisible if f not in base]
     fixed = [f for f in sorted(base) if f not in invisible]
     print('  baseline: %d known-invisible files recorded; %d of them are now covered (stale baseline entries)'
