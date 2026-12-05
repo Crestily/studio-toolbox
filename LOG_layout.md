@@ -914,3 +914,26 @@ loop-closing fans is exactly what makes duplicates, so both stay unruled until t
 Also noted for how the duplicate count must be read: the buildings builder has established that its 2 duplicate faces are NOT the repair's, with the
 flag off by default in its tree. The duplicate-face family therefore has at least one member that is pure geometry, and whatever the tower's 12 turn
 out to be, the finding is about THAT body and not about duplicates in general.
+
+### The duplicate faces ARE the repair's, where the folds are not
+Same wrapper, before and after each of the seven calls, using the sheet's own test (bool1.self_intersection_report, the function that produces
+the sheet's 12):
+  faces 14593 -> 14594   BEFORE 0 dup / 0 cross   AFTER 0 dup / 0 cross
+  faces 28652 -> 28620   BEFORE 0 dup / 0 cross   AFTER 14 dup / 0 cross
+  faces 11661 -> 11654   BEFORE 0 dup / 0 cross   AFTER 0 dup / 0 cross
+  faces 22918 -> 22894   BEFORE 0 dup / 0 cross   AFTER 6 dup / 0 cross
+  faces  9008 ->  9008   BEFORE 0 dup / 0 cross   AFTER 0 dup / 0 cross
+  faces 18092 -> 18080   BEFORE 4 dup / 0 cross   AFTER 6 dup / 0 cross
+  faces 12510 -> 12512   BEFORE 0 dup / 0 cross   AFTER 0 dup / 0 cross
+  FINAL body: 12 dup / 0 cross
+These are seven different bodies and the numbers do not add to 12; they cannot. What the pairs say, each about one body: at six of the seven stages
+the body carries ZERO duplicates before its repair, and at three of them it carries duplicates after it (14, 6, and 2 more at the sixth). At one
+stage duplicates were there before the repair (4) and the repair added 2. On this body the duplicate faces are overwhelmingly made by the repair -
+the opposite of the folds, which are present before every repair.
+So the DUPLICATE GEOMETRY FAIL line is not a property of the geometry. It is a property of the repair, and it must either be reported as such
+("12 duplicate faces, made by the repair at three of its seven calls") or the repair must come out of the construction and the line be re-measured.
+It cannot stand as a bare FAIL beside a 659 that IS the geometry's: the two numbers now have different owners.
+Tolerance caveat, the same law as the weld: the test's tolerance is 2 per cent of the median edge, 9.17 to 9.50 mm across these seven stages, so
+the counts are NOT comparable across populations - a coarser body is judged more leniently. The per-stage pairs are valid because each pair is one
+body before and after one call with the same median edge on both sides. Any count quoted on a sheet must carry its tolerance in metres.
+Still open: the 0.52 mm weld move, which needs the merged body per stage rather than the stage meshes.
