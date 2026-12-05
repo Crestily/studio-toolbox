@@ -35,6 +35,10 @@ import skin1 as S           # noqa: E402
 H = float(os.environ.get('EH', '0.0035'))
 FILLET = float(os.environ.get('EFILLET', '0.75'))
 STAGE = int(os.environ.get('STAGE', '5'))
+# MEASUREMENT SWITCH, not a shape knob: 'implicit' declares the feet as thin bones (the old path), 'explicit' builds
+# them as swept solids. It exists to make the A/B comparison the log's prediction asks for, and it goes once the
+# comparison is recorded.
+FOOT_MODE = os.environ.get('FOOT_MODE', 'explicit')
 WING = os.environ.get('WING', 'spread')
 MUSCLE = float(os.environ.get('EMUSCLE', '0.0'))
 GROOVE = float(os.environ.get('EGROOVE', '0.0'))
@@ -430,28 +434,70 @@ def bones():
                             # so flat ends are the right answer here rather than an interim
                             cap='flat', shape=(shag() if TARSUS_FEATHER else None)))
 
-    if STAGE >= 4:
-        for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
-            y = s * 0.048
-            foot = np.array([FOOT_X, y, 0.032])
-            for ang, ln, nm in ((0.0, 0.062, 'toeMid'), (26.0, 0.050, 'toeIn'), (-26.0, 0.048, 'toeOut')):
-                a = np.radians(ang)
-                tip = foot + np.array([np.cos(a) * ln, np.sin(a) * ln * s, -0.018])
-                mid = foot + np.array([np.cos(a) * ln * 0.5, np.sin(a) * ln * 0.5 * s, -0.005])
-                b.append(S.Bone(nm + sfx, [foot, mid, tip], toe_section, up=(0, 0, 1), parent='tarsus' + sfx))
-                c1 = tip + np.array([np.cos(a) * 0.017, np.sin(a) * 0.017 * s, -0.009])
-                c2 = tip + np.array([np.cos(a) * 0.030, np.sin(a) * 0.030 * s, -0.026])
-                back = foot + np.array([np.cos(a) * ln * 0.86, np.sin(a) * ln * 0.86 * s, -0.014])
-                b.append(S.Bone('claw' + nm + sfx, [back, c1, c2], claw_section, up=(0, 0, 1),
-                                parent=nm + sfx))
-            tip = foot + np.array([-0.048, 0, -0.012])
-            b.append(S.Bone('hallux' + sfx, [foot, foot + np.array([-0.026, 0, -0.004]), tip], toe_section,
-                            up=(0, 0, 1), parent='tarsus' + sfx))
-            back = foot + np.array([-0.041, 0, -0.009])
-            b.append(S.Bone('clawHallux' + sfx, [back, tip + np.array([-0.024, 0, -0.020]),
-                                                 tip + np.array([-0.030, 0, -0.046])], claw_section,
-                            up=(0, 0, 1), parent='hallux' + sfx))
+    if STAGE >= 4 and FOOT_MODE == 'implicit':
+        for g in foot_geometry():
+            b.append(S.Bone(g['name'], g['pts'], g['section'], up=(0, 0, 1), parent=g['parent']))
     return b
+
+
+def foot_geometry():
+    """THE FEET AS DATA, so the implicit bones and the explicit sweeps cannot drift apart.
+
+    Eight features a side: three toes and their claws, the hallux and its claw. The claws are the ones the thin-feature
+    guard names - claw_section tapers to 0.05 of its root, which at a 13 mm cell is a tip the extractor cannot hold,
+    and the hallux claw's tip came out as a closed 36-face island sitting a fraction of a millimetre clear of its own
+    claw. The same numbers build the explicit version, so switching the mode changes the mesher and nothing else.
+    """
+    out = []
+    for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+        y = s * 0.048
+        foot = np.array([FOOT_X, y, 0.032])
+        for ang, ln, nm in ((0.0, 0.062, 'toeMid'), (26.0, 0.050, 'toeIn'), (-26.0, 0.048, 'toeOut')):
+            a = np.radians(ang)
+            tip = foot + np.array([np.cos(a) * ln, np.sin(a) * ln * s, -0.018])
+            mid = foot + np.array([np.cos(a) * ln * 0.5, np.sin(a) * ln * 0.5 * s, -0.005])
+            out.append(dict(name=nm + sfx, pts=[foot, mid, tip], section=toe_section,
+                            parent='tarsus' + sfx, tip='ring'))
+            c1 = tip + np.array([np.cos(a) * 0.017, np.sin(a) * 0.017 * s, -0.009])
+            c2 = tip + np.array([np.cos(a) * 0.030, np.sin(a) * 0.030 * s, -0.026])
+            back = foot + np.array([np.cos(a) * ln * 0.86, np.sin(a) * ln * 0.86 * s, -0.014])
+            out.append(dict(name='claw' + nm + sfx, pts=[back, c1, c2], section=claw_section,
+                            parent=nm + sfx, tip='point'))
+        tip = foot + np.array([-0.048, 0, -0.012])
+        out.append(dict(name='hallux' + sfx, pts=[foot, foot + np.array([-0.026, 0, -0.004]), tip],
+                        section=toe_section, parent='tarsus' + sfx, tip='ring'))
+        back = foot + np.array([-0.041, 0, -0.009])
+        out.append(dict(name='clawHallux' + sfx, pts=[back, tip + np.array([-0.024, 0, -0.020]),
+                                                      tip + np.array([-0.030, 0, -0.046])],
+                        section=claw_section, parent='hallux' + sfx, tip='point'))
+    return out
+
+
+def foot_parts():
+    """THE FEET AS EXPLICIT SWEPT SOLIDS, from core/sweep1 - a claw ends at ONE VERTEX, not a collapsed ring.
+
+    A feature thinner than the extraction cell is not a resolution setting to tune, it is a feature that has to be
+    meshed rather than sampled. The claws are built from the same `foot_geometry()` the implicit path uses, so this
+    is a change of mesher and not a change of anatomy.
+    """
+    import sweep1 as SP
+    out = []
+    for g in foot_geometry():
+        pts = np.asarray(g['pts'], float)
+        seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+        cum = np.concatenate([[0.0], np.cumsum(seg)]) / max(seg.sum(), 1e-12)
+        t = np.linspace(0.0, 1.0, 9)
+        P = np.stack([np.interp(t, cum, pts[:, i]) for i in range(3)], 1)
+        sec = g['section']
+        rx = np.array([float(np.atleast_1d(sec(u))[0]) for u in t])
+        ry = np.array([float(np.atleast_1d(sec(u))[1]) for u in t])
+        if g['tip'] == 'point':
+            # claw_section carries a 0.8 mm floor, which exists because the IMPLICIT field cannot hold a smaller
+            # feature. An explicit sweep ends at a point, so the floor is dropped here and nowhere else.
+            rx[-1] = 0.0
+            ry[-1] = 0.0
+        out.append(SP.sweep_tube(P, rx, ry, n=20))
+    return out
 
 
 def wing_pose(fold):
@@ -766,6 +812,8 @@ def _build_once():
         return
     net, v, f = build()
     parts = (eye_parts() if STAGE >= 2 else [])
+    if STAGE >= 4 and FOOT_MODE != 'implicit':
+        parts = parts + foot_parts()
     if STAGE >= 1 and TAIL_FAN:
         parts = parts + tail_fan()
     if STAGE >= 3 and PRIMARIES:

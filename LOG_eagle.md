@@ -2091,3 +2091,66 @@ A GATE THAT WOULD HAVE PASSED A BROKEN MESH: the first taper came out at HALF it
 now checks three things a closed surface can still get wrong: each DIRECTED edge appears exactly once (inconsistent
 winding), the signed volume against the analytic solid (orientation), and chi only after both. A closed mesh with
 half its volume inside out is exactly the class of failure that reports success.
+
+## A falsifiable prediction, stated before the run (Saturday 5 December, 00:58)
+
+Wiring the claws and toes to core/sweep1.py replaces eight thin implicit bones per side with eight explicit swept
+solids. THE PREDICTION, written down before the audit so the result cannot be explained after it:
+
+  1. the 36-face hallux island at (-0.070, +0.042, +0.008) is GONE
+  2. components fall from 31
+  3. the thin-feature guard's "25 of 37 bones under one cell" falls by the eight claw and toe bones per side
+  4. IF THE ISLAND SURVIVES, the cause was never resolution and the thin-feature story was wrong.
+
+## A collision in core, named rather than left to happen twice (Saturday 5 December, 00:58)
+
+core/sweep1.py is a second sweep in core. The kernel agent has landed `sweep_profile` and `ribbon` in core/kernel1.py
+tonight, also with parallel-transport frames - I have not seen that file, it is not in this tree at 5d0df06, so this
+note is written from what I was told rather than from the code. Two sweeps is exactly the duplication a kernel exists
+to end, and the rule holds: a fix only goes in if it is the general one.
+
+MY ARGUMENT, for the kernel agent to settle rather than for me to settle alone: sweep_tube carries the better apex
+story. A station with both radii zero becomes ONE VERTEX met by a fan, so a taper to a point has no collapsed ring
+and no degenerate faces - measured here at 0 degenerate on a claw-shaped taper, against 22 degenerate at a 0 % tip
+for the vane grids that need PRIM_TIP_FLOOR. If sweep_profile closes a taper by collapsing a row, that difference is
+worth keeping; if it does the same thing, sweep1.py should be deleted and this log entry is the reason it existed.
+
+WHAT THIS MEANS FOR THE CLAWS: they are built on sweep1.py tonight because they need to exist, but they are not
+evidence that core needs two sweeps. The reconciliation decides which module the claws import.
+
+## The claws and toes are explicit swept solids, and the prediction is scored (Saturday 5 December, 01:01)
+
+`foot_geometry()` now holds the feet as DATA - three toes and their claws, the hallux and its claw, per side - and two
+meshers read it: `bones()` declares them as implicit bones when FOOT_MODE=implicit, `foot_parts()` builds them with
+core/sweep1.py when FOOT_MODE=explicit. One set of numbers, so the A/B below changes the mesher and not the anatomy.
+FOOT_MODE is a MEASUREMENT SWITCH and goes once this comparison is recorded.
+
+EH=0.013 STAGE=5, the same build, only the mesher changed:
+
+                        V      F     boundary  non-manifold  degenerate  parts  components
+  implicit (old)     15,016  29,932      0          0            0        29       31
+  explicit (new)     17,515  34,868      0          0            0        45       48
+
+THE PREDICTION, SCORED AGAINST WHAT WAS WRITTEN BEFORE THE RUN:
+
+  1. THE 36-FACE HALLUX ISLAND IS GONE. CONFIRMED, by A/B and not by inference: the implicit run contains a 36-face
+     component at (-0.070, +0.042, +0.008) with chi +2; the explicit run contains no 36-face component anywhere. The
+     island was resolution - a 0.5 mm claw tip sampled at a 13 mm cell - and meshing the feature instead of sampling
+     it removed it. The thin-feature story holds.
+  2. COMPONENTS FALL FROM 31. WRONG, AND THE PREDICTION WAS BADLY FORMED. They rise to 48, because sixteen explicit
+     solids are sixteen separate connected components and the implicit body used to fuse the feet into itself. A
+     component count is not comparable across two meshers: 29 parts + 2 slivers = 31 before, 45 parts + 2 slivers =
+     47 after, and the build reports 48. THAT LAST ONE IS UNACCOUNTED. Two slivers remain, both 20 faces, at
+     (-0.018, -0.528, +0.384) and (-0.019, +0.512, +0.384) - the same two the implicit run has - and I have not yet
+     named the third. Nothing else changed in the body, so it is a bookkeeping fault somewhere in my reading of the
+     audit's part list, and it is the first thing to name next run rather than an explanation to invent now.
+  3. THE GUARD'S "25 of 37 BONES UNDER ONE CELL" FALLS BY THE EIGHT CLAW AND TOE BONES PER SIDE. CONFIRMED exactly:
+     the explicit build declares 21 bones and reports 9 under one cell, thinnest 3.60 mm (browL) = 0.3 cells at
+     h 13.00 mm. 37 - 16 = 21 and 25 - 16 = 9, so every claw and toe bone was one of the under-resolved ones and the
+     six claws that headed the guard's list are gone from it.
+
+Every one of the sixteen foot solids is closed, chi +2, 0 degenerate: toes 182 V / 360 F, claws 162 V / 320 F.
+
+WHAT THIS DOES NOT SETTLE: the tip floor. The claws never used it - they are explicit now, and a swept tube ends at a
+point without a collapsed row. The floor is still in the vane grids, and the sheet primitive that would remove it
+still has an open gate.
