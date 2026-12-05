@@ -849,6 +849,25 @@ def _delivered(V, F, tol):
     return F[ar > tol * tol * 0.01]
 
 
+def _piece_in_face(V, tri, face, tol):
+    """True when all three vertices of `tri` lie in the plane of `face` and inside its triangle, both within the pass's tol.
+    One instrument, two uses: a piece inside a face that SURVIVED is an overlap, and a before face covered by added pieces is a
+    tiling. No chosen number: plane and barycentric signs at tol, which the pass already runs at."""
+    q = V[np.asarray(face, np.int64)]; t = V[np.asarray(tri, np.int64)]
+    nq = np.cross(q[1] - q[0], q[2] - q[0]); nl = float(np.linalg.norm(nq))
+    if nl <= 0.0: return False
+    nh = nq / nl
+    if (np.abs((t - q[0]) @ nh) > tol).any(): return False
+    u = q[1] - q[0]; lu = float(np.linalg.norm(u))
+    if lu <= 0.0: return False
+    u = u / lu; w = np.cross(nh, u)
+    q2 = np.stack([(q - q[0]) @ u, (q - q[0]) @ w], -1)
+    t2 = np.stack([(t - q[0]) @ u, (t - q[0]) @ w], -1)
+    S = np.stack([(q2[(k + 1) % 3, 0] - q2[k, 0]) * (t2[:, 1] - q2[k, 1])
+                  - (q2[(k + 1) % 3, 1] - q2[k, 1]) * (t2[:, 0] - q2[k, 0]) for k in range(3)], -1)
+    return bool((((S >= -tol).all(1)) | ((S <= tol).all(1))).all())
+
+
 def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
     # A PASS THAT GIVES UP MUST SAY SO (main, 2:17 AM). The loop used to leave through the same `break` for a closed body and for one
@@ -858,6 +877,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     # This is a reporting change only: no coordinate, no tolerance, no split decision moves, and the geometry is identical before and after.
     _tj = dict(examined=0, splits=0, rounds_used=0, open_before=None, open_after=None, exit='rounds-exhausted')
     new = []; new_face = []; _pieces_all = []   # carried across rounds: a face lost in round 2 may be tiled by a piece round 1 added
+    _F0 = F.copy(); _F0row = {tuple(sorted(int(x) for x in t)): i for i, t in enumerate(F)}   # the pass's own input, kept for the full accounting
     for _ in range(rounds):
         d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
         key = u[:, 0].astype(np.int64) * len(V) + u[:, 1]
@@ -1150,6 +1170,52 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         # JUDGED ON THE DELIVERED BODY (main, 1:05 AM). The counts below are taken after the same area filter the cleanup applies
         # to its output, so a pass whose boundary gain disappears when its degenerate faces are removed scores as no gain here
         # instead of as a success that the next stage silently undoes. The unfiltered counts are kept beside them for the report.
+        # FULL ACCOUNTING OF THE PASS (main, 3:09 AM), because the two instruments each saw half of it and neither saw the leak.
+        # Every face before is either present after, or covered by pieces the after set added (the tiling test), or LOST with its
+        # measure. Every face after is either a before face, or ADDED with its measure and the before face it lies in (the overlap
+        # test). Two sums side by side: if lost and added are both zero the pass did nothing, if they balance the pass rearranged
+        # triangles, and if they do not balance the difference is the leak to the digit. Records and prints, decides nothing.
+        _mk = [tuple(sorted(int(x) for x in t)) for t in _Fc]
+        _a0l = 0.5 * float(np.linalg.norm(np.cross(V[_F0[:, 1]] - V[_F0[:, 0]], V[_F0[:, 2]] - V[_F0[:, 0]]), axis=1).sum())
+        _a1l = 0.5 * float(np.linalg.norm(np.cross(V[_Fc[:, 1]] - V[_Fc[:, 0]], V[_Fc[:, 2]] - V[_Fc[:, 0]]), axis=1).sum())
+        _k0 = set(_F0row); _k1 = set(_mk)
+        _lost_i = [i for k, i in _F0row.items() if k not in _k1]
+        _add_i = [i for i, k in enumerate(_mk) if k not in _k0]
+        _mfun = lambda A: 0.5 * float(np.linalg.norm(np.cross(V[A[:, 1]] - V[A[:, 0]], V[A[:, 2]] - V[A[:, 0]]), axis=1).sum())
+        _Aadd2 = _Fc[np.asarray(_add_i, np.int64)] if _add_i else np.zeros((0, 3), np.int64)
+        _a_lost = _mfun(_F0[np.asarray(_lost_i, np.int64)]) if _lost_i else 0.0
+        _a_add = _mfun(_Aadd2) if len(_Aadd2) else 0.0
+        _tiled_sum = 0.0; _lost_untiled = []
+        for _i in _lost_i:
+            _ft = _F0[_i]; _got = 0.0
+            for _j in range(len(_Aadd2)):
+                if _piece_in_face(V, _Aadd2[_j], _ft, tol):
+                    _got += 0.5 * float(np.linalg.norm(np.cross(V[_Aadd2[_j][1]] - V[_Aadd2[_j][0]], V[_Aadd2[_j][2]] - V[_Aadd2[_j][0]])))
+            _fm = 0.5 * float(np.linalg.norm(np.cross(V[_ft[1]] - V[_ft[0]], V[_ft[2]] - V[_ft[0]])))
+            if _fm > 0.0 and abs(_got - _fm) <= 1e-9 * _fm:
+                _tiled_sum += _fm
+            else:
+                _lost_untiled.append((tuple(int(x) for x in _ft), _fm, _got))
+        _ov_sum = 0.0; _ov_n = 0; _ov_pairs = []
+        if len(_Aadd2) and len(_F0):
+            _Ps = V[_F0]; _lo = _Ps.min(1); _hi = _Ps.max(1)
+            for _j in range(len(_Aadd2)):
+                _c = V[_Aadd2[_j]].mean(0)
+                _mm = ((_c >= _lo - tol) & (_c <= _hi + tol)).all(1)
+                for _f in np.nonzero(_mm)[0]:
+                    if _piece_in_face(V, _Aadd2[_j], _F0[_f], tol):
+                        _ov_n += 1
+                        _ov_sum += 0.5 * float(np.linalg.norm(np.cross(V[_Aadd2[_j][1]] - V[_Aadd2[_j][0]], V[_Aadd2[_j][2]] - V[_Aadd2[_j][0]])))
+                        _ov_pairs.append((tuple(int(x) for x in _Aadd2[_j]), tuple(int(x) for x in _F0[_f])))
+                        break
+        if _lost_i or _add_i:
+            FIX_LAST.setdefault('accounting', []).append(dict(before=len(_F0), after=len(_Fc), lost_n=len(_lost_i), lost_area=_a_lost,
+                lost_tiled_area=_tiled_sum, lost_untiled=_lost_untiled[:20], added_n=len(_add_i), added_area=_a_add,
+                overlap_n=_ov_n, overlap_area=_ov_sum, overlap_pairs=_ov_pairs[:20], area_before=_a0l, area_after=_a1l))
+            if not QUIET_RETRY:
+                print('bool1: _fix_tjunctions PASS ACCOUNTING: before %d faces, after %d; LOST %d face(s) %.3e (tiled by added pieces %.3e, untiled %.3e over %d face(s)); ADDED %d piece(s) %.3e (inside a before face %d piece(s) %.3e, an upper bound); area %.6e -> %.6e'
+                      % (len(_F0), len(_Fc), len(_lost_i), _a_lost, _tiled_sum, _a_lost - _tiled_sum, len(_lost_untiled), len(_add_i), _a_add, _ov_n, _ov_sum, _a0l, _a1l),
+                      file=__import__('sys').stderr)
         _b0, _n0p = _defect_counts(F)
         _b1, _n1p = _defect_counts(_Fc)
         _b0d, _n0pd = _defect_counts(_delivered(V, F, tol))

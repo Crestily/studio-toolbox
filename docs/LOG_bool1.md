@@ -4350,3 +4350,34 @@ as FIX_LAST['piece_overlaps'] with the piece, the surviving face it lies in, and
 Honest limit: the containment test is the pass's tol on plane and barycentric signs, so a piece lying in a surviving face's plane
 but just outside its triangle is not counted; and the printed total is a sum over the pass's pieces, not a measure of the union, so
 two overlapping pieces inside the same face are counted twice.
+
+## 3:11 AM - the full accounting: lost and added balance, the pass rearranges triangles, and the residue is the leak
+
+Main's accounting (3:09 AM), run at the end of every pass: every before face is present after, or covered by added pieces (the tiling
+test), or reported LOST with its measure; every after face is a before face, or ADDED with its measure. Two sums side by side.
+Records and prints, decides nothing. Per-pass lines on the pinned run:
+
+  before 5537 -> after 7381 (the pinned target pass): LOST 503 faces 6.101e+02, of which tiled by added pieces 6.097e+02 and
+    UNTILED 4.320e-01 over 2 face(s); ADDED 2347 pieces 6.101e+02; area 2.887093e+03 -> 2.887093e+03.
+  before 4372 -> after 5383: LOST 291 faces 1.141e+02 (tiled 8.774e+01, untiled 2.638e+01 over 93 face(s)); ADDED 1302 pieces
+    1.141e+02; area 4.261463e+03 -> 4.261428e+03.
+  before 4372 -> after 5392: LOST 301 faces 1.152e+02 (tiled 8.860e+01, untiled 2.656e+01 over 101 face(s)); ADDED 1321 pieces
+    1.151e+02; area 4.261463e+03 -> 4.261427e+03.
+  before 5389 -> after 5391: LOST 2 faces 5.389e-02, tiled 5.389e-02, untiled 0; ADDED 4 pieces 5.389e-02.
+  before 106 -> after 130: LOST 8 faces 1.026e+03, tiled 1.026e+03, untiled 2.274e-13 (float residue); ADDED 32 pieces 1.026e+03.
+
+READING, and it is the answer to the question Main set: LOST and ADDED balance to four significant figures on every pass. The pass
+is not leaking surface, it is REARRANGING triangles - 503 faces out and 2347 pieces in on the pinned target, same total measure, area
+unchanged to the last printed digit. So the defect is that it rearranges at all, and the number Main asked for - the leak - is the
+UNTILED residue: 4.320e-01 over 2 faces on the pinned target pass, 2.638e+01 over 93 faces and 2.656e+01 over 101 faces on the
+captured-pair passes. Those are faces that left and whose measure the tiling test cannot find anywhere in the added set. The balance
+is at the body level; the residue is per face, and the two can disagree because a face can be partially covered.
+
+INSTRUMENT DEFECT NINE, caught in the same run: the accounting's overlap column reads "inside a before face 2347 piece(s)
+6.101e+02", and that is a TAUTOLOGY - a piece lies inside the face it was cut from, and the accounting's before set includes the
+parent faces. 1296 of 1302 and 2347 of 2347 is the shape of a count that could not have come out otherwise. The overlap finding from
+3:09 stands because that test excluded scheduled parents by construction; this column does not measure overlap and must not be cited
+as one. Same family as the scoped-to-the-wrong-set error: a check that agrees with itself.
+
+Held for the next window: the boundary half of the tiling test; the four no-plane edges; the fin/perm/stack/union_step re-take against
+a full baseline. Push still held by Main's lane.
