@@ -548,3 +548,75 @@ is rotated against the body. That test is cheap and it is independent of any ref
 CONFIDENCE: every negative result survives, because each was produced by replacing a candidate in the KERNEL and watching the answer
 not move, and a frame error in a reference cannot manufacture that; every positive claim built on the reference goes. State the
 split that way, or a reader who sees one retraction will discount the negatives too.
+
+## A lower bound that can exceed the true value is not a lower bound
+
+A vertex pairing was treated as a conservative instrument: it reads a wall thin, so a pairing FAIL is a real defect and a pairing PASS
+is at worst cautious. MEASURED, THAT IS FALSE IN THE DIRECTION THAT MATTERS. A constructed wall 8.30 mm thick, sampled at a 4.5 mm
+step, reads 10.04 mm by pairing - it would PASS a declared 10.00 mm check - while the ray on the same body reads 8.30. So a pairing
+can read a 17 per cent-short wall as the declared thickness, and the two failures have opposite signs: at a converging rim it reads
+thin (the capital's min 0.91 mm is a rim pair), on a coarse offset grid it reads thick enough to pass.
+
+The rule that follows: FOR A PAIRING-DERIVED THICKNESS THE FAILS SURVIVE AND THE PASSES DO NOT. A refusal is still evidence, because
+the instrument had to find something closer than the tolerance to produce it. A pass is not evidence, because the instrument's error
+is not bounded on the side that would make the wall safe.
+
+## A refusal for the wrong reason reads as a measurement
+
+`declared_vs_measured` and `feature_cells` are keyed by a NAME, and `feature_cells` refuses unless `declared_vs_measured` ran under the
+same name in the same run. The chain in scripts/declared_wall_check.py passed two different names for one function, so STEP 3 COULD
+NEVER EVALUATE: every feature_cells line it printed was a refusal for the name mismatch, phrased as "the cell count is for a wall that
+was not built", with a real cell count sitting inside the sentence. Read in a log it looks like a verdict about the geometry.
+
+The same shape twice in one night (with the boolean's unreachable classification branch, whose `_replaced` counter was structurally
+zero and read exactly like a counter that found nothing) makes it a class rather than a coincidence: a path that cannot run still
+produces output, and the output is indistinguishable from a result. So a check must be shown to FIRE on a case that satisfies it
+before its silence means anything, and any refusal that quotes a number should be read as a question about which reason produced it.
+
+## A gate line names its gate and the files it covered
+
+There is more than one gate in this repo. `scripts/pins.py` runs a named set of python tests; the point renderer's
+`scripts/gate.py --check` checks npz exports and a render-path invariant. Neither covers the other's files, and until now neither
+printed what it had run, so "gate green" meant "one of several gates, unnamed, was green" - read by everyone as a property of the
+repo.
+
+The rule: A REPORT THAT SAYS A GATE IS GREEN NAMES THE GATE AND THE FILES IT COVERED, or it says nothing. `scripts/pins.py` now
+prints its own count line (`ALL OK, N FILES, K EXPECTED RED`), and `scripts/gate.py` names the artefact set it opened. A green line
+that does not name its scope gets quoted later as if it covered work it never touched - and a test outside every gate is exactly
+where an unexecuted pin hides.
+
+THE AUTHORITY FOR THIS RULE IS THIS FILE. Log entries in LOG_<subject>.md record it, and an agent may state it in its own words,
+but docs/AUTHORING.md is what a later reader is held to; do not maintain two copies of a law.
+
+The second half of the rule is the exemption: `expected_red.txt` at the repo root names tests that are red ON PURPOSE, with the
+commit that made them red, the reason and an owner. A named red does not fail the gate; a NAMED RED THAT PASSES DOES, because an
+exemption that outlives its reason is how a red test becomes a permanent permission.
+
+## A registry of known-bad things decays in both directions
+
+`expected_red.txt` names tests that are red on purpose. Its rot check fails the gate when a named test PASSES, and that check fired
+on its first real occurrence, within hours of being written: the eagle closed the slab seam (9e5dfbb), the test went green, and the
+registration that said "this is red on purpose" was suddenly a lie about the tree. A stale green is one thing; A STALE RED IS THE
+OTHER, AND BOTH ARE A REGISTRY THAT NO LONGER DESCRIBES THE TREE. A check that only catches one direction is half a check.
+
+The same rule governs the other side: a red test that is NOT named refuses the push. Being red and unnamed is how a test stays
+invisible - core/test_slab1_seam.py sat outside every gate for a night precisely because nothing required it to be either green or
+registered.
+
+And the limit, stated so nobody mistakes the registry for a safety net: it is a REGISTER OF CLAIMS, NOT A PROOF. The rot check
+catches a stale green; nothing catches a dishonest reason. That is acceptable because a bad reason is visible in review while an
+unrun test is not - but it means a line in the file is a claim its owner makes, and review is where it is checked.
+
+## A counter that reports zero of zero is not reporting a clean file
+
+`core/test_cellalign.py` has no counted check sites: its checks are `ok &= good` expressions, not `assert` statements and not `chk(...)`
+calls. An instrument that counts assertions reports it as `0 checks, 0/0 sites`, which reads exactly like a file where everything
+ran and nothing failed. IT IS THE OPPOSITE: it is a file the instrument cannot see.
+
+The rule: ZERO SITES IS A REFUSAL OR A NAMED EXCEPTION, NEVER A PASS. A file the counter cannot see appears on an explicit list with
+its style named - `expression style: ok &= <cond>` for test_cellalign - so that "0 of 0" can never be read as green again. The
+named-exception list is the honest form of the asymmetry `expected_red.txt` already carries: it says what the instrument does not
+cover, in the same place a reader looks for what it does.
+
+The same rule governs the files it CAN see but only partly: a site the source contains and the run never reaches is a finding, not a
+pass, and it is printed per file (`N checks, M of K sites never ran`) whether or not it refuses the push yet.

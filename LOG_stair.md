@@ -313,3 +313,54 @@ face. Most of the visible area is the TOP SURFACES of material below the plane -
 so the dark cut faces are a minority of the picture. That is correct for a plan section at a height that passes through
 one part of a spiralling stair, and it is the reason the caption says what is dark rather than implying everything
 visible is cut.
+
+### Contact sheet: the section renders, the read-back does not yet work
+
+scripts/stair_contact_section.py cuts a radial vertical plane through the stair's axis at two stations (treads 4 and
+12), caps rail, treads and newel separately, and renders at elevation 0 - so image-vertical IS world z and a vertical
+distance on the sheet needs no foreshortening correction. Build 96d7bb06, gated against the four-view.
+
+What the geometry says, and it is the useful part: rail top 1.85036 at station 4 (nosing 0.95000) and 3.37036 at
+station 12 (nosing 2.47000) - 0.9004 m vertical at both stations, identical to 0.1 mm. The 0.8996 m in the pass report
+is the PERPENDICULAR distance to the rail's surface; the vertical equivalent is 0.9004 m, the ratio being 1/cos(9.724
+deg) = 1.01458 applied to the 25 mm crown. Both numbers describe the same rail and the sheet's subject is the vertical.
+
+Two things this cost, both worth writing down:
+1. n must point AWAY from the tread at the station, or the half that is kept is the half the tread is not in: the tread
+   occupies ph..ph+pitch, so keeping the other half leaves only the nosing edge, a zero-width sliver.
+2. z_rail_centre() returns a HEIGHT. Using it as a radius put the rail 0.8 m outside the frame, and the inclination
+   must be atan2(dz_dth, centreline radius) - using RAIL_R instead of the centreline radius inflated the crown by 8x and
+   turned 0.90 m into 1.08 m.
+
+NOT WORKING: the pixel read-back. Two colour classifiers (tan for the tread's cut face, neutral for the rail's) both
+come back empty at 736 px/m, so the sheet exists and the number does not. The mesh numbers above are what the sheet is
+drawn from, not what has been measured off it - the sheet is not yet evidence for the height claim.
+
+### The stair build stopped building: evidence, and what the repair was actually doing
+
+At 6:49 on the current tree, R.build('coarse') raises from S.build's own union of the newel with the treads:
+
+  bool1.OutputError: bool1.union result is not a valid solid after retries: 0 non-manifold edges (>2 faces on an edge),
+  0 edges with inconsistent winding (flipped faces), 6 boundary edges (holes). Do not feed it to another boolean.
+  First bad edge near [-0.03201113918145004, 0.10504981835043647, 0.7900703978270123] (edge 0.000127, 1 more at the
+  same point).
+
+That point is radius 0.11 - the newel's surface - at z 0.790, which is tread 4's root. It is the newel/tread junction,
+not the rail.
+
+With allow_defect=True it completes and is NOT closed: 6564 tris, boundary_edges 6, volume 0.541691.
+
+With REPAIR_ON_DEFECT=True it completes CLOSED: 6906 tris, boundary_edges 0, volume 0.541690, after
+
+  bool1: REPAIR applied to a defective result: +3 faces, volume change 2.05e-16 relative (raw defects 0 non-manifold /
+  0 flipped / 9 boundary); every count after this line is the repair's, not the build's
+
+So the defect is a THREE-FACE HOLE in the triangulation at the newel/tread root, and the repair closes it while moving
+the volume by 2e-16 relative - nothing. The repair was not hiding a geometry error; it was closing a hole the splitter
+leaves behind. Note the two defect counts differ (6 with the ladder as it stands, 9 as the repair step saw them).
+
+It arrived between 6:46 and 6:49, in commits pulled in by this agent's own rebase: 7e7b8c3, 831ba88, ff78ea5, 7a3dfd5.
+
+A PROVENANCE GATE PROVES WHERE A NUMBER CAME FROM, NOT THAT ITS SOURCE STILL EXISTS. The four sheets of the set were
+drawn from build 96d7bb06 and that statement is still true, but 96d7bb06 cannot currently be produced, so the set is
+FROZEN, not current. No sheet in this project may be assumed to match HEAD.

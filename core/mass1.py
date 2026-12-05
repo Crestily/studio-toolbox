@@ -31,15 +31,15 @@ def ellipsoid(center, radii, euler_deg=(0, 0, 0), power=2.0, taper=None):
 def fillet_fuse(fields, radii, h=0.0025, carve=None, coarse=4, post=None, min_rim_cells=2.0, slabs=1):
     """Union fields in order with skin1.fillet_union (exact rounded union, adds material only in the crease, no seam) and
     mesh. radii[i] is the fillet radius where fields[i] joins the union of fields[:i] (radii[0] unused). carve=[(field, k)] subtracts
-    with a rounded rim (core41 smooth subtraction). Returns (V, F)."""
+    with a rounded rim (core41 smooth subtraction); k=0 subtracts with a plain max, which makes a crease rather than a rim. Returns (V, F)."""
     import skin1, core41 as C
     from core12 import mesh_extract
     for i, (cf, ck) in enumerate(carve or []):      # a carved opening needs a rolled rim of at least two cells: a thinner rim is two sheets the mesher cannot separate
-        if ck < min_rim_cells * h: raise ValueError('carve %d: rim radius %.2f mm is under %.1f cells of h=%.2f mm (%.2f mm). A carved opening needs a rolled rim of at least two cells.' % (i, ck * 1e3, min_rim_cells, h * 1e3, min_rim_cells * h * 1e3))
+        if 0 < ck < min_rim_cells * h: raise ValueError('carve %d: rim radius %.2f mm is under %.1f cells of h=%.2f mm (%.2f mm). A carved opening needs a rolled rim of at least two cells. k=0 is a SHARP subtraction, a crease and not a rim, and this gate does not apply to it.' % (i, ck * 1e3, min_rim_cells, h * 1e3, min_rim_cells * h * 1e3))
     def d(Q):
         out = fields[0](Q)
         for f, r in zip(fields[1:], radii[1:]): out = skin1.fillet_union(out, f(Q), r)
-        for cf, ck in (carve or []): out = -C._smin(-out, cf(Q), ck)
+        for cf, ck in (carve or []): out = np.maximum(out, -cf(Q)) if ck <= 0 else -C._smin(-out, cf(Q), ck)   # k=0: a plain max, a crease at whatever cell the mesher uses
         for pf, pr in (post or []): out = skin1.fillet_union(out, pf(Q), pr)      # masses added after the carve (ridges inside a bowl)
         return out
     kmax = max(radii)

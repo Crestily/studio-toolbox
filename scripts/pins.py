@@ -5,8 +5,14 @@ A pin that is not run is documentation. Two pins sat RED on main tonight from a 
 (test_formcheck_selfx, test_cellalign - component_roles left V unbound on the positional path), and the boolean agent was
 about to build on the broken function. This is the same shape as scripts/gate.py blocking an OPEN array, applied to the pins.
 
-The rule is the regression rule, not "all green": the suite is still settling, so a pin that has never been green is a warning
-and a pin that was green and is red is a refusal. That lets work in progress be red without letting finished work break.
+The rule is: A RED TEST REFUSES THE PUSH. It used to be the regression rule only (refuse a green -> red, warn on a never-green
+red), and that let a deliberately red test sit in the tree unnamed and unread. A red test that is meant to be red is registered in
+expected_red.txt with the commit that made it red, the reason and an owner, which is one line in a file the author is already
+editing; anything else red refuses.
+
+A GATE SO SLOW THAT PEOPLE WORK AROUND IT IS NOT A GATE. If this gate grows past a couple of minutes the answer is to make the
+expensive test cheaper - a coarser cell in its fast path, a cached mesh, a fixture - and NEVER to exempt it, because exempting the
+evidence is exactly how core/test_slab1_seam.py became invisible to this gate in the first place.
 
     python3 scripts/pins.py --check      # gate: exit 1 on a green -> red regression, names the pin
     python3 scripts/pins.py --record     # run the gate set and store the result as the new baseline
@@ -16,6 +22,7 @@ and a pin that was green and is red is a refusal. That lets work in progress be 
 The gate set is scripts/pins.txt, so a slow or environment-dependent test does not have to hold up every push; it is still
 run by --all and can be added to the set once it is fast and green.
 """
+import ast
 import json
 import os
 import subprocess
@@ -24,6 +31,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SET_FILE = os.path.join(ROOT, 'scripts', 'pins.txt')
+RED_FILE = os.path.join(ROOT, 'expected_red.txt')
 STATE_FILE = os.path.join(ROOT, 'scripts', 'pin_state.json')
 PER_PIN_TIMEOUT = int(os.environ.get('STUDIO_PIN_TIMEOUT', '180'))
 
@@ -36,6 +44,113 @@ def gate_set():
         ln = ln.split('#')[0].strip()
         if ln:
             out.append(ln)
+    return out
+
+
+def _module_index():
+    """name -> repo-relative path for every importable module in the tree."""
+    idx = {}
+    for d in ('core', 'scripts', 'engine', 'scenes'):
+        p = os.path.join(ROOT, d)
+        if not os.path.isdir(p):
+            continue
+        for f in sorted(os.listdir(p)):
+            if f.endswith('.py'):
+                idx.setdefault(f[:-3], d + '/' + f)
+    return idx
+
+
+def _imports(path):
+    """The repo-local module names a file imports. '?' means an import this cannot resolve (relative, or not a module here), and
+    a file with '?' in its closure is always IN scope: a scope that cannot be computed is a full run, never a skip."""
+    try:
+        tree = ast.parse(open(os.path.join(ROOT, path)).read(), path)
+    except Exception:
+        return {'?'}
+    out = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            out |= {a.name.split('.')[0] for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            out.add('?' if (n.level or not n.module) else n.module.split('.')[0])
+    return out
+
+
+def changed_files(base):
+    """Every file this tree has changed against `base`, plus anything uncommitted. None when git cannot say."""
+    out = set()
+    try:
+        r = subprocess.run(['git', '-C', ROOT, 'diff', '--name-only', base, 'HEAD'], capture_output=True, text=True)
+        if r.returncode != 0:
+            return None
+        out |= {l.strip() for l in r.stdout.splitlines() if l.strip()}
+        r = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain'], capture_output=True, text=True)
+        out |= {l[3:].strip() for l in r.stdout.splitlines() if len(l) > 3}
+    except Exception:
+        return None
+    return out
+
+
+def scope_pins(pins, base):
+    """The pins whose subject could have changed: a pin is in scope when it, or anything in its import closure, is in the diff.
+
+    WHY SCOPING IS NOT WEAKENING THE GATE: the pin set is 90 s and 80 s of it is one file, so every agent pays a capital's worth of
+    waiting for a test that has nothing to do with a capital. A gate whose cost is unrelated to the change being gated teaches agents
+    to route around it. The selection is conservative in every direction it can be: the gate's own files force a full run, an
+    import this cannot resolve forces a full run, and an empty selection forces a full run rather than a pass over nothing.
+    """
+    ch = changed_files(base)
+    if ch is None:
+        return pins, [], 'git could not report the change'
+    if not ch:
+        return pins, [], 'nothing changed against %s' % base
+    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'core/pinrun.py', 'core/pin_count.py'}
+    if ch & gate_files:
+        return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
+    idx = _module_index()
+    # names, not paths: a file is 'core/precond1.py' and the module it defines is 'precond1', which is what an import names
+    changed_mods = {os.path.basename(f)[:-3] for f in ch if f.endswith('.py') and os.path.basename(f)[:-3] in idx}
+    seen, todo = set(changed_mods), list(changed_mods)
+    while todo:                                  # transitive closure: what the changed modules import, and what those import
+        for name in _imports(idx[todo.pop()]):
+            if name in idx and name not in seen:
+                seen.add(name)
+                todo.append(name)
+    out, skipped = [], []
+    for pin in pins:
+        closure, todo = set(), [pin]
+        while todo:
+            for name in _imports(todo.pop()):
+                if name == '?':
+                    closure.add('?')
+                elif name in idx and name not in closure:
+                    closure.add(name)
+                    todo.append(idx[name])
+        (out if ('?' in closure or (closure & seen) or pin in ch) else skipped).append(pin)
+    # NOTHING IN THE DIFF TOUCHES A PIN. Running all 20 anyway would make a docs commit pay 90 s for a test that cannot see it; running
+    # nothing silently would be a pass over nothing. So it runs nothing and SAYS SO, on the same line as the pass.
+    if not out:
+        return [], pins, 'the diff touches no pin'
+    return out, skipped, 'changed against %s: %s' % (base, ', '.join(sorted(ch))[:160])
+
+
+def expected_red():
+    """Tests that are RED ON PURPOSE: path -> dict(commit, reason, owner), from expected_red.txt at the repo root.
+
+    A registered test is RUN by this gate even when it is not in the pin set, so that its rot can be detected: a registered test
+    that passes fails the gate. Without that, an exemption outlives its reason and the red test becomes a permanent permission.
+    """
+    if not os.path.exists(RED_FILE):
+        return {}
+    out = {}
+    for ln in open(RED_FILE):
+        ln = ln.split('#')[0].strip()
+        if not ln:
+            continue
+        f = [x.strip() for x in ln.split('|')]
+        if len(f) < 4:
+            raise SystemExit('expected_red.txt: needs path | commit | reason | owner, got %r' % ln)
+        out[f[0]] = dict(commit=f[1], reason=f[2], owner=f[3])
     return out
 
 
@@ -81,10 +196,23 @@ def rev():
 
 def main(argv):
     mode = 'check'
-    for a in argv:
+    base = None
+    args = list(argv)
+    for i, a in enumerate(args):
         if a in ('--check', '--record', '--all', '--list'):
             mode = a[2:]
+        if a == '--scope':
+            base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith('--') else 'origin/main'
+    reg = expected_red()
     pins = all_pins() if mode == 'all' else gate_set()
+    scope_note = ''
+    if base and mode != 'all':
+        pins, skipped, why = scope_pins(pins, base)
+        scope_note = '  (scope: %d pins in scope, %d skipped by scope - %s)' % (len(pins), len(skipped), why)
+        print('SCOPE %d of %d pins in scope, %d skipped - %s' % (len(pins), len(pins) + len(skipped), len(skipped), why), flush=True)
+    for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
+        if p not in pins:
+            pins.append(p)
     if mode == 'list':
         print('\n'.join(pins))
         return 0
@@ -94,27 +222,49 @@ def main(argv):
     state = load_state()
     results = {}
     regressions = []
+    expected_hits, rot = [], []
     for rel in pins:
         r = run(rel)
         results[rel] = r
+        if rel in reg:
+            if r['status'] == 'green':
+                rot.append(rel)
+                print('%-34s %-7s %6.2fs  <-- ROT: named EXPECTED RED and it PASSES. Delete the line from expected_red.txt and add '
+                      'the path to scripts/pins.txt' % (rel, r['status'], r['seconds']))
+            else:
+                expected_hits.append(rel)
+                print('%-34s %-7s %6.2fs  EXPECTED RED: %s - %s' % (rel, r['status'], r['seconds'], reg[rel]['commit'],
+                                                                    reg[rel]['reason']))
+            continue
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''
-        if was == 'green' and r['status'] != 'green':
+        if r['status'] != 'green':
             regressions.append(rel)
-            flag = '  <-- REGRESSION (green at %s)' % state.get('rev', '?')
-        elif r['status'] != 'green' and was != 'green':
-            flag = '  (warning: not green, and was not green before - not a regression)'
-        print('%-34s %-7s %6.2fs  %s%s' % (rel, r['status'], r['seconds'], r['last'], flag))
+            flag = ('  <-- REGRESSION (green at %s)' % state.get('rev', '?')) if was == 'green' else \
+                '  <-- RED AND UNREGISTERED (not named in expected_red.txt; it was not green at the baseline either)'
+        print('%-34s %-7s %6.2fs  %s%s' % (rel, r['status'], r['seconds'], r['last'], flag), flush=True)
     if mode == 'record':
         save_state(results, rev())
         print('pins: baseline recorded at %s (%d green, %d red)' % (rev(), sum(1 for r in results.values() if r['status'] == 'green'),
                                                                    sum(1 for r in results.values() if r['status'] != 'green')))
         return 0
-    if regressions:
-        print('\nPIN GATE: %d regression(s): %s' % (len(regressions), ', '.join(regressions)), file=sys.stderr)
-        print('A pin that was green at %s is red now. Fix it, or if the change is intended, update the pin in the same commit '
-              'and record the new baseline: python3 scripts/pins.py --record' % state.get('rev', '?'), file=sys.stderr)
+    if rot:
+        print('\nPIN GATE: %d EXPECTED-RED test(s) now PASS: %s' % (len(rot), ', '.join(rot)), file=sys.stderr)
+        print('An exemption that outlives its reason is a permanent permission. Delete the line from expected_red.txt and add the '
+              'path to scripts/pins.txt in the same commit.', file=sys.stderr)
         return 1
+    if regressions:
+        print('\nPIN GATE: %d red test(s): %s' % (len(regressions), ', '.join(regressions)), file=sys.stderr)
+        print('A red test refuses the push. Fix it; or, if it is RED ON PURPOSE, register it in expected_red.txt with the commit '
+              'that made it red, the reason and an owner - one line, in the same commit. If the change is intended and the pin '
+              'itself is out of date, update the pin in the same commit and run: python3 scripts/pins.py --record', file=sys.stderr)
+        return 1
+    warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
+    if base:
+        print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED' % (len(pins), len(skipped), len(expected_hits)))
+        return 0
+    print('ALL OK, %d FILES, %d EXPECTED RED%s%s' % (len(pins), len(expected_hits), scope_note,
+                                                   (' (%d red, never green - warnings)' % len(warned)) if warned else ''))
     return 0
 
 

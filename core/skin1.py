@@ -32,6 +32,7 @@ with thickness: those are the caller's numbers. The engine only knows bones, sec
 import math
 import numpy as np
 import core41 as C
+import capplane1 as CP
 
 
 # ------------------------------------------------------------------ the composition operator
@@ -109,8 +110,14 @@ def _tangent(ctrl, u, ds=0.004):
 # ------------------------------------------------------------------ the skeleton
 class Bone:
     """A path with a per-u section, hung off a parent bone at its own first control point."""
-    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None, shape=None, cap_depth=None, roll=None, cap_len=None, cap_follow=None):
+    def __init__(self, name, ctrl, section, up=(0, 0, 1), parent=None, k=None, ds=0.004, cap=None, shape=None, cap_depth=None, roll=None, cap_len=None, cap_follow=None, cap_plane=None):
         self.name = name
+        # cap_plane: None, or (point, outward normal) IN WORLD SPACE. A load-bearing face - a hoof's
+        # sole, a boot, a shoe, a pad - has to lie on a plane you name, not on a plane derived from the
+        # bone: the flat cap in core41 is always perpendicular to the path, so a foot on an oblique bone
+        # stands on its rim. core/capplane1.py builds that cap; this is how a bone asks for it. Its other
+        # value is the claw's: name no plane and the cap follows the curve as it always did.
+        self.cap_plane = cap_plane
         self.ctrl = np.asarray(ctrl, float)
         self.section = section
         self.up = up
@@ -151,6 +158,7 @@ class Bone:
         b.k = self.k
         b.cap = self.cap
         b.ds = self.ds
+        b.cap_plane = getattr(self, 'cap_plane', None)
         b.shape = getattr(self, 'shape', None); b.cap_depth = getattr(self, 'cap_depth', None); b.roll = getattr(self, 'roll', None); b.cap_len = getattr(self, 'cap_len', None); b.cap_follow = getattr(self, 'cap_follow', None)
         if isinstance(self.up, str):
             b.up = self.up
@@ -228,9 +236,18 @@ class Network:
         M = self.transforms()
         self.bones = [b.moved(M[b.name]) for b in self.bones0]
         self.index = {b.name: i for i, b in enumerate(self.bones)}
-        self.fields = [C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap,
-                                     cap_follow=(b.cap_follow if getattr(b, 'cap_follow', None) is not None else self.cap_follow),
-                                     **b._sweep_kw()) for b in self.bones]
+        self.fields = []
+        for b in self.bones:
+            _cf = (b.cap_follow if getattr(b, 'cap_follow', None) is not None else self.cap_follow)
+            _cp = getattr(b, 'cap_plane', None)
+            if _cp is not None:
+                # a named cap plane (core/capplane1.py). Every other bone takes the same call it always did,
+                # so this branch cannot move a body that does not ask for a plane.
+                self.fields.append(CP.sole_capped_sweep(b.ctrl, b.section, _cp[0], _cp[1], ds=b.ds, up=b.up,
+                                                        cap=b.cap or self.cap, cap_follow=_cf, **b._sweep_kw()))
+            else:
+                self.fields.append(C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap,
+                                                 cap_follow=_cf, **b._sweep_kw()))
         self.paths = [C.spline(b.ctrl, b.ds) if len(b.ctrl) > 2 else C._resample(b.ctrl, b.ds)[0] for b in self.bones]
         self.joints = []      # (i, j, rho, centre, reach)
         self.masses = []      # (centre, radii(3), dir, k)

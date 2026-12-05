@@ -13,7 +13,18 @@
 # to docs/LOG.md are unstaged with a note, not committed.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODE="full"
+case "${1:-}" in
+  --gates) MODE="gates"; shift ;;
+  --push)  MODE="push";  shift ;;
+esac
 MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
+GATE_BOUND="${STUDIO_GATE_BOUND:-60}"     # seconds. A gate with no bound is a gate that can be skipped by running out of clock.
+PIN_BOUND="${STUDIO_PIN_BOUND:-100}"      # seconds, and it MUST stay under the 120 s call window. A bound longer than the window
+                                         # it is measured in can never fire: the harness kills the call first (exit 124), which is
+                                         # indistinguishable from a hang. 240 s was set here for a while and never printed once - it
+                                         # was a claim about behaviour that could not happen. The pin set is ~95 s of that 100, and
+                                         # ~80 s of it is one file (test_slab1_seam), which is why the bound and the scope flag exist.
 NAME="${GIT_AUTHOR_NAME:-$(git -C "$ROOT" config user.name || true)}"; NAME="${NAME:-studio agent}"
 MAIL="${GIT_AUTHOR_EMAIL:-$(git -C "$ROOT" config user.email || true)}"; MAIL="${MAIL:-studio-agent@users.noreply.github.com}"
 TOKEN_NAME="GitHub PAT studio-toolbox push"
@@ -45,13 +56,18 @@ fi
 
 # PRE-PUSH GATE (mesh): a scene whose exports fail the gate cannot be pushed without the author seeing it.
 # --check blocks only NEW open arrays (a known-open array being fixed is progress, not a failure).
-if [ -f "$ROOT/scripts/gate.py" ]; then    # ALWAYS run it: skipping it when exports/ is empty made it report a clean pass over nothing
-  if ! gate_out="$(cd "$ROOT" && python3 scripts/gate.py --check 2>&1)"; then
+if [ "$MODE" = "push" ]; then
+  echo "PUSH MODE (--push): THE GATES ARE NOT RUN BY THIS CALL. Run 'bash scripts/commit.sh --gates' first and print its output." >&2
+fi
+_t_gate=$(date +%s)
+if [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/gate.py" ]; then
+  if ! gate_out="$(cd "$ROOT" && timeout "$GATE_BOUND" python3 scripts/gate.py --check --no-blobs 2>&1)"; then
     echo "$gate_out" >&2
-    echo "PUSH BLOCKED BY scripts/gate.py (exit 5). Fix the NEW open array(s) above, or if the defect is expected and owned, record it with: python3 scripts/gate.py --record" >&2
+    echo "PUSH BLOCKED BY scripts/gate.py (exit 5, or its ${GATE_BOUND}s bound expired). Fix the NEW open array(s) above, or if the defect is expected and owned, record it with: python3 scripts/gate.py --record" >&2
     exit 5
   fi
-  [ -n "$gate_out" ] && echo "$gate_out" >&2
+  echo "gate.py --check (--no-blobs) $(( $(date +%s) - _t_gate ))s, bound ${GATE_BOUND}s"
+  printf '%s\n' "$gate_out" | tail -2
 fi
 
 # PIN GATE: a pin that was GREEN at the recorded baseline and is RED now refuses the push. Two pins sat red on main tonight from
@@ -60,13 +76,40 @@ fi
 # STUDIO_PINS=off is the deliberate escape hatch: it prints loudly, it does not hide.
 if [ "${STUDIO_PINS:-on}" = "off" ]; then
   echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
-elif [ -f "$ROOT/scripts/pins.py" ]; then
-  if ! pin_out="$(cd "$ROOT" && python3 scripts/pins.py --check 2>&1)"; then
+elif [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/pins.py" ]; then
+  _t_pin=$(date +%s)
+  # SCOPED BY DEFAULT: the pins the diff can reach, against origin/main, expanded through imports. The full set is 90 s and 80 s of
+  # it is one file that has nothing to do with most commits; a gate whose cost is unrelated to the change teaches agents to route
+  # around it. The pass line says how many were skipped, so a scoped pass never reads as a full one. STUDIO_PINS_SCOPE=all runs everything.
+  _scope_arg="--scope origin/main"
+  [ "${STUDIO_PINS_SCOPE:-}" = "all" ] && _scope_arg=""
+  if ! pin_out="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check $_scope_arg 2>&1)"; then
     echo "$pin_out" >&2
-    echo "PUSH BLOCKED BY scripts/pins.py (exit 6): a pin that was green at the recorded baseline is red now. Fix it, or if the change is intended, update the pin in the same commit and run: python3 scripts/pins.py --record" >&2
+    # WHICH FILE: a bound that expires must say where it got to. pins.py flushes per file, so the tail of its output names the file
+    # it was in when the clock ran out - "it printed nothing" and "it hung" must never be the same observation.
+    printf '%s\n' "$pin_out" | tail -4 >&2
+    echo "PUSH BLOCKED BY scripts/pins.py (exit 6). Either a red test refuses the push - fix it, register it in expected_red.txt if it is red on purpose, or if the pin is out of date update it in the same commit and run: python3 scripts/pins.py --record - OR its ${PIN_BOUND}s bound expired, in which case the last file line above is where it was." >&2
     exit 6
   fi
+  echo "pins.py --check $(( $(date +%s) - _t_pin ))s, bound ${PIN_BOUND}s"
+  printf '%s\n' "$pin_out" | tail -1
 fi
+
+if [ "$MODE" = "gates" ]; then
+  echo "GATES DONE (--gates): nothing was pushed. The commit is local; push it with: bash scripts/commit.sh --push"
+  exit 0
+fi
+
+# POST-PUSH CHECKS: informative, unbounded, and they run AFTER the object exists on origin. A check that gates the push must be
+# bounded and fast; a check that only reports can take its two minutes. The blob load is the second kind.
+post_push_checks() {
+  echo "POST-PUSH CHECKS (after the push; informative only):"
+  _r="$(cd "$ROOT" && python3 -c "import sys; sys.path.insert(0,'core'); import bool1 as b; print(b.REPAIR_ON_DEFECT)" 2>/dev/null || echo '?')"
+  echo "  REPAIR_ON_DEFECT: $_r   (seventh provenance axis: a repaired body is not the body that was declared)"
+  if [ -f "$ROOT/scripts/check_tree.sh" ]; then
+    bash "$ROOT/scripts/check_tree.sh" 2>&1 | tail -3 | sed 's/^/  /'
+  fi
+}
 
 # THE PUSH CREDENTIAL IS RESOLVED HERE, AFTER THE COMMIT AND AFTER THE GATES. It used to be looked up at the top, so a clone with no
 # token at /tmp/github_pat exited 2 BEFORE committing anything and left its work only in a working tree the next run might not
@@ -82,7 +125,7 @@ if [ ! -s "${TOKEN_FILE:-}" ]; then
   exit 2
 fi
 TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
-if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG"; exit 0; fi
+if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG"; post_push_checks; exit 0; fi
 mask < "$ERR" >&2
 
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
@@ -125,7 +168,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
     fi
     if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
-      echo "pushed to $BRANCH after $try attempts: $MSG"; exit 0
+      echo "pushed to $BRANCH after $try attempts: $MSG"; post_push_checks; exit 0
     fi
     mask < "$ERR" >&2
     if ! grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then

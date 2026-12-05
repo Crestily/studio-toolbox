@@ -118,25 +118,41 @@ def _leaf_w(u, w0, lobes):
     return w0 * env * (1 + LEAF_SCALLOP * np.cos(2 * np.pi * lobes * u))                  # scalloped edge: `lobes` lobes along the rail
 
 
-def leaf_keys(w0, lobes, nkeys=81, m=100):
-    """Shape keys (u, outline, w, h): the crescent top y = cup(1 - x^2) with the inner surface LEAF_THICK below it along the true metre-space normal."""
+def leaf_keys(w0, lobes, nkeys=81, m=100, sole=None, cup=None, x0=0.80, sole_R=None):
+    """Shape keys (u, outline, w, h): the crescent top y = cup(1 - x^2) with the inner surface LEAF_THICK below it along the true metre-space normal.
+    sole=None keeps the lens (back parallel to the front, so the back curves away from a convex host at the edges). sole=S metres puts the back on a
+    FLAT plane S inboard of the rail - the leaf lies on its host - and puts the cup on the outward face only, tapering to a thin edge over the last
+    (1 - x0) of the half width. A flat sole on a rail that follows the host is parallel to a cone of revolution across the whole width."""
     keys = []
-    for u in np.linspace(0, 1, nkeys):
-        w = float(_leaf_w(u, w0, lobes)); x = np.linspace(-1, 1, m // 2); X = x * w; Y = LEAF_CUP * (1 - x ** 2)
-        n = np.stack([-np.gradient(Y, X), np.ones_like(X)], 1); n /= np.linalg.norm(n, axis=1, keepdims=True)
-        top = np.stack([X, Y], 1); bot = top - LEAF_THICK * n
-        P = np.concatenate([top, bot[::-1]], 0) - np.array([0, LEAF_OUTLINE_SHIFT * LEAF_CUP])
+    cup = LEAF_CUP if cup is None else cup
+    us = np.linspace(0, 1, nkeys)
+    for iu, u in enumerate(us):
+        w = float(_leaf_w(u, w0, lobes)); x = np.linspace(-1, 1, m // 2); X = x * w
+        if sole is None:
+            Y = cup * (1 - x ** 2)
+            n = np.stack([-np.gradient(Y, X), np.ones_like(X)], 1); n /= np.linalg.norm(n, axis=1, keepdims=True)
+            top = np.stack([X, Y], 1); bot = top - LEAF_THICK * n
+            P = np.concatenate([top, bot[::-1]], 0) - np.array([0, LEAF_OUTLINE_SHIFT * LEAF_CUP])
+        else:
+            ramp = np.clip((np.abs(x) - x0) / (1.0 - x0), 0.0, 1.0)      # 0 over the sole, 1 at the edge: the edge lifts off the host
+            R0 = float(sole_R[iu]) if np.ndim(sole_R) else float(sole_R)   # host radius under the sole: the sole must sag with the host across the width
+            ytop = sole + (X ** 2) / (2.0 * R0) - LEAF_THICK * ramp
+            yout = sole - LEAF_THICK - cup * (1 - x ** 2) * (1.0 - ramp)
+            P = np.concatenate([np.stack([X, ytop], 1), np.stack([X, yout], 1)[::-1]], 0)
         keys.append((float(u), np.stack([P[:, 0] / w, P[:, 1] / LEAF_CUP], 1), w, LEAF_CUP))
     return keys
 
 
-def leaf(row, fold=True):
+def leaf(row, fold=True, sole=None, cup=None, x0=0.80, sole_R=None):
     pts, w0, lobes, off = LEAF_ROWS[row]
     ctrl = np.array([[r, 0.0, z] for r, z in pts])
     def section(u):
         u = np.asarray(u, float)
         return _leaf_w(u, w0, lobes), np.full(np.shape(u), LEAF_CUP), np.full(np.shape(u), 2.0)
-    shape = leaf_keys(w0, lobes) if LEAF_NORMAL_OFFSET else leaf_outline()
+    if sole is not None and sole_R is None:       # host radius under the sole, from the rail itself: the rail follows the host
+        rr = ctrl[:, 0]; idx = np.linspace(0, len(rr) - 1, 81)
+        sole_R = np.interp(idx, np.arange(len(rr)), rr) - sole
+    shape = leaf_keys(w0, lobes, sole=sole, cup=cup, x0=x0, sole_R=sole_R) if LEAF_NORMAL_OFFSET else leaf_outline()
     one = K41.sweep_field(ctrl, section, up=(0, 1, 0), cap=LEAF_CAP, shape=shape)
     if not fold:
         return one
@@ -147,9 +163,9 @@ def leaf(row, fold=True):
     return f
 
 
-def fields(leaves=False):
+def fields(leaves=False, sole=None, cup=None, x0=0.80):
     fs = [bell(), abacus(), volutes()]
-    return fs + ([leaf('lower'), leaf('upper')] if leaves else [])
+    return fs + ([leaf('lower', sole=sole, cup=cup, x0=x0), leaf('upper', sole=sole, cup=cup, x0=x0)] if leaves else [])
 
 
 def clearances():
@@ -162,8 +178,8 @@ def clearances():
             'reach_gap_to_corner_mm': float(1e3 * (ABACUS_W / 2 * 2 ** 0.5 - s_out.max())), 'eye_over_outer_diameter': float(2 * (V_R1 - V_TUBE1) / (2 * (V_R0 + V_TUBE0))), 'eye_clear_diameter_mm': float(1e3 * 2 * (V_R1 - V_TUBE1)), 'outer_diameter_mm': float(1e3 * 2 * (V_R0 + V_TUBE0)), 'top_of_tube_z_m': float((c[:, 2] + r).max()), 'abacus_underside_z_m': Z_ABACUS}
 
 
-def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012):
-    fs = fields(leaves)
+def build(h=0.004, fillet_bell_abacus=0.02, fillet_volute=0.025, slabs=1, leaves=False, fillet_leaf=0.012, sole=None, cup=None, x0=0.80):
+    fs = fields(leaves, sole=sole, cup=cup, x0=x0)
     radii = [0, fillet_bell_abacus, fillet_volute] + ([fillet_leaf] * 2 if leaves else [])
     return mass1.fillet_fuse(fs, radii, h=h, slabs=slabs)
 

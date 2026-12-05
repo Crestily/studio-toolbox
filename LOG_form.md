@@ -816,3 +816,304 @@ ones, blamed on the mesh.
 
 Both get printed by the frame builder before any panel is authored: the wrap vertex, the handedness, the continuity
 pair, and the terminus behaviour.
+
+## 18:34 UV panelization, first build: the scene runs, the gap is REFUSED, and fold-backs appear
+
+scripts/form1_panels.py, h = 4.50 mm, declared gap 18.00 mm = 4.00 cells, depth 9.00 mm = 2.00 cells, cove 9.00 mm =
+2.00 cells, three ring seams at 25/50/75% of the body's x extent plus one open longitudinal seam.
+
+WHAT IS TRUE OF THE BUILD: 1 component, 0 boundary edges, 0/200 odd rays, volume 0.06302 m3 against a body of the same
+bbox (1082 x 346 x 488 mm), and the groove floor measures 8.32 mm = 1.85 cells against 9.00 declared - PASS.
+
+WHAT IS NOT: VERDICT fold_backs FAIL, 12 edges in 2 chains. That is a real defect and it comes first - the note is
+right that the surface is inside out across those edges and the volume, the normals and any downstream boolean are
+wrong until they are gone. Everything else on this scene is provisional until it is fixed.
+
+AND THE DECLARED GAP IS REFUSED: declared 18.00 mm, measured median 27.75 mm over 38 stations, min 18.00, max 72.00.
+The opening is not constant along a seam, and the (s, d) frame says it should be: the seams are level sets, the walk is
+across the surface, and the tube is built short by the cove radius. Three candidate causes, none established:
+  (a) the 3D distance to the seam curve is not the geodesic distance across it wherever the surface curves away;
+  (b) the smooth max's blend width is measured from the hard edge, so the lip lands somewhere between tube+0 and
+      tube+cove depending on the local field gradient;
+  (c) the seam samples themselves - a polyline of mesh vertices - are not the curve the surface has, so the tube's
+      centre wanders by up to a cell and the two lips do not sit symmetrically about it.
+The wrap pairs disagree by 3.0 and 9.0 mm on two of the three ring seams, which is the same disease: the frame is
+right and the construction is not delivering it yet.
+
+FOUR INSTRUMENT FAULTS FOUND AND FIXED IN THIS ONE SCENE, all of them mine:
+  1. smax's blend weight is the MIRROR of smin's (h = 0.5 + 0.5*(a-b)/k, not (b-a)). With the smin weight it returns
+     the minimum: the first carve meshed 20838 vertices where the body extracts to 137536, volume 0.00000 m3.
+  2. The lip walk tested for the field turning POSITIVE. At a groove centre the carved field is positive (material
+     removed), so the walk stopped at the seam and every gap read 3.00 mm - one step on each side.
+  3. A SMOOTH UNION WITH RADIUS k MOVES THE FEATURE'S EDGE BY ABOUT k. The cove widened both lips by 9 mm and the
+     opening measured 46.5 mm for a declared 18.00. The tube is now built short by the cove radius.
+  4. A chord between the nearest mesh lip vertices is not a gap: 748 vertices landed in the lip band, the nearest on
+     each side can be a cell away along the seam, and the result was 28.1 mm median with a 367 mm outlier.
+The volume-first guard caught (1) before any topology number was printed, which is the rule doing its job one hour
+after it was written.
+
+Next: fix the fold-backs, then settle the gap with (b) measured directly - the lip position as a function of the cove
+radius - before touching (a) or (c).
+
+## 18:38 the fold-backs are the coves outgrowing the groove, and the gap instrument now reads both ways
+
+TWO MECHANISMS, BOTH MEASURED, AND THE FOLD-BACK IS A DESIGN LAW RATHER THAN A MESHER ARTEFACT.
+
+1. FOLD-BACKS AT gap 18.00 mm, GONE AT gap 36.00 mm, same cove 9.00 mm, same h. A groove with a cove at each lip and
+   one at the floor carries THREE cove radii across it: 3k = 27.00 mm. At gap 18.00 mm the coves overlap and the
+   surface inverts - 12 fold edges in 2 chains. At gap 36.00 mm the same build is fold-back PASS. So:
+
+     A GROOVE MUST BE WIDER ACROSS THAN THE SUM OF THE COVE RADII IT CARRIES (gap > n*k, n = lips + floor = 3).
+
+   This is the same family as 2R >= g and as the two-cell corner rule: a feature whose fillets do not fit inside it is
+   not a feature, it is an inversion.
+
+2. THE GAP INSTRUMENT WAS ONE-SIDED AND THE MINIMUM WAS THE TELL. A walk in one fixed direction measures an arc that
+   can only be too long, so it never reads below the true gap: min 18.00 for a declared 18.00, median 27.75, max 72.00.
+   The walk now repeats over a fan of 11 directions about the across direction and keeps the SHORTEST on each side, so
+   it measures the perpendicular. Same build, same stations, gap 36.00 declared:
+
+     ring 25%   min 33.00  median 35.25  max 37.50
+     ring 50%   min 33.00  median 34.50  max 51.00
+     ring 75%   min 34.50  median 36.75  max 42.00
+     long.      min 31.50  median 33.00  max 46.50
+
+   The measurement now reads on BOTH sides of the declared value, which is what a measurement of the declared quantity
+   looks like. It lands 1.50 mm under on the median, which is 0.33 cells and exactly at the refusal tolerance - so the
+   tube-short-by-cove construction is right in direction and still 1.5 mm short in size.
+
+3. THE WRAP IS NOW CLEAN where the instrument is clean: ring 25% difference 0.000 mm, ring 50% 1.50 mm, ring 75%
+   7.50 mm. The 3.0 and 9.0 mm disagreements reported earlier were the chord instrument on a curved seam, not the frame.
+
+LAW FOR THE INSTRUMENT LOG: A MEASUREMENT THAT NEVER READS BELOW THE DECLARED VALUE IS MEASURING THE DECLARED QUANTITY
+PLUS A ONE-SIDED ERROR. Print min, median and max side by side; the minimum is the tell and the median alone hides it.
+
+GATE COVERAGE NOTE (for its owner, not for me to fix): commit 7107cbb touched only scripts/ and LOG_form.md and the
+pre-push gate reported green without examining any file in that commit. That is a gate passing on files it did not look
+at, which is the coverage hole the toolbox builder is enumerating.
+
+## 18:41 the 3k prediction is REFUTED, and the confound that produced it was mine
+
+I predicted the fold-back threshold at gap = 3k = 27.00 mm and said the prediction was the test. It failed:
+
+  gap 18.00, cove 9.00   fold_backs FAIL   (tube half-width 0.00 -> clamped to 0.5H = 2.25 mm)
+  gap 18.00, cove 4.50   fold_backs FAIL   (tube half-width 4.50 mm)
+  gap 24.00, cove 9.00   fold_backs PASS   (tube half-width 3.00 mm)
+  gap 36.00, cove 9.00   fold_backs PASS   (tube half-width 9.00 mm)
+
+TWO THINGS FALL OUT AND BOTH MATTER:
+
+1. THE FLIP IS BETWEEN 18.00 AND 24.00, NOT AT 27.00. n = 3 is refuted as stated: 24.00 < 27.00 and it passes.
+2. AND gap 18.00 FAILS EVEN WITH THE COVE HALVED TO 4.50 mm, which rules out "the sum of the cove radii across the
+   groove" as the sole criterion. If three coves of 4.50 had to fit in 18.00 mm they would (13.50 < 18.00) and it would
+   have passed. It did not.
+
+THE CONFOUND IS MINE AND IT IS WHY THE LAW LOOKED CLEAN ON TWO POINTS: the original gap 18.00 failure ran with the
+tube-short-by-cove correction, and at that gap 0.5*GAP - COVE = 9.00 - 9.00 = 0.00 mm, so the tube was CLAMPED to
+half a cell. The groove that failed was not an 18.00 mm groove at all - it was a 4.50 mm slot, and the fold-backs were
+about the slot's ASPECT (4.50 mm wide against 9.00 mm deep), not about its width alone. A correction that clamps is a
+correction that silently changes the experiment, and two points agreed with the wrong story because one of them was a
+different experiment.
+
+NEW HYPOTHESIS, and it is the one the numbers point at: a groove's coves must fit in BOTH directions across it - the
+width AND the depth - so the refusal is min(width, 2*depth) > n*k, not width > n*k. At gap 18.00 / cove 4.50 the width
+is 18.00 and 2*depth is 18.00, and 2k = 9.00 is close enough to bite at the floor and at both lips. At gap 24.00 /
+cove 9.00 the slot is 6.00 mm wide at the floor and 9.00 mm deep, and it passes - so this hypothesis is not yet right
+either, and the next run measures it rather than asserting it.
+
+WHAT IS NOT IN DOUBT: the fixed fan-min instrument reads on both sides of the declared value, the wrap is clean where
+the instrument is clean, and the scenes at gap 24.00 and 36.00 build closed with every verdict line passing.
+
+THE LESSON, in the same family as tonight's others: A THRESHOLD LAW FOUND FROM TWO POINTS AGREES WITH THE WRONG STORY
+WHEN ONE OF THE POINTS IS A DIFFERENT EXPERIMENT. Clamping is the usual way a parameter silently becomes a different
+experiment, and the clamp is invisible in the output unless it is printed. It is now printed.
+
+## 18:46 the 2x2: the fold-back is the COVE UNDER TWO CELLS, and it was never about the groove
+
+Four builds, none clamped (tube = gap/2 - cove >= 0.5H in every cell, printed each time), depth 9.00 mm, h 4.50 mm:
+
+  gap 24.00, cove 4.50 = 1.00 cell   fold_backs FAIL  62 edges in 12 chains   gap measured 25.50 median
+  gap 36.00, cove 4.50 = 1.00 cell   fold_backs FAIL  89 edges in 26 chains   gap measured 37.50 median
+  gap 24.00, cove 9.00 = 2.00 cells  fold_backs PASS                          gap measured 21.00 median
+  gap 36.00, cove 9.00 = 2.00 cells  fold_backs PASS                          gap measured 34.50 median
+
+READ IT: FLAT IN GAP, MONOTONE IN COVE. Every 1.00-cell cove fails at both gaps; every 2.00-cell cove passes at both.
+The fold-back count rises with tube half-width only because a bigger tube at a fixed small cove sharpens the blend
+further - the driver is the cove radius in CELLS.
+
+SO THE FOLD-BACK WAS NEVER ABOUT THE GROOVE WIDTH. It is the two-cell corner rule, the same rule that refused the
+plate's outside corner at 1.78 cells and accepted 2.00, arriving in a new place: A COVE BELOW TWO CELLS IS NOT A
+RADIUS, IT IS A FACET, AND THE SURFACE FOLDS ACROSS IT. The 3k law is dead, and so is the aspect-ratio hypothesis I
+stated one entry ago - both were fitted to a clamped tube and neither survives a no-clamp 2x2.
+
+THE RESIDUAL TRACKS THE COVE TOO: at a 1.00-cell cove the declared gap is delivered (24.00 -> 25.50, 18.00 -> 18.75,
+both PASS); at a 2.00-cell cove it is 1.50 mm short at both gaps (24.00 -> 21.00, 36.00 -> 34.50). So the widening the
+cove causes is not k but about 0.83k, which is the "about k" in the law measured rather than assumed. The correction
+should be the measured widening at the cove in use, not the nominal radius - the fault the parent named, now with a
+number attached to it.
+
+Two things this changes in the scene: the cove floor of two cells has to be enforced in the panels scene as it is in
+the plate scene (I dropped it when wiring the sweep argument, which is how a 1.00-cell cove got built at all), and the
+gap correction becomes gap/2 - 0.83*COVE with the coefficient measured, not the parameter.
+
+## 18:48 the residual table, computed: no single coefficient, and the correction is a one-step solve
+
+Every row measured the same way (fan-min perpendicular walk, 10 stations per seam, 4 seams), tube = gap/2 - cove
+(WIDEN never took effect - the tube line still carries the nominal cove, so every row below is nominal):
+
+  gap    cove (cells)  tube    measured median   shortfall (measured - declared)
+  18.00  4.50 (1.00)   4.50    18.75             +0.75  over
+  24.00  4.50 (1.00)   7.50    25.50             +1.50  over
+  36.00  4.50 (1.00)  13.50    37.50             +1.50  over
+  24.00  9.00 (2.00)   3.00    21.00             -3.00  under
+  36.00  9.00 (2.00)   9.00    34.50             -1.50  under
+  36.00 13.50 (3.00)   4.50    37.50             +1.50  over
+
+THE SHORTFALL CHANGES SIGN ACROSS THE PARAMETERS, so it is not a scale error and no coefficient on the cove alone can
+fix it - and the arithmetic in my previous message was wrong too (I called 24.00 -> 21.00 a 1.50 mm shortfall; it is
+3.00).
+
+SOLVED FOR THE WIDENING: delivered = 2*(tube + alpha*cove) gives alpha = 1.17 at cove 4.50, 0.83-0.92 at cove 9.00,
+1.06 at cove 13.50. alpha is NOT constant: it falls then rises across the cove size, which is exactly what a residual
+with two effects looks like, and a single coefficient fitted anywhere in this table is wrong at both ends of it.
+
+SO THE CORRECTION IS NOT A COEFFICIENT. The response of the delivered gap to the tube is 2 to one across every row
+above, so the correction is a ONE-STEP SOLVE: build, measure the median, adjust the tube by half the residual, rebuild
+once. That is a correction applied as the MEASURED effect rather than as the parameter that causes it, and it needs no
+coefficient to be assumed or fitted.
+
+Also recorded: the spread is 33.00 to 52.50 around a 36.00 declared gap. A blend that is over at some stations and
+under at others has no single delivered gap, and the median hides that - so the solve runs on the median and the spread
+is reported beside it, not folded into it.
+
+## 18:50 the one-step solve, and the cove cannot be the knob
+
+alpha is deleted - a model with one free parameter per row fits any table. What is left is the 2:1 (a tube is a
+half-width, so d(gap)/d(tube) = 2 exactly) and the sign flip, which is the real finding.
+
+THE SOLVE RUN, and it changed two things at once because the tube is derived from the cove (tube = gap/2 - cove):
+requested gap 36.00, cove 8.25 (1.83 cells) -> tube 9.75 mm, used 9.75, clamp did not fire.
+
+  measured median 37.50 against 34.50 at (cove 9.00, tube 9.00). Delivered moved +3.00 for tube +0.75 and cove -0.75.
+
+Split with the 2:1 that is geometry: tube accounts for +1.50, so the cove accounts for +1.50 over -0.75 mm, i.e. the
+cove NARROWS the delivered gap about 2:1 - one mm of cove removes about one mm from the opening, which is the "about k"
+in the widening law landing on k after all, on this surface, at these settings.
+
+AND THE SOLVE BROKE THE TWO-CELL RULE DOING IT: cove 8.25 mm is 1.83 cells and fold_backs FAILED. That is an
+independent confirmation of the two-cell rule from a build that was not designed to test it - 1.83 folds, 2.00 passes,
+on the same scene, the same day, as the plate's 1.78 refused and 2.00 accepted.
+
+SO THE COVE CANNOT BE THE SOLVE'S KNOB. With gap and cove fixed the tube is fixed, and the cove is floored at two
+cells, so the knob has to be a SEPARATE tube offset - a parameter that moves the tube without touching the cove - and
+the solve adjusts that by half the measured residual. That is the next build.
+
+THE SPREAD DID NOT SHRINK: 33.00 to 58.50 before the solve, 33.00 to 58.50 after. The solve moves the median and
+cannot move the spread, so the spread is a separate fault in the blend and it is now the more interesting number: a
+19.5 mm spread on a 36 mm feature means the blend delivers a different gap at different stations along one seam, and no
+correction to the tube will change that.
+
+## 18:51 the spread has a location, and it clusters: max at s = 0.75 on three of four seams
+
+  ring 25%      min 36.00 at s=0.25   median 37.50   max 51.00 at s=0.75
+  ring 50%      min 34.50 at s=0.55   median 37.50   max 52.50 at s=0.75
+  ring 75%      min 36.00 at s=0.05   median 39.00   max 46.50 at s=0.55
+  longitudinal  min 33.00 at s=0.45   median 36.75   max 49.50 at s=0.75
+
+THE MAXIMA ARE NOT SCATTERED: three of four seams put their worst station at s = 0.75 and the fourth at 0.55, while the
+minima scatter across 0.05, 0.25, 0.45, 0.55. A range whose upper end lands in the same place on independent seams is
+a LOCAL FAULT with a location, not blend variance - the wrap line on ring 75% agrees, reading 46.50 just below L, which
+is the same neighbourhood.
+
+So the 19.5 mm spread is not a distribution and the tube-offset solve would have been fitting a number that does not
+exist at three quarters of the way round the section. That is the second time tonight a "spread" turned out to be a
+place - the first was the offset scene's circle, which was the pointed end.
+
+NEXT: look at what is at s = 0.75 on the section - whether the seam passes a high-curvature region there, whether the
+walk is stepping onto a neighbouring feature, or whether the groove is genuinely wider - before any solve.
+
+A SPREAD IS NOT A PROPERTY UNTIL YOU KNOW WHERE ITS EXTREMES ARE.
+
+## 18:56 the junction is excluded and the gap passes: declared 36.00, measured 36.00
+
+THE EXCLUSION, WITH ITS DENOMINATOR PRINTED. A station within the tube radius of another seam is in a merged groove and
+has no gap of its own. Excluded, per seam, with the s-range and the distance to the nearest other seam:
+
+  JUNCTION ring 25%       1 of 10 EXCLUDED (s = 0.75, nearest other seam 0.0 mm)
+  JUNCTION ring 50%       1 of 10 EXCLUDED (s = 0.75, nearest other seam 0.0 mm)
+  JUNCTION ring 75%       1 of 10 EXCLUDED (s = 0.75, nearest other seam 0.0 mm)
+  JUNCTION longitudinal   2 of 10 EXCLUDED (s = 0.55-0.75, nearest other seam 0.0 / 0.0 mm)
+
+No junction number is defined and none is invented: the merged groove's width is not the gap with another label, and a
+made-up metric is worse than a blank. The junction is excluded and nothing more.
+
+ALONE, the gap table stops being a spread and becomes a table (offset 0):
+
+  ring 25%      min 36.00 (s 0.25)  median 37.50  max 43.50 (s 0.85)
+  ring 50%      min 34.50 (s 0.55)  median 37.50  max 40.50 (s 0.85)
+  ring 75%      min 36.00 (s 0.05)  median 39.00  max 46.50 (s 0.55)     <- still the odd one
+  longitudinal  min 33.00 (s 0.45)  median 36.00  max 37.50 (s 0.25)
+
+19.5 mm of spread was 16.5 mm of junction. What is left is 13.5 mm, and 10.5 of that is ring 75% alone.
+
+THE TUBE SOLVE, ONE STEP, AND IT LANDED. The median excess over the declared 36.00 was +1.50 mm, so the tube moved inward
+by half of it, 0.75 mm, and nothing else changed:
+
+  panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no
+  DECLARED VS MEASURED gap PASS: declared 36.00 mm, measured median 36.00 mm
+
+A 0.75 mm tube move produced exactly 1.50 mm of opening: the 2:1 is now measured on the build, not assumed. One step,
+no iteration, and the clamp did not fire - which is the only reason the number is a number.
+
+AND THE INSTRUMENT WAS LYING ABOUT ITS OWN TUBE. It printed "TUBE USED BY THE BUILD: requested 9.00 mm, used 9.00 mm"
+while the carve used 0.5*GAP - WIDEN*COVE = 10.53 mm. Two definitions of the tube, one printed and one built. Fixed: TUBE
+is defined once and requested, used, offset and clamp are printed together. A printed value that is not the used value is
+not an instrument, and this one had been wrong since the cove was introduced.
+
+WHAT PASSES AND WHAT THE PASS HIDES: the declared-vs-measured uses the median across all four seams, and the four seams'
+own medians are 36.00 / 36.00 / 39.00 / 33.75. A global median of 36.00 is a PASS over seams that disagree by 5.25 mm.
+Ring 75% is the only unexplained fault left: median 39.00, max 46.50 at s = 0.55, wrap difference 10.50 against 0.00 and
+3.00 on the others, and its wrap stations are 192.8 mm from any other seam.
+
+## 19:06 the pooled PASS hid two members, and ring 75% was the instrument, not the geometry
+
+PER SEAM, as ordered, with the pooled number demoted to a count:
+
+  DECLARED VS MEASURED gap, ring 25%       PASS     declared 36.00, measured median 36.00 (+0.00)
+  DECLARED VS MEASURED gap, ring 50%       PASS     declared 36.00, measured median 36.00 (+0.00)
+  DECLARED VS MEASURED gap, ring 75%       REFUSED  declared 36.00, measured median 39.00 (+3.00)
+  DECLARED VS MEASURED gap, longitudinal   REFUSED  declared 36.00, measured median 33.75 (-2.25)
+  flag: 2 of 4 seams within tolerance; ring 75% median 39.00 mm against declared 36.00 mm, max 46.50 mm at s=0.55
+
+The pooled median read 36.00 and the flag read PASS. Two of the four members were out, and one of them by 3.00 mm - six
+per cent of the declared gap. A PASS COMPUTED ON A POOLED STATISTIC IS NOT A PASS ON ITS MEMBERS: it describes the
+disagreement, it is not evidence of agreement.
+
+THEN RING 75% TURNED OUT TO BE THE INSTRUMENT. Every station is now flagged when its shortest arc is found AT THE FAN
+EDGE, because that means the true shortest lies outside the fan and the number is too long:
+
+  ring 25%   6 of 9 alone stations at the fan edge
+  ring 50%   1 of 9
+  ring 75%   8 of 9        <- the seam that refused, saturated on the instrument
+  longitudinal 3 of 8
+
+The fan was +-50 deg in 11 directions. Widened to +-85 deg in 13 (FANWIDE=1), nothing else changed:
+
+  ring 75%   REFUSED 39.00  ->  PASS 36.00 (+0.00)
+  ring 75%   wrap difference 10.50 mm  ->  1.50 mm
+  ring 75%   fine spread along the seam 16.50 mm  ->  6.00 mm
+  flag: 3 of 4 seams within tolerance; longitudinal median 34.50 mm against declared 36.00 mm, max 36.00 mm at s=0.15
+
+So the 10.50 mm wrap difference, the 39.00 median and the 16.50 mm spread along ring 75% were ONE fault: a fan too narrow
+for a surface that curves away from the across direction there. The geometry was never wrong. That is the fourth spread
+tonight that was not a spread, and the first one that was the instrument's field of view rather than its selectivity.
+
+WHAT IS LEFT, AND IT IS THE RESOLUTION: the longitudinal reads a median of 34.50 against 36.00, one quantum low, and its
+max is exactly 36.00. The walk's step is H/3 = 1.50 mm and the tolerance is 1.50 mm - THE INSTRUMENT'S RESOLUTION IS THE
+TOLERANCE. Every station reading in this scene is an exact multiple of 1.50 mm. So a one-step refusal cannot be told apart
+from a resolution limit, and the next move is H/6 with the wide fan, not a geometry change.
+
+GATES: gate.py --check exit 0 (3 lines, no reds). pins.py --check on this clone is still the 180s-per-pin version and
+passes at 105.84 s over 20 files - but the cost is one file: core/test_slab1_seam.py takes 92.25 s of the 105.84. That is
+the file the new 100 s bound will name on this clone. NOT PUSHED: the new bound would refuse this commit and the order is
+not to route around it. Held for the builder's scope flag.

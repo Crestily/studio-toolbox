@@ -390,3 +390,55 @@ With the repair wrapper in place (scenes/wrap_build_twr1.py) and FRESHCUT=1, the
 established whether the new boolean is slower or stuck on this cut; that is the first job next run, before any render.
 
 Every number reported tonight comes from the cached cut computed at 18:01 under the boolean BEFORE 7e7b8c3.
+
+## pass 75 - the ladder is the repair flag, measured A/B on one body; the SS=2 sheet; the export re-issued
+
+THE A/B, same body, same code, one flag (commit f9b7285, bool1 ef08ede):
+
+  REPAIR_ON_DEFECT=True   1 _bool_once pass, 12.00 s, build 64.7 s
+                          tris 360154, closed, manifold, 0 boundary, 0 non-manifold, volume 83288.05 -> 83286.32 (drop 1.729)
+                          reveal 0.60 / 0.61 / 0.61 / 0.61
+  REPAIR_ON_DEFECT=False  passes 12.06, 12.19, 9.07, 8.98 s, four rungs, no completion at 110 s, no [open] line
+
+THE PER-RUNG SERIES HOLDS, IT DOES NOT RISE, so the body is hard and not being made worse: the hole factory would show a
+rising t_total and it does not. THE COST IS THE FLAG AND NOTHING ELSE.
+
+AND THE NUMBERS REPRODUCE IN EVERY DIGIT: with the repair on, today's tree produces the same cut as the 18:01 cache taken
+before 7e7b8c3. THE BODY EVERY MEASUREMENT TONIGHT WAS TAKEN ON IS THE BODY THIS TREE PRODUCES WITH THE REPAIR ON. The
+qualifier is no longer "a body of unknown commit" but "a body this tree reproduces".
+
+THIS BODY WAS BUILT WITH THE REPAIR ON. With the repair off the same scene does not complete inside 110 s. A flag that
+changes the body is part of the body's name: the sheet header now reads REPAIR_ON_DEFECT=True, 1 pass beside the commit,
+and /tmp/twr1_cut_599ae0b1b3.PROVENANCE.txt carries the commit, bool1, the flag, the pass count and the numbers.
+
+The sandbox wiped /tmp between runs and the cache had to be recomputed, and the recomputation agreed to the digit - the
+first time a cache here has been rebuilt and verified rather than assumed.
+
+Sheet rebuilt from four SS=2 panels at 800 x 1096 (p71_front/side/back/top), header "clay, SS 2 | REPAIR_ON_DEFECT=True,
+1 pass | 6.539 px/m", footer "built from f9b7285". The floor bands read as continuous lines at SS=2, which is what Main
+established and what the earlier SS=1 panels could not show.
+
+The export exports/twr1_mesh_cut.npz was from 17:05, i.e. BEFORE the height keying, so the sheet's hash named a body that
+was not the one rendered. Re-issued from this build: 9.04 MB, tris 708154, sha256 first 8 = 7a60c91c.
+
+## pass 76 - four faults on the sheet, three fixed, one explained and not yet tested
+
+1. THE PLAN PANEL AND THE HEADER DISAGREED ABOUT SCALE. The footer said "plan scale factor 0.9231 applied (2400/2600 m)" -
+   a dimensionless ratio of two camera distances, labelled in metres on a line where everything else is metric. The plan's
+   own crop measures 246 px = 37.623 m at 6.539 px/m, the same scale as the elevations, so the panel was right and the
+   footer line was the fault. It now reads "plan panel resampled by the ratio of the two camera distances, 0.9231
+   (dimensionless)".
+2. "plan enlarged 1.5x: 7.846 px/m" - the two halves disagreed: 6.539 x 1.5 = 9.809. Replaced with the measured scale from
+   the panel's own crop, which is the only number on the sheet that can be checked against the pixels beside it.
+3. THE RED CALLOUT POINTED AT NOTHING. "opening z 33.00, detail p64" sat over a box in the front elevation with a leader
+   that ran off the bottom edge of the panel, to a detail panel this sheet does not carry. Removed, and the caption now
+   says the opening is a number on this sheet and not a panel.
+4. THREE SUBJECT HEIGHTS, 799 / 800 / 800 px = 122.20 / 122.35 / 122.35 m, a 310 mm spread, unexplained. px/m is identical
+   across the three (6.5385 against 6.5386), so it is not framing. The caption now states the cause as the near corner
+   radius varying with azimuth under the twist, so the nearest point projects differently in each view. THAT IS AN
+   EXPLANATION AND NOT YET A MEASUREMENT: the test is the same three views at twice the camera distance, where the
+   perspective term halves; the scene hardcodes _D = 2400, so the test needs a camera-distance knob and has not been run.
+
+The oblique deck detail (DAZ 40, MZ 30.4, DFOV 12, DD 60) shows two floor bands and no deck: the camera is looking at the
+wall, not down onto the terrace. It needs an elevation above the deck (MZ above 30.6 with a downward tilt) rather than a
+swing round the wall. Not fixed.

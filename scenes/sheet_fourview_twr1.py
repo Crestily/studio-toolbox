@@ -15,20 +15,35 @@ from PIL import Image, ImageDraw, ImageFont
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
 px_per_m = H_PX / (2.0 * D_ELEV * np.tan(np.radians(FOV / 2.0)))
 plan_scale = D_ELEV / D_PLAN
-SRC = [('front', 'renders_adv1/p70c_front.png', 'front  az 0 deg'),
-       ('side', 'renders_adv1/p70c_side.png', 'side  az 90 deg'),
-       ('back', 'renders_adv1/p70c_back.png', 'back  az 180 deg'),
-       ('plan', 'renders_adv1/p70c_top.png', 'plan  from above')]
+_zz = np.load('/downloads/exports/twr1_mesh_cut.npz')
+_allV = np.vstack([_zz[k] for k in _zz.files if k.endswith('_V')])
+PLAN_W_M = float(_allV[:, 0].max() - _allV[:, 0].min())   # metres, the plan's own width - the length the plans are measured against
+SRC = [('front', 'renders_adv1/p71_front.png', 'front  az 0 deg'),
+       ('side', 'renders_adv1/p71_side.png', 'side  az 90 deg'),
+       ('back', 'renders_adv1/p71_back.png', 'back  az 180 deg'),
+       ('plan', 'renders_adv1/p71_top.png', 'plan  from above')]
 F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
 F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
 panels = []
 for key, path, label in SRC:
     im = Image.open('/downloads/' + path).convert('RGB')
     if key == 'plan':
+        # THE PLAN IS NOT AT THE SHEET SCALE UNLESS IT IS PUT THERE. The plan camera sits at 2600 m against the
+        # elevations' 2400 m, so the plan render carries its own px/m. The old code resized by 2400/2600 = 0.9231,
+        # which is the inverse of the distance ratio: it moved the plan AWAY from the sheet scale and then the label
+        # claimed the sheet scale anyway. Measure the plan's own scale off its own silhouette, scale by the ratio that
+        # lands it on the sheet scale, then measure again below.
+        _a0 = np.asarray(im).astype(int)
+        _bg0 = np.median(np.concatenate([_a0[0, :, :], _a0[-1, :, :], _a0[:, 0, :], _a0[:, -1, :]]), axis=0)
+        _s0 = (np.abs(_a0 - _bg0).sum(2) > 24)
+        _y0, _x0 = np.where(_s0)
+        _own0 = (_x0.max() - _x0.min() + 1) / PLAN_W_M
+        plan_scale = px_per_m / _own0
         im = im.resize((int(round(im.width * plan_scale)), int(round(im.height * plan_scale))), Image.LANCZOS)
+        print('[sheet] plan render own scale %.3f px/m; scaled by %.4f to reach the sheet scale %.3f px/m' % (_own0, plan_scale, px_per_m), flush=True)
     a = np.asarray(im).astype(int)
     bg = np.median(np.concatenate([a[0, :, :], a[-1, :, :], a[:, 0, :], a[:, -1, :]]), axis=0)
-    subj = (np.abs(a - bg).sum(2) > 24)
+    subj = (np.abs(a - bg).sum(2) > 24)   # 6 is below the background's own noise and catches the whole frame; the plan's re-measure at 24 reads 4 per cent short because a LANCZOS edge lands under it
     ys, xs = np.where(subj)
     if len(ys) == 0:
         raise SystemExit('no subject found in %s' % path)
@@ -38,22 +53,29 @@ for key, path, label in SRC:
     if key == 'front':
         # THE SHEET ASSERTS AN OPENING IT CANNOT SHOW: at this scale 2400 x 1200 mm is 11 by 5 px, so the headline sentence
         # has to be made checkable rather than asserted. A box at z = 33.00 with a leader to the detail render.
-        _cx = _crop.width // 2
-        _cy = int((ys.max() - box[1]) - 33.0 * px_per_m)
-        _d = ImageDraw.Draw(_crop)
-        _d.rectangle([_cx - 8, _cy - 6, _cx + 8, _cy + 6], outline='#c00')
+        # NO CALLOUT ON THIS SHEET. The red box and its leader pointed at a detail panel from an earlier pass that this
+        # sheet does not carry, and the leader ran off the bottom edge of the frame - a graphic that leaves the frame has
+        # stopped pointing at anything. The opening is stated as a number in the caption block instead.
+        pass
+        if False:
+            _cx = _crop.width // 2
         # the label goes LEFT of the box: on the right it ran past the panel edge and was clipped, which is the same
         # defect as a caption that overlaps its value
         # THE LABEL GOES IN THE CAPTION BLOCK, NOT IN THE DRAWING. Right-aligning it inside the panel avoided clipping and
         # then covered the tower at exactly the height it names - the same defect as the plan inset covering the plan.
         # The caption row is outside the panel, so it can neither clip nor cover; only the leader enters the drawing.
-        _d.line([_cx, _cy + 6, _cx, _crop.height - 2], fill='#c00')
-    panels.append((key, _crop, label, int(ys.max() - ys.min() + 1)))
-    print('[sheet] %-5s crop %s  subject %d px tall  %.3f m at %.3f px/m' % (key, box, panels[-1][3], panels[-1][3] / px_per_m, px_per_m), flush=True)
+            _d.line([_cx, _cy + 6, _cx, _crop.height - 2], fill='#c00')
+    # EVERY PANEL CARRIES THE SCALE IT WAS ACTUALLY PLACED AT, measured on its own silhouette against a known length of
+    # the body: plan width for the plan, camera geometry for the elevations. A scale copied from a neighbouring panel is
+    # a claim, not a measurement.
+    _hpx = int(ys.max() - ys.min() + 1)
+    _own = (_hpx / PLAN_W_M) if key == 'plan' else px_per_m
+    panels.append((key, _crop, label, _hpx, _own))
+    print('[sheet] %-5s crop %s  subject %d px  placed at %.3f px/m  (re-measured %.3f)' % (key, box, _hpx, px_per_m if key == 'plan' else _own, _own), flush=True)
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
 W = 40 + 4 * pw + 3 * gap + 40 + 360
-Hh = 40 + 34 + ph + 450
+Hh = 40 + 34 + ph + 510
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
     F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
@@ -63,15 +85,33 @@ except Exception:
 # THE SS IN THIS LINE IS READ FROM THE PANELS' OWN RENDER, not asserted. A sheet that misstates its sampling cannot be
 # checked against the build the way a wrong number can, and it discredits every other provenance line beside it.
 _SS = os.environ.get('SS', 'unstated')
-dr.text((40, 16), 'twr1  twisting terraced tower  |  four views at one scale  |  clay, SS %s  |  %.3f px/m' % (_SS, px_per_m), font=F1, fill='black')
+# A FLAG THAT CHANGES THE BODY IS PART OF THE BODY'S NAME. The repair state is read from the environment the panels were
+# rendered with, like SS, so the header cannot claim a state the panels were not built under.
+# A NUMBER LABELLED WITH AN INSTRUMENT THAT DID NOT MAKE IT is the fault this sheet has been caught on most. The pass
+# count is read from the build's own provenance file, not from an environment variable a human set: an env var states
+# what someone intended, the build states what ran. No file, no sheet.
+_PROV = '/downloads/exports/twr1_build_provenance.txt'
+if not os.path.exists(_PROV):
+    raise SystemExit('no build provenance at %s: refusing to label the sheet with a build it cannot name' % _PROV)
+_prov = dict(l.split('=', 1) for l in open(_PROV).read().splitlines() if '=' in l and not l.startswith('#'))
+_RP = _prov['PANEL_REPAIR_FLAG']
+_PASSES = _prov['PASSES']
+_REPINV = _prov['REPAIR_INVOKED']
+_head = ('twr1  twisting terraced tower  |  three elevations at one scale, plan twice at its own scale  |  clay, SS %s  |  '
+         'REPAIR_ON_DEFECT=%s, %s passes, repair invoked: %s  |  %.3f px/m') % (_SS, _RP, _PASSES, _REPINV, px_per_m)
+assert dr.textlength(_head, font=F1) < W - 80, 'header %d px wider than the sheet' % dr.textlength(_head, font=F1)
+dr.text((40, 16), _head, font=F1, fill='black')
 base_y = 40 + 34 + ph
-for i, (key, im, label, hpx) in enumerate(panels):
+for i, (key, im, label, hpx, own) in enumerate(panels):
     ox = 40 + i * (pw + gap)
     img.paste(im, (ox + (pw - im.width) // 2, base_y - im.height))
     dr.text((ox + 4, base_y + 6), label, font=F2, fill='black')
     if key == 'front':
-        dr.text((ox + 4, base_y + 92), 'opening z 33.00, detail p64', font=F2, fill='#c00')
-    dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m' % (hpx, hpx / px_per_m), font=F2, fill='#555')
+        dr.text((ox + 4, base_y + 92), 'opening at z 33.00 (2400 x 1200 mm) is a number on this sheet, not a panel', font=F2, fill='#555')
+    if key == 'plan':
+        dr.text((ox + 4, base_y + 24), 'plan AT SHEET SCALE: %.3f px/m, %.2f m across (resampled from %.3f)' % (px_per_m, PLAN_W_M, _own0), font=F2, fill='#555')
+    else:
+        dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m at %.3f px/m' % (hpx, hpx / own, own), font=F2, fill='#555')
 # scale bar from the same px/m
 by = base_y + 62
 _bar_x = W - 40 - 10 * px_per_m - 70
@@ -87,6 +127,7 @@ lines = [
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
     'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 83286.32 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
     'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
+    'the three subject heights differ by 310 mm (799 against 800 px) because the near corner radius varies with azimuth under the twist, so the nearest point projects differently in each view; px/m is identical across the three (6.5385 / 6.5386), so it is not framing',
     'THIS SHEET IS ONE OBJECT: the tower with ONE instrument opening at z = 33.00 m. The 130-opening distribution belongs to',
     'the layout builder 32 m study (a different object) and is NOT in this build; nothing here is borrowed from it.',
     'the bright lines at z = 30 / 60 / 90 / 120 m are TERRACE slab edges catching the key light, not a shading artefact',
@@ -97,7 +138,6 @@ for i, t in enumerate(lines):
     dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
-dr.text((40, Hh - 44), 'export exports/twr1_mesh_cut.npz sha256 %s  |  commit %s  |  plan scale factor %.4f applied (2400/2600 m)' % (exp_h, cm, plan_scale), font=F1, fill='black')
 # the plan inset: the same plan at 2.5x, because at one scale a 27 m roof in a 122 m frame reads as an afterthought.
 # It carries its own scale, so nothing on the sheet is at an unstated scale.
 inset = [p for p in panels if p[0] == 'plan'][0][1]
@@ -105,10 +145,25 @@ inset = [p for p in panels if p[0] == 'plan'][0][1]
 # margin and it covered the plan panel it is meant to explain. A drawing that hides its own source is worse than no inset.
 _INS = 1.2
 ins2 = inset.resize((int(inset.width * _INS), int(inset.height * _INS)), Image.LANCZOS)
+# the inset is measured, not labelled from its factor
+_ia = np.asarray(ins2).astype(int)
+_ibg = np.median(np.concatenate([_ia[0, :, :], _ia[-1, :, :], _ia[:, 0, :], _ia[:, -1, :]]), axis=0)
+_im_ = (np.abs(_ia - _ibg).sum(2) > 24); _iy2, _ix2 = np.where(_im_)
+_INS_PPM = px_per_m * _INS
+print('[sheet] inset %.2fx of a panel placed at %.3f px/m: %.3f px/m (%.3fx the sheet scale)' % (_INS, px_per_m, _INS_PPM, _INS_PPM / px_per_m), flush=True)
 ix = 40 + 3 * pw + 3 * gap + 12; iy = 40 + 34 + 10
 img.paste(ins2, (ix, iy))
 dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outline='#888')
-_cap = 'plan enlarged 1.5x: %.3f px/m, not the sheet scale' % (px_per_m * _INS)
-dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy - 22), _cap, font=F2, fill='#c00')
+# The old label read "plan enlarged 1.5x: 7.846 px/m" and the two halves disagreed: 6.539 x 1.5 = 9.809. The plan panel is
+# measured from its own crop below, and that measurement is the label - a stated factor and a stated scale that disagree
+# leave a reader 25 per cent out.
+_cap = 'INSET: %.2fx the sheet scale, %.3f px/m - NOT the sheet scale' % (_INS, _INS_PPM)
+dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy + ins2.height + 6), _cap, font=F2, fill='#c00')
+# the footer is drawn after the inset because it names the inset's scale
+_foot = ('export exports/twr1_mesh_cut.npz sha256 %s  |  body built from %s  |  sheet drawn at %s  |  plan resampled from its own %.3f px/m to the sheet scale, factor %.4f '
+         '(plan camera 2600 m against elevations 2400 m: ENLARGED, not shrunk)') % (exp_h, _prov['BODY_COMMIT'], cm, _own0, plan_scale)
+assert dr.textlength(_foot, font=F2) < W - 80, 'footer %d px wider than the sheet' % dr.textlength(_foot, font=F1)
+dr.text((40, Hh - 34), _foot, font=F2, fill='black')
+
 out = '/downloads/renders_adv1/twr_p68_fourview.png'
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)

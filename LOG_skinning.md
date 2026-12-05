@@ -1043,3 +1043,554 @@ TWO MEASUREMENT FAULTS OF MY OWN, both worth keeping:
 Entry 1 of the defect list is unchanged and still the top entry: the foot. Its cause is now two
 named faults, in the order they must be fixed - the pose puts the sole on the ground, then the
 cap plane makes the sole flat.
+
+## The 54 degree tilt was manufactured by the constraint
+
+plant() now solves for the hoof bone's END POINT on the ground, not for a modelled disc's
+lowest point. Two things fell out of it and the second is the one that matters.
+
+  fetlock angle on all four legs: 0.00 deg. The rest pose already puts every hoof end at
+  z = +4.0 mm, so the constraint has nothing to correct.
+  hoof axis: 10.5 deg from vertical, not 54.2.
+
+THE TILT WAS NOT A PROPERTY OF THE BODY. It was CREATED by the constraint. A constraint that
+models the wrong geometry does not merely fail to correct a pose - it INVENTS one, and every
+measurement taken afterwards is a measurement of the invented pose. The 18 mm blade at z = 10 mm
+was real and it was real about a foot the solver had put somewhere nobody asked for. This is the
+sharpest form of "a constraint that solves a different geometry from the one built": the wrong
+geometry came back as a wrong pose, and the pose then read as a property of the model.
+
+The foot on the corrected pose, windows printed (x 0.20..0.95, y -0.15..0.45):
+
+  z =  0.5 mm   fore-aft  54.0   across 122.0   ratio 0.44
+  z = 10   mm             104.0          128.0          0.81
+  z = 30   mm             139.0          122.0          1.14
+  z = 60   mm             126.0          110.0          1.15
+  z = 90   mm             117.0          106.0          1.10
+
+From 30 mm up the foot is inside the 15 per cent acceptance. The low numbers are the last few
+millimetres at the ground and they are the cap rim - the cap is still perpendicular to a path
+10.5 deg from vertical, so the last 4 mm is a shallow wedge. That is the trim the named plane
+does, and it is now a trim rather than a 116 mm slice.
+
+The scene hash moved, and it moved because the SCENE changed: caphash skin_horse h=0.010 is
+61236 v / 122472 f, sha256 c75fa020, against the baseline 61774 / 123548 / 5294aac0. The core
+is untouched - capplane1 is a wrapper - so this is the pose and nothing else. A moved hash is a
+moved body; the reason goes on the record rather than being inferred from the diff.
+
+Entry 1 of the defect list, final: THE SECTION IS CORRECT, THE CAP CAN NOW LIE ON A PLANE YOU
+NAME, AND THE FOOT WAS 116 MM ABOVE THE GROUND BECAUSE A DISC MODEL PUT IT THERE. The sweep was
+never the fault, the section was never the fault, and the pose was not a property of the body.
+
+## The named plane wired into the hoof: a flat sole, and the horse stands on four feet
+
+core/skin1.py now lets a bone carry cap_plane=(point, outward normal) in world space; a bone that
+names one is built by core/capplane1.sole_capped_sweep, and every other bone takes the same call
+it always did, so the branch cannot move a body that does not ask for a plane. The horse's four
+hoof bones name the ground: point (0,0,0), normal (0,0,-1).
+
+FIELD SCAN, whole model, windows printed (x 0.20..0.95, y -0.15..0.45):
+
+  z =  0.5 mm   fore-aft 149.0   across 132.0   ratio 1.13
+  z = 10   mm             147.0          130.0          1.13
+  z = 30   mm             139.0          122.0          1.14
+  z = 60   mm             126.0          110.0          1.15
+  z = 90   mm             117.0          106.0          1.10
+
+THE SOLE IS FLAT AND IT IS AT THE GROUND. The prediction was 1.02 from 1/cos(10.5 deg) = 1.017,
+which assumes a circular section. The section is 2w x 2h = 134 x 150 mm, its own ratio is 1.12,
+and 1.12 x 1.017 = 1.14 - measured 1.13. SO THE MECHANISM IS CONFIRMED AND THE RESIDUAL IS THE
+SECTION'S OWN ASPECT, not the plane's. The plane is where it says it is. The 12 per cent is a
+scene choice about how round a hoof is, and it sits inside the 15 per cent acceptance.
+
+RENDER, pass 6:
+  renders_skin1/horse_hoofplane_p6_75f659cc.png   1100x750, side view, clay, flat background
+  scripts/render2.py scenes/skin_horse.py, HVIEW=side, HH=0.010, --ss 1 --clay --flat-bg
+    --no-bloom --old --no-match, point-splat path at 0.9 px sampling
+  mesh 61210 v / 122416 f, sha256 75f659cc (core41 untouched; the scene changed twice - the pose
+    and now the plane - and both reasons are on the record)
+  smallest visible feature: the frame spans about 1.6 m across 1100 px, so 1.5 mm per pixel; the
+    sole is 149 mm, about 100 px. Nothing on the foot is at the resolution limit.
+
+WHAT THE IMAGE SHOWS: four feet with a flat sole and a vertical wall, standing on the ground,
+where the pass-5 image had four rounded stubs that stopped in mid-air. THIS IS THE SAME OBJECT
+WITH THE POSE CORRECTED AND A SOLE ADDED - not a rebuild; entries 2 to 5 of the defect list are
+untouched, and the knee knob, the head and the withers notch are all still there.
+
+Two things the image shows that the numbers did not: the front hooves read as short bells rather
+than as hooves with a coronet band, and the hind pair sits slightly further back than the front
+pair relative to the barrel. Neither is measured yet and neither is on the defect list.
+
+## One operator, two values: a hoof and a claw out of the same bone sweep
+
+scenes/hoof_claw.py is the general-primitive proof, and it is a test rather than a claim. Two
+bones go through the same Network, the same sweep and the same section machinery. The only
+difference between them is one optional argument.
+
+  A  hoof   path 46 mm, near vertical, end at the ground, CAP PLANE NAMED (0,0,0)/(0,0,-1)
+  B  claw   curved path, taper to a point, NO PLANE NAMED - the cap follows the curve
+
+MEASURED, h = 0.002, 7,690 v / 15,372 f, windows printed (x,y -80..80 mm for the hoof):
+
+  A at z =  1 mm   fore-aft 91.2   across 83.2   ratio 1.10
+  A at z = 10 mm             86.8          78.4          1.11
+  A at z = 25 mm             77.2          69.6          1.11
+  B tip: material reaches -0.0 mm past the last control point, half-width within 1 mm of it
+    0.45 mm - A POINT, and the tip lies on the curve, not on the path's chord.
+
+So: name the ground and the sweep is cut flat there, ratio 1.10 at the sole, which is a
+load-bearing foot; name nothing and the same sweep comes to a point that follows the curve,
+which is a claw. NO HOOF FLAG, NO CLAW FLAG, no branch on a bone's name anywhere - the parameter
+is the pair (point, normal) or its absence.
+
+RENDER: renders_skin1/hoof_claw_p1_d9887d8b.png, 950x620, side, clay, flat background,
+scripts/render2.py scenes/hoof_claw.py, point-splat path, --ss 1 --clay --flat-bg --no-bloom.
+Frame spans about 0.42 m across 950 px so 0.44 mm per pixel; the hoof's sole is 83 mm, about
+190 px, and the claw's tip is under a pixel - the tip is measured, not seen. The image shows the
+hoof standing with a hard flat bottom edge and the claw curving to a point above it.
+
+A FILTER FAULT OF MY OWN, logged because it produced a plausible number: the first tip statistic
+read 35.19 mm half-width, because I selected "the claw's vertices" by x > 4 mm and half the hoof
+sits at x > 4 mm. THE SELECTOR NAMED A REGION AND CALLED IT AN OBJECT. Fixed by selecting on the
+claw's own field being at the surface and the hoof's being clear of it; the answer moved from
+35.19 mm to 0.45 mm. An empty selector is not a zero and a loose selector is not a selection.
+
+## Per foot, and the field is not the mesh
+
+"THE HORSE STANDS ON FOUR FEET" is a claim about four places, so it takes four numbers.
+core/footscan1.py, h=0.010, one window per foot (+/-90 mm about that foot's own centre):
+
+  foreHoofR  end (+0.372, +0.140, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+  hindHoofR  end (-0.495, +0.150, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+  foreHoofL  end (+0.372, -0.140, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+  hindHoofL  end (-0.495, -0.150, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+
++0.5 mm is the scan's first step, not a gap: at z = 0 the plane term is exactly 0 and not < 0, so
+the sole IS the plane. All four are identical in world coordinates.
+
+THE 2 TO 3 PIXELS BETWEEN THE FEET IN THE RENDER IS PERSPECTIVE, and the shape of the measurement
+is the proof: row 714 had two contact runs and row 716 had one. A flat sole seen from a camera
+above the horizon is a disc seen from above, so its lowest projected row is TANGENT at a point
+and the run there is short. A 41 px contact at the bottom row is that tangent point, not 62 mm
+of contact. Nothing about the geometry lifts the front pair.
+
+FIELD FOOTPRINT, per foot, windows printed and non-overlapping (180 mm wide, feet 240-560 mm
+apart): all four 149.5 x 133.0 mm at z = 0.5 mm and 147.5 x 132.0 at z = 10 mm, ratio 1.12.
+
+MESH FOOTPRINT, which is what a render can show - vertices below 1.5 mm:
+  foreHoofR 128.0 x 112.0  ratio 1.14   hindHoofR 136.0 x 120.0  ratio 1.13
+  foreHoofL 128.0 x 112.0  ratio 1.14   hindHoofL 136.0 x 112.0  ratio 1.21
+  min z 0.00 on all four.
+THE FIELD SAYS 149.5 AND THE MESH SAYS 128 - 21 mm, two cells at h = 0.010. The mesher rounds the
+flat rim off by about a cell. BOTH GO ON THE RECORD WITH THEIR SOURCE: FIELD for the analytic
+sole, MESH for anything a picture can show, and never one standing in for the other.
+
+TWO LAWS FROM THIS, both the parent's and both kept:
+
+1. A TEST WHOSE EFFECT IS SMALLER THAN THE DIFFERENCE BETWEEN TWO READINGS OF ITS OWN INPUT
+   CONFIRMS NOTHING. The plane's predicted contribution is 1.7 per cent; the section's own ratio
+   is 1.13 and the measured is 1.12-1.13. The measurement sits on "no plane effect" and cannot
+   separate the hypotheses. The sentence claiming the plane was "confirmed" by the ratio is
+   WITHDRAWN; what carries the result is the field - a flat sole at the ground holding 149.5 to
+   147.5 over the first 10 mm. The 1.13 also had its axes swapped when first written (the
+   section is 134 x 150, so its ratio is 1.13, not 1.12); the correction is here rather than in
+   the sentence, which is gone.
+2. A WINDOW NARROWER THAN THE THING IT MEASURES REPORTS THE WINDOW, and its companion from the
+   claw: A SELECTOR NAMED A REGION AND CALLED IT AN OBJECT (x > 4 mm took half the hoof with the
+   claw, reading 35.19 mm for a tip that is 0.45 mm). Every scan prints its window; every
+   selector is on a field, not on a coordinate.
+
+UNEXPLAINED AND NEXT: the render shows the hind hoof widening 41 -> 67 -> 80 px over its first
+67 mm, about 60 per cent in the first 23 mm. The field widens 1.3 per cent over 10 mm and the
+section's own flare is 40 per cent over the whole 110 mm bone, so neither accounts for it. The
+next measurement is a per-foot vertical profile at 5 mm steps with the field and the mesh beside
+each other. No render until that is printed.
+
+## The mesh's flat sole is not short by a bias. It is short past a threshold.
+
+One hoof bone, the horse's own section, the ground plane named - the same field and the same
+extractor, with no blend to confuse either. The field's sole at z = 0.5 mm is 150.0 x 133.0 mm
+and the field does not know h.
+
+  h        verts   mesh fore-aft   shrink   shrink/h   mesh across
+  0.0400      40       40.0        110.0     2.75         0.0
+  0.0200     206      100.0         50.0     2.50        80.0
+  0.0100     898      120.0         30.0     3.00       100.0
+  0.0050    3708      147.2          2.8     0.56       132.0
+  0.0025   14654      148.6          1.4     0.56       132.0
+
+At h <= 0.005 the mesh is within 1.4 to 2.8 mm of the field and shrink/h is a constant 0.56 -
+converged. At h = 0.010 the same sole is 30 mm short, at 0.020 it is 50 mm short, and at 0.040
+the sole is 40 mm across, four cells. THE SHRINK IS NEITHER LINEAR IN h NOR ONE CELL PER SIDE:
+1.4, 2.8, 30, 50, 110 is a threshold between 0.005 and 0.010 where it jumps by a factor of ten.
+
+THE OBVIOUS CAUSE WAS TESTED AND REJECTED: the sole lies exactly on z = 0, which is a grid plane,
+so the plane was moved to 0.3, 1.1, 2.3 and 3.7 mm and all three cells re-run. The footprint did
+not move - 100.0 x 80.0 at every offset at h = 0.020, 120.0 x 100.0 at h = 0.010, 144.2 x 132.0
+at h = 0.005. A SURFACE ON A GRID PLANE IS NOT THE PROBLEM; h is the only variable.
+
+THE LAW, and it applies to every size check in the tree: A FLAT FEATURE READS SHORT BY AN AMOUNT
+THAT GROWS AS THE CELL COARSENS, AND PAST A THRESHOLD IT IS NOT A MEASUREMENT. At h = 0.010 a
+149 mm sole reads 20 per cent short - more than the whole 15 per cent acceptance budget - so a
+declared-versus-measured size check at that resolution is decided by the cell and not by the
+shape. Same class as the pairing that reads an 8.30 mm wall as 10.04: a number that looks like a
+measurement and is a property of the instrument.
+
+The correction is the table above, quoted with its h and never as a percentage, and it belongs
+beside any size check that uses it rather than in this log. Interpolating the crossing is the
+other option and it probably does not help the coarse end, because the loss is a threshold in
+how a rim is sampled and not an error in where one crossing is placed.
+
+Also settled here: FIELD for the analytic sole, MESH for anything a picture can show, and the
+whole-horse mesh at h = 0.010 (128 mm) differs from the isolated bone's (120 mm) only because
+the pastern's blend adds material the isolated bone does not have. Three numbers, three objects.
+
+## The coarse cull is exonerated: identical meshes with it on and off
+
+The hypothesis offered for the threshold was mesh_extract's `near = |vc| < diag` cull - a coarse
+block deciding which cells are sampled at h, so a flat disc's rim could be lost. Called directly,
+same field, coarse=4 against coarse=1:
+
+  h=0.0400   64 verts, 40.0 x 40.0   |   64 verts, 40.0 x 40.0
+  h=0.0200  206 verts, 100.0 x 80.0  |  206 verts, 100.0 x 80.0
+  h=0.0100  898 verts, 120.0 x 100.0 |  898 verts, 120.0 x 100.0
+  h=0.0050 3708 verts, 147.2 x 132.0 | 3708 verts, 147.2 x 132.0
+
+IDENTICAL VERTEX COUNTS AND IDENTICAL FOOTPRINTS AT EVERY CELL. The cull is not dropping this
+rim. Eliminated, and it cost one run.
+
+Where the threshold is: in the SURFACE-NETS VERTEX PLACEMENT, not in which cells are sampled. A
+cell the sole plane cuts only partially gets ONE vertex at the mean of its edge crossings, and
+near a sharp rim that mean is pulled inward. At the fine end that is a linear 0.56 cells per side
+and correctable; at h = 0.040 the sole is four cells across, so nearly every cell is a rim cell
+and the "disc" is four vertices wide.
+
+Not fixed here, deliberately. One vertex per cell cannot hold a sharp rim four cells across, and
+whether the answer is more vertices, snapped rim vertices, or refusing to measure small features
+at coarse h is a design decision above this task - and the surface kernel agent is already inside
+that function. Two agents in mesh_extract in one night is how a good fix becomes a bad merge.
+
+THE GATE THIS ARGUES FOR, and it is the parent's: a size check runs at h and at h/2, computes the
+per-cell shrink at both, and REFUSES to print a size unless the two agree within a stated
+tolerance - printing both numbers and the h each was taken at when it refuses. A SIZE THAT HAS
+NOT BEEN SHOWN TO CONVERGE IS NOT A SIZE. The four numbers above are already its proof case: it
+must REFUSE 0.010 against 0.005 (3.00 against 0.56) and PASS 0.005 against 0.0025 (0.56 against
+0.56).
+
+## Not a step and not a ramp: the measured size is a property of where the grid falls
+
+The transition between h = 0.010 and h = 0.005, probed at four points between them. One hoof bone,
+field footprint 150.0 x 133.0 mm, sole ring measured on the vertices below 1.5 mm:
+
+  h        fore-aft  across   shrink   shrink/h   ring: verts / area mm2 / perimeter mm
+  0.01000    120.0    100.0    30.0      3.00      135 / 11350 /  3875
+  0.00875    139.4    126.6    10.6      1.21      246 / 16019 /  6379
+  0.00750    135.0    120.0    15.0      2.00      283 / 14119 /  6429
+  0.00625    145.7    128.2     4.3      0.69      507 / 17070 /  9593
+  0.00500    147.2    132.0     2.8      0.56      737 / 16877 / 11631
+  0.00400    146.7    130.8     3.3      0.83     1194 / 17500 / 15161
+
+SHRINK/h IS 3.00, 1.21, 2.00, 0.69, 0.56, 0.83. It does not fall and it does not step - it
+BOUNCES, and the bounce does not track h. So the step I described in the previous entry was not
+one mechanism switching to another, and my "one vertex per cell" mechanism does not predict this
+either: a rounding mechanism gives a ramp.
+
+THE CAUSE IS GRID PHASE. The grid is anchored to the field's bounding box and the rim sits
+wherever it sits, so every h samples the rim at a different sub-cell position and the bounding box
+of the surviving vertices jumps with it. AT FEW CELLS ACROSS A FEATURE THE MEASURED SIZE IS A
+PROPERTY OF WHERE THE GRID FALLS, NOT OF THE FEATURE.
+
+AND THE TOPOLOGY IS NOT THE SWITCH: the sole is a proper closed ring at every h from 0.004 to
+0.010 - 135 verts, 11,350 mm2, 3,875 mm of perimeter at h = 0.010, not a degenerate strip. The
+40.0 x 40.0 with across 0.0 at h = 0.040 is the only collapse and it is off this table's end.
+
+WHAT FOLLOWS: no table of corrections can work here, because the error is not monotone in h. The
+only honest instrument is a convergence test - h against h/2 must agree, and where they do not the
+check prints both numbers and refuses to give a size. A SIZE THAT HAS NOT BEEN SHOWN TO CONVERGE
+IS NOT A SIZE, and on this table even the 0.005/0.004 pair disagrees by 48 per cent in the
+per-cell residual, so the tolerance has to be set from measurement rather than from taste.
+
+WITHDRAWN IN PLACE: "the whole-horse sole reads 128 mm against the isolated bone's 120 mm because
+the pastern's blend adds material". Two different fields mean two different bounding boxes mean two
+different grid phases, so that difference is not evidence of a blend effect. The only way to
+separate them is the same field with and without the parent bone, which is a different run and has
+not been done.
+
+## Phase, confirmed and measured: at one h, moving the grid moves the footprint by 23.5 mm
+
+core/phase1.py. One hoof bone, field footprint 150.0 x 133.0 mm, the grid translated by fractions
+of a cell. One h, one field, one surface - the only thing that changes is where the grid lines fall.
+
+  h = 0.0100   0.00 cell  898 verts  120.0 x 100.0
+               0.10       886        120.0 x 100.0
+               0.25       886        120.0 x 110.0
+               0.50       954        141.8 x 130.9
+               0.75       934        143.5 x 126.2
+               SPREAD 23.5 fore-aft, 30.9 across
+
+  h = 0.0075   0.00      1652        142.3 x 126.2
+               0.10      1642        135.7 x 113.8
+               0.25      1638        135.0 x 112.5
+               0.50      1614        135.0 x 112.5
+               0.75      1600        127.5 x 120.0
+               SPREAD 14.8 fore-aft, 13.7 across
+
+THE PHASE SPREAD AT h = 0.010 IS LARGER THAN THE WHOLE SPREAD OF THE h TABLE (4 to 30 mm). So that
+table was never a convergence table: IT WAS A SAMPLE OF THE PHASE, taken at whatever phase each h
+happened to land on. The spread also falls with h (23.5 and 30.9 at 0.010; 14.8 and 13.7 at
+0.0075), which is what a sub-cell effect must do and is a second confirmation.
+
+ON PROBATION, and this is the honest position: THE HOOF'S FOOTPRINTS. 149.5 x 133.0 at z = 0.5 mm,
+147.5 x 132.0 at z = 10 mm, the ratio 1.13, and the mesh's 128 x 112 are all partly properties of
+where the grid fell. WHAT STANDS: the axis at 10.5 deg from vertical, all four sole ends at
+z = +0.004, lowest material at the scan's first step, and the per-foot identity of the four soles
+- that last one is a comparison made at ONE phase, which is exactly the comparison phase cannot
+break.
+
+THE GATE, designed against that number: run at h and h/2 and at two grid offsets at each - four
+measurements of one feature - and pass only if their spread is inside a tolerance stated as A
+FRACTION OF THE MEASURED PHASE SPREAD AT THE CELL IN USE, never as a percentage of the size. The
+route out is cheap and it is outside mesh_extract: AVERAGE OVER OFFSETS, which turns a
+phase-dependent number into a phase-averaged one with a stated uncertainty.
+
+THE LAW: A SETTLEMENT THAT INCLUDES A MEASUREMENT IS ONLY AS SETTLED AS THE INSTRUMENT THAT MADE
+IT. And its companion from tonight, which cost three mechanisms to learn: A MECHANISM INTRODUCED
+AFTER THE PREVIOUS ONE IS REFUTED IS A NEW HYPOTHESIS, NOT A CORRECTION, AND IT NEEDS ITS OWN
+FALSIFICATION TEST BEFORE ANYTHING IS BUILT ON IT. The cull died on a bit-identical comparison,
+the one-vertex-per-cell story died on the oscillation, and phase survived because it was tested by
+holding h fixed and moving only the grid.
+
+## The classification audit: every settled number sorted into two piles
+
+The rule: A FIELD VALUE AT A NAMED POINT IS EXACT AND PHASE-FREE. A FIELD'S EXTRACTED SURFACE IS
+PHASE-DEPENDENT. Phase spread measured, one h, five grid offsets: 23.5 x 30.9 mm at h = 0.010,
+14.8 x 13.7 at 0.0075, 7.2 x 7.0 at 0.005, 4.8 x 5.7 at 0.0035 - falling with h, which is what a
+sub-cell effect must do.
+
+  NUMBER                                    PILE                STANDS?
+  hoof axis 10.5 deg from vertical          field / pose        STANDS - bone ctrl under a transform
+  four sole ends z = +0.004 m               field / pose        STANDS - ctrl under a transform
+  lowest material at +0.5 mm (the scan's
+    first step, i.e. the sole is at z=0)    field at a point    STANDS
+  hoof footprint 149.5 x 133.0 at z=0.5 mm  field at a point    STANDS - a plane scan of the field
+  hoof footprint 147.5 x 132.0 at z=10 mm   field at a point    STANDS
+  hoof ratio 1.13 at the sole               field at a point    STANDS
+  claw sole 91.2 x 83.2 at z=1 mm           field at a point    STANDS
+  claw tip half-width 0.45 mm, material
+    -0.0 mm past the last ctrl              EXTRACTED BBOX      PROBATION - measured on vertices
+  mesh sole 128.0 x 112.0 (fore) and
+    136.0 x 120.0 (hind) at h=0.010         EXTRACTED BBOX      PROBATION
+  the h table (shrink 110/50/30/2.8/1.4)    EXTRACTED BBOX      WITHDRAWN as a convergence
+                                                                  table - it samples the phase
+  sole ring 135 verts / 11,350 mm2 /
+    3,875 mm at h=0.010                      EXTRACTED BBOX     PROBATION
+  40.0 x 40.0 at h=0.040                    EXTRACTED BBOX      PROBATION - and it is a collapse
+  mesh counts 61,210 v / 122,416 f          EXTRACTED (count)   stands as a count, not as a size
+
+I OVER-CONCEDED A MOMENT AGO AND THIS CORRECTS IT: I put the hoof's 149.5 x 133.0 and 147.5 x
+132.0 "on probation" along with the mesh numbers. THEY ARE NOT THE SAME PILE. Those two are plane
+scans of the field - the field evaluated at named points - and they are exact to the scan step,
+which is why they read 149.5 and 147.5 and hold. The parent's own law sorts them the other way and
+I should have applied it before agreeing. What is on probation is the EXTRACTED numbers: 128 x
+112, 136 x 120, the ring statistics, and the claw's 0.45 mm tip, which came off vertices and not
+off the field.
+
+So the hoof's SHAPE result stands in full: a flat sole at the ground, 149.5 x 133.0 mm, ratio 1.13
+in plan, at 10.5 deg from vertical, on all four feet. What does not stand is any size read off an
+extracted mesh at a coarse cell, including two numbers I built today.
+
+THE GATE'S TOLERANCE IS PRINTED, NEVER ASSUMED: every gate line carries the four readings, the
+mean, the spread and the tolerance, so the gate's own input is visible and cannot be quietly
+re-set. AN AVERAGED NUMBER MUST CARRY ITS SPREAD IN THE SAME LINE.
+
+## The boundary was found by sampling; bisection says the sampling was right to 0.06 mm
+
+The question that decides whether the safe pile is safe: HOW was the field footprint's boundary
+found? Answer, before any defence: BY SAMPLING A GRID of (x, y) at 0.5 mm and taking the outermost
+sample inside. Not bisection. So by the law it was quantised to that grid.
+
+core/sizecheck1.exact_span now finds the same four extremes by BISECTION on the field - the coarse
+grid only says where to look, then each extreme is bisected to 1 micrometre with the perpendicular
+coordinate swept over +/-2 mm to find the true tangent:
+
+  z = 0.5 mm   BISECTED 150.063 x 133.001 mm    0.5 mm sample grid: 150.0 x 133.0
+  z = 10  mm   BISECTED 147.559 x 132.001 mm    0.5 mm sample grid: 147.5 x 132.0
+
+AGREEMENT TO 0.06 MM AT BOTH HEIGHTS. The sampling was already accurate to a tenth of a millimetre
+because a sole's extremes are TANGENT POINTS of an ellipse, where the sampling error is second
+order rather than first. And bisection from a 2.0 mm coarse grid still gives 149.315 x 132.001, so
+the method is robust to a coarse look.
+
+THE PILES, FINAL:
+  FIELD, BISECTED, EXACT: 150.06 x 133.00 at z = 0.5 mm; 147.56 x 132.00 at z = 10 mm; ratio
+  1.128; lowest material +0.5 mm; four sole ends +0.004 m; axis 10.5 deg from vertical.
+  EXTRACTED, ON PROBATION: 128.0 x 112.0 and 136.0 x 120.0 at h = 0.010; the claw's 0.45 mm tip;
+  the sole ring statistics; 40 x 40 at h = 0.040; and the h table, withdrawn as a convergence
+  table.
+
+THE INSTRUMENT'S PROMISE TABLE - what a size check can promise at each cell, from the phase
+spreads measured at fixed h (core/phase1.py):
+
+  h        phase spread (fore-aft x across)     what a single extraction can promise
+  0.0100   23.5 x 30.9 mm                       nothing better than 31 mm
+  0.0075   14.8 x 13.7 mm                       about 15 mm
+  0.0050    7.2 x  7.0 mm                       about 7 mm
+  0.0035    4.8 x  5.7 mm                       about 6 mm
+  2 mm of certainty needs h near 0.0025-0.0035, or the four-offset average.
+
+THE LAWS, three of them, all from tonight and all about instruments rather than geometry:
+1. A FIELD IS EXACT AT A POINT AND A BOUNDARY IS NOT A POINT. Any quantity derived from where a
+   field changes sign inherits the phase of whatever found the change.
+2. A FIELD SCAN AND A MESH BBOX MUST NEVER SHARE A VERB. "Measured" is how two piles became one.
+3. A MECHANISM INTRODUCED AFTER THE PREVIOUS ONE IS REFUTED IS A NEW HYPOTHESIS, NOT A CORRECTION,
+   AND IT NEEDS ITS OWN FALSIFICATION TEST. Three mechanisms were offered for one table tonight;
+   the cull died on a bit-identical comparison, vertex placement died on the oscillation, and phase
+   survived because it was tested by holding h fixed and moving only the grid.
+
+core/sizecheck1.py is the size-check wrapper: four offsets, every reading printed, then the mean
+with its spread and the tolerance beside it. It changes how a check CALLS mesh_extract and nothing
+inside it.
+
+## The claw, re-bisected, and what the integer-landing means
+
+  claw's hoof sole at z = 1 mm   BISECTED 91.541 x 83.001 mm   the 0.5 mm sample grid said 91.0 x 83.0
+  claw tip along its own axis    material ends +0.432 mm past the last control point (bisected to 1 um)
+  half-width 1 mm behind the tip 1.000 mm (bisected outward in z, 0.2 mm steps)
+
+The sole is 91.5 x 83.0, ratio 1.102, and it stands as a FIELD number. The tip stands at the field
+level at +0.432 mm; the mesh's 0.45 mm stays on probation.
+
+WHY SOME BISECTED NUMBERS LAND ON INTEGERS AND OTHERS DO NOT. 83.001 and 132.001 are the
+bisection tolerance above integers because those extremes are FLAT EDGES - a straight side is
+found exactly by sampling at any phase. 150.063, 147.559 and 91.541 are not near integers because
+those extremes are TANGENT POINTS, where the sampled reading can be short by up to half the sample
+spacing. The claw moved most (91.0 to 91.541) because its tangent is the sharpest of the three.
+
+SO THE METHOD'S CONDITION, stated so it survives a third body: A COARSE LOOK AT SPACING s FOLLOWED
+BY BISECTION IS EXACT WHEN s IS SMALL AGAINST THE RADIUS OF CURVATURE AT THE EXTREME, AND SHORT BY
+UP TO s/2 WHEN IT IS NOT. A coarse search to point and an exact solve to finish is phase-free; a
+coarse search alone inherits the coarse grid.
+
+AND THE CLAW'S CAP IS THE OPERATOR CHOOSING FROM THE GEOMETRY: the claw's section is 5.6 per cent
+off the ellipse of its bounding box (n = 2.30), so core41 refuses the half-ellipsoid dome beyond a
+1 per cent tolerance and builds the SECTION-FOLLOWING cap instead, printing why. That is the right
+cap for a claw and nobody asked for it by name - a second, independent demonstration of the
+general-primitive condition: the claw got a cap that follows its own section without being told it
+was a claw.
+
+## The bisection is not phase-free either: it inherits the coarse grid's choice of where to look
+
+Shortfall of the sampled extreme against the bisected one, same sole, five coarse spacings:
+
+  s (mm)   sampled f-a   bisected f-a   shortfall   shortfall/s
+  0.5        91.0          91.541         0.541        1.08
+  1.0        91.0          91.099         0.099        0.10
+  2.0        90.0          90.426         0.426        0.21
+  4.0        88.0          88.690         0.690        0.17
+  8.0        88.0          91.138         3.138        0.39
+
+1. THE SHORTFALL IS UP TO ABOUT ONE SAMPLE SPACING, NOT HALF OF ONE - 0.541 at s = 0.5 and 3.138
+   at s = 8. The bound is stated from the worst measured case, not from the shape of the error.
+
+2. THE BISECTED COLUMN IS NOT CONSTANT: 91.541, 91.099, 90.426, 88.690, 91.138 - it moves by
+   2.85 mm across the coarse spacings. THE BISECTION IS NOT PHASE-FREE. The 1D solve along each axis
+   is exact to a micrometre, but WHICH ROW IT SOLVES IN comes from the coarse argmax and is swept
+   only +/-2 mm, so the 2D tangent location still inherits the coarse grid.
+
+SO THE METHOD IS NARROWER THAN IT WAS CLAIMED TO BE, in the entry above: A COARSE SEARCH TO POINT
+AND AN EXACT SOLVE TO FINISH REMOVES THE COARSE GRID'S QUANTISATION BUT NOT ITS CHOICE OF WHERE TO
+LOOK. Residual 0.44 mm at the spacings that matter, 2.85 mm at s = 8.
+
+CONSEQUENCE FOR NUMBERS ALREADY PUBLISHED: the claw sole is 91.1 to 91.5 mm (ratio 1.10), not
+91.541 exactly, and the hoof's 150.063 x 133.001 carries the same kind of residual and should read
+150.1 x 133.0 with the residual stated. THE THREE-DECIMAL FORM WAS THE FAULT, NOT THE NUMBER: it
+claimed a precision the method does not have. Everything quoted to 0.1 mm stays as it is; nothing
+quoted to 0.001 mm was ever that precise.
+
+THE FIX, not done: iterate - re-point from the bisected extreme and re-sweep until the answer stops
+moving - or tie the perpendicular sweep to the curvature instead of a fixed +/-2 mm. The iterate
+version is the same shape as every other convergence test here: run it twice, print both, and
+require them to agree before the number is quoted.
+
+## The shortfall was my sweep, not the sampling: claw sole 91.0 x 83.0
+
+core/sizecheck1.exact_span2 - the perpendicular sweep window now starts AT the coarse spacing and
+the pass repeats, re-pointing from the previous answer until two successive answers agree:
+
+  s (mm)   sampled f-a   bisected f-a   shortfall
+  0.5        91.0          91.001         0.001
+  1.0        91.0          91.001         0.001
+  2.0        90.0          91.099         1.099
+  4.0        88.0          89.196         1.196
+  8.0        88.0          91.667         3.667
+
+AT s = 0.5 AND 1.0 THE TWO METHODS AGREE TO 0.001 MM. 91.001 is the converged answer; the 91.541
+reported in the previous entry was a LOCAL EXTREME FOUND IN THE WRONG ROW by the fixed +/-2 mm
+sweep. So the sampling was right and the bisection was wrong, which is the opposite of what that
+entry said, and the entry above stands only as the record of a method failing.
+
+THE WINDOW LAW, WITH ITS LIMIT MEASURED: tying the window to the spacing fixes s = 0.5 and 1.0
+completely and does not fix 2.0, 4.0 or 8.0 - because at those spacings the coarse look's argmax
+row is not the row of the true extreme. A WINDOW CAN ONLY SEE WHAT THE FIRST STAGE POINTED AT, AND
+WHEN THE FIRST STAGE'S ERROR EXCEEDS ITS OWN SPACING THE POINT IS WRONG, NOT MERELY IMPRECISE.
+
+AND THE RESIDUAL COLUMN READS 0.000 EVERYWHERE, WHICH IS NOT A PASS: it says the iteration
+converged inside its window, not that the window was right. THE SPREAD ACROSS SPACINGS IS THE REAL
+RESIDUAL - 0.7 mm from s = 0.5 to s = 8 - and that is what is quoted beside the number. A
+convergence flag that reads zero on a method 0.7 mm wrong across its own inputs is exactly the
+green line this project keeps catching.
+
+CLAW SOLE, FINAL: 91.0 x 83.0 mm, ratio 1.10, from a 0.5 mm look and a windowed bisection that
+agree to 0.001 mm, caveated that both stages degrade together above s = 1 mm. The hoof's
+150.1 x 133.0 stands on the same footing; the three-decimal form stays withdrawn.
+
+THE PATTERN, and it is the one worth carrying forward: THREE OF MY OWN FAULTS IN A ROW WERE CAUGHT
+BY RUNNING THE CHECK AT A SECOND SETTING RATHER THAN BY REASONING ABOUT THE METHOD. Every method
+that prints a number here should be run twice at two settings before its first number is quoted.
+
+## The sheet: one operator, two values, and the spread the internal residual hid
+
+`renders_skin1/hoof_claw_p2_ae5276c6.png` (1520x1200 sheet; two 700x700 panels rendered at ss 2,
+clay / flat bg / no bloom, h = 2 mm, point-splat path, splat spacing 2.1 mm, so the smallest
+feature that can show is about 6 mm). Panel A camera pos (0.075, -0.225, 0.003) target (0, 0,
+0.032) fov 30 - three millimetres above the ground, looking slightly up, so the sole is seen as a
+face and its lower edge as a straight line. Panel B camera pos (0.095, -0.150, 0.080) target
+(0.021, 0, 0.064) fov 30. Scene `scenes/hoof_claw.py`, cameras selected by HCVIEW. Visually
+inspected: A shows the hoof whole, standing on a flat face that is cut, not capped; B shows the
+claw tapering to a point with a cap that follows its own curve.
+
+THE HEADER CARRIES THE NUMBERS AND THE DOMAIN LINE, verbatim:
+
+  A hoof, plane named:  sole at z = 1 mm, FIELD, bisected at TWO settings
+      s = 0.5 mm   91.001 x 83.001 mm   ratio 1.096   internal residual 0.000 mm
+      s = 1.0 mm   91.001 x 82.001 mm   ratio 1.110   internal residual 0.000 mm
+      => 91.0 x 82.5 +- 0.5 mm, ratio 1.10 +- 0.01, spread 1.0 mm across, 0.00 mm fore-aft
+      z = 10 mm: 86.5 x 79.0 (s = 0.5) vs 86.0 x 78.0 (s = 1.0) - spread 0.5 x 1.0 mm
+  B claw, no plane named: tip +0.432 mm past the last control point (1-D bisection, 1 um);
+      cap chosen by core41 as SECTION-FOLLOWING (superellipse n = 2.30, 0.43 mm = 5.6% off its
+      bounding ellipse, against a 1.0% tolerance).
+
+THE NEW NUMBER TONIGHT IS THE SPREAD, AND IT BITES THE NUMBER I QUOTED AN HOUR AGO. The claw-sheet
+header says 91.0 x 82.5 +- 0.5, not 91.0 x 83.0, because running exact_span2 at s = 1.0 mm as well
+as 0.5 mm moves the ACROSS axis by a whole millimetre (83.001 -> 82.001) while the fore-aft axis
+does not move at all (91.001 both). The ratio moves with it, 1.096 to 1.110. So the honest form of
+the hoof_claw sole is 91.0 x 82.5 +- 0.5 mm at ratio 1.10 +- 0.01, and the previously quoted
+"91.0 x 83.0, ratio 1.10" is one sample of that spread - the same shape of error as the three-
+decimal form withdrawn two entries ago, one significant figure coarser.
+
+AND THE RESIDUAL COLUMN PROVES THE STANDING RULE A SECOND TIME, IN THE INSTRUMENT I WROTE TO FIX
+THE FIRST INSTANCE. At both settings `residual_mm` reads 0.000 - the iterated bisection converged
+to within 1e-5 m and says so - while the two settings disagree by 1.0 mm. That is the parent's
+fault reproduced exactly: a convergence flag internal to its own window, reading clean, while the
+method moves a millimetre across its own inputs. The fix that produced exact_span2 was the
+external agreement, not the internal one; the flag was never the evidence.
+
+THE CLAW TIP HAS ONE READING ONLY, and the sheet says so rather than dressing it: +0.432 mm from a
+1-D solve along the claw's own axis, which is exact in the direction it solves and has no second
+setting to spread against. It is quoted as a single reading until it gets one.
+
+THE SHEET ALSO CARRIES THE FOUR FAULTS, as the parent asked, with the reason they matter: a mesh
+number in the exact pile, an s/2 bound, a claimed phase-freedom, and a convergence flag reading
+0.000 on a method 0.7 mm wrong - none found by reasoning, all four by running a second check. That
+is how the methods in this toolbox got their domains, and the domain line is printed beside the
+number it qualifies.

@@ -232,6 +232,10 @@ def committed_blob_check(root, ref='HEAD'):
 def main():
     args = [a for a in sys.argv[1:]]
     record = '--record' in args; compare = '--compare' in args; check = '--check' in args; only_blobs = '--blobs' in args
+    # THE BLOB LOAD IS A CHECK, NOT A GATE: it opens every committed binary artefact and takes about two minutes on a full clone.
+    # It says whether the committed bodies still load - information you want AFTER the object exists on origin, not a precondition
+    # for creating it. --no-blobs is what commit.sh runs before the push; scripts/check_tree.sh runs the load after it.
+    no_blobs = '--no-blobs' in args
     args = [a for a in args if not a.startswith('--')]
     if only_blobs:      # scripts/check_tree.sh: every committed binary artefact, opened from its blob, and nothing else
         blobs = committed_blob_check(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -249,7 +253,8 @@ def main():
     _unreadable = [r for r in rows if r['verdict'] == 'UNREADABLE']
     print('opened %d of %d files, %d could not be opened' % (len(paths) - len(_unreadable), len(paths), len(_unreadable)))
     _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    blobs = committed_blob_check(_ROOT)
+    blobs = dict(checked=0, problems=[], note='skipped (--no-blobs): scripts/check_tree.sh runs this after the push') if no_blobs \
+        else committed_blob_check(_ROOT)
     print('committed blobs: %d checked, %d would not open%s' %
           (blobs['checked'], len(blobs['problems']), (' - ' + blobs['note']) if blobs.get('note') else ''))
     if record:

@@ -1,5 +1,20 @@
 """slab1: the same surface-nets mesh as core12.mesh_extract, built in slabs along one axis so peak memory is divided by the slab count.
 
+DESIGN RULE, and it cost three faults in one night to learn: ANY DECISION TAKEN PER SLAB FROM A LOCAL QUANTITY WILL DISAGREE
+ACROSS A SEAM. Every decision a slab makes must come from a quantity that is IDENTICAL BY CONSTRUCTION - computed once for the
+whole grid and passed in - so the pad is a MEMORY BOUND and never a correctness argument. The three that were here:
+  1. FACE OWNERSHIP, by the largest cell index among a face's vertices, read off a position whose origin was the slab's own
+     bmin: a vertex on a cell boundary was read into the wrong cell by both owners and the face was dropped by both - an open
+     surface, no error (8 to 32 boundary edges, 10 of 24 configurations, on a sphere at R/h = 150 cells).
+  2. THE VERTEX MERGE KEY, a position rounded to 1e-7 h: at a node-exact surface the key sits on a rounding boundary and two
+     slabs key the same vertex differently.
+  3. THE COARSE CULL, `near = |vc| < diag`, computed from a coarse block that stopped at the slab's own pad.
+And a fourth sat behind them: THE NODE POSITION ITSELF, because the field value at a node decides the discrete sign in `ins`,
+so two grids that place the same node a ulp apart can disagree about whether the surface crosses it. Fixed by computing every
+node as org + (off + i) * h from ONE shared origin - exact, no tolerance. With all four fixed, a sphere at R/h = 150 exactly
+comes back chi 2 with 0 boundary edges and 0 edges used by more than two faces, and its area matches the analytic value to
+3e-8 relative. core/test_slab1_seam.py is the gate.
+
 WHY: mesh_extract holds the whole fine grid at once. On the capital at h 3.5 mm that is about 2 GB, over the box limit (measured peak RSS
 1008 MB at h 5 mm, 382 MB at 8 mm). The surface mesh itself is a function of the grid only: a vertex is a function of its cell's eight corner
 values, a quad is a function of its crossed grid edge and the four cells round it. So cutting the grid into slabs that share the SAME node
@@ -12,10 +27,41 @@ position). The result is checked against the whole-grid mesh in test_slab1.py (s
 import os, sys
 import numpy as np
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
-from core12 import mesh_extract
+from core12 import mesh_extract, mesh_extract_ci, coarse_cull
 
 
-def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pad=None):
+MEM_CEILING_BYTES = 1.0e9     # what this box actually carries; an allocation past it is killed with nothing on stdout
+MEM_BYTES_PER_CELL = 22.0     # V float32 + its repeat temporary + the contiguous copy + mask + ins + eight corner copies
+MEM_BYTES_PER_VERTEX = 250.0  # the accumulation: a dict key per vertex, a list slot, and the position array
+
+
+def memory_requirement(bmin, bmax, h, coarse=4, slabs=1, pad=None, cull=None):
+    """What this extraction will ask for, before it asks for it. AN OOM KILL IS NOT A REFUSAL: a refusal names the requirement,
+    a kill names nothing, and without this a caller cannot tell whether it needed 4 GB or 47 TB.
+
+    Two numbers, because two different things bound it: the FINE ARRAY of one slab (cells x MEM_BYTES_PER_CELL, the
+    per-slab working set) and the ACCUMULATION over the whole surface (vertices x MEM_BYTES_PER_VERTEX, the dict and the
+    vertex list, which no slab count divides). The vertex count comes from the surface area the cull already measured, so
+    this needs no extra field evaluations."""
+    bmin = np.asarray(bmin, float); bmax = np.asarray(bmax, float)
+    pad = 2 * coarse if pad is None else pad
+    n = np.ceil((bmax - bmin) / h).astype(int) + 1
+    n = ((n + coarse - 1) // coarse) * coarse + 1
+    axis = int(np.argmax(n))
+    other = [i for i in range(3) if i != axis]
+    per = (float(n[axis]) / max(slabs, 1) + 2 * pad + 1) * float(n[other[0]]) * float(n[other[1]])
+    fine = per * MEM_BYTES_PER_CELL
+    if cull is not None:
+        area = float(cull['cell'].sum()) * (coarse * h) ** 2
+        verts = area / h ** 2
+        acc = verts * MEM_BYTES_PER_VERTEX
+    else:
+        verts, acc = float('nan'), 0.0
+    return dict(n=n, cells=float(np.prod(n.astype(float))), per_slab_cells=per, fine_bytes=fine,
+                verts=verts, acc_bytes=acc, need=max(fine, acc))
+
+
+def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pad=None, audit=None):
     # pad defaults to 2 * coarse ghost cells. pad=3 with coarse=4 DROPPED 2 faces at one slab seam on a thin swept sheet (capital leaf, h 4.5 mm, slabs 13: 25,202 faces against 25,204 whole-grid; pad 6 and 9 give 25,204). Cause: the coarse-grid culling decides which fine cells are sampled, so a face next to the seam depends on the coarse block beyond it. scripts/slab_face_equal.py reproduces it with pad=3.
     if pad is None:
         pad = 2 * coarse
@@ -27,23 +73,71 @@ def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pa
     edges = np.linspace(0, N - 1, slabs + 1).round().astype(int)    # owned cell index ranges [e_k, e_k+1)
     allV, allF, key2id = [], [], {}
     scale = 1.0 / (1e-7 * h)
+    # ONE CULL FOR THE WHOLE GRID, sliced into every slab. The decision that picks which fine cells get sampled must be
+    # identical by construction on both sides of a seam, or two slabs triangulate the same cells differently and the union
+    # is non-manifold while each side is closed. Computed once here, read by every slab through mesh_extract_ci(cull=...).
+    cull = coarse_cull(field, bmin, bmax, h=h, coarse=coarse)
+    # THE MEMORY CONTRACT, before anything allocates. Same shape as the renderer's pre-flight refusal: print the requirement,
+    # refuse with the number, name what would fit. Measured on the pair this was written for: at h = 0.05 mm the fine array of
+    # one slab is 4.95e7 cells (1.1 GB) at slabs=8 and the accumulation is ~1.4e6 vertices, and the process was KILLED at both
+    # slabs=8 and slabs=48 with nothing on stdout - which is why the ceiling is not a guess but the box's own limit.
+    req = memory_requirement(bmin, bmax, h, coarse=coarse, slabs=slabs, pad=pad, cull=cull)
+    print('slab1: grid %d x %d x %d = %.3g cells at h=%.4g m; one slab of %d = %.3g cells = %.2f GB; accumulation %.3g '
+          'vertices = %.2f GB; need %.2f GB against a %.2f GB ceiling'
+          % (req['n'][0], req['n'][1], req['n'][2], req['cells'], h, slabs, req['per_slab_cells'],
+             req['fine_bytes'] / 1e9, req['verts'], req['acc_bytes'] / 1e9, req['need'] / 1e9, MEM_CEILING_BYTES / 1e9),
+          flush=True)
+    if req['need'] > MEM_CEILING_BYTES:
+        if req['acc_bytes'] > MEM_CEILING_BYTES:
+            fix = ('NO SLAB COUNT FIXES THIS: the accumulation is %.3g vertices and no slab count divides it. Only a smaller '
+                   'window or a coarser h reduces it.' % req['verts'])
+        else:
+            fix = 'Raise slabs to at least %d.' % int(np.ceil(req['fine_bytes'] / MEM_CEILING_BYTES * slabs))
+        raise MemoryError('slab1 refuses before allocating: need %.2f GB (fine array %.2f GB per slab at slabs=%d, '
+                          'accumulation %.2f GB over %.3g vertices), ceiling %.2f GB. %s'
+                          % (req['need'] / 1e9, req['fine_bytes'] / 1e9, slabs, req['acc_bytes'] / 1e9, req['verts'],
+                             MEM_CEILING_BYTES / 1e9, fix))
     for k in range(slabs):
         i0, i1 = int(edges[k]), int(edges[k + 1])
         lo = max(0, (i0 - pad) // coarse * coarse); hi = min(N - 1, i1 + pad)   # lo on a coarse multiple so the coarse grid is the whole-grid one
         sb, sx = bmin.copy(), bmax.copy()
         sb[axis] = bmin[axis] + lo * h; sx[axis] = bmin[axis] + hi * h
-        r = mesh_extract(field, sb, sx, h=h, coarse=coarse)
-        V = np.asarray(r[0], np.float64); F = np.asarray(r[1], np.int64)
+        r = mesh_extract_ci(field, sb, sx, h=h, coarse=coarse, cull=cull)
+        V = np.asarray(r[0], np.float64); F = np.asarray(r[1], np.int64); CL = r[3]
         if len(F) == 0:
             continue
         cx = np.floor((V[:, axis] - bmin[axis]) / h + 1e-9).astype(np.int64)    # cell index of each vertex along the axis
-        owner = cx[F].max(1)
-        last = (k == slabs - 1)
-        keep = (owner >= i0) & ((owner < i1) | last)
+        # OWNERSHIP BY OVERLAP. A face is kept by every slab its cell span overlaps, so it can be emitted twice and removed by
+        # the face dedupe below, but it can no longer be DROPPED BY BOTH neighbours. The old rule kept a face for the slab
+        # owning the largest cell index among its vertices - a decision taken from a position-derived index - so a vertex on a
+        # cell boundary could be read into the wrong cell by both owners and the face vanished, leaving an open surface with no
+        # error anywhere. Measured on a sphere at R/h = 150 cells exactly: whole grid closed, slabbed 8 to 32 boundary edges in
+        # 10 of 24 (slabs, pad, axis) configurations; R/h 149.63 and 150.37 are clean. core/test_slab1_seam.py holds the sweep.
+        # The `or last` clause is GONE: overlap ownership already keeps every face the last slab owns, and the clause was
+        # letting through faces whose cells sit BEYOND the global grid (mesh_extract rounds its node count up to a multiple of
+        # coarse + 1, so the last sub-box grid runs past bmax). Those faces are not in the whole-grid mesh, which is why the
+        # first version of this fix closed the surface but came back +6 vertices and +20 faces against the whole grid.
+        lo_f = cx[F].min(1); hi_f = cx[F].max(1)
+        keep = (hi_f >= i0) & (lo_f < i1)
         F = F[keep]
         used = np.unique(F)
         remap = -np.ones(len(V), np.int64)
-        keys = np.round(V[used] * scale).astype(np.int64)
+        if CL is None:
+            # The checkerboard repair ran in this slab, so a vertex's cell identity is gone (it adds and moves vertices).
+            # The position key is safe NOW, and only because every node is computed from the shared origin: the same node is
+            # the same float in every slab, so the rounded key is identical across a seam. That is what the shared origin
+            # bought - before it, this was the ulp-fragile path that started all of this.
+            keys = np.round(V[used] * scale).astype(np.int64)
+        else:
+            # EXACT KEY: the vertex's active cell in the WHOLE grid. One vertex per active cell, so the cell index is a unique
+            # identity; the position is the same cell seen through a different origin, and rounding it to 1e-7 h puts the key
+            # on a boundary exactly when the surface sits on nodes.
+            keys = np.asarray(CL, np.int64)[used].copy()
+            keys[:, axis] += lo
+            if audit is not None:
+                # the exact cell set this slab sampled, for a DIRECT seam comparison instead of inferring it from a closed
+                # result: a defect counter that counts one class certifies only that class.
+                audit.append(dict(slab=k, i0=i0, i1=i1, axis=axis, cells=keys))
         gid = np.empty(len(used), np.int64)
         for j, kk in enumerate(map(tuple, keys)):
             g = key2id.get(kk)
@@ -53,4 +147,12 @@ def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pa
         remap[used] = gid
         allF.append(remap[F])
         del V, F, r
-    return np.asarray(allV, float), np.concatenate(allF) if allF else np.zeros((0, 3), np.int64)
+    F = np.concatenate(allF) if allF else np.zeros((0, 3), np.int64)
+    if len(F):
+        # FACE DEDUPE: overlap ownership lets both slabs that share a seam face emit it; after the vertex merge the two copies
+        # carry the same vertex ids, so a sorted-row unique removes the duplicate exactly. Emitted twice is removable; dropped
+        # twice is an invisible hole, which is what this ordering buys.
+        _, first = np.unique(np.sort(F, 1), axis=0, return_index=True)
+        if len(first) != len(F):
+            F = F[np.sort(first)]
+    return np.asarray(allV, float), F

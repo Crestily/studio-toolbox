@@ -14,6 +14,9 @@ So the assertions here are on the failure mode, not on the label:
   4. The per-region checkpoint's stem changes with the code even when the caller passes the same region name, because the
      caller's key names WHERE in the build, not what the build is made of.
   5. The header names the commit, the core hash and the boolean's default repair flag on both paths.
+  6. TWO KEYS, not one: the CUT key (what the point set is made of) and the DRAW key (camera, clay, look knobs). A camera
+     change must reload the point set, not rebuild it - and a cut change must still rebuild with the camera held still.
+     One key for both is a key broader than its subject: measured, a camera move cost a 48 s rebuild of an unchanged mesh.
 """
 import io, json, os, sys, contextlib, tempfile
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
@@ -47,8 +50,10 @@ k_c, _ = SC._key(MOD, CAM, False, code=code_c)
 chk('identical input under different CORE bytes gets a different key', k_a != k_b, '%s vs %s' % (k_a, k_b))
 chk('identical input under a flipped repair flag gets a different key', k_a != k_c, '%s vs %s' % (k_a, k_c))
 chk('identical input under identical code gets the SAME key', k_a == SC._key(MOD, CAM, False, code=dict(base))[0])
-# the control: the input axis still moves the key, so test 1 is not passing because the key is random
-chk('control: a different camera still gets a different key', k_a != SC._key(MOD, (0.3, 0.1, 1.3), False, code=code_a)[0])
+# the control: an input axis still moves a key, so test 1 is not passing because the digest is random. The camera is an
+# axis of the DRAW key for every module and of the CUT key only where the build reads it (section 6 below proves both);
+# scenecache.py itself has no assemble(), so its cut key has no camera axis and this control belongs on the draw key.
+chk('control: a different camera still moves the DRAW key', SC._draw_key(MOD, CAM, False, code=code_a) != SC._draw_key(MOD, (0.3, 0.1, 1.3), False, code=code_a))
 chk('control: clay still gets a different key', k_a != SC._key(MOD, CAM, True, code=code_a)[0])
 
 # 3. find_cached refuses a stale body rather than warning about it.
@@ -106,6 +111,67 @@ with contextlib.redirect_stdout(buf):
     SC._header('RELOADED', os.path.join(tmp, 'x'), 'abc123', os.path.join(HERE, 'scenecache.py'), 0.24, parts, {})
 chk('an entry written before the code axis existed is called UNSTAMPED, not silently trusted',
     'UNSTAMPED' in buf.getvalue(), buf.getvalue().strip()[:120])
+
+
+# 6-9. THE SPLIT: a CUT key and a DRAW key, because the camera is not part of what the mesh is.
+# The fault: one key for both meant a camera move rebuilt an unchanged point set - 48 s of build for a change that only
+# affects how the points are drawn. A cache keyed more broadly than its subject is a cache that never hits.
+scenes_tmp = os.path.join(tmp, 'scenes')
+os.makedirs(scenes_tmp, exist_ok=True)
+sys.path.insert(0, scenes_tmp)
+counter = os.path.join(tmp, 'builds.txt')
+open(os.path.join(scenes_tmp, 'pin_scene_import.py'), 'w').write(
+    "import numpy as np\n"
+    "open(%r, 'a').write('build\\n')\n"
+    "PARTS = [dict(verts=np.zeros((4, 3)), faces=np.array([[0, 1, 2]]))]\n"
+    "NAMES = ['a']\nINFO = {}\n" % counter)
+open(os.path.join(scenes_tmp, 'pin_scene_assemble.py'), 'w').write(
+    "import numpy as np\n"
+    "def assemble(cam_pos, clay=False):\n"
+    "    cp = np.asarray(cam_pos, float)\n"
+    "    return [dict(verts=np.zeros((4, 3)), faces=np.array([[0, 1, 2]]))], ['a'], {}\n")
+CAM_A, CAM_B = (0.0, -2.0, 0.5), (2.4, 0.0, 0.6)
+
+cut_i, draw_i, path_i = SC._axes('pin_scene_import', CAM_A, False)
+cut_a, draw_a, path_a = SC._axes('pin_scene_assemble', CAM_A, False)
+chk('a module that builds at import has NO camera axis in its cut key', 'cam' not in cut_i, SC._build_uses(path_i)[2])
+chk('a module whose assemble() names cam_pos KEEPS the camera axis (scenes/calla.py culls against it)',
+    'cam' in cut_a, SC._build_uses(path_a)[2])
+chk('the control on the other side: the camera is always an axis of the DRAW key',
+    'cam' in draw_i and 'cam' in draw_a)
+chk('two cameras, one cut key (import-time module)', SC._digest(cut_i) == SC._digest(SC._axes('pin_scene_import', CAM_B, False)[0]),
+    '%s vs %s' % (SC._digest(cut_i), SC._digest(SC._axes('pin_scene_import', CAM_B, False)[0])))
+chk('...and two draw keys', SC._digest(draw_i) != SC._digest(SC._axes('pin_scene_import', CAM_B, False)[1]))
+
+# 8. A draw-only change RELOADS. The build counter is the assertion: a rebuild that also reloads would pass a key test.
+saved_cache = SC.CACHE_DIR
+SC.CACHE_DIR = os.path.join(tmp, 'split_cache')
+if os.path.exists(counter):
+    os.remove(counter)
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    SC.build_or_load('pin_scene_import', CAM_A)
+    SC.build_or_load('pin_scene_import', CAM_B)
+builds = len(open(counter).read().split()) if os.path.exists(counter) else 0
+chk('a DRAW-ONLY change reloads the point set instead of rebuilding it', builds == 1, '%d build(s)' % builds)
+chk('...and the header names the draw axis that moved, with both values',
+    'DRAW KEY MOVED' in buf.getvalue() and '(0, -2, 0.5)' in buf.getvalue() and '(2.4, 0, 0.6)' in buf.getvalue(),
+    [l for l in buf.getvalue().splitlines() if 'RELOADED' in l][-1][:200] if 'RELOADED' in buf.getvalue() else 'no reload')
+
+# 9. A CUT change still rebuilds with the camera held still, and the miss says which axis moved.
+saved_stamp2 = SC.code_stamp
+SC.code_stamp = lambda root=None, files=None: dict(base, core='ffffffffffffffff')
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    SC.build_or_load('pin_scene_import', CAM_B)
+SC.code_stamp = saved_stamp2
+# The counter counts IMPORTS, and a module already in sys.modules cannot be re-imported inside one process - so a cut
+# change here is counted by the cache files it writes, one per build. (Across processes the import does re-run.)
+entries = sorted(f for f in os.listdir(SC.CACHE_DIR) if f.endswith('.npz')) if os.path.isdir(SC.CACHE_DIR) else []
+chk('a CUT change rebuilds even when the camera is unchanged', len(entries) == 2, '%d cache entr(y/ies): %s' % (len(entries), ' '.join(entries)))
+chk('...and the miss names the cut axis that moved',
+    'CUT KEY MOVED' in buf.getvalue() and 'code ' in buf.getvalue(), [l for l in buf.getvalue().splitlines() if 'CUT KEY' in l][0][:200])
+SC.CACHE_DIR = saved_cache
 
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

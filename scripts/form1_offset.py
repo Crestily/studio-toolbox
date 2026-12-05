@@ -35,7 +35,6 @@ print('envelope: %d keys, thinnest section %.1f mm, achieved margin %.2f mm = %s
 core = O.wall_budget(t_thin, WALL, core=CORE_MIN)
 print('wall budget: t = %.1f mm, wall = %.1f mm from each face -> core %.1f mm (minimum %.1f mm), the most a two-sided wall '
       'can carry here is %.1f mm' % (1000 * t_thin, 1000 * WALL, 1000 * core, 1000 * CORE_MIN, 1000 * (t_thin - CORE_MIN) / 2))
-P1.feature_cells('wall thickness', WALL, H, H, min_cells=2.0)
 O.cell_coincidence(WALL, H, what='wall')
 
 # --- build --------------------------------------------------------------------------------------------------------------
@@ -72,6 +71,11 @@ print('wall achieved: requested %.2f mm = %.2f cells; measured from %d cavity ve
 # the declared dimension is a claim, and this is where it is checked against the measurement
 try:
     P1.declared_vs_measured('wall thickness', WALL, float(d.min()), tol_m=0.001, h_m=H)
+    # THE CELL CHECK RUNS AFTER THE MEASUREMENT, not before it. precond1.feature_cells refuses a name that has not been measured
+    # in this run (80c3be5), so the call used to sit above this line and could never evaluate: it aborted the script with "a wall
+    # that was not built" on a wall that was about to be measured sixty lines later. Inside the success path it can only run when
+    # the wall it counts cells across has actually been measured.
+    P1.feature_cells('wall thickness', float(d.min()), H, H, min_cells=2.0)
     DECLARED = 'PASS: declared %.2f mm, measured min %.2f mm' % (1000 * WALL, 1000 * d.min())
 except P1.PreconditionError as e:
     DECLARED = 'REFUSED: ' + str(e)

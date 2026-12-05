@@ -828,6 +828,8 @@ def _pixel_resample(v, attrs, faces, cam, W, H, ss, target_px=0.9, budget=2_500_
         msg = ('shade1: part %s: demand %d points at %.2f px exceeds its budget %d; pitch relaxed to %.2f px (x%.2f, limit x%.2f). '
                'A part needs budget >= %d to hold %.2f px.' % (part, need, target_px, budget, scale_px, scale_px / target_px, lim, need, target_px))
         if scale_px > target_px * lim:
+            import sys as _sys
+            print('shade1 REFUSED: %s' % msg, file=_sys.stderr, flush=True)
             raise RenderBudgetError(msg + ' REFUSED: raise point_budget to about %d, render smaller, or pass max_relax=%.1f to accept '
                                     'a coarser pitch knowingly.' % (int(need / max(budget, 1) * budget * 1.0 + 0), scale_px / target_px))
         warnings.warn(msg)
@@ -980,6 +982,7 @@ def _allocate_budget(parts, cam, W, H, ss, sample_px, total, mode='uniform'):
     if not idx:
         return {}
     demand, cover, vis = _demand_and_cover(idx, parts, cam, W, H, ss, sample_px)
+    globals().setdefault('_DEMAND', {})['last'] = dict(demand)   # the pre-flight prints DEMAND, not only the allocation
     _VIS.clear(); _VIS.update(vis)
     tot_c = max(1, sum(cover.values()))
     share = {i: max(cover[i], 0) / tot_c for i in idx}
@@ -1047,6 +1050,9 @@ def _check_memory(parts, bud, W, H, ss, point_budget, mem_limit_mb=None, headroo
     room = lim * headroom - fixed
     sugg = int(max(room, 0) * 2 ** 20 / MEM_PER_POINT_B)
     ss_ok = max([k for k in (1, 2, 3, 4) if estimate_peak_mb(n_orig + n_new, W, H, k) <= lim * headroom] or [0])
+    import sys as _sys
+    print('shade1 REFUSED: estimated peak %.0f MB (%d original + %d resampled points, %dx%d ss=%d) against %.0f MB available'
+          % (est, n_orig, n_new, W, H, ss, lim), file=_sys.stderr, flush=True)
     raise RenderBudgetError('shade1: estimated peak %.0f MB (%d original + %d resampled points, %dx%d at ss=%d) exceeds %.0f%% of the %.0f MB '
                             'available. REFUSED rather than risk a silent SIGKILL. %s%s' % (
         est, n_orig, n_new, W, H, ss, 100 * headroom, lim,
@@ -1139,6 +1145,24 @@ def render_parts(parts, cam, W, H, max_splat_px=4.0, sample_px=0.9, point_budget
     print('[render path] shade1.render_parts: %d parts, %d with faces (pixel rule: %.1f px sampling, 1 px splats), %d point clouds '
           '(metre spacing, radius capped at %.0f px)' % (len(parts), _nf, sample_px, len(parts) - _nf, max_splat_px or 0), file=sys.stderr, flush=True)
     bud = _allocate_budget(parts, cam, W, H, kw.get('ss', 2), sample_px, point_budget, allocation)
+    # PRE-FLIGHT, PRINTED BEFORE ANY ALLOCATION. A run that dies has to leave a number behind: what it demanded, against
+    # what budget, for which part. The pitch-relaxation warning does the opposite - it fires on runs that SUCCEED (the
+    # pitch was relaxed and the render finished) and is silent on a run that dies before it is reached, so reading stderr
+    # alone gives the reverse of what happened. This line is unconditional and comes first.
+    _tot = int(sum(bud.values())) if bud else 0
+    if bud:
+        _mi = max(range(len(bud)), key=lambda i: bud.get(i, 0))
+        _mn = parts[_mi].get('name') if _mi < len(parts) and isinstance(parts[_mi], dict) else None
+        _mlab = _mn or ('part %d' % _mi)
+        _mval = int(bud.get(_mi, 0))
+    else:
+        _mlab, _mval = 'none', 0
+    _dem = globals().get('_DEMAND', {}).get('last') or {}
+    _dtot = int(sum(_dem.values())) if _dem else 0
+    print('shade1 pre-flight: DEMAND %d points across %d parts against a %d budget (%.0f%% of the budget); ALLOCATED %d; '
+          'largest %s allocated %d; frame %dx%d ss=%s' % (
+              _dtot, len(parts), int(point_budget), 100.0 * _dtot / max(1, int(point_budget)), _tot,
+              _mlab, _mval, W, H, kw.get('ss', 2)), file=sys.stderr, flush=True)
     _check_memory(parts, bud, W, H, kw.get('ss', 2), point_budget, mem_limit_mb)
     radius_report(parts, cam, W, H, kw.get('ss', 2))
     for pi, p in enumerate(parts):

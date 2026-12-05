@@ -1,0 +1,115 @@
+"""RUN ONE PIN FILE WITH ITS CHECKS COUNTED AS THEY EXECUTE.
+
+    python3 core/pinrun.py core/test_foo.py
+
+Each `assert` statement and each `chk(...)` call in the file is rewritten to bump core/pin_count.py first, so the number the file
+prints as its last line can only exist if the check ran. The rewritten file executes as __main__ with the same argv, cwd and exit
+code, so a pin behaves exactly as it does when run directly.
+
+A SITE is a position in the source, not a run. A check inside a loop runs once per iteration from one site, so the executed TOTAL
+can exceed the site count; scripts/pins.py compares the SET of sites that ran against the set the source contains, and reports the
+total separately. That catches a pin defined but never called, and an assert inside a branch that never runs, without failing a
+file that legitimately loops.
+
+Nothing in this file decides whether a pin is correct. It only makes the count unquotable unless it happened.
+"""
+import ast
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import pin_count
+
+_COUNTED_CALL = 'chk'          # the house name for a pin's own check; both it and bare `assert` are counted
+
+
+def _chk_calls_in(stmt):
+    """The chk(...) calls written in this statement's OWN expressions, never inside a nested def, class or lambda body."""
+    if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return []
+    out, stack = [], list(ast.iter_child_nodes(stmt))
+    while stack:
+        n = stack.pop()
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == _COUNTED_CALL:
+            out.append(n)
+        stack.extend(ast.iter_child_nodes(n))
+    return out
+
+
+def _blocks(tree):
+    """Every statement list in the tree: module body, function bodies, if/for/while/with bodies, try bodies and handlers."""
+    for node in ast.walk(tree):
+        for attr in ('body', 'orelse', 'finalbody'):
+            v = getattr(node, attr, None)
+            if isinstance(v, list) and v and isinstance(v[0], ast.stmt):
+                yield v
+        for h in (getattr(node, 'handlers', None) or []):
+            yield h.body
+
+
+def _instrument(tree, sites):
+    def bump(node):
+        i = len(sites)
+        sites.append((i, getattr(node, 'lineno', 0)))
+        call = ast.Call(func=ast.Name(id='_pin_bump', ctx=ast.Load()), args=[ast.Constant(i)], keywords=[])
+        return ast.Expr(value=call)
+
+    class Asserts(ast.NodeTransformer):
+        def visit_Assert(self, node):
+            self.generic_visit(node)
+            return [bump(node), node]
+
+    tree = Asserts().visit(tree)
+    ast.fix_missing_locations(tree)
+    for body in list(_blocks(tree)):                      # one bump per chk(...) call, before the statement that carries it
+        new = []
+        for stmt in body:
+            if not isinstance(stmt, ast.Assert):
+                for _ in _chk_calls_in(stmt):
+                    new.append(bump(stmt))
+            new.append(stmt)
+        body[:] = new
+    ast.fix_missing_locations(tree)
+    return tree
+
+
+def parse_sites(path):
+    """The check sites the SOURCE contains, with the same ids _instrument hands out. Read-only; the file is not run."""
+    sites = []
+    _instrument(ast.parse(open(path).read(), path), sites)
+    return sites
+
+
+def run(path):
+    """Instrument, run as __main__, return the exit code. Writes the site set to $PIN_SITE_OUT when the gate asks for it."""
+    src = open(path).read()
+    sites = []
+    tree = _instrument(ast.parse(src, path), sites)
+    code = compile(tree, path, 'exec')
+    pin_count.ARMED = True
+    g = {'__name__': '__main__', '__file__': os.path.abspath(path), '__builtins__': __builtins__, '_pin_bump': pin_count.bump}
+    argv, sys.argv = sys.argv, [path]
+    rc = 0
+    try:
+        exec(code, g)
+    except SystemExit as e:
+        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    finally:
+        sys.argv = argv
+    if not pin_count.REPORTED:
+        pin_count.report()
+    out = os.environ.get('PIN_SITE_OUT')
+    if out:
+        json.dump(dict(n=pin_count.N, sites=sorted(pin_count.SITES), parsed=len(sites)), open(out, 'w'))
+    return rc
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        raise SystemExit('usage: python3 core/pinrun.py core/test_foo.py')
+    sys.exit(run(sys.argv[1]))

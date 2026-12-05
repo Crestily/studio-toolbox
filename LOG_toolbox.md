@@ -1011,3 +1011,172 @@ is the evidence that the swap moves the magnitude and not the verdict.
    2.19 mm. THE VERDICT DOES NOT FLIP AND THE MARGIN LANDS AT THE RAY'S 1.66 MM, which is the 0.53 mm the pairing contributed.
    The leaf mesh is not on disk, so the pin asserts the numbers through precond1 rather than rebuilding the leaf; the instruments
    themselves are pinned on constructed meshes above, which is where the failure modes live.
+
+## 18:32 - TWO LAWS FROM THE SWAP, written where a reader will meet them (docs/AUTHORING.md)
+1. A LOWER BOUND THAT CAN EXCEED THE TRUE VALUE IS NOT A LOWER BOUND. Measured: a constructed 8.30 mm wall at a 4.5 mm step reads
+   10.04 mm by pairing and would PASS a declared 10.00 mm check; the ray reads 8.30. So the pairing's two failures have OPPOSITE
+   SIGNS - thin at a converging rim, thick enough to pass on a coarse offset grid - and the rule is: FOR A PAIRING THICKNESS THE
+   FAILS SURVIVE AND THE PASSES DO NOT.
+2. A REFUSAL FOR THE WRONG REASON READS AS A MEASUREMENT. The chain's step 3 could never evaluate and printed a real cell count
+   inside a sentence about "a wall that was not built". Two such paths in one night (the other was the boolean's structurally-zero
+   `_replaced`) makes it a class: a path that cannot run still produces output that reads like a result.
+
+## 18:35 - THIRD DEAD-PATH HUNT: two live breakages, one dead pin, one swallowed instrument
+Asked to hunt branches, refusals and counters that can only be reached under a condition nobody satisfies. Six mechanical scans over
+core/ (152 modules) plus a hand check of every hit. NOTHING FIXED - reported to main first, as instructed.
+1. TWO SCENE SCRIPTS CANNOT RUN PAST A REFUSAL THAT MISDESCRIBES ITSELF, both from the name-mismatch class fixed in the chain today:
+   - `scripts/form1_helix.py:47` calls `P1.feature_cells('thinnest section', ...)` and NOTHING in the tree ever calls
+     `declared_vs_measured('thinnest section', ...)`. The call therefore ALWAYS raises "the cell count is for a wall that was not
+     built", uncaught, and the script stops before it builds anything. Introduced by 5a9d392 at 15:39, which replaced a working local
+     refusal with the shared one - the refactor that carries the call but not the registration.
+   - `scripts/form1_offset.py:38` calls `P1.feature_cells('wall thickness', ...)` and the matching `declared_vs_measured('wall
+     thickness', ...)` is at line 74, AFTER it, in the same module-level flow. Same guaranteed refusal, same abort, since cf54f0a at
+     15:49. Every render in renders/form1 predates both commits, so nothing has noticed.
+   Both read as findings about the geometry ("a wall that was not built") and both are the chain asking for a registration that
+   never happened. THIS IS THE THIRD-DEAD-PATH CLASS IN THE WILD, TWICE, and it was found by scanning call sites rather than by
+   anyone reading the logs.
+2. A PIN THAT HAS NEVER PRINTED: `core/test_sheet1.py` defines two pytest-style functions after its module-level checks -
+   `test_content_tag_names_the_file_after_what_is_in_it` and `test_ownership_line_prints_after_the_duplicate_count` - and nothing
+   calls them. The file has no `if __name__` runner and the pin gate runs it as a script, so it prints ALL OK without either test
+   executing. The second one is the ownership_line pin the layout builder reported as "pinned by a new test": the assertions are
+   real, they are just never run. (This is main's own law landing on a pin file: a check that has never printed is a hypothesis
+   about a check.)
+3. A SWALLOWED INSTRUMENT: `core/bool1.py:1107` wraps `REC.check('bool1/split_edge_param', ...)` and
+   `REC.check('bool1/split_to_operand_vertex', ...)` in `try: ... except Exception: pass`. The two numbers a reader uses
+   (`LAST['split_min_margin']`, `LAST['split_min_to_vertex']`) are assigned OUTSIDE the try and are safe; the SHARED margin recorder
+   can be silently empty and nothing says so. Reachable, not dead - reported as a soft one. (The import does work: engine.thresholds
+   resolves from both the core-only and the repo-root path, tested.)
+4. CLEAN, and worth saying so: no duplicate top-level definitions anywhere in core/ (the shadowing class the buildings guard watches
+   for); no `if`/`while` on a literal except `shade1.py:455 if False:` (documented disable with its reason) and six `while True`
+   loops; no guard on a parameter that every literal call site satisfies (AST scan over all 152 modules); no LAST[] counter set to a
+   constant and never incremented; no LAST[] counter written twice in one function.
+5. FLAGS: 16 module-level flags have only their definition site. Cross-checked against attribute assignment elsewhere:
+   bool1.DEBUG is set by scenes/wrap_build_twr1.py, score1.POCKETS by scripts/score.py, bool1.REPAIR_ON_DEFECT by
+   scripts/audit_repair_axis.py - all reachable. QUIET_TRUST, QUIET_RETRY, PRISM_REPORT, STRICT, STRICT_OUTPUT are live at their
+   defaults. No dead guard from this class.
+6. 15 refusal messages in core/ appear in no log in the tree. 13 are argument validation (policy strings, shape-key completeness, u
+   ranges, colour shapes, positive diameters) which only fire on a caller bug - that is what they are for, and their silence is
+   correct. The other two, refine1's "give target_cell or level" and sheet1's "a surface needs a name", are caller contracts of the
+   same kind. None of them is a dead path.
+
+## 18:41 - THE THREE FIXES LAND, AND THE DATING OF THE DEFECT IS CORRECTED
+Main said GO on all three from the 18:35 hunt. One correction came back with it, and it changes the record: **a defect's date is
+the commit that made it FATAL, not the commit that put the line there.** Both form1 scripts broke at 16:15 (80c3be5), the commit
+that made `precond1.feature_cells` refuse a name that has not been registered in the run. 5a9d392 (15:39) and cf54f0a (15:49) are
+where the call was written, and on their own they were harmless: the call did not yet require a registration, so it evaluated.
+The 18:35 entry above says "introduced by 5a9d392" and "since cf54f0a" and that is the wrong attribution - the line is older than
+the breakage by 26 and 36 minutes. Everything else in that entry stands, including both refusals being real.
+
+1. `scripts/form1_offset.py`: the `feature_cells('wall thickness', ...)` call moved out of module level and into the success path of
+   its own `declared_vs_measured` (line 74), using `float(d.min())`, the measured wall. Run end to end: 48.7 s, exit 0, wall
+   measured min 9.89 mm against 10.00 declared, `PASS: declared 10.00 mm, measured min 9.89 mm`, 2.47 cells over a 4.00 mm h. It
+   now counts cells across a wall that exists in the run, which is the only thing the count was ever about.
+2. `scripts/form1_helix.py`: the fatal `feature_cells('thinnest section', ...)` is gone, replaced by a print that labels the value
+   as a DECLARED design value with its source (`keys()` in the same file), states the arithmetic (28.0 mm across a 3.50 mm cell =
+   8.00 cells against a 2.5-cell rule) and CLAIMS NO PASS OR FAIL. There is no built section to measure at that point in the script
+   and inventing a registration for it would be a name with no instrument behind it. Run end to end: 21.6 s, exit 0, VERDICT all
+   PASS, 41892 vertices, closed, 0 boundary edges.
+3. `core/test_sheet1.py`: the two pins now execute. There was no runner and the file's exit sat above both definitions, so the gate
+   read ALL OK from a file in which neither test had ever run - and the layout builder had already reported the ownership_line
+   behaviour as "pinned by a new test" on the strength of that ALL OK. Now `if __name__ == '__main__'` calls both and each prints
+   its own name, so execution is in the output rather than inferred from the file's exit.
+   THE FIRST EXECUTION FAILED, and the pin was wrong, not the sheet: it asserted the ownership sentence ENDS THE LINE, while
+   `sheet1.verdict_line` prints it as its own segment between DUPLICATE GEOMETRY and CREASES. `.endswith` could never hold on any
+   input where CREASES prints. Corrected to: the ownership sentence is its own segment, and it is the segment immediately after the
+   duplicate count - which is what the docstring and the layout builder's intent both say. Both pins PASS and print.
+4. `core/bool1.py:1107`: `except Exception: pass` narrowed to `except ImportError: pass` (no instrument on this path is the expected
+   case and stays silent) plus a printed line on any wider catch naming the exception and saying the margins below are returned
+   UNRECORDED. A broken recorder now says so instead of leaving the shared margin record quietly empty.
+5. WHAT THIS DOES AND DOES NOT AFFECT: no number anyone has quoted moves. The offset and helix scenes have never produced a render
+   from these paths (every renders/form1 image predates the breakage), the sheet's output is byte-identical - the two pins assert
+   behaviour that was already there - and bool1's returned values are unchanged, only its silence is. Nothing here is a measurement
+   fix; it is four paths that could not run, or could not be seen to run.
+6. THE RULE THAT CAME OUT OF IT, from main and worth writing down: when a shared precondition refuses a call, **check whether the
+   call was REGISTERED before you believe the refusal** - and when it was registered, the refusal is a finding about the object.
+   Both directions are in this log tonight: the chain's step 3 and these two scripts were unregistered calls whose refusals read as
+   measurements of geometry, while the capital's 1.74-cell refusal was a registered call and a real result.
+7. GATE SET CHECK: the pin gate prints one line per FILE, with that file's last stdout line and its exit status; `scripts/pins.py`
+   has no test count anywhere, so a report of the form "ALL OK, N TESTS" is not something this gate produces. The count in that
+   form came from a reading of the file, not from the gate - which is exactly how two unexecuted pins passed for a night. 19 files
+   in the gate set, all green after these changes.
+
+## 18:36 - EXPECTED-RED REGISTRY, AND THE PIN SET DOES NOT REACH core/test_slab1_seam.py
+The eagle put a deliberately red test in the tree (2fb084f, core/test_slab1_seam.py: a node-exact seam drops a face, 8-16 boundary
+edges at R/h 150.000 exactly against clean at 149.63 and 150.37). Fifteen agents push through this gate and every one would read it
+as a regression they caused. So the exemption is a mechanism, not a one-off.
+
+1. `expected_red.txt` at the repo root: `path | commit that made it red | reason | owner`. One line today, the eagle's.
+2. `scripts/pins.py` reads it. A registered test is RUN by the gate even when it is not in the pin set (that is what makes the rot
+   check possible), printed as `EXPECTED RED: <commit> - <reason>`, and does not fail the push. An unregistered red behaves exactly
+   as before: refused when it was green at the recorded baseline, a warning when it never was.
+3. THE ROT CHECK: a registered test that PASSES fails the gate. Verified by registering a known-green pin (test_window1) as a probe:
+   exit 1, "PIN GATE: 1 EXPECTED-RED test(s) now PASS: core/test_window1.py", plus the per-file ROT line. The probe line was removed
+   and the file restored to its one real entry.
+4. The gate's last line is now `ALL OK, 20 FILES, 1 EXPECTED RED`. It named no files before; the AUTHORING law added tonight says a
+   gate line must name its gate and its scope.
+
+5. AND THE FACT BEHIND IT, which is bigger than the registry: **core/test_slab1_seam.py WAS NOT IN THE PIN SET.** scripts/pins.txt
+   lists 19 files and this is not one of them, so before tonight the gate never ran it at all - it was outside every gate, and the
+   red test would have been invisible rather than confusing. The registry pulls it in; the general question (which files are covered
+   by NO gate) is the next item and is being enumerated now.
+6. Cost: the file takes 54-58 s, so the pin gate goes from about 12 s to about 70 s per push. Worth saying because it is paid on
+   every push by every agent.
+
+## 18:50 - THE ROT CHECK FIRED ON ITS FIRST REAL OCCURRENCE, AND THE REGISTRY IS EMPTY AGAIN
+The eagle closed the slab seam at 9e5dfbb. core/test_slab1_seam.py went green (I ran it: 0 configurations failed, ALL OK, 83 s) and
+the registration in expected_red.txt that said "red on purpose" was suddenly a lie about the tree. The gate refused with "ROT: named
+EXPECTED RED and it PASSES" - the case the check was built for, caught within hours of the check being written, on a fix made by a
+different agent.
+
+1. The registration is cleared. The file is in scripts/pins.txt instead, so a test that went green does not leave the gate - clearing
+   the line alone would have made it invisible again, the same fault in the other direction. Gate: "ALL OK, 20 FILES, 0 EXPECTED RED".
+2. THE FLIP IS IN AND PROVED: an unregistered red now refuses the push, whether or not it was ever green. Probe: a one-line
+   core/test_probe_red.py with `assert 1 == 2` and pins.txt pointed at it. Exit 1, "PIN GATE: 1 red test(s)", per-file
+   "<-- RED AND UNREGISTERED (not named in expected_red.txt; it was not green at the baseline either)". Probe removed, gate green.
+3. commit.sh now prints the pin gate's summary line on success, not only on failure.
+4. New law in docs/AUTHORING.md: A REGISTRY OF KNOWN-BAD THINGS DECAYS IN BOTH DIRECTIONS, AND A CHECK THAT ONLY CATCHES ONE
+   DIRECTION IS HALF A CHECK - with the limit stated beside it, that the registry is a register of claims and not a proof.
+
+## 18:50 - THE INVENTORY: WHICH GATES EXIST, AND WHAT SITS OUTSIDE ALL OF THEM
+commit.sh calls exactly TWO gates. scripts/gate.py --check covers exports/*.npz open-array verdicts, every committed
+.npz/.npy/.zip/.png/.pdf opened from its own blob, and the ten-framing coverage probe. scripts/pins.py --check covers the pin set.
+Nothing else in the tree is a gate: scripts/check_tree.sh is gate.py --blobs run by hand, and the other *_check.py scripts are
+instruments no push passes through.
+
+57 core/test_*.py exist. 19 were in the pin set (20 now, with the seam). So 37 core test files were outside every gate, plus 8
+scripts/test_*.py. Running 36 of them: FIVE RED (test_bool1_fin, test_bool1_perm, test_bool1_stack, test_bool1_union_step, and
+test_core9, which calls core9.chamfer_edge and that function no longer exists), ONE EXIT 77 (test_bool1_translation - a skip-style
+code, so something in it decides not to run), ONE TIMEOUT (test_fuse_join, no result in 100 s), 29 green. Nothing fixed, nothing
+registered, no other agent's test touched: this is the state of the ungated half of the repo, written down as it is.
+
+## 18:56 - THE COMMIT PATH COULD OUTLIVE ITS WINDOW, AND THE WORKAROUND WAS A PUSH WITH NO GATE ON IT
+Three agents hit this in one hour and two of them pushed with nothing checking: commit.sh spent its whole window on post-commit
+checks twice and never reached the push (five commits sat local), the capital's gate took about two minutes twice and never reached
+the pin gate, and a third agent plain-pushed. A SLOW GATE DOES NOT PRODUCE CAREFUL AGENTS; IT MAKES THE GATE A MATTER OF INDIVIDUAL
+CONSCIENCE, WHICH IS THE SAME AS HAVING NO GATE.
+
+1. THE TWO MINUTES WAS THE BLOB LOAD, AND THE BLOB LOAD IS A CHECK, NOT A GATE. It opens every committed binary artefact and says
+   whether the bodies load - information you want after the object exists on origin, not a precondition for creating it. gate.py has
+   a new --no-blobs flag; commit.sh runs the gate without it and scripts/check_tree.sh runs the load after the push.
+2. ORDER IS NOW commit -> GATES -> push -> CHECKS. Measured on the commit that landed this: gate.py --check --no-blobs 21 s
+   (bound 60 s), pins.py --check 90 s (bound 240 s, 80 s of it test_slab1_seam), then the push, then the checks
+   (REPAIR_ON_DEFECT: False; 1640 committed blobs checked, 0 would not open).
+3. BOTH GATES ARE BOUNDED, and a bound that expires BLOCKS the push naming the bound. A gate with no bound is a gate that can be
+   skipped by running out of clock.
+4. --gates AND --push SPLIT THE HALVES, both exercised on that commit. --push prints that the gates were NOT run by that call, so a
+   short window costs an extra call and never a silent skip.
+5. THE PUSH STAMPS REPAIR_ON_DEFECT. It is the seventh provenance axis, live all night, stamped nowhere.
+
+## 18:56 - ASSERTION COUNTS: BUILT, PROVED, AND DELIBERATELY NOT COMMITTED
+core/pin_count.py + core/pinrun.py rewrite each assert and each chk(...) to bump a counter before it runs; pins.py compares the SET
+of executed sites with the sites the source contains. Proved on probes: a pin defined but never called -> "1 of 1 check site(s)
+NEVER RAN (line 2)"; an assert inside a branch that never runs -> "(line 3)"; both refuse the gate.
+THE STATE OF THE REAL SET: 17 check sites across 5 files have never executed (test_thresholds 2, test_cap_ellipse 1, test_refine1 5,
+test_sheet1 5, test_precond1 10) and test_cellalign has no check sites at all (its checks are `ok &= good` expressions). Under the
+strict rule that is a refusal, so the wiring is NOT committed: it would have turned the gate red for every agent mid-push. The wired
+file is at ~/pins_wired.py (outside the repo) and the tree's pins.py is the committed green one, pending main's call.
+
+QUEUED, IN THIS ORDER: the repair sweep script (four classes - REPAIR NOT IN PATH with the import check that proves it, CLEAN, HOLE,
+GEOMETRY - with the stage printed beside every boundary count and the N-reach-bool1 / M-do-not count); the env-knob sweep
+(os.environ in core/ scenes/ scripts/, classified body / instrument / neither, with which defaults have a stated reason); the
+confession-comment sweep (comments that explain why a value was NOT chosen).

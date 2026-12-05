@@ -150,7 +150,7 @@ def bones():
         b.append(S.Bone('forePastern' + sfx, [fe, (0.343, fe[1], 0.220), co],
                         limb(0.042, 0.045, swell=((0.10, 0.10, 0.14),)), up=(0, 1, 0), parent='foreCannon' + sfx))
         b.append(S.Bone('foreHoof' + sfx, [co, so], hoof_section, up=(0, 1, 0), parent='forePastern' + sfx,
-                        cap='flat'))
+                        cap='flat', cap_plane=(np.zeros(3), np.array([0.0, 0.0, -1.0]))))
 
         h = LEGS[sfx]['hind']
         hp, st, hk, fe, co, so = (np.array(h[k], float) for k in ('hip', 'stifle', 'hock', 'fetlock', 'coronet', 'sole'))
@@ -164,7 +164,7 @@ def bones():
         b.append(S.Bone('hindPastern' + sfx, [fe, (-0.522, fe[1], 0.220), co],
                         limb(0.042, 0.045, swell=((0.10, 0.10, 0.14),)), up=(0, 1, 0), parent='hindCannon' + sfx))
         b.append(S.Bone('hindHoof' + sfx, [co, so], hoof_section, up=(0, 1, 0), parent='hindPastern' + sfx,
-                        cap='flat'))
+                        cap='flat', cap_plane=(np.zeros(3), np.array([0.0, 0.0, -1.0]))))
     return b
 
 
@@ -190,9 +190,15 @@ def plant(net, base=None):
                 B = up - (up @ T) * T
                 B = B / max(np.linalg.norm(B), 1e-12)
                 N = np.cross(T, B)
-                w, h, _ = b.section(1.0)
-                # the flat sole is a disc of radii w,h across the end tangent: its lowest point, not its centre
-                return float(p1[2] - np.sqrt((float(w) * B[2]) ** 2 + (float(h) * N[2]) ** 2))
+                # THE END POINT, AND NOT A MODEL OF A DISC. The old line here put the lowest point of a
+                # hand-modelled sole disc on z = 0 and it was wrong by 55 mm on the built body: it modelled
+                # w along B and h along N with no term for the cap plane's orientation, so it reported a pose
+                # that satisfied its own model and left the hoof standing on its rim 116 mm up. Measured:
+                # hoof field alone at z = 10 mm was 18 mm fore-aft against a 96 x 107 mm section. The
+                # constraint now solves for the thing the body actually has - the bone's end point on the
+                # ground - and the sole's flatness comes from the cap plane (core/capplane1.py), not from a
+                # disc model here. Call the real thing; do not re-implement it.
+                return float(p1[2])
             grid = np.arange(-50.0, 50.1, 2.0)
             vals = np.array([z(g) for g in grid])
             cross = np.nonzero(np.sign(vals[:-1]) != np.sign(vals[1:]))[0]
