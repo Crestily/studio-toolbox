@@ -44,7 +44,7 @@ commit = prov.require_clean('handover/sweep_rho.py')
 st = prov.stamp(commit)
 lo, hi = BOX[box]
 HH.COLLAR = 1.0; HH.JOINT_K['head'] = rho
-net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap='round', joint_k=HH.JOINT_K)
+net = S.Network(HH.bones(), h=h, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K)
 pose, _ = HH.plant(net); net.pose(pose); net.bounds = lambda pad=0.02: (lo, hi)
 V, F = net.mesh()
 ang, ca, mid = S.edge_dihedral(V, F)

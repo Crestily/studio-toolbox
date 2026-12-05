@@ -194,9 +194,16 @@ def plant(net, base=None):
     return base, out
 
 
+# HORSE_CAP: core41 9cf0e9f refuses cap='round' on a non-elliptical section (this head is a superellipse n = 2.15,
+# 6.21 mm = 3.5% off the bounding ellipse against a 1% tolerance), so the default is now 'flat' - the cap is truncated
+# rather than domed. The junction bands (x 0.85-1.00 / z 1.45-1.75 and the ear band) exclude the bone ends, so this
+# should not move a junction number; the measurement that confirms or refutes that is in LOG_skinning.md.
+HORSE_CAP = os.environ.get('HORSE_CAP', 'flat')
+
+
 def build(h=None, fillet=None):
     net = S.Network(bones(), h=h or H, fillet=FILLET if fillet is None else fillet,
-                    muscle=MUSCLE, cap='round', joint_k=JOINT_K)
+                    muscle=MUSCLE, cap=HORSE_CAP, joint_k=JOINT_K)
     pose, soles = plant(net)
     net.pose(pose)
     V, F = net.mesh()
