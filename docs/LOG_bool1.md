@@ -1684,3 +1684,33 @@ nothing, and change no coordinate. The duplicate-triple drop then has nothing to
 
 Also noted for the audit main asked for (repair on/off per scene, one line each): the pieces-clean result above means the audit must be run
 on the same stage boundaries, because a scene whose _repair delta is zero can still have had its geometry decided by _fix_tjunctions.
+
+## 6:10 PM - the splitter guard meets main's acceptance criterion, and the defect changes character rather than disappearing
+
+The guard, as main specified it at 6:08 PM: _fix_tjunctions now refuses to add a split triangle that already exists as a face, AND refuses
+one that would cover a side of an edge another face already covers in the same direction. Both checks are index-level against the faces
+being kept plus the ones added so far in the same round; no coordinate is read or written.
+
+ACCEPTANCE (main's number: stage 4 must report the same two over-used edges the weld revealed, and no more):
+  stage                            faces   over-used   same-dir   boundary   nm   flip
+  1 pieces as assembled            10984        0           0       32952      0     0
+  2 + weld (wtol 1.43e-06)         10836        2           2        1764      2     2
+  3 + area filter tol*tol          10834        2           2        1768      2     2
+  4 + _fix_tjunctions              11477        2           2          43      2     2
+  5 + area filter 0.01 tol*tol     11473        2           2          53      2     2
+  6 + duplicate-triple drop        11473        2           2          53      2     2
+Stage 4 is 2. It was 104 before the guard. And the duplicate-triple drop now removes NOTHING (11473 -> 11473): the filter that was
+deleting 45 faces and leaving holes behind has nothing left to find, which is the shape main asked for.
+
+THE DEFECT CHANGED CHARACTER, IT DID NOT DISAPPEAR, and both halves are worth stating: step-1 raw output was 11497 faces / 37 nm / 44 flip /
+49 boundary and is now 11473 / 2 nm / 2 flip / 53 boundary. The 2 over-used edges are the weld's own (stage 2 reveals them before
+_fix_tjunctions runs at all), and the 53 boundary edges are real cracks the splitter now REFUSES to close by doubling a face. That is the
+honest state: fewer invented faces, more visible holes. A hole is a defect a reader can see; a doubled face is not.
+
+TEST EFFECTS, _repair OFF, same five files that moved before:
+  doubled        ALL OK            tangent        ALL OK
+  stack          now refuses with 0 non-manifold, 0 flipped, 6 BOUNDARY edges (was 7 nm / 7 flip / 14 boundary)
+  union_step     no longer fails on its input: A is 11511 faces, nm 2, flip 2, boundary 69
+  fin            unchanged: "the pair no longer shows a fin, or the drop did not remove it"
+So the class that four local repairs chased is gone from the raw output and what remains is a crack count. The next question is the crack,
+which is a T-junction question in the honest sense: a face missing beside a boundary edge, not a face too many.
