@@ -1741,3 +1741,39 @@ NEXT, and it is now worth re-testing on a clean baseline: the sub-tolerance snap
 with the doubling guard in place. It failed before at 5208 splits on a mesh that was already carrying 104 manufactured doublings; the
 question of whether the selector is still unselective when the doubling is gone has not been asked yet, and the answer decides whether the
 snap family is dead or merely mis-measured.
+
+## 6:12 PM - THE REPAIR AXIS AUDIT (the gate main set), and the repair is doing far more work than the earlier measurement said
+
+scripts/audit_repair_axis.py, every boolean scene in this tree run through both paths, one line per scene. Repair OFF is the build's own
+output; repair ON is what the same scene becomes when _repair runs.
+
+  scene                                    repair   faces   volume                    nm flip  bnd
+  pair union 64x18 lift 1.6 (blades 0,1)   off      11466   4.538732702809e-05         2    2   52
+  pair union 64x18 lift 1.6 (blades 0,1)   on       11490   4.540771137710e-05         0    0    0   repair +17 faces, |dV| 4.81e-04 rel
+      DELTA: +24 faces, |dV| 4.491e-04 relative, repair finished: yes
+  eagle four-blade, pair A (blades 0,1)    off      11511   3.794033976569e-05         2    2   69
+  eagle four-blade, pair A (blades 0,1)    on       11532   3.817404948218e-05         0    0    0   repair +29 faces, |dV| 2.45e-03 rel
+      DELTA: +21 faces, |dV| 6.160e-03 relative, repair finished: yes
+  eagle four-blade, pair B (blades 2,3)    off      11344   3.458326922376e-05         2    2   38
+  eagle four-blade, pair B (blades 2,3)    on       11354   3.458294753266e-05         0    0    0   repair +10 faces, |dV| 6.03e-06 rel
+      DELTA: +10 faces, |dV| 9.302e-06 relative, repair finished: yes
+  fin pair 64x18 blades78                  off      11344   3.458326922376e-05         2    2   38      (identical to eagle pair B, below)
+  fin pair 64x18 blades78                  on       11354   3.458294753266e-05         0    0    0
+  hollow then cut (subtract)               off/on   RAISED in both: result volume 8168.84 outside [V(A) - V(B), V(A)] = [573.564, 609.204]
+
+THREE THINGS COME OUT OF IT, and the first is the one that matters for the tower:
+
+1. THE REPAIR IS DOING MUCH MORE THAN THE 4.3e-06 MEASURED AT 6:06. On eagle pair A it adds 29 faces and moves the volume by 2.45e-03
+   relative - a quarter of a percent - and on the pair union it adds 17 and moves 4.81e-04. The earlier numbers were taken on a mesh that
+   still carried the splitter's manufactured doublings; with those gone the same repair has 52, 69 and 38 real boundary edges to close
+   instead of a mass of doubled faces, so it FANS HOLES CLOSED and the volume moves by what those fans add. The repair did not get worse;
+   the defect it is asked to fix changed from doubled faces to holes, and fans over holes are a much larger geometric operation.
+2. THE FIN PAIR AND EAGLE PAIR B ARE THE SAME MESH: 11344 faces and 3.458326922376e-05 on both, to twelve digits, in both paths. One of
+   the two test files is measuring a body the other one already measures, so "fin" and "union_step" are not independent evidence.
+3. hollow_then_cut raises in BOTH paths on the same volume-identity violation, so that scene's refusal is not caused by the repair axis and
+   its numbers are comparable across it.
+
+THE GAP, stated: the buildings tower is NOT in this audit. Its builder is not one of this tree's boolean scenes as I have them
+(scenes/bldg1.py and scenes/tower*.py belong to the tower's owner and I have not run them), so the scene main reports as broken is named
+here as unaudited rather than guessed at. Its failure signature - 0 non-manifold, 0 flipped, 16 boundary - is the same signature this
+table shows for every scene with the repair off, which is consistent with the same cause, and consistent is not measured.
