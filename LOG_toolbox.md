@@ -1738,3 +1738,24 @@ unit tonight, 179 assertions across 8 files, 0 unexecuted sites - so it can be p
 POST-FREEZE ITEM (same shape as the unit split): `--record` should MERGE into the existing state instead of replacing it, so it can be
 run one unit at a time across calls like `--check` already is. That is the whole-set-in-one-window fault again, in the one command that
 was not given the unit treatment, and it is the second thing on the list after the version line.
+
+## LAW: a command that replaces what it should merge (22:08)
+
+Three instances tonight, at three layers, one shape:
+1. `if wall: depth = wall` threw away the depth.
+2. one key at build and a different key at the stitch emitted every seam face twice.
+3. `save_state(results, rev())` writes only the pins of the invocation it is in, so `--record --group K --of N` would replace the whole
+   baseline with that unit's pins and silently drop every other entry.
+A command that REPLACES what it should MERGE destroys work quietly and reports success. The sentence is written down so the fourth one
+gets looked for, because the first three were each found by an accident rather than by a check.
+
+## RULE, verified in the code: the baseline is a wording aid, not a gate (22:08)
+
+`pins.py --check` refuses on four things and none of them is the baseline: timeouts (exit 7, unobserved), broken (checks that did not all
+execute), rot (an EXPECTED-RED entry that now passes), and `r['status'] != 'green'`. The baseline enters only at the flag on the printed
+line - "REGRESSION (green at <rev>)" when the pin was green at the baseline, "RED AND UNREGISTERED (not green at the baseline either)"
+when it was not. Both are the same refusal for the same reason.
+
+So a GREEN pin with no baseline entry passes, and a missing baseline can never refuse a green. That is what let the new pin in
+LOG_render.md be pushed tonight without a baseline, and it means no agent should ever treat "no baseline" as a block. If a future change
+makes the baseline able to refuse a green, it has become a gate by accident and the refusal text will not say so.
