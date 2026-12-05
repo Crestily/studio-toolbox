@@ -1589,3 +1589,56 @@ from scratch in about 3.5 minutes if anyone wants that proof instead of this one
    representation choice (blend (amplitude, phase) linearly and a fading feature collapses) was dead coverage in its own test
    file. Now called. It is worse than the docstring says: the phase blend gives -0.363 at the midpoint where the coefficient
    blend gives 0.275, the correct half keel - the feature does not fade to 53%, it INVERTS.
+
+## 10:28 THE FULL PIN SET, ALL EIGHT GROUPS, ON dfa87ae
+
+Every group in its own call: `python3 scripts/pins.py --check --group N --of 8`, N = 1..8, on the pushed tree, against the 55 live
+entries in scripts/pins.txt. SEVEN OF EIGHT GROUPS ALL OK. One red, and it is a real one, in another lane.
+
+      1/8   2 files     5 assertions   0 unexecuted
+      2/8   2 files    37               0
+      3/8   6 files    67               0
+      4/8   8 files    67   (+ 24 from a pin served from cache, every input byte-identical)
+      5/8   9 files   114               0
+      6/8   RED: scripts/check_pins_coverage.py - "1 test file(s) no gate can run: core/test_bool1_nudge_gate.py"
+            plus 5 green files, 61 assertions
+      7/8   6 files    49   (+ 10 cached)
+      8/8   9 files   108   (+ 54 cached)
+
+508 assertions executed across the eight groups. Every group that printed a summary reported 0 files with unexecuted sites (seven
+did; group 6's summary is replaced by its red line), and group 6's five green files each printed 0 of their check sites never run.
+The one sub-pin that shows fewer executed sites than it has - core/test_slab1_seam.py::c, 1 of 2 - is by design: the file has two
+`assert` statements and a phase selects which configurations reach them, so phase c reaches one and the other two phases reach the
+other. pins.py holds that mapping at line 882 (STUDIO_SEAM_PHASE, a/b/c), which is what makes three phase items one pin.
+
+THE RED IS THE COVERAGE CHECK DOING ITS JOB, not a broken pin. core/test_bool1_nudge_gate.py was committed in c38cb05 and its path
+appears nowhere in pins.txt, so no gate would ever have run it - the exact defect check_pins_coverage.py was written to catch, by
+the same reasoning as the split_loop file in its own docstring. It is not in expected_red.txt either, so the gate refuses the push.
+The fix is one live line in pins.txt, or one commented line carrying the reason. That line belongs to the lane that wrote the file,
+not to this one; reported to the parent with the commit that introduced it.
+
+## 10:30 DOES ANYTHING CHOOSE THE PHASE BLEND: NO. EVERY PLACE (AMPLITUDE, PHASE) SURVIVES IS A BASELINE OR A CONTROL.
+
+Searched every .py in core/ and scripts/ for a linear blend of amplitude and phase, and for anything that selects between that and a
+coefficient blend. Five places hold the representation; none is a production path, and no flag selects it.
+
+  core/form1.py     modes(u) blends (a0, C, S) linearly; outline() turns each coefficient pair by k * roll and derives the polygon
+                    from the coefficients. mesh() hands the kernel shape=self.outline, a CALLABLE, so core41's own key
+                    interpolation never sees a form1 section.
+  core/core41.py    _interp_keys PCHIPs outline POINTS. That is row A of scripts/blend_roll_test.py, not a phase blend, and form1
+                    does not use it.
+  core/keys1.py     linear / pchip / cubic2 on outline values by name, with the jumps printed. No phase.
+  scripts/blend_roll_test.py   blend_modes() is the (amplitude, phase) blend, kept as the measured baseline row B. Imported by
+                    nothing; cited by form1.py and docs/FORM_AUTHORING.md as the reason for the representation that was chosen.
+  core/test_form1.py  check_phase_blend_collapse() is the control, and it now runs (10:18).
+
+So the inverted blend is not live code. It is a property of the representation, and the module that avoided it states why in its
+docstring. What is left to do with it is the opposite of removing it: keep the control that shows it inverting, so the next person
+who proposes (amplitude, phase) is answered with a number.
+
+## 10:35 THE SHEETS ARE REPRODUCIBLE, AND THE ONE LINE THAT IS NOT IS THE PROVENANCE STAMP
+
+The two fixture sheets showed as modified after the verification run. A pixel diff against the committed bytes puts the whole
+difference in one 14 px line at the foot: "@ae46cbe-dirty" became "@dfa87ae-dirty". Every number, the verdict line and the
+footer's fit are identical, so a re-render reproduces the sheet except for the commit it names - the one line that must change when
+the tree does. Committed with this entry.
