@@ -60,12 +60,12 @@ R_KEYS = tuple(sorted([(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for 
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
              (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
 M_SECTION = 400                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
-CORNER_CLUSTER = 0.22    # 0 to 0.124: how far the section parameter is concentrated at the four corners. Uniform in
-                         # theta puts one sample every 0.235 m on the flats and about 15 around a 2.19 m corner, which
-                         # facets the corner at 6.5 deg while the walls are smooth. theta = 2*pi*s - B*sin(8*(2*pi*s -
-                         # pi/4)) clusters at 45/135/225/315 deg, where the superellipse's corners are, and stays
-                         # monotonic while 8*B < 1. At 0.115 the corner density is 12.5x and the facet step falls
-                         # below 1 deg; the flats pay for it by 1.8x fewer samples, which they can afford.
+TURN_EQUAL = False       # sample the section at equal turning angle rather than at equal theta. A uniform theta puts
+                         # one point every 0.235 m on the flats and about 15 around a 2.19 m corner, so the corner is
+                         # faceted at 6.5 deg; a corner-clustered theta fixed the corner apex and made the flat-to-corner
+                         # TRANSITION worse (12.0 deg against 6.5), because the coarse flat left one segment spanning the
+                         # whole transition. Equal turning angle equalises the metric being measured: a closed loop turns
+                         # 360 deg, so m samples give 360/m deg per facet, 0.9 deg at m=400.
 _T_SECTION = None        # filled below, once numpy is imported
                                   # band's outline dithers: this is a mesh resolution choice, not a render setting
 N_RAIL = 300                      # rail samples
@@ -147,15 +147,37 @@ def surface_point(u, theta):
 
 
 # ---------------------------------------------------------------- the surface
-_s = np.linspace(0.0, 1.0, M_SECTION, endpoint=False)
-_T_RAW = 2.0 * np.pi * _s - CORNER_CLUSTER * np.sin(4.0 * (2.0 * np.pi * _s - 0.25 * np.pi))
-_T_SECTION = np.mod(_T_RAW, 2.0 * np.pi)
-_dth = np.diff(np.r_[_T_RAW, _T_RAW[0] + 2.0 * np.pi])   # from the unwrapped parameter: the mod only tidies the array
-print('[section] parameter: %d samples, step min %.4f max %.4f rad (uniform would be %.4f), corner/flat density ratio %.1f'
-      % (M_SECTION, _dth.min(), _dth.max(), 2.0 * np.pi / M_SECTION, _dth.max() / _dth.min()))
+def _equal_turn(m, u_ref):
+    """Section parameters spaced at equal turning angle along the plan at u_ref.
+
+    The plan is the same superellipse at every height, so one parameter set serves every section. Sampling by turning
+    angle is the only choice that makes the facet step uniform: the metric a renderer shows is the normal step between
+    neighbouring faces, and that step IS the turning angle between neighbouring points.
+    """
+    _dense = 8000
+    _th = np.linspace(0.0, 2.0 * np.pi, _dense, endpoint=False)
+    _P = np.asarray([surface_point(u_ref, t) for t in _th])
+    _d = np.diff(np.vstack([_P, _P[:1]]), axis=0)
+    _ang = np.arctan2(_d[:, 1], _d[:, 0])
+    _turn = np.abs((np.diff(np.r_[_ang, _ang[0]]) + 180.0) % 360.0 - 180.0)
+    _cum = np.r_[0.0, np.cumsum(_turn)[:-1]]
+    _total = _cum[-1] + _turn[-1]
+    _targets = np.linspace(0.0, _total, m, endpoint=False)
+    return np.interp(_targets, _cum, _th), _total
+
 
 _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
 _T, _N, _B = rail1.frames(_RAIL)
+_s = np.linspace(0.0, 1.0, M_SECTION, endpoint=False)
+if TURN_EQUAL:
+    _T_SECTION, _TOT = _equal_turn(M_SECTION, 0.5)
+else:
+    _T_SECTION = 2.0 * np.pi * _s
+_dth = np.diff(np.r_[_T_SECTION, _T_SECTION[0] + 2.0 * np.pi])
+print('[section] parameter: %d samples, theta step min %.5f max %.5f rad (uniform %.5f), total turning %.1f deg, '
+      'expected facet step %.2f deg'
+      % (M_SECTION, _dth.min(), _dth.max(), 2.0 * np.pi / M_SECTION, locals().get('_TOT', 360.0), locals().get('_TOT', 360.0) / M_SECTION))
+
 V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION, t=_T_SECTION)
 _rss('envelope swept')
 _a = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)

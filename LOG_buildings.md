@@ -465,3 +465,18 @@ conclusion about corner sampling is drawn.
 **Non-finite scan** of exports/twr1_mesh.npz: 82 arrays, no non-finite values. Every prism call site in this scene passes
 poly_x_axis = tan = z x n, perpendicular to the extrusion axis by construction, so the projection cannot collapse. The
 boolean's NaN guard is insurance here, not a fix; this scene was never exposed.
+
+**Corner sampling, second attempt: equal turning angle, and it failed.** The metric a renderer shows is the normal step
+between neighbouring faces, and that step IS the turning angle between neighbouring points, so the right parameter is
+one that equalises turning angle. Implemented as `_equal_turn`: dense theta, cumulative turning, resample at equal
+increments. It produced a degenerate parameter - reported total turning 12.6 deg where a closed convex loop must show
+360 deg - and loops with segments from 0.0001 to 18.9 m. So the sampler itself is wrong and TURN_EQUAL is off; the scene
+ships uniform theta, which measures median 0.032, p90 3.60, max 6.50 deg. Next attempt must print the dense loop's
+total turning and its closure error before using it, because a total turning of 12.6 deg is a self-check that would have
+stopped this in one line.
+
+**Why corner clustering made it worse, which is the useful part.** Clustering at the four corners fixed the corner apex
+and moved the maximum from 6.5 to 12.0 deg, because the coarser flat left a single segment spanning the whole
+flat-to-corner transition - the worst turning is at the transition, not at the apex. A factor of 8 clusters at the flat
+middles as well. Both attempts are recorded so the next one does not repeat them: the target is a uniform step, not a
+dense corner.
