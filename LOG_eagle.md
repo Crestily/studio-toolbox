@@ -923,3 +923,17 @@ Build 55 s plus render 55 s does not fit one 110 s window, and coarsening EH to 
 thing being measured. The fix is to save the built scene after the build and reload it in a second call, so the render gets
 a whole window at the cell that is actually wanted. EH=0.010 is used tonight only with the cell and px/m printed in the
 label, and the save-and-reload path replaces it as soon as it is on the tree.
+
+## A CAPTION THAT IS CLIPPED IS AS BAD AS A PLACEHOLDER, AND SO IS A LABEL THAT IS
+
+Two more faults of the same family, both caught by reading the saved file rather than by the code:
+
+- The first re-render with the real sentence drew it as ONE line at a fixed band height, so it ran off the right edge and
+  ended at "the tail fa". A caption cut in half says nothing and does not look cut. The band now wraps to the sheet's
+  width and grows to the number of lines it needs, and the run prints how many lines and how many characters per line.
+- The panel label then read `side 731.5 px/m cell 10.0 mm (body, feathers on, layer edges)` and ran past the panel's own
+  edge - the same fault in the label. The tokens are now short (`+feathers`, `+edges`) and the label fits.
+
+`sheet_tailfinal_p69.png` (EH=0.010, cell 10.0 mm, 731.5 px/m, side view) is the corrected sheet: caption complete on
+three lines, cell and px/m in the label, 50 mm bar drawn. **Three checks on any sheet before it is sent: the band exists,
+the band says the sentence, and nothing on the sheet is cut off.**

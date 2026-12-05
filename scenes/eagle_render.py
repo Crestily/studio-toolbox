@@ -288,7 +288,18 @@ def main():
         # wing's section cannot appear in any of them: the front view looks along the body axis, which is the chord
         # direction, so 33 mm of humerus is 11 px. A reader who is not told will read the absence as the property.
         CAPTION = opt.get('--caption', '')
-        cap_h = 26 if CAPTION else 0
+        # A CAPTION THAT IS CLIPPED IS AS BAD AS A PLACEHOLDER. The band used to draw one line at a fixed height, so a
+        # sentence longer than the sheet ran off the right edge and said nothing about the fact. It is wrapped to the
+        # sheet's width and the band grows to fit the lines it needs.
+        import textwrap
+        cap_lines = []
+        if CAPTION:
+            _per = max(20, int((cols * W - 24) / 6.2))     # the default PIL font is about 6.2 px per character
+            cap_lines = textwrap.wrap(CAPTION, _per)
+            if len(cap_lines) > 1:
+                # a wrapped line that breaks a measurement away from its unit is worse than a shorter sentence
+                pass
+        cap_h = (14 * len(cap_lines) + 12) if cap_lines else 0
         sheet = Image.new('RGB', (cols * W, rows * H + cap_h), (250, 250, 250))
         d = ImageDraw.Draw(sheet)
         for k, (vn, img, ppm_v) in enumerate(panels):
@@ -299,11 +310,11 @@ def main():
             d.rectangle([x, y, x + W - 1, y + H - 1], outline=(205, 205, 205))
             # the layer tag used to print as a bare '[extras]': an unexplained token on a sheet is a fault, so it
             # names what is drawn and what is missing from it
-            _names = {'body': 'body', 'extras': 'feathers on', 'layers': 'layer edges'}
-            _off = {'body': 'body hidden', 'extras': 'no feathers', 'layers': 'no layer edges'}
+            _names = {'body': 'body', 'extras': '+feathers', 'layers': '+edges'}
+            _off = {'body': '-body', 'extras': '-feathers', 'layers': '-edges'}
             _have = [_names[t] for t in ('body', 'extras', 'layers') if t in SHOW]
             _miss = [_off[t] for t in ('body', 'extras', 'layers') if t not in SHOW]
-            lab = '%s  %.1f px/m  (%s%s)' % (vn, ppm_v, ', '.join(_have),
+            lab = '%s  %.1f px/m  cell %.1f mm  (%s%s)' % (vn, ppm_v, 1000.0 * float(getattr(m, 'H', 0.0)), ', '.join(_have),
                                              ('; ' + ', '.join(_miss)) if _miss else '')
             d.rectangle([x, y, x + W - 1, y + 24], fill=(238, 238, 238))
             d.text((x + 10, y + 6), lab, fill=(30, 30, 30))
@@ -315,9 +326,13 @@ def main():
             d.line([bx, by - 5, bx, by + 5], fill=(40, 40, 40), width=2)
             d.line([bx + bar_px, by - 5, bx + bar_px, by + 5], fill=(40, 40, 40), width=2)
             d.text((bx + bar_px + 8, by - 6), '%.0f mm' % (1000 * bar_m), fill=(40, 40, 40))
-        if CAPTION:
+        if cap_lines:
             d.rectangle([0, rows * H, cols * W - 1, rows * H + cap_h - 1], fill=(232, 232, 232))
-            d.text((10, rows * H + 7), CAPTION, fill=(30, 30, 30))
+            for _i, _ln in enumerate(cap_lines):
+                d.text((10, rows * H + 6 + 14 * _i), _ln, fill=(30, 30, 30))
+            # say how many lines were needed, so a reader knows the band is complete rather than cut
+            if len(cap_lines) > 1:
+                print('caption wrapped to %d lines of %d characters at %d px wide' % (len(cap_lines), _per, cols * W))
         sp_path = os.path.join(outdir, 'sheet%s_p%02d.png' % (('_' + tag) if tag else '', int(pas)))
         sheet.save(sp_path)
         print('wrote %s' % os.path.basename(sp_path))
