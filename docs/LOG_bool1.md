@@ -6280,3 +6280,20 @@ correct term is min(m, R - d), not min(m, d - R). The ball is the void; the mate
    1.395343e+06], so they are plausible bodies that are all still open. That is a measured dead end, not an unexplored one:
    widening a tolerance later is not progress.
 3. CLEAN CANDIDATES REFUSED BY THE DIVERGENCE SUM: 0. The union still refuses on 3 boundary edges.
+
+## 10:35 - the centre-form fillet (skin1.fillet_union, K = 3, guarded), TARGET headers off. Rebuilt after a sandbox reset lost the unpushed 10:13 commit.
+
+Interface decision (Main, 10:04): callables, a radius and K. The operator solves for the ball centre C with a(C) = b(C) = R (K = 3 Newton steps, gradients re-evaluated AT C), d = |P - C| with no metric, cone test on the normals at C, guard in the operator: solve only outside both operands.
+
+Measured on this lane's tree (plane control, normal angle 90/75/59.5/45/30): corner f(0) = -4.1421 / -2.6047 / -1.5181 / -0.8239 / -0.3528 = -R(sec(phi/2) - 1); field vs a reference that includes the crease, max difference 5e-15 over 20000 points per angle. Curved operand (plane z = 0 against a sphere of radius 40 centred at z = 30): section lsq radius 5.0000 for R = 5 and 10.0000 for R = 10, a(C) = b(C) = R. At K = 1 the residual is above the 1e-3 R acceptance and the point falls back (0 arc points): a refusal, not a wrong radius. The chair lane independently measured the same operator against its own reference: zero sign mismatches, 0.0000 error at the five angles.
+Network record on a two-bone body: centre-exact, K 3, blends 1, fell_back 0, worst phi 113.1, worst Newton residual 1e-9.
+
+THE DEPTH IS DISCONTINUOUS IN VALUE (same sign) ACROSS AN OPERAND SURFACE inside the crease: at a = -eps the guard returns min(a, b), at a = +eps in the cone R - d (-3.4 at 90 degrees). The zero set and sign are exact, the mesh is unaffected. Same defect as the chair lane's 4.12 mm interior error. The NAMED REFUSAL is INWARD offset and shell of a filleted body; outward offset is exact and ships. Cause: for a point inside operand A the foot of its perpendicular can lie in the part of the plane the fillet removed, so min(a, b) understates the depth. The fix (distance to the truncated plane clamped at the tangent point) is the chair lane's; not duplicated here.
+Three judgement calls, with reasons: (1) N >= 3 left Euclidean: the chair lane measured 0 of 196,939 candidate points in three or more pair cones, so the chair has no true triple point and N-way is not required for this body, and is refused where required. (2) corner1.chained keeps the legacy Euclidean step: its left operand is an already-blended field, not a distance, and a centre solve fed a non-distance solves for a false centre. (3) K = 1 falling back instead of returning a wrong radius: the same discipline as the guard.
+Re-weld ladder false negatives today: ZERO. There were zero clean candidates (wmult 3/10/30/100), so the gate refused nothing it could have wrongly refused.
+
+## 11:10 - the chair's own numbers for the two-way form, and what the guard is worth on this body
+
+Measured by the chair lane on its body, read here so the capability-5 entry carries a body and not only a control: 442 exterior crease points, phi 55.1 to 93.6 degrees, nothing above 165. The arm-arm bridge is 172 points of 4M, 31 cubic mm, all of it absorbed by a larger neighbour blend. The two-way form is enough for the chair: no pair of faces on it meets in a three-pair cone, which is the same fact the 196,939-point scan found from the other side.
+
+THE GUARD IS REQUIRED ON PRINCIPLE ALTHOUGH THIS CHAIR DOES NOT EXERCISE IT, AND THE CHAIR PASSES BECAUSE THE CASE NEVER OCCURS, NOT BECAUSE THE OPERATOR HANDLES IT. A green chair is therefore not evidence for the guard: the pinned guard test is, and it is the only thing that is. N-way stays unbuilt and unguessed.
