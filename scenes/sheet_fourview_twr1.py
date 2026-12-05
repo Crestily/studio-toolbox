@@ -12,13 +12,13 @@ at, and the hash line names the export (sha256, first 8) and the commit.
 import hashlib, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-H_PX, D_ELEV, D_PLAN, FOV = 760, 2400.0, 2600.0, 4.0
+H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
 px_per_m = H_PX / (2.0 * D_ELEV * np.tan(np.radians(FOV / 2.0)))
 plan_scale = D_ELEV / D_PLAN
-SRC = [('front', 'renders_adv1/twr_p62_front.png', 'front  az 0 deg'),
-       ('side', 'renders_adv1/twr_p62_side.png', 'side  az 90 deg'),
-       ('back', 'renders_adv1/twr_p62_back.png', 'back  az 180 deg'),
-       ('plan', 'renders_adv1/twr_p62_top.png', 'plan  from above')]
+SRC = [('front', 'renders_adv1/p70c_front.png', 'front  az 0 deg'),
+       ('side', 'renders_adv1/p70c_side.png', 'side  az 90 deg'),
+       ('back', 'renders_adv1/p70c_back.png', 'back  az 180 deg'),
+       ('plan', 'renders_adv1/p70c_top.png', 'plan  from above')]
 F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
 F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
 panels = []

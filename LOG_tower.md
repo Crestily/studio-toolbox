@@ -363,3 +363,18 @@ also change the object to suit one preview, and the sheet is the deliverable.
 Caption rule, general form: a feature that resolves at the deliverable's scale and not at a preview's is a property of
 the SCALE, not of the object. Below about 900 px tall the floor rhythm will not read at this tower's height; that number
 belongs on the sheet so the next person who renders a small preview knows why before filing it as a defect.
+
+## pass 73 - two corrections and a stale sheet
+
+1. The 1096 px render is 6.54 px/m, not 9.13. px/m = H_PX / (2 * D * tan(fov/2)) = 1096 / (2 * 2400 * tan 2 deg) = 6.539.
+   The 120 m tower occupies 785 px of the 1096, and the sheet's own print says subject 799 px = 122.20 m at 6.539 px/m.
+   So the band is 1.57 px at 1096 against 1.50 px at 760 - the scale does NOT resolve it. The crop I judged as
+   "continuous at the sheet's scale" was upscaled 3x with LANCZOS before I looked at it, so what I saw was the
+   interpolation. The correct statement is Main's: SUPERSAMPLING closes the gaps and scale does not.
+2. The sheet rebuilt at 800x1096 is NOT deliverable. It carries the previous build's text (volume 84 819.48, the
+   "0.16 to 0.45 m unexplained" step item) and its header says "SS 2" while its panels were rendered at SS=1. It needs
+   the new numbers and SS=2 panels before it can be read as the object.
+
+Build provenance: the cut cache /tmp/twr1_cut_599ae0b1b3.npz was computed at 18:01 from the scene file as it stood then.
+Every number reported for the height-keyed fix belongs to that build, i.e. to the boolean before 7e7b8c3. 7e7b8c3 is not
+in this repository's history as fetched here; the next build after a rebase will pick it up and will say whether it builds.
