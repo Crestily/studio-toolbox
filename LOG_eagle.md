@@ -2572,3 +2572,38 @@ browR/L, cere and ringR/L in the field against removed: top 1,613 px = 258 mm2, 
 three-quarter 41 - about 3 per cent of the head's visible area in the two views that see them, and 2 vertices and 4
 faces of mesh for four bones. VERDICT: keep all four; the creases at those four joints are the price of keeping them,
 and this is the number behind the sheet's accepted-crease line.
+
+## The fan is already overlapped in-plane; the air is the Z PITCH, and the gate measures it (Saturday 5 December, 02:16)
+
+BEFORE touching a rectrix, two measurements, because the assumption behind the fan change was that the bases do not
+overlap. They do. Adjacent-band gap in mm of fan width at a given t, negative meaning overlap (fan 284 mm, one rectrix
+58 mm, band half-width 0.2044 of the fan):
+
+  t        gap 0-1   gap 3-4   gap 4-5   gap 7-8
+  0.00       -58.0     -58.0     -58.0     -58.0
+  0.25       -51.1     -50.8     -50.8     -51.1
+  0.60       -41.5     -40.7     -40.7     -41.5
+  0.90       -30.0     -28.8     -28.8     -30.0
+  1.00       +18.8     +20.1     +20.1     +18.8
+
+So the fan overlaps in-plane by 58 mm at the root and 29 mm at t 0.9, and separates only in the last 5 per cent where
+the tip ellipse narrows. WIDENING THE BANDS WOULD FIX NOTHING.
+
+The air is in Z. Each rectrix's mid-surface, station by station, sits 0.0-5.2 mm from its neighbour (median 1.5 mm) on
+1.2 mm plates, over a stack ~15 mm deep - nine plates seen edge-on, which is the 1,470 enclosed slivers.
+
+THE GATE AS A FUNCTION OF Z PITCH (same instrument, side view, only the pitch varied):
+
+  gap mm   pitch mm   side holes px   mm2   n holes
+   +0.20       1.40            2,619   419.0     1,470     <- as built
+    0.00       1.20            1,164   186.2       893
+   -0.40       0.80              189    30.2       139
+   -0.80       0.40                0     0.0         0
+   -1.10       0.10                0     0.0         0
+
+ZERO ENCLOSED HOLES IS REACHABLE AT A 0.4 mm PITCH - and at that pitch the solids INTERPENETRATE by 0.8 mm, because they
+already overlap in-plane by 58 mm. The gate closes by passing plates through each other, which is not what a feather
+does. A real shingled tail needs each rectrix THIN WHERE IT TUCKS UNDER THE NEXT, with the z offset driven by the
+overlap: zero separation where the bands overlap, opening only where they have separated, and an alternating order so
+the stack is a shingle and not a deck of cards. That is a modelling decision for the parent (interpenetration as a
+shortcut against a thickness that falls away in the overlap), not a rebuild taken here.
