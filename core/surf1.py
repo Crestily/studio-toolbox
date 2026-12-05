@@ -415,6 +415,13 @@ def ring_at(M, centre, tol):
         print('ring_at: no vertices in the mesh'); return np.zeros(0, int), False, dict(d_ring=None, d_next=None, tol=tol)
     order = np.argsort(d)
     ds = d[order]
+    # a vertex exactly at the query point is a CAP CENTRE, not a ring: skip it and resolve the ring around it, or every
+    # end station of a capped tube refuses while the middle stations work.
+    while len(ds) and ds[0] <= 1e-9:
+        ds = ds[1:]; order = order[1:]
+    if len(ds) == 0:
+        print('ring_at: REFUSED - every vertex is the query point itself; there is no ring here')
+        return np.zeros(0, int), False, dict(d_ring=None, d_next=None, tol=tol)
     d0 = float(ds[0])
     sel = order[ds <= d0 + tol]
     if len(sel) == len(ds):
