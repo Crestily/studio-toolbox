@@ -75,6 +75,6 @@ cg = R['creases_global']; k1, k2 = '%.1f mm' % (1000 * min(HS)), '%.1f mm' % (10
 R['verdict_line'] = ('VERDICT pass %d %s | fold-backs: %s | resolution floor: %s | self-intersection: %s (%d pairs) | creases: %d of %d edges (%.2f%%) over %g deg at h=%s, %d of %d (%.2f%%) at h=%s; concave over %d / %d; peaks %.0f / %.0f deg' % (
     PASS, R['hash'], R['fold_backs'], R['resolution_floor']['verdict'], R['self_intersection']['verdict'] + ' [' + R['self_intersection']['arm'] + ']', R['self_intersection']['crossing'], a['over'], a['edges'], 100 * a['fraction'], THR, k1, b['over'], b['edges'], 100 * b['fraction'], k2, a['concave_over'], b['concave_over'], a['peak'], b['peak']))
 D = os.path.join(ROOT, 'renders', 'chair', 'measure_%s_p%d_%s' % (name, PASS, R['hash'])); os.makedirs(D, exist_ok=True)
-json.dump(R, open(os.path.join(D, 'numbers.json'), 'w'), indent=1, default=float); open(os.path.join(D, 'verdict.txt'), 'w').write(R['verdict_line'] + '\n')
+json.dump(R, open(os.path.join(D, 'numbers.json'), 'w'), indent=1, default=float); FC.write_verdict_file(os.path.join(D, 'verdict.txt'), R['verdict_line'])
 np.savez_compressed(os.path.join(D, 'mesh_h%.1fmm.npz' % (1000 * href)), V=V.astype(np.float32), F=F.astype(np.int32))
 print(R['verdict_line']); print(json.dumps({k: R[k] for k in ('mesh', 'resolution_floor', 'measured', 'creases_leg_joint_patch', 'wall_mm_nearest_cavity_vertex', 'wall_mm_field_march_along_normal')}, indent=1, default=float)); print(D, '%.0fs' % (time.time() - t0))

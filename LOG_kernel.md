@@ -486,3 +486,21 @@ CONVERTED, and the prose that asserted the arm instead of reading it is gone:
   line naming each arm, the no-arm case printing ARM UNSTATED, the three consumers building their VERDICT line from an arm
   with no prose claim left in any string constant, and the gate's own unstated_in/status_for refusing an unstated line.
   A gate that only reports is a gate people read past. This one refuses the push.
+
+## 21:24 - chair_report named for what it is, and a verdict FILE now refuses to exist without an arm
+chair_report is the purest form of tonight's headline and the log should say it that way: its line carried "exact triangle
+test" in FIXED TEXT beside a number it did not measure. Not a wrong number - a RIGHT number with a claim about how it was
+obtained that nothing checked. THE PROSE ASSERTED THE ARM THE MECHANISM WAS SUPPOSED TO PROVE. That is worse than the other
+two consumers, which merely omitted the arm; this one invented it.
+  The test failing on its first run - on chair_report and on form1_panels' bare-verdict path - is what makes the second run
+  worth anything. A test that passes the first time has not been shown to be able to fail.
+A VERDICT FILE OUTLIVES THE RUN THAT MADE IT. It is the artefact people quote, paste into a message and compare against next
+week, with nothing behind it, and a gate cannot see a render script's stdout - but it can see what the script refuses to
+write. So the refusal moved to the artefact:
+  formcheck1.write_verdict_file(path, line) writes the file or RAISES: empty line, ARM UNSTATED on the line, or no
+  [arm@commit] anywhere on it are all refused and no file appears. Callers do not catch it.
+  scripts/chair_measure.py and scripts/chair_report.py write their verdict.txt through it; scripts/form1_panels.py refuses to
+  DRAW its verdict sheet when the line has no [arm@commit] (a PNG gets quoted exactly like a text file).
+  THE TEST, same pin: 33 checks in 3 s - a clean line writes, ARM UNSTATED is refused AND the file does not exist, a line with
+  no arm at all is refused, an empty line is refused, and all three consumers go through the refusing writer.
+  Not pinned, deliberately: the three render scripts cost what a render costs, so the refusal lives in the artefact instead.

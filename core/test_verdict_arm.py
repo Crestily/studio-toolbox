@@ -118,5 +118,44 @@ chk('a run whose only fault is the unstated line is RED', PINS.status_for(0, _u)
 chk('the same exit code with a clean line is green', PINS.status_for(0, []) == 'green')
 chk('a failing file stays red with a clean line', PINS.status_for(1, []) == 'red')
 
+# A VERDICT FILE CANNOT BE WRITTEN WITHOUT AN ARM. The artefact is what gets quoted, so the artefact is where the refusal
+# belongs: a print can be read past, a file that never appears cannot. Same form as the gate - not a print, a refusal.
+import tempfile
+_td = tempfile.mkdtemp(prefix='verdict_arm_')
+_good = os.path.join(_td, 'good.txt')
+_bad = os.path.join(_td, 'bad.txt')
+_noarm = os.path.join(_td, 'noarm.txt')
+_clean_line = FC.verdict_line(dict(fold_backs='PASS', resolution_floor='PASS', self_intersection=r_ex['verdict'],
+                                   self_intersection_arm=FC.arm_label(r_ex), creases='scored'))
+chk('a verdict file with an arm is written', FC.write_verdict_file(_good, _clean_line) == _good
+    and open(_good).read().strip() == _clean_line.strip())
+try:
+    FC.write_verdict_file(_bad, FC.verdict_line(dict(fold_backs='PASS', resolution_floor='PASS',
+                                                     self_intersection='PASS', creases='scored')))
+    chk('a verdict file with ARM UNSTATED is REFUSED', False, 'it was written')
+except ValueError as e:
+    chk('a verdict file with ARM UNSTATED is REFUSED', True, str(e)[:90])
+chk('and the refused file does not exist', not os.path.exists(_bad))
+try:
+    FC.write_verdict_file(_noarm, 'VERDICT  fold-backs PASS | resolution floor PASS | self-intersection PASS | creases scored')
+    chk('a verdict line with no [arm@commit] at all is REFUSED', False, 'it was written')
+except ValueError as e:
+    chk('a verdict line with no [arm@commit] at all is REFUSED', True, str(e)[:90])
+chk('and that file does not exist either', not os.path.exists(_noarm))
+try:
+    FC.write_verdict_file(os.path.join(_td, 'empty.txt'), '')
+    chk('an empty verdict line is REFUSED', False, 'it was written')
+except ValueError:
+    chk('an empty verdict line is REFUSED', True)
+chk('the consumers write their verdict files through the refusing writer',
+    all('write_verdict_file' in open(os.path.join(ROOT, r)).read()
+        for r in ('scripts/chair_measure.py', 'scripts/chair_report.py')))
+# form1_panels draws its verdict onto a PNG instead of a text file; a PNG gets quoted the same way, so it refuses too.
+_panels = open(os.path.join(ROOT, 'scripts/form1_panels.py')).read()
+chk('the panel sheet refuses to draw a verdict line with no arm',
+    'REFUSED to draw a verdict sheet' in _panels and 'ARM_RE' in _panels)
+import shutil as _sh
+_sh.rmtree(_td, ignore_errors=True)
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

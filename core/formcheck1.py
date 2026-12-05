@@ -25,6 +25,7 @@ chains and short chains (noise from mesh dimpling) are dropped. test_formcheck1.
 against the original function by executing its source.
 """
 import os
+import re
 import numpy as np
 from scipy import sparse
 from scipy.sparse.csgraph import connected_components
@@ -1709,6 +1710,32 @@ def verdict_line(v):
     return ('VERDICT  fold-backs %s | resolution floor %s | self-intersection %s [%s] | creases %s'
             % (v.get('fold_backs', '?'), v.get('resolution_floor', '?'), v.get('self_intersection', '?'),
                v.get('self_intersection_arm', 'ARM UNSTATED'), v.get('creases', '?')))
+
+
+ARM_RE = re.compile(r'\[[a-z][a-z0-9+_-]*@[0-9A-Za-z._-]+\]')
+
+
+def write_verdict_file(path, line):
+    """Write a verdict file, or REFUSE to.
+
+    A verdict file OUTLIVES the run that produced it: it is the artefact people quote, paste into a message and compare
+    against next week, with nothing behind it. So a line without an arm is not a cosmetic fault - it is a number that can be
+    quoted forever with no statement of what measured it. chair_report printed "exact triangle test" in FIXED TEXT beside a
+    number it did not measure: THE PROSE ASSERTED THE ARM THE MECHANISM WAS SUPPOSED TO PROVE. A print cannot stop that and
+    a reader can skip the bracket; a refusal can, because the file never appears.
+
+    Raises ValueError instead of writing. Callers do not catch it: a render that cannot say what measured it has nothing to
+    hand over.
+    """
+    if not isinstance(line, str) or not line.strip():
+        raise ValueError('REFUSED to write a verdict file: empty verdict line')
+    if 'ARM UNSTATED' in line:
+        raise ValueError('REFUSED to write a verdict file without an arm: %s' % line.strip()[:200])
+    if not ARM_RE.search(line):
+        raise ValueError('REFUSED to write a verdict file with no [arm@commit] on its line: %s' % line.strip()[:200])
+    with open(path, 'w') as f:
+        f.write(line.rstrip('\n') + '\n')
+    return path
 
 
 def corner_normals(M, angle_deg=30.0):

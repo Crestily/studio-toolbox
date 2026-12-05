@@ -214,7 +214,7 @@ line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s %s | self-i
     PASS, H8, vd['fold_backs'], vd['resolution_floor'], _floor,
     vd['self_intersection'], _arm, rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1), _cr_clause)
 R['verdict_line'] = line
-open(os.path.join(D, TAG + '_verdict.txt'), 'w').write(line + '\n')
+FC.write_verdict_file(os.path.join(D, TAG + '_verdict.txt'), line)
 # ---- print the verdict line and the cell range ON the sheet: a PASS without the cell range it holds over is unsupported
 import textwrap
 from PIL import Image as _I, ImageDraw as _ID
