@@ -823,3 +823,32 @@ then the claim with the loop's density in it.
    baseline was therefore NECESSARY rather than cautious: the author of the F1 fix, having just written the family entry about
    invisible identifiers, then wrote its pin where no gate would run it. The check found it in its first run, and it is now in
    pins.txt with the baseline line removed.
+
+## 08:25 - the absolute claim: refine 7 on the 284-sample loop, against a reference exact for that loop
+
+Ordered, and the reasoning was the relay's: the loop's own contribution has to fall below the mesher's error before the claim is
+about the mesher rather than about the input.
+
+THE REFERENCE ON THE 284-SAMPLE LOOP (scripts/trim1_quad_loops.py 284 100): V = 1892.381853863 mm3, 396 clipped cells, 21.5 s,
+densified from 71 samples by Newton-projecting every chord midpoint (worst projection residual 7.46e-13). Exact for that polygon
+by the same evidence as the analytic case - it does not move with N.
+
+THE SHELL ON THAT LOOP, whole-loop patches, bases flat at z = 10:
+
+| refine | faces | volume | error vs the 284-loop reference | % | boundary | non-manifold | flipped | closed | build s | check s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 6 | 767,694 | 1892.0066 | -0.3753 | -0.0198 | 0 | 0 | 0 | True | 104.66 | 0.35 |
+| 7 | 3,069,646 | 1892.2846 | -0.0973 | -0.0051 | 0 | 0 | 0 | True | 217.41 | 1.71 |
+
+THE CLAIM, in the shape the relay asked for - it names its input, its input's uncertainty, and its tolerance:
+  On the 284-sample loop, whose own convergence between 284 and 568 samples moves the volume by 0.034 mm3, the trimmed-surface
+  shell at refine 6 is a closed solid with zero boundary, non-manifold and flipped edges, and its volume is 1892.0066 mm3,
+  which is 0.3753 mm3 (0.0198 per cent) below a reference that is exact for that loop - 1892.381853863 mm3 - and therefore
+  inside the 0.5 mm3 tolerance.
+The loop's contribution (0.034) is below the mesher's error (0.3753 at refine 6, 0.0973 at refine 7), which is what makes the
+number a statement about the mesher. The reference is a converged value for that loop, not a row.
+
+COST, recorded because the cost of the claim is now itself a fact: refine 6 is 767,694 faces, build 104.66 s, check 0.35 s -
+INSIDE the 120 s build budget. Refine 7 is 3,069,646 faces, build 217.41 s, check 1.71 s - 1.8 times the budget. So the
+budget-compliant form of the claim is refine 6 at 0.3753 mm3 of the 0.5 tolerance, and refine 7 is the diagnostic that shows the
+error still falling second order on a converged loop (0.3753 -> 0.0973 is a ratio of 0.26).

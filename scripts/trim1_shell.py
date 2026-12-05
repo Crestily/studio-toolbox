@@ -137,6 +137,24 @@ def main(argv):
     print('| refine | faces | volume | error vs quadrature %.4f | %% | boundary | non-manifold | flipped | closed | build s | check s |'
           % V_QUAD)
     print('|---|---|---|---|---|---|---|---|---|---|---|')
+    loopn = int(os.environ.get('LOOPN', '0') or 0)
+    if loopn:
+        import trim1_loop_density as tld
+        import ssi1
+        from ssi1_bodies import plane_patch
+        PL = plane_patch(Z0)
+        d1 = S.domain() if hasattr(S, 'domain') else ((0.0, 1.0), (0.0, 1.0))
+        d2 = PL.domain() if hasattr(PL, 'domain') else ((0.0, 1.0), (0.0, 1.0))
+        st = pickle.load(open('out/ssi1_state.pkl', 'rb'))
+        Q = st['C']['store'][round(Z0 - st['C']['saddle'], 3)]
+        br = [b for b in Q['branches'] if b['kind'] == 'closed'][0]
+        prm = np.asarray(br['params'], float)
+        if np.allclose(prm[0], prm[-1]):
+            prm = prm[:-1]
+        while len(prm) < loopn:
+            prm, _w = tld.densify(S, PL, prm, d1, d2)
+        loop = prm[:, :2]
+        print('loop densified to %d samples' % len(loop))
     whole = os.environ.get('WHOLE', '') not in ('', '0')
     if whole:
         print('MODE: whole-loop patches, no seam (the split is not needed with patch_tri)')
