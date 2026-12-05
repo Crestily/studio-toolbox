@@ -21,7 +21,8 @@ import skin_horse as HH
 
 prov.assert_clean(None, 'core/measure_branch_gap.py')
 st = prov.stamp_fields()
-HH.COLLAR = 1.0; HH.JOINT_K['head'] = 0.090
+HH.COLLAR = 1.0; HH.JOINT_K['head'] = float(os.environ.get('HJ_K', '0.090'))
+print('collar depth %.3f width %.3f  joint_k head %.3f' % (HH.COLLAR_D, HH.COLLAR_W, HH.JOINT_K['head']), flush=True)
 net = S.Network(HH.bones(), h=0.010, fillet=HH.FILLET, muscle=HH.MUSCLE, cap='round', joint_k=HH.JOINT_K)
 pose, _ = HH.plant(net); net.pose(pose)
 F = net.field

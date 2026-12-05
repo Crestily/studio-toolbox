@@ -65,8 +65,8 @@ def head_section(u):
     # the parent's surface with a feature size worth blending instead of a knife edge. This is the
     # thicken-the-child-into-the-parent fix, in its cheapest form - no new bone, no new operator.
     collar = COLLAR * np.exp(-(u / 0.09) ** 2)
-    dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18) + 0.040 * collar
-    wid = 0.068 - 0.028 * u + 0.014 * _g(u, 0.36, 0.20) + 0.034 * collar
+    dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18) + COLLAR_D * collar
+    wid = 0.068 - 0.028 * u + 0.014 * _g(u, 0.36, 0.20) + COLLAR_W * collar
     return (dep, wid, 2.30)
 
 
@@ -214,6 +214,10 @@ def plant(net, base=None):
 # and is NOT a substitute: the flat rim lands near the neck surface and the junction reads 194 of 5,529 (3.51%) with 8
 # fold-backs. SWEEP_CAP must be set before core41 is imported, so it is set here, at the top of the scene.
 HORSE_CAP = os.environ.get('HORSE_CAP', 'round')
+# The collar's depth and width amplitudes, overridable so a sweep can ask "does a fatter head root separate the sheets?"
+# without editing the scene. 0.040 / 0.034 is the shipped collar.
+COLLAR_D = float(os.environ.get('HCOLLAR_D', '0.040'))
+COLLAR_W = float(os.environ.get('HCOLLAR_W', '0.034'))
 
 
 def build(h=None, fillet=None):
