@@ -585,7 +585,11 @@ def tail_fan_carrier(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, 
         def band(t, a=a, half=half):
             t = np.asarray(t, float)
             c = t * L * np.sin(a) / (0.5 * FW)
-            tip = np.where(t > 0.85, np.sqrt(np.clip(1.0 - ((t - 0.85) / 0.15) ** 2, 0.0, 1.0)), 1.0)
+            # THE TIP IS FLOORED AT 15 % OF THE WIDTH, NOT TAKEN TO ZERO. A tip that narrows to a mathematical point
+            # collapses the grid's last row onto a line, and every quad in that row is a degenerate triangle - the
+            # audit found 22 per primary and 30 on one rectrix for exactly this. A real feather tip is rounded, not a
+            # point, so the floor is the honest shape as well as the non-degenerate one.
+            tip = np.where(t > 0.85, np.sqrt(np.clip(1.0 - ((t - 0.85) / 0.15) ** 2, 0.0225, 1.0)), 1.0)
             c01, h01 = 0.5 * (1.0 + c), 0.5 * half
             return c01 - h01 * tip, c01 + h01 * tip
         rects.append((0.02, Li / L, band))
@@ -635,7 +639,7 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
         wq = W * (1.0 - 0.45 * s[:, None]) * (1.0 - 0.12 * (2 * q[None, :] - 1) ** 2)
         # A FEATHER TIP IS ROUNDED, NOT TRUNCATED. The stagger lives in the end radius; the end itself is an ellipse,
         # so nine steps read as plumage rather than as a saw.
-        tipf = np.where(s > 0.85, np.sqrt(np.clip(1.0 - ((s - 0.85) / 0.15) ** 2, 0.0, 1.0)), 1.0)
+        tipf = np.where(s > 0.85, np.sqrt(np.clip(1.0 - ((s - 0.85) / 0.15) ** 2, 0.0225, 1.0)), 1.0)
         wq = wq * tipf[:, None]
         # STAGGERED LENGTHS: the middle pair of rectrices is longest and each neighbour shorter, which is what makes a
         # fan read as feathers rather than a paddle. Ten blades ending on one radius is a paddle; the same ten with a
@@ -697,7 +701,7 @@ def wing_primaries(n=6, L=None, W=0.075, th=0.0012, gap=0.0002, spread=18.0, sta
             off = nrm * (rank * (th + gap))
             Li = L * (0.84 + 0.16 * t)                  # the outermost primary is the longest
             wq = W * (1.0 - 0.35 * s[:, None]) * (1.0 - 0.15 * (2 * q[None, :] - 1) ** 2)
-            tipf = np.where(s > 0.86, np.sqrt(np.clip(1.0 - ((s - 0.86) / 0.14) ** 2, 0.0, 1.0)), 1.0)
+            tipf = np.where(s > 0.86, np.sqrt(np.clip(1.0 - ((s - 0.86) / 0.14) ** 2, 0.0225, 1.0)), 1.0)
             wq = wq * tipf[:, None]
             P = (root[None, None, :] + off[None, None, :] + s[:, None, None] * Li * d[None, None, :]
                  + (q - 0.5)[None, :, None] * wq[:, :, None] * np.cross(d, nrm)[None, None, :])
