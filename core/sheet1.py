@@ -242,7 +242,7 @@ def _panel_bar(d, x, y, cell, scale, fs, label=True, lines=1):
 
 def make_sheet(meshes, verdict, path, title='', declared=None, views=None, sections=None,
                cell=CELL, ss=2, cols=2, root=None, commit=None, surfaces=None, insets=None, parts=None,
-               return_info=False, warn_frac=0.2):
+               return_info=False, warn_frac=0.2, content_tag=False):
     """Draw the sheet and save it. Returns (PIL image, scale pixels-per-metre, hash8), plus `info` if return_info.
 
     views:    optional list of (label, R) with R rows = right, up, depth. Default: one view per axis plus ISO.
@@ -435,7 +435,22 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
            'hash %s  commit %s  pass %s' % (h8, cm, pn), fill=(60, 60, 60), font=fs)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     sheet.save(path)
-    info['path'] = path
+    # content_tag: the body hash says what was measured, the file name says what the reader is looking at. A caption correction or a moved
+    # callout makes a new file instead of silently overwriting the one a previous report pointed at. Off by default so no existing sheet moves.
+    if content_tag:
+        with open(path, 'rb') as _fh:
+            _bytes = _fh.read()
+        _ch = hashlib.sha256(_bytes).hexdigest()[:8]
+        _root, _ext = os.path.splitext(path)
+        _tagged = '%s_%s%s' % (_root, _ch, _ext)
+        os.replace(path, _tagged)
+        info['content_hash'] = _ch
+        info['path'] = _tagged
+        sheet.info['content_hash'] = _ch
+        sheet.info['path'] = _tagged
+    else:
+        info['path'] = path
+        sheet.info['path'] = path
     return (sheet, scale, h8, info) if return_info else (sheet, scale, h8)
 
 

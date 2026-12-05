@@ -854,3 +854,12 @@ core/plandepth.py solves the plan boundary radius per point - flat face h/cos(t)
 No binning, so two points that share a bin cannot influence each other, which is exactly what went wrong with the radius-bin classifier.
 core/test_plandepth.py pins it: 120 random directions and heights against a numeric ray walk of plan_u agree to under 5 mm, which is the walk's
 own 0.02 m arc sampling; a face centre reads the half width exactly and a diagonal reads (h - c)*sqrt(2) + c exactly.
+
+### Sheet filenames now carry a content hash as well as the body hash
+core/sheet1.py gained one backward-compatible parameter, content_tag=False. When it is on, make_sheet saves, hashes the file it just wrote, renames
+it to <name>_<content8>.png, and puts both the path and the hash on the returned image's info dict. Off by default, so no existing sheet moves.
+The body hash says what was MEASURED; the content hash says what the reader is LOOKING AT. A caption correction or a moved callout now makes a
+new file instead of silently overwriting the one a previous report pointed at - which is how two different sheets came to share one name tonight.
+core/test_sheet1.py pins it: the untagged name must not survive, the tag must be the hash of the file's own bytes, and without the flag the name is
+exactly what the caller asked for. Sheet of record is now scenes/renders/tower_sheet_p5_f2a4ea06_78781eb6.png (body f2a4ea06, content 78781eb6),
+title carries height 32.00 m and the body hash, declared block carries "height, total 32.00 m".

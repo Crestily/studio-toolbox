@@ -128,3 +128,24 @@ _v2 = dict(folds=0, resolution_floor=dict(closest_m=0.02, cell_m=0.01, h_m=0.01,
 _c = sheet1.verdict_line(dict(_v2, caveat_line='column phase is not set by the rule'))
 chk('caveat_line prints LAST', _c.endswith('column phase is not set by the rule'), _c[-70:])
 chk('no caveat_line, no extra claim', 'column phase' not in sheet1.verdict_line(_v2), sheet1.verdict_line(_v2)[-50:])
+
+
+def test_content_tag_names_the_file_after_what_is_in_it():
+    """The body hash says what was measured; the content hash names the file the reader opens. A caption change must make a new file."""
+    import hashlib, os, tempfile
+    import numpy as np
+    import sheet1
+    V = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float)
+    F = np.array([[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 4, 5], [0, 5, 1], [1, 5, 6], [1, 6, 2],
+                  [2, 6, 7], [2, 7, 3], [3, 7, 4], [3, 4, 0]], np.int64)
+    d = tempfile.mkdtemp()
+    p1 = os.path.join(d, 'sheet.png')
+    img, scale, h8 = sheet1.make_sheet((V, F), {'pass_no': 1}, p1, title='t', content_tag=True)
+    assert not os.path.exists(p1), 'the untagged name must not survive: the reader would see two sheets under one name'
+    tagged = img.info['path']
+    assert tagged.endswith('_%s.png' % img.info['content_hash']) and os.path.exists(tagged), tagged
+    with open(tagged, 'rb') as fh:
+        assert hashlib.sha256(fh.read()).hexdigest()[:8] == img.info['content_hash'], 'the tag must be the hash of the file itself'
+    p2 = os.path.join(d, 'plain.png')
+    img2, _, _ = sheet1.make_sheet((V, F), {'pass_no': 1}, p2, title='t')
+    assert os.path.exists(p2) and img2.info['path'] == p2, 'without content_tag the name is exactly what the caller asked for'

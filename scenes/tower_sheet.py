@@ -112,8 +112,8 @@ declared = [('drums', 4, ''), ('height, total', '%.2f' % (ND * DRUM_H), 'm'), ('
             ('parapet below overhang', '%.2f' % ((rows[0]['k'] + 1) * DRUM_H - (rows[0]['levels'][-1] + OPEN[1] / 2.0)), 'm'),
             ('cell', '%.2f' % STEP, 'm'), ('placements', n_near + n_far, '(%d near + %d far)' % (n_near, n_far)),
             ('merged volume', '%.2f' % B.volume(body), 'm3')]
-title = 'tower openings: four drums, height %.2f m, plumb openings, cut then hollowed, one shared scale' % (ND * DRUM_H)
+title = 'tower openings: four drums, height %.2f m, body %s, plumb openings, cut then hollowed, one shared scale' % (ND * DRUM_H, sheet1.mesh_hash([body]))
 out = 'scenes/renders/tower_sheet_p5_%s.png' % sheet1.mesh_hash([body])
-img, scale_px_per_m, h8 = sheet1.make_sheet([body], verdict, out, title=title, declared=declared, views=views)
-print('saved %s (hash %s, %.2f px per metre)' % (out, h8, scale_px_per_m))
+img, scale_px_per_m, h8 = sheet1.make_sheet([body], verdict, out, title=title, declared=declared, views=views, content_tag=True)
+print('saved %s (body hash %s, content hash %s, %.2f px per metre)' % (img.info.get('path', out), h8, img.info.get('content_hash', '-'), scale_px_per_m))
 print('verdict: %s' % sheet1.verdict_line(verdict))
