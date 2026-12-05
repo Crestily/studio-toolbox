@@ -2450,3 +2450,80 @@ number attached, or to close the fan's gaps, which is a change to the fan and th
 
 Note also that in the full-plate top view the plate covered MORE pixels than the fan (135,988 against 124,528): the
 proxy was the largest object on screen. At the stub it is 3,532 mm2 against the fan's 233,520.
+
+## The tail stub closed, and the skull A/B with the price of the finer cell (Saturday 5 December, 01:27)
+
+The stub is closed on the parent's reading of the render: it shows only at the root, a compact block where the nine bands
+converge, and it reads as flesh rather than as a sheet. The four numbers stand on the table above. The same picture shows
+the real fault: THE RECTRICES ARE FLAT PLANES STACKED LIKE A HAND OF CARDS - nine separate cards, parallel, with clear air
+between them from base to tip. A real fan is closed at the root and separates only near the tips, each rectrix a curved
+blade that overlaps its neighbours. That is the next modelling change and it is the parent's call, taken on the picture:
+overlap of about a tenth of a rectrix width at the base tapering to touching at the tips, a named shingling order in z
+rather than intersecting cards, a shallow dihedral along each rectrix, and the outer outline unchanged.
+
+## Skull A/B: the four candidates are real form and they are thin (Saturday 5 December, 01:27)
+
+One build per side, EH 0.013 STAGE 5, EBROW/ECERE/ERING 1 against 0. Both rasterised at a FIXED 0.4 mm per pixel in a
+501 x 501 px window (200 mm) centred on the skull at (0.200, 0, 0.420), so only the head is in frame. A pixel is changed
+when the builds disagree about having a surface there, or agree and differ in depth by more than one cell (13 mm).
+
+  view            head px A   head px B   silhouette   depth > 1 cell   changed
+  side                57,310      57,206          104                0       104
+  front               37,537      37,537            0            1,211     1,211
+  three-quarter       53,517      53,487           30               11        41
+  top                 53,400      51,787        1,613                0     1,613
+
+The head does not lose its brow: the shelf is in the silhouette from above (1,613 px = 258 mm2) and the ring and cere
+stand off the skull in depth from the front (1,211 px = 194 mm2), about 3 per cent of the head's visible area in the two
+views that see them. Side and three-quarter barely move.
+
+AND REMOVING FOUR BONES CHANGED THE BODY MESH BY 2 VERTICES AND 4 FACES (3,700 V 7,400 F against 3,698 V 7,396 F). At a
+13 mm cell the field can only just see these features - the same lesson as the joint fillets - which is why this A/B had
+to be a pixel diff and not a face count. A face count would have said the features do not exist.
+
+## The price of the finer cell (Saturday 5 December, 01:27)
+
+The binding candidate is the brow's LATERAL thickness at its tip: brow_section is 11.0 mm radial and 6.4 mm lateral at
+the root, 6.0 and 3.6 mm at the tip; cere is 23 to 19 mm; ring is 9.6 mm radial and 12.4 mm axial. So the h that makes
+all four at least one cell is 3.6 mm, set by the brow's thin direction and not by its size.
+
+Measured, head-and-neck mesh only (STAGE 2, same bones):
+
+  h 13.0 mm   3,720 F   11.4 s
+  h 6.5 mm   15,020 F   33.1 s     face ratio 4.04 against the 1/h^2 prediction of 4.00
+  h 3.6 mm   did not finish inside a 112 s window, twice - so its time is a LOWER BOUND above 112 s and there is no
+             wall-clock number for it
+
+Extrapolated on the law that pair confirms (13.03x the faces at 3.6 mm): the same head mesh 48,500 F; the body mesh
+7,400 -> 96,400 F; the whole object with its 27,900 F of separately-built parts about 124,000 F against 35,300 now. Time
+from the measured 2.90x growth for 4.04x faces gives about 80 s for the head mesh and about four minutes for the full
+body, and the measured lower bound already beats the head-mesh figure, so four minutes is optimistic. THE FACE COUNT IS
+TRUSTWORTHY AND THE TIME IS NOT.
+
+Reading: at 13 mm the cell already carries everything the head is read from - the hook, the cere, the ridge - and the
+finer cell buys about 3 per cent of head area for 3.5x the faces. That is a decision for the parent, not a rebuild taken
+on a number.
+
+## The enclosed-hole gate has a before number, and the four views are never collapsed (Saturday 5 December, 01:28)
+
+Instrument: /tmp/fanhole.py - nine rectrices only, z-buffered at a FIXED 0.4 mm per pixel in a window of the fan's own
+box plus 8 mm, background flood-filled from the border, any background the flood cannot reach counted as enclosed,
+components labelled. On the fan as it stands, BEFORE any change to a rectrix:
+
+  view            fan px   hole px   hole mm2   holes   largest hole
+  side            19,475     2,619      419.0   1,470   x 59..97 mm, y 39..65 mm
+  top            240,549         0        0.0       0
+  front          163,128         0        0.0       0
+  three-quarter  195,269         0        0.0       0
+
+ZERO IN THREE VIEWS AND 1,470 SLIVERS IN THE FOURTH. That is not a fan that is nearly right; it is three views that are
+BLIND to this fault class, because the nine cards overlap in projection from above, in front and from three-quarter and
+only separate edge-on.
+
+RULE, and the parent's: NEVER COLLAPSE THE FOUR VIEWS INTO ONE NUMBER. Report them separately and require all four. A
+combined figure would dilute 1,470 faults into something that reads like a rounding error, and a check that is blind in
+three quarters of its field must not be the one that decides. For the same reason the silhouette judge stays REPORTED
+and not gated until it has been calibrated.
+
+So for the fan change the side view is the honest instrument and the other three are the check that the outline did not
+break.

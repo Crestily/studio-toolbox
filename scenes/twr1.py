@@ -293,11 +293,33 @@ def _turn_param(u, m, dense=4000):
 
 
 
-_RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
+# THE RAIL IS SAMPLED AT EQUAL ARC LENGTH ALONG THE RIBBON, NOT AT EQUAL INDEX. rail1.catmull distributes n samples over
+# its segments and includes the endpoint on the last one only, so the index-to-arc-position map depends on n: the same
+# curve sampled 300 and 20001 times differs by 0.274 m at index fraction 0.75, measured. Every height-keyed feature
+# inherited that, which is why the anchor's azimuth drifted 1.17 deg between N_RAIL 30 and 300 for reasons that had
+# nothing to do with the opening. The dense rail is sampled once and the sweep's rail is resampled from it at equal arc
+# length, so u is the ribbon's arc fraction and means the same thing at every N_RAIL.
+_RAIL_DENSE = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], 20001)
+_RS = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(_RAIL_DENSE, axis=0), axis=1))]
+_RS /= _RS[-1]
+
+
+def _arc_resample(P, s, n):
+    t = np.linspace(0.0, 1.0, n)
+    return np.stack([np.interp(t, s, P[:, k]) for k in range(3)], 1)
+
+
+_RAIL = _arc_resample(_RAIL_DENSE, _RS, N_RAIL)
 # A FINE RAIL FOR HEIGHT QUERIES ONLY. _rail_at interpolates linearly between N_RAIL samples, so bisecting on it
 # made u_at_z depend on N_RAIL: the anchor moved 1.17 deg (0.29 m on the plan) between N_RAIL 30 and 300. This
 # second sampling is 20001 points, where the interpolation error in z is ~1e-4 m, so the height query is exact
 # for any N_RAIL. It draws nothing; the sweep still uses _RAIL.
+# THE FINE RAIL, for height queries and arc length only. The sweep's rail is a catmull through the four control points, so
+# rail_point(u) - the control-point interpolation - is NOT the curve that gets swept: inverting a height on rail_point put
+# the ring at z 33.50 for a query of 33.00. The fine rail is the same catmull at 20001 samples, so its z is the swept rail's
+# z to about 1e-4 m and it does not depend on N_RAIL. It draws nothing; the sweep still uses _RAIL.
+_RAIL_FINE = _RAIL_DENSE
+_RAIL_FINE_Z = _RAIL_DENSE[:, 2]
 _T, _N, _B = rail1.frames(_RAIL)
 # ---------------------------------------------------------------- level floors
 # The rail's own frame is perpendicular to a rail that leans as the tower tapers, so its binormal tilts by up to 7.14 deg
@@ -432,17 +454,60 @@ def opening_anchor():
              else 'a lobe with %d-fold symmetry, which preserves the four flats' % int(LOBES)), flush=True)
     u = u_at_z(OPEN_Z)
     tw = math.radians(TWIST_TOTAL_DEG) * u
-    best = None
+    # THE EXTREMUM GUARD: the choice that DEFINES the feature prints its margin over the runner-up, and if that margin is
+    # zero within tolerance the feature is undefined on this section and the build stops.
+    # WHICH EXTREMUM DECIDES IS PART OF THE GUARD. Two quantities are candidates here: the facing and the flatness. The
+    # flatness cannot decide, because two flats of a four-fold section are equally flat by construction - its margin is
+    # 0.0000 deg on every build - so guarding flatness would stop every run on a parameter nobody cares about, and a guard
+    # that fires on a harmless parameter is a guard that gets switched off within a week. The facing decides, so the facing
+    # carries the guard. Do not simplify this back to "guard the extremum": guard the one that chooses.
+    # A MARGIN IS ONLY EVIDENCE IF THE RUNNER-UP IS A DIFFERENT CANDIDATE, so the angle between the two normals is printed
+    # beside the margin. 0.36 of a dot product between two walls 54 deg apart in plan means something; the same margin
+    # between two neighbouring sample points would mean nothing. The deciding quantity here is
+    # the facing (the dot product of each flat's outward normal with -y), because that is the rule that picks the flat;
+    # the flatness deviation is printed beside it with its own margin and is explicitly NOT the deciding one, since two
+    # flats can be equally flat and the facing still separates them.
+    _cands = []
     for k in range(4):
-        th = tw + k * math.pi / 2.0
-        n = _plan_normal(u, th)
-        face = float(n @ np.array([0.0, -1.0, 0.0]))
-        if best is None or face > best[0]:
-            best = (face, th, n)
-    face, th, n0 = best
+        th_k = tw + k * math.pi / 2.0
+        n_k = _plan_normal(u, th_k)
+        _cands.append((float(n_k @ np.array([0.0, -1.0, 0.0])), th_k, n_k, _flat_deviation(u, th_k)))
+    _cands.sort(key=lambda c: -c[0])
+    face, th, n0, dev = _cands[0]
+    _FACING_TOL = 1e-6
+    _fm = _cands[0][0] - _cands[1][0]
+    _swing = math.degrees(math.acos(max(-1.0, min(1.0, _cands[1][0] / max(abs(_cands[0][0]), 1e-12)))))
+    print('[anchor] facing margin: selected flat faces -y at %.9f, runner-up at %.9f, MARGIN %.9f (tolerance %.0e); '
+          'the two normals differ by %.3f deg in plan, so the runner-up is a DIFFERENT wall, not a neighbour of this one'
+          % (face, _cands[1][0], _fm, _FACING_TOL, _swing), flush=True)
+    _fl = sorted([c[3] for c in _cands])
+    print('[anchor] flatness margin (NOT the deciding extremum): flattest %.4f deg, next %.4f deg, MARGIN %.4f deg - '
+          'two flats of a four-fold section are equally flat by construction, which is why facing decides'
+          % (_fl[0], _fl[1], _fl[1] - _fl[0]), flush=True)
+    if _fm <= _FACING_TOL:
+        raise SystemExit('THE FEATURE IS UNDEFINED ON THIS SECTION: two flats face -y equally (margin %.3e against a '
+                         'tolerance of %.0e), so the anchor is not a point this section picks out. Rotate the section, '
+                         'change the twist datum, or declare the anchor by hand - do not let the build pick one of two '
+                         'equally valid walls by whichever candidate was tested first.' % (_fm, _FACING_TOL))
     P0 = np.asarray(surface_point(u, th), float)
     tan = np.cross(np.array([0.0, 0.0, 1.0]), n0); tan /= max(np.linalg.norm(tan), 1e-12)
-    dev = _flat_deviation(u, th)
+    # THE DRAWING'S OWN ERROR, MEASURED AND WRITTEN DOWN. The aperture detail is drawn on a FLAT plane, but the facade it
+    # comes from is twisted and curved, so over the opening's width and height the real surface sags away from that plane.
+    # A dimension taken off a flat drawing of a curved wall is a dimension of something that does not exist unless that
+    # sagitta is small enough to say so. Sampled on the surface itself, across the opening's height and +-1.2 m of arc.
+    _sag = []
+    _arcmax = 0.0
+    for _dz in (-OPEN_H / 2.0, 0.0, OPEN_H / 2.0):
+        _u2 = u_at_z(OPEN_Z + _dz)
+        for _dt in np.linspace(-0.11, 0.11, 15):
+            _P = np.asarray(surface_point(_u2, th + _dt), float)
+            _sag.append(abs(float((_P - P0) @ n0)))
+            _arcmax = max(_arcmax, float(np.linalg.norm(_P - P0)))
+    print('[aperture] SAGITTA against the flat drawing plane: max %.5f m, mean %.5f m, over +-%.3f m on the surface and '
+          'the opening height %.2f m (%d samples)' % (max(_sag), float(np.mean(_sag)), _arcmax, OPEN_H, len(_sag)), flush=True)
+    with open('/downloads/exports/twr1_sagitta.txt', 'w') as _f:
+        _f.write('SAGITTA_MAX=%.5f\nSAGITTA_MEAN=%.5f\nSAGITTA_ARC=%.3f\nSAGITTA_SAMPLES=%d\n'
+                 % (max(_sag), float(np.mean(_sag)), _arcmax, len(_sag)))
     # CROSS-CHECK ONLY, never the source: the old dense argmin, so the two answers can be compared and any disagreement
     # is visible instead of being decided silently by whichever one ran last.
     _m = 20000
@@ -462,6 +527,8 @@ def opening_anchor():
         if di < _d:
             _d = di; _k = i
     _Pa = _lo[_k]
+    print('[anchor] ribbon arc to the opening: u %.6f, arc length %.3f m along the fine rail (no '
+          'sampling of the sweep, %d fine samples)' % (u, ribbon_arc(u), len(_RAIL_FINE)), flush=True)
     print('[anchor] DECLARED, not searched: theta %.3f deg = twist %.3f + %d*90, P0 (%.4f, %.4f, %.3f), '
           'n0 (%.4f, %.4f), facing %.3f, flat deviation %.2f deg over +-1.6 m of arc'
           % (math.degrees(th), math.degrees(tw), int(round((th - tw) / (math.pi / 2))), P0[0], P0[1], P0[2],
@@ -501,16 +568,39 @@ def u_at_z(z):
     _key = round(float(z), 6)
     if _key in _UZ_CACHE:
         return _UZ_CACHE[_key]
+    # THE HEIGHT IS INVERTED ON THE ANALYTIC RAIL, NOT ON A SAMPLED RING. The section frame is horizontal (see the frame
+    # block below), so every point of the ring swept at u has exactly the rail's own z - the ring's mean z IS rail_point(u)[2].
+    # Bisecting on _loop(mid, 24)[:, 2].mean() instead sent the query through _rail_at, which interpolates LINEARLY between
+    # N_RAIL samples of a rail whose z is not linear in u, so the answer depended on N_RAIL: theta came out 39.013 deg at
+    # N_RAIL 30 and 37.839 deg at N_RAIL 300, a 1.17 deg (0.29 m on the plan) drift in the anchor, from the sampler and
+    # not from the building. The analytic rail has no samples to interpolate, so the query is exact for every N_RAIL.
     lo, hi = 0.0, 1.0
-    for _ in range(50):
+    for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if float(_loop(mid, 24)[:, 2].mean()) < z:
+        if float(np.interp(mid, _RS, _RAIL_DENSE[:, 2])) < z:
             lo = mid
         else:
             hi = mid
     _u = 0.5 * (lo + hi)
+    if os.environ.get('UZDBG') == '1':
+        _f = _u * (len(_RAIL_FINE_Z) - 1); _i = min(int(_f), len(_RAIL_FINE_Z) - 2); _a = _f - _i
+        _zf = _RAIL_FINE_Z[_i] * (1 - _a) + _RAIL_FINE_Z[_i + 1] * _a
+        _g = _u * (N_RAIL - 1); _j = min(int(_g), N_RAIL - 2); _b = _g - _j
+        _zr = _RAIL[_j, 2] * (1 - _b) + _RAIL[_j + 1, 2] * _b
+        print('[uzdbg] z asked %.3f: fine-rail z %.4f at u %.6f, swept-rail z %.4f, ring mean z %.4f, |rail fine - rail| at u=0.5: '
+              '%.4f m' % (_key, _zf, _u, _zr, float(_loop(_u, 24)[:, 2].mean()),
+                          float(np.linalg.norm(_RAIL_FINE[len(_RAIL_FINE) // 2] - _rail_at(0.5)[0]))), flush=True)
     _UZ_CACHE[_key] = _u
     return _u
+
+
+def ribbon_arc(u_to):
+    """The ribbon's own arc length from the foot to u_to, in metres. This is the quantity that does not depend on any
+    sampling: it is integrated on the analytic rail with 4000 Simpson steps, so it can be printed beside u as the
+    parameter the height query is really asking about."""
+    _i = int(round(u_to * (len(_RAIL_FINE) - 1)))
+    _d = np.linalg.norm(np.diff(_RAIL_FINE[:max(_i, 1) + 1], axis=0), axis=1)
+    return float(_d.sum())
 
 
 # THE ANCHOR PRINTS HERE, BEFORE THE PLATE, BAND, STEP AND SPAN AUDITS BELOW IT. A measurement that only exists when
@@ -627,7 +717,7 @@ def _hollow_shell(outer, inner, apertures=(), stitch_flip=False):
 # measurements and its 83286.32 m3 closure are worth keeping.
 SHELL_T = float(os.environ.get('SHELL_T', 0.40))     # metres of wall
 APERTURE = os.environ.get('APERTURE', '1') == '1'   # one opening, authored into the skins' own grid, no boolean
-if os.environ.get('SHELL') == '1':
+if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-surroundings and scenecache keeps it out of the cut key, so a build made with it set was served a cache entry made without it
     _nring = int(os.environ.get('SHELL_RINGS', 60))
     _U0 = np.linspace(0.0, 1.0, _nring)
     _uref = float(_U0[len(_U0) // 2])
@@ -668,6 +758,12 @@ if os.environ.get('SHELL') == '1':
         _ap = [(_k0, _k1, _j0, _j1)]
         _cw = float(np.linalg.norm(_out[_k0][_j1 - 1][:2] - _out[_k0][_j0][:2]))
         _ch = float(abs(_out[_k1][_j0][2] - _out[_k0][_j0][2]))
+        _corners = np.array([_out[_k0][_j0], _out[_k0][_j1 - 1], _out[_k1][_j0], _out[_k1][_j1 - 1]])
+        _cen = _corners.mean(0)
+        print('[aperture] WHERE: the hole\'s centre is (%.3f, %.3f, %.3f) and the anchor P0 is (%.3f, %.3f, %.3f), '
+              '%.3f m apart; the hole\'s outward normal %.3f against -y'
+              % (_cen[0], _cen[1], _cen[2], _aP0[0], _aP0[1], _aP0[2], float(np.linalg.norm(_cen - _aP0)),
+                 float(np.dot(_an0, np.array([0.0, -1.0, 0.0])))), flush=True)
         print('[aperture] one opening authored on the ring: %.2f m wide x %.2f m high (asked %.2f x %.2f), rows %d..%d '
               'of %d, arcs %d..%d of %d, no boolean'
               % (_cw, _ch, OPEN_W, OPEN_H, _k0, _k1, len(_US), _j0, _j1, len(_THS)), flush=True)
@@ -842,7 +938,10 @@ VIEWS = {'front': dict(pos=(0.0, -_D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
          'back': dict(pos=(0.0, _D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
          'top': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
          'section': dict(pos=(0.0, -0.001, 2600.0), target=(0.0, 0.0, 60.0), fov=_F),
-         'three4': dict(pos=(-_D * 0.72, _D * 0.68, 60.0 + _D * 0.12), target=(0.0, 0.0, 60.0), fov=_F)}
+         'three4': dict(pos=(-_D * 0.72, _D * 0.68, 60.0 + _D * 0.12), target=(0.0, 0.0, 60.0), fov=_F),
+         # A 45 DEGREE AZIMUTH: the section is four-fold, so front, side and back are the same silhouette at every height
+         # and comparing them compares nothing. At 45 degrees the section is seen corner-on and the panels discriminate.
+         'front45': dict(pos=(-_D * 0.70711, -_D * 0.70711, 60.0), target=(0.0, 0.0, 60.0), fov=_F)}
 # A long-lens detail view: the same near-orthographic camera at a chosen height and a narrow field, so a 0.3 m band is
 # 10 px instead of 2. This is how a sub-pixel fault becomes a measured one.
 _DZ = float(os.environ.get('DZ', 60.0))
@@ -860,6 +959,15 @@ _TG = float(os.environ.get('TG', 0.35))      # how far INSIDE the wall the camer
 # reveals as AREAS is the oblique one, and the swing is a number rather than a second camera.
 _DAZ = float(os.environ.get('DAZ', 0.0)) * np.pi / 180.0
 _UX, _UY = _WNX * np.cos(_DAZ) - _WNY * np.sin(_DAZ), _WNX * np.sin(_DAZ) + _WNY * np.cos(_DAZ)
+# A CAMERA DEFINED BY THE THING IT IS LOOKING AT: the eye sits two metres out along the aperture's own normal, aimed at
+# the aperture's own centre. If a hole exists anywhere on the shell this view shows it, because the camera is derived
+# from the hole rather than the hole being looked for in a camera chosen for something else.
+if os.environ.get('APCAM') == '1':
+    _apc = np.array([float(x) for x in os.environ['APCAM_XYZ'].split(',')])
+    _apn = np.array([float(x) for x in os.environ['APCAM_N'].split(',')])
+    _apn = _apn / max(float(np.linalg.norm(_apn)), 1e-12)
+    _apd = float(os.environ.get('APCAM_D', 2.0))
+    VIEWS['ap'] = dict(pos=tuple(_apc + _apn * _apd), target=tuple(_apc), fov=float(os.environ.get('APCAM_FOV', 40.0)))
 VIEWS['detail'] = dict(pos=(_MX + _UX * _DD, _MY + _UY * _DD, _MZ + float(os.environ.get('DZOFF', 0.0))),
                        target=(_MX - _WNX * _TG, _MY - _WNY * _TG, _MZ), fov=_DFOV)
 

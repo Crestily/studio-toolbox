@@ -1827,3 +1827,146 @@ bounded re-measure - this is what makes the next push possible at all, since for
 (guard: estimate > 82.6 s, commit.sh:276) and --of cannot split a single pin. (b) the swing recorded and re-derived from the current
 box, with the unit target derived from swing and bound rather than written down as 47. Then the fourth: one home for a cost, so
 pin_state.json and pin_costs.json cannot disagree about test_sheet1.py again.
+
+## A floor is not a cost (2026-12-05, 01:15)
+
+LANDED: the killed bound is stored as a FLOOR. pin_costs.json holds a NUMBER for a measurement and an OBJECT for a floor:
+{"seconds": 100, "floor": true, "load": 0.96, "kills": 1, "at": ...}. A number is what a pin measured on this box; an object is the
+bound a run was KILLED at, which is a lower bound and nothing more. Storing the two in one shape is how a killed 100 s bound became
+"test_formcheck1.py costs 100 s", which then refused the very unit the number came from: the pin measures 41.5 s.
+
+  a floor is UNPLANNABLE. split_plan gives a floored pin a unit of its own and RESERVES it (nothing else is placed there), because
+  running that unit alone inside its bound IS the re-measure - a floor that shares a unit can never be re-measured, it is refused or
+  killed again and keeps its invented number forever.
+  the 30 per cent guard has nothing to compare against a floor, so the unit runs and says RE-MEASURE (not a refusal).
+  the run writes the measurement as a plain number, which CLEARS the floor.
+  --note-timeout marks only the pins in the killed unit that had no measurement (or a floor already), incrementing kills, and stamps
+  the load. A pin that already has a measurement KEEPS it: the kill is a fact about the unit's sum, not about any one member, and
+  pricing an individual pin from the bound would be the same fault in the other direction.
+  after two kills at the bound the pin is REFUSED, not re-measured a third time: two runs at the bound have both died, so the number
+  is not the fault and the PIN has to be split.
+  the budget does not hold a re-measure back: a floor unit is priced at its bound (100 s) against an 85 s budget, so the budget would
+  stop the sequence before the one unit that can turn the floor into a number, on every rerun, forever. The budget is a stopping
+  heuristic; PIN_BOUND is what bounds the unit.
+
+PROVED, in a scratch clone, all four ways: a seeded floor took a unit of its own and nothing else joined it; --check on that unit
+printed RE-MEASURE and replaced the floor with 1.56 s; --note-timeout raised kills to 2 and stamped load 0.03; --check at kills 2
+refused with the split message; and commit.sh --gates end to end printed RE-MEASURE for unit pin1, ran it (1 s, 16 assertions), and
+finished GATES COMPLETE with the floor gone.
+
+REPAIRED the live clone's table: test_formcheck1.py's 100.00 was a killed bound, so it is now a floor at 100 s, load 0.96, kills 1.
+The next run that has formcheck1 in scope re-measures it (41.5 s measured tonight) and the entry becomes a measurement.
+
+STILL OPEN, in the parent's order: (b) the 2.1x swing recorded and re-derived from the current box, with the unit target derived
+from swing and bound rather than written down; and one home for a cost, so pin_state.json and pin_costs.json cannot disagree about
+test_sheet1.py again (17.16 against 5.98).
+
+## The register is public debt, and it expires (2026-12-05, 01:19)
+
+The full-scope gate went red on core/test_sheet1.py: the file is GREEN (31 assertions execute) and the rule "a pin whose checks did not
+all execute is not a pin" counts it broken because 11 of its 42 check sites never run (lines 120, 122, 129, 130, 144, 146, 148, 151,
+164, 165, 166). c5c926a is the commit that made that fatal; the sites themselves were already unreached.
+
+Taken as expected_red.txt, on four conditions the parent set: the entry names the file, all eleven lines, the count, the commit that
+made it fatal, why they never run and who owns it; the register is PRINTED ON EVERY RUN with each entry's age and the days it has
+left; it EXPIRES (one renewal with a reason, and the second expiry is refused outright); and the eleven sites are a work item I carry,
+removed in the same commit that fixes them.
+
+The mechanism: expected_red.txt takes a fifth field (expires, YYYY-MM-DD) and an optional sixth (renewed=0/1). print_register() runs
+before any mode, prints the age from the date of the commit that made the thing red (a fact, not a date typed into the file), and
+refuses the run outright when an entry has expired or has no valid date. An exemption with no end date is a permanent hole with a date
+on it.
+
+QUEUE (ahead of anything cosmetic): give the eleven sheet1 sites their conditions so they execute, and delete the expected_red line in
+the same commit. Until then the register carries it, and every run prints it.
+
+## A named never-ran exception, with the count pinned (2026-12-05, 01:22)
+
+The register was the wrong home for sheet1 and the rot check said so: expected_red.txt is for tests that FAIL, and sheet1 PASSES (31
+assertions execute) while the never-ran rule counts it broken. So a second register, never_ran_ok.txt, for exactly that case, with the
+parent's conditions and one more of his:
+
+  path | count | the commit that made it fatal | the reason | owner | expires | renewed
+
+THE COUNT IS PINNED. Eleven unexecuted sites is the debt this repo carries; twelve is a new debt nobody decided, and an entry whose
+count is exceeded fails as loudly as an expired one. Printed on every run with its age and the days left, expiring after one renewal,
+same as the expected-red register. A change to either register file puts every pin in scope, so a register edit cannot ride in unseen.
+
+Proved both directions in a fresh clone with a one-pin gate set: registered 10 against an actual 11 printed "NEVER-RAN EXCEPTION
+EXCEEDED: 11 of 42 site(s) unexecuted against 10 registered. The hole GREW" and exited 1 with the file counted broken; registered 11
+against an actual 11 printed the exception line and finished ALL OK, 31 ASSERTIONS EXECUTED.
+
+QUEUE: the eleven sites are mine and come before anything cosmetic; the line comes out in the same commit that fixes them.
+
+## Two definitions of one set, and a scene reading SHELL (2026-12-05, 01:26)
+
+core/test_env_audit.py went red at 01:21 and green at 01:04 with no commit in between, which is what a shared working tree looks like.
+The check that failed compared 406 names read by the scenes against 405 recorded as build inputs. The name it could not name was SHELL,
+and it could not name it because the failure message carried a count and no subject - the same family as the assertion count anchored
+on the wrong neighbour. The message now prints READ BUT NOT RECORDED with the difference, permanently.
+
+THE CAUSE IS TWO DEFINITIONS OF "THE READ SET" IN ONE FILE. The fixture build read all 406 names; the proof check skipped the
+process-surroundings ones and proved 405; the count check compared those two numbers against each other. They agreed until a scene read
+a name that is also process-surroundings, and one did: scenes/twr1.py:602 reads os.environ.get('SHELL') == '1', and SHELL is in
+scenecache._AMBIENT (beside COLUMNS, HOME, HOSTNAME, LANG, LINES). The set is now computed once, where the exclusion is declared, and
+both checks consume it: 405 in the read set, 405 recorded, 1 excluded, and the exclusion is printed on every run instead of being
+invisible.
+
+THE COLLISION IS REAL AND IS NOT FIXED BY THE EXCLUSION. A scene reads SHELL as its own flag, so a build with SHELL=1 is served from a
+cache entry built with SHELL unset, because _AMBIENT keeps it out of the cut key. The exclusion is right for COLUMNS and HOME and wrong
+for a name a scene treats as a knob. Two ways out and the parent decides: twr1.py renames its flag (their file), or scenecache stops
+treating a name as ambient when a scene reads it as a build input (my file, and a cut-key semantics change).
+
+## The swing is derived, not written down (2026-12-05, 01:31)
+
+(b) landed: every measurement is now stored as a RANGE (min and max observed, with the load it was taken at), so the ratio between the
+slowest and fastest measurement of the SAME pin is recoverable. _swing() takes the median of those ratios and re-derives it on every
+run, and the plan prints it with the load at that moment and the unit target computed from it: "SWING 2.10x is the DEFAULT - no pin in
+this clone has been measured twice... with a 100 s bound a unit is safe only under 48 s". A default says it is a default; a derived
+swing says how many pins derived it. The 30 per cent rule is gone from the guard: a unit is refused when estimate x swing exceeds the
+BOUND (STUDIO_PIN_BOUND, 100 s under a 118 s window), and a unit whose worst case is within ten per cent of the bound prints NEAR THE
+BOUND, because a unit only just inside is a unit that gets killed on a bad night.
+
+## Two commits, two changes, one copied message (2026-12-05, 01:31)
+
+8139e50 and b58b758 carry nearly the same message and they are NOT the same change: 8139e50 is the floor machinery (pins.py 118 lines,
+commit.sh 32, the budget exemption for a re-measure), b58b758 is the expected-red register with its expiry (pins.py 57, log 19). The
+second message was written by appending "Plus the expected-red register" to the first one's text, which is how a log comes to advertise
+a change that no longer exists. Neither is dead history and nothing is doubled in the tree; the messages are what is wrong. Not
+rewriting history at 01:31 with nineteen agents pushing to main: this entry is the record instead, and the rule for next time is one
+message per change, written after the diff is read.
+
+## Gate and commits (2026-12-05, 01:36)
+
+Pushed: 9051787 (b, the derived swing), ebf16c5 (a scene may not read a process-surroundings name; twr1 WALL_SHELL and the new pin),
+6c32204 (the pin's asserts). The gate that cleared them: GATES COMPLETE on tree 7b69b7a7, units mesh + pin1..pin6 all green, 32 files
+and 502 assertions executed across the invocations, six units at STUDIO_PIN_UNITS=6. Origin 6c32204, HEAD 6c32204.
+
+THE RULE, as the parent put it, now standing: ONE MESSAGE PER CHANGE, WRITTEN AFTER READING THE DIFF, NOT BEFORE. A duplicate commit is
+visible in git log; a message that describes two changes as one is not, so the second failure is the worse one and the fix is to write
+the message from the diff rather than from memory of what you meant to do.
+
+## A stamp that proves nothing, closed with two checks (2026-12-05, 01:40)
+
+OBSERVED TONIGHT, and it is not an illustration of the shared-tree problem but a hole in the guarantee: my --push refused with a stale
+stamp (correct), and my commit reached origin anyway, carried inside another agent's commit.sh. So a commit can reach main with no gate
+having run on the tree that was pushed, and the stamp proves nothing, because the thing it stamped is not the thing that was pushed.
+
+1. NO MORE "git add -A". It stages every other agent's partial edits and every untracked file in a tree nineteen agents share; five
+   commits between 20:41 and 20:48 carried one agent's files under another agent's message. It is "git add -u" now: tracked
+   modifications only. A new file is staged explicitly with "git add <path>" before the script runs, and the untracked ones are NAMED
+   in the output ("NOT STAGED (untracked, NOT in this commit ...): N file(s)") rather than swept in silently.
+
+2. THE PUSH MUST BE THE COMMIT THE GATE STAMPED. --gates now writes the commit it gated to .git/studio_gate_stamp.ref, and --push
+   refuses when HEAD is not that commit, naming every commit in between and saying they were not gated by this run. It is a check, not
+   discipline, and it holds with --allow-drift too, which is exactly the case that let the ungated commit through.
+
+PROVED in a scratch clone, both: a run with one tracked edit and one untracked file committed only the tracked edit and printed the
+untracked file by name; and after --gates on 76ada0cb, an empty commit from "another agent" made --push --allow-drift refuse with
+"PUSH REFUSED: the gate stamped commit 76ada0cb and HEAD is 129bddfa. The commit(s) between them were NOT gated by this run:
+129bddf another agent's commit, ungated".
+
+WHAT THIS DOES NOT CLOSE, written down because it is the next hole: another agent's --gates run stamps THEIR tree, which contains my
+commit, and their pins are scoped to the diff against origin/main - so my files are in their scope and the mesh gate is whole-tree. The
+guarantee is therefore strong for my own push and indirect for somebody else's. Worktree-per-agent is the structural fix and it is now
+first on the queue, ahead of the eleven sheet1 sites.

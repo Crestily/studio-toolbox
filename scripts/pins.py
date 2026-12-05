@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(ROOT, 'core'))
 import pinrun                     # instruments a pin file and counts its checks AS THEY EXECUTE
 SET_FILE = os.path.join(ROOT, 'scripts', 'pins.txt')
 RED_FILE = os.path.join(ROOT, 'expected_red.txt')
+NR_FILE = os.path.join(ROOT, 'never_ran_ok.txt')
 STATE_FILE = os.path.join(ROOT, 'scripts', 'pin_state.json')
 # PER FILE, and it must stay under the 120 s call window: a bound longer than the window it is measured in can never fire. This is
 # the bound that catches a SEAM regression - test_slab1_seam is 86 per cent of the gate's total and its cost varies 78 s to over
@@ -118,7 +119,8 @@ def scope_pins(pins, base):
         return pins, [], 'git could not report the change'
     if not ch:                                   # nothing changed: there is nothing to gate, and 90 s of pins would say nothing about it
         return [], pins, 'nothing changed against %s' % base
-    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'core/pinrun.py', 'core/pin_count.py'}
+    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
+                  'core/pin_count.py', 'scripts/commit.sh', 'scripts/gate.py'}
     if ch & gate_files:
         return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
     idx = _module_index()
@@ -162,10 +164,89 @@ def expected_red():
         if not ln:
             continue
         f = [x.strip() for x in ln.split('|')]
-        if len(f) < 4:
-            raise SystemExit('expected_red.txt: needs path | commit | reason | owner, got %r' % ln)
-        out[f[0]] = dict(commit=f[1], reason=f[2], owner=f[3])
+        if len(f) < 5:
+            raise SystemExit('expected_red.txt: needs path | commit | reason | owner | expires(YYYY-MM-DD) [| renewed=0/1], got %r' % ln)
+        out[f[0]] = dict(commit=f[1], reason=f[2], owner=f[3], expires=f[4],
+                         renewed=(f[5] if len(f) > 5 else '0'))
     return out
+
+
+def _entry_age_days(commit):
+    """How old the entry is, from the date of the commit that made the thing red. An age is a fact the register can print; a
+    registration date typed into the file is a claim its owner makes."""
+    try:
+        d = subprocess.run(['git', '-C', ROOT, 'log', '-1', '--format=%ad', '--date=short', commit],
+                           capture_output=True, text=True).stdout.strip()
+        _t = time.mktime(time.strptime(d, '%Y-%m-%d'))
+        return int((time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1)) - _t) // 86400)
+    except Exception:
+        return None
+
+
+def never_ran_ok():
+    """NAMED NEVER-RAN EXCEPTIONS: a file whose unexecuted check sites are a known, counted, expiring debt.
+
+    expected_red.txt is the wrong home for this. A file registered there is expected to FAIL, and its rot check fails the gate the
+    moment it passes - which is what happened to core/test_sheet1.py, which PASSES (31 assertions execute) and is counted broken only
+    by the never-ran rule. This register is for that case, and it PINS THE COUNT as well as the file: eleven unexecuted sites is the
+    debt this repo has decided to carry, and twelve is a new debt taken without anyone deciding it. A hole that grows past its entry
+    fails as loudly as an expired one.
+    """
+    if not os.path.exists(NR_FILE):
+        return {}
+    out = {}
+    for ln in open(NR_FILE):
+        ln = ln.split('#')[0].strip()
+        if not ln:
+            continue
+        f = [x.strip() for x in ln.split('|')]
+        if len(f) < 6:
+            raise SystemExit('never_ran_ok.txt: needs path | count | commit | reason | owner | expires(YYYY-MM-DD) [| renewed=0/1], '
+                             'got %r' % ln)
+        try:
+            _n = int(f[1])
+        except Exception:
+            raise SystemExit('never_ran_ok.txt: the second field must be the COUNT of unexecuted sites, got %r' % f[1])
+        out[f[0]] = dict(count=_n, commit=f[2], reason=f[3], owner=f[4], expires=f[5],
+                         renewed=(f[6] if len(f) > 6 else '0'))
+    return out
+
+
+def print_register(reg, title='EXPECTED RED'):
+    """THE REGISTER IS PUBLIC DEBT, SO EVERY RUN PRINTS IT, green or red, with each entry's age and the days it has left.
+
+    A hole behind a green light is only hidden when nobody sees the light being green. An entry that is not printed on a passing run
+    is a private arrangement; printed on every run, it is a debt with an owner and a date. It EXPIRES: one renewal with a reason,
+    and after the second expiry the gate refuses the line, because an exemption with no end date is a permanent hole with a date on it.
+    """
+    if not reg:
+        return
+    _mid = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+    print('%s REGISTER (%d): every entry below is a hole behind a green light.' % (title, len(reg)), flush=True)
+    _bad = []
+    for _p, _e in sorted(reg.items()):
+        _age = _entry_age_days(_e['commit'])
+        try:
+            _left = int((time.mktime(time.strptime(_e['expires'], '%Y-%m-%d')) - _mid) // 86400)
+        except Exception:
+            _left = None
+        print('  %-34s %-13s %-22s owner %-10s %s' % (
+            _p, ('%d days old' % _age) if _age is not None else 'age unknown',
+            ('expires in %d d' % _left) if (_left is not None and _left >= 0)
+            else (('EXPIRED %d d ago' % abs(_left)) if _left is not None else 'NO EXPIRY DATE'),
+            _e['owner'], 'RENEWED ONCE' if _e['renewed'] not in ('', '0') else ''))
+        print('      %s' % _e['reason'])
+        if _left is None:
+            _bad.append('%s has no valid expiry date (%r); an exemption with no end date is a permanent hole' % (_p, _e['expires']))
+        elif _left < 0:
+            if _e['renewed'] not in ('', '0'):
+                _bad.append('%s EXPIRED %d day(s) ago and has already been renewed once - the gate refuses it: fix the file or remove the line' % (_p, abs(_left)))
+            else:
+                _bad.append('%s EXPIRED %d day(s) ago. It may be renewed ONCE: set the last field to 1, give a new date, and append why to the reason' % (_p, abs(_left)))
+    if _bad:
+        for _b in _bad:
+            print('EXPECTED-RED REFUSED: %s' % _b, file=sys.stderr)
+        raise SystemExit(1)
 
 
 def all_pins():
@@ -208,11 +289,77 @@ def _costs_path():
     return os.path.join(_gitdir(), COSTS_FILE)
 
 
-def _measured():
+def _load_avg():
     try:
-        return {k: float(v) for k, v in json.load(open(_costs_path())).items()}
+        return float(open('/proc/loadavg').read().split()[0])
+    except Exception:
+        return None
+
+
+def _cost_entries():
+    """EVERY COST HAS A SHAPE, AND A FLOOR IS NOT A COST.
+
+    A NUMBER is a measurement of that pin on this box. An OBJECT is a FLOOR: the bound a run was KILLED at, which is a lower bound on
+    the cost and nothing more. Storing the two in the same shape is how a killed 100 s bound became "this pin costs 100 s", which then
+    refused the very unit the number came from (test_formcheck1.py: 100.00 recorded from a kill, 41.5 s measured when it was finally
+    run alone). A number that describes a bound and is read as a measurement is the instrument talking about itself.
+    """
+    try:
+        raw = json.load(open(_costs_path()))
     except Exception:
         return {}
+    out = {}
+    for k, v in raw.items():
+        if isinstance(v, dict):
+            out[k] = dict(seconds=float(v.get('seconds') or 0.0), floor=bool(v.get('floor')), load=v.get('load'),
+                          kills=int(v.get('kills') or 1), at=v.get('at'), lo=v.get('min'), hi=v.get('max'))
+        else:
+            try:
+                out[k] = dict(seconds=float(v), floor=False, load=None, kills=0, at=None)
+            except Exception:
+                pass
+    return out
+
+
+def _measured():
+    """Measured costs only. A floor is excluded here, which is what makes a floored pin fall through to the unmeasured path in
+    split_plan and get a unit of its own - the run of that unit is the re-measure."""
+    return {k: e['seconds'] for k, e in _cost_entries().items() if not e['floor']}
+
+
+def _floor_of(path):
+    e = _cost_entries().get(path)
+    return e if (e and e['floor']) else None
+
+
+def _swing():
+    """THE BOX'S SWING, RE-DERIVED FROM THIS CLONE'S OWN RECORDS ON EVERY RUN, never a constant.
+
+    A pin's cost is a property of the pin and load is a property of the moment, so the ratio between the slowest and the fastest
+    measurement of the SAME pin is the box's swing and nothing else. It is recomputed here because nineteen agents on one core tonight
+    is not a law: if that becomes thirty, the swing grows and a target written down as "47 s" silently becomes wrong. With no pin
+    measured twice there is no evidence, and the number says so instead of passing a default off as a measurement.
+    """
+    rs = []
+    for _k, e in _cost_entries().items():
+        if e['floor']:
+            continue
+        _lo, _hi = e.get('lo'), e.get('hi')
+        if _lo and _hi and float(_hi) > float(_lo) * 1.02:
+            rs.append(float(_hi) / float(_lo))
+    if not rs:
+        return 2.1, 0
+    rs.sort()
+    return rs[len(rs) // 2], len(rs)
+
+
+def _bound():
+    """The bound a unit is actually run under. PIN_BOUND lives in commit.sh (default 100 s under a 118 s window); the env name is
+    the same one, so the plan and the guard cannot disagree about the number they are both talking about."""
+    try:
+        return float(os.environ.get('STUDIO_PIN_BOUND', '100'))
+    except Exception:
+        return 100.0
 
 
 def _fallback_cost():
@@ -259,19 +406,36 @@ def split_plan(pins, of):
     the window (so it can never fire) or so close to the real cost that a healthy run trips it - both are the same failure, arrived at
     from opposite sides. So the set is split into units that each fit a window and the bound applies per unit.
     """
-    unmeasured = [q for q in pins if _cost(q) is None]
-    heavy = sorted((q for q in pins if _cost(q) is not None), key=lambda q: -_cost(q))
+    # A FLOOR GETS A UNIT OF ITS OWN, FIRST AND UNCONDITIONALLY. Running that unit alone inside its bound IS the re-measure, and a
+    # floor that shares a unit with anything else can never be re-measured: the unit's sum is refused or killed again and the pin keeps
+    # its invented number forever. (Unmeasured pins get the same treatment only until every group has one, because there can be twenty
+    # of them; a floor is rare and it is the one that cannot be planned around at all.)
+    _floored = [q for q in pins if _floor_of(q) is not None]
+    _rest = [q for q in pins if _floor_of(q) is None]
+    unmeasured = [q for q in _rest if _cost(q) is None]
+    heavy = sorted((q for q in _rest if _cost(q) is not None), key=lambda q: -_cost(q))
     groups = [[] for _ in range(max(1, of))]
     load = [0.0] * len(groups)
+    _has_unmeasured = set()
+    _reserved = set()          # a unit that holds a floor takes nothing else: that unit is the re-measure
+    for _i, _q in enumerate(_floored[:len(groups)]):
+        groups[_i].append(_q); load[_i] += _floor_of(_q)['seconds']; _reserved.add(_i)
+    for _q in _floored[len(groups):]:      # more floors than units: they queue and the plan says so
+        _i = load.index(min(load)); groups[_i].append(_q); load[_i] += _floor_of(_q)['seconds']
+
+    def _free(cands):
+        _f = [k for k in cands if k not in _reserved]
+        return _f or list(cands)
+
     for q in heavy:
-        i = load.index(min(load))
+        i = min(_free(range(len(groups))), key=lambda k: load[k])
         groups[i].append(q); load[i] += _cost(q)
     _fb = _fallback_cost()
-    _has_unmeasured = set()
     for q in sorted(unmeasured):
         # AN UNMEASURED ITEM DOES NOT SHARE A UNIT WITH ANOTHER UNMEASURED ONE. Two unknowns in one unit are two fictions added
         # together, and the unit that the plan called 18 s then ran 65 s. Alone, the run measures it and the entry exists next time.
-        _cand = [k for k in range(len(groups)) if k not in _has_unmeasured] or [load.index(min(load))]
+        _all = _free(range(len(groups)))
+        _cand = [k for k in _all if k not in _has_unmeasured] or _all
         i = min(_cand, key=lambda k: load[k])
         groups[i].append(q); load[i] += _fb; _has_unmeasured.add(i)
     return groups, load, unmeasured
@@ -535,11 +699,14 @@ def main(argv):
         if a == '--scope':
             base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith('--') else 'origin/main'
     reg = expected_red()
+    _nrok = never_ran_ok()
     pins = all_pins() if mode == 'all' else gate_set()
     # SCOPE FIRST, THEN THE PLAN. The plan described the FULL set while --check ran the SCOPED one: commit.sh printed "pin1~73s"
     # for a unit that then executed zero files in zero seconds, because the diff touched no pin. An estimate that describes a
     # different set from the one that runs is the same fault as a bound set from an assumption - the number and the thing it
     # describes live in different places. Scope is applied once, here, before any split, so plan and check see one set.
+    print_register(expected_red())
+    print_register(never_ran_ok(), title='NEVER-RAN EXCEPTION')
     scope_note = ''
     scope_skipped = 0
     if base and mode != 'all':
@@ -560,12 +727,29 @@ def main(argv):
             _c = json.load(open(_cf))
         except Exception:
             _c = {}
+        _old = _cost_entries()
+        _marked = []
         for _q in _g:
-            _c[_q] = max(float(_c.get(_q, 0) or 0), _secs)
+            _e = _old.get(_q)
+            # A PIN THAT HAS A MEASUREMENT KEEPS IT. The kill is a fact about the UNIT's sum, not about any one member, and pricing an
+            # individual pin from the bound would be the same fault in the other direction. Only a pin with no measurement (or with a
+            # floor already) is marked: that is the one the unit could not vouch for.
+            if _e and not _e['floor']:
+                continue
+            _c[_q] = dict(seconds=_secs, floor=True, load=_load_avg(),
+                          kills=((int(_e['kills']) + 1) if (_e and _e['floor']) else 1),
+                          at=time.strftime('%Y-%m-%dT%H:%M:%S'))
+            _marked.append(_q)
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
-        print('RECORDED TIMEOUT: unit %d of %d was killed at %.0f s, so its %d pin(s) are now costed at %.0f s - a LOWER BOUND, '
-              'not a measurement: %s' % (grp, of, _secs, len(_g), _secs, ', '.join(os.path.basename(q) for q in _g)), file=sys.stderr)
-        print('the next plan will refuse this unit rather than kill it again', file=sys.stderr)
+        print('RECORDED FLOOR: unit %d of %d was killed at %.0f s (load %s). %d pin(s) had no measurement and are now FLOORS, not '
+              'costs, at "at least %.0f s": %s'
+              % (grp, of, _secs, _load_avg(), len(_marked), _secs,
+                 ', '.join(os.path.basename(q) for q in _marked) or 'none'), file=sys.stderr)
+        print('a floor is UNPLANNABLE: the next plan gives each of them a unit of its own, and running that unit is the re-measure - '
+              'what it measures replaces the floor. After two kills at the bound the pin itself has to be split.', file=sys.stderr)
+        if len(_marked) < len(_g):
+            print('the other %d pin(s) in that unit keep their MEASURED cost: %s'
+                  % (len(_g) - len(_marked), ', '.join(os.path.basename(q) for q in _g if q not in _marked)), file=sys.stderr)
         return 0
     if mode != 'list':
         pins = expand_items(pins)
@@ -578,6 +762,26 @@ def main(argv):
                 print('NO MEASURED COST in this clone (%d): %s - costed at %.1f s each for planning only; the run that touches them '
                       'measures them and writes the entry' % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured),
                                                              _fallback_cost()))
+            _fl = [(k + 1, q, _floor_of(q)) for k, g in enumerate(groups) for q in g if _floor_of(q)]
+            for _k, _q, _e in _fl:
+                print('FLOOR unit %d pin %s at_least %.0f load %s kills %d'
+                      % (_k, _q, _e['seconds'], _e['load'], _e['kills']))
+            if _fl:
+                print('A FLOOR IS NOT A COST (%d): %s. Each was recorded when a run was KILLED at its bound, so it is a lower bound and '
+                      'nothing more. A floor is unplannable: the unit that holds it runs that pin ALONE as its own re-measure, and the '
+                      'number it measures replaces the floor. Two kills at the bound and the PIN has to be split.'
+                      % (len(_fl), ', '.join(os.path.basename(q) for _k, q, _e in _fl)))
+            _sw, _sn = _swing()
+            _bd = _bound()
+            print('SWING %.2fx %s; load now %s; with a %.0f s bound a unit is safe only under %.0f s'
+                  % (_sw, ('from %d pin(s) measured more than once in this clone' % _sn) if _sn else
+                     'is the DEFAULT - no pin in this clone has been measured twice, so nothing here derived it',
+                     _load_avg(), _bd, _bd / _sw))
+            for _k, _g in enumerate(groups):
+                _w = load[_k] * _sw
+                if _w > 0.9 * _bd:
+                    print('NEAR THE BOUND: unit %d worst case %.0f s (%.0f s x %.2f) against a %.0f s bound - only just inside, so a '
+                          'bad night kills it' % (_k + 1, _w, load[_k], _sw, _bd))
             print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
             return 0
         pins = groups[max(0, min(len(groups) - 1, grp - 1))]
@@ -586,13 +790,35 @@ def main(argv):
         # because the box swings 2.1x on the same binary (nproc 1, nineteen agents).
         _window = float(os.environ.get('STUDIO_WINDOW', '118'))
         _est = load[grp - 1]
-        if _est > 0.7 * _window:
+        _guard = _est
+        _fl_here = [(q, _floor_of(q)) for q in pins if _floor_of(q)]
+        if _fl_here:
+            _q, _e = _fl_here[0]
+            if len(pins) == 1 and _e['kills'] < 2:
+                print('RE-MEASURE (not a refusal): this unit is one pin priced by a FLOOR, not a measurement - it was killed at %.0f s '
+                      'on load %s, %d time(s). Running it alone inside the full %.0f s window IS the re-measure; the number it measures '
+                      'replaces the floor.' % (_e['seconds'], _e['load'], _e['kills'], _window), file=sys.stderr, flush=True)
+                _guard = 0.0          # a floor is not an estimate, so there is nothing for the 30 per cent rule to compare
+            else:
+                print('REFUSED: unit %d of %d holds a pin whose only record is a FLOOR (killed at %.0f s on load %s, %d time(s)): %s. '
+                      'A floor is not a cost and cannot be planned around. If the unit holds more than that pin, re-plan with more '
+                      'units; if it IS that pin, two runs at the bound have both died and the PIN has to be split.'
+                      % (grp, of, _e['seconds'], _e['load'], _e['kills'], os.path.basename(_q)), file=sys.stderr)
+                return 8
+        _sw, _sn = _swing()
+        _bd = _bound()
+        _worst = _guard * _sw
+        if _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
-            print('REFUSED: unit %d of %d is annotated at ~%.0f s against a %.0f s window - within 30 per cent, so it cannot report its own '
-                  'verdict inside the window that runs it. Re-plan with more units (--of %d) rather than raising the bound.%s'
-                  % (grp, of, _est, _window, of * 2, _solo), file=sys.stderr)
+            print('REFUSED: unit %d of %d is estimated at ~%.0f s and this box swings %.2fx (%s), so its worst case is %.0f s against a '
+                  '%.0f s bound - it cannot report its own verdict inside the window that runs it. Split it rather than raising the '
+                  'bound.%s' % (grp, of, _est, _sw, ('from %d pin(s) measured more than once' % _sn) if _sn else 'a default, no pin here '
+                  'has been measured twice', _worst, _bd, _solo), file=sys.stderr)
             return 8
+        if _guard and _worst > 0.9 * _bd:
+            print('NEAR THE BOUND: unit %d of %d worst case %.0f s (%.0f s x %.2fx) against a %.0f s bound - only just inside, so a bad '
+                  'night kills it' % (grp, of, _worst, _est, _sw, _bd), file=sys.stderr, flush=True)
         print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
     for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
         if p not in pins:
@@ -629,8 +855,24 @@ def main(argv):
         # ZERO CHECK SITES AND NO NAMED EXCEPTION IS A REFUSAL, not a pass with a note: measured on a probe that executed nothing and
         # printed 0 assertions, the gate said "ALL OK, 1 FILES, 0 ASSERTIONS EXECUTED ... 1 not counted" and exited 0. A pass line over
         # a file the counter cannot see is the gate reporting its own silence. A NAMED exception (ZERO_SITE_OK) still passes.
-        if any(('NEVER RAN' in q) or ('ZERO ASSERTIONS' in q) or ('no "ASSERTIONS EXECUTED' in q) or ('ZERO check sites' in q)
-               for q in (r.get('problems') or [])):
+        _broken_now = any(('NEVER RAN' in q) or ('ZERO ASSERTIONS' in q) or ('no "ASSERTIONS EXECUTED' in q) or ('ZERO check sites' in q)
+                          for q in (r.get('problems') or []))
+        if _broken_now:
+            _nr = None
+            for _q in (r.get('problems') or []):
+                _m = re.match(r'^(\d+) of (\d+) check site\(s\) NEVER RAN', _q)
+                if _m:
+                    _nr = (int(_m.group(1)), int(_m.group(2)))
+            if _nr and rel in _nrok:
+                _want = int(_nrok[rel]['count'])
+                if _nr[0] <= _want:
+                    print('%-34s %-7s %6.2fs  NEVER-RAN EXCEPTION: %d of %d site(s) unexecuted, registered at %d - owner %s, expires %s'
+                          % (rel, r['status'], r['seconds'], _nr[0], _nr[1], _want, _nrok[rel]['owner'], _nrok[rel]['expires']))
+                    _broken_now = False
+                else:
+                    print('%-34s %-7s %6.2fs  <-- NEVER-RAN EXCEPTION EXCEEDED: %d of %d site(s) unexecuted against %d registered. '
+                          'The hole GREW: a new unexecuted site is a debt nobody decided to take' % (rel, r['status'], r['seconds'], _nr[0], _nr[1], _want))
+        if _broken_now:
             broken.append(rel)
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''
@@ -687,7 +929,16 @@ def main(argv):
         _c = json.load(open(_cf)) if os.path.exists(_cf) else {}
         for _k, _r in results.items():
             if _r.get('status') in ('green', 'red'):
-                _c[_k] = round(float(_r.get('seconds') or 0), 2)
+                _s = round(float(_r.get('seconds') or 0), 2)
+                # EVERY MEASUREMENT IS KEPT AS A RANGE, because the swing is the ratio between the fastest and the slowest measurement
+                # of the same pin and it cannot be recovered from the latest one alone.
+                _p = _c.get(_k)
+                _lo = _hi = _s
+                if isinstance(_p, dict) and not _p.get('floor'):
+                    _lo = min(_s, float(_p.get('min', _s))); _hi = max(_s, float(_p.get('max', _s)))
+                elif isinstance(_p, (int, float)):
+                    _lo = min(_s, float(_p)); _hi = max(_s, float(_p))
+                _c[_k] = dict(seconds=_s, load=_load_avg(), min=_lo, max=_hi)
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
     except Exception:
         pass
