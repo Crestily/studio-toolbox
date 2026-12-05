@@ -1658,3 +1658,28 @@ not in scripts/expected_red.txt and was not green at the baseline either. Its la
 while a timeout prints nothing. Reported to main as a repo fault: a test that finishes in 78-80 s on
 one clone and not in 180 s on another is machine-dependent, and a machine-dependent test in a gate
 blocks whoever is on the slower machine.
+
+## The four feet are a calibration object: the spread across identical copies is the extraction's error bar
+
+core/feetspread1.py, h = 0.010, mesh 61210 v / 122416 f, window +/-90 mm, MESH = triangle-plane cut
+(EXTRACTED). The four hoof FIELDS are identical (core/profile1.py), so any difference between their
+meshes is grid phase only. LAW: when the same shape is built more than once, the spread across the
+copies is the instrument's error, and every other number is read against it.
+
+  z mm | foreHoofR | hindHoofR | foreHoofL | hindHoofL | SPREAD fa  ac (max-min over 4)
+   0.5 | 124.3 108.0 | 126.2 108.0 | 124.3 108.0 | 126.2 108.0 | 1.9 0.1
+  10.0 | 146.5 129.8 | 146.4 129.8 | 146.5 129.8 | 146.4 129.8 | 0.1 0.0
+  20-90: spread 0.0 to 0.1 fa, 0.0 to 0.2 ac (full rows in feetspread1 output)
+ 100.0 | 115.3 113.1 | 115.9 113.2 | 115.3 113.1 | 115.9 113.2 | 0.6 0.1
+
+READ AGAINST IT: the across gap field-vs-mesh (+2.2 mm at 10, +9.1 mm at 100) is 10 to 90 times
+the copy spread (0.0-0.2 ac). IT IS SIGNAL, not phase noise. The 24 mm sole shortfall is also
+far outside the 1.9 mm spread: not phase, a resolution limit of a 0.5 mm sole at h = 10 mm.
+
+CORRECTION to my earlier line "foreHoofL and foreHoofR are identical, so one table": true of the
+FIELD, and the mesh column is a separate number per foot. Here L and R print identical to 0.1 mm.
+
+CAVEAT ON THE ERROR BAR ITSELF: L and R agree exactly, so the grid sits mirror-symmetrically about
+y = 0 and there are only TWO distinct phases (fore, hind), not four. The bar is a lower bound; a
+shape off the symmetry plane would read a larger spread. One reading of one grid; not run at a
+second h or a shifted origin. The error bar needs its own second setting (shift the grid origin).
