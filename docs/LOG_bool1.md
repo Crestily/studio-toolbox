@@ -1777,3 +1777,26 @@ THE GAP, stated: the buildings tower is NOT in this audit. Its builder is not on
 (scenes/bldg1.py and scenes/tower*.py belong to the tower's owner and I have not run them), so the scene main reports as broken is named
 here as unaudited rather than guessed at. Its failure signature - 0 non-manifold, 0 flipped, 16 boundary - is the same signature this
 table shows for every scene with the repair off, which is consistent with the same cause, and consistent is not measured.
+
+## 6:14 PM - the classification test does not need per-face provenance: it needs the two operands
+
+Main's criterion (6:10 PM): when a split triangle would cover a side an existing face already covers, the question is which of the two
+AGREES WITH THE PIECE'S OWN CLASSIFICATION - replace if the new one agrees and the old one does not, refuse if both agree, refuse and
+report if neither does.
+
+Working out how to implement it changed the shape of it, and for the better: inside _fix_tjunctions a split triangle is built FROM an
+existing face, so it inherits that face's winding and can never disagree with its own piece. The disagreement always lives in the
+EXISTING face E. And the question "does E belong on this surface" is exactly the classification _bool_once already computes: a kept piece
+is kept because its centroid is outside the other operand. So the test does not need per-face provenance threaded through weld and the
+filters (which was my first plan, and which would have been a wide change with its own blast radius). It needs the two operands passed
+down to the collision site, and one parity query per collision:
+
+  - classify E's centroid against the OTHER operand;
+  - E inside the other operand: E is spurious, DROP E and accept the split triangle (the hole closes, no doubling);
+  - E outside the other operand: E is legitimate, refuse the split triangle (the hole stays visible and is reported);
+  - neither answer is a coin flip: the centroid is either in or out, and if the parity test is unstable there (the centroid is within a
+    cell of the surface) that is the third case and it gets refused AND reported rather than resolved.
+
+That is a smaller change than provenance threading, it uses a test the module already trusts, and it makes the refusal a decision instead
+of a blanket rule. It is NOT implemented: the run ends with the tree clean at b0b2f6f and the audit table in place, which is the gate
+main set before anything else lands in _fix_tjunctions.
