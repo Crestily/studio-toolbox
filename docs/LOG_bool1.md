@@ -5034,3 +5034,23 @@ CRASH RUN STATUS, checkpointed as main asked: /tmp/probe/crashrun.py appends one
 with `PASS_ACCOUNTING` on and no `ValueError`. The run has NOT reached its COMPLETE line: that needs about five uninterrupted minutes,
 which no single window here provides. The guard path itself is exercised green by the L4 pin, which runs with `PASS_ACCOUNTING` on and
 measures two lost faces through the same call.
+
+## 5:50 AM - THE DELIVERY FILTER ALSO COMPARED A PARALLELOGRAM: FIXED, AND NOT THE CAUSE OF THE 4 BOUNDARY EDGES
+
+`_delivered` dropped faces with `ar = norm(cross(...)) > tol^2 * 0.01`, i.e. twice each face's area against a threshold that is an
+area, so it kept every face down to half the intended size - the pipeline was delivering debris it was designed to drop. Changed to
+`0.5 * norm(cross(...))` at 5:47 AM, as a hypothesis about perm and stack's 4 boundary edges, and measured both ways on one tree:
+
+| body | faces in | kept before | kept after | dropped before | dropped after | boundary edges before | after |
+|---|---|---|---|---|---|---|---|
+| perm | 411715 over 214 calls | 411538 | 411538 | 177 | 177 | 4 | 4 |
+| stack | 384005 over 206 calls | 383836 | 383836 | 169 | 169 | 4 | 4 |
+
+NOTHING MOVED, and the reason is measurable rather than mysterious: the band the old comparison was wrongly keeping - true area in
+(0.5 * threshold, threshold] - is EMPTY on both bodies. Counted per face over every `_delivered` call: perm 0 in the band, 177 at or
+below half the threshold, 411538 above it; stack 0, 169, 383836. There is no face in the population for the bug to act on, so the
+filter was wrong in principle and cost nothing here.
+
+CONCLUSION: the filter is fixed and it is NOT the cause of the 4 boundary edges. perm and stack keep the same known-red outcome, in
+the same words, at the same bad edge. L4 pin green 9 pass / 0 failures and the pinned contact set green 5 pass / 0 failures / 16 lost
+/ 14 unexempted on the fixed tree, both unchanged, so the change is a no-op on every body measured tonight.

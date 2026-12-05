@@ -855,7 +855,10 @@ def _delivered(V, F, tol):
     filter then reopened 12 of them, 33 -> 45)."""
     if len(F) == 0: return F
     p = V[F]
-    ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+    # TRUE AREA, NOT THE PARALLELOGRAM (measured 5:47 AM). Without the half this compares twice each face's area against a threshold
+    # that is an area, so it kept every face down to half the intended size: the pipeline was delivering debris it was designed to
+    # drop. Measured with the comparison made both ways on one tree, perm and stack, in the log entry of 5:50 AM.
+    ar = 0.5 * np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     return F[ar > tol * tol * 0.01]
 
 
