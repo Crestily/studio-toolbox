@@ -51,7 +51,11 @@ def main():
     else:
         p0 = np.array(m.TAIL_BASE, float)
     r = np.linalg.norm(V - p0, axis=1)
-    S = V[r <= near]
+    # THE ROOT REGION IS THE FIRST FEW MILLIMETRES ALONG THE PART, NOT A SPHERE AROUND ITS ORIGIN: a fan's root ring is
+    # spread laterally by half the fan's width, so a sphere of radius `near` around the root point either misses the ring
+    # or swallows the whole fan. The ring is the band of points within `near` of the NEAREST point on the part.
+    r0 = float(r.min())
+    S = V[r <= r0 + near]
     if len(S) == 0:
         print('\nno sample points within %.0f mm of the root point %s: distances run %.1f .. %.1f mm'
               % (1000 * near, np.round(p0, 4), 1000 * r.min(), 1000 * r.max()))
@@ -60,8 +64,8 @@ def main():
         return
     d = fhost(S)
     out = d > 0
-    print('\n%s part against %s: %d sample points within %.0f mm of the root (%d outside the host)'
-          % (part, host, len(S), 1000 * near, int(out.sum())))
+    print('\n%s part against %s: %d sample points in the root ring (nearest point %.1f mm from the origin, band %.0f mm)'
+          ' (%d outside the host)' % (part, host, len(S), 1000 * r0, 1000 * near, int(out.sum())))
     if out.any():
         i = int(np.argmax(d))
         print('  GAP: largest distance from the part surface to the host surface over the root region: %.2f mm'

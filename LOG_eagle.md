@@ -963,3 +963,27 @@ not two.
 into plausible geometry instead of an error. The cheapest detector was the render - a fan that is not a fan looks wrong
 long before any number does - and the cheapest confirmation was a probe that measured where the geometry actually sat
 (75.4 mm from its own root) rather than what it measured.
+
+## THE JUNCTIONS, MEASURED ON THE FIXED TREE
+
+**The tail fan is connected.** `scenes/fan_root_probe.py` (new): same probe as the wing, but for a part that is not a
+bone, with the root ring taken as the first 10 mm of the part's own geometry - NOT a sphere around its origin, because a
+fan's root ring is spread laterally by half the fan's width, so a sphere either misses the ring or swallows the fan.
+Result at EH=0.010: 68 points in the root ring, nearest point 6.9 mm from the fan's origin, **0 of 68 outside the trunk,
+root buried 33.78 mm inside.** No gap. The tail fan was never a near-miss.
+
+**The wing's gap is cell-dependent.** `humerusR` against `trunk`, root region u 0..0.30:
+
+| cell | GAP | leading edge proud | root-ring points outside |
+|---|---|---|---|
+| fine (the number quoted all night) | 30.27 mm | 24.38 mm | 157 of 224 |
+| 10.0 mm | 65.18 mm | 17.68 mm | 201 of 224 |
+
+The gap roughly doubles at the coarser cell while the leading-edge figure falls by about a quarter. The band-parameter bug
+did not touch the wing root - it is a bone, not a band - so this is the field's accuracy away from the surface plus a
+coarser ring sampling. **The near-miss is real at any cell (201 of 224 root-ring points outside), but its SIZE is not one
+number, and 30.27 mm must carry its cell from now on or be dropped.**
+
+**The sheet-to-solid item therefore reads:** one real instance (the wing root), size 30 to 65 mm depending on the cell,
+and one part wrongly accused (the tail fan, buried 33.78 mm deep). A single number that a coarser cell doubles is not a
+finding; a range with its dependence stated is.
