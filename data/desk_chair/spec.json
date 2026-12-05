@@ -1,0 +1,415 @@
+{
+ "units": "metres",
+ "pose": "rest",
+ "z_up": true,
+ "front": "+y",
+ "root": "base",
+ "parts": {
+  "hub": {
+   "link": "base",
+   "tris": 480,
+   "volume_m3": 0.0008469653948279508,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "arm0": {
+   "link": "base",
+   "tris": 1248,
+   "volume_m3": 0.0005483772060428622,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "arm1": {
+   "link": "base",
+   "tris": 1248,
+   "volume_m3": 0.0005483772060428612,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "arm2": {
+   "link": "base",
+   "tris": 1248,
+   "volume_m3": 0.0005483772060428607,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "arm3": {
+   "link": "base",
+   "tris": 1248,
+   "volume_m3": 0.0005483772060428614,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "arm4": {
+   "link": "base",
+   "tris": 1248,
+   "volume_m3": 0.0005483772060428624,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "sleeve": {
+   "link": "base",
+   "tris": 480,
+   "volume_m3": 0.0005887004362179985,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "column_inner": {
+   "link": "column_inner",
+   "tris": 160,
+   "volume_m3": 0.0001824714174015269,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "mech": {
+   "link": "seat_assy",
+   "tris": 192,
+   "volume_m3": 0.002424360669900351,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "spine": {
+   "link": "seat_assy",
+   "tris": 3200,
+   "volume_m3": 0.00027077582301304395,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "back": {
+   "link": "seat_assy",
+   "tris": 20732,
+   "volume_m3": 0.004419870650263607,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "seat": {
+   "link": "seat_assy",
+   "tris": 20732,
+   "volume_m3": 0.004923547821552392,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "fork0": {
+   "link": "fork0",
+   "tris": 2686,
+   "volume_m3": 3.947265984551476e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "wheel0": {
+   "link": "wheel0",
+   "tris": 410,
+   "volume_m3": 3.381757838576951e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "fork1": {
+   "link": "fork1",
+   "tris": 2686,
+   "volume_m3": 3.947265984551361e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "wheel1": {
+   "link": "wheel1",
+   "tris": 410,
+   "volume_m3": 3.381757838576997e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "fork2": {
+   "link": "fork2",
+   "tris": 2686,
+   "volume_m3": 3.947265984551576e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "wheel2": {
+   "link": "wheel2",
+   "tris": 410,
+   "volume_m3": 3.381757838576917e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "fork3": {
+   "link": "fork3",
+   "tris": 2686,
+   "volume_m3": 3.947265984551043e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "wheel3": {
+   "link": "wheel3",
+   "tris": 410,
+   "volume_m3": 3.381757838576967e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "fork4": {
+   "link": "fork4",
+   "tris": 2686,
+   "volume_m3": 3.9472659845516955e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  },
+  "wheel4": {
+   "link": "wheel4",
+   "tris": 410,
+   "volume_m3": 3.381757838576903e-05,
+   "closed": true,
+   "boundary": 0,
+   "nonmanifold": 0,
+   "flipped": 0
+  }
+ },
+ "joints": [
+  {
+   "name": "column_travel",
+   "type": "prismatic",
+   "parent": "base",
+   "child": "column_inner",
+   "origin_m": [
+    0,
+    0,
+    0.307
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "range_m": [
+    0.0,
+    0.1
+   ],
+   "note": "the rod rises out of the sleeve top; downward travel is not modelled (the sleeve is a solid, not a bore)"
+  },
+  {
+   "name": "seat_swivel",
+   "type": "continuous",
+   "parent": "column_inner",
+   "child": "seat_assy",
+   "origin_m": [
+    0,
+    0,
+    0.428
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "swivel0",
+   "type": "continuous",
+   "parent": "base",
+   "child": "fork0",
+   "origin_m": [
+    2.020667218593133e-17,
+    0.33,
+    0.0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "roll0",
+   "type": "continuous",
+   "parent": "fork0",
+   "child": "wheel0",
+   "origin_m": [
+    2.020667218593133e-17,
+    0.33,
+    0.024
+   ],
+   "axis": [
+    -1.0,
+    6.123233995736766e-17,
+    0.0
+   ]
+  },
+  {
+   "name": "swivel1",
+   "type": "continuous",
+   "parent": "base",
+   "child": "fork1",
+   "origin_m": [
+    -0.3138486503774007,
+    0.10197560814373267,
+    0.0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "roll1",
+   "type": "continuous",
+   "parent": "fork1",
+   "child": "wheel1",
+   "origin_m": [
+    -0.3138486503774007,
+    0.10197560814373267,
+    0.024
+   ],
+   "axis": [
+    -0.3090169943749475,
+    -0.9510565162951535,
+    0.0
+   ]
+  },
+  {
+   "name": "swivel2",
+   "type": "continuous",
+   "parent": "base",
+   "child": "fork2",
+   "origin_m": [
+    -0.19396913325651616,
+    -0.26697560814373267,
+    0.0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "roll2",
+   "type": "continuous",
+   "parent": "fork2",
+   "child": "wheel2",
+   "origin_m": [
+    -0.19396913325651616,
+    -0.26697560814373267,
+    0.024
+   ],
+   "axis": [
+    0.8090169943749473,
+    -0.5877852522924732,
+    0.0
+   ]
+  },
+  {
+   "name": "swivel3",
+   "type": "continuous",
+   "parent": "base",
+   "child": "fork3",
+   "origin_m": [
+    0.19396913325651607,
+    -0.2669756081437327,
+    0.0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "roll3",
+   "type": "continuous",
+   "parent": "fork3",
+   "child": "wheel3",
+   "origin_m": [
+    0.19396913325651607,
+    -0.2669756081437327,
+    0.024
+   ],
+   "axis": [
+    0.8090169943749476,
+    0.5877852522924729,
+    0.0
+   ]
+  },
+  {
+   "name": "swivel4",
+   "type": "continuous",
+   "parent": "base",
+   "child": "fork4",
+   "origin_m": [
+    0.31384865037740073,
+    0.10197560814373258,
+    0.0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "roll4",
+   "type": "continuous",
+   "parent": "fork4",
+   "child": "wheel4",
+   "origin_m": [
+    0.31384865037740073,
+    0.10197560814373258,
+    0.024
+   ],
+   "axis": [
+    -0.3090169943749472,
+    0.9510565162951536,
+    0.0
+   ]
+  }
+ ],
+ "clearance_mm": {
+  "axle_to_bore": 1.0,
+  "wheel_to_plate": 2.0,
+  "rod_to_sleeve": 1.0
+ },
+ "notes": [
+  "parts of one link overlap by design (arms into hub, spine into back wall, mech into seat); only cross-link pairs must clear",
+  "the seat is a shell of wall 24 mm, closed; wheels are bored annuli subtracted with bool1; forks are unions of 5 pieces (closed)"
+ ]
+}
