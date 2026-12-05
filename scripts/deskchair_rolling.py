@@ -87,7 +87,8 @@ def rolling_union_C(fa, fb, r, K=6, e=1e-3):
     re-evaluated at C each step; then d = |P - C| (Euclidean, no metric) and the cone test uses the normals AT C. Exact when the operands are true distances."""
     def f(P):
         P = np.asarray(P, float); a = fa(P); b = fb(P); m = np.minimum(a, b)
-        out = m.copy(); idx = np.where(m < r)[0]
+        out = m.copy(); idx = np.where((m > 0) & (np.maximum(a, b) < r))[0]   # a fillet adds material only OUTSIDE both operands (m > 0); inside them the field is already negative (an unguarded solve diverged to |f| ~ 1e6 there)
+        # and with c > 0 the cone needs both a, b <= r
         if len(idx):
             Q = P[idx]; C = Q.copy()
             for _ in range(K):
