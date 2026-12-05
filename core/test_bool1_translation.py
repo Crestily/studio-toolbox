@@ -1,7 +1,9 @@
-"""Translation: the same pair at three arbitrary absolute positions must give the same counts, OR the difference must be reported
-AT-FLOOR. The floor is float64: the canonical shift rounds, so the canonicalised operands differ by up to 1e-16..1e-13 relative and a
-split decision sitting on a boundary can flip. A difference at or below 1e-15 relative is AT-FLOOR - a degenerate configuration, not
-an operator defect (main's ruling, 4 Dec). Above it, this test fails.
+"""Translation: the same pair at three arbitrary absolute positions must give the same counts, OR the test reports NOT RUN. The floor is
+float64: the canonical shift rounds, so the canonicalised operands differ by up to 1e-16..1e-13 relative and a split decision sitting on
+a boundary can flip. A difference at or below 1e-15 relative means the two meshes being compared are not the same mesh, so the counts
+are not comparable: the test does NOT RUN and exits 77 (the conventional skip code), naming the reason and both numbers. A test whose
+operands differ by less than its own derived floor cannot fail, and therefore cannot pass either - reporting it as a skip keeps the count
+of tests that actually ran honest (main, 5:32 PM). Above the floor, this test fails.
 Measured on the eagle crossing pair, three positions: canonicalised geometry differs by 3.54e-15 relative to the scene scale and the
 counts differ (2/4/4 twice, 1/2/5 once), which is AT-FLOOR: the derived floor for a 3-scene-unit offset is 4 x eps x 4 = 3.55e-15.
 Run: python3 core/test_bool1_translation.py"""
@@ -40,6 +42,7 @@ floor = floor_for(max(np.abs(np.array(o, float)).max() for o in ((0, 0, 0), (0.5
 floor = floor_for(3.0, 1.0)     # offsets are in scene units below: the largest is 3 scene-lengths in z
 print('derived floor %.2e (4 roundings x eps x (3.0 + 1)), measured %.2e' % (floor, g))
 if g <= floor:
-    print('AT-FLOOR: counts differ, but the canonicalised operands differ by %.2e relative (<= %.0e): the comparison is between '
-          'slightly different meshes, so the counts are NOT comparable - reported, not a failure' % (g, floor)); sys.exit(0)
+    print('NOT RUN (skip, exit 77): counts differ and the canonicalised operands differ by %.2e relative, at or below the derived floor '
+          '%.2e. The comparison is between slightly different meshes, so the counts are NOT comparable and this test decided nothing. '
+          'It is reported as not run rather than passed.' % (g, floor)); sys.exit(77)
 print('FAIL: counts differ and the geometry differs by %.2e relative, above the derived floor %.2e' % (g, floor)); sys.exit(1)

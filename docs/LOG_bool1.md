@@ -1394,3 +1394,28 @@ TEST SET AFTER THE CHANGE: doubled, inside, fin, selfx, tangent ALL OK; subtract
 translation reports AT-FLOOR (its own rule: the canonicalised operands differ by 3.54e-15 relative against a derived floor of 3.55e-15,
 so the counts are not comparable and it is reported, not failed); stack fails on the 64x18 row, now at step 4. perm remains the
 known-failing by-design pin.
+
+## 5:32 PM - law: a repair that moves the geometry can hide the defect it avoids; and step 4 is NOT the pocket
+
+LAW (main's, from tonight's evidence): A REPAIR THAT MOVES THE GEOMETRY CAN HIDE THE DEFECT IT AVOIDS, AND IT DOES SO INVISIBLY,
+BECAUSE THE CHAIN GOES GREEN. Evidence: the 64x18 chain used to clear step 3 with a nudge of the cutter - the cutter is translated by
+up to 4e-5 x scene scale, which moves real geometry - and once the pocket peel replaced that nudge, the very next step raised the same
+1 non-manifold edge and 2 inconsistent-winding edges. The nudge did not repair step 3; it relocated the question to step 4, where it had
+been sitting unobserved for the life of the chain. A nudge is a search over positions, not a repair, and a search that finds a clean
+position has found a place where the defect is not, not a reason it was there.
+
+STEP 4 IS NOT THE SAME POCKET. Measured on the step-4 result (33188 faces, nm 1, flip 2, boundary 0): one over-used edge
+(12935,12938) carrying four faces [30823, 33178, 33186, 33187]. Normal dots between them: 30823-33178 -0.832, 30823-33186 +0.832,
+30823-33187 +0.719, 33178-33186 -1.000, 33178-33187 -0.213, 33186-33187 +0.213. So there is exactly ONE opposite-facing pair
+(33178,33186, dot -1.000), and its four outer edges land on FOUR DISTINCT neighbours [25433, 32925, 32924, 31635] - not on the same two
+faces. The closed-pocket signature therefore does NOT apply: these two faces are sewn to four different faces, which is a different
+structure from the four-blade case's pocket (whose two outer edges landed on the same pair, 25564 and 25446).
+
+WHAT THAT MEANS: the peel is COMPLETE FOR ITS OWN STRUCTURE and step 4 is a different fault that the nudge had been papering over.
+The peel's trigger must NOT be widened on this evidence - widening it to cover a structure it was not derived from would be fitting the
+repair to the symptom. The step-4 structure needs its own diagnosis.
+
+TEST REPORTING: core/test_bool1_translation.py now reports NOT RUN and exits 77 (the conventional skip code) when the canonicalised
+operands differ by at or below the derived floor - 3.54e-15 measured against 3.55e-15 - instead of reporting "AT-FLOOR, not a failure".
+A test whose operands differ by less than its own floor cannot fail and therefore cannot pass; counting it as passed leaves a green suite
+carrying a test that decided nothing. The skip names both numbers so the count of tests that actually ran is honest.
