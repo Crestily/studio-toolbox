@@ -29,6 +29,13 @@ no image model, no training and no reference tracing: reference images are only 
   `--record`/`--compare` catch a later stage silently overwriting an earlier stage's array), `pins.py` (pin gate:
   refuses a push when a pin that was green at the recorded baseline is red now),
   the sheet builders, the mesh/viewer exporters, the recovery helpers.
+- `engine/` - the branching-structure side of the toolbox, and two instruments that live with the structure they check:
+  `graph.py` (`Graph`: nodes with parent/r0/r1, edges, columns; `terminal_radius()` - every terminal leaf must taper below a
+  declared fraction of its parent's radius, the check that found the tree's blunt stub at 0.329 m on a 0.454 m trunk, with the
+  leaf's radius, its parent's, the ratio and the coordinate on every offender), and `thresholds.py` (`REC`: every threshold
+  comparison recorded with its margin, ranked by how close it came, and its state - IN CHARGE, MARGINAL, DEAD BY MARGIN
+  (evaluated, never within an order of magnitude) or DEAD BY PATHWAY (declared, never evaluated) - two faults with two different
+  fixes, never merged, plus the coverage line so an empty scan cannot read as clean).
 - `archive/` - every older tree and every recovery bundle, moved here and never deleted: `v1`, `v3`,
   `g`, `s2`, `core3_tree`, `core4`, `fit`, `r3`, `restored`, `viewer`, `bundles`, `RECOVERED`,
   `snapshots`, `r3_restore`, and the pre-wipe source listings.

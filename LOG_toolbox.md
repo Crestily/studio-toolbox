@@ -328,3 +328,21 @@ parameter it ACTUALLY used, before and after, and refuses if it did not move); a
 refusal nobody can act on (resolution_floor was rep['sheets']['verdict']); every corner, inside or outside, needs a declared
 radius of at least two cells (8 mm refused at 1.78, 9 mm accepted at 2.00; a zero-radius inside junction at 0.82); and a
 tolerance is a zero the build can reach or it is a defect report about the extractor.
+
+## 16:23 - the margin instrument gets a home and a pin (engine/thresholds.py)
+Parent order, with the tree's own case behind it: TIP_VMIN looked inert only because the run was building a different tree; once
+the right tree was built the comparison sat at 0.2x of its threshold, i.e. crossed constantly, and the parameter was in charge
+all along. A single "inert" verdict would have retired a parameter that was doing the work.
+engine/thresholds.py now separates the two faults and never merges them: DEAD BY PATHWAY (declared, never evaluated - nothing
+reached it, and no threshold change can help) against DEAD BY MARGIN (evaluated, never within an order of magnitude of its line).
+declare() is what makes the pathway case visible at all, since the recorder cannot miss what it was never told about. taxonomy()
+and counts() give the state per comparison and the coverage line; report() prints state and crossed counts beside the margin and
+ends with "NO COMPARISONS RECORDED - nothing was checked, which is not a clean bill" rather than an empty table. A non-finite
+value or threshold is REFUSED, not recorded: nan > t is False and min(inf, nan) is inf, so a nan would have been filed as a 100x
+inert margin.
+Pinned in core/test_thresholds.py (gate set) with a controller and an inert parameter known in advance: a comparison straddling
+0.5 on every evaluation is IN CHARGE (min ratio 0.10, crossed 3 of 4), a comparison 100x from its line is DEAD BY MARGIN, a
+declared-but-never-evaluated one is DEAD BY PATHWAY, an undeclared unevaluated name is unknown rather than dead, always-past is
+flagged without the report deciding which fault it is, the coverage counts every state, the controller ranks above the inert one,
+nan/inf are refused with no row left behind, and reset clears declarations as well as rows.
+README gains the engine/ entry (graph.terminal_radius and thresholds.REC).
