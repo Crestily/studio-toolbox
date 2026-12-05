@@ -243,3 +243,29 @@ The canonical-origin translation in `_bool_once` is 0.477662 on the perm operand
 seven instrument faults were caught the same way: by a value that looked like a constant rather than a distribution. The check costs ten
 seconds - compare the band the table sits in with the constants the stage already uses - and it would have caught three of the seven
 before they reached a report.
+
+## F9. A CLOSURE CHECK AT EVERY STAGE BOUNDARY, IN AND OUT, NOT AT PASS EXIT
+
+THE RULE: in any pipeline that is supposed to preserve an invariant (closed, manifold, watertight), assert the invariant on the way
+IN and on the way OUT of every stage boundary, and record both numbers. A boundary is any function that takes a body and returns a
+body. One count in, one count out, per stage, per run. A stage that receives an open body is not being tested by its output count
+alone, and a pipeline whose first closed body appears halfway down has not been measured at all above that point.
+
+WHY IT IS A RULE AND NOT A HABIT: a fault one level upstream is invisible at the boundary below it, and it presents as a fault in
+whatever stands at that boundary. This lane spent nineteen hours measuring one pass exit. Every count taken there - refusals, swaps,
+coverage, tiling, debts, the five-bucket attribution - was correct and was measuring the wrong level. The check that would have
+caught it is a boundary count on the way IN, which costs one line and one number.
+
+### Instance
+1. trim/boolean-surface lane, 2026-12-05 08:37: 84 stage-boundary measurements at `_cleanup`'s entry on the perm operand show the
+   body arriving at 304 to 981 open half-edges on 849 to 3149 faces. The t-junction pass closes 88 to 99 per cent of them and the
+   residue at exit (4 to 100) tracks WHICH WAY THE PASS EXITED - converged exits leave at most 9, non-converged exits leave 10 to
+   100 - rather than the geometry it was handed. Closedness is manufactured inside the pass, never inherited from upstream, so the
+   boolean's output can only be as closed as a heuristic repair's stopping policy makes it. Nineteen hours of measurement at the
+   exit boundary could not have found this, and one inbound count did.
+
+### Corollary
+A boundary whose IN count is never zero is not a repair boundary, it is a construction boundary. If a pipeline relies on a repair
+pass to close what construction left open, the repair's exit policy is part of the pipeline's correctness and must be stated as
+such, not filed under cleanup. Diagnostics for this rule ship off by default (`STAGE_TRACE`), because a diagnostic must never slow
+the pipeline.

@@ -5707,3 +5707,58 @@ been looked at in this lane at all.
 WHAT THIS DOES NOT SAY: that the t-junction rules are innocent. They change how many inherited open edges survive (shape 2 moves all
 twelve numbers), so they act on the inherited set. But they do not create it, and no rule inside this pass can close a hole it did not
 open unless it is allowed to re-tile inherited boundary, which is a different and larger change.
+
+## 8:37 AM - STAGE-BOUNDARY BISECTION: NO STAGE TURNS CLOSED INTO OPEN, BECAUSE NO STAGE UPSTREAM IS EVER CLOSED
+
+WHAT WAS MEASURED. `_cleanup` is the only path into `_fix_tjunctions`, so it is the whole upstream of the pass. `STAGE_TRACE`
+(env, off by default) now prints the boundary-edge count at the two boundaries before the pass - weld-out and degenerate-filter-out -
+and `CLEANUP_TRACE` already prints the pass's own exit plus the two post-repair filters. Run on the perm operand, all six orders,
+ladder and retry: 84 `_cleanup` entries measured, 84 weld-out counts, 84 filter counts, every pass exit and its reason.
+
+THE INBOUND NUMBERS. Boundary edges at weld-out, on bodies of 849 to 3149 faces: **304 to 981. Never zero. Never small.** The lowest
+ratio is 0.12 of the face count (304 on 2512), the highest 0.74 (829 on 1113). Three chains quoted verbatim from the trace:
+
+    3144 faces, bnd 970  -> degen filter drops 1, bnd 971  -> pass examines 1020 open half-edges, makes 392 splits, 7 REMAIN
+    1113 faces, bnd 829  -> degen filter drops 0, bnd 829  -> pass examines 892, makes 344, 10 REMAIN (rolled-back)
+     884 faces, bnd 363  -> degen filter drops 35, bnd 404 -> pass examines 1012, makes 367, 100 REMAIN (rolled-back)
+
+THE PASS CLOSES 88 TO 99 PER CENT OF WHAT IT IS HANDED: 970 to 7, 961 to 9, 960 to 8, 829 to 10, 816 to 18, 830 to 7. It is not
+failing. It is doing the closing, and the residue is what it did not finish.
+
+THE ONLY STAGE UPSTREAM THAT MEASURABLY OPENS ANYTHING IS THE PRE-REPAIR DEGENERATE FILTER, and it opens 1 to 41 edges across the
+four entries where it dropped anything (1 face to +1, 35 faces to +41). The count goes up, never down. That is a real but small
+contributor: it cannot account for a body that arrives at 970.
+
+SO THE BISECTION'S ANSWER IS THE ONE MAIN NAMED AS THE FALLBACK: **none of the stages turns a closed body into an open one, because
+no stage upstream of the t-junction pass ever has a closed body.** `_cleanup`'s input is a triangle soup assembled from
+independently split pieces of A and B; welding it at `tol` produces a surface whose seams are open by construction, because the
+pieces were never given a shared vertex set. Closedness does not exist anywhere upstream of the pass. It is MANUFACTURED inside it.
+
+The hole is in the COMPOSITION: `_split_pieces` emits non-conformal pieces and delegates closure entirely to a repair pass, so the
+pass is load-bearing for the boolean's correctness rather than for cleanup. And once that is true, the pass's stopping policy is
+part of the boolean's correctness:
+
+| pass exit | residue left (open half-edges) |
+| no-splits-found (converged) | 4, 4, 6, 7, 7, 7, 8, 9 |
+| rounds-exhausted | 8, 18, 33, 55, 56, 68, 99 |
+| rolled-back | 10, 10, 13, 33, 70, 100 |
+
+THE RESIDUE IS SET BY WHICH WAY THE PASS EXITS, NOT BY THE GEOMETRY IT WAS HANDED. Every converged exit leaves at most 9; every
+non-converged exit leaves 10 to 100, and the two worst residues in the whole run (99, 100) come from a body that arrived at 363 and
+404 boundary edges, i.e. the *cleanest* inbound bodies produced the *worst* residues, because the pass rolled back its own splits on
+them. That is the mechanism naming itself, and it is the last thing this lane needed to know about where the hole is.
+
+WHAT THIS MEANS FOR EVERY EARLIER NUMBER: they were all taken at the pass exit, where a body that arrived 97 per cent open and a body
+that arrived 99 per cent open look identical. The attribution (INHERITED dominating, refusals zero) is correct and now explained:
+the open edges at exit belong to faces no rule touched, because the rules had nothing to split there - the seam they could not close
+is the seam the split stage emitted.
+
+WHAT IT DOES NOT SAY: that the boolean can be made closed by changing the pass. A pass that closes 99 per cent of a 970-edge inbound
+seam is already near the limit of what a heuristic repair can do; the closure has to be produced where the pieces are cut, or the
+composition has to accept that this boolean's output is closed only to a residue and say so. That is a design decision above this
+lane, and it is the first item of the defect summary.
+
+INSTRUMENT NOTE: the trace does not label its calls with the order, so the tables above are aggregates over all 84 entries plus
+verbatim chains, not a per-order matrix. Labelling costs one line (order id passed into `_cleanup`) and was not added because the
+aggregate already answers the question. All of it is behind `STAGE_TRACE`, default off: the shipped path is unchanged, and the perm
+gate prints the same six numbers as before the patch.
