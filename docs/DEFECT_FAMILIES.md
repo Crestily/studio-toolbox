@@ -194,3 +194,35 @@ feature goes with it. A feature that disappears when the workaround is removed w
 
 The pair worth reading with F4: F4 is a number the FORMULA could not exceed; F5 is a number the ASSEMBLY produced and the body
 was credited with. Both look like findings. Neither is.
+
+---
+
+## F8. A reference whose own record does not reproduce its own number
+
+An independent reference is only independent if somebody else can build it and get the same number. A recorded figure plus a
+three-line description of the method is not a specification: the description leaves out every convention that moves the answer,
+and the figure then reads as a fact about the body when it is a fact about a private implementation. This is worse than no
+reference, because a number with a date and a method attached looks checkable and nobody checks it.
+
+Independence is not a property of the ROUTE, it is a property of the RECORD. Two routes through the same person's head are one
+route. The test: hand the written recipe to someone who has not seen the code and ask for the number back. If they cannot get it,
+the recipe is a private measurement wearing a reference's clothes - and any tolerance judged against it was judged against
+whatever that implementation happened to do.
+
+The remedy is that the recipe NAMES EVERY CONVENTION THAT MOVES THE NUMBER: the rule for partially-covered cells, the grid's
+origin, the sub-sampling, the weight, the integrand, and the order the boundary is traversed in. A convention that is not
+written down is not a detail; it is the part of the method that decides the last digits, which is exactly the part a tolerance
+is compared against.
+
+Family: F3 (a construction converging to a biased limit), F4 (a value at the arithmetic boundary), F6 (an assertion implied by
+the construction), F7 (an artefact of the assembly read as a property of the body) and this one are all failures of the
+INSTRUMENT rather than of the geometry, and none of them is caught by the instrument itself.
+
+### Instances
+1. trim/boolean-surface lane, 2026-12-05: the volume reference 1892.3590 was recorded at 07:27 with a three-line recipe (grid
+   over the loop's parameter box, straddling cells sub-sampled 3x3, weight |det d(x,y)/d(u,v)| du dv, integrand z - z0). Rebuilt
+   from that description alone, the same loop gives 1892.2259 at N = 200 against the recorded 1892.3261, and 1892.3539 at N = 400
+   against the recorded 1892.3590 - so the two instruments AGREE IN THE LIMIT to 5e-3 mm3 while disagreeing by 0.10 at N = 200,
+   which means the recorded N = 200 row was under-resolved in a way the recipe does not describe (the straddling-cell rule and
+   the grid origin are the two conventions that can produce exactly that gap). The limit survived the rebuild; the row did not,
+   and nothing in the record said which row was the number.

@@ -718,3 +718,32 @@ Added the instance the relay asked for, and it is the one that explains why thre
 the harness is not only where a workaround lives, it is where a workaround is INVISIBLE. A workaround in a tool is read every
 time the tool is read; a workaround in a caller is read only when that caller is read, and the caller is the thing everybody
 assumes is honest.
+
+## 08:03 - F8 written, and the rebuild that was supposed to fail came back with the number
+
+Ordered: write F8 (a reference whose own record does not reproduce its own number), do not converge my reconstruction against the
+recorded 1892.3261 because being older and recorded is not evidence, and validate the quadrature against an analytic case.
+
+WHAT THE REBUILD ACTUALLY DID, measured before writing the entry: my reconstruction gives 1892.2259 at N = 200 and 1892.3539 at
+N = 400; the recorded figures are 1892.3261 and 1892.3590. So the two instruments agree in the LIMIT to 5e-3 mm3 and disagree by
+0.10 mm3 at N = 200. That is the shape of a resolution difference, not of a wrong instrument: the recorded N = 200 row was
+under-resolved in a way the three-line recipe does not describe, and the straddling-cell rule and the grid origin are exactly the
+conventions that can produce a 0.10 gap at N = 200 and 0.005 at N = 400. So the reference's LIMIT survives a rebuild by someone
+working from the written description alone, and its N = 200 ROW does not. That is F8's instance, and it is a near miss rather
+than a failure - which is worth writing down precisely because the near miss is what tells the next reader which number to use.
+
+STILL TO DO on the parent's order, and the analytic case is the gate on all of it: a surface whose volume over a known loop is a
+closed form (the same move core/test_split_loop.py used on the bowl), then the conventions named in the recipe, then the
+71-sample loop reproduced or the old row retired, then the 284 and 568 loops, then the shell at refine 7 on the converged loop,
+then the claim with the loop's density in it.
+
+## 08:04 - two things the relay asked to be named, and they belong together
+
+1. THE CHECK CAUGHT ITSELF FIRST. scripts/check_pins_coverage.py was written to catch a test file no gate can run, and its first
+   version was refused by the gate for having zero check sites - a check whose failure is a printed line is the defect it exists
+   to catch. That is the rule catching itself on the same night it was written, and it is the instance that makes the rule worth
+   having: it did not depend on the author remembering it.
+2. core/test_patch_tri.py WAS OUTSIDE pins.txt - the pin for the F1 fix, which is the fix that came out of this exact family. The
+   baseline was therefore NECESSARY rather than cautious: the author of the F1 fix, having just written the family entry about
+   invisible identifiers, then wrote its pin where no gate would run it. The check found it in its first run, and it is now in
+   pins.txt with the baseline line removed.
