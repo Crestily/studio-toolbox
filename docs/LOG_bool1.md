@@ -3679,3 +3679,30 @@ not the repair's.
 
 NOT OBTAINED: the per-loop dihedral angle and distance to the nearest contact. The probe printed the sizes and then stopped silently before
 the per-loop geometry, twice. The failure is in the print loop, not in the measurement - the same probe computes the sizes fine and takes 12 s.
+
+## 12:27 AM - PER-LOOP GEOMETRY: THREE SEPARATE FAULTS, AND ONE OF THEM IS FAR FROM THE CUT
+
+(The print loop had been dying silently on `(ctr - Ps[:,0]) @ nt.T`, a 360000 x 360000 matrix - 1 TB - and stderr was piped into tail. Fixed
+with einsums; 12.9 s.)
+
+  LOOP 189  centroid (3.60, 0.86, 32.97)   EXTENT 31.088 m   stone plane 3.37e-04   cutter plane 0.573   angle 86.5 deg
+  LOOP   6  (16.38,-5.14,32.42) extent 0.514  stone 0.00e+00  cutter 2.11e-02  angle 88.8
+  LOOP   6  (-9.82, 7.35,32.42) extent 0.514  stone 1.78e-15  cutter 2.11e-02  angle 85.0
+  LOOP   6  (15.02,-7.44,33.53) extent 0.514  stone 1.78e-15  cutter 6.90e-02  angle 88.0
+  LOOP   6  (16.39,-5.09,33.53) extent 0.514  stone 0.00e+00  cutter 6.90e-02  angle 88.9
+  LOOP   6  (-9.70, 7.37,33.53) extent 0.521  stone 3.55e-15  cutter 2.10e-02  angle 89.3
+  LOOP   6  (-8.46, 9.52,33.56) extent 0.399  stone 0.00e+00  cutter 4.36e-02  angle 88.1
+  LOOP   3  (19.78,-9.19, 0.56) extent 0.487  stone 3.55e-15  cutter 0.764   angle 82.7
+  LOOP   3  (-0.16,17.33,95.24) extent 0.401  stone 0.00e+00  cutter 3.72    angle 43.8
+
+THREE SEPARATE FAULTS:
+1. THE 189-LOOP IS A 31-METRE SEAM, not a window rim: 189 edges over 31.088 m is 165 mm per edge, at z 32.97 (the cut's level), 0.34 mm
+   from a stone plane. A dropped rim around one opening would be a closed curve a few metres across; this is the tunnel torn open along its run.
+2. THE SIX 6-EDGE LOOPS ARE THE PINNED DEFECT AT SCALE: every one exactly on a stone plane (0.00 or 1.8e-15), at the cutter's floor and head
+   heights 32.42 and 33.53, 0.51 m across. Six coplanar contacts, six hexagonal holes, 24 of the 231 edges.
+3. THE TWO 3-EDGE LOOPS ARE NOWHERE NEAR THE CUT: (19.78,-9.19,0.56) is 0.764 m from the nearest cutter plane and (-0.16,17.33,95.24) is
+   3.72 m away at z 95, 62 m above the cut. Neither is on the cut surface. If they are not already in the stone operand, the subtract is
+   opening holes in geometry the cutter never touches - a far-field failure, distinct from both of the others.
+
+NOT ANSWERED: whether the 189-loop's endpoints all lie on one surface, and whether there is a ring of missing faces just inside it. Both are
+one pass over /tmp/repairoff.pkl and matter less now that the loop is 31 m long rather than an opening's outline.
