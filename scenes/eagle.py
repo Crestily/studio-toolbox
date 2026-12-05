@@ -274,7 +274,17 @@ WING_ROOT = dict(shoulder=(0.060, 0.050, 0.330), elbow=(0.048, 0.215, 0.326), wr
                  hand=(-0.018, 0.530, 0.310))
 
 
-_EGG = egg()
+# A MODULE THAT BUILDS ITS OBJECT AT IMPORT CHARGES EVERY IMPORTER. egg() runs a sweep, and at module level it made
+# `import scenes.eagle` cost over 110 s - enough that a probe, a renderer or a test that only wants one function from
+# this file was killed before its own first line ran. The shape is built on first use instead.
+_EGG = None
+
+
+def egg_shape():
+    global _EGG
+    if _EGG is None:
+        _EGG = egg()
+    return _EGG
 
 
 def wing_plan(c0, c1, k0, k1, cam=0.05, m=32, flip=False):
@@ -309,7 +319,7 @@ def bones():
     # the trunk: one cross-section, its size read off u, so the breast, the waist and the shoulder shelf are the
     # section law rather than a second surface. w is the vertical half-size (B), h the lateral one (N).
     b.append(S.Bone('trunk', [(-0.095, 0, 0.235), (-0.010, 0, 0.283), (0.060, 0, 0.315), (0.105, 0, 0.335)],
-                    trunk_section, shape=lambda u: np.repeat(_EGG[None], len(np.atleast_1d(u)), 0)))
+                    trunk_section, shape=lambda u: np.repeat(egg_shape()[None], len(np.atleast_1d(u)), 0)))
     b.append(S.Bone('neck', [(0.092, 0, 0.328), (0.122, 0, 0.372), (0.146, 0, 0.410)],
                     neck_section, parent='trunk'))
     tp = np.array([(-0.093, 0, 0.237), (-0.250, 0, 0.178), (-0.410, 0, 0.108)])
@@ -506,9 +516,6 @@ def tail_fan_carrier(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, 
       - thickness: the same lens profile as a function of u and v.
     """
     import inherit1 as I
-    if int(os.environ.get('ETAILCARRY', '1')):
-        return tail_fan_carrier(n=n, L=L, W=W, th=th, gap=gap, spread=spread, stagger=stagger, droop=droop,
-                                nu=nu, nv=nv)
     droop = TAIL_DROOP if droop is None else droop
     p0 = np.array(TAIL_BASE)
     p1 = np.array([-0.410, 0.0, 0.108]); p1 = p0 + (p1 - p0) * TAIL_SCALE
@@ -555,6 +562,9 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
     and separated in RANK along the plane's normal by rank*(th + gap) - an offset family, so crossing is impossible
     by construction (inherit1's from_carrier form with a flat carrier). Root overlap and tip separation are printed:
     a row that closes at the root and opens at the tip is what a fan is."""
+    if int(os.environ.get('ETAILCARRY', '1')):
+        return tail_fan_carrier(n=n, L=L, W=W, th=th, gap=gap, spread=spread, stagger=stagger, droop=droop,
+                                nu=26, nv=8)
     droop = TAIL_DROOP if droop is None else droop
     p0 = np.array(TAIL_BASE)
     p1 = np.array([-0.410, 0.0, 0.108]); p1 = p0 + (p1 - p0) * TAIL_SCALE
@@ -679,19 +689,37 @@ def wing_primaries_carrier(n=6, L=0.300, W=0.055, th=0.0012, gap=0.0002, spread=
     return out
 
 
-NET, V, F = build()
-EXTRA_PARTS = (eye_parts() if STAGE >= 2 else [])
-if STAGE >= 1 and TAIL_FAN:
-    EXTRA_PARTS = EXTRA_PARTS + tail_fan()
-if STAGE >= 3 and PRIMARIES:
-    EXTRA_PARTS = EXTRA_PARTS + (wing_primaries_carrier() if PRIM2 else wing_primaries())
-if SOCKET > 0 and STAGE >= 2:
-    for s2 in (1.0, -1.0):
-        NET.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),
-                         np.array([SOCKET, SOCKET, SOCKET]), 0.003))
-    V, F = NET.mesh()
+def _build_once():
+    """A MODULE THAT BUILDS ITS OBJECT AT IMPORT CHARGES EVERY IMPORTER.
+
+    This file used to run build() at module level, so `import scenes.eagle` cost over 110 s - every probe, renderer and
+    test that wanted one function from here was killed before its own first line ran. The build now happens on the first
+    access to NET, V, F or EXTRA_PARTS, through the module __getattr__ below, and costs exactly what it costs to build.
+    """
+    if 'NET' in globals():
+        return
+    net, v, f = build()
+    parts = (eye_parts() if STAGE >= 2 else [])
+    if STAGE >= 1 and TAIL_FAN:
+        parts = parts + tail_fan()
+    if STAGE >= 3 and PRIMARIES:
+        parts = parts + (wing_primaries_carrier() if PRIM2 else wing_primaries())
+    if SOCKET > 0 and STAGE >= 2:
+        for s2 in (1.0, -1.0):
+            net.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),
+                             np.array([SOCKET, SOCKET, SOCKET]), 0.003))
+        v, f = net.mesh()
+    globals().update(NET=net, V=v, F=f, EXTRA_PARTS=parts)
+
+
+def __getattr__(name):
+    if name in ('NET', 'V', 'F', 'EXTRA_PARTS'):
+        _build_once()
+        return globals()[name]
+    raise AttributeError(name)
 
 if __name__ == '__main__':
+    _build_once()
     net = NET
     print('stage %d wing %s: %d bones, %d verts, %d faces, volume %.5f m3, build h %.4f'
           % (STAGE, WING, len(net.bones0), len(V), len(F), S.volume(V, F), H))

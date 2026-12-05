@@ -808,3 +808,30 @@ where the failure can be, and for a rectangle under a relative rotation that par
 render was killed at 112 s with no sheet written. The carrier fan is verified through `scenes/tail_probe.py`, which
 re-derives the frame instead of importing the scene. **The scene itself has not been rendered with ETAILCARRY=1 yet, and
 is not reported as built.**
+
+## THE SCENE NO LONGER BUILDS ITSELF AT IMPORT
+
+`scenes/eagle.py` ran `NET, V, F = build()` at module level, so `import scenes.eagle` cost over 110 s and every probe,
+renderer and test that wanted one function from the file was killed before its own first line ran. That is the second
+victim in one night of A MODULE THAT BUILDS ITS OBJECT AT IMPORT CHARGES EVERY IMPORTER. The build is now behind
+`_build_once()`, reached through the module's `__getattr__` on the first access to `NET`, `V`, `F` or `EXTRA_PARTS`.
+`egg()` is lazy the same way.
+
+Measured: `import scenes.eagle` **0.075 s** (was over 110 s). A probe can now import the scene and call one function.
+
+## THE FAN IN THE SCENE IS THE CARRIER'S
+
+`EH=0.006 ETAILCARRY=1 python3 scenes/eagle.py`:
+`tail fan on its carrier: 9 rectrices as BANDS on one carrier 284 mm wide (the fan, not one vane); lift to 11.2 mm;
+end radii 263..385 mm` - then `stage 5 wing spread: 37 bones, 20986 verts, 42021 faces, volume 0.00857 m3, build h 0.0060`,
+bbox length 0.563, height 0.464, width 1.075. The object builds with the general fan in it. `ETAILCARRY=0` restores the
+hand-built fan.
+
+## A SWEEP OF A MODULE CONSTANT IS NOT A SWEEP
+
+I ran a validation of the corner-rise predictor across fan steps (20, 46, 80 deg) by setting `FR_SPREAD` between calls
+and got **844 crossing points at every fan step** - identical numbers, because `feather_row` reads its parameters into
+module constants AT IMPORT and setting the environment afterwards changes nothing. The predictor is therefore
+**unvalidated across fan steps**; the one carrier it was fitted on (46 deg, 9 vanes) is the only evidence for it.
+Fitting a law on one configuration and then "validating" it by moving a knob that is not connected is the same fault
+class as the centre-line probe: plausible, consistent, and measuring nothing.
