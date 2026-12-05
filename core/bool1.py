@@ -678,8 +678,18 @@ def _fix_tjunctions(V, F, tol, rounds=6):
                     splits.setdefault(int(bnd[k] // 3), []).append((int(bnd[k] % 3), int(v), t)); found += 1
         if not found: break
         keep = np.ones(len(F), bool); new = []
+        for f in splits: keep[f] = False
+        # A SPLIT MUST NOT EMIT A TRIANGLE THAT ALREADY EXISTS. Measured 6:09 PM: this function took the 2 over-used edges the weld leaves
+        # and produced 104, every one a same-direction doubling, and the duplicate-triple filter downstream then deleted BOTH copies of
+        # the identical triples it emitted, turning a doubled face into a hole (45 faces removed, 49 boundary edges left beside the 37
+        # over-used ones). The check is index-level, against the faces that are staying plus the ones already added in this round: no
+        # coordinate moves, and the downstream filter has nothing left to delete.
+        _have = set(); _dir = set()
+        for _tr in F[keep]:
+            _have.add((int(min(_tr)), int(np.median(_tr)), int(max(_tr))))
+            for _i in range(3): _dir.add((int(_tr[_i]), int(_tr[(_i + 1) % 3])))
+        _skipped = 0
         for f, lst in splits.items():
-            keep[f] = False
             tris = [tuple(F[f])]
             for _e, v, _t in lst:
                 for ti, tr in enumerate(tris):
@@ -690,7 +700,18 @@ def _fix_tjunctions(V, F, tol, rounds=6):
                         if 1e-9 < t < 1 - 1e-9 and np.linalg.norm(V[v] - (pa + t * ab)) <= tol and v not in tr:
                             tris[ti] = (a, v, c); tris.append((v, b, c)); done = True; break
                     if done: break
-            new += tris
+            for tr in tris:
+                _k = (int(min(tr)), int(np.median(tr)), int(max(tr)))
+                # a triangle that already exists, OR one that would cover a side of an edge another face already covers in the same
+                # direction, is a doubling of the surface and not a repair of a crack: refuse it, and let the crack stay visible.
+                if _k in _have or any((int(tr[_i]), int(tr[(_i + 1) % 3])) in _dir for _i in range(3)):
+                    _skipped += 1; continue
+                _have.add(_k)
+                for _i in range(3): _dir.add((int(tr[_i]), int(tr[(_i + 1) % 3])))
+                new.append(tr)
+        if _skipped and not QUIET_RETRY:
+            print('bool1: _fix_tjunctions skipped %d split triangle(s) that already existed as faces (a split that would have doubled '
+                  'the surface on the same side of an edge)' % _skipped, file=__import__('sys').stderr)
         F = np.vstack([F[keep], np.array(new, np.int64).reshape(-1, 3)])
     return V, F
 
