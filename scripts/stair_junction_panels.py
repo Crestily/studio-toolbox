@@ -102,12 +102,13 @@ def render(meshes, own, ctr, frame_m, cell, out_png, head, note, bar_m=0.05):
     im = Image.fromarray((img * 255).astype(np.uint8)).convert('RGB')
     d = ImageDraw.Draw(im)
     x0, y0 = 26, im.height - 40
-    d.rectangle([x0, y0, x0 + bar_m * scale, y0 + 5], fill=(20, 20, 22))
+    L = int(round(bar_m * scale))
+    d.rectangle([x0, y0, x0 + L - 1, y0 + 5], fill=(20, 20, 22))   # PIL fills both ends: L-1 px is exactly L
     d.text((x0, y0 - 20), '%.0f mm = %.0f px   (%.0f px/m, frame %.2f m)'
            % (bar_m * 1000, bar_m * scale, scale, frame_m), fill=(20, 20, 22), font=SP._font(14, True))
     SP.stamp(im, head, '', note)
     im.save(out_png)
-    check_bar(out_png, x0, y0 + 2, bar_m * scale)
+    check_bar(out_png, x0, y0 + 2, L)
     return scale
 
 

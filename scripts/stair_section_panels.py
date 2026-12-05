@@ -26,6 +26,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), HERE, os.path.join(ROOT, 'scenes')]
 
+import repair_force            # noqa: E402  forces bool1's repair ON; see scripts/repair_force.py
+from repair_capture import build_capturing, repair_line   # noqa: E402
+
 import formcheck1 as FC          # noqa: E402
 import stair_pass as SP          # noqa: E402
 import stair_rail as R           # noqa: E402
@@ -224,14 +227,24 @@ def render(parts, ctr, frame_m, cell, out_png, head, notes, az_deg=35.0, bar_m=0
         lines += wrap(n_, f_note, im.width - 20)
     lh = 16
     note_top = im.height - 10 - lh * len(lines)
+    x0, y0 = 26, note_top - 26
+    # THE CAPTION BAND IS OPAQUE, and it is not cosmetic. Two things depend on it: the caption has to be readable where
+    # the subject fills the frame, and the scale bar's read-back scans a row for dark pixels - over dark geometry that
+    # scan measures the geometry, not the bar (contact sheet read 132 px against 130). The band is drawn before the text
+    # and the bar, and the measurement region already stops above it.
+    band_top = y0 - 26
+    d.rectangle([0, band_top, im.width, im.height], fill=(242, 242, 242))
+    d.line([(0, band_top), (im.width, band_top)], fill=(196, 196, 192), width=2)
     for k, line in enumerate(lines):
         d.text((8, note_top + lh * k), line, fill=(105, 105, 112), font=f_note)
-    x0, y0 = 26, note_top - 26
-    d.rectangle([x0, y0, x0 + bar_m * scale, y0 + 5], fill=(20, 20, 22))
+    # PIL's rectangle fills BOTH endpoints, so a bar drawn to x0 + L is L + 1 px long and every scale bar on every sheet
+    # from this function overstated its own length by 1 px. Draw L - 1 px so the bar is exactly the length it states.
+    L = int(round(bar_m * scale))
+    d.rectangle([x0, y0, x0 + L - 1, y0 + 5], fill=(20, 20, 22))
     d.text((x0, y0 - 20), '%.0f mm = %.0f px   (%.0f px/m, frame %.2f m)'
            % (bar_m * 1000, bar_m * scale, scale, frame_m), fill=(20, 20, 22), font=f_bar)
     im.save(out_png)
-    check_bar(out_png, x0, y0 + 2, bar_m * scale)
+    check_bar(out_png, x0, y0 + 2, L)
     region = (40, y0 - 32)     # the caption band is excluded from any measurement, and its height is asserted
     return scale, region
 
@@ -245,7 +258,9 @@ def main():
     ap.add_argument('--max-edge', type=float, default=0.012)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    solid, info, parts = R.build('coarse', union=False)
+    (solid, info, parts), btext = build_capturing(lambda: R.build('coarse', union=False))
+    REPAIR = repair_line(btext)
+    print('REPAIR VERBATIM: ' + REPAIR)
     BH = build_hash(parts)
     fj = os.path.join(ROOT, 'renders', 'stair_rail', 'p01_1a8318f6', 'fourview', 'fourview.json')
     if os.path.exists(fj):
@@ -298,13 +313,14 @@ def main():
         s, region = render([(rail[0], rail[1][sel_r], own_r), (post[0], post[1][sel_p], own_p)],
                        ct, 0.26, a.cell, png,
                        'stair_rail   pass 01   SECTION   post %d into the rail   build %s' % (a.post, BH),
-                       ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
+                       [REPAIR,
+                        'SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
                         'union could not show this - the post is embedded in solid rail.',
                         'post top 13.07 mm above the rail underside, 36.93 mm below its top, 8.08 mm inside the rail '
                         'surface (10.00 mm above the tangency level).',
                         'post cut plane 0.2 mm (0.6 px) nearer the viewer than the rail face it reads over: sub-pixel, '
                         'cannot bias a reading.',
-                        'rail top 0.8996 m above the nosing line (0.4 mm under the 0.900 datum) - out of frame here.'],
+                        'rail top 0.899641 m above the nosing line, vertically (0.4 mm under the 0.900 datum) - out of frame here.'],
                        az_deg=az)
         print('section_top   scale %.0f px/m   post %.0f px wide' % (s, 0.024 * s))
         print('   rail cut: %d loops, edges %s, area %.6f m2' % (len(rail[3]['loops']),
@@ -336,7 +352,8 @@ def main():
         s, region = render([(tread[0], tread[1][sel_t], own_t), (post[0], post[1][sel_p], own_p)],
                        cb, 0.26, a.cell, png,
                        'stair_rail   pass 01   SECTION   post %d into tread %d   build %s' % (a.post, a.post, BH),
-                       ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
+                       [REPAIR,
+                        'SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
                         'union could not show this - the post base is embedded in solid tread.',
                         'post base 20.00 mm below the tread top, inside the 40 mm plate.',
                         'post cut plane 0.2 mm (0.6 px) nearer the viewer than the tread face it reads over: sub-pixel.'],

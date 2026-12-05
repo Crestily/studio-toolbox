@@ -1,11 +1,74 @@
 {
+ "repair": "bool1: REPAIR applied to a defective result: +3 faces, volume change 2.05e-16 relative (raw defects 0 non-manifold / 0 flipped / 9 boundary); every count after this line is the repair's, not the build's",
+ "hash8": "2d995239",
+ "left": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
+ "boundary_stages": {
+  "stair": {
+   "boundary": 0,
+   "nonmanifold": 0,
+   "stage": "post-repair"
+  },
+  "rail": {
+   "boundary": 0,
+   "nonmanifold": 0,
+   "stage": "post-repair"
+  },
+  "assembly": {
+   "boundary": 0,
+   "nonmanifold": 0,
+   "stage": "post-repair",
+   "tris": 25722
+  },
+  "posts": {
+   "boundary": 0,
+   "nonmanifold": 0,
+   "stage": "post-repair"
+  }
+ },
+ "front": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
+ "right": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
+ "back": {
+  "scale_px_per_m": 221.7,
+  "projected_extent_m": 3.9702
+ },
  "sheet": {
-  "path": "/tmp/fv_new/four_view.png",
+  "path": "/tmp/fv_new2/four_view.png",
   "size": [
    1040,
-   1070
+   1230
   ],
   "cell": 1000
  },
- "hash8": "96d7bb06"
+ "counters": {
+  "repair_on": {
+   "union_calls": 1,
+   "retries": 0,
+   "defects": null,
+   "repair": {
+    "faces": 3,
+    "dv": -1.1102230246251565e-16,
+    "rel": 2.049552393130584e-16,
+    "before": [
+     0,
+     0,
+     9
+    ]
+   }
+  },
+  "repair_off": {
+   "retries": 4,
+   "defects": 6,
+   "defects_raw": 9,
+   "message": "bool1"
+  }
+ }
 }

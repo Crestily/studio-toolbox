@@ -364,3 +364,46 @@ It arrived between 6:46 and 6:49, in commits pulled in by this agent's own rebas
 A PROVENANCE GATE PROVES WHERE A NUMBER CAME FROM, NOT THAT ITS SOURCE STILL EXISTS. The four sheets of the set were
 drawn from build 96d7bb06 and that statement is still true, but 96d7bb06 cannot currently be produced, so the set is
 FROZEN, not current. No sheet in this project may be assumed to match HEAD.
+
+## 19:15 - the repaired build, and three instrument faults it exposed
+
+BUILD. hash 2d995239, 25722 tris (assembly), deterministic over three consecutive builds. The union that builds the stair
+raises with REPAIR_ON_DEFECT off and closes with it on; every sheet in the set is now drawn with the repair forced, and
+carries the repair's own line verbatim:
+  "bool1: REPAIR applied to a defective result: +3 faces, volume change 2.05e-16 relative (raw defects 0 non-manifold / 0
+   flipped / 9 boundary); every count after this line is the repair's, not the build's"
+
+THE REPAIR DID NOT MOVE THE OBJECT. Plan section at z = 1.885 on this build: newel 0.037905, treads 0.670972, rail
+0.011428, 5 posts x 0.000447, total 0.722541 m2 - identical to six decimals to the superseded 96d7bb06 set. Same areas,
+different triangulation. A reader can suspect a volume delta; matching areas to six decimals cannot be argued with.
+
+THE UNION, INSTRUMENTED RATHER THAN INFERRED. Repair on: ONE union call, ZERO retries, the repair closes the first
+attempt (raw 9 boundary edges on 6903 tris -> 6906 tris, boundary 0). Repair off, same scene: 4 retries, and the ladder
+keeps its BEST rung, 6 boundary edges on 6564 tris, not the last attempt. So the ladder is not accumulating damage - it
+simply never runs when the repair is on. The nine boundary counts I first recorded (9, 6, 12, 9, 15, 23, 41, 70, 108) are
+candidates inside ONE pass, not rungs of a ladder. A sequence is not a progression until the code path that produced it is
+named.
+
+INSTRUMENT FAULT 1: THE SCALE BAR WAS ONE PIXEL LONG ON EVERY SHEET. PIL fills both endpoints, so a bar drawn to x0 + L is
+L + 1 px while the caption states L. Three call sites (stair_section_panels.render, stair_fourview.render_view,
+stair_junction_panels). At 312 px/m that is 0.8 per cent of the bar; at 222 px/m the rounding absorbed it. THE READ-BACK
+PASSED BECAUSE IT SHARED THE ASSUMPTION: an inclusive scan of an L+1 bar against a stated length that rounds to L gives
+zero difference. A check that shares an assumption with the thing it checks cannot find an error in that assumption. Bars
+are now drawn L - 1 and checked against L; the four-view re-read 111/111, the plan sheet 62/62.
+
+INSTRUMENT FAULT 2: THE CAPTION WAS OVER THE GEOMETRY AND THE BAR OVER DARK PIXELS. On tight frames the text was
+unreadable and the bar read-back measured the geometry (132 px against 130). The caption band is now opaque, drawn before
+the text and the bar, with the measurement region stopping above it.
+
+INSTRUMENT FAULT 3: THE REPAIR LINE WENT TO STDERR, so a contextlib.redirect_stdout capture reported "no repair applied"
+on a build that had just printed one. scripts/repair_capture.py redirects file descriptors 1 and 2 together.
+
+CONTACT SHEET: NOT EVIDENCE YET. The frame is now built from the two datums and nothing else - 1.250 m - and both datums
+are asserted inside it with margin >= 0.025 m; the assertion fires on nothing. The read-back comes back 0.0355 m against
+0.8996 m because the tread column at r = 0.90 lands where the frame's dark geometry sits and it reads the wrong edge. The
+script now exits non-zero instead of printing a plausible number.
+
+ARITHMETIC: vertical rail top minus nosing 0.899641 m. Perpendicular to the rail's AXIS 0.832498 m - 67.1 mm lower, a
+DIFFERENT quantity, labelled "not a height" on the sheet. Perpendicular to the tread's own face is still unmeasured; the
+face must be selected by CONTAINING the datum in plan, not by centroid distance, and when it is found its normal, area and
+centroid go beside the number.
