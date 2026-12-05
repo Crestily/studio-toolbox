@@ -614,6 +614,40 @@ THE CLAIM, written as a claim with its reference, its tolerance and its commit:
   check 0.40 s. Reference: the quadrature 1892.3590 (07:27), which shares none of this mesher's machinery. Tolerance: 0.5 mm3,
   written before the measurement at 05:42 and never moved. Commit: this one.
 
+
+### 08:12 - THE VOLUME HALF OF THAT CLAIM IS WITHDRAWN. The topological half stands.
+
+A correction directly beneath the claim above, because a reader who stops at the claim is now misinformed.
+
+THE VOLUME HALF IS WITHDRAWN. The claim's reference is the quadrature, and the quadrature is FIRST ORDER on a case whose answer is
+known: a plane z = z0 + k*u with (x, y) = (u, v) over the disc of radius 0.5 centred at u = 1 has the closed form k*c*pi*r^2 =
+0.785398163, and the quadrature gives errors +3.060e-02 / +1.700e-02 / +9.502e-03 at N = 50 / 100 / 200 - ratios 0.55, first
+order, 1.21 per cent of the closed form at N = 200 (scripts/test_quad_analytic.py, in the gate). A reference that cannot resolve
+the quantity to better than about 1 per cent on a case where the answer is known cannot adjudicate a 0.5 mm3 tolerance on a body
+of 1892 mm3. So "within 0.5 mm3 of an independent quadrature" is NOT a statement this lane can make tonight, and the 0.1876 mm3
+at refine 7 is a comparison between the mesher and a reference whose own error is of the same order - not evidence about the
+body's volume.
+
+THE TOPOLOGICAL HALF STANDS, and it is not affected by any of this: zero boundary edges, zero non-manifold edges, zero flipped
+edges and closed True at every refinement level from 1 to 7 are measured against the MESH ITSELF. No reference is involved, no
+quadrature, no second route - the edges are counted. That half of the claim is measured, not adjudicated.
+
+THE HONEST SENTENCE UNTIL THE REFERENCE IS FIXED: the shell is CLOSED, and its volume is NOT YET ADJUDICATED. The first is a fact
+about the mesh; the second is a fact about the instrument.
+
+AND THE LESSON, which is about ORDER rather than about this defect: the analytic case found the reference's defect in ONE RUN, and
+the reference had already adjudicated two claims tonight (the volume at 07:31 and again at 07:48). The analytic case belongs at the
+START of an instrument's life, not at the end of its first night, and F8's remedy therefore belongs at authoring time rather than
+at review time: the conventions are named when the instrument is written, and the closed form is built before the instrument is
+used to judge anything.
+
+WHAT I WILL BUILD, stated before building it, with the target: the straddling-cell rule cannot be fixed by finer sub-sampling - a
+fixed 3x3 sub-sampling estimates the covered fraction of a boundary cell to O(h/3), which gives O(h) on the total and is exactly
+the 0.55 measured. So the replacement is a BOUNDARY-CONFORMING rule: clip the loop polygon against each grid cell (Sutherland-
+Hodgman) and integrate over the clipped polygon with a Gauss rule, so no cell is ever partly counted by sampling. TARGET, stated
+before the run: ratio about 0.25 between successive N and error at N = 200 under 1e-4 on the 0.785 closed form (under 0.013 per
+cent). If the conforming rule does not reach that, the grid is not the answer and the next move is an exact moment-based area
+integral per clipped cell, which is available because the integrand is polynomial in uv for the test case.
 WHAT IT DOES NOT COVER, and this has to be in the record before anyone reads the claim as general:
 1. ONE BODY, ONE SURFACE PAIR. One hills surface against one plane, one loop, one wall height. Nothing here says a shell closes
    on a chair's seat pan, a fillet, or a loop with several components or holes.

@@ -218,6 +218,14 @@ Family: F3 (a construction converging to a biased limit), F4 (a value at the ari
 the construction), F7 (an artefact of the assembly read as a property of the body) and this one are all failures of the
 INSTRUMENT rather than of the geometry, and none of them is caught by the instrument itself.
 
+F8 ATTACHES TO F3 AND IS NOT A SIBLING OF IT. F3's test is "get the same quantity by a second route sharing none of the method's
+machinery and compare the LIMIT". F8 is the condition under which that test means anything: the second route has to be
+REBUILDABLE from its record, or the project has one instrument written down twice and believes it has two. A project that adopts
+F3 without F8 will do exactly that. Read every claim in this project about an independent reference through both, including the
+ones made tonight: the volume quadrature and the mesher were written by the same person within a few hours of each other, so their
+agreement is evidence only to the extent that the quadrature's record is rebuildable and that it reproduces a case whose answer
+nobody in the project wrote - and the analytic case below shows it does not.
+
 ### Instances
 1. trim/boolean-surface lane, 2026-12-05: the volume reference 1892.3590 was recorded at 07:27 with a three-line recipe (grid
    over the loop's parameter box, straddling cells sub-sampled 3x3, weight |det d(x,y)/d(u,v)| du dv, integrand z - z0). Rebuilt

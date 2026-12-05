@@ -55,8 +55,17 @@ def main():
     print('assertion (inside the shell tolerance on a closed form) is NOT made, because the rule does not meet it yet - writing it')
     print('here red would be a pin that lies about what passes, and writing it green at a tolerance picked to fit would be the')
     print('number chosen to match the measurement.')
+    order = abs(vals[2] - exact) / abs(vals[1] - exact)
+    print('')
+    print('ORDER: %.3f per doubling (a second-order rule gives about 0.25; the measured rule gives 0.55, FIRST order).' % order)
+    print('An error that shrinks while this ratio stays at 0.55 is not progress, and the assertions below make that unmissable.')
+    # 1. refining N must reduce the error: N is a refinement axis at all
     assert abs(vals[1] - exact) > abs(vals[2] - exact), 'refining N did not reduce the error, so N is not a refinement axis'
-    assert abs(err) < 2e-2, 'the O(h) bias is larger than the recorded 9.5e-3: %.3e at N=200' % err
+    # 2. THE BIAS MUST NOT GROW: 9.5e-3 at N=200 was the recorded value when this pin was written
+    assert abs(err) < 2e-2, 'the O(h) bias grew past the recorded 9.5e-3: %.3e at N=200' % err
+    # 3. THE ORDER MUST NOT DEGRADE: the rule is first order today (0.55). If that ratio climbs toward 1 the rule is losing
+    #    convergence, which is a worse failure than a large error and has to be caught as its own event.
+    assert order < 0.7, 'the error ratio per doubling is %.3f: the rule has lost convergence, not merely accuracy' % order
     print('test_quad_analytic: ok (the bias is recorded, not excused)')
 
 

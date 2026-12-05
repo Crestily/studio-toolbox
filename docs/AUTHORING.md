@@ -657,3 +657,14 @@ Specify a mapping instead, band by band: each band's wavelength and amplitude, t
 edge <= wavelength/6, and the cost of that carrier. The level names then say what the form is for; the mapping says what mesh
 each band needs, and a model whose bands need different carriers is a model whose final mesh is set by its finest band, not
 by its primary form.
+
+## A claim about what a file contains is written after a grep of the file, not from the intent to edit it
+
+A commit message said "F8 attaches to F3 in the family file" when the edit had silently failed to apply - the patch matched on
+wrapped text that the file did not contain, and nothing in the toolchain complained. The record then asserted a state the tree did
+not have, which is F8 (a reference whose own record does not reproduce its own number) applied to a commit message.
+
+The guard is one line and it is mechanical: after any edit that a message, a log entry or a report claims was made, grep the file
+for the new text and print the count. An edit that returns successfully is not an edit that applied. This belongs in the same pass
+as the assertion-count line and the pins-coverage check: the record has to be checked against the tree, because the intent to
+change a file is indistinguishable from the change once the sentence describing it has been written.
