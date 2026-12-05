@@ -2212,3 +2212,19 @@ attached. The base is 40 mm inside the body and fine.
 THE RULE, and it is general: a sheet that leaves a body must CROSS the skin transversally and clear it by more than one
 cell on both sides. A sheet that grazes the surface at half a cell produces pinches at every vertex along the graze,
 and no amount of work on the sheet's shape can fix it - the fix is depth, not form.
+
+## Two standing rules from the exam, written down so the next body inherits them (Saturday 5 December, 01:04)
+
+1. A SHAPE MEASUREMENT RIDES WITH THE TOPOLOGY AUDIT ON EVERY BODY. Every topology test we own proves closure and none
+of them can see form: a claw 35 % too long, hooking at 24 deg, passes closed, chi +2, 0 degenerate and analytic volume.
+So the audit carries a measured-shape line beside the topology line, not a later correction.
+
+2. THE CLAW SHAPE ITEM, made falsifiable rather than "make it better":
+   - the bend is DISTRIBUTED along the claw with the tightest curvature in the last third; a single kink at any angle
+     is the wrong construction, not merely too small an angle;
+   - the hallux claw to a 48 mm chord (it is 61.4 now, 35 % long, and the hallux is the diagnostic claw);
+   - the forward claws KEEP their 47-49 mm chords - against a 60.5 mm middle toe that ratio is plausible.
+   - the side view is not the judge (the toes are near-coplanar and collapse into one tube); the three-quarter and
+     underside views discriminate. On a sheet for the user, pose the foot in GRASP, never flat.
+
+QUEUE, in order: rump pinches (measured, fix not yet applied), handle count, wing tips as explicit solids, claw shape.
