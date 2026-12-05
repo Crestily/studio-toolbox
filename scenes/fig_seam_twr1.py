@@ -35,16 +35,20 @@ for k, (nm, P, per, n, m, dev, n0, pier_fixed) in enumerate(rows):
     dr.line([(ox + S / 2, oy + S / 2), tuple(tip)], fill='#c00', width=3)
     dr.text((ox, oy - 20), nm, font=F3, fill='black')
     dr.text((ox, oy + S + 4), 'P %.2f   n %d   m %.4f (%+.2f%%)' % (per, n, m, dev), font=F2, fill='black')
-    dr.text((ox, oy + S + 22), 'every pier 0.600   |   fixed mode n %d, pier %.3f' % (n0, pier_fixed), font=F2, fill='#555')
+    used = 0.600 if abs(dev) <= 2.0 else pier_fixed
+    dr.text((ox, oy + S + 22), 'pier used %.3f   |   other mode n %d, pier %.3f' % (used, n0 if abs(dev) <= 2.0 else n, pier_fixed if abs(dev) <= 2.0 else 0.600), font=F2, fill='#555')
 tx = 2 * PITCH + 30
 dr.text((tx, 56), 'stretched module (chosen)', font=F1, fill='black')
 for i, (nm, P, per, n, m, dev, n0, pier_fixed) in enumerate(rows):
     dr.text((tx, 84 + i * 22), nm.split('  ')[0], font=F2, fill='#333')
-    dr.text((tx + 80, 84 + i * 22), 'n %d   module %.4f m   %+.2f%%   pier 0.600' % (n, m, dev), font=F2, fill='black')
-dr.text((tx, 196), 'constant module (reported, not chosen)', font=F1, fill='black')
+    if abs(dev) <= 2.0:
+        dr.text((tx + 80, 84 + i * 22), 'n %d   module %.4f m   %+.2f%%   pier 0.600' % (n, m, dev), font=F2, fill='black')
+    else:
+        dr.text((tx + 80, 84 + i * 22), 'n %d   NOT USED: %+.2f%% is over the 2%% line' % (n, dev), font=F2, fill='#c00')
+dr.text((tx, 196), 'constant module (used where the stretch is over 2%)', font=F1, fill='black')
 for i, (nm, P, per, n, m, dev, n0, pier_fixed) in enumerate(rows):
     dr.text((tx, 224 + i * 22), nm.split('  ')[0], font=F2, fill='#333')
-    dr.text((tx + 80, 224 + i * 22), 'n %d   module 3.0000 m   seam pier %.3f m' % (n0, pier_fixed), font=F2, fill='black')
+    dr.text((tx + 80, 224 + i * 22), 'n %d   module 3.0000 m   seam pier %.3f m%s' % (n0, pier_fixed, '   <- drum 4 uses this' if abs(dev) > 2.0 else ''), font=F2, fill='#333' if abs(dev) > 2.0 else '#999')
 dr.text((tx, 330), 'rule: n = largest count with a non-negative pier at the nominal', font=F2, fill='#555')
 dr.text((tx, 348), 'module, then m = (P - 2.400 - 0.600) / (n - 1) so the seam pier', font=F2, fill='#555')
 dr.text((tx, 366), 'equals 0.600 exactly. floor(P / module) is one short on drums 1 and 4:', font=F2, fill='#555')
