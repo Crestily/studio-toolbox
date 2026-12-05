@@ -1775,3 +1775,37 @@ The min_width table I ran before that is invalid: the scene's bump_departures ca
 patch had no assert and did not match), so all three settings were the same run. Same class as GROUND='0'. The
 parameter now reaches the engine, and the parent's self-similarity argument stands on its own: the bump's reach is
 2.7 stem diameters at every station, so a minimum reach would only scale a self-similar feature into another.
+
+## p85/p86 - the twig detail inset, and the sampling rule that made every twig dotted
+
+**The inset is the same geometry under a camera fitted to a world sub-box**, not a crop of a big image: cropping keeps
+the pixel, so a twig stays sub-cell. `--inset x0,x1,y0,y1,z0,z1` replaces the framing box, faces are subset by centroid
+inside the box plus a 0.15 m apron, and the density follows the finer pixel. General: any subject, any box.
+
+| pass | frame | px/m | box | twig floor 8 mm | point spacing | points |
+|---|---|---|---|---|---|---|
+| p83 inset (first try) | 1400x1400 | 308.5 | 2.6 m, thick branches in it | 2.5 px | 1.0 px | 384k |
+| p84 inset | 1400x1400 | 485-559 | 1.6 m, twig only | 4.5 px | 0.9 px | 152k |
+| p85 inset (of record) | 1400x1400 | 406.8 | 2.2 m, twig fan + its fork | 3.3 px | 0.52 px | 348k |
+
+**THE DOTTED TWIGS WERE A SAMPLING RULE, NOT ONLY A SCALE PROBLEM.** `dens = (ppm/2)^2` gives a 2 px point spacing and
+the splat is 1 px, so any tube thinner than about 2 px renders as dashes with gaps. Measured in the same box: at
+DENS_TWIG 4 the twigs came out as separated dashes that read as loose rods; at DENS_TWIG 16 the same box is continuous.
+The rule now: **an inset samples at `(ppm/1.3)^2`, i.e. spacing at or under the pixel**, and the four-view at 33 px/m
+runs at DENS_TWIG 16 / DENS_FINE 20. p86 is the four-view at the final scale with that spacing.
+
+**The twig mesh is connected.** 22,660 verts, 44,696 tris, 156 connected components (faces sharing a vertex), longest
+component spans 6.98 m, median 1.26 m. So a stroke that enters and leaves an inset frame is a crop through a chain, not
+a loose segment.
+
+**Sub-cell regime, as main stated it.** Twig tip radius sits on the floor TIP_RC x TIP_VMIN = 0.004 m, so a tip is
+3.3 px across at 407 px/m and 0.26 px at 32.9 px/m. At ship scale that is invisible; in the inset it reads as a flat cut
+end. A tip taper to ~0 over the last 1-2 cm would fix it and is general (no branch kind named); NOT DONE, needs a decision
+on the taper length.
+
+Build reproducibility: two consecutive builds give 92,037 verts and mesh sha8 0ae97877. One earlier print in the same
+config showed 91,845 verts; I could not reproduce it and nothing rests on it.
+
+**Collar, read from the four-view at the final scale (p86), not from p81.** Front 32.9 px/m, side 33.4, back 32.9, top
+38.4. Stem alone (p82) has no step: flare, slow waver over the lower half, mild swells where the heavy laterals leave.
+In the four-view the same junctions read as swells, not kinks. BUMP_H stays 0.12.

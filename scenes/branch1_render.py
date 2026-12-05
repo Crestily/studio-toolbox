@@ -120,13 +120,33 @@ def main():
     lo, hi = pts.min(0), pts.max(0)
     print('subject bounds %s .. %s  size %s' % (lo.round(2), hi.round(2), (hi - lo).round(2)))
 
+    # INSET. A detail view is the SAME geometry under a camera fitted to a world-space sub-box, so the pixel is
+    # finer instead of the object being fatter: a twig 8 mm across is 0.5 px on a 23 m tree at 120 px/m and 5 px
+    # on a 1.4 m box at 800 px/m. The box is general (any subject, any box); geometry outside it is not drawn.
+    INSET = opt.get('--inset')
+    if INSET:
+        b = [float(v) for v in INSET.split(',')]
+        if len(b) != 6:
+            raise RuntimeError('--inset wants x0,x1,y0,y1,z0,z1')
+        lo = np.array([min(b[0], b[1]), min(b[2], b[3]), min(b[4], b[5])])
+        hi = np.array([max(b[0], b[1]), max(b[2], b[3]), max(b[4], b[5])])
+        keep = ((pts >= lo - 1e-9) & (pts <= hi + 1e-9)).all(1)
+        pts = pts[keep]
+        print('INSET BOX %s .. %s  size %s  %d of the subject\'s points inside' %
+              (lo.round(2), hi.round(2), (hi - lo).round(2), len(pts)))
+
     # azimuth/elevation per view name; the camera itself is fitted to this subject and this frame
-    ANG = {'three4': (37.0, 9.0), 'side': (90.0, 4.0), 'front': (0.0, 4.0), 'back': (180.0, 4.0), 'top': (0.0, 88.0), 'low': (60.0, -6.0)}
+    ANG = {'three4': (37.0, 9.0), 'side': (90.0, 4.0), 'front': (0.0, 4.0), 'back': (180.0, 4.0), 'top': (0.0, 88.0), 'low': (60.0, -6.0),
+           'inset': (0.0, 4.0), 'locator': (0.0, 4.0)}
     for vn in views:
         az, el = ANG.get(vn, (37.0, 8.0))
         view = frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
         ppm = px_per_metre(view, H)
-        dens = (ppm / 2.0) ** 2 * 1.15
+        # SAMPLING RULE. dens = (ppm/2)^2 gives a 2 px point spacing; a splat is 1 px, so a tube thinner than
+        # about 2 px renders as a dotted line at any scale (measured: a twig at 559 px/m came out as dashes with
+        # gaps and looked disconnected; the same box at 4x the density is continuous). For an inset the spacing
+        # must be at or under the pixel: dens = (ppm/1.3)^2.
+        dens = (ppm / (1.3 if INSET else 2.0)) ** 2 * 1.15
         V, N, C, SP = [], [], [], []
         # SUB-PIXEL RULE. A twig 2.2 mm across on a 12 m tree at 44 px/m is 0.098 of a pixel wide: it cannot be
         # drawn as a tube at this frame, and meshing it finer changes nothing (measured: 6.2x the vertices for an
@@ -137,6 +157,19 @@ def main():
                       'secondary': 2.0, 'primary': 1.5, 'stem': 1.5, 'collar': 1.5}
         for k in names:
             v, f = mod.MESHES[k]
+            if INSET:
+                # MESH ONLY WHAT IS IN THE BOX. The pixel is finer, the object is not fatter, so the density per
+                # square metre rises with ppm^2: sampling the whole subject at inset density is 20M+ points and an
+                # OOM (measured: exit 137 at 1.4k/1400). Subsetting the faces first keeps the cost at the area on
+                # screen. Faces are kept by centroid within the box plus a 0.15 m apron so edges do not open up.
+                cen = v[f].mean(1)
+                inb = ((cen >= lo - 0.15) & (cen <= hi + 0.15)).all(1)
+                f = f[inb]
+                if not len(f):
+                    continue
+                used = np.unique(f)
+                remap = -np.ones(len(v), int); remap[used] = np.arange(len(used))
+                v, f = v[used], remap[f]
             P, Nn, sp = sample(v, f, dens * DENS_SCALE.get(k, 2.0))
             V.append(P); N.append(Nn); C.append(np.tile(mod.COLORS.get(k, mod.DEFAULT_COLOR), (len(P), 1))); SP.append(np.full(len(P), sp))
             print('  %-10s %8d pts  spacing %.4f' % (k, len(P), sp))
@@ -145,6 +178,11 @@ def main():
         sc, zz = project(view, V, W, H)
         m = (sc[:, 1].min() / H, 1 - sc[:, 1].max() / H, sc[:, 0].min() / W, 1 - sc[:, 0].max() / W)
         print('view %-7s %.1f px/m  %d points  margins T/B/L/R %.3f %.3f %.3f %.3f' % (vn, ppm, len(V), *m))
+        if INSET:
+            import json as _json
+            _json.dump(dict(px_per_m=round(ppm, 1), box=[float(x) for x in INSET.split(',')], view=vn,
+                            w=W, h=H, points=int(len(V)), spacing_median_px=round(float(np.median(SP)) * ppm, 2)),
+                       open('/tmp/inset_ppm.json', 'w'))
         if min(m) < 0.03:
             print('  WARNING: subject within 3%% of the frame edge; a base measurement would not be valid')
         kw = dict(mod.CLAY_KW)
