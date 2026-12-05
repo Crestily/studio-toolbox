@@ -351,7 +351,35 @@ PHASED = {
 }
 
 
-def run(rel):
+def expand_items(pins):
+    """One ITEM per phase for a phased pin: 'core/test_slab1_seam.py::a'. THE SUM IS NOT THE COST - the phases measure 38 + 44 + 27 =
+    109 s against the file's 105 s, and the 4 s is setup paid three times - so each item carries its OWN measurement and the plan never
+    charges one phase for another's seconds. A phase with no entry is costed at the median and NAMED, like any unmeasured pin.
+    """
+    out = []
+    for p in pins:
+        spec = PHASED.get(p)
+        if spec:
+            out.extend('%s::%s' % (p, ph) for ph in spec[1])
+        else:
+            out.append(p)
+    return out
+
+
+def run(item):
+    """Run one pin or one phase of a phased pin."""
+    if '::' in item:
+        rel, ph = item.split('::', 1)
+        spec = PHASED.get(rel)
+        if spec:
+            r = _run_once(rel, {spec[0]: ph})
+            r['phase'] = ph
+            r['pin'] = rel
+            return r
+    return run_pin(item)
+
+
+def run_pin(rel):
     """Run a pin, phase by phase when it is in PHASED, and combine into one verdict for the pin.
 
     WHY THE UNION AND NOT EACH PHASE'S OWN VERDICT: _run_once reports "N of M check site(s) NEVER RAN" against the WHOLE file, so each
@@ -464,6 +492,8 @@ def main(argv):
               'not a measurement: %s' % (grp, of, _secs, len(_g), _secs, ', '.join(os.path.basename(q) for q in _g)), file=sys.stderr)
         print('the next plan will refuse this unit rather than kill it again', file=sys.stderr)
         return 0
+    if mode != 'list':
+        pins = expand_items(pins)
     if mode == 'plan' or of > 1 or explicit_of:
         groups, load, unmeasured = split_plan(pins, of)
         if mode == 'plan':
@@ -508,9 +538,10 @@ def main(argv):
     regressions = []
     expected_hits, rot, broken, timeouts = [], [], [], []
     for rel in pins:
+        _base = rel.split('::', 1)[0]
         r = run(rel)
         results[rel] = r
-        if rel in reg:
+        if _base in reg:
             if r['status'] == 'green':
                 rot.append(rel)
                 print('%-34s %-7s %6.2fs  <-- ROT: named EXPECTED RED and it PASSES. Delete the line from expected_red.txt and add '

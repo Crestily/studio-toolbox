@@ -1541,3 +1541,16 @@ WHAT IS NOT DONE: the phases run inside ONE unit, so the pin still costs 105 s o
 cent guard. The scheduling change is the missing piece: a phased pin has to appear as separate ITEMS in split_plan (seam::a,
 seam::b, seam::c), each its own unit with its own cost, and the pin green only when every phase has run green on this tree. Until
 that lands the cost entry stays at the 100 s lower bound recorded from the kill, which is the honest number for "one unit, one pin".
+
+## the seam phases are schedulable (21:00, landed)
+
+split_plan now expands a phased pin into one ITEM per phase (core/test_slab1_seam.py::a|b|c), each with its OWN measured cost, and the
+plan puts them in separate units when it is given enough units: --of 6 gives 44 s / 38 s / 27 s as three units. The 73 s and the
+100 s entries are GONE - both described a unit that no longer exists, and the phase entries are the first numbers that describe what
+actually runs. Proved by running one phase item alone in its unit: "core/test_slab1_seam.py::b green 43.41s ASSERTIONS EXECUTED: 3
+[3 checks, 2/2 sites]".
+
+THE ALL-PHASES-GREEN RULE IS STRUCTURAL, NOT A SEPARATE CHECK: every phase is its own unit, the stamp is written only when every unit
+has run on the tree, and the unit set is derived from the plan, so a phase that did not run means no stamp and no --push. What is NOT
+yet proved end to end is a full --gates over the expanded set, and what is not yet built is a phase-level report line that says which
+phase of a pin is missing when the set is incomplete - today it says "unit pin2 has not run", not "seam phase b has not run".

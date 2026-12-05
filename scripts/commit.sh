@@ -30,7 +30,7 @@ for _a in "$@"; do
 done
 set -- "${_args[@]+"${_args[@]}"}"
 STAMP="$ROOT/.git/studio_gate_stamp"
-MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
+MSG="${1:-}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
 GATE_BOUND="${STUDIO_GATE_BOUND:-100}"    # seconds. A gate with no bound is a gate that can be skipped by running out of clock. It was 60 s
                                          # against a mesh gate MEASURED at 46 s tonight: fourteen seconds of margin on a box that
                                          # swings 2.1x on the same binary, so the bound would fire on healthy work. 100 s keeps it
@@ -75,6 +75,23 @@ BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
 if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
   "${G[@]}" reset -q -- docs/LOG.md
   echo "NOTE: docs/LOG.md changes NOT committed. Rule: nobody edits docs/LOG.md - append to your own LOG_<subject>.md at the repo root." >&2
+fi
+# A DEFAULT MESSAGE THAT NAMES WHAT IT SWEPT. Nineteen agents share one clone, so an unnamed commit sweeps whatever anyone else had
+# uncommitted - five commits between 20:41 and 20:48 tonight carried my half-finished files inside "studio backup HHMM" and nobody
+# could attribute them. The subject is NOT made mandatory (that would stop an agent in its last hour for bookkeeping); the default
+# simply carries the file list, so an unnamed commit still says which files went out. Built AFTER the staging so the list is the
+# commit's own contents, not the caller's guess.
+if [ -z "$MSG" ]; then
+  _files="$(git -C "$ROOT" diff --cached --name-only | head -40)"
+  _n="$(printf '%s\n' "$_files" | grep -c . || true)"
+  if [ "$_n" = "0" ]; then
+    MSG="studio backup $(date +%H%M) (nothing staged)"
+  else
+    _shown="$(printf '%s\n' "$_files" | head -8 | tr '\n' ' ')"
+    [ "$_n" -gt 8 ] && _shown="${_shown}(+$(( _n - 8 )) more)"
+    MSG="studio backup $(date +%H%M): ${_n} files - ${_shown}"
+  fi
+  echo "DEFAULT MESSAGE (no subject given): $MSG" >&2
 fi
 if ! "${G[@]}" diff --cached --quiet -- scripts/pin_costs.json scripts/pin_state.json; then
   "${G[@]}" reset -q -- scripts/pin_costs.json scripts/pin_state.json

@@ -89,7 +89,10 @@ for R in (0.15000, 0.14963, 0.15037):          # R/h = 150 exactly, then 0.37 ce
     # degenerate case - the sphere's surface sits on grid planes and a slab boundary can coincide with it - so it keeps BOTH axes
     # and both slab counts. The two R values either side keep one axis (x, which cuts the pole) and both slab counts. The off-node
     # cases below drop the slab axis entirely: their subject is where the CENTRE sits relative to the grid, not how the slabs are cut.
-    # 16 slabbed extractions become 10; measured 41 s -> 26 s on the toolbox clone.
+    # 16 slabbed extractions become 10; measured 41 s -> 26 s on the toolbox clone FOR THIS LOOP ONLY. That number is not the file's
+    # cost and was read as if it were: the whole file measures 105 s on the gate box (phases a 38 s, b 44 s, c 27 s), which is why the
+    # pin is phased at all. A header number that describes a part and reads as the whole is how the guard came to size a 105 s unit as
+    # if it were 73 s.
     for axis in ((0, 2) if R == 0.15000 else (0,)):
         for s in (10, 20):
             audit = []
