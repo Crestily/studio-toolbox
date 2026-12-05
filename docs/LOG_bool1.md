@@ -2888,3 +2888,35 @@ because the tree changed under it.
 NEXT, and it is now a small experiment: the 176 boxes from that node, unioned (a) in the order the node lists them, (b) sorted by bounding-box
 centre along x, y and z, (c) shuffled with a fixed seed. If the answer changes with order alone, the defect is in the merge, and the toolbox fix
 is a deterministic, geometry-based order rather than an index-based one.
+
+## 9:15 PM - the knife edge is the geometry, the merge order decides which way it falls
+
+Correction of the reading, not of the numbers. "Exact degeneracy" is the right description of the GEOMETRY - the cutter's back plane and the cavity
+face are the same plane on all four sides, 0.000000000 m apart - and it is no longer a claim about the DEFECT. Coplanar faces put the merge on a
+knife edge; the merge order decides which way it falls. The ladder is one story rather than four failures: the geometry barely moved and the address
+moved with it, because the tree moved under it.
+
+The general rule this gives the toolbox is two-part, and the second part is the one that survives the next scene:
+  1. a deterministic, geometry-based merge order, so the same body always gives the same answer;
+  2. a REFUSAL when two orders disagree, because a boolean that can give two answers for one body has no verdict to give, and picking one of them is
+     not a result. Determinism is not correctness: a canonical order makes the answer reproducible, and reproducible is not the same as right.
+
+## 9:15 PM - ORDER TEST RUN ON THE WRONG POPULATION: it answers nothing, and the reason is worth keeping
+
+Ran the three orders on the 196 flat cutters (exact tuple, depth 0.240):
+
+    as built    -> CLEAN 2352 faces, 0 bnd, 0 nm, 12.3 s
+    sorted xyz  -> CLEAN 2352 faces, 0 bnd, 0 nm, 12.6 s
+    reversed    -> CLEAN 2352 faces, 0 bnd, 0 nm, 12.5 s
+
+THIS IS NOT EVIDENCE THAT ORDER DOES NOT MATTER. All three arms agree because this population has no defect to fall either way in - it is the same
+population already reported clean flat at 12.2 s. An order experiment on a clean population measures the absence of a defect, not the sensitivity of
+the merge. The question needs the 176 boxes from the failing node, and getting that list costs the 102 s run that produces the failure. The
+capture harness (wrap union_many, on the raise print the operand list and pickle it to a fixture) is the first thing the next run does, so that the
+order arms are cheap from then on.
+
+## 9:15 PM - NAMED LINE: the tower's shallow-angle sliver
+
+The tower pair's five-edge loop is THE TOWER SHALLOW-ANGLE SLIVER: two surfaces crossing at 1.15 deg, edges 0.0135 m and 0.0541 m against 0.45 /
+0.85 / 0.99 m, planar to 5e-6 on a plane that belongs to neither operand, with 0 coincident planes shared between A and B. It is NOT the
+shade1_building mechanism and the two must never be quoted interchangeably. The "same family everywhere" reading does not hold.
