@@ -326,7 +326,7 @@ dropped; a reader who finds the authoring rule on origin without the print is re
 
 ## A topology-changing cage edit, measured: what the correspondence preserves, what it recomputes, what it costs
 
-Files: `scripts/multires3_topo.py`. Run: `python3 scripts/multires3_topo.py` (65 s). No pin yet - owed, see NOT COVERED.
+Files: `scripts/multires3_topo.py`, pin `core/test_multires3.py` (4.34 s, PASS). Run: `python3 scripts/multires3_topo.py` (65 s).
 The design and the predictions were committed in `56c1aff` before this file existed.
 
 THE EDIT: one quad of the 54-quad cage (the highest one, face 40) is replaced by a roof - 4 new vertices, 5 faces in place of
@@ -388,4 +388,4 @@ edits still end in re-synthesis of the region they touch.
 NOT COVERED: one extrusion at one face, at one height; nearest point on the old detailed surface is the cheapest correspondence
 and not the only one (a closest-point-on-the-old-BASE transfer, or a harmonic map, were not tried); re-synthesis is measured on
 analytic bands, so its cost is a lower bound; no boolean in this run, so the transferred-field bodies were checked by
-`bool1.check` only and no loss record was read because no body was cut; no pin for this script yet; no unit.
+`bool1.check` only and no loss record was read because no body was cut; no unit.
