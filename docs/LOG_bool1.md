@@ -3997,3 +3997,19 @@ CONFIGURATION: two boxes built in the probe, A a 2 m cube, B a 4 x 0.6 x 0.6 m s
 So the second body reproduces the finding in a case small enough to inspect by hand: an ordinary perpendicular cut of a cube by a slab does not stitch in the raw boolean - 64 open edges on 52 faces - and the repair is what closes it to zero. The first body (the 360k envelope, pass-through slab) left 225 open edges on 360207 faces and the repair did not close it.
 
 Scope of the seam claim, updated: two bodies now, both ordinary perpendicular cuts, both failing to stitch in the raw boolean, with the repair closing one completely and failing on the other. That supports "the boolean does not stitch an ordinary perpendicular cut on its own" as a statement about these two bodies - as far as the evidence goes, and further than one body did.
+
+## 2:13 AM — the mechanism on the cube-and-slab body: every open edge is a T-junction
+CONFIGURATION: cube A [-1,1]^3 minus slab B x[-2,2] y[-0.3,0.3] z[0.2,0.8]; pieces + weld + first area filter, repair NOT run; original frame; tol 4.90e-09. The full exhibit - all 52 faces with their vertices and areas, all 64 open edges with their ends and sides, and the 40 ring vertices - is in `docs/bool1_seam_cube_slab.md`.
+
+The numbers that answer the question:
+- A 44 pieces, 36 kept; B 44 pieces, 16 kept. Kept cutter area 4.80 of 10.32 m^2 (the part inside the cube).
+- Raw output 52 faces = 36 stone + 16 cutter, i.e. EVERY kept piece is present. Nothing is missing.
+- 110 edges: 46 shared by exactly two faces, 64 with exactly one, 0 over-used.
+- Ring vertices 40: 16 exactly coincident with a kept cutter-piece vertex, 24 not.
+- **All 64 open edges lie collinear and overlapping with at least one other edge of the same body: 64 of 64.**
+
+So the mechanism on this body is not a missing piece and not a missing pair. Every piece is emitted, and each open edge ends part-way along another edge instead of at its endpoint: the two faces that should share it were subdivided at different parameters along the same line. That is a T-junction, which is precisely what `_fix_tjunctions` exists to insert, and it is why the repair closes this body completely (52 faces / 64 open edges raw -> 80 faces / 0 open edges shipped).
+
+Minimum sufficient claim, with its scope: on these two bodies, the boolean does not stitch an ordinary perpendicular cut on its own - the pieces are all there and their edges do not meet - and the repair is what closes the seam, completely on the 52-face body and not at all on the 360207-face one. This is not "perpendicular cuts fail", and it is not a claim about the interface between the operands: it is a claim about the subdivision each side's pieces receive.
+
+Note against the withdrawal list: this is not a rediscovery of "part of the cut surface is missing" (withdrawn 1:24) nor of "the pair was never made" (withdrawn 2:12). Both of those were statements about absence; this one is a statement about where edges end, and it is measured on a body where every kept piece is demonstrably present.
