@@ -2286,3 +2286,32 @@ went 31 -> 48 without a shape change, pinch vertices went 18 -> 11 and then move
 mesh refinement, and the slivers moved from the hallux to the wing tips under an edit that touched the feet. Only
 per-feature facts survive - which is why the sixteen foot solids and the eight eye solids are the only component
 numbers in this file worth quoting.
+
+## The two candidate pinch fixes, and why neither is applied yet (Saturday 5 December, 01:06)
+
+Neither applies now that the cause is the tail's own edge, but the reasoning is recorded because the next person will
+propose both:
+
+LIFTING THE CARRIER CLEAR BY 13 mm IS NOT A FIX. It translates the fan. It may zero the pinches and it moves the fan's
+attachment to the rump, so its acceptance is that the fan's silhouette is unchanged in the four views that were signed
+off. If the outline moves it is the wrong fix however clean the topology comes out.
+
+SINKING THE FAN'S EXIT DEEPER ONLY HELPS IF THE SPINE STEEPENS. Burying the root further along the same path moves where
+the sheet emerges without changing the angle at which it emerges. The nine-station measurement says the spine crosses at
+78 deg to the skin at the centre and 30 deg at the flanks, so sinking would help the flanks and do nothing at the centre.
+
+THE GATE ANY PINCH FIX HAS TO MEET: the spine meets the skin at about 45 deg or steeper, the sheet is more than one cell
+clear on both sides within a short distance of the crossing, zero pinch vertices, even chi, and the fan's outline unmoved.
+
+## sweep1 is the studio's sweep now (Saturday 5 December, 01:06)
+
+The kernel agent measured its own sweep against core/sweep1.py on a taper driven to zero: its version collapses the
+section to a ring of 24 distinct-but-coincident vertices and produces 48 zero-area faces; sweep1 meets the zero-radius
+station with ONE VERTEX and a fan, 0 degenerate. sweep1 is therefore the studio's sweep, not the eagle's. Rules: do not
+rewrite it, do not fork it, do not grow a second endpoint path beside it in a scene, and if a scene needs a different
+endpoint the change goes into sweep1 with a pinned case that every user inherits. The four pins stay in the file, not in
+the scene, because the kernel agent is writing an adapter in front of it and those four cases will run under it.
+
+THE OPEN QUESTION IT RAISES, queued behind the pinches and the handle count: can a SHEET's tip terminate at a single
+vertex met by a fan of the last row, instead of collapsing the last row? That is the same trick that removed the tube
+end's degenerate ring, and if it works on a sheet then PRIM_TIP_FLOOR goes away for a reason rather than by replacement.
