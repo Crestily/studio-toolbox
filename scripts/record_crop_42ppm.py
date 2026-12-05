@@ -2,10 +2,9 @@ import sys; sys.path[:0]=['/tmp/studio-toolbox/core','/tmp/studio-toolbox/script
 import numpy as np, time
 from PIL import Image
 from surf_view import render
-z=np.load('/tmp/studio-toolbox/exports/twr1_mesh.npz'); Vs=[];Fs=[];o=0
-for nm in ('frame','slab','stone'):
-    V=z[nm+'_V'].astype(float);F=z[nm+'_F'].astype(int);Vs.append(V);Fs.append(F+o);o+=len(V)
-V=np.concatenate(Vs);F=np.concatenate(Fs)
+z=np.load('/tmp/studio-toolbox/exports/twr1_mesh.npz')
+from mesh_npz import load_mesh_npz
+V,F,_=load_mesh_npz('/tmp/studio-toolbox/exports/twr1_mesh.npz')  # merged groups; refuses on merged/pieces mismatch
 P=z['frame22_V'].astype(float); ctr=P.mean(0)
 a,e=np.radians(18),np.radians(10)
 dirv=np.array([np.cos(e)*np.sin(a),-np.cos(e)*np.cos(a),np.sin(e)])

@@ -2,7 +2,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 z=np.load('/tmp/studio-toolbox/exports/twr1_mesh.npz')
-V=np.concatenate([z[nm+'_V'].astype(float) for nm in ('frame','slab','stone')])
+import sys; sys.path.insert(0,'/tmp/studio-toolbox/scripts')
+from mesh_npz import load_mesh_npz
+V=load_mesh_npz('/tmp/studio-toolbox/exports/twr1_mesh.npz')[0]  # merged groups; asserts merged == sum of pieces
 lo,hi=V.min(0),V.max(0); c=(lo+hi)/2; r=np.linalg.norm(hi-lo)/2
 fov=30; d=r/np.tan(np.radians(fov/2))*1.08
 a,e=np.radians(18),np.radians(10)

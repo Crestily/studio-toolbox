@@ -2,10 +2,12 @@
 import sys, os, numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [ROOT + '/core']
 import shade1
-z = np.load(sys.argv[1]); names = sorted({k[:-2] for k in z.files if k.endswith('_V')})
+from mesh_npz import load_mesh_npz
+_, _, loaded = load_mesh_npz(sys.argv[1])  # merged groups only; refuses when merged != sum(pieces)
+names = sorted(loaded)
 parts = []
 for nm in names:
-    V = z[nm + '_V'].astype(float); F = z[nm + '_F'].astype(np.int64)
+    V, F = loaded[nm][0], loaded[nm][1]
     n = np.zeros_like(V); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
     for k in range(3): np.add.at(n, F[:, k], fn)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)

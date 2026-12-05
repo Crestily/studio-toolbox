@@ -301,3 +301,16 @@ px at each vertex's depth and prints, per part, the declared radius (min/median/
 under 0.9 px, plus a header with the scale (px/m), ss, the target and the total share. Rendering is unchanged: the geometry is never thickened and the
 pixel rule draws a sub-pixel member as a 1 px line. The report is how a reader knows how much of a picture that is. px are splat-grid (SS) px.
 Check with scripts/tube_width_probe.py (tapered tube, radius 1.5 to 3 mm at 187 px/m: 60% under 0.9 px; 6 to 12.5 mm: 0%).
+
+## Loading an exports npz: merged groups vs per-piece arrays (mesh_npz)
+
+Exports may carry BOTH merged group arrays (`stone_V`/`stone_F`) and the same geometry piece by piece
+(`stone0_V` .. `stone3_V`, ...). A loader that globs every `*_V` key gets the geometry twice: on twr1
+pass 19 that read 472,192 verts against the true 236,096 - every render did double work and every
+count in every report was 2x. Never glob `*_V` keys.
+
+Use `scripts/mesh_npz.py`: `V, F, parts = load_mesh_npz(path)` loads the merged groups (default) or
+`source='pieces'` for the pieces, never both, and `check_npz(path)` runs the invariant standalone:
+for each group present in both forms, len(merged) must equal the sum of its pieces, verts and faces,
+else the loader refuses with MeshConsistencyError. A trailing digit is a piece index only when the
+bare group arrays also exist, so a standalone name like `drum2_V` still loads.
