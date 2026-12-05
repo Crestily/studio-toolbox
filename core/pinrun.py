@@ -124,6 +124,13 @@ def run(path):
     tree = _instrument(ast.parse(src, path), sites)
     code = compile(tree, path, 'exec')
     pin_count.ARMED = True
+    _reads = os.environ.get('PIN_READS_OUT')
+    if _reads:                                             # the observed half of scripts/pin_cache.py's key
+        _sd = os.path.join(os.path.dirname(HERE), 'scripts')
+        if _sd not in sys.path:
+            sys.path.insert(0, _sd)
+        import pin_cache
+        pin_cache.install_observer(_reads, os.path.dirname(HERE))
     g = {'__name__': '__main__', '__file__': os.path.abspath(path), '__builtins__': __builtins__, '_pin_bump': pin_count.bump}
     argv, sys.argv = sys.argv, [path]
     rc = 0
@@ -133,6 +140,8 @@ def run(path):
         rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
     finally:
         sys.argv = argv
+        if _reads:
+            pin_cache.finish_observer()
     if not pin_count.REPORTED:
         pin_count.report()
     out = os.environ.get('PIN_SITE_OUT')

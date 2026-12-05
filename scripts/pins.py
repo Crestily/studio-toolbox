@@ -33,6 +33,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'core'))
+import pin_cache                # per-pin verdict cache: skip only when every input is byte-identical
 import pinrun                     # instruments a pin file and counts its checks AS THEY EXECUTE
 SET_FILE = os.path.join(ROOT, 'scripts', 'pins.txt')
 RED_FILE = os.path.join(ROOT, 'expected_red.txt')
@@ -151,7 +152,7 @@ def scope_pins(pins, base):
     # scripts/pins.txt IS DATA, NOT GATE CODE, and it used to be in this set. That made adding ONE pin line put all 32 pins in scope, so
     # the honest act of adding a pin was the most expensive thing an agent could do and the self-serve rule was unusable in practice.
     # It diffs by LINE now: the tests named on the lines this diff ADDS come into scope, and the file's mere presence drags nothing.
-    gate_files = {'scripts/pins.py', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
+    gate_files = {'scripts/pins.py', 'scripts/pin_cache.py', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
                   'core/pin_count.py', 'scripts/commit.sh', 'scripts/gate.py'}
     if ch & gate_files:
         return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files)), \
@@ -636,7 +637,9 @@ def _run_once(rel, extra_env=None):
     parsed = pinrun.parse_sites(path)
     fd, tmp = tempfile.mkstemp(suffix='.json')
     os.close(fd)
-    env = dict(os.environ, PIN_SITE_OUT=tmp)
+    fd2, tmp_reads = tempfile.mkstemp(suffix='.json')
+    os.close(fd2)
+    env = dict(os.environ, PIN_SITE_OUT=tmp, PIN_READS_OUT=tmp_reads)
     if extra_env:
         env.update(extra_env)
     t0 = time.time()
@@ -660,7 +663,7 @@ def _run_once(rel, extra_env=None):
         m = re.match(r'ASSERTIONS EXECUTED: (\d+)$', ln)
         if m:
             n = int(m.group(1))
-    got, problems = set(), []
+    got, problems, reads = set(), [], None
     try:
         d = json.load(open(tmp))
         got = set(d.get('sites') or [])
@@ -669,6 +672,15 @@ def _run_once(rel, extra_env=None):
     finally:
         try:
             os.remove(tmp)
+        except OSError:
+            pass
+    try:
+        reads = json.load(open(tmp_reads))
+    except Exception:
+        reads = None                                       # no record came back: the pin is stored UNCACHEABLE, never keyed on a guess
+    finally:
+        try:
+            os.remove(tmp_reads)
         except OSError:
             pass
     if rc == 0:
@@ -697,7 +709,7 @@ def _run_once(rel, extra_env=None):
     return dict(status=status_for(rc, unstated), last=(('ARM UNSTATED: ' + unstated[0][:120]) if unstated else last[:160]),
                 seconds=round(time.time() - t0, 2), got=sorted(got),
                 n=n, parsed=sum(1 for _i, _l, k in parsed if k == 'check'), sites=len(got & {i for i, _l, k in parsed if k == 'check'}),
-                guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems, load=_l0)
+                guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems, load=_l0, reads=reads)
 
 
 PHASED = {
@@ -798,6 +810,13 @@ def run(item):
     return run_pin(item)
 
 
+def _merge_reads(rs):
+    if any(r is None for r in rs):
+        return None
+    return dict(files=sorted(set().union(*[set(r['files']) for r in rs])), dirs=sorted(set().union(*[set(r['dirs']) for r in rs])),
+                spawned=[x for r in rs for x in r['spawned']])
+
+
 def run_pin(rel):
     """Run a pin, phase by phase when it is in PHASED, and combine into one verdict for the pin.
 
@@ -839,7 +858,36 @@ def run_pin(rel):
     return dict(status=status, last=got[-1][1]['last'], seconds=round(sum(r['seconds'] for _ph, r in got), 2),
                 n=sum((r.get('n') or 0) for _ph, r in got), parsed=len(ids), sites=len(union & ids), problems=problems,
                 phases=dict((ph, r['status']) for ph, r in got),
+                guards=sum((r.get('guards') or 0) for _ph, r in got[:1]),
+                reads=_merge_reads([r.get('reads') for _ph, r in got]),
                 load=max([r.get('load') or 0.0 for _ph, r in got] or [0.0]) or None)
+
+
+def _run_cached(rel, expected_red):
+    """run(rel), or the cached green record when scripts/pin_cache.py finds every input byte-identical. STUDIO_PIN_CACHE=off runs all.
+
+    Never consulted for a pin named in expected_red.txt (a pin that is red on purpose must run, so ROT can still be seen), and a
+    phase item is never cached (its verdict is a union over phases that this record cannot reproduce). Everything else that ran is
+    stored only if pin_cache.store() accepts it; a refusal is printed with its reason and the pin keeps running every time."""
+    if os.environ.get('STUDIO_PIN_CACHE', 'on') == 'off' or expected_red or '::' in rel:
+        return run(rel)
+    e, why = pin_cache.lookup(rel)
+    if e is not None:
+        print('%-34s CACHED  green, %d assertions from the green run; %s' % (rel, e['n'], why), flush=True)
+        return dict(status='green', last='(cached green, not re-run)', seconds=0.0, n=e['n'], parsed=e.get('parsed') or 0,
+                    sites=e.get('parsed') or 0, guards=e.get('guards') or 0, problems=list(e.get('problems') or []), load=None,
+                    cached=True)
+    r = run(rel)
+    if r['status'] == 'green':
+        try:
+            ent = pin_cache.store(rel, r, r.get('reads'))
+            if ent.get('uncacheable'):
+                print('%-34s UNCACHEABLE: %s' % (rel, ent['uncacheable']), flush=True)
+            elif ent.get('extra_over_static'):
+                print('%-34s observed reads beyond the static closure (parser missed these): %s' % (rel, ', '.join(ent['extra_over_static'][:4]) + (' ... (%d in all)' % len(ent['extra_over_static']) if len(ent['extra_over_static']) > 4 else '')), flush=True)
+        except ValueError as ex:
+            print('%-34s not cached: %s' % (rel, str(ex)[:150]), flush=True)
+    return r
 
 
 def load_state():
@@ -1044,7 +1092,7 @@ def main(argv):
     expected_hits, rot, broken, timeouts = [], [], [], []
     for rel in pins:
         _base = rel.split('::', 1)[0]
-        r = run(rel)
+        r = _run_cached(rel, _base in reg)
         results[rel] = r
         if _base in reg:
             if r['status'] == 'green':
@@ -1161,7 +1209,9 @@ def main(argv):
         print('CHECK %s: %d of %s check site(s) NEVER RAN; %s assertion(s) executed; %s'
               % (_k, _nrv, (_m.group(2) if _nrv and _m else (_r.get('n') or 0)), (_r.get('n') or 0), _verdict))
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
-    _total = sum((r.get('n') or 0) for r in results.values())
+    _cached = [k for k, r in results.items() if r.get('cached')]
+    _cached_n = sum((results[k].get('n') or 0) for k in _cached)
+    _total = sum((r.get('n') or 0) for r in results.values() if not r.get('cached'))
     _never = sum(1 for r in results.values() if any('NEVER RAN' in q for q in (r.get('problems') or [])))
     # NAME THEM INLINE. Two agents in one evening read "1 not counted" and could not tell which file it was, because the name lived
     # only inside the exemption list. A count whose subject you have to go and look up is a count that gets reported as a mystery.
@@ -1169,6 +1219,9 @@ def main(argv):
     _zero = len(_zero_files)
     _tail = ', %d ASSERTIONS EXECUTED, %d file(s) with unexecuted sites, %d not counted%s' % (
         _total, _never, _zero, (' (%s)' % ', '.join(_zero_files)) if _zero_files else '')
+    if _cached:
+        _tail += '; %d pin(s) SERVED FROM CACHE, NOT RUN NOW (%d assertions from their green runs, every input byte-identical: %s)' % (
+            len(_cached), _cached_n, ', '.join(_cached))
     if base:
         print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED%s'
               % (len(pins), scope_skipped, len(expected_hits), _tail))

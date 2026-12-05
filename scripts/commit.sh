@@ -486,7 +486,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
   fi
   _files_all="$(_sum_pin 2 "$_state")"; _ass_all="$(_sum_pin 3 "$_state")"
   [ -n "$_gate_out" ] && printf '%s\n' "$_gate_out" | tail -2
-  echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green; the pin units executed ${_files_all} files and ${_ass_all} assertions across every invocation on this tree."
+  echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green; the pin units covered ${_files_all} files (pins served from cache are named in the unit lines above, not run now) and executed ${_ass_all} assertions now, across every invocation on this tree."
   if [ "$_files_all" = "0" ]; then
     echo "GATES COMPLETE (SCOPE EMPTY): every pin was out of scope for this diff, so the pins looked at nothing. That is a fact about the diff, not a pass - STUDIO_PINS_SCOPE=all runs the whole set." >&2
   fi
