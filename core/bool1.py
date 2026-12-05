@@ -23,6 +23,11 @@ from scipy.sparse.csgraph import connected_components
 LAST = {}
 DEBUG = False
 TOL_REL = 1e-9; WTOL_REL = 3e-6  # timing / counts of the most recent operation
+REPAIR_ON_DEFECT = False   # OFF BY DEFAULT (main, 6:05 PM). _repair deletes faces and moves the volume (measured on the 64x18 chain:
+                           # -15/-70/-138 faces, 4.3e-06/9.1e-06/6.9e-06 relative), so a count taken after it is the repair's count and
+                           # not the build's. With it off, the result that comes back is what the boolean actually produced and the
+                           # defect counts are honest. Set it True to have _repair run as a named, measured step: it then prints its face
+                           # and volume deltas beside the result, and the refusal message says the counts are post-repair.
 
 
 # ----------------------------------------------------------------------------- basics
@@ -630,7 +635,8 @@ def _split_pieces(PA, PB, ia, ib, tol):
                     tag = 1 if nAv[a] @ nBv[t] > 0 else -1; break
             for k in range(1, len(poly) - 1):
                 tr = poly[[0, k, k + 1]]
-                if np.linalg.norm(np.cross(tr[1] - tr[0], tr[2] - tr[0])) > tol * tol: ot.append(tr); op.append(a); og.append(tag)
+                if np.linalg.norm(np.cross(tr[1] - tr[0], tr[2] - tr[0])) > tol * tol:
+                    ot.append(tr); op.append(a); og.append(tag)
     if ot:
         out_t.append(np.array(ot)); out_p.append(np.array(op)); out_g.append(np.array(og, np.int8))
     return np.concatenate(out_t), np.concatenate(out_p), np.concatenate(out_g)
@@ -754,7 +760,19 @@ def _cleanup(V, F, tol):
     _, inv, cnt = np.unique(k, return_inverse=True, return_counts=True)
     F = F[cnt[inv] == 1]
     c = check((V, F))
-    if not (c['closed'] and c['manifold']): F = _repair(V, F, tol)
+    if not (c['closed'] and c['manifold']) and REPAIR_ON_DEFECT:
+        # A REPAIR THAT MOVES GEOMETRY AND REPORTS SUCCESS IS A MEASUREMENT OF THE REPAIR, NOT OF THE BUILD (main, 6:05 PM). It runs
+        # only when asked for, and when it runs it states what it bought: face delta and volume delta, recorded in LAST['repair'] so the
+        # refusal message can carry them beside the counts they produced.
+        _v0 = volume((V, F)); _n0 = len(F)
+        F = _repair(V, F, tol)
+        LAST['repair'] = dict(faces=len(F) - _n0, dv=volume((V, F)) - _v0,
+                              rel=abs(volume((V, F)) - _v0) / max(abs(_v0), 1e-300), before=(c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges']))
+        if not QUIET_RETRY:
+            print('bool1: REPAIR applied to a defective result: %+d faces, volume change %.2e relative (raw defects %d non-manifold / %d '
+                  'flipped / %d boundary); every count after this line is the repair\'s, not the build\'s'
+                  % (LAST['repair']['faces'], LAST['repair']['rel'], c['nonmanifold_edges'], c['flipped_edges'], c['boundary_edges']),
+                  file=__import__('sys').stderr)
     return _compact(V, F)
 
 
@@ -1595,6 +1613,9 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
                 best = cand; bd = 0
     if bd:
         msg = 'bool1.%s result is not a valid solid after retries: %s. Do not feed it to another boolean.' % (op, _describe(best))
+        if LAST.get('repair'):
+            msg += (' This result was REPAIRED to get this far: %+d faces, volume change %.2e relative, so the counts above are the '
+                    'repair\'s and not the build\'s.' % (LAST['repair']['faces'], LAST['repair']['rel']))
         if len(best[1]):
             mult = _edge_multiplicities(best)
             if mult:

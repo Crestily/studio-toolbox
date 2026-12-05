@@ -1620,3 +1620,34 @@ WHAT IS NEXT, and it is not another repair: the cut leaves ~37 over-used edges o
 first thing to find out is what the multiplicity-3 edges at step 1 ARE - 36 of the 37 - because a 3-face edge is one face too many, and
 whether that face is a stray sliver from the splitter or a fan face from _fix_tjunctions decides which of the two writes the wrong
 topology. That is a measurement, not a repair, and it is where the next block of work goes.
+
+## 6:08 PM - _repair is OFF by default, and the test set says which tests were only passing because of it
+
+Main's decision at 6:05 PM, implemented: REPAIR_ON_DEFECT = False in core/bool1.py. When it is switched on, _cleanup applies _repair as a
+named step and prints its face delta and volume delta beside the raw defect counts, and the refusal message carries the same two numbers,
+so no reader can see a clean count without seeing what bought it.
+
+WHAT THE 36 THREE-FACE EDGES AT STEP 1 ARE (the question main set as the next block): measured on the raw step-1 output with _repair off,
+all 36 of them have TWO faces traversing the shared edge in the SAME direction. None of the 36 has a face with area at or below 1e-18, and
+none has two identical vertex triples. So they are not degenerate slivers and not index duplicates: the surface carries two sheets glued on
+the same side of an edge, which is a piece-assembly fault (a face kept alongside the piece that should have replaced it, or two pieces
+covering the same side), and it is the class that a T-junction split cannot fix because there is nothing to split. Sample, edge
+(2215,2216): faces 4197 (area 3.0e-07), 10284 (1.7e-07) and 11457 (1.0e-09); the directions are 2215->2216, 2216->2215, 2215->2216, so
+4197 and the tiny 11457 both lie on the same side.
+
+TEST SET WITH _repair OFF (each file run on its own, exit code and verdict):
+  doubled            OK        inside          OK        selfx          OK
+  subtract_monotone  OK        tangent         OK        fin            FAIL - "the pair no longer shows a fin, or the drop did not remove it"
+  stack              FAIL      union_step      FAIL      perm           known-failing (fails at operand validation)
+  translation        exit 77   NOT RUN
+  stack's refusal now reads: 7 non-manifold, 7 flipped, 14 boundary; over-used edges {3: 7}; first such edge [0.00607, 0.49232, 0.33366]
+  carries 3 faces in components [2, 2, 4] (two components of [2, 1] faces), areas 1.782e-11..1.738e-10, closest pair 0.0 deg and
+  2.837e-17 m.
+  union_step fails on its FIRST line: the pair union is already defective.
+So three of the nine tests - fin, stack, union_step - were passing only because _repair ran. That is the honest score of the build: the
+boolean's own output fails them.
+
+AND THE SAME LAW CATCHES THE LADDER: the tangent test still passes, but its own line reads "raw nm 3 flip 6 | union nm 0 flip 0, retries
+1". The clean count there is the NUDGE's count - the retry ladder moves the cutter by up to 4e-5 of the scene scale and then reports 0/0.
+By main's law that is a measurement of the nudge, not of the build, and it is the next thing that has to be either justified as a placement
+correction (which is what a nudge claims to be) or reported as one more repair wearing the build's name.
