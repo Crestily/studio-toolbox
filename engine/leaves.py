@@ -43,7 +43,7 @@ def frame(axis, normal):
 
 
 def place_leaves(net, kinds=('twig', 'fine'), per_metre=6.0, start_frac=0.25, size=0.09, size_spread=0.25,
-                 up_weight=0.55, out_weight=0.45, droop=0.25, seed=7, max_leaves=None, cluster=3):
+                 up_weight=0.55, out_weight=0.45, droop=0.25, seed=7, max_leaves=None, cluster=3, petiole_deg=65.0):
     """Walk the chosen kinds' paths and put leaves on them.
 
     azimuth: golden-angle phyllotaxis around the shoot, so successive leaves never sit above one another.
@@ -109,7 +109,11 @@ def place_leaves(net, kinds=('twig', 'fine'), per_metre=6.0, start_frac=0.25, si
             up = np.array([0.0, 0.0, 1.0])
             nv = up_weight * up + out_weight * radial
             nv = nv / max(1e-9, np.linalg.norm(nv))
-            axis = 0.55 * tang + 0.65 * radial - droop * up          # blade leaves the shoot and hangs a little
+            # THE BLADE MUST LEAVE THE SHOOT, NOT LIE ALONG IT. Weighting the blade axis mostly on the tangent put the
+            # leaf flat against its twig and the leaves fused into a sausage (p99): a placement law, not a count. The
+            # angle from the shoot is now declared in degrees, so 0 is flat against the twig and 90 is straight out.
+            _pt = np.radians(petiole_deg)
+            axis = np.cos(_pt) * tang + np.sin(_pt) * radial - droop * up
             axis = axis / max(1e-9, np.linalg.norm(axis))
             M = frame(axis, nv)
             sc = size * (1.0 + size_spread * (rng.random() - 0.5))
@@ -130,7 +134,7 @@ def place_leaves(net, kinds=('twig', 'fine'), per_metre=6.0, start_frac=0.25, si
     _a = V[F[:, 0]]; _b = V[F[:, 1]]; _c = V[F[:, 2]]
     _area = 0.5 * float(np.linalg.norm(np.cross(_b - _a, _c - _a), axis=1).sum())
     info = dict(leaves=n, triangles=int(len(F)), walked=round(walked, 1), planted_m=round(planted, 1),
-                spacing_mm=round(1000.0 * planted / max(1, n), 1), blade_area_m2=round(_area / n, 6),
+                spacing_mm=round(1000.0 * planted / max(1, n), 1), petiole_deg=petiole_deg, blade_area_m2=round(_area / n, 6),
                 leaf_area_m2=round(_area, 2), size_m=size,
                 mean_abs_nz=round(float(np.abs(N[:, 2]).mean()), 3),
                 normal_elev_deg=[round(float(np.degrees(np.arcsin(np.clip(v, -1, 1)))), 1) for v in np.percentile(N[:, 2], [10, 50, 90])])

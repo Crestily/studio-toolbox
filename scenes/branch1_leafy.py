@@ -20,10 +20,11 @@ UPW = float(os.environ.get('LEAF_UP', '0.55'))
 OUTW = float(os.environ.get('LEAF_OUT', '0.45'))
 DROOP = float(os.environ.get('LEAF_DROOP', '0.25'))
 CLUSTER = int(os.environ.get('LEAF_CLUSTER', '3'))
+PET = float(os.environ.get('LEAF_PETIOLE', '65'))
 SEED = int(os.environ.get('LEAF_SEED', '7'))
 
 _V, _F, INFO = L.place_leaves(T.NET, kinds=('twig', 'fine'), per_metre=PER_M, size=SIZE, up_weight=UPW,
-                              out_weight=OUTW, droop=DROOP, cluster=CLUSTER, seed=SEED)
+                              out_weight=OUTW, droop=DROOP, cluster=CLUSTER, seed=SEED, petiole_deg=PET)
 MESHES = dict(T.MESHES)
 MESHES['leaves'] = (_V, _F)
 COLORS = dict(T.COLORS)
@@ -32,7 +33,7 @@ DEFAULT_COLOR = T.DEFAULT_COLOR
 CLAY_KW = dict(T.CLAY_KW)
 LIGHT = T.LIGHT
 LEAF_INFO = INFO
-print('  LEAVES: %d leaves, %d triangles, %.1f m of shoot walked, size %.3f m, per-metre %.1f, cluster %d'
-      % (INFO['leaves'], INFO['triangles'], INFO['walked'], SIZE, PER_M, CLUSTER))
+print('  LEAVES: %d leaves, %d triangles, %.1f m of shoot walked, size %.3f m, per-metre %.1f, cluster %d, petiole %.0f deg, spacing %.1f mm'
+      % (INFO['leaves'], INFO['triangles'], INFO['walked'], SIZE, PER_M, CLUSTER, PET, INFO['spacing_mm']))
 print('  LEAF NORMALS: |nz| mean %.3f; elevation percentiles p10/p50/p90 %s deg'
       % (INFO['mean_abs_nz'], INFO['normal_elev_deg']))

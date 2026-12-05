@@ -2012,3 +2012,23 @@ FINDING: at 500/m the leaf spacing is 2 mm for a 100 mm leaf; leaves fuse into f
 Renderable density stays well below 1000/m; a plausible crown is 20-60/m (spacing 17-50 mm). Not yet chosen.
 Inset render of a leaf layer OOMs (exit 137 on 2 GB) without INSET_DENS_MAX; 60000 pts/m2 works (declared, printed).
 Orientation rule: normal = blend(up, radial), golden-angle azimuth. Front-vs-top proof NOT yet done.
+
+## Leaves, second pass (p100, p120-p160): the placement law, then the density sweep
+THE ANGLE WAS A PLACEMENT LAW, NOT A COUNT. The blade axis carried 0.55 of the shoot tangent, so every leaf lay along its
+twig and the leaves fused into a sausage (p99). The angle from the shoot is now a declared parameter (petiole_deg, 65):
+axis = cos(pet)*tang + sin(pet)*radial - droop*up. p100 (1 m box, 284 px/m) shows leaves leaving the shoot and the twig
+visible between them.
+DENSITY SWEEP at the full-tree scale (32.8 px/m, one scale), leaf pixels and branch pixels counted separately, baseline
+being the same views with no leaves (front 104,702 branch px, top 94,102):
+  per_m  spacing  leaves   front leaf/ink  front branch kept   top leaf/ink  top branch kept
+   20    37.5 mm   12,273      0.162            90.5%              0.352           79.7%
+   40    21.5 mm   21,469      0.253            84.0%              0.458           70.4%
+   60    15.0 mm   30,775      0.309            79.5%              0.495           67.0%
+NO DENSITY WINS ON BOTH: leaf cover rises monotonically with density and branch retention falls monotonically. The sweep
+produces a frontier, not a winner. 40 per metre is the density of record: 21.5 mm spacing is 4.6 leaves per leaf length,
+which a real shoot has, and it keeps 84% of the branch pixels from the front and 70% from the top.
+ORIENTATION, two views that disagree: same 1 m box, same px/m, leaf faces show green/ink 0.463 from the front and 0.715
+from the top (ratio 1.54). Normal elevation p10/p50/p90 32/66/76 deg. So the layer is planophile, not flat: no view sees
+the leaves edge-on, and the top sees 1.54x the face area of the front.
+INSET FRAME FIX: the inset camera was fitted to the bare box while the subset keeps an apron, so content sat outside the
+frame (margins -0.23 T, -0.42 L). The fit box now carries the apron; p201 margins are all positive.

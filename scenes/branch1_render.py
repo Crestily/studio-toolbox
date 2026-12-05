@@ -157,6 +157,11 @@ def main():
     # azimuth/elevation per view name; the camera itself is fitted to this subject and this frame
     ANG = {'three4': (37.0, 9.0), 'side': (90.0, 4.0), 'front': (0.0, 4.0), 'back': (180.0, 4.0), 'top': (0.0, 88.0), 'low': (60.0, -6.0),
            'inset': (0.0, 4.0), 'locator': (0.0, 4.0)}
+    APRON = float(os.environ.get('INSET_APRON', '0.5'))
+    # A FITTED FRAME MUST HOLD WHAT IS DRAWN. The subset keeps faces whose centroid is inside the box plus an apron,
+    # so vertices reach past the box; fitting the camera to the bare box put content 23% outside the frame (measured
+    # margins -0.23 T, -0.42 L on the p99 inset). The fit box carries the apron when the view is an inset.
+    _flo, _fhi = (lo - APRON, hi + APRON) if INSET else (lo, hi)
     ONEP = '--onep' in flags
     FIT = {}
     if ONEP:
@@ -166,7 +171,7 @@ def main():
         # the measurement (main, Dec 4).
         for vn in views:
             _az, _el = ANG.get(vn, (37.0, 8.0))
-            FIT[vn] = frame_box(lo, hi, aspect=W / float(H), azimuth=_az, elevation=_el)
+            FIT[vn] = frame_box(_flo, _fhi, aspect=W / float(H), azimuth=_az, elevation=_el)
         _pmin = min(px_per_metre(FIT[vn], H) for vn in views)
         for vn in views:
             v = FIT[vn]
@@ -179,7 +184,7 @@ def main():
     PPMV = {}
     for vn in views:
         az, el = ANG.get(vn, (37.0, 8.0))
-        view = FIT[vn] if ONEP else frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
+        view = FIT[vn] if ONEP else frame_box(_flo, _fhi, aspect=W / float(H), azimuth=az, elevation=el)
         ppm = px_per_metre(view, H)
         # SAMPLING RULE. dens = (ppm/2)^2 gives a 2 px point spacing; a splat is 1 px, so a tube thinner than
         # about 2 px renders as a dotted line at any scale (measured: a twig at 559 px/m came out as dashes with
