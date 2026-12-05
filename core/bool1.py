@@ -1032,6 +1032,21 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     if _m is None:
                         for _de in _ds:
                             if _de in _newdirsrc: _m = _newdirsrc[_de]; _viaset = 'new_directed_edge'; break
+                    if RECORD_DUPE_GEOMETRY:
+                        # DIAGNOSTIC, off by default: the coordinates of the refused piece, the piece it matched, and the face it came
+                        # from, in the pass's own frame at the moment of the refusal. Without them the ids in the record cannot be
+                        # resolved later (F1 instance 1), and with them the geometric question - is the refused piece the patch
+                        # itself, valid and coplanar - can be answered at all.
+                        _mm0 = _newsrc.get(_k)
+                        if _mm0 is None:
+                            for _de in _ds:
+                                if _de in _newdirsrc: _mm0 = _newdirsrc[_de]; break
+                        FIX_LAST.setdefault('dupe_geometry', []).append(dict(
+                            face=tuple(int(x) for x in F[f]), face_xyz=np.array(V[F[f]], float).tolist(),
+                            tri=tuple(int(x) for x in tr), tri_xyz=np.array(V[np.asarray(tr, np.int64)], float).tolist(),
+                            matched=(tuple(int(x) for x in _mm0[1]) if _mm0 else None),
+                            matched_xyz=(np.array(V[np.asarray(_mm0[1], np.int64)], float).tolist() if _mm0 else None),
+                            matched_face=(tuple(int(x) for x in F[_mm0[0]]) if _mm0 else None)))
                     FIX_LAST.setdefault('dupes', []).append(dict(face=tuple(int(x) for x in F[f]), tri=tuple(int(x) for x in tr),
                                                                  matched=(tuple(int(x) for x in _m[1]) if _m else None),
                                                                  matched_face=(tuple(int(x) for x in F[_m[0]]) if _m else None), via=_viaset))
@@ -2537,6 +2552,8 @@ AUTO_VERIFY_TOL = 3e-4
 # and never fails is a line everyone learns to read past - that is how the 2.355e-02 stayed invisible. A number nobody is required to
 # act on is not a check.
 UNRECORDED_SURFACE_REFUSES = False   # 2026-12-05: prints. FLIP TO TRUE when the cause is located and the pinned residue is zero.
+RECORD_DUPE_GEOMETRY = False      # 2026-12-05 6:08 AM: DIAGNOSTIC. Records the refused piece's coordinates, the piece it matched
+                                  # and the face it came from, in the pass frame at the moment of the refusal. Off by default.
 REFUSE_UNCOVERED_COMMIT = False   # 2026-12-05 6:00 AM: a pass that would commit a body with a face uncovered and unexempted returns
                                   # its input unchanged and says so, and every caller records that it saw the refusal. SEPARATE from the
                                   # flag above on purpose: that one triggers on the retired cross-frame subtraction (pass net minus loss

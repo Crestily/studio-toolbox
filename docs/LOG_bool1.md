@@ -5185,3 +5185,37 @@ WHAT THIS ESTABLISHES FOR TOMORROW: the drop has to be prevented where the piece
 the commit point the only alternative body available is a soup. That is the clause, and narrowing the clause was measured catastrophic
 on this same operand (6 -> 960 boundary edges at f246633), so the shape of the real fix is a replacement that is proposed and welded
 for the refused patch - not a looser refusal and not a refused commit.
+
+## 6:10 AM - THE GEOMETRIC CHECK: the refused piece is VALID, and it is vetoed by a sliver
+
+Added a diagnostic, `RECORD_DUPE_GEOMETRY`, off by default: when the dupe clause fires it records the refused piece, the piece it
+matched and the face it came from, with coordinates in the pass frame at the moment of the refusal. Without the coordinates the ids
+cannot be resolved afterwards (F1 instance 1), and with them the question main asked can be answered.
+
+FOR THE LOST FACE (376, 387, 384), the answer is that the refused piece is geometrically valid:
+  the face's own area in that frame        3.917163176034e-06
+  the refused piece  (387, 380, 376)       2.357716305307e-06, i.e. 60 per cent of the face
+  coplanarity with the face                4.277e-19, 1.091e-18, 0.0 - on the plane to floating point
+  inside the face                          barycentric (0.0000, 1.0000), (-0.0004, 0.3985), (1.0000, -0.0000): inside to 4e-4
+So the piece lies on the patch's own surface and inside the region being kept. The refusal is TOPOLOGICAL, not geometric.
+
+AND THE PIECE IT COLLIDES WITH IS A SLIVER:
+  matched piece (387, 380, 386), area 1.083452234792e-09 - about two thousand times smaller than the piece it vetoes
+  it shares the DIRECTED edge (387, 380) with the refused piece, which is the whole of the collision
+  its height above that edge is of order 2e-7 against a weld tolerance of 1.433e-06, so at the tolerance the pass already runs at it
+  is not a piece, it is a weld artifact
+
+WHAT THAT MEANS FOR THE FIX, named and not built tonight. A replacement that is topologically different cannot use the directed edge
+(387, 380), because the sliver holds it. The two shapes available, both local: retriangulate the patch without the sliver's apex 380,
+or stop a piece whose own height is below the weld tolerance from vetoing another piece. Neither needs a new number - the second uses
+wtol, which the pass already computes. I did not build either: the first needs a vertex that is already in the patch's boundary (there
+is one: 386, which the sliver uses), and the second changes which pieces may enter, which is the class of change that was measured
+catastrophic the last time it was attempted without a body to test it on. Both are small and both need their own measurement pass on
+L4, the contact set, fin, perm and stack.
+
+ONE NUMBER TO KEEP STRAIGHT: the face's own area in this frame is 3.917163176034e-06, while the loss record's measure for the same face
+is 3.953616e-06 - 0.9 per cent apart. The record was taken at a different moment in the pass than the clause fired, so the two are not
+the same instant and neither is wrong. The hole's area, measured on the committed body, matched the record (3.953616e-06).
+
+STATE: L4 pin 9 pass / 0 failures, uncovered 0.0; perm EXIT 1 at the same 4 boundary edges; the diagnostic is off by default and the
+clause, the commit and `UNRECORDED_SURFACE_REFUSES` are untouched.
