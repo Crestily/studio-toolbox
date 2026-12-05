@@ -18,21 +18,22 @@ def render(meshes, ex, ey, W, H, scale, center, ss=2):
     L1 = (0.35 * ex + 0.55 * ey + 0.75 * ez); L1 /= np.linalg.norm(L1)
     L2 = (-0.7 * ex + 0.1 * ey + 0.7 * ez); L2 /= np.linalg.norm(L2)
     rng = np.random.default_rng(0)
-    pts = []
+    dens = float(__import__('os').environ.get('DENS', '14'))
     for V, F in meshes:
         CN, A = normals_corner(V, F)
         npx = A * (scale * ss) ** 2
-        k = np.maximum(np.ceil(npx * float(__import__('os').environ.get('DENS', '14'))).astype(int), 1)
-        tri = np.repeat(np.arange(len(F)), k)
-        u = rng.random((len(tri), 2)); flip = u.sum(1) > 1; u[flip] = 1 - u[flip]
-        b = np.stack([1 - u.sum(1), u[:, 0], u[:, 1]], 1)
-        P = (V[F[tri]] * b[..., None]).sum(1); N = (CN[tri] * b[..., None]).sum(1)
-        N /= np.maximum(np.linalg.norm(N, axis=1), 1e-30)[:, None]
-        pts.append((P, N))
-    for P, N in pts:
-        for s in range(0, len(P), 2_000_000):
-            p = P[s:s + 2_000_000]; n = N[s:s + 2_000_000]
-            fr = (n @ ez) > 0.02; p = p[fr]; n = n[fr]   # back-facing samples cannot be the visible surface of a closed outward body
+        k_all = np.maximum(np.ceil(npx * dens).astype(int), 1)
+        # triangles go in batches so that no more than ~1.5M samples are alive at once (DENS 14 no longer needs memory)
+        cs = np.concatenate([[0], np.cumsum(k_all)]); t0 = 0
+        while t0 < len(F):
+            t1 = int(np.searchsorted(cs, cs[t0] + 1_500_000, side='right')) - 1; t1 = max(min(t1, len(F)), t0 + 1)
+            k = k_all[t0:t1]; tri = np.repeat(np.arange(t0, t1), k)
+            u = rng.random((len(tri), 2)); flip = u.sum(1) > 1; u[flip] = 1 - u[flip]
+            b = np.stack([1 - u.sum(1), u[:, 0], u[:, 1]], 1)
+            p = (V[F[tri]] * b[..., None]).sum(1); n = (CN[tri] * b[..., None]).sum(1)
+            n /= np.maximum(np.linalg.norm(n, axis=1), 1e-30)[:, None]
+            t0 = t1
+            fr = (n @ ez) > 0.02; p = p[fr]; n = n[fr]
             x = ((p - center) @ ex) * scale * ss + Wd / 2; y = Hd / 2 - ((p - center) @ ey) * scale * ss; z = (p - center) @ ez
             ix = x.astype(int); iy = y.astype(int); m = (ix >= 0) & (ix < Wd) & (iy >= 0) & (iy < Hd)
             idx = iy[m] * Wd + ix[m]; zz = z[m]; nn = n[m]
