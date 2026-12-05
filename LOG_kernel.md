@@ -402,3 +402,64 @@ scripts/probe_exact_controls.py against formcheck1.self_intersections, six contr
   polygon clip), scene-scale meshes (these are hand-built pairs and one sphere), and the clean sphere reads 0
   plane-straddle pairs, so it does NOT exercise the old false-positive class - the concave union edge in the pin is what
   does that, and the two belong together.
+
+## 21:08 - both arms on scene-scale bodies: the plane-only arm fails a VALID 116k-face body with 109 pairs, none of which pierce
+scripts/probe_selfx_scene.py, on builds that already existed - nothing rebuilt for it.
+  freeform, 115,928 faces, closed:   exact=True  PASS  0 crossings, 0 dup   0.65 s
+                                     exact=False FAIL  109 crossings, 0 dup 0.65 s
+    ZERO of the 109 straddle pairs pierce. So the plane-only arm fails a valid body on 109 false positives - the same
+    class, and almost the same count, as the chair agent's 108 pairs on a plain 20 mm sphere. The arms DISAGREE here.
+  capital p09 at its built h 4.5 mm, 857,514 faces, not all closed:
+                                     exact=True  FAIL  0 crossings, 12 DUPLICATE faces   6.52 s
+                                     exact=False FAIL  2,390 crossings, 12 dup          6.53 s
+    The arms AGREE on the verdict and for OPPOSITE reasons: the exact arm's evidence is 12 real duplicate faces, the
+    plane-only arm's evidence is 2,390 pairs of which 100 per cent are adjacency. AN AGREEMENT ON A VERDICT IS NOT AN
+    AGREEMENT ON THE EVIDENCE - anyone reading that FAIL at face value would have recorded 2,390 crossings on a body
+    that has none, and the number would have been quoted, not questioned.
+  TIMING, which is what decides whether this can sit in a gate: 0.65 s per arm at 116k faces, 6.5 s per arm at 857k, and
+    the exact arm costs the SAME as the plane-only arm on both bodies (0.65/0.65 and 6.52/6.53). The pierce condition is
+    free at scene scale; the cost is the broad phase and the interval test, which both arms pay.
+  FOUND, NOT FIXED, because it is not mine: the capital at h 4.5 mm carries 12 duplicate faces and is not all-closed.
+  WHAT THIS DOES NOT SAY: one body per size, both from the same library, and no scene-scale mesh with GENUINE crossings
+    was available - building one was out of scope - so the cost of a true positive at 857k faces is unmeasured.
+
+## 21:11 - provenance: which arm produced every self-intersection verdict quoted tonight
+A bounded read - call sites, defaults, and the commits that introduced each arm. No re-run except the freeform, already in
+21:08.
+  THE SWITCH: exact=True landed in f6630af at 15:09 (the interval-overlap test). The PIERCE condition landed in 7e8b9bc at
+  15:17, on top of it. So there is an eight-minute window in which the exact arm existed WITHOUT the pierce filter.
+  THE CALL SITES: every call in the tree uses the default exact=True, and the verdict line itself is generated at
+  formcheck1.check() line 1593, which passes no argument. grep -r exact=False finds only the two probes added tonight. No
+  scene, script or gate can be on the plane-only path by accident.
+  THE RECORD KEEPS THE TWO NUMBERS APART: the chair lines read "0 crossing pairs, exact test" with
+  "plane-straddle-only 306 / 1236 / 1411" beside them, and formcheck reports the two under two names since 3da3341 (15:55).
+  THE VERDICTS, by the commit that wrote them: the chair exact-arm verdicts from 15:29 (27beaa5), the stair from 15:36
+  (f0025d9, "Exact self-intersection 3 pairs coarse, 0 fine"), the form from 15:55 (3da3341). Every one is after 15:17.
+  THE ONE NUMBER OFF THE OLD PATH IS MINE: the 1,727 and 1,514 freeform pairs in this log (23906b2, 15:17) were measured
+  before the exact arm existed. They are plane-only and they are FALSE POSITIVES - the freeform measures PASS with 0
+  crossings under the exact arm, and the plane-only arm on the same mesh today reads 109, not 1,727, because the mesh has
+  been rebuilt since.
+  THE CHAIR 108 is the plane-straddle count on a plain valid sphere, reported AS the false fail that prompted the fix. It
+  was never quoted as a verdict, and it is the reason the exact arm exists.
+  WHERE THE BOUNDARY IS: a commit-time check cannot see a number MEASURED in the 15:09 - 15:17 window and written down
+  later, and the chair 108 is exactly that shape - measured before 15:09, committed at 17:07. Nothing I found was quoted as
+  a verdict, but "I found none" is what I can say, not "none exists".
+
+## 21:13 - a verdict now prints its own ARM and its code commit, and a verdict without one is malformed out loud
+formcheck1.self_intersections returns `arm` ("exact+pierce" or "plane-only") and `code` (the short commit, with -dirty when
+the tree is modified, "nogit" when git cannot answer). arm_label() renders "exact+pierce@0f4f806". verdict_line(v) is now
+THE verdict line, in one place, and prints it:
+  VERDICT  fold-backs PASS | resolution floor PASS | self-intersection PASS [exact+pierce@0f4f806-dirty] | creases scored
+A dict with no arm prints [ARM UNSTATED] rather than nothing, because a malformed line has to be visible: a verdict whose
+arm is missing must not be quotable by accident, and tonight there was an eight-minute window (15:09 to 15:17) in which the
+exact arm existed WITHOUT the pierce filter, where any number measured inside it is invisible to a commit-time check.
+  THE TEST THAT CAN FAIL: core/test_verdict_arm.py, pinned in scripts/pins.txt, 2.5 s. It runs a mesh on which the two arms
+  genuinely DISAGREE (the straddle-without-pierce pair: exact PASS, plane-only FAIL), so a hard-coded label or a line that
+  printed the verdict without the arm goes red, and it asserts the no-arm case prints ARM UNSTATED and cannot be mistaken
+  for either arm. Ten checks, all green.
+  A CHECK ON WHEN A NUMBER WAS COMMITTED DOES NOT CHECK WHEN IT WAS MEASURED - that is what this closes. The arm is on the
+  line now, so the line cannot be quoted without saying what produced it.
+  WHAT IS NOT CONVERTED YET, named so it is not mistaken for done: the consumers that print their own lines -
+  scripts/chair_measure.py PASS line, scripts/form1_panels.py four-verdict line, scripts/chair_report.py - still print
+  si["verdict"] without the arm. They can read si["arm"] and arm_label(si) from today; converting them is follow-through,
+  not a gap in the mechanism.

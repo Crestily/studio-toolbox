@@ -17,6 +17,7 @@ core/test_formcheck_selfx.py
 core/test_cellalign.py
 core/test_meshcount_int32.py
 core/test_scenecache_key.py
+core/test_variant1.py     # 0.03 s: a STUDIO_-prefixed key must not be readable as a mesh variant
 core/test_wall_ray.py
 core/test_declared_wall.py
 core/test_formcheck1.py   # 69 s: the resolution floor's own pin. Added because the instrument's vocabulary change (PASS -> UNPROVEN when the threshold is not above twice the sample spacing) went in with nothing in the gate able to see it
@@ -27,3 +28,7 @@ core/test_slab1_seam.py   # whole file 105 s measured; SCHEDULED AS THREE PHASE 
 # core/test_corner_normals.py   # 35.6 s - correct but slow; --all runs it
 scripts/check_face_csr.py   # 8.6 s: the exclusion's own pin - the CSR against brute force in MEMBERSHIP on every vertex, pair by pair, because a count agreed while the membership was wrong
 core/test_sheet_min_chunked.py   # 3 s: the chunked resolution-floor driver against the instrument itself, field for field - the instrument OOMs at its own default n on this box, so the driver is what produces that number and this is the only thing that can see it drift
+core/test_verdict_arm.py   # 2.5 s: a verdict must PRINT its own arm and its code commit. Added after the exact
+                           # self-intersection arm existed for eight minutes without its pierce filter (15:09 to 15:17)
+                           # and a number measured inside that window was invisible to any commit-time check. A verdict
+                           # with no arm prints ARM UNSTATED, and this goes red if a line can ever print without one

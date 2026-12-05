@@ -2686,3 +2686,115 @@ tail's 755.7 and the neck's 715.0) and the second-smallest rho (54.0 against the
 four hours of this log is the tractable one, and the reason it was tractable is the same reason it was measured.**
 The rest of the risk sits at the hip, the neck root and the tail root, where reach is two to two and a half times
 larger and where nothing has yet been rendered.
+
+## 2026-12-04 21:01 - Entry 1's 18 mm does not reproduce, and the three stages are shown to be three stages
+
+The three-step test written earlier tonight was run. One pose, three fields, one thing changing between them:
+the hoof bone's own RAW field; min(pastern, hoof) with the blend off; the full field.
+
+| z | hoof alone (RAW) | min(pastern, hoof) | the full field |
+|---|---|---|---|
+| 10 mm | 147.0 mm fore-aft | 147.0 | 147.0 |
+| 200 mm | NO MATERIAL | 87.0 | 87.0 |
+| 300 mm | NO MATERIAL | 91.0 | **96.0** |
+
+**The stages are distinct where they must be.** The hoof bone spans z 112 mm (coronet) to 4 mm (sole), so at z 200
+and 300 mm it has no material of its own - and the other two fields do. At z 300 mm the full field is 5.0 mm wider
+than the union, which is the fillet adding material. A three-stage sweep in which nothing ever differed would have
+been one stage measured three times; this one differs exactly where the geometry says it must.
+
+**At the ground the three are identical to 0.1 mm.** So at z = 10 mm the section is IN the volume, the blend adds
+nothing there, and nothing downstream collapses it. Across (y) at x 436 mm is 104.0 mm (y 88..192).
+
+**And the log's 18 mm fore-aft does not reproduce.** Fore-aft at z 10 mm over y 100-200 mm: 138.0, 146.0, 147.0,
+146.0, 138.0, 98.0 mm. The smallest fore-aft interval anywhere in that sweep is 98.0 mm; there is no y at which an
+18 mm blade exists. The log's "18 mm fore-aft by 115 mm across, a 1:6.6 blade" was measured by a scan whose pose and
+z were not printed beside it, and tonight's own law is that a number without its body, build and cell size is not
+evidence.
+
+**Status of entry 1, restated and not softened: the diagnosis is CONTESTED, not withdrawn and not confirmed.** Two
+instruments disagree by a factor of eight at the same z, and one of them is wrong. What is established tonight is
+the negative half - at z 10 mm the raw field already delivers a foot 147.0 mm fore-aft by 104.0 mm across, which is
+a hoof-shaped foot and not a blade - and what is NOT established is the log's number, which no run so far can
+re-derive. Until that scan is reproduced with its pose, or shown to be unreproducible, no repair is built on either
+number.
+
+**MARKED UNREPRODUCED, 21:02.** The log's 18.0 mm fore-aft at z 10 mm is now marked **UNREPRODUCED**: one attempt
+to recover the pose and the z its scan used found neither in its own entry, and the entry prints no y either. It
+failed to print three conditions - the pose, the z beyond "10 mm", and the y it scanned at - and a number without
+its conditions cannot be checked, only quoted. It is left standing with this marker beside it rather than deleted:
+the two numbers measured tonight sit above it with theirs (147.0 mm fore-aft at y 140 mm, 104.0 mm across at x
+436 mm, z 10 mm, one pose, three fields identical), and the disagreement is the record.
+
+**The stage switch is proven to take, at a z where the pastern is present.** At z 200 mm the hoof bone alone has NO
+MATERIAL (its bone ends at z 112 mm) while min(pastern, hoof) reads 87.0 mm and the full field reads 87.0 mm; at
+z 300 mm the union reads 91.0 mm and the full field 96.0 mm, the 5.0 mm being the fillet. So the three fields are
+genuinely three, and the identical readings at z 10 mm mean what they appear to mean: the section is in the volume
+at the ground and the blend adds nothing there.
+
+## 2026-12-04 21:03 - Entry 2's poll is the head's own SECTION, not the blend: the fillet moves the jaw's underside by 2.0 mm and the poll by 0.0
+
+core/head1.py, h = 0.010, pose-planted body at the b6fe554 tree, FILLET 0.75 against 0.0, MIDLINE profile at y = 0:
+window x 0.850-1.400 m (111 stations at 5 mm), z 1.150-1.800 m (326 levels at 2 mm). Every number below is on that
+window and that cell size.
+
+TOP LINE (zmax at y = 0), mm:
+  x       850    900    950   1000   1050   1100   1150   1200   1235(tip)
+  0.75   1766   1792   1764   1740   1716   1666   1552   1488   1442
+  0.00   1766   1792   1764   1740   1716   1666   1552   1488   1442
+LOWER LINE (zmin at y = 0), mm: identical at every station except x 1100 and 1150, where FILLET 0.0 is 2.0 mm LOWER
+(1388 vs 1386, 1370 vs 1368) - the jaw's root underside, which is the one place the fillet acts on this profile.
+
+THE THREE PREDICTIONS, written in the file before the run:
+ P1 HOLDS. The poll peaks 26.0 mm above the neck line (1792.0 at x 0.900 against 1766.0 at x 0.850) and the line is
+    15 mm below that peak at x 1.005, 105 mm past it. Claim (a) is measured, not just seen in a render.
+ P2 REFUTED, and this is the finding. The peak does not move by 0.0 mm at FILLET 0.0. THE POLL BULGE IS NOT THE
+    BLEND'S CONSTRUCTION: it is the head bone's own section at u = 0 (dep), and no fillet setting will remove it.
+    The entry's next knob is therefore a SECTION knob on the head bone, not a blend knob - the same class of answer
+    as the jaw's root, which was a rho knob, and the opposite of the withers, where the fillet added 26.0 mm.
+ P3 REFUTED. The muzzle does not end in a flat cap: the top line falls 28.0 mm over the last 20 mm of x before the
+    tip at x 1.235, so the end is a ROUNDED nose of roughly a 20-30 mm radius, not a cut block. "Blunt" is therefore
+    not a missing cap - it is the length of the muzzle and the absence of a lip/nostril form, which this profile
+    cannot see and a section change would have to supply.
+ CONTROL: half-height at tip - 60 mm reads 75.0 mm at both settings, exact, as it must - that station is outside
+    the fillet's reach.
+
+WHAT THIS CHANGES. Entry 2's three claims are now: (a) MEASURED and attributed to the head's section, not the blend;
+(b) MEASURED and the fault is length and lip, not a flat end; (c) measured earlier (the jaw's root section is too big
+for the head where it leaves, and HJAW_ROOTR is a rho knob). Two of the three point at the same place: the head
+bone's own SECTION, which is a scene value the field reads faithfully. The blend is not what makes the head wrong.
+
+## 2026-12-04 21:04 - The poll's 26.0 mm IS the collar: switch it off and the peak drops 40.0 mm, and the face does not move by 0.0
+
+core/head2.py, h = 0.010, pose-planted, FILLET 0.75, midline y = 0, window x 0.850-1.250 m (81 at 5 mm), z
+1.150-1.800 m (326 at 2 mm). One knob: HCOLLAR 1 (default) against 0. The collar term is COLLAR_D * exp(-(u/0.09)^2)
+with COLLAR_D = 0.040 m and COLLAR_W = 0.034 m, so this run tests whether the head's root fattening is what makes the
+poll proud - the "thicken the child into the parent" fix, in the scene, not in the blend.
+
+TOP LINE at y = 0, mm, collar ON / OFF, and the drop:
+  x       850    900    950   1000   1050   1100   1150   1200
+  ON     1766   1792   1764   1740   1716   1666   1552   1488
+  OFF    1738   1752   1746   1738   1716   1666   1552   1488
+  drop    +28    +40    +18     +2      0      0      0      0
+
+ALL THREE PREDICTIONS HOLD. The peak drops 40.0 mm at x 0.900 (26.0 mm above the neck line becomes 14.0), the drop
+is 30-45 as predicted, and beyond x 1.100 the two profiles are IDENTICAL at all 31 stations - the collar's footprint
+ends at u ~ 0.2 and the face is untouched. Control exact: the lower line at x 1.150 reads 1368.0 at both settings.
+The one place the collar also moves the lower line is x 0.850, +16.0 mm, which is the root fattening downward into
+the neck - the half of the collar that is doing its job.
+
+THE SECTION, analytic, at u = 0 / 0.1 / 0.2 / 0.32 / 0.5 / 1.0 (mm):
+  dep, collar ON  136.0  107.8  102.3  105.6   82.8   53.0
+  dep, collar OFF  96.0   96.2  102.0  105.6   82.8   53.0
+  wid, collar ON  102.5   77.7   70.0   72.5   62.6   40.0
+  wid, collar OFF  68.5   67.8   69.8   72.5   62.6   40.0
+So the collar adds 40 mm to the head's half-DEPTH at the root and 34 mm to its half-WIDTH, symmetric about the bone
+axis: it fattens the root upward into the poll and downward toward the jaw by the same 40 mm. The poll needs the
+LOWER half of that and none of the upper.
+
+WHAT THIS MAKES ENTRY 2 (a). Not the blend (head1: FILLET 0.0 moves the poll 0.0 mm), not the section's taper (the
+taper is 42 mm over the whole bone and the bulge is 40 mm at u = 0 alone), but the COLLAR - a scene knob with two
+constants, HCOLLAR_D and HCOLLAR_W, added deliberately for a different defect (the head-neck joint's edge count).
+The next one-knob run is therefore an ASYMMETRIC collar: keep the depth below the bone axis and drop it above, so
+the joint keeps its material and the poll stops standing above the neck line. That is a scene change, one constant,
+with the jaw's underside and the face as the two controls that must not move.

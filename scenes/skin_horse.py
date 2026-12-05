@@ -39,6 +39,7 @@ JOINT_K = {'head': 0.090, 'earR': 0.030, 'earL': 0.030}
 # HCOLLAR=0 switches the head-root collar off: the 64-edge, 1.31%, 5-fold-back baseline the junction-blend agent
 # is trying to reach with a general primitive. HCOLLAR=1 (default) is the hand-placed collar: 18 edges, 0.41%, 0.
 COLLAR = float(os.environ.get('HCOLLAR', '1.0'))
+HCOLLAR_UP = float(os.environ.get('HCOLLAR_UP', '1.0'))
 
 
 def _g(u, c, w):
@@ -64,10 +65,18 @@ def head_section(u):
     # A collar at the root: the head's proximal end is FATTER than the neck it leaves, so the child emerges from
     # the parent's surface with a feature size worth blending instead of a knife edge. This is the
     # thicken-the-child-into-the-parent fix, in its cheapest form - no new bone, no new operator.
+    # HCOLLAR_UP splits the collar's DEPTH between the upper and the lower half of the section, and does nothing at
+    # its default of 1.0 (bit-identical: the same depth, dy = 0). At 0.0 the collar adds depth only BELOW the bone
+    # axis - the half that thickens the head into the neck - and the poll stops standing above the neck line. The
+    # width is not split: this knob answers the poll, not the joint's width.
     collar = COLLAR * np.exp(-(u / 0.09) ** 2)
-    dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18) + COLLAR_D * collar
+    up = HCOLLAR_UP
+    dep = 0.095 - 0.042 * u + 0.024 * _g(u, 0.32, 0.18) + COLLAR_D * collar * (1.0 + up) / 2.0
     wid = 0.068 - 0.028 * u + 0.014 * _g(u, 0.36, 0.20) + COLLAR_W * collar
-    return (dep, wid, 2.30)
+    if up == 1.0:
+        return (dep, wid, 2.30)
+    dy = -COLLAR_D * collar * (1.0 - up) / 2.0
+    return (dep, wid, 2.30, np.zeros_like(u), dy)
 
 
 # The jaw's root radius (0.082 m) against the head's half-width at the same station (wid 0.068 at u = 0, ~0.075 with the

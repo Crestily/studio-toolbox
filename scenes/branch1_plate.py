@@ -35,18 +35,32 @@ def main():
     out = '/downloads/p%02d_plate.png' % pas
     if '--out' in sys.argv:
         out = sys.argv[sys.argv.index('--out') + 1]
+    # METADATA FROM THE PASS'S OWN FILE beside the renders, never from a global /tmp sidecar: a throwaway render at
+    # another size overwrote those once and the plate labelled a pass with numbers from a different run.
     meta = {}
-    if os.path.exists('/tmp/inset_ppm.json'):
+    _pm = os.path.join(RD, 'tree_b1_p%02d_meta.json' % pas)
+    if os.path.exists(_pm):
+        _m = json.load(open(_pm))
+        meta = dict(_m.get('inset') or {})
+        meta['views'] = _m.get('views', {})
+    elif os.path.exists('/tmp/inset_ppm.json'):
         meta = json.load(open('/tmp/inset_ppm.json'))
+        meta['views'] = {}
+    meta.setdefault('views', {})
     ppm = float(meta.get('px_per_m', 406.8))
 
     VW, VH = 410, 550
     INS = 560
     PAD = 18
+    src = Image.open(find(pas, 'front', 'clay'))
+    SRCW, SRCH = src.size
+    vfac = VW / float(SRCW)                      # the views are pasted at this factor
+    ins_src = Image.open(find(pas, 'inset', 'clay'))
+    ifac = INS / float(ins_src.width)            # and the inset at this one
     rows = []
     for kind in ('clay', 'colour'):
         rows.append([Image.open(find(pas, v, kind)).convert('RGB').resize((VW, VH), Image.LANCZOS) for v in VIEWS])
-    ins = Image.open(find(pas, 'inset', 'clay')).convert('RGB').resize((INS, INS), Image.LANCZOS)
+    ins = ins_src.convert('RGB').resize((INS, INS), Image.LANCZOS)
     # LOCATOR: the pass's own front view with the inset's box marked. The rect comes from the render that made the
     # inset (normalised front-view coordinates), so nothing is eyeballed and the scene is not re-imported here.
     loc = None
@@ -60,7 +74,7 @@ def main():
         dl.rectangle([r_[0] * lw, r_[1] * loc.height, r_[2] * lw, r_[3] * loc.height],
                      outline=(200, 30, 30), width=2)
 
-    cap_h = 150
+    cap_h = 182
     W = PAD + 4 * (VW + PAD) + INS + PAD
     col_h = INS + (PAD + loc.height if loc is not None else 0)
     H = cap_h + max(2 * (VH + PAD), col_h) + PAD
@@ -69,8 +83,10 @@ def main():
 
     # scale bars on the inset: a declared bar, drawn from the frame's own px/m
     di = ImageDraw.Draw(ins)
+    # THE BAR IS DRAWN IN THE FRAME THE READER HOLDS. A bar drawn at the run's px/m on a panel pasted at 0.4 measured
+    # 1.25 m of geometry while its label said 0.5 m: the number was real and it described the wrong frame (main, Dec 4).
     for (m, y) in ((0.5, INS - 90), (0.1, INS - 52)):
-        px = int(round(m * ppm))
+        px = int(round(m * ppm * ifac))
         di.rectangle([34, y, 34 + px, y + 7], fill=(20, 20, 20))
         di.text((34 + px + 12, y - 11), '%g m' % m, font=font(18), fill=(20, 20, 20))
 
@@ -79,14 +95,49 @@ def main():
         hashes[v] = os.path.basename(find(pas, v, 'clay')).rsplit('_', 1)[1][:8]
     ih = os.path.basename(find(pas, 'inset', 'clay')).rsplit('_', 1)[1][:8]
 
+    # SCALE LABEL FROM THE RUN'S OWN NUMBERS
+    vp = dict(meta.get('views') or {})
+    if not vp and os.path.exists('/tmp/views_ppm.json'):
+        vp = json.load(open('/tmp/views_ppm.json'))
+    if vp and len(vp) > 1:
+        vals = [vp[v] for v in vp]
+        if max(vals) - min(vals) < 0.05:
+            scale_txt = 'four orthographic views at ONE SCALE, %.1f px/m in every view' % vals[0]
+        else:
+            scale_txt = 'each view fitted separately; px/m printed per view: ' + ', '.join('%s %.1f' % (k, vp[k]) for k in vp)
+    else:
+        scale_txt = 'four orthographic views (scale not recorded for this run)'
+    cen = {}
+    for _c in (os.path.join(RD, 'census.json'), '/tmp/branch1_census.json'):
+        if os.path.exists(_c):
+            cen = json.load(open(_c))
+            break
+    if cen:
+        census_txt = ('tips %d short shoots + %d longer terminal twigs   attach check %d branches with a parent, worst '
+                      '%.2f parent radii   sweep %d meshed, %d skipped   %d verts %d tris'
+                      % (cen['short_shoots'], cen['terminal'] - cen['short_shoots'], cen['attach_branches'],
+                         cen['attach_worst_rel'], cen['meshed'], cen['skipped'], cen['verts'], cen['tris']))
+    else:
+        census_txt = 'census not recorded for this run'
     lines = [
-        'branch1  bare crown, clay and colour, four orthographic views at one scale   pass %d' % pas,
+        'branch1  bare crown, clay and colour, %s   pass %d' % (scale_txt, pas),
         'clay sha8  ' + '  '.join('%s %s' % (v, hashes[v]) for v in VIEWS) + '   inset %s' % ih,
-        'views 820x1100 at 32.9-38.4 px/m, margins 0.13-0.25 every side, flat neutral ground   '
-        'inset 1400x1400 at %.0f px/m, box 2.2 m, scale bars 0.5 m and 0.1 m' % ppm,
-        'tips 944 short shoots + 106 longer terminal twigs   attach check 1491 branches at 0.00 parent radii   '
-        'sweep 1492 meshed, 0 skipped',
+        'views %dx%d at %s, shown at %.2f on this plate; margins 0.13-0.28 every side, flat neutral ground   '
+        'inset %dx%d at %.0f px/m, shown at %.2f, box 2.2 m, bars 0.5 m and 0.1 m in PLATE pixels'
+        % (SRCW, SRCH, (scale_txt.split('at ONE SCALE, ')[1].split(' in every view')[0]
+                        if 'ONE SCALE' in scale_txt else 'the per-view px/m listed above'), vfac,
+           ins_src.width, ins_src.height, ppm, ifac),
+        census_txt,
     ]
+    _card = os.path.join(RD, 'card.json')
+    if not os.path.exists(_card):
+        _card = '/tmp/branch1_card.json'
+    if os.path.exists(_card):
+        c = json.load(open(_card))
+        lines.append('card  height %.2f m  spread %.2f m (%.2f H)  crown base %.2f m (%.2f H)  dbh %.3f m (%.1f%% H)  '
+                     'branches %d' % (c['height_m'], c['spread_m'], c['spread_over_height'], c['crown_base_m'],
+                                      c['crown_base_over_height'], c['dbh_m'], 100 * c['dbh_over_height'],
+                                      c['branches']))
     for i, t in enumerate(lines):
         d.text((PAD, 14 + i * 32), t, font=font(22 if i == 0 else 18), fill=(20, 20, 20))
 

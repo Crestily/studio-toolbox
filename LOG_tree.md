@@ -1954,3 +1954,53 @@ front-view coordinates written to the sidecar), and the hashes are read off the 
 A small lesson worth keeping: the first attempt at the locator re-imported the scene inside the plate and got an empty
 subject, so the box projection failed. The rect is now produced by the render that owns the camera and the plate only
 scales it.
+
+## p95 - one pixel per metre in every view, and the label now comes from the run
+
+The plate said "four orthographic views at one scale" beside "32.9-38.4 px/m". Those cannot both be true: each view was
+fitted to its own bounding box, so a length that looked equal in two views was not equal. `--onep` fits every view first
+and then pushes each camera back to the SMALLEST fitted px/m of the set, so the tightest view still fits and the rest gain
+margin. p95: front 32.9, side 32.9, back 32.9, top 32.9 px/m, 272,993 points in every view. Front and back came out
+byte-identical to p94's (9d14f122, 8f540648) because those two already sat at the minimum, which is the proof that only
+the framing of side and top moved. p94 stays the fitted set; p95 is the one-scale set and the plate uses it.
+
+**The scale label is now derived, not written.** The renderer records each view's px/m in /tmp/views_ppm.json and the plate
+prints "ONE SCALE, x px/m in every view" only when they agree, otherwise "each view fitted separately" with the four
+numbers. A caption cannot drift from its measurement if the caption is generated from it.
+
+Count reconciled on the plate: attach check covers the 1491 branches that have a parent (worst 0.00 parent radii), and the
+sweep meshes all 1492, the trunk being the one branch with no parent. The two numbers agree once the membership is said.
+
+**Catalogue card** (scenes/branch1_card.py, printed on the plate): height 23.65 m, crown spread 15.45 m = 0.653 H, crown
+base 10.40 m = 0.440 H (lowest 0.10 m slab whose radius exceeds 0.20 of the widest), trunk diameter at breast height
+0.801 m = 3.4% of height, 1492 branches, 1050 terminal of which 944 short shoots, 12,294 nodes.
+
+Every number on the plate is now produced by the run that made the picture: the scale label from the per-view px/m, the
+census line from the build (tips by class, attach worst, meshed and skipped, verts and tris), the card from the card
+script, the hashes from the filenames, the scale bars from the frame's px/m, the locator rect from the render that owns the
+camera. Nothing on the sheet is typed beside a measurement, so nothing on it can drift from one.
+
+## p95 - the caption's frame, the bar bug that frame exposed, and a label that has now been fed a disagreement
+
+**A caption generated from its measurement cannot drift from it - and can still describe the wrong frame.** The plate
+pasted four 820x1100 renders at exactly 0.5, so the sheet carries 16.45 px/m while the caption said 32.9. The caption now
+prints both: "views 820x1100 at 32.9 px/m, shown at 0.50 on this plate", and the same for the inset ("at 407 px/m, shown at
+0.40"). The first person to draw a scale bar on a view cell would otherwise draw it in the run's frame and be wrong by two.
+
+**That frame error had already happened on the inset.** The bars were drawn at the run's px/m on a panel pasted at 0.40, so
+the 0.5 m bar spanned 203 px = 1.25 m of geometry while its label said 0.5 m. Main's own check (204 px, 42 px against
+407 px/m) measured the bar correctly and divided in the wrong frame. Bars are now drawn at m x ppm x (panel scale): 81 px
+and 16 px on this plate, and the caption says "in PLATE pixels".
+
+**The derived label has been fed a disagreement.** With per-view px/m of 32.9 / 33.4 / 32.9 / 38.4 (pass 94's real fitted
+values) the plate prints "each view fitted separately; px/m printed per view: front 32.9, side 33.4, back 32.9, top 38.4"
+and with four equal values it prints "ONE SCALE, 32.9 px/m in every view". Both cases seen, so the mechanism is tested in
+the branch that can fail.
+
+**Pass metadata now lives beside the pictures** (renders/branch1/tree_b1_p<NN>_meta.json, plus card.json and census.json).
+Global /tmp sidecars are shared state: a throwaway render at another frame size overwrote them and the plate labelled pass
+95 at 16.4 px/m, a number from a different run. A caption can only be trusted if the numbers travel with the images.
+
+**p94 is SUPERSEDED.** Its four views were each fitted separately and span 32.9-38.4 px/m, so "four views at one scale" was
+false for it. It stays in the log as the pass that exposed the fault and must not be quoted as a one-scale sheet. The
+one-scale sheet is p95 (front 9d14f122, side a37914a0, back 8f540648, top ec479735, inset 27b4edd6).

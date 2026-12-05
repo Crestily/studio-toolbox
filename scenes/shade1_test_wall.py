@@ -4,7 +4,10 @@ TEST_VARIANT=raw  -> mesh vertices only (the buildings-agent failure)
 TEST_VARIANT=blue -> sample1.sample_mesh_blue at density matched to disc radius, no renderer change"""
 import os, numpy as np
 from sample1 import sample_mesh_blue
-V_ = os.environ.get('TEST_VARIANT', 'raw')
+from variant1 import resolve
+# THE VARIANT IS RESOLVED IN ONE PLACE (core/variant1.py): one explicit name, and a STUDIO_-prefixed twin is refused or
+# named as ignored rather than silently rendering the default.
+V_ = resolve('TEST_VARIANT', 'raw', allowed=('raw', 'blue'))
 W, H, x0, x1, y0, y1 = 2.4, 2.75, 0.6, 1.8, 0.55, 2.35
 quads = [[(0, 0), (x0, 0), (x0, H), (0, H)],                    # left strip
          [(x1, 0), (W, 0), (W, H), (x1, H)],                   # right strip
