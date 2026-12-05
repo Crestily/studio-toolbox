@@ -55,3 +55,28 @@ The edit: a taper (x,y scaled by 1 + 0.25 t in height) and a stretch (z x 1.20),
 - No pin yet. The four claims above (amplitude 1.000 / rel 1e-14 for B, 1.18 / 1.9e-1 for A, both SOLID) are the pin's
   contents and it is the next thing to write.
 - No physical unit: every length is a model unit, and every number in the table is a ratio.
+
+## METHOD, written down because it is the reusable part rather than the result
+
+Two things about how Test 3 was built, both of which the parent asked to have in the log.
+
+**The metric was defined before the measurement, not after it.** Detail was fixed as "the signed normal displacement field,
+recovered from the final geometry" and survival as three numbers on that field - amplitude ratio, relative L2 error,
+correlation - and only then was anything deformed. That is the difference between this table and a table of numbers nobody
+can argue with: every quantity in it could have come out badly for the hierarchy and been reported anyway, and the
+comparison had no freedom to be redefined once the answer was known. The one threshold that WAS set after seeing a number is
+named as such in the pin (the 1.10 amplitude bound, against measured 1.149 and 1.180), so it is visible rather than folded in.
+
+**The two paths being indistinguishable by every topology check is the finding, not a footnote.** Tonight produced four
+other cases of a body passing every closure check while something was wrong with it - the unrecorded surface loss on the
+pinned boolean body, the empty mesh that read closed, the module the gate could not see deleted, the trimmed operand whose
+volume balanced while the trim was ignored. This is the fifth, and the first where the instrument that catches it was
+designed before the test rather than after. The rule it supports is narrow and usable: WHEN A TEST CANNOT SEPARATE TWO
+PATHS THAT DIFFER, THE TEST IS NOT THE INSTRUMENT - the measurement has to be taken on the thing that differs (here, the
+recovered field), not on a property both paths are expected to keep (closure).
+
+## Priority correction from the parent, carried forward
+
+A cage-TOPOLOGY-CHANGING edit is to be attempted BEFORE Level 3. The hierarchy here only survives edits that move the cage's
+vertices; a hierarchy that survives a topology change is a stronger claim, and the weaker claim should be stated as the limit
+rather than discovered later. Nothing in this commit attempts it, and the limit is now written down rather than implied.
