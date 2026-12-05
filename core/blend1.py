@@ -184,9 +184,28 @@ def feature_size(A, B, h, band=None):
                 where=[float(x) for x in P[i]])
 
 
+TANGENT_COS = 0.99
+TANGENT_FRACTION = 0.2
+
+
+def tangency(A, B, h):
+    """Fraction of junction points where the two surface normals are parallel or antiparallel (|nA.nB| > cos 8 deg): coincident or tangent
+    surfaces have an area of contact, not a curve, and no rolling-ball blend is defined there."""
+    A, B = _union(A), _union(B)
+    P = junction_points(A, B, h)
+    if len(P) == 0:
+        return 0.0, 0
+    d = np.abs(np.einsum('ij,ij->i', _grad(A, P, 0.5 * h), _grad(B, P, 0.5 * h)))
+    return float((d > TANGENT_COS).mean()), int(len(P))
+
+
 def blend(A, B, r, h, policy='refuse', coarse=4):
     if policy not in ('refuse', 'cap'):
         raise BlendRefused("policy must be 'refuse' or 'cap'")
+    tf, npts = tangency(A, B, h)
+    if tf > TANGENT_FRACTION:
+        raise BlendRefused('%.0f%% of %d junction points have parallel surface normals (|cos| > %.2f): the two surfaces are coincident or '
+                           'tangent over an area, not crossing along a curve; no blend is defined. Separate or overlap them first.' % (100 * tf, npts, TANGENT_COS))
     fs = feature_size(A, B, h)
     if fs['n_pts'] == 0:
         raise BlendRefused('no junction: A and B are not within %.4g m of each other' % (1.5 * h))
