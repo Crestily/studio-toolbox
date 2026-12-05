@@ -706,3 +706,22 @@ So the answer to "does the split plane outrank the endpoint distance" is yes, an
 sees the degenerate coincidence at exactly 0.0, while the edge-parameter metric bottoms out at 4e-3 and reports nothing unusual. The
 endpoint distance is the wrong quantity - what matters is whether a split lands on a vertex of the other mesh, not how far along its
 own edge it sits.
+
+## 4 Dec 4:24 PM - needle collapse, time-boxed verdict: it does not beat main, and the branch cannot run through union() at all
+
+Branch bool1-tjfix (origin/bool1-tjfix, cd08f90) in a separate worktree, core/exp_bool1_needle.py rebuilt against the branch's own
+core (the shipped copy inserts MAIN's core path, so it was measuring main - a trap worth fixing if anyone reruns it). 28x10 LIFT 1.6,
+RAW-only chain (_bool_once every step, no ladder, no validate), defects per step:
+  NEEDLE_H 0 (off): [0, 0, 0, 0, 0, 0, 0, 0, 3]   23556 faces, volume 1.848256e-04
+  NEEDLE_H 2:       [0, 3, 0, 0, 0, 3, 3, 0, 0]   23382 faces, volume 1.848257e-04
+  NEEDLE_H 3:       [0, 3, 0, 3, 0, 9, 3, 3, 3]   23262 faces, volume 1.848257e-04
+Verdict: needle collapse does NOT beat main. H=2 trades the single defective final step for three defective earlier ones, and H=3 is
+worse again; volume is unchanged to 1e-6 relative in all three, so the faces removed carry no material. It is a DROP, as the earlier
+sweep suggested, and this is the clean raw measurement that settles it. No threshold tuning.
+
+Second finding, about the branch rather than the flag: with the ladder on, the branch's chain ABORTS at step 2 - union() raises
+InputError "operand A is not a valid solid: 12 duplicate faces" (H=0), 2 faces (H=2), 4 faces (H=3). So bool1-tjfix cannot carry a
+ten-blade chain through the public entry point on any NEEDLE_H setting, and it is not a merge candidate.
+
+Also recorded: on main the 28x10 RAW chain is clean for eight of nine steps and defective only at the last
+([0,0,0,0,0,0,0,0,3]), which is better than the earlier "raw never passes" characterisation - that one was about 64x18.
