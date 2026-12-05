@@ -751,3 +751,24 @@ AND A SEPARATE FINDING FROM THE SAME RUN, which is worse than the residual: on t
 vertex anywhere. It is not the horse's 54 um (the horse builds), but a field that can return 1e12 near an apex is a defect of its
 own and it is one probe to localise: the axis point at tt 1.05 against tt 1.5 and tt 3, on this section and on the pin's.
 Both of these are stated for the next run; nothing was changed in the kernel tonight beyond 051e791.
+
+## 17:18 - the 1e12 is exactly the AXIS, and a micron off it the field is right
+Intermediates printed as main asked, on the fat n=5 w/h 4 section with a 10 mm cap, straight sweep:
+  axis past the apex: tt 1, 1.0001, 1.001, 1.01, 1.05, 1.2, 1.5, 2, 3, 10 -> |field| 9.842e11 mm AT EVERY ONE, constant.
+  off-axis at tt 1.5: r = 0 -> 9.842e11 mm; r = 1e-6 m -> 5.001 mm; 1e-5 -> 5.001; 1e-4 -> 5.000; 1e-3 -> 5.033; 5e-3 -> 5.811; 2e-2 -> 15.0 mm.
+  inside the cap on the axis: tt 0.5, 0.8, 0.95, 0.99, 0.999 -> exactly 10.0000 mm, i.e. the FLOOR, at every height.
+So the blow-up is a MEASURE-ZERO SET: the axis line itself, r = 0 exactly. One micron off it the field is correct to the value the
+geometry implies (5.001 mm at tt 1.5). The quantity that goes to zero is the section's own scale at the point: at r = 0 the
+degenerate outline has no length, the guards (np.maximum(q**(ni-1), 1e-9) and its neighbours) divide by ~1e-9, and the sentinel the
+code uses for "the first-order distance blew up" comes back out - except that past the apex nothing catches it, and inside the cap
+the floor at -min(w, h) catches it and reports exactly 10.0000 mm at every height, which is why the axis inside the cap is a floor
+wearing a number.
+THE GUARD IS GUARDING THE WRONG QUANTITY, as main said: the pin's 0.02 m outline reads correctly at the same probe because there the
+degenerate outline's scale and the point's coordinates are the same size, so the division does not overflow. On a 10 x 40 mm
+section it does. A guard that holds on one configuration and not another is a guard on the configuration, not on the quantity.
+AUDIT, answered: no committed figure tonight depends on a sample on an axis. The blow-up is exactly r = 0, so a grid or a random
+sample misses it with probability one; the cone-vs-full pin (0.000000 mm over 75,395 and 19,471 points) would report any such sample
+as a difference between the paths and it reports none; and the gap readout at (0.9400, 0.0790, 1.56) is nowhere near an axis.
+What is at risk is not a number but a mesh: a vertex sampled exactly on a cap's axis reads 1e9 m outside, and the extractor would put
+it wherever the sign takes it. Stated as a defect for the next run, with the fix shape obvious from the probe: the axis case needs
+the limit, not the division - at r = 0 the distance to the cap is |e - ca t| exactly, which needs no outline at all.
