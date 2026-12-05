@@ -1011,6 +1011,9 @@ def _repair(V, F, wtol, max_loop=24, rounds=6):
     return F
 
 
+CLEANUP_TRACE = __import__('os').environ.get('BOOL1_CLEANUP_TRACE') == '1'   # diagnostic only; off unless asked, so the common path pays nothing
+
+
 def _cleanup(V, F, tol, side=None, other=None):
     _n0 = len(F)
     if side is not None:
@@ -1031,13 +1034,24 @@ def _cleanup(V, F, tol, side=None, other=None):
     _k0 = ar > tol * tol
     if side is not None: side = np.asarray(side)[_k0]
     F = F[_k0]
+    if CLEANUP_TRACE and len(F) != len(_k0):
+        print('bool1._cleanup: %d faces before, %d degenerate (area <= tol^2) dropped BEFORE the repair' % (len(_k0), len(_k0) - len(F)), file=__import__('sys').stderr)
+    _m0 = len(F)
     V, F = _fix_tjunctions(V, F, tol, side=side, other=other)
+    if CLEANUP_TRACE:
+        print('bool1._cleanup: repair returned %d faces (was %d), bnd %d' % (len(F), _m0, _defect_counts(F)[0]), file=__import__('sys').stderr)
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+    _m1 = len(F)
     F = F[ar > tol * tol * 0.01]
+    if CLEANUP_TRACE and len(F) != _m1:
+        print('bool1._cleanup: AREA FILTER AFTER THE REPAIR dropped %d faces (%d -> %d), bnd now %d' % (_m1 - len(F), _m1, len(F), _defect_counts(F)[0]), file=__import__('sys').stderr)
     # internal faces: identical triple appearing more than once (cancelled or duplicated) is dropped
     s = np.sort(F, axis=1); k = (s[:, 0] * len(V) + s[:, 1]) * len(V) + s[:, 2]
     _, inv, cnt = np.unique(k, return_inverse=True, return_counts=True)
+    _m2 = len(F)
     F = F[cnt[inv] == 1]
+    if CLEANUP_TRACE and len(F) != _m2:
+        print('bool1._cleanup: DUPLICATE-TRIPLE FILTER AFTER THE REPAIR dropped %d faces (%d -> %d), bnd now %d' % (_m2 - len(F), _m2, len(F), _defect_counts(F)[0]), file=__import__('sys').stderr)
     c = check((V, F))
     if not (c['closed'] and c['manifold']) and REPAIR_ON_DEFECT:
         # A REPAIR THAT MOVES GEOMETRY AND REPORTS SUCCESS IS A MEASUREMENT OF THE REPAIR, NOT OF THE BUILD (main, 6:05 PM). It runs

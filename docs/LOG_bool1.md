@@ -3637,3 +3637,26 @@ closed. One of those two filters (1036 or 1040) is the one removing the 8; separ
 AND THE ACCEPT TEST IS NOT PROTECTING MANIFOLDNESS AT THE STALL. Both rollbacks record nm 0 -> 0 with only boundary edges rising (33 -> 35,
 33 -> 34). So the final proposals are refused because accepting them raises the boundary count, not because they would create a non-manifold
 edge - the pass is proposing an incomplete set, each triangle hanging a free edge. Same conclusion as the 231 experiment, from the other side.
+
+## 12:25 AM - THE STAGE IS NAMED: THE AREA FILTER AFTER THE REPAIR, LINE 1036
+
+Instrumented `_cleanup` with a trace that is OFF by default (BOOL1_CLEANUP_TRACE=1 turns it on, so the common path pays nothing) and ran
+the pass-through case once (88.8 s):
+
+  _cleanup: 360208 faces before, 1 degenerate (area <= tol^2) dropped BEFORE the repair
+  _cleanup: repair returned 360279 faces (was 360207), bnd 33
+  _cleanup: AREA FILTER AFTER THE REPAIR dropped 8 faces (360279 -> 360271), bnd now 45     <-- THE CULPRIT
+  (the duplicate-triple filter dropped 0 and did not print)
+  final: 360277 faces, bnd 33
+
+So it is line 1036, `F = F[ar > tol * tol * 0.01]`, running AFTER `_fix_tjunctions`: it removes 8 faces the repair itself just created and
+opens 12 boundary edges doing it (8 faces in a chain, 8*3/2 = 12). The duplicate-triple filter at 1040 is innocent on this case.
+
+AND THE 8 FACES ARE EXACTLY DEGENERATE, not merely small: the filter's threshold is ar <= tol^2 * 0.01 = 1.8e-17 m2, i.e. a perpendicular
+distance of ~1e-16 m over a 0.1 m edge. Three collinear points. The repair CREATES exactly-degenerate triangles at these splits (the same
+sliver configuration as the pinned defect), the filter correctly removes them because a degenerate triangle is not a face, and the removal
+leaves the hole its neighbours were stitched around.
+
+The shape of the real fix follows from that and is NOT "loosen the filter": a split that produces an exactly-degenerate piece is not a split
+at all - the "vertex" is already on the edge geometrically, so the other piece equals the original triangle and nothing needs to be added.
+The fix is to refuse that split instead of emitting the degenerate pair and deleting half of it afterwards. Not made tonight.
