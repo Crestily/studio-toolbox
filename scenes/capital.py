@@ -90,7 +90,7 @@ def volutes():
 # ---- acanthus leaves (p06): a leaf is a thin cupped sheet swept along a rail, two rows of eight by polar_fold. Numbers only.
 LEAF_THICK = 0.010          # sheet thickness, 2.9 cells at h 3.5 mm: the leaf is meant to be resolvable, not a sheet thinner than a cell
 LEAF_CUP = 0.030            # sag of the cup at mid-width, metres
-LEAF_CAP = 'round'          # sweep end cap; the round cap is a half-ellipsoid of the section's bounding box (measured p08: 56 mm thick lens on a 10 mm wall)
+LEAF_CAP = 'flat'           # sweep end cap, FLAT per Main 4:26 pm (round cap is wrong for a crescent; the round cap is a half-ellipsoid of the section's bounding box (measured p08: 56 mm thick lens on a 10 mm wall))
 LEAF_OUTLINE_SHIFT = 0.0     # section y shift in units of LEAF_CUP: 0 = p06/p07 (crescent 20-30 mm off the rail axis); 0.8333 puts the centre of the wall on the rail
 LEAF_SCALLOP = 0.16         # edge lobe depth as a fraction of width
 LEAF_ROWS = {   # (rail control points (radius, z), half width at the widest, lobes, angular offset deg)
