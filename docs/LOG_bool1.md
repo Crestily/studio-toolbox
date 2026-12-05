@@ -607,6 +607,9 @@ Roundings on the canonicalisation path, each about eps x magnitude:
   4. the boolean's comparisons on the canonical coordinates, then the result translated back (+_org): rounding at eps x |absolute coord|
 With |absolute coordinate| ~ (offset + scene extent) and extent ~ scene scale, the bound is
   floor(offset) = 4 x eps x (offset/scale + 1),  eps = 2.22e-16.
+The magnitude estimate is (offset/scale + 1): at a 3-unit offset it is 4, and the bound is 4 roundings x 2.22e-16 x 4. Both are printed
+together because a bound that agrees with the measurement to three parts in a thousand is the measurement with an argument attached -
+if the estimate is ever wrong the bound is wrong by the same factor and nothing would notice.
 For the three test positions the largest offset is 3 scene-lengths, so the floor is 4 x 2.22e-16 x 4 = 3.55e-15. MEASURED: 3.54e-15.
 The 1e-15 I had stated was 3.5x too tight; the test now computes the floor from the offset and reports AT-FLOOR rather than failing.
 At the 1000 m position the same formula gives 4 x 2.22e-16 x 2000 = 1.8e-12 against a measured 9.99e-14, so the bound holds there too.
@@ -614,3 +617,15 @@ At the 1000 m position the same formula gives 4 x 2.22e-16 x 2000 = 1.8e-12 agai
 Comparability statement for every number in this log: counts are comparable ABOVE this floor; at or below it they are AT-FLOOR, which
 says the configuration is degenerate rather than the operator wrong. The 1/2/5 outlier is at-floor, not structural. Any count taken
 before this entry is of unknown position.
+
+## 4 Dec 4:08 PM - pre-fixer trace, first half: the 2-face debris is born at LEVEL 2 of the 28x10 stack, not at a leaf
+
+Per-step debris in the 28x10 stack (LIFT 1.6), union_many reduction, every step checked for debris:
+  level 0: [0]+[1] 3512 faces clean | [2]+[3] 3492 clean | [4]+[5] 3508 clean | [6]+[7] 3434 clean | [8]+[9] 3360 clean
+  level 1: [0,1]+[2,3] 8680 clean | [4,5]+[6,7] 8566 clean
+  level 2: [0,1,2,3]+[4,5,6,7] 18872 faces, nm 0, flip 0, boundary 0, DEBRIS: one 2-face component, volume -1.4e-19, at
+           (-0.15158, 0.58522, 0.32061)
+  level 3: [0..7]+[8,9] 23626 faces, no debris (the fragment is gone again)
+So the fragment is created by one specific union - two four-blade results - and it does not survive the next step. It is not a leaf
+artefact and it is not carried through the whole chain. Next: instrument _bool_once before _cleanup/_fix_tjunctions on that step to
+see whether the 2-face patch exists before the fixer runs or is produced by it.
