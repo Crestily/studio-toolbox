@@ -585,3 +585,28 @@ edge spans 1.636 / 0.060 / 1.893 against SETBACK 2.20.
 
 THE FIX IS BOTH HALVES OR NEITHER: place the plate at the step's own u, AND solve the second edge for 2.20 m of real
 separation. Doing only the first leaves every plate correctly placed and 5 cm deep.
+
+## pass 81 - WITHDRAWAL of pass 80's inner-edge table
+
+THE HEAD OF THIS ENTRY IS A WITHDRAWAL, so the wrong number stays readable beside its correction.
+
+WITHDRAWN: "the plate spans 1.636 / 0.060 / 1.893 m against SETBACK 2.20" and "at z 60 the plate is a 6 cm sliver". Both
+are false statements about the plate. THE PLATE'S DEPTH IS 2.25 m BY CONSTRUCTION:
+  add('slab', rail1.ring_band(_out, width=SETBACK + 0.05, height=PLATE_T, rim=RIM_PLATE))
+and ring_band takes its width along the loop's own normal, per vertex, so the depth is explicit in metres and is not
+derived from two loops. The two loops I measured were never the plate's two edges.
+WHAT I ACTUALLY MEASURED: the point-to-point distance between the envelope loop at u and at u - 0.002, which is a
+mixture of a small radial change over about 0.25 m of height and a tangential shift from the section's turning. The
+arithmetic that exposed it: 0.002 / 0.007962 = 0.251 m of HEIGHT, while the measured distance was 0.066 m - a factor of
+3.8, because a height and a plan distance are not the same quantity. An explanation that does not reproduce its own
+number is not an explanation.
+WHAT SURVIVES FROM PASS 80: the envelope's radial change over 0.002 u is 0.05-0.11 m at 29 of 32 floor stations and
+1.6-1.9 m at three, because a step falls inside that window at three of them. That is a fact about where the steps are
+and about u_at_z missing the step window at z 60. It is not a statement about plate depth.
+THE REAL PLATE FAULT STANDS, and it is the outer edge only: +0.16 / +1.62 / +1.45 m outside the envelope at z 30 / 60 /
+90. The inner edge is UNMEASURED - it is the outer edge less 2.25 m radially, so it inherits the outer edge's error, and
+nobody has printed it.
+THE FIX IS THEREFORE ONE THING, NOT TWO: place the plate's outer edge on the envelope. There is no second edge to solve,
+because the width was never offset in the parameter.
+THE SHEET: the inner-edge line is off it as of d637d2f, the outer-edge line stays and now carries its numbers on the mark
+and says "Inner edge unmeasured". A red line whose meaning lives in a message is decoration.
