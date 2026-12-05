@@ -1,7 +1,7 @@
 {
  "schema": "studio.provenance/0",
  "build": {
-  "commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+  "commit": "30e6ccb7a61707329750dc76f6c2dc93c7afbf81",
   "tree_clean": true,
   "mesh": "desk_chair_911878e5.glb",
   "mesh_sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
@@ -502,6 +502,7 @@
  ],
  "notes": [
   "parts of one link overlap by design (arms into hub, spine into back wall, mech into seat); only cross-link pairs must clear",
-  "fork and wheel are made with the boolean operator: a wheel bore is a drill and that is where a boolean belongs, but the fork is a union of five solids done with bool1.union, not a field union - the field-union path was not used for it"
+  "fork and wheel are made with the boolean operator: a wheel bore is a drill and that is where a boolean belongs, but the fork is a union of five solids done with bool1.union, not a field union - the field-union path was not used for it",
+  "NAMED LIMITATION: the GLB is flat - 22 root nodes, no parent chain per rigid link - so the viewer ships without joint sliders. A slider would rotate each part about its own centre rather than about the joint axis, and the body would come apart on the first drag. The 12 joints live in data/desk_chair/spec.json. Parent-chain support in glbio.write_glb is a separate defect, queued, not blocking this delivery."
  ]
 }

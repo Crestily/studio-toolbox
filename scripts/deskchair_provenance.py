@@ -66,7 +66,10 @@ def main():
                 regions=regions,
                 notes=['parts of one link overlap by design (arms into hub, spine into back wall, mech into seat); only cross-link pairs must clear',
                        'fork and wheel are made with the boolean operator: a wheel bore is a drill and that is where a boolean belongs, '
-                       'but the fork is a union of five solids done with bool1.union, not a field union - the field-union path was not used for it'])
+                       'but the fork is a union of five solids done with bool1.union, not a field union - the field-union path was not used for it',
+                       'NAMED LIMITATION: the GLB is flat - 22 root nodes, no parent chain per rigid link - so the viewer ships without joint sliders. '
+                       'A slider would rotate each part about its own centre rather than about the joint axis, and the body would come apart on the first drag. '
+                       'The 12 joints live in data/desk_chair/spec.json. Parent-chain support in glbio.write_glb is a separate defect, queued, not blocking this delivery.'])
     # the spec table travels next to the provenance, because run.py resolves build.spec_table relative to the manifest
     import shutil
     shutil.copy(os.path.join(D, 'spec_table.json'), os.path.join(os.path.dirname(glb), 'spec_table.json'))

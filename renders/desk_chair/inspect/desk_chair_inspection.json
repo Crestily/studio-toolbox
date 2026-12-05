@@ -1148,7 +1148,7 @@
   }
  },
  "build": {
-  "commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+  "commit": "30e6ccb7a61707329750dc76f6c2dc93c7afbf81",
   "tree_clean": true,
   "mesh": "desk_chair_911878e5.glb",
   "mesh_sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
@@ -1332,5 +1332,5 @@
  ],
  "transform_nodes": [],
  "wall": null,
- "tool_commit": "f57cc7b345043da0dbf7d557c4662723a2097be7"
+ "tool_commit": "30e6ccb7a61707329750dc76f6c2dc93c7afbf81"
 }

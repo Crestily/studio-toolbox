@@ -1,6 +1,6 @@
 {
  "build": {
-  "commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+  "commit": "30e6ccb7a61707329750dc76f6c2dc93c7afbf81",
   "tree_clean": true,
   "mesh": "desk_chair_911878e5.glb",
   "mesh_sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
@@ -12,31 +12,31 @@
   "gate_note": "the lane gate has not been run on this build; the closure instrument is green on all 22 bodies (closed, 0 boundary, 0 non-manifold, 0 flipped) and that is a different instrument. No region is unresolved, assumed or hand-set. The one refusal above is a modelling defect, not a closure failure."
  },
  "notes": [],
- "tool_commit": "f57cc7b345043da0dbf7d557c4662723a2097be7",
+ "tool_commit": "30e6ccb7a61707329750dc76f6c2dc93c7afbf81",
  "artifacts": {
   "desk_chair_911878e5.glb": {
    "sha256": "041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2",
    "bytes": 1229932
   },
   "desk_chair_clay_sheet.png": {
-   "sha256": "c36782b670ed8d3a5a1163f0df6fbcc22b4ab47e1f91b90ecee09012cfc12a4f",
-   "bytes": 237834
+   "sha256": "14aedbecfe6dd9ca8232f09916b3494e3781b1f04e65afee50a93de8d8f009ba",
+   "bytes": 237970
   },
   "desk_chair_inspection.json": {
-   "sha256": "1d630f0a72c5695b7ec77d952af5f14d3815684da97cc1b8ed2a6b3bdbdb5e0b",
+   "sha256": "0a5cb08e9324796cba06993f6fa4c59dafaa46550ab1ff61cf1731b060892f86",
    "bytes": 21313
   },
   "desk_chair_inspection_sheet.png": {
-   "sha256": "1fc3546e5d5847c4492f5834a1913045f84fb57927a075ddacc7f3a9acda1d92",
-   "bytes": 791863
+   "sha256": "b56e3e2df6a825ccdb8887205a35d87e35fe9cb1dcbb7ecc6746e95c16e8f689",
+   "bytes": 792012
   },
   "desk_chair_viewer.html": {
-   "sha256": "e5d90b6e991ed551d164a5b1e63b72ac10a12fa5bd67e4f4bfe0f4b1da182f55",
+   "sha256": "d307263ee1ac77276905f2b3b904e87ca7d99ff1e1ae03ba436d5ab2a577fa7b",
    "bytes": 497114
   },
   "provenance.json": {
-   "sha256": "58598fe89902e07d60b243b973ab5adf51af2784d05a353ef4aca3b15a1d2ff5",
-   "bytes": 8581
+   "sha256": "dc2a768a1090a4f663210950898fedbfcfcacbd005fae98e6d90793cc88ae1ce",
+   "bytes": 8996
   }
  }
 }
