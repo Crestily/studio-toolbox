@@ -651,3 +651,23 @@ finding: outer edge +0.005 m out of the envelope below each step (loop-to-loop),
 THE LAW THIS COST: A NEAREST-SURFACE FIELD QUERY AT A DISCONTINUITY IS NOT A MEASUREMENT OF PLACEMENT. Any quantity named
 after placement must be measured between the two loops that build the feature, not between a point and a field that
 snaps to the nearest sample across a step.
+
+## pass 84 - the band panel on the sheet, and what the four-hour negative cost
+
+THE BAND PANEL IS A FIFTH PANEL, below the caption block, with its own caption column: its scale is computed from the
+scene's printed camera (pos 2.0406, 19.0126, 35.7068 / target 2.3445, 19.5251, 30.6000 / fov 31.4358 deg / 5.14 m) and
+comes out 193.5 px/m against the sheet's 6.539, and the caption says NOT the sheet scale. Its three surfaces are named
+with their normals and widths, both rims with their rows, and the row-290 boundary is named as the 0-to-15.5 deg turn.
+Two defects in adding it, both caught before the sheet shipped: the caption assert measured against the sheet's left edge
+rather than from where the text starts, so three lines ran off the right edge while the assert passed; and one line was
+1171 px against 1086 available. The assert now measures from the text's own start.
+
+WHAT THE PLATE LINE OF INQUIRY COST, since it is a fact about the toolbox rather than the tower. The plate standoff took
+four rounds and produced a clean negative. If the loop-to-loop measurement had been the FIRST instrument instead of the
+fourth, the rounds spent on it would not have happened: the nearest-sample field query can only return the step at a
+step, so every number it produced pointed at a plate fault that did not exist, and the three reconciliations after it -
+the "6 cm sliver", the "72 per cent hanging", the "outer edge 1.62 m proud" - were all attempts to make a discontinuity
+read like a distance. THE COST OF THE WRONG INSTRUMENT WAS THE WHOLE INQUIRY, not the four hours alone: a clean negative
+costs what the wrong instrument charges to disprove it.
+TOOLBOX NOTE FOR THE MORNING: a nearest-sample field query should REFUSE at a step, the way the band frame refusal
+refuses, instead of returning a plausible number. An instrument that cannot say "not here" will be believed everywhere.
