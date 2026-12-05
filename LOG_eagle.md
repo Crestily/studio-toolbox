@@ -1250,3 +1250,36 @@ the wing root, so the frame is set by that extent, the sections land in a corner
 and the renderer warned "subject within 3% of the frame edge"), and at 797.6 px/m a 0.92 mm thickness is 0.7 px. The fix
 is the frame rule, not the scene: a row-scale frame with the cut marked, and an inset fitted to the sections, as the
 stair's two stations do. Not done yet.
+## THE WING ROOT IS NOT 65 MM AWAY: IT IS WITHIN 5.4 MM AND PARTLY INSIDE
+
+Measured with the instrument that owns the question - exact point-to-triangle distance from the part's root-ring points
+to the BUILT BODY MESH, plus `bool1.inside` on the same mesh, cell 10.0 mm, EH=0.010, root ring = the first 10 mm of each
+primary along its own span:
+
+| part | ring pts | surface distance, median (min..max) | inside the body |
+|---|---|---|---|
+| 11 outermost | 12 | 2.75 mm (0.43..5.37) | 0 of 12 |
+| 12 | 12 | 1.17 mm (0.29..5.25) | 2 of 12 |
+| 13 | 8 | 0.60 mm (0.41..1.90) | 8 of 8 |
+| 14 | 6 | 1.01 mm (0.57..1.90) | 6 of 6 |
+| 15 | 4 | 0.13 mm (0.06..0.91) | 2 of 4 |
+| 16 innermost | 6 | 1.62 mm (0.53..3.23) | 0 of 6 |
+| **all** | **48** | **1.42 mm median, 5.37 mm max** | **18 of 48** |
+
+So the wing root does not float 65 mm out in space. It sits within a few millimetres of the trunk, with 18 of its 48
+ring points actually inside the body and every outside point within 5.37 mm of the surface. **The 65 mm is a far-field
+maximum read from the host's first-order field at points tens of millimetres out; it is not a separation and it was never
+comparable with one.** The fraction 201 of 224 and the field's 65 mm are both true statements about the FIELD; neither is
+a statement about the geometric distance.
+
+Error bound, and it matters here: the distance is to the FACETED body at cell 10.0 mm, whose faceting error is of the
+order of the cell, so read the 5.37 mm as "within a few millimetres" and not as a precise 5.37. The inside/outside count
+is exact for the faceted mesh.
+
+**The job changes shape.** It is not filling a 65 mm hole. It is making a root that already overlaps the body into a
+TANGENTIAL junction - and 18 of 48 points inside with the rest within 5 mm means the geometry is nearly there and the
+missing thing is the fairing where the sheet crosses the surface, not a translation of the wing.
+
+The earlier probe that reported "1.5 to 5.4 mm to the nearest body vertex" is withdrawn with its reason: a nearest-VERTEX
+distance is not a surface distance, and its root-ring selector picked the TIP on the mirrored wing (294.3 mm on all ten
+points of part 17). Both faults are named here so the next person does not rebuild them.
