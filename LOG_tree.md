@@ -1572,3 +1572,17 @@ The method sentence, because it is the cleanest demonstration of the night: the 
 rather than from a look, and its acceptance was a number that had a wrong value before and a right one after. The
 walk took the 111-tip child and now takes the 681-tip child, and the chain went from 74 nodes and 6 forks to 154
 and 53 because the axis no longer stops at a stub. Nothing about the picture was consulted.
+
+## Stop rule on the axis walk, and what it exposes
+The walk now stops at the first child whose z is not higher than the node it leaves, so an axis cannot climb and
+then walk back down. Max-over-chain and the terminal node now agree by construction:
+
+    PROFILE_FADE 0: 74 nodes, 6 forks, max z = last node z = 9.65 -> 0.850 of the crown height
+    PROFILE_FADE 1: 68 nodes, 6 forks, max z = last node z = 8.79 -> 0.775
+
+Without the stop rule the fade's chain read 154 nodes, 53 forks, max 9.28 and terminal 7.82 - the extra length was
+the descent. With it, the axis under the fade terminates AT the top fork (z 8.79), because the 681-tip child that
+the walk now correctly prefers heads downward from there. So the reach is 0.775 against 0.850, and the remaining gap
+is not a radius question: above z 8.79 no upward child carries the tip load, so the stem genuinely ends there and
+the top 2.5 m of the crown is carried by laterals. That is the tip-allocation question (the per-lateral fork budget),
+which is the next item, not a profile or taper term.

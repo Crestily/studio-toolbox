@@ -798,6 +798,12 @@ def surfaces(net, verbose=True):
             _best = max(_kids, key=lambda k: float(net.r[k]))
             if float(net.r[_best]) < 0.20 * max(1e-9, float(net.r[_c])):
                 break
+            # A STOP RULE, because an axis that climbs and then walks back down is a path, not an axis, and the
+            # taper follows it: measured without this, the chain climbed to z 9.28 and ended on a descending tip at
+            # z 7.82, which puts the taper's top somewhere other than the top of the stem. Stop at the first child
+            # that is lower than the node it leaves.
+            if float(net.P[_best][2]) <= float(net.P[_c][2]):
+                break
             _c = _best
         _first = None
         for _i in _chain:
@@ -806,8 +812,13 @@ def surfaces(net, verbose=True):
                 break
         print('  chain len %d, forking nodes on it %d' % (len(_chain), sum(1 for _i in _chain if len(_kk.get(_i, [])) >= 2)))
         if _chain:
-            _cz = float(net.P[_chain[-1]][2]); _tz = float(np.max(net.P[:, 2]))
-            print('  chain top z %.2f of crown top %.2f (reaches %.3f of the height)' % (_cz, _tz, _cz / max(1e-9, _tz)))
+            # THE CHAIN'S REACH IS ITS MAXIMUM, not its last node: under the profile fade the walk climbs the
+            # tip-heavy side and then follows children that descend, so the last node is a descending tip and
+            # reads 0.689 of the height while the axis itself reaches much higher.
+            _cz = float(net.P[_chain[-1]][2]); _mx = float(max(float(net.P[_i][2]) for _i in _chain))
+            _tz = float(np.max(net.P[:, 2]))
+            print('  chain reach: max z %.2f (last node %.2f) of crown top %.2f -> reaches %.3f of the height'
+                  % (_mx, _cz, _tz, _mx / max(1e-9, _tz)))
         # EVERY FORK ON THE AXIS, not just the first: the first forking node is a 1-tip twig, so the structural
         # fork has to be identified by its numbers rather than by its position on the chain.
         _nt2 = np.zeros(len(net.P), float)
