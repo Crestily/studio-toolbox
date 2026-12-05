@@ -2002,3 +2002,28 @@ pinch vertices explicitly, because an odd chi is the tell that a genus number is
 So the honest state of the body's topology: closed, manifold, no degenerate faces, at least four handles, and 18
 pinch vertices at the rump that have to go before the handle count means anything. The pinches are where to look
 first: they are a self-touching surface at the tail's root, not a wing or leg attachment.
+
+## `_vane` was defined twice, and the dead copy was the better one (Saturday 5 December, 00:56)
+
+A duplicate-definition scan of `scenes/eagle.py` finds exactly one duplicate in 33 top-level definitions: `_vane` at
+502-511 (ten lines, delegating to `core/inherit1.sheet_from_grid`) and again at 515-544 (thirty lines, hand-written).
+PYTHON KEPT THE LAST ONE, so the hand-written copy has built every feather all night and the delegated copy was dead.
+
+My changes were NOT in the dead copy - the tip floors live in `tail_fan_carrier` and `wing_primaries`, both single
+definitions - and the proof is a deletion rather than an argument: with the dead copy deleted the build is unchanged
+(15016 V, 29932 F, boundary 0, non-manifold 0, degenerate 0, 31 components). Had a fix been in the dead copy,
+deleting it would have moved the output. Nothing was moved, because nothing needed moving.
+
+What the dead copy does cost is the record: the eagle has never used `inherit1.sheet_from_grid` for its feathers, and
+that operator exists because the hand-written vane had two rim loops backwards and wound every rim quad with the
+surface. The live copy's shells audit closed (chi +2, no boundary or non-manifold edges), so switching is not urgent,
+but it is a separate change that has to be measured - the log should not imply the better operator is in use.
+
+Gate: `core/dup1.py` lists duplicates and `core/audit1.py` refuses to audit a scene that has one, before building.
+A duplicated definition is the cheapest way for a fix to be a no-op: it looks applied and it does nothing.
+
+Two more from the same pass: CHI IS VALIDATED BEFORE IT IS INTERPRETED (odd chi prints as INVALID and names the
+pinches, never as a genus - the eagle's -9 was a fault indicator read as a measurement), and the provenance prints a
+GEOMETRY hash of the arrays because an npz is a zip with timestamps: the same mesh can hash differently twice, so
+"identical export hash" was never the determinism proof it looked like. Geometry hash of the audited export:
+7128ee0c2499b7947e65ada7283cfc2529ccd0f9f7b28a7a5650bc69401cb076.
