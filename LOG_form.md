@@ -1696,3 +1696,35 @@ Two corrections to the entry above, both found by checking it rather than by any
    finer, turns the same word into UNPROVEN. The text report prints the word and never the margin, so the line reads as a clean
    pass where the arithmetic says "pass by four hundredths of a millimetre". That is the stale floor line: not a wrong verdict,
    a verdict printed without the quantity that decides it.
+
+## 11:11 THE CEILING WAS AN ADMISSION RULE FOR A GATE THAT NO LONGER RUNS AS ONE UNIT
+
+The toolbox lane saw the gate print "REFUSED BY THE CEILING: 270 s of pins at minimum observed cost against admission limit
+208 s" and then run the units anyway and go green. The question worth asking is not whether the greens are suspect. It is whether
+anything ever consumed that refusal. Nothing did.
+
+WHAT IT IS: pins.py `_ceiling()` (line 369) is a wall-clock budget for the WHOLE SET, 260 s by default, admission limit 208 s at a
+20 per cent margin, overridable by STUDIO_GATE_CEILING. Its docstring is explicit that it is an admission rule on the set, not a
+safety stop on a run, and that the answer to a set that is over is to cut work or split the gate rather than raise the ceiling.
+
+WHAT WAS WRONG: `ceiling_check` is called in exactly one place, line 1208, inside the branch that plans the whole set. The grouped
+path never consults it; its guard is a different one, `_bound()` and the inner 118 s window. So the refusal was computed by the
+planner and thrown away by the runner. THE SET-WIDE BUDGET WAS MET BY SPLITTING THE GATE INTO UNITS, AND THE CHECK THAT ENFORCED
+THE BUDGET WAS NEVER UPDATED TO THE SPLIT ARCHITECTURE. That is the history, and it is why the line fired on every run and bound
+nothing.
+
+THE CONTROL, same tree, same minute, one variable at a time:
+  STUDIO_GATE_CEILING=100 pins.py --plan                 -> exit 8, "REFUSED BY THE CEILING ..."   (before the change)
+  STUDIO_GATE_CEILING=100 pins.py --check --group 1 --of 8 -> exit 0, ALL OK, 8 files, 57 assertions, that string ZERO times
+  STUDIO_WINDOW=40      pins.py --check --group 1 --of 8 -> exit 8, "REFUSED BY THE WINDOW: unit 1 of 8 is estimated at ~44 s
+                                                            against the 32 s inner window"
+
+WHAT CHANGED: the set-wide line no longer calls itself a refusal. It prints "OVER THE SET BUDGET" on every run, says in the same
+breath that the set is split so it does not have to fit one window, that the split is how it fits, and that the binding constraint
+is the PER-UNIT window. ceiling_check returns 0 always, and its docstring carries the history so the next reader does not
+re-invent the refusal. The number stays loud: a budget you can see and cannot silently exceed is worth more than a refusal nobody
+consumes.
+
+THE GENERAL RULE, and it is the same family as the counter that reports zero of zero: A REFUSAL PRINTED BY A PATH WHOSE EXIT CODE
+NOBODY CONSUMES IS NOT A REFUSAL, IT IS A SENTENCE. If a check is meant to stop something, the thing that stops must be the thing
+that reads its answer; otherwise it is decoration with an exit code.

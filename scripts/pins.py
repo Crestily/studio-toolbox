@@ -568,9 +568,18 @@ def _admission_cost(q):
 
 
 def ceiling_check(pins):
-    """REFUSE A SET THAT CANNOT FIT ITS CEILING, AND NAME WHAT TO SHRINK. Returns 0 to proceed, 8 to refuse.
+    """REPORT THE SET'S COST AGAINST ITS CEILING, AND NAME WHAT TO SHRINK. Returns 0 always, on purpose.
 
-    Both the plan and the run consume this, so the number the agent is refused on is the number the run is measured against.
+    HISTORY, because the return value used to lie. This was written when the whole gate ran as one unit, and its docstring said
+    "both the plan and the run consume this". Then the set grew past a command window and the gate was SPLIT into units - and the
+    check that enforced the budget was never updated to the split architecture. It is called from ONE place, the whole-set plan
+    path, so a grouped run never consults it: measured on main, `STUDIO_GATE_CEILING=100 pins.py --plan` exits 8 and prints
+    REFUSED BY THE CEILING while `STUDIO_GATE_CEILING=100 pins.py --check --group 1 --of 8` exits 0 with that string appearing zero
+    times. A refusal printed by a path whose exit code nobody consumes is the same class of fault as a counter that reports zero of
+    zero, so this is no longer a refusal. The set-wide budget was met by splitting the gate; the binding constraint is the PER-UNIT
+    window (_bound(), the inner 118 s with the box swing), which does refuse - `STUDIO_WINDOW=40 --check --group 1 --of 8` exits 8.
+    This line stays, loud, on every run: a budget you can see and cannot silently exceed is worth more than a refusal nobody
+    consumes. The answer to a set that is over is still to shrink or remove a pin, not to raise the ceiling.
     """
     _ceil = _ceiling()
     _admit = 0.8 * _ceil
@@ -596,14 +605,15 @@ def ceiling_check(pins):
           % (_adm, _elig, len(_known), _sum), flush=True)
     if _adm > _admit:
         _rows = sorted(((_admission_cost(q), q) for q in _known), reverse=True)
-        print('REFUSED BY THE CEILING: THE SET IS OVER ITS CEILING - %.0f s of pins at their minimum observed cost against an admission limit of %.0f s (%.0f s ceiling, '
-              '20 per cent margin). A pin is admitted only if the gate still fits inside the ceiling, so adding one now means '
-              'SHRINKING OR REMOVING ANOTHER - not raising the ceiling. Heaviest first (min observed, then last measured, then n): %s'
+        print('OVER THE SET BUDGET: %.0f s of pins at their minimum observed cost against an admission limit of %.0f s (%.0f s ceiling, '
+              '20 per cent margin). THIS IS A BUDGET REPORT, NOT A REFUSAL: the set is SPLIT across units, so it does not have to fit '
+              'one window - the split is how it fits - and the binding constraint is the PER-UNIT window, which does refuse. The answer '
+              'to a set that is over is still to SHRINK OR REMOVE A PIN, not to raise the ceiling. Heaviest first (min observed, then '
+              'last measured, then n): %s'
               % (_adm, _admit, _ceil, ', '.join('%s %.1f s (min %.1f, n %s)'
                                                 % (os.path.basename(q), c, c,
                                                    (_cost_entries().get(q) or {}).get('n') or '?') for c, q in _rows[:8])),
               file=sys.stderr, flush=True)
-        return 8
     if _adm > 0.9 * _admit:
         print('NEAR THE CEILING: %.0f s of an admission limit of %.0f s - the next pin added has to buy its room from an existing one'
               % (_adm, _admit), file=sys.stderr, flush=True)
