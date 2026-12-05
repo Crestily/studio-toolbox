@@ -11,6 +11,9 @@ leg = wrap(CM.leg(cx, cy), (cx - 0.04, cy - 0.04, -0.04), (cx + 0.04, cy + 0.04,
 h = float(sys.argv[1]) if len(sys.argv) > 1 else 0.003; r = 0.022
 f_theta = lambda th: 1 / np.tan(th / 2) - (np.pi - th) / 2
 P0 = BL.junction_points(seat, leg, h); Q, ok = BL.refine_curve(seat, leg, P0, h); Q = Q[ok]
+# refine_curve collapses many band points onto the same curve point, so dedupe before measuring any length
+Q = np.unique(np.round(Q, 6), axis=0)
+print('deduped junction points', len(Q), flush=True)
 def nrm(F, Pt, e=0.5 * h):
     g = np.stack([(np.asarray(F(Pt + v), float) - np.asarray(F(Pt - v), float)) / (2 * e)
                   for v in (np.array([e,0,0]), np.array([0,e,0]), np.array([0,0,e]))], 1)
@@ -40,9 +43,19 @@ for name, m in (('A 90 deg', psi > 85), ('B 40 deg', (psi > 30) & (psi < 60))):
           % (name, m.mean(), len(Q), np.round(rows[0][0], 2),
              ' '.join('%.4e' % x for x in ar), arc, ar.mean() / arc), flush=True)
     TOT.append((m.mean(), float(ar.mean()), float(arc)))
-L = 0.227
-pred = sum(sh * a for sh, a, _ in TOT) * L
-arcmix = sum(sh * c for sh, _, c in TOT) * L
-print('length %.3f m split by point share: predicted added volume %.4e m3; mixed-angle arc %.4e; measured 3.04e-5 -> predicted/measured %.3f, arc/measured %.3f'
-      % (L, pred, arcmix, pred / 3.04e-5, arcmix / 3.04e-5), flush=True)
+def loop_length(S):
+    """Arc length of a closed loop around the leg axis: order the points by polar angle and sum consecutive chords."""
+    if len(S) < 8: return float('nan')
+    th = np.arctan2(S[:, 1] - cy, S[:, 0] - cx)
+    o = np.argsort(th); S = S[o]
+    d = np.linalg.norm(np.diff(np.vstack([S, S[:1]]), axis=0), axis=1)
+    return float(d.sum())
+lenA = loop_length(Q[psi > 85]); lenB = loop_length(Q[(psi > 30) & (psi < 60)]); lenT = lenA + lenB
+print('measured arc length: A %.4f m  B %.4f m  total %.4f m  (point share A %.3f vs length share A %.3f)'
+      % (lenA, lenB, lenT, (psi > 85).mean(), lenA / lenT), flush=True)
+L = lenT
+pred = lenA * TOT[0][1] + lenB * TOT[1][1]
+arcmix = lenA * TOT[0][2] + lenB * TOT[1][2]
+print('MEASURED SPLIT: predicted added volume %.4e m3; mixed-angle arc %.4e; measured 3.04e-5 -> predicted/measured %.3f, arc/measured %.3f'
+      % (pred, arcmix, pred / 3.04e-5, arcmix / 3.04e-5), flush=True)
 print('core', os.popen('git rev-parse --short HEAD').read().strip(), 'h', h, flush=True)
