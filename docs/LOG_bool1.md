@@ -800,3 +800,26 @@ Effect on an ordinary boolean: the fin union (11344 faces) now prints the condit
 sliver pairs, not sheets. The print carries the area range so a sliver reads as a sliver. NEXT: give the sliver population its own
 bucket rather than letting it sit under 'partial overlap', and decide whether the check stays unconditional (0.80 s on 70k faces) or
 gates on face count.
+
+## 4:32 PM - taxonomy fixed: a coincident pair with opposite normals is a SHEET or a FOLD, and only one is droppable
+
+Main's correction, accepted and it changes the remedy: 42097/42098 share an edge and differ in the third vertex, which is a
+ZERO-THICKNESS FOLD, not a doubled sheet. Manifold by construction (the stored mesh reads 0 non-manifold) and the weld is what
+breaks it; no volume, because a fold has none; dropping opens 4 boundary edges because the fold is load-bearing topology. The name
+was driving the wrong remedy. Buckets now, separated by whether the two faces are the SAME TRIANGLE:
+  sheet    opposite normals + equal area + same triangle        -> DROPPED (provably closed, volume-preserving)
+  fold     opposite normals + equal area + one shared edge       -> never dropped, must be MOVED (the tower's pair)
+  stacked  opposite normals + equal area + no shared vertex      -> two sheets on top of each other, named
+  duplicate same normal                                          -> named, dropping both removes material
+  partial  opposite normals + unequal area                       -> named
+  sliver   either face below 1e-2 of the median face area         -> named, and kept apart so 'partial' means what it says
+Tower now reads: sheet 0, fold 1 (42097/42098), stacked 0, duplicate 0, partial 0, sliver 1, 63 nominations rejected.
+
+THE TWO-STAGE DESIGN IS THE GENERAL ANSWER TO A NIGHT OF INSTRUMENTS FAILING TOWARD A CLEAN ANSWER: a grid that nominates generously
+(64 centroid nominations on the tower) and exact geometry that rejects precisely (63 rejected) is the opposite of the int32 edge key
+that decided by collision. A hash nominates, geometry decides.
+
+WELD LAW, logged with its tolerance as part of the law and not as a footnote: 1e-9..1e-6 x scale merges 3 vertices, 0 non-manifold,
+volume unchanged; 1e-5 x scale merges 236, 6 non-manifold, 12 flipped, volume -2.3e-04; 1e-4 x scale merges 2245, 24 non-manifold,
+48 flipped, volume -1.4e-02. A weld that joins the distinct vertices of a coincident pair does not repair the pair, it creates the
+non-manifold edge; and a weld is not volume-neutral.
