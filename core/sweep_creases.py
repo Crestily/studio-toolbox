@@ -39,6 +39,34 @@ print('dihedral over %d edges: median %.1f deg  p99 %.1f  max %.1f' % (n, np.med
 for t in (25, 45, 60, 90, 120, 150):
     print('  over %3d deg: %6d edges (%.2f%%)' % (t, int((ca > t).sum()), 100.0 * np.mean(ca > t)), flush=True)
 
+# A hole is not a crease: a crease is a dihedral, a hole is a BOUNDARY - an edge with one face. The two dark dots in the
+# render at the withers are nowhere near any sharp edge, so they are either holes or shading, and this decides which.
+EA = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+EA = np.sort(EA, axis=1).astype(np.int64)
+key = EA[:, 0] * (len(V) + 1) + EA[:, 1]
+uk, cnt = np.unique(key, return_counts=True)
+bnd = uk[cnt == 1]
+print('boundary edges (one face only, so an open surface): %d of %d distinct edges' % (len(bnd), len(uk)), flush=True)
+if len(bnd):
+    a = (bnd // (len(V) + 1)).astype(int); b = (bnd % (len(V) + 1)).astype(int)
+    BP = 0.5 * (V[a] + V[b])
+    lab = -np.ones(len(BP), int); bt = KDT(BP)
+    for i in range(len(BP)):
+        if lab[i] >= 0: continue
+        stack = [i]; lab[i] = i
+        while stack:
+            x = stack.pop()
+            for y in bt.query_ball_point(BP[x], 2 * H):
+                if lab[y] < 0:
+                    lab[y] = x; stack.append(y)
+    holes = np.unique(lab)
+    print('hole sites (boundary edges linked at %.4f m): %d' % (2 * H, len(holes)), flush=True)
+    for hh_ in sorted(holes, key=lambda q: -int((lab == q).sum()))[:8]:
+        m = lab == hh_
+        c = BP[m].mean(0)
+        print('  (%.3f, %.3f, %.3f)  %3d boundary edges  extent %.3f m'
+              % (c[0], c[1], c[2], int(m.sum()), np.ptp(BP[m], axis=0).max()), flush=True)
+
 # sites of sharp surface: single linkage at two cells, so one crease line is one site however many edges it has
 sharp = ca > 45
 P = mid[sharp]
