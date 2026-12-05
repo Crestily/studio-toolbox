@@ -327,9 +327,11 @@ def main():
             # the layer tag used to print as a bare '[extras]': an unexplained token on a sheet is a fault, so it
             # names what is drawn and what is missing from it
             _names = {'body': 'body', 'extras': '+feathers', 'layers': '+edges'}
-            _off = {'body': '-body', 'extras': '-feathers', 'layers': '-edges'}
+            _off = {'body': 'no body', 'extras': 'no feathers', 'layers': 'no edges'}
             _have = [_names[t] for t in ('body', 'extras', 'layers') if t in SHOW]
             _miss = [_off[t] for t in ('body', 'extras', 'layers') if t not in SHOW]
+            # A PART LIST IS NOT A SUBTRACTION. "(body -feathers -edges)" reads as arithmetic; the list is joined with
+            # commas and the absent parts are named in words.
             lab = '%s  %.1f px/m  cell %.1f mm  (%s%s)' % (vn, ppm_v, 1000.0 * float(getattr(m, 'H', 0.0)), ', '.join(_have),
                                              ('; ' + ', '.join(_miss)) if _miss else '')
             d.rectangle([x, y, x + W - 1, y + 24], fill=(238, 238, 238))

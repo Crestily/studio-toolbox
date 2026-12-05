@@ -1217,3 +1217,36 @@ per pixel each way. 560 x 560 at ss 1 rendered the whole scene in 63 s at PPX 4,
 object with the box otherwise loaded; 520 x 520 at PPX 2 is 4x cheaper and renders in 43 s. So the pre-flight now tests
 the product, and the honest reading of the two points is that the margin between "works" and "killed" is real rather
 than safe - the same settings worked once and failed once.
+## A STATION IS A PARAMETER, A FRACTION OF THE OBJECT IS THE GEOMETRY
+
+The first section table was cut at one y and read as a row: chord 37.4 to 23.7 mm, thickness 0.862 to 0.509 mm, and a
+caption saying the row sharpens inboard. **It was not a comparison at all.** The vanes are different lengths, so y = 0.70
+is 57, 62, 70, 81 and 96 per cent of five of them and 119 per cent of the sixth - past its own tip, which is why only
+five rows appeared and should have been the alarm.
+
+Cut at the SAME FRACTION of each vane's own span (50 per cent), cell 10.0 mm, EH=0.010:
+
+| part | span | chord | thickness | t/chord |
+|---|---|---|---|---|
+| 11 outermost | 300 mm | 38.50 mm | 0.915 mm | 2.38% |
+| 12 | 279 mm | 38.94 mm | 0.934 mm | 2.40% |
+| 13 | 254 mm | 40.52 mm | 0.928 mm | 2.29% |
+| 14 | 224 mm | 43.43 mm | 0.960 mm | 2.21% |
+| 15 | 191 mm | 48.19 mm | 0.958 mm | 1.99% |
+| 16 innermost | 157 mm | 55.74 mm | 0.975 mm | 1.75% |
+
+So at equal fractions the chord GROWS inboard (38.5 to 55.7 mm), the thickness is nearly flat (0.915 to 0.975 mm), and
+t/chord FALLS from 2.38 to 1.75 per cent inboard: the outer primaries are long and narrow and proportionally blunter, the
+inner ones short and broad and proportionally sharper. Neither of the two sentences the table first produced survives.
+
+The earlier spanwise sweep (5, 30, 57, 84, 99 per cent; chord 50.0 to 9.6 mm; thickness 0.93 to 0.07 mm) is NOT affected:
+it was one vane, part 11, swept along its own span. The 0.6 per cent validation of the cut against the lens formula was
+made at one station on that same vane and stands.
+
+## ONE FRAME CANNOT DO BOTH JOBS, AND AT 520 PX IT DOES NEITHER
+
+The equal-fraction panel (`renders/eagle/sheet_section_p01.png`) is not usable: the cut pieces extend from the cut back to
+the wing root, so the frame is set by that extent, the sections land in a corner (margins 0.027 left against 0.514 right,
+and the renderer warned "subject within 3% of the frame edge"), and at 797.6 px/m a 0.92 mm thickness is 0.7 px. The fix
+is the frame rule, not the scene: a row-scale frame with the cut marked, and an inset fitted to the sections, as the
+stair's two stations do. Not done yet.
