@@ -757,3 +757,11 @@ two triangles folded flat against each other - at (-4.49, 10.68, 4.74), (-9.22, 
 Per drum 249 / 183 / 150 / 77, none at the drum boundaries (z 8, 16, 24). The 659 is a real property of this body at a 150 deg threshold, and
 what it MEANS for a building with sharp reveals is not yet established - the check needs the second calibration body (a closed clean mesh from
 the repo) before the number is quoted as a finding about the object rather than about the threshold.
+
+### Second calibration body: the check reports 0 on a closed clean mesh
+A 64-sided tube with triangulated caps (closed manifold, 90 deg rims, smooth sides, 384 edges) reports 0 fold edges over 150 deg, and a
+2 x 2 x 2 box reports 0 of 18. Two clean closed bodies at zero means the 150 deg threshold is not firing on tessellation or on legitimate sharp
+edges, so the tower's 659 is a property of THAT body rather than of the instrument. What the 659 MEAN for a building with 116 openings and sharp
+reveals is still open, but the number is now quotable as a measurement of the object with its threshold named, which is what a sheet needs.
+LIMIT OF THE CALIBRATION, stated rather than implied: both calibration bodies are coarse (18 and 384 edges) and neither has the tower's mixed
+triangle sizes, so the calibration shows the check does not blanket-fail, not that it is exact at this tessellation.
