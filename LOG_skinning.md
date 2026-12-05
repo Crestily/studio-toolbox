@@ -791,3 +791,33 @@ radius capped".
 That does not change the muscle verdict - a ~100 mm shoulder ball in 14 mm splats is unambiguous - but the caveat I
 withdrew a few hours ago was RIGHT and my withdrawal was wrong. Third time tonight the same shape: I corrected a claim
 without checking the thing the correction depended on.
+
+## Second body (eagle): the sharp-dihedral criterion does NOT separate limb roots from face parts
+
+`core/census1.py eagle 0.012` - 4,977 verts, 9,996 faces, 14,994 edges, watertight (0 boundary edges). The eagle is a much
+sharper model than the horse at the same kind of resolution: **3.14% of its edges are over 25 deg against 0.17% on the
+horse**, 1.45% over 45, 0.42% over 90.
+
+| junction | eagle | horse |
+|---|---|---|
+| humerus (wing root at the trunk) | **0.055 / 0.067, max 70 / 84 deg** | foreArm (shoulder) 0.000, max 12 |
+| hand (wrist) | 0.069 / 0.105, max 152 / 116 | foreCannon 0.0004, max 31 |
+| brow | 0.333, max 76 | - |
+| cere | 0.143, max 25 | - |
+| tail | 0.060, max 46 | 0.000, max 12 |
+| skull (neck) | 0.008, max 26 | head 0.000, max 10 |
+| claws, toes | 0.25-0.50 on 1-4 edges (samples too small to rate) | hooves 0.000 |
+
+**So a threshold on the surface dihedral fires at the eagle's WING ROOT and at its WRIST, which are limbs, and not at
+them on the horse.** The horse's legs leave the barrel almost tangentially (max 12 deg); the eagle's wings leave the
+trunk sharply (70-84 deg). Both are sharp SKELETAL bends and both are limbs. The dihedral does not separate "junction
+that needs mass" from "limb that does not"; it separates two ways of BUILDING a limb root.
+
+**That is the answer to the question the threshold was going to be fitted to: the criterion is a property of the body's
+construction, not of the junction's role, and a constant threshold would fire on the eagle's wings.** A rule written on
+it would be a rule about how a particular body was modelled. It is not a law and no sample size fixes that.
+
+Two smaller findings: the eagle's r/L runs 0.12 to 0.80 against the horse's 0.14 to 0.49, so the ratio does not order the
+junctions either; and the claw junctions have 1-4 edges each, so a RATE there is 0.5 from a single edge - **a rate on
+three edges is not a rate, it is a coin flip with a denominator**, and the table should print the denominator before it
+prints the rate.
