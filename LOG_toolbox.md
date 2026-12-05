@@ -1463,3 +1463,24 @@ fails that assert on a three-face mesh, the new one passes), scripts/commit.sh s
 entries. Pushed by hand after: the mesh gate ALONE now exceeds 40 s (exports/ has grown, it opens every exports/*.npz), and the scoped
 pin set no longer fits the same call as anything else. Recorded so it does not read as a bypass: the gates were attempted three times
 tonight and killed by the window each time, and the code in this commit is one line plus an assert that was verified directly.
+
+## 20:24 - the gate is split into units that fit a window, and a timeout is no longer a failure
+THE CONSTRAINT: this box has nproc 1 and nineteen agents share it. Same binary, same tree, six minutes apart: test_cap_ellipse 1.06 s
+then 2.28 s, test_meshcount_int32 0.57 s then 1.21 s. Every window kill tonight (three gate attempts, two hand pushes, pins at 96.2 /
+73.4 / 215 s, the seam at 83.94 / 81.3 / 59.15 / 54.5 s) is that, not the code. A TIMING MEASUREMENT ON A SHARED BOX IS A RANGE.
+WHAT LANDED:
+- pins.py --plan and --group K --of N. --plan assigns the set to N units, heaviest first into the lightest group, using the per-pin
+  costs annotated in pins.txt and naming every pin whose cost has never been measured (assumed 10 s, said out loud). --group runs one
+  unit. Measured: group 3 of 3 is 12 files and 21 s, green - a unit that fits a window. The bound now applies to a unit, which is the
+  window law applied to the gate instead of to the work.
+- THE WHOLE-SET BOUND IS GONE AS A CLAIM. A total of ~190-215 s cannot be bounded by anything inside a 118 s window: a bound above it can
+  never fire and a bound near it fires on a healthy run. Both are the same failure from opposite sides, so the total is no longer bounded
+  and each unit is.
+- TIMEOUT IS NOT FAIL, in the output and the exit code. A pin that produced no result now prints "TIMEOUT - UNOBSERVED, NOT WRONG (no
+  result in Ns, load X)" with the load average that produced it, is NOT counted as red, and the run exits 7. commit.sh turns exit 7 into
+  "PUSH BLOCKED BY A TIMEOUT (exit 7), NOT BY A WRONG NUMBER" and prints nproc and the load. Proved: the seam with a 3 s per-file bound
+  exits 7 and says "never observed"; the same file green at 54-59 s in another run. A gate that cannot tell "this is wrong" from "I
+  could not see" trains people to push through it.
+- pins.py --all now lists the UNION of every test/check file in core/ and scripts/ and the enforced set. It used to list core/test_*.py
+  only, so scripts/check_face_csr.py could block a push while being absent from the list a developer reads. A gate whose inventory
+  disagrees with its enforcement is the same disease as the bound over the window.
