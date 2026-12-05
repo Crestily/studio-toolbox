@@ -301,3 +301,27 @@ Every length carries an oracle computed without tracing; every volume carries it
 5 BOOLEAN COPLANAR TANGENT PAIR - REFUSES on tangency, before the cap. core 6c95b37, h 0.0047, r 0.02. Tangent z0 0.15: 49% of 4000 junction points parallel. Tangent z0 0.0: 47% of 3952. Overlap control rin 0.100 z0 0.15 blends, closed, 1 component, 0 non-manifold; overlap control z0 0.0 refuses on the cap, lfs 0.001762, cap 0.0008811 (sliver at the cap rim). Caveat: analytic fields, not the boolean agent's shipped mesh pair.
 THE PRIMITIVE, in one sentence: measured thickness cap with refusal (r <= 0.5 x the thin solid at the junction, which is the 2r precondition), a 3.5-cell minimum radius, a tangency gate above neither of those but below the cap in frequency, and the stair's -88% concave at r = cap as its claim.
 WHAT IS NOT CLAIMED: any total added volume as a pass criterion (the floor is 34% on the chair and the stair's excess is 2.4x a floor while the length is 2.2% short); any shape claim beyond "indistinguishable from an arc at this cell"; any topology win over the plain union (withdrawn p08/p09).
+
+## p35 CLOSING ENTRY - the junction blend primitive (cores: stair 6c95b37/04d70cb, chair 6c95b37, capital e64ec00, ear 6c95b37, boolean 6c95b37)
+WHAT IT CLAIMS
+ 1. A fillet radius r requires the THIN SOLID AT THE JUNCTION to be at least 2r thick (the 2r precondition). It is the limit that binds most often: every junction between a thin part and a thick one is set by the thin part, and nothing about moving the parts relieves it.
+ 2. r must be at least 3.5 cells at the working cell size (the floor). Demonstrated, not asserted: at h 0.01 with r = 2 cells the stair keeps 1158 of 1429 creases.
+ 3. The two surfaces must cross along a curve, not touch over an area (the tangency gate).
+ 4. The measured claim: on the stair, at r = cap = 4.26 cells, concave creases in the newel-wall band fall from 1368-1496 to 167-184 across four grid phases (-88%), residual 0.04% of ~4.7e5 band edges, non-manifold 0 at every phase, closed, one component. On the chair at r = cap = 7.3 cells, 56 -> 0 and 52 -> 0 at two phases, and at 4.9 cells the tight junction window goes 46 -> 0.
+WHAT IT DOES NOT CLAIM (verbatim, and the last line is the one a reader would otherwise assume the opposite of)
+ - no total added volume as a pass criterion: the chair's volume is 3.04e-5 +/- 1.02e-5, a 34% floor, and the stair's excess is 2.4x a floor while its length is 2.2% short;
+ - no shape claim beyond "indistinguishable from an arc at this cell" (max deviation 0.04 cells, inside the extractor's placement noise; the field's own quadrature is +2.4% over the arc);
+ - NO TOPOLOGY WIN OVER THE PLAIN UNION. A blend that does not improve topology is still worth having and must say so itself.
+THE FIVE CASES (numbers as in p34)
+ 1 stair tread root: BLENDS. lfs 0.040 = 8.5 cells, cap 0.020, r = 4.26 cells, -88% concave at 4 phases, non-manifold 0, closed, 1 component, length 2.9337 m vs 3.0002 m oracle.
+ 2 chair leg-seat: BLENDS. lfs 0.044 = 14.7 cells, cap 0.022 = 7.3 cells, 56/52 -> 0, at 4.9 cells 46 -> 0 in the tight window, closed on edge count and ray parity (sensitivity 0.2% of area), length 0.1973 m vs 0.19653 m oracle (1.004).
+ 3 capital leaf notch: REFUSES. sheet p10 0.00788, cap 0.00394 = 0.88 cells, floor 0.01575, interval empty.
+ 4 horse ear root: REFUSES on the 2r precondition. lfs 0.009887 = 2.47 cells, cap 0.004944 = 1.24 cells.
+ 5 boolean coplanar tangent pair: REFUSES on tangency. 49% and 47% of junction points parallel; overlap controls blend or refuse on the cap as expected.
+THE THREE REFUSALS WITH THEIR PRICES (main's rule: a remedy without a cost reads as permission)
+ 3 needs a cell 5.9x finer (h 0.0011 m) or a leaf 31.5 mm thick, 3.5x the present 8-9 mm. Both are design decisions someone else makes; at the cell in use this junction is refused.
+ 4 needs a cell 2.9x finer (h 0.0014 m) for its largest affordable r 4.9 mm, or an ear 6.1x thicker, which a horse's ear is not.
+ 5 needs the two solids separated or overlapped so their surfaces cross; no cell size or radius helps.
+THE 0.978, DECOMPOSED BY COUNT RATHER THAN CALLED AN ERROR: the shortfall is 0.0665 m = one vertical line not found (1.2800/32 = 0.0400, 60% of it) + 0.0253 m of arc endpoint trimming across 32 arcs (0.00079 per arc). The trace is accounted for; the ratio is explained, not residual.
+THE STAIR'S EXCESS AND THE END COUNT (arithmetic, not a run): excess 4.19e-5 m3 over 128 curve ends (64 finite curves x 2) = 3.27e-7 m3 per end = 0.041 r^3 = 0.71 r^2 h at r 0.02, h 0.0047. A one-dimensional length-times-cross-section model has no end term, and the chair - one closed loop, no ends - has no resolvable excess, while the stair - 64 curves, 128 ends - does. That is consistent with the excess being end effects, and it is not yet a test: the test is the same quotient on a junction with a different end count.
+THE TABLE IS THE ARTEFACT: five cases, two blending with numbers and three refusing with a stated precondition, a stated remedy and its price. Every refusal condition is dimensional (2r, 3.5 cells, tangency), so it travels to a body nobody has built yet.
