@@ -46,7 +46,12 @@ def render(meshes, ex, ey, W, H, scale, center, ss=2):
     # silhouette / depth-edge line
     dm = np.where(d > -1e17, d, np.nan)
     gx = np.abs(np.diff(dm, axis=1, prepend=np.nan)); gy = np.abs(np.diff(dm, axis=0, prepend=np.nan))
-    edge = (np.nan_to_num(gx, nan=0) > 6) | (np.nan_to_num(gy, nan=0) > 6) | (np.isnan(np.diff(dm, axis=1, prepend=np.nan)) ^ False) & False
+    # depth-edge line: a depth step above 6 that is a JUMP in the depth gradient (an occlusion edge), not a steady steep slope.
+    # A steep smooth surface has a large but constant gradient and used to draw a false dark line (steep far rim of the seat).
+    gxn = np.nan_to_num(gx, nan=0); gyn = np.nan_to_num(gy, nan=0)
+    jx = np.maximum(np.abs(gxn - np.roll(gxn, -1, 1)), np.abs(gxn - np.roll(gxn, 1, 1)))
+    jy = np.maximum(np.abs(gyn - np.roll(gyn, -1, 0)), np.abs(gyn - np.roll(gyn, 1, 0)))
+    edge = ((gxn > 6) & (jx > 3)) | ((gyn > 6) & (jy > 3))
     bg = 236
     out = np.where(np.isnan(img), bg, np.clip(img, 0, 1) * 215 + 25)
     cover = ~np.isnan(img)
