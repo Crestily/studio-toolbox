@@ -204,3 +204,18 @@ CREASE inside it; CREASE still overrides. On this object: 0-2:542 914 | 2-5:13 4
 population's median is 0.44 deg, and the build chooses 20 deg and says why. If there were no empty band it would say so and
 fall back to a placeholder, because an absolute threshold over overlapping populations is a coin toss and the
 second-difference rule is the right one there.
+
+### The second-difference rule, measured against the absolute one
+
+scenes/probe_crease2_twr1.py flags an edge when its dihedral exceeds max(5 deg, 6x the median of the edges sharing a vertex
+with it). On the cut export:
+  local median around an edge: median 0.36 deg, p90 0.76 deg
+  second-difference rule: 5 472 creases (1.01 per cent)
+  absolute 20 deg rule:   4 872 creases
+  agreement: both 4 869, only 2-difference 603, only absolute 3
+The 603 edges the absolute rule misses are shallow but locally anomalous - 5.6 to 11.4 deg against a local median of 0.11
+to 0.51 deg - which is exactly the population an absolute threshold cannot see: a crease too shallow to pass 20 deg in a
+neighbourhood that is otherwise nearly flat. The 3 the absolute rule catches and the 2-difference rule does not sit inside
+the opening, where the whole neighbourhood is sharp so nothing stands out.
+So on this object the two rules agree on 4 869 of 4 872 absolute creases and the second difference adds 603. The histogram
+guard stays the default; the second-difference rule is the fallback and it is the stricter of the two.
