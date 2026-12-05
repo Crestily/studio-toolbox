@@ -333,7 +333,7 @@ def patch_tri(S, uv_loop, refine=2, z=None):
         if len(hit) == 0:
             raise ValueError('a loop sample is missing from the patch boundary: %r' % (p,))
         rim.append(int(hit[0]))
-    return dict(V=V, F=np.array(F, int), rim=rim, rim_xyz=V[rim], n_top=len(rim), refine=refine)
+    return dict(V=V, F=np.array(F, int), rim=rim, rim_xyz=V[rim], n_top=len(rim), refine=refine, uv=Vuv)
 
 
 def wall_faces(top, bot, offset=0):
