@@ -3,11 +3,14 @@
 Three junction meshes as plain triangle data, so the blend agent can measure against the same geometry instead of
 rebuilding it. Each `.npz` holds `V` (n,3 float, metres, z-up), `F` (m,3 int), `joint_centre`, `rho`, `h`, `collar`.
 
-**CORE: every number below was built and measured on core commit `9c25857`, clean tree.** A number is only
+**CORE: every number below was built and measured with the surface kernel `core/core41.py` at `9c25857`, clean tree.** A number is only
 comparable to another number built on the same core: `core/core41.py` changed at 15:36-15:39 tonight (rim band
 6 mm -> 0.2 mm, SWEEP_CAP default 0) and moved the collar-on count from 18 of 4,374 (0.41%) to 16 of 4,371 (0.37%)
 with no change to the scene. `core/provenance.py` now makes this mechanical: `require_clean()` refuses to write a
-number from a dirty tree, and every npz carries `core_commit`, `tree_dirty` and `stamp_utc`.
+number from a dirty tree, and every npz carries `core_commit`, `core41_commit`, `tree_dirty` and `stamp_utc`. The
+three files below were built a few commits apart, so their `core_commit` differs, and they predate the
+`core41_commit` field (added after them). Their kernel is `core41.py` at `9c25857` for all three, verified with
+`git log -1 -- core/core41.py`; that is the hash that has to match for the numbers to be comparable.
 
 **STATUS: UNSUPPORTED at these cell sizes.** Every row's closest approach is under the 1.5-cell line, so none of
 the fold-back zeros is certified against a cell change. The column is the reason; read it before the count.
