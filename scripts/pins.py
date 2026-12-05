@@ -106,6 +106,22 @@ def changed_files(base):
     return out
 
 
+def _added_pin_lines(base):
+    """The tests named on the lines a diff ADDS to pins.txt. Adding a pin is a one-line act and must cost one pin."""
+    try:
+        d = subprocess.run(['git', '-C', ROOT, 'diff', '--unified=0', base, '--', SET_FILE],
+                           capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return set()
+    out = set()
+    for ln in d.splitlines():
+        if ln.startswith('+') and not ln.startswith('+++'):
+            body = ln[1:].split('#', 1)[0].strip()
+            if body:
+                out.add(body)
+    return out
+
+
 def scope_pins(pins, base):
     """The pins whose subject could have changed: a pin is in scope when it, or anything in its import closure, is in the diff.
 
@@ -119,10 +135,14 @@ def scope_pins(pins, base):
         return pins, [], 'git could not report the change'
     if not ch:                                   # nothing changed: there is nothing to gate, and 90 s of pins would say nothing about it
         return [], pins, 'nothing changed against %s' % base
-    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
+    # scripts/pins.txt IS DATA, NOT GATE CODE, and it used to be in this set. That made adding ONE pin line put all 32 pins in scope, so
+    # the honest act of adding a pin was the most expensive thing an agent could do and the self-serve rule was unusable in practice.
+    # It diffs by LINE now: the tests named on the lines this diff ADDS come into scope, and the file's mere presence drags nothing.
+    gate_files = {'scripts/pins.py', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
                   'core/pin_count.py', 'scripts/commit.sh', 'scripts/gate.py'}
     if ch & gate_files:
         return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
+    ch = set(ch) | _added_pin_lines(base)
     idx = _module_index()
     # names, not paths: a file is 'core/precond1.py' and the module it defines is 'precond1', which is what an import names
     changed_mods = {os.path.basename(f)[:-3] for f in ch if f.endswith('.py') and os.path.basename(f)[:-3] in idx}

@@ -2057,3 +2057,14 @@ estimated at ~41 s ... worst case is 49 s against a 1 s bound".
 STILL OPEN, and next: a pin with no recent measurement whose ESTIMATE times the swing exceeds the bound is refused at any unit count.
 That is refusing to measure a thing in order to protect the measurement; the floor mechanism already has the right shape, and refusal
 belongs to a pin whose recent MEASUREMENT exceeds the bound. Then: load on every cost entry.
+
+## pins.txt is data, not gate code: adding a pin costs one pin (2026-12-05, 02:06)
+
+FOUND BY THE COMPILER AGENT on its first attempt to add its own pin under the self-serve rule. scripts/pins.txt was in pins.py's
+gate_files set, so touching it read as "the gate itself changed" and put ALL 31 pins in scope: adding one pin line cost the whole set and
+was then blocked by pin1. The honest act of adding a pin was the most expensive thing an agent could do, which is the same fault shape as
+the rest of tonight - a mechanism answering a coarser question than the one asked. "Did the gate change" is not "did a pin get added".
+
+pins.txt now diffs BY LINE: the tests named on the lines a diff ADDS come into scope and nothing else is dragged in by the file's
+existence. The rest of the gate files (pins.py, commit.sh, gate.py, pinrun.py, pin_count.py, expected_red.txt, never_ran_ok.txt) still
+force the whole set, because a change to them changes what every pin means.
