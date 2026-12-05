@@ -471,3 +471,9 @@ Cutters shifted along their depth axis by ds, duplicate faces after the openings
   ds  0.000: 0 / 2     ds +0.050: 2 / 2     ds -0.050: 0 / 2     ds +0.200: 2 / 4
 At ds 0 the duplicates are NOT there after the openings are cut (0) and appear at the hollowing subtract (2). Shifting the cutters did not remove them
 at either sign. So the cutter plane is not the cause on this drum; the hollow step is where they enter.
+
+## End disks: layout1.tube_segment(O, I, lo, hi), 'open' or 'plug' ends
+Hand cases (core/test_tube_segment.py, all pass): 10 x 10 outer, 8 x 8 inner, 6 m: open/open 216, plug/plug 344, plug/open 280, open/plug 280, split at
+z=3 gives 172 + 108 = 280. Real drum 0 (twisted, tapered, cell 0.50 m, scripts/test_drum_plug_volume.py): plug/plug 610.566 m3 against outer prism 4472.486
+minus cavity prism 3861.920 = 610.566, closed and manifold, 13984 faces. A fan on the outer ring only would add the cavity back as a solid disk; the plug
+fans the inner ring too (facing into the cavity). The earlier "240.55 vs 585.62" tube-slab loss is the floor and roof this closes. Not yet run with the window cutters.
