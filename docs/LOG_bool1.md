@@ -1585,3 +1585,38 @@ module's measure and non-manifold after any consumer welds it. The step-4 defect
 the question is no longer "which repair" but "is the step-4 defect already present, and already named, in the step-3 accumulator" - and if
 it is, the chain's step 4 is a placement degeneracy of the test scene, not a boolean fault, and the kernel's job is to name it, which it
 already does.
+
+## 6:06 PM - THE CHAIN WAS NEVER CLEAN: _repair is carrying every step, and this is the measurement of how much
+
+Provoked by the step-4 anatomy: the three zero-area faces on the defect edge carry face indices at the very end of the output (33178+),
+which is where _repair appends its loop-closing fans, not where the splitter writes. So I measured what _repair actually does, by
+running the raw single-pass _bool_once with _repair replaced by a no-op, and then by applying _repair alone to that raw mesh.
+
+RAW single-pass output, _repair disabled (the boolean's own product, nothing papered over):
+  step 1: 11497 faces, 37 non-manifold, 44 flipped, 49 boundary edges, edge multiplicity {3: 36, 4: 1}
+  step 2: 18786 faces, 140 non-manifold, 171 flipped, 153 boundary, {3: 121, 4: 18, 6: 1}
+  step 3: 26074 faces, 255 non-manifold, 315 flipped, 263 boundary, {3: 227, 4: 27, 6: 1}
+  step 4: 33383 faces, 362 non-manifold, 461 flipped, 408 boundary, {3: 324, 4: 36, 5: 1, 6: 1}
+
+_repair ALONE applied to those raw meshes (nothing else changed):
+  step 1: 11482 faces, 0/0/0, volume 4.5407516520e-05 -> 4.5407711488e-05, |dV| 4.29e-06 relative, net -15 faces
+  step 2: 18716 faces, 0/0/0, volume 6.5932013143e-05 -> 6.5931415189e-05, |dV| 9.07e-06 relative, net -70 faces
+  step 3: 25936 faces, 1 non-manifold, 2 flipped, 0 boundary, volume 8.5573996817e-05 -> 8.5573404719e-05, |dV| 6.92e-06 relative, net -138 faces
+
+WHAT THIS SAYS, and it is the largest thing found tonight: every "0/0/0" step I have quoted since this chain was built is a POST-REPAIR
+number. The boolean's own output is defective at every step of the chain - 37 over-used and 49 unpaired half-edges at step 1, growing to
+362 and 408 at step 4 - and _repair is what turns that into the clean counts. The repair is not incidental: it deletes 15, 70 and 138
+faces and moves the volume by 4.3e-06, 9.1e-06 and 6.9e-06 relative, and by step 3 it can no longer finish (1 non-manifold edge survives).
+It is a repair that moves the geometry, running on every step, and the count it produces is the count I was reading as success.
+
+CONSEQUENCE FOR THE LAST FOUR HOURS: the four local repairs were all aimed at the last surviving defect of a REPAIR PROCESS, not at the
+cut's own output. The step-4 defect is what is left after _repair has already run three times on that mesh. That is why every one of them
+looked at a single 4-face edge and every one of them failed: the object under repair was never the defect, it was the residue.
+
+THE RULE THIS ENFORCES, in the owner's own terms: "_repair is not to be relied on". This is the measurement of how much it was being
+relied on. From here every number for this chain is quoted as a pair, raw and post-repair, and the raw one is the boolean's score.
+
+WHAT IS NEXT, and it is not another repair: the cut leaves ~37 over-used edges on a two-blade scene, so the cut itself is the target. The
+first thing to find out is what the multiplicity-3 edges at step 1 ARE - 36 of the 37 - because a 3-face edge is one face too many, and
+whether that face is a stray sliver from the splitter or a fan face from _fix_tjunctions decides which of the two writes the wrong
+topology. That is a measurement, not a repair, and it is where the next block of work goes.
