@@ -2372,3 +2372,13 @@ union_step unmeasured at the 22 s cap, repair-on column not run.
 
 STANDING NOTE FOR THE MORNING: the test set's passes are unverified unless they are re-run as scripts - `python3 -m unittest <script>.py`
 collects zero tests and prints OK, which is how stack was briefly and wrongly reported green.
+
+## 7:38 PM - stack is a pre-existing red, measured on the tree before tonight
+
+`python3 core/test_bool1_stack.py` at origin/main 66e67e5, run as a script: 0 nm / 0 flip / 6 boundary edges - the same six the pushed
+tree gives. So stack is red BEFORE any of tonight's work, it is not a regression, and the 7:07 PM "it passes" was wrong in both directions:
+the pass never existed and the red predates the night.
+
+REPAIR-OFF COLUMN, FINAL: five genuine passes (doubled, inside, selfx, subtract_monotone, tangent); perm red on its own fixture, identical at
+f246633; stack red and pre-existing, identical at 66e67e5; fin, translation and union_step unmeasured at the 22 s cap; repair-on column not
+run.
