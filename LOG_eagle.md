@@ -352,12 +352,29 @@ gap 0.2 mm, cell 0.6 mm:
 | A, each vane its own frame, lifted rank*(th+gap) | **1.346 mm = 6.73x the gap** | 1.346 .. 3.223 mm |
 | B, each vane a slice of the carrier offset family | **0.200 mm = 1.00x the gap** | 0.200 .. 0.421 mm |
 
-At 3.5x the curvature (42 mm camber, 175 mm droop) A goes to 8.89x and spreads 1.778 .. 4.643 mm; B is still exactly
-0.200 mm. A per-sheet law cannot state what clearance it will get - it is whatever the crossings happened to need - and
-that is the difference between an engine that can make a feather row and one that can only make one feather repeated.
+Both curvatures in one place, because the second is what makes the first a measurement rather than a demonstration:
 
-In B the pairs that only partly overlap sit higher (0.39-0.42 mm): the clearance is a FLOOR, not a target, and an
-inherited row cannot be talked into being closer than the declared gap.
+| carrier | A, per-sheet | B, inherited |
+|---|---|---|
+| camber 12 mm, droop 50 mm | worst 1.346 mm = **6.73x** the gap, pairs 1.346 .. 3.223 mm | worst 0.200 mm = **1.00x**, pairs 0.200 .. 0.421 mm |
+| camber 42 mm, droop 175 mm (3.5x) | worst 1.777 mm = **8.89x** the gap, pairs 1.777 .. 4.643 mm | worst 0.200 mm = **1.00x**, pairs 0.200 .. 0.686 mm |
+
+A per-sheet law cannot state what clearance it will get - it is whatever the crossings happened to need, and it moves
+from 6.73x to 8.89x when the carrier is made three and a half times more curved. B holds 0.200 mm flat under the same
+change. That is the difference between an engine that can make a feather row and one that can only make one feather
+repeated.
+
+**THE CAPABILITY ALREADY EXISTED AND HAD NEVER BEEN TESTED ON A CURVED CARRIER.** `core/inherit1.py` was written
+earlier the same night; what it had never met was a carrier that was not flat. On a flat carrier the offset family is
+trivial, so every row built before tonight was "inherited" by accident of being planar, and the per-sheet law looked
+identical. The first curved test separated them by 6.7x. That is a fact about how this toolbox is tested, not about the
+operator: a capability that only meets the geometry it was designed for has not been tested.
+
+In B the pairs that only partly overlap sit higher (0.39-0.42 mm mild, 0.47-0.69 mm at 3.5x): the clearance is a
+FLOOR, not a target, and an inherited row cannot be talked into being closer than the declared gap. Read that as a
+guarantee and not as a miss - a target hit everywhere would mean the row had been pushed together where the geometry
+did not need it, and a floor that is only reached where two sheets actually overlap is the stronger statement of the
+two. Any future row that reports 0.2 mm on every pair should be checked for sheets that were made to overlap.
 
 **The tail fan was never the test case.** It is flat by construction (vanes in one plane, separated in rank along that
 plane's normal), so its offset family is trivial and it is already inherited. The operator's home in this bird is the
@@ -389,3 +406,26 @@ The tail fan lies in a VERTICAL plane (7 mm deep in y), so a top view cannot sho
 `scenes/eagle_render.py` renders a declared subset and prints the subset in the panel label; with the body hidden the
 fan is a 7 mm line in plan and a full fan in side view. **State which parts a view contains, and when a part lies under
 another part, that view is not a check on it.**
+
+## THE CAP ASSERTION STOPPED THE BUILD, AND IT GUARDED THE WRONG OBJECT
+
+`9cf0e9f` makes `cap='round'` refuse a section that is not an ellipse, with the deviation, the path position and three
+ways out. It is correct that a round cap on a non-ellipse ends the sweep in the ellipse of the section's bounding box and
+not in the section's own shape. As an ASSERTION ON THE SECTION it stops every scene in the toolbox that uses a
+superellipse or a callable outline, the eagle first: the egg sits 5.4% of min(w,h) from its bounding ellipse against a
+1% tolerance, an n=2.15 section 2.6%, an n=1.35 section 17.9%, and the wing's airfoil 237.8% - so no value of
+SWEEP_ELLIPSE_TOL rescues it short of disabling the check, and the message tells the caller its wing may never have a
+round cap.
+
+The check belongs to the CAP, not to the section: cap only when the section is within tolerance, otherwise fall back to
+a declared cap_len or a flat end and REPORT the deviation. A section 0.74 mm from its ellipse is not the case it was
+written for.
+
+## THE TARSUS IS FEATHERED TO THE TOES
+
+A golden eagle is booted. The tarsus was a bare 10.5 mm tube between 30 mm trousers and the foot, which reads as a
+wading bird. It is now a feather envelope 17.5 mm at the ankle tapering to 12 mm into the toes, carrying a general SHAG
+outline: the section's own polar form times (1 + amp(u) cos(k phi)), 9 lobes, amplitude 0.16 fading to zero by 55% of the
+member, so any swept member gets a broken feather rim without a new sweep path. `renders/eagle/sheet_tarsal_p47.png`,
+side and front at 298.8 px/m. At that scale the silhouette is what changed; the 2.8 mm ripple is below the frame and is
+not claimed to read as feathers.
