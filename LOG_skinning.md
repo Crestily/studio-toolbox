@@ -2233,3 +2233,25 @@ two shapes, and that question is the owner's.
 NOT DONE: the render at the default (1.0) in this exact framing and size, which the pair needs as its third
 member; the gap measure (the closest approach of the two raw surfaces along the corner) that main's law makes
 the classifier; the knee's fore-aft width.
+
+## The cheek's crease as a number at three jaw root settings, and why the three numbers are not yet comparable (core/cheekcrease1.py)
+
+Same instrument as the body sheet: mesh edge dihedrals, concave = crease. Neighbourhood = edges whose midpoint
+is within 60 mm of the cheek point (0.96, 0, 1.53).
+  HJAW_ROOTR 1.00: 61210 v, edges within 60 mm of the cheek point: 0 (none). Body edges over 25 deg: 914.
+  HJAW_ROOTR 0.75: 61140 v, 460 edges, 158 concave; max 34.3 deg, p99 31.5, p95 19.3, median 3.2; over 25 deg: 8.
+  HJAW_ROOTR 0.45: 61070 v, 571 edges, 250 concave; max 46.7 deg, p99 33.0, p95 16.9, median 5.7; over 25 deg: 7.
+MY PREDICTION (flat within 3 degrees) IS FALSIFIED: the maximum concave angle goes 34.3 -> 46.7 deg as the root
+shrinks, which is the direction I said it would go in the second half of the prediction and not the first.
+BUT THE THREE NUMBERS ARE NOT YET A LIKE-FOR-LIKE COMPARISON, and the zero in the first row is the reason:
+AT 1.00 THERE IS NO SURFACE WITHIN 60 mm OF THE CHEEK POINT AT ALL. The surface is 73-77 mm out (the jaw's
+root disc), so the neighbourhood is empty; at 0.45 it has come in to 40-53 mm and the neighbourhood holds 571
+edges. So the three numbers are taken over different patches of surface, and the sharpening is at least partly
+the patch changing rather than the same crease getting sharper.
+WHAT THE COUNTS DO SAY, as a measurement in their own right: the cheek's surface is 73-77 mm from the jaw's root
+axis at HJAW_ROOTR 1.00 and 40-53 mm at 0.45. That is the 46 mm proud step seen a second way, on the mesh.
+NOT DONE, and it is the fix for the comparability: measure the crease along the CROSSING RING itself - the edges
+where the jaw's surface meets the head's - which is the same feature at every setting even though it moves. A
+fixed box in space (x 0.90-1.02, z 1.50-1.60, all y) would also be comparable, and cheaper. Neither is run.
+SO the renders' shading difference is not yet either confirmed or dismissed: the numbers moved in the direction
+the render suggested, over patches that are not the same patch. That is a trade candidate, not a trade.
