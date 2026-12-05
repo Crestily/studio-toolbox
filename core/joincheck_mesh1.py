@@ -108,3 +108,40 @@ def mesh_join_report(VA, FA, VB, FB, levels=3, near=0.03):
         rows.append(dict(h=h, valid=len(P), mind=1000 * float(np.abs(d).min()), flips=int(flip.sum()), psi=psi, nu=nu, nu_pctl=pc, frac_nu_gt120=f120, frac_nu_lt60=f60,
                          where=(None if not len(fe) else ((P[fe[:, 0]] + P[fe[:, 1]]) / 2).mean(0).round(4).tolist())))
     return rows
+
+
+def rows_table(rows, name=''):
+    """Render one refinement table, with two rules built in because both were learned the hard way.
+
+    A REFINEMENT TABLE WHOSE LEVELS ARE IDENTICAL PRINTS ONCE WITH A NOTE. Identical rows read as convergence and are usually a
+    signal that nothing refined: the zero-candidate path below returns one number copied `levels` times, so three rows of the same
+    value looked like three levels of agreement over one measurement.
+
+    EVERY min|d| IS LABELLED MEASURED OR BOUND. MEASURED: candidate triangles were found, so it is a surface distance sampled at
+    that level (and it moves with refinement). BOUND: no candidate triangles were found in the band, so it is the exact
+    A-vertex-nearest-B distance taken over the WHOLE body - an upper bound by vertex sampling, not a surface distance, and not
+    improved by refining. The label is not a hedge; it says which quantity the number is.
+    """
+    out = []
+    head = ('%-14s %s' % (name, rows[0].get('verdict') or '')) if name else (rows[0].get('verdict') or '')
+    out.append(head)
+    same = all(r['mind'] == rows[0]['mind'] and r['flips'] == rows[0]['flips'] for r in rows)
+    if same and len(rows) > 1:
+        r = rows[0]
+        lab = ('BOUND (no candidate triangles in the band: exact A-vertex-nearest-B over the whole body)' if not r['valid']
+               else 'MEASURED (a surface distance at the finest level)')
+        out.append('   identical at all %d levels - ONE number, not %d refinements' % (len(rows), len(rows)))
+        out.append('   min|d| %.3f mm %s  flips %d' % (r['mind'], lab, r['flips']))
+        if r.get('where'):
+            out.append('   at %s' % (r['where'],))
+        return out
+    for i, r in enumerate(rows, 1):
+        lab = 'MEASURED' if r['valid'] else 'BOUND'
+        line = '   L%d edge %5.2f mm %6d pts  min|d| %8.3f mm %-8s flips %4d' % (i, 1000 * (r['h'] or 0), r['valid'], r['mind'], lab, r['flips'])
+        if r['psi'] is not None:
+            line += '  psi %5.1f  nu %5.1f' % (r['psi'], r['nu'])
+        out.append(line)
+        if r.get('nu_pctl'):
+            out.append('      nu pctl 5/25/50/75/95 %s  frac>120 %s  frac<60 %s  at %s'
+                       % (r['nu_pctl'], r['frac_nu_gt120'], r['frac_nu_lt60'], r.get('where')))
+    return out
