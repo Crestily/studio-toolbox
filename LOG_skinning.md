@@ -3136,3 +3136,62 @@ tables, which were not.
 KNOWN WART: core/nasofrontal1.py imports core/head8.py, whose module-level code runs on import, so the prediction script
 prints head8's validation first and its own baseline second. Harmless and recorded rather than left to surprise the
 next reader.
+
+## 2026-12-04 21:41 - The prediction's domain checked BEFORE the change: where u 0.70 lands, the clamp, and which bone owns the lower line
+
+THE SCENE IS STILL UNCHANGED. This is the domain arithmetic the main agent asked for, done before anything is applied,
+and it corrected the prediction in three places - which is the point of doing it before rather than after.
+
+1. WHERE U0 = 0.70 LANDS, ON ARC LENGTH AND NOT ON THE NODE INDEX. The head path's three segments are 94.3, 143.0 and
+150.0 mm, so its nodes sit at u = 0 / 0.2434 / 0.6129 / 1.0 and the third node (x 1.085) is u 0.6129, NOT 2/3. u = 0.70
+therefore lands at x 1.1086, not at the 1.0955 the estimate gave. Consequence: THE TERM IS EXACTLY ZERO AT x 1.000,
+1.060 AND 1.100, and non-zero only forward of x 1.1086. The half-height at x 1.100, which the earlier draft called a
+control in doubt, is a TRUE CONTROL.
+
+2. THE TERM IS CLAMPED AT 1. max(0, u-U0)/(1-U0) is bounded by 1 only while u <= 1, and the tip at x 1.235 lies 45 mm
+PAST the last node at x 1.190. Clamped, no station can exceed A; unclamped, the extrapolation past the last node would
+have produced a term above 1 and a delta larger than A - which is how a control turns into a defect at midnight. Clamp
+chosen over extending the path, and said here so the choice is visible.
+
+3. WHICH BONE OWNS THE LOWER LINE, settled by REMOVING THE JAW BONE AND READING THE LINE AGAIN:
+     x 1.100: as built 1386.0 mm, jaw removed 1424.0 mm - the lower line is the JAW's, 38.0 mm above the built line
+     x 1.150: as built 1368.0 mm, jaw removed 1384.0 mm - the lower line is the JAW's, 16.0 mm above the built line
+   So a dep-only change to the head cannot move the visible lower line at either station: at x 1.150 the head's own
+   lower line drops 5.1 mm and still keeps 10.9 mm of margin above the jaw's surface. THE JAW'S UNDERSIDE IS A TRUE
+   CONTROL - but for a reason worth naming, because the same number would have been a false control if the margin had
+   been smaller than the delta.
+
+THE PREDICTION, REVISED IN THE FILE ITSELF (core/nasofrontal1.py, docstring, 21:41):
+  TRUE CONTROLS: poll top x 0.900 = 1792.0 mm; top and lower lines at x 1.000, 1.060, 1.100; the jaw underside at
+    x 1.150 = 1368.0 mm; the head's half-WIDTH at every station (the change is in dep only).
+  PREDICTED MOVEMENTS at A = 0.010 m, each multiplied by the station's N_z: top line at x 1.150 by -5.1 mm, at x 1.190
+    by -10.0 mm, at the tip x 1.235 by -10.0 mm.
+  THE EARLIER DRAFT CALLED THE TIP TOP A CONTROL. It is a predicted movement and it is restated as one. A control that
+    sits inside the change reports the change working as a control failure.
+  MESH HASH: it changes by construction and will be re-baselined openly, with the OLD hash and the NEW hash both
+    reported and neither one quietly replaced.
+
+AND THE REFUTATION CLAUSE IS NOW A FIRST-CLASS OUTCOME, not a fallback, as the main agent asked: IF THE DETECTOR CANNOT
+FIRE WITHOUT MOVING THE POLL OR THE JAW'S UNDERSIDE, A STOP AND THIS SKULL ARE NOT COMPATIBLE IN ONE SECTION, AND THIS
+HEAD CANNOT HAVE A STOP WITHOUT A SECOND BONE. That is the same structural answer the literature already gave, reached
+from the other side, and two independent routes to one answer is worth more than either alone.
+
+## 2026-12-04 21:43 - Two laws, as classes and not as corrections
+
+LAW: WE BOTH PARAMETERISED BY NODE INDEX WHEN THE GEOMETRY IS PARAMETERISED BY LENGTH. The head path's segments are
+94.3, 143.0 and 150.0 mm, so equal-index spacing would put the second node at u = 1/3 while arc length puts it at
+0.2434 - a difference of a ninth of the whole path, enough to move u = 0.70 from x 1.0955 to x 1.1086 and to flip the
+status of a control from "in doubt" to "true". A PARAMETER NAMED u WITH NO STATEMENT OF WHAT IT IS THE FRACTION OF IS
+NOT A PARAMETER. Every u in this log from now on says which: u along the bone's own arc length, u along the path
+including its extension, or u over a normalised index. The main agent gave the wrong number and the arithmetic caught
+it; the class is what matters, because the same assumption is sitting in every "at u = 0.5" in the scene file.
+
+LAW: A CONTROL WITH A STATED MARGIN OF SAFETY IS A CONTROL; A CONTROL WITH NO MARGIN IS A COINCIDENCE THAT HAS NOT BEEN
+TESTED YET. The jaw's underside at x 1.150 is a true control for a dep-only change to the head because the head's own
+lower line sits 16.0 mm above the jaw's there and the change moves it 5.1 mm, leaving 10.9 mm - the margin is the
+reason, and without it the same reading would have been a false control that happened to agree. Every control in this
+log from now on carries its margin beside it, in the same line, or it is not a control.
+
+BOTH OF THESE CAME OUT OF THE SAME CHECK, and that is the argument for doing the domain arithmetic before a change
+rather than after: the change is not applied, nothing in the scene moved, and the prediction is now harder to satisfy
+by accident.
