@@ -6,9 +6,10 @@ The point set is the expensive artefact and it is pure data, so build once, save
   from scenecache import build_or_load
   parts, names, info = build_or_load('shade1_building', cam['pos'], clay=False)
 
-Cache key: the scene module's own bytes, the camera position, clay, and the STUDIO_* environment. A change to any of
-them builds again rather than reloading a stale cloud - the failure mode this has to avoid is measuring an artefact
-that no longer matches its scene. Every reload prints the key it matched and the file it came from.
+Cache key: THE SCENE'S FULL RESOLVED CONFIGURATION, NOT ITS NAME - the module's own bytes, the camera position, clay,
+and every STUDIO_* variable. A scene that does not pin its configuration cannot be cached safely, and a cache that
+ignored those variables would be a machine for measuring artefacts that no longer match their scene. Every reload
+prints the key it matched and the file it came from.
 """
 import hashlib, importlib, json, os, sys, time
 import numpy as np
