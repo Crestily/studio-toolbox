@@ -36,13 +36,20 @@ GAP = float(sys.argv[2]) if len(sys.argv) > 2 else 0.018
 DEPTH = float(sys.argv[3]) if len(sys.argv) > 3 else 0.009
 COVE = float(sys.argv[4]) if len(sys.argv) > 4 else 2.0 * H   # cove radius; 0 = hard max
 WIDEN = 0.83        # MEASURED widening of a cove as a fraction of its nominal radius (2x2: 1.50 mm at k = 9.00 mm)
+OFF = float(sys.argv[5]) if len(sys.argv) > 5 else 0.0   # TUBE OFFSET, metres, signed: the one-step solve on the tube
+# THE TUBE IS DEFINED ONCE. It was defined twice before - printed as gap/2 - cove, built as gap/2 - WIDEN*cove - so the
+# instrument reported a tube of 9.00 mm on a build whose tube was 10.53 mm. A printed value that is not the used value is
+# not an instrument. Requested and used are both printed, and the clamp is stated.
+TUBE_REQ = 0.5 * GAP - WIDEN * COVE + OFF
+TUBE = max(TUBE_REQ, 0.5 * H)
 STATIONS = 3                     # ring seams at 1/(STATIONS+1) .. STATIONS/(STATIONS+1) of the body's x extent
 
 m, repE, Vf, clear = ENV.build()
 f = m.field()
 g_env = O.redistance(f, f.bmin, f.bmax, h_surface=min(H, 0.004), far=max(0.02, 3 * GAP))
 bmin, bmax = np.asarray(g_env.bmin, float), np.asarray(g_env.bmax, float)
-print('panels: tube half-width %.2f mm (gap/2 minus the cove radius) so the FINISHED opening is the declared gap' % (1000 * max(0.5 * GAP - COVE, 0.5 * H)))
+print('panels: tube half-width requested %.2f mm, used %.2f mm (offset %+.2f mm), clamp fired %s; the FINISHED opening is the declared gap'
+      % (1000 * TUBE_REQ, 1000 * TUBE, 1000 * OFF, 'YES' if TUBE_REQ < 0.5 * H else 'no'))
 print('panels: h = %.2f mm, gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells, cove %.1f mm = %.2f cells'
       % (1000 * H, 1000 * GAP, GAP / H, 1000 * DEPTH, DEPTH / H, 1000 * COVE, COVE / H))
 
@@ -172,13 +179,13 @@ def densify(p, closed, spacing):
             out.append(a + (b - a) * (k / n))
     return np.asarray(out, float)
 
-SPACING = min(0.25 * H, 0.5 * max(0.5 * GAP - COVE, 0.5 * H))
+SPACING = min(0.25 * H, 0.5 * TUBE)
 samples = np.vstack([densify(p, cl, SPACING) for _, p, cl in seams])
 tree = cKDTree(samples)
 print('TUBE USED BY THE BUILD: requested %.2f mm, used %.2f mm, clamp fired %s'
-      % (1000 * (0.5 * GAP - COVE), 1000 * max(0.5 * GAP - COVE, 0.5 * H), 'YES' if (0.5 * GAP - COVE) < 0.5 * H else 'no'))
+      % (1000 * TUBE_REQ, 1000 * TUBE, 'YES' if TUBE_REQ < 0.5 * H else 'no'))
 print('seam samples for the tube: %d points at %.2f mm spacing (tube half-width %.2f mm)'
-      % (len(samples), 1000 * SPACING, 1000 * max(0.5 * GAP - COVE, 0.5 * H)))
+      % (len(samples), 1000 * SPACING, 1000 * TUBE))
 
 def smax(a, b, k):
     """Polynomial smooth maximum: the hard max with a cove of radius about k in every concave crease.
@@ -195,7 +202,7 @@ def carve(Q):
     # A SMOOTH UNION WITH RADIUS k MOVES THE FEATURE'S EDGE BY ABOUT k, so the tube is built SHORT by the cove radius:
     # the finished lip is what the declared gap describes, not the hard-geometry edge. Measured without this
     # correction: 46.5 mm median opening for a declared 18.00 mm, min 33.0 - the cove had widened both lips by 9 mm.
-    tube = max(0.5 * GAP - WIDEN * COVE, 0.5 * H)
+    tube = TUBE
     groove = np.maximum(d - tube, -(g + DEPTH))               # inside the tube AND within `depth` of the surface
     return smax(g, -groove, COVE) if COVE > 0 else np.maximum(g, -groove)   # cove at both lips and at the floor
 
@@ -293,8 +300,17 @@ for name, p, closed in seams:
     seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
     s_arc = np.concatenate([[0.0], np.cumsum(seg)])
     L = float(s_arc[-1])
+    # A STATION WITHIN THE TUBE RADIUS OF ANOTHER SEAM IS NOT A GAP, IT IS A JUNCTION. Measured: every ring seam
+    # intersects the longitudinal seam at s = 0.72-0.77 (closest approach 0.00 mm) and the maxima 51.00 / 52.50 / 46.50
+    # were all read there - the walk leaves the ring groove and runs out along the longitudinal one. A groove that
+    # merges with another groove has no width of its own, so those stations are excluded from the statistic and the
+    # junction is scored separately. The junction is a design question, not a gap error.
+    others = [np.asarray(o) for n2, o, _ in seams if n2 != name]
+    otree = cKDTree(np.vstack(others)) if others else None
     w = []
     wf = []
+    wj = []
+    rows = []
     for frac in np.linspace(0.05, 0.95, 10):
         i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
         t = q[i + 1] - q[i - 1]
@@ -305,13 +321,31 @@ for name, p, closed in seams:
         n = grad_n(q[i][None, :])[0]
         a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
         g = gap_on_surface(q[i], a, n)
+        dj = float(otree.query(q[i], workers=1)[0]) if otree is not None else np.inf
         if g is not None:
-            w.append(g); wf.append(float(frac))
+            w.append(g); wf.append(float(frac)); wj.append(dj)
+            rows.append((float(frac), 1000 * g, 1000 * dj))
     if w:
-        widths.append((name, np.array(w)))
-        w = np.asarray(w); wf = np.asarray(wf)
-        print('gap on %-14s min %.2f mm at s=%.2f, median %.2f mm, max %.2f mm at s=%.2f, over %d stations'
-              % (name, 1000 * w.min(), wf[np.argmin(w)], 1000 * float(np.median(w)), 1000 * w.max(), wf[np.argmax(w)], len(w)))
+        w = np.asarray(w); wf = np.asarray(wf); wj = np.asarray(wj)
+        alone = wj > 0.5 * GAP
+        print('gap by station on %-14s %s   (star = within the tube radius of another seam, junction)'
+              % (name, '  '.join('%.2f:%.1f%s' % (f, g, '*' if not al else '') for (f, g, dj), al in zip(rows, alone))))
+        if (~alone).any():
+            print('JUNCTION on %-14s %d of %d stations EXCLUDED (s = %.2f-%.2f, nearest other seam %s mm): the two grooves'
+                  ' merge there, so those stations have no gap of their own. No junction number is defined and none is'
+                  ' invented - the junction is excluded and nothing more.'
+                  % (name, int((~alone).sum()), len(w), wf[~alone].min(), wf[~alone].max(),
+                     '/'.join('%.1f' % d for d in wj[~alone])))
+        else:
+            print('JUNCTION on %-14s none: no station within the tube radius of another seam' % name)
+        if alone.any():
+            wa = w[alone]
+            widths.append((name, wa))
+            print('gap on %-14s ALONE min %.2f mm at s=%.2f, median %.2f mm, max %.2f mm at s=%.2f, over %d of %d stations'
+                  % (name, 1000 * wa.min(), wf[alone][np.argmin(wa)], 1000 * float(np.median(wa)), 1000 * wa.max(),
+                     wf[alone][np.argmax(wa)], int(alone.sum()), len(w)))
+        else:
+            print('gap on %-14s NO ALONE STATIONS: every station on this seam is inside a merged groove' % name)
 
 for name, p, closed in seams:
     if not closed:

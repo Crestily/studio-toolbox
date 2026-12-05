@@ -1033,3 +1033,44 @@ NEXT: look at what is at s = 0.75 on the section - whether the seam passes a hig
 walk is stepping onto a neighbouring feature, or whether the groove is genuinely wider - before any solve.
 
 A SPREAD IS NOT A PROPERTY UNTIL YOU KNOW WHERE ITS EXTREMES ARE.
+
+## 18:56 the junction is excluded and the gap passes: declared 36.00, measured 36.00
+
+THE EXCLUSION, WITH ITS DENOMINATOR PRINTED. A station within the tube radius of another seam is in a merged groove and
+has no gap of its own. Excluded, per seam, with the s-range and the distance to the nearest other seam:
+
+  JUNCTION ring 25%       1 of 10 EXCLUDED (s = 0.75, nearest other seam 0.0 mm)
+  JUNCTION ring 50%       1 of 10 EXCLUDED (s = 0.75, nearest other seam 0.0 mm)
+  JUNCTION ring 75%       1 of 10 EXCLUDED (s = 0.75, nearest other seam 0.0 mm)
+  JUNCTION longitudinal   2 of 10 EXCLUDED (s = 0.55-0.75, nearest other seam 0.0 / 0.0 mm)
+
+No junction number is defined and none is invented: the merged groove's width is not the gap with another label, and a
+made-up metric is worse than a blank. The junction is excluded and nothing more.
+
+ALONE, the gap table stops being a spread and becomes a table (offset 0):
+
+  ring 25%      min 36.00 (s 0.25)  median 37.50  max 43.50 (s 0.85)
+  ring 50%      min 34.50 (s 0.55)  median 37.50  max 40.50 (s 0.85)
+  ring 75%      min 36.00 (s 0.05)  median 39.00  max 46.50 (s 0.55)     <- still the odd one
+  longitudinal  min 33.00 (s 0.45)  median 36.00  max 37.50 (s 0.25)
+
+19.5 mm of spread was 16.5 mm of junction. What is left is 13.5 mm, and 10.5 of that is ring 75% alone.
+
+THE TUBE SOLVE, ONE STEP, AND IT LANDED. The median excess over the declared 36.00 was +1.50 mm, so the tube moved inward
+by half of it, 0.75 mm, and nothing else changed:
+
+  panels: tube half-width requested 9.78 mm, used 9.78 mm (offset -0.75 mm), clamp fired no
+  DECLARED VS MEASURED gap PASS: declared 36.00 mm, measured median 36.00 mm
+
+A 0.75 mm tube move produced exactly 1.50 mm of opening: the 2:1 is now measured on the build, not assumed. One step,
+no iteration, and the clamp did not fire - which is the only reason the number is a number.
+
+AND THE INSTRUMENT WAS LYING ABOUT ITS OWN TUBE. It printed "TUBE USED BY THE BUILD: requested 9.00 mm, used 9.00 mm"
+while the carve used 0.5*GAP - WIDEN*COVE = 10.53 mm. Two definitions of the tube, one printed and one built. Fixed: TUBE
+is defined once and requested, used, offset and clamp are printed together. A printed value that is not the used value is
+not an instrument, and this one had been wrong since the cove was introduced.
+
+WHAT PASSES AND WHAT THE PASS HIDES: the declared-vs-measured uses the median across all four seams, and the four seams'
+own medians are 36.00 / 36.00 / 39.00 / 33.75. A global median of 36.00 is a PASS over seams that disagree by 5.25 mm.
+Ring 75% is the only unexplained fault left: median 39.00, max 46.50 at s = 0.55, wrap difference 10.50 against 0.00 and
+3.00 on the others, and its wrap stations are 192.8 mm from any other seam.
