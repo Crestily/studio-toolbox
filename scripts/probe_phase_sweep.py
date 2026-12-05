@@ -36,6 +36,20 @@ def build_at(phase):
     mm = FC.Mesh(np.asarray(body[0], float), np.asarray(body[1])); si = B.self_intersection_report(body)
     return int(mm.n_nonmanifold_edges), si['n_duplicate_faces'], si['n_crossing_pairs'], len(body[1])
 
+def scene_sweep(phases):
+    """The scene's OWN build, with a phase: the only path whose numbers are the sheet's numbers."""
+    src2 = open('scenes/tower_openings.py').read()
+    g2 = {'__file__': os.path.join(ROOT, 'scenes/tower_openings.py'), '__name__': 'head3'}
+    exec(compile(src2[:src2.index("os.makedirs('scenes/renders'")], 'head3', 'exec'), g2)
+    for ph in phases:
+        t0 = time.time(); body, rows = g2['build'](0.50, 20, 'plumb', ph)
+        mm = FC.Mesh(np.asarray(body[0], float), np.asarray(body[1])); si = B.self_intersection_report(body)
+        print('SCENE phase %.2f: welded non-manifold %d | duplicate faces %d | crossing %d | faces %d | placements %d  (%.0f s)'
+              % (ph, int(mm.n_nonmanifold_edges), si['n_duplicate_faces'], si['n_crossing_pairs'], len(body[1]),
+                 sum(r['near'] + r['far'] for r in rows), time.time() - t0), flush=True)
+
+if sys.argv[1:2] == ['sweep']:
+    scene_sweep([float(a) for a in sys.argv[2:]]); sys.exit(0)
 if sys.argv[1:] == ['scene']:
     t0 = time.time(); nm_, dup, nf, np_ = scene_build()
     print('SCENE build(0.50, 20, plumb): welded non-manifold %d | duplicate faces %d | faces %d | placements %d  (%.0f s)' % (nm_, dup, nf, np_, time.time()-t0), flush=True)

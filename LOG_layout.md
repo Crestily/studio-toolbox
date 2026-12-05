@@ -701,3 +701,16 @@ tonight, twice. FIX: `build()` now takes `phase=0.0` and passes it to `ring_plac
 phase instead of re-implementing it. The sweep is not quotable until it does.
 WHAT IS ALREADY ESTABLISHED, and it is a refutation rather than a partial table: at a fixed module the welded count moves with the phase
 (0.00 -> 1, 0.50 -> 4 on the probe's body) and is not 0 at either point, so the phase alone does not clear the defect.
+
+### THE PHASE SWEEP, through the scene's own build (the only path whose numbers are the sheet's)
+`python3 -u scripts/probe_phase_sweep.py sweep <phase> ...` calls `build(0.50, 20, 'plumb', phase)` - the sheet's own path with a phase - so a
+sweep point cannot re-implement its way into a different body. Phase is a fraction of each drum's own module; everything else is the sheet's:
+  phase 0.00 (the sheet of record): welded non-manifold 2 | duplicate faces 12 | crossing 0 | 82,102 faces | 116 placements
+  phase 0.25:                        welded non-manifold 2 | duplicate faces 20 | crossing 0 | 80,722 faces | 112 placements
+  phase 0.50:                        welded non-manifold 4 | duplicate faces 10 | crossing 0 | 82,076 faces | 116 placements
+  phase 0.75:                        REFUSED by the boolean: "bool1.subtract result is not a valid solid after retries: 1 non-manifold edges
+                                     (>2 faces on an edge), 2 edges with inconsistent winding (flipped faces), 0 boundary edges"
+READING: the phase is not the mechanism of the residual 2 (two working phases read 2 and 4, neither is 0), but the phase can be FATAL - at 0.75
+the cut does not produce a solid at all - and it moves the duplicate count 10 to 20 and the placements 112 to 116. So the phase is a variable
+that must be chosen and printed (it is, as a declared row) and not one that can be left to a grid. The sheet's phase (0.00, the ring's own) is
+the best of the three that build: 2 non-manifold and 12 duplicates, against 2/20 at 0.25 and 4/10 at 0.50.
