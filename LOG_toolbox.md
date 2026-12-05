@@ -834,3 +834,18 @@ THE LAW, and it is the one that costs the most: AN INSTRUMENT WITH A FRAME CONVE
 SYMMETRY BEFORE IT IS USED TO ACCUSE THE OBJECT. The cheapest such check was available all night and takes ten seconds: evaluate the
 mirror point. A reference that disagrees with the kernel by exactly a transposition is not measuring the kernel.
 The axis fix (17:19) stands on its own evidence - it was measured against the field's own neighbour, not against this reference.
+
+## 17:24 - the salvage, stated by method; the struck law; and the magnitudes that go with the reference
+SALVAGE, BY METHOD AND NOT BY CONFIDENCE: every NEGATIVE result in the 17:14-17:21 entries survives, because each was produced by
+replacing a candidate in the KERNEL - the search, the height, the floor - and watching the answer not move; a frame error in my
+reference cannot manufacture that. Every POSITIVE claim built on the reference goes: no 12 mm mid-radius residual, no 26 mm rim
+residual, and no evidence that the exact path is bypassed for a wrong population. The magnitudes attached to the tip correction in
+17:14 (median 1.159 / max 12.476 with it, 2.757 / 18.051 without) and the ratio table in 17:21 are VOID for the same reason. What
+the tip restore stands on is the apex-sign evidence and the pins: four FAILs in test_cap_ellipse with the assignment absent, ALL OK
+with it, and the horse's gap reversed to 0.000021 m digit for digit. That is not a magnitude and it does not need the reference.
+STRUCK: the "a band chosen for the body's rim is being asked to cover a population the cap creates at a different depth" law is
+removed from the night's record. It rested on one result and the result was the instrument. A law added on one measurement and
+removed on the next costs more than a law never added.
+ADDED, with the mirror-point check as its worked example, in docs/AUTHORING.md: AN INSTRUMENT WITH A FRAME CONVENTION IN IT MUST BE
+CHECKED AGAINST THE OBJECT'S OWN SYMMETRY BEFORE IT IS USED TO ACCUSE THE OBJECT - evaluate the mirror point, and if the field's two
+readings are the reference's two readings EXCHANGED, the frame is wrong and the object is fine. Ten seconds, available all night.

@@ -532,3 +532,19 @@ Three decisive tests in one night had this shape, and none of them was "the new 
   independently, so the old instrument is measurably wrong on it rather than merely less convenient.
 A pin on a case where both instruments agree passes for both and proves nothing about either. So construct the case where the
 rival's error is visible, then assert on the object.
+
+## An instrument with a frame convention in it must be checked against the object's own symmetry before it accuses the object
+
+A reference that disagrees with the kernel by exactly a transposition is not measuring the kernel. The worked case: a brute-force
+cap distance built with the section's w along x and h along y, while the sweep carries them the other way round, reported a 12.5 mm
+defect at mid-radius and a 26 mm one at the rim, and both were the instrument. THE CHECK IS TEN SECONDS AND MUST COME FIRST:
+
+    evaluate the MIRROR point - (x, y) against (y, x) at the same height, and compare each with the reference.
+    If the field's two readings are the reference's two readings EXCHANGED, the frame is wrong and the object is fine.
+
+Two more consequences worth carrying. (1) The sign agreement across a seam is the test that a derived piece matches the piece it
+was derived from: at z just below the end the section governs, at z just above it the cap governs, and if the signs differ the cap
+is rotated against the body. That test is cheap and it is independent of any reference. (2) A RETRACTION SPLITS BY METHOD, NOT BY
+CONFIDENCE: every negative result survives, because each was produced by replacing a candidate in the KERNEL and watching the answer
+not move, and a frame error in a reference cannot manufacture that; every positive claim built on the reference goes. State the
+split that way, or a reader who sees one retraction will discount the negatives too.
