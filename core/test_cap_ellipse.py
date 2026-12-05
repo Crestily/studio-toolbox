@@ -140,6 +140,11 @@ finally:
 # shortcut that agrees with the geometry but not with the neighbour has dropped a term the degenerate branch still carried -
 # that would move the fault rather than remove it. The 0.02 m outline is kept as the control: it read correctly even when the
 # axis was broken, which is the point - a guard that holds on one configuration and not another guards the configuration.
+# READ THE TWO NUMBERS CORRECTLY. The control's 5.00e-05 is NOT this pin's noise floor: one micron on a 0.02 m outline is 5e-5 of
+# its scale, so 5e-5 relative is what an EXACT answer looks like at that resolution, and reading it as residual error would send a
+# later run chasing a number that is the measurement. The 10 x 40 mm case reads 0.00e+00, which is better than the control and
+# legitimate rather than short-circuited: there the limit returns the neighbour's value exactly, which is what a limit should do.
+# "Exactly zero" in a measurement usually means something was bypassed, so it is stated here rather than left to be suspected.
 for _nm, _mk, _ca in (('10 x 40 mm n=5', lambda: C.sweep_field(ctrl, (0.010, 0.040, 5.0, 0.0, 0.0), ds=0.003, cap='round', cap_follow=True), 0.010),
                       ('0.02 m outline (control)', None, 0.02)):
     if _mk is None:
