@@ -215,11 +215,12 @@ dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outlin
 _cap = 'INSET: %.2fx the sheet scale, %.3f px/m - NOT the sheet scale' % (_INS, _INS_PPM)
 dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy + ins2.height + 6), _cap, font=F2, fill='#c00')
 # the footer is drawn after the inset because it names the inset's scale
+_PAD = 40   # px of white reserved below the last line of the footer, asserted at the end of the script
 _foot1 = ('export exports/twr1_mesh_cut.npz sha256 %s  |  body built from %s  |  sheet drawn at %s'
           % (exp_h, _prov['BODY_COMMIT'], cm))
 _foot2 = ('plan resampled from its own %.3f px/m by factor %.4f. The plan camera covers 2600 m against the elevations\' '
           '2400 m, which is why it is enlarged rather than shrunk.' % (_own0, plan_scale))
-for _ln, _y in ((_foot1, Hh - 34), (_foot2, Hh - 18)):
+for _ln, _y in ((_foot1, Hh - 34 - _PAD), (_foot2, Hh - 18 - _PAD)):
     assert dr.textlength(_ln, font=F2) < W - 80, 'footer %d px wider than the sheet: %s' % (dr.textlength(_ln, font=F2), _ln[:40])
     dr.text((40, _y), _ln, font=F2, fill='black')
 
@@ -238,14 +239,21 @@ _scale_line = ('scale check: %.3f labelled  |  half-max %.3f on the plan\'s own 
                % (px_per_m, HALF_MAX_OWN, _ratio, _at, _res, PLAN_W_M, HALF_MAX_T24, abs(HALF_MAX_OWN - HALF_MAX_T24) / HALF_MAX_OWN * 100.0))
 assert abs(_res - 0.4) < 0.25, 'scale residual %.2f px is not the 0.4 px the log records' % _res
 assert dr.textlength(_scale_line, font=F2) < W - 80, 'scale line %d px wider than the sheet' % dr.textlength(_scale_line, font=F2)
-dr.text((40, Hh - 50), _scale_line, font=F2, fill='#333')
+dr.text((40, Hh - 50 - _PAD), _scale_line, font=F2, fill='#333')
 # THE PLATE STANDOFF GOES ON THE FOUR-VIEW AS A MEASUREMENT. It is a known geometry fault and the fix waits, but a
 # picture that shows the terraces and not this is the one artefact in the set claiming everything is fine.
 _plate_line = ('terrace plate: outer edge sits +0.005 m out of the envelope below each step (loop-to-loop, PLATE_OUT), '
                'step seen across the seam +1.62 / +1.73 / +1.83 m; the earlier +0.16 / 1.62 / 1.45 field readings were the step, not a standoff')
-for _ln, _y in ((_plate_line, Hh - 66),):
+for _ln, _y in ((_plate_line, Hh - 66 - _PAD),):
     assert dr.textlength(_ln, font=F2) < W - 80, 'plate line %d px wider than the sheet' % dr.textlength(_ln, font=F2)
     dr.text((40, _y), _ln, font=F2, fill='#c00')
 
 out = '/downloads/renders_adv1/twr_p68_fourview.png'
+# THE BOTTOM MARGIN IS A NUMBER, NOT A PASS. A boolean that asks "is anything cut" passes at 2 px and at 0 px equally,
+# and this sheet was at 2 px. The check measures the last inked row and reports the margin it found.
+_a = np.asarray(img).astype(int)
+_ink = np.where((np.abs(_a - 255).sum(2) > 12).any(axis=1))[0]
+_last = int(_ink.max()); _margin = int(Hh - 1 - _last)
+print('[sheet] last inked row %d of %d, bottom margin %d px (minimum %d)' % (_last, Hh - 1, _margin, 12), flush=True)
+assert _margin >= 12, 'bottom margin %d px is under the 12 px minimum: lengthen the sheet' % _margin
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
