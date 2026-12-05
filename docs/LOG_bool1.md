@@ -3410,3 +3410,24 @@ line from different operands' edges, or from the same edge with different arithm
 AND A RETRACTION, recorded so it does not survive as a result: the earlier check "no piece on either side has a vertex at those three
 points" came back 0 on both sides, but it compared WORLD coordinates against pieces that live in the translated frame of `_bool_once`. It
 proves nothing and is not a measurement.
+
+## 11:52 PM - WHICH PIECES OWN THE THREE VERTICES: A MATCHED DROP THAT IS NOT STITCHED
+
+Translated the pieces back into world coordinates (origin -11.424665, -18.456971, 52.24) and asked which pieces own each of the three
+boundary vertices. Both sides generate the sliver, both tag it coplanar-opposite, both DROP it for union, and nothing closes the gap:
+
+  A piece 1248  tag -1  z = {78.942857, 77.949132, 77.947995}   <- the missing triangle is literally one of A's pieces, dropped
+  A piece 1247  tag -1  z = {78.942857, 78.942857, 77.949132}   zero-area sliver, dropped
+  A piece 1249  tag -1  z = {78.942857, 78.942857, 77.949132}   zero-area sliver, dropped
+  B piece 4115  tag -1  z = {77.949132, 78.841132, 77.947995}   dropped
+  B piece 4185  tag -1  z = {78.942857, 78.842484, 77.949132}   dropped
+  B piece 4116  tag  0  z = {77.784642, 77.949132, 77.947995}   KEPT
+  B piece 4186  tag  0  z = {78.942857, 78.942857, 77.949132}   KEPT
+
+The tag is right on every piece visible here and the drop is right; the failure is that a coplanar drop leaves the neighbouring kept faces
+unstitched along the drop boundary. `_fix_tjunctions` is the function that should stitch it and it refuses, printing "skipped 1 split
+triangle(s) that would have doubled the surface" on both arms.
+
+SO THE QUESTION IS NARROW: why does the split that would close that boundary collide with an existing face, and is the collision real or is
+it a zero-area sliver colliding with its own degenerate twin? That is the first thing to instrument next, and the first change to make - a
+decision about whether a sliver's own degenerate twin counts as an existing face that already covers it. Not a tolerance, not a threshold.
