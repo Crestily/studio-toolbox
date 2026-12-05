@@ -682,6 +682,11 @@ longer than the slot's width and none of them IS the width. At h = 10 mm, 21 um 
 can hold neither, so the two sheets collapse along a line and that is the crease. So the pass/fail test is the CELL RATIO, not a
 distance: the slot either closes completely or opens past the cell, and anything between is a seam. 1 of 169 lines in the narrow
 region is under 100 um, so this is ONE SITE.
+AMENDED 17:34, AND IT CHANGES WHAT THE NUMBERS ARE: these are chords in OPEN SPACE, not separations. measure_branch_gap now prints,
+beside the 0.000021 m, that along the gradient normal the outside run does not close within 500 um - so the site is open at one end
+and the y reading is not a gap at all. The skinning agent reaches the same place from the other side: the mesh is watertight, zero
+boundary edges of 185,322. So any number quoted from this site is a CHORD LENGTH ACROSS A SLOT THAT IS OPEN AT ONE END, which is a
+different quantity from a gap and a much weaker claim, and the pass/fail test stays the cell ratio for exactly that reason.
 
 ## 17:14 - the tip correction is live and the cap distance is still 12 mm from an independent reference
 Measured after 051e791, against the brute-force minimum over t (cap = union of the scaled outlines at their own heights, no kernel in
