@@ -393,7 +393,12 @@ def intersect(S1, S2, n=40, tol=0.05, merge=1e-6, levels=(1, 2, 3), len_rel=5e-3
     THE LOOP CERTIFICATE: every branch carries 's' (min |n_a x n_b| over its refined samples) and 'band' (CERTIFIED /
     CERTIFIED WITH REVIEW / UNCERTIFIED; see cert_legend()). A closed loop with s below S_LOOP_REFUSE is refused by kind
     'uncertified-loop': near tangency the levels can agree on a wrong topology, so the loop is withheld from any trim or
-    boolean that would consume it. out['loop_certs'] lists (kind, s, band) per branch."""
+    boolean that would consume it. out['loop_certs'] lists (kind, s, band) per branch.
+    THE BRIDGE TEST: every closed branch carries 'bridge', the minimum 3D distance between its own arcs a quarter-loop or
+    more apart (and 'pair_bridge', the nearest other closed loop, with 'bridge_step' the local step). Either distance
+    under the local mesh step at the approach - the quad diagonal hypot(|S_u| du, |S_v| dv) on the mesh with the larger
+    deviation estimate, at that point - is refused by kind 'arc-bridge': a bridge and a genuine thin neck look the same
+    at this resolution, so it refuses rather than corrects."""
     lv = []; reasons = []; t0 = time.time()
     for k, m in enumerate(levels):
         r = _run(S1, S2, n * m, tol, merge); lv.append(r)
@@ -418,6 +423,56 @@ def intersect(S1, S2, n=40, tol=0.05, merge=1e-6, levels=(1, 2, 3), len_rel=5e-3
                                 msg='loop %d is UNCERTIFIED: s = min |n_a x n_b| = %.6f along it, below the measured %.4f (2026-12-05 saddle sweep). Near tangency the levels can agree on a wrong topology, so the loop is refused rather than consumed' % (bi, b['s'], S_LOOP_REFUSE),
                                 s=b['s'], xyz=b['xyz'][0]))
     out['loop_certs'] = [(b['kind'], b['s'], b['band']) for b in out['branches']]
+    # CHECK 2, THE BRIDGE TEST: independent of the marcher. For each closed loop, the minimum 3D distance between arcs
+    # separated by at least a quarter of the loop's own arclength (non-adjacent arcs); for each pair of closed loops, the
+    # minimum 3D distance between them. A distance under the LOCAL mesh step at the approach means a bridge and a
+    # genuine thin neck look the same at this resolution, so it REFUSES by kind 'arc-bridge' rather than corrects.
+    # The step is local on purpose: a global worst-cell measure is set by the tallest triangle anywhere on the mesh,
+    # which says nothing about the resolution at the loop. The local step at a point is the quad diagonal of the mesh
+    # with the LARGER deviation estimate (the inexact mesh - an exact mesh's triangles sit on it and hide nothing):
+    # hypot(|S_u| du, |S_v| dv) from the surface's own derivs at that point. Geometric criterion, not a tuned tolerance.
+    e1, e2 = out.get('deviation', (0.0, 0.0))
+    dom = 0 if e1 >= e2 else 1
+    Sd = (S1, S2)[dom]
+    nbase = out['levels_run'][0]
+    du_ = (Sd.U[-Sd.p - 1] - Sd.U[Sd.p]) / max(nbase - 1, 1); dv_ = (Sd.V[-Sd.q - 1] - Sd.V[Sd.q]) / max(nbase - 1, 1)
+    def _step_at(prm):
+        d = Sd.derivs(prm[2 * dom], prm[2 * dom + 1])
+        return float(np.hypot(np.linalg.norm(d[1]) * du_, np.linalg.norm(d[2]) * dv_))
+    closed = [b for b in out['branches'] if b['kind'] == 'closed' and len(b.get('xyz', [])) >= 8]
+    for b in closed:
+        P = np.asarray(b['xyz'])[:-1]                 # the loop's last point repeats its first
+        prm = np.asarray(b['params'])[:-1]
+        seg = np.linalg.norm(np.diff(np.vstack([P, P[:1]]), axis=0), axis=1)
+        a = np.concatenate([[0.0], np.cumsum(seg)])[:-1]; L = float(seg.sum())
+        if L <= 0:
+            continue
+        d2 = np.linalg.norm(P[None, :, :] - P[:, None, :], axis=2)
+        arc = np.abs(a[None, :] - a[:, None]); arc = np.minimum(arc, L - arc)
+        mask = arc >= 0.25 * L
+        np.fill_diagonal(d2, np.inf)
+        if not mask.any():
+            continue
+        dmin = float(d2[mask].min()); ii, jj = np.unravel_index(np.argmin(np.where(mask, d2, np.inf)), d2.shape)
+        step_loc = max(_step_at(prm[ii]), _step_at(prm[jj]))
+        b['bridge'] = dmin; b['bridge_step'] = step_loc
+        if dmin < step_loc:
+            reasons.append(dict(kind='arc-bridge', level=0,
+                                msg='two arcs of one closed loop, a quarter-loop or more apart along it, pass %.4f mm apart in 3D - under the local mesh step %.4f mm at the approach. A bridge and a genuine thin neck look the same at this resolution, so the loop is refused rather than corrected' % (dmin, step_loc),
+                                distance=dmin, step=step_loc, xyz=b['xyz'][0]))
+    for i in range(len(closed)):
+        for j in range(i + 1, len(closed)):
+            Pa, Pb = np.asarray(closed[i]['xyz']), np.asarray(closed[j]['xyz'])
+            dmat = np.linalg.norm(Pa[:, None, :] - Pb[None, :, :], axis=2)
+            ia, jb = np.unravel_index(np.argmin(dmat), dmat.shape)
+            d = float(dmat[ia, jb])
+            closed[i]['pair_bridge'] = min(closed[i].get('pair_bridge', 1e300), d)
+            closed[j]['pair_bridge'] = min(closed[j].get('pair_bridge', 1e300), d)
+            step_loc = max(_step_at(closed[i]['params'][ia]), _step_at(closed[j]['params'][jb]))
+            if d < step_loc:
+                reasons.append(dict(kind='arc-bridge', level=0,
+                                    msg='two closed loops pass %.4f mm apart - under the local mesh step %.4f mm at the approach. Two loops this close and one bridged loop look the same at this resolution, so the pair is refused rather than corrected' % (d, step_loc),
+                                    distance=d, step=step_loc, xyz=closed[i]['xyz'][0]))
     out['counts_ignored_refusal'] = cs[0]
     out['lengths'] = Ls; out['per_level_counts'] = cs
     out['status'] = 'REFUSED' if reasons else 'OK'

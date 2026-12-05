@@ -56,4 +56,46 @@ WHAT 0.1206 COSTS, in the same breath: four of the ten correct rows also fall be
 THE 0.50 UPPER EDGE stays provisional and unswept. It is not measured and must not read as if it were; cert_legend() prints the word provisional beside it on every scene row.
 BEHAVIOUR CHANGE, stated plainly: re-running the sweep with the certificate in would newly refuse the four correct single-loop rows by name (uncertified-loop) - the certificate working as designed, not a regression: the guarantee 'no row is answered wrongly' is untouched, and the far-row answered checks (|c-saddle| >= 0.3, all s >= 0.1334) still pass.
 PINNED: core/test_ssi1_cert.py - a below-bar loop refused by name with counts withheld, a mid-band loop answered CERTIFIED WITH REVIEW (measured s 0.287 against analytic 0.28735), the cylinder x tilt-0.35 body CERTIFIED (0.9438), all three measured s matching analytic within 0.02, and the legend contract.
-NOT DONE: check 2 (the arclength-distance bridge test: the minimum 3D distance between non-adjacent arcs of a loop, refused rather than corrected, because a genuine thin neck and a bridge look the same) follows this in Main's order. The 0.50 edge is unswept. Tangential contact classification, branch points beyond reporting 'junction', trimmed surfaces, exact curves: unchanged from the list at the top of this file.
+SUPERSEDED AT THIS LINE (2026-12-05 14:57): check 2 was built the same afternoon; see THE BRIDGE TEST below. NOT DONE: check 2 (the arclength-distance bridge test: the minimum 3D distance between non-adjacent arcs of a loop, refused rather than corrected, because a genuine thin neck and a bridge look the same) follows this in Main's order. The 0.50 edge is unswept. Tangential contact classification, branch points beyond reporting 'junction', trimmed surfaces, exact curves: unchanged from the list at the top of this file.
+
+## THE BRIDGE TEST (check 2), 2026-12-05
+
+WHAT IT IS. A bridged neck is the one wrong row the residual and closure audits cannot see: every sample sits on both
+surfaces, the loop closes, and the count and the enclosed area are what are wrong. This test is independent of the
+marcher and geometric: for each closed loop, the minimum 3D distance between its own arcs separated by at least a
+quarter of the loop's arclength (non-adjacent arcs); for each pair of closed loops, the minimum 3D distance between
+them. A distance under the LOCAL mesh step at the approach refuses by kind 'arc-bridge', counts withheld. It refuses
+rather than corrects because a genuine thin neck and a bridge look the same at this resolution; a thin neck is not a
+defect, but the engine cannot tell the two apart, so neither is answered.
+
+THE STEP IS LOCAL, and that is a design decision with a measured reason. The first draft used the mesh's global worst
+triangle edge (out['cell'], the longest 3D edge anywhere). On the pin's own double-well field that measure is 50.39 mm,
+set by corner triangles 137 mm tall, nothing to do with the loop; with it, a good 24.2 mm waist was refused and the
+pin's thick-waist control caught it before commit. The step is now the quad diagonal hypot(|S_u| du, |S_v| dv) at the
+approaching points themselves, on the mesh with the LARGER deviation estimate (the inexact mesh: a flat patch's coarse
+triangles sit exactly on it and hide nothing, so the plane's 40 mm cells never set the step). For the wells body that
+is 11.40 mm at the 8.4 mm waist; for the hills pair 13.4 mm against a 20.7 mm gap. No multiplier, no tuned constant:
+the step is the engine's own local resolution.
+
+RED BEFORE GREEN. Before the test existed, core/test_ssi1_bridge.py against HEAD's ssi1.py failed on its first
+assertion with status OK: the 8.4 mm waist loop was ANSWERED. The levels agreed on it and the certificate passed it
+(s 0.169), so every rule that existed read that row as good. That is the both-levels-agree-wrong case, not excluded
+by anything that came before this test.
+
+GREEN, measured (n=16, cell 10.6 mm in xy, 3 mm height grid; core/test_ssi1_bridge.py, 5.99 s at load 0.11 on the
+workspace box 2026-12-05, the 1.45x-slower box):
+  thin waist (analytic 8.4 mm):  REFUSED by 'arc-bridge' ALONE, measured 8.4082 mm, local step 11.3966 mm, counts
+                                 withheld, certificate passed it (CERTIFIED WITH REVIEW, s 0.169)
+  thick waist (analytic 24.2 mm): ANSWERED, one closed loop, measured 24.2499 mm, no arc-bridge
+  far pair (analytic 20.7 mm):   ANSWERED as two closed loops, measured 20.590 mm, no arc-bridge
+The measured waist is the analytic waist to three digits; the 3 mm sampling grid is what the pin's range tolerance covers.
+
+WHAT IT BUYS: a loop or pair the sampling could have bridged under the step is refused by name, so no trim or boolean
+consumes it. WHAT IT COSTS: it cannot tell a genuine thin neck from a bridge, so thin necks are refused too; and the
+quarter-loop separation is a definition, not a measurement - a bridge whose two arcs stay within a quarter loop of each
+other along the loop is invisible to it.
+
+NOT DONE, unchanged and honest: both-levels-agree-wrong is not excluded for bridges the step cannot see (below the local
+step, or within the quarter-loop window). The 0.50 certificate edge stays provisional and unswept. Tangential contact
+classification, branch points beyond 'junction', trimmed surfaces (capability 3), exact curves: as listed at the top.
+PINNED: core/test_ssi1_bridge.py.
