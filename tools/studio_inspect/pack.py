@@ -21,7 +21,8 @@ def build_data(P, A, name):
     regs = []
     for r in P['regions']:
         d = dict(r); d['tris'] = A['regions'].get(r['id'], {}).get('tris', 0); regs.append(d)
-    return {'name': name, 'build': P['build'], 'bbox': A['bbox'], 'centre': c.tolist(), 'scale': s, 'tris': A['tris'], 'verts': A['verts'],
+    return {'name': name, 'build': P['build'], 'notes': P.get('_notes', []), 'tool': P.get('_tool_commit', ''), 'refusals': P.get('_refusals', []),
+            'bbox': A['bbox'], 'centre': c.tolist(), 'scale': s, 'tris': A['tris'], 'verts': A['verts'],
             'parts': parts, 'regions': regs,
             'overlays': {k: seg_pack(A['seg_' + k], c, s) for k in ('sharp', 'open', 'nonman', 'region', 'part')}}
 

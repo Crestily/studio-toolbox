@@ -1,10 +1,53 @@
-"""Load and validate provenance.json against the GLB. Contract: studio.provenance/0."""
+"""Load and validate provenance.json against the GLB. Contract: studio.provenance/0.
+
+Lenient reads are explicit: a manifest that is missing a field the contract requires is read
+anyway ONLY where the missing field can be recovered from something the manifest itself says,
+and every such read produces a line that is printed on every artifact. A lenient read that
+leaves no trace is how a real check becomes a pass by construction.
+"""
 import json, hashlib
 STATES = ('user', 'rule', 'assumed', 'unresolved')
+
+
 def sha256(path):
     h = hashlib.sha256(); h.update(open(path, 'rb').read()); return h.hexdigest()
 
+
 def load(path): return json.load(open(path))
+
+
+def norm_refusal(e):
+    """a refusal entry: a string, or the object form {cell, state, pending, value, would_change, settle}"""
+    if isinstance(e, str): return {'cell': None, 'state': None, 'pending': None, 'value': None, 'would_change': None, 'settle': None, 'text': e}
+    d = dict(e); v = d.get('value')
+    txt = '%s: %s' % (d.get('cell'), d.get('state'))
+    if d.get('pending'): txt += ' (pending)'
+    if v is not None: txt += ' = ' + (v if isinstance(v, str) else json.dumps(v))
+    return {'cell': d.get('cell'), 'state': d.get('state'), 'pending': d.get('pending'), 'value': v,
+            'would_change': d.get('would_change'), 'settle': d.get('settle'), 'text': txt}
+
+
+def normalise(P):
+    """recover what the contract requires from what the manifest says, and record every such read"""
+    notes = []
+    if 'schema' not in P or not P.get('schema'):
+        P['schema'] = 'studio.provenance/0'
+        notes.append('SCHEMA: manifest carried no schema field; read as studio.provenance/0')
+    B = P.setdefault('build', {})
+    if isinstance(B.get('gate'), str):
+        g = B['gate'].strip().lower()
+        if g in ('open', 'closed') and B['gate'] != g:
+            notes.append('GATE: manifest said %r; read as %r' % (B['gate'], g))
+            B['gate'] = g
+    if not P.get('parts'):
+        by = {}
+        for r in P.get('regions') or []:
+            by.setdefault(r.get('part') or r.get('id'), []).append(r.get('id'))
+        P['parts'] = [{'name': k, 'region_ids': v} for k, v in by.items()]
+        notes.append('PARTS DERIVED: one part per region, manifest carried no parts[]; taken from each region\'s own '
+                     'part field (' + '; '.join('%s: %s' % (k, ', '.join(v)) for k, v in by.items()) + ')')
+    return P, notes
+
 
 def validate(P, glb_path, node_names, node_regions=None):
     err = []; warn = []
@@ -14,6 +57,7 @@ def validate(P, glb_path, node_names, node_regions=None):
         if k not in B: err.append('build.%s missing' % k)
     if B.get('gate') not in ('open', 'closed'): err.append('build.gate must be open|closed, got %r' % B.get('gate'))
     if B.get('gate') == 'closed' and not B.get('gate_refusal'): warn.append('gate is closed but gate_refusal is empty: the reason is not stated')
+    if B.get('gate') == 'closed' and B.get('tree_clean') is False: warn.append('gate closed on a dirty tree (tree_clean false)')
     if B.get('gate') == 'open' and B.get('tree_clean') is False: warn.append('gate open on a dirty tree (tree_clean false)')
     real = sha256(glb_path)
     if B.get('mesh_sha256') != real: err.append('build.mesh_sha256 %s does not match the GLB file %s' % (B.get('mesh_sha256'), real))

@@ -80,6 +80,11 @@ def analyze(regions, parts_of=None, sharp_deg=30.0):
         if not m.any(): regs[rid] = {'tris': 0}; continue
         vs = np.unique(F[m]); regs[rid] = {'tris': int(m.sum()), 'verts': int(len(vs)), 'area': float(area2[m].sum() / 2),
               'bbox': [V[vs].min(0).tolist(), V[vs].max(0).tolist()], 'components': sorted(set(int(x) for x in tcomp[m]))}
+        e = np.concatenate([F[m][:, [0, 1]], F[m][:, [1, 2]], F[m][:, [2, 0]]])
+        ka = np.minimum(e[:, 0], e[:, 1]).astype(np.int64); kb = np.maximum(e[:, 0], e[:, 1]).astype(np.int64)
+        _, cc = np.unique(ka * len(V) + kb, return_counts=True)
+        regs[rid]['boundary_edges'] = int((cc == 1).sum()); regs[rid]['nonmanifold_edges'] = int((cc > 2).sum())
+        regs[rid]['closed'] = bool((cc == 1).sum() == 0)
     lo = V[used].min(0); hi = V[used].max(0)
     return {'V': V, 'F': F, 'rof': rof, 'tcomp': tcomp, 'ids': ids, 'comps': comps, 'regions': regs,
             'bbox': [lo.tolist(), hi.tolist()], 'tris': int(nt), 'verts': int(used.sum()),

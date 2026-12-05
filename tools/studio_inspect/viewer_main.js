@@ -164,14 +164,20 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function header(){const B=D.build,g=B.gate==='closed';
  let h='<b class="gate '+(g?'closed':'open')+'">GATE '+B.gate.toUpperCase()+(g?' &middot; PROVISIONAL':'')+'</b><b>'+esc(D.name)+'</b>'+
   '<br>commit <span class="m">'+esc(String(B.commit).slice(0,12))+'</span>'+(B.tree_clean?'':' <b style="color:#b3261e">(tree dirty)</b>')+
-  ' &nbsp; sha256 <span class="m">'+esc(String(B.mesh_sha256).slice(0,16))+'&hellip;</span> &nbsp; spec <span class="m">'+esc(B.spec_table)+'</span>';
- if(g&&B.gate_refusal&&B.gate_refusal.length)h+='<br><span style="color:#b3261e">'+B.gate_refusal.map(esc).join(' &middot; ')+'</span>';
+  ' &nbsp; sha256 <span class="m">'+esc(String(B.mesh_sha256).slice(0,16))+'&hellip;</span> &nbsp; spec <span class="m">'+esc(B.spec_table)+'</span>'+
+  '<br>tool studio_inspect <span class="m">'+esc(String(D.tool||'').slice(0,12))+'</span>';
+ if(g&&D.refusals&&D.refusals.length)h+='<br><span style="color:#b3261e">'+D.refusals.map(r=>esc(r.text)).join(' &middot; ')+'</span>';
+ if(D.notes&&D.notes.length)h+='<br><span style="color:#8a5a00">'+D.notes.map(esc).join(' &middot; ')+'</span>';
  const hd=document.getElementById('hdr');hd.innerHTML=h;
  document.getElementById('bar').style.top=(hd.offsetHeight+2)+'px';}
 function legend(){const L=document.getElementById('lg');
  L.innerHTML=['user','rule','assumed','unresolved'].map(s=>'<span class="sw" style="background:'+SCH(s)+'"></span>'+s+' ('+D.regions.filter(r=>r.state===s).length+')').join(' &nbsp; ')+' &nbsp; <span style="color:#b3261e">unresolved = outline only, never geometry</span>';}
-function panel(){const P=document.getElementById('panel');let h='<div style="display:flex;justify-content:space-between;align-items:center"><b>Parts and regions</b><button id="pc">Close</button></div>'+
- '<div style="margin:6px 0"><button id="pa">All</button> <button id="pn">None</button></div>';
+function panel(){const P=document.getElementById('panel');let h='<div style="display:flex;justify-content:space-between;align-items:center"><b>Parts and regions</b><button id="pc">Close</button></div>';
+ if(D.notes&&D.notes.length){h+='<h4>Manifest notes</h4>';for(const n of D.notes)h+='<div class="note" style="color:#8a5a00;margin:4px 0">'+esc(n)+'</div>';}
+ if(D.refusals&&D.refusals.length){h+='<h4>Gate closed because</h4>';for(const r of D.refusals){h+='<div class="row" style="display:block"><b>'+esc(r.cell||'')+'</b>'+
+  (r.state?' &middot; '+esc(r.state):'')+(r.pending?' &middot; pending':'')+'<div class="note">assumed '+esc(r.value==null?'':JSON.stringify(r.value))+'</div>'+
+  (r.would_change?'<div class="note">would change: '+esc(r.would_change)+'</div>':'')+(r.settle?'<div class="note">settles it: '+esc(r.settle)+'</div>':'')+'</div>';}}
+ h+='<div style="margin:6px 0"><button id="pa">All</button> <button id="pn">None</button></div>';
  const byPart={};for(const r of D.regions)(byPart[r.part]=byPart[r.part]||[]).push(r);
  for(const pn in byPart){h+='<h4>'+esc(pn)+'</h4>';
   for(const r of byPart[pn]){const geo=r.state!=='unresolved';

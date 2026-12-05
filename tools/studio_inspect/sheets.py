@@ -42,10 +42,11 @@ def fmtlen(v): return ('%.3f m' % v) if v >= 0.1 else ('%.1f mm' % (v * 1000))
 def stamp(img, P, title, A, extra=''):
     """burn the build identity onto the image: gate, commit, sha256, spec table, refusals"""
     B = P['build']; W = img.width; closed = B['gate'] == 'closed'
-    lines = []
-    if closed:
-        for r in B.get('gate_refusal', []): lines.append(r)
-    hh = 78 + 20 * len(lines)
+    lines = [r['text'] for r in (P.get('_refusals') or [])]
+    if not lines and closed:
+        for r in B.get('gate_refusal', []): lines.append(r if isinstance(r, str) else str(r))
+    notes = P.get('_notes') or []
+    hh = 78 + 20 * len(lines) + (22 * len(notes) if notes else 0)
     out = Image.new('RGB', (W, img.height + hh + 34), (250, 250, 248)); out.paste(img, (0, hh))
     d = ImageDraw.Draw(out)
     chip = 'GATE CLOSED  PROVISIONAL' if closed else 'GATE OPEN'
@@ -57,8 +58,10 @@ def stamp(img, P, title, A, extra=''):
     y = 66
     d.text((12, y), 'sha256 ' + B['mesh_sha256'], font=F(13, mono=True), fill=(50, 50, 48))
     for i, l in enumerate(lines): d.text((12, 86 + 20 * i - 6), 'refusal: ' + l, font=F(14), fill=(179, 38, 30))
+    for i, l in enumerate(notes): d.text((12, 86 + 20 * len(lines) + 22 * i - 6), l, font=F(14, True), fill=(138, 90, 0))
     d.text((12, out.height - 26), 'studio_inspect/0   built from the engine mesh %s   %s' % (B['mesh'], extra), font=F(13), fill=(90, 90, 86))
     info = PngImagePlugin.PngInfo(); info.add_text('studio.commit', B['commit']); info.add_text('studio.mesh_sha256', B['mesh_sha256']); info.add_text('studio.spec_table', B['spec_table']); info.add_text('studio.gate', B['gate'])
+    if notes: info.add_text('studio.manifest_notes', ' | '.join(notes))
     out.info_png = info; return out
 
 def caption(img, text, sub=''):
@@ -84,18 +87,32 @@ def proxy_labels(img, P, c, az, el, ppm):
     return img
 
 def table(rows, cols, widths, title='', hl=None, fs=15):
-    """rows: list of tuples of str; returns an image"""
-    rh = fs + 9; W = sum(widths) + 20; H = rh * (len(rows) + 2) + (30 if title else 6)
+    """rows: list of tuples of str; returns an image. Cells wrap inside their column width."""
+    probe = ImageDraw.Draw(Image.new('RGB', (10, 10)))
+    def wrap(t, w):
+        out = []; cur = ''
+        for word in str(t).split(' '):
+            trial = (cur + ' ' + word).strip()
+            if not cur or probe.textlength(trial, font=F(fs)) <= w - 8: cur = trial
+            else: out.append(cur); cur = word
+        out.append(cur)
+        return out
+    rh0 = fs + 9
+    cell = [[wrap(v, w) for v, w in zip(r, widths)] for r in rows]
+    heights = [max(len(c) for c in cs) * (fs + 3) + 6 for cs in cell]
+    W = sum(widths) + 20; H = sum(heights) + rh0 + (30 if title else 6)
     im = Image.new('RGB', (W, H), (250, 250, 248)); d = ImageDraw.Draw(im); y = 4
     if title: d.text((10, y), title, font=F(18, True), fill=(40, 40, 38)); y += 28
     x = 10
     for c, w in zip(cols, widths): d.text((x, y), c, font=F(fs, True), fill=(40, 40, 38)); x += w
-    y += rh; d.line((10, y - 3, W - 10, y - 3), fill=(120, 118, 112))
-    for i, r in enumerate(rows):
+    y += rh0; d.line((10, y - 3, W - 10, y - 3), fill=(120, 118, 112))
+    for i, cs in enumerate(cell):
         x = 10; col = (50, 50, 48)
-        if hl and hl(i, r): col = (179, 38, 30)
-        for v, w in zip(r, widths): d.text((x, y), str(v), font=F(fs, mono=False), fill=col); x += w
-        y += rh
+        if hl and hl(i, rows[i]): col = (179, 38, 30)
+        for lines, w in zip(cs, widths):
+            for k, t in enumerate(lines): d.text((x, y + k * (fs + 3)), t, font=F(fs, mono=False), fill=col)
+            x += w
+        y += heights[i]
     return im
 
 def stack(imgs, W, bg=(250, 250, 248), gap=14):
@@ -123,7 +140,7 @@ def clay_sheet(html, P, A, name, outpath):
             t = '%s: %s' % (r['id'], 'proxy outline at ' + str(r['location']) if r.get('location') else 'no location, listed only')
             d.text((14, y), t[:70], font=F(14), fill=(179, 38, 30)); y += 22
     sheet.paste(cell, (10 + 2 * (PW + 10), 10 + (PW + 10)))
-    out = stamp(sheet, P, name + '  five-view clay sheet', A, 'orthographic, identical scale and camera')
+    out = stamp(sheet, P, name + '  five-view clay sheet', A, 'orthographic, identical scale and camera   tool studio_inspect @ ' + str(P.get('_tool_commit', ''))[:12])
     out.save(outpath, pnginfo=out.info_png); return err
 
 def sec_loops(seg):
@@ -163,7 +180,36 @@ def sections_panel(A, size=PW):
         d.text((x0 + 10, y0 + 12 + i * 26), t, font=F(14, i < 4), fill=(40, 40, 38))
     return im
 
-def inspection_sheet(html, P, A, name, outpath):
+def wall_panel(A, Wm, size=PW):
+    """three stations, the section at each, the measuring ray and every solid interval it crosses"""
+    im = Image.new('RGB', (size, 400), (250, 250, 248)); d = ImageDraw.Draw(im)
+    d.text((10, 8), '11  WALL THICKNESS   three stations along %s, measured from the mesh' % Wm['axis'], font=F(15, True), fill=(40, 40, 38))
+    d.text((10, 30), 'interior region %s sits inside %s; one ray per station through the axis, perpendicular to it' % (Wm['interior'], Wm['outer']), font=F(12), fill=(90, 90, 86))
+    V, F_ = A['V'], A['F']; axis = 'xyz'.index(Wm['axis']); pa = 'xyz'.index(Wm['perp'])
+    ha = pa; va = [a for a in range(3) if a not in (axis, pa)][0]
+    secs = [section(V, F_, axis, st['pos']) for st in Wm['stations']]
+    allp = np.vstack([s.reshape(-1, 3) for s in secs if len(s)]) if any(len(s) for s in secs) else np.zeros((1, 3))
+    mh = (allp[:, ha].min() + allp[:, ha].max()) / 2; mv = (allp[:, va].min() + allp[:, va].max()) / 2
+    ext = max(allp[:, ha].max() - allp[:, ha].min(), allp[:, va].max() - allp[:, va].min(), 1e-6) * 1.35
+    for k, st in enumerate(Wm['stations']):
+        cw = (size - 40) // 3; x0 = 10 + k * (cw + 10); y0 = 56
+        d.rectangle((x0, y0, x0 + cw, y0 + cw), outline=(185, 182, 176))
+        d.text((x0 + 6, y0 + 4), 'station %d%%   %s = %.4f m' % (round(st['frac'] * 100), st['axis'], st['pos']), font=F(13, True), fill=(40, 40, 38))
+        seg = section(V, F_, axis, st['pos']); s = (cw - 44) / ext; cx = x0 + cw / 2 - mh * s; cy = y0 + cw / 2 + 8 + mv * s
+        for p, q in seg: d.line((cx + p[ha] * s, cy - p[va] * s, cx + q[ha] * s, cy - q[va] * s), fill=(60, 60, 58), width=1)
+        if st['ray']:
+            a = np.array(st['ray'][0]); b = np.array(st['ray'][1])
+            d.line((cx + a[ha] * s, cy - a[va] * s, cx + b[ha] * s, cy - b[va] * s), fill=(130, 150, 200), width=1)
+        for iv in st['intervals']:
+            a = np.array(iv['a']); b = np.array(iv['b'])
+            d.line((cx + a[ha] * s, cy - a[va] * s, cx + b[ha] * s, cy - b[va] * s), fill=(200, 90, 20), width=6)
+            mx = cx + (a[ha] + b[ha]) / 2 * s; my = cy - (a[va] + b[va]) / 2 * s
+            d.text((mx - 26, my - 30 if a[va] >= 0 else my + 8), '%.2f mm' % iv['mm'], font=F(13, True), fill=(160, 70, 10))
+        d.text((x0 + 6, y0 + cw - 20), 'ray along %s through the axis' % st['perp'], font=F(12), fill=(90, 90, 86))
+    return im
+
+
+def inspection_sheet(html, P, A, name, outpath, Wm=None):
     lo, hi = np.array(A['bbox'][0]), np.array(A['bbox'][1]); c = (lo + hi) / 2; Rb = np.linalg.norm(hi - lo) / 2
     ppm = 0.78 * PW / (2 * Rb); az, el = VIEWS[4][1], VIEWS[4][2]
     rd = Renderer(html); S = []
@@ -173,7 +219,10 @@ def inspection_sheet(html, P, A, name, outpath):
     S.append(p('edges', '2  EDGE DISPLAY', 'dark: crease > %d deg (%d)  red: open (%d)  magenta: non-manifold (%d)' % (A['sharp_deg'], A['n_sharp'], A['boundary_edges'], A['nonmanifold_edges'])))
     im = p('regions', '3  PART BOUNDARIES', 'colour = region, teal = region seam (%d), orange = part seam (%d)' % (len(A['seg_region']), len(A['seg_part'])))
     proxy_labels(im, P, c, az, el, ppm); S.append(im)
-    S.append(p('clay', '4  CUTAWAY (look inside)', 'plane z = %.3f, upper half removed' % c[2], clip={'axis': 2, 'val': 0.0, 'flip': False}, a=PI - .55, e=.75))
+    csub = 'plane z = %.3f, upper half removed' % c[2]
+    if Wm and Wm['stations'] and all(st.get('normal_mm') or st['wall_mm'] for st in Wm['stations']):
+        csub += '   wall ' + ' / '.join('%.2f' % (st.get('normal_mm') or st['wall_mm']) for st in Wm['stations']) + ' mm at 25/50/75 %% along %s (panel 11)' % Wm['axis']
+    S.append(p('clay', '4  CUTAWAY (look inside)', csub, clip={'axis': 2, 'val': 0.0, 'flip': False}, a=PI - .55, e=.75))
     sp = sections_panel(A); caption(sp, '4b  SECTIONS (openings and cavities)', 'mid planes of the mesh as shipped'); S.append(sp)
     S.append(p('comps', '5  CONNECTED COMPONENTS', '%d component(s), one colour each' % len(A['comps'])))
     # dimensions: three silhouettes with dimension lines
@@ -219,7 +268,33 @@ def inspection_sheet(html, P, A, name, outpath):
                hl=lambda i, r: r[1] == 'unresolved' or 'NOT VISIBLE' in str(r[-1]), fs=15)
     ptab = table([(r['id'], r['state'], r.get('rule') or '-', '-' if r.get('confidence') is None else r['confidence'], (r.get('note') or '')[:95]) for r in P['regions']],
                  ('region', 'state', 'rule', 'conf', 'note from the provenance'), (200, 110, 190, 70, 700), '10  PROVENANCE OF EVERY REGION', hl=lambda i, r: r[1] == 'unresolved', fs=14)
-    body = stack([grid, prop, ct, rt, ptab], W)
+    blocks = [grid, prop, ct, rt, ptab]
+    if Wm and Wm['stations']:
+        blocks.append(wall_panel(A, Wm))
+        wrows = []
+        for st in Wm['stations']:
+            ivs = st['intervals']
+            wrows.append(('%d%%' % round(st['frac'] * 100), '%s = %.4f m' % (st['axis'], st['pos']), len(ivs),
+                          '%.3f' % st['normal_mm'] if st.get('normal_mm') else '-',
+                          ', '.join('%.2f' % x['mm'] for x in ivs) if ivs else '-',
+                          ', '.join('%s | %s' % (x['from_region'], x['to_region']) for x in ivs) if ivs else '-'))
+        blocks.append(table(wrows, ('station', 'position', 'solid intervals', 'normal (mm)', 'along the ray (mm)', 'surfaces the ray crossed'),
+                            (130, 230, 160, 150, 190, 580), '11  WALL THICKNESS (every number measured from the shipped mesh)', fs=15))
+        mw = (P.get('measured') or {}).get('wall')
+        if mw:
+            mm = lambda v: '-' if v is None else ('%.3f mm' % (v * 1000) if abs(v) < 0.1 else '%.3f mm' % v)
+            crows = [('measured from the mesh, this sheet', ' / '.join('%.3f' % (st.get('normal_mm') or st['wall_mm']) for st in Wm['stations']),
+                      'min %.3f  max %.3f  mean %.3f' % (Wm['normal_min'] or Wm['min_mm'], Wm['normal_max'] or Wm['max_mm'], Wm['normal_mean'] or Wm['mean_mm'])),
+                     ('claimed in the manifest measured.wall', '%s / %s / %s' % (mm(mw.get('top')), mm(mw.get('middle')), mm(mw.get('rim'))),
+                      'min %s  mean %s  max %s' % (mm(mw.get('min')), mm(mw.get('mean')), mm(mw.get('max'))))]
+            blocks.append(table(crows, ('source', 'stations 25/50/75 %', 'stated range'), (420, 420, 440),
+                                '11b  WALL: MESH AGAINST THE MANIFEST (both numbers, neither preferred)', hl=lambda i, r: i == 1, fs=15))
+    if P.get('_refusals'):
+        rrows = [(r['cell'] or '-', r['state'] or '-', 'yes' if r['pending'] else '-',
+                  str(r['value']) if r['value'] is not None else '-', (r['would_change'] or '-')[:130], (r['settle'] or '-')[:100]) for r in P['_refusals']]
+        blocks.append(table(rrows, ('cell', 'state', 'pending', 'value it assumed', 'what would change', 'what settles it'),
+                            (190, 110, 80, 250, 500, 480), '12  WHY THE GATE IS CLOSED (all six fields, nothing summarised away)', fs=14))
+    body = stack(blocks, W)
     # dimension line of unit mismatch check not needed
-    out = stamp(body, P, name + '  geometry inspection sheet', A, 'sections, tables and counts are computed from the GLB')
+    out = stamp(body, P, name + '  geometry inspection sheet', A, 'sections, tables and counts are computed from the GLB   tool studio_inspect @ ' + str(P.get('_tool_commit', ''))[:12])
     out.save(outpath, pnginfo=out.info_png); return rdi.errs
