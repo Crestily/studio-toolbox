@@ -1150,3 +1150,28 @@ surface and owns the boolean, and it owns nothing that joins them. A `sheet_from
 The check that finds it in one line is the signed volume: a closed, consistently wound solid has positive volume equal to
 its area times its thickness, and a 1 m x 1 m x 1.2 mm sheet reads 1.2e6 mm3 when it is right and 4.0e5 when two rim
 loops are backwards.
+## THE CUT READS THE LOCAL THICKNESS TO 0.6 PER CENT, AND THE TAPER IS NOT PROPORTIONAL
+
+The section at a station, measured on the capped cut face of the outermost primary (part 11, cell 10.0 mm, EH=0.010,
+plane perpendicular to the span), with the principal axes of the cut face rather than its x and z projections:
+
+| station y | % of span | chord | thickness | area |
+|---|---|---|---|---|
+| 0.545 | 5 | 50.0 mm | 0.93 mm | 46.4 mm2 |
+| 0.620 | 30 | 42.6 mm | 0.76 mm | 35.7 mm2 |
+| 0.700 | 57 | **37.38 mm** | **0.86 mm** | 25.7 mm2 |
+| 0.780 | 84 | 30.2 mm | 0.60 mm | 17.1 mm2 |
+| 0.825 | 99 | 9.6 mm | 0.07 mm | 0.7 mm2 |
+
+The scene builds the vane's thickness as a LENS that tapers outboard: `Tv = th*sqrt(1-(2q-1)^2)*(1-0.7 s) + 0.12 th`, so at
+s = 0.57 on the centre line the design thickness is **0.865 mm** and the cut reads **0.86 mm** - agreement to 0.6 per
+cent. The section instrument is therefore validated against the construction it is measuring, which is the check the
+0.87 mm reading needed before it could be trusted.
+
+**And it kills the proportional-taper reading.** The design tapers the chord from 55 mm to 35.75 mm over the span (0.65)
+and the thickness from 1.344 mm to 0.504 mm (0.375): the thickness tapers about twice as fast as the chord. The two ratios
+looked close only because 0.87/1.2 used the NOMINAL 1.2 mm, which is not the root thickness - the lens adds 0.12 th and
+the root is 1.344 mm. A ratio computed against a nominal parameter is not a measurement of the object.
+
+So the caption may say: this panel is a section at 57 per cent of the span; chord 37.4 mm, thickness 0.86 mm, and the cut
+agrees with the built thickness to 0.6 per cent. It may not say the section scales proportionally.
