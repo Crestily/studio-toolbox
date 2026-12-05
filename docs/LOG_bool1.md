@@ -529,3 +529,17 @@ So phase is a REAL but second-order variable here: one shift in six moves the ra
 4 to 5; the rest are identical. It is not the 271-to-0 effect the blend agent saw, and it cannot explain the dz sweep's
 non-monotonicity, but it means every count quoted from this module should name the absolute position it was measured at. The dz
 sweep numbers stand as measured; they are now qualified by a known phase sensitivity of 1-2 edges.
+
+## 4 Dec 4:04 PM - canonical origin: removes the first-order phase dependence, does not reach bit-exact translation invariance
+
+_bool_once now translates the pair so the combined bbox minimum is at the origin, runs, and translates back (LAST['origin']). Same
+pair at four absolute positions, raw boolean:
+  offset (0,0,0):          25722 faces, 2 nm, 4 flipped, 4 components
+  offset (0.5,0.37,-0.21): 25722, 2, 4, 4   identical
+  offset (-3,12,4.5):      25726, 1, 2, 5   DIFFERENT
+  offset (1000,-1000,0):   25726, 2, 4, 4   faces differ
+So canonicalising removes the dependence on where the object sits for small offsets, but not for all: the shift in and the shift
+back are float operations, so coordinates differ at ~1e-16 of the offset magnitude and the split points land differently. The
+operator is now first-order translation-invariant; it is NOT bit-exact translation-invariant, and a test that asserts identical
+counts at three arbitrary positions will fail on the third. The honest fix for exactness is to keep the shift exact (integer
+scaling) or to make the split decisions tolerant to 1e-15 x offset, neither of which is done.

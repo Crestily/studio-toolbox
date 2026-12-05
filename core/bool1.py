@@ -747,6 +747,11 @@ def _bool_once(A, B, op, tol=None, wmult=1.0):
     import time
     t0 = time.time()
     A = orient(weld(_asmesh(A), 1e-12 + 0)); B = orient(weld(_asmesh(B), 1e-12 + 0))
+    # CANONICAL ORIGIN: the broad phase's cell boundaries are a function of absolute coordinates, so the same relative geometry at a
+    # different world position could give a different topology (measured 4 Dec: one rigid shift in six moved the raw count from 3/6 to
+    # 4/8). Translate the pair so the combined bbox minimum is at the origin, run, translate back: translation-invariant by construction.
+    _org = np.minimum(A[0].min(0), B[0].min(0))
+    A = (A[0] - _org, A[1]); B = (B[0] - _org, B[1])
     scale = _scale(A, B); tol = tol or TOL_REL * scale; wtol = max(WTOL_REL * wmult * scale, 2 * tol)   # tol: side tests, wtol: weld / T-junction merge
     A = weld(A, tol); B = weld(B, tol)
     PA, PB = A[0][A[1]], B[0][B[1]]
@@ -774,8 +779,8 @@ def _bool_once(A, B, op, tol=None, wmult=1.0):
     Vall = T.reshape(-1, 3); Fall = np.arange(len(Vall)).reshape(-1, 3)
     V, F = _cleanup(Vall, Fall, wtol)
     LAST.update(op=op, pairs=len(ia), pieces=len(trA) + len(trB), tris=len(F), t_broad=t1 - t0, t_split=t2 - t1, t_classify=t3 - t2,
-                t_total=time.time() - t0)
-    return V, F
+                t_total=time.time() - t0, origin=np.round(_org, 9).tolist())
+    return V + _org, F
 
 
 def _defects(M):
