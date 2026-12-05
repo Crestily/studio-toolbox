@@ -1605,3 +1605,37 @@ the slabbed extract.
 
 **A RED GATE IS NOW IN `core/`.** `python3 core/test_slab1_seam.py` fails on this commit and is meant to: it is the evidence
 that the defect is real, and it goes green with the fix above. Nobody should read it as a regression introduced here.
+
+## THE ORACLE ANSWERS: THE WHOLE GRID IS chi = 2 AND THE FIX IS NOT
+
+The whole grid was never a reference - it is the path that dropped a face twice at the node-exact case - so the 6 vertices and
+20 faces were attributed against something outside both: Euler, and the analytic area.
+
+    whole grid   V 423 992  F 847 980   chi 2   boundary 0   >2 0    area 0.282735987   analytic 0.282743339
+    fix slabs10  V 423 998  F 848 000   chi 4   boundary 0   >2 12   area 0.282738645
+    fix slabs20  V 423 997  F 847 994   chi 3   boundary 0   >2 6    area 0.282737326
+
+A closed triangulated sphere has chi = 2 and F = 2V - 4. **The whole grid satisfies both exactly** (423 992 / 847 980, and
+2V - 4 = 847 980). **The fix does not**: chi 4 with twelve edges used by more than two faces, and chi 3 with six. So the oracle
+that failed the case under test was right here, and the fix is the suspect. The 6 and 20 were not surface the whole grid was
+missing.
+
+AND THE CAUSE IS NOT THE DEDUPE. The vertex set is exact: 423 998 vertices, 423 998 distinct cells, ZERO cells holding more than
+one vertex. So no face is a copy of another and nothing was left unmerged - the non-manifold edges come from **two slabs
+triangulating the same cells differently**. That is the coarse culling: `near = |vc| < diag` decides which fine cells get sampled
+at h, per slab, from a coarse block that stops at the slab's own pad. The pad does not guarantee an identical sampled set across
+the seam, so the two sides of a seam can disagree about the local triangulation and the union is non-manifold even though each
+side is closed.
+
+**So no ownership rule can fix slab1's seam.** What has to be identical across the seam is the SAMPLED CELL SET: the coarse
+culling has to be computed once for the whole grid and passed in, or the pad has to be proven sufficient for the coarse block
+beyond it. It is the same class as the merge key - a decision taken per slab from a local quantity - one layer down, and it is
+the third layer of the same fault in this one module.
+
+**NEW LAW, recorded here with its answer: AN ORACLE THAT FAILED THE CASE UNDER TEST CANNOT BE THE REFERENCE FOR THE FIX.**
+Here the oracle held and the fix did not, which is only knowable because the oracle was outside both.
+
+**AND NO TOLERANCE ANYWHERE.** The 1e-9 face-set comparison was itself a proximity instrument: it reported 381 extra and 375
+missing vertices against a true difference of 6. Every comparison in this work now uses exact identity - sorted vertex ids,
+sorted edge keys, integer cell indices - and where a tolerance is unavoidable the line prints it and counts the differences it
+produced on each side. That is the third proximity instrument to fail on clustered points in one night, so it is a class.
