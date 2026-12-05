@@ -40,6 +40,12 @@ margin = grab(r'HEAD MARGIN ([-+][\d.]+) m, sill above the terrace ([-+][\d.]+) 
 theta = grab(r'theta ([\d.]+) deg', 'anchor theta')
 WHERE = grab(r'\[aperture\] WHERE: the hole\'s centre is \(([-\d.]+), ([-\d.]+), ([-\d.]+)\) and the anchor P0 is '
              r'\(([-\d.]+), ([-\d.]+), ([-\d.]+)\), ([\d.]+) m apart', 'aperture placement')
+LEAN = grab(r'centre drift ([-+]?[\d.]+) m \| radius ([-+][\d.]+) m \| radial direction turning ([-+][\d.]+) m '
+             r'\| sum ([-+][\d.]+) m', 'lean decomposition')
+SHEAR = grab(r'SHEAR PROBE[^:]*: ([-+]?[\d.]+) m at the sill to ([-+]?[\d.]+) m at the head, over ([\d.]+) m of rise\. '
+             r'Straight-line fit slope ([-+][\d.]+) m/m = ([\d.]+) deg from vertical, largest departure from that line '
+             r'([\d.]+) m, largest step between samples ([\d.]+) m\. The inner face stands ([\d.]+) to ([\d.]+) m',
+             'shear probe')
 
 
 # THE STALENESS GUARD. A sheet drawn from a log is only honest if the log belongs to the build the panels came from, and
@@ -174,6 +180,79 @@ F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 
 F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
 F3 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 13)
 
+# THE SECTION AT THE ANCHOR: the opening cut by a vertical plane through the anchor's own normal, drawn from the build's
+# PROBE of the face rather than from a model of how a wall like this ought to move. The face travels 0.0926 m inward over
+# the 1.000 m opening height along a straight line (largest departure 0.00061 m over 21 samples), so the two sides are
+# TILTED and the section is a parallelogram, not a vertical-sided shear. Every line and every dimension is a build number.
+DRIFT_TOT = abs(float(LEAN.group(4)))
+LEAN_C, LEAN_R, LEAN_D = float(LEAN.group(1)), float(LEAN.group(2)), float(LEAN.group(3))
+SLOPE = DRIFT_TOT / OPEN_H
+TILT = float(SHEAR.group(5)); SHEAR_RES = float(SHEAR.group(6)); SHEAR_STEP = float(SHEAR.group(7))
+THK_H = float(SHEAR.group(9))
+THK_PERP = THK_H * math.cos(math.radians(TILT))
+SPP = 340.0
+XLO, XHI, ZLO, ZHI = -0.60, 0.06, -0.30, 1.36
+SPW, SPH = int(round((XHI - XLO) * SPP)) + 150, int(round((ZHI - ZLO) * SPP)) + 100
+SPC = Image.new('RGB', (SPW, SPH), 'white')
+_sp = ImageDraw.Draw(SPC)
+_sx0 = 64.0
+_sz0 = SPH - 40 + ZLO * SPP
+
+
+def SX(x):
+    return _sx0 + (x - XLO) * SPP
+
+
+def SZ(z):
+    return _sz0 - z * SPP
+
+
+def _face(z):
+    return -SLOPE * z
+
+
+def _inner(z):
+    return _face(z) - THK_H
+
+
+for _za, _zb in ((ZLO, 0.0), (OPEN_H, ZHI)):
+    _sp.polygon([(SX(_inner(_za)), SZ(_za)), (SX(_face(_za)), SZ(_za)),
+                 (SX(_face(_zb)), SZ(_zb)), (SX(_inner(_zb)), SZ(_zb))], fill='#c9cfd6')
+_sp.polygon([(SX(_inner(0.0)), SZ(0.0)), (SX(_face(0.0)), SZ(0.0)),
+             (SX(_face(OPEN_H)), SZ(OPEN_H)), (SX(_inner(OPEN_H)), SZ(OPEN_H))], fill='#2b3038')
+_sp.polygon([(SX(_inner(0.0)) + 9, SZ(0.0) - 9), (SX(_face(0.0)) - 9, SZ(0.0) - 9),
+             (SX(_face(OPEN_H)) - 9, SZ(OPEN_H) + 9), (SX(_inner(OPEN_H)) + 9, SZ(OPEN_H) + 9)], fill='#5b626c')
+for _zz in np.arange(ZLO + 0.03, ZHI - 0.02, 0.055):
+    _sp.line([(SX(0.0), SZ(_zz)), (SX(0.0), SZ(_zz + 0.03))], fill='#a33', width=2)
+_sp.text((SX(0.0) + 7, SZ(ZHI - 0.02) + 2), 'plumb', font=F3, fill='#a33')
+_sp.arc([SX(0.0) - 62, SZ(0.0) - 62, SX(0.0) + 62, SZ(0.0) + 62], 270 - TILT, 270, fill='#a33', width=2)
+_sp.text((8, 6), 'sides %.2f deg off plumb' % TILT, font=F3, fill='#a33')
+
+
+def _hdim(xa, xb, z, txt, dy=-20):
+    _y = SZ(z)
+    _sp.line([(SX(xa), _y), (SX(xb), _y)], fill='black', width=2)
+    for _x in (xa, xb):
+        _sp.line([(SX(_x), _y - 6), (SX(_x), _y + 6)], fill='black', width=2)
+    _w = _sp.textlength(txt, font=F3)
+    _sp.text((SX(xa) - 4, _y + dy), txt, font=F3, fill='black')
+
+
+def _vdim(z_a, z_b, x, txt):
+    _sp.line([(SX(x), SZ(z_a)), (SX(x), SZ(z_b))], fill='black', width=2)
+    for _z in (z_a, z_b):
+        _sp.line([(SX(x) - 6, SZ(_z)), (SX(x) + 6, SZ(_z))], fill='black', width=2)
+    _sp.text((SX(x) + 10, (SZ(z_a) + SZ(z_b)) / 2 - 8), txt, font=F3, fill='black')
+
+
+_sp.line([(SX(_face(OPEN_H)), SZ(OPEN_H)), (SX(_face(OPEN_H)), SZ(OPEN_H) - 40)], fill='#999', width=1)
+_sp.line([(SX(0.0), SZ(OPEN_H)), (SX(0.0), SZ(OPEN_H) - 40)], fill='#999', width=1)
+_hdim(_face(OPEN_H), 0.0, OPEN_H + 0.075, '%.4f m' % DRIFT_TOT, dy=-20)
+_hdim(_inner(-0.10), _face(-0.10), -0.10, '%.4f m' % THK_H, dy=10)
+_vdim(0.0, OPEN_H, 0.042, '%.3f m' % OPEN_H)
+_sp.text((8, 26), '0.5 m at %.0f px/m' % SPP, font=F3, fill='black')
+_sp.line([(8, 46), (8 + int(round(0.5 * SPP)), 46)], fill='black', width=4)
+
 gap = 18
 pw = max(p[1].width for p in panels)
 ph = max(p[1].height for p in panels)
@@ -191,9 +270,10 @@ lines = [
     'plates require; an opening on a twisted facade does not follow the ring.' % (HEAD_Z, SILL_Z, OPEN_H, MARGIN, SILL_ABOVE),
     'THE ANCHOR IS DECLARED, NOT SEARCHED: theta %.3f deg on the section, printed by the build before any audit runs.' % float(theta.group(1)),
     'THE APERTURE PANEL IS A DRAWING, NOT A FOURTH ELEVATION: its own %.0f px/m against the sheet\'s %.3f, and every line on it is a printed build number.' % (AP_PPM, PX_PER_M),
-    'THE DRAWING IS FLAT AND THE WALL IS NOT: measured on the surface, it deviates from the drawing\'s plane by up to %.3f m over +-%.3f m of arc '
-    '(mean %.3f m, %d samples), so the flat panel is an idealisation at that level and a dimension taken across it carries that error. The opening\'s '
-    'own half-width is %.2f m, inside the sampled span, so %.3f m is an upper bound over the opening.' % (SAG_MAX, SAG_ARC, SAG_MEAN, SAG_N, AP_W / 2.0, SAG_MAX),
+    'THE DRAWING IS FLAT AND THE WALL IS NOT: measured on the surface, it departs from the drawing\'s plane by up to %.3f m over +-%.3f m of arc '
+    '(mean %.3f m, %d samples). That is a TOTAL DEPARTURE from a plane through the anchor and there is NO DECOMPOSITION BEHIND IT: it is a maximum over '
+    'its own sampling box, and it is not the same quantity as the section\'s %.4f m at one theta over the opening\'s height, so the two are not comparable '
+    'and this one is not to be read as a lean.' % (SAG_MAX, SAG_ARC, SAG_MEAN, SAG_N, DRIFT_TOT),
     'THE PLAN\'S OUTLINE IS NOT A POLYGON, and this is measured, not asserted: the convex hull of the plan silhouette taken from the '
     'exported mesh has 252 vertices whose largest turn is 1.5 deg, none above 5 deg, so the boundary is smooth. The straightish bands '
     'the eye groups into "sides" are the ENVELOPE of a four-fold superellipse swept through the tower\'s own twist - 144.0 deg total, '
@@ -281,6 +361,28 @@ if _need_h > Hh:
     Hh = _need_h
 for i, t in enumerate(acap):
     dr.text((40 + APC.width + 24, ay + 8 + i * 22), t, font=F3, fill='#222')
+# THE SECTION AT THE ANCHOR, under the aperture detail, with its own note beside it.
+ay2 = ay + max(APC.height, 8 + len(acap) * 22) + 46
+snote = ['SECTION AT THE ANCHOR, cut by a vertical plane through the opening\'s normal, at %.0f px/m. Drawn from the build\'s probe of the face, not from a model of it.' % SPP,
+         'THE SIDES ARE TILTED %.2f deg off plumb. The face moves %.5f m inward over the %.3f m opening height on a straight line fitted to 21 samples; the largest departure from that line is %.5f m, and the largest step between neighbouring samples is %.5f m. A sheared wall would step; a curved one would bulge; this one is straight to half a millimetre and tilted.' % (TILT, DRIFT_TOT, OPEN_H, SHEAR_RES, SHEAR_STEP),
+         'THE %.4f m AT THE HEAD IS THE SUM OF TWO MEASURED PARTS: frame translation %.5f m and radius narrowing %.5f m, with radial direction turning %.5f m. THEY ADD BY IDENTITY, NOT BY AGREEMENT - the three are built from P = C + r*n, so their sum equals the total for any surface and the closure is float64. What IS measured independently is the total, on the surface function the build generates the mesh from - so the decomposition and this drawing agree on the total even though the three terms were never checked against each other. The check that would witness the total against the exported mesh itself, its own ring centroids, has not been run.' % (DRIFT_TOT, LEAN_C, LEAN_R, LEAN_D),
+         'THICKNESS %.4f m is the build\'s own offset, measured horizontally at all 21 heights. Perpendicular to a face tilted %.2f deg that is %.4f m, %.1f mm less: the number is a horizontal offset, not a perpendicular thickness.' % (THK_H, TILT, THK_PERP, (THK_H - THK_PERP) * 1000.0),
+         'The lining is drawn inside the void. The wall continues above the head and below the sill; the band above is where the floor sits.']
+_s_w = []
+for _t in snote:
+    _s_w.extend(_wrap(_t, F3, W - (40 + SPC.width + 24) - 40, _meas))
+_need2 = ay2 + max(SPC.height, 8 + len(_s_w) * 22) + 64
+if _need2 > Hh:
+    _grown = Image.new('RGB', (W, _need2), 'white')
+    _grown.paste(img, (0, 0))
+    img = _grown
+    dr = ImageDraw.Draw(img)
+    Hh = _need2
+img.paste(SPC, (40, ay2))
+dr.rectangle([38, ay2 - 2, 40 + SPC.width + 1, ay2 + SPC.height + 1], outline='#888')
+for i, t in enumerate(_s_w):
+    dr.text((40 + SPC.width + 24, ay2 + 8 + i * 22), t, font=F3, fill='#222')
+assert ay2 + max(SPC.height, 8 + len(_s_w) * 22) < Hh - 62, 'the section note runs into the footer'
 exp_h = hashlib.sha256(open(NPZ, 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
 foot = ['export %s sha256 %s  |  body built from commit %s  |  sheet drawn at %s' % (NPZ.split('/downloads/')[1], exp_h, cm, cm),
