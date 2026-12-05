@@ -16,15 +16,54 @@ def sha256(path):
 def load(path): return json.load(open(path))
 
 
+def _txt(v):
+    return v if isinstance(v, str) else json.dumps(v, sort_keys=True)
+
+
+def refusal_list(x):
+    """gate_refusal as a list of entries. The contract documents a list, but a bare string and a single
+    object are both written by hand: a string must be ONE entry (iterating it gives one character per
+    line) and an object must be ONE entry (iterating it gives its field names)."""
+    if x is None or x == '' or x == []: return []
+    if isinstance(x, (str, dict)): return [x]
+    if isinstance(x, (list, tuple)): return list(x)
+    return [str(x)]
+
+
 def norm_refusal(e):
-    """a refusal entry: a string, or the object form {cell, state, pending, value, would_change, settle}"""
-    if isinstance(e, str): return {'cell': None, 'state': None, 'pending': None, 'value': None, 'would_change': None, 'settle': None, 'text': e}
+    """a refusal entry: a string, or the object form {cell, state, pending, value, would_change, settle}.
+    The one-line text carries EVERY value the entry has, including keys the six-field form does not name:
+    an entry that prints its field names and not its values reads as a check that printed nothing."""
+    if not isinstance(e, dict):
+        return {'cell': None, 'state': None, 'pending': None, 'value': None, 'would_change': None, 'settle': None, 'text': str(e), 'extra': {}}
     d = dict(e); v = d.get('value')
+    known = ('cell', 'state', 'pending', 'value', 'would_change', 'settle')
     txt = '%s: %s' % (d.get('cell'), d.get('state'))
     if d.get('pending'): txt += ' (pending)'
-    if v is not None: txt += ' = ' + (v if isinstance(v, str) else json.dumps(v))
+    if v is not None: txt += ' = ' + _txt(v)
+    if d.get('would_change') is not None: txt += '; would change: ' + _txt(d['would_change'])
+    if d.get('settle') is not None: txt += '; settled by: ' + _txt(d['settle'])
+    extra = {k: d[k] for k in d if k not in known}
+    for k in sorted(extra): txt += '; %s: %s' % (k, _txt(extra[k]))
     return {'cell': d.get('cell'), 'state': d.get('state'), 'pending': d.get('pending'), 'value': v,
-            'would_change': d.get('would_change'), 'settle': d.get('settle'), 'text': txt}
+            'would_change': d.get('would_change'), 'settle': d.get('settle'), 'text': txt, 'extra': extra}
+
+
+REQUIRED_BUILD = ('commit', 'tree_clean', 'mesh', 'mesh_sha256', 'spec_table', 'gate')
+
+
+def required_errors(P):
+    """build.<field> present but null or empty is the same defect as missing, and must be refused by name
+    before anything reads the field (a null spec_table used to crash deep inside the sheet stamp)."""
+    err = []; B = P.get('build')
+    if not isinstance(B, dict): return ['build is required and must be an object, got %r' % (B,)]
+    for k in REQUIRED_BUILD:
+        if k not in B: err.append('build.%s is required and is missing' % k)
+        elif B[k] is None: err.append('build.%s is required and must not be null' % k)
+        elif k == 'tree_clean':
+            if not isinstance(B[k], bool): err.append('build.tree_clean is required and must be true or false, got %r' % (B[k],))
+        elif not isinstance(B[k], str) or not B[k].strip(): err.append('build.%s is required and must be a non-empty string, got %r' % (k, B[k]))
+    return err
 
 
 def normalise(P):
@@ -53,10 +92,9 @@ def validate(P, glb_path, node_names, node_regions=None):
     err = []; warn = []
     if P.get('schema') != 'studio.provenance/0': err.append('schema is %r, expected studio.provenance/0' % P.get('schema'))
     B = P.get('build') or {}
-    for k in ('commit', 'tree_clean', 'mesh', 'mesh_sha256', 'spec_table', 'gate'):
-        if k not in B: err.append('build.%s missing' % k)
-    if B.get('gate') not in ('open', 'closed'): err.append('build.gate must be open|closed, got %r' % B.get('gate'))
-    if B.get('gate') == 'closed' and not B.get('gate_refusal'): warn.append('gate is closed but gate_refusal is empty: the reason is not stated')
+    err += required_errors(P)
+    if 'gate' in B and B.get('gate') is not None and B.get('gate') not in ('open', 'closed'): err.append('build.gate must be open|closed, got %r' % B.get('gate'))
+    if B.get('gate') == 'closed' and not refusal_list(B.get('gate_refusal')): warn.append('gate is closed but gate_refusal is empty: the reason is not stated')
     if B.get('gate') == 'closed' and B.get('tree_clean') is False: warn.append('gate closed on a dirty tree (tree_clean false)')
     if B.get('gate') == 'open' and B.get('tree_clean') is False: warn.append('gate open on a dirty tree (tree_clean false)')
     real = sha256(glb_path)

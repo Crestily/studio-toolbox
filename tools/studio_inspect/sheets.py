@@ -1,8 +1,9 @@
 """Clay sheet and inspection sheet. Renders come from the SAME viewer page (orthographic, one px/m for every view); text from the analysis."""
-import numpy as np, io, math
+import numpy as np, io, math, os, json, importlib.util
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
-from playwright.sync_api import sync_playwright
 from topo import section
+from prov import norm_refusal, refusal_list
+CHROME = os.environ.get('STUDIO_CHROME') or '/usr/bin/google-chrome'
 FD = '/usr/share/fonts/truetype/dejavu/'
 def tc_short(t):
     """a commit hash and its dirty flag: truncating the hash must never truncate the flag"""
@@ -20,10 +21,25 @@ VIEW_NOTE = {'FRONT': 'camera on -y, x right, z up', 'SIDE': 'camera on +x, y ri
 PW = 720
 STATEC = {'user': (107, 143, 184), 'rule': (115, 168, 110), 'assumed': (219, 163, 64), 'unresolved': (179, 38, 30)}
 
+def renderer_missing():
+    """None when the renderer can run, else the reason. playwright and a Chrome binary are needed ONLY to draw the
+    sheets (not to validate a manifest), so they are imported lazily and checked up front, before any artifact is
+    written, with a message that names what to install. Declared in tools/studio_inspect/README.md."""
+    if importlib.util.find_spec('playwright') is None:
+        return ('python package "playwright" is not installed: studio_inspect needs it to render the sheets '
+                '(pip install playwright). It also needs Chrome at %s, or set STUDIO_CHROME to the binary.' % CHROME)
+    if not os.path.exists(CHROME):
+        return 'Chrome not found at %s: set STUDIO_CHROME to a Chrome/Chromium binary (playwright drives it).' % CHROME
+    return None
+
+
 class Renderer:
     def __init__(self, html, size=PW, noaa=False):
+        miss = renderer_missing()
+        if miss: raise RuntimeError(miss)
+        from playwright.sync_api import sync_playwright
         self.p = sync_playwright().start()
-        self.b = self.p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'])
+        self.b = self.p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'])
         self.pg = self.b.new_context(viewport={'width': size, 'height': size}, device_scale_factor=1).new_page()
         self.errs = []; self.pg.on('pageerror', lambda e: self.errs.append(str(e)))
         self.pg.goto('file://' + html + '#shot' + ('-noaa' if noaa else '')); self.pg.wait_for_timeout(800)
@@ -50,9 +66,16 @@ def fmtlen(v): return ('%.3f m' % v) if v >= 0.1 else ('%.1f mm' % (v * 1000))
 def stamp(img, P, title, A, extra=''):
     """burn the build identity onto the image: gate, commit, sha256, spec table, refusals"""
     B = P['build']; W = img.width; closed = B['gate'] == 'closed'
-    lines = [r['text'] for r in (P.get('_refusals') or [])]
-    if not lines and closed:
-        for r in B.get('gate_refusal', []): lines.append(r if isinstance(r, str) else str(r))
+    refs = P.get('_refusals')
+    if refs is None: refs = [norm_refusal(e) for e in refusal_list(B.get('gate_refusal'))]
+    probe = ImageDraw.Draw(Image.new('RGB', (10, 10))); lines = []
+    for r in refs:   # every value, wrapped to the sheet width: a refusal clipped at the edge is a refusal not printed
+        cur = 'refusal: '
+        for word in r['text'].split(' '):
+            trial = (cur + ' ' + word) if not cur.endswith(' ') else cur + word
+            if cur.strip() in ('', 'refusal:') or probe.textlength(trial, font=F(14)) <= W - 30: cur = trial
+            else: lines.append(cur); cur = '    ' + word
+        lines.append(cur)
     notes = P.get('_notes') or []
     hh = 78 + 20 * len(lines) + (22 * len(notes) if notes else 0)
     out = Image.new('RGB', (W, img.height + hh + 34), (250, 250, 248)); out.paste(img, (0, hh))
@@ -65,7 +88,7 @@ def stamp(img, P, title, A, extra=''):
     d.text((12, 66 - 2 + 0), '', font=F(10))
     y = 66
     d.text((12, y), 'sha256 ' + B['mesh_sha256'], font=F(13, mono=True), fill=(50, 50, 48))
-    for i, l in enumerate(lines): d.text((12, 86 + 20 * i - 6), 'refusal: ' + l, font=F(14), fill=(179, 38, 30))
+    for i, l in enumerate(lines): d.text((12, 86 + 20 * i - 6), l, font=F(14), fill=(179, 38, 30))
     for i, l in enumerate(notes): d.text((12, 86 + 20 * len(lines) + 22 * i - 6), l, font=F(14, True), fill=(138, 90, 0))
     tc = str(P.get('_tool_commit') or '')
     bad = tc.startswith('UNVERSIONED')
@@ -402,11 +425,22 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
         rows.append(('every other region pair', '0', 'no other pair of regions shares a non-manifold edge'))
         blocks.append(table(rows, ('seam (region | region)', 'non-manifold edges', 'what it is'), (360, 190, 730),
                             '11d  NON-MANIFOLD EDGES, NAMED (a count with no names reads as a defect; the names make it a seam). Every count here is at the BUILT pose: the same body reads 128 non-manifold edges built and 2 at base -15 / elbow 90 / head 30, because the seam welds differently once the joint moves', fs=15))
-    if P.get('_refusals'):
-        rrows = [(r['cell'] or '-', r['state'] or '-', 'yes' if r['pending'] else '-',
-                  str(r['value']) if r['value'] is not None else '-', (r['would_change'] or '-')[:130], (r['settle'] or '-')[:100]) for r in P['_refusals']]
-        blocks.append(table(rrows, ('cell', 'state', 'pending', 'value it assumed', 'what would change', 'what settles it'),
-                            (190, 110, 80, 250, 500, 480), '12  WHY THE GATE IS CLOSED (all six fields, nothing summarised away)', fs=14))
+    refs = P.get('_refusals') or []
+    closed = P['build']['gate'] == 'closed'
+    # The panel is never hidden. On an open gate it still carries whatever refusals the manifest holds, because
+    # that is the evidence the sheet exists to carry; its title says which state the gate is in.
+    t12 = ('12  WHY THE GATE IS CLOSED (all six fields, nothing summarised away)' if closed else
+           '12  GATE OPEN - THE REFUSALS THE MANIFEST STILL CARRIES (all six fields, nothing summarised away)')
+    NS = 'not stated'
+    sv = lambda v: NS if v is None else (v if isinstance(v, str) else json.dumps(v, sort_keys=True))
+    if refs:
+        rrows = [(sv(r['cell']), sv(r['state']), NS if r['pending'] is None else ('yes' if r['pending'] else 'no'),
+                  sv(r['value']), sv(r['would_change']), sv(r['settle']), r['text']) for r in refs]
+    else:
+        rrows = [('-', '-', '-', '-', '-', '-', ('gate is CLOSED and the manifest states no refusal: the reason is not carried' if closed else
+                                                 'none: the manifest carries no refusal entries'))]
+    blocks.append(table(rrows, ('cell', 'state', 'pending', 'value it assumed', 'what would change', 'what settles it', 'as written'),
+                        (170, 100, 90, 220, 420, 400, 690), t12, fs=14))
     jr = P.get('_jointrows') or []
     if jr:
         rows = []
