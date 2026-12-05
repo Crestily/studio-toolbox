@@ -48,6 +48,28 @@ def region_volume(S, uv_loop, z0, m=90):
     return dict(volume=float(np.sum((Z - z0) * jac) * h * h), area=float(np.sum(jac) * h * h), cells=int(len(P)))
 
 
+def region_volume_analytic(S, uv_loop, z0, hfun, excl=None, m=140):
+    """The truth for ONE trimmed patch: the region the trim loop encloses (parameter space, inside the loop), heights from the
+    ANALYTIC field rather than from the mesh's surface, optionally with a footprint excluded (a box that was subtracted).
+    Kept separate from region_volume() on purpose: that one quotes what the body claims, this one what the truth has."""
+    g = (np.arange(m) + 0.5) / m
+    h = 1.0 / m
+    U, V = np.meshgrid(g, g, indexing='ij')
+    pts = np.stack([U.ravel(), V.ravel()], 1)
+    P = pts[_inside(uv_loop, pts)]
+    if len(P) == 0:
+        return dict(volume=0.0, area=0.0, cells=0)
+    XYZ = np.array([S.point(u, v) for u, v in P])
+    du = np.array([(S.point(u + h / 2, v)[:2] - S.point(u - h / 2, v)[:2]) / h for u, v in P])
+    dv = np.array([(S.point(u, v + h / 2)[:2] - S.point(u, v - h / 2)[:2]) / h for u, v in P])
+    jac = np.abs(du[:, 0] * dv[:, 1] - du[:, 1] * dv[:, 0])
+    Z = np.asarray(hfun(XYZ[:, 0], XYZ[:, 1]), float) - z0
+    Z[Z <= 0] = 0.0
+    if excl is not None:
+        Z[excl(XYZ[:, 0], XYZ[:, 1])] = 0.0
+    return dict(volume=float(np.sum(Z * jac) * h * h), area=float(np.sum(jac) * h * h), cells=int(len(P)))
+
+
 def field_volume(hfun, z0, half=60.0, m=700):
     """The truth: volume above z = z0 of the analytic field, on its own grid, sharing no code with the trim."""
     g = np.linspace(-half, half, m)
@@ -246,3 +268,121 @@ def cap_mesh_exact(S, uv_loop, z0):
     if volume_signed(V, F) < 0:
         F = F[:, ::-1]
     return dict(V=V, F=F, wall=np.array(wall), m=60, n_top=n, tris=len(tris))
+
+
+def _dedup_loop(uv_loop, tol=1e-6, drop_collinear=True):
+    uv = np.asarray(uv_loop, float)
+    keep = [0]
+    for i in range(1, len(uv)):
+        if float(np.linalg.norm(uv[i] - uv[keep[-1]])) > tol:
+            keep.append(i)
+    while len(keep) > 3 and float(np.linalg.norm(uv[keep[-1]] - uv[keep[0]])) <= tol:
+        keep.pop()
+    uv = uv[keep]
+    if not drop_collinear:
+        return uv
+    changed, guard = True, 0
+    while changed and guard < 50:
+        guard += 1
+        changed = False
+        out = []
+        n_ = len(uv)
+        for i in range(n_):
+            a, b, c = uv[(i - 1) % n_], uv[i], uv[(i + 1) % n_]
+            ab = c - a
+            L = float(np.hypot(ab[0], ab[1]))
+            if L <= 0:
+                continue
+            d = abs((b[0] - a[0]) * ab[1] - (b[1] - a[1]) * ab[0]) / L
+            if d < 1e-4:
+                changed = True
+                continue
+            out.append(b)
+        if len(out) >= 4:
+            uv = np.array(out)
+    return uv
+
+
+def _seed(uv):
+    """An interior point every loop vertex can see: the centroid if it works, else the best of a coarse grid. Returns the point
+    and the fraction of ring vertices with a clear line to it, so a region that is not star-shaped shows up as a number."""
+    n = len(uv)
+    cands = [uv.mean(0)]
+    lo, hi = uv.min(0), uv.max(0)
+    for a in np.linspace(0.15, 0.85, 8):
+        for b in np.linspace(0.15, 0.85, 8):
+            cands.append(np.array([lo[0] + a * (hi[0] - lo[0]), lo[1] + b * (hi[1] - lo[1])]))
+    best, best_v = None, -1.0
+    for c in cands:
+        if not _inside(uv, c[None, :])[0]:
+            continue
+        mids = 0.5 * (uv + c[None, :])
+        v = float(_inside(uv, mids).mean())
+        if v > best_v:
+            best, best_v = c, v
+            if v >= 1.0:
+                break
+    if best is None:
+        best, best_v = uv.mean(0), 0.0
+    return best, best_v
+
+
+def cap_mesh_lens(S, uv_loop, z0, K=10):
+    """The trimmed cap as a genuine LENS: the exact loop ring is the rim, the interior is sampled and stitched to it by
+    concentric rings shrinking to one interior point, and the base is the same triangulation dropped to z0.
+
+    Why the boundary alone cannot be meshed: every point of the loop lies ON the cut plane z = z0, so any triangulation whose
+    only vertices are loop vertices is a flat disk of zero volume. The cap's volume lives in the INTERIOR, where the surface
+    stands above the plane. Here the interior is sampled (K-1 rings), the rim is the loop itself, and the rim vertices are
+    shared by the top and the base, which is what makes the body closed with no wall at all.
+    """
+    uv = _dedup_loop(uv_loop)
+    s = 0.0
+    for i in range(len(uv)):
+        j = (i + 1) % len(uv)
+        s += uv[i, 0] * uv[j, 1] - uv[j, 0] * uv[i, 1]
+    if s < 0:
+        uv = uv[::-1].copy()
+    n = len(uv)
+    P0, vis = _seed(uv)
+    V = []
+    top, bot = {}, {}
+    for k in range(1, K):
+        t = k / float(K)
+        top[k], bot[k] = [], []
+        for i in range(n):
+            p = P0 + t * (uv[i] - P0)
+            q = S.point(float(p[0]), float(p[1]))
+            top[k].append(len(V)); V.append((float(q[0]), float(q[1]), float(q[2])))
+            bot[k].append(len(V)); V.append((float(p[0]), float(p[1]), float(z0)))
+    rim = []
+    for i in range(n):
+        q = S.point(float(uv[i, 0]), float(uv[i, 1]))
+        rim.append(len(V)); V.append((float(q[0]), float(q[1]), float(q[2])))
+    ap_t = len(V); q0 = S.point(float(P0[0]), float(P0[1])); V.append((float(q0[0]), float(q0[1]), float(q0[2])))
+    ap_b = len(V); V.append((float(P0[0]), float(P0[1]), float(z0)))
+    F = []
+    for i in range(n):
+        j = (i + 1) % n
+        F.append((ap_t, top[1][i], top[1][j]))
+        F.append((ap_b, bot[1][j], bot[1][i]))
+    for k in range(1, K - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            a, b = top[k][i], top[k][j]; c, d = top[k + 1][j], top[k + 1][i]
+            F.append((a, c, b)); F.append((a, d, c))
+            a, b = bot[k][i], bot[k][j]; c, d = bot[k + 1][j], bot[k + 1][i]
+            F.append((a, b, c)); F.append((a, c, d))
+    for i in range(n):
+        j = (i + 1) % n
+        F.append((top[K - 1][i], rim[j], top[K - 1][j])); F.append((top[K - 1][i], rim[i], rim[j]))
+        F.append((bot[K - 1][i], bot[K - 1][j], rim[j])); F.append((bot[K - 1][i], rim[j], rim[i]))
+    V = np.array(V, float); F = np.array(F, int)
+    if volume_signed(V, F) < 0:
+        F = F[:, ::-1]
+    # representative cell size: the longest rim edge and the mean ring spacing, so a tolerance quoted in cells is honest
+    rimP = V[rim]
+    rim_e = float(np.max(np.linalg.norm(rimP - np.roll(rimP, -1, axis=0), axis=1)))
+    dz = float(np.max(np.abs(V[rim][:, 2] - z0)))
+    return dict(V=V, F=F, wall=np.array([[rimP[i], rimP[(i + 1) % n]] for i in range(n)]), n_top=n, rim=rim,
+                seed=P0, seed_visible=vis, K=K, rim_edge=rim_e, rim_on_plane=dz, m=int(round(120.0 / max(rim_e, 1e-9))))

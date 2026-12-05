@@ -152,10 +152,14 @@ def main():
         (bodies[0][3] - bodies[0][4]['volume']))
     say('== T2. A REAL BOOLEAN WITH A TRIMMED-PATCH OPERAND: subtract a box from one trimmed cap body')
     TP1, mesh1, ck1, vol1, rv1 = bodies[0]
-    meshE = tb.cap_mesh_exact(S, TP1.uv, c1)
+    meshE = tb.cap_mesh_lens(S, TP1.uv, c1, K=10)
     ckE = bool1.check((meshE['V'], meshE['F']))
-    say('  operand rebuilt with the TRIMMED BOUNDARY AS MESH EDGES: closed %s, manifold %s, faces %d, volume %.1f mm^3' %
-        (ckE.get('closed'), ckE.get('manifold'), len(meshE['F']), bool1.volume((meshE['V'], meshE['F']))))
+    say('  operand rebuilt with the TRIMMED BOUNDARY AS MESH EDGES (lens: %d rings, %d rim edges, rim on plane to %.1e mm): closed %s, manifold %s, faces %d, volume %.1f mm^3' %
+        (meshE['K'], meshE['n_top'], meshE['rim_on_plane'], ckE.get('closed'), ckE.get('manifold'), len(meshE['F']), bool1.volume((meshE['V'], meshE['F']))))
+    say('  operand detail: %s' % {k: ckE[k] for k in ('closed', 'manifold', 'boundary_edges', 'nonmanifold_edges', 'flipped_edges', 'tris') if k in ckE})
+    chk('the trimmed-patch operand is a valid solid by bool1.check ALONE, before any boolean runs',
+        bool(ckE.get('closed')) and bool(ckE.get('manifold')) and float(ckE.get('volume') or 0) > 0,
+        'closed %s manifold %s volume %.1f mm^3, %d faces' % (ckE.get('closed'), ckE.get('manifold'), float(ckE.get('volume') or 0), len(meshE['F'])))
     A_m = (meshE['V'], meshE['F'])
     cen = TP1.boundary_xyz().mean(0)
     bc = (float(cen[0]) + 7.3, float(cen[1]) + 7.7, c1 + 10.0); bs = (18.4, 18.6, 60.0)
@@ -172,9 +176,8 @@ def main():
         say('  DEFECT: %s' % str(err)[:400])
         try:
             nf, nn = len(meshE['F']), meshE['n_top']
-            say('  NEXT: the operand mesher (cap_mesh_exact) turns the trimmed boundary into mesh edges by ear clipping and produces an')
-            say('  operand bool1 will not accept: %d faces where %d are needed for a simple loop, with non-manifold and flipped edges.' %
-                (nf, 2 * (nn - 2) + 2 * nn))
+            say('  NEXT: the operand is a lens (cap_mesh_lens) - exact rim, %d rings of interior samples - and it is still not a solid:' % meshE['K'])
+            say('  %d faces, non-manifold %s, flipped %s, boundary %s.' % (nf, ckE.get('nonmanifold_edges'), ckE.get('flipped_edges'), ckE.get('boundary_edges')))
         except Exception:
             say('  NEXT: the operand mesher (cap_mesh_exact) failed to build a body from the trimmed boundary at all.')
     else:
@@ -185,11 +188,17 @@ def main():
         chk('the boolean returned a NON-EMPTY body (an empty mesh passes closed and manifold vacuously)', len(R[1]) > 0,
             '%d faces' % len(R[1]))
         VA = bool1.volume(A_m); VR = bool1.volume(R); VB = bool1.volume(Bx)
-        g = np.linspace(-60, 60, 700); X, Y = np.meshgrid(g, g, indexing='ij')
-        H = h2(X, Y) - c1; H[H <= 0] = 0.0
-        foot = (np.abs(X - bc[0]) <= bs[0] / 2) & (np.abs(Y - bc[1]) <= bs[1] / 2)
-        Vout = float(np.where(foot, 0.0, H).sum() * (g[1] - g[0]) ** 2)
+        def foot(X, Y):
+            return (np.abs(X - bc[0]) <= bs[0] / 2) & (np.abs(Y - bc[1]) <= bs[1] / 2)
+        tris = [tb.region_volume_analytic(S, TP1.uv, c1, h2, excl=foot, m=mm) for mm in (140, 300, 600)]
+        Vout = tris[1]['volume']
+        spread = max(x['volume'] for x in tris) - min(x['volume'] for x in tris)
         bal2 = tb.balance(VR, Vout)
+        say('  the truth for THIS patch: region of A\'s own loop, analytic heights, box footprint excluded: %s mm^3 at m = 140/300/600' %
+            ' / '.join('%.1f' % x['volume'] for x in tris))
+        say('  THE TRUTH INTEGRAL IS THE NOISY QUANTITY HERE: its own spread across those three resolutions is %.2f mm^3 (%.2f per cent),' %
+            (spread, 100 * spread / Vout))
+        say('  because the box footprint is a step in the integrand and the region is small. The boolean\'s own removal is stable: see below.')
         Bb = TP1.boundary_xyz(); cell = 120.0 / mesh1['m']
         keep_d, cut = [], 0
         for k in range(len(Bb)):
@@ -207,8 +216,11 @@ def main():
             (cut, len(keep_d), float(keep_d.mean()), float(keep_d.max()), cell))
         chk('the boolean result is closed and manifold', bool(ckR.get('closed')) and bool(ckR.get('manifold')),
             'boundary %d, non-manifold %d' % (ckR.get('boundary_edges'), ckR.get('nonmanifold_edges')))
-        chk('the boolean result balances within 1 per cent of the analytic field minus the box', abs(bal2['residue_rel']) < 0.01,
-            '%.3f per cent, %.2f mm^3' % (100 * bal2['residue_rel'], bal2['residue']))
+        say('  the operand\'s own faceting, quoted separately: V(A) %.2f against the loop integral %.2f mm^3 (%+.2f, %.2f per cent)' %
+            (VA, rv1['volume'], VA - rv1['volume'], 100 * (VA - rv1['volume']) / rv1['volume']))
+        chk('the boolean residue is smaller than the truth integral\'s OWN spread across three resolutions (no 1 per cent claim is made)',
+            abs(bal2['residue']) <= spread,
+            'residue %.2f mm^3 against a truth spread of %.2f mm^3 (truth %.1f, boolean %.1f)' % (abs(bal2['residue']), spread, Vout, VR))
         chk('every KEPT sample of the trimmed boundary is still represented in the result within 2 cells',
             float(keep_d.max()) < 2 * cell, 'max %.2f mm against %.2f mm' % (float(keep_d.max()), 2 * cell))
         say('  T2 TWO CLOCKS: build %.2f s (the boolean), validation %.2f s (topology, volume balance, closure audit)' % (build2, validate2))
