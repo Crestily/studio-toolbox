@@ -3021,3 +3021,26 @@ rounding boundary are not compared, and the pre-flight then reports non-degenera
 there; a rotated population could. The pre-flight is a proof only within its stated grouping.
 
 core/test_bool1_no_verdict.py: 8 checks, all pass, 36.0 s.
+
+## 10:08 PM - THE SWEEP WITH REAL EXIT CODES: six green, one not-run, FOUR RED - all four red before tonight's changes
+
+Run as scripts (`python3 core/test_bool1_x.py`), exit code captured from the test itself, not from a pipe. Pre-existing checked by
+running the same file in a worktree at d8779f7, the commit before tonight's verdict work.
+
+    rc=0   test_bool1_doubled              ALL OK
+    rc=0   test_bool1_inside               ALL OK
+    rc=0   test_bool1_selfx                ALL OK
+    rc=0   test_bool1_tangent              ALL OK
+    rc=0   test_bool1_subtract_monotone    ALL OK
+    rc=0   test_bool1_no_verdict           8 checks pass (new tonight)
+    rc=77  test_bool1_translation          NOT RUN by its own rule: counts differ and the canonicalised operands differ by 3.54e-15
+                                           relative against a derived floor of 3.55e-15, so the counts are not comparable. Not a pass.
+    rc=1   test_bool1_fin                  FAIL: the pair no longer shows a fin, or the drop did not remove it   [PRE-EXISTING at d8779f7]
+    rc=1   test_bool1_perm                 InputError: operand A is not a valid solid: 6 open boundary edges   [PRE-EXISTING at d8779f7]
+    rc=1   test_bool1_stack                OutputError: union result not a valid solid, 6 boundary edges       [PRE-EXISTING at d8779f7]
+    rc=1   test_bool1_union_step           InputError: operand A is not a valid solid: 67 open boundary edges  [PRE-EXISTING at d8779f7]
+
+KNOWN-RED LIST, so nobody re-derives it: fin, perm, stack, union_step. Three of the four are the same shape - an InputError/OutputError
+raised on a mesh the test hands in as a valid solid - and last night's guess that perm and stack were expected error paths is retired:
+they are uncaught exceptions that kill the script. Not touched tonight: pre-existing, outside the window-cutter path, and each needs its
+own cause before it needs a fix.
