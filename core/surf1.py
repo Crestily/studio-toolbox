@@ -73,7 +73,7 @@ RMF_TOL = dict(zero_step=1e-9,    # |P[i+1]-P[i]| below this: no direction for t
                ortho=1e-9)        # the final re-orthogonalisation is reported when it moves N by more than this
 
 
-def frames(path, up=None, diag=None):
+def frames(path, up=None, diag=None, tangents=None):
     """Tangent T, normal N, binormal B at each path point by the DOUBLE REFLECTION METHOD (Wang, Juttler, Zheng, Liu,
     ACM TOG 2008), which is the rotation-minimising frame: each step reflects the frame's normal twice - once about the
     plane that takes P[i] to P[i+1], once about the plane that takes the transported tangent to T[i+1] - instead of
@@ -82,6 +82,12 @@ def frames(path, up=None, diag=None):
     `up` fixes only the FIRST normal; every later frame comes from the curve alone. `diag`, when a dict is passed, is
     filled with the fallbacks that fired and the size of the final re-orthogonalisation, so a caller can print them.
     With diag=None the numbers returned are identical to what this function returned before it took a diag argument.
+
+    `tangents`, when given, are the tangents the reflection works on, one per point: the caller who KNOWS the curve
+    (kernel1.Curve does, from its own parameter) hands them in rather than letting this function difference the samples.
+    The difference matters at the two ends: a one-sided chord at the first and last sample was measured 20.1 deg off the
+    true tangent on the near-reversal path, and it does not improve with a finer reference because the chord is the
+    frame's own input. With tangents supplied the frame's tangent is the curve's, everywhere.
     """
     P = np.asarray(path, float); n = len(P)
     d = diag if diag is not None else {}
@@ -89,7 +95,12 @@ def frames(path, up=None, diag=None):
         d.setdefault(k, 0)
     d.setdefault('ortho_max', 0.0)
     tol = RMF_TOL
-    T = np.zeros_like(P); T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]; T = _n(T)
+    if tangents is None:
+        T = np.zeros_like(P); T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]; T = _n(T)
+    else:
+        T = _n(np.asarray(tangents, float))
+        if T.shape != P.shape:
+            raise ValueError('surf1.frames: tangents must be one per path point, got %r for %r' % (T.shape, P.shape))
     a = np.array([0, 0, 1.0]) if up is None else np.asarray(up, float)
     if abs(T[0] @ a) > 0.95: a = np.array([1.0, 0, 0])
     if n < 2 or not np.isfinite(T).all() or np.linalg.norm(P[1] - P[0]) < tol['zero_step']:

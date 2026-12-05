@@ -53,7 +53,28 @@ chk('rmf frame is orthonormal to 1e-12', o['max_dot'] < 1e-12 and o['max_norm_er
 # 2. it IS the surface kernel's RMF, not a second one
 a1 = c.frames(200)
 a2 = surf1.frames(a1['P'])
-chk('kernel rmf is surf1.frames on the same samples', np.array_equal(a1['N'], a2[1]) and np.array_equal(a1['T'], a2[0]))
+a3 = surf1.frames(a1['P'], tangents=c.tangent(a1['u']))
+chk('kernel rmf is surf1.frames on the same samples', np.array_equal(K.rmf(a1['P'])[1], a2[1]))
+chk('a Curve frame is surf1.frames given the curve tangents', np.array_equal(a1['N'], a3[1]) and np.array_equal(a1['T'], a3[0]))
+chk('the frame tangent IS the curve tangent, not a difference of samples', np.array_equal(a1['T'], K._unit(c.tangent(a1['u']))))
+
+# 2b. the end tangents are the curve's, not one-sided chords of the samples. On the near-reversal path a chord at the
+#     first and last sample was measured 20.13 deg off the true tangent and it did NOT improve with a finer reference,
+#     because it was the frame's own input; with the curve's tangents the error is 0.117 deg and falls with sampling.
+def _nr(t):
+    a = np.pi * t
+    return np.array([0.5 - 0.5 * np.cos(a), 0.02 * np.sin(2 * a), 0.0])
+
+
+cn = K.Curve(_nr, dense=2400, name='near-reversal')
+Tref = K.reference_tangents(cn, 400)
+ec = K.frame_metrics(*[cn.frames(400, chord_tangents=True)[k] for k in ('P', 'T', 'N', 'B')], Tref)['tangent_alignment_ends']
+ek = K.frame_metrics(*[cn.frames(400)[k] for k in ('P', 'T', 'N', 'B')], Tref)['tangent_alignment_ends']
+chk('a chord end tangent is over 10 deg off (the defect this fixed)', ec > 10.0, '%.3f deg' % ec)
+chk('the curve end tangent is under 0.5 deg off', ek < 0.5, '%.3f deg' % ek)
+cn4 = K.Curve(_nr, dense=9600, name='near-reversal-4x')
+ek4 = K.frame_metrics(*[cn4.frames(400)[k] for k in ('P', 'T', 'N', 'B')], K.reference_tangents(cn4, 400))['tangent_alignment_ends']
+chk('the residual falls ~4x with 4x the sampling', 2.5 < ek / ek4 < 6.5, '%.4f -> %.4f' % (ek, ek4))
 
 # 3. the double reflection keeps a planar loop's normal in the plane: on a circle the transported normal never leaves
 #    the x-y plane, which a projection-based frame does not guarantee

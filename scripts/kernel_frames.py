@@ -116,32 +116,41 @@ def measure(name, fn, cfg, closed=False):
     curve = K.Curve(fn, closed=closed, dense=cfg['dense'], name=name)
     n = cfg['n']
     out = dict(path=name, closed=bool(closed), n=n, length_m=curve.length, samples_dense=cfg['dense'])
+    Tref = K.reference_tangents(curve, n)
     for kind in ('rmf', 'frenet'):
         d = {}
         f = curve.frames(n, kind=kind, diag=d)
-        Tref = K.reference_tangents(curve, n)
         m = K.frame_metrics(f['P'], f['T'], f['N'], f['B'], Tref)
         m.pop('incremental_roll')
         out[kind] = m
         out[kind + '_diag'] = {k: v for k, v in d.items()}
         if closed:
             out[kind + '_closure'] = K.closure(f['T'], f['N'], f['B'])
+    # the same frame built the old way, its tangents differenced from the samples instead of taken from the curve, so
+    # the table shows what that cost: 20.1 deg at the ends of a path whose curvature is concentrated there.
+    f = curve.frames(n, kind='rmf', chord_tangents=True)
+    mc = K.frame_metrics(f['P'], f['T'], f['N'], f['B'], Tref)
+    out['rmf_chord'] = {'tangent_alignment': mc['tangent_alignment'],
+                        'tangent_alignment_interior': mc['tangent_alignment_interior'],
+                        'tangent_alignment_ends': mc['tangent_alignment_ends'],
+                        'max_frame_rotation': mc['max_frame_rotation'],
+                        'accumulated_roll': mc['accumulated_roll']}
     return out
 
 
 def fmt_row(r):
     a, b = r['rmf'], r['frenet']
     c = r.get('rmf_closure')
-    return ('%-18s %6.3f %8.3f %8.3f %9.3f %8.2e %8.4f | %8.3f %8.3f %7d | %s'
+    return ('%-18s %6.3f %8.3f %8.3f %9.3f %8.2e %8.4f %8.4f | %8.3f %8.3f %7d | %s'
             % (r['path'], r['length_m'], a['max_frame_rotation'], a['accumulated_roll'], a['abs_roll'],
-               a['orthogonality_error'], a['tangent_alignment'],
+               a['orthogonality_error'], a['tangent_alignment'], r['rmf_chord']['tangent_alignment'],
                b['accumulated_roll'], b['abs_roll'], b['n_roll_over_90'],
                ('closure %8.3f exp %8.3f resid %6.3f' % (c['closure_deg'], c['expected_mod360_deg'], c['residual_deg']))
                if c else ''))
 
 
-HEADER = ('%-18s %6s %8s %8s %9s %8s %8s | %8s %8s %7s | %s'
-          % ('path', 'len/m', 'maxrot', 'acc.roll', 'abs.roll', 'orthoerr', 'tang.err',
+HEADER = ('%-18s %6s %8s %8s %9s %8s %8s %8s | %8s %8s %7s | %s'
+          % ('path', 'len/m', 'maxrot', 'acc.roll', 'abs.roll', 'orthoerr', 'tang.err', 'chord',
              'FR acc', 'FR abs', 'FR>90', 'RMF closure vs expected holonomy'))
 
 
@@ -238,20 +247,25 @@ def main():
         else:                                                   # control points, not an analytic map
             curve = K.Curve(src, dense=cfg['dense'], name=name)
             r = dict(path=name, closed=False, n=cfg['n'], length_m=curve.length, samples_dense=cfg['dense'])
+            Tref = K.reference_tangents(curve, cfg['n'])
             for kind in ('rmf', 'frenet'):
                 d = {}
                 f = curve.frames(cfg['n'], kind=kind, diag=d)
-                m = K.frame_metrics(f['P'], f['T'], f['N'], f['B'], K.reference_tangents(curve, cfg['n']))
+                m = K.frame_metrics(f['P'], f['T'], f['N'], f['B'], Tref)
                 m.pop('incremental_roll')
                 r[kind] = m; r[kind + '_diag'] = d
+            fc = curve.frames(cfg['n'], kind='rmf', chord_tangents=True)
+            mc = K.frame_metrics(fc['P'], fc['T'], fc['N'], fc['B'], Tref)
+            r['rmf_chord'] = {k: mc[k] for k in ('tangent_alignment', 'tangent_alignment_interior',
+                                                 'tangent_alignment_ends', 'max_frame_rotation', 'accumulated_roll')}
             rows[name] = r
 
     print('=' * 132)
     print('FRAME GATE - core/kernel1.py over core/surf1.frames (Wang, Juttler, Zheng, Liu, ACM TOG 2008, double reflection)')
     print('=' * 132)
     print('configuration: RMF_TOL %s' % (K.surf1.RMF_TOL,))
-    print('               tangent reference: central difference on each curve\'s OWN parameter, never on the frame\'s samples')
-    print('               each row states its own sample count; dense sampling is 6x the frame samples (4x on the body paths)')
+    print('               tangent reference: a 5-point stencil on each curve\'s OWN map (Curve.derivative), accurate to ~1e-12 deg')
+    print('               tang.err = the frame built with the curve\'s tangents; chord = the same frame differencing its own samples')
     print()
     print(HEADER)
     print('-' * 132)
@@ -261,7 +275,10 @@ def main():
     print('-' * 132)
     print('maxrot = largest rotation of the whole frame per step; acc.roll/abs.roll = roll about the tangent after the')
     print('minimal tangent alignment, signed and total variation; orthoerr = max |T.N|,|T.B|,|N.B|; tang.err = max angle')
-    print('between the frame tangent and the independent reference. FR = Frenet, for comparison only.')
+    print('between the frame tangent and the independent reference, with the curve\'s tangents and (chord) with the frame')
+    print('differencing its own samples, which is what this engine did before: 20.1 deg at the ends of a path whose')
+    print('curvature is concentrated there, and it does not improve with a finer reference because it is the frame\'s own')
+    print('input. FR = Frenet, for comparison only.')
     print()
     print('DEGENERATE-TANGENT FALLBACKS THAT FIRED (a fallback that fires silently is the fault this table exists for)')
     print('  %-18s %-8s %-14s %-14s %-14s %-10s %s' % ('path', 'frame', 'zero step', 'zero v2', 'near-reversal', 'start', 'ortho correction'))
@@ -283,8 +300,8 @@ def main():
         print('  %-18s %10.3f %12.3f %12.3f %10.3f %10.3f %12.3f'
               % (n, c['closure_deg'], c['expected_deg'], c['expected_mod360_deg'], c['residual_deg'],
                  c['tangent_gap_deg'], rows[n]['rmf']['accumulated_roll']))
-    print('  seam gap = angle between the first and last tangents: one-sided differences at the seam, reported because it is')
-    print('  the one place the sampled tangent is not central. It enters the closure measurement, not the residual.')
+    print('  seam gap = angle between the first and last tangents. It was the one place the sampled tangent was one-sided;')
+    print('  now that the frame takes its tangents from the curve, the seam is a central difference like every other sample.')
 
     p1 = draw_paths(rows)
     p2 = draw_frenet_vs_rmf(rows)
