@@ -1860,3 +1860,22 @@ The next run that has formcheck1 in scope re-measures it (41.5 s measured tonigh
 STILL OPEN, in the parent's order: (b) the 2.1x swing recorded and re-derived from the current box, with the unit target derived
 from swing and bound rather than written down; and one home for a cost, so pin_state.json and pin_costs.json cannot disagree about
 test_sheet1.py again (17.16 against 5.98).
+
+## The register is public debt, and it expires (2026-12-05, 01:19)
+
+The full-scope gate went red on core/test_sheet1.py: the file is GREEN (31 assertions execute) and the rule "a pin whose checks did not
+all execute is not a pin" counts it broken because 11 of its 42 check sites never run (lines 120, 122, 129, 130, 144, 146, 148, 151,
+164, 165, 166). c5c926a is the commit that made that fatal; the sites themselves were already unreached.
+
+Taken as expected_red.txt, on four conditions the parent set: the entry names the file, all eleven lines, the count, the commit that
+made it fatal, why they never run and who owns it; the register is PRINTED ON EVERY RUN with each entry's age and the days it has
+left; it EXPIRES (one renewal with a reason, and the second expiry is refused outright); and the eleven sites are a work item I carry,
+removed in the same commit that fixes them.
+
+The mechanism: expected_red.txt takes a fifth field (expires, YYYY-MM-DD) and an optional sixth (renewed=0/1). print_register() runs
+before any mode, prints the age from the date of the commit that made the thing red (a fact, not a date typed into the file), and
+refuses the run outright when an entry has expired or has no valid date. An exemption with no end date is a permanent hole with a date
+on it.
+
+QUEUE (ahead of anything cosmetic): give the eleven sheet1 sites their conditions so they execute, and delete the expected_red line in
+the same commit. Until then the register carries it, and every run prints it.

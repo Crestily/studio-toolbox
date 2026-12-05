@@ -162,10 +162,60 @@ def expected_red():
         if not ln:
             continue
         f = [x.strip() for x in ln.split('|')]
-        if len(f) < 4:
-            raise SystemExit('expected_red.txt: needs path | commit | reason | owner, got %r' % ln)
-        out[f[0]] = dict(commit=f[1], reason=f[2], owner=f[3])
+        if len(f) < 5:
+            raise SystemExit('expected_red.txt: needs path | commit | reason | owner | expires(YYYY-MM-DD) [| renewed=0/1], got %r' % ln)
+        out[f[0]] = dict(commit=f[1], reason=f[2], owner=f[3], expires=f[4],
+                         renewed=(f[5] if len(f) > 5 else '0'))
     return out
+
+
+def _entry_age_days(commit):
+    """How old the entry is, from the date of the commit that made the thing red. An age is a fact the register can print; a
+    registration date typed into the file is a claim its owner makes."""
+    try:
+        d = subprocess.run(['git', '-C', ROOT, 'log', '-1', '--format=%ad', '--date=short', commit],
+                           capture_output=True, text=True).stdout.strip()
+        _t = time.mktime(time.strptime(d, '%Y-%m-%d'))
+        return int((time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1)) - _t) // 86400)
+    except Exception:
+        return None
+
+
+def print_register(reg):
+    """THE REGISTER IS PUBLIC DEBT, SO EVERY RUN PRINTS IT, green or red, with each entry's age and the days it has left.
+
+    A hole behind a green light is only hidden when nobody sees the light being green. An entry that is not printed on a passing run
+    is a private arrangement; printed on every run, it is a debt with an owner and a date. It EXPIRES: one renewal with a reason,
+    and after the second expiry the gate refuses the line, because an exemption with no end date is a permanent hole with a date on it.
+    """
+    if not reg:
+        return
+    _mid = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+    print('EXPECTED RED REGISTER (%d): every entry below is a hole behind a green light.' % len(reg), flush=True)
+    _bad = []
+    for _p, _e in sorted(reg.items()):
+        _age = _entry_age_days(_e['commit'])
+        try:
+            _left = int((time.mktime(time.strptime(_e['expires'], '%Y-%m-%d')) - _mid) // 86400)
+        except Exception:
+            _left = None
+        print('  %-34s %-13s %-22s owner %-10s %s' % (
+            _p, ('%d days old' % _age) if _age is not None else 'age unknown',
+            ('expires in %d d' % _left) if (_left is not None and _left >= 0)
+            else (('EXPIRED %d d ago' % abs(_left)) if _left is not None else 'NO EXPIRY DATE'),
+            _e['owner'], 'RENEWED ONCE' if _e['renewed'] not in ('', '0') else ''))
+        print('      %s' % _e['reason'])
+        if _left is None:
+            _bad.append('%s has no valid expiry date (%r); an exemption with no end date is a permanent hole' % (_p, _e['expires']))
+        elif _left < 0:
+            if _e['renewed'] not in ('', '0'):
+                _bad.append('%s EXPIRED %d day(s) ago and has already been renewed once - the gate refuses it: fix the file or remove the line' % (_p, abs(_left)))
+            else:
+                _bad.append('%s EXPIRED %d day(s) ago. It may be renewed ONCE: set the last field to 1, give a new date, and append why to the reason' % (_p, abs(_left)))
+    if _bad:
+        for _b in _bad:
+            print('EXPECTED-RED REFUSED: %s' % _b, file=sys.stderr)
+        raise SystemExit(1)
 
 
 def all_pins():
@@ -593,6 +643,7 @@ def main(argv):
     # for a unit that then executed zero files in zero seconds, because the diff touched no pin. An estimate that describes a
     # different set from the one that runs is the same fault as a bound set from an assumption - the number and the thing it
     # describes live in different places. Scope is applied once, here, before any split, so plan and check see one set.
+    print_register(expected_red())
     scope_note = ''
     scope_skipped = 0
     if base and mode != 'all':
