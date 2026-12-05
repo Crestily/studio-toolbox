@@ -343,8 +343,10 @@ def main(argv):
     # different set from the one that runs is the same fault as a bound set from an assumption - the number and the thing it
     # describes live in different places. Scope is applied once, here, before any split, so plan and check see one set.
     scope_note = ''
+    scope_skipped = 0
     if base and mode != 'all':
         pins, _skipped, _why = scope_pins(pins, base)
+        scope_skipped = len(_skipped)
         scope_note = '  (scope: %d pins in scope, %d skipped by scope - %s)' % (len(pins), len(_skipped), _why)
         print('SCOPE %d of %d pins in scope, %d skipped - %s' % (len(pins), len(pins) + len(_skipped), len(_skipped), _why), flush=True)
     if mode == 'note-timeout':
@@ -497,7 +499,7 @@ def main(argv):
         _total, _never, _zero, (' (%s)' % ', '.join(_zero_files)) if _zero_files else '')
     if base:
         print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED%s'
-              % (len(pins), len(skipped), len(expected_hits), _tail))
+              % (len(pins), scope_skipped, len(expected_hits), _tail))
         return 0
     print('ALL OK, %d FILES, %d EXPECTED RED%s%s' % (len(pins), len(expected_hits), _tail,
                                                    (' (%d red, never green)' % len(warned)) if warned else ''))
