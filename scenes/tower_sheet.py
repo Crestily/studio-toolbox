@@ -36,6 +36,8 @@ import depth1 as D
 import time as _time
 _V, _F = body[0], body[1]
 _M = FC.Mesh(np.asarray(_V, float), np.asarray(_F))
+_DIAG = float(np.linalg.norm(np.asarray(_V, float).max(0) - np.asarray(_V, float).min(0)))
+_M_TIGHT = FC.Mesh(np.asarray(_V, float), np.asarray(_F), weld_tol=1e-9 * _DIAG)
 cr = FC.creases(_M)
 if cr.get('refused'):
     folds, crease_v = None, None
@@ -79,7 +81,8 @@ verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                resolution_floor=dict(closest_m=closest, cell_m=STEP, h_m=H_MED, ok=closest >= 1.5 * STEP),
                self_intersection=dict(verdict='PASS' if _si['n_crossing_pairs'] == 0 else 'FAIL', n_crossing_pairs=_si['n_crossing_pairs'],
                                       note=('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'a DRUM IS NOT CLOSED/MANIFOLD')
-                                           + ('' if not cr.get('refused') else '; the WELDED merged body has %d non-manifold edges' % _M.n_nonmanifold_edges),
+                                           + ('' if not cr.get('refused') else '; the WELDED merged body has %d non-manifold edges at a %.2f mm weld (1e-5 x the diagonal) and %d at 1e-9, so they are made by the weld, not by the model'
+                                              % (_M.n_nonmanifold_edges, 1e-5 * _DIAG * 1000.0, _M_TIGHT.n_nonmanifold_edges)),
                                       dup_verdict='PASS' if _si['n_duplicate_faces'] == 0 else 'FAIL', n_duplicate_faces=_si['n_duplicate_faces'],
                                       dup_note=None if _si['n_duplicate_faces'] == 0 else 'open fold item, the count moves 0 to 13 per drum with the inner ring count'),
                opening_line=depth_line,

@@ -714,3 +714,12 @@ READING: the phase is not the mechanism of the residual 2 (two working phases re
 the cut does not produce a solid at all - and it moves the duplicate count 10 to 20 and the placements 112 to 116. So the phase is a variable
 that must be chosen and printed (it is, as a declared row) and not one that can be left to a grid. The sheet's phase (0.00, the ring's own) is
 the best of the three that build: 2 non-manifold and 12 duplicates, against 2/20 at 0.25 and 4/10 at 0.50.
+
+### The residual 2 non-manifold edges are made by the WELD, not by the model
+Located by coordinate at formcheck1's own weld (1e-5 x the diagonal = 0.52 mm on this body): the welded body has 2 edges with more than two
+faces, and at 1e-9 the same body has 0 (all 123,153 edges carry exactly two faces). The sheet now says exactly that: "the WELDED merged body
+has 2 non-manifold edges at a 0.52 mm weld (1e-5 x the diagonal) and 0 at 1e-9, so they are made by the weld, not by the model". Same
+mechanism as the creases refusal: a coarse weld joins vertices that are distinct on a fold, and the join is what creates the extra faces on an
+edge. The stored mesh, drum by drum and merged, is closed and manifold.
+(`scripts/probe_weld_edges.py` also prints a 210-edge count at a GRID-rounding weld; that number is the rounding's artefact - a grid weld
+over-merges neighbouring vertices - and is not quoted as a finding. The FC.Mesh comparison at two tolerances is the evidence.)
