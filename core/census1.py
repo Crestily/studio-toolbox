@@ -74,9 +74,11 @@ for b in bones:
         print('  %-12s %-12s  no edges on its own sheet in the first quarter' % (b.name, b.parent), flush=True)
         continue
     c = ca[em]
+    # a section returns (half-width, half-height) and often a superellipse exponent as a third number - max() over the
+    # whole tuple picks the EXPONENT and reports every bone as 2.2 m across, which is what this column did first
     try:
-        sec = b.section(0.0)
-        r = float(np.max(sec)) if np.ndim(sec) else float(sec)
+        arr = np.atleast_1d(np.asarray(b.section(0.0), float)).ravel()
+        r = float(np.max(arr[:2])) if arr.size >= 2 else float(arr[0])
     except Exception:
         r = float('nan')
     rate = float((c > 25).sum()) / len(c)
