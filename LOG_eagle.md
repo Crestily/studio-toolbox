@@ -2806,3 +2806,19 @@ centre rectrix with r = 4.37 mm the best case is k=2 at 0.67 cells. A CONSTRUCTI
 NOT A CONSTRUCTION, and a ring there would have looked like a fix. The tip goes on the sheet as an ACCEPTED SINGULARITY
 beside the accepted creases, with its number (0.14 mm = 0.01 cells, triangles down to 0.4 deg on the outer rectrices,
 0.18 deg on the primary).
+
+## The exact instrument is the standing one, and its dependency is recorded (Saturday 5 December, 08:18)
+
+STANDING INSTRUMENT FOR CLOSURE CLAIMS ACROSS THE TOOLBOX, not just for the eagle: exact polygon-boolean coverage in
+core/fanexact1.py - project the faces onto the surface's own plane, union them, uncovered = the union's own exterior minus
+the union - validated against a case with a KNOWN uncovered area before use (square annulus, hole 4 x 4 = 16.0000, got
+16.0000 to 1e-9). The raster (core/fancover1.py, FPXM) is kept as a CONSISTENCY CHECK and named as one.
+
+THE RASTER ERRS IN BOTH DIRECTIONS: 2.485 mm2 low at 0.4 mm/px and 0.615 mm2 high at 0.1 mm/px on 46,142 mm2. A
+ONE-DIRECTIONAL ERROR WOULD HAVE BEEN A DIFFERENT FINDING - a bias, not quantisation - and it is the reason the agreement
+is credible.
+
+THE DEPENDENCY IS PART OF THE INSTRUMENT. shapely 2.1.2 is now recorded in DEPENDENCIES.md at the repo root with the
+packages the rest of the tree needs, and core/fanexact1.py raises a named SystemExit when shapely is missing. There is
+deliberately NO FALLBACK to the raster: a fallback that produces a plausible number is worse than an import error, and the
+raster is the instrument this one exists to check rather than a substitute for it.

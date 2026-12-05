@@ -9,8 +9,16 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [ROOT, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
 import numpy as np
 import scenes.eagle as E
-from shapely.geometry import Polygon
-from shapely.ops import unary_union
+# THE DEPENDENCY IS PART OF THE INSTRUMENT: shapely 2.1.2, not installed in a fresh box by default. An instrument whose
+# dependency is not recorded cannot be rebuilt, and a silent fallback to the raster would produce a plausible number from
+# the very code path this instrument exists to check. So it fails loudly and names the requirement.
+try:
+    import shapely
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+except ImportError:                     # pragma: no cover
+    raise SystemExit('fanexact1: needs shapely (validated on 2.1.2). Install it: pip install shapely==2.1.2. '
+                     'There is deliberately NO fallback: the raster is the instrument this one checks, not a substitute.')
 
 def plane():
     p0 = np.array(E.TAIL_BASE); p1 = np.array([-0.410, 0.0, 0.108]); p1 = p0 + (p1 - p0) * E.TAIL_SCALE
