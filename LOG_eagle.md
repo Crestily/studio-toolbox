@@ -1130,3 +1130,23 @@ test's 9 of 416 was a membership test on an object whose inside was undefined - 
 printing the estimate, the ceiling and the two measured points: 0.31 M px renders here in 63 s, 3.24 M px is killed by
 the box at exit 137 with nothing on stdout and no file. A silent death is worse than a refusal, and the ceiling is
 provisional between two measured points rather than derived.
+## THE REAL GAP IS THAT THE TOOLBOX HAS NO THIN-SHELL OPERATOR, SO EVERY SCENE WRITES ONE AND THEY ARE BOTH WRONG
+
+The row probe's vanes are built by a SECOND closed-shell helper, in `scenes/feather_row.py`, and it is wrong in a
+different way from `eagle._vane`: it closes only the two i-direction rims and never closes the j=0 and j=nv-1 sides at
+all, so its "closed thin shell" is an open sleeve. `bool1.inside` refuses it by name rather than answering:
+
+    bool1.InsideUncontrolled: a point stepped 1-5 percent of a face width inward from the largest face does NOT read as
+    inside (inverted orientation?); the test cannot distinguish its own control, so no count from it is a measurement
+
+That is the anti-clip behaviour working exactly as it should, and it settles the 9 of 416: the number was never a
+measurement, because the object it was asked about had no inside.
+
+So the finding is not that an engine is broken. **`inherit1.from_carrier` returns grids, and turning a grid into a closed
+thin solid is 20 lines that every scene writes for itself - and both copies in this repo are wrong.** The toolbox owns the
+surface and owns the boolean, and it owns nothing that joins them. A `sheet_from_grid(P, N, thickness)` in core, with
+`bool1.validate` and a signed-volume check in its own test, would have caught both faults before either scene existed.
+
+The check that finds it in one line is the signed volume: a closed, consistently wound solid has positive volume equal to
+its area times its thickness, and a 1 m x 1 m x 1.2 mm sheet reads 1.2e6 mm3 when it is right and 4.0e5 when two rim
+loops are backwards.
