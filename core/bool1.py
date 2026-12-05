@@ -14,7 +14,7 @@ coplanar same/opposite); kept pieces are welded and T-junctions are repaired so 
 Limits: inputs must be closed and outward oriented per shell (orient() fixes sign per shell); cutters in a list should
 not overlap each other unless union_many is used first (done automatically when their boxes overlap).
 """
-import warnings, weakref
+import os, warnings, weakref
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix
@@ -919,6 +919,64 @@ def _piece_in_face(V, tri, face, tol):
     return bool((((S >= -tol).all(1)) | ((S <= tol).all(1))).all())
 
 
+def _retriangulate_pair(tr, st):
+    """LOCAL RETRIANGULATION OF A REFUSED PAIR (main, 7:15 AM). A piece refused by the `dupe_directed_edge` clause collided on ONE
+    directed edge with a piece this pass already added. Those two triangles share that edge and lie on opposite sides of it, so
+    together they are a quadrilateral, and the collision exists only because the shared edge is the diagonal. Retriangulating the quad
+    along its OTHER diagonal covers exactly the same region with two triangles that do not use the shared directed edge, so the patch
+    is placed and nothing is invented: every vertex used is already in the two pieces. Measured at 6:10 AM: the refused piece was
+    (387, 380, 376) at 2.357716305307e-06, coplanar with its face to 1e-18 and inside it to 4e-4 barycentric, vetoed by the sliver
+    (387, 380, 386) at 1.083452234792e-09 sharing the directed edge (387, 380).
+
+    The colliding piece's own entries have to leave the pass sets BEFORE the replacement is checked: two of the replacement's three
+    edges per side ARE the colliding piece's edges (b->d and d->a below), so checking against the unmodified sets rejects every
+    replacement for a reason the replacement itself removes. Measured 7:17 AM: with that ordering bug all 154 refusals in perm were
+    declined (122 directed-edge clashes, 46 key clashes)."""
+    _ds = [(int(tr[_i]), int(tr[(_i + 1) % 3])) for _i in range(3)]
+    _tr = os.environ.get('RT_TRACE')
+    for _de in _ds:
+        if _de not in st['newdir']: continue
+        _src = st['newdirsrc'].get(_de)
+        if _src is None: continue
+        a, b = int(_de[0]), int(_de[1])
+        _c = [int(x) for x in tr if int(x) not in (a, b)]
+        _d = [int(x) for x in _src[1] if int(x) not in (a, b)]
+        if len(_c) != 1 or len(_d) != 1: continue
+        c, d = _c[0], _d[0]
+        if len({a, b, c, d}) < 4: continue                    # a quad needs four distinct vertices
+        _m = tuple(int(x) for x in _src[1])
+        mk = (min(_m), int(np.median(_m)), max(_m))
+        pos = st['newpos'].get(mk)
+        if pos is None: continue
+        t1 = (c, b, d); t2 = (c, d, a)
+        k1 = (min(t1), int(np.median(t1)), max(t1)); k2 = (min(t2), int(np.median(t2)), max(t2))
+        _me = [(_m[_i], _m[(_i + 1) % 3]) for _i in range(3)]
+        _held = {}
+        for _e in _me:
+            if st['newdirsrc'].get(_e) == _src:
+                _held[_e] = st['newdirsrc'].pop(_e)
+                st['newdir'].discard(_e)
+        st['newk'].discard(mk)
+        _e1 = [(t1[_i], t1[(_i + 1) % 3]) for _i in range(3)]
+        _e2 = [(t2[_i], t2[(_i + 1) % 3]) for _i in range(3)]
+        if k1 in st['newk'] or k2 in st['newk'] or any(_e in st['newdir'] for _e in _e1 + _e2):
+            for _e, _v in _held.items():
+                st['newdir'].add(_e); st['newdirsrc'][_e] = _v
+            st['newk'].add(mk)
+            if _tr: print('RTD clash %s %s' % (t1, t2), flush=True)
+            continue
+        st['new'][pos] = t1
+        st['new'].append(t2); st['new_face'].append(st['new_face'][pos])
+        for _k2, _t2 in ((k1, t1), (k2, t2)):
+            st['newk'].add(_k2); st['newsrc'][_k2] = (_src[0], _t2)
+            for _e in [(_t2[_i], _t2[(_i + 1) % 3]) for _i in range(3)]:
+                st['newdir'].add(_e); st['newdirsrc'][_e] = (_src[0], _t2)
+        st['newpos'][k1] = pos; st['newpos'][k2] = len(st['new']) - 1; st['newpos'].pop(mk, None)
+        if _tr: print('RT ok %s -> %s %s' % (tr, t1, t2), flush=True)
+        return True
+    return False
+
+
 def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
     # A PASS THAT GIVES UP MUST SAY SO (main, 2:17 AM). The loop used to leave through the same `break` for a closed body and for one
@@ -982,6 +1040,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 _de = (int(_tr[_i]), int(_tr[(_i + 1) % 3])); _dir.add(_de); _by_dir.setdefault(_de, int(_fi))
         _orig_key, _orig_dir = dict(_by_key), dict(_by_dir)
         _newk, _newdir = set(), set(); _newsrc = {}; _newdirsrc = {}
+        _newpos = {}                                          # key -> position in `new`, so a refused pair's committed piece can be replaced in place
         _ecnt = {}
         for _fi in np.nonzero(keep)[0]:
             _tr = F[_fi]
@@ -1021,6 +1080,15 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 # narrowing does not.
                 _clause = 'key' if _k in _newk else ('directed_edge' if any(_de in _newdir for _de in _ds) else None)
                 if _clause is not None:
+                    if os.environ.get('RT_TRACE'):
+                        print('RT clause=%s face=%s piece=%s ndir=%d' % (_clause, tuple(int(x) for x in F[f]), tuple(int(x) for x in tr), len(_newdir)), flush=True)
+                    if RETRIANGULATE_REFUSED_PAIR and _clause == 'directed_edge':
+                        if _retriangulate_pair(tr, dict(newk=_newk, newdir=_newdir, newsrc=_newsrc, newdirsrc=_newdirsrc,
+                                                       newpos=_newpos, new=new, new_face=new_face)):
+                            if os.environ.get('RT_TRACE'): print('RT ok %s' % (tuple(int(x) for x in tr),), flush=True)
+                            FIX_LAST.setdefault('retriangulated_pairs', []).append(
+                                dict(face=tuple(int(x) for x in F[f]), piece=tuple(int(x) for x in tr)))
+                            continue
                     _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause); _why_f.append(_why)
                     FIX_LAST.setdefault('stuck', []).append(dict(clause=_clause, tri=tuple(int(x) for x in tr), face=tuple(int(x) for x in F[f]),
                         edges=[(min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])), _ecnt.get((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), 0)) for _i in range(3)]))
@@ -1056,7 +1124,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     for _de in _ds:
                         if _de in _orig_dir: _hit = _orig_dir[_de]; break
                 if _hit is None:
-                    _newk.add(_k); _newdir.update(_ds); _newsrc[_k] = (f, tr)
+                    _newk.add(_k); _newdir.update(_ds); _newsrc[_k] = (f, tr); _newpos[_k] = len(new)
                     for _de in _ds: _newdirsrc[_de] = (f, tr)
                     for _i in range(3):
                         _u = (min(tr[_i], tr[(_i + 1) % 3]), max(tr[_i], tr[(_i + 1) % 3]))
@@ -2552,6 +2620,12 @@ AUTO_VERIFY_TOL = 3e-4
 # and never fails is a line everyone learns to read past - that is how the 2.355e-02 stayed invisible. A number nobody is required to
 # act on is not a check.
 UNRECORDED_SURFACE_REFUSES = False   # 2026-12-05: prints. FLIP TO TRUE when the cause is located and the pinned residue is zero.
+RETRIANGULATE_REFUSED_PAIR = False  # 2026-12-05 7:20 AM: a piece refused by the dupe clause on ONE directed edge is retriangulated
+                                   # together with the piece it collided with, along the quad's other diagonal. Same region, no vertex
+                                   # invented, and the shared directed edge is gone. MEASURED 7:20 AM AND SHIPPED OFF: it fires 260 times on
+                                   # perm and takes that operand from 4 boundary edges to 814, because the vetoing sliver is 2000 times
+                                   # smaller and does not sit beside the refused piece. The refusal is still topological, the piece is
+                                   # still valid, and the veto belongs to the sliver-height rule (shape 2), not here. See LOG 7:20 AM.
 RECORD_DUPE_GEOMETRY = False      # 2026-12-05 6:08 AM: DIAGNOSTIC. Records the refused piece's coordinates, the piece it matched
                                   # and the face it came from, in the pass frame at the moment of the refusal. Off by default.
 REFUSE_UNCOVERED_COMMIT = False   # 2026-12-05 6:00 AM: a pass that would commit a body with a face uncovered and unexempted returns

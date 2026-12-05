@@ -5250,3 +5250,42 @@ TWO INSTANTS, NOT TWO MEASUREMENTS. The loss record's measure for face (376, 387
 frame at the moment the clause fired is 3.917163176034e-06. The record was taken before the face was re-split, the second after. They
 are different instants of one face and neither is wrong. Nobody should reconcile them into a single number later: the hole's area on
 the committed body matched the RECORD's value, and that match is what made the removal identification exact.
+
+## 7:20 AM - THE LOCAL RETRIANGULATION: BUILT, MADE TO FIRE, MEASURED WORSE, SHIPS OFF
+
+Main authorised this at 7:15 AM: retriangulate the refused patch without the sliver's apex 380, using 386, which is already on the
+patch's boundary, so no vertex is invented. It is built (`_retriangulate_pair`, flag `RETRIANGULATE_REFUSED_PAIR`, ships False) and it
+does not work. Two measurements, both on `test_bool1_perm.py`, this tree, this session.
+
+WHAT IT DOES. When the `dupe_directed_edge` clause fires, the refused piece and the piece it collided with share exactly one directed
+edge and together form a quadrilateral; the collision exists only because the shared edge is the quad's diagonal. The helper replaces
+the colliding piece, in place, with the two triangles of the OTHER diagonal, and moves the pass sets (`_newk`, `_newdir`, `_newsrc`,
+`_newdirsrc`, `_newpos`) with it. No vertex is created; every vertex comes from the two pieces.
+
+FIRST VERSION FIRED ZERO TIMES, AND THAT WAS MY BUG, NOT GEOMETRY. It checked the replacement against the pass sets BEFORE taking the
+colliding piece's own entries out of them. Two of each replacement triangle's three edges are the colliding piece's own edges, so the
+check rejected every replacement for a reason the replacement itself removes. Measured: 154 clause fires in perm, 0 replacements,
+declined 122 on a directed edge and 46 on a key. With the ordering fixed the same operand fires 260 replacements.
+
+THE MEASURED RESULT WITH IT FIRING: perm goes from 4 boundary edges to 814. `bool1.intersect result is not a valid solid after
+retries: 0 non-manifold edges, 0 edges with inconsistent winding, 814 boundary edges (holes)`. So the pair retriangulation does not
+close the one loop; it destroys the pass's patch everywhere. The flag ships False and the five pins below are measured on that tree.
+
+WHY, AS A HYPOTHESIS WITH ITS INSTRUMENT NAMED. A quad retriangulation is only meaningful when the two triangles lie on OPPOSITE sides
+of the shared edge. This sliver's height is of order 2e-7 against a weld tolerance of 1.433e-06 (scale 0.477662, tol 4.777e-10), and
+its apex 386 was measured coplanar with the refused piece to 1.1e-18, i.e. in the same plane. If it is also on the same SIDE, the
+"quad" is not simple and its other diagonal produces pieces that overlap the neighbours - which is what 814 boundary edges looks like.
+The two candidate explanations are (a) the quad is not proper, (b) the replacement flips the sliver's edges relative to its
+neighbours. The next instrument decides between them and it is cheap: signed areas and face normals of the two replacement triangles
+and of the four neighbours at the hole, at the moment the clause fires. Nobody should read 814 as proof of either yet.
+
+WHAT THIS DOES NOT CHANGE. The clause, the commit refusal and `UNRECORDED_SURFACE_REFUSES` are untouched. The refusal is still purely
+topological and the piece is still geometrically valid (2.357716305307e-06, coplanar to 1e-18, inside its face to 4e-4 barycentric).
+
+WHAT IT MEANS FOR THE TWO SHAPES. Shape 1, the pair retriangulation, is now measured and closed: it cannot carry the veto, because the
+piece it wants to pair with is 2000 times smaller and does not sit beside it. Shape 2, the sliver-height rule, is where the veto
+actually lives, and this measurement is one more reason it is the load-bearing one: a piece whose own height is below wtol is not a
+neighbour, it is a residue, and pairing with it is not a retriangulation of the region.
+
+INSTRUMENT: `RT_TRACE=1` prints every clause fire, every declined replacement with its reason, and every replacement made. Off by
+default; it prints nothing in a normal run.
