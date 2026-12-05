@@ -2980,3 +2980,23 @@ two heads are hard to tell apart at this framing. It is NOT a measurement of the
 the poll - it sits at the top-left edge of the frame - so the numbers stay the numbers (head6) and this image does not
 compete with them. If the default moves after the morning message, the re-render should frame the poll directly, at a
 distance and angle chosen for it, and it should be a new pass with its own hash.
+
+## 2026-12-04 21:26 - The collar is closed: measured, recommended on the numbers, and NOT TAKEN because it does not reach the deliverable
+
+DECISION, and it is the main agent's: THE DEFAULT DOES NOT MOVE. A trade that is real in the numbers and invisible in
+the picture is not worth moving a scene default, re-rendering every body built from it and re-making the head's
+pictures. HCOLLAR_D 0.020 stays a MEASURED, RECOMMENDED, NOT-TAKEN setting: recommended on A and B (18.0 mm and 26
+edges against 20.0 and 30), not taken because two inspected renders at the same framing could not be told apart. That
+is a complete close and it is better than either applying it or leaving it undecided.
+
+AND IT REFRAMES THE POLL. If eight millimetres of the bulge is invisible in a render, the bulge was never the visible
+problem - the effort spent reducing it was effort spent on a number rather than on a look. Entry 2 (a) is CLOSED on
+that basis: the poll is 26 mm of collar plus 14 mm of legitimate skull, the collar's upper half is load-bearing at the
+head-neck joint as a PRESENCE (43 edges without it, about 25 at any reduced depth), and reducing it buys a number
+nobody can see. The next question in entry 2 is (b), the muzzle as a LENGTH rather than a profile.
+
+THE MEMORY CEILING DECIDED A FRAME TONIGHT, and it is the second time tonight a memory bound has decided something:
+shade1 refused the 900x700 close-up with "estimated peak 1293 MB (61126 original + 1500000 resampled points, 900x700
+at ss=2) exceeds 85% of the 1481 MB available - REFUSED rather than risk a silent SIGKILL", and the pair was rendered
+at 700x560 instead. A REFUSAL WITH ITS NUMBER IS A MEASUREMENT; a SIGKILL would have been an empty file and no reason.
+Logged beside the stair's ceiling because the same constraint will bind again before morning.
