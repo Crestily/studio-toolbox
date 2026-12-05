@@ -1450,3 +1450,30 @@ THE LAWS, three of them, all from tonight and all about instruments rather than 
 core/sizecheck1.py is the size-check wrapper: four offsets, every reading printed, then the mean
 with its spread and the tolerance beside it. It changes how a check CALLS mesh_extract and nothing
 inside it.
+
+## The claw, re-bisected, and what the integer-landing means
+
+  claw's hoof sole at z = 1 mm   BISECTED 91.541 x 83.001 mm   the 0.5 mm sample grid said 91.0 x 83.0
+  claw tip along its own axis    material ends +0.432 mm past the last control point (bisected to 1 um)
+  half-width 1 mm behind the tip 1.000 mm (bisected outward in z, 0.2 mm steps)
+
+The sole is 91.5 x 83.0, ratio 1.102, and it stands as a FIELD number. The tip stands at the field
+level at +0.432 mm; the mesh's 0.45 mm stays on probation.
+
+WHY SOME BISECTED NUMBERS LAND ON INTEGERS AND OTHERS DO NOT. 83.001 and 132.001 are the
+bisection tolerance above integers because those extremes are FLAT EDGES - a straight side is
+found exactly by sampling at any phase. 150.063, 147.559 and 91.541 are not near integers because
+those extremes are TANGENT POINTS, where the sampled reading can be short by up to half the sample
+spacing. The claw moved most (91.0 to 91.541) because its tangent is the sharpest of the three.
+
+SO THE METHOD'S CONDITION, stated so it survives a third body: A COARSE LOOK AT SPACING s FOLLOWED
+BY BISECTION IS EXACT WHEN s IS SMALL AGAINST THE RADIUS OF CURVATURE AT THE EXTREME, AND SHORT BY
+UP TO s/2 WHEN IT IS NOT. A coarse search to point and an exact solve to finish is phase-free; a
+coarse search alone inherits the coarse grid.
+
+AND THE CLAW'S CAP IS THE OPERATOR CHOOSING FROM THE GEOMETRY: the claw's section is 5.6 per cent
+off the ellipse of its bounding box (n = 2.30), so core41 refuses the half-ellipsoid dome beyond a
+1 per cent tolerance and builds the SECTION-FOLLOWING cap instead, printing why. That is the right
+cap for a claw and nobody asked for it by name - a second, independent demonstration of the
+general-primitive condition: the claw got a cap that follows its own section without being told it
+was a claw.
