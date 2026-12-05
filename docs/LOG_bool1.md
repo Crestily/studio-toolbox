@@ -6130,3 +6130,30 @@ NUMBERS THIS ITEM IS JUDGED BY, all on the chair lane's hub+arm repro at the nom
    after t-junctions:  3 boundary edges  <- THE ACCEPTANCE NUMBER AT THE NOMINAL POSITION
    open edges with a matching partner: 251 of 251 (offset median 0.00 tol, max 9.90 tol)
    operands: hub 480 faces 0/0/0, arm 1248 faces 0/0/0
+## 9:36 AM - DETERMINISM: hub+arm is bit-identical across runs, and my "spread" was retries, not run-to-run variation
+
+Main flagged that a nondeterministic boolean makes every number in this lane a lottery, and asked for the hash-seed test first.
+
+TEST: hub+arm at the nominal position, three runs with PYTHONHASHSEED=0 and three with it unset, comparing not just the final
+verdict but the whole weld sequence (faces, boundary edges) of every weld call in the run.
+
+   seed 0  : hash b6b72ef351, b6b72ef351, b6b72ef351
+   unset   : hash b6b72ef351, b6b72ef351, b6b72ef351
+   sequence: (480,0) (1248,0) (480,0) (1248,0) (480,0) (1248,0) (1845,323) (480,0) (1248,0) (480,0) (1248,0) (1842,316)
+             (480,0) (1248,0) (480,0) (1248,0) (1845,313) (480,0) (1248,0) (480,0) (1248,0) (1841,319) (480,0) (1248,0)
+             (480,0) (1248,0) (1846,314) (480,0) (1248,0) (480,0) (1248,0) (1827,303) (480,0) (1248,0) (480,0) (1248,0)
+             (1808,280) (480,0) (1248,0) (480,0) (1248,0) (1797,267) (480,0) (1248,0) (480,0) (1248,0) (1781,251)
+   verdict: OutputError, 3 boundary edges, in all six runs.
+
+CONCLUSION: deterministic on this case, and the hash seed is irrelevant. The "spread" I reported (267 on one retry, 251 on
+another, weld-out 267-319 on 1787-1846 faces) is NOT run-to-run variation - it is the RETRY LOOP: each of the six attempts
+perturbs the operands and produces a different weld count, deterministically. My earlier phrasing ("251 on the previous retry")
+invited exactly the reading main took, and the correct statement is: the same run, six attempts, six different counts, all
+reproducible.
+
+So the numbers stand, with the retry number attached to each: 3 boundary edges at the nominal position (final attempt), 251
+after weld on attempt 6 and 267 on attempt 5, 5571 open split edges on 1857 faces, 251 of 251 open edges with a matching partner.
+Every one of them reproduces from a fresh process with any hash seed.
+
+PIN TO ADD with the next change: run the case twice in one process and assert the two results are identical, so determinism is a
+pinned property and not a one-night observation.
