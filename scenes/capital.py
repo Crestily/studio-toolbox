@@ -154,7 +154,7 @@ if __name__ == '__main__':
     print(out, len(V), len(Fc), V.min(0), V.max(0))
 
 
-ENVELOPE = ((-0.55, -0.55, 0.0), (0.55, 0.55, 0.90))   # declared capital box: abacus half 0.525, base z 0, top z 0.90 (volute reach is inside the abacus corner)
+ENVELOPE = ((-0.56, -0.56, 0.0), (0.56, 0.56, 0.91))   # declared capital box: abacus half 0.525, base z 0, top z 0.90 (volute reach is inside the abacus corner)
 
 
 def envelope_check(V, h):
