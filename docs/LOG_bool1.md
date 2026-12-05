@@ -5545,3 +5545,47 @@ before anything else is built on this rule.
 
 ALSO: docs/ELIMINATED_bool1_hole.md now exists, one line per dead branch with the measurement that killed it, so the next window does
 not re-test any of them.
+
+## 8:28 AM - THE SEQUENCE: THE PIECES DO NOT FLIP OWNER. ONE LINE, AS ASKED: THE CASCADE IS NOT AN OSCILLATION.
+
+Instrument: every decision in `_fix_tjunctions` recorded as (round, the decided face's centroid rounded to 1e-6, 'add'|'refuse'), flag
+off and on, all twelve steps. A SITE is one rounded centroid; RE-DECIDED means the site was decided in more than one round; OWNER
+FLIPPED means its outcome was 'add' in one round and 'refuse' in another.
+
+                          decisions  distinct sites  re-decided  owner flipped  max rounds
+(0,1,2) s1  off              676        302             0            0            5
+(0,1,2) s2  off             1750        383             4            1           22
+(0,2,1) s1  off              231        106             2            1            6
+(0,2,1) s2  off             2822        628             3            0           12
+(1,0,2) s1  off              674        300             0            0            5
+(1,0,2) s2  off             1732        385             3            1           14
+(1,2,0) s1  off              694        315             0            0            5
+(1,2,0) s2  off             1772        397             2            0           14
+(2,0,1) s1  off              285        111             6            0           11
+(2,0,1) s2  off             2856        623             5            0           24
+(2,1,0) s1  off              692        311             0            0            5
+(2,1,0) s2  off             1778        393             2            0           22
+with the rule on, the same twelve rows move by at most 4 in re-decided (worst 26 in (0,1,2) s2) and owner flipped stays 0 or 1.
+
+SO: re-decisions across rounds are 0 to 6 in the baseline and owner flips are 0 or 1. The pieces do not flip owner back and forth, and
+the passes are not re-deciding the same region to different outcomes. The 753 changed edges are therefore not an oscillation, and the
+missing rule is NOT a termination or ownership-stability condition.
+
+WHAT THE LARGE NUMBERS ARE, since they would otherwise be misread: the "sites with 3 or more decisions" column (22 to 588) is almost
+entirely WITHIN one round - one face emits several pieces, all recorded at that face's centroid - which is why max rounds reaches 24
+while re-decisions across rounds stays at single digits. Two different populations under one instrument, and only the second one is
+about oscillation.
+
+THE CLEAN CASE MAIN POINTED AT: (2,1,0) step 1 is 692 decisions, 311 sites, 0 re-decided, 0 flipped, 0 open edges, 0 changed edges, and
+IDENTICAL with the flag on. It is clean because no residue swap fires there at all (0 swaps in the 8:24 AM table). So it is not a case
+where the rule's mechanism can be read; it is a case the rule does not touch, which is why it changes nothing.
+
+MAIN'S OBJECTION TO THE REGISTER, ANSWERED IN WRITING BEFORE ANY CODE: it is a good objection and it kills the version I proposed. A
+register keyed on "the region a refusal leaves uncovered" would be filled at the moment of the decision with a region the pipeline has
+guessed at, because the hole appears one to a hundred residue-lengths away. What the decision DOES know exactly is the set of EDGES it
+takes out of the body: a refusal removes a piece's three edges, a residue swap removes the residue's three edges. So the debt has to be
+over edges and it has to be attached to the decision that removed them: each refusal records the edges it removed, and the pass end
+asks of each of those edges whether it still has two owners. If it does, the debt is settled by whatever was placed; if it does not, that
+specific refusal owes, and the pass re-proposes at that edge. That is localizable at the decision, it names the decision that owes, and
+it is not the same thing as the open-edge count, which says that something is open and not who took it away. Nothing is built this
+window.

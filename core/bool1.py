@@ -1087,6 +1087,7 @@ def _retriangulate_pair(tr, st):
     return False
 
 
+DECISIONS = []      # 8:29 AM, the cascade instrument: (round, face centroid rounded to 1e-6, 'add'|'refuse') per decision
 RES_SITES = []      # 8:22 AM, the attribution instrument: one record per residue swap attempt in the pass now running
 RES_REPORT = []     # one record per pass that left open edges or made swap attempts
 
@@ -1104,7 +1105,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     _losses = []; _losses_committed = []   # losses are recorded mid-loop and DECIDED at pass end, against the committed body
     _Apass0 = 0.5 * float(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum()) if len(F) else 0.0
     _F0 = F.copy(); _F0row = {tuple(sorted(int(x) for x in t)): i for i, t in enumerate(F)}   # the pass's own input, kept for the full accounting
-    for _ in range(rounds):
+    for _rd in range(rounds):
         d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
         key = u[:, 0].astype(np.int64) * len(V) + u[:, 1]
         uk, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
@@ -1210,6 +1211,8 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                             FIX_LAST.setdefault('retriangulated_pairs', []).append(
                                 dict(face=tuple(int(x) for x in F[f]), piece=tuple(int(x) for x in tr)))
                             continue
+                    if os.environ.get('DEC_TRACE'):
+                        DECISIONS.append((int(_rd), tuple(np.round(np.asarray(V[F[f]], float).mean(axis=0), 6)), 'refuse'))
                     _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause); _why_f.append(_why)
                     FIX_LAST.setdefault('stuck', []).append(dict(clause=_clause, tri=tuple(int(x) for x in tr), face=tuple(int(x) for x in F[f]),
                         edges=[(min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])), _ecnt.get((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), 0)) for _i in range(3)]))
@@ -1252,6 +1255,8 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                         _ecnt[_u] = _ecnt.get(_u, 0) + 1
                     _have.add(_k)
                     for _de in _ds: _dir.add(_de)
+                    if os.environ.get('DEC_TRACE'):
+                        DECISIONS.append((int(_rd), tuple(np.round(np.asarray(V[F[f]], float).mean(axis=0), 6)), 'add'))
                     new.append(tr); new_face.append(f); continue
                 # THE COLLISION IS A DECISION, NOT A REFUSAL (main, 6:10 PM). The new triangle inherits the winding of the face it
                 # was cut from, so it always agrees with its own piece; the disagreement lives in the EXISTING face E. E belongs on
