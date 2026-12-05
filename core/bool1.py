@@ -1271,6 +1271,101 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
                 sliver_width_range=((float(sliv_w.min()), float(sliv_w.max())) if len(sliv_w) else (0.0, 0.0)))
 
 
+def resolve_fold_flaps(M, max_rounds=4):
+    """Remove a CLOSED ZERO-THICKNESS APPENDAGE and retriangulate its footprint. Found from the DEFECT, not from a coincidence bucket:
+    a fold pair (two faces, opposite normals, one shared edge) is normally load-bearing topology and must be moved, not cut. The one
+    case that can be cut is when the two faces' OTHER edges each land on the SAME pair of outer faces - then the pair is a flap sewn
+    onto the surface along both outer edges, the surface is doubled there, and removing the pair leaves a four-edge hole bounded by
+    those outer faces. The hole is retriangulated with the diagonal that does not already exist as an edge (choosing the existing one
+    would put four faces back on the defect edge), and each new triangle is wound to agree with the faces across its boundary edges.
+    Volume-preserving by construction: the pair is coincident, so it encloses nothing.
+
+    Why the defect and not coincident_face_report: measured 5:26 PM, the flap's two faces are NOT a coincidence candidate at all - their
+    centroids are further apart than the coincidence tolerance and their vertex sets differ, so the report never nominates them, and they
+    are in neither 'fold' (their areas differ by 12%) nor 'partial'. The signature that identifies them is topological: two faces on one
+    over-used edge whose outer edges land on the same two faces. Measured 5:21 PM on the four-blade eagle crossing result: 25694
+    [6281,6282,12766] and 25695 [6281,12766,6283], outer neighbours 25564 and 25446 on both sides, boundary loop 6281-6282-12766-6283.
+    Returns (V, F, n_resolved)."""
+    V, F = _asmesh(M)
+    if len(F) < 5: return V, F, 0
+    emap = {}
+    for fi, t in enumerate(F):
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            emap.setdefault((min(a, b), max(a, b)), []).append(int(fi))
+    tri = V[F]
+    pairs = []
+    for e, lst in emap.items():
+        if len(lst) > 2:
+            for a in range(len(lst)):
+                for b in range(a + 1, len(lst)):
+                    pairs.append((lst[a], lst[b], e))
+    drop = set(); add = []
+    for f1, f2, shared_edge in pairs:
+        if f1 in drop or f2 in drop: continue
+        e1 = [(min(a, b), max(a, b)) for a, b in ((F[f1][0], F[f1][1]), (F[f1][1], F[f1][2]), (F[f1][2], F[f1][0]))]
+        e2 = [(min(a, b), max(a, b)) for a, b in ((F[f2][0], F[f2][1]), (F[f2][1], F[f2][2]), (F[f2][2], F[f2][0]))]
+        shared = set(e1) & set(e2)
+        if len(shared) != 1 or shared_edge not in shared: continue
+        n1 = np.cross(tri[f1][1] - tri[f1][0], tri[f1][2] - tri[f1][0])
+        n2 = np.cross(tri[f2][1] - tri[f2][0], tri[f2][2] - tri[f2][0])
+        if float(n1 @ n2) >= 0.0: continue
+        outer = [e for e in e1 if e not in shared] + [e for e in e2 if e not in shared]
+        nb = []; ok = True
+        for e in outer:
+            others = [g for g in emap.get(e, []) if g not in (f1, f2)]
+            if len(others) != 1: ok = False; break
+            nb.append(others[0])
+        if not ok or len(set(nb)) != 2: continue
+        loop = [outer[0][0], outer[0][1]]; rest = outer[1:]
+        while rest:
+            for i, e in enumerate(rest):
+                if e[0] == loop[-1]: loop.append(e[1]); rest.pop(i); break
+                if e[1] == loop[-1]: loop.append(e[0]); rest.pop(i); break
+            else: ok = False; break
+        if not ok or len(loop) != 5 or loop[0] != loop[-1]: continue
+        quad = loop[:4]
+        if len(set(quad)) != 4: continue
+        def free(d):
+            return len(emap.get((min(d), max(d)), [])) == 0
+        def min_area(ts):
+            return min(float(np.linalg.norm(np.cross(V[t[1]] - V[t[0]], V[t[2]] - V[t[0]])) / 2) for t in ts)
+        opts = [((quad[0], quad[2]), [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])]),
+                ((quad[1], quad[3]), [(quad[0], quad[1], quad[3]), (quad[1], quad[2], quad[3])])]
+        # TWO WAYS A FLAP CAN BE SEWN, and the measurement at 5:28 PM says which one this is. If a diagonal is free, the footprint is
+        # open and the pair is retriangulated into it. If BOTH diagonals already exist, the pair's four outer edges are already covered
+        # by its neighbours - the flap and those neighbours form a closed ZERO-VOLUME POCKET hung off the defect edge - and the repair is
+        # to remove the pocket, not to add anything. Measured: quad 6281-6282-12766-6283 with diagonal (6281,12766) carrying the four
+        # defect faces and diagonal (6282,6283) carrying the neighbours 25564 and 25446, whose only other edges are each other's. So the
+        # pocket is exactly {25694, 25695, 25564, 25446} and peeling it leaves edge (6281,12766) with 25283 and 25565, manifold.
+        opts = [o for o in opts if free(o[0]) and min_area(o[1]) > 0.0]
+        if opts:
+            diag, tris = max(opts, key=lambda o: min_area(o[1]))
+            ref = np.zeros(3)
+            for g in set(nb):
+                tg = tri[g]; ref += np.cross(tg[1] - tg[0], tg[2] - tg[0])
+            for t in tris:
+                g = np.cross(V[t[1]] - V[t[0]], V[t[2]] - V[t[0]])
+                add.append(t if float(g @ ref) >= 0.0 else (t[0], t[2], t[1]))
+            drop.add(f1); drop.add(f2)
+            continue
+        # peel: remove the pair, then any face left hanging on an edge that now has exactly one face
+        peel = {f1, f2}; frontier = {f1, f2}
+        while frontier:
+            nxt = set()
+            for g in frontier:
+                for a, b in ((F[g][0], F[g][1]), (F[g][1], F[g][2]), (F[g][2], F[g][0])):
+                    e = (min(a, b), max(a, b))
+                    rem = [h for h in emap.get(e, []) if h not in peel]
+                    if len(rem) == 1 and rem[0] not in peel:
+                        nxt.add(rem[0])
+            peel |= nxt; frontier = nxt
+        drop |= peel
+    if not drop: return V, F, 0
+    keep = [i for i in range(len(F)) if i not in drop]
+    F2 = np.vstack([F[keep], np.array(add, np.int64)]) if add else F[keep]
+    return V, F2, len(drop)
+
+
 def drop_doubled_sheets(M, pairs=None):
     """Drop both faces of a cancelling doubled-sheet pair ONLY when they are the same triangle with opposite winding - that is the
     one case where removing both is provably closed and volume-preserving. A coincident-but-not-identical pair is REFUSED and
@@ -1320,6 +1415,21 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     LAST.pop('reweld_mult', None); LAST.pop('fins_dropped', None); LAST.pop('retry_how', None)
     best = _bool_once(A, B, op, tol); bd = _defects(best) if len(best[1]) else 0; bd_raw = bd   # raw = before any repair; every
     # report quotes BOTH from here on: a filter reported as a fix makes the queue look shorter than it is.
+    if bd:
+        # ZERO-VOLUME POCKET PEEL, BEFORE THE LADDER. A closed zero-thickness pocket hung off an over-used edge (two opposite-facing faces
+        # whose outer edges are already covered by the same two neighbours) is a repair, not a nudge: it is taken only when it clears
+        # EVERY defect and changes the volume by less than 1e-9 relative, otherwise the ladder runs as before on the original result.
+        _v0 = volume(best)
+        Vp, Fp, _npeel = resolve_fold_flaps(best)
+        if _npeel:
+            cand = _compact(Vp, Fp) if '_compact' in globals() else (Vp, Fp)
+            _dv = abs(volume(cand) - _v0)
+            if _defects(cand) == 0 and _dv <= 1e-9 * max(abs(_v0), 1e-300):
+                LAST['pockets_peeled'] = _npeel; LAST['pockets_peeled_dv'] = _dv
+                if not QUIET_RETRY:
+                    print('bool1.%s: peeled %d face(s) of a closed zero-volume pocket on an over-used edge (raw defect %d, after peel 0), '
+                          'volume change %.1e of %.6e' % (op, _npeel, bd_raw, _dv, _v0), file=__import__('sys').stderr)
+                best = cand; bd = 0
     if bd == 0:
         # A CLEAN RESULT IS NOT A RESULT THAT NEEDS NO CLEANING: a fin (two faces on the same three vertices, opposite winding) is
         # perfectly manifold, so check() reports the result clean and the ladder below never runs the one step that removes it. Fin
@@ -1370,6 +1480,20 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
             r = _bool_once(A, B, op, tol, wmult=m)
             if len(r[1]) and _defects(r) == 0 and abs(volume(r) - v_first) <= OUTPUT_TOL_VOL * max(abs(v_first), 1e-300):
                 best, bd = r, 0; LAST['defects'] = 0; LAST['reweld_mult'] = m; break
+    if bd:
+        # the peel also runs on the LADDER's result: a nudge or re-weld can leave the pocket where the raw result did not have it, and the
+        # repair is valid on any result that carries the signature. Same two conditions as above, so it cannot mask a real defect.
+        _v0 = volume(best)
+        Vp, Fp, _npeel = resolve_fold_flaps(best)
+        if _npeel:
+            cand = _compact(Vp, Fp) if '_compact' in globals() else (Vp, Fp)
+            _dv = abs(volume(cand) - _v0)
+            if _defects(cand) == 0 and _dv <= 1e-9 * max(abs(_v0), 1e-300):
+                LAST['pockets_peeled'] = _npeel; LAST['pockets_peeled_dv'] = _dv; LAST['defects'] = 0
+                if not QUIET_RETRY:
+                    print('bool1.%s: peeled %d face(s) of a closed zero-volume pocket on the ladder result (raw defect %d, after peel 0), '
+                          'volume change %.1e of %.6e' % (op, _npeel, bd, _dv, _v0), file=__import__('sys').stderr)
+                best = cand; bd = 0
     if bd:
         msg = 'bool1.%s result is not a valid solid after retries: %s. Do not feed it to another boolean.' % (op, _describe(best))
         if len(best[1]):

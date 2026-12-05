@@ -1357,3 +1357,40 @@ absolute keeps all 120. The separation is the defence - two decades between what
 whatever scale it uses.
 
 A law applied one case too broadly costs more than a law that is missing. Apply this one only to absolute distances.
+
+## 5:26-5:31 PM - the zero-volume pocket peel: the four-blade pin is CLEAN, the chain's failure moves to step 4
+
+THE REPAIR, AND WHY IT IS NOT THE ONE PLANNED. The flap pair is NOT a coincidence candidate at all: 25694 and 25695 have centroids
+further apart than the coincidence tolerance and different vertex sets, so coincident_face_report never nominates them, and they sit in
+neither 'fold' (their areas differ by 12%) nor 'partial'. Driving the repair from the report was therefore impossible, and the first two
+attempts returned 0 resolved for exactly that reason. The signature that does identify them is topological: two OPPOSITE-FACING faces on
+one over-used edge whose four outer edges land on the SAME two neighbours.
+
+Measured geometry of the quad 6281-6282-12766-6283: BOTH diagonals already exist - (6281,12766) carries the four defect faces and
+(6282,6283) carries the neighbours 25564 and 25446 - and those two neighbours' only other edges are each other's. So the flap plus its
+two neighbours is a CLOSED ZERO-VOLUME POCKET hung off the defect edge: there is no free diagonal to retriangulate into, and none is
+needed. The repair is to PEEL the pocket: remove the pair, then remove any face left hanging on an edge that now has exactly one face,
+repeating until nothing hangs. Four faces leave and the defect edge keeps 25283 and 25565, which is manifold.
+
+RESULT ON THE FOUR-BLADE PIN (core/test_bool1_union_step.py):
+  before  25696 faces, non-manifold 1, inconsistent winding 2, boundary 0, volume 7.1306590195e-05
+  after   25692 faces, non-manifold 0, inconsistent winding 0, boundary 0, volume 7.1306590195e-05  (change 5.7e-16, i.e. zero)
+  the test now reports "union(A, B): 25692 faces, nm 0 flip 0 boundary 0 -> CLEAN" and ALL OK.
+
+WIRING: resolve_fold_flaps() runs in _bool2 twice - before the ladder, and again on the ladder's result (a nudge or re-weld can leave the
+pocket where the raw result did not have it). It is accepted only when it clears EVERY defect and changes the volume by less than 1e-9
+relative; otherwise the ladder runs on the original result exactly as before. RAW and post-peel counts are printed together
+("raw defect 3, after peel 0") and stored in LAST['pockets_peeled'].
+
+THE CHAIN: THE FAILURE MOVED, IT DID NOT DISAPPEAR. 64x18 lift 1.6, ten blades, drop_fins enabled:
+  step 3: the peel fires (raw defect 3 -> 0, volume change 2.0e-19 of 8.557341e-05) and the step is clean at 25938 faces
+  step 4: RAISED OutputError - 1 non-manifold edge, 2 edges with inconsistent winding (14.8 s)
+Before this change the same chain ran clean to step 6 and died at step 7. So the peel fixes the four-blade case and changes which repair
+path step 3 takes (it used to be cleared by a nudge of the cutter, which moves geometry and evidently papered over what step 4 now
+meets). The chain still does not complete, and the step-4 defect carries the same 1+2 signature but not necessarily the same pocket
+structure - that is the next measurement.
+
+TEST SET AFTER THE CHANGE: doubled, inside, fin, selfx, tangent ALL OK; subtract_monotone ALL OK (hollow-then-cut still refuses, 6.9 s);
+translation reports AT-FLOOR (its own rule: the canonicalised operands differ by 3.54e-15 relative against a derived floor of 3.55e-15,
+so the counts are not comparable and it is reported, not failed); stack fails on the 64x18 row, now at step 4. perm remains the
+known-failing by-design pin.
