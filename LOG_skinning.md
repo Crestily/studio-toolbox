@@ -573,3 +573,40 @@ from 'cone' to 'full' (deliberately, with the cone gate's 28.37 mm / 17.11 mm he
 The scene does not pin it, so the object changed under the scene. The only reason that is explainable at all is that
 every run prints `tip_search=` from the module global. **A default is part of the configuration even when the scene never
 touched it, and a config line that reads the wrong variable prints a value it never read.**
+
+## Model-wide census: the seam is not in the mesh, and the pinholes are not in the geometry
+
+First whole-model measurement at h = 0.010 (61,774 verts, 123,548 faces, 185,322 edges), muscle 0.0, on the corrected
+field. Two instruments, because they answer different questions.
+
+**Near-contact pairs cannot see a sub-cell slot at all.** 265,360 vertex pairs are closer than one cell, and **0 of them
+have opposed normals** (median normal agreement 1.00). That is not a clean bill of health, it is the mesh being unable to
+represent the thing: a slot narrower than a cell is not two sheets in the mesh, the mesher merges them into one. So a
+pair-distance sweep over the mesh is structurally blind to exactly the defect it was built to find. Refusing the site
+because the outside run does not close is the same lesson one level down: the instrument has to be able to represent the
+thing before its answer means anything.
+
+**The dihedral can see it, and says the seam is not there.**
+
+| threshold | edges | share |
+|---|---|---|
+| over 25 deg | 349 | 0.19% |
+| over 45 deg | 15 | 0.01% |
+| over 60 deg | 8 | 0.004% |
+| over 90 deg | 6 | 0.003% |
+| over 150 deg | 4 | 0.002% |
+
+9 sharp sites over 45 deg in the whole model. The only fold-backs (171 deg, 4 edges each) are at **(0.448, -0.080, 0.020)
+and (0.448, 0.200, 0.020)** - the hooves, at z = 20 mm, i.e. the sole. Every other sharp edge is a single isolated edge
+of 46-54 deg on a leg. **There is no sharp edge anywhere near the jaw-head junction** (0.94, 0.079, 1.555), the neck, or
+the withers.
+
+So the 21 um slot, which took a night of measurement to pin down, does not appear in the mesh as a crease: the mesher
+merges it and the surface stays smooth across it. A defect that cannot be seen in the geometry that renders is not the
+defect the render shows, and the hours spent on its width were spent on a number that could not change the picture.
+
+**And the mesh is watertight: 0 boundary edges of 185,322.** So the two dark dots in the muscle-0.0 render are **not holes
+in the surface**. I called them pinholes in a report to main and that was wrong - a hole would be a boundary edge and
+there are none. They are an artefact of the render path, which is a 14,820-point splat at a 6 px radius with 100 per cent
+of points wider than 4 px and an explicit under-sampled warning. A dot in that image is not evidence of a defect in the
+geometry until a face-rendered image shows the same dot.
