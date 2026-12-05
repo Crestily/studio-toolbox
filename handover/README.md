@@ -17,6 +17,12 @@ gives 18 of 4,388 (0.41%) with 0. On the ear the ear band (z > 1.68) includes th
 measured region: the ellipsoid dome read 16 of 15,988 (0.10%) and the limit cap reads 79 of 15,982 (0.49%). Both are
 fold-back 0 and UNSUPPORTED, but an ear number is only comparable to another ear number built with the same cap.
 
+**Later kernel reading, for comparison:** on `core41 74391f2` the collar-on head-neck case reads 5,830 verts, 16 of
+4,407 edges >25 (0.36%), fold-backs 0, closest 0.0065 m = 0.65 cells, with grid phase (0.000, 0.000, 0.000) at
+(+0.7, -0.1, +1.3) m. The table below is the `0b825e6` build; the two are the same class and the collar comparison is
+unchanged. The tools print the kernel hash and the grid phase beside every count, so a reader can tell which build a
+number came from without asking.
+
 **STATUS: UNSUPPORTED at these cell sizes.** Every row's closest approach is under the 1.5-cell line, so none of
 the fold-back zeros is certified against a cell change. The column is the reason; read it before the count.
 
