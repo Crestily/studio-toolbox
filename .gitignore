@@ -4,3 +4,4 @@ __pycache__/
 _*.png
 .scenecache/
 scripts/pin_costs.json
+renders/desk_chair/state/

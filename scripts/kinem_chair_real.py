@@ -52,13 +52,16 @@ pairs = [(a, b) for i, a in enumerate(names) for b in names[i + 1:] if mov(a) !=
 print('cross-link pairs', len(pairs), flush=True)
 t0 = time.time()
 rest = {}
+if os.environ.get('SKIPREST'):
+    print('rest pass: SKIPPED (SKIPREST is set) - no rest-gap result. This line is NOT a pass and the list below is NOT empty because the gaps are fine.', flush=True)
 for a, b in ([] if os.environ.get('SKIPREST') else pairs):
     d = K.tree_distance(A.tree(a), np.eye(4), A.tree(b), np.eye(4), rel=0.25)      # lower bound; exact only when it could matter
     if d < 8e-3:
         d = K.tree_distance(A.tree(a), np.eye(4), A.tree(b), np.eye(4))
     rest[(a, b)] = d
 low = sorted((d, p) for p, d in rest.items() if d < 5e-3)
-print('rest gaps < 5 mm:', [(p, round(d * 1000, 3)) for d, p in low], '(%.1fs)' % (time.time() - t0), flush=True)
+if not os.environ.get('SKIPREST'):
+    print('rest pass: RAN over %d pairs - gaps < 5 mm: %s (%.1fs)' % (len(rest), [(p, round(d * 1000, 3)) for d, p in low], time.time() - t0), flush=True)
 TWO = 2 * np.pi
 def seg(joint, base=None, n=4):
     return [dict(base or {}, **{joint: TWO * k / n}) for k in range(n + 1)]

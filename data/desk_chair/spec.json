@@ -89,7 +89,7 @@
   "spine": {
    "link": "seat_assy",
    "tris": 3200,
-   "volume_m3": 0.00027077582301304395,
+   "volume_m3": 0.00027088839476267334,
    "closed": true,
    "boundary": 0,
    "nonmanifold": 0,
@@ -97,8 +97,8 @@
   },
   "back": {
    "link": "seat_assy",
-   "tris": 20732,
-   "volume_m3": 0.004419870650263607,
+   "tris": 20716,
+   "volume_m3": 0.004422246887272299,
    "closed": true,
    "boundary": 0,
    "nonmanifold": 0,
@@ -106,8 +106,8 @@
   },
   "seat": {
    "link": "seat_assy",
-   "tris": 20732,
-   "volume_m3": 0.004923547821552392,
+   "tris": 20716,
+   "volume_m3": 0.004845062290858674,
    "closed": true,
    "boundary": 0,
    "nonmanifold": 0,
@@ -409,6 +409,8 @@
   "rod_to_sleeve": 1.0
  },
  "notes": [
+  "MESH vs SURFACE, do not confuse the two. MESH: seat and back are meshed at nu=72, 20716 triangles each, 0 folded faces at t=24, own fold onset 58.47 (seat START 0.60 drop 38 SN 3) and 59.78 (back START 0.75 drop 14) AT THAT GRID. SURFACE: the same NURBS net sampled at nu 288 to 576, onset 34.19 to 33.09 on the seat and 33.97 to 31.34 on the back, 0 folded faces at t=24 at every rung. A coarse mesh detects a fold LATER, so the nu=72 numbers are a floor on the sampling, not a property of the design; the 24 mm wall is certified by the 288 to 576 ladder, not by 58.47.",
+  "the four parameter corners of each patch have their singular cell collapsed (deskchair_parts.collapse_corners): the corner vertex is folded into its neighbour along one parameter edge, trimming the corner by 0.91 and 0.89 mm at nu=288 and 3.74 and 3.66 mm at nu=72, losing one triangle per corner (4.92e-3 mm2 at nu=288)",
   "parts of one link overlap by design (arms into hub, spine into back wall, mech into seat); only cross-link pairs must clear",
   "the seat is a shell of wall 24 mm, closed; wheels are bored annuli subtracted with bool1; forks are unions of 5 pieces (closed)"
  ]
