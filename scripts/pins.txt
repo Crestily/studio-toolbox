@@ -126,11 +126,14 @@ core/test_multires4.py    # 17.0 s: Phase 3 level 3, the carrier the six-sample 
 core/test_form1.py                 # 29 s with the mesh fixtures current (105 s if the pair has to be rebuilt): the mass library own pin, and the resolution floor vocabulary control - a spacing above half the threshold must answer UNPROVEN. This file was outside the gate when 1acaf8c replaced form1.py with a print script and broke eight consumers.
 core/test_aniso_ratio.py  # 5 s: anisotropic engine ratio as a MEAN over 8 seeds on the mesh, stacked-isotropic control, separation > 1.8,
                           # instrument on axial (0.5%) and oblique (mean 3%) content, 2 samples-per-wavelength refusal (aniso_measure).
-core/test_kinem1.py  # 60 s on one shared core (54 checks; re-measured at 59.5 to 60.8 s wall, not adjusted): kinematic assembly + continuous collision detection. The reference (dense sampled
-                     # poses judged by bool1.inside) is validated against three closed forms BEFORE it judges, and at 10 poses it MISSES the
-                     # tunnelling plate on purpose. CCD vs closed form 0.399960/0.4, 0.377186/0.377266, 0.528990/0.529; certificate sharp at
-                     # 2 x tol and hits at 0.5 x tol; sphere-tree distance == brute force; reach bound where a downstream hinge swings a point
-                     # outward; chair joints on PROXY bodies with two negative controls. Holds on proxies, NOT yet on the real chair.
+core/test_kinem1.py  # whole file about 110 s (56 checks); SCHEDULED AS THREE PHASE ITEMS (::a 34 s, ::b 26 s, ::c 50 s) because one unit of that size cannot
+                     # report inside the window. Phases measured alone 34.2 / 25.6 / 50 s, 37 + 17 + 2 checks; the sum of the phases is the whole file and
+                     # the union is proven (sorted check names of a, b, c equal the single run exactly, none in two phases, no FAIL). Kinematic assembly +
+                     # continuous collision detection. The reference (dense sampled poses judged by bool1.inside) is validated against closed forms BEFORE it
+                     # judges, and at 10 poses it MISSES the tunnelling plate on purpose. CCD vs closed form 0.399960/0.4, 0.377186/0.377266, 0.528990/0.529;
+                     # certificate sharp at 2 x tol and hits at 0.5 x tol; tree distance == brute force; reach bound; profile certificate; chair joints on
+                     # PROXY bodies with negative controls, and F8: the COMBINED motion with its negative control (contact at t = 0 on exactly the pairs
+                     # closer than tol at rest). The real chair is run by scripts/kinem_chair_real.py, not by this pin.
 core/test_trim1.py  # 1.7 s: the trim's loop refusal AT THE LOOP, where malformed input still is. The recorded refused saddle
                      # loop (12 self-crossings) is refused by both entry points with the COUNT and the crossing POINTS; the
                      # CONSTRUCTOR refuses it too, because the body in T0 was built by calling TrimmedPatch directly and bypassing
