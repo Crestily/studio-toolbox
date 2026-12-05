@@ -113,7 +113,7 @@ for b in HH.bones():
     s_of = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
     dq, iq = KDT(q).query(V)
     station = s_of[iq]
-    onb = (near_bone == k) & (dq < 0.02) & (station < 0.25 * L)
+    onb = (near_bone == k) & (station < 0.25 * L)
     em = onb[E0[:, 0]] & onb[E0[:, 1]]
     if not em.any():
         print('  %-11s parent %-11s no edges on its own sheet in the first quarter' % (b.name, b.parent), flush=True)
