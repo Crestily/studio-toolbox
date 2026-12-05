@@ -3790,3 +3790,18 @@ Both target triangles also have all three of their stone neighbours present in t
 So the repair does not only close holes: it absorbs three stranded components. What the shipped subtract actually does is split the stone's own faces on the cutter's floor and head planes and fail to stitch the pieces back to their neighbours.
 
 Confirmed in the same trace, unchanged: the duplicate-triple filter drops 0 faces; the second area filter drops exactly 8 faces (areas 1.5e-15 to 3.2e-18, centroids all at z 32.4 or 33.3) and takes 33 boundary edges to 45; the guarded second repair takes 45 back to 33.
+
+## 12:47 AM — the seam measured: both surfaces are present and coincident, and they still do not stitch
+CONFIGURATION for every number in this section: full pipeline to the RAW output (piece soup, weld, first area filter), in-cleanup repair NOT run; stone 360000 faces, cutter 16 faces, `subtract`; one frame throughout (original coordinates, `org = (-20.372, -20.763, 0.0)`); tol 1.346e-07, wtol 4.037e-04.
+
+- The cut surface IS emitted. The cutter's 16 faces split into 382 pieces, every one tag 0 (no coplanar contact tagged at all in this case); 184 of them read inside the stone and are kept, total area 207.7217 m^2, bbox [-9.774, -7.307, 32.4] .. [16.321, 9.485, 33.6].
+- The stone side is classified correctly: 154 stone faces read inside the cutter and are dropped, bbox [-9.756, -7.306, 32.416] .. [16.313, 9.467, 33.59], centroids 0.231 to 0.886 m from the nearest cutter vertex. Three sampled centroids re-asked directly: `inside(parity)` True and `contains` True.
+- The ring is the seam between them: 225 boundary edges, 162 unique vertices, bbox [-9.894, -7.559, 32.341] .. [16.443, 9.618, 33.601].
+- The two sides agree on position. Ring vertex to the kept cutter surface: min 0.000, median 8.882e-16, p90 7.002e-02, max 2.907e-01. Ring vertex to the nearest kept cutter VERTEX: median 1.674e-14, and 114 of the 162 ring vertices are exactly coincident (under tol). So 70% of the seam is shared exactly and it still is not stitched: the fault is subdivision mismatch along the seam, not a disagreement about where the seam is.
+- The other 48 ring vertices lie on the cutter's surface but up to 0.2907 m from any cutter vertex: stone-side split points the cutter side never split at. That is a T-junction by construction.
+
+Islands (same configuration): three components of 4, 4 and 3 faces. Each contains exactly ONE original cutter piece - areas 16.98, 30.24 and 16.60 m^2, at or spanning z 32.42 to 33.60 - plus 2-3 fragments matching neither operand. ZERO stone pieces in any island. So the islands are cut-surface fragments at the cutter's floor and head planes, not stranded stone.
+
+Repair cost (CONFIGURATION: full pipeline with the repair ON): final 360277 faces; 155 faces in the final are absent from the raw output; 62 of them have centroids in z 32.3-32.5 and 40 in z 33.45-33.7, so 102 of 155 are on the two cutter planes. Areas 3.528e-18 (degenerate) to 3.404e+01 m^2. The repair is building cut surface.
+
+Instrument note, same family as tonight's other errors: my first pass reported the ring "25.6 m from the cutter". That was a frame mismatch - cutter pieces in the canonical-origin translated frame against ring vertices in the original frame. In one frame the distance is 0. Two numbers in different frames are not comparable, and the printed number must carry its frame the way it must carry its configuration.
