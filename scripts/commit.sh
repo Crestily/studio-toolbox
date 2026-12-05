@@ -123,8 +123,18 @@ fi
 _units="${STUDIO_PIN_UNITS:-3}"
 _budget="${STUDIO_GATE_BUDGET:-85}"
 _window="${STUDIO_WINDOW:-118}"
-_pin_scope_arg="--scope origin/main"
+# THE ESCAPE EXISTS AND IT IS LOUD, the same shape as --allow-drift. A unit that cannot report a verdict inside one window is
+# refused by default; running it anyway is a deliberate, printed act, and what it produces if the bound kills it is UNOBSERVED
+# (exit 7), never red. Without an escape the refusal would block every push in the repo until somebody splits a pin at 2 a.m.
+if [ "${STUDIO_ALLOW_OVERSIZE:-}" = "1" ]; then
+  echo "OVERSIZE UNITS ALLOWED (STUDIO_ALLOW_OVERSIZE=1): the 30 per cent guard is DISABLED for this run. A unit that cannot report a verdict inside one window runs anyway, and a bound that kills it is UNOBSERVED (exit 7), not red." >&2
+  _window="1000"
+fi
+_pin_scope_arg="--scope ${STUDIO_PINS_SCOPE_REF:-origin/main}"
 [ "${STUDIO_PINS_SCOPE:-}" = "all" ] && _pin_scope_arg=""
+# STUDIO_PINS_SCOPE_REF names the base the scope is measured against (default origin/main). It exists so a gate can be proved on a
+# diff that is KNOWN to touch one pin, instead of on whatever origin happens to be: proving a gate on an empty diff proves the
+# plumbing and nothing about the work.
 _state="$ROOT/.git/pin_units_state"
 _mesh_cost_file="$ROOT/.git/mesh_cost"
 _seq=""
@@ -138,7 +148,7 @@ fi
 # written by the last run that measured it. An unmeasured mesh gate falls back to 50 s and SAYS SO, so a stale default can
 # never pass itself off as a measurement.
 declare -A _est=()
-_plan="$(cd "$ROOT" && timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
+_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
 while read -r _gl; do
   case "$_gl" in
     group\ [0-9]*)
@@ -152,6 +162,7 @@ while read -r _gl; do
       ;;
   esac
 done <<< "$_plan"
+case "$_plan" in *REFUSED*) printf '%s\n' "$_plan" | grep REFUSED >&2 ;; esac
 _plan_units=0
 for _u in $_seq; do case "$_u" in pin*) [ -n "${_est[$_u]:-}" ] && _plan_units=$(( _plan_units + 1 ));; esac; done
 [ "$_plan_units" = "0" ] && [ "${STUDIO_PINS:-on}" != "off" ] && echo "NOTE: 'pins.py --plan --of ${_units}' produced no per-unit estimates, so every pin unit is counted as 30 s. The budget is then a guess and the guard below cannot refuse anything." >&2
@@ -220,7 +231,7 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
         _gate_out="$_o"
         ;;
       pin*)
-        _o="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check $_pin_scope_arg --group "${_u#pin}" --of "$_units" 2>&1)" || _rc=$?
+        _o="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout "$PIN_BOUND" python3 scripts/pins.py --check $_pin_scope_arg --group "${_u#pin}" --of "$_units" 2>&1)" || _rc=$?
         _pin_out="${_pin_out}${_o}"$'\n'
         ;;
     esac
@@ -248,12 +259,16 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     fi
     if [ "$_rc" = "8" ]; then
       printf '%s\n' "$_pin_out" | tail -4 >&2
-      echo "PUSH BLOCKED: unit ${_failed} was REFUSED before it ran (exit 8) because it cannot report a verdict inside one window. Nothing about its pins was measured. Re-plan with more units: STUDIO_PIN_UNITS=$(( _units * 2 )) bash scripts/commit.sh --gates" >&2
+      echo "PUSH BLOCKED: unit ${_failed} was REFUSED before it ran (exit 8) because it cannot report a verdict inside one window. Nothing about its pins was measured - this is a refusal, not a red. Re-plan with more units: STUDIO_PIN_UNITS=$(( _units * 2 )) bash scripts/commit.sh --gates   If the unit is a single pin, more units cannot split it and the PIN itself must be split; running it anyway is the loud escape: STUDIO_ALLOW_OVERSIZE=1 bash scripts/commit.sh --gates (a bound that then kills it is exit 7, UNOBSERVED, not red)." >&2
       exit 8
     fi
-    if [ "$_rc" = "7" ]; then
+    if [ "$_rc" = "7" ] || [ "$_rc" = "124" ]; then
       printf '%s\n' "$_pin_out" | tail -4 >&2
-      echo "PUSH BLOCKED BY A TIMEOUT (exit 7), NOT BY A WRONG NUMBER. Nothing about the timed-out file(s) above was measured; the box is shared (nproc $(nproc 2>/dev/null || echo '?'), load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')). Re-run that unit alone - 'python3 scripts/pins.py --check --group ${_failed#pin} --of ${_units}' - and push when it is green." >&2
+      # THE KILL TEACHES THE PLANNER. Recording the bound it exceeded as a LOWER BOUND on the cost is what makes the next plan
+      # refuse this unit instead of killing it again. Without it the planner keeps reading a stale 73 s and keeps killing a unit
+      # that costs more than 100 s on this box, and a kill reported as red teaches every reader the wrong lesson.
+      STUDIO_WINDOW="$_window" python3 scripts/pins.py --note-timeout --group "${_failed#pin}" --of "$_units" --seconds "$PIN_BOUND" >&2 || true
+      echo "PUSH BLOCKED BY A TIMEOUT (exit ${_rc}), NOT BY A WRONG NUMBER. Nothing about the timed-out file(s) above was measured; the box is shared (nproc $(nproc 2>/dev/null || echo '?'), load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')). Re-run that unit alone - 'python3 scripts/pins.py --check --group ${_failed#pin} --of ${_units}' - and push when it is green." >&2
       exit 7
     fi
     echo "$_pin_out" >&2

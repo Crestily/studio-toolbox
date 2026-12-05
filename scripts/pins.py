@@ -326,7 +326,7 @@ def main(argv):
     explicit_of = '--of' in list(argv)
     args = list(argv)
     for i, a in enumerate(args):
-        if a in ('--check', '--record', '--all', '--list'):
+        if a in ('--check', '--record', '--all', '--list', '--note-timeout'):
             mode = a[2:]
         if a == '--group':
             grp = int(args[i + 1]) if i + 1 < len(args) else 1
@@ -347,6 +347,26 @@ def main(argv):
         pins, _skipped, _why = scope_pins(pins, base)
         scope_note = '  (scope: %d pins in scope, %d skipped by scope - %s)' % (len(pins), len(_skipped), _why)
         print('SCOPE %d of %d pins in scope, %d skipped - %s' % (len(pins), len(pins) + len(_skipped), len(_skipped), _why), flush=True)
+    if mode == 'note-timeout':
+        # A KILLED UNIT TEACHES THE PLANNER, OR IT TEACHES NOTHING. This unit was killed at its bound, so every pin in it costs AT
+        # LEAST that bound - a lower bound, not a measurement of the whole run. Recording it is what makes the next plan REFUSE the
+        # unit instead of killing it again: the cost that the planner reads has to be the one the box delivered, and the recorded
+        # 73 s was from a quieter minute on a box that swings 2.1x on the same binary.
+        _groups, _load, _un = split_plan(gate_set(), of)
+        _g = _groups[max(0, min(len(_groups) - 1, grp - 1))]
+        _secs = float(args[args.index('--seconds') + 1]) if '--seconds' in args else 0.0
+        _cf = os.path.join(ROOT, 'scripts', COSTS_FILE)
+        try:
+            _c = json.load(open(_cf))
+        except Exception:
+            _c = {}
+        for _q in _g:
+            _c[_q] = max(float(_c.get(_q, 0) or 0), _secs)
+        json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
+        print('RECORDED TIMEOUT: unit %d of %d was killed at %.0f s, so its %d pin(s) are now costed at %.0f s - a LOWER BOUND, '
+              'not a measurement: %s' % (grp, of, _secs, len(_g), _secs, ', '.join(os.path.basename(q) for q in _g)), file=sys.stderr)
+        print('the next plan will refuse this unit rather than kill it again', file=sys.stderr)
+        return 0
     if mode == 'plan' or of > 1 or explicit_of:
         groups, load, unmeasured = split_plan(pins, of)
         if mode == 'plan':
@@ -363,9 +383,11 @@ def main(argv):
         _window = float(os.environ.get('STUDIO_WINDOW', '118'))
         _est = load[grp - 1]
         if _est > 0.7 * _window:
+            _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
+                    'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
             print('REFUSED: unit %d of %d is annotated at ~%.0f s against a %.0f s window - within 30 per cent, so it cannot report its own '
-                  'verdict inside the window that runs it. Re-plan with more units (--of %d) rather than raising the bound.'
-                  % (grp, of, _est, _window, of * 2), file=sys.stderr)
+                  'verdict inside the window that runs it. Re-plan with more units (--of %d) rather than raising the bound.%s'
+                  % (grp, of, _est, _window, of * 2, _solo), file=sys.stderr)
             return 8
         print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
     for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
