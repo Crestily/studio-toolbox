@@ -1,0 +1,14 @@
+MODE A  crows None
+== A. cylinder (r 30, rational 9-point circle) x tilted plane z = 0.35 x + 5
+  ok   A: status OK (no near-miss, no junction, three mesh levels agree)  []
+  status OK  counts {'closed': 1, 'open': 0, 'junction': 0}  segments 280  pairs tested 1176  newton calls 561  refine failures 0
+  loop: 282 points, length 194.1308 mm (analytic 194.1420), residual |S1-S2| max 3.3e-14, closure gap 0.0e+00 mm, seam pairs not densified 1
+  analytic implicit check on the curve: |r - 30| max 7.6e-15 mm, plane equation max 1.4e-14 mm
+  ok   A: exactly one closed loop and nothing else (independent: the plane crosses every generator of the cylinder once, a graph over the angle)
+  ok   A: curve satisfies BOTH analytic equations (cylinder radius, plane) to 1e-6 mm, independent of the NURBS evaluator
+  ok   A: Newton residual |S1-S2| max < 1e-9 mm at every point
+  ok   A: length within 0.05 per cent of numerical integration of the analytic ellipse  rel 5.77e-05
+  ok   A: loop closes (end to start gap < 1e-9 mm) although it crosses the parameter seam
+  A levels [48, 96, 144] lengths [194.1308, 194.1385, 194.1405] mm, mesh deviation estimates 7.45e-02 / 4.28e-14 mm, refusal threshold 1.49e-01 mm
+  cost A: all three levels 53.11 s (n=48, 96, 144)
+CHECKS EXECUTED (this pass): 6   FAILED: 0 []

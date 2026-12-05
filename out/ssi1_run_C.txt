@@ -1,0 +1,33 @@
+MODE C  crows (14, 15)
+== C. two hills h = 20 exp(-((x-22)^2+y^2)/14^2) + 20 exp(-((x+22)^2+y^2)/14^2), plane z = c, sweep c across the saddle
+  saddle height analytic 3.3855; NURBS fit to the field: max z error 0.002 mm (interpolation of a 41 x 41 grid)
+  c-saddle expected  flood-fill  status    count    detail
+  -2.000   1         1           OK        1        ANSWERED 1
+       (cost 36.7 s, 3780 pairs, 0 near-miss pairs, threshold 6.42e-01 mm)
+  expected = analytic (2 loops iff c > saddle). flood-fill is the area cross-check with its own 0.1 mm cell; inside a sub-0.3 mm neck it is not trusted.
+  c-saddle expected  flood-fill  status    count    detail
+  6.615    2         2           OK        2        ANSWERED 2
+  2.000    2         2           OK        2        ANSWERED 2
+  0.300    2         2           OK        2        ANSWERED 2
+  0.100    2         2           OK        2        ANSWERED 2
+  0.050    2         2           REFUSED   -        withheld (would have said 1); levels-disagree-count
+  0.020    2         2           REFUSED   -        withheld (would have said 1); levels-disagree-count
+  0.010    2         2           REFUSED   -        withheld (would have said 1); levels-disagree-count
+  0.003    2         2           REFUSED   -        withheld (would have said 1); levels-disagree-length
+  0.001    2         2           REFUSED   -        withheld (would have said 1); levels-disagree-length
+  -0.001   1         1           OK        1        ANSWERED 1
+  -0.003   1         1           OK        1        ANSWERED 1
+  -0.010   1         1           OK        1        ANSWERED 1
+  -0.050   1         1           OK        1        ANSWERED 1
+  -0.300   1         1           OK        1        ANSWERED 1
+  -2.000   1         1           OK        1        ANSWERED 1
+  expected = analytic (2 loops iff c > saddle). flood-fill is the area cross-check with its own 0.1 mm cell; inside a sub-0.3 mm neck it is not trusted.
+  ok   C: THE GUARANTEE: across 15 rows, no row is answered wrongly (status OK and count != expected)  10 answered, 5 refused, 0 answered wrongly
+  ok   C: the rows far from the saddle are still ANSWERED and correct (refusal is not a blanket)  5 far rows answered
+  ok   C: the near-saddle rows that the old engine got wrong (+0.05, +0.01) are refused  ['REFUSED', 'REFUSED']
+  ok   C: at c = 10 the two loops are distinct curves, each closed, residual < 1e-9  residual 9.3e-13
+  both loops of c = 10 lie on the plane to 9.3e-13 mm; loop lengths [73.286, 73.286] mm
+  answered rows (c-saddle): [6.615, 2.0, 0.3, 0.1, -0.001, -0.003, -0.01, -0.05, -0.3, -2.0]
+  refused rows: [0.05, 0.02, 0.01, 0.003, 0.001]
+== COST (separate from any chair clock): A 53.11 s; C c=10 three levels 57.33 s; a refused call stops at the base mesh and is cheap
+CHECKS EXECUTED (this pass): 4   FAILED: 0 []

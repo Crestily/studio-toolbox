@@ -1,0 +1,20 @@
+== T0. THE MISSED LOOP FIRST: what the trim does when the loop is not there, is gapped, or leaves the patch
+  the intersector on the 0.22 mm loop: status REFUSED, ['near-miss']
+  ok   a MISSED loop refuses the trim instead of producing an untrimmed patch  no-loop
+  ok   the trim refusal carries the intersector's own reasons  ['near-miss', 'near-miss', 'near-miss']
+  working loop on the plane patch: 112 uv points, uv range [0.25, 0.25]..[0.75, 0.75], intersector 1.0 s
+  ok   a GAPPED loop (20 per cent of the points removed, ends not joined) refuses the trim  open-loop
+  ok   a loop that leaves the parameter domain refuses the trim  outside-domain
+  ok   a loop that crosses itself refuses the trim  self-intersecting
+  T0 cost: 4 refusal paths, build 0.0 s each, the intersector call above is 1.0 s and is not part of a trim
+== T1. THE WORKING CASE: the plane patch trimmed by the cylinder loop
+  boundary: 112 points, length 194.0988 mm (analytic 194.1420), max |r-30| 9.0e-13 mm, max plane residual 5.3e-15 mm
+  trimmed region: uv area 0.196175, sampled 3D area 2915.69 mm^2, perimeter in uv 1.5704
+  ok   the trimmed boundary lies ON the analytic cylinder to 1e-6 mm  9.0e-13
+  ok   the trimmed boundary lies on the analytic plane to 1e-6 mm  5.3e-15
+  ok   the trimmed boundary length is within 0.5 per cent of the analytic curve  rel 2.22e-04
+  ok   the trimmed region is non-empty and the loop is a real boundary (uv area > 0)
+  ok   every boundary point is inside the patch parameter domain
+  TWO CLOCKS, separate: build 0.099 s (loop -> validated trimmed patch); validation 0.38 s (boundary vs analytic, length, area)
+  CAVEAT: this trim is only as good as the loop it was given. It is sampled then refined, not marched, and it cannot see a loop the intersector missed. That case is T0 above and it refuses.
+CHECKS EXECUTED: 10   FAILED: 0 []

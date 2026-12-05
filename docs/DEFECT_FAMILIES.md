@@ -82,3 +82,36 @@ Instances:
 Companion, same lesson from the other side: an instrument that cannot say no (a check that passes on an empty body, a
 control that moves two variables, a test body whose error cancels - see F2) and an instrument that says yes convincingly
 about the wrong thing (this entry) are both caught only by an independent route to the same quantity.
+
+---
+
+## F4. A value landing exactly on the boundary of what is arithmetically possible
+
+A number that comes out EXACTLY at the edge of the range the arithmetic permits is not a measurement of the world. It is a
+convention showing through: the formula's own construction set that ceiling, and the geometry was never consulted. The tell is
+the exactness, and the exactness repeats - the same boundary value appears on independent cases, which reads like a consistent
+finding and is in fact the same constant every time.
+
+The distinction matters because a boundary value looks like a strong result. "Both failing faces are exactly 50 per cent
+covered" reads as two agreeing measurements. It is one number, and that number belongs to the harness.
+
+Test: before believing any value, ask what convention would produce EXACTLY that boundary. If a plausible convention exists,
+the value is uninformative until the measure is rebuilt so the boundary moves or disappears. Then measure again: a quantity
+whose ceiling is a property of the geometry will land at different values on different cases, and none of them exactly at the
+arithmetic edge.
+
+The neighbouring case is the value that CANNOT reach the boundary at all (a ratio that saturates low because the numerator
+carries a units or half-factor error). Same root: the number was set by the formula, not by the body. Both are found by
+asking what the measure is capable of reading before asking what it read.
+
+### Instances
+1. trim/boolean-surface lane, 2026-12-05: a coverage guard reported EXACTLY 50.0 per cent on both lost faces. Two faces
+   agreeing to the digit was read as a consistent geometric finding. It was a convention: the numerator measured a
+   parallelogram's area while the denominator measured a HALVED area (the reference was one triangle of the pair), so the ratio
+   could never exceed 0.5 - the guard was reporting its own ceiling on every face, and the two "agreeing" faces were the same
+   constant. Nothing was learned about either face until the measure was rebuilt against an unhalved reference.
+
+Companion to F3, and the pair is worth reading together. F3 is a number that converges beautifully to the wrong limit; F4 is a
+number that arrives at a limit set by the formula rather than by the body. Both are failures of the measure rather than of the
+geometry, both survive every internal check the method has, and both are caught only by asking what the number is ABLE to say
+before asking what it said. A converging sequence is not a measurement (F3); a boundary value is not a measurement (F4).

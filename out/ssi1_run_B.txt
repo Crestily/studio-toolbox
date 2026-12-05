@@ -1,0 +1,11 @@
+MODE B  crows None
+== B. paraboloid z = -k(x^2+y^2)/2, k 0.02/mm, x plane z = -delta. Mesh cell 120/47 = 2.55 mm. Loop radius R = sqrt(2 delta / k)
+  paraboloid NURBS vs the analytic surface at its own points: max z error 1.1e-14 mm
+  delta 0.0005 mm: R 0.224 mm (far below one cell). independent count 1 (apex above the plane by 0.0005; 1 region above, 1 below, 1+1-1). STATUS REFUSED
+       refusal: [near-miss] two mesh triangles that do not cross sit 0.02213 apart, under the 0.04527 the mesh cannot resolve (deviation estimates 0.0226 and 3.55e-14, x2): a loo  at [ 2.48  1.77 -0.11]
+       refusal: [near-miss] two mesh triangles that do not cross sit 0.02213 apart, under the 0.04527 the mesh cannot resolve (deviation estimates 0.0226 and 3.55e-14, x2): a loo  at [ 2.48  1.77 -0.11]
+       (counts withheld; ignoring the refusal the engine would have said {'closed': 0, 'open': 0, 'junction': 0})
+       cell-size rule (the first proposal) would flag 126 mutual-nearest non-crossing pairs here; deviation-based threshold 4.527e-02 mm flagged 126
+  PENDING: 1 of 3 B rows run in this pass; the three B checks need all of them
+== COST (separate from any chair clock): A 53.11 s; C c=10 three levels 57.33 s; a refused call stops at the base mesh and is cheap
+CHECKS EXECUTED (this pass): 0   FAILED: 0 []

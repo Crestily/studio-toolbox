@@ -1,0 +1,53 @@
+== 1. evaluator: analytic derivatives against finite differences, rational circle, basis partition of unity, affine invariance
+  ok   derivs Su Sv Suu Suv Svv match central differences on 30 random rational points  worst rel 4.03e-09
+  ok   rational quarter circle is exactly radius 1 (weights are honoured)  max |r-1| 2.22e-16
+  ok   its principal curvatures are 1 and 0 (a cylinder)  k1 0.000000 k2 -1.00e+00
+  ok   basis functions sum to 1 and their first and second derivatives sum to 0 (42 parameters incl. both ends)  sum-1 4.4e-16, deriv sums 1.4e-14
+  ok   a net of one repeated point evaluates to that point with weights present (rational partition of unity)
+  ok   interpolate_grid passes through the grid corners  0.00e+00
+== 2. the body: pan (G0 start), backrest (G2 off the rear edge), waterfall (G1 off the front edge)
+  pan|back  (built G2, alpha 0.20): stations 129  g0 0.00e+00 mm  g1 2.40e-14 deg  g2 dS 4.18e-17 /mm  rel 3.30e-14   (|S| scale 1.268e-03 /mm)
+  pan|front (built G1, alpha 0.25): stations 129  g0 0.00e+00 mm  g1 4.79e-15 deg  g2 dS 4.63e-04 /mm  rel 5.70e-01   (|S| scale 8.120e-04 /mm)
+  ok   back join is G0 (gap < 1e-9 mm)
+  ok   back join is G1 (normal angle < 1e-6 deg)
+  ok   back join is G2 (shape operator difference < 1e-6 of scale)
+  ok   front join is G0 and G1
+  ok   front join is NOT G2 (built G1 only; instrument must see the curvature jump, rel > 1e-3)  rel 5.699e-01
+== 3. the instrument must bite: negative controls and invariances
+  naive join (shared edge only): g0 0.00e+00 mm  g1 104.157 deg  g2 rel 0.931
+  ok   naive join is G0 but the instrument reports its G1 angle > 1 deg
+  ok   symmetry: measuring (B, A) gives the same G1 and G2 as (A, B)  dg1 0.00e+00 dg2 0.00e+00
+  orientation check (pan un-reversed vs front): g1 180.0 deg
+  ok   a neighbour with opposed normals reads ~180 deg, it is not silently flipped
+  ok   a neighbour with reversed u direction reads a G0 gap > 1 mm  gap 440.0 mm
+  |Sv| pan 614.651  |Sv| back 122.930   ratio 0.2000 (alpha 0.20)
+  ok   the join is geometric: |Sv| ratio equals alpha, so it is NOT parametric C1
+  ok   G2 holds for alpha 0.4 (g1 1.4e-14 deg, g2 rel 1.0e-14)
+  ok   G2 holds for alpha 1.0 (g1 8.0e-15 deg, g2 rel 1.3e-15)
+  ok   G2 holds for alpha 2.5 (g1 6.4e-15 deg, g2 rel 1.9e-15)
+== 4. two-directional curvature is a number, not a picture
+  pan principal curvatures (1/m) along the centreline, front to rear:
+    v=0.12  k1    0.687  k2   -0.856  K    -0.589
+    v=0.25  k1    0.764  k2   -1.375  K    -1.051
+    v=0.38  k1    0.819  k2   -1.606  K    -1.315
+    v=0.50  k1    0.861  k2   -1.000  K    -0.861
+    v=0.62  k1    0.898  k2   -1.611  K    -1.446
+    v=0.75  k1    0.936  k2   -1.381  K    -1.293
+    v=0.88  k1    0.983  k2   -0.862  K    -0.847
+  back k1 range 0.716..98.739 /m, k2 range -3.644..1.253 /m
+  ok   pan curves both ways: |k1| and |k2| both > 0.2 /m somewhere
+  centreline spread: k1 0.296 /m, k2 0.755 /m
+  FAIL pan k1 varies along its length (spread > 0.5 /m, the threshold written BEFORE the first run)  spread 0.296 /m
+  ok   pan k2 varies along its length (spread > 0.5 /m, same threshold applied to the other direction)  spread 0.755 /m
+  pan width at 5 stations front to rear (mm): 330.0 368.4 397.5 421.6 440.0
+  ok   pan width varies along length (> 80 mm between ends)
+  ok   curvature sign: back is not developable (Gaussian curvature nonzero somewhere, |K| > 1e-9 /mm2)
+== 5. coons: a patch from four boundary curves, with the fit error against the rule
+  coons fit n=17: off-rule max 1.085e-03 mm mean 1.118e-04 mm over 200 probes
+  ok   coons NURBS fit is within 0.01 mm of the Coons rule at 200 unseen points  1.085e-03
+  coons v0 edge vs the c0 curve at equal u: 9.443e-05 mm
+  ok   coons boundary edge reproduces its curve at equal u within 0.01 mm
+  ok   coons refuses boundary curves that disagree at a corner
+== 6. cost
+  build 3 patches + all checks 1.56 s; mesh 48x48 (4418 tris) 0.31 s; measure_join (129 stations) 0.11 s; ledger {'NurbsSurface.derivs': 8409, 'continue_surface': 6, 'coons_patch': 2, 'curvature_report': 2, 'interpolate_grid': 2, 'measure_join': 10}
+CHECKS EXECUTED: 27   FAILED: 1 ['pan k1 varies along its length (spread > 0.5 /m, the threshold written BEFORE the first run)']

@@ -1,0 +1,114 @@
+== T0. THE MISSED LOOP: the saddle row the intersector REFUSES, used as a trim loop anyway
+  intersector: status REFUSED, ['levels-disagree-count', 'levels-disagree-length'], would have said 1 closed loop(s); the truth is 2
+  loops available in the refused answer: 1
+  ok   the TRIM refuses the wrong loop outright  self-intersecting
+  ...and a boolean that used it only as a mask would still produce a body. That body is what gets measured below.
+  the body it produces: closed True, manifold True, chi None, faces 2568
+  topology detail: {'closed': True, 'manifold': True, 'boundary_edges': 0, 'nonmanifold_edges': 0, 'flipped_edges': 0, 'tris': 2568}
+  VOLUME BALANCE  in (what the body claims) 13127.2 mm^3   out (the analytic field above the plane) 13127.0 mm^3
+  RESIDUE 0.1 mm^3 = 0.00 per cent of the truth, from ONE missed loop
+  closure audit against the TRIMMED boundary: max 1.81 mm, mean 0.50 mm (cell 2.00 mm)
+  the same audit on a body that IGNORED the trim: max 44.36 mm, mean 32.36 mm
+  ok   the missed-loop body is CLOSED and manifold: topology cannot see this defect  chi None
+  ok   it was built from ONE loop where the truth has TWO
+  ok   the volume balance does NOT catch it: the residue stays under 1 per cent of the truth  0.001 per cent, 0.13 mm^3 - a body with a wrong loop balances like a correct one
+  ok   the closure audit separates an honoured trim from an ignored one  honoured 0.50 mm vs ignored 32.36 mm
+  T0 TWO CLOCKS: build 0.46 s (meshes + volumes), validation 0.21 s (topology + closure audit + truth grid)
+  the other refused saddle row, +0.05, measured the same way:
+    loops 1, trim self-intersecting, closed True, manifold True, in 13037.2 out 13037.4 residue -0.3 mm^3 (-0.002 per cent)
+== T1. THE WORKING CASE: c = 10, two loops, two caps
+  intersector: status OK, 2 closed loop(s), independent flood-fill 2
+  bodies: 2, all closed [True, True], chi [None, None]
+  VOLUME BALANCE  in 3784.4 mm^3   out 3785.2 mm^3   residue -0.81 mm^3 (-0.021 per cent)
+  closure audit: [(1.05, 0.55), (1.05, 0.55)]
+  ok   the working case is closed and manifold on every body
+  ok   the working case balances to within 1 per cent of the analytic field  -0.021 per cent, -0.81 mm^3
+  ok   the working residue is under 1 per cent as well: volume alone cannot tell the two cases apart  missed 0.001 per cent vs working 0.021 per cent
+  T1 TWO CLOCKS: build 0.18 s, validation 0.05 s
+  CAVEAT: the volume that is quoted comes from the loop integral, not from the mesh; the mesh is a staircase and its own
+  volume carries an O(cell) bias (-43.6 mm^3 here). The residue above is a REGION difference, which is what a missed loop is.
+== T2. A REAL BOOLEAN WITH A TRIMMED-PATCH OPERAND: subtract a box from one trimmed cap body
+  operand rebuilt with the TRIMMED BOUNDARY AS MESH EDGES (lens: 10 rings, 56 rim edges, rim on plane to 9.3e-13 mm): closed True, manifold True, faces 2128, volume 1883.1 mm^3
+  operand detail: {'closed': True, 'manifold': True, 'boundary_edges': 0, 'nonmanifold_edges': 0, 'flipped_edges': 0, 'tris': 2128}
+  ok   the trimmed-patch operand is a valid solid by bool1.check ALONE, before any boolean runs  closed True manifold True volume 1883.1 mm^3, 2128 faces
+  result faces 2218
+  ok   the boolean returned a NON-EMPTY body (an empty mesh passes closed and manifold vacuously)  2218 faces
+  the truth for THIS patch: region of A's own loop, analytic heights, box footprint excluded: 1171.4 / 1132.5 / 1149.4 mm^3 at m = 140/300/600
+  THE TRUTH INTEGRAL IS THE NOISY QUANTITY HERE: its own spread across those three resolutions is 38.83 mm^3 (3.43 per cent),
+  because the box footprint is a step in the integrand and the region is small. The boolean's own removal is stable: see below.
+  result: closed True, manifold True, boundary_edges 0, non-manifold 0, faces 2218
+  VOLUME BALANCE  in (the boolean result) 1131.4 mm^3   out (analytic field minus the box footprint) 1132.5 mm^3
+  RESIDUE -1.10 mm^3 (-0.097 per cent); V(A) 1883.1, V(B) 20534.4, V(result) 1131.4
+  CLOSURE AUDIT over the TRIMMED boundary: 23 samples cut away by B, 48 kept, kept samples within 0.54 mm of the result (max 0.97 mm, cell 2.00 mm)
+  ok   the boolean result is closed and manifold  boundary 0, non-manifold 0
+  the operand's own faceting, quoted separately: V(A) 1883.12 against the loop integral 1892.19 mm^3 (-9.07, -0.48 per cent)
+  ok   the boolean residue is smaller than the truth integral's OWN spread across three resolutions (no 1 per cent claim is made)  residue 1.10 mm^3 against a truth spread of 38.83 mm^3 (truth 1132.5, boolean 1131.4)
+  ok   every KEPT sample of the trimmed boundary is still represented in the result within 2 cells  max 0.97 mm against 4.00 mm
+  T2 TWO CLOCKS: build 0.34 s (the boolean), validation 4.66 s (topology, volume balance, closure audit)
+== T3. THE SAME SUBTRACTION WITH THE TRIM UNDER IT WRONG: the missed-loop body
+  the loop the boolean is being handed crosses itself 12 times in parameter space, first near xy [0.49 0.49]
+  LOOP INTEGRITY, the properties a self-crossing loop might be caught by, measured on the wrong loop and on a good one:
+    wrong loop: crossings 12, turning -1.0000, signed/parity area 0.9998
+    good loop:  crossings 0, turning -1.0000, signed/parity area -0.9990
+  ok   the crossing count separates a self-crossing loop from a good one, and the ORIENTATION properties do not: the wrong loop still turns +/-1 and still has signed area = parity area  so the closure audit, which measures distance from the loop to the body wall, has no property to measure here: the loop is a valid closed curve with a sign-consistent orientation, it is simply not injective
+  the operand: closed True, manifold True, 2568 faces, volume 13058.16 mm^3; its own loop integral 13127.17, so the OPERAND ITSELF
+  under-claims by -69.01 mm^3 (-0.53 per cent) before any boolean touches it - that is the yardstick, not zero.
+  box AWAY from the crossing (hill at x = -22): faces 2964, closed True, manifold True, V(result) 9043.37, removed 4014.79 mm^3
+  RESIDUE -57.24 mm^3 (-0.629 per cent) against a truth of 9057.6 / 9100.6 mm^3 at m = 200/400 (its own spread 42.98)
+  trimmed-boundary audit: 0 cut away by the box, 214 kept, mean 0.73 mm, max 1.25 mm (2 cells 4.00 mm)
+  T3 TWO CLOCKS: build 0.17 s (the boolean), validation 10.10 s (topology, balance, audit)
+  ok   the boolean returns a closed manifold body from an operand whose trim loop crosses itself 12 times  faces 2964, boundary 0, non-manifold 0
+  ok   the boolean adds no error of its own: the residue is no larger than the operand's own faceting bias plus the truth spread  residue 57.24 against operand bias 69.01 plus spread 42.98
+  box ON the crossing (the saddle): REFUSED. bool1.subtract result is not a valid solid after retries: 0 non-manifold edges (>2 faces on an edge), 0 edges with inconsistent winding (flipped faces), 15 boundary edges (holes). Do not feed it to another boolean. First bad edge near [-1.9500000000000064, 1.9999999999999893, 3.489261804226267] (edg
+  ...so the boolean does NOT emit a holed body: it refuses, which is the behaviour that is wanted here.
+  ok   with the box on the self-crossing region the boolean REFUSES rather than emitting a holed body  recorded as a refusal with its count, not as a pass
+== T4. THE SPLIT: the trimmed patch cut by a SECOND LOOP (the level set at c = 14, cut as a plane)
+  upper piece (above the plane): faces 1110, closed True, manifold True, volume 615.2965 mm^3
+  lower piece (below the plane):  faces 1718, closed True, manifold True, volume 1267.8248 mm^3
+  ADDITIVITY: V(upper) + V(lower) = 1883.1213 against V(A) 1883.1214, difference -2.95e-05 mm^3 (-1.56e-08 relative)
+  the truth for the two pieces: upper 620.366, lower 1272.067 mm^3 (analytic, over the loop region)
+  residues: upper -5.069, lower -4.243 mm^3; the operand's own faceting bias is -9.069
+  THE SECOND LOOP against the analytic curve where the surface meets z = 14 (circle r = 8.361 mm about x = 22):
+    upper piece mean 0.18 mm max 0.78 mm; lower piece mean 0.18 mm max 0.78 mm (cell 3.64 mm)
+  UNION BACK: faces 2828, closed True, manifold True, volume 1883.1213 against V(A) 1883.1214 (-1.56e-08 relative)
+  ROBUSTNESS SWEEP, the same operand and the same operation, only the CUTTER moving (box 60 x 60 x 80, div 4):
+    offset ( +0.0,  +0.0): ok, faces 1110, closed True, volume 615.297
+    offset ( +7.3,  +7.7): REFUSED (bool1.union result is not a valid solid after retries: 0 non-manifold edges (>2 )
+    offset ( -7.3,  -7.7): ok, faces 1108, closed True, volume 615.297
+    offset (+15.0,  +0.0): REFUSED (bool1.union result is not a valid solid after retries: 0 non-manifold edges (>2 )
+    offset ( +0.0, +15.0): REFUSED (bool1.union result is not a valid solid after retries: 0 non-manifold edges (>2 )
+  ROBUSTNESS SWEEP, fixed position (0, 0), only the box SIZE and DIVISION changing:
+    size (60.0, 60.0, 80.0) div (2, 2, 2) (largest cutter face edge 40.0 mm): ok, faces 1110, volume 615.297
+    size (60.0, 60.0, 80.0) div (8, 8, 8) (largest cutter face edge 10.0 mm): ok, faces 1132, volume 615.297
+    size (120.0, 120.0, 70.0) div (4, 4, 4) (largest cutter face edge 30.0 mm): REFUSED (bool1.intersect result is not a valid solid after retries: 0 non-manif)
+    size (200.0, 200.0, 60.0) div (8, 8, 8) (largest cutter face edge 25.0 mm): REFUSED (bool1.intersect result is not a valid solid after retries: 0 non-manif)
+  WHAT THE SWEEPS SAY: 3 of 5 cutter POSITIONS refuse at a fixed box, and the refusals are not monotone in the cutter
+  face size either (a 30 mm cutter face is exact where a 25 mm one refuses). The outcome depends on WHERE the cut falls
+  through the operand, not on how dense anything is. An earlier version of this control claimed face scale and was wrong:
+  it moved the box and changed its size in the same step.
+  ok   both pieces of the split are closed and manifold solids  upper 1110 faces, lower 1718 faces
+  ok   the split is ADDITIVE: the two pieces' volumes sum to the volume of the patch they came from  difference -2.95e-05 mm^3, -1.56e-08 relative
+  ok   the second loop is where the surface meets the plane, against the analytic circle  upper max 0.78 mm, lower max 0.78 mm against a 7.27 mm tolerance
+  ok   the two pieces union back into one closed solid with the patch's volume (a COPLANAR interface)  closed True manifold True, volume difference -1.56e-08 relative
+  T4 TWO CLOCKS: build 0.48 s (intersect + subtract), validation 26.81 s (topology, additivity, second-loop distances, union)
+== T5. THE MULTI-PATCH SHELL AUDIT: two trimmed patches as one closed shell, and the audit walks BOTH boundaries
+  the shell: 4256 faces, closed True, manifold True, volume 3766.2427 mm^3 against the sum of its patches 3766.2427
+  the shell wall carries 112 segments from the two patches; the audit walks each patch boundary against ALL of them:
+    patch 0: 71 samples, mean 0.01 mm, max 0.14 mm (tolerance 2 cells = 7.27 mm)
+    patch 1: 71 samples, mean 0.01 mm, max 0.14 mm (tolerance 2 cells = 7.27 mm)
+  NEGATIVE CONTROL, the same audit against patch 0's wall ALONE: patch 1 mean 33.31 mm, max 43.89 mm - the audit names the patch that is missing.
+  ok   the two patches form one closed manifold shell whose volume is the sum of the patches  4256 faces, difference 1.21e-16 relative
+  ok   EVERY patch boundary is represented on the shell wall within 2 cells (per patch, not only the best one)  max over patches 0.14 mm against 7.27 mm
+  ok   the audit NAMES the patch whose boundary the shell does not carry, instead of averaging it away  unrepresented patch max 43.89 mm against represented 0.14 mm
+  T5 TWO CLOCKS: build 0.53 s (two patches + the union), validation 0.16 s (topology, volume, per-patch audits, control)
+== T6. THE SEAM AUDIT: two patches that MUST share one curve, both sides required to agree
+  the two patches: the surface cap (open, 1064 faces, rim 56) and its base plane (open, 1064 faces, rim 56)
+  SEAM GAP: max 9.255e-13 mm, mean 1.067e-13 mm, both directions
+  WELD: 56 vertices merged, 2128 faces, closed True, manifold True, volume 1883.1214 against V(A) 1883.1214
+  CONTROL, the base rim moved 0.5 mm: gap max 0.500 mm mean 0.330 mm (the offset itself, measured), weld merged 0, closed False, 112 boundary edges
+  CONTROL, the base rim moved 10.0 mm: gap max 10.000 mm mean 6.256 mm (the offset itself, measured), weld merged 0, closed False, 112 boundary edges
+  ok   the two sides of the seam agree to float noise and weld into ONE closed manifold body of the patch volume  gap max 9.25e-13 mm, welded volume 1883.1214 against 1883.1214
+  ok   the seam audit FAILS a seam 0.5 mm apart, and the gap it reports IS the offset  gap max 0.500 mm, welded body closed False with 112 boundary edges
+  ok   the seam audit FAILS a seam 10 mm apart with the same numbers  gap max 10.000 mm, welded body closed False
+  T6 TWO CLOCKS: build 0.10 s (two open patches + weld), validation 0.12 s (gap, topology, volume, controls)
+CHECKS EXECUTED: 27   FAILED: 0 []

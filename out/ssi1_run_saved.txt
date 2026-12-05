@@ -1,0 +1,56 @@
+== A. cylinder (r 30, rational 9-point circle) x tilted plane z = 0.35 x + 5
+  counts {'closed': 1, 'open': 0, 'junction': 0}  segments 280  pairs tested 1176  newton calls 561  refine failures 0
+  loop: 282 points, length 194.1308 mm (analytic 194.1420), residual |S1-S2| max 3.3e-14, closure gap 0.0e+00 mm, seam pairs not densified 1
+  analytic implicit check on the curve: |r - 30| max 7.6e-15 mm, plane equation max 1.4e-14 mm
+  ok   A: exactly one closed loop and nothing else (independent: the plane crosses every generator of the cylinder once, a graph over the angle)
+  ok   A: curve satisfies BOTH analytic equations (cylinder radius, plane) to 1e-6 mm, independent of the NURBS evaluator
+  ok   A: Newton residual |S1-S2| max < 1e-9 mm at every point
+  ok   A: length within 0.05 per cent of numerical integration of the analytic ellipse  rel 5.77e-05
+  ok   A: loop closes (end to start gap < 1e-9 mm) although it crosses the parameter seam
+  ok   A: verify run at 2n agrees (counts and length)
+  cost A: build+verify 2.46 s (n=48 then 96)
+== B. paraboloid z = -k(x^2+y^2)/2, k 0.02/mm, x plane z = -delta. Mesh cell 120/47 = 2.55 mm. Loop radius R = sqrt(2 delta / k)
+  paraboloid NURBS vs the analytic surface at its own points: max z error 1.1e-14 mm
+  delta 0.5000 mm: R 7.071 mm (about 2.8 cells across). independent count 1 (apex 0 is above the plane at -0.5000, one region above, one below, 1+1-1). engine n: 1, engine 2n: 1, verify stable: True
+       found loop: radius min 7.0711 max 7.0711 (analytic 7.0711)
+  ok   B: delta 0.5000 loop radius within 0.5 per cent of analytic
+  delta 0.0400 mm: R 2.000 mm (about 1 cell across). independent count 1 (apex 0 is above the plane at -0.0400, one region above, one below, 1+1-1). engine n: 1, engine 2n: 1, verify stable: True
+       found loop: radius min 2.0000 max 2.0000 (analytic 2.0000)
+  ok   B: delta 0.0400 loop radius within 0.5 per cent of analytic
+  delta 0.0005 mm: R 0.224 mm (far below one cell). independent count 1 (apex 0 is above the plane at -0.0005, one region above, one below, 1+1-1). engine n: 0, engine 2n: 0, verify stable: True
+  ok   B: the 2.8-cell loop is found at the base resolution
+  ok   B: the 1-cell loop is either found or the verify run flags the count as unstable (no silent miss)  n=1 2n=1 stable=True
+  ok   B: LIMIT DEMONSTRATED, not passed: the 0.22 mm loop is missed at n and 2n and verify calls it stable. The engine does NOT know; only the independent count does.  engine 0 / 0, stable True, independent 1
+== C. two hills h = 20 exp(-((x-22)^2+y^2)/14^2) + 20 exp(-((x+22)^2+y^2)/14^2), plane z = c, sweep c across the saddle
+  saddle height analytic 3.3855; NURBS fit to the field: max z error 0.002 mm (interpolation of a 41 x 41 grid)
+  PREDICTION written before the near-saddle rows were run: the neck between the hills is 2*sqrt((c-saddle)/0.068) mm wide; the engine merges them
+  when that is under about one mesh cell (2.5 mm at n=48, 1.26 mm at 2n), i.e. wrong at n for c-saddle < 0.1, wrong at 2n for c-saddle < 0.03.
+  c-saddle expected  flood-fill  engine n=48  engine 2n  stable   verdict
+  6.615    2         2           2            2          True     correct
+  2.615    2         2           2            2          True     correct
+  2.000    2         2           2            2          True     correct
+  0.300    2         2           2            2          True     correct
+  0.100    2         2           2            2          True     correct
+  0.050    2         2           1            2          False    WRONG at n, FLAGGED unstable by verify
+  0.010    2         2           1            1          False    WRONG at n, FLAGGED unstable by verify
+  -0.010   1         1           1            1          True     correct
+  -0.300   1         1           1            1          True     correct
+  -2.000   1         1           1            1          True     correct
+  expected = analytic (2 loops iff c > saddle, the field has two maxima and one saddle). flood-fill is the area cross-check; it has its own 0.1 mm cell, so it cannot be trusted inside a 0.3 mm neck.
+  ok   C: outside the near-saddle band (|c - saddle| >= 0.3) every row is correct, none silent-wrong
+  near-saddle band row c-saddle +0.100: correct
+  near-saddle band row c-saddle +0.050: WRONG at n, FLAGGED unstable by verify
+  near-saddle band row c-saddle +0.010: WRONG at n, FLAGGED unstable by verify
+  near-saddle band row c-saddle -0.010: correct
+  REPORTED, no pass/fail: the near-saddle rows measure the engine's resolution limit; the count of WRONG AND SILENT rows in the band is 0 of 4.
+  ok   C: at c = 10 the two loops are distinct curves, each closed, residual < 1e-9  residual 9.3e-13
+  both loops of c = 10 lie on the plane to 9.3e-13 mm; loop lengths [73.286, 73.286] mm
+== D. ring crater h = 20 exp(-((r-30)/8)^2), plane z = 8: annulus level set, a loop inside a loop
+  independent loop count 2 (1 region above + 2 below - 1). engine counts {'closed': 2, 'open': 0, 'junction': 0}, 2n {'closed': 2, 'open': 0, 'junction': 0}, verify stable True
+  loop mean radii [22.34, 37.66] mm, lengths [140.35, 236.6]
+  ok   D: engine finds both loops of the annulus (independent count 2)
+  ok   D: the two loops are nested concentric circles (inner mean radius < outer, ratio plausible)
+  analytic radii where h = 8: inner 22.342 outer 37.658; engine [22.341, 37.659]
+  ok   D: both radii within 0.3 mm of the analytic radii
+== COST (separate from any chair clock): A 2.46 s; C c=10 base+verify 2.36 s; per run the verify doubles the resolution
+CHECKS EXECUTED: 16   FAILED: 0 []

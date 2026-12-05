@@ -1,0 +1,5 @@
+== F. falsification attempt: can the engine miss a loop and still say OK with zero near-miss pairs?
+  F1 small loop far from any feature (delta 0.02 mm, R 1.41 mm) truth 1  REFUSED  closed None near-miss 26   thr 4.527e-02  0.8 s  refused: near-miss
+  F2 crossing at 0.3 deg (long thin loop)              truth 1  OK       closed 1    near-miss 0    thr 3.417e-01  3.2 s  answered right
+  F3 loop crossing the cylinder parameter seam         truth 1  OK       closed 1    near-miss 0    thr 3.417e-01  3.4 s  answered right
+  FALSIFIED: 0 of 3 constructions answered OK with a wrong count. no falsifier found in these three; the claim survives this attempt only

@@ -475,3 +475,53 @@ COST RECORDED BECAUSE IT MATTERS: 972,240 faces, 68.5 s, 558 MB peak. That is a 
 production one - the shell's volume is converged well below the tolerance at refine 6 (486,122 faces, 34.1 s, -0.5918 mm3) and
 the tolerance is met only one level further. For a body the chair will be manufactured to, refine 4 at 30,442 faces and
 -5.66 mm3 (0.3 %) is the practical setting, and that is the number to quote when cost matters.
+
+## 07:34 - the corner: neither of the two shapes, and the measurement that says so
+
+BEFORE ANY CODE, as ordered, the two candidate shapes and which one I am taking.
+
+They were: (a) fit the cap plane to the loop's own heights, or (b) build the cap from the loop's heights rather than from a
+plane. I am taking NEITHER, and not because either is hard - because the premise they share is false. The premise was that the
+loop's surface height and the cap plane disagree at the corner, so the corner is a plane-versus-loop question. They do not
+disagree. Measured on the loop the cut actually uses:
+
+    max |z - 10| over the loop's own samples = 9.255e-13
+
+The loop is on the plane to a picometre-scale residue. A cap plane fitted to the loop's heights would move by ~1e-13 and change
+nothing at the corner, while changing every planar cap in the engine for nothing. Building the cap from the loop's heights
+would make caps non-planar and would cost the exactly-planar cases the property that makes them exact - a flat base's volume
+is exactly minus ten times its footprint whatever its triangulation, which is why refine 7 could leave the bases at refine 0.
+Neither shape buys the corner, and both pay for it.
+
+What is actually at the corner, measured this minute. The seam's two endpoints are computed by LINEAR INTERPOLATION in uv
+between adjacent loop samples, and an interpolant of a curve's parameterisation is not a point on the curve:
+
+| endpoint | interpolated uv | 3D | z - 10 | same point Newton-projected onto the intersection curve | z - 10 |
+|---|---|---|---|---|---|
+| 1 | (+0.682956, +0.597077) | [21.9547, 11.6492, 10.0078] | +0.00778 | [21.8637, 11.6551, 10.0000] | -3.6e-15 |
+| 2 | (+0.682956, +0.403020) | [21.9547, -11.6376, 10.0216] | +0.02159 | [21.7024, -11.6522, 10.0000] | +4.1e-14 |
+
+So the corner is not the cap plane disagreeing with the loop. It is the SEAM ENDPOINT sitting 0.008 to 0.022 mm above the cut
+plane, because it was interpolated rather than projected. Both projected points land on z = 10 to 1e-14 with the same Newton
+already used to densify the loop for check 2.
+
+THIS CORRECTS MY OWN EARLIER STATEMENT, and it is a family F1 instance in my own hands: I reported "the c=10 loop's own
+surface height at those points is 10.011 against the cap plane's 10.000", and 10.011 is the interpolated seam endpoint. I read
+an interpolant of the loop as a sample OF the loop - an identifier (a point) used as if it belonged to a set (the loop's
+samples) it was never in. The x range I quoted for the corner, 21.7..22.0, is exactly the span between the interpolated
+endpoint at 21.9547 and the projected ones at 21.8637 and 21.7024.
+
+The fix I am taking, as a general operation and not a chair-specific patch: a seam endpoint must be a point ON both surfaces,
+so the seam routine projects its endpoints onto the intersection curve instead of interpolating them, using the projector the
+intersector already has. The rule is general - any polyline whose vertices are claimed to lie on a curve has to have its
+vertices projected onto that curve, endpoints included, because endpoints are the ones a clip never re-samples.
+
+PREDICTION, before the run: boundary edges go 8 -> 0 at every refinement level, not just at refine 7, since the defect is at
+the seam endpoint and does not depend on refinement. Volume moves by less than 0.01 mm3 - the two points move at most
+0.022 mm and the sliver they bound is small - so refine 7's 1892.0799 (-0.2791 mm3) stands and does not need re-running to
+defend the volume.
+
+WHAT THIS MEANS FOR THE SHELL CLAIM, and it should be in the record in these words: the volume half is MET, measured against
+an independent quadrature of the same surface over the same loop (1892.3590, a route that shares none of the mesher's
+machinery) - not against the lens, which is retired. The corner is the ONLY thing between this shell and its claim. So if the
+corner fix does not close, that is a failure of the seam routine, and nobody later should read it as doubt about the volume.

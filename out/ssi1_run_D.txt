@@ -1,0 +1,10 @@
+MODE D  crows None
+== D. ring crater h = 20 exp(-((r-30)/8)^2), plane z = 8: annulus level set, a loop inside a loop
+  independent loop count 2 (1 region above + 2 below - 1). status OK, counts {'closed': 2, 'open': 0, 'junction': 0}, per-level [{'closed': 2, 'open': 0, 'junction': 0}, {'closed': 2, 'open': 0, 'junction': 0}, {'closed': 2, 'open': 0, 'junction': 0}]
+  loop mean radii [22.34, 37.66] mm, lengths [140.35, 236.6]
+  ok   D: status OK and both loops of the annulus found (independent count 2)  []
+  ok   D: the two loops are nested concentric circles (inner mean radius < outer, ratio plausible)
+  analytic radii where h = 8: inner 22.342 outer 37.658; engine [22.341, 37.659]
+  ok   D: both radii within 0.3 mm of the analytic radii
+== COST (separate from any chair clock): A 53.11 s; C c=10 three levels 57.33 s; a refused call stops at the base mesh and is cheap
+CHECKS EXECUTED (this pass): 3   FAILED: 0 []

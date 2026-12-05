@@ -1,0 +1,17 @@
+== valence 3: A has a 120 degree corner at V; B across A's a-edge, C across A's b-edge, B|C must share an edge from V
+  A|B: g0 0.0e+00 mm g1 6.2e-14 deg    A|C: g0 0.0e+00 mm g1 6.4e-14 deg   (each join alone is fine)
+  ok   A|B is G1 and A|C is G1 on their own (the break is at the vertex, not in either join)
+  seam B|C leaves V along [ 0.498 -0.863 -0.08 ] from B and [-0.997  0.    -0.08 ] from C; angle between them 119.371 deg; A's corner angle 120
+  A's true 3D corner angle at V (Su, Sv): 119.371 deg (the planar design angle was 120; the surface bends out of plane)
+  ok   seam tangent at V from B is -Sv (collinear continuation of A's other edge) and from C is -Su  angles to -Sv 5.39e-15, to -Su 0.00e+00 deg
+  ok   the two seam tangents disagree by exactly A's corner angle: no solution within continue_surface  mismatch 119.370890 vs corner 119.370890
+  seam gap B vs C at equal parameter: max 30.976 mm (control polygon rows 1,2 differ; the far rows were forced equal)
+  ok   B|C is NOT G0 along the seam (gap > 1 mm): the first residual is a gap, before any G1 or G2 question
+  control row residual |B.P[0,k]-C.P[0,k]| for k=0,1,2: 0.000 17.321 51.962 mm; k>=3 equal by construction
+  ok   the constrained rows are the ones that disagree: k=0 agrees, k=1,2 do not
+== control, valence 4 with 90 degree corners: the same rule must close (else the instrument is failing everything)
+  seam C|D leaves V: from C along [-0.997  0.    -0.08 ], from D along [-0.997  0.    -0.08 ]; angle 0.00e+00 deg; row residuals k=1: 0.00e+00 k=2: 0.00e+00 mm
+  ok   valence 4 at 90 degrees: C and D leave V in the same direction
+  ok   valence 4: the constrained control rows agree (rows 0,1,2 within 1e-9 mm)
+  open: along the C|D seam away from V, G1 and G2 were NOT built or measured here (only the vertex rows).
+CHECKS EXECUTED: 7   FAILED: 0 []
