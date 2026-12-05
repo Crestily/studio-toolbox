@@ -2928,3 +2928,23 @@ region up 7 (28 -> 35). That is a measured trade, and it is small enough that th
 choice about the head's look and not about a fault: both are inside the threshold, one is a 26 mm poll and 20 edges,
 the other an 18 mm poll and 26. THE DEFAULT IS NOT CHANGED BY THIS ENTRY. Changing a scene default moves every body
 built from it, and the main agent decides that, not this log.
+
+## 2026-12-04 21:20 - 0.020 is the RECOMMENDED setting and it is NOT APPLIED, and 0.025 is out on a tie
+
+RECOMMENDATION, recorded so it is not lost: HCOLLAR_D 0.020. A = 18.0 mm (two millimetres inside the 20.0 threshold),
+B = 26 edges (four inside the 30). The head region's +7 at that setting is not distinguishable from the noise in that
+count, which the spread 28 / 35 / 41 / 35 / 48 shows and which is why it was quoted as a spread.
+
+0.025 IS OUT: A lands at exactly 20.0 against a 20.0 threshold, which is a tie and not a clearance - the same shape as
+a stair reading 40.0000 against 40.0000, where only a STRICT comparison survives. A setting that passes by zero margin
+has not passed.
+
+THE RECOMMENDATION IS NOT APPLIED, and the reason is a fault class this log has spent the night removing: a scene
+default is a BODY change, and every picture of that body has to be re-made with it. The catalogue that ships in the
+morning carries the head as built at 0.040, and moving the default tonight would leave that sheet describing a body
+the scene no longer builds. The default moves AFTER the morning message, in the same pass as the re-render, so the
+sheet and the scene move together. Until then the scene builds 0.040 and every number in this log is against 0.040.
+
+THE SENTENCE TO KEEP ABOUT THE COLLAR, because it is the finding and not the trade: THE UPPER COLLAR IS LOAD-BEARING AS
+A PRESENCE AND NEARLY FREE TO SHRINK. A falls 26.0 to 14.0 monotonically with its depth while B plateaus at about 25
+and jumps to 43 only when the upper half goes entirely.
