@@ -537,3 +537,16 @@ Per drum: 0 measured 0.347 (24 through), 1: 0.350, 2: 0.350 (range to 0.370), 3:
 1174 of 2200 mouth rays never meet solid again: the line runs through the room and out of a far-wall window. Those rays need narrowing if a far-side void run is wanted; they do not change the depth, which comes from the jamb.
 The spread 0.346 to 0.372 is the wall measured ALONG THE LEAN of the normal (axis plumb, up to 24 deg off the surface normal), not a thicker wall.
 Qualifier on the last line above: the lean explanation of the 0.346 to 0.372 spread is my reading and is NOT tested (a line 24 deg off the wall normal would read 0.35 / cos 24 = 0.383, larger than the 0.372 seen; outline faceting is the other candidate). Treat the cause as open.
+
+## Lean test on the 88 openings (core/depth1.py now returns lean_deg and wall_normal; scenes/tower_sheet.py prints the test) and what it says about the wall
+lean = angle between the opening's axis and the surface normal at the jamb (mean of two jamb triangles; single-triangle normals, so faceting noise is in it). wall_normal = wall along the axis x cos(lean).
+ all 88: lean 1.7 to 22.7 deg (median 13.0); wall along the axis 0.346 to 0.372; wall x cos(lean) 0.322 to 0.361 (median 0.344); correlation of wall with 1/cos(lean) 0.261
+ drum 0: lean 3.5 to 22.7, axis 0.346 to 0.349, x cos 0.322 to 0.348    drum 1: 2.7 to 21.4, 0.349 to 0.359, 0.325 to 0.350
+ drum 2: 1.7 to 21.4, 0.349 to 0.370, 0.336 to 0.355                    drum 3: 3.4 to 16.3, 0.350 to 0.372, 0.347 to 0.361
+RESULT: the hypothesis "the 0.346 to 0.372 spread is the lean, t / cos" is NOT supported. On drum 0 the lean runs 3.5 to 22.7 deg and the wall along the axis stays 0.346 to 0.349: it does not follow 1/cos (correlation 0.26).
+Reason: inner_prism offsets the outline in the HORIZONTAL plane, so a horizontal axis measures the declared 0.350 whatever the lean. The lean shows up in the other measure: the true thickness along the surface
+normal is 0.350 x cos(tilt), 0.322 to 0.361 m (median 0.344), up to 8 per cent thin where the twisting surface tilts 22 deg. Same triangle as t / cos(theta), opposite direction:
+  measured along a direction that is not the normal:  t / cos(theta)     declared along a horizontal on a tilted surface:  t x cos(tilt)
+A wall's true thickness is its normal thickness. This tower's declared 0.350 m is a HORIZONTAL wall, not a normal one; "wall 0.35" on the sheet should say horizontal. Whether the wall should be a normal offset is a design question for the owner of the object, not changed here.
+The 0.358 to 0.372 end of the axis spread (drum 3, 16 openings, lean up to 16.3 deg) is not explained by this; its cause is open. Normal estimates are single-triangle, so the 0.32 and 0.36 ends carry faceting noise of the order of 0.01.
+Floors: this scene's rings are horizontal by construction (z constant per ring) and its rows sit at z = base + 0.66 x 2.40 and + 3.06 x ... exact multiples (rows at 9.584 and 11.984 on drum 2), not snapped to samples; the buildings builder's frame and surface_point faults do not exist here.

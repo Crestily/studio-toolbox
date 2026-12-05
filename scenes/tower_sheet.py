@@ -58,6 +58,12 @@ for r in rows:
     print('  drum %d: %s' % (r['k'], D.depth_verdict(dr, declared=None)))
 depth_line = D.depth_verdict(depth_res, declared=WALL)
 print('depth: ' + depth_line)
+_ln = np.array([q['lean_deg'] for q in depth_res]); _wn = np.array([q['wall_normal'] for q in depth_res]); _wa = np.array([q['wall'] for q in depth_res])
+print('lean test over %d openings: lean %.1f to %.1f deg (median %.1f); wall along axis %.3f to %.3f; wall x cos(lean) %.3f to %.3f (median %.3f); corr(wall, 1/cos lean) %.3f'
+      % (len(_ln), _ln.min(), _ln.max(), np.median(_ln), _wa.min(), _wa.max(), _wn.min(), _wn.max(), np.median(_wn), np.corrcoef(_wa, 1 / np.cos(np.radians(_ln)))[0, 1]))
+for _k in range(ND):
+    _m = np.array([r['k'] == _k for r in rows for _ in r['mats']])
+    print('  drum %d: lean %.1f to %.1f, wall along axis %.3f to %.3f, wall x cos %.3f to %.3f' % (_k, _ln[_m].min(), _ln[_m].max(), _wa[_m].min(), _wa[_m].max(), _wn[_m].min(), _wn[_m].max()))
 for q in depth_res[:3]: print('  sample: depth %.3f wall %.3f void run %.3f class %s open-ended rays %d  %s' % (q['depth'], q['wall'], q['void_run'], q['cls'], q['n_open_ended'], q['note']))
 _si = B.self_intersection_report(body)      # MEASURED on the merged body; these two numbers were hard-coded 0 before
 verdict = dict(pass_no='p5', folds=folds, creases=crease_v,

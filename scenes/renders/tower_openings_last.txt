@@ -1,13 +1,13 @@
 PLUMB, cell 0.50 m / 20 bands
   drum 0: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 20.19 deg, closest pair 2.00 m, cut+hollow 3.2 s, faces 22468, volume 599.89 m3 of solid 4472.49, closed True manifold True components 1
    rows at z 1.58, 3.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  drum 1: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 23.56 deg, closest pair 2.13 m, cut+hollow 2.5 s, faces 19676, volume 431.10 m3 of solid 3015.28, closed True manifold True components 1
+  drum 1: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 23.56 deg, closest pair 2.13 m, cut+hollow 2.6 s, faces 19676, volume 431.10 m3 of solid 3015.28, closed True manifold True components 1
    rows at z 9.58, 11.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
   drum 2: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 24.34 deg, closest pair 1.97 m, cut+hollow 2.0 s, faces 16864, volume 288.73 m3 of solid 1844.20, closed True manifold True components 1
    rows at z 17.58, 19.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
   drum 3: 8 near + 8 far (2 rows x 4 columns), plumb-vs-normal worst 17.84 deg, closest pair 2.23 m, cut+hollow 1.2 s, faces 11792, volume 175.38 m3 of solid 959.63, closed True manifold True components 1
    rows at z 25.58, 27.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  total: 88 openings, 9.3 s, merged 70800 faces 1495.10 m3 closed True manifold True, 4 separate drums
+  total: 88 openings, 9.4 s, merged 70800 faces 1495.10 m3 closed True manifold True, 4 separate drums
   saved scenes/renders/tower_openings_p2_3484e1fa.png
   saved scenes/renders/tower_openings_p2_289fc7ed_clay.png
 CELL-SIZE CONTROL skipped: one build in this run
