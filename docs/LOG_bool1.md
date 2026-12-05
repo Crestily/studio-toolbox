@@ -2522,3 +2522,47 @@ ceilings and the other floors, so the scene has two storey heights at once.
 
 NOT FIXED, AND THE FIX IS NOT OBVIOUS: making both ceil, both floor, or both take the mass's even division changes the building's appearance
 in every elevation. That is the scene owner's design decision, not a boolean repair.
+
+## 8:24 PM - THE CUT IS NAMED: windows() subtracts the window cutters and the hollowing box in ONE pass, and the cutter's depth equals the wall thickness EXACTLY, so every cutter's back face is coplanar with the inner box's face
+
+This is the real mechanism on shade1_building, measured, and it is not a grid at all.
+
+WHERE THE BUILD ACTUALLY DIES. Not in the scene's stone union. Wrapped adv1.windows (the tool the scene calls for mass 2, role main, level 2 in
+WINDOW_LEVELS) and the build raises INSIDE it, at `B.run('subtract', block, tool)`. The real envelope tuple, printed from the live build (it is
+not the one a boolean-stubbed import prints, because fit_to_envelope rewrites MASSES):
+
+    v = (-7.4498, -5.0764, 3.9749, 13.3806, 52.0, 84.0)      WIN depth 0.24  wall 0.24  w 2.1  h 3.6  floor 4.2  zfill 0.86
+
+SO THE 5389-FACE INTERMEDIATE WAS THE CUTTER UNION, NOT THE WALL. adv1.windows ends with `tool = list(cuts) + ([inner] if inner is not None
+else [])` then one subtract - the cutters and the hollowing box go into the SAME boolean pass. The captured intermediate's two operands
+(1536 and 1850 faces) are partial unions of those 84 cutters, and it dies at union_many level 7. The slivers live in that union.
+
+AND THE SLIVER PLANES ARE THE COINCIDENCE, TO THE DIGIT:
+    sliver x  -3.7149      = cx + hx - wall = -7.4498 + 3.9749 - 0.24 = -3.7149   the cutters' BACK face, the wall's inner face
+    sliver y  -18.2167     = cy - hy + wall = -5.0764 - 13.3806 + 0.24 = -18.2170  the inner box's face
+    sliver z  sill + 0.1267 up to the row's HEAD exactly (65.2286 / 69.8000 / 74.3714 / 78.9429 are window heads j = 2..5)
+So each sliver is one window row tall, sits on the plane where a cutter's back face and the hollowing box's face are the SAME PLANE, and
+runs into the corner where two of those planes meet. Four of them, one per level, because every level has that corner.
+
+THE EXPERIMENT THAT NAMES THE CAUSE (one variable, same tree, same session):
+    depth 0.240 (declared)  -> RAISES, union_many level 7
+    depth 0.242             -> 3716 faces, 0 boundary, 0 non-manifold
+    depth 0.238             -> 3716 faces, 0 boundary, 0 non-manifold
+Two millimetres either side of the declared value and the defect is gone. So it is not the 4.5714 pitch, not the 3.232 offset, not a threshold,
+and not anything about this building's proportions: it is a ZERO-MARGIN COINCIDENCE between two tools in the same boolean pass. The scene asks
+for depth = wall = 0.24, which puts the cutter's back face exactly on the hollowing box's face.
+
+THE GENERAL RULE, and it belongs in the toolbox, not in the scene: A CUTTER MUST NEVER END EXACTLY ON THE SURFACE OF ANOTHER TOOL IN THE SAME
+PASS. Either cut through (depth > wall) or leave a margin (depth < wall). Equal is the one value that cannot be resolved, and the resolver knows
+it - the run prints `degenerate split (min margin 1.03e-12 < 1e-06); nudge off grid 4.20e-06 m and re-run` before it dies.
+
+A SECOND FAILURE IN THE SAME FUNCTION, measured on a stubbed-mass tuple and NOT yet confirmed on the live build: sides x-,y+ (and x-,y+,y-)
+raise "operand B (cutter) is not a valid solid: 2 duplicate faces". Two cutters exactly coincide for that side pair. Different symptom, same
+family: zero-margin geometry.
+
+MAIN'S TEST, WRITTEN DOWN AS ASKED: BEFORE ATTRIBUTING A DEFECT TO A GRID, CONFIRM THE GRID EXISTS ON THE BODY. Mass 2 returns from envelope()
+before facade() is ever called, so the band grid had no geometry behind it, and a comparison against a grid that does not exist will always
+produce a number, because arithmetic does not know what is on the body.
+
+NOT FIXED. Nothing changed tonight. The one-line change that would clear it is depth = wall + margin (or wall - margin) at the call site, but
+that changes the reveal depth in every window in the scene, so it is a decision, not a repair.
