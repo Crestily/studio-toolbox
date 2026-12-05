@@ -6268,3 +6268,15 @@ correct term is min(m, R - d), not min(m, d - R). The ball is the void; the mate
    segments and the arc) exists.
 6. THE INSTRUMENT LESSON, verbatim from main and kept: rays from the apex taking the FIRST crossing sample the fillet and
    nothing else, so a circle through that arc is 10.000 and says nothing about anything outside it.
+
+## 9:56 AM (2) - TWO SENTENCES FOR THE NEXT PERSON, and the ladder count
+
+1. CHANGE 2 WAS CORRECT AND IT WAS NOT THE BLOCKER. The predicted-flux cost gate is the right instrument and the divergence
+   sum it replaced could read 660x over, but on hub+arm the gate never ran: it only decides a candidate with zero defects, and
+   none of the four re-weld candidates is clean (boundary edges 6, 3, 4, 7 at wmult 3, 10, 30, 100). A fix that is right and
+   irrelevant to this pair, stated so nobody later reads it as the thing that unblocked the chair.
+2. THE RESIDUE IS CLOSURE THE SPLIT THREW AWAY, AND THE RE-WELD TOLERANCE IS NOT THE LEVER. Four multipliers from 3 to 100 all
+   leave 3 to 7 open edges; their volumes agree to 4.6e-4 relative and sit inside the operand band [8.469654e+05,
+   1.395343e+06], so they are plausible bodies that are all still open. That is a measured dead end, not an unexplored one:
+   widening a tolerance later is not progress.
+3. CLEAN CANDIDATES REFUSED BY THE DIVERGENCE SUM: 0. The union still refuses on 3 boundary edges.
