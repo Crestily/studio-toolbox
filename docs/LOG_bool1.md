@@ -1,3 +1,12 @@
+# HEADLINE (read this first)
+
+**The tower monolith and the pass-through cut case are the SAME BODY.** Both use the same 360000-face envelope from `scenes/twr1.py`; they differ only in the cutter (a 0.60 m pocket against a pass-through slab). So the seam defect measured on the pass-through case and the monolith that has been shown in the viewer are not two subjects, they are one body cut two ways. Everything measured on the pass-through case applies to the monolith's envelope.
+
+**The monolith's "closed" is a retry, not a boolean result.** The shipped `B.subtract` needs four `_bool_once` attempts; the first leaves 8 boundary edges, and the fourth - a nudge retry - reports 0. Deterministic: three back-to-back runs gave identical ladders and identical counts.
+
+**One ordinary perpendicular seam does not stitch.** Measured on the pass-through cut of that envelope: 225 boundary edges, 114 shared vertices unpaired, 48 stone vertices the cut surface never reaches, median normal angle 89.24 degrees. Scope: one seam on one body. Not a claim that perpendicular cuts generally fail.
+
+
 # bool1: mesh booleans (core/bool1.py, scenes/bool1.py)
 numpy + scipy.spatial only. Meshes are (V, F), closed, outward normals. Numbers in, meshes out, no object names.
 
@@ -3855,3 +3864,28 @@ CONFIGURATION: `_fix_tjunctions` suppressed (repair OFF), `_bool_once` called di
 CONFIGURATION: repair OFF, the same `B.subtract` call: the retry ladder runs nine or more passes and never closes (113 -> 116 -> 109 -> 109 -> 100 -> 86 -> 91 -> 78 boundary edges), then raises `OutputError: bool1.subtract result is not a valid solid after retries: 0 non-manifold, 0 flipped, 109 boundary edges (holes)`, first bad edge near (-5.227642, -10.798391, 32.341296).
 
 What that says: the monolith's closed/manifold/boundary-0 is not the boolean's first result and not one stage's work. The repair takes 113 to 8 boundary edges inside `_bool_once`, and then three nudge retries of the whole boolean are what close the last 8 - the fourth pass is the one that reports zero. With the repair suppressed the ladder never closes and the library refuses the body. So the correct description of that monolith is "closed after the repair and three nudge retries", and the number 360160 is the fourth attempt's face count, not the first.
+
+## 1:19 AM — degenerate faces in the repair accept test: attempted, failed, reverted
+The change: count faces with area <= tol^2 (`_degenerate_count`), add it to the `_fix_tjunctions` pass transaction (roll back when the candidate has more degenerate faces than the current body) and to the guarded second pass's accept condition in `_bool_once`.
+
+It does not survive the pinned test. `core/test_bool1_contact_set.py`, same tree, before and after:
+- captured pair, raw boolean: 21 boundary edges before -> 1462 after (the check "still leaves boundary edges (reduced from 27, NOT fixed)" fails at 1462).
+- pinned target, captured A + three added bodies: 0 boundary edges before -> 2853 after (the check "now closes" fails).
+- 5 checks pass / 0 failures before -> 3 pass / 2 failures after.
+
+Reverted with `git checkout -- core/bool1.py`; the pinned test is back to 5 pass / 0 failures on the same tree.
+
+Why it fails, and it is the same hazard as the 7775->20 rollback: the transaction is ALL-OR-NOTHING, so a single degenerate face added anywhere in a pass throws away that pass's whole boundary gain. The splitter then does nothing and the body comes out far worse. The criterion is the right idea and the wrong place: a pass should be judged on the body it will DELIVER, i.e. after the cleanup's own post-repair area filter (`ar > tol^2 * 0.01`), so that a gain which disappears when its degenerate faces are removed counts as no gain - instead of rejecting any pass that ever touches a degenerate configuration.
+
+## 1:22 AM — the monolith ladder is deterministic
+Three back-to-back runs of the identical call, same operands (`/tmp/probe/twr1_pocket_ops.npz`), same tree, repair ON, no seed anywhere in the path:
+
+| run | pass 1 | pass 2 | pass 3 | pass 4 | final | retries | total |
+|---|---|---|---|---|---|---|---|
+| 1 (1:15) | 360156 faces, bnd 8, 25 s | 360156, bnd 8, 25 s | 360160, bnd 10, 16 s | 360160, bnd 0, 13 s | closed True, bnd 0, 360160 faces | 3, 'nudge retry k=3' | 110 s |
+| 2 (1:20) | 360156, bnd 8, 25 s | 360156, bnd 8, 25 s | 360160, bnd 10, 15 s | 360160, bnd 0, 13 s | closed True, bnd 0, 360160 faces | 3 | 110 s |
+| 3 (1:22) | 360156, bnd 8, 25 s | 360156, bnd 8, 25 s | 360160, bnd 10, 16 s | 360160, bnd 0, 13 s | closed True, bnd 0, 360160 faces | 3 | 109 s |
+
+Identical to the face, including the per-pass counts and the retry kind. So the correct sheet wording is: closed on the fourth attempt, deterministically, reproducible - not "closed" and not a coin flip.
+
+For the sheet, one line with the numbers already measured: the monolith is 360160 faces after 4 attempts and 110 s; the shell is 53664 faces and closes by construction - 6.7 times the geometry for the same body and the same openings.
