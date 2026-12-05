@@ -75,6 +75,20 @@ chk('the fixture build was WATCHED and recorded every name the scenes read', stu
     '%d names in the read set, %d recorded as build inputs - READ BUT NOT RECORDED: %s'
     % (len(read_set), len(other or ()), ', '.join(sorted(set(read_set) - set(other or ()))) or 'none'))
 
+# THE CODE DOES NOT CHANGE WHILE THIS LOOP VARIES THE ENVIRONMENT. SC.code_stamp() hashes every file under core/ and runs two
+# git commands, and the proof below asks for the key once per read-set name (405 of them), so it paid for the same stamp 400
+# times: 6.1 s of this pin's 12.6 s was re-reading the code to answer a question about the environment. Memoised on its
+# arguments, so every call gets the value the first call measured - it cannot change a verdict - and a stamp that ever did
+# change would still be recomputed for the arguments it changed under.
+_stamp_memo, _stamp_orig = {}, SC.code_stamp
+def _stamp_once(*a, **k):
+    kk = (a, tuple(sorted(k.items())))
+    if kk not in _stamp_memo:
+        _stamp_memo[kk] = _stamp_orig(*a, **k)
+    return _stamp_memo[kk]
+SC.code_stamp = _stamp_once
+
+
 def key():
     return SC._digest(SC._axes('pin_env_audit_mod', (0, -2, 0.5), False, env_keys=studio, env_extra=other)[0])
 
