@@ -2255,3 +2255,26 @@ where the jaw's surface meets the head's - which is the same feature at every se
 fixed box in space (x 0.90-1.02, z 1.50-1.60, all y) would also be comparable, and cheaper. Neither is run.
 SO the renders' shading difference is not yet either confirmed or dismissed: the numbers moved in the direction
 the render suggested, over patches that are not the same patch. That is a trade candidate, not a trade.
+
+## The cheek crease in a FIXED BOX: the trade is real, and it is not monotone
+
+The 60 mm neighbourhood above was not comparable because the surface moves. A fixed region of space is the same
+region at every setting: box x 0.90-1.02, z 1.50-1.60, all y. Mesh edge dihedrals, concave edges only.
+  HJAW_ROOTR | edges | concave | max deg | p99  | p95  | concave edges over 25 deg
+     1.00    |  1088 |    379  |   46.5  | 25.8 | 16.0 |    4
+     0.75    |  1294 |    513  |   52.0  | 36.4 | 24.7 |   25
+     0.45    |  1377 |    576  |   46.7  | 32.6 | 16.8 |   12
+READ: shrinking the jaw's root puts MORE concave edges in that box (379 -> 513 -> 576) and sharpens the
+percentiles (p99 25.8 -> 36.4 -> 32.6; edges over 25 deg 4 -> 25 -> 12). The maximum is noisy (46.5, 52.0, 46.7)
+and a single edge is not a crease.
+SO THE RENDER'S SHADING DIFFERENCE WAS NOT AN ARTEFACT: converted to a number in a fixed box, the cheek's crease
+is sharper at both smaller settings than at the default. That is a TRADE and it goes on the sheet as one: the
+root removes the 46 mm proud step and the muzzle's inflation, and it sharpens the cheek's crease in this box.
+IT IS NOT MONOTONE (0.75 is worse than 0.45 on both the count and p99), so there is no trend to draw and the
+middle setting is not "between" the other two. Five settings would be needed to say where it turns, and three
+are not five.
+AND THE RANGE AGAINST THE FRAMING, in one sentence as required: the cheek gap spans 4 to 30 mm and the render's
+resolution floor at 800x620 in this framing is about 15 mm, so THE PAIR SHOWS THE TOP OF THE RANGE AND CANNOT
+SHOW THE BOTTOM.
+NOT DONE: the gap measure as closest approach along the corner; the knee's fore-aft width; a fourth and fifth
+root setting to see where the crease count turns.
