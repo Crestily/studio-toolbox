@@ -413,24 +413,33 @@ def joint_reconciliation(P, scene, J):
             if sum(q[k] * quats[0][k] for k in range(3)) < 0: a2 = -a2
             ang.append(a2)
         lo, hi = float(j['min']), float(j['max'])
+        # the declared range is in theta; the sweep is in the node's own rotation. A formula that is
+        # declared and then not applied here is the defect this panel exists to catch: map first.
+        f = _rot_expr(d.get('node_rotation_deg'))
+        mapped = sorted([f(lo), f(hi)]) if f else [lo, hi]
         row = {'joint': nm, 'declared': [lo, hi], 'declared_src': j.get('range_source'),
+               'mapped': [round(mapped[0], 2), round(mapped[1], 2)],
                'formula': d.get('node_rotation_deg'), 'positive': d.get('positive'),
                'sweep': [round(min(ang), 2), round(max(ang), 2)] if ang else None,
                'samples': len(ang), 'verdict': 'no animation channel for this joint', 'sign': None}
         if ang:
-            A = sorted(ang); span_d = hi - lo; span_s = A[-1] - A[0]
-            if abs(A[0] - lo) < 0.5 and abs(A[-1] - hi) < 0.5:
-                row['verdict'] = 'the sweep runs the declared range exactly'
-            elif abs(A[0] + hi) < 0.5 and abs(A[-1] + lo) < 0.5:
-                row['verdict'] = ('the sweep is the declared range mirrored: the same %.1f deg read the other way, which '
-                                  'is the declaration\'s handedness, not a disagreement' % span_s)
-            elif abs(span_s - span_d) < 0.5:
-                row['verdict'] = ('same length, %.1f deg, but a different span: the sweep sits %.1f to %.1f against the '
-                                  'declared %.1f to %.1f, so the animation\'s end stops are not the declared limits'
-                                  % (span_s, A[0], A[-1], lo, hi))
+            A = sorted(ang); span_s = A[-1] - A[0]; span_m = mapped[1] - mapped[0]
+            form = (d.get('node_rotation_deg') or '').strip()
+            if abs(A[0] - mapped[0]) < 0.5 and abs(A[-1] - mapped[1]) < 0.5:
+                row['verdict'] = ('same motion. theta %.1f to %.1f is node rotation %.1f to %.1f under the declared '
+                                  'formula "%s", and the sweep is exactly that range - the same two stops in two '
+                                  'parameters' % (lo, hi, mapped[0], mapped[1], form or 'theta'))
+            elif abs(A[0] + mapped[1]) < 0.5 and abs(A[-1] + mapped[0]) < 0.5:
+                row['verdict'] = ('the same %.1f deg read the other way: the sweep is the declared range mirrored, which '
+                                  'is the handedness the declaration names ("%s"), not a different limit'
+                                  % (span_s, (d.get('positive') or 'a rotation about the negative axis')))
+            elif abs(span_s - span_m) < 0.5:
+                row['verdict'] = ('same length, %.1f deg, but a different span: the sweep sits %.1f to %.1f against '
+                                  '%.1f to %.1f expected from the declaration, so the animation\'s end stops are not the '
+                                  'declared limits' % (span_s, A[0], A[-1], mapped[0], mapped[1]))
             else:
-                row['verdict'] = ('different length: the sweep is %.1f deg against %.1f declared - not the same motion'
-                                  % (span_s, span_d))
+                row['verdict'] = ('different length: the sweep is %.1f deg against %.1f expected from the declaration - '
+                                  'not the same motion' % (span_s, span_m))
         rows.append(row)
     return rows
 

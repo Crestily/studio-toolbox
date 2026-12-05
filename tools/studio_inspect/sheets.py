@@ -413,14 +413,12 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
         for r in jr:
             rows.append((r['joint'],
                          '%.1f to %.1f deg' % tuple(r['declared']),
-                         (r['declared_src'] or '-'),
+                         ('%.1f to %.1f deg' % tuple(r['mapped'])) + ('  via "%s"' % r['formula'] if r['formula'] else ''),
                          ('%.1f to %.1f deg' % tuple(r['sweep'])) if r['sweep'] else 'no animation channel',
-                         str(r['samples']) if r['samples'] else '-',
                          r['verdict']))
-        blocks.append(table(rows, ('joint', 'declared range (theta)', 'where the declaration lives',
-                                   'sweep in the file (node rotation)',
-                                   'n', 'verdict, from mapping one span onto the other'),
-                            (150, 230, 260, 310, 55, 620),
+        blocks.append(table(rows, ('joint', 'declared range (theta)', 'declared in node degrees (formula applied)',
+                                   'sweep in the file (node rotation)', 'verdict'),
+                            (130, 200, 360, 270, 640),
                             '13  EVERY JOINT: THE DECLARED RANGE, THE SWEEP IN THE FILE, AND WHETHER THEY ARE THE SAME MOTION',
                             fs=14))
     if jr:
