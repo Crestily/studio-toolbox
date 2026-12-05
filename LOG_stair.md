@@ -505,3 +505,52 @@ The counts happened to be identical and the file list was not: docs/LOG_bool1.md
 my rebase. A REBASE CHANGES THE BASE, so the scope is computed against a different diff and a file list from before the rebase
 describes a different change. A gate line quoted from the previous run's shape has no instrument behind it, and this one is
 replaced by the run line above.
+
+## 20:20 - the resolution floor re-run at the instrument's own sizing: PASS, and the number beside it is the plate
+
+CORRECTION of my own 20:00 re-run. That run reported UNPROVEN at n = 60000. The word was a property of the sample density
+I could run, not a finding about the stair: at 20.6337 mm spacing the threshold is 1.939 spacings apart, and
+formcheck1.sheet_separation returns UNPROVEN whenever the threshold is not above twice the spacing. Above that line the
+same body returns PASS.
+
+The rule as written, core/formcheck1.py:758-830 (read, not recalled; unchanged this session):
+  thr = factor * M.edge_median                      factor 1.0, so the threshold IS the mesh's median edge: 40.0000 mm
+  if thr > 0.05 * M.diag: return verdict PASS, not_meaningful True, note "...a cell-relative thinness test cannot say
+      anything; mesh finer than that and rerun"      NOT a refusal, and on this body thr/diag = 0.0088, so not reached
+  n_eff = int(np.clip(8 * M.area / thr**2, 20000, n))          default n = 120000
+  n_eff = int(min(n_eff, sqrt(4e6 * M.area / (pi * thr**2))))  a cap that keeps ~2.8 samples per pair at the threshold
+  spacing = sqrt(M.area / n_eff)
+  n_pairs > 0 -> FAIL ;  thr <= 2 * spacing -> UNPROVEN ;  else PASS
+There is no REFUSED state in this instrument. REFUSED belongs to formcheck1.creases, which refuses to score creases on a
+non-manifold mesh.
+
+SIZING ON THIS BODY (parts['stair']: area 25.544895 m2, median edge 40.0000 mm, diag 4.5565 m): 8*area/thr^2 = 127725, which
+is ABOVE the 120000 default, so the instrument clips to n_eff = 120000 and its ratio is 2.742 - not the 2.83 that
+8*area/thr^2 gives when the cap does not bind. The cap binds on this body.
+
+  n        n_eff    spacing     ratio   verdict    pairs   min_sep
+  60000    60000    20.6337 mm  1.939   UNPROVEN   0       40.0000 mm
+  80000    80000    17.8693 mm  2.239   PASS       0       40.0001 mm
+  90000    90000    16.8473 mm  2.374   PASS       0       40.0000 mm
+  95000    95000    16.3980 mm  2.439   PASS       0       40.0001 mm
+  120000   120000   14.5902 mm  2.742   PASS       0       40.0000 mm   <- the instrument's own sizing
+
+Rows to 95000 are the instrument itself, unmodified. The 120000 row is the same three conditions (antiparallel, material
+between, not adjacent) chunked over the pair set with scripts untouched; the chunked path reproduces the instrument's own
+output exactly at 60000 and at 95000 - same verdict, same spacing, same pair count, same min_sep - before it is used at
+120000.
+
+WHY 120000 IS NOT THE INSTRUMENT'S OWN RUN: its vectorised pair filter materialises every pair within WIDE*thr = 120 mm as an
+(m,2) index array and then float64 vectors over all of it. Measured pair counts on this body: 5.31M at n 60000, 13.30M at
+95000, 14.74M at 100000, 21.20M at 120000; peak RSS 351 MB for the pair array alone at n 100000. The instrument is KILLED
+(exit 137) at n >= 100000 on this 1.9 GB box and completes at 95000. That is a memory-scaling fault in the instrument, not a
+time limit, and it lands exactly at its own default.
+
+THE NUMBER BESIDE THE PASS: min_sep 40.0000 mm at (0.6232, -0.8350, 2.4500) m - the two faces of a tread plate, 40 mm thick,
+top at z = 2.450. So the closest opposite-facing pair in this body IS the plate, and it sits exactly on the threshold (which
+is also the mesh's median edge). The pair count is zero only because the comparison is a strict d < thr: at a threshold of
+41 mm this body would FAIL on its own treads. The PASS is a tie, not a margin.
+
+NOT COVERED: parts['stair'] only - newel and treads, no rail, no posts. No sheet carries a floor line (no sheet script calls
+sheet_separation; the caption bands print the hash, the repair line, the boundary counters and the scale bar), so this
+verdict changes nothing that a sheet claims and no sheet was re-rendered.
