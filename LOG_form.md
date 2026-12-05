@@ -1171,3 +1171,28 @@ The definition needs looking at, not the window and not the step.
 THIS IS THE POINT TO STOP MEASURING AND FIX THE DEFINITION: the gap across a groove should be the geodesic chord between
 the two lips, which for a straight groove equals the perpendicular and for a curved groove does not. Until that is
 defined, the longitudinal's gap is unknown and no verdict on it - PASS or REFUSED - means anything.
+
+## 19:15 the gap gets a definition that is a property of the lips, and it is a toolbox tool: core/geo1.py
+
+THE GAP ACROSS A GROOVE IS THE GEODESIC CHORD BETWEEN THE TWO LIPS. Not the perpendicular walk - the perpendicular is a
+direction we chose, and on a curved groove it is an UPPER BOUND on the chord. That is why the ladder never settled:
+33.75 / 33.75 / 33.00 / 32.25 / 31.50 as the window widened, 32.25 at half the step. The family had no minimum because
+the chord is oblique and the family has no oblique member. A MEASUREMENT THAT DEPENDS ON A DIRECTION MUST BE DEFINED BY A
+PROPERTY OF THE GEOMETRY.
+
+core/geo1.py is the general tool, not a panel tool: two sets of vertices on one mesh, shortest path along the surface.
+Dijkstra on the mesh's own edge graph - exact along the edges, an upper bound between them, converging with refinement.
+  loop_gap(V, F, A, B)            -> (distance, path)
+  chord_between_lips(V, F, A, B)  -> (surface chord, straight chord, path): the pair is the diagnosis, because on a
+                                     straight groove they agree and where the surface bends only the surface chord is a width.
+
+VALIDATION ON A CYLINDER R = 10 mm, analytic helix as the control:
+  geodesic 28.166 mm, analytic 25.431 mm, straight 24.495 mm  -> 11 per cent OVER, on a coarse mesh
+  straight case: chord 2.000 mm against the axial step 2.000 mm -> exact
+So the tool is an upper bound that converges, and its error at a given mesh is real: the cylinder above is 64 x 20 with a
+2 mm axial step. It must be run with the SAME convergence ladder that the perpendicular walk failed - refine and watch the
+trend - or it is just another number whose error nobody has bounded.
+
+AND THE RINGS REOPEN. Every ring verdict tonight was taken with the perpendicular, which is an upper bound on the chord.
+The ring seams' curvature is small over 36 mm, so the perpendicular was CLOSE to the chord - and close is not equal. Ring
+75% may well stay closed; it will stay closed on the right quantity rather than on a quantity that happened to be near it.
