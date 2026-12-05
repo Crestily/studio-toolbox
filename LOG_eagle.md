@@ -2187,3 +2187,28 @@ They do not exist in the implicit run, which has the hallux island instead. Remo
 field everywhere and flipped two wing-tip cells into separate islands, so two features of the same class - thinner
 than a cell - traded places between builds. The honest reading of "48 components" is therefore that the count is not
 stable against an unrelated edit, and it will not be evidence of anything until those tips are meshed like the claws.
+
+## The rump pinches: measured, and the carrier is not the base (Saturday 5 December, 01:04)
+
+11 pinch vertices in the explicit build (18 in the earlier one - the count moves with the bones, which is itself the
+lesson from the wing tips). Field sign first: negative is INSIDE the body (the carrier's root at TAIL_BASE
+(-0.095, 0, 0.235) reads -0.042 m, which is where it belongs; the fan's far end at (-0.410, 0, 0.108) reads +0.139 m).
+
+THE PINCH LINE, measured on the built body:
+
+  x = -0.256, z = +0.208, y from -0.028 to +0.036    body field -0.0063 m at every one of them
+  one further pinch at (-0.179, -0.029, +0.221)      body field -0.0076 m
+  h = 13.00 mm, so HALF A CELL IS 6.50 mm
+
+So the carrier's sheet sits 6.3 mm under the rump's skin - 0.48 of a cell - along a line 64 mm wide. That is the whole
+fault: where two surfaces lie within half a cell of each other, marching cubes merges them AT ISOLATED VERTICES, which
+is a pinch by definition (two sheets meeting at one point), and a pinch makes chi odd. It is not a modelling error and
+not the fan's shape; it is the sheet failing to cross the skin cleanly.
+
+CORRECTION TO THE BRIEF: this is NOT the carrier's base section. TAIL_BASE is at x = -0.095 and the pinches are at
+x = -0.256, which is 50 % along the carrier - the line where the fan's carrier emerges from the rump, not where it is
+attached. The base is 40 mm inside the body and fine.
+
+THE RULE, and it is general: a sheet that leaves a body must CROSS the skin transversally and clear it by more than one
+cell on both sides. A sheet that grazes the surface at half a cell produces pinches at every vertex along the graze,
+and no amount of work on the sheet's shape can fix it - the fix is depth, not form.
