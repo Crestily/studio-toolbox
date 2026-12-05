@@ -387,3 +387,20 @@ refine 4 lands at +0.84 mm3 - 0.045 %, just outside the 0.5 mm3 tolerance - and 
 degrades is a second defect, and the suspects are the surface evaluator at ~1e-3 uv spacing (the NURBS interpolation's own
 conditioning) and the sliver triangles the ear-clip interior produces before bisection. Next run measures the per-patch
 surface integral at refine 5 against refine 4 to see whether the excess lives in the tops or in the bases.
+
+## 07:24 - the intersector sampling-tolerance rule: PROPOSED, TESTED, FALSIFIED, DROPPED
+
+Proposed at 05:58 on the diagnosis that the shell's volume error was limited by the rim's sample spacing: the intersector
+would gain a sampling tolerance, sampling each loop until its chord deviates from the true intersection curve by less than
+that tolerance rather than to a fixed count, with the cost stated honestly (loop edge count grows roughly as one over the
+square root of the tolerance, and every consumer of that loop pays it).
+
+Tested at 07:18 by densifying the loop 71 -> 142 -> 284 points, each new point Newton-projected onto the same intersection
+curve: shell errors -516.8323 / -530.5502 / -543.3885 mm3, ratios 1.027 and 1.024, against a reference that moved 6 mm3.
+
+FALSIFIED: denser loops made the error slightly worse, so the rim's density was never the limit.
+
+DROPPED from the plan. A plan item whose reason has died should die with it rather than survive on its own plausibility. If a
+need for denser loops appears later from a different direction it can come back on its own evidence, but it does not stay in
+the plan as a leftover. The volume error is a property of the patch triangulation, and the fix that did work was edge
+bisection inside patch_tri (07:22).
