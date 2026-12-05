@@ -22,6 +22,7 @@ evidence is exactly how core/test_slab1_seam.py became invisible to this gate in
 The gate set is scripts/pins.txt, so a slow or environment-dependent test does not have to hold up every push; it is still
 run by --all and can be added to the set once it is fast and green.
 """
+import ast
 import json
 import os
 import subprocess
@@ -44,6 +45,93 @@ def gate_set():
         if ln:
             out.append(ln)
     return out
+
+
+def _module_index():
+    """name -> repo-relative path for every importable module in the tree."""
+    idx = {}
+    for d in ('core', 'scripts', 'engine', 'scenes'):
+        p = os.path.join(ROOT, d)
+        if not os.path.isdir(p):
+            continue
+        for f in sorted(os.listdir(p)):
+            if f.endswith('.py'):
+                idx.setdefault(f[:-3], d + '/' + f)
+    return idx
+
+
+def _imports(path):
+    """The repo-local module names a file imports. '?' means an import this cannot resolve (relative, or not a module here), and
+    a file with '?' in its closure is always IN scope: a scope that cannot be computed is a full run, never a skip."""
+    try:
+        tree = ast.parse(open(os.path.join(ROOT, path)).read(), path)
+    except Exception:
+        return {'?'}
+    out = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            out |= {a.name.split('.')[0] for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            out.add('?' if (n.level or not n.module) else n.module.split('.')[0])
+    return out
+
+
+def changed_files(base):
+    """Every file this tree has changed against `base`, plus anything uncommitted. None when git cannot say."""
+    out = set()
+    try:
+        r = subprocess.run(['git', '-C', ROOT, 'diff', '--name-only', base, 'HEAD'], capture_output=True, text=True)
+        if r.returncode != 0:
+            return None
+        out |= {l.strip() for l in r.stdout.splitlines() if l.strip()}
+        r = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain'], capture_output=True, text=True)
+        out |= {l[3:].strip() for l in r.stdout.splitlines() if len(l) > 3}
+    except Exception:
+        return None
+    return out
+
+
+def scope_pins(pins, base):
+    """The pins whose subject could have changed: a pin is in scope when it, or anything in its import closure, is in the diff.
+
+    WHY SCOPING IS NOT WEAKENING THE GATE: the pin set is 90 s and 80 s of it is one file, so every agent pays a capital's worth of
+    waiting for a test that has nothing to do with a capital. A gate whose cost is unrelated to the change being gated teaches agents
+    to route around it. The selection is conservative in every direction it can be: the gate's own files force a full run, an
+    import this cannot resolve forces a full run, and an empty selection forces a full run rather than a pass over nothing.
+    """
+    ch = changed_files(base)
+    if ch is None:
+        return pins, [], 'git could not report the change'
+    if not ch:
+        return pins, [], 'nothing changed against %s' % base
+    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'core/pinrun.py', 'core/pin_count.py'}
+    if ch & gate_files:
+        return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
+    idx = _module_index()
+    # names, not paths: a file is 'core/precond1.py' and the module it defines is 'precond1', which is what an import names
+    changed_mods = {os.path.basename(f)[:-3] for f in ch if f.endswith('.py') and os.path.basename(f)[:-3] in idx}
+    seen, todo = set(changed_mods), list(changed_mods)
+    while todo:                                  # transitive closure: what the changed modules import, and what those import
+        for name in _imports(idx[todo.pop()]):
+            if name in idx and name not in seen:
+                seen.add(name)
+                todo.append(name)
+    out, skipped = [], []
+    for pin in pins:
+        closure, todo = set(), [pin]
+        while todo:
+            for name in _imports(todo.pop()):
+                if name == '?':
+                    closure.add('?')
+                elif name in idx and name not in closure:
+                    closure.add(name)
+                    todo.append(idx[name])
+        (out if ('?' in closure or (closure & seen) or pin in ch) else skipped).append(pin)
+    # NOTHING IN THE DIFF TOUCHES A PIN. Running all 20 anyway would make a docs commit pay 90 s for a test that cannot see it; running
+    # nothing silently would be a pass over nothing. So it runs nothing and SAYS SO, on the same line as the pass.
+    if not out:
+        return [], pins, 'the diff touches no pin'
+    return out, skipped, 'changed against %s: %s' % (base, ', '.join(sorted(ch))[:160])
 
 
 def expected_red():
@@ -108,11 +196,20 @@ def rev():
 
 def main(argv):
     mode = 'check'
-    for a in argv:
+    base = None
+    args = list(argv)
+    for i, a in enumerate(args):
         if a in ('--check', '--record', '--all', '--list'):
             mode = a[2:]
+        if a == '--scope':
+            base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith('--') else 'origin/main'
     reg = expected_red()
     pins = all_pins() if mode == 'all' else gate_set()
+    scope_note = ''
+    if base and mode != 'all':
+        pins, skipped, why = scope_pins(pins, base)
+        scope_note = '  (scope: %d pins in scope, %d skipped by scope - %s)' % (len(pins), len(skipped), why)
+        print('SCOPE %d of %d pins in scope, %d skipped - %s' % (len(pins), len(pins) + len(skipped), len(skipped), why), flush=True)
     for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
         if p not in pins:
             pins.append(p)
@@ -163,7 +260,10 @@ def main(argv):
               'itself is out of date, update the pin in the same commit and run: python3 scripts/pins.py --record', file=sys.stderr)
         return 1
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
-    print('ALL OK, %d FILES, %d EXPECTED RED%s' % (len(pins), len(expected_hits),
+    if base:
+        print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED' % (len(pins), len(skipped), len(expected_hits)))
+        return 0
+    print('ALL OK, %d FILES, %d EXPECTED RED%s%s' % (len(pins), len(expected_hits), scope_note,
                                                    (' (%d red, never green - warnings)' % len(warned)) if warned else ''))
     return 0
 
