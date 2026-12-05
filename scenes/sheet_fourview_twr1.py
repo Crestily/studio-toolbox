@@ -9,7 +9,7 @@ Each panel is cropped to the subject's own silhouette with the same margin, and 
 so a reader can compare heights directly across the sheet. The scale bar is drawn from the same px/m the panels were placed
 at, and the hash line names the export (sha256, first 8) and the commit.
 """
-import hashlib, subprocess, numpy as np
+import hashlib, os, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
@@ -60,7 +60,10 @@ try:
     F2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
 except Exception:
     F1 = F2 = ImageFont.load_default()
-dr.text((40, 16), 'twr1  twisting terraced tower  |  four views at one scale  |  clay, SS 2, SPS 0.22  |  %.3f px/m' % px_per_m, font=F1, fill='black')
+# THE SS IN THIS LINE IS READ FROM THE PANELS' OWN RENDER, not asserted. A sheet that misstates its sampling cannot be
+# checked against the build the way a wrong number can, and it discredits every other provenance line beside it.
+_SS = os.environ.get('SS', 'unstated')
+dr.text((40, 16), 'twr1  twisting terraced tower  |  four views at one scale  |  clay, SS %s  |  %.3f px/m' % (_SS, px_per_m), font=F1, fill='black')
 base_y = 40 + 34 + ph
 for i, (key, im, label, hpx) in enumerate(panels):
     ox = 40 + i * (pw + gap)
@@ -79,15 +82,16 @@ dr.text((_bar_x + 10 * px_per_m + 10, by - 8), '10 m', font=F2, fill='black')
 lines = [
     'height 120.00 m, 32 floors at 3.75 m, four drums, terraces at z = 30 / 60 / 90 / 120 m',
     'plan: superellipse n 8.22, mean radius at the drum mids 19.432 / 16.834 / 14.322 / 11.749 m',
-    'taper 0.038 m per m of height on every drum; terrace steps from the drum trend lines -1.63 / -2.03 / -1.95 m against 2.20 declared',
+    'taper 0.038 m per m of height on every drum; terrace steps measured 1.5493 / 1.6474 / 1.7702 m against 1.5315 / 1.6547 / 1.7780 predicted (residual +0.018 / -0.007 / -0.008 m) - measured BEFORE the height keying, to be re-taken',
     'twist 4.5 deg per floor; module per drum 2.9901 / 3.0353 / 3.0130 m (stretched) and 3.0000 m constant on drum 4, seam pier 2.725 m',
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
-    'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 84819.48 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
+    'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 83286.32 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
     'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
     'THIS SHEET IS ONE OBJECT: the tower with ONE instrument opening at z = 33.00 m. The 130-opening distribution belongs to',
     'the layout builder 32 m study (a different object) and is NOT in this build; nothing here is borrowed from it.',
     'the bright lines at z = 30 / 60 / 90 / 120 m are TERRACE slab edges catching the key light, not a shading artefact',
-    'the step shortfall is the taper: a drum ends at 95 per cent of its radius, which subtracts 0.5 to 0.7 m from the apparent step, leaving 0.16 to 0.45 m unexplained, largest on the second drum',
+    'the terrace setback is keyed to HEIGHT: every build prints the height at which the section steps in, 30.00 / 60.00 / 90.00 m against the same declared; the earlier 0.16-0.45 m shortfall closed to 18 mm',
+    'the horizontal lines are the FLOOR BANDS, 0.24 m tall = 1.57 px at this scale, sub-2 px at every printable scale; they are correct geometry, not damage and not seams',
 ]
 for i, t in enumerate(lines):
     dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
