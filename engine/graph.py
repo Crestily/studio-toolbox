@@ -145,33 +145,66 @@ class Graph:
 
 
 # ---------------------------------------------------------------- terminal radius
-def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'branch', 'support'), tag=None):
-    """Every terminal leaf must end BELOW a declared fraction of its parent's radius, or below an absolute threshold.
+STRUCTURE_TAGS = ('trunk', 'root', 'stump', 'base')
 
-    The case that produced it: the tree agent's blunt stub was a single leaf at 0.329 m on a trunk of 0.454 m - a chain that
-    stopped where it should not have. It was invisible in every parameter sweep and obvious the moment this check existed; the
-    blunt ends went from 1 to 0 when the axis walk was fixed. The general form catches the class "a walk or a growth chain
-    terminated early", which is otherwise only visible as a shape that looks wrong: branches, ribs, veins, roof members, stair
-    flights, fillets along an edge chain.
 
-    A leaf is a node with no child through `rels`. Its radius is r0 (where the segment starts, i.e. where it meets its parent) and
-    the parent's is r1 (where the parent ends). Pass abs_max to accept a thin leaf regardless of ratio.
+def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'branch', 'support'), tag=None,
+                    trunk_frac=1.0, structure_tags=STRUCTURE_TAGS):
+    """Every terminal TWIG must end below a declared fraction of its parent's radius, or below an absolute threshold.
 
-    Returns dict(leaves, offenders, worst, verdict). Every offender carries its own numbers and its coordinate: a number with its
-    threshold and its location, or nobody can act on it.
+    THE ROOT IS NOT A LEAF, and neither is the trunk ending. A node with no children is only a twig if something could have
+    grown from it: the root has no parent, and a terminal node that is as thick as the trunk, or tagged as structure, is the
+    trunk finishing where it was meant to. So the population is stated and printed: N terminal twigs examined out of M terminal
+    nodes, K excluded as structure with their radii. A test that fires on the base of the tree would fail every tree ever built,
+    for the wrong reason, and its ratio would mean nothing.
+
+    The case that produced the check: the tree agent's blunt stub was a single twig at 0.329 m on a trunk of 0.454 m - a chain
+    that stopped where it should not have, invisible in every parameter sweep and obvious the moment this existed. The blunt
+    ends went from 1 to 0 when the axis walk was fixed. Note what that implies for trunk_frac: the offender sat at 0.72 of the
+    trunk's radius, so an exclusion at half the trunk would have thrown away the very case. The default excludes only a terminal
+    node as thick as the thickest node in the graph; lower trunk_frac when a subject's trunk continuation really is thick, and
+    the population line will say what left.
+
+    A twig's radius is r0 (where it meets its parent) against the parent's r1 (where the parent ends). Returns dict(leaves,
+    examined, terminal_total, excluded, trunk, offenders, worst, verdict, population). Every offender carries its own numbers and
+    its coordinate: a number with its threshold and its location, or nobody can act on it.
     """
     nodes = graph.nodes if hasattr(graph, 'nodes') else list(graph)
     child = {}
     for a, b, rel in getattr(graph, 'edges', []):
         if rel in rels:
             child.setdefault(a, []).append(b)
-    leaves = [n for n in nodes if n.id not in child and n.parent >= 0 and n.shape == 'seg'
-              and (tag is None or n.tag == tag)]
-    if not leaves:
-        return dict(leaves=0, offenders=[], worst=None,
-                    verdict='NO LEAVES FOUND - nothing was checked, which is not a pass')
+    terminal = [n for n in nodes if n.id not in child and n.parent >= 0 and n.shape == 'seg'
+                and (tag is None or n.tag == tag)]
+    if not terminal:
+        return dict(leaves=0, examined=0, terminal_total=0, excluded=[], trunk=0.0, offenders=[], worst=None,
+                    verdict='NO LEAVES FOUND - nothing was checked, which is not a pass',
+                    population='0 terminal nodes in the graph')
+    trunk = max(max(float(n.r0), float(n.r1)) for n in nodes if n.shape == 'seg') or 0.0
+    twigs, excluded = [], []
+    for n in terminal:
+        r = max(float(n.r0), float(n.r1))
+        why = None
+        if (n.tag or '') in structure_tags:
+            why = 'tagged %r: structure, not a twig' % n.tag
+        elif trunk > 0 and r >= trunk_frac * trunk:
+            why = 'radius %.4g m is %.2f of the trunk %.4g m (trunk_frac %.2f): the trunk ending, not a twig' % (
+                r, r / trunk, trunk, trunk_frac)
+        if why:
+            excluded.append(dict(id=n.id, tag=n.tag, radius=r, why=why))
+        else:
+            twigs.append(n)
+    population = ('%d terminal twigs examined out of %d terminal nodes; %d excluded as structure%s'
+                  % (len(twigs), len(terminal), len(excluded),
+                     (': ' + '; '.join('%s (%s) r %.4g m - %s' % (e['id'], e['tag'], e['radius'], e['why'])
+                                       for e in excluded)) if excluded else ''))
+    if not twigs:
+        return dict(leaves=0, examined=0, terminal_total=len(terminal), excluded=excluded, trunk=trunk, offenders=[],
+                    worst=None, population=population,
+                    verdict='NO TWIGS EXAMINED - every terminal node was excluded as structure, so nothing was checked, '
+                            'which is not a pass')
     off, worst = [], None
-    for n in leaves:
+    for n in twigs:
         p = nodes[n.parent]
         pr = float(p.r1) or float(p.r0)
         lr = float(n.r0)
@@ -183,15 +216,17 @@ def terminal_radius(graph, frac=0.6, abs_max=None, rels=('connect', 'attach', 'b
             off.append(rec)
         if worst is None or ratio > worst['ratio']:
             worst = rec
-    verdict = ('PASS: every terminal leaf tapers below %.2f of its parent' % frac) if not off else (
-        'FAIL: %d of %d terminal leaves do not taper below %.2f of the parent (worst %.2f at %s) - a chain that stopped early'
-        % (len(off), len(leaves), frac, worst['ratio'], worst['at']))
-    return dict(leaves=len(leaves), offenders=off, worst=worst, verdict=verdict)
+    verdict = ('PASS: every terminal twig tapers below %.2f of its parent' % frac) if not off else (
+        'FAIL: %d of %d terminal twigs do not taper below %.2f of the parent (worst %.2f at %s) - a chain that stopped early'
+        % (len(off), len(twigs), frac, worst['ratio'], worst['at']))
+    return dict(leaves=len(twigs), examined=len(twigs), terminal_total=len(terminal), excluded=excluded, trunk=trunk,
+                offenders=off, worst=worst, verdict=verdict, population=population)
 
 
 def report_terminal(r):
-    """One line per offender: the leaf's radius, its parent's, the ratio and the coordinate."""
-    if not r['offenders']:
-        return r['verdict']
-    return '\n'.join(['leaf %s (%s): radius %.4g m, parent %.4g m, ratio %.3f at %s'
-                       % (o['id'], o['tag'], o['radius'], o['parent_radius'], o['ratio'], o['at']) for o in r['offenders']]) + '\n' + r['verdict']
+    """One line per offender (radius, parent radius, ratio, coordinate), then the population, then the verdict."""
+    lines = ['leaf %s (%s): radius %.4g m, parent %.4g m, ratio %.3f at %s'
+             % (o['id'], o['tag'], o['radius'], o['parent_radius'], o['ratio'], o['at']) for o in r['offenders']]
+    lines.append(r['population'])
+    lines.append(r['verdict'])
+    return '\n'.join(lines)

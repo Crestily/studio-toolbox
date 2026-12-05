@@ -33,6 +33,29 @@ g = G.Graph(); g.add('solo', 'seg', (0, 0, 0), (0, 0, 1), r0=0.5, r1=0.5)
 chk('a structure with no leaves says so and does not pass', G.terminal_radius(g)['verdict'].startswith('NO LEAVES FOUND'),
     G.terminal_radius(g)['verdict'])
 
+# THE ROOT IS NOT A LEAF, and neither is the trunk ending: the population is stated, and what left says why
+g = G.Graph()
+g.add('trunk', 'seg', (0, 0, 0), (0, 0, 0.454), r0=0.454, r1=0.454)          # root: parent -1, never a twig
+r0 = G.terminal_radius(g)
+chk('the root alone is no twig at all', r0['verdict'].startswith('NO LEAVES FOUND') and r0['terminal_total'] == 0, r0['verdict'])
+
+g = G.Graph()
+t = g.add('trunk', 'seg', (0, 0, 0), (0, 0, 0.2), r0=0.4, r1=0.3)
+g.add('trunk', 'seg', (0, 0, 0.2), (0, 0, 0.454), r0=0.3, r1=0.454, parent=t.id, rel='connect')   # trunk ending
+r1_ = G.terminal_radius(g)
+chk('a terminal node tagged trunk is excluded as structure, not flagged',
+    r1_['verdict'].startswith('NO TWIGS EXAMINED') and len(r1_['excluded']) == 1 and 'structure' in r1_['excluded'][0]['why'],
+    r1_['verdict'])
+chk('the exclusion is not a pass', 'not a pass' in r1_['verdict'], r1_['verdict'])
+chk('the population line says what left and why', '0 terminal twigs examined out of 1' in r1_['population']
+    and 'excluded as structure' in r1_['population'], r1_['population'])
+
+# trunk_frac is declared, and at half the trunk it throws away the very case that produced the check: 0.329 is 0.72 of 0.454
+r_half = G.terminal_radius(tree(0.329), trunk_frac=0.5)
+chk('trunk_frac 0.5 excludes the measured blunt stub, and the population says so',
+    r_half['verdict'].startswith('NO TWIGS EXAMINED') and '0.72 of the trunk' in r_half['population'], r_half['population'])
+chk('at the default it stays in the population and fails', G.terminal_radius(tree(0.329))['verdict'].startswith('FAIL'))
+
 # a chain of three: only the terminal one is a leaf, and the ratio is against ITS parent, not the trunk
 g = G.Graph()
 a = g.add('a', 'seg', (0, 0, 0), (0, 0, 1), r0=1.0, r1=1.0)

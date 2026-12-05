@@ -346,3 +346,14 @@ declared-but-never-evaluated one is DEAD BY PATHWAY, an undeclared unevaluated n
 flagged without the report deciding which fault it is, the coverage counts every state, the controller ranks above the inert one,
 nan/inf are refused with no row left behind, and reset clears declarations as well as rows.
 README gains the engine/ entry (graph.terminal_radius and thresholds.REC).
+
+## 16:24 - terminal_radius: the root is not a leaf, and the population is stated
+Parent: the check printed the trunk's own base as an offender, so it would fail every tree ever built, at the base, for the wrong
+reason. The population is now terminal TWIGS: a node with no children is a twig only if something could have grown from it, so
+the root (no parent) and a terminal node tagged trunk/root/stump/base or as thick as the thickest node in the graph are excluded
+as structure. report_terminal() prints "N terminal twigs examined out of M terminal nodes; K excluded as structure: <each with
+its radius and why>" before the verdict, and a run with no twigs says NO TWIGS EXAMINED ... nothing was checked, which is not a
+pass.
+trunk_frac is declared, default 1.0 (only the trunk itself). It cannot be 0.5 for this subject: the measured blunt stub sits at
+0.329 / 0.454 = 0.72 of the trunk, so an exclusion at half the trunk throws away the very case the check was built for. Pinned
+both ways - at the default the stub stays in and fails, at trunk_frac 0.5 it leaves and the population line says why.
