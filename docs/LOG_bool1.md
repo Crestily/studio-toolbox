@@ -543,3 +543,19 @@ back are float operations, so coordinates differ at ~1e-16 of the offset magnitu
 operator is now first-order translation-invariant; it is NOT bit-exact translation-invariant, and a test that asserts identical
 counts at three arbitrary positions will fail on the third. The honest fix for exactness is to keep the shift exact (integer
 scaling) or to make the split decisions tolerant to 1e-15 x offset, neither of which is done.
+
+## 4 Dec 4:05 PM - split margins: the two MARGINAL runs agree with each other and the two HEALTHY runs agree with each other
+
+Measured (script /tmp/marg17.py): for every result vertex that lies on an operand edge (a split point), the distance to the nearest
+edge endpoint as a fraction of that edge, min(t, 1-t). Same eagle pair, raw boolean, four absolute positions:
+  offset (0,0,0):            nm 2, flip 4, comps 4 | 1203 splits, min margin 1.01e-12, 8.31% below 1e-9
+  offset (0.5,0.37,-0.21):   nm 2, flip 4, comps 4 | 1188 splits, min margin 1.01e-12, 7.15% below 1e-9
+  offset (-3,12,4.5):        nm 1, flip 2, comps 5 | 1104 splits, min margin 2.00e-04, 0.00% below 1e-6
+  offset (1000,-1000,0):     nm 2, flip 4, comps 4 | 1103 splits, min margin 2.00e-04, 0.00% below 1e-6
+So marginality is real and measurable, and it does NOT fall where expected: the two MARGINAL runs (min margin 1e-12) agree with
+each other at 2/4/4, and the two HEALTHY runs (min margin 2e-4) agree with each other at 1/2/5. The run whose counts moved is a
+healthy one. Two distinct resolutions are being chosen, and which one you get is decided by whether a split lands within 1e-12 of a
+vertex - the degenerate case - but not in the direction of "marginal means unstable": here the marginal pair is the consistent one.
+
+Consequence for tables: a count is only comparable within a marginality class. Every number in this log measured before this entry
+is of unknown class.
