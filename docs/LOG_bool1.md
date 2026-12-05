@@ -6061,3 +6061,24 @@ THIS IS NOT AN OPERAND-POSITION PROBLEM. The operands are closed 0/0/0 and the f
 
 For the record, the capability statement this supports: a coplanar union REFUSES (8baffb9) and a closed hub-to-arm union at the
 nominal position FAILS with 3 boundary edges. Neither is a working capability 3, and the guard does not close either item.
+## 9:34 AM - CORRECTION to the 9:33 entry: weld does not open a closed input; it closes 5571 open edges down to 267
+
+I inferred "weld adds boundary edges" from the stage trace. Measured directly (wrap weld, count boundary edges on its input and
+its output), it is false:
+
+   operand hub    480 faces bnd    0 ->   480 faces bnd    0   (0 dropped)
+   operand arm   1248 faces bnd    0 ->  1248 faces bnd    0   (0 dropped)
+   the split     1857 faces bnd 5571 ->  1797 faces bnd  267   (76 dropped)
+   previous retry 1857 faces bnd 5571 -> 1781 faces bnd  251   (60 dropped)
+
+The split output is a piece soup with 5571 boundary edges because the pieces do not share indices yet; weld closes 95 per cent of
+that. WELD LEAVES 267 BOUNDARY EDGES ON A CLOSED INPUT PAIR (251 on the previous retry) and the t-junction pass takes 267 to 3.
+
+The cascade hypothesis does not apply as stated, and the code says why: weld labels the vertices, then computes
+keep = (F[:,0]!=F[:,1]) & (F[:,1]!=F[:,2]) & (F[:,0]!=F[:,2]) over ALL faces at once on the final labels, so a neighbour sharing
+an edge whose vertices merged has the same two equal labels and drops in the SAME pass. It is already a fixed point in one pass.
+The 267 are pieces that never became coincident, not faces stranded by a dropped neighbour.
+
+NEXT MEASUREMENT, one run: classify the 267 open edges out of weld into (a) pairs of vertices that are close but beyond tol and
+(b) endpoints genuinely absent from the other piece. (a) means the weld tolerance is the wrong instrument and the split's vertex
+placement is the target; (b) means the split leaves gaps and the conformal split is justified by that count. Quote it raw.
