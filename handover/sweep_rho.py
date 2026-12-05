@@ -19,7 +19,8 @@ import skin_horse as HH
 from scipy.spatial import cKDTree as KDT
 
 BOX = {8: (np.array([0.70, -0.10, 1.30]), np.array([1.24, 0.10, 1.82])),
-       9: (np.array([0.80, -0.09, 1.40]), np.array([1.05, 0.09, 1.80]))}
+       9: (np.array([0.80, -0.09, 1.40]), np.array([1.05, 0.09, 1.80])),
+       10: (np.array([0.90, 0.02, 1.47]), np.array([1.05, 0.10, 1.66]))}   # around the closest pair at (0.973, 0.085, 1.564)
 
 
 def closest(V, F, vb):
