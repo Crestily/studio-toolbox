@@ -38,7 +38,14 @@ def pinned(*a, **k):
     k['subpixel_coverage'] = False
     return _pin(*a, **k)
 lin, hitm = pinned(PARTS, CAM, W, H, ss=2, lights=LIGHTS, return_linear=True, max_relax=3.0, **kw)
-img = np.where(hitm[..., None], shade1.tonemap(lin, EXP, GAMMA), np.clip(lin, 0, 1))
+# an empty hit mask is an ANSWER (nothing in frame), not a crash: say it and still write what came back, so the next
+# camera can be chosen from evidence instead of from a traceback
+if not hitm.any():
+    print('NOTHING IN FRAME: no point hit the frame from this camera. Writing the linear pass anyway so the failure is '
+          'visible rather than raised.', flush=True)
+    img = np.clip(lin, 0, 1)
+else:
+    img = np.where(hitm[..., None], shade1.tonemap(lin, EXP, GAMMA), np.clip(lin, 0, 1))
 Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(out)
 print('wrote %s  camera pos %s target (%.3f, %.3f, %.3f) fov %s  %dx%d  hit pixels %d'
       % (out, CAM['pos'], cx, cy, cz, FOV, W, H, int(hitm.sum())), flush=True)

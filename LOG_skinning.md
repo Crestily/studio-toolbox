@@ -870,3 +870,27 @@ radius capped at 4 px)".** Point splats at 10.5 mm spacing, so nothing under ~30
 **Ranking rule: by how much of the unrealness each accounts for, and each entry names the CELL it was judged at (10 mm)
 and the smallest feature the image could show (~30 mm).** Entries 1 and 2 are the top two; 3 is the one with a mechanism
 already in the code.
+
+## The foot is a BLADE, and there is no fork - both settled by the field, not by an image
+
+Horizontal scans through the front-right foot with the field (one interval per material crossing), at h = 0.010:
+
+| z | fore-aft (x) extent | across (y) extent | material intervals |
+|---|---|---|---|
+| 10 mm | **18 mm** (419..437) | 115 mm (82..197) | 1 |
+| 30 mm | 57 mm (412..469) | 114 mm | 1 |
+| 60 mm | 114 mm (402..516) | 110 mm | 1 |
+
+**No fork.** A full-width y scan at x = 0.436 gives exactly TWO intervals, -197..-82 and 82..197: those are the LEFT and
+RIGHT front legs, not two lobes of one foot. The two prongs in the side view are the near and far hooves, as suspected,
+and the question is closed without needing a picture.
+
+**The real defect is the shape, and it is a blade.** At the ground the foot's material is **18 mm fore-aft by 115 mm
+across - a 1:6.4 wedge** that comes to an edge. A horse's hoof is roughly as long as it is wide with a flat sole; this has
+no sole at all, just a tapering edge. That is why it reads as a stub from the side: from the side you see the 18 mm edge,
+and from the front you would see a 115 mm plate. **The foot is wrong in a way no single view shows, which is why the
+measure and not the picture found it.**
+
+The fix is a section, not a shape tweak: a hoof is a hard, roughly circular section with a flat sole cap on a short path,
+tapered at the coronet. That is the same primitive a claw, a boot or any other foot would use, which is the
+general-primitive condition the hoof work has to meet before the horse is re-rendered.
