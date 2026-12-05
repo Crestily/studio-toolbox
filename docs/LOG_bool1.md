@@ -4609,3 +4609,47 @@ THE MISSING UNIT IS A REAL GAP, and the smallest correct fix is a declaration, n
 file, plus a line in the kernel's conventions that lengths are in the scene's unit, areas in that unit squared, volumes in that unit
 cubed. That makes a number readable and stops "model units squared" reaching a report. Not touched tonight; it is outside the
 coplanar-contact scope Main unfroze.
+
+## 4:43 AM - WITHDRAWN: the equal-radius sphere pair is not "coincidence handling". Area was blind, the subtraction was right.
+
+Main's correction (4:39 AM) and it lands: two spheres of equal radius, centres 0.25 apart, remove from A a cap of height R - d/2 = 9.875
+and replace it with a congruent cap of the same radius and height. Congruent caps means the surface area of the result is EXACTLY the
+surface area of A. An area delta of 1e-13 is the correct reading both for a real subtraction and for a no-op. **I measured an invariant
+and read it as evidence.** The volume is the discriminator, and the answer was available analytically before I ran anything.
+
+VOLUME, closed-mesh signed tetrahedra, 1/6 sum (v0 . (v1 x v2)), on the same configuration, two densities:
+
+  nu=48 nv=24  volA 4158.9714  volOut 78.2516  faces 2208 -> 2688  bnd 0 nm 0 closed  |  analytic A-B = 78.3  | 0.9 s
+  nu=96 nv=48  volA 4181.3192  volOut 78.4516  faces 9024 -> 9984  bnd 0 nm 0 closed  |  analytic A-B = 78.3  | 3.1 s
+
+Analytic: sphere 4/3 pi R^3 = 4188.790; equal-sphere lens pi (4R + d)(2R - d)^2 / 12 = 4110.5; so A - B = 78.3, 1.869 per cent of the
+sphere. Measured 78.2516 and 78.4516 - 0.06 per cent low and 0.19 per cent high of the analytic crescent, against a polyhedral sphere
+that is itself 0.71 per cent and 0.18 per cent low (4158.97 and 4181.32 against 4188.79). The faceting error of the input dominates
+both readings, and it moves the right way with density. The boolean produced a real crescent: closed, manifold, 0 boundary edges, at
+both densities.
+
+SO THE READING I SENT AT 4:40 IS WITHDRAWN: "that configuration did not cut at all: same-radius coincidence is resolved as
+coincidence". It cut, and it cut correctly, and the reason I thought otherwise was the instrument, not the kernel. The face counts I
+called suspicious are the correct shape for a crescent: the result keeps almost all of A's faces and gains a copy of B's cap plus the
+rim splits, so the count is input plus splits, not input plus a new surface. A rim is a circle; a circle is cheap. "A constant
+multiple of the input looks like a fixed split pattern" was a pattern-matching guess, not a measurement, and the volume was one line
+away.
+
+What survives from the 4:40 note: the first six runs (transversal cuts, perpendicular and grazing, three densities) still stand as the
+density answer - unrecorded surface loss zero at every density and both angles, with the pass doing real work (300 examined, 102
+splits, 3 rounds, 288 -> 0 open, exit closed) on the dense grazing case.
+
+## 4:43 AM - FAMILY MEMBER 12: AN INSTRUMENT INVARIANT UNDER THE OPERATION IT MEASURES CANNOT MEASURE THAT OPERATION
+
+Added to the family at 2:55 AM. The general form: before trusting a metric to report on an operation, ask what the operation does to
+that metric ANALYTICALLY. If the answer is "nothing", the metric cannot report either the operation or its failure, and a reading of
+"no change" is not evidence that nothing happened.
+
+12. AN INSTRUMENT INVARIANT UNDER THE OPERATION. Looks like: area delta 1e-13 read as "the subtraction did nothing" on two congruent
+caps, where the area is invariant by symmetry. Caught by: computing the expected change in that quantity for a CORRECT result before
+running. Cheapest earlier test: for each probe, write the analytic expected value for both the correct result and the failure - if
+those two numbers coincide, pick another probe. Here volume separates them by a factor of 53 (4188.79 against 78.3); area separates
+them by nothing.
+
+Corollary that made the density probe work and this one fail: density was NOT invariant under the operation, because a loss that grows
+with input density changes the unrecorded-loss figure. That is the whole reason the density probe could return a meaningful zero.
