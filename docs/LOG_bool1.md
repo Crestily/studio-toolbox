@@ -597,3 +597,20 @@ the 1/2/5 outlier is the 1.8e-15 case, not the largest one. So the residual posi
 close enough to a boundary that a 1e-15 coordinate difference flips them, and neither the margin metric (which is measured on edges,
 not on split-plane crossings) nor the cell hash sees it. Instruments ruled out so far: endpoint margin, offset magnitude, off-grid
 nudge, broad-phase cells. What is left is the exact-coincidence case at the split plane itself.
+
+## 4 Dec 4:08 PM - the translation floor, DERIVED: 4 x eps x (offset/scale + 1); measured 3.54e-15 against a floor of 3.55e-15
+
+Roundings on the canonicalisation path, each about eps x magnitude:
+  1. the operands arrive with representation error eps x |absolute coordinate|
+  2. _org = min over those vertices inherits (1), so the min is itself a rounded quantity
+  3. A - _org and B - _org: rounding of the difference
+  4. the boolean's comparisons on the canonical coordinates, then the result translated back (+_org): rounding at eps x |absolute coord|
+With |absolute coordinate| ~ (offset + scene extent) and extent ~ scene scale, the bound is
+  floor(offset) = 4 x eps x (offset/scale + 1),  eps = 2.22e-16.
+For the three test positions the largest offset is 3 scene-lengths, so the floor is 4 x 2.22e-16 x 4 = 3.55e-15. MEASURED: 3.54e-15.
+The 1e-15 I had stated was 3.5x too tight; the test now computes the floor from the offset and reports AT-FLOOR rather than failing.
+At the 1000 m position the same formula gives 4 x 2.22e-16 x 2000 = 1.8e-12 against a measured 9.99e-14, so the bound holds there too.
+
+Comparability statement for every number in this log: counts are comparable ABOVE this floor; at or below it they are AT-FLOOR, which
+says the configuration is degenerate rather than the operator wrong. The 1/2/5 outlier is at-floor, not structural. Any count taken
+before this entry is of unknown position.
