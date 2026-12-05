@@ -22,7 +22,7 @@ print('faces %d  edge median %.3f mm  circumradius max %.3f mm' % (len(F), np.me
 VN = np.zeros_like(V)
 for k in range(3): np.add.at(VN, F[:, k], fn)
 VN /= np.maximum(np.linalg.norm(VN, axis=1), 1e-30)[:, None]
-fl = F.ravel(); fo = np.tile(np.arange(len(F)), 3); o = np.argsort(fl); fl = fl[o]; fo = fo[o]
+fl = F.ravel(); fo = np.repeat(np.arange(len(F)), 3); o = np.argsort(fl); fl = fl[o]; fo = fo[o]
 start = np.searchsorted(fl, np.arange(len(V) + 1))
 ctree = cKDTree(C)
 best = (np.inf, None, None)
