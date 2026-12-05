@@ -68,7 +68,11 @@ def _head(h, ears=True):
     hw[-2:] *= (0.8, 0.45); hd[-2:] *= (0.9, 0.6)
     add(mass1.column(zz, hw, hd, yc), 0.030)                                              # neck + shoulders
     carve = []; post = []
-    carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0205 + o['eye_z'][s]), (0.0153, 0.020, 0.0036), (0, 0, s * 6)), 0.0045))   # eye slot: a tube through the lid along y, 25.6 x 8.0 mm, opening past the cornea apex so the ball fills the aperture
+    carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0205 + o['eye_z'][s]), (0.0153, 0.032, 0.0036), (0, 0, s * 6)), 0.0045))   # eye slot: a tube through the lid along y, 25.6 x 8.0 mm at the surface, opening past the cornea apex so the ball fills the aperture.
+    # y half-axis 20 -> 32 mm: at 20 the socket floor sat at y -66.0 mm and the 12.5 mm globe's rear pole is at y -60.5, so the ball's rear 5.5 mm
+    # was buried in the head's solid (scripts/eye_interpenetration.py, h 0.4: 6,130 verts of 24,933 inside the ball). At 32 the floor is at y -55.6,
+    # an orbit 39 mm deep against a real 40, and clears the rear pole by 4.9 mm, about 3 cells at h 1.6. The globe does not shrink: R 12.5 is anatomical and the lids,
+    # the aperture and the corneal apex are all built off it.
     carve += sym(lambda s: (E((nx + s * 0.0095, -0.0955, -0.0385), (0.0028, 0.0085, 0.0060), (0, 0, s * 30)), 0.0035))     # nostrils: slits on the underside, long axis back and out about 30 deg
     carve += sym(lambda s: (E((nx + s * 0.0235, -0.089, -0.0325), (0.0025, 0.007, 0.007), (0, 0, s * 25)), 0.0035))  # alar groove
     carve += sym(lambda s: (E((nx + s * 0.0268, -0.0885, -0.0285), (0.0022, 0.0058, 0.0078), (0, 0, s * 12)), 0.0032))  # alar crease: wing meets cheek
