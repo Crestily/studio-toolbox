@@ -21,6 +21,11 @@ T-junction. The check that it is a stitch and not a tear is `closed_after`: a me
 after, and the pin asserts it, along with the volume, which refinement must not change at all - a midpoint on an edge lies on
 the old surface, so the shape is identical and only the sampling changed.
 
+IT REFINES A SOUND MESH; IT DOES NOT REPAIR A BROKEN ONE. A midpoint lies on the old surface, so splitting the faces of an
+already torn mesh splits the tear instead of closing it: the capital agent ran this on a leaf with 103 non-manifold edges from
+extraction and got 206, boundary still 0, with the verdict correctly saying OPEN after refinement, stitch wrong, do not measure.
+If the input is not closed, fix the extraction first - this module will report the tear, not heal it.
+
 LIMIT: the refinement is isotropic and face-based, so the refined cell is base_cell / 2**level whatever the feature's own shape
 wants; a sliver feature narrower than the refined cell still needs a coarser cell or a thicker feature, and this module says so
 in `info['verdict']` rather than pretending. It also cannot refine a feature that is not near a face centroid, which is why
@@ -98,6 +103,8 @@ def refine(V, F, features, base_cell, target_cell=None, level=None, radius=None,
                 extent=_extent(V[F[marked_final]]), closed_before=_closed(F_orig), closed_after=_closed(F),
                 volume_before=_volume(V_orig, F_orig), volume_after=_volume(V, F))
     info['stitched_faces'] = info['faces_after'] - info['faces_before'] - 3 * refined
+    info['nonmanifold_before'] = info['closed_before']['nonmanifold']
+    info['nonmanifold_after'] = info['closed_after']['nonmanifold']
     info['cell_measured'] = _measured_cell(V, F, features, radius, cell)
     info['verdict'] = _verdict(info, feature_size, min_cells)
     return V, F, info
@@ -191,8 +198,10 @@ def _measured_cell(V, F, features, radius, cell):
 
 def _verdict(info, feature_size, min_cells):
     if not info['closed_after']['closed']:
-        return 'OPEN after refinement (boundary %d, non-manifold %d) - the stitch is wrong, do not measure on it' % (
-            info['closed_after']['boundary'], info['closed_after']['nonmanifold'])
+        return ('OPEN after refinement (boundary %d, non-manifold %d, was %d before) - refine1 refines a sound mesh and does '
+                'not repair a torn one: a midpoint lies on the old surface, so the tear splits instead of closing. Fix the '
+                'extraction first; do not measure on this.' % (info['closed_after']['boundary'], info['closed_after']['nonmanifold'],
+                                                               info['nonmanifold_before']))
     if abs(info['volume_after'] - info['volume_before']) > 1e-9 * max(1.0, abs(info['volume_before'])):
         return 'VOLUME CHANGED %.3e m3 - refinement must not move the surface' % (
             info['volume_after'] - info['volume_before'])

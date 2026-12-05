@@ -84,5 +84,14 @@ _, _, ib = R.refine(Vb, Fb, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.062
 chk('an open mesh keeps its boundary count exactly', ib['closed_after']['boundary'] == ib['closed_before']['boundary'],
     (ib['closed_before']['boundary'], ib['closed_after']['boundary']))
 
+# a TORN mesh: refine1 refines it, reports the tear, and does NOT claim to have healed it (the capital leaf, 103 -> 206)
+Vt, Ft = V.copy(), F.copy()
+Ft = np.vstack([Ft, np.array([[0, 1, 2], [0, 1, 2]], np.int64)])      # an edge with more than two faces
+_, _, it = R.refine(Vt, Ft, [[0.0, 0.0, 0.0]], base_cell=cell, target_cell=0.0625)
+chk('a torn input is named, and the non-manifold count is reported before and after',
+    it['verdict'].startswith('OPEN after refinement') and it['nonmanifold_after'] >= it['nonmanifold_before'] > 0,
+    (it['nonmanifold_before'], it['nonmanifold_after']))
+chk('the verdict says refine1 does not repair a torn mesh', 'does not repair' in it['verdict'], it['verdict'][:80])
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

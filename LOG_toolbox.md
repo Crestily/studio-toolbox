@@ -210,3 +210,9 @@ four fields instead of four conventions.
 Pins: kernel_rev returns the core41 commit and NOT HEAD; the stamp line carries both; an untracked output refuses the next run;
 a declared output is ignored; a prefix ignore works; a tracked edit is still refused; stamp_fields is a dict with extras and a
 UTC stamp; stamp_fields honours the ignore list. ALL OK.
+
+## 16:12 - refine1 states its limit: it refines a sound mesh, it does not repair a torn one
+Capital agent's evidence: 103 non-manifold edges in, 206 out, boundary 0 to 0, verdict OPEN. Exactly what the reasoning
+predicts - a midpoint lies on the old surface, so splitting a torn mesh splits the tear. Docstring now says it in those words,
+the verdict names the before-count as well as the after-count, and the pin holds a deliberately torn mesh (an edge with three
+faces): non-manifold reported before and after, verdict starting "OPEN after refinement", and the words "does not repair".

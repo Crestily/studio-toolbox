@@ -2,17 +2,17 @@
  "pins": {
   "core/test_cellalign.py": {
    "last": "CELL ALIGNED ISOSURFACE: PASS",
-   "seconds": 0.32,
+   "seconds": 0.35,
    "status": "green"
   },
   "core/test_formcheck_selfx.py": {
    "last": "ALL OK",
-   "seconds": 0.76,
+   "seconds": 0.8,
    "status": "green"
   },
   "core/test_iso1.py": {
    "last": "ALL OK",
-   "seconds": 1.19,
+   "seconds": 1.24,
    "status": "green"
   },
   "core/test_liveness1.py": {
@@ -27,7 +27,7 @@
   },
   "core/test_prov1.py": {
    "last": "ALL OK",
-   "seconds": 0.13,
+   "seconds": 0.12,
    "status": "green"
   },
   "core/test_refine1.py": {
@@ -42,7 +42,7 @@
   },
   "core/test_sheet1.py": {
    "last": "ALL OK",
-   "seconds": 4.47,
+   "seconds": 5.29,
    "status": "green"
   },
   "core/test_window1.py": {
@@ -51,6 +51,6 @@
    "status": "green"
   }
  },
- "rev": "4fef6fc",
- "ts": "2026-12-04T16:11:54"
+ "rev": "c9c25c9",
+ "ts": "2026-12-04T16:12:31"
 }
