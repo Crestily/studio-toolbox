@@ -54,30 +54,43 @@ def main():
     Vb, Fb = MR.base(V, Q, LEVEL)
     cutter = bool1.box(center=BW.CUTTER['center'], size=BW.CUTTER['size'])
     print('operands built once: %d tris at level %d, cutter %s' % (Fb.shape[0], LEVEL, BW.CUTTER), flush=True)
-    print('row     rep  tris  verdict   lost  unrec   seconds  retries  nudge magnitude  attempt', flush=True)
+    print('row     rep  verdict   boundary edges  midpoints (rounded 1e-6, sorted, first 3)          retries  nudge  attempt  seconds', flush=True)
+    sets = {}
     for name in rows:
         Vd, Fd = MR.apply(Vb, Fb, ROWS[name](Vb))
+        sets[name] = []
         for r in range(reps):
             t0 = time.perf_counter()
-            try:
-                buf = io.StringIO()
-                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-                    res = bool1.subtract((Vd, Fd), cutter)
-                dt = time.perf_counter() - t0
-                sh = bool1.declared_shift()
-                txt = buf.getvalue()
-                lost = txt.count('LOST A FACE AT PASS END')
-                unrec = txt.count('UNRECORDED SURFACE CHANGE')
-                rb = bool1.check(res)
-                print('%-7s %3d  %5d  %-9s %5d %5d  %8.2f  %7d  %15.2e  %7d'
-                      % (name, r + 1, Fd.shape[0], rb['verdict'], lost, unrec, dt, sh['retries'], sh['magnitude'],
-                         sh['attempt']), flush=True)
-            except Exception as exc:
-                dt = time.perf_counter() - t0
-                sh = bool1.declared_shift()
-                print('%-7s %3d  %5d  REFUSED   %s  %8.2f  %7d  %15.2e  %7d | %s'
-                      % (name, r + 1, Fd.shape[0], '     ', dt, sh['retries'], sh['magnitude'], sh['attempt'], str(exc)[:70]),
-                      flush=True)
+            # allow_defect returns the mesh the strict call would REFUSE, so the defect can be measured instead of described.
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                res = bool1.subtract((Vd, Fd), cutter, allow_defect=True)
+            dt = time.perf_counter() - t0
+            sh = bool1.declared_shift()
+            rb = bool1.check(res)
+            be, mid = boundary_edges(*res)
+            sets[name].append(mid.tolist())
+            print('%-7s %3d  %-9s %14d  %-46s %7d  %.1e  %7d  %8.2f'
+                  % (name, r + 1, rb['verdict'], len(be),
+                     ' '.join('(%.4f,%.4f,%.4f)' % tuple(m) for m in mid[:3]), sh['retries'], sh['magnitude'], sh['attempt'], dt),
+                  flush=True)
+        same = all(k == sets[name][0] for k in sets[name])
+        print('        %s: %d run(s), sets %s; count %s'
+              % (name, len(sets[name]), 'IDENTICAL' if same else 'DIFFER',
+                 ('stable at %d' % len(sets[name][0])) if len({len(k) for k in sets[name]}) == 1
+                 else ('moves: %s' % [len(k) for k in sets[name]])), flush=True)
+
+
+def boundary_edges(V, F):
+    """The edges used by exactly one face, and their midpoints rounded to 1e-6 and sorted - the SET, because a count that
+    agrees can still be a different set, and a set that moves between runs is an order-dependent retriangulation."""
+    F = np.asarray(F, int)
+    E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    uniq, cnt = np.unique(E, axis=0, return_counts=True)
+    be = uniq[cnt == 1]
+    mid = np.round(0.5 * (np.asarray(V, float)[be[:, 0]] + np.asarray(V, float)[be[:, 1]]), 6)
+    order = np.lexsort((mid[:, 2], mid[:, 1], mid[:, 0]))
+    return be, mid[order]
 
 
 if __name__ == '__main__':

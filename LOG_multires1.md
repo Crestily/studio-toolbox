@@ -449,3 +449,33 @@ it - alone at 12 boundary edges, and in company at 6. What does not survive: any
 monotonically, and therefore any inference about density from these rows. The refusal's bad edge also moves between rows
 (0.5105, -0.15, 0.5372 against 0.0999, 0.3995, -0.5128), so these are different defects, not one defect at different counts.
 Handed to the boolean lane as information, with the one-cutter-one-place caveat and no direction.
+
+## The two refusal rows, three runs each: the sets are IDENTICAL and the counts are stable
+
+`scripts/multires2_stability.py`, operands built once per invocation and handed to every repetition unchanged. Each run records
+the verdict, the boundary-edge count, and the SET of boundary-edge midpoints rounded to 1e-6 and sorted - the set, because a
+count that agrees can still be a different set, and a set that moves is an order-dependent retriangulation.
+
+    row             runs  boundary edges  set across runs  nudge magnitude  attempt  seconds
+    0.25 alone        3    12 every run   IDENTICAL        0.0e+00          0        53.00 / 53.40 / 53.81
+    broad + 0.25      3     6 every run   IDENTICAL        1.2e-04          4        49.96 / 49.99 / 50.03
+
+So the one-line answer to the question this was built to settle: the sets are IDENTICAL, the counts are stable, and there is no
+order-dependent retriangulation. The retriangulation is reproducible on both rows, which is what the boolean lane's determinism
+work predicts.
+
+BUT THE TWO ROWS ARE NOT COMPARABLE ON EQUAL FOOTING, and this is the part that changes the sweep's conclusion rather than
+confirming it. The 0.25-alone row reaches its 12 boundary edges with `declared_shift` magnitude 0 and attempt 0 - no nudge at
+all. The broad+0.25 row reaches its 6 boundary edges only at attempt 4, with the engine having moved the second operand by
+1.2e-04. A nudge is not a detail: the result is the solid of the operand that was PASSED IN, moved. So "adding the broad band
+reduced the defect count from 12 to 6" compares an un-nudged result against a nudged one, and the difference cannot be
+attributed to the bands. What the sweep establishes is narrower than what it was built to establish:
+
+    measured and stable:  0.25 alone refuses at 12 boundary edges, reproducibly, with no nudge.
+    measured and stable:  broad+0.25 refuses at 6 boundary edges, reproducibly, but only after a 1.2e-04 nudge at attempt 4.
+    NOT established:      that the broad band's presence reduces the defect count. The comparison crosses a nudge.
+
+The non-monotonicity is therefore withdrawn as a claim about variation, and what remains is a claim about two operands: one of
+them needs the engine to move it before it can be cut at all, and the other does not. That is a more useful statement for the
+boolean lane than the ordering was, because it names a row where the cutter is being applied to a surface 1.2e-04 away from the
+one that was handed in.
