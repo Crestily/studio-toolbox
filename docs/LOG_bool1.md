@@ -1511,3 +1511,20 @@ So main's "snap one step earlier" is right, and the measurement says WHICH earli
 decides whether a piece vertex is the same point as an existing one, not in the fan. The number to set it against is the same
 GRAZE_MERGE_CELL_FRACTION x median face edge already in the tree, and the case it must not swallow is the tower's 62 sliver nominations
 1e-4 m apart, which are 0.027 of a cell and would still be rejected by a 2e-3-of-a-cell rule.
+
+THE FACTOR THAT MAKES THE THRESHOLD A RULE RATHER THAN A FIT (main's ask): the two cases it must separate are 21x apart. The step-4 pair is
+4.715e-06 m = 1.26e-3 of a 3.75e-03 m cell, and the tower's 62 sliver nominations are 1e-4 m = 2.7e-2 of a cell. A threshold at 2e-3 of a
+cell sits at 7.5e-06, welding the first and still rejecting the second, with a factor of 21 between them and the line roughly in the middle.
+A rule whose two cases were a factor of 1.2 apart would be fitted to the samples and would break on the next object; this one has room.
+
+## 5:38 PM - the snap at the weld tolerance, tried and REVERTED: raising wtol globally breaks step 1
+
+Implemented main's snap the direct way - wtol = max(WTOL_REL x wmult x scale, 2 x tol, GRAZE_MERGE_CELL_FRACTION x median face edge of the
+operand) - and it does not work at this width. The 64x18 chain now fails EARLIER, at step 1: the auto-verify intersect raises with one
+non-manifold edge carrying 4 faces near [-0.10388, 0.63506, 0.32851] (edge 2.54e-05) and the message names it "concurrent sheets of one
+surface: this scene cannot be unioned as given". Welding every vertex pair within 2e-3 of a cell merges pairs that are genuinely distinct
+vertices of one surface, so the snap cannot be a global tolerance on the weld - it has to be applied only where a PIECE VERTEX meets an
+EXISTING VERTEX at a T-junction, which is a different set from "all vertices within the radius".
+
+REVERTED, tree clean, nothing shipped from this attempt. The negative result is the useful part: the width is right and the PLACEMENT is
+wrong, and the placement that was measured to be wrong is the blunt one.
