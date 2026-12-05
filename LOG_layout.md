@@ -899,3 +899,18 @@ refuted miter remain statements about the object.
 Duplicates, by identical vertex triples: 0 in the final body, with 1 appearing mid-stage at two of the seven repairs and not surviving. That is NOT
 the sheet's measure - the sheet's 12 are coincident triangles (same plane, overlapping), which has not yet been counted per stage, so the
 DUPLICATE GEOMETRY line is still unruled-out as the repair's own handiwork and must not be quoted as a property of the object until it is.
+
+### CORRECTION: the fold-count sum in the previous section was arithmetic across different bodies
+The previous section added the seven stage counts as if they were one body's history: 14+251+0+173+0+152+78 = 668, and then read that against the
+final 659. THEY ARE SEVEN DIFFERENT BODIES. Adding them is the same error as reading a range across N objects as a trend along one, and the
+"+11" in that section does not follow from the deltas either: +1+3+0+13+0-2-1 = +14. Both statements are withdrawn.
+What the measurement actually says, every number being a measurement of one body:
+  each stage's fold count before and after its own repair, seven pairs: 14->15, 251->254, 0->0, 173->186, 0->0, 152->150, 78->77
+  no single repair moves its own body's fold count by more than 13, and the largest movement is +13 on the 173
+  the final body carries 659
+Therefore the folds are made upstream of the repair, in the cut-and-hollow geometry, and the repair neither creates them nor cleans them.
+Still open and not to be quoted: the 12 duplicate faces and the 0.52 mm weld move were not bracketed per stage. A repair that deletes faces and adds
+loop-closing fans is exactly what makes duplicates, so both stay unruled until the same wrapper counts them before and after each of the seven.
+Also noted for how the duplicate count must be read: the buildings builder has established that its 2 duplicate faces are NOT the repair's, with the
+flag off by default in its tree. The duplicate-face family therefore has at least one member that is pure geometry, and whatever the tower's 12 turn
+out to be, the finding is about THAT body and not about duplicates in general.
