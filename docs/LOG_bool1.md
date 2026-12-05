@@ -3985,3 +3985,15 @@ So "the pair was never made" is the wrong description, and the second version of
 That also explains why the shortfall number (0.2907 m to the nearest kept cutter surface) and the pairing question were measuring different populations: population (a) is nowhere near the cut surface, and population (b) is not on the stone at all.
 
 The parameterisation question therefore stands unanswered and better posed: the two sides' boundaries do not meet at these points, so the question is not whether the cutter boundary can be projected onto the stone's seam, but why each side's own boundary is open there - which is a question about the pieces each side emits, not about the interface between them.
+
+## 2:12 AM — the second body: an ordinary perpendicular subtract, and the repair is what stitches it
+CONFIGURATION: two boxes built in the probe, A a 2 m cube, B a 4 x 0.6 x 0.6 m slab passing right through it; raw pipeline (pieces + weld + first area filter), repair NOT run; canonical-origin translated frame as the pipeline runs it; tol 4.90e-09.
+
+- pieces: A 44 (36 kept), B 44 (16 kept)
+- RAW output: 52 faces, 64 boundary edges, 0 non-manifold. On a 52-face body that is most of its edges open.
+- ring vertices 40: 16 exactly coincident with a kept cutter-piece vertex, 24 not.
+- shipped `_bool_once` (repair ON): 80 faces, closed True, manifold True, 0 boundary edges, 0 non-manifold.
+
+So the second body reproduces the finding in a case small enough to inspect by hand: an ordinary perpendicular cut of a cube by a slab does not stitch in the raw boolean - 64 open edges on 52 faces - and the repair is what closes it to zero. The first body (the 360k envelope, pass-through slab) left 225 open edges on 360207 faces and the repair did not close it.
+
+Scope of the seam claim, updated: two bodies now, both ordinary perpendicular cuts, both failing to stitch in the raw boolean, with the repair closing one completely and failing on the other. That supports "the boolean does not stitch an ordinary perpendicular cut on its own" as a statement about these two bodies - as far as the evidence goes, and further than one body did.
