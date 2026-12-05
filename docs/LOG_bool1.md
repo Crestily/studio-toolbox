@@ -4282,3 +4282,45 @@ the fin/union_step pair needs re-taking next window against a full captured base
 
 NOT DONE, HELD: the push. Main has asked for a fifteen-minute lane hold while the toolbox agent lands a 32-unit gate; everything
 above is committed locally and pushes once the lane is clear.
+
+## 3:08 AM - the exemption is a tiling, and the measurement says one of the two named faces was a split
+
+Main's refinement (3:05 AM): the exemption is neither "duplicate" nor "degenerate" - a face that is split shares directed edges with
+its own pieces, so `dupe_directed_edge` firing on a face whose third vertex is elsewhere is a TILING signature read as a duplicate
+signature. The exact check has no chosen number: the pieces gained in the same pass must sum in area to the face that left, and
+their combined boundary must equal that face's boundary. Area equality inside the face implies boundary equality except on a set of
+measure zero, so area is the whole test and the boundary is a consequence.
+
+Implemented in the face_lost branch: candidates are every piece any round of the pass added (a per-round set is too narrow - measured
+3:06 AM, the first run of this check with the round's own pieces only found NO partner for any face, because the partner had been
+added in an earlier round and folded into F); a candidate counts if all three of its vertices lie in the lost face's plane within
+the pass's own tol and inside the face by the same tol; the candidates' measures are summed and compared with the face's measure as a
+floating-point equality (1e-9 relative). Geometry tests use the pass's tol; the comparison is float equality, not a geometry
+tolerance. Result on the pinned run, per face:
+
+  (2836, 2453, 849)  measure 5.373e-04  tiled by 3 pieces summing to 5.373e-04  -> EXEMPT tiled_by_pass_pieces
+  (2394, 2855, 2458) measure 0.000e+00  -> EXEMPT below_delivery_threshold
+  (1997, 1566, 1998) measure 6.589e-03  best coverage 1.529e-06  (0.02%)
+  (1989, 1497, 1990) measure 4.409e-03  best coverage 4.263e-08  (0.001%)
+  (1994, 1553, 1562) measure 4.407e-04  no piece inside it
+  (1986, 1494, 1498) measure 3.363e-04  no piece inside it
+  (1997, 1556, 1566) measure 1.044e-04  no piece inside it
+  (1989, 1496, 1497) measure 7.106e-05  no piece inside it
+
+So of the two faces named at 3:00, one is a genuine split and nothing was lost, and one is a sliver the delivery filter would have
+taken. Main's reading was right about (2836, 2453, 849): it was replaced by pieces that tile it, to the last digit of its measure.
+
+SIX ARE NOT COVERED, and they are not small: 6.589e-03, 4.409e-03, 4.407e-04, 3.363e-04, 1.044e-04, 7.106e-05, all refused through
+`dupe_directed_edge`, none with a tiling partner anywhere in the pass, none below the delivery threshold. Total measure leaving
+unaccounted: 1.19e-02. So the tiling exemption does not explain the pinned body; it explains one face of eight.
+
+VERDICT LINE NOW READS: `VERDICT: 5 pass, 0 failure(s), 16 face(s) lost (12 with no exemption)   <-- GREEN TEST THAT ALTERED THE
+BODY`. The pinned test is still 5 pass / 0 failures.
+
+STILL OPEN, and the next measurement: the area guard records no area_changed entry while 1.19e-02 of measure leaves, so the pass's
+total area is preserved somewhere OUTSIDE the lost faces - a piece added over other geometry, or an offsetting drop. That is now the
+sharpest question on this track, because it decides whether the six are a local hole with a compensating overlap (two defects) or
+something else. Also unverified: the boundary half of Main's test (I measured area and containment; the boundary follows from them
+except on measure zero, and the edge-level check has not been run).
+
+PUSH: still held. Everything is committed locally only.

@@ -857,6 +857,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     # half-edges to 63 in round 1, then found nothing in rounds 2-14 and returned 63 open edges with no error and no count.
     # This is a reporting change only: no coordinate, no tolerance, no split decision moves, and the geometry is identical before and after.
     _tj = dict(examined=0, splits=0, rounds_used=0, open_before=None, open_after=None, exit='rounds-exhausted')
+    new = []; new_face = []; _pieces_all = []   # carried across rounds: a face lost in round 2 may be tiled by a piece round 1 added
     for _ in range(rounds):
         d = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); u = np.sort(d, axis=1)
         key = u[:, 0].astype(np.int64) * len(V) + u[:, 1]
@@ -885,7 +886,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         _tj['splits'] += int(found)
         if not found:
             _tj['exit'] = 'no-splits-found'; break
-        keep = np.ones(len(F), bool); new = []; new_face = []   # new_face: the face each entry of `new` was cut from, so the pieces a single face contributed can be identified and rolled back together
+        keep = np.ones(len(F), bool); _pieces_all.extend(new); new = []; new_face = []   # new_face: the face each entry of `new` was cut from, so the pieces a single face contributed can be identified and rolled back together; _pieces_all: every piece any earlier round of this pass added, so a tiling partner from an earlier round is in scope
         for f in splits: keep[f] = False
         # A SPLIT MUST NOT EMIT A TRIANGLE THAT ALREADY EXISTS. Measured 6:09 PM: this function took the 2 over-used edges the weld leaves
         # and produced 104, every one a same-direction doubling, and the duplicate-triple filter downstream then deleted BOTH copies of
@@ -1035,16 +1036,41 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 _p = V[F[f]]
                 _meas = float(np.linalg.norm(np.cross(_p[1] - _p[0], _p[2] - _p[0])))
                 _thr = tol * tol * 0.01
-                if _why_f and all(w == 'dupe_key' for w in _why_f): _exempt = 'duplicate'
+                # THE EXEMPTION IS A TILING, NOT A DUPLICATE AND NOT A DEGENERACY (main, 3:05 AM). A face that is split shares a
+                # directed edge with its own pieces, so `dupe_directed_edge` firing on a face whose third vertex is elsewhere is a
+                # TILING signature read as a duplicate signature. The check needs no chosen number: the pieces gained in this pass
+                # must sum in area to the face that left. Area equality inside the face implies boundary equality except on a set
+                # of measure zero, so area is the whole test and the boundary is a consequence, not a second tolerance. Geometry
+                # tests use the pass's own tol; the area comparison is a floating-point equality against the face's own measure.
+                _tiled = 0.0; _npz = 0
+                if (len(new) or _pieces_all) and _meas > 0.0:
+                    _P = V[np.asarray(new + _pieces_all, dtype=np.int64)]
+                    _nrm = np.cross(_p[1] - _p[0], _p[2] - _p[0]); _nh = _nrm / _meas
+                    _u = _p[1] - _p[0]; _u = _u / float(np.linalg.norm(_u)); _w = np.cross(_nh, _u)
+                    _cop = (np.abs((_P - _p[0]) @ _nh) <= tol).all(1)
+                    if _cop.any():
+                        _Q = _P[_cop]
+                        _q2 = np.stack([(_Q - _p[0]) @ _u, (_Q - _p[0]) @ _w], -1)          # (k, 3 vertices, 2)
+                        _t2 = np.stack([(_p - _p[0]) @ _u, (_p - _p[0]) @ _w], -1)[:, :2]
+                        _S = np.stack([(_t2[(i + 1) % 3, 0] - _t2[i, 0]) * (_q2[..., 1] - _t2[i, 1])
+                                       - (_t2[(i + 1) % 3, 1] - _t2[i, 1]) * (_q2[..., 0] - _t2[i, 0]) for i in range(3)], -1)
+                        _ins = ((_S >= -tol).all(2) | (_S <= tol).all(2)).all(1)   # every vertex of the piece inside the face
+                        if _ins.any():
+                            _Qi = _Q[_ins]
+                            _tiled = float(np.linalg.norm(np.cross(_Qi[:, 1] - _Qi[:, 0], _Qi[:, 2] - _Qi[:, 0]), axis=1).sum())
+                            _npz = int(_ins.sum())
+                _is_tiled = _meas > 0.0 and abs(_tiled - _meas) <= 1e-9 * _meas
+                if _is_tiled: _exempt = 'tiled_by_pass_pieces'
+                elif _why_f and all(w == 'dupe_key' for w in _why_f): _exempt = 'duplicate'
                 elif _meas <= _thr: _exempt = 'below_delivery_threshold'
                 else: _exempt = None
                 LOSS_TOTAL['faces_lost'] = LOSS_TOTAL.get('faces_lost', 0) + 1
                 if _exempt is None: LOSS_TOTAL['faces_lost_unexempted'] = LOSS_TOTAL.get('faces_lost_unexempted', 0) + 1
                 FIX_LAST.setdefault('face_lost', []).append(dict(face=tuple(int(x) for x in F[f]), exempt=_exempt,
-                    refused=list(_why_f), measure=_meas, threshold=_thr, emitted=0))
+                    refused=list(_why_f), measure=_meas, threshold=_thr, emitted=0, tiled=_tiled, tiled_pieces=_npz))
                 if not QUIET_RETRY:
-                    print('bool1: _fix_tjunctions LOST A FACE: %s was scheduled for a split, contributed 0 piece(s), and left the body; refused %s; measure %.3e against delivery threshold %.3e; exemption %s'
-                          % (tuple(int(x) for x in F[f]), _why_f, _meas, _thr, _exempt or 'NONE - THE BODY WAS ALTERED'), file=__import__('sys').stderr)
+                    print('bool1: _fix_tjunctions LOST A FACE: %s was scheduled for a split, contributed 0 piece(s), and left the body; refused %s; measure %.3e, tiled by %d piece(s) of this pass summing to %.3e; delivery threshold %.3e; exemption %s'
+                          % (tuple(int(x) for x in F[f]), _why_f, _meas, _npz, _tiled, _thr, _exempt or 'NONE - THE BODY WAS ALTERED'), file=__import__('sys').stderr)
             elif keep[f] and _emitted:
                 FIX_LAST.setdefault('face_kept_and_split', []).append(tuple(int(x) for x in F[f]))
             if _refused and RESTORE_REFUSED:
