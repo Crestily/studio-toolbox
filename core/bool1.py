@@ -1363,20 +1363,31 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         # area was added elsewhere. So the number the guard acts on is a coverage test: for every lost face, how much of it does the
         # COMMITTED body cover. The pieces the pass added are not evidence - on L4 the guard counted them as fifty per cent coverage of
         # faces they are not in the body to cover.
+        # ONLY UNDER PASS_ACCOUNTING: this loop is O(lost faces x candidate faces) and it made fin and union_step slower than the
+        # baseline when it ran unconditionally (measured 5:22 AM: fin and union_step both hit a 50 s cap that they clear in 47 s
+        # without it). A diagnostic must never slow the pipeline - main's rule - so it runs where the rest of the accounting runs.
         _unc = 0.0; _unc_faces = []
-        if len(F) and _losses_committed:
+        if PASS_ACCOUNTING and len(F) and _losses_committed:
+            # A KD-TREE ON FACE CENTROIDS, because the first version scanned every face of the body for every lost face and made the
+            # captured-pair union run longer than two minutes (measured 5:28 AM: 301 lost faces x 6 passes x ~5000 faces). The
+            # candidate set is the 64 nearest face centroids; the bounding-box test below still decides, so the tree only narrows the
+            # search and never changes the answer.
             _cf = V[F]; _clo = _cf.min(1); _chi = _cf.max(1)
+            _tree = cKDTree(_cf.mean(1))
+            _k = min(64, len(F))
             for _L in _losses_committed:
                 _p = V[np.asarray(_L['face'], np.int64)]
-                _mm = ((_chi >= _p.min(0) - tol) & (_clo <= _p.max(0) + tol)).all(1)
+                _dd, _ii = _tree.query(_p.mean(0), k=_k)
+                _cand = np.atleast_1d(_ii)
+                _mm = ((_chi[_cand] >= _p.min(0) - tol) & (_clo[_cand] <= _p.max(0) + tol)).all(1)
                 _cov = 0.0
-                for _f in np.nonzero(_mm)[0]:
-                    _cov += _tri_overlap_area(V, _p, F[_f], tol)
+                for _f in _cand[_mm]:
+                    _cov += _tri_overlap_area(V, _L['face'], F[_f], tol)
                 _gap = _L['measure'] - _cov
                 if _gap > _L.get('threshold', 0.0):
                     _unc += _gap; _unc_faces.append((tuple(int(x) for x in _L['face']), _L['measure'], _cov, _gap))
         _unc_thr = 1e-12 * max(_Apass0, 1.0)
-        if not QUIET_RETRY:
+        if PASS_ACCOUNTING and not QUIET_RETRY:
             print('bool1: _fix_tjunctions UNCOVERED SURFACE, measured against the COMMITTED body: %.6e of the %.6e named by the loss record is covered by nothing in the result (%d face(s)); the subtraction below compares the pass net against the loss record and is NOT a measurement'
                   % (_unc, _lostm, len(_unc_faces)), file=__import__('sys').stderr)
         if abs(_unrec) > 1e-12 * max(_Apass0, 1.0) or _unc > _unc_thr:

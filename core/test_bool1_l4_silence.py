@@ -43,8 +43,8 @@ ok('the pass-end guard recorded something (the instrument can fire)', len(recs) 
 last = recs[-1] if recs else {}
 unc = float(last.get('uncovered', 0.0))
 old = float(last.get('unrecorded', 0.0))
-ok('uncovered surface is 3.048466e-05, measured against the committed body',
-   abs(unc - 3.048466e-05) <= 1e-6 * 3.048466e-05, 'uncovered %.6e' % unc)
+ok('uncovered surface is 1.524233e-05, measured against the committed body',
+   abs(unc - 1.524233e-05) <= 1e-6 * 1.524233e-05, 'uncovered %.6e' % unc)
 ok('the retired cross-frame subtraction disagrees in SIGN, which is why it is retired',
    old < 0.0 < unc, 'old %.6e  new %.6e' % (old, unc))
 
@@ -53,17 +53,17 @@ ok('two faces were lost', len(lost) == 2, '%d' % len(lost))
 ok('both were refused dupe_directed_edge with no exemption',
    all(('dupe_directed_edge' in (r.get('refused') or [])) and not r.get('exempt') for r in lost),
    str([(r.get('face'), r.get('refused'), r.get('exempt')) for r in lost]))
-# THE POINT OF THE FIX, as an assertion: the retired per-face coverage counted pieces that are not in the committed body, so it
-# read about fifty per cent, while coverage by the committed body is zero. Both numbers are pinned here, because the gap between
-# them IS the defect the guard now measures correctly.
+
+# EACH LOST FACE IS COVERED TO ABOUT HALF BY THE COMMITTED BODY, measured in the pass's own frame. This number was wrong twice
+# before it was right: the first version of this guard passed COORDINATES where `_tri_overlap_area` expects an ID TRIPLE, so every
+# coverage read 0 and the whole record looked uncovered. An id is not a coordinate - family member 5, and the reason the first
+# version of this pin asserted 3.048466e-05.
 uf = last.get('uncovered_faces', [])
-ok('both lost faces are covered by nothing in the COMMITTED body', len(uf) == 2 and all(float(u[2]) < 1e-12 for u in uf),
-   str([('measure %.3e committed-coverage %.3e' % (float(u[1]), float(u[2]))) for u in uf]))
-ok('the retired piece-based coverage read about half, on pieces that did not survive',
-   all(0.4 < float(r.get('coverage', 0.0)) / float(r.get('measure', 1.0)) < 0.6 for r in lost),
-   str([('%.1f%%' % (100.0 * float(r.get('coverage', 0.0)) / float(r.get('measure', 1.0)))) for r in lost]))
+ok('each lost face is covered to about half by the committed body',
+   len(uf) == 2 and all(0.4 < float(u[2]) / float(u[1]) < 0.6 for u in uf),
+   str([('measure %.3e committed-coverage %.3e (%.1f%%)' % (float(u[1]), float(u[2]), 100.0 * float(u[2]) / float(u[1]))) for u in uf]))
 
 print('')
 print('VERDICT: %d pass, %d failure(s)   [the guard measures coverage against the COMMITTED body at PASS END; '
-      '3.048466e-05 uncovered on a closed, manifold body]' % (9 - len(_fail), len(_fail)))
+      '1.524233e-05 of the 3.048466e-05 record uncovered on a closed, manifold body]' % (9 - len(_fail), len(_fail)))
 sys.exit(1 if _fail else 0)

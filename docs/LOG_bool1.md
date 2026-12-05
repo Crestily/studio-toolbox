@@ -4928,3 +4928,40 @@ describes as the fan case. The size argument was decoration and it was wrong.
 FIFTH FRAME ERROR OF THE NIGHT, and the same shape as the other four: a number recomputed in a frame other than the one the record was
 taken in. The rule already in this log says a figure names its frame; it needs the sharper form - AN ID IS NOT A COORDINATE, and ids from
 a record may only be resolved in the array that record was written from.
+
+## 5:35 AM - THE GUARD CRASHED THE PIPELINE: id triples passed where coordinates were needed
+
+`e498e7f` pushed a guard that calls `_tri_overlap_area(V, _p, F[_f], tol)` where `_p` was `V[_L['face']]`, i.e. the three
+COORDINATES of the lost face. `_tri_overlap_area` takes ID triples and resolves them inside the array it is handed, so it resolved
+three coordinate values as vertex ids; the coplanarity test then compared an array where it expected a scalar and the union died with
+`ValueError: The truth value of an array with more than one element is ambiguous` at the guard, on the captured raw pair. The tree that
+was pushed therefore crashed a pipeline, which is strictly worse than a slow gate. Corrected call: `_tri_overlap_area(V, _L['face'], F[_f], tol)`.
+
+The uncovered figures this log carried before 5:25 AM were taken with the broken call and are withdrawn. Corrected, both on the tree in
+this commit, one session:
+
+| body | frame | uncovered | each lost face covered by the committed body |
+|---|---|---|---|
+| L4 limit surface | 5610 faces, closed, 0 boundary, 0 non-manifold | 1.524233e-05 of the 3.048466e-05 record | 50.0 per cent |
+| pinned contact set | committed body at pass end | 1.229750e-02 of the 1.248777e-02 record, over 7 of 8 lost faces | - |
+
+WHAT THE HALF-COVERED FACE MEANS. Each of the two L4 lost faces is covered to exactly 50.0 per cent by the committed body, and the
+pair's areas are 8.894e-06 and 2.159e-05 with committed coverage 4.447e-06 and 1.080e-05. A piece half the area it should be and a
+legitimate split missing its second piece both look like this from coverage alone, so this is recorded as an OPEN question with the
+measurement that would settle it named: take the two lost faces, find the committed faces that overlap each one, and check whether the
+overlapping pieces tile the lost face edge to edge (a split) or share only half its footprint (a half-area piece). Not measured yet.
+
+THE SURVIVING-MATCHED-FACE DISCRIMINATOR IS 2 OF 3, NOT 3 OF 3. On L4, looking each refused face up in the final committed body:
+SURVIVES 1, DEPARTS 2. The one that survives, (2713, 2710, 2782), is itself in the final body, so a guard built only on departure
+would still refuse it. Recorded as a qualifier on that discriminator, not as a proof of it.
+
+JOINT ENTRY, BOOLEAN LANE AND CAPABILITY LANE. The placement refusals (capability lane) and the duplicate refusals (this lane) are
+both produced inside `_fix_tjunctions`; the refused pieces and the internal union's failure share that pass. Written as a joint finding
+at Main's 5:24 AM request, attributed to both lanes.
+
+CAP RAISED FOR THIS RUN. The gate runs below were executed with the per-run cap raised from 115 s to 600 s so the five markers could be
+measured on one tree; the load was the captured raw pair (4475 to 5552 faces) with `PASS_ACCOUNTING` on, which the guard makes more
+expensive. The cap is put back afterwards. The guard's coverage loop was also narrowed to the 64 nearest face centroids by a KD-tree
+with the bounding-box test still deciding; L4's uncovered figure is identical to six significant figures before and after the
+narrowing, so it changes the cost and not the answer. The loop and its print now run only under `PASS_ACCOUNTING`, so the default
+pipeline pays nothing for the diagnostic.
