@@ -1154,3 +1154,54 @@ read 35.19 mm half-width, because I selected "the claw's vertices" by x > 4 mm a
 sits at x > 4 mm. THE SELECTOR NAMED A REGION AND CALLED IT AN OBJECT. Fixed by selecting on the
 claw's own field being at the surface and the hoof's being clear of it; the answer moved from
 35.19 mm to 0.45 mm. An empty selector is not a zero and a loose selector is not a selection.
+
+## Per foot, and the field is not the mesh
+
+"THE HORSE STANDS ON FOUR FEET" is a claim about four places, so it takes four numbers.
+core/footscan1.py, h=0.010, one window per foot (+/-90 mm about that foot's own centre):
+
+  foreHoofR  end (+0.372, +0.140, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+  hindHoofR  end (-0.495, +0.150, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+  foreHoofL  end (+0.372, -0.140, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+  hindHoofL  end (-0.495, -0.150, +0.004)  end z +4.0 mm  lowest material +0.5 mm
+
++0.5 mm is the scan's first step, not a gap: at z = 0 the plane term is exactly 0 and not < 0, so
+the sole IS the plane. All four are identical in world coordinates.
+
+THE 2 TO 3 PIXELS BETWEEN THE FEET IN THE RENDER IS PERSPECTIVE, and the shape of the measurement
+is the proof: row 714 had two contact runs and row 716 had one. A flat sole seen from a camera
+above the horizon is a disc seen from above, so its lowest projected row is TANGENT at a point
+and the run there is short. A 41 px contact at the bottom row is that tangent point, not 62 mm
+of contact. Nothing about the geometry lifts the front pair.
+
+FIELD FOOTPRINT, per foot, windows printed and non-overlapping (180 mm wide, feet 240-560 mm
+apart): all four 149.5 x 133.0 mm at z = 0.5 mm and 147.5 x 132.0 at z = 10 mm, ratio 1.12.
+
+MESH FOOTPRINT, which is what a render can show - vertices below 1.5 mm:
+  foreHoofR 128.0 x 112.0  ratio 1.14   hindHoofR 136.0 x 120.0  ratio 1.13
+  foreHoofL 128.0 x 112.0  ratio 1.14   hindHoofL 136.0 x 112.0  ratio 1.21
+  min z 0.00 on all four.
+THE FIELD SAYS 149.5 AND THE MESH SAYS 128 - 21 mm, two cells at h = 0.010. The mesher rounds the
+flat rim off by about a cell. BOTH GO ON THE RECORD WITH THEIR SOURCE: FIELD for the analytic
+sole, MESH for anything a picture can show, and never one standing in for the other.
+
+TWO LAWS FROM THIS, both the parent's and both kept:
+
+1. A TEST WHOSE EFFECT IS SMALLER THAN THE DIFFERENCE BETWEEN TWO READINGS OF ITS OWN INPUT
+   CONFIRMS NOTHING. The plane's predicted contribution is 1.7 per cent; the section's own ratio
+   is 1.13 and the measured is 1.12-1.13. The measurement sits on "no plane effect" and cannot
+   separate the hypotheses. The sentence claiming the plane was "confirmed" by the ratio is
+   WITHDRAWN; what carries the result is the field - a flat sole at the ground holding 149.5 to
+   147.5 over the first 10 mm. The 1.13 also had its axes swapped when first written (the
+   section is 134 x 150, so its ratio is 1.13, not 1.12); the correction is here rather than in
+   the sentence, which is gone.
+2. A WINDOW NARROWER THAN THE THING IT MEASURES REPORTS THE WINDOW, and its companion from the
+   claw: A SELECTOR NAMED A REGION AND CALLED IT AN OBJECT (x > 4 mm took half the hoof with the
+   claw, reading 35.19 mm for a tip that is 0.45 mm). Every scan prints its window; every
+   selector is on a field, not on a coordinate.
+
+UNEXPLAINED AND NEXT: the render shows the hind hoof widening 41 -> 67 -> 80 px over its first
+67 mm, about 60 per cent in the first 23 mm. The field widens 1.3 per cent over 10 mm and the
+section's own flare is 40 per cent over the whole 110 mm bone, so neither accounts for it. The
+next measurement is a per-foot vertical profile at 5 mm steps with the field and the mesh beside
+each other. No render until that is printed.
