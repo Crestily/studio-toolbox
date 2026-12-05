@@ -561,10 +561,11 @@ def build(verbose=True):
     # A BUDGET THAT CANNOT AFFECT THE OUTPUT MUST SAY SO. At TIP_VMIN 0.0005 the growth stops at about 47,600 nodes and
     # budgets of 60,000 and 72,000 produce the identical build, because the vigour floor binds first. Printing the stop
     # point is what stops the next person sweeping a number that does nothing.
-    if len(net.P) < 0.90 * TIP_NODES:
+    _bud = int(os.environ.get('TIP_NODES', '12000'))
+    if len(net.P) < 0.90 * _bud:
         print('  BUDGET INERT: growth stopped at %d nodes of a %d budget (%.0f per cent used) because the vigour floor '
               'TIP_VMIN=%s bound first. Budgets above %d change nothing at this floor.'
-              % (len(net.P), TIP_NODES, 100.0 * len(net.P) / max(1, TIP_NODES), os.environ.get('TIP_VMIN', '-'), len(net.P)))
+              % (len(net.P), _bud, 100.0 * len(net.P) / max(1, _bud), os.environ.get('TIP_VMIN', '-'), len(net.P)))
     _PIPE_N = float(os.environ.get('PIPE_N', str(PIPE_N)))
     _PIPE_TR = float(os.environ.get('PIPE_TIP_R', '0.0028'))
     # THE RESOLVED PIPE PARAMETERS, PRINTED BECAUSE A KNOB THAT IS NOT READ IS WORSE THAN NO KNOB. PIPE_N was a constant

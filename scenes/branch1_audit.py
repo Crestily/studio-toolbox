@@ -56,5 +56,21 @@ _spur = rows.get('twig', dict(one=0))['one'] + rows.get('fine', dict(one=0))['on
 _planted = 0.75 * _tf
 _leaves = 40.0 * _planted + 3.0 * _spur
 _area = _leaves * 0.002184
+_lai = _area / foot
 print('LEAF PROJECTION at 40/m: twig+fine %.1f m, planted %.1f m, %d leaves, %.0f m2 blade, LAI %.2f, %d triangles'
-      % (_tf, _planted, int(_leaves), _area, _area / foot, int(8 * _leaves)))
+      % (_tf, _planted, int(_leaves), _area, _lai, int(8 * _leaves)))
+# THE PASS CONDITION CARRIES THE CROWN HEIGHT AS A CONSTRAINT, NOT AS A COLUMN. LAI can be bought by shrinking the tree,
+# so a row is only a pass when the height is in band AND the leaf area index is in band. The bands are declared here.
+_H_BAND = (11.0, 13.0)
+_LAI_BAND = (2.0, 4.0)
+_DEN_BAND = (32.0, 64.0)
+_fails = []
+if not (_H_BAND[0] <= h <= _H_BAND[1]):
+    _fails.append('crown height %.2f m outside %.1f-%.1f' % (h, _H_BAND[0], _H_BAND[1]))
+if not (_LAI_BAND[0] <= _lai <= _LAI_BAND[1]):
+    _fails.append('LAI %.2f outside %.1f-%.1f' % (_lai, _LAI_BAND[0], _LAI_BAND[1]))
+if not (_DEN_BAND[0] <= tot / foot <= _DEN_BAND[1]):
+    _fails.append('shoot %.2f m/m2 outside %.0f-%.0f' % (tot / foot, _DEN_BAND[0], _DEN_BAND[1]))
+print('VERDICT: %s%s' % ('PASS - crown height and leaf area index both in band' if not _fails else 'FAIL - ' + '; '.join(_fails),
+                         '  (LAI/density ratio %.4f; it is NOT a constant: leaves are not exactly linear in shoot because the '
+                         'spur cluster and per-branch rounding break it, it varies row to row - 0.047 at the baseline, 0.063 at step 0.06 - so it is a diagnostic, not a conversion)' % (_lai / (tot / foot))))
