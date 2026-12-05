@@ -260,7 +260,14 @@ def square_bars(segs, w, d, facing, step=0.5):
     return merge(parts)
 
 
-def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+', div=3.0, wall=None,
+# The cutter depth and the wall thickness are the same number when a wall is declared, and that coincidence is exactly
+# what a boolean cannot resolve: two surfaces at 0.000 mm (LOG_bool1, shade1_building, measured on all four sides). No
+# margin is added here - moving the depth only moves the failure - so the tool's job is to refuse the case where the
+# caller sets both numbers, rather than silently replacing one.
+DEFAULT_DEPTH = 0.55  # m. Reveal depth when the caller declares neither a wall thickness nor a depth.
+
+
+def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=None, sides='x-,x+,y-,y+', div=3.0, wall=None,
             group=3, pier=1, stagger=1, vary_w=None, vary_h=None, seed=3, zfill=0.6):
     """A solid envelope block with real window openings cut into its faces.
 
@@ -271,6 +278,12 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
 
     vary_w / vary_h take a (lo, hi) range and scale each opening with core/vary1: a smooth noise field gives patches
     of wider openings and white noise gives the per-window jitter, so groups vary as well as instances.
+
+    THE REVEAL DEPTH HAS ONE OWNER. A caller that knows the wall thickness declares `wall` and the tool derives the
+    cutter depth as wall + CUT_MARGIN, so the cutter passes through the wall instead of ending exactly on the face of
+    the hollowing box that is cut in the same boolean pass. A caller that wants a depth without a hollowing box
+    declares `depth` and no wall. Declaring both is refused: the two cannot be separated, so one of them would be a
+    number the caller sets and the tool throws away, which is how this tool used to fail (LOG_bool1, 8:24-8:30 PM).
 
     Returns a closed (V, F) solid: the block minus every cutter, one boolean pass over a list of cutters and one
     simplify at the end, as bool1 asks. Numbers in, mesh out.
@@ -288,9 +301,15 @@ def windows(v, mod=2.6, floor=4.2, w=1.5, h=2.2, depth=0.55, sides='x-,x+,y-,y+'
     zc = 0.5 * (z0 + z1)
     block = B.box((cx, cy, zc), (2 * hx, 2 * hy, z1 - z0),
                   div=(max(1, int(2 * hx / div)), max(1, int(2 * hy / div)), max(1, int((z1 - z0) / div))))
+    if wall is not None and depth is not None:
+        raise ValueError('windows refused: depth = %.4f m and wall = %.4f m are both given, and the cutter depth is '
+                         'derived from the wall thickness, so the depth would be thrown away. Declare the wall thickness '
+                         'alone, or a depth alone with no wall.'
+                         % (depth, wall))
+    if depth is None:
+        depth = DEFAULT_DEPTH if wall is None else wall   # the wall thickness IS the reveal depth; no margin is added
     inner = None
-    if wall:                      # a wall of fixed thickness, so one cutter works on a block of any size
-        depth = wall
+    if wall is not None:          # a wall of fixed thickness, so one cutter works on a block of any size
         inner = B.box((cx, cy, zc), (max(0.4, 2 * hx - 2 * wall), max(0.4, 2 * hy - 2 * wall), max(0.4, z1 - z0 - 2 * wall)),
                       div=(1, 1, 1))
     cuts = []

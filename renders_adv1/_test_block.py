@@ -22,8 +22,10 @@ def add(key, mesh):
 
 def block(cx, wall, depth, glass_inset):
     v = (cx, 0.0, 11.0, 9.0, 0.0, 34.0)
-    add('stone', adv1.windows(v, mod=3.2, floor=4.2, w=1.8, h=2.75, depth=depth, wall=wall,
-                              group=3, pier=1, stagger=0))
+    if wall is None:              # depth alone: no hollowing box, so no surface for the cutter to end on
+        add('stone', adv1.windows(v, mod=3.2, floor=4.2, w=1.8, h=2.75, depth=depth, group=3, pier=1, stagger=0))
+    else:                         # the wall thickness owns the depth; the tool adds adv1.CUT_MARGIN
+        add('stone', adv1.windows(v, mod=3.2, floor=4.2, w=1.8, h=2.75, wall=wall, group=3, pier=1, stagger=0))
     if glass_inset:
         gx, gy = 11.0 - glass_inset, 9.0 - glass_inset
         key = 'frame' if OPAQUE_BACK else 'glass'

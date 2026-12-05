@@ -218,7 +218,7 @@ def body(ids, k=3.0, h=1.0):
 
 
 # one block of numbers for the facade, so the build can print exactly what it built
-WIN = dict(mod=2.4, floor=4.2, w=2.1, h=3.6, depth=0.24, wall=0.24, zfill=0.86, group=0, pier=0, stagger=0)
+WIN = dict(mod=2.4, floor=4.2, w=2.1, h=3.6, wall=0.24, zfill=0.86, group=0, pier=0, stagger=0)  # depth follows the wall (+ adv1.CUT_MARGIN)
 
 
 def envelope(i, diag=False, stone=False):

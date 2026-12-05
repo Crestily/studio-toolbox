@@ -2787,3 +2787,21 @@ raising. Making the boolean permissive enough to stop raising would stop it aski
 The failing path costs 104.0 s and the clearing path costs 12.7 s: 8.2x for the same call with one number moved. Every build of this scene pays
 the 104 s. A work unit that costs 8x when it fails is the same class as the rest of tonight's findings - a unit that does not fit its window -
 and it is recorded here with both numbers rather than chased.
+
+## 8:49 PM - the refusal lands, and the build behaves identically: the same call raises at level 7 in 109.9 s
+
+adv1.windows now has one owner for the reveal depth, with no margin and no widened tolerance:
+    wall given, depth not      -> depth = wall (the wall thickness IS the reveal depth, unchanged geometry)
+    depth given, wall not      -> depth = depth
+    neither                    -> DEFAULT_DEPTH = 0.55
+    BOTH given                 -> ValueError naming both numbers, before any geometry exists, in offset1's voice
+bldg1 stops passing depth in WIN (it keeps wall = 0.24, which is what it means); _test_block passes one or the other.
+
+VERIFIED BEHAVIOUR-IDENTICAL: the build after the change raises at the SAME place with the SAME message - mass 2's windows call, union_many
+level 7, 109.9 s against 104.0 s before, which is the same call and the same failure inside run-to-run noise. So the refusal is a pure cleanup:
+it removes the dead parameter and changes no geometry.
+
+AND THE ANSWER TO "HIS SCENE OR A DEFAULT": BOTH, and the default is the larger half. scenes/bldg1.py declared depth = 0.24 and wall = 0.24 by
+hand in WIN, and adv1.windows derived depth = wall for ANY caller that declared a wall, so every building made with this tool asked for the
+coincidence whether its scene said so or not. The toolbox made the building ask for it; the refusal is the whole fix for that half, and the
+other half - what the caller does instead, pass through or stop short - is the scene owner's decision.
