@@ -5675,3 +5675,35 @@ WHAT IT IS GOOD FOR, and it is not nothing: the pass can now say, at exit, that 
 that took them. That is the first time the pipeline states a debt rather than returning quietly with an open count. It ships off with the
 other two, and the next thing to try is not another rule at this level: four steps owe nothing at exit and are still open, so the
 remaining open edges come from somewhere the refusal bookkeeping does not see.
+
+## 8:35 AM - THE FIVE BUCKETS: THE OPEN EDGES ARE INHERITED. THE HOLE IS NOT MADE IN THIS PASS.
+
+Every open edge at pass exit, attributed to the mechanism that last touched its face: INHERITED (already open in the body the pass
+started from), refusal (an edge of a refused piece), dupe (refused by the 'key' clause), swap (an edge of a residue or of the piece that
+replaced it), placement (anything else this pass added). Both shapes and the register on. Final pass of each step:
+
+step            open   inherited  refusal  dupe  swap  placement
+(0,2,1) s1        8        8          0      0     0      0
+(0,2,1) s2        3        3          0      0     0      0
+(1,0,2) s1        3        3          0      0     0      0
+(1,0,2) s2       16       14          0      1     0      1
+(1,2,0) s1        8        8          0      0     0      0
+(1,2,0) s2       14       12          0      0     0      2
+(2,0,1) s1       13       13          0      0     0      0
+(2,0,1) s2       11       11          0      0     0      0
+(2,1,0) s2       14       12          0      0     0      2
+(2,1,0) s1        0        0          0      0     0      0
+
+INHERITED DOMINATES EVERY STEP: 8 of 8, 3 of 3, 3 of 3, 14 of 16, 8 of 8, 12 of 14, 13 of 13, 11 of 11, 12 of 14. Refusals contribute
+ZERO to the final pass of every step. They appear only in earlier passes of the same step (3 of 15 in one (1,0,2) s2 pass), and the
+`rolled-back` passes are the one place placements dominate (42 of 73 with 3 swap edges), which is a pass that was discarded and then
+redone.
+
+WHAT IT MEANS, stated plainly: the open edges the t-junction pass reports at exit were ALREADY OPEN in the body it was handed. The pass
+is not where the hole is made, and every number measured tonight - refusals, swaps, coverage, tiling, debts - was measured one level
+too low. The question is what the body looks like on the way IN, which is the merge/weld stage upstream of this pass, and that has not
+been looked at in this lane at all.
+
+WHAT THIS DOES NOT SAY: that the t-junction rules are innocent. They change how many inherited open edges survive (shape 2 moves all
+twelve numbers), so they act on the inherited set. But they do not create it, and no rule inside this pass can close a hole it did not
+open unless it is allowed to re-tile inherited boundary, which is a different and larger change.

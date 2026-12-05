@@ -1562,6 +1562,35 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     _k = _u[:, 0].astype(np.int64) * len(V) + _u[:, 1]
     _cnt = np.unique(_k, return_counts=True)[1]
     _tj['open_after'] = int((_cnt == 1).sum())
+    if os.environ.get('BUCKET_TRACE'):
+        # FIVE BUCKETS FOR EVERY OPEN EDGE AT EXIT (main, 8:34 AM): which mechanism last touched its face. inherited = open in the body
+        # the pass started from; refusal = an edge of a refused piece; swap = an edge of a residue or of the piece that replaced it;
+        # dupe = refused by the 'key' clause; placement = anything else the pass added.
+        _uk3, _uck3 = np.unique(_k, return_counts=True)
+        _op3 = _uk3[_uck3 == 1]
+        _d0 = _F0[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); _u0 = np.sort(_d0, axis=1)
+        _k0 = _u0[:, 0].astype(np.int64) * len(V) + _u0[:, 1]
+        _uk0, _uck0 = np.unique(_k0, return_counts=True)
+        _open0 = set(_uk0[_uck0 == 1].tolist())
+        _sw = set()
+        for _r in RES_SITES:
+            _ids = list(_r['res']) + list(_r['pro'])
+            _sw.add(tuple(sorted((int(_ids[0]), int(_ids[1])))))
+            _sw.add(tuple(sorted((int(_ids[1]), int(_ids[2])))))
+            _sw.add(tuple(sorted((int(_ids[0]), int(_ids[2])))))
+        _key_clause = set()
+        for _q in REFUSED_SITES:
+            if _q['why'] == 'key':
+                for _e2 in _q['edges']: _key_clause.add(tuple(sorted(_e2)))
+        _b = dict(inherited=0, refusal=0, dupe=0, swap=0, placement=0)
+        for _key in _op3.tolist():
+            _u3, _v3 = _key // len(V), _key % len(V)
+            if _key in _open0: _b['inherited'] += 1
+            elif (_u3, _v3) in _key_clause: _b['dupe'] += 1
+            elif (_u3, _v3) in _owed: _b['refusal'] += 1
+            elif (_u3, _v3) in _sw: _b['swap'] += 1
+            else: _b['placement'] += 1
+        print('BUCKET exit=%s open=%d %s' % (_tj['exit'], len(_op3), _b), file=__import__('sys').stderr)
     if EDGE_DEBT_REGISTER and _owed:
         _uk2, _uck2 = np.unique(_k, return_counts=True)
         _own = dict(zip(_uk2.tolist(), _uck2.tolist()))
