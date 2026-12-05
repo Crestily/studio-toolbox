@@ -3461,3 +3461,30 @@ TWO RETIREMENTS KEPT VISIBLE, with their reasons, so nobody rebuilds them:
 WHERE THIS STANDS: the ridge is a shape fault of this head - an 87 degree raw corner across a 0.39 mm slot that a 60 mm
 fillet cannot be tangent to - characterised, counted at three cell sizes and closed as such. No core edit, no gating
 change. The body of record is root 0.75, jaw joint 60 mm, and the parametric head build will supersede it.
+
+### 01:46 - CORRECTED IN PLACE: the finest fraction, the angle stated as what it is, and the length column withdrawn
+
+The entry above is corrected here on three points and left standing otherwise.
+
+1. THE FINEST CELL'S FRACTION IS NOW COMPUTED, and it is the row that decides the question. Same box, same body:
+   h 14.0 mm: 993 edges in box, 19 over 25 deg, 1.91 per cent, sharpest 34.4
+   h 10.0 mm: 1930 edges in box, 17 over 25 deg, 0.88 per cent, sharpest 37.8
+   h  7.0 mm: 3993 edges in box, 30 over 25 deg, 0.75 per cent, sharpest 51.4
+   The fraction keeps falling and the fall DECELERATES: -1.03 points from 14 to 10, then -0.13 from 10 to 7, an
+   eightfold smaller step. It is flattening near 0.7 per cent rather than heading to zero, which is what localisation
+   completing looks like. That is all three rows support, and it is all that is claimed.
+
+2. "CONVERGING UPWARD TOWARD THE 87 DEGREE RAW CORNER" IS WITHDRAWN. Three cell sizes establish that the mesh dihedral
+   RISES with refinement (34.4 -> 37.8 -> 51.4) and nothing about where it lands; the increments are 3.4 and 13.6, not a
+   consistent order, so no limit is extrapolated and no residual is claimed. The 87 degrees is a DIFFERENT measurement -
+   the angle between the two raw surfaces from field gradients at the ridge in ridge1.py, not a mesh dihedral - and using
+   it as an apparent limit for a mesh sequence was wrong.
+
+3. THE RIDGE-LENGTH COLUMN IS WITHDRAWN, not renamed. count x h is the total length of the flagged edges, not the extent
+   of the ridge, and it read non-monotonic (266, 170, 210 mm) for a feature being described as shrinking. A column that
+   contradicts its own label in a table arguing for localisation is what gets quoted out of context later. The fraction
+   is the area share and the only comparator; the second number is gone from core/ridge2.py.
+
+MECHANISM AND CONCLUSION STAND: fewer flagged edges, each sharper, in a smaller footprint, is what resolving a
+near-perpendicular corner looks like, and an artefact would dissolve instead. The corner is real, its raw angle is 87
+degrees by direct field measurement, and a 60 mm fillet cannot be tangent across a 0.39 mm slot.
