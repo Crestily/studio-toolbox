@@ -4147,3 +4147,15 @@ THE FAMILY: **a green that is produced by the thing it is supposed to rule out i
 2. A METRIC WHOSE CEILING IS SET BY THE INSTRUMENT. A count that can only ever read as good because the instrument's own resolution or candidate set caps it - the KDTree radius that could not see long partners (instance 6 of the instrument rule).
 3. A GREEN THAT DEPENDS ON A DELETION. The repair pass closes the test bodies by removing the geometry that would not close - 6 open half-edges became 4 while 0.5 of 0.7 m2 left the body, and the pass that forbids the deletion leaves 1462 open edges against 21. The component is not passing; it is deleting.
 Each member is a different mechanism and the same defect: the number that certifies the work is produced by the fault the work exists to remove.
+
+## 2:52 AM — CORRECTION: most of the tower's remaining open edges are NOT T-junctions
+Two instrument defects found in the classifier I used at 2:22, both mine:
+1. The partner search ran over ALL edges including the open edge itself, so every edge trivially "contained" itself and the first run classified all 64 cube edges and all 63 tower edges as "coincident". An edge is not its own partner.
+2. The earlier bucket boundaries used strict inequalities, so a pair sharing one endpoint exactly (the commonest T-junction there is) fell into the "mutual partial overlap" bucket instead of containment.
+
+Corrected classifier, an edge is excluded from being its own partner, coincident ends allowed, tower pass-through raw body with one round at the shipped tolerance:
+- cube raw, 64 open half-edges: 42 are an edge lying INSIDE a longer partner (the partner must be split), 22 are a partner lying inside this edge (a tip the pass can split here), 0 overshoots, 0 without a collinear partner.
+- tower after 1 round, 63 open half-edges: **26 have no collinear partner at all**, **16 have a collinear partner that does not overlap**, 13 are a tip the pass can split here, 6 are an edge lying inside a partner that must be split, 2 are coincident spans.
+
+WITHDRAWN: "all 63 have a vertex strictly inside their span, so all 63 are T-junctions of the kind the pass targets" (2:17 AM). A vertex inside a span is not a collinear partner - an unrelated edge crossing the line produces one. The corrected count is 19 T-junctions (13 tips + 6 needing the partner split), not 63.
+CONSEQUENCE, and it narrows the tolerance finding rather than overturning it: the tolerance explains why those 19 are not split, and it explains the cube completely (22 tips, all within tolerance, closed in one round). It does NOT explain the other 44, which are not T-junctions at all: 26 open edges have no collinear partner anywhere on the body and 16 have one that does not overlap. Those are edges whose neighbour piece is absent, which is a different defect from stitching and needs its own measurement.
