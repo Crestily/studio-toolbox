@@ -737,3 +737,17 @@ So the chain is now: the answer is applied (051e791), the sign is right (051e791
 _sec_at(sc) at a point that is a few millimetres inside the scaled outline, compared with a hand-computed distance to that same
 scaled outline. That is a five-line probe and it is where the next run starts.
 The grid patch was reverted: it changes nothing and an unverified change to a shared kernel is worse than none.
+
+## 17:17 - the floor is innocent too, and the apex returns a value of 1e12
+Main's test, run as asked: the three clamps at -min(w, h) (the section distance, the cap distance and the smooth-lookup cap)
+replaced with -1e-6 in a copy, the same four worst points evaluated. THE FIELD IS IDENTICAL TO THE LAST DECIMAL - 13.202, 12.961,
+12.327, 12.510 mm with the floor and without it. So the floor is not the story either: the 11-13 mm is not a floor wearing a number.
+The count now: not the search (17-point grid, identical), not the height (correlation -0.375, flat bins), not the floor (identical
+without it), and not the sign or the assignment (both fixed and pinned). What is left is the section distance itself at the scaled
+outline, which is where the 17:16 entry already pointed.
+AND A SEPARATE FINDING FROM THE SAME RUN, which is worse than the residual: on the axis, 0.5 mm PAST the apex, this section returns
+|field| = 9.84e11 mm. A point half a millimetre outside a cap should read 0.5 mm. The pin's apex case is on a different section
+(0.02 m outline) where the same probe reads correctly, so this is configuration-dependent and it is a value that would put a mesh
+vertex anywhere. It is not the horse's 54 um (the horse builds), but a field that can return 1e12 near an apex is a defect of its
+own and it is one probe to localise: the axis point at tt 1.05 against tt 1.5 and tt 3, on this section and on the pin's.
+Both of these are stated for the next run; nothing was changed in the kernel tonight beyond 051e791.
