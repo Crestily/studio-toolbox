@@ -2594,3 +2594,41 @@ on the final coincidence. A fix therefore has to be chosen and then carried thro
 
 WHAT IS VISIBLE IN EACH: depth 0.242 changes nothing visible - the reveal is bounded by the wall thickness (0.24) and the extra 2 mm is entirely
 inside the void. Moving the cavity in 2 mm leaves a membrane behind every window, which is a real change to the model even though it is 2 mm.
+
+## 8:27 PM - "the elevation is unchanged" MEASURED, not argued: depth 0.238 and 0.242 have identical exterior surfaces
+
+Main asked for a geometric comparison of the visible surface rather than the reasoning. Depth 0.240 cannot be built (it raises), so the pair that
+can be compared is 0.238 against 0.242 - a 4 mm spread that contains the declared value.
+
+    depth 0.238  ->  V 1750  F 3716   (30.4 s)
+    depth 0.242  ->  V 1750  F 3716   (30.5 s)
+
+VERTEX SETS ON EVERY EXTERIOR PLANE, compared as sets to 1e-6:
+    plane   n(0.238)  n(0.242)  identical  symmetric difference
+    x+          419       419       True        0
+    x-            4         4       True        0
+    y+           88        88       True        0
+    y-            4         4       True        0
+    z0            4         4       True        0
+    z1            4         4       True        0
+So every opening rim and every block corner on all six exterior planes sits at the same place in both builds. The elevation cannot differ: the
+visible surface is the exterior plane minus the opening rectangles, and both are identical point for point.
+
+THE LIMIT, STATED PLAINLY: this compares 0.238 with 0.242, not 0.240 with 0.242, because 0.240 does not build. The exterior is independent of
+depth by construction - the cutter's CROSS-SECTION sets the opening, depth only sets how far it extrudes - and the measurement confirms that for
+two depths 4 mm apart. It is a measurement of the invariant, not of the unbuildable case.
+
+AND THE OPENINGS ARE WHERE THE SCENE'S NUMBERS SAY: all 784 nominal rim corners (11 bays x 7 rows x 4 corners on each x face, 3 x 7 x 4 on each
+y face) are present in the 0.242 build, worst displacement 3.13e-04 m. So the openings sit on the declared bays and rows to a third of a
+millimetre.
+
+WHAT ACTUALLY DIFFERS BETWEEN THE DEPTHS is the inner end of each reveal, and only that: 0.238 stops 2 mm short of the cavity face and leaves a
+membrane; 0.242 passes 2 mm into the void and leaves a 2 mm lip on the inner face, which sits behind the glass sheet the scene already adds at
+wall + 0.02. Neither is visible in elevation.
+
+## 8:27 PM - second defect of the function, logged as one: a declared parameter that is silently overridden
+
+`if wall: depth = wall` in adv1.windows. A caller can pass depth and have it thrown away, and the two operands cannot be separated through the
+public arguments at all - testing the inner box meant running a modified copy of the live function, which means the function cannot be tested
+from outside. A DECLARED PARAMETER THAT IS SILENTLY OVERRIDDEN BY ANOTHER IS NOT A PARAMETER. Either refuse the disagreement with an error or
+delete one of the two.
