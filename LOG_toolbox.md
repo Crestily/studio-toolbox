@@ -849,3 +849,18 @@ removed on the next costs more than a law never added.
 ADDED, with the mirror-point check as its worked example, in docs/AUTHORING.md: AN INSTRUMENT WITH A FRAME CONVENTION IN IT MUST BE
 CHECKED AGAINST THE OBJECT'S OWN SYMMETRY BEFORE IT IS USED TO ACCUSE THE OBJECT - evaluate the mirror point, and if the field's two
 readings are the reference's two readings EXCHANGED, the frame is wrong and the object is fine. Ten seconds, available all night.
+
+## 17:33 - maintenance sweep (shift wake): clean
+Pulled to 06aac29. (1) NAME COLLISIONS across core/, scenes/ and scripts/: none. (2) every scene importing bool1, surf1 or
+spatial1 resolves to core/ (bool1 -> core/bool1.py, surf1 -> core/surf1.py, spatial1 -> core/spatial1.py); 10 scenes use them and
+none picks up a same-named module from scenes/. (3) `import` of the modules touched tonight: core41, skin1, prov1, precond1,
+formcheck1, sheet1, measure_branch_gap all import. (4) scripts/gate.py --blobs: 1586 committed blobs checked, 0 would not open.
+OTHER AGENTS' LOGS, scanned for breakage from tonight's renames and the cap work: LOG_skinning.md has already absorbed the
+correction - it names the deleted assignment, quotes the capd[nz2] line, and records that the step is 5a3116d rather than cap_follow,
+and it references 051e791 and the cone default going back to 'full' with its 28.37/17.11 mm stated. Nothing owed back to it.
+LOG_kernel.md's cap entry still reads as of 16:41 with the pin red; that was true then and the pin is green now, and it is the
+kernel agent's own history, so it is left alone rather than edited from here.
+Also noted from a HEAD run of measure_branch_gap: the site at (0.9400, 0.0790, 1.56) now reports 0.000021 m along y AND that along
+the gradient normal the outside run does not close within 500 um, so the site is in open outside space and the y reading is not a gap
+- which is the skinning agent's one-slot-open-at-one-end finding, now in the tool's own output.
+Nothing fixed because nothing was broken; no new modules.
