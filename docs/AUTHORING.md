@@ -681,3 +681,7 @@ The standard response, in this order:
 3. **Only then profile it, and look for one shape first: work done per caller that is a property of the thing being called.** A stamp recomputed once per item (418 times in `test_env_audit`), a module's `__getattr__` parsed once per reference (1308 times in `test_scene_refs`), a set counted with a per-face Python dict of sorted tuples (`test_slab1_seam`, 17 million lookups). Memoise on the arguments or vectorise the arithmetic, keep the old implementation beside it as the reference, and show the verdicts or the printed numbers are byte-identical before and after.
 
 A flag is not a finding. Act on the worktree test and the profile, never on the ratio alone.
+
+## After resolving a rebase conflict in a shared file
+
+A rebase cannot drop another lane's COMMIT, because git only replays your own. A conflict resolution in a shared docs file can still drop that lane's CONTENT: it nearly happened when two lanes each wrote a defect family and the resolution kept one. After resolving any conflict in a shared file, grep for the other lane's identifier before you push. Never resolve by taking one side wholesale.
