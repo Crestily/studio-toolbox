@@ -136,6 +136,46 @@ def clearance_exact(n=N, spread=SPREAD, gap=GAP):
                   'miss)' % (k, k + 1))
 
 
+def containment(rows, label, nu=61, nv=17):
+    """CROSSING PROVED, NOT SAMPLED FOR. A sampled clearance can only fail to find an interpenetration; it cannot prove
+    there is none. So each vane is built as a closed thin shell (slab) and every sample of its neighbour's surface is
+    tested for containment in it with bool1.inside - a membership test, which no sampling distance can argue with. Both
+    directions, and the point count stated."""
+    import bool1
+    from scipy.interpolate import RectBivariateSpline
+    print('\nCROSSING TEST - %s: %s (bool1.inside)' % (label,
+          'the BUILT grid points, no re-sampling' if os.environ.get('FR_DENSE', '1') == '0'
+          else '%d re-sampled points per vane per direction' % (2 * nu * nv)))
+    tot = 0
+    for k in range(len(rows) - 1):
+        Mk = slab(rows[k], TH); Mk1 = slab(rows[k + 1], TH)
+        def dense(g):
+            P = np.asarray(g['P'], float)
+            Nn = np.asarray(g['N'], float) if g.get('N') is not None else I.normals(P)
+            nu0, nv0 = P.shape[:2]
+            u = np.linspace(0, 1, nu0); v = np.linspace(0, 1, nv0)
+            uu = np.linspace(0, 1, nu); vv = np.linspace(0, 1, nv)
+            Ps = np.stack([RectBivariateSpline(u, v, P[:, :, a], kx=3, ky=3)(uu, vv) for a in range(3)], -1)
+            Ns = np.stack([RectBivariateSpline(u, v, Nn[:, :, a], kx=3, ky=3)(uu, vv) for a in range(3)], -1)
+            Ns /= np.maximum(np.linalg.norm(Ns, axis=-1, keepdims=True), 1e-12)
+            return np.concatenate([(Ps + 0.5 * TH * Ns).reshape(-1, 3), (Ps - 0.5 * TH * Ns).reshape(-1, 3)])
+        def raw(g):
+            P = np.asarray(g['P'], float)
+            Nn = np.asarray(g['N'], float) if g.get('N') is not None else I.normals(P)
+            Nn /= np.maximum(np.linalg.norm(Nn, axis=-1, keepdims=True), 1e-12)
+            return np.concatenate([(P + 0.5 * TH * Nn).reshape(-1, 3), (P - 0.5 * TH * Nn).reshape(-1, 3)])
+        if os.environ.get('FR_DENSE', '1') == '0':
+            Qa = raw(rows[k]); Qb = raw(rows[k + 1])
+        else:
+            Qa = dense(rows[k]); Qb = dense(rows[k + 1])
+        na = int(bool1.inside(Mk1, Qa).sum()); nb = int(bool1.inside(Mk, Qb).sum())
+        tot += na + nb
+        print('  vane %d-%d: %d of %d of vane %d inside vane %d; %d of %d of vane %d inside vane %d%s'
+              % (k, k + 1, na, len(Qa), k, k + 1, nb, len(Qb), k + 1, k, '   CROSSING' if (na or nb) else ''))
+    print('  TOTAL %d sample points inside a neighbour  (%s)' % (tot, 'crossing' if tot else 'no crossing found, both directions'))
+    return tot
+
+
 def clearance(rows, label):
     """Neighbour-to-neighbour clearance: the nearest distance between two vanes' mid-surfaces, minus their thicknesses."""
     print('\n%s: %d vanes, thickness %.2f mm, declared gap %.2f mm' % (label, len(rows), 1000 * TH, 1000 * GAP))
@@ -162,6 +202,8 @@ def main():
              1000 * float(os.environ.get('FR_DROOP', '0.05')) * float(os.environ.get('FR_AMP', '1')),
              rep['n'], 1000 * L, 1000 * W, 1000 * TH, 1000 * GAP, SPREAD))
     clearance_exact()
+    ta = containment(A, 'ROW A - each vane its own frame')
+    tb = containment(B, 'ROW B - inherited')
     wa = clearance(A, 'ROW A - each vane its own frame, lifted rank*(th+gap)')
     wb = clearance(B, 'ROW B - each vane a slice of the carrier offset family (inherit1)')
 

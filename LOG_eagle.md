@@ -627,3 +627,29 @@ appearance:
 
 So the exam's two statements are: inherited, exactly 1.00x, confirmed by a route that could only overestimate;
 per-sheet, at least 3.28x, a grid number that refinement can only make larger.
+
+## A MEMBERSHIP TEST NEEDS ITS OWN CONTROL, AND THIS ONE FAILED ITS
+
+The right instrument for crossing is membership, not distance: a point of one vane inside the other is an interpenetration
+that no sampling distance can argue with. So `feather_row.py` now builds each vane as a closed thin shell and tests the
+neighbour's surface with `bool1.inside`, both directions, point counts printed (`containment()`).
+
+What it reported, and why none of it is a result:
+
+- Row A (per-sheet): 22 of 384 built grid points inside a neighbour, spread across all five pairs.
+- Row B (inherited): 8 of 416 inside, all on the first pair, all at ONE u station (station 9 of 26, u = 0.360), across all
+  eight v columns.
+- **CONTROL: translate vane 1 five millimetres further away - a separation no geometry can dispute - and the test still
+  reports 9 of 416 inside. At 0.5 mm (a real 0.7 mm overlap) it reports 8.**
+
+So the instrument cannot tell a 5 mm separation from an overlap, and neither row's count is evidence. The likely cause is
+the shell: 1.2 mm thick with triangles up to 12 mm across, so the parity test runs on a solid whose thickness is a tenth
+of its own triangulation. The other candidate cause is eliminated: the carrier's normal field has zero sign flips between
+consecutive u stations and every normal is within 3 degrees of +z, so the offset family is not being inverted.
+
+**The rule:** a membership test is a proof only after it has been run on a KNOWN-SEPARATED pair and returned zero. A test
+that fails toward a clean-looking answer, in a configuration where it reports a crossing on a construction that cannot
+cross, is worse than no test. **Row A's crossing question stays OPEN** - the 0.656 mm cannot see a crossing, and this
+instrument cannot prove the absence of one yet. The gap this names is in `bool1`, not in the fan: a watertight parity test
+that does not depend on triangle size relative to thickness, or a signed-distance field of the vane, is what would close
+it.
