@@ -883,7 +883,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                 # point solves it to (2/3)**24 of the cap depth (0.03 mm on a 30 mm cap), with no approximation at the tip,
                 # where the five-height sampling and the first-order form above were 25 mm wrong. Only points within half a
                 # cap depth of the surface pay for it; the far field keeps the cheap form.
-                nz2 = np.nonzero(np.abs(G) <= 0.5 * ca)[0]
+                # The gate is the tip region, not |G|: near the apex the nearest surface point is at a DIFFERENT height, so
+                # a point can be 2 mm from the cap while its own-height distance G is 50 mm. Gating on G excluded exactly
+                # those points, which is why a residual 39 mm population survived the first version of this search.
+                nz2 = np.nonzero((tt > 0.6) | (np.abs(G) <= 0.5 * ca))[0]
                 if len(nz2):
                     e2 = ec[nz2]; ca2 = ca[nz2]
                     tlo = np.zeros(len(nz2)); thi = np.ones(len(nz2))
