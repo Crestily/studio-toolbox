@@ -45,6 +45,7 @@ LR_FLAG = 0.02           # left-right deviation above 2% of the bounding diagona
 PINCH_FLAG = 0.80        # a local minimum in the section area below this fraction of the lower neighbouring peak
 BULGE_FLAG = 1.25        # a local maximum above this multiple of the higher neighbouring trough
 WIDE = 3.0               # how far past the resolution threshold the closest-approach number is searched
+PAIR_BLOCK = 20000       # query points per block in sheet_separation's pair enumeration: same pair SET, peak is one block's
 SHEET_FACTOR = 1.0       # two OPPOSITE-FACING sheets closer than this x the mesh's median edge are thinner than the mesh can resolve
 SHEET_OPPOSED = -0.5     # normals must be at least this opposed (dot) to count as two sheets rather than one surface
 
@@ -816,14 +817,33 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
     N = face_normals(M.V, M.F)[fid]
     # faces that share a vertex are the same sheet one ring apart, not two sheets: exclude them before any distance is read
     nbr = _face_neighbours(M)
-    pr = cKDTree(P).query_pairs(WIDE * thr, output_type='ndarray')
     out = dict(threshold=thr, factor=factor, median_edge=M.edge_median, samples=n_eff,
-               sample_spacing=float(np.sqrt(M.area / max(n_eff, 1))), pairs_within_threshold=int(len(pr)),
+               sample_spacing=float(np.sqrt(M.area / max(n_eff, 1))), pairs_within_threshold=0,
                n_pairs=0, min_separation=None, at=None, searched_to=WIDE * thr)
-    if len(pr):
-        i0, i1 = pr[:, 0], pr[:, 1]
+    # CHUNKED ENUMERATION, SAME PAIR SET. query_pairs returns the whole set at once, and on a body whose walls are close to
+    # the search radius that set is ~10^7 pairs: 21.2M at the default n on the stair, 351 MB for the index array alone at
+    # 14.7M pairs, peak RSS 1.7 GB at 13.3M, OOM-killed at n >= 100000 on a 1.9 GB box - so the default n = 120000 was
+    # never actually run there. Enumerating the SAME unique pairs (i < j, inside WIDE*thr) one block of query points at a
+    # time gives the identical set, checked against query_pairs on the stair: 5,311,328 pairs at n 60000 and 21,200,369 at
+    # n 120000, exact, with a peak that does not grow with n (803 MB at n 120000, 4.1 s) where the one-shot version died.
+    tree = cKDTree(P)
+    _n_raw = _n_anti = _n_mat = _n_opp = 0
+    _best = _best_thin = None
+    for _s in range(0, n_eff, PAIR_BLOCK):
+        _blk = np.arange(_s, min(_s + PAIR_BLOCK, n_eff))
+        _lists = tree.query_ball_point(P[_blk], WIDE * thr)
+        _lens = np.fromiter((len(_l) for _l in _lists), np.int64, len(_lists))
+        if not _lens.sum():
+            continue
+        _i = np.repeat(_blk, _lens)
+        _j = np.concatenate([np.asarray(_l, np.int64) for _l in _lists])
+        _keep = _j > _i                    # each unordered pair once, exactly as query_pairs reports it
+        i0, i1 = _i[_keep], _j[_keep]
+        _n_raw += int(len(i0))
         keep = ~_is_neighbour(nbr, len(M.F), fid[i0], fid[i1])
         i0, i1 = i0[keep], i1[keep]
+        if not len(i0):
+            continue
         dv = P[i1] - P[i0]
         d = np.linalg.norm(dv, axis=1)
         u = dv / np.maximum(d, 1e-30)[:, None]
@@ -844,21 +864,31 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
         mat = (ca < -abs(opposed)) & (cb < -abs(opposed))
         anti = dot < -abs(opposed)
         opp = anti & mat
-        out['n_pairs_antiparallel'] = int((anti & (d < thr)).sum())
-        out['n_pairs_material_between'] = int((mat & (d < thr)).sum())
-        out['n_pairs'] = int((opp & (d < thr)).sum())
+        _n_anti += int((anti & (d < thr)).sum())
+        _n_mat += int((mat & (d < thr)).sum())
+        _n_opp += int((opp & (d < thr)).sum())
         # THE NUMBER BESIDE THE COUNT: closest approach between two opposite-facing sheets, searched out to WIDE x the
         # threshold, so a clean mesh still carries a distance instead of a None. A count with no distance beside it cannot
         # tell "clean" from "not yet resolved" (the ear case: 0 fold-backs with the sheets 0.83 of a cell apart).
         if opp.any():
             j = int(np.argmin(d[opp]))
-            j0, j1 = i0[opp][j], i1[opp][j]
-            out.update(min_separation=float(d[opp][j]), min_separation_median_edges=float(d[opp][j] / M.edge_median),
-                       at=(0.5 * (P[j0] + P[j1])).tolist(), normals_dot=float(dot[opp][j]))
+            if _best is None or d[opp][j] < _best[0]:
+                _best = (float(d[opp][j]), int(i0[opp][j]), int(i1[opp][j]), float(dot[opp][j]))
         if (opp & (d < thr)).any():
             j = int(np.argmin(d[opp & (d < thr)]))
-            j0, j1 = i0[opp & (d < thr)][j], i1[opp & (d < thr)][j]
-            out['thin_at'] = (0.5 * (P[j0] + P[j1])).tolist()
+            if _best_thin is None or d[opp & (d < thr)][j] < _best_thin[0]:
+                _best_thin = (float(d[opp & (d < thr)][j]), int(i0[opp & (d < thr)][j]), int(i1[opp & (d < thr)][j]))
+        del dv, d, u, ca, cb, dot, i0, i1
+    out['pairs_within_threshold'] = _n_raw
+    if _n_raw:
+        out['n_pairs_antiparallel'] = _n_anti
+        out['n_pairs_material_between'] = _n_mat
+        out['n_pairs'] = _n_opp
+        if _best is not None:
+            out.update(min_separation=_best[0], min_separation_median_edges=float(_best[0] / M.edge_median),
+                       at=(0.5 * (P[_best[1]] + P[_best[2]])).tolist(), normals_dot=_best[3])
+        if _best_thin is not None:
+            out['thin_at'] = (0.5 * (P[_best_thin[1]] + P[_best_thin[2]])).tolist()
     # A THRESHOLD FINER THAN THE SAMPLE SPACING CANNOT FAIL. A pair at the threshold can sit between two samples and be
     # stepped over by every one of them, so a PASS on that spacing is a statement about the spacing and not about the mesh.
     # Measured on the head at h 1.60: threshold 1.600 mm searched at 1.523 mm spacing returned PASS, and an exact

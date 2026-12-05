@@ -589,3 +589,43 @@ reads, for a fault whose only cost is this paragraph.)
 Also stamped, not rewritten: renders/stair_rail/p01_1a8318f6/report.md now opens with SUPERSEDED, naming hash 2d995239 and
 25722 tris and pointing at fourview/fourview.json. Its verdict line still says what the pre-repair study found at 15:33;
 the stamp is there so no reader can open that directory and read a verdict about a mesh that no longer exists.
+
+## 21:18 - instrument-label fault, the tie, and a default that had never been run
+
+1. INSTRUMENT-LABEL FAULT, core/formcheck1.py sheet_separation. The field 'pairs_within_threshold' does not count pairs
+   within threshold. It is int(len(pr)) where pr comes from query_pairs(WIDE*thr), so it counts pairs inside THREE TIMES the
+   threshold: with thr 40.0000 mm it is a count inside 120 mm. A zero in that field is a zero inside 120 mm, and a zero at
+   the wider window implies a zero at the narrower one, so the zero is STRONGER than its label rather than weaker. The
+   instrument's field is left as it is; renaming it would change the vocabulary every caller reads.
+
+   WHICH NUMBERS TONIGHT CAME OUT OF THAT FIELD, so none of them is quoted later as if the name were true:
+   - the pair counts I reported as measured on this body: 5.31M at n 60000, 13.30M at 95000, 14.74M at 100000, 21.20M at
+     120000. All of them are counts inside 3*thr = 120 mm. They are pair counts for the memory argument, nothing else.
+   - the 351 MB "for the pair array alone" figure at n 100000: that is the size of the array that field counts.
+   - the thin-wall pin's "3,271,000 raw against 182,611 inside": the 3,271,000 is the misnamed field; the 182,611 is the
+     count the name describes and is reported separately by the driver as 'pairs_inside_threshold'.
+   NO FLOOR VERDICT CAME OUT OF IT. The verdict uses 'n_pairs', which is counted inside thr with a strict d < thr. The
+   instrument's label is wrong; the verdict is not.
+
+2. THE TIE, and it does not travel without these words: min_sep 40.0000 mm against a 40.0000 mm threshold, at
+   (0.6232, -0.8350, 2.4500), the two faces of a 40 mm tread plate, which is also the mesh's median edge because the
+   threshold IS the median edge (factor 1.0). Zero pairs only because the comparison is strict: at a threshold of 41 mm
+   this body FAILS on its own treads. A PASS whose margin is zero is a coincidence of two numbers, not a clearance, and
+   it is never quoted as "floor PASS" on its own.
+
+3. THE DEFAULT THAT HAD NEVER BEEN RUN. sheet_separation's default is n = 120000. On this body on this 1.9 GB box that
+   request was OOM-killed (exit 137) at every n from 100000 up, and completed at 95000: so the supported n was 95000 and
+   the default had never run here at all. The fault is in the pair enumeration: query_pairs materialises the whole set,
+   21.2M pairs at the default, 351 MB for the index array alone at 14.7M, peak 1.7 GB at 13.3M.
+   I tried the guard first and reverted it: estimating pairs as 1.66 * 9*pi*thr^2*n^2/(2*area) and refusing above 80% of
+   MemAvailable REFUSED core/test_formcheck1.py's own body - a body that runs green at the default - because the packing
+   factor is body-specific (measured 1.66 on the stair). The same estimate cannot protect the stair and pass that body, so
+   a body-independent memory guard cannot be calibrated from area, thr and n; it would have traded a kill for a false
+   refusal on someone else's mesh.
+   WHAT IS LANDED INSTEAD: the pair enumeration is chunked over blocks of PAIR_BLOCK = 20000 query points, producing the
+   SAME unique pairs (i < j inside WIDE*thr). Checked against query_pairs on this body: 5,311,328 pairs at n 60000 and
+   21,200,369 at n 120000, exact; the same three conditions then read the same numbers, so the verdict is unchanged
+   wherever it was already computed. THE DEFAULT NOW RUNS HERE: n 120000, PASS, threshold 40.0000 mm, spacing 14.5902 mm,
+   ratio 2.742, 0 pairs, min_sep 40.0000 mm at (0.6232, -0.8350, 2.4500) - 6.6 s, peak RSS 1259 MB. The 120000 row of the
+   20:20 table is therefore an INSTRUMENT run now, not a surrogate; the chunked driver stays as the independent check of
+   it. core/test_formcheck1.py, the floor's own pin, passes in 41 s (it took 76 s before).
