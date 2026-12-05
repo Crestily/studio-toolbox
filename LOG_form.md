@@ -1522,3 +1522,28 @@ keeping the scene-reference check as a pin: it caught what the test suite could 
 THE FIX, byte for byte: core/form1.py is restored from 1acaf8c^ (the pre-image, not 1ad61e2 - the library grew between those
 two commits). The print script is not deleted: it moves to scripts/form1_candidates.py with a header saying where it came from
 and that it defines nothing, because it is the ridge agent's work and it gets a home.
+
+## 03:12 THE PRE-IMAGE CHECK, AND WHY THE OBVIOUS INSTRUCTION WAS WRONG
+
+The instruction was to restore from 1ad61e2, the commit that built the Mass/Key library. THE FILE HAD GROWN SINCE. core/form1.py
+was 134 lines at 1ad61e2 and 182 lines at 1acaf8c^, the commit immediately before the overwrite, and the diff that broke it was
+-182 +63. Following the instruction as written would have restored a 48-line-older version and quietly deleted 48 lines of
+someone else's later work on the same file - and it would have looked like a clean restore, because the five names would all
+have been present. NEW LAW: A RESTORE IS FROM THE PRE-IMAGE OF THE CHANGE THAT BROKE IT, NEVER FROM THE COMMIT THAT LAST LOOKED
+LIKE THE THING YOU REMEMBER. The pre-image is the only version whose absence is the fault.
+
+## 03:12 OPEN, DATED, AND NOT TO BE CARRIED AS MEMORY: core/test_form1.py:127
+
+  assert rep['verdict']['resolution_floor'] == 'PASS', (nm, rep['sheets'])
+
+Raised 2026-12-05 03:10. The instrument's vocabulary changed tonight: resolution_floor returns UNPROVEN when the threshold is not
+above twice the sample spacing, and PASS otherwise. An assertion pinned to the word PASS is an assertion about the vocabulary,
+not about the mesh - the same fault as the stored-report assertion beside it. THE FIX: call the instrument on a fixture body and
+assert on what comes back TOGETHER WITH the threshold and the spacing it was decided on, so the test fails when the decision
+changes and says which two numbers made it. It is not in scripts/pins.txt until it has been seen green: A PIN NOBODY HAS SEEN
+PASS IS A RED LIGHT WITH A STORY ATTACHED.
+
+AND IT IS NOT PINNED FOR A SECOND REASON THAT IS NOT ABOUT THIS LINE: it takes 55 to 92 s, and once over 180 s tonight. A pin
+that slow cannot live in a gate three agents share. The fix is to make it fast or to pin the cheap part, not to pin it as it is.
+The break it would have caught is caught in under a second by the toolbox agent's check that refuses a commit removing a name
+something imports - that is the fast path and it is in flight.
