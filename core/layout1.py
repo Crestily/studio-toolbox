@@ -387,3 +387,47 @@ class Graph:
         parts = []
         for k, b in self.build().items(): parts.append(b.bake() if isinstance(b, Instances) else b)
         return merge(*parts)
+
+
+def tube_segment(O, I, lo='open', hi='open'):
+    """A closed hollow segment from two stacks of rings, so a hollow body can be cut into pieces that are each a valid solid.
+    O: (a, n, 3) outer rings, bottom to top, counter-clockwise seen from +z.  I: (b, n, 3) inner rings, same n, same direction.
+    lo, hi: what closes each end.
+      'open'  an annulus joins the outer ring to the inner ring: the interior runs through. No material is added, so splitting a hollow body
+              at a plane loses nothing.
+      'plug'  the end is a slab: the outer ring is fanned to its centre (facing outward) and the inner ring is fanned to ITS centre (facing into
+              the cavity). The slab is the material between O[0] and I[0], so I[0] sits one wall thickness above (or, at the top, below) O[0].
+              This is the drum's floor or roof; a plug only on the outer ring (no inner fan) would make a solid disk and add the cavity back.
+    Returns (V, F). Checked in core/test_tube_segment.py against volumes worked by hand."""
+    O = np.asarray(O, float); I = np.asarray(I, float)
+    if O.ndim != 3 or I.ndim != 3 or O.shape[1] != I.shape[1] or O.shape[2] != 3:
+        raise ValueError('tube_segment: O and I must be (rows, n, 3) with the same n; got %s and %s. Resample the shorter outline to the same '
+                         'point count before stacking the rings.' % (O.shape, I.shape))
+    for nm, e in (('lo', lo), ('hi', hi)):
+        if e not in ('open', 'plug'):
+            raise ValueError("tube_segment: %s must be 'open' or 'plug', got %r" % (nm, e))
+    a, n, _ = O.shape; b = I.shape[0]
+    V = np.concatenate([O.reshape(-1, 3), I.reshape(-1, 3)]); F = []
+    oi = lambda j, q: j * n + (q % n)
+    ii = lambda j, q: a * n + j * n + (q % n)
+    for j in range(a - 1):
+        for q in range(n):
+            p, r, s, t = oi(j, q), oi(j, q + 1), oi(j + 1, q + 1), oi(j + 1, q)
+            F += [[p, r, s], [p, s, t]]
+    for j in range(b - 1):
+        for q in range(n):
+            p, r, s, t = ii(j, q), ii(j, q + 1), ii(j + 1, q + 1), ii(j + 1, q)
+            F += [[p, s, r], [p, t, s]]
+    for jo, ji, end, down in ((0, 0, lo, True), (a - 1, b - 1, hi, False)):
+        if end == 'open':
+            for q in range(n):
+                p, r, s, t = oi(jo, q), oi(jo, q + 1), ii(ji, q + 1), ii(ji, q)
+                F += [[p, r, s][::-1] if down else [p, r, s], [p, s, t][::-1] if down else [p, s, t]]
+        else:
+            for ring_idx, rows_i, outward in ((oi, jo, True), (ii, ji, False)):
+                V = np.vstack([V, V[[ring_idx(rows_i, q) for q in range(n)]].mean(0)]); c = len(V) - 1
+                for q in range(n):
+                    tri = [ring_idx(rows_i, q), ring_idx(rows_i, q + 1), c]
+                    face_down = down if outward else not down       # the inner fan faces the opposite way: into the cavity
+                    F.append(tri[::-1] if face_down else tri)
+    return V, np.array(F, int)
