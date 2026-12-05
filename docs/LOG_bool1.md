@@ -682,3 +682,14 @@ to one: that needs a single-tree before/after, and the before state cannot be re
 
 Lesson, same shape as the two-class sentence: a before/after pair must be measured in one session on one tree, or it is not a
 measurement of the change.
+
+## 4 Dec 4:12 PM - is the fin fix defensive or demonstrated? One live instance, at 64x18 level 0
+
+Sweep: current tree, drop_fins disabled at every step, fin pairs counted with the same test that found the first one (two faces on the
+same three vertices with opposite orientation parity).
+  28x10 LIFT 1.6: NO fin pairs at any step (0 total) - on this stack the fix is DEFENSIVE, no instance.
+  64x18 LIFT 1.6: level 0, operands [6]+[7] (blades 7 and 8) -> 11346 faces with ONE fin pair; the chain then hits a result the ladder
+                  cannot clear, which now raises OutputError (so the sweep stops there).
+So the unconditional fin drop has one live instance on the current tree, at 64x18 level 0 blades 7+8, and on 28x10 it is defensive.
+The 28x10 claim from the earlier entry is withdrawn in the direction the sweep shows: no fin appears there at all, with or without the
+fix, so nothing about 28x10 demonstrates the fix.
