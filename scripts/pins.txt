@@ -114,3 +114,10 @@ core/test_bool1_shift.py  # 7.7 s: the retry nudge is DECLARED and the boolean i
                           # and in fresh processes at PYTHONHASHSEED=1 and 2 (anything keyed to process state). Chair lane's hub+arm
                           # repro in tests/data; the failing pair must refuse with boundary edges named and declare no shift.
 core/test_multires3.py     # 4.34 s: a TOPOLOGY-CHANGING cage edit. one quad becomes a roof (faces +4, verts +4, both cages closed and manifold) so vertex identity is gone (866 -> 930 verts at level 2) and the correspondence is a projection. THE PROJECTION LOSES NOTHING (floor 1.32e-02 / 2.25e-02 / 1.12e-02 on broad / 0.25 / 0.09 - the design predicted above 0.5 on the fine band and was two orders out, because a projection is not a resampling at a coarser rate); the detail dies in the EDITED region, not in the projection: outside it 0.048 / 0.039 / 0.267 relative, inside it the two finer bands at 1.87 / 1.81 while the broad band survives in shape (0.401, corr 0.954). every transferred body SOLID
+core/test_multires4.py    # 17.0 s: Phase 3 level 3, the carrier the six-sample rule names for a 0.045 band. THE RULE PREDICTED THE
+                          # CARRIER AND THE MEASUREMENT AGREED: 1.58 samples/wavelength at L4 ALIASES (rel 1.060, corr 0.268 - not
+                          # attenuation, which would keep corr high), L5 at 3.15 keeps 0.692 against a kernel 0.710 at corr 0.889, L6
+                          # at 6.30 keeps 0.888 against 0.920 at corr 0.994. Test 3 on that carrier is still the identity (rel
+                          # 8.89e-14, amplitude 1.000) with the representation number 0.151 sitting beside it, and both bodies SOLID -
+                          # so the pin asserts the two numbers TOGETHER, because either alone reads as a clean bill. 442,368 tris is
+                          # exactly 256x the 1,728-triangle level-2 base: level 3 detail does not come at level 3's size.
