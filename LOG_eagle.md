@@ -1195,3 +1195,25 @@ through `bool1.inside`:
 
 So the inherited row is non-crossing by membership as well as by construction, the instrument was never the problem,
 and the 9 of 416 is explained completely: it was a membership test on an object with no inside.
+## THE SECTION PANEL, AND THE MEMORY CEILING'S SECOND TERM
+
+`scenes/eagle_section.py` cuts the wing feather row at a station with `bool1.cut_plane` and exposes the capped pieces to
+the renderer, so the sheet can show a section at all. At y = 0.70 m, cell 10.0 mm, EH=0.010:
+
+| part | chord | thickness | area |
+|---|---|---|---|
+| 11 (outermost) | 37.38 mm | 0.862 mm | 25.65 mm2 |
+| 12 | 36.94 mm | 0.835 mm | 24.26 mm2 |
+| 13 | 37.06 mm | 0.759 mm | 22.65 mm2 |
+| 14 | 37.54 mm | 0.672 mm | 20.37 mm2 |
+| 15 (innermost) | 23.72 mm | 0.509 mm | 8.71 mm2 |
+
+The panel (`renders/eagle/sheet_section_p01.png`, 520 x 520, 2333.9 px/m) shows the five sections stacked. What it does
+NOT show is the sharpening: at 2334 px/m a 0.5-0.86 mm thickness is 1.2-2 px, so the taper is a caption fact and not a
+visual one. A panel that is meant to show a thickness needs a frame fitted to the sections, not to the row.
+
+**The memory ceiling needs a second term.** The render cost is W x H x ss^2 x PPX^2, because the sampler lays PPX points
+per pixel each way. 560 x 560 at ss 1 rendered the whole scene in 63 s at PPX 4, then was killed at PPX 4 on a SMALLER
+object with the box otherwise loaded; 520 x 520 at PPX 2 is 4x cheaper and renders in 43 s. So the pre-flight now tests
+the product, and the honest reading of the two points is that the margin between "works" and "killed" is real rather
+than safe - the same settings worked once and failed once.

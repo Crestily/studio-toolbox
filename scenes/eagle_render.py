@@ -113,7 +113,12 @@ def main():
     # That is the same class of fault as a clip - a failure that looks like success unless you check for the output.
     # The cost is W x H x ss^2 pixels; two measured points on this box: 0.31 M px (560 x 560, ss 1) renders in 63 s,
     # 3.24 M px (900 x 900, ss 2) is killed. The ceiling sits at 1.2 M px between them until someone measures closer.
-    _px = W * H * SS * SS
+    # The cost is W x H x ss^2 x PPX^2, because the sampler lays PPX points per pixel each way. The PPX term is the one
+    # that bit second: 560 x 560 at ss 1 rendered the whole scene in 63 s at PPX 4 and was killed at PPX 4 on a smaller
+    # object with the box otherwise loaded, while 520 x 520 at PPX 2 is 4x cheaper and renders in 43 s. So the ceiling
+    # is on the product, the two measured points are 0.31 M and 3.24 M px-equivalents, and the margin between them is
+    # real rather than safe.
+    _px = W * H * SS * SS * (PPX / 4.0) ** 2
     _CEIL = int(os.environ.get('RENDER_PX_CEILING', 1200000))
     if _px > _CEIL:
         raise SystemExit('REFUSED: this render is %d x %d at ss %d = %.2f M px, above the ceiling of %.2f M px '
