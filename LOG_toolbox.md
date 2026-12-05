@@ -2374,3 +2374,24 @@ Set now: **237 s of a 192 s admission limit** (240 s ceiling), 42 pins priced, 0
 3. The three pins that have GROWN well past their notes: `scripts/check_face_csr.py` 17.4 s against an 8.6 s note (2.0x), `core/test_scene_refs.py` 15.4 s against 7.0 s (2.2x), `core/test_env_audit.py` 12.6 s against 4.4 s (2.9x) - **45.4 s of measured cost against 20.0 s of notes**. This is the cheapest 25 s in the set and nobody has looked at it: three other agents' pins doubled and the only reason anyone can see it now is that the costs are real.
 Targets 1 and 3 together are ~104 s, against the 45 s needed.
 Correction to my 06:01 report: refine1 is NOT the second heaviest pin. It is not in the top eight; I said that from the size of the placeholder's jump, not from its measurement. The heaviest are formcheck1 47.0, slab1_seam::b 37.6, slab1_seam::a 24.9, check_face_csr 17.4.
+
+## 2026-12-05 07:16 - the "1 not counted (core/test_cellalign.py)" flag, answered
+
+The run that raised it: unit 10 of 12 at `--of 12`, 06:00, the run that measured test_declared_wall.py (9 files, 130 assertions, green, 14 s). Its last line read "..., 1 not counted (core/test_cellalign.py)".
+
+WHAT THE CHECK IS. core/test_cellalign.py is 25 lines and has two configurations (wall/h = 8.000 cells, the coincident case that used to give 2712 zero-area faces and 4 non-manifold edges, and 8.571 as the control). Per configuration it computes the face areas, counts faces under 1e-10 m2 (`deg`) and non-manifold edges (`nm`), ANDs `deg == 0 and nm == 0` into `ok`, prints a PASS/FAIL line with the numbers, and exits on `ok`.
+
+DID IT EXECUTE. Yes. Both configurations printed their measured values - F 55112, degenerate 0, non-manifold 0, peak 21.7; F 60552, degenerate 0, non-manifold 0, peak 14.8 - and the process exited 0. `ok` is only assigned inside the loop body and the exit expression reads it, so an exit of 0 is a read of the comparisons' result.
+
+WHY THE COUNTER MISSED IT. pinrun counts two constructs: `assert` statements and `chk(...)` calls, both instrumented by rewriting the source. This file uses neither; it accumulates `ok &= good` and exits on it. There is no site to instrument, so it reports 0 sites and "ASSERTIONS EXECUTED: 0". The counter is not wrong about this file; it cannot see the style. The file is registered in `ZERO_SITE_OK` (scripts/pins.py:50) as `'expression style: ok &= <cond>, printed per configuration - no assert, no chk(...)'`, added in c5c926a, the same commit that made pins refuse an unexecuted check, and docs/AUTHORING.md:616 states the rule with this exact file as its example: ZERO SITES IS A REFUSAL OR A NAMED EXCEPTION, NEVER A PASS. So the gate did not treat a 0-of-0 as a clean run by accident.
+
+THE EXPOSURE IS REAL, AND HERE IT IS DEMONSTRATED. I copied the pin to /tmp/cellalign_noloop.py and emptied the loop body, so nothing is measured:
+    CELL ALIGNED ISOSURFACE: PASS
+    ASSERTIONS EXECUTED: 0
+    exit 0
+Identical last two lines and identical exit code to the real pin. The count line cannot tell a measured run from one that measured nothing, and the printed PASS is produced by `ok` initialised True and never touched. That is the debt the register entry accepts, and it is the one shape the gate would call green with nothing behind it.
+
+WHAT WOULD CLOSE IT (not done, needs a decision that is not mine):
+1. Give the pin countable checks: `chk(deg == 0, ...)` and `chk(nm == 0, ...)` in place of `ok &= good`. One line, in another lane's file (fe34ccc, the core12 surface lane), and it deletes the exemption rather than managing it.
+2. Or make `ZERO_SITE_OK` expiring like its two siblings. It is currently a bare dict with no owner, no date and no renewal, while `expected_red.txt` and `never_ran_ok.txt` both carry owner + expires + one renewal. It is the only register in the gate that never has to justify itself again.
+I recommend 1, with 2 as the fallback if the pin's owner is not available.
