@@ -721,3 +721,19 @@ evaluates there is none of the three, and the next step is the section distance 
 that sits near the scaled outline's own reach rather than near its axis or its rim.
 Stated, not chased further tonight: this is one mechanism with two faces (mid-radius 12.5 mm, rim 26 mm) and it is NOT the horse's
 54 um, which is closed. The magnitude guard for the tip correction waits on it, as the 17:14 entry says.
+
+## 17:16 - the residual is not the search either: a 17-point grid plus refine gives the identical field
+Before blaming the ternary search's unimodality I replaced it with a 17-point scan of t plus a refine inside the best bracket - the
+brute force's own method - in the main clone and re-ran the four worst points. THE FIELD IS IDENTICAL TO THE LAST DECIMAL
+(13.202 / 12.961 / 12.327 / 12.510 mm with the ternary, the same four with the grid). So the search is finding the minimum of the
+objective it is given, and the objective's minimum is 12-13 mm where the reference's is 0.7-1.2 mm.
+What that leaves is the objective itself, and specifically the section distance AT THE SCALED OUTLINE. At the worst point
+(r 21.9 mm, tt 0.69, so sc 0.724 and the outline reach 29.0 mm) the point is 7.1 mm INSIDE the own-height outline, and the
+reference's nearest cap surface is 1.15 mm away at t* 0.80. For the code to return 12.5 mm the section distance it evaluates at
+sc 0.724 must be about 12.5 mm, i.e. it is reading the point as roughly a third of the section's own half-extent outside an outline
+the point is plainly inside. That is a statement about _sec_at's scaling, not about the search and not about the height.
+So the chain is now: the answer is applied (051e791), the sign is right (051e791), the search finds the minimum of its objective
+(measured above), and the objective is wrong at the scaled outline for points between the axis and the rim. NEXT STEP, exact:
+_sec_at(sc) at a point that is a few millimetres inside the scaled outline, compared with a hand-computed distance to that same
+scaled outline. That is a five-line probe and it is where the next run starts.
+The grid patch was reverted: it changes nothing and an unverified change to a shared kernel is worse than none.
