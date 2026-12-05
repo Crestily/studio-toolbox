@@ -75,6 +75,10 @@ export GIT_TERMINAL_PROMPT=0
 # commit of pin_costs.json moves HEAD between two --gates calls and silently invalidates the units that already ran.
 tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | grep -vE '(^| )(scripts/pin_costs|scripts/pin_state)\.json$' ; } | git hash-object --stdin ); }
 BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+# STAGING IS A FULL-MODE ACT ONLY. --gates and --push must be able to run on a tree with nothing staged: the first
+# version of this refusal fired in --gates mode and told a gate run to name the files it was committing. A check that refuses
+# the mode that runs it is the same fault as a bound that cannot fire.
+if [ "$MODE" = "full" ]; then
 # NOBODY'S HALF-FINISHED WORK RIDES IN SOMEBODY ELSE'S COMMIT, AND THE SCRIPT NO LONGER DECIDES WHAT IS YOURS. It was "git add -A",
 # then "git add -u": both still stage every other agent's partial edits in a tree nineteen agents share, and -u still sweeps a loose
 # change into somebody else's commit under somebody else's message. The skinning agent hit exactly that tonight and had to choose between
@@ -110,6 +114,7 @@ else
   fi
   echo "COMMITTING THE PRE-STAGED INDEX (no --paths named): $(git -C "$ROOT" diff --cached --name-only | grep -c . || true) file(s) already staged by this agent" >&2
 fi
+fi   # end: staging is a full-mode act only
 _un="$(git -C "$ROOT" ls-files --others --exclude-standard)"
 if [ -n "$_un" ]; then
   _un_n="$(printf '%s\n' "$_un" | grep -c . || true)"
@@ -170,7 +175,7 @@ fi
 # evidence for making it a hard stop rather than the argument for it.
 _staged_n="$(git -C "$ROOT" diff --cached --name-only | grep -c . || true)"
 if [ "$_staged_n" != "0" ]; then
-  echo "STAGED IN THIS COMMIT: ${_staged_n} file(s), carried from the working tree - nothing on the command line names them:" >&2
+  if [ "${#PATHS[@]}" -gt 0 ]; then echo "STAGED IN THIS COMMIT: ${_staged_n} file(s), the ones named for this commit:" >&2; else echo "STAGED IN THIS COMMIT: ${_staged_n} file(s) from the pre-staged index:" >&2; fi
   git -C "$ROOT" diff --cached --name-status | head -15 | sed 's/^/  /' >&2
   [ "$_staged_n" -gt 15 ] && echo "  ... and $(( _staged_n - 15 )) more" >&2
 fi
