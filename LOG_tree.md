@@ -1487,3 +1487,30 @@ really shows is that the two radii at that fork did not both come out of the sam
 three sub-steps inside pipe() that run after the bottom-up pass (per-branch smoothing, np.minimum.accumulate along
 each branch, axial_taper) plus TRUNK_SCALE, the leader taper and the flare. Test: dump r after the bottom-up pass,
 diff against the final r, and print which step changed each node.
+
+## The radius law is pipe x modifiers, and the decomposition names the owner
+`pipe()` keeps its bottom-up result as `net.r_pipe`; the final radius divided by it is the multiplier every later
+step (branch smoothing, monotone accumulate, axial taper, stem profile, TRUNK_SCALE, flare, leader taper, collars)
+applies to the law. Measured at the working config, 15803 nodes:
+
+    final/pipe multiplier p5/50/95 = 0.86 / 1.21 / 1.71, max 9.8
+    thinned below pipe 4474 nodes (28.3%), inflated above 11327 (71.7%)
+
+    height band   median multiplier   p95   nodes
+    z 0-2         2.99                3.20  14
+    z 2-4         1.71                2.73  31
+    z 4-6         1.11                1.71  606
+    z 6-8         1.18                1.71  5759
+    z 8-10        1.24                1.71  7617
+    z 10-12       1.24                1.71  1771
+
+At the axis forks the pipe pass and the final radii disagree by a factor that grows with height: at z 4.19 cont
+pipe 0.207 -> final 0.491 (x2.4); at z 8.76 cont pipe 0.053 -> final 0.387 (x7.3). The largest inflation in the tree
+is x9.8 at z 10.01 (pipe 0.0028 -> 0.0274). So the top of the stem is 7.3 times thicker than its 111 tips require,
+and the term doing it is the stem profile, which multiplies the pipe radius by a height curve: at the base the pipe
+value is large and the multiplier is 3, at the top the pipe value collapses to 0.053 and the multiplier reaches 7.3.
+That is the blunt top, in numbers: the stem's radius is set by the profile, not by the tip load, and the gap between
+the two widens exactly where the tree should be handing over to the pipe law.
+
+Also recorded, because it is the cleanest statement of which term does what: with the collar clip off, the max gain
+column is identical (0.1200) and only the tail moves, because the cap min(h, k*ratio) binds in the bulk.

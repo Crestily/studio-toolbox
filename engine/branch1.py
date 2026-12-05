@@ -458,6 +458,9 @@ class Network:
                 r[i] = tip_radius
             else:
                 r[i] = float((np.sum(r[ks] ** exponent)) ** (1.0 / exponent))
+        # KEEP THE BOTTOM-UP RESULT, because every later step multiplies or clamps it and a radius nobody can
+        # attribute to a step is a radius nobody can debug. The scene prints pipe vs final at the axis forks.
+        self.r_pipe = r.copy()
         # a branch's own profile: smooth along the axis, then never let it grow toward the tip
         for br in self.branches:
             path = br['path']
@@ -725,7 +728,9 @@ class Network:
             _keys = sorted(prof)
             _flat = np.concatenate([prof[b] for b in _keys])
             np.savez(_os.environ['BUMP_NPZ'], keys=np.array(_keys), flat=np.round(_flat, 9),
-                     r=np.asarray(self.r, float), P=np.asarray(self.P, float))
+                     r=np.asarray(self.r, float), P=np.asarray(self.P, float),
+                     rp=np.asarray(getattr(self, 'r_pipe', np.zeros(self.n)), float),
+                     order=np.asarray(self.order, int) if hasattr(self, 'order') else np.zeros(self.n, int))
             print('  bump gains: %d junctions, %d prof points, md5 %s, max gain %.4f, r md5 %s'
                   % (n, len(_flat), _hl.md5(np.ascontiguousarray(np.round(_flat, 6)).tobytes()).hexdigest()[:8],
                      float(_flat.max()), _hl.md5(np.ascontiguousarray(np.round(np.asarray(self.r, float), 6)).tobytes()).hexdigest()[:8]))

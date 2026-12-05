@@ -802,10 +802,16 @@ def surfaces(net, verbose=True):
                 continue
             _ch2 = sorted(_kids, key=lambda k: -float(net.r[k]))
             _ra = float(net.r[_ch2[1]]) / max(1e-9, float(net.r[_ch2[0]]))
-            print('  axis fork z %6.2f  cont r %.3f  lat r %.3f  ratio %.3f  tips %d/%d  tip share %.3f  order %d'
-                  % (float(net.P[_i][2]), float(net.r[_ch2[0]]), float(net.r[_ch2[1]]), _ra,
-                     int(_nt2[_ch2[1]]), int(_nt2[_ch2[0]]), float(_nt2[_ch2[1]]) / max(1e-9, float(_nt2[_ch2[0]] + _nt2[_ch2[1]])),
-                     int(net.order[_ch2[1]]) if hasattr(net, 'order') else -1))
+            _rp = getattr(net, 'r_pipe', None)
+            _asked = ((float(_nt2[_ch2[1]]) / max(1e-9, float(_nt2[_ch2[0]]))) ** (1.0 / PIPE_N)
+                      if _nt2[_ch2[1]] > 0 else 0.0)
+            print('  axis fork z %6.2f  cont r %.3f (pipe %.3f)  lat r %.3f (pipe %.3f)  ratio %.3f  asked %.3f  factor %.2f  tips %d/%d  tip share %.3f'
+                  % (float(net.P[_i][2]), float(net.r[_ch2[0]]),
+                     float(_rp[_ch2[0]]) if _rp is not None else -1.0,
+                     float(net.r[_ch2[1]]), float(_rp[_ch2[1]]) if _rp is not None else -1.0, _ra, _asked,
+                     (_asked / _ra if _ra > 0 else 0.0),
+                     int(_nt2[_ch2[1]]), int(_nt2[_ch2[0]]),
+                     float(_nt2[_ch2[1]]) / max(1e-9, float(_nt2[_ch2[1]] + _nt2[_ch2[0]]))))
         if _first is not None:
             _ch = sorted(_kk[_first], key=lambda k: -float(net.r[k]))
             _ratio = float(net.r[_ch[1]]) / max(1e-9, float(net.r[_ch[0]]))
