@@ -937,3 +937,17 @@ Tolerance caveat, the same law as the weld: the test's tolerance is 2 per cent o
 the counts are NOT comparable across populations - a coarser body is judged more leniently. The per-stage pairs are valid because each pair is one
 body before and after one call with the same median edge on both sides. Any count quoted on a sheet must carry its tolerance in metres.
 Still open: the 0.52 mm weld move, which needs the merged body per stage rather than the stage meshes.
+
+### The weld move is upstream too: the repair reduces near-coincident vertices, it does not make them
+One weld rule used consistently on every stage body (round each vertex to a 1e-5 x diagonal cell, then count edges carrying more than two
+faces): BEFORE each repair the stage bodies carry 13, 115, 13, 91, 9, 51 and 13 non-manifold edges with 23, 126, 7, 96, 9, 46 and 15 boundary
+edges; AFTER each repair they carry 6, 35, 2, 24, 4, 20 and 8 non-manifold edges with ZERO boundary edges everywhere. So the near-coincident
+vertices are there before the repair, and the repair closes every boundary and roughly halves the over-used edges. On this body the weld move is
+a property of the geometry, like the folds, and the repair is the thing that reduces it.
+Caveat, stated because the number is easy to misuse: this crude rounding weld is NOT bool1's weld, and its count is not the sheet's 2. The
+comparison above is valid only because the same rule is applied to both sides of each pair. The sheet's own weld number stands as measured by
+bool1 and is not replaced by these.
+So the three symptoms now have two owners, established by bracketing each repair call:
+  folds 659 - upstream, in the cut-and-hollow geometry, present before every repair
+  duplicates 12 - the repair's, 0 before at six of seven stages, 14 / 6 / 2 after at three
+  weld move - upstream, present before every repair, and reduced by it
