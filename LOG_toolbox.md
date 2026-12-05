@@ -1759,3 +1759,71 @@ when it was not. Both are the same refusal for the same reason.
 So a GREEN pin with no baseline entry passes, and a missing baseline can never refuse a green. That is what let the new pin in
 LOG_render.md be pushed tonight without a baseline, and it means no agent should ever treat "no baseline" as a block. If a future change
 makes the baseline able to refuse a green, it has become a gate by accident and the refusal text will not say so.
+
+## a deletion must be named (01:00, landed and proved)
+
+core/sheet1.py and core/test_sheet1.py - my files - were overwritten in the working tree by another agent's write to the same path, then
+rm'd by its cleanup, and "git add -A" carried the deletion into its commit. It restored both verbatim from 117278d (blob 329622e and
+658caf8, byte-identical) and said so plainly, which is why this closed in ten minutes instead of a morning. I had nothing uncommitted in
+either file.
+
+scripts/commit.sh now REFUSES TO COMMIT A DELETION THAT WAS NOT NAMED ON THE COMMAND LINE, exit 9, before the commit exists:
+  bash scripts/commit.sh "msg" --allow-deletion=path/one.py --allow-deletion=path/two.py
+Proved both ways in a scratch clone: deleting core/test_window1.py with no flag printed "COMMIT BLOCKED: this commit DELETES file(s) that
+were not named on the command line: core/test_window1.py", exited 9 and left HEAD where it was; the same deletion with the path named
+committed, and "git log -1 --name-status" shows "D core/test_window1.py". Modifications and additions stay advisory - a deletion stops.
+
+TWO RULES FROM THE INCIDENT, both checks that run at the moment the damage happens rather than before or after:
+- run `git show --stat` on your OWN commit before pushing. The deletion arrived as a side effect inside someone's commit, so a check on
+  the paths you meant to write would not have caught it.
+- an owner line works only in the FIRST SCREEN. core/sheet1.py's owner note is inside its first six lines, which is why the agent that
+  clobbered it could tell whose it was. An owner note at the bottom of a file is the same as no owner note.
+
+ON THE LIST WITH ITS NUMBERS, not tonight's job: core/test_sheet1.py is green at 8.66 s with 31 assertions executed and prints
+"11 of 42 check site(s) NEVER RAN (line 144, 146, 148, 151, 164, 165, 166, 120, 122, 129, 130)" plus 3 guard sites. A pin where a quarter
+of its checks never execute cannot go fully green, and tonight another agent lost a window to exactly that shape on a different pin.
+
+## what was carried along is printed (01:02)
+
+commit.sh stages the working tree, which is the point of it and also how one agent's half-finished work gets published inside another
+agent's commit with a message that names neither. A deletion is a hard stop (de95db8); a modification is not unrecoverable, so this is a
+printed list: "STAGED IN THIS COMMIT: N file(s), carried from the working tree - nothing on the command line names them", then the
+name-status lines, 15 of them and a count for the rest. Shown even when a subject was given. If the same file turns up carried along
+twice in a night, that is the evidence for a hard stop rather than the argument for one.
+
+## The gate that could not finish, and the bypass that could not be seen (2026-12-05, 01:10)
+
+Reported: unit pin1 killed at its 100 s bound with the seam pin and closure_rays inside it, on a box at load 0.96 with nineteen
+agents; the pins were then run individually and the push went out with STUDIO_PINS=off. Measured on a quiet box (load 0.03-0.67,
+nproc 1):
+
+  whole test_slab1_seam.py      55.2 s     (21:05 state file: 79.03 s, so 1.43x on a loaded box)
+  its three phases              19.6 + 21.9 + 13.7 = 55.2 s   - the split costs NOTHING in total time
+  test_closure_rays.py          0.72 s     - not the cost of anything; it names the tail of a killed unit, not the expensive file
+  test_formcheck1.py            41.5 s     against 100.00 s recorded, which was the bound it was KILLED at, not a measurement
+
+THE COST TABLE IS A SNAPSHOT OF LOAD, NOT A PROPERTY OF THE PIN. Same file, recorded then measured now: seam::a 39.59 -> 19.6 (2.0x),
+seam::c 26.12 -> 13.7 (1.9x), sheet1 17.16 -> 5.98 (2.9x, and the state file already held the 5.98), check_face_csr 16.69 -> 8.6
+(pins.txt's own comment says 8.6). The plan prints "265 s over 30 pins"; the honest quiet total is about 117 s.
+
+THREE RULES, as the parent put them:
+  A PIN'S COST IS A PROPERTY OF THE PIN AND LOAD IS A PROPERTY OF THE MOMENT.
+  A KILLED BOUND IS A FLOOR, AND A FLOOR IS UNPLANNABLE.
+  A BYPASSED PUSH MUST NOT BE IDENTICAL TO A GATED ONE IN THE RECORD.
+
+THE BOUND IS NOT THE FAULT. 100 s under a 118 s window is right. The estimate and the bound are in different units: the estimate is
+a loaded-box number, the bound a quiet one. At the measured 2.1x swing a unit is safe only if its honest estimate is at most 47 s
+(47 x 2.1 = 99), and the default three-unit plan produces units its own table calls 83, 83 and 100 s.
+
+LANDED: the loud bypass. STUDIO_PINS=off used to print one line, and only in the --gates path - which is the path a bypassing agent
+never takes, because it runs commit.sh --push. So a bypassed push printed nothing about pins at all and left nothing in the commit.
+Now the bypass runs pins.py --plan (executes nothing, 20 s bound), prints every unit with its pins as "DID NOT RUN: unit pinK (~N s):
+files", and amends the same lines into the commit body; the push line carries "[PINS BYPASSED: ...]". Warning only, exit code
+unchanged. Proved in a scratch clone: the commit body carried all three DID NOT RUN lines, and a run that made no commit says so
+instead of claiming a record it does not have.
+
+NEXT, in the parent's order: (a) a killed bound stored as seconds + floor + the load it was measured at, unplannable, forcing one
+bounded re-measure - this is what makes the next push possible at all, since formcheck1's fake 100.00 refuses unit pin1 at exit 8
+(guard: estimate > 82.6 s, commit.sh:276) and --of cannot split a single pin. (b) the swing recorded and re-derived from the current
+box, with the unit target derived from swing and bound rather than written down as 47. Then the fourth: one home for a cost, so
+pin_state.json and pin_costs.json cannot disagree about test_sheet1.py again.

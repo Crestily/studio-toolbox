@@ -35,6 +35,10 @@ import skin1 as S           # noqa: E402
 H = float(os.environ.get('EH', '0.0035'))
 FILLET = float(os.environ.get('EFILLET', '0.75'))
 STAGE = int(os.environ.get('STAGE', '5'))
+# MEASUREMENT SWITCH, not a shape knob: 'implicit' declares the feet as thin bones (the old path), 'explicit' builds
+# them as swept solids. It exists to make the A/B comparison the log's prediction asks for, and it goes once the
+# comparison is recorded.
+FOOT_MODE = os.environ.get('FOOT_MODE', 'explicit')
 WING = os.environ.get('WING', 'spread')
 MUSCLE = float(os.environ.get('EMUSCLE', '0.0'))
 GROOVE = float(os.environ.get('EGROOVE', '0.0'))
@@ -51,6 +55,14 @@ TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
 SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
 TAIL_FAN = int(os.environ.get('ETAILFAN', '1'))
 TAIL_DROOP = float(os.environ.get('EDROOP', '12.0'))
+# MEASUREMENT SWITCH, not a shape knob: scales the tail plate's thin dimension, to test whether the 11 pinch vertices
+# along its midplane are the plate being one cell thick. Left at 1.0 in every build that is not that test.
+TAIL_THICK = float(os.environ.get('ETW', '1.0'))
+# MEASUREMENT SWITCH: 'implicit' declares the tail as a thin bone (the old path), 'explicit' meshes it as a closed
+# plate. Kept only for the A/B that judges the fix; the plate is the answer.
+TAIL_MODE = os.environ.get('TAIL_MODE', 'explicit')
+TAIL_ROOT_SINK = 0.026      # two cells at h 13 mm: the plate's root is buried in the rump, not laid against it
+TAIL_STUB = float(os.environ.get('ESTUB', '0.055'))   # how far into the fan the root stub reaches
 PRIMARIES = int(os.environ.get('EPRIM', '1'))
 # THE PRIMARY ROW'S PLANFORM, as two numbers that decide the wing's aspect ratio. PRIM_ANG is the vane's axis
 # measured off the SPAN axis, hanging BACK: at 39 deg a 0.72 m primary puts the trailing edge 450 mm behind the
@@ -207,7 +219,7 @@ def lower_beak_section(u):
 def tail_section(u):
     """A fan: thin sagittally (w), wide laterally (h), widening towards the tip."""
     u = np.asarray(u, float)
-    w = 0.0090 - 0.0035 * u
+    w = (0.0090 - 0.0035 * u) * TAIL_THICK
     h = (0.030 + 0.055 * u ** 0.75)
     return (w, h, 2.6)
 
@@ -338,14 +350,8 @@ def wing_plan(c0, c1, k0, k1, cam=0.05, m=32, flip=False):
 
 
 
-def bones():
-    b = []
-    # the trunk: one cross-section, its size read off u, so the breast, the waist and the shoulder shelf are the
-    # section law rather than a second surface. w is the vertical half-size (B), h the lateral one (N).
-    b.append(S.Bone('trunk', [(-0.095, 0, 0.235), (-0.010, 0, 0.283), (0.060, 0, 0.315), (0.105, 0, 0.335)],
-                    trunk_section, shape=lambda u: np.repeat(egg_shape()[None], len(np.atleast_1d(u)), 0)))
-    b.append(S.Bone('neck', [(0.092, 0, 0.328), (0.122, 0, 0.372), (0.146, 0, 0.410)],
-                    neck_section, parent='trunk'))
+def tail_centreline():
+    """The tail's centreline, shared by the implicit bone and the explicit plate."""
     tp = np.array([(-0.093, 0, 0.237), (-0.250, 0, 0.178), (-0.410, 0, 0.108)])
     tp = tp[0] + (tp - tp[0]) * TAIL_SCALE
     # the bone stops INSIDE the fan: a carrier that shows beyond its plumage reads as construction, not as a bird
@@ -356,12 +362,71 @@ def bones():
     _lat0 = np.cross(np.array([0.0, 0.0, 1.0]), _ax0); _lat0 /= np.linalg.norm(_lat0)
     _rot = np.radians(TAIL_DROOP)
     _ax1 = _ax0 * np.cos(_rot) - np.cross(_lat0, _ax0) * np.sin(_rot)
-    tp = tp[0] + np.outer((tp - tp[0]) @ _ax0, _ax1)
+    return tp[0] + np.outer((tp - tp[0]) @ _ax0, _ax1)
+
+
+def tail_parts():
+    """THE TAIL'S FLESH PROXY, POSITIONED RELATIVE TO THE FAN AND NOT TO THE BONE IT REPLACED.
+
+    The first version followed `tail_centreline()` - where the skeleton was - and came out 3 to 73 mm ABOVE the fan's
+    envelope at five of six stations, because the rectrices never lay on that line (at x -0.257 the plate's mid-surface
+    was at z 207 mm and the fan spanned 122-151 mm). No thickness and no shortening would have fixed that: a reference
+    taken from something that stopped describing the thing it is meant to support cannot be corrected by shape.
+
+    So the mid-surface is now the fan's own mid-envelope line, station by station; the section is thinned toward the tip
+    (a feather's root, not a blade's edge); the root is buried 26 mm (two cells) in the rump; and the plate ends well
+    inside the fan. Its half-thickness is set to keep it more than one cell clear of the envelope's bounds wherever the
+    envelope allows it, so it cannot poke through between rectrices at a finer cell than the one it was tested at.
+
+    Not booleaned into the body: a component boundary inside another solid is not a seam anyone can see, and the union
+    is the studio's unproven operation.
+    """
+    import sweep1 as SP
+    rects = tail_fan_carrier()
+    fV = np.vstack([V for V, F in rects])
+    x_root, x_tip = float(fV[:, 0].max()), float(fV[:, 0].min())
+    # A ROOT STUB, not a second tail. Measured: a 239 mm plate under nine separated bands is visible from every
+    # direction (7,766 / 100,919 / 107,497 / 86,950 pixels), and moving it to the envelope's lower bound made it worse
+    # (7,915 / 101,339 / 113,330 / 90,733). Nine bands cannot hide a full-length plate, so the proxy stands in for the
+    # tail's ROOT, which is the only thing a flesh proxy is for.
+    x_end = x_root - TAIL_STUB
+    xs = np.linspace(x_root, x_end, 7)
+    P, W, H = [], [], []
+    for x in xs:
+        sel = np.abs(fV[:, 0] - x) < 0.015
+        if sel.sum() < 4:
+            continue
+        zs, ys = fV[sel, 2], fV[sel, 1]
+        mid_z = 0.5 * (float(zs.min()) + float(zs.max()))
+        half_z = 0.5 * (float(zs.max()) - float(zs.min()))
+        P.append([x, 0.0, mid_z])
+        W.append(max(0.0015, min(0.0090, half_z - 0.013)))     # ONE CELL CLEAR OF THE ENVELOPE WHERE IT FITS
+        H.append(max(0.020, min(0.085, float(np.abs(ys).max()))))
+    P = np.asarray(P, float)
+    W = np.asarray(W, float)
+    H = np.asarray(H, float)
+    # the root goes forward INTO the rump by two cells, so its cap is buried rather than laid against the skin
+    _d = P[0] - P[1]; _d /= max(float(np.linalg.norm(_d)), 1e-12)
+    P = np.vstack([P[0] + _d * TAIL_ROOT_SINK, P])
+    W = np.concatenate([[W[0]], W]); H = np.concatenate([[H[0]], H])
+    return [SP.sweep_tube(P, H, W, n=28, e=2.6)]
+
+
+def bones():
+    b = []
+    # the trunk: one cross-section, its size read off u, so the breast, the waist and the shoulder shelf are the
+    # section law rather than a second surface. w is the vertical half-size (B), h the lateral one (N).
+    b.append(S.Bone('trunk', [(-0.095, 0, 0.235), (-0.010, 0, 0.283), (0.060, 0, 0.315), (0.105, 0, 0.335)],
+                    trunk_section, shape=lambda u: np.repeat(egg_shape()[None], len(np.atleast_1d(u)), 0)))
+    b.append(S.Bone('neck', [(0.092, 0, 0.328), (0.122, 0, 0.372), (0.146, 0, 0.410)],
+                    neck_section, parent='trunk'))
     # A tail is a FAN of rectrices: wide and thin, widening to the tip, and SQUARE-CUT at the end rather than
-    # round-capped - a round cap is what made it read as a blunt slab. The fan itself (separate feathers on this
-    # carrier) is the next piece; this is the carrier the fan will sit on.
-    b.append(S.Bone('tail', tp,
-                    tail_section, parent='trunk', cap='flat'))
+    # round-capped - a round cap is what made it read as a blunt slab. In explicit mode it is MESHED (tail_parts)
+    # rather than declared: at 13 mm thick it is one cell, and the extractor pinched eleven vertices along its
+    # midplane. The same centreline feeds both, so the two paths differ in mesher and nothing else.
+    if TAIL_MODE == 'implicit':
+        b.append(S.Bone('tail', tail_centreline(),
+                        tail_section, parent='trunk', cap='flat'))
 
     if STAGE >= 2:
         b.append(S.Bone('skull', [(0.138, 0, 0.412), (0.180, 0, 0.428), (0.218, 0, 0.430)],
@@ -407,8 +472,13 @@ def bones():
             # superellipse of the same half-sizes because joints, fillets and nominal_area read it.
             CH = WING_CHORD
             for nm, par, c0, c1, k0, k1, ctrl in (
+                    # THE HUMERUS ROOT IS BURIED, not laid against the trunk. Laid against it, the joint pinched at
+                    # two vertices and the shoulder measured a p99 dihedral of 78 deg with a 168 deg fold - a crease
+                    # sharper than the cell, which no blend radius removes. The tail plate taught the same lesson:
+                    # bury the root by two cells and the cap disappears inside the body.
                     ('humerus', 'trunk', CH[0], CH[1], 0.17, 0.15,
-                     [sh, 0.5 * (sh + el) + np.array([0, 0, 0.006]), el]),
+                     [sh - 0.026 * (el - sh) / max(float(np.linalg.norm(el - sh)), 1e-12),
+                      0.5 * (sh + el) + np.array([0, 0, 0.006]), el]),
                     ('forearm', 'humerus' + sfx, CH[1], CH[2], 0.15, 0.12,
                      [el, 0.5 * (el + wr) + np.array([0.004, 0, 0.004]), wr]),
                     ('hand', 'forearm' + sfx, CH[2], CH[3], 0.12, 0.09, [wr, hd])):
@@ -430,28 +500,70 @@ def bones():
                             # so flat ends are the right answer here rather than an interim
                             cap='flat', shape=(shag() if TARSUS_FEATHER else None)))
 
-    if STAGE >= 4:
-        for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
-            y = s * 0.048
-            foot = np.array([FOOT_X, y, 0.032])
-            for ang, ln, nm in ((0.0, 0.062, 'toeMid'), (26.0, 0.050, 'toeIn'), (-26.0, 0.048, 'toeOut')):
-                a = np.radians(ang)
-                tip = foot + np.array([np.cos(a) * ln, np.sin(a) * ln * s, -0.018])
-                mid = foot + np.array([np.cos(a) * ln * 0.5, np.sin(a) * ln * 0.5 * s, -0.005])
-                b.append(S.Bone(nm + sfx, [foot, mid, tip], toe_section, up=(0, 0, 1), parent='tarsus' + sfx))
-                c1 = tip + np.array([np.cos(a) * 0.017, np.sin(a) * 0.017 * s, -0.009])
-                c2 = tip + np.array([np.cos(a) * 0.030, np.sin(a) * 0.030 * s, -0.026])
-                back = foot + np.array([np.cos(a) * ln * 0.86, np.sin(a) * ln * 0.86 * s, -0.014])
-                b.append(S.Bone('claw' + nm + sfx, [back, c1, c2], claw_section, up=(0, 0, 1),
-                                parent=nm + sfx))
-            tip = foot + np.array([-0.048, 0, -0.012])
-            b.append(S.Bone('hallux' + sfx, [foot, foot + np.array([-0.026, 0, -0.004]), tip], toe_section,
-                            up=(0, 0, 1), parent='tarsus' + sfx))
-            back = foot + np.array([-0.041, 0, -0.009])
-            b.append(S.Bone('clawHallux' + sfx, [back, tip + np.array([-0.024, 0, -0.020]),
-                                                 tip + np.array([-0.030, 0, -0.046])], claw_section,
-                            up=(0, 0, 1), parent='hallux' + sfx))
+    if STAGE >= 4 and FOOT_MODE == 'implicit':
+        for g in foot_geometry():
+            b.append(S.Bone(g['name'], g['pts'], g['section'], up=(0, 0, 1), parent=g['parent']))
     return b
+
+
+def foot_geometry():
+    """THE FEET AS DATA, so the implicit bones and the explicit sweeps cannot drift apart.
+
+    Eight features a side: three toes and their claws, the hallux and its claw. The claws are the ones the thin-feature
+    guard names - claw_section tapers to 0.05 of its root, which at a 13 mm cell is a tip the extractor cannot hold,
+    and the hallux claw's tip came out as a closed 36-face island sitting a fraction of a millimetre clear of its own
+    claw. The same numbers build the explicit version, so switching the mode changes the mesher and nothing else.
+    """
+    out = []
+    for s, sfx in ((1.0, 'R'), (-1.0, 'L')):
+        y = s * 0.048
+        foot = np.array([FOOT_X, y, 0.032])
+        for ang, ln, nm in ((0.0, 0.062, 'toeMid'), (26.0, 0.050, 'toeIn'), (-26.0, 0.048, 'toeOut')):
+            a = np.radians(ang)
+            tip = foot + np.array([np.cos(a) * ln, np.sin(a) * ln * s, -0.018])
+            mid = foot + np.array([np.cos(a) * ln * 0.5, np.sin(a) * ln * 0.5 * s, -0.005])
+            out.append(dict(name=nm + sfx, pts=[foot, mid, tip], section=toe_section,
+                            parent='tarsus' + sfx, tip='ring'))
+            c1 = tip + np.array([np.cos(a) * 0.017, np.sin(a) * 0.017 * s, -0.009])
+            c2 = tip + np.array([np.cos(a) * 0.030, np.sin(a) * 0.030 * s, -0.026])
+            back = foot + np.array([np.cos(a) * ln * 0.86, np.sin(a) * ln * 0.86 * s, -0.014])
+            out.append(dict(name='claw' + nm + sfx, pts=[back, c1, c2], section=claw_section,
+                            parent=nm + sfx, tip='point'))
+        tip = foot + np.array([-0.048, 0, -0.012])
+        out.append(dict(name='hallux' + sfx, pts=[foot, foot + np.array([-0.026, 0, -0.004]), tip],
+                        section=toe_section, parent='tarsus' + sfx, tip='ring'))
+        back = foot + np.array([-0.041, 0, -0.009])
+        out.append(dict(name='clawHallux' + sfx, pts=[back, tip + np.array([-0.024, 0, -0.020]),
+                                                      tip + np.array([-0.030, 0, -0.046])],
+                        section=claw_section, parent='hallux' + sfx, tip='point'))
+    return out
+
+
+def foot_parts():
+    """THE FEET AS EXPLICIT SWEPT SOLIDS, from core/sweep1 - a claw ends at ONE VERTEX, not a collapsed ring.
+
+    A feature thinner than the extraction cell is not a resolution setting to tune, it is a feature that has to be
+    meshed rather than sampled. The claws are built from the same `foot_geometry()` the implicit path uses, so this
+    is a change of mesher and not a change of anatomy.
+    """
+    import sweep1 as SP
+    out = []
+    for g in foot_geometry():
+        pts = np.asarray(g['pts'], float)
+        seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+        cum = np.concatenate([[0.0], np.cumsum(seg)]) / max(seg.sum(), 1e-12)
+        t = np.linspace(0.0, 1.0, 9)
+        P = np.stack([np.interp(t, cum, pts[:, i]) for i in range(3)], 1)
+        sec = g['section']
+        rx = np.array([float(np.atleast_1d(sec(u))[0]) for u in t])
+        ry = np.array([float(np.atleast_1d(sec(u))[1]) for u in t])
+        if g['tip'] == 'point':
+            # claw_section carries a 0.8 mm floor, which exists because the IMPLICIT field cannot hold a smaller
+            # feature. An explicit sweep ends at a point, so the floor is dropped here and nowhere else.
+            rx[-1] = 0.0
+            ry[-1] = 0.0
+        out.append(SP.sweep_tube(P, rx, ry, n=20))
+    return out
 
 
 def wing_pose(fold):
@@ -499,16 +611,10 @@ def eye_parts():
 
 
 # ------------------------------------------------------------------ the rectrix fan (a tail, not a slab)
-def _vane(P, th):
-    """Closed shell from a mid-surface grid P (nu, nv, 3) and a thickness th: two offset surfaces and four rim strips.
-
-    DELEGATED. This used to be twenty lines written here, with two of the four rim loops backwards and every rim quad
-    wound with the surface instead of against it - 46 of 642 edges with both faces traversing them the same way, so the
-    vane was not a closed solid and bool1 refused every cut and boolean on it. The operator now lives in
-    core/inherit1.sheet_from_grid with core/test_sheet_solid.py asserting zero inconsistent edges and volume = area x T.
-    """
-    import inherit1 as _I
-    return _I.sheet_from_grid(P, th)
+# (A DUPLICATE `_vane` USED TO SIT HERE: a ten-line version delegating to core/inherit1.sheet_from_grid.
+#  Python kept the hand-written definition below and silently discarded this one, so it never ran. Deleted
+#  rather than left in place, because a dead copy of the function that builds every feather is a fix waiting
+#  to be applied to the wrong copy. `core/dup1.py` now refuses to build a scene with a duplicate name.)
 
 
 # ------------------------------------------------------------------ the rectrix fan (a tail, not a slab)
@@ -772,6 +878,10 @@ def _build_once():
         return
     net, v, f = build()
     parts = (eye_parts() if STAGE >= 2 else [])
+    if STAGE >= 4 and FOOT_MODE != 'implicit':
+        parts = parts + foot_parts()
+    if TAIL_MODE != 'implicit':
+        parts = parts + tail_parts()
     if STAGE >= 1 and TAIL_FAN:
         parts = parts + tail_fan()
     if STAGE >= 3 and PRIMARIES:

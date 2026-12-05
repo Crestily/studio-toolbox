@@ -6,7 +6,8 @@
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
 # Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed), 5 mesh gate blocked,
 #             6 pin gate blocked (a pin that was green at the baseline is red now), 7 a staged blob does not open,
-#             8 a gate unit was refused before it ran (cannot report a verdict inside one window) or the set is incomplete.
+#             8 a gate unit was refused before it ran (cannot report a verdict inside one window) or the set is incomplete,
+#             9 this commit deletes a file that was not named with --allow-deletion=PATH.
 # Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
 # under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
 # and retries in a FETCH-REBASE-PUSH loop (up to MAX_PUSH_TRIES, default 5). It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
@@ -19,12 +20,13 @@ MODE="full"; ALLOW_DRIFT=""; DRIFT_NOTE=""   # ALWAYS BOUND: it is printed on th
                                          # it killed the script AFTER a successful push and BEFORE post_push_checks: every push read as a
                                          # failure and every careful agent re-ran both gates for nothing. A success path that cannot reach
                                          # its own post-check reports failure.
-_args=()
+_args=(); ALLOW_DEL=()
 for _a in "$@"; do
   case "$_a" in
     --gates) MODE="gates" ;;
     --push)  MODE="push" ;;
     --allow-drift) ALLOW_DRIFT="1" ;;
+    --allow-deletion=*) ALLOW_DEL+=("${_a#--allow-deletion=}") ;;
     *) _args+=("$_a") ;;
   esac
 done
@@ -97,6 +99,39 @@ if ! "${G[@]}" diff --cached --quiet -- scripts/pin_costs.json scripts/pin_state
   "${G[@]}" reset -q -- scripts/pin_costs.json scripts/pin_state.json
   echo "NOTE: the gate's own bookkeeping (scripts/pin_costs.json, scripts/pin_state.json) is NOT committed by this run. It stays on disk for pins.py to read and update. Committing it mid-sequence moves HEAD and makes the pin units that already ran look like they ran on a different tree." >&2
 fi
+# A DELETION MUST BE NAMED. On 2026-12-04 an agent's cleanup rm'd core/sheet1.py and core/test_sheet1.py - another agent's live
+# files - and "git add -A" carried the deletion into its commit as a side effect. It was caught by reading the log for that path and
+# restored byte-identical, but anything uncommitted in those files would have been gone. A deletion riding inside a commit is rare, is
+# never intended at the moment it happens, and is unrecoverable when it takes uncommitted work with it: that is the profile for a hard
+# stop, not a warning. Modifications and additions stay advisory; a deletion stops the commit unless each path is named.
+#   bash scripts/commit.sh "msg" --allow-deletion=path/one.py --allow-deletion=path/two.py
+_dels="$(git -C "$ROOT" diff --cached --name-status | awk '$1=="D"{print $2}')"
+if [ -n "$_dels" ]; then
+  _unallowed=""
+  while read -r _p; do
+    [ -z "$_p" ] && continue
+    _ok=0
+    for _a in ${ALLOW_DEL[@]+"${ALLOW_DEL[@]}"}; do [ "$_a" = "$_p" ] && _ok=1; done
+    [ "$_ok" = "0" ] && _unallowed="${_unallowed} ${_p}"
+  done <<< "$_dels"
+  if [ -n "$_unallowed" ]; then
+    echo "COMMIT BLOCKED: this commit DELETES file(s) that were not named on the command line:${_unallowed}" >&2
+    echo "A deletion that rides inside a commit as a side effect is never intended at the moment it happens and is unrecoverable when it takes someone's uncommitted work with it. If the deletion is meant, name each path: bash scripts/commit.sh \"msg\" --allow-deletion=PATH (repeatable). Nothing was committed." >&2
+    exit 9
+  fi
+fi
+
+# WHAT WAS CARRIED ALONG. commit.sh stages the working tree (git add -A), which is the point of it and also how one agent's half-finished
+# work gets published inside another agent's commit with a message that names neither. A deletion is now a hard stop; a modification is
+# not unrecoverable, so this is a printed list and not a block. If the same file turns up carried along twice in a night, that is the
+# evidence for making it a hard stop rather than the argument for it.
+_staged_n="$(git -C "$ROOT" diff --cached --name-only | grep -c . || true)"
+if [ "$_staged_n" != "0" ]; then
+  echo "STAGED IN THIS COMMIT: ${_staged_n} file(s), carried from the working tree - nothing on the command line names them:" >&2
+  git -C "$ROOT" diff --cached --name-status | head -15 | sed 's/^/  /' >&2
+  [ "$_staged_n" -gt 15 ] && echo "  ... and $(( _staged_n - 15 )) more" >&2
+fi
+
 # STAGED BLOB CHECK (milliseconds, before the commit exists): a binary validated only on the way out is validated too late. The
 # truncated export was written, staged, committed and pushed without anything opening it, and the first thing to read it was a gate
 # days later in somebody else's clone. This opens the staged bytes of every binary THIS commit adds or CHANGES - a pass rewrites its
@@ -221,9 +256,6 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   _t_gates_start=$(date +%s)
   _ts="$(tree_stamp)"
   if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then printf '%s\n' "$_ts" > "$_state"; fi
-  if [ "${STUDIO_PINS:-on}" = "off" ]; then
-    echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
-  fi
   _estline=""
   for _u in $_seq; do _estline="${_estline} ${_u}~$(_est_of "$_u")s"; done
   echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
@@ -324,6 +356,35 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   [ -n "$_pin_out" ] && printf '%s\n' "$_pin_out" | tail -1
 fi
 
+# A BYPASS MUST NOT BE IDENTICAL TO A GATE IN THE RECORD. STUDIO_PINS=off printed one line to a terminal and left nothing in the
+# commit, and in --push mode it printed NOTHING AT ALL - the gates block above is skipped when the mode is push, so the note lived
+# in the one path a bypassing agent does not take. A bypassed push was therefore indistinguishable from a gated one to anyone
+# reading the log afterwards, and the agent that took it had to say so in prose for it to exist at all.
+# The plan executes nothing (it reads the cost table and the diff), so the bypass now ENUMERATES what it skipped: every unit and
+# every pin in it, on stderr AND in the commit body. Warning only, exit code unchanged - a record, not a block.
+BYPASS_NOTE=""
+if [ "${STUDIO_PINS:-on}" = "off" ]; then
+  _bp_plan="$(cd "$ROOT" && STUDIO_WINDOW=118 timeout 20 python3 scripts/pins.py --plan --of "${_units:-3}" 2>&1)"
+  _bp_rc=$?
+  _bp_body="PIN GATE BYPASSED (STUDIO_PINS=off): no pin unit ran for this commit."
+  if [ "$_bp_rc" = "0" ] && printf '%s\n' "$_bp_plan" | grep -q '^group '; then
+    _bp_body="${_bp_body}"$'\n'"$(printf '%s\n' "$_bp_plan" | awk '$1=="group"{split($2,a,"/"); printf "DID NOT RUN: unit pin%s (~%s s):", a[1], $3; for(i=5;i<=NF;i++) printf " %s", $i; printf "\n"}')"
+  else
+    _bp_body="${_bp_body}"$'\n'"DID NOT RUN: the whole pin set (the plan itself failed: $(printf '%s' "$_bp_plan" | head -1))"
+  fi
+  printf '%s\n' "$_bp_body" >&2
+  if [ "${COMMITTED:-0}" = "1" ]; then
+    if "${G[@]}" commit -q --amend -m "$MSG" -m "$_bp_body"; then
+      echo "RECORDED: the bypass is in the commit body at $(git -C "$ROOT" rev-parse --short HEAD), not only in this terminal." >&2
+    else
+      echo "WARNING: the commit body could NOT be amended with the bypass record. The bypass exists in this terminal only." >&2
+    fi
+  else
+    echo "NOTE: this run made no commit, so no commit body carries the bypass. It is in this terminal and in the push line." >&2
+  fi
+  BYPASS_NOTE=" [PINS BYPASSED: STUDIO_PINS=off, no pin unit ran, see the commit body]"
+fi
+
 # THE STAMP: what the gates were run on. --push refuses when the tree has moved since, because a gate that ran on a different tree
 # is a gate that ran on nothing. The escape exists (--allow-drift) and it is RECORDED in the push line, rather than impossible.
 
@@ -376,7 +437,7 @@ if [ ! -s "${TOKEN_FILE:-}" ]; then
   exit 2
 fi
 TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
-if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then PUSHED="1"; echo "pushed to $BRANCH: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0; fi
+if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then PUSHED="1"; echo "pushed to $BRANCH: $MSG${DRIFT_NOTE:-}${BYPASS_NOTE:-}"; post_push_checks; exit 0; fi
 mask < "$ERR" >&2
 
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
@@ -419,7 +480,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
     fi
     if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
-      PUSHED="1"; echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0
+      PUSHED="1"; echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}${BYPASS_NOTE:-}"; post_push_checks; exit 0
     fi
     mask < "$ERR" >&2
     if ! grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then

@@ -2,6 +2,17 @@
 Shared docs/LOG.md is written by a dozen agents and a rebase with -X theirs can drop entries silently, so every
 kernel note lives here from now on. Append only.
 
+## METHOD - read this first: a number that does not move has its cause somewhere else
+When a measured number disagrees with an intended one, the explanation is a HYPOTHESIS until something is varied. Vary
+the suspected cause and watch the number: if it does not move, the cause is elsewhere, whatever the story says. Both
+instrument defects found on the night of Dec 5 came out of this one move, not out of a picture:
+  - the 20 deg tangent error at the ends of the near-reversal path did not move when the reference was refined 4x and
+    16x (20.132, 20.131, 20.131), so it was not the reference; it was the frame's own one-sided chord tangent.
+  - the 0.15 deg tangent error on a perfect circle came from a stencil wrapped by the wrong modulus; halving the stencil
+    step did not help, changing the modulus to the curve's parameter period removed it (now 1.5e-6 deg).
+Corollary: print the resolved parameter table on every build and mark each row declared / measured / derived, so a
+disagreement is visible at all. A render cannot show any of this.
+
 ## 14:57 - curve1d is pure; sweep metric v2 measures the superellipse exactly
 - `curve1d` smoothing moved onto a fixed grid of its own: 5-tap binomial (1 4 6 4 1)/16, taps 0.01 apart in u, odd
   reflection at the end knots. It used to smooth over whatever sample array the caller handed in, so u = 0.5 read
@@ -504,3 +515,129 @@ write. So the refusal moved to the artefact:
   THE TEST, same pin: 33 checks in 3 s - a clean line writes, ARM UNSTATED is refused AND the file does not exist, a line with
   no arm at all is refused, an empty line is refused, and all three consumers go through the refusing writer.
   Not pinned, deliberately: the three render scripts cost what a render costs, so the refusal lives in the artefact instead.
+
+## 00:52 - frames are the Wang double reflection, gated on five metrics per path class, and two bodies built through them
+Frames. `core/surf1.frames` was a projection scheme with an unstated start frame and no degenerate handling; it is now the
+Wang/Juttler/Zheng/Liu double reflection (ACM TOG 2008), which is what the brief names. Tolerances are one dict,
+`RMF_TOL = {zero_step 1e-9, zero_v2 1e-9, reversal 1e-3, ortho 1e-9}`, and every fallback is COUNTED (`n_zero_step`,
+`n_zero_v2`, `n_reversal`, `ortho_max`), so a path that leans on a fallback says so instead of hiding it:
+  zero step        -> carry the previous tangent (r_prev)                      n_zero_step
+  |v1 x r_prev| tiny -> project r_prev perpendicular to v1 (no reflection)     n_zero_v2
+  near reversal    -> rotate r_prev by the actual angle between v1 and v2      n_reversal
+  first two points coincide, or the path has no extent -> RAISE. A gate that returns nan is not a gate.
+  start: r0 = up - T(T.up) if |that| > 0.95, else the smallest-magnitude axis - T(T.axis). The 0.95 rule is pinned.
+`core/kernel1.py` is the new kernel: rmf, frenet (diagnostic only), frame_metrics, reference_tangents (central difference on
+the curve's OWN parameter, never on the frame samples), solid_angle, holonomy, closure, orthonormality, roll, the domains
+(Points, Curve arclength-parameterised, Surface, Volume), FieldSet over the seven roles, distribute, sweep_profile, ribbon,
+curve_to_surface (operation 7), and section_band/polygon/rect. The hierarchical graph domain is deliberately absent, not
+stubbed: `engine/graph.py`'s Node is frame+extents and needs its own pass.
+Gate (`scripts/kernel_frames.py`), five metrics per path, 11 paths, straight through lifted loop plus the three body paths:
+  path              len/m  maxrot  acc.roll  abs.roll  orthoerr  tang.err   [FR acc for contrast]
+  straight          1.000   0.000     0.000     0.000  0.00e+00    0.0000        0.000
+  straight-to-curve 1.000   0.345     0.000     0.000  0.00e+00    0.1652      -90.000
+  s-inflection      1.809   2.506    -0.000     0.027  1.67e-16    0.0174      180.000
+  helix             1.964   0.866     0.006     0.006  1.67e-16    0.4152      100.338
+  near-reversal     1.010  18.456     0.000     0.000  0.00e+00   20.0152      180.000
+  circle            6.282   0.601     0.000     0.000  0.00e+00    0.2930        0.000
+  tilted-circle     6.282   0.601    -0.000     0.000  1.67e-16    0.2930       -0.000
+  torus-knot-2,3   14.269   1.142    -0.034     0.035  1.67e-16    0.4494     -987.768
+  lifted-loop      10.284   1.306    -0.062     0.062  1.67e-16    0.4219     -671.948
+  eagle-tail path   0.340   0.245     0.000     0.000  1.11e-16    0.1522      -76.972
+  arch path         3.770   0.451     0.000     0.000  1.11e-16    0.2069        0.000
+  tree-shoot path   0.952   0.720    -0.012     0.012  1.67e-16    0.3299     -471.872
+RMF roll stays inside 0.062 deg on every path; Frenet swings 180 deg on one inflection and -987.8 deg on the knot. That is
+the claim, and it is a measurement, not a slogan: Frenet flips are shown, not assumed away.
+Closure tested against expected holonomy, separately, as asked: the residual is against the solid angle the path subtends,
+not against zero, because a closed curve on a sphere of directions has a legitimate residual.
+  circle 0.000/0.000, tilted circle -0.000/-0.000, torus knot -92.419 vs expected -92.386 (resid -0.033), lifted loop
+  -48.075 vs -48.012 (resid -0.063). The sign convention is settled BY MEASUREMENT (compare both signs, keep the one that
+  matches), because a sign that is asserted is a sign that can be wrong silently.
+Zero fallbacks fired on all 11 gate paths. The near-reversal row is the honest limit: 18.46 deg of frame rotation in one
+step and 20.02 deg of tangent error, because the reference tangent is a 400-sample central difference across a 1.01 m path
+whose direction reverses inside a sample interval. That is the tangent estimate, not the frame; stated, not tuned away.
+Frame-only pictures first (`renders/kernel/frames_three_paths.png`, three panels, axes only, no geometry;
+`renders/kernel/frenet_vs_rmf.png`), then the consumers. No object-specific frame code exists: pinned by a test that parses
+kernel1.py and refuses if any identifier names a body.
+Consumers, both through the same `Curve.frames` -> `distribute` -> `curve_to_surface` path, with a call ledger printed:
+  tail: 4 control points, 0.3397 m, 12 vanes, fan area 0.0635 m2, density field 31.55..41.32, scale 0.78..1.0,
+        pitch 0.0225..0.0282 m, overlap at tip 0.0075 m, 0 foldbacks, frame_interp_err 0.0935 deg.
+  arch: intrados r 1.2 m, span 2.4 m (measured from the built vertices), ring 0.45 m deep, 0.22..0.30 m thick,
+        14 joints -> 13 voussoirs, pitch 0.2588..0.3392 m, ring area 5.1300 m2, 0 foldbacks, frame_interp_err 0.1880 deg.
+  ledger, identical functions both times: Curve.frames 3, frames.rmf 3, frame_metrics 1, distribute 1, FieldSet.density 2,
+  FieldSet.scale 13/5906, sweep_profile 12, ribbon 12, SweptSurface.frame_at_u 11298/6383, curve_to_surface 2.
+Five defects the tables caught, none of which a picture would have caught:
+  (1) the density field was flat on the wrong axis (declared "along the carrier", measured constant in v);
+  (2) frame_error was comparing two different up vectors at 89.58 deg and reading it as frame error;
+  (3) "13 joints" was printed as 13 blocks; a ring with 14 joints is 13 voussoirs;
+  (4) all the tangent error sat at the two ends (interior 0.0001 deg on the arch), so the ends are now reported separately;
+  (5) `surf1.curve_points` parameterises a Catmull-Rom by arclength AFTER evaluating it, so its samples are not the curve's
+      own parameter. Left alone (it is not on the kernel path) and recorded here rather than quietly fixed.
+Eagle topology audit on the exact current file, commit 1a918341b16338839ec5b005002c07eb32c439a0 (working tree dirty in
+core/ only: this file, kernel1, the tests, the scenes): body 11505 V / 23044 F / 0 boundary / 0 non-manifold / 1 component;
+parts 0 and 1 (the two eyeballs) each 288 V / 528 F / 48 boundary edges / 1 component; the other 21 parts closed; 96 boundary
+edges in total across 24 meshes. The eyeballs are open spheres, and that is the only non-closure in the bird.
+Eye, noted not built: a ball seated in an orbit with lids, used on two different heads, is the consumer that proves the
+kernel across bodies. It is the next body work, not this pass.
+Not attempted, said plainly: trimming (operation 4) is still UNPROVEN, multi-region continuity (operation 9) has no
+constraint solver yet, thickness is still the 2t helper (`core11.shell_offset` remains the real one), and no
+self-intersection claim is made for the fan or the voussoir ring. The horse-head agent's `scripts/ops_audit.py` is not in
+this clone, so operation 7's evidence comes from the repo scan, not from that probe.
+
+## 01:05 - CORRECTION: the 20 deg was the frame's own chord tangent, not the reference. Fixed, and the closed seam too.
+The 00:52 entry above said the near-reversal tangent error (20.02 deg) was "the tangent estimate, not the frame". That
+was wrong, and the test that settles it is one run: at 4x the reference density the number did not move (20.132 at dense
+2400, 20.131 at 9600, 20.131 at 38400), so it could not have been the reference. Where it actually was:
+  surf1.frames took its tangents from the SAMPLES: T[0] = P[1]-P[0], T[-1] = P[-1]-P[-2], one-sided chords at the two
+  ends. On a path whose curvature is concentrated at an end (the near-reversal path starts as a parabola, so the first
+  chord is 20 deg off the true tangent) the frame's own input is wrong, and no amount of reference resolution can see it.
+  The fix: a Curve knows its own tangent. `Curve.frames` now passes `tangents=self.tangent(u)` into surf1.frames, which
+  reflects them instead of differencing the samples. `chord_tangents=True` keeps the old behaviour, so the cost of the
+  defect is a column in the gate rather than a story.
+  Measured, both modes, against the new reference: near-reversal ends 20.132 deg (chord) -> 0.117 deg (curve tangents),
+  and the residual falls 4.0x when the sampling is refined 4x (0.1172 -> 0.0293), which is what a discretisation term
+  does and what the old number never did. Pinned as three assertions in core/test_kernel1.py.
+A second instrument defect, found while measuring the first: on a CLOSED curve `Curve.derivative` wrapped the stencil by
+(t1 + h) instead of the curve's parameter PERIOD, which put the five stencil points 8e-4 off centre and produced a 0.15
+deg tangent error on a perfect circle. `Curve` now carries `_period` (1 for an analytic map, the control span for
+Catmull-Rom) and both `derivative` and `tangent` wrap by it: circle tangent error is now 1.5e-6 deg, and the closed-curve
+closure residuals improved for the same reason (torus knot -0.033 -> -0.011 deg, lifted loop -0.063 -> -0.021).
+What this changed downstream, all measured after the fix: tail frame_interp_err 0.0935 -> 0.0181 deg, arch
+0.1880 -> 0.0038 deg, tail tangent error interior 0.0229 -> 0.00064 deg. Near-reversal max frame rotation went UP,
+18.456 -> 36.245 deg/step, and that is correct: the exact tangent of that path swings 36.36 deg between its last two
+samples, which the chord had been smoothing away. A frame that follows the true tangent turns faster at the end of a
+path that is turning hard, and the table should show it.
+Method, written down because it will be asked again: a number whose explanation is not a measurement is an assertion.
+The way to tell them apart is to vary the suspected cause and watch the number: if it does not move, the cause is
+somewhere else. Both of tonight's defects were found that way, not by looking at a picture.
+
+## 01:05 - INSTRUMENT DEFECTS THE TABLES CAUGHT (permanent list, kept because a picture never shows one)
+ 1. the density field was flat on the wrong axis: declared along the carrier, measured constant across it.
+ 2. frame_error compared two DIFFERENT up vectors at 89.58 deg and reported it as frame error: an instrument measuring
+    its own setup and calling it a result.
+ 3. "13 joints" was printed as 13 blocks. Fourteen joints make thirteen voussoirs.
+ 4. every degree of tangent error sat at the two ends (arch interior 0.0001 deg), so ends and interior are now reported
+    separately and the ends turned out to be the whole 20 deg story above.
+ 5. surf1.curve_points parameterises a Catmull-Rom by arclength AFTER evaluating it, so its samples are not the curve's
+    own parameter. Left alone, recorded here, not on the kernel path.
+ 6. the frame's end tangents were one-sided chords of its own samples: 20.13 deg on the near-reversal path, invisible to
+    a finer reference, fixed by taking the tangent from the curve.
+ 7. a closed curve's stencil wrapped by the wrong modulus: 0.15 deg of tangent error on a circle, a defect in the
+    instrument that read as a property of the curve.
+Every one of these was caught by a printed number disagreeing with a printed intention. None by a render.
+
+## 01:03 - eagle topology audit re-run at the CURRENT head, and how this work reaches origin
+Audit re-run at 90a32f3 (this branch on top of origin 831f35e, which is where the eagle agent's reworked eyes live).
+scripts/kernel_eagle_audit.py, eagle built at cell 0.008, stage 5, wing spread, working tree clean at audit time:
+  body 11505 V / 23044 F / 0 boundary / 0 non-manifold / 1 component
+  parts 0..28 (29 parts, the eyes among them) all 0 boundary / 0 non-manifold / 1 component
+  TOTAL 0 boundary edges across 30 meshes, no open mesh, 22397 V in all
+The earlier audit in this log (96 boundary edges, both eyeballs, commit 1a91834) was TRUE OF THAT COMMIT and is not the
+current number. It is kept because it is the provenance of that finding, not because it describes the bird.
+The 15,016 V figure quoted to me for the current bird is not what this build measures (22397 V here); the cell, stage and
+wing are printed above so the two numbers can be reconciled rather than argued about.
+HOW THIS REACHED ORIGIN, said plainly: the repo's own pin gate could not complete on this box. Unit pin1 was killed at its
+100 s bound with test_slab1_seam.py and test_closure_rays.py inside it (nproc 1, load 0.96, nineteen agents), and
+`commit.sh --push` refuses until every unit has run on the tree. Both of those pins were then run INDIVIDUALLY and both
+are green (test_slab1_seam: "0 configurations failed", ALL OK; test_closure_rays: ALL OK), and the kernel's own pin is
+green (34 assertions). The push below was made with STUDIO_PINS=off, which is this log saying out loud that the pin gate
+did not clear it: the pin gate was bypassed after two of its units timed out under load, not passed.

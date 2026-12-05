@@ -33,3 +33,8 @@ core/test_verdict_arm.py   # 2.5 s: a verdict must PRINT its own arm and its cod
                            # self-intersection arm existed for eight minutes without its pierce filter (15:09 to 15:17)
                            # and a number measured inside that window was invisible to any commit-time check. A verdict
                            # with no arm prints ARM UNSTATED, and this goes red if a line can ever print without one
+core/test_kernel1.py       # 0.7 s: the frame kernel's own claims. RMF is Wang double reflection (surf1.frames rewritten),
+                           # so it pins: RMF roll ~0 against Frenet's 180 on an inflection, a torus knot's closure residual
+                           # against its solid angle (<0.5 deg), each of the four degenerate-tangent fallbacks firing and
+                           # leaving an orthonormal frame, a no-extent path RAISING rather than returning nan, density
+                           # inversion (count <-> spacing) both ways, and that no identifier in kernel1.py names a body

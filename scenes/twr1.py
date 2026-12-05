@@ -400,6 +400,9 @@ def _flat_deviation(u, th0, half_arc=1.6, n_samp=200):
     return dev
 
 
+_ANCHOR_THETA = None
+
+
 def opening_anchor():
     """The cutter's own placement, READ FROM THE SECTION'S DECLARED FLATS - not searched for in a sampled loop.
 
@@ -472,6 +475,8 @@ def opening_anchor():
     print('[anchor] cross-check against the %d-point argmin: it lands at (%.4f, %.4f, %.3f), %.3f m from the declared '
           'anchor, its own flat deviation %.2f deg - CHECK ONLY, the declared value is what places the cutter'
           % (_m, _Pa[0], _Pa[1], _Pa[2], float(np.linalg.norm(_Pa - P0)), float(_d)), flush=True)
+    global _ANCHOR_THETA
+    _ANCHOR_THETA = float(th)
     return P0, n0, tan, dev
 
 def _loop(u, m=M_SECTION):
@@ -508,302 +513,15 @@ def u_at_z(z):
     return _u
 
 
-def _rail_at(u):
-    """The rail point and its frame at u, INTERPOLATED between samples.
-
-    Snapping to the nearest sample put a 0.40 m staircase in the rail's height and limited every placement to +-0.20 m:
-    u_at_z bisected to the step boundary and returned a ring 0.24 m below the height it was asked for. The interpolation
-    is linear between the same samples the sweep uses, so the surface is unchanged except that it no longer steps.
-    """
-    f = min(max(u, 0.0), 1.0) * (N_RAIL - 1)
-    i = min(int(f), N_RAIL - 2)
-    a = f - i
-    P = _RAIL[i] * (1.0 - a) + _RAIL[i + 1] * a
-    N = _N[i] * (1.0 - a) + _N[i + 1] * a
-    B = _B[i] * (1.0 - a) + _B[i + 1] * a
-    N = N / max(np.linalg.norm(N), 1e-12)
-    B = B / max(np.linalg.norm(B), 1e-12)
-    return P, N, B
-
-
-def surface_point(u, theta):
-    P, N, B = _rail_at(u)
-    r = section(u, theta)
-    return P + r * math.cos(theta) * N + r * math.sin(theta) * B
-
-
-# ---------------------------------------------------------------- the surface
-def _equal_turn(m, u_ref, dense=8000):
-    """Section parameters that equalise the FACET STEP, with a segment cap where the plan is straight.
-
-    Two rules in one loop, because neither alone defines a section. Equal turning increments alone cannot define a
-    straight span: turning is zero along a flat, so the rule places either no points or infinitely many there, and the
-    first attempt at this produced segments from 0.0001 m to 18.9 m on a 90 m loop. Equal arc length alone under-samples
-    the flat-to-corner TRANSITION, which is where the largest facet step actually lives - not at the corner apex, which
-    is what a corner-aware sampler assumes. So each dense segment carries the larger of its share of the perimeter and
-    its share of the total turning, and the samples are placed at equal increments of that measure.
-
-    The four invariants are printed before anything uses the result, because the first version reported 12.6 deg of
-    total turning on a closed convex loop where the answer must be 360, and no other check would have caught it:
-      total turning 360 deg; closure gap no larger than a few dense spacings (the gap between the last sample and the
-      first IS one spacing on a closed loop, so requiring zero here would fail a correct sampler - it did); max segment
-      under the loop's diameter; min segment above tolerance.
-    """
-    _th = np.linspace(0.0, 2.0 * np.pi, dense, endpoint=False)
-    _P = np.asarray([surface_point(u_ref, t) for t in _th])
-    _d = np.diff(np.vstack([_P, _P[:1]]), axis=0)
-    _L = np.linalg.norm(_d, axis=1)
-    _ang = np.degrees(np.arctan2(_d[:, 1], _d[:, 0]))     # DEGREES: the wrap below is mod 360, and feeding it
-    _turn = np.abs((np.diff(np.r_[_ang, _ang[0]]) + 180.0) % 360.0 - 180.0)   # radians is what returned 12.56 deg
-    _tot_turn = float(_turn.sum())
-    _per = float(_L.sum())
-    # _P is sampled endpoint=False, so |P[-1] - P[0]| is ONE ARC STEP, not a gap in the loop. It was printed as
-    # "closure error" and read as a 10.7 mm defect; it is the dense sample spacing (perimeter/dense = 11.5 mm).
-    # The true closure gap is the same point asked for twice, at theta = 0 and theta = 2*pi.
-    _step = float(np.linalg.norm(_P[-1] - _P[0]))
-    _gap = float(np.linalg.norm(np.asarray(surface_point(u_ref, 2.0 * np.pi), float)
-                               - np.asarray(surface_point(u_ref, 0.0), float)))
-    _dia = float(np.ptp(_P[:, :2], axis=0).max())
-    _w = np.maximum(_L / _per, _turn / max(_tot_turn, 1e-12))
-    _cum = np.r_[0.0, np.cumsum(_w)]
-    _targets = np.linspace(0.0, _cum[-1], m, endpoint=False)
-    _t = np.interp(_targets, _cum, np.r_[_th, _th[0] + 2.0 * np.pi])
-    # the resampled loop's own invariants
-    _Q = np.asarray([surface_point(u_ref, x) for x in _t])
-    _dq = np.diff(np.vstack([_Q, _Q[:1]]), axis=0)
-    _lq = np.linalg.norm(_dq, axis=1)
-    _aq = np.degrees(np.arctan2(_dq[:, 1], _dq[:, 0]))
-    _st = np.abs((np.diff(np.r_[_aq, _aq[0]]) + 180.0) % 360.0 - 180.0)
-    print('[section] equal-turn: dense total turning %.2f deg (must be 360), true closure gap %.2e m, '
-          'dense sample step %.2e m, perimeter %.2f m, diameter %.2f m'
-          % (_tot_turn, _gap, _step, _per, _dia))
-    print('[section] equal-turn result: %d samples, segment min %.4f med %.4f max %.4f m, facet step med %.3f '
-          'p90 %.3f max %.2f deg'
-          % (m, _lq.min(), float(np.median(_lq)), _lq.max(), float(np.median(_st)),
-             float(np.percentile(_st, 90)), float(_st.max())))
-    if abs(_tot_turn - 360.0) > 1.0 or _gap > 1e-6 * _dia or _lq.max() > _dia or _lq.min() < 1e-4:
-        raise ValueError('equal-turn: sampler did not produce a loop (turning %.2f, gap %.2e, seg %.4f..%.4f)'
-                         % (_tot_turn, _gap, _lq.min(), _lq.max()))
-    return np.mod(_t, 2.0 * np.pi), _tot_turn
-
-
-def _sec_vec(u, th):
-    """The section at rail parameter u for an ARRAY of parameters, in one numpy pass.
-
-    Needed because the parameter cannot be derived once and reused: the plan is not self-similar across height, so a
-    parameter that equalises the facet step at u = 0.5 gives 10.89 deg at z = 116.25 against 1.50 at u = 0.5. The cost
-    of doing it per ring is one 4 000-point evaluation per ring, which is affordable; the cost of getting it wrong is
-    a band that beads at the top and not in the middle.
-    """
-    _P0, _N0, _B0 = _rail_at(u)
-    tw = math.radians(TWIST_TOTAL_DEG) * u
-    a = th - tw
-    c, sn = np.abs(np.cos(a)), np.abs(np.sin(a))
-    r = radius(u) / ((c ** SECTION_N + sn ** SECTION_N) ** (1.0 / SECTION_N))
-    r = r * (1.0 + LOBE * np.cos(LOBES * a))
-    return _P0 + r[:, None] * np.cos(th)[:, None] * _N0 + r[:, None] * np.sin(th)[:, None] * _B0
-
-
-def _turn_param(u, m, dense=4000):
-    """Section parameters for THIS ring: equal turning where the plan turns, arc length where it does not."""
-    th = np.linspace(0.0, 2.0 * np.pi, dense, endpoint=False)
-    P = _sec_vec(u, th)
-    d = np.diff(np.vstack([P, P[:1]]), axis=0)
-    L = np.linalg.norm(d, axis=1)
-    ang = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
-    turn = np.abs((np.diff(np.r_[ang, ang[0]]) + 180.0) % 360.0 - 180.0)
-    if abs(float(turn.sum()) - 360.0) > 1.0:
-        raise ValueError('_turn_param: total turning %.2f deg at u=%.4f, must be 360' % (turn.sum(), u))
-    w = np.maximum(L / L.sum(), turn / max(float(turn.sum()), 1e-12))
-    cum = np.r_[0.0, np.cumsum(w)]
-    t = np.interp(np.linspace(0.0, cum[-1], m, endpoint=False), cum, np.r_[th, th[0] + 2.0 * np.pi])
-    return np.mod(t, 2.0 * np.pi)
-
-
-
-_RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
-# A FINE RAIL FOR HEIGHT QUERIES ONLY. _rail_at interpolates linearly between N_RAIL samples, so bisecting on it
-# made u_at_z depend on N_RAIL: the anchor moved 1.17 deg (0.29 m on the plan) between N_RAIL 30 and 300. This
-# second sampling is 20001 points, where the interpolation error in z is ~1e-4 m, so the height query is exact
-# for any N_RAIL. It draws nothing; the sweep still uses _RAIL.
-_T, _N, _B = rail1.frames(_RAIL)
-# ---------------------------------------------------------------- level floors
-# The rail's own frame is perpendicular to a rail that leans as the tower tapers, so its binormal tilts by up to 7.14 deg
-# and every ring it sweeps is tilted with it: measured z spread 2.79 m at the opening's level, 4.44 m at z = 60. The
-# design asks for level floors (terraces at 30/60/90/120, bands at every floor line), so the section is swept in a
-# HORIZONTAL frame instead: B = +z, N = the rail's radial direction projected into the horizontal plane. The twist is
-# unaffected - it is applied inside the section, about the vertical axis, which is the axis a floor plate turns about.
-_HN = np.stack([_N[:, 0], _N[:, 1], np.zeros(len(_N))], 1)
-_HN /= np.maximum(np.linalg.norm(_HN, axis=1), 1e-12)[:, None]
-# B must be the HORIZONTAL vector perpendicular to N, not +z: the section point is P + r cos(theta) N + r sin(theta) B, so
-# putting z in B builds a VERTICAL circle and the ring's z spread goes to 37 m. That mistake was made and measured here.
-_HB = np.cross(np.tile(np.array([0.0, 0.0, 1.0]), (len(_N), 1)), _HN)
-_HB /= np.maximum(np.linalg.norm(_HB, axis=1), 1e-12)[:, None]
-print('[frame] section frame made horizontal: binormal tilt was up to %.2f deg, now 0.00; normal z was up to %.3f, now 0.000'
-      % (np.degrees(np.arcsin(np.abs(_B[:, 2]).max())), np.abs(_N[:, 2]).max()))
-_N, _B = _HN, _HB
-_s = np.linspace(0.0, 1.0, M_SECTION, endpoint=False)
-if TURN_EQUAL:
-    _T_SECTION, _TOT = _equal_turn(M_SECTION, 0.5)
-else:
-    _T_SECTION = 2.0 * np.pi * _s
-_dth = np.diff(np.r_[_T_SECTION, _T_SECTION[0] + 2.0 * np.pi])
-print('[section] parameter: %d samples, theta step min %.5f max %.5f rad (uniform %.5f), total turning %.1f deg, '
-      'expected facet step %.2f deg'
-      % (M_SECTION, _dth.min(), _dth.max(), 2.0 * np.pi / M_SECTION, locals().get('_TOT', 360.0), locals().get('_TOT', 360.0) / M_SECTION))
-
-V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION, t=((lambda u: _turn_param(u, M_SECTION)) if TURN_EQUAL else _T_SECTION))
-_rss('envelope swept')
-_a = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
-_bad = np.where(_a < 1e-9)[0]
-if len(_bad):
-    _ring = _bad // (2 * M_SECTION)
-    print('[mesh] degenerate triangles=%d of %d, ring index %d..%d, u=%.3f..%.3f'
-          % (len(_bad), len(F), _ring.min(), _ring.max(), _ring.min() / (N_RAIL - 1), _ring.max() / (N_RAIL - 1)))
-
-G = {'stone': [] if os.environ.get('PLATES') == '1' else [(V, F)]}
-SECTION_ONLY = os.environ.get('SECTION') == '1'
-PLATES_ONLY = os.environ.get('PLATES') == '1'
-NOBAND = os.environ.get('NOBAND') == '1'
-PLATE_OUT = float(os.environ.get('PLATE_OUT', 0.005))   # metres the plate's outer edge stands proud of the envelope   # drop the floor bands, to see whether the terrace teeth are their lip   # the plates and bands alone, to see whether the crumb is in their own mesh
-
-# terrace levels, in metres: every TERRACE_EVERY floors
-
-# the cross-section drawing: one closed ring at every terrace level, taken from the same section function the surface
-# uses, so the section cannot disagree with the model
-SECTION_Z = H / 2.0            # the height the cross-section is taken at: mid height, stated so it can be checked
-if SECTION_ONLY:
-    G['stone'] = []
-    rings = []
-    for z in (SECTION_Z,):
-        u = z / H
-        pts = np.asarray([surface_point(u, t) for t in np.linspace(0.0, 2 * np.pi, M_SECTION, endpoint=False)])
-        for a, b in zip(pts, np.roll(pts, -1, axis=0)):
-            rings.append(box_mesh(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z), (float(np.hypot(*(b - a)[:2])) + 0.12, 0.22, 0.18),
-                                 0.4, faces='z+,x-,x+,y-,y+'))
-    # the ring is the surface's own section at that height, so the drawing cannot disagree with the model
-    G['section'] = rings
-    print('[section] taken at z=%.2f m, mean r=%.2f m, perimeter=%.2f m, twist=%.1f deg'
-          % (SECTION_Z, radius(SECTION_Z / H), 2 * math.pi * radius(SECTION_Z / H), TWIST_TOTAL_DEG * SECTION_Z / H))
-    print('[section] taken at z=%.2f m, mean r=%.2f m, perimeter=%.2f m, twist=%.1f deg'
-          % (SECTION_Z, radius(SECTION_Z / H), 2 * math.pi * radius(SECTION_Z / H), TWIST_TOTAL_DEG * SECTION_Z / H))
-
-
-def add(key, mesh):
-    G.setdefault(key, []).append(mesh)
-
-
-# a parapet at the roof and a plinth at the base: both are the same closed band swept along the surface's own section at
-# that height, so neither can drift from the envelope, and both close the sweep's flat caps with an edge that reads
-
-PIER = 0.60                      # metres of wall between openings
-OPEN_W, OPEN_H = PANEL_W - PIER, 1.00   # metres: one opening at the 3.00 m module; OPEN_H 1.00 leaves 0.13 m clear of the floor band at 33.75
-OPEN_Z = 33.0                    # metres: 3 m above the z=30 terrace, in the shaft wall of the drum above it
-def _plan_normal(u, th, d=1e-4):
-    """The outward plan normal at one section parameter: perpendicular to the tangent, signed away from the rail axis.
-
-    A finite difference at ONE point is a measurement, not a search: nothing here looks for a feature, it asks what
-    the surface's own normal is where the section's symmetry says the flat's midpoint must be.
-    """
-    a = np.asarray(surface_point(u, th - d), float); b = np.asarray(surface_point(u, th + d), float)
-    t = b - a
-    n = np.array([t[1], -t[0], 0.0])
-    n /= max(np.linalg.norm(n), 1e-12)
-    P_rail, N, B = _rail_at(u)
-    out = np.array([math.cos(th) * N[0] + math.sin(th) * B[0], math.cos(th) * N[1] + math.sin(th) * B[1], 0.0])
-    return n if (n @ out) > 0.0 else -n
-
-
-def _flat_deviation(u, th0, half_arc=1.6, n_samp=200):
-    """Max angle (deg) between the normal at the anchor and the normals within +-half_arc metres of arc around it.
-
-    A diagnostic measured AROUND the anchor. It does not decide where the anchor is - the section's symmetry does.
-    """
-    n0 = _plan_normal(u, th0)
-    span = half_arc / 14.6                     # ~14.6 m of arc per radian at this perimeter; 1.6 m ~ 0.11 rad
-    dev = 0.0
-    for t in np.linspace(th0 - span, th0 + span, n_samp):
-        n = _plan_normal(u, t)
-        dev = max(dev, math.degrees(math.acos(max(-1.0, min(1.0, float(n @ n0))))))
-    return dev
-
-
-def opening_anchor():
-    """The cutter's own placement, READ FROM THE SECTION'S DECLARED FLATS - not searched for in a sampled loop.
-
-    The section is a superellipse rotated by the twist: r = radius(u) / (|cos a|^N + |sin a|^N)^(1/N) with
-    a = theta - twist(u). By symmetry its four flats sit at a = k*pi/2, i.e. at theta = twist(u) + k*pi/2, and the
-    midpoint of each flat is the point the section returns there. So the anchor is four candidate points and the one
-    whose outward normal most faces -y: no argmin over a sampled loop, no dependence on M_SECTION or N_RAIL.
-
-    WHY THIS REPLACED A SEARCH: the old argmin chased the flattest run over the sampled loop, and because the twist
-    rotates the shape relative to the rail frame, a fixed theta in the loop is not a fixed wall - the low-curvature
-    region moves with height and its position moved with the sampling (13 m on the plan between M_SECTION 200/N_RAIL
-    100 and 60/30). The anchor was never going to stabilise by refining the mesh, because the search was asking the
-    wrong question.
-
-    THE PREMISE IS ASSERTED, NOT ASSUMED: with a lobe term the four-fold symmetry is gone, so a non-zero LOBE or a
-    LOBES that is not a multiple of four raises instead of silently returning a sampling-dependent answer.
-    """
-    # THE PREMISE IS THE SYMMETRY OF THE LOBE TERM, not the value of LOBES on its own: with LOBE = 0.0 that term is
-    # identically 1 and LOBES is inert, so LOBES = 3 breaks nothing. A guard that fires on a harmless parameter is the
-    # same fault as a guard that can never fire - it teaches the next reader to skip it.
-    if not (LOBE == 0.0 or int(LOBES) % 4 == 0):
-        raise ValueError('opening_anchor: the flats sit at theta = twist + k*pi/2 only when the lobe term is four-fold '
-                         'symmetric, but LOBE = %.3f and LOBES = %d. The anchor is then no longer a declared value: '
-                         'declare the flats in section() before using this function.' % (LOBE, int(LOBES)))
-    print('[anchor] symmetry premise: LOBE = %.3f, LOBES = %d -> %s'
-          % (LOBE, int(LOBES), 'the lobe term is inert (LOBE = 0)' if LOBE == 0.0
-             else 'a lobe with %d-fold symmetry, which preserves the four flats' % int(LOBES)), flush=True)
-    u = u_at_z(OPEN_Z)
-    tw = math.radians(TWIST_TOTAL_DEG) * u
-    best = None
-    for k in range(4):
-        th = tw + k * math.pi / 2.0
-        n = _plan_normal(u, th)
-        face = float(n @ np.array([0.0, -1.0, 0.0]))
-        if best is None or face > best[0]:
-            best = (face, th, n)
-    face, th, n0 = best
-    P0 = np.asarray(surface_point(u, th), float)
-    tan = np.cross(np.array([0.0, 0.0, 1.0]), n0); tan /= max(np.linalg.norm(tan), 1e-12)
-    dev = _flat_deviation(u, th)
-    # CROSS-CHECK ONLY, never the source: the old dense argmin, so the two answers can be compared and any disagreement
-    # is visible instead of being decided silently by whichever one ran last.
-    _m = 20000
-    _th = np.linspace(0.0, 2.0 * np.pi, _m, endpoint=False)
-    _lo = np.asarray([surface_point(u, t) for t in _th])
-    _nn = rail1.loop_normals(_lo)
-    _seg = np.linalg.norm(np.roll(_lo, -1, 0) - _lo, axis=1); _arc = np.r_[0.0, np.cumsum(_seg)[:-1]]
-    _per = float(_arc[-1] + _seg[-1])
-    # the candidates are every 25th sample: a full O(n^2) sweep over 20000 points costs 4e8 element-ops for a number
-    # that is only a cross-check, and a coarse candidate grid cannot change which flat is flattest
-    _d = 999.0; _k = 0
-    for i in range(0, _m, 25):
-        if float(_nn[i] @ np.array([0.0, -1.0, 0.0])) <= 0.5:
-            continue
-        dd = np.abs(((_arc - _arc[i] + _per / 2) % _per) - _per / 2); j = dd < 1.6
-        di = float(np.degrees(np.arccos(np.clip(_nn[j] @ _nn[i], -1.0, 1.0))).max())
-        if di < _d:
-            _d = di; _k = i
-    _Pa = _lo[_k]
-    print('[anchor] DECLARED, not searched: theta %.3f deg = twist %.3f + %d*90, P0 (%.4f, %.4f, %.3f), '
-          'n0 (%.4f, %.4f), facing %.3f, flat deviation %.2f deg over +-1.6 m of arc'
-          % (math.degrees(th), math.degrees(tw), int(round((th - tw) / (math.pi / 2))), P0[0], P0[1], P0[2],
-             n0[0], n0[1], face, dev), flush=True)
-    print('[anchor] cross-check against the %d-point argmin: it lands at (%.4f, %.4f, %.3f), %.3f m from the declared '
-          'anchor, its own flat deviation %.2f deg - CHECK ONLY, the declared value is what places the cutter'
-          % (_m, _Pa[0], _Pa[1], _Pa[2], float(np.linalg.norm(_Pa - P0)), float(_d)), flush=True)
-    return P0, n0, tan, dev
-
-def _loop(u, m=M_SECTION):
-    if m == M_SECTION and TURN_EQUAL:
-        _t = _turn_param(u, m)
-    else:
-        _t = _T_SECTION if (m == M_SECTION and _T_SECTION is not None) else np.linspace(0.0, 2 * np.pi, m, endpoint=False)
-    return np.asarray([surface_point(u, t) for t in _t])
-
-
+# THE ANCHOR PRINTS HERE, BEFORE THE PLATE, BAND, STEP AND SPAN AUDITS BELOW IT. A measurement that only exists when
+# everything else succeeds is not a measurement: at N_RAIL 300 those audits starved the build and the anchor never
+# printed at all, so the opening's placement was unknown for a reason that had nothing to do with the opening.
+# The result is memoised, so the call further down reuses it and does not print twice.
+try:
+    opening_anchor()
+except Exception as _e:
+    print('[anchor] FAILED before the build - %s: %s' % (type(_e).__name__, _e), flush=True)
+    raise
 
 
 if not SECTION_ONLY:
@@ -849,27 +567,32 @@ if not SECTION_ONLY and not PLATES_ONLY and not NOBAND:
         _fr.append(rail1.loop_curvature(_lb)[0])
 
 
-def _hollow_shell(outer, inner):
+def _hollow_shell(outer, inner, apertures=(), stitch_flip=False):
     """A closed hollow tube from two stacks of rings: outer skin, inner skin, and an annular cap at each end.
 
-    `outer` and `inner` are lists of (m,3) arrays, same length and same m, bottom to top. The result is a single closed
-    manifold body with no boolean: the skins are quad strips and the caps close the thickness at the first and last ring,
-    so the wall thickness is real geometry and an opening cut through both skins leaves a tunnel with a lining.
+    `apertures` is a list of (k0, k1, j0, j1) rectangles in ring/arc INDEX space, each covering the quad rows
+    k0..k1-1 and quad columns j0..j1-1. The wall quads inside a rectangle are omitted from BOTH skins and the hole is
+    stitched across the wall thickness - sill, head and two jambs - so the opening is a tunnel with a real lining and
+    the body stays closed by construction. No boolean, no tolerance, no coplanar contact: there is nothing to intersect.
+
+    `stitch_flip` reverses the lining's winding. Which sense is correct depends on the direction the arc index runs, so
+    the caller builds once, audits, and rebuilds flipped only if the audit reports flipped edges - the answer is measured
+    rather than assumed.
     """
     n = len(outer); m = outer[0].shape[0]
     O = np.asarray(outer); I = np.asarray(inner)
     V = np.vstack([O.reshape(-1, 3), I.reshape(-1, 3)])
-    oi = lambda i, j: i * m + (j % m)
-    ii = lambda i, j: n * m + i * m + (j % m)
     F = []
     j = np.arange(m); j1 = (j + 1) % m
     for i in range(n - 1):
-        # outer skin, wound so the normal points away from the axis
-        a = i * m + j; b = i * m + j1; c = (i + 1) * m + j1; d = (i + 1) * m + j
+        keep = np.ones(m, bool)
+        for (k0, k1, j0, j1a) in apertures:
+            if k0 <= i < k1:
+                keep[j0:j1a] = False
+        a = i * m + j[keep]; b = i * m + j1[keep]; c = (i + 1) * m + j1[keep]; d = (i + 1) * m + j[keep]
         F.append(np.column_stack([a, b, c])); F.append(np.column_stack([a, c, d]))
-        # inner skin, wound the other way so its normal points into the cavity
-        a2 = n * m + i * m + j; b2 = n * m + i * m + j1
-        c2 = n * m + (i + 1) * m + j1; d2 = n * m + (i + 1) * m + j
+        a2 = n * m + i * m + j[keep]; b2 = n * m + i * m + j1[keep]
+        c2 = n * m + (i + 1) * m + j1[keep]; d2 = n * m + (i + 1) * m + j[keep]
         F.append(np.column_stack([a2, c2, b2])); F.append(np.column_stack([a2, d2, c2]))
     # caps: the annulus at the first ring faces down, at the last ring faces up
     for i, up in ((0, False), (n - 1, True)):
@@ -878,7 +601,24 @@ def _hollow_shell(outer, inner):
             F.append(np.column_stack([a, b, b2])); F.append(np.column_stack([a, b2, a2]))
         else:
             F.append(np.column_stack([a, b2, b])); F.append(np.column_stack([a, a2, b2]))
+    # THE TUNNEL LINING: the hole's boundary walked once round, each edge joined to its twin on the inner skin.
+    for (k0, k1, j0, j1a) in apertures:
+        edges = []
+        for jj in range(j0, j1a):                       # sill along row k0, head along row k1, opposite directions
+            edges.append(((k0, jj), (k0, jj + 1)))
+            edges.append(((k1, jj + 1), (k1, jj)))
+        for kk in range(k0, k1):                        # the two jambs, closing the loop
+            edges.append(((kk + 1, j0), (kk, j0)))
+            edges.append(((kk, j1a), (kk + 1, j1a)))
+        for (r1, c1), (r2, c2) in edges:
+            a = r1 * m + c1 % m; b = r2 * m + c2 % m
+            a2 = n * m + a; b2 = n * m + b
+            if stitch_flip:
+                F.append(np.array([[a, b2, b], [a, a2, b2]]))
+            else:
+                F.append(np.array([[a, b, b2], [a, b2, a2]]))
     return V, np.vstack(F)
+
 
 # ---------------------------------------------------------------- the shell
 # A tunnel into stone is not a window. The shell is the building: an outer skin, an inner skin SHELL_T inside it, and an
@@ -886,16 +626,65 @@ def _hollow_shell(outer, inner):
 # two quad strips and two caps in one closed body. The monolith stays as its own body and is never edited - tonight's
 # measurements and its 83286.32 m3 closure are worth keeping.
 SHELL_T = float(os.environ.get('SHELL_T', 0.40))     # metres of wall
+APERTURE = os.environ.get('APERTURE', '1') == '1'   # one opening, authored into the skins' own grid, no boolean
 if os.environ.get('SHELL') == '1':
     _nring = int(os.environ.get('SHELL_RINGS', 60))
+    _U0 = np.linspace(0.0, 1.0, _nring)
+    _uref = float(_U0[len(_U0) // 2])
+    _TH0 = _turn_param(_uref, M_SECTION) if TURN_EQUAL else np.linspace(0.0, 2.0 * np.pi, M_SECTION, endpoint=False)
+    _US = [float(x) for x in _U0]
+    _THS = [float(x) for x in _TH0]
+    _ap = []
+    if APERTURE:
+        # THE OPENING IS AUTHORED ON THE RING, not cut into it. Its band gets its own rings and its own arc samples, so
+        # the jambs, sill and head land on the declared metres instead of being quantised to whatever the ring spacing
+        # happened to be. The wall quads inside the band are omitted and the hole is lined across SHELL_T.
+        _aP0, _an0, _atan, _adev = opening_anchor()
+        _thc = float(_ANCHOR_THETA)
+        _u_lo, _u_hi = u_at_z(OPEN_Z - OPEN_H / 2.0), u_at_z(OPEN_Z + OPEN_H / 2.0)
+        # ARC LENGTH PER RADIAN AT THE ANCHOR, from the surface itself: |dP/dtheta| at that theta. Using the radius
+        # from the ORIGIN put the opening at 2.87 m for an asked 2.40 m, because the section's centre is not the origin.
+        _dth = 1e-4
+        _dP = (np.asarray(surface_point(u_at_z(OPEN_Z), _thc + _dth))
+               - np.asarray(surface_point(u_at_z(OPEN_Z), _thc - _dth))) / (2.0 * _dth)
+        _half = (OPEN_W / 2.0) / max(float(np.linalg.norm(_dP)), 1e-9)
+        _US += [float(x) for x in np.linspace(_u_lo, _u_hi, 5)]
+        _THS += [float(x) for x in np.linspace(_thc - _half, _thc + _half, 7)]
+    _US = sorted(set(np.round(_US, 12)))
+    _THS = sorted(set(np.round(np.mod(_THS, 2.0 * np.pi), 12)))
     _out, _inn = [], []
-    for _u in np.linspace(0.0, 1.0, _nring):
-        _L = _loop(_u)
-        _nn = rail1.loop_normals(_L)
-        _out.append(_L)
-        _inn.append(np.column_stack([_L[:, :2] - _nn[:, :2] * SHELL_T, _L[:, 2]]))
-    _Vs, _Fs = _hollow_shell(_out, _inn)
-    add('shell', (_Vs, _Fs))
+    for _u in _US:
+        _pts = np.asarray([surface_point(_u, _t) for _t in _THS])
+        _nn = np.asarray([_plan_normal(_u, _t) for _t in _THS])
+        _out.append(_pts)
+        _inn.append(np.column_stack([_pts[:, :2] - _nn[:, :2] * SHELL_T, _pts[:, 2]]))
+    if APERTURE:
+        _k0 = _US.index(float(np.round(_u_lo, 12))); _k1 = _US.index(float(np.round(_u_hi, 12)))
+        _j0 = _THS.index(float(np.round(np.mod(_thc - _half, 2.0 * np.pi), 12)))
+        _j1 = _THS.index(float(np.round(np.mod(_thc + _half, 2.0 * np.pi), 12))) + 1
+        if not (_k0 < _k1 and _j0 < _j1):
+            raise ValueError('aperture: the index rectangle collapsed (k %d..%d, j %d..%d) - the sampling cannot hold '
+                             'a %.2f x %.2f m opening' % (_k0, _k1, _j0, _j1, OPEN_W, OPEN_H))
+        _ap = [(_k0, _k1, _j0, _j1)]
+        _cw = float(np.linalg.norm(_out[_k0][_j1 - 1][:2] - _out[_k0][_j0][:2]))
+        _ch = float(abs(_out[_k1][_j0][2] - _out[_k0][_j0][2]))
+        print('[aperture] one opening authored on the ring: %.2f m wide x %.2f m high (asked %.2f x %.2f), rows %d..%d '
+              'of %d, arcs %d..%d of %d, no boolean'
+              % (_cw, _ch, OPEN_W, OPEN_H, _k0, _k1, len(_US), _j0, _j1, len(_THS)), flush=True)
+    _Vs, _Fs = _hollow_shell(_out, _inn, _ap)
+    if _ap:
+        import bool1 as _B3
+        _c0 = _B3.check((_Vs, _Fs))
+        if _c0['flipped_edges']:
+            print('[aperture] lining winding: first attempt left %d flipped edges, rebuilding with the opposite sense'
+                  % _c0['flipped_edges'], flush=True)
+            _Vs, _Fs = _hollow_shell(_out, _inn, _ap, stitch_flip=True)
+            _c1 = _B3.check((_Vs, _Fs))
+            print('[aperture] lining winding: opposite sense gives %d flipped edges, %d boundary, %d non-manifold'
+                  % (_c1['flipped_edges'], _c1['boundary_edges'], _c1['nonmanifold_edges']), flush=True)
+        else:
+            print('[aperture] lining winding: first attempt is consistent (0 flipped edges)', flush=True)
+    add('shell', (_Vs, _Fs))          # the mesh must actually reach the draw list and the export
     # THE AUDIT IS bool1.check, the same one behind the boolean's boundary-edge count. A quantity the audit does not
     # return is NOT printed as a default: the old line used .get with -1/None/nan defaults and printed
     # "closed None manifold None boundary -1 non-manifold -1 volume nan" while exiting 0, i.e. it claimed a
@@ -916,7 +705,7 @@ if os.environ.get('SHELL') == '1':
               % ', '.join(_miss), flush=True)
         raise SystemExit(2)
     print('[shell] T %.2f m, %d rings x %d points: %d verts %d faces | closed %s manifold %s boundary %d non-manifold %d volume %.2f m3  [built directly: no boolean, so no _fix_tjunctions - this closure is a property of the shell, not of the repair]'
-          % (SHELL_T, _nring, _L.shape[0], len(_Vs), len(_Fs), _c['closed'], _c['manifold'],
+          % (SHELL_T, _nring, len(_THS), len(_Vs), len(_Fs), _c['closed'], _c['manifold'],
              _c['boundary_edges'], _c['nonmanifold_edges'], _c['volume']), flush=True)
 
 _rss('floor bands + plates')
@@ -1367,6 +1156,11 @@ else:
         _sv, _sf = _split_creases(_v, _f, _cr)
         MESHES[_k] = (_sv, _sf)
         print('[build] %-6s crease split at %.0f deg: %d verts -> %d, faces %d -> %d' % (_k, _cr, len(_v), len(_sv), len(_f), len(_sf)), flush=True)
+    if os.environ.get('NOSOLID') == '1' and 'stone' in MESHES:
+        # The monolith's outer skin IS the shell's outer skin, so drawing both z-fights. The solid is dropped
+        # from the DRAW list only: MESHES_TRUE keeps it, so the export still writes it as its own group.
+        MESHES.pop('stone')
+        print('[build] NOSOLID=1: the monolith is not drawn - the shell is the body with the opening', flush=True)
 
 if os.environ.get('EXPORT'):
     # A saved mesh so another agent can render the tower without building it: the scene build is what costs the box.

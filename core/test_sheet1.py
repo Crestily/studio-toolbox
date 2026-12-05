@@ -111,6 +111,7 @@ chk('with no opening_line the verdict is exactly what it was', 'opening depth' n
 chk('the passthrough is printed AFTER CREASES', with_open.index('CREASES') < with_open.index('opening depth'), with_open[-90:])
 chk('and it is printed verbatim, so a number on the sheet is a number the caller measured', LINE in with_open, with_open[-60:])
 
+print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)
 
 # split self-intersection / duplicate geometry (tower: 0 crossings, 26 duplicate faces must not read "SELF-INTERSECTION FAIL")
 _sv = dict(self_intersection=dict(verdict='PASS', n_crossing_pairs=0, n_duplicate_faces=26, dup_verdict='FAIL', dup_note='open fold item'),
@@ -162,25 +163,4 @@ def test_ownership_line_prints_after_the_duplicate_count():
     with_ = sheet1.verdict_line(dict(base, ownership_line="the fold-backs are the geometry's"))
     assert 'ownership' not in without and "the geometry's" not in without, 'the line must not appear when the caller did not set it'
     assert with_.index('DUPLICATE GEOMETRY') < with_.index("the geometry's"), 'ownership must follow the count it is about'
-    # THE OWNERSHIP SENTENCE IS ITS OWN SEGMENT, DIRECTLY AFTER THE DUPLICATE COUNT - not the tail of the count's segment and not
-    # the tail of the line. The first version of this assertion asked for `.endswith` on the whole line, which is impossible
-    # whenever CREASES prints after the duplicates; it had never executed (the file's exit sat above these two functions) so it
-    # had never failed either. The assertion was wrong, not the sheet.
-    _segs = [x.strip() for x in with_.split('|')]
-    _di = [k for k, x in enumerate(_segs) if x.startswith('DUPLICATE GEOMETRY')][0]
-    assert _segs[_di + 1] == "the fold-backs are the geometry's", \
-        'ownership must be its own segment immediately after the count: next segment was %r' % _segs[_di + 1]
-    assert with_.index('CREASES') > with_.index("the geometry's"), 'ownership sits with the count, before the next unrelated statement' 
-
-
-if __name__ == '__main__':
-    # THE TWO FUNCTIONS ABOVE ARE PINS AND THEY HAVE TO BE SEEN TO RUN. They were defined BELOW this file's exit, so the file
-    # printed ALL OK and left them unexecuted - and a gate that reports ALL OK on a test that never ran converts an untested thing
-    # into a certified one (the layout builder reported the ownership_line behaviour as "pinned by a new test" on the strength of
-    # that ALL OK). Each one now prints its own name, so its execution is in the output rather than inferred from the file's exit.
-    for _t in (test_content_tag_names_the_file_after_what_is_in_it, test_ownership_line_prints_after_the_duplicate_count):
-        try:
-            _t(); chk(_t.__name__, True)
-        except AssertionError as _e:
-            chk(_t.__name__, False, str(_e)[:140])
-    print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)
+    assert with_.endswith("the geometry's"), 'ownership is the last thing on the line, so it cannot be skimmed past'

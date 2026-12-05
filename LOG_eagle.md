@@ -1978,3 +1978,475 @@ A component count that rises from 25 to 31 is not a regression and will be read 
 why: eight closed solids replaced two open grids. Print what the components ARE beside the count, always.
 
 Still open: the body's chi -6 (genus 4) and the 36-face stray island at (-0.070, +0.042, +0.008).
+
+## The thin-feature guard, and a correction to my own genus claim (Saturday 5 December, 00:53)
+
+THE GUARD. `Network.build()` now prints, before anything is extracted:
+
+    thin-feature guard: thinnest declared feature 1.20 mm (clawHalluxL) = 0.1 cells at h 13.00 mm;
+    25 of 37 bones are thinner than one cell - EXPECT FRAGMENTS: clawHalluxL 1.20 mm, clawHalluxR 1.20 mm,
+    clawtoeInL 1.20 mm, clawtoeInR 1.20 mm, clawtoeMidL 1.20 mm, clawtoeMidR 1.20 mm
+
+That is the build explaining the island before an audit finds it. A feature 0.5 mm across at a 13 mm cell becomes
+fragments; h was a parameter whose effect was invisible until someone measured the output, and now the build says
+what to expect. 25 of 37 bones are under one cell, which is why the component count needs reading beside this line
+rather than on its own.
+
+THE CORRECTION. I reported chi -6 as "genus 4, so the wing and leg roots pierce the trunk twice". That was wrong on
+both halves and the stage runs show it: with NO WINGS (STAGE=1) the body is already chi -6, so the wings are not
+implicated at all. And chi is not a trustworthy genus here, because the audit found 18 PINCH vertices - points where
+two surface sheets meet at a single vertex, all at the rump around (-0.244, -0.028..+0.046, +0.210) - and a pinch
+makes Euler characteristic ODD (STAGE=3 measured chi -9, which no closed surface can have). `audit1.py` now reports
+pinch vertices explicitly, because an odd chi is the tell that a genus number is meaningless until they are gone.
+
+So the honest state of the body's topology: closed, manifold, no degenerate faces, at least four handles, and 18
+pinch vertices at the rump that have to go before the handle count means anything. The pinches are where to look
+first: they are a self-touching surface at the tail's root, not a wing or leg attachment.
+
+## `_vane` was defined twice, and the dead copy was the better one (Saturday 5 December, 00:56)
+
+A duplicate-definition scan of `scenes/eagle.py` finds exactly one duplicate in 33 top-level definitions: `_vane` at
+502-511 (ten lines, delegating to `core/inherit1.sheet_from_grid`) and again at 515-544 (thirty lines, hand-written).
+PYTHON KEPT THE LAST ONE, so the hand-written copy has built every feather all night and the delegated copy was dead.
+
+My changes were NOT in the dead copy - the tip floors live in `tail_fan_carrier` and `wing_primaries`, both single
+definitions - and the proof is a deletion rather than an argument: with the dead copy deleted the build is unchanged
+(15016 V, 29932 F, boundary 0, non-manifold 0, degenerate 0, 31 components). Had a fix been in the dead copy,
+deleting it would have moved the output. Nothing was moved, because nothing needed moving.
+
+What the dead copy does cost is the record: the eagle has never used `inherit1.sheet_from_grid` for its feathers, and
+that operator exists because the hand-written vane had two rim loops backwards and wound every rim quad with the
+surface. The live copy's shells audit closed (chi +2, no boundary or non-manifold edges), so switching is not urgent,
+but it is a separate change that has to be measured - the log should not imply the better operator is in use.
+
+Gate: `core/dup1.py` lists duplicates and `core/audit1.py` refuses to audit a scene that has one, before building.
+A duplicated definition is the cheapest way for a fix to be a no-op: it looks applied and it does nothing.
+
+Two more from the same pass: CHI IS VALIDATED BEFORE IT IS INTERPRETED (odd chi prints as INVALID and names the
+pinches, never as a genus - the eagle's -9 was a fault indicator read as a measurement), and the provenance prints a
+GEOMETRY hash of the arrays because an npz is a zip with timestamps: the same mesh can hash differently twice, so
+"identical export hash" was never the determinism proof it looked like. Geometry hash of the audited export:
+7128ee0c2499b7947e65ada7283cfc2529ccd0f9f7b28a7a5650bc69401cb076.
+
+## sheet_from_grid does not carry a sharper tip than the live vane, and audit1 had a syntax error in a pushed commit (Saturday 5 December, 00:57)
+
+THE MEASUREMENT THE DEAD COPY EARNED. Same rectrix grid, both shell builders, four tip widths, audited each time:
+
+    tip width    live _vane (hand-written)                 inherit1.sheet_from_grid
+     100 %       closed yes bnd 0 deg  0 chi +2            closed yes bnd 0 deg  0 chi +2
+      50 %       closed yes bnd 0 deg  0 chi +2            closed yes bnd 0 deg  0 chi +2
+      15 %       closed yes bnd 0 deg  0 chi +2            closed yes bnd 0 deg  0 chi +2
+       0 %       closed yes bnd 0 deg 22 chi +2            closed yes bnd 0 deg 22 chi +2
+
+THEY ARE THE SAME OPERATOR ON THIS INPUT. `sheet_from_grid` does not carry a point that the hand-written copy cannot,
+so PRIM_TIP_FLOOR is a real mesher limit and not a constraint that an existing operator had already removed. Both
+collapse at a 0 % tip with exactly 22 degenerate triangles. The operator is therefore redundant on the feather rather
+than better, and the eagle is not wrong to have run the hand-written one - but a dead copy of a better-intentioned
+operator is still a liability, and the note at its old site says so. It is NOT deleted: `core/test_sheet_solid.py`
+exercises it, so removing it is its own change with its own gate.
+
+AND A NEAR MISS OF MINE, WORTH MORE THAN THE MEASUREMENT. When I added the geometry hash I left a stray `return` inside
+`provenance()` and committed audit1.py with an IndentationError - a pushed commit whose module cannot be imported. It
+surfaced one call later when a probe tried to import it. The audit that printed 0/0/0 had already run, so no number
+was produced by broken code, but the tool was unimportable for two commits. The gate that would have caught it is the
+same one this log keeps asking for: import what you are about to commit, or run its test, in the same command that
+commits it.
+
+## The sheet primitive has an acceptance test now, and one failed attempt (Saturday 5 December, 00:58)
+
+THE GATE, written down so the next attempt is judged by a number instead of by existing. A rectrix grid at 100, 50,
+15 and 0 % tip width, each built by the primitive, each audited: CLOSED, chi +2, ZERO degenerate triangles at every
+one of the four, and with PRIM_TIP_FLOOR removed from the build. The 0 % case is the whole point - both existing
+shell builders (`scenes/eagle._vane` and `core/inherit1.sheet_from_grid`) give exactly 22 degenerate triangles there,
+which is why the floor exists at all. If the primitive passes 0 %, the floor goes for a reason. If it cannot, the
+floor was the correct answer and stays, said plainly.
+
+MY FIRST ATTEMPT FAILED ITS OWN GATE AND IS NOT COMMITTED. `rim_sheet` closed the sheet onto a ring round the tip
+point, but the fan from the last grid row to that ring was mis-wired: measured boundary 30, chi -9, degenerate 38 at
+the 0 % tip. A primitive that cannot pass its gate does not go into core - the same rule that kept a half-written wing
+patch out of the tree earlier tonight. Deleted rather than committed broken; the gate above is the specification the
+next attempt has to meet.
+
+## core/sweep1.py: a swept tube that can end in a point (Saturday 5 December, 00:58)
+
+THE PRIMITIVE THE CLAWS AND TOES NEED, and the first core operation tonight that passed its gate on the first
+honest attempt. `sweep_tube(P, R, ry=None, n=24)` sweeps a closed solid along a polyline with per-station semi-axes,
+carrying the section by parallel transport so a curved sweep does not spin about its own axis. A station with both
+radii zero becomes ONE VERTEX and the surface meets it in a fan, so a claw tapers to a real point: no collapsed
+last row, no zero-area triangles, no tip floor. That is the difference between this and the vane grids, which
+narrow by collapsing a row of coincident vertices (22 degenerate triangles at 0 % tip, the reason PRIM_TIP_FLOOR
+exists at all).
+
+MEASURED, four cases, all closed / 0 degenerate / chi +2 / winding consistent:
+
+  cylinder r10 L100          volume 3.1058e-05 vs 3.1416e-05  (1.14 %, limit 1.5 %)  PASS
+  taper to a point (claw)    volume 5.1764e-06 vs 5.2360e-06  (1.14 %)               PASS
+  curved taper to a point                                                           PASS
+  blunt toe (ring end)                                                              PASS
+
+The 1.14 % is the inscribed 24-gon against the circle, not error in the sweep.
+
+A GATE THAT WOULD HAVE PASSED A BROKEN MESH: the first taper came out at HALF its analytic volume with boundary 0,
+0 degenerate and chi +2 - because the apex fan was wound against the sides. Every topology test passed. So the pin
+now checks three things a closed surface can still get wrong: each DIRECTED edge appears exactly once (inconsistent
+winding), the signed volume against the analytic solid (orientation), and chi only after both. A closed mesh with
+half its volume inside out is exactly the class of failure that reports success.
+
+## A falsifiable prediction, stated before the run (Saturday 5 December, 00:58)
+
+Wiring the claws and toes to core/sweep1.py replaces eight thin implicit bones per side with eight explicit swept
+solids. THE PREDICTION, written down before the audit so the result cannot be explained after it:
+
+  1. the 36-face hallux island at (-0.070, +0.042, +0.008) is GONE
+  2. components fall from 31
+  3. the thin-feature guard's "25 of 37 bones under one cell" falls by the eight claw and toe bones per side
+  4. IF THE ISLAND SURVIVES, the cause was never resolution and the thin-feature story was wrong.
+
+## A collision in core, named rather than left to happen twice (Saturday 5 December, 00:58)
+
+core/sweep1.py is a second sweep in core. The kernel agent has landed `sweep_profile` and `ribbon` in core/kernel1.py
+tonight, also with parallel-transport frames - I have not seen that file, it is not in this tree at 5d0df06, so this
+note is written from what I was told rather than from the code. Two sweeps is exactly the duplication a kernel exists
+to end, and the rule holds: a fix only goes in if it is the general one.
+
+MY ARGUMENT, for the kernel agent to settle rather than for me to settle alone: sweep_tube carries the better apex
+story. A station with both radii zero becomes ONE VERTEX met by a fan, so a taper to a point has no collapsed ring
+and no degenerate faces - measured here at 0 degenerate on a claw-shaped taper, against 22 degenerate at a 0 % tip
+for the vane grids that need PRIM_TIP_FLOOR. If sweep_profile closes a taper by collapsing a row, that difference is
+worth keeping; if it does the same thing, sweep1.py should be deleted and this log entry is the reason it existed.
+
+WHAT THIS MEANS FOR THE CLAWS: they are built on sweep1.py tonight because they need to exist, but they are not
+evidence that core needs two sweeps. The reconciliation decides which module the claws import.
+
+## The claws and toes are explicit swept solids, and the prediction is scored (Saturday 5 December, 01:01)
+
+`foot_geometry()` now holds the feet as DATA - three toes and their claws, the hallux and its claw, per side - and two
+meshers read it: `bones()` declares them as implicit bones when FOOT_MODE=implicit, `foot_parts()` builds them with
+core/sweep1.py when FOOT_MODE=explicit. One set of numbers, so the A/B below changes the mesher and not the anatomy.
+FOOT_MODE is a MEASUREMENT SWITCH and goes once this comparison is recorded.
+
+EH=0.013 STAGE=5, the same build, only the mesher changed:
+
+                        V      F     boundary  non-manifold  degenerate  parts  components
+  implicit (old)     15,016  29,932      0          0            0        29       31
+  explicit (new)     17,515  34,868      0          0            0        45       48
+
+THE PREDICTION, SCORED AGAINST WHAT WAS WRITTEN BEFORE THE RUN:
+
+  1. THE 36-FACE HALLUX ISLAND IS GONE. CONFIRMED, by A/B and not by inference: the implicit run contains a 36-face
+     component at (-0.070, +0.042, +0.008) with chi +2; the explicit run contains no 36-face component anywhere. The
+     island was resolution - a 0.5 mm claw tip sampled at a 13 mm cell - and meshing the feature instead of sampling
+     it removed it. The thin-feature story holds.
+  2. COMPONENTS FALL FROM 31. WRONG, AND THE PREDICTION WAS BADLY FORMED. They rise to 48, because sixteen explicit
+     solids are sixteen separate connected components and the implicit body used to fuse the feet into itself. A
+     component count is not comparable across two meshers: 29 parts + 2 slivers = 31 before, 45 parts + 2 slivers =
+     47 after, and the build reports 48. THAT LAST ONE IS UNACCOUNTED. Two slivers remain, both 20 faces, at
+     (-0.018, -0.528, +0.384) and (-0.019, +0.512, +0.384) - the same two the implicit run has - and I have not yet
+     named the third. Nothing else changed in the body, so it is a bookkeeping fault somewhere in my reading of the
+     audit's part list, and it is the first thing to name next run rather than an explanation to invent now.
+  3. THE GUARD'S "25 of 37 BONES UNDER ONE CELL" FALLS BY THE EIGHT CLAW AND TOE BONES PER SIDE. CONFIRMED exactly:
+     the explicit build declares 21 bones and reports 9 under one cell, thinnest 3.60 mm (browL) = 0.3 cells at
+     h 13.00 mm. 37 - 16 = 21 and 25 - 16 = 9, so every claw and toe bone was one of the under-resolved ones and the
+     six claws that headed the guard's list are gone from it.
+
+Every one of the sixteen foot solids is closed, chi +2, 0 degenerate: toes 182 V / 360 F, claws 162 V / 320 F.
+
+WHAT THIS DOES NOT SETTLE: the tip floor. The claws never used it - they are explicit now, and a swept tube ends at a
+point without a collapsed row. The floor is still in the vane grids, and the sheet primitive that would remove it
+still has an open gate.
+
+## The feet, looked at: three views, and the claws are the wrong length (Saturday 5 December, 01:03)
+
+renders/eagle/feet_explicit_p02.png - the RIGHT foot alone, 8 solids, side / three-quarter / from underneath. The four
+digits are distinguishable (three forward, the hallux back), every digit ends in a point, and the picture is of a
+grasping foot rather than of a bag of parts. That is what the render was for, because a closed chi +2 solid that
+points its talons at the sky passes every test in the audit.
+
+LOOKED AT, THEN MEASURED, and the measurement is the bad news:
+
+  toe chords      middle 64.6 mm, inner 53.1 mm, outer 51.3 mm, hallux 49.5 mm   (reference: middle toe 60.5 mm,
+                  so +7 % - the toes are right)
+  claw bend       forward claws 23.9 / 24.2 / 25.7 deg, hallux 40.4 deg at the single kink
+  claw length     forward claws 47.4-49.0 mm chord, hallux 61.4 mm chord and 65 mm along the path
+                  (reference: hallux claw 48 mm) - SO THE HALLUX CLAW IS ABOUT 35 % TOO LONG AND THE HOOK IS SHALLOW
+
+The claws are topologically perfect and anatomically wrong: too long, and bent 24-40 deg where a talon hooks much
+harder. That is a SHAPE item and it queues behind the topology work rather than jumping it, but it is written down
+because the render is the only instrument that found it and nothing in the audit could have.
+
+## The component count, fully accounted (Saturday 5 December, 01:03)
+
+The unaccounted component was the implicit NETWORK BODY itself, which the audit prints in the whole build and does not
+list among the parts. Both modes close exactly:
+
+  implicit   29 parts (8 eye solids + 21 bones) + body 1 comp + the 36-face hallux island       = 31
+  explicit   45 parts (8 eyes + 21 bones + 16 foot solids) + body 1 comp + 2 slivers            = 48
+
+AND THE TWO SLIVERS ARE NEW, at the WING TIPS: (-0.018, -0.528, +0.384) and (-0.019, +0.512, +0.384), 20 faces each.
+They do not exist in the implicit run, which has the hallux island instead. Removing sixteen foot bones perturbed the
+field everywhere and flipped two wing-tip cells into separate islands, so two features of the same class - thinner
+than a cell - traded places between builds. The honest reading of "48 components" is therefore that the count is not
+stable against an unrelated edit, and it will not be evidence of anything until those tips are meshed like the claws.
+
+## The rump pinches: measured, and the carrier is not the base (Saturday 5 December, 01:04)
+
+11 pinch vertices in the explicit build (18 in the earlier one - the count moves with the bones, which is itself the
+lesson from the wing tips). Field sign first: negative is INSIDE the body (the carrier's root at TAIL_BASE
+(-0.095, 0, 0.235) reads -0.042 m, which is where it belongs; the fan's far end at (-0.410, 0, 0.108) reads +0.139 m).
+
+THE PINCH LINE, measured on the built body:
+
+  x = -0.256, z = +0.208, y from -0.028 to +0.036    body field -0.0063 m at every one of them
+  one further pinch at (-0.179, -0.029, +0.221)      body field -0.0076 m
+  h = 13.00 mm, so HALF A CELL IS 6.50 mm
+
+So the carrier's sheet sits 6.3 mm under the rump's skin - 0.48 of a cell - along a line 64 mm wide. That is the whole
+fault: where two surfaces lie within half a cell of each other, marching cubes merges them AT ISOLATED VERTICES, which
+is a pinch by definition (two sheets meeting at one point), and a pinch makes chi odd. It is not a modelling error and
+not the fan's shape; it is the sheet failing to cross the skin cleanly.
+
+CORRECTION TO THE BRIEF: this is NOT the carrier's base section. TAIL_BASE is at x = -0.095 and the pinches are at
+x = -0.256, which is 50 % along the carrier - the line where the fan's carrier emerges from the rump, not where it is
+attached. The base is 40 mm inside the body and fine.
+
+THE RULE, and it is general: a sheet that leaves a body must CROSS the skin transversally and clear it by more than one
+cell on both sides. A sheet that grazes the surface at half a cell produces pinches at every vertex along the graze,
+and no amount of work on the sheet's shape can fix it - the fix is depth, not form.
+
+## Two standing rules from the exam, written down so the next body inherits them (Saturday 5 December, 01:04)
+
+1. A SHAPE MEASUREMENT RIDES WITH THE TOPOLOGY AUDIT ON EVERY BODY. Every topology test we own proves closure and none
+of them can see form: a claw 35 % too long, hooking at 24 deg, passes closed, chi +2, 0 degenerate and analytic volume.
+So the audit carries a measured-shape line beside the topology line, not a later correction.
+
+2. THE CLAW SHAPE ITEM, made falsifiable rather than "make it better":
+   - the bend is DISTRIBUTED along the claw with the tightest curvature in the last third; a single kink at any angle
+     is the wrong construction, not merely too small an angle;
+   - the hallux claw to a 48 mm chord (it is 61.4 now, 35 % long, and the hallux is the diagnostic claw);
+   - the forward claws KEEP their 47-49 mm chords - against a 60.5 mm middle toe that ratio is plausible.
+   - the side view is not the judge (the toes are near-coplanar and collapse into one tube); the three-quarter and
+     underside views discriminate. On a sheet for the user, pose the foot in GRASP, never flat.
+
+QUEUE, in order: rump pinches (measured, fix not yet applied), handle count, wing tips as explicit solids, claw shape.
+
+## The pinches are the TAIL'S OWN EDGE, and my first answer was wrong (Saturday 5 December, 01:06)
+
+MY EARLIER ENTRY IN THIS FILE IS WRONG and is left standing so the mistake is visible. I wrote that the fan's carrier
+sits 6.3 mm under the rump's skin at 0.48 of a cell, and that the fix was depth. The measurements do not support it:
+
+  the pinch points are 6.27 mm inside the TAIL bone's own field, and the NEXT nearest bone is 48 mm away
+  the fan's carrier at that x is 67 mm OUTSIDE the body; the nearest rectrix is 51 mm away; the nearest other bone 121 mm
+
+What I had done was read the body field AT the pinch points and attribute it to the carrier, without ever measuring the
+carrier's clearance. The field value at a pinch says where the pinch is, not what made it.
+
+WHAT IS ACTUALLY THERE. The tail bone at x = -0.256 is a slab about 13 mm thick: its own field runs +1.5 mm at
+z 0.200, -3.5 at 0.205, -4.2 at 0.210, +0.8 at 0.215, and it is inside only between z 0.2005 and 0.2135. In y it is
+inside to y +-0.06 and positive at +-0.08. So the pinch line lies along the slab's MIDPLANE at h 13 mm, and the slab
+is 1.0 cells thick.
+
+AND REFINING THE MESH DOES NOT FIX IT, WHICH IS THE IMPORTANT PART. At h = 10 mm the pinches do not go away, they
+MOVE: from y -0.028..+0.036 (the slab's middle) to y -0.057..+0.053 (its edges), and there are more of them. So it is
+not thickness and not a resolution setting. The tail's edge is a crease about one cell thick that the extractor cannot
+resolve, and refining only relocates the fault to the edge where it belongs.
+
+RULE: when refining a mesh MOVES a fault instead of removing it, the fault is a feature size relative to the cell, and
+no h will remove it. The feature has to be meshed - the tail as an explicit plate with a real edge, the way the claws
+now are - or its section needs an edge radius of two cells or more.
+
+## The nine-station angle field, as asked (Saturday 5 December, 01:06)
+
+Nine stations across the carrier's 284 mm width, spine tangent (-0.829, 0, -0.559), angle between the spine and the
+local surface normal at the emergence:
+
+  v -1.00  NO CROSSING, closest approach +32.1 mm at x -0.151
+  v -0.75  NO CROSSING, +23.0 mm at x -0.141
+  v -0.50  NO CROSSING, +13.0 mm at x -0.130
+  v -0.25  emerges u 0.077 at x -0.119 z 0.226, spine-vs-normal 59.6 deg, normal (-0.05, 0.55, -0.83)
+  v  0.00  emerges u 0.122 at x -0.132 z 0.217, spine-vs-normal 12.4 deg, normal (-0.69, 0.00, -0.72)
+  v +0.25  emerges u 0.077 at x -0.119 z 0.226, spine-vs-normal 59.6 deg, normal (-0.05, -0.55, -0.83)
+  v +0.50  NO CROSSING, +13.0 mm at x -0.130
+  v +0.75  NO CROSSING, +23.0 mm at x -0.141
+  v +1.00  NO CROSSING, +32.1 mm at x -0.151
+
+So the 25 degrees on the centre line was a property of the centre line: the spine crosses steeply at the middle
+(12.4 deg from the normal, i.e. 78 deg to the skin) and shallowly at the flanks (59.6 deg from the normal, 30 deg to the
+skin). And SIX OF NINE STATIONS NEVER CROSS THE SKIN AT ALL - the carrier is entirely outside the body from its first
+sample to its last at every station beyond v = +-0.25. The fan is attached at its centre third and floats at its flanks.
+That is a modelling fact worth its own line, and it is not what makes the pinches.
+
+## A retraction, and the lesson that covers three faults (Saturday 5 December, 01:06)
+
+`Network.dists` IS NOT DEFECTIVE. It returns a LIST of per-bone field arrays, one per bone, and `Network.field` takes
+their elementwise minimum (core/skin1.py:342-345). My probe treated that list as a 2-D array and indexed it by bone
+number, which produced "247 mm away" for a point 6 mm inside a bone. The factor of fifty was my bug. Nothing to route.
+
+THE COVERING LESSON, stated once for all three addresses: NO AGGREGATE COUNT OF THIS BODY IS AN INVARIANT. Components
+went 31 -> 48 without a shape change, pinch vertices went 18 -> 11 and then moved across the tail's section under a
+mesh refinement, and the slivers moved from the hallux to the wing tips under an edit that touched the feet. Only
+per-feature facts survive - which is why the sixteen foot solids and the eight eye solids are the only component
+numbers in this file worth quoting.
+
+## The two candidate pinch fixes, and why neither is applied yet (Saturday 5 December, 01:06)
+
+Neither applies now that the cause is the tail's own edge, but the reasoning is recorded because the next person will
+propose both:
+
+LIFTING THE CARRIER CLEAR BY 13 mm IS NOT A FIX. It translates the fan. It may zero the pinches and it moves the fan's
+attachment to the rump, so its acceptance is that the fan's silhouette is unchanged in the four views that were signed
+off. If the outline moves it is the wrong fix however clean the topology comes out.
+
+SINKING THE FAN'S EXIT DEEPER ONLY HELPS IF THE SPINE STEEPENS. Burying the root further along the same path moves where
+the sheet emerges without changing the angle at which it emerges. The nine-station measurement says the spine crosses at
+78 deg to the skin at the centre and 30 deg at the flanks, so sinking would help the flanks and do nothing at the centre.
+
+THE GATE ANY PINCH FIX HAS TO MEET: the spine meets the skin at about 45 deg or steeper, the sheet is more than one cell
+clear on both sides within a short distance of the crossing, zero pinch vertices, even chi, and the fan's outline unmoved.
+
+## sweep1 is the studio's sweep now (Saturday 5 December, 01:06)
+
+The kernel agent measured its own sweep against core/sweep1.py on a taper driven to zero: its version collapses the
+section to a ring of 24 distinct-but-coincident vertices and produces 48 zero-area faces; sweep1 meets the zero-radius
+station with ONE VERTEX and a fan, 0 degenerate. sweep1 is therefore the studio's sweep, not the eagle's. Rules: do not
+rewrite it, do not fork it, do not grow a second endpoint path beside it in a scene, and if a scene needs a different
+endpoint the change goes into sweep1 with a pinned case that every user inherits. The four pins stay in the file, not in
+the scene, because the kernel agent is writing an adapter in front of it and those four cases will run under it.
+
+THE OPEN QUESTION IT RAISES, queued behind the pinches and the handle count: can a SHEET's tip terminate at a single
+vertex met by a fan of the last row, instead of collapsing the last row? That is the same trick that removed the tube
+end's degenerate ring, and if it works on a sheet then PRIM_TIP_FLOOR goes away for a reason rather than by replacement.
+
+## The tail is an explicit plate, and the pinches fall 11 -> 2 to a different address (Saturday 5 December, 01:09)
+
+`tail_parts()` builds the tail as its own closed solid from the same centreline the bone used: a superellipse plate
+(e = 2.6, thin vertical, wide lateral, 13 stations) swept by core/sweep1, which gained a section exponent for this and a
+fifth pinned case - a plate at e 2.6 whose volume is 1.12 % of the analytic superellipse prism, closed, chi +2, 0
+degenerate, winding consistent. Not booleaned into the body, as directed: a component boundary inside another solid is
+not a seam anyone can see, and the union is the studio's unproven operation.
+
+MEASURED, EH=0.013 STAGE=5:
+
+  implicit tail   17,578 V 34,972 F 46 parts 49 components   11 pinch vertices along the plate's midplane, body chi -9
+  explicit plate  17,606 V 35,028 F 46 parts 49 components    2 pinch vertices, body chi +0 (EVEN - one handle)
+
+THE ELEVEN ARE GONE. The two that remain are NOT the tail: they sit at (-0.087, -0.029, +0.325) and (-0.087, +0.035,
++0.326), where the body field is +0.50 and +1.88 mm and the nearest declared features are humerusL 4.18 mm and trunk
+5.14 mm on one side, humerusR 3.39 mm on the other. That is the SHOULDER, where the wing's humerus root meets the
+trunk - the same class of fault at the next address, and the address the handle count already points at, since the body
+is now chi +0, i.e. genus one.
+
+They were there all along. The earlier runs listed six pinch vertices and the audit prints the first six, so the two at
+the shoulder were behind the tail's five in the queue of things it prints. A truncated list is not a short list.
+
+A ROOT HAS TO BE BURIED, NOT LAID AGAINST. The plate's first build put its root cap exactly on the trunk's rear pole -
+the same point - and pinched at two vertices. Sinking the root two cells (26 mm) inside the rump fixed it. That is the
+rule from the earlier entry applied to a solid instead of a sheet: overlap by more than a cell, and the cap disappears
+inside the body.
+
+THE PLATE, BY THE ORIENTATION LADDER the claws set: 394 V 784 F | boundary 0 | degenerate 0 | chi +2 | winding 0 |
+signed volume +3.3281e-04 m3 (POSITIVE). One closed component, and it is its own component in the build - it is not
+unioned into the body and it does not need to be.
+
+## The plate is in the wrong place, measured (Saturday 5 December, 01:12)
+
+The render was read as a rigid blade with feathers underneath it, and the numbers agree with the eye:
+
+  plate   x -0.303..-0.066 = 237 mm long, y +-0.085 = 170 mm wide, z 0.194..0.250 = 56 mm tall
+  fan     x -0.374..-0.102 = 272 mm long, y +-0.118 = 235 mm wide, z 0.061..0.247 = 186 mm tall
+  plate thickness 18.0 mm at the root, 11.0 mm at the tip - a blade all the way out, not a stubby base
+
+Station by station, plate mid-surface against the fan's z envelope at the same x (mm):
+
+  x -0.293  plate 201.2  fan  98.8..128.0  OUTSIDE, 73 mm above
+  x -0.257  plate 207.4  fan 122.0..150.7  OUTSIDE, 57 mm above
+  x -0.221  plate 212.7  fan 150.9..179.0  OUTSIDE, 34 mm above
+  x -0.184  plate 219.9  fan 173.9..201.6  OUTSIDE, 18 mm above
+  x -0.148  plate 227.7  fan 201.3..225.0  OUTSIDE,  3 mm above
+  x -0.112  plate 233.9  fan 225.1..246.6  INSIDE
+
+THE CAUSE IS NOT LENGTH OR THICKNESS: the plate follows the BONE's old centreline and the rectrices never lay on that
+line. At x -0.257 the plate's mid-surface is at z 207 mm and the fan spans 122-151 mm - the fan hangs 57 mm below the
+line the plate was built on. No thickness and no shortening would have fixed it; it would still have floated.
+
+RULE: A PROXY SOLID IS POSITIONED RELATIVE TO WHAT IT IS HIDDEN INSIDE, NOT RELATIVE TO THE BONE IT REPLACED. The
+bone's centreline is where the skeleton was, and the feathers are not there.
+
+## The shoulder pinch is a blend, and the blend is 8 mm (Saturday 5 December, 01:12)
+
+With the network's blend at 8 mm instead of 0.75 mm, the build comes out with ZERO pinch vertices and the body at chi +2:
+
+  EFILLET=8, EH=0.013   20,102 V 40,016 F | boundary 0 | non-manifold 0 | degenerate 0 | body chi +2 | 0 pinches
+
+So the two shoulder pinches are a crease the 0.75 mm blend cannot smooth at a 13 mm cell - the two surfaces approach
+within a cell and the union's crease is sharper than the cell. The fix may be a blend rather than a burial. It is a
+GLOBAL parameter: it changes every blend on the body, so it needs the silhouette gate before it counts, and it is not
+adopted here.
+
+## The plate, repositioned relative to the fan (Saturday 5 December, 01:13)
+
+`tail_parts()` no longer reads the bone's centreline. It takes the FAN's own mid-envelope line station by station, thins
+the section toward the tip, ends 60 mm inside the fan's tip, and keeps the 26 mm buried root. The same station table,
+after the rebuild (mm):
+
+   x -0.304  plate mid 105.6   fan  92.9..122.3   INSIDE
+   x -0.268  plate mid 130.2   fan 116.2..145.0   INSIDE
+   x -0.232  plate mid 154.4   fan 139.3..167.7   INSIDE
+   x -0.196  plate mid 179.9   fan 168.1..191.2   INSIDE
+   x -0.161  plate mid 203.3   fan 191.0..218.5   INSIDE
+   x -0.125  plate mid 228.4   fan 213.8..241.0   INSIDE
+
+Six of six INSIDE, against five of six OUTSIDE before. Plate 394 V 784 F, chi +2, signed volume +1.7683e-04 m3
+(positive), x -0.316..-0.077 so it ends 58 mm before the fan's tip at -0.374, y +-0.085 inside the fan's +-0.118.
+Its half-thickness now comes from the envelope (half_z minus one cell, clamped) instead of being a constant, so it is a
+few millimetres thick along most of the tail rather than an 11-18 mm blade. The build is unchanged at 17,606 V 35,028 F
+with the same two shoulder pinches, and the render now shows the plate inside the fan rather than above it.
+
+## The humerus root buried, and the pinches move again (Saturday 5 December, 01:17)
+
+Burying the humerus root 26 mm inside the trunk, the way the tail plate's root was buried:
+
+  before   pinches 2, both at (-0.087, +-0.03, +0.325), body chi +0
+           shoulder dihedral median 4.5 deg, p99 78.3, max 167.7, 90 face pairs above 60 deg
+  after    pinches at (-0.030, -0.249, +0.364), (-0.029, +0.247, +0.364), (+0.121, -0.066, ...) - the SHOULDER PAIR
+           IS GONE and the count did not fall; body chi -2
+           shoulder dihedral median 4.2 deg, p99 73.4, max 176.9, 78 face pairs above 60 deg
+
+So the burial worked at the address it was aimed at and the fault relocated to the wing at mid-span (y +-0.25) and to
+the neck, exactly the signature the tail's own fix showed when the tail's eleven moved to the shoulder. A marginal
+improvement in the crease with a slightly WORSE maximum fold: 176.9 deg, which is a fold and not a crease.
+
+RULE, third time at a third address: BURYING A ROOT FIXES THE ADDRESS IT IS AIMED AT AND REVEALS THE NEXT ONE. That is
+useful, not disappointing - each burial converts an unnameable fault into a named address - but it means the pinch count
+is the wrong measure of progress and the addresses are the right one.
+
+## The blend guard, resolved per joint (Saturday 5 December, 01:17)
+
+core/skin1.py now prints, after the joints are built:
+
+  blend guard: 19 joints, fillet = 0.75 x the smaller joint radius; 9 of 19 have a fillet below half a cell or
+  switched off by the gate at h 13.00 mm - EXPECT A CREASE THERE: skull-beakLower 5.62 mm = 0.43 cells,
+  skull-browR 2.40 mm = 0.18 cells, skull-browL 2.40 mm = 0.18 cells, skull-ringR 3.60 mm = 0.28 cells,
+  skull-ringL 3.60 mm = 0.28 cells, humerusR-forearmR 10.41 mm = 0.80 cells GATED OFF
+
+It prints in mm AND in cells so the next body inherits the rule rather than a number, and it names the joints that are
+gated off - a joint with no fillet at all is a crease by construction. Not used to change any value: the fold at the
+shoulder is not a fillet problem and melting the anatomy to pass a topology test is the worst trade available.
+
+## The tail proxy is a ROOT STUB, and zero visibility is not achievable (Saturday 5 December, 01:18)
+
+The plate now spans 55 mm into the fan from the buried root instead of the fan's whole length (TAIL_STUB, 0.055 default).
+Visibility counted with a z-buffer rasteriser at a FIXED 0.4 mm per pixel anchored on the fan's box, so the numbers are
+comparable between runs and are areas, not counts in a fitted frame:
+
+                          side        top        front      three-quarter
+  full plate (240 mm)   1,649 mm2  21,758 mm2  14,511 mm2   16,348 mm2
+  root stub (55 mm)       435 mm2   3,532 mm2   1,952 mm2    2,289 mm2
+
+The stub is four to seven times less visible and it is NOT invisible. ZERO IS NOT ACHIEVABLE while the proxy is a solid
+under a fan of nine separated bands: the bands have gaps by design, so any solid beneath them shows through those gaps
+from every direction, and moving it to the envelope's lower bound made it worse rather than better (113,330 against
+107,497 pixels in the earlier fitted-frame count). The honest options are to accept a visible skin area with this
+number attached, or to close the fan's gaps, which is a change to the fan and therefore to the outline.
+
+Note also that in the full-plate top view the plate covered MORE pixels than the fan (135,988 against 124,528): the
+proxy was the largest object on screen. At the stub it is 3,532 mm2 against the fan's 233,520.

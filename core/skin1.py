@@ -249,6 +249,29 @@ class Network:
                 self.fields.append(C.sweep_field(b.ctrl, b.section, ds=b.ds, up=b.up, cap=b.cap or self.cap,
                                                  cap_follow=_cf, **b._sweep_kw()))
         self.paths = [C.spline(b.ctrl, b.ds) if len(b.ctrl) > 2 else C._resample(b.ctrl, b.ds)[0] for b in self.bones]
+        # THE THIN-FEATURE GUARD. h is a parameter whose effect is invisible until someone audits the output: a
+        # feature 0.5 mm across extracted at a 13 mm cell comes out as FRAGMENTS, and the eagle's hallux claw tip did
+        # exactly that - it appeared as a closed 36-face island floating inside the belly, found by an audit an hour
+        # later, never by looking at a bird. So every implicit build says, up front, the thinnest feature it declares
+        # and how many cells that is. If the count of features thinner than one cell is not zero, the component count
+        # of this build is expected to be wrong for exactly those, and now the build says so itself.
+        thin = []
+        for b in self.bones:
+            try:
+                rr = [2.0 * _radius(b.section, u) for u in np.linspace(0.0, 1.0, 17)]
+                d = float(min(rr))
+            except Exception:
+                continue
+            thin.append((d, b.name))
+        if thin:
+            thin.sort()
+            d0, n0 = thin[0]
+            under = [(d, n) for (d, n) in thin if d < self.h]
+            print('thin-feature guard: thinnest declared feature %.2f mm (%s) = %.1f cells at h %.2f mm; '
+                  '%d of %d bones are thinner than one cell%s'
+                  % (1000 * d0, n0, d0 / self.h, 1000 * self.h, len(under), len(thin),
+                     (' - EXPECT FRAGMENTS: ' + ', '.join('%s %.2f mm' % (n, 1000 * d) for (d, n) in under[:6]))
+                     if under else ''))
         self.joints = []      # (i, j, rho, centre, reach)
         self.masses = []      # (centre, radii(3), dir, k)
         self.cuts = []        # (centre, radii(3), k) - fold grooves
@@ -314,6 +337,22 @@ class Network:
                 g = self.groove * min(ang / 90.0, 1.5)
                 c = q + bis * rm * 0.95
                 self.cuts.append((c, np.array([rm * 0.75 * g] * 3), 0.5 * rho + 1e-6))
+
+        # -- THE BLEND GUARD: a blend radius is a declared feature like a bone's thickness, and it is resolved per
+        # joint as `fillet` x the smaller of the two radii. 0.75 x a 14 mm humerus is 10.5 mm = 0.8 cells at h 13 mm,
+        # which is below one cell - the same fault as a claw thinner than a cell, and the reason a joint can pinch.
+        # It prints in cells so the next body inherits the rule rather than a number.
+        if self.joints:
+            _rows = [(self.bones[i].name, self.bones[j].name, float(rho), float(gate))
+                     for (i, j, rho, q, reach, gate, bis, rm) in self.joints]
+            _weak = [r for r in _rows if r[3] <= 1e-3 or (r[2] / self.h) < 0.5]
+            print('blend guard: %d joints, fillet = %.2f x the smaller joint radius; %d of %d have a fillet below '
+                  'half a cell or switched off by the gate at h %.2f mm%s'
+                  % (len(_rows), self.fillet, len(_weak), len(_rows), 1000 * self.h,
+                     (' - EXPECT A CREASE THERE: ' + ', '.join(
+                         '%s-%s %.2f mm = %.2f cells%s' % (a, b, 1000 * r, r / self.h,
+                                                           ' GATED OFF' if g <= 1e-3 else '')
+                         for (a, b, r, g) in _weak[:6])) if _weak else ''))
 
     # -- the field ----------------------------------------------------------
     def dists(self, P):
