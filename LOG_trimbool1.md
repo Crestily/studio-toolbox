@@ -237,3 +237,21 @@ Ratios 0.195, 0.224, 0.187: the error now falls by about 4.5x per level instead 
 it was built to do. STILL OUTSIDE THE DECLARED TOLERANCE at every level (1871.22 at level 3 against 1885.902 +- 0.5), and the
 boundary edge count is 146 at every level instead of the 8 this assembly showed at patch_tri refine=2, so the rim weld is
 failing in this route and that is a second, separate defect. The shell claim stays OPEN.
+
+## 05:53 - the shell table in 37a9f14 is PROVISIONAL, and the projection check the flat step needed
+
+Read the four-patch table in 37a9f14 as provisional. The level-by-level values pass through refine_bisect's k==2 split,
+which is the path the small body says is suspect, so 0.187 is not a settled ratio.
+
+THE PROJECTION CHECK (the one that needs no volume): every vertex created at level 2 has z = h(x, y) to 0.000e+00, so the
+lift reached them - the missing-lift hypothesis is RULED OUT. Also measured on the level-2 top patch: 9 vertices, all 9
+referenced by faces, no unreferenced vertices, no duplicate faces, no degenerate faces, sum of |xy area| = 1.000000000
+against the unit square's 1.0, signed area +1.000000000. And the integral still reads 0.400000000, identical to level 1.
+A mesh that tiles the footprint exactly with every vertex on the surface and an integral that does not move is the open
+question now: next run dumps all 12 faces with coordinates and areas and computes the integral face by face, because one of
+those three statements has to give.
+
+THE RIM COUNT, and my first attempt at it was invalid: the diagnostic built the base patch WITHOUT z = c1 at level 0 and
+with it at levels 1 and 2, so the 0 -> 96 boundary edge jump it showed is my diagnostic's fault and NOT a code finding. It
+does not yet answer whether the two rims are coincident-but-never-joined (the constant-count lead) or differ on a few
+samples. That measurement has to be redone with the base built at z = c1 at every level.
