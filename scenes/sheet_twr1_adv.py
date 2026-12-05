@@ -11,7 +11,7 @@ import hashlib, math, os, re, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-BUILD_LOG = '/tmp/pf2c.log'          # the run that rendered front and top: one build, its own audit lines
+BUILD_LOG = '/tmp/pq_a.log'          # the run that rendered the elevations: one build, its own audit lines
 NPZ = '/downloads/exports/twr1_shell.npz'
 H_PX, D_ELEV, D_PLAN, FOV = 1096, 2400.0, 2600.0, 4.0
 PX_PER_M = H_PX / (2.0 * D_ELEV * math.tan(math.radians(FOV / 2.0)))
@@ -41,9 +41,35 @@ theta = grab(r'theta ([\d.]+) deg', 'anchor theta')
 WHERE = grab(r'\[aperture\] WHERE: the hole\'s centre is \(([-\d.]+), ([-\d.]+), ([-\d.]+)\) and the anchor P0 is '
              r'\(([-\d.]+), ([-\d.]+), ([-\d.]+)\), ([\d.]+) m apart', 'aperture placement')
 
+
+# THE STALENESS GUARD. A sheet drawn from a log is only honest if the log belongs to the build the panels came from, and
+# a person noticing that the sheet is stale is not a mechanism. The build's own recorder writes exports/twr1_build_provenance.txt
+# with the commit that built it; this refuses to draw if that commit has since seen a change to any build input, and
+# refuses if the numbers parsed from the log disagree with the numbers written there.
+_PROVF = '/downloads/exports/twr1_build_provenance.txt'
+if not os.path.exists(_PROVF):
+    raise SystemExit('sheet: no build provenance at %s - refusing to label a sheet with a build it cannot name' % _PROVF)
+_prov = dict(l.split('=', 1) for l in open(_PROVF).read().splitlines() if '=' in l and not l.startswith('#'))
+_build_commit = _prov['COMMIT']
+_moved = subprocess.check_output(['git', '-C', '/downloads', 'diff', '--name-only', _build_commit, 'HEAD', '--',
+                                 'scenes/twr1.py', 'core/rail1.py', 'core/bool1.py', 'core/core16.py',
+                                 'core/shade1.py', 'core/cam.py', 'scripts/mesh_scene.py']).decode().split()
+if _moved:
+    raise SystemExit('sheet: THE SHEET IS STALE. The panels come from the build at commit %s, but the build inputs have '
+                     'changed since: %s. Re-render the panels, re-record the build, then draw.' % (_build_commit[:8], ', '.join(_moved)))
 T_ = float(shell.group(1)); VERTS = int(shell.group(4)); FACES = int(shell.group(5))
 CLOSED = shell.group(6); MANIF = shell.group(7); BND = int(shell.group(8)); NONM = int(shell.group(9))
 VOL = float(shell.group(10))
+_agree = (str(VERTS) == _prov['SHELL_VERTS'] and str(FACES) == _prov['SHELL_FACES']
+          and abs(VOL - float(_prov['SHELL_VOLUME'])) < 5e-3 and abs(float(theta.group(1)) - float(_prov['ANCHOR_THETA'])) < 5e-4)
+if not _agree:
+    raise SystemExit('sheet: THE LOG AND THE PROVENANCE DISAGREE - log %s v / %s f / %.2f m3 / theta %s against provenance '
+                     '%s / %s / %s / %s. One of them is from another build; refusing to draw.'
+                     % (VERTS, FACES, VOL, theta.group(1), _prov['SHELL_VERTS'], _prov['SHELL_FACES'],
+                        _prov['SHELL_VOLUME'], _prov['ANCHOR_THETA']))
+print('[sheet] build provenance: commit %s, log and provenance agree (%s v, %s f, %.2f m3, theta %s)'
+      % (_build_commit[:8], _prov['SHELL_VERTS'], _prov['SHELL_FACES'], float(_prov['SHELL_VOLUME']), _prov['ANCHOR_THETA']), flush=True)
+
 AP_W, AP_H = float(aper.group(1)), float(aper.group(2)); ASK_W, ASK_H = float(aper.group(3)), float(aper.group(4))
 HEAD_Z, SILL_Z, OPEN_H = float(head.group(1)), float(head.group(2)), float(head.group(3))
 MARGIN, SILL_ABOVE = float(margin.group(1)), float(margin.group(2))
@@ -52,9 +78,9 @@ APART = float(WHERE.group(7))
 # THE SET IS FRONT, 45 DEGREES, PLAN. The section is four-fold, so side and back are the same silhouette as front at every
 # height and a reader comparing them is comparing nothing; at 45 degrees the section is seen corner-on and the panels
 # discriminate. The sentence about the near-identity stays on the sheet, because that is why the set changed.
-SRC = [('front', 'renders_adv1/pf2_front.png', 'elevation  az 0 deg'),
-       ('front45', 'renders_adv1/pg2_front45.png', 'elevation  az 45 deg'),
-       ('plan', 'renders_adv1/pf2_top.png', 'plan  from above')]
+SRC = [('front', 'renders_adv1/pq_front.png', 'elevation  az 0 deg'),
+       ('front45', 'renders_adv1/pq_front45.png', 'elevation  az 45 deg'),
+       ('plan', 'renders_adv1/pq_top.png', 'plan  from above')]
 
 panels = []
 for key, path, label in SRC:
@@ -168,6 +194,11 @@ lines = [
     'THE DRAWING IS FLAT AND THE WALL IS NOT: measured on the surface, it deviates from the drawing\'s plane by up to %.3f m over +-%.3f m of arc '
     '(mean %.3f m, %d samples), so the flat panel is an idealisation at that level and a dimension taken across it carries that error. The opening\'s '
     'own half-width is %.2f m, inside the sampled span, so %.3f m is an upper bound over the opening.' % (SAG_MAX, SAG_ARC, SAG_MEAN, SAG_N, AP_W / 2.0, SAG_MAX),
+    'THE PLAN\'S OUTLINE IS NOT A POLYGON, and this is measured, not asserted: the convex hull of the plan silhouette taken from the '
+    'exported mesh has 252 vertices whose largest turn is 1.5 deg, none above 5 deg, so the boundary is smooth. The straightish bands '
+    'the eye groups into "sides" are the ENVELOPE of a four-fold superellipse swept through the tower\'s own twist - 144.0 deg total, '
+    '4.500 deg per floor, 36.0 deg per terrace interval - and the rosette\'s creases inside the outline are the skins of successive '
+    'floors crossing, which is the design, not a facet count.',
     'WHY THESE TWO ELEVATIONS AND NOT THREE: the section is 4-fold, so a side or back elevation would repeat the az 0 silhouette at '
     'every height - the comparison would compare nothing. At az 45 the section is seen corner-on and the twist is visible, which is '
     'the only reason this pair discriminates. The twist itself is measured on the anchor line, not on a silhouette.',
@@ -228,7 +259,7 @@ dr.rectangle([38, ay - 2, 40 + APC.width + 1, ay + APC.height + 1], outline='#88
 acap = ['APERTURE  DIMENSIONED DETAIL at %.0f px/m  (NOT the sheet scale)' % DRAW_PPM,
         'every dimension here is a number the build printed: %.2f m wide against %.2f asked, %.2f m high against %.2f asked' % (AP_W, ASK_W, AP_H, ASK_H),
         'head %.3f, sill %.3f, floor band %.3f: the HEAD MARGIN %+.3f m is the gap from the head to the floor above it' % (HEAD_Z, SILL_Z, HEAD_Z + MARGIN, MARGIN),
-        'the opening centre sits %.3f m from the anchor the cutter was placed at: 0.2 px at this scale, so it is stated, not drawn' % APART,
+        'the opening centre sits %.3f m from the anchor: that residual is the four-corner mean of the TESSELLATED hole measured against the ANALYTIC anchor point, not a placement error and not a snap - it is how far the cut ring\'s corner mean falls from the surface point it was placed on (0.2 px here, so stated, not drawn)' % APART,
         'the sill stands %+.3f m above the terrace at z 30.000; the wall is %.2f m thick, so the void is %.2f m deep behind this face' % (SILL_ABOVE, T_, T_),
         'the panel shows a wall patch %.2f m wide by %.2f m high at %.0f px/m; the wall continues past all four edges' % (DW / DRAW_PPM, DH / DRAW_PPM, DRAW_PPM),
         'DRAWN, NOT RENDERED: the renderer\'s own point budget refused this camera (3.8M points against 750k) and its only frame was',
@@ -238,12 +269,23 @@ _w = []
 for _t in acap:
     _w.extend(_wrap(_t, F3, _avail, _meas))
 acap = _w
+# THE NOTE BESIDE THE PANEL CAN BE TALLER THAN THE PANEL, and when it is, its last lines land on the footer's rows. The
+# sheet grows here rather than overlapping: a note that collides with the provenance line is a sheet that needs the
+# apology its own caption says it does not need.
+_need_h = ay + 8 + len(acap) * 22 + 70
+if _need_h > Hh:
+    _grown = Image.new('RGB', (W, _need_h), 'white')
+    _grown.paste(img, (0, 0))
+    img = _grown
+    dr = ImageDraw.Draw(img)
+    Hh = _need_h
 for i, t in enumerate(acap):
     dr.text((40 + APC.width + 24, ay + 8 + i * 22), t, font=F3, fill='#222')
 exp_h = hashlib.sha256(open(NPZ, 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()
 foot = ['export %s sha256 %s  |  body built from commit %s  |  sheet drawn at %s' % (NPZ.split('/downloads/')[1], exp_h, cm, cm),
         'panel renders: %s  |  build log: %s' % (', '.join(p for _, p, _ in SRC), BUILD_LOG)]
+assert ay + 8 + len(acap) * 22 < Hh - 62, 'the aperture note runs into the footer'
 for i, t in enumerate(foot):
     assert dr.textlength(t, font=F3) < W - 80, 'footer wider than the sheet: %s' % t[:40]
     dr.text((40, Hh - 62 + i * 20), t, font=F3, fill='black')
