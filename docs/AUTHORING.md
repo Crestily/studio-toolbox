@@ -620,3 +620,27 @@ cover, in the same place a reader looks for what it does.
 
 The same rule governs the files it CAN see but only partly: a site the source contains and the run never reaches is a finding, not a
 pass, and it is printed per file (`N checks, M of K sites never ran`) whether or not it refuses the push yet.
+
+## A carrier holds detail only to about six samples per wavelength, and an aliased band is worse than a missing one
+
+A displacement field sampled at a mesh's vertices is not the detail. Between the vertices the surface carries the LINEAR
+INTERPOLATION of those samples, and for a sinusoid that interpolation keeps (sin x / x)^2 of the amplitude, with
+x = pi / (samples per wavelength). Measured on the multires chain (`LOG_multires1.md`, `scripts/multires2_chain.py`), the
+carrier's mean edge against the band's wavelength, and what the surface actually kept:
+
+    band    level  tris   mean edge  samples/wl  amplitude kept  (sin x/x)^2  relative error  correlation
+    0.25    L2     1728   0.11465    2.18        0.658           0.474        0.803           0.599
+    0.25    L3     6912   0.05718    4.37        0.790           0.839        0.295           0.973
+    0.25    L4     27648  0.02857    8.75        0.938           0.958        0.081           0.999
+    0.09    L2     1728   0.11465    0.79        0.663           below Nyq.   1.169           0.055
+    0.09    L3     6912   0.05718    1.57        0.691           below Nyq.   1.064           0.250
+    0.09    L4     27648  0.02857    3.15        0.695           0.709        0.491           0.894
+
+Rule: about six samples per wavelength keeps detail to within ten per cent, so a carrier's edge must be at most a sixth of
+the finest detail's wavelength. Cost follows from the level the band forces, not from the field: the level-2 base cannot hold
+a 0.09 band at any cost, and holding it takes a level-4 carrier (16x the triangles, 17x the time to build and sample).
+
+Corollary, and the reason the hierarchy is worth building at all: a band finer than the carrier can hold is NOT carried at
+lower amplitude. It is ALIASED, which is worse than absent, because it reports a wrong shape instead of a missing one. At
+1.57 samples per wavelength the 0.09 band's relative error is 1.064 with correlation 0.250 - the surface reads as detailed
+and is not - and the amplitude ratio of 0.691 there is noise, not attenuation.

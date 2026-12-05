@@ -132,3 +132,29 @@ Instances:
    raise with that same text). Fixed by printing each order's line before the ladder and catching per order: the same tree then
    reports all six orders, four of which raise and are marked. Consequence: the gate takes 72 s instead of 27 s, and the operand's
    per-order population exists for the first time.
+
+## F6. A test whose assertion is algebraically implied by the construction it tests
+
+A test that cannot fail is not a test, and the dangerous ones do not look vacuous: they compare two quantities the
+construction has already forced to be equal. The tell is not the green line, it is that the assertion holds to rounding on
+every input, including the inputs that should break it. Ask what implementation would make this assertion fail. If the
+answer is none, the number is the identity restated in the language of a measurement.
+
+Test: find the quantity the construction does NOT determine, and assert on that. In a hierarchy that stores detail as a
+per-vertex field and re-applies the same field after a primary-form edit, the recovered field is the stored field by
+algebra - Vd = B + d n, so (Vd - B).n = d - and survival reads amplitude 1.000 and relative error 3e-15 no matter what the
+base can hold. The quantity the construction does not determine is whether the SURFACE has that detail between its
+vertices. On the same three carriers, with the same edit, the representation error reads 1.169, 1.064 and 0.491 where the
+survival test reads 1.000 three times.
+
+### Instances
+1. multires lane, 2026-12-05: Phase 3's Test 3 reported amplitude 1.000 / rel 3e-15 on a level-2 carrier, a level-3 carrier
+   and a level-4 carrier for a detail band whose wavelength the first two cannot represent at all (0.79 and 1.57 samples per
+   wavelength). The test passed a detail the base never carried, because the hierarchy path's recovery is an identity. The
+   representation measure was added beside it and the same three carriers separate cleanly: 1.169 / 1.064 / 0.491. The
+   measurement that mattered had to be a different quantity, not a stricter threshold on the same one.
+
+Companion to F3 and F4, and all three are the same failure at different depths: F3 is a sequence that converges cleanly to
+the wrong limit, F4 is a value that arrives at a limit the formula set rather than the body, F6 is a test that never had a
+limit to reach because its assertion is the construction. All three survive every internal check the method has, and all
+three are caught only by an independent route to the same quantity - a second measure the construction does not determine.

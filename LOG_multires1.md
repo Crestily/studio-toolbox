@@ -262,3 +262,45 @@ PREDICTIONS, stated before the run, so they can be wrong in public:
   - the 0.25 band lands between them, of order 1e-1;
   - the body stays SOLID through the edit, and if `bool1.subtract` is later handed it, the loss record is read as in
     section 5 rather than the verdict alone.
+
+## Level 2's own band, measured on a carrier that can hold it (the phase's claim, without the tautology)
+
+Level 2's fine geometry is the 0.25 band. It was measured at Level 2, whose carrier holds 2.18 samples per wavelength of it,
+so the phase's Level 2 number rested on Test 3 - the tautology this log now records as F6. Re-measured with the
+representation number beside it, on both carriers, same edit, same field:
+
+    carrier  tris   amplitude kept   relative error   correlation   Test 3 survival   field KB   build+sample s
+    L2       1728   0.658            0.803            0.599         1.000 / 3.1e-15   6.77       0.0094
+    L3       6912   0.790            0.295            0.973         1.000 / 3.2e-15   27.02      0.0398
+
+WHAT LEVEL 2 DELIVERS: 66 per cent of its band's amplitude on its own carrier, 79 per cent on the level-3 carrier, for 4.00x
+the triangles and 4.24x the build-and-sample time. Even the level-3 carrier does not reach the ten-per-cent rule (it holds
+4.37 samples per wavelength against the six the rule asks for); a level-4 carrier reaches 94 per cent, at 16x. So the honest
+doc sentence is: Level 2 fine geometry as specified needs a carrier one level denser than the level it is named after, and
+even that carrier loses about a fifth of its amplitude. That is a cost line, not a footnote.
+
+## The boolean rows, characterised precisely: variation at FIXED operand size
+
+The five rows in section 5 differ in what the surface carries, and three of them share one triangle count (27648), which is
+what makes them a comparison rather than three anecdotes:
+
+    27648 tris, no detail          SOLID    2 faces lost, 3 unrecorded (-1.109585e-05)
+    27648 tris, broad + 0.25 bands REFUSED  6 boundary edges
+    27648 tris, all three bands    REFUSED  11 boundary edges
+
+So at a fixed triangle count the boolean degrades monotonically as the surface gains variation: it tolerates a smooth operand
+and refuses a varied one, and the more variation the more boundary edges. That is a statement about SURFACE VARIATION at
+fixed operand size - it says operand size is not the only variable, which is the part the boolean lane may not have. It is
+recorded here as information for that lane, not as a direction: that lane is working a different defect and should not
+switch. The caveat travels with it: one cutter, one place, one density per row, three rows at the top density, and no
+claim about why the retriangulation leaves boundary edges.
+
+## Two things moved out of this log
+
+- F6 in `docs/DEFECT_FAMILIES.md`: a test whose assertion is algebraically implied by the construction it tests, with the
+  rule "ask what implementation would make this assertion fail; if the answer is none it is not a test", and the sibling
+  line tying F3, F4 and F6 together as one failure at three depths, all surviving every internal check and caught only by an
+  independent route to the same quantity.
+- The carrier rule and its table in `docs/AUTHORING.md`: (sin x / x)^2, about six samples per wavelength for ten per cent,
+  a carrier's edge at most a sixth of the finest detail's wavelength, and the corollary that an aliased band is worse than
+  an absent one because it reports a wrong shape instead of a missing one.
