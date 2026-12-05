@@ -154,3 +154,12 @@ core/test_trimbool1.py  # 1.5 s: the trimmed-boundary audit's two controls and i
                         # ON THE RIM. THE CHORD-CROSSING BODY IS THE CONTROL AND IT STILL FAILS: 8 boundary edges, still open, and
                         # the pin asserts that too - the failure was KEPT, not fixed, so neither half can be read alone.
 core/test_fillet_centre.py  # 1 s, 32 checks: the CENTRE-FORM fillet. Corner at a = b = 0 is -R(sec(phi/2) - 1) at 90/75/59.5/45/30 (not the arc point, which is 0), the arc is on the zero set, the field matches a reference that INCLUDES the crease (adds material, removes none), continuity across the cone boundary, THE GUARD (inside both operands = Euclidean min, no solve attempted), a phi above 165 is a named domain refusal, an array caller falls back and the record says p-gradient-approx, blend_report() carries zeros not missing keys and names the form
+core/test_kernel5.py    # 0 s: MODULE 5, continuity across a seam, at a declared order. The six acceptance cases whose
+                        # numbers were written into LOG_kernel.md before the code existed: a 0.5 mm translation reads gap
+                        # 0.500 with the tangents IDENTICAL (ok G1 True, meets G1 False - the reason both flags exist), a
+                        # 12 deg crease reads 12.000 with curvature None and reason 'not measurable', a 1/R -> 0.6/R jump
+                        # reads 40.0 per cent, a FOLD reads 180.000 sign-aware and 0.000000 sign-blind on the same
+                        # geometry (the control, asserted both ways), a correct body is clean, and a reversed
+                        # correspondence reads 88.889 mm or more at EVERY sample with the worst at an end. Also the
+                        # refusals: order never lowered, unequal lengths, n < 3, a seam point outside the parameter box,
+                        # G2 on a patch with no second derivatives, and a patch that reads identically after the call.

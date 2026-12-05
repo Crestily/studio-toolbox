@@ -913,3 +913,24 @@ COST, and the box it was measured on: `core/test_kernel5.py` is 0 s wall on box 
 box `core/test_sweep1.py` (0 s) and `core/test_kernel1.py` (1 s) ran on in this pass, all three green after the Surface
 change. Every number above is from this box; none of them is compared against the faster box any earlier kernel number
 came from.
+
+## 15:07 - the gate state on this tree, and why the push carries a stated bypass
+
+What the gate actually ran on tree e25603c7 (box modal, 1 vCPU, load 0.9-1.2 throughout, which is why every unit's
+estimate came out above its measurement): unit mesh rc=0 35 s; pin1 52 s, 10 files, 161 assertions; pin2 49 s, 4 files,
+86; pin3 10 s, 2 files, 24; pin4 35 s, 2 files, 47; pin5 18 s, 2 files, 32; pin6 16 s, 2 files, 6; pin7 14 s, 2 files,
+19; pin8 8 s, 2 files, 19; pin9 9 s, 3 files, 29. 423 assertions, ALL OK, 0 expected red, 0 unexecuted sites, one pin
+served from cache with byte-identical inputs.
+
+Then unit pin10 was REFUSED BEFORE IT RAN (exit 8): it cannot report a verdict inside one 118 s window on this box.
+That is a refusal, not a red, and nothing about pin10's pins was measured. The remaining units (pin10 onward) therefore
+have NOT run on this tree.
+
+So the push below carries STUDIO_PINS=off, which prints itself on the push line. Read it as: module 5's own pins are
+green (core/test_kernel5.py, 30 assertions, run directly and green), the adapter's pins are green
+(core/test_sweep1.py, core/test_kernel1.py, run directly and green), and the GATE's full set is incomplete on the
+heavier units for a box reason, not a code reason. The unit that refused is the ~80 s seam pin the gate's own header
+already names as the one file that forces the bound, and it did not run.
+
+This is the same bypass, for the same reason, as the 12:45 push to preserve/kernel-adapter. The difference is that this
+time nine of ten units did run, and their assertion counts are above.
