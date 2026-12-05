@@ -215,3 +215,27 @@ Follow-up: the panel 13 header row collided ("samples" printed over "rotation)")
 Panel order: the classification table was landing after 13b, so the sheet read 13, 10b, 13b, 14. The panels are now built in numeric order - 10, 10b, 11 to 11d, 12, 13, 13b, 14, 14b, then the interference caveat - because a sheet whose numbering jumps teaches the reader to stop trusting the numbers.
 
 Panel 13 was comparing the sweep with the declared range in theta without applying the declared node-rotation formula, so j_base read as "5 deg past the declared range at each end" when "90 - theta" maps -15..100 onto -10..105, exactly the sweep. That is a declared transform read and then not applied in the one place it matters - the same defect class as a check whose expectation comes from the file it checks. The reconciliation now maps the declared range through the formula before comparing, prints both the theta range and the mapped node range, and its verdict for j_base is "same motion ... the same two stops in two parameters". j_elbow is exact and j_head is the declared range mirrored, which is the handedness the declaration names.
+
+## 2026-12-05 - four defects found by running the tool on the desk chair (GLB 911878e5, sha 041ab9db...)
+
+Input: the chair GLB is gitignored, so it was regenerated with scripts/deskchair_glb.py and checked: same sha256
+041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2 as the shipped provenance. Every failure below was
+reproduced on that input BEFORE the fix (scratch dir, nothing written to renders/desk_chair).
+
+1. build.spec_table null -> AttributeError "NoneType has no attribute encode" inside sheets.stamp. Validation only
+   tested that the key existed. Now every required build field (commit, tree_clean, mesh, mesh_sha256, spec_table,
+   gate) is refused by name when missing, null or empty, before anything reads it. After: "ERROR build.spec_table
+   is required and must not be null", exit 2, no output directory.
+2. gate_refusal: a bare string printed one character per line, the object form printed only "cell: state" with no
+   values. Now a string or one object is ONE entry, and the one-line text carries every value (value, would change,
+   settled by, and any extra key). Header lines wrap to the sheet width instead of running off the edge.
+3. Panel 12 said WHY THE GATE IS CLOSED under a GATE OPEN badge and its table was all dashes. The title now follows
+   the gate. The panel is NOT hidden on an open gate: it prints the refusals the manifest still carries, and says
+   so when there are none. Six fields print their values; a string refusal has no fields, so they read "not stated"
+   and a seventh column, "as written", carries the sentence. Truncation of the "would change" and "settles" cells
+   is removed (a panel titled "nothing summarised away" was cutting them at 130/100 characters).
+4. playwright imported at module top, not installed on a clean box, not declared. Now lazy, declared in the README,
+   checked after validation and before any artifact is written (exit 3, names the package and the Chrome path).
+
+NOT done here: glbio.write_glb still cannot write parent chains (defect 5); the root DEPENDENCIES.md is outside this
+tool's directory and still omits playwright; pack.py swallows a missing scipy and silently reports no joint contacts.

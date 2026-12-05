@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from glbio import read_glb, read_scene
 from topo import analyze
-from prov import load, validate, sha256, normalise, norm_refusal
+from prov import load, validate, sha256, normalise, norm_refusal, refusal_list, required_errors
 from pack import build_data, write_viewer, world_matrices
 import wall as wallmod
 import sheets
@@ -464,7 +464,12 @@ def joint_classification(scene, J):
 
 
 def main(provp, outdir, name=None):
-    P = load(provp); P, notes = normalise(P)
+    P = load(provp)
+    pre = required_errors(P)
+    if pre:
+        for e in pre: print('ERROR', e)
+        print('contract violated: no artifacts written'); return 2
+    P, notes = normalise(P)
     glb = os.path.join(os.path.dirname(os.path.abspath(provp)), P['build']['mesh'])
     regs, names, tnodes, js = read_glb(glb)
     err, warn = validate(P, glb, names)
@@ -474,6 +479,9 @@ def main(provp, outdir, name=None):
         for e in err: print('ERROR', e)
         print('contract violated: no artifacts written'); return 2
     name = name or os.path.splitext(os.path.basename(glb))[0]; outdir = os.path.abspath(outdir); os.makedirs(outdir, exist_ok=True)
+    miss = sheets.renderer_missing()
+    if miss:
+        print('ERROR', miss); print('cannot render: no artifacts written'); return 3
     scene = read_scene(glb)
     T = spec_table(P, os.path.dirname(os.path.abspath(provp)))
     cpath = os.path.join(os.path.dirname(os.path.abspath(provp)), 'corrections.json')
@@ -499,7 +507,7 @@ def main(provp, outdir, name=None):
     W = wallmod.measure(A)
     P['_notes'] = notes
     P['_tool_commit'] = tool_commit()
-    P['_refusals'] = [norm_refusal(e) for e in (P['build'].get('gate_refusal') or [])]
+    P['_refusals'] = [norm_refusal(e) for e in refusal_list(P['build'].get('gate_refusal'))]
     P['_transform_nodes'] = [t for t in tnodes if t]
     for f in (provp, glb): shutil.copy(f, os.path.join(outdir, 'provenance.json' if f == provp else os.path.basename(glb)))
     vp = os.path.join(outdir, name + '_viewer.html'); D = build_data(P, A, name, scene=scene, joints=J)

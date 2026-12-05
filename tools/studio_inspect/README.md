@@ -24,7 +24,14 @@ writes nothing (exit 2). Otherwise `<outdir>` gets:
     <name>_inspection.json      every number on the sheet, machine readable
     <name>_artifacts.json       sha256 + byte size of every artifact, plus the build block
 
-Needs Python 3 with numpy and Pillow, and Chrome for the renders.
+Needs Python 3 with numpy and Pillow. Rendering the sheets also needs the `playwright` Python package
+(`pip install playwright`) and a Chrome binary at /usr/bin/google-chrome (or set STUDIO_CHROME). scipy is
+used where available for joint-contact detection. The repo-root DEPENDENCIES.md does not list playwright yet
+(it is outside this tool's directory); this README is the declaration until it does.
+
+playwright is imported only when a sheet is drawn, and `run.py` checks for it and for Chrome right after the
+contract validation and before any artifact is written: a missing renderer exits 3 with a message naming what
+to install, and a manifest with a contract error still reports that error on a box with no renderer (exit 2).
 
 ## Contract
 
