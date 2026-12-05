@@ -136,3 +136,17 @@ answer to expect and not a proof for a thicker one - nothing here claims 0.96 is
 - A wall whose thickness varies over the body is not attempted; a wall on a body with a cavity is not attempted.
 - The boolean ran with its own retry policy (4 nudges, re-weld x30 at L4), so its cost includes whatever retries it chose.
 - No physical unit: every length is a model unit and every wall number is a ratio to a measured radius.
+
+### End to end, per density
+
+Every stage clocked separately, the cage built once and counted in each row, nothing counted twice:
+
+    density  cage+search  build  check  subtract  TOTAL s
+    L2             0.064  0.001  0.000     0.106    0.17
+    L3             0.262  0.001  0.001     0.303    0.57
+    L4             0.986  0.003  0.002     8.914    9.91
+
+The chain is not the cost: at L4 the density search (0.98 s) plus build and validation (0.005 s) is a tenth of the run and
+the boolean is 8.91 s of the 9.91. That is where the next hour of work belongs if the chain is going to be used at
+production density - and 8.91 s includes the engine's own 4 nudges and re-weld x30, so it is the retry path's price, not the
+clean pass's.

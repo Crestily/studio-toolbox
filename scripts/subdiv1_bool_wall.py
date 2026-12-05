@@ -70,17 +70,32 @@ def build(bump=None):
 
 
 def main():
+    t_cage = time.time()
     V, Q = build()
+    t_cage = time.time() - t_cage
     diag = SD.cage_check(V, Q)['bbox_diag']
     body = {}
+    timings = {}
     for rel, name in ((1.0 / 50, 'L2'), (1.0 / 200, 'L3'), (1.0 / 800, 'L4')):
+        t0 = time.time()
         r = SD.to_target(V, Q, SD.target_rel(V, Q, rel))
-        Vm, Fm, rv = SD.mesh_at(r['V'], r['Q'], 0)
-        body[name] = (Vm, Fm, rv, r)
-        print('%s: %d tris, volume %.4f, solid %s, chord %.4e' % (name, rv['tris'], rv['volume'], rv['verdict'],
-                                                                r['error']['max']), flush=True)
+        t1 = time.time()
+        Vc, Qc = r['V'], r['Q']
+        t2 = time.time()
+        Vt, Ft = SD.triangles(Vc, Qc)
+        t3 = time.time()
+        rv = bool1.check((Vt, Ft))
+        t4 = time.time()
+        if not (rv['closed'] and rv['manifold']):
+            raise SystemExit('REFUSED: %s limit mesh is not a solid: %s' % (name, rv))
+        body[name] = (Vt, Ft, rv, r)
+        timings[name] = dict(search=t1 - t0, build=(t2 - t1) + (t3 - t2), check=t4 - t3)
+        print('%s: %d tris, volume %.4f, solid %s, chord %.4e, search %.3f s, build %.3f s, check %.3f s'
+              % (name, rv['tris'], rv['volume'], rv['verdict'], r['error']['max'], t1 - t0,
+                 (t2 - t1) + (t3 - t2), t4 - t3), flush=True)
 
     cutter = bool1.box(center=CUTTER['center'], size=CUTTER['size'])
+    sub = {}
     print('')
     print('LINK 3 - subtraction, transverse cutter (box %s, no face coplanar with the body)' % (CUTTER,), flush=True)
     print('body    tris  coplanar same/opposite   near<=1e-3  near<=1e-2   result  tris   volume   balance rel (mc se)      lost  unrec   t s', flush=True)
@@ -93,6 +108,7 @@ def main():
         res, loss = loss_lines(bool1.subtract, (Vm, Fm), cutter)
         dt = time.time() - t0
         rr = bool1.check(res)
+        sub[name] = dt
         ov = overlap_mc((Vm, Fm), cutter)
         expect = rv['volume'] - ov['volume']
         bal = (rr['volume'] - expect) / max(abs(expect), 1e-300)
@@ -102,6 +118,16 @@ def main():
                  rr['tris'], rr['volume'], bal, se, loss['lost'], loss['unrecorded'], dt), flush=True)
         for ln in loss['lines']:
             print('        ENGINE: %s' % ln[:190], flush=True)
+
+    print('')
+    print('END TO END (the cage is built once, %.3f s, and counted in each density; every stage is clocked separately and no '
+          'stage is counted twice)' % t_cage, flush=True)
+    print('density  cage+search  build  check  subtract  TOTAL s', flush=True)
+    for name in ('L2', 'L3', 'L4'):
+        tt = timings[name]
+        print('%-7s  %11.3f  %5.3f  %5.3f  %8.3f  %6.2f'
+              % (name, t_cage + tt['search'], tt['build'], tt['check'], sub[name],
+                 t_cage + tt['search'] + tt['build'] + tt['check'] + sub[name]), flush=True)
 
     Vm, Fm, rv, r = body['L4']
     ztop = float(Vm[:, 2].max())
