@@ -168,6 +168,7 @@ lines = [
     ('jamb points the detector returns, which sit %+.0f mm inside the wall; 426 + %d = %.0f mm. Corrected, not a shortfall.' % (woff * 1000, round(-woff * 1000), depth_wall * 1000), F2),
     ('the cell does not matter here: refining the opening to a 0.148 m nominal / 0.084 m measured cell leaves the depth unchanged at %.3f m' % depth_wall, F2),
     ('facet step 0.98 deg median, 1.00 max at 600 equal-turn samples  |  %d section segments, 1 loop' % len(segs), F2),
+    ('five wall-plane marches (top, bottom, left jamb, right jamb, centre, 0.15 m inset): 0.602 m at every one - scenes/probe_open_twr1.py', F2),
     ('supersedes p47, whose depth label read 426 mm from the jamb chord and whose printed scale was rounded to 1:17 from 1:17.4', F2),
 ]
 for i, (tx, f) in enumerate(lines):
