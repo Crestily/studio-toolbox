@@ -713,8 +713,22 @@ def split_plan(pins, of):
     # floor that shares a unit with anything else can never be re-measured: the unit's sum is refused or killed again and the pin keeps
     # its invented number forever. (Unmeasured pins get the same treatment only until every group has one, because there can be twenty
     # of them; a floor is rare and it is the one that cannot be planned around at all.)
-    _floored = [q for q in pins if _floor_of(q) is not None]
-    _rest = [q for q in pins if _floor_of(q) is None]
+    # A REGISTERED (EXPECTED-RED) TEST ALSO GETS A UNIT OF ITS OWN. It is a parked exam whose cost nobody has measured under load
+    # (core/test_fanbowtie1_body.py: 22 s in its note, over 100 s alone on a loaded box tonight), and sharing a unit with healthy pins
+    # is how a unit planned at ~40 s was killed at its 100 s bound. Alone, its own run is the measurement, like a floor.
+    try:
+        _regs = set(expected_red())
+    except Exception:
+        _regs = set()
+    _floored = [q for q in pins if _floor_of(q) is not None or q in _regs]
+    _rest = [q for q in pins if _floor_of(q) is None and q not in _regs]
+
+    def _res_price(q):
+        _f = _floor_of(q)
+        if _f is not None:
+            return float(_f['seconds'])
+        _c = _cost(q)
+        return float(_c) if _c is not None else float(_measure_price())
     unmeasured = [q for q in _rest if _cost(q) is None]
     heavy = sorted((q for q in _rest if _cost(q) is not None), key=lambda q: -_cost(q))
     groups = [[] for _ in range(max(1, of))]
@@ -722,9 +736,9 @@ def split_plan(pins, of):
     _has_unmeasured = set()
     _reserved = set()          # a unit that holds a floor takes nothing else: that unit is the re-measure
     for _i, _q in enumerate(_floored[:len(groups)]):
-        groups[_i].append(_q); load[_i] += _floor_of(_q)['seconds']; _reserved.add(_i)
+        groups[_i].append(_q); load[_i] += _res_price(_q); _reserved.add(_i)
     for _q in _floored[len(groups):]:      # more floors than units: they queue and the plan says so
-        _i = load.index(min(load)); groups[_i].append(_q); load[_i] += _floor_of(_q)['seconds']
+        _i = load.index(min(load)); groups[_i].append(_q); load[_i] += _res_price(_q)
 
     def _free(cands):
         _f = [k for k in cands if k not in _reserved]
@@ -1097,7 +1111,7 @@ def main(argv):
         # LEAST that bound - a lower bound, not a measurement of the whole run. Recording it is what makes the next plan REFUSE the
         # unit instead of killing it again: the cost that the planner reads has to be the one the box delivered, and the recorded
         # 73 s was from a quieter minute on a box that swings 2.1x on the same binary.
-        _groups, _load, _un = split_plan(gate_set(), of)
+        _groups, _load, _un = split_plan(gate_set() + [r for r in sorted(reg) if r not in gate_set()], of)
         _g = _groups[max(0, min(len(_groups) - 1, grp - 1))]
         _secs = float(args[args.index('--seconds') + 1]) if '--seconds' in args else 0.0
         _cf = _costs_path()
@@ -1131,7 +1145,14 @@ def main(argv):
         return 0
     if mode != 'list':
         pins = expand_items(pins)
-    if mode == 'plan' or of > 1 or explicit_of:
+    _grouped = (mode == 'plan' or of > 1 or explicit_of)
+    if _grouped:
+        # A REGISTERED (EXPECTED-RED) TEST IS PLANNED LIKE ANY OTHER PIN. It used to be appended to EVERY group after the plan was cut,
+        # so each of the --of N units ran it too, unpriced: core/test_fanbowtie1_body.py builds the eagle body (22 s) and every unit paid
+        # for it again, which is how a unit planned at ~40 s ran past a 100 s bound under load (found 08:54: all eight pins of pin1
+        # reported green, then the run sat in the registered test until killed). Now it enters the set BEFORE the split, is priced,
+        # lands in exactly one group, and runs once.
+        pins = pins + [r for r in sorted(reg) if r not in pins]
         groups, load, unmeasured = split_plan(pins, of)
         if mode == 'plan':
             for k, g in enumerate(groups):
@@ -1257,7 +1278,7 @@ def main(argv):
                   'night kills it' % (grp, of, _worst, _est, _sw, _bd), file=sys.stderr, flush=True)
         print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
     for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
-        if p not in pins:
+        if p not in pins and not _grouped:      # (grouped runs already planned it into exactly one unit)
             pins.append(p)
     if mode == 'list':
         print('\n'.join(pins))
