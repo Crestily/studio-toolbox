@@ -817,7 +817,22 @@ def sheet_separation(M, n=120000, factor=SHEET_FACTOR, opposed=SHEET_OPPOSED, se
             j = int(np.argmin(d[opp & (d < thr)]))
             j0, j1 = i0[opp & (d < thr)][j], i1[opp & (d < thr)][j]
             out['thin_at'] = (0.5 * (P[j0] + P[j1])).tolist()
-    out['verdict'] = 'FAIL' if out['n_pairs'] else 'PASS'
+    # A THRESHOLD FINER THAN THE SAMPLE SPACING CANNOT FAIL. A pair at the threshold can sit between two samples and be
+    # stepped over by every one of them, so a PASS on that spacing is a statement about the spacing and not about the mesh.
+    # Measured on the head at h 1.60: threshold 1.600 mm searched at 1.523 mm spacing returned PASS, and an exact
+    # point-to-triangle search (scripts/sheet_min_proved.py, coverage proved by a circumradius lower bound) found a
+    # 0.9099 mm wall in the left ear and a 1.368 mm wall at the left lateral canthus. Two samples per threshold is the
+    # condition for the test to be able to see a pair at its own threshold at all.
+    sp = out['sample_spacing']
+    if out['n_pairs']:
+        out['verdict'] = 'FAIL'
+    elif thr <= 2.0 * sp:
+        out['verdict'] = 'UNPROVEN'
+        out['note'] = ('threshold %.3f mm is not above twice the sample spacing %.3f mm, so a pair at the threshold can '
+                       'sit between two samples and never be seen: this is not a pass. Search exactly '
+                       '(scripts/sheet_min_proved.py) or sample finer than the threshold.' % (thr * 1e3, sp * 1e3))
+    else:
+        out['verdict'] = 'PASS'
     return out
 
 
