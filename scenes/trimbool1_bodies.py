@@ -156,9 +156,9 @@ def main():
     ckE = bool1.check((meshE['V'], meshE['F']))
     say('  operand rebuilt with the TRIMMED BOUNDARY AS MESH EDGES: closed %s, manifold %s, faces %d, volume %.1f mm^3' %
         (ckE.get('closed'), ckE.get('manifold'), len(meshE['F']), bool1.volume((meshE['V'], meshE['F']))))
-    A_m = (meshE['V'], meshE['F'])
+    A_m = (mesh1['V'], mesh1['F'])
     cen = TP1.boundary_xyz().mean(0)
-    bc = (float(cen[0]) + 7.0, float(cen[1]) + 7.0, c1 + 10.0); bs = (18.0, 18.0, 60.0)
+    bc = (float(cen[0]) + 7.3, float(cen[1]) + 7.7, c1 + 10.0); bs = (18.4, 18.6, 60.0)
     Bx = bool1.box(center=bc, size=bs, div=(8, 8, 8))
     t0 = time.time()
     try:
