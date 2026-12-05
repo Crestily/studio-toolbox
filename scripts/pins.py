@@ -132,7 +132,7 @@ def scope_pins(pins, base):
     """
     ch = changed_files(base)
     if ch is None:
-        return pins, [], 'git could not report the change'
+        return pins, [], 'git could not report the change', {q: 'git could not report the change' for q in pins}
     if not ch:
         # THE DIFF AGAINST THE TIP IS EMPTY THE MOMENT A COMMIT LANDS, which made the gate unable to examine a landed commit at all:
         # every pin went out of scope and the run said "GATES COMPLETE (SCOPE EMPTY)" - an honest sentence about an empty diff, and
@@ -147,14 +147,15 @@ def scope_pins(pins, base):
             globals()['_SCOPE_BASE_NOTE'] = ('HEAD^ (the diff against the tip was empty because this commit has landed, so the scope is '
                                              'what the commit itself changed)')
         else:
-            return [], pins, 'nothing changed against %s (and nothing against %s)' % (base, _parent)
+            return [], pins, 'nothing changed against %s (and nothing against %s)' % (base, _parent), {}
     # scripts/pins.txt IS DATA, NOT GATE CODE, and it used to be in this set. That made adding ONE pin line put all 32 pins in scope, so
     # the honest act of adding a pin was the most expensive thing an agent could do and the self-serve rule was unusable in practice.
     # It diffs by LINE now: the tests named on the lines this diff ADDS come into scope, and the file's mere presence drags nothing.
     gate_files = {'scripts/pins.py', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
                   'core/pin_count.py', 'scripts/commit.sh', 'scripts/gate.py'}
     if ch & gate_files:
-        return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
+        return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files)), \
+            {q: 'gate file %s' % ', '.join(sorted(ch & gate_files)) for q in pins}
     ch = set(ch) | _added_pin_lines(base)
     idx = _module_index()
     # names, not paths: a file is 'core/precond1.py' and the module it defines is 'precond1', which is what an import names
@@ -165,7 +166,7 @@ def scope_pins(pins, base):
             if name in idx and name not in seen:
                 seen.add(name)
                 todo.append(name)
-    out, skipped = [], []
+    out, skipped, reasons = [], [], {}
     for pin in pins:
         closure, todo = set(), [pin]
         while todo:
@@ -175,13 +176,23 @@ def scope_pins(pins, base):
                 elif name in idx and name not in closure:
                     closure.add(name)
                     todo.append(idx[name])
-        (out if ('?' in closure or (closure & seen) or pin in ch) else skipped).append(pin)
+        if '?' in closure:
+            out.append(pin)
+            reasons[pin] = 'unresolved import in its closure, so the scope cannot be computed'
+        elif closure & seen:
+            out.append(pin)
+            reasons[pin] = 'closure: %s' % ', '.join(sorted(closure & seen))
+        elif pin in ch:
+            out.append(pin)
+            reasons[pin] = 'the pin file itself'
+        else:
+            skipped.append(pin)
     # NOTHING IN THE DIFF TOUCHES A PIN. Running all 20 anyway would make a docs commit pay 90 s for a test that cannot see it; running
     # nothing silently would be a pass over nothing. So it runs nothing and SAYS SO, on the same line as the pass.
     if not out:
-        return [], pins, 'the diff touches no pin'
+        return [], pins, 'the diff touches no pin', {}
     _note = globals().pop('_SCOPE_BASE_NOTE', None) or ('against %s' % base)
-    return out, skipped, 'changed %s: %s' % (_note, ', '.join(sorted(ch))[:160])
+    return out, skipped, 'changed %s: %s' % (_note, ', '.join(sorted(ch))[:160]), reasons
 
 
 def expected_red():
@@ -306,6 +317,11 @@ def all_pins():
     return sorted(got)
 
 
+# ONE HOME FOR A COST, and the home is the clone's git dir. scripts/pin_costs.json was the old home and it was left in the tree after
+# the move, so it read as the cost store while nothing updated it: it said 17.16 s for core/test_sheet1.py, which measures 5.98 s in
+# scripts/pin_state.json and 6.34 s in the live store. A file that looks like the answer and is stale is worse than no file, so it is
+# DELETED in the same commit as this comment. scripts/pin_state.json is not a second cost home: it records the last run's status and
+# seconds per pin and, from this commit, the load that run was measured at.
 COSTS_FILE = 'pin_costs.json'
 
 
@@ -613,8 +629,10 @@ def _run_once(rel, extra_env=None):
     fires. ZERO SITES is reported too - a file the counter cannot see is not a clean file.
     """
     path = os.path.join(ROOT, rel)
+    _l0 = _load_avg()
     if not os.path.exists(path):
-        return dict(status='missing', last='file not found', seconds=0.0, n=None, parsed=0, sites=0, problems=['file not found'])
+        return dict(status='missing', last='file not found', seconds=0.0, n=None, parsed=0, sites=0, problems=['file not found'],
+                    load=_l0)
     parsed = pinrun.parse_sites(path)
     fd, tmp = tempfile.mkstemp(suffix='.json')
     os.close(fd)
@@ -628,7 +646,7 @@ def _run_once(rel, extra_env=None):
         rc, out = p.returncode, (p.stdout or '') + (p.stderr or '')
     except subprocess.TimeoutExpired:
         return dict(status='timeout', last='no result in %ds' % PER_PIN_TIMEOUT, seconds=float(PER_PIN_TIMEOUT), n=None,
-                    parsed=len(parsed), sites=0, problems=[])
+                    parsed=len(parsed), sites=0, problems=[], load=_l0)
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
     last = lines[-1] if lines else '(no output)'
     # A VERDICT THAT DOES NOT NAME ITS ARM CANNOT BE QUOTED, so it cannot reach a commit. A line whose stripped text STARTS
@@ -679,7 +697,7 @@ def _run_once(rel, extra_env=None):
     return dict(status=status_for(rc, unstated), last=(('ARM UNSTATED: ' + unstated[0][:120]) if unstated else last[:160]),
                 seconds=round(time.time() - t0, 2), got=sorted(got),
                 n=n, parsed=sum(1 for _i, _l, k in parsed if k == 'check'), sites=len(got & {i for i, _l, k in parsed if k == 'check'}),
-                guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems)
+                guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems, load=_l0)
 
 
 PHASED = {
@@ -820,7 +838,8 @@ def run_pin(rel):
         problems.append('phases: %s' % ', '.join('%s=%s' % (ph, r['status']) for ph, r in got))
     return dict(status=status, last=got[-1][1]['last'], seconds=round(sum(r['seconds'] for _ph, r in got), 2),
                 n=sum((r.get('n') or 0) for _ph, r in got), parsed=len(ids), sites=len(union & ids), problems=problems,
-                phases=dict((ph, r['status']) for ph, r in got))
+                phases=dict((ph, r['status']) for ph, r in got),
+                load=max([r.get('load') or 0.0 for _ph, r in got] or [0.0]) or None)
 
 
 def load_state():
@@ -872,10 +891,17 @@ def main(argv):
     scope_note = ''
     scope_skipped = 0
     if base and mode != 'all':
-        pins, _skipped, _why = scope_pins(pins, base)
+        pins, _skipped, _why, _reasons = scope_pins(pins, base)
         scope_skipped = len(_skipped)
         scope_note = '  (scope: %d pins in scope, %d skipped by scope - %s)' % (len(pins), len(_skipped), _why)
         print('SCOPE %d of %d pins in scope, %d skipped - %s' % (len(pins), len(pins) + len(_skipped), len(_skipped), _why), flush=True)
+        # NAME THEM. A count whose members a reader has to reconstruct by hand cannot be argued with: a gate printed "3 pins in scope"
+        # where a hand read of the same diff gave 5, and there was nothing in the output to disagree with. Each in-scope pin prints with
+        # the reason it is in, so a disagreement is a sentence about a named file rather than a number nobody can check.
+        for _p in pins:
+            print('  IN SCOPE  %-34s %s' % (_p, _reasons.get(_p, '')), flush=True)
+        if _skipped:
+            print('  OUT OF SCOPE (%d): %s' % (len(_skipped), ', '.join(_skipped)), flush=True)
     if mode == 'note-timeout':
         # A KILLED UNIT TEACHES THE PLANNER, OR IT TEACHES NOTHING. This unit was killed at its bound, so every pin in it costs AT
         # LEAST that bound - a lower bound, not a measurement of the whole run. Recording it is what makes the next plan REFUSE the

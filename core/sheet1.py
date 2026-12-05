@@ -246,9 +246,47 @@ def _panel_bar(d, x, y, cell, scale, fs, label=True, lines=1):
     return bar
 
 
+PROFILE_KNOBS = ('STUDIO_MIN_DENSITY_M', 'STUDIO_SUBPIXEL_COVERAGE', 'STUDIO_COV_KERNEL')
+
+
+def build_profile_set():
+    """The build-profile knobs that are set in the ENVIRONMENT right now, as 'NAME=value' strings.
+
+    A profile knob changes how much geometry a build makes: STUDIO_MIN_DENSITY_M floors the point spacing, so a subject that is
+    703633 points at the default comes out at 1155 and the build exits 0. Nothing in the output said so, so the number on the sheet
+    read as a full build's number.
+    """
+    out = []
+    for k in PROFILE_KNOBS:
+        v = os.environ.get(k)
+        if v in (None, '', '0'):
+            continue
+        if k == 'STUDIO_COV_KERNEL' and v == '3':      # 3 is the default, so setting it to 3 changes nothing
+            continue
+        out.append('%s=%s' % (k, v))
+    return out
+
+
+def profile_refusal(profile=None):
+    """A sheet that would record numbers from a floored build either SAYS SO or is not written. Returns the refusal text, or None.
+
+    WHY A REFUSAL AND NOT A WARNING: a warning on stderr is read by the agent that ran the build and by nobody who reads the sheet
+    afterwards, and the sheet is what gets quoted. Two ways out, and no third: unset the knob and rebuild, or DECLARE the profile so
+    it goes into the sheet's own title. Declaring it after the fact is not a third way, because the numbers are already made.
+    """
+    set_now = build_profile_set()
+    if not set_now or profile:
+        return None
+    return ('REFUSED: this sheet would record numbers from a build profile (%s), and a floored build is not a full build: the same '
+            'subject is 703633 points at the default and 1155 with a density floor, and the build exits 0 either way. Two ways out, '
+            'and no third: unset %s and rebuild, or pass profile=%r so the profile goes into the sheet title and every reader of the '
+            'sheet sees what made its numbers.'
+            % (', '.join(set_now), set_now[0].split('=')[0], ', '.join(set_now)))
+
+
 def make_sheet(meshes, verdict, path, title='', declared=None, views=None, sections=None,
                cell=CELL, ss=2, cols=2, root=None, commit=None, surfaces=None, insets=None, parts=None,
-               return_info=False, warn_frac=0.2, content_tag=False):
+               return_info=False, warn_frac=0.2, content_tag=False, profile=None):
     """Draw the sheet and save it. Returns (PIL image, scale pixels-per-metre, hash8), plus `info` if return_info.
 
     views:    optional list of (label, R) with R rows = right, up, depth. Default: one view per axis plus ISO.
@@ -263,7 +301,14 @@ def make_sheet(meshes, verdict, path, title='', declared=None, views=None, secti
               the locator rectangle is drawn on the overview in the SAME loop iteration that renders the inset, so the two
               cannot drift.
     parts:    optional dict(total=<n>, parts=[...]) - asserts the merged copy equals the sum of its parts, or refuses.
+    profile:  the build profile the numbers came from, as 'NAME=value'. REQUIRED when a profile knob is set in the environment:
+              see profile_refusal(). Declared, it is appended to the sheet's title, so the sheet carries what made its numbers.
     """
+    _ref = profile_refusal(profile)
+    if _ref:
+        raise SystemExit(_ref)
+    if profile:
+        title = ('%s  [PROFILE %s]' % (title, ', '.join(build_profile_set()) or profile)).strip()
     if isinstance(meshes, tuple):
         meshes = [meshes]
     meshes = [(np.asarray(V, float), np.asarray(F, np.int64)) for V, F in meshes]

@@ -170,10 +170,52 @@ def test_ownership_line_prints_after_the_duplicate_count():
     assert _di and _segs[_di[0] + 1] == "the fold-backs are the geometry's", (
         'ownership must be the segment immediately after the duplicate count: %r' % (_segs[_di[0]:_di[0] + 2],))
 
+def test_build_profile_refusal():
+    """A SHEET THAT WOULD RECORD NUMBERS FROM A FLOORED BUILD EITHER SAYS SO OR IS NOT WRITTEN.
+
+    STUDIO_MIN_DENSITY_M floors the point spacing: the same subject is 703633 points at the default and 1155 with a floor, and the
+    build exits 0 either way. The number then reaches a sheet, and a sheet is what gets quoted, so the knob has to be visible IN the
+    sheet or the sheet has to not exist. Both ways out are asserted here, and so is the default-valued knob, because a guard that
+    fires on the default is a guard everybody learns to unset."""
+    import sheet1
+    _saved = {k: os.environ.get(k) for k in sheet1.PROFILE_KNOBS}
+    try:
+        for k in sheet1.PROFILE_KNOBS:
+            os.environ.pop(k, None)
+        assert sheet1.profile_refusal() is None, 'no knob set, no refusal'
+        os.environ['STUDIO_COV_KERNEL'] = '3'
+        assert sheet1.profile_refusal() is None, 'the DEFAULT value of a knob is not a profile: 3 is what it is when unset'
+        os.environ.pop('STUDIO_COV_KERNEL')
+        os.environ['STUDIO_MIN_DENSITY_M'] = '0.02'
+        _r = sheet1.profile_refusal()
+        assert _r and 'STUDIO_MIN_DENSITY_M=0.02' in _r, 'the refusal must name the knob AND its value: %r' % (_r,)
+        assert 'unset STUDIO_MIN_DENSITY_M' in _r and 'profile=' in _r, (
+            'the refusal must offer exactly the two ways out, and this one offers %r' % (_r,))
+        assert sheet1.profile_refusal('min_density_m=0.02') is None, 'a DECLARED profile is allowed - the sheet carries it'
+        _p = os.path.join(tempfile.mkdtemp(), 'refused.png')
+        _fired = None
+        try:
+            sheet1.make_sheet((V, F), {}, _p, title='t')
+        except SystemExit as e:
+            _fired = str(e)
+        # ONE ASSERTION THAT ALWAYS RUNS, not `assert False` in a branch that only runs when the guard fails: a check site that can
+        # never execute is a check nobody has tested, and it reads as an unexecuted site to the pin counter for exactly that reason.
+        assert _fired and 'STUDIO_MIN_DENSITY_M' in _fired, (
+            'make_sheet wrote a sheet under an undeclared build profile (refusal was %r)' % (_fired,))
+        assert not os.path.exists(_p), 'the refusal must fire BEFORE anything is drawn, so no half-sheet is left on disk'
+    finally:
+        for k, v in _saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 # THE SUMMARY IS THE LAST THING IN THE FILE, NOT THE MIDDLE OF IT. It sat at line 114 while eleven check sites were appended after it,
 # so those sites never executed and the pin was green over them - a green covering 31 of 42 sites is a partial run reported as a pass,
 # which is the same fault as a check whose failure condition nobody can satisfy. Every site below now runs, and so do the two test
 # functions that were only ever DEFINED here.
-for _t in (test_content_tag_names_the_file_after_what_is_in_it, test_ownership_line_prints_after_the_duplicate_count):
+for _t in (test_content_tag_names_the_file_after_what_is_in_it, test_ownership_line_prints_after_the_duplicate_count,
+           test_build_profile_refusal):
     _t()
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

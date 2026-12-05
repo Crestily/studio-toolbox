@@ -1,0 +1,24 @@
+# SCENE REFERENCES: names a scene reaches for that its module does not bind.
+# Read by core/test_scene_refs.py. Every line here is a scene that CANNOT run: the attribute access raises at import.
+# Format: scene  module.name  recorded-YYYY-MM-DD  # note
+# Rules, from the test: a reference not listed here FAILS on the commit that introduces it; a line that no longer occurs
+# FAILS until deleted; a line older than 14 days FAILS, and there is no renewal. Fix the scene, then delete the line.
+# The date is the day the register was opened, not the day the defect was introduced - the defect is older than the
+# register, which is the point: none of these was ever caught by anything.
+_tree5_settings.py       tree5.Scene                    2026-12-05  # the settings dump reads T.Scene; tree5.py has no Scene - helper, route to its owner
+calla.py                 sheet1.ramp                    2026-12-05  # calla samples sheet1.ramp; sheet1 has no ramp
+capital.py               form1.Key                      2026-12-05  # capital reads form1 as a module of names; form1.py is a print script with no names at all
+capital.py               form1.Mass                     2026-12-05  # capital reads form1 as a module of names; form1.py is a print script with no names at all
+capital.py               form1.modes_from_radius        2026-12-05  # capital reads form1 as a module of names; form1.py is a print script with no names at all
+eagle_wing.py            eagle_nest.LAYERS              2026-12-05  # eagle_wing reads eagle_nest.LAYERS; eagle_nest has no LAYERS
+flower_legend.py         sheet1.grid_spacing            2026-12-05  # flower_legend reads sheet1.grid_spacing; sheet1 has no grid_spacing
+flower_legend.py         sheet1.ramp                    2026-12-05  # flower_legend samples sheet1.ramp; sheet1 has no ramp
+flower_legend.py         sheet1.smooth_noise            2026-12-05  # flower_legend reads sheet1.smooth_noise; sheet1 has no smooth_noise
+flower_legend.py         sheet1.violations              2026-12-05  # flower_legend reads sheet1.violations; sheet1 has no violations
+seedhead.py              bend1.blade_spine              2026-12-05  # seedhead reads bend1.blade_spine; bend1 has no blade_spine
+seedhead.py              bend1.flex_from_droop          2026-12-05  # seedhead reads bend1.flex_from_droop; bend1 has no flex_from_droop
+seedhead.py              bend1.gravity_in_frame         2026-12-05  # seedhead reads bend1.gravity_in_frame; bend1 has no gravity_in_frame
+seedhead.py              bend1.ring_halfwidth           2026-12-05  # seedhead reads bend1.ring_halfwidth; bend1 has no ring_halfwidth
+seedhead.py              sheet1.push_apart              2026-12-05  # seedhead reads sheet1.push_apart; sheet1 has no push_apart
+seedhead.py              sheet1.ramp                    2026-12-05  # seedhead samples sheet1.ramp; sheet1 has no ramp
+seedhead.py              sheet1.smooth_noise            2026-12-05  # seedhead reads sheet1.smooth_noise; sheet1 has no smooth_noise

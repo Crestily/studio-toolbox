@@ -2185,3 +2185,45 @@ fresh date."
 
 The one entry this repo had is already gone by the right means: core/test_sheet1.py's eleven sites run now, so its line was deleted rather
 than re-dated.
+
+## 2026-12-05 02:5x - the scene-reference register, and three refusals that were only prints
+
+THE CLASS: a scene reaches for a name its module does not bind. `core/test_scene_refs.py` asks that question statically, because the
+import version of the same question cannot be run: importing one scene BUILDS it, and `import seedhead` and `import twr1` both passed
+25 s and were killed, so 161 scenes is hours. The static check costs 7 s (16-21 s before the module cache: 1149 references were
+re-parsing 200 modules) and finds 17 real misses in scenes other agents own - `seedhead` calling `sheet1.ramp`, `sheet1.smooth_noise`,
+`sheet1.push_apart` and four `bend1.*` names that do not exist, `calla` and `flower_legend` on the same missing `sheet1` names,
+`capital` reading `form1` as a module of names when `form1.py` is a print script with no names at all, `eagle_wing` on
+`eagle_nest.LAYERS`, and `_tree5_settings` on `tree5.Scene`. Two classes are NOT reported and are named in the output instead: a module
+with a module-level `__getattr__` (eagle.py supplies NET/V/F that way, and reporting it is crying wolf about the module's plumbing),
+and a name bound dynamically inside the scene. Seventeen known misses in other agents' scenes is a register, not a red pin, so the
+known set lives in `core/scene_refs_baseline.txt` keyed (scene, module, name) with NO line numbers - scenes are edited every few
+minutes and a line number is a tripwire that fires on every edit. A reference not in it fails on the commit that introduces it; a line
+whose reference no longer occurs fails until deleted; a line older than 14 days fails and there is no renewal. All three paths were
+fired by planting one: a new scene with `S.no_such_name_xyz`, a fake baseline line, and calla.py's line backdated to 2026-11-01.
+
+THE SCOPE LINE NOW NAMES ITS MEMBERS. It printed a count ("3 pins in scope") that a hand read of the same diff disagreed with, and
+there was nothing in the output to argue with. Every in-scope pin now prints with the reason it is in - `the pin file itself`,
+`closure: rail1`, `unresolved import in its closure`, `gate file scripts/pins.py` - and the out-of-scope set prints by name too. A
+disagreement is now a sentence about a named file instead of a number nobody can check.
+
+EVERY RECORDED SECOND CARRIES THE LOAD IT WAS MEASURED AT. `pin_state.json` recorded seconds and status per pin and nothing about the
+box, while the same binary swings 1.29x across this clone. The load is captured in `_run_once` before the pin starts and a phased pin
+carries the worst of its phases.
+
+A SHEET MAY NOT RECORD NUMBERS FROM A FLOORED BUILD. STUDIO_MIN_DENSITY_M floors the point spacing: the same subject is 703633 points
+at the default and 1155 with a floor, and the build exits 0 either way, so the number reaches a sheet and the sheet gets quoted. A
+warning on stderr is read by whoever ran the build and by nobody who reads the sheet afterwards, so `sheet1.make_sheet` REFUSES: the
+two ways out are the knob being unset and the build re-run, or the profile being declared, in which case it goes into the sheet's own
+title. The refusal fires before anything is drawn, so no half-sheet is left on disk. The default value of a knob (STUDIO_COV_KERNEL=3)
+is not a profile, and `core/test_sheet1.py` asserts that too - a guard that fires on the default is a guard everybody learns to unset.
+
+ONE HOME FOR A COST. `scripts/pin_costs.json` was the cost store before the move into the clone's git dir, and it was left on disk
+afterwards, gitignored, never updated: it said 17.16 s for core/test_sheet1.py while the live store said 6.34 s and pin_state said
+5.98 s. A file that looks like the answer and is stale is worse than no file, so it is deleted from this clone. There is no second
+cost home now: the git-dir pin_costs.json is the measurement, pin_state.json is the last run's status.
+
+The zero-assertion refusal needed nothing: a probe that prints ALL OK and `ASSERTIONS EXECUTED: 0` is refused today by the
+`ZERO check sites` / `ZERO ASSERTIONS` branch (it landed in 2f39388 and the parent's ask was already satisfied). This file's own new
+pin had the same fault at first - it printed REFUSED and returned 1, with zero `assert` sites - so its three findings are asserts now,
+because a pin the counter cannot see reads exactly like a pin where everything ran and passed.
