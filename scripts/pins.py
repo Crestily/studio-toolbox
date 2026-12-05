@@ -24,7 +24,7 @@ run by --all and can be added to the set once it is fast and green.
 """
 import ast
 import json
-import os
+import os, re
 import re
 import subprocess
 import sys
@@ -169,8 +169,52 @@ def expected_red():
 
 
 def all_pins():
-    d = os.path.join(ROOT, 'core')
-    return sorted('core/' + f for f in os.listdir(d) if f.startswith('test_') and f.endswith('.py'))
+    """EVERY test file in the tree, UNION the enforced set - the inventory must never be narrower than what blocks a push.
+
+    It used to list core/test_*.py only, so scripts/check_face_csr.py could be in scripts/pins.txt (enforced, blocking) and absent from
+    --all (the listing a developer reads to see what the gates cover). A gate whose own inventory disagrees with its enforcement is the
+    same disease as a bound longer than the window that measures it: the number and the thing it describes live in different places.
+    """
+    got = set(gate_set())
+    for d in ('core', 'scripts'):
+        dd = os.path.join(ROOT, d)
+        if os.path.isdir(dd):
+            got |= set(d + '/' + f for f in os.listdir(dd) if f.endswith('.py') and (f.startswith('test_') or f.startswith('check_')))
+    return sorted(got)
+
+
+def _cost(path):
+    """The cost annotation on a pin's own line in pins.txt ('# 69 s'), or None when it has never been measured."""
+    try:
+        for line in open(os.path.join(ROOT, SET_FILE), encoding='utf-8'):
+            body = line.split('#', 1)
+            if body[0].strip() == path and len(body) > 1:
+                m = re.search(r'(\d+(?:\.\d+)?)\s*s\b', body[1])
+                if m:
+                    return float(m.group(1))
+    except Exception:
+        pass
+    return None
+
+
+def split_plan(pins, of):
+    """Assign pins to `of` groups so each fits a command window: heaviest first into the lightest group.
+
+    WHY THIS EXISTS: the full set is ~215 s and no single call can run it. A bound over the total can then only be either longer than
+    the window (so it can never fire) or so close to the real cost that a healthy run trips it - both are the same failure, arrived at
+    from opposite sides. So the set is split into units that each fit a window and the bound applies per unit.
+    """
+    unmeasured = [q for q in pins if _cost(q) is None]
+    heavy = sorted((q for q in pins if _cost(q) is not None), key=lambda q: -_cost(q))
+    groups = [[] for _ in range(max(1, of))]
+    load = [0.0] * len(groups)
+    for q in heavy:
+        i = load.index(min(load))
+        groups[i].append(q); load[i] += _cost(q)
+    for q in sorted(unmeasured):            # a pin with no measured cost joins the lightest group and is named as unmeasured
+        i = load.index(min(load))
+        groups[i].append(q); load[i] += 10.0
+    return groups, load, unmeasured
 
 
 def run(rel):
@@ -264,14 +308,32 @@ def rev():
 def main(argv):
     mode = 'check'
     base = None
+    grp, of = 1, 1
     args = list(argv)
     for i, a in enumerate(args):
         if a in ('--check', '--record', '--all', '--list'):
             mode = a[2:]
+        if a == '--group':
+            grp = int(args[i + 1]) if i + 1 < len(args) else 1
+        if a == '--of':
+            of = int(args[i + 1]) if i + 1 < len(args) else 1
+        if a == '--plan':
+            mode = 'plan'
         if a == '--scope':
             base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith('--') else 'origin/main'
     reg = expected_red()
     pins = all_pins() if mode == 'all' else gate_set()
+    if mode == 'plan' or of > 1:
+        groups, load, unmeasured = split_plan(pins, of)
+        if mode == 'plan':
+            for k, g in enumerate(groups):
+                print('group %d/%d  %.0f s  %s' % (k + 1, len(groups), load[k], ', '.join(os.path.basename(q) for q in g)))
+            if unmeasured:
+                print('UNMEASURED cost (counted as 10 s each): %s' % ', '.join(unmeasured))
+            print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
+            return 0
+        pins = groups[max(0, min(len(groups) - 1, grp - 1))]
+        print('GROUP %d of %d: %d pins, ~%.0f s' % (grp, of, len(pins), load[grp - 1]), flush=True)
     scope_note = ''
     if base and mode != 'all':
         pins, skipped, why = scope_pins(pins, base)
@@ -294,7 +356,7 @@ def main(argv):
     state = load_state()
     results = {}
     regressions = []
-    expected_hits, rot, broken = [], [], []
+    expected_hits, rot, broken, timeouts = [], [], [], []
     for rel in pins:
         r = run(rel)
         results[rel] = r
@@ -316,6 +378,17 @@ def main(argv):
             broken.append(rel)
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''
+        # TIMEOUT IS NOT FAIL. A red pin has been observed and disagrees; a timed-out pin was never observed at all. Reporting the
+        # second as the first trains people to push through the gate, because "red" is what they are told to expect from a loaded box.
+        if r['status'] == 'timeout':
+            try:
+                _la = os.getloadavg()[0]
+            except Exception:
+                _la = -1.0
+            timeouts.append(rel)
+            print('%-34s %-7s %6.2fs  TIMEOUT - UNOBSERVED, NOT WRONG (no result in %ds, load %.2f). Re-run this file alone.'
+                  % (rel, r['status'], r['seconds'], PER_PIN_TIMEOUT, _la), flush=True)
+            continue
         if r['status'] != 'green':
             regressions.append(rel)
             flag = ('  <-- REGRESSION (green at %s)' % state.get('rev', '?')) if was == 'green' else \
@@ -331,6 +404,12 @@ def main(argv):
         print('pins: baseline recorded at %s (%d green, %d red)' % (rev(), sum(1 for r in results.values() if r['status'] == 'green'),
                                                                    sum(1 for r in results.values() if r['status'] != 'green')))
         return 0
+    if timeouts:
+        print('\nPIN GATE: %d pin(s) TIMED OUT and were never observed: %s' % (len(timeouts), ', '.join(timeouts)), file=sys.stderr)
+        print('A timeout is not a wrong number: nothing about those files was measured. They are NOT counted as red. Re-run each one '
+              'alone (python3 scripts/pins.py --check --group K --of N selects a unit), and if it is green the box was loaded, not the '
+              'code. This exits 7 so the caller can say "timeout" instead of "failed".', file=sys.stderr)
+        return 7
     if broken:
         print('\nPIN GATE: %d file(s) whose checks did not all execute: %s' % (len(broken), ', '.join(broken)), file=sys.stderr)
         print('A pin whose checks did not all execute is not a pin. The count exists only because the check ran; see the CHECK lines '

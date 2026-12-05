@@ -23,3 +23,5 @@ core/test_formcheck1.py   # 69 s: the resolution floor's own pin. Added because 
 core/test_gate_staged.py   # commit-time: the STAGED bytes of a binary this commit adds or changes, before the commit exists
 core/test_slab1_seam.py   # 60-85 s: was registered EXPECTED RED until 9e5dfbb closed the seam; in the set now so it cannot leave the gate
 # core/test_corner_normals.py   # 35.6 s - correct but slow; --all runs it
+
+scripts/check_face_csr.py   # 8.6 s: the exclusion's own pin - the CSR against brute force in MEMBERSHIP on every vertex, pair by pair, because a count agreed while the membership was wrong

@@ -1,0 +1,51 @@
+{
+ "script": "scripts/sheet_min_proved.py",
+ "cell_mm": 1.6,
+ "seed_mm": 1.9334,
+ "seed_source": "the sampled floor: head_sym_v2_report.json sheets.min_separation, an upper bound, not a result",
+ "examined": 36,
+ "n_faces": 308302,
+ "n_verts": 154152,
+ "proved_minimum_mm": 1.2222529036889798,
+ "cells": 0.7639080648056124,
+ "at_mm": [
+  -78.37614417076111,
+  15.399999916553497,
+  -17.400000244379044
+ ],
+ "vertex": 16560,
+ "face": 55646,
+ "regions": {
+  "left canthus": {
+   "mm": 1.3684072554307833,
+   "cells": 0.8552545346442396,
+   "at_mm": [
+    -43.7050424516201,
+    -72.59999960660934,
+    19.40000057220459
+   ],
+   "vertex": 45333
+  },
+  "right canthus": null,
+  "left ear": {
+   "mm": 1.2222529036889798,
+   "cells": 0.7639080648056124,
+   "at_mm": [
+    -78.37614417076111,
+    15.399999916553497,
+    -17.400000244379044
+   ],
+   "vertex": 16560
+  },
+  "right ear": {
+   "mm": 1.854972367111575,
+   "cells": 1.1593577294447344,
+   "at_mm": [
+    78.8584053516388,
+    13.799999840557575,
+    -18.552251160144806
+   ],
+   "vertex": 137832
+  }
+ }
+}

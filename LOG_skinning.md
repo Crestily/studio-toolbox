@@ -2278,3 +2278,29 @@ resolution floor at 800x620 in this framing is about 15 mm, so THE PAIR SHOWS TH
 SHOW THE BOTTOM.
 NOT DONE: the gap measure as closest approach along the corner; the knee's fore-aft width; a fourth and fifth
 root setting to see where the crease count turns.
+
+## The rho-pinned root sweep: the bump at 0.75 was rho's (core/rhopin1.py)
+
+joint_k gains 'jaw': 0.054, so rho is 54.0 mm at every root setting and the sweep moves the jaw's section and
+the reach that follows from it, and nothing else. ONE KNOB: HJAW_ROOTR. A TWO-WAY SPLIT ONLY - rho against
+geometry-plus-reach - because there is no joint-level reach override.
+ setting | rho mm | reach mm | step (0.960,1.530) | (1.020,1.500) | (1.080,1.440) | (0.930,1.560) | over 25 deg / p99
+   1.00   |  54.0  |  301.8   |      46.29         |     30.09      |     42.38      |     32.27      |    4 / 25.8
+   0.75   |  54.0  |  288.0   |      27.96         |     24.85      |     42.38      |     10.65      |   14 / 31.7
+   0.45   |  54.0  |  288.0   |       5.46         |     18.56      |     42.38      |    -24.69      |   20 / 33.9
+(rho 54.0 at all three: the pin holds. reach 301.8 -> 288.0 at the first step and then flat, because
+max(rp, rc, rho) falls from rc 75.45 to rp 72.0 as soon as the root goes under 72 and rp then holds it.)
+P1 CONFIRMED. The proud step reproduces the unpinned sweep exactly at all four stations - the geometry is the
+knob and rho was not touching it. (1.080,1.440) stays 42.38 at every setting, as it must: u ~ 0.6 of the jaw.
+P2 CONFIRMED, AND THIS IS THE ANSWER: with rho held, the crease over 25 deg is 4 -> 14 -> 20 and p99 is
+25.8 -> 31.7 -> 33.9. MONOTONE. The unpinned sequence was 4 -> 25 -> 12 with p99 25.8 -> 36.4 -> 32.6.
+SO THE BUMP AT 0.75 WAS RHO'S: unpinned, rho at 0.75 was 42.4 mm and at 0.45 was 25.5, so the middle setting
+sat at the worst radius; pin rho and the bump disappears and the crease rises smoothly instead.
+WHAT IS LEFT AFTER THE SPLIT: a monotone rise of 4 -> 14 -> 20 edges over 25 deg as the root shrinks. That is
+geometry-plus-reach and it is NOT further identified - the split has two arms and the second arm is still two
+things. Saying "the root sharpens the crease" would be saying more than the run earns.
+THE TRADE, restated with the attribution: shrinking the jaw's root removes the 46 mm proud step (46.29 -> 5.46)
+and the muzzle's inflation (10/12 -> 2/4 mm) and sharpens the cheek's crease in this box (4 -> 20 edges over
+25 deg at pinned rho). The unpinned 0.45 reading of 12 edges is not a better crease than 0.75's 25 - it is a
+different rho. That correction matters because the earlier entry drew 0.45 as better than 0.75 on every axis;
+at a HELD rho it is worse, and the two are not the same comparison.
