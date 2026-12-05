@@ -20,7 +20,11 @@ def plan(spec):
         joint_of_link[j['child']] = j['name']
     joints = []
     for j in spec['joints']:
-        joints.append(dict(name=j['name'], parent=joint_of_link.get(j['parent']), pivot=[float(x) for x in j['origin_m']]))
+        # kind and axis travel in the file, so the GLB says which joint slides and which turns without needing the
+        # spec table beside it. The writer writes them only when declared, so declaring them here is the whole job.
+        joints.append(dict(name=j['name'], parent=joint_of_link.get(j['parent']), pivot=[float(x) for x in j['origin_m']],
+                           kind='prismatic' if j['type'] == 'prismatic' else 'revolute',
+                           axis=[float(x) for x in j['axis']]))
     attach = {}
     for n, p in spec['parts'].items():
         jn = joint_of_link.get(p['link'])
