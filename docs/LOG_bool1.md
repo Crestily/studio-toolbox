@@ -3044,3 +3044,30 @@ KNOWN-RED LIST, so nobody re-derives it: fin, perm, stack, union_step. Three of 
 raised on a mesh the test hands in as a valid solid - and last night's guess that perm and stack were expected error paths is retired:
 they are uncaught exceptions that kill the script. Not touched tonight: pre-existing, outside the window-cutter path, and each needs its
 own cause before it needs a fix.
+
+## 10:09 PM - the nudge ladder, read and measured: a RANDOM direction, so the component along the plane that needs separating is uncontrolled
+
+The ladder, from core/bool1.py 1873: it runs only when the raw result has defects; it draws `off = rng.normal(size=3)` normalised and
+scaled by `1e-5 * scale * (k+1)`, translates OPERAND B by it, re-runs the boolean, keeps the result with fewer defects and stops at zero.
+Seed 7 is rebuilt inside each call, so the sequence is fixed but the DIRECTION IS RANDOM WITH RESPECT TO THE DEFECT.
+
+Measured on the first attempt that the sorted arm and shuffle seed 0 both drew, unit (0.0030, 0.7368, -0.6761) at 4.200e-04 m:
+
+    move along y                       0.309456 mm   <- the 0.3 mm the boundary loop landed at
+    move along x (the coincident normal) 0.001260 mm  <- 333x smaller than the move
+
+The planes that are exactly coincident in this body are the CAVITY'S x planes (x -11.184665454 and x -3.714885862, distance 0.000000000
+m). The nudge separates them by 1.26e-06 m - a new near-coincidence 333 times tighter than the displacement it spent in y - while moving
+the cutter 0.31 mm across the cavity in y. So the retry does not resolve the degeneracy it was called for: it moves the geometry a long
+way in the directions that do not matter and a random, possibly tiny, way in the direction that does.
+
+CONTROL, and it matters for the claim: a SINGLE flush pair (A x[0,1], B x[1,2], shared plane x=1 exactly) unions CLEAN - 20 faces, 0 nm,
+0 flipped, 0 boundary, volume 2.000000000, retries 0. So exact coplanarity on its own does NOT summon the ladder and does not by itself
+produce a defect. The defect needs the many-body merge, and it is the LADDER that then introduces the near-coincidence. Same pair with B
+moved 0.3095 mm in y: clean, 56 faces. So neither the coincidence nor the near-miss is sufficient alone; it is the merge of 176 boxes
+plus the ladder's translation.
+
+THE RULE THIS SUGGESTS, for a night of its own and NOT applied tonight: a retry that translates an operand is legitimate only if its
+displacement along the normal of every exactly-coincident plane it is meant to separate is at least the separation required, and a random
+direction cannot guarantee that. The two candidate answers are (a) refuse when the defect sits on an exact coincidence, or (b) move along
+the coincidence normal instead of a random one. Both are changes that need their own proof. Named, measured, unchanged.
