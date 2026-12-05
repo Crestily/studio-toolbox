@@ -304,6 +304,9 @@ def build(verbose=True):
         runs = [dict(run=_runT, hosts=hostA, src=-1)]
 
     if _MODE_TIPS:
+        # THE INSTRUMENT'S FIRST ROW IS ITS OWN TEST: the vigour comparison is the one threshold this engine
+        # genuinely crosses, so if it is not ranked first the instrument is wrong.
+        print('\n'.join('  ' + _l for _l in B.REC.report().split('\n')))
         _P = np.asarray(_runT['P'], float)
         _sg = np.linalg.norm(_P - _P[np.maximum(_runT['parent'], 0)], axis=1)
         _sg[np.asarray(_runT['parent']) < 0] = 0.0

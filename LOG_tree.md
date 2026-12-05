@@ -1619,3 +1619,20 @@ A "vigour margin" print added at the end of grow_tips emits nothing, though the 
 engine/branch1.py, the function has exactly one return (line 1292, immediately after the print), and the print is
 present in the module source by inspect.getsource. Not resolved in this run. Next run: replace the print with a
 raise-based assertion so a missing line fails the build instead of printing silence.
+
+## engine/thresholds.py: the instrument, and what it says on the real tree
+A general recorder (`engine/thresholds.py`, no tree knowledge): `REC.check(name, value, threshold)` records the
+margin, `REC.report()` prints evaluations, the smallest absolute margin, that margin as a fraction of the threshold,
+how many evaluations came within an order of magnitude, and how many landed past the line, sorted nearest first.
+Wired to the four comparisons on the growth path and printed after growth. Real config:
+
+    comparison                evals  min |margin|  min ratio  within 10x  past
+    grow_tips/vigour_min      11700    3.0e-07       0.00       5871      1314
+    grow_tips/max_order       10386       10         0.71      10386     10386
+    grow_tips/forks_per_tip   10386       93         0.94      10386     10386
+    grow_tips/fork_quantile    1629        0.18       1.8e11        0         0
+
+So the answer to "what limits a lateral's tip count" is the vigour threshold: it is crossed 1314 times and comes
+within an order of magnitude 5871 times. The other three cannot limit anything at this config: order never gets
+closer than 4 to its cap of 14, nf never gets closer than 93 to forks_per_tip's 99, and the fork quantile threshold
+sits eleven orders of magnitude below the accumulated mass, i.e. it is always already satisfied.

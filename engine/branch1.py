@@ -27,6 +27,7 @@ them at growth time.
 Run the self-test:  python3 -m engine.branch1
 """
 import math, os as _os
+from .thresholds import REC
 import numpy as np
 _DEPDBG = bool(_os.environ.get('DEBUG_DEP'))
 from scipy.spatial import cKDTree
@@ -1137,6 +1138,7 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
         nxt = []
         for t in tips:
             i, d, vig, order, acc, fc, nf, travelled, cmass = t
+            REC.check('grow_tips/vigour_min', vig, vigour_min)
             if vig < vigour_min:
                 continue
             out = np.array([P[i][0], P[i][1], 0.0])
@@ -1231,6 +1233,10 @@ def grow_tips(seeds, step=0.12, max_nodes=400000, angle=35.0, angle_order=0.0, a
                 _h = min(0.9995, max(0.0005, travelled / _L))
                 cmass += ((_h ** dep_a) * ((1.0 - _h) ** dep_b) / _B) * (adv / _L)
                 _fl = 0.0 if cmass >= (nf + 0.5) / _n else 1e9
+            if _fl < 1e6:
+                REC.check('grow_tips/fork_quantile', acc, _fl)
+            REC.check('grow_tips/forks_per_tip', nf, forks_per_tip)
+            REC.check('grow_tips/max_order', order, max_order)
             if (acc >= _fl and order < max_order and nf < forks_per_tip
                     and len(P) + 2 < max_nodes):
                 axis = np.cross(d, np.array([0.0, 0.0, 1.0]))
