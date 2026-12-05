@@ -1616,3 +1616,26 @@ READ it receive it.
 
 Identity proof to run: the list of the 32 ok() names, in order, before and after. 32 ok() calls, one assert site inside ok().
 Not the executed count, not the timing.
+
+## survey: does any other pin need a refactor rather than a selector? (21:08, read-only)
+
+Method, so it can be repeated: parse each pin with ast, walk its top-level statements in order, and for every name USED in statement j
+find its last defining statement i; a name is CARRIED when j - i >= 2 (used two or more statements after it was built, with no rebuild
+in between) and statement i is an assignment from a CALL - an object constructed once and read later. A name every section rebuilds
+before using (V, F, M in most files) is not carried, and a selector can phase such a file as it stands.
+
+ANSWER: NO SECOND REFACTOR IS NEEDED FOR THE SET TO CLOSE. formcheck1 is the only pin above the 56 s ceiling (100 s measured), and 22 of
+the 24 pins cost 24 s or less, so they never need phasing at all. formcheck1's carried objects are the ones already listed (M, box, bf,
+rep and the derived F/V/Mc/Mt), 14 of them, which is why it is a refactor and not a selector.
+
+Carried-constructed counts, highest first: scenecache_key 23 (1 s), sheet1 22 (17 s), cap_ellipse 17 (1 s), wall_ray 16 (0 s),
+formcheck1 14 (100 s), gate_staged 11 (0 s), prov1 11 (0 s), liveness1 11 (0 s), refine1 9 (0 s), sheet_min_chunked 9, iso1 8 (3 s),
+formcheck_selfx 8, closure_rays 8, phasebias 8, terminal_radius 8, thresholds 6, meshcount_int32 4, declared_wall 4, ring_at 4,
+window1 2, and ZERO for slab1_seam, check_face_csr, cellalign, precond1.
+
+TWO THINGS THE NUMBERS SAY THAT THE QUESTION DID NOT ASK:
+- the seam scores ZERO carried objects, which is the same property that let it phase by selector: each phase owns its inputs. The law
+  and the measurement agree, which is the first time tonight a rule written down before the measurement predicted its number.
+- the highest carry counts are all in CHEAP files. Carry only forces a refactor when the pin is near the ceiling, so the ordering that
+  matters is cost first (formcheck1 100 s, then seam::b 43 s, sheet1 17 s, check_face_csr 17 s) and carry second. If the box gets
+  slower, the next file to watch is seam::b at 43 s (worst case 90 s, still inside 118 s but with only 28 s of room), not sheet1.
