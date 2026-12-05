@@ -480,3 +480,23 @@ and moved the maximum from 6.5 to 12.0 deg, because the coarser flat left a sing
 flat-to-corner transition - the worst turning is at the transition, not at the apex. A factor of 8 clusters at the flat
 middles as well. Both attempts are recorded so the next one does not repeat them: the target is a uniform step, not a
 dense corner.
+
+**Equal-turn sampler: the bug was radians, and the target is still not met across heights.** First version wrapped
+radian angle differences with a mod-360 rule, which reported 12.56 deg of total turning on a closed loop; converting to
+degrees first gave exactly 360.00. The four invariants now print before anything uses the result (total turning, closure
+gap against a few dense spacings - not zero, since the gap between the last sample and the first IS one spacing - max
+segment against the loop's diameter, min segment against tolerance), and any failure raises.
+
+With the measure = max(share of perimeter, share of turning) per dense segment, at u = 0.5 the resampled loop is nearly
+uniform: 400 samples, segments 0.057 to 0.379 m, facet step median 1.476, p90 1.489, max 1.50 deg. That is the target
+met - on that loop.
+
+It does NOT transfer. The same parameter applied at z = 116.25 gives facet step median 0.008, p90 3.06, max 10.89 deg;
+at z = 3.75, median 0.010, p90 3.18, max 10.73. Uniform theta gives 6.50 at both. So the parameter that equalises the
+step at mid height makes it worse at the top and the bottom, which means the plan's shape is not self-similar across
+height in the way the sampler assumes - a sampler built at one u cannot be reused at another. TURN_EQUAL is therefore
+False and the scene ships uniform theta.
+
+Next attempt must build the parameter per u (the cost is one 8 000-point evaluation per section, which the sweep cannot
+afford at 300 rings unless it is built once per drum) and must verify on the SAME loop it was built from, not on a
+reference loop.

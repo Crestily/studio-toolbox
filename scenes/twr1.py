@@ -147,23 +147,52 @@ def surface_point(u, theta):
 
 
 # ---------------------------------------------------------------- the surface
-def _equal_turn(m, u_ref):
-    """Section parameters spaced at equal turning angle along the plan at u_ref.
+def _equal_turn(m, u_ref, dense=8000):
+    """Section parameters that equalise the FACET STEP, with a segment cap where the plan is straight.
 
-    The plan is the same superellipse at every height, so one parameter set serves every section. Sampling by turning
-    angle is the only choice that makes the facet step uniform: the metric a renderer shows is the normal step between
-    neighbouring faces, and that step IS the turning angle between neighbouring points.
+    Two rules in one loop, because neither alone defines a section. Equal turning increments alone cannot define a
+    straight span: turning is zero along a flat, so the rule places either no points or infinitely many there, and the
+    first attempt at this produced segments from 0.0001 m to 18.9 m on a 90 m loop. Equal arc length alone under-samples
+    the flat-to-corner TRANSITION, which is where the largest facet step actually lives - not at the corner apex, which
+    is what a corner-aware sampler assumes. So each dense segment carries the larger of its share of the perimeter and
+    its share of the total turning, and the samples are placed at equal increments of that measure.
+
+    The four invariants are printed before anything uses the result, because the first version reported 12.6 deg of
+    total turning on a closed convex loop where the answer must be 360, and no other check would have caught it:
+      total turning 360 deg; closure gap no larger than a few dense spacings (the gap between the last sample and the
+      first IS one spacing on a closed loop, so requiring zero here would fail a correct sampler - it did); max segment
+      under the loop's diameter; min segment above tolerance.
     """
-    _dense = 8000
-    _th = np.linspace(0.0, 2.0 * np.pi, _dense, endpoint=False)
+    _th = np.linspace(0.0, 2.0 * np.pi, dense, endpoint=False)
     _P = np.asarray([surface_point(u_ref, t) for t in _th])
     _d = np.diff(np.vstack([_P, _P[:1]]), axis=0)
-    _ang = np.arctan2(_d[:, 1], _d[:, 0])
-    _turn = np.abs((np.diff(np.r_[_ang, _ang[0]]) + 180.0) % 360.0 - 180.0)
-    _cum = np.r_[0.0, np.cumsum(_turn)[:-1]]
-    _total = _cum[-1] + _turn[-1]
-    _targets = np.linspace(0.0, _total, m, endpoint=False)
-    return np.interp(_targets, _cum, _th), _total
+    _L = np.linalg.norm(_d, axis=1)
+    _ang = np.degrees(np.arctan2(_d[:, 1], _d[:, 0]))     # DEGREES: the wrap below is mod 360, and feeding it
+    _turn = np.abs((np.diff(np.r_[_ang, _ang[0]]) + 180.0) % 360.0 - 180.0)   # radians is what returned 12.56 deg
+    _tot_turn = float(_turn.sum())
+    _per = float(_L.sum())
+    _closure = float(np.linalg.norm(_P[-1] - _P[0]))
+    _dia = float(np.ptp(_P[:, :2], axis=0).max())
+    _w = np.maximum(_L / _per, _turn / max(_tot_turn, 1e-12))
+    _cum = np.r_[0.0, np.cumsum(_w)]
+    _targets = np.linspace(0.0, _cum[-1], m, endpoint=False)
+    _t = np.interp(_targets, _cum, np.r_[_th, _th[0] + 2.0 * np.pi])
+    # the resampled loop's own invariants
+    _Q = np.asarray([surface_point(u_ref, x) for x in _t])
+    _dq = np.diff(np.vstack([_Q, _Q[:1]]), axis=0)
+    _lq = np.linalg.norm(_dq, axis=1)
+    _aq = np.degrees(np.arctan2(_dq[:, 1], _dq[:, 0]))
+    _st = np.abs((np.diff(np.r_[_aq, _aq[0]]) + 180.0) % 360.0 - 180.0)
+    print('[section] equal-turn: dense total turning %.2f deg (must be 360), closure error %.2e m, perimeter %.2f m, '
+          'diameter %.2f m' % (_tot_turn, _closure, _per, _dia))
+    print('[section] equal-turn result: %d samples, segment min %.4f med %.4f max %.4f m, facet step med %.3f '
+          'p90 %.3f max %.2f deg'
+          % (m, _lq.min(), float(np.median(_lq)), _lq.max(), float(np.median(_st)),
+             float(np.percentile(_st, 90)), float(_st.max())))
+    if abs(_tot_turn - 360.0) > 1.0 or _closure > 3.0 * (_per / dense) or _lq.max() > _dia or _lq.min() < 1e-4:
+        raise ValueError('equal-turn: sampler did not produce a loop (turning %.2f, closure %.2e, seg %.4f..%.4f)'
+                         % (_tot_turn, _closure, _lq.min(), _lq.max()))
+    return np.mod(_t, 2.0 * np.pi), _tot_turn
 
 
 _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
