@@ -33,7 +33,9 @@ def build_data(P, A, name, scene=None, joints=None):
     ids = [r['id'] for r in P['regions']]; ridx = {rid: i for i, rid in enumerate(ids)}
     D = {'name': name, 'build': P['build'], 'notes': P.get('_notes', []), 'tool': P.get('_tool_commit', ''),
          'refusals': P.get('_refusals', []), 'bbox': A['bbox'], 'centre': c.tolist(), 'scale': s,
-         'tris': A['tris'], 'verts': A['verts'], 'regions': [], 'joints': joints or [], 'nodes': []}
+         'tris': A['tris'], 'verts': A['verts'], 'regions': [], 'joints': joints or [], 'nodes': [],
+         'counts': {'sharp': A.get('n_sharp'), 'open': A['boundary_edges'], 'nonman': A['nonmanifold_edges'],
+                    'inconsistent': A['inconsistent_edges']}}
     for r in P['regions']:
         d = dict(r); d['tris'] = A['regions'].get(r['id'], {}).get('tris', 0); D['regions'].append(d)
 

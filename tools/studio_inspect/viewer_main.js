@@ -224,8 +224,30 @@ function selfCheck(){
     caught a matrix applied in the wrong space, and it costs one frame at load */
  computeWorld();let worst=0;
  for(const p of parts){const m=partM(p);for(let i=0;i<16;i++){const want=(i%5===0)?1:0;worst=Math.max(worst,Math.abs(m[i]-want));}}
- if(worst>1e-6){const e=document.getElementById('msg');if(e){e.textContent='VIEWER SELF-CHECK FAILED: at the built pose a part matrix is not the identity (worst element off by '+worst.toFixed(4)+'), so the pose will not be trustworthy. Do not read the geometry off this page.';e.style.display='flex';}}
- return worst;
+ const fails=[];
+ if(worst>1e-6) fails.push('at the built pose a part matrix is not the identity (worst element off by '+worst.toFixed(4)+')');
+ /* second assertion: move ONE joint and require that exactly the parts downstream of it change.
+    This catches a wrong parent, a wrong child and a matrix applied to the wrong subtree, all of
+    which pass the identity check at the built pose. */
+ const N=D.nodes||[];
+ if(N.length){
+  const sub=ni=>{const out=new Set([ni]);let ch=true;while(ch){ch=false;for(let i=0;i<N.length;i++){if(out.has(i))continue;if(out.has(N[i].parent)){out.add(i);ch=true;}}}return out;};
+  const key=()=>parts.map(p=>{const m=partM(p);return p.rid+':'+p.comp+':'+Array.from(m).map(v=>v.toFixed(6)).join(',');});
+  const base=key();
+  for(const j of (D.joints||[])){
+   const ni=N.findIndex(n=>n.name===j.node); if(ni<0) continue;
+   const save=JOINT[j.node].val;
+   let probe=j.pose+30; if(probe>j.max) probe=j.pose-30; if(probe<j.min) probe=j.max;
+   JOINT[j.node].val=probe; computeWorld();
+   const now=key(), down=sub(ni);
+   parts.forEach((p,i)=>{const moved=now[i]!==base[i], should=down.has(p.node);
+    if(moved&&!should) fails.push(j.node+' moved '+p.rid+' which is not downstream of it');
+    if(!moved&&should) fails.push(j.node+' did not move '+p.rid+' which is downstream of it');});
+   JOINT[j.node].val=save; computeWorld();
+  }
+ }
+ if(fails.length){const e=document.getElementById('msg');if(e){e.textContent='VIEWER SELF-CHECK FAILED: '+fails.slice(0,4).join('; ')+'. The pose on this page cannot be trusted, so do not read geometry off it.';e.style.display='flex';}}
+ return fails.length;
 }
 /* overlays live in each region's own frame: D.overlays_by_region[rid][kind] */
 const ovr={};
@@ -308,7 +330,9 @@ function panel(){const P=document.getElementById('panel');let h='<div style="dis
  document.getElementById('pn').onclick=()=>{P.querySelectorAll('input[data-r]').forEach(i=>{i.checked=false;vis[i.dataset.r]=false});draw();};}
 function info(){const lo=D.bbox[0],hi=D.bbox[1];
  document.getElementById('ro').textContent=fmt(D.tris)+' triangles   '+fmt(D.verts)+' vertices   full resolution';
- document.getElementById('nt').textContent='bbox  x '+(hi[0]-lo[0]).toFixed(4)+'   y '+(hi[1]-lo[1]).toFixed(4)+'   z '+(hi[2]-lo[2]).toFixed(4)+' m';}
+ document.getElementById('nt').textContent='bbox  x '+(hi[0]-lo[0]).toFixed(4)+'   y '+(hi[1]-lo[1]).toFixed(4)+'   z '+(hi[2]-lo[2]).toFixed(4)+' m';
+ const C=D.counts;
+ if(C) document.getElementById('nt').textContent+='   sharp '+fmt(C.sharp||0)+'  open '+fmt(C.open||0)+'  non-manifold '+fmt(C.nonman||0)+'  AT THE BUILT POSE (an edge count without its pose means nothing: the same body reads 128 built and 2 at base -15 / elbow 90 / head 30)';}
 const tg=(id,k)=>{const b=document.getElementById(id);b.onclick=()=>{S[k]=!S[k];b.classList.toggle('on',S[k]);draw();};};
 if(!SHOT||true){
  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goTo(b.dataset.v,false));
