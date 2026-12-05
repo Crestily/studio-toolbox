@@ -2687,3 +2687,32 @@ WHAT IS STILL TRUE:
 
 The margin edit was NOT committed (saved at /tmp/margin_attempt.patch); the tree is back at 577b4b8 plus this log entry. The refusal half of
 that edit (declaring depth and wall together) is still a real defect and still worth doing, but it is a cleanup, not a fix for this.
+
+## 8:43 PM - THE FAILING CALL IS MASS 2, and every experiment before this one was run on a tuple that is not the building's
+
+Wrapped adv1.windows so the build prints the call before making it, then raised out of the wrapper so the print survives:
+
+    CALL 1  v = (-7.449775657921024, -5.076400847507692, 3.9748897961910883, 13.380570622733995, 52.0, 84.0)
+            wall 0.24  depth 0.24  mod 2.4  floor 4.2  w 2.1  h 3.6  zfill 0.86  group 0  pier 0  stagger 0
+    RAISED  bool1.union_many: step at level 7, after 104.0 s, in adv1.py:341 `B.run('subtract', block, tool)`
+
+So mass 2's windows call IS the first and IS the one that dies, and the build dies in it at 104 s.
+
+AND THE STANDALONE CALL WITH THAT EXACT TUPLE RAISES TOO - 104.2 s, level 7, the same message. There was never a difference between the
+build and a standalone call. What differed was MY TUPLE: every script tonight passed (-7.4498, -5.0764, 3.9749, -13.3806, 52, 84), which is the
+live tuple printed to four decimals. The live values differ in the fifth: cx -7.449775657921024, cy -5.076400847507692, hx 3.9748897961910883,
+hy 13.380570622733995. With the rounded tuple the call is CLEAN in 45 s; with the real one it RAISES in 104 s.
+
+THEREFORE, VOID AS MEASUREMENTS OF THIS DEFECT:
+  - "depth 0.240 raises, 0.242 and 0.238 build clean" (the margin sweep) - all three ran on the rounded tuple
+  - the cavity move to 0.242 (3160 faces, membrane) - rounded tuple
+  - the exterior-vertex comparison 0.238 against 0.242 - rounded tuple, so it says nothing about the real building
+  - the "the margin makes it worse" retraction - also rounded tuple
+None of them were wrong arithmetic; they were arithmetic on a different building. The sliver coordinates, the plane coincidences and the 27
+boundary edges all come from the REAL build, so those stand.
+
+LAW, and it is the third of the same family tonight: A NUMBER PRINTED ROUNDED IS NOT THE NUMBER THAT WAS USED. The 2e-5 m difference between
+cx -7.4498 and cx -7.449775657921024 is what decides the boolean, and printing to four decimals threw exactly that away.
+
+NEXT, and it is now a clean one-variable experiment: re-run the margin and cavity sweeps on the EXACT tuple above (44.9 s clean, 104 s raise per
+arm), and only then say anything about a fix.
