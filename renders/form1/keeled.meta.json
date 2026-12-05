@@ -1,0 +1,16 @@
+{
+ "keeled": {
+  "form1_sha256": "761fdfea3201ed351f75c54c38dbdcdbe14545f1c43a7b2612f9809f1a9ca53f",
+  "test_sha256": "8997151089fd36f9ebfc2707a77247f3e47d2ccd3dfdaf6771020ccd0a0b5c6b",
+  "h": 0.006,
+  "k": 0.01
+ },
+ "keeled_V_sha256": "daaf35165c14d36b9d045c04c86729fc78d911d00f7357d64d55e2d7c7184a16",
+ "unkeeled": {
+  "form1_sha256": "761fdfea3201ed351f75c54c38dbdcdbe14545f1c43a7b2612f9809f1a9ca53f",
+  "test_sha256": "8997151089fd36f9ebfc2707a77247f3e47d2ccd3dfdaf6771020ccd0a0b5c6b",
+  "h": 0.006,
+  "k": 0.01
+ },
+ "unkeeled_V_sha256": "ad5368809e100acd6511fd2549b06352e0c1e92ac8ab4df94cc636a020f5dc03"
+}

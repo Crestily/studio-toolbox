@@ -121,3 +121,4 @@ core/test_multires4.py    # 17.0 s: Phase 3 level 3, the carrier the six-sample 
                           # 8.89e-14, amplitude 1.000) with the representation number 0.151 sitting beside it, and both bodies SOLID -
                           # so the pin asserts the two numbers TOGETHER, because either alone reads as a clean bill. 442,368 tris is
                           # exactly 256x the 1,728-triangle level-2 base: level 3 detail does not come at level 3's size.
+core/test_form1.py                 # 29 s with the mesh fixtures current (105 s if the pair has to be rebuilt): the mass library own pin, and the resolution floor vocabulary control - a spacing above half the threshold must answer UNPROVEN. This file was outside the gate when 1acaf8c replaced form1.py with a print script and broke eight consumers.

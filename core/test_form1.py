@@ -13,6 +13,59 @@ import formcheck1 as K
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'renders', 'form1')
 
+FIXTURE_META = os.path.join(OUT, 'keeled.meta.json')
+
+
+def _sha_file(path):
+    import hashlib
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+
+
+def _sha_array(A):
+    import hashlib
+    return hashlib.sha256(np.ascontiguousarray(A, np.float64).tobytes()).hexdigest()
+
+
+def _fixture_key(h, k):
+    """WHAT MAKES A FIXTURE STALE: the library that builds the mass, this file that defines it, and the two numbers."""
+    return dict(form1_sha256=_sha_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'form1.py')),
+                test_sha256=_sha_file(os.path.abspath(__file__)), h=h, k=k)
+
+
+def fixture(name, mass, h, k):
+    """THE MESH IS A FIXTURE; THE INSTRUMENT CHECKS ARE THE TEST. Building it is 105 s at h = 6 mm - all of this file's cost,
+    and the reason it could not live in a pin set three agents share, while every check below is seconds. So the mesh is loaded
+    when it is current and REBUILT when it is not, keyed on the library, this file and (h, k): the pattern
+    renders/form1/freeform.npz already uses, with the npz's own hash checked so a file edited by hand cannot pass as the one
+    the meta names. A fixture that outlives its generator is worse than no fixture. A rebuild of the pair costs about 3.5
+    minutes, so do it once and commit the npz with the change that invalidated it."""
+    path = os.path.join(OUT, name + '.npz')
+    key = _fixture_key(h, k)
+    try:
+        import json
+        meta = json.load(open(FIXTURE_META))
+        if meta.get(name) == key:
+            z = np.load(path)
+            V, Fc = np.asarray(z['V'], float), np.asarray(z['F'], int)
+            assert _sha_array(V) == meta.get(name + '_V_sha256'), '%s.npz does not match its meta' % name
+            print('  fixture %s is current: %d verts (h %.4g, k %.4g), form1 %s, this test %s'
+                  % (name, len(V), h, k, key['form1_sha256'][:12], key['test_sha256'][:12]))
+            return V, Fc
+    except FileNotFoundError:
+        pass
+    V, Fc = mass.mesh(h=h, k=k)
+    np.savez(path, V=V, F=Fc)
+    import json
+    try:
+        meta = json.load(open(FIXTURE_META))
+    except Exception:
+        meta = {}
+    meta[name] = key
+    meta[name + '_V_sha256'] = _sha_array(V)
+    json.dump(meta, open(FIXTURE_META, 'w'), indent=1)
+    print('  fixture %s REBUILT from scratch: %d verts (a rebuild of the pair is about 3.5 minutes)' % (name, len(V)))
+    return V, Fc
+
 SPINE = np.array([[0.00, 0.00, 0.00],
                   [0.30, 0.03, 0.05],
                   [0.62, -0.02, 0.02],
@@ -102,11 +155,9 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     res = dict(modes=check_modes(), fade=check_fade(), roll=check_roll_axis())
     mA, mB = masses()
-    V, Fc = mA.mesh(h=0.006, k=0.01)
-    np.savez(os.path.join(OUT, 'keeled.npz'), V=V, F=Fc)
+    V, Fc = fixture('keeled', mA, 0.006, 0.01)
     repA, MA = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis=(1, 0, 0), out_prefix=os.path.join(OUT, 'keeled'), title='keeled mass, keel fades 45% to 100%, w!=h')
-    V, Fc = mB.mesh(h=0.006, k=0.01)
-    np.savez(os.path.join(OUT, 'unkeeled.npz'), V=V, F=Fc)
+    V, Fc = fixture('unkeeled', mB, 0.006, 0.01)
     repB, MB = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis=(1, 0, 0), out_prefix=os.path.join(OUT, 'unkeeled'), title='unkeeled mass on the same spine')
     res['keeled'] = dict(vertices=repA['mesh']['vertices'], closed=repA['mesh']['closed'], flags=repA['flags'],
                          folds=len(repA['creases'].get('folds', [])), crease_chains=len(repA['creases'].get('chains', [])),
@@ -124,7 +175,37 @@ def main():
     for nm, rep in (('keeled', repA), ('unkeeled', repB)):
         assert rep['mesh']['closed'], '%s mesh is not closed' % nm
         assert rep['verdict']['fold_backs'] == 'PASS', (nm, rep['creases'].get('folds'))
-        assert rep['verdict']['resolution_floor'] == 'PASS', (nm, rep['sheets'])
+        # THE RESOLUTION FLOOR IS A DECISION BETWEEN TWO NUMBERS, SO THIS ASSERTS THE DECISION AND CARRIES BOTH NUMBERS.
+        # Asserting the word alone cannot tell "no thin wall here" from "this search could not have seen one": both arrive as
+        # one word, and on 2026-12-04 the instrument began saying UNPROVEN for the second case with the mesh unchanged, so an
+        # assertion pinned to PASS fails on a change of vocabulary and reads as a regression in the body.
+        fl = rep['sheets']
+        _thr, _sp = fl['threshold'], fl.get('sample_spacing')
+        _where = '%s: threshold %.3f mm, spacing %s mm, %d pairs' % (
+            nm, 1e3 * _thr, ('n/a' if _sp is None else '%.3f' % (1e3 * _sp)), fl.get('n_pairs') or 0)
+        if fl.get('not_meaningful'):
+            assert fl['verdict'] == 'PASS', _where
+        elif fl.get('n_pairs'):
+            assert fl['verdict'] == 'FAIL' and fl['min_separation'] < _thr, _where
+        elif _thr > 2.0 * _sp:
+            assert fl['verdict'] == 'PASS', _where
+        else:
+            assert fl['verdict'] == 'UNPROVEN', _where
+        res[nm]['floor'] = dict(verdict=fl['verdict'], threshold_mm=round(1e3 * _thr, 3),
+                                spacing_mm=(None if _sp is None else round(1e3 * _sp, 3)), pairs=fl.get('n_pairs') or 0)
+    # THE VOCABULARY CONTROL, WITHOUT WHICH THE ASSERTION ABOVE IS NOT A TEST OF THE INSTRUMENT. Same mesh, same threshold,
+    # sampled so coarsely that two samples cannot fall inside one threshold: the honest answer is UNPROVEN, and the instrument
+    # as it stood before 2026-12-04 answered PASS for exactly this case because it had only two words. THIS ASSERTION FAILS ON
+    # THAT INSTRUMENT, which is the only reason to believe it tests anything.
+    _coarse = K.sheet_separation(MA, n=2000)
+    assert not _coarse.get('not_meaningful'), 'the control mesh is too coarse for a cell-relative thinness test to say anything'
+    _cw = ('coarse control: threshold %.3f mm, spacing %.3f mm, %d pairs, verdict %s' % (
+        1e3 * _coarse['threshold'], 1e3 * _coarse['sample_spacing'], _coarse.get('n_pairs') or 0, _coarse['verdict']))
+    assert 2.0 * _coarse['sample_spacing'] >= _coarse['threshold'], _cw
+    assert not _coarse.get('n_pairs'), _cw
+    assert _coarse['verdict'] == 'UNPROVEN', _cw
+    res['floor_control'] = dict(verdict=_coarse['verdict'], threshold_mm=round(1e3 * _coarse['threshold'], 3),
+                                spacing_mm=round(1e3 * _coarse['sample_spacing'], 3), n=2000)
     chA = repA['creases']['chains']
     full = [c for c in chA if c['centroid'][0] < 0.45]
     fade = [c for c in chA if c['centroid'][0] > 0.50]

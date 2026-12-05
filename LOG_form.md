@@ -1547,3 +1547,31 @@ AND IT IS NOT PINNED FOR A SECOND REASON THAT IS NOT ABOUT THIS LINE: it takes 5
 that slow cannot live in a gate three agents share. The fix is to make it fast or to pin the cheap part, not to pin it as it is.
 The break it would have caught is caught in under a second by the toolbox agent's check that refuses a commit removing a name
 something imports - that is the fast path and it is in flight.
+
+## 10:10 core/test_form1.py:127 - WHAT IT WAS DOING WRONG, AND THE CONTROL THAT MAKES IT A TEST
+
+IN ONE SENTENCE: it asserted a verdict WORD for a decision the test never looked at - the resolution floor is decided by
+comparing its threshold against its own sample spacing, and an assertion on "PASS" cannot tell "there is no thin wall here"
+from "this search could not have seen one", so on 2026-12-04 when the instrument learned to say UNPROVEN for the second case
+the test would have failed on a body that had not changed, and read as a mesh regression.
+
+WHAT IT DOES NOW: it asserts the decision, branch by branch, and carries both numbers in the failure message -
+not_meaningful -> PASS, pairs found -> FAIL with min_separation under the threshold, threshold above twice the spacing ->
+PASS, otherwise UNPROVEN. The two fixture bodies land at threshold 6.007 mm against spacing 2.982 mm (keeled) and 6.010
+against 2.856 (unkeeled), so the keeled body clears the two-sample condition by 0.043 mm - it was one vocabulary change away
+from being read as a failure, which is exactly the fault.
+
+AND THE CONTROL, WITHOUT WHICH THE ASSERTION ABOVE TESTS NOTHING: the same mesh, same threshold, sampled at n = 2000 so the
+spacing is 23.099 mm against a 6.007 mm threshold, must answer UNPROVEN. It does. THIS ASSERTION FAILS ON THE INSTRUMENT AS IT
+STOOD BEFORE 9708126, because that instrument had only PASS and FAIL and returned PASS for exactly this case - the word did not
+exist in the file. That is the only reason to believe the test tests anything.
+
+WHY IT COULD NOT BE PINNED BEFORE: 105 s of the file's 114 s was mA.mesh(h=0.006, k=0.01) - one mesh build. Every instrument
+check on it is seconds. So the mesh is a FIXTURE now: renders/form1/keeled.npz and unkeeled.npz, both already committed, loaded
+when current and REBUILT when not, keyed on the sha256 of core/form1.py, the sha256 of this test file and (h, k), with the
+npz's own V hash checked so a hand-edited file cannot pass as the one the meta names - the pattern renders/form1/freeform.npz
+already uses. The file now runs in 29 s and joins scripts/pins.txt.
+NOTE ON THE FIXTURES' PEDIGREE: the two npz files were built before the meta existed (keeled at 10:07 today, unkeeled at 16:07
+yesterday), from the same library content - form1.py was restored byte for byte from 1acaf8c^ at 03:02 - and masses() has not
+changed. The meta's V hashes prove the files are the ones named. Delete renders/form1/keeled.meta.json and the pair rebuilds
+from scratch in about 3.5 minutes if anyone wants that proof instead of this one.
