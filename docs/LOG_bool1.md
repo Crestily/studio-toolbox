@@ -3071,3 +3071,35 @@ THE RULE THIS SUGGESTS, for a night of its own and NOT applied tonight: a retry 
 displacement along the normal of every exactly-coincident plane it is meant to separate is at least the separation required, and a random
 direction cannot guarantee that. The two candidate answers are (a) refuse when the defect sits on an exact coincidence, or (b) move along
 the coincidence normal instead of a random one. Both are changes that need their own proof. Named, measured, unchanged.
+
+## 10:11 PM - CORRECTION: the failing node is 175 cutters AND THE HOLLOWING BLOCK, and the failing merge is cutters-union vs block-union
+
+At 9:12 PM I reported the level 7 node as "176 operands, EVERY ONE A 12-FACE BOX, no large operand". The face count was right and the
+conclusion was wrong: a window cutter and the entire cavity block are BOTH 12-face boxes. Measured on the captured operand list:
+
+    176 operands, distinct face counts: [12]
+    175 of them have bbox volume 1.8144 m3 exactly (one-bay, one-row window cutters)
+    1 of them (op 175) has bbox volume 6187.8 m3: lo (-11.185, -18.217, 52.24) hi (-3.715, 8.064, 83.76) - THE HOLLOWING BLOCK
+
+So the population is 175 cutters plus the block they cut, which is the boolean the toolbox exists to do. "No large operand" was an
+inference from face count, and face count cannot see size. Third time tonight that a partial view was reported as the whole - the band
+grid, the 4-dp print, the 3-of-176 operand order, and now a 12-face box that is 6188 m3.
+
+## 10:10 PM - MINIMAL REPRODUCTION CAPTURED: two meshes, 70 s, 27 boundary edges
+
+The level 7 step's two operands are now a fixture: tests/data/bool1_final_merge_pair.npz (captured by wrapping union and pickling the
+first pair with more than 1000 faces each, /tmp/halves.py).
+
+    A: 1536 faces, 232.243200 m3, lo (-11.4247, -18.2906, 52.4857) hi (-3.4749, 8.1378, 83.5143)   <- the 88-cutter union
+    B: 1850 faces, 6273.104220 m3, lo (-11.1847, -18.4570, 52.2397) hi (-3.4749, 8.1378, 83.7597)  <- the block's union
+    union(A, B, allow_defect=True) -> 5389 faces, 0 nm, 0 flipped, 27 BOUNDARY edges, retries 4, 70.3 s
+
+    4 bad edge sites:
+      (-3.710663, -17.696709, 61.628571)  edge 1.040e+00
+      (-3.710663, -17.663966, 61.628571)  edge 1.105e+00
+      (-3.714891, -18.216662, 63.491909)  edge 3.473e+00
+      (-3.720079, -18.216662, 65.249503)  edge 4.313e-02
+
+EVERY SITE SITS ON A PLANE THE NUDGE MOVED: y -18.216662 is the cavity plane -18.216971470 displaced by the nudge's 0.3095 mm, and x
+-3.710663 / -3.714891 / -3.720079 straddle the cavity x- plane -3.714885862. So the reproduction confirms the ladder as the mechanism and
+gives a two-mesh case that costs 70 s instead of 104 s and does not need the builder.
