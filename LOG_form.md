@@ -800,3 +800,19 @@ ONE LAW, TWO INSTANCES - logged once so it does not become two names for one rul
 
 Both are preconditions, applied before the geometry is built: the helix pitch refusal was the same family (pitch
 against the section's axial extent), and it is why that refusal was cheap.
+
+## 16:33 the (s, d) frame's two edges: the wrap and the terminus
+
+A closed seam has no arc-length parameterisation until the wrap is chosen, and the frame then has a seam of its own at
+that point. If the metric is not continuous across it, the gap jumps once per loop - one bad pair on a sheet of good
+ones, blamed on the mesh.
+
+  THE WRAP: state which vertex is s = 0, which side d is measured on so the frame stays right-handed, and CHECK
+  CONTINUITY ACROSS IT: the gap at s just below L against s just above 0. If they differ, the frame is wrong at one
+  place and nowhere else.
+
+  THE TERMINUS (open seam): what d is at the end, since there is no across-direction there. A strip that ends mid-surface
+  has no groove on its last cell, and it should say so rather than close silently.
+
+Both get printed by the frame builder before any panel is authored: the wrap vertex, the handedness, the continuity
+pair, and the terminus behaviour.
