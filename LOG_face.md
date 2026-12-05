@@ -220,3 +220,13 @@ The two disagree in sign, and the honest one is the second: the first divides th
 - QUESTION BEING TESTED: is the eye corner IN THE FIELD or only in the MESH at cell 1.60 mm? A mesh built from the field at finer h follows the field. PREDICTION A (corner in the field, geometry has a corner): max convex dihedral at the lid corners stays near 40-54 deg at h 0.8 and h 0.4. PREDICTION B (corner is this cell's): it falls roughly with h. Control: forehead patch, which must fall with h in both cases. Both cells printed on every line.
 - LAW from tonight, applied to every instrument written from here: an unchanged count is the cheapest bug detector there is. 45.1 vs 45.1 said refinement was inert; 303,938 vs 303,938 said the script refined nothing because its default size marked the whole head. Each script prints a count that must change, and a default chosen to be safe can be safe by doing nothing.
 - Curved-refinement conclusion, stated as a conclusion: the eye roll's p99 fell 2.9x against the smooth control's 2.8x, so most of the roll's angle was under-sampling.
+
+## field rebuild result (scripts/field_rebuild_dihedral.py): PREDICTION B. The eye corner is this cell's, not the field's
+- MESH. head field unchanged, core12.mesh_extract clamped to a box (eye R x 8-54, y -105..-60, z 4-36 mm; forehead control x -20..20, y -110..-50, z 40-62), 3 mm in from the clip not read. Convex edges. Verts must change with h and do.
+  h 1.60: eye verts 1,919, median edge 1.525 mm, max 56.7 deg, p99 34.4, >25 deg 93 of 1636 | forehead 851 verts, max 3.8, p99 3.2
+  h 0.80: eye 6,692, 0.782 mm, max 51.0, p99 21.8, >25 deg 42 of 6461 | forehead 3,085, max 2.9, p99 1.6
+  h 0.40: eye 24,933, 0.389 mm, max 35.6, p99 12.6, >25 deg 29 of 25763 | forehead 10,975, max 2.3, p99 0.9
+  h 0.20: eye 97,186, 0.194 mm, max 19.2, p99 6.5, >25 deg 0 of 103510 | forehead 42,837, max 2.3, p99 0.6
+- READING: eye max falls 56.7 -> 19.2 across 8x finer h, p99 34.4 -> 6.5; no edge over 25 deg at h 0.20. Control falls too. The corner is NOT a property of the field at these scales: it dissolves with h, so the corners are cell-limited and the fix is resolution. The max falls slower than h (about 3x over 8x), so the field does carry a tight rounded corner (radius from the 3.2 mm-rim carve, order of the 2-3 mm fillet seen at the margin), not a sharp one.
+- This does NOT make the margin a sharp edge and does not settle the aperture number: the field's margin is a roll. It does make the margin representable at h 0.4 (max 35.6) and h 0.2 (max 19.2), so the mesh instruments can be re-tried on a box rebuild, with both cells printed.
+- Caveat: results are from a box-clamped extraction of the same field; whole-head guards were not re-run (nothing about the field changed).
