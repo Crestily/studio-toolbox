@@ -521,7 +521,7 @@ def build(verbose=True):
     net.kinds(names=('stem', 'primary', 'secondary', 'twig', 'fine')).stage('kinds')
     if STEM_END_RATIO < 0.999:
         net.apply_profile(kinds=('stem',), end_ratio=STEM_END_RATIO, power=STEM_PROFILE_POWER,
-                          fade_to_law=float(os.environ.get('PROFILE_FADE', '0.0')),
+                          fade_to_law=float(os.environ.get('PROFILE_FADE', '1.0')),
                           fade_power=float(os.environ.get('PROFILE_FADE_P', '1.0')),
                           law=getattr(net, 'r_pipe', None))
         net.stage('stem profile')

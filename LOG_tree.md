@@ -1648,3 +1648,21 @@ the median final/pipe of 0.47 over all nodes describes the BRANCH population, no
 calibration that lands the stem at 1.28x pipe; the thin look comes from the taper along the branches (axial_taper
 0.55 and the per-branch smoothing), not from the stem's base radius. If the stem should sit at 1.00x pipe the scale
 would be 0.39, and if the crown is twiggy the place to look is the branch taper, not TRUNK_SCALE.
+
+## Profile fade default ON, as a tail clip
+Real config, before (PROFILE_FADE 0) and after (1), same seed:
+
+    final/pipe multiplier p5/50/95   0.31 / 0.47 / 0.62      0.31 / 0.47 / 0.62   (unchanged)
+    multiplier max                   4.1                     2.7
+    band medians z0-4..z20-24        1.12 .56 .48 .47 .43 .37  1.02 .56 .48 .47 .43 .37
+    axis fork z 5.97 cont r          0.296 (pipe 0.201)      0.226 (pipe 0.201)
+    ratio at that fork               0.172                   0.225
+    asked/produced factor            2.37                    1.81
+    tip share at that fork           0.192                   0.192
+    chain reach                      0.893                   0.893
+    collar gain at median ratio      12.00%                  12.00%
+
+The distribution is unchanged in the bulk and the maximum multiplier falls from 4.1 to 2.7: the fade is a TAIL CLIP,
+not a calibration. It is on by default for that bound, and the mid-stem fork is where the bound lands. The terminal
+fork criterion is restated: the axis reaches within about ten percent of the crown top and ends in either a tip or a
+fork of comparable leaders; a tip is a leader and a stub is the failure.
