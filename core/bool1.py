@@ -764,6 +764,18 @@ def _defect_counts(F):
     return int((cnt == 1).sum()), int((cnt > 2).sum())
 
 
+def _delivered(V, F, tol):
+    """The body as the cleanup will actually deliver it: faces at or below tol^2 * 0.01 are dropped, exactly as the
+    post-repair area filter in _cleanup drops them. A pass must be judged on this body, not on the raw candidate, because a
+    boundary gain that exists only through faces the cleanup will delete is not a gain - it is a hole that has been moved and
+    will be reopened (main, 1:05 AM; measured on the pass-through cut: the repair closed 33 boundary edges to 33 and the area
+    filter then reopened 12 of them, 33 -> 45)."""
+    if len(F) == 0: return F
+    p = V[F]
+    ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+    return F[ar > tol * tol * 0.01]
+
+
 def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     F = F.copy()
     for _ in range(rounds):
@@ -923,10 +935,16 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         # The criterion is RELATIVE because this runs on imperfect bodies: boundary edges and non-manifold edges may not increase.
         # A rollback is reported, never silent - a pass that rolls back every time has disabled the splitter, not fixed it.
         _Fc = np.vstack([F[keep], np.array(new, np.int64).reshape(-1, 3)])
+        # JUDGED ON THE DELIVERED BODY (main, 1:05 AM). The counts below are taken after the same area filter the cleanup applies
+        # to its output, so a pass whose boundary gain disappears when its degenerate faces are removed scores as no gain here
+        # instead of as a success that the next stage silently undoes. The unfiltered counts are kept beside them for the report.
         _b0, _n0p = _defect_counts(F)
         _b1, _n1p = _defect_counts(_Fc)
-        _p = dict(proposals=len(splits), refused=_skipped, replaced=_replaced, committed=0, rolled_back=0, b0=_b0, b1=_b1, nm0=_n0p, nm1=_n1p)
-        if (_b1 > _b0 or _n1p > _n0p) and COMMIT_POLICY == 'strict':
+        _b0d, _n0pd = _defect_counts(_delivered(V, F, tol))
+        _b1d, _n1pd = _defect_counts(_delivered(V, _Fc, tol))
+        _p = dict(proposals=len(splits), refused=_skipped, replaced=_replaced, committed=0, rolled_back=0, b0=_b0, b1=_b1, nm0=_n0p, nm1=_n1p,
+                  b0_delivered=_b0d, b1_delivered=_b1d, nm0_delivered=_n0pd, nm1_delivered=_n1pd)
+        if (_b1d > _b0d or _n1pd > _n0pd) and COMMIT_POLICY == 'strict':
             _p['rolled_back'] = 1
             # AN ALL-OR-NOTHING GUARD MUST REPORT WHAT IT THREW AWAY (main, 6:34 PM). Pass 0 took boundary 7775 -> 20 and was rolled
             # back for a single non-manifold edge: a 7755-edge gain discarded for one defect, silently. Two kinds are counted apart

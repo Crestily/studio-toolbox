@@ -3918,3 +3918,13 @@ For each of the 48 ring vertices that are not coincident with a kept cutter-piec
 So the mechanism is upstream of the splitter's geometry: at those places the stone face and the cutter face were never handed to `_split_pieces` as a pair, so no split was attempted and the cutter side's boundary could not carry the stone's vertex. It is a pairing miss, not a split-parameter or tolerance question, and no amount of projecting vertices would have been reached by the current code path.
 
 Next question, and it decides whether a Steiner-point projection is even correct: is the cutter's piece boundary generated from a parameterisation that can be inverted onto the stone's seam, or from a different source? If the latter, the projection would have to be applied at every such junction forever, which is a statement about the library rather than about this seam.
+
+## 1:44 AM — the repair accept test, corrected: judged on the delivered body
+The change (core/bool1.py, new `_delivered` helper used by the pass transaction in `_fix_tjunctions`): the candidate pass is now scored after the same area filter the cleanup applies to its output (`ar > tol^2 * 0.01`), so a boundary gain that exists only through faces the cleanup will delete counts as no gain. The unfiltered counts stay in the transaction record beside the filtered ones (`b0_delivered`, `b1_delivered`, `nm0_delivered`, `nm1_delivered`). This replaces the version tried at 1:19, which added a raw degenerate-face count to the all-or-nothing rollback and threw away whole passes.
+
+Verification, all on one tree in one session:
+- `core/test_bool1_contact_set.py`: 5 pass / 0 failures. Captured pair 21 boundary edges, pinned target 0 boundary edges, both boxes clean.
+- Four known-red tests, before the change and after it, same tree, same commands: outputs identical except traceback line numbers (my helper shifts the file by 18 lines). fin: 11351 faces / 0 fin pairs, FAIL "the pair no longer shows a fin". perm and stack: OutputError on intersect, 4 boundary edges, same first bad edge at (-0.102379, 0.635522, 0.328416). union_step: InputError, 45 open boundary edges, same debris component.
+- The pass-through case through the shipped pipeline (`_bool_once`, repair ON): 360277 faces, closed False, manifold True, 33 boundary edges, nm 0, 1 face at or below 1e-17, 70 s - unchanged from before the edit (360277 / 33).
+
+So this is a guard, not a fix: it does not move any number measured tonight. What it does is remove the acceptance rule that let the repair score a hole it had only moved - the 33 -> 45 reopen measured at 12:47 was exactly that, and under this rule the pass that produced it is judged on the body that will be delivered.
