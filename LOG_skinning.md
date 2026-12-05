@@ -982,3 +982,16 @@ Entry 1 of the defect list, final wording: the hoof is a 96 x 107 mm section swe
 on its rim and the material above the ground is a wedge (18 mm fore-aft at 10 mm up).
 Previous wordings - "no sole", "1:6.4 blade", "the hoof is lost in the sweep" - are
 withdrawn; the section was never the problem.
+
+## Baseline for the cap-plane change (before any edit)
+
+core/caphash1.py hashes the mesh a scene builds, so a change to the cap can be proved
+bit-identical on the default path instead of asserted. Before the change:
+
+  caphash skin_horse h=0.010 verts=61774 faces=123548
+  sha256=5294aac0905767d12ea9a64922d6bbe666fdd194a575d5d30f2bfa16d2f84de9
+
+The counts agree with the h=0.010 mesh measured earlier in this log, so the baseline is
+the same body every other number tonight came from and not a fresh one. After the cap-plane
+parameter lands with its default, this line must read to the character. Any other result
+means the change moved a body nobody asked it to move.
