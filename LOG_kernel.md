@@ -339,3 +339,19 @@ vertices, build 0.04 s. Every number below is the index checked AGAINST the full
   stop growing while a nearer triangle sat outside the box - 1 of 300 points got the wrong triangle, and no timing
   would ever have shown it. It now keeps growing while the answer is farther than the radius searched. And a prefilter
   allowed to decide the answer is not a prefilter: only the exact test returns a number.
+
+## 19:45 - the shared key blend already exists and passes the form agent's acceptance test, which is why that test cannot see the defect
+core41._interp_keys is PCHIP and it is the one blend. The form agent's acceptance test - "keys that all describe the SAME
+circular section at different positions: the curvature row must read zero everywhere" - run against it: 8 keys on a
+0.30 m straight path, 101 stations, 9696 points, max |radius - w| = 3.5e-18 m. The surface IS a cylinder. So the test
+passes, and it also CANNOT FAIL: identical keys give a constant, and a constant has no step to find. A test whose
+passing case is guaranteed by construction is a null instrument for the question it was written for - the third time
+tonight that an instrument could not reach its question.
+  What the blend does NOT give is C2. With keys that differ (30 -> 50 -> 30 mm), across a key: value jumps 1.7e-9 m,
+  dw/du jumps 1.3e-4, and d2w/du2 jumps 1.332. Value and slope are continuous, curvature is not - which is exactly the
+  shape of a band that tracks curvature at a key, so the defect the form agent describes is real and is SECOND
+  DERIVATIVE, not a value step.
+  So the key-modes helper does not need to fix a step. It needs to name which blend a caller is on - three agents
+  hand-rolling a blend is a worse problem than PCHIP being C1 - and offer C2 only to a caller whose test can tell the
+  difference. The first thing to write is that test: keys that DIFFER, with the second-derivative jump printed, because
+  the test as written passes on a blend that has the defect.
