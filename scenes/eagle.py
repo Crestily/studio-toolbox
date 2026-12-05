@@ -499,16 +499,10 @@ def eye_parts():
 
 
 # ------------------------------------------------------------------ the rectrix fan (a tail, not a slab)
-def _vane(P, th):
-    """Closed shell from a mid-surface grid P (nu, nv, 3) and a thickness th: two offset surfaces and four rim strips.
-
-    DELEGATED. This used to be twenty lines written here, with two of the four rim loops backwards and every rim quad
-    wound with the surface instead of against it - 46 of 642 edges with both faces traversing them the same way, so the
-    vane was not a closed solid and bool1 refused every cut and boolean on it. The operator now lives in
-    core/inherit1.sheet_from_grid with core/test_sheet_solid.py asserting zero inconsistent edges and volume = area x T.
-    """
-    import inherit1 as _I
-    return _I.sheet_from_grid(P, th)
+# (A DUPLICATE `_vane` USED TO SIT HERE: a ten-line version delegating to core/inherit1.sheet_from_grid.
+#  Python kept the hand-written definition below and silently discarded this one, so it never ran. Deleted
+#  rather than left in place, because a dead copy of the function that builds every feather is a fix waiting
+#  to be applied to the wrong copy. `core/dup1.py` now refuses to build a scene with a duplicate name.)
 
 
 # ------------------------------------------------------------------ the rectrix fan (a tail, not a slab)

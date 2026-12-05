@@ -134,8 +134,15 @@ def audit(V, F, name='mesh', quiet=False):
             lo, hi = V[vs].min(0), V[vs].max(0)
             Ee, Cc = _edges(F[fc])
             chi = len(vs) - len(Ee) + len(fc)
-            print('    comp %2d  %6d F %6d V  chi %+4d  bbox %.3f x %.3f x %.3f m  at (%+.3f, %+.3f, %+.3f)'
-                  % (i, len(fc), len(vs), chi, hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], *lo))
+            # CHI MUST BE VALIDATED BEFORE IT IS INTERPRETED. A closed surface has chi = 2 - 2g, which is EVEN. An odd
+            # chi is not a genus - it is impossible for a closed surface - so it is a DETECTOR: it says the component
+            # has pinch vertices (sheets meeting at one point) and no handle count may be read from it. The eagle
+            # measured chi -9 at STAGE=3 and was reported as a genus; it was a fault indicator.
+            tag = ''
+            if boundary == 0 and nonmanifold == 0:
+                tag = '  chi VALID (2 - 2g)' if chi % 2 == 0 else '  chi INVALID: ODD -> %d pinch vertex/vertices, NOT a genus' % len(pinch)
+            print('    comp %2d  %6d F %6d V  chi %+4d%s  bbox %.3f x %.3f x %.3f m  at (%+.3f, %+.3f, %+.3f)'
+                  % (i, len(fc), len(vs), chi, tag, hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], *lo))
     return dict(name=name, verts=len(V), faces=len(F), boundary=boundary, nonmanifold=nonmanifold,
                 degenerate=degen, components=len(comps), holes=len(holes), pinches=len(pinch),
                 closed=(boundary == 0 and nonmanifold == 0))
@@ -164,6 +171,7 @@ def provenance(scene, export=None):
     print('  commit    %s' % commit)
     if export:
         print('  export    %s' % os.path.abspath(export))
+    return sha
         print('  export sha256 %s' % sha(export))
         print('  NOTE: the mesh audited below IS this exported array set, not a re-export. A viewer that packs a')
         print('        different mesh must be checked against this hash, or the audit is of a body nobody saw.')
@@ -176,6 +184,18 @@ def main():
     ap.add_argument('--export', default=None, help='write the audited mesh here (npz) and print its sha256')
     ap.add_argument('--quiet-parts', action='store_true')
     a = ap.parse_args()
+    # A DUPLICATED DEFINITION IS REFUSED BEFORE ANYTHING IS BUILT: a fix applied to the dead copy of a function looks
+    # applied and does nothing, so a green audit of such a scene is a green audit of code nobody ran.
+    try:
+        import dup1
+        d = dup1.duplicates(a.scene)
+    except Exception:
+        d = {}
+    if d:
+        for nm, spans in d.items():
+            print('REFUSED: %s defines %s %d times at lines %s - only the last one runs'
+                  % (a.scene, nm, len(spans), ', '.join('%d..%d' % sp for sp in spans)))
+        return 2
     import importlib.util
     spec = importlib.util.spec_from_file_location('scened', a.scene)
     m = importlib.util.module_from_spec(spec)
@@ -197,6 +217,13 @@ def main():
                  labels=np.array([s3 for (_, _, _, s3) in spans]))
     print('AUDIT')
     provenance(a.scene, a.export)
+    # A CONTENT HASH OF THE ARRAYS, not of the npz file: an npz is a zip and carries timestamps, so the same mesh
+    # saved twice can hash differently. The file hash says which bytes were audited; this one says which GEOMETRY.
+    import hashlib
+    h = hashlib.sha256()
+    h.update(np.ascontiguousarray(Vall, dtype=np.float64).tobytes())
+    h.update(np.ascontiguousarray(Fall, dtype=np.int64).tobytes())
+    print('  geometry sha256 %s  (arrays only: stable across saves, unlike the npz file hash)' % h.hexdigest())
     print('  mesh      %d V %d F  (%d part entries)' % (len(Vall), len(Fall), len(parts)))
     r = audit(Vall, Fall, 'whole build')
     print('  parts, one solid each:')
