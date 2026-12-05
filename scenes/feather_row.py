@@ -99,9 +99,13 @@ def row_inherited(C, n=N, spread=SPREAD, gap=GAP):
         a = np.radians(-0.5 * spread + spread * s)
         half = (0.5 * W) / (0.5 * FW)          # the vane's half width in the carrier's v units
 
+        # THE CARRIER'S v PARAMETER IS [0,1], NOT [-1,1]. _bilinear clips v to [0,1], so a band expressed in the
+        # carrier's geometric v units (-1..1) is silently CLIPPED: the negative-side vanes collapse to a line at the
+        # edge and the positive-side ones lose half their width. Every band is mapped into [0,1] here.
         def band(uu, a=a, half=half):
             c = np.asarray(uu, float) * L * np.sin(a) / (0.5 * FW)
-            return c - half, c + half
+            c01, h01 = 0.5 * (1.0 + c), 0.5 * half
+            return c01 - h01, c01 + h01
         rects.append((0.02, 1.0, band))
     grids, rep = I.from_carrier(C, rects, gap=gap, nu=26, nv=8)
     return grids, rep

@@ -937,3 +937,29 @@ Two more faults of the same family, both caught by reading the saved file rather
 `sheet_tailfinal_p69.png` (EH=0.010, cell 10.0 mm, 731.5 px/m, side view) is the corrected sheet: caption complete on
 three lines, cell and px/m in the label, 50 mm bar drawn. **Three checks on any sheet before it is sent: the band exists,
 the band says the sentence, and nothing on the sheet is cut off.**
+
+## THE FAN WAS MISPLACED BY A BAND-PARAMETER BUG, NOT BY A SHEET-TO-SOLID GAP
+
+I reported the tail fan as the second instance of the sheet-to-solid near-miss. **That was wrong, and the correction is
+mine.** `inherit1._bilinear` takes its v parameter in **[0, 1]** and CLIPS anything outside it. Every caller here expressed
+its band in the carrier's GEOMETRIC v units, [-1, 1]. The consequence, silent and complete:
+
+- the vanes on the negative side of the fan were clipped to the carrier's v = 0 edge and **collapsed to a line**;
+- the vanes on the positive side kept only the part of their band that fell inside [0, 1] - half their width;
+- so the "fan" was a stack of degenerate sheets near one edge of the carrier, which is why it read as a detached plate in
+  the render and why its nearest vertex sat 75.4 mm from the tail root instead of 6.6 mm.
+
+The fix is one line per caller: `c01 = 0.5 * (1 + c)`, `half01 = 0.5 * half`. Checked on the built grids: the nine vanes
+now sit at mean lateral y of -52.3 to +52.9 mm, each 58 mm wide at the root, across a carrier 264 mm wide. `sheet_vfix2_p71`
+shows the fan meeting the rump, stepped tips and all.
+
+**What this does and does not change.** The clearance result is unaffected: an offset family gives exactly thickness + gap
+wherever two bands overlap, and that identity holds whatever the bands' parameter values are - 1.00x on all pairs before
+and after. What was wrong was the LAYOUT, and with it every statement about the fan's position, including the one I made
+about the gap. The tail's root gap has NOT been measured and the sheet-to-solid item now has **one** instance, the wing's,
+not two.
+
+**The rule:** a parameter domain is part of an operator's contract, and a clip at the boundary turns an out-of-domain call
+into plausible geometry instead of an error. The cheapest detector was the render - a fan that is not a fan looks wrong
+long before any number does - and the cheapest confirmation was a probe that measured where the geometry actually sat
+(75.4 mm from its own root) rather than what it measured.

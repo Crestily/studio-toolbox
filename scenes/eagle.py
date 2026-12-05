@@ -538,11 +538,14 @@ def tail_fan_carrier(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, 
         a = np.radians(-0.5 * spread + spread * i / (n - 1))
         Li = L * (1.0 - stagger * abs(i - 0.5 * (n - 1)) / (0.5 * (n - 1)))
 
+        # v IS [0,1] IN THE OPERATOR'S PARAMETER DOMAIN. A band given in the carrier's geometric v units is clipped by
+        # _bilinear and the outer rectrices collapse to a line at the carrier's edge.
         def band(t, a=a, half=half):
             t = np.asarray(t, float)
             c = t * L * np.sin(a) / (0.5 * FW)
             tip = np.where(t > 0.85, np.sqrt(np.clip(1.0 - ((t - 0.85) / 0.15) ** 2, 0.0, 1.0)), 1.0)
-            return c - half * tip, c + half * tip
+            c01, h01 = 0.5 * (1.0 + c), 0.5 * half
+            return c01 - h01 * tip, c01 + h01 * tip
         rects.append((0.02, Li / L, band))
     grids, rep = I.from_carrier(C, rects, gap=gap, nu=nu, nv=nv)
     out = []
@@ -678,7 +681,8 @@ def wing_primaries_carrier(n=6, L=0.300, W=0.055, th=0.0012, gap=0.0002, spread=
 
             def band(uu, a=a, half=half):
                 c = np.asarray(uu, float) * L * np.sin(a) / (0.5 * FW)
-                return c - half, c + half
+                c01, h01 = 0.5 * (1.0 + c), 0.5 * half
+                return c01 - h01, c01 + h01
             rects.append((0.02, 1.0, band))
         grids, rep = I1.from_carrier(dict(P=P, T=th), rects, gap=gap, nu=nu, nv=8)
         for g in grids:
