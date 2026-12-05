@@ -559,3 +559,33 @@ move by the taper angle (1.54 deg) and must be reported before and after.
 the wall's true width - 0.55 per cent at 6 deg. Of the 1.5 per cent excess on the 2437 mm mouth against 2400 declared, at
 most 0.6 is the slope; the rest is unexplained and the width stays open. Every sheet now carries the ring's z spread
 beside the z it claims.
+
+## pass 24: the floors were tilted, and the fix is one frame
+
+**Measure the shape before the frame.** Plane fitted by SVD to four rings of the pre-fix mesh (600 points each): residual
+median / p90 / max all 0.000 m, fitted normal tilted 3.36 / 7.39 / 4.49 / 7.70 deg, z spread 1.821 / 4.030 / 2.358 /
+2.331 m. PLANAR AND TILTED, not warped - so the frame change is necessary and sufficient and the section needs no rebuild.
+This is the first move for any "the floors are wrong" report: a warped surface and a tilted plane look identical in a
+picture and need different fixes, and one SVD fit per ring separates them in a minute.
+
+**The fix.** The section is swept in a horizontal frame: N = the rail's radial direction projected into the horizontal
+plane, B = z x N. NOTE: B is NOT +z. The section point is P + r cos(theta) N + r sin(theta) B, so putting +z in B builds a
+VERTICAL circle - first attempt gave a z spread of 37.3 m. After: z spread 0.0000 m at asked 33 / 60 / 90 / 120.
+
+**Quantisation, not error.** surface_point snapped to the nearest rail sample, so the rail's height stepped by 0.40 m and
+every placement was limited to +-0.20 m; u_at_z bisected to a step boundary and reported a 0.24 m residual. A RESIDUAL
+EQUAL TO HALF THE SAMPLING STEP IS A QUANTISATION. surface_point now interpolates between samples; u_at_z is exact
+(asked 33.00 -> 33.000). Any future "it will not go where I asked" starts by asking what the sampling step is.
+
+**After the fix, measured:** opening at z = 33.00 m (asked 33.0), 2.40 x 1.20, closed, manifold, 0 boundary edges,
+volume drop 1.730; reveal 0.600 / 0.600 / 0.600 / 0.600 with 0.0 per cent spread (was 0.61 / 0.60 / 0.60 / 0.61); facet
+step median 0.983, p90 0.992, max 1.00 deg at 600 equal-turn samples; plan 24.60 m across the flats, 31.96 m across the
+corners, corner radius 2.21 m (0.180 of the half width).
+
+**CONSUMER: scenes/tower_openings.py (the layout builder) must adopt both changes before it re-issues the sheet of record:
+B = z x N, and surface_point interpolating rather than snapping.**
+
+**STALE EXPORT WARNING.** exports/twr1_mesh.npz is written by builds WITHOUT CUT=1 and therefore carries NO OPENING. No
+sheet may be cut from it. The cut mesh is exports/twr1_mesh_cut.npz (180 078 verts, 360 154 faces, 4.03 MB), written by a
+CUT=1 build; a sheet states which build produced its input. A stale export named the same as a fresh one is how a wrong
+sheet gets made at speed.

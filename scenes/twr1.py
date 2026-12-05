@@ -140,10 +140,28 @@ def section(u, theta):
     return r * (1.0 + LOBE * np.cos(LOBES * a))
 
 
+def _rail_at(u):
+    """The rail point and its frame at u, INTERPOLATED between samples.
+
+    Snapping to the nearest sample put a 0.40 m staircase in the rail's height and limited every placement to +-0.20 m:
+    u_at_z bisected to the step boundary and returned a ring 0.24 m below the height it was asked for. The interpolation
+    is linear between the same samples the sweep uses, so the surface is unchanged except that it no longer steps.
+    """
+    f = min(max(u, 0.0), 1.0) * (N_RAIL - 1)
+    i = min(int(f), N_RAIL - 2)
+    a = f - i
+    P = _RAIL[i] * (1.0 - a) + _RAIL[i + 1] * a
+    N = _N[i] * (1.0 - a) + _N[i + 1] * a
+    B = _B[i] * (1.0 - a) + _B[i + 1] * a
+    N = N / max(np.linalg.norm(N), 1e-12)
+    B = B / max(np.linalg.norm(B), 1e-12)
+    return P, N, B
+
+
 def surface_point(u, theta):
-    i = min(N_RAIL - 1, int(round(u * (N_RAIL - 1))))
+    P, N, B = _rail_at(u)
     r = section(u, theta)
-    return _RAIL[i] + r * math.cos(theta) * _N[i] + r * math.sin(theta) * _B[i]
+    return P + r * math.cos(theta) * N + r * math.sin(theta) * B
 
 
 # ---------------------------------------------------------------- the surface
@@ -203,13 +221,13 @@ def _sec_vec(u, th):
     of doing it per ring is one 4 000-point evaluation per ring, which is affordable; the cost of getting it wrong is
     a band that beads at the top and not in the middle.
     """
-    i = min(N_RAIL - 1, int(round(u * (N_RAIL - 1))))
+    _P0, _N0, _B0 = _rail_at(u)
     tw = math.radians(TWIST_TOTAL_DEG) * u
     a = th - tw
     c, sn = np.abs(np.cos(a)), np.abs(np.sin(a))
     r = radius(u) / ((c ** SECTION_N + sn ** SECTION_N) ** (1.0 / SECTION_N))
     r = r * (1.0 + LOBE * np.cos(LOBES * a))
-    return _RAIL[i] + r[:, None] * np.cos(th)[:, None] * _N[i] + r[:, None] * np.sin(th)[:, None] * _B[i]
+    return _P0 + r[:, None] * np.cos(th)[:, None] * _N0 + r[:, None] * np.sin(th)[:, None] * _B0
 
 
 def _turn_param(u, m, dense=4000):
@@ -231,6 +249,21 @@ def _turn_param(u, m, dense=4000):
 
 _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
 _T, _N, _B = rail1.frames(_RAIL)
+# ---------------------------------------------------------------- level floors
+# The rail's own frame is perpendicular to a rail that leans as the tower tapers, so its binormal tilts by up to 7.14 deg
+# and every ring it sweeps is tilted with it: measured z spread 2.79 m at the opening's level, 4.44 m at z = 60. The
+# design asks for level floors (terraces at 30/60/90/120, bands at every floor line), so the section is swept in a
+# HORIZONTAL frame instead: B = +z, N = the rail's radial direction projected into the horizontal plane. The twist is
+# unaffected - it is applied inside the section, about the vertical axis, which is the axis a floor plate turns about.
+_HN = np.stack([_N[:, 0], _N[:, 1], np.zeros(len(_N))], 1)
+_HN /= np.maximum(np.linalg.norm(_HN, axis=1), 1e-12)[:, None]
+# B must be the HORIZONTAL vector perpendicular to N, not +z: the section point is P + r cos(theta) N + r sin(theta) B, so
+# putting z in B builds a VERTICAL circle and the ring's z spread goes to 37 m. That mistake was made and measured here.
+_HB = np.cross(np.tile(np.array([0.0, 0.0, 1.0]), (len(_N), 1)), _HN)
+_HB /= np.maximum(np.linalg.norm(_HB, axis=1), 1e-12)[:, None]
+print('[frame] section frame made horizontal: binormal tilt was up to %.2f deg, now 0.00; normal z was up to %.3f, now 0.000'
+      % (np.degrees(np.arcsin(np.abs(_B[:, 2]).max())), np.abs(_N[:, 2]).max()))
+_N, _B = _HN, _HB
 _s = np.linspace(0.0, 1.0, M_SECTION, endpoint=False)
 if TURN_EQUAL:
     _T_SECTION, _TOT = _equal_turn(M_SECTION, 0.5)
