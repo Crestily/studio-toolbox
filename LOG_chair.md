@@ -394,3 +394,20 @@ are 0.69 (4.0 to 3.0), 0.86 (3.0 to 2.5) and 0.43 (2.5 to 2.4), so the populatio
 exponent is not stable over this range and the last step is nearly flat: 10392 against 10212 for a 4% finer cell. The
 crease FRACTION falls 1.66% to 0.87% across the four cells, which is the same fact seen the other way - the creases grow
 slower than the area. Quote 0.74 with the four cells and the three local values, never 0.74 alone.
+
+THE ALTERNATING-DIAGONAL HYPOTHESIS, TESTED AND DEAD. A two-cell period is the signature of a checkerboard diagonal
+orientation, so that was the leading mechanism for the pan ripple. Instrument: on the 2.5 mm pan, 31468 triangles at 2.23
+per cell, each triangle's normal dotted with the area-weighted mean of its edge-neighbours, binned by cell on the
+marching-cubes grid, then autocorrelated. A checkerboard puts neighbouring cells in ANTIPHASE, so lag 1 would be
+negative. Measured: +0.36 in x, +0.36 in y at 2.5 mm (+0.28, +0.31 at 4.0 mm), +0.16 at lag 2 and +0.29 across the
+diagonal - a smooth field decaying with distance, antiphase nowhere. The diagonals do not alternate; the ripple is not a
+triangulation artefact and a consistent diagonal would not fix it.
+
+WHAT THE SAME INSTRUMENT FOUND INSTEAD, and it is the better lead: the pan's local facet deviation from its own
+neighbours is TEN TIMES larger at the fine cell - rms 0.0011 rad at 2.5 mm against 0.0001 rad at 4.0 mm. Smooth geometry
+converges under refinement; this roughens. The pan's isosurface is not settling. Next question is the dish subtract: a
+sphere of R = 2.2603 m meeting the grid at a shallow angle is a near-tangent field, which is exactly where the gradient
+stops being axis-friendly and the extracted surface terraces.
+
+THE MEMBER AT FAULT IS THE PAN, NOT THE WALL. Recorded because the whole exam argues about the wall and a reader who has
+followed it will assume otherwise.
