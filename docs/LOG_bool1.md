@@ -2805,3 +2805,31 @@ AND THE ANSWER TO "HIS SCENE OR A DEFAULT": BOTH, and the default is the larger 
 hand in WIN, and adv1.windows derived depth = wall for ANY caller that declared a wall, so every building made with this tool asked for the
 coincidence whether its scene said so or not. The toolbox made the building ask for it; the refusal is the whole fix for that half, and the
 other half - what the caller does instead, pass through or stop short - is the scene owner's decision.
+
+## 9:04 PM - the pass-through arm has its own defect, captured: 33 boundary edges in 8 loops, all of them thin strips on the CAVITY planes
+
+Arm: exact tuple, wall 0.240, cutter depth held at 0.242 (2 mm through the cavity face), STRICT_OUTPUT left on so the raise happens; the
+failing call is an intersect nested inside a verified union, and it was captured by re-running that same call with allow_defect=True:
+
+    captured intersect: 1613 faces, 33 boundary edges, 0 non-manifold, 8 loops
+
+    loop 0: 8 edges  x -11.1497..-9.0497   y -18.2170 (CONSTANT)   z 52.4857..56.0857   lens 0.0174, 2.0594, 3.5702, 4.1561, 3.5703, 0.0233, 0.0298, 3.5702
+    loop 1: 5 edges  x -11.1497..-10.2733  y 8.0622..8.0642       z 56.0857             lens 0.0175, 1.4347, 0.8357, 0.5583, 0.0233
+    loop 2: 5 edges  x  -8.4998..-7.0232   y 8.0622..8.0642       z 69.8000             lens 0.0175, 1.4766, 1.3526, 0.0552, 0.0514
+    loop 3: 3 edges  x  -6.6808..-6.3998   y 8.0642 (CONSTANT)    z 60.6571             lens 0.281, 0.3021, 0.0211
+    loop 4: 3 edges  x  -9.1269..-9.0497   y 8.0642 (CONSTANT)    z 56.0857             lens 0.0772, 0.0868, 0.0096
+    loop 5: 3 edges  x -11.0908..-11.0538  y 8.0642 (CONSTANT)    z 52.4857             lens 0.0367, 0.037, 0.0003
+
+EVERY LOOP LIES ON A CAVITY PLANE: y = -18.2170 is cy - hy + wall, and y = 8.0642 is cy + hy - wall, the two inner faces of the y walls. The z
+values are the row lines exactly - 52.4857 and 56.0857 are sill and head of row 0, 60.6571 head of row 1, 69.8000 head of row 3 - and the x
+values are the cavity's x- face (-11.1847) and bay positions. The edge lengths are almost all sub-decimetre: 0.0003, 0.0096, 0.0174, 0.0211,
+0.0233, 0.0298, 0.0367, 0.037, 0.0514, 0.0552, 0.0772, 0.0868, 0.281, 0.3021, 0.5583, 0.8357, 1.3526, 1.4347, 1.4766, mixed with row-scale ones
+(2.0594, 3.5702, 3.5703, 4.1561).
+
+SO THE OVERSHOOT FAILS FOR ITS OWN REASON AND IN THE SAME FAMILY: the cutter now crosses the cavity plane, so at that plane the cutter's walls
+and the cavity's face meet in a thin overlap, and the boolean leaves strips from 0.3 mm to 6 cm at every row on both long walls. It is not the
+level 7 union failure and it is not the sliver at the corner: it is the same underlying situation one plane over - two surfaces meeting exactly
+on a plane, once because they are equal, now because the cutter passes through.
+
+Both arms of the "pass through or stop short" choice therefore have a defect of their own, and neither is a fix. That is the state for the
+morning, with the two mechanisms separated and measured rather than argued.
