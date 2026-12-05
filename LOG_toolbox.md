@@ -1916,3 +1916,22 @@ THE COLLISION IS REAL AND IS NOT FIXED BY THE EXCLUSION. A scene reads SHELL as 
 cache entry built with SHELL unset, because _AMBIENT keeps it out of the cut key. The exclusion is right for COLUMNS and HOME and wrong
 for a name a scene treats as a knob. Two ways out and the parent decides: twr1.py renames its flag (their file), or scenecache stops
 treating a name as ambient when a scene reads it as a build input (my file, and a cut-key semantics change).
+
+## The swing is derived, not written down (2026-12-05, 01:31)
+
+(b) landed: every measurement is now stored as a RANGE (min and max observed, with the load it was taken at), so the ratio between the
+slowest and fastest measurement of the SAME pin is recoverable. _swing() takes the median of those ratios and re-derives it on every
+run, and the plan prints it with the load at that moment and the unit target computed from it: "SWING 2.10x is the DEFAULT - no pin in
+this clone has been measured twice... with a 100 s bound a unit is safe only under 48 s". A default says it is a default; a derived
+swing says how many pins derived it. The 30 per cent rule is gone from the guard: a unit is refused when estimate x swing exceeds the
+BOUND (STUDIO_PIN_BOUND, 100 s under a 118 s window), and a unit whose worst case is within ten per cent of the bound prints NEAR THE
+BOUND, because a unit only just inside is a unit that gets killed on a bad night.
+
+## Two commits, two changes, one copied message (2026-12-05, 01:31)
+
+8139e50 and b58b758 carry nearly the same message and they are NOT the same change: 8139e50 is the floor machinery (pins.py 118 lines,
+commit.sh 32, the budget exemption for a re-measure), b58b758 is the expected-red register with its expiry (pins.py 57, log 19). The
+second message was written by appending "Plus the expected-red register" to the first one's text, which is how a log comes to advertise
+a change that no longer exists. Neither is dead history and nothing is doubled in the tree; the messages are what is wrong. Not
+rewriting history at 01:31 with nineteen agents pushing to main: this entry is the record instead, and the rule for next time is one
+message per change, written after the diff is read.

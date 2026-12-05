@@ -38,3 +38,4 @@ core/test_kernel1.py       # 0.7 s: the frame kernel's own claims. RMF is Wang d
                            # against its solid angle (<0.5 deg), each of the four degenerate-tangent fallbacks firing and
                            # leaving an orthonormal frame, a no-extent path RAISING rather than returning nan, density
                            # inversion (count <-> spacing) both ways, and that no identifier in kernel1.py names a body
+core/test_env_ambient_clash.py   # 0.06 s: a scene may not read a process-surroundings name (HOME, LANG, SHELL...), because the cut key excludes those and a build made with one set is served a cache entry made without it. Added after scenes/twr1.py read SHELL as a boolean flag

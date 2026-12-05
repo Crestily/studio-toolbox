@@ -670,7 +670,7 @@ def _hollow_shell(outer, inner, apertures=(), stitch_flip=False):
 # measurements and its 83286.32 m3 closure are worth keeping.
 SHELL_T = float(os.environ.get('SHELL_T', 0.40))     # metres of wall
 APERTURE = os.environ.get('APERTURE', '1') == '1'   # one opening, authored into the skins' own grid, no boolean
-if os.environ.get('SHELL') == '1':
+if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-surroundings and scenecache keeps it out of the cut key, so a build made with it set was served a cache entry made without it
     _nring = int(os.environ.get('SHELL_RINGS', 60))
     _U0 = np.linspace(0.0, 1.0, _nring)
     _uref = float(_U0[len(_U0) // 2])
