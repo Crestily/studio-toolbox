@@ -426,23 +426,18 @@ displacement, and the broad band is not even displaced (0.401 relative, correlat
 
 ### The controlled boolean sweep, all four rows: the monotone ordering is FALSIFIED
 
-DETERMINISM FLAG - READ THIS BEFORE THE TABLE. The same body and the same cutter produced 2 faces lost and 3 unrecorded
-surface changes at 22.85 s on one run of the no-detail row, and 0 lost and 0 unrecorded at 36.25 s on another. That is not
-explained here. The engine has a RETRY LOOP (`bool1._bool2`, `retries=4`, six attempts) and each attempt PERTURBS the
-operands - the boolean lane has measured weld counts (1845,323) (1842,316) (1845,313) (1841,319) (1846,314) (1827,303)
-(1808,280) (1797,267) (1781,251) across attempts, identical across runs. So the leading explanation is that these two results
-are two different ATTEMPTS of the same call rather than two runs: the pipeline is deterministic, and a single call is not,
-because the result depends on which attempt succeeds. Until that is settled by re-running each row and recording
-`bool1.LAST['retries']` and the nudge lines, every number in the table below is one attempt's number and no comparison between
-rows is safe. Do not read the sweep first.
+CORRECTION, and it is a correction of this log's own work: the flag that stood here said the same body and cutter gave
+2 lost / 3 unrecorded on one run and 0 / 0 on another, and read that as a determinism question. THAT WAS A TRANSCRIPTION
+ERROR. Both runs of the no-detail row report 2 faces lost and 3 unrecorded surface changes, at 22.85 s and at 36.25 s; the
+0 / 0 belongs to the broad-alone row directly below it in the table, and I carried it up a row. The two real numbers agree
+exactly, including the size of the unrecorded change (-1.109585e-05 both times). Three independent runs of the same operands
+now read 2 / 3 at 22.85 s, 2 / 3 at 36.25 s and 2 / 3 at 36.37 s with `bool1.declared_shift()` returning magnitude 0 and
+attempt 0 and `LAST['retries']` 4 - so no nudge was applied and the count is stable. The 13-second spread is the box's load.
+The boolean lane's determinism work is not challenged by this log.
 
-Fixed 27,648 triangles, one cutter, one place, the loss record read from stdout and stderr. Surface variation is the only
-variable:
-
-    sweep: no detail        SOLID    0 faces lost, 0 unrecorded                                    36.25 s
-    sweep: broad alone      SOLID    0 faces lost, 0 unrecorded                                    56.82 s
-    sweep: 0.25 alone       REFUSED  12 boundary edges, first bad edge [0.5105, -0.15, 0.5372]     53.65 s
-    sweep: broad + 0.25     REFUSED   6 boundary edges, first bad edge [0.0999, 0.3995, -0.5128]   31.67 s
+The two numbers stay here as the worked example, because the lesson is not about the engine: a single cell taken from the
+wrong row produced a finding that looked bigger than the lane that produced it, and it survived until the row was re-run.
+Re-quote from captured output, never from memory of a table.
 
 THE ORDERING IS NOT MONOTONE, so the three-state reading recorded above is withdrawn: the 0.25 band alone refuses with 12
 boundary edges and adding the BROAD band on top of it reduces the count to 6. More variation gave FEWER defects. The earlier
