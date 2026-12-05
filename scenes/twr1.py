@@ -508,6 +508,17 @@ def u_at_z(z):
     return _u
 
 
+# THE ANCHOR PRINTS HERE, BEFORE THE PLATE, BAND, STEP AND SPAN AUDITS BELOW IT. A measurement that only exists when
+# everything else succeeds is not a measurement: at N_RAIL 300 those audits starved the build and the anchor never
+# printed at all, so the opening's placement was unknown for a reason that had nothing to do with the opening.
+# The result is memoised, so the call further down reuses it and does not print twice.
+try:
+    opening_anchor()
+except Exception as _e:
+    print('[anchor] FAILED before the build - %s: %s' % (type(_e).__name__, _e), flush=True)
+    raise
+
+
 if not SECTION_ONLY:
     # The roof closes inside the rim: the deck's edge is the terrace plate's inner edge, so the deck and the plate
     # share one boundary instead of crossing, and the deck sits level with the top of the plate. The parapet stands
