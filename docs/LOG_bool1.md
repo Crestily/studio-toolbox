@@ -3837,3 +3837,21 @@ Order of work from here: (1) the twr1 monolith pair, closed with the in-cleanup 
 The monolith citation, re-derived by content: in `scenes/twr1.py` the function `_cut_openings` assigns the cut body with `B.subtract((_V0, _F0), _cut)` and prints the `[open] one opening ... closed ... boundary edges ...` line from `bool1.check` on that result. `_cut_openings` is defined once in that file (line 1224 as of this tree, a hint and not a claim). Eleven other functions in the same file are defined twice - `opening_anchor`, `_loop`, `u_at_z`, `surface_point`, `add` and six more - and the later definition of each is the one that executes, so a line number anywhere else in that file is a claim about its current shape rather than about its content.
 
 The conclusion does not depend on the scene at all: every bool1 result passes through `_cleanup`, and `_cleanup` calls `_fix_tjunctions` unconditionally, so no bool1 result is a pre-repair body and "closed" from bool1 is always "closed after repair". That is a property of the library, cited by the names of the two functions that make it true.
+
+## 1:18 AM — the monolith pair: "closed" is a retry, not the boolean
+Operands taken from the scene itself, not reconstructed: `scenes/twr1.py` executed as a module with `bool1.subtract` stubbed to identity (so the envelope builds and the cut does not), then the cutter rebuilt by the scene's own `opening_anchor` + `poly` + `B.prism` with its own `OPEN_DEEP 0.60`, `OPEN_PROUD 0.25`, `OPEN_W 2.40`, `OPEN_H 1.00` at z 33.00. Stone 360000 faces, closed True, manifold True, 0 boundary edges; cutter 16 faces, closed, manifold. Saved to /tmp/probe/twr1_pocket_ops.npz.
+
+This is the same 360000-face envelope as the live pass-through case, with a pocket cutter instead of the pass-through one - so the tower's monolith and the case measured all night share a body.
+
+CONFIGURATION: repair ON (shipped), the exact call twr1 makes, `B.subtract(stone, cutter)`:
+- pass 1 `_bool_once`: 360156 faces, 8 boundary edges, 25 s
+- pass 2: 360156 faces, 8 boundary edges, 25 s
+- pass 3: 360160 faces, 10 boundary edges, 16 s
+- pass 4: 360160 faces, 0 boundary edges, 13 s
+- SUBTRACT: closed True, manifold True, bnd 0, nm 0, flipped 0, faces 360160, degenerate faces (area <= 1e-17) 0, volume 83286.61, 110 s total. LAST: retries 3, retry_how 'nudge retry k=3', defects_raw 8, defects 0.
+
+CONFIGURATION: `_fix_tjunctions` suppressed (repair OFF), `_bool_once` called directly: 360115 faces, closed False, manifold True, 113 boundary edges, nm 0, flipped 0, degenerate 0, volume 83286.60, 6 s.
+
+CONFIGURATION: repair OFF, the same `B.subtract` call: the retry ladder runs nine or more passes and never closes (113 -> 116 -> 109 -> 109 -> 100 -> 86 -> 91 -> 78 boundary edges), then raises `OutputError: bool1.subtract result is not a valid solid after retries: 0 non-manifold, 0 flipped, 109 boundary edges (holes)`, first bad edge near (-5.227642, -10.798391, 32.341296).
+
+What that says: the monolith's closed/manifold/boundary-0 is not the boolean's first result and not one stage's work. The repair takes 113 to 8 boundary edges inside `_bool_once`, and then three nudge retries of the whole boolean are what close the last 8 - the fourth pass is the one that reports zero. With the repair suppressed the ladder never closes and the library refuses the body. So the correct description of that monolith is "closed after the repair and three nudge retries", and the number 360160 is the fourth attempt's face count, not the first.
