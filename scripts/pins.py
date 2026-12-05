@@ -1112,6 +1112,20 @@ def main(argv):
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
     except Exception:
         pass
+    # A CHECK THAT IS SILENT ON SUCCESS AND SILENT ON NOT-RUNNING CANNOT BE TOLD APART, and only one of those is a pass. So every file
+    # that was checked prints its own line, including the zero: "CHECK <file>: 0 of 124 check site(s) NEVER RAN; 124 assertion(s)".
+    # Until now the never-ran fact appeared only as a PROBLEM on the failing file, so a clean run and a file that executed nothing
+    # looked the same from the outside. The count comes from the same 'n' and problems the verdict uses, not from a second reading.
+    for _k, _r in sorted(results.items()):
+        _pr = _r.get('problems') or []
+        _nrv = 0
+        for _q in _pr:
+            _m = re.match(r'^(\d+) of (\d+) check site\(s\) NEVER RAN', _q)
+            if _m:
+                _nrv = max(_nrv, int(_m.group(1)))
+        _verdict = _r['status'] if (_r.get('n') or 0) else 'NO ASSERTIONS EXECUTED'
+        print('CHECK %s: %d of %s check site(s) NEVER RAN; %s assertion(s) executed; %s'
+              % (_k, _nrv, (_m.group(2) if _nrv and _m else (_r.get('n') or 0)), (_r.get('n') or 0), _verdict))
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
     _total = sum((r.get('n') or 0) for r in results.values())
     _never = sum(1 for r in results.values() if any('NEVER RAN' in q for q in (r.get('problems') or [])))
