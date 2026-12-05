@@ -3300,3 +3300,59 @@ WHERE THE NIGHT ENDS. The body is as built: HCOLLAR_D 0.040, HCOLLAR_UP 1.0, FIL
 Every number in this log is against that body. The scene is where it should be for the morning message, and the
 prediction work is banked: the instrument, the domain arithmetic, the audit of what every named u lands on, and the
 three routes are all in the tree and pushed.
+
+## 2026-12-05 00:16 - The jaw-to-cheek transition: the crease was a radius, not a shape, and 60 mm is the ceiling
+
+THE USER'S DECISION, and it is his, in his own words: JAW ROOT = 0.75, "a current working point, not the final correct
+anatomical value". Two errors, not to be confused - the jaw and cheek SHAPE is set by the jaw root; the geometric blend
+problem is separate; and a 72 per cent drop in a blend-error ratio does not mean the blend is correct, because "we do
+not want to change the jaw shape just to lower the blend error". So this entry freezes the shape at 0.75 and fixes the
+transition with the operator that already exists, skin1.fillet_union, and nothing else. No section, no path, no skeleton,
+no core change: the knob is the per-joint radius JOINT_K that the engine already supports, so no other agent's blend moves.
+
+WHAT THE TRANSITION WAS, measured on the raw fields and the mesh before anything was changed. At HJAW_ROOTR 0.75 the
+engine derives the jaw joint's fillet radius from the two bones' radii and gets 42.4 mm. The two RAW surfaces' closest
+approach at the corner is 0.39 mm, at (x 1.020, z 1.530), one reading; they graze at 43.2 degrees there. A radius of
+42 mm was therefore being asked to fill a slot narrower than half a millimetre - the corner is not a notch to be filled,
+it is a near-tangency with a fillet far larger than the slot, and the fillet's own mask fade is what leaves the line. On
+the h=0.010 mesh the jaw-root box (x 0.860-1.000, z 1.470-1.590) carried 31 interior edges over 25 degrees, 3 over 40,
+sharpest 52.0. That is the crease in the renders.
+
+MY OWN RATIO IS NOT HIS. rho/gap on this measure is 108 at 0.75. It is not the 1040 and 290 he quoted, because the gap
+denominator is not the same quantity, so the two are not comparable and this entry claims nothing about his 72 per cent.
+
+PREDICTION, written before the run: (P1) the plain-min control, radius 0, has MORE creases and a sharper one than the
+filleted rows - the crease is the residue of a fillet whose mask fades out, not a crease the fillet introduced; (P2) the
+count falls as the radius grows and the cost rises with it; (P3) the knee is between 60 and 90 mm and costs under 35 mm
+of added material. All three held on the value, and the third failed on the cost, which is retired below.
+
+THE SWEEP, crease box, h=0.010, one mesh each: plain min 27 / 7 / 63.6; derived 42.4 mm 31 / 3 / 52.0; 60 mm 17 / 0 /
+37.8; 80 mm 7 / 1 / 176.9. THE 80 mm ROW IS A FOLD, not a smoothing: a 176.9 degree interior edge is the surface turned
+through itself, so 80 mm is past the operator's useful range at this shape and 60 mm is a CEILING, not a preference.
+P1 is the important row: plain min is worse on every column but the count, which is what a fillet is for.
+
+THE CHANGE, one line in the scene: JOINT_K['jaw'] = HJAW_JK, default 0.060. AFTER: 17 edges over 25, ZERO over 40,
+sharpest 37.8 at h=0.010; and 19 / 0 / 34.4 at h=0.014. Two cell sizes, because a crease count is a mesh integer and a
+single cell size is one reading of it: the two agree within 2 on the count and agree on zero hard corners. The
+cheek-to-muzzle band x 1.000-1.300 carries zero edges over 25 degrees both before and after, so nothing there was fixed
+and nothing there was broken.
+
+THREE VIEWS, same cameras for every pass, each pass its own directory with its hash: p1_e10cd0e2 (0.75, jaw 42.4) and
+p2_5534be8b (0.75, jaw 60). The notch at the jaw root is gone in the SIDE and in the THREE-QUARTER. The FRONT is
+unchanged in the muzzle region, and that is the correct answer there: this measure finds nothing to fix in it. A fix
+that showed in one view only would not have been accepted, and this one is not claimed on one view.
+
+THE RE-TEST HE ASKED FOR, blend fixed at 60 mm, nothing else changed: root 1.00 -> 2 / 0 / 30.2 (p3_90051ba2); root 0.75
+-> 17 / 0 / 37.8 (p2); root 0.45 -> 21 / 2 / 42.2 (p4_034a3a55). The transition is SMOOTHEST AT THE LARGEST ROOT and
+worst at the smallest, which is the opposite of the rho/gap story and is why the blend error and the shape error have to
+stay separate: the shape decision is the user's and this entry does not move it.
+
+RETIRED, with its reason: the "added material inside the corner box" cost measure read 29.28 mm at plain min, at 42.4
+and at 60 mm alike. A cost that does not move when the thing it prices moves is reading another joint's material, so it
+is not evidence of the fillet's cost and no number from it is quoted anywhere above.
+
+NOT COVERED, stated plainly: 17 edges over 25 degrees remain at the jaw's rear underside (x 0.900-0.940, z 1.520-1.560).
+Softer, no hard corner, NOT ZERO - the transition is improved and it is not clean. The front view at this zoom cannot
+confirm or deny those edges, so the mesh count is the evidence for them and the render is not. And the scene's jaw-root
+DEFAULT is still 1.00: 0.75 is set by env as the working value, because a default is a body change and that is the main
+agent's call, not this log's.
