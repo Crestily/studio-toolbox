@@ -3557,3 +3557,31 @@ It is not a bug in the clustering - clustering is what the message needs. It is 
 next to them read as four defects. Anyone reading a 4 from this function and believing there are four will be wrong, and the fix is that the
 line it prints should carry the total it clustered (33 bad edges in 4 clusters) rather than the clusters alone. Not changed tonight - the
 reporter is shared machinery and the defect work is not finished - but written down here so the next reader of a 4 knows what it is.
+
+## 12:16 AM - WHAT THE DIRECTED-EDGE CLAUSE STANDS IN FOR ON THE PASS-THROUGH CASE (measured, not argued)
+
+One raw run on the real operands (360277 faces, 33 bnd, 86.6 s). Eight repair passes:
+
+  (proposals, refused, b0 -> b1)  (70,34, 225->108) (30,14, 108->42) (7,4, 42->34) (4,4, 34->33) [rollback 33->35]
+                                  (6,3, 45->40) (6,3, 40->33) [rollback 33->34]
+
+225 boundary edges down to 33 in four passes, then it stalls at 33 and rolls back twice.
+
+REFUSALS: 35. 34 through `directed_edge`, 1 through `key`. EVERY ONE collided with a piece the SAME pass had already added (`via`
+new_directed_edge 34, new_key 1) - never with a face that was already on the surface. Only 5 of 35 are a face colliding with itself.
+
+THE DOMINANT PATTERN: the same proposed triangle refused repeatedly against the same already-added triangle, from DIFFERENT parents:
+  (180127,180128,180073) from face (180079,180071,180126) -> matched (180128,180073,180079)
+  (180127,180128,180073) from face (180079,180069,180125) -> matched (180128,180073,180079)
+  (180127,180128,180073) from face (180079,180067,180124) -> matched (180128,180073,180079)
+Three parents want to emit one triangle; the first is accepted and the other two refused. That is the clause doing real work.
+
+WHY THE PASS CANNOT FINISH: across the refused triangles, 34 of their edges have multiplicity 0 (no other face in the mesh uses them),
+32 have multiplicity 1, 39 have multiplicity 2. A triangle whose edge no neighbour uses cannot be added alone - it needs its partner, and
+the partner is the half being refused. The pass proposes the two halves of a split from two different parents and commits one.
+
+CONCLUSION: the clause does not stand in for nothing here. It correctly refuses a duplicate emission and, in doing so, refuses the partner
+of a split whose other half was committed. The fault is on the ACCEPT side, not the refuse side. The fix that follows is that a pass should
+propose and commit a split and its partner TOGETHER rather than commit the first and refuse the second - a structural change to the pass,
+not a threshold. Not attempted tonight: the code records that narrowing this clause was already measured as catastrophic once (perm 6 -> 960
+edges, stair newel/tread 6 -> 32), so it needs its own window and its own four-test sweep.
