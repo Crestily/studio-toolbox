@@ -2171,3 +2171,15 @@ total is the quantity that runs out - or the close-up needs a genuinely local fa
 Order for the next pass: re-render the accepted plate with the stroke fix (the delivered sheet carried a disabled rule),
 then the two-frame sheet with a point-bounded close-up, then the trunk-from-slenderness fix, then the citation on real twig
 diameters.
+
+## AREA CONSERVATION AT n = 2.0 DECOUPLES THE TRUNK FROM TIP COUNT (two-build test)
+PIPE_N was a constant in scenes/branch1_tree.py while the environment looked like it set it: PIPE_N=2.0 in the environment
+still built at n 1.60, so the first area test measured the wrong exponent and would have read as "conservation fails".
+Wired to the environment and printed as PIPE RESOLVED, and the TRUNK vs TIP COUNT line now prints the exponent it used.
+THE TEST, tip radius scaled as 1/sqrt(N) so total tip area is equal in both builds, exponent 2.0:
+  1,492 tips, r_tip 0.00698 -> pipe-implied trunk r 0.2696 m, built 0.5545 m
+  7,536 tips, r_tip 0.00311 -> pipe-implied trunk r 0.2700 m, built 0.5552 m
+0.15 per cent apart for 5.05x the tips. The trunk no longer depends on how finely the crown was sampled.
+WHY IT WORKS, in the arithmetic: r_base goes as N^(1/n - 1/2) when tip area is conserved, so only n = 2 cancels. At n = 1.60
+the residual is N^0.125, which predicted 1.23x for 5.05x tips and measured 1.23x. n = 2 is Leonardo's rule; 1.60 was a
+shape heuristic that carried a sampling dependence.

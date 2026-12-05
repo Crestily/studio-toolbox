@@ -502,7 +502,16 @@ def build(verbose=True):
     if verbose: print('  contracted: %d branches' % len(net.branches), flush=True)
 
     # ---------------------------------------------------------------- 3 taper
-    net.pipe(exponent=PIPE_N, tip_radius=float(os.environ.get('PIPE_TIP_R','0.0028')), base_radius=R_STEM, axial_taper=AXIAL_TAPER).stage('pipe radii')
+    _PIPE_N = float(os.environ.get('PIPE_N', str(PIPE_N)))
+    _PIPE_TR = float(os.environ.get('PIPE_TIP_R', '0.0028'))
+    # THE RESOLVED PIPE PARAMETERS, PRINTED BECAUSE A KNOB THAT IS NOT READ IS WORSE THAN NO KNOB. PIPE_N was a constant
+    # in this file while the environment looked like it set it: measured, PIPE_N=2.0 in the environment still built at
+    # n 1.60 and the two-build area test silently measured the wrong exponent. n 2.0 is Leonardo's rule (a parent's
+    # cross-section is the sum of its children's); any other value makes the trunk depend on how finely the crown was
+    # sampled, because r_base goes as N^(1/n - 1/2) when the tip area is conserved.
+    print('  PIPE RESOLVED: exponent %.2f, tip radius %.5f m (env PIPE_N=%s PIPE_TIP_R=%s)'
+          % (_PIPE_N, _PIPE_TR, os.environ.get('PIPE_N', '-'), os.environ.get('PIPE_TIP_R', '-')))
+    net.pipe(exponent=_PIPE_N, tip_radius=_PIPE_TR, base_radius=R_STEM, axial_taper=AXIAL_TAPER).stage('pipe radii')
     globals()['_RCP']['pipe'] = np.asarray(net.r, float).copy()
     # THE LEADER MUST TAPER TO A TWIG. Appended as plain nodes it took the pipe's radius and came out as a thick
     # bare club standing out of the crown - measured in p57. Its radius now runs from the trunk's own top radius
@@ -827,7 +836,7 @@ def surfaces(net, verbose=True):
         if _base is not None and _rp0 is not None:
             print('  TRUNK vs TIP COUNT: %d tips -> pipe-implied trunk r %.4f m, built %.4f m, ratio %.2f (n %.2f, r_tip %.4f)'
                   % (_nleaf, float(_rp0[_base]), float(net.r[_base]), float(net.r[_base]) / max(1e-9, float(_rp0[_base])),
-                     PIPE_N, float(os.environ.get('PIPE_TIP_R', '0.0028'))))
+                     _PIPE_N, float(os.environ.get('PIPE_TIP_R', '0.0028'))))
         # RADIUS ALONG ONE BRANCH AGAINST ITS OWN PIPE VALUE. A ratio that starts near 1.0 at the base and falls
         # along the branch is an aggressive taper; a ratio flat at about 0.5 along the whole branch is a branch
         # uniformly at half pipe, which taper tuning cannot fix. The two look identical in a distribution.
