@@ -5219,3 +5219,34 @@ the same instant and neither is wrong. The hole's area, measured on the committe
 
 STATE: L4 pin 9 pass / 0 failures, uncovered 0.0; perm EXIT 1 at the same 4 boundary edges; the diagnostic is off by default and the
 clause, the commit and `UNRECORDED_SURFACE_REFUSES` are untouched.
+
+## 6:15 AM - CLOSE OF NIGHT, AND WHERE TOMORROW STARTS
+
+THE NIGHT'S RESULT, in one line: the boolean's surface accounting went from "we cannot see what it loses" to "we know exactly what it
+loses, where, why, and that it refuses rather than shipping it".
+
+What that rests on, each measured tonight and each in this file: the loss measure was a parallelogram area and is now the triangle's
+(commit 6edf1cc), so the uncovered total, the tiled exemption and every loss figure mean what they say; the balance identity closes
+in true areas with a largest residual of 9.9e-16 against terms of order 1e-2, and always did; on both closed bodies measured - L4 and
+the pinned target - the pass loses NO surface, uncovered 0.0; the one non-closing input (the captured raw pair, 21 boundary edges) is
+the only place a loss figure appears, and it is a statement about that input; and the placement-independence hole in perm and stack is
+one closed 4-edge loop caused by a `dupe_directed_edge` refusal that vetoed a geometrically valid patch because a sliver 2000 times
+smaller held one directed edge. Both tests end in OutputError: the engine refused rather than handing back a holed body.
+
+TOMORROW, IN THIS ORDER, and the two are separate changes.
+
+1. THE LOCAL RETRIANGULATION. Retriangulate the patch without the sliver's apex 380, using 386, which is already on the patch's
+   boundary - so no vertex is invented. It is the right first shape because it does not change which pieces may enter. Measure the
+   five: L4 pin (must stay 9 pass / 0 failures, uncovered 0.0), pinned contact set (must stay 5 pass / 0 failures), fin (must keep
+   exactly its one failure), perm, stack. Report which assertion changed and why the change is correct rather than merely passing.
+
+2. THE SLIVER-HEIGHT RULE, registered as its own capability and NOT as a follow-up to 1: a piece whose own height is below the weld
+   tolerance should not be able to veto another piece. It is the class that was measured catastrophic at f246633 - the perm operand
+   went from 6 open boundary edges to 960 - and it now has what that attempt did not: a test body, which is this case (a sliver of
+   area 1.083452234792e-09 and height of order 2e-7 against wtol 1.433e-06, vetoing a piece of 2.357716305307e-06). Its own
+   instrument, its own before-and-after on the 6-to-960 operand, its own reason to exist.
+
+TWO INSTANTS, NOT TWO MEASUREMENTS. The loss record's measure for face (376, 387, 384) is 3.953616e-06; the same face in the pass
+frame at the moment the clause fired is 3.917163176034e-06. The record was taken before the face was re-split, the second after. They
+are different instants of one face and neither is wrong. Nobody should reconcile them into a single number later: the hole's area on
+the committed body matched the RECORD's value, and that match is what made the removal identification exact.
