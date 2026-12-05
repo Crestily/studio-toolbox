@@ -1,0 +1,192 @@
+"""THE FEATHER ROW, TWO WAYS, ON THE SAME CURVED CARRIER.
+
+A row of vanes on a curved carrier - a tail fan on a rounded rump, primaries on a cambered hand, shingles on a roof,
+petals in a whorl - has one property that per-sheet placement cannot express: each vane's surface is a function of the
+one beneath it. Placed independently, every vane carries its OWN frame, so neighbours tilt relative to each other and
+cross somewhere along the vane; the only fix a per-sheet law has is to lift them further apart, and the lift is a
+stand-in for the relation.
+
+    python3 scenes/feather_row.py            numbers only
+    python3 scenes/feather_row.py --render   and a picture of both rows from the same camera
+
+ROW A (independent): each vane is a flat rectangle in its own frame at its root, fanned by angle, lifted by
+rank*(thickness + gap) along the carrier normal AT ITS ROOT.
+ROW B (inherited, core/inherit1.from_carrier): every vane is a slice of ONE offset family of the carrier's surface, so
+each vane is a function of the carrier and of the vane beneath it.
+
+The measurement is the same for both: the distance between neighbouring vane MID-surfaces, minus their thicknesses. A
+negative number is an interpenetration; a number at `gap` is the declared clearance realised.
+"""
+import os
+import sys
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [ROOT, HERE, os.path.join(ROOT, 'core')]
+
+import inherit1 as I                                   # noqa: E402
+from scipy.spatial import cKDTree                      # noqa: E402
+
+TH = 0.0012          # vane thickness, m
+GAP = 0.0002         # declared clearance between neighbouring vanes, m
+N = 9                # vanes in the row
+SPREAD = 40.0        # fan half-angle, degrees
+L = 0.300            # vane length, m
+W = 0.058            # vane width, m
+
+
+def carrier(nu=48, nv=20):
+    """A doubly curved carrier: span along u, chord along v, cambered across the chord and drooping along the span.
+    Nothing about a feather is in here - it is a curved surface, which is all the operator needs."""
+    u = np.linspace(0.0, 1.0, nu)
+    v = np.linspace(-1.0, 1.0, nv)
+    U, V = np.meshgrid(u, v, indexing='ij')
+    x = U * L
+    y = V * 0.5 * W * (1.0 + 0.4 * U)          # the fan widens along its length
+    amp = float(os.environ.get('FR_AMP', '1'))
+    z = amp * (0.012 * (1.0 - V ** 2) * (1.0 - 0.35 * U) - 0.05 * U ** 2)   # camber, and a spanwise droop
+    return dict(P=np.stack([x, y, z], -1), T=TH)
+
+
+def row_independent(C, n=N, spread=SPREAD, gap=GAP):
+    """Each vane its own flat rectangle, in its own frame, at its root, lifted by rank*(th + gap) along the CARRIER
+    normal at that root. This is the law the toolbox has tonight."""
+    P = C['P']
+    Nn = I.normals(P)
+    nu, nv = P.shape[:2]
+    out = []
+    for k in range(n):
+        s = k / (n - 1.0)
+        i0 = int(round(s * (nu - 1)))
+        c = P[i0, nv // 2]
+        nrm = Nn[i0, nv // 2]
+        # the vane's own frame: down the span (carrier tangent at the root) and fanned about the carrier normal
+        t = P[min(i0 + 1, nu - 1), nv // 2] - P[max(i0 - 1, 0), nv // 2]
+        t /= max(np.linalg.norm(t), 1e-12)
+        lat = np.cross(nrm, t)
+        lat /= max(np.linalg.norm(lat), 1e-12)
+        a = np.radians(-0.5 * spread + spread * s)
+        d = np.cos(a) * t + np.sin(a) * lat
+        side = np.cross(nrm, d)
+        side /= max(np.linalg.norm(side), 1e-12)
+        lift = (n - 1 - k) * (TH + gap)
+        uu = np.linspace(0.0, 1.0, 24)[:, None, None]
+        vv = np.linspace(-0.5, 0.5, 8)[None, :, None]
+        out.append(dict(P=c + lift * nrm + uu * L * d + vv * W * side, T=TH))
+    return out
+
+
+def row_inherited(C, n=N, spread=SPREAD, gap=GAP):
+    """Every vane a slice of ONE offset family of the carrier: vane k is the carrier's surface over its own rectangle in
+    the carrier's parameter domain, lifted by k*(th + gap). Crossing is impossible by construction."""
+    P = C['P']
+    nu, nv = P.shape[:2]
+    rects = []
+    for k in range(n):
+        s = k / (n - 1.0)
+        # the vane's span along u, its angular share of the fan across v: the fan is a set of wedges in the carrier's
+        # own parameter domain, so the whole row is one surface family
+        u0, u1 = 0.02, 1.0
+        half = 0.5 * (0.5 * np.radians(spread) * L) / (0.5 * W)
+        v0 = -1.0 + 2.0 * s
+        v0 = np.clip(v0 - 0.12, -1.0, 1.0)
+        v1 = np.clip(v0 + 0.24, -1.0, 1.0)
+        rects.append((u0, u1, v0, v1))
+    grids, rep = I.from_carrier(C, rects, gap=gap, nu=26, nv=8)
+    return grids, rep
+
+
+def clearance(rows, label):
+    """Neighbour-to-neighbour clearance: the nearest distance between two vanes' mid-surfaces, minus their thicknesses."""
+    print('\n%s: %d vanes, thickness %.2f mm, declared gap %.2f mm' % (label, len(rows), 1000 * TH, 1000 * GAP))
+    worst = 1e9
+    for k in range(len(rows) - 1):
+        A = np.asarray(rows[k]['P'], float).reshape(-1, 3)
+        B = np.asarray(rows[k + 1]['P'], float).reshape(-1, 3)
+        d, _ = cKDTree(A).query(B, k=1)
+        g = 1000 * (d.min() - TH)
+        worst = min(worst, g)
+        flag = '   CROSSING' if g < 0 else ('   under the declared gap' if g < 1000 * GAP - 1e-6 else '')
+        print('  vane %d-%d: nearest mid-surface %.3f mm -> clearance %+.3f mm%s' % (k, k + 1, 1000 * d.min(), g, flag))
+    print('  WORST clearance %+.3f mm  (%.2f x the declared gap)' % (worst, worst / (1000 * GAP)))
+    return worst
+
+
+def main():
+    C = carrier()
+    A = row_independent(C)
+    B, rep = row_inherited(C)
+    print('carrier: %.0f x %.0f mm, doubly curved (camber %.0f mm, spanwise droop %.0f mm); inherit1 from_carrier: '
+          '%d vanes, stack height %.2f mm'
+          % (1000 * L, 1000 * W, 1000 * 0.012 * float(os.environ.get('FR_AMP', '1')),
+             1000 * 0.05 * float(os.environ.get('FR_AMP', '1')), rep['n'], 1000 * rep['height']))
+    wa = clearance(A, 'ROW A - each vane its own frame, lifted rank*(th+gap)')
+    wb = clearance(B, 'ROW B - each vane a slice of the carrier offset family (inherit1)')
+
+    if '--render' in sys.argv:
+        render(A, B)
+
+
+def slab(grid, T=TH):
+    """A closed thin shell from a mid-surface grid: two sheets and a rim. Enough to see a vane."""
+    P = np.asarray(grid['P'], float)
+    Nn = np.asarray(grid['N'], float) if grid.get('N') is not None else I.normals(P)
+    nu, nv = P.shape[:2]
+    top = P + 0.5 * T * Nn
+    bot = P - 0.5 * T * Nn
+    V = np.concatenate([top.reshape(-1, 3), bot.reshape(-1, 3)])
+    off = nu * nv
+    F = []
+
+    def quad(a, b, c, d):
+        F.append([a, b, c]); F.append([a, c, d])
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            a = i * nv + j
+            quad(a, a + 1, a + nv + 1, a + nv)
+            quad(off + a, off + a + nv, off + a + nv + 1, off + a + 1)
+    for i in range(nu - 1):
+        quad(i * nv, off + i * nv, off + (i + 1) * nv, (i + 1) * nv)
+        quad(i * nv + nv - 1, (i + 1) * nv + nv - 1, off + (i + 1) * nv + nv - 1, off + i * nv + nv - 1)
+    return V, np.asarray(F, int)
+
+
+def render(A, B):
+    from PIL import Image, ImageDraw
+    from core16 import soft_render
+    from core28 import rig
+    sys.path.insert(0, os.path.join(ROOT, 'scenes'))
+    from sample1 import sample_mesh_blue
+    LIGHT = rig('overcast')
+    panels = []
+    for rows, lab in ((A, 'A  independent'), (B, 'B  inherited (inherit1)')):
+        VV, FF, o = [], [], 0
+        for g in rows:
+            v, f = slab(g)
+            VV.append(v); FF.append(f + o); o += len(v)
+        V, F = np.vstack(VV), np.vstack(FF)
+        lo, hi = V.min(0), V.max(0)
+        c = 0.5 * (lo + hi)
+        Wd = Hd = 620
+        d = 0.9
+        view = dict(pos=(c[0] - 0.15, c[1] - 0.55, c[2] + d), target=tuple(c), fov=32.0)
+        sp = 0.0006
+        P = sample_mesh_blue(V, F, 1.0 / sp ** 2)
+        img = soft_render(P['P'], P['N'], np.tile((0.66, 0.66, 0.65), (len(P['P']), 1)),
+                          np.zeros(len(P['P']), int), view, Wd, Hd, LIGHT['light'], spacing=sp, ss=2, **LIGHT['clay'])
+        panels.append((lab, img))
+    sheet = Image.new('RGB', (2 * 620, 620), (250, 250, 250))
+    dr = ImageDraw.Draw(sheet)
+    for k, (lab, img) in enumerate(panels):
+        sheet.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')), (k * 620, 0))
+        dr.rectangle([k * 620, 0, k * 620 + 619, 23], fill=(238, 238, 238))
+        dr.text((k * 620 + 8, 6), lab, fill=(30, 30, 30))
+    out = os.path.join(ROOT, 'renders', 'eagle', 'feather_row.png')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    sheet.save(out)
+    print('wrote %s' % out)
+
+
+if __name__ == '__main__':
+    main()
