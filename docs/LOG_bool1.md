@@ -4810,3 +4810,43 @@ WHAT SURVIVES from 5:02 and 5:04, both measured independently of the cap:
 THE FIX, small and in the instrument rather than in the finding: the record now carries `lost_untiled_n` (how many there really were),
 `lost_untiled_shown`, `lost_untiled_shown_sum` and `lost_untiled_cap`, and the printed line says "... of which N are stored and their
 measures sum to X - THE STORED SUM IS NOT THE UNTILED TOTAL". A capped list can no longer be read as the population behind a scalar.
+
+## 5:15 AM - THE FINDING, ON A CLOSED BODY: L4 limit-surface subtraction loses 3.048466e-05 of surface and puts an equal area somewhere else
+
+Reproduced in this lane in 8.7 s from the subdivision lane's own construction, read-only, no edits to their files
+(`scripts/subdiv1_bool_wall.py`, `scripts/subdiv1_chain.py`, core/subdiv1.py). Body: 6912-tri limit surface, verdict SOLID. One
+transverse box cutter, nothing retuned. Result 5610 faces, CLOSED, 0 boundary edges, 0 non-manifold edges, 0 flipped.
+
+TWO FACES LEAVE THE BODY, refused `dupe_directed_edge`, no exemption:
+  (1123, 1061, 1130)  measure 8.893980e-06
+  (1063, 1135, 1061)  measure 2.159068e-05
+  total               3.048466e-05
+
+MEASURED AGAINST THE FINAL BODY with `_tri_overlap_area`, tolerance swept as a control:
+  coverage 0.000000e+00 at tol 1e-9, 1e-7, 1e-5 and 1e-3, for both faces.
+  Nearest final face plane: 7.581e-02 and 2.388e-02 away, against a body scale of 2.6725 - three orders beyond any justifiable
+  tolerance, so this is absence and not a coplanarity miss.
+  Control on the instrument: the same measure returned 8.553932e-03 (99.87 per cent) on other faces earlier tonight, so it can
+  return a nonzero.
+
+THE GUARD'S OWN COVERAGE IS WRONG IN THE OTHER DIRECTION: it reports 4.446990e-06 of 8.893980e-06 and 1.079534e-05 of 2.159068e-05
+- about fifty per cent each - because it measures coverage by the PASS's own pieces, and those pieces are not in the body the pass
+hands on. A figure about pieces that did not survive, reported as coverage of a face that did not survive.
+
+AND THE BALANCE CLOSES ANYWAY, on all 23 passes, exactly: added minus lost equals the net (pass 20 -3.490802e-05 against net
+-3.490802e-05; pass 18 -5.324970e-06 against -5.324970e-06; pass 16 -1.867823e-06 against -1.867823e-06). The pass removes
+3.048466e-05 at those two faces and adds an equal area somewhere else. The bookkeeping balances because it counts area and not place.
+THIS IS RELOCATION ON A CLOSED BODY - the case I told main did not exist two hours ago, now measured.
+
+THE GUARD'S NUMBER, and why it looked like the defect coming back: it prints "the pass removed -2.812740e-08 and the loss record names
+only 3.048466e-05, so -3.051279e-05 of surface left the body without passing through the record". It subtracts the PASS's net area
+change (a whole-pass figure) from the LOSS RECORD (two named faces' measures) - two populations, one subtraction, the same defect as the
+4:58 frame error, now firing on a closed body with the wrong sign.
+
+THE CORRECTED FORM, to be implemented and pinned next: a guard may only compare a figure against another figure over the SAME
+population. The pass-end check becomes a coverage test - for every lost face, coverage by the FINAL body's faces using
+`_tri_overlap_area`, and anything uncovered above the delivery threshold is a failure. It must not subtract the pass net from the loss
+record, and it must not count coverage from pieces that are not in the committed body. The proving case is this one: 3.048466e-05
+uncovered, on a body that closes, which the guard as written reports as -3.051279e-05.
+
+Probe: /tmp/probe/l4cov.py, seven seconds to re-run.
