@@ -66,3 +66,19 @@ cross-derivative data - which the plain Coons form does not do. That derivation 
 pin claims a vertex patch exists.
 
 STATE: the partition is proven and committed. The patch is NOT built. core/vertex1.py does not exist.
+
+## Round 4b - the route for the next run: THREE QUADS, not a triangular basis
+
+Main's option (11:35), recorded as the route to take unless a measurement says otherwise: split the triangle (V, far1, far2) into
+three quads meeting at the centroid - one at V, one at far1, one at far2. Each quad is an ordinary Coons patch, which is machinery
+this repo already trusts, each OUTER edge carries its own neighbour's boundary curve and cross-derivative field, and the only new
+condition is TWIST COMPATIBILITY at the centroid: the three quads must agree on the mixed partial there, one scalar condition at
+one point, instead of a rational basis derived from first principles.
+
+It also makes the G1 assertion per-edge natural, which is what the pins need: each shared edge is a quad's own boundary, so G1 is
+measured edge by edge against the neighbour that owns it, and a patch that meets one neighbour and gaps the other fails by name
+rather than passing a closure-only check.
+
+The plain-blend failure above stays the reason this route is being taken rather than the triangular one: the Boolean sum
+interpolates the cross-derivative only when the subtracted product term carries the same derivative data, and the plain blend put
+it beside the product instead of inside it. If a future run does go triangular, that is the term to get right.
