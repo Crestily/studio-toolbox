@@ -135,14 +135,37 @@ def main():
         lo = np.array(q[0::2]); hi = np.array(q[1::2])
     print('bounds %s .. %s  size %s' % (lo.round(3), hi.round(3), (hi - lo).round(3)))
 
-    # ONE scale: the largest fitted distance over all views, used by every view
-    dists = []
-    for vn in views:
-        az, el = ANG.get(vn, (37.0, 8.0))
-        dists.append(frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)['dist'])
-    dmax = max(dists)
-    ppm = H / (2 * dmax * np.tan(np.radians(32.0) / 2))
-    print('one scale: %.1f px/m at %dx%d for every view' % (ppm, W, H))
+    # A PANEL IS FRAMED TO ITS SUBJECT, NOT TO A FIXED SCALE: the scale is an OUTPUT of the framing. Fixing the scale
+    # first and letting the frame land wherever it lands is how a subject ends up in a corner of its own picture at a
+    # sixth of the panel. For each view the subject's bounding box is projected, the panel is fitted to it with a stated
+    # margin, the frame is centred on that box, and the px/m that results is printed and drawn as a scale bar.
+    PAD = float(opt.get('--pad', 0.06))          # fraction of the panel left as margin on each side
+    FOV = 32.0
+
+    def frame_to_subject(az, el):
+        """Closed form, no iteration: the projected size of a point is |q.right| * H / (2 (d - q.u) tan(fov/2)), so the
+        distance that makes the box fill the panel with PAD margin is solved directly per axis and the larger wins."""
+        u = _cam_dir(az, el)
+        _, right, up = _basis(u)
+        corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+        c0 = 0.5 * (lo + hi)
+        q = corners - c0
+        tn = np.tan(np.radians(FOV) / 2)
+        want_x, want_y = (1 - 2 * PAD) * W, (1 - 2 * PAD) * H
+        d = max(float(np.max(q @ u + np.abs(q @ right) * H / (want_x * tn))),
+                float(np.max(q @ u + np.abs(q @ up) * H / (want_y * tn))))
+        # centre on the box: the bbox centre in the panel's own right/up coordinates, not the 3D bbox centre
+        target = c0 + right * float(0.5 * ((q @ right).max() + (q @ right).min())) \
+            + up * float(0.5 * ((q @ up).max() + (q @ up).min()))
+        # centre on the PROJECTED box, not the box in right/up metres: under perspective the near corners project larger,
+        # so a target centred in metres still lands the subject off centre in pixels. Three correction steps.
+        for _ in range(3):
+            v_t = dict(pos=tuple(target + d * u), target=tuple(target), fov=FOV, dist=d)
+            sc, _ = project(v_t, corners, W, H)
+            mid = 0.5 * (sc.max(0) + sc.min(0))
+            s_now = (H / 2.0) / (d * tn)
+            target = target + right * ((mid[0] - W / 2.0) / s_now) - up * ((mid[1] - H / 2.0) / s_now)
+        return dict(pos=tuple(target + d * u), target=tuple(target), fov=FOV, dist=d), ppm_v
 
     _L = rig('overcast')
     LIGHT = _L['light']
@@ -150,9 +173,9 @@ def main():
     panels = []
     for vn in views:
         az, el = ANG.get(vn, (37.0, 8.0))
-        f = frame_box(lo, hi, aspect=W / float(H), azimuth=az, elevation=el)
-        u = _cam_dir(az, el)
-        view = dict(pos=tuple(np.asarray(f['target'], float) + dmax * u), target=f['target'], fov=32.0)
+        view, ppm = frame_to_subject(az, el)
+        print('view %-7s framed to the subject: %.1f px/m at %dx%d, margin %.0f%% each side'
+              % (vn, ppm, W, H, 100 * PAD), flush=True)
         # DENSITY IS DECLARED, THE COUNT IS DERIVED: PPX points per pixel each way at the render scale, so the point
         # count follows from the span and the scale and does not have to be re-tuned when the subject's size changes.
         # (A fixed count is a guess the moment the subject gets bigger: 17667 points over 1.1 m left holes bigger
@@ -216,7 +239,7 @@ def main():
         nm = 'eagle%s_p%02d_%s_%s.png' % (('_' + tag) if tag else '', int(pas), vn, h8)
         os.replace(tmp, os.path.join(outdir, nm))
         print('  wrote %s' % nm, flush=True)
-        panels.append((vn, img))
+        panels.append((vn, img, ppm))
 
     # the sheet: one scale, so the panels are directly comparable
     if len(panels) >= 1:
@@ -224,15 +247,23 @@ def main():
         rows = (len(panels) + cols - 1) // cols
         sheet = Image.new('RGB', (cols * W, rows * H), (250, 250, 250))
         d = ImageDraw.Draw(sheet)
-        for k, (vn, img) in enumerate(panels):
+        for k, (vn, img, ppm_v) in enumerate(panels):
             x, y = (k % cols) * W, (k // cols) * H
             sheet.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')), (x, y))
             # each label sits on a filled strip at the top of ITS OWN panel, with the panel outlined, so a reader
             # never has to infer which panel a label belongs to
             d.rectangle([x, y, x + W - 1, y + H - 1], outline=(205, 205, 205))
-            lab = '%s  %.1f px/m  [%s]' % (vn, ppm, '+'.join(sorted(SHOW)))
+            lab = '%s  %.1f px/m  [%s]' % (vn, ppm_v, '+'.join(sorted(SHOW)))
             d.rectangle([x, y, x + W - 1, y + 24], fill=(238, 238, 238))
             d.text((x + 10, y + 6), lab, fill=(30, 30, 30))
+            # A SCALE BAR, so the number in the label can be checked against the picture without arithmetic
+            bar_m = 0.05 if ppm_v > 300 else 0.1
+            bar_px = bar_m * ppm_v
+            bx, by = x + 16, y + H - 26
+            d.line([bx, by, bx + bar_px, by], fill=(40, 40, 40), width=3)
+            d.line([bx, by - 5, bx, by + 5], fill=(40, 40, 40), width=2)
+            d.line([bx + bar_px, by - 5, bx + bar_px, by + 5], fill=(40, 40, 40), width=2)
+            d.text((bx + bar_px + 8, by - 6), '%.0f mm' % (1000 * bar_m), fill=(40, 40, 40))
         sp_path = os.path.join(outdir, 'sheet%s_p%02d.png' % (('_' + tag) if tag else '', int(pas)))
         sheet.save(sp_path)
         print('wrote %s' % os.path.basename(sp_path))

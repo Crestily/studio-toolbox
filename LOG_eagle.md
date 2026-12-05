@@ -426,6 +426,24 @@ written for.
 A golden eagle is booted. The tarsus was a bare 10.5 mm tube between 30 mm trousers and the foot, which reads as a
 wading bird. It is now a feather envelope 17.5 mm at the ankle tapering to 12 mm into the toes, carrying a general SHAG
 outline: the section's own polar form times (1 + amp(u) cos(k phi)), 9 lobes, amplitude 0.16 fading to zero by 55% of the
-member, so any swept member gets a broken feather rim without a new sweep path. `renders/eagle/sheet_tarsal_p47.png`,
+member, so any swept member gets a broken feather rim without a new sweep path. The width along the member, before and
+after (the caller's own law, no mesh needed):
+
+| u | 0 | 0.25 | 0.50 | 0.75 | 1.00 |
+|---|---|---|---|---|---|
+| tarsus before (bare tube) | 10.5 | 10.0 | 9.5 | 9.0 | 8.5 mm |
+| tarsus after (feather envelope) | 17.5 | 16.1 | 14.8 | 13.4 | 12.0 mm |
+
+The ankle is 1.67x its old width and the foot end 1.41x, so the change is a feathered column and not a fatter stick: the
+taper is 5.5 mm over the member where the tube tapered 2.0 mm. `renders/eagle/sheet_tarsal_p47.png`,
 side and front at 298.8 px/m. At that scale the silhouette is what changed; the 2.8 mm ripple is below the frame and is
 not claimed to read as feathers.
+
+## A PANEL IS FRAMED TO ITS SUBJECT
+
+Three agents in one night put a subject in a corner of its own picture by fixing the scale first and letting the frame
+land wherever it landed. The scale is an OUTPUT of the framing: project the subject's bounding box, solve the distance
+that makes the box fill the panel with a declared margin, centre on the PROJECTED box (under perspective the near
+corners project larger, so a target centred in metres still lands off centre in pixels), print the px/m that results,
+and draw a scale bar so the number can be checked against the picture without arithmetic. `scenes/eagle_render.py` now
+does this per view; the four views are no longer at one shared scale and no longer claim to be. The margin is printed.
