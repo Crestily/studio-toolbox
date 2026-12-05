@@ -1048,6 +1048,21 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
         m = max(m, float(np.max(cap_depth * np.asarray(_rr))) if cap_len is None else float(cap_len))
     f.bmin = P.min(0) - m; f.bmax = P.max(0) + m
     f.min_feature = float(np.min(RR)) if RR is not None else float(np.min(np.minimum(w, h)))
+    # READ-ONLY ACCESSOR: THE SECTION THE SWEEP ACTUALLY USED, PER STATION, AND THE OUTLINES IT ACTUALLY RESAMPLED.
+    # Added because a probe that rebuilds (w, h) from the caller's own law cannot settle whether a surface point is on
+    # its outline: it reported a surface point at |N/h| = 1.00 with B/w = 0 when the outline's own chord extent is +0.6
+    # to -1.4, which no surface point can be, and the reconstruction could not say whether the frame, the (w, h) or the
+    # point was wrong. This exposes the arrays the field itself divided by. It changes no geometry and no distance: it
+    # only stops the next probe from guessing. Station i is path sample i, u = i / (n_all - 1).
+    f.station_u = np.asarray(u, float)
+    f.station_w = np.asarray(w, float)
+    f.station_h = np.asarray(h, float)
+    f.station_outline = SHT                 # (n_all, m, 2) in unit section space, or None on the cheap branch
+    f.station_path = P
+    f.station_ds = float(ds)
+    f.station_ctrl = C
+    f.station_up = up
+    f.station_frames = _frames(P, up)          # (T, B, N) per station, the same frames the field divides by
     return f
 
 

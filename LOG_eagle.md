@@ -3052,3 +3052,24 @@ fan is the skin beside it) but it does NOT settle it: the (w, h) used in my reco
 the sweep's own interpolated arrays, and at |N/h| = 1.00 the point sits between the outline's two ends (0.6 and 1.4 in unit
 chord), which a surface point cannot. So the reconstruction is still not the sweep's, and the construction-versus-shape
 verdict is NOT taken here. It goes back as an open measurement rather than as an answer.
+
+## The accessor exists; the verdict does not, and it is UNDETERMINED for a stated reason (Saturday 5 December, 08:32)
+
+core41.sweep_field now attaches the section it actually used, per station: station_u, station_w, station_h, station_outline
+(the resampled closed outline, (n_all, m, 2) in unit section space), station_path, station_frames (T, B, N from the same
+_frames the field divides by), station_ds, station_ctrl, station_up. Read-only, geometry untouched, distance untouched. The
+field is still the same callable; the build ran and coords() answered from it, which is the evidence that the change is
+inert.
+
+MEASURED AGAINST THE OUTLINE THE POINT CLAIMS TO BE ON, four vertices, nine points: the distance from a mesh surface point to
+its own station's outline ranges from +0.015 mm to -7.75 mm WITHIN A SINGLE FAN (vertex 840, fan 0: +0.0002, -0.090 and
+-0.0078 in unit space, which is 0.015 mm, 7.75 mm and 0.67 mm at that section's h of 86 mm). A surface point cannot be 7.75 mm
+inside its own outline while another point of the same fan is on it, so the reconstruction is STILL not the field's local
+values: the field refines the nearest station to a FRACTIONAL u and interpolates the section there, while station j's frame,
+(w, h) and outline are the values at the sample, not at the point.
+
+UNDETERMINED, AND THAT IS THE VERDICT FOR THIS WINDOW. The accessor removes one layer of guessing (the arrays are now the
+sweep's own) and one remains: the per-point fractional-u section. The next step is not another probe: it is to have coords()
+or eval() return the (w, h) and outline it used at that point, or to expose the interpolated section at a fractional u. Until
+then, whether the four points are off their outline (construction) or on it with the outlines crossing (shape) cannot be
+answered, and it is not answered here.
