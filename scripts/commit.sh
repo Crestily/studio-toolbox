@@ -43,7 +43,19 @@ HOWTO="Get the token in the box where 'tools' works:  tools vault write-file --n
 
 TOKEN_FILE=""    # resolved AFTER the commit: a missing credential must never look like an empty commit
 
-ERR="$(mktemp)"; trap 'rm -f "$ERR"' EXIT
+ERR="$(mktemp)"
+# STATE ON EVERY EXIT PATH. A commit and a push are two irreversible things, and a command timeout can kill the script between
+# them: the kernel's own 115 s window did exactly that, leaving 7c2c584 unpushed while the agent believed it had pushed. From the
+# agent's side a half-completed push looks identical to a completed one, so the state has to be STATED rather than inferred.
+COMMITTED=""; PUSHED=""; ORIGIN_AT_START="$(git -C "$ROOT" rev-parse --short origin/main 2>/dev/null || echo '?')"
+report_state() {
+  if [ -n "$COMMITTED" ] && [ -z "$PUSHED" ]; then
+    echo "COMMITTED, NOT PUSHED: your commit is $(git -C "$ROOT" rev-parse --short HEAD) and origin/$BRANCH was $ORIGIN_AT_START when this run started. THE WORK IS IN THE LOCAL REPO AND IS NOT ON ORIGIN. Push it with: bash scripts/commit.sh --push" >&2
+  fi
+  rm -f "$ERR"
+}
+trap report_state EXIT
+trap 'exit 143' TERM INT
 mask() { sed "s#$(cat "$TOKEN_FILE")#***#g"; }
 G=(git -C "$ROOT" -c user.name="$NAME" -c user.email="$MAIL")
 export GIT_TERMINAL_PROMPT=0
@@ -72,7 +84,7 @@ if [ -f "$ROOT/scripts/gate.py" ]; then
   fi
   printf '%s\n' "$staged_out" | tail -1
 fi
-"${G[@]}" commit -q -m "$MSG" || echo "nothing new to commit (pushing any earlier local commits)"
+if "${G[@]}" commit -q -m "$MSG"; then COMMITTED="1"; else echo "nothing new to commit (pushing any earlier local commits)"; fi
 # PROVENANCE: if this commit touched core/, say so with the hash, because it invalidates every number measured before it.
 AFTER="$(git -C "$ROOT" rev-parse HEAD)"
 if [ -n "$BEFORE" ] && [ "$BEFORE" != "$AFTER" ]; then
@@ -177,7 +189,7 @@ if [ ! -s "${TOKEN_FILE:-}" ]; then
   exit 2
 fi
 TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
-if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0; fi
+if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then PUSHED="1"; echo "pushed to $BRANCH: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0; fi
 mask < "$ERR" >&2
 
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
@@ -220,7 +232,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
     fi
     if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
-      echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0
+      PUSHED="1"; echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0
     fi
     mask < "$ERR" >&2
     if ! grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then

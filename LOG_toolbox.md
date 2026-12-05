@@ -1303,3 +1303,36 @@ condition is a real expression are not, and those are the ones a firing test wou
 The gate tail prints the count and the file: "..., 0 file(s) with unexecuted sites, 1 not counted (core/test_cellalign.py)". Two agents
 in one evening read the bare count and could not tell which file it was, because the name lived only inside ZERO_SITE_OK. A count whose
 subject you have to go and look up gets reported as a mystery.
+
+## 19:41 - the count was the instrument again: 61 guards were 28, and 460 assertions were 370
+Counting the guards to split them into constant-False and expression conditions found the split was 28 and 0 - and the 61 was wrong.
+core/pinrun.py bumped a COMPOUND statement (try/if/for/with/def) for every chk() call inside it AND bumped the block inside it again,
+so a check inside a try was counted twice and both bumps executed: precond1 reported 20 guards against 10 constant-False chk() calls
+in the file, lines 15/16, 20/21 and 46/48 each doubled. Only innermost statements are bumped now. Ground truth, checked against the
+AST directly, file by file: 28 guards (precond1 10, refine1 5, prov1 5, sheet1 4, thresholds 2, iso1 1, cap_ellipse 1) and the suite
+total is 370 ASSERTIONS EXECUTED, not 460.
+THE SPLIT THE COUNT WAS FOR: 28 constant-False guards, 0 with an expression condition, so the "expression-condition subset" that could
+be wrong in a way only a firing test would show is EMPTY for these seven files. The guards are did-not-refuse detectors whose condition
+is the constant False; proved by fault injection on a copy (one guarded call made not to refuse prints FAIL and exits 1).
+THIRD APPEARANCE TONIGHT of the same fault (185/185, the handler double visit, this): a traversal that descends explicitly and also
+reaches a node by a generic route counts it twice. LAW: THE COUNT IS THE INSTRUMENT'S UNTIL IT AGREES WITH THE OBJECT - check the
+instrument against an independent count (here: the AST) before reporting the number.
+
+## 19:41 - the runner: no file in core/ or scripts/ is unittest-collectable, and a zero count printed OK
+66 test files: 0 define a unittest.TestCase, 37 are script-style with top-level chk/assert, 29 assert through their own helpers.
+So `python3 -m unittest <file>` collects ZERO tests for EVERY one of them and prints OK - the boolean builder's "pass" at 7:07 PM was
+that runner, not that file. LAW, from main: A TEST RUNNER THAT COLLECTS ZERO TESTS PRINTS OK. A ZERO COUNT IS NOT A PASS, AND THE
+RUNNER WILL NOT TELL YOU WHICH IT WAS. These files are run as scripts; the gate runs them that way and counts what EXECUTED.
+AND THE GATE NOW REFUSES THREE SILENCES it used to pass: a file whose sites did not all execute, a file that ran and reported 0
+assertions over parsed sites, and a file with ZERO check sites that is not a NAMED exception. The last one was measured passing:
+a probe that executed nothing printed "ALL OK, 1 FILES, 0 ASSERTIONS EXECUTED ... 1 not counted" and exited 0 before the fix, and
+exits 1 naming the file after it. LAW: A GATE MUST REPORT WHAT RAN, NOT ONLY WHAT PASSED.
+
+## 19:41 - commit.sh states which irreversible things it did
+The kernel's 115 s command window killed commit.sh between `git commit` and the push, leaving 7c2c584 unpushed while from the agent's
+side it was indistinguishable from a completed push. commit.sh now sets COMMITTED when the commit lands and PUSHED when the push
+succeeds, and an EXIT trap prints on any path in between: "COMMITTED, NOT PUSHED: your commit is <sha> and origin/main was <sha> when
+this run started. THE WORK IS IN THE LOCAL REPO AND IS NOT ON ORIGIN." A TERM/INT trap exits 143 so the same line prints when the
+command window kills it. Proved in a throwaway repo: commit lands, no token, exit 2, and the line prints with the commit's sha.
+LAW, from main: A SCRIPT THAT DOES SEVERAL IRREVERSIBLE THINGS MUST BE ABLE TO SAY WHICH ONES IT DID. A half-completed push looks
+identical to a completed one from the agent's side.
