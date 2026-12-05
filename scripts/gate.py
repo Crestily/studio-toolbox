@@ -118,6 +118,14 @@ def array_row(name, V, F):
 def rows_for_file(path):
     z = np.load(path)
     out = []
+    # Merged/pieces invariant: a file carrying both forms that disagrees between them never reaches main.
+    try:
+        from mesh_npz import check_npz, MeshConsistencyError
+        check_npz(path)
+    except MeshConsistencyError as e:
+        out.append(dict(name=os.path.basename(path), nv=0, nf=0, comps=0, boundary=0, nonman=0,
+                        winding=0, emin='-', emax='-', ratio='-', sliver=0, ncomp=0, nclosed=0,
+                        open_list=[str(e)], verdict='MERGE-MISMATCH', bbox='-', volume='', hash='-', ok=False))
     for k in z.files:
         if k.endswith('_F'):
             g = k[:-2]
@@ -148,6 +156,12 @@ def main():
             elif oldh != r['hash']: print('CHANGED %s  %s -> %s' % (r['name'], oldh, r['hash']))
     if check:
         db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
+        mismatch = [r for r in rows if r['verdict'] == 'MERGE-MISMATCH']
+        if mismatch:
+            print('MERGED/PIECES MISMATCH - push blocked (the file disagrees with itself; no recorded state grandfathers this):')
+            for r in mismatch:
+                print('    %s: %s' % (r['name'], r['open_list'][0] if r['open_list'] else ''))
+            sys.exit(1)
         new_bad = [r for r in rows if r['verdict'] == 'OPEN'
                    and (db.get(r['name']) or {}).get('verdict') != 'OPEN']
         known = [r for r in rows if r['verdict'] == 'OPEN' and r not in new_bad]
