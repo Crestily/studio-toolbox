@@ -163,5 +163,37 @@ for _nm, _mk, _ca in (('10 x 40 mm n=5', lambda: C.sweep_field(ctrl, (0.010, 0.0
             _worst = max(_worst, abs(_ax))
     chk('the axis returns its own neighbour, not a sentinel (%s)' % _nm, _worst < 1e-2, 'worst relative gap %.2e over tt 0.5..3' % _worst)
 
+
+# ---- REGRESSION PIN: the cap distance against an independent brute-force minimum over the cap's own union ----------------
+# THIS IS A REGRESSION PIN, NOT A CORRECTNESS PROOF. The reference below agrees with the kernel to the last decimal on the points
+# it samples, so it cannot make the kernel fail; what it locks is CURRENT BEHAVIOUR, so a future change to the cap's distance has
+# to be deliberate. Do not read a green line here as independent confirmation of the kernel.
+# WHY THE REFERENCE CAN BE TRUSTED ENOUGH TO LOCK AGAINST - THE MIRROR CHECK, which must be run before an instrument with a frame
+# convention in it is used to accuse the object: the half-extents below are (H, W), NOT (W, H). With them the other way round this
+# same reference reported a 12.5 mm defect at mid-radius and a 26 mm one at the rim on a kernel that was exact; the field's two
+# mirror readings were the reference's two readings EXCHANGED, which is the signature of a frame error and not of a defect.
+# The cap is the union of the section scaled by sc(t) at height ca*t, so the distance to it is min over t of
+# hypot(dist2d(p, sc(t) * outline), e - ca * t) - no kernel in it, only the outline and the height.
+_W2, _H2, _N2 = 0.010, 0.040, 5.0
+_ZC = float(np.asarray(ctrl)[-1][2])   # the cap sits at the END of the test's own ctrl, whatever its length
+_th2 = np.linspace(0, 2 * np.pi, 400, endpoint=False); _e2 = 2.0 / _N2
+_UX2 = np.sign(np.cos(_th2)) * np.abs(np.cos(_th2)) ** _e2; _UY2 = np.sign(np.sin(_th2)) * np.abs(np.sin(_th2)) ** _e2
+def _cap_ref(x, y, z, ca=_W2):
+    best = 1e9
+    for _t in np.linspace(0.0, 1.0, 601):
+        _sc = np.sqrt(max(1.0 - _t * _t, 0.0))
+        _ax = _UX2 * _sc * _H2; _ay = _UY2 * _sc * _W2
+        _x0 = np.roll(_ax, -1); _y0 = np.roll(_ay, -1); _dx = _x0 - _ax; _dy = _y0 - _ay
+        _L2 = _dx * _dx + _dy * _dy
+        _u = np.clip(((x - _ax) * _dx + (y - _ay) * _dy) / np.maximum(_L2, 1e-18), 0, 1)
+        best = min(best, float(np.hypot(np.min(np.hypot(x - (_ax + _u * _dx), y - (_ay + _u * _dy))), (z - _ZC) - ca * _t)))
+    return best
+_f2 = C.sweep_field(ctrl, (_W2, _H2, _N2, 0.0, 0.0), ds=0.003, cap='round', cap_follow=True)
+_pts = [(x, y, _ZC + dz) for (x, y, dz) in ((0.0, 0.0213, 0.0092), (0.0, 0.0219, 0.0069), (0.0, 0.0211, 0.0073),
+        (-0.0047, 0.0214, 0.0069), (0.0, 0.0120, 0.0105), (0.0030, 0.0090, 0.0020), (0.0, 0.0040, 0.0080), (0.0, 0.0, 0.0105))]
+_err2 = max(abs(float(np.abs(_f2(np.array([[x, y, z]])))[0]) - _cap_ref(x, y, z)) for (x, y, z) in _pts)
+chk('the cap distance matches an independent brute-force minimum over its own union (regression, %d points)' % len(_pts),
+    _err2 < 5e-5, 'worst %.6f mm' % (1000 * _err2))
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)
