@@ -16,10 +16,16 @@ import os, sys, numpy as np
 # non-elliptical section against a 1% tolerance. SWEEP_CAP=1 builds the cap as the sweep's own limit, which keeps a closed
 # dome and moves the head-neck count by two edges (16 of 4,371 -> 18 of 4,388). cap='flat' is NOT a substitute: the flat
 # rim lands near the neck surface and the junction reads 194 of 5,529 (3.51%) with 8 fold-backs.
-os.environ.setdefault('SWEEP_CAP', '1')
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core')]
 import core41 as C, skin1 as S
+
+# An env var set by this module is too late: skin1 imports core41 first, so SWEEP_CAP would already have been read. The
+# flag is a module global read at call time, so set it directly. core41 9cf0e9f refuses cap='round' on a non-elliptical
+# section (this head: superellipse n = 2.15, 6.21 mm = 3.5% off its bounding ellipse against 1%) and otherwise silently
+# degrades ROUND -> FLAT. Measured on this scene at h 0.010, rho 0.090: FLAT gives 194 of 5,529 edges >25 (3.51%) with
+# 8 fold-backs; the limit cap gives 18 of 4,388 (0.41%) with 0. The dome is the geometry every number here was measured on.
+C.SWEEP_CAP_LIMIT = 1
 
 H = float(os.environ.get('HH', '0.008'))
 FILLET = float(os.environ.get('HFILLET', '0.75'))
