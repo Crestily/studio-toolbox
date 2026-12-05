@@ -3189,3 +3189,48 @@ difference, because a nudge has a known size and a different operand does not.
 
 NEXT: bisect INSIDE the captured pair. The raw union fails deterministically in 7.6 s and does not depend on the ladder at all, which makes
 it the cheapest failing object in the repo.
+
+## 10:39 PM - BISECT INSIDE THE CAPTURED PAIR: the defect needs TWO SEPARATE COPLANAR CONTACTS ON ONE PLANE, not one
+
+Every test below is a raw `_bool_once` union with no ladder, on the captured operands (A = boxes[0:88] merged, 1536 faces; the right-hand
+side = boxes[88:176]). Counts are boundary edges on the union result.
+
+    A + B (all of it)                     27 bnd   7.6 s
+    A + the bare block (box 175)          CLEAN    7492 faces, 8.0 s
+    A + boxes[88:132]                     CLEAN    1584 faces
+    A + boxes[132:176]                     40 bnd
+    A + boxes[154:176]                     40 bnd
+    A + boxes[165:176]                     37 bnd
+    A + boxes[165:171]                    CLEAN    1608 faces
+    A + boxes[171:176]                    CLEAN    7866 faces
+    A + boxes[165:171] + boxes[171:176]    37 bnd      <- each half clean, together broken: an INTERACTION, not a bad operand
+    A + [165:168] + [171:176]               5 bnd
+    A + [168:171] + [171:176]             CLEAN
+    A + [165:171] + [171:173]             CLEAN
+    A + [165:171] + [173:176]               9 bnd
+    A + box 165 + [173:176]                 9 bnd
+    A + box 167 + [173:176]               CLEAN
+    A + 165 + 173                         CLEAN     1560 faces
+    A + 165 + 174                         CLEAN     1560 faces
+    A + 165 + 175                         CLEAN     7208 faces
+    A + 165 + 173 + 174                   CLEAN     1572 faces
+    A + 165 + 173 + 175                   CLEAN     7456 faces
+    A + 165 + 174 + 175                     3 bnd   7381 faces, 7.4 s   <- MINIMAL SO FAR
+    one cutter of A + 165 + 174 + 175     CLEAN     (tried boxes 0..5 of A; A itself is needed)
+
+THE GEOMETRY OF THE MINIMAL CASE: box 175 is the hollowing block, y from -18.217 to 8.064. Boxes 165 and 174 are window cutters whose y max
+is -18.217 - both sit EXACTLY on the block's y- face (the cavity plane -18.216971470) - and they are nowhere near each other: 165 spans x
+-8.50..-6.40, z 70.77..74.37; 174 spans x -5.85..-3.75, z 79.91..83.51, so 2.65 m apart in x and 5.54 m in z. They do not touch each other
+and they do not touch each other's plane.
+
+SO THE CONDITION IS NOT A PAIRWISE COINCIDENCE. ONE coplanar contact is clean (measured: the single flush pair control at 10:09, and every
+two-body combination above). TWO separate coplanar contacts on the SAME plane, with a wider merged context (A), produce the defect. That is a
+multiplicity condition on the contact set, which is why every pairwise search tonight came up empty: the object that fails is not a pair.
+
+ALSO MEASURED AND NEGATIVE, in the same session:
+  - Moving B's displaced planes back to exact (427 vertices onto 18.216971470 / 18.456971470 and their negatives) does NOT cure it: 28 bnd
+    against 27, with two of the four sites moving onto the exact plane. So the 0.3095 mm near-miss is not the cause either.
+  - The ladder is not the cause (four real nudges neutralised, still raises at level 7, 77.5 s).
+
+WHAT IS LEFT STANDING: an exact coplanar contact set of two or more separate contacts on one plane, inside a large merge, with the raw
+boolean producing boundary edges at the contact sites. Every simpler explanation tested tonight has been refuted by its own control.
