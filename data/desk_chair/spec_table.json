@@ -1,0 +1,74 @@
+{
+ "seat.rim_start": {
+  "state": "rule",
+  "value": 0.6,
+  "unit": "rho",
+  "source": "decision 10:52, rim B: roll-off starts at rho 0.60, drop 38 (deskchair_build.py zseat)"
+ },
+ "back.rim_start": {
+  "state": "rule",
+  "value": 0.75,
+  "unit": "rho",
+  "source": "decision, rim B on the back: roll-off starts at rho 0.75, drop 14 (deskchair_build.py wback)"
+ },
+ "seat.wall_mm": {
+  "state": "rule",
+  "value": 24.0,
+  "unit": "mm",
+  "source": "SEAT_T, cushion wall (deskchair_build.py:27)"
+ },
+ "back.wall_mm": {
+  "state": "rule",
+  "value": 24.0,
+  "unit": "mm",
+  "source": "BACK_T, cushion wall (deskchair_build.py:60)"
+ },
+ "seat.grid_nu": {
+  "state": "rule",
+  "value": 72,
+  "unit": "samples",
+  "source": "freeform_patch nu=72; a floor on the sampling, not the design (onset 58.47 at this grid vs 33.09 on the 288-576 ladder)"
+ },
+ "back.grid_nu": {
+  "state": "rule",
+  "value": 72,
+  "unit": "samples",
+  "source": "freeform_patch nu=72; floor on the sampling (onset 59.78 at this grid vs 31.34 on the ladder)"
+ },
+ "seat.corner_collapse": {
+  "state": "rule",
+  "value": "one triangle per corner, corner vertex folded into its neighbour along one parameter edge",
+  "source": "deskchair_parts.collapse_corners, accepted on four criteria"
+ },
+ "back.corner_collapse": {
+  "state": "rule",
+  "value": "one triangle per corner, corner vertex folded into its neighbour along one parameter edge",
+  "source": "deskchair_parts.collapse_corners, accepted on four criteria"
+ },
+ "column_inner.travel_m": {
+  "state": "rule",
+  "value": [
+   0.0,
+   0.1
+  ],
+  "unit": "m",
+  "source": "spec.json joint column_travel range_m, extend only"
+ },
+ "sleeve.bore": {
+  "state": "unresolved",
+  "value": "none - the sleeve is a solid",
+  "source": "column_inner starts at z 0.307 above the sleeve top at 0.306, so travel opens 61.0 mm at +0.060 m and 101.0 mm at +0.100 m; no bore was cut"
+ },
+ "fork0.pieces": {
+  "state": "rule",
+  "value": 5,
+  "unit": "solids",
+  "source": "bool1.union of housing + bridge + 2 plates + axle (deskchair_export.py:33)"
+ },
+ "wheel0.bore_mm": {
+  "state": "rule",
+  "value": 6.0,
+  "unit": "mm",
+  "source": "bool1.subtract cylinder r24 minus bore r6 (deskchair_export.py:40)"
+ }
+}
