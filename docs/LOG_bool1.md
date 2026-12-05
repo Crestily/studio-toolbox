@@ -4159,3 +4159,12 @@ Corrected classifier, an edge is excluded from being its own partner, coincident
 
 WITHDRAWN: "all 63 have a vertex strictly inside their span, so all 63 are T-junctions of the kind the pass targets" (2:17 AM). A vertex inside a span is not a collinear partner - an unrelated edge crossing the line produces one. The corrected count is 19 T-junctions (13 tips + 6 needing the partner split), not 63.
 CONSEQUENCE, and it narrows the tolerance finding rather than overturning it: the tolerance explains why those 19 are not split, and it explains the cube completely (22 tips, all within tolerance, closed in one round). It does NOT explain the other 44, which are not T-junctions at all: 26 open edges have no collinear partner anywhere on the body and 16 have one that does not overlap. Those are edges whose neighbour piece is absent, which is a different defect from stitching and needs its own measurement.
+
+## 2:53 AM — the 2:15 collinearity counts re-taken with self-matching excluded
+WITHDRAWN: "cube-and-slab 64 of 64 and tower pass-through 225 of 225 open edges lie collinear-and-overlapping with another edge" (2:15 AM). That script searched all edges for a partner and did not exclude the open edge itself, so every edge matched itself and every count was guaranteed to be 100% of whatever set it was run on. A count that cannot come out any other way is not a measurement.
+Re-taken with the edge excluded and coincident ends allowed:
+- cube raw, 64 open: 42 lie inside a longer partner (partner must be split), 22 are a tip the pass can split here, 0 without a collinear partner. The cube's 64 of 64 survives as a fact, now measured rather than guaranteed.
+- tower RAW, 225 open: 120 lie inside a partner, 62 are a tip, 26 have NO collinear partner, 15 have one that does not overlap, 2 are coincident. So 182 of 225 are genuine T-junctions, not 225.
+- tower after 1 round, 63 open: 13 tips, 6 inside-partner, 2 coincident (21 T-junctions), 26 no collinear partner, 16 partner not overlapping.
+
+What that says about the pass: round 1 fixes 162 of the 182 T-junctions on the tower and then stops at a body whose remaining 42 non-T-junction edges it has no operation for, of which 26 have no partner anywhere on the body. A missing neighbour is not a stitching failure, and the tolerance finding of 2:17 covers the 19 T-junctions that remain, not the 42.
