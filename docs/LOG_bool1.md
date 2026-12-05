@@ -5762,3 +5762,62 @@ INSTRUMENT NOTE: the trace does not label its calls with the order, so the table
 verbatim chains, not a per-order matrix. Labelling costs one line (order id passed into `_cleanup`) and was not added because the
 aggregate already answers the question. All of it is behind `STAGE_TRACE`, default off: the shipped path is unchanged, and the perm
 gate prints the same six numbers as before the patch.
+
+## 8:42 AM - THE WALL (capability 4): the shell offset inward by t, and the fold that lives at the rim
+
+WHAT THE SHELL WAS. `scripts/trim1_shell.py` builds the trimmed cap patch and caps it at z = 10 with a flat patch: a FILLED volume,
+1892.3590 mm3 against a quadrature reference, whose "thickness" is the height above the plane. That is a slab. A chair shell is a
+wall.
+
+WHAT WAS BUILT. `scripts/shell_wall.py`: take the trimmed cap patch, offset every vertex inward along the surface normal by t,
+reverse the offset patch, close the rim with two triangles per boundary edge. Closed thin body of thickness t. Generic - a mesh and
+a number in, no object named anywhere.
+
+THE TOLERANCE AND THE PREDICTION WERE WRITTEN INTO THE FILE BEFORE ANY NUMBER WAS TAKEN, and the file says so and does not edit them
+afterwards. Tolerance: the volume against the swept-volume law V(t) = A t - (int H dA) t^2 within 1.0 per cent of A t for t <= 1
+(2.0 per cent for t <= 2), with the residual's composition named (third-order curvature term, plus the patch's own faceting).
+Prediction: V/(A t) must sit BELOW 1 by Hmean * t with Hmean = (int H dA)/A = 0.06380 measured at level 5, i.e. a 6.38 per cent
+deficit at t = 1, 3.19 at t = 0.5, 1.28 at t = 0.2.
+
+MEASURED, levels 1 to 4, t = 0.1 to 1.0 (rel vs A t | rel vs the second-order law):
+
+    lv 1  -12.4978% | -7.7584%        lv 3  -6.6890% | -0.4990%
+    lv 2   -8.0238% | -2.1496%        lv 4  -6.3636% | -0.0585%
+
+The first-order deficit converges to the prediction: -6.36 per cent at level 4 against -6.38 predicted, and the remaining gap at
+levels 1 and 2 is the patch's own area, which is 5.4 and 1.7 per cent below its converged value there. The 1 per cent tolerance
+is met at level 3 and above for t <= 1. So the wall's thickness is right, and it is right by the law rather than by construction.
+
+LEVEL 0 IS NOT A REFINEMENT LEVEL OF THIS SURFACE. Its 69 faces have identical normals (spread 0.000 degrees), so refine 0 gives a
+PLANE, and its exact agreement with A t to machine precision is a property of a plane. Two signatures were sitting on that row and
+both are now named in the pin: a curvature estimator reading all zeros, and a number that lands exactly on the boundary of what is
+possible. It is excluded from every statement above.
+
+THE COUNTS PASS A FOLDED BODY. 0 boundary, 0 non-manifold, 0 flipped, closed - at every level, at every t, including t values at
+which the offset has visibly folded. The rim is conformal by index, so the counts were always going to pass; what matters is that
+they also pass a body whose inner surface has inverted triangles in it. This is the same finding as `docs/LOG_thick1.md` ("a folded
+offset still reads closed and manifold by bool1.check"), re-confirmed on this body, and it is why the wall carries its own fold
+detector (the offset face normal reversed against its own patch face) instead of relying on the counts.
+
+THE FOLD IS AT THE TRIM RIM, AND REFINING MAKES IT WORSE. Inverted triangles at t = 0.1: 0 at level 1, 0 at level 2, 7 at level 3,
+27 at level 4; at level 4 they start at t = 0.05 (10 of them). Their area is 0.0112 per cent of the patch at level 4 t = 0.1 and
+0.4091 per cent at t = 1. 26 of the 27 at level 4 sit within two cells of the trim boundary, and the inverted faces are the patch's
+smallest: median area 1.98e-03 against a patch median of 2.81e-02, 14 times smaller. So this is NOT a curvature limit of the
+surface and not a property of the wall's thickness. It lives in the sliver triangles that patch_tri's grading puts at the trim rim,
+and a finer cell makes more of them (k1 max reads 2.16, 4.11, 27.4, 62.4 at levels 1 to 4, i.e. 1/h, which is the resolution
+artefact and not the surface).
+
+WHAT IT NEEDS, named rather than worked around: a rim treatment that does not offset the graded slivers along raw vertex normals.
+Two-ring smoothing of the normals cuts the level-4 count at t = 0.1 from 27 to 7 but does not remove it, and smoothing only the rim
+vertices does not help at all (27), so the cause is the local triangle quality at the rim, not the one-sided normal fan. Candidates:
+a quality floor on the rim triangles, or a rim built from the boundary curve offset in its own tangent plane. Neither is built here.
+
+PINNED: `core/test_shell_wall.py`, 18 checks, ALL PASS in 2.0 s, in `scripts/pins.txt`. It asserts the counts, the volume law at 1
+per cent, the SIGNED first-order deficit (a body with V = A t exactly would fail it, and should), that any fold sits at the rim,
+that the folded area stays under 1 per cent (worst measured 0.65 per cent at level 3 t = 1), and that level 0 is a plane.
+
+NOT COVERED: a wall whose thickness varies over the body; a wall on a surface with a cavity or a hole; a rim on a patch with more
+than one boundary loop; the fold at the rim under a boolean or a blend; and no physical unit - every length is a model unit.
+
+GATE: L4 pin 9 pass / 0 failures, perm unchanged at its six known numbers (7, 16|11, 4, 12|18, 24|11, 0|19). `STAGE_TRACE` and its
+`CALL_LABEL` order tag ship off, so the pipeline path is unchanged.

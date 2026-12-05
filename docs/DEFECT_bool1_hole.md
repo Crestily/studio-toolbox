@@ -26,11 +26,28 @@ figure.
    edges the t-junction pass reports were already open in the body it was handed.
 5. The t-junction rules act on that inherited set (the residue rule moves all twelve open-edge numbers) but do not create it.
 
-## Where the hole is made, and what was never looked at
+## Where the hole is made - MEASURED at 8:37 AM, and it is not one stage
 
-Upstream of `_fix_tjunctions`: the merge/weld stage that produces the body this pass is handed. This lane has never measured that stage.
-A rule inside the t-junction pass cannot close a hole it did not open unless it is allowed to re-tile inherited boundary, which is a
-larger change than anything attempted.
+The stage-boundary bisection ran: 84 `_cleanup` entries on the perm operand, boundary edges counted on the way IN (after the weld,
+after the pre-repair degenerate filter) and on the way OUT (the pass's own exit and its two post-repair filters). It found no stage
+that turns a closed body into an open one, because NO STAGE UPSTREAM OF THE T-JUNCTION PASS EVER HAS A CLOSED BODY.
+
+Bodies arrive with 304 to 981 open half-edges on 849 to 3149 faces. The pass closes 88 to 99 per cent of them: 970 to 7, 961 to 9,
+960 to 8, 829 to 10, 816 to 18, 830 to 7. `_cleanup`'s input is a triangle soup of independently split pieces of A and B, welded at
+tol; the pieces were never given a shared vertex set, so the seams are open by construction and closedness is MANUFACTURED inside
+the pass. The only stage upstream that measurably opens anything is the pre-repair degenerate filter, at 1 to 41 edges across the
+four entries where it dropped a face - real, and two orders of magnitude short of the inbound count.
+
+The residue tracks the pass's EXIT PATH, not the geometry it was handed: no-splits-found leaves 4 to 9, rounds-exhausted 8 to 99,
+rolled-back 10 to 100, and the two worst residues in the run (99, 100) come off the two cleanest inbound bodies (363 and 404
+boundary edges) because the pass rolled back its own splits on them. A repair whose residue is decided by whether it was allowed to
+finish is load-bearing for correctness, not cleanup.
+
+## THE FIX, decided 2026-12-05 8:38 AM by main, and it is capability 3's remaining content
+
+CLOSURE MUST BE PRODUCED WHERE THE PIECES ARE CUT, not repaired afterwards. `_split_pieces` emitting non-conformal pieces and
+delegating closure to `_fix_tjunctions` is the composition fault. This is a designed change with its own scope, scheduled AFTER the
+chair is demonstrable, and it is not started as a continuation of the boolean lane. Nothing in this file is a licence to start it.
 
 ## Instruments left in place (all ship OFF, all off the pipeline path)
 

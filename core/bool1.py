@@ -1826,6 +1826,7 @@ def _repair(V, F, wtol, max_loop=24, rounds=6):
     return F
 
 
+CALL_LABEL = ['']   # set by a caller/probe so a STAGE line says which order it belongs to
 STAGE_TRACE = bool(int(__import__('os').environ.get('STAGE_TRACE', '0')))
 CLEANUP_TRACE = __import__('os').environ.get('BOOL1_CLEANUP_TRACE') == '1'   # diagnostic only; off unless asked, so the common path pays nothing
 
@@ -1847,7 +1848,7 @@ def _cleanup(V, F, tol, side=None, other=None):
                   % (len(F), _n0), file=__import__('sys').stderr)
         side = None
     if STAGE_TRACE:
-        print('STAGE weld-out: %d faces, bnd %d' % (len(F), _defect_counts(F)[0]), file=__import__('sys').stderr)
+        print('STAGE%s weld-out: %d faces, bnd %d' % (CALL_LABEL[0], len(F), _defect_counts(F)[0]), file=__import__('sys').stderr)
     p = V[F]; ar = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     _k0 = ar > tol * tol
     if side is not None: side = np.asarray(side)[_k0]
@@ -1855,7 +1856,7 @@ def _cleanup(V, F, tol, side=None, other=None):
     if CLEANUP_TRACE and len(F) != len(_k0):
         print('bool1._cleanup: %d faces before, %d degenerate (area <= tol^2) dropped BEFORE the repair' % (len(_k0), len(_k0) - len(F)), file=__import__('sys').stderr)
     if STAGE_TRACE:
-        print('STAGE degen-filter-out: %d faces (dropped %d), bnd %d' % (len(F), len(_k0) - len(F), _defect_counts(F)[0]), file=__import__('sys').stderr)
+        print('STAGE%s degen-filter-out: %d faces (dropped %d), bnd %d' % (CALL_LABEL[0], len(F), len(_k0) - len(F), _defect_counts(F)[0]), file=__import__('sys').stderr)
     _m0 = len(F)
     V, F = _call_tj(V, F, tol, refuse=False, side=side, other=other)
     if CLEANUP_TRACE:
