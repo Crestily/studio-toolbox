@@ -75,3 +75,7 @@ core/test_fanbowtie1.py  # 0.0 s: the vertex-fan DETECTOR on cases with known an
 #                               # registered test to EVERY gate unit after the plan is cut, so this one ran six times, unpriced, and did
 #                               # not finish inside 100 s under load - the gate failed on it all evening. The register entry is deleted
 #                               # and the accepted-fault record lives in LOG_eagle.md, where a parked exam's accepted fault belongs.
+core/test_corner1.py  # 0.9 s: the multi-surface corner. N=2 is skin1.fillet_union exactly, locality is exact, the corner is
+                      # r^3(1-pi/6) to 0.012 per cent of a closed form, the six pairwise chains ARE the symmetric form
+                      # (associativity - the order-dependence prediction was refuted), UNEQUAL RADII are order dependent and
+                      # that is asserted as the open gap, and the mesh is closed 0/0/0 with the corner within h/2.

@@ -5872,3 +5872,41 @@ GATE: L4 pin 9 pass / 0 failures. Nothing in `core/` changed except the pin and 
 
 NOTE ON THE THREE GAP LISTS ABOVE: the wall's rim fold, the boolean's inherited open seams and the mesher's welded bowties are
 one structural cause, written up in `docs/CONFORMALITY.md` (8:48 AM). Read that before treating any of them as a local gap.
+
+## 8:49 AM - CORNER BLENDING (capability 5): the uniform-radius corner already existed, and the gap is unequal radii
+
+PREDICTION FIRST, then measured, and one prediction was wrong - which is the most useful thing in the window.
+
+THE OPERATOR. The two-surface cove is d = max(r, min(a,b)) - hypot((r-a)+, (r-b)+). Its N-surface form is the same
+expression with an N-norm: d = max(r, min_i a_i) - ||(r - a_i)+||_2. `core/corner1.py`, generic, N fields and a radius in.
+
+PREDICTED: (P1) N=2 reproduces the two-surface operator; (P2) for three orthogonal planes the corner is the ball of radius r,
+adding r^3 (1 - pi/6) = 0.476401 r^3; (P3) THE PAIRWISE CHAIN IS ORDER DEPENDENT, with deviations of order r^3; (P4) away from
+the joint the operator is exactly min.
+
+MEASURED:
+  P1 confirmed exactly: 0.0 difference against skin1.fillet_union over 300k points.
+  P2 confirmed: quadrature over the corner cube reads 0.059547 / 0.059557 / 0.059545 against the closed form 0.059550 at
+     40^3 / 80^3 / 160^3 samples, i.e. -0.006 / +0.012 / -0.009 per cent. The corner IS the ball.
+  P3 REFUTED. All six pairwise chains equal the symmetric form to 8.9e-16 over 300k points, and the six chains give the same
+     corner volume to six figures. THE OPERATOR IS ASSOCIATIVE: where every field is within r the two-surface form reduces to
+     r - hypot(...), and hypot composes, so a chain rebuilds the same ball. The toolbox's existing chained blend already
+     produces the exact uniform-radius corner, and the premise that the chain was the problem was wrong. Written down so that
+     nobody re-derives it: the failure mode this lane expected was not there.
+  P4 confirmed exactly: on the 75328 of 200k points where at most one field is within r, the N-field equals min_i a_i to 0.0.
+  Mesh: closed, 0 boundary, 0 non-manifold, 0 flipped at r/h = 2 and 4; the corner vertices sit off the analytic ball by
+     0.0374 at h = 0.25 and 0.0107 at h = 0.125, both under h/2.
+
+WHAT IS ACTUALLY MISSING: UNEQUAL RADII. The chair needs a 75 mm seat-back blend and a 50 mm leg blend meeting at one corner,
+and with per-junction radii the operator does not compose. Same three planes, r(A,B) = 0.50, r(A,C) = 0.25, r(B,C) = 0.50:
+the six orders give THREE different corner volumes - 0.059557, 0.045039, 0.036165 - a 39.3 per cent spread of the largest and
+a 1.65 ratio between the extremes, and the corner surface is not a ball of any radius (|P| runs 0.27 to 0.68 through the
+corner). No ordering is the answer. What is missing is a RULE for the corner ball when the meeting fillets have different
+radii, and the candidates are the smallest meeting radius, the largest ball that fits inside the three fillet surfaces, or the
+ball tangent to the three fillet surfaces at their own tangency points. That is a design decision above this lane and it is
+the question going to main; nothing here guesses at it.
+
+PINNED: `core/test_corner1.py`, 7 checks, ALL PASS in 0.9 s, in `scripts/pins.txt`. Check 5 asserts the unequal-radius
+order-dependence as a GAP, on purpose: the day a corner rule is built, that assertion must fail and be changed deliberately.
+
+COMMITTED LOCALLY ONLY - origin is frozen for this lane until main says otherwise.
