@@ -3333,3 +3333,23 @@ Goal was to close the standing "common path unproven" claim on the landed union_
    harnesses set; the build's 109.9 s and every run today are 'material'. Two different instruments. The 104 s was never apples-to-apples
    with anything measured since, which is the same lesson as the 0.7 s InsideUncontrolled at 9:36 - the oracle a harness sets must be the
    oracle the build runs.
+
+## 11:48 PM - A PRE-EXISTING FALSE POSITIVE IN THE CONTAINMENT CONTROL, found while trying to build a small bench for the fix
+
+Trying to build a synthetic minimal case (block plus cutters flush on its faces) so the fix work has a bench that runs in 0.03 s instead of
+7.6 s. Two cutters on one face raised immediately, and it is NOT the defect:
+
+    union of two disjoint thin boxes (1 x 0.24 x 1): c1 x[-2.5,-1.5], c2 x[1.5,2.5], both y[-3,-2.76], z[-0.5,0.5]
+      -> InsideUncontrolled: 6 of 12 query points read INSIDE after being translated 4.3033 m (3 mesh diameters) away
+    the same two boxes with c2 moved 1 mm in y (NOT coplanar) -> the same raise
+    the PRE-CHANGE tree at d8779f7 -> the same raise
+
+SO IT IS PRE-EXISTING, NOT ABOUT COPLANARITY, AND IT IS THE CONTROL THAT IS WRONG. inside()'s known-separation control translates the query
+points 3 mesh diameters and requires them to read OUTSIDE. `_classify` passes A's triangle centroids and asks about B, and 3 diameters of a
+1 m box is 4.3 m, which carries those points INSIDE the other operand. THE CONTROL ASSUMES THE QUERY POINTS BELONG TO THE BODY BEING
+TESTED; when they come from the other operand and that operand is within 3 diameters, it fires falsely. In tonight's real merges the
+operands are ~42 m across, so 3 diameters is 126 m and the control never fires - which is why this has never shown up.
+
+CONSEQUENCE FOR THE FIX WORK: union of two small nearby boxes is unusable as a bench until this is addressed - either keep bench bodies more
+than 3 diameters apart, or fix the control first. And the false positive is a real defect in its own right, independent of the multiplicity
+finding: it makes the tool refuse a boolean that is perfectly well posed.
