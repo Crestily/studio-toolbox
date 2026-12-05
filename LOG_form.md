@@ -705,3 +705,27 @@ than the cove radius), or it is measuring the fillet and calling it a wobble in 
 
 Still open on this scene: the weld=0 control (a plate that only touches must show a boundary edge or a second
 component, or "welded" is an assertion), the flatness selector above, and the sheet check.
+
+## 16:24 the weld control did NOT fire, and the weld was what created the crease
+
+Two controls, both on the same scene at h = 4.50 mm, plate 13.50 mm, floor z0 = -65.972 mm:
+
+  weld 1 cell, cove 2.00 cells   resolution_floor PASS, 1 component, 0 boundary edges, 0/200 odd rays, 0.05910 m3
+  weld 0,       cove 2.00 cells  resolution_floor PASS, 1 component, 0 boundary edges, 0/200 odd rays, 0.05910 m3
+  weld 0,       cove 0 (hard)    resolution_floor PASS, 1 component, 0 boundary edges, 0/200 odd rays, 0.05907 m3
+
+The weld changes nothing once the cove exists - identical volume, identical counts - and, worse for my own story, the
+hard-union touching case (weld 0, cove 0) is ALSO closed: 1 component, no boundary edges, no odd rays, and
+resolution_floor PASSES. The pinhole I added the weld to prevent did not appear.
+
+So the sequence that actually happened: the first plate was built with a ONE-CELL WELD and failed sheet_separation at
+0.82 cells; the 1-cell weld is what put a one-cell step between the body's cut cap and the plate top, inside the
+plate, and that step is the groove the test found. Touching, with no weld at all, does not have it. The cove then
+removed the remaining crease at any weld depth. THE WELD WAS A FIX FOR A DEFECT IT CREATED, and "a plate that only
+touches is not welded" is withdrawn as a claim about this geometry - it was asserted, the control was built, and the
+control did not fire.
+
+What survives: the cove rule (2.00 cells, outside and inside both measured), and the observation that at h = 4.50 mm a
+coplanar plate-to-body contact extracts as one closed component. What does NOT survive: any statement that the weld
+depth is needed. If a pinhole exists at all it needs a configuration where the contact ring is sub-cell (a tangential
+contact, or a much finer cell), and that is a different experiment, not a fix.

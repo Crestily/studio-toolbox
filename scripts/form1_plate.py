@@ -51,7 +51,9 @@ RAD = max(RAD, 2.0 * H)
 # corner radius) was refused at 1.78 cells and accepted at 2.0. The inside corner - the junction where the body's wall
 # crosses the plate top - is a zero-radius crease by construction and sheet_separation read 0.82 cells there. The cove
 # is a smooth union with radius k, which is the only thing that puts a radius on a concave crease.
-COVE = max(COVE, 2.0 * H)      # a corner radius under two cells is not a radius, it is a facet: resolution_floor refused at 1.78 cells
+COVE = float(sys.argv[3]) if len(sys.argv) > 3 else COVE      # 0 = hard union: the control that must fire
+if COVE > 0:
+    COVE = max(COVE, 2.0 * H)      # a corner radius under two cells is not a radius, it is a facet: resolution_floor refused at 1.78 cells
 print('floor: plane z = %.1f mm (snapped from %.1f mm), plate thickness %.1f mm = %.2f cells, weld %.2f mm = %.2f cells'
       % (1000 * z0, 1000 * z0_raw, 1000 * T, T / H, 1000 * WELD, WELD / H))
 # feature_cells is NOT called here any more: precond1 refuses a cell count for a name that was never measured in
@@ -92,7 +94,7 @@ def union(Q):
     # MIN IS UNION, MAX IS INTERSECTION. max() here returns the plate's outside test above the plate top, which erases
     # the whole body: measured as a mesh that was only the slab (bbox z -67.7..-64.2, x 54.7..853) with 2 "components".
     Q = np.asarray(Q, float)
-    return smin(body_cut(Q), plate(Q), COVE)
+    return smin(body_cut(Q), plate(Q), COVE) if COVE > 0 else np.minimum(body_cut(Q), plate(Q))
 
 r = mesh_extract(union, bmin - np.array([0, 0, T + 0.01]), bmax, h=H)
 V, F = np.asarray(r[0], float), np.asarray(r[1], int)
