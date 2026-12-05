@@ -709,6 +709,11 @@ def surfaces(net, verbose=True):
                                  child_k=float(_os.environ.get('BUMP_CHILD_K', '1.0')))
         net.stage("bumps")
         print('  radius bumps at %d departures (h %.2f, width %.1f parent radii)' % (_nb, _bh, _bw))
+    if int(_os.environ.get('TIP_TAPER', '1') or 0):
+        _nt, _Lt = net.taper_tips(frac=float(_os.environ.get('TIP_TAPER_FRAC', '0.3')),
+                                  cap=float(_os.environ.get('TIP_TAPER_CAP', '0.02')),
+                                  floor=float(_os.environ.get('TIP_TAPER_FLOOR', '0.05')))
+        print('  tip taper: %d terminal branches, median taper length %.4f m' % (_nt, _Lt))
     for V, F, b in net.sweep(facet=_fac, min_sides=4, max_sides=_ms, station=_st, shape=shape):
         groups.setdefault(net.kind[b], []).append((V, F))
     import os as _os
@@ -1100,6 +1105,41 @@ def report(net):
 
 
 NET = build()
+# A GRAPH EDGE THAT IS NOT A MESH EDGE. The growth graph attaches every branch at a node that lies exactly on the
+# parent's polyline; the sweep used to start one internode later, so the mesh skipped that edge and every branch base
+# floated (measured: 1491 of 1491 at a median 12.9 parent radii, invisible on the trunk where the parent radius and the
+# collar cover it). This is an assertion, not a report: a branch may not start further than a fraction of its parent's
+# radius from the parent's surface. ATTACH_OFF exists only to prove the check can fail.
+def assert_attached(net, tol=0.25):
+    import os as _o
+    off = bool(_o.environ.get('ATTACH_OFF'))
+    worst, worst_b, nbad, tot = 0.0, -1, 0, 0
+    for b, br in enumerate(net.branches):
+        p = int(net.bparent[b])
+        if p < 0:
+            continue
+        tot += 1
+        s = int(br['path'][0]); pn = int(net.parent[s])
+        q = net.P[s] if off else net.P[pn]
+        ppath = net.branches[p]['path']
+        A = net.P[ppath[:-1]]; B = net.P[ppath[1:]]
+        AB = B - A; L = np.maximum((AB * AB).sum(1), 1e-12)
+        t = np.clip(((q - A) * AB).sum(1) / L, 0, 1)
+        d = float(np.linalg.norm(A + t[:, None] * AB - q, axis=1).min())
+        rel = d / max(float(net.r[pn]), 1e-9)
+        if rel > worst:
+            worst, worst_b = rel, b
+        if rel > tol:
+            nbad += 1
+    print('  ATTACH CHECK: %d branches, worst first-ring distance %.4f m = %.2f parent radii (branch %d), %d over %.2f%s'
+          % (tot, worst * max(float(net.r[int(net.parent[int(net.branches[worst_b]["path"][0])])]), 1e-9) if worst_b >= 0 else 0.0,
+             worst, worst_b, nbad, tol, '  [ATTACH_OFF: check disabled]' if off else ''))
+    if nbad and not off:
+        raise RuntimeError('ATTACH CHECK failed: %d of %d branches start more than %.2f parent radii from their parent'
+                           % (nbad, tot, tol))
+    return worst
+
+assert_attached(NET)
 MESHES = surfaces(NET)
 
 # ------------------------------------------------------------------ render settings

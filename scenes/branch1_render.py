@@ -117,6 +117,18 @@ def main():
     only = os.environ.get('ONLY')
     names = [k for k in mod.MESHES if len(mod.MESHES[k][1]) and (not only or k in only.split(','))]
     pts = np.vstack([mod.MESHES[k][0] for k in names])
+    # RADIUS PER KIND FROM THE GRAPH, for the minimum-stroke rule. The mesh gives 2V/A, which is right for one closed
+    # tube and wrong for a merge of thousands: measured 0.183 m for twigs whose real radius is 0.0062 m, i.e. a
+    # minimum-stroke floor that silently did nothing. The growth graph carries the radius, so read it there.
+    RBY = {}
+    _net = getattr(mod, 'NET', None)
+    if _net is not None and hasattr(_net, 'kind') and hasattr(_net, 'r'):
+        for _k in set(_net.kind):
+            _rr = [float(_net.r[nd]) for _b in range(len(_net.branches)) if _net.kind[_b] == _k
+                   for nd in _net.branches[_b]['path']]
+            if _rr:
+                RBY[_k] = float(np.median(_rr))
+        print('  radius by kind (graph, median): %s' % {k: round(v, 5) for k, v in sorted(RBY.items())})
     lo, hi = pts.min(0), pts.max(0)
     print('subject bounds %s .. %s  size %s' % (lo.round(2), hi.round(2), (hi - lo).round(2)))
 
@@ -170,9 +182,21 @@ def main():
                 used = np.unique(f)
                 remap = -np.ones(len(v), int); remap[used] = np.arange(len(used))
                 v, f = v[used], remap[f]
-            P, Nn, sp = sample(v, f, dens * DENS_SCALE.get(k, 2.0))
+            # MINIMUM STROKE, DECLARED. The sampler is area based, so a thin tube gets few points per metre of its
+            # own length and renders as beads however dense the rest of the subject is: measured, a twig at 33 px/m
+            # beaded until its density went up 4x. A kind is never sampled coarser than ONE POINT PER PIXEL along its
+            # own length, which is the declared 1 px minimum stroke. Radius from the mesh itself, r = 2V/A for a
+            # tube, so no kind is named and nothing is hard coded.
+            _A = _Vv = 0.0
+            if len(f):
+                a0 = v[f[:, 0]]; b0 = v[f[:, 1]]; c0 = v[f[:, 2]]
+                _A = 0.5 * float(np.linalg.norm(np.cross(b0 - a0, c0 - a0), axis=1).sum())
+                _Vv = abs(float(np.einsum('ij,ij->i', a0, np.cross(b0, c0)).sum())) / 6.0
+            _r = RBY.get(k, (2.0 * _Vv / _A) if _A > 0 else 0.0)
+            _dk = max(dens * DENS_SCALE.get(k, 2.0), (ppm / (2 * np.pi * _r)) if _r > 1e-6 else 0.0)
+            P, Nn, sp = sample(v, f, _dk)
             V.append(P); N.append(Nn); C.append(np.tile(mod.COLORS.get(k, mod.DEFAULT_COLOR), (len(P), 1))); SP.append(np.full(len(P), sp))
-            print('  %-10s %8d pts  spacing %.4f' % (k, len(P), sp))
+            print('  %-10s %8d pts  spacing %.4f m = %.2f px   r %.4f m = %.2f px across' % (k, len(P), sp, sp * ppm, _r, 2 * _r * ppm))
         V = np.concatenate(V); N = np.concatenate(N); C = np.concatenate(C); SP = np.concatenate(SP)
         grp = np.zeros(len(V), int)
         sc, zz = project(view, V, W, H)

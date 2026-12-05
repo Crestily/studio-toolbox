@@ -684,6 +684,37 @@ class Network:
             out.append((V, F, b))
         return out
 
+    def taper_tips(self, frac=0.3, cap=0.02, floor=0.05, name='tip taper'):
+        """A TERMINAL BRANCH ENDS IN A POINT, NOT A CUT. Its radius is scaled to `floor` of itself at the tip and back
+        to full over L = min(frac x its own length, cap), measured along its own arc length. The fraction keeps a short
+        twig proportional (a fixed 2 cm would eat two thirds of it) and the cap keeps a long branch from tapering over a
+        visible distance. Keys on a branch having no children, so no kind is named."""
+        kids = {}
+        for b in range(len(self.branches)):
+            p = int(self.bparent[b])
+            if p >= 0:
+                kids[p] = kids.get(p, 0) + 1
+        n = 0
+        Ls = []
+        for b, br in enumerate(self.branches):
+            if kids.get(b, 0):
+                continue
+            path = br['path']
+            if len(path) < 2:
+                continue
+            Q = self.P[path]
+            s_ = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
+            total = float(s_[-1])
+            L = min(float(frac) * total, float(cap))
+            if L <= 1e-9 or total <= 1e-9:
+                continue
+            w = np.clip((total - s_) / L, 0.0, 1.0)
+            self.r[path] = self.r[path] * np.maximum(float(floor), w)
+            n += 1
+            Ls.append(L)
+        self.stage(name)
+        return n, (float(np.median(Ls)) if Ls else 0.0)
+
     def bump_departures(self, h=0.12, w=1.8, min_ratio=0.25, child_k=1.0, ramp_power=2.0, min_width=0.0):
         """A COLLAR IS A LOCAL INCREASE IN THE PARENT'S OWN RADIUS, NOT A SEPARATE SOLID. Unioning a fillet
         solid onto a parent and child leaves two radii meeting at a corner, and the union of two tubes is a

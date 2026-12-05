@@ -1841,3 +1841,27 @@ for an attached branch; the internode table above is the measurement that decide
 internode without thickening the child. Liveness: `ATTACH_OFF=1` reproduces 92,037 verts, the fix gives 94,595 (one extra
 ring per branch). p87 inset is the same box as p85: forks now close. Four-view at the final scale (p87 front 32.9 px/m)
 is unchanged to the eye, as it should be: 6.5 cm is 2.1 px there.
+
+## p88-p90 - terminal tips, the declared 1 px stroke, the tip taper
+
+**Inset box chosen by terminal tips**, as main defined it: 1050 terminal branches, the box that holds the most of them
+is 2.2 m centred (2.83, -1.70, 16.65) with **51 tips inside**. p88/p89 are that box at 406.8 px/m.
+
+**Declared minimum stroke, 1 px.** The sampler is area based, so a thin tube gets few points per metre of its own length
+and beads. Rule: no kind is sampled coarser than one point per pixel along its own length, i.e. dens >= ppm/(2 pi r).
+Radius comes from the growth graph, not the mesh: the mesh estimate 2V/A gave 0.183 m for twigs whose real radius is
+0.0062 m, so the floor silently did nothing for one run. Radius by kind (graph, median): stem 0.09155, primary 0.01636,
+secondary 0.00859, twig 0.00622, fine 0.00369 m. Effect at the four-view scale (32.9 px/m): spacing per kind now stem
+1.55 px, primary 1.52, secondary 1.25, twig 0.86, fine 0.69, for 94k points, against 204k when DENS_TWIG=16 was doing it
+by hand. Twigs are 0.41 px across there, so they draw as hairlines.
+
+**Tip taper: min(0.3 x the branch's own length, 0.02 m), radius scaled to 0.05 of itself at the tip.** 106 terminal
+branches carry real length (92 twig, 14 secondary, 2 primary); median taper length 0.0200 m, so the cap binds on most.
+
+**942 of 1492 branches are ZERO LENGTH** (under 1 mm), 89.9% of the 1050 terminal branches. None of them has children, so
+they are not parents of anything and no geometry hangs off them, but they inflate every tip count that reads the graph.
+
+Residual: at the four-view scale the crown's upper region still beads. Cause is the floor using the kind's median radius:
+a tapered tip is 5% of that, so the sampler under-samples exactly there (points per metre falls with the local radius).
+The next step is a per-vertex radius floor, whose cost at 33 px/m is ~1.1M points at 820x1100 (affordable), or a
+line-drawn fallback for sub-pixel tubes at inset scale.
