@@ -111,3 +111,75 @@ def exact_span(field, z, lo, hi, sample=0.0005, bis_tol=1e-6):
     ymax = extreme(1, +1, ii[np.argmax(ys)])
     ymin = extreme(1, -1, ii[np.argmin(ys)])
     return (1000 * (xmax - xmin), 1000 * (ymax - ymin), grid, 1000 * bis_tol)
+
+
+def exact_span2(field, z, lo, hi, sample=0.0005, bis_tol=1e-6, passes=3):
+    """The footprint's extremes, with the sweep window tied to the coarse spacing and iterated.
+
+    exact_span's perpendicular sweep was a FIXED +/-2 mm, so the second stage could not see the true
+    extreme when the first stage's error was bigger than that window - five coarse spacings gave five
+    answers (91.541, 91.099, 90.426, 88.690, 91.138 mm). A TWO-STAGE METHOD INHERITS THE FIRST
+    STAGE'S ERROR UNLESS THE SECOND STAGE'S WINDOW COVERS IT.
+
+    Here the window starts at the coarse spacing and the pass is repeated, re-pointing from the
+    previous answer, until two successive answers agree to 0.01 mm. The last movement IS the
+    residual, and it is returned so a caller can print it.
+    """
+    xs = np.arange(lo, hi, sample); ys = np.arange(lo, hi, sample)
+    X, Y = np.meshgrid(xs, ys, indexing='ij')
+    ins = (np.asarray(field(np.c_[X.ravel(), Y.ravel(), np.full(X.size, z)])).ravel() < 0).reshape(X.shape)
+    if not ins.any():
+        return None
+    ii, jj = np.nonzero(ins)
+    grid = (1000 * (xs[ii.max()] - xs[ii.min()]), 1000 * (ys[jj.max()] - ys[jj.min()]))
+
+    def inside(p):
+        return float(np.asarray(field(np.asarray(p, float)[None, :])).ravel()[0]) < 0
+
+    def bisect(axis, fixed_val, a, b):
+        for _ in range(80):
+            mid = 0.5 * (a + b)
+            p = np.array([mid, fixed_val, z]) if axis == 0 else np.array([fixed_val, mid, z])
+            if inside(p):
+                a = mid
+            else:
+                b = mid
+            if abs(b - a) < bis_tol:
+                break
+        return 0.5 * (a + b)
+
+    def extreme(axis, sign, start_other, window):
+        best = None
+        for o in np.arange(start_other - window, start_other + window + 1e-12, max(window / 40.0, 1e-5)):
+            if axis == 0:
+                edge = xs[ii.max()] if sign > 0 else xs[ii.min()
+                                                        ]
+            else:
+                edge = ys[jj.max()] if sign > 0 else ys[jj.min()]
+            far = edge + sign * max(3 * sample, window)
+            p = np.array([far, o, z]) if axis == 0 else np.array([o, far, z])
+            if inside(p):
+                continue
+            r = bisect(axis, o, edge, far)
+            if best is None or (sign > 0 and r > best) or (sign < 0 and r < best):
+                best = r
+        return best
+
+    res = {}
+    for name, axis, sign, arg in (('xmax', 0, +1, jj[np.argmax(xs)]), ('xmin', 0, -1, jj[np.argmin(xs)]),
+                                  ('ymax', 1, +1, ii[np.argmax(ys)]), ('ymin', 1, -1, ii[np.argmin(ys)])):
+        other = ys if axis == 0 else xs
+        start = other[arg]
+        prev = None
+        for k in range(passes):
+            window = max(sample * (4 ** k), sample)
+            cur = extreme(axis, sign, start, window)
+            if cur is None:
+                break
+            if prev is not None and abs(cur - prev) < 1e-5:
+                break
+            prev = cur; start = cur
+        res[name] = cur
+        res[name + '_move_mm'] = 0.0 if prev is None else abs(cur - prev) * 1000
+    return dict(fore_aft=1000 * (res['xmax'] - res['xmin']), across=1000 * (res['ymax'] - res['ymin']),
+                grid=grid, residual_mm=max(res['xmax_move_mm'], res['xmin_move_mm'], res['ymax_move_mm'], res['ymin_move_mm']))

@@ -1511,3 +1511,39 @@ THE FIX, not done: iterate - re-point from the bisected extreme and re-sweep unt
 moving - or tie the perpendicular sweep to the curvature instead of a fixed +/-2 mm. The iterate
 version is the same shape as every other convergence test here: run it twice, print both, and
 require them to agree before the number is quoted.
+
+## The shortfall was my sweep, not the sampling: claw sole 91.0 x 83.0
+
+core/sizecheck1.exact_span2 - the perpendicular sweep window now starts AT the coarse spacing and
+the pass repeats, re-pointing from the previous answer until two successive answers agree:
+
+  s (mm)   sampled f-a   bisected f-a   shortfall
+  0.5        91.0          91.001         0.001
+  1.0        91.0          91.001         0.001
+  2.0        90.0          91.099         1.099
+  4.0        88.0          89.196         1.196
+  8.0        88.0          91.667         3.667
+
+AT s = 0.5 AND 1.0 THE TWO METHODS AGREE TO 0.001 MM. 91.001 is the converged answer; the 91.541
+reported in the previous entry was a LOCAL EXTREME FOUND IN THE WRONG ROW by the fixed +/-2 mm
+sweep. So the sampling was right and the bisection was wrong, which is the opposite of what that
+entry said, and the entry above stands only as the record of a method failing.
+
+THE WINDOW LAW, WITH ITS LIMIT MEASURED: tying the window to the spacing fixes s = 0.5 and 1.0
+completely and does not fix 2.0, 4.0 or 8.0 - because at those spacings the coarse look's argmax
+row is not the row of the true extreme. A WINDOW CAN ONLY SEE WHAT THE FIRST STAGE POINTED AT, AND
+WHEN THE FIRST STAGE'S ERROR EXCEEDS ITS OWN SPACING THE POINT IS WRONG, NOT MERELY IMPRECISE.
+
+AND THE RESIDUAL COLUMN READS 0.000 EVERYWHERE, WHICH IS NOT A PASS: it says the iteration
+converged inside its window, not that the window was right. THE SPREAD ACROSS SPACINGS IS THE REAL
+RESIDUAL - 0.7 mm from s = 0.5 to s = 8 - and that is what is quoted beside the number. A
+convergence flag that reads zero on a method 0.7 mm wrong across its own inputs is exactly the
+green line this project keeps catching.
+
+CLAW SOLE, FINAL: 91.0 x 83.0 mm, ratio 1.10, from a 0.5 mm look and a windowed bisection that
+agree to 0.001 mm, caveated that both stages degrade together above s = 1 mm. The hoof's
+150.1 x 133.0 stands on the same footing; the three-decimal form stays withdrawn.
+
+THE PATTERN, and it is the one worth carrying forward: THREE OF MY OWN FAULTS IN A ROW WERE CAUGHT
+BY RUNNING THE CHECK AT A SECOND SETTING RATHER THAN BY REASONING ABOUT THE METHOD. Every method
+that prints a number here should be run twice at two settings before its first number is quoted.
