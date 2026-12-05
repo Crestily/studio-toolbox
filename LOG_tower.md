@@ -483,3 +483,43 @@ a probe. By their own standard those three numbers are A HYPOTHESIS ABOUT A MEAS
 survived by being quoted, and every quotation made them look more established. The probe is to be rewritten from the
 plate-edge definition in twr1.py so the three field distances print with the plate's own coordinates beside them; if it
 returns different numbers, these do not stay on any sheet unlabelled.
+
+## pass 78 - the plate-edge check reproduces, and the plates are not where its nominal says
+
+THE INSTRUMENT EXISTS AND IT IS A PRINT IN THE BUILD. scenes/twr1.py line 486 prints, every build, the field at the
+plate's outer edge against TERRACE_PROJ = 1.2. My earlier entry in pass 77 headed these numbers "uninstrumented" and
+that heading was wrong: they are measured and reproducible, and I could not find them because I searched my probe
+scripts and the check is a print. A number I cannot find the instrument for is a number whose instrument I have not
+looked for in the right place.
+
+WHAT IT PRINTS, current tree, 200x200 build 42.5 s:
+  [terrace] loop-vs-field at the plate edge, 0.002 u below each step (nominal 1.20, never matched):
+    [(30.0, 0.16), (60.0, 1.62), (90.0, 1.45)]
+  against the nominal 1.20:  -1.04 / +0.42 / +0.25. The sign flips between the first and the other two, so this is not
+  a constant offset and not a scale error. IT IS A GEOMETRY FAULT IN THE PLATE, produced by a placement fault at the
+  step: the plate's outer edge is BUILT from _loop(max(0.0, u - 0.002)) and the field at that point is 0.16, 1.62 and
+  1.45 m from the envelope. The plate does not meet the building at z 60 by 1.62 m and sits inside it by 0.16 m at z 30.
+  "The plates are where the loop puts them" is a restatement, not a finding: the loop puts them where the label and the
+  nominal both deny.
+
+THE CONTROL, AND IT DECIDES WHICH ONE IS THE SUBJECT. The field is right and the loop's step placement is wrong.
+  [terrace] CONTROL u=0.125  loop point (-14.351, -5.840,  15.698)  field -0.070  nominal 0.000
+  [terrace] CONTROL u=0.375  loop point (-12.456, -4.569,  47.115)  field -0.010  nominal 0.000
+  [terrace] CONTROL u=0.625  loop point ( -9.632,  0.173,  78.650)  field -0.039  nominal 0.000
+  [terrace] CONTROL u=0.875  loop point (-12.268, -1.142, 106.534)  field -0.475  nominal 0.000
+  Three points agree to within 0.07 m away from any step, so the loop and the field agree there and the step edge is
+  what parts them. THE FOURTH IS PLACED BY ARITHMETIC AND INHERITS THE FAULT IT TESTS: u is not a height (the rail is
+  not linear in u; u = 0.25/0.50/0.75 sat at z 31.4/62.99/93.01 before the step was keyed to height), so u 0.875 is not
+  at a height anyone chose and its -0.475 m is the map drifting, not a surface disagreement. Three points are placed by
+  a property, one by arithmetic, and only the first three are evidence.
+  WHAT MAKES THE CONTROL SIMPLE: the mid-interval heights are at least 0.25 u (about 30 m) from any step and the
+  section has no other discontinuity in that span. That is a property of TERRACE_EVERY 8 floors x FLOOR_H 3.75, not a
+  choice made to flatter the number.
+
+THE PRINT'S LABEL IS THE SMALLEST OF THE THREE THINGS WRONG. A label that disagrees with its number does not make the
+number a labelling problem - it makes the number unread, and the number is still a measurement of the geometry. The line
+now reads "loop-vs-field at the plate edge, 0.002 u below each step (nominal 1.20, never matched)" and the check prints
+the quadruple (u, the loop's point, the field's value, the nominal) so the reader can see which of the four moves.
+OPEN, and it decides the panel: whether 1.20 is the intended horizontal setback or the intended distance to the surface
+is a question the print was never asking, and the plates are not at 1.20 by any reading since 1.20 appears nowhere in
+the three. The terrace plates are on the band panel, and the panel does not go on the sheet without this stated.
