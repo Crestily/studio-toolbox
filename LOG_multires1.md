@@ -323,3 +323,69 @@ NOT on origin with the rest: touching the gate puts the whole pin set in scope, 
 widen the bound or to take the oversize escape, and a green after either is a pass that was never given a chance to fail,
 which is F6 one layer out. The change waits as a separate local commit until the owning lane splits that pin. Nothing was
 dropped; a reader who finds the authoring rule on origin without the print is reading a split, not an omission.
+
+## A topology-changing cage edit, measured: what the correspondence preserves, what it recomputes, what it costs
+
+Files: `scripts/multires3_topo.py`. Run: `python3 scripts/multires3_topo.py` (65 s). No pin yet - owed, see NOT COVERED.
+The design and the predictions were committed in `56c1aff` before this file existed.
+
+THE EDIT: one quad of the 54-quad cage (the highest one, face 40) is replaced by a roof - 4 new vertices, 5 faces in place of
+1. Cage before 54 quads / 56 verts, after 58 quads / 60 verts, CLOSED and MANIFOLD both sides. That is a real topology change:
+the vertex set differs, so no vertex keeps its identity and the correspondence can only be a projection.
+
+THREE NUMBERS, because two of them are geometry and one is detail. `raw` is the transferred field as-is; it carries the
+surface's own displacement, which is not detail (raw relative error 4.6 / 17.4 / 74 - it is measuring the roof). `geom` is the
+same transfer run on the undetailed old base: the pure geometry term, up to 0.3374 overall and 0.0584 outside the affected
+radius. `detail` is raw minus geom, and that is the only one of the three that answers "did the detail survive".
+
+    L  band   floor rel   detail rel  detail corr  amplitude   t_floor s  t_total s   AFFECTED (rel / corr)   REST (rel / corr)
+    L2 broad   1.32e-02     0.219       0.979       0.905        0.62       0.67     0.401 / 0.954          0.048 / 0.999
+    L2 0.25    2.25e-02     0.377       0.930       1.019        0.58       0.63     1.874 / 0.088          0.039 / 0.999
+    L2 0.09    1.12e-02     0.615       0.834       1.106        0.58       0.62     1.809 / 0.292          0.267 / 0.964
+    L3 broad   4.81e-03     0.218       0.978       0.910        8.68       9.35     0.402 / 0.953          0.057 / 0.998
+    L3 0.25    1.77e-02     0.690       0.826       1.225        8.43       8.96     2.473 / 0.512          0.099 / 0.995
+    L3 0.09    6.40e-03     0.936       0.707       1.321        8.18       8.90     3.001 / 0.167          0.217 / 0.976
+
+`floor` is the same detail term with NO topology change: the projection's own error, 4.8e-3 to 2.3e-2 on every band at every
+carrier. `AFFECTED` is the 8 per cent of vertices inside 0.45 of the roof (76 of 930 at L2, 294 of 3714 at L3); `REST` is
+everything else. Every body in the run is SOLID.
+
+WHAT THE CORRESPONDENCE PRESERVES: outside the edited region, the detail, at 0.039-0.099 relative on the two smooth bands and
+0.217-0.267 on the finest - i.e. the topology change costs the unedited surface about what the projection costs it and no more
+(compare `floor`). WHAT IT HAS TO RECOMPUTE: the detail on the edited region, where the surfaces no longer correspond at all -
+relative error 1.8-3.0 with correlation 0.09-0.51 on the two finer bands. The broad band is the exception and is worth stating
+plainly: at 0.401 relative with correlation 0.954 it survives the edit region in shape, because it is smooth against the roof.
+
+THE PREDICTIONS MISSED, all three, and in the same direction. Committed: floor below 1e-2 on the broad band, order 1e-1 on the
+0.25 band, ABOVE 0.5 on the 0.09 band. Measured: 1.32e-2 and 4.81e-3 (broad - missed at L2 by 30 per cent, holds at L3),
+2.25e-2 and 1.77e-2 (0.25 - five to six times smaller than predicted), 1.12e-2 and 6.40e-3 (0.09 - predicted above 0.5,
+measured 0.011, wrong by two orders of magnitude). The reasoning behind the 0.09 prediction was wrong in kind, not in degree:
+I argued a projection cannot beat the sampling, but a projection is not a resampling at a coarser rate - it recovers the field
+the surface ACTUALLY HAS, including whatever the sampling already aliased, to about 1e-2. The sampling loss is a different
+number (the representation error in the section above) and the transfer does not charge it again. So the floor is not where
+detail dies, and the measurement moved the sentence: detail dies in the edited region, not in the projection.
+
+WHAT IT COSTS, MEASURED
+- The transfer is the expensive step: nearest point on the old detailed surface, brute force, 0.58-0.68 s at L2 and 8.2-9.4 s
+  at L3 - about 14x for 4x the triangles, so the projection is quadratic in density, not linear.
+- Re-running detail synthesis on the edited region: the 8 per cent of vertices cost 0.000029 s at L2 and 0.000055 s at L3
+  against 0.00009 s and 0.00032 s for the whole mesh. That is a LOWER BOUND and nothing more: the bands here are closed forms,
+  and a sculpted band would cost whatever its operator costs. What the measurement does establish is that the region is small
+  (8 per cent of the vertices) and that re-synthesising it is not what makes an edit slow - the transfer is.
+
+EDITING OR DEFORMATION: the fixed vertex ordering does NOT survive. 866 vertices became 930 at L2 and 3458 became 3714 at L3, so
+the correspondence across a topology change is a projection and the field must be re-derived, not moved. The honest statement
+of the capability: this hierarchy is a DEFORMATION tool - a vertex-moving edit carries the detail exactly, to 3e-15 - and it is
+an EDITING tool only with two extra steps, a transfer of 0.6 s at L2 / 8.2 s at L3 and a re-synthesis on the edited region.
+
+THE SMALLEST CHANGE THAT WOULD MAKE THE ORDERING SURVIVE, named and NOT built: carry the field in a topology-independent domain,
+per-patch (u,v) parameter space, instead of per vertex. Memory: 16 bytes per vertex for the uv on top of the 8-byte field, so 24
+bytes per vertex against 8 - three times the field storage (6.8 KB to 20.8 KB at L2, 27.0 KB to 83.0 KB at L3) - and no
+transfer at all where the parameterization survives. What it does NOT fix, and this is why it is not a cure: an extrusion does
+not preserve the parameterization either, so the uv route buys loop insertion and local refinement, not extrude or bevel. Those
+edits still end in re-synthesis of the region they touch.
+
+NOT COVERED: one extrusion at one face, at one height; nearest point on the old detailed surface is the cheapest correspondence
+and not the only one (a closest-point-on-the-old-BASE transfer, or a harmonic map, were not tried); re-synthesis is measured on
+analytic bands, so its cost is a lower bound; no boolean in this run, so the transferred-field bodies were checked by
+`bool1.check` only and no loss record was read because no body was cut; no pin for this script yet; no unit.
