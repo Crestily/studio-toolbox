@@ -68,6 +68,16 @@ def main():
         check('5 fold area share %s <= 1.0%%' % tag, r['fo']['area_share'] <= 0.01,
               '%d inverted, %.4f%% of the area' % (r['fo']['count'], 100 * r['fo']['area_share']))
 
+    # 7 and 8: the fold control is the normal weighting. Level 3 at t = 0.1 is the case the angle weighting takes to zero, and
+    # the comparison against area weighting is asserted so that a revert to it fails here rather than in a report.
+    V3, F3 = sw.surface(3, S, loop)
+    check('7 no fold at lv 3 t 0.10 with angle-weighted normals', sw.folds(V3, F3, 0.1)['count'] == 0,
+          '%d inverted' % sw.folds(V3, F3, 0.1)['count'])
+    a4 = sw.folds(V3, F3, 0.2)['count']
+    b4 = sw.folds(V3, F3, 0.2, sw.vertex_normals(V3, F3, 'area'))['count']
+    check('8 angle weighting folds strictly less than area weighting (lv 3 t 0.20)', a4 < b4,
+          'angle %d, area %d' % (a4, b4))
+
     V, F = sw.surface(4, S, loop)
     fo = sw.folds(V, F, 0.1)
     check('4 any fold sits at the trim rim (lv 4 t 0.10)', fo['count'] == 0 or fo['near_rim'] >= 0.8 * fo['count'],

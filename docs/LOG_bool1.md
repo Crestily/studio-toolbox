@@ -5821,3 +5821,51 @@ than one boundary loop; the fold at the rim under a boolean or a blend; and no p
 
 GATE: L4 pin 9 pass / 0 failures, perm unchanged at its six known numbers (7, 16|11, 4, 12|18, 24|11, 0|19). `STAGE_TRACE` and its
 `CALL_LABEL` order tag ship off, so the pipeline path is unchanged.
+
+## 8:46 AM - THE RIM FOLD: it is the normal weighting, and the law is t * theta > h
+
+THE QUESTION. The wall's offset inverts in a handful of triangles at the trim rim. Two candidates were named by main - a quality
+floor on the rim triangles, then a rim built from the boundary curve offset in its own tangent plane - and two of mine: smoothing
+the normal field, and a least-squares plane normal. One window, and the instruction was to say which one moved it.
+
+THE LAW, measured before any fix was tried. A triangle of the offset inverts exactly when t * theta > h, theta being the spread of
+its three vertex normals and h its height. Level 4, t = 0.1: 100 per cent of the inverted faces satisfy it and 9.0 per cent of the
+non-inverted ones do; the same at t = 0.05 (100 against 3.5) and at level 3 t = 0.1 (100 against 8.8). The inverted faces have
+theta 15.9 degrees against a patch median of 4.2, and h 0.0093 against 0.0579. So it is not "small triangles" and not curvature:
+2838 triangles of the level-4 patch have h below 0.02 and only 22 of them invert. It is the normal SPREAD that selects them.
+
+K1 DOES NOT MOVE, AND THAT IS THE POINT. k1 reads 2.16, 4.11, 27.4, 62.4 at levels 1 to 4, i.e. 1/h - a resolution artefact at the
+crease, not the fold metric. The fold metric is theta against h/t, and every variant below was judged on the inverted count.
+
+WHAT MOVED IT, lv 3 and lv 4, folds at t = 0.1 / 0.2 / 0.5 / 1.0:
+
+    area-weighted normals (the original)      7 / 20 / 66 / 150      27 / 67 / 194 / 386
+    ANGLE-WEIGHTED normals (now the default)  0 /  2 / 15 /  33      10 / 27 /  82 / 134
+    angle-weighted + loop decimated to 0.6    0 /  2 / 15 /  29      10 / 27 /  76 / 109
+    two-ring normal smoothing                 worse, and the volume law fell from -0.18 to -11.7 per cent: rejected
+    least-squares plane normals               worse, 455 folds at lv 4 t 0.1: degenerate on collinear one-rings, rejected
+
+THE NORMAL WEIGHTING IS THE FOLD CONTROL. Each face contributes to a vertex's normal in proportion to the angle it occupies at that
+vertex instead of its area, and the inverted count falls by about two thirds at every level and thickness, to zero at level 3
+t = 0.1, at no cost to the volume law (rel2 -0.167 per cent at level 4 against -0.179 before). That is the answer to the question
+as asked: neither of the two candidates main named moved it, the weighting did.
+
+THE QUALITY FLOOR IS REAL BUT SECONDARY. Decimating the loop to a 0.6 minimum spacing removes 16 of its 71 samples, changes the
+patch's area by 0.015 per cent, and cuts the count by about 20 per cent at large t and by nothing at small t. It is kept as an
+option (`surface(..., dmin=)`) and is not the fix.
+
+THE RIM STRIP CANNOT MOVE IT AT ALL, and this was predictable from the measurement: the inverted faces are PATCH faces. Only 5 of
+27 touch the boundary at all, so a rim built from the boundary curve offset in its own tangent plane has nothing to act on here.
+That candidate is answered by the measurement rather than built, which is the cheaper of the two ways to answer it.
+
+NAMED GAP, LEFT OPEN ON PURPOSE. The fold is not eliminated: what remains is a normal field with a 15 to 16 degree spread over
+triangles 0.009 high, and clearing it needs theta <= h/t on every triangle, which no weighting of the same normals achieves. The
+two routes out are a surface-level quality floor on the rim band (which patch_tri cannot give while it never subdivides boundary
+edges, by design, so that two patches can share a curve) or an offset that is not a normal offset at the rim. Neither is built,
+and this is not a licence to build either one: the chair's walls are 12 mm on a shell of this size and the fold onset at level 3
+is above that. The pin asserts the onset case and the direction, so a regression is visible.
+
+PINNED: `core/test_shell_wall.py`, now 20 checks, ALL PASS in 2.1 s. Added: zero folds at level 3 t = 0.1, and angle weighting
+strictly better than area weighting at level 3 t = 0.2 (2 against 20), so a revert to the old weighting fails here.
+
+GATE: L4 pin 9 pass / 0 failures. Nothing in `core/` changed except the pin and the `CALL_LABEL` line already pushed.

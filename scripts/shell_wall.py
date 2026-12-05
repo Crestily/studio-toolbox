@@ -61,11 +61,33 @@ RESULTS (measured after the prediction above was written; the prediction is not 
   patch_tri's grading puts at the trim rim, and a finer cell produces more of them (k1 max at the crease reads 2.16, 4.11, 27.4,
   62.4 at levels 1 to 4, i.e. 1/h, which is the resolution artefact and not the surface).
 
-  WHAT IT NEEDS, named rather than worked around: a rim treatment that does not offset the graded slivers along raw vertex
-  normals. Two-ring smoothing of the vertex normals reduces the level-4 count at t = 0.1 from 27 to 7 but does not remove it, and
-  smoothing only at the rim vertices does not help at all (27), so the cause is the local triangle quality at the rim and not the
-  one-sided normal fan. A quality floor on the rim triangles, or a rim built from the boundary curve offset in its own tangent
-  plane, are the two candidates; neither is built here.
+  WHICH FIX MOVED IT (measured in this file, one window, both candidates main named plus two of mine):
+
+    variant                                 lv 3 folds at t 0.1/0.2/0.5/1.0      lv 4 folds at t 0.1/0.2/0.5/1.0
+    area-weighted normals (the original)    7 / 20 / 66 / 150                     27 / 67 / 194 / 386
+    ANGLE-WEIGHTED normals (now default)    0 /  2 / 15 /  33                     10 / 27 /  82 / 134
+    angle-weighted + loop decimated to 0.6  0 /  2 / 15 /  29                     10 / 27 /  76 / 109
+    two-ring normal smoothing               worse, and the volume law fell from -0.18 to -11.7 per cent: rejected
+    least-squares plane normals             worse (455 folds at lv 4 t 0.1): degenerate on collinear one-rings, rejected
+
+  THE NORMAL WEIGHTING IS THE FOLD CONTROL. It cuts the count by about two thirds at every level and thickness, it takes the
+  lv 3 t = 0.1 case to zero, and it costs nothing in the volume law (rel2 -0.167 per cent at lv 4 against -0.179 before). The
+  QUALITY FLOOR moves the count by about 20 per cent at large t and by nothing at small t (decimating the loop to a 0.6 minimum
+  spacing removes 16 of 71 samples and changes the patch's area by 0.015 per cent, so it is cheap - it is an option, not a fix).
+  THE RIM STRIP CANNOT MOVE IT AT ALL: measured, the inverted faces are PATCH faces, not rim faces (only 5 of 27 touch the
+  boundary at all), so a rim built from the boundary curve offset in its own tangent plane has nothing to act on here.
+
+  THE LAW BEHIND ALL OF IT, which is the part worth keeping: a triangle of the offset inverts exactly when t * theta > h, where
+  theta is the spread of the three vertex normals and h is the triangle's height. 100 per cent of the inverted faces satisfy it
+  at every level and every t tested, and only 3.5 to 9 per cent of the non-inverted ones do. That is why k1 does not move: k1 is
+  a property of the patch (and at 2.16, 4.11, 27.4, 62.4 across levels 1 to 4 it is a 1/h resolution artefact at the crease), not
+  the fold metric. The fold metric is theta against h/t.
+
+  NAMED GAP, DELIBERATELY OPEN: the fold is not eliminated. What is left is a normal field whose spread over small triangles is
+  15 to 16 degrees, and clearing it needs theta <= h/t on EVERY triangle, which no weighting of the same normals achieves. The
+  two routes are a surface-level quality floor on the rim band (which patch_tri cannot give while it never subdivides boundary
+  edges) or an offset that is not a normal offset at the rim. Neither is built. The wall is usable below the onset and the onset
+  is measured; a caller that needs a specific t must check `folds()` first, and the pin does.
 
 Usage: python3 scripts/shell_wall.py [levels...]      e.g. 0 1 2 3 4
        T=0.1,0.5,1.0 python3 scripts/shell_wall.py 3 4
@@ -115,9 +137,9 @@ def boundary_edges(F):
     return E[cnt[inv] == 1], int((cnt > 2).sum())
 
 
-def wall(V, F, t):
+def wall(V, F, t, weighting='angle'):
     """offset the patch inward by t and close the rim. Returns (V2, F2) closed, plus the rim's edge count."""
-    N = thick1.vertex_normals(V, F)
+    N = vertex_normals(V, F, weighting)
     Vo = V - t * N                                   # inward: the patch's normals point outward (up)
     n = len(V)
     bnd, nm = boundary_edges(F)
@@ -131,13 +153,37 @@ def wall(V, F, t):
     return V2, np.vstack(F2).astype(np.int64), len(bnd)
 
 
+def vertex_normals(V, F, weighting='angle'):
+    """Vertex normals, ANGLE weighted by default.
+
+    Area weighting (thick1.vertex_normals) lets one face's area decide a vertex's normal. In the rim band that is exactly
+    wrong: a sliver has almost no area, so the two good faces beside it decide, and the normal field ends up with a 15 to 16
+    degree spread across triangles that are only 0.009 high - which is the condition that makes the offset invert. Angle
+    weighting gives each face the share of the vertex it actually occupies, and it is measured here to cut the inverted
+    triangle count by about two thirds at every level and thickness, with the volume law unchanged (see RESULTS).
+    """
+    if weighting == 'area':
+        return thick1.vertex_normals(V, F)
+    T = V[F]
+    N = np.zeros_like(V)
+    for k in range(3):
+        a = T[:, (k + 1) % 3] - T[:, k]
+        b = T[:, (k + 2) % 3] - T[:, k]
+        cr = np.cross(a, b)
+        L = np.linalg.norm(cr, axis=1)
+        cosang = (a * b).sum(1) / np.maximum(np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1), 1e-30)
+        ang = np.arccos(np.clip(cosang, -1.0, 1.0))
+        np.add.at(N, F[:, k], cr / np.maximum(L, 1e-30)[:, None] * ang[:, None])
+    return N / np.maximum(np.linalg.norm(N, axis=1)[:, None], 1e-30)
+
+
 def folds(V, F, t, N=None):
     """inverted triangles of the offset patch: the face normal of the offset copy reversed against the original's.
 
     This is the detector bool1.check is not. A folded offset stays closed, manifold and unflipped in the combinatorial sense -
     the connectivity is untouched - so the counts cannot see it; the geometry can.
     """
-    N = thick1.vertex_normals(V, F) if N is None else N
+    N = vertex_normals(V, F) if N is None else N
     Vo = V - t * N
 
     def fn(X):
@@ -158,13 +204,13 @@ def folds(V, F, t, N=None):
                 near_rim=int((d[inv] < 2 * h).sum()), h=h)
 
 
-def report(V, F, t):
-    V2, F2, nrim = wall(V, F, t)
+def report(V, F, t, weighting='angle'):
+    V2, F2, nrim = wall(V, F, t, weighting)
     chk = bool1.check((V2, F2))
     A, intH, h, _ = area_intH(V, F)
     first = A * t
     second = A * t - intH * t * t
-    fo = folds(V, F, t)
+    fo = folds(V, F, t, vertex_normals(V, F, weighting))
     return dict(chk=chk, A=A, intH=intH, h=h, nrim=nrim, faces=len(F2), fo=fo,
                 vol=float(chk['volume']),
                 rel1=float(chk['volume'] / first - 1.0),
