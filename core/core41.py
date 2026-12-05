@@ -934,7 +934,16 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
                     # caps rather than with the points (measured: 0.014 s of search per field at both L = 0.10 and L = 0.20 m). The
                     # cone admits only points that could be within half a cap depth of the surface: the reach shrinks with the
                     # section, and ec <= 1.5 ca keeps out the far field where the nearest surface point is the tip by construction.
-                    nz2 = np.nonzero((tt > 0.0) & (ec <= 1.5 * ca) & (np.hypot(pb, pc) - rmx * sc <= 0.5 * ca))[0]
+                    _r = np.hypot(pb, pc)
+                    # WITHIN the cap's own height the reach shrinks with the section (rmx * sc), so the cone is tight. PAST THE TIP it
+                    # does not: at ec > ca the point's own height is beyond the last outline, so sc is 0 there and a cone keyed on it
+                    # would admit only the axis - yet the nearest surface can be at a LOWER t where the outline is still wide. That
+                    # exclusion was a real defect, found by a brute-force minimum over t: a point at r = 41.9 mm, ec = 12 mm on the
+                    # fat n=5 w/h 4 section was given 41.9 mm by the cheap form while its nearest cap surface was 9.6 mm away, at
+                    # t = 0.385 - the 39 mm tail the kernel reported, reproduced and explained. So past the tip the gate uses the
+                    # full reach, bounded to ec <= 1.5 ca so the far field still does not pay for the search.
+                    nz2 = np.nonzero((tt > 0.0) & (((ec <= ca) & (_r - rmx * sc <= 0.5 * ca)) |
+                                                   ((ec > ca) & (ec <= 1.5 * ca) & (_r - rmx <= 0.5 * ca))))[0]
                 if len(nz2):
                     e2 = ec[nz2]; ca2 = ca[nz2]
                     tlo = np.zeros(len(nz2)); thi = np.ones(len(nz2))

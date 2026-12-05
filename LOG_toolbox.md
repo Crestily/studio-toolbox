@@ -532,3 +532,23 @@ bracket: 0.618**20 = 7e-5 of the cap depth).
 Behind SWEEP_TIP_SEARCH = 'full' (default, the shipped behaviour) | 'cone'. MEASURED IDENTICAL: max |cone - full| 0.0000 mm over
 100,352 points on the fat n=5 w/h 4 case (21,589 of them within two cells of the surface) and 22,344 on a thin n=2.6 w/h 5 one
 (8,683 near), 0 sign flips. Cap overhead on the thin section 0.013 s -> 0.001 s.
+
+## 16:55 - the 39 mm tail: it was the GATE, not the bracket - and my first cone gate re-created it past the tip
+QUESTION ASKED: was the 39 mm error on the fat n=5 w/h 4 section a bracket holding two minima (which would make the golden-section
+search converge to the wrong place), or the gate/sampling? ANSWER, measured against a brute-force minimum over t (401 samples, the
+outline as a 360-point polygon, the cap surface as the union of the scaled outlines at their own heights):
+  * UNIMODALITY HOLDS. Of 240 sampled cap-region points, 239 have exactly ONE local minimum of min_t hypot(d2d, e - ca t); the one
+    outlier is a far-field point on a flat-sided polygon. The bracket contains one minimum, so ternary and golden section are both
+    safe here, and the search is not converging to the wrong place.
+  * THE TAIL WAS THE GATE. A point at r = 41.9 mm, ec = 12 mm (just past the tip, just outside the reach cylinder) was given
+    41.9 mm by the cheap first-order form, while its nearest cap surface was 9.6 mm away, at t = 0.385. That is the kernel's 39 mm,
+    reproduced, and it is the exclusion of the point from the search - not the search's bracket.
+  * AND MY OWN CONE GATE RE-CREATED IT IN A NEW PLACE, which is the part worth keeping. Past the tip, tt is clipped to 1, so sc is 0
+    and the cone (reach rmx * sc) admits only the axis - yet the nearest surface can be at a LOWER t where the outline is still wide.
+    The gate is now two-sided: WITHIN the cap's height the reach shrinks with the section (rmx * sc, tight), PAST the tip it uses the
+    full reach, bounded to ec <= 1.5 ca so the far field still does not pay. With that, cone and full agree on every sampled point
+    (same worst point, same errors, to the last digit).
+LIMIT of the reference, stated: the brute force measures distance to the CAP surface only, while the field returns the cap's distance
+for e > 0 and ignores the body. Where the nearest solid surface is the body's side, the two numbers differ for a structural reason,
+not a search failure - so the near-surface population in this comparison is not a clean error population. The clean statement is the
+one above: same gate, same answer; the tail is the gate's, and the gate now keeps the points the search needs.
