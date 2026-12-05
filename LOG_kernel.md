@@ -13,6 +13,21 @@ instrument defects found on the night of Dec 5 came out of this one move, not ou
 Corollary: print the resolved parameter table on every build and mark each row declared / measured / derived, so a
 disagreement is visible at all. A render cannot show any of this.
 
+LAW - ORIENTATION (a studio law, not a kernel detail; it applies to every lane that audits a mesh)
+
+A wholly inverted solid is closed, manifold, chi +2, and every directed edge appears exactly once. Closure and
+topology pass it; only the volume SIGN catches it. So closure plus chi is not an orientation test and never was, and
+any lane that has been treating a clean closure audit as "the solid is right" has been reading half a check.
+
+Measured on this kernel's own closed tube (0.20 x 0.05 rectangle along a 1 m line, 80 x 20 x 16), 2026-12-05:
+  as built              winding PASS (0 repeated, 0 unpaired) | volume +0.01000000 | chi 2
+  inverted, every face  winding PASS (0 repeated, 0 unpaired) | volume -0.01000000 | chi 2
+  one face flipped      winding FAIL (3 repeated, 3 unpaired)  | volume +0.00997807 | chi 4
+The order of the checks is the point: directed-edge winding, then SIGNED volume, then chi. Winding catches a
+locally inconsistent mesh; the volume sign catches a globally inverted one; chi catches neither of those two cases
+(the inverted solid is still chi +2) and is therefore last, because it is a property of connectivity and orientation
+is not. All three rungs are asserted in core/test_kernel1.py 9b, and both breaks above are permanent assertions in
+9c, so the ladder fails loudly if any rung stops seeing what it was added to see.
 ## 14:57 - curve1d is pure; sweep metric v2 measures the superellipse exactly
 - `curve1d` smoothing moved onto a fixed grid of its own: 5-tap binomial (1 4 6 4 1)/16, taps 0.01 apart in u, odd
   reflection at the end knots. It used to smooth over whatever sample array the caller handed in, so u = 0.5 read

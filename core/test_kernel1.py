@@ -190,6 +190,10 @@ _chi = _V - _E + len(Ft)
 chk('chi of the closed solid is 2', _chi == 2, 'V %d - E %d + F %d = %d' % (_V, _E, len(Ft), _chi))
 
 # 9c. THE LADDER'S OWN NEGATIVE CONTROLS. A check that has never been observed to fail is a sentence, not a check.
+#     LAW, and it is not a kernel detail: a wholly inverted solid is closed, manifold, chi +2, and every directed edge
+#     appears exactly once. Closure and topology pass it; only the volume SIGN catches it. So closure plus chi is not an
+#     orientation test and never was, and any lane treating a clean closure audit as "the solid is right" is reading
+#     half a check. That is why the ladder is winding, then signed volume, then chi, in that order.
 #     Both breaks below are passed by a closure-plus-chi pin, which is the pin this test had this morning:
 #       A. invert every face consistently: still closed, still manifold, chi still 2, every directed edge still once.
 #          Only the SIGN of the enclosed volume sees it.
