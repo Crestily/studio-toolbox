@@ -93,16 +93,28 @@ def _module_file(mod):
     return None
 
 
+_GETATTR_CACHE = {}
+
+
 def _module_getattr(mf):
     """A module with a module-level __getattr__ supplies names it never writes: static analysis cannot see them, and
-    reporting them is crying wolf about the module's own plumbing rather than a scene's mistake."""
+    reporting them is crying wolf about the module's own plumbing rather than a scene's mistake.
+
+    PARSED ONCE PER MODULE. This is a property of the FILE, not of the reference that asks, and it was re-parsed for every one
+    of the 1308 references in the set: 12.7 s of ast.parse inside a 17.3 s pin, almost all of it the same files read again and
+    again. Memoised on the path, so a file gets the answer its first parse gave."""
+    if mf in _GETATTR_CACHE:
+        return _GETATTR_CACHE[mf]
     try:
         tree = ast.parse(open(mf, encoding='utf-8').read())
     except Exception:
+        _GETATTR_CACHE[mf] = False
         return False
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == '__getattr__':
+            _GETATTR_CACHE[mf] = True
             return True
+    _GETATTR_CACHE[mf] = False
     return False
 
 
