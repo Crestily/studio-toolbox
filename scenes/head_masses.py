@@ -37,11 +37,12 @@ def _head(h, ears=True):
     add(E((0, -0.038, -0.028), (0.044, 0.046, 0.044), (0, -10, 0)), 0.030)                 # maxilla / midface
     add(E((0, -0.036, -0.066), (0.043, 0.050, 0.041), (0, -16, 0), power=2.6), 0.026)      # mandible body, chin is its front
     for f in sym(lambda s: E((s * 0.040, -0.004, -0.056), (0.014, 0.034, 0.022), (s * 10, -8, s * 10))): add(f, 0.020)   # jaw angles
-    add(E((0, -0.070, 0.030), (0.058, 0.022, 0.013)), 0.022)                               # brow ridge: protrudes, so the nasion can be a dip
+    add(E((0, -0.070, 0.030), (0.046, 0.022, 0.013)), 0.022)                               # brow ridge: protrudes, so the nasion can be a dip
     for f in sym(lambda s: E((s * 0.0455, -0.048, -0.008), (0.022, 0.028, 0.018), (-s * 30, 0, 0))): add(f, 0.032)       # zygomatics (broad, blended)
     for f in sym(lambda s: E((s * 0.034, -0.040, -0.034), (0.024, 0.032, 0.030), (0, 0, s * 15))): add(f, 0.030)     # buccal fat + masseter: convex mass under the cheekbone
     for f in sym(lambda s: E((eye_center(s)[0], -0.073, 0.0055 + o["eye_z"][s]), (0.0200, 0.0135, 0.0085))): add(f, 0.010)   # infraorbital rise: the cheek meets the lower lid margin (surround, not a rim on a recess)
-    for f in sym(lambda s: E((s * 0.044, 0.000, -0.026), (0.014, 0.030, 0.030))): add(f, 0.030)     # masseter / parotid fill between the cheekbone and the ear (the hollow behind the zygomatic)
+    for f in sym(lambda s: E((s * 0.044, 0.000, -0.026), (0.014, 0.030, 0.030))): add(f, 0.030)
+    for f in sym(lambda s: E((s * 0.060, -0.0375, 0.020), (0.014, 0.030, 0.034))): add(f, 0.012)   # temple: front at y -71.5 mm, holds the surface behind the lateral orbital rim     # masseter / parotid fill between the cheekbone and the ear (the hollow behind the zygomatic)
     nx = o['nose_x']
     add(E((nx, -0.0705, 0.002), (0.0075, 0.016, 0.018), (-12, 0, 0), power=3.2), 0.008)    # upper bridge: a crested wedge, root pulled back for the nasion dip
     add(E((nx, -0.091, -0.012), (0.010, 0.016, 0.020), (-14, 0, 0), power=3.2), 0.012)     # lower bridge: crested, the line stands proud
