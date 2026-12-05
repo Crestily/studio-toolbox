@@ -422,3 +422,25 @@ scripts/probe_selfx_scene.py, on builds that already existed - nothing rebuilt f
   FOUND, NOT FIXED, because it is not mine: the capital at h 4.5 mm carries 12 duplicate faces and is not all-closed.
   WHAT THIS DOES NOT SAY: one body per size, both from the same library, and no scene-scale mesh with GENUINE crossings
     was available - building one was out of scope - so the cost of a true positive at 857k faces is unmeasured.
+
+## 21:11 - provenance: which arm produced every self-intersection verdict quoted tonight
+A bounded read - call sites, defaults, and the commits that introduced each arm. No re-run except the freeform, already in
+21:08.
+  THE SWITCH: exact=True landed in f6630af at 15:09 (the interval-overlap test). The PIERCE condition landed in 7e8b9bc at
+  15:17, on top of it. So there is an eight-minute window in which the exact arm existed WITHOUT the pierce filter.
+  THE CALL SITES: every call in the tree uses the default exact=True, and the verdict line itself is generated at
+  formcheck1.check() line 1593, which passes no argument. grep -r exact=False finds only the two probes added tonight. No
+  scene, script or gate can be on the plane-only path by accident.
+  THE RECORD KEEPS THE TWO NUMBERS APART: the chair lines read "0 crossing pairs, exact test" with
+  "plane-straddle-only 306 / 1236 / 1411" beside them, and formcheck reports the two under two names since 3da3341 (15:55).
+  THE VERDICTS, by the commit that wrote them: the chair exact-arm verdicts from 15:29 (27beaa5), the stair from 15:36
+  (f0025d9, "Exact self-intersection 3 pairs coarse, 0 fine"), the form from 15:55 (3da3341). Every one is after 15:17.
+  THE ONE NUMBER OFF THE OLD PATH IS MINE: the 1,727 and 1,514 freeform pairs in this log (23906b2, 15:17) were measured
+  before the exact arm existed. They are plane-only and they are FALSE POSITIVES - the freeform measures PASS with 0
+  crossings under the exact arm, and the plane-only arm on the same mesh today reads 109, not 1,727, because the mesh has
+  been rebuilt since.
+  THE CHAIR 108 is the plane-straddle count on a plain valid sphere, reported AS the false fail that prompted the fix. It
+  was never quoted as a verdict, and it is the reason the exact arm exists.
+  WHERE THE BOUNDARY IS: a commit-time check cannot see a number MEASURED in the 15:09 - 15:17 window and written down
+  later, and the chair 108 is exactly that shape - measured before 15:09, committed at 17:07. Nothing I found was quoted as
+  a verdict, but "I found none" is what I can say, not "none exists".
