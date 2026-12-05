@@ -1897,3 +1897,21 @@ u = 0 (~0.075 with the collar)", i.e. each bone's section parameter at ITS OWN u
 x = 0.900 and the jaw's u = 0 is at x = 0.960, so they are NOT the same station, though the comment says "at the
 same station". The fields at the same x (headslice1: 146 vs 156 across at x 0.94) contradict it. Wrong on the
 day it was written, by construction of the comparison; not made stale by a later knob move.
+
+## The reach hypothesis, with its prediction written before the run (nothing run yet)
+
+Arithmetic: reach = 4.0 x max(rp, rc, rho) = 4.0 x 0.082 = 0.33 m for the jaw<-head joint, against a muzzle that
+lies within about 0.2 m of the joint point (0.96, 0, 1.548), so the mask is 0.87-1.00 over all of it.
+Evidence that the radius, not the pair, is the subject: at (1.14, 0.045, 1.43) both raw fields are OUTSIDE (head
++5.1, jaw +1.8 mm) and the blend is INSIDE (-14.7 mm). A blend that makes material where both inputs have none is
+constructing, not interpolating.
+PREDICTION (for the next run, one knob = Network reach, default 4.0): at reach 1.5 the head+jaw muzzle width is
+within a few mm of raw at x 1.10-1.14; at reach 4.0 it reproduces +20 (x 1.10) and +24 (x 1.14); THE UNDERSIDE
+STAYS WITHIN 3 mm OF RAW AT EVERY REACH. If the underside moves with reach, this reading is wrong and the
+joint is the subject again. Compare only head+jaw (net.field includes the neck at x < 1.04).
+THE PASTERN IS A HYPOTHESIS TO TEST THE SAME WAY, NOT A SECOND CONFIRMATION: +10 mm across at z 100 mm fell with
+FILLET (0.75 -> 0.375 -> 0.0) but reach was never varied there. If reach is the same cause, the pastern joint's
+reach is 4.0 x max(45.0, 47.8, 33.75) = 0.19 m and the same reach run will move it.
+LAWS RECORDED (from main, this window): a fillet whose reach exceeds its feature is a global deformation with a
+local name; a blend that produces material where both inputs are outside is constructing, not interpolating; a
+comparison at each bone's own u = 0 is a comparison at two places; a knob test must predict what stays still.
