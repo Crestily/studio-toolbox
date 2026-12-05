@@ -6082,3 +6082,25 @@ The 267 are pieces that never became coincident, not faces stranded by a dropped
 NEXT MEASUREMENT, one run: classify the 267 open edges out of weld into (a) pairs of vertices that are close but beyond tol and
 (b) endpoints genuinely absent from the other piece. (a) means the weld tolerance is the wrong instrument and the split's vertex
 placement is the target; (b) means the split leaves gaps and the conformal split is justified by that count. Quote it raw.
+## 9:35 AM - the split is a pure soup (5571 = 3 x 1857) and the 251 open edges are NOT a near-tolerance band
+
+TWO NUMBERS, one from main's read of the trace and one measured.
+
+1. THE SPLIT OUTPUT SHARES NOTHING. 1857 faces, 5571 boundary edges, and 5571 = 3 x 1857 exactly: every face is independent and
+every edge appears once. The split stage does not produce a conformal mesh that weld tidies - it produces a triangle soup and
+weld recovers 95 per cent of it by proximity. That is a statement about the split stage, measured.
+
+2. THE OPEN EDGES OUT OF WELD ARE NOT A BAND JUST ABOVE TOL. Measured on the last weld call (251 open edges, weld tol 0.127):
+   endpoints with NO other vertex within 100*tol: 0
+   distance to the nearest other vertex, in units of tol: min 1.32, p10 2.05, p25 3.44, MEDIAN 7.03, p75 17.54, p90 44.23, max 115.82
+Every endpoint does have some vertex within 100*tol, but the distances scatter over two orders of magnitude, median 7x tol and
+max 116x tol (14.7 mm at tol 0.127). That is not a set of coincident-but-just-outside points; it is what a missing counterpart
+looks like when you ask for the nearest other vertex instead of the matching one.
+CAVEAT ON THE INSTRUMENT: nearest-vertex, not edge-pair matching. The right test is whether an edge u'v' exists with u'~u and
+v'~v reversed; that is the next measurement. Until it runs, "the pieces genuinely do not meet" is supported by the distribution
+but not proved.
+
+CONCLUSION in the form main asked for: widening the weld tolerance would not close this (a 116x-tol gap is not a tolerance
+question) and the split produces no shared edges at all, so the split's vertex placement is the target. That is the case for
+the conformal split, and the numbers that justify it are 5571 open edges on 1857 faces out of the split, 251 left after weld on
+a closed input pair, and 3 at the nominal position after the t-junction pass.
