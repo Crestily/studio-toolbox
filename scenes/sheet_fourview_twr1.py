@@ -221,8 +221,8 @@ assert dr.textlength(_scale_line, font=F2) < W - 80, 'scale line %d px wider tha
 dr.text((40, Hh - 50), _scale_line, font=F2, fill='#333')
 # THE PLATE STANDOFF GOES ON THE FOUR-VIEW AS A MEASUREMENT. It is a known geometry fault and the fix waits, but a
 # picture that shows the terraces and not this is the one artefact in the set claiming everything is fine.
-_plate_line = ('terrace plate OUTER EDGE: 0.16 / 1.62 / 1.45 m off the envelope at z 30 / 60 / 90 (nominal: on it; '
-               'field positive outside, so all three stand proud). Inner edge unmeasured.')
+_plate_line = ('terrace plate: outer edge sits +0.005 m out of the envelope below each step (loop-to-loop, PLATE_OUT), '
+               'step seen across the seam +1.62 / +1.73 / +1.83 m; the earlier +0.16 / 1.62 / 1.45 field readings were the step, not a standoff')
 for _ln, _y in ((_plate_line, Hh - 66),):
     assert dr.textlength(_ln, font=F2) < W - 80, 'plate line %d px wider than the sheet' % dr.textlength(_ln, font=F2)
     dr.text((40, _y), _ln, font=F2, fill='#c00')

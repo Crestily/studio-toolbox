@@ -631,3 +631,23 @@ loop just below the step at the same theta - a loop-to-loop comparison, not a fi
 LESSON, AND IT IS THE HARDEST OF THE NIGHT: AN INSTRUMENT THAT IS DISCONTINUOUS AT THE FEATURE IT IS ASKED ABOUT WILL
 RETURN A NUMBER AT EVERY SETTING AND MEAN NOTHING AT ONE. The check must be placed a known distance from the
 discontinuity, or it must not use that instrument at all.
+
+## pass 83 - the plate's outer edge is on the envelope; the standoff was the step seen through a field query
+
+LOOP-TO-LOOP, no field query, at the three terraces:
+  z 30  plate loop at z 29.75 (0.25 m below the step at z 30) | radius change over 0.004 u BELOW the step -0.014 m | ACROSS the step +1.621 m (1.311..1.839)
+  z 60  plate loop at z 59.75 (0.25 m below the step at z 60) | -0.012 m | ACROSS the step +1.729 m (1.348..1.946)
+  z 90  plate loop at z 89.78 (0.22 m below the step at z 90) | -0.014 m | ACROSS the step +1.832 m (1.398..2.092)
+  the plate's edge sits +0.005 m out of the loop below it at every terrace, which is PLATE_OUT exactly.
+SO THE PLATE'S OUTER EDGE IS ON THE ENVELOPE, 5 mm proud, and always was: it is built from the envelope's own loop, so it
+cannot be off it. Below the step the envelope is continuous (-0.014 m of radius over 0.004 u); the +1.6 to +1.8 m jump
+is the SETBACK itself, seen in mean radius across the seam.
+WHAT THE +0.16 / +1.62 / +1.45 WERE: the step, measured by a nearest-sample field query at the one place the surface is
+discontinuous. The values sit just under the step's own size, which is why they looked like a plate fault and why they
+ordered themselves against the u gap.
+WITHDRAWN, FINALLY AND COMPLETELY: there is no terrace plate standoff fault. The sheet's red line now reads the true
+finding: outer edge +0.005 m out of the envelope below each step (loop-to-loop), step across the seam +1.62 / +1.73 /
++1.83 m, and the earlier field readings were the step and not a standoff.
+THE LAW THIS COST: A NEAREST-SURFACE FIELD QUERY AT A DISCONTINUITY IS NOT A MEASUREMENT OF PLACEMENT. Any quantity named
+after placement must be measured between the two loops that build the feature, not between a point and a field that
+snaps to the nearest sample across a step.
