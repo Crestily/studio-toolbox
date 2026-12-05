@@ -927,3 +927,31 @@ the instrument is clean, and the scenes at gap 24.00 and 36.00 build closed with
 THE LESSON, in the same family as tonight's others: A THRESHOLD LAW FOUND FROM TWO POINTS AGREES WITH THE WRONG STORY
 WHEN ONE OF THE POINTS IS A DIFFERENT EXPERIMENT. Clamping is the usual way a parameter silently becomes a different
 experiment, and the clamp is invisible in the output unless it is printed. It is now printed.
+
+## 18:46 the 2x2: the fold-back is the COVE UNDER TWO CELLS, and it was never about the groove
+
+Four builds, none clamped (tube = gap/2 - cove >= 0.5H in every cell, printed each time), depth 9.00 mm, h 4.50 mm:
+
+  gap 24.00, cove 4.50 = 1.00 cell   fold_backs FAIL  62 edges in 12 chains   gap measured 25.50 median
+  gap 36.00, cove 4.50 = 1.00 cell   fold_backs FAIL  89 edges in 26 chains   gap measured 37.50 median
+  gap 24.00, cove 9.00 = 2.00 cells  fold_backs PASS                          gap measured 21.00 median
+  gap 36.00, cove 9.00 = 2.00 cells  fold_backs PASS                          gap measured 34.50 median
+
+READ IT: FLAT IN GAP, MONOTONE IN COVE. Every 1.00-cell cove fails at both gaps; every 2.00-cell cove passes at both.
+The fold-back count rises with tube half-width only because a bigger tube at a fixed small cove sharpens the blend
+further - the driver is the cove radius in CELLS.
+
+SO THE FOLD-BACK WAS NEVER ABOUT THE GROOVE WIDTH. It is the two-cell corner rule, the same rule that refused the
+plate's outside corner at 1.78 cells and accepted 2.00, arriving in a new place: A COVE BELOW TWO CELLS IS NOT A
+RADIUS, IT IS A FACET, AND THE SURFACE FOLDS ACROSS IT. The 3k law is dead, and so is the aspect-ratio hypothesis I
+stated one entry ago - both were fitted to a clamped tube and neither survives a no-clamp 2x2.
+
+THE RESIDUAL TRACKS THE COVE TOO: at a 1.00-cell cove the declared gap is delivered (24.00 -> 25.50, 18.00 -> 18.75,
+both PASS); at a 2.00-cell cove it is 1.50 mm short at both gaps (24.00 -> 21.00, 36.00 -> 34.50). So the widening the
+cove causes is not k but about 0.83k, which is the "about k" in the law measured rather than assumed. The correction
+should be the measured widening at the cove in use, not the nominal radius - the fault the parent named, now with a
+number attached to it.
+
+Two things this changes in the scene: the cove floor of two cells has to be enforced in the panels scene as it is in
+the plate scene (I dropped it when wiring the sweep argument, which is how a 1.00-cell cove got built at all), and the
+gap correction becomes gap/2 - 0.83*COVE with the coefficient measured, not the parameter.
