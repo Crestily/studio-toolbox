@@ -1495,3 +1495,19 @@ failure. The next move is the splitter one: the fan of slivers has to not be pro
 
 CORRECTION TO THE FRAMING, plainly: 4.715e-06 m is 4.7 MICRONS, not a tenth of a micron - one two-thousandth of the 3.75e-03 m cell, which
 is what the numbers say and what the parameter is defaulted against.
+
+## 5:37 PM - where the zero-height triangle is NOT created, and where the snap has to go
+
+Read the splitter rather than editing it on a hunch. _split_pieces fans each polygon and DROPS any triangle whose cross-product norm is
+<= tol*tol, with tol = TOL_REL x scale (the side-test tolerance). The step-4 degenerate face has a cross norm of 2A = 6.5e-20, which is
+far below tol*tol for any tol this pipeline uses, so THE SPLITTER CANNOT HAVE EMITTED IT - it filters exactly this case. The fan is
+therefore not the source, and editing the fan would have been a change in the wrong place, which is what the measurement was for.
+
+Where it does come from: _bool_once welds A and B at wtol = max(WTOL_REL x wmult x scale, 2 x tol). At the step-4 operands that is about
+1e-06 m, and the two vertices at the defect are 4.715e-06 m apart, so they do NOT weld - the near-duplicate survives into the pieces and the
+degenerate face appears at a later stage (the T-junction merge or the post-weld at 1e-9 x scale that validate() reports).
+
+So main's "snap one step earlier" is right, and the measurement says WHICH earlier step: the snap belongs at the weld/T-junction merge that
+decides whether a piece vertex is the same point as an existing one, not in the fan. The number to set it against is the same
+GRAZE_MERGE_CELL_FRACTION x median face edge already in the tree, and the case it must not swallow is the tower's 62 sliver nominations
+1e-4 m apart, which are 0.027 of a cell and would still be rejected by a 2e-3-of-a-cell rule.
