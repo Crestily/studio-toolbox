@@ -183,6 +183,13 @@ def orient(M):
 
 def check(M):
     V, F = _asmesh(M)
+    if len(F) == 0:
+        # AN EMPTY BODY IS NOT A SOLID, and answering closed=True about it is a verdict nobody asked for about a body that is not
+        # there. Every caller that asks "is this closed" gets False, and a caller that wants to know WHY gets verdict EMPTY.
+        return dict(closed=False, manifold=False, empty=True, verdict='EMPTY',
+                    boundary_edges=0, nonmanifold_edges=0, flipped_edges=0,
+                    volume=0.0, tris=0, verts=len(V),
+                    why='no faces: an empty mesh makes no closure claim')
     e = np.sort(F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
     key = e[:, 0] * len(V) + e[:, 1]
     _, cnt = np.unique(key, return_counts=True)
@@ -191,7 +198,10 @@ def check(M):
     dk = d[:, 0] * len(V) + d[:, 1]
     _, dc = np.unique(dk, return_counts=True)
     b = int((cnt == 1).sum()); nm = int((cnt > 2).sum()); badorient = int((dc > 1).sum())
-    return dict(closed=b == 0, manifold=(nm == 0 and badorient == 0), boundary_edges=b, nonmanifold_edges=nm,
+    good = (b == 0 and nm == 0 and badorient == 0)
+    return dict(closed=b == 0, manifold=(nm == 0 and badorient == 0), empty=False,
+                verdict='SOLID' if good else 'DEFECT',
+                boundary_edges=b, nonmanifold_edges=nm,
                 flipped_edges=badorient, volume=volume((V, F)), tris=len(F), verts=len(V))
 
 
