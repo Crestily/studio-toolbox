@@ -444,3 +444,22 @@ A bounded read - call sites, defaults, and the commits that introduced each arm.
   WHERE THE BOUNDARY IS: a commit-time check cannot see a number MEASURED in the 15:09 - 15:17 window and written down
   later, and the chair 108 is exactly that shape - measured before 15:09, committed at 17:07. Nothing I found was quoted as
   a verdict, but "I found none" is what I can say, not "none exists".
+
+## 21:13 - a verdict now prints its own ARM and its code commit, and a verdict without one is malformed out loud
+formcheck1.self_intersections returns `arm` ("exact+pierce" or "plane-only") and `code` (the short commit, with -dirty when
+the tree is modified, "nogit" when git cannot answer). arm_label() renders "exact+pierce@0f4f806". verdict_line(v) is now
+THE verdict line, in one place, and prints it:
+  VERDICT  fold-backs PASS | resolution floor PASS | self-intersection PASS [exact+pierce@0f4f806-dirty] | creases scored
+A dict with no arm prints [ARM UNSTATED] rather than nothing, because a malformed line has to be visible: a verdict whose
+arm is missing must not be quotable by accident, and tonight there was an eight-minute window (15:09 to 15:17) in which the
+exact arm existed WITHOUT the pierce filter, where any number measured inside it is invisible to a commit-time check.
+  THE TEST THAT CAN FAIL: core/test_verdict_arm.py, pinned in scripts/pins.txt, 2.5 s. It runs a mesh on which the two arms
+  genuinely DISAGREE (the straddle-without-pierce pair: exact PASS, plane-only FAIL), so a hard-coded label or a line that
+  printed the verdict without the arm goes red, and it asserts the no-arm case prints ARM UNSTATED and cannot be mistaken
+  for either arm. Ten checks, all green.
+  A CHECK ON WHEN A NUMBER WAS COMMITTED DOES NOT CHECK WHEN IT WAS MEASURED - that is what this closes. The arm is on the
+  line now, so the line cannot be quoted without saying what produced it.
+  WHAT IS NOT CONVERTED YET, named so it is not mistaken for done: the consumers that print their own lines -
+  scripts/chair_measure.py PASS line, scripts/form1_panels.py four-verdict line, scripts/chair_report.py - still print
+  si["verdict"] without the arm. They can read si["arm"] and arm_label(si) from today; converting them is follow-through,
+  not a gap in the mechanism.

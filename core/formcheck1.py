@@ -155,6 +155,48 @@ def component_roles(M, F=None, lab=None, comp_closed=None):
     return dict(depth=depth, role=role, sign=np.where(depth % 2 == 0, 1.0, -1.0))
 
 
+_CODE_COMMIT = None
+
+
+def code_commit():
+    """The commit this code came from, short, with -dirty when the tree it is running in is modified: '0f4f806',
+    '0f4f806-dirty', or 'nogit' when git cannot answer. Cached once per process.
+
+    WHY A VERDICT CARRIES IT: a verdict is only comparable with another verdict produced by the same code. A default can be
+    changed back and a history can be rebased, so a verdict that names neither its arm nor its commit is a number with no
+    instrument behind it - and tonight there was an eight-minute window in which the exact self-intersection arm existed
+    WITHOUT its pierce filter, which no timestamp in a log can be trusted to sit outside."""
+    global _CODE_COMMIT
+    if _CODE_COMMIT is not None:
+        return _CODE_COMMIT
+    import subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        h = subprocess.run(['git', '-C', here, 'rev-parse', '--short', 'HEAD'],
+                           capture_output=True, text=True, timeout=5).stdout.strip()
+        if not h:
+            _CODE_COMMIT = 'nogit'; return _CODE_COMMIT
+        d = subprocess.run(['git', '-C', here, 'status', '--porcelain', '--untracked-files=no'],
+                           capture_output=True, text=True, timeout=5).stdout.strip()
+        _CODE_COMMIT = h + ('-dirty' if d else '')
+    except Exception:
+        _CODE_COMMIT = 'nogit'
+    return _CODE_COMMIT
+
+
+def arm_label(si):
+    """The arm that produced a self-intersection verdict, with the code commit, in the form a verdict line prints:
+    'exact+pierce@0f4f806'. AN UNSTATED ARM IS LOUD: a dict without one reads 'ARM UNSTATED', never '' and never a
+    silent default, because a verdict whose arm is missing must not be quotable."""
+    if not isinstance(si, dict):
+        return 'ARM UNSTATED'
+    a = si.get('arm')
+    if not a:
+        return 'ARM UNSTATED'
+    c = si.get('code') or code_commit()
+    return '%s@%s' % (a, c)
+
+
 class Mesh:
     """Cleaned mesh with per-component orientation. closed[c] is True for a component whose every edge has two faces."""
 
@@ -1103,7 +1145,8 @@ def self_intersections(M, tol_factor=0.02, chunk=20000, max_hits=200000, exact=T
     if exact and len(H):
         keep = _pierces(tri[H[:, 0]], tri[H[:, 1]], N[H[:, 0]], N[H[:, 1]], eps=1e-9)
         H = H[keep]
-    out = dict(verdict='FAIL' if (len(H) or n_dup_faces) else 'PASS', tol=tol, tol_factor=tol_factor,
+    out = dict(verdict='FAIL' if (len(H) or n_dup_faces) else 'PASS', arm=('exact+pierce' if exact else 'plane-only'),
+               code=code_commit(), tol=tol, tol_factor=tol_factor,
                median_edge=M.edge_median, n_crossing_pairs=int(len(H)), n_duplicate_faces=n_dup_faces,
                n_exact_duplicate_triples=n_exact_triple_groups, n_exact_duplicate_faces=n_exact_faces,
                n_coincident_distinct_vertex_faces=n_coincident_distinct,
@@ -1593,9 +1636,9 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     rep['self_intersections'] = self_intersections(M)
     if rep['self_intersections']['verdict'] == 'FAIL':
         si = rep['self_intersections']
-        fl.append('SELF-INTERSECTION: FAIL - %d crossing triangle pairs and %d faces in the same place as another (tolerance %.3g mm). '
+        fl.append('SELF-INTERSECTION: FAIL [%s] - %d crossing triangle pairs and %d faces in the same place as another (tolerance %.3g mm). '
                   'The object is not a surface: a boolean on it is undefined, a volume is wrong. First at %s.'
-                  % (si['n_crossing_pairs'], si['n_duplicate_faces'], 1000 * si['tol'],
+                  % (arm_label(si), si['n_crossing_pairs'], si['n_duplicate_faces'], 1000 * si['tol'],
                      np.round(si['crossing_at'] or si['duplicate_at'] or [0, 0, 0], 3).tolist()))
         fl.append('  of which: %d EXACT DUPLICATE VERTEX TRIPLES (%d faces sharing the same three indices - structural, found by the '
                   'index hash) and %d COINCIDENT FACES WITH DISTINCT VERTICES (geometric, found by the tolerance test). Two '
@@ -1606,6 +1649,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
                           creases='scored' if not cr.get('refused') else 'REFUSED',
                           resolution_floor=rep['sheets']['verdict'],
                           self_intersection=rep['self_intersections']['verdict'],
+                          self_intersection_arm=arm_label(rep['self_intersections']),
                           note=(cr.get('verdict_note', '') if not cr.get('refused')
                                 else 'crease numbers are refused: ' + str(cr.get('reason', 'no reason given'))))
     if rep['verdict']['fold_backs'] == 'FAIL':
@@ -1617,13 +1661,24 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     if out_prefix:
         # the sheet was drawn before the verdict existed; redraw it with the verdict line, the units and the scene's footer
         v = rep['verdict']
-        vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s | creases %s' % (
-            v['fold_backs'], v['resolution_floor'], v['self_intersection'], v['creases'])
+        vline = verdict_line(v)
         full = vline + '   [' + units_line(h, M.edge_median) + ']' + (('   ' + footer) if footer else '')
         sh2, _, _ = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=full,
                                   shading=shading, split_deg=split_deg, unit_label=unit_label, Nc=NC)
         sh2.save(out_prefix + '_sheet.png')
     return rep, M
+
+
+def verdict_line(v):
+    """THE verdict line, in one place, with the self-intersection ARM and its commit printed on it.
+
+    A verdict whose arm is not printed is a verdict that cannot be quoted: tonight the exact self-intersection arm existed
+    for eight minutes WITHOUT its pierce filter, and the only defence against quoting a number measured inside that window
+    is that the line says which arm produced it. A dict with no arm prints ARM UNSTATED rather than nothing - a malformed
+    line has to be visible, not silent."""
+    return ('VERDICT  fold-backs %s | resolution floor %s | self-intersection %s [%s] | creases %s'
+            % (v.get('fold_backs', '?'), v.get('resolution_floor', '?'), v.get('self_intersection', '?'),
+               v.get('self_intersection_arm', 'ARM UNSTATED'), v.get('creases', '?')))
 
 
 def corner_normals(M, angle_deg=30.0):
