@@ -402,6 +402,10 @@ for name, p, closed in seams:
     L = float(s_arc[-1])
     _oth = [np.asarray(o) for n2, o, _ in seams if n2 != name]
     otree = cKDTree(np.vstack(_oth)) if _oth else None
+    # THE CANDIDATE SET MUST BE NAMED. Every lip vertex on the mesh is not this seam's lips: at a station where another
+    # groove comes near, the nearest lip on one side belongs to the OTHER groove (measured: ring 75% read 10.11 mm from a
+    # neighbour's lip). The candidates are the lip vertices within 0.75 gap of THIS seam's curve, and nothing else.
+    own_lip = LIPV[cKDTree(q).query(LIPV, workers=1)[0] < 0.75 * GAP] if len(LIPV) else LIPV
     rows = []
     for frac in np.linspace(0.05, 0.95, 10):
         i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
@@ -411,15 +415,15 @@ for name, p, closed in seams:
         t = t / max(np.linalg.norm(t), 1e-12)
         n = grad_n(q[i][None, :])[0]
         a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
-        rel = LIPV - q[i]
+        rel = own_lip - q[i]
         along = rel @ a
         perp = np.linalg.norm(rel - along[:, None] * a[None, :], axis=1)
         near = (np.abs(along) < 1.4 * GAP) & (perp < 0.45 * GAP)
         neg = near & (along < 0); pos = near & (along > 0)
         if not (neg.any() and pos.any()):
             continue
-        vA = LIPV[neg][np.argmin(np.linalg.norm(LIPV[neg] - q[i], axis=1))]
-        vB = LIPV[pos][np.argmin(np.linalg.norm(LIPV[pos] - q[i], axis=1))]
+        vA = own_lip[neg][np.argmin(np.linalg.norm(own_lip[neg] - q[i], axis=1))]
+        vB = own_lip[pos][np.argmin(np.linalg.norm(own_lip[pos] - q[i], axis=1))]
         rows.append((float(frac), 1000 * float(np.linalg.norm(vB - vA))))
     if rows:
         dv = np.array([r[1] for r in rows]); ff = np.array([r[0] for r in rows])
@@ -524,15 +528,13 @@ else:
 footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells, cove %.1f mm = %.2f cells; %d seams '
           '(%d ring, %d open)' % (1000 * GAP, GAP / H, 1000 * DEPTH, DEPTH / H, 1000 * COVE, COVE / H, len(seams),
                                   sum(1 for _, _, c in seams if c), sum(1 for _, _, c in seams if not c)))
-# The footer is wrapped by the sheet to its own width, so it is written as ONE blob: newlines collapse inside the wrap and
-# a hand-broken line can then be clipped at the canvas edge, which is what happened on the first attempt.
-footer += ('  GAP: the perpendicular column is RETIRED - its readings fall below the straight-line floor, so they are not '
-           'paths at all. INTRINSIC GAP UNMEASURED: four instruments failed - perpendicular walk (no minimum in its family), '
-           'edge-graph geodesic (direction-quantised), fast marching (non-monotone), subdivided graph (not monotone in order). '
-           'LOWER BOUND, EXACT by straight-line minimum: longitudinal >= %.2f mm, ring 25%% >= %.2f mm, ring 50%% >= %.2f mm, '
-           'ring 75%% >= %.2f mm. So the longitudinal gap is AT MOST %.2f mm short of the declared %.2f mm.'
-           % (1000 * _LO['longitudinal'][0], 1000 * _LO['ring 25%'][0], 1000 * _LO['ring 50%'][0],
-              1000 * _LO['ring 75%'][0], 1000 * (GAP - _LO['longitudinal'][0]), 1000 * GAP))
+# THE FOOTER MUST FIT, AND FITTING IS MEASURED, NOT JUDGED. The sheet wraps its footer at 263 characters, which at this
+# font is about 2340 px against a 1920 px canvas, so a long footer is clipped at the right margin - measured on the previous
+# render as two lines reaching x=1919 of 1920. The words below are therefore kept short, and scripts/sheet_fit.py measures the
+# rendered sheet afterwards and says CLIPS or FITS on the pixels rather than on the eye.
+footer += ('  GAP: perpendicular column RETIRED (below the straight-line floor). INTRINSIC GAP UNMEASURED (4 instruments '
+           'failed). LOWER BOUND, EXACT: longitudinal >= %.2f mm = AT MOST %.2f mm short of 36.00.'
+           % (1000 * _LO['longitudinal'][0], 1000 * (GAP - _LO['longitudinal'][0])))
 
 rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                     out_prefix=OUT + '/panels', title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),

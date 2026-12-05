@@ -1376,3 +1376,32 @@ alone and more than 180 s under a render load in the same clone: a 2.1x swing. E
 measured in the same run, or print the warm time beside it and refuse on the ratio, and make the per-file line say TIMED OUT
 rather than RED - a wall-clock refusal and a failed assertion are different facts. A TIMING GATE AND A RENDER MUST NOT RUN AT
 THE SAME TIME, or the gate measures the render.
+
+## 19:58 the clipped footer, and the check that catches it: scripts/sheet_fit.py
+
+THE FIRST FOOTER WAS CLIPPED AND MY EYE PASSED IT. The rendered line ended at the right edge with "is AT MO" and the next line
+began "short of the declared 36.00 mm" - the headline number of the night, cut off. I looked at the sheet, read "AT MO" as the
+end of a line because lines do end, and reported it as complete. AN INSPECTION THAT CAN PASS A CLIPPED FOOTER IS NOT AN
+INSPECTION: a look answers "does this look like the thing", never "did every character fit".
+
+THE CAUSE IS ARITHMETIC AND IT IS IN THE SHEET'S OWN WRAP. contact_sheet wraps the footer at (3*cell - 20)/7.2 = 263 characters,
+which assumes 7.2 px per character; the font renders this text at about 7.6-8.9 px per character, so a full-width wrapped line
+is 1900-2340 px on a 1920 px canvas. Any footer long enough to fill a line can therefore clip, and no footer of mine could fix
+that from the call site - the wrap constant belongs to formcheck1, which is not mine to edit.
+
+SO THE CHECK IS MECHANICAL AND IT MEASURES THE PIXELS. scripts/sheet_fit.py walks the bottom band row by row, groups the text
+lines and reports the rightmost ink against the canvas:
+
+  before: line 1 ink to x=1919 of 1920 (gap 0) CLIPPED; line 5 ink to x=1919 (gap 0) CLIPPED -> CLIPS THE MARGIN
+  after:  3 footer lines, widest ink x=1908 of 1920 (gap 11 px), 1876 (gap 43), 1516 (gap 403) -> FITS
+
+The footer is now: GAP: perpendicular column RETIRED (below the straight-line floor). INTRINSIC GAP UNMEASURED (4 instruments
+failed). LOWER BOUND, EXACT: longitudinal >= 34.55 mm = AT MOST 1.45 mm short of 36.00. Three lines, all complete, and the
+sentence that matters ends "... short of 36.00." inside the canvas.
+
+WHAT IS STILL TOUCHING THE EDGE, SAID PLAINLY: the per-panel caption row under THREE-QUARTER reaches x=1919. That is the sheet's
+own caption (view name, tonal range, fit margin), drawn per cell by formcheck1, not the footer, and it is flush rather than
+demonstrably clipped. It is the same 7.2 px/char assumption in a different line, and it is for the builder to fix.
+
+A SHEET THAT WOULD CLIP ITS OWN FOOTER MUST REFUSE TO RENDER. Overflow is arithmetic and it is known before the image is
+written; a clipped sheet is a sheet that chose not to check. The check now exists and runs on the artifact.
