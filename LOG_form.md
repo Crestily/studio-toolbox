@@ -1473,3 +1473,25 @@ buys nothing. The four counts live in the record and here.
    made the footer clip was a sentence nobody needed, because the verdict line already said it. EVERY TIME THE WORK WAS RIGHT
    AND THE UNIT WAS WRONG: the measurement was a whole-body sweep, the unit was one call; the edit was one clause, the unit
    was a render, a fit check, a pin set, a gate and a push. Size the unit to the work before starting it.
+
+## 20:24 THE FOOTER NOW CHECKS ITSELF, IN PIXELS, IN THE SHEET'S OWN FONT
+
+Three renders went into one line of text, and the reason is worth more than the fix: the sheet wraps its footer on a
+CHARACTER count (263 chars, an assumed 7.2 px per character) while the footer is DRAWN at 14 px, where ordinary words run
+about 7.28 px per character. So a greedy line can end five pixels past the margin, and it did: x=1914 of 1920, twice, with
+the middle line filled to the limit while the third line had 359 px of slack.
+
+Two fit checks were wrong before one was right, and each was wrong in a way worth naming:
+  - measured at 13 px it read 1770 px where the sheet drew 1914. A FIT CHECK IN THE WRONG FONT IS A FIT CHECK OF ANOTHER LINE.
+  - at 14 px it read 1907 where the ink landed at 1914. getlength UNDERSTATES THE INK by about seven pixels, so the limit
+    for a getlength is about seven below the pixel limit the render actually accepts (1908 of ink passed, 1914 clipped).
+
+The check now lives in scripts/form1_panels.py before the sheet is drawn: it wraps with the sheet's own width, measures every
+line in the sheet's own footer font, and trims a stated list of clauses in a stated order until the widest line fits, printing
+each trim. If no trim closes the gap it REFUSES to render. Tonight it trimmed three: the parenthetical on ring 75%, the word
+"panelized" in the BODY line, and "panelized shell:" to "gap". Measured after: FITS, widest footer line x=1895 of 1920, 24 px
+clear, third line 1099.
+
+AND THE FIRST FIX WAS A SENTENCE NOBODY NEEDED. The footer repeated the verdict line in a longer form ("FOLD-BACKS UNPROVEN:
+0/0/0/0 vs 22/18/17/21...") on a sheet whose verdict line already says "fold-backs UNPROVEN". Cutting it was the right first
+move and I went the other way: shortened it, which moved the wrap and clipped again.

@@ -626,7 +626,7 @@ footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells
 # AND THE VERDICT NAMES ITS BODY: "fold-backs PASS" on this envelope and "fold-backs withdrawn" on another body are not a
 # contradiction, and a reader who is not told which body cannot tell.
 footer += ('  BODY: this panelized envelope only (tube offset -0.75 mm). LOWER BOUND, EXACT: longitudinal >= %.2f mm ='
-           ' AT MOST %.2f mm short of 36.00. ring 75%% INVALID (its station picks a neighbouring feature).'
+           ' AT MOST %.2f mm short of 36.00. ring 75%% INVALID (station picks a neighbour).'
            % (1000 * _LO['longitudinal'][0], 1000 * (GAP - _LO['longitudinal'][0])))
 # THE FOOTER REPEATED THE VERDICT LINE IN A LONGER FORM, AND THAT IS HOW IT CLIPPED: the verdict line already carries
 # "fold-backs UNPROVEN", so the clause restating it with the counts bought nothing and cost 15 characters past the margin.
@@ -647,7 +647,39 @@ if _PH:
     _v = rep['verdict']
     _vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s | creases %s' % (
         _v['fold_backs'], _v['resolution_floor'], _v['self_intersection'], _v['creases'])
+    # A SHEET THAT WOULD CLIP ITS OWN FOOTER MUST REFUSE TO RENDER, AND THE FIT IS MEASURED IN PIXELS. The sheet wraps its
+    # footer on a CHARACTER count (263 chars at this cell size) against an assumed 7.2 px per character, while ordinary words
+    # run about 7.28, so a greedy line can end five pixels past the margin - measured tonight at x=1914 of 1920 twice, and
+    # the first attempt at fixing it by hand moved the wrap the wrong way. So the footer is measured here, in pixels, with the
+    # sheet's own font, and trimmed clause by clause in a stated order until it fits. If it cannot be made to fit it refuses.
+    import textwrap
+    from PIL import ImageFont
+    _ft = None
+    for _pth in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/dejavu/DejaVuSans.ttf'):
+        try:
+            _ft = ImageFont.truetype(_pth, 14)   # THE SHEET'S OWN FOOTER FONT. Measured at 13 px it read 1770 where the
+                                                 # sheet drew 1914: a fit check in the wrong font is a fit check of another line.
+            break
+        except OSError:
+            pass
+    _fw = max(40, int((3 * 640 - 20) / 7.2))
+    def _wid(t):
+        return max(int(_ft.getlength(l)) for l in textwrap.wrap(t, _fw))
+    _LIMIT = 1893   # getlength UNDERSTATES THE INK: a line measured 1907 here rendered ink to x=1914. The render
+                    # accepted 1908 of ink and rejected 1914, so the limit for a getlength is about seven pixels below 1900.
     _full = _vline + '   [' + K.units_line(H, M.edge_median) + ']' + (('   ' + footer) if footer else '')
+    print('FOOTER fit: %d lines, widest %d px against a %d px limit' % (len(textwrap.wrap(_full, _fw)), _wid(_full), _LIMIT))
+    for _a, _b in [(' (station picks a neighbour)', ''), ('this panelized envelope only', 'this envelope only'),
+                   ('panelized shell: gap', 'gap'), ('; 4 seams (3 ring, 1 open)', ''),
+                   ('LOWER BOUND, EXACT: ', 'EXACT LOWER BOUND: '), ('AT MOST ', 'at most ')]:
+        if _wid(_full) <= _LIMIT:
+            break
+        if _a in _full:
+            _full = _full.replace(_a, _b, 1)
+            print('FOOTER trim %r -> %r: widest now %d px' % (_a, _b, _wid(_full)))
+    print('FOOTER final: %d lines, widest %d px' % (len(textwrap.wrap(_full, _fw)), _wid(_full)))
+    if _ft is not None and _wid(_full) > _LIMIT:
+        raise SystemExit('REFUSED: footer is %d px against a %d px limit and no trim in the list closes the gap' % (_wid(_full), _LIMIT))
     _prs = K.proportions(M, (0, 0, 1), (0, -1, 0))
     _notes = {'front': 'W %.4g x H %.4g   W/H %.3f' % (_prs['front'][0], _prs['front'][1], _prs['front'][0] / max(_prs['front'][1], 1e-12)),
               'left': 'D %.4g x H %.4g   D/H %.3f' % (_prs['left'][0], _prs['left'][1], _prs['left'][0] / max(_prs['left'][1], 1e-12)),
