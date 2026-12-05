@@ -426,8 +426,67 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
     cov_acc = np.zeros((H * ss) * (W * ss), np.float64) if subpixel_coverage else None
     zb, vid, (pos, fw, rt, up, sc) = splat_cam(verts[op], normals[op], cam, W, H, sp[op], ss, cov_acc=cov_acc,
                                              cov_area=(None if point_area is None else np.asarray(point_area, float)[op]))
+    # COVERAGE ENGAGES ONLY BELOW THE FLOOR. The fractional treatment is for sub-pixel features; a solid body must be
+    # exactly 1 by construction, not a noisy sum that happens to average 1 (that noise is the mottling). Thickness comes
+    # from the hit mask's own distance transform - no object knowledge, no radius bookkeeping: 2 x distance to the nearest
+    # empty pixel is how many pixels wide the drawn surface is at that point.
+    _thick = None
+    if False:   # DISABLED: the hit mask is the DRAWN mask, already inflated by the 1 px splats, so its distance transform
+                # measures drawn width and not true width. With a 3 px gate the 1 mm wire (true 1.45 px, drawn 3-4 px) was
+                # classed as thick and forced back to opaque: the wire ratio went from 0.99 to 1.71. The gate needs a
+                # true-width measure, and that is the open question, not a threshold tweak.
+        _thick = 2.0 * ndimage.distance_transform_edt(vid >= 0)
     vid = vid.astype(np.int32)
     Hf, Wf = zb.shape
+    # COVERAGE IS REDISTRIBUTED BEFORE IT IS MAPPED TO INTENSITY. A point set at ~1 px pitch gives a per-pixel sum with
+    # large variance even where the mean is exactly 1 (tower: median 1.02, 38% of pixels under 0.9), and that variance
+    # reads as grain and lightening on a solid body. A box filter moves coverage between neighbouring pixels without
+    # creating any, so the kernel width is a free parameter and the AREA IS RESTORED after filtering: whatever the kernel
+    # spills off a thin feature is pulled back onto it. Kernel and rescale are tunable so the two can be measured apart.
+    cov_map = None
+    if cov_acc is not None:
+        _raw = cov_acc.reshape(Hf, Wf)
+        _k = int(os.environ.get('STUDIO_COV_KERNEL', '3'))
+        _sm = ndimage.uniform_filter(_raw, _k) if _k > 1 else _raw
+        if os.environ.get('STUDIO_COV_RESCALE', '1') == '1' and _sm.sum() > 0:
+            _sm = _sm * (_raw.sum() / _sm.sum())
+        # SOLID OR SUB-PIXEL, DECIDED BY AREA PER COVERED PIXEL - a true measure, not a drawn width. A dense surface
+        # delivers about one pixel of area per pixel (tower interior: 0.97); a sub-pixel feature delivers a fraction
+        # (a 1.45 px wire: 0.29). Where the local ratio says solid, coverage is 1 BY CONSTRUCTION - not a noisy sum that
+        # averages 1, which is what the grain on a solid body is. Below the ratio, the fractional value stands, and it is
+        # rescaled so the filter neither creates nor destroys area. Kernel and threshold are tunable so the two can be
+        # measured apart.
+        _den = ndimage.uniform_filter(_raw, 5)
+        _hf = ndimage.uniform_filter((_raw > 0).astype(np.float64), 5)
+        _den = np.where(_hf > 0, _den / np.maximum(_hf, 1e-9), 0.0)
+        _thr = float(os.environ.get('STUDIO_COV_SOLID', '1.01'))
+        _sm = np.where(_den >= _thr, 1.0, _sm)
+        cov_map = np.minimum(1.0, _sm)
+        # THE CLIP WAS EATING THE BODY. Smoothing spills area past the drawn surface (a faint halo outside it) and clipping
+        # throws away every peak above 1; on the tower that left 0.870 of the silhouette area, so the body rendered 11 per
+        # cent light. Both losses are recoverable without inventing area: keep only what lands ON the drawn surface,
+        # restore the total, and hand what clipping destroyed back to pixels that still have headroom. The halo goes, the
+        # body fills. A thin feature has no clipping loss, so the refill leaves it alone.
+        if os.environ.get('STUDIO_COV_REFILL', '1') == '1':
+            _m = (vid >= 0)
+            _tot = float(_raw.sum())
+            cov_map = np.where(_m, cov_map, 0.0)
+            _cs = cov_map.sum()
+            if _cs > 0:
+                cov_map = cov_map * (_tot / _cs)
+            cov_map = np.minimum(1.0, cov_map)
+            _def = _tot - cov_map.sum()
+            for _ in range(4):
+                if _def <= 1e-6:
+                    break
+                _head = np.where(_m, 1.0 - cov_map, 0.0)
+                _hs = float(_head.sum())
+                if _hs <= 0:
+                    break
+                _add = np.minimum(_head, _head * (_def / _hs))
+                cov_map += _add
+                _def -= float(_add.sum())
+        globals()['LAST_COV_MAP'] = cov_map
     hit = vid >= 0
     gy, gx = np.mgrid[0:Hf, 0:Wf].astype(f32)
     xu = (gx + 0.5 - Wf / 2) * sc / Hf
@@ -563,9 +622,7 @@ def render(verts, normals, colors, cam, W, H, spacing=0.005, ss=2,
             # large variance even where the mean is exactly 1 (tower: median 1.02, 38% of pixels under 0.9), and that
             # variance reads as grain and lightening on a solid body. A 3x3 box on the coverage buffer removes it without
             # moving the mean, and a thin feature stays a continuous faint line instead of a dotted one.
-            _cv = cov_acc.reshape(Hf, Wf)[y0:y1]
-            _cv = ndimage.uniform_filter(_cv, 3) if _cv.size else _cv
-            cc = np.minimum(1.0, _cv).astype(f32)[..., None]
+            cc = cov_map[y0:y1].astype(f32)[..., None]
             baseb = backv[None, None].astype(f32) * (1.0 - cc) + baseb * cc
         # glass layers composite back to front over the opaques AND the background
         for tzb, tvid, src, tn, tcol, trgh, tmtl, temi, tal in reversed(glass):
