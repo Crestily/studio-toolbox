@@ -1783,3 +1783,23 @@ fillet radius; the added width as a function of z above 100 mm; whether 10 mm is
 PHASES, real anchor (pos - bmin)/h at h = 0.010: foreHoofR/L x 0.648, hindHoofR/L x 0.948, all four
 y 0.715 and z 0.661. So fore and hind differ in x by 0.3 cell and every other axis is shared: the
 1.9 mm sole spread is a spread over TWO close phases in one axis, a weak lower bound.
+
+## The fillet rule traced into the code (core/fillettrace1.py, h-independent, no field evaluation)
+
+core/skin1.py Network.build(): rho = Bone.k if set, else joint_k[name] if joint_k is a dict that names
+the bone, else fillet x min(rp, rc), with rp the parent's section radius at the joint and rc the
+child's at u = 0. In this scene only head and ears are in joint_k, so the leg joints take the rule.
+Printed from the built network against the rule recomputed from the sections (FILLET 0.75):
+
+  foreCannonL  <- foreArmL      rp 50.0 rc 54.0 mm  built 37.52  rule 37.52  MATCH  gate 1
+  forePasternL <- foreCannonL   rp 40.6 rc 44.5 mm  built 30.46  rule 30.46  MATCH  gate 1
+  foreHoofL    <- forePasternL  rp 45.0 rc 47.8 mm  built 33.75  rule 33.75  MATCH  gate 1
+  hindHoofL    <- hindPasternL  rp 45.0 rc 47.8 mm  built 33.75  rule 33.75  MATCH  gate 1
+
+The docstring is true: the code implements 0.75 x the smaller section radius, to the micrometre. The
+hoof/pastern fillet is 33.75 mm on a 45 mm section, a chain joint (uj 1.00) with unequal caps, so the
+gate is on. CAVEAT: rho/r = 0.75 holds by construction, so it is not an independent curvature
+measurement; the local surface curvature at the junction was not computed. The junction-height
+question (is the 10 mm at z 100 mm this joint or the pastern/cannon one) is not traced.
+THE PASTERN QUESTION IS MOHAMED'S: the fillet adds up to 10 mm across above the hoof, and whether that is
+the shape he wants or an unchosen default is his decision. Not decided here.
