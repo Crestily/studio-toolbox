@@ -610,3 +610,32 @@ in the surface**. I called them pinholes in a report to main and that was wrong 
 there are none. They are an artefact of the render path, which is a 14,820-point splat at a 6 px radius with 100 per cent
 of points wider than 4 px and an explicit under-sampled warning. A dot in that image is not evidence of a defect in the
 geometry until a face-rendered image shows the same dot.
+
+## The surface dihedral DOES separate the junctions the muscle term fires on
+
+Every child bone's own sheet near its root (nearest medial axis is that bone, station in the first quarter of its path -
+no radius guessed), max dihedral and the count over 25 deg, h = 0.010, muscle 0.0, corrected field:
+
+| child | parent | max dihedral | where | over 25 deg |
+|---|---|---|---|---|
+| neck | trunk | 44 deg | (0.243, -0.043, 1.531) | 5 |
+| head | neck | 5 deg | - | 0 |
+| jaw | head | **41 deg** | (0.921, -0.079, 1.565) | **14** |
+| earR | head | 23 deg | - | 0 |
+| earL | head | 27 deg | - | 1 |
+| tail | trunk | 11 deg | - | 0 |
+| foreArmR (shoulder) | trunk | 13 deg | - | 0 |
+| foreCannonR | foreArmR | 31 deg | - | 4 |
+| hindFemurR (hip) | trunk | **5 deg** | - | 0 |
+| hindTibiaR | hindFemurR | 13 deg | - | 0 |
+| hindCannonR | hindTibiaR | 29 deg | - | 2 |
+| hooves | pasterns | 25-31 deg | - | 0-2 |
+
+So the criterion exists and it is a measurement: **the jaw-head junction is a SHARP surface junction (41 deg, 14 edges
+over 25 deg) and the shoulder and hip are SHALLOW (13 deg and 5 deg, none over 25 deg)**, even though all three are sharp
+SKELETAL bends. The skeleton cannot see the difference; the surface dihedral can.
+
+That is the muscle term's job, stated as a number: mass where the surface dihedral is sharp, none where the skeletal bend
+is sharp and the surface is not. A threshold anywhere in 20-35 deg would fire at the jaw and the neck and not at the hip
+or the shoulder. **Do not re-gate on a threshold yet** - the population is 24 junctions and one model, and a threshold
+fitted to one exam is the object-specific tool the house rules forbid.
