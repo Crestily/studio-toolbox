@@ -3805,3 +3805,16 @@ Islands (same configuration): three components of 4, 4 and 3 faces. Each contain
 Repair cost (CONFIGURATION: full pipeline with the repair ON): final 360277 faces; 155 faces in the final are absent from the raw output; 62 of them have centroids in z 32.3-32.5 and 40 in z 33.45-33.7, so 102 of 155 are on the two cutter planes. Areas 3.528e-18 (degenerate) to 3.404e+01 m^2. The repair is building cut surface.
 
 Instrument note, same family as tonight's other errors: my first pass reported the ring "25.6 m from the cutter". That was a frame mismatch - cutter pieces in the canonical-origin translated frame against ring vertices in the original frame. In one frame the distance is 0. Two numbers in different frames are not comparable, and the printed number must carry its frame the way it must carry its configuration.
+
+## 12:48 AM — the seam's 48 non-coincident vertices: two mechanisms, neither coplanar
+CONFIGURATION: raw output (piece soup, weld, first area filter), in-cleanup repair NOT run; stone 360000 faces, cutter 16 faces; original frame; tol 1.346e-07.
+
+- 162 ring vertices: 114 exactly coincident with a kept cutter-piece vertex (median nearest-vertex distance 1.674e-14) and still unpaired - a pairing failure on a shared point.
+- The other 48 sit on the stone's own surface (max 1.397e-04 from the nearest kept stone piece) and NOT on the cut surface (up to 2.907e-01 from the nearest kept cutter piece). The cut surface's edge stops up to 29 cm short of them.
+- Angle between the stone piece normal and the cutter piece normal at those 48: none in 0-1, 1-5 or 5-30 degrees; all 48 in 30-90, median 89.24. They are perpendicular. The coplanar-contact path is not what fails at this seam.
+- 8 lie exactly on the cutter head plane z=33.6, 9 exactly on the floor plane z=32.4, the rest spread over z 32.341..33.601.
+- Kept cutter pieces per original cutter face: min 0, median 4, max 38 (at least one cutter face contributes nothing).
+
+Two mechanisms, one seam: shared points not paired, and stone vertices the cut surface never reaches. The islands are the second one showing up as fragments at the head plane.
+
+NOT DONE, and why: the twr1 monolith number (does it report closed with the in-cleanup repair suppressed). twr1 caches its cut at /tmp/twr1_cut_<hash>.npz and no such file exists in this sandbox, so it needs a full scene build. Experiment for the next run: FRESHCUT=1 with `bool1._fix_tjunctions` patched to a pass-through in a wrapper of mine (their scene file untouched), capture the `[open] ... closed ... boundary edges ...` line, then the same build unpatched.
