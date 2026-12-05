@@ -1528,3 +1528,9 @@ EXISTING VERTEX at a T-junction, which is a different set from "all vertices wit
 
 REVERTED, tree clean, nothing shipped from this attempt. The negative result is the useful part: the width is right and the PLACEMENT is
 wrong, and the placement that was measured to be wrong is the blunt one.
+
+AND THE GUARD IS WHAT TURNED A WRONG WELD INTO A REFUSAL (main's note, 5:38 PM): the global-width snap would have gone on to produce a
+plausible-looking body at step 1; what stopped it was _auto_verify re-running the intersect and raising with a message that names the
+condition - "concurrent sheets of one surface: this scene cannot be unioned as given" - rather than describing a symptom. A kernel that
+refuses an ambiguous union and says why is worth more than one that returns something nobody can trust, and this is the case that shows the
+guard earning its place: it caught a change made deliberately, at the first step it could, before any picture was drawn from it.
