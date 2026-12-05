@@ -3029,3 +3029,26 @@ CONTROLS, printed for the next change to be checked against: poll top at x 0.900
 WHAT THIS DOES NOT SETTLE, and it is the next step with a source: that a horse has a stop at all, and how pronounced.
 That is a claim about a real animal and it needs a named source, not my memory. This run measures the body; the
 comparison comes after it, with the source named in the line that makes the claim.
+
+## 2026-12-04 21:30 - The no-stop finding is NOT in the morning message, and no comparison to a horse is made tonight
+
+NOT IN THE MORNING MESSAGE, and this is the main agent's call with its reason recorded so it is not lost: the head's
+cell in that message carries the jaw-root decision and its verdict words, and a new SHAPE finding without a source
+beside it would sit there as an unconfirmed claim. The no-stop result goes into the next conversation, where it has the
+room to be explained. It is not withdrawn and it is not weakened - it is scheduled.
+
+THE SOURCE SEARCH, done and reported with what it did NOT get. Bar, set before searching: a veterinary anatomy text or
+a measured study, not a photo caption. Found two that clear the bar as SOURCES, both peer-reviewed:
+  - "Conformation of the equine skull: a morphometric study" (PubMed 16836585) - nine head measurements including
+    skull length, cranial length and NASAL length, which is exactly the proportion this entry needs.
+  - "Geometric morphometrics of face profile across horse breeds and within Arabian horses" (PubMed 38070586) - which
+    classifies face profiles as dished, straight and roman, which is exactly the curvature question the no-stop
+    finding is about.
+NEITHER WAS READ: the fetch returned no content from PubMed in this window. So NO COMPARISON IS MADE, and the honest
+output is the one the main agent named as acceptable: "no comparison made", with the profile table standing on its own.
+The next step is to read those two, quote what they actually measure, and only then put this body's 0.30-to-2.90
+monotone slope beside it in millimetres.
+
+WHAT STANDS WITHOUT ANY SOURCE, because it is a statement about this body and not about a horse: THE HEAD HAS NO STOP.
+The top line's slope at y = 0 rises monotonically from 0.30 at x 1.000 to a single maximum of 2.90 at x 1.120 and
+settles at about 1.2 forward of it. One continuous curve, one steepest point, no flat, no dip, no second feature.
