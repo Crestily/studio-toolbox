@@ -17,8 +17,10 @@ last = doc['last_gated_commit']
 # Commits whose changes are confined to the register itself are the instrument's bookkeeping, not body changes - the same
 # exclusion commit.sh makes for scripts/pin_costs.json and scripts/pin_state.json. Without it the register could never
 # report an empty set: its own update would always be the one commit it flags.
-out = subprocess.run(['git', '-C', ROOT, 'rev-list', '--reverse', '%s..HEAD' % last, '--', '.',
-                      ':(exclude)ungated_commits.json'],
+# SCOPED TO THIS TASK'S PATHS. Nineteen agents push to this branch; an unscoped frontier makes every other agent's new
+# commit look ungated in this clone the moment anyone fetches, which is false - they were gated in their own clones. The
+# scope is in the register, beside the rule, so it can be read and changed in one place.
+out = subprocess.run(['git', '-C', ROOT, 'rev-list', '--reverse', '%s..HEAD' % last, '--'] + doc['scope_paths'],
                      capture_output=True, text=True).stdout.split()
 print('last gated commit: %s (%s)' % (doc['last_gated_short'], last))
 print('ungated commits after it: %d' % len(out))

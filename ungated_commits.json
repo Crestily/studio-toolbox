@@ -10,5 +10,17 @@
  "_gating_is_a_frontier_not_a_per_commit_event": "GATING IS A FRONTIER PROPERTY, NOT A PER-COMMIT EVENT. When the frontier advances after a green run, every commit between the old frontier and the new one is marked gated - and the middle commits were never run on their own trees. That is the right behaviour, because a green run at HEAD does say the tree at HEAD is good, but 'gated' here means 'contained in a tree that was gated', never 'this commit's own tree was run'. A reader who takes it to mean the second is wrong for every commit in the middle of a batch.",
  "_checker_is_not_a_gate_unit": "scripts/check_ungated.py is a REPORTING tool, not a gate unit, and must never be added to the pin set or called from scripts/commit.sh. It exits 1 while the ungated set is non-empty, which is true until the gate runs and the frontier advances - so a gate that depended on it could never pass, and the frontier could never advance to clear it. If it is to be enforced at all, it is enforced at push time by whoever pushes, not by the thing whose passing it depends on.",
  "_gated_run": "gates green on the tree of bfef9dd6 (stamp 527aabd0), pushed 01:58 5 Dec; this update names it so the register reports an empty ungated set, and it is itself a register-only commit, which the checker excludes as instrument bookkeeping.",
- "_instrument_bookkeeping_is_excluded": "The register's own update commits touch ONLY ungated_commits.json, so check_ungated.py excludes commits whose changes are confined to that file. This is the same convention commit.sh already uses: it excludes scripts/pin_costs.json and scripts/pin_state.json from the tree stamp because the gate's own bookkeeping is not a body change. Without the exclusion the register could never report an empty set - its own update would always be the one commit it flags, which is the self-reference fault this file was built to avoid."
+ "_instrument_bookkeeping_is_excluded": "The register's own update commits touch ONLY ungated_commits.json, so check_ungated.py excludes commits whose changes are confined to that file. This is the same convention commit.sh already uses: it excludes scripts/pin_costs.json and scripts/pin_state.json from the tree stamp because the gate's own bookkeeping is not a body change. Without the exclusion the register could never report an empty set - its own update would always be the one commit it flags, which is the self-reference fault this file was built to avoid.",
+ "_scope": "THIS REGISTER COVERS THE SKINNING TASK'S OWN COMMITS, NOT THE WHOLE BRANCH. Nineteen agents push here; a bare frontier rule makes every other agent's new commit look ungated in this clone the moment anyone fetches, which is false - they were gated by their own agents in their own clones. So the rule is scoped to the paths this task owns, listed in scope_paths. A commit is UNGATED if it is after last_gated_commit AND touches one of those paths.",
+ "scope_paths": [
+  "LOG_skinning.md",
+  "core/ridge1.py",
+  "core/ridge2.py",
+  "core/form1.py",
+  "core/jawblend1.py",
+  "core/jawblend2.py",
+  "core/jawblend3.py",
+  "scripts/headview1.py",
+  "scenes/skin_horse.py"
+ ]
 }
