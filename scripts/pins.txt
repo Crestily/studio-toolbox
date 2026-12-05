@@ -169,10 +169,6 @@ tools/studio_inspect/test_contract.py  # 0.3 s: the four studio_inspect defects 
                                        # group was seen to fail under a planted regression (LOG_inspect.md). NOT a render test: it does
                                        # not draw a sheet, so a layout regression is out of its reach.
                         # ON THE RIM - the chord-crossing body is kept as the control: 8 boundary edges, still open, still asserted.
-core/test_bool1_nudge_gate.py  # 0.4 s: NOT MINE - the boolean lane's, pushed at c38cb05 OUTSIDE this list, which made
-                               # scripts/check_pins_coverage.py red on origin and stopped every gate run in the repo. Registered here
-                               # by the trim lane to unblock the gate, measured 10/10 green at 0.37 s. If it is that lane's pin to
-                               # place, this line is where it goes; the file's own claims are that lane's to keep true.
 core/test_joincheck1.py   # 6.1 s: the joincheck CLASSIFIER's three verdicts on analytic anchors, in BOTH directions, so that an
                           # edit turning SEPARATED into UNRESOLVED, or a graze into SEPARATED, is a red and not a shrug. Field path:
                           # five anchors, flip counts exact, angles to 0.1 deg, and the UNRESOLVED graze (overlap 0.2 mm, 0/0/6)
