@@ -215,3 +215,24 @@ commit, and it is the builder's pin, so it moves with the builder's agreement ra
 defaults to 0 and everything above is measured behind the switch.
 REGRESS at SWEEP_CAP=1: 8 arrays changed (horse 0.212, flat 0.0122, round 0.0713, shape_round 0.0849, roll 0.0126,
 pieces 0.0122, pieces_phi 0.0558, integer 0.0122) - the band plus this cap, deliberate.
+
+## 16:48 - the cap gate is right and it is NOT the eagle's regression: a gate that excludes almost nothing is a cost
+State for whoever picks this up, so nobody redesigns a gate that was never wrong:
+1. THE GATE IS IN THE PER-CALL PATH. core41.py line 881 `if cap_limit:`, lines 908-909 the reach-cylinder test. The
+   per-call fallback sets cap_limit = 1, so it runs the GATED search, not the 17-evaluation one. Step "put the gate in
+   the other path" is already done.
+2. THE EAGLE'S REGRESSION IS REAL AND IS NOT THAT. Its builds were 35 to 40 s at EH = 0.006 this evening and are now over
+   115 s at the same cell, and over 115 s at EH = 0.01, with the cap line reporting SECTION-FOLLOWING per bone. The
+   freeform went the other way (over 100 s -> 35.7 s) because it is ONE object with two caps while the eagle is many
+   bones with many caps.
+3. A GATE THAT EXCLUDES ALMOST NOTHING IS NOT A GATE, IT IS A COST. The gate is a spatial test on the cap's own reach
+   cylinder, designed on a fat cap where most of the cap box is outside it. A THIN section has a thin cylinder, so nearly
+   its whole cap box is inside and the test costs more than it saves. That is why cost scales with CAP COUNT rather than
+   with points, and it is the same law as the tip search's first gate in a different dress: the gate has to be keyed on
+   what makes the work unnecessary, not on a shape that is only exclusionary in one regime.
+4. THE TEST THAT SETTLES IT, 20 minutes: ONE bone with one cap against the same bone cut in two, at the same cell. If the
+   time doubles per cap rather than per point, the cost is the per-cap exact outline evaluation for G and the fix is to
+   evaluate G on the SECTION OUTLINE THE BODY ALREADY BUILDS - reuse it, do not rebuild it per cap. If it does not double,
+   it is the search, and the fix is fewer evaluations.
+5. DO NOT RETIRE SWEEP_CAP AND DO NOT TOUCH THE GATE until that number exists. Both are correct as they stand; the
+   regression is elsewhere.
