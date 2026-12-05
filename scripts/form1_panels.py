@@ -405,7 +405,7 @@ if os.environ.get('FANTEST'):
         seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
         s_arc = np.concatenate([[0.0], np.cumsum(seg)])
         L = float(s_arc[-1])
-        for lim in (50, 80, 110):   # SAME PARITY: -50..50 and -80..80 and -110..110 are all even multiples of 10, so the grids NEST. +-85 does not: its directions are odd multiples and share only 0 with +-50.
+        for lim in (50, 80, 110, 140, 170):   # SAME PARITY: -50..50 and -80..80 and -110..110 are all even multiples of 10, so the grids NEST. +-85 does not: its directions are odd multiples and share only 0 with +-50.
             globals()['FAN'] = np.deg2rad(np.arange(-lim, lim + 1e-9, 10.0))
             vals = []
             for frac in np.linspace(0.05, 0.95, 6):

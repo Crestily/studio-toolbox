@@ -1143,3 +1143,31 @@ caught my own instrument.
 WHAT IT MEANS FOR THE LONGITUDINAL: the shortfall is not the fan. It sits at 33.75 for both +-50 and +-80 and only drops one
 quantum at +-110, so it is stable, one to two quanta below the declared 36.00, and resolution-limited. H/6 with the wide
 fan, readings at both steps side by side, is the next measurement.
+
+## 19:13 the ladder is still falling at +-170, so the definition is wrong, not the window
+
+Five nested widths, same 10 deg step, same build, H/3:
+
+  +- 50 deg  11 dirs  median 33.75 mm  min 28.50  max 37.50
+  +- 80 deg  17 dirs  median 33.75 mm  min 28.50  max 37.50
+  +-110 deg  23 dirs  median 33.00 mm  min 28.50  max 36.00
+  +-140 deg  29 dirs  median 32.25 mm  min 28.50  max 33.00
+  +-170 deg  35 dirs  median 31.50 mm  min 28.50  max 33.00
+
+STILL FALLING AT THE WIDEST WINDOW. No two successive widenings agree, so the search has NOT converged and every number in
+this column is a LOWER BOUND ON ITSELF, not an answer. And by the same rule, the equality at 50 and 80 was evidence of
+nothing - 80 can only be less than or equal to 50 and it was equal, which says only that no candidate between them helped.
+
+AND THE STEP MOVES IT THE SAME WAY, WHICH IS THE DECISIVE PART: at H/6 the same six stations read 32.25 / 32.25 / 32.25 at
+50 / 80 / 110, against 33.75 / 33.75 / 33.00 at H/3. A FINER STEP READS LOWER. So the coarser instrument was flattering
+this seam, and the longitudinal is not one quantum short of the declared 36.00 - it is at least 3.75 mm short, and the
+number is still falling.
+
+WHAT THAT MEANS: the arc being minimised is not the perpendicular distance across the groove. The groove is a CURVE, and
+the shortest path from one lip to the other across a curved band is a chord that runs oblique to the seam's tangent; the
+perpendicular walk is not that chord. So the search is correctly minimising, and what it minimises is the wrong quantity.
+The definition needs looking at, not the window and not the step.
+
+THIS IS THE POINT TO STOP MEASURING AND FIX THE DEFINITION: the gap across a groove should be the geodesic chord between
+the two lips, which for a straight groove equals the perpendicular and for a curved groove does not. Until that is
+defined, the longitudinal's gap is unknown and no verdict on it - PASS or REFUSED - means anything.
