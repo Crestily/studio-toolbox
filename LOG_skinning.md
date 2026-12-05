@@ -1477,3 +1477,37 @@ off the ellipse of its bounding box (n = 2.30), so core41 refuses the half-ellip
 cap for a claw and nobody asked for it by name - a second, independent demonstration of the
 general-primitive condition: the claw got a cap that follows its own section without being told it
 was a claw.
+
+## The bisection is not phase-free either: it inherits the coarse grid's choice of where to look
+
+Shortfall of the sampled extreme against the bisected one, same sole, five coarse spacings:
+
+  s (mm)   sampled f-a   bisected f-a   shortfall   shortfall/s
+  0.5        91.0          91.541         0.541        1.08
+  1.0        91.0          91.099         0.099        0.10
+  2.0        90.0          90.426         0.426        0.21
+  4.0        88.0          88.690         0.690        0.17
+  8.0        88.0          91.138         3.138        0.39
+
+1. THE SHORTFALL IS UP TO ABOUT ONE SAMPLE SPACING, NOT HALF OF ONE - 0.541 at s = 0.5 and 3.138
+   at s = 8. The bound is stated from the worst measured case, not from the shape of the error.
+
+2. THE BISECTED COLUMN IS NOT CONSTANT: 91.541, 91.099, 90.426, 88.690, 91.138 - it moves by
+   2.85 mm across the coarse spacings. THE BISECTION IS NOT PHASE-FREE. The 1D solve along each axis
+   is exact to a micrometre, but WHICH ROW IT SOLVES IN comes from the coarse argmax and is swept
+   only +/-2 mm, so the 2D tangent location still inherits the coarse grid.
+
+SO THE METHOD IS NARROWER THAN IT WAS CLAIMED TO BE, in the entry above: A COARSE SEARCH TO POINT
+AND AN EXACT SOLVE TO FINISH REMOVES THE COARSE GRID'S QUANTISATION BUT NOT ITS CHOICE OF WHERE TO
+LOOK. Residual 0.44 mm at the spacings that matter, 2.85 mm at s = 8.
+
+CONSEQUENCE FOR NUMBERS ALREADY PUBLISHED: the claw sole is 91.1 to 91.5 mm (ratio 1.10), not
+91.541 exactly, and the hoof's 150.063 x 133.001 carries the same kind of residual and should read
+150.1 x 133.0 with the residual stated. THE THREE-DECIMAL FORM WAS THE FAULT, NOT THE NUMBER: it
+claimed a precision the method does not have. Everything quoted to 0.1 mm stays as it is; nothing
+quoted to 0.001 mm was ever that precise.
+
+THE FIX, not done: iterate - re-point from the bisected extreme and re-sweep until the answer stops
+moving - or tie the perpendicular sweep to the curvature instead of a fixed +/-2 mm. The iterate
+version is the same shape as every other convergence test here: run it twice, print both, and
+require them to agree before the number is quoted.
