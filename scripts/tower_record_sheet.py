@@ -91,28 +91,38 @@ rect = list(zip(qx, qy))
 
 ov_img = Image.fromarray(ov_d).convert('RGB'); ins_img = Image.fromarray(ins_d).convert('RGB')
 ImageDraw.Draw(ov_img).line(rect + [rect[0]], fill=(220, 40, 40), width=3)
+# Each panel takes its subject's aspect: crop to the drawn content + a margin. Layout only -
+# no resampling, so px/m, the calibrations and the scale bars are untouched.
+def content_crop(img, margin=20):
+    a = np.asarray(img.convert('L'), float)
+    ys, xs = np.nonzero(a < 235)
+    return img.crop((max(xs.min() - margin, 0), max(ys.min() - margin, 0),
+                     min(xs.max() + margin + 1, img.width), min(ys.max() + margin + 1, img.height)))
+ov_img = content_crop(ov_img); ins_img = content_crop(ins_img)
+OW, OH = ov_img.size; IW, IH = ins_img.size
 ft, fs, fb = FC._font(20), FC._font(16), FC._font(24)
-sheet = Image.new('RGB', (1600, 930), (245, 245, 242)); d = ImageDraw.Draw(sheet)
+sheet = Image.new('RGB', (OW + IW + 30, 118 + max(OH, IH) + 66), (245, 245, 242)); d = ImageDraw.Draw(sheet)
 commit = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 import re as _re
 _subj = subprocess.run(['git', '-C', ROOT, 'log', '--grep=twr pass', '-1', '--format=%s'],
                        capture_output=True, text=True).stdout.strip()
 _m = _re.search(r'twr pass (\d+)', _subj)
 passno = 'pass ' + _m.group(1) if _m else 'pass ?'
-d.text((10, 8), 'TOWER twr1 - PICTURE OF RECORD   %s   commit %s   export %s verts / %s faces'
-       % (passno or 'pass ?', commit, format(NV, ','), format(NF, ',')), fill=(20, 20, 20), font=fb)
-d.text((10, 38), 'THE INSET IS AT A DIFFERENT SCALE FROM THE OVERVIEW - DO NOT MEASURE ACROSS PANELS.', fill=(160, 30, 30), font=ft)
-d.text((10, 64), 'Frames: overview = subject bbox + margin 1.08; inset = band %s near face, dist %.1f m. Red rectangle = inset region, one coordinate set.'
+d.text((10, 8), 'TOWER twr1 - PICTURE OF RECORD   %s   commit %s'
+       % (passno or 'pass ?', commit), fill=(20, 20, 20), font=fb)
+d.text((10, 36), 'export %s verts / %s faces' % (format(NV, ','), format(NF, ',')), fill=(20, 20, 20), font=ft)
+d.text((10, 62), 'THE INSET IS AT A DIFFERENT SCALE - DO NOT MEASURE ACROSS PANELS.', fill=(160, 30, 30), font=ft)
+d.text((10, 90), 'Frames: overview = bbox + margin 1.08; inset = band %s near face at %.1f m. One coordinate set.'
        % (BAND, dist), fill=(60, 60, 60), font=fs)
-sheet.paste(ov_img, (10, 90)); sheet.paste(ins_img, (800, 90))
-d.rectangle([10, 90, 790, 870], outline=(20, 20, 20)); d.rectangle([800, 90, 1580, 870], outline=(20, 20, 20))
+sheet.paste(ov_img, (10, 118)); sheet.paste(ins_img, (OW + 20, 118))
+d.rectangle([10, 118, 10 + OW, 118 + OH], outline=(20, 20, 20)); d.rectangle([OW + 20, 118, OW + 20 + IW, 118 + IH], outline=(20, 20, 20))
 def scale_bar(x, y, ppm, bar_m, caption):
     d.line([(x, y), (x + ppm * bar_m, y)], fill=(20, 20, 20), width=4)
     d.text((x + ppm * bar_m + 8, y - 8), '%g m' % bar_m, fill=(20, 20, 20), font=ft)
     d.text((x, y + 14), caption, fill=(20, 20, 20), font=fs)
-scale_bar(20, 890, ppm_o, 25.0, 'OVERVIEW: %.2f px/m measured; calibration %.3f (bbox projected %.1f px vs %d rows)'
+scale_bar(20, 128 + OH, ppm_o, 25.0, 'OVERVIEW: %.2f px/m measured; calibration %.3f (bbox projected %.1f px vs %d rows)'
           % (ppm_o, cal_o, sy.max() - sy.min(), ys.max() - ys.min() + 1))
-scale_bar(810, 890, TARGET_PPM, 3.5, 'INSET: %g px/m nominal at %.1f m; calibration %.3f (band rows measured vs predicted)'
-          % (TARGET_PPM, dist, cal_i))
+scale_bar(OW + 30, 128 + IH, TARGET_PPM, 3.5, 'INSET: %g px/m nominal; calibration %.3f (rows: measured vs predicted)'
+          % (TARGET_PPM, cal_i))
 sheet.save(OV_SHEET)
 print('saved', OV_SHEET)
