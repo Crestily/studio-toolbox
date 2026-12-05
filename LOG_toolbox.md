@@ -1588,3 +1588,31 @@ So formcheck1's phasing is a REFACTOR, not a selector: the shared setup (the sph
 to move into a function both the whole-file run and every phase call, and the assertion list has to come out identical. That is the
 right change and it is not a five-minute one, and doing it at 21:05 with no time to prove the 32-name identity would be exactly the
 half-proved gate the parent warned about.
+
+## LAW: a pin is phaseable by selector only if each phase owns its inputs (21:06)
+
+The seam phased cleanly because each R loop built everything it examined. formcheck1 shares M, box/bf and rep across sections, so a
+phase run in its own process either dies with NameError or rebuilds the setup - and a rebuilt `rep` is A DIFFERENT REPORT, which means
+section 11 would assert on a different object and the identity proof would be worthless even if every number matched. Same shape as an
+isolated test that stubs the stage above it and changes the parameters it is testing.
+
+## formcheck1 refactor: the setup list, ready to execute (21:06)
+
+Cross-section inputs, from reading the file. Every other name is defined and used inside one section.
+  R = 0.5                     defined s1, used s4 (the bumped sphere's radius)
+  M = FC.Mesh(sphere mesh)    defined s1 (mesh_of at h=0.02 over (-.6,.6)^3), used s9 (sheet_separation), s11 (self_intersections)
+  box, bf                     defined s6, used s7, s8, s11
+  rep, Mb = FC.analyse(...)   defined s6, used s11 for rep['verdict']['self_intersection'] - THE ONE THAT MUST NOT BE REBUILT ANYWHERE ELSE
+
+The shape that keeps the identity proof honest: one `setup()` that returns those five names, called ONCE per process and passed to
+whichever sections the phase selects, so every phase sees the same objects the whole-file run sees - not equal objects, the same
+construction. Section 6 itself calls analyse() for its own assertions; the phase that runs 6 defines rep and the phases that only
+READ it receive it.
+
+  phase a  s1-s3   needs nothing from setup (builds its own sphere mesh and the h=0.004 cylinder mesh; the bulk of the 100 s)
+  phase b  s4-s7   needs R, box, bf, rep
+  phase c  s8-s11  needs M, box, bf, rep
+  whole    s1-s11  needs nothing (it is today's run)
+
+Identity proof to run: the list of the 32 ok() names, in order, before and after. 32 ok() calls, one assert site inside ok().
+Not the executed count, not the timing.
