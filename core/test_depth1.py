@@ -28,5 +28,5 @@ for dz in (-0.2, 0.0, 0.3):                                                  # t
     chk('frame moved %+.1f m along the normal: same niche depth' % dz, abs(r['depth'] - 0.10) < 1e-6 and r['cls'] == 'niche', 'depth %.4f class %s' % (r['depth'], r['cls']))
 res = D.opening_depths(niche[0], niche[1], np.repeat(mat(zf), 3, 0), (W, H))
 v = D.depth_verdict(res, declared=0.10)
-chk('verdict computed from the results', 'measured 0.100 m' in v and '3 niche' in v and 'declared 0.100 m' in v and 'local wall 0.350 m' in v and 'over 3 openings' in v, v)
+chk('verdict computed from the results', 'measured 0.100 m' in v and '3 niche' in v and 'declared 0.100 m' in v and 'ALONG THE OPENING AXIS 0.350 m' in v and 'along the surface normal 0.350 m' in v and 'over 3 openings' in v, v)
 print('FAILED: %s' % fails if fails else 'all pass'); sys.exit(1 if fails else 0)

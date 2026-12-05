@@ -1,22 +1,22 @@
 PLUMB, cell 0.50 m / 20 bands
-  drum 0: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 20.19 deg, closest pair 2.00 m, cut+hollow 3.2 s, faces 22468, volume 599.89 m3 of solid 4472.49, closed True manifold True components 1
+  drum 0: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 20.19 deg, closest pair 2.00 m, cut+hollow 3.1 s, faces 22808, volume 611.52 m3 of solid 4472.49, closed True manifold True components 1
    rows at z 1.58, 3.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  drum 1: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 23.56 deg, closest pair 2.13 m, cut+hollow 2.6 s, faces 19676, volume 431.10 m3 of solid 3015.28, closed True manifold True components 1
+  drum 1: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 23.56 deg, closest pair 2.13 m, cut+hollow 2.5 s, faces 19920, volume 437.66 m3 of solid 3015.28, closed True manifold True components 1
    rows at z 9.58, 11.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  drum 2: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 24.34 deg, closest pair 1.97 m, cut+hollow 2.0 s, faces 16864, volume 288.73 m3 of solid 1844.20, closed True manifold True components 1
+  drum 2: 12 near + 12 far (2 rows x 6 columns), plumb-vs-normal worst 24.34 deg, closest pair 1.97 m, cut+hollow 2.2 s, faces 17244, volume 290.71 m3 of solid 1844.20, closed True manifold True components 1
    rows at z 17.58, 19.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  drum 3: 8 near + 8 far (2 rows x 4 columns), plumb-vs-normal worst 17.84 deg, closest pair 2.23 m, cut+hollow 1.2 s, faces 11792, volume 175.38 m3 of solid 959.63, closed True manifold True components 1
+  drum 3: 8 near + 8 far (2 rows x 4 columns), plumb-vs-normal worst 17.84 deg, closest pair 2.23 m, cut+hollow 1.2 s, faces 11920, volume 175.92 m3 of solid 959.63, closed True manifold True components 1
    rows at z 25.58, 27.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  total: 88 openings, 9.4 s, merged 70800 faces 1495.10 m3 closed True manifold True, 4 separate drums
-  saved scenes/renders/tower_openings_p2_3484e1fa.png
-  saved scenes/renders/tower_openings_p2_289fc7ed_clay.png
+  total: 88 openings, 9.4 s, merged 71892 faces 1515.80 m3 closed True manifold True, 4 separate drums
+  saved scenes/renders/tower_openings_p2_1f53a0f7.png
+  saved scenes/renders/tower_openings_p2_55b60f03_clay.png
 CELL-SIZE CONTROL skipped: one build in this run
 CELL-SIZE CONTROL
-  drum 0: volume 599.89 vs 599.89 m3 (0.00% apart), faces 22468 vs 22468, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
-  drum 1: volume 431.10 vs 431.10 m3 (0.00% apart), faces 19676 vs 19676, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
-  drum 2: volume 288.73 vs 288.73 m3 (0.00% apart), faces 16864 vs 16864, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
-  drum 3: volume 175.38 vs 175.38 m3 (0.00% apart), faces 11792 vs 11792, closed True/True, manifold True/True, openings 16 vs 16, columns 4 vs 4
-  merged volume 1495.10 vs 1495.10 m3
+  drum 0: volume 611.52 vs 611.52 m3 (0.00% apart), faces 22808 vs 22808, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
+  drum 1: volume 437.66 vs 437.66 m3 (0.00% apart), faces 19920 vs 19920, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
+  drum 2: volume 290.71 vs 290.71 m3 (0.00% apart), faces 17244 vs 17244, closed True/True, manifold True/True, openings 24 vs 24, columns 6 vs 6
+  drum 3: volume 175.92 vs 175.92 m3 (0.00% apart), faces 11920 vs 11920, closed True/True, manifold True/True, openings 16 vs 16, columns 4 vs 4
+  merged volume 1515.80 vs 1515.80 m3
   a finer cell than 0.60 m is NOT RUN HERE: bool1 subtract peaks at 1572 MB on a 6048-face operand and above 1770 MB at 0.50 m,
   and this box has 1770 MB, so the 0.50 m build is killed (exit 137). The peak is set by operand A, not by the cutter count:
   2784 faces peak 394 MB with 1 cutter and 394 MB with 36; 4992 faces peak 1073 MB either way; 6048 faces peak 1572 MB.

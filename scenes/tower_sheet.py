@@ -71,8 +71,21 @@ verdict = dict(pass_no='p5', folds=folds, creases=crease_v,
                self_intersection=dict(verdict=('FAIL: ' if _si['verdict'] != 'PASS' else '') + ('closed and manifold on every drum' if all(r['closed'] and r['manifold'] for r in rows) else 'INVALID')
                                       + ('' if not cr.get('refused') else '; MERGED body NOT manifold (%d non-manifold edges, formcheck1)' % _M.n_nonmanifold_edges),
                                       n_crossing_pairs=_si['n_crossing_pairs'], n_duplicate_faces=_si['n_duplicate_faces']))
+import layout1 as _L
+_Vb = np.asarray(body[0], float); _pf = []
+for _k in range(ND):
+    _zt = (_k + 1) * DRUM_H; _sel = _Vb[np.abs(_Vb[:, 2] - _zt) < 1e-6]
+    _pf.append(_L.plane_fit(_sel))
+    print('terrace ring, top of drum %d (z %.2f): %d vertices, plane fit tilt %.3f deg, z spread %.6f m, residual median %.6f p90 %.6f max %.6f m'
+          % (_k, _zt, _pf[-1]['n'], _pf[-1]['tilt_deg'], _pf[-1]['z_spread'], _pf[-1]['res_median'], _pf[-1]['res_p90'], _pf[-1]['res_max']))
+_wr = [wall_range(k) for k in range(ND)]
+for _k in range(ND): print('wall drum %d: horizontal %.3f to %.3f, normal %.3f to %.3f (declared normal %.3f)' % (_k, *_wr[_k]['horizontal'], *_wr[_k]['normal'], WALL))
 declared = [('drums', 4, ''), ('drum height', '%.2f' % DRUM_H, 'm'), ('half width, base', '%.2f' % W0, 'm'),
-            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared', '%.2f' % WALL, 'm'), ('openings through / niche', '%d / %d' % (sum(q['cls'] == 'through' for q in depth_res), sum(q['cls'] == 'niche' for q in depth_res)), '(depth1)'), ('wall, measured', '%.3f to %.3f' % (min(wall_range(k)[0] for k in range(ND)), max(wall_range(k)[1] for k in range(ND))), 'm'), ('twist per drum', '%.0f' % TWIST, 'deg'),
+            ('terrace setback', '%.2f' % SETBACK, 'm'), ('wall, declared (normal)', '%.2f' % WALL, 'm'), ('wall, measured normal', '%.3f to %.3f' % (min(_wr[k]['normal'][0] for k in range(ND)), max(_wr[k]['normal'][1] for k in range(ND))), 'm'),
+            ('wall, measured horizontal', '%.3f to %.3f' % (min(_wr[k]['horizontal'][0] for k in range(ND)), max(_wr[k]['horizontal'][1] for k in range(ND))), 'm'),
+            ('terrace rings, plane fit', 'tilt max %.2f deg, z spread max %.4f m, resid max %.4f m' % (max(q['tilt_deg'] for q in _pf), max(q['z_spread'] for q in _pf), max(q['res_max'] for q in _pf)), '(%d rings)' % len(_pf)),
+            ('openings through / niche', '%d / %d' % (sum(q['cls'] == 'through' for q in depth_res), sum(q['cls'] == 'niche' for q in depth_res)), '(depth1)'),
+            ('twist per drum', '%.0f' % TWIST, 'deg'),
             ('opening w x h', '%.2f x %.2f' % (OPEN[0], OPEN[1]), 'm'), ('row step', '%.2f' % SPACING[0], 'm'),
             ('column step', '%.2f' % SPACING[1], 'm'), ('rows per drum', ROWS, ''),
             ('parapet below overhang', '%.2f' % ((rows[0]['k'] + 1) * DRUM_H - (rows[0]['levels'][-1] + OPEN[1] / 2.0)), 'm'),

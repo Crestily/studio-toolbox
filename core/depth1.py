@@ -39,7 +39,7 @@ def opening_depths(V, F, mats, size, grid=(5, 5), jamb=0.3, thru=0.9, tol=1e-6):
     """V (n,3), F (m,3): closed mesh. mats (k,4,4): x across the mouth, y along it, z the surface normal pointing OUT, translation on the outer
     surface at the mouth centre. size = (width, height) of the mouth. grid: rays across the mouth, inside 80 per cent of it. jamb: how far beside
     the mouth edge the wall-thickness rays sit (m). Returns a list of dicts, one per opening:
-      lean_deg (opening axis against the local wall normal), wall_normal (wall x cos lean: the thickness along the normal), depth, wall, ratio (depth / wall), void_run (median, may be inf), cls, n_through, n_blocked, n_open_ended (rays that never meet solid again), note."""
+      jambs (the wall read at each jamb separately, left then right when both read), lean_deg (opening axis against the local wall normal), wall_normal (wall x cos lean: the thickness along the normal), depth, wall, ratio (depth / wall), void_run (median, may be inf), cls, n_through, n_blocked, n_open_ended (rays that never meet solid again), note."""
     V = np.asarray(V, float); F = np.asarray(F, int); out = []
     w, h = size
     gu = (np.linspace(-1, 1, grid[0]) * 0.4 * w) if grid[0] > 1 else np.zeros(1)
@@ -48,13 +48,13 @@ def opening_depths(V, F, mats, size, grid=(5, 5), jamb=0.3, thru=0.9, tol=1e-6):
         R = M[:3, :3]; c = M[:3, 3]; ux, uy = R[:, 0], R[:, 1]
         n = R[:, 2] / np.linalg.norm(R[:, 2])
         # jamb: wall thickness and the outer surface position, on both sides of the mouth
-        T_list, ts_list, nrm = [], [], []
+        T_list, ts_list, nrm, side_of = [], [], [], []
         for sgn in (-1.0, 1.0):
             p = c + sgn * (0.5 * w + jamb) * ux
             t, fi = line_hits(V, F, p, n, return_faces=True); keep = np.r_[True, np.diff(t) > tol] if len(t) else np.zeros(0, bool); t = t[keep]; fi = fi[keep]
             if len(t) >= 2:
                 t = t[::-1]; fi = fi[::-1]                   # descending: outermost crossing first (the outer surface, coming in from outside)
-                ts_list.append(t[0]); T_list.append(t[0] - t[1])
+                ts_list.append(t[0]); T_list.append(t[0] - t[1]); side_of.append(sgn)
                 tri = V[F[fi[0]]]; nn_ = np.cross(tri[1] - tri[0], tri[2] - tri[0]); nrm.append(nn_ / max(np.linalg.norm(nn_), 1e-30))
         if not T_list:
             out.append(dict(depth=float('nan'), wall=float('nan'), ratio=float('nan'), void_run=float('nan'), cls='unmeasured', n_through=0,
@@ -84,7 +84,7 @@ def opening_depths(V, F, mats, size, grid=(5, 5), jamb=0.3, thru=0.9, tol=1e-6):
         note = ''
         if openended: note = '%d of %d mouth rays never met solid again: the line leaves the building, so the opening reaches past more than one wall' % (openended, len(runs))
         out.append(dict(depth=depth, wall=wall, ratio=depth / wall, void_run=void, cls=cls, n_through=through, n_blocked=blocked,
-                        n_open_ended=openended, note=note, lean_deg=lean, wall_normal=wall * np.cos(np.radians(lean))))
+                        n_open_ended=openended, note=note, lean_deg=lean, wall_normal=wall * np.cos(np.radians(lean)), jambs=[float(x) for x in T_list], jamb_sides=side_of))
     return out
 
 
@@ -93,10 +93,11 @@ def depth_verdict(res, declared=None):
     ok = [r for r in res if r['cls'] != 'unmeasured']
     if not ok: return 'opening depth: not measured (%d openings, none had a measurable wall)' % len(res)
     d = np.array([r['depth'] for r in ok]); wl = np.array([r['wall'] for r in ok])
+    wn_ = np.array([r.get('wall_normal', r['wall']) for r in ok])
     nich = sum(r['cls'] == 'niche' for r in ok); blk = sum(r['cls'] == 'blocked' for r in ok); thr = sum(r['cls'] == 'through' for r in ok)
     unm = len(res) - len(ok)
     dec = ('declared %.3f m; ' % declared) if declared is not None else ''
-    s = ('opening depth, %smeasured %.3f m, range %.3f to %.3f, over %d openings; %d through, %d niche, %d blocked%s; local wall %.3f m (range %.3f to %.3f)'
-         % (dec, np.median(d), d.min(), d.max(), len(ok), thr, nich, blk, ('; %d UNMEASURED' % unm) if unm else '', np.median(wl), wl.min(), wl.max()))
+    s = ('opening depth, %smeasured %.3f m, range %.3f to %.3f, over %d openings; %d through, %d niche, %d blocked%s; local wall ALONG THE OPENING AXIS %.3f m (range %.3f to %.3f); along the surface normal %.3f m (range %.3f to %.3f)'
+         % (dec, np.median(d), d.min(), d.max(), len(ok), thr, nich, blk, ('; %d UNMEASURED' % unm) if unm else '', np.median(wl), wl.min(), wl.max(), np.median(wn_), wn_.min(), wn_.max()))
     oe = sum(r['n_open_ended'] for r in ok)
     return s + ('; %d rays left the building' % oe if oe else '')

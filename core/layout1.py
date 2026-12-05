@@ -431,3 +431,16 @@ def tube_segment(O, I, lo='open', hi='open'):
                     face_down = down if outward else not down       # the inner fan faces the opposite way: into the cavity
                     F.append(tri[::-1] if face_down else tri)
     return V, np.array(F, int)
+
+
+def plane_fit(P, up=(0.0, 0.0, 1.0)):
+    """Least-squares plane through points P (n,3) by SVD. Returns dict: n, centroid, normal (unit, sign toward `up`), tilt_deg (the normal against `up`),
+    residual median / p90 / max (m, perpendicular distance to the fitted plane), z_spread (max z - min z). A ring that is planar and tilted has residual ~0 and tilt > 0;
+    a warped ring has residual > 0. Checked in core/test_plane_fit.py against a plane tilted by a known angle."""
+    P = np.asarray(P, float); c = P.mean(0)
+    u, s, vt = np.linalg.svd(P - c, full_matrices=False); n = vt[2] / np.linalg.norm(vt[2])
+    up = np.asarray(up, float) / np.linalg.norm(up)
+    if n @ up < 0: n = -n
+    r = np.abs((P - c) @ n)
+    return dict(n=len(P), centroid=c, normal=n, tilt_deg=float(np.degrees(np.arccos(np.clip(n @ up, -1, 1)))), res_median=float(np.median(r)),
+                res_p90=float(np.percentile(r, 90)), res_max=float(r.max()), z_spread=float(P[:, 2].max() - P[:, 2].min()))

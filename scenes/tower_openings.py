@@ -69,20 +69,31 @@ def drum_plan(k, inset=0.0):
     return plan_u(half - inset, r - inset, PLAN_STEP)
 
 
-def inner_prism(k, wall, nv):
-    """The cavity: the drum's outline TAPERED FIRST, then offset inward by `wall` in the tapered frame, so the wall is `wall` at every height.
+def inner_prism(k, wall, nv, mode='normal'):
+    """The cavity: the drum's outline TAPERED FIRST, then offset inward in the tapered frame.
+    mode 'normal' (default): the wall is `wall` thick along the surface NORMAL (each ring point steps in horizontally by wall / cos(tilt), tilt from the twisted, tapered surface).
+    mode 'horizontal': the wall is `wall` in the horizontal plane, which makes it thinner than `wall` along the normal where the surface tilts.
+    Both keep the rings level. Earlier text, kept: the wall is `wall` at every height.
     (Offsetting the plan and then letting prism() taper it shrinks the wall with the taper: 0.349 m at the base of a drum to 0.326 m at its top.)
     Floor and roof are `wall` thick. Every ring is resampled to the first ring's point count so the rings stack."""
-    z0, z1 = k * DRUM_H + wall, (k + 1) * DRUM_H - wall; rings = []; n0 = None
+    z0, z1 = k * DRUM_H + wall, (k + 1) * DRUM_H - wall; rings = []
+    base = drum_plan(k); n0 = len(base)
+    def outer_ring(P, zz):
+        f = 1.0 - TAPER * (zz - k * DRUM_H) / DRUM_H; a = np.radians(TWIST * zz / DRUM_H); c, s_ = np.cos(a), np.sin(a)
+        return np.c_[(P[:, 0] * f) * c - (P[:, 1] * f) * s_, (P[:, 0] * f) * s_ + (P[:, 1] * f) * c]
     for zz in np.linspace(z0, z1, nv):
-        f = 1.0 - TAPER * (zz - k * DRUM_H) / DRUM_H; half = (W0 - SETBACK * k) * f; r = CR * 2 * (W0 - SETBACK * k) * f
-        P = plan_u(half - wall, r - wall, PLAN_STEP)
-        if n0 is None: n0 = len(P)
-        if len(P) != n0:
-            Q = np.r_[P, P[:1]]; sc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; t = np.linspace(0, sc[-1], n0, endpoint=False)
-            P = np.c_[np.interp(t, sc, Q[:, 0]), np.interp(t, sc, Q[:, 1])]
-        ang = np.radians(TWIST * zz / DRUM_H); c, s_ = np.cos(ang), np.sin(ang)
-        rings.append(np.c_[P[:, 0] * c - P[:, 1] * s_, P[:, 0] * s_ + P[:, 1] * c, np.full(n0, zz)])
+        O = outer_ring(base, zz)
+        e = np.roll(O, -1, 0) - np.roll(O, 1, 0); n2 = np.c_[e[:, 1], -e[:, 0]]; n2 /= np.linalg.norm(n2, axis=1)[:, None]   # outward in plan (ring is counter-clockwise)
+        if mode == 'normal':
+            h = 1e-3; tz = (np.c_[outer_ring(base, zz + h), np.full(n0, zz + h)] - np.c_[outer_ring(base, zz - h), np.full(n0, zz - h)]) / (2 * h)
+            tu = np.c_[np.roll(O, -1, 0) - np.roll(O, 1, 0), np.zeros(n0)]
+            N3 = np.cross(tu, tz); N3 /= np.linalg.norm(N3, axis=1)[:, None]; N3 *= np.sign((N3[:, :2] * n2).sum(1))[:, None]
+            cos_t = np.linalg.norm(N3[:, :2], axis=1)                       # horizontal share of the unit surface normal: cos of the tilt
+            d = wall / cos_t                                                # a horizontal step of wall / cos(tilt) is `wall` from the tangent plane
+        else:
+            d = np.full(n0, float(wall))
+        P = O - d[:, None] * n2
+        rings.append(np.c_[P, np.full(n0, zz)])
     V = np.concatenate(rings); F = []
     for j in range(nv - 1):
         for q in range(n0):
@@ -95,14 +106,34 @@ def inner_prism(k, wall, nv):
     return V, np.array(F, int)
 
 
-def wall_range(k, nr=5):
-    """Measured horizontal wall of drum k: the distance from every cavity vertex to the outer outline at the same height, min and max over nr heights."""
-    Vi, _ = inner_prism(k, WALL, nr); nn = (len(Vi) - 2) // nr; lo, hi = 9e9, 0.0
+def wall_range(k, nr=5, mode='normal'):
+    """Measured wall of drum k, BOTH ways. horizontal: distance from every cavity vertex to the outer outline in its own plan section. normal: distance from every cavity vertex to the
+    outer SURFACE (nearest point on a fine outer mesh). Returns {'horizontal': (min, max), 'normal': (min, max)} over nr heights."""
+    from scipy.spatial import cKDTree
+    Vi, _ = inner_prism(k, WALL, nr, mode); nn = (len(Vi) - 2) // nr; hlo, hhi = 9e9, 0.0
+    Vo, Fo = prism(drum_plan(k), k * DRUM_H, (k + 1) * DRUM_H, 41, k); Tq = Vo[Fo]; cen = Tq.mean(1); tree = cKDTree(cen)
+    nlo, nhi = 9e9, 0.0
     for j in range(nr):
-        zz = Vi[j * nn, 2]; o, _ = prism(drum_plan(k), zz, zz + 1e-6, 2, k); o = o[:len(drum_plan(k)), :2]; i = Vi[j * nn:(j + 1) * nn, :2]
-        A, B_ = o, np.roll(o, -1, 0); d = B_ - A; L2 = (d ** 2).sum(1); t = np.clip(((i[:, None, :] - A) * d).sum(2) / L2, 0, 1)
-        dist = np.linalg.norm(i[:, None, :] - (A + t[..., None] * d), axis=2).min(1); lo = min(lo, dist.min()); hi = max(hi, dist.max())
-    return lo, hi
+        zz = Vi[j * nn, 2]; o, _ = prism(drum_plan(k), zz, zz + 1e-6, 2, k); o = o[:len(drum_plan(k)), :2]; i_ = Vi[j * nn:(j + 1) * nn, :2]
+        A, B_ = o, np.roll(o, -1, 0); d = B_ - A; L2 = (d ** 2).sum(1); t = np.clip(((i_[:, None, :] - A) * d).sum(2) / L2, 0, 1)
+        dist = np.linalg.norm(i_[:, None, :] - (A + t[..., None] * d), axis=2).min(1); hlo = min(hlo, dist.min()); hhi = max(hhi, dist.max())
+        for p in Vi[j * nn:(j + 1) * nn]:
+            cand = tree.query(p, k=16)[1]; best = 9e9
+            for f in cand:
+                a, b, c = Tq[f]; ab, ac, ap = b - a, c - a, p - a
+                n_ = np.cross(ab, ac); nl = np.linalg.norm(n_)
+                if nl < 1e-12: continue
+                q = p - (np.dot(ap, n_) / nl ** 2) * n_
+                v0, v1, v2 = ab, ac, q - a; d00, d01, d11 = v0 @ v0, v0 @ v1, v1 @ v1; d20, d21 = v2 @ v0, v2 @ v1; den = d00 * d11 - d01 * d01
+                vv = (d11 * d20 - d01 * d21) / den; ww = (d00 * d21 - d01 * d20) / den
+                if vv >= 0 and ww >= 0 and vv + ww <= 1: dd = abs(np.dot(ap, n_)) / nl
+                else:
+                    dd = 9e9
+                    for (u0, u1) in ((a, b), (b, c), (c, a)):
+                        e_ = u1 - u0; tt = np.clip(np.dot(p - u0, e_) / (e_ @ e_), 0, 1); dd = min(dd, np.linalg.norm(p - (u0 + tt * e_)))
+                best = min(best, dd)
+            nlo = min(nlo, best); nhi = max(nhi, best)
+    return {'horizontal': (hlo, hhi), 'normal': (nlo, nhi)}
 
 
 def side_dir(k, turn=0.0):
