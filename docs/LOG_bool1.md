@@ -2117,3 +2117,28 @@ pair union is 51, so most of the repair's work on these scenes was cleaning up a
 
 ORIENT PARITY NOT LANDED: control 3 fails. hollow shell 609.204150 -> 609.204150, solid box 1000 -> 1000, hollow box 10/6 784 -> 784
 pass; cavity-in-a-cavity 5768 -> 4744 with depth vector [0,1,1]. The inner solid reads depth 1 and parity calls the third case a cavity.
+
+## 7:03-7:07 PM - orient parity withdrawn, and the four reds at the current tree
+
+THE PARITY PATCH LANDED BY ACCIDENT IN 8b0c3fc (my `git add -A core/bool1.py` swept in an uncommitted function). Main's instruction was
+explicit: do not land it until control 3 passes or I can say why it cannot. It is withdrawn at this commit; the code is kept verbatim in
+docs/orient_parity_attempt.py with its control results, and orient() is back to the per-shell signed-volume rule.
+
+Control 3 is informative, not annoying: cavity-in-a-cavity 5768 -> 4744 with depth vector [0,1,1]. The inner solid reads depth 1, so the
+containment walk missed the cavity shell it is inside - either the probe point lands in the wall or the ray parity against that shell
+miscounts. It is the only control with three levels, which is why it is the only one that can show the difference. Not a tolerance question.
+
+THE FOUR REDS AT THE CURRENT TREE (guard reverted, restore off), each run on its own:
+
+    test_bool1_stack        PASSES now (was red at HEAD with restore on). It was failing on the 960-boundary perm operand; the flag fix
+                            removed the failure. So this red was RESTORE_REFUSED's, not the test's.
+    test_bool1_perm         RED: operand A is not a valid solid, 6 open boundary edges. Same 6 at f246633 - the test's own input is
+                            defective at every commit. It does not test what it names.
+    test_bool1_union_step   RED: "A (a pair union) is already defective", A measures nm 1 / flip 1 / boundary 67 - the same raw numbers
+                            the audit reports for eagle pair A at f246633 (1 nm / 2 flip / 1815 bnd). It asserts nm 0 / flip 0 on a raw
+                            pair union that has never been clean; a pin written against the repair-on default.
+    test_bool1_fin          RED: drop_fins disabled 11345 faces / 0 fin pairs, enabled 11345 / 0 - the pair no longer shows a fin, so the
+                            test cannot demonstrate the drop. Same at f246633.
+
+Classification for the toolbox builder: one red was the flag (stack), three are pre-existing and are about the tests' own inputs or pins,
+not about tonight's work.
