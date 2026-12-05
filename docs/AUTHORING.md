@@ -501,3 +501,15 @@ test - they were checking that the code said the thing, not that the thing happe
 So the assertion is on the measurable consequence: the field's sign past the end, the volume, the boundary count, the non-manifold
 count, the returned empty set. The message is asserted too, because a wrong label on a right picture is its own fault, but it is
 never the only assertion.
+
+## A cache key must identify the thing the value depends on, not the thing that holds it
+
+`phasebias` caches the extractor's floor per (key, cell), and the key is the caller's stable identity for the FIELD and its
+parameters - ('leaf', 0.030, 0.010) - never the object's identity. A rebuilt closure is a different object with the same field, so
+`id()` would cache nothing while looking like it caches: every call a miss, every miss the full two-mesh cost, and a reader who sees
+a cache stops asking whether the value is reused at all.
+
+A SILENT NO-OP CACHE IS WORSE THAN NO CACHE, for the same reason a pin that certifies nothing is worse than no pin and a verdict
+line that prints a constant is worse than no line: the mechanism reports success without doing the thing. Those three faults are one
+fault. So the key names the inputs the value is a function of - field parameters and cell - and the pin tests the behaviour that
+matters, including the zero-cost hit and the no-key miss, rather than asserting that the function exists.
