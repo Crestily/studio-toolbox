@@ -2154,3 +2154,57 @@ would not be a jaw root knob; it did not.
 NOT DONE: whether the smaller root keeps the body watertight (the mesh extraction is 40-100 s and was not run);
 the render pair at the new setting; whether a smaller root is anatomically the jaw the horse should have. The
 default stays 1.0 and nothing in the scene changes until main decides.
+
+## The raw-fields test at the constructed cheek point: both outside at 25 of 25, and why that does not settle it (core/cheek3.py)
+
+Main's test: at the outermost y where the BLEND has material, read the head field and the jaw field THERE and
+report the pair. Both positive = both raw surfaces are outside = the material was invented; one negative = a
+real corner is being filled. Five cheek stations x five HJAW_ROOTR settings.
+RESULT: BOTH RAW FIELDS ARE OUTSIDE AT ALL 25. Not one station at any setting has either field negative.
+  root 1.00 (0.96,1.53): y 77.0 mm, head +31.8, jaw +3.9     root 1.00 (0.90,1.56): y 88.0, head +17.9, jaw +30.6
+  root 0.35 (0.96,1.53): y 40.0 mm, head +6.4,  jaw +14.8    root 0.35 (0.90,1.56): y 88.0, head +17.9, jaw +96.0
+MY PREDICTION (at least one raw inside everywhere) IS FALSIFIED.
+BUT THE TEST DOES NOT SETTLE WHAT IT WAS ASKED TO SETTLE, and I am not going to let the 25 of 25 stand as
+"the head has a second section error" without saying why: A FILLET'S FILL IS ALWAYS OUTSIDE BOTH INPUTS. That
+is what a fillet is - a surface rolled into the corner between two others, standing outside both. So "both
+outside" is true of every fillet that is doing its job, and it cannot on its own separate a corner being filled
+from a shape being invented. The quantity that does separate them is the SIZE OF THE GAP between the two raw
+surfaces at that point, against the fillet radius:
+  at the muzzle, (1.14, 0.045, 1.43): gap 1.8 to 5.1 mm against rho 54 mm - 10 to 30 x the gap. A nearly
+  coincident pair of surfaces inflated by a radius an order of magnitude larger. That is inflation.
+  at the cheek, (0.96, 1.53): 3.9 to 31.8 mm outside against rho 54 mm - 2 to 14 x. At the stations where the
+  jaw is 3.9 to 6.3 mm outside and the head 32 mm, the gap is small on one side, and those are the stations
+  where the fill is largest.
+So the cheek's 14 to 30 mm is a fillet filling a corner whose gap is comparable to its radius - legitimate in
+kind, large in amount - and the muzzle's is inflation. The two are not the same fault and the pair of raw
+numbers alone does not tell them apart; rho against the gap does. Not done: the gap measured properly (the
+closest approach between the two raw surfaces along the corner, not the two values at one point).
+
+## Defect entry 3 first pass: the knee is not twice anything, and the fillet is a small part of it (core/knob1.py)
+
+Instrument: width across (y) at a fixed x on the limb axis, every 20 mm in z. One knob: FILLET 0.75 vs 0.0.
+FORELIMB, joint at z 0.855:
+   z mm |  700  720  740  760  780  800  820  840  860  880  900  920  940  960
+  0.75  |   92   94   98  104  108  110  114  116  116  112  110  112  120  138
+  0.00  |   92   94   98  104  108  110  110  108  106  104  108  112  116  120
+  diff  |    0    0    0    0    0    0   +4   +8  +10   +8   +2    0   +4  +18
+Rows at z >= 0.98 read 202-218 mm and are VOID: that is the barrel, not the leg.
+At FILLET 0.75 there IS a local max at the knee (116 mm against 112 above and 110 below) and at FILLET 0.0
+there is NOT (106 against 112 and 110). So the fillet is what makes the knee a local max, and it accounts for
+10 of the 116 mm. BUT THE ENTRY'S CLAIM IS NOT SUPPORTED BY THIS MEASURE: the entry says the knee is "about
+twice the width of the limb above and below it"; measured, the knee is 116 mm against 110-112 mm either side,
+which is 4 to 6 mm, not a factor of two. The sections alone (arm 84 -> 50, cannon 50 -> 37) make a smooth
+taper from the barrel down to the cannon with no bulb at all.
+HINDLEG, joint at z 0.700:
+   z mm |  580  600  620  640  660  680  700  720  740  760
+  0.75  |   84   84   88   94  112  120  118  108   92   70
+  0.00  |   84   84   88   94  104  108  104   98   92   70
+  diff  |    0    0    0    0   +8  +12  +14  +10    0    0
+Rows at z >= 0.78 read nan (no material at that x: the hock is where the leg leaves the x = -0.550 line).
+Here the local max SURVIVES at FILLET 0.0 (108 at the joint against 104 above and 98 below) and the fillet adds
+14 mm on top of it. So the hock's shape is partly the sections and partly the fillet; the knee's is the fillet.
+FLANKING WIDTHS DID NOT MOVE, as predicted: 60 mm above and below the joint the widths are identical at the two
+settings at both joints (112/110 and 70/94). The operator is local; that part of the prediction holds.
+NOT DONE for entry 3: the fore-aft (x) width at the joint, which the entry's "angular, not round" is really
+about - a knee is angular in the fore-aft direction and my measure is the across direction only. The entry is
+NOT refuted; one of its two directions is.
