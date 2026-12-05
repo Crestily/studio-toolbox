@@ -489,3 +489,11 @@ LOCATION (rows 18): duplicates at (6.160, -8.108, 12.136), the same point the pi
 height -0.152, depth -0.103: ON THE WINDOW'S SIDE REVEAL PLANE, inside the wall. The inner ring z levels are 11.785 and 12.215, so it is between rows, not on one.
 Not found: why the inner prism's triangulation puts a face against the reveal plane only at some ring counts. Open.
 Pair type: the boolean agent says the pair is a zero-thickness fold (shared edge, different third vertex), not a doubled sheet; I did not verify that myself.
+
+## Wall thickness of the drum shell, measured (scripts/probe_wall_thickness.py K STEP; cell 0.50 m, declared wall 0.350 m)
+The inner shell is NOT a scaled polygon: drum_plan(k, inset) is plan_u(half - inset, r - inset), the outline offset by `inset` (a rounded square with the half-width and
+the corner radius both reduced), then tapered and turned by the same prism() as the outer. Horizontal distance from every inner vertex to the outer outline, drum 2 (k 1):
+  z 8.35: 0.3415 to 0.3492 (mean 0.3476)   z 12.00: 0.3337 to 0.3413   z 15.65: 0.3259 to 0.3333
+  drum 1: z 0.35: 0.3423 to 0.3492   z 4.00: 0.3345 to 0.3412
+So within one ring the wall varies by 0.007 m (2 per cent), against the inner points sitting 9.3 to 12.4 m from the centroid. A scaled polygon would vary by that ratio (about 25 per cent).
+Across height it falls from 0.349 to 0.326 m: that is the 5 per cent taper shrinking both outlines, so the wall at the top is 0.95 of declared. Both are real numbers the sheet's declared block does not carry.
