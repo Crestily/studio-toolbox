@@ -367,23 +367,102 @@ def add(key, mesh):
 PIER = 0.60                      # metres of wall between openings
 OPEN_W, OPEN_H = PANEL_W - PIER, 1.00   # metres: one opening at the 3.00 m module; OPEN_H 1.00 leaves 0.13 m clear of the floor band at 33.75
 OPEN_Z = 33.0                    # metres: 3 m above the z=30 terrace, in the shaft wall of the drum above it
-def opening_anchor():
-    """The cutter's own placement: the loop point at OPEN_Z whose outward normal most faces -y, in the flattest run.
+def _plan_normal(u, th, d=1e-4):
+    """The outward plan normal at one section parameter: perpendicular to the tangent, signed away from the rail axis.
 
-    ONE SOURCE FOR THE AZIMUTH. The detail camera used to carry its own MX/MY/WNX/WNY constants and they had drifted to a
-    different azimuth from the argmin search that places the cutter, so the long-lens view could be aimed at a wall with
-    no hole in it. Everything that needs the opening's azimuth now asks this function.
+    A finite difference at ONE point is a measurement, not a search: nothing here looks for a feature, it asks what
+    the surface's own normal is where the section's symmetry says the flat's midpoint must be.
     """
-    lo = _loop(u_at_z(OPEN_Z)); nn = rail1.loop_normals(lo)
-    seg = np.linalg.norm(np.roll(lo, -1, 0) - lo, axis=1); arc = np.r_[0.0, np.cumsum(seg)[:-1]]
-    per = float(arc[-1] + seg[-1]); dev = np.zeros(len(lo))
-    for i in range(len(lo)):
-        d = np.abs(((arc - arc[i] + per / 2) % per) - per / 2); j = d < 1.6
-        dev[i] = np.degrees(np.arccos(np.clip(nn[j] @ nn[i], -1.0, 1.0))).max()
-    dev = np.where((nn @ np.array([0.0, -1.0, 0.0])) > 0.5, dev, 999.0)
-    k = int(np.argmin(dev)); P0, n0 = lo[k], nn[k]
-    tan = np.cross(np.array([0.0, 0.0, 1.0]), n0); tan /= np.linalg.norm(tan)
-    return P0, n0, tan, float(dev[k])
+    a = np.asarray(surface_point(u, th - d), float); b = np.asarray(surface_point(u, th + d), float)
+    t = b - a
+    n = np.array([t[1], -t[0], 0.0])
+    n /= max(np.linalg.norm(n), 1e-12)
+    P_rail, N, B = _rail_at(u)
+    out = np.array([math.cos(th) * N[0] + math.sin(th) * B[0], math.cos(th) * N[1] + math.sin(th) * B[1], 0.0])
+    return n if (n @ out) > 0.0 else -n
+
+
+def _flat_deviation(u, th0, half_arc=1.6, n_samp=200):
+    """Max angle (deg) between the normal at the anchor and the normals within +-half_arc metres of arc around it.
+
+    A diagnostic measured AROUND the anchor. It does not decide where the anchor is - the section's symmetry does.
+    """
+    n0 = _plan_normal(u, th0)
+    span = half_arc / 14.6                     # ~14.6 m of arc per radian at this perimeter; 1.6 m ~ 0.11 rad
+    dev = 0.0
+    for t in np.linspace(th0 - span, th0 + span, n_samp):
+        n = _plan_normal(u, t)
+        dev = max(dev, math.degrees(math.acos(max(-1.0, min(1.0, float(n @ n0))))))
+    return dev
+
+
+def opening_anchor():
+    """The cutter's own placement, READ FROM THE SECTION'S DECLARED FLATS - not searched for in a sampled loop.
+
+    The section is a superellipse rotated by the twist: r = radius(u) / (|cos a|^N + |sin a|^N)^(1/N) with
+    a = theta - twist(u). By symmetry its four flats sit at a = k*pi/2, i.e. at theta = twist(u) + k*pi/2, and the
+    midpoint of each flat is the point the section returns there. So the anchor is four candidate points and the one
+    whose outward normal most faces -y: no argmin over a sampled loop, no dependence on M_SECTION or N_RAIL.
+
+    WHY THIS REPLACED A SEARCH: the old argmin chased the flattest run over the sampled loop, and because the twist
+    rotates the shape relative to the rail frame, a fixed theta in the loop is not a fixed wall - the low-curvature
+    region moves with height and its position moved with the sampling (13 m on the plan between M_SECTION 200/N_RAIL
+    100 and 60/30). The anchor was never going to stabilise by refining the mesh, because the search was asking the
+    wrong question.
+
+    THE PREMISE IS ASSERTED, NOT ASSUMED: with a lobe term the four-fold symmetry is gone, so a non-zero LOBE or a
+    LOBES that is not a multiple of four raises instead of silently returning a sampling-dependent answer.
+    """
+    # THE PREMISE IS THE SYMMETRY OF THE LOBE TERM, not the value of LOBES on its own: with LOBE = 0.0 that term is
+    # identically 1 and LOBES is inert, so LOBES = 3 breaks nothing. A guard that fires on a harmless parameter is the
+    # same fault as a guard that can never fire - it teaches the next reader to skip it.
+    if not (LOBE == 0.0 or int(LOBES) % 4 == 0):
+        raise ValueError('opening_anchor: the flats sit at theta = twist + k*pi/2 only when the lobe term is four-fold '
+                         'symmetric, but LOBE = %.3f and LOBES = %d. The anchor is then no longer a declared value: '
+                         'declare the flats in section() before using this function.' % (LOBE, int(LOBES)))
+    print('[anchor] symmetry premise: LOBE = %.3f, LOBES = %d -> %s'
+          % (LOBE, int(LOBES), 'the lobe term is inert (LOBE = 0)' if LOBE == 0.0
+             else 'a lobe with %d-fold symmetry, which preserves the four flats' % int(LOBES)), flush=True)
+    u = u_at_z(OPEN_Z)
+    tw = math.radians(TWIST_TOTAL_DEG) * u
+    best = None
+    for k in range(4):
+        th = tw + k * math.pi / 2.0
+        n = _plan_normal(u, th)
+        face = float(n @ np.array([0.0, -1.0, 0.0]))
+        if best is None or face > best[0]:
+            best = (face, th, n)
+    face, th, n0 = best
+    P0 = np.asarray(surface_point(u, th), float)
+    tan = np.cross(np.array([0.0, 0.0, 1.0]), n0); tan /= max(np.linalg.norm(tan), 1e-12)
+    dev = _flat_deviation(u, th)
+    # CROSS-CHECK ONLY, never the source: the old dense argmin, so the two answers can be compared and any disagreement
+    # is visible instead of being decided silently by whichever one ran last.
+    _m = 20000
+    _th = np.linspace(0.0, 2.0 * np.pi, _m, endpoint=False)
+    _lo = np.asarray([surface_point(u, t) for t in _th])
+    _nn = rail1.loop_normals(_lo)
+    _seg = np.linalg.norm(np.roll(_lo, -1, 0) - _lo, axis=1); _arc = np.r_[0.0, np.cumsum(_seg)[:-1]]
+    _per = float(_arc[-1] + _seg[-1])
+    # the candidates are every 25th sample: a full O(n^2) sweep over 20000 points costs 4e8 element-ops for a number
+    # that is only a cross-check, and a coarse candidate grid cannot change which flat is flattest
+    _d = 999.0; _k = 0
+    for i in range(0, _m, 25):
+        if float(_nn[i] @ np.array([0.0, -1.0, 0.0])) <= 0.5:
+            continue
+        dd = np.abs(((_arc - _arc[i] + _per / 2) % _per) - _per / 2); j = dd < 1.6
+        di = float(np.degrees(np.arccos(np.clip(_nn[j] @ _nn[i], -1.0, 1.0))).max())
+        if di < _d:
+            _d = di; _k = i
+    _Pa = _lo[_k]
+    print('[anchor] DECLARED, not searched: theta %.3f deg = twist %.3f + %d*90, P0 (%.4f, %.4f, %.3f), '
+          'n0 (%.4f, %.4f), facing %.3f, flat deviation %.2f deg over +-1.6 m of arc'
+          % (math.degrees(th), math.degrees(tw), int(round((th - tw) / (math.pi / 2))), P0[0], P0[1], P0[2],
+             n0[0], n0[1], face, dev), flush=True)
+    print('[anchor] cross-check against the %d-point argmin: it lands at (%.4f, %.4f, %.3f), %.3f m from the declared '
+          'anchor, its own flat deviation %.2f deg - CHECK ONLY, the declared value is what places the cutter'
+          % (_m, _Pa[0], _Pa[1], _Pa[2], float(np.linalg.norm(_Pa - P0)), float(_d)), flush=True)
+    return P0, n0, tan, dev
 
 def _loop(u, m=M_SECTION):
     if m == M_SECTION and TURN_EQUAL:
@@ -399,9 +478,13 @@ def u_at_z(z):
     2.3 m higher than its own label said it was.
     """
     lo, hi = 0.0, 1.0
-    for _ in range(50):
+    for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if float(_loop(mid, 24)[:, 2].mean()) < z:
+        # THE RAIL'S OWN HEIGHT, not the mean z of a sampled loop. Bisecting on _loop(mid, 24) made the answer depend
+        # on the sampling: at M_SECTION 60/30 the anchor sat at theta 39.013 deg and at 200/100 at 38.856 deg, a
+        # 0.34 m move on the plan for a parameter that is supposed to be fixed. _rail_at is the same rail the sweep
+        # draws, so the anchor agrees with the surface it places the cutter on.
+        if float(_rail_at(mid)[0][2]) < z:
             lo = mid
         else:
             hi = mid
@@ -508,6 +591,10 @@ if os.environ.get('SHELL') == '1':
         import bool1 as _bool1
     _c = _bool1.check((_Vs, _Fs))
     _need = ('closed', 'manifold', 'boundary_edges', 'nonmanifold_edges', 'volume')
+    if os.environ.get('AUDIT_FAULT'):
+        # TEST HOOK, never set in a real build: asks for a key the audit cannot return so the NOT MEASURED
+        # branch is exercised on demand. A failure branch that has never fired is a branch nobody has seen work.
+        _need = _need + ('this_key_does_not_exist',)
     _miss = [k for k in _need if k not in _c]
     if _miss:
         print('[shell] NOT MEASURED: the audit returned no %s - the build will not print a quantity it did not compute'
