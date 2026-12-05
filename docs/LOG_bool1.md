@@ -1419,3 +1419,27 @@ TEST REPORTING: core/test_bool1_translation.py now reports NOT RUN and exits 77 
 operands differ by at or below the derived floor - 3.54e-15 measured against 3.55e-15 - instead of reporting "AT-FLOOR, not a failure".
 A test whose operands differ by less than its own floor cannot fail and therefore cannot pass; counting it as passed leaves a green suite
 carrying a test that decided nothing. The skip names both numbers so the count of tests that actually ran is honest.
+
+## 5:33 PM - step 4's provenance: the BOOLEAN made it, and the mechanism is a zero-height split triangle
+
+WHICH OPERAND THE FOUR FACES BELONG TO (main's discriminator). Distance from each face's centroid to each operand's surface, measured
+against the accumulator (blades 0-3, 25938 faces) and blade 4 (4604 faces):
+
+  face 30823  area 1.81e-06  d(acc) 5.754e-04  d(blade4) 4.867e-06  d(blades 0,1,2,3,4) = [3.3e-02, 1.2e-02, 5.8e-04, 1.9e-03, 4.9e-06]
+  face 33178  area 1.38e-09  d(acc) 0.000e+00  d(blade4) 4.429e-06  d(blades) = [3.1e-02, 1.1e-02, 0.0, 2.0e-03, 4.4e-06]
+  face 33186  area 3.08e-10  d(acc) 5.551e-17  d(blade4) 4.769e-06  d(blades) = [3.2e-02, 1.1e-02, 0.0, 2.1e-03, 4.8e-06]
+  face 33187  area 3.25e-20  d(acc) 5.551e-17  d(blade4) 4.867e-06  d(blades) = [3.2e-02, 1.1e-02, 0.0, 2.1e-03, 4.9e-06]
+
+All four lie ON the accumulator's own surface - three of them exactly on blade 2's sheet (distance 0.0) - and all four are 4.4 to 4.9e-06
+away from blade 4. So they belong to the SAME operand. By main's criterion that makes step 4 a BOOLEAN FAULT, not a construction fact
+of the row: the boolean created the coincidence, and the 64x18 pin is a true defect rather than an expected refusal.
+
+THE MECHANISM. Vertex distances at the defect: 12938-12939 = 4.715e-06 (the intersection-curve vertex against the original surface
+vertex - the same 4.7e-06 by which those faces sit off blade 4). Face 33187 [12938,12935,12937] has area 3.25e-20 while its edges are
+1.399e-03, 2.337e-04 and 1.166e-03: its height is 2A/longest = 4.6e-17, so vertex 12937 lies on the LINE through 12935 and 12938 to
+within round-off. A split put a vertex exactly on an existing edge and produced a zero-height triangle; that triangle then shares the
+edge (12935,12938) with three others, which is the 4-face edge and the 2 inconsistent-winding edges.
+
+SO THE NEXT PIECE OF WORK IS: collapse a degenerate face at the split - height <= k x eps x its own longest edge, a machine-precision
+criterion rather than a tuned length - so the zero-height triangle is removed without opening the surface, and the edge goes back to two
+faces. Verify on step 4 of the 64x18 chain and re-run the four-blade pin, which must stay CLEAN.
