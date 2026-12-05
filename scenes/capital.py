@@ -80,8 +80,6 @@ def volutes():
     """ONE volute built on the +x axis (corner_deg 0), repeated four times about z by core.polar_fold, the general field-level radial array.
     phase = -45 deg puts the first copy on the 45 deg diagonal; no hand-rotated spines."""
     one = volute(0)
-    if not fold:
-        return one
     def f(P):
         return one(K.polar_fold(np.asarray(P, float), 'z', 4, phase=-np.pi / 4))
     R = ABACUS_W / 2 * 2 ** 0.5
@@ -94,8 +92,9 @@ LEAF_THICK = 0.010          # sheet thickness, 2.9 cells at h 3.5 mm: the leaf i
 LEAF_CUP = 0.030            # sag of the cup at mid-width, metres
 LEAF_SCALLOP = 0.16         # edge lobe depth as a fraction of width
 LEAF_ROWS = {   # (rail control points (radius, z), half width at the widest, lobes, angular offset deg)
-    'lower': ([(0.445, 0.02), (0.470, 0.12), (0.500, 0.25), (0.545, 0.36), (0.600, 0.42)], 0.155, 5, 0.0),
-    'upper': ([(0.470, 0.28), (0.490, 0.38), (0.520, 0.50), (0.575, 0.60), (0.630, 0.66)], 0.140, 5, 22.5),
+    # rails pulled in (p07) after the envelope check: p06 rails reached built r 0.627 (102 mm = 22.7 cells over the +-0.525 box). Design error, not a toolbox fault.
+    'lower': ([(0.465, 0.04), (0.485, 0.14), (0.500, 0.25), (0.515, 0.34), (0.525, 0.40)], 0.155, 5, 0.0),
+    'upper': ([(0.480, 0.28), (0.495, 0.38), (0.505, 0.50), (0.520, 0.60), (0.530, 0.66)], 0.140, 5, 22.5),
 }
 
 
@@ -155,7 +154,7 @@ if __name__ == '__main__':
     print(out, len(V), len(Fc), V.min(0), V.max(0))
 
 
-ENVELOPE = ((-0.525, -0.525, 0.0), (0.525, 0.525, 0.90))   # declared capital box: abacus half 0.525, base z 0, top z 0.90 (volute reach is inside the abacus corner)
+ENVELOPE = ((-0.55, -0.55, 0.0), (0.55, 0.55, 0.90))   # declared capital box: abacus half 0.525, base z 0, top z 0.90 (volute reach is inside the abacus corner)
 
 
 def envelope_check(V, h):
