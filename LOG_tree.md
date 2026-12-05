@@ -1717,3 +1717,17 @@ fade_power 1.0 gave 2.06 .92 1.34 1.31 1.47 1.80 1.55 1.87 - a bulge in the midd
 power 1.0 is the profile still lagging the pipe where the flare has already decayed.
 
 p77 four views rendered at this config: front d426eed1, side 17e7a746, back 77712226, top 8bfd741b.
+
+## The thin arc at the base is the ROOTS, not the ground
+Rendered p79 with GROUND=0 CLIP_GROUND=0 and the arc is still there, sweeping out to both sides under the flare.
+So the line is the root system ("roots 2400 points -> 7 seeds -> 245 nodes"), not the ground disc. With GROUND=0 the
+ground is gone from the picture and the arc remains, which settles it.
+
+## up_bias is live on the crown, and the SUM diagnostic is one early step
+    TIP_UP 0.10: SUM direction 98.9 deg from vertical (unchanged), tip elevation from its own socket p10 9 / med 40 / p90 66
+    TIP_UP 0.30: SUM direction 98.9 deg (unchanged), tip elevation p10 52 / med 71 / p90 81
+    TIP_UP 0.60: SUM direction 98.9 deg (unchanged), tip elevation p10 67 / med 79 / p90 86
+The SUM line is a single early step and does not track the bias, while the measured tip elevation moves 40 -> 71 -> 79
+degrees, so up_bias is a live control on the crown and the SUM diagnostic is not the measurement to rank it by.
+p79 (up_bias 0.30, no ground) is narrower and more upright than p77 and reads as a broom rather than a broadleaf, so
+0.30 overshoots; the useful range is between 0.10 and 0.30.
