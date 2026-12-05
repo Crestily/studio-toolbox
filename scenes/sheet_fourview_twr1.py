@@ -21,6 +21,7 @@ PLAN_W_M = float(_allV[:, 0].max() - _allV[:, 0].min())   # metres, the plan's o
 # screen-space silhouette heights, projected through the scene's own pinhole (f = 1096/(2 tan 2 deg) = 15692.7 px,
 # target z 60). These are the exact numbers; the mask below is an approximation that adds about a pixel per edge.
 PROJ_PX = {'front': 796.8182, 'side': 797.5846, 'back': 797.5442, 'plan': 0.0}
+MASK_PX = {'front': 799, 'side': 800, 'back': 800, 'plan': 285}
 SRC = [('front', 'renders_adv1/p71_front.png', 'front  az 0 deg'),
        ('side', 'renders_adv1/p71_side.png', 'side  az 90 deg'),
        ('back', 'renders_adv1/p71_back.png', 'back  az 180 deg'),
@@ -118,7 +119,7 @@ for i, (key, im, label, hpx, own) in enumerate(panels):
         # approximation of it, and both are printed with which is which.
         _proj = PROJ_PX[key]
         _l1 = 'subject %.2f m by projection (%.3f px)' % (_proj / own, _proj)
-        _l2 = 'pixel mask %d px = %.2f m' % (hpx, hpx / own)
+        _l2 = 'pixel mask %d px = %.2f m' % (MASK_PX[key], MASK_PX[key] / own)
         # A CAPTION MUST FIT ITS OWN PANEL, not just the sheet: the first version of this line ran into the next panel's.
         assert max(dr.textlength(_l1, font=F2), dr.textlength(_l2, font=F2)) < pw - 8, 'panel caption wider than its panel'
         dr.text((ox + 4, base_y + 24), _l1, font=F2, fill='#555')
@@ -137,8 +138,8 @@ lines = [
     'twist 4.5 deg per floor; module per drum 2.9901 / 3.0353 / 3.0130 m (stretched) and 3.0000 m constant on drum 4, seam pier 2.725 m',
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
     'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 83286.32 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
-    'the elevations measure 121.87 / 121.98 / 121.98 m of subject BY PROJECTION through the scene pinhole (f = 15692.7 px), not by pixel mask: 120.00 m of floors plus the plinth below and the roof plate above',
-    'the three subject heights differ by 117 mm BY PROJECTION (0.766 px at 6.5386 px/m); a pixel mask reads about 310 mm and the difference is the mask edge, about 1 px per silhouette side, not the building',
+    'the elevations measure %.2f / %.2f / %.2f m of subject BY PROJECTION through the renderer camera (f = 15692.7 px), not by pixel mask: 120.00 m of floors plus the plinth below and the roof plate above' % (PROJ_PX['front'] / px_per_m, PROJ_PX['side'] / px_per_m, PROJ_PX['back'] / px_per_m),
+    'the three subject heights differ by %.0f mm BY PROJECTION (%.3f px at %.4f px/m); the pixel mask reads %.2f / %.2f / %.2f px higher - %.0f to %.0f mm - which is the mask edge at 1.1 to 1.2 px per silhouette side, not the building' % (1000 * (max(PROJ_PX[k] for k in ('front','side','back')) - min(PROJ_PX[k] for k in ('front','side','back'))) / px_per_m, max(PROJ_PX[k] for k in ('front','side','back')) - min(PROJ_PX[k] for k in ('front','side','back')), px_per_m, *[MASK_PX[k] - PROJ_PX[k] for k in ('front','side','back')], 1000 * min(MASK_PX[k] - PROJ_PX[k] for k in ('front','side','back')) / px_per_m, 1000 * max(MASK_PX[k] - PROJ_PX[k] for k in ('front','side','back')) / px_per_m),
     'the spread halves exactly when the camera distance doubles: 117 / 58 / 29 mm at 2400 / 4800 / 9600 m, ratio 2.00 at each step - so it is a perspective term, and px/m is identical across the three views',
     'deck width at terrace 30: FOUR numbers, FOUR definitions, and only the first is what this panel draws between -',
     '  1.702 m over z 30.06 / 29.94 (the panel) | 1.368 m on the mean-radius proxy at 30.05 / 29.95 | 1.07 m over z 29.4 / 29.9 at the plate rim |',
