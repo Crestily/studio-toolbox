@@ -1712,3 +1712,24 @@ and not ruled out as an instrument artefact (mesh_cut takes the bbox of ALL cut 
 window, the field profile takes the bbox of the union of one side's bones; a component present in
 one and not the other would read exactly like this). Next test: label the mesh cut's connected
 loops at z = 100 mm and bbox the field per bone.
+
+## Loop test: the across gap is NOT a second component; and the phases were against the wrong anchor
+
+core/loops1.py, h = 0.010, foreHoofL window +/-90 mm. The mesh cut has exactly ONE connected loop at
+z = 10, 70 and 100 mm (extents 146.5x129.8, 123.6x109.0, 115.3x113.1). So the region-artefact
+candidate (an extra component in the mesh window) is REFUTED. Per-bone field extents (s = 1 mm
+grid): hoof 147x132, 123x106, 114x104; pastern 32x32 at 70, 86x86 at 100. The pastern sits inside
+the hoof's extent, so the profile's min-of-bones union reads 114x104 where the mesh reads 115x113.
+
+NEW, UNTESTED HYPOTHESIS (not a correction of the last one): profile1 and loops1 read net.fields,
+the RAW per-bone fields, while the mesh is extracted from the BLENDED network (fillet, joint_k,
+muscle). A blend adds material at the pastern/hoof junction that min-of-bones cannot see. Across
+grows with height toward the junction, which fits. It needs its own falsification: evaluate the
+network's blended field (what mesh() actually extracts) in the profile and see whether the gap
+closes. Until then the gap is "field-of-bones vs field-of-blend", a difference of fields.
+
+ANCHOR: reading core12.mesh_extract, with no cull the grid origin is bmin (the body's own bounding
+box minimum), NOT the world origin. The phases printed above (x 0.2/0.5 at h .010, 0.4/0.0 at .005)
+are against the world origin and are therefore NOT the grid phases. WITHDRAWN as phases. The
+conclusion "L and R agree exactly, so a mirror plane, so two distinct phase classes" rests on the
+mesh numbers, which stand; the phase values do not. Needs the real bmin printed.
