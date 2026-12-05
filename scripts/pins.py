@@ -1220,7 +1220,13 @@ def main(argv):
             _cap = 0.8 * float(os.environ.get('STUDIO_WINDOW', '118'))
             for _k, _g in enumerate(groups):
                 _w, _own, _boxn = _unit_worst(_g, load[_k], _sw)
-                if load[_k] > _cap:
+                _fe = _floor_of(_g[0]) if len(_g) == 1 else None
+                if _fe is not None and int(_fe['kills']) < 2:
+                    # --check RUNS a lone floored pin (the re-measure), so the plan must say that and not "refused": a plan that
+                    # printed REFUSED for a unit --check would run read as a deadlock that did not exist (11:54 misdiagnosis).
+                    print('RE-MEASURE: unit %d is the floored pin %s alone (floor %.0f s, %d kill(s)); --check RUNS it and what it '
+                          'measures replaces the floor' % (_k + 1, os.path.basename(_g[0]), _fe['seconds'], int(_fe['kills'])))
+                elif load[_k] > _cap:
                     print('REFUSED BY THE WINDOW: unit %d is estimated at ~%.0f s against the %.0f s inner window - --check refuses it '
                           'whatever its spread says' % (_k + 1, load[_k], _cap))
                 elif _w > _bd:
