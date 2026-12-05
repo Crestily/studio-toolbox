@@ -2446,3 +2446,31 @@ at all for the tower pair.
 
 AND THE ORACLE WAS THE BLOCKER, CONFIRMED: this run used CONTAIN_ORACLE='closure', and the classification of the defective mesh went through
 where the material control refused it. The count is what the study needed; the control was asking the body to prove it was a solid.
+
+## 8:11 PM - the four quad slivers: four separate slots, one per level, on one vertical line
+
+Answers to main's three questions, all from the captured defective mesh (5389 faces, 8097 edges, 27 boundary), CONTAIN_ORACLE='closure'.
+
+1. ONE CRACK OR FOUR: FOUR, and they share no edge. Loop 0 uses edges (873,875,1496,1497); loop 1 (866,868,1494,1498); loop 2
+   (859,861,1556,1566); loop 3 (852,854,1553,1562). Each loop owns both of its own long edges. The long sides repeat the same two lengths
+   (3473.04-3473.06 and 3473.3252) because they are PARALLEL copies of one length, not because they are the same edge.
+
+2. WHERE: centroids at x -3.715 to -3.720, y -18.217 for all four, and z 64.371 / 68.946 / 73.515 / 78.089 - four heights, spacing 4.574 /
+   4.569 / 4.575 m. So one vertical line on the same wall, one sliver per level, each 3.47 m long and 42 to 58 mm wide.
+
+3. WHAT THE LONG EDGES ARE ADJACENT TO: each boundary edge has exactly ONE incident face, so each sliver is a genuine opening. The angle
+   between the two long-edge faces:
+     loop 0   faces 5373 / 5383   normals (0,-1,0) / (0,1,0)   180.000 deg
+     loop 1   faces 5087 / 5382   normals (0,-1,0) / (0,-1,0)     0.000 deg
+     loop 2   faces 5375 / 5381   normals (0,-1,0) / (0,-1,0)     0.000 deg
+     loop 3   faces 5092 / 5380   normals (0,-1,0) / (0,-1,0)     0.000 deg
+   Loop 0's two faces face OPPOSITE ways: the slot separates the wall's two skins, so the two surfaces that should have been joined at the
+   slot are back-to-back. Loops 1 to 3's faces face the SAME way: they are coplanar, so those slots separate two coplanar patches that were
+   meant to be stitched. That is one slot of one kind and three of another, on the same line, at the same x and y.
+
+   NOT CLAIMED: which mechanism cut them. They are not the area filter's footprint (no collinear triple, and the sides are metres, not
+   microns), they are not the stair's needle, and they are not the tower's five-edge loop.
+
+NEW LAW, main 8:09 PM: A DEFECT THAT SURVIVES THE FIX FOR ONE MECHANISM IS EVIDENCE OF A SECOND MECHANISM, NOT EVIDENCE THAT THE FIX FAILED.
+Two of seven loops matched the area filter's footprint to the digit and five did not - the filter's signature confirmed and its scope
+bounded in the same run.
