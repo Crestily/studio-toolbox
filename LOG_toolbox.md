@@ -590,3 +590,17 @@ search on every grid the pin compares (75,395 and 19,471 points, 0.000000 mm, 0 
 not a change. SWEEP_TIP_SEARCH now defaults to 'cone'; SWEEP_TIP=full restores the old search for an A/B.
 The residue is stated rather than chased: 14 outline evaluations per gated point against the dome's closed form. That is the honest
 1.1x, and it buys a cap that follows the section instead of its bounding box.
+
+## 17:02 - two AUTHORING rules, and the answer on the SWEEP_CAP seed
+ANSWERED, MEASURED: on the cap_follow=None path SWEEP_CAP_LIMIT IS CONSULTED AND HOLDS - `cap_limit = int(bool(SWEEP_CAP_LIMIT) if
+_cf is None else _cf)` resolves it before the geometry branch, so with the seed at 1 that branch never runs. Measured on an n=2
+section and an n=2.10 one: seed vs cap_follow=True max 0.000000 mm (identical), seed vs the dome median 0.000000 mm and max 8.49 mm.
+So the seed gives the cap cap_follow=True gives; the horse's 54 um move is the SAME cap computed by the other branch, whose estimate
+parts company with the dome's closed form in the far field and by micrometres on the surface. Deletion is agreed and is three lines
+once skin1's pass-through lands.
+docs/AUTHORING.md gained two rules: A PAIRING-DERIVED THICKNESS IS A FLOOR, AND THE SAMPLING STEP IS ITS RESOLUTION (stamp the number
+where it is written, with the step, because the numbers travel and the note does not), and AN INSTRUMENT IS PROVED BY A CASE WHERE ITS
+RIVAL IS MEASURABLY WRONG, NOT BY A CASE WHERE BOTH AGREE (the cap's square section, the boolean builder's 69 of 480 rays, and the
+thickness pin that must be built on a gap wider than the pairing's step).
+Still to do on the floors: walk the logs and stamp each pairing-derived thickness number in place with its step. That sweep is next,
+ahead of test_cellalign.

@@ -513,3 +513,22 @@ A SILENT NO-OP CACHE IS WORSE THAN NO CACHE, for the same reason a pin that cert
 line that prints a constant is worse than no line: the mechanism reports success without doing the thing. Those three faults are one
 fault. So the key names the inputs the value is a function of - field parameters and cell - and the pin tests the behaviour that
 matters, including the zero-cost hit and the no-key miss, rather than asserting that the function exists.
+
+## A pairing-derived thickness is a floor, and the sampling step is its resolution
+
+A thickness instrument that pairs vertices on opposite surfaces cannot report a gap wider than its own sampling step: past that
+width there is no opposing vertex to pair with, so the instrument returns its own resolution and reads like a measurement. Every
+thickness number that came from a pairing is therefore a LOWER BOUND, and it has to be stamped as one where it is written, with
+the step that bounds it - not in a note at the bottom of the file, because the numbers travel and the note does not. A floor read as
+a measurement is the same fault as an extraction-grid phase read as a property.
+
+## An instrument is proved by a case where its rival is measurably wrong, not by a case where both agree
+
+Three decisive tests in one night had this shape, and none of them was "the new number matches the old one":
+- the cap's square section, where a point at 11 mm is INSIDE the section-following cap and OUTSIDE the dome (12.25 against 8.66 mm
+  at half depth), so a cap that is secretly the bounding box fails the pin;
+- the boolean builder's ray through a box edge, where parity misclassified 69 of 480 rays against an independently known truth;
+- the thickness ray path, whose pin is built on a gap WIDER than the pairing's sampling step, with the true gap known
+  independently, so the old instrument is measurably wrong on it rather than merely less convenient.
+A pin on a case where both instruments agree passes for both and proves nothing about either. So construct the case where the
+rival's error is visible, then assert on the object.
