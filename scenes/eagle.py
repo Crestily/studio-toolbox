@@ -57,6 +57,13 @@ PRIMARIES = int(os.environ.get('EPRIM', '1'))
 # hand, which is where a golden eagle's 593 mm chord comes from. The row used to run along the arm at 46 deg of
 # spread, i.e. outboard, which extended the span by 300 mm and added 163 mm of chord in total: measured AR 13.8
 # against the real 3.4, and a fan that is all span and no depth reads as a LINE from the front.
+# THE DIHEDRAL. Measured on the built bird before this knob existed: -3.04 deg, i.e. the wings DROOP, and a droop
+# is why the front view reads as a straight line however wide the chord is. HawkWatch International's golden eagle
+# flight account: soars "with a dihedral (sometimes as steep as a Turkey Vulture)", glides "with bowed wings or
+# modified dihedral". Cornell's All About Birds: "soars with wings slightly raised in a V, or dihedral". NEITHER
+# GIVES A NUMBER, so the angle is a CHOICE, stated as one: WING_DIHED is the rotation applied at the shoulder, and
+# the build prints the dihedral it MEASURED afterwards, which is the number that counts (rest droop is -3.04).
+WING_DIHED = float(os.environ.get('EWING_DIHED', '8.0'))
 PRIM_ANG = float(os.environ.get('EPRIM_ANG', '39'))
 PRIM_L = float(os.environ.get('EPRIM_L', '0.72'))
 # EPRIM2=1 builds the primaries as an INHERITED row on a cambered carrier instead of as flat vanes in the wing plane.
@@ -454,8 +461,13 @@ def build(stage=None, wing=None, h=None, fold=None):
     net = S.Network(bones(), h=h or H, fillet=FILLET, muscle=MUSCLE, groove=GROOVE, cap='round')
     if stage >= 3:
         wing = WING if wing is None else wing
-        if wing == 'folded':
-            net.pose(wing_pose((148.0, 120.0) if fold is None else fold))
+        pose = wing_pose((148.0, 120.0) if fold is None else fold) if wing == 'folded' else {}
+        if WING_DIHED:
+            # the whole wing rotates about the FORE-AFT axis through the shoulder: the humerus is the chain's root,
+            # so posing it carries the forearm, the hand and (below, in _build_once) the vanes that hang off them
+            for sfx in ('R', 'L'):
+                pose['humerus' + sfx] = ((1, 0, 0), (1.0 if sfx == 'R' else -1.0) * WING_DIHED)
+        net.pose(pose)
     V, F = net.mesh()
     return net, V, F
 
@@ -744,6 +756,22 @@ def _build_once():
         parts = parts + tail_fan()
     if STAGE >= 3 and PRIMARIES:
         parts = parts + (wing_primaries_carrier() if PRIM2 else wing_primaries())
+        if WING_DIHED:
+            # THE VANES ARE SEPARATE MESHES AND A POSE DOES NOT REACH THEM. They are built at rest, so they take the
+            # same shoulder rotation the bone chain got, as a matrix on their own vertices - otherwise the arm lifts
+            # and the feathers stay flat, which is the worst of both.
+            sh = WING_ROOT['shoulder']
+            out = []
+            for (Pv, Fv) in parts:
+                c = Pv.mean(0)
+                sgn = 1.0 if c[1] > 0 else -1.0
+                a = np.radians(sgn * WING_DIHED)
+                ax = np.array([1.0, 0.0, 0.0])
+                K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+                R = np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * (K @ K)
+                o = np.array([sh[0], 0.0, sh[2]])
+                out.append((((Pv - o) @ R.T) + o, Fv))
+            parts = out
     if SOCKET > 0 and STAGE >= 2:
         for s2 in (1.0, -1.0):
             net.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),

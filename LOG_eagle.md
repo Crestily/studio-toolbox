@@ -1845,3 +1845,31 @@ fault any more: a flat horizontal wing seen from the front IS a line, and it sta
 FILM, because the vanes are 1.2 mm thick and the cell here is 13.0 mm - the feather is a tenth of a cell, so no view
 at this h can show its thickness. A sheet that has to judge the fan's own thickness needs a local patch at ~1 mm, not
 the whole bird at 13 mm.
+
+## The dihedral: from a -3.04 deg droop to +6.87 deg, and the front view stops being a line (Saturday 5 December, 00:39)
+
+The wing's rest attitude drooped 3.04 deg, which is why the front view read as a straight line no matter how wide the
+chord got. `EWING_DIHED` now rotates both wings about the fore-aft axis through the shoulder, and the vanes take the
+same rotation as a matrix on their own vertices - A POSE DOES NOT REACH A SEPARATE MESH, so without that the arm
+would lift and the feathers stay flat.
+
+THE ANGLE IS A CHOICE AND IS LABELLED ONE. Two sources, neither with a number: HawkWatch International's golden
+eagle flight account says the bird soars "with a dihedral (sometimes as steep as a Turkey Vulture)" and glides "with
+bowed wings or modified dihedral"; Cornell's All About Birds says it "soars with wings slightly raised in a V, or
+dihedral". So the value is set by the knob and JUDGED BY THE MEASUREMENT the build prints:
+
+    MEASURED dihedral +6.87 deg (EWING_DIHED 8.0) | span 1.989 m | chord 618 mm | AR 3.2 | 4124 V 23 parts
+
+Sheet `renders/eagle/sheet_dih2_p01.png` (EH 0.013, cell 13.0 mm, filling per view: side 415.1 / front 238.6 /
+three4 298.3 / top 209.4 px/m). THE FRONT VIEW NOW READS AS A WING: a shallow V with the tips up, not a line. The top
+view carries the planform: a swept plan, broad chord at the wrist, primaries running back.
+
+What the sheet still shows wrong, in the order I would fix it: the primaries read as DASHES seen edge-on (1.2 mm
+vanes, 13 mm cell, and the point sampler at 2 mm spacing - the fan's thickness cannot be judged at this scale, which
+is the patch's job); the wing meets the body with a notch where the arm's trailing edge ends and the fan begins; the
+tail is still a serrated trapezoid rather than nine rectrices; the neck is long and horizontal and the head sits low.
+
+A CACHE FAULT WORTH RECORDING: `np.save('/tmp/eagle_full.npz')` reported success and the file on disk was unchanged
+(mtime and shape both old), so the first sheet rendered from that cache was the OLD bird at the old span. The sheet
+above is built in-process by the renderer, not from a cache. An artifact that reports success is not an artifact;
+the picture is.
