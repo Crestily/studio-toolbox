@@ -34,6 +34,7 @@ print('config ' + ' '.join('%s=%s' % kv for kv in sorted(CFG.items())), flush=Tr
 net = S.Network(HH.bones(), h=H, fillet=HH.FILLET, muscle=HH.MUSCLE, cap=HH.HORSE_CAP, joint_k=HH.JOINT_K,
                 cap_follow=True)
 pose, _ = HH.plant(net); net.pose(pose)
+Fld0 = net.field
 CACHE = '/tmp/seam_mesh_%s.npz' % ('%.4f' % H).replace('.', '')
 if os.path.exists(CACHE):
     z = np.load(CACHE); V, F = z['V'], z['F']
@@ -55,7 +56,17 @@ key = np.unique(E[:, 0].astype(np.int64) * N + E[:, 1])
 K = 24
 d, ii = KDT(V).query(V, k=K)
 i = np.repeat(np.arange(N), K); j = ii.ravel(); dd = d.ravel()
-ok = (i != j) & (dd < H)
+# A pair closer than a cell is not a seam on its own: on any curved surface two vertices two rings apart are a cell
+# apart and share no edge. The separator is the NORMALS. Two points on one sheet face the same way; two points across a
+# slot face each other. So the field's own gradient at each vertex decides, and a pair only counts if it is OPPOSED.
+eps = 1e-4
+G = np.stack([np.asarray(Fld0(V + eps * e), float) - np.asarray(Fld0(V - eps * e), float)
+              for e in np.eye(3)], 1) / (2 * eps)
+G /= np.maximum(np.linalg.norm(G, axis=1, keepdims=True), 1e-12)
+dot = np.einsum('ij,ij->i', G[i], G[j])
+print('normal agreement over all near pairs: median %.2f; opposed pairs (dot < -0.5): %d of %d'
+      % (float(np.median(dot[dd < H])), int((dot[dd < H] < -0.5).sum()), int((dd < H).sum())), flush=True)
+ok = (i != j) & (dd < H) & (dot < -0.5)
 lo = np.minimum(i[ok], j[ok]).astype(np.int64); hi = np.maximum(i[ok], j[ok]).astype(np.int64)
 adj = np.isin(lo * N + hi, key)
 lo, hi, dd = lo[~adj], hi[~adj], dd[ok][~adj]
