@@ -880,3 +880,29 @@ exam's top open item with two instances.
 
 Timing, so sheets are sized to what fits: build 55.2 s; one view at 500 px, ss=2, 94 s end to end (5.35 M points, clay
 2.2 s). Two views did not complete inside the window and wrote no sheet.
+
+## A SHEET MEETING A SOLID IS A TOOLBOX PROPERTY, NOT TWO EAGLE FAULTS
+
+Two parts, one mechanism: the wing's root stands 30.27 mm off the trunk with 24.38 mm of leading edge proud, and the tail
+fan's root plane meets the rump nowhere. Neither is a fault of the part. **The operator that attaches a sheet to a solid
+produces a near-miss, not an intersection, and the gap is what it produces.** So the wing gap stops being carried as an
+eagle fault, and the fix - a tangential fairing from the sheet into the solid - is a toolbox item with two named
+instances. The tail's gap has not been measured yet; it gets the same probe as the wing (nearest surface point on the
+trunk at a station on the fan's root) and the two numbers are reported side by side. Same order: one operator behaviour,
+one fix. Different orders: two behaviours and the second is the interesting one.
+
+## A CAPTION BAND THAT DRAWS IS NOT A CAPTION THAT SAYS SOMETHING
+
+`sheet_tailcarry3_p63.png` went out with the caption band reading **"test"** - a placeholder - because the run that
+produced it was sized to fit a window and the band's structure, not its text, was what was being checked. Two separate
+checks from now on: the band exists, and the band says the sentence. A sheet whose caption reads "test" is not a sheet,
+and the structural check passing is exactly why it would have gone out.
+
+Re-rendering it with the real sentence did not complete in two attempts (110 s each: build 55 s, render past the rest),
+so the corrected sheet is the next run's first item at a coarser build cell, and the label prints the cell and the px/m.
+
+## THE SILHOUETTE IS NOT AN EAGLE'S, AND THAT IS RECORDED RATHER THAN INTENDED
+
+The rump is bulbous and the neck thin, so the side view reads closer to a pigeon than to an eagle. This is a proportion
+question, not a toolbox one, and the exam does not turn on it - but it is written here so that nobody later assumes the
+proportions were chosen.
