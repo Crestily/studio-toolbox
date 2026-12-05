@@ -60,6 +60,13 @@ print('silhouette (opaque path, same camera) %d px | splat hit mask %d px' % (si
 print('assigned cell area %.0f (%.4f of silhouette) | accumulated coverage %.0f (%.4f)' % (
     st.get('assigned', -1), st.get('assigned', 0) / sil.sum(), st['raw'], st['raw'] / sil.sum()))
 print('after post-pass %.0f (%.4f of silhouette)' % (cm.sum(), cm.sum() / sil.sum()))
+# THE SILHOUETTE IS ITSELF A DRAW. The opaque path splats a 1 px disc, so its outline is the drawn outline: wider than
+# the true projected area by a skirt around the perimeter. Print the skirt-corrected ratios rather than only the raw one,
+# or a reference error reads as a coverage deficit.
+_st = ndimage.generate_binary_structure(2, 1)
+_perim = int(sil.sum() - ndimage.binary_erosion(sil, _st).sum())
+print('silhouette perimeter %d px; coverage against the silhouette less a skirt of 1.0 / 1.5 px per perimeter px: %.4f / %.4f' % (
+    _perim, cm.sum() / max(sil.sum() - _perim, 1), cm.sum() / max(sil.sum() - 1.5 * _perim, 1)))
 print('cells: %d points, %d with zero area (back-facing: their area is hidden, correctly excluded)' % (st.get('n', 0), st.get('zero', 0)))
 for e in (1, 2, 3):
     inner = ndimage.binary_erosion(sil, np.ones((2 * e + 1, 2 * e + 1)))
