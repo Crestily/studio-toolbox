@@ -2273,3 +2273,14 @@ declared-retired register carries the date and the reason, like everything else 
 reason it exists: 709c609 (core/sheet1.py, 15:42 yesterday) and 1acaf8c (core/form1.py, 00:26 tonight, twelve names to G2/XS/ZS with
 eight modules importing it, all eight dead, nothing failed). On 1acaf8c it must print "core/form1.py: modes_from_radius imported by
 scenes/capital.py:69", which is the sentence that would have saved two and a half hours.
+
+## 2026-12-05 03:2x - the blob sweep was a pipe deadlock, not a size problem
+
+`scripts/gate.py committed_blob_check` wrote every sha to `git cat-file --batch` before reading any reply. A pipe holds 64 KiB: the
+parent blocks filling git's stdin while git blocks filling its stdout with blob bytes, and neither moves. It is a race that was always
+there, not a threshold: there is no blob count below which the old shape was safe, and the larger request set only made it certain
+rather than possible. The old shape reproduced as a hang past 75 s against HEAD. The fix is one `subprocess.run(input=...,
+capture_output=True)`, which pumps both directions, so the fault is structurally impossible. Measured after the fix: `gate.py --blobs`
+checks 1771 committed blobs, 0 fail to open, in 2 s (the 21 s hand measurement included reading them in a slower loop). A size story
+would have meant a week of artefact-policy work and a history rewrite, and the deadlock would have come back. This is the tool
+reporting on its own plumbing: the status said "slow", the fault was in the loop.
