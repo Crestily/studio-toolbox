@@ -9,7 +9,7 @@ def build(START,DROP,nu):
         rho=(np.abs(x/BA)**BN+np.abs(h/BB)**BN)**(1/BN)
         return x**2/1200.0+22*np.exp(-((h+70)/110.0)**2)-DROP*P._smooth((rho-START)/(1-START))
     g=np.linspace(-1,1,25); s,t=np.meshgrid(g,g,indexing='ij'); x,y=P.rounded_rect_map(s,t,BA,BB,BN)
-    S=freeform1.interpolate_grid(np.stack([x,y,w(x,y,s,t)],-1),3,3,name='back'); return P.face_up(*S.mesh(nu,nu),(0,0,1))
+    S=freeform1.interpolate_grid(np.stack([x,y,w(x,y,s,t)],-1),3,3,name='back'); V,F=P.face_up(*S.mesh(nu,nu),(0,0,1)); return P.collapse_corners(V,F,nu)[:2]
 def onset(START,DROP,nu):
     V,F=build(START,DROP,nu); N=sw.vertex_normals(V,F); lo,hi=4.0,60.0
     for _ in range(8):

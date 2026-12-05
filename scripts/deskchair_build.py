@@ -37,7 +37,7 @@ def zseat(x, y, s, t):
     r2 = (x / SA) ** 2 + ((y - 15) / SB) ** 2
     dish = -9 * (1 - np.minimum(r2, 1))
     front = 6 * np.clip(y / SB, 0, 1) ** 2      # a slight lift of the front edge is not wanted; the waterfall is the front
-    e = np.maximum(rho - 0.75, 0) / 0.25
+    e = np.maximum(rho - 0.60, 0) / 0.40      # rim B: roll-off starts at rho 0.60 (decision 10:52), drop 38
     return 500 + dish - 38 * P._smooth(e) - front * 0
 S_seat, V, F = P.freeform_patch(zseat, SA, SB, SN, nctrl=25, nu=72, name='seat')
 V, F = P.face_up(V, F, (0, 0, 1))
@@ -56,7 +56,7 @@ def wback(x, h, s, t):
     wrap = x ** 2 / (2 * 600.0)
     lumbar = 22 * np.exp(-((h + 70) / 110.0) ** 2)
     rho = (np.abs(x / BA) ** BN + np.abs(h / BB) ** BN) ** (1 / BN)
-    edge = -14 * P._smooth((rho - 0.8) / 0.2)
+    edge = -14 * P._smooth((rho - 0.75) / 0.25)   # back rim B: roll-off starts at rho 0.75, drop 14 (onset 31.34 at nu 576)
     return wrap + lumbar + edge
 S_back, V, F = P.freeform_patch(wback, BA, BB, BN, nctrl=25, nu=72, name='back')
 # local (x, h, w) -> world

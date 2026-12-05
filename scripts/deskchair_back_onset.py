@@ -9,7 +9,7 @@ def wback(x,h,s,t):
 g=np.linspace(-1,1,25); s,t=np.meshgrid(g,g,indexing='ij'); x,y=P.rounded_rect_map(s,t,BA,BB,BN)
 S=freeform1.interpolate_grid(np.stack([x,y,wback(x,y,s,t)],-1),3,3,name='back')
 for nu in map(int,sys.argv[1:]):
-    V,F=P.face_up(*S.mesh(nu,nu),(0,0,1)); N=sw.vertex_normals(V,F); lo,hi=4.0,60.0
+    V,F=P.face_up(*S.mesh(nu,nu),(0,0,1)); V,F=P.collapse_corners(V,F,nu)[:2]; N=sw.vertex_normals(V,F); lo,hi=4.0,60.0
     for _ in range(8):
         mid=.5*(lo+hi)
         if count(V,F,N,mid)==0: lo=mid

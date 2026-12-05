@@ -47,7 +47,9 @@ for i in range(5):
     joints.append(dict(name='roll%d' % i, type='continuous', parent='fork%d' % i, child='wheel%d' % i, origin_m=[float(pos[0]), float(pos[1]), 0.024], axis=[float(tang[0]), float(tang[1]), float(tang[2])]))
 spec = dict(units='metres', pose='rest', z_up=True, front='+y', root='base', parts=P_, joints=joints,
             clearance_mm=dict(axle_to_bore=1.0, wheel_to_plate=2.0, rod_to_sleeve=1.0),
-            notes=['parts of one link overlap by design (arms into hub, spine into back wall, mech into seat); only cross-link pairs must clear',
+            notes=['MESH vs SURFACE, do not confuse the two. MESH: seat and back are meshed at nu=72, 20716 triangles each, 0 folded faces at t=24, own fold onset 58.47 (seat START 0.60 drop 38 SN 3) and 59.78 (back START 0.75 drop 14) AT THAT GRID. SURFACE: the same NURBS net sampled at nu 288 to 576, onset 34.19 to 33.09 on the seat and 33.97 to 31.34 on the back, 0 folded faces at t=24 at every rung. A coarse mesh detects a fold LATER, so the nu=72 numbers are a floor on the sampling, not a property of the design; the 24 mm wall is certified by the 288 to 576 ladder, not by 58.47.',
+                   'the four parameter corners of each patch have their singular cell collapsed (deskchair_parts.collapse_corners): the corner vertex is folded into its neighbour along one parameter edge, trimming the corner by 0.91 and 0.89 mm at nu=288 and 3.74 and 3.66 mm at nu=72, losing one triangle per corner (4.92e-3 mm2 at nu=288)',
+                   'parts of one link overlap by design (arms into hub, spine into back wall, mech into seat); only cross-link pairs must clear',
                    'the seat is a shell of wall 24 mm, closed; wheels are bored annuli subtracted with bool1; forks are unions of 5 pieces (closed)'])
 json.dump(spec, open(os.path.join(OUT, 'spec.json'), 'w'), indent=1)
 print(len(P_), 'parts', len(joints), 'joints', all(p['closed'] and p['boundary'] == 0 and p['nonmanifold'] == 0 and p['flipped'] == 0 for p in P_.values()))

@@ -33,6 +33,36 @@ def rounded_rect_map(s, t, a, b, n):
     return a * s * kk, b * t * kk
 
 
+def collapse_corners(V, F, n):
+    """An n x n structured patch mesh is singular at each of its four PARAMETER corners: a smooth map from the square onto a
+    smooth footprint boundary is singular at a 90 deg corner (a smooth level function equal to 1 on both edges there has zero
+    gradient), so the corner cell is a sliver whose face normal is undefined. Drop the corner vertex itself, folding it into
+    its neighbour along one parameter edge: the sliver triangle disappears and the corner cell keeps its one sound triangle.
+    The mesh stays closed and manifold, and the corner vertex whose normal was undefined is gone.
+    Returns (V, F, info) with info = dict(cells_removed, area_lost_mm2, trim_mm, valence)."""
+    V = np.asarray(V, float).copy(); F = np.asarray(F, int).copy()
+    remap = np.arange(len(V)); lost = 0.0; trim = []
+    for (i, j) in ((0, 0), (0, n - 2), (n - 2, 0), (n - 2, n - 2)):
+        ci = 0 if i == 0 else n - 1; cj = 0 if j == 0 else n - 1
+        di = 1 if i == 0 else -1; dj = 1 if j == 0 else -1
+        a = ci * n + cj; b = (ci + di) * n + cj; d = ci * n + (cj + dj)
+        # the sliver is the triangle (a, b, d); report it, then fold a into b
+        T = V[[a, b, d]]
+        lost += 0.5 * np.linalg.norm(np.cross(T[1] - T[0], T[2] - T[0]))
+        trim.append(float(np.linalg.norm(V[a] - V[b])))
+        remap[a] = b
+    F2 = remap[F]
+    keep = (F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 2] != F2[:, 0])
+    F2 = F2[keep]
+    # drop the duplicate pair left where the corner cell's other triangle met its mirror
+    key = np.sort(F2, axis=1); _, first = np.unique(key, axis=0, return_index=True)
+    keep2 = np.zeros(len(F2), bool); keep2[first] = True
+    F2 = F2[keep2]
+    used = np.unique(F2); new = -np.ones(len(V), int); new[used] = np.arange(len(used))
+    return V[used], new[F2], dict(cells_removed=int(len(F) - len(F2)), area_lost_mm2=float(lost),
+                                  trim_mm=trim)
+
+
 def freeform_patch(zfun, a, b, n=4.0, nctrl=25, nu=72, name='patch', flip=None):
     """a NURBS surface through a net over a rounded rectangle footprint, z = zfun(x, y, s, t). Returns (S, V, F), with the
     mesh winding made to face +z (flip=None) or as asked."""
@@ -42,6 +72,7 @@ def freeform_patch(zfun, a, b, n=4.0, nctrl=25, nu=72, name='patch', flip=None):
     z = zfun(x, y, s, t)
     S = freeform1.interpolate_grid(np.stack([x, y, z], -1), 3, 3, name=name)
     V, F = S.mesh(nu, nu)
+    V, F, _ci = collapse_corners(V, F, nu)     # the singular corner cells, see collapse_corners
     return S, V, F
 
 

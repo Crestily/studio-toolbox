@@ -10,7 +10,7 @@ def build(SN,DROP,START,nu):
         rho=(np.abs(x/SA)**SN+np.abs(y/SB)**SN)**(1/SN); r2=(x/SA)**2+((y-15)/SB)**2
         return 500-9*(1-np.minimum(r2,1))-DROP*P._smooth(np.maximum(rho-START,0)/(1-START))
     g=np.linspace(-1,1,25); s,t=np.meshgrid(g,g,indexing='ij'); x,y=P.rounded_rect_map(s,t,SA,SB,SN)
-    S=freeform1.interpolate_grid(np.stack([x,y,z(x,y,s,t)],-1),3,3,name='seat'); return P.face_up(*S.mesh(nu,nu),(0,0,1))
+    S=freeform1.interpolate_grid(np.stack([x,y,z(x,y,s,t)],-1),3,3,name='seat'); V,F=P.face_up(*S.mesh(nu,nu),(0,0,1)); return P.collapse_corners(V,F,nu)[:2]
 def onset(SN,DROP,START,nu):
     V,F=build(SN,DROP,START,nu); N=sw.vertex_normals(V,F); lo,hi=4.0,60.0
     for _ in range(8):
