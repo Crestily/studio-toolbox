@@ -1196,3 +1196,33 @@ trend - or it is just another number whose error nobody has bounded.
 AND THE RINGS REOPEN. Every ring verdict tonight was taken with the perpendicular, which is an upper bound on the chord.
 The ring seams' curvature is small over 36 mm, so the perpendicular was CLOSE to the chord - and close is not equal. Ring
 75% may well stay closed; it will stay closed on the right quantity rather than on a quantity that happened to be near it.
+
+## 19:16 geo1's own ladder does NOT converge: the error plateaus at +17.8 per cent, so it is not a discretisation error
+
+Same cylinder, R = 10 mm, the two points held at FIXED PHYSICAL positions (x = 20 mm and x = 30 mm at +90 deg) across the
+refinement, analytic helix 18.621 mm:
+
+     64 x  20    1344 verts   geodesic 21.934 mm   error +3.313 mm  (+17.8 per cent)
+    128 x  40    5248 verts   geodesic 21.938 mm   error +3.317 mm  (+17.8 per cent)
+    256 x  80   20736 verts   geodesic 21.939 mm   error +3.318 mm  (+17.8 per cent)
+    512 x 160   82432 verts   geodesic 21.939 mm   error +3.318 mm  (+17.8 per cent)
+   1024 x 320  328704 verts   geodesic 21.939 mm   error +3.318 mm  (+17.8 per cent)
+
+A 245-FOLD REFINEMENT MOVES THE ERROR BY 0.005 mm. That is not a discretisation error and refinement will never fix it.
+
+WHY: Dijkstra on the edge graph can only travel along EDGE DIRECTIONS. On a uniformly refined quad mesh those directions are
+fixed - axial, circumferential, and one diagonal - so as the mesh refines the path converges to the length of the best broken
+line IN THOSE THREE DIRECTIONS, which is not the straight line. The mesh has an intrinsic metric that is direction-quantised,
+and the tool reports that metric. The first cylinder run (28.166 against 25.431) looked like an 11 per cent discretisation
+error only because the two points were being moved by the refinement at the same time: the indices were held fixed while the
+mesh doubled, so the axial separation shrank with every refinement and the answer was chasing a moving target. Holding the
+PHYSICAL positions still is what exposed the plateau.
+
+WHAT IT MEANS, IN THE PARENT'S OWN LAW: an instrument's error must be smaller than the effect it is asked to resolve. Here
+18 per cent of a 36 mm seam is 6.5 mm, and the effect under test is 3.75 mm. geo1 as written CANNOT answer the question, and
+no amount of mesh will make it. The fix is a continuous geodesic - fast marching across triangles, or exact polyhedral
+geodesics - not a finer edge graph.
+
+THE GENERAL LESSON, AND IT COST AN HOUR TONIGHT TO LEARN TWICE: A CONSTANT ERROR UNDER REFINEMENT IS NOT SMALL, IT IS A
+DIFFERENT QUANTITY. The perpendicular walk had no minimum in its family; the edge-graph geodesic has a minimum in a metric
+that is not the surface's. Both look like instruments, and both were measuring the instrument.
