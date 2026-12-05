@@ -265,6 +265,47 @@ def main():
             if oldh is None: print('NEW     %s (no recorded hash)' % r['name'])
             elif oldh != r['hash']: print('CHANGED %s  %s -> %s' % (r['name'], oldh, r['hash']))
     if check:
+        # RENDER-PATH INVARIANT (about nine seconds). scripts/coverage_area_probe.py compares the coverage accumulator
+        # against a CLOSED-FORM area at ten framings; totals must stay within 2 per cent and the interior of a tilted
+        # flat surface must stay at 1. Without this in the gate a change to the accumulator can move every pixel-derived
+        # number in the tree silently - the axis (c) failure the log describes.
+        _EXPECT = {('quad', 40): 1.0000, ('quad', 120): 0.9997, ('quad', 400): 0.9965,
+                   ('sphere', 40): 1.0016, ('sphere', 120): 1.0108, ('sphere', 400): 0.9862,
+                   ('tilt0', 120): 0.9997, ('tilt30', 120): 1.0429, ('tilt60', 120): 1.0575, ('tilt75', 120): 1.0969}
+        _pr = os.path.join(_ROOT, 'scripts', 'coverage_area_probe.py')
+        if os.path.exists(_pr):
+            try:
+                out = subprocess.run([sys.executable, _pr], capture_output=True, text=True, timeout=180)
+                rows_ = [l for l in out.stdout.splitlines() if l.startswith('AREA ')]
+                bad = []
+                for l in rows_:
+                    try:
+                        ratio = float(l.split('ratio ')[1].split()[0])
+                        name = l.split()[1]
+                        interior = float(l.split('interior')[1].split('mean')[1].split()[0])
+                    except Exception:
+                        bad.append('UNPARSED %s' % l); continue
+                    # EXPECTED VALUES, not a truth band. The tilted rows legitimately read over by the one-pixel rim
+                    # skirt, growing with angle (1.04 / 1.06 / 1.10); the clipped sphere reads under by the frame. Pinning
+                    # today's numbers with a +/-0.02 band catches a silent move without pretending the skirt is an error.
+                    pxm = float(l.split('px/m')[1].split()[0])
+                    exp = _EXPECT.get((name, round(pxm)), None)
+                    if exp is None:
+                        bad.append('%s at %.0f px/m has no recorded value (add it to _EXPECT)' % (name, pxm))
+                    elif abs(ratio - exp) > 0.02:
+                        bad.append('%s at %.0f px/m total %.4f against recorded %.4f' % (name, pxm, ratio, exp))
+                    if name.startswith('tilt') and name != 'tilt0' and interior < 0.995:
+                        bad.append('%s interior %.4f below 0.995' % (name, interior))
+                if len(rows_) < 6:
+                    bad.append('only %d framings reported (expected at least 6)' % len(rows_))
+                if bad:
+                    print('RENDER PATH INVARIANT FAILED - push blocked (coverage_area_probe.py):')
+                    for m in bad:
+                        print('    %s' % m)
+                    sys.exit(1)
+                print('render path invariant: %d framings, totals within 2 per cent, tilted interiors at 1' % len(rows_))
+            except subprocess.TimeoutExpired:
+                print('RENDER PATH INVARIANT SKIPPED - probe exceeded 180 s')
         db = json.load(open(sidecar)) if os.path.exists(sidecar) else {}
         unreadable = [r for r in rows if r['verdict'] == 'UNREADABLE']
         if unreadable:

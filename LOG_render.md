@@ -211,3 +211,40 @@
 - THE 0 DEGREE ROW IS A LAW. A one-pixel rim is invisible on an axis-aligned edge and appears the moment the edge is not axis-aligned: predicted 3.3 per cent of skirt at 0 deg, observed 0.9997. A TEST ON AN AXIS-ALIGNED CASE WILL REPORT NO RIM AND BE CONFIDENTLY WRONG. (Fourth instance tonight of a case that could not make its instrument fail, and it was hiding inside a sweep that otherwise worked.)
 - THIRD MEMBER OF THE PROBE-FAULT FAMILY: A STATISTIC THAT INCLUDES THE BOUNDARY CANNOT MEASURE THE INTERIOR. A 3x3 erosion of a circle still keeps near-rim pixels where coverage is legitimately partial, so the sphere's interior mean measured how much rim the erosion left behind, not how much interior was missing. Beside it: a quad wound the wrong way reports coverage 0.0 and looks like a total failure; a formula that does not know about the frame reads a clip as a coverage fault.
 - NEXT RUN, in this order: (1) pin the coverage path in every scene with a pixel-derived number and list them; (2) flip the default; (3) RE-RENDER rather than patch, and take the numbers from the re-rendered pictures, not the old ones; (4) add scripts/coverage_area_probe.py to the gate - ten framings in about 9 s, cheap enough to run on every change.
+
+## PIN LIST: which numbers in the tree are pixel-derived, and which scripts pin the render path
+Surveyed every file that calls render_parts (grep render_parts(, --include=*.py, 24 files). "Pins" means the file names
+subpixel_coverage explicitly; "inherits" means the number it prints moves the day the default flips.
+
+MEASURING SCRIPTS THAT INHERIT (each prints a number that is on, or feeds, a sheet):
+- scripts/wire_width_probe.py - the thin-feature footer's 2.1x / 5.0x ink widths
+- scripts/tube_width_probe.py - tube ink widths
+- scripts/speck_detect.py, scripts/probe_specks.py - speck counts (the mottling measurement)
+- scripts/eye_luma.py, scripts/eye_read.py - luma read off a render
+- scripts/pitch_grain_test.py - grain against point pitch
+- scripts/slab_edge_test.py - edge banding
+- scripts/projected_ab.py, scripts/projected_ab_npz.py - projected-area A/B
+- scripts/ortho_sheet.py - scale bars on sheets
+RENDER-ONLY, INHERITS (no number printed, but a sheet picture is): scripts/render_parts.py, render2.py, render_calla.py,
+render_flower.py, render_flower_raw.py, render_points_flat.py, fox_render.py.
+PINS TODAY: core/shade1.py, scripts/subpixel_probe.py, subpixel_profile.py, tower_thin_proof.py, coverage_ledger.py,
+coverage_area_probe.py.
+
+THE PIN, mechanically, before the default flips: at the top of each inheriting script,
+    _pin = shade1.render_parts
+    def _pinned(*a, **k):
+        k['subpixel_coverage'] = False      # every number this script prints is pixel-derived; name the path here
+        return _pin(*a, **k)
+    shade1.render_parts = _pinned
+That is identical to today's behaviour (the default is False) and keeps those numbers fixed when the default changes.
+A scene that does not pin it cannot claim a pixel-derived number afterwards.
+
+## GATE: the accumulator cannot move silently (scripts/gate.py --check, about 14 s)
+- --check now runs scripts/coverage_area_probe.py and blocks the push if any framing's total moves more than 0.02 from its recorded value, if a framing has no recorded value, if fewer than six framings report, or if a tilted flat surface's interior drops below 0.995. Recorded: quad 1.0000 / 0.9997 / 0.9965, sphere 1.0016 / 1.0108 / 0.9862, tilt 0.9997 / 1.0429 / 1.0575 / 1.0969.
+- Those recorded values are EXPECTED, not TRUE: the tilted rows carry the one-pixel rim skirt by design and the clipped sphere carries the frame. The band catches a silent move without pretending the skirt is an error.
+
+## SECOND REASON TO SWITCH (main, 5:12 PM): the current path cannot render a sparse cloud at high zoom
+- Buildings' detail camera on the tower's opening (fov 0.12 deg from 2400 m, a 2.4 x 1.2 m opening filling a 4.2 m frame, SPS 0.10) gives a field of separated dots with no surface. Measured splat radius median 4.0 px, p95 4.0, max 5.0 - essentially CONSTANT - while the point spacing at that magnification is 21 px. The radius is capped, and a cap cannot fill a cloud five times coarser than itself.
+- The cap is right in the regime it was written for (unbounded splats swallow thin features, which is the 2.1x / 5.0x widening in the footer) and wrong in the other - the same shape as the rim, correct in one regime and wrong in the other.
+- STATED BOUND: the current path cannot render a subject whose point spacing exceeds about eight splat radii. That is a bound on what ANY render in this tree can show, not just the tower's opening.
+- THE ACCEPTANCE TEST after the switch: a detail render at high zoom on a sparse cloud (21 px spacing, 4 px cap). A synthetic quad at 120 px/m cannot distinguish the two paths, because there the splat already matches the spacing. If the coverage path fills that frame it is working; if it does not, the cap is still binding somewhere in the assignment.
