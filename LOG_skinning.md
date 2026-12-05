@@ -3537,3 +3537,43 @@ NOTE ON SCOPE, carried in ungated_commits.json in the same words: the register i
 NO repo-wide answer to "which commits are ungated" in it - only a per-task answer. A repo-wide view is the union of every
 task's path set, which is the toolbox owner's to compose. A zero from scripts/check_ungated.py is a statement about the
 skinning task's commits since the frontier, not about the repository.
+
+## 2026-12-05 02:10 - THE TAIL, AND WHAT REPLACES IT: the frontier belongs in a tag, not in a file
+
+THE DEFECT IN THE MECHANISM ABOVE, found by using it. The ungated record keeps its frontier in a FILE
+(ungated_commits.json). A file only moves when something commits it, so every gated push needs a SECOND commit whose
+entire content is bookkeeping, and whose only job is to make the checker return zero. That is ceremony, and ceremony that
+exists solely to make a checker green is the first thing skipped by whoever is in a hurry - at which point the zero stops
+meaning anything and the register is decorative. Advancing the frontier inside the body commit was rejected earlier and
+correctly: the file would then claim gating BEFORE the run, and a red run would leave a lie in the record.
+
+THE DESTINATION: A FRONTIER IS A FACT ABOUT A COMMIT, AND GIT ALREADY ATTACHES FACTS TO COMMITS WITHOUT MOVING HISTORY.
+Tag the commit whose tree passed the gates - annotated, with the units and the tree stamp in the message:
+    git tag -a gated/2026-12-05T02-06 -m "mesh pin1 pin2 pin3 green; tree stamp 527aabd0" <commit>
+    git push origin --follow-tags
+and the frontier is the newest such tag:
+    git for-each-ref --sort=-creatordate --format='%(refname:short) %(objectname:short)' 'refs/tags/gated/*' | head -1
+What that buys, in the order it matters:
+  1. NOTHING IS COMMITTED TO RECORD A GATE RUN, so there is no tail and no bookkeeping commit to skip.
+  2. THE TAG NAMES A COMMIT, so it cannot be ambiguous about which tree it describes the way a stamp file can - the
+     .git/studio_gate_stamp is one value for a clone, and it is overwritten by the next run.
+  3. THE RECORD IS IN THE REPOSITORY'S OWN HISTORY: auditable with git tag and git log, and it travels on fetch and push
+     like any other ref, so a fresh clone sees which commits were gated without reading a paragraph or a JSON file.
+  4. A RED RUN LEAVES NO TAG. The tag is created after the run rather than inside the commit the run was about, which is
+     the property the file-based frontier was protecting when it refused to advance inside the body commit - and a tag
+     protects it better, because there is no window in which the record exists before the evidence does.
+
+THE TAG'S OWN WEAKNESS, stated because a replacement that hides its cost is not a replacement: a tag can be deleted or
+force-moved, and it is only as trustworthy as the repository's protection against retagging. The file's weakness was
+ceremony; the tag's is mutability. Mitigations, in order: tags are visible in every clone and in the remote's refs, so a
+moved tag is an auditable event rather than a silent edit; a deleted gated/* tag is detectable by comparing a clone's
+tags against the register file's last_gated_commit; and the file can be kept as that cross-check rather than as the
+frontier.
+
+MIGRATION, one step and reversible: when the first gated/* tag exists, the CHECKER reads the tag as the frontier and the
+file's last_gated_commit only as a fallback for a clone that has not fetched tags. The path scoping stays exactly as it is
+- a tag says a tree passed, not which task's paths are in scope, and the scope is what makes the answer a per-task answer
+rather than a false repo-wide one.
+
+WHO OWNS IT: standardising tags across tasks is the toolbox owner's call, not this task's. This entry records the
+destination and the reasons, and leaves the file-based mechanism working until that call is made.
