@@ -1,21 +1,21 @@
 PLUMB, cell 0.50 m / 20 bands
    module rule: perimeter 90.783 m, n 45, module 2.0174 m (+0.87% of 2.00), seam pier 0.900 m, stretched mode, residue at nominal 1.683 m
    ring placements: 20 near + 20 far = 40 of 45 ring openings; 8 wrap past the flat run, worst 1.774 m (22 deg, 25.5% of the 6.955 m corner arc)
-  drum 0: 20 near + 20 far ring placements over 2 rows, plumb-vs-normal worst 20.19 deg, closest pair 2.00 m, cut+hollow 8.2 s, faces 28620, volume 601.40 m3 of solid 4472.49, closed True manifold True components 1
+  drum 0: 20 near + 20 far ring placements over 2 rows, plumb-vs-normal worst 20.19 deg, closest pair 2.00 m, cut+hollow 8.3 s, faces 28620, volume 601.40 m3 of solid 4472.49, closed True manifold True components 1
    rows at z 1.58, 3.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
    module rule: perimeter 74.541 m, n 37, module 2.0146 m (+0.73% of 2.00), seam pier 0.900 m, stretched mode, residue at nominal 1.441 m
    ring placements: 16 near + 16 far = 32 of 37 ring openings; 8 wrap past the flat run, worst 1.152 m (19 deg, 20.2% of the 5.711 m corner arc)
-  drum 1: 16 near + 16 far ring placements over 2 rows, plumb-vs-normal worst 23.56 deg, closest pair 2.13 m, cut+hollow 5.9 s, faces 22892, volume 432.43 m3 of solid 3015.28, closed True manifold True components 1
+  drum 1: 16 near + 16 far ring placements over 2 rows, plumb-vs-normal worst 23.56 deg, closest pair 2.13 m, cut+hollow 6.1 s, faces 22892, volume 432.43 m3 of solid 3015.28, closed True manifold True components 1
    rows at z 9.58, 11.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
    module rule: perimeter 58.295 m, n 29, module 2.0102 m (+0.51% of 2.00), seam pier 0.900 m, stretched mode, residue at nominal 1.195 m
    ring placements: 14 near + 12 far = 26 of 29 ring openings; 6 wrap past the flat run, worst 1.535 m (25 deg, 34.4% of the 4.467 m corner arc)
-  drum 2: 14 near + 12 far ring placements over 2 rows, plumb-vs-normal worst 24.34 deg, closest pair 1.97 m, cut+hollow 4.2 s, faces 18078, volume 289.28 m3 of solid 1844.20, closed True manifold True components 1
+  drum 2: 14 near + 12 far ring placements over 2 rows, plumb-vs-normal worst 24.34 deg, closest pair 1.97 m, cut+hollow 4.1 s, faces 18078, volume 289.28 m3 of solid 1844.20, closed True manifold True components 1
    rows at z 17.58, 19.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
    module rule: perimeter 42.050 m, n 21, module 2.0024 m (+0.12% of 2.00), seam pier 0.900 m, stretched mode, residue at nominal 0.950 m
    ring placements: 8 near + 10 far = 18 of 21 ring openings; 2 wrap past the flat run, worst 0.806 m (19 deg, 25.0% of the 3.223 m corner arc)
-  drum 3: 8 near + 10 far ring placements over 2 rows, plumb-vs-normal worst 17.84 deg, closest pair 2.23 m, cut+hollow 2.0 s, faces 12512, volume 174.53 m3 of solid 959.63, closed True manifold True components 1
+  drum 3: 8 near + 10 far ring placements over 2 rows, plumb-vs-normal worst 17.84 deg, closest pair 2.23 m, cut+hollow 2.2 s, faces 12512, volume 174.53 m3 of solid 959.63, closed True manifold True components 1
    rows at z 25.58, 27.98 = 0.198 / 0.498 of the drum height; top opening edge 3.12 m below the overhang above = 1.30 row cells  (parapet clears one cell)
-  total: 116 openings, 20.8 s, merged 82102 faces 1497.64 m3 closed True manifold True, 4 separate drums
+  total: 116 openings, 21.1 s, merged 82102 faces 1497.64 m3 closed True manifold True, 4 separate drums
 CELL-SIZE CONTROL skipped: one build in this run
 CELL-SIZE CONTROL
   drum 0: volume 601.40 vs 601.40 m3 (0.00% apart), faces 28620 vs 28620, closed True/True, manifold True/True, openings 40 vs 40, columns 6 vs 6
