@@ -779,3 +779,16 @@ The wall is declared 0.350 m. Every one of the five sits within 0.35 to 0.48 m o
 hollow's own skin. So the frame is world, no conversion is needed before the location run, and the place to look is the inward offset surface -
 which is the surface the scene builds by a normal offset, and the surface whose triangles the boolean has already been shown to move at a 0.52 mm weld.
 The corner figures are approximate to a few centimetres (the ray meets the rounded corner at a 0.50 m step), which does not change the reading.
+
+### The inner-offset hypothesis tested and REFUTED on curvature, CONFIRMED on location
+Hypothesis: an inward normal offset folds where the offset distance exceeds the local radius of curvature. Measured corner radii (plan corner
+radius c = 0.18 x 2 x half width, at each drum's mid height): drum 0 4.32 m, drum 1 3.55 m, drum 2 2.77 m, drum 3 2.00 m - 12.3x to 5.7x the
+0.350 m wall. The wall has 6 to 12 times more room than it needs at the tightest curvature in the plan, so NO corner radius is under the wall and
+the offset-exceeds-curvature explanation is FALSE for this body. That is a clean refutation and it cost one arithmetic line.
+Where the folds actually are, over the whole 659: 54.0 per cent on a corner fillet, 46.0 per cent on a flat run - NOT concentrated at the corners,
+which is the second prediction the curvature hypothesis needed and did not get. Of the 356 fillet folds, 155 of 159 binned sit in the 67.5 to 90 deg
+slice, i.e. at the TANGENT SEAM where the fillet meets the flat run, not at the middle of the fillet.
+Across the wall: 0 outside, 11 (1.7 per cent) within 0.05 m of the outer face, 0 in the wall body (0.05 to 0.30), 311 (47.2 per cent) at the inner
+face (0.30 to 0.40), 337 (51.1 per cent) past it on the hollow side; median depth 0.401 m against a 0.350 m wall. So the whole population lives on
+the inner surface or just inside it, spread between the fillet tangent seams and the flat runs, with nothing on the outer face.
+Next: the location run goes to the tangent seams and the flat runs of the inner surface, not to the fillet middles and not to the twist.

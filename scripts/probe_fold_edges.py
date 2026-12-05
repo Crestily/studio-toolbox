@@ -38,6 +38,56 @@ rows_z = np.array([8.0 * k + z for k in range(4) for z in (1.58, 3.98)])
 near = np.min(np.abs(Zs[:, None] - rows_z[None, :]), axis=1)
 print('  fold edges within 0.15 m of a row height: %d of %d (%.1f per cent); within 0.30 m: %d (%.1f per cent)'
       % (int((near < 0.15).sum()), len(Zs), 100.0 * (near < 0.15).mean(), int((near < 0.30).sum()), 100.0 * (near < 0.30).mean()), flush=True)
+# INNER FACE ATTRIBUTION: where each fold edge sits across the wall at its own direction and height.
+def wall_radius(x, y, z):
+    k = min(3, int(z // 8.0)); f = 1.0 - g['TAPER'] * (z - 8.0 * k) / 8.0
+    half = (g['W0'] - g['SETBACK'] * k) * f
+    P = g['plan_u'](half, g['CR'] * 2 * half, 0.50); Q = np.r_[P, P[:1]]
+    a0 = np.radians(g['TWIST'] * z / 8.0); c, s0 = np.cos(-a0), np.sin(-a0)
+    d = np.array([x * c - y * s0, x * s0 + y * c]); d = d / max(np.linalg.norm(d), 1e-12)
+    best = 0.0
+    for i in range(len(Q) - 1):
+        a = Q[i]; e = Q[i + 1] - Q[i]
+        MM = np.array([[d[0], -e[0]], [d[1], -e[1]]])
+        if abs(np.linalg.det(MM)) < 1e-12: continue
+        t, u = np.linalg.solve(MM, a)
+        if 0 <= u <= 1 and t > 0: best = max(best, t)
+    return best
+depth = np.array([wall_radius(m[0], m[1], m[2]) - float(np.hypot(m[0], m[1])) for m in M[over]])
+wall = 0.350
+print('  depth inside the outer wall for the %d fold edges: min %.3f, 10%% %.3f, median %.3f, 90%% %.3f, max %.3f m (wall declared %.3f)'
+      % (len(depth), depth.min(), np.percentile(depth, 10), np.median(depth), np.percentile(depth, 90), depth.max(), wall), flush=True)
+buckets = [('outside the wall (<0)', (depth < 0).sum()), ('0 to 0.05 m in (outer face)', ((depth >= 0) & (depth < 0.05)).sum()),
+           ('0.05 to 0.30 m in (wall body)', ((depth >= 0.05) & (depth < 0.30)).sum()),
+           ('0.30 to 0.40 m in (INNER face, wall %.2f)' % wall, ((depth >= 0.30) & (depth < 0.40)).sum()),
+           ('0.40 m or more in (hollow side)', (depth >= 0.40).sum())]
+for name, cnt in buckets:
+    print('    %-42s %4d  (%.1f per cent)' % (name, int(cnt), 100.0 * cnt / len(depth)), flush=True)
+# CORNER ATTRIBUTION: is each fold edge on a corner fillet or on a flat run? The plan is a rounded square: half width h(z),
+# corner radius c = CR * 2 * h(z). Undo the twist and the taper, then ask which part of the plan the midpoint sits over.
+print('  corner radius against the wall, per drum: ', end='', flush=True)
+for k in range(4):
+    half = (g['W0'] - g['SETBACK'] * k) * (1.0 - g['TAPER'] * 0.5)
+    print('drum %d %.2f m (%.1f x the 0.350 m wall); ' % (k, g['CR'] * 2 * half, g['CR'] * 2 * half / 0.350), end='', flush=True)
+print('', flush=True)
+corner = 0; flat = 0; arc_s = []
+for m in M[over]:
+    x, y, z = float(m[0]), float(m[1]), float(m[2])
+    k = min(3, int(z // 8.0)); f = 1.0 - g['TAPER'] * (z - 8.0 * k) / 8.0
+    half = (g['W0'] - g['SETBACK'] * k) * f; c = g['CR'] * 2 * half
+    a0 = np.radians(g['TWIST'] * z / 8.0); cc, ss = np.cos(-a0), np.sin(-a0)
+    qx, qy = (x * cc - y * ss) / half, (x * ss + y * cc) / half
+    cn = 1.0 - g['CR'] * 2  # corner centre, in units of the half width
+    d = np.hypot(abs(qx) - cn, abs(qy) - cn)
+    if d <= g['CR'] * 2 * 1.02:   # within the fillet band
+        corner += 1; arc_s.append(np.degrees(np.arctan2(abs(qy) - cn, abs(qx) - cn)))
+    else:
+        flat += 1
+print('  fold edges on a corner fillet: %d (%.1f per cent); on a flat run: %d (%.1f per cent)'
+      % (corner, 100.0 * corner / (corner + flat), flat, 100.0 * flat / (corner + flat)), flush=True)
+if arc_s:
+    h_, e_ = np.histogram(np.array(arc_s), bins=[0, 22.5, 45, 67.5, 90.01])
+    print('  of the corner folds, by position along the fillet arc (0 to 90 deg): %s' % h_.tolist(), flush=True)
 for i in np.argsort(-ang)[:6]:
     m = 0.5 * (Vw[ks[pairs][i, 0]] + Vw[ks[pairs][i, 1]])
     print('  sharpest %.1f deg at (%.2f, %.2f, %.2f)' % (ang[i], m[0], m[1], m[2]), flush=True)
