@@ -865,6 +865,10 @@ def _tri_overlap_area(V, t1, t2, tol):
     u = u / lu; w = np.cross(nh, u)
     q2 = np.stack([(q - q[0]) @ u, (q - q[0]) @ w], -1)
     if (q2[1, 0] - q2[0, 0]) * (q2[2, 1] - q2[0, 1]) - (q2[1, 1] - q2[0, 1]) * (q2[2, 0] - q2[0, 0]) < 0: q2 = q2[::-1]
+    # THE SIDE THRESHOLD IS ZERO, NOT tol (measured 3:48 AM). Using the pass's tol as the half-plane threshold makes the clip
+    # meaningless whenever the face is small compared with tol: on fin's slivers (measure 3.886e-09, tol about 4e-05) every piece
+    # passed every half-plane and "coverage" came out at 3.357e-06 - 860 times the face's own measure - which then exempted the
+    # loss. The clipping is exact float arithmetic; tol belongs to the coplanarity test above and nowhere else.
     pts = list(np.stack([(t - q[0]) @ u, (t - q[0]) @ w], -1))
     for k in range(3):
         if not pts: return 0.0
@@ -874,8 +878,8 @@ def _tri_overlap_area(V, t1, t2, tol):
             pt = pts[i]; rt = pts[(i + 1) % len(pts)]
             sp = (b[0] - a[0]) * (pt[1] - a[1]) - (b[1] - a[1]) * (pt[0] - a[0])
             sr = (b[0] - a[0]) * (rt[1] - a[1]) - (b[1] - a[1]) * (rt[0] - a[0])
-            if sp >= -tol: out.append(pt)
-            if (sp > tol and sr < -tol) or (sp < -tol and sr > tol):
+            if sp >= 0.0: out.append(pt)
+            if (sp > 0.0 and sr < 0.0) or (sp < 0.0 and sr > 0.0):
                 out.append(pt + (sp / (sp - sr)) * (rt - pt))
         pts = out
     if len(pts) < 3: return 0.0
@@ -940,7 +944,8 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         _tj['splits'] += int(found)
         if not found:
             _tj['exit'] = 'no-splits-found'; break
-        keep = np.ones(len(F), bool); _pieces_all.extend(new); new = []; new_face = []   # new_face: the face each entry of `new` was cut from, so the pieces a single face contributed can be identified and rolled back together; _pieces_all: every piece any earlier round of this pass added, so a tiling partner from an earlier round is in scope
+        keep = np.ones(len(F), bool); _pieces_all.extend(new); new = []; new_face = []
+        _kid = np.nonzero(keep)[0]; _BP = V[F[_kid]] if len(_kid) else np.zeros((0, 3, 3)); _Blo = _BP.min(1) if len(_BP) else None; _Bhi = _BP.max(1) if len(_BP) else None   # _kid hoisted with the boxes: keep changes during the round (drops), so re-deriving it per face would misalign index and box   # the kept faces' coordinates and boxes, hoisted once per round: the coverage test below runs per lost face and must not rebuild them   # new_face: the face each entry of `new` was cut from, so the pieces a single face contributed can be identified and rolled back together; _pieces_all: every piece any earlier round of this pass added, so a tiling partner from an earlier round is in scope
         for f in splits: keep[f] = False
         # A SPLIT MUST NOT EMIT A TRIANGLE THAT ALREADY EXISTS. Measured 6:09 PM: this function took the 2 over-used edges the weld leaves
         # and produced 104, every one a same-direction doubling, and the duplicate-triple filter downstream then deleted BOTH copies of
@@ -1106,16 +1111,17 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     # same scope error as the per-round check, one level up: a tiling partner added by an EARLIER PASS is on the body
                     # and is not in this pass's pieces). Candidates are the body as it stands at this moment - the kept faces plus the
                     # pieces this round has added so far - and the face itself is excluded by triple.
-                    _body = np.vstack([F[keep], np.asarray(new, np.int64).reshape(-1, 3)]) if len(new) else F[keep]
-                    _body = _body[[tuple(sorted(int(x) for x in t)) != tuple(sorted(int(x) for x in F[f])) for t in _body]]
-                    if len(_body):
-                        _Pall = V[np.asarray(_body, np.int64)]
-                        _plo = _Pall.min(1); _phi = _Pall.max(1)
-                        _flo = _p.min(0); _fhi = _p.max(0)
-                        _cand = np.nonzero(((_phi >= _flo - tol) & (_plo <= _fhi + tol)).all(1))[0]
+                    # The kept faces are hoisted once per round (_BP/_Blo/_Bhi); the pieces this round has added so far are few and are
+                    # tested directly. The face itself cannot be among them: it is scheduled, so keep[f] is False.
+                    _flo = _p.min(0); _fhi = _p.max(0)
+                    if len(_BP):
+                        _cand = np.nonzero(((_Bhi >= _flo - tol) & (_Blo <= _fhi + tol)).all(1))[0]
                         for _j in _cand:
-                            _o = _tri_overlap_area(V, _body[_j], F[f], tol)
+                            _o = _tri_overlap_area(V, F[_kid[_j]], F[f], tol)
                             if _o > 0.0: _tiled += _o; _npz += 1
+                    for _tr in new:
+                        _o = _tri_overlap_area(V, _tr, F[f], tol)
+                        if _o > 0.0: _tiled += _o; _npz += 1
                 _is_tiled = _meas > 0.0 and _tiled >= (1.0 - 1e-9) * _meas
                 if _is_tiled: _exempt = 'tiled_by_pass_pieces'
                 elif _why_f and all(w == 'dupe_key' for w in _why_f): _exempt = 'duplicate'
