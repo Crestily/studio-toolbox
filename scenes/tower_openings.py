@@ -206,7 +206,7 @@ def ring_placements(k, rm, rows_z, turn, phase=0.0):
 
 
 
-def build(plan_step, nv, axis):
+def build(plan_step, nv, axis, phase=0.0):
     """Four drums, each: solid -> openings cut in -> hollowed. Returns the merged body and one report line per drum."""
     global PLAN_STEP
     PLAN_STEP = plan_step
@@ -222,7 +222,7 @@ def build(plan_step, nv, axis):
         gf = S.face_array(Vo, Fo, side=side_dir(k), spacing=SPACING, **kw)          # kept for its report only: rows, coverage, gap
         gb = S.face_array(Vo, Fo, side=side_dir(k, 180.0), spacing=SPACING, **kw)
         _rz = [k * DRUM_H + U0 * SPACING[0] + i * SPACING[0] for i in range(ROWS)]
-        _mn, _in = ring_placements(k, _rm, _rz, 0.0); _mf, _if = ring_placements(k, _rm, _rz, 180.0)
+        _mn, _in = ring_placements(k, _rm, _rz, 0.0, phase * _rm['module']); _mf, _if = ring_placements(k, _rm, _rz, 180.0, phase * _rm['module'])
         mats = np.array(_mn + _mf) if (_mn or _mf) else np.zeros((0, 4, 4))
         cut = [(Vb @ M[:3, :3].T + M[:3, 3], Fb) for M in mats]
         t0 = time.time()

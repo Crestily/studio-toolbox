@@ -11,6 +11,15 @@ drum_plan, prism, ring_placements = g['drum_plan'], g['prism'], g['ring_placemen
 OPEN, SPACING, WALL, ROWS, U0 = g['OPEN'], g['SPACING'], g['WALL'], g['ROWS'], g['U0']
 B, inner_prism, ND, DRUM_H, Vb, Fb = g['B'], g['inner_prism'], g['ND'], g['DRUM_H'], g['Vb'], g['Fb']
 
+def scene_build():
+    """The SAME call the sheet makes: build(0.50, 20, 'plumb') from the scene itself, not a re-implementation of it."""
+    src2 = open('scenes/tower_openings.py').read()
+    g2 = {'__file__': os.path.join(ROOT, 'scenes/tower_openings.py'), '__name__': 'head2'}
+    exec(compile(src2[:src2.index("os.makedirs('scenes/renders'")], 'head2', 'exec'), g2)
+    body, rows = g2['build'](0.50, 20, 'plumb')
+    mm = FC.Mesh(np.asarray(body[0], float), np.asarray(body[1])); si = B.self_intersection_report(body)
+    return int(mm.n_nonmanifold_edges), si['n_duplicate_faces'], len(body[1]), sum(r['near'] + r['far'] for r in rows)
+
 def build_at(phase):
     meshes = []
     for K in range(ND):
@@ -27,6 +36,10 @@ def build_at(phase):
     mm = FC.Mesh(np.asarray(body[0], float), np.asarray(body[1])); si = B.self_intersection_report(body)
     return int(mm.n_nonmanifold_edges), si['n_duplicate_faces'], si['n_crossing_pairs'], len(body[1])
 
+if sys.argv[1:] == ['scene']:
+    t0 = time.time(); nm_, dup, nf, np_ = scene_build()
+    print('SCENE build(0.50, 20, plumb): welded non-manifold %d | duplicate faces %d | faces %d | placements %d  (%.0f s)' % (nm_, dup, nf, np_, time.time()-t0), flush=True)
+    sys.exit(0)
 for ph in [float(a) for a in sys.argv[1:]]:
     t0 = time.time(); nm_, dup, cr, nf = build_at(ph)
     print('phase %.2f of the module: welded non-manifold %d | duplicate faces %d | crossing %d | faces %d  (%.0f s)' % (ph, nm_, dup, cr, nf, time.time()-t0), flush=True)

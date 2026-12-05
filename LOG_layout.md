@@ -691,3 +691,13 @@ FIRST TWO POINTS OF THE PHASE SWEEP AT A FIXED MODULE (`scripts/probe_phase_swee
   phase 0.50: welded non-manifold 4 | duplicate faces 10 | crossing 0 | 82,054 faces  (48 s)
 So the count does move with the phase at a fixed module, and it is not 0 at either of these two. OPEN DISCREPANCY: the probe reads 1 at phase
 0.00 where the sheet reads 2, on what should be the same configuration - to be resolved before the sweep is quoted as a table.
+
+### The 1-against-2 was two subjects, not two numbers
+`scripts/probe_phase_sweep.py scene` calls the SCENE'S OWN `build(0.50, 20, 'plumb')` and reads the welded merged body exactly as the sheet does:
+welded non-manifold 2, duplicate faces 12, 82,102 faces, 116 placements - the sheet's numbers, reproduced from the sheet's own code path. The
+sweep's re-implementation of that path reads 1 non-manifold, 6 duplicates and 82,088 faces on the same nominal configuration: 14 faces fewer,
+so it is a different body, and its phase numbers describe that body and not the sheet's. A shared name is not a shared object - the lesson of
+tonight, twice. FIX: `build()` now takes `phase=0.0` and passes it to `ring_placements`, so the sweep can call the scene's own build with a
+phase instead of re-implementing it. The sweep is not quotable until it does.
+WHAT IS ALREADY ESTABLISHED, and it is a refutation rather than a partial table: at a fixed module the welded count moves with the phase
+(0.00 -> 1, 0.50 -> 4 on the probe's body) and is not 0 at either point, so the phase alone does not clear the defect.
