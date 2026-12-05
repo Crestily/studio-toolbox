@@ -606,3 +606,17 @@ registered.
 And the limit, stated so nobody mistakes the registry for a safety net: it is a REGISTER OF CLAIMS, NOT A PROOF. The rot check
 catches a stale green; nothing catches a dishonest reason. That is acceptable because a bad reason is visible in review while an
 unrun test is not - but it means a line in the file is a claim its owner makes, and review is where it is checked.
+
+## A counter that reports zero of zero is not reporting a clean file
+
+`core/test_cellalign.py` has no counted check sites: its checks are `ok &= good` expressions, not `assert` statements and not `chk(...)`
+calls. An instrument that counts assertions reports it as `0 checks, 0/0 sites`, which reads exactly like a file where everything
+ran and nothing failed. IT IS THE OPPOSITE: it is a file the instrument cannot see.
+
+The rule: ZERO SITES IS A REFUSAL OR A NAMED EXCEPTION, NEVER A PASS. A file the counter cannot see appears on an explicit list with
+its style named - `expression style: ok &= <cond>` for test_cellalign - so that "0 of 0" can never be read as green again. The
+named-exception list is the honest form of the asymmetry `expected_red.txt` already carries: it says what the instrument does not
+cover, in the same place a reader looks for what it does.
+
+The same rule governs the files it CAN see but only partly: a site the source contains and the run never reaches is a finding, not a
+pass, and it is printed per file (`N checks, M of K sites never ran`) whether or not it refuses the push yet.
