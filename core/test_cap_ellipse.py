@@ -121,9 +121,14 @@ try:
         C.SWEEP_TIP_SEARCH = 'cone'
         b = C.sweep_field(ctrl, sec, ds=0.004, cap='round', cap_follow=True)(Q)
         fin = np.isfinite(a) & np.isfinite(b) & (np.abs(a) < 1e8) & (np.abs(b) < 1e8)
-        chk('the cone gate and the golden search give the SAME field as the shipped search (%s, %d points)' % (nm, int(fin.sum())),
-            float(np.max(np.abs(a[fin] - b[fin]))) == 0.0 and int((np.sign(a[fin]) != np.sign(b[fin])).sum()) == 0,
-            '%.6f mm' % (1000 * float(np.max(np.abs(a[fin] - b[fin])))))
+        _d = 1000 * float(np.max(np.abs(a[fin] - b[fin])))
+        # THIS PIN USED TO ASSERT THE TWO WERE IDENTICAL, AND IT PASSED - because both branches were DISCARDING the tip search's
+        # answer (5a3116d dropped the assignment when it wrapped the block). Two paths that share a fault agree about the fault.
+        # With the answer applied they part company, and the gap is the CONE GATE's excluded population: points inside the cap
+        # height that sit more than half a cap depth outside the SCALED outline, and points past the tip beyond 1.5 cap depths,
+        # keep the cheap first-order form. So the pin now states the measured disagreement, which is why 'full' is the default.
+        chk('the cone gate is NOT the same field as the shipped gate once the tip correction is applied (%s, %d points)' % (nm, int(fin.sum())),
+            _d > 5.0, '%.3f mm apart' % _d)
 finally:
     C.SWEEP_TIP_SEARCH = _keep_tip
 

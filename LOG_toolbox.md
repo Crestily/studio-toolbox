@@ -622,3 +622,41 @@ AND THAT NARROWS THE HORSE'S 54 um AGAIN: the pin already asserts that 'full' an
 sign flips), so the tip search cannot be the cause either. What is left is the readout's own configuration - cell, box, a cell size a
 commit changed - or a caller in the scene that takes the seed=0 path and therefore the geometry branch. The run itself is still owed
 and the next one starts there, with SWEEP_TIP=full pinned at both ends.
+
+## 17:10 - THE TIP SEARCH'S ANSWER WAS BEING THROWN AWAY, and the horse's 54 um was that, not the gate
+`capd[nz2] = np.where(gm < 0, -1.0, 1.0) * np.hypot(gm, e2 - ca2 * tm)` was added by 97d0975 with the ternary search that killed the
+39 mm tail. 5a3116d wrapped the search body in `if _TIP == 'full': ... else: <golden section>` and DID NOT CARRY THAT STATEMENT INTO
+EITHER BRANCH. `git log -S 'capd[nz2]'` shows it in no version on main since. So for three commits the gate ran, the search ran, tm
+and gm were computed, and the answer was discarded: near the tip the field was the cheap first-order form, which is the 39 mm error
+the search exists to remove. Nothing errored, nothing warned, and the only trace was a number slightly wrong in a way that looks
+like a property of the object.
+FOUND BY THE PINNED CROSS-COMMIT RUN, with the configuration printed at both ends and ONE readout at both ends (the shipped readout
+changed its own y-sampling between these commits - 4 mm half-width at 0.02 mm steps -> 0.5 mm at 0.002 mm - so two numbers from each
+commit's own copy were two instruments):
+  74391f2  h=0.0100 cap='round' SWEEP_CAP_LIMIT=1 (scene)  no cap_follow  no SWEEP_TIP_SEARCH
+           narrowest 0.000021 m at (0.9400,0.0790,1.5600); 28 of 169 lines; 0.000045 m along the gradient normal
+  5a3116d  same config, cap_follow present, SWEEP_TIP=full
+           narrowest 0.000075 m at (0.9400,0.0790,1.5550); 27 of 169 lines; 0.000094 m along the normal
+Config identical, number different: a code difference inside 5a3116d. The two-sided gate was ruled out by reading the code, not by
+argument - on the 'full' path the gate is character-for-character 74391f2's, and the ternary is the same 24 iterations.
+THE RESTORE ALONE IS NOT THE REPAIR. With the assignment back, the apex reads INSIDE: the sign was taken from `gm`, the section
+distance at the height where the minimum was found, and a point above the apex is inside every smaller outline on the way up, so
+0.5 mm past the tip on the axis read -8.9 mm and the cap appeared to close 9 mm late. THE SIGN MUST COME FROM THE POINT'S OWN
+HEIGHT: inside the cap the boundary at height e is the outline scaled by sc(e), and a point with tt >= 1 is outside whatever it sits
+inside. Both geometry pins in test_cap_ellipse failed with the bare restore and pass with the sign taken that way.
+AND WITH THE ANSWER APPLIED, THE CONE PATH IS NOT EQUIVALENT TO 'full': 28.37 mm on the fat n=5 w/h 4 section (75,395 points) and
+17.11 mm on the thin one. The cone gate excludes points inside the cap height that are more than half a cap depth outside the SCALED
+outline, and points past the tip beyond 1.5 cap depths, and those keep the cheap form. That is the same defect class as the 39 mm
+tail: a gate keyed on the point's own height excludes points whose nearest surface is at ANOTHER height. So the default goes back to
+'full', 'cone' stays as an A/B with its measured error stated, and the pin that used to assert the two were identical now asserts
+they are NOT - it passed before because BOTH branches were discarding the correction.
+MEASURED AFTER THE FIX, the horse at HEAD: narrowest 0.000021 m at (0.9400,0.0790,1.5600), 28 of 169 lines, 0.000045 m along the
+normal - 74391f2's reading, digit for digit. The regression is reversed and the kernel is not what moved.
+LAW, and it is the sharpest of the night: A REFACTOR THAT WRAPS A BLOCK MUST CARRY EVERY STATEMENT INTO EVERY BRANCH, AND THE ONES
+IT MISSES ARE INVISIBLE BECAUSE THE CODE STILL RUNS. And its pair: TWO PATHS THAT SHARE A FAULT AGREE ABOUT THE FAULT, so their
+agreement is indistinguishable from correctness until one of them is fixed - which is why "cone == full, 0.000000 mm" looked like
+corroboration and was evidence of nothing.
+RESIDUE, stated: against an independent brute-force minimum over t (the cap as the union of scaled outlines, no kernel in the
+reference) the fixed field is still up to ~26 mm out on points near the RIM of a strongly anisotropic section (r 35-38 mm of a 40 mm
+half-extent), where the field reads ~26 mm outside and the reference reads 0.4-5 mm. That is present BEFORE tonight's deletion too
+(pre-fix max 28 mm), it is a separate defect in the cap distance near the rim, and it is not the horse's 54 um. Not chased tonight.
