@@ -1,0 +1,81 @@
+"""Where the surface is SHARP, across the whole model, and at every joint the skeleton has.
+
+Why this and not near-contact pairs: a slot narrower than one build cell is not represented in the mesh as two sheets.
+The mesher merges them, and the merge is a CREASE - the surface turns sharply along the line where the two sheets became
+one. So a sub-cell slot is invisible to any measure that looks for two facing surfaces (the mesh never has them) and
+visible as a dihedral. That is the instrument for "does the render show a seam", because the render shows the mesh.
+
+    python3 -u core/sweep_creases.py [h]
+Reported: the dihedral distribution over every edge, the sharp edges clustered into sites with positions and sizes, and
+the sharpest edge near the root of every child bone - so a leg leaving a barrel and a jaw leaving a head can be compared
+on one number instead of an opinion.
+"""
+import os, sys, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path[:0] = [HERE, os.path.join(ROOT, 'scenes')]
+import prov1 as prov
+import skin1 as S
+import skin_horse as HH
+from scipy.spatial import cKDTree as KDT
+
+prov.assert_clean(None, 'core/sweep_creases.py')
+st = prov.stamp_fields()
+H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.010
+CFG = dict(h=H, cap_follow=True, cap=HH.HORSE_CAP, tip_search=__import__('core41').SWEEP_TIP_SEARCH,
+           fillet=HH.FILLET, muscle=HH.MUSCLE, collar_d=HH.COLLAR_D, collar_w=HH.COLLAR_W,
+           joint_k_head=HH.JOINT_K['head'], joint_k_jaw=HH.JOINT_K.get('jaw', 'derived'))
+print('config ' + ' '.join('%s=%s' % kv for kv in sorted(CFG.items())), flush=True)
+
+CACHE = '/tmp/seam_mesh_%s.npz' % ('%.4f' % H).replace('.', '')
+if not os.path.exists(CACHE):
+    print('no mesh cache at %s - run core/sweep_seams.py once to build it (58 s)' % CACHE)
+    sys.stdout.flush(); os._exit(1)
+z = np.load(CACHE); V, F = z['V'], z['F']
+print('mesh %d verts %d faces at h=%.4f m  [the mesh the renderer receives]' % (len(V), len(F), H), flush=True)
+
+ang, ca, mid = S.edge_dihedral(V, F)
+n = len(ca)
+print('dihedral over %d edges: median %.1f deg  p99 %.1f  max %.1f' % (n, np.median(ca), np.percentile(ca, 99), ca.max()), flush=True)
+for t in (25, 45, 60, 90, 120, 150):
+    print('  over %3d deg: %6d edges (%.2f%%)' % (t, int((ca > t).sum()), 100.0 * np.mean(ca > t)), flush=True)
+
+# sites of sharp surface: single linkage at two cells, so one crease line is one site however many edges it has
+sharp = ca > 45
+P = mid[sharp]
+if len(P):
+    lab = -np.ones(len(P), int); tree = KDT(P)
+    for s in range(len(P)):
+        if lab[s] >= 0: continue
+        stack = [s]; lab[s] = s
+        while stack:
+            a = stack.pop()
+            for b in tree.query_ball_point(P[a], 2 * H):
+                if lab[b] < 0: lab[b] = s; stack.append(b)
+    sites = np.unique(lab)
+    order = sorted(sites, key=lambda s: -int((lab == s).sum()))
+    print('sharp sites (edges over 45 deg, linked at %.4f m): %d' % (2 * H, len(sites)), flush=True)
+    for s in order[:10]:
+        m = lab == s
+        c = P[m].mean(0)
+        print('  (%.3f, %.3f, %.3f)  %4d edges  max %.0f deg  extent %.3f m'
+              % (c[0], c[1], c[2], int(m.sum()), ca[sharp][m].max(), np.ptp(P[m], axis=0).max()), flush=True)
+
+# every child bone's root joint, on one number: the sharpest surface edge within two cells of where the child leaves
+print('sharpest surface edge near each child bone root (two cells of the root point):', flush=True)
+near = KDT(mid)
+for b in HH.bones():
+    if not b.parent: continue
+    r = np.asarray(b.ctrl[0], float)
+    idx = near.query_ball_point(r, 2 * H)
+    if not idx:
+        print('  %-6s parent %-6s root (%.3f, %.3f, %.3f)  no edges within two cells' % (b.name, b.parent, *r), flush=True)
+        continue
+    c = ca[idx]
+    print('  %-6s parent %-6s root (%.3f, %.3f, %.3f)  edges %5d  max %.0f deg  p95 %.0f  over 25 deg %d'
+          % (b.name, b.parent, r[0], r[1], r[2], len(idx), c.max(), np.percentile(c, 95), int((c > 25).sum())), flush=True)
+
+try:
+    print(prov.stamp(prov.snapshot()), flush=True)
+except Exception as e:
+    print('(stamp unavailable: %s)' % e, flush=True)
+sys.stdout.flush(); os._exit(0)
