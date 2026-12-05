@@ -10,3 +10,4 @@ for a, b in (('jaw', 'head'), ('head', 'jaw')):
     print('   VERDICT', J.classify(rows))
     for q in rows:
         print('%s->%s h %.2f mm valid %d flips %d psi %s nu %s' % (a, b, 1000 * q['h'], q['valid'], q['flips'], q['psi'] and round(q['psi'], 1), q['nu'] and round(q['nu'], 1)), flush=True)
+        if q.get('nu_pctl'): print('      nu pctl 5/25/50/75/95 %s frac>120 %s' % (q['nu_pctl'], q['frac_nu_gt120']), flush=True)
