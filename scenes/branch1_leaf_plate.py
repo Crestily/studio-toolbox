@@ -150,7 +150,7 @@ def main():
     sheet = sheet.crop((0, 0, W, max(yy + 34, y2 + ph + 26)))
     sheet.save(out)
     side = dict(pass_views=vp, pass_inset=ip, commit=commit, px_per_metre_full=vppm, px_per_metre_inset=ippm,
-                inset_box=[2.49, 3.49, -4.35, -3.35, 16.74, 17.74], env=dict(per_m=info['leaves'] and None),
+                inset_box=(mi.get('inset') or {}).get('box'), env=dict(per_m=info['leaves'] and None),
                 leaf_info=info, crown_m2=CROWN_M2, lai=round(lai, 3), shoot_per_m2=round(shoot_per_m2, 2),
                 plate=out)
     json.dump(side, open(os.path.join(RD, 'tree_b1_p%03d_leaves_meta.json' % vp), 'w'), indent=1)

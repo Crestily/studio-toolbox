@@ -1,16 +1,16 @@
 {
  "pass_views": 200,
- "pass_inset": 201,
+ "pass_inset": 204,
  "commit": "ce835c8",
  "px_per_metre_full": 32.8,
- "px_per_metre_inset": 284.1,
+ "px_per_metre_inset": 394.6,
  "inset_box": [
-  2.49,
-  3.49,
-  -4.35,
-  -3.35,
-  16.74,
-  17.74
+  -2.89,
+  -1.89,
+  -0.36,
+  0.64,
+  17.72,
+  18.72
  ],
  "env": {
   "per_m": null
@@ -31,7 +31,7 @@
    65.6,
    75.7
   ],
-  "build_s": 2.94
+  "build_s": 2.95
  },
  "crown_m2": 187.0,
  "lai": 0.251,
