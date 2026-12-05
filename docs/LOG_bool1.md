@@ -1322,3 +1322,22 @@ to answer.
 DECISION: keep the current per-face shortest-edge test. The 1840x range across candidates is not one test pretending to be 120 tests -
 it is one test whose scale is the candidate's own size, which is the right scale for "are these two faces the same face". Recorded with
 the numbers above so the next person to have the same reasonable idea finds the measurement first.
+
+## 5:21 PM - the local topology at the defect, for whoever picks up the partial-overlap fix
+
+Adjacency of the four faces on the non-manifold edge (6281, 12766), from the four-blade result. Every one of the four has exactly ONE
+neighbour on each of its other two edges, and all four share the defect edge:
+
+  face 25283 [12089,12766,6281] area 6.15e-07 : edge (12089,12766)->23664, edge (6281,12089)->23672
+  face 25565 [6281,12766,6228]  area 8.12e-09 : edge (6228,12766)->25445, edge (6228,6281)->25566
+  face 25694 [6281,6282,12766]  area 7.68e-09 : edge (6281,6282)->25564, edge (6282,12766)->25446
+  face 25695 [6281,12766,6283]  area 6.74e-09 : edge (6283,12766)->25446, edge (6281,6283)->25564
+
+READ: 25694 and 25695 are a two-face FOLD - opposite normals (179.39 deg), sharing the defect edge, third vertices 6282 and 6283 - and
+their two outer neighbours are the SAME pair of faces, 25564 and 25446. So the flap is a closed zero-thickness appendage whose two sides
+are sewn to two different faces of the real surface. 25283 and 25565 are the real surface on the other side of the same edge (normals
+0.00 and 0.88 deg apart, i.e. the same sheet, one of them a 91x smaller fragment).
+
+So the fix is not "cut the overlap out of the larger face" in general - it is: remove the FOLD pair 25694/25695 and retriangulate the
+footprint their two edges leave across 25564 and 25446, which is a local operation on four faces and two vertices. That is the shape of
+the next piece of work, and it is the same shape for step 7 of the 64x18 chain.
