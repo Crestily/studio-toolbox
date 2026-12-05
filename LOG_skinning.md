@@ -1594,3 +1594,67 @@ number in the exact pile, an s/2 bound, a claimed phase-freedom, and a convergen
 0.000 on a method 0.7 mm wrong - none found by reasoning, all four by running a second check. That
 is how the methods in this toolbox got their domains, and the domain line is printed beside the
 number it qualifies.
+
+## The per-foot vertical profile: no step, no neck-down, and a disagreement that grows with height
+
+core/profile1.py, h = 0.010, mesh 61210 v / 122416 f, one window +/-90 mm about each foot's posed
+end, heights 0.5 mm then every 10 mm to 100 mm. FIELD = the section's four extremes from a coarse
+grid at s = 2 mm AND at s = 1 mm, both printed; MESH = the triangle-plane cut, EXTRACTED.
+
+  z mm | FIELD s=2 fa/ac | FIELD s=1 fa/ac | spread | MESH fa/ac  | F-M fa/ac
+   0.5 |  148.0  132.0   |  149.0  132.0   | 1.0 0.0 | 124.3 108.0 | +23.7 +24.0
+  10.0 |  146.0  132.0   |  147.0  132.0   | 1.0 0.0 | 146.5 129.8 |  -0.5  +2.2
+  20.0 |  144.0  128.0   |  144.0  128.0   | 0.0 0.0 | 144.8 127.8 |  -0.8  +0.2
+  30.0 |  138.0  120.0   |  139.0  122.0   | 1.0 2.0 | 140.1 123.5 |  -2.1  -3.5
+  40.0 |  132.0  116.0   |  134.0  118.0   | 2.0 2.0 | 135.4 119.2 |  -3.4  -3.2
+  50.0 |  128.0  112.0   |  130.0  114.0   | 2.0 2.0 | 130.8 114.9 |  -2.8  -2.9
+  60.0 |  124.0  108.0   |  126.0  110.0   | 2.0 2.0 | 126.6 111.2 |  -2.6  -3.2
+  70.0 |  122.0  104.0   |  123.0  106.0   | 1.0 2.0 | 123.6 109.0 |  -1.6  -5.0
+  80.0 |  120.0  104.0   |  121.0  104.0   | 1.0 0.0 | 121.9 109.5 |  -1.9  -5.5
+  90.0 |  116.0  104.0   |  117.0  106.0   | 1.0 2.0 | 120.0 111.8 |  -4.0  -7.8
+ 100.0 |  114.0  104.0   |  114.0  104.0   | 0.0 0.0 | 115.3 113.1 |  -1.3  -9.1
+  (foreHoofL; foreHoofR identical to 0.1 mm. hindHoofL/R: the FIELD column is identical to the
+   fore feet at every height - the four feet are one primitive at four positions - while the MESH
+   at z = 0.5 mm reads 126.2 x 108.0 instead of 124.3 x 108.0, and at 100 mm 115.9 x 113.2
+   instead of 115.3 x 113.1. A 1.9 mm difference between feet whose fields are identical is the
+   extraction's phase and nothing else, which is the same law as ever: FIELD at a point is exact,
+   an EXTRACTED size is a sample.)
+
+THE SHAPE ANSWER. No step, no neck-down, no swell between the sole and 100 mm. The section tapers
+monotonically from 148 x 132 to 114 x 104, ratio 1.10 to 1.12 throughout, and the two field
+spacings agree within 2 mm at EVERY height - which is what a smooth taper looks like, and what the
+withdrawn 54 degree tilt was hiding.
+
+TWO NUMBERS STAY UNSETTLED AND ARE NOT AVERAGED. At z = 0.5 mm the mesh is 24 mm short on both
+axes: the known flat-sole limit of an extraction at h = 10 mm, already on probation. And the across
+column separates with height - fore-aft agrees within 4 mm all the way up, while the mesh runs
+wider than the field across, +2.2 mm at 10 mm to +9.1 mm at 100 mm. A gap that grows with height
+is a shape, not noise: the two methods disagree about how fast the section narrows as it rises.
+That is the next thing to explain, and neither column gets promoted until it is.
+
+THE COST LAW THAT CHOSE THIS INSTRUMENT. A single-point field call costs about 50 ms; the same call
+batched costs 74 us per point. core/sizecheck1.exact_span2 sweeps 41 perpendicular positions and
+bisects each, all as single-point calls, so it costs 88 s PER HEIGHT on this body - one table would
+have been an hour. That is why the profile's first stage is a grid (one batched call) and why the
+spread column is the quantisation rather than a micrometre solve. An exact solve that cannot be
+afforded at every height is not an exact instrument; it is a spot check, and it is used as one.
+
+## The body is watertight with no repair, measured rather than claimed
+
+The horse scene has no boolean stage - skin1 never calls bool1, so REPAIR_ON_DEFECT never runs and
+its delta is zero by definition. Rather than assert watertightness, the mesh at h = 0.010 was
+measured: 183624 edges, 0 boundary edges (count 1), 0 non-manifold edges (count > 2), 0 directed
+edges appearing twice in the same direction, signed volume 0.284134001 m3, surface area 4.289328
+m2, smallest face 9.662e-08 m2. Closed, manifold, consistently oriented, positive volume, no
+repair. Every number taken on this body stands.
+
+## The pin gate is red on a test that is not mine, and it is a timeout
+
+python3 scripts/gate.py --check exits 0 (three lines, "render path invariant: 10 framings, totals
+within 2 per cent"). python3 scripts/pins.py --check does NOT pass: 19 green, and
+core/test_slab1_seam.py reports "timeout 180.00s no result in 180s", RED AND UNREGISTERED - it is
+not in scripts/expected_red.txt and was not green at the baseline either. Its last commit is
+85fb213, not the 2fb084f the tree had been described with, and a deliberate red prints a reason
+while a timeout prints nothing. Reported to main as a repo fault: a test that finishes in 78-80 s on
+one clone and not in 180 s on another is machine-dependent, and a machine-dependent test in a gate
+blocks whoever is on the slower machine.
