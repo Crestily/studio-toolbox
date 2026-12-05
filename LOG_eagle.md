@@ -2851,6 +2851,9 @@ each edge-manifold; the union is not a solid, and no per-part edge count reports
 topology claim about a body is a claim about the SET of its parts, and the tests that carry it are per-vertex connectivity
 and volume, not edge counts.
 
+INTERPENETRATION HAS NO TEST IN THE TREE. Only the fan test exists as code. The paragraph above is an argument about a
+class of fault, not coverage of it, and this entry must not be read as if a test were running.
+
 THE INSTRUMENT FAILED ITS OWN SELFTEST FIRST, and that is the part worth keeping. Version one ran a global union-find over
 all faces and then counted roots per vertex. That is wrong: two faces in DIFFERENT fans at v can be joined through a path
 elsewhere in the mesh, so the two fans read as one. It reported 0 bowties on a mesh that has 4. Its selftest also passed a
@@ -2883,3 +2886,43 @@ tip at 0.01 cells. Thickening it to suit the mesh is the ring again: a construct
 
 IT EXPLAINS THE MERGE AND NOT THE BOWTIES. A sub-cell band makes two sheets meet; it does not make them meet at a vertex
 with two fans, and the four vertices need their own answer. The trailing edge is not accepted as their cause.
+
+## The criterion is a pin now, and it is RED on purpose (Saturday 5 December, 08:26)
+
+core/test_fanbowtie1.py, in the pin set so the criterion does not live in a lane's memory. Four cases validate the detector
+on known answers and one case judges the bird:
+
+  PASS  a known bowtie is found                     bowties [0], fans at vertex 0 = 2
+  PASS  and no edge test can see it                 boundary 0, non-manifold-edge 0
+  PASS  and its chi is odd                          chi +3, impossible for a closed surface
+  PASS  a known solid has no bowtie                 bowties []
+  FAIL  the eagle body is a solid                   4 bowtie vertices: [840, 1027, 3309, 3374]
+
+THE FAILURE IS THE POINT. The pin is red because the body has four bowties and a body with a bowtie is not a solid, even at
+boundary 0, non-manifold 0 and an even chi. It stays red until the four are gone, and it is not annotated away.
+
+## What meets at the four vertices, and what it would cost to remove them (Saturday 5 December, 08:26)
+
+Each vertex has exactly two fans, and the geometry is the same shape four times: TWO SURFACE PATCHES THAT COME CLOSE AND ARE
+WELDED AT A SINGLE VERTEX. They are the two sides of the wing's own skin, one above the other, and the closest they come
+anywhere except the shared vertex is about a cell:
+
+  vertex  840  (-0.0297, -0.2490, 0.3639)  fans 3 and 5 faces, normals 133.6 deg apart, patches 15.10 mm apart elsewhere
+  vertex 1027  (-0.0295,  0.2473, 0.3638)  fans 3 and 5 faces, normals 129.7 deg apart, 12.62 mm apart elsewhere
+  vertex 3309  ( 0.1206, -0.0663, 0.3396)  fans 3 and 5 faces, normals  84.5 deg apart, 11.12 mm apart elsewhere
+  vertex 3374  ( 0.1210,  0.0640, 0.3398)  fans 3 and 3 faces, normals  94.3 deg apart,  1.40 mm apart elsewhere
+
+1.40 mm is 0.11 cells, and 11 to 15 mm is 0.9 to 1.2 cells. So at every one of the four the two sheets are inside or just
+outside one cell of each other over the patch and the field closes them at a point: the mesher's answer to a neck narrower
+than the cell it is resolved on.
+
+THE PAIRS ARE THE SAME FEATURE AND THE MESHER RESOLVED THEM DIFFERENTLY. Reflected in y, the two wing vertices differ by
+0.21, 1.66 and 0.13 mm and the two shoulder vertices by 0.32, 2.26 and 0.18 mm - up to 0.17 cells. An authored symmetric
+feature would be exact to the model's own precision. This is the same fault landing on two sides of a symmetric body with
+different cell alignment, which is why the fan counts differ at the shoulder pair.
+
+READ, AND IT IS A READ: the fix is not a bone move - the nearest bone surface is 71.5 mm away at the wing pair and 18.1 mm
+at the shoulder pair, so no root and no radius is involved. Removing the neck means either separating the two sheets by more
+than a cell where they now come within a tenth of one, or joining them over a real face band instead of a vertex. Both
+change the shape at the wing root and the shoulder, which is the eagle's shape and not a topology decision to make here.
+Not fixed in this window, by instruction.
