@@ -100,7 +100,8 @@ def frame_twist(T, N, B, at=(0.0, 0.25, 0.5, 0.75, 1.0)):
 def section_points(sec, u, m, t=None):
     """A closed section at rail parameter u as m points in the frame plane: (cos, sin) scaled by sec(u, theta).
 
-    `t` optionally supplies the section parameters instead of a uniform sweep. A plan with corners needs it: a
+    `t` optionally supplies the section parameters instead of a uniform sweep, either as one array for every ring or
+    as a callable t(u) evaluated per ring - a plan that changes shape with height needs the latter. A plan with corners needs it: a
     rounded square sampled uniformly in theta puts one point every 0.235 m on the flats and only about 15 points
     around a 2.19 m corner, so the corner is faceted at 6.5 degrees while the walls are smooth. Passing a
     corner-concentrated parameter fixes the corner without inflating m everywhere.
@@ -118,7 +119,7 @@ def sweep(P, N, B, sec, m=96, cap=True, t=None):
     V = np.zeros((n, m, 3)); F = []
     for i in range(n):
         u = i / (n - 1)
-        s = section_points(sec, u, m, t)
+        s = section_points(sec, u, m, t(u) if callable(t) else t)
         V[i] = P[i] + s[:, :1] * N[i] + s[:, 1:] * B[i]
     V = V.reshape(-1, 3)
     for i in range(n - 1):

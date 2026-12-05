@@ -500,3 +500,20 @@ False and the scene ships uniform theta.
 Next attempt must build the parameter per u (the cost is one 8 000-point evaluation per section, which the sweep cannot
 afford at 300 rings unless it is built once per drum) and must verify on the SAME loop it was built from, not on a
 reference loop.
+
+**Equal-turn parameter per ring: the target is met, and it needed M_SECTION 600.** The plan is not self-similar across
+height, so the parameter is now built from each ring's own dense polyline (`_turn_param`, vectorised through
+`_sec_vec`), and `rail1.sweep` accepts a callable `t(u)` for that. Measured facet step, one normal per ring, outer-face
+row, in-scene:
+
+  M_SECTION 400, uniform theta:      median 0.032, p90 3.60, p99 6.43, max 6.50 deg
+  M_SECTION 400, equal turn per ring: median 1.469, p90 1.495, p99 1.503, max 1.505 deg
+  M_SECTION 600, equal turn per ring: median 0.978, p90 0.996, p99 1.000, max 1.001 deg
+and identical at z = 3.75 and z = 116.25 to three decimals, which is the point: the step no longer depends on height.
+
+The residual 1.5 deg at 400 is the arc-length cap's cost, not a sampler error: the measure is max(share of perimeter,
+share of turning), so the length term adds weight where turning is zero and the turning budget per sample rises above
+360/m = 0.9 deg. At 600 samples the cap costs 0.1 deg and the measured step is 0.98.
+
+Cost at 600: envelope 180 002 verts / 360 000 faces, peak RSS 163 MB at build, export 10.52 MB, 708 000 tris. The export
+carries the same groups (stone/slab/frame) and the same per-piece arrays.

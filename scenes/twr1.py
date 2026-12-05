@@ -59,8 +59,8 @@ R_KEYS = tuple(sorted([(TERRACE_EVERY * (k + 1) / FLOORS, R_TERRACE[k] / H) for 
                       + [(0.0, R_TERRACE[0] / H * 1.01), (1.0, R_ROOF / H)]))
 RAIL_KEYS = ((0.00, (0.0, 0.0, 0.0)), (0.35, (0.030, 0.012, 0.35)),
              (0.70, (0.008, 0.040, 0.70)), (1.00, (-0.020, 0.018, 1.00)))
-M_SECTION = 400                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
-TURN_EQUAL = False       # sample the section at equal turning angle rather than at equal theta. A uniform theta puts
+M_SECTION = 600                   # section samples. A 0.16 m band on a 91 m perimeter needs a sample every 0.2 m or the
+TURN_EQUAL = True        # sample the section at equal turning angle rather than at equal theta. A uniform theta puts
                          # one point every 0.235 m on the flats and about 15 around a 2.19 m corner, so the corner is
                          # faceted at 6.5 deg; a corner-clustered theta fixed the corner apex and made the flat-to-corner
                          # TRANSITION worse (12.0 deg against 6.5), because the coarse flat left one segment spanning the
@@ -195,6 +195,40 @@ def _equal_turn(m, u_ref, dense=8000):
     return np.mod(_t, 2.0 * np.pi), _tot_turn
 
 
+def _sec_vec(u, th):
+    """The section at rail parameter u for an ARRAY of parameters, in one numpy pass.
+
+    Needed because the parameter cannot be derived once and reused: the plan is not self-similar across height, so a
+    parameter that equalises the facet step at u = 0.5 gives 10.89 deg at z = 116.25 against 1.50 at u = 0.5. The cost
+    of doing it per ring is one 4 000-point evaluation per ring, which is affordable; the cost of getting it wrong is
+    a band that beads at the top and not in the middle.
+    """
+    i = min(N_RAIL - 1, int(round(u * (N_RAIL - 1))))
+    tw = math.radians(TWIST_TOTAL_DEG) * u
+    a = th - tw
+    c, sn = np.abs(np.cos(a)), np.abs(np.sin(a))
+    r = radius(u) / ((c ** SECTION_N + sn ** SECTION_N) ** (1.0 / SECTION_N))
+    r = r * (1.0 + LOBE * np.cos(LOBES * a))
+    return _RAIL[i] + r[:, None] * np.cos(th)[:, None] * _N[i] + r[:, None] * np.sin(th)[:, None] * _B[i]
+
+
+def _turn_param(u, m, dense=4000):
+    """Section parameters for THIS ring: equal turning where the plan turns, arc length where it does not."""
+    th = np.linspace(0.0, 2.0 * np.pi, dense, endpoint=False)
+    P = _sec_vec(u, th)
+    d = np.diff(np.vstack([P, P[:1]]), axis=0)
+    L = np.linalg.norm(d, axis=1)
+    ang = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+    turn = np.abs((np.diff(np.r_[ang, ang[0]]) + 180.0) % 360.0 - 180.0)
+    if abs(float(turn.sum()) - 360.0) > 1.0:
+        raise ValueError('_turn_param: total turning %.2f deg at u=%.4f, must be 360' % (turn.sum(), u))
+    w = np.maximum(L / L.sum(), turn / max(float(turn.sum()), 1e-12))
+    cum = np.r_[0.0, np.cumsum(w)]
+    t = np.interp(np.linspace(0.0, cum[-1], m, endpoint=False), cum, np.r_[th, th[0] + 2.0 * np.pi])
+    return np.mod(t, 2.0 * np.pi)
+
+
+
 _RAIL = rail1.catmull([rail_point(k) for k, _ in RAIL_KEYS], N_RAIL)
 _T, _N, _B = rail1.frames(_RAIL)
 _s = np.linspace(0.0, 1.0, M_SECTION, endpoint=False)
@@ -207,7 +241,7 @@ print('[section] parameter: %d samples, theta step min %.5f max %.5f rad (unifor
       'expected facet step %.2f deg'
       % (M_SECTION, _dth.min(), _dth.max(), 2.0 * np.pi / M_SECTION, locals().get('_TOT', 360.0), locals().get('_TOT', 360.0) / M_SECTION))
 
-V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION, t=_T_SECTION)
+V, F = rail1.sweep(_RAIL, _N, _B, section, m=M_SECTION, t=((lambda u: _turn_param(u, M_SECTION)) if TURN_EQUAL else _T_SECTION))
 _rss('envelope swept')
 _a = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
 _bad = np.where(_a < 1e-9)[0]
@@ -252,7 +286,10 @@ def add(key, mesh):
 # a parapet at the roof and a plinth at the base: both are the same closed band swept along the surface's own section at
 # that height, so neither can drift from the envelope, and both close the sweep's flat caps with an edge that reads
 def _loop(u, m=M_SECTION):
-    _t = _T_SECTION if (m == M_SECTION and _T_SECTION is not None) else np.linspace(0.0, 2 * np.pi, m, endpoint=False)
+    if m == M_SECTION and TURN_EQUAL:
+        _t = _turn_param(u, m)
+    else:
+        _t = _T_SECTION if (m == M_SECTION and _T_SECTION is not None) else np.linspace(0.0, 2 * np.pi, m, endpoint=False)
     return np.asarray([surface_point(u, t) for t in _t])
 
 
