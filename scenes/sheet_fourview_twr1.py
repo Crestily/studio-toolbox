@@ -179,10 +179,30 @@ dr.rectangle([ix - 2, iy - 2, ix + ins2.width + 1, iy + ins2.height + 1], outlin
 _cap = 'INSET: %.2fx the sheet scale, %.3f px/m - NOT the sheet scale' % (_INS, _INS_PPM)
 dr.text((min(ix, W - 40 - dr.textlength(_cap, font=F2)), iy + ins2.height + 6), _cap, font=F2, fill='#c00')
 # the footer is drawn after the inset because it names the inset's scale
-_foot = ('export exports/twr1_mesh_cut.npz sha256 %s  |  body built from %s  |  sheet drawn at %s  |  plan resampled from its own %.3f px/m to the sheet scale, factor %.4f '
-         '(plan camera 2600 m against elevations 2400 m: ENLARGED, not shrunk)') % (exp_h, _prov['BODY_COMMIT'], cm, _own0, plan_scale)
-assert dr.textlength(_foot, font=F2) < W - 80, 'footer %d px wider than the sheet' % dr.textlength(_foot, font=F1)
-dr.text((40, Hh - 34), _foot, font=F2, fill='black')
+_foot1 = ('export exports/twr1_mesh_cut.npz sha256 %s  |  body built from %s  |  sheet drawn at %s'
+          % (exp_h, _prov['BODY_COMMIT'], cm))
+_foot2 = ('plan resampled from its own %.3f px/m to the sheet scale, factor %.4f '
+          '(plan camera 2600 m against elevations 2400 m: ENLARGED, not shrunk)' % (_own0, plan_scale))
+for _ln, _y in ((_foot1, Hh - 34), (_foot2, Hh - 18)):
+    assert dr.textlength(_ln, font=F2) < W - 80, 'footer %d px wider than the sheet: %s' % (dr.textlength(_ln, font=F2), _ln[:40])
+    dr.text((40, _y), _ln, font=F2, fill='black')
+
+# THE SCALE CHECK, PRINTED WHERE THE SCALE IS USED. Half-max on the plan's own render gives _own0 at the plan's own
+# 2600 m; the sheet puts it at px_per_m by the distance ratio. The residual is printed in pixels because a residual in
+# per cent is a residual nobody can size.
+# THE SCALE CHECK, AND IT MUST NOT BE CIRCULAR. plan_scale above is px_per_m / _own0, so _own0 * plan_scale IS px_per_m
+# by construction and a residual computed from it is always zero. The independent number is HALF-MAX_OWN, measured on
+# the plan's own render with edges at half the row's plateau (see LOG_tower.md pass 77), and the factor is the camera
+# distance ratio 2600/2400, not the ratio of two measurements.
+HALF_MAX_OWN, HALF_MAX_T24, D_PLAN_CAM = 6.041, 6.063, 2600.0
+_ratio = D_PLAN_CAM / D_ELEV
+_at = HALF_MAX_OWN * _ratio
+_res = abs(_at - px_per_m) / px_per_m * PLAN_W_M * px_per_m
+_scale_line = ('scale check: %.3f labelled  |  half-max %.3f on the plan\'s own render, x %.4f (2600/2400) = %.3f  |  residual %.1f px over %.1f m  |  threshold 24 gives %.3f, %.1f pc apart'
+               % (px_per_m, HALF_MAX_OWN, _ratio, _at, _res, PLAN_W_M, HALF_MAX_T24, abs(HALF_MAX_OWN - HALF_MAX_T24) / HALF_MAX_OWN * 100.0))
+assert abs(_res - 0.4) < 0.25, 'scale residual %.2f px is not the 0.4 px the log records' % _res
+assert dr.textlength(_scale_line, font=F2) < W - 80, 'scale line %d px wider than the sheet' % dr.textlength(_scale_line, font=F2)
+dr.text((40, Hh - 50), _scale_line, font=F2, fill='#333')
 
 out = '/downloads/renders_adv1/twr_p68_fourview.png'
 img.save(out); print('[sheet] saved %s %dx%d' % (out, W, Hh), flush=True)
