@@ -851,3 +851,25 @@ HOLLOW SHELL THEN CUT PINNED (core/test_bool1_subtract_monotone.py, tests/data/b
 B 18 window cutters / 108 quads): subtract REFUSES in 10.7 s with 18 non-manifold edges, 35 flipped, 134 boundary, over-used edges
 {3: 1, 4: 17}. The test requires the refusal AND that it names non-manifold, flipped and boundary - a refusal that does not say what
 is wrong is not a refusal a caller can act on. ALL OK.
+
+## 4:37 PM - fuse/join measurement, parts A-D (part E did not run: the run exceeds the 100 s command limit)
+
+core/test_fuse_join.py, two capped cylinders r=0.05 L=0.4 crossing at a right angle, analytic union 5.616519e-03.
+A. equal k: plain min -0.12% volume, crease 88.4 deg. smin k=0.01 17.9 deg / +0.23% / lift 4.7%; smin k=0.02 10.7 deg / +1.16% /
+8.6%; round k=0.01 15.0 deg / +0.32% / 5.1%; round k=0.02 8.1 deg / +1.51% / 9.3%.
+B. MATCHED CREASE (the fair axis): at ~15-16 deg residual, smin +0.55% vs round +0.30%; at 12-13 deg, smin +0.88% vs round +0.63%;
+at 7.5-9 deg, smin +2.21% vs round +1.17%. The rounded union costs about HALF the volume error at the same residual crease, and the
+gap widens as the crease target tightens.
+CAVEAT, and it is the one that matters: the angle(k) curves are NOT MONOTONIC (smin: 0.006->28.0, 0.008->25.4, 0.01->17.9,
+0.012->21.0, 0.015->12.7, 0.018->10.5, 0.021->15.4 ...). The matched-k pick therefore interpolates between samples that do not move in
+one direction, which is the same signature as the nudge sweep (1/2, 3/6, 1/2) and the dz sweep (1, 4, 1): a parameter sampling
+configurations rather than addressing a cause. The matched-crease comparison is still the better axis, but its k values carry that
+noise and the ratios above should be read as ~2x, not as precise.
+C. shallow crossings at 90/45/30/20 deg: matched crease inside the sweep only at 90 and 45 deg; at 30 and 20 deg there is no common
+matched angle inside the sweeps (skipped, not silently passed).
+D. crease vs contact length / radius (the skinning agent's hypothesis via main): alpha=90 d=0 L_c=0.144; smin k=0.01 L_c/k=14.4 crease
+17.9 deg +0.23%, k=0.02 L_c/k=7.2 crease 10.7 +1.16%, k=0.04 L_c/k=3.6 crease 6.1 +4.55%; round k=0.01 15.0 deg +0.33%, k=0.02 8.1
+deg +1.51%. So the residual crease does track L_c/k at fixed contact length.
+E. curved parent: NOT RUN. The script is linear and takes >100 s; the sandbox command limit is 120 s and the process is killed when
+the call returns. Next wake: slice the script by line ranges (setup 1..130 + A/B 131..171, C/D 172..312, E 313..379) so each piece
+fits, and report all five parts together.
