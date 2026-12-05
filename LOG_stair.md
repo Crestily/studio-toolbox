@@ -259,3 +259,21 @@ reason would not reproduce these.
 CORRECTION: the first plan section said SIX posts at that plane. It is FIVE (posts 5 to 9). z0 = 0.19(i+1) - 0.020, so
 post 10 starts at 2.0700, above the plane, and post 9 starts at 1.8800, five millimetres below it. The six was a
 miscount, not a geometry change.
+
+### A caption is part of the instrument if the instrument reads the image
+
+Two defects, one cause. The union sentence ran off the right edge of both sheets - the one line that explains why the
+panel is a section at all was the line that got clipped - and the foot panel's read-back flipped its sign when the
+caption grew from two lines to three. Both are the caption sharing a rectangle with the thing that measures.
+
+Fix: the caption is word-wrapped to the canvas width, and render() now RETURNS the measurement region (header bottom to
+the top of the caption band) instead of the measuring function guessing at a fixed inset; measure_step asserts the
+region is at least 300 px tall before it fits anything. After the fix the foot read-back returns +18.94 mm against
+20.00 mm and the rail read-back 9.63 mm against 9.92 mm, both positive, both inside tolerance.
+
+Third time tonight that a caption changed a number: the eagle's caption band, the buildings builder's note block
+printing a format string, and this one flipping a sign. If the instrument reads the image, the caption is part of the
+instrument.
+
+Still cosmetic and not fixed: the caption is drawn over the geometry, so on the rail sheet the lines cross the post's
+dark green column and the contrast is poor. Legible, not good. A light band behind the caption block is the fix.

@@ -96,7 +96,22 @@ def mesh_hash(V, F):
                         + np.ascontiguousarray(F, np.int64).tobytes()).hexdigest()[:8]
 
 
-def measure_step(png, scale, kind, expect_mm, cx_px=450):
+def wrap(text, font, width):
+    """Word-wrap to the canvas. A caption that overruns the canvas discloses less than the sheet appears to."""
+    words, lines, cur = text.split(), [], ''
+    for w in words:
+        t = (cur + ' ' + w).strip()
+        if font.getlength(t) <= width or not cur:
+            cur = t
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def measure_step(png, scale, kind, expect_mm, region, cx_px=450):
     """Read the sheet back: how far the post's cut face runs past the face it is embedded in.
 
     The whole point of these panels is one distance, so it is measured out of the saved pixels instead of asserted from
@@ -104,7 +119,9 @@ def measure_step(png, scale, kind, expect_mm, cx_px=450):
     the edge is found in the columns either side, where it is a straight silhouette line, and read at the post's column.
     """
     a = np.asarray(Image.open(png).convert('RGB')).astype(int)
-    y0, y1 = 40, a.shape[0] - 120          # inside the header bar and above the note block
+    y0, y1 = region                        # below the header bar, above the caption band
+    if y1 - y0 < 300:
+        raise SystemExit('MEASUREMENT WINDOW TOO SHORT: %d px between the header and the caption band' % (y1 - y0))
     bg = np.abs(a - np.array(FC.BG) * 255).max(axis=2) < 6
     solid = ~bg
     solid[:y0] = False
@@ -183,15 +200,22 @@ def render(parts, ctr, frame_m, cell, out_png, head, notes, az_deg=35.0, bar_m=0
     im = Image.fromarray((img * 255).astype(np.uint8)).convert('RGB')
     SP.stamp(im, head, mesh_hash(V, F), '')
     d = ImageDraw.Draw(im)
-    for k, line in enumerate(notes):
-        d.text((8, im.height - 21 - 16 * k), line, fill=(105, 105, 112), font=SP._font(12))
-    x0, y0 = 26, im.height - 26 - 16 * len(notes) - 34
+    f_note, f_bar = SP._font(12), SP._font(14, True)
+    lines = []
+    for n_ in notes:
+        lines += wrap(n_, f_note, im.width - 20)
+    lh = 16
+    note_top = im.height - 10 - lh * len(lines)
+    for k, line in enumerate(lines):
+        d.text((8, note_top + lh * k), line, fill=(105, 105, 112), font=f_note)
+    x0, y0 = 26, note_top - 26
     d.rectangle([x0, y0, x0 + bar_m * scale, y0 + 5], fill=(20, 20, 22))
     d.text((x0, y0 - 20), '%.0f mm = %.0f px   (%.0f px/m, frame %.2f m)'
-           % (bar_m * 1000, bar_m * scale, scale, frame_m), fill=(20, 20, 22), font=SP._font(14, True))
+           % (bar_m * 1000, bar_m * scale, scale, frame_m), fill=(20, 20, 22), font=f_bar)
     im.save(out_png)
     check_bar(out_png, x0, y0 + 2, bar_m * scale)
-    return scale, x0
+    region = (40, y0 - 32)     # the caption band is excluded from any measurement, and its height is asserted
+    return scale, region
 
 
 def main():
@@ -244,7 +268,7 @@ def main():
         own_r = np.where(rail[2][sel_r], 10, 0)
         own_p = np.where(post[2][sel_p], 11, 1)
         png = os.path.join(a.out, 'section_top.png')
-        s, x0 = render([(rail[0], rail[1][sel_r], own_r), (post[0], post[1][sel_p], own_p)],
+        s, region = render([(rail[0], rail[1][sel_r], own_r), (post[0], post[1][sel_p], own_p)],
                        ct, 0.26, a.cell, png,
                        'stair_rail   pass 01   SECTION   post %d into the rail' % a.post,
                        ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
@@ -271,7 +295,7 @@ def main():
               'cos(16 deg) = %.4f -> %.2f mm expected in the image'
               % (1000 * np.sqrt(R.RAIL_R ** 2 - R.POST_R ** 2),
                  1000 * np.sqrt(R.RAIL_R ** 2 - R.POST_R ** 2) / np.cos(incl), np.cos(np.radians(16.0)), exp_mm))
-        measure_step(png, s, 'top', exp_mm, cx_px=a.cell // 2)
+        measure_step(png, s, 'top', exp_mm, region, cx_px=a.cell // 2)
 
     if a.panel in ('both', 'foot'):
         cb = np.array([cx, cy, sp['z0'] + 0.02])
@@ -282,7 +306,7 @@ def main():
         own_t = np.where(tread[2][sel_t], 12, 2)
         own_p = np.where(post[2][sel_p], 11, 1)
         png = os.path.join(a.out, 'section_foot.png')
-        s, x0 = render([(tread[0], tread[1][sel_t], own_t), (post[0], post[1][sel_p], own_p)],
+        s, region = render([(tread[0], tread[1][sel_t], own_t), (post[0], post[1][sel_p], own_p)],
                        cb, 0.26, a.cell, png,
                        'stair_rail   pass 01   SECTION   post %d into tread %d' % (a.post, a.post),
                        ['SECTION, not a cutaway: each part cut and capped, its cut face filled dark. A section of the '
@@ -295,7 +319,7 @@ def main():
               tread[3]['n_loop_edges'], tread[3]['section_area']))
         print('   post cut:  %d loops, edges %s, area %.6f m2' % (len(post[3]['loops']),
               post[3]['n_loop_edges'], post[3]['section_area']))
-        measure_step(png, s, 'foot', 20.00, cx_px=a.cell // 2)
+        measure_step(png, s, 'foot', 20.00, region, cx_px=a.cell // 2)
 
 
 if __name__ == '__main__':
