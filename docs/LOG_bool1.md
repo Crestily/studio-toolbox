@@ -5411,3 +5411,20 @@ collision on F4 was resolved by keeping both and numbering this lane's entry F5.
 
 BOTH CHAIN TABLES NOW CARRY A "WHICH CHAIN" HEADER that names its own machine and what the other chain reads at the same point, so a
 reader who wants to compare them has to read the warning first.
+
+## 8:20 AM - THE ATTRIBUTION: THE CLAIM, WRITTEN BEFORE ANYTHING IS MEASURED
+
+Main's assignment (7:36 and 7:41 AM): attribute every remaining open edge on every order of perm's operand to (a) a refusal that still
+stands or (b) a residue removed whose region no promoted piece covered, per order, with three numbers for every (b) - the uncovered
+area, the nearest promoted piece's distance to it, and the coverage of the residue by the piece that replaced it at the moment of the
+swap - and say whether (b) sits on the same orders every time or moves.
+
+THE CLAIM, stated now and tested below rather than assumed: the swap is atomic, so a residue never leaves the pass without a promoted
+piece at its position. Therefore (b) is never "nothing was offered for this region"; it is always "the promoted piece covers part of
+the residue and leaves the rest". Two outcomes, and they are different builds:
+- If NO residue anywhere is covered above 0.99 by its own promoted piece, the capability is a COVERAGE CONDITION ON THE SWAP: a
+  replacement must cover what it removes. That is local, checkable at the swap, needs no second pass, and its remedy is to promote a
+  different piece or to refuse the swap and leave the residue for a later step rather than losing it.
+- If instead some residues ARE covered by their replacement and the residue survives anyway, the defect is DOWNSTREAM of the swap and a
+  second pass over the residue is the answer.
+Nothing is built this run, whichever way it comes out.
