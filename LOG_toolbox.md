@@ -311,3 +311,20 @@ fraction is a declared threshold, an absolute threshold can accept a thin leaf, 
 is a leaf, and the ratio is against the leaf's own parent rather than the trunk.
 AUTHORING also carries the disagreement rule: when two independent instruments disagree the disagreement IS the result, with
 formcheck1.closure()'s DISAGREE verdict as its first application.
+
+## 16:21 - refine1 refuses an unsound input; the flatness floor; four AUTHORING rules
+refine1.refine() now checks closure and manifoldness of its INPUT before it plans anything and raises ValueError naming the
+defect (boundary edge count, non-manifold edge count) with the doubling case in the message. allow_unsound=True is the declared
+escape so a defect can be measured on purpose, and it records the defect in info['input_defect'] so no downstream count can
+claim a sound input. Measured in the pin: an open test mesh (16 boundary edges) and a torn one (3 non-manifold) both refuse by
+default; declared, the tear doubles to 26 and the verdict still says refine1 does not repair a torn mesh. The open-mesh stitch
+case in the pin now runs declared, and still keeps its boundary count exactly (16 -> 16).
+precond1: EXTRACTOR_FLATNESS_FLOOR = 0.14 cells, flatness_tol(cell, tol) as a FLOOR (a larger caller tolerance wins), and
+declared_vs_measured(..., flatness=True) applies it and says so in the refusal. Pinned: 0.14 cells passes at a 2 mm cell, 0.15
+refuses and names the floor, a flatness call with no cell refuses rather than guessing, and the floor does not soften an
+ordinary dimension (a 0.1 mm wall error still refuses against a zero tolerance).
+AUTHORING, four sections: phase is relative so moving the box and the object together tests nothing (a sweep states the
+parameter it ACTUALLY used, before and after, and refuses if it did not move); a refusal that does not reach the flag list is a
+refusal nobody can act on (resolution_floor was rep['sheets']['verdict']); every corner, inside or outside, needs a declared
+radius of at least two cells (8 mm refused at 1.78, 9 mm accepted at 2.00; a zero-radius inside junction at 0.82); and a
+tolerance is a zero the build can reach or it is a defect report about the extractor.
