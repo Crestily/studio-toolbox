@@ -791,3 +791,23 @@ LAW, added to the list: A GUARD THAT HOLDS ON ONE CONFIGURATION AND NOT ANOTHER 
 QUANTITY. Evidence: the 1e-9 divisor held on the 0.02 m outline, where the degenerate outline's scale and the point's coordinates
 are the same size, and overflowed on a 10 x 40 mm section, where they are not. Same guard, same code, one configuration right and
 one catastrophically wrong - so what it was testing was the configuration.
+
+## 17:21 - the 12 mm residual is the FIRST-ORDER SECTION DISTANCE, exact outside and 2.8x wrong deep inside
+Last untested candidate, tested directly. `_sec_at` returns `d2 = (q2 - 1)/g2`, a first-order distance to the scaled outline.
+Compared with a brute-force distance to that same scaled outline (4000-point outline), fat n=5 w/h 4 section, half-extents 10 and
+40 mm:
+  point (21.9, 0) mm, sc 0.724   cheap 14.660 mm   true 14.660 mm   ratio 1.000   <- OUTSIDE the outline: exact
+  point (21.3, 0) mm, sc 0.392   cheap 17.380 mm   true 17.380 mm   ratio 1.000   <- outside: exact
+  point ( 0.0, 9.0) mm, sc 0.724 cheap -19.960 mm  true  7.236 mm   ratio -2.76   <- INSIDE along the LONG axis: 2.8x too deep
+  point ( 5.0, 5.0) mm, sc 0.724 cheap -2.241 mm   true  2.240 mm   ratio -1.00   <- near the boundary: sign and size fine
+So the first-order form is EXACT where the point is outside the scaled outline and increasingly wrong as the point goes deeper
+INSIDE it along the section's LONG half-extent - which is exactly the population that was 12 mm out: at r 21 mm on a 10 x 40 mm
+section the point is deep inside the 40 mm direction and well outside the 10 mm one, and the quotient reports a distance 2.8x larger
+than the truth. The tip search then minimises hypot(gm, e - ca t) with a gm that is too large, picks the wrong height, and returns
+12 mm where the reference says 0.7 mm. The height was never the fault: the DISTANCE THE SEARCH IS GIVEN was.
+That also explains the shape of the residual: it is a RING, because the error grows with depth inside the long direction, and it is
+THIN, because most of the cap's population is near the boundary where the first-order form is exact.
+FIX DIRECTION, next run: the tip search must be given an exact section distance (`_exact_sd`, which already exists and is used in
+the rim band), or the first-order form needs the same limit treatment at depth that the axis just got. The rim band's own trigger
+(|d2| <= 2*bnd2) is what keeps the exact path from covering this population, so the band's width is the knob - and a band chosen
+for the BODY's rim is being asked to cover a population the CAP creates at a different depth.
